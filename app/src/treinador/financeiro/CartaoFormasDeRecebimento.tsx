@@ -8,13 +8,13 @@ import { apagarDadosDoPix } from '../../api/financeiroF1';
 import { buscarFormasDeRecebimento, salvarFormasDeRecebimento } from '../../api/rotas';
 import {
   contadorDoPix, corpoDasFormas, DICA_DA_CHAVE_ALEATORIA, estadoDasFormas, formasAlteradas, LIMITES_DO_PIX, mascaraDaChavePix, MENSAGEM_APAGAR_PIX,
-  MENSAGEM_CAMPOS_DAS_FORMAS, MENSAGEM_PIX_APAGADO, notaDoCelular, podeApagarPix, previaDoAluno, TIPOS_DE_CHAVE_PIX, traduzirErroDasFormas,
+  MENSAGEM_CAMPOS_DAS_FORMAS, MENSAGEM_PIX_APAGADO, podeApagarPix, TIPOS_DE_CHAVE_PIX, traduzirErroDasFormas,
   traduzirErroDoApagarPix, type CampoDasFormas, type ErrosDasFormas, type EstadoDasFormas,
 } from '../../dominio/formasDeRecebimento';
+import { faltaNaInfinitePay, faltaNoPix, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { seloDaHomologacao } from '../../dominio/overtrainingPay';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, LARGURA_FORMULARIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -26,13 +26,16 @@ import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
-import { BarraDeSalvar, ColunasDeAjustes, GrupoDeOpcoes, LinhaDeOpcao, LinkDeAba } from './AjustesDaAba';
+import { GrupoDeOpcoes, LinhaDeOpcao, LinkDeAba } from './AjustesDaAba';
+import { CampoEmDestaque, ConfiguracaoDaForma } from './BlocoDaForma';
+import { ColunasDoRecebimento } from './ColunasDoRecebimento';
+import { PreviaDoRecebimento } from './PreviaDoRecebimento';
+import { useSecaoDoSalvar } from './SalvarDoRecebimento';
 
 const TITULO = 'Formas de recebimento';
 const DESCRICAO = 'Como o aluno pode pagar as cobranças, na Conta dele.';
@@ -40,7 +43,6 @@ const TEXTO_MANUAL = 'Você combina com o aluno e registra o pagamento à mão. 
 const TEXTO_PIX = 'O aluno copia um código Pix com o valor da cobrança e paga no app do banco. Você confere o extrato e registra o pagamento à mão.';
 // A recomendação (chave aleatória) fica uma vez só, na ajuda do campo da chave (`DICA_DA_CHAVE_ALEATORIA`).
 const AVISO_DA_CHAVE = 'A chave Pix vai dentro do código que o aluno copia: quem tiver o código consegue ver a chave.';
-const SEM_DINHEIRO = 'O app não recebe nem guarda dinheiro.';
 
 /** O link próprio, com "Planos › Link de pagamento" levando à aba Planos (onde o link de cada plano é posto). */
 const textoDoLinkProprio = (
@@ -60,14 +62,16 @@ const rotuloDoTipo = (t: TipoDeChavePix | null) => TIPOS_DE_CHAVE_PIX.find((o) =
 const ligada = (v: boolean) => (v ? 'Ligado' : 'Desligado');
 
 /**
- * Formas de recebimento da consultoria (`GET/PUT /financeiro/formas-de-recebimento`) e a aba Recebimento em duas colunas
- * (lembretes e recebimento, 19/11): à esquerda o cartão das formas e, embaixo dele, `maisAjustes` (a conta InfinitePay); à
- * direita "O que o aluno vê", montada com o que está na tela. O treinador liga InfinitePay, link próprio e Pix; o Manual está
- * sempre ligado. Com o Pix, tipo e chave, nome do recebedor e cidade. A chave é DADO PESSOAL: a API só devolve `chaveMascarada`;
- * o que se digita vive só no estado deste formulário (e no da prévia, em memória) e some ao salvar (o formulário nasce de novo
- * pela `versao`). Ler exige `FINANCEIRO_LER` e `ALUNO_LER`; sem `FINANCEIRO_ALTERAR`, só leitura. `comInfinitePay` falso
- * (módulo da InfinitePay desligado na instalação): a linha some e o valor gravado segue igual no `PUT`.
- * "Apagar dados do Pix" (D12) só com `FINANCEIRO_ALTERAR` e chave gravada: confirma no painel e grava na hora, fora do "Salvar".
+ * Formas de recebimento da consultoria (`GET/PUT /financeiro/formas-de-recebimento`) e as colunas da aba Recebimento (pedido do
+ * Gustavo, 28/11; `ColunasDoRecebimento`): formas | integrações externas | "O que o aluno vê", que nasce daqui porque segue o
+ * que está na tela (salvo ou não). Uma linha por forma, com o interruptor à direita; o Pix ligado abre os dados logo embaixo, e
+ * a InfinitePay se configura no cartão dela, nas integrações. Forma ligada sem configuração ganha o selo âmbar "● Falta a ..."
+ * e o campo que falta em destaque. A homologação do Overtraining Pay fica embaixo deste cartão, na mesma coluna. O Manual está
+ * sempre ligado. A chave Pix é DADO PESSOAL: a API só devolve `chaveMascarada`; o que se digita vive só no estado deste
+ * formulário (e no da prévia, em memória) e some ao salvar (o formulário nasce de novo pela `versao`). Ler exige
+ * `FINANCEIRO_LER` e `ALUNO_LER`; sem `FINANCEIRO_ALTERAR`, só leitura. `comInfinitePay` falso (módulo da InfinitePay
+ * desligado na instalação): a linha some e o valor gravado segue igual no `PUT`. Salvar é o rodapé da aba
+ * (`useSecaoDoSalvar`); "Apagar dados do Pix" (D12) confirma no painel e grava na hora, fora dele.
  */
 export function CartaoFormasDeRecebimento({
   podeAlterar,
@@ -76,7 +80,10 @@ export function CartaoFormasDeRecebimento({
   comOvertrainingPay = false,
   overtrainingPayAtivo = false,
   overtrainingPaySituacao,
-  maisAjustes,
+  homologacao,
+  integracoes,
+  tresColunas,
+  aoLigarInfinitePaySemTag,
 }: {
   podeAlterar: boolean;
   comInfinitePay: boolean;
@@ -87,8 +94,13 @@ export function CartaoFormasDeRecebimento({
   /** Subconta homologada (`ATIVA`): só então o interruptor do Overtraining Pay fica liberado. */
   overtrainingPayAtivo?: boolean;
   overtrainingPaySituacao?: SituacaoHomologacao;
-  /** Outros cartões da coluna de ajustes, embaixo deste (homologação, integrações externas). Ficam no mesmo lugar da árvore em todo estado. */
-  maisAjustes?: ReactNode;
+  /** A homologação do Overtraining Pay, embaixo das formas (na mesma coluna). */
+  homologacao?: ReactNode;
+  /** A coluna "Integrações externas" (InfinitePay e Kiwify); nula quando nenhuma está na instalação. */
+  integracoes?: ReactNode;
+  tresColunas: boolean;
+  /** Ligou a InfinitePay sem a InfiniteTag salva: a aba leva o foco ao campo (nunca ao carregar a tela). */
+  aoLigarInfinitePaySemTag?: () => void;
 }) {
   const { pode } = useSessao();
   const podeLer = pode('ALUNO_LER');
@@ -99,17 +111,16 @@ export function CartaoFormasDeRecebimento({
   const estadoDaPrevia = dados ? (naTela && naTela.versao === dados.versao ? naTela.estado : estadoDasFormas(dados)) : null;
 
   let cartao: ReactNode;
-  if (!podeLer) {
+  if (!podeLer || !dados) {
+    // Sem as formas (sem permissão de ver alunos, carregando ou com erro), as configurações das integrações seguem à mão.
     cartao = (
-      <Cartao titulo={TITULO}>
-        <Texto variante="suave">Para ver as formas de recebimento, o seu perfil precisa também da permissão de ver alunos. Peça a um administrador da consultoria.</Texto>
-      </Cartao>
-    );
-  } else if (!dados) {
-    cartao = (
-      <Cartao titulo={TITULO} descricao={DESCRICAO}>
-        {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : <Esqueleto />}
-      </Cartao>
+      <>
+        <Cartao titulo={TITULO} descricao={podeLer ? DESCRICAO : undefined}>
+          {!podeLer
+            ? <Texto variante="suave">Para ver as formas de recebimento, o seu perfil precisa também da permissão de ver alunos. Peça a um administrador da consultoria.</Texto>
+            : erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : <Esqueleto />}
+        </Cartao>
+      </>
     );
   } else if (!podeAlterar) {
     cartao = <Leitura dados={dados} comInfinitePay={comInfinitePay} comOvertrainingPay={comOvertrainingPay} />;
@@ -124,6 +135,7 @@ export function CartaoFormasDeRecebimento({
         comOvertrainingPay={comOvertrainingPay}
         overtrainingPayAtivo={overtrainingPayAtivo}
         overtrainingPaySituacao={overtrainingPaySituacao}
+        aoLigarInfinitePaySemTag={aoLigarInfinitePaySemTag}
         // Salvar ou recarregar esquece o que estava na tela (a chave digitada inclusive): a prévia volta ao gravado.
         aoSalvar={(novo) => { setNaTela(null); definir(novo); }}
         aoRecarregar={() => { setNaTela(null); recarregar(); }}
@@ -132,10 +144,12 @@ export function CartaoFormasDeRecebimento({
     );
   }
   return (
-    <ColunasDeAjustes
-      ajustes={<>{cartao}{maisAjustes}</>}
-      apoio={podeLer ? (
-        <PreviaDoAluno
+    <ColunasDoRecebimento
+      tresColunas={tresColunas}
+      formas={<>{cartao}{comOvertrainingPay ? homologacao : null}</>}
+      integracoes={integracoes}
+      previa={podeLer ? (
+        <PreviaDoRecebimento
           estado={estadoDaPrevia}
           comInfinitePay={comInfinitePay}
           infinitePayConfigurada={infinitePayConfigurada === true}
@@ -144,64 +158,6 @@ export function CartaoFormasDeRecebimento({
         />
       ) : null}
     />
-  );
-}
-
-/**
- * "O que o aluno vê": uma cobrança em aberto como a Conta do aluno na web a mostra, com as formas ligadas na tela. Não é clicável
- * nem focável (os "botões" são só desenho com texto). Embaixo, o que ainda falta, a regra das lojas no celular e a frase de sempre.
- */
-function PreviaDoAluno({
-  estado,
-  comInfinitePay,
-  infinitePayConfigurada,
-  comOvertrainingPay,
-  overtrainingPayAtivo,
-}: {
-  estado: EstadoDasFormas | null;
-  comInfinitePay: boolean;
-  infinitePayConfigurada: boolean;
-  comOvertrainingPay: boolean;
-  overtrainingPayAtivo: boolean;
-}) {
-  const { cores } = useTema();
-  const { pagarNoIos, pagarNoAndroid } = useSessao();
-  if (!estado) {
-    return <Cartao titulo="O que o aluno vê"><Esqueleto /></Cartao>;
-  }
-  const previa = previaDoAluno(
-    estado,
-    { naInstalacao: comInfinitePay, configurada: infinitePayConfigurada },
-    { naInstalacao: comOvertrainingPay, ativa: overtrainingPayAtivo },
-  );
-  const celular = notaDoCelular(pagarNoIos, pagarNoAndroid);
-  return (
-    <Cartao titulo="O que o aluno vê" descricao="Uma cobrança em aberto na Conta do aluno, na web, com o que está ligado aqui.">
-      <View style={[estilos.poco, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-        <Texto variante="secao">Em aberto</Texto>
-        {previa.resumoOvertrainingPay ? (
-          <Texto variante="pequeno" cor={cores.texto}>{previa.resumoOvertrainingPay}</Texto>
-        ) : null}
-        {previa.botoes.length > 0 ? (
-          <View role="list" aria-label="Botões que o aluno vê" style={estilos.botoes}>
-            {previa.botoes.map((b) => (
-              <View key={b} role="listitem" style={[estilos.botaoDeMentira, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo }]}>
-                <Texto style={[estilos.textoDoBotao, { color: cores.texto }]}>{b}</Texto>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {previa.combinar ? <Texto variante="pequeno" cor={cores.texto}>{previa.combinar}</Texto> : null}
-      </View>
-      {previa.notaDoLinkProprio || previa.faltam.length > 0 || celular ? (
-        <View style={estilos.notas}>
-          {previa.faltam.map((f) => <Texto key={f} variante="pequeno">{f}</Texto>)}
-          {previa.notaDoLinkProprio ? <Texto variante="pequeno">O link próprio só aparece na mensalidade de plano com link.</Texto> : null}
-          {celular ? <Texto variante="pequeno">{celular}</Texto> : null}
-        </View>
-      ) : null}
-      <Texto variante="pequeno">{SEM_DINHEIRO}</Texto>
-    </Cartao>
   );
 }
 
@@ -214,22 +170,24 @@ function Leitura({ dados, comInfinitePay, comOvertrainingPay }: { dados: FormasD
         {comOvertrainingPay ? (
           <LinhaDeOpcao titulo="Overtraining Pay" descricao="Principal · No aplicativo" controle={valor(ligada(dados.overtrainingPay === true))} />
         ) : null}
-        {comInfinitePay ? <LinhaDeOpcao titulo="InfinitePay" controle={valor(ligada(dados.infinitePay))} /> : null}
+        {comInfinitePay ? (
+          <LinhaDeOpcao titulo="InfinitePay" controle={valor(ligada(dados.infinitePay))} />
+        ) : null}
         <LinhaDeOpcao titulo="Link de pagamento próprio" controle={valor(ligada(dados.linkProprio))} />
-        <LinhaDeOpcao titulo="Pix copia e cola" controle={valor(ligada(dados.pix))} />
+        <LinhaDeOpcao titulo="Pix copia e cola" controle={valor(ligada(dados.pix))}>
+          {p ? (
+            <ConfiguracaoDaForma>
+              <CamposEmLinha minimo={160}>
+                <CampoLeitura rotulo="Tipo da chave" valor={rotuloDoTipo(p.tipoChave)} />
+                <CampoLeitura rotulo="Chave Pix" valor={p.chaveMascarada} />
+                <CampoLeitura rotulo="Nome do recebedor" valor={p.nomeRecebedor} />
+                <CampoLeitura rotulo="Cidade" valor={p.cidade} />
+              </CamposEmLinha>
+            </ConfiguracaoDaForma>
+          ) : null}
+        </LinhaDeOpcao>
         <LinhaDeOpcao titulo="Manual" controle={<Selo texto="Sempre ligado" tipo="neutro" />} />
       </GrupoDeOpcoes>
-      {p ? (
-        <View style={estilos.secao}>
-          <Texto variante="secao">Dados do Pix</Texto>
-          <CamposEmLinha minimo={160}>
-            <CampoLeitura rotulo="Tipo da chave" valor={rotuloDoTipo(p.tipoChave)} />
-            <CampoLeitura rotulo="Chave Pix" valor={p.chaveMascarada} />
-            <CampoLeitura rotulo="Nome do recebedor" valor={p.nomeRecebedor} />
-            <CampoLeitura rotulo="Cidade" valor={p.cidade} />
-          </CamposEmLinha>
-        </View>
-      ) : null}
       <Texto variante="suave">Para mudar as formas de recebimento, peça a quem administra o financeiro.</Texto>
     </Cartao>
   );
@@ -242,6 +200,7 @@ function Formulario({
   comOvertrainingPay,
   overtrainingPayAtivo,
   overtrainingPaySituacao,
+  aoLigarInfinitePaySemTag,
   aoSalvar,
   aoRecarregar,
   aoMudarEstado,
@@ -252,9 +211,10 @@ function Formulario({
   comOvertrainingPay: boolean;
   overtrainingPayAtivo: boolean;
   overtrainingPaySituacao?: SituacaoHomologacao;
+  aoLigarInfinitePaySemTag?: () => void;
   aoSalvar: (novo: FormasDeRecebimento) => void;
   aoRecarregar: () => void;
-  /** Cada mudança (e o descartar) vai para a prévia, ao lado. */
+  /** Cada mudança (e o descartar) vai para a prévia. */
   aoMudarEstado: (estado: EstadoDasFormas) => void;
 }) {
   const { avisar } = useAviso();
@@ -264,7 +224,6 @@ function Formulario({
   const [erros, setErros] = useState<ErrosDasFormas>({});
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erroGeral, setErroGeral] = useState<unknown>(null);
-  const [enviando, setEnviando] = useState(false);
   const [confirmandoApagar, setConfirmandoApagar] = useState(false);
   const [apagando, setApagando] = useState(false);
   const [erroDoApagar, setErroDoApagar] = useState<string | null>(null);
@@ -278,7 +237,6 @@ function Formulario({
   // servidor, com a gravada) também abre o campo: o erro precisa de um lugar e a saída é digitar outra.
   const campoDaChave = !estado.chaveConfigurada || trocando || estado.tipoChave !== estado.tipoChaveGravado || !!erros.chave;
   const mudou = formasAlteradas(estado, gravado);
-  useGuardaDeSaida(mudou);
   const mudar = (parcial: Partial<EstadoDasFormas>, campo?: CampoDasFormas) => {
     const novo = { ...estado, ...parcial };
     setEstado(novo);
@@ -303,39 +261,45 @@ function Formulario({
     else if (e.cidade) refCidade.current?.focus();
   };
 
-  const salvar = () => {
+  const validar = (focar: boolean) => {
     const r = corpoDasFormas(estado);
-    if (!r.ok) {
-      setErros(r.erros);
-      setMensagem(MENSAGEM_CAMPOS_DAS_FORMAS);
-      focarPrimeiro(r.erros);
-      return;
-    }
-    setEnviando(true);
-    setErros({});
-    setMensagem(null);
     setErroGeral(null);
-    salvarFormasDeRecebimento(r.corpo).then(
+    if (r.ok) {
+      setErros({});
+      setMensagem(null);
+      return true;
+    }
+    setErros(r.erros);
+    setMensagem(MENSAGEM_CAMPOS_DAS_FORMAS);
+    if (focar) focarPrimeiro(r.erros);
+    return false;
+  };
+
+  const salvar = (): Promise<ResultadoDaSecao> => {
+    const r = corpoDasFormas(estado);
+    if (!r.ok) return Promise.resolve('invalido');
+    return salvarFormasDeRecebimento(r.corpo).then(
       (novo) => {
-        setEnviando(false);
-        avisar('Formas de recebimento salvas.', 'sucesso');
         aoSalvar(novo);
+        return 'salvo' as const;
       },
       (e: unknown) => {
-        setEnviando(false);
         const t = traduzirErroDasFormas(e);
         if (t.recarregar) {
           avisar(t.mensagem, 'neutro');
           aoRecarregar();
-          return;
+          return 'recarregado' as const;
         }
         setErros(t.campos);
         setMensagem(t.mensagem);
         setErroGeral(Object.keys(t.campos).length === 0 ? e : null);
         focarPrimeiro(t.campos);
+        return 'erro' as const;
       },
     );
   };
+
+  useSecaoDoSalvar('formas', { rotulo: 'Formas de recebimento', mudou, validar, salvar, descartar });
 
   const apagarPix = () => {
     if (dados.versao === null) return;
@@ -374,23 +338,39 @@ function Formulario({
     ? doTipo?.ajuda
     : `${doTipo?.ajuda ?? 'Escolha antes o tipo da chave.'} ${DICA_DA_CHAVE_ALEATORIA}`;
   const ajudaDaInfinitePay = infinitePayConfigurada === false
-    ? 'O aluno paga por Pix ou cartão no link da InfinitePay. Ele só vê este "Pagar" depois que a sua InfiniteTag estiver salva, logo abaixo.'
+    ? 'O aluno paga por Pix ou cartão no link da InfinitePay. Ele só vê este "Pagar" depois que a sua InfiniteTag estiver salva, em Integrações externas.'
     : 'O aluno paga por Pix ou cartão no link da InfinitePay, e o pagamento é registrado sozinho.';
+  const faltaNaInfinite = faltaNaInfinitePay(estado.infinitePay, infinitePayConfigurada);
+  const faltaPix = faltaNoPix(estado.pix, estado.chaveConfigurada);
+
+  const ligarInfinitePay = (v: boolean) => {
+    mudar({ infinitePay: v });
+    if (v && infinitePayConfigurada === false) aoLigarInfinitePaySemTag?.();
+  };
+  const ligarPix = (v: boolean) => {
+    mudar({ pix: v });
+    // Ligou sem chave gravada: o foco vai ao primeiro campo que falta (o tipo, ou a chave se o tipo já está escolhido).
+    if (v && !estado.chaveConfigurada) requestAnimationFrame(() => (estado.tipoChave ? refChave.current : refTipo.current)?.focus());
+  };
+
+  const campoDaChavePix = (
+    <Campo ref={refChave} rotulo={estado.chaveConfigurada ? 'Nova chave Pix' : 'Chave Pix'} valor={estado.chave}
+      aoMudar={(t) => mudar({ chave: mascaraDaChavePix(estado.tipoChave, t) }, 'chave')} erro={erros.chave ?? null}
+      ajuda={ajudaDaChave} editable={!!estado.tipoChave} maxLength={LIMITES_DO_PIX.chave}
+      // Chave do tipo E-mail é onde o navegador poria o e-mail do login: o campo pede para não preencher, com nome neutro.
+      {...semPreencher('chave-pix')}
+      keyboardType={doTipo?.teclado} inputMode={doTipo?.modo} autoCapitalize={estado.tipoChave === 'CNPJ' ? 'characters' : 'none'} />
+  );
 
   return (
-    <Cartao titulo={TITULO} descricao={DESCRICAO}
-      rodape={(
-        <BarraDeSalvar mudou={mudou} enviando={enviando} aoSalvar={salvar} aoDescartar={descartar}
-          rotuloAcessivelSalvar="Salvar formas de recebimento" rotuloAcessivelDescartar="Descartar alterações das formas de recebimento"
-          erro={mensagem ? <MensagemErro texto={mensagem} erro={erroGeral ?? undefined} /> : null} />
-      )}>
+    <Cartao titulo={TITULO} descricao={DESCRICAO}>
       <GrupoDeOpcoes>
         {comOvertrainingPay ? (
           <LinhaDeOpcao
             titulo="Overtraining Pay"
             descricao={overtrainingPayAtivo
               ? 'Principal · No aplicativo. O aluno paga com Pix na hora, pelo QR Code, no aplicativo, ou com cartão na página de pagamento, com baixa automática.'
-              : 'Principal · No aplicativo. Conclua a homologação e a cobrança de teste abaixo para habilitar esta opção.'}
+              : 'Principal · No aplicativo. Conclua a homologação e a cobrança de teste, logo abaixo, para habilitar esta opção.'}
             interruptor={{
               valor: estado.overtrainingPay,
               desabilitado: !overtrainingPayAtivo,
@@ -406,54 +386,53 @@ function Formulario({
           </LinhaDeOpcao>
         ) : null}
         {comInfinitePay ? (
-          <LinhaDeOpcao titulo="InfinitePay" descricao={ajudaDaInfinitePay} interruptor={{ valor: estado.infinitePay, aoMudar: (v) => mudar({ infinitePay: v }) }} />
+          <LinhaDeOpcao titulo="InfinitePay" descricao={ajudaDaInfinitePay} interruptor={{ valor: estado.infinitePay, aoMudar: ligarInfinitePay }}>
+            {faltaNaInfinite ? <Selo texto={faltaNaInfinite} tipo="atencao" ponto /> : null}
+          </LinhaDeOpcao>
         ) : null}
         <LinhaDeOpcao titulo="Link de pagamento próprio" descricao={textoDoLinkProprio}
           interruptor={{ valor: estado.linkProprio, aoMudar: (v) => mudar({ linkProprio: v }) }} />
-        <LinhaDeOpcao titulo="Pix copia e cola" descricao={TEXTO_PIX} interruptor={{ valor: estado.pix, aoMudar: (v) => mudar({ pix: v }) }}>
+        <LinhaDeOpcao titulo="Pix copia e cola" descricao={TEXTO_PIX} interruptor={{ valor: estado.pix, aoMudar: ligarPix }}>
           {/* Ligado sem chave gravada: o aluno não vê o Pix até os dados abaixo serem salvos (o Pix só vale ligado e configurado). */}
-          {estado.pix && !estado.chaveConfigurada ? <Selo texto="Falta salvar a chave e os dados para o aluno ver o Pix" tipo="atencao" /> : null}
+          {faltaPix ? <Selo texto={faltaPix} tipo="atencao" ponto /> : null}
           {estado.pix ? (
-            <View style={estilos.secaoDoPix}>
-              <Texto variante="secao">Dados do Pix</Texto>
-              <Alerta tom="atencao" texto={AVISO_DA_CHAVE} />
-              <Escolha ref={refTipo} rotulo="Tipo da chave" compacta distribuida valor={estado.tipoChave} erro={erros.tipoChave ?? null}
-                opcoes={TIPOS_DE_CHAVE_PIX.map((o) => ({ valor: o.valor, rotulo: o.rotulo }))}
-                aoMudar={(t) => { mudar({ tipoChave: t, chave: '' }, 'tipoChave'); setErros((e) => ({ ...e, chave: undefined })); }} />
-              {campoDaChave ? (
-                <View style={estilos.chave}>
-                  <Campo ref={refChave} rotulo={estado.chaveConfigurada ? 'Nova chave Pix' : 'Chave Pix'} valor={estado.chave}
-                    aoMudar={(t) => mudar({ chave: mascaraDaChavePix(estado.tipoChave, t) }, 'chave')} erro={erros.chave ?? null}
-                    ajuda={ajudaDaChave} editable={!!estado.tipoChave} maxLength={LIMITES_DO_PIX.chave}
-                    // Chave do tipo E-mail é onde o navegador poria o e-mail do login (defeito de 28/11): pede para não preencher.
-                    {...semPreencher('chave-pix')}
-                    keyboardType={doTipo?.teclado} inputMode={doTipo?.modo} autoCapitalize={estado.tipoChave === 'CNPJ' ? 'characters' : 'none'} />
-                  {estado.chaveConfigurada && estado.tipoChave === estado.tipoChaveGravado ? (
+            <ConfiguracaoDaForma>
+              <View style={estilos.secao}>
+                <Texto variante="secao">Dados do Pix</Texto>
+                <Alerta tom="atencao" texto={AVISO_DA_CHAVE} />
+                <Escolha ref={refTipo} rotulo="Tipo da chave" compacta distribuida valor={estado.tipoChave} erro={erros.tipoChave ?? null}
+                  opcoes={TIPOS_DE_CHAVE_PIX.map((o) => ({ valor: o.valor, rotulo: o.rotulo }))}
+                  aoMudar={(t) => { mudar({ tipoChave: t, chave: '' }, 'tipoChave'); setErros((e) => ({ ...e, chave: undefined })); }} />
+                {campoDaChave ? (
+                  <View style={estilos.chave}>
+                    {estado.chaveConfigurada ? campoDaChavePix : <CampoEmDestaque>{campoDaChavePix}</CampoEmDestaque>}
+                    {estado.chaveConfigurada && estado.tipoChave === estado.tipoChaveGravado ? (
+                      <LinhaDeAcoes>
+                        {/* O campo some ao tocar: o foco vai ao "Trocar a chave", que volta no lugar dele (senão cairia no início da página). */}
+                        <Botao rotulo="Manter a chave gravada" tipo="fantasma" style={estilos.fantasmaNaColuna}
+                          aoTocar={() => { setTrocando(false); mudar({ chave: '' }, 'chave'); requestAnimationFrame(() => refTrocar.current?.focus()); }} />
+                      </LinhaDeAcoes>
+                    ) : null}
+                  </View>
+                ) : (
+                  <View style={estilos.chave}>
+                    <CampoLeitura rotulo="Chave Pix" valor={estado.chaveMascarada ?? 'Chave gravada'} />
                     <LinhaDeAcoes>
-                      {/* O campo some ao tocar: o foco vai ao "Trocar a chave", que volta no lugar dele (senão cairia no início da página). */}
-                      <Botao rotulo="Manter a chave gravada" tipo="fantasma" style={estilos.fantasmaNaColuna}
-                        aoTocar={() => { setTrocando(false); mudar({ chave: '' }, 'chave'); requestAnimationFrame(() => refTrocar.current?.focus()); }} />
+                      <Botao ref={refTrocar} rotulo="Trocar a chave" tipo="secundario" aoTocar={() => { setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
                     </LinhaDeAcoes>
-                  ) : null}
-                </View>
-              ) : (
-                <View style={estilos.chave}>
-                  <CampoLeitura rotulo="Chave Pix" valor={estado.chaveMascarada ?? 'Chave gravada'} />
-                  <LinhaDeAcoes>
-                    <Botao ref={refTrocar} rotulo="Trocar a chave" tipo="secundario" aoTocar={() => { setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
-                  </LinhaDeAcoes>
-                </View>
-              )}
-              <CamposEmLinha minimo={220}>
-                <Campo ref={refNome} rotulo="Nome do recebedor" valor={estado.nomeRecebedor} aoMudar={(t) => mudar({ nomeRecebedor: t }, 'nomeRecebedor')}
-                  erro={erros.nomeRecebedor ?? null} maxLength={LIMITES_DO_PIX.nomeRecebedor} autoComplete="off"
-                  ajuda={`Aparece para o aluno no app do banco. ${contadorDoPix(estado.nomeRecebedor, LIMITES_DO_PIX.nomeRecebedor)}.`} />
-                <Campo ref={refCidade} rotulo="Cidade" valor={estado.cidade} aoMudar={(t) => mudar({ cidade: t }, 'cidade')}
-                  erro={erros.cidade ?? null} maxLength={LIMITES_DO_PIX.cidade} autoComplete="off"
-                  ajuda={`A cidade da sua conta. ${contadorDoPix(estado.cidade, LIMITES_DO_PIX.cidade)}.`} />
-              </CamposEmLinha>
-              {botaoApagarPix}
-            </View>
+                  </View>
+                )}
+                <CamposEmLinha minimo={220}>
+                  <Campo ref={refNome} rotulo="Nome do recebedor" valor={estado.nomeRecebedor} aoMudar={(t) => mudar({ nomeRecebedor: t }, 'nomeRecebedor')}
+                    erro={erros.nomeRecebedor ?? null} maxLength={LIMITES_DO_PIX.nomeRecebedor} autoComplete="off"
+                    ajuda={`Aparece para o aluno no app do banco. ${contadorDoPix(estado.nomeRecebedor, LIMITES_DO_PIX.nomeRecebedor)}.`} />
+                  <Campo ref={refCidade} rotulo="Cidade" valor={estado.cidade} aoMudar={(t) => mudar({ cidade: t }, 'cidade')}
+                    erro={erros.cidade ?? null} maxLength={LIMITES_DO_PIX.cidade} autoComplete="off"
+                    ajuda={`A cidade da sua conta. ${contadorDoPix(estado.cidade, LIMITES_DO_PIX.cidade)}.`} />
+                </CamposEmLinha>
+                {botaoApagarPix}
+              </View>
+            </ConfiguracaoDaForma>
           ) : estado.chaveConfigurada ? (
             <View style={estilos.chave}>
               <Texto variante="suave">O Pix está desligado. A chave e os dados gravados continuam guardados para quando você ligar de novo.</Texto>
@@ -464,11 +443,12 @@ function Formulario({
         {/* Sempre ligado: não é um interruptor apagado (que pareceria quebrado), é um selo na mesma coluna dos interruptores. */}
         <LinhaDeOpcao titulo="Manual" descricao={TEXTO_MANUAL} controle={<Selo texto="Sempre ligado" tipo="neutro" />} />
       </GrupoDeOpcoes>
+      {mensagem ? <MensagemErro texto={mensagem} erro={erroGeral ?? undefined} /> : null}
       <PainelConfirmacao visivel={confirmandoApagar} titulo="Apagar os dados do Pix?" mensagem={MENSAGEM_APAGAR_PIX}
         rotuloConfirmar="Apagar dados do Pix" rotuloCancelar="Voltar" perigo carregando={apagando}
         aoConfirmar={apagarPix} aoCancelar={() => setConfirmandoApagar(false)}>
         {/* Apagar grava na hora e o formulário nasce de novo com a resposta: o que não foi salvo some junto. */}
-        {mudou ? <Texto variante="suave">As alterações ainda não salvas neste cartão também serão descartadas.</Texto> : null}
+        {mudou ? <Texto variante="suave">As alterações ainda não salvas das formas de recebimento também serão descartadas.</Texto> : null}
         {erroDoApagar ? <MensagemErro texto={erroDoApagar} /> : null}
       </PainelConfirmacao>
     </Cartao>
@@ -477,15 +457,7 @@ function Formulario({
 
 const estilos = StyleSheet.create({
   secao: { gap: espaco(1.5) },
-  // Os dados do Pix são o conteúdo da linha do Pix, embaixo dela, numa coluna de formulário (no PC largo não esticam).
-  secaoDoPix: { gap: espaco(1.5), maxWidth: LARGURA_FORMULARIO },
   chave: { gap: espaco(0.5) },
   // O fantasma não tem contorno: sem o recuo do preenchimento, o texto dele começa na mesma borda dos rótulos dos campos.
   fantasmaNaColuna: { marginLeft: -espaco(2) },
-  poco: { borderWidth: 1, borderRadius: RAIO_CONTROLE, padding: espaco(1.5), gap: espaco(1) },
-  botoes: { gap: espaco(1) },
-  // Desenho do botão da Conta do aluno, sem ser botão: contorno, texto do rótulo e altura de controle.
-  botaoDeMentira: { borderWidth: 1, borderRadius: RAIO_CONTROLE, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espaco(1.5) },
-  textoDoBotao: { fontFamily: fontes.semi },
-  notas: { gap: espaco(0.75) },
 });

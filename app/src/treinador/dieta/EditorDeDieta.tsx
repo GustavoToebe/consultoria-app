@@ -13,7 +13,7 @@ import { mover, remover, substituir } from '../../dominio/editorTreino';
 import { dataParaTela } from '../../dominio/formatos';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import { moverPara } from '../../dominio/reordenar';
-import { tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
@@ -37,7 +37,7 @@ import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { ComColunas } from '../plano/ColunasDoEditor';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
-import { FaixaDoModelo, FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
+import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor } from '../plano/TelaDoEditor';
 import { BarraDoModeloDoEditor, NomeDoModelo } from '../plano/TopoModelo';
@@ -168,7 +168,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   return (
     <TelaDoEditor
       colunas={!unica}
-      cabecalho={<Cabecalho titulo={titulo} descricao={modelo ? 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.' : 'Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão.'} trilha={trilhaDoPlano(modelo, estado.plano.alunoId, titulo)} subtitulo={modelo ? undefined : estado.plano.titulo} voltar={modelo ? '/treinador/planejamento' : `/treinador/alunos/${estado.plano.alunoId}`} />}
+      cabecalho={<Cabecalho titulo={titulo} descricao={modelo ? 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.' : 'Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão.'} trilha={trilhaDoPlano(modelo, estado.plano.alunoId, titulo)} subtitulo={modelo ? SUBTITULO_DO_MODELO : estado.plano.titulo} voltar={modelo ? '/treinador/planejamento' : `/treinador/alunos/${estado.plano.alunoId}`} />}
       barra={modelo ? <BarraDoModeloDoEditor editor={editor} receita={receita} /> : <BarraDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
@@ -188,10 +188,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           setIrAoComplemento((p) => ({ uids, vez: (p?.vez ?? 0) + 1 }));
         }} />}
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as refeições. */}
-      <View style={estilos.grupo}>
-        {modelo ? <FaixaDoModelo /> : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} />}
-        {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
-      </View>
+      {/* No modelo o aviso do molde vai no subtítulo do cabeçalho (28/11, como no treino e no `EditorModelo`). */}
+      {modelo ? null : (
+        <View style={estilos.grupo}>
+          <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} />
+          <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />
+        </View>
+      )}
       {modelo ? <NomeDoModelo editor={editor} /> : null}
       {unica ? null : <ConfiguracaoDoPlano
         editor={editor}

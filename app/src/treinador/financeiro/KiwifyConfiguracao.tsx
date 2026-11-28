@@ -1,12 +1,13 @@
 import { Copy } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 
 import { buscarKiwify, removerKiwify, salvarKiwify, type CampoDaKiwify, type KiwifyConfiguracao as Configuracao } from '../../api/financeiroKiwify';
 import {
   CAMPO_MAXIMO, CAMPOS_DA_KIWIFY, clientIdParaTela, corpoDaKiwify, ehCampoSecreto, MENSAGEM_REMOVER_KIWIFY, mensagemDoErroDaKiwify,
   PASSOS_DA_KIWIFY, ROTULOS_DA_KIWIFY, TEXTO_DA_KIWIFY, validarCredenciaisKiwify, VALORES_VAZIOS, type ErrosDaKiwify, type ValoresDaKiwify,
 } from '../../dominio/kiwify';
+import type { ResultadoDaSecao } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -26,6 +27,7 @@ import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
 import { AvisoDaChaveGravada, useChaveConferida } from './AvisoDaChave';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
+import { useSecaoDoSalvar } from './SalvarDoRecebimento';
 
 /** Nome e id neutros de cada campo no `<input>` (nada de "password" ou "user"). */
 const ID_DO_CAMPO: Readonly<Record<CampoDaKiwify, string>> = {
@@ -38,16 +40,25 @@ const ID_DO_CAMPO: Readonly<Record<CampoDaKiwify, string>> = {
  * cola o token do webhook, o client_id, o client_secret e o account_id; eles são **só de escrita**: a API nunca os devolve, os
  * campos nascem vazios e somem do estado ao salvar (a chave do formulário é a versão). Depois de salvar, a tela mostra a URL
  * do webhook (só a quem tem `FINANCEIRO_ALTERAR`; a API já a omite para quem só lê) para copiar e colar na Kiwify. A URL leva
- * o token da consultoria: fica só na tela, nunca em aviso, rótulo, log ou no aparelho.
+ * o token da consultoria: fica só na tela, nunca em aviso, rótulo, log ou no aparelho. Mora nas integrações externas da aba
+ * Recebimento (`style` vem de lá: lado a lado com a InfinitePay); carregando e com erro o cartão fica no lugar, com o título.
+ * Salva pelo rodapé único da aba (`useSecaoDoSalvar`); remover continua aqui, na hora, com confirmação.
  */
-export function KiwifyConfiguracao({ podeAlterar }: { podeAlterar: boolean }) {
+export function KiwifyConfiguracao({ podeAlterar, style }: { podeAlterar: boolean; style?: StyleProp<ViewStyle> }) {
   const { kiwifyHabilitada } = useSessao();
   const carga = useCarregar(kiwifyHabilitada ? 'kiwify' : null, () => buscarKiwify());
   const { dados, erro, recarregar, definir } = carga;
   if (!kiwifyHabilitada || codigoApi(erro) === 'KIWIFY_INDISPONIVEL') return null;
-  if (erro && !dados) return <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
-  if (!dados) return carga.carregando ? <Esqueleto /> : null;
-  return <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} />;
+  let corpo;
+  if (dados) corpo = <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} />;
+  else if (erro) corpo = <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
+  else corpo = carga.carregando ? <Esqueleto /> : null;
+  return (
+    <Cartao titulo="Assinaturas pela Kiwify" nivel={3} descricao={TEXTO_DA_KIWIFY} style={style}
+      acoes={dados ? <Selo texto={dados.configurada ? 'Configurada' : 'Ainda não configurada'} tipo={dados.configurada ? 'sucesso' : 'neutro'} /> : undefined}>
+      {corpo}
+    </Cartao>
+  );
 }
 
 function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
@@ -76,6 +87,8 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const comCampos = podeAlterar && (criando || trocando);
   const validacao = validarCredenciaisKiwify(valores, criando);
   const erroDoCampo = (c: CampoDaKiwify) => doServidor[c] ?? (tentou ? validacao.campos[c] : undefined) ?? null;
+  // Só o que foi digitado conta: sem nada, o rodapé da aba não aparece (nada de "Salvar" desabilitado).
+  const mudou = comCampos && CAMPOS_DA_KIWIFY.some((c) => valores[c].trim() !== '');
 
   const mudar = (c: CampoDaKiwify) => (t: string) => {
     setValores((v) => ({ ...v, [c]: t }));
@@ -87,34 +100,31 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     setDoServidor({});
   };
 
-  const salvar = () => {
+  const validar = (focar: boolean) => {
     setTentou(true);
-    const campos = validacao.campos;
-    if (Object.keys(campos).length > 0) {
-      focarPrimeiroComErro(campos, CAMPOS_DA_KIWIFY.map((c) => [c, refs[c]] as const));
-      return;
-    }
-    if (validacao.nada) return;
-    setEnviando(true);
     setFalha(null);
+    const campos = validacao.campos;
+    const ok = Object.keys(campos).length === 0;
+    if (!ok && focar) focarPrimeiroComErro(campos, CAMPOS_DA_KIWIFY.map((c) => [c, refs[c]] as const));
+    return ok;
+  };
+
+  const salvar = (): Promise<ResultadoDaSecao> => {
     // Token ou client secret novo (só o digitado ou colado nesta tela): o aviso de conferir não vale mais.
     const segredoNovo = CAMPOS_DA_KIWIFY.some((c) => ehCampoSecreto(c) && valores[c].trim() !== '');
-    salvarKiwify(corpoDaKiwify(valores, dados.versao)).then(
+    return salvarKiwify(corpoDaKiwify(valores, dados.versao)).then(
       (nova) => {
-        setEnviando(false);
         if (segredoNovo) conferir();
-        limpar();
-        avisar(criando ? 'Kiwify configurada. Agora crie o webhook na Kiwify com a URL abaixo.' : 'Credenciais da Kiwify salvas.', 'sucesso');
         // A versão muda: o formulário nasce de novo, sem nada do que foi digitado.
         aoMudar(nova);
+        return 'salvo' as const;
       },
       (e: unknown) => {
-        setEnviando(false);
         if (ehConflito(e)) {
           limpar();
           avisar(avisoDeConflito('A configuração da Kiwify foi alterada'), 'neutro');
           aoRecarregar();
-          return;
+          return 'recarregado' as const;
         }
         // 422 `KIWIFY_INVALIDA`: cada mensagem no seu campo (nenhuma repete o valor); o resto, no texto geral.
         const { campos, geral } = separarErros(e, CAMPOS_DA_KIWIFY, mensagemDoErroDaKiwify(codigoApi(e)) ?? textoDoErro(e));
@@ -122,9 +132,12 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
         setDoServidor(campos);
         setFalha(geral ? { texto: geral, erro: e } : null);
         focarPrimeiroComErro(campos, CAMPOS_DA_KIWIFY.map((c) => [c, refs[c]] as const));
+        return 'erro' as const;
       },
     );
   };
+
+  useSecaoDoSalvar('kiwify', { rotulo: 'Kiwify', mudou, validar, salvar, descartar: () => { limpar(); setFalha(null); } });
 
   const remover = () => {
     setEnviando(true);
@@ -161,23 +174,10 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     });
   };
 
-  const salvarDesabilitado = !criando && validacao.nada;
-
   return (
     <>
-      <Cartao titulo="Assinaturas pela Kiwify" descricao={TEXTO_DA_KIWIFY}
-        acoes={<Selo texto={dados.configurada ? 'Configurada' : 'Ainda não configurada'} tipo={dados.configurada ? 'sucesso' : 'neutro'} />}
-        rodape={podeAlterar && (comCampos || dados.configurada) ? (
-          <LinhaDeAcoes alinhar="entre">
-            {dados.configurada ? <Botao rotulo="Remover Kiwify" tipo="perigoTexto" aoTocar={() => { setFalha(null); setRemovendo(true); }} /> : <View />}
-            {comCampos ? (
-              <Botao rotulo={criando ? 'Salvar credenciais' : 'Salvar novas credenciais'} carregando={enviando}
-                desabilitado={salvarDesabilitado} motivo="Digite pelo menos um campo para trocar." aoTocar={salvar} />
-            ) : null}
-          </LinhaDeAcoes>
-        ) : undefined}>
-        {/* Entre as seções o dobro do espaço de dentro delas (URL, credencial, campos): o grupo aparece sem borda. */}
-        <View style={estilos.corpo}>
+      {/* Entre as seções o dobro do espaço de dentro delas (URL, credencial, campos): o grupo aparece sem borda. */}
+      <View style={estilos.corpo}>
         <AvisoDaChaveGravada integracao="kiwify" podeAlterar={podeAlterar} chaveGravada={dados.configurada} conferido={conferido} aoConferir={conferir} />
         {dados.configurada && dados.webhookUrl ? (
           <View style={estilos.secao}>
@@ -233,11 +233,15 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
           </View>
         ) : null}
         {falha && !removendo ? <MensagemErro texto={falha.texto} erro={falha.erro} /> : null}
-        </View>
-      </Cartao>
+        {/* Remover é raro e destrutivo: fica no fim do cartão, longe do Salvar do rodapé da aba, com confirmação. */}
+        {podeAlterar && dados.configurada ? (
+          <LinhaDeAcoes><Botao rotulo="Remover Kiwify" tipo="perigoTexto" aoTocar={() => { setFalha(null); setRemovendo(true); }} /></LinhaDeAcoes>
+        ) : null}
+      </View>
       <PainelConfirmacao visivel={removendo} titulo="Remover a Kiwify?" mensagem={MENSAGEM_REMOVER_KIWIFY}
         rotuloConfirmar="Remover Kiwify" rotuloCancelar="Voltar" perigo carregando={enviando}
         aoConfirmar={remover} aoCancelar={() => setRemovendo(false)}>
+        {mudou ? <Texto variante="suave">As credenciais digitadas e ainda não salvas também serão descartadas.</Texto> : null}
         {falha && removendo ? <MensagemErro texto={falha.texto} erro={falha.erro} /> : null}
       </PainelConfirmacao>
     </>

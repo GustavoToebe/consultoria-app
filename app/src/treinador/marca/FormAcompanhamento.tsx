@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { ConsultoriaResponse, MetaDoPeso } from '../../api/tipos';
+import { colunasDoAcompanhamento, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
 import { OPCOES_DA_META } from '../../dominio/metaDoPesoNaFicha';
-import { FASES_DOS_TEXTOS, prazoValido, type ChaveDaFase } from '../../dominio/padroesDoAcompanhamento';
+import { FASE_INICIAL_DA_PREVIA, FASES_DOS_TEXTOS, prazoValido, type ChaveDaFase } from '../../dominio/padroesDoAcompanhamento';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
@@ -16,17 +17,12 @@ import { CicloDasFases, type TextosDigitados } from './CicloDasFases';
 import { textosDasFases } from './corpoDaConsultoria';
 import { ExemploDoPeso } from './ExemploDoPeso';
 import { PrazoDaAtualizacao } from './PrazoDaAtualizacao';
+import { PreviaDaFaseDaAluna } from './PreviaDaFaseDaAluna';
 import { RodapeDeSalvar } from './RodapeDeSalvar';
 import { useSalvarConsultoria } from './useSalvarConsultoria';
 
-/** Coluna da esquerda (Atualização e Peso) nas duas colunas. */
-const LARGURA_DA_ESQUERDA = 520;
-/**
- * Duas colunas a partir desta largura medida da área (o pedido: ~1280): a esquerda, o vão de 24 e uma direita de ~650 para a
- * grade 2×2. Em 1920 de janela com o menu aberto a área dá ~1330 (1920 − 240 do menu − 300 da lista − recuo e rolagem): 1280
- * ficaria no fio.
- */
-const LARGURA_DAS_DUAS_COLUNAS = 1200;
+/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo de `ComPrevia`). */
+const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;
 
 const AJUDA_DO_PRAZO = 'Vale para o aluno sem prazo próprio no cadastro. Preenche o início e o fim de cada pasta nova; vazio, a pasta nasce só com o início.';
 const AJUDA_DA_META = 'Pinta a variação do peso: verde na direção da meta, vermelho contra; sem meta, sem cor. Vale para o aluno sem meta própria no cadastro. Na ficha de cada aluno dá para trocar.';
@@ -43,15 +39,19 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
 };
 
 /**
- * Padrões do acompanhamento (Configurações › Alunos e atendimento; 28/11, duas colunas e exemplos ao vivo): o prazo da nova
+ * Padrões do acompanhamento (Configurações › Alunos e atendimento; 28/11, colunas e exemplos ao vivo): o prazo da nova
  * atualização, a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
- * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. A partir de ~1200 px de área: Atualização e Peso à
- * esquerda (520) e o ciclo no resto; abaixo disso (e sem o ciclo), uma coluna de `LARGURA_FORMULARIO`.
+ * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
+ * área medida da `Tela`): três a partir de 1440 (a prévia "Como a aluna vê" numa coluna própria, fixa ao rolar), duas de
+ * 900 a 1439 (a prévia embaixo das fases) e uma abaixo disso. As colunas ficam sempre na mesma ordem e no mesmo invólucro:
+ * trocar de arranjo não remonta os campos. A fase da prévia é daqui porque o campo e a prévia podem estar em colunas
+ * diferentes.
  */
 export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props) {
   const { cicloHabilitado } = useSessao();
   const { largura } = useAreaDaTela();
-  const duas = cicloHabilitado && largura >= LARGURA_DAS_DUAS_COLUNAS;
+  const colunas = colunasDoAcompanhamento(largura, cicloHabilitado);
+  const lado = colunas.tipo !== 'uma';
   const diasSalvos = consultoria.diasAtualizacaoPadrao ?? null;
   const [dias, setDias] = useState<number | null>(diasSalvos);
   const [legivel, setLegivel] = useState(true);
@@ -59,6 +59,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
   const [meta, setMeta] = useState<MetaDoPeso>(metaSalva);
   const salvas = textosDasFases(consultoria.textosFasesCiclo);
   const [fases, setFases] = useState(() => digitados(consultoria));
+  const [faseNaPrevia, setFaseNaPrevia] = useState<ChaveDaFase>(FASE_INICIAL_DA_PREVIA);
   // O ⓘ aberto sobe o cartão e a coluna dele (cada `View` da web empilha à parte) e solta o corte do cartão.
   const [dica, setDica] = useState<'prazo' | 'meta' | null>(null);
   // "Cancelar" recria a caixa do prazo: o texto que não era número ("1a") volta ao salvo junto.
@@ -84,7 +85,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
   const abrirDica = (qual: 'prazo' | 'meta') => (aberta: boolean) => setDica((atual) => (aberta ? qual : atual === qual ? null : atual));
 
   const esquerda = (
-    <View style={[estilos.coluna, duas ? estilos.esquerda : null, dica ? estilos.porCima : null]}>
+    <View testID="coluna-da-esquerda" style={[estilos.coluna, colunas.tipo === 'uma' ? null : { width: colunas.esquerda, flexShrink: 0 }, dica ? estilos.porCima : null]}>
       <Cartao titulo="Atualização" style={dica === 'prazo' ? estilos.cartaoComDica : null}
         acoes={<DicaDeTexto rotulo="Sobre o prazo da atualização" texto={AJUDA_DO_PRAZO} aoMudar={abrirDica('prazo')} />}>
         <PrazoDaAtualizacao key={reinicio} dias={dias} aoMudar={setDias} aoValidade={setLegivel} legivel={legivel} erro={erroDosDias} />
@@ -98,14 +99,23 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
       </Cartao>
     </View>
   );
+  const previa = <PreviaDaFaseDaAluna chave={faseNaPrevia} textos={atuais} aoEscolher={setFaseNaPrevia} />;
 
   return (
-    <View style={[estilos.tudo, duas ? null : estilos.umaColuna]}>
-      <View style={duas ? estilos.duas : estilos.coluna}>
+    <View style={estilos.tudo}>
+      <View style={lado ? estilos.linha : estilos.coluna}>
         {esquerda}
         {cicloHabilitado ? (
-          <View style={duas ? estilos.direita : null}>
-            <CicloDasFases fases={fases} erros={errosDasFases} aoMudar={(chave, valor) => setFases((a) => ({ ...a, [chave]: valor }))} />
+          <View testID="coluna-do-ciclo" style={colunas.tipo === 'tres' ? { width: colunas.ciclo, flexShrink: 0 } : lado ? estilos.flexivel : null}>
+            <CicloDasFases fases={fases} erros={errosDasFases} recolhivel={!lado} aoFocar={setFaseNaPrevia}
+              aoMudar={(chave, valor) => setFases((a) => ({ ...a, [chave]: valor }))}
+              previa={colunas.tipo === 'tres' ? null : previa} />
+          </View>
+        ) : null}
+        {/* A coluna estica até a altura da linha (o `sticky` precisa de onde andar); o cartão gruda no topo ao rolar. */}
+        {colunas.tipo === 'tres' ? (
+          <View testID="coluna-da-previa-da-fase" style={[estilos.colunaDaPrevia, { width: colunas.previa }]}>
+            <View style={GRUDADA}><Cartao titulo="Como a aluna vê">{previa}</Cartao></View>
           </View>
         ) : null}
       </View>
@@ -118,11 +128,10 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
 
 const estilos = StyleSheet.create({
   tudo: { gap: espaco(2) },
-  umaColuna: { maxWidth: LARGURA_FORMULARIO },
   coluna: { gap: espaco(2) },
-  duas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
-  esquerda: { width: LARGURA_DA_ESQUERDA, flexShrink: 0 },
-  direita: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DAS_COLUNAS },
+  flexivel: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  colunaDaPrevia: { flexShrink: 0, alignSelf: 'stretch' },
   porCima: { zIndex: 10 },
   // Só com o balão aberto: o corte arredonda os cantos da faixa, mas cortaria o balão que sai do cartão.
   cartaoComDica: { overflow: 'visible', zIndex: 10 },

@@ -18,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
+ * V119 (paleta de 10 cores): INDIGO, VIOLETA e MAGENTA viram AZUL, ROXO e ROSA nas tags que já existem, as outras ficam, e o CHECK
+ * novo aceita os 10 códigos e recusa os antigos.
+ * <p>
  * V093 sobre dados da V092: {@code tag_aluno} recusa o mesmo nome sem caixa nem acento na consultoria (e aceita em outra), nome vazio
  * ou acima de 30, cor fora da lista fechada; {@code aluno_tag} recusa a mesma tag duas vezes no aluno, aluno ou tag de outra
  * consultoria (FKs compostas) e some junto com o aluno ou com a tag (ON DELETE CASCADE), sem apagar o resto. Usa outro banco na
@@ -95,6 +98,41 @@ class TagsDeAlunoMigrationTest extends AbstractIntegrationTest {
                 assertThat(contar(c, "select count(*) from aluno_tag where aluno_id = '" + ALUNO + "'")).isZero();
                 assertThat(contar(c, "select count(*) from aluno_tag where aluno_id = '" + OUTRO_ALUNO + "'")).isEqualTo(1);
                 assertThat(contar(c, "select count(*) from tag_aluno where id = '" + retorno + "'")).isEqualTo(1);
+            }
+        } finally {
+            admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
+        }
+    }
+
+    @Test
+    void v119MapeiaOsTresCodigosAntigosEAmpliaOCheck() throws Exception {
+        String banco = "v119_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        try {
+            admin("postgres", "CREATE DATABASE " + banco);
+            flyway(banco).target("93").load().migrate();
+            try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+                st.execute("insert into consultoria(id, nome, slug) values ('" + CONSULTORIA + "', 'Consultoria fictícia V119', 'v119-"
+                        + CONSULTORIA + "')");
+                String[] antigas = {"CIANO", "AZUL", "INDIGO", "VIOLETA", "MAGENTA"};
+                for (String cor : antigas) {
+                    st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Tag " + cor, cor));
+                }
+                assertThat(flyway(banco).target("119").load().migrate().success).isTrue();
+                // Rodar de novo não faz nada (o UPDATE e o CHECK já estão no lugar).
+                assertThat(flyway(banco).target("119").load().migrate().migrationsExecuted).isZero();
+
+                String[][] esperado = {{"CIANO", "CIANO"}, {"AZUL", "AZUL"}, {"INDIGO", "AZUL"}, {"VIOLETA", "ROXO"}, {"MAGENTA", "ROSA"}};
+                for (String[] par : esperado) {
+                    assertThat(contar(c, "select count(*) from tag_aluno where nome = 'Tag " + par[0] + "' and cor = '" + par[1] + "'"))
+                            .isEqualTo(1);
+                }
+                for (String cor : new String[]{"CINZA", "VERMELHO", "LARANJA", "AMBAR", "VERDE", "VERDE_AGUA", "ROXO", "ROSA"}) {
+                    st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Nova " + cor, cor));
+                }
+                for (String cor : new String[]{"INDIGO", "VIOLETA", "MAGENTA", "MARCA", "azul"}) {
+                    assertThatThrownBy(() -> st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Recusada " + cor, cor)))
+                            .hasMessageContaining("ck_tag_aluno_cor");
+                }
             }
         } finally {
             admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { urlDaApi } from '../../../api/cliente';
 import type { TipoDeLembrete } from '../../../api/financeiroTipos';
 import { consultoria } from '../../../api/rotas';
+import { LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO, tituloDaPrevia } from '../../../dominio/colunasDosLembretes';
 import { PAPEL_DA_FOLHA } from '../../../dominio/editorDoPdf';
 import { ORIGEM_PUBLICA_DO_APP } from '../../../dominio/loja';
 import { NOME_DO_PRODUTO } from '../../../dominio/produto';
@@ -14,6 +15,7 @@ import { useTema } from '../../../tema/TemaProvider';
 import { espaco, fontes, marcaParaTexto, RAIO } from '../../../tema/tokens';
 import { Cartao } from '../../../ui/Cartao';
 import { Escolha, type OpcaoEscolha } from '../../../ui/Escolha';
+import { Selo } from '../../../ui/Selo';
 import { Texto } from '../../../ui/Texto';
 import { useCarregar } from '../../../ui/useCarregar';
 
@@ -31,51 +33,77 @@ const TINTA_DO_PAPEL = '#111111';
  * `TextoDoLembrete` do servidor) com dados fictícios, numa miniatura de caixa de entrada: remetente (nome de Configurações ›
  * Contato, senão o nome da consultoria, "via" o app), assunto e, no papel branco como o e-mail, o topo da marca (logo ou o
  * nome na cor da marca com 4,5:1, `marcaParaTexto`, sobre um fio da mesma cor) e os parágrafos, com "Abra o app para ver
- * como pagar" e o endereço da Conta. Sem botão nem link de pagamento (o servidor nunca põe). Antes · No dia · Depois é escolha
- * única (`ui/Escolha`). Nada é enviado. O nome do remetente vem do `GET /consultoria`, que nem todo perfil lê: sem ele, vale o
- * nome da consultoria da sessão.
+ * como pagar" e o endereço da Conta. Sem botão nem link de pagamento (o servidor nunca põe). Nada é enviado. O nome do
+ * remetente vem do `GET /consultoria`, que nem todo perfil lê: sem ele, vale o nome da consultoria da sessão.
+ * `escolha` (padrão): Antes · No dia · Depois em escolha única (`ui/Escolha`) e um e-mail. `lado-a-lado` (área ≥ 1880,
+ * `dominio/colunasDosLembretes`): os três e-mails lado a lado, cada um com o seu título e, desligado, o selo "Desligado".
  */
-export function PreviaDoEmail({ dias }: { dias: DiasDosLembretes }) {
-  const { cores, bordas } = useTema();
+export function PreviaDoEmail({ dias, modo = 'escolha' }: { dias: DiasDosLembretes; modo?: 'escolha' | 'lado-a-lado' }) {
+  const { cores } = useTema();
   const { marca } = useSessao();
   const [tipo, setTipo] = useState<TipoDeLembrete>('ANTES');
   const nomeEscolhido = useCarregar('consultoria-remetente', () => consultoria().then((c) => c.emailRemetenteNome ?? null, () => null)).dados ?? null;
+  const remetente = remetenteDoEmail(nomeEscolhido, marca?.nome ?? null, NOME_DO_PRODUTO);
+  return (
+    <Cartao titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
+      {modo === 'lado-a-lado' ? (
+        <View style={estilos.lado}>
+          {ENVIOS.map((e) => (
+            <View key={e.valor} testID={`previa-do-email-${e.valor}`} style={estilos.envio}>
+              {/* O selo fica na linha do título: os três e-mails começam na mesma altura, ligados ou não. */}
+              <View style={estilos.tituloDoEnvio}>
+                <Texto variante="secao" nivel={3}>{tituloDaPrevia(e.valor, dias)}</Texto>
+                {!envioLigado(dias, e.valor) ? <Selo texto="Desligado" /> : null}
+              </View>
+              <EmailDeExemplo tipo={e.valor} remetente={remetente} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <>
+          <Escolha descricao="Qual envio mostrar" opcoes={ENVIOS} valor={tipo} aoMudar={setTipo} />
+          {!envioLigado(dias, tipo) ? <Texto variante="suave" cor={cores.texto}>Este envio está desligado: com a configuração da tela, ele não sai.</Texto> : null}
+          <EmailDeExemplo tipo={tipo} remetente={remetente} testID="previa-do-email" />
+        </>
+      )}
+    </Cartao>
+  );
+}
+
+function EmailDeExemplo({ tipo, remetente, testID }: { tipo: TipoDeLembrete; remetente: string; testID?: string }) {
+  const { cores, bordas } = useTema();
+  const { marca } = useSessao();
   const nomeDaConsultoria = marca?.nome ?? null;
   const email = emailDoLembrete(tipo, { ...EXEMPLO_DO_EMAIL, nomeDaConsultoria, appUrl: ORIGEM_PUBLICA_DO_APP });
-  const ligado = envioLigado(dias, tipo);
   const corDaMarca = marca?.corPrimaria ? marcaParaTexto(marca.corPrimaria, PAPEL_DA_FOLHA) : TINTA_DO_PAPEL;
   const nome = nomeDaConsultoria?.trim() || null;
   return (
-    <Cartao titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
-      <Escolha descricao="Qual envio mostrar" opcoes={ENVIOS} valor={tipo} aoMudar={setTipo} />
-      {!ligado ? <Texto variante="suave" cor={cores.texto}>Este envio está desligado: com a configuração da tela, ele não sai.</Texto> : null}
-      <View testID="previa-do-email" style={[estilos.email, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
-        <View style={[estilos.cabecalho, { borderBottomColor: cores.divisor, borderBottomWidth: bordas.item }]}>
-          <LinhaDoCabecalho rotulo="De" valor={remetenteDoEmail(nomeEscolhido, nomeDaConsultoria, NOME_DO_PRODUTO)} />
-          <LinhaDoCabecalho rotulo="Assunto" valor={email.assunto} forte />
-        </View>
-        <View style={[estilos.corpo, { backgroundColor: PAPEL_DA_FOLHA }]}>
-          {marca?.logoUrl || nome ? (
-            <View testID="topo-da-marca" style={[estilos.topo, { borderBottomColor: corDaMarca }]}>
-              {marca?.logoUrl
-                ? <Image source={{ uri: urlDaApi(marca.logoUrl) }} accessibilityLabel={nome ?? 'Logo da consultoria'} style={estilos.logo} contentFit="contain" contentPosition="left" />
-                : <Texto style={[estilos.nome, { color: corDaMarca }]}>{nome}</Texto>}
-            </View>
-          ) : null}
-          {email.paragrafos.map((p) => {
-            if (email.link && p.endsWith(email.link)) {
-              return (
-                <Texto key={p} cor={TINTA_DO_PAPEL}>
-                  {p.slice(0, p.length - email.link.length)}
-                  <Texto style={[estilos.link, { color: corDaMarca }]}>{email.link}</Texto>
-                </Texto>
-              );
-            }
-            return <Texto key={p} cor={TINTA_DO_PAPEL}>{p}</Texto>;
-          })}
-        </View>
+    <View testID={testID} style={[estilos.email, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
+      <View style={[estilos.cabecalho, { borderBottomColor: cores.divisor, borderBottomWidth: bordas.item }]}>
+        <LinhaDoCabecalho rotulo="De" valor={remetente} />
+        <LinhaDoCabecalho rotulo="Assunto" valor={email.assunto} forte />
       </View>
-    </Cartao>
+      <View style={[estilos.corpo, { backgroundColor: PAPEL_DA_FOLHA }]}>
+        {marca?.logoUrl || nome ? (
+          <View testID="topo-da-marca" style={[estilos.topo, { borderBottomColor: corDaMarca }]}>
+            {marca?.logoUrl
+              ? <Image source={{ uri: urlDaApi(marca.logoUrl) }} accessibilityLabel={nome ?? 'Logo da consultoria'} style={estilos.logo} contentFit="contain" contentPosition="left" />
+              : <Texto style={[estilos.nome, { color: corDaMarca }]}>{nome}</Texto>}
+          </View>
+        ) : null}
+        {email.paragrafos.map((p) => {
+          if (email.link && p.endsWith(email.link)) {
+            return (
+              <Texto key={p} cor={TINTA_DO_PAPEL}>
+                {p.slice(0, p.length - email.link.length)}
+                <Texto style={[estilos.link, { color: corDaMarca }]}>{email.link}</Texto>
+              </Texto>
+            );
+          }
+          return <Texto key={p} cor={TINTA_DO_PAPEL}>{p}</Texto>;
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -90,6 +118,9 @@ function LinhaDoCabecalho({ rotulo, valor, forte }: { rotulo: string; valor: str
 }
 
 const estilos = StyleSheet.create({
+  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  envio: { flex: 1, minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO, gap: espaco(1.5) },
+  tituloDoEnvio: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1), minHeight: 28 },
   email: { borderRadius: RAIO, overflow: 'hidden' },
   cabecalho: { padding: espaco(2), gap: espaco(0.75) },
   linha: { flexDirection: 'row', gap: espaco(1), alignItems: 'baseline' },

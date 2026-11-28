@@ -18,46 +18,61 @@ import { Botao } from './Botao';
  * Foco (web): ao abrir vai ao primeiro campo ou caixa de marcar, senão à opção marcada (ou ao primeiro controle) da etapa; ao voltar, ao botão "Filtros" (dentro de
  * `barra`). Os seletores da etapa não abrem outra folha: com muitas opções, `Escolha` em chips que quebram linha.
  */
-export function useEtapaDeFiltros<T>({ valor, limpo, aoAplicar, rotuloDoAplicar, resultado }: {
+export function useEtapaDeFiltros<T>({ valor, limpo, aoAplicar, rotuloDoAplicar, resultado, abertaNoInicio = false }: {
   valor: T; limpo: T; aoAplicar: (filtros: T) => void;
+  /** Já nasce aberta, sem levar o foco (o painel lembrado aberto da folha "Escolher exercício" com espaço ao lado). */
+  abertaNoInicio?: boolean;
   /** Texto do botão principal a partir do rascunho ("Mostrar 18 exercícios"); vale mais que `resultado`. */
   rotuloDoAplicar?: (rascunho: T) => string;
   /** "Mostrar N <itens>" pela contagem do rascunho (o mesmo da `BarraDeFiltros`); sem ele nem `rotuloDoAplicar`, "Aplicar filtros". */
   resultado?: ResultadoDoRascunho<T>;
 }) {
-  const [rascunho, setRascunho] = useState<{ filtros: T } | null>(null);
+  const [rascunho, setRascunho] = useState<{ filtros: T } | null>(() => (abertaNoInicio ? { filtros: valor } : null));
   const quantos = useContagemDoRascunho(rascunho ? rascunho.filtros : null, resultado, valor);
   const aberta = rascunho !== null;
   // Já abriu nesta folha: quem tem `autoFocus` (a busca) não pega o foco de volta ao remontar.
   const [jaAbriu, setJaAbriu] = useState(false);
   const gatilho = useRef<View>(null);
   const corpoRef = useRef<View>(null);
+  // Para onde o foco vai quando a etapa abre ou fecha: abrir leva ao corpo, fechar ao botão "Filtros"; abrir sem foco e
+  // reiniciar (a folha fechou de vez) não mexem.
+  const focar = useRef<'corpo' | 'gatilho' | null>(null);
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined' || !jaAbriu) return;
-    const raiz = (aberta ? corpoRef.current : gatilho.current) as unknown as HTMLElement | null;
+    const destino = focar.current;
+    focar.current = null;
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || !destino) return;
+    const raiz = (destino === 'corpo' ? corpoRef.current : gatilho.current) as unknown as HTMLElement | null;
     // Busca ou chips de várias escolhas no topo (os grupos da folha de exercícios) vêm antes da opção marcada de um segmento abaixo.
-    const alvo = aberta
+    const alvo = destino === 'corpo'
       ? raiz?.querySelector<HTMLElement>('input, textarea, [role="checkbox"], [aria-pressed]') ?? raiz?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
         ?? raiz?.querySelector<HTMLElement>('button, [role="radio"], [tabindex="0"]')
       : raiz?.querySelector<HTMLElement>('button, [role="button"]');
     alvo?.focus();
-  }, [aberta, jaAbriu]);
+  }, [aberta]);
 
-  const fechar = () => setRascunho(null);
-  const aplicar = () => {
-    if (rascunho) aoAplicar(rascunho.filtros);
+  const fechar = () => {
+    if (!rascunho) return;
+    focar.current = 'gatilho';
+    setJaAbriu(true);
     setRascunho(null);
+  };
+  const aplicar = () => {
+    if (!rascunho) return;
+    aoAplicar(rascunho.filtros);
+    fechar();
   };
   return {
     aberta,
     jaAbriu,
     rascunho: rascunho?.filtros ?? valor,
     mudar: (filtros: T) => setRascunho({ filtros }),
-    abrir: () => { setJaAbriu(true); setRascunho({ filtros: valor }); },
-    /** Cancelar, X, Esc, fundo e voltar: volta à lista, sem aplicar. */
+    abrir: () => { focar.current = 'corpo'; setJaAbriu(true); setRascunho({ filtros: valor }); },
+    /** Abre sem tirar o foco de onde está (o painel lembrado aberto, que reaparece ao abrir a folha). */
+    abrirSemFoco: () => { focar.current = null; setRascunho({ filtros: valor }); },
+    /** Cancelar, X, Esc, fundo e voltar: volta à lista, sem aplicar, com o foco no botão "Filtros". */
     fechar,
     /** A folha fechou de vez: a próxima abertura começa na lista, sem rascunho, e a busca volta a pegar o foco. */
-    reiniciar: () => { setRascunho(null); setJaAbriu(false); },
+    reiniciar: () => { focar.current = null; setRascunho(null); setJaAbriu(false); },
     /** Envolve a `BarraDeFiltros naFolha` para o foco voltar ao botão "Filtros". */
     barra: (filtros: ReactNode) => <View ref={gatilho} collapsable={false}>{filtros}</View>,
     corpo: (seletores: ReactNode) => <View ref={corpoRef} collapsable={false} style={estilos.corpo}>{seletores}</View>,

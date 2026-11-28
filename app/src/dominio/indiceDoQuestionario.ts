@@ -6,8 +6,8 @@ import type { ProblemasAgrupados } from './editorQuestionario';
  * ao vivo"). A medida é a da área do próprio editor (o `onLayout` dele, como o `MuralComLateral`), não a da janela:
  * - abaixo de 1000 px: só o editor, com as abas Editar e Prévia (`simples`);
  * - de 1000 a < 1440: índice das seções à esquerda + editor, abas como antes (`indice`);
- * - de 1440 em diante: índice, editor (até `LARGURA_EDITOR_DE_CAMPOS`) e a prévia ao vivo de 560 px encostada à direita;
- *   as abas somem (`tres`).
+ * - de 1440 em diante: índice, editor (até `LARGURA_EDITOR_DE_CAMPOS`) e a prévia ao vivo (de 440 a 720, regra
+ *   `colunasComPrevia`); as abas somem (`tres`). Com tudo no máximo o bloco fica centralizado (`larguraDoBlocoComPrevia`).
  * Só na web: no celular e no tablet nativo nada muda (lá não há `sticky` nem a rolagem até a seção).
  */
 export type ArranjoDoEditor = 'simples' | 'indice' | 'tres';

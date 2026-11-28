@@ -9,6 +9,7 @@ import { grupoComSerie, uidDaAbaAposMudar } from '../../dominio/inspetorDoTreino
 import { restPauseNestaSerie } from '../../dominio/exemplosDePrescricao';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
+import { lugarDaPrevia, preferenciaDoClique } from '../../dominio/lugarDaPrevia';
 import { codigoTrabalho, nomeDoTipo, papelDe, tecnicaNaMetodologia } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
@@ -55,19 +56,20 @@ const TECNICAS_DE_1_CLIQUE: TipoDeTecnica[] = ['REST_PAUSE', 'CLUSTER', 'DROP_SE
 /**
  * Séries do exercício: uma aba por grupo ("Série 2 · WS"), o "+ Nova série" tracejado depois das abas (que mostra os botões
  * de 1 clique, "+ FS", "+ WS", "+ Rest pause"...) e, embaixo, o grupo da aba aberta (`EditorDoGrupoDeSeries`): o formulário
- * em linhas e a prévia do aluno ao lado (embaixo, na coluna estreita). Séries iguais e seguidas formam um grupo e se editam
+ * em linhas e a prévia do aluno ao lado, embaixo ou minimizada (`dominio/lugarDaPrevia`). Séries iguais e seguidas formam um grupo e se editam
  * juntas; o % e o RIR de cada série são próprios. Cada campo mostra o erro e o aviso da validação (a mesma da publicação).
  */
 export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita }: Props) {
-  const { identificacao, cores, preferencias } = useTema();
+  const { identificacao, cores, preferencias, escolherPreferencia } = useTema();
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
   const modalidade = cardio ? 'CARDIO' : null;
   const grupos = agrupar(series);
-  // A prévia do aluno ao lado do formulário pela largura desta coluna, não da janela (no inspetor de 1280 a coluna é estreita).
-  // Sem medida ainda, embaixo: a janela larga não diz que a coluna cabe, e a prévia pularia de lado para baixo.
+  // A prévia do aluno (ao lado, embaixo ou minimizada) pela preferência e pela largura desta coluna, não da janela (no
+  // inspetor de 1280 a coluna é estreita): `dominio/lugarDaPrevia`. Vem da preferência, então vale para todas as séries.
   const [largura, setLargura] = useState<number | null>(ultimaLargura);
-  const previaAoLado = largura !== null && largura >= LARGURA_DA_PREVIA_AO_LADO;
+  const lugar = lugarDaPrevia(preferencias?.previaNoEditor ?? 'AUTOMATICA', largura);
+  const alternarPrevia = (abrir: boolean) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) });
   const medir = (e: LayoutChangeEvent) => { ultimaLargura = e.nativeEvent.layout.width; setLargura(ultimaLargura); };
   // Uma aba por grupo; quem controla é o editor de treino (D8) quando passa `aoAbrirGrupo`, mesmo antes do primeiro toque.
   const [abertoInterno, setAbertoInterno] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const botoesDaNova = cardio || cheio ? null : <BotoesDeNovaSerie config={cfg} aoAdicionar={adicionar} />;
   // Estreito (390): a linha vira divulgação e o editor abre logo abaixo da série escolhida (guia premium pág. 9).
   const empilhado = largura !== null && largura < LARGURA_DAS_COLUNAS;
-  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => definirAberto(NENHUM_BLOCO_ABERTO)} previaAoLado={previaAoLado} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga}
+  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => definirAberto(NENHUM_BLOCO_ABERTO)} lugarDaPrevia={lugar} aoAlternarPrevia={alternarPrevia} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga}
     descansoSoDoGrupo={!descansoPorSerie}
     tipos={tipos} podeMais={!cheio} numero={iAberto + 1}
     porSerie={validacao.porSerieErros}
@@ -215,18 +217,13 @@ function problemaDaAba(nivel: Nivel): 'perigo' | 'atencao' | undefined {
   return nivel === 'sucesso' ? undefined : nivel;
 }
 
-/**
- * A partir desta largura da coluna das séries, a prévia do aluno fica à direita do formulário (SERIE-ABERTA, seção 1: ~900).
- * 920 = prévia (340) + vão (24) + recuos do corpo (24) e a faixa da série (4) + formulário de ~528, ainda acima do
- * `LARGURA_PARA_EMPILHAR` (520) das linhas. Em 1920 com o menu aberto a coluna tem ~996: a prévia fica ao lado.
- */
-const LARGURA_DA_PREVIA_AO_LADO = 920;
 /** Nenhuma série aberta (tocar na aberta ou "Fechar edição"): nunca é uid de série (`novoUid` gera UUID). */
 const NENHUM_BLOCO_ABERTO = 'nenhum-bloco-aberto';
 
 /**
  * Última largura medida: o cartão do exercício remonta ao trocar de exercício, e todos têm a mesma largura (sem piscar).
- * shortcut: na 1ª montagem ainda não há medida e a prévia abre embaixo por um quadro; se o salto incomodar, medir mais acima.
+ * shortcut: na 1ª montagem ainda não há medida e a prévia abre minimizada (Automática) ou embaixo (Sempre aberta) por um
+ * quadro; se o salto incomodar, medir mais acima.
  */
 let ultimaLargura: number | null = null;
 

@@ -12,7 +12,8 @@ import { alterarReceita, listarReceitas } from '../../api/rotas';
 import type { Configuracao, ConteudoPastaModelo, Receita } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
-import { tituloDoModelo } from '../../dominio/planoDoAluno';
+import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
+import { BLOCO_DA_MOBILIDADE } from '../../dominio/colunasDaMobilidade';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
@@ -34,7 +35,6 @@ import { FolhaReceitas } from '../FolhaReceitas';
 import { metodologiaParaSalvar, problemasDaMetodologia, type MetodologiaEmEdicao } from '../../dominio/edicaoMetodologia';
 import { CartaoMetodologia } from '../marca/CartaoMetodologia';
 import { listaDeProblemas, motivoDoSalvar } from '../marca/problemasDaTela';
-import { FaixaDoModelo } from '../plano/FaixaDoPlano';
 import { SecoesDeMobilidade } from '../mobilidade/SecoesDeMobilidade';
 import { SobreOModelo } from '../mobilidade/SobreAMobilidade';
 import { EditorSeries } from '../treino/EditorSeries';
@@ -76,26 +76,27 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     try { await alterarReceita(r.id, { ...r, nome: nome.trim(), descricao: descricao.trim() || null, conteudo: paraApi(conteudo) }); setPendente(false); aoSalvar(new Date()); avisar('Modelo salvo.', 'sucesso'); aoRecarregar(); }
     catch (e) { setErro(e); } finally { setSalvando(false); }
   };
-  const campoNome = <Campo rotulo="Nome do modelo" valor={nome} aoMudar={(v) => { setNome(v); setPendente(true); }} maxLength={120} erro={nome.trim() ? null : 'Informe o nome do modelo.'} />;
-  const campoDescricao = <Campo rotulo="Descrição (opcional)" valor={descricao} aoMudar={(v) => { setDescricao(v); setPendente(true); }} linhas={2} maxLength={LIMITE_DESCRICAO_DO_MODELO} />;
-  // Mobilidade (26/11): um cartão só, "Sobre o modelo": Nome e Descrição lado a lado e, embaixo, as Orientações.
-  const cartaoDoNome = mob
-    ? <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={nome.trim() ? null : 'Informe o nome do modelo.'}
-      orientacoes={mob.orientacoes} aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }}
-      aoMudarOrientacoes={(orientacoes) => mudarConteudo({ ...mob, orientacoes })} />
-    : <Cartao>{campoNome}{campoDescricao}</Cartao>;
+  // "Sobre o modelo" em todo tipo (28/11): Nome (1/3) e Descrição (2/3) na mesma linha; na mobilidade, as Orientações embaixo,
+  // e o cartão vai para a coluna da seção, como o 1º item do índice (`SecoesDeMobilidade`).
+  const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
+  const cartaoDoNome = <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome}
+    orientacoes={mob ? { valor: mob.orientacoes, aoMudar: (orientacoes) => mudarConteudo({ ...mob, orientacoes }) } : undefined}
+    aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />;
   const situacao: SituacaoDoEditor = salvando ? 'salvando' : erro ? 'erro' : pendente ? 'pendente' : 'salvo';
   return <TelaDoEditor
     colunas={r.tipo === 'MOBILIDADE'}
-    cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
+    // A mobilidade para na soma dos máximos de índice | seção | prévia (2428), centralizada; os outros tipos, nos 1040 de sempre.
+    largura={mob ? BLOCO_DA_MOBILIDADE : undefined}
+    // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
+    cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
     barra={<BarraDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
       desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} />}>
-    <FaixaDoModelo />
-    {cartaoDoNome}
+    {mob ? null : cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}
     {r.tipo === 'SERIES' ? <Cartao titulo="Séries"><EditorSeries series={(conteudo as { series: ReturnType<typeof seriesDaReceita> }).series} config={configDaConsultoria} cardio={false} aoMudar={(series) => mudarConteudo({ series })} /></Cartao> : null}
-    {mob ? <SecoesDeMobilidade conteudo={mob} aoMudar={mudarConteudo} /> : null}
+    {mob ? <SecoesDeMobilidade conteudo={mob} aoMudar={mudarConteudo}
+      sobre={{ cartao: cartaoDoNome, titulo: 'Sobre o modelo', linha: 'Nome, descrição e orientações', comProblema: erroDoNome !== null }} /> : null}
     {r.tipo === 'PASTA_PLANO' ? <Cartao titulo="Planos do pacote" descricao="Cópias dos modelos de semana, dieta e mobilidade. Mudar o modelo original depois não muda o pacote: para atualizar um item, remova e adicione de novo.">
       {pasta.planos.length === 0 ? <Texto variante="suave">Pacote vazio. Adicione uma semana de treino, uma dieta ou uma mobilidade.</Texto> : null}
       {pasta.planos.map((p, i) => <ItemDoPacote key={i} posicao={i} total={pasta.planos.length} plano={p}

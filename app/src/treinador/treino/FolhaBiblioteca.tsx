@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react-native';
-import { useEffect, useId, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from 'react-native';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type NativeSyntheticEvent, type TextInputKeyPressEventData } from 'react-native';
 
 import { listarExercicios } from '../../api/rotas';
 import type { Exercicio, ExercicioPlano } from '../../api/tipos';
@@ -11,6 +11,9 @@ import {
   passaNosFiltros, rotuloDoMostrar, SEM_FILTROS_DE_EXERCICIOS, semOFiltro, type FiltrosDeExercicios,
 } from '../../dominio/exerciciosDaBiblioteca';
 import { selecaoDepoisDoGrupo } from '../../dominio/filtrosDosCartoes';
+import {
+  ESPERA_DA_APLICACAO_AO_VIVO, gravarPainelAberto, larguraDaFolhaComPainel, lerPainelAberto, modoDoPainelDaEscolha, type Guarda,
+} from '../../dominio/painelDeFiltrosDaEscolha';
 import { comContagemDasModalidades } from '../../dominio/painelDeExercicios';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
@@ -27,6 +30,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { LADO_DA_MINIATURA, LegendaDasModalidades, LinhaDoExercicio, PainelDeExercicios } from '../biblioteca/ModalidadeDoExercicio';
 import { FiltroDoTipoDeCardio } from './FiltroDoTipoDeCardio';
+import { CabecalhoPorCima, CorpoPorCima, PainelAoLado } from './PainelDeFiltrosDaEscolha';
 
 /** Compara sem acento e sem caixa ("rosca" acha "Rosca Direta"). */
 export function normalizar(texto: string): string {
@@ -45,6 +49,16 @@ const ponteiroAndou = (e: object) => ('movementX' in e && !!e.movementX) || ('mo
 
 type Linha ={ tipo: 'exercicio'; exercicio: Exercicio } | { tipo: 'manual'; nome: string; texto: string; rotulo: string };
 
+/** O `localStorage` do navegador, onde o painel aberto é lembrado; fora da web (ou se o navegador o bloqueia), nenhum. */
+function guardaDoAparelho(): Guarda | null {
+  if (Platform.OS !== 'web') return null;
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Escolher o exercício da biblioteca da consultoria (`docs/design-e-front.md`; a mesma linha, legenda e painel de filtros da
  * Biblioteca › Exercícios). Também dá para usar só o nome digitado, sem ligar à biblioteca: quando a busca não acha nenhum
@@ -55,8 +69,12 @@ type Linha ={ tipo: 'exercicio'; exercicio: Exercicio } | { tipo: 'manual'; nome
  * ou a alternativa de um cardio) a folha é "Escolher cardio": só os cardios da biblioteca, sem o filtro de modalidade, com
  * o "Tipo de cardio" no lugar do grupo muscular (que o cardio não tem, D13 de docs/planos/cardio-e-hiit.md) e a linha
  * "● Cardio · Escada". Os filtros (grupo muscular ou tipo de cardio em vários, modalidade, vídeo
- * e imagem) são uma etapa da mesma folha (`ui/EtapaDeFiltros`, sem painel por cima) e Aplicar/Cancelar/Esc voltam à lista com
- * a busca e as marcações (aplicar outros filtros tira só o que não passa neles, com aviso: `selecaoDepoisDoGrupo`).
+ * e imagem) nunca abrem outro modal (item 10 de 28/11, `dominio/painelDeFiltrosDaEscolha`): com a janela de 1440 ou mais, o
+ * painel fica ao lado da lista, a folha alarga e cada mudança vale na hora (o aberto é lembrado no aparelho); de 1024 a 1439
+ * ele entra por cima da lista na mesma folha, com o rascunho e o rodapé; abaixo, é a etapa da folha (`ui/EtapaDeFiltros`).
+ * Com o painel aberto, X, Esc, fundo e voltar fecham só ele e voltam à lista com a busca e as marcações (aplicar outros
+ * filtros tira só o que não passa neles, com aviso: `selecaoDepoisDoGrupo`). Trocar exercício e Adicionar alternativa usam
+ * esta mesma folha.
  *
  * `atual` (trocar): a folha abre filtrada pelo grupo dele (no cardio, pelo tipo; um chip que se tira) e com a linha dele
  * marcada "Atual".
@@ -109,13 +127,51 @@ export function FolhaBiblioteca({
     setMarcados(r.marcados);
     setAvisoDoGrupo(r.aviso);
   };
-  const etapa = useEtapaDeFiltros({ valor: filtros, limpo: SEM_FILTROS_DE_EXERCICIOS, aoAplicar: aplicarFiltros, rotuloDoAplicar: (f) => rotuloDoMostrar(passam(f).length, cardio) });
+  // Onde o painel "Filtros" abre, pela janela (a folha é um modal sobre ela): ao lado da lista, por cima dela ou na etapa.
+  const { width: janela } = useWindowDimensions();
+  const modo = modoDoPainelDaEscolha(janela);
+  // Ao lado, cada mudança do painel fica em `pendente` (o que ele mostra) e vale na lista depois da pausa.
+  const [pendente, setPendente] = useState<FiltrosDeExercicios | null>(null);
+  const [versaoDoPainel, setVersaoDoPainel] = useState(0);
+  const aplicarJa = (f: FiltrosDeExercicios) => { setPendente(null); aplicarFiltros(f); };
+  const aplicarAgora = useRef(aplicarFiltros);
+  useEffect(() => { aplicarAgora.current = aplicarFiltros; });
+  useEffect(() => {
+    if (!pendente) return;
+    const espera = setTimeout(() => { aplicarAgora.current(pendente); setPendente(null); }, ESPERA_DA_APLICACAO_AO_VIVO);
+    return () => clearTimeout(espera);
+  }, [pendente]);
+  // Ao lado, o painel lembrado aberto neste aparelho já reaparece aberto, sem tirar o foco da busca da lista.
+  const [abertaNoInicio] = useState(() => visivel && modo === 'aoLado' && lerPainelAberto(guardaDoAparelho()));
+  const etapa = useEtapaDeFiltros({
+    valor: filtros, limpo: SEM_FILTROS_DE_EXERCICIOS, aoAplicar: aplicarFiltros, rotuloDoAplicar: (f) => rotuloDoMostrar(passam(f).length, cardio), abertaNoInicio,
+  });
   // Cada abertura começa na lista, sem busca, sem nada marcado e com os filtros de abrir (estado derivado da prop, o padrão do React).
   const [estavaVisivel, setEstavaVisivel] = useState(visivel);
   if (visivel !== estavaVisivel) {
     setEstavaVisivel(visivel);
-    if (!visivel) { setMarcados(new Set()); setAvisoDoGrupo(null); setBusca(''); setEscolhidos(null); setDestaque(null); etapa.reiniciar(); }
+    if (!visivel) { setMarcados(new Set()); setAvisoDoGrupo(null); setBusca(''); setEscolhidos(null); setDestaque(null); setPendente(null); etapa.reiniciar(); }
+    else if (modo === 'aoLado' && lerPainelAberto(guardaDoAparelho())) etapa.abrirSemFoco();
   }
+  // Ao cruzar 1440 ou 1024 com o painel aberto, ele continua aberto com o mesmo valor: o que estava pendente ao lado vira o
+  // rascunho; o rascunho de cima vira o pendente ao lado (e vale na lista).
+  const [modoAnterior, setModoAnterior] = useState(modo);
+  if (modo !== modoAnterior) {
+    setModoAnterior(modo);
+    if (etapa.aberta && modoAnterior === 'aoLado') { const f = pendente ?? filtros; aplicarJa(f); etapa.mudar(f); }
+    else if (etapa.aberta && modo === 'aoLado') setPendente(etapa.rascunho);
+  }
+  const guarda = guardaDoAparelho();
+  const abrirPainel = () => { if (modo === 'aoLado') gravarPainelAberto(guarda, true); etapa.abrir(); };
+  // Fechar o painel ao lado vale o que ainda estava na pausa; por cima e na etapa, descarta o rascunho (o Cancelar). Só a
+  // escolha de fechar (o botão "Filtros" e o ✕ do painel) é lembrada: o Esc, o X e o fundo da folha são o caminho para sair
+  // dela (o segundo Esc fecha a folha), e quem trabalha com o painel aberto o encontra aberto na próxima vez.
+  const fecharPainel = (lembrar = false) => {
+    if (modo === 'aoLado') { if (pendente) aplicarJa(pendente); if (lembrar) gravarPainelAberto(guarda, false); }
+    etapa.fechar();
+  };
+  const fecharPainelDeVez = () => fecharPainel(true);
+  const filtrosDoPainel = pendente ?? filtros;
   const chips = chipsDosExercicios(filtros, grupos);
   const assunto = cardio ? 'cardio' : 'exercícios';
   const alternar = (id: string, marcar: boolean) =>
@@ -182,27 +238,6 @@ export function FolhaBiblioteca({
     document.getElementById(`${prefixo}-opcao-${ativa}`)?.scrollIntoView?.({ block: 'nearest' });
   }, [ativa, prefixo, visivel]);
 
-  if (etapa.aberta) {
-    return (
-      <Folha visivel={visivel} titulo={`Filtros de ${assunto}`} aoFechar={etapa.fechar} rodape={etapa.rodape} largura={LARGURA_FOLHA_LARGA}>
-        {etapa.corpo(
-          <PainelDeExercicios atual={etapa.rascunho} mudar={etapa.mudar} grupos={grupos} comModalidade={!cardio}
-            // O cardio não tem grupo muscular: o "Tipo de cardio" fica na coluna da esquerda.
-            esquerda={cardio ? (
-              <FiltroDoTipoDeCardio opcoes={tipos} marcados={etapa.rascunho.tiposDeCardio}
-                aoMudar={(m) => etapa.mudar({ ...etapa.rascunho, tiposDeCardio: m })} />
-            ) : undefined}
-            opcoesDeModalidades={comContagemDasModalidades(opcoesDeModalidade(modalidadesExistentes(daFolha), etapa.rascunho.modalidades), daFolha)} />,
-        )}
-        {multiplo && marcados.size > 0 ? (
-          <Texto variante="pequeno">
-            {marcados.size === 1 ? '1 exercício marcado' : `${marcados.size} exercícios marcados`}. Ao aplicar outros filtros, sai da seleção o que não passar neles.
-          </Texto>
-        ) : null}
-      </Folha>
-    );
-  }
-
   const vazio = dados && filtrados.length === 0 ? (
     daFolha.length === 0
       ? alternativaDe ? 'Nenhum outro exercício do mesmo tipo na biblioteca. Cadastre ou importe na tela Biblioteca.'
@@ -213,24 +248,63 @@ export function FolhaBiblioteca({
           : `Nenhum ${cardio ? 'cardio' : 'exercício'} com “${busca.trim()}” na biblioteca.`
   ) : null;
 
+  // Os filtros: os mesmos seletores nos três modos (ao lado, numa coluna; por cima e na etapa, em duas a partir de 700 px).
+  const seletores = (atual: FiltrosDeExercicios, mudar: (f: FiltrosDeExercicios) => void) => (
+    <PainelDeExercicios atual={atual} mudar={mudar} grupos={grupos} comModalidade={!cardio}
+      // O cardio não tem grupo muscular: o "Tipo de cardio" fica no lugar dele.
+      esquerda={cardio ? <FiltroDoTipoDeCardio opcoes={tipos} marcados={atual.tiposDeCardio} aoMudar={(m) => mudar({ ...atual, tiposDeCardio: m })} /> : undefined}
+      opcoesDeModalidades={comContagemDasModalidades(opcoesDeModalidade(modalidadesExistentes(daFolha), atual.modalidades), daFolha)} />
+  );
+  const idDoPainel = `${prefixo}-filtros`;
+  const rotuloDoPainel = `Filtros de ${assunto}`;
+  const aoLado = modo === 'aoLado' && etapa.aberta;
+  const porCima = modo === 'porCima' && etapa.aberta;
+  const naEtapa = modo === 'etapa' && etapa.aberta;
+  // Por cima e na etapa a lista sai de vista (o rascunho e o rodapé "Mostrar N" mandam); ao lado ela fica e filtra na hora.
+  const semLista = porCima || naEtapa;
+  const corpoDaEtapa = semLista ? (
+    <>
+      {etapa.corpo(seletores(etapa.rascunho, etapa.mudar))}
+      {multiplo && marcados.size > 0 ? (
+        <Texto variante="pequeno">
+          {marcados.size === 1 ? '1 exercício marcado' : `${marcados.size} exercícios marcados`}. Ao aplicar outros filtros, sai da seleção o que não passar neles.
+        </Texto>
+      ) : null}
+    </>
+  ) : null;
+  const limparDoLado = chipsDosExercicios(filtrosDoPainel, grupos).length > 0
+    ? () => { aplicarJa(SEM_FILTROS_DE_EXERCICIOS); setVersaoDoPainel((v) => v + 1); }
+    : undefined;
+
   return (
     <Folha
       visivel={visivel}
-      titulo={alternativaDe ? 'Escolher alternativa' : cardio ? 'Escolher cardio' : 'Escolher exercício'}
-      aoFechar={aoFechar}
-      largura={LARGURA_FOLHA_LARGA}
-      statusDoRodape={avisoDoGrupo ? <Texto variante="pequeno" role="status">{avisoDoGrupo}</Texto> : undefined}
-      rodape={multiplo ? (
+      // Na etapa (janela < 1024) a folha vira "Filtros de exercícios", como sempre; por cima e ao lado, continua a de escolher.
+      titulo={naEtapa ? rotuloDoPainel : alternativaDe ? 'Escolher alternativa' : cardio ? 'Escolher cardio' : 'Escolher exercício'}
+      // Com o painel aberto, o X, o Esc, o fundo e o voltar fecham só o painel (o segundo Esc fecha a folha).
+      aoFechar={etapa.aberta ? () => fecharPainel() : aoFechar}
+      largura={aoLado ? larguraDaFolhaComPainel(janela) : LARGURA_FOLHA_LARGA}
+      faixa={porCima ? <CabecalhoPorCima aoFechar={fecharPainelDeVez} /> : undefined}
+      aoLado={aoLado ? (
+        <PainelAoLado id={idDoPainel} rotulo={rotuloDoPainel} aoFechar={fecharPainelDeVez} aoLimpar={limparDoLado}>
+          {etapa.corpo(<View key={versaoDoPainel}>{seletores(filtrosDoPainel, setPendente)}</View>)}
+        </PainelAoLado>
+      ) : undefined}
+      statusDoRodape={!semLista && avisoDoGrupo ? <Texto variante="pequeno" role="status">{avisoDoGrupo}</Texto> : undefined}
+      rodape={semLista ? etapa.rodape : multiplo ? (
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
           <Botao rotulo={marcados.size > 1 ? `Adicionar ${marcados.size} exercícios` : 'Adicionar exercício'}
             aoTocar={adicionar} desabilitado={marcados.size === 0} motivo="Marque ao menos um exercício." />
         </>
       ) : undefined}>
+      {porCima ? <CorpoPorCima id={idDoPainel} rotulo={rotuloDoPainel}>{corpoDaEtapa}</CorpoPorCima> : corpoDaEtapa}
+      {semLista ? null : (<>
       {etapa.barra(
-        <BarraDeFiltros valor={filtros} limpo={SEM_FILTROS_DE_EXERCICIOS} aoAplicar={aplicarFiltros} chips={chips}
-          aoTirar={(chave) => aplicarFiltros(semOFiltro(filtros, chave))} seletores={() => null}
-          painelLateral={{ titulo: `Filtros de ${assunto}` }} naFolha={{ abrir: etapa.abrir }}
+        <BarraDeFiltros valor={filtros} limpo={SEM_FILTROS_DE_EXERCICIOS} aoAplicar={aplicarJa} chips={chips}
+          aoTirar={(chave) => aplicarJa(semOFiltro(filtrosDoPainel, chave))} seletores={() => null}
+          painelLateral={{ titulo: rotuloDoPainel }}
+          naFolha={{ abrir: etapa.aberta ? fecharPainelDeVez : abrirPainel, aberto: etapa.aberta, controla: idDoPainel }}
           busca={{
             rotulo: 'Buscar na biblioteca', valor: busca, aoMudar: setBusca, placeholder: cardio ? 'Ex.: Esteira, bicicleta' : 'Nome, grupo ou equipamento',
             campo: {
@@ -283,6 +357,7 @@ export function FolhaBiblioteca({
         </View>
       ) : null}
       <MostrarMais limite={limite} total={filtrados.length} aoMostrarMais={mostrarMais} />
+      </>)}
     </Folha>
   );
 }

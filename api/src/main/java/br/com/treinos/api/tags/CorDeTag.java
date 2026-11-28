@@ -5,11 +5,11 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * As cores que uma tag aceita: as de identificação do app ({@code CHAVES_DE_IDENTIFICACAO} em {@code tema/tokens.ts}); nunca a cor
- * da marca nem as de situação. O app guarda só o código e resolve a cor pelo tema. Espelhada no CHECK {@code ck_tag_aluno_cor} (V093).
+ * A paleta fechada de 10 cores de uma tag, nesta ordem (a mesma do app): o app guarda só o código e resolve a cor pelo tema; sem cor
+ * livre. Espelhada no CHECK {@code ck_tag_aluno_cor} (V119; V093 tinha 5, e INDIGO, VIOLETA e MAGENTA viraram AZUL, ROXO e ROSA).
  */
 public enum CorDeTag {
-    CIANO, AZUL, INDIGO, VIOLETA, MAGENTA;
+    CINZA, VERMELHO, LARANJA, AMBAR, VERDE, VERDE_AGUA, CIANO, AZUL, ROXO, ROSA;
 
     /** O código sem diferença de caixa; vazio se não é uma das cores. */
     static Optional<CorDeTag> ler(String codigo) {

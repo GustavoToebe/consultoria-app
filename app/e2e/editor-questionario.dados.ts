@@ -63,14 +63,39 @@ const CONFIG: ConfiguracaoInscricao = {
   camposOcultos: ['ORIGEM'], versao: 1,
 };
 
-/** Abre o editor (anamnese ou inscrição) na largura dada, com o tema guardado no aparelho do treinador. */
-export async function abrirEditor(page: Page, { qual, largura, altura = 900, tema = 'ESCURO', extra = {}, rascunho }: {
+/** Preferências do treinador gravadas no aparelho antes de a página carregar: o tema e, se pedida, a largura do conteúdo. */
+export function gravarPreferencias(page: Page, tema: 'ESCURO' | 'CLARO' | null, larguraConteudo?: 'AUTOMATICA' | 'LIMITADA') {
+  const preferencias = { ...(tema ? { tema } : {}), ...(larguraConteudo ? { larguraConteudo } : {}) };
+  return page.addInitScript(([u, p]) => localStorage.setItem(`treinos:${u}:preferencias`, p), [TREINADOR.id, JSON.stringify(preferencias)] as const);
+}
+
+/**
+ * Área disponível dos editores com `TelaDoEditor` (dentro do recuo da rolagem) e a caixa do bloco (o pai da barra grudada,
+ * que é cabeçalho + corpo): para conferir que o bloco fica centralizado, com margens iguais (questionário e mobilidade).
+ */
+export function medirArea(page: Page) {
+  return page.evaluate(() => {
+    const bloco = document.getElementById('barra-do-editor')!.parentElement!;
+    const area = bloco.parentElement!;
+    const s = getComputedStyle(area);
+    const r = area.getBoundingClientRect();
+    const b = bloco.getBoundingClientRect();
+    const esquerda = r.left + parseFloat(s.paddingLeft);
+    const direita = r.right - parseFloat(s.paddingRight);
+    return { area: direita - esquerda, bloco: { x: b.left, largura: b.width }, margemEsquerda: b.left - esquerda, margemDireita: direita - b.right };
+  });
+}
+
+/** Abre o editor (anamnese ou inscrição) na largura dada, com o tema (e, se pedida, a largura do conteúdo) guardados no aparelho do treinador. */
+export async function abrirEditor(page: Page, { qual, largura, altura = 900, tema = 'ESCURO', larguraConteudo, extra = {}, rascunho }: {
   qual: 'anamnese' | 'inscricao' | 'atualizacao'; largura: number; altura?: number; tema?: 'ESCURO' | 'CLARO'; extra?: RespostasApi;
+  /** "Largura do conteúdo" das preferências; sem ela, a padrão (Automática). */
+  larguraConteudo?: 'AUTOMATICA' | 'LIMITADA';
   /** Rascunho próprio (no lugar da anamnese de 57 perguntas ou das perguntas da inscrição). */
   rascunho?: ConteudoQuestionario;
 }) {
   await page.setViewportSize({ width: largura, height: altura });
-  await page.addInitScript(([u, t]) => localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+  await gravarPreferencias(page, tema, larguraConteudo);
   const id = qual === 'anamnese' ? ANAMNESE_ID : qual === 'atualizacao' ? ATUALIZACAO_ID : INSCRICAO_ID;
   let atual = qual === 'anamnese' ? detalhe(ANAMNESE_ID, 'Anamnese completa', 'ANAMNESE', rascunho ?? ANAMNESE)
     : qual === 'atualizacao' ? detalhe(ATUALIZACAO_ID, 'Atualização completa', 'ATUALIZACAO', rascunho ?? ANAMNESE) : detalhe(INSCRICAO_ID, 'Inscrição', 'INSCRICAO', rascunho ?? INSCRICAO);

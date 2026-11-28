@@ -3,7 +3,10 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
 
 import { arquivarModeloDeContrato, listarModelosDeContrato, type ModeloDeContrato } from '../../api/contratos';
-import { apoioGruda, VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
+import {
+  LARGURA_DO_BLOCO_DOS_CONTRATOS, LARGURA_DO_PRAZO, LARGURA_MAXIMA_DOS_MODELOS, prazoAoLado, VAO_DOS_CONTRATOS,
+} from '../../dominio/arranjoDosContratos';
+import { apoioGruda } from '../../dominio/arranjoPrincipalComApoio';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -27,7 +30,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
-import { CartaoComoFunciona } from './ComoFuncionaOContrato';
+import { CartaoCamposDoContrato } from './ComoFuncionaOContrato';
 import { FolhaModeloDeContrato, type AbaDoModelo } from './FolhaModeloDeContrato';
 import { CartaoPrazoParaAssinar, usePrazoParaAssinar } from './PrazoParaAssinar';
 
@@ -35,10 +38,6 @@ export const CONTRATOS_INDISPONIVEL = 'CONTRATOS_INDISPONIVEL';
 export const TEXTO_SEM_INTERNET = 'Confira a internet e tente de novo.';
 const DESCRICAO = 'Modelos de contrato que você gera para o aluno assinar no app. Os campos entre chaves são preenchidos com os dados de cada aluno.';
 
-/** Duas colunas a partir desta largura útil da área (pedido de 28/11); abaixo, uma coluna com o apoio embaixo. */
-const AREA_PARA_DUAS_COLUNAS = 1280;
-const LARGURA_DOS_MODELOS = 880;
-const LARGURA_DO_APOIO = 400;
 const PASSOS_DO_VAZIO = [
   'Escreva o seu texto.',
   'Use os campos que o app preenche, como nome, CPF, plano e valor.',
@@ -53,10 +52,11 @@ type Aberta = { modelo: ModeloDeContrato | null; aba: AbaDoModelo };
 /**
  * Configurações › Contratos (`docs/planos/contrato-digital-telas.md`, tela A). Lê com `CONTRATO_LER`; cria, edita, vê a
  * prévia e arquiva com `CONTRATO_ALTERAR`. Com a chave da plataforma desligada (ou o 503 `CONTRATOS_INDISPONIVEL`) a tela
- * diz que o recurso não está ativo e não chama a API. Mesmo container das outras telas de Configurações (sem teto
- * centralizado): a partir de 1280 de área, "Modelos de contrato" à esquerda (até 880) e o apoio fixo à direita (400) com o
- * prazo e "Como funciona"; abaixo disso, uma coluna. O salvar do prazo é o `RodapeDeSalvar`, logo abaixo do cartão do
- * prazo (na web gruda na base da janela enquanto o apoio está à vista). `embutida`: aberta dentro de Configurações, sem seta nem trilha.
+ * diz que o recurso não está ativo e não chama a API. Desenho das telas largas (28/11, `dominio/arranjoDosContratos`): a
+ * partir de 1280 de área, linha 1 com "Modelos de contrato" (flexível, até 1400) e "Prazo para assinar" (400); linha 2, na
+ * largura toda, "Campos que o app preenche" em grade. Abaixo de 1280, uma coluna: modelos, prazo, campos. Cabeçalho e corpo
+ * no mesmo bloco (até 1832), centralizado quando sobra largura. O salvar do prazo é o `RodapeDeSalvar`, logo abaixo do
+ * cartão do prazo, na coluna dele. `embutida`: aberta dentro de Configurações, sem seta nem trilha.
  */
 export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   const { pode, contratosHabilitados } = useSessao();
@@ -68,26 +68,28 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
 
   return (
     <Tela bordas={['top']}>
-      <Cabecalho titulo="Contratos" descricao={DESCRICAO}
-        {...(embutida ? null : { voltar: '/treinador/configuracoes' as const, trilha: [{ rotulo: 'Configurações', href: '/treinador/configuracoes' as const }, { rotulo: 'Contratos' }] })} />
-      {desligado ? (
-        <Vazio Icone={FileSignature} titulo="Contratos não estão ativos" texto="O contrato digital não está ativo nesta instalação do app." />
-      ) : (
-        <View style={estilos.pagina}>
-          <Colunas principal={<CartaoModelos lista={lista} podeAlterar={podeAlterar} />}
-            apoio={(
-              <>
-                <CartaoPrazoParaAssinar prazo={prazo} campo={campoDoPrazo} podeAlterar={podeAlterar} />
-                {/* Logo abaixo do prazo (no celular nativo não há `sticky`: assim não vai para depois dos 12 campos). */}
-                {podeAlterar ? (
-                  <RodapeDeSalvar alterado={prazo.mudou} rotulo="Salvar prazo" salvando={prazo.enviando} motivo={null}
-                    aoSalvar={prazo.salvar} aoCancelar={prazo.descartar} />
-                ) : null}
-                <CartaoComoFunciona />
-              </>
-            )} />
-        </View>
-      )}
+      {/* Cabeçalho e corpo irmãos no mesmo bloco: mesma largura, e o ⓘ do cabeçalho (zIndex) passa por cima do corpo. */}
+      <View testID="bloco-dos-contratos" style={estilos.bloco}>
+        <Cabecalho titulo="Contratos" descricao={DESCRICAO}
+          {...(embutida ? null : { voltar: '/treinador/configuracoes' as const, trilha: [{ rotulo: 'Configurações', href: '/treinador/configuracoes' as const }, { rotulo: 'Contratos' }] })} />
+        {desligado ? (
+          <Vazio Icone={FileSignature} titulo="Contratos não estão ativos" texto="O contrato digital não está ativo nesta instalação do app." />
+        ) : (
+          <>
+            <Colunas principal={<CartaoModelos lista={lista} podeAlterar={podeAlterar} />}
+              apoio={(
+                <>
+                  <CartaoPrazoParaAssinar prazo={prazo} campo={campoDoPrazo} podeAlterar={podeAlterar} />
+                  {podeAlterar ? (
+                    <RodapeDeSalvar alterado={prazo.mudou} rotulo="Salvar prazo" salvando={prazo.enviando} motivo={null}
+                      aoSalvar={prazo.salvar} aoCancelar={prazo.descartar} />
+                  ) : null}
+                </>
+              )} />
+            <CartaoCamposDoContrato />
+          </>
+        )}
+      </View>
     </Tela>
   );
 }
@@ -96,20 +98,21 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), zIndex: 1 } : {}) as unknown as ViewStyle;
 
 /**
- * Principal + apoio. No DOM a principal vem primeiro (leitor de tela e Tab). Não é a `PrincipalComApoio` porque ela abre
- * lado a lado em 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo; o apoio só gruda se couber na
- * janela (`apoioGruda`), senão rola com a página.
+ * Linha 1: modelos + prazo. No DOM os modelos vêm primeiro (leitor de tela e Tab). Não é a `PrincipalComApoio` porque ela
+ * abre lado a lado em 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo; o prazo só gruda se couber
+ * na janela (`apoioGruda`), senão rola com a página. `zIndex` 1 nos dois arranjos: o balão do ⓘ que passar da base da linha
+ * fica por cima do cartão dos campos (toda `View` da web é contexto de empilhamento).
  */
 function Colunas({ principal, apoio }: { principal: ReactNode; apoio: ReactNode }) {
   const { largura } = useAreaDaTela();
   const janela = useWindowDimensions();
   const [alturaDoApoio, setAlturaDoApoio] = useState(0);
-  const lado = largura >= AREA_PARA_DUAS_COLUNAS;
+  const lado = prazoAoLado(largura);
   const gruda = lado && apoioGruda(alturaDoApoio, janela.height - espaco(4));
   return (
-    <View style={lado ? estilos.ladoALado : estilos.empilhado}>
+    <View style={[lado ? estilos.ladoALado : estilos.empilhado, estilos.porCima]}>
       <View style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
-      <View role="complementary" aria-label="Prazo e campos do contrato" onLayout={(e) => setAlturaDoApoio(e.nativeEvent.layout.height)}
+      <View onLayout={(e) => setAlturaDoApoio(e.nativeEvent.layout.height)}
         style={[lado ? estilos.apoio : estilos.empilhado, gruda ? GRUDADA : null]}>
         {apoio}
       </View>
@@ -230,12 +233,13 @@ function VazioDosModelos({ aoCriar }: { aoCriar: () => void }) {
 }
 
 const estilos = StyleSheet.create({
-  // A linha das colunas nunca passa de 880 + 32 + 400 e começa na borda esquerda, junto do menu.
-  pagina: { width: '100%', maxWidth: LARGURA_DOS_MODELOS + VAO_DA_PRINCIPAL + LARGURA_DO_APOIO, gap: espaco(3) },
-  // `flex-start`: sem ele o apoio estica até a altura da principal e o `sticky` não tem para onde andar.
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_PRINCIPAL },
-  principal: { flex: 1, minWidth: 0, maxWidth: LARGURA_DOS_MODELOS, gap: espaco(3) },
-  apoio: { width: LARGURA_DO_APOIO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(3) },
+  // Cabeçalho, linha 1 e campos até 1400 + 32 + 400; passado isso, centralizado (a sobra vira margem igual dos dois lados).
+  bloco: { width: '100%', maxWidth: LARGURA_DO_BLOCO_DOS_CONTRATOS, alignSelf: 'center', gap: espaco(3) },
+  porCima: { zIndex: 1 },
+  // `flex-start`: sem ele o prazo estica até a altura dos modelos e o `sticky` não tem para onde andar.
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CONTRATOS },
+  principal: { flex: 1, minWidth: 0, maxWidth: LARGURA_MAXIMA_DOS_MODELOS, gap: espaco(3) },
+  apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(3) },
   empilhado: { gap: espaco(3) },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   arquivados: { gap: espaco(1.5), marginTop: espaco(1) },

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { TEXTO_COMBINE_COM_O_TREINADOR } from '../src/dominio/financeiro';
 import { FALTA_PIX } from '../src/dominio/formasDeRecebimento';
+import { AVISO_DO_LINK_PROPRIO } from '../src/dominio/recebimento';
 import { erroApi, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import {
@@ -10,9 +11,10 @@ import {
 } from './financeiro-falso';
 
 /**
- * Lembretes e recebimento (19/11): as abas Lembretes e Recebimento do Financeiro no padrão das duas abas de ajustes (duas
- * colunas no PC, a barra de salvar no rodapé do cartão, as opções em linhas com o interruptor na mesma coluna, o passo de
- * dias, a linha do tempo e "O que o aluno vê"). Capturas em `E2E_CAPTURAS` (fora do repositório) ou na pasta do teste.
+ * Lembretes e recebimento (19/11): as abas Lembretes e Recebimento do Financeiro (Lembretes com a barra de salvar no rodapé do
+ * cartão; Recebimento, desde 28/11, com o rodapé único da aba e "O que o aluno vê" na terceira coluna só da faixa larga em
+ * diante), as opções em linhas com o interruptor na mesma coluna, o passo de dias, a linha do tempo e a prévia. Capturas em
+ * `E2E_CAPTURAS` (fora do repositório) ou na pasta do teste.
  * Relógio em 19/10/2026; só dados fictícios, API simulada.
  */
 const CAPTURAS = process.env.E2E_CAPTURAS;
@@ -120,22 +122,30 @@ test('lembretes: erro ao carregar mostra "Tentar de novo" e depois o cartão', a
 test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o que falta; o link do plano leva a Planos', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, 'recebimento', estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } }));
-  const previa = page.getByRole('list', { name: 'Botões que o aluno vê' });
+  // A prévia é desenho (o celular com a cobrança do aluno, 28/11): o leitor de tela lê o resumo da imagem, com os botões.
+  const previa = page.getByRole('img', { name: /^Prévia na web:/ });
 
   // Padrão: só a InfinitePay (configurada).
-  await expect(previa.getByRole('listitem')).toHaveText(['Pagar']);
+  await expect(previa).toHaveAccessibleName(/Botões: Pagar\.$/);
   await page.getByRole('switch', { name: 'Link de pagamento próprio' }).click();
-  await expect(previa.getByRole('listitem')).toHaveText(['Pagar pela InfinitePay', 'Pagar pelo link do treinador']);
-  await expect(page.getByText('O link próprio só aparece na mensalidade de plano com link.')).toBeVisible();
+  await expect(previa).toHaveAccessibleName(/Botões: Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
+  await expect(page.getByText(AVISO_DO_LINK_PROPRIO)).toBeVisible();
   await page.getByRole('switch', { name: 'Pix copia e cola' }).click();
   await expect(page.getByText(FALTA_PIX)).toBeVisible();
-  await expect(previa.getByRole('listitem')).toHaveCount(2);
+  // A forma ligada sem configuração ganha o selo do que falta; o Pix sem dados não entra nos botões.
+  await expect(page.getByText(/Falta a chave Pix/)).toBeVisible();
+  await expect(previa).toHaveAccessibleName(/Botões: Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
+
+  // Ver como iPhone, com a chave da loja desligada (padrão do /eu): só valor e vencimento, sem botão.
+  await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'iPhone', exact: true }).click();
+  await expect(page.getByRole('img', { name: /^Prévia no iPhone: .*Só o valor e o vencimento, sem botão de pagamento\.$/ })).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'Web', exact: true }).click();
 
   // Tudo desligado: nenhum botão, a frase de combinar com o treinador (o Manual).
   await page.getByRole('switch', { name: 'InfinitePay' }).click();
   await page.getByRole('switch', { name: 'Link de pagamento próprio' }).click();
   await page.getByRole('switch', { name: 'Pix copia e cola' }).click();
-  await expect(previa).toHaveCount(0);
+  await expect(previa).toHaveAccessibleName(/combinar a forma de pagamento com você/);
   await expect(page.getByText(TEXTO_COMBINE_COM_O_TREINADOR)).toBeVisible();
   await expect(page.getByText('O app não recebe nem guarda dinheiro.', { exact: true })).toBeVisible();
 
@@ -202,7 +212,7 @@ for (const [nomeDoTema, tema] of TEMAS) for (const [largura, altura] of LARGURAS
 
     await page.getByRole('tab', { name: 'Recebimento' }).click();
     await expect(page.getByRole('switch', { name: 'Pix copia e cola' })).toBeChecked();
-    await expect(page.getByRole('list', { name: 'Botões que o aluno vê' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
     await semRolagemHorizontal(page);
     await capturar(page, `recebimento-pix-ligado-${sufixo}`);
     await rolarECapturar(page.getByRole('heading', { name: 'O que o aluno vê' }), `recebimento-pix-ligado-${sufixo}-previa`);

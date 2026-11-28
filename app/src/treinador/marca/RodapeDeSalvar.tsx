@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useTema } from '../../tema/TemaProvider';
@@ -34,6 +35,7 @@ export function RodapeDeSalvar({ alterado, rotulo, aoSalvar, salvando, motivo, a
   useGuardaDeSaida(alterado);
   // Tab no último campo não fica escondido atrás do rodapé grudado (WCAG 2.4.11).
   const ref = useFocoAcimaDoRodape(alterado);
+  useEffect(() => (Platform.OS === 'web' && alterado ? reservarAlturaNaRolagem(ref.current as unknown as HTMLElement | null) : undefined), [alterado, ref]);
   if (!alterado) return null;
   return (
     <View ref={ref} style={[estilos.rodape, GRUDADO, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
@@ -44,6 +46,29 @@ export function RodapeDeSalvar({ alterado, rotulo, aoSalvar, salvando, motivo, a
       </View>
     </View>
   );
+}
+
+/**
+ * Web: enquanto o rodapé está à vista, a rolagem em que ele gruda reserva a altura dele embaixo (`scroll-padding-bottom`),
+ * então a rolagem que o próprio navegador faz ao focar já para acima da barra. Cobre o que o `useFocoAcimaDoRodape` perde:
+ * no grupo de rádios com foco itinerante (`Escolha`) o foco passa pelo grupo e cai na opção dentro do mesmo evento, e a
+ * medida dele fica no grupo (28/11, chips das fases em Padrões do acompanhamento). Volta ao que era ao sumir.
+ */
+function reservarAlturaNaRolagem(rodape: HTMLElement | null): (() => void) | undefined {
+  let rolagem = rodape?.parentElement ?? null;
+  while (rolagem && !/(auto|scroll)/.test(getComputedStyle(rolagem).overflowY)) rolagem = rolagem.parentElement;
+  if (!rodape || !rolagem) return undefined;
+  const alvo = rolagem;
+  const antes = alvo.style.scrollPaddingBottom;
+  // A barra, o recuo do `sticky` (bottom) e a folga de 8 do foco.
+  const medir = () => { alvo.style.scrollPaddingBottom = `${rodape.offsetHeight + espaco(2) + espaco(1)}px`; };
+  medir();
+  const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
+  observador?.observe(rodape);
+  return () => {
+    observador?.disconnect();
+    alvo.style.scrollPaddingBottom = antes;
+  };
 }
 
 const estilos = StyleSheet.create({

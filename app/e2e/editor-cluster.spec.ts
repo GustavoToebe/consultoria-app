@@ -27,7 +27,9 @@ function planoComBlocosIguais(): PlanoDetalhe<ConteudoTreino> {
 }
 
 async function abrir(page: Page, tema: 'CLARO' | 'ESCURO', largura: number) {
-  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+  // A prévia do aluno "Sempre aberta" (28/11) em todas as larguras: na Automática ela começa minimizada com a série abaixo de
+  // 1360 px (1280 e 1920), e aqui ela é conferida sem depender da medida. Minimizar: `e2e/previa-da-serie.spec.ts`.
+  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, previaNoEditor: 'SEMPRE_ABERTA' })), [TREINADOR.id, tema] as const);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR'] })),
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },

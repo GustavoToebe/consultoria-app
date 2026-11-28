@@ -11,13 +11,28 @@ describe('colunasDaAlvenaria', () => {
     expect(colunasDaAlvenaria(HUB, 4)).toEqual([0, 1, 2, 3, 2, 0, 1]); // 8, 8, 8 e 8
   });
 
-  // Aparência e preferências do treinador na web (`ui/PreferenciasDoApp`, 28/11): Tema e cores 14, Leitura 9, Layout 3,
-  // Treino e dados 5 (4 sem a unidade da carga), Navegador 2 e o cartão Avisos no celular por último, com qualquer peso.
-  it('Aparência: Avisos no celular cai embaixo de Navegador em 2 colunas e de Leitura em 3', () => {
-    for (const avisos of [2, 3, 4]) for (const treino of [5, 4]) {
-      const pesos = [14, 9, 3, treino, 2, avisos];
-      expect(colunasDaAlvenaria(pesos, 2)).toEqual([0, 1, 1, 1, 0, 0]);
-      expect(colunasDaAlvenaria(pesos, 3)).toEqual([0, 1, 2, 2, 2, 1]);
+  // Aparência e preferências do treinador na web (`ui/PreferenciasDoApp`, 28/11): Leitura 9, Layout 3, Treino e dados 6 (5
+  // sem a unidade da carga; a "Prévia do aluno no editor de séries" entrou em 28/11), Navegador 2 e o cartão Avisos no
+  // celular por último, com qualquer peso. Tema e cores pesa 14 na faixa normal (coluna de ~500 px) e 10 na larga e na
+  // ultralarga (coluna de ~800, as grades com mais opções por linha: `EXTRA_DO_TEMA`).
+  it('Aparência na faixa normal (2 colunas): Tema, Navegador e Avisos de um lado; Leitura, Layout e Treino do outro', () => {
+    for (const avisos of [2, 3, 4]) for (const treino of [6, 5]) {
+      expect(colunasDaAlvenaria([14, 9, 3, treino, 2, avisos], 2)).toEqual([0, 1, 1, 1, 0, 0]);
+    }
+  });
+
+  it('Aparência na faixa larga (2 colunas): Treino desce para baixo de Tema; Navegador e Avisos ficam embaixo de Layout', () => {
+    // Medido em 1920: Tema 810 + Treino 400 contra Leitura 640 + Layout 220 + Navegador 140 + Avisos 130 (com 14, 181 px de diferença).
+    for (const avisos of [2, 3, 4]) for (const treino of [6, 5]) {
+      expect(colunasDaAlvenaria([10, 9, 3, treino, 2, avisos], 2)).toEqual([0, 1, 1, 0, 1, 1]);
+    }
+  });
+
+  it('Aparência na ultralarga (3 colunas): Avisos embaixo de Treino e dados (de Leitura sem a unidade)', () => {
+    for (const avisos of [2, 3, 4]) for (const treino of [6, 5]) {
+      // Com a unidade (6), Layout e Treino somam 9 e empatam com Leitura: Navegador vai para baixo de Leitura e os Avisos
+      // para a coluna de Treino. Sem ela (5): Navegador embaixo de Treino e os Avisos embaixo de Leitura.
+      expect(colunasDaAlvenaria([10, 9, 3, treino, 2, avisos], 3)).toEqual(treino === 6 ? [0, 1, 2, 2, 1, 2] : [0, 1, 2, 2, 2, 1]);
     }
   });
 

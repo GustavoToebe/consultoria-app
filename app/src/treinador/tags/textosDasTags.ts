@@ -45,3 +45,9 @@ export function opcoesDoCampo(consultoria: readonly TagDeAluno[], doAluno: reado
 export function opcoesDoFiltroDeTags(tags: readonly TagDaConsultoria[]): { valor: string; rotulo: string }[] {
   return tags.map((t) => ({ valor: t.id, rotulo: t.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
 }
+
+/** Quantos alunos o painel da tag lista; o resto fica no "Ver todos", que abre Alunos com o filtro. */
+export const ALUNOS_NO_PAINEL_DA_TAG = 10;
+
+/** "Ver todos os 12 na lista de alunos" (um só: "Ver na lista de alunos"). */
+export const textoDeVerTodos = (total: number): string => (total === 1 ? 'Ver na lista de alunos' : `Ver todos os ${total} na lista de alunos`);

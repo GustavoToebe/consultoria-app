@@ -1,5 +1,5 @@
 import type { CorDaAgenda } from '../api/agendaTipos';
-import type { Tema } from '../api/tipos';
+import type { CorDaTag, Tema } from '../api/tipos';
 import type { FuncaoDeDestaque } from '../dominio/destaque';
 
 /**
@@ -715,6 +715,57 @@ export function coresDeIdentificacao(cores: Cores, variante: VarianteDoTema): Re
     resultado[chave] = { cor: paleta[chave], fundo: tingido(paleta[chave], cores.superficie) };
   }
   return resultado;
+}
+
+/**
+ * Paleta das TAGS de aluno (28/11, Gustavo: 10 cores com nome, sem seletor livre; V119 na API). A tag é etiqueta, não
+ * status: o chip leva só o nome, sem ícone, mesmo no vermelho e no âmbar. Fica fora de `PALETA_DE_IDENTIFICACAO` de
+ * propósito (aquela é do tipo de série, divisão e refeição, sem verde, âmbar, vermelho nem cinza). Cada cor tem o fundo e
+ * o texto do chip e a bolinha do seletor, por variante: texto ≥ 4,5:1 sobre o fundo do chip, bolinha ≥ 3:1 sobre o cartão,
+ * o poço e o hover de todas as paletas, e o ✓ (`textoSobre` da bolinha) ≥ 3:1 sobre ela (`tokens.test.ts`). CIANO, AZUL,
+ * ROXO e ROSA repetem o texto e o fundo das tags de antes (CIANO, AZUL, VIOLETA e MAGENTA da identificação). A ordem é a
+ * do seletor e a da regra da cor de uma tag nova (`dominio/tagsDeAluno.primeiraCorLivre`).
+ */
+export const CHAVES_DAS_TAGS: readonly CorDaTag[] = ['CINZA', 'VERMELHO', 'LARANJA', 'AMBAR', 'VERDE', 'VERDE_AGUA', 'CIANO', 'AZUL', 'ROXO', 'ROSA'];
+
+/** Uma cor de tag resolvida para o tema: fundo e texto do chip e a bolinha do seletor. */
+export interface CorDaTagNoTema { fundo: string; texto: string; bolinha: string }
+
+const TAGS_CLARAS: Record<CorDaTag, CorDaTagNoTema> = {
+  CINZA: { texto: '#4B5563', fundo: '#EEF0F3', bolinha: '#6B7280' },
+  VERMELHO: { texto: '#B42318', fundo: '#FDECEA', bolinha: '#D92D20' },
+  LARANJA: { texto: '#A8430A', fundo: '#FDEFE3', bolinha: '#D9570E' },
+  AMBAR: { texto: '#8F5A00', fundo: '#FDF3D8', bolinha: '#B07200' },
+  VERDE: { texto: '#18794E', fundo: '#E5F5EC', bolinha: '#1F8F55' },
+  VERDE_AGUA: { texto: '#0F766E', fundo: '#E0F4F1', bolinha: '#138A7E' },
+  CIANO: { texto: '#00698A', fundo: '#E7F1F4', bolinha: '#00799E' },
+  AZUL: { texto: '#1A5CBA', fundo: '#E9F0F9', bolinha: '#2B6CD0' },
+  ROXO: { texto: '#8A2DB0', fundo: '#F4EBF8', bolinha: '#9B3FC4' },
+  ROSA: { texto: '#A3237F', fundo: '#F6EAF3', bolinha: '#C02E93' },
+};
+
+export const PALETA_DAS_TAGS: Record<VarianteDoTema, Record<CorDaTag, CorDaTagNoTema>> = {
+  claro: TAGS_CLARAS,
+  // A Areia usa as mesmas: o chip tem fundo próprio e a bolinha passa 3:1 também sobre o cartão e o poço creme.
+  areia: TAGS_CLARAS,
+  escuro: {
+    CINZA: { texto: '#C4C7CE', fundo: '#23262B', bolinha: '#9AA0A9' },
+    VERMELHO: { texto: '#FF9C94', fundo: '#3A1A1A', bolinha: '#F06A5F' },
+    LARANJA: { texto: '#FFB27A', fundo: '#3A2212', bolinha: '#F2873A' },
+    AMBAR: { texto: '#F5C451', fundo: '#352A0F', bolinha: '#E0A82E' },
+    VERDE: { texto: '#7FD9A3', fundo: '#15301F', bolinha: '#43B97A' },
+    VERDE_AGUA: { texto: '#6FD8C9', fundo: '#112F2C', bolinha: '#2EB8A6' },
+    CIANO: { texto: '#3CC3D6', fundo: '#132022', bolinha: '#3CC3D6' },
+    AZUL: { texto: '#62A0F8', fundo: '#171D25', bolinha: '#62A0F8' },
+    ROXO: { texto: '#CF8DEE', fundo: '#211B24', bolinha: '#CF8DEE' },
+    ROSA: { texto: '#F07AC8', fundo: '#241920', bolinha: '#F07AC8' },
+  },
+};
+
+/** A cor da tag no tema em uso; código desconhecido (API mais nova que o app) cai no CINZA, o mais neutro. */
+export function corDaTagNoTema(cor: string | null | undefined, variante: VarianteDoTema): CorDaTagNoTema {
+  const paleta = PALETA_DAS_TAGS[variante];
+  return Object.hasOwn(paleta, cor ?? '') ? paleta[cor as CorDaTag] : paleta.CINZA;
 }
 
 /**

@@ -90,6 +90,10 @@ test('ações das regras de atenção têm rótulo no filtro da auditoria', () =
   for (const acao of ['REGRA_ATENCAO_CRIADA', 'REGRA_ATENCAO_ALTERADA', 'REGRA_ATENCAO_REMOVIDA', 'REGRA_ATENCAO_EXCECAO_DEFINIDA', 'REGRA_ATENCAO_EXCECAO_REMOVIDA', 'PUSH_ATENCAO_ALTERADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
+test('alterar o texto de uma fase do ciclo tem rótulo no filtro da auditoria', () => {
+  expect(ACOES_AUDITORIA.TEXTO_DA_FASE_DO_CICLO_ALTERADO).toBeTruthy();
+});
+
 test('unir grupos musculares da biblioteca tem rótulo no filtro da auditoria', () => {
   expect(ACOES_AUDITORIA.GRUPOS_MUSCULARES_UNIDOS).toBeTruthy();
 });

@@ -52,6 +52,9 @@ async function abrir(page: Page, largura: number, { tema = 'CLARO' as Tema, exer
 }
 
 const folhaDe = (page: Page) => page.getByRole('dialog', { name: 'Escolher cardio' });
+/** "Filtros de cardio": a etapa da folha abaixo de 1024; de 1024 em diante, a região dentro da folha "Escolher cardio" (item 10 de 28/11). */
+const etapaDe = (page: Page) => page.getByRole('dialog', { name: 'Filtros de cardio' })
+  .or(page.getByRole('dialog').filter({ has: page.getByRole('region', { name: 'Filtros de cardio' }) }));
 const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option');
 async function capturar(page: Page, nome: string) {
   if (!PASTA) return;
@@ -85,7 +88,7 @@ for (const largura of [1280, 390]) {
 
       // Filtros: o tipo no lugar do grupo muscular, sem a modalidade.
       await folha.getByRole('button', { name: /^Filtros, / }).click();
-      const etapa = page.getByRole('dialog', { name: 'Filtros de cardio' });
+      const etapa = etapaDe(page);
       await expect(etapa.getByRole('group', { name: 'Grupo muscular' })).toHaveCount(0);
       await expect(etapa.getByRole('group', { name: 'Modalidade' })).toHaveCount(0);
       const tipos = etapa.getByRole('group', { name: 'Tipo de cardio' }).getByRole('checkbox');
@@ -169,7 +172,7 @@ for (const largura of [1280, 390]) {
     await page.getByRole('button', { name: 'Adicionar cardio' }).first().click();
     await expect(opcoes(page)).toHaveCount(1);
     await folha.getByRole('button', { name: /^Filtros, / }).click();
-    const etapa = page.getByRole('dialog', { name: 'Filtros de cardio' });
+    const etapa = etapaDe(page);
     await expect(etapa.getByText('Nenhum cardio da biblioteca tem tipo ainda. O tipo se escolhe ao editar o cardio na Biblioteca.', { exact: true })).toBeVisible();
     await capturar(page, `filtros-sem-tipo-${largura}-claro`);
     expect(errosDaPagina).toEqual([]);

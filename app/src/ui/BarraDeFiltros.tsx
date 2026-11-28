@@ -50,9 +50,11 @@ interface Props<T> {
   painelLateral: { titulo: string; largura?: number };
   /**
    * A barra mora dentro de uma folha (escolher exercícios): os filtros são uma etapa dessa folha (`ui/EtapaDeFiltros`), sem
-   * painel empilhado por cima. O botão só chama `abrir`; o rascunho e o rodapé são da etapa.
+   * painel empilhado por cima. O botão só chama `abrir`; o rascunho e o rodapé são da etapa. Com `aberto` (o painel da
+   * folha "Escolher exercício", que fica à vista junto da lista), o botão fica pressionado (`aria-expanded`) e aponta o
+   * painel por `controla` (o `nativeID` dele, em `aria-controls`); tocar de novo fecha, se `abrir` alternar.
    */
-  naFolha?: { abrir: () => void };
+  naFolha?: { abrir: () => void; aberto?: boolean; controla?: string };
   /**
    * Na mesma linha do botão "Filtros": `antes` à esquerda, ocupando o que sobra (a barra do calendário da Agenda), e `depois`
    * logo depois dele (o segmento da visão). As etiquetas "Filtrando" continuam embaixo da linha inteira.
@@ -177,7 +179,7 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
     montada.current = true;
     return () => { montada.current = false; aplicando.current = false; };
   }, []);
-  const aberto = rascunho !== null;
+  const aberto = naFolha?.aberto ?? rascunho !== null;
   const quantos = chips.length;
   const unica = arranjo === 'linhaUnica';
   const abrir = () => {
@@ -232,6 +234,7 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
           accessibilityState={{ expanded: aberto }}
           aria-expanded={aberto}
           aria-haspopup={naFolha ? undefined : 'dialog'}
+          {...(aberto && naFolha?.controla ? { 'aria-controls': naFolha.controla } : null)}
           onPress={abrir}
           style={(e) => [estilos.filtros, { borderColor: cores.bordaCampo, backgroundColor: aberto ? cores.superficie3 : sobre(e) ? cores.superficie2 : 'transparent' }]}>
           <SlidersHorizontal size={18} color={cores.texto} strokeWidth={2} />

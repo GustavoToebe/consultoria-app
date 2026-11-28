@@ -1,7 +1,5 @@
-import { exemploDoPrazo, faseDaPrevia, prazoValido } from './padroesDoAcompanhamento';
+import { exemploDoPrazo, FASE_INICIAL_DA_PREVIA, FASES_DOS_TEXTOS, prazoValido } from './padroesDoAcompanhamento';
 import { periodoInicial } from './periodo';
-
-const SEM_TEXTO = { menstrual: null, folicular: null, ovulatoria: null, lutea: null };
 
 describe('prazo da atualização', () => {
   it('vale vazio ou inteiro de 1 a 365', () => {
@@ -31,12 +29,8 @@ describe('prazo da atualização', () => {
 });
 
 describe('fase da prévia', () => {
-  it('a do campo com o cursor, mesmo sem texto', () => {
-    expect(faseDaPrevia('lutea', { ...SEM_TEXTO, folicular: 'Texto fictício.' })).toBe('lutea');
-  });
-
-  it('sem foco, a primeira com texto; sem nenhum, a Menstrual', () => {
-    expect(faseDaPrevia(null, { ...SEM_TEXTO, ovulatoria: 'Texto fictício.', lutea: 'Outro.' })).toBe('ovulatoria');
-    expect(faseDaPrevia(null, SEM_TEXTO)).toBe('menstrual');
+  it('nasce na Menstrual, a primeira das quatro na ordem do ciclo (28/11: antes, a primeira com texto)', () => {
+    expect(FASE_INICIAL_DA_PREVIA).toBe('menstrual');
+    expect(FASES_DOS_TEXTOS.map((f) => f.chave)).toEqual(['menstrual', 'folicular', 'ovulatoria', 'lutea']);
   });
 });

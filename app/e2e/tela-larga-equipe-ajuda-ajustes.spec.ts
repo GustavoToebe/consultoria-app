@@ -79,7 +79,7 @@ const CONSULTORIA: ConsultoriaResponse = {
   whatsapp: '(45) 99999-8888', emailRemetenteNome: 'Equipe Fictícia', emailResponderPara: 'contato@exemplo.test',
 };
 
-const CORES: TagDaConsultoria['cor'][] = ['CIANO', 'AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA'];
+const CORES: TagDaConsultoria['cor'][] = ['CIANO', 'AZUL', 'VERDE', 'ROXO', 'ROSA'];
 const TAGS: TagDaConsultoria[] = ['Iniciante', 'Avançado', 'Online', 'Presencial', 'Emagrecimento', 'Hipertrofia', 'Corrida', 'Retorno'].map((nome, i) => ({
   id: `t-${i}`, nome, cor: CORES[i % CORES.length], totalAlunos: 3 + i * 4, versao: 1,
 }));
@@ -243,8 +243,9 @@ for (const [largura, altura] of LARGURAS) {
     });
     await semRolagemHorizontal(page);
 
-    // Ajuda (formato de documentação): índice, artigo (até 760) e "Nesta página" (240) em linha, à esquerda, a partir de 1188 px.
-    // Com `?secao=` abre o artigo do assunto (28/11), não a página inicial "Começar a usar" da `TELAS`.
+    // Ajuda (formato de documentação): índice, artigo (até 760) e "Nesta página" (240) em linha a partir de 1188 px, o
+    // artigo centrado na coluna principal (28/11) e, com área a partir de 1900 px (2560 e 3440 com o menu aberto; 1920 fica
+    // em ~1665), as Perguntas frequentes à direita, terminando na borda do conteúdo. Com `?secao=` abre o artigo do assunto, não a página inicial da `TELAS`.
     await page.goto('/treinador/ajuda?secao=inicio');
     await expect(page.getByRole('heading', { name: 'Início', level: 2, exact: true })).toBeVisible();
     await assentado(async () => {
@@ -254,6 +255,17 @@ for (const [largura, altura] of LARGURAS) {
       expect(artigo.x).toBeGreaterThan(indice.x + indice.width);
       expect(nesta.x).toBeGreaterThan(artigo.x + artigo.width);
       expect(artigo.width).toBeLessThanOrEqual(760);
+      const perguntas = page.getByRole('complementary', { name: 'Perguntas frequentes' });
+      if (largura >= 2560) {
+        const p = await caixa(page, perguntas);
+        expect(p.x).toBeGreaterThan(nesta.x + nesta.width);
+        expect(p.width).toBeGreaterThanOrEqual(420);
+        expect(p.width).toBeLessThanOrEqual(560);
+        const margens = await blocoDoTitulo(page, 'Ajuda');
+        expect(margens.direita).toBeLessThanOrEqual(RESPIRO);
+      } else {
+        await expect(perguntas).toHaveCount(0);
+      }
     });
     await semRolagemHorizontal(page);
 

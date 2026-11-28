@@ -7,7 +7,7 @@ import type { Alimento, AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoMobili
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { LARGURA_MAXIMA_DAS_COLUNAS } from '../src/treinador/treino/colunasDasSeries';
-import { colunasComPrevia } from '../src/dominio/colunasDoEditor';
+import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, VAO_ENTRE_COLUNAS } from '../src/dominio/colunasDoEditor';
 import { BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { estadoFinanceiro, INADIMPLENTE, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 
@@ -416,14 +416,23 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
     expect(Math.abs(tituloTreinoX - tituloDieta.x)).toBeLessThanOrEqual(1);
   });
 
-  // 5. Ajuda (28/11, a partir de 1920): índice | artigo (até 760) | "Nesta página" (240), alinhados à esquerda com a sobra à direita.
+  // 5. Ajuda (28/11, tela larga do item da Ajuda; regra fina em `e2e/ajuda.spec.ts`): sem o teto de 1308, o conjunto ocupa a
+  // área toda; o índice começa na borda do título, as Perguntas frequentes vão para a coluna da direita (área >= 1900) e o
+  // grupo artigo (até 760) + "Nesta página" fica centrado entre o índice e elas, com margem igual dos dois lados.
   await page.goto('/treinador/ajuda?secao=inicio');
   await assentado(async () => {
     const tituloDaAjuda = await caixa(page.getByRole('heading', { name: 'Ajuda', level: 1 }));
     const indice = await caixa(page.getByRole('navigation', { name: 'Tópicos da ajuda' }));
     const nestaPagina = await caixa(page.getByRole('navigation', { name: 'Nesta página' }));
+    const perguntas = await caixa(page.getByRole('complementary', { name: 'Perguntas frequentes' }));
+    const bloco = await caixa(page.getByTestId('bloco-da-ajuda'));
+    const inicioDoArtigo = (await caixa(page.getByRole('heading', { name: 'Início', level: 2, exact: true }))).x;
     expect(Math.abs(indice.x - tituloDaAjuda.x)).toBeLessThanOrEqual(8);
-    expect(nestaPagina.x + nestaPagina.width - indice.x).toBeLessThanOrEqual(1308);
+    expect(Math.abs(perguntas.x + perguntas.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+    const esquerda = inicioDoArtigo - (indice.x + indice.width + 24);
+    const direita = perguntas.x - 24 - (nestaPagina.x + nestaPagina.width);
+    expect(esquerda).toBeGreaterThan(0);
+    expect(Math.abs(esquerda - direita)).toBeLessThanOrEqual(4);
   });
 
   // 6. Financeiro › Visão geral (6 indicadores na mesma linha, tabela <= 1800 px)
@@ -514,7 +523,8 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     const lista = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }));
     const secao = await caixa(page.locator('#secao-s1'));
     expect(secao.width).toBeLessThanOrEqual(TETO);
-    // 26/11: da faixa larga (1920 com o menu aberto) em diante, a 3ª coluna é a prévia ao vivo (regra `colunasComPrevia`, lista de 280).
+    // 28/11 (item da mobilidade, `colunasDaMobilidade`): índice de 260 e vão de 24 também em duas colunas; com a linha a
+    // partir de 1440 (1920 com o menu aberto) a 3ª coluna é a prévia ao vivo (regra `colunasComPrevia`).
     if (largura >= 1920) {
       // Medido de novo a cada tentativa: a linha pode ainda estar assentando com a prévia (era a intermitência do teste).
       await expect(async () => {
@@ -522,7 +532,7 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
         const secaoDeNovo = await caixa(page.locator('#secao-s1'));
         const previa = await caixa(page.getByTestId('previa-da-mobilidade'));
         const linha = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }).locator('xpath=../..'));
-        const esperado = colunasComPrevia(Math.floor(linha.width), 280);
+        const esperado = colunasComPrevia(Math.floor(linha.width), LARGURA_DO_INDICE_DO_EDITOR);
         expect(Math.abs(listaDeNovo.width - esperado.indice)).toBeLessThanOrEqual(2);
         expect(Math.abs(secaoDeNovo.width - esperado.editor)).toBeLessThanOrEqual(2);
         expect(Math.abs(previa.width - esperado.previa)).toBeLessThanOrEqual(2);
@@ -531,7 +541,8 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
       }).toPass({ timeout: 5_000 });
     } else {
       if (limitado) expect(secao.width).toBeGreaterThan(1390);
-      expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_DAS_COLUNAS)).toBeLessThanOrEqual(2);
+      expect(Math.round(lista.width)).toBe(LARGURA_DO_INDICE_DO_EDITOR);
+      expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
     }
     await semRolagemHorizontal(page);
     await capturar(page, `${largura}-automatica-mobilidade`);

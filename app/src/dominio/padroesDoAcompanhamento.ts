@@ -5,7 +5,7 @@ import { periodoCurto } from './periodoCurto';
 
 /**
  * Regras da tela Configurações › Padrões do acompanhamento (28/11): o prazo da nova atualização (1 a 365 dias, nulo = sem
- * padrão), os atalhos do prazo, o exemplo ao vivo do período e qual fase a prévia "Como a aluna vê" mostra.
+ * padrão), os atalhos do prazo, o exemplo ao vivo do período e a fase em que a prévia "Como a aluna vê" nasce.
  */
 
 export const DIAS_MINIMO = 1;
@@ -40,7 +40,8 @@ export const FASES_DOS_TEXTOS: readonly { chave: ChaveDaFase; fase: FaseDoCiclo;
   { chave: 'lutea', fase: 'LUTEA', rotulo: 'Lútea' },
 ];
 
-/** A fase da prévia: a do campo com o cursor; sem foco, a primeira com texto; sem nenhum texto, a Menstrual. */
-export function faseDaPrevia(focada: ChaveDaFase | null, textos: TextosDasFases): ChaveDaFase {
-  return focada ?? FASES_DOS_TEXTOS.find(({ chave }) => textos[chave])?.chave ?? 'menstrual';
-}
+/**
+ * A fase da prévia "Como a aluna vê" (28/11): nasce na Menstrual e segue o campo em foco ou a fase escolhida nos chips
+ * acima da prévia (a última que o treinador tocou vale; sair do campo não troca).
+ */
+export const FASE_INICIAL_DA_PREVIA: ChaveDaFase = 'menstrual';

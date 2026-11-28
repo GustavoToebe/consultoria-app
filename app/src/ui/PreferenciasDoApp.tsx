@@ -33,6 +33,13 @@ const CELULA_MINIMA = 360;
 /** Colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal e na larga, 3 na ultralarga. */
 const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 2, ultralarga: 3 };
 
+/**
+ * Peso além das linhas de Tema e cores pela faixa da `Tela`: as grades (temas, variações, cor de ação) têm 2 ou 3 opções
+ * por linha na coluna de ~500 px (1280) e 4 na de ~800 (1920), e a seção cai de ~1160 para ~810 px. Com o peso de 1280
+ * em toda faixa, em 1920 Treino e dados ficava do lado de Leitura e Layout e as colunas terminavam 181 px desencontradas.
+ */
+const EXTRA_DO_TEMA: Record<FaixaDeLargura, number> = { compacta: 12, normal: 12, larga: 8, ultralarga: 8 };
+
 const VARIACOES_DE_TOM = CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== 'ESCURO' && c !== 'CLARO');
 
 interface Secao {
@@ -40,9 +47,12 @@ interface Secao {
   titulo: string;
   /**
    * Altura estimada além das linhas, em linhas de ~80 px (grades, prévias, descrições de duas linhas), para a alvenaria
-   * escolher a coluna antes de medir. Medido em 1280: Tema e cores ~1150 px, Leitura ~730, Treino e dados ~410, Layout
-   * ~240, Navegador ~140; fica Tema e cores com Navegador de um lado e o resto do outro. Os `cartoes` do treinador (Avisos no
-   * celular, peso 2) caem embaixo de Navegador em 2 colunas e de Leitura em 3, qualquer que seja o peso deles.
+   * escolher a coluna antes de medir. Medido em 1280 (28/11, com a "Prévia do aluno no editor de séries"): Tema e cores
+   * ~1160 px, Leitura ~740, Treino e dados ~520, Layout ~240, Navegador ~140, Avisos ~160; fica Tema e cores com Navegador
+   * e Avisos de um lado e o resto do outro. Na faixa larga e na ultralarga a coluna passa de ~500 para ~800 px e as grades
+   * de Tema e cores ganham colunas: ela cai para ~810 px (`EXTRA_DO_TEMA`), e Treino e dados vai para baixo dela (Leitura
+   * ~640, Layout ~220, Treino ~400). Os `cartoes` do treinador (Avisos no celular) caem embaixo de Navegador em 2 colunas e
+   * de Treino e dados em 3 (`dominio/alvenaria.test.ts`).
    */
   extra: number;
   linhas: ReactNode[];
@@ -78,7 +88,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
 
   const secoes: Secao[] = [
     {
-      chave: 'tema', titulo: 'Tema e cores', extra: 12, linhas: [
+      chave: 'tema', titulo: 'Tema e cores', extra: EXTRA_DO_TEMA[faixa], linhas: [
         <LinhaDeConfiguracao key="tema" nome="Tema" forma="grade">
           <View role="radiogroup" aria-label="Tema" style={estilos.tema}>
             {/* Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). */}
@@ -184,6 +194,15 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
           <Escolha descricao="Cor das séries" opcoes={[{ valor: 'TIPO', rotulo: 'Cor do tipo' }, { valor: 'ACAO', rotulo: 'Cor de ação' }]}
             valor={preferencias.corDasSeries} aoMudar={(corDasSeries) => mudar({ corDasSeries })} />
         </LinhaDeConfiguracao>,
+        // Só o treinador tem o editor de séries. Minimizar ou abrir a prévia lá dentro grava uma das fixas (`dominio/lugarDaPrevia`).
+        aluno ? null : (
+          <LinhaDeConfiguracao key="previa-no-editor" nome="Prévia do aluno no editor de séries"
+            descricao="Automática abre a prévia ao lado da série aberta larga e a minimiza na estreita. Minimizar ou abrir no editor troca esta escolha.">
+            <Escolha descricao="Prévia do aluno no editor de séries"
+              opcoes={[{ valor: 'AUTOMATICA', rotulo: 'Automática' }, { valor: 'SEMPRE_ABERTA', rotulo: 'Sempre aberta' }, { valor: 'SEMPRE_MINIMIZADA', rotulo: 'Sempre minimizada' }]}
+              valor={preferencias.previaNoEditor} aoMudar={(previaNoEditor) => mudar({ previaNoEditor })} />
+          </LinhaDeConfiguracao>
+        ),
         escolheUnidade ? (
           <LinhaDeConfiguracao key="unidade" nome="Unidade da carga" descricao={aluno
             ? 'Como você vê e digita o peso. O registro fica em kg; trocar não muda o que já foi registrado.'

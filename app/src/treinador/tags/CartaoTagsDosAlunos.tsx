@@ -1,15 +1,13 @@
-import { Ellipsis, Lock, Pencil, Trash2 } from 'lucide-react-native';
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Platform, StyleSheet, View, type TextInput } from 'react-native';
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
 
 import { apagarTagDeAluno, criarTagDeAluno, listarTagsDeAlunos, renomearTagDeAluno } from '../../api/tagsDeAlunos';
 import type { CorDaTag, TagDaConsultoria } from '../../api/tipos';
+import { larguraDoPainelDaTag, LARGURA_MAXIMA_DA_LISTA_DE_TAGS, VAO_DAS_TAGS } from '../../dominio/arranjoDasTags';
+import { mostrarBuscaDasTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag } from '../../dominio/listaDeTags';
 import {
-  contadorDoNome, maisUsadas, MINIMO_DE_MAIS_USADAS, mostrarBuscaDasTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag,
-} from '../../dominio/listaDeTags';
-import {
-  COR_DAS_TAGS, COR_PADRAO_DA_TAG, erroDoNomeDaTag, MAXIMO_DO_NOME_DA_TAG, MENSAGEM_TAG_NOME_EM_USO, nomeDaTagParaEnviar, tagPeloNome,
-  textoDeRenomear, traduzirErroDeTag,
+  erroDoNomeDaTag, MENSAGEM_TAG_NOME_EM_USO, nomeDaCor, nomeDaTagParaEnviar, primeiraCorLivre, tagPeloNome, traduzirErroDeTag,
 } from '../../dominio/tagsDeAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -18,80 +16,82 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
-import { RECUO_DA_LINHA, BORDA_DA_LINHA } from '../../ui/colunasDaLista';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { IconeBotao } from '../../ui/IconeBotao';
-import { LinhaDaLista, ListaDeLinhas, type ColunaDaLista } from '../../ui/LinhaDaLista';
-import { LinkTexto } from '../../ui/LinkTexto';
+import { Folha } from '../../ui/Folha';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { ChipDeTag } from './ChipDeTag';
-import { CoresDaTag } from './CoresDaTag';
+import { ID_DO_PAINEL_DA_TAG, idDasAcoesDaTag, LinhaDaTag } from './LinhaDaTag';
+import { CorpoDaNovaTag, CorpoDaTag, type ErroDoCampoDaTag } from './PainelDaTag';
 import { AVISO_DE_SAUDE_DAS_TAGS } from './textosDasTags';
 
-interface ErroDoForm { mensagem: string; noCampo?: 'nome' | 'cor' }
 /** Uma gravação por vez na tela inteira: criar, renomear, trocar a cor e excluir nunca se cruzam (a lista é uma só). */
 type Envio = null | { tipo: 'criar' | 'renomear' | 'cor' | 'excluir'; id?: string };
+/** O que o painel mostra: o formulário de criar ou a tag escolhida (só o id; a tag sai da lista, com a `versao` em dia). */
+type Selecao = { tipo: 'nova' } | { tipo: 'tag'; id: string };
 
-const LARGURA_MAXIMA = 880;
-const LARGURA_DA_LATERAL = 280;
-/** A coluna "Mais usadas" só cabe com a lista no máximo e a lateral ao lado (~1280 de janela sem o menu). */
-const AREA_PARA_A_LATERAL = LARGURA_MAXIMA + espaco(4) + LARGURA_DA_LATERAL;
-/** Abaixo disto o "Criar tag" quebra em duas linhas: nome e botão em cima, cores e prévia embaixo. */
-const AREA_DA_CRIACAO_EM_LINHA = 720;
-const COLUNA: readonly ColunaDaLista[] = [{ chave: 'tag', rotulo: 'Tag', peso: 1 }];
-
-const rotuloDaCor = (cor: CorDaTag) => COR_DAS_TAGS.find((c) => c.valor === cor)?.rotulo ?? cor;
-const idDasAcoes = (id: string) => `acoes-da-tag-${id}`;
-/** Web: o foco volta ao ⋯ da linha depois de salvar ou cancelar (o `IconeBotao` não tem `ref`). */
+/** Web: o foco volta ao ⋯ da linha (o `IconeBotao` não tem `ref`). */
 function focarAcoes(id: string) {
   if (Platform.OS !== 'web') return;
-  setTimeout(() => document.getElementById(idDasAcoes(id))?.querySelector<HTMLElement>('[role="button"],button')?.focus(), 0);
+  setTimeout(() => document.getElementById(idDasAcoesDaTag(id))?.querySelector<HTMLElement>('[role="button"],button')?.focus(), 0);
 }
 
+/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo da `NavegacaoDaAjuda`). */
+const grudado = (alturaDaJanela: number) =>
+  (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: alturaDaJanela - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
+
 /**
- * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`, D5 e D10; lista compacta de 28/11). No topo, "Criar tag"
- * numa linha (nome com contador, cor em bolinhas, prévia do selo e o botão; Enter cria). Embaixo, uma linha por tag em
- * ordem alfabética: o selo (a mesma peça da lista de alunos), a contagem como link para Alunos filtrado pela tag, as
- * bolinhas que trocam a cor na hora (aviso com "Desfazer") e o ⋯ com Renomear (na própria linha) e Excluir (painel que diz
- * de quantos alunos ela sai). Mais de 12 tags, a busca aparece. Só com `ALUNO_LER`, a lista fica só leitura. Nada é
- * otimista: cada linha muda depois da resposta, com a `versao` lida (409 recarrega a lista).
+ * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`; desenho de 28/11). Duas colunas: a lista (até 1000 px;
+ * cada linha com o chip, "N alunos" e o ⋯; "Nova tag" no cabeçalho; tocar na linha escolhe a tag) e o painel da tag
+ * escolhida (400 a 520 px, fixo ao rolar): Nome, Cor da tag (10 rádios), Como aparece, os alunos que a têm e "Excluir
+ * tag". Sem tag escolhida, ou depois de "Nova tag", o painel é o formulário de criar, com a primeira cor livre. Abaixo da
+ * faixa normal o painel vira folha. Só com `ALUNO_LER`, tudo só leitura. Nada é otimista: cada mudança espera a resposta,
+ * com a `versao` lida da lista (409 recarrega).
  */
 export function CartaoTagsDosAlunos() {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const { cores } = useTema();
-  const { largura } = useAreaDaTela();
+  const { faixa, largura } = useAreaDaTela();
+  const { height } = useWindowDimensions();
   const podeGerir = pode('ALUNO_ALTERAR');
   const lista = useCarregar('tags-dos-alunos-configuracoes', () => listarTagsDeAlunos());
   const todas = lista.dados ?? [];
   const [busca, setBusca] = useState('');
   const tags = tagsDaLista(todas, busca);
-  const usadas = maisUsadas(todas);
-  const comLateral = largura >= AREA_PARA_A_LATERAL && usadas.length >= MINIMO_DE_MAIS_USADAS;
+  const larguraDoPainel = larguraDoPainelDaTag(faixa, largura);
+  const emFolha = larguraDoPainel === null;
+
+  const [selecao, setSelecao] = useState<Selecao>({ tipo: 'nova' });
+  const [folhaAberta, setFolhaAberta] = useState(false);
+  const escolhida = selecao.tipo === 'tag' ? todas.find((t) => t.id === selecao.id) : undefined;
 
   const [nome, setNome] = useState('');
-  const [cor, setCor] = useState<CorDaTag>(COR_PADRAO_DA_TAG);
-  const [erroDaNova, setErroDaNova] = useState<ErroDoForm | null>(null);
+  // `null` = a primeira cor livre, que acompanha a lista; escolher uma cor fixa a escolha até criar.
+  const [corEscolhida, setCorEscolhida] = useState<CorDaTag | null>(null);
+  const cor = corEscolhida ?? primeiraCorLivre(todas);
+  const [erroDaNova, setErroDaNova] = useState<ErroDoCampoDaTag | null>(null);
   const campoNovo = useRef<TextInput>(null);
-  // Uma linha em renomeação por vez; a `versao` é lida da lista na hora de salvar.
-  const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
-  const [erroDaEdicao, setErroDaEdicao] = useState<ErroDoForm | null>(null);
+  // O nome em edição da tag escolhida (`null` = sem mexer); a `versao` é lida da lista na hora de salvar.
+  const [rascunho, setRascunho] = useState<{ id: string; nome: string } | null>(null);
+  const [erroDoNome, setErroDoNome] = useState<string | null>(null);
+  const campoDoNome = useRef<TextInput>(null);
   const [envio, setEnvio] = useState<Envio>(null);
-  const [menu, setMenu] = useState<TagDaConsultoria | null>(null);
-  const [excluir, setExcluir] = useState<TagDaConsultoria | null>(null);
-  // Erro que não é de um campo (409 de conflito, 404, sem conexão): fica no topo da lista até a próxima ação.
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [excluirId, setExcluirId] = useState<string | null>(null);
+  const menu = todas.find((t) => t.id === menuId);
+  const excluir = todas.find((t) => t.id === excluirId);
+  // Erro que não é de um campo (409 de conflito, 404, sem conexão): fica no topo do painel (ou da lista) até a próxima ação.
   const [alerta, setAlerta] = useState<string | null>(null);
 
   const trocar = (t: TagDaConsultoria) => lista.definir([...todas.filter((x) => x.id !== t.id), t]);
-  const falhou = (e: unknown, noForm: (erro: ErroDoForm) => void) => {
+  const falhou = (e: unknown, noCampo: (erro: ErroDoCampoDaTag) => void) => {
     const t = traduzirErroDeTag(e);
-    if (t.noCampo) noForm({ mensagem: t.mensagem, noCampo: t.noCampo });
+    if (t.noCampo) noCampo({ mensagem: t.mensagem, noCampo: t.noCampo });
     else setAlerta(t.mensagem);
     if (t.recarregar) lista.recarregar();
     return t;
@@ -111,6 +111,22 @@ export function CartaoTagsDosAlunos() {
     }
   };
 
+  const escolher = (s: Selecao) => {
+    // O rascunho do nome guarda o id: escolher outra tag não apaga o que foi digitado na anterior.
+    setSelecao(s);
+    setErroDoNome(null);
+    setAlerta(null);
+    if (emFolha) setFolhaAberta(true);
+  };
+  const novaTag = () => {
+    escolher({ tipo: 'nova' });
+    setTimeout(() => campoNovo.current?.focus(), 50);
+  };
+  const fecharFolha = () => {
+    setFolhaAberta(false);
+    setSelecao({ tipo: 'nova' });
+  };
+
   const criar = () => {
     const problema = erroDoNomeDaTag(nome) ?? (tagPeloNome(todas, nome) ? MENSAGEM_TAG_NOME_EM_USO : null);
     if (problema) {
@@ -123,41 +139,41 @@ export function CartaoTagsDosAlunos() {
         const criada = await criarTagDeAluno({ nome: nomeDaTagParaEnviar(nome), cor });
         trocar(criada);
         setNome('');
-        setCor(COR_PADRAO_DA_TAG);
+        setCorEscolhida(null);
         setErroDaNova(null);
+        // A criada fica escolhida: o painel mostra o que ela é (e de onde adicioná-la aos alunos).
+        setSelecao({ tipo: 'tag', id: criada.id });
         avisar(`Tag “${criada.nome}” criada.`, 'sucesso');
       } catch (e) {
         falhou(e, setErroDaNova);
+        campoNovo.current?.focus();
       }
-      // Pronto para a próxima (ou para corrigir o nome recusado).
-      campoNovo.current?.focus();
     });
   };
 
-  const cancelarEdicao = () => {
-    if (!edicao) return;
-    const id = edicao.id;
-    setEdicao(null);
-    setErroDaEdicao(null);
-    focarAcoes(id);
+  const cancelarNome = () => {
+    setRascunho(null);
+    setErroDoNome(null);
   };
   const salvarNome = () => {
-    if (!edicao) return;
-    const atual = todas.find((t) => t.id === edicao.id);
-    const problema = erroDoNomeDaTag(edicao.nome) ?? (tagPeloNome(todas.filter((t) => t.id !== edicao.id), edicao.nome) ? MENSAGEM_TAG_NOME_EM_USO : null);
-    if (problema || !atual) return setErroDaEdicao({ mensagem: problema ?? 'Esta tag não existe mais.', noCampo: 'nome' });
+    if (!escolhida || !rascunho || rascunho.id !== escolhida.id) return;
+    if (rascunho.nome === escolhida.nome) return cancelarNome();
+    const texto = rascunho.nome;
+    const problema = erroDoNomeDaTag(texto) ?? (tagPeloNome(todas.filter((t) => t.id !== escolhida.id), texto) ? MENSAGEM_TAG_NOME_EM_USO : null);
+    if (problema) {
+      setErroDoNome(problema);
+      campoDoNome.current?.focus();
+      return;
+    }
+    const atual = escolhida;
     void enviar({ tipo: 'renomear', id: atual.id }, async () => {
       try {
-        const salva = await renomearTagDeAluno(atual.id, { nome: nomeDaTagParaEnviar(edicao.nome), cor: atual.cor, versao: atual.versao });
+        const salva = await renomearTagDeAluno(atual.id, { nome: nomeDaTagParaEnviar(texto), cor: atual.cor, versao: atual.versao });
         trocar(salva);
-        setEdicao(null);
-        setErroDaEdicao(null);
-        focarAcoes(salva.id);
+        cancelarNome();
         avisar(`Tag renomeada para “${salva.nome}”.`, 'sucesso');
       } catch (e) {
-        // Conflito ou tag que sumiu: a lista volta e a linha fecha (a versão lida não vale mais); o aviso fica no topo.
-        const t = falhou(e, setErroDaEdicao);
-        if (t.recarregar && !t.noCampo) setEdicao(null);
+        falhou(e, (f) => setErroDoNome(f.mensagem));
       }
     });
   };
@@ -168,11 +184,11 @@ export function CartaoTagsDosAlunos() {
       try {
         const salva = await renomearTagDeAluno(t.id, { nome: t.nome, cor: nova, versao: t.versao });
         // O "Desfazer" vem depois e a lista deste momento pode estar velha: busca de novo em vez de trocar a linha.
-        if (anterior) trocar(salva);
-        else lista.recarregar();
         if (anterior) {
-          avisar(`Cor da tag “${salva.nome}”: ${rotuloDaCor(nova)}.`, 'neutro', { rotulo: 'Desfazer', aoTocar: () => mudarCor(salva, anterior, null) });
+          trocar(salva);
+          avisar(`Cor da tag “${salva.nome}”: ${nomeDaCor(nova)}.`, 'neutro', { rotulo: 'Desfazer', aoTocar: () => mudarCor(salva, anterior, null) });
         } else {
+          lista.recarregar();
           avisar(`Cor da tag “${salva.nome}” desfeita.`, 'sucesso');
         }
       } catch (e) {
@@ -189,11 +205,14 @@ export function CartaoTagsDosAlunos() {
         await apagarTagDeAluno(tag.id, tag.versao);
         lista.definir(todas.filter((t) => t.id !== tag.id));
         avisar(`Tag “${tag.nome}” excluída.`, 'sucesso');
-        if (podeGerir) campoNovo.current?.focus();
+        if (escolhida?.id === tag.id) {
+          setSelecao({ tipo: 'nova' });
+          setFolhaAberta(false);
+        }
       } catch (e) {
         falhou(e, (f) => setAlerta(f.mensagem));
       } finally {
-        setExcluir(null);
+        setExcluirId(null);
       }
     });
   };
@@ -201,6 +220,69 @@ export function CartaoTagsDosAlunos() {
   const ocupado = !!envio;
   const comBusca = mostrarBuscaDasTags(todas.length);
   const titulo = lista.dados ? `Tags da consultoria (${todas.length})` : 'Tags da consultoria';
+  const alertaNoTopo = alerta ? <Alerta tom="atencao" texto={alerta} /> : null;
+  const painelVisivel = !emFolha || folhaAberta;
+
+  // O painel: o mesmo conteúdo na coluna fixa e na folha; o botão do fim vai no rodapé de cada uma.
+  const tituloDoPainel = escolhida ? escolhida.nome : podeGerir ? 'Nova tag' : 'Detalhe da tag';
+  const corpoDoPainel: ReactNode = escolhida ? (
+    <CorpoDaTag key={escolhida.id} tag={escolhida} podeGerir={podeGerir} campo={campoDoNome}
+      rascunho={rascunho?.id === escolhida.id ? rascunho.nome : null} erroDoNome={erroDoNome} salvandoNome={envio?.tipo === 'renomear'} ocupado={ocupado}
+      aoMudarNome={(n) => { setRascunho({ id: escolhida.id, nome: n }); setErroDoNome(null); }} aoSalvarNome={salvarNome} aoCancelarNome={cancelarNome}
+      aoMudarCor={(c) => mudarCor(escolhida, c, escolhida.cor)} />
+  ) : podeGerir ? (
+    <CorpoDaNovaTag campo={campoNovo} nome={nome} cor={cor} erro={erroDaNova}
+      aoMudarNome={(n) => { setNome(n); setErroDaNova(null); }} aoMudarCor={(c) => { setCorEscolhida(c); setErroDaNova(null); }} aoCriar={criar} />
+  ) : (
+    <Texto variante="suave">Escolha uma tag na lista para ver os alunos que a têm.</Texto>
+  );
+  const rodapeDoPainel: ReactNode = escolhida ? (podeGerir ? (
+    <Botao rotulo="Excluir tag" rotuloAcessivel={`Excluir a tag ${escolhida.nome}`} tipo="perigo" Icone={Trash2}
+      desabilitado={ocupado} motivo="Aguarde salvar a outra mudança." aoTocar={() => setExcluirId(escolhida.id)} />
+  ) : null) : podeGerir ? (
+    <Botao rotulo="Criar tag" aoTocar={criar} carregando={envio?.tipo === 'criar'} desabilitado={ocupado && envio?.tipo !== 'criar'} motivo="Aguarde salvar a outra tag." />
+  ) : null;
+
+  const confirmacao = (
+    <PainelConfirmacao
+      visivel={!!excluir}
+      titulo={excluir ? `Excluir a tag “${excluir.nome}”?` : 'Excluir a tag?'}
+      mensagem={excluir ? textoDeExcluirTag(excluir.totalAlunos) : undefined}
+      rotuloConfirmar="Excluir tag"
+      perigo
+      carregando={envio?.tipo === 'excluir'}
+      aoConfirmar={confirmarExcluir}
+      aoCancelar={() => { if (excluir && !escolhida) focarAcoes(excluir.id); setExcluirId(null); }}
+    />
+  );
+
+  const listaDasTags = (
+    <Cartao titulo={titulo} nivel={2} descricao={podeGerir ? undefined : 'Só quem pode alterar os alunos cria, renomeia ou exclui tags.'}
+      acoes={podeGerir ? <Botao rotulo="Nova tag" tipo="acao" Icone={Plus} tamanho="pequeno" aoTocar={novaTag} /> : undefined}>
+      {!painelVisivel ? alertaNoTopo : null}
+      {comBusca ? (
+        <View style={estilos.busca}>
+          <Campo rotulo="Buscar tag" valor={busca} aoMudar={setBusca} autoCorrect={false} autoComplete="off" returnKeyType="search" />
+        </View>
+      ) : null}
+      {lista.erro && !lista.dados ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
+      {!lista.dados && lista.carregando ? <Esqueleto texto="Carregando as tags" cartoes={3} /> : null}
+      {lista.dados && todas.length === 0 ? (
+        <Vazio titulo="Nenhuma tag ainda" nivel={3}
+          texto={podeGerir ? 'Crie a primeira em “Nova tag” ou digite uma tag nova no campo Tags, em Dados do aluno.' : 'A equipe ainda não criou tags para os alunos.'} />
+      ) : null}
+      {todas.length > 0 && tags.length === 0 ? <Vazio titulo="Nenhuma tag encontrada" nivel={3} texto="Confira a busca ou apague o texto para ver todas." /> : null}
+      {tags.length ? (
+        <View role="list" style={estilos.linhas}>
+          {tags.map((t) => (
+            <LinhaDaTag key={t.id} tag={t} escolhida={escolhida?.id === t.id && painelVisivel} ocupado={ocupado}
+              aoEscolher={() => escolher({ tipo: 'tag', id: t.id })}
+              aoAbrirAcoes={podeGerir ? () => { setAlerta(null); setMenuId(t.id); } : undefined} />
+          ))}
+        </View>
+      ) : null}
+    </Cartao>
+  );
 
   return (
     <View style={estilos.raiz}>
@@ -208,154 +290,39 @@ export function CartaoTagsDosAlunos() {
         <View aria-hidden><Lock size={16} color={cores.textoSuave} strokeWidth={2} /></View>
         <Texto variante="suave">{AVISO_DE_SAUDE_DAS_TAGS}</Texto>
       </View>
-      <View style={estilos.colunas}>
-        <View style={estilos.principal}>
-          <Cartao titulo={titulo} nivel={2} descricao={podeGerir ? undefined : 'Só quem pode alterar os alunos cria, renomeia ou exclui tags.'}>
-            {podeGerir ? (
-              <CriarTag campo={campoNovo} nome={nome} cor={cor} erro={erroDaNova} enviando={envio?.tipo === 'criar'} ocupado={ocupado}
-                emLinha={largura === 0 || largura >= AREA_DA_CRIACAO_EM_LINHA}
-                aoMudarNome={(n) => { setNome(n); setErroDaNova(null); }} aoMudarCor={(c) => { setCor(c); setErroDaNova(null); }} aoCriar={criar} />
-            ) : null}
-            {alerta ? <Alerta tom="atencao" texto={alerta} /> : null}
-            {comBusca ? (
-              <View style={estilos.busca}>
-                <Campo rotulo="Buscar tag" valor={busca} aoMudar={setBusca} autoCorrect={false} autoComplete="off" returnKeyType="search" />
-              </View>
-            ) : null}
-            {lista.erro && !lista.dados ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
-            {!lista.dados && lista.carregando ? <Esqueleto texto="Carregando as tags" cartoes={3} /> : null}
-            {lista.dados && todas.length === 0 ? (
-              <Vazio titulo="Nenhuma tag ainda" nivel={3}
-                texto={podeGerir ? 'Crie a primeira acima ou digite uma tag nova no campo Tags, em Dados do aluno.' : 'A equipe ainda não criou tags para os alunos.'} />
-            ) : null}
-            {todas.length > 0 && tags.length === 0 ? <Vazio titulo="Nenhuma tag encontrada" nivel={3} texto="Confira a busca ou apague o texto para ver todas." /> : null}
-            {tags.length ? (
-              <ListaDeLinhas divisorias>
-                {tags.map((t) => (edicao?.id === t.id ? (
-                  <LinhaRenomeando key={t.id} tag={t} nome={edicao.nome} erro={erroDaEdicao?.mensagem ?? null} salvando={envio?.tipo === 'renomear'}
-                    aoMudar={(n) => { setEdicao({ id: t.id, nome: n }); setErroDaEdicao(null); }} aoSalvar={salvarNome} aoCancelar={cancelarEdicao} />
-                ) : (
-                  <LinhaDaLista key={t.id} titulo={t.nome}
-                    colunas={{ definicao: COLUNA, celulas: { tag: <TagEContagem tag={t} /> } }}
-                    acoes={podeGerir ? (
-                      <View style={estilos.acoesDaLinha}>
-                        <CoresDaTag rotulo={`Cor da tag ${t.nome}`} valor={t.cor} ocupado={ocupado} aoEscolher={(c) => mudarCor(t, c, t.cor)} />
-                        <View nativeID={idDasAcoes(t.id)}>
-                          <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da tag ${t.nome}`} desabilitado={ocupado} aoTocar={() => { setAlerta(null); setMenu(t); }} />
-                        </View>
-                      </View>
-                    ) : undefined} />
-                )))}
-              </ListaDeLinhas>
-            ) : null}
-          </Cartao>
-        </View>
-        {comLateral ? (
-          <View style={estilos.lateral}>
-            <Cartao titulo="Mais usadas" nivel={2} descricao="Pelo número de alunos.">
-              {usadas.map((t) => (
-                <View key={t.id} style={estilos.usada}>
-                  <ChipDeTag tag={t} larguraMaxima={160} />
-                  <Texto variante="pequeno" numerico>{textoDosAlunosDaTag(t.totalAlunos)}</Texto>
-                </View>
-              ))}
+      {emFolha ? listaDasTags : (
+        <View style={estilos.colunas}>
+          <View style={estilos.lista}>{listaDasTags}</View>
+          <View nativeID={ID_DO_PAINEL_DA_TAG} role="region" aria-label={tituloDoPainel} style={[{ width: larguraDoPainel }, grudado(height)]}>
+            <Cartao titulo={tituloDoPainel} nivel={2} rodape={rodapeDoPainel ?? undefined}>
+              {alertaNoTopo}
+              {corpoDoPainel}
             </Cartao>
           </View>
-        ) : null}
-      </View>
+        </View>
+      )}
+      {emFolha ? (
+        <Folha visivel={folhaAberta} titulo={tituloDoPainel} aoFechar={fecharFolha} rodape={rodapeDoPainel ?? undefined}>
+          <View nativeID={ID_DO_PAINEL_DA_TAG} style={estilos.corpoDaFolha}>
+            {alertaNoTopo}
+            {corpoDoPainel}
+          </View>
+          {/* Dentro da folha: o painel de confirmação vai para o portal dela (fora, ficaria atrás do Modal). */}
+          {confirmacao}
+        </Folha>
+      ) : null}
       {menu ? (
-        <FolhaDeAcoes titulo={`Tag “${menu.nome}”`} aoFechar={() => setMenu(null)} acoes={[
-          { rotulo: 'Renomear', Icone: Pencil, detalhe: textoDeRenomear(menu), aoTocar: () => { setErroDaEdicao(null); setEdicao({ id: menu.id, nome: menu.nome }); } },
-          { rotulo: 'Excluir', Icone: Trash2, perigo: true, detalhe: menu.totalAlunos > 0 ? `Sai de ${textoDosAlunosDaTag(menu.totalAlunos)}.` : 'Nenhum aluno tem esta tag.', aoTocar: () => setExcluir(menu) },
+        <FolhaDeAcoes titulo={`Tag “${menu.nome}”`} aoFechar={() => setMenuId(null)} acoes={[
+          { rotulo: 'Renomear', Icone: Pencil, detalhe: 'Abre a tag com o nome pronto para editar.', aoTocar: () => {
+            escolher({ tipo: 'tag', id: menu.id });
+            // shortcut: espera fixa para a folha do ⋯ devolver o foco ao ⋯ (que continua na tela) antes de levá-lo ao nome;
+            // trocar por um aviso de "folha fechou" do `historicoDasFolhas` se o foco escapar em aparelho lento.
+            setTimeout(() => campoDoNome.current?.focus(), 250);
+          } },
+          { rotulo: 'Excluir', Icone: Trash2, perigo: true, detalhe: menu.totalAlunos > 0 ? `Sai de ${textoDosAlunosDaTag(menu.totalAlunos)}.` : 'Nenhum aluno tem esta tag.', aoTocar: () => setExcluirId(menu.id) },
         ]} />
       ) : null}
-      <PainelConfirmacao
-        visivel={!!excluir}
-        titulo={excluir ? `Excluir a tag “${excluir.nome}”?` : 'Excluir a tag?'}
-        mensagem={excluir ? textoDeExcluirTag(excluir.totalAlunos) : undefined}
-        rotuloConfirmar="Excluir tag"
-        perigo
-        carregando={envio?.tipo === 'excluir'}
-        aoConfirmar={confirmarExcluir}
-        aoCancelar={() => { if (excluir) focarAcoes(excluir.id); setExcluir(null); }}
-      />
-    </View>
-  );
-}
-
-/** "Criar tag" numa linha: nome (contador dentro), cores, prévia do selo e o botão. Estreito: nome e botão, depois cores e prévia. */
-function CriarTag({ campo, nome, cor, erro, enviando, ocupado, emLinha, aoMudarNome, aoMudarCor, aoCriar }: {
-  campo: RefObject<TextInput | null>; nome: string; cor: CorDaTag; erro: ErroDoForm | null; enviando: boolean; ocupado: boolean; emLinha: boolean;
-  aoMudarNome: (n: string) => void; aoMudarCor: (c: CorDaTag) => void; aoCriar: () => void;
-}) {
-  const { cores } = useTema();
-  const campoDoNome = (
-    <View style={emLinha ? estilos.nomeEmLinha : estilos.nomeEstreito}>
-      <Campo ref={campo} rotulo="Nome da nova tag" rotuloOculto valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
-        sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
-        submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoCriar} aoMudar={aoMudarNome} />
-    </View>
-  );
-  const coresEPrevia = (
-    <View style={estilos.coresEPrevia}>
-      <CoresDaTag rotulo="Cor da nova tag" valor={cor} aoEscolher={aoMudarCor} />
-      <View accessible accessibilityLabel={`Prévia: ${nome.trim() || 'Nome da tag'}, ${rotuloDaCor(cor)}`} style={estilos.previa}>
-        <ChipDeTag tag={{ id: 'previa', nome: nome.trim() || 'Nome da tag', cor }} larguraMaxima={160} />
-      </View>
-    </View>
-  );
-  const botao = <Botao rotulo="Criar tag" tipo="acao" aoTocar={aoCriar} carregando={enviando} desabilitado={ocupado && !enviando} motivo="Aguarde salvar a outra tag." />;
-  return (
-    <View style={estilos.criar}>
-      {/* Rótulo fora do `Campo` para o botão alinhar com a caixa, também quando o erro aparece embaixo dela. */}
-      <Texto variante="rotulo" cor={cores.texto} aria-hidden>Nova tag</Texto>
-      {emLinha ? (
-        <View style={estilos.linhaDaCriacao}>{campoDoNome}{coresEPrevia}{botao}</View>
-      ) : (
-        <>
-          <View style={estilos.linhaDaCriacao}>{campoDoNome}{botao}</View>
-          {coresEPrevia}
-        </>
-      )}
-      {erro?.noCampo === 'cor' ? <Texto variante="pequeno" cor={cores.perigo}>{erro.mensagem}</Texto> : null}
-    </View>
-  );
-}
-
-/** O selo da tag e, ao lado, quantos alunos a têm: com alunos, link para Alunos filtrado por ela (todos, inativos também). */
-function TagEContagem({ tag }: { tag: TagDaConsultoria }) {
-  return (
-    <View style={estilos.tagEContagem}>
-      <ChipDeTag tag={tag} larguraMaxima={240} />
-      {tag.totalAlunos > 0
-        ? <LinkTexto href={{ pathname: '/treinador/alunos', params: { tag: tag.id, meus: 'false', situacao: 'TODOS' } }} texto={textoDosAlunosDaTag(tag.totalAlunos)} />
-        : <Texto variante="suave">{textoDosAlunosDaTag(0)}</Texto>}
-    </View>
-  );
-}
-
-/** A linha em renomeação: o selo vira campo focado, com "Cancelar" e "Salvar"; Enter salva e Esc cancela. */
-function LinhaRenomeando({ tag, nome, erro, salvando, aoMudar, aoSalvar, aoCancelar }: {
-  tag: TagDaConsultoria; nome: string; erro: string | null; salvando: boolean; aoMudar: (n: string) => void; aoSalvar: () => void; aoCancelar: () => void;
-}) {
-  const campo = useRef<TextInput>(null);
-  // Depois de a folha do ⋯ fechar (ela devolve o foco a quem a abriu, que saiu da tela junto com a linha de leitura).
-  useEffect(() => {
-    const t = setTimeout(() => campo.current?.focus(), 50);
-    return () => clearTimeout(t);
-  }, []);
-  return (
-    <View style={estilos.linhaEmEdicao}>
-      <View style={estilos.nomeEstreito}>
-        <Campo ref={campo} rotulo={`Nome da tag ${tag.nome}`} rotuloOculto valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
-          sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro} ajuda={textoDeRenomear(tag)} selectTextOnFocus
-          submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoSalvar} aoMudar={aoMudar}
-          onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') aoCancelar(); }} />
-      </View>
-      <View style={estilos.acoesDaEdicao}>
-        <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar renomear ${tag.nome}`} tipo="secundario" desabilitado={salvando} motivo="Salvando o nome." aoTocar={aoCancelar} />
-        <Botao rotulo="Salvar" rotuloAcessivel={`Salvar nome da tag ${tag.nome}`} carregando={salvando} aoTocar={aoSalvar} />
-      </View>
+      {emFolha && folhaAberta ? null : confirmacao}
     </View>
   );
 }
@@ -364,22 +331,10 @@ const estilos = StyleSheet.create({
   raiz: { gap: espaco(2) },
   // Logo abaixo do título: o cadeado e a frase curta, sempre à vista.
   saude: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  // Tela larga: tudo alinhado à esquerda, sem esticar; a lateral só entra quando cabe ao lado da lista inteira.
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
-  principal: { flexGrow: 1, flexShrink: 1, maxWidth: LARGURA_MAXIMA, minWidth: 0 },
-  lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0 },
-  usada: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: 32 },
-  criar: { gap: espaco(0.5) },
-  // Topo alinhado: o erro desce sob o campo e o botão fica rente à caixa.
-  linhaDaCriacao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1) },
-  nomeEmLinha: { width: 280, flexShrink: 1, minWidth: 0 },
-  nomeEstreito: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 },
-  coresEPrevia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
-  previa: { minHeight: 44, justifyContent: 'center' },
+  // `flex-start`: sem ele o painel estica até a altura da lista e o `sticky` não tem para onde andar.
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DAS_TAGS },
+  lista: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_LISTA_DE_TAGS },
   busca: { maxWidth: 360 },
-  tagEContagem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: 0 },
-  acoesDaLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  // O mesmo recuo da `LinhaDaLista` (borda + 12 px), para o campo começar onde o selo estava.
-  linhaEmEdicao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1), padding: RECUO_DA_LINHA + BORDA_DA_LINHA },
-  acoesDaEdicao: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  linhas: { gap: espaco(0.5) },
+  corpoDaFolha: { gap: espaco(2) },
 });

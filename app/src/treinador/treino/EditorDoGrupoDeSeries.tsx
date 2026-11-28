@@ -1,14 +1,15 @@
 import { Check, CircleAlert, Trash2, TriangleAlert, X, type LucideIcon } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { maximoDeSeriesNoGrupo, opcoesDeQuantidade } from '../../dominio/camposDaSerie';
 import { LIMITE_SERIES, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
+import type { LugarDaPrevia } from '../../dominio/lugarDaPrevia';
 import { nomeDaSerieDeTrabalho, tecnicaDescritiva } from '../../dominio/metodologia';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CamadaDaSerie, fundoDaSerie, usePinturaDaSerie } from '../../ui/CamadaDaSerie';
 import { Divisor } from '../../ui/Divisor';
@@ -17,6 +18,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
+import { BotaoDaPreviaDaSerie } from './BotaoDaPreviaDaSerie';
 // A prévia sai pelo índice: os testes das abas o trocam por peças vazias (os cartões do aluno não entram neles).
 import { CamposDaTecnica, CamposDoCardio } from './CamposDaPrescricao';
 import { cargaPendente, textoParaOAluno } from './cargaDaSerie';
@@ -68,8 +70,10 @@ export function Faixa({ titulo, info, children }: { titulo?: string; info?: { ro
 }
 
 interface PropsDoGrupo {
-  /** A prévia do aluno ao lado do formulário (a coluna das séries tem ~900 px ou mais); senão, embaixo dele. */
-  previaAoLado: boolean;
+  /** Onde fica a prévia do aluno (`dominio/lugarDaPrevia`): ao lado do formulário, embaixo dele ou minimizada. */
+  lugarDaPrevia: LugarDaPrevia;
+  /** "Minimizar prévia" (`false`) e "Prévia" (`true`): quem usa grava a preferência, que vale para todas as séries. */
+  aoAlternarPrevia: (abrir: boolean) => void;
   grupo: GrupoDeSeries; series: Serie[]; config: Configuracao; cardio: boolean; semCarga: boolean;
   /** Membro de superset/circuito com o descanso depois da volta: a série não acusa "Falta o descanso". */
   descansoSoDoGrupo: boolean;
@@ -83,11 +87,20 @@ interface PropsDoGrupo {
 
 /**
  * A série aberta (SERIE-ABERTA, seções 1 a 4): o corpo do bloco cuja linha já é o título. À esquerda o formulário em
- * linhas (`LinhasDaSerie`: Tipo e técnica, Volume, Repetições ou as linhas do Cluster, Carga e RIR, Observação); à direita
- * (embaixo, na coluna estreita) a prévia com os cartões do app do aluno (`PreviaDaSerie`). No rodapé, "Excluir série" e
- * "Fechar edição". O cardio fica no desenho anterior (Quantidade e a leitura "Para o aluno").
+ * linhas (`LinhasDaSerie`: Tipo e técnica, Volume, Repetições ou as linhas do Cluster, Carga e RIR, Observação) e a prévia
+ * com os cartões do app do aluno (`PreviaDaSerie`): à direita; embaixo, alinhada à direita e antes do rodapé, na série com
+ * menos de 1100 px; ou minimizada (28/11), com o formulário na largura toda e o "Prévia" no canto de cima. Aberta, o
+ * "Minimizar prévia" fica à direita do título dela. No rodapé, "Excluir série" e "Fechar edição". O cardio fica no desenho
+ * anterior (Quantidade e a leitura "Para o aluno" numa linha, que não aperta o formulário: sem minimizar).
  */
-export function EditorGrupo({ previaAoLado, grupo: g, series, config, cardio, semCarga, descansoSoDoGrupo, tipos, numero, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, aoRemover, aoFechar }: PropsDoGrupo) {
+export function EditorGrupo({ lugarDaPrevia: lugar, aoAlternarPrevia, grupo: g, series, config, cardio, semCarga, descansoSoDoGrupo, tipos, numero, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, aoRemover, aoFechar }: PropsDoGrupo) {
+  const idDaPrevia = `previa-da-serie-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // O botão clicado some (a prévia abre ou fecha): o foco vai para o outro assim que ele aparece.
+  const [focarEm, setFocarEm] = useState<'minimizar' | 'mostrar' | null>(null);
+  const botaoDaPrevia = (aberta: boolean) => (
+    <BotaoDaPreviaDaSerie aberta={aberta} controla={idDaPrevia} focar={focarEm === (aberta ? 'minimizar' : 'mostrar')} aoFocar={() => setFocarEm(null)}
+      aoTocar={() => { setFocarEm(aberta ? 'mostrar' : 'minimizar'); aoAlternarPrevia(!aberta); }} />
+  );
   const s = g.series[0];
   const { erros } = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
   const rodape = <View style={estilos.faixa}>
@@ -112,15 +125,21 @@ export function EditorGrupo({ previaAoLado, grupo: g, series, config, cardio, se
   const linhasDaTecnica = s.tecnica && !tecnicaDescritiva(s.tecnica.tipo)
     ? <CamposDaTecnica tecnica={s.tecnica} erros={subProblemas(erros, 'tecnica')} semCarga={semCarga} ws={nomeDaSerieDeTrabalho(config)} aoMudar={(tecnica) => aoAlterar({ tecnica })} />
     : null;
+  const lado = lugar === 'lado';
+  const minimizada = lugar === 'minimizada';
   return <View style={estilos.corpo}>
-    <View style={previaAoLado ? estilos.lado : estilos.empilhado}>
-      <View style={previaAoLado ? estilos.formulario : null}>
+    {minimizada ? <View style={estilos.linhaDoMostrar}>{botaoDaPrevia(false)}</View> : null}
+    <View style={lado ? estilos.lado : estilos.empilhado}>
+      <View style={lado ? estilos.formulario : null}>
         <LinhasDaSerie grupo={g} series={series} config={config} semCarga={semCarga} tipos={tipos} porSerie={porSerie}
           aoAlterar={aoAlterar} aoMudarSeries={aoMudarSeries} aoQuantidade={aoQuantidade} aoRestPauseNaUltima={aoRestPauseNaUltima}
           linhasDaTecnica={linhasDaTecnica} descansoSoDoGrupo={descansoSoDoGrupo} />
       </View>
-      <View style={previaAoLado ? estilos.previaAoLado : estilos.previaEmbaixo}>
-        <PreviaDaSerie grupo={g} series={series} config={config} semCarga={semCarga} />
+      {/* A caixa fica montada também minimizada (vazia e oculta): o `aria-controls` dos dois botões sempre acha a prévia. */}
+      <View nativeID={idDaPrevia} style={minimizada ? estilos.oculta : lado ? estilos.previaAoLado : estilos.previaEmbaixo}>
+        {/* O "Minimizar prévia" à direita do título dela, antes dos cartões no Tab. */}
+        {minimizada ? null : <PreviaDaSerie grupo={g} series={series} config={config} semCarga={semCarga}
+          acao={<View style={estilos.minimizar}>{botaoDaPrevia(true)}</View>} />}
       </View>
     </View>
     {rodape}
@@ -161,8 +180,10 @@ export function ParaOAluno({ nivel, cor, texto, descanso, extra }: { nivel: Nive
 
 const RAIO_DA_PREVIA = 12;
 
-/** Prévia ao lado: base de 340 px, até 420 (SERIE-ABERTA, seção 1); com 340 ela cabe ao lado já em 920 (`EditorSeries`). */
+/** Prévia ao lado: base de 340 px, até 420 (SERIE-ABERTA, seção 1); ao lado só a partir de 1100 (`dominio/lugarDaPrevia`). */
 const LARGURA_DA_PREVIA = 340;
+/** O desenho do botão (32) encosta na borda direita da prévia: o alvo de 44 passa 6 px dela, no recuo do corpo. */
+const SOBRA_DO_ALVO = (ALVO_TOQUE - 32) / 2;
 
 const estilos = StyleSheet.create({
   // O mesmo recuo lateral da linha da série (`TabelaDeBlocos`), para os campos começarem embaixo do "Série N".
@@ -172,8 +193,13 @@ const estilos = StyleSheet.create({
   empilhado: { gap: espaco(2) },
   formulario: { flex: 1, minWidth: 0 },
   previaAoLado: { flexBasis: LARGURA_DA_PREVIA, flexShrink: 0, minWidth: 340, maxWidth: 420, paddingTop: espaco(1.5) },
-  // Embaixo, o cartão do aluno fica na largura de um celular, não esticado na coluna toda.
-  previaEmbaixo: { width: '100%', maxWidth: 420 },
+  // Embaixo, o cartão do aluno fica na largura de um celular, não esticado na coluna toda, alinhado à direita (o lado de
+  // onde ela saiu), logo acima de "Excluir série" e "Fechar edição".
+  previaEmbaixo: { width: '100%', maxWidth: 420, alignSelf: 'flex-end' },
+  oculta: { display: 'none' },
+  minimizar: { marginRight: -SOBRA_DO_ALVO },
+  // Minimizada: o "Prévia" no canto de cima, à direita; o vão até a 1ª linha do formulário fica perto do de uma linha.
+  linhaDoMostrar: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -espaco(2) },
   faixa: { gap: espaco(1.5) },
   // O fio da faixa fica a meio caminho da anterior: o vão do corpo (20) em cima e mais 8 até o título.
   fio: { marginBottom: espaco(1) },

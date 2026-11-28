@@ -73,9 +73,11 @@ test('escolher exercício: marca vários do grupo escolhido e adiciona de uma ve
   await opcao(folha, 'Supino reto').click();
   await opcao(folha, 'Remada baixa').click();
   await expect(folha.getByRole('button', { name: 'Adicionar 2 exercícios' })).toBeEnabled();
-  // Trocar de grupo (etapa "Filtros de exercícios" da mesma folha) tira da seleção o que não é do grupo novo, com aviso.
+  // Trocar de grupo (painel "Filtros de exercícios" por cima da lista, dentro da mesma folha, em 1280) tira da seleção o
+  // que não é do grupo novo, com aviso.
   await folha.getByRole('button', { name: /^Filtros, / }).click();
-  const etapa = page.getByRole('dialog', { name: 'Filtros de exercícios' });
+  await expect(folha.getByRole('region', { name: 'Filtros de exercícios' })).toBeVisible();
+  const etapa = folha;
   await etapa.getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
   await etapa.getByRole('button', { name: 'Mostrar 2 exercícios' }).click();
   await expect(opcao(folha, 'Remada baixa')).toHaveCount(0);

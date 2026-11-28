@@ -1,5 +1,5 @@
 import type { TagDaConsultoria, TagDeAluno } from '../../api/tipos';
-import { opcoesDoCampo, opcoesDoFiltroDeTags, rotuloDasTagsNaLinha } from './textosDasTags';
+import { opcoesDoCampo, opcoesDoFiltroDeTags, rotuloDasTagsNaLinha, textoDeVerTodos } from './textosDasTags';
 
 const tag = (id: string, nome: string): TagDeAluno => ({ id, nome, cor: 'AZUL' });
 const ONLINE = tag('t1', 'Online');
@@ -45,4 +45,11 @@ describe('opcoesDoCampo', () => {
 it('opcoesDoFiltroDeTags: id e nome, em ordem alfabética', () => {
   const lista: TagDaConsultoria[] = [{ ...RETORNO, totalAlunos: 2, versao: 0 }, { ...ONLINE, totalAlunos: 0, versao: 1 }];
   expect(opcoesDoFiltroDeTags(lista)).toEqual([{ valor: 't1', rotulo: 'Online' }, { valor: 't2', rotulo: 'Retorno' }]);
+});
+
+describe('textoDeVerTodos', () => {
+  it('diz quantos; com um só, sem número', () => {
+    expect(textoDeVerTodos(1)).toBe('Ver na lista de alunos');
+    expect(textoDeVerTodos(12)).toBe('Ver todos os 12 na lista de alunos');
+  });
 });

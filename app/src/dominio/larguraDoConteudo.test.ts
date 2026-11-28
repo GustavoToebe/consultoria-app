@@ -21,6 +21,11 @@ describe('larguraMaximaDoConteudo', () => {
       expect(larguraMaximaDoConteudo(LARGURA_EDITOR, modo)).toBe(LARGURA_EDITOR);
     }
   });
+
+  it('teto acima de 1800 (soma dos máximos do editor com prévia): vale ele em AUTOMATICA e 1800 em LIMITADA', () => {
+    expect(larguraMaximaDoConteudo(2428, 'AUTOMATICA')).toBe(2428);
+    expect(larguraMaximaDoConteudo(2428, 'LIMITADA')).toBe(LARGURA_MAXIMA);
+  });
 });
 
 describe('respiroLateralDaTela', () => {

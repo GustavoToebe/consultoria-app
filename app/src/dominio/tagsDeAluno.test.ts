@@ -1,10 +1,10 @@
 import { ErroApi } from '@plataforma/web';
 
 import type { TagDeAluno } from '../api/tipos';
-import { CHAVES_DE_IDENTIFICACAO } from '../tema/tokens';
+import { CHAVES_DAS_TAGS } from '../tema/tokens';
 import {
-  chaveDaTag, COR_DAS_TAGS, erroDoNomeDaTag, idsDasTags, LIMITE_DE_TAGS, lerTagsDoEndereco, nomeDaTagParaEnviar,
-  podeAdicionarTag, proximasTags, resumoDasTagsNaLinha, tagPeloNome, tagsParaEndereco, textoDeRenomear,
+  chaveDaTag, COR_DAS_TAGS, erroDoNomeDaTag, idsDasTags, LIMITE_DE_TAGS, lerTagsDoEndereco, nomeDaCor, nomeDaTagParaEnviar,
+  podeAdicionarTag, primeiraCorLivre, proximasTags, resumoDasTagsNaLinha, tagPeloNome, tagsParaEndereco, textoDeRenomear,
   traduzirErroDeTag,
 } from './tagsDeAluno';
 
@@ -68,9 +68,22 @@ describe('limite e escolha', () => {
 });
 
 describe('cores', () => {
-  it('são as de identificação do tema, na mesma ordem, cada uma com rótulo em português', () => {
-    expect(COR_DAS_TAGS.map((c) => c.valor)).toEqual([...CHAVES_DE_IDENTIFICACAO]);
-    expect(COR_DAS_TAGS.map((c) => c.rotulo)).toEqual(['Ciano', 'Azul', 'Índigo', 'Violeta', 'Magenta']);
+  it('são as 10 da paleta das tags, na mesma ordem, cada uma com o nome em português', () => {
+    expect(COR_DAS_TAGS.map((c) => c.valor)).toEqual([...CHAVES_DAS_TAGS]);
+    expect(COR_DAS_TAGS.map((c) => c.rotulo)).toEqual(['Cinza', 'Vermelho', 'Laranja', 'Âmbar', 'Verde', 'Verde-água', 'Ciano', 'Azul', 'Roxo', 'Rosa']);
+    expect(nomeDaCor('VERDE_AGUA')).toBe('Verde-água');
+    expect(nomeDaCor('INDIGO')).toBe('INDIGO');
+  });
+
+  it('tag nova: a primeira cor que nenhuma tag usa; com as 10 em uso, a menos usada (empate, a primeira)', () => {
+    const com = (...cores: string[]) => cores.map((cor) => ({ cor }));
+    expect(primeiraCorLivre([])).toBe('CINZA');
+    expect(primeiraCorLivre(com('CINZA', 'LARANJA'))).toBe('VERMELHO');
+    // Código antigo ou desconhecido não ocupa cor nenhuma.
+    expect(primeiraCorLivre(com('INDIGO'))).toBe('CINZA');
+    const todas = CHAVES_DAS_TAGS.map((cor) => ({ cor }));
+    expect(primeiraCorLivre(todas)).toBe('CINZA');
+    expect(primeiraCorLivre([...todas, ...com('CINZA', 'VERMELHO')])).toBe('LARANJA');
   });
 });
 

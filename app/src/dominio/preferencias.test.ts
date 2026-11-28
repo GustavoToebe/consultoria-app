@@ -21,7 +21,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', movimento: 'REDUZIDO', vibracao: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', movimento: 'REDUZIDO', vibracao: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -60,6 +60,13 @@ describe('preferências pessoais', () => {
     expect(normalizarPreferencias({ corDasSeries: 'ACAO' }).corDasSeries).toBe('ACAO');
     expect(normalizarPreferencias(JSON.stringify({ corDasSeries: 'ACAO' })).corDasSeries).toBe('ACAO');
     for (const v of ['acao', 'tipo', 'MARCA', 1, null, true, undefined]) expect(normalizarPreferencias({ corDasSeries: v }).corDasSeries).toBe('TIPO');
+  });
+
+  it('prévia no editor de séries: Automática por padrão; só as três opções valem e o resto volta ao padrão', () => {
+    expect(PREFERENCIAS_PADRAO.previaNoEditor).toBe('AUTOMATICA');
+    expect(normalizarPreferencias({ previaNoEditor: 'SEMPRE_ABERTA' }).previaNoEditor).toBe('SEMPRE_ABERTA');
+    expect(normalizarPreferencias(JSON.stringify({ previaNoEditor: 'SEMPRE_MINIMIZADA' })).previaNoEditor).toBe('SEMPRE_MINIMIZADA');
+    for (const v of ['ABERTA', 'sempre_aberta', 1, null, true, undefined]) expect(normalizarPreferencias({ previaNoEditor: v }).previaNoEditor).toBe('AUTOMATICA');
   });
 
   it('logo na comparação: valor inválido volta ligada', () => {

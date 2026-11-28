@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, faixaDeLargura, LARGURA_EDITOR, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { duasColunas, larguraDoEditor, tresColunas } from '../../dominio/colunasDoEditor';
+import { duasColunas, larguraDoBlocoDoEditor, tresColunas } from '../../dominio/colunasDoEditor';
 import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../../dominio/larguraDoConteudo';
 import { RolagemComTopo } from '../../ui/RolagemComTopo';
 import { useRegistroDoRodapeFixo } from '../../ui/rodapeFixoDaPagina';
@@ -28,7 +28,8 @@ interface Props {
   rodape?: ReactNode;
   /**
    * Editores com lista + inspetor (treino, dieta, mobilidade): mede a largura da tela e, a partir de `LARGURA_DUAS_COLUNAS` de conteúdo, avisa os filhos
-   * (`useDuasColunas`) e alarga o conteúdo para `LARGURA_EDITOR_DUAS_COLUNAS` (todo o espaço útil, até `LARGURA_MAXIMA`). O 1º quadro sai em uma coluna.
+   * (`useDuasColunas`) e alarga o conteúdo para `LARGURA_EDITOR_DUAS_COLUNAS` (todo o espaço útil, até `LARGURA_MAXIMA`), ou para a
+   * `largura` declarada quando ela passa de `LARGURA_MAXIMA` (a mobilidade, `larguraDoBlocoDoEditor`). O 1º quadro sai em uma coluna.
    */
   colunas?: boolean;
   /**
@@ -75,7 +76,7 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
   const duas = !!colunas && duasColunas((larguraMedida > 0 ? larguraMedida : estimada) - 2 * espaco(2));
   const faixaEfetiva = larguraMedida > 0 ? faixa : faixaDeLargura(estimada);
   const tres = tresColunas(faixaEfetiva, tresDesde, preferencias.larguraConteudo, duas);
-  const larguraUtil = larguraMaximaDoConteudo(duas ? larguraDoEditor(true) : largura, preferencias.larguraConteudo);
+  const larguraUtil = larguraMaximaDoConteudo(larguraDoBlocoDoEditor(duas, largura), preferencias.larguraConteudo);
   const estiloLargura = larguraUtil === undefined ? undefined : { maxWidth: larguraUtil };
   // A mesma faixa do `tres` (estimada até a medida chegar): só com a medida, a ultralarga abria com 16 px de recuo e não 48.
   const recuoLateral = respiroLateralDaTela(faixaEfetiva) ?? espaco(2);

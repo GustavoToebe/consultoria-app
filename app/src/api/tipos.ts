@@ -310,8 +310,8 @@ export interface AlunoResumo {
   tags?: TagDeAluno[];
 }
 
-/** Cores das tags: as de identificação do tema (`CHAVES_DE_IDENTIFICACAO`); a cor resolvida por tema vem de `useTema().identificacao`. */
-export type CorDaTag = 'CIANO' | 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA';
+/** As 10 cores das tags (V119; ordem do seletor em `CHAVES_DAS_TAGS`); a cor resolvida por tema vem de `corDaTagNoTema` (`tema/tokens.ts`). */
+export type CorDaTag = 'CINZA' | 'VERMELHO' | 'LARANJA' | 'AMBAR' | 'VERDE' | 'VERDE_AGUA' | 'CIANO' | 'AZUL' | 'ROXO' | 'ROSA';
 
 /** Tag como o aluno a carrega (`AlunoDetalhe.tags`, `AlunoResumo.tags`, resposta de `PUT /alunos/{id}/tags`). */
 export interface TagDeAluno { id: string; nome: string; cor: CorDaTag }

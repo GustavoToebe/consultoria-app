@@ -5,12 +5,16 @@ import type { LarguraConteudo } from './preferencias';
  * Resolve o `maxWidth` do conteúdo da `Tela` e do `TelaDoEditor`:
  * - Telas declaradas abaixo de `LARGURA_MAXIMA` (formulários curtos de 640, aluno com o contêiner do treinador, sem teto próprio desde 27/11 (`TelaDoAluno`), editor de 1 coluna 1040) mantêm
  *   seu teto próprio em qualquer preferência.
- * - Listas, painéis e editores em 2 colunas (`>= LARGURA_MAXIMA` ou sem limite explícito) ficam sem teto (`undefined`)
+ * - Listas, painéis e editores em 2 colunas (`= LARGURA_MAXIMA` ou sem limite explícito) ficam sem teto (`undefined`)
  *   quando a preferência é `AUTOMATICA`, e mantêm `LARGURA_MAXIMA` (1800 px) quando é `LIMITADA`.
+ * - Largura declarada acima de `LARGURA_MAXIMA` é o teto natural do bloco (a soma dos máximos das colunas do editor de
+ *   questionário, `larguraDoBlocoComPrevia`): vale ela mesma em `AUTOMATICA` (as colunas crescem até o máximo e o resto vira
+ *   margem igual dos dois lados) e `LARGURA_MAXIMA` em `LIMITADA`.
  */
 export function larguraMaximaDoConteudo(largura: number | undefined, modo: LarguraConteudo): number | undefined {
   if (largura !== undefined && largura < LARGURA_MAXIMA) return largura;
-  return modo === 'LIMITADA' ? LARGURA_MAXIMA : undefined;
+  if (modo === 'LIMITADA') return LARGURA_MAXIMA;
+  return largura !== undefined && largura > LARGURA_MAXIMA ? largura : undefined;
 }
 
 /**

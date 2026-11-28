@@ -1,6 +1,6 @@
 # Liberação para o cliente de 01/12
 
-Situação (29/11): chaves da leva 2 ligadas por padrão (D7 a D9, seção (b)) e V117 de preenchimento, sem commit. Antes: leva 1 publicada em `origin/main` (c9d16c8e, 27/11, CI verde). Leva 2 local na branch `leva-2` (HEAD d57b1ca5 + mudanças sem commit), não publicada · Onde: `main` (leva 1) e `leva-2` (leva 2) · Atualizado: 29/11/2026
+Situação (28/11): levas 1, 2, 3 e 4 em produção na `main` (leva 1: c9d16c8e; leva 2: `e60bab1a`, run 46125418439; leva 3: `4c1bd3df`, run 46144549956; leva 4: `fba417c0`, run 46154698609; todos com `publicar` verde). Chaves da leva 2 ligadas por padrão (D7 a D9, seção (b)) e V117 de preenchimento já publicadas. Falta o P5 (chaves na VPS, do Gustavo). O lote "Telas largas + cores das tags" (V119) está implementado na branch `telas-largas`, sem commit até o push · Onde: `main` · Atualizado: 28/11/2026
 
 ## Objetivo
 Um cliente real usa o app completo a partir de 01/12. Tudo o que foi feito nesta sessão vai para produção com as
@@ -25,7 +25,7 @@ funcionalidades habilitadas. Meta: em produção até 29/11, com folga para o Gu
 ### (a) Migrations V102 em diante
 Produção: V102 a V110 (deploy verde `fb57efa9` em 27/11 15:48 UTC, informado no pedido; não conferido aqui).
 `origin/main` (leva 1, c9d16c8e): V111 a V114 (renumeradas no merge, 27/11).
-Branch `leva-2` (local, não publicada): V115 (Java, sem arquivo SQL: origem da receita, `receita.origem`), V116 (SQL, texto de "Outro" na inscrição) e V117 (SQL, funcionalidades das consultorias existentes). Próximo número livre: V118. A leva 4 tem uma V117 provisória: no merge dela, renumerar para V118 e subir os totais dos testes.
+Leva 2 (em produção desde 28/11, `e60bab1a`): V115 (Java, sem arquivo SQL: origem da receita, `receita.origem`), V116 (SQL, texto de "Outro" na inscrição) e V117 (SQL, funcionalidades das consultorias existentes). Leva 4 (em produção desde 28/11, `fba417c0`): V118 (JPG e PNG na importação assistida; era a V117 provisória, renumerada no merge). Lote telas largas (sem commit até o push): V119 (paleta de 10 cores das tags). Próximo número livre: V120.
 
 | Versão | Estado | O que faz |
 | --- | --- | --- |
@@ -42,11 +42,11 @@ Branch `leva-2` (local, não publicada): V115 (Java, sem arquivo SQL: origem da 
 | V112 | leva 1 (antes V190) | Regras de atenção: `regra_de_atencao`, `atualizacao_atencao`, `usuario.push_atencao` e o tipo `ATUALIZACAO_ATENCAO` em `push_envio` |
 | V113 | leva 1 (antes V199) | Cardio na biblioteca: `exercicio.tipo_de_cardio`, `cardio_mede_distancia` e `cardio_mede_ritmo` |
 | V114 | leva 1 (antes V191) | Exceção por aluno das regras de atenção: `regra_de_atencao_aluno` |
-| V115 | leva 2 (Java) | `receita.origem` (`PADRAO` ou `CONSULTORIA`), backfill pelas listas padrão; testada em `OrigemDaReceitaIntegrationTest` |
-| V116 | leva 2 | `inscricao.plano_outro_texto` (varchar 120, nula): texto próprio do "Outro" do plano; testada em `PlanoOutroNaInscricaoIntegrationTest` |
-| V117 | leva 2 | Preenchimento (D10): toda linha de `direitos_locais` ganha MOBILIDADE, PDF e EQUIPE que faltarem (caixa ignorada, como o `PlanoDaConsultoria`); não remove nada, não cria linha, não muda limites, versão nem `confirmado_em`; idempotente; testada em `ConsultoriasExistentesGanhamFuncionalidadesIntegrationTest` |
+| V115 | produção (leva 2, Java) | `receita.origem` (`PADRAO` ou `CONSULTORIA`), backfill pelas listas padrão; testada em `OrigemDaReceitaIntegrationTest` |
+| V116 | produção (leva 2) | `inscricao.plano_outro_texto` (varchar 120, nula): texto próprio do "Outro" do plano; testada em `PlanoOutroNaInscricaoIntegrationTest` |
+| V117 | produção (leva 2) | Preenchimento (D10): toda linha de `direitos_locais` ganha MOBILIDADE, PDF e EQUIPE que faltarem (caixa ignorada, como o `PlanoDaConsultoria`); não remove nada, não cria linha, não muda limites, versão nem `confirmado_em`; idempotente; testada em `ConsultoriasExistentesGanhamFuncionalidadesIntegrationTest` |
 
-Contagens de migrations (`FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`): conferir o total da leva 2 no teste antes do push (116 com a V117).
+Contagens de migrations (`FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`): 116 com a V117 (leva 2), 117 com a V118 (leva 4) e 118 com a V119 (lote telas largas, sem commit até o push).
 
 ### (b) Chaves `TREINOS_*` (`api/src/main/resources/application.yml`, `docker-compose.yml`, `.env.example`)
 Atualizado em 28/11 (D7), sobre a `leva-2` (HEAD d57b1ca5 + mudanças locais sem commit). Fonte: leitura do `application.yml`, dos
@@ -125,7 +125,10 @@ Falta, do lado da consultoria (Overtraining Pay): `TREINOS_PAGAMENTOS_ASAAS_API_
 - [x] P2. Leva 1: merge da pasta principal, da rodada de 28/11 (só a onda 1) e das regras de atenção; V190, V199 e V191 renumeradas para V112, V113 e V114 — commit/run: c9d16c8e.
 - [x] P3. Leva 1: verificação antes do push (tsc, lint, jest, `mvn verify`, e2e) — registrada como verde pelo pedido de publicação; conferência por execução não refeita nesta atualização — commit/run: c9d16c8e.
 - [x] P4. Leva 1: PR, CI verde, push fast-forward na `main` — commit/run: c9d16c8e (CI verde informado no pedido; deploy não conferido aqui).
-- [ ] P4b. Leva 2 (`leva-2`, 6 commits, não publicada): verificação em série (`npm run typecheck`, `lint`, `jest`, `mvn verify` e os e2e das áreas tocadas), PR, CI verde, push — commit/run: —
+- [x] P4b. Leva 2 (`leva-2`, 6 commits): verificação em série (`npm run typecheck`, `lint`, `jest`, `mvn verify` e os e2e das áreas tocadas), CI verde, push — commit/run: `e60bab1a`, run 46125418439 (`publicar` verde).
+- [x] P4c. Leva 3 (telas e correções de 27 a 29/11, correções da e2e completa e textos novos de Ajuda), push na `main` — commit/run: `4c1bd3df`, run 46144549956 (`publicar` verde).
+- [x] P4d. Leva 4 (importação assistida com PDF e imagem, trava de "Gravar" e origem do nome; V118), push na `main` — commit/run: `fba417c0` (inclui `f18ff1d7`, `bf0ff3ec` e `3cfdddb6`), run 46154698609 (`publicar` verde).
+- [ ] P4e. Lote "Telas largas + cores das tags" (V119; [telas-largas-e-cores-das-tags.md](telas-largas-e-cores-das-tags.md)): e2e completa e `mvn verify`, depois o push — commit/run: —
 - [ ] P5. Chaves na VPS (procedimento abaixo, executado pelo Gustavo; sem valor de segredo no repo) — commit/run: —
 - [x] P6. LGPD mínima: apagar os fatos das regras de atenção ao anonimizar ou excluir aluno (código da leva 1, publicado em c9d16c8e); a exportação e o resto ficam com prazo 15/12 no README dos planos — commit/run: c9d16c8e.
 
@@ -187,7 +190,7 @@ passos 1 a 3 vêm ANTES do deploy.
 - Exportação LGPD e demais itens de LGPD: prazo 15/12.
 
 ## O que ficou para trás
-- Leva 2: verificação final, push e PR (P4b). Nada aqui está como aprovado sem execução.
+- ~~Leva 2: verificação final, push e PR (P4b)~~ feito em 28/11 (commit `e60bab1a`, run 46125418439); levas 3 e 4 também (P4c e P4d). Nada aqui está como aprovado sem execução.
 - Chaves na VPS (P5): o Gustavo grava `=true` nas chaves ligadas e os segredos que faltam (tabela (b)) e recarrega a API.
 - O `.env.example` de `central-api-back/deploy/apps/consultoria/` traz as chaves vazias: atualizar lá (outro repositório) para os padrões novos.
 - `CENTRAL_*` (repositório da Central) não foi alterado nesta rodada: D2 × D7 a decidir pelo Gustavo.

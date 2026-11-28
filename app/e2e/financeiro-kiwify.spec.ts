@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, PlanoResponse } from '../src/api/financeiroTipos';
 import { MENSAGEM_REMOVER_KIWIFY, MOTIVOS_DA_KIWIFY, TEXTO_KIWIFY_NOS_LEMBRETES } from '../src/dominio/kiwify';
+import { LARGURA_DO_CARTAO_DA_INTEGRACAO, VAO_DO_RECEBIMENTO } from '../src/dominio/recebimento';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
@@ -52,8 +53,17 @@ async function semSegredos(page: Page) {
 }
 
 const cartao = (page: Page) => page.getByText('Assinaturas pela Kiwify', { exact: true });
-const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar credenciais' });
-const abrirIntegracoesExternas = (page: Page) => page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
+/** O rodapé único da aba Recebimento (28/11): só aparece com alguma alteração. */
+const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar alterações do recebimento' });
+/**
+ * As integrações externas só recolhem abaixo de 1024 px de área (no celular nascem recolhidas e o título abre); a partir dela
+ * ficam sempre abertas, sem o botão.
+ */
+async function abrirIntegracoesExternas(page: Page) {
+  const botao = page.getByRole('button', { name: 'Integrações externas, recolhido' });
+  if ((page.viewportSize()?.width ?? 0) < 1024) await botao.click();
+  else await expect(page.getByRole('button', { name: /^Integrações externas, (recolhido|expandido)$/ })).toHaveCount(0);
+}
 /** Os campos da Kiwify só aceitam o que vem de tecla ou colar (defeito de 28/11): digita, trocando o que havia. */
 async function digitar(page: Page, rotulo: string, texto: string) {
   const campo = page.getByLabel(rotulo, { exact: true });
@@ -142,16 +152,18 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     // Sem `name` (o React 19 apaga o que não vem das props): o `id` neutro cobre.
     await expect(page.getByLabel('Token do webhook', { exact: true })).toHaveAttribute('id', 'kiwify-token-do-webhook');
     await expect(page.getByRole('button', { name: 'Mostrar Client secret' })).toBeVisible();
+    // Sem nada digitado não há o que salvar: o rodapé único da aba não aparece (desde 28/11 não há "Salvar credenciais").
+    await expect(salvar(page)).toHaveCount(0);
     await cartao(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/nao-configurada-${largura}-${t}.png`, fullPage: true });
 
-    // Vazio: cada campo diz o que falta, o foco vai ao primeiro e nada vai ao servidor.
+    // Só um campo, curto: cada campo diz o que falta, o foco vai ao primeiro e nada vai ao servidor.
+    await digitar(page, 'Token do webhook', 'curto');
     await salvar(page).click();
-    await expect(page.getByText('Informe o token do webhook.')).toBeVisible();
+    await expect(page.getByText('Use pelo menos 16 caracteres.')).toBeVisible();
     await expect(page.getByText('Informe o Account ID.')).toBeVisible();
     await expect(page.getByLabel('Token do webhook', { exact: true })).toBeFocused();
-    await digitar(page, 'Token do webhook', 'curto');
-    await expect(page.getByText('Use pelo menos 16 caracteres.')).toBeVisible();
+    await expect(page.getByText('Nada foi salvo. Corrija os campos marcados em: Kiwify.')).toBeVisible();
     expect(kiwify.recebidos).toEqual([]);
 
     // O servidor recusa um campo (422 `KIWIFY_INVALIDA`): a mensagem dele fica no campo, sem repetir o valor.
@@ -166,7 +178,7 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     await page.screenshot({ path: `${CAPTURAS}/erro-422-${largura}-${t}.png`, fullPage: true });
 
     await salvar(page).click();
-    await expect(page.getByText('Kiwify configurada. Agora crie o webhook na Kiwify com a URL abaixo.')).toBeVisible();
+    await expect(page.getByText('Alterações salvas.')).toBeVisible();
     expect(kiwify.recebidos.at(-1)).toEqual({ ...CREDENCIAIS_FALSAS, versao: null });
     await expect(page.getByText('Configurada', { exact: true })).toBeVisible();
     await expect(page.getByText(URL_DO_WEBHOOK)).toBeVisible();
@@ -189,10 +201,11 @@ test('trocar credenciais: em branco fica o gravado, só o digitado vai, com a ve
   const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=recebimento', { kiwify });
   await abrirIntegracoesExternas(page);
   await page.getByRole('button', { name: 'Trocar credenciais' }).click();
-  await expect(page.getByRole('button', { name: 'Salvar novas credenciais' })).toBeDisabled();
+  // Em branco fica o gravado: sem nada digitado, o rodapé da aba não aparece.
+  await expect(salvar(page)).toHaveCount(0);
   await digitar(page, 'Client secret', 'outro-segredo-ficticio-1');
-  await page.getByRole('button', { name: 'Salvar novas credenciais' }).click();
-  await expect(page.getByText('Credenciais da Kiwify salvas.')).toBeVisible();
+  await salvar(page).click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   expect(kiwify.recebidos.at(-1)).toEqual({ clientSecret: 'outro-segredo-ficticio-1', versao: 0 });
   await expect(page.getByLabel('Client secret', { exact: true })).toHaveCount(0);
 
@@ -200,7 +213,7 @@ test('trocar credenciais: em branco fica o gravado, só o digitado vai, com a ve
   kiwify.config = { ...kiwify.config, versao: 9 };
   await page.getByRole('button', { name: 'Trocar credenciais' }).click();
   await digitar(page, 'Account ID', 'outra-conta-ficticia');
-  await page.getByRole('button', { name: 'Salvar novas credenciais' }).click();
+  await salvar(page).click();
   await expect(page.getByText(/A configuração da Kiwify foi alterada em outro lugar/)).toBeVisible();
   await expect(page.getByLabel('Account ID', { exact: true })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
@@ -224,7 +237,9 @@ for (const largura of LARGURAS) {
     expect(kiwify.remocoes).toEqual(['0']);
     await expect(page.getByText('Ainda não configurada', { exact: true })).toBeVisible();
     await expect(page.getByText(URL_DO_WEBHOOK)).toHaveCount(0);
-    await expect(salvar(page)).toBeVisible();
+    // De volta ao passo a passo: os campos vazios, e o rodapé só volta com algo digitado.
+    await expect(page.getByLabel('Token do webhook', { exact: true })).toBeVisible();
+    await expect(salvar(page)).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -265,6 +280,94 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
   await expect(cartao(page)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Arranjo da aba Recebimento (28/11, `arranjoDoRecebimento`): da faixa larga em diante, formas (480) | integrações externas
+// (o resto) | "O que o aluno vê" (400, fixa ao rolar); InfinitePay e Kiwify lado a lado só quando cabem dois cartões de 480;
+// abaixo da faixa larga, uma coluna; as integrações só recolhem abaixo de 1024 px de área.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const caixaDoCartao = async (page: Page, titulo: string) =>
+  (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).boundingBox())!;
+type Caixa = Awaited<ReturnType<typeof caixaDoCartao>>;
+
+/** Lado a lado: mesmo topo e mesma largura; empilhados: a Kiwify embaixo da InfinitePay, na mesma largura. */
+function cartoesDasIntegracoes(infinite: Caixa, kiwify: Caixa, ladoALado: boolean) {
+  expect(Math.abs(kiwify.width - infinite.width)).toBeLessThan(2);
+  if (ladoALado) {
+    expect(Math.abs(kiwify.y - infinite.y)).toBeLessThan(2);
+    expect(kiwify.x).toBeGreaterThan(infinite.x + infinite.width);
+  } else {
+    expect(kiwify.y).toBeGreaterThan(infinite.y + infinite.height - 1);
+  }
+}
+
+for (const largura of [1920, 2560, 1280, 390]) {
+  test(`arranjo do Recebimento em ${largura}px (menu aberto): colunas, integrações e prévia no lugar, sem rolagem horizontal`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 1000 });
+    const financeiro = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } });
+    const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=recebimento', { financeiro, infinitePay: true });
+    await expect(page.getByRole('heading', { name: 'Formas de recebimento', exact: true })).toBeVisible();
+    if (largura < 1024) {
+      // Celular: o título das integrações recolhe e nasce recolhido; o aviso e as formas continuam à vista.
+      await expect(page.getByText('Recebimento online pela InfinitePay', { exact: true })).toBeHidden();
+      await page.getByRole('button', { name: 'Integrações externas, recolhido' }).click();
+      await expect(page.getByRole('button', { name: 'Integrações externas, expandido' })).toBeVisible();
+    } else {
+      await expect(page.getByRole('heading', { name: 'Integrações externas', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Integrações externas, (recolhido|expandido)$/ })).toHaveCount(0);
+    }
+    await expect(cartao(page)).toBeVisible();
+    await expect(page.getByText('Recebimento online pela InfinitePay', { exact: true })).toBeVisible();
+
+    const formas = await caixaDoCartao(page, 'Formas de recebimento');
+    const infinite = await caixaDoCartao(page, 'Recebimento online pela InfinitePay');
+    const kiwify = await caixaDoCartao(page, 'Assinaturas pela Kiwify');
+    const previa = await caixaDoCartao(page, 'O que o aluno vê');
+    if (largura >= 1920) {
+      // Três colunas (1920 com o menu aberto já é a faixa larga): 480 | o resto | 400, na mesma altura do topo.
+      expect(Math.abs(formas.width - 480)).toBeLessThan(2);
+      expect(Math.abs(previa.width - 400)).toBeLessThan(2);
+      expect(infinite.x).toBeGreaterThan(formas.x + formas.width);
+      expect(previa.x).toBeGreaterThan(Math.max(infinite.x + infinite.width, kiwify.x + kiwify.width) - 1);
+      // As três colunas começam na mesma linha: o título da seção "Integrações externas" no topo das formas e da prévia, e os
+      // cartões logo abaixo dele (título, descrição e o vão: ~60 px medidos em 1920 e 2560). O aviso da chave da InfinitePay
+      // mora dentro do cartão dela; fora, empurrava os dois cartões ~120 px para baixo (falha de 28/11).
+      const tituloDoMeio = (await page.getByRole('heading', { name: 'Integrações externas', exact: true }).boundingBox())!;
+      expect(Math.abs(tituloDoMeio.y - formas.y)).toBeLessThan(24);
+      expect(Math.abs(infinite.y - formas.y)).toBeLessThan(80);
+      // A coluna do meio é o que sobra entre as duas fixas e os vãos de 24 px.
+      const doMeio = previa.x - VAO_DO_RECEBIMENTO - (formas.x + formas.width + VAO_DO_RECEBIMENTO);
+      // 1920 com o menu aberto não comporta dois de 480 (um embaixo do outro); 2560, sim (lado a lado, do mesmo tamanho).
+      expect(doMeio >= 2 * LARGURA_DO_CARTAO_DA_INTEGRACAO + VAO_DO_RECEBIMENTO).toBe(largura === 2560);
+      cartoesDasIntegracoes(infinite, kiwify, largura === 2560);
+      // A prévia fica fixa ao rolar: rola a página pela coluna do meio (a da prévia rola por dentro) e compara com as formas,
+      // que não grudam. Só confere se a página rolou de fato.
+      await page.mouse.move(infinite.x + infinite.width / 2, 500);
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(300);
+      const formasDepois = await caixaDoCartao(page, 'Formas de recebimento');
+      const rolou = formas.y - formasDepois.y;
+      if (rolou > 50) {
+        const previaDepois = await caixaDoCartao(page, 'O que o aluno vê');
+        expect(previa.y - previaDepois.y).toBeLessThan(rolou - 20);
+        expect(previaDepois.y).toBeGreaterThanOrEqual(-1);
+      }
+    } else {
+      // Uma coluna, na largura toda: formas, integrações e a prévia embaixo, com as mesmas bordas.
+      expect(infinite.y).toBeGreaterThan(formas.y + formas.height - 1);
+      expect(previa.y).toBeGreaterThan(Math.max(infinite.y + infinite.height, kiwify.y + kiwify.height) - 1);
+      expect(Math.abs(formas.x - previa.x)).toBeLessThan(2);
+      expect(Math.abs(formas.width - previa.width)).toBeLessThan(2);
+      // Na coluna única, a das integrações é a largura toda: lado a lado se ela comporta dois de 480 (1280 com o menu aberto
+      // tem ~990 px úteis), senão um embaixo do outro (390).
+      cartoesDasIntegracoes(infinite, kiwify, formas.width >= 2 * LARGURA_DO_CARTAO_DA_INTEGRACAO + VAO_DO_RECEBIMENTO);
+    }
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${CAPTURAS}/arranjo-recebimento-${largura}.png`, fullPage: true });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Plano comercial: só o mensal tem a opção; ligada, o produto é obrigatório.

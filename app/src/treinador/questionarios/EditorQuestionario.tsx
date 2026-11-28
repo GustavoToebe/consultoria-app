@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { RespostasAtualizacao } from '../../api/tipos';
-import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR } from '../../dominio/colunasDoEditor';
+import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, larguraDoBlocoComPrevia } from '../../dominio/colunasDoEditor';
 import {
   agruparProblemas, alterarInstrucoes, descricaoDoLocal, localDoProblema, posicaoDaPergunta, type ProblemasAgrupados,
 } from '../../dominio/editorQuestionario';
@@ -17,7 +17,7 @@ import {
 import { LIMITES_QUESTIONARIO as L, type ProblemaDoQuestionario } from '../../dominio/questionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MAXIMA, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -48,6 +48,8 @@ import { useQuestionarioEditor } from './useQuestionarioEditor';
 const ABA_ATUALIZACAO = '/treinador/planejamento?aba=atualizacao' as const;
 const ABA_ANAMNESE = '/treinador/planejamento?aba=anamnese' as const;
 const ABA_INSCRICAO = '/treinador/planejamento?aba=inscricao' as const;
+/** Teto do bloco em Automática (260 + 24 + 1400 + 24 + 720); em Limitada vale 1800, centralizado. */
+const BLOCO = larguraDoBlocoComPrevia();
 
 /**
  * Editor de um questionário de atualização, de anamnese ou das perguntas da inscrição: rascunho (nome, instruções, seções e perguntas), prévia do que o aluno vê
@@ -87,7 +89,7 @@ export function EditorQuestionario({ id }: { id: string }) {
 
   const e = editor.estado;
   if (!e) {
-    return <Tela bordas={['top']}>
+    return <Tela bordas={['top']} largura={BLOCO}>
       <Cabecalho titulo="Questionário" voltar="/treinador/planejamento" />
       {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
           acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/planejamento') }} /> : <Esqueleto />}
@@ -102,7 +104,8 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Nas três colunas a prévia fica sempre à vista e as abas somem: a coluna do meio é sempre a de editar.
   const abaAtiva = !editavel ? 'previa' : arranjo === 'tres' ? 'editar' : aba;
   const agrupados: ProblemasAgrupados = agruparProblemas(e.conteudo, problemas ?? []);
-  // Índice | editor | prévia pela regra da peça (`colunasComPrevia`: vão fixo de 24, a sobra no fim da linha).
+  // Índice | editor | prévia pela regra da peça (`colunasComPrevia`: vão fixo de 24). A linha nunca passa da soma dos máximos:
+  // a `TelaDoEditor` para o bloco nela (`BLOCO`), e a área que sobra vira margem igual dos dois lados.
   const colunas = area === null || arranjo === 'simples' ? null : colunasComPrevia(area, LARGURA_DO_INDICE_DO_EDITOR, arranjo === 'tres');
   // O "Para publicar" do índice conta ao vivo o que travaria a publicação; os selos "Corrigir" seguem só o último 422.
   const aoVivo = arranjo === 'simples' ? [] : errosAoVivo(e.conteudo, d.finalidade);
@@ -188,7 +191,8 @@ export function EditorQuestionario({ id }: { id: string }) {
     aoMudarErros={setErrosPrevia} aoLimpar={() => { setRespostas({}); setErrosPrevia(null); }}
     secaoEmFoco={naColuna ? foco : null} antes={naColuna && inscricao ? <CamposFixosNaPrevia fixos={fixos} /> : undefined} />;
 
-  return <TelaDoEditor largura={LARGURA_MAXIMA}
+  // Teto fixo (não depende do arranjo): cabeçalho, barra e colunas com a mesma largura desde o 1º quadro.
+  return <TelaDoEditor largura={BLOCO}
     cabecalho={<Cabecalho titulo={titulo}
       descricao="Monte as seções e as perguntas, confira na Prévia e publique. Nada muda para quem responde enquanto for rascunho."
       trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: inscricao ? 'Inscrição' : anamnese ? 'Anamnese' : 'Atualização', href: ABA_VOLTAR }, { rotulo: e.nome || 'Questionário' }]}

@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewSt
 import type { Lembretes } from '../../api/financeiroTipos';
 import { buscarLembretes, salvarLembretes } from '../../api/rotas';
 import { Switch } from '../../components/ui/switch';
+import { arranjoDosLembretes, LARGURA_DA_CONFIGURACAO, larguraMaximaDaColunaDasPrevias } from '../../dominio/colunasDosLembretes';
 import { DIAS_ANTES_MAXIMO, DIAS_DEPOIS_MAXIMO, statusDosLembretes, textoDaLinhaDoTempo } from '../../dominio/lembretesDeCobranca';
 import { alternarPonto, diasLembrados, pontosClicaveis, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
 import { useTema } from '../../tema/TemaProvider';
@@ -29,8 +30,6 @@ const TITULO = 'Lembretes de cobrança';
 const ROTULO_PRINCIPAL = 'Mandar lembretes por e-mail';
 const MOTIVO_DESLIGADOS = 'Ligue os lembretes para escolher quando mandar.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o financeiro.';
-/** Largura da coluna da prévia: o e-mail lido como numa caixa de entrada, sem linha de 1.500 px. */
-const LARGURA_PREVIA = 760;
 
 /** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo do `PainelDaCobranca`). */
 const grudada = (alturaDaJanela: number) =>
@@ -39,8 +38,10 @@ const grudada = (alturaDaJanela: number) =>
 /**
  * Lembretes de cobrança por e-mail (28/11, pedido do Gustavo): a configuração (interruptor no cabeçalho, linha do tempo
  * clicável, "Dias antes"/"Dias depois" digite ou escolha e "No dia do vencimento") e, ao lado, a prévia do e-mail real e
- * "Quem recebe e por onde" ("Próximos envios" só depois de 01/12, decisão do Gustavo: até lá o cartão não aparece). Da faixa `larga` (área ≥ 1600, medida pela `Tela`) em diante: duas colunas, a
- * configuração em `LARGURA_FORMULARIO` e a direita no resto, fixa ao rolar (web); abaixo, empilhadas. Salvar pelo rodapé
+ * "Quem recebe e por onde" ("Próximos envios" só depois de 01/12, decisão do Gustavo: até lá o cartão não aparece). Arranjo
+ * em `dominio/colunasDosLembretes` (28/11): da faixa `larga` em diante, coluna 1 de 480 com a configuração e "Quem
+ * recebe" embaixo, e coluna 2 com a prévia, fixa ao rolar (web): escolha e um e-mail até 900; com área ≥ 1880, os três
+ * e-mails lado a lado, de 440 a 640 cada. O corpo enche a área e só centra com a coluna 2 no teto; abaixo, empilhadas. Salvar pelo rodapé
  * fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. 0 dias = não manda (0 a 15
  * antes, 0 a 30 depois, como a API). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é enviado por esta tela.
  */
@@ -63,7 +64,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   aoRecarregar: () => void;
 }) {
   const { avisar } = useAviso();
-  const { cores } = useTema();
+  const { cores, bordas } = useTema();
   const { height } = useWindowDimensions();
   const area = useAreaDaTela();
   const salvos: DiasDosLembretes = { diasAntes: dados.diasAntes, noDia: dados.noDia, diasDepois: dados.diasDepois };
@@ -131,8 +132,9 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   ) : selo;
 
   const erroGeral = erro && Object.keys(doServidor).length === 0 ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null;
-  const duas = area.faixa === 'larga' || area.faixa === 'ultralarga';
-  const ultra = area.faixa === 'ultralarga';
+  const arranjo = arranjoDosLembretes(area.faixa, area.largura);
+  // O recuo (`espaco(2.5)` no PC) e a borda do `Cartao` dos dois lados: as três prévias moram num cartão só.
+  const folgaDoCartao = 2 * (espaco(2.5) + bordas.bloco);
 
   const configuracao = (
     <Cartao titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={principal}>
@@ -160,26 +162,30 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     </Cartao>
   );
 
-  const apoio = ultra ? (
-    <>
-      <View style={[estilos.apoioLateral, estilos.previaLarga]}><PreviaDoEmail dias={naTela} /></View>
-      <View style={estilos.apoioLateral}><QuemRecebe /></View>
-    </>
-  ) : (
-    <><PreviaDoEmail dias={naTela} /><QuemRecebe /></>
-  );
+  const previa = <PreviaDoEmail dias={naTela} modo={arranjo === 'tres' ? 'lado-a-lado' : 'escolha'} />;
 
   return (
     <>
       {/* A faixa só existe depois da primeira medida da `Tela`: invisível até lá, para não saltar de uma coluna para duas. */}
-      <View style={[estilos.colunas, duas ? estilos.lado : null, area.largura === 0 ? estilos.semMedida : null]}>
-        <View style={[estilos.bloco, duas ? estilos.esquerda : estilos.empilhado]}>{configuracao}</View>
-        <View style={[duas ? [estilos.direita, grudada(height)] : [estilos.bloco, estilos.empilhado], ultra ? estilos.direitaUltra : null]}>{apoio}</View>
+      <View testID="colunas-dos-lembretes" style={[estilos.colunas, arranjo !== 'empilhado' ? estilos.lado : null, area.largura === 0 ? estilos.semMedida : null]}>
+        {arranjo === 'empilhado' ? (
+          <>
+            <View style={[estilos.bloco, estilos.empilhado]}>{configuracao}</View>
+            <View style={[estilos.bloco, estilos.empilhado]}>{previa}<QuemRecebe /></View>
+          </>
+        ) : (
+          <>
+            <View style={[estilos.bloco, estilos.esquerda]}>{configuracao}<QuemRecebe /></View>
+            <View style={[estilos.direita, { maxWidth: larguraMaximaDaColunaDasPrevias(arranjo, VAO, folgaDoCartao) }, grudada(height)]}>{previa}</View>
+          </>
+        )}
       </View>
       {podeAlterar ? <RodapeDeSalvar alterado={mudou} rotulo="Salvar" aoSalvar={salvar} salvando={enviando} motivo={null} aoCancelar={cancelar} /> : null}
     </>
   );
 }
+
+const VAO = espaco(3);
 
 const estilos = StyleSheet.create({
   // Sem teto de largura: a tela usa o espaço útil (o corpo da página já limita em LARGURA_LISTA).
@@ -187,16 +193,13 @@ const estilos = StyleSheet.create({
   colunas: { gap: espaco(2) },
   semMedida: { opacity: 0 },
   // `flex-start`: sem ele a coluna da direita estica até a altura da configuração e o `sticky` não tem para onde andar.
-  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  // `center`: só com a coluna 2 no teto sobra algo, e vira margem igual dos dois lados, nunca um buraco à direita.
+  lado: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: VAO },
   bloco: { gap: espaco(2) },
   empilhado: { width: '100%', maxWidth: LARGURA_FORMULARIO },
-  esquerda: { width: LARGURA_FORMULARIO, flexShrink: 0 },
-  // O e-mail não estica além de uma leitura confortável (4.10: sobra vira coluna, não elemento esticado).
-  direita: { flex: 1, minWidth: 0, maxWidth: LARGURA_PREVIA, gap: espaco(2) },
-  // Na ultralarga o espaço extra vira coluna (4.10): a prévia e, ao lado, "Quem recebe".
-  direitaUltra: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3), maxWidth: LARGURA_PREVIA + LARGURA_FORMULARIO + espaco(2) },
-  apoioLateral: { flex: 1, minWidth: 0, maxWidth: LARGURA_FORMULARIO, gap: espaco(2) },
-  previaLarga: { maxWidth: LARGURA_PREVIA },
+  esquerda: { width: LARGURA_DA_CONFIGURACAO, flexShrink: 0 },
+  // O teto (uma prévia de 900, ou três de 640) vem da regra: o e-mail não estica além de uma leitura confortável.
+  direita: { flex: 1, minWidth: 0, gap: espaco(2) },
   principal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },
   secao: { gap: espaco(2) },
   tituloDaSecao: { gap: 2 },

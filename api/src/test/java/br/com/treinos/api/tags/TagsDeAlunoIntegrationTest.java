@@ -179,13 +179,13 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(lista.get(0).get("totalAlunos").asLong()).isEqualTo(1);
 
         // Trocar a cor e renomear (a versão sobe); igual ao gravado não grava, não sobe a versão e não audita.
-        JsonNode alterada = api.put("/tags-de-alunos/" + id, admin, corpo("Retorno online", "VIOLETA", versao), 200);
+        JsonNode alterada = api.put("/tags-de-alunos/" + id, admin, corpo("Retorno online", "ROXO", versao), 200);
         assertThat(alterada.get("nome").asString()).isEqualTo("Retorno online");
-        assertThat(alterada.get("cor").asString()).isEqualTo("VIOLETA");
+        assertThat(alterada.get("cor").asString()).isEqualTo("ROXO");
         assertThat(alterada.get("totalAlunos").asLong()).isEqualTo(1);
         assertThat(alterada.get("versao").asLong()).isGreaterThan(versao);
         assertThat(auditorias("TAG_ALUNO_ALTERADA")).isEqualTo(1);
-        JsonNode igual = api.put("/tags-de-alunos/" + id, admin, corpo("Retorno online", "VIOLETA", alterada.get("versao").asLong()), 200);
+        JsonNode igual = api.put("/tags-de-alunos/" + id, admin, corpo("Retorno online", "ROXO", alterada.get("versao").asLong()), 200);
         assertThat(igual.get("versao").asLong()).isEqualTo(alterada.get("versao").asLong());
         assertThat(auditorias("TAG_ALUNO_ALTERADA")).isEqualTo(1);
         // A ficha do aluno já mostra o nome novo.
@@ -206,23 +206,23 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
     void listaVemEmOrdemDeNome() throws Exception {
         criarTag(admin, "Retorno", "AZUL");
         criarTag(admin, "Avaliação", "CIANO");
-        criarTag(admin, "online", "INDIGO");
+        criarTag(admin, "online", "ROSA");
         assertThat(nomes(api.get("/tags-de-alunos", admin, 200))).containsExactly("Avaliação", "online", "Retorno");
     }
 
     @Test
     void nomeUnicoSemCaixaNemAcentoEMensagemSemOValor() throws Exception {
         JsonNode primeira = criarTag(admin, "Avaliação Física", "AZUL");
-        JsonNode repetida = api.post("/tags-de-alunos", admin, corpo("  avaliacao   FISICA ", "VIOLETA", null), 409);
+        JsonNode repetida = api.post("/tags-de-alunos", admin, corpo("  avaliacao   FISICA ", "ROXO", null), 409);
         assertThat(repetida.get("codigo").asString()).isEqualTo("TAG_NOME_EM_USO");
         assertThat(repetida.toString()).doesNotContainIgnoringCase("avalia");
         // Decomposto (e + acento) e composto são o mesmo nome depois do NFC.
-        api.post("/tags-de-alunos", admin, corpo("Avaliação Física", "VIOLETA", null), 409);
+        api.post("/tags-de-alunos", admin, corpo("Avaliação Física", "ROXO", null), 409);
 
-        JsonNode outra = criarTag(admin, "Online", "VIOLETA");
+        JsonNode outra = criarTag(admin, "Online", "ROXO");
         // Renomear para o nome de outra tag = 409; mudar só a caixa da própria vale.
         JsonNode conflito = api.put("/tags-de-alunos/" + outra.get("id").asString(), admin,
-                corpo("AVALIAÇÃO FÍSICA", "VIOLETA", outra.get("versao").asLong()), 409);
+                corpo("AVALIAÇÃO FÍSICA", "ROXO", outra.get("versao").asLong()), 409);
         assertThat(conflito.get("codigo").asString()).isEqualTo("TAG_NOME_EM_USO");
         JsonNode propria = api.put("/tags-de-alunos/" + primeira.get("id").asString(), admin,
                 corpo("AVALIAÇÃO FÍSICA", "AZUL", primeira.get("versao").asLong()), 200);
@@ -250,20 +250,24 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
         // Só acento solto não é um nome.
         assertThat(campos(api.post("/tags-de-alunos", admin, corpo("́", "AZUL", null), 422))).containsExactly("nome");
 
-        // A cor é da lista fechada: nem a da marca nem as de situação.
-        for (String cor : new String[]{"MARCA", "VERDE", "VERMELHO", "AMBAR", "", "#1A5CBA"}) {
+        // A cor é da paleta fechada de 10: nem a da marca, nem cor livre, nem os códigos que saíram na V119 (o status é 422 TAG_INVALIDA).
+        for (String cor : new String[]{"MARCA", "INDIGO", "VIOLETA", "MAGENTA", "TURQUESA", "", "#1A5CBA"}) {
             JsonNode erro = api.post("/tags-de-alunos", admin, corpo("Cor " + cor.length(), cor, null), 422);
+            assertThat(erro.get("codigo").asString()).isEqualTo("TAG_INVALIDA");
             assertThat(campos(erro)).containsExactly("cor");
-            assertThat(erro.toString()).doesNotContain("VERDE");
+            assertThat(erro.toString()).doesNotContain("INDIGO").doesNotContain("TURQUESA");
         }
         assertThat(campos(api.post("/tags-de-alunos", admin, corpo("  ", null, null), 422))).containsExactly("cor", "nome");
-        for (String cor : new String[]{"CIANO", "AZUL", "INDIGO", "VIOLETA", "MAGENTA"}) {
-            api.post("/tags-de-alunos", admin, corpo("Cor " + cor, cor, null), 200);
+        // As 10 cores da paleta valem (e sem diferença de caixa, como o app e a API sempre leram).
+        for (String cor : new String[]{"CINZA", "VERMELHO", "LARANJA", "AMBAR", "VERDE", "VERDE_AGUA", "CIANO", "AZUL", "ROXO", "ROSA"}) {
+            assertThat(api.post("/tags-de-alunos", admin, corpo("Cor " + cor, cor, null), 200).get("cor").asString()).isEqualTo(cor);
         }
+        assertThat(api.post("/tags-de-alunos", admin, corpo("Cor minúscula", "verde_agua", null), 200).get("cor").asString())
+                .isEqualTo("VERDE_AGUA");
         // No PUT também.
         JsonNode t = criarTag(admin, "Para editar", "AZUL");
         assertThat(campos(api.put("/tags-de-alunos/" + t.get("id").asString(), admin,
-                corpo("", "VERDE", t.get("versao").asLong()), 422))).containsExactly("cor", "nome");
+                corpo("", "INDIGO", t.get("versao").asLong()), 422))).containsExactly("cor", "nome");
     }
 
     @Test
@@ -350,8 +354,8 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
     void putSemVersaoOuComVersaoVelhaDa409() throws Exception {
         JsonNode t = criarTag(admin, "Concorrente", "AZUL");
         String rota = "/tags-de-alunos/" + t.get("id").asString();
-        assertThat(api.put(rota, admin, corpo("Concorrente", "VIOLETA", null), 409).get("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
-        JsonNode nova = api.put(rota, admin, corpo("Concorrente", "VIOLETA", t.get("versao").asLong()), 200);
+        assertThat(api.put(rota, admin, corpo("Concorrente", "ROXO", null), 409).get("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        JsonNode nova = api.put(rota, admin, corpo("Concorrente", "ROXO", t.get("versao").asLong()), 200);
         assertThat(api.put(rota, admin, corpo("Concorrente", "CIANO", t.get("versao").asLong()), 409).get("codigo").asString())
                 .isEqualTo("CONFLITO_EDICAO");
         api.put(rota, admin, corpo("Concorrente", "CIANO", nova.get("versao").asLong()), 200);
@@ -363,7 +367,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
     void substituiAsTagsDoAlunoEEIdempotente() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício");
         UUID retorno = tagId(admin, "Retorno", "AZUL");
-        UUID online = tagId(admin, "Online", "VIOLETA");
+        UUID online = tagId(admin, "Online", "ROXO");
         UUID avaliacao = tagId(admin, "Avaliação", "CIANO");
 
         JsonNode dois = marcar(admin, aluno, 200, retorno, online);
@@ -456,7 +460,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
         UUID c = api.criarAluno(admin, "Caio Fictício");
         api.criarAluno(admin, "Duda Fictícia"); // sem tag
         UUID um = tagId(admin, "Um", "AZUL");
-        UUID dois = tagId(admin, "Dois", "VIOLETA");
+        UUID dois = tagId(admin, "Dois", "ROXO");
         tagId(admin, "Sem aluno", "CIANO");
         marcar(admin, a, 200, um);
         marcar(admin, b, 200, dois);
@@ -489,7 +493,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void listaDeAlunosTrazAsTagsSemNMaisUm() throws Exception {
         UUID retorno = tagId(admin, "Retorno", "AZUL");
-        UUID online = tagId(admin, "Online", "VIOLETA");
+        UUID online = tagId(admin, "Online", "ROXO");
         UUID sem = api.criarAluno(admin, "Aluno Sem Tag");
         UUID um = api.criarAluno(admin, "Aluno Com Uma");
         marcar(admin, um, 200, retorno);
@@ -553,7 +557,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
         api.put("/alunos/" + aluno + "/tags", leitor, Map.of("tagIds", List.of()), 403);
 
         JsonNode editor = membro("Editor", Set.of("ALUNO_LER", "ALUNO_ALTERAR"));
-        JsonNode nova = criarTag(editor, "Do editor", "VIOLETA");
+        JsonNode nova = criarTag(editor, "Do editor", "ROXO");
         marcar(editor, aluno, 200, tagId, UUID.fromString(nova.get("id").asString()));
         api.put("/tags-de-alunos/" + tagId, editor, corpo("Renomeada", "AZUL", tag.get("versao").asLong()), 200);
 
@@ -574,7 +578,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void exportacaoLevaOsNomesDasTags() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício");
-        marcar(admin, aluno, 200, tagId(admin, SIGILO, "AZUL"), tagId(admin, "Online", "VIOLETA"));
+        marcar(admin, aluno, 200, tagId(admin, SIGILO, "AZUL"), tagId(admin, "Online", "ROXO"));
         JsonNode exportacao = api.get("/alunos/" + aluno + "/exportacao", admin, 200);
         List<String> itens = new ArrayList<>();
         exportacao.get("tags").get("itens").forEach(n -> itens.add(n.asString()));
@@ -640,7 +644,7 @@ class TagsDeAlunoIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício");
         JsonNode tag = criarTag(admin, SIGILO, "AZUL");
         marcar(admin, aluno, 200, UUID.fromString(tag.get("id").asString()));
-        api.put("/tags-de-alunos/" + tag.get("id").asString(), admin, corpo(SIGILO + " 2", "VIOLETA", tag.get("versao").asLong()), 200);
+        api.put("/tags-de-alunos/" + tag.get("id").asString(), admin, corpo(SIGILO + " 2", "ROXO", tag.get("versao").asLong()), 200);
         api.post("/tags-de-alunos", admin, corpo(SIGILO + " 2", "AZUL", null), 409);
         api.post("/tags-de-alunos", admin, corpo("", "AZUL", null), 422);
         api.delete("/tags-de-alunos/" + tag.get("id").asString(), admin, 204);

@@ -1,5 +1,5 @@
 import { Eye } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CartaoSerieComEtapas } from '../../aluno/CartaoSerieComEtapas';
@@ -34,6 +34,8 @@ interface Props {
   config: Configuracao;
   /** Exercício sem carga (unidade "nenhuma"). */
   semCarga?: boolean;
+  /** Ação à direita do título (o "Minimizar prévia" do editor de séries, 28/11). */
+  acao?: ReactNode;
 }
 
 /**
@@ -42,7 +44,7 @@ interface Props {
  * embaixo. Modo prévia (`ProvedorDaPrevia`): o ✓ fica desabilitado e nada é registrado; sem `AlunoProvider`, sem rede e
  * sem aparelho: o digitado fica só na memória da peça. Unidade fixa em kg (como a `FolhaVerComoAluno`). Ocupa 100% do pai.
  */
-export function PreviaDaSerie({ grupo, series, config, semCarga = false }: Props) {
+export function PreviaDaSerie({ grupo, series, config, semCarga = false, acao }: Props) {
   const { cores } = useTema();
   const [rascunhos, setRascunhos] = useState<RascunhosDeSerie>({});
   const salvar = (uid: string, m: MudancaDoRascunho | null) => setRascunhos((antes) => aplicarRascunho(antes, uid, m, ''));
@@ -85,7 +87,8 @@ export function PreviaDaSerie({ grupo, series, config, semCarga = false }: Props
     <View style={estilos.previa}>
       <View style={estilos.cabecalho}>
         <View aria-hidden><Eye size={14} color={cores.textoSuave} /></View>
-        <Texto variante="secao">Prévia para o aluno</Texto>
+        <Texto variante="secao" style={estilos.titulo}>Prévia para o aluno</Texto>
+        {acao ? <View style={estilos.acao}>{acao}</View> : null}
       </View>
       <View role="group" aria-label="Prévia para o aluno" style={estilos.cartoes}>
         <ContextoDaUnidadeDeCarga.Provider value="kg">
@@ -106,6 +109,9 @@ export function PreviaDaSerie({ grupo, series, config, semCarga = false }: Props
 const estilos = StyleSheet.create({
   previa: { width: '100%', gap: espaco(1.5) },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  titulo: { flex: 1, minWidth: 0 },
+  // A ação (alvo de 44) centrada na linha do título sem empurrar os cartões: a sobra do alvo entra no vão de cima e no de baixo.
+  acao: { marginVertical: -espaco(1.5) },
   cartoes: { gap: espaco(1.5) },
   legenda: { gap: espaco(0.5) },
 });

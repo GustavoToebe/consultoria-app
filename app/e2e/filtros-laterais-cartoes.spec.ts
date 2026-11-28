@@ -267,7 +267,9 @@ for (const largura of [390, 1280]) {
       const busca = lista.getByRole('textbox', { name: 'Buscar na biblioteca' });
       await busca.fill('re');
       const botao = filtros(lista);
-      const etapa = page.getByRole('dialog', { name: 'Filtros de exercícios' });
+      // Item 10 de 28/11: abaixo de 1024 a etapa troca a folha ("Filtros de exercícios"); de 1024 a 1439 o painel entra por
+      // cima da lista dentro da mesma folha ("Escolher exercício", com a região "Filtros de exercícios").
+      const etapa = largura === 390 ? page.getByRole('dialog', { name: 'Filtros de exercícios' }) : lista;
       const conferirLista = async () => {
         await expect(lista).toBeVisible();
         await expect(busca).toHaveValue('re');
@@ -279,7 +281,11 @@ for (const largura of [390, 1280]) {
       // Esc na etapa volta à lista (não fecha a folha) e o foco volta ao botão.
       await botao.click();
       await expect(etapa).toBeVisible();
-      await expect(lista).toHaveCount(0);
+      if (largura === 390) await expect(lista).toHaveCount(0);
+      else {
+        await expect(lista.getByRole('region', { name: 'Filtros de exercícios' })).toBeVisible();
+        await expect(lista.getByRole('listbox')).toHaveCount(0);
+      }
       await expect(page.getByRole('dialog')).toHaveCount(1);
       // Os grupos em chips de várias escolhas, com a contagem; o foco vai ao primeiro (ordem alfabética).
       await expect(etapa.getByRole('checkbox', { name: 'Glúteos, 1 exercício', exact: true })).toBeVisible();

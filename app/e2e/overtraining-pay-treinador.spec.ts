@@ -9,7 +9,8 @@ import { estadoKiwify, rotasDaKiwify } from './kiwify-falso';
 /**
  * Overtraining Pay — jornada do treinador (Onda 3 E2E):
  * Hub Configurações ("Homologação e Conta de Repasse") -> Financeiro › Recebimento ->
- * Overtraining Pay principal no topo + integrações externas (InfinitePay/Kiwify) recolhidas ->
+ * Overtraining Pay na primeira linha das formas, com a homologação embaixo, e as integrações externas (InfinitePay e Kiwify)
+ * ao lado ou embaixo, recolhidas só no celular (28/11) ->
  * preenchimento de titular e conta de repasse -> PRONTA_PARA_TESTE ->
  * cobrança de teste de R$ 5,00 (QR Code Pix + Copia e Cola) -> confirmação via polling ->
  * conta "Ativo e homologado" + prévia "O que o aluno vê" atualizada.
@@ -141,6 +142,22 @@ function criarRotasOvertrainingPay(inicial: OvertrainingPayConfigResponse) {
   };
 }
 
+/** No celular as integrações externas nascem recolhidas (o título abre); a partir de 1024 px de área ficam abertas, sem o botão. */
+async function integracoesNaLargura(page: Page, largura: number) {
+  const infinite = page.getByText('Recebimento online pela InfinitePay', { exact: true });
+  const kiwify = page.getByText('Assinaturas pela Kiwify', { exact: true });
+  if (largura < 1024) {
+    await expect(page.getByRole('button', { name: 'Integrações externas, recolhido' })).toBeVisible();
+    await expect(infinite).toBeHidden();
+    await expect(kiwify).toBeHidden();
+  } else {
+    await expect(page.getByRole('heading', { name: 'Integrações externas', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Integrações externas, (recolhido|expandido)$/ })).toHaveCount(0);
+    await expect(infinite).toBeVisible();
+    await expect(kiwify).toBeVisible();
+  }
+}
+
 async function montarSessaoTreinador(page: Page, rotasExtras: RespostasApi = {}) {
   await fixarHoje(page);
   const financeiro = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } });
@@ -176,15 +193,12 @@ for (const largura of LARGURAS) {
     await expect(cartaoHomologacao.first()).toBeVisible();
     await cartaoHomologacao.first().click();
 
-    // 2. Financeiro › Recebimento: Overtraining Pay principal no topo + integrações externas recolhidas
+    // 2. Financeiro › Recebimento (28/11): Overtraining Pay na primeira linha das formas, com a homologação logo embaixo; as
+    // integrações externas (InfinitePay e Kiwify) recolhem só no celular.
     await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
     await expect(page.getByText('Overtraining Pay', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Homologação e conta de repasse', { exact: true })).toBeVisible();
-
-    const botaoIntegracoes = page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i });
-    await expect(botaoIntegracoes).toBeVisible();
-    await expect(page.getByText('Recebimento online pela InfinitePay', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Assinaturas pela Kiwify', { exact: true })).toHaveCount(0);
+    await integracoesNaLargura(page, largura);
 
     // Botão de cobrança teste começa desabilitado antes de salvar homologação
     await expect(page.getByRole('button', { name: 'Gerar cobrança de teste' })).toBeDisabled();
@@ -263,7 +277,7 @@ for (const largura of LARGURAS) {
 
 for (const tema of TEMAS) {
   for (const largura of LARGURAS) {
-    test(`tema ${tema} em ${largura}px: Recebimento com Overtraining Pay ativo e integrações recolhidas sem rolagem horizontal`, async ({ page }) => {
+    test(`tema ${tema} em ${largura}px: Recebimento com Overtraining Pay ativo e as integrações externas, sem rolagem horizontal`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await definirTema(page, tema);
       const ot = criarRotasOvertrainingPay({
@@ -290,7 +304,7 @@ for (const tema of TEMAS) {
       await page.goto('/treinador/financeiro?aba=recebimento');
 
       await expect(page.getByText('Ativo e homologado', { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i })).toBeVisible();
+      await integracoesNaLargura(page, largura);
       await semRolagemHorizontal(page);
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);

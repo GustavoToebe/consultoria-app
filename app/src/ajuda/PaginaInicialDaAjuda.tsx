@@ -7,6 +7,7 @@ import {
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { colunasDasAcoes, colunasDosAssuntos } from '../dominio/colunasDaAjuda';
 import { AVISO_DE_VOLTA, mostrarDeNovo } from '../dominio/primeirosPassos';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -34,18 +35,19 @@ const ICONE_DO_ASSUNTO: Readonly<Record<string, LucideIcon>> = {
   conta: CircleUserRound, 'meu-plano': Wallet, contrato: FileSignature, perguntas: CircleHelp,
 };
 
-const colunasDasAcoes = (largura: number) => (largura >= 900 ? 3 : largura >= 560 ? 2 : 1);
-/** Cartões de assunto de ~240 px, até 4 por linha. */
-const colunasDosAssuntos = (largura: number) => Math.max(1, Math.min(4, Math.floor((largura + espaco(1.5)) / (240 + espaco(1.5)))));
+const VAO = espaco(1.5);
 
 /**
- * Página inicial da Ajuda ("Começar a usar"): o tutorial, o passeio pelo menu e os Primeiros passos lado a lado e,
- * embaixo, a grade dos assuntos, cada um com ícone, nome e contagem, que abre o artigo.
+ * Página inicial da Ajuda ("Começar a usar"): o tutorial, o passeio pelo menu e os Primeiros passos lado a lado, dividindo
+ * a largura toda da coluna, e, embaixo, a grade dos assuntos (células de pelo menos 240 px, quantas couberem:
+ * `dominio/colunasDaAjuda`), cada um com ícone, nome e contagem, que abre o artigo.
  */
 export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPassos, aoTutorial, aoConhecerOMenu, aoAbrir }: {
   publico: Publico; guia: Guia; artigos: readonly Artigo[]; comPrimeirosPassos: boolean;
   aoTutorial: () => void; aoConhecerOMenu: () => void; aoAbrir: (id: string) => void;
 }) {
+  const comCartaoDePassos = comPrimeirosPassos && publico === 'treinador';
+  const acoes = comCartaoDePassos ? 3 : 2;
   return (
     <View style={estilos.pagina}>
       {/* O mesmo alvo do topo do artigo: voltar a "Começar a usar" pelo índice leva ao topo da página. */}
@@ -55,7 +57,7 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
           <Texto variante="suave" style={estilos.textoCorrido}>O tutorial e o passeio pelo menu mostram o app na ordem de uso; os assuntos abaixo explicam cada tela.</Texto>
         </View>
       </AlvoDeRolagem>
-      <Grade colunas={colunasDasAcoes} gap={espaco(1.5)}>
+      <Grade colunas={(l) => colunasDasAcoes(l, acoes)} gap={VAO} ultimaLinha="esticar">
         <Cartao titulo="Tutorial passo a passo" nivel={3}>
           <Texto variante="suave">{`Passa pelas telas na ordem em que você vai usá-las (${guia.tutorial.length} passos). Dá para sair a qualquer momento.`}</Texto>
           <LinhaDeAcoes><Botao rotulo="Começar o tutorial" Icone={PlayCircle} aoTocar={aoTutorial} /></LinhaDeAcoes>
@@ -64,13 +66,13 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
           <Texto variante="suave">Destaca cada item do menu, como no primeiro acesso. Dá para sair a qualquer momento.</Texto>
           <LinhaDeAcoes><Botao rotulo="Conhecer o menu" tipo="secundario" Icone={MousePointerClick} aoTocar={aoConhecerOMenu} /></LinhaDeAcoes>
         </Cartao>
-        {comPrimeirosPassos && publico === 'treinador' ? <CartaoPrimeirosPassosDoTreinador /> : null}
+        {comCartaoDePassos ? <CartaoPrimeirosPassosDoTreinador /> : null}
       </Grade>
       {comPrimeirosPassos && publico === 'aluno' ? <PrimeirosPassosDoAluno guia={guia} /> : null}
       <View style={estilos.cabeca}>
         <Texto variante="bloco" nivel={2} style={estilos.tituloDaPagina}>Assuntos</Texto>
       </View>
-      <Grade colunas={colunasDosAssuntos} gap={espaco(1.5)}>
+      <Grade colunas={(l) => colunasDosAssuntos(l, VAO)} gap={VAO}>
         {artigos.map((a) => <CartaoDoAssunto key={a.id} artigo={a} aoAbrir={() => aoAbrir(a.id)} />)}
       </Grade>
     </View>

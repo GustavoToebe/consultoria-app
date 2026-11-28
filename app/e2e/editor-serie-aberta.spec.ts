@@ -18,7 +18,9 @@ async function capturar(page: Page, nome: string, saida: string) {
 }
 
 async function abrir(page: Page, tema: 'CLARO' | 'ESCURO') {
-  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+  // A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada em 1280 e 1920 (a série tem menos de
+  // 1360 px), e aqui ela é conferida. Minimizar e mostrar ficam em `e2e/previa-da-serie.spec.ts`.
+  await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, previaNoEditor: 'SEMPRE_ABERTA' })), [TREINADOR.id, tema] as const);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR'] })),
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },

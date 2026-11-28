@@ -55,6 +55,12 @@ async function planoComDoisExercicios(page: Page, listaDeReceitas: Receita[] = r
       }],
     },
   };
+  // A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada com a série abaixo de 1360 px, e o editor
+  // confere os cartões dela. Junta ao que o teste já gravou (o tema), sem apagar. Minimizar: `e2e/previa-da-serie.spec.ts`.
+  await page.addInitScript((id) => {
+    const chave = `treinos:${id}:preferencias`;
+    localStorage.setItem(chave, JSON.stringify({ ...JSON.parse(localStorage.getItem(chave) ?? '{}'), previaNoEditor: 'SEMPRE_ABERTA' }));
+  }, TREINADOR.id);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },

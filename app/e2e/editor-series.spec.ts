@@ -10,6 +10,14 @@ async function escolher(page: Page, rotulo: string, opcao: string) {
   await page.getByRole('option', { name: opcao, exact: true }).click();
 }
 
+/**
+ * A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada com a série abaixo de 1360 px, e estes
+ * casos conferem o conteúdo dela. Minimizar e mostrar ficam em `e2e/previa-da-serie.spec.ts`.
+ */
+async function previaSempreAberta(page: Page) {
+  await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ previaNoEditor: 'SEMPRE_ABERTA' })), TREINADOR.id);
+}
+
 // Sem série nenhuma, os botões de 1 clique ("Adicionar FS", "Adicionar WS com Cluster") estão à vista. Com séries, o
 // "+ Nova série" (a última linha da tabela, 27/11) já cria a WS e a abre; o tipo e a técnica se trocam nos selects dela.
 async function novaSerie(page: Page, botao: string) {
@@ -26,6 +34,7 @@ async function novaSerie(page: Page, botao: string) {
 for (const largura of [390, 1280]) {
   test(`FS por quantidade e técnica dentro da série WS persistidas (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
+    await previaSempreAberta(page);
     let modelo: Receita = { id: 'm0000000-0000-4000-8000-000000000003', tipo: 'SERIES', origem: 'CONSULTORIA', nome: 'Séries fictícias', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: { series: [] } };
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
@@ -48,7 +57,8 @@ for (const largura of [390, 1280]) {
     await expect(campo('Série 2 · Mínimo (%)')).toHaveValue('70');
     await expect(campo('Série 3 · Mínimo (%)')).toHaveValue('85');
     await expect(campo('Série 3 · Máximo (%)')).toHaveValue('90');
-    // O nome acessível do bloco aberto diz o que se edita; ao lado (embaixo, no celular), a prévia com os cartões do aluno.
+    // O nome acessível do bloco aberto diz o que se edita; embaixo do formulário (Sempre aberta com a série abaixo de
+    // 1100 px, em 1280 e no celular), a prévia com os cartões do aluno.
     await expect(page.getByRole('region', { name: 'Editando série 1, Preparação · FS', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toContainText('FS');
     await novaSerie(page, 'Adicionar WS');
@@ -85,6 +95,7 @@ for (const largura of [390, 1280]) {
 for (const largura of [390, 1280]) {
   test(`Cluster com carga por bloco e Rest-pause com meta das retomadas, salvos e na prévia (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
+    await previaSempreAberta(page);
     let modelo: Receita = { id: 'm0000000-0000-4000-8000-000000000004', tipo: 'SERIES', origem: 'CONSULTORIA', nome: 'Etapas fictícias', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: { series: [] } };
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),

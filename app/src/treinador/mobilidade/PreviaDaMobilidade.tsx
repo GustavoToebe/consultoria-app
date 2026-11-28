@@ -22,7 +22,7 @@ const FOLGA_DO_FIM = espaco(2) + ALVO_TOQUE + espaco(1);
 const ALTURA_MINIMA = 320;
 
 /**
- * Prévia ao vivo do editor de mobilidade (3ª coluna, da faixa `larga` em diante; `dominio/colunasDaMobilidade`): o que o
+ * Prévia ao vivo do editor de mobilidade (3ª coluna, com a linha a partir de 1440 px; `dominio/colunasDaMobilidade`): o que o
  * aluno vê no celular, com os cartões da tela dele (`aluno/PecasDaMobilidade`), sobre o estado atual do editor (salvo ou
  * não) passado por `mobilidadeParaApi`, para mostrar o que a publicação entrega ("—" sem prescrição, sem "Ver vídeo" com
  * link inválido). Fica grudada abaixo da barra (como a prévia do questionário) e rola até a seção em edição quando ela

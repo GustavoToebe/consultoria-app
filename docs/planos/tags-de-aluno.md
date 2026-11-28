@@ -1,6 +1,6 @@
 # Tags do aluno
 
-Situação: Em andamento (18/11/2026): API (V093), regra pura e telas prontas sem commit; revisão independente pendente; Ajuda, guias e AGENTS.md em andamento por outro agente · Onde: main (sem commit até o Gustavo pedir) · Atualizado: 18/11/2026
+Situação: Em produção (V093); cores e layout novos (V119, 10 cores, lista + painel, bloco de 1544 centralizado) implementados no lote telas largas de 28/11 e em verificação (e2e completa) antes do push · Onde: main (sem commit até o Gustavo pedir) · Atualizado: 18/11/2026
 
 Fonte: pedido do Gustavo em 18/11/2026 (conversa); aceita a "parte de C10" que `inicio-e-agenda.md` deixava para "se o Gustavo aceitar". Base: `main` em `1af8c940`. Validade: vale enquanto `Aluno`, `AlunoService`, `GET /alunos` (filtros), `treinador/DadosDoAluno`, `app/src/app/treinador/alunos/index.tsx` e `CARTOES_DE_CONFIGURACAO` não mudarem de forma incompatível; refazer "Conferido no código" ao começar.
 
@@ -25,6 +25,7 @@ O treinador marca os alunos com tags livres da consultoria (ex.: "Online", "Reto
 | D9 | Filtro | `GET /alunos` aceita `tag` repetível (OU dentro do filtro, E com os outros); id de outra consultoria = 404; valor malformado = 400 `FILTRO_INVALIDO` sem repetir o valor. No app, seletor "Tags" no painel "Filtros de alunos" (`SelecaoMultiplaSuspensa`, grupo Identificação), com o filtro no endereço como os outros | Gustavo, 18/11 |
 | D10 | Tela | Em Dados do aluno, campo de tags com chips removíveis e criação ao digitar; na lista de alunos, as tags na linha (no máximo 2 e "+N"); em Configurações (`CARTOES_DE_CONFIGURACAO`), cartão "Tags dos alunos" para renomear, trocar a cor e apagar, com `PainelConfirmacao` dizendo em quantos alunos a tag está | Gustavo, 18/11 |
 | D11 | Entrega | Sem commit nem push até o Gustavo pedir | Gustavo, 18/11 |
+| D12 | Paleta de 10 cores (28/11/2026) | Substitui a lista de 5 de D3: CINZA, VERMELHO, LARANJA, AMBAR, VERDE, VERDE_AGUA, CIANO, AZUL, ROXO, ROSA (códigos em maiúsculas, sem acento, nesta ordem; mesmos no app e na API), sem seletor de cor livre. Tag nova começa na primeira cor que nenhuma tag usa (regra do app). **V119** derruba e recria `ck_tag_aluno_cor` com os 10 códigos e converte as tags existentes: INDIGO → AZUL, VIOLETA → ROXO, MAGENTA → ROSA (equivalentes mais próximos; CIANO e AZUL ficam). Os códigos INDIGO, VIOLETA e MAGENTA deixam de existir. Cor inválida continua `422 TAG_INVALIDA` com `fieldError` "cor" (a API não muda o status). Total dos testes de migration: 118 | Gustavo, 28/11 |
 
 ## Passos
 - [x] 0. Plano, índice e a linha de `inicio-e-agenda.md` — sessão principal — commit: — (sem commit, estado local em 18/11/2026)
@@ -32,6 +33,7 @@ O treinador marca os alunos com tags livres da consultoria (ex.: "Online", "Reto
 - [ ] 2. Revisão independente (migration + filtro multi-tenant): um revisor com o diff em arquivo — revisor — commit: n/a (pendente em 18/11/2026)
 - [x] 3. Regra pura em `dominio/` com teste (normalizar e comparar nome, limite, cor, resumo "no máximo 2 e +N", leitura do filtro do endereço) — executor — depois do 1 — commit: — (sem commit, estado local em 18/11/2026)
 - [x] 4. Telas: campo em Dados do aluno, tags na linha da lista, seletor no painel de filtros, cartão em Configurações; e2e em 390 e 1280 — executor-front — depois do 3 e do fim da frente "ficha do aluno" (mesmo arquivo `DadosDoAluno`) — commit: — (sem commit, estado local em 18/11/2026; rota nova `/treinador/alunos/tags`)
+- [x] 5b. Paleta de 10 cores, lado da API (D12): `CorDeTag`, V119, testes `TagsDeAlunoIntegrationTest` e `TagsDeAlunoMigrationTest`, totais 118 — executor — commit: — (sem commit, estado local em 28/11/2026, branch `telas-largas`; as telas e `tokens.ts` são de outro agente do lote)
 - [ ] 5. Ajuda, guias em PDF (uma vez no fim) e `AGENTS.md` — sessão principal — commit: — (em andamento por outro agente, sem commit)
 
 ## Critérios de aceite

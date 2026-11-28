@@ -13,7 +13,7 @@ export interface EntradaDoIndice {
 }
 
 /** Web: a coluna fica parada enquanto a página rola e rola por dentro quando passa da altura da janela. */
-function useFixo(): ViewStyle {
+export function useFixo(): ViewStyle {
   const { height } = useWindowDimensions();
   return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: height - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
 }
@@ -34,8 +34,8 @@ function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, papel, aoTocar, compac
 }
 
 /**
- * Índice da Ajuda (PC): "Começar a usar", os assuntos com a contagem de tópicos e as perguntas frequentes. O assunto
- * aberto tem `aria-current="location"`.
+ * Índice da Ajuda (PC): "Começar a usar", os assuntos com a contagem de tópicos e as perguntas frequentes (menos na
+ * área a partir de 1900 px, onde elas têm coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
  */
 export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura }: {
   entradas: readonly EntradaDoIndice[]; atual: string; aoEscolher: (id: string) => void; largura: number;

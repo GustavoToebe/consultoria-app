@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type DimensionValue } from 'react-native';
 
 import type { DocumentoDeTermos, TermosVigentes } from '../api/tipos';
 import { blocosDoDocumento, textoDosTrechos, type Trecho } from '../dominio/termos';
@@ -31,11 +31,12 @@ export function TextosDosTermos({ termos }: { termos: TermosVigentes }) {
 /**
  * Um documento direto na página (sem cartão, 28/11): título em h2 e as seções em h3, em largura de leitura (~72
  * caracteres). Cada seção é destino do índice "Nesta página" (`AlvoDeRolagem`) e leva o `nativeID` (o `id` na web) que o
- * índice observa para destacar a seção visível. Também nas páginas públicas.
+ * índice observa para destacar a seção visível. Também nas páginas públicas. `largura`: teto da coluna de leitura (a
+ * releitura na tela larga passa até 760; o padrão é o texto corrido do app).
  */
-export function DocumentoDosTermos({ documento: d }: { documento: DocumentoDeTermos }) {
+export function DocumentoDosTermos({ documento: d, largura = LARGURA_TEXTO_CORRIDO }: { documento: DocumentoDeTermos; largura?: DimensionValue }) {
   return (
-    <View style={estilos.documento}>
+    <View style={[estilos.documento, { maxWidth: largura }]}>
       <Texto variante="subtitulo" nivel={2}>{d.titulo}</Texto>
       {blocosDoDocumento(d.id, d.texto).map((b, i) => {
         if (b.tipo === 'secao') {
@@ -59,7 +60,7 @@ export function DocumentoDosTermos({ documento: d }: { documento: DocumentoDeTer
 }
 
 const estilos = StyleSheet.create({
-  documento: { gap: espaco(1), maxWidth: LARGURA_TEXTO_CORRIDO, width: '100%' },
+  documento: { gap: espaco(1), width: '100%' },
   item: { flexDirection: 'row', gap: espaco(1), paddingLeft: espaco(1) },
   // O e-mail do contato (escrito pela equipe) é uma palavra só: na web quebra em qualquer ponto para não vazar em 390 px.
   textoDoItem: { flex: 1, minWidth: 0, ...(Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null) },

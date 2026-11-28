@@ -5,10 +5,12 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { CorDaTag } from '../../api/tipos';
 import { COR_DAS_TAGS } from '../../dominio/tagsDeAluno';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE } from '../../tema/tokens';
+import { corDaTagNoTema, espaco, textoSobre } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
 
-const BOLINHA = 28;
+/** Alvo de 32 px (pedido de 28/11: dez cores cabem numa linha do painel de 400; WCAG 2.5.8 pede 24) e bolinha de 24. */
+const ALVO = 32;
+const BOLINHA = 24;
 type Focavel = { focus: () => void };
 
 /** O react-native-web não repassa `title`: vai direto no elemento (só na web; reforço do mouse, nunca o único caminho). */
@@ -18,12 +20,12 @@ const comTitulo = (dica: string) => (el: View | null) => {
 };
 
 /**
- * As 5 cores de identificação da tag em bolinhas de 28 px (alvo de 44), para criar e para trocar na linha. Escolha única
- * (regra 17, 28/11): grupo de rádio (`radiogroup` com o nome do grupo, cada bolinha `radio` com `aria-checked`, "Cor:
- * Violeta", e o nome no `title`); a escolhida tem o anel na cor do texto e o ✓ na cor do fundo da tag (o par do selo,
- * ≥ 4,5:1 em `tokens.test.ts`). Teclado do rádio da APG: um só ponto no Tab (a escolhida), setas, Home e End movem o foco
- * E escolhem, Espaço escolhe a focada. Na linha da lista cada escolha grava na hora (uma por seta); com `ocupado` (uma
- * gravação em curso) a seta é ignorada e o foco fica onde está, sem `disabled`, que tiraria o foco da bolinha.
+ * As 10 cores da tag (`PALETA_DAS_TAGS`) em bolinhas de 24 px com alvo de 32, para criar e para trocar no painel. Escolha
+ * única (regra 17, 28/11): grupo de rádio (`radiogroup` com o nome do grupo, cada bolinha `radio` com `aria-checked` e o
+ * nome da cor, "Cor: Verde-água", e o nome no `title`); a escolhida tem o anel na cor do texto e o ✓ em preto ou branco
+ * sobre a bolinha (≥ 3:1 em `tokens.test.ts`). Teclado do rádio da APG: um só ponto no Tab (a escolhida), setas, Home e
+ * End movem o foco E escolhem, Espaço escolhe a focada. No painel da tag cada escolha grava na hora (uma por seta); com
+ * `ocupado` (uma gravação em curso) a seta é ignorada e o foco fica onde está, sem `disabled`, que tiraria o foco da bolinha.
  */
 export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }: {
   /** Nome do grupo, com o nome da tag na linha ("Cor da tag Online"): sem ele, N grupos iguais na leitura. */
@@ -31,7 +33,7 @@ export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }:
   /** Gravando outra coisa: as bolinhas não respondem (apagadas), mas continuam focáveis. */
   ocupado?: boolean;
 }) {
-  const { cores, identificacao } = useTema();
+  const { cores, variante } = useTema();
   const refs = useRef<(Focavel | null)[]>([]);
   const atual = Math.max(0, COR_DAS_TAGS.findIndex((c) => c.valor === valor));
   // Quem fica no Tab: a escolhida, até as setas levarem o foco a outra (que fica no Tab até sair do grupo).
@@ -68,7 +70,7 @@ export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }:
       {...(Platform.OS === 'web' ? { onKeyDown: aoTeclar, onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => { if (!dentro(e.currentTarget, e.relatedTarget)) setNoTab(null); } } : null)}>
       {COR_DAS_TAGS.map((c, i) => {
         const marcada = c.valor === valor;
-        const { cor, fundo } = identificacao[c.valor];
+        const { bolinha } = corDaTagNoTema(c.valor, variante);
         return (
           <Pressable
             key={c.valor}
@@ -88,8 +90,8 @@ export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }:
               backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
               opacity: parado ? 0.5 : 1,
             }]}>
-            <View aria-hidden style={[estilos.bolinha, { backgroundColor: cor }]}>
-              {marcada ? <Check size={16} color={fundo} strokeWidth={3} /> : null}
+            <View aria-hidden style={[estilos.bolinha, { backgroundColor: bolinha }]}>
+              {marcada ? <Check size={14} color={textoSobre(bolinha)} strokeWidth={3} /> : null}
             </View>
           </Pressable>
         );
@@ -99,8 +101,8 @@ export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }:
 }
 
 const estilos = StyleSheet.create({
-  // Sem espaço entre os alvos: as bolinhas de 28 ficam a 16 px uma da outra pelo próprio alvo de 44.
-  grupo: { flexDirection: 'row', alignItems: 'center' },
-  alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: ALVO_TOQUE / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  // 4 px entre os alvos: dez cabem em 356 px (o painel de 400 menos o recuo); mais estreito, quebra a linha.
+  grupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.5) },
+  alvo: { width: ALVO, height: ALVO, borderRadius: ALVO / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   bolinha: { width: BOLINHA, height: BOLINHA, borderRadius: BOLINHA / 2, alignItems: 'center', justifyContent: 'center' },
 });

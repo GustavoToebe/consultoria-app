@@ -401,7 +401,7 @@ async function blocoDoItem(page: Page) {
 
 // Tela larga (26/11, item 7): sem vão ao lado do item. Automática: o item preenche a área à direita da coluna (só o respiro
 // lateral de 48 px da ultralarga); Limitada: para em 1800, centrado na área.
-for (const item of ['meus-dados', 'seguranca', 'marca', 'tags-dos-alunos', 'ajustes'] as const) {
+for (const item of ['meus-dados', 'seguranca', 'marca', 'ajustes'] as const) {
   test(`3440, ${item}, Automática: preenche a área à direita da coluna`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, 3440, { ...ADMIN, larguraConteudo: 'AUTOMATICA' }, `/treinador/configuracoes/${item}`);
     await expect(h1(page)).toBeVisible();
@@ -421,6 +421,24 @@ for (const item of ['meus-dados', 'seguranca', 'marca', 'tags-dos-alunos', 'ajus
       expect(Math.abs(b.largura - 1800)).toBeLessThanOrEqual(1);
       expect(Math.abs(b.antes - b.depois)).toBeLessThanOrEqual(2);
     }).toPass({ timeout: 10_000 });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+// Tags dos alunos (28/11, regra geral do Gustavo): lista até 1000 + vão 24 + painel até 520 = bloco de 1544 px (abaixo do teto
+// de 1800 da Limitada). Passou disso, as colunas já estão no máximo e a sobra vira margem igual dos dois lados, nas duas
+// preferências.
+for (const larguraConteudo of ['AUTOMATICA', 'LIMITADA'] as const) {
+  test(`3440, tags-dos-alunos, ${larguraConteudo === 'AUTOMATICA' ? 'Automática' : 'Limitada'}: bloco de 1544 px centrado na área`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, 3440, { ...ADMIN, larguraConteudo }, '/treinador/configuracoes/tags-dos-alunos');
+    await expect(h1(page)).toBeVisible();
+    await expect(async () => {
+      const b = await blocoDoItem(page);
+      expect(Math.abs(b.largura - 1544)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.antes - b.depois)).toBeLessThanOrEqual(2);
+    }).toPass({ timeout: 10_000 });
+    // As duas colunas abriram: o painel "Nova tag" fica ao lado da lista, não numa folha.
+    await expect(page.getByRole('region', { name: 'Nova tag', exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }

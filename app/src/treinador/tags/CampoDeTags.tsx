@@ -7,8 +7,8 @@ import { aluno as buscarAluno } from '../../api/rotas';
 import { criarTagDeAluno, definirTagsDoAluno, listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import type { AlunoDetalhe, TagDeAluno } from '../../api/tipos';
 import {
-  COR_PADRAO_DA_TAG, erroDoNomeDaTag, idsDasTags, MAXIMO_DO_NOME_DA_TAG, MENSAGEM_LIMITE_DE_TAGS,
-  nomeDaTagParaEnviar, podeAdicionarTag, proximasTags, tagPeloNome, traduzirErroDeTag,
+  erroDoNomeDaTag, idsDasTags, MAXIMO_DO_NOME_DA_TAG, MENSAGEM_LIMITE_DE_TAGS,
+  nomeDaTagParaEnviar, podeAdicionarTag, primeiraCorLivre, proximasTags, tagPeloNome, traduzirErroDeTag,
 } from '../../dominio/tagsDeAluno';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -103,7 +103,7 @@ export function CampoDeTags({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlter
     void enviar(() => gravar(proximasTags(doAluno, { remover: tag.id }), `Tag “${tag.nome}” removida.`));
   };
 
-  // Criar = `POST /tags-de-alunos` com a cor padrão e depois o `PUT` do aluno. Nome que outra pessoa acabou de criar (409
+  // Criar = `POST /tags-de-alunos` com a primeira cor livre da paleta e depois o `PUT` do aluno. Nome que outra pessoa acabou de criar (409
   // `TAG_NOME_EM_USO`): a lista volta e a tag existente entra no aluno.
   const criar = (digitado: string) => {
     const problema = erroDoNomeDaTag(digitado);
@@ -113,7 +113,7 @@ export function CampoDeTags({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlter
     void enviar(async () => {
       let tag: TagDeAluno | undefined;
       try {
-        tag = await criarTagDeAluno({ nome, cor: COR_PADRAO_DA_TAG });
+        tag = await criarTagDeAluno({ nome, cor: primeiraCorLivre(consultoria.dados ?? []) });
       } catch (e) {
         if (codigoApi(e) !== 'TAG_NOME_EM_USO') throw e;
         const lista = await listarTagsDeAlunos();

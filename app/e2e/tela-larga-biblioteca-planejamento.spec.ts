@@ -262,18 +262,36 @@ for (const [largura, altura, colunas] of ESPERADO) {
     });
     await semRolagemHorizontal(page);
 
-    // Editor do modelo de dieta: o nome não passa de LARGURA_EDITOR (1040).
+    // "Sobre o modelo" sem vão vazio ao lado (28/11): os campos vão de um recuo do cartão ao outro, o mesmo dos dois lados.
+    // O recuo é medido (com título, o cartão é "rente" e o recuo fica no corpo, não na caixa do cartão), até 32 px.
+    const caixaDoCartao = (campo: Locator) => campo.evaluate((e) => {
+      const r = e.closest('[data-testid="cartao"]')!.getBoundingClientRect();
+      return { esquerda: r.left, direita: r.right };
+    });
+    const preencheOCartao = (cartao: { esquerda: number; direita: number }, esquerda: number, direita: number) => {
+      const [antes, depois] = [esquerda - cartao.esquerda, cartao.direita - direita];
+      expect(Math.abs(antes - depois)).toBeLessThanOrEqual(2);
+      expect(antes).toBeGreaterThan(0);
+      expect(antes).toBeLessThanOrEqual(32);
+    };
+
+    // Editor do modelo de dieta: só o nome no cartão (a gravação do conteúdo não leva descrição), na largura toda dele.
     await page.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`);
     await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
-    expect((await page.getByLabel('Nome do modelo').boundingBox())!.width).toBeLessThanOrEqual(1042);
+    const nomeDaDieta = page.getByLabel('Nome do modelo');
+    const caixaDaDieta = (await nomeDaDieta.boundingBox())!;
+    preencheOCartao(await caixaDoCartao(nomeDaDieta), caixaDaDieta.x, caixaDaDieta.x + caixaDaDieta.width);
     await semRolagemHorizontal(page);
 
-    // Editor do modelo de mobilidade: Nome e Descrição juntos não passam de 1040.
+    // Editor do modelo de mobilidade: Nome (1/3) e Descrição (2/3) na mesma linha, juntos na largura toda do cartão.
     await page.goto(`/treinador/planejamento/modelo/${M_MOB.id}`);
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
-    const nome = (await page.getByLabel('Nome do modelo').boundingBox())!;
+    const campoNome = page.getByLabel('Nome do modelo');
+    const nome = (await campoNome.boundingBox())!;
     const descricao = (await page.getByLabel('Descrição (opcional)').boundingBox())!;
-    expect(descricao.x + descricao.width - nome.x).toBeLessThanOrEqual(1042);
+    expect(Math.abs(nome.y - descricao.y)).toBeLessThan(2);
+    expect(nome.width / (nome.width + descricao.width)).toBeCloseTo(1 / 3, 2);
+    preencheOCartao(await caixaDoCartao(campoNome), nome.x, descricao.x + descricao.width);
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);
   });

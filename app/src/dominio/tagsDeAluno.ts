@@ -12,17 +12,36 @@ import { ehId, lista, type Parametro } from './filtrosComuns';
 export const LIMITE_DE_TAGS = 10;
 export const MAXIMO_DO_NOME_DA_TAG = 30;
 
-/** Cores das tags, na ordem do seletor. O rótulo é o nome da cor (a cor nunca vai sozinha); a cor do tema vem de `useTema().identificacao[cor]`. */
+/**
+ * As 10 cores das tags, na ordem do seletor (a de `CHAVES_DAS_TAGS` e da API, V119). O rótulo é o nome da cor (a cor nunca
+ * vai sozinha); a cor do tema vem de `corDaTagNoTema` (`tema/tokens.ts`).
+ */
 export const COR_DAS_TAGS: readonly { valor: CorDaTag; rotulo: string }[] = [
+  { valor: 'CINZA', rotulo: 'Cinza' },
+  { valor: 'VERMELHO', rotulo: 'Vermelho' },
+  { valor: 'LARANJA', rotulo: 'Laranja' },
+  { valor: 'AMBAR', rotulo: 'Âmbar' },
+  { valor: 'VERDE', rotulo: 'Verde' },
+  { valor: 'VERDE_AGUA', rotulo: 'Verde-água' },
   { valor: 'CIANO', rotulo: 'Ciano' },
   { valor: 'AZUL', rotulo: 'Azul' },
-  { valor: 'INDIGO', rotulo: 'Índigo' },
-  { valor: 'VIOLETA', rotulo: 'Violeta' },
-  { valor: 'MAGENTA', rotulo: 'Magenta' },
+  { valor: 'ROXO', rotulo: 'Roxo' },
+  { valor: 'ROSA', rotulo: 'Rosa' },
 ];
 
-/** Cor de uma tag nova na tela. */
-export const COR_PADRAO_DA_TAG: CorDaTag = 'AZUL';
+/** "Âmbar" (o nome da cor na tela); código desconhecido volta como veio. */
+export const nomeDaCor = (cor: string): string => COR_DAS_TAGS.find((c) => c.valor === cor)?.rotulo ?? cor;
+
+/**
+ * Cor de uma tag nova: a primeira da paleta que nenhuma tag usa. Com as 10 em uso, a menos usada (empate: a primeira na
+ * ordem), para a lista continuar variada.
+ */
+export function primeiraCorLivre(tags: readonly { cor: string }[]): CorDaTag {
+  const usos = (cor: CorDaTag) => tags.filter((t) => t.cor === cor).length;
+  const livre = COR_DAS_TAGS.find((c) => usos(c.valor) === 0);
+  if (livre) return livre.valor;
+  return COR_DAS_TAGS.reduce((menor, c) => (usos(c.valor) < usos(menor.valor) ? c : menor)).valor;
+}
 
 /** O nome como a API grava: sem espaços nas pontas e em NFC. */
 export const nomeDaTagParaEnviar = (texto: string): string => texto.trim().normalize('NFC');

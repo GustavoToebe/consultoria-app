@@ -17,11 +17,16 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const CAPTURAS = process.env.E2E_CAPTURAS;
 const SECOES = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Navegador'];
-const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Barras de rolagem escuras'];
+const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Prévia do aluno no editor de séries', 'Barras de rolagem escuras'];
+const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
 /** Colunas esperadas (área ao lado do menu de 240 px): 1040 é normal, 1680 é larga, 3200 é ultralarga. */
 const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1920: 2, 3440: 3 };
-/** A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pelo peso, `dominio/alvenaria.test.ts`). */
-const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'leitura' };
+/**
+ * A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pelo peso, `dominio/alvenaria.test.ts`). Em 3
+ * colunas, com a unidade da carga e a "Prévia do aluno no editor de séries" (28/11), Treino e dados pesa 6: os Avisos vão
+ * para baixo dele (e o Navegador para baixo de Leitura).
+ */
+const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'treino' };
 const AVISOS = 'Avisos no celular';
 
 /** A rolagem é da `Tela`, não da página: para caber tudo, a janela cresce na altura (a faixa depende só da largura). */
@@ -138,6 +143,19 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   expect(errosDaPagina).toEqual([]);
 });
 
+test('treinador 1280 px: "Prévia do aluno no editor de séries" nasce Automática, troca e fica gravada', async ({ page }) => {
+  const errosDaPagina = await abrirAjustes(page, 1280);
+  const grupo = page.getByRole('radiogroup', { name: PREVIA_NO_EDITOR });
+  await expect(grupo.getByRole('radio')).toHaveCount(3);
+  await expect(grupo.getByRole('radio', { name: 'Automática', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await grupo.getByRole('radio', { name: 'Sempre minimizada', exact: true }).click();
+  await expect(grupo.getByRole('radio', { name: 'Sempre minimizada', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`), TREINADOR.id)).toContain('"previaNoEditor":"SEMPRE_MINIMIZADA"');
+  await grupo.getByRole('radio', { name: 'Automática', exact: true }).click();
+  await expect.poll(() => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`), TREINADOR.id)).toContain('"previaNoEditor":"AUTOMATICA"');
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('treinador 1280 px: Restaurar abre a confirmação, Cancelar não muda nada e Restaurar volta ao padrão', async ({ page }) => {
   const errosDaPagina = await abrirAjustes(page, 1280, { contraste: 'ALTO', tema: 'ESCURO' });
   const alto = page.getByRole('radiogroup', { name: 'Contraste' }).getByRole('radio', { name: 'Alto', exact: true });
@@ -177,6 +195,8 @@ for (const largura of [390, 1280]) {
     for (const titulo of SECOES) xs.push(Math.round((await caixa(secao(folha, titulo))).x));
     expect(new Set(xs).size).toBe(1);
     await expect(folha.getByText('Aniversários', { exact: true })).toHaveCount(0);
+    // O aluno não tem o editor de séries: a linha da prévia é só do treinador.
+    await expect(folha.getByText(PREVIA_NO_EDITOR, { exact: true })).toHaveCount(0);
     await expect(folha.getByRole('radio', { name: 'Padrão da consultoria. O tema que o seu treinador escolheu' })).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Adicionar refeição', disabled: true })).toBeVisible();
     await capturar(page, `aluno-${largura}`);

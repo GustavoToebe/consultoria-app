@@ -142,7 +142,14 @@ public class MarcaService {
         conferirContato(c, r);
         c.alterarMarca(r.nome().trim(), r.corPrimaria().toUpperCase(java.util.Locale.ROOT),
                 r.fonteTitulo(), r.temaPadrao(), r.diasAtualizacaoPadrao());
+        var textosAntes = ciclo.textos(c.getId());
         c.definirTextosFasesCiclo(ciclo.textosParaGravar(r.textosFasesCiclo()));
+        var textosDepois = ciclo.textos(c.getId());
+        // Um evento por fase que mudou (inclui limpar); o nome da fase é fixo e o texto nunca vai para a auditoria.
+        auditarFase("menstrual", textosAntes.menstrual(), textosDepois.menstrual(), c.getId());
+        auditarFase("folicular", textosAntes.folicular(), textosDepois.folicular(), c.getId());
+        auditarFase("ovulatória", textosAntes.ovulatoria(), textosDepois.ovulatoria(), c.getId());
+        auditarFase("lútea", textosAntes.lutea(), textosDepois.lutea(), c.getId());
         if (r.metaDoPeso() != null && r.metaDoPeso() != c.getMetaDoPeso()) {
             c.definirMetaDoPeso(r.metaDoPeso());
             auditoria.registrarEvento("CONSULTORIA_META_DO_PESO_ALTERADA", "CONSULTORIA", c.getId(),
@@ -150,6 +157,13 @@ public class MarcaService {
         }
         consultorias.saveAndFlush(c);
         return resposta(c);
+    }
+
+    private void auditarFase(String fase, String antes, String depois, UUID consultoriaId) {
+        if (!java.util.Objects.equals(antes, depois)) {
+            auditoria.registrarEvento("TEXTO_DA_FASE_DO_CICLO_ALTERADO", "CONSULTORIA", consultoriaId,
+                    "Alterou o texto da fase " + fase + " do ciclo.");
+        }
     }
 
     @Transactional

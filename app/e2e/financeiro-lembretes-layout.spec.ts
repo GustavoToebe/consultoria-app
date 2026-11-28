@@ -6,8 +6,7 @@ import { estadoFinanceiro, LEMBRETES_PADRAO, rotasDoFinanceiro, sessaoComFinance
 
 /**
  * Financeiro › Lembretes (28/11): configuração + prévia do e-mail + "Quem recebe e por onde" ("Próximos envios" só depois
- * de 01/12: até lá o cartão não aparece). Da faixa larga (área ≥ 1600; 1920 com o menu aberto) em diante duas colunas, a da
- * direita fixa ao rolar; abaixo, empilhadas. Linha do tempo de botões de alternar (`aria-pressed`), dias "digite ou escolha",
+ * de 01/12: até lá o cartão não aparece). Arranjo por largura em `ARRANJOS`, abaixo. Linha do tempo de botões de alternar (`aria-pressed`), dias "digite ou escolha",
  * rodapé fixo só com alteração e prévia do texto real por envio (Antes · No dia · Depois em rádio, `ui/Escolha`), com a marca
  * e "Abra o app para ver como pagar", sem botão de pagar. Só dados fictícios, API simulada.
  */
@@ -34,30 +33,122 @@ const diasDepois = (page: Page) => page.getByRole('button', { name: /^Dias depoi
 const rodape = (page: Page) => page.getByText('Alterações não salvas', { exact: true });
 const envio = (page: Page, nome: string) => page.getByRole('radiogroup', { name: 'Qual envio mostrar' }).getByRole('radio', { name: nome, exact: true });
 
-test('1920 px: duas colunas, a prévia ao lado e fixa ao rolar; 1280 empilha; 390 sem rolagem horizontal', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  const { errosDaPagina } = await abrir(page, ligados());
-  const config = page.getByRole('heading', { name: 'Lembretes de cobrança' });
-  const previa = page.getByRole('heading', { name: 'Prévia do e-mail' });
-  await expect.poll(async () => Math.abs((await caixa(config)).y - (await caixa(previa)).y)).toBeLessThan(2);
-  expect((await caixa(previa)).x).toBeGreaterThan((await caixa(config)).x + 600);
-  // A coluna da direita é `sticky` (fixa ao rolar), e "Quem recebe" fica embaixo da prévia; "Próximos envios" não aparece.
-  const posicao = await previa.evaluate((el) => {
+/**
+ * Arranjo pela ÁREA do conteúdo (a `Tela` desconta o menu: aberto 240, recolhido 72), `dominio/colunasDosLembretes`: abaixo
+ * de 1600 de área tudo empilhado; de 1600 a 1879 (1920 de janela) coluna 1 de 480 com a configuração e "Quem recebe"
+ * embaixo, coluna 2 com a escolha e uma prévia até 900, o bloco centrado; de 1880 em diante (2560 já com o menu aberto) as
+ * três prévias lado a lado, cada uma com o seu título, sem a escolha, crescendo até 640: o corpo enche a área e só centra
+ * com as três em 640 (3440). O cabeçalho do Financeiro não muda.
+ */
+const ARRANJOS = [
+  { largura: 390, altura: 844, recolhido: false, esperado: 'empilhado' },
+  { largura: 1280, altura: 900, recolhido: false, esperado: 'empilhado' },
+  { largura: 1600, altura: 900, recolhido: false, esperado: 'empilhado' },
+  { largura: 1920, altura: 1080, recolhido: false, esperado: 'segmento' },
+  { largura: 2560, altura: 1440, recolhido: false, esperado: 'tres' },
+  { largura: 2560, altura: 1440, recolhido: true, esperado: 'tres' },
+  { largura: 3440, altura: 1440, recolhido: false, esperado: 'tres' },
+] as const;
+
+const cartaoDe = (page: Page, titulo: string) =>
+  page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
+
+async function grudada(alvo: Locator) {
+  return alvo.evaluate((el) => {
     let no: HTMLElement | null = el as HTMLElement;
     while (no && getComputedStyle(no).position !== 'sticky') no = no.parentElement;
     return no ? 'sticky' : 'nenhuma';
   });
-  expect(posicao).toBe('sticky');
-  expect((await caixa(page.getByRole('heading', { name: 'Quem recebe e por onde' }))).y).toBeGreaterThan((await caixa(previa)).y);
-  await expect(page.getByRole('heading', { name: 'Próximos envios' })).toHaveCount(0);
-  await expect(page.getByText('Previsão indisponível')).toHaveCount(0);
+}
 
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(async () => (await caixa(previa)).y > (await caixa(config)).y + 200).toBe(true);
+for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
+  test(`${largura} px${recolhido ? ' (menu recolhido)' : ''}: ${esperado}`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    if (recolhido) await page.addInitScript(() => localStorage.setItem('menu-lateral-recolhido', '1'));
+    const { errosDaPagina } = await abrir(page, ligados());
+    const config = page.getByRole('heading', { name: 'Lembretes de cobrança' });
+    const previa = page.getByRole('heading', { name: 'Prévia do e-mail' });
+    const quem = page.getByRole('heading', { name: 'Quem recebe e por onde' });
+    const escolha = page.getByRole('radiogroup', { name: 'Qual envio mostrar' });
+    await expect(page.getByRole('heading', { name: 'Próximos envios' })).toHaveCount(0);
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(previa).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (esperado === 'empilhado') {
+      // Como antes: configuração, prévia e "Quem recebe", um embaixo do outro, alinhados à esquerda.
+      await expect.poll(async () => (await caixa(previa)).y > (await caixa(config)).y + 200).toBe(true);
+      expect((await caixa(quem)).y).toBeGreaterThan((await caixa(previa)).y);
+      expect(Math.abs((await caixa(previa)).x - (await caixa(config)).x)).toBeLessThan(2);
+      await expect(escolha).toHaveCount(1);
+    } else {
+      await expect.poll(async () => Math.abs((await caixa(config)).y - (await caixa(previa)).y)).toBeLessThan(2);
+      const cfg = await caixa(cartaoDe(page, 'Lembretes de cobrança'));
+      const prv = await caixa(cartaoDe(page, 'Prévia do e-mail'));
+      // Coluna 1 de 480: a configuração e, embaixo dela, "Quem recebe", na mesma borda.
+      expect(Math.abs(cfg.width - 480)).toBeLessThan(2);
+      expect(Math.abs((await caixa(quem)).x - (await caixa(config)).x)).toBeLessThan(2);
+      expect((await caixa(quem)).y).toBeGreaterThan(cfg.y + cfg.height);
+      expect(prv.x).toBeGreaterThan(cfg.x + cfg.width);
+      // A coluna da prévia é fixa ao rolar (web).
+      expect(await grudada(previa)).toBe('sticky');
+      // Sobra vira margem igual dos dois lados, nunca um buraco à direita.
+      const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
+      const esquerda = cfg.x - linha.x;
+      const direita = linha.x + linha.width - (prv.x + prv.width);
+      expect(Math.abs(esquerda - direita)).toBeLessThan(2);
+      if (esperado === 'segmento') {
+        await expect(escolha).toHaveCount(1);
+        expect(prv.width).toBeLessThanOrEqual(900);
+        await expect(page.getByTestId('previa-do-email')).toHaveCount(1);
+      } else {
+        await expect(escolha).toHaveCount(0);
+        await expect(page.getByTestId('previa-do-email')).toHaveCount(0);
+        const colunas = await Promise.all(['ANTES', 'NO_DIA', 'DEPOIS'].map((t) => caixa(page.getByTestId(`previa-do-email-${t}`))));
+        for (let i = 1; i < colunas.length; i++) {
+          expect(Math.abs(colunas[i].y - colunas[0].y)).toBeLessThan(2);
+          expect(colunas[i].x).toBeGreaterThan(colunas[i - 1].x + colunas[i - 1].width);
+        }
+        if (largura >= 3440) {
+          // No teto: as três em 640 e a sobra dividida nos dois lados.
+          for (const c of colunas) expect(Math.abs(c.width - 640)).toBeLessThan(2);
+          expect(esquerda).toBeGreaterThan(100);
+        } else {
+          // Antes do teto o corpo enche a área: sem margem, prévias entre 440 e 640.
+          expect(esquerda).toBeLessThan(2);
+          for (const c of colunas) {
+            expect(c.width).toBeGreaterThanOrEqual(440);
+            expect(c.width).toBeLessThan(640);
+          }
+        }
+        for (const [tipo, titulo] of [['ANTES', '3 dias antes'], ['NO_DIA', 'No dia'], ['DEPOIS', '3 dias depois']] as const) {
+          await expect(page.getByTestId(`previa-do-email-${tipo}`).getByRole('heading', { name: titulo, exact: true, level: 3 })).toBeVisible();
+        }
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('3440 px: as três prévias com o texto real; envio desligado ganha o selo e o título sem os dias', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 });
+  const { errosDaPagina } = await abrir(page, ligados());
+  const antes = page.getByTestId('previa-do-email-ANTES');
+  const noDia = page.getByTestId('previa-do-email-NO_DIA');
+  const depois = page.getByTestId('previa-do-email-DEPOIS');
+  await expect(antes.getByText('A mensalidade de Equipe Teste no valor de R$ 250,00 vence em 10/12.')).toBeVisible();
+  await expect(noDia.getByText('vence hoje (10/12).', { exact: false })).toBeVisible();
+  await expect(depois.getByText(/venceu em 10\/12 e ainda está em aberto\./)).toBeVisible();
+  for (const p of [antes, noDia, depois]) {
+    await expect(p.getByText('Desligado', { exact: true })).toHaveCount(0);
+    await expect(p.getByRole('button')).toHaveCount(0);
+  }
+
+  await ponto(page, 'Lembrete 3 dias depois: ligado').click();
+  await expect(depois.getByRole('heading', { name: 'Depois', exact: true, level: 3 })).toBeVisible();
+  await expect(depois.getByText('Desligado', { exact: true })).toBeVisible();
+  await expect(antes.getByText('Desligado', { exact: true })).toHaveCount(0);
+  // Os três e-mails continuam começando na mesma altura (o selo fica na linha do título).
+  const ys = await Promise.all([antes, noDia, depois].map(async (p) => (await caixa(p.getByText('Assunto', { exact: true }))).y));
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
   expect(errosDaPagina).toEqual([]);
 });
 

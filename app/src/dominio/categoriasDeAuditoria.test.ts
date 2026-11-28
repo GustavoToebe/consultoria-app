@@ -25,6 +25,7 @@ describe('categorias da auditoria', () => {
       ['INSCRICAO_PAGAMENTO_CONFIRMADO', 'FINANCEIRO'], ['INSCRICAO_ACEITA', 'ALUNOS'], ['INSCRICAO_LINK_RENOVADO', 'CONFIGURACOES'],
       ['ALUNO_ACESSO_PAUSADO', 'FINANCEIRO'], ['ALUNO_QUESTIONARIO_ALTERADO', 'ALUNOS'], ['PASTA_QUESTIONARIO_ALTERADO', 'PLANOS'],
       ['MFA_ATIVADO', 'ACESSO'], ['TAG_ALUNO_CRIADA', 'CONFIGURACOES'], ['ALUNO_TAGS_ALTERADAS', 'ALUNOS'], ['PERFIL_CRIADO', 'EQUIPE'], ['GRUPOS_MUSCULARES_UNIDOS', 'PLANOS'],
+      ['TEXTO_DA_FASE_DO_CICLO_ALTERADO', 'CONFIGURACOES'],
     ];
     for (const [codigo, categoria] of casos) expect([codigo, categoriaDaAcao(codigo)]).toEqual([codigo, categoria]);
     expect(categoriaDaAcao('CODIGO_NOVO_DA_API')).toBeNull();
