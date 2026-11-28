@@ -67,8 +67,10 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
             </View>
             {grupos.map((g, i) => (
               <View key={g.dia} role="rowgroup" aria-label={g.titulo}>
-                <View role="row" style={[estilos.dia, i > 0 ? { borderTopWidth: 1, borderColor: cores.divisor } : null, { backgroundColor: cores.superficie2 }]}>
-                  <View role="cell"><Texto variante="rotulo" nivel={2}>{g.titulo}</Texto></View>
+                {/* Faixa do dia (28/11): a mesma `superficie3` das faixas de grupo, com o fio de campo em cima a partir do
+                    segundo dia, para o olho achar onde um dia acaba e o outro começa numa lista longa. */}
+                <View role="row" style={[estilos.dia, i > 0 ? { borderTopWidth: 1, borderColor: cores.bordaCampo } : null, { backgroundColor: cores.superficie3 }]}>
+                  <View role="cell" style={estilos.tituloDoDia}><TituloDoDia grupo={g} /></View>
                 </View>
                 {g.eventos.map((e) => {
                   const escolhida = e.id === selecionadoId;
@@ -102,7 +104,7 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
     <View accessibilityRole="list" aria-label="Eventos da auditoria" onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.cartoes}>
       {grupos.map((g) => (
         <View key={g.dia} style={estilos.grupoDeCartoes}>
-          <Texto variante="rotulo" nivel={2}>{g.titulo}</Texto>
+          <View style={estilos.tituloDoDia}><TituloDoDia grupo={g} /></View>
           {g.eventos.map((e) => {
             const escolhida = e.id === selecionadoId;
             const resumo = resumoDaLinha(e);
@@ -134,6 +136,16 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
   );
 }
 
+/** "Hoje" (h2, o nome do grupo) e, ao lado, o dia da semana com a data, em texto secundário. */
+function TituloDoDia({ grupo }: { grupo: GrupoDoDia }) {
+  return (
+    <>
+      <Texto variante="bloco" nivel={2}>{grupo.titulo}</Texto>
+      {grupo.detalhe ? <Texto variante="suave" numerico>{grupo.detalhe}</Texto> : null}
+    </>
+  );
+}
+
 /**
  * Quando (só a hora: o dia é o subtítulo do grupo), Quem, Ação e Resumo, cada uma com teto (80, 260, 380 e 640 px): em
  * 1920 ou 3440 px o olho não atravessa meia tela entre o nome e a ação, e o que sobra fica no fim da linha, não entre as
@@ -153,7 +165,8 @@ const estilos = StyleSheet.create({
   // O fio em cima de cada linha (também entre o subtítulo do dia e a primeira dele).
   evento: { borderTopWidth: 1, paddingVertical: espaco(0.75) },
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  dia: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75) },
+  dia: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1), minHeight: 44, justifyContent: 'center' },
+  tituloDoDia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5) },
   comMarca: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   encolhe: { flexShrink: 1, minWidth: 0 },
   bolinha: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },

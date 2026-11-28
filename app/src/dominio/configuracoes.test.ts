@@ -262,27 +262,29 @@ describe('buscarCartoes', () => {
 });
 
 describe('itens que abrem dentro de Configurações (coluna da direita)', () => {
-  it('cada item embutido é um cartão do catálogo; o href é a rota inteira (a mesma tela) ou, na tela só de Configurações, o próprio endereço', () => {
+  it('cada item embutido é um cartão do catálogo; o href leva à rota inteira (com o `?aba=` do item) ou, na tela só de Configurações, ao próprio endereço', () => {
     for (const [id, rota] of Object.entries(ROTA_INTEIRA_DO_ITEM)) {
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
       const propria = ['contato', 'padroes-do-acompanhamento'].includes(id);
-      expect([id, href]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
+      expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });
 
-  it('abrem dentro só as telas de configuração; as do menu principal abrem a tela inteira', () => {
-    expect(ids(CARTOES_DE_CONFIGURACAO.filter(abreDentro))).toEqual([
-      'meus-dados', 'seguranca', 'ajustes', 'minha-conta', 'marca', 'contato', 'whatsapp-oficial', 'documentos-pdf', 'regras-de-atencao', 'padroes-do-acompanhamento', 'tags-dos-alunos', 'contratos', 'termos',
-    ]);
-    const marca = CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'marca')!;
-    const auditoria = CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'auditoria')!;
-    expect(destinoNaColuna(marca)).toBe('/treinador/configuracoes/marca');
-    expect(destinoNaColuna(auditoria)).toBe('/treinador/auditoria');
+  it('todo cartão do catálogo abre dentro de Configurações, também os das telas do menu principal (28/11)', () => {
+    expect(ids(CARTOES_DE_CONFIGURACAO.filter((c) => !abreDentro(c)))).toEqual([]);
+    expect(Object.keys(ROTA_INTEIRA_DO_ITEM).sort()).toEqual(ids(CARTOES_DE_CONFIGURACAO).sort());
+    const porId = (id: string) => CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)!;
+    expect(destinoNaColuna(porId('marca'))).toBe('/treinador/configuracoes/marca');
+    expect(destinoNaColuna(porId('auditoria'))).toBe('/treinador/configuracoes/auditoria');
+    expect(destinoNaColuna(porId('equipe-perfis'))).toBe('/treinador/configuracoes/equipe-perfis');
+    expect(destinoNaColuna(porId('financeiro-lembretes'))).toBe('/treinador/configuracoes/financeiro-lembretes');
+    // O cartão que um dia nascer sem tela embutida continua abrindo a tela inteira dele.
+    expect(destinoNaColuna({ id: 'novo-sem-tela', href: '/treinador/alunos' })).toBe('/treinador/alunos');
   });
 
   it('sem item, abre o primeiro que abre dentro (Meus dados); sem nenhum, nada', () => {
     expect(primeiroItemDentro(cartoesVisiveis(com([])))?.id).toBe('meus-dados');
-    expect(primeiroItemDentro(CARTOES_DE_CONFIGURACAO.filter((c) => !abreDentro(c)))).toBeNull();
+    expect(primeiroItemDentro([{ ...CARTOES_DE_CONFIGURACAO[0], id: 'novo-sem-tela' }])).toBeNull();
   });
 
   it('o caminho embutido vira a rota inteira; o resto não', () => {
@@ -292,7 +294,9 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
     expect(itemDoCaminho('/treinador/configuracoes/marca/x')).toBeNull();
     expect(rotaInteiraDoCaminho('/treinador/configuracoes/contato')).toBe('/treinador/marca');
     expect(rotaInteiraDoCaminho('/treinador/configuracoes/padroes-do-acompanhamento')).toBe('/treinador/marca');
-    expect(rotaInteiraDoCaminho('/treinador/configuracoes/auditoria')).toBeNull();
+    expect(rotaInteiraDoCaminho('/treinador/configuracoes/auditoria')).toBe('/treinador/auditoria');
+    expect(rotaInteiraDoCaminho('/treinador/configuracoes/financeiro-planos')).toBe('/treinador/financeiro');
+    expect(rotaInteiraDoCaminho('/treinador/configuracoes/xyz')).toBeNull();
     expect(rotaInteiraDoCaminho('/treinador/marca')).toBeNull();
     expect(ehItemEmbutido('toString')).toBe(false);
   });
@@ -306,7 +310,12 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
     expect(podeAcessarTela('/treinador/configuracoes/minha-conta', (c) => c === 'CONTA_LER')).toBe(true);
     expect(podeAcessarTela('/treinador/configuracoes/minha-conta', () => false)).toBe(false);
     expect(podeAcessarTela('/treinador/configuracoes/tags-dos-alunos', (c) => c === 'ALUNO_LER')).toBe(true);
-    expect(podeAcessarTela('/treinador/configuracoes/auditoria', () => true, true, true)).toBe(false);
+    // Os itens das telas do menu principal (28/11): a guarda da tela inteira, com as mesmas chaves.
+    expect(podeAcessarTela('/treinador/configuracoes/auditoria', (c) => c === 'AUDITORIA_LER')).toBe(podeAcessarTela('/treinador/auditoria', (c) => c === 'AUDITORIA_LER'));
+    expect(podeAcessarTela('/treinador/configuracoes/auditoria', () => false)).toBe(false);
+    expect(podeAcessarTela('/treinador/configuracoes/financeiro-planos', () => true, false, true)).toBe(false);
+    expect(podeAcessarTela('/treinador/configuracoes/financeiro-planos', () => true, true, true)).toBe(true);
+    expect(podeAcessarTela('/treinador/configuracoes/equipe-membros', () => false)).toBe(false);
     expect(podeAcessarTela('/treinador/configuracoes/xyz', () => true, true, true)).toBe(false);
   });
 
@@ -319,6 +328,11 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
     expect(nomeDaTela('/treinador/configuracoes/seguranca')).toBe('Segurança');
     expect(nomeDaTela('/treinador/configuracoes/minha-conta')).toBe('Assinatura e faturas');
     expect(nomeDaTela('/treinador/configuracoes')).toBe('Configurações');
+    // Item que abre só uma parte de uma tela do menu: o nome é o do item (o h1 à direita); a tela inteira, o dela.
+    expect(nomeDaTela('/treinador/configuracoes/equipe-perfis')).toBe('Perfis e permissões');
+    expect(nomeDaTela('/treinador/configuracoes/financeiro-lembretes')).toBe('Lembretes de cobrança');
+    expect(nomeDaTela('/treinador/configuracoes/auditoria')).toBe(nomeDaTela('/treinador/auditoria'));
+    expect(artigoDaTela('/treinador/configuracoes/auditoria')).toBe(artigoDaTela('/treinador/auditoria'));
   });
 
   it('o item "Aniversários dos alunos" saiu (a opção mora no bloco do Início)', () => {

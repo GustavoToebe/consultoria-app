@@ -72,8 +72,8 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo }: Props) {
       </Inerte>
       <Grade gap={espaco(2)} colunas={(l) => (l >= 520 ? 2 : 1)}>
         <MiniaturaDoPdf marca={marca}
-          depois={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : null} />
-        <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} />
+          acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
+        <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />
       </Grade>
     </View>
   );

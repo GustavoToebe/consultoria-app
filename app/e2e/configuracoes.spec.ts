@@ -7,7 +7,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
 /**
  * Configurações do treinador (`docs/planos/configuracoes-centralizadas.md`). A partir de 1024 px de janela: duas colunas,
  * `nav` "Configurações" à esquerda (busca e grupos, um item por linha) e o item aberto à direita, em
- * `/treinador/configuracoes/<id>`; os itens de telas do menu principal abrem a tela inteira deles. Abaixo de 1024: a lista
+ * `/treinador/configuracoes/<id>`, também os das telas do menu principal (28/11: Auditoria, Interessados, Importação e
+ * Ajuda inteiras; Equipe, Planejamento e Financeiro só com a parte do item, sem as abas). Abaixo de 1024: a lista
  * em linhas, que abre as rotas inteiras de sempre. Os itens esperados saem da regra pura da tela (`dominio/configuracoes`).
  * Só dados fictícios.
  */
@@ -217,14 +218,68 @@ test('1280: a coluna fica parada quando o item rola, e o item novo abre no topo'
   expect((await h1(page).boundingBox())!.y).toBeLessThanOrEqual(titulo0);
 });
 
-test('1280: item de tela do menu principal abre a tela inteira, fora das duas colunas', async ({ page }) => {
-  await abrir(page, 1280, ADMIN);
-  await item(page, 'Auditoria, abre a tela inteira').click();
-  await expect(page).toHaveURL(/\/treinador\/auditoria$/);
+test('1280: item de tela do menu principal abre ao lado, dentro das duas colunas, e o voltar volta ao item anterior', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, ADMIN);
+  await expect(h1(page)).toHaveText('Meus dados');
+  await item(page, 'Auditoria').click();
+  await expect(page).toHaveURL(/\/treinador\/configuracoes\/auditoria$/);
   await expect(h1(page)).toHaveText('Auditoria');
-  await expect(nav(page)).toHaveCount(0);
-  await page.goBack();
+  await expect(h1(page)).toHaveCount(1);
   await expect(nav(page)).toBeVisible();
+  await expect(item(page, 'Auditoria')).toHaveAttribute('aria-current', 'page');
+  await semRolagemLateral(page);
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Meus dados');
+  await expect(nav(page)).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+/** Itens que abrem só uma parte de uma tela do menu (Equipe, Planejamento, Financeiro): o título é o do item, sem as abas. */
+const PARTES: [titulo: string, id: string][] = [
+  ['Membros e convites', 'equipe-membros'], ['Perfis e permissões', 'equipe-perfis'],
+  ['Questionários de atualização', 'questionarios'], ['Anamneses', 'anamneses'], ['Perguntas da inscrição', 'perguntas-inscricao'], ['Metodologias', 'metodologias'],
+  ['Planos comerciais', 'financeiro-planos'], ['Lembretes de cobrança', 'financeiro-lembretes'], ['Recebimento online', 'financeiro-recebimento'],
+];
+/** Abas das telas inteiras de onde as partes saem: nenhuma pode aparecer dentro de Configurações. */
+const ABAS_DAS_TELAS_INTEIRAS = ['Membros', 'Perfis', 'Treino', 'Dieta', 'Atualização', 'Visão geral', 'Cobranças', 'Lançamentos'];
+
+test('1280: os itens de Equipe, Planejamento e Financeiro abrem ao lado só a parte deles, com o título do item e sem as abas da tela inteira', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'QUESTIONARIO_LER'] });
+  for (const [titulo, id] of PARTES) {
+    await item(page, titulo).click();
+    await expect(page, id).toHaveURL(new RegExp(`/treinador/configuracoes/${id}$`));
+    await expect(h1(page), id).toHaveText(titulo);
+    await expect(h1(page), id).toHaveCount(1);
+    await expect(item(page, titulo), id).toHaveAttribute('aria-current', 'page');
+    for (const aba of ABAS_DAS_TELAS_INTEIRAS) await expect(page.getByRole('tab', { name: aba, exact: true }), `${id}: aba ${aba}`).toHaveCount(0);
+    await semRolagemLateral(page);
+  }
+  await expect(nav(page)).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1280: Interessados, Importação, Planilha completa, Dicionário e Ajuda abrem ao lado, a tela como ela é', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'INSCRICAO_LER', 'ALUNO_ALTERAR'] });
+  const INTEIRAS: [item: string, id: string, h1: string][] = [
+    ['Link de inscrição e respostas prontas', 'interessados', 'Interessados'], ['Importação', 'importacao', 'Importação'],
+    ['Importar planilha completa', 'planilha-completa', 'Planilha completa'], ['Dicionário da importação', 'dicionario-da-importacao', 'Dicionário da importação'],
+    ['Ajuda', 'ajuda', 'Ajuda'],
+  ];
+  for (const [titulo, id, cabecalho] of INTEIRAS) {
+    await item(page, titulo).click();
+    await expect(page, id).toHaveURL(new RegExp(`/treinador/configuracoes/${id}$`));
+    await expect(h1(page), id).toHaveText(cabecalho);
+    await expect(h1(page), id).toHaveCount(1);
+    await expect(nav(page), id).toBeVisible();
+    await semRolagemLateral(page);
+  }
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('390: o endereço de um item de tela do menu vai para a tela inteira dele, na aba do item', async ({ page }) => {
+  await abrir(page, 390, ADMIN, '/treinador/configuracoes/equipe-perfis');
+  await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
+  await expect(h1(page)).toHaveText('Equipe');
 });
 
 test('1280, busca: filtra por título e descrição sem acento, esconde grupo vazio, não mexe no endereço nem no item aberto; Esc limpa', async ({ page }) => {
@@ -233,7 +288,7 @@ test('1280, busca: filtra por título e descrição sem acento, esconde grupo va
   await busca(page).fill('HISTORICO');
   await expect(nav(page).getByText('1 configuração encontrada')).toBeVisible();
   await expect.poll(() => gruposDaColuna(page)).toEqual(['Equipe']);
-  await expect(item(page, 'Auditoria, abre a tela inteira')).toBeVisible();
+  await expect(item(page, 'Auditoria')).toBeVisible();
   // O item aberto some da lista, mas continua aberto à direita.
   await expect(item(page, 'Segurança')).toHaveCount(0);
   await expect(h1(page)).toHaveText('Segurança');

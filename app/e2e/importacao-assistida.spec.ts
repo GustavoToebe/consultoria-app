@@ -458,7 +458,7 @@ test.describe('1920 px', () => {
 
     // Termos: tabela com cabeçalho; sem linha para o termo em branco.
     const tabela = page.getByRole('table', { name: 'Termos para conferir' });
-    for (const t of ['Tipo', 'Termo', 'Trecho', 'Ocorrências']) await expect(tabela.getByRole('columnheader', { name: t })).toBeVisible();
+    for (const t of ['Termo', 'Trecho', 'Ocorrências', 'Sugestão']) await expect(tabela.getByRole('columnheader', { name: t })).toBeVisible();
     await expect(tabela.getByRole('row')).toHaveCount(3);
     await expect(page.getByText('“”')).toHaveCount(0);
 
@@ -466,8 +466,8 @@ test.describe('1920 px', () => {
     await expect(gravar(page)).toHaveCount(1);
     await expect(coluna.getByRole('button', { name: /^Gravar selecionados/ })).toBeVisible();
     await expect(coluna.getByText('Vai criar 1 aluno novo.')).toBeVisible();
-    // 2.4: a coluna do arquivo de cada termo.
-    await expect(tabela.getByRole('columnheader', { name: 'Arquivo' })).toBeVisible();
+    // A coluna do arquivo só existe com termos de mais de um arquivo (28/11): com um só, o nome já está na lista acima.
+    await expect(tabela.getByRole('columnheader', { name: 'Arquivo' })).toHaveCount(0);
     await capturar(page, 'importacao-1920-revisando');
     await page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' }).click();
     await expect(page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' })).toBeChecked();

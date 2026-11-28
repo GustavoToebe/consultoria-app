@@ -46,6 +46,7 @@ import {
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
   melhorSugestao,
+  termosDeVariosArquivos,
   motivosAntesDeEnviar,
   mudancasDoCadastro,
   resumoDaGravacao,
@@ -651,5 +652,15 @@ describe('revisão de 28/11', () => {
     expect(textoDoErroDaImportacao(new ErroApi(409, 'GRUPO_JA_IMPORTADO', 'x'))).not.toMatch(/grupo/i);
     expect(rotuloDoTipoDoApelido('EXERCICIO_NAO_RECONHECIDO')).toBe('Exercício');
     expect(rotuloDoTipoDoApelido('ALIMENTO')).toBe('Alimento');
+  });
+});
+
+describe('coluna Arquivo dos termos', () => {
+  it('só com termos de mais de um arquivo; um arquivo só, ou nenhum informado, não mostra', () => {
+    expect(termosDeVariosArquivos([])).toBe(false);
+    expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: ' a.pdf ' }])).toBe(false);
+    expect(termosDeVariosArquivos([{ arquivoOrigem: '  ' }, { arquivoOrigem: '' }])).toBe(false);
+    expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: 'b.pdf' }])).toBe(true);
+    expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: '' }])).toBe(true);
   });
 });
