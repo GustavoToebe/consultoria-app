@@ -1,4 +1,4 @@
-import { Eye, PanelRightClose } from 'lucide-react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,9 +10,9 @@ import { Texto } from '../../ui/Texto';
 const web = Platform.OS === 'web';
 
 /**
- * Os dois botões da prévia do aluno na série aberta (28/11): com a prévia aberta, o ícone "Minimizar prévia" (recolher
- * painel, com a dica `title` do mouse) no cabeçalho dela; minimizada, o secundário pequeno "Prévia" com o olho no canto do
- * corpo. Os dois são um disclosure (APG): `aria-expanded` diz se a prévia está à vista e `aria-controls` aponta para ela.
+ * Os dois botões da prévia do aluno na série aberta (28/11): com a prévia aberta, o ícone "Minimizar prévia" (o olho
+ * riscado, par do olho do "Prévia"; com a dica `title` do mouse) no cabeçalho dela; minimizada, o secundário pequeno
+ * "Prévia" com o olho no canto do corpo. Os dois são um disclosure (APG): `aria-expanded` diz se a prévia está à vista e `aria-controls` aponta para ela.
  * Peça própria porque `Botao` e `IconeBotao` (de `ui/`) não repassam `aria-expanded`/`aria-controls` nem o `ref` do foco.
  * Desenho de 32 px no alvo de 44 (como o `IconeBotao compacto` e o `Botao tamanho="pequeno"`). `focar`: quem usa pede o
  * foco depois do clique no outro botão (WCAG 2.4.3: o botão clicado some); `aoFocar` avisa que já foi.
@@ -48,7 +48,7 @@ export function BotaoDaPreviaDaSerie({ aberta, controla, focar, aoFocar, aoTocar
         if (aberta) {
           return (
             <View style={[estilos.icone, { backgroundColor: passando ? cores.sobreNaFaixa : 'transparent' }]}>
-              <PanelRightClose size={18} color={passando ? cores.texto : cores.textoSuave} strokeWidth={2} />
+              <EyeOff size={18} color={passando ? cores.texto : cores.textoSuave} strokeWidth={2} />
             </View>
           );
         }
