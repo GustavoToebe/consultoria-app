@@ -26,7 +26,8 @@ em Assinatura e faturas, o link "Personalizar documentos" solto na Marca e a fai
 - [x] 3. Marca: ação na linha do título da miniatura (`treinador/marca/MiniaturasDaMarca`, `PreviaDaMarca`).
 - [x] 4. Auditoria: faixa do dia (`dominio/resumoDeAuditoria.detalheDoDia`, `treinador/auditoria/ListaDeEventos`).
 - [x] 5. Testes: `configuracoes.test.ts`, `resumoDeAuditoria.test.ts`, `e2e/configuracoes.spec.ts`; typecheck, lint, jest e a e2e completa (lote de várias áreas e rotas).
-- [ ] 6. Push na `main` (só com o pedido do Gustavo).
+- [x] 6. Importação assistida, "Termos para conferir" (capturas do Gustavo, 28/11 à noite): ações numa linha (antes três botões empilhados, com o "Usar <nome>" quebrando), sugestão em coluna própria, tipo embaixo do termo e coluna Arquivo só com mais de um arquivo (`treinador/importacao/TermosParaConferir`, `dominio/importacaoAssistida.termosDeVariosArquivos`).
+- [ ] 7. Push na `main` (só com o pedido do Gustavo).
 
 ## Fora do escopo
 - Redesenho maior da Auditoria (painel do detalhe vazio à direita, colunas): o PDF só marcou as faixas do dia.

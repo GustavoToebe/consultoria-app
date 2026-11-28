@@ -841,6 +841,14 @@ export function melhorSugestao(d: Pick<DuvidaImportacao, 'sugestoes'>): DuvidaIm
   return ordenadas[0] ?? null;
 }
 
+/**
+ * A coluna "Arquivo" dos termos só aparece quando os termos vêm de mais de um arquivo (28/11): com um só, ela repetia em
+ * toda linha o nome que já está em "Arquivos da importação", logo acima. Sem origem conta como um arquivo ("—").
+ */
+export function termosDeVariosArquivos(duvidas: readonly Pick<DuvidaImportacao, 'arquivoOrigem'>[]): boolean {
+  return new Set(duvidas.map((d) => d.arquivoOrigem?.trim() || '')).size > 1;
+}
+
 export const AVISO_TERMO_NAO_CONFERIDO = 'Termo não conferido entra com o nome do documento, sem vínculo com a biblioteca.';
 
 /**
