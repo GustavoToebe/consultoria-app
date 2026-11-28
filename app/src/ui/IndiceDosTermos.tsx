@@ -16,9 +16,10 @@ const TECLAS_DE_ROLAR = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', '
  * Seção ativa (web), lida na rolagem da página (o primeiro ancestral rolável do primeiro h3) a cada quadro, pela regra pura
  * `secaoAtiva` (no topo, o primeiro; no meio, o último título que passou de 30% da altura da janela; no fim, o último). O toque no índice marca o
  * item na hora e vale até a próxima rolagem manual (roda do mouse, toque arrastado, tecla de rolar ou a barra de rolagem): a
- * rolagem que o próprio toque provoca não tira a marca. Fora da web, fica no item tocado.
+ * rolagem que o próprio toque provoca não tira a marca. Fora da web, fica no item tocado. `ids` são os ids no DOM dos
+ * títulos; lista vazia desliga. Usado também pelo "Nesta página" da Ajuda (`ajuda/useTopicoVisivel`).
  */
-function useSecaoVisivel(ids: readonly string[]) {
+export function useSecaoVisivel(ids: readonly string[]) {
   const [atual, setAtual] = useState(0);
   const clicado = useRef<number | null>(null);
   const chave = ids.join('|');

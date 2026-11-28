@@ -63,9 +63,12 @@ class ContatoDosTermosTest {
     @Test
     void notaInternaSaiDoTextoEFicaSoNaListaDaEquipeSemMexerNoTextoEmVolta() {
         String aviso = Termos.documentos("X").get(1).texto();
-        assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência")
+        assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência", "base legal e transferência")
+                .contains("não é enviado.\n\n## 6.")
                 .contains("feita com as\nmedidas de segurança descritas abaixo.\n\n## 7.");
-        assertThat(Termos.notasInternas()).containsExactly(new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade",
-                "base legal da transferência internacional"));
+        // Na ordem do texto: §5 (provedor de IA da importação assistida) e depois §6 (servidor no Canadá).
+        assertThat(Termos.notasInternas()).containsExactly(
+                new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade", "base legal e transferência internacional para o provedor de IA"),
+                new Termos.NotaInterna("AVISO_PRIVACIDADE", "Aviso de privacidade", "base legal da transferência internacional"));
     }
 }

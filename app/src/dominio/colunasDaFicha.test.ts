@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -161,14 +161,22 @@ describe('colunasDaFicha', () => {
     expect(pilhasDaAba('acompanhamento', acompanhamento, 2024, 24)).toEqual({
       esquerda: ['frequencia', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio'], direita: ['agua', 'evolucaoDasRespostas'],
     });
-    expect(pilhasDaAba('evolucao', ['peso', 'progresso', 'avaliacaoFisica', 'fotos'], 2272, 24)).toEqual({
-      esquerda: ['peso', 'progresso', 'fotos'], direita: ['avaliacaoFisica'],
-    });
+    // A Evolução não tem pilhas fixas: equilibra pela altura medida (`evolucaoEmDuasPilhas`).
+    expect(pilhasDaAba('evolucao', ['peso', 'avaliacaoFisica', 'progresso', 'fotos'], 2272, 24)).toBeNull();
+  });
+
+  it('Evolução em duas pilhas com a mesma régua (1000 px em cada) e pelo menos dois blocos', () => {
+    const todos: BlocoDaFicha[] = ['peso', 'avaliacaoFisica', 'progresso', 'fotos'];
+    expect(evolucaoEmDuasPilhas(todos, 1632, 24)).toBe(false);
+    expect(evolucaoEmDuasPilhas(todos, 2023, 24)).toBe(false);
+    expect(evolucaoEmDuasPilhas(todos, 2024, 24)).toBe(true);
+    expect(evolucaoEmDuasPilhas(['peso', 'avaliacaoFisica'], 3000, 24)).toBe(true);
+    // Sem ALUNO_SENSIVEL_LER: Evolução só com o progresso, uma coluna.
+    expect(evolucaoEmDuasPilhas(['progresso'], 3000, 24)).toBe(false);
+    expect(evolucaoEmDuasPilhas([], 3000, 24)).toBe(false);
   });
 
   it('pilhas: sem um dos lados, uma coluna; Planos e Ficha não têm pilhas', () => {
-    // Sem ALUNO_SENSIVEL_LER: Evolução só com o progresso.
-    expect(pilhasDaAba('evolucao', ['progresso'], 3000, 24)).toBeNull();
     // Sem água nem respostas (sem dado sensível): a direita ficaria vazia.
     expect(pilhasDaAba('acompanhamento', ['frequencia', 'trocasDeExercicio'], 3000, 24)).toBeNull();
     expect(pilhasDaAba('planos', ['pastas'], 3000, 24)).toBeNull();

@@ -1,15 +1,17 @@
 import { colunasDasAcoes, colunasDosAssuntos, comColunaDasPerguntas, larguraDasPerguntas } from './colunasDaAjuda';
 
 describe('comColunaDasPerguntas', () => {
-  it('área (útil + recuo dos dois lados) a partir de 1900', () => {
+  it('área (útil + recuo dos dois lados) a partir de 1760', () => {
     // 2560 de janela, menu aberto (240) e 15 de barra de rolagem: área 2305, útil 2249 com o recuo de 28.
     expect(comColunaDasPerguntas(2249, 28)).toBe(true);
     // 1920 de janela com o menu aberto: área ~1665, útil ~1609.
     expect(comColunaDasPerguntas(1609, 28)).toBe(false);
-    expect(comColunaDasPerguntas(1844, 28)).toBe(true);
-    expect(comColunaDasPerguntas(1843, 28)).toBe(false);
-    // Limitada: a útil para em 1800 (mesmo com o recuo de 48 da ultralarga).
-    expect(comColunaDasPerguntas(1800, 48)).toBe(false);
+    // Limites: área 1760 tem, 1759 não.
+    expect(comColunaDasPerguntas(1704, 28)).toBe(true);
+    expect(comColunaDasPerguntas(1703, 28)).toBe(false);
+    // Limitada: a útil para em 1800 e a coluna entra (com o recuo da larga ou o de 48 da ultralarga).
+    expect(comColunaDasPerguntas(1800, 28)).toBe(true);
+    expect(comColunaDasPerguntas(1800, 48)).toBe(true);
     // Antes da primeira medida, nunca.
     expect(comColunaDasPerguntas(0, 28)).toBe(false);
   });

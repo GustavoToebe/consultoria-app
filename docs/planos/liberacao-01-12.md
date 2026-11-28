@@ -1,6 +1,6 @@
 # Liberação para o cliente de 01/12
 
-Situação (28/11): levas 1, 2, 3 e 4 em produção na `main` (leva 1: c9d16c8e; leva 2: `e60bab1a`, run 46125418439; leva 3: `4c1bd3df`, run 46144549956; leva 4: `fba417c0`, run 46154698609; todos com `publicar` verde). Chaves da leva 2 ligadas por padrão (D7 a D9, seção (b)) e V117 de preenchimento já publicadas. Falta o P5 (chaves na VPS, do Gustavo). O lote "Telas largas + cores das tags" (V119) está implementado na branch `telas-largas`, sem commit até o push · Onde: `main` · Atualizado: 28/11/2026
+Situação (28/11): levas 1, 2, 3 e 4 em produção na `main` (leva 1: c9d16c8e; leva 2: `e60bab1a`, run 46125418439; leva 3: `4c1bd3df`, run 46144549956; leva 4: `fba417c0`, run 46154698609; todos com `publicar` verde). Chaves da leva 2 ligadas por padrão (D7 a D9, seção (b)) e V117 de preenchimento já publicadas, **e já valendo em produção**: o `consultoria.env` não fixa várias delas, então o padrão `true` chegou com a leva 2 (correção de 28/11 à noite; estado real lido na VPS no bloco "Estado real" da seção (b)). Falta o resto do P5 (decisões e segredos que faltam, do Gustavo). O lote "Telas largas + cores das tags" (V119) está em produção (`e520736e`, run 46174541030, `publicar` verde) · Onde: `main` · Atualizado: 28/11/2026
 
 ## Objetivo
 Um cliente real usa o app completo a partir de 01/12. Tudo o que foi feito nesta sessão vai para produção com as
@@ -19,13 +19,15 @@ funcionalidades habilitadas. Meta: em produção até 29/11, com folga para o Gu
 | D8 | Cadastro aberto **com o Turnstile ligado**: o padrão de `TREINOS_CADASTRO_ABERTO` volta a `false` (yml, compose e `.env.example`), para uma variável esquecida não abrir o cadastro sem proteção; `TREINOS_CADASTRO_ABERTO=true` só vai ao `consultoria.env` depois de o Turnstile estar ligado e testado (P5, passo 7) | aberto, só depois do Turnstile; padrão `false` | Gustavo (29/11) |
 | D9 | "Pagar" no celular e IA da importação ficam ligados, cientes dos riscos (revisão das lojas; texto do arquivo com dados pessoais ao provedor). Ao submeter o app à App Store, o "Pagar" fica **desligado no iOS** (`TREINOS_PAGAMENTOS_PAGAR_NO_IOS=false` no ambiente que a revisão da Apple acessa) e só volta a `true` com a resposta da Apple | ligados; iOS desligado na revisão | Gustavo (29/11) |
 | D10 | Ninguém perde função ao ligar o plano aplicado: a V117 dá MOBILIDADE, PDF e EQUIPE a toda linha existente de `direitos_locais` (só acrescenta; consultoria sem linha continua sem linha) | migration de preenchimento | Gustavo (29/11) |
+| D11 | Aviso de privacidade (§5) corrigido: a importação assistida envia à Anthropic o texto lido do arquivo e, quando escaneado ou imagem, o arquivo inteiro, só para ler o conteúdo e não para propaganda. `Termos.VERSAO` **não** sobe agora (não pedir novo aceite antes de 01/12); a versão sobe junto com a revisão do advogado | texto corrigido, versão congelada | Gustavo (28/11) |
+| D12 | Limite do plano abaixo do uso: nunca desativa aluno; só bloqueia o que é novo (cadastro, reativação, importação, convite de equipe), com aviso (409 `LIMITE_DO_PLANO` e "Acima do limite" na Minha conta). O `alunos_ativos = 1` do plano PAGO no seed da Central parece erro de seed: **valor não alterado** (decisão de negócio do Gustavo e do sócio); ninguém move o Saraiva de plano até isso estar resolvido | só bloquear novos; seed intocado | Gustavo (28/11) |
 
 ## Inventário
 
 ### (a) Migrations V102 em diante
 Produção: V102 a V110 (deploy verde `fb57efa9` em 27/11 15:48 UTC, informado no pedido; não conferido aqui).
 `origin/main` (leva 1, c9d16c8e): V111 a V114 (renumeradas no merge, 27/11).
-Leva 2 (em produção desde 28/11, `e60bab1a`): V115 (Java, sem arquivo SQL: origem da receita, `receita.origem`), V116 (SQL, texto de "Outro" na inscrição) e V117 (SQL, funcionalidades das consultorias existentes). Leva 4 (em produção desde 28/11, `fba417c0`): V118 (JPG e PNG na importação assistida; era a V117 provisória, renumerada no merge). Lote telas largas (sem commit até o push): V119 (paleta de 10 cores das tags). Próximo número livre: V120.
+Leva 2 (em produção desde 28/11, `e60bab1a`): V115 (Java, sem arquivo SQL: origem da receita, `receita.origem`), V116 (SQL, texto de "Outro" na inscrição) e V117 (SQL, funcionalidades das consultorias existentes). Leva 4 (em produção desde 28/11, `fba417c0`): V118 (JPG e PNG na importação assistida; era a V117 provisória, renumerada no merge). Lote telas largas (em produção desde 28/11, `e520736e`): V119 (paleta de 10 cores das tags). Próximo número livre: V120.
 
 | Versão | Estado | O que faz |
 | --- | --- | --- |
@@ -46,7 +48,7 @@ Leva 2 (em produção desde 28/11, `e60bab1a`): V115 (Java, sem arquivo SQL: ori
 | V116 | produção (leva 2) | `inscricao.plano_outro_texto` (varchar 120, nula): texto próprio do "Outro" do plano; testada em `PlanoOutroNaInscricaoIntegrationTest` |
 | V117 | produção (leva 2) | Preenchimento (D10): toda linha de `direitos_locais` ganha MOBILIDADE, PDF e EQUIPE que faltarem (caixa ignorada, como o `PlanoDaConsultoria`); não remove nada, não cria linha, não muda limites, versão nem `confirmado_em`; idempotente; testada em `ConsultoriasExistentesGanhamFuncionalidadesIntegrationTest` |
 
-Contagens de migrations (`FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`): 116 com a V117 (leva 2), 117 com a V118 (leva 4) e 118 com a V119 (lote telas largas, sem commit até o push).
+Contagens de migrations (`FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`): 116 com a V117 (leva 2), 117 com a V118 (leva 4) e 118 com a V119 (lote telas largas, em produção desde 28/11, `e520736e`).
 
 ### (b) Chaves `TREINOS_*` (`api/src/main/resources/application.yml`, `docker-compose.yml`, `.env.example`)
 Atualizado em 28/11 (D7), sobre a `leva-2` (HEAD d57b1ca5 + mudanças locais sem commit). Fonte: leitura do `application.yml`, dos
@@ -57,7 +59,16 @@ Teste que trava os padrões e prova a subida sem nenhum segredo: `ChavesPadraoDa
 
 **Em produção vale o `/opt/ecossistema/consultoria.env`.** O padrão do yml só vale com a variável **ausente**: uma linha
 `TREINOS_X=false` desliga, e uma linha **vazia** (`TREINOS_X=`, como no `.env.example` da Central) também não pega o padrão.
-Por isso o P5 grava `=true` explícito em cada chave ligada.
+Por isso o P5 grava `=true` explícito em cada chave ligada (só para ficar visível: com a linha ausente o padrão já vale `true`).
+
+**Estado real em produção (lido em 28/11, ~18:57 UTC, somente leitura, API `e520736efb33` no ar desde 18:36 UTC; `consultoria.env` alterado pela última vez em 27/11 12:43; só nomes e `true`/`false`, nenhum valor de segredo).** Corrige a leitura anterior de que "chave ligada por padrão liga no próximo deploy": a leva 2 (`e60bab1a`) já está em produção, com mais três deploys depois, e o compose (`central-api-back/deploy/apps/consultoria/docker-compose.yml`, conferido na VPS) só tem `env_file`, sem nenhuma `TREINOS_*` em `environment:`.
+- Fixadas `true` no env: `PAGAMENTOS`, `CONTRATOS`, `RETORNO`, `UNIDADE_CARGA`, `MIGRACAO_ASSISTIDA`, `VITRINE`, `PAGAMENTOS_PAGAR_NO_ANDROID`, `IA_ENVIAR_DADOS_AO_PROVEDOR` e também `EMAIL`, `FOTOS`, `TURNSTILE`, `PAGAMENTOS_INFINITEPAY` e `INTEGRACAO_ATIVA`. As variáveis de segredo dessas cinco existem (conferido só pelo nome) e a API subiu saudável, o que a validação de subida já exige; valor e validade não conferidos.
+- Ausentes (valem o padrão do yml, `true`): `CICLO`, `PUSH`, `LOJA`, `MARKETPLACE`, `REGRAS_ATENCAO`, `CEP`, `PLANO_APLICAR`, `PAGAMENTOS_PAGAR_NO_IOS`, `IA_ENVIAR_ARQUIVO_AO_PROVEDOR`. Ausentes e `false` por padrão: `CADASTRO_ABERTO`, `CARDIO_INTERVALADO_HABILITADO`, `INTEGRACAO_BLOQUEIO_ATIVO`, `WHATSAPP`, `PAGAMENTOS_KIWIFY`, `PAGAMENTOS_ASAAS`.
+- IA: `TREINOS_IA_PROVEDOR=claude` e `TREINOS_IA_CLAUDE_API_KEY` preenchida (a do Gemini, não). Com o envio de dados `true` e o envio do arquivo valendo `true`, a leitura com IA e o envio do PDF sem texto e das imagens ao Claude **já estão ligados em produção**.
+- `direitos_locais`: 1 linha (a do Saraiva), plano GRATUITO, `ATIVA`, acesso liberado, `EQUIPE`/`MOBILIDADE`/`PDF`, `limites` vazio (= sem limite), versão 1, confirmada pela sincronização da Central às 18:37 UTC. Alunos ativos 149, treinadores ativos 3, convites válidos 0. Nenhuma consultoria no limite; nenhuma linha sem as três funcionalidades. O plano PAGO do catálogo da Central (`V1__configuracao_comercial.sql`) limita `alunos_ativos` a 1 mais os adicionais: se o Saraiva for movido para ele, os 149 estouram na próxima sincronização.
+- Cópias do env na VPS: existe `consultoria.env.bak-20261109`; a regra da Central manda apagar com `shred -u` assim que a mudança é confirmada.
+
+A tabela abaixo descreve o **padrão do yml**; onde o estado real é outro, está no bloco acima.
 
 | Chave | Estado em produção (padrão do yml) | O que falta (se faltar) |
 | --- | --- | --- |
@@ -74,8 +85,8 @@ Por isso o P5 grava `=true` explícito em cada chave ligada.
 | `TREINOS_CADASTRO_ABERTO` | **desligada no padrão (D8)**: liga pelo `consultoria.env` (`TREINOS_CADASTRO_ABERTO=true`) só depois do Turnstile ligado e testado | `TREINOS_TURNSTILE_SITE_KEY`, `TREINOS_TURNSTILE_SEGREDO`, CSP liberando `challenges.cloudflare.com`, `TREINOS_TURNSTILE_HABILITADO=true`; só então `TREINOS_CADASTRO_ABERTO=true`. Atenção: aberto, qualquer pessoa cria consultoria, descobre se um e-mail já tem conta e pode ocupar o e-mail de quem vai contratar pela Central |
 | `TREINOS_PLANO_APLICAR` | **ligada (nova)** | a V117 dá MOBILIDADE, PDF e EQUIPE a toda linha existente (D10); os limites (`alunos_ativos`, `membros_equipe`) passam a barrar o que é novo. Atenção: uma sincronização da Central com versão maior regrava a lista; o produto na Central precisa trazer as três |
 | `TREINOS_PAGAMENTOS_PAGAR_NO_IOS` / `_ANDROID` | **ligadas, cientes (D9)** | o "Pagar" aparece no app do celular (cobrança do aluno e Assinatura do treinador). Ao submeter à App Store: `TREINOS_PAGAMENTOS_PAGAR_NO_IOS=false` no ambiente que a revisão acessa, e `true` de novo só com a resposta da Apple |
-| `TREINOS_IA_ENVIAR_DADOS_AO_PROVEDOR` | **ligada, ciente (D9)** | sem efeito enquanto `TREINOS_IA_PROVEDOR=regras` (padrão). Para a IA funcionar: `TREINOS_IA_PROVEDOR=gemini` + `TREINOS_IA_GEMINI_API_KEY`, ou `=claude` + `TREINOS_IA_CLAUDE_API_KEY`. Atenção: ligada, o texto extraído do arquivo (nome, peso, dieta, CPF, e-mail, telefone e CEP) vai ao provedor |
-| `TREINOS_IA_ENVIAR_ARQUIVO_AO_PROVEDOR` | leva 4 (outra branch) | não existe na `leva-2` |
+| `TREINOS_IA_ENVIAR_DADOS_AO_PROVEDOR` | **ligada, ciente (D9)** | sem efeito enquanto `TREINOS_IA_PROVEDOR=regras` (padrão do yml; **em produção o env já tem `claude` e a chave, então tem efeito**). Para a IA funcionar: `TREINOS_IA_PROVEDOR=gemini` + `TREINOS_IA_GEMINI_API_KEY`, ou `=claude` + `TREINOS_IA_CLAUDE_API_KEY`. Atenção: ligada, o texto extraído do arquivo (nome, peso, dieta, CPF, e-mail, telefone e CEP) vai ao provedor |
+| `TREINOS_IA_ENVIAR_ARQUIVO_AO_PROVEDOR` | **ligada (leva 4, em produção)** | só vale com `ENVIAR_DADOS_AO_PROVEDOR=true`, `PROVEDOR=claude` e a chave do Claude (`ConfiguracaoIaImportacao.arquivoVaiAoProvedor`): PDF com página sem texto e prints JPG/PNG vão inteiros ao Claude (até 5 MB). Em produção as três condições já são verdadeiras |
 | `TREINOS_EMAIL_HABILITADO` | desligada | `TREINOS_EMAIL_PROVEDOR=resend`, `TREINOS_EMAIL_REMETENTE` (`Nome <endereço>` de domínio verificado no Resend), `TREINOS_EMAIL_RESEND_API_KEY` (chave "Sending access" do domínio); depois `=true`. Não liga por padrão: com o provedor `log` a API sobe, mas "esqueci a senha" e convites não chegam e a tela diria que enviou |
 | `TREINOS_TURNSTILE_HABILITADO` | desligada (ligada sem segredo, a API não sobe) | `TREINOS_TURNSTILE_SITE_KEY`, `TREINOS_TURNSTILE_SEGREDO` (opcional `TREINOS_TURNSTILE_HOSTNAME`) e a CSP do site liberando `challenges.cloudflare.com`; depois `=true` |
 | `TREINOS_WHATSAPP_HABILITADO` | desligada (não sobe sem segredo) | `TREINOS_WHATSAPP_CHAVES`, `TREINOS_WHATSAPP_CHAVE_ATIVA`, `TREINOS_WHATSAPP_META_APP_SECRET`, `TREINOS_WHATSAPP_META_VERIFY_TOKEN` (e o app da Meta com o webhook); depois `=true` |
@@ -128,61 +139,52 @@ Falta, do lado da consultoria (Overtraining Pay): `TREINOS_PAGAMENTOS_ASAAS_API_
 - [x] P4b. Leva 2 (`leva-2`, 6 commits): verificação em série (`npm run typecheck`, `lint`, `jest`, `mvn verify` e os e2e das áreas tocadas), CI verde, push — commit/run: `e60bab1a`, run 46125418439 (`publicar` verde).
 - [x] P4c. Leva 3 (telas e correções de 27 a 29/11, correções da e2e completa e textos novos de Ajuda), push na `main` — commit/run: `4c1bd3df`, run 46144549956 (`publicar` verde).
 - [x] P4d. Leva 4 (importação assistida com PDF e imagem, trava de "Gravar" e origem do nome; V118), push na `main` — commit/run: `fba417c0` (inclui `f18ff1d7`, `bf0ff3ec` e `3cfdddb6`), run 46154698609 (`publicar` verde).
-- [ ] P4e. Lote "Telas largas + cores das tags" (V119; [telas-largas-e-cores-das-tags.md](telas-largas-e-cores-das-tags.md)): e2e completa e `mvn verify`, depois o push — commit/run: —
-- [ ] P5. Chaves na VPS (procedimento abaixo, executado pelo Gustavo; sem valor de segredo no repo) — commit/run: —
+- [x] P4e. Lote "Telas largas + cores das tags" (V119; [telas-largas-e-cores-das-tags.md](telas-largas-e-cores-das-tags.md)): e2e completa e `mvn verify`, depois o push — commit/run: `e520736e`, run 46174541030 (`publicar` verde; imagem `e520736efb33` em produção)
+- [ ] P5. Chaves na VPS (procedimento abaixo, executado pelo Gustavo; sem valor de segredo no repo). Parte já estava feita antes: e-mail, MFA, Turnstile, fotos, pagamentos, InfinitePay, integração com a Central e IA já estão no env (28/11, só leitura); falta ver/decidir (passos 1 a 4), WhatsApp, Kiwify, Asaas, cadastro aberto e a decisão da IA — commit/run: —
 - [x] P6. LGPD mínima: apagar os fatos das regras de atenção ao anonimizar ou excluir aluno (código da leva 1, publicado em c9d16c8e); a exportação e o resto ficam com prazo 15/12 no README dos planos — commit/run: c9d16c8e.
 
 ### P5: procedimento para o Gustavo na VPS (não executado pela sessão)
-Só instruções; nenhum valor de segredo aqui. O compose de produção só usa `env_file`: **assim que a `leva-2` for publicada, toda
-chave ligada por padrão que não estiver no `consultoria.env` liga sozinha** (o cadastro aberto não: o padrão dele é `false`). Por isso os
-passos 1 a 3 vêm ANTES do deploy.
+Só instruções; nenhum valor de segredo aqui. **Correção de 28/11 (noite):** a versão anterior dizia que, "assim que a `leva-2` for publicada, toda chave ligada por padrão que não estiver no `consultoria.env` liga sozinha" e que os passos de chave vinham "antes do deploy". A leva 2 (`e60bab1a`) já está em produção, com mais três deploys, e a VPS não foi tocada: o que não está fixado no env **já vale `true`** (estado real no bloco da seção (b)). Os passos 1 e 2 só olham; o 4 só fixa e decide. A ordem abaixo é a do `RELATORIO.md` de 28/11, seção 4. Cada passo diz como saber que deu certo e o que fazer se não deu.
 
-**Antes do deploy da `leva-2`**
-1. Cópia de segurança: `cp -p /opt/ecossistema/consultoria.env /opt/ecossistema/consultoria.env.antes-2911`.
-2. Ver só as linhas das chaves de funcionalidade (valores `true`/`false`, sem segredo):
-   `grep -nE '^TREINOS_[A-Z_]*(HABILITAD[OA]|ABERTO|APLICAR|INTEGRACAO_ATIVA|BLOQUEIO_ATIVO|PAGAR_NO_IOS|PAGAR_NO_ANDROID|ENVIAR_DADOS_AO_PROVEDOR)=' /opt/ecossistema/consultoria.env`
-3. Gravar as chaves (troca a linha se existir, acrescenta se faltar; linha vazia não pega o padrão). A primeira linha garante a
-   quebra de linha no fim do arquivo, para o `echo` não colar na última linha:
+1. **Ver o que está ligado agora** (só leitura; mostra só `true`/`false`, e `<omitido>` para qualquer outro valor):
+   ```
+   grep -nE '^TREINOS_[A-Z_]*(HABILITAD[OA]|ABERTO|APLICAR|INTEGRACAO_ATIVA|BLOQUEIO_ATIVO|PAGAR_NO_IOS|PAGAR_NO_ANDROID|ENVIAR_[A-Z_]*AO_PROVEDOR)=' /opt/ecossistema/consultoria.env \
+     | sed -E 's/^([0-9]+:[A-Z_]+)=(true|false)$/\1=\2/; t; s/^([0-9]+:[A-Z_]+)=.*/\1=<omitido>/'
+   grep -E '^TREINOS_IA_PROVEDOR=(regras|gemini|claude)$' /opt/ecossistema/consultoria.env
+   ```
+   Deu certo: as chaves do bloco "Estado real", nenhuma vazia. Se não: linha `<omitido>` numa chave de funcionalidade (vazia não pega o padrão) é corrigida no passo 4; chave `false` inesperada se decide antes de seguir. Nunca abra nem copie linha de segredo.
+2. **`direitos_locais` e limites** (só leitura, banco `consultoria`, Postgres da VPS, projeto `banco`; só números):
+   ```
+   select consultoria_id, funcionalidades, limites from direitos_locais where not (funcionalidades @> array['MOBILIDADE','PDF','EQUIPE']);
+   select (select count(*) from aluno a where a.consultoria_id=d.consultoria_id and a.ativo) as alunos_ativos,
+          (select count(*) from usuario u where u.consultoria_id=d.consultoria_id and u.papel='TREINADOR' and u.ativo)
+        + (select count(*) from usuario_convite c where c.consultoria_id=d.consultoria_id and c.usado_em is null and c.expira_em>now()) as membros_e_convites,
+          d.limites->>'alunos_ativos' as limite_alunos, d.limites->>'membros_equipe' as limite_membros
+     from direitos_locais d;
+   ```
+   Deu certo: a primeira volta com **0 linhas**; na segunda, limite vazio (sem limite) ou maior que o usado (a regra barra quando usado ≥ limite; a importação confere `>` no fim). Se não: linha sem uma das três ou limite ≤ usado barra cadastro e importação (409 `LIMITE_DO_PLANO` ou 403 `FUNCIONALIDADE_FORA_DO_PLANO`); saída rápida `gravar_chave TREINOS_PLANO_APLICAR false` (passo 4) e recarregar (passo 8); a correta é ajustar o plano na Central. Acima do limite a sincronização nunca desativa aluno (só grava os direitos); o plano só bloqueia o que é novo (D12).
+3. **Cópia do env:** `cp -p /opt/ecossistema/consultoria.env /opt/ecossistema/consultoria.env.antes-2911`. Deu certo: `ls -l` mostra a cópia com o mesmo tamanho e `-rw-------`. Se não: pare. **Quem apaga é o Gustavo**, com `shred -u` (regra da Central), depois que o deploy com as chaves novas estiver saudável: esta cópia e a `consultoria.env.bak-20261109` que já existe. A sessão não apaga nenhuma.
+4. **Gravar as chaves** (só o que for decisão; vale depois do passo 8). A primeira linha garante a quebra de linha no fim do arquivo:
    ```
    F=/opt/ecossistema/consultoria.env
    [ -n "$(tail -c1 "$F")" ] && echo >> "$F"
    gravar_chave() { if grep -q "^$1=" "$F"; then sed -i "s/^$1=.*/$1=$2/" "$F"; else echo "$1=$2" >> "$F"; fi; }
-   for k in TREINOS_PAGAMENTOS_HABILITADO TREINOS_CONTRATOS_HABILITADO TREINOS_RETORNO_HABILITADO TREINOS_PUSH_HABILITADO \
-            TREINOS_CICLO_HABILITADO TREINOS_UNIDADE_CARGA_HABILITADA TREINOS_MIGRACAO_ASSISTIDA_HABILITADA \
-            TREINOS_VITRINE_HABILITADA TREINOS_LOJA_HABILITADA TREINOS_MARKETPLACE_HABILITADO TREINOS_REGRAS_ATENCAO_HABILITADO \
-            TREINOS_CEP_HABILITADO TREINOS_PLANO_APLICAR TREINOS_PAGAMENTOS_PAGAR_NO_IOS TREINOS_PAGAMENTOS_PAGAR_NO_ANDROID \
-            TREINOS_IA_ENVIAR_DADOS_AO_PROVEDOR; do gravar_chave "$k" true; done
-   gravar_chave TREINOS_CADASTRO_ABERTO false               # D8: o padrão já é false; a linha explícita evita um true antigo. true só no passo 7
+   # (b) opcional: fixar o que hoje vale pelo padrão (não muda nada, só deixa a linha visível)
+   for k in TREINOS_CICLO_HABILITADO TREINOS_PUSH_HABILITADO TREINOS_LOJA_HABILITADA TREINOS_MARKETPLACE_HABILITADO \
+            TREINOS_REGRAS_ATENCAO_HABILITADO TREINOS_CEP_HABILITADO TREINOS_PLANO_APLICAR \
+            TREINOS_IA_ENVIAR_ARQUIVO_AO_PROVEDOR; do gravar_chave "$k" true; done
+   # (c) explícitos
+   gravar_chave TREINOS_CADASTRO_ABERTO false               # D8: true só no passo 7
    gravar_chave TREINOS_CARDIO_INTERVALADO_HABILITADO false # D6
+   # (a) só se o app estiver em revisão na App Store (hoje vale true pelo padrão):
+   # gravar_chave TREINOS_PAGAMENTOS_PAGAR_NO_IOS false
    ```
-   Se o app estiver em revisão na App Store, gravar também `gravar_chave TREINOS_PAGAMENTOS_PAGAR_NO_IOS false` (D9).
-4. Não ligar sem o segredo: `TREINOS_EMAIL_HABILITADO`, `TREINOS_TURNSTILE_HABILITADO`, `TREINOS_WHATSAPP_HABILITADO`,
-   `TREINOS_FOTOS_HABILITADO`, `TREINOS_PAGAMENTOS_INFINITEPAY_HABILITADO`, `_KIWIFY_HABILITADO`, `_ASAAS_HABILITADO` e
-   `TREINOS_INTEGRACAO_ATIVA` ficam `false` (ou ausentes: o padrão delas é `false`) até as variáveis da tabela (b) existirem; ligadas e
-   incompletas, a API não sobe. `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO` só junto com a integração.
-
-**Depois do deploy** (a V117 roda na subida)
-5. Conferir que toda linha de `direitos_locais` tem as três funcionalidades (banco `consultoria`, Postgres da VPS, projeto `banco`):
-   `select consultoria_id, funcionalidades, limites from direitos_locais where not (funcionalidades @> array['MOBILIDADE','PDF','EQUIPE']);`
-   Esperado: nenhuma linha (código em minúsculas aparece aqui e conta como liberado pelo app; só confira). Se aparecer linha sem um
-   dos três, voltar `TREINOS_PLANO_APLICAR=false` (passo 3) e recriar a API. Os `limites` mostrados passam a barrar aluno e membro
-   novos: conferir se cabem.
-6. Quando um segredo existir, gravar um por vez, sem eco (`ssh -t`):
-   `bash /opt/ecossistema/central-api-back/deploy/gravar-segredo.sh /opt/ecossistema/consultoria.env <NOME>`
-   e só então trocar a chave da funcionalidade para `true` (`gravar_chave` do passo 3). Ordem sugerida, da menos à mais arriscada:
-   e-mail (`TREINOS_EMAIL_PROVEDOR=resend`, `_REMETENTE`, `_RESEND_API_KEY`, depois `TREINOS_EMAIL_HABILITADO=true`); MFA
-   (`TREINOS_MFA_CHAVES`, `_CHAVE_ATIVA`); Turnstile e cadastro (passo 7); fotos (R2); `TREINOS_PAGAMENTOS_CHAVES`, `_CHAVE_ATIVA`
-   e `_URL_PUBLICA` (servem InfinitePay, Kiwify e Asaas); InfinitePay depois do teste de R$ 1; Kiwify; WhatsApp; integração com a
-   Central (`ligar-integracao.sh`); Asaas só com o checklist (d) fechado.
-   Chave AES (MFA, pagamentos, WhatsApp): `openssl rand -base64 32`, gravada como `k1:<valor>`, e a `_CHAVE_ATIVA` = `k1`.
-7. Turnstile e cadastro aberto (D8), nesta ordem: (a) CSP do site liberando `challenges.cloudflare.com` (proxy em
-   `central-api-back/deploy/proxy`); (b) `gravar-segredo.sh` para `TREINOS_TURNSTILE_SITE_KEY` e `TREINOS_TURNSTILE_SEGREDO`;
-   (c) `gravar_chave TREINOS_TURNSTILE_HABILITADO true`, recriar a API e testar login e "esqueci a senha" com o desafio;
-   (d) só então `gravar_chave TREINOS_CADASTRO_ABERTO true`, recriar a API e testar o "Criar conta de treinador" com o desafio.
-8. Depois de mexer no arquivo com a API já publicada, recarregar só ela: `bash /opt/ecossistema/central-api-back/deploy/recriar.sh consultoria api`.
-   Se não ficar saudável, o log diz o NOME da variável que falta; voltar a cópia do passo 1 e recriar de novo.
-9. Conferir `GET /eu` logado (flags da tabela (b) no estado esperado) e `GET /publico/configuracao` (`cadastroAberto` só `true`
-   depois do passo 7); registrar aqui a data e o que foi mudado (nomes, sem valor).
+   **Nunca** gravar `false` em `EMAIL`, `TURNSTILE`, `FOTOS`, `INFINITEPAY` ou `INTEGRACAO_ATIVA` por "não ter segredo": eles já estão `true` com os segredos no env, e `false` desliga funcionalidade que funciona (a versão anterior deste passo mandava mantê-las `false`). Deu certo: repetir o passo 1 mostra as linhas novas com o valor certo. Se não: `cp -p` da cópia de volta.
+5. **Segredos, um por vez, sem eco** (`ssh -t`): `bash /opt/ecossistema/central-api-back/deploy/gravar-segredo.sh /opt/ecossistema/consultoria.env <NOME>` e só então a chave da funcionalidade. **Já existem:** e-mail, MFA, Turnstile, fotos, `TREINOS_PAGAMENTOS_CHAVES`/`_CHAVE_ATIVA`/`_URL_PUBLICA`, InfinitePay, integração com a Central e Claude: não regravar, só testar. **Faltam:** WhatsApp (`TREINOS_WHATSAPP_CHAVES`, `_CHAVE_ATIVA`, `_META_APP_SECRET`, `_META_VERIFY_TOKEN` e o app da Meta), Kiwify (a flag; a credencial é cadastrada na tela) e as do Asaas da consultoria (passo 6). Chave AES (MFA, pagamentos, WhatsApp): `openssl rand -base64 32`, gravada como `k1:<valor>`, `_CHAVE_ATIVA` = `k1`. Deu certo: depois do passo 8 a API volta saudável e o recurso funciona (e-mail chega, foto sobe, teste de R$ 1 da InfinitePay). Se não: o log diz o NOME da variável que falta; volte a cópia e recarregue.
+6. **Asaas:** Central em `central-api-back/docs/ligar-asaas-na-vps.md` (pré-voo `bash $B/testes/segredos.test.sh`, chave de produção, Split, token do webhook com `openssl rand -hex 32`, walletId do sócio, `CENTRAL_ASAAS_HABILITADO=true` por último, homologação de R$ 5,00) e, na consultoria, `TREINOS_PAGAMENTOS_ASAAS_API_KEY_MATRIZ`, `_WALLET_MATRIZ`, `_WALLET_SOCIO`, `_URL_BASE` (sandbox primeiro) e a URL pública https; só com o checklist (d) fechado. Deu certo: pré-voo passa, Central saudável, cobrança de R$ 5,00 conciliada. Se não: `CENTRAL_ASAAS_HABILITADO=false` no `central.env` e recriar a Central (ligado e incompleto ela não sobe).
+7. **Turnstile e cadastro aberto (D8).** Decisão já tomada: aberto, com o Turnstile ligado; e o Turnstile **já está ligado** no env. Confirmar, nesta ordem: (a) CSP: `curl -sI https://overtraining.app/treinador/entrar | grep -i content-security-policy` lista `https://challenges.cloudflare.com` em `script-src` e `frame-src` (lido em 28/11: nos dois; `connect-src` é só `'self'`; proxy em `central-api-back/deploy/proxy`); (b) navegador anônimo, F12 › Console, em `/treinador/entrar`: o desafio aparece e não há "Refused to ... Content Security Policy" citando `challenges.cloudflare.com` (se citar `connect-src`, liberar esse domínio também ali); (c) login com o desafio resolvido: `POST /api/auth/login` 200 com `turnstileToken` no corpo (sem resolver: `VERIFICACAO_HUMANA`; Cloudflare fora: 503 `VERIFICACAO_INDISPONIVEL`); (d) "esqueci a senha" em `/esqueci-senha`: 202 e o e-mail chega. Só então o **Gustavo** liga: `gravar_chave TREINOS_CADASTRO_ABERTO true`, recarregar e testar "Criar conta de treinador" com o desafio; `GET /publico/configuracao` traz `cadastroAberto=true`. Se não deu: `TREINOS_CADASTRO_ABERTO=false` primeiro; se o login travar, `TREINOS_TURNSTILE_HABILITADO=false` (saída de emergência) e recarregar.
+8. **Recarregar a API** depois de qualquer gravação dos passos 4 a 7: `bash /opt/ecossistema/central-api-back/deploy/recriar.sh consultoria api`. Deu certo: contêiner `healthy` no `docker ps`, sem nome de variável faltando no log; conferir `GET /eu` logado (flags no estado esperado) e registrar aqui a data e o que mudou (nomes, sem valor). Se não: o log diz o nome; volte a cópia do passo 3 e recrie de novo.
+9. **IA da importação (decisão).** Já está ligada (`provedor=claude`, chave, envio de dados e envio do arquivo). Para parar tudo sem apagar a chave: `gravar_chave TREINOS_IA_ENVIAR_DADOS_AO_PROVEDOR false` e recarregar (é o portão que fecha o texto e o arquivo; `RoteadorInterpretadorIa.escolher`). Deu certo: a leitura nova cai nas regras ("sem IA" no modo por arquivo). A chamada real ao Claude com o esquema atual ainda não foi feita (passo 1.8 de `importacao-revisao-28-11.md`). O aviso de privacidade (`termos/aviso-de-privacidade.md`, versão 2026-10-26) não menciona o provedor de IA nem o envio do arquivo e diz que os dados não vão a serviços de terceiros para análise: pendência de texto, não alterada.
 
 ## Fora do escopo
 - Ligar `CENTRAL_ASAAS_HABILITADO` antes do checklist (d) estar fechado.
@@ -191,7 +193,7 @@ passos 1 a 3 vêm ANTES do deploy.
 
 ## O que ficou para trás
 - ~~Leva 2: verificação final, push e PR (P4b)~~ feito em 28/11 (commit `e60bab1a`, run 46125418439); levas 3 e 4 também (P4c e P4d). Nada aqui está como aprovado sem execução.
-- Chaves na VPS (P5): o Gustavo grava `=true` nas chaves ligadas e os segredos que faltam (tabela (b)) e recarrega a API.
+- Chaves na VPS (P5): parte já estava no env (e-mail, MFA, Turnstile, fotos, pagamentos, InfinitePay, integração, IA). Faltam ver e decidir (passos 1 a 4 e 9), WhatsApp, Kiwify, Asaas e o cadastro aberto; o Gustavo recarrega a API depois de cada gravação.
 - O `.env.example` de `central-api-back/deploy/apps/consultoria/` traz as chaves vazias: atualizar lá (outro repositório) para os padrões novos.
 - `CENTRAL_*` (repositório da Central) não foi alterado nesta rodada: D2 × D7 a decidir pelo Gustavo.
 - Asaas: `CENTRAL_ASAAS_HABILITADO` segue desligado e o checklist (d) **não está pronto**.

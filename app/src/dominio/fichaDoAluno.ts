@@ -42,10 +42,11 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   // A troca "só hoje" vem das séries: não depende do retorno.
   { bloco: 'trocasDeExercicio', aba: 'acompanhamento', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'evolucaoDasRespostas', aba: 'acompanhamento', visivel: (c) => c.pode('ATUALIZACAO_LER') && c.pode('ALUNO_SENSIVEL_LER') },
-  // Evolução: o peso (dado que quase sempre existe) antes do progresso de carga (guia de 11/11, pág. 34).
+  // Evolução (Gustavo, 28/11): Peso, Avaliação física, Progresso e Fotos. Em duas pilhas (tela larga) os dois primeiros
+  // abrem cada uma e os outros vão, nesta ordem, para a mais baixa (`dominio/pilhasEquilibradas`).
   { bloco: 'peso', aba: 'evolucao', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
-  { bloco: 'progresso', aba: 'evolucao', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'avaliacaoFisica', aba: 'evolucao', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
+  { bloco: 'progresso', aba: 'evolucao', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'fotos', aba: 'evolucao', visivel: (c) => c.pode('ATUALIZACAO_LER') && c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'dadosDoAluno', aba: 'ficha', visivel: () => true },
   { bloco: 'acessoAoApp', aba: 'ficha', visivel: () => true },

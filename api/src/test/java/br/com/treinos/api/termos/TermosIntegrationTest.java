@@ -174,10 +174,13 @@ class TermosIntegrationTest extends AbstractIntegrationTest {
         assertThat(aceite.get("documentos").toString()).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência");
 
         JsonNode daEquipe = api.get("/termos", treinador, 200);
-        assertThat(daEquipe.get("notasInternas")).hasSize(1);
-        JsonNode nota = daEquipe.get("notasInternas").get(0);
-        assertThat(nota.get("documentoId").asString()).isEqualTo("AVISO_PRIVACIDADE");
-        assertThat(nota.get("texto").asString()).isEqualTo("base legal da transferência internacional");
+        assertThat(daEquipe.get("notasInternas")).hasSize(2);
+        for (JsonNode nota : daEquipe.get("notasInternas")) {
+            assertThat(nota.get("documentoId").asString()).isEqualTo("AVISO_PRIVACIDADE");
+        }
+        assertThat(daEquipe.get("notasInternas").get(0).get("texto").asString())
+                .isEqualTo("base legal e transferência internacional para o provedor de IA");
+        assertThat(daEquipe.get("notasInternas").get(1).get("texto").asString()).isEqualTo("base legal da transferência internacional");
         // Mesmo para a equipe a nota não entra no texto: fica só na lista à parte.
         assertThat(daEquipe.get("documentos").toString()).doesNotContain("REVISAR COM ADVOGADO");
     }

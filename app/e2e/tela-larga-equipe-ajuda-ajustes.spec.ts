@@ -244,7 +244,7 @@ for (const [largura, altura] of LARGURAS) {
     await semRolagemHorizontal(page);
 
     // Ajuda (formato de documentação): índice, artigo (até 760) e "Nesta página" (240) em linha a partir de 1188 px, o
-    // artigo centrado na coluna principal (28/11) e, com área a partir de 1900 px (2560 e 3440 com o menu aberto; 1920 fica
+    // artigo centrado na coluna principal (28/11) e, com área a partir de 1760 px (2560 e 3440 com o menu aberto; 1920 fica
     // em ~1665), as Perguntas frequentes à direita, terminando na borda do conteúdo. Com `?secao=` abre o artigo do assunto, não a página inicial da `TELAS`.
     await page.goto('/treinador/ajuda?secao=inicio');
     await expect(page.getByRole('heading', { name: 'Início', level: 2, exact: true })).toBeVisible();

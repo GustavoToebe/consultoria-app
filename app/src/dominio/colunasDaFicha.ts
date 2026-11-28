@@ -152,26 +152,37 @@ export const larguraMaximaDasColunas = (colunas: readonly ColunaDaAbaDados[] | n
  */
 export const resumoEmTresColunas = (largura: number, vao: number): boolean => largura >= 3 * MINIMO_DA_COLUNA_DO_RESUMO + 2 * vao;
 
-/** Blocos das abas Acompanhamento e Evolução que podem ir lado a lado, em duas pilhas independentes (como os Dados). */
+/**
+ * Blocos da aba Acompanhamento que podem ir lado a lado, em duas pilhas independentes (como os Dados). A Evolução não tem
+ * pilhas fixas: equilibra pela altura medida (`evolucaoEmDuasPilhas`).
+ */
 const PILHAS: Partial<Record<AbaDaFicha, Readonly<Record<'esquerda' | 'direita', readonly BlocoDaFicha[]>>>> = {
   // Registros de treino à esquerda; água e respostas das atualizações à direita.
   acompanhamento: { esquerda: ['frequencia', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio'], direita: ['agua', 'evolucaoDasRespostas'] },
-  // Peso, progresso e fotos à esquerda; a avaliação física (o bloco mais alto) sozinha à direita.
-  evolucao: { esquerda: ['peso', 'progresso', 'fotos'], direita: ['avaliacaoFisica'] },
 };
 
 /** Largura mínima de cada pilha: abaixo disso as tabelas e gráficos dos cartões apertam (a mesma régua dos grupos de Alunos). */
 export const MINIMO_DA_PILHA = 1000;
 
+/** Cabem duas pilhas de `MINIMO_DA_PILHA` com o vão (2560 e 3440 com o menu aberto; 1920 continua numa coluna). */
+const cabemDuasPilhas = (largura: number, vao: number): boolean => largura >= 2 * MINIMO_DA_PILHA + vao;
+
 /**
- * Duas pilhas independentes (1:1) nas abas Acompanhamento e Evolução quando cada uma tem pelo menos `MINIMO_DA_PILHA` px
- * (2560 e 3440 com o menu aberto; 1920 continua numa coluna). Só os blocos que a aba mostra, na ordem de cada pilha; um
- * bloco sem lugar definido vai para o fim da esquerda (nunca some). `null` = uma coluna: largura pequena, aba sem
- * pilhas ou uma das pilhas vazia (sem cartão sozinho de um lado e vão do outro).
+ * Evolução em duas pilhas (28/11, pedido do Gustavo): com a mesma régua e pelo menos dois blocos. A distribuição é a de
+ * `dominio/pilhasEquilibradas` (Peso abre a esquerda, Avaliação física a direita, Progresso e Fotos, em ordem, na mais
+ * baixa), montada pela `ui/PilhasEquilibradas`. Com um bloco só (sem dado sensível, só o progresso), uma coluna.
+ */
+export const evolucaoEmDuasPilhas = (blocos: readonly BlocoDaFicha[], largura: number, vao: number): boolean =>
+  blocos.length >= 2 && cabemDuasPilhas(largura, vao);
+
+/**
+ * Duas pilhas independentes (1:1) na aba Acompanhamento quando cada uma tem pelo menos `MINIMO_DA_PILHA` px. Só os blocos
+ * que a aba mostra, na ordem de cada pilha; um bloco sem lugar definido vai para o fim da esquerda (nunca some). `null` =
+ * uma coluna: largura pequena, aba sem pilhas fixas ou uma das pilhas vazia (sem cartão sozinho de um lado e vão do outro).
  */
 export function pilhasDaAba(aba: AbaDaFicha, blocos: readonly BlocoDaFicha[], largura: number, vao: number): Record<'esquerda' | 'direita', BlocoDaFicha[]> | null {
   const pilhas = PILHAS[aba];
-  if (!pilhas || largura < 2 * MINIMO_DA_PILHA + vao) return null;
+  if (!pilhas || !cabemDuasPilhas(largura, vao)) return null;
   const direita = pilhas.direita.filter((b) => blocos.includes(b));
   const esquerda = [...pilhas.esquerda.filter((b) => blocos.includes(b)), ...blocos.filter((b) => !pilhas.esquerda.includes(b) && !pilhas.direita.includes(b))];
   return esquerda.length && direita.length ? { esquerda, direita } : null;

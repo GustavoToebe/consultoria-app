@@ -86,7 +86,7 @@ describe('abas da ficha', () => {
     expect(abasVisiveis(c)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'ficha']);
     expect(blocosDaAba('planos', c)).toEqual(['pastas']);
     expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'agua','treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas']);
-    expect(blocosDaAba('evolucao', c)).toEqual(['peso', 'progresso', 'avaliacaoFisica', 'fotos']);
+    expect(blocosDaAba('evolucao', c)).toEqual(['peso', 'avaliacaoFisica', 'progresso', 'fotos']);
     expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'anamnese', 'lesoes']);
   });
 });

@@ -8,8 +8,8 @@ import { sessaoDeAluno } from './aluno';
  * grade dos assuntos), índice dos assuntos à esquerda no PC (seletor "Assunto" no celular), o artigo do assunto com um
  * h3 por tópico e "Nesta página" à direita na tela larga; a busca lista os tópicos com o trecho e Enter abre o primeiro;
  * `?secao=&topico=` abre o artigo no tópico. Tela larga (28/11): sem teto, a grade dos assuntos preenche a coluna principal,
- * o artigo fica centrado nela e, com área a partir de 1900 px (2560 e 3440 com o menu aberto), as Perguntas frequentes
- * vão para uma coluna à direita, em sanfona,
+ * o artigo fica centrado nela e, com área a partir de 1760 px (2560 e 3440 com o menu aberto, e a "Largura do conteúdo"
+ * Limitada, 1800), as Perguntas frequentes vão para uma coluna à direita, em sanfona,
  * que a busca filtra. Sem rolagem lateral de 390 a 3440 px, nos temas claro e escuro e com o
  * texto maior; o treinador e o aluno têm cada um o seu guia. A fonte de vídeos começa vazia: nada de bloco de vídeo.
  * `CAPTURAS` aponta a pasta das capturas (sem ela, a pasta de resultados de cada teste). Só dados fictícios.
@@ -18,7 +18,7 @@ const captura = (nome: string) => (process.env.CAPTURAS ? `${process.env.CAPTURA
 
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'AGENDA_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'FINANCEIRO_LER', 'EQUIPE_LER'];
 
-type Preferencias = { tema?: 'ESCURO'; tamanhoTexto?: 'EXTRA' };
+type Preferencias = { tema?: 'ESCURO'; tamanhoTexto?: 'EXTRA'; larguraConteudo?: 'LIMITADA' };
 
 async function preferir(page: Page, id: string, prefs: Preferencias) {
   await page.addInitScript(([chave, valor]) => localStorage.setItem(chave, valor), [`treinos:${id}:preferencias`, JSON.stringify(prefs)] as const);
@@ -121,7 +121,7 @@ const direitaDoConjunto = async (page: Page) => {
 const VAO = 24;
 
 // 28/11 (tela larga, item 7): sem o teto de 1308 px. A coluna das perguntas entra com área (janela - menu de 240 - barra
-// de rolagem) a partir de 1900 px: 1920 com o menu aberto (~1665) não tem; 2560 (~2305) e 3440 (~3185) têm.
+// de rolagem) a partir de 1760 px: 1920 com o menu aberto (~1665) não tem; 2560 (~2305) e 3440 (~3185) têm.
 for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]] as const) {
   test(`treinador em ${largura}: artigo centrado entre as colunas, "Nesta página" acompanha a rolagem e o índice fica parado`, async ({ page }) => {
     const { errosDaPagina } = await abrirTreinador(page, largura, { caminho: '/treinador/ajuda?secao=inicio' });
@@ -239,6 +239,70 @@ test('treinador em 3440: as 14 perguntas em sanfona à direita, e a busca filtra
   await expect(artigo(page, 'Começar a usar')).toBeVisible();
   await expect(coluna.getByRole('button', { name: 'O aluno não consegue entrar.' })).toHaveAttribute('aria-expanded', 'true');
   await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('treinador em 3440 com a "Largura do conteúdo" Limitada (1800): a coluna das perguntas aparece no bloco de 1800', async ({ page }) => {
+  const { errosDaPagina } = await abrirTreinador(page, 3440, { prefs: { larguraConteudo: 'LIMITADA' } });
+  await expect(artigo(page, 'Começar a usar')).toBeVisible();
+  const coluna = perguntasAoLado(page);
+  await expect(coluna).toBeVisible();
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes/ })).toHaveCount(0);
+  const bloco = await caixaDe(page.getByTestId('bloco-da-ajuda'));
+  expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
+  const perguntas = await caixaDe(coluna);
+  expect(perguntas.width).toBeGreaterThanOrEqual(420);
+  expect(perguntas.width).toBeLessThanOrEqual(560);
+  expect(Math.abs(perguntas.x + perguntas.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+  await semRolagemLateral(page);
+  await page.screenshot({ path: captura('ajuda-treinador-3440-limitada.png') });
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Regra do "Nesta página" (a mesma do índice dos termos, `dominio/termos.secaoAtiva`): no topo, o primeiro; ao rolar, o
+// tópico cujo título passou de 30% da altura da janela; o clique marca na hora e vale até a próxima rolagem à mão; no fim,
+// o último. 1920 com o menu aberto: "Nesta página" sem a coluna das perguntas.
+test('treinador em 1920: "Nesta página" pela linha de 30%, o clique vale até rolar à mão e o fim marca o último', async ({ page }) => {
+  const { errosDaPagina } = await abrirTreinador(page, 1920, { caminho: '/treinador/ajuda?secao=inicio' });
+  await expect(artigo(page, 'Início')).toBeVisible();
+  const itens = nestaPagina(page).getByRole('link');
+  expect(await itens.count()).toBeGreaterThanOrEqual(5);
+  await expect(itens.first()).toHaveAttribute('aria-current', 'location');
+  // Sem clicar: rola só até o título do 2º tópico ficar um pouco acima da linha de 30% (a página não chega ao fim).
+  const chegouAoFim = await page.locator('[id^="ajuda-topico-"]').nth(1).evaluate((h) => {
+    let el = h.parentElement;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    if (!el) return true;
+    el.scrollTop = Math.max(1, el.scrollTop + h.getBoundingClientRect().top - window.innerHeight * 0.28);
+    return el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+  });
+  expect(chegouAoFim).toBe(false);
+  await expect(itens.nth(1)).toHaveAttribute('aria-current', 'location');
+  await expect(itens.first()).not.toHaveAttribute('aria-current', 'location');
+  // O clique marca na hora, sem esperar a rolagem que ele provoca, e a rolagem animada não tira a marca.
+  await itens.nth(3).click();
+  expect(await itens.nth(3).getAttribute('aria-current')).toBe('location');
+  await expect(page.locator('[id^="ajuda-topico-"]').nth(3)).toBeInViewport();
+  await expect(itens.nth(3)).toHaveAttribute('aria-current', 'location');
+  // A rolagem suave do clique ainda corre quando o tópico entra na janela: a roda só vale depois que ela assenta
+  // (a animação do navegador desfaz uma rolagem dada no meio dela).
+  let ultimoTopo = -1;
+  await expect.poll(async () => {
+    const topo = await page.locator('[id^="ajuda-topico-"]').nth(3).evaluate((h) => {
+      let el = h.parentElement;
+      while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+      return el ? el.scrollTop : 0;
+    });
+    const parou = topo === ultimoTopo;
+    ultimoTopo = topo;
+    return parou;
+  }, { intervals: [250] }).toBe(true);
+  // A rolagem à mão (roda do mouse sobre o artigo) até o fim solta o clique e marca o último.
+  const texto = await caixaDe(artigo(page, 'Início'));
+  await page.mouse.move(texto.x + texto.width / 2, 500);
+  await page.mouse.wheel(0, 20000);
+  await expect(itens.last()).toHaveAttribute('aria-current', 'location');
   expect(errosDaPagina).toEqual([]);
 });
 

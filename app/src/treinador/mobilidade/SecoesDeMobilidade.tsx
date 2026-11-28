@@ -1,6 +1,6 @@
 import { ChevronRight, Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { colunasDaMobilidade, secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
 import { LARGURA_DO_INDICE_DO_EDITOR, PREVIA_MINIMA } from '../../dominio/colunasDoEditor';
@@ -29,7 +29,7 @@ import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
-import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { ItensDaSecao } from './ItemDeMobilidade';
 import { PreviaDaMobilidade } from './PreviaDaMobilidade';
@@ -86,6 +86,8 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const duas = useDuasColunas();
   const tres = useTresColunas();
   const { cores } = useTema();
+  // Web: o índice gruda abaixo da barra ao rolar e rola por dentro se passar da janela, como o do questionário.
+  const fixo = useFixoAbaixoDaBarra();
   // Largura medida da linha das colunas (lista | seção | prévia): da faixa `larga` em diante abre a prévia ao vivo.
   const [linha, setLinha] = useState<number | null>(null);
   const { rolarAte } = useRolagem();
@@ -199,12 +201,17 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
     {/* `floor`, não `round`: arredondar para cima daria meio pixel a mais que a linha e a prévia desceria. */}
     {duas && escolhida ? <LinhaComPrevia onLayout={(e) => setLinha(Math.floor(e.nativeEvent.layout.width))}>
-      <View style={estilos.lista}>
+      <View role="navigation" aria-label="Índice da mobilidade"
+        style={[estilos.lista, fixo ? [fixo, estilos.folgaDoAnel, { overflowY: 'auto' } as unknown as ViewStyle] : null]}>
         {/* Fora do grupo das seções: não é seção, não se arrasta e não entra na ordem. */}
         {sobre ? <ItemDoSobre sobre={sobre} aoTocar={irAoSobre} /> : null}
         <View style={estilos.itensDaLista} role="group" accessibilityLabel="Seções da mobilidade">
+          {/* Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela. */}
           {mob.secoes.map((sec, si) => <ItemDaLista key={sec.uid} secao={sec} posicao={si} total={mob.secoes.length} arraste={arraste}
-            escolhida={sec.uid === escolhida.uid} aoEscolher={() => { setEscolhidaUid(sec.uid); setItemNovo(null); }} />)}
+            escolhida={sec.uid === escolhida.uid} aoEscolher={() => {
+              setEscolhidaUid(sec.uid); setItemNovo(null);
+              if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);
+            }} />)}
         </View>
         {adicionar}
         {/* O resumo embaixo da lista, para a coluna não ficar vazia sob as seções. */}
@@ -357,6 +364,9 @@ const estilos = StyleSheet.create({
   resumo: { gap: espaco(0.5), paddingTop: espaco(2), borderTopWidth: 1 },
   // Índice de 260 px (o do questionário, 28/11): em 1280 com o menu aberto o painel fica com ~730 px e os itens em tabela.
   lista: { width: LARGURA_DO_INDICE_DO_EDITOR, flexShrink: 0, gap: espaco(2) },
+  // Grudado e rolando por dentro (web), o índice cortaria o halo de 4 px do item em edição e o anel de foco: a folga de 4
+  // devolve o espaço e a margem negativa a desconta, para a coluna seguir com 260 e no mesmo lugar.
+  folgaDoAnel: { width: LARGURA_DO_INDICE_DO_EDITOR + 8, margin: -4, padding: 4 },
   itensDaLista: { gap: espaco(1) },
   // A coluna da seção: o "Sobre o modelo" (se houver) em cima da seção aberta, no vão dos blocos da página (24).
   colunaDaSecao: { minWidth: 0, gap: espaco(3) },

@@ -2,16 +2,22 @@ package br.com.treinos.api.conta;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.integracao.DireitosInstancia;
+import br.com.treinos.api.integracao.DireitosService;
+import br.com.treinos.api.integracao.IntegracaoProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +25,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Plano da Central aplicado (chave {@code treinos.plano.aplicar} ligada): limites de alunos e membros, funcionalidades
@@ -35,6 +43,8 @@ class PlanoAplicadoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ContaLocalRepositorio contas;
+    @Autowired private DireitosService sincronizacao;
+    @Autowired private IntegracaoProperties integracao;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -109,6 +119,70 @@ class PlanoAplicadoIntegrationTest extends AbstractIntegrationTest {
         api.patch("/alunos/" + c + "/situacao", admin, Map.of("ativo", false), 200);
         api.patch("/alunos/" + a + "/situacao", admin, Map.of("ativo", false), 200);
         api.patch("/alunos/" + b + "/situacao", admin, Map.of("ativo", true), 200);
+    }
+
+    /**
+     * Limite que chega da Central abaixo do uso (decisão do Gustavo: nunca desativar aluno). A sincronização
+     * ({@code SincronizacaoDireitosService.executar} → {@link DireitosService#sincronizar}) só grava a linha de
+     * {@code direitos_locais} ({@code ContaLocalRepositorio.aplicarSeMaisNova}/{@code confirmar}): não lê nem altera aluno.
+     * Quem já está ativo continua; o plano barra só o que é novo (criar, reativar, importar) e o consumo mostra EXCEDIDO.
+     */
+    @Test
+    void limiteAbaixoDoUsoPelaSincronizacaoNaoDesativaNinguemESoBarraONovo() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        contas.gravarDireitos(new DireitosLocais(consultoria, contratacao, 1, "ATIVA", true, null, null, "PAGO", "Pago",
+                Map.of(), TODAS, Instant.now()));
+        UUID inativo = api.criarAluno(admin, "Aluno Fictício Inativo");
+        api.patch("/alunos/" + inativo + "/situacao", admin, Map.of("ativo", false), 200);
+        jdbc.update("insert into aluno(id, consultoria_id, nome) select gen_random_uuid(), ?, 'Aluno Fictício ' || g "
+                + "from generate_series(1, 149) g", consultoria);
+        assertThat(alunosAtivosNoBanco()).isEqualTo(149);
+
+        DireitosService.Efeito efeito = sincronizacao.sincronizar(new DireitosInstancia(contratacao, null,
+                integracao.produto(), consultoria, 2L, "ATIVA", true, null, null,
+                new DireitosInstancia.Plano("PAGO", "Pago"), Map.of("alunos_ativos", 1L), TODAS, Instant.now()));
+        assertThat(efeito).isEqualTo(DireitosService.Efeito.APLICADO);
+        assertThat(contas.direitos(consultoria).orElseThrow().limites()).containsEntry("alunos_ativos", 1L);
+
+        assertThat(alunosAtivosNoBanco()).isEqualTo(149);
+        JsonNode recusa = api.post("/alunos", admin, Map.of("nome", "Aluno Fictício Novo"), 409);
+        erro(recusa, "LIMITE_DO_PLANO", "alunos_ativos");
+        assertThat(recusa.path("message").asString()).isEqualTo("Seu plano permite até 1 aluno ativo.");
+        erro(api.patch("/alunos/" + inativo + "/situacao", admin, Map.of("ativo", true), 409), "LIMITE_DO_PLANO",
+                "alunos_ativos");
+        // A importação não dá 409: a linha nova fica de fora com o motivo e nada é gravado.
+        String csv = "nome;email\nAluno Fictício Importado;importado-" + UUID.randomUUID() + "@example.com\n";
+        JsonNode previa = importar("alunos/previa", csv, null);
+        assertThat(previa.path("novos").asInt()).isZero();
+        assertThat(previa.path("erros").get(0).path("motivo").asString()).isEqualTo("Limite de alunos do plano");
+        assertThat(importar("alunos", csv, previa.path("hash").asString()).path("novos").asInt()).isZero();
+        assertThat(alunosAtivosNoBanco()).isEqualTo(149);
+
+        JsonNode item = null;
+        for (var i : api.get("/minha-conta/consumo", admin, 200).path("itens"))
+            if ("alunos_ativos".equals(i.path("codigo").asString())) item = i;
+        assertThat(item).isNotNull();
+        assertThat(item.path("usado").asLong()).isEqualTo(149);
+        assertThat(item.path("limite").asLong()).isEqualTo(1);
+        assertThat(item.path("estado").asString()).isEqualTo("EXCEDIDO");
+    }
+
+    private long alunosAtivosNoBanco() {
+        return jdbc.queryForObject("select count(*) from aluno where consultoria_id = ? and ativo", Long.class, consultoria);
+    }
+
+    private JsonNode importar(String caminho, String csv, String hash) throws Exception {
+        String config = json.writeValueAsString(Map.of("aba", 0, "linhaDoCabecalho", 1, "chave", "email",
+                "existentes", "IGNORAR", "mapeamento", Map.of("nome", 0, "email", 1)));
+        var pedido = multipart("/importacoes/" + caminho)
+                .file(new MockMultipartFile("arquivo", "alunos.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)))
+                .file(new MockMultipartFile("configuracao", "config.json", "application/json",
+                        config.getBytes(StandardCharsets.UTF_8)))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))
+                .header("X-Treinos-Cliente", "nativo");
+        if (hash != null) pedido.param("hash", hash);
+        return json.readTree(mvc.perform(pedido).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
     }
 
     // ---- membros_equipe ----

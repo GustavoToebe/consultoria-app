@@ -3,11 +3,11 @@ import { colunasPorCelula } from './colunasPorCelula';
 /** Cartão de assunto da página inicial da Ajuda: pelo menos 240 px; cabendo mais, entra outra coluna (sem teto). */
 export const MINIMO_DO_ASSUNTO = 240;
 /**
- * Coluna das Perguntas frequentes: entra com a ÁREA do conteúdo (o que sobra ao lado do menu) a partir de 1900 px
- * (Gustavo, 28/11: 2560 de janela com o menu aberto, ~2320 de área, já mostra o layout completo; 1920 com o menu aberto,
- * ~1680, não). Não é uma faixa global: as faixas da `Tela` não mudam.
+ * Coluna das Perguntas frequentes: entra com a ÁREA do conteúdo (o que sobra ao lado do menu) a partir de 1760 px
+ * (Gustavo, 28/11: 1760 para aparecer também com a "Largura do conteúdo" Limitada, 1800; 1920 com o menu aberto, ~1665,
+ * não tem; com o menu recolhido, ~1833, tem). Não é uma faixa global: as faixas da `Tela` não mudam.
  */
-export const AREA_DAS_PERGUNTAS = 1900;
+export const AREA_DAS_PERGUNTAS = 1760;
 /** Largura da coluna das Perguntas frequentes: de 420 a 560 px. */
 export const PERGUNTAS_MINIMO = 420;
 export const PERGUNTAS_MAXIMO = 560;
@@ -20,7 +20,7 @@ export const colunasDasAcoes = (largura: number, quantos: number): number => Mat
 
 /**
  * A área sai da largura útil medida mais o recuo lateral da `Tela` dos dois lados (`respiroLateralDaTela`). Com a
- * "Largura do conteúdo" Limitada a útil para em 1800 e a coluna não entra (o bloco de 1800 fica com índice e principal).
+ * "Largura do conteúdo" Limitada a útil para em 1800 e a coluna entra (índice, principal e perguntas no bloco de 1800).
  */
 export const comColunaDasPerguntas = (larguraUtil: number, recuo: number): boolean => larguraUtil > 0 && larguraUtil + 2 * recuo >= AREA_DAS_PERGUNTAS;
 

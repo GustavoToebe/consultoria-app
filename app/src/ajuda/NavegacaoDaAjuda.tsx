@@ -35,7 +35,7 @@ function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, papel, aoTocar, compac
 
 /**
  * Índice da Ajuda (PC): "Começar a usar", os assuntos com a contagem de tópicos e as perguntas frequentes (menos na
- * área a partir de 1900 px, onde elas têm coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
+ * área a partir de 1760 px, onde elas têm coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
  */
 export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura }: {
   entradas: readonly EntradaDoIndice[]; atual: string; aoEscolher: (id: string) => void; largura: number;

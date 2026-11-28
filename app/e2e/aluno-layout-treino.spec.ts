@@ -59,10 +59,23 @@ async function abrir(page: Page, largura: number, tema: 'ESCURO' | 'CLARO' = 'ES
   return api;
 }
 
+/**
+ * A caixa só vale quando para de mudar: a `Tela` começa na faixa `compacta` até o primeiro `onLayout` e o apoio é medido
+ * com a largura errada antes disso (corrida do sidebar, 28/11). Duas leituras iguais seguidas, 250 ms uma da outra.
+ */
 const caixa = async (l: Locator) => {
   await expect(l).toBeVisible();
+  let ultima = '';
   let b: Awaited<ReturnType<Locator['boundingBox']>> = null;
-  await expect.poll(async () => (b = await l.boundingBox()) !== null).toBe(true);
+  await expect
+    .poll(async () => {
+      b = await l.boundingBox();
+      const atual = b ? JSON.stringify(b) : '';
+      const estavel = atual !== '' && atual === ultima;
+      ultima = atual;
+      return estavel;
+    }, { intervals: [250] })
+    .toBe(true);
   return b!;
 };
 /** No computador as divisões com treino são botões que escolhem (no celular, links que abrem o dia). */

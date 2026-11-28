@@ -1,5 +1,6 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -120,6 +121,7 @@ public class ConfiguracaoInscricaoService {
     @Transactional
     @Auditar(acao = "INSCRICAO_CONFIGURACAO_ALTERADA", entidade = "QUESTIONARIO", resumo = "Alterou o link de inscrição.")
     public ConfiguracaoResponse alterar(UUID questionarioId, ConfiguracaoRequest r) {
+        String texto = textoDaApresentacao(r.texto());
         Questionario q = paraAlterar(questionarioId, r.versao());
         if (r.aberta() && q.isArquivado()) {
             throw new ConflictException("Questionário arquivado não recebe inscrição. Desarquive antes de abrir o link.",
@@ -127,7 +129,7 @@ public class ConfiguracaoInscricaoService {
         }
         q.setPublicoAberto(r.aberta());
         q.setResponsavelPadraoId(responsaveis.exigirValido(r.responsavelId()));
-        q.setTextoApresentacao(Buscas.opcional(r.texto()));
+        if (r.texto() != null) q.setTextoApresentacao(texto);
         if (r.mostrarPrecoDosPlanos() != null) q.setMostrarPrecoDosPlanos(r.mostrarPrecoDosPlanos());
         if (r.aberta() && q.getCodigoPublico() == null) {
             q.setCodigoPublico(CodigoDeInscricao.novo());
@@ -159,6 +161,20 @@ public class ConfiguracaoInscricaoService {
         q.setCodigoPublico(CodigoDeInscricao.novo());
         q.subirLinkVersao();
         return resposta(gravar(q));
+    }
+
+    /**
+     * Texto a gravar (ausente ou JSON {@code null} = nulo; quem chama separa o ausente). Não texto ou acima de 2000 caracteres é o
+     * mesmo 400 {@code DADOS_INVALIDOS} que o {@code @Size} dava, sem repetir o valor.
+     */
+    private static String textoDaApresentacao(tools.jackson.databind.JsonNode valor) {
+        if (valor == null || valor.isNull()) {
+            return null;
+        }
+        if (!valor.isString() || valor.asString().length() > 2000) {
+            throw new BadRequestException("O texto da página pode ter até 2000 caracteres.", "DADOS_INVALIDOS");
+        }
+        return Buscas.opcional(valor.asString());
     }
 
     /** Trava a linha, exige formulário de inscrição (404 de outra consultoria pelo filtro de tenant) e confere a versão. */

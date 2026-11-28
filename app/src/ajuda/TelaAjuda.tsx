@@ -31,7 +31,7 @@ import { useTopicoVisivel } from './useTopicoVisivel';
 import { VIDEOS_DA_AJUDA, type VideosDaAjuda } from './videos';
 
 /**
- * Colunas da Ajuda no PC, medidas na área ao lado do menu: índice | coluna principal | (área a partir de 1900 px,
+ * Colunas da Ajuda no PC, medidas na área ao lado do menu: índice | coluna principal | (área a partir de 1760 px,
  * `comColunaDasPerguntas`) Perguntas frequentes. O conjunto ocupa a área toda (cabeçalho e corpo na mesma largura, 28/11): na página inicial a grade dos
  * assuntos preenche a coluna principal; no artigo, o grupo artigo (largura de leitura) + "Nesta página" fica centrado
  * nela, com a sobra em margens iguais dos dois lados (texto corrido para em ~72 caracteres de propósito).
@@ -59,7 +59,7 @@ const INICIO = 'comecar';
  * índice dos assuntos à esquerda, o artigo do assunto no meio e "Nesta página" (os tópicos, com o que está à vista
  * destacado) à direita. O assunto e o tópico moram no endereço (`?secao=<id>&topico=<id>`, o "Saiba mais" do ⓘ do
  * cabeçalho, `dominio/ajudaDaTela`); sem `secao`, a página inicial "Começar a usar". A busca, no topo, lista os tópicos
- * que casam, com o trecho, e Enter abre o primeiro. Com área a partir de 1900 px as perguntas frequentes saem do índice e da
+ * que casam, com o trecho, e Enter abre o primeiro. Com área a partir de 1760 px as perguntas frequentes saem do índice e da
  * grade e ficam numa coluna à direita, em sanfona, que a busca filtra junto com os assuntos. `videos` só muda no teste.
  */
 export function TelaAjuda({ publico, videos = VIDEOS_DA_AJUDA }: { publico: Publico; videos?: VideosDaAjuda }) {
@@ -88,7 +88,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados)
     .map((s) => ({ ...s, itens: s.itens.map((i) => ({ ...i, texto: textoDoItem(i.texto, cicloHabilitado) })) }));
   const todos = artigosDaAjuda(secoes, guia.perguntas);
-  // Com área a partir de 1900 px as perguntas vão para a coluna à direita (nem no índice, nem na grade, nem na lista da
+  // Com área a partir de 1760 px as perguntas vão para a coluna à direita (nem no índice, nem na grade, nem na lista da
   // busca). A área é a largura útil medida mais o recuo da `Tela` (o mesmo que ela aplica, `respiroLateralDaTela`).
   const recuo = respiroLateralDaTela(faixa, folga) ?? espaco(2);
   const perguntas = comColunaDasPerguntas(largura, recuo) ? todos.find((a) => a.id === PERGUNTAS) ?? null : null;

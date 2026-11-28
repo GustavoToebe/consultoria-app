@@ -417,7 +417,7 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
   });
 
   // 5. Ajuda (28/11, tela larga do item da Ajuda; regra fina em `e2e/ajuda.spec.ts`): sem o teto de 1308, o conjunto ocupa a
-  // área toda; o índice começa na borda do título, as Perguntas frequentes vão para a coluna da direita (área >= 1900) e o
+  // área toda; o índice começa na borda do título, as Perguntas frequentes vão para a coluna da direita (área >= 1760) e o
   // grupo artigo (até 760) + "Nesta página" fica centrado entre o índice e elas, com margem igual dos dois lados.
   await page.goto('/treinador/ajuda?secao=inicio');
   await assentado(async () => {

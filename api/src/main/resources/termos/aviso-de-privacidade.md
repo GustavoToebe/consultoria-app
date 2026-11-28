@@ -26,7 +26,13 @@ aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o aco
 
 ## 5. Com quem compartilhamos
 Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Nenhum outro
-aluno vê os seus dados. Os dados não são enviados a serviços de terceiros para análise ou propaganda.
+aluno vê os seus dados. Os dados não são enviados a serviços de terceiros para propaganda.
+
+**Importação assistida por inteligência artificial.** Quando a equipe da consultoria usa a importação assistida para
+trazer planos, dietas e cadastros de outro lugar, o arquivo enviado pode conter dados de alunos. O conteúdo desse
+arquivo (o texto lido dele e, quando o arquivo é escaneado ou é uma imagem, o próprio arquivo inteiro) é enviado ao
+provedor de inteligência artificial contratado (Anthropic) apenas para ler o conteúdo e montar o cadastro, o treino ou
+a dieta, e não para propaganda. O nome do arquivo não é enviado. [REVISAR COM ADVOGADO: base legal e transferência internacional para o provedor de IA]
 
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as

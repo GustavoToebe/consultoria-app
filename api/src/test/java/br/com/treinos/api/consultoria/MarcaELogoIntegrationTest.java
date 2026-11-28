@@ -190,10 +190,10 @@ class MarcaELogoIntegrationTest extends AbstractIntegrationTest {
         api.put("/consultoria/marca", treinador, Map.of("nome", "Cor inválida", "corPrimaria", "vermelho",
                 "fonteTitulo", "PADRAO", "temaPadrao", "CLARO", "versao", nova.get("versao").asLong()), 400);
 
-        // Ciclo de atualização padrão: 1 a 365 dias, e sem o campo volta a nulo.
+        // Ciclo de atualização padrão: 1 a 365 dias; sem o campo mantém o gravado (null explícito limpa: MarcaPutParcialIntegrationTest).
         api.put("/consultoria/marca", treinador, Map.of("nome", "SARAIVA TEAM", "corPrimaria", "#C62828",
                 "fonteTitulo", "PADRAO", "temaPadrao", "CLARO", "versao", nova.get("versao").asLong(),
-                "diasAtualizacaoPadrao", 0), 400);
+                "diasAtualizacaoPadrao", 0), 422);
         JsonNode comCiclo = api.put("/consultoria/marca", treinador, Map.of("nome", "SARAIVA TEAM", "corPrimaria", "#C62828",
                 "fonteTitulo", "PADRAO", "temaPadrao", "CLARO", "versao", nova.get("versao").asLong(),
                 "diasAtualizacaoPadrao", 15), 200);
@@ -201,7 +201,7 @@ class MarcaELogoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/consultoria", treinador, 200).get("diasAtualizacaoPadrao").asInt()).isEqualTo(15);
         JsonNode semCiclo = api.put("/consultoria/marca", treinador, Map.of("nome", "SARAIVA TEAM", "corPrimaria", "#C62828",
                 "fonteTitulo", "PADRAO", "temaPadrao", "CLARO", "versao", comCiclo.get("versao").asLong()), 200);
-        assertThat(semCiclo.get("diasAtualizacaoPadrao").isNull()).isTrue();
+        assertThat(semCiclo.get("diasAtualizacaoPadrao").asInt()).isEqualTo(15);
     }
 
     @Test

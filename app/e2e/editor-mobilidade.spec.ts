@@ -735,6 +735,54 @@ test('modelo em 1920: "Sobre o modelo" é o 1º item do índice e o cartão fica
   expect(errosDaPagina).toEqual([]);
 });
 
+// Item 11 (28/11): o índice gruda abaixo da barra ao rolar, como o do questionário. Só uma seção abre por vez, então a "seção
+// à vista" é a escolhida (aria-current, "Editando"); escolher outra com a página rolada traz o topo dela para baixo da barra.
+for (const largura of [1366, 1920]) {
+  test(`índice grudado ao rolar e seção escolhida à vista (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, { conteudo: LONGA });
+    const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
+    await expect(indice).toBeVisible();
+    expect(await indice.evaluate((e) => getComputedStyle(e).position)).toBe('sticky');
+    const abaixoDaBarra = async (alvo: Locator) => {
+      const [b, c] = [await page.locator('#barra-do-editor').boundingBox(), await alvo.boundingBox()];
+      return !!b && !!c && c.y >= b.y + b.height - 1 && c.y - (b.y + b.height) <= 24;
+    };
+    await rolarPagina(page, 600);
+    await expect.poll(() => abaixoDaBarra(indice)).toBe(true);
+    // O grupo das seções continua com 260 (a folga do anel não come a coluna).
+    expect(Math.round((await lista(page).boundingBox())!.width)).toBe(260);
+    // Arrastar pela alça com o índice grudado e a página rolada continua valendo.
+    const alcas = lista(page).getByTestId('alca-de-arraste');
+    await arrastar(page, alcas.nth(2), page.getByRole('button', { name: /^Seção 1 de 3: Aquecimento/ }));
+    expect(await ordemDasSecoes(page)).toEqual(['Respiração', 'Aquecimento', 'Alongamento']);
+    await page.getByRole('alert').filter({ hasText: 'Ordem alterada.' }).getByRole('button', { name: 'Desfazer' }).click();
+    expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento', 'Respiração']);
+    await rolarPagina(page, 600);
+    // Teclado: Enter no item escolhe a seção e o foco fica nele, para seguir pelo índice.
+    const segunda = page.getByRole('button', { name: /^Seção 2 de 3: Alongamento/ });
+    await segunda.focus();
+    await page.keyboard.press('Enter');
+    await expect(segunda).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('button', { name: /^Seção 1 de 3: Aquecimento/ })).not.toHaveAttribute('aria-current', 'true');
+    await expect(page.getByText('Editando', { exact: true })).toHaveCount(1);
+    await expect.poll(async () => {
+      const [b, s] = [await page.locator('#barra-do-editor').boundingBox(), await page.locator('#secao-s2').boundingBox()];
+      return !!b && !!s && s.y >= b.y + b.height - 1 && s.y < 1000;
+    }).toBe(true);
+    await expect(segunda).toBeFocused();
+    await semEstouro(page);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('celular (390): sem índice grudado, as seções empilhadas', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 390, { conteudo: LONGA });
+  await expect(page.getByRole('navigation', { name: 'Índice da mobilidade' })).toHaveCount(0);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('modelo sem nome: o item "Sobre o modelo" do índice leva o selo Corrigir', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirModelo(page, 1920, { nome: '' });
   await expect(page.getByRole('button', { name: 'Sobre o modelo, corrigir. Nome, descrição e orientações' })).toBeVisible();

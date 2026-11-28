@@ -11,8 +11,6 @@ import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.security.access.AccessDeniedException;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -20,6 +18,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.Optional;
@@ -41,8 +40,14 @@ public class MarcaService {
             @NotNull Consultoria.Fonte fonteTitulo,
             @NotNull Consultoria.Tema temaPadrao,
             @NotNull Long versao,
-            /** Ciclo de atualização padrão da consultoria (1 a 365 dias); nulo = sem padrão. */
-            @Min(1) @Max(365) Integer diasAtualizacaoPadrao,
+            /**
+             * Ciclo de atualização padrão da consultoria (inteiro de 1 a 365 dias). Ausente mantém o gravado; {@code null}
+             * explícito tira o padrão (é como o app o limpa). {@code JsonNode} para separar os dois (componente nulo = a chave
+             * não veio; o {@code Optional} do Jackson 3 chega vazio nos dois casos); conferido no serviço, 422
+             * {@code MARCA_INVALIDA} no campo.
+             */
+            JsonNode diasAtualizacaoPadrao,
+            /** Ausente (ou nulo) mantém os quatro textos; o objeto substitui os quatro, e todos em branco limpam. */
             br.com.treinos.api.ciclo.CicloDtos.TextosDasFases textosFasesCiclo,
             /** Meta do peso padrão dos alunos; nulo = não muda a gravada (a coluna nunca é nula). */
             MetaDoPeso metaDoPeso,
@@ -54,11 +59,6 @@ public class MarcaService {
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
             this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null);
-        }
-
-        public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
-                            Long versao, Integer diasAtualizacaoPadrao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, diasAtualizacaoPadrao, null, null, null, null, null, null);
         }
     }
 
@@ -139,17 +139,20 @@ public class MarcaService {
     public ConsultoriaResponse alterarMarca(UUID consultoriaId, MarcaRequest r) {
         Consultoria c = buscar(consultoriaId);
         exigirMesmaVersao(c, r.versao());
+        Integer dias = diasDoPadrao(c, r.diasAtualizacaoPadrao());
         conferirContato(c, r);
         c.alterarMarca(r.nome().trim(), r.corPrimaria().toUpperCase(java.util.Locale.ROOT),
-                r.fonteTitulo(), r.temaPadrao(), r.diasAtualizacaoPadrao());
-        var textosAntes = ciclo.textos(c.getId());
-        c.definirTextosFasesCiclo(ciclo.textosParaGravar(r.textosFasesCiclo()));
-        var textosDepois = ciclo.textos(c.getId());
-        // Um evento por fase que mudou (inclui limpar); o nome da fase é fixo e o texto nunca vai para a auditoria.
-        auditarFase("menstrual", textosAntes.menstrual(), textosDepois.menstrual(), c.getId());
-        auditarFase("folicular", textosAntes.folicular(), textosDepois.folicular(), c.getId());
-        auditarFase("ovulatória", textosAntes.ovulatoria(), textosDepois.ovulatoria(), c.getId());
-        auditarFase("lútea", textosAntes.lutea(), textosDepois.lutea(), c.getId());
+                r.fonteTitulo(), r.temaPadrao(), dias);
+        if (r.textosFasesCiclo() != null) {
+            var textosAntes = ciclo.textos(c.getId());
+            c.definirTextosFasesCiclo(ciclo.textosParaGravar(r.textosFasesCiclo()));
+            var textosDepois = ciclo.textos(c.getId());
+            // Um evento por fase que mudou (inclui limpar); o nome da fase é fixo e o texto nunca vai para a auditoria.
+            auditarFase("menstrual", textosAntes.menstrual(), textosDepois.menstrual(), c.getId());
+            auditarFase("folicular", textosAntes.folicular(), textosDepois.folicular(), c.getId());
+            auditarFase("ovulatória", textosAntes.ovulatoria(), textosDepois.ovulatoria(), c.getId());
+            auditarFase("lútea", textosAntes.lutea(), textosDepois.lutea(), c.getId());
+        }
         if (r.metaDoPeso() != null && r.metaDoPeso() != c.getMetaDoPeso()) {
             c.definirMetaDoPeso(r.metaDoPeso());
             auditoria.registrarEvento("CONSULTORIA_META_DO_PESO_ALTERADA", "CONSULTORIA", c.getId(),
@@ -157,6 +160,21 @@ public class MarcaService {
         }
         consultorias.saveAndFlush(c);
         return resposta(c);
+    }
+
+    /** Ausente mantém o gravado, JSON {@code null} tira o padrão, inteiro de 1 a 365 grava; o resto é 422 sem repetir o valor. */
+    private static Integer diasDoPadrao(Consultoria c, JsonNode valor) {
+        if (valor == null) {
+            return c.getDiasAtualizacaoPadrao();
+        }
+        if (valor.isNull()) {
+            return null;
+        }
+        if (valor.isIntegralNumber() && valor.canConvertToInt() && valor.intValue() >= 1 && valor.intValue() <= 365) {
+            return valor.intValue();
+        }
+        throw new ValidacaoException("Confira o prazo da atualização.", "MARCA_INVALIDA",
+                java.util.List.of(new ApiError.FieldError("diasAtualizacaoPadrao", "Use de 1 a 365 dias.")));
     }
 
     private void auditarFase(String fase, String antes, String depois, UUID consultoriaId) {

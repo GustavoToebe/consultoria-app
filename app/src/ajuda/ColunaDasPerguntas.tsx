@@ -12,7 +12,7 @@ import { TextoDaAjuda } from './TextoDaAjuda';
 const idDaPergunta = (id: string) => `ajuda-pergunta-${id}`;
 
 /**
- * Perguntas frequentes na coluna à direita (área a partir de 1900 px, `comColunaDasPerguntas`): cada pergunta numa sanfona (`SecaoRecolhivel`, h3 com
+ * Perguntas frequentes na coluna à direita (área a partir de 1760 px, `comColunaDasPerguntas`): cada pergunta numa sanfona (`SecaoRecolhivel`, h3 com
  * `aria-expanded`), fechadas; a coluna fica parada ao rolar e rola por dentro. Com busca (`achadas`), só as que casam, já
  * abertas para mostrar a resposta; `pedida` (`?secao=perguntas&topico=`) abre e traz à vista aquela pergunta.
  */

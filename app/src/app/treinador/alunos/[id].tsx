@@ -7,7 +7,7 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
 import { comMotivoVisivel } from '../../../dominio/acessoAoApp';
 import { cicloDoAluno } from '../../../dominio/periodo';
-import { pilhasDaAba } from '../../../dominio/colunasDaFicha';
+import { evolucaoEmDuasPilhas, pilhasDaAba } from '../../../dominio/colunasDaFicha';
 import { ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, blocosDaAba, mostraMobilidade, type AbaDaFicha, type BlocoDaFicha } from '../../../dominio/fichaDoAluno';
 import type { AlunoDetalhe } from '../../../api/tipos';
 import type { ContratacaoResponse } from '../../../api/financeiroTipos';
@@ -46,6 +46,7 @@ import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { depoisDeFecharAsFolhas, usePassoNoHistorico } from '../../../ui/historicoDasFolhas';
 import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
+import { PilhasEquilibradas } from '../../../ui/PilhasEquilibradas';
 import { Tela } from '../../../ui/Tela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
@@ -215,6 +216,11 @@ export default function FichaAluno() {
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas) => bloco(b, a, colunas)} />;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas independentes quando cada uma tem 1000 px (2560 em diante).
+    // A Evolução equilibra pela altura medida (28/11): Peso e Avaliação abrem as pilhas, Progresso e Fotos vão à mais baixa;
+    // cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
+    if (aba === 'evolucao' && evolucaoEmDuasPilhas(lista, largura, espaco(3))) {
+      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b) => bloco(b, a)} />;
+    }
     const pilhas = pilhasDaAba(aba, lista, largura, espaco(3));
     if (pilhas) {
       return (
