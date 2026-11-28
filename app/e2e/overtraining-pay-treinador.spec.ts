@@ -195,10 +195,19 @@ for (const largura of LARGURAS) {
 
     // 2. Financeiro › Recebimento (28/11): Overtraining Pay na primeira linha das formas, com a homologação logo embaixo; as
     // integrações externas (InfinitePay e Kiwify) recolhem só no celular.
-    await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
+    // No PC o item abre dentro de Configurações, só com essa parte do Financeiro e o título do item (28/11); no celular,
+    // a tela Financeiro na aba Recebimento.
+    if (largura >= 1024) {
+      await expect(page).toHaveURL(/\/treinador\/configuracoes\/financeiro-homologacao$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Homologação e Conta de Repasse' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Recebimento' })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
+    }
     await expect(page.getByText('Overtraining Pay', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Homologação e conta de repasse', { exact: true })).toBeVisible();
-    await integracoesNaLargura(page, largura);
+    // Dentro de Configurações em 1280 sobram ~740 px de área (menu e coluna das configurações): vale o arranjo estreito.
+    await integracoesNaLargura(page, Math.min(largura, 740));
 
     // Botão de cobrança teste começa desabilitado antes de salvar homologação
     await expect(page.getByRole('button', { name: 'Gerar cobrança de teste' })).toBeDisabled();

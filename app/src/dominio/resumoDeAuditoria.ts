@@ -44,7 +44,21 @@ export function tituloDoDia(dia: string, hoje: string): string {
   return dataIsoParaTela(dia);
 }
 
-export interface GrupoDoDia { dia: string; titulo: string; eventos: EventoAuditoria[] }
+const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'] as const;
+
+/**
+ * O que acompanha o subtítulo do dia na faixa (28/11): o dia da semana e, quando o título é "Hoje" ou "Ontem", a data
+ * ("sábado, 28/11/2026"); quando o título já é a data, só o dia da semana ("quinta-feira"). Sem contagem de eventos: com
+ * "Carregar mais" o último dia da lista pode estar pela metade, e o número seria falso. Dia inválido = vazio.
+ */
+export function detalheDoDia(dia: string, hoje: string): string {
+  const t = Date.parse(`${dia}T00:00:00Z`);
+  if (Number.isNaN(t)) return '';
+  const semana = DIAS_DA_SEMANA[new Date(t).getUTCDay()];
+  return tituloDoDia(dia, hoje) === dataIsoParaTela(dia) ? semana : `${semana}, ${dataIsoParaTela(dia)}`;
+}
+
+export interface GrupoDoDia { dia: string; titulo: string; detalhe: string; eventos: EventoAuditoria[] }
 
 /** Os eventos (já do mais novo para o mais antigo, como a API manda) em grupos de dia, na mesma ordem. */
 export function agruparPorDia(eventos: readonly EventoAuditoria[], hoje: string): GrupoDoDia[] {
@@ -53,7 +67,7 @@ export function agruparPorDia(eventos: readonly EventoAuditoria[], hoje: string)
     const dia = diaEmBrasilia(e.criadoEm) ?? '';
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.dia === dia) ultimo.eventos.push(e);
-    else grupos.push({ dia, titulo: dia ? tituloDoDia(dia, hoje) : 'Sem data', eventos: [e] });
+    else grupos.push({ dia, titulo: dia ? tituloDoDia(dia, hoje) : 'Sem data', detalhe: dia ? detalheDoDia(dia, hoje) : '', eventos: [e] });
   }
   return grupos;
 }

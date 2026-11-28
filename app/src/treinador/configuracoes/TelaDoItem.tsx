@@ -3,10 +3,19 @@ import { Platform } from 'react-native';
 import { SearchX } from 'lucide-react-native';
 import { Fragment, useEffect, type ReactNode } from 'react';
 
+import { TelaAjuda } from '../../ajuda/TelaAjuda';
+import type { CartaoDeConfiguracao } from '../../dominio/configuracoes';
 import { BASE_DAS_CONFIGURACOES, caminhoDoItem, ehItemEmbutido, itemDoCaminho, type ItemEmbutido } from '../../dominio/rotasDasConfiguracoes';
 import { LARGURA_FORMULARIO } from '../../tema/tokens';
+import { TelaAuditoria } from '../auditoria/TelaAuditoria';
 import { TelaContratos } from '../contratos/TelaContratos';
 import { TelaDocumentos } from '../documentos/TelaDocumentos';
+import { TelaEquipe } from '../equipe/TelaEquipe';
+import { TelaDaParteDoFinanceiro } from '../financeiro/TelaDaParteDoFinanceiro';
+import { PaginaDaImportacao, PaginaDoDicionario } from '../importacao/PaginasDaImportacao';
+import { AssistenteDaPlanilha } from '../importacao/planilhaCompleta/AssistenteDaPlanilha';
+import { TelaInteressados } from '../interessados/TelaInteressados';
+import { TelaPlanejamento } from '../planejamento/TelaPlanejamento';
 import { TelaRegrasDeAtencao } from '../regras/TelaRegrasDeAtencao';
 import { TelaWhatsApp } from '../whatsapp/TelaWhatsApp';
 import { Vazio } from '../../ui/Estados';
@@ -22,8 +31,12 @@ import { TelaPadroesDoAcompanhamento } from './telas/TelaPadroesDoAcompanhamento
 import { TelaSeguranca } from './telas/TelaSeguranca';
 import { TelaTagsDosAlunos } from './telas/TelaTagsDosAlunos';
 
-/** A mesma tela da rota inteira de cada item (`dominio/rotasDasConfiguracoes`); item novo no mapa não compila sem a tela aqui. */
-const TELA_DO_ITEM: Record<ItemEmbutido, () => ReactNode> = {
+/**
+ * A mesma tela da rota inteira de cada item (`dominio/rotasDasConfiguracoes`); item novo no mapa não compila sem a tela aqui.
+ * Os itens de telas do menu principal com abas (Equipe, Planejamento, Financeiro) abrem só a parte deles, com o título e a
+ * descrição do próprio cartão; Auditoria, Interessados, Importação e Ajuda abrem a tela como ela é.
+ */
+const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode> = {
   'meus-dados': () => <TelaMeusDados />,
   seguranca: () => <TelaSeguranca />,
   ajustes: () => <TelaAjustes />,
@@ -37,6 +50,22 @@ const TELA_DO_ITEM: Record<ItemEmbutido, () => ReactNode> = {
   contratos: () => <TelaContratos embutida />,
   'regras-de-atencao': () => <TelaRegrasDeAtencao embutida />,
   termos: () => <TelaDosTermos />,
+  'equipe-membros': () => <TelaEquipe so="membros" />,
+  'equipe-perfis': () => <TelaEquipe so="perfis" />,
+  auditoria: () => <TelaAuditoria />,
+  questionarios: (c) => <TelaPlanejamento so={{ aba: 'atualizacao', titulo: c.titulo, descricao: c.descricao }} />,
+  anamneses: (c) => <TelaPlanejamento so={{ aba: 'anamnese', titulo: c.titulo, descricao: c.descricao }} />,
+  'perguntas-inscricao': (c) => <TelaPlanejamento so={{ aba: 'inscricao', titulo: c.titulo, descricao: c.descricao }} />,
+  metodologias: (c) => <TelaPlanejamento so={{ aba: 'treino', tipo: 'METODOLOGIA', titulo: c.titulo, descricao: c.descricao }} />,
+  interessados: () => <TelaInteressados />,
+  'financeiro-planos': (c) => <TelaDaParteDoFinanceiro parte="planos" titulo={c.titulo} descricao={c.descricao} />,
+  'financeiro-lembretes': (c) => <TelaDaParteDoFinanceiro parte="lembretes" titulo={c.titulo} descricao={c.descricao} />,
+  'financeiro-recebimento': (c) => <TelaDaParteDoFinanceiro parte="recebimento" titulo={c.titulo} descricao={c.descricao} />,
+  'financeiro-homologacao': (c) => <TelaDaParteDoFinanceiro parte="recebimento" titulo={c.titulo} descricao={c.descricao} />,
+  importacao: () => <PaginaDaImportacao />,
+  'planilha-completa': () => <AssistenteDaPlanilha voltarPara="/treinador/configuracoes/importacao" />,
+  'dicionario-da-importacao': () => <PaginaDoDicionario />,
+  ajuda: () => <TelaAjuda publico="treinador" />,
 };
 
 /**
@@ -61,7 +90,7 @@ export function TelaDoItem() {
   }
   if (!duas && cartao.href !== caminhoDoItem(cartao.id)) return <Redirect href={cartao.href as Href} />;
   // A chave remonta a tela a cada item: a coluna da direita volta ao topo e nada de um item vaza para o outro.
-  return <Fragment key={cartao.id}>{TELA_DO_ITEM[cartao.id]()}</Fragment>;
+  return <Fragment key={cartao.id}>{TELA_DO_ITEM[cartao.id](cartao)}</Fragment>;
 }
 
 /**

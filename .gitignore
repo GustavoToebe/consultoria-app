@@ -16,3 +16,5 @@ dados/fontes/fatores/_extracao/
 docs/Aux.csv
 .idea/
 .claude/worktrees/
+# Specs com pasta de capturas do Windows fixa no código gravam aqui quando rodam no Linux (28/11).
+app/C:/

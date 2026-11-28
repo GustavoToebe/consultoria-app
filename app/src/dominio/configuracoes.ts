@@ -118,8 +118,8 @@ export function gruposDeCartoes(cartoes: readonly CartaoDeConfiguracao[]): { gru
 }
 
 /**
- * O cartão abre dentro de Configurações (coluna da direita, a partir de 1024 px de janela)? Os de telas do menu principal
- * (Equipe, Planejamento, Interessados, Financeiro, Importação, Auditoria, Ajuda) abrem a tela inteira deles.
+ * O cartão abre dentro de Configurações (coluna da direita, a partir de 1024 px de janela)? Desde 28/11, todos os do
+ * catálogo (teste em `configuracoes.test.ts`); o cartão que um dia nascer sem tela embutida abre a tela inteira dele.
  */
 export const abreDentro = (c: Pick<CartaoDeConfiguracao, 'id'>): boolean => ehItemEmbutido(c.id);
 

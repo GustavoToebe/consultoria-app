@@ -182,6 +182,17 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Telas só de Configurações (27/11): a guarda delas é a da Marca (`rotasDasConfiguracoes`), mas o nome é o delas.
   ['/treinador/configuracoes/contato', 'Contato'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
+  // Itens que abrem só uma parte de uma tela do menu principal (28/11): o nome é o do item, que é o h1 à direita.
+  ['/treinador/configuracoes/equipe-membros', 'Membros e convites'],
+  ['/treinador/configuracoes/equipe-perfis', 'Perfis e permissões'],
+  ['/treinador/configuracoes/questionarios', 'Questionários de atualização'],
+  ['/treinador/configuracoes/anamneses', 'Anamneses'],
+  ['/treinador/configuracoes/perguntas-inscricao', 'Perguntas da inscrição'],
+  ['/treinador/configuracoes/metodologias', 'Metodologias'],
+  ['/treinador/configuracoes/financeiro-planos', 'Planos comerciais'],
+  ['/treinador/configuracoes/financeiro-lembretes', 'Lembretes de cobrança'],
+  ['/treinador/configuracoes/financeiro-recebimento', 'Recebimento online'],
+  ['/treinador/configuracoes/financeiro-homologacao', 'Homologação e Conta de Repasse'],
   ['/treinador/documentos/personalizar', 'Personalizar documentos'],
   ['/treinador/planejamento/modelo', 'Modelo'],
   ['/treinador/planejamento/questionario', 'Questionário'],

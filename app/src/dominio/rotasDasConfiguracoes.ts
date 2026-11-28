@@ -1,7 +1,9 @@
 /**
  * Itens de Configurações que abrem dentro da própria tela, na coluna da direita (`/treinador/configuracoes/<id>`, a partir
- * de 1024 px de janela), e a rota inteira de cada um, que continua valendo sozinha (celular, links antigos, specs). O id é o
- * do cartão em `dominio/configuracoes` e é o slug do endereço: não muda. Sem import de propósito: `permissoes`, `telas` e
+ * de 1024 px de janela), e a rota inteira de cada um, que continua valendo sozinha (celular, menu principal, links antigos,
+ * specs). Desde 28/11 são TODOS os cartões do catálogo (pedido do Gustavo: o que abre pelas Configurações abre sempre ao
+ * lado); os das telas do menu principal (Equipe, Planejamento, Financeiro...) mostram ali só a parte do item. O id é o do
+ * cartão em `dominio/configuracoes` e é o slug do endereço: não muda. Sem import de propósito: `permissoes`, `telas` e
  * `ajudaDaTela` traduzem o caminho embutido para a rota inteira por aqui, e `configuracoes` importa os dois.
  */
 export const BASE_DAS_CONFIGURACOES = '/treinador/configuracoes';
@@ -23,6 +25,24 @@ export const ROTA_INTEIRA_DO_ITEM = {
   'regras-de-atencao': '/treinador/regras-de-atencao',
   contratos: '/treinador/contratos',
   termos: '/treinador/termos',
+  // Telas do menu principal (28/11): a rota inteira dá a guarda, o "Saiba mais" e o destino no celular (o `href` do cartão,
+  // com o `?aba=` ou `?tipo=` dele); à direita abre só a parte do item (uma aba da Equipe, do Financeiro ou do Planejamento).
+  'equipe-membros': '/treinador/equipe',
+  'equipe-perfis': '/treinador/equipe',
+  auditoria: '/treinador/auditoria',
+  questionarios: '/treinador/planejamento',
+  anamneses: '/treinador/planejamento',
+  'perguntas-inscricao': '/treinador/planejamento',
+  interessados: '/treinador/interessados',
+  metodologias: '/treinador/planejamento',
+  'financeiro-planos': '/treinador/financeiro',
+  'financeiro-lembretes': '/treinador/financeiro',
+  'financeiro-recebimento': '/treinador/financeiro',
+  'financeiro-homologacao': '/treinador/financeiro',
+  importacao: '/treinador/importacao',
+  'planilha-completa': '/treinador/importacao/planilha-completa',
+  'dicionario-da-importacao': '/treinador/importacao/dicionario',
+  ajuda: '/treinador/ajuda',
 } as const satisfies Readonly<Record<string, string>>;
 
 export type ItemEmbutido = keyof typeof ROTA_INTEIRA_DO_ITEM;
