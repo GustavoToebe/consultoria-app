@@ -1,6 +1,6 @@
 # Tags do aluno
 
-Situação: Em produção (V093); cores e layout novos (V119, 10 cores, lista + painel, bloco de 1544 centralizado) implementados no lote telas largas de 28/11 e em verificação (e2e completa) antes do push · Onde: main (sem commit até o Gustavo pedir) · Atualizado: 18/11/2026
+Situação: Em produção (V093); cores e layout novos (V119, 10 cores, lista + painel, bloco de 1544 centralizado) implementados no lote telas largas de 28/11 (commit `e520736e`, run 46174541030, em produção desde 28/11) · Onde: main · Atualizado: 18/11/2026
 
 Fonte: pedido do Gustavo em 18/11/2026 (conversa); aceita a "parte de C10" que `inicio-e-agenda.md` deixava para "se o Gustavo aceitar". Base: `main` em `1af8c940`. Validade: vale enquanto `Aluno`, `AlunoService`, `GET /alunos` (filtros), `treinador/DadosDoAluno`, `app/src/app/treinador/alunos/index.tsx` e `CARTOES_DE_CONFIGURACAO` não mudarem de forma incompatível; refazer "Conferido no código" ao começar.
 
