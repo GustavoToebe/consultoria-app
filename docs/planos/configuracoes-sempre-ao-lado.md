@@ -1,6 +1,6 @@
 # Configurações sempre ao lado (e três ajustes do PDF de 28/11)
 
-Situação: Em andamento (implementado e verificado em 28/11/2026; falta o push na `main`) · Onde: `claude/relaxed-goldberg-gudu1j` · Atualizado: 28/11/2026
+Situação: Concluída em 28/11/2026 · Onde: `main` · Atualizado: 28/11/2026
 
 ## Objetivo
 O Gustavo mandou um PDF com quatro problemas vistos na tela ultralarga. O principal: itens das Configurações (Membros e
@@ -25,9 +25,9 @@ em Assinatura e faturas, o link "Personalizar documentos" solto na Marca e a fai
 - [x] 2. Assinatura e faturas: grades esticadas (`treinador/conta/PartesDaConta`).
 - [x] 3. Marca: ação na linha do título da miniatura (`treinador/marca/MiniaturasDaMarca`, `PreviaDaMarca`).
 - [x] 4. Auditoria: faixa do dia (`dominio/resumoDeAuditoria.detalheDoDia`, `treinador/auditoria/ListaDeEventos`).
-- [x] 5. Testes: `configuracoes.test.ts`, `resumoDeAuditoria.test.ts`, `e2e/configuracoes.spec.ts`; typecheck, lint, jest e a e2e completa (lote de várias áreas e rotas).
+- [x] 5. Testes: `configuracoes.test.ts`, `resumoDeAuditoria.test.ts`, `importacaoAssistida.test.ts`, `e2e/configuracoes.spec.ts`, `e2e/importacao-assistida.spec.ts` e `e2e/overtraining-pay-treinador.spec.ts`; typecheck, lint e jest completos. A e2e completa não chegou ao fim (o Gustavo liberou subir antes): rodaram 2.484 testes dela em ordem alfabética até `financeiro-lembretes` e, depois, os 46 specs das áreas tocadas (1.083 testes). Falhas que se repetem isoladas neste ambiente Linux e em telas não tocadas: `acesso-pausado-fase2:260` e `metodologia:102` (`page.reload`/`goto` abortado), `complementos-orientacoes-e-suplementos:194` (72ch mede 726 px) e `editor-mobilidade:273`.
 - [x] 6. Importação assistida, "Termos para conferir" (capturas do Gustavo, 28/11 à noite): ações numa linha (antes três botões empilhados, com o "Usar <nome>" quebrando), sugestão em coluna própria, tipo embaixo do termo e coluna Arquivo só com mais de um arquivo (`treinador/importacao/TermosParaConferir`, `dominio/importacaoAssistida.termosDeVariosArquivos`).
-- [ ] 7. Push na `main` (só com o pedido do Gustavo).
+- [x] 7. Push na `main` (pedido do Gustavo em 28/11), num commit só.
 
 ## Fora do escopo
 - Redesenho maior da Auditoria (painel do detalhe vazio à direita, colunas): o PDF só marcou as faixas do dia.
@@ -36,3 +36,5 @@ em Assinatura e faturas, o link "Personalizar documentos" solto na Marca e a fai
 ## O que ficou para trás
 - Fechar a "Nova importação" aberta de dentro de Configurações volta para a tela inteira da Importação, não para o item (o assistente usa `router.replace('/treinador/importacao')`); o voltar do navegador chega ao item.
 - Em Metodologias o título da página e o do cartão repetem a palavra "Metodologias".
+- Os PDFs dos guias (`app/public/guias/`) não foram regerados com o texto novo de "Configurações" da Ajuda: gerar neste ambiente Linux trocaria as fontes de todos os guias. A próxima frente que mexer na Ajuda regera (a da confirmação de e-mail já vai regerar).
+- Dentro de Configurações em 1280 px a área do item tem ~740 px: as telas embutidas usam o arranjo estreito (ex.: Recebimento com as integrações recolhidas).
