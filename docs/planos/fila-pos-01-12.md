@@ -45,7 +45,7 @@ Atualizado em 29/11/2026. Estado das levas: levas 2, 3 e 4 em produção desde 2
 
 ## O que entra antes de 01/12 (não é fila)
 
-Do bloco D, só estes defeitos: foco do teclado escondido sob rodapé fixo, contorno do campo de Regras a 3:1, botão de suporte em Meus dados (`suporte@overtraining.app`, escondido se o Gustavo não confirmar o e-mail até 30/11) e altura própria do cartão recolhido da dieta. Mais a exceção do **convite de acesso em lote por link e WhatsApp** e o item 0 do Recebimento.
+Do bloco D, só estes defeitos: foco do teclado escondido sob rodapé fixo, contorno do campo de Regras a 3:1, botão de suporte em Meus dados (`suporte@overtraining.app`; e-mail confirmado em 28/11 com teste de entrega ponta a ponta, Cloudflare Email Routing para a caixa do app, então o recuo `CONTATO_DO_SUPORTE = null` não é mais necessário) e altura própria do cartão recolhido da dieta. Mais a exceção do **convite de acesso em lote por link e WhatsApp** e o item 0 do Recebimento.
 
 ## Decisões abertas
 
