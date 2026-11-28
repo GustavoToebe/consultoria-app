@@ -37,7 +37,7 @@ const DESTINO: AlunoResumo = {
   id: 'a0000000-0000-4000-8000-0000000000b1', nome: 'Aluna Destino', ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null,
 };
 const MODELO: Receita = {
-  id: 'r0000000-0000-4000-8000-000000000001', tipo: 'PLANO_TREINO', nome: 'Semana fictícia', descricao: null, conteudo: null, ordem: 1, pastaId: null, versao: 1,
+  id: 'r0000000-0000-4000-8000-000000000001', tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, conteudo: null, ordem: 1, pastaId: null, versao: 1,
 };
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR', 'MODELO_LER', 'MODELO_APLICAR', 'AUDITORIA_LER'];
 
@@ -61,7 +61,7 @@ async function abrirPasta(page: Page) {
     ...rotasDaPasta({ alunoId: ALUNO_ID, pastaId: PASTA_ID, planos: [{ tipo: 'treino', plano: { ...TREINO } }], permissoes: PERMISSOES }),
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
-  const pasta = page.getByRole('dialog', { name: 'Plano 17' });
+  const pasta = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
   await expect(pasta).toBeVisible();
   return { ...api, pasta };
 }
@@ -139,14 +139,15 @@ const CASOS: Caso[] = [
         }),
       });
       await page.goto('/treinador/auditoria');
-      await expect(page.getByText('Cadastrou um aluno.').first()).toBeVisible();
+      await expect(page.getByLabel('Eventos da auditoria').getByText('Aluno cadastrado', { exact: true }).first()).toBeVisible();
       await page.getByRole('button', { name: /^Filtros/ }).click();
       const dialogo = page.getByRole('dialog', { name: 'Filtros de eventos' });
       const inicio = dialogo.getByRole('textbox', { name: 'De', exact: true });
       await expect(inicio).toBeVisible();
       // Rótulo de grupo à vista e, dentro dele, os rótulos "De" e "Até" à vista (WCAG 3.3.2).
-      await expect(dialogo.getByRole('group', { name: 'Período' })).toBeVisible();
-      return { dialogo, inicio, fim: dialogo.getByRole('textbox', { name: 'Até', exact: true }), principal: dialogo.getByRole('button', { name: 'Aplicar filtros' }), errosDaPagina };
+      // Exato: os atalhos de 28/11 ficam no grupo vizinho "Atalhos de Período".
+      await expect(dialogo.getByRole('group', { name: 'Período', exact: true })).toBeVisible();
+      return { dialogo, inicio, fim: dialogo.getByRole('textbox', { name: 'Até', exact: true }), principal: dialogo.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }), errosDaPagina };
     },
     erro: async (inicio, fim) => {
       await inicio.fill('10/10/2026');
@@ -159,7 +160,7 @@ const CASOS: Caso[] = [
     usuarioId: TREINADOR.id,
     abrir: async (page) => {
       const { pasta, errosDaPagina } = await abrirPasta(page);
-      await pasta.getByRole('button', { name: 'Mais ações da pasta Plano 17' }).click();
+      await pasta.getByRole('button', { name: 'Mais ações da pasta de 06/10 a 20/10' }).click();
       await page.getByRole('button', { name: /Copiar pasta para outro aluno/ }).click();
       const dialogo = page.getByRole('dialog', { name: 'Copiar pasta para outro aluno' });
       await escolherDestino(page, dialogo);

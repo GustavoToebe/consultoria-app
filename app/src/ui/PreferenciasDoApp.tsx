@@ -7,7 +7,7 @@ import { fatorDoTexto } from '../dominio/preferencias';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { CLARO, CODIGOS_DA_COR_DE_ACAO, CODIGOS_PALETAS_VISIVEIS, coresDaAcao, ESCURO, espaco, fontes, misturar, NOMES_DA_COR_DE_ACAO, PALETAS, paletaDe, RAIO, RAIO_CONTROLE, type Cores, type FaixaDeLargura } from '../tema/tokens';
-import { Alvenaria } from './Alvenaria';
+import { Alvenaria, type PecaDaAlvenaria } from './Alvenaria';
 import { useAviso } from './Aviso';
 import { Botao } from './Botao';
 import { Switch } from '../components/ui/switch';
@@ -33,6 +33,13 @@ const CELULA_MINIMA = 360;
 /** Colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal e na larga, 3 na ultralarga. */
 const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 2, ultralarga: 3 };
 
+/**
+ * Peso além das linhas de Tema e cores pela faixa da `Tela`: as grades (temas, variações, cor de ação) têm 2 ou 3 opções
+ * por linha na coluna de ~500 px (1280) e 4 na de ~800 (1920), e a seção cai de ~1160 para ~810 px. Com o peso de 1280
+ * em toda faixa, em 1920 Treino e dados ficava do lado de Leitura e Layout e as colunas terminavam 181 px desencontradas.
+ */
+const EXTRA_DO_TEMA: Record<FaixaDeLargura, number> = { compacta: 12, normal: 12, larga: 8, ultralarga: 8 };
+
 const VARIACOES_DE_TOM = CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== 'ESCURO' && c !== 'CLARO');
 
 interface Secao {
@@ -40,8 +47,12 @@ interface Secao {
   titulo: string;
   /**
    * Altura estimada além das linhas, em linhas de ~80 px (grades, prévias, descrições de duas linhas), para a alvenaria
-   * escolher a coluna antes de medir. Medido em 1280: Tema e cores ~1150 px, Leitura ~730, Treino e dados ~410, Layout
-   * ~240, Navegador ~140; fica Tema e cores com Navegador de um lado e o resto do outro.
+   * escolher a coluna antes de medir. Medido em 1280 (28/11, com a "Prévia do aluno no editor de séries"): Tema e cores
+   * ~1160 px, Leitura ~740, Treino e dados ~520, Layout ~240, Navegador ~140, Avisos ~160; fica Tema e cores com Navegador
+   * e Avisos de um lado e o resto do outro. Na faixa larga e na ultralarga a coluna passa de ~500 para ~800 px e as grades
+   * de Tema e cores ganham colunas: ela cai para ~810 px (`EXTRA_DO_TEMA`), e Treino e dados vai para baixo dela (Leitura
+   * ~640, Layout ~220, Treino ~400). Os `cartoes` do treinador (Avisos no celular) caem embaixo de Navegador em 2 colunas e
+   * de Treino e dados em 3 (`dominio/alvenaria.test.ts`).
    */
   extra: number;
   linhas: ReactNode[];
@@ -53,9 +64,17 @@ interface Secao {
  * plataforma some, e a seção vazia também. `duasColunas` (Ajustes do treinador): as seções em colunas empilhadas
  * (`ui/Alvenaria`), 1, 2 ou 3 pela faixa da `Tela`; sem ela (a folha do aluno), uma coluna. "Restaurar padrão" é a
  * `RestaurarPreferencias`, que cada tela põe no próprio cabeçalho. `comTitulo` mostra o título "Preferências".
- * `extras`: cartões de quem usa a tela (os lembretes do aluno), depois das seções, para o `ui/` não importar a área do aluno.
+ * `cartoes` (Ajustes do treinador, 28/11): cartões de quem usa a tela que entram nas colunas depois das seções, cada um na
+ * mais baixa pelo peso (nenhum cartão na largura toda); só entra o que vai aparecer, porque uma peça vazia deixa um vão.
+ * `extras` (a folha do aluno): cartões depois das colunas, que podem sumir sozinhos (os do aparelho somem na web).
+ * Cada peça leva o testID `preferencias-<chave>` (o e2e mede o fim das colunas, `e2e/alturasDeColunas`).
  */
-export function PreferenciasDoApp({ comTitulo = true, extras, duasColunas = false }: { comTitulo?: boolean; extras?: ReactNode; duasColunas?: boolean }) {
+export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false }: {
+  comTitulo?: boolean;
+  extras?: ReactNode;
+  cartoes?: readonly PecaDaAlvenaria[];
+  duasColunas?: boolean;
+}) {
   const sessao = useSessao();
   const { preferencias, escolherPreferencia, fatorTexto, marca, cores, variante } = useTema();
   const faixa = useFaixaDaTela();
@@ -69,7 +88,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, duasColunas = fals
 
   const secoes: Secao[] = [
     {
-      chave: 'tema', titulo: 'Tema e cores', extra: 12, linhas: [
+      chave: 'tema', titulo: 'Tema e cores', extra: EXTRA_DO_TEMA[faixa], linhas: [
         <LinhaDeConfiguracao key="tema" nome="Tema" forma="grade">
           <View role="radiogroup" aria-label="Tema" style={estilos.tema}>
             {/* Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). */}
@@ -175,6 +194,15 @@ export function PreferenciasDoApp({ comTitulo = true, extras, duasColunas = fals
           <Escolha descricao="Cor das séries" opcoes={[{ valor: 'TIPO', rotulo: 'Cor do tipo' }, { valor: 'ACAO', rotulo: 'Cor de ação' }]}
             valor={preferencias.corDasSeries} aoMudar={(corDasSeries) => mudar({ corDasSeries })} />
         </LinhaDeConfiguracao>,
+        // Só o treinador tem o editor de séries. Minimizar ou abrir a prévia lá dentro grava uma das fixas (`dominio/lugarDaPrevia`).
+        aluno ? null : (
+          <LinhaDeConfiguracao key="previa-no-editor" nome="Prévia do aluno no editor de séries"
+            descricao="Automática abre a prévia ao lado da série aberta larga e a minimiza na estreita. Minimizar ou abrir no editor troca esta escolha.">
+            <Escolha descricao="Prévia do aluno no editor de séries"
+              opcoes={[{ valor: 'AUTOMATICA', rotulo: 'Automática' }, { valor: 'SEMPRE_ABERTA', rotulo: 'Sempre aberta' }, { valor: 'SEMPRE_MINIMIZADA', rotulo: 'Sempre minimizada' }]}
+              valor={preferencias.previaNoEditor} aoMudar={(previaNoEditor) => mudar({ previaNoEditor })} />
+          </LinhaDeConfiguracao>
+        ),
         escolheUnidade ? (
           <LinhaDeConfiguracao key="unidade" nome="Unidade da carga" descricao={aluno
             ? 'Como você vê e digita o peso. O registro fica em kg; trocar não muda o que já foi registrado.'
@@ -205,6 +233,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, duasColunas = fals
     },
   ];
   const visiveis = secoes.map((s) => ({ ...s, linhas: s.linhas.filter(Boolean) })).filter((s) => s.linhas.length > 0);
+  const pecas = [
+    ...visiveis.map((s) => ({ chave: s.chave, peso: s.linhas.length + s.extra, conteudo: <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
+    ...cartoes,
+  ].map((p) => ({ ...p, conteudo: <View testID={`preferencias-${p.chave}`}>{p.conteudo}</View> }));
 
   return (
     <View style={estilos.coluna}>
@@ -216,10 +248,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, duasColunas = fals
       ) : null}
       <Alvenaria
         vao={VAO}
-        colunas={(largura) => (duasColunas ? Math.min(TETO_DE_COLUNAS[faixa], visiveis.length, colunasPorCelula(largura, CELULA_MINIMA, VAO)) : 1)}
-        pecas={visiveis.map((s) => ({ chave: s.chave, peso: s.linhas.length + s.extra, conteudo: <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> }))}
+        colunas={(largura) => (duasColunas ? Math.min(TETO_DE_COLUNAS[faixa], pecas.length, colunasPorCelula(largura, CELULA_MINIMA, VAO)) : 1)}
+        pecas={pecas}
       />
-      {/* Fora da alvenaria: o do treinador some na web, e uma peça vazia deixaria um vão. */}
+      {/* Fora da alvenaria: os do aparelho somem na web, e uma peça vazia deixaria um vão. */}
       {extras}
     </View>
   );

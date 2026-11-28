@@ -98,6 +98,91 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/importacoes?arquivo=csv", api.novoTreinador(), 200).path("total").asLong()).isZero();
     }
 
+    /** Destino e situação repetíveis (painel de filtros da leva 3): "ou" no mesmo parâmetro, "e" entre eles. */
+    @Test
+    void historicoFiltraPorVariosDestinosESituacoes() throws Exception {
+        String config = config("email", "IGNORAR", Map.of("nome", 0, "email", 1));
+        List<String> ids = new ArrayList<>();
+        for (String nome : List.of("eva", "ivo", "lia")) {
+            String csv = "nome;email\n" + nome + " Fictício;" + unico(nome) + "\n";
+            ids.add(confirmar("alunos", nome + ".csv", csv.getBytes(StandardCharsets.UTF_8), config,
+                    hash("alunos", nome + ".csv", csv, config)).path("id").asString());
+        }
+        // A primeira fica "alunos"/CONCLUIDA/csv de hoje; as outras viram destinos e situações diferentes.
+        jdbc.update("update importacao set destino = 'outros', situacao = 'FALHOU', criado_em = now() - interval '20 days' "
+                + "where id = ?::uuid", ids.get(1));
+        jdbc.update("update importacao set destino = 'exercicios', situacao = 'CONCLUIDA_COM_ERROS', nome_arquivo = '.xlsx' "
+                + "where id = ?::uuid", ids.get(2));
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+        assertThat(total("/importacoes?destino=alunos&destino=outros", treinador)).isEqualTo(2);
+        assertThat(total("/importacoes?destino=alunos,outros", treinador)).isEqualTo(2);
+        assertThat(total("/importacoes?destino=alunos&destino=alunos", treinador)).isEqualTo(1);
+        assertThat(total("/importacoes?situacao=falhou&situacao=CONCLUIDA_COM_ERROS", treinador)).isEqualTo(2);
+        assertThat(total("/importacoes?situacao=CONCLUIDA,falhou", treinador)).isEqualTo(2);
+        assertThat(total("/importacoes?destino=alunos&destino=exercicios&situacao=CONCLUIDA_COM_ERROS", treinador))
+                .isEqualTo(1);
+        assertThat(total("/importacoes?destino=alunos&destino=outros&arquivo=csv&de=" + hoje.minusDays(5), treinador))
+                .isEqualTo(1);
+        assertThat(total("/importacoes?destino=exercicios,outros&arquivo=xlsx", treinador)).isEqualTo(1);
+        assertThat(total("/importacoes?destino=planilha-completa", treinador)).isZero();
+        // O total conta o filtro inteiro, mesmo numa página sem itens.
+        JsonNode segunda = api.get("/importacoes?destino=alunos&destino=outros&destino=exercicios&pagina=1", treinador, 200);
+        assertThat(segunda.path("total").asLong()).isEqualTo(3);
+        assertThat(segunda.path("itens").size()).isZero();
+        assertThat(segunda.path("pagina").asInt()).isEqualTo(1);
+        JsonNode primeira = api.get("/importacoes?destino=outros&destino=exercicios", treinador, 200);
+        assertThat(primeira.path("itens").size()).isEqualTo(2);
+        assertThat(primeira.path("itens").get(0).path("destino").asString()).isEqualTo("exercicios");
+        // Outra consultoria não vê nada daqui.
+        assertThat(total("/importacoes?destino=alunos,outros,exercicios", api.novoTreinador())).isZero();
+    }
+
+    /** Valor desconhecido ou mais de 50 valores = 400 FILTRO_INVALIDO, sem repetir o valor na resposta. */
+    @Test
+    void filtroDesconhecidoDoHistoricoE400SemRepetirOValor() throws Exception {
+        for (String consulta : List.of("destino=xpto-inexistente", "destino=Alunos", "destino=alunos&destino=xpto-inexistente",
+                "destino=alunos,xpto-inexistente", "situacao=xpto-inexistente", "situacao=FALHOU&situacao=xpto-inexistente")) {
+            JsonNode erro = api.get("/importacoes?" + consulta, treinador, 400);
+            assertThat(erro.path("codigo").asString()).as(consulta).isEqualTo("FILTRO_INVALIDO");
+            assertThat(erro.toString()).as(consulta).doesNotContain("xpto").doesNotContain("Alunos");
+        }
+        StringBuilder destinos = new StringBuilder();
+        StringBuilder situacoes = new StringBuilder();
+        for (int i = 0; i <= br.com.treinos.api.web.FiltrosDeLista.MAXIMO_VALORES; i++) {
+            destinos.append(i == 0 ? "" : "&").append("destino=d").append(i);
+            situacoes.append(i == 0 ? "" : "&").append("situacao=s").append(i);
+        }
+        assertThat(api.get("/importacoes?" + destinos, treinador, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
+        assertThat(api.get("/importacoes?" + situacoes, treinador, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
+    }
+
+    /** Destino que existe mas o perfil não vê = 403, também no meio de outros; desconhecido continua 400. */
+    @Test
+    void destinoQueOPerfilNaoVeNoHistoricoE403() throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Só cadastro fictício",
+                "permissoes", java.util.Set.of("ALUNO_LER", "ALUNO_ALTERAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Cadastro Fictício",
+                "email", ApiDeTeste.emailUnico("cadastro"), "perfilId", perfil), 200);
+        JsonNode editor = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        String csv = "nome;email\nOto Fictício;" + unico("oto") + "\n";
+        String config = config("email", "IGNORAR", Map.of("nome", 0, "email", 1));
+        confirmar("alunos", "oto.csv", csv.getBytes(StandardCharsets.UTF_8), config, hash("alunos", "oto.csv", csv, config));
+
+        api.get("/importacoes?destino=outros", editor, 403);
+        api.get("/importacoes?destino=alunos&destino=exercicios", editor, 403);
+        api.get("/importacoes?destino=alunos,outros", editor, 403);
+        assertThat(api.get("/importacoes?destino=xpto-inexistente", editor, 400).path("codigo").asString())
+                .isEqualTo("FILTRO_INVALIDO");
+        assertThat(total("/importacoes?destino=alunos", editor)).isEqualTo(1);
+        assertThat(total("/importacoes", editor)).isEqualTo(1);
+    }
+
+    private long total(String caminho, JsonNode login) throws Exception {
+        return api.get(caminho, login, 200).path("total").asLong();
+    }
+
     @Test
     void previaNaoGravaECsvEXlsxCriamAluno() throws Exception {
         String email = unico("ana");
@@ -112,8 +197,10 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/alunos", treinador, 200).path("total").asInt()).isEqualTo(1);
         String outro = unico("bruno");
         String csv2 = "nome;email\nBruno Fictício;" + outro + "\n";
-        JsonNode previaX = enviar("alunos/previa", "alunos.xlsx", xlsx(csv2), config, 200);
-        confirmar("alunos", "alunos.xlsx", xlsx(csv2), config, previaX.path("hash").asString());
+        // Os mesmos bytes na prévia e na confirmação: o hash é do arquivo (montar o .xlsx duas vezes já deu hash diferente).
+        byte[] planilhaX = xlsx(csv2);
+        JsonNode previaX = enviar("alunos/previa", "alunos.xlsx", planilhaX, config, 200);
+        confirmar("alunos", "alunos.xlsx", planilhaX, config, previaX.path("hash").asString());
         assertThat(api.get("/alunos", treinador, 200).path("total").asInt()).isEqualTo(2);
     }
 
@@ -534,7 +621,7 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
     void modelosVersionadosPassamNaPrevia() throws Exception {
         Path pasta = Path.of("..", "app", "public", "modelos", "importacao");
         String alunos = config("email", "IGNORAR", colunas("nome", "email", "telefone", "cpf", "objetivo", "observacoes",
-                "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "responsavel", "dias", "situacao"));
+                "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "responsavel", "dias", "situacao", "nascimento", "sexo"));
         for (String extensao : List.of("csv", "xlsx")) {
             JsonNode previa = previaArquivo("alunos", pasta.resolve("alunos." + extensao), alunos);
             assertThat(previa.path("novos").asInt()).isEqualTo(3);
@@ -989,8 +1076,9 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
                 "carboidrato", 5, "gordura", 6, "fc", 7));
         JsonNode previaAl = previa("alimentos", "n2.csv", alimentos, configAl);
         // "0.500" começa com zero: milhar não começa assim, então é decimal e grava (a recusa é só do "1.500").
-        assertThat(previaAl.path("novos").asInt()).isEqualTo(2);
-        assertThat(previaAl.path("comErro").asInt()).isEqualTo(4);
+        // "1.234,5" tem os dois separadores, sem dúvida: 1234,5 (passo 3.4, ValoresDeCelula, igual nas duas trilhas).
+        assertThat(previaAl.path("novos").asInt()).isEqualTo(3);
+        assertThat(previaAl.path("comErro").asInt()).isEqualTo(3);
         long ambiguos = 0;
         for (JsonNode erro : previaAl.path("erros")) {
             if (AMBIGUO.equals(erro.path("motivo").asString())) {
@@ -1000,8 +1088,11 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(ambiguos).isEqualTo(2);
         assertThat(previaAl.path("erros").toString()).doesNotContain("1.500").doesNotContain("2.500");
         JsonNode feitoAl = confirmar("alimentos", "n2.csv", alimentos.getBytes(StandardCharsets.UTF_8), configAl, previaAl.path("hash").asString());
-        assertThat(feitoAl.path("novos").asInt()).isEqualTo(2);
-        assertThat(feitoAl.path("comErro").asInt()).isEqualTo(4);
+        assertThat(feitoAl.path("novos").asInt()).isEqualTo(3);
+        assertThat(feitoAl.path("comErro").asInt()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select kcal from alimento where nome = ? and consultoria_id = "
+                + "(select consultoria_id from usuario where email = ?)", BigDecimal.class, "Milhar " + sufixo,
+                treinador.path("usuario").path("email").asString())).isEqualByComparingTo("1234.5");
     }
 
     @Test
@@ -1401,7 +1492,9 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static void gravar(java.util.zip.ZipOutputStream zip, String nome, String xml) throws Exception {
-        zip.putNextEntry(new java.util.zip.ZipEntry(nome));
+        java.util.zip.ZipEntry entrada = new java.util.zip.ZipEntry(nome);
+        entrada.setTime(0); // sem a hora de agora: o mesmo conteúdo dá os mesmos bytes (o hash da prévia é dos bytes)
+        zip.putNextEntry(entrada);
         zip.write(xml.getBytes(StandardCharsets.UTF_8));
     }
 }

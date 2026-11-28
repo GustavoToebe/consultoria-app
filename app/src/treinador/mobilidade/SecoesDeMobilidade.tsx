@@ -1,8 +1,9 @@
-import { Ellipsis, Plus, Trash2 } from 'lucide-react-native';
+import { ChevronRight, Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { colunasDaMobilidade, LARGURA_DA_PREVIA_NA_ULTRALARGA, secaoEmEdicao, VAO_DAS_TRES_COLUNAS } from '../../dominio/colunasDaMobilidade';
+import { colunasDaMobilidade, secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
+import { LARGURA_DO_INDICE_DO_EDITOR, PREVIA_MINIMA } from '../../dominio/colunasDoEditor';
 import { remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import {
@@ -10,7 +11,7 @@ import {
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR_DE_CAMPOS } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { AlcaDeArraste, type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
@@ -20,12 +21,13 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
+import { sobre as sobOPonteiro } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
-import { useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
+import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
 import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
@@ -43,28 +45,47 @@ const FAIXA_DO_PAINEL = 6;
 
 /** Id no DOM (web) do cartão da seção: `mostrarAbaixoDaBarra` rola até ele ao adicionar uma seção. */
 const idDaSecao = (uid: string) => `secao-${uid}`;
+/** Id no DOM (web) e chave da rolagem (nativo) do cartão "Sobre o modelo", destino do 1º item do índice. */
+const ID_DO_SOBRE = 'sobre-do-modelo';
+
+/** O cartão do topo que vira o 1º item do índice ("Sobre o modelo", como as "Instruções" do questionário). */
+export interface SobreDasSecoes {
+  cartao: ReactNode;
+  titulo: string;
+  /** O que o cartão guarda, na linha de baixo do item ("Nome, descrição e orientações"). */
+  linha: string;
+  /** Selo "Corrigir" no item (o nome do modelo vazio). */
+  comProblema: boolean;
+}
 
 type DesfazerDaTela = Desfazer<ConteudoMobilidade> & { voltarPara?: string; secaoDoItem?: string; indiceDaSecao?: number };
 
 /**
  * Seções e itens da mobilidade, no padrão do editor de treino e de dieta (19/11). Usado pelo editor do plano do aluno e
- * pelo do modelo do Planejamento (o topo, configuração ou "Sobre o modelo", fica com cada um). Em duas colunas
- * (`TelaDoEditor colunas`) as seções são a lista à esquerda (`ItemDaListaDoEditor`, com a alça de arrastar) e a escolhida
- * abre à direita, com a faixa de ação; da faixa `larga` em diante (web), a 3ª coluna é a prévia ao vivo do que o aluno vê,
- * rolada até a seção aberta (`PreviaDaMobilidade`, 26/11); empilhado (celular), cada seção é um cartão, com a alça no cabeçalho. Mover fica
+ * pelo do modelo do Planejamento (o topo do plano, a Configuração do plano, fica com o editor dele). Em duas colunas
+ * (`TelaDoEditor colunas`) as seções são o índice à esquerda (260 px, `ItemDaListaDoEditor`, com a alça de arrastar) e a
+ * escolhida abre à direita, com a faixa de ação; com a linha a partir de 1440 px (web), a 3ª coluna é a prévia ao vivo do
+ * que o aluno vê, rolada até a seção aberta (`PreviaDaMobilidade`, 26/11; larguras de `colunasDaMobilidade`). O modelo passa
+ * o `sobre` (28/11): em duas colunas o cartão "Sobre o modelo" fica no topo da coluna da seção e é o 1º item do índice (leva
+ * até ele); empilhado, fica acima das seções. Empilhado (celular), cada seção é um cartão, com a alça no cabeçalho. Mover fica
  * na alça e no ⋯ ("Mover para cima/baixo"); excluir seção com itens confirma; remover tem "Desfazer". Nada salva sozinho.
  */
-export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes }: {
+export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situacao, sobre }: {
   conteudo: ConteudoMobilidade;
+  /** O cartão "Sobre o modelo" (só o modelo do Planejamento passa). */
+  sobre?: SobreDasSecoes;
   aoMudar: (c: ConteudoMobilidade) => void;
   /** "Ir ao primeiro" da lista de problemas: os uids do primeiro problema; `vez` muda a cada pedido. */
   irPara?: { uids: string[]; vez: number } | null;
   /** Botões ao lado de "Seções (N)": o "Modelos" do plano do aluno (o modelo do Planejamento não passa). */
   acoes?: ReactNode;
+  /** Embaixo da lista, com o resumo: "Publicado v1 · sem alterações" (o plano do aluno passa; o modelo não tem versão). */
+  situacao?: string;
 }) {
   const [desfazer, setDesfazer] = useState<DesfazerDaTela | null>(null);
   const duas = useDuasColunas();
   const tres = useTresColunas();
+  const { cores } = useTema();
   // Largura medida da linha das colunas (lista | seção | prévia): da faixa `larga` em diante abre a prévia ao vivo.
   const [linha, setLinha] = useState<number | null>(null);
   const { rolarAte } = useRolagem();
@@ -146,31 +167,59 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes }: {
     </BlocoAdicionar>
   );
   const aExcluir = mob.secoes.find((x) => x.uid === excluir);
-  // Três colunas só na web (a prévia gruda abaixo da barra). Antes da 1ª medida vale o palpite da `TelaDoEditor` (ultralarga
-  // em Automática), para a prévia não aparecer só no 2º quadro; depois, as larguras exatas de `colunasDaMobilidade`.
+  // Três colunas só na web (a prévia gruda abaixo da barra), com a linha medida a partir de 1440 (o limiar do questionário).
+  // Antes da 1ª medida vale o palpite da `TelaDoEditor` (ultralarga em Automática), para a prévia não aparecer só no 2º
+  // quadro; depois, as larguras da regra da peça (`colunasDaMobilidade`: índice de 260, vãos de 24, seção até 1400, prévia
+  // de 440 a 720; o bloco para na soma dos máximos, então nada sobra na linha).
   const web = Platform.OS === 'web';
   const colunas = web ? colunasDaMobilidade(linha) : null;
-  const larguraDaPrevia = colunas?.previa ?? (web && linha === null && tres ? LARGURA_DA_PREVIA_NA_ULTRALARGA : null);
+  const larguraDaPrevia = colunas ? (colunas.previa || null) : web && tres ? PREVIA_MINIMA : null;
+  const irAoSobre = () => {
+    if (!web) { rolarAte([ID_DO_SOBRE]); return; }
+    mostrarAbaixoDaBarra(ID_DO_SOBRE, true);
+    // O foco no título do cartão no quadro seguinte ao da rolagem (antes dela, o título sob a barra faria a tela centralizá-lo).
+    requestAnimationFrame(() => {
+      const bloco = document.getElementById(ID_DO_SOBRE);
+      const alvo = bloco?.querySelector<HTMLElement>('[role="heading"]') ?? bloco;
+      if (!alvo) return;
+      if (!alvo.hasAttribute('tabindex')) alvo.setAttribute('tabindex', '-1');
+      alvo.focus({ preventScroll: true });
+    });
+  };
+  const cartaoDoSobre = sobre ? <AlvoDeRolagem chave={ID_DO_SOBRE}><View nativeID={ID_DO_SOBRE}>{sobre.cartao}</View></AlvoDeRolagem> : null;
+  const totalDeItens = mob.secoes.reduce((n, x) => n + x.itens.length, 0);
   const nItens = aExcluir?.itens.length ?? 0;
 
   return <>
+    {duas && escolhida ? null : cartaoDoSobre}
     <View style={estilos.cabecalhoSecoes}>
       <Texto variante="bloco" nivel={2}>Seções ({mob.secoes.length})</Texto>
       {acoes ? <View style={estilos.linha}>{acoes}</View> : null}
     </View>
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
-    {duas && escolhida ? <View onLayout={(e) => setLinha(Math.round(e.nativeEvent.layout.width))}
-      style={[estilos.colunas, larguraDaPrevia !== null ? { gap: colunas?.vao ?? VAO_DAS_TRES_COLUNAS } : null]}>
-      <View style={[estilos.lista, colunas ? { width: colunas.lista } : null]}>
+    {/* `floor`, não `round`: arredondar para cima daria meio pixel a mais que a linha e a prévia desceria. */}
+    {duas && escolhida ? <LinhaComPrevia onLayout={(e) => setLinha(Math.floor(e.nativeEvent.layout.width))}>
+      <View style={estilos.lista}>
+        {/* Fora do grupo das seções: não é seção, não se arrasta e não entra na ordem. */}
+        {sobre ? <ItemDoSobre sobre={sobre} aoTocar={irAoSobre} /> : null}
         <View style={estilos.itensDaLista} role="group" accessibilityLabel="Seções da mobilidade">
           {mob.secoes.map((sec, si) => <ItemDaLista key={sec.uid} secao={sec} posicao={si} total={mob.secoes.length} arraste={arraste}
             escolhida={sec.uid === escolhida.uid} aoEscolher={() => { setEscolhidaUid(sec.uid); setItemNovo(null); }} />)}
         </View>
         {adicionar}
+        {/* O resumo embaixo da lista, para a coluna não ficar vazia sob as seções. */}
+        <View style={[estilos.resumo, { borderTopColor: cores.divisor }]}>
+          <Texto variante="secao">Resumo</Texto>
+          <Texto variante="pequeno" numerico>{`${mob.secoes.length} ${mob.secoes.length === 1 ? 'seção' : 'seções'} · ${totalDeItens} ${totalDeItens === 1 ? 'item' : 'itens'}`}</Texto>
+          {situacao ? <Texto variante="pequeno" numerico>{situacao}</Texto> : null}
+        </View>
       </View>
-      <View style={colunas ? { width: colunas.editor, minWidth: 0 } : estilos.inspetor}>{painel(escolhida, mob.secoes.indexOf(escolhida), true)}</View>
+      <View style={[estilos.colunaDaSecao, colunas ? { width: colunas.editor } : estilos.inspetor]}>
+        {cartaoDoSobre}
+        {painel(escolhida, mob.secoes.indexOf(escolhida), true)}
+      </View>
       {larguraDaPrevia !== null ? <PreviaDaMobilidade conteudo={mob} secaoUid={escolhida.uid} largura={larguraDaPrevia} /> : null}
-    </View> : <>
+    </LinhaComPrevia> : <>
       {mob.secoes.flatMap((sec, si) => {
         const cartao = <ItemArrastavel key={sec.uid} arraste={arraste} indice={si}>{painel(sec, si, false)}</ItemArrastavel>;
         return si === avisoNoLugar ? [barra, cartao] : [cartao];
@@ -188,6 +237,32 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes }: {
       aoCancelar={() => setExcluir(null)}
     />
   </>;
+}
+
+/**
+ * O 1º item do índice, "Sobre o modelo": não é seção (sem número, sem alça, sem "Editando"); leva até o cartão no topo da
+ * coluna da seção. A mesma caixa do item da lista (cantos 12, 44 de alvo, fundo só no hover), com o ícone no lugar do
+ * número, para as bordas do índice ficarem alinhadas.
+ */
+function ItemDoSobre({ sobre: s, aoTocar }: { sobre: SobreDasSecoes; aoTocar: () => void }) {
+  const { cores, bordas } = useTema();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${s.titulo}${s.comProblema ? ', corrigir' : ''}. ${s.linha}`}
+      accessibilityHint="Leva até o cartão, acima da seção aberta." onPress={aoTocar}
+      style={(estado) => [estilos.itemDoSobre, {
+        borderWidth: bordas.bloco, borderLeftWidth: 4, borderColor: 'transparent',
+        borderLeftColor: s.comProblema ? cores.perigo : 'transparent',
+        backgroundColor: sobOPonteiro(estado) ? cores.sobre : 'transparent',
+      }]}>
+      <View aria-hidden style={estilos.iconeDoSobre}><NotebookTabs size={18} color={cores.textoSuave} strokeWidth={2} /></View>
+      <View style={estilos.textosDoSobre}>
+        <Texto style={estilos.tituloDoSobre} numberOfLines={2}>{s.titulo}</Texto>
+        {s.comProblema ? <View style={estilos.linha}><Selo texto="Corrigir" tipo="perigo" /></View> : null}
+        <Texto variante="pequeno" numberOfLines={2}>{s.linha}</Texto>
+      </View>
+      <ChevronRight size={18} color={cores.textoSuave} strokeWidth={2} />
+    </Pressable>
+  );
 }
 
 /** A seção na lista (mestre): o `ItemDaListaDoEditor` com a alça, o "Corrigir" e o resumo dos itens. */
@@ -279,13 +354,19 @@ function PainelDaSecao({ secao: sec, posicao, total, noInspetor, itemNovo, alca,
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
-  // Lista de 280 px (a mesma da dieta): em 1280 com o menu aberto o painel fica com ~710 px e os itens em tabela.
-  lista: { width: 280, flexShrink: 0, gap: espaco(2) },
+  resumo: { gap: espaco(0.5), paddingTop: espaco(2), borderTopWidth: 1 },
+  // Índice de 260 px (o do questionário, 28/11): em 1280 com o menu aberto o painel fica com ~730 px e os itens em tabela.
+  lista: { width: LARGURA_DO_INDICE_DO_EDITOR, flexShrink: 0, gap: espaco(2) },
   itensDaLista: { gap: espaco(1) },
-  // Abaixo da faixa larga o painel para em ~1400 px, à esquerda junto da lista; dali em diante entra a prévia ao vivo e as
-  // larguras vêm de `colunasDaMobilidade` (a sobra vira vão igual dos dois lados).
-  inspetor: { flex: 1, minWidth: 0, maxWidth: LARGURA_EDITOR_DE_CAMPOS },
+  // A coluna da seção: o "Sobre o modelo" (se houver) em cima da seção aberta, no vão dos blocos da página (24).
+  colunaDaSecao: { minWidth: 0, gap: espaco(3) },
+  // Sem medida (nativo, 1º quadro da web): o resto da linha, até 1400.
+  inspetor: { flex: 1, maxWidth: LARGURA_EDITOR_DE_CAMPOS },
+  // A caixa do `ItemDaListaDoEditor` (cantos 12, recuos 8 e 10, 44 de alvo), com o ícone no lugar do número.
+  itemDoSobre: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.25), minHeight: ALVO_TOQUE, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1.25) },
+  iconeDoSobre: { width: 28, alignItems: 'center' },
+  textosDoSobre: { flex: 1, gap: 4 },
+  tituloDoSobre: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 20 },
   cabecalhoSecoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   cabecalho: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(0.5), paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
   // Com a alça, o recuo da esquerda fica com ela (a alça já tem a largura do vão), como no exercício.

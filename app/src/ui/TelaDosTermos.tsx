@@ -1,33 +1,108 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
 import * as rotas from '../api/rotas';
-import { dataParaTela } from '../dominio/formatos';
+import type { DocumentoDeTermos } from '../api/tipos';
+import { colunasDosTermos, VAO_DOS_TERMOS } from '../dominio/colunasDosTermos';
+import { linhaDaVersao, secoesDoDocumento } from '../dominio/termos';
+import { useSessao } from '../sessao/SessaoProvider';
+import { espaco, LARGURA_TEXTO_CORRIDO } from '../tema/tokens';
+import { Abas } from './Abas';
 import { Cabecalho } from './Cabecalho';
 import { Carregando, MensagemErro } from './Estados';
 import { textoDoErro } from './erros';
+import { IndiceDosTermos } from './IndiceDosTermos';
+import { BaixarPdf, LateralDosTermos, NotasParaOAdvogado } from './LateralDosTermos';
+import { Selo } from './Selo';
 import { Tela } from './Tela';
-import { TextosDosTermos } from './TextosDosTermos';
+import { DocumentoDosTermos } from './TextosDosTermos';
+import { useAreaDaTela } from './useAreaDaTela';
 import { useCarregar } from './useCarregar';
 
-/** Largura da coluna de leitura (a mesma do aluno). */
-const LARGURA_LEITURA = 720;
+/** Coluna do aluno (a mesma das outras telas da Conta). A equipe usa o contêiner das outras telas de Configurações. */
+const LARGURA_DO_ALUNO = 720;
+
+const ABAS: { valor: DocumentoDeTermos['id']; rotulo: string }[] = [
+  { valor: 'TERMO_USO', rotulo: 'Termo de uso' },
+  { valor: 'AVISO_PRIVACIDADE', rotulo: 'Aviso de privacidade' },
+];
 
 /**
- * Releitura do termo de uso e do aviso de privacidade (já aceitos), nas duas áreas. Coluna de 720 px também no PC:
- * texto corrido com linhas de mais de 150 letras cansa a leitura. A seta de voltar vem do `Cabecalho` (origem: Perfil
- * ou Conta).
+ * Releitura do termo de uso e do aviso de privacidade (já aceitos), nas duas áreas. Abas "Termo de uso · Aviso de
+ * privacidade" e o texto direto na página. Pela largura medida (`dominio/colunasDosTermos`): na tela larga, "Nesta página"
+ * à esquerda, o texto até 760 e a coluna "Versão e aceite" com o "Baixar PDF" e as notas do advogado à direita, os três
+ * parados ao rolar e centralizados com o título (a sobra vira margem igual dos dois lados); mais estreito, só o índice ao
+ * lado do texto (ou nem ele) e a versão, o PDF e as notas no topo. O selo "Rascunho em revisão" e as notas são só da equipe:
+ * o aluno nunca vê aviso de rascunho nem nota interna. A seta de voltar vem do `Cabecalho` (origem: Perfil ou Conta).
  */
 export function TelaDosTermos() {
-  const termos = useCarregar('termos', () => rotas.termos());
+  const { usuario } = useSessao();
+  const aluno = usuario?.papel === 'ALUNO';
   return (
-    <Tela bordas={['top']} largura={LARGURA_LEITURA}>
+    <Tela bordas={['top']} largura={aluno ? LARGURA_DO_ALUNO : undefined}>
+      <CorpoDosTermos equipe={!aluno} />
+    </Tela>
+  );
+}
+
+/** Dentro da `Tela`: só aqui o `useRolagem` (o toque no índice) e o `useAreaDaTela` (as colunas) enxergam a tela. */
+function CorpoDosTermos({ equipe }: { equipe: boolean }) {
+  const termos = useCarregar('termos', () => rotas.termos());
+  const [aba, setAba] = useState<DocumentoDeTermos['id']>('TERMO_USO');
+  const { largura } = useAreaDaTela();
+  // Antes da primeira medida não desenha nada: sem isso o título nasceria à esquerda e pularia para o centro.
+  if (!largura) return null;
+  const colunas = colunasDosTermos(largura);
+  const tres = colunas.arranjo === 'tres' ? colunas : null;
+  const documento = termos.dados?.documentos.find((d) => d.id === aba);
+  return (
+    <View testID="bloco-dos-termos" style={[estilos.bloco, tres && { maxWidth: tres.conjunto }]}>
       <Cabecalho titulo="Termos e privacidade" descricao="O termo de uso e o aviso de privacidade que você aceitou para usar o app, para reler quando quiser."
-        subtitulo={termos.dados ? `Versão de ${dataParaTela(termos.dados.versao)}${termos.dados.aceito ? ', aceita por você.' : '.'}` : undefined} />
+        subtitulo={termos.dados && !tres ? linhaDaVersao(termos.dados.versao, termos.dados.aceitoEm) : undefined} />
       {termos.erro ? (
         <MensagemErro texto={textoDoErro(termos.erro)} erro={termos.erro} tentarDeNovo={termos.recarregar} />
       ) : !termos.dados ? (
         <Carregando />
       ) : (
-        <TextosDosTermos termos={termos.dados} />
+        <>
+          {!tres ? (
+            <>
+              <View style={estilos.topo}>
+                <BaixarPdf termos={termos.dados} />
+                {equipe && termos.dados.rascunho ? <Selo texto="Rascunho em revisão" tipo="atencao" /> : null}
+              </View>
+              {equipe && termos.dados.notasInternas?.length ? <View style={estilos.notas}><NotasParaOAdvogado termos={termos.dados} /></View> : null}
+            </>
+          ) : null}
+          <View style={estilos.colunas}>
+            <View style={estilos.principal}>
+              <Abas abas={ABAS} ativa={aba} aoMudar={setAba} vao={espaco(3)}>
+                {!documento ? (
+                  <MensagemErro texto="Não foi possível carregar o texto." tentarDeNovo={termos.recarregar} />
+                ) : (
+                  <View style={estilos.colunas}>
+                    {colunas.arranjo !== 'texto' ? <IndiceDosTermos key={documento.id} secoes={secoesDoDocumento(documento.id, documento.texto)} /> : null}
+                    <View testID="leitura-dos-termos" style={estilos.principal}>
+                      <DocumentoDosTermos key={documento.id} documento={documento} largura={tres ? tres.texto : undefined} />
+                    </View>
+                  </View>
+                )}
+              </Abas>
+            </View>
+            {tres ? <LateralDosTermos termos={termos.dados} equipe={equipe} largura={tres.lateral} /> : null}
+          </View>
+        </>
       )}
-    </Tela>
+    </View>
   );
 }
+
+const estilos = StyleSheet.create({
+  // O bloco da página (título incluído): na tela larga para na soma das três colunas e fica no centro da área.
+  bloco: { width: '100%', alignSelf: 'center', gap: espaco(3) },
+  topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
+  notas: { maxWidth: LARGURA_TEXTO_CORRIDO, width: '100%' },
+  // `flex-start`: sem isso as colunas do índice e da lateral esticam até a altura do texto e o `sticky` não fica parado.
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_TERMOS },
+  principal: { flex: 1, minWidth: 0 },
+});

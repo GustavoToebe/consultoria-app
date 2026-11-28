@@ -154,14 +154,200 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('1280 e 1920: Configurações › Contratos dentro das Configurações', async ({ page }) => {
+// ---------------------------------------------------------------- treinador: desenho das telas largas (28/11)
+
+/** Cartão pelo título (o `testID` do `Cartao`); "Campos que o app preenche" também está no passo do vazio: só pelo heading exato. */
+const cartaoDe = (page: Page, titulo: string | RegExp) =>
+  page.getByTestId('cartao').filter({ has: page.getByRole('heading', typeof titulo === 'string' ? { name: titulo, exact: true } : { name: titulo }) });
+
+async function caixas(page: Page) {
+  const caixa = async (l: Locator) => { const b = await l.boundingBox(); expect(b).toBeTruthy(); return b!; };
+  return {
+    bloco: await caixa(page.getByTestId('bloco-dos-contratos')),
+    modelos: await caixa(cartaoDe(page, /^Modelos de contrato/)),
+    prazo: await caixa(cartaoDe(page, 'Prazo para assinar')),
+    campos: await caixa(cartaoDe(page, 'Campos que o app preenche')),
+  };
+}
+const MODELOS_DO_DESENHO = [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })];
+
+test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 (1920) ou empilhados (1280); campos na largura toda embaixo', async ({ page }) => {
   for (const largura of [1280, 1920]) {
-    await abrirModelos(page, { largura, modelos: [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })] }, '/treinador/configuracoes/contratos');
-    await expect(page.getByRole('heading', { level: 1, name: 'Contratos' })).toBeVisible();
+    await abrirModelos(page, { largura, modelos: MODELOS_DO_DESENHO }, '/treinador/configuracoes/contratos');
+    const h1 = page.getByRole('heading', { level: 1, name: 'Contratos' });
+    await expect(h1).toBeVisible();
     await expect(page.getByText('Prestação de serviço')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Campos que o app preenche', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Como funciona' })).toHaveCount(0);
+    // O aviso do advogado é o rodapé do cartão dos campos.
+    await expect(cartaoDe(page, 'Campos que o app preenche').getByText('Revise o texto com o seu advogado antes de usar o modelo.')).toBeVisible();
+    const { bloco, modelos, prazo, campos } = await caixas(page);
+    // Cabeçalho e corpo com a mesma borda esquerda (embutida: sem a seta de voltar).
+    expect(Math.abs((await h1.boundingBox())!.x - campos.x)).toBeLessThanOrEqual(1);
+    // Linha 2: os campos ocupam o bloco inteiro, abaixo dos modelos e do prazo.
+    expect(Math.abs(campos.x - bloco.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
+    expect(campos.y).toBeGreaterThanOrEqual(Math.max(modelos.y + modelos.height, prazo.y + prazo.height));
+    if (largura === 1920) {
+      // A partir de 1280 de área (1920 de janela, com o menu e a lista): prazo de 400 à direita, na altura dos modelos, e
+      // a borda direita dele é a do bloco (sem faixa vazia à direita).
+      expect(Math.abs(prazo.y - modelos.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
+      expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
+      expect(Math.abs(prazo.x + prazo.width - (campos.x + campos.width))).toBeLessThanOrEqual(1);
+    } else {
+      // Em 1280 de janela a área é menor que 1280: uma coluna, modelos, prazo e campos.
+      expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
+      expect(Math.abs(prazo.x - modelos.x)).toBeLessThanOrEqual(1);
+    }
+    // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela).
+    await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
+    const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
+    expect(salvar.x).toBeGreaterThanOrEqual(prazo.x - 1);
+    expect(salvar.x + salvar.width).toBeLessThanOrEqual(prazo.x + prazo.width + 1);
+    expect(salvar.y).toBeGreaterThan(prazo.y + prazo.height - 1);
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await capturar(page, `configuracoes-contratos-${largura}`);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
+});
+
+test('2560 na rota inteira: modelos até 1400, prazo 400, campos em grade; bloco centralizado com margens iguais', async ({ page }) => {
+  await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
+  await expect(page.getByText('Prestação de serviço')).toBeVisible();
+  const { bloco, modelos, prazo, campos } = await caixas(page);
+  expect(Math.abs(bloco.width - 1832)).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - 1400)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - 1832)).toBeLessThanOrEqual(1);
+  // A sobra vira margem igual dos dois lados do bloco (dentro do conteúdo da `Tela`), nunca um buraco à direita.
+  const margens = await page.getByTestId('bloco-dos-contratos').evaluate((el) => {
+    const pai = el.parentElement!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { esquerda: r.left - pai.left, direita: pai.right - r.right };
+  });
+  expect(margens.esquerda).toBeGreaterThan(0);
+  expect(Math.abs(margens.esquerda - margens.direita)).toBeLessThanOrEqual(1);
+  // Grade auto-fill: com 1832 de bloco, mais de uma célula por linha (os botões da 1ª linha na mesma altura).
+  const copiar = page.getByRole('button', { name: /^Copiar campo / });
+  await expect(copiar).toHaveCount(12);
+  const primeiro = (await copiar.nth(0).boundingBox())!;
+  const segundo = (await copiar.nth(1).boundingBox())!;
+  expect(Math.abs(primeiro.y - segundo.y)).toBeLessThanOrEqual(1);
+  expect(segundo.x - primeiro.x).toBeGreaterThanOrEqual(280);
+  await capturar(page, 'contratos-2560');
+});
+
+test('390: uma coluna (modelos, prazo, campos) e a grade dos campos em uma coluna', async ({ page }) => {
+  await abrirModelos(page, { largura: 390, modelos: MODELOS_DO_DESENHO });
+  await expect(page.getByText('Prestação de serviço')).toBeVisible();
+  const { modelos, prazo, campos } = await caixas(page);
+  expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
+  expect(campos.y).toBeGreaterThan(prazo.y + prazo.height);
+  const copiar = page.getByRole('button', { name: /^Copiar campo / });
+  const primeiro = (await copiar.nth(0).boundingBox())!;
+  const segundo = (await copiar.nth(1).boundingBox())!;
+  expect(Math.abs(primeiro.x - segundo.x)).toBeLessThanOrEqual(1);
+  expect(segundo.y).toBeGreaterThan(primeiro.y);
+  await capturar(page, 'contratos-390');
+});
+
+// ---------------------------------------------------------------- treinador: prazo para assinar (28/11, apoio da tela)
+
+/** `GET`/`PUT /consultoria/contratos` com o valor guardado entre as chamadas. */
+function rotasDoPrazo(inicial: number | null, put?: RespostasApi[string]): RespostasApi {
+  let prazoDias = inicial;
+  return {
+    'GET /consultoria/contratos': (_p, r) => json(r, { prazoDias }),
+    'PUT /consultoria/contratos': put ?? ((p, r) => {
+      prazoDias = (p.corpo as { prazoDias: number | null }).prazoDias;
+      return json(r, { prazoDias });
+    }),
+  };
+}
+const opcaoDoPrazo = (page: Page, rotulo: string) =>
+  page.getByRole('radiogroup', { name: 'Quando o aluno não assina' }).getByRole('radio', { name: rotulo, exact: true });
+const putsDoPrazo = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/contratos').map((p) => p.corpo);
+
+for (const largura of [390, 1280]) {
+  test.describe(`prazo para assinar em ${largura} px`, () => {
+    test('"Travar" nasce com 7 dias, o atalho troca, salvar pelo rodapé; sem "Tudo salvo" solto; desligar manda nulo', async ({ page }) => {
+      const api = await abrirModelos(page, { largura, modelos: [MODELO], rotas: rotasDoPrazo(null) });
+      await expect(opcaoDoPrazo(page, 'Não travar o acesso')).toBeChecked();
+      await expect(page.getByText('Tudo salvo')).toHaveCount(0);
+      await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+      // A explicação longa é o ⓘ do título.
+      await expect(page.getByRole('button', { name: 'Sobre o prazo para assinar' })).toBeVisible();
+      await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
+      const dias = page.getByLabel('Dias para assinar', { exact: true });
+      await expect(dias).toHaveValue('7');
+      await expect(page.getByText('De 1 a 60 dias. Vale para os contratos gerados daqui em diante.')).toBeVisible();
+      await expect(page.getByText('Alterações não salvas')).toBeVisible();
+      // Atalho que preenche o campo (regra 17): botão comum; o campo recebe o valor e o foco.
+      await page.getByRole('group', { name: 'Atalhos de dias para assinar' }).getByRole('button', { name: '15 dias', exact: true }).click();
+      await expect(dias).toHaveValue('15');
+      await expect(dias).toBeFocused();
+      await page.getByRole('button', { name: 'Salvar prazo' }).click();
+      await expect(page.getByText('Prazo para assinar salvo.')).toBeVisible();
+      await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+      await opcaoDoPrazo(page, 'Não travar o acesso').click();
+      await page.getByRole('button', { name: 'Salvar prazo' }).click();
+      await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+      expect(putsDoPrazo(api.pedidos)).toEqual([{ prazoDias: 15 }, { prazoDias: null }]);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('fora de 1 a 60 não chama a API; o 422 aparece junto do campo; Cancelar volta ao salvo', async ({ page }) => {
+      const api = await abrirModelos(page, {
+        largura, modelos: [MODELO],
+        rotas: rotasDoPrazo(10, erroApi(422, 'Confira o prazo para assinar.', 'CONTRATO_PRAZO_INVALIDO', [{ field: 'prazoDias', message: 'Informe de 1 a 60 dias, ou deixe em branco para não travar o acesso.' }])),
+      });
+      const dias = page.getByLabel('Dias para assinar', { exact: true });
+      await expect(dias).toHaveValue('10');
+      await dias.fill('0');
+      await page.getByRole('button', { name: 'Salvar prazo' }).click();
+      await expect(page.getByText('Informe um número inteiro de 1 a 60 dias.')).toBeVisible();
+      await expect(dias).toBeFocused();
+      expect(putsDoPrazo(api.pedidos)).toEqual([]);
+      await dias.fill('30');
+      await page.getByRole('button', { name: 'Salvar prazo' }).click();
+      await expect(page.getByText('Informe de 1 a 60 dias, ou deixe em branco para não travar o acesso.')).toBeVisible();
+      await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await expect(dias).toHaveValue('10');
+      await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+      expect(api.naoTratadas).toEqual([]);
+    });
+
+    test('só CONTRATO_LER: o prazo só para leitura com o motivo, sem escolha nem salvar', async ({ page }) => {
+      const api = await abrirModelos(page, { largura, modelos: [MODELO], permissoes: [...PERMISSOES_TREINADOR, 'CONTRATO_LER'], rotas: rotasDoPrazo(15) });
+      await expect(page.getByLabel('Quando o aluno não assina: Trava o acesso depois de 15 dias')).toBeVisible();
+      await expect(page.getByText('Seu perfil só vê o prazo. Para mudar, peça a quem administra a consultoria.')).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Quando o aluno não assina' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Salvar prazo' })).toHaveCount(0);
+      // Os campos para copiar continuam à vista (servem para ler o modelo).
+      await expect(page.getByRole('button', { name: 'Copiar campo Nome do aluno' })).toBeVisible();
+      expect(api.naoTratadas).toEqual([]);
+    });
+
+    test('erro ao carregar o prazo: mensagem com "Tentar de novo" só no cartão; os modelos seguem', async ({ page }) => {
+      await abrirModelos(page, { largura, modelos: [MODELO], rotas: { 'GET /consultoria/contratos': erroApi(500, 'Erro interno no servidor.') } });
+      await expect(page.getByText('Prestação de serviço')).toBeVisible();
+      await expect(page.getByText('Erro interno no servidor.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+    });
+  });
+}
+
+test('vazio útil: três passos e um só "Novo modelo"; copiar um campo avisa', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await abrirModelos(page, { largura: 1280 });
+  await expect(page.getByText('Nenhum modelo de contrato')).toBeVisible();
+  await expect(page.getByText('Use os campos que o app preenche, como nome, CPF, plano e valor.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Novo modelo' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Copiar campo CPF do aluno' }).click();
+  await expect(page.getByText('Campo CPF do aluno copiado.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('{aluno_cpf}');
 });
 
 // ---------------------------------------------------------------- treinador: ficha

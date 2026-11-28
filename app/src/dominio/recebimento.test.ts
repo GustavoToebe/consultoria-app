@@ -1,0 +1,119 @@
+import { estadoDasFormas } from './formasDeRecebimento';
+import {
+  arranjoDoRecebimento, avisoDoCelular, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
+  previaNaPlataforma, salvarEmSequencia, textoDoResultado, type SecaoDoSalvar,
+} from './recebimento';
+
+const comInfinitePay = { naInstalacao: true, configurada: true };
+const semOt = { naInstalacao: false, ativa: false };
+
+describe('arranjoDoRecebimento', () => {
+  it('três colunas da faixa larga em diante; abaixo, uma coluna', () => {
+    expect(arranjoDoRecebimento('compacta', 342).tresColunas).toBe(false);
+    expect(arranjoDoRecebimento('normal', 1500).tresColunas).toBe(false);
+    expect(arranjoDoRecebimento('larga', 1552).tresColunas).toBe(true);
+    expect(arranjoDoRecebimento('ultralarga', 3344).tresColunas).toBe(true);
+  });
+
+  it('as integrações só recolhem abaixo da faixa normal (1024 px de área)', () => {
+    expect(arranjoDoRecebimento('compacta', 976).integracoesRecolhem).toBe(true);
+    expect(arranjoDoRecebimento('normal', 976).integracoesRecolhem).toBe(false);
+    expect(arranjoDoRecebimento('larga', 1552).integracoesRecolhem).toBe(false);
+  });
+
+  it('InfinitePay e Kiwify lado a lado quando a coluna das integrações comporta dois cartões de 480 e o vão', () => {
+    // Uma coluna: a das integrações é a largura toda (984 = 2 × 480 + 24).
+    expect(arranjoDoRecebimento('normal', 983).integracoesLadoALado).toBe(false);
+    expect(arranjoDoRecebimento('normal', 984).integracoesLadoALado).toBe(true);
+    // Três colunas: tira 480 + 400 + 2 × 24 (1912 de largura útil dá 984 para as integrações).
+    expect(arranjoDoRecebimento('larga', 1911).integracoesLadoALado).toBe(false);
+    expect(arranjoDoRecebimento('larga', 1912).integracoesLadoALado).toBe(true);
+  });
+
+  it('com "Largura do conteúdo" Limitada (1800) na ultralarga: três colunas e os cartões um embaixo do outro', () => {
+    expect(arranjoDoRecebimento('ultralarga', 1800)).toEqual({ tresColunas: true, integracoesRecolhem: false, integracoesLadoALado: false });
+  });
+
+  it('antes da medida (largura 0, compacta): uma coluna, recolhida, nada lado a lado', () => {
+    expect(arranjoDoRecebimento('compacta', 0)).toEqual({ tresColunas: false, integracoesRecolhem: true, integracoesLadoALado: false });
+  });
+});
+
+describe('recebimento', () => {
+  it('na web a prévia é a de sempre; no iPhone e no Android com as chaves desligadas, nenhum botão nem frase', () => {
+    const estado = { ...estadoDasFormas(null), infinitePay: true };
+    const web = previaNaPlataforma(estado, comInfinitePay, semOt, 'web', {});
+    expect(web.modo).toBe('botao');
+    expect(web.botoes).toEqual(['Pagar']);
+    for (const p of ['ios', 'android'] as const) {
+      const celular = previaNaPlataforma(estado, comInfinitePay, semOt, p, {});
+      expect(celular).toEqual(expect.objectContaining({ modo: 'informar', botoes: [], combinar: null }));
+    }
+  });
+
+  it('no iPhone com a chave da loja ligada a prévia volta a ter os botões; só o Manual combina', () => {
+    const estado = { ...estadoDasFormas(null), infinitePay: true };
+    expect(previaNaPlataforma(estado, comInfinitePay, semOt, 'ios', { pagarNoIos: true }).botoes).toEqual(['Pagar']);
+    const soManual = { ...estado, infinitePay: false };
+    const r = previaNaPlataforma(soManual, comInfinitePay, semOt, 'web', {});
+    expect(r.modo).toBe('combinar');
+    expect(r.combinar).toMatch(/combinar a forma de pagamento/);
+  });
+
+  it('o aviso do celular cita só a loja desligada', () => {
+    expect(avisoDoCelular({})).toBe('No app do iPhone e do Android: só valor e vencimento, sem botão (regra das lojas).');
+    expect(avisoDoCelular({ pagarNoIos: true })).toBe('No app do Android: só valor e vencimento, sem botão (regra das lojas).');
+    expect(avisoDoCelular({ pagarNoIos: true, pagarNoAndroid: true })).toBeNull();
+  });
+
+  it('a cobrança de exemplo é do mês, aberta e vence em 5 dias', () => {
+    expect(cobrancaDeExemplo('2026-11-28')).toEqual(expect.objectContaining({
+      competencia: '2026-11-01', vencimento: '2026-12-03', situacao: 'ABERTA', vencida: false, tipo: 'MENSALIDADE',
+    }));
+  });
+
+  it('o selo do que falta: InfiniteTag e chave Pix, só com a forma ligada', () => {
+    expect(faltaNaInfinitePay(true, false)).toBe(FALTA_A_INFINITETAG);
+    expect(faltaNaInfinitePay(true, undefined)).toBeNull();
+    expect(faltaNaInfinitePay(false, false)).toBeNull();
+    expect(faltaNoPix(true, false)).toBe(FALTA_A_CHAVE_PIX);
+    expect(faltaNoPix(true, true)).toBeNull();
+  });
+});
+
+function secao(id: string, valida: boolean, resultado: 'salvo' | 'erro' | 'recarregado', ordem: string[]): SecaoDoSalvar & { focos: boolean[] } {
+  const focos: boolean[] = [];
+  return {
+    id, rotulo: id, focos,
+    validar: (focar) => { focos.push(focar); return valida; },
+    salvar: () => { ordem.push(id); return Promise.resolve(resultado); },
+  };
+}
+
+describe('salvarEmSequencia', () => {
+  it('com um campo inválido nada é enviado e só a primeira seção com erro recebe o foco', async () => {
+    const ordem: string[] = [];
+    const a = secao('A', true, 'salvo', ordem);
+    const b = secao('B', false, 'salvo', ordem);
+    const c = secao('C', false, 'salvo', ordem);
+    const r = await salvarEmSequencia([a, b, c]);
+    expect(ordem).toEqual([]);
+    expect(b.focos).toEqual([true]);
+    expect(c.focos).toEqual([false]);
+    expect(r.map((x) => x.id)).toEqual(['B', 'C']);
+    expect(textoDoResultado(r)).toBe('Nada foi salvo. Corrija os campos marcados em: B, C.');
+  });
+
+  it('envia na ordem e segue depois de uma falha; o que foi salvo fica', async () => {
+    const ordem: string[] = [];
+    const r = await salvarEmSequencia([secao('Formas', true, 'salvo', ordem), secao('InfinitePay', true, 'erro', ordem), secao('Kiwify', true, 'recarregado', ordem)]);
+    expect(ordem).toEqual(['Formas', 'InfinitePay', 'Kiwify']);
+    expect(textoDoResultado(r)).toBe('Salvo: Formas. Não foi possível salvar: InfinitePay. Alterado em outro lugar, mostramos o mais recente: Kiwify.');
+  });
+
+  it('seção que rejeita conta como erro; tudo salvo não tem frase', async () => {
+    const quebrada: SecaoDoSalvar = { id: 'X', rotulo: 'X', validar: () => true, salvar: () => Promise.reject(new Error('x')) };
+    expect(await salvarEmSequencia([quebrada])).toEqual([{ id: 'X', rotulo: 'X', resultado: 'erro' }]);
+    expect(textoDoResultado([{ id: 'A', rotulo: 'A', resultado: 'salvo' }])).toBeNull();
+  });
+});

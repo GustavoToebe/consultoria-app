@@ -62,7 +62,7 @@ const COLECOES: PastaModelo[] = [
 ];
 let seq = 0;
 const modelo = (tipo: TipoReceita, nome: string, pastaId: string | null, conteudo: unknown = null, descricao: string | null = 'Modelo fictício para a revisão da tela larga.'): Receita =>
-  ({ id: `r0000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, tipo, nome, descricao, conteudo, ordem: seq, pastaId, versao: 1 });
+  ({ id: `r0000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`, tipo, origem: 'CONSULTORIA', nome, descricao, conteudo, ordem: seq, pastaId, versao: 1 });
 
 const ARROZ: Alimento = alimento(900, 'Arroz fictício', 128, 2.5, 28, 0.2);
 const PAO: Alimento = alimento(901, 'Pão fictício', 266, 8.4, 49.6, 3.2);
@@ -262,18 +262,36 @@ for (const [largura, altura, colunas] of ESPERADO) {
     });
     await semRolagemHorizontal(page);
 
-    // Editor do modelo de dieta: o nome não passa de LARGURA_EDITOR (1040).
+    // "Sobre o modelo" sem vão vazio ao lado (28/11): os campos vão de um recuo do cartão ao outro, o mesmo dos dois lados.
+    // O recuo é medido (com título, o cartão é "rente" e o recuo fica no corpo, não na caixa do cartão), até 32 px.
+    const caixaDoCartao = (campo: Locator) => campo.evaluate((e) => {
+      const r = e.closest('[data-testid="cartao"]')!.getBoundingClientRect();
+      return { esquerda: r.left, direita: r.right };
+    });
+    const preencheOCartao = (cartao: { esquerda: number; direita: number }, esquerda: number, direita: number) => {
+      const [antes, depois] = [esquerda - cartao.esquerda, cartao.direita - direita];
+      expect(Math.abs(antes - depois)).toBeLessThanOrEqual(2);
+      expect(antes).toBeGreaterThan(0);
+      expect(antes).toBeLessThanOrEqual(32);
+    };
+
+    // Editor do modelo de dieta: só o nome no cartão (a gravação do conteúdo não leva descrição), na largura toda dele.
     await page.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`);
     await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
-    expect((await page.getByLabel('Nome do modelo').boundingBox())!.width).toBeLessThanOrEqual(1042);
+    const nomeDaDieta = page.getByLabel('Nome do modelo');
+    const caixaDaDieta = (await nomeDaDieta.boundingBox())!;
+    preencheOCartao(await caixaDoCartao(nomeDaDieta), caixaDaDieta.x, caixaDaDieta.x + caixaDaDieta.width);
     await semRolagemHorizontal(page);
 
-    // Editor do modelo de mobilidade: Nome e Descrição juntos não passam de 1040.
+    // Editor do modelo de mobilidade: Nome (1/3) e Descrição (2/3) na mesma linha, juntos na largura toda do cartão.
     await page.goto(`/treinador/planejamento/modelo/${M_MOB.id}`);
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
-    const nome = (await page.getByLabel('Nome do modelo').boundingBox())!;
+    const campoNome = page.getByLabel('Nome do modelo');
+    const nome = (await campoNome.boundingBox())!;
     const descricao = (await page.getByLabel('Descrição (opcional)').boundingBox())!;
-    expect(descricao.x + descricao.width - nome.x).toBeLessThanOrEqual(1042);
+    expect(Math.abs(nome.y - descricao.y)).toBeLessThan(2);
+    expect(nome.width / (nome.width + descricao.width)).toBeCloseTo(1 / 3, 2);
+    preencheOCartao(await caixaDoCartao(campoNome), nome.x, descricao.x + descricao.width);
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);
   });
@@ -300,7 +318,8 @@ test('390 px: os botões da busca do Planejamento quebram linha e "Nova semana d
   // tela larga: revisão (24/11)
   await preparar(page, 390, 844);
   await page.goto('/treinador/planejamento?aba=treino');
-  const nova = page.getByRole('button', { name: 'Nova semana de treino' });
+  // A do topo; cada coleção tem o seu "+" ("Nova semana de treino em <coleção>").
+  const nova = page.getByRole('button', { name: 'Nova semana de treino', exact: true });
   await expect(nova).toBeVisible();
   const caixa = (await nova.boundingBox())!;
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(390 - 16);

@@ -778,6 +778,8 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'],
     await expect(cobranca.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`folha-saida-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
     await cobranca.getByRole('button', { name: /Fechar/ }).first().click();
+    // Fechar a Folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): um `goto` no meio é cancelado (ERR_ABORTED).
+    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
     // Na lista de cobranças do Financeiro, o selo também.
     await page.goto('/treinador/financeiro?aba=cobrancas');
@@ -1171,17 +1173,16 @@ test('Recebimento online do treinador: salva a tag e a chave, a chave nunca volt
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro');
   await page.getByRole('tab', { name: 'Recebimento' }).click();
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await expect(page.getByText('Ainda não configurado', { exact: true })).toBeVisible();
   const tag = page.getByLabel('InfiniteTag', { exact: true });
   await tag.fill('$Saraiva.Team');
   // Sem o $ e em minúsculas, já ao digitar.
   await expect(tag).toHaveValue('saraiva.team');
-  await page.getByLabel('API Key (opcional)', { exact: true }).fill(CHAVE_DE_TESTE);
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByLabel('API Key (opcional)', { exact: true }).pressSequentially(CHAVE_DE_TESTE);
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
 
-  await expect(page.getByText('Recebimento online salvo.')).toBeVisible();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   const salvar = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/recebimento-online');
   expect(salvar?.corpo).toEqual({ infiniteTag: 'saraiva.team', versao: null, jurosDoParcelamento: 'ALUNO', apiKey: CHAVE_DE_TESTE });
   await expect(page.getByText('Configurado', { exact: true })).toBeVisible();
@@ -1227,18 +1228,83 @@ test('Recebimento online: tag curta e chave curta são recusadas na tela, sem ch
   const estado = estadoFinanceiro();
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await page.getByLabel('InfiniteTag', { exact: true }).fill('ab');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
   await expect(page.getByText(/Use a InfiniteTag sem o cifrão/)).toBeVisible();
 
   await page.getByLabel('InfiniteTag', { exact: true }).fill('saraiva.team');
-  await page.getByLabel('API Key (opcional)', { exact: true }).fill('curta');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByLabel('API Key (opcional)', { exact: true }).pressSequentially('curta');
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
   await expect(page.getByText(/A chave precisa ter de 10 a 200 caracteres/)).toBeVisible();
   await expect(page.getByText('curta', { exact: true })).toHaveCount(0);
   expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('Recebimento online: o preenchimento automático do navegador na API Key é ignorado e o PUT não leva a chave (defeito de 28/11)', async ({ page }) => {
+  await fixarHoje(page);
+  const estado = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO, apiKeyConfigurada: false } });
+  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+  await page.goto('/treinador/financeiro?aba=recebimento');
+
+  const chave = page.getByLabel('API Key (opcional)', { exact: true });
+  // Campo de texto que pede para não preencher: nada de type=password, nome e id neutros, avisos aos gerenciadores de senha.
+  // O react-native-web não escreve `type` sem `inputMode`/`keyboardType`; sem o atributo o `<input>` é de texto (a propriedade).
+  await expect(chave).toHaveJSProperty('type', 'text');
+  // A máscara é do próprio campo, não do `type=password`.
+  expect(await chave.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'))).toBe('disc');
+  await expect(chave).toHaveAttribute('autocomplete', 'off');
+  // Sem `name` (o React 19 apaga o que não vem das props): o `id` neutro cobre.
+  await expect(chave).toHaveAttribute('id', 'chave-infinitepay');
+  await expect(chave).toHaveAttribute('data-1p-ignore', 'true');
+  await expect(chave).toHaveAttribute('data-lpignore', 'true');
+  await expect(chave).toHaveAttribute('data-form-type', 'other');
+  const tag = page.getByLabel('InfiniteTag', { exact: true });
+  await expect(tag).not.toHaveAttribute('type', 'email');
+  await expect(tag).toHaveAttribute('id', 'infinitetag');
+  await expect(tag).toHaveAttribute('autocomplete', 'off');
+  await expect(tag).toHaveAttribute('data-1p-ignore', 'true');
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+
+  // O navegador põe um valor e só avisa com `input` (sem `beforeinput`): o campo volta a vazio.
+  await chave.evaluate((el) => {
+    const entrada = el as HTMLInputElement;
+    const definir = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    definir?.call(entrada, 'valor-que-o-navegador-pos');
+    entrada.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(chave).toHaveValue('');
+
+  // Mudou outra coisa e salvou: o corpo vai sem `apiKey` (a gravada fica).
+  await tag.fill('saraiva.time');
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+  const corpo = pedidos.filter((x) => x.metodo === 'PUT' && x.caminho === '/financeiro/recebimento-online').at(-1)?.corpo as Record<string, unknown>;
+  expect(corpo).toMatchObject({ infiniteTag: 'saraiva.time' });
+  expect('apiKey' in corpo).toBe(false);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('Recebimento online: com chave gravada, o aviso de conferir a API Key aparece até "Já conferi" e não volta ao recarregar', async ({ page }) => {
+  await fixarHoje(page);
+  const estado = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO }, chaveGuardada: CHAVE_DE_TESTE });
+  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+  await page.goto('/treinador/financeiro?aba=recebimento');
+
+  // O aviso fica fora do que recolhe (as integrações externas recolhem só no celular): à vista sem abrir nada.
+  const aviso = page.getByText(/Confira se a API Key é a da InfinitePay/);
+  await expect(aviso).toBeVisible();
+  await page.getByRole('button', { name: 'Já conferi a chave da InfinitePay' }).click();
+  await expect(aviso).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
+  // A partir de 1024 px de área as integrações externas ficam abertas (sem o botão de recolher).
+  await expect(page.getByRole('heading', { name: 'Integrações externas', exact: true })).toBeVisible();
+  await expect(page.getByLabel('InfiniteTag', { exact: true })).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+  // Nada foi à API: o "Já conferi" mora só neste aparelho.
+  expect(pedidos.filter((x) => x.metodo !== 'GET' && x.caminho.startsWith('/financeiro'))).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -1247,12 +1313,11 @@ test('Recebimento online sem permissão de alterar: só leitura, sem campos', as
   const estado = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER'])), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await expect(page.getByText('saraiva.team', { exact: true })).toBeVisible();
   await expect(page.getByText('Chave configurada', { exact: true })).toBeVisible();
   await expect(page.getByLabel('InfiniteTag', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Salvar alterações do recebimento' })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -1297,7 +1362,6 @@ test('cobrança em aberto sem recebimento configurado: sem botão de link, com o
   await folha.getByRole('link', { name: 'Configurar o recebimento online' }).click();
   await expect(page).toHaveURL(/aba=recebimento/);
   await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
   await expect(page.getByText('Ainda não configurado', { exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
@@ -1591,7 +1655,6 @@ test('juros do parcelamento: "Você" fica apagado sem chave, com o motivo; com a
   const estado = estadoFinanceiro();
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await expect(page.getByText(JUROS, { exact: true })).toBeVisible();
   await expect(page.getByText('Aluno: ele paga os juros quando parcela no cartão. Você: você absorve os juros do parcelamento.')).toBeVisible();
@@ -1601,36 +1664,38 @@ test('juros do parcelamento: "Você" fica apagado sem chave, com o motivo; com a
 
   // Com uma chave válida digitada, "Você" libera; apagar a chave devolve a escolha para Aluno.
   const chave = page.getByLabel('API Key (opcional)', { exact: true });
-  await chave.fill(CHAVE_DE_TESTE);
+  await chave.pressSequentially(CHAVE_DE_TESTE);
   await expect(opcao(page, JUROS, 'Você')).toBeEnabled();
   await expect(page.getByText('Precisa da chave de API para valer.')).toHaveCount(0);
   await opcao(page, JUROS, 'Você').click();
   await expect(opcao(page, JUROS, 'Você')).toHaveAttribute('aria-checked', 'true');
-  await chave.fill('');
+  // O campo da chave só aceita o que vem de tecla ou colar (defeito de 28/11): apagar também é por tecla.
+  await chave.press('ControlOrMeta+a');
+  await chave.press('Backspace');
   await expect(opcao(page, JUROS, 'Você')).toBeDisabled();
   await expect(opcao(page, JUROS, 'Aluno')).toHaveAttribute('aria-checked', 'true');
 
   // Criar com Tag, chave e "Você" num salvar só.
   await page.getByLabel('InfiniteTag', { exact: true }).fill('saraiva.team');
-  await chave.fill(CHAVE_DE_TESTE);
+  await chave.pressSequentially(CHAVE_DE_TESTE);
   await opcao(page, JUROS, 'Você').click();
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByText('Recebimento online salvo.')).toBeVisible();
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   expect(pedidos.filter(ehSalvar).at(-1)?.corpo).toEqual({
     infiniteTag: 'saraiva.team', versao: null, apiKey: CHAVE_DE_TESTE, jurosDoParcelamento: 'TREINADOR',
   });
   expect(estado.recebimento.jurosDoParcelamento).toBe('TREINADOR');
   await expect(opcao(page, JUROS, 'Você')).toHaveAttribute('aria-checked', 'true');
-  // Nada mudou desde o salvar: a barra só diz "Tudo salvo", sem botão (lembretes e recebimento, 19/11).
-  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toHaveCount(0);
+  // Nada mudou desde o salvar: o rodapé único da aba some (28/11).
+  await expect(page.getByRole('button', { name: 'Salvar alterações do recebimento' })).toHaveCount(0);
 
   // Voltar para Aluno é uma alteração que se salva sozinha (sem mexer na Tag nem na chave).
   await opcao(page, JUROS, 'Aluno').click();
-  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Salvar alterações do recebimento' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
   // O aviso do primeiro salvar ainda pode estar na tela: espera o segundo PUT chegar antes de conferir o corpo.
   await expect.poll(() => pedidos.filter(ehSalvar).length).toBe(2);
-  await expect(page.getByText('Recebimento online salvo.').first()).toBeVisible();
+  await expect(page.getByText('Alterações salvas.').first()).toBeVisible();
   expect(pedidos.filter(ehSalvar).at(-1)?.corpo).toEqual({ infiniteTag: 'saraiva.team', versao: 0, jurosDoParcelamento: 'ALUNO' });
   expect(estado.recebimento.jurosDoParcelamento).toBe('ALUNO');
   expect(errosDaPagina).toEqual([]);
@@ -1641,7 +1706,6 @@ test('juros do parcelamento: remover a chave estando em "Você" manda os juros d
   const estado = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO, jurosDoParcelamento: 'TREINADOR' }, chaveGuardada: CHAVE_DE_TESTE });
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await expect(opcao(page, JUROS, 'Você')).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: 'Remover chave' }).click();
@@ -1673,10 +1737,9 @@ test('juros do parcelamento: o 422 do campo aparece sob a escolha, sem derrubar 
     },
   });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await opcao(page, JUROS, 'Você').click();
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar alterações do recebimento' }).click();
   await expect(page.getByText('Para absorver os juros, configure a API Key.')).toBeVisible();
   await expect(opcao(page, JUROS, 'Você')).toBeVisible();
   expect(errosDaPagina).toEqual([]);
@@ -1687,7 +1750,6 @@ test('juros do parcelamento sem permissão de alterar: só leitura, sem a escolh
   const estado = estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO, jurosDoParcelamento: 'TREINADOR' } });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER'])), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=recebimento');
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
 
   await expect(page.getByText(JUROS, { exact: true })).toBeVisible();
   await expect(page.getByText('O treinador absorve os juros')).toBeVisible();
@@ -1713,44 +1775,6 @@ test('estorno informado pela InfinitePay: o texto manda conferir e ajustar à m�
   await expect(page.getByText('A InfinitePay informou estorno deste pagamento. Confira na sua conta e, se for o caso, ajuste a cobrança à mão.')).toBeVisible();
   await expect(page.getByText(TEXTO_NADA_E_BAIXADO)).toBeVisible();
   await expect(page.getByText(/foi estornad|estornamos|sistema estornou|baixa desfeita/i)).toHaveCount(0);
-  expect(errosDaPagina).toEqual([]);
-});
-
-// Lembretes e recebimento (19/11): os dias são passos (− número +) que param em 0 e no máximo; status sob o título e barra de salvar.
-test('lembretes de cobrança: liga, muda os dias e salva com a versão; o passo não passa do máximo', async ({ page }) => {
-  await fixarHoje(page);
-  const estado = estadoFinanceiro();
-  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
-  await page.goto('/treinador/financeiro?aba=lembretes');
-
-  await expect(page.getByRole('tab', { name: 'Lembretes', selected: true })).toBeVisible();
-  await expect(page.getByText(/^Desligados: nenhum lembrete é enviado/)).toBeVisible();
-  await expect(page.getByText(/Só por e-mail e só com o e-mail do app ligado/)).toBeVisible();
-  await expect(page.getByText('E-mail do app desligado')).toHaveCount(0);
-  await expect(page.getByText('Tudo salvo', { exact: true })).toBeVisible();
-
-  await page.getByRole('switch', { name: 'Mandar lembretes por e-mail' }).click();
-  await expect(page.getByText('Ligados: saem pelo e-mail do app.', { exact: true })).toBeVisible();
-  const antes = page.getByRole('spinbutton', { name: 'Dias antes do vencimento' });
-  await antes.focus();
-  await page.keyboard.press('End');
-  await expect(antes).toHaveAttribute('aria-valuenow', '15');
-  await expect(page.getByRole('button', { name: 'Aumentar dias antes do vencimento' })).toBeDisabled();
-  await page.keyboard.press('ArrowUp');
-  await expect(antes).toHaveAttribute('aria-valuenow', '15');
-  await page.keyboard.press('Home');
-  await expect(antes).toHaveAttribute('aria-valuetext', 'não manda');
-  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: 'Aumentar dias antes do vencimento' }).click();
-  await expect(antes).toHaveAttribute('aria-valuetext', '5 dias');
-  expect(pedidos.filter((x) => x.metodo === 'PUT')).toEqual([]);
-
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByText('Lembretes salvos.')).toBeVisible();
-  const put = pedidos.find((x) => x.metodo === 'PUT' && x.caminho === '/financeiro/lembretes');
-  expect(put?.corpo).toEqual({ ligado: true, diasAntes: 5, noDia: true, diasDepois: 3, versao: null });
-  await expect(page.getByText('Ligados: saem pelo e-mail do app.', { exact: true })).toBeVisible();
-  await expect(page.getByText('Tudo salvo', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

@@ -46,12 +46,13 @@ async function semAChaveInteira(page: Page, chave: string) {
     || [...document.querySelectorAll('input, textarea')].some((e) => (e as HTMLInputElement).value.includes(c)), chave)).toBe(false);
 }
 
-const salvarFormas = (page: Page) => page.getByRole('button', { name: 'Salvar formas de recebimento' });
-/** Lembretes e recebimento (19/11): sem alteração, a barra das formas só diz "Tudo salvo", sem botão desativado. */
+/** O rodapé único da aba Recebimento (28/11): "Alterações não salvas · Descartar · Salvar", só com alguma alteração. */
+const salvarFormas = (page: Page) => page.getByRole('button', { name: 'Salvar alterações do recebimento' });
+/** Sem alteração não há rodapé (nem "Tudo salvo", nem botão desativado). */
 async function semAlteracaoNasFormas(page: Page) {
   await expect(salvarFormas(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Descartar alterações das formas de recebimento' })).toHaveCount(0);
-  await expect(page.getByText('Tudo salvo', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Descartar alterações do recebimento' })).toHaveCount(0);
+  await expect(page.getByText('Alterações não salvas', { exact: true })).toHaveCount(0);
 }
 const tipoDaChave = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Tipo da chave' }).getByRole('radio', { name: rotulo, exact: true });
 
@@ -61,7 +62,9 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
   const { pedidos, errosDaPagina } = await abrirRecebimento(page, estado);
 
   await expect(page.getByText('Formas de recebimento', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /Integrações externas opcionais, recolhido/i }).click();
+  // A partir de 1024 px de área as integrações externas não recolhem: o cartão da InfinitePay já está à vista, sem botão de abrir.
+  await expect(page.getByRole('heading', { name: 'Integrações externas', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Integrações externas, (recolhido|expandido)$/ })).toHaveCount(0);
   await expect(page.getByText('Recebimento online pela InfinitePay', { exact: true })).toBeVisible();
   await expect(page.getByText('Sempre ligado', { exact: true })).toBeVisible();
   await semAlteracaoNasFormas(page);
@@ -77,6 +80,10 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
   await page.screenshot({ path: `${CAPTURAS}/pix-erros-1280.png`, fullPage: true });
 
   await tipoDaChave(page, 'E-mail').click();
+  // Chave do tipo E-mail é onde o navegador poria o e-mail do login: o campo pede para não preencher (defeito de 28/11).
+  for (const [nome, valor] of [['autocomplete', 'off'], ['id', 'chave-pix'], ['data-1p-ignore', 'true'], ['data-lpignore', 'true'], ['data-form-type', 'other']]) {
+    await expect(page.getByLabel('Chave Pix', { exact: true })).toHaveAttribute(nome, valor);
+  }
   await page.getByLabel('Chave Pix', { exact: true }).fill('treinador@');
   await page.getByLabel('Nome do recebedor').fill('Treino Exemplo');
   await page.getByLabel('Cidade').fill('Cascavel');
@@ -88,7 +95,7 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
 
   await page.getByLabel('Chave Pix', { exact: true }).fill(CHAVE_PIX_FALSA);
   await salvarFormas(page).click();
-  await expect(page.getByText('Formas de recebimento salvas.')).toBeVisible();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   expect(corposDasFormas(estado)[0]).toEqual({
     infinitePay: true, linkProprio: false, pix: true, manual: true, versao: null,
     pixConfig: { tipoChave: 'EMAIL', chave: CHAVE_PIX_FALSA, nomeRecebedor: 'Treino Exemplo', cidade: 'Cascavel' },
@@ -103,7 +110,7 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
   // Mudar só a cidade: o corpo vai sem a chave (o servidor mantém a gravada) e com a versão nova.
   await page.getByLabel('Cidade').fill('Toledo');
   await salvarFormas(page).click();
-  await expect(page.getByText('Formas de recebimento salvas.').first()).toBeVisible();
+  await expect(page.getByText('Alterações salvas.').first()).toBeVisible();
   await expect.poll(() => corposDasFormas(estado).length).toBe(2);
   const segundo = corposDasFormas(estado)[1];
   expect(segundo.versao).toBe(0);
@@ -153,7 +160,7 @@ test('trocar a chave: o campo nasce vazio, a máscara segue o tipo e mudar o tip
   await tipoDaChave(page, 'CPF').click();
   await page.getByLabel('Nova chave Pix').pressSequentially('52998224725');
   await salvarFormas(page).click();
-  await expect(page.getByText('Formas de recebimento salvas.')).toBeVisible();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
   expect(corposDasFormas(estado).at(-1)?.pixConfig).toEqual({ tipoChave: 'CPF', chave: '52998224725', nomeRecebedor: 'Treino Exemplo', cidade: 'Cascavel' });
   await expect(page.getByText('***.***.***-25')).toBeVisible();
   await semAChaveInteira(page, '52998224725');

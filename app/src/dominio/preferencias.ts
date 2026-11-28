@@ -30,6 +30,8 @@ export type DetalhesAbrem = 'LATERAL' | 'CENTRO';
 export type Movimento = 'SISTEMA' | 'REDUZIDO';
 /** Cor das séries do treino (montar e executar): a de cada tipo (padrão) ou a de ação da pessoa em todas (25/11). */
 export type CorDasSeries = 'TIPO' | 'ACAO';
+/** Prévia do aluno ao lado da série aberta no editor de treino (28/11): pela largura da série, sempre aberta ou sempre minimizada. */
+export type PreviaNoEditor = 'AUTOMATICA' | 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA';
 export type ModoPdfDieta = 'simples' | 'detalhado';
 
 /** Última escolha da folha "PDF da dieta". Fica no aparelho, como as outras preferências. */
@@ -58,6 +60,11 @@ export interface Preferencias {
    * na cor de ação. Nos dois modos o nome do tipo continua no selo; no de ação o selo fica neutro.
    */
   corDasSeries: CorDasSeries;
+  /**
+   * Só treinador: a prévia do aluno na série aberta do editor de séries (`dominio/lugarDaPrevia`). Automática abre ao lado
+   * na série larga e minimiza na estreita; o Minimizar e o Prévia do editor gravam as duas fixas.
+   */
+  previaNoEditor: PreviaNoEditor;
   movimento: Movimento;
   /** Só aparece no celular. */
   vibracao: boolean;
@@ -122,6 +129,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   larguraConteudo: 'AUTOMATICA',
   detalhesAbrem: 'LATERAL',
   corDasSeries: 'TIPO',
+  previaNoEditor: 'AUTOMATICA',
   movimento: 'SISTEMA',
   vibracao: true,
   graficos: true,
@@ -158,6 +166,7 @@ const LARGURAS_CONTEUDO: readonly LarguraConteudo[] = ['AUTOMATICA', 'LIMITADA']
 const DETALHES_ABREM: readonly DetalhesAbrem[] = ['LATERAL', 'CENTRO'];
 const MOVIMENTOS: readonly Movimento[] = ['SISTEMA', 'REDUZIDO'];
 const CORES_DAS_SERIES: readonly CorDasSeries[] = ['TIPO', 'ACAO'];
+const PREVIAS_NO_EDITOR: readonly PreviaNoEditor[] = ['AUTOMATICA', 'SEMPRE_ABERTA', 'SEMPRE_MINIMIZADA'];
 
 function entre<T extends string>(valor: unknown, validos: readonly T[], padrao: T): T {
   return typeof valor === 'string' && (validos as readonly string[]).includes(valor) ? (valor as T) : padrao;
@@ -182,6 +191,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     larguraConteudo: entre(o.larguraConteudo, LARGURAS_CONTEUDO, PREFERENCIAS_PADRAO.larguraConteudo),
     detalhesAbrem: entre(o.detalhesAbrem, DETALHES_ABREM, PREFERENCIAS_PADRAO.detalhesAbrem),
     corDasSeries: entre(o.corDasSeries, CORES_DAS_SERIES, PREFERENCIAS_PADRAO.corDasSeries),
+    previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     vibracao: typeof o.vibracao === 'boolean' ? o.vibracao : PREFERENCIAS_PADRAO.vibracao,
     graficos: typeof o.graficos === 'boolean' ? o.graficos : PREFERENCIAS_PADRAO.graficos,

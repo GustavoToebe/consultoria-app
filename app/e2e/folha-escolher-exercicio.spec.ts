@@ -68,6 +68,13 @@ async function abrirEditor(page: Page, largura: number, tema: Tema = 'ESCURO', e
 
 const folhaDe = (page: Page) => page.getByRole('dialog', { name: 'Escolher exercício' });
 const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option');
+/**
+ * O painel "Filtros de exercícios" da folha de escolher (item 10 de 28/11): abaixo de 1024 é a etapa de sempre (a folha
+ * troca de nome); de 1024 em diante é a região com esse nome dentro da mesma folha (por cima da lista até 1439, ao lado a
+ * partir de 1440). O localizador é a folha que a contém, com o rodapé.
+ */
+const etapaDe = (page: Page) => page.getByRole('dialog', { name: 'Filtros de exercícios' })
+  .or(page.getByRole('dialog').filter({ has: page.getByRole('region', { name: 'Filtros de exercícios' }) }));
 const captura = async (page: Page, nome: string) => { if (BASE) await page.screenshot({ path: `${BASE}/${nome}.png` }); };
 
 async function abrirTroca(page: Page) {
@@ -102,9 +109,13 @@ for (const largura of [1280, 390]) {
     // O ✕ do chip tira o pré-filtro: a biblioteca inteira volta.
     await folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito' }).click();
     await expect(opcoes(page)).toHaveCount(LISTA.length);
+    // O mouse que anda aponta a linha (o parado embaixo da folha que abriu, não: o "Atual" acima continuou marcado).
+    await opcoes(page).nth(3).hover();
+    await expect(opcoes(page).nth(3)).toHaveAttribute('aria-selected', 'true');
     await busca.fill('remada');
-    await expect(opcoes(page)).toHaveCount(2);
-    await expect(opcoes(page).nth(1)).toHaveAccessibleName(/^Usar só o nome remada/);
+    // Com resultado na lista, não há a linha do manual (só quando a busca não acha nada).
+    await expect(opcoes(page)).toHaveCount(1);
+    await expect(folhaDe(page).getByRole('option', { name: /^Usar só o nome/ })).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(folha).toHaveCount(0);
     await expect(page.getByText(REMADA.nome).first()).toBeVisible();
@@ -159,7 +170,7 @@ test('folha: a etapa de filtros tem os chips de grupo com a contagem, a busca de
   const { naoTratadas, errosDaPagina } = await abrirEditor(page, 1280);
   await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
   await folhaDe(page).getByRole('button', { name: /^Filtros, / }).click();
-  const etapa = page.getByRole('dialog', { name: 'Filtros de exercícios' });
+  const etapa = etapaDe(page);
   // 14 grupos (mais que 12): a busca no topo; ordem alfabética; a contagem é falada.
   await expect(etapa.getByRole('textbox', { name: 'Buscar grupo' })).toBeVisible();
   const chips = etapa.getByRole('group', { name: 'Grupo muscular' }).getByRole('checkbox');
@@ -233,7 +244,9 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
       await folhaDe(page).getByRole('button', { name: /^Filtros, / }).click();
       await captura(page, `folha-filtros-${largura}-${t}`);
-      await page.getByRole('dialog', { name: 'Filtros de exercícios' }).getByRole('button', { name: 'Cancelar' }).click();
+      // Em 1920 o painel fica ao lado da lista (sem Cancelar): o Esc fecha só o painel, em qualquer largura.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('region', { name: 'Filtros de exercícios' })).toHaveCount(0);
       await folhaDe(page).getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Flexão diamante');
       await expect(folhaDe(page).getByText('Usar “Flexão diamante” como exercício manual', { exact: true })).toBeVisible();
       await captura(page, `adicionar-sem-resultado-${largura}-${t}`);

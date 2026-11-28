@@ -86,6 +86,10 @@ export interface EuResponse {
   contratosHabilitados?: boolean;
   /** Regras de atenção do treinador ligadas na plataforma (`TREINOS_REGRAS_ATENCAO_HABILITADO`); falso ou ausente = o app esconde tudo e não consulta. */
   regrasAtencaoHabilitada?: boolean;
+  /** Cardio intervalado novo liberado (`TREINOS_CARDIO_INTERVALADO_HABILITADO`, D16); falso ou ausente = o editor só oferece o contínuo. */
+  cardioIntervaladoHabilitado?: boolean;
+  /** Importação assistida aceita JPG/PNG e manda o PDF sem texto inteiro ao provedor de IA (4.2); falso ou ausente = só PDF, DOCX, XLSX, CSV e texto. */
+  importacaoPorImagemHabilitada?: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos (DDD + número, sem 55); ausente = sem número, sem "Falar com o treinador". */
   whatsappDaConsultoria?: string;
   /** Só do aluno: links das redes da consultoria que estão preenchidas (a API só manda as preenchidas); ausente = nenhuma. */
@@ -112,11 +116,22 @@ export interface TermosVigentes {
   versao: string;
   rascunho: boolean;
   aceito: boolean;
+  /** Instante do aceite da versão vigente por este usuário (nulo = ainda não aceitou). */
+  aceitoEm?: string | null;
+  /** Os dois documentos já vêm com o contato da consultoria montado (`ContatoDosTermos` na API) e sem as notas internas. */
   documentos: DocumentoDeTermos[];
+  /** Notas para a revisão do advogado: só a equipe as recebe (o aluno, lista vazia); nunca estão no texto. */
+  notasInternas?: NotaInternaDosTermos[];
 }
 
-/** `GET /publico/termos` (sem login): os mesmos documentos do `GET /termos`, sem o `aceito`. */
-export type TermosPublicos = Omit<TermosVigentes, 'aceito'>;
+export interface NotaInternaDosTermos {
+  documentoId: DocumentoDeTermos['id'];
+  documentoTitulo: string;
+  texto: string;
+}
+
+/** `GET /publico/termos` (sem login): os mesmos documentos do `GET /termos` (com o contato genérico), sem o aceite. */
+export type TermosPublicos = Omit<TermosVigentes, 'aceito' | 'aceitoEm' | 'notasInternas'>;
 
 /** `POST /publico/convites-equipe/consultar`: só a marca da consultoria (nada de quem foi convidado). */
 export interface ConviteEquipePublico {
@@ -295,8 +310,8 @@ export interface AlunoResumo {
   tags?: TagDeAluno[];
 }
 
-/** Cores das tags: as de identificação do tema (`CHAVES_DE_IDENTIFICACAO`); a cor resolvida por tema vem de `useTema().identificacao`. */
-export type CorDaTag = 'CIANO' | 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA';
+/** As 10 cores das tags (V119; ordem do seletor em `CHAVES_DAS_TAGS`); a cor resolvida por tema vem de `corDaTagNoTema` (`tema/tokens.ts`). */
+export type CorDaTag = 'CINZA' | 'VERMELHO' | 'LARANJA' | 'AMBAR' | 'VERDE' | 'VERDE_AGUA' | 'CIANO' | 'AZUL' | 'ROXO' | 'ROSA';
 
 /** Tag como o aluno a carrega (`AlunoDetalhe.tags`, `AlunoResumo.tags`, resposta de `PUT /alunos/{id}/tags`). */
 export interface TagDeAluno { id: string; nome: string; cor: CorDaTag }
@@ -775,9 +790,13 @@ export interface ImportacaoDesfeita {
 
 export type TipoReceita = 'SERIES' | 'PLANO_TREINO' | 'PLANO_DIETA' | 'METODOLOGIA' | 'SESSAO_TREINO' | 'REFEICAO' | 'PASTA_PLANO' | 'MOBILIDADE';
 
+/** Quem criou a receita (V115): `PADRAO` do sistema, `CONSULTORIA` da equipe (aba "Da consultoria"). Só o servidor decide. */
+export type OrigemReceita = 'PADRAO' | 'CONSULTORIA';
+
 export interface Receita {
   id: string;
   tipo: TipoReceita;
+  origem: OrigemReceita;
   nome: string;
   descricao: string | null;
   conteudo: unknown;
@@ -1510,6 +1529,12 @@ export interface VersaoDetalhe<C> {
   fim: string | null;
   publicadoEm: string;
   conteudo: C;
+}
+
+/** `GET /atualizacoes/{id}/prescricao/{treino|dieta}`: a versão que o aluno via em `referencia` (o envio; sem envio, agora). `versao` nula = nada publicado na pasta até lá. */
+export interface PrescricaoDaAtualizacao<C> {
+  referencia: string;
+  versao: VersaoDetalhe<C> | null;
 }
 
 /**

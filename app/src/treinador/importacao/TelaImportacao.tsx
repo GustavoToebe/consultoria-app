@@ -16,7 +16,7 @@ import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, type De
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   ARQUIVOS, CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SITUACOES,
-  type ChaveDoFiltro, type FiltrosDaImportacao, type ParametrosDoEndereco,
+  type ChaveDoFiltro, type FiltrosDaImportacao, type ParametrosDoEndereco, type SituacaoDaImportacao,
 } from '../../dominio/filtrosDaImportacao';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { CAMINHO_PLANILHA_COMPLETA, DESTINO_PLANILHA_COMPLETA, ROTULO_PLANILHA_COMPLETA } from '../../dominio/planilhaCompleta';
@@ -25,6 +25,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, LARGURA_EDITOR_DE_CAMPOS, LARGURA_FOLHA_LARGA, LARGURA_MAXIMA, RAIO, espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
+import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
@@ -36,6 +37,7 @@ import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { useGuardaDeSaida, useSairSemPerguntar, useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { FolhaNovaImportacao } from './FolhaNovaImportacao';
+import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { corDoNumero } from '../../ui/indicador';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo, type TipoSelo } from '../../ui/Selo';
@@ -77,7 +79,11 @@ function abrirModelo(nome: string) {
 }
 
 /** Rótulo do destino ("Alunos"), ou o próprio id se a versão da API trouxer um destino que o app não conhece. */
-const rotuloDoDestino = (id: string) => DESTINOS.find((d) => d.id === id)?.rotulo ?? (id === DESTINO_PLANILHA_COMPLETA ? ROTULO_PLANILHA_COMPLETA : id);
+/** A importação assistida concluída também entra no histórico (28/11, 2.5: destino `assistida`, sem nome de arquivo). */
+const ROTULO_ASSISTIDA = 'Importação assistida';
+const rotuloDoDestino = (id: string) =>
+  DESTINOS.find((d) => d.id === id)?.rotulo ?? (id === DESTINO_PLANILHA_COMPLETA ? ROTULO_PLANILHA_COMPLETA : id === 'assistida' ? ROTULO_ASSISTIDA : id);
+const tituloDoDetalhe = (destino: string) => (destino === 'assistida' ? ROTULO_ASSISTIDA : `Importação de ${rotuloDoDestino(destino)}`);
 
 /**
  * Lista do que já foi importado; "Nova importação" abre a escolha entre a manual (o assistente em etapas numa tela
@@ -86,7 +92,7 @@ const rotuloDoDestino = (id: string) => DESTINOS.find((d) => d.id === id)?.rotul
  * filtros, no endereço (`?destino=&situacao=&arquivo=&de=&ate=`; `docs/planos/filtros-nas-listas.md`, D10 e lote 2).
  */
 export function TelaImportacao() {
-  const { pode } = useSessao();
+  const { pode, migracaoAssistidaHabilitada } = useSessao();
   const router = useRouter();
   const permitidos = destinosPermitidos(pode);
   const filtros = lerDoEndereco(useLocalSearchParams<Record<keyof ParametrosDoEndereco, string>>(), permitidos);
@@ -111,19 +117,25 @@ export function TelaImportacao() {
         <Botao rotulo="Nova importação" Icone={FileUp} aoTocar={() => setEscolhendo(true)} />
         <Botao rotulo="Modelos de planilha" tipo="secundario" aoTocar={() => setModelos(true)} />
       </LinhaDeAcoes>
+      {/* 2.6: a importação assistida em aberto se retoma daqui também (a rota dela pede ALUNO_ALTERAR; desligada, a API dá 503). */}
+      {pode('ALUNO_ALTERAR') && migracaoAssistidaHabilitada ? (
+        <ImportacoesAssistidasEmAberto aoRetomar={(id) => router.push({ pathname: '/treinador/importacao/assistida', params: { sessaoId: id } })} />
+      ) : null}
       <BarraDeFiltros valor={filtros} aoAplicar={aplicar} limpo={SEM_FILTROS} chips={chips}
         aoTirar={(chave) => aplicar(semOFiltro(filtros, chave as ChaveDoFiltro))}
         painelLateral={{ titulo: 'Filtros de importações' }}
+        resultado={{ itens: { um: 'importação', varios: 'importações' }, total: lista.dados?.total, buscar: (r) => listarImportacoes({ ...pedidoDaApi(r), pagina: 0 }).then((p) => p.total) }}
         seletores={(atuais, mudar) => <>
+          {/* Destino e Situação: vários de cada (nada marcado = todos), repetidos no pedido à API. */}
           <GrupoDoPainel titulo="Identificação" primeiro>
-            <UmaOpcao rotulo="Destino" valor={atuais.destino} aoMudar={(destino) => mudar({ ...atuais, destino })}
-              opcoes={[{ valor: '', rotulo: 'Todos' }, ...permitidos.map((d) => ({ valor: d.id, rotulo: d.rotulo }))]} />
+            <ChipsMultiplos rotulo="Destino" marcados={atuais.destinos} aoMudar={(destinos) => mudar({ ...atuais, destinos })}
+              opcoes={permitidos.map((d) => ({ valor: d.id, rotulo: d.rotulo }))} />
             <UmaOpcao rotulo="Arquivo" valor={atuais.arquivo} aoMudar={(arquivo) => mudar({ ...atuais, arquivo })}
               opcoes={[{ valor: '' as const, rotulo: 'Todos' }, ...ARQUIVOS]} />
           </GrupoDoPainel>
           <GrupoDoPainel titulo="Situação">
-            <UmaOpcao rotulo="Situação" valor={atuais.situacao} aoMudar={(situacao) => mudar({ ...atuais, situacao })}
-              opcoes={[{ valor: '' as const, rotulo: 'Todas' }, ...SITUACOES]} />
+            <ChipsMultiplos<SituacaoDaImportacao> rotulo="Situação" marcados={atuais.situacoes}
+              aoMudar={(situacoes) => mudar({ ...atuais, situacoes })} opcoes={SITUACOES} />
           </GrupoDoPainel>
           <GrupoDoPainel titulo="Datas">
             <CamposDePeriodo rotulo="Data da importação" regra="PLANEJAMENTO" valor={atuais.periodo} aoMudar={(periodo) => mudar({ ...atuais, periodo })} />
@@ -229,7 +241,7 @@ function FolhaDetalhe({ id, destino, aoFechar }: { id: string; destino: string; 
   const selo = situacao ? <Selo texto={situacao.texto} tipo={situacao.tipo} /> : null;
   const completa = destino === DESTINO_PLANILHA_COMPLETA;
   return (
-    <Folha visivel titulo={`Importação de ${rotuloDoDestino(dados?.destino ?? destino)}`} aoFechar={aoFechar}
+    <Folha visivel titulo={tituloDoDetalhe(dados?.destino ?? destino)} aoFechar={aoFechar}
       // Folha média para os dois resultados (24/11); o comum é curto e fica na altura do conteúdo, sem faixa vazia.
       largura={LARGURA_FOLHA_LARGA} acaoNoTopo={completa ? undefined : selo ?? undefined}>
       {erro ? <MensagemErro texto={textoDoErroDaApi(erro)} tentarDeNovo={recarregar} /> : null}

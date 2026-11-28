@@ -9,6 +9,10 @@ import { chaveDaTag, resumoDasTagsNaLinha, tagPeloNome } from '../../dominio/tag
 /** Aviso fixo (D6) do campo e da tela de gestão. */
 export const AVISO_DAS_TAGS = 'Rótulos só da equipe: o aluno não vê. Não use para saúde.';
 
+/** Tela de gestão (28/11): o "só da equipe" vai no ⓘ do título; o "não use para saúde" fica à vista, com o cadeado. */
+export const SOBRE_A_TELA_DAS_TAGS = 'Rótulos só da equipe para achar e filtrar alunos: o aluno não vê. Renomear ou trocar a cor vale em todos os alunos que têm a tag.';
+export const AVISO_DE_SAUDE_DAS_TAGS = 'Não use tags para dado de saúde.';
+
 /** "Tags: Online, Retorno e mais 2" (o mesmo corte de {@link resumoDasTagsNaLinha}); sem tags, `null`. */
 export function rotuloDasTagsNaLinha(tags: readonly TagDeAluno[]): string | null {
   if (!tags.length) return null;
@@ -41,3 +45,9 @@ export function opcoesDoCampo(consultoria: readonly TagDeAluno[], doAluno: reado
 export function opcoesDoFiltroDeTags(tags: readonly TagDaConsultoria[]): { valor: string; rotulo: string }[] {
   return tags.map((t) => ({ valor: t.id, rotulo: t.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
 }
+
+/** Quantos alunos o painel da tag lista; o resto fica no "Ver todos", que abre Alunos com o filtro. */
+export const ALUNOS_NO_PAINEL_DA_TAG = 10;
+
+/** "Ver todos os 12 na lista de alunos" (um só: "Ver na lista de alunos"). */
+export const textoDeVerTodos = (total: number): string => (total === 1 ? 'Ver na lista de alunos' : `Ver todos os ${total} na lista de alunos`);

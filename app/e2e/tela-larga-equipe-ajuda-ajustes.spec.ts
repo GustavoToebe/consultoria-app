@@ -79,7 +79,7 @@ const CONSULTORIA: ConsultoriaResponse = {
   whatsapp: '(45) 99999-8888', emailRemetenteNome: 'Equipe Fictícia', emailResponderPara: 'contato@exemplo.test',
 };
 
-const CORES: TagDaConsultoria['cor'][] = ['CIANO', 'AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA'];
+const CORES: TagDaConsultoria['cor'][] = ['CIANO', 'AZUL', 'VERDE', 'ROXO', 'ROSA'];
 const TAGS: TagDaConsultoria[] = ['Iniciante', 'Avançado', 'Online', 'Presencial', 'Emagrecimento', 'Hipertrofia', 'Corrida', 'Retorno'].map((nome, i) => ({
   id: `t-${i}`, nome, cor: CORES[i % CORES.length], totalAlunos: 3 + i * 4, versao: 1,
 }));
@@ -178,12 +178,12 @@ async function blocoDoTitulo(page: Page, h1: string) {
 const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ timeout: 10_000 });
 
 // Colunas esperadas por largura (menu aberto, Automática): perfis, modelos do WhatsApp.
-const ESPERADO: Record<number, { perfis: number; modelos: number; ajudaEmTres: boolean; meusDados: number }> = {
+const ESPERADO: Record<number, { perfis: number; modelos: number; meusDados: number }> = {
   // Perfis (6 no exemplo): células ≥ 360 px em linhas equilibradas, 3 + 3 em 1920 e 2560, os 6 numa linha em 3440.
-  // Meus dados (26/11): os 3 cartões em colunas pela faixa da área ao lado da coluna dos itens (1380 é normal, 2020 é larga).
-  1920: { perfis: 3, modelos: 2, ajudaEmTres: false, meusDados: 2 },
-  2560: { perfis: 3, modelos: 3, ajudaEmTres: true, meusDados: 3 },
-  3440: { perfis: 4, modelos: 3, ajudaEmTres: true, meusDados: 3 },
+  // Meus dados (28/11): "Seus dados" e "Trocar senha", até 560 px cada, lado a lado à esquerda em toda área de 1144 px ou mais.
+  1920: { perfis: 3, modelos: 2, meusDados: 2 },
+  2560: { perfis: 3, modelos: 3, meusDados: 2 },
+  3440: { perfis: 4, modelos: 3, meusDados: 2 },
 };
 
 /** Respiro lateral máximo da `Tela` (48 px na ultralarga) e 1 px de arredondamento: o bloco preenche a área, sem vão. */
@@ -205,7 +205,11 @@ for (const [largura, altura] of LARGURAS) {
       const margens = await blocoDoTitulo(page, 'Meus dados');
       expect(margens.esquerda).toBeLessThanOrEqual(RESPIRO);
       expect(margens.direita).toBeLessThanOrEqual(RESPIRO);
-      expect(await naPrimeiraLinha(page, ['Acesso', 'Seus dados', 'Trocar senha'])).toBe(e.meusDados);
+      expect(await naPrimeiraLinha(page, ['Seus dados', 'Trocar senha'])).toBe(e.meusDados);
+      // Os cartões não esticam (a sobra fica à direita, vazia) e o primeiro começa na borda do título.
+      const cartoes = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^(Seus dados|Trocar senha)$/ }) });
+      for (const c of await cartoes.all()) expect((await caixa(page, c)).width).toBeLessThanOrEqual(560 + 1);
+      expect(Math.abs((await caixa(page, cartoes.first())).x - titulo.x)).toBeLessThanOrEqual(1);
     });
     await semRolagemHorizontal(page);
 
@@ -230,21 +234,38 @@ for (const [largura, altura] of LARGURAS) {
       const tema = await caixa(page, page.getByRole('heading', { name: 'Tema e cores', exact: true }));
       const leitura = await caixa(page, page.getByRole('heading', { name: 'Leitura', exact: true }));
       expect(leitura.x).toBeGreaterThan(tema.x);
+      // Sem vazios (28/11): todo cartão entra nas colunas, com a largura de uma; nenhum na largura toda.
+      const coluna = (await caixa(page, page.getByTestId('preferencias-tema'))).width;
+      for (const peca of await page.locator('[data-testid^="preferencias-"]').all()) expect(Math.abs((await caixa(page, peca)).width - coluna)).toBeLessThan(2);
       const margens = await blocoDoTitulo(page, 'Aparência e preferências');
       expect(margens.esquerda).toBeLessThanOrEqual(RESPIRO);
       expect(margens.direita).toBeLessThanOrEqual(RESPIRO);
     });
     await semRolagemHorizontal(page);
 
-    // Ajuda: 3 colunas quando cabem (2560 já abre), texto corrido no limite.
-    await page.goto('/treinador/ajuda');
-    await TELAS[3].pronta(page);
+    // Ajuda (formato de documentação): índice, artigo (até 760) e "Nesta página" (240) em linha a partir de 1188 px, o
+    // artigo centrado na coluna principal (28/11) e, com área a partir de 1900 px (2560 e 3440 com o menu aberto; 1920 fica
+    // em ~1665), as Perguntas frequentes à direita, terminando na borda do conteúdo. Com `?secao=` abre o artigo do assunto, não a página inicial da `TELAS`.
+    await page.goto('/treinador/ajuda?secao=inicio');
+    await expect(page.getByRole('heading', { name: 'Início', level: 2, exact: true })).toBeVisible();
     await assentado(async () => {
-      const comecar = await caixa(page, page.getByRole('heading', { name: 'Começar a usar', level: 2 }));
-      const consultar = await caixa(page, page.getByRole('heading', { name: 'Consultar', level: 2 }));
-      if (e.ajudaEmTres) expect(consultar.x).toBeGreaterThan(comecar.x + comecar.width);
-      else expect(consultar.y).toBeGreaterThan(comecar.y);
-      expect(comecar.width).toBeLessThanOrEqual(800);
+      const indice = await caixa(page, page.getByRole('navigation', { name: 'Tópicos da ajuda' }));
+      const artigo = await caixa(page, page.getByRole('heading', { level: 2 }).first());
+      const nesta = await caixa(page, page.getByRole('navigation', { name: 'Nesta página' }));
+      expect(artigo.x).toBeGreaterThan(indice.x + indice.width);
+      expect(nesta.x).toBeGreaterThan(artigo.x + artigo.width);
+      expect(artigo.width).toBeLessThanOrEqual(760);
+      const perguntas = page.getByRole('complementary', { name: 'Perguntas frequentes' });
+      if (largura >= 2560) {
+        const p = await caixa(page, perguntas);
+        expect(p.x).toBeGreaterThan(nesta.x + nesta.width);
+        expect(p.width).toBeGreaterThanOrEqual(420);
+        expect(p.width).toBeLessThanOrEqual(560);
+        const margens = await blocoDoTitulo(page, 'Ajuda');
+        expect(margens.direita).toBeLessThanOrEqual(RESPIRO);
+      } else {
+        await expect(perguntas).toHaveCount(0);
+      }
     });
     await semRolagemHorizontal(page);
 
@@ -325,8 +346,8 @@ test('capturas da revisão (só com CAPTURAS_TELA_LARGA_GRUPO)', async ({ page }
         // Texto corrido da Ajuda (uma seção longa aberta) e o fim da Marca (Tema padrão e a prévia).
         const extra = dados === CHEIO && t.nome === 'ajuda'
           ? { nome: 'ajuda-secao-aberta', abrir: async () => {
-            await page.getByRole('button', { name: 'Treino, dieta e mobilidade, recolhido' }).click();
-            await page.getByRole('button', { name: 'Treino, dieta e mobilidade, aberto' }).scrollIntoViewIfNeeded();
+            await page.goto('/treinador/ajuda?secao=planos');
+            await expect(page.getByRole('heading', { level: 2, name: 'Treino, dieta e mobilidade' })).toBeVisible();
           } }
           : dados === CHEIO && t.nome === 'marca'
             ? { nome: 'marca-fim', abrir: () => page.getByRole('heading', { name: 'Tema padrão' }).scrollIntoViewIfNeeded() }

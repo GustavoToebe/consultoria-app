@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino } from '../../api/tipos';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
@@ -31,6 +31,7 @@ export function NomeDoModeloDeTreino({ editor, aberto, aoConcluir }: {
 }
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1), maxWidth: LARGURA_EDITOR },
+  // Sem teto (28/11): o modelo de treino só tem o nome (sem descrição na gravação do conteúdo), na largura toda.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1) },
   campo: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0 },
 });

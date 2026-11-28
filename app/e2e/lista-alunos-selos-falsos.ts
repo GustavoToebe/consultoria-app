@@ -10,7 +10,7 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
  */
 const tag = (n: number, nome: string, cor: TagDeAluno['cor']): TagDeAluno => ({ id: `70000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, nome, cor });
 export const TAGS = {
-  online: tag(1, 'Online', 'CIANO'), retorno: tag(2, 'Retorno', 'VIOLETA'), presencial: tag(3, 'Presencial', 'MAGENTA'), avancado: tag(4, 'Avançado', 'INDIGO'),
+  online: tag(1, 'Online', 'CIANO'), retorno: tag(2, 'Retorno', 'ROXO'), presencial: tag(3, 'Presencial', 'ROSA'), avancado: tag(4, 'Avançado', 'AZUL'),
 };
 const NA_CONSULTORIA: TagDaConsultoria[] = Object.values(TAGS).map((t) => ({ ...t, totalAlunos: 1, versao: 0 }));
 

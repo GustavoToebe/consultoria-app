@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { abrirEditor } from './editor-questionario.dados';
+import { abrirEditor, ANAMNESE, medirArea } from './editor-questionario.dados';
 
 /**
  * Editor de questionário em tela larga (`docs/design-e-front.md` 4.10, "editor com índice e prévia ao vivo"). A medida
@@ -67,10 +67,12 @@ test('1920 px: três colunas, abas somem; o índice rola e abre a seção, marca
   await page.waitForTimeout(600);
   await page.mouse.move(980, 600);
   const rotina = indice(page).getByRole('button', { name: /^Rotina e sono,/ });
+  // Um passo por vez, esperando a rolagem parar: o `mouse.wheel` não espera, e uma leitura atrasada seguida de duas
+  // rodadas juntas (1800 px) passava por cima da seção (Rotina e sono tem uns 1260 px), que nunca era lida como a atual.
   await expect.poll(async () => {
-    await page.mouse.wheel(0, 900);
+    await rodaDoMouse(page, 600);
     return rotina.getAttribute('aria-current');
-  }, { timeout: 20_000 }).toBe('location');
+  }, { timeout: 20_000, intervals: [0] }).toBe('location');
   await expect(treino).not.toHaveAttribute('aria-current', 'location');
   await page.evaluate(() => {
     let el: HTMLElement | null = document.getElementById('barra-do-editor');
@@ -107,7 +109,7 @@ test('1920 px, Atualização (prévia sem páginas): o índice leva a prévia at
   await indice(page).getByRole('button', { name: 'Objetivos, 6 perguntas' }).click();
   await expect(previa(page).getByText('Qual seu objetivo principal?')).toBeInViewport();
   // A coluna rolou por dentro: o cabeçalho da prévia saiu de vista, e a prévia continua inteira na janela.
-  await expect(previa(page).getByText('Prévia', { exact: true })).not.toBeInViewport();
+  await expect(previa(page).getByText('Prévia · como o aluno vê o rascunho', { exact: true })).not.toBeInViewport();
   const caixa = (await previa(page).boundingBox())!;
   expect(caixa.y).toBeGreaterThanOrEqual(0);
   expect(naoTratadas).toEqual([]);
@@ -122,34 +124,141 @@ test('1536 px: tocar no índice com a aba Prévia aberta volta para Editar e rol
   await expect(page.locator('#questionario-secao-4')).toBeInViewport();
 });
 
-/** Índice colado à esquerda da área, prévia colada à direita e vãos iguais entre as colunas (a sobra nunca é um vão só). */
-async function medirColunas(page: Page) {
-  const [i, p, c] = [(await indice(page).boundingBox())!, (await previa(page).boundingBox())!, (await page.locator('#barra-do-editor').locator('xpath=..').boundingBox())!];
-  const editor = (await page.locator('#questionario-instrucoes').boundingBox())!;
-  const [vao1, vao2] = [editor.x - (i.x + i.width), p.x - (editor.x + editor.width)];
-  expect(Math.abs(i.x - c.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(p.x + p.width - (c.x + c.width))).toBeLessThanOrEqual(1);
-  expect(Math.abs(vao1 - vao2)).toBeLessThanOrEqual(1);
-  expect(Math.round(p.width)).toBe(560);
-  return { i, editor, vao1 };
-}
-
-for (const largura of [1920, 2560]) {
-  test(`${largura} px: índice à esquerda, prévia de 560 à direita e vãos iguais`, async ({ page }) => {
-    await abrirEditor(page, { qual: 'anamnese', largura, altura: 1200 });
-    await expect(previa(page)).toBeVisible();
-    const { editor, vao1 } = await medirColunas(page);
-    expect(editor.width).toBeLessThanOrEqual(1400);
-    // Com o editor ainda abaixo do máximo não sobra nada: os vãos são os de 24.
-    if (editor.width < 1399) expect(Math.round(vao1)).toBe(24);
+/** Posição da rolagem da página (o ancestral rolável da barra do editor). */
+function rolagemDaPagina(page: Page) {
+  return page.evaluate(() => {
+    let el: HTMLElement | null = document.getElementById('barra-do-editor');
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    return { topo: el!.scrollTop, noFim: el!.scrollTop + el!.clientHeight >= el!.scrollHeight - 2 };
   });
 }
 
-test('3440 px: editor para em 1400, prévia de 560 encostada à direita e a sobra vira dois vãos iguais', async ({ page }) => {
-  await abrirEditor(page, { qual: 'anamnese', largura: 3440, altura: 1440 });
+/** Roda do mouse e espera a rolagem começar e parar (mesma posição em leituras seguidas), com o índice já redesenhado. */
+async function rodaDoMouse(page: Page, dy: number) {
+  const antes = await rolagemDaPagina(page);
+  await page.mouse.wheel(0, dy);
+  await expect.poll(async () => { const r = await rolagemDaPagina(page); return r.topo !== antes.topo || r.noFim; }).toBe(true);
+  let ultimo = -1;
+  await expect.poll(async () => {
+    const { topo } = await rolagemDaPagina(page);
+    const parou = topo === ultimo;
+    ultimo = topo;
+    return parou;
+  }, { intervals: [100] }).toBe(true);
+}
+
+/**
+ * Regra das colunas (Gustavo, 28/11; `colunasComPrevia` e `larguraDoBlocoComPrevia`): índice de 260, vãos fixos de 24,
+ * editor até 1400 e prévia de 440 a 720; o editor cresce primeiro, depois a prévia. O bloco (cabeçalho, barra e linha) para
+ * na soma dos máximos (2428) em Automática e em 1800 em Limitada; o que sobra da área vira margem IGUAL dos dois lados,
+ * nunca um buraco à direita. Medidas na página: área = largura da rolagem menos o recuo computado (não fixamos menu, barra de
+ * rolagem nem recuo, que vira 48 a partir de 2400 de área).
+ */
+const EDITORES = ['atualizacao', 'anamnese', 'inscricao'] as const;
+const PUBLICAR = { atualizacao: 'Publicar questionário', anamnese: 'Publicar anamnese', inscricao: 'Publicar perguntas' } as const;
+const TETO = { AUTOMATICA: 2428, LIMITADA: 1800 } as const;
+
+/** Abre um dos três editores na largura e na preferência de largura do conteúdo dadas (gravada junto com o tema). */
+async function abrirNaPreferencia(page: Page, qual: (typeof EDITORES)[number], largura: number, preferencia: keyof typeof TETO) {
+  await abrirEditor(page, { qual, largura, altura: 1200, larguraConteudo: preferencia });
+  await expect(page.getByRole('button', { name: PUBLICAR[qual], exact: true })).toBeVisible();
+}
+
+// 1600 cai no índice + editor (área < 1440); 1920, 2560 e 3440 nas três colunas. 2560 com o menu aberto: ~2273 de área,
+// abaixo dos 2428 da soma dos máximos, então em Automática nada sobra (editor 1400, prévia ~565) e em Limitada 1800 centralizado.
+for (const largura of [1600, 1920, 2560, 3440]) {
+  for (const preferencia of ['AUTOMATICA', 'LIMITADA'] as const) {
+    for (const qual of EDITORES) {
+      test(`${largura} px, ${preferencia}, ${qual}: colunas + vãos + margens = área, margens iguais e cabeçalho com a largura do corpo`, async ({ page }) => {
+        await abrirNaPreferencia(page, qual, largura, preferencia);
+        const tres = largura >= 1920;
+        if (tres) await expect(previa(page)).toBeVisible();
+        else await expect(indice(page)).toBeVisible();
+        // Medido de novo a cada tentativa: a linha assenta depois da 1ª medida (o 1º quadro é o arranjo simples).
+        await expect(async () => {
+          const m = await medirArea(page);
+          const i = (await indice(page).boundingBox())!;
+          const linha = (await indice(page).locator('xpath=..').boundingBox())!;
+          const editor = (await page.locator('#questionario-instrucoes').boundingBox())!;
+          const p = tres ? (await previa(page).boundingBox())! : null;
+          const publicar = (await page.getByRole('button', { name: PUBLICAR[qual], exact: true }).boundingBox())!;
+          const vaos = editor.x - (i.x + i.width) + (p ? p.x - (editor.x + editor.width) : 0);
+          const direitaDasColunas = p ? p.x + p.width : editor.x + editor.width;
+
+          // O bloco: no teto da preferência (ou a área toda, se menor) e centralizado.
+          expect(Math.abs(m.bloco.largura - Math.min(m.area, TETO[preferencia]))).toBeLessThanOrEqual(1);
+          expect(Math.abs(m.margemEsquerda - m.margemDireita)).toBeLessThanOrEqual(1);
+          // A linha é o bloco: começa e termina nas mesmas bordas (cabeçalho e corpo com a mesma largura).
+          expect(Math.abs(linha.x - m.bloco.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(linha.width - m.bloco.largura)).toBeLessThanOrEqual(1);
+          expect(Math.abs(i.x - m.bloco.x)).toBeLessThanOrEqual(1);
+          // Colunas + vãos + margens = área (a fração do `onLayout` fica no fim da linha: menos de 1 px).
+          const soma = m.margemEsquerda + i.width + vaos + (p ? p.width : 0) + editor.width + (m.bloco.x + m.bloco.largura - direitaDasColunas) + m.margemDireita;
+          expect(Math.abs(soma - m.area)).toBeLessThanOrEqual(1);
+          expect(m.bloco.x + m.bloco.largura - direitaDasColunas).toBeLessThan(1.5);
+          // O botão Publicar (barra) termina onde terminam as colunas.
+          expect(Math.abs(publicar.x + publicar.width - direitaDasColunas)).toBeLessThanOrEqual(2);
+          // Larguras: índice 260, vãos 24, editor até 1400 e prévia de 440 a 720, que só cresce com o editor no máximo.
+          expect(Math.round(i.width)).toBe(260);
+          expect(Math.round(vaos)).toBe(tres ? 48 : 24);
+          expect(editor.width).toBeLessThanOrEqual(1401);
+          if (p) {
+            expect(p.width).toBeGreaterThanOrEqual(439);
+            expect(p.width).toBeLessThanOrEqual(721);
+            if (p.width > 441) expect(Math.round(editor.width)).toBe(1400);
+          }
+          // Margem só com todas as colunas no máximo (Automática) ou com o teto de 1800 (Limitada).
+          if (m.margemEsquerda > 1 && preferencia === 'AUTOMATICA') expect([Math.round(editor.width), Math.round(p!.width)]).toEqual([1400, 720]);
+          if (preferencia === 'LIMITADA' && p && m.area >= 1800) expect([Math.round(editor.width), Math.round(p.width)]).toEqual([1052, 440]);
+        }).toPass({ timeout: 5_000 });
+      });
+    }
+  }
+}
+
+test('3440 px, Automática: editor em 1400, prévia em 720 e o bloco centralizado, sem faixa vazia só à direita', async ({ page }) => {
+  await abrirNaPreferencia(page, 'anamnese', 3440, 'AUTOMATICA');
   await expect(previa(page)).toBeVisible();
-  const { i, editor, vao1 } = await medirColunas(page);
-  expect(Math.round(editor.width)).toBe(1400);
-  expect(Math.round(i.width)).toBe(320);
-  expect(vao1).toBeGreaterThan(24);
+  await expect(async () => {
+    const m = await medirArea(page);
+    const p = (await previa(page).boundingBox())!;
+    expect(Math.round((await page.locator('#questionario-instrucoes').boundingBox())!.width)).toBe(1400);
+    expect(Math.round(p.width)).toBe(720);
+    expect(Math.round(m.bloco.largura)).toBe(2428);
+    expect(m.margemEsquerda).toBeGreaterThan(100);
+    expect(Math.abs(m.margemEsquerda - m.margemDireita)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.bloco.x + m.bloco.largura - (p.x + p.width))).toBeLessThan(1.5);
+  }).toPass({ timeout: 5_000 });
+});
+
+test('1920 px: o índice traz o resumo, a situação e os problemas, e o link do problema leva até a pergunta', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrirEditor(page, { qual: 'anamnese', largura: 1920 });
+  await expect(indice(page).getByTestId('resumo-do-questionario')).toHaveText(/^\d+ perguntas · \d+ seções · (\d+ obrigatórias?|nenhuma obrigatória)$/);
+  await expect(indice(page).getByTestId('situacao-do-questionario')).toHaveText(/^(Publicado v\d+ · (rascunho com alterações|sem alterações)|Ainda não publicado)$/);
+  await expect(indice(page).getByRole('link', { name: /pergunta sem texto/ })).toHaveCount(0);
+  // Apagar o texto de uma pergunta vira problema ao vivo, com o link.
+  await indice(page).getByRole('button', { name: 'Treino, 10 perguntas' }).click();
+  await page.getByLabel('Texto da pergunta').first().fill('');
+  const link = indice(page).getByRole('link', { name: '1 pergunta sem texto. Ir até o problema' });
+  await expect(link).toBeVisible();
+  await indice(page).getByRole('button', { name: 'Instruções' }).click();
+  await link.click();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[id^="questionario-pergunta-"]') !== null)).toBe(true);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1920 px, Inscrição: "Seu contato" com os campos fixos antes das seções leva a prévia até eles', async ({ page }) => {
+  // Rascunho longo (o da anamnese), para a última seção levar a prévia para longe dos campos fixos.
+  const { naoTratadas, errosDaPagina } = await abrirEditor(page, { qual: 'inscricao', largura: 1920, rascunho: ANAMNESE });
+  // O fixture esconde só a Origem: o cartão "Seu contato" tem Nome, WhatsApp, E-mail e Instagram.
+  const contato = indice(page).getByRole('button', { name: 'Seu contato, 4 campos fixos' });
+  await expect(contato).toBeVisible();
+  // Antes, a última seção: a prévia rola para longe dos campos fixos, e "Seu contato" precisa trazê-los de volta.
+  await indice(page).getByRole('button', { name: /, (\d+ perguntas?|Sem pergunta)$/ }).last().click();
+  await expect(previa(page).getByLabel('WhatsApp com DDD')).not.toBeInViewport();
+  await contato.click();
+  await expect(previa(page).getByLabel('WhatsApp com DDD')).toBeInViewport();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
 });

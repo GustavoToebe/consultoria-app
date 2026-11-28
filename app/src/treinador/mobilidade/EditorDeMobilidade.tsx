@@ -4,10 +4,11 @@ import { useState } from 'react';
 
 import { salvarPlanoComoReceita } from '../../api/rotas';
 import type { ResultadoValidacao } from '../../api/tipos';
+import { BLOCO_DA_MOBILIDADE } from '../../dominio/colunasDaMobilidade';
 import { aplicarModeloDeMobilidade, type ConteudoMobilidade, normalizarMobilidade } from '../../dominio/mobilidade';
 import { tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { situacaoDoRascunho } from '../../dominio/resumoDoQuestionario';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -37,7 +38,7 @@ import { OrientacoesDaMobilidade } from './SobreAMobilidade';
  * Editor do plano de mobilidade do aluno: mesmo ciclo do treino e da dieta (salvar rascunho, validar, publicar
  * versão imutável, PDF do rascunho ou da versão publicada pela `BarraDoPlano`), com as seções e itens do modelo de
  * mobilidade. "Modelos" (como no treino e na dieta) usa um modelo de mobilidade no rascunho, com "Desfazer", ou guarda o
- * rascunho como modelo no Planejamento. Não há "Ver como o aluno" na mobilidade: da faixa `larga` em diante a prévia ao vivo
+ * rascunho como modelo no Planejamento. Não há "Ver como o aluno" na mobilidade: com a linha a partir de 1440 px a prévia ao vivo
  * fica ao lado da seção (`SecoesDeMobilidade`).
  */
 export default function EditorDeMobilidade() {
@@ -55,7 +56,7 @@ export default function EditorDeMobilidade() {
   const estado = editor.estado;
   if (!estado) {
     return (
-      <Tela bordas={['top']} largura={LARGURA_EDITOR}>
+      <Tela bordas={['top']} largura={BLOCO_DA_MOBILIDADE}>
         <Cabecalho titulo="Plano de mobilidade" voltar="/treinador/alunos" />
         {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
           acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : <Esqueleto />}
@@ -70,6 +71,8 @@ export default function EditorDeMobilidade() {
   return (
     <TelaDoEditor
       colunas
+      // O bloco (cabeçalho, barra e colunas) para na soma dos máximos de índice | seção | prévia (2428), centralizado.
+      largura={BLOCO_DA_MOBILIDADE}
       cabecalho={<Cabecalho titulo={titulo} descricao="Monte os itens de alongamento e mobilidade, com prescrição e vídeo, em rascunho. O aluno só vê o que você publica e marca o que fez." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />}
       barra={<BarraDoPlano tipo="mobilidade" editor={editor} aoProblemas={setProblemas} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
@@ -100,6 +103,7 @@ export default function EditorDeMobilidade() {
         />
       ) : null}
       <SecoesDeMobilidade conteudo={estado.conteudo} aoMudar={(c) => editor.alterarConteudo(() => c)} irPara={irPara}
+        situacao={situacaoDoRascunho(estado.plano.versaoPublicada, estado.plano.rascunhoAlteradoDepoisDePublicar || (estado.plano.versaoPublicada > 0 && editor.pendente))}
         acoes={escritaLiberada ? <Botao rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setModelos(true)} /> : null} />
 
       {modelos ? (

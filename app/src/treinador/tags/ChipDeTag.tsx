@@ -3,21 +3,21 @@ import { StyleSheet, View } from 'react-native';
 
 import type { TagDeAluno } from '../../api/tipos';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes } from '../../tema/tokens';
+import { corDaTagNoTema, espaco, fontes } from '../../tema/tokens';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 
 /**
- * A tag como pílula de identificação (`docs/design-e-front.md` 4.5, família "Identificação"; o mesmo desenho do `Selo
- * categoria`): texto na cor da tag sobre o fundo tingido dela (`useTema().identificacao`, ≥ 4,5:1 em `tokens.test.ts`). O
- * nome está sempre escrito: a cor só diz qual é, nunca sozinha. Nome comprido corta numa linha (o nome inteiro vai no
- * nome acessível de quem usa). Com `aoRemover`, o X "Remover tag <nome>" tem alvo de 44 px (o desenho fica na pílula).
+ * A tag como pílula de etiqueta (`docs/design-e-front.md` 4.5, família "Identificação"): texto e fundo da cor da tag no
+ * tema (`PALETA_DAS_TAGS`, ≥ 4,5:1 em `tokens.test.ts`), só o nome, sem ícone (é etiqueta, não status: nem no vermelho
+ * nem no âmbar). A cor só diz qual é, nunca sozinha. Nome comprido corta numa linha (o nome inteiro vai no nome acessível
+ * de quem usa). Com `aoRemover`, o X "Remover tag <nome>" tem alvo de 44 px (o desenho fica na pílula).
  */
 export function ChipDeTag({ tag, aoRemover, desabilitado, larguraMaxima = 180 }: {
   tag: TagDeAluno; aoRemover?: () => void; desabilitado?: boolean; larguraMaxima?: number;
 }) {
-  const { identificacao } = useTema();
-  const { cor, fundo } = identificacao[tag.cor] ?? identificacao.AZUL;
+  const { variante } = useTema();
+  const { texto: cor, fundo } = corDaTagNoTema(tag.cor, variante);
   return (
     <View style={[estilos.pilula, aoRemover ? estilos.removivel : null, { backgroundColor: fundo, maxWidth: larguraMaxima }]}>
       <Texto numberOfLines={1} style={[aoRemover ? estilos.textoMaior : estilos.texto, { color: cor }]}>{tag.nome}</Texto>
@@ -31,7 +31,8 @@ export function ChipDeTag({ tag, aoRemover, desabilitado, larguraMaxima = 180 }:
 }
 
 const estilos = StyleSheet.create({
-  pilula: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 22, borderRadius: 999, paddingHorizontal: espaco(1), paddingVertical: 1 },
+  // `flexShrink`/`minWidth`: numa linha mais estreita que o nome, a pílula encolhe e o nome corta com reticências.
+  pilula: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', flexShrink: 1, minWidth: 0, minHeight: 22, borderRadius: 999, paddingHorizontal: espaco(1), paddingVertical: 1 },
   // Removível: 32 px de desenho; o X (alvo de 44) sobra 6 px para cima e para baixo, sem mexer na altura da pílula.
   removivel: { minHeight: 32, paddingLeft: espaco(1.5), paddingRight: 0 },
   remover: { marginVertical: -6, marginLeft: -espaco(0.5) },

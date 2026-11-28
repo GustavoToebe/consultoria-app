@@ -2,7 +2,10 @@ import { PALETAS as CORES_DA_MARCA } from '../dominio/paletas';
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
 import {
   CHAVES_DA_AGENDA,
+  CHAVES_DAS_TAGS,
   CHAVES_DE_IDENTIFICACAO,
+  corDaTagNoTema,
+  PALETA_DAS_TAGS,
   CLARO,
   CODIGOS_DA_COR_DE_ACAO,
   ESCURO,
@@ -436,6 +439,56 @@ describe.each(TEMAS_DA_IDENTIFICACAO)('cores de identificação (%s)', (_nome, c
   });
 });
 // ---- Visual de 11/11 (guia em PDF, págs. 4, 5, 6, 12 e 13) ----
+
+// ---- Paleta das tags de aluno (28/11): etiqueta, não status; vermelho, âmbar e verde são de propósito ----
+
+describe.each(TEMAS_DA_IDENTIFICACAO)('cores das tags (%s)', (_nome, cores, variante) => {
+  const paleta = PALETA_DAS_TAGS[variante];
+
+  it('tem as dez chaves na ordem do seletor, todas #RRGGBB', () => {
+    expect(CHAVES_DAS_TAGS).toEqual(['CINZA', 'VERMELHO', 'LARANJA', 'AMBAR', 'VERDE', 'VERDE_AGUA', 'CIANO', 'AZUL', 'ROXO', 'ROSA']);
+    expect(Object.keys(paleta).sort()).toEqual([...CHAVES_DAS_TAGS].sort());
+    for (const chave of CHAVES_DAS_TAGS) for (const valor of Object.values(paleta[chave])) expect(valor).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it('texto do chip ≥ 4,5:1 sobre o fundo do chip', () => {
+    for (const chave of CHAVES_DAS_TAGS) expect(contraste(paleta[chave].texto, paleta[chave].fundo)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('bolinha ≥ 3:1 sobre o cartão, o poço, a faixa e o hover; o ✓ ≥ 3:1 sobre a bolinha', () => {
+    for (const chave of CHAVES_DAS_TAGS) {
+      const { bolinha } = paleta[chave];
+      for (const base of [cores.superficie, cores.superficie2, cores.superficie3, cores.sobre]) expect(contraste(bolinha, base)).toBeGreaterThanOrEqual(3);
+      expect(contraste(textoSobre(bolinha), bolinha)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('as dez bolinhas se distinguem entre si (menor medido em 28/11: 20,1, vermelho × laranja no claro)', () => {
+    for (let i = 0; i < CHAVES_DAS_TAGS.length; i++) {
+      for (let j = i + 1; j < CHAVES_DAS_TAGS.length; j++) {
+        expect(distanciaDeCor(paleta[CHAVES_DAS_TAGS[i]].bolinha, paleta[CHAVES_DAS_TAGS[j]].bolinha)).toBeGreaterThanOrEqual(DISTANCIA_ENTRE_AGENDAS);
+      }
+    }
+  });
+});
+
+describe('corDaTagNoTema', () => {
+  it('as tags de antes mantêm o texto e o fundo do chip (CIANO, AZUL, VIOLETA → ROXO, MAGENTA → ROSA)', () => {
+    const antes = coresDeIdentificacao(CLARO, 'claro');
+    expect(corDaTagNoTema('CIANO', 'claro')).toMatchObject({ texto: antes.CIANO.cor, fundo: antes.CIANO.fundo });
+    expect(corDaTagNoTema('AZUL', 'claro')).toMatchObject({ texto: antes.AZUL.cor, fundo: antes.AZUL.fundo });
+    expect(corDaTagNoTema('ROXO', 'claro')).toMatchObject({ texto: antes.VIOLETA.cor, fundo: antes.VIOLETA.fundo });
+    expect(corDaTagNoTema('ROSA', 'claro')).toMatchObject({ texto: antes.MAGENTA.cor, fundo: antes.MAGENTA.fundo });
+    const escuro = coresDeIdentificacao(ESCURO, 'escuro');
+    expect(corDaTagNoTema('ROXO', 'escuro')).toMatchObject({ texto: escuro.VIOLETA.cor, fundo: escuro.VIOLETA.fundo });
+  });
+
+  it('código desconhecido ou ausente cai no CINZA', () => {
+    expect(corDaTagNoTema('INDIGO', 'escuro')).toBe(PALETA_DAS_TAGS.escuro.CINZA);
+    expect(corDaTagNoTema(null, 'claro')).toBe(PALETA_DAS_TAGS.claro.CINZA);
+    expect(corDaTagNoTema('toString', 'claro')).toBe(PALETA_DAS_TAGS.claro.CINZA);
+  });
+});
 
 describe('pares medidos do guia na paleta de partida (Escuro)', () => {
   it('texto, texto secundário e borda de campo mantêm alto contraste na hierarquia do tema escuro', () => {

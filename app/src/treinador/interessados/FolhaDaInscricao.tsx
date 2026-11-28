@@ -27,7 +27,9 @@ import {
 } from '../../api/rotas';
 import type { OpcaoQuestionario } from '../../api/tipos';
 import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
+import { corpoDaConfirmacao, planoDoInteressado, podeConfirmarPagamento, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
 import { centavosParaTela, dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
+import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
 import { linkDoPerfilDoAluno } from '../../dominio/redesSociais';
 import { rotuloDoSexo } from '../../dominio/sexo';
 import {
@@ -86,6 +88,7 @@ import { Texto } from '../../ui/Texto';
 import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
 import { useCarregar } from '../../ui/useCarregar';
 import type { Executar } from './executar';
+import { GerarCobrancaDoInteressado } from './GerarCobrancaDoInteressado';
 import { HistoricoDaInscricao } from './HistoricoDaInscricao';
 import { PropostaDaInscricao } from './PropostaDaInscricao';
 import { RespostaComModelo } from './RespostaComModelo';
@@ -99,6 +102,7 @@ const SEM_ORIGEM = '';
 export type PedidoDaFolha =
   | { tipo: 'aceitar' }
   | { tipo: 'aceitar_cortesia' }
+  | { tipo: 'confirmar_pagamento' }
   | { tipo: 'encerrar'; situacao: Encerramento }
   | { tipo: 'reabrir' };
 
@@ -141,13 +145,15 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
   const podeAceitarAqui = decide && !!dados && pode('ALUNO_ALTERAR') && podeAceitar(dados.situacao);
   const podeAceitarPagoAqui = podeAceitarAqui && !!dados && podeAceitarPago(dados.situacao, dados.pagamento);
   const podeAceitarSemCobrancaAqui = podeAceitarAqui && !!dados && podeAceitarSemCobranca(dados.situacao, dados.pagamento);
+  const podeConfirmarAqui = decide && !!dados && podeConfirmarPagamento(dados.situacao, dados.pagamento);
   const podeEncerrarAqui = decide && !!dados && podeEncerrar(dados.situacao);
   const podeReabrirAqui = decide && !!dados && podeReabrir(dados.situacao);
-  const rodape = podeAceitarAqui || podeEncerrarAqui || podeReabrirAqui ? (
+  const rodape = podeAceitarAqui || podeConfirmarAqui || podeEncerrarAqui || podeReabrirAqui ? (
     <>
       {podeEncerrarAqui ? <Botao rotulo="Encerrar" tipo="perigoTexto" aoTocar={() => setPedido({ tipo: 'encerrar', situacao: 'RECUSADA' })} carregando={decidindo === 'encerrar'} desabilitado={!!decidindo} /> : null}
       {podeReabrirAqui ? <Botao rotulo="Reabrir atendimento" aoTocar={() => setPedido({ tipo: 'reabrir' })} carregando={decidindo === 'reabrir'} desabilitado={!!decidindo} /> : null}
       {podeAceitarSemCobrancaAqui ? <Botao rotulo="Aceitar sem cobrança" tipo="secundario" aoTocar={() => setPedido({ tipo: 'aceitar_cortesia' })} carregando={decidindo === 'aceitar_cortesia'} desabilitado={!!decidindo} /> : null}
+      {podeConfirmarAqui ? <Botao rotulo="Confirmar pagamento" tipo="secundario" aoTocar={() => setPedido({ tipo: 'confirmar_pagamento' })} carregando={decidindo === 'confirmar_pagamento'} desabilitado={!!decidindo} /> : null}
       {podeAceitarAqui ? (
         <Botao
           rotulo="Aceitar"
@@ -194,6 +200,8 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   aoRecarregar: () => void;
   aoAbrirOutra: (id: string) => void;
 }) {
+  // Plano da lista ou o texto de "Outro" da página completa (V116).
+  const planoDaPagina = planoEscolhidoNaPagina(dados);
   const { pode, marca, pagamentosHabilitados } = useSessao();
   const { avisar } = useAviso();
   const avisoDoPlano = useAvisoDoPlano(aoFechar);
@@ -345,6 +353,13 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
       () => setMotivoReabertura(''));
   };
 
+  // Registro manual (o app não confere): vai com o gravado, não com o andamento ainda não salvo da folha.
+  const confirmarPagamento = () => {
+    aoFecharPedido();
+    aoDecidindo('confirmar_pagamento');
+    executar('confirmar_pagamento', () => alterarInscricao(dados.id, corpoDaConfirmacao(dados)), 'Pagamento confirmado. Agora dá para aceitar.');
+  };
+
   const aceitar = (semCobranca = false) => {
     ultimoAceiteSemCobranca.current = semCobranca;
     aoFecharPedido();
@@ -404,6 +419,7 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   }
 
   const proposta = dados.proposta;
+  const planoDaPessoa = planoDoInteressado(dados);
   const resumoDaProposta = temProposta(proposta)
     ? [proposta.planoNome, proposta.valorCentavos !== null ? centavosParaTela(proposta.valorCentavos) : null,
         proposta.periodicidade ? PERIODICIDADES[proposta.periodicidade] : null].filter(Boolean).join(' · ')
@@ -439,7 +455,7 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
       <Cartao titulo="O que a pessoa escreveu">
         <CampoLeitura rotulo="Sexo" valor={dados.sexo ? rotuloDoSexo(dados.sexo) : 'Prefiro não informar'} />
         <CampoLeitura rotulo="Objetivo" valor={dados.objetivo} />
-        {dados.planoComercialNome ? <CampoLeitura rotulo="Plano escolhido na página" valor={dados.planoComercialNome} /> : null}
+        {planoDaPagina ? <CampoLeitura rotulo="Plano escolhido na página" valor={planoDaPagina} /> : null}
         {/* A "Observação" deixou de ser campo fixo (virou pergunta do treinador); só as inscrições de antes a têm. */}
         {dados.observacao ? <CampoLeitura rotulo="Observação" valor={dados.observacao} /> : null}
         <CampoLeitura rotulo="O que procura" valor={rotuloOpcional(INTERESSES, dados.interesse)} />
@@ -527,6 +543,10 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
           titulo="Aluno cadastrado"
           descricao={`Esta inscrição já virou aluno${dados.aceitaEm ? ` em ${dataHoraParaTela(dados.aceitaEm)}` : ''}.${dados.aceitaSemCobranca ? ' Aceita sem cobrança (cortesia).' : ''}`}
         >
+          {dados.alunoId && podeGerarCobranca(dados) ? (
+            <GerarCobrancaDoInteressado alunoId={dados.alunoId} nomeDoAluno={dados.nome} plano={planoDaPessoa}
+              valorDaProposta={proposta.valorCentavos} pagamentoConfirmado={dados.pagamento === 'CONFIRMADO_MANUAL'} />
+          ) : null}
           {dados.alunoId && podeVerAluno ? (
             <LinhaDeAcoes><Botao rotulo="Abrir ficha" aoTocar={() => abrirFicha(dados.alunoId ?? '')} /></LinhaDeAcoes>
           ) : null}
@@ -547,7 +567,7 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
           {/* O Instagram vai para as redes do cadastro do aluno; sem ele, a linha não aparece. */}
           {dados.instagram ? <Texto variante="pequeno">Instagram: @{dados.instagram} (vai para as redes do aluno)</Texto> : null}
           <Texto variante="pequeno">Responsável: {dados.responsavelNome ?? 'Sem responsável'}</Texto>
-          {dados.planoComercialNome ? <Texto variante="pequeno">Plano escolhido na página: {dados.planoComercialNome}</Texto> : null}
+          {planoDaPagina ? <Texto variante="pequeno">Plano escolhido na página: {planoDaPagina}</Texto> : null}
           <Texto variante="pequeno">Proposta: {resumoDaProposta}</Texto>
           <Texto variante="pequeno">Pagamento (registro manual): {pagamentoTela.texto}</Texto>
         </View>
@@ -561,6 +581,17 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
             avisoDoAcesso={!(convidar && podeConvidar) && anamneseDoAceite !== null} />
         ) : null}
       </PainelConfirmacao>
+      <PainelConfirmacao visivel={pedido?.tipo === 'confirmar_pagamento' && podeAlterar && podeConfirmarPagamento(dados.situacao, dados.pagamento)}
+        titulo="Confirmar pagamento?"
+        mensagem={`Registra que ${dados.nome} pagou. O app não confere pagamento: confira no seu banco antes.`}
+        rotuloConfirmar="Confirmar pagamento" aoConfirmar={confirmarPagamento} aoCancelar={aoFecharPedido}>
+        <View style={estilos.conferir}>
+          <Texto variante="secao">Conferir antes de confirmar</Texto>
+          <Texto variante="pequeno">Plano: {planoDaPessoa.nome ?? 'Não escolhido'}</Texto>
+          {proposta.valorCentavos !== null ? <Texto variante="pequeno">Valor proposto: {centavosParaTela(proposta.valorCentavos)}</Texto> : null}
+          <Texto variante="pequeno">Depois, use Aceitar para cadastrar o aluno.</Texto>
+        </View>
+      </PainelConfirmacao>
       <PainelConfirmacao visivel={pedido?.tipo === 'aceitar_cortesia' && podeCadastrar && podeAceitarSemCobranca(dados.situacao, dados.pagamento)}
         titulo="Aceitar sem cobrança?"
         mensagem={`${dados.nome} vira aluno da consultoria como cortesia, sem pagamento confirmado.`}
@@ -571,7 +602,7 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
           <Texto variante="pequeno">Nome: {dados.nome}</Texto>
           <Texto variante="pequeno">E-mail: {dados.email ?? SEM_DADO}</Texto>
           <Texto variante="pequeno">Responsável: {dados.responsavelNome ?? 'Sem responsável'}</Texto>
-          {dados.planoComercialNome ? <Texto variante="pequeno">Plano escolhido na página: {dados.planoComercialNome}</Texto> : null}
+          {planoDaPagina ? <Texto variante="pequeno">Plano escolhido na página: {planoDaPagina}</Texto> : null}
           <Texto variante="pequeno">Proposta: {resumoDaProposta}</Texto>
           <Texto variante="pequeno">Condição: Aceite sem cobrança (cortesia)</Texto>
         </View>
@@ -647,6 +678,7 @@ function ResultadoDoAceite({ aceite, dados, podeVerAluno, pagamentosHabilitados,
   const pagamento = dados.pagamento === 'CONFIRMADO_MANUAL' ? 'Confirmado manualmente'
     : dados.pagamento === 'AGUARDANDO' ? 'Aguardando' : 'Não controlado';
   const cortesia = !!aceite.aceitaSemCobranca;
+  const planoDaPagina = planoEscolhidoNaPagina(dados);
   return (
     <View style={estilos.corpo}>
       <View style={estilos.selos}>
@@ -679,10 +711,14 @@ function ResultadoDoAceite({ aceite, dados, podeVerAluno, pagamentosHabilitados,
         <Passo feito={temProposta(proposta)} texto={temProposta(proposta)
           ? `Proposta: ${[proposta.planoNome, centavosParaTela(proposta.valorCentavos)].filter((x) => x && x !== SEM_DADO).join(' · ') || 'registrada'}`
           : 'Sem proposta registrada'} />
-        {pagamentosHabilitados ? (
+        {pagamentosHabilitados && cortesia ? (
           <Texto variante="pequeno">
-            Para cobrar pelo app, cadastre a contratação no Financeiro, na ficha do aluno{dados.planoComercialNome ? ` (plano escolhido na página: ${dados.planoComercialNome})` : ''}.
+            Para cobrar pelo app, cadastre a contratação no Financeiro, na ficha do aluno{planoDaPagina ? ` (plano escolhido na página: ${planoDaPagina})` : ''}.
           </Texto>
+        ) : null}
+        {!cortesia ? (
+          <GerarCobrancaDoInteressado alunoId={aceite.alunoId} nomeDoAluno={dados.nome} plano={planoDoInteressado(dados)}
+            valorDaProposta={proposta.valorCentavos} pagamentoConfirmado={dados.pagamento === 'CONFIRMADO_MANUAL'} />
         ) : null}
         {podeVerAluno ? (
           <LinhaDeAcoes><Botao rotulo="Abrir ficha" aoTocar={() => aoAbrirFicha(aceite.alunoId)} /></LinhaDeAcoes>

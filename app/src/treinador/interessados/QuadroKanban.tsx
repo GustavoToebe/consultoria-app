@@ -6,6 +6,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import type { ContagensInscricoes, FiltroDaFila, InscricaoResumo, SituacaoInscricao } from '../../api/inscricoesTipos';
 import { etapaDaInscricao, listarInscricoes } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { podeConfirmarPagamento } from '../../dominio/cobrancaDoInteressado';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { dataParaTela, inteiroComMilhar } from '../../dominio/formatos';
 import {
@@ -22,7 +23,9 @@ import {
   textoDaColuna,
   type DestinoDoCartao,
 } from '../../dominio/inscricoes';
+import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
 import { alvoSobOPonteiro } from '../../dominio/reordenar';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { ItemArrastavel, useArraste, type Arraste } from '../../ui/ArrasteDaLista';
@@ -71,6 +74,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
   aoMudou: () => void;
 }) {
   const { avisar } = useAviso();
+  const { pode } = useSessao();
   const [largura, setLargura] = useState(0);
   const [encerradas, setEncerradas] = useState(false);
   const [ativa, setAtiva] = useState<SituacaoInscricao>('NOVA');
@@ -90,7 +94,8 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
     if (destino.tipo === 'aceitar') {
       if (podeAceitarPago(item.situacao, item.pagamento)) return aoAbrir(item.id, { tipo: 'aceitar' });
       avisar('Confirme o pagamento na inscrição antes de aceitar, ou use Aceitar sem cobrança.', 'neutro');
-      return aoAbrir(item.id);
+      // Já abre o "Confirmar pagamento?" com o plano escolhido; depois dele, o Aceitar da folha fica liberado.
+      return aoAbrir(item.id, pode('INSCRICAO_ALTERAR') && podeConfirmarPagamento(item.situacao, item.pagamento) ? { tipo: 'confirmar_pagamento' } : undefined);
     }
     if (destino.tipo === 'encerrar') return aoAbrir(item.id, { tipo: 'encerrar', situacao: destino.situacao });
     if (destino.tipo === 'reabrir') return aoAbrir(item.id, { tipo: 'reabrir' });
@@ -280,9 +285,9 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
               </View>
             ) : null}
             <Texto variante="pequeno">{item.responsavelNome ?? (item.responsavelId ? 'Membro inativo' : 'Sem responsável')} · {instanteRelativo(item.ultimaAtividadeEm)}</Texto>
-            {/* A proposta vale mais; sem ela, o plano que a pessoa escolheu na página. */}
-            {item.propostaPlanoNome || item.planoComercialNome
-              ? <Texto variante="pequeno" numberOfLines={1}>Plano: {item.propostaPlanoNome ?? item.planoComercialNome}</Texto> : null}
+            {/* A proposta vale mais; sem ela, o plano que a pessoa escolheu na página (ou o texto de "Outro"). */}
+            {item.propostaPlanoNome || planoEscolhidoNaPagina(item)
+              ? <Texto variante="pequeno" numberOfLines={1}>Plano: {item.propostaPlanoNome ?? planoEscolhidoNaPagina(item)}</Texto> : null}
             {item.indicadoPor ? <Texto variante="pequeno" numberOfLines={1}>Indicado por: {item.indicadoPor}</Texto> : null}
           </Pressable>
           <IconeBotao Icone={Ellipsis} rotulo={`Mover ${item.nome} para`} aoTocar={aoMover} />
