@@ -15,10 +15,12 @@ em Assinatura e faturas, o link "Personalizar documentos" solto na Marca e a fai
 | D2 | Item que é uma aba de outra tela (Equipe, Planejamento, Financeiro) | Abre só a parte do item, com o título e a descrição do cartão, sem as abas da tela inteira (cada parte já é um item da coluna) | Claude, a confirmar |
 | D3 | Item que é uma tela inteira do menu (Auditoria, Interessados, Importação, Dicionário, Planilha completa, Ajuda) | Abre a tela como ela é | Claude, a confirmar |
 | D4 | Rotas inteiras do menu principal e do celular | Não mudam: continuam sendo o destino do menu, dos links antigos e, abaixo de 1024 px, do item | Claude |
-| D5 | Editor ou assistente aberto de dentro de um item (questionário, modelo, Nova importação) | Continua em tela inteira, como todo editor | Claude, a confirmar |
+| D5 | Editor ou assistente aberto de dentro de um item (questionário, modelo, Nova importação) | Continua em tela inteira, como todo editor | Claude; confirmado pelo Gustavo em 28/11 |
 | D6 | Grades de Assinatura e faturas | Cada linha divide a largura toda entre os cartões dela (`Grade ultimaLinha="esticar"`) | Claude |
 | D7 | "Personalizar documentos" na Marca | Sobe para a linha do título "Cabeçalho do PDF"; os dois papéis (PDF e e-mail) começam e terminam juntos | Claude |
 | D8 | Faixa do dia na Auditoria | Fundo `superficie3`, título maior e o dia da semana com a data ao lado; sem contagem de eventos (o último dia pode estar pela metade com "Carregar mais") | Claude |
+| D9 | Fechar a "Nova importação" aberta de dentro de Configurações | Volta para a tela inteira da Importação, não para o item (o assistente usa `router.replace('/treinador/importacao')`); o voltar do navegador chega ao item | Claude; confirmado pelo Gustavo em 28/11 |
+| D10 | Selo "Conferir" nas linhas pendentes de "Termos para conferir" | Saiu: a linha pendente já tem as ações; só a resolvida leva o selo "Resolvida" | Claude; confirmado pelo Gustavo em 28/11 |
 
 ## Passos
 - [x] 1. Mapa de itens embutidos com todos os cartões (`dominio/rotasDasConfiguracoes`) e as telas na coluna da direita (`TelaDoItem`); peças de tela novas: `TelaEquipe`, `TelaAuditoria`, `TelaInteressados`, `TelaPlanejamento`, `TelaDaParteDoFinanceiro`, `PaginasDaImportacao`; `AssistenteDaPlanilha voltarPara`. — commit/run: ver o relatório da entrega
@@ -34,7 +36,6 @@ em Assinatura e faturas, o link "Personalizar documentos" solto na Marca e a fai
 - Tirar Equipe, Importação, Ajuda e Auditoria do menu principal: continuam lá.
 
 ## O que ficou para trás
-- Fechar a "Nova importação" aberta de dentro de Configurações volta para a tela inteira da Importação, não para o item (o assistente usa `router.replace('/treinador/importacao')`); o voltar do navegador chega ao item.
 - Em Metodologias o título da página e o do cartão repetem a palavra "Metodologias".
 - Os PDFs dos guias (`app/public/guias/`) não foram regerados com o texto novo de "Configurações" da Ajuda: gerar neste ambiente Linux trocaria as fontes de todos os guias. A próxima frente que mexer na Ajuda regera (a da confirmação de e-mail já vai regerar).
 - Dentro de Configurações em 1280 px a área do item tem ~740 px: as telas embutidas usam o arranjo estreito (ex.: Recebimento com as integrações recolhidas).
