@@ -1,7 +1,7 @@
 import type { EventoAuditoria } from '../api/equipeTipos';
 import { rotaDoObjeto, rotuloDoTipo, textoDoObjeto } from './objetoDaAuditoria';
 import {
-  agruparPorDia, diaEmBrasilia, horaEmBrasilia, juntarPaginas, quandoCompleto, resumoDaLinha, textoDaContagem, tituloDoDia,
+  agruparPorDia, detalheDoDia, diaEmBrasilia, horaEmBrasilia, juntarPaginas, quandoCompleto, resumoDaLinha, textoDaContagem, tituloDoDia,
 } from './resumoDeAuditoria';
 
 const ev = (extra: Partial<EventoAuditoria>): EventoAuditoria => ({
@@ -27,12 +27,21 @@ describe('datas de Brasília', () => {
     expect(tituloDoDia('2026-11-30', '2026-12-01')).toBe('Ontem');
   });
 
+  it('ao lado do título: o dia da semana, com a data quando o título é Hoje ou Ontem', () => {
+    expect(detalheDoDia('2026-11-27', '2026-11-27')).toBe('sexta-feira, 27/11/2026');
+    expect(detalheDoDia('2026-11-26', '2026-11-27')).toBe('quinta-feira, 26/11/2026');
+    expect(detalheDoDia('2026-11-25', '2026-11-27')).toBe('quarta-feira');
+    expect(detalheDoDia('2026-11-29', '2026-11-29')).toBe('domingo, 29/11/2026');
+    expect(detalheDoDia('', '2026-11-27')).toBe('');
+  });
+
   it('agrupa na ordem que veio, um grupo por dia', () => {
     const grupos = agruparPorDia([
       ev({ id: 'a', criadoEm: '2026-11-27T15:00:00Z' }), ev({ id: 'b', criadoEm: '2026-11-27T03:10:00Z' }),
       ev({ id: 'c', criadoEm: '2026-11-27T02:50:00Z' }), ev({ id: 'd', criadoEm: '2026-11-20T12:00:00Z' }),
     ], '2026-11-27');
     expect(grupos.map((g) => [g.titulo, g.eventos.map((e) => e.id)])).toEqual([['Hoje', ['a', 'b']], ['Ontem', ['c']], ['20/11/2026', ['d']]]);
+    expect(grupos.map((g) => g.detalhe)).toEqual(['sexta-feira, 27/11/2026', 'quinta-feira, 26/11/2026', 'sexta-feira']);
   });
 });
 

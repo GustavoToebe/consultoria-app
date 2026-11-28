@@ -66,7 +66,7 @@ export function AbaCadastro({ conta }: { conta: MinhaConta }) {
       </Cartao>
       <Cartao titulo="Contatos">
         {contatos.length === 0 ? <Texto variante="suave">Nenhum contato cadastrado.</Texto> : (
-          <Grade>
+          <Grade ultimaLinha="esticar">
             {contatos.map((c, i) => (
               <View key={`${c.email ?? c.nome ?? i}`}
                 style={[estilos.item, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
@@ -91,7 +91,7 @@ export function AbaPlano({ conta }: { conta: MinhaConta }) {
   return (
     <View style={estilos.coluna}>
       <Cartao titulo={c.planoNome ?? 'Plano'} acoes={<Selo texto={situacao.texto} tipo={situacao.tipo} />}>
-        <Grade>
+        <Grade ultimaLinha="esticar">
           <Dado rotulo="Valor" valor={moedaParaTela(c.valor)} />
           <Dado rotulo="Periodicidade" valor={periodicidadeParaTela(c.periodicidade)} />
           <Dado rotulo="Vencimento" valor={c.diaVencimento ? `Todo dia ${c.diaVencimento}` : null} />
@@ -102,7 +102,7 @@ export function AbaPlano({ conta }: { conta: MinhaConta }) {
       </Cartao>
       <Cartao titulo="Adicionais">
         {(c.adicionais ?? []).length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : (
-          <Grade>
+          <Grade ultimaLinha="esticar">
             {(c.adicionais ?? []).map((a) => (
               <View key={a.nome} style={[estilos.item, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
                 <Texto variante="bloco">{a.nome}</Texto>
@@ -190,7 +190,7 @@ function CartaoPoliticaSplit({ resumo }: { resumo: ResumoAbatimentoSplit }) {
     >
       {resumo.modo === 'ABATER_MENSALIDADE' ? (
         <View style={estilos.splitBloco}>
-          <Grade>
+          <Grade ultimaLinha="esticar">
             <Dado rotulo="Fatura mensal" valor={centavosParaTela(resumo.metaMensalCentavos)} />
             <Dado rotulo="Abatido pelas cobranças no mês" valor={centavosParaTela(resumo.abatidoMesCentavos)} />
             <Dado rotulo="Saldo restante no mês" valor={centavosParaTela(resumo.restanteAbaterCentavos)} />
@@ -233,7 +233,7 @@ export function AbaFinanceiro({ conta, aoAtualizar }: { conta: MinhaConta; aoAtu
         <Vazio titulo="Sem cobranças" texto="Nenhuma cobrança registrada para esta consultoria." />
       ) : (
         <Cartao titulo="Cobranças" descricao={descricao}>
-          <Grade>
+          <Grade ultimaLinha="esticar">
             {conta.cobrancas.map((c) => (
               <LinhaDeCobranca
                 key={c.id}
@@ -281,7 +281,7 @@ export function CartaoConsumo({ consumo }: { consumo: ConsumoDoPlano }) {
   return (
     <Cartao titulo="Consumo do plano"
       descricao={`Uso atual comparado aos limites do plano. Atualizado em ${dataHoraParaTela(consumo.consultadoEm)}.`}>
-      <Grade>{consumo.itens.map((i) => <LinhaDeConsumo key={i.codigo} item={i} />)}</Grade>
+      <Grade ultimaLinha="esticar">{consumo.itens.map((i) => <LinhaDeConsumo key={i.codigo} item={i} />)}</Grade>
     </Cartao>
   );
 }

@@ -77,7 +77,8 @@ async function formularioDaPlanilha(arquivo: ArquivoEscolhido, respostas?: Respo
  * podem ser esquecidas aqui mesmo. Com a migração assistida ligada, a etapa "Amostra" (entre a prévia e a confirmação) mostra,
  * 5 alunos por vez, o que a confirmação gravaria; a resposta também fica só na memória e some ao mudar o arquivo ou as respostas.
  */
-export function AssistenteDaPlanilha() {
+/** `voltarPara`: a tela de Importação de onde a pessoa veio (a rota inteira ou, aberta em Configurações, o item de lá). */
+export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: { voltarPara?: '/treinador/importacao' | '/treinador/configuracoes/importacao' } = {}) {
   const { pode, migracaoAssistidaHabilitada } = useSessao();
   const { cores } = useTema();
   const router = useRouter();
@@ -236,10 +237,10 @@ export function AssistenteDaPlanilha() {
   };
 
   useGuardaDeSaida(etapa < ETAPA_RESULTADO && !!arquivo);
-  const aoCancelar = () => confirmarSaida(() => router.replace('/treinador/importacao'));
+  const aoCancelar = () => confirmarSaida(() => router.replace(voltarPara));
   const aoConcluir = () => {
     avisar('Importação registrada.');
-    router.replace('/treinador/importacao');
+    router.replace(voltarPara);
   };
 
   const aceito = arquivo ? tipoDoArquivo(arquivo.nome) !== null : null;
@@ -273,7 +274,7 @@ export function AssistenteDaPlanilha() {
   return (
     <TelaDoEditor largura={LARGURA_MAXIMA} rodape={rodape}
       cabecalho={<Cabecalho titulo="Planilha completa" descricao="Alunos, pesos, treinos e dietas de uma vez. Nada é gravado antes de Confirmar importação; treinos e dietas entram em rascunho."
-        trilha={[{ rotulo: 'Importação', href: '/treinador/importacao' }]} />}
+        trilha={[{ rotulo: 'Importação', href: voltarPara }]} />}
       barra={<View style={estilos.limite}><Etapas etapa={etapa} estreita={estreita} comAmostra={comAmostra} /></View>}>
       <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={[estilos.coluna, estilos.limite]}>
         {/* Sem conexão na leitura ou na prévia, o "Tentar de novo" repete o pedido; a confirmação o treinador refaz. */}

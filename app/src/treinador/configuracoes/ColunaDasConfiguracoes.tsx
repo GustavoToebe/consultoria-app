@@ -68,7 +68,8 @@ export function ColunaDasConfiguracoes() {
 
 /**
  * Item no padrão do item ativo do menu lateral (`ui/Navegacao`): realce `superficie2`, barrinha `marcaPeca` de 3 × 16 à
- * esquerda, texto principal em semi; os outros em `textoSuave` médio. Cada escolha empilha no histórico (`router.push`), para
+ * esquerda, texto principal em semi; os outros em `textoSuave` médio. Desde 28/11 todo cartão do catálogo abre ao lado; o ↗ e o
+ * "abre a tela inteira" ficam só para um cartão que nasça sem tela embutida (`abreDentro`). Cada escolha empilha no histórico (`router.push`), para
  * o voltar do navegador voltar ao item anterior; a guarda de saída pergunta antes de largar uma alteração.
  */
 function ItemDaColuna({ cartao, aberto, Icone }: { cartao: CartaoDeConfiguracao; aberto: boolean; Icone: LucideIcon }) {
