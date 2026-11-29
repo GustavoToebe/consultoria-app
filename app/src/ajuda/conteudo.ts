@@ -28,7 +28,7 @@ export interface PassoGuia {
   soNoPdf?: boolean;
 }
 
-/** Um passo do passeio pelo menu: `alvo` = `menu:<caminho do item>` (ou `inicio:primeiros-passos`, o bloco do Início); sem alvo, o balão fica no meio da tela. */
+/** Um passo do passeio pelo menu: `alvo` = `menu:<caminho do item>` (ou `inicio:primeiros-passos`, o bloco do Início, ou `inicio:conta`, a foto do Início do aluno no celular); sem alvo, o balão fica no meio da tela. */
 export interface PassoPasseio {
   titulo: string;
   texto: string;
@@ -542,7 +542,9 @@ const ALUNO: Guia = {
     { titulo: 'Atualização', texto: TEXTO_ATUALIZACAO, alvo: 'menu:/aluno' },
     { titulo: 'Comunidade', texto: 'Mural do time, vídeos em coleções, conquistas e colegas.', alvo: 'menu:/aluno/comunidade' },
     { titulo: 'Histórico', texto: 'Cargas e treinos que você já fez, por divisão ou por semana.', alvo: 'menu:/aluno/historico' },
+    // Um dos dois, pela largura: o item do menu lateral (PC, tablet) ou, no celular, a foto do alto do Início (`ALVO_CONTA_NO_INICIO`).
     { titulo: 'Conta', texto: 'Perfil e foto, seus dados, privacidade, senha, aparência, sincronização e a Ajuda, onde "Conhecer o menu" mostra este passeio de novo.', alvo: 'menu:/aluno/conta' },
+    { titulo: 'Conta', texto: 'Toque no seu ícone, no alto do Início: perfil e foto, seus dados, privacidade, senha, aparência, sincronização e a Ajuda, onde "Conhecer o menu" mostra este passeio de novo.', alvo: 'inicio:conta' },
   ],
   secoes: [
     {

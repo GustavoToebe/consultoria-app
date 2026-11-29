@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BookOpen, FileSignature, FileText, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import { meuPerfilDaComunidade } from '../../api/comunidade';
@@ -14,7 +14,7 @@ import { situacaoDoConvite } from '../../dominio/convidarAmigo';
 import { nomeParaColegas } from '../../dominio/perfilDaComunidade';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -77,6 +77,7 @@ export function TelaDaConta() {
   const [aberto, setAberto] = useState<Detalhe | null>(null);
   const [confirmandoSaida, setConfirmandoSaida] = useState(false);
   const avisoAoSair = useAvisoAoSair();
+  const { width } = useWindowDimensions();
 
   const dados = useCarregar(online ? 'aluno-meus-dados' : null, () => meusDados());
   const perfil = useCarregar(online ? 'aluno-perfil-comunidade' : null, () => meuPerfilDaComunidade());
@@ -186,7 +187,8 @@ export function TelaDaConta() {
     <View style={estilos.raiz}>
       {/* O contêiner das telas do aluno (o do treinador: ao lado do menu, até a "Largura do conteúdo"). */}
       <Tela bordas={['top']}>
-        <Cabecalho titulo="Conta" />
+        {/* No celular a Conta abre pela foto do Início (não é aba): seta de volta para ele. No menu lateral é item, sem seta. */}
+        <Cabecalho titulo="Conta" voltar={width < LARGURA_MENU_LATERAL ? '/aluno' : undefined} />
         <SecoesEmColunas pecas={pecas} />
       </Tela>
       <ConfirmarSaida visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)}

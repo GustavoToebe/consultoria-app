@@ -87,8 +87,10 @@ for (const { largura, altura, colunas, temas } of MATRIZ) {
       test.info().annotations.push({ type: 'fim das colunas', description: lidas.map((c) => `${c.pecas.join('+')}: ${Math.round(c.fim)}`).join(' | ') });
       // A ordem de leitura começa pelo perfil, no topo da primeira coluna.
       expect(lidas[0].pecas[0]).toBe('perfil');
-      // O título e a primeira coluna na mesma borda (a do contêiner, ao lado do menu).
-      const titulo = (await page.getByRole('heading', { level: 1, name: 'Conta' }).boundingBox())!;
+      // O título e a primeira coluna na mesma borda (a do contêiner, ao lado do menu). No celular a seta de voltar abre a
+      // linha do título (a Conta não é aba lá, R3 de 29/11): a borda é a dela.
+      const borda = largura < 768 ? page.getByRole('button', { name: 'Voltar', exact: true }) : page.getByRole('heading', { level: 1, name: 'Conta' });
+      const titulo = (await borda.boundingBox())!;
       expect(Math.abs(lidas[0].x - titulo.x)).toBeLessThan(4);
       const c = await caixasDasPecas(page);
       if (colunas > 1) {

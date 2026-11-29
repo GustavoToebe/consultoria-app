@@ -77,6 +77,12 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const guia = GUIAS[publico];
   const { cicloHabilitado, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, pode, perfilEquipe } = useSessao();
   const { rever } = usePasseio();
+  const { width: larguraDaJanela } = useWindowDimensions();
+  // No celular o passo da Conta aponta o avatar do Início (a Conta saiu da barra): o Início precisa estar montado para o passeio achar o alvo.
+  const conhecerOMenu = () => {
+    if (publico === 'aluno' && larguraDaJanela < LARGURA_MENU_LATERAL) router.navigate('/aluno');
+    rever();
+  };
   const { rolarAte } = useRolagem();
   const [tutorial, setTutorial] = useState(false);
   const [busca, setBusca] = useState('');
@@ -175,7 +181,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
     </View>
   ) : (
     <PaginaInicialDaAjuda publico={publico} guia={guia} artigos={artigos} comPrimeirosPassos={comPrimeirosPassos}
-      aoTutorial={() => setTutorial(true)} aoConhecerOMenu={rever} aoAbrir={(id) => abrir(id)} />
+      aoTutorial={() => setTutorial(true)} aoConhecerOMenu={conhecerOMenu} aoAbrir={(id) => abrir(id)} />
   );
 
   // No artigo, a busca e o conteúdo formam um grupo centrado na coluna principal (a largura não muda ao buscar: a busca

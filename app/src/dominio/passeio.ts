@@ -40,10 +40,17 @@ export const lembretePodeAbrir = (passeio: SituacaoDoPasseio): boolean => passei
  */
 export const ALVO_PRIMEIROS_PASSOS = 'inicio:primeiros-passos';
 
+/**
+ * Alvo do passo da Conta do aluno no celular: a foto do alto do Início, que abre a Conta (lá ela não está na barra de baixo,
+ * só no menu lateral, R3 de 29/11). Quem registra é o `CabecalhoDoInicio`, só abaixo do menu lateral; no PC vale o
+ * `menu:/aluno/conta` e o passo deste alvo some por `passosVisiveis`.
+ */
+export const ALVO_CONTA_NO_INICIO = 'inicio:conta';
+
 export interface PassoDoPasseio {
   titulo: string;
   texto: string;
-  /** Item destacado (`menu:<caminho>` ou `inicio:primeiros-passos`); sem alvo, o balão fica no meio da tela. */
+  /** Item destacado (`menu:<caminho>`, `inicio:primeiros-passos` ou `inicio:conta`); sem alvo, o balão fica no meio da tela. */
   alvo?: string;
 }
 

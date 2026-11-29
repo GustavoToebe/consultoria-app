@@ -1,5 +1,6 @@
 import { GUIAS } from '../ajuda/conteudo';
 import {
+  ALVO_CONTA_NO_INICIO,
   ALVO_PRIMEIROS_PASSOS,
   andamentoDoPasseio,
   chavePasseio,
@@ -71,9 +72,22 @@ describe('passeio pelo menu: passos', () => {
       expect(guia.passeio.length).toBeGreaterThan(2);
       for (const p of guia.passeio) {
         expect(p.texto.length).toBeGreaterThan(10);
-        if (p.alvo && p.alvo !== ALVO_PRIMEIROS_PASSOS) expect(p.alvo).toMatch(/^menu:(\/|busca$|conta$)/);
+        if (p.alvo && p.alvo !== ALVO_PRIMEIROS_PASSOS && p.alvo !== ALVO_CONTA_NO_INICIO) expect(p.alvo).toMatch(/^menu:(\/|busca$|conta$)/);
       }
     }
+  });
+
+  it('aluno: a Conta aparece uma vez em cada largura, pelo menu lateral no PC e pela foto do Início no celular', () => {
+    const aluno = GUIAS.aluno.passeio;
+    const menus = aluno.flatMap((p) => (p.alvo?.startsWith('menu:') ? [p.alvo] : []));
+    const conta = (alvos: string[]) => passosVisiveis(aluno, new Set(alvos)).filter((p) => p.titulo === 'Conta');
+    // Menu lateral: todos os itens, e o Início mostra a foto sem registrá-la.
+    expect(conta(menus).map((p) => p.alvo)).toEqual(['menu:/aluno/conta']);
+    // Celular: a barra não tem a Conta; a foto do Início a registra.
+    const celular = conta([...menus.filter((m) => m !== 'menu:/aluno/conta'), ALVO_CONTA_NO_INICIO]);
+    expect(celular.map((p) => p.alvo)).toEqual([ALVO_CONTA_NO_INICIO]);
+    expect(celular[0].texto).toContain('no alto do Início');
+    expect(GUIAS.treinador.passeio.some((p) => p.alvo === ALVO_CONTA_NO_INICIO)).toBe(false);
   });
 
   it('o passeio do treinador termina nos Primeiros passos do Início; o do aluno não os tem', () => {

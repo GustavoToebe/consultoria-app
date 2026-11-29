@@ -219,13 +219,25 @@ test('no celular (390 px) o botão "Ver meu treino" aparece na primeira tela, co
   await expect(cartaoDieta).not.toContainText('Água do dia');
   // Alvos de toque de 44 px.
   expect(caixa!.height).toBeGreaterThanOrEqual(44);
-  for (const nome of ['Início', 'Treino', 'Dieta', 'Histórico', 'Conta']) {
+  // A Conta saiu da barra no celular (R3, 29/11): abre pela foto do alto do Início.
+  await expect(page.getByRole('menubar').getByRole('link', { name: 'Conta', exact: true })).toHaveCount(0);
+  for (const nome of ['Início', 'Treino', 'Dieta', 'Histórico', 'Minha conta']) {
     const aba = await page.getByRole('link', { name: nome, exact: true }).boundingBox();
     expect(aba, nome).not.toBeNull();
     expect(aba!.x).toBeGreaterThanOrEqual(0);
     expect(aba!.x + aba!.width).toBeLessThanOrEqual(390);
     expect(aba!.y + aba!.height).toBeLessThanOrEqual(844);
   }
+});
+
+test('no celular (390 px) a Conta abre pela foto do Início, com o Início aceso e a seta de volta', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirInicio(page);
+  await page.getByRole('link', { name: 'Minha conta', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Conta' })).toBeVisible();
+  await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page).toHaveURL(/\/aluno$/);
 });
 
 test('sem água na dieta, o cartão da dieta continua igual (a água nunca aparece nele)', async ({ page }) => {
@@ -434,7 +446,7 @@ for (const tema of ['CONSULTORIA', 'AREIA'] as const) {
         expect(i.linhas, `${i.nome}: linhas`).toBeLessThanOrEqual(fator === 1 ? 1 : 2);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      const ultimo = (await page.getByRole('link', { name: 'Conta', exact: true }).boundingBox())!;
+      const ultimo = (await page.getByRole('menubar').locator('a').last().boundingBox())!;
       expect(ultimo.x + ultimo.width).toBeLessThanOrEqual(390.5);
       await page.screenshot({ path: test.info().outputPath(`${texto.toLowerCase()}-${tema.toLowerCase()}-390.png`) });
     });

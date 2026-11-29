@@ -5,11 +5,13 @@ import { baixarFotoDePerfil } from '../api/rotas';
 import { useCicloDaAluna } from './useCicloDaAluna';
 import { faseNaData, hojeDoCiclo, textoDaLeitura, type ConfigDoCiclo } from '../dominio/cicloMenstrual';
 import { dataPorExtenso, primeiroNome } from '../dominio/inicioDoAluno';
+import { ALVO_CONTA_NO_INICIO } from '../dominio/passeio';
 import { useSessao } from '../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { FotoDePerfil } from '../ui/FotoDePerfil';
 import { propsDeLink } from '../ui/propsDeLink';
 import { MarcaTitulo } from '../ui/MarcaTitulo';
+import { useAlvoDoPasseio } from '../ui/Passeio';
 import { Texto } from '../ui/Texto';
 import { useVersaoDaFotoDePerfil } from './versaoDaFotoDePerfil';
 
@@ -26,8 +28,10 @@ export function CabecalhoDoInicio({ nome, hoje }: { nome: string | null; hoje: s
   // Com o menu lateral (a mesma regra da `Navegacao`, também no trilho e no recolhido) a marca já está nele: sai daqui.
   const comMenuLateral = width >= LARGURA_MENU_LATERAL;
   const primeiro = primeiroNome(nome);
+  // No celular a Conta não está na barra de baixo: o passeio aponta a foto (no PC, o item do menu lateral).
+  const alvoDoPasseio = useAlvoDoPasseio(ALVO_CONTA_NO_INICIO);
   const foto = (
-    <Pressable accessibilityRole="link" accessibilityLabel="Minha conta" {...propsDeLink('/aluno/conta', () => router.navigate('/aluno/conta'))} style={estilos.foto}>
+    <Pressable ref={comMenuLateral ? undefined : alvoDoPasseio} accessibilityRole="link" accessibilityLabel="Minha conta" {...propsDeLink('/aluno/conta', () => router.navigate('/aluno/conta'))} style={estilos.foto}>
       <FotoDePerfil chave={`perfil:${versaoDaFoto}`} carregar={baixarFotoDePerfil} nome={nome} tamanho={36} />
     </Pressable>
   );

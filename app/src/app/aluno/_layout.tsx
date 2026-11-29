@@ -31,14 +31,16 @@ import { SincronizarPush } from '../../aluno/push/SincronizarPush';
 
 /** Aluno: barra inferior no celular (< 768 px) e menu lateral no tablet/web (>= 768 px). */
 const ITENS: ItemMenu[] = [
-  { rotulo: 'Início', href: '/aluno', caminho: '/aluno', Icone: House, exato: true },
+  // No celular a Conta (e o que abre por ela) sai da foto do Início: o Início fica aceso.
+  { rotulo: 'Início', href: '/aluno', caminho: '/aluno', Icone: House, exato: true, tambemNoCelular: ['/aluno/conta', ...telasDaOrigem('/aluno/conta')] },
   // A sessão e o endereço antigo da mobilidade continuam acendendo Treino.
   { rotulo: 'Treino', href: '/aluno/treino', caminho: '/aluno/treino', Icone: Dumbbell, tambem: ['/aluno/sessao', '/aluno/mobilidade'] },
   { rotulo: 'Dieta', href: '/aluno/dieta', caminho: '/aluno/dieta', Icone: Salad, tambem: ['/aluno/lista-de-compras'] },
   { rotulo: 'Comunidade', rotuloCurto: 'Mural', href: '/aluno/comunidade', caminho: '/aluno/comunidade', Icone: Users },
   { rotulo: 'Histórico', href: '/aluno/historico', caminho: '/aluno/historico', Icone: CalendarDays },
-  // Ajuda e Termos abrem pela Conta: o item fica aceso enquanto estão abertos.
-  { rotulo: 'Conta', href: '/aluno/conta', caminho: '/aluno/conta', Icone: UserRound, tambem: telasDaOrigem('/aluno/conta') },
+  // Ajuda e Termos abrem pela Conta: o item fica aceso enquanto estão abertos. Só no menu lateral (R3, 29/11): no celular a
+  // Conta abre pela foto do alto do Início (`aluno/CabecalhoDoInicio`).
+  { rotulo: 'Conta', href: '/aluno/conta', caminho: '/aluno/conta', Icone: UserRound, tambem: telasDaOrigem('/aluno/conta'), soLateral: true },
 ];
 
 export default function LayoutAluno() {
