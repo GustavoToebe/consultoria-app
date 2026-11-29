@@ -5,6 +5,9 @@ import { blocoSemDescanso, pontosDaSessao, pontosDoPlano, resumoDasPendencias, t
 const serie = (uid: string, descansoSegundos: number | null, extra: Partial<Serie> = {}): Serie => ({
   uid, tipo: 'WORKING', repsMin: 8, repsMax: 10, carga: null, esforco: null, descansoSegundos, ...extra,
 });
+// Cluster sem descanso: o único bloco que gera ponto; a série comum sem descanso é válida.
+const pendente = (uid: string, extra: Partial<Serie> = {}): Serie =>
+  serie(uid, null, { tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 }, ...extra });
 const exercicio = (uid: string, nome: string, series: Serie[], extra: Partial<ExercicioPlano> = {}): ExercicioPlano => ({
   uid, exercicioId: null, nome, modalidade: 'MUSCULACAO', videoUrl: null, observacao: null, progressao: false, unidade: 'kg', series, ...extra,
 });
@@ -15,8 +18,8 @@ const grupo = (uid: string, tecnica: TecnicaDeGrupo): Grupo => ({ uid, tecnica, 
 
 describe('blocoSemDescanso', () => {
   it('acusa o bloco com uma série sem descanso, também misto, e aceita 0', () => {
-    expect(blocoSemDescanso({ inicio: 0, series: [serie('a', null)] })).toBe(true);
-    expect(blocoSemDescanso({ inicio: 0, series: [serie('a', 90), serie('b', null), serie('c', 60)] })).toBe(true);
+    expect(blocoSemDescanso({ inicio: 0, series: [pendente('a')] })).toBe(true);
+    expect(blocoSemDescanso({ inicio: 0, series: [serie('a', 90), pendente('b'), serie('c', 60)] })).toBe(true);
     expect(blocoSemDescanso({ inicio: 0, series: [serie('a', 0), serie('b', 90)] })).toBe(false);
   });
   it('cluster sem descanso vale a mesma regra', () => {
@@ -27,27 +30,27 @@ describe('blocoSemDescanso', () => {
 
 describe('pontosDaSessao', () => {
   it('numera pelo bloco, aponta a 1ª série do bloco e o campo da 1ª pendente', () => {
-    const series = [serie('a', 60, { tipo: 'WARMUP' }), serie('b', 90), serie('c', null), serie('d', 90)];
-    expect(agrupar(series)).toHaveLength(2);
+    const series = [serie('a', 60, { tipo: 'WARMUP' }), serie('b', 90), pendente('c'), serie('d', 90)];
+    expect(agrupar(series)).toHaveLength(4);
     const [p, ...resto] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Agachamento livre', series)]), 2);
     expect(resto).toEqual([]);
     expect(p).toEqual({
-      sessaoUid: 's1', sessaoIndice: 2, exercicioUid: 'e1', exercicioNome: 'Agachamento livre', serieUid: 'b', bloco: 1,
-      texto: 'Agachamento livre · Série 2 sem descanso', caminho: 'sessoes[2].exercicios[0].series[2].descansoSegundos',
+      sessaoUid: 's1', sessaoIndice: 2, exercicioUid: 'e1', exercicioNome: 'Agachamento livre', serieUid: 'c', bloco: 2,
+      texto: 'Agachamento livre · Série 3 sem descanso', caminho: 'sessoes[2].exercicios[0].series[2].descansoSegundos',
     });
   });
 
   it('ignora cardio', () => {
-    const cardio = exercicio('e1', 'Esteira', [serie('a', null, { tipo: null, repsMin: null, repsMax: null, cardio: { duracaoMin: 20 } })], { modalidade: 'CARDIO' });
+    const cardio = exercicio('e1', 'Esteira', [pendente('a', { tipo: null, repsMin: null, repsMax: null, cardio: { duracaoMin: 20 } })], { modalidade: 'CARDIO' });
     expect(pontosDaSessao(sessao('s1', [cardio]), 0)).toEqual([]);
   });
 
   it('ignora membro de superset e conta o de pré-exaustão', () => {
     const s = sessao('s1', [
-      exercicio('e1', 'Supino', [serie('a', null)], { grupoUid: 'g1' }),
-      exercicio('e2', 'Remada', [serie('b', null)], { grupoUid: 'g1' }),
-      exercicio('e3', 'Crucifixo', [serie('c', null)], { grupoUid: 'g2' }),
-      exercicio('e4', 'Supino reto', [serie('d', null)], { grupoUid: 'g2' }),
+      exercicio('e1', 'Supino', [pendente('a')], { grupoUid: 'g1' }),
+      exercicio('e2', 'Remada', [pendente('b')], { grupoUid: 'g1' }),
+      exercicio('e3', 'Crucifixo', [pendente('c')], { grupoUid: 'g2' }),
+      exercicio('e4', 'Supino reto', [pendente('d')], { grupoUid: 'g2' }),
     ], [grupo('g1', 'SUPERSET'), grupo('g2', 'PRE_EXAUSTAO')]);
     expect(pontosDaSessao(s, 0).map((p) => p.exercicioUid)).toEqual(['e3', 'e4']);
   });
@@ -57,7 +60,7 @@ describe('pontosDaSessao', () => {
   });
 
   it('nome vazio vira "Exercício N"', () => {
-    const [p] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Leg press', [serie('a', 60)]), exercicio('e2', '  ', [serie('b', null)])]), 0);
+    const [p] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Leg press', [serie('a', 60)]), exercicio('e2', '  ', [pendente('b')])]), 0);
     expect(p.texto).toBe('Exercício 2 · Série 1 sem descanso');
   });
 });
@@ -66,8 +69,8 @@ describe('pontosDoPlano', () => {
   it('segue a ordem de sessão, exercício e bloco', () => {
     const plano = {
       sessoes: [
-        sessao('s1', [exercicio('e1', 'A', [serie('a', null), serie('b', 60, { tipo: 'BACK_OFF' }), serie('c', null, { tipo: 'WARMUP' })]), exercicio('e2', 'B', [serie('d', null)])]),
-        sessao('s2', [exercicio('e3', 'C', [serie('e', null)])]),
+        sessao('s1', [exercicio('e1', 'A', [pendente('a'), serie('b', 60, { tipo: 'BACK_OFF' }), pendente('c', { tipo: 'WARMUP' })]), exercicio('e2', 'B', [pendente('d')])]),
+        sessao('s2', [exercicio('e3', 'C', [pendente('e')])]),
       ],
     };
     expect(pontosDoPlano(plano).map((p) => p.texto)).toEqual(['A · Série 1 sem descanso', 'A · Série 3 sem descanso', 'B · Série 1 sem descanso', 'C · Série 1 sem descanso']);
@@ -83,7 +86,7 @@ describe('textoDosPontos', () => {
 });
 
 describe('resumoDasPendencias', () => {
-  const [ponto] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Agachamento', [serie('a', null)])]), 0);
+  const [ponto] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Agachamento', [pendente('a')])]), 0);
   const erro = { caminho: 'sessoes[0].nome', mensagem: 'Informe o nome.' };
 
   it('sem nada', () => {
