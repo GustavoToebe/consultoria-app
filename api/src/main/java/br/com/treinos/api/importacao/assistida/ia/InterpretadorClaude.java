@@ -25,8 +25,9 @@ import java.util.stream.Stream;
  * Envia o texto extraído (com CPF, e-mail, telefone e CEP desde 10/11/2026), nunca o nome do arquivo, e só quando o
  * roteador libera ({@code enviar-dados-ao-provedor}). O PDF ou a imagem inteiros vão só quando o contexto os traz
  * ({@code enviar-arquivo-ao-provedor}, texto sem cobertura completa: {@link RoteadorInterpretadorIa#comArquivoSeCouber}),
- * num bloco {@code document} ou {@code image} antes do texto. Saída estruturada ({@code output_config.format} com o {@link EsquemaDaProposta})
- * lida por streaming (SSE), para caber uma resposta de até 64000 tokens sem o tempo esgotar.
+ * num bloco {@code document} ou {@code image} antes do texto. A resposta é lida por streaming (SSE), para caber até 64000
+ * tokens sem o tempo esgotar. Sem saída estruturada: o formato vai no prompt ({@link DecodificadorDaProposta#FORMATO_DA_RESPOSTA})
+ * e {@link DecodificadorDaProposta#objetoJson} tira o objeto de dentro do texto.
  */
 @Component
 public class InterpretadorClaude implements InterpretadorIa {
@@ -114,8 +115,10 @@ public class InterpretadorClaude implements InterpretadorIa {
         req.put("max_tokens", MAX_TOKENS);
         req.put("stream", true);
         String esforco = config.getClaudeEsforco();
-        req.put("output_config", Map.of("effort", esforco,
-                "format", Map.of("type", "json_schema", "schema", fechado(EsquemaDaProposta.paraClaude()))));
+        // Nada de output_config.format (saída estruturada): o provedor compila o esquema numa gramática e recusa com 400
+        // ("compiled grammar is too large") acima de 24 parâmetros opcionais e 16 uniões; o esquema da proposta tem mais
+        // que isso (28/11/2026: as 13 leituras caíram nas regras). O formato vai no prompt e o decodificador confere.
+        req.put("output_config", Map.of("effort", esforco));
         // Só o Haiku 5.5 desliga o raciocínio (e só até o esforço high); Opus 5.5 e Sonnet 5.5 dão 400 com "disabled".
         if (modelo.startsWith("claude-haiku-5-5") && !Set.of("xhigh", "max").contains(esforco)) {
             req.put("thinking", Map.of("type", "disabled"));
@@ -153,26 +156,6 @@ public class InterpretadorClaude implements InterpretadorIa {
         }
         blocos.add(Map.of("type", "text", "text", texto));
         return blocos;
-    }
-
-    /**
-     * A saída estruturada exige {@code additionalProperties: false} em todo objeto (também nos anuláveis, como treino e
-     * dieta); a cópia o põe onde faltar, inclusive em campo que o esquema ganhar depois.
-     */
-    static Object fechado(Object esquema) {
-        if (esquema instanceof List<?> lista) {
-            return lista.stream().map(InterpretadorClaude::fechado).toList();
-        }
-        if (!(esquema instanceof Map<?, ?> m)) {
-            return esquema;
-        }
-        Map<String, Object> copia = new LinkedHashMap<>();
-        m.forEach((k, v) -> copia.put(k.toString(), "enum".equals(k) ? v : fechado(v)));
-        Object tipo = m.get("type");
-        if ("object".equals(tipo) || (tipo instanceof List<?> tipos && tipos.contains("object"))) {
-            copia.put("additionalProperties", false);
-        }
-        return copia;
     }
 
     /**
@@ -223,8 +206,9 @@ public class InterpretadorClaude implements InterpretadorIa {
                 case "error" -> {
                     String tipo = evento.path("error").path("type").asText();
                     String falha = "Erro do Claude durante a resposta (" + tipo + ").";
-                    throw ERROS_PASSAGEIROS.contains(tipo) ? new FalhaPassageiraDoProvedor(falha)
-                            : new IllegalStateException(falha);
+                    FalhaDoProvedor.Detalhe detalhe = FalhaDoProvedor.Detalhe.doTipo(tipo);
+                    throw ERROS_PASSAGEIROS.contains(tipo) ? new FalhaPassageiraDoProvedor(falha, null, detalhe)
+                            : new FalhaDefinitivaDoProvedor(falha, detalhe);
                 }
                 default -> {
                     // ping, content_block_start/stop e o raciocínio (thinking_delta) não mudam a resposta
@@ -243,7 +227,8 @@ public class InterpretadorClaude implements InterpretadorIa {
         }
         ResultadoInterpretacao.Uso uso = new ResultadoInterpretacao.Uso(modelo, parada, entrada, saida, cacheLido, cacheGravado);
         try {
-            return DecodificadorDaProposta.decodificar(json, json.readTree(texto.toString()), contexto).comUso(uso);
+            return DecodificadorDaProposta.decodificar(json,
+                    json.readTree(DecodificadorDaProposta.objetoJson(texto.toString())), contexto).comUso(uso);
         } catch (RuntimeException e) {
             throw new IllegalStateException("Falha ao decodificar a resposta do Claude.");
         }

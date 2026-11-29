@@ -403,8 +403,9 @@ cada onda, não de uma rodada nova.
   `OCULTOS_NO_MENU`), prévia e leitura (aluno e revisão do treinador); `ItensDoPlanoService` lê a versão liberada da pasta
   (`ItensDoPlanoIntegrationTest`, com plano agendado). Specs: `e2e/atualizacao-itens-do-plano.spec.ts`,
   `e2e/editor-questionario-itens.spec.ts`; jest `campoItensDoPlano.test.ts`.
-- [~] C2. Script `atualizacao-saraiva.mjs` — pronto no lote de 26/11, lista aprovada em 27/11, sem `--gravar`. Falta rodar a
-  simulação contra a API local (item 2f; ver "Pendências soltas da rodada 28/11").
+- [x] C2. Script `atualizacao-saraiva.mjs` — pronto no lote de 26/11, lista aprovada em 27/11. **Versão 2 do questionário do Saraiva
+  publicada em produção em 29/11/2026 às 16:18**, rodando o script com o token do login pego no navegador (o login tem
+  Turnstile, então o script não loga sozinho); o script passou a aceitar esse token no commit `d32b92d5`.
 - [x] D. Revisão do treinador — lote de 26/11 (prescrito ao lado, Evolução, "o que mudou"). Onda 2, **entregue na leva 2**
   (27/11; sem hash aqui): a revisão mostra a prescrição da versão publicada na data da resposta (API
   `atualizacoes/PrescricaoDaEpocaService`, `GET /atualizacoes/{id}/prescricao/{tipo}` no `AtualizacaoTreinadorController`,

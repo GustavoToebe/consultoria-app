@@ -9,7 +9,7 @@ import java.time.Duration;
  * tenta mais uma vez, depois de {@code esperaPedida} quando o provedor a mandou ({@code retry-after}).
  * Resposta cortada ou que não decodifica nunca é isto: repetir gastaria de novo sem mudar o resultado.
  */
-final class FalhaPassageiraDoProvedor extends IllegalStateException {
+final class FalhaPassageiraDoProvedor extends FalhaDoProvedor {
 
     private static final long serialVersionUID = 1L;
     /** O provedor pode pedir minutos; a leitura do arquivo não espera mais do que isto. */
@@ -18,11 +18,15 @@ final class FalhaPassageiraDoProvedor extends IllegalStateException {
     private final Duration esperaPedida;
 
     FalhaPassageiraDoProvedor(String mensagem) {
-        this(mensagem, null);
+        this(mensagem, null, null);
     }
 
     FalhaPassageiraDoProvedor(String mensagem, Duration esperaPedida) {
-        super(mensagem);
+        this(mensagem, esperaPedida, null);
+    }
+
+    FalhaPassageiraDoProvedor(String mensagem, Duration esperaPedida, Detalhe detalhe) {
+        super(mensagem, detalhe);
         this.esperaPedida = esperaPedida;
     }
 
@@ -36,11 +40,16 @@ final class FalhaPassageiraDoProvedor extends IllegalStateException {
         return status == 429 || status >= 500;
     }
 
-    /** Resposta HTTP diferente de 200. O corpo fica de fora da mensagem: pode ecoar o conteúdo enviado. */
-    static IllegalStateException doStatus(String provedor, HttpResponse<?> resposta) {
+    /**
+     * Resposta HTTP diferente de 200. O corpo fica de fora da mensagem da exceção (pode ecoar o conteúdo enviado); o
+     * {@link Detalhe} (só do Claude) segue à parte, para o log de uso.
+     */
+    static FalhaDoProvedor doStatus(String provedor, HttpResponse<?> resposta) {
         String falha = "Falha na chamada " + provedor + " (HTTP " + resposta.statusCode() + ").";
+        Detalhe detalhe = "Claude".equals(provedor) ? Detalhe.doClaude(resposta) : null;
         return statusPassageiro(resposta.statusCode())
-                ? new FalhaPassageiraDoProvedor(falha, retryAfter(resposta.headers())) : new IllegalStateException(falha);
+                ? new FalhaPassageiraDoProvedor(falha, retryAfter(resposta.headers()), detalhe)
+                : new FalhaDefinitivaDoProvedor(falha, detalhe);
     }
 
     /** {@code retry-after} em segundos, até o teto; data HTTP, valor torto ou ausente = nulo (vale a espera padrão). */

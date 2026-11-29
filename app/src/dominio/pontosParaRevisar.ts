@@ -1,13 +1,14 @@
 import type { ConteudoTreino, Problema, Sessao } from '../api/tipos';
 import { agrupar, type GrupoDeSeries } from './agrupamento';
+import { descansoDoClusterPendente } from './camposDaSerie';
 import { textoDosProblemas } from './problemasDoPlano';
 import { descansoSoDoGrupo } from './textoDoGrupo';
 
 /**
  * Pontos para revisar do editor de treino: avisos que não travam publicar (os erros bloqueantes vêm de `Problema`).
- * Hoje só a série sem descanso: `descansoSegundos` nulo ("Falta o descanso"); 0 é descanso informado. Cluster segue a
- * mesma regra (`camposDaSerie.descansoDoClusterPendente`, aviso âmbar que não trava o salvar). Ficam fora o cardio e o
- * membro de grupo cujo descanso é só do grupo (superset, circuito e afins); pré e pós-exaustão contam, porque cada série mantém o seu descanso.
+ * Hoje só o cluster sem descanso (`camposDaSerie.descansoDoClusterPendente`, aviso âmbar que não trava o salvar): sem ele
+ * o aluno não tem o timer entre os blocos. O descanso das demais séries é opcional e não gera ponto. Ficam fora o cardio e o
+ * membro de grupo cujo descanso é só do grupo (superset, circuito e afins).
  */
 
 export const TEXTO_FALTA_DESCANSO = 'Falta o descanso';
@@ -27,7 +28,7 @@ export interface PontoParaRevisar {
   caminho: string;
 }
 
-const semDescanso = (s: GrupoDeSeries['series'][number]) => !s.cardio && s.descansoSegundos == null;
+const semDescanso = (s: GrupoDeSeries['series'][number]) => descansoDoClusterPendente(s);
 
 /** O bloco tem alguma série (fora do cardio) sem descanso. */
 export function blocoSemDescanso(grupo: GrupoDeSeries): boolean {

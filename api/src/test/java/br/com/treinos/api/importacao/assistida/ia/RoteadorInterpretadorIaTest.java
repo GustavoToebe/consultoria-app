@@ -80,8 +80,36 @@ class RoteadorInterpretadorIaTest {
         assertThat(exec.modoEfetivo()).isEqualTo("REGRAS");
         assertThat(exec.provedorConfigurado()).isEqualTo("gemini");
         assertThat(exec.fallbackParaRegras()).isTrue();
-        assertThat(exec.motivoFallback()).isEqualTo("ERRO_PROVEDOR");
+        // Erro comum (não passageiro) não se repete: é definitivo, nunca "nem na segunda tentativa".
+        assertThat(exec.motivoFallback()).isEqualTo("ERRO_DEFINITIVO");
         assertThat(exec.resultado().grupos()).hasSize(1);
+    }
+
+    @Test
+    void http4xxDoClaudeEDefinitivoUmaChamadaSoEMotivoProprio() {
+        when(claude.interpretar(any())).thenThrow(new FalhaDefinitivaDoProvedor("Falha na chamada Claude (HTTP 400).",
+                FalhaDoProvedor.Detalhe.doTipo("invalid_request_error")));
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        roteador.espera = java.time.Duration.ZERO;
+
+        RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
+
+        verify(claude, org.mockito.Mockito.times(1)).interpretar(any());
+        assertThat(exec.modoEfetivo()).isEqualTo("REGRAS");
+        assertThat(exec.fallbackParaRegras()).isTrue();
+        assertThat(exec.motivoFallback()).isEqualTo("ERRO_DEFINITIVO");
+        assertThat(exec.resultado().grupos()).hasSize(1);
+    }
+
+    @Test
+    void respostaQueNaoDecodificaTambemEDefinitivaESemNovaTentativa() {
+        when(claude.interpretar(any())).thenThrow(new IllegalStateException("Falha ao decodificar a resposta do Claude."));
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+
+        RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
+
+        verify(claude, org.mockito.Mockito.times(1)).interpretar(any());
+        assertThat(exec.motivoFallback()).isEqualTo("ERRO_DEFINITIVO");
     }
 
     @Test

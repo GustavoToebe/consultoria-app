@@ -30,6 +30,8 @@ function propsDoItem(e: ExercicioPlano, extra: Partial<Parameters<typeof ItemDaL
 }
 
 const comDescanso = (uid: string) => serie(uid, { descansoSegundos: 90 });
+// O descanso é opcional: só o cluster sem descanso acusa.
+const clusterSemDescanso = (uid: string) => serie(uid, { descansoSegundos: null, tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 } });
 
 describe('seloDoItem', () => {
   const pronto = { tipo: 'sucesso' as const, texto: 'Pronto', Icone: CircleCheck };
@@ -42,10 +44,14 @@ describe('seloDoItem', () => {
 });
 
 describe('ItemDaListaDeExercicios', () => {
-  it('série sem descanso no exercício solto: selo âmbar "Falta o descanso", também no rótulo', () => {
-    const p = propsDoItem(exercicio('a', { nome: 'Agachamento livre', series: [comDescanso('s1'), serie('s2')] }));
+  it('cluster sem descanso no exercício solto: selo âmbar "Falta o descanso", também no rótulo', () => {
+    const p = propsDoItem(exercicio('a', { nome: 'Agachamento livre', series: [comDescanso('s1'), clusterSemDescanso('s2')] }));
     expect(p.selo).toEqual({ tipo: 'atencao', texto: 'Falta o descanso' });
     expect(p.rotulo).toBe(`Exercício 1 de 7: Agachamento livre, Falta o descanso. ${p.linha}`);
+  });
+
+  it('série comum sem descanso: sem selo', () => {
+    expect(propsDoItem(exercicio('a', { nome: 'Supino', series: [serie('s1', { descansoSegundos: null })] })).selo).toBeUndefined();
   });
 
   it('todas com descanso: sem selo e a linha nova do exercício', () => {
@@ -62,7 +68,7 @@ describe('ItemDaListaDeExercicios', () => {
   });
 
   it('membro de grupo com descanso só do grupo não acusa; sem a prop, o membro de grupo também não', () => {
-    const e = exercicio('a', { grupoUid: 'g', series: [serie('s1')] });
+    const e = exercicio('a', { grupoUid: 'g', series: [clusterSemDescanso('s1')] });
     expect(propsDoItem(e, { descansoPorSerie: false }).selo).toBeUndefined();
     expect(propsDoItem(e).selo).toBeUndefined();
     expect(propsDoItem(e, { descansoPorSerie: true }).selo?.texto).toBe('Falta o descanso');

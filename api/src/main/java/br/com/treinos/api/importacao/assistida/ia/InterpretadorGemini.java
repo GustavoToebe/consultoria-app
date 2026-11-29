@@ -111,7 +111,7 @@ public class InterpretadorGemini implements InterpretadorIa {
         req.put("system_instruction", Map.of("parts", List.of(Map.of("text", promptSistema))));
         req.put("contents", List.of(Map.of("parts", List.of(Map.of("text", InterpretadorIa.emDocumento(trecho))))));
         req.put("generationConfig", Map.of("responseMimeType", "application/json",
-                "responseSchema", paraGemini(EsquemaDaProposta.paraClaude())));
+                "responseSchema", paraGemini(EsquemaDaProposta.esquema())));
 
         return json.writeValueAsString(req);
     }

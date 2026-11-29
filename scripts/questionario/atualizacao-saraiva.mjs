@@ -14,7 +14,8 @@
 // valida e publica; se a API recusar, o rascunho anterior volta e nada é publicado. Mostre a lista ao Gustavo antes de gravar
 // em produção.
 //
-// Uso (a senha só no ambiente, nunca na linha de comando nem em log):
+// Uso (a senha ou o token só no ambiente, nunca na linha de comando nem em log):
+//   ATUALIZACAO_TOKEN=<accessToken do login no navegador> [API_URL=...]   # com o Turnstile ligado, o caminho de produção
 //   ATUALIZACAO_EMAIL=... ATUALIZACAO_SENHA=... [CODIGO_MFA=...] [API_URL=https://overtraining.app/api] \
 //     node scripts/questionario/atualizacao-saraiva.mjs            # simula
 //   ... node scripts/questionario/atualizacao-saraiva.mjs --gravar  # salva o rascunho, valida e publica
@@ -183,9 +184,15 @@ async function chamar(metodo, caminho, corpo) {
 }
 
 async function entrar() {
+  // Com o Turnstile ligado o login exige a verificação humana: o Gustavo entra pelo navegador e passa o accessToken dessa sessão.
+  const doNavegador = process.env.ATUALIZACAO_TOKEN?.trim();
+  if (doNavegador) {
+    token = doNavegador;
+    return;
+  }
   const email = process.env.ATUALIZACAO_EMAIL;
   const senha = process.env.ATUALIZACAO_SENHA;
-  if (!email || !senha) sair('Defina ATUALIZACAO_EMAIL e ATUALIZACAO_SENHA no ambiente (não na linha de comando).');
+  if (!email || !senha) sair('Defina ATUALIZACAO_TOKEN (accessToken do login no navegador) ou ATUALIZACAO_EMAIL e ATUALIZACAO_SENHA no ambiente (não na linha de comando).');
   const j = await chamar('POST', '/auth/login', corpoDoLogin(email, senha));
   token = j.accessToken;
   if (!token) sair('Login sem token de acesso.');

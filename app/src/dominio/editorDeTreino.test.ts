@@ -22,11 +22,13 @@ describe('resumoDoBloco', () => {
     expect(resumoDoBloco(bloco(cluster([0, 5])), null).repeticoes).toBe('25 reps');
   });
 
-  it('semDescanso: série sem descanso conta, 0 s é descanso informado, ignorarDescanso zera', () => {
-    expect(resumoDoBloco(bloco(serie('a')), null).semDescanso).toBe(true);
-    expect(resumoDoBloco(bloco(serie('a', { descansoSegundos: 60 }), serie('b')), null).semDescanso).toBe(true);
-    expect(resumoDoBloco(bloco(serie('a', { descansoSegundos: 0 })), null).semDescanso).toBe(false);
-    expect(resumoDoBloco(bloco(serie('a')), null, { ignorarDescanso: true }).semDescanso).toBe(false);
+  it('semDescanso: só o cluster sem descanso conta; série comum, 0 s e ignorarDescanso não', () => {
+    const pendente = (uid: string, extra = {}) => serie(uid, { tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 }, ...extra });
+    expect(resumoDoBloco(bloco(serie('a')), null).semDescanso).toBe(false);
+    expect(resumoDoBloco(bloco(pendente('a')), null).semDescanso).toBe(true);
+    expect(resumoDoBloco(bloco(pendente('a', { descansoSegundos: 60 }), pendente('b')), null).semDescanso).toBe(true);
+    expect(resumoDoBloco(bloco(pendente('a', { descansoSegundos: 0 })), null).semDescanso).toBe(false);
+    expect(resumoDoBloco(bloco(pendente('a')), null, { ignorarDescanso: true }).semDescanso).toBe(false);
   });
 
   it('tecnica: nome em minúsculas; null sem técnica', () => {

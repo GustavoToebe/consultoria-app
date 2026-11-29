@@ -3,9 +3,37 @@ package br.com.treinos.api.importacao.assistida.ia;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Termo de dúvida sem letra nem dígito ("", "**", "-", "—") não vira dúvida; a regra é aplicada em `ImportacaoAssistidaService`. */
 class DecodificadorDaPropostaTest {
+
+    private static final String OBJETO = "{\"grupos\": [{\"nomeAluno\": \"Fulano } Teste {\", \"obs\": \"aspas \\\" e }\"}]}";
+
+    @Test
+    void objetoJsonTiraOObjetoDeDentroDoTextoDaResposta() {
+        assertThat(DecodificadorDaProposta.objetoJson(OBJETO)).isEqualTo(OBJETO);
+        assertThat(DecodificadorDaProposta.objetoJson("  \n" + OBJETO + "\n")).isEqualTo(OBJETO);
+        // cerca de código, com e sem a linguagem
+        assertThat(DecodificadorDaProposta.objetoJson("```json\n" + OBJETO + "\n```")).isEqualTo(OBJETO);
+        assertThat(DecodificadorDaProposta.objetoJson("```\n" + OBJETO + "\n```")).isEqualTo(OBJETO);
+        // frase antes e depois, inclusive com chaves soltas depois do objeto
+        assertThat(DecodificadorDaProposta.objetoJson("Segue o resultado:\n" + OBJETO + "\nEspero ter ajudado {assim}."))
+                .isEqualTo(OBJETO);
+    }
+
+    @Test
+    void objetoJsonSemObjetoOuSemFechoFalhaParaIrAsRegras() {
+        assertThatThrownBy(() -> DecodificadorDaProposta.objetoJson("sem json nenhum"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> DecodificadorDaProposta.objetoJson("{\"grupos\": [ nao fecha"))
+                .isInstanceOf(IllegalStateException.class);
+        // chave de fechar só dentro de texto entre aspas não fecha o objeto
+        assertThatThrownBy(() -> DecodificadorDaProposta.objetoJson("{\"a\": \"}\""))
+                .isInstanceOf(IllegalStateException.class);
+        // objeto torto continua torto: quem decodifica falha, nada é consertado
+        assertThat(DecodificadorDaProposta.objetoJson("{ nao e json }")).isEqualTo("{ nao e json }");
+    }
 
     @Test
     void semConteudoReconheceLetraEDigito() {

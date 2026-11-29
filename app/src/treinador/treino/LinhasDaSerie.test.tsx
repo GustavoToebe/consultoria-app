@@ -70,14 +70,14 @@ describe('LinhasDaSerie', () => {
   const tipos = [{ valor: 'WORKING', rotulo: 'WS', foraDaMetodologia: false }];
   const props = { config: CONFIGURACAO_PADRAO, semCarga: false, tipos, porSerie: [], aoAlterar: jest.fn(), aoMudarSeries: jest.fn(), aoQuantidade: jest.fn() };
 
-  it('série simples: as cinco linhas na ordem e "Falta o descanso." sem descanso', () => {
+  it('série simples: as cinco linhas na ordem; sem descanso não há aviso (é opcional)', () => {
     const s = serie('a', { descansoSegundos: null });
     const t = montar(<LinhasDaSerie {...props} grupo={{ inicio: 0, series: [s] }} series={[s]} />);
     // A de trabalho pode ir por RIR ou RPE: a linha da carga é "Carga e esforço" (`CargaERirDaSerie`).
     expect(t.linhas()).toEqual(['Tipo e técnica', 'Volume', 'Repetições', 'Carga e esforço', 'Observação']);
     expect(t.textos()).not.toContain(MENSAGEM_DESCANSO_DO_CLUSTER);
     expect(t.textos()).not.toContain(DICA_DO_DESCANSO_DO_CLUSTER);
-    expect(t.textos()).toContain('Falta o descanso.');
+    expect(t.textos()).not.toContain('Falta o descanso.');
     // Seletores com a mesma altura dos números.
     expect(t.porProp('rotulo', 'Descanso')[0].props.valor).toBeNull();
   });
