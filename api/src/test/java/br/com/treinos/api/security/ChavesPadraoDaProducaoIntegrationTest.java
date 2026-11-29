@@ -7,15 +7,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -75,7 +81,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
     @DynamicPropertySource
     static void comoAProducaoSemSegredos(DynamicPropertyRegistry registry) {
         PADROES.forEach((chave, valor) -> registry.add(chave, () -> valor));
-        // O teste cria o treinador pelo cadastro público; fechado (o padrão) é a CadastroFechadoIntegrationTest.
+        // O teste cria o treinador pela confirmação do cadastro público; fechado (o padrão) é a CadastroFechadoIntegrationTest.
         registry.add("treinos.cadastro.aberto", () -> "true");
         for (String segredo : new String[] {"treinos.pagamentos.chaves", "treinos.pagamentos.chave-ativa",
                 "treinos.pagamentos.infinitepay.url-publica", "treinos.whatsapp.chaves", "treinos.whatsapp.chave-ativa",
@@ -88,6 +94,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate banco;
 
     @Test
     void oApplicationYmlTrazOsPadroesDaRegraDe28De11() {
@@ -105,7 +112,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void sobeSemNenhumSegredoEOEuRefleteOsPadroes() throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);
-        JsonNode admin = api.novoTreinador();
+        JsonNode admin = treinadorPelaConfirmacao();
         JsonNode eu = api.get("/eu", admin, 200);
         for (String ligada : new String[] {"pagamentosHabilitados", "pagarNoIos", "pagarNoAndroid", "cicloHabilitado",
                 "retornoHabilitado", "pushHabilitado", "unidadeDeCargaHabilitada", "migracaoAssistidaHabilitada",
@@ -120,5 +127,23 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         // Plano aplicado ligado, mas a consultoria sem linha em direitos_locais: nada é barrado.
         assertThat(eu.path("funcionalidadesDoPlano").valueStream().map(JsonNode::asString).toList())
                 .containsExactly("MOBILIDADE", "PDF", "EQUIPE");
+    }
+
+    /**
+     * Sem e-mail ligado (o padrão da produção) o pedido de cadastro responde 503: o pedido entra direto no banco, com o hash de um
+     * código conhecido, e a conta nasce pela confirmação de verdade.
+     */
+    private JsonNode treinadorPelaConfirmacao() throws Exception {
+        String email = ApiDeTeste.emailUnico("padroes");
+        String codigo = OpaqueTokenGenerator.gerar();
+        banco.update("insert into cadastro_pendente (id, email, nome_consultoria, nome, codigo_hash, expira_em) "
+                        + "values (?, ?, ?, ?, ?, now() + interval '1 hour')", UUID.randomUUID(), email, "Consultoria " + email,
+                "Treinador Teste", OpaqueTokenGenerator.hash(codigo));
+        MvcResult r = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
+        String texto = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(r.getResponse().getStatus()).as(texto).isEqualTo(200);
+        return json.readTree(texto);
     }
 }

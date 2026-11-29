@@ -46,6 +46,11 @@ treinos:
     marketplace-ip: 100000
     contrato-publico-ip: 100000
     contrato-cpf-ip: 100000
+    # Cadastro com confirmação por e-mail: a suíte inteira cadastra treinadores (e-mails únicos, mesmo IP); os limites baixos
+    # têm as suas classes (CadastroComConfirmacaoLimitesIntegrationTest e CadastroTetoDiarioIntegrationTest).
+    cadastro-email-hora: 100000
+    cadastro-dia-total: 100000
+    cadastro-confirmar-ip: 100000
   # Fotos ligadas em toda a suíte (o bucket é um MinIO de teste, registrado por MinioDeTeste); o modo desligado tem a sua
   # classe (FotosDesligadasIntegrationTest), que sobrescreve esta chave.
   fotos:
@@ -139,8 +144,13 @@ treinos:
     liberacao:
       agendada: false
   # A suíte cria treinadores pelo cadastro público; o modo fechado (o padrão) tem a sua classe (CadastroFechadoIntegrationTest).
+  # O pedido só abre com "e-mail de verdade": aqui o provedor é o log trocado pelo EmailDeTeste, que guarda as mensagens (o modo
+  # sem e-mail de verdade tem a sua classe, CadastroSemEmailDeVerdadeIntegrationTest). A limpeza diária dos pedidos fica sem
+  # agenda: o teste chama LimpezaDeCadastrosPendentes.limpar à mão.
   cadastro:
     aberto: true
+    aceita-provedor-log: true
+    limpeza-agendada: false
   # Plano aplicado DESLIGADO na suíte (ligado por padrão na produção): várias classes gravam direitos_locais no banco
   # compartilhado. O modo ligado tem as suas classes (PlanoAplicadoIntegrationTest e as com treinos.plano.aplicar=true) e os
   # padrões da produção, a ChavesPadraoDaProducaoIntegrationTest.

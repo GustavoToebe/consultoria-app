@@ -41,6 +41,11 @@ class ArquiteturaTest {
     /**
      * SQL nativo, sempre com consultoria/aluno explícitos:
      * {@code ContadorBanco} (contador de login com {@code ON CONFLICT} atômico);
+     * {@code CadastroPendenteRepositorio} (V120, pedidos do cadastro público de treinador à espera da confirmação por e-mail: tabela
+     * global, sem tenant, porque a consultoria só nasce na confirmação; a chave é o e-mail normalizado ou o hash do código, nunca o
+     * código; troca o pedido do e-mail, trava a linha na confirmação e apaga os vencidos na limpeza; nada devolve além do pedido
+     * buscado; {@code conviteDaCentralPendente} lê {@code usuario_convite} atravessando consultorias de propósito, porque o e-mail é
+     * único no sistema todo e a resposta é só sim ou não, sem nada da consultoria);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
      * {@code MobilidadeRegistroUpsert} (item de mobilidade marcado pelo aluno, idempotente pelo id do aparelho,
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
@@ -102,6 +107,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",

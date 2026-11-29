@@ -57,10 +57,17 @@ treinos:
     bloqueio-ativo: ${TREINOS_INTEGRACAO_BLOQUEIO_ATIVO:false}
   # Cadastro público de treinador (POST /auth/cadastro-treinador). Fechado por padrão (404): decisão de 29/11, aberto SÓ com o
   # Turnstile ligado e testado, então se liga pelo ambiente (TREINOS_CADASTRO_ABERTO=true) depois do TREINOS_TURNSTILE_HABILITADO;
-  # variável esquecida não abre o cadastro sem a proteção. Aberto, qualquer pessoa cria uma consultoria, descobre se um e-mail já
-  # tem conta e ocupa o e-mail de quem ainda vai contratar pela Central (que vincula pelo e-mail do administrador).
+  # variável esquecida não abre o cadastro sem a proteção. O cadastro é pedido + confirmação pelo link no e-mail (28/11): nada entra
+  # em usuario/consultoria antes de o e-mail ser provado, então ninguém ocupa o e-mail de quem vai contratar pela Central. Aberto
+  # sem e-mail de verdade (desligado ou provedor log), o pedido responde 503 e /publico/configuracao esconde o link.
   cadastro:
     aberto: ${TREINOS_CADASTRO_ABERTO:false}
+    # Só os testes aceitam o provedor log (o EmailDeTeste guarda as mensagens).
+    aceita-provedor-log: false
+    # Validade do link de confirmação; um pedido por e-mail (o novo invalida o anterior).
+    validade-horas: 48
+    # Limpeza diária (4h30 de Brasília) dos pedidos vencidos há 24 h ou mais; só os testes a desligam.
+    limpeza-agendada: ${TREINOS_CADASTRO_LIMPEZA_AGENDADA:true}
   # Aplica o plano da Central (limites e funcionalidades de direitos_locais) a quem cria algo novo. Ligada por padrão (28/11):
   # consultoria com linha em direitos_locais sem MOBILIDADE, PDF ou EQUIPE perde o que falta, e os limites passam a barrar o
   # novo. Sem linha em direitos_locais (integração desligada, demo) nada é barrado, ligada ou não. docs/integracao-central.md.
@@ -175,6 +182,11 @@ treinos:
     contrato-publico-ip: 30
     contrato-cpf-ip: 10
     contrato-cpf-codigo: 5
+    # Pedido de cadastro de treinador: por e-mail em 1 h e teto total em 24 h (cota diária do Resend, dividida com esqueci-senha e
+    # convites); acima deles o pedido responde o mesmo 202 sem enviar. Confirmação pelo link: por IP na janela de 10 min (429).
+    cadastro-email-hora: 3
+    cadastro-dia-total: 20
+    cadastro-confirmar-ip: 20
   # Escolha de kg ou lb para o aluno ver e digitar a carga. Desligado (false), o app esconde a escolha e usa kg (GET /eu traz
   # unidadeDeCargaHabilitada). A carga é guardada sempre em kg; nenhuma rota depende desta chave.
   unidade-carga:

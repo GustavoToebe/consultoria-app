@@ -41,8 +41,8 @@ public class SecurityConfig {
     private static final Set<String> METODOS_SEGUROS = Set.of("GET", "HEAD", "TRACE", "OPTIONS");
 
     private static final String[] ROTAS_PUBLICAS_POST = {
-            "/auth/login", "/auth/refresh", "/auth/logout", "/auth/cadastro-treinador", "/auth/esqueci-senha",
-            "/auth/redefinir-senha"};
+            "/auth/login", "/auth/refresh", "/auth/logout", "/auth/cadastro-treinador", "/auth/cadastro-treinador/confirmar",
+            "/auth/esqueci-senha", "/auth/redefinir-senha"};
 
     private static final String[] ROTAS_PUBLICAS = {"/publico/**", "/actuator/health", "/error"};
 
@@ -119,6 +119,7 @@ public class SecurityConfig {
             }
             String caminho = request.getRequestURI().substring(request.getContextPath().length());
             if ("/auth/login".equals(caminho) || "/auth/cadastro-treinador".equals(caminho)
+                    || "/auth/cadastro-treinador/confirmar".equals(caminho)
                     || "/auth/esqueci-senha".equals(caminho) || "/auth/redefinir-senha".equals(caminho)
                     || caminho.startsWith("/publico/")) {
                 return false;

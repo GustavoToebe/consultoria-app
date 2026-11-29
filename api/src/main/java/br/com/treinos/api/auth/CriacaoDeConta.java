@@ -1,6 +1,5 @@
 package br.com.treinos.api.auth;
 
-import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.plataforma.comum.web.ConflictException;
@@ -31,17 +30,17 @@ public class CriacaoDeConta {
     }
 
     @Transactional
-    public Usuario criarTreinador(CadastroTreinadorRequest request) {
-        String email = Emails.normalizar(request.email());
-        RegrasSenha.validar(request.senha(), email);
+    public Usuario criarTreinador(String nomeConsultoria, String nome, String emailInformado, String senha) {
+        String email = Emails.normalizar(emailInformado);
+        RegrasSenha.validar(senha, email);
         if (usuarios.existeEmail(email)) {
             throw emailEmUso();
         }
-        Consultoria consultoria = consultorias.save(new Consultoria(request.nomeConsultoria().trim(),
-                slugUnico(request.nomeConsultoria())));
+        Consultoria consultoria = consultorias.save(new Consultoria(nomeConsultoria.trim(),
+                slugUnico(nomeConsultoria)));
         try {
-            return usuarios.saveAndFlush(Usuario.treinador(consultoria.getId(), email, request.nome().trim(),
-                    passwordEncoder.encode(request.senha())));
+            return usuarios.saveAndFlush(Usuario.treinador(consultoria.getId(), email, nome.trim(),
+                    passwordEncoder.encode(senha)));
         } catch (DataIntegrityViolationException corrida) {
             // Outro cadastro com o mesmo e-mail entrou entre a conferência e o insert.
             throw emailEmUso();

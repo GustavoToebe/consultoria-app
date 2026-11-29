@@ -2,25 +2,28 @@ package br.com.treinos.api.auth;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.EmailDeTeste;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Cadastro público de treinador fechado ({@code TREINOS_CADASTRO_ABERTO=false}, o padrão; abre pelo ambiente depois do Turnstile). A rota
- * responde 404 para qualquer e-mail, sem dizer se ele já tem conta, e a configuração pública avisa o app para esconder o
- * link.
+ * Cadastro público de treinador fechado ({@code TREINOS_CADASTRO_ABERTO=false}, o padrão; abre pelo ambiente depois do Turnstile). O
+ * pedido responde 404 para qualquer e-mail, antes de tudo (sem gravar pedido nem mandar e-mail, sem dizer se ele já tem conta), e a
+ * configuração pública avisa o app para esconder o link.
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "treinos.cadastro.aberto=false")
@@ -28,6 +31,7 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate banco;
 
     @Test
     void cadastroFechadoResponde404SemCriarContaNemRevelarOEmail() throws Exception {
@@ -35,14 +39,24 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
                             .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria Fictícia", "nome", "Pessoa Fictícia",
-                                    "email", email, "senha", ApiDeTeste.SENHA))))
+                                    "email", email))))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
         }
-        // a conta não nasceu: o login com o mesmo e-mail falha como qualquer e-mail desconhecido
+        // nem a conta nasceu (o login falha como com qualquer e-mail desconhecido) nem o pedido (nada a confirmar)
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "senha", ApiDeTeste.SENHA))))
                 .andExpect(status().isUnauthorized());
+        assertThat(banco.queryForObject("select count(*) from cadastro_pendente where email = ?", Integer.class, email)).isZero();
+        assertThat(EmailDeTeste.para(email)).isEmpty();
+    }
+
+    @Test
+    void confirmacaoFechadaResponde404() throws Exception {
+        mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", "codigo-ficticio", "senha", ApiDeTeste.SENHA))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
     }
 
     @Test

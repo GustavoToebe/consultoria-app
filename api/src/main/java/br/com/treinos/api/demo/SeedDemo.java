@@ -6,7 +6,6 @@ import br.com.treinos.api.alunos.ConviteService;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoRequest;
 import br.com.treinos.api.auth.CriacaoDeConta;
 import br.com.treinos.api.auth.Usuario;
-import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
 import br.com.treinos.api.biblioteca.BibliotecaService;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.AlimentoRequest;
@@ -157,8 +156,7 @@ public class SeedDemo {
     // ---- Consultoria 1: Saraiva Team (piloto) ----
 
     private void criarSaraiva(String senha) {
-        Usuario treinador = criacaoDeConta.criarTreinador(
-                new CadastroTreinadorRequest("SARAIVA TEAM", "Saraiva", SARAIVA, senha, null));
+        Usuario treinador = criacaoDeConta.criarTreinador("SARAIVA TEAM", "Saraiva", SARAIVA, senha);
         UUID consultoria = treinador.getConsultoriaId();
         TenantContext.executarComo(consultoria, () -> {
             receitas.garantirPadrao();
@@ -437,8 +435,7 @@ public class SeedDemo {
     // ---- Consultoria 2: prova de vários treinadores ----
 
     private void criarExemplo(String senha) {
-        Usuario treinador = criacaoDeConta.criarTreinador(
-                new CadastroTreinadorRequest("Consultoria Exemplo", "Treinador Exemplo", EXEMPLO, senha, null));
+        Usuario treinador = criacaoDeConta.criarTreinador("Consultoria Exemplo", "Treinador Exemplo", EXEMPLO, senha);
         UUID consultoria = treinador.getConsultoriaId();
         TenantContext.executarComo(consultoria, () -> {
             receitas.garantirPadrao();

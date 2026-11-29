@@ -15,7 +15,9 @@ import java.util.HexFormat;
  * {@code LimiteLogin}): cadastro de treinador e convite público por IP (10 e 30), refresh por IP (120), logo pública por IP (300),
  * inscrição pelo link por IP (20 envios e 300 consultas da página), página pública do contrato do responsável por IP (30) e erros de CPF dela por IP (10) e por código (5), busca de CEP por IP (120), página pública da loja por IP (600), fotos dela por IP (3000) e falhas da
  * verificação humana por IP (20), com janela fixa
- * de 600 s e contador no banco. A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
+ * de 600 s e contador no banco. O pedido de cadastro também conta por e-mail (3 por hora) e um teto total do dia (20 em 24 h),
+ * sem lançar (o pedido responde 202 sem enviar, para o limite não dizer se o e-mail existe), e a confirmação do cadastro, por IP
+ * (20 na janela de 600 s). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
  * próprio, então uma não consome o limite da outra.
  */
 @Component
@@ -43,13 +45,18 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.contrato-publico-ip:30}") int contratoPublicoIp,
                      @Value("${treinos.limites.contrato-cpf-ip:10}") int contratoCpfIp,
                      @Value("${treinos.limites.contrato-cpf-codigo:5}") int contratoCpfCodigo,
+                     @Value("${treinos.limites.cadastro-email-hora:3}") int cadastroEmailHora,
+                     @Value("${treinos.limites.cadastro-dia-total:20}") int cadastroDiaTotal,
+                     @Value("${treinos.limites.cadastro-confirmar-ip:20}") int cadastroConfirmarIp,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal) {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
-                conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoCpfIp, contratoCpfCodigo);
+                conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoCpfIp, contratoCpfCodigo,
+                cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
+                || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
@@ -61,6 +68,26 @@ public class LimiteTentativas {
 
     public void cadastro(String ip) {
         porIp("cadastro-ip", ip, limites.cadastroIp());
+    }
+
+    /**
+     * Pedido de cadastro por e-mail ({@code emailNormalizado} entra só no hash com sal, nunca em claro): conta sempre e devolve se
+     * ainda cabe na hora; não lança, quem chama segue com o 202 sem enviar.
+     */
+    public boolean cadastroPorEmailCabe(String emailNormalizado) {
+        long agora = clock.millis();
+        return contador.tentar(chave("cadastro-email", emailNormalizado), agora, 3_600_000L).tentativas() <= limites.cadastroEmailHora();
+    }
+
+    /** Teto total de pedidos de cadastro que enviariam e-mail em 24 h (protege a cota diária de e-mails): não lança. */
+    public boolean cadastroDoDiaCabe() {
+        long agora = clock.millis();
+        return contador.tentar(chave("cadastro-dia", "total"), agora, 86_400_000L).tentativas() <= limites.cadastroDiaTotal();
+    }
+
+    /** Confirmação do cadastro pelo link (chute de código): por IP, 429 com {@code Retry-After}. */
+    public void confirmacaoDeCadastro(String ip) {
+        porIp("cadastro-confirmar-ip", ip, limites.cadastroConfirmarIp());
     }
 
     public void convite(String ip) {
@@ -322,6 +349,7 @@ public class LimiteTentativas {
 
     private record Limites(int cadastroIp, int conviteIp, int refreshIp, int verificacaoIp, int logoIp, int inscricaoIp,
                            int inscricaoConsultaIp, int conviteEquipeConsultaIp, int cepIp, int lojaIp,
-                           int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoCpfIp, int contratoCpfCodigo) {
+                           int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoCpfIp, int contratoCpfCodigo,
+                           int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp) {
     }
 }
