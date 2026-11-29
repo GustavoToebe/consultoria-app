@@ -1,0 +1,66 @@
+package br.com.treinos.api.auth;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * SQL do pedido de cadastro de treinador ({@code cadastro_pendente}, tabela global, sem {@code @TenantId}). O e-mail chega já
+ * normalizado ({@code Emails.normalizar}); a unicidade é em {@code lower(email)}. Liberada no {@code ArquiteturaTest}.
+ */
+@Component
+public class CadastroPendenteRepositorio {
+
+    /** Pedido travado para a confirmação. Leva e-mail e nomes: {@code toString} não mostra nada. */
+    public record Pendente(UUID id, String email, String nomeConsultoria, String nome) {
+        @Override
+        public String toString() {
+            return "Pendente[***]";
+        }
+    }
+
+    private final JdbcTemplate jdbc;
+
+    public CadastroPendenteRepositorio(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Grava o pedido do e-mail, trocando o anterior (código novo: o link antigo deixa de valer). Uma instrução só, sem corrida. */
+    public void substituir(String email, String nomeConsultoria, String nome, String codigoHash, Instant expiraEm) {
+        jdbc.update("insert into cadastro_pendente(id, email, nome_consultoria, nome, codigo_hash, expira_em) values (?, ?, ?, ?, ?, ?) "
+                        + "on conflict ((lower(email))) do update set nome_consultoria = excluded.nome_consultoria, nome = excluded.nome, "
+                        + "codigo_hash = excluded.codigo_hash, expira_em = excluded.expira_em, criado_em = now()",
+                UUID.randomUUID(), email, nomeConsultoria, nome, codigoHash, Timestamp.from(expiraEm));
+    }
+
+    /** Pedido vigente do código, travado até o fim da transação de quem chama (duas confirmações ficam em série). */
+    public Optional<Pendente> travarVigente(String codigoHash, Instant agora) {
+        return jdbc.query("select id, email, nome_consultoria, nome from cadastro_pendente where codigo_hash = ? and expira_em > ? for update",
+                (rs, n) -> new Pendente(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
+                codigoHash, Timestamp.from(agora)).stream().findFirst();
+    }
+
+    public void apagar(UUID id) {
+        jdbc.update("delete from cadastro_pendente where id = ?", id);
+    }
+
+    /** Apaga os pedidos que venceram até {@code limite}; devolve quantos saíram. */
+    public int apagarVencidosAte(Instant limite) {
+        return jdbc.update("delete from cadastro_pendente where expira_em <= ?", Timestamp.from(limite));
+    }
+
+    /**
+     * Há convite do sistema da Central ({@code criado_por} nulo) ainda não aceito, vencido ou não, para o e-mail: a mesma noção de
+     * "convite pendente do administrador" do provisionamento. Sem filtro de consultoria de propósito: o e-mail é único no sistema
+     * todo e a resposta é só sim ou não, nada da consultoria sai daqui.
+     */
+    public boolean conviteDaCentralPendente(String email) {
+        Boolean existe = jdbc.queryForObject("select exists(select 1 from usuario_convite where criado_por is null and usado_em is null "
+                + "and lower(email) = ?)", Boolean.class, email);
+        return Boolean.TRUE.equals(existe);
+    }
+}

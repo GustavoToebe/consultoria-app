@@ -46,7 +46,11 @@ Gerar um segredo: `openssl rand -base64 48`.
   consultoria nova com o `slug` e o nome do pedido (`CONVIDADO`). Risco conhecido: **e-mail digitado errado na Central
   adota a consultoria errada**. Por isso uma consultoria já ligada a uma contratação recusa outra
   (`409 CONSULTORIA_JA_VINCULADA`). E-mail de aluno ou de usuário inativo: `422 ADMINISTRADOR_INVALIDO`. Slug já usado:
-  `422 SLUG_EM_USO`.
+  `422 SLUG_EM_USO`. **O e-mail de quem existe em `usuario` é sempre um e-mail provado** (28/11): o cadastro público de
+  treinador só cria a conta depois de o link enviado ao e-mail ser aberto (`cadastro_pendente`, V120), então a adoção não
+  deixa ninguém tomar a consultoria de quem contrata depois. Contratar antes de confirmar cria a consultoria normalmente
+  (convite do sistema); o pedido pendente, ao ser confirmado, não cria nada e orienta a usar o convite
+  (`409 CADASTRO_CONVITE_DA_CONTRATACAO`). `ProvisionamentoService` e o contrato v1 não mudaram.
 - **Primeiro acesso por link, também por e-mail.** Consultoria nova ganha um convite de administrador
   (válido 7 dias) que o app **também envia por e-mail** ao administrador (módulo `auth`, texto fixo só com o link, depois do
   commit do provisionamento), quando `TREINOS_EMAIL_HABILITADO` está ligado; o mesmo vale para o convite reemitido. Só a

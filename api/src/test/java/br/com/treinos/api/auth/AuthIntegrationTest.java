@@ -245,21 +245,37 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void cadastroComEmailJaUsadoRecebe409() throws Exception {
-        mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("nomeConsultoria", "Outra", "nome", "Outro", "email",
-                                email.toUpperCase(java.util.Locale.ROOT), "senha", ApiDeTeste.SENHA))))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.codigo").value("EMAIL_EM_USO"));
+    void cadastroComEmailJaUsadoRespondeComoUmNovoENaoEnvia() throws Exception {
+        String novo = ApiDeTeste.emailUnico("novo");
+        int antes = ApiDeTeste.mensagensDeCadastro(novo).size();
+        String existente = pedir(email.toUpperCase(java.util.Locale.ROOT));
+        // sentinela: o pedido do e-mail novo, feito depois, envia; quando ele chega, o do existente já teria chegado
+        assertThat(pedir(novo)).isEqualTo(existente);
+        ApiDeTeste.aguardarMensagemDeCadastro(novo, antes);
+        assertThat(ApiDeTeste.mensagensDeCadastro(email)).isEmpty();
     }
 
     @Test
-    void cadastroRecusaSenhaCurta() throws Exception {
-        mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("nomeConsultoria", "Outra", "nome", "Outro",
-                                "email", ApiDeTeste.emailUnico("curta"), "senha", "1234567"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("DADOS_INVALIDOS"));
+    void confirmacaoRecusaSenhaCurtaSemGastarOLink() throws Exception {
+        String outro = ApiDeTeste.emailUnico("curta");
+        int antes = ApiDeTeste.mensagensDeCadastro(outro).size();
+        pedir(outro);
+        String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(outro, antes));
+        mvc.perform(post("/auth/cadastro-treinador/confirmar").contentType(MediaType.APPLICATION_JSON)
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", "1234567"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/auth/cadastro-treinador/confirmar").header("X-Treinos-Cliente", "nativo")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(api.paraJson(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    private String pedir(String alvo) throws Exception {
+        return mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
+                        .content(api.paraJson(Map.of("nomeConsultoria", "Outra", "nome", "Outro", "email", alvo))))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
     }
 
     @Test

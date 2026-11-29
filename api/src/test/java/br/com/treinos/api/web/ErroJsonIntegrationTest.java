@@ -64,7 +64,7 @@ class ErroJsonIntegrationTest extends AbstractIntegrationTest {
     @Test
     void validacaoDevolveFieldErrorsComFieldEMessage() throws Exception {
         MvcResult r = mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("nomeConsultoria", "", "nome", "", "email", "nao-e-email", "senha", "1"))))
+                        .content(json.writeValueAsString(Map.of("nomeConsultoria", "", "nome", "", "email", "nao-e-email"))))
                 .andExpect(status().isBadRequest()).andReturn();
         JsonNode erro = corpo(r);
         confereBase(erro, 400, "BAD_REQUEST", "/auth/cadastro-treinador");

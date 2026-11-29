@@ -300,6 +300,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/termos', 'Termos e privacidade'],
   ['/entrar', 'Entrar'],
   ['/cadastro', 'Criar conta'],
+  ['/cadastro-confirmar', 'Confirmar cadastro'],
   ['/convite-equipe', 'Convite da equipe'],
   ['/convite', 'Convite de aluno'],
   ['/esqueci-senha', 'Esqueci a senha'],

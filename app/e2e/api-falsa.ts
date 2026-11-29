@@ -223,6 +223,31 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 
+/** Código do link do e-mail que a confirmação falsa aceita; qualquer outro é o 404 `CADASTRO_LINK_INVALIDO`. */
+export const CODIGO_DE_CADASTRO_VALIDO = 'codigo-de-cadastro-ficticio-0001';
+
+/**
+ * Cadastro de treinador com confirmação de e-mail, como a API: o pedido responde 202 `{aceito:true}` igual para qualquer
+ * e-mail (novo ou repetido), ou o 503 `CADASTRO_INDISPONIVEL` com `indisponivel`; a confirmação com
+ * {@link CODIGO_DE_CADASTRO_VALIDO} devolve a sessão de {@link TREINADOR}, e com outro código o 404 `CADASTRO_LINK_INVALIDO`.
+ */
+export function rotasDoCadastroDeTreinador(opcoes: { indisponivel?: boolean } = {}): RespostasApi {
+  return {
+    'POST /auth/cadastro-treinador': opcoes.indisponivel
+      ? erroApi(503, 'O cadastro está indisponível no momento. Tente de novo mais tarde.', 'CADASTRO_INDISPONIVEL')
+      : { status: 202, corpo: { aceito: true } },
+    'POST /auth/cadastro-treinador/confirmar': (pedido, route) => {
+      const { codigo } = (pedido.corpo ?? {}) as { codigo?: string };
+      if (codigo !== CODIGO_DE_CADASTRO_VALIDO) {
+        const e = erroApi(404, 'Link inválido ou vencido. Faça o cadastro de novo.', 'CADASTRO_LINK_INVALIDO');
+        return json(route, e.corpo, e.status);
+      }
+      const login: LoginResponse = { accessToken: 'token-falso', expiresIn: 900, usuario: TREINADOR, marca: MARCA };
+      return json(route, login);
+    },
+  };
+}
+
 /** Um plano da pasta simulada, com o tipo (o `PlanoResumo` não o traz). Mutável: publicar muda a versão. */
 export interface PlanoDaPastaFalsa {
   tipo: TipoPlano;

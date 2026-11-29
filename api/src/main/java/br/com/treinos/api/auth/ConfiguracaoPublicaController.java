@@ -1,6 +1,5 @@
 package br.com.treinos.api.auth;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,18 +21,18 @@ public class ConfiguracaoPublicaController {
     }
 
     private final VerificacaoHumana verificacao;
-    private final boolean cadastroAberto;
+    private final CadastroTreinadorService cadastro;
 
-    public ConfiguracaoPublicaController(VerificacaoHumana verificacao,
-                                         @Value("${treinos.cadastro.aberto:false}") boolean cadastroAberto) {
+    public ConfiguracaoPublicaController(VerificacaoHumana verificacao, CadastroTreinadorService cadastro) {
         this.verificacao = verificacao;
-        this.cadastroAberto = cadastroAberto;
+        this.cadastro = cadastro;
     }
 
+    /** {@code cadastroAberto} segue a mesma regra do pedido: aberto pela variável e com envio de e-mail de verdade (senão 503). */
     @GetMapping
     public ResponseEntity<Configuracao> configuracao() {
         boolean ligada = verificacao.habilitada();
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
-                .body(new Configuracao(ligada, ligada ? verificacao.siteKey() : "", cadastroAberto));
+                .body(new Configuracao(ligada, ligada ? verificacao.siteKey() : "", cadastro.aberto() && cadastro.emailDisponivel()));
     }
 }

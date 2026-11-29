@@ -4,6 +4,7 @@ import br.com.plataforma.comum.seguranca.login.LimiteLoginException;
 import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
+import br.com.treinos.api.auth.dto.ConfirmarCadastroRequest;
 import br.com.treinos.api.auth.dto.EsqueciSenhaRequest;
 import br.com.treinos.api.auth.dto.LoginRequest;
 import br.com.treinos.api.auth.dto.LoginResponse;
@@ -14,7 +15,6 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,7 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Rotas públicas de sessão. Web recebe o refresh em cookie HttpOnly; nativo (header
  * {@code X-Treinos-Cliente: nativo}) recebe no corpo. O limite de tentativas do login é do módulo de autenticação (roda
  * antes do BCrypt); cadastro e refresh têm o limite por IP do app ({@link LimiteTentativas}). Login, cadastro e
- * "esqueci a senha" começam pela verificação humana ({@link VerificacaoHumana}), antes de tudo o mais; o refresh não.
+ * "esqueci a senha" começam pela verificação humana ({@link VerificacaoHumana}), antes de tudo o mais; o refresh não. O cadastro
+ * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as duas rotas dão 404.
  */
 @RestController
 @RequestMapping("/auth")
@@ -39,13 +40,16 @@ public class AuthController {
     private final Auditoria auditoria;
     private final RedefinicaoSenhaService redefinicao;
     private final VerificacaoHumana verificacao;
-    private final boolean cadastroAberto;
+
+    /** Corpo fixo do pedido de cadastro: o mesmo para e-mail novo, existente, com convite da Central ou limitado. */
+    public record CadastroAceito(boolean aceito) {
+    }
+
+    private static final CadastroAceito ACEITO = new CadastroAceito(true);
 
     public AuthController(AuthService authService, CadastroTreinadorService cadastroTreinador,
                           LimiteTentativas limite, SessaoHttp sessaoHttp, Auditoria auditoria,
-                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao,
-                          @Value("${treinos.cadastro.aberto:false}") boolean cadastroAberto) {
-        this.cadastroAberto = cadastroAberto;
+                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao) {
         this.verificacao = verificacao;
         this.redefinicao = redefinicao;
         this.auditoria = auditoria;
@@ -75,17 +79,35 @@ public class AuthController {
         return sessaoHttp.responder(sessao, cliente, resposta);
     }
 
+    /** Sempre 202 com o mesmo corpo: o link só sai para e-mail sem conta e sem convite da Central, dentro dos limites. */
     @PostMapping("/cadastro-treinador")
-    public LoginResponse cadastroTreinador(@RequestBody @Valid CadastroTreinadorRequest request,
-                                           HttpServletRequest http, HttpServletResponse resposta) {
+    public ResponseEntity<CadastroAceito> cadastroTreinador(@RequestBody @Valid CadastroTreinadorRequest request,
+                                                            HttpServletRequest http) {
         // Fechado (o padrão): 404 antes de tudo, sem dizer se o e-mail existe nem gastar verificação humana.
-        if (!cadastroAberto) {
-            throw new NaoEncontradoException("Cadastro de treinador fechado.");
+        exigirCadastroAberto();
+        if (!cadastroTreinador.emailDisponivel()) {
+            throw new CadastroIndisponivelException();
         }
         verificacao.exigir(request.turnstileToken(), http.getRemoteAddr());
         limite.cadastro(http.getRemoteAddr());
+        cadastroTreinador.solicitar(request);
+        return ResponseEntity.accepted().body(ACEITO);
+    }
+
+    /** Abre a sessão como o cadastro direto abria. Sem verificação humana: quem tem o link já provou o e-mail. */
+    @PostMapping("/cadastro-treinador/confirmar")
+    public LoginResponse confirmarCadastro(@RequestBody @Valid ConfirmarCadastroRequest request,
+                                           HttpServletRequest http, HttpServletResponse resposta) {
+        exigirCadastroAberto();
+        limite.confirmacaoDeCadastro(http.getRemoteAddr());
         DestinoCliente cliente = DestinoCliente.de(http);
-        return sessaoHttp.responder(cadastroTreinador.cadastrar(request), cliente, resposta);
+        return sessaoHttp.responder(cadastroTreinador.confirmar(request.codigo(), request.senha()), cliente, resposta);
+    }
+
+    private void exigirCadastroAberto() {
+        if (!cadastroTreinador.aberto()) {
+            throw new NaoEncontradoException("Cadastro de treinador fechado.");
+        }
     }
 
     @PostMapping("/refresh")

@@ -49,6 +49,7 @@ services:
       TREINOS_DEMO_HISTORICO: ${TREINOS_DEMO_HISTORICO:-false}
       # Cadastro público de treinador: fechado por padrão, como na API (decisão de 29/11: aberto só com o Turnstile ligado).
       # Para testar no PC, TREINOS_CADASTRO_ABERTO=true no .env; em produção, no consultoria.env depois do Turnstile.
+      # Aberto, o cadastro confirma o e-mail por link: sem o e-mail ligado (provedor resend) o pedido responde 503.
       TREINOS_CADASTRO_ABERTO: ${TREINOS_CADASTRO_ABERTO:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081}
       APP_URL: ${APP_URL:-http://localhost:8088}

@@ -467,8 +467,16 @@ export const sairDaApi = (refreshToken: string | null) =>
     semRenovar: true,
   });
 
-export const cadastrarTreinador = (dados: { nomeConsultoria: string; nome: string; email: string; senha: string; turnstileToken?: string }) =>
-  requisicao<LoginResponse>('/auth/cadastro-treinador', { metodo: 'POST', corpo: dados, semRenovar: true });
+/**
+ * Pede o cadastro de treinador (sem senha): 202 `{aceito:true}` sempre, exista o e-mail ou não; a API manda o link
+ * `/cadastro-confirmar#codigo=...` ao e-mail. 404 = cadastro fechado, 503 `CADASTRO_INDISPONIVEL`, 429 com `Retry-After`.
+ */
+export const cadastrarTreinador = (dados: { nomeConsultoria: string; nome: string; email: string; turnstileToken?: string }) =>
+  requisicao<{ aceito: boolean }>('/auth/cadastro-treinador', { metodo: 'POST', corpo: dados, semRenovar: true });
+
+/** Confirma o cadastro pelo código do link (sempre no corpo) e cria a conta: devolve a sessão. 404 `CADASTRO_LINK_INVALIDO`, 409 `CADASTRO_CONVITE_DA_CONTRATACAO`. */
+export const confirmarCadastroTreinador = (dados: { codigo: string; senha: string }) =>
+  requisicao<LoginResponse>('/auth/cadastro-treinador/confirmar', { metodo: 'POST', corpo: dados, semRenovar: true });
 
 export const eu = () => requisicao<EuResponse>('/eu');
 

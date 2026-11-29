@@ -349,6 +349,7 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/aluno/entrar', null)).toBe('Entrar · Overtraining');
     expect(tituloDaPagina('/treinador/entrar', null)).toBe('Entrar · Overtraining');
     expect(tituloDaPagina('/convite-equipe', null)).toBe('Convite da equipe · Overtraining');
+    expect(tituloDaPagina('/cadastro-confirmar', null)).toBe('Confirmar cadastro · Overtraining');
     expect(tituloDaPagina('/inscricao/abc', 'Saraiva Team')).toBe('Inscrição · Saraiva Team');
     expect(tituloDaPagina('/consultorias', null)).toBe('Vitrine de consultorias · Overtraining');
     expect(tituloDaPagina('/loja/abc', null)).toBe('Loja · Overtraining');

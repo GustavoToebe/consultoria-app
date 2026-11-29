@@ -1,5 +1,6 @@
 package br.com.treinos.api;
 
+import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
@@ -18,17 +19,22 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Atalhos dos testes HTTP. Dados sempre fictícios. Requisições como cliente nativo (Bearer, sem cookie). */
 public final class ApiDeTeste {
 
     public static final String SENHA = "senha-de-teste-123";
+    private static final Pattern CODIGO_DO_CADASTRO = Pattern.compile("/cadastro-confirmar#codigo=([A-Za-z0-9_-]+)");
 
     private final MockMvc mvc;
     private final JsonMapper json;
@@ -56,15 +62,53 @@ public final class ApiDeTeste {
         return prefixo + "-" + UUID.randomUUID() + "@teste.local";
     }
 
-    /** Cadastra um treinador novo (consultoria nova) como cliente nativo e devolve a resposta de login. */
+    /**
+     * Cadastra um treinador novo (consultoria nova) como cliente nativo e devolve a resposta de login: pedido pela API, código
+     * lido do e-mail capturado ({@link EmailDeTeste}) e confirmação com a {@link #SENHA}, o fluxo de verdade. O e-mail de
+     * confirmação é consumido (sai do {@link EmailDeTeste}): quem conta as mensagens do treinador vê a caixa como antes.
+     */
     public JsonNode cadastrarTreinador(String email) throws Exception {
-        String corpo = json.writeValueAsString(new Cadastro("Consultoria " + email, "Treinador Teste", email, SENHA));
-        MvcResult r = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador")
+        int antes = mensagensDeCadastro(email).size();
+        String pedido = json.writeValueAsString(new PedidoDeCadastro("Consultoria " + email, "Treinador Teste", email));
+        mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador")
                         .header("X-Treinos-Cliente", "nativo")
-                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                        .contentType(MediaType.APPLICATION_JSON).content(pedido))
+                .andExpect(status().isAccepted());
+        EnviadorDeEmail.Mensagem mensagem = aguardarMensagemDeCadastro(email, antes);
+        EmailDeTeste.ENVIADAS.remove(mensagem);
+        String confirmacao = json.writeValueAsString(new ConfirmacaoDeCadastro(codigoDoCadastro(mensagem), SENHA));
+        MvcResult r = mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
+                        .header("X-Treinos-Cliente", "nativo")
+                        .contentType(MediaType.APPLICATION_JSON).content(confirmacao))
                 .andExpect(status().isOk())
                 .andReturn();
         return ler(r);
+    }
+
+    /** Mensagens de confirmação de cadastro já capturadas para o destinatário, na ordem de envio. */
+    public static List<EnviadorDeEmail.Mensagem> mensagensDeCadastro(String email) {
+        return EmailDeTeste.para(email).stream().filter(m -> CODIGO_DO_CADASTRO.matcher(m.texto()).find()).toList();
+    }
+
+    /**
+     * Espera o e-mail de confirmação de cadastro que chega depois de {@code antes} mensagens (o envio sai em thread virtual
+     * depois do commit) e devolve o mais recente.
+     */
+    public static EnviadorDeEmail.Mensagem aguardarMensagemDeCadastro(String email, int antes) {
+        await("e-mail de confirmação do cadastro (o e-mail já tem conta ou convite, um limite barrou, EmailDeTeste.FALHAR "
+                + "ligado ou o cadastro está sem e-mail de verdade?)")
+                .pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10)).atMost(Duration.ofSeconds(15))
+                .until(() -> mensagensDeCadastro(email).size() > antes);
+        return mensagensDeCadastro(email).getLast();
+    }
+
+    /** O código do link {@code …/cadastro-confirmar#codigo=…} (no fragmento) da mensagem. */
+    public static String codigoDoCadastro(EnviadorDeEmail.Mensagem mensagem) {
+        Matcher m = CODIGO_DO_CADASTRO.matcher(mensagem.texto());
+        if (!m.find()) {
+            throw new IllegalStateException("A mensagem não traz o link de confirmação do cadastro.");
+        }
+        return m.group(1);
     }
 
     public JsonNode novoTreinador() throws Exception {
@@ -273,7 +317,10 @@ public final class ApiDeTeste {
         return "Bearer " + login.get("accessToken").asString();
     }
 
-    private record Cadastro(String nomeConsultoria, String nome, String email, String senha) {
+    private record PedidoDeCadastro(String nomeConsultoria, String nome, String email) {
+    }
+
+    private record ConfirmacaoDeCadastro(String codigo, String senha) {
     }
 
     private record Login(String email, String senha) {

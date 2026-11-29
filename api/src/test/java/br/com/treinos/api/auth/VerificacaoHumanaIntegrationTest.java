@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Turnstile ligado (siteverify de mentira, sem rede): cadastro de treinador, login e "esqueci a senha" exigem o token antes
+ * Turnstile ligado (siteverify de mentira, sem rede): pedido de cadastro de treinador, login e "esqueci a senha" exigem o token antes
  * de qualquer outra coisa; sem token ou com token recusado é 400 {@code VERIFICACAO_HUMANA}; Cloudflare fora é 503
  * (falha fechada); o cabeçalho de cliente nativo não dispensa; as falhas contam no limite por IP. Cada teste usa o seu IP,
  * porque o contador de falhas é por IP.
@@ -69,14 +69,16 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
         JsonNode erro = enviar("/auth/cadastro-treinador", cadastro(email, null), "198.51.100.11", 400);
         assertThat(erro.path("codigo").asString()).isEqualTo("VERIFICACAO_HUMANA");
         assertThat(FALSO.chamadas()).hasSize(antes);
-        // a conta não nasceu: o mesmo e-mail cadastra depois, com token
-        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.11", 200);
+        // o pedido não nasceu: o mesmo e-mail pede depois, com token, e o link chega
+        int mensagens = ApiDeTeste.mensagensDeCadastro(email).size();
+        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.11", 202);
+        ApiDeTeste.aguardarMensagemDeCadastro(email, mensagens);
     }
 
     @Test
     void cadastroComTokenValidoPassaEMandaOIpRealEOSegredoAFonteDaVerificacao() throws Exception {
         int antes = FALSO.chamadas().size();
-        enviar("/auth/cadastro-treinador", cadastro(ApiDeTeste.emailUnico("com-token"), SiteverifyFalso.OK), "198.51.100.12", 200);
+        enviar("/auth/cadastro-treinador", cadastro(ApiDeTeste.emailUnico("com-token"), SiteverifyFalso.OK), "198.51.100.12", 202);
         assertThat(FALSO.chamadas()).hasSize(antes + 1);
         assertThat(FALSO.chamadas().getLast()).containsEntry("remoteip", "198.51.100.12")
                 .containsEntry("secret", "1x0000000000000000000000000000000AA").containsEntry("response", SiteverifyFalso.OK);
@@ -92,7 +94,11 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void loginExigeOTokenAntesDeConferirASenha() throws Exception {
         String email = ApiDeTeste.emailUnico("login");
-        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.14", 200);
+        int antes = ApiDeTeste.mensagensDeCadastro(email).size();
+        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.14", 202);
+        // a confirmação do link não passa pela verificação humana (o código já prova o e-mail)
+        String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
+        enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA), "198.51.100.14", 200);
 
         // senha errada e sem token: quem responde é a verificação (400), não a autenticação (401)
         assertThat(enviar("/auth/login", login(email, "senha-errada", null), "198.51.100.14", 400).path("codigo").asString())
@@ -142,7 +148,7 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
                     .isEqualTo("VERIFICACAO_INDISPONIVEL");
         }
         // o 503 não é falha da pessoa: não gastou o limite (nove 503 e a próxima com token bom passa)
-        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.18", 200);
+        enviar("/auth/cadastro-treinador", cadastro(email, SiteverifyFalso.OK), "198.51.100.18", 202);
     }
 
     @Test
@@ -199,7 +205,6 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
         corpo.put("nomeConsultoria", "Consultoria " + email);
         corpo.put("nome", "Treinador Teste");
         corpo.put("email", email);
-        corpo.put("senha", ApiDeTeste.SENHA);
         if (token != null) {
             corpo.put("turnstileToken", token);
         }

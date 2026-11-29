@@ -115,7 +115,8 @@ interface ValorSessao {
   /** Aberta sem confirmar com o servidor (sem conexão). */
   offline: boolean;
   entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) => Promise<void>;
-  cadastrarTreinador: (dados: { nomeConsultoria: string; nome: string; email: string; senha: string; turnstileToken?: string }) => Promise<void>;
+  /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
+  confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
   aceitarConviteEquipe: (codigo:string,senha:string) => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
@@ -516,7 +517,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       offline,
       entrar: async (email, senha, codigoMfa, turnstileToken, novaSenha) =>
         abrir(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
-      cadastrarTreinador: async (dados) => abrir(await rotas.cadastrarTreinador(dados)),
+      confirmarCadastroTreinador: async (codigo, senha) => abrir(await rotas.confirmarCadastroTreinador({ codigo, senha })),
       aceitarConvite: async (codigo, email, senha) => abrir(await rotas.aceitarConvite(codigo, email.trim(), senha)),
       trocarSenha: async (atual, nova) => {
         await abrir(await rotas.trocarSenha(atual, nova));
