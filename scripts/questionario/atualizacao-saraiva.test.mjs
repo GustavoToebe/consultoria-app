@@ -89,7 +89,7 @@ before(async () => {
     req.on('end', () => {
       const corpo = texto ? JSON.parse(texto) : null;
       const [caminho, busca] = req.url.split('?');
-      chamadas.push({ metodo: req.method, caminho, busca: busca ?? '', corpo });
+      chamadas.push({ metodo: req.method, caminho, busca: busca ?? '', corpo, autorizacao: req.headers.authorization });
       const responder = (dados, status = 200) => { res.statusCode = status; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(dados)); };
       const q = estado.questionarios.find((x) => caminho.startsWith(`/questionarios/${x.id}`));
       if (caminho === '/auth/login') return responder({ accessToken: 'token-de-teste' });
@@ -115,7 +115,7 @@ beforeEach(reiniciar);
 /** Roda o script com ambiente limpo (nada do ambiente real do PC chega nele). */
 function rodar(args, env) {
   const limpo = { ...process.env };
-  for (const k of ['API_URL', 'ATUALIZACAO_EMAIL', 'ATUALIZACAO_SENHA', 'CODIGO_MFA', 'IMPORT_PERMITIR_HTTP']) delete limpo[k];
+  for (const k of ['API_URL', 'ATUALIZACAO_TOKEN', 'ATUALIZACAO_EMAIL', 'ATUALIZACAO_SENHA', 'CODIGO_MFA', 'IMPORT_PERMITIR_HTTP']) delete limpo[k];
   return new Promise((resolve) => {
     execFile(process.execPath, [SCRIPT, ...args], { env: { ...limpo, ...env }, timeout: 30000 }, (erro, stdout, stderr) => {
       resolve({ codigo: erro ? erro.code : 0, saida: `${stdout}${stderr}` });
@@ -133,7 +133,7 @@ const porId = (conteudo, id) => todas(conteudo).find((x) => x.id === id);
 test('sem ATUALIZACAO_EMAIL e ATUALIZACAO_SENHA para antes de qualquer chamada', async () => {
   const r = await rodar([], { API_URL: base });
   assert.equal(r.codigo, 1);
-  assert.match(r.saida, /Defina ATUALIZACAO_EMAIL e ATUALIZACAO_SENHA/);
+  assert.match(r.saida, /Defina ATUALIZACAO_TOKEN .* ou ATUALIZACAO_EMAIL e ATUALIZACAO_SENHA/);
   assert.deepEqual(chamadas, []);
 });
 
@@ -143,6 +143,15 @@ test('recusa API_URL em http fora da máquina local, sem abrir conexão nem repe
   assert.match(r.saida, /API_URL precisa ser https/);
   assert.ok(!r.saida.includes('senha-de-teste'));
   assert.deepEqual(chamadas, []);
+});
+
+test('com ATUALIZACAO_TOKEN (login do navegador) não chama /auth/login e usa o token em todas as chamadas', async () => {
+  const r = await rodar([], { API_URL: base, ATUALIZACAO_TOKEN: '  token-do-navegador  ' });
+  assert.equal(r.codigo, 0, r.saida);
+  assert.ok(!chamadas.some((c) => c.caminho === '/auth/login'));
+  assert.ok(chamadas.length > 0);
+  assert.ok(chamadas.every((c) => c.autorizacao === 'Bearer token-do-navegador'));
+  assert.ok(!r.saida.includes('token-do-navegador'));
 });
 
 test('o login leva o código MFA do ambiente; sem CODIGO_MFA o campo não vai', async () => {
