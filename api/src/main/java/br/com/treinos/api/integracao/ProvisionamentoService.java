@@ -97,6 +97,13 @@ public class ProvisionamentoService {
             if (direitos.isPresent() && !direitos.get().contratacaoId().equals(r.contratacaoId())) {
                 throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
             }
+            // Depois do 409: contratação nova para consultoria já vinculada continua 409 (a Central só libera editar o administrador depois de 422).
+            // Só o fundador é adotado: quem entrou por convite de equipe tem conta, mas não pode levar a consultoria de quem contrata.
+            if (!treinador.fundador()) {
+                throw new IntegracaoException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        "Este e-mail pertence a um usuário que não é administrador ativo de uma consultoria.",
+                        "ADMINISTRADOR_INVALIDO");
+            }
         } else {
             if (consultorias.existsBySlug(r.instancia().slug())) {
                 throw new IntegracaoException(HttpStatus.UNPROCESSABLE_CONTENT, "Já existe uma consultoria com este slug.", "SLUG_EM_USO");

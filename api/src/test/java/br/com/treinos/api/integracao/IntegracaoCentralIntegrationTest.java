@@ -695,6 +695,108 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
 
     // ---- Minha conta ----
 
+    // ---- adoção só do fundador (docs/planos/adocao-so-do-fundador.md) ----
+
+    private UUID perfilDe(JsonNode login, String nome) throws Exception {
+        return api.get("/perfis", login, 200).valueStream().filter(p -> nome.equals(p.path("nome").asString()))
+                .map(p -> UUID.fromString(p.path("id").asString())).findFirst().orElseThrow();
+    }
+
+    /** Convite de equipe: o aceite cria a conta com a senha de quem aceita e não prova o e-mail. Devolve o login do membro. */
+    private JsonNode entrarPorConviteDeEquipe(JsonNode quemConvida, String email, UUID perfil) throws Exception {
+        String codigo = api.post("/usuarios/convites", quemConvida, Map.of("nome", "Membro Teste", "email", email, "perfilId", perfil), 200)
+                .path("codigo").asString();
+        return api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private void assertRecusadoSemRastro(String email, String codigo) throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String slug = slugUnico();
+        assertCodigo(central("POST", "/integracao/v1/instancias", pedido(contratacao, email, slug), contratacao), 422, codigo);
+        assertThat(jdbc.queryForObject("select count(*) from consultoria where slug = ?", Long.class, slug)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from integracao_operacao where idempotency_key = ?::uuid", Long.class,
+                contratacao.toString())).isZero();
+    }
+
+    @Test
+    void conviteDeEquipePromovidoAAdministradorENaoFundadorNaoLevaAConsultoriaDeQuemContrata() throws Exception {
+        // Achado 2 da revisão: convida com o perfil P, promove a Administrador e apaga P (o convite usado some junto).
+        var atacante = api.novoTreinador();
+        String vitima = ApiDeTeste.emailUnico("vitima");
+        UUID p = UUID.fromString(api.post("/perfis", atacante,
+                Map.of("nome", "Perfil descartável", "permissoes", java.util.Set.of("ALUNO_LER")), 200).path("id").asString());
+        var membro = entrarPorConviteDeEquipe(atacante, vitima, p);
+        api.put("/usuarios/" + membro.path("usuario").path("id").asString(), atacante,
+                Map.of("nome", "Membro Teste", "perfilId", perfilDe(atacante, "Administrador"), "ativo", true), 200);
+        api.delete("/perfis/" + p, atacante, 204);
+        assertThat(jdbc.queryForObject("select count(*) from usuario_convite where lower(email) = ?", Long.class, vitima)).isZero();
+
+        assertRecusadoSemRastro(vitima, "ADMINISTRADOR_INVALIDO");
+    }
+
+    @Test
+    void administradorQueEntrouPorConviteDeEquipeNaoEAdotado() throws Exception {
+        var fundador = api.novoTreinador();
+        String membro = ApiDeTeste.emailUnico("membro");
+        entrarPorConviteDeEquipe(fundador, membro, perfilDe(fundador, "Administrador"));
+        assertRecusadoSemRastro(membro, "ADMINISTRADOR_INVALIDO");
+    }
+
+    @Test
+    void fundadorPorConviteDoProvisionamentoEAdotadoQuandoAOperacaoNaoEstaGravada() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("sistema");
+        JsonNode resposta = provisionar(contratacao, email);
+        api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        jdbc.update("delete from integracao_operacao where idempotency_key = ?::uuid", contratacao.toString());
+
+        JsonNode deNovo = central("POST", "/integracao/v1/instancias", pedido(contratacao, email, slugUnico()), contratacao, 201);
+        assertThat(deNovo.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
+        assertThat(deNovo.path("tenantId").asString()).isEqualTo(resposta.path("tenantId").asString());
+    }
+
+    @Test
+    void fundadorContinuaAdotadoComMembrosConvidadosEEmailGravadoEmCaixaAlta() throws Exception {
+        var login = api.novoTreinador();
+        String email = login.path("usuario").path("email").asString();
+        entrarPorConviteDeEquipe(login, ApiDeTeste.emailUnico("outro"), perfilDe(login, "Administrador"));
+        api.post("/usuarios/convites", login, Map.of("nome", "Pendente", "email", ApiDeTeste.emailUnico("pendente"),
+                "perfilId", perfilDe(login, "Administrador")), 200);
+        jdbc.update("update usuario set email = upper(email) where id = ?::uuid", login.path("usuario").path("id").asString());
+
+        UUID contratacao = UUID.randomUUID();
+        JsonNode resposta = central("POST", "/integracao/v1/instancias", pedido(contratacao, email, slugUnico()), contratacao, 201);
+        assertThat(resposta.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
+    }
+
+    @Test
+    void naoFundadorEmConsultoriaJaVinculadaContinuaDando409() throws Exception {
+        var fundador = api.novoTreinador();
+        String membro = ApiDeTeste.emailUnico("membro");
+        entrarPorConviteDeEquipe(fundador, membro, perfilDe(fundador, "Administrador"));
+        UUID a = UUID.randomUUID();
+        central("POST", "/integracao/v1/instancias", pedido(a, fundador.path("usuario").path("email").asString(), slugUnico()), a, 201);
+
+        UUID b = UUID.randomUUID();
+        assertCodigo(central("POST", "/integracao/v1/instancias", pedido(b, membro, slugUnico()), b), 409, "CONSULTORIA_JA_VINCULADA");
+    }
+
+    @Test
+    void repeticaoDeOperacaoGravadaDevolve200MesmoQueOAdministradorJaNaoSejaFundador() throws Exception {
+        var fundador = api.novoTreinador();
+        entrarPorConviteDeEquipe(fundador, ApiDeTeste.emailUnico("mais-novo"), perfilDe(fundador, "Administrador"));
+        UUID contratacao = UUID.randomUUID();
+        Map<String, Object> corpo = pedido(contratacao, fundador.path("usuario").path("email").asString(), slugUnico());
+        JsonNode primeira = central("POST", "/integracao/v1/instancias", corpo, contratacao, 201);
+        // Só para o teste: faz o dono da operação deixar de ser o treinador mais antigo.
+        jdbc.update("update usuario set criado_em = now() + interval '1 day' where id = ?::uuid", fundador.path("usuario").path("id").asString());
+
+        MvcResult repetida = central("POST", "/integracao/v1/instancias", corpo, contratacao);
+        assertThat(repetida.getResponse().getStatus()).isEqualTo(200);
+        assertThat(json.readTree(repetida.getResponse().getContentAsString()).path("tenantId").asString())
+                .isEqualTo(primeira.path("tenantId").asString());
+    }
+
     private JsonNode loginDoAdministrador() throws Exception {
         JsonNode resposta = provisionar(UUID.randomUUID(), ApiDeTeste.emailUnico("admin"));
         return api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);

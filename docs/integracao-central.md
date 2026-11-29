@@ -50,7 +50,7 @@ Gerar um segredo: `openssl rand -base64 48`.
   treinador só cria a conta depois de o link enviado ao e-mail ser aberto (`cadastro_pendente`, V120), então a adoção não
   deixa ninguém tomar a consultoria de quem contrata depois. Contratar antes de confirmar cria a consultoria normalmente
   (convite do sistema); o pedido pendente, ao ser confirmado, não cria nada e orienta a usar o convite
-  (`409 CADASTRO_CONVITE_DA_CONTRATACAO`). `ProvisionamentoService` e o contrato v1 não mudaram.
+  (`409 CADASTRO_CONVITE_DA_CONTRATACAO`). **Só o fundador é adotado** (29/11, `docs/planos/adocao-so-do-fundador.md`): fundador é o `TREINADOR` mais antigo da consultoria (`criado_em`, depois `id`); administrador que entrou por convite de equipe recebe `422 ADMINISTRADOR_INVALIDO` (depois do `409 CONSULTORIA_JA_VINCULADA`, que continua valendo primeiro), porque o convite de equipe não prova o e-mail. O contrato v1 e a versão não mudaram.
 - **Primeiro acesso por link, também por e-mail.** Consultoria nova ganha um convite de administrador
   (válido 7 dias) que o app **também envia por e-mail** ao administrador (módulo `auth`, texto fixo só com o link, depois do
   commit do provisionamento), quando `TREINOS_EMAIL_HABILITADO` está ligado; o mesmo vale para o convite reemitido. Só a
