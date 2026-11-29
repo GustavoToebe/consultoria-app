@@ -4,12 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import type { Configuracao, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { explicacaoDoCatalogo } from '../../dominio/catalogoMetodologia';
-import { descansoDoClusterPendente, lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO_CLUSTER, opcoesDeQuantidade, opcoesDoDescanso, textoCurtoDoDescanso } from '../../dominio/camposDaSerie';
+import { lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO_CLUSTER, opcoesDeQuantidade, opcoesDoDescanso, textoCurtoDoDescanso } from '../../dominio/camposDaSerie';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, tecnicaVazia, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
 import { podeRestPauseNaUltima } from '../../dominio/exemplosDePrescricao';
 import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica, papelDe, tecnicaDescritiva } from '../../dominio/metodologia';
-import { TEXTO_FALTA_DESCANSO, blocoSemDescanso } from '../../dominio/pontosParaRevisar';
+import { blocoSemDescanso } from '../../dominio/pontosParaRevisar';
 import { escalar } from '../../dominio/preferencias';
 import { ROTULO_DA_OBSERVACAO_DA_SERIE } from '../../dominio/resumoDaSerie';
 import { useTema } from '../../tema/TemaProvider';
@@ -186,7 +186,7 @@ export interface PropsDasLinhas {
 
 /**
  * No cluster o descanso é o da série inteira, depois de todos os blocos (seção 3). Sem ele, a pendência âmbar própria
- * (`MENSAGEM_DESCANSO_DO_CLUSTER`) no lugar do "Falta o descanso.", sem travar o salvar nem marcar erro no campo.
+ * (`MENSAGEM_DESCANSO_DO_CLUSTER`), sem travar o salvar nem marcar erro no campo.
  */
 export const DICA_DO_DESCANSO_DO_CLUSTER = 'É o tempo depois de cada série (os blocos têm a pausa própria).';
 
@@ -205,7 +205,7 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
     <LinhaDoTipoETecnica grupo={g} config={config} tipos={tipos} problemas={problemas} aoAlterar={aoAlterar} aoRestPauseNaUltima={aoRestPauseNaUltima} />
     <LinhaDoVolume quantidade={g.series.length} maximo={maximoDeSeriesNoGrupo(series.length, g.series.length, LIMITE_SERIES)} aoQuantidade={aoQuantidade}
       descanso={s.descansoSegundos ?? null} aoDescanso={(descansoSegundos) => aoAlterar({ descansoSegundos })}
-      erroDoDescanso={erroDoDescanso} avisoDoDescanso={!descansoSoDoGrupo && blocoSemDescanso(g) ? (descansoDoClusterPendente(s) ? MENSAGEM_DESCANSO_DO_CLUSTER : `${TEXTO_FALTA_DESCANSO}.`) : null}
+      erroDoDescanso={erroDoDescanso} avisoDoDescanso={!descansoSoDoGrupo && blocoSemDescanso(g) ? MENSAGEM_DESCANSO_DO_CLUSTER : null}
       dica={cluster ? DICA_DO_DESCANSO_DO_CLUSTER : null} />
     {cluster ? null : <LinhaDasRepeticoes serie={s} erros={erros} aoMudar={aoAlterar} />}
     {linhasDaTecnica}

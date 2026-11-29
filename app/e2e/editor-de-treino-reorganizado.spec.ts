@@ -30,11 +30,6 @@ async function abrirPlano(page: Page, comProblema = false, ajustar?: (d: ReturnT
   return api;
 }
 
-/** Todas as séries (fora do cardio) com descanso: sem pontos para revisar ("Falta o descanso", SERIE-ABERTA 0.6). */
-const comDescanso = (d: ReturnType<typeof planoDetalhe>) => {
-  // Membros do superset ficam como estão: o descanso deles é só do grupo (fora dos pontos).
-  for (const s of d.rascunho.sessoes) for (const e of s.exercicios) for (const x of e.series) if (!x.cardio && !e.grupoUid) x.descansoSegundos ??= 90;
-};
 /** O selo das Sessões (clicável quando há pendência). */
 const seloDasPendencias = (page: Page) => page.getByRole('button', { name: /· Ir à primeira pendência$/ });
 
@@ -168,7 +163,7 @@ test.describe('PC (1280)', () => {
   });
 
   test('sem pendência, o plano do aluno diz "Pronto para publicar"; totais no cabeçalho da sessão e distribuição recolhível', async ({ page }) => {
-    await abrirPlano(page, false, comDescanso);
+    await abrirPlano(page, false);
     await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
     await expect(page.getByText(/^Segunda · Treino · \d+ exercícios · \d+ séries · \d+ de trabalho$/)).toBeVisible();
@@ -201,15 +196,11 @@ test.describe('PC (1280)', () => {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('modelo: o nome é o título, "Editar nome" abre o campo com foco e o selo conta as séries sem descanso', async ({ page }) => {
+  test('modelo: o nome é o título, "Editar nome" abre o campo com foco e o descanso opcional não gera pendência', async ({ page }) => {
     const api = await abrirModelo(page);
-    // Os dados têm séries sem descanso: no modelo, o selo diz "N pendências" em âmbar (SERIE-ABERTA 0.6), não "Sem pendências".
-    await expect(seloDasPendencias(page)).toHaveAccessibleName(/^\d+ pendências · Ir à primeira pendência$/);
-    // O selo leva ao 1º ponto (os FS do supino, bloco 1): abre o bloco e foca o Descanso, mesmo com outro bloco aberto.
-    await bloco(page, 2).click();
-    await seloDasPendencias(page).click();
-    await expect(bloco(page, 1)).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator(':focus')).toHaveAccessibleName(/^Descanso: /);
+    // Os dados têm séries sem descanso: o descanso é opcional, então o selo do modelo diz "Sem pendências" (e não é botão).
+    await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
+    await expect(seloDasPendencias(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Aplicar ao aluno/ })).toBeEnabled();
     await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
@@ -220,7 +211,7 @@ test.describe('PC (1280)', () => {
     await expect(blocos(page)).toHaveCount(3);
     // Salvamento separado da validação: renomeado sem salvar, o selo diz e "Aplicar ao aluno" pede para salvar antes.
     await expect(page.getByText('Alterações não salvas', { exact: true }).first()).toBeVisible();
-    await expect(seloDasPendencias(page)).toHaveAccessibleName(/^\d+ pendências · Ir à primeira pendência$/);
+    await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
     // Cabeçalho único (a partir de 768 px): o motivo vai na dica do botão e na descrição acessível, não escrito embaixo.
     const aplicar = page.getByRole('button', { name: /^Aplicar ao aluno/ });
     await expect(aplicar).toBeDisabled();

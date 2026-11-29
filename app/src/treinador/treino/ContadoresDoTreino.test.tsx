@@ -28,6 +28,7 @@ const botoes = tocaveis;
 
 // Duas sessões, 3 exercícios, 4 séries; todas com descanso (nenhum ponto para revisar).
 const comDescanso = (uid: string) => serie(uid, { descansoSegundos: 90 });
+const clusterSemDescanso = (uid: string) => serie(uid, { descansoSegundos: null, tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 } });
 const conteudo = (extra: Partial<ConteudoTreino> = {}): ConteudoTreino => ({
   objetivo: null,
   orientacoes: null,
@@ -90,8 +91,8 @@ describe('EstadoDasPendencias', () => {
     expect(aoIrAPendencia).toHaveBeenCalledWith(expect.objectContaining({ total: 2, sessaoUid: 'a' }), expect.any(Array));
   });
 
-  it('série sem descanso: com `aoIrAoPonto` entra no selo em âmbar e o toque abre o ponto; sem ele, não conta', () => {
-    const semDescanso = conteudo({ sessoes: [sessao('a', [exercicio('e1', { nome: 'Agachamento livre', series: [serie('s1')] })])] });
+  it('cluster sem descanso: com `aoIrAoPonto` entra no selo em âmbar e o toque abre o ponto; sem ele, não conta', () => {
+    const semDescanso = conteudo({ sessoes: [sessao('a', [exercicio('e1', { nome: 'Agachamento livre', series: [clusterSemDescanso('s1')] })])] });
     expect(montarEstado({ conteudo: semDescanso }).root.findByProps({ testID: 'selo-sucesso' })).toBeTruthy();
 
     const aoIrAoPonto = jest.fn();
@@ -104,7 +105,7 @@ describe('EstadoDasPendencias', () => {
   it('erro e ponto juntos: o erro vai primeiro', () => {
     const aoIrAPendencia = jest.fn();
     const aoIrAoPonto = jest.fn();
-    const semDescanso = conteudo({ sessoes: [sessao('a', [exercicio('e1', { series: [serie('s1')] })])] });
+    const semDescanso = conteudo({ sessoes: [sessao('a', [exercicio('e1', { series: [clusterSemDescanso('s1')] })])] });
     const raiz = montarEstado({ conteudo: semDescanso, erros: [{ caminho: 'sessoes[0].nome', mensagem: 'x' }], aoIrAPendencia, aoIrAoPonto });
     expect(raiz.root.findByProps({ testID: 'selo-perigo' }).props.children).toBe('2 pendências');
     Renderer.act(() => botoes(raiz)[0].props.onPress());
