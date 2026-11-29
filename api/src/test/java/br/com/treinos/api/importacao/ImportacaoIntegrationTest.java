@@ -74,8 +74,9 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         JsonNode doCsv = confirmar("alunos", "lista de alunos.csv", csv.getBytes(StandardCharsets.UTF_8), config,
                 hash("alunos", "lista de alunos.csv", csv, config));
         String csvX = "nome;email\nDora Fictícia;" + unico("dora") + "\n";
-        JsonNode previaX = enviar("alunos/previa", "planilha.xlsx", xlsx(csvX), config, 200);
-        confirmar("alunos", "planilha.xlsx", xlsx(csvX), config, previaX.path("hash").asString());
+        byte[] planilhaX = xlsx(csvX); // uma vez só: o hash da prévia é dos bytes
+        JsonNode previaX = enviar("alunos/previa", "planilha.xlsx", planilhaX, config, 200);
+        confirmar("alunos", "planilha.xlsx", planilhaX, config, previaX.path("hash").asString());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         // A do CSV fica 20 dias para trás.
         jdbc.update("update importacao set criado_em = now() - interval '20 days' where id = ?::uuid", doCsv.path("id").asString());

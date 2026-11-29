@@ -189,7 +189,9 @@ final class PlanilhaDeTeste {
     }
 
     private static void gravar(ZipOutputStream zip, String nome, String xml) throws Exception {
-        zip.putNextEntry(new ZipEntry(nome));
+        ZipEntry entrada = new ZipEntry(nome);
+        entrada.setTime(0); // sem a hora de agora: o mesmo conteúdo dá os mesmos bytes (o hash da prévia é dos bytes)
+        zip.putNextEntry(entrada);
         zip.write(xml.getBytes(StandardCharsets.UTF_8));
     }
 
