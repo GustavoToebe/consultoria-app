@@ -743,6 +743,20 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void fundadorDesativadoNaoPassaAOMembroPromovido() throws Exception {
+        // O critério conta os desativados (sem "and o.ativo"): senão o atacante se desativa e a vítima vira a mais antiga ativa.
+        var atacante = api.novoTreinador();
+        String vitima = ApiDeTeste.emailUnico("vitima");
+        var membro = entrarPorConviteDeEquipe(atacante, vitima, perfilDe(atacante, "Administrador"));
+        api.put("/usuarios/" + atacante.path("usuario").path("id").asString(), membro,
+                Map.of("nome", "Treinador Teste", "perfilId", perfilDe(membro, "Administrador"), "ativo", false), 200);
+        assertThat(jdbc.queryForObject("select ativo from usuario where id = ?::uuid", Boolean.class,
+                atacante.path("usuario").path("id").asString())).isFalse();
+
+        assertRecusadoSemRastro(vitima, "ADMINISTRADOR_INVALIDO");
+    }
+
+    @Test
     void fundadorPorConviteDoProvisionamentoEAdotadoQuandoAOperacaoNaoEstaGravada() throws Exception {
         UUID contratacao = UUID.randomUUID();
         String email = ApiDeTeste.emailUnico("sistema");
