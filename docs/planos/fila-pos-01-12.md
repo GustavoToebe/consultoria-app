@@ -26,7 +26,7 @@ Atualizado em 29/11/2026. Estado das levas: levas 2, 3 e 4 em produção desde 2
 |---|---|---|
 | "Próximos envios" dos Lembretes | Rota `GET /financeiro/lembretes/proximos?dias=7` calculada no servidor (hoje nenhuma rota diz em lote quem desligou lembretes, V041, se o contrato está ativo e qual cobrança leva o e-mail do dia, `LembretesRepositorio.candidatas`). O cartão não aparece até lá. | Agente dos Lembretes, 28/11 |
 | Lembrete do e-mail: miniatura da marca | `treinador/marca/MiniaturasDaMarca.tsx` (linha ~139) ainda diz "Veja a cobrança no app, na sua Conta"; trocar pela frase nova "Abra o app para ver como pagar". | Agente dos Lembretes |
-| Logo no e-mail e proxy do Gmail | A rota pública da logo permite 300 por IP; conferir se `getRemoteAddr` enxerga o IP real atrás do proxy de produção. | Agente dos Lembretes |
+| Logo no e-mail e proxy do Gmail | A rota pública da logo permite 300 por IP; **Conferido em 29/11:** o `consultoria.caddy` vivo (linha 46) manda `header_up X-Forwarded-For {client_ip}` e a API usa `forward-headers-strategy: native`, então `getRemoteAddr` enxerga o IP real. | Agente dos Lembretes |
 | Troca de e-mail da equipe | Fluxo de troca do e-mail de entrada para a equipe (admin hoje fala com o suporte). | Gustavo, 28/11 |
 | E-mail de convite ao aluno | Só depois de `TREINOS_EMAIL_HABILITADO` + Resend configurado; hoje o convite em lote é por link e WhatsApp. | Gustavo, 29/11 |
 

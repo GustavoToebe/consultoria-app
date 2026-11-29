@@ -69,8 +69,8 @@ Ocupar o e-mail de terceiro continua possível: quem convida `vitima@x` (ou defi
 - [x] 3. `IntegracaoRepositorio.treinadorPorEmail` (campo `fundador`, mesma instrução SQL) e `ProvisionamentoService` (`422` depois do `409`) + 6 testes novos em `IntegracaoCentralIntegrationTest` (cenário do Achado 2, administrador por convite de equipe, fundador do convite do sistema, fundador com membros e e-mail em caixa alta, `409` antes do `422`, repetição gravada `200`); sem os dois primeiros a guarda desligada, eles falham (verificado) — commit/run: ver o relatório
 - [x] 4. `docs/integracao-central.md` (seção 3) e AGENTS.md (a frase da brecha vira "fechada") — commit/run: junto do passo 3
 - [x] 5. `mvn verify` e revisão do `revisor`: revisão de 29/11 sem bloqueante; acrescentou o teste do fundador desativado (feito) e a contagem (4) (= 0, passo 2). `mvn verify` completo em `020fd0d3`: 4041 testes, 0 falhas, JaCoCo ok (44 min); depois o teste do fundador desativado: `IntegracaoCentralIntegrationTest` 38/38 — commit/run: local, sem push
-- [ ] 6. (D5, só com ok) linha do código na tabela de erros do contrato v1 da Central — commit/run: —
-- [ ] 7. Push desta frente (sozinha, sem migration) e só então liberar o passo 8 da confirmação de e-mail — commit/run: —
+- [x] 6. (D5) linha do código na tabela de erros do contrato v1 da Central — PR central#44 (só texto), mesclado em 29/11 (`8a2251f8`, checks obrigatórios verdes)
+- [x] 7. Push desta frente (sozinha, sem migration): PR #112 verde (`testar-api` 20 min 52 s, bateria completa), depois push fast-forward no `main` (`53f7ba8a`, mesma árvore do PR, sem commit novo); run 46324155248 (CI do main em `53f7ba8a`, `publicar` ok em 34 s). `TREINOS_CADASTRO_ABERTO` continua `false`; o passo 8 da confirmação de e-mail só com a ordem do Gustavo
 
 ## Fora do escopo
 - Impedir que o convite de equipe ocupe o e-mail de terceiro (D4): caso de suporte.
