@@ -28,6 +28,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { inteiroComMilhar } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
+import { BlocoDeBaixo } from './BarraAoRolar';
 import { ProvedorDoFundoDaArea } from './fundoDaArea';
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { FAMILIAS } from './MarcaTitulo';
@@ -238,18 +239,21 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
           </View>
         </ProvedorDoFundoDaArea>
       </View>
-      {lateral ? null : rodape}
       {lateral ? null : (
-        // Sem alvo: no Android a barra fica sólida (nada rola por baixo dela; ela vem depois do conteúdo).
-        <Vidro estilo={[estilos.inferior, { borderColor: stndrd.glass.border }]}>
-          <SafeAreaView edges={['bottom']} style={estilos.areaInferior}>
-            <View accessibilityRole="menubar" style={[estilos.itensInferiores, larguraInferior ? { maxWidth: larguraInferior } : null]}>
-              {itens.filter((item) => !item.soLateral).map((item) => (
-                <ItemNavegacao key={item.caminho} item={item} />
-              ))}
-            </View>
-          </SafeAreaView>
-        </Vidro>
+        // Só o aluno (com o provedor de `ui/BarraAoRolar`) põe o bloco por cima do conteúdo e o esconde ao rolar; sem ele, em fluxo.
+        <BlocoDeBaixo>
+          {rodape}
+          {/* Sem alvo: no Android a barra fica sólida (o vidro não borra o que passa por baixo). */}
+          <Vidro estilo={[estilos.inferior, { borderColor: stndrd.glass.border }]}>
+            <SafeAreaView edges={['bottom']} style={estilos.areaInferior}>
+              <View accessibilityRole="menubar" style={[estilos.itensInferiores, larguraInferior ? { maxWidth: larguraInferior } : null]}>
+                {itens.filter((item) => !item.soLateral).map((item) => (
+                  <ItemNavegacao key={item.caminho} item={item} />
+                ))}
+              </View>
+            </SafeAreaView>
+          </Vidro>
+        </BlocoDeBaixo>
       )}
     </View>
   );

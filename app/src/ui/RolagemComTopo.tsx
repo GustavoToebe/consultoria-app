@@ -1,9 +1,12 @@
 import { ArrowUp } from 'lucide-react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { useTema } from '../tema/TemaProvider';
+import { BARRA_VISIVEL, proximaBarra, TOPO_DA_BARRA } from '../dominio/barraAoRolar';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
+import { useBarraAoRolar, useDonaDaBarra } from './BarraAoRolar';
 import { FOLGA_DO_BOTAO } from './folgaDoBotao';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
@@ -65,6 +68,16 @@ interface Props {
  */
 export function RolagemComTopo({ children, contentContainerStyle, preencher }: Props) {
   const { cores } = useTema();
+  // Barra de baixo do aluno no celular (`ui/BarraAoRolar`): só a rolagem da tela publica a direção; dentro de outra
+  // rolagem (folha aberta pela tela) não. Fora do layout do aluno, nada muda.
+  const aninhada = useContext(RolagemContexto) !== null;
+  const barra = useBarraAoRolar();
+  const dona = useDonaDaBarra(!!preencher && !aninhada);
+  const folgaDaBarra = dona && barra ? barra.altura : 0;
+  const estadoDaBarra = useRef(BARRA_VISIVEL);
+  const progresso = barra?.progresso;
+  // O "Voltar ao início" fica acima da barra e desce junto quando ela sai.
+  const subirComABarra = useAnimatedStyle(() => ({ transform: [{ translateY: (progresso ? progresso.get() : 0) * folgaDaBarra }] }));
   const { width } = useWindowDimensions();
   const reduzido = useMovimentoReduzido();
   const rolagem = useRef<ScrollView>(null);
@@ -74,16 +87,21 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
   const alvos = useRef(new Map<string, View>());
   // A folga só existe quando o botão pode aparecer (dá para rolar mais de `LIMITE_TOPO`). Antes valia sempre: numa folha
   // ou tela curta sobravam 68 px vazios embaixo do último item, acima do rodapé (evidência 05 do guia de 10/11).
-  // `conteudo` é a altura sem a folga, para a decisão não oscilar ao pôr ou tirar a folga.
-  const medidas = useRef({ conteudo: 0, janela: 0, folga: false });
+  // `conteudo` é a altura sem a folga, para a decisão não oscilar ao pôr ou tirar a folga; `total` é a altura medida inteira.
+  const medidas = useRef({ conteudo: 0, total: 0, janela: 0, folga: false });
   const [folga, setFolga] = useState(false);
   const conferirFolga = useCallback(() => {
     const m = medidas.current;
+    // Tela que (já) não rola: a barra de baixo volta.
+    if (m.total - m.janela <= TOPO_DA_BARRA) {
+      estadoDaBarra.current = BARRA_VISIVEL;
+      if (dona) barra?.publicar(false);
+    }
     const precisa = m.conteudo - m.janela > LIMITE_TOPO;
     if (precisa === m.folga) return;
     m.folga = precisa;
     setFolga(precisa);
-  }, []);
+  }, [dona, barra]);
   const registrar = useCallback((chave: string, vista: View | null) => {
     if (vista) alvos.current.set(chave, vista);
     else alvos.current.delete(chave);
@@ -132,7 +150,8 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
           if (Platform.OS !== 'web' && Keyboard.isVisible()) mostrarCampoFocado();
         }}
         onContentSizeChange={(_largura, altura) => {
-          medidas.current.conteudo = altura - (medidas.current.folga ? FOLGA_DO_BOTAO : 0);
+          medidas.current.total = altura;
+          medidas.current.conteudo = altura - (medidas.current.folga ? FOLGA_DO_BOTAO : 0) - folgaDaBarra;
           conferirFolga();
         }}
         scrollEventThrottle={100}
@@ -140,20 +159,30 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
           const y = e.nativeEvent.contentOffset.y;
           const anterior = deslocamento.current;
           deslocamento.current = y;
+          if (dona) {
+            // O máximo vem do próprio evento: o `onContentSizeChange` chega depois quando a tela cresce ao carregar (web).
+            const maximo = e.nativeEvent.contentSize.height - e.nativeEvent.layoutMeasurement.height;
+            estadoDaBarra.current = proximaBarra({ anterior, atual: y, maximo, estado: estadoDaBarra.current });
+            barra?.publicar(estadoDaBarra.current.escondida);
+          }
           if (y <= LIMITE_TOPO) setLonge(false);
           else if (y < anterior - DIFERENCA_MINIMA) setLonge(true);
           else if (y > anterior + DIFERENCA_MINIMA) setLonge(false);
         }}>
         {children}
+        {/* O fim da tela nunca fica atrás do bloco de baixo visível (selo, descanso e barra), que passa por cima. */}
+        {folgaDaBarra > 0 ? <View aria-hidden style={{ height: folgaDaBarra }} /> : null}
       </ScrollView>
       {longe ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Voltar ao início da página"
-          onPress={() => rolagem.current?.scrollTo({ y: 0, animated: !reduzido })}
-          style={({ pressed }) => [estilos.botao, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo, opacity: pressed ? 0.7 : 1 }]}>
-          <ArrowUp size={20} color={cores.texto} />
-        </Pressable>
+        <Animated.View style={[estilos.botao, { bottom: espaco(2) + folgaDaBarra }, subirComABarra]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voltar ao início da página"
+            onPress={() => rolagem.current?.scrollTo({ y: 0, animated: !reduzido })}
+            style={({ pressed }) => [estilos.botaoDesenho, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo, opacity: pressed ? 0.7 : 1 }]}>
+            <ArrowUp size={20} color={cores.texto} />
+          </Pressable>
+        </Animated.View>
       ) : null}
     </View>
     </RolagemContexto.Provider>
@@ -165,5 +194,6 @@ const estilos = StyleSheet.create({
   preencher: { flex: 1 },
   // Espaço no fim da rolagem: o botão flutuante nunca cobre o último botão ou item da tela.
   fim: { paddingBottom: FOLGA_DO_BOTAO },
-  botao: { position: 'absolute', right: espaco(2), bottom: espaco(2), width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: RAIO, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  botao: { position: 'absolute', right: espaco(2), bottom: espaco(2) },
+  botaoDesenho: { width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: RAIO, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

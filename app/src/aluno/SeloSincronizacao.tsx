@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAluno } from '../offline/AlunoProvider';
+import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { SeloAnimado } from '../ui/SeloAnimado';
 import { estadoSincronizacao } from './estadoSincronizacao';
@@ -18,6 +19,7 @@ export const ATRASO_SEM_CONEXAO_MS = 2500;
  */
 export function SeloSincronizacao({ noRodape = false }: { noRodape?: boolean }) {
   const { pendentes, falhas, falhasDeMobilidade, falhasDeConclusao, falhasDeAgua, envio, online, tentarDeNovo } = useAluno();
+  const { cores } = useTema();
   const estado = estadoSincronizacao({ pendentes, falhas: falhas.length + falhasDeMobilidade.length + falhasDeConclusao.length + falhasDeAgua.length, envio, online });
   // Só o "Sem conexão" puro (sem nada pendente nem falha) espera; com algo a enviar o selo já tem o que dizer.
   const soSemRede = noRodape && !estado.tentar && (!online || envio === 'semConexao') && pendentes === 0;
@@ -39,7 +41,9 @@ export function SeloSincronizacao({ noRodape = false }: { noRodape?: boolean }) 
       <SeloAnimado {...estado} />
     </Pressable>
   ) : <SeloAnimado {...estado} />;
-  return noRodape ? <View style={estilos.rodape}>{selo}</View> : selo;
+  // No celular o rodapé passa por cima do conteúdo (`ui/BarraAoRolar`): a faixa leva o fundo da página, senão o selo neutro
+  // (só texto, sem pílula) se misturava ao texto que rola por baixo.
+  return noRodape ? <View style={[estilos.rodape, { backgroundColor: cores.fundo }]}>{selo}</View> : selo;
 }
 
 const estilos = StyleSheet.create({

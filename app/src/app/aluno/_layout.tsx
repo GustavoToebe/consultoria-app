@@ -12,6 +12,7 @@ import { pagamentoPendente, hojeEmBrasilia } from '../../dominio/financeiro';
 import { hojeIso } from '../../dominio/formatos';
 import { telasDaOrigem } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { ProvedorDaBarraAoRolar } from '../../ui/BarraAoRolar';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
@@ -94,6 +95,7 @@ function AreaTravada() {
 function MenuAluno() {
   const { width } = useWindowDimensions();
   const lateral = width >= LARGURA_MENU_LATERAL;
+  const caminho = usePathname();
   const {atualizacao}=useAluno();
   // O ponto no Início conta as pendências: a atualização a enviar, a anamnese a responder, o pagamento em aberto e o
   // aviso de compromisso ainda não visto (D12) e o contrato para assinar (T2).
@@ -104,12 +106,16 @@ function MenuAluno() {
   const financeiro=useFinanceiroDoAluno();
   const pagamentoEmAberto=financeiro.habilitado&&pagamentoPendente(financeiro.dados?.abertas,hojeEmBrasilia()).length>0;
   const ponto=contratoPendente || pagamentoEmAberto || anamnesePendente || avisoDeCompromisso || (!!atualizacao && temAcaoAtualizacao({...atualizacao,...faseAtualizacao(hojeIso(),atualizacao.dataAtualizacao,atualizacao.atrasoAte,atualizacao.fase)}));
+  // No celular a barra de baixo sai da frente ao rolar (R4, 29/11), menos na tela do exercício, que desenha a própria barra
+  // de baixo. O provedor fica sempre montado: cruzar os 768 px não remonta a tela.
   return (
-    <Navegacao
-      itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
-      conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}
-      rodape={lateral ? undefined : <RodapeAluno />}
-    />
+    <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)}>
+      <Navegacao
+        itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
+        conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}
+        rodape={lateral ? undefined : <RodapeAluno />}
+      />
+    </ProvedorDaBarraAoRolar>
   );
 }
 
