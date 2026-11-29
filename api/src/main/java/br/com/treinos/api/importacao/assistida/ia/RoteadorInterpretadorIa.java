@@ -177,6 +177,9 @@ public class RoteadorInterpretadorIa {
                 return emPartes(contexto, paraIa.semArquivo(), texto, provedor, conector, registro);
             }
         } catch (Exception e) {
+            if (e instanceof RuntimeException r) {
+                registro.falhou(r); // também a que saiu antes de qualquer chamada (ex.: ler a biblioteca)
+            }
             return depoisDaFalha(contexto, provedor, e);
         }
     }
@@ -188,8 +191,19 @@ public class RoteadorInterpretadorIa {
         if (e instanceof TempoEsgotado) {
             return comAviso(porRegras(contexto, provedor, "TEMPO_ESGOTADO"));
         }
-        return porRegras(contexto, provedor, e instanceof DecodificadorDaProposta.RespostaCortada
-                ? "RESPOSTA_CORTADA" : "ERRO_PROVEDOR");
+        return porRegras(contexto, provedor, motivoDaFalha(e));
+    }
+
+    /**
+     * {@code ERRO_PROVEDOR} é só a falha passageira que esgotou as {@link #TENTATIVAS} (o app diz "nem na segunda
+     * tentativa"); o resto que não é tempo nem resposta cortada (HTTP 4xx, recusa, resposta que não decodifica, falha antes
+     * da chamada) é {@code ERRO_DEFINITIVO}, que repetir não conserta e nunca foi repetido.
+     */
+    private static String motivoDaFalha(Exception e) {
+        if (e instanceof DecodificadorDaProposta.RespostaCortada) {
+            return "RESPOSTA_CORTADA";
+        }
+        return e instanceof FalhaPassageiraDoProvedor ? "ERRO_PROVEDOR" : "ERRO_DEFINITIVO";
     }
 
     /** Todos os grupos do arquivo com {@link #AVISO_TEMPO_ESGOTADO} (o resto da execução não muda). */
@@ -236,7 +250,8 @@ public class RoteadorInterpretadorIa {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedException("Leitura interrompida.");
                 }
-                motivo = motivo == null ? "ERRO_PROVEDOR" : motivo;
+                registro.falhou(e);
+                motivo = motivo == null ? motivoDaFalha(e) : motivo;
             }
             grupos.addAll(regrasDaParte(contexto, parte, usados));
         }
@@ -488,7 +503,11 @@ public class RoteadorInterpretadorIa {
         }
     }
 
-    /** O que vai na linha de log de um arquivo: só números e códigos (status HTTP e tipo do erro, nunca a mensagem). */
+    /**
+     * O que vai na linha de log de um arquivo: números e códigos (status HTTP, classe da exceção, {@code error.type} e
+     * request-id do provedor) e, só nas falhas HTTP do Claude, a mensagem dele cortada em
+     * {@link FalhaDoProvedor.Detalhe#MAXIMO_DA_MENSAGEM} caracteres (a mensagem da nossa exceção nunca vai).
+     */
     private static final class Registro {
         private final long inicio = System.nanoTime();
         private final Duration orcamento;
@@ -502,6 +521,7 @@ public class RoteadorInterpretadorIa {
         private long cacheGravado;
         private String erro;
         private String statusHttp;
+        private FalhaDoProvedor.Detalhe detalhe;
 
         Registro(Duration orcamento) {
             this.orcamento = orcamento;
@@ -516,6 +536,9 @@ public class RoteadorInterpretadorIa {
             erro = e.getClass().getSimpleName();
             java.util.regex.Matcher m = STATUS_HTTP.matcher(String.valueOf(e.getMessage()));
             statusHttp = m.find() ? m.group(1) : statusHttp;
+            if (e instanceof FalhaDoProvedor f && f.detalhe() != null) {
+                detalhe = f.detalhe();
+            }
         }
 
         void somar(ResultadoInterpretacao.Uso uso) {
@@ -533,11 +556,13 @@ public class RoteadorInterpretadorIa {
         void escrever(UUID sessaoId, ExecucaoInterpretacao exec) {
             log.info("Leitura da importação assistida: consultoria={} sessao={} provedor={} modelo={} duracaoMs={} "
                             + "paradas={} tokensEntrada={} tokensSaida={} cacheLido={} cacheGravado={} modo={} "
-                            + "motivoFallback={} tentativas={} partes={} erro={} statusHttp={}",
+                            + "motivoFallback={} tentativas={} partes={} erro={} statusHttp={} tipoDoErro={} "
+                            + "requestId={} mensagemDoProvedor={}",
                     TenantContext.get(), sessaoId, exec.provedorConfigurado(), modelo,
                     Duration.ofNanos(System.nanoTime() - inicio).toMillis(), String.join(",", paradas), entrada, saida,
                     cacheLido, cacheGravado, exec.modoEfetivo(), exec.motivoFallback(), tentativas, partes, erro,
-                    statusHttp);
+                    statusHttp, detalhe == null ? null : detalhe.tipo(), detalhe == null ? null : detalhe.requestId(),
+                    detalhe == null ? null : detalhe.mensagem());
         }
     }
 }

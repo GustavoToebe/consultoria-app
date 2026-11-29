@@ -112,8 +112,6 @@ class InterpretadorClaudeTest {
         assertThat(corpo.has("tools")).isFalse();
         assertThat(corpo.has("tool_choice")).isFalse();
         assertThat(corpo.path("output_config").path("effort").asText()).isEqualTo("medium");
-        assertThat(corpo.path("output_config").path("format").path("type").asText()).isEqualTo("json_schema");
-        assertThat(corpo.path("output_config").path("format").path("schema").path("properties").has("grupos")).isTrue();
         assertThat(corpo.path("thinking").path("type").asText()).isEqualTo("disabled");
         JsonNode system = corpo.path("system").get(0);
         assertThat(system.path("cache_control").path("type").asText()).isEqualTo("ephemeral");
@@ -125,29 +123,29 @@ class InterpretadorClaudeTest {
         assertThat(corpoRecebido.get()).doesNotContain("arquivo-ficticio");
     }
 
+    /**
+     * O provedor compila o {@code output_config.format} numa gramática e recusa com 400 ("compiled grammar is too large")
+     * acima de 24 parâmetros opcionais e 16 uniões; o esquema da proposta tem mais que isso, e o servidor de mentira não
+     * pega esse limite. Por isso o corpo nunca leva saída estruturada: o formato vai só no prompt.
+     */
     @Test
-    void todoObjetoDoEsquemaEnviadoEhFechado() throws Exception {
-        JsonNode esquema = json.readTree(claude("claude-haiku-5-5", "medium").montarCorpo(contexto(), "x", "claude-haiku-5-5"))
-                .path("output_config").path("format").path("schema");
-        List<String> abertos = new java.util.ArrayList<>();
-        conferirFechados(esquema, "$", abertos);
-        assertThat(abertos).isEmpty();
-        // treino e dieta (objeto ou nulo) também
-        assertThat(esquema.path("properties").path("grupos").path("items").path("properties").path("dieta")
-                .path("additionalProperties").isBoolean()).isTrue();
+    void corpoNuncaPedeSaidaEstruturadaPeloLimiteDaGramatica() throws Exception {
+        JsonNode corpo = json.readTree(claude("claude-haiku-5-5", "medium").montarCorpo(contexto(), "x", "claude-haiku-5-5"));
+
+        assertThat(corpo.path("output_config").has("format")).isFalse();
+        assertThat(corpo.path("output_config").propertyNames()).containsExactly("effort");
+        assertThat(corpo.toString()).doesNotContain("json_schema").doesNotContain("additionalProperties");
+        // sem o esquema, o formato pedido está no prompt
+        assertThat(corpo.path("system").get(0).path("text").asText()).contains("Formato da resposta (JSON)");
     }
 
-    private static void conferirFechados(JsonNode no, String caminho, List<String> abertos) {
-        if (no.isObject()) {
-            JsonNode tipo = no.path("type");
-            boolean objeto = tipo.isArray() ? tipo.toString().contains("\"object\"") : "object".equals(tipo.asText(""));
-            if (objeto && !no.path("additionalProperties").isBoolean()) {
-                abertos.add(caminho);
-            }
-            no.properties().forEach(e -> conferirFechados(e.getValue(), caminho + "." + e.getKey(), abertos));
-        } else if (no.isArray()) {
-            no.forEach(f -> conferirFechados(f, caminho + "[]", abertos));
-        }
+    @Test
+    void respostaComCercaOuFraseAoRedorDoJsonDecodifica() throws Exception {
+        resposta = stream("Segue o resultado:\n```json\n" + PROPOSTA + "\n```\nQualquer dúvida, {fale}.", "end_turn");
+
+        ResultadoInterpretacao r = claude("claude-haiku-5-5", "medium").interpretar(contexto());
+
+        assertThat(r.grupos()).singleElement().satisfies(g -> assertThat(g.nomeAluno()).isEqualTo("Fulano Ficticio"));
     }
 
     @Test
@@ -180,8 +178,42 @@ class InterpretadorClaudeTest {
         status = 400;
         resposta = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Fulano Ficticio\"}}";
         assertThatThrownBy(() -> claude("claude-haiku-5-5", "medium").interpretar(contexto()))
-                .isInstanceOf(IllegalStateException.class).isNotInstanceOf(FalhaPassageiraDoProvedor.class)
+                .isInstanceOf(FalhaDefinitivaDoProvedor.class).isNotInstanceOf(FalhaPassageiraDoProvedor.class)
                 .hasMessageNotContaining("Fulano");
+    }
+
+    @Test
+    void http400TrazOTipoORequestIdEAMensagemCortadaSoNoDetalheParaOLog() {
+        status = 400;
+        cabecalhos = Map.of("request-id", "req_011ChWGVpSji2Px2oDDB7XBH");
+        String longa = "The compiled grammar is too large.\nlinha dois " + "x".repeat(300);
+        resposta = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"" + longa.replace("\n", "\\n")
+                + "\"},\"request_id\":\"req_do_corpo\"}";
+
+        assertThatThrownBy(() -> claude("claude-haiku-5-5", "medium").interpretar(contexto()))
+                .isInstanceOfSatisfying(FalhaDefinitivaDoProvedor.class, e -> {
+                    assertThat(e.detalhe().tipo()).isEqualTo("invalid_request_error");
+                    assertThat(e.detalhe().requestId()).isEqualTo("req_011ChWGVpSji2Px2oDDB7XBH");
+                    assertThat(e.detalhe().mensagem()).hasSize(FalhaDoProvedor.Detalhe.MAXIMO_DA_MENSAGEM)
+                            .startsWith("The compiled grammar is too large. linha dois").doesNotContain("\n");
+                    // O texto da exceção segue fixo: o detalhe só existe para o log de uso.
+                    assertThat(e.getMessage()).isEqualTo("Falha na chamada Claude (HTTP 400).");
+                });
+    }
+
+    @Test
+    void corpoDeErroIlegivelOuComValoresTortosDeixaSoOQueEConfiavel() {
+        status = 400;
+        cabecalhos = Map.of("request-id", "tem espaco e \"aspas\"");
+        resposta = "<html>nao e json</html>";
+        assertThatThrownBy(() -> claude("claude-haiku-5-5", "medium").interpretar(contexto()))
+                .isInstanceOfSatisfying(FalhaDefinitivaDoProvedor.class,
+                        e -> assertThat(e.detalhe()).isEqualTo(new FalhaDoProvedor.Detalhe(null, null, null)));
+
+        // Tipo fora do formato conhecido não vai ao log (poderia carregar texto livre).
+        resposta = "{\"error\":{\"type\":\"Fulano Ficticio\",\"message\":\"x\"}}";
+        assertThatThrownBy(() -> claude("claude-haiku-5-5", "medium").interpretar(contexto()))
+                .isInstanceOfSatisfying(FalhaDefinitivaDoProvedor.class, e -> assertThat(e.detalhe().tipo()).isNull());
     }
 
     @Test
@@ -193,7 +225,8 @@ class InterpretadorClaudeTest {
 
         resposta = inicio + evento("error", "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"x\"}}");
         assertThatThrownBy(() -> claude("claude-haiku-5-5", "medium").interpretar(contexto()))
-                .isInstanceOf(IllegalStateException.class).isNotInstanceOf(FalhaPassageiraDoProvedor.class);
+                .isInstanceOfSatisfying(FalhaDefinitivaDoProvedor.class,
+                        e -> assertThat(e.detalhe().tipo()).isEqualTo("invalid_request_error"));
 
         // A conexão caiu antes do message_stop: passageira.
         resposta = inicio;

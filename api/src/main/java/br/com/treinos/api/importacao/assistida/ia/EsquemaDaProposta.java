@@ -6,15 +6,16 @@ import java.util.Map;
 
 /**
  * JSON Schema do formato pedido à IA (o mesmo de {@link DecodificadorDaProposta#FORMATO_DA_RESPOSTA}): é o
- * {@code input_schema} da ferramenta do Claude. Só tipos, enums e {@code required}: faixas e tetos continuam no
- * decodificador, que é quem decide o que entra. Campo opcional ausente = nulo.
+ * {@code responseSchema} do Gemini. O Claude <b>não</b> o recebe: como saída estruturada ele estoura o limite da
+ * gramática do provedor (HTTP 400), então o Claude lê o formato só do prompt. Só tipos, enums e {@code required}:
+ * faixas e tetos continuam no decodificador, que é quem decide o que entra. Campo opcional ausente = nulo.
  */
 final class EsquemaDaProposta {
 
     private EsquemaDaProposta() {
     }
 
-    static Map<String, Object> paraClaude() {
+    static Map<String, Object> esquema() {
         Map<String, Object> peso = objeto(campos(
                 "data", texto(), "kg", numero(), "observacao", anulavel("string")), "data", "kg");
 

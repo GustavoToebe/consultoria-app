@@ -118,6 +118,40 @@ final class DecodificadorDaProposta {
         return texto;
     }
 
+    /**
+     * O objeto JSON de dentro do texto da resposta: sem saída estruturada o modelo pode cercar com {@code ```json} ou
+     * escrever uma frase antes ou depois. Vai do primeiro "{" até o "}" que o fecha (chave dentro de texto entre aspas não
+     * conta). Sem objeto, ou sem o fecho, falha: o roteador lê pelas regras, sem nova tentativa.
+     */
+    static String objetoJson(String texto) {
+        int inicio = texto.indexOf('{');
+        if (inicio < 0) {
+            throw new IllegalStateException("Resposta da IA sem objeto JSON.");
+        }
+        int fundo = 0;
+        boolean emTexto = false;
+        boolean escapado = false;
+        for (int i = inicio; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            if (emTexto) {
+                if (escapado) {
+                    escapado = false;
+                } else if (c == '\\') {
+                    escapado = true;
+                } else if (c == '"') {
+                    emTexto = false;
+                }
+            } else if (c == '"') {
+                emTexto = true;
+            } else if (c == '{') {
+                fundo++;
+            } else if (c == '}' && --fundo == 0) {
+                return texto.substring(inicio, i + 1);
+            }
+        }
+        throw new IllegalStateException("Resposta da IA com objeto JSON incompleto.");
+    }
+
     static String formatarApelidos(Map<String, String> apelidos) {
         if (apelidos == null || apelidos.isEmpty()) {
             return "Nenhum";

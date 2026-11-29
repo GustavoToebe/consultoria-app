@@ -45,7 +45,7 @@ export interface ArquivoResumo {
   cobertura?: CoberturaArquivo | null;
   /** Como este arquivo foi lido (1.6): `IA`, `REGRAS` ou nulo enquanto não foi lido. */
   modo?: 'IA' | 'REGRAS' | null;
-  /** Por que caiu nas regras fixas (`RESPOSTA_CORTADA`, `TEMPO_ESGOTADO`, `ERRO_PROVEDOR`...); nulo quando não caiu. */
+  /** Por que caiu nas regras fixas (`RESPOSTA_CORTADA`, `TEMPO_ESGOTADO`, `ERRO_PROVEDOR`, `ERRO_DEFINITIVO`...); nulo quando não caiu. */
   motivoFallback?: string | null;
   /** 4.2: a leitura que valeu foi pela IA com o PDF ou a imagem inteiros anexos ("Lido pela imagem do documento"). */
   enviadoComoArquivo?: boolean;

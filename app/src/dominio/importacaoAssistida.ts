@@ -433,6 +433,8 @@ const MOTIVOS_DO_FALLBACK: Record<string, string> = {
   TEMPO_ESGOTADO,
   CHAVE_AUSENTE: 'A leitura com IA não está disponível agora, então foi lido sem IA.',
   ERRO_PROVEDOR: 'A IA não respondeu, nem na segunda tentativa, então foi lido sem IA.',
+  // Falha que repetir não conserta (pedido recusado, resposta que não deu para ler): uma tentativa só, sem prometer a segunda.
+  ERRO_DEFINITIVO: 'A IA não conseguiu ler este documento, então foi lido sem IA.',
 };
 const FALLBACK_GERAL = 'A IA não pôde ler e foi lido sem IA.';
 const LIDO_EM_PARTE = 'Lido pela IA; uma parte caiu nas regras';

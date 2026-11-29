@@ -472,6 +472,13 @@ test('motivo da contingência dito com clareza e contagem da leitura em andament
   const falhou = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: true, motivoFallback: 'ERRO_PROVEDOR' });
   expect(falhou.alertaFallback).toMatch(/segunda tentativa/);
   expect(falhou.alertaFallback).toMatch(/Confira/);
+  // Erro definitivo: uma tentativa só, então o texto não promete a segunda; o APK antigo (motivo desconhecido) cai no geral.
+  const definitivo = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: true, motivoFallback: 'ERRO_DEFINITIVO' });
+  expect(definitivo.alertaFallback).toBe('A IA não conseguiu ler este documento, então foi lido sem IA. Confira os termos e os alunos com atenção.');
+  expect(definitivo.alertaFallback).not.toMatch(/segunda tentativa|servidor|chave|provedor|serviço/i);
+  expect(textoDoModoDoArquivo({ modo: 'REGRAS', motivoFallback: 'ERRO_DEFINITIVO' })).toEqual({ texto: 'A IA não conseguiu ler este documento, então foi lido sem IA.', atencao: true });
+  const antigo = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: true, motivoFallback: 'MOTIVO_QUE_O_APP_NAO_CONHECE' });
+  expect(antigo.alertaFallback).toBe('A IA não pôde ler e foi lido sem IA. Confira os termos e os alunos com atenção.');
   const desligado = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: false, motivoFallback: 'ENVIO_DESLIGADO' });
   expect(desligado.alertaFallback).toBeNull();
   expect(desligado.descricao).toBe('Lido sem IA, por regras fixas. Confira os termos antes de gravar.');

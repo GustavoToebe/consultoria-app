@@ -13,7 +13,7 @@ class InterpretadorGeminiTest {
 
     @Test
     void esquemaViraOpenApiSemTipoListaNemAdditionalProperties() {
-        String texto = json.writeValueAsString(InterpretadorGemini.paraGemini(EsquemaDaProposta.paraClaude()));
+        String texto = json.writeValueAsString(InterpretadorGemini.paraGemini(EsquemaDaProposta.esquema()));
         JsonNode raiz = json.readTree(texto);
 
         assertThat(texto).doesNotContain("additionalProperties").doesNotContain("\"null\"");
