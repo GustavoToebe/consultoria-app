@@ -14,7 +14,7 @@ export const AJUDA_DO_AVISO_NO_CELULAR =
   'Você recebe uma notificação quando seu treinador marcar, remarcar ou cancelar um compromisso. O texto não mostra horário nem nome.';
 export const AJUDA_SEM_PERMISSAO_DO_PUSH = 'As notificações estão desligadas nas configurações do aparelho.';
 export const AVISO_PUSH_NEGADO = 'Você pode liberar as notificações nas configurações do aparelho.';
-export const AVISO_PUSH_FALHOU = 'Não foi possível ativar o aviso neste aparelho. Tente de novo com internet.';
+export const AVISO_PUSH_FALHOU = 'Não foi possível ativar o aviso neste aparelho agora. Tente de novo mais tarde.';
 export const AVISO_PUSH_NAO_DESLIGOU = 'Não foi possível desligar o aviso agora. Tente de novo com internet.';
 
 /** `ios`/`android` viram o nome que a API usa; web e qualquer outra coisa ficam sem push (`null`). */

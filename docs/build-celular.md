@@ -342,12 +342,20 @@ Use o mesmo roteiro, com estas diferenças. Anote o modelo do iPhone e a versão
 
 O código do push está pronto e **desligado** (`TREINOS_PUSH_HABILITADO=false` na API; plano em `docs/planos/push-do-expo.md`).
 Com a chave desligada o app nem mostra o interruptor "Avisar no celular quando um compromisso mudar". Para o push chegar a
-um **build próprio** (APK, AAB ou TestFlight) faltam credenciais que só o Gustavo tem; nada disso está no repositório e o
-`app.json` **não** aponta para arquivo nenhum de push ainda (não adianta pôr `googleServicesFile` antes de o arquivo existir:
-a build falha). O Expo Go não serve para testar: no Android ele não recebe push e o app já desliga as notificações lá.
+um **build próprio** (APK, AAB ou TestFlight) são precisas credenciais que só o Gustavo tem (o Android já está feito, ver
+abaixo; falta o iPhone). O Expo Go não serve para testar: no Android ele não recebe push e o app já desliga as notificações lá.
 Confira cada passo na documentação de push do Expo da versão instalada (SDK 57) antes de fazer.
 
-### 🛑 Android (Firebase / FCM), antes do teste no APK
+### Android (Firebase / FCM): feito em 29/11/2026
+
+- Projeto Firebase `overtraining-fa35e`, app Android com o pacote `br.com.treinos.app`.
+- `app/google-services.json` commitado e referenciado em `app.json` (`expo.android.googleServicesFile`,
+  `"./google-services.json"`; no SDK 57 basta a chave, sem plugin a mais).
+- Chave FCM V1 enviada ao EAS (perfil `preview`).
+- Sem o arquivo, o APK anterior não conseguia o token do Expo e o app avisava que não deu para ativar o aviso. Falta gerar
+  o APK de novo (passo 4 abaixo) e conferir no aparelho.
+
+Os passos abaixo ficam como registro (e para refazer se o identificador mudar):
 
 O push do Expo no Android passa pelo Firebase Cloud Messaging. Decida o identificador antes (item 2 da seção 4): o
 arquivo do Firebase fica preso ao `android.package`.
@@ -356,10 +364,7 @@ arquivo do Firebase fica preso ao `android.package`.
    mesmo `android.package` do `app.json` (hoje `br.com.treinos.app`). Baixar o `google-services.json`.
 2. Ligar o arquivo à build pelo `expo.android.googleServicesFile` (ex.: `"./google-services.json"`, ao lado do
    `app.json`). O `google-services.json` não é um segredo forte (vai dentro do APK; a chave dele é a do cliente
-   Firebase), mas o repositório hoje não guarda nenhum arquivo de credencial. Duas saídas, a decisão é do Gustavo:
-   - commitar o arquivo em `app/` (é o caminho mais simples da documentação do Expo); ou
-   - deixá-lo fora do git e subi-lo como variável de arquivo do EAS (`npx eas-cli env:create`, tipo arquivo), o que pede
-     trocar o `app.json` por um `app.config` que leia o caminho da variável.
+   Firebase). Decisão de 29/11: o arquivo fica commitado em `app/` (o caminho mais simples da documentação do Expo).
 3. **Credencial FCM V1 no EAS** (esta, sim, é segredo: nunca no git nem no chat): no Firebase, Configurações do projeto ›
    Contas de serviço › gerar nova chave privada (um JSON da conta de serviço). Subir em `npx eas-cli credentials` ›
    Android › o perfil › Google Service Account › chave para Push Notifications (FCM V1), ou no site da Expo, em

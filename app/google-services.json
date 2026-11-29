@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "509102077319",
+    "project_id": "overtraining-fa35e",
+    "storage_bucket": "overtraining-fa35e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:509102077319:android:e2cdd5133f843b387b0f22",
+        "android_client_info": {
+          "package_name": "br.com.treinos.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHjAlpOfiJDaDhMlyIgAkavhIbC16Ro9I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
