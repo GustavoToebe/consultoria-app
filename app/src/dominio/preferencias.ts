@@ -23,7 +23,8 @@ export type TemaEscolhido =
   | 'LAVANDA'
   | 'ROSA';
 export type Contraste = 'PADRAO' | 'ALTO';
-export type TamanhoTexto = 'PADRAO' | 'MEDIO' | 'GRANDE' | 'EXTRA';
+/** `PEQUENO` (29/11) é 90%: abaixo disso as legendas de 12 px ficariam com ~10 px. */
+export type TamanhoTexto = 'PEQUENO' | 'PADRAO' | 'MEDIO' | 'GRANDE' | 'EXTRA';
 export type LarguraConteudo = 'AUTOMATICA' | 'LIMITADA';
 /** Onde as folhas de detalhe (`Folha detalhe`) abrem no PC: na lateral direita (padrão) ou numa janela no centro. */
 export type DetalhesAbrem = 'LATERAL' | 'CENTRO';
@@ -161,7 +162,7 @@ const TEMAS: readonly TemaEscolhido[] = [
   'ROSA',
 ];
 const CONTRASTES: readonly Contraste[] = ['PADRAO', 'ALTO'];
-const TAMANHOS: readonly TamanhoTexto[] = ['PADRAO', 'MEDIO', 'GRANDE', 'EXTRA'];
+const TAMANHOS: readonly TamanhoTexto[] = ['PEQUENO', 'PADRAO', 'MEDIO', 'GRANDE', 'EXTRA'];
 const LARGURAS_CONTEUDO: readonly LarguraConteudo[] = ['AUTOMATICA', 'LIMITADA'];
 const DETALHES_ABREM: readonly DetalhesAbrem[] = ['LATERAL', 'CENTRO'];
 const MOVIMENTOS: readonly Movimento[] = ['SISTEMA', 'REDUZIDO'];
@@ -270,7 +271,7 @@ export function aplicarEscolhas(base: Preferencias, escolhas: readonly Partial<P
   return escolhas.reduce<Preferencias>((atual, parcial) => ({ ...atual, ...parcial }), base);
 }
 
-const FATORES: Record<TamanhoTexto, number> = { PADRAO: 1, MEDIO: 1.12, GRANDE: 1.25, EXTRA: 1.4 };
+const FATORES: Record<TamanhoTexto, number> = { PEQUENO: 0.9, PADRAO: 1, MEDIO: 1.12, GRANDE: 1.25, EXTRA: 1.4 };
 
 export function fatorDoTexto(tamanho: TamanhoTexto): number {
   return FATORES[tamanho];

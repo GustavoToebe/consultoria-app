@@ -181,10 +181,19 @@ describe('preferências pessoais', () => {
     for (const n of [0, 5, 90, '14', null]) expect(normalizarPreferencias({ diasSemRegistro: n }).diasSemRegistro).toBe(7);
   });
 
-  it('fator do texto: 1,00 · 1,12 · 1,25 · 1,40, arredondando em inteiro', () => {
-    expect([fatorDoTexto('PADRAO'), fatorDoTexto('MEDIO'), fatorDoTexto('GRANDE'), fatorDoTexto('EXTRA')]).toEqual([1, 1.12, 1.25, 1.4]);
+  it('fator do texto: 0,90 · 1,00 · 1,12 · 1,25 · 1,40, arredondando em inteiro', () => {
+    expect([fatorDoTexto('PEQUENO'), fatorDoTexto('PADRAO'), fatorDoTexto('MEDIO'), fatorDoTexto('GRANDE'), fatorDoTexto('EXTRA')]).toEqual([0.9, 1, 1.12, 1.25, 1.4]);
     expect(escalar(15, 1.4)).toBe(21);
     expect(escalar(16, 1)).toBe(16);
+    // Pequeno: a legenda de 12 px fica com 11 e o corpo de 16 com 14; a descrição da opção diz "90% do original".
+    expect(escalar(12, fatorDoTexto('PEQUENO'))).toBe(11);
+    expect(escalar(16, fatorDoTexto('PEQUENO'))).toBe(14);
+    expect(Math.round(fatorDoTexto('PEQUENO') * 100)).toBe(90);
+  });
+
+  it('tamanho do texto: os cinco valores salvos valem, inclusive o Pequeno; outro volta ao padrão', () => {
+    for (const t of ['PEQUENO', 'PADRAO', 'MEDIO', 'GRANDE', 'EXTRA']) expect(normalizarPreferencias({ tamanhoTexto: t }).tamanhoTexto).toBe(t);
+    for (const t of ['pequeno', 'MINIMO', 0.9, null]) expect(normalizarPreferencias({ tamanhoTexto: t }).tamanhoTexto).toBe('PADRAO');
   });
 
   it.each(Object.entries(PALETAS).map(([codigo, p]) => [codigo, p.cores, p.modo === 'ESCURO'] as const))('contraste alto no tema %s: borda nítida e texto secundário ≥ 7:1 em todas as superfícies', (_nome, base, escuro) => {

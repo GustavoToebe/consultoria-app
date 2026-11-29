@@ -21,6 +21,7 @@ import { useFaixaDaTela } from './Tela';
 import { Texto } from './Texto';
 
 const TAMANHOS: { valor: TamanhoTexto; rotulo: string }[] = [
+  { valor: 'PEQUENO', rotulo: 'Pequeno' },
   { valor: 'PADRAO', rotulo: 'Padrão' },
   { valor: 'MEDIO', rotulo: 'Médio' },
   { valor: 'GRANDE', rotulo: 'Grande' },

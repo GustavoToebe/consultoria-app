@@ -80,9 +80,13 @@ describe('alturaDaFaixa', () => {
     expect(alturaDaFaixa(1.3)).toBe(73); // 72,8
     expect(alturaDaFaixa(1.4)).toBe(78); // Extra: 78,4
     expect(alturaDaFaixa(1.4 * 1.5)).toBe(118); // Extra com a fonte do sistema no teto do `Texto`: 117,6
+    expect(alturaDaFaixa(0.9)).toBe(50); // Pequeno: 50,4
+  });
+  it('nunca abaixo do alvo de toque: Pequeno com a fonte do sistema reduzida', () => {
+    expect(alturaDaFaixa(0.9 * 0.85)).toBe(44); // 42,8
   });
   it('cabe sempre as duas linhas do texto (altura de linha 21, arredondada como no `Texto`) e a borda', () => {
-    for (const escala of [1, 1.12, 1.15, 1.25, 1.3, 1.4, 1.5, 1.4 * 1.5]) {
+    for (const escala of [0.9 * 0.85, 0.9, 1, 1.12, 1.15, 1.25, 1.3, 1.4, 1.5, 1.4 * 1.5]) {
       expect(alturaDaFaixa(escala)).toBeGreaterThanOrEqual(2 * Math.round(21 * escala) + 2);
     }
     expect(ALTURA_BASE_DA_FAIXA).toBe(56);

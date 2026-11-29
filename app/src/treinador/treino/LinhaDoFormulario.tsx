@@ -86,8 +86,9 @@ export function CampoDaSerie({ rotulo, valor, aoMudar, inteiro, mascara, erro, a
   return (
     <View style={estilos.campoDaSerie}>
       <View style={{ width: escalar(larguraDoCampo, fatorTexto) }}>
-        {/* A altura acompanha o texto, como a largura: com letra grande o número mono não corta (46 no tamanho normal). */}
-        <CampoNumerico rotulo={rotulo} rotuloOculto erroSemTexto altura={escalar(ALTURA_DO_CONTROLE, fatorTexto)} mono centralizado
+        {/* A altura acompanha o texto, como a largura: com letra grande o número mono não corta (46 no tamanho normal). No
+            Pequeno não desce de 46: fica do tamanho dos seletores da fileira e acima do alvo de toque. */}
+        <CampoNumerico rotulo={rotulo} rotuloOculto erroSemTexto altura={Math.max(ALTURA_DO_CONTROLE, escalar(ALTURA_DO_CONTROLE, fatorTexto))} mono centralizado
           valor={valor} aoMudar={aoMudar} inteiro={inteiro} mascara={mascara} erro={erro} aoDigitar={aoDigitar} />
       </View>
       {unidade ? <Texto variante="suave" aria-hidden>{unidade}</Texto> : null}

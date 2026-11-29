@@ -1,4 +1,5 @@
 import type { ConquistaDoAluno } from '../api/comunidadeTipos';
+import { ALVO_TOQUE } from '../tema/tokens';
 
 /**
  * Arranjo do mural em tela larga (decisão 3 de `docs/planos/tela-larga-revisao-2.md`, 24/11), o mesmo no treinador e no
@@ -67,8 +68,9 @@ export const ALTURA_BASE_DA_FAIXA = 56;
 /**
  * Altura reservada da faixa para a escala do texto (a do sistema vezes o "Tamanho do texto" do app), igual em todos os
  * estados: 56 × escala cabe as duas linhas do texto (2 × 21 × escala, mais 2 px de borda) com folga em qualquer escala.
+ * Nunca abaixo do alvo de toque (44): o texto Pequeno (0,9) com a fonte do sistema reduzida daria menos.
  */
-export const alturaDaFaixa = (escala: number): number => Math.round(ALTURA_BASE_DA_FAIXA * escala);
+export const alturaDaFaixa = (escala: number): number => Math.max(ALVO_TOQUE, Math.round(ALTURA_BASE_DA_FAIXA * escala));
 
 /**
  * "Ver conquistas ›" (sempre visível) desce para a linha de baixo, dentro da mesma altura, quando a faixa é estreita para a
