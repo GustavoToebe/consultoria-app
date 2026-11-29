@@ -93,6 +93,9 @@ Verificações: `mvn verify` (toca em `api/`), `typecheck`, `lint`, `jest` e a s
 - [x] 7. Docs (`AGENTS.md`, integração, liberação) — `bb686531`; Ajuda não ganhou texto (a Ajuda não descreve o cadastro) e os PDFs dos guias foram regerados uma vez depois do merge
 - [ ] 8. Deploy e reabertura (`TREINOS_CADASTRO_ABERTO=true`), **só com ordem do Gustavo**, e só depois de decidir a brecha do convite de equipe e de ter o e-mail de verdade ligado (`TREINOS_EMAIL_HABILITADO` com provedor real) — commit/run: —
 
+## Bateria de 29/11/2026 (sobre o merge com `origin/main` em `834db812`, HEAD `7c4d94e3`)
+Uma verificação pesada por vez, e2e com build limpo (`CI=1`, porta 8531 e TEMP próprios, sem servidor órfão): `tsc` ✅; `lint` ✅ (0 erros, 10 avisos de variável não usada em testes); `jest` ✅ (578 suítes, 15.966 testes); `mvn verify` ✅ (4.035 testes, 0 falhas, 4 pulados, 36 min); e2e completa: 4.258 passaram, 424 pulados e **3 falharam**, todas intermitência de carga (`concluir-treino.spec.ts:111`, `cores-execucao.spec.ts:39`, `pontos-de-atencao.spec.ts:181`, esta com `page.goto net::ERR_ABORTED`); as três specs rodadas isoladas depois: 29/29 verdes. `TREINOS_CADASTRO_ABERTO` segue `false`; push no `main` fica para o Gustavo liberar.
+
 ## Fora do escopo
 - Opção 3, plano padrão no cadastro (a consultoria nascer com `direitos_locais`): ver as duas armadilhas em "Pendências soltas" do README.
 - Reenvio do mesmo e-mail com mensagem melhor para quem tem convite da Central: hoje a orientação aparece na confirmação.
