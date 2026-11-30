@@ -1330,3 +1330,13 @@ Como garantimos:
 - `app/src/tema/tokens.ts`: as cores e medidas, com o porquê de cada uma.
 - `docs/planos/clareza-do-treinador.md`: decisões e entregas da frente de clareza (reunião de 29/10).
 - `docs/planos/README.md`: índice das frentes e pendências.
+
+## Lote 30/11 (madrugada): largura, índice de seções, cor livre das tags, receita do treino
+
+- **Largura das telas de configuração (item 0):** Automática = sem teto que centraliza; as colunas crescem até preencher a área; teto só na Limitada (1800) e no texto corrido (~760 px). Cartões na mesma linha têm a mesma altura (a prop opcional `preencher` de `ui/Cartao`, `ui/Campo` e `ui/CampoQueCresce` faz o conteúdo crescer; sem a prop, a peça renderiza igual a antes). Cartões em colunas seguem a regra da "coluna mais baixa" (`ui/PilhasEquilibradas`, `dominio/pesosMedidos`). Prévias laterais não são mais `sticky` (as colunas esticam).
+- **`ui/EscolhaEmCartoes`:** opções em cartões de rádio (Prazo para assinar: "Não travar o acesso" / "Travar depois de um prazo" com dias de 1 a 60).
+- **`ui/IndiceDeSecoes` ("Nesta página"):** cartão com quadrados numerados, título de até 2 linhas, linha de meta, item ativo tonal com barra de 2 px, ponto âmbar de pendência e rodapé "Resumo" em Geist Mono; usado no editor de questionário. Mobilidade, Termos e Ajuda ainda não adotam (pendência).
+- **Cor das tags:** 10 atalhos + "Personalizada" (`treinador/tags/SeletorDeCorPersonalizada`: quadrado SV, barra de matiz, HEX com copiar); texto do chip preto ou branco por contraste ≥ 4,5:1 (`dominio/corDaTag`); borda de 1 px quando a cor tem menos de 3:1 contra o cartão; `MISTURA_DO_CHIP = 0.15` (fundo do chip = cor misturada 15% com a superfície; 0 = cor pura) a confirmar.
+- **Planilha completa:** `IndicadorDeEtapas`, `RodapeDoAssistente` (estado à esquerda, Cancelar e Continuar à direita, motivo do bloqueio ao lado) e `ColunasDoAssistente`; "O arquivo não fica guardado" aparece uma vez.
+- **Receita do treino em Mobilidade e Dieta:** cabeçalho único, três colunas sem margem lateral (índice ~240 | editor | resumo ~260), item do índice com número, título, meta, selo "Editando" e chevron; cartão do editor com borda de ação à esquerda; prévia "para o aluno" minimizável pela mesma preferência `previaNoEditor` (limiar 1360); resumo em cartões pequenos e barras. Dieta: alimento em linha expansível (uma aberta por vez, a primeira nasce aberta; o novo e o com erro abrem sozinhos); Complementos (Orientações, Observações, Suplementação, Outros) entram no índice depois das refeições com contagem e pendência. `LARGURA_DA_TABELA` dos complementos é 680.
+- **Regra de ouro:** nenhum arquivo da tela de montagem do treino foi alterado; só `BotaoDaPreviaDaSerie` e `lugarDaPrevia` são importados.
