@@ -1,6 +1,6 @@
 import { Slot, usePathname } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
-import { BarraDescanso, ehTelaDoExercicio } from '../../aluno/BarraDescanso';
+import { BarraDescanso, ehTelaDoExercicio, useDescansoCorrendo } from '../../aluno/BarraDescanso';
 import { SeloSincronizacao } from '../../aluno/SeloSincronizacao';
 import { CalendarDays, Dumbbell, House, Salad, UserRound, Users } from 'lucide-react-native';
 
@@ -107,9 +107,11 @@ function MenuAluno() {
   const pagamentoEmAberto=financeiro.habilitado&&pagamentoPendente(financeiro.dados?.abertas,hojeEmBrasilia()).length>0;
   const ponto=contratoPendente || pagamentoEmAberto || anamnesePendente || avisoDeCompromisso || (!!atualizacao && temAcaoAtualizacao({...atualizacao,...faseAtualizacao(hojeIso(),atualizacao.dataAtualizacao,atualizacao.atrasoAte,atualizacao.fase)}));
   // No celular a barra de baixo sai da frente ao rolar (R4, 29/11), menos na tela do exercício, que desenha a própria barra
-  // de baixo. O provedor fica sempre montado: cruzar os 768 px não remonta a tela.
+  // de baixo, e enquanto há descanso correndo (o cronômetro fica à vista com a barra). O provedor fica sempre montado:
+  // cruzar os 768 px não remonta a tela.
+  const descansoCorrendo = useDescansoCorrendo();
   return (
-    <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)}>
+    <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
       <Navegacao
         itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
         conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}

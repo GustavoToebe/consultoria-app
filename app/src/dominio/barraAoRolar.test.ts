@@ -1,4 +1,4 @@
-import { BARRA_VISIVEL, LIMIAR_DA_BARRA, proximaBarra, TOPO_DA_BARRA, type EstadoDaBarra } from './barraAoRolar';
+import { BARRA_VISIVEL, barraPodeEsconder, LIMIAR_DA_BARRA, proximaBarra, TOPO_DA_BARRA, type EstadoDaBarra } from './barraAoRolar';
 
 const MAXIMO = 2000;
 
@@ -61,5 +61,20 @@ describe('proximaBarra', () => {
   it('tela que não rola (ou quase) deixa a barra sempre visível', () => {
     expect(rolar([0, 20], 0).escondida).toBe(false);
     expect(proximaBarra({ anterior: 0, atual: 20, maximo: TOPO_DA_BARRA, estado: { escondida: true, acumulado: 20 } })).toEqual(BARRA_VISIVEL);
+  });
+});
+
+describe('barraPodeEsconder', () => {
+  const livre = { ativo: true, fixa: false, leitor: false, foco: false };
+  it('pode esconder quando vale e nada a segura', () => {
+    expect(barraPodeEsconder(livre)).toBe(true);
+  });
+  it('descanso correndo (fixa) mantém a barra à vista', () => {
+    expect(barraPodeEsconder({ ...livre, fixa: true })).toBe(false);
+  });
+  it('fora do celular ou da tela que rola, com leitor de tela ou com foco em campo, não esconde', () => {
+    expect(barraPodeEsconder({ ...livre, ativo: false })).toBe(false);
+    expect(barraPodeEsconder({ ...livre, leitor: true })).toBe(false);
+    expect(barraPodeEsconder({ ...livre, foco: true })).toBe(false);
   });
 });

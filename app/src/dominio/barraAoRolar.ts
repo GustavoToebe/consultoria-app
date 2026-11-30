@@ -17,6 +17,14 @@ export interface EstadoDaBarra {
 export const BARRA_VISIVEL: EstadoDaBarra = { escondida: false, acumulado: 0 };
 
 /**
+ * A barra só pode sair quando vale (`ativo`: celular, fora da tela do exercício), não há descanso correndo (`fixa`: o
+ * cronômetro fica à vista com a barra, decisão de 29/11), o leitor de tela está desligado e o foco não está num campo
+ * nem no teclado (`foco`).
+ */
+export const barraPodeEsconder = ({ ativo, fixa, leitor, foco }: { ativo: boolean; fixa: boolean; leitor: boolean; foco: boolean }): boolean =>
+  ativo && !fixa && !leitor && !foco;
+
+/**
  * Próximo estado da barra. `anterior` e `atual` são o deslocamento da rolagem; `maximo` é o quanto dá para rolar
  * (conteúdo − janela). O "elástico" das pontas (negativo ou além do máximo) não conta: o estado fica como está.
  */

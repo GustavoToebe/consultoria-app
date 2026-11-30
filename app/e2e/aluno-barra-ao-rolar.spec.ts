@@ -210,6 +210,28 @@ test('390: o elástico do fim não traz a barra de volta', async ({ page }) => {
   await barraEscondida(page);
 });
 
+test('390: com descanso correndo a barra fica; depois de pular, volta a sumir ao rolar', async ({ page }) => {
+  // Descanso de 5 min iniciado à mão no exercício (o relógio fixo de `fixarHoje` não o deixa terminar); a Dieta abre pelo
+  // menu, sem recarregar, para o descanso (só em memória) continuar.
+  await abrir(page, '/aluno/sessao/sa/sae1?data=2026-10-19');
+  await page.getByRole('button', { name: 'Descanso: iniciar descanso' }).click();
+  await page.getByRole('button', { name: '5 min', exact: true }).click();
+  await menu(page).getByRole('link', { name: /^Dieta/ }).click();
+  await expect(page).toHaveURL(/\/aluno\/dieta$/);
+  const cronometro = page.getByRole('timer', { name: 'Descanso' });
+  await expect(cronometro).toBeVisible();
+  await barraVisivel(page);
+
+  await rolar(page, 400);
+  await barraVisivel(page);
+  await expect(cronometro).toBeInViewport();
+
+  await page.getByRole('button', { name: 'Pular descanso' }).click();
+  await expect(cronometro).toHaveCount(0);
+  await rolar(page, 300);
+  await barraEscondida(page);
+});
+
 test('capturas das 5 abas a 390 (topo, meio e fim; barra visível e escondida)', async ({ page }) => {
   test.skip(!BASE, 'Só com E2E_CAPTURAS');
   test.setTimeout(180_000);

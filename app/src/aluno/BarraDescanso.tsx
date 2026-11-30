@@ -14,6 +14,24 @@ import { Texto } from '../ui/Texto';
 export const ehTelaDoExercicio = (caminho: string) => /^\/aluno\/sessao\/[^/]+\/[^/]+$/.test(caminho) && !caminho.endsWith('/concluido');
 
 /**
+ * Há descanso correndo agora. O layout do aluno usa para a barra de baixo não se esconder ao rolar enquanto o cronômetro
+ * está na tela; o fim do descanso muda o valor por um tempo certo, sem relógio de 250 ms.
+ */
+export function useDescansoCorrendo(): boolean {
+  const { descanso } = useAluno();
+  const [agora, atualizar] = useState(() => Date.now());
+  useEffect(() => {
+    if (!descanso) return undefined;
+    const falta = descanso.terminaEm - Date.now();
+    atualizar(Date.now());
+    if (falta <= 0) return undefined;
+    const fim = setTimeout(() => atualizar(Date.now()), falta + 50);
+    return () => clearTimeout(fim);
+  }, [descanso]);
+  return relogioDoDescanso(descanso, agora).fase === 'CONTANDO';
+}
+
+/**
  * Barra fixa de baixo (fora da rolagem, acima do menu): enquanto o descanso conta, pintada de azul (`informacao`, padrão
  * `ui/superficiePintada`) com o tempo grande, a barra de progresso, "−15 s", "+15 s" e "Pular descanso"; parado ou
  * terminado, `proximo` (na tela do exercício, "Próximo: <exercício> ›"; nas outras telas, nada). A vibração do fim é do

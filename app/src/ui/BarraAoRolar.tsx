@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
+import { barraPodeEsconder } from '../dominio/barraAoRolar';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
 /**
@@ -46,8 +47,11 @@ function focoSegura(): boolean {
   return Keyboard.isVisible() || TextInput.State.currentlyFocusedInput() != null;
 }
 
-/** `ativo`: só no celular e fora da tela do exercício (que desenha a própria barra de baixo). */
-export function ProvedorDaBarraAoRolar({ ativo, children }: { ativo: boolean; children: ReactNode }) {
+/**
+ * `ativo`: só no celular e fora da tela do exercício (que desenha a própria barra de baixo). `fixa`: há descanso correndo, e a
+ * barra fica à vista com o cronômetro (se estava escondida, volta).
+ */
+export function ProvedorDaBarraAoRolar({ ativo, fixa = false, children }: { ativo: boolean; fixa?: boolean; children: ReactNode }) {
   const reduzido = useMovimentoReduzido();
   const caminho = usePathname();
   const progresso = useSharedValue(0);
@@ -57,9 +61,9 @@ export function ProvedorDaBarraAoRolar({ ativo, children }: { ativo: boolean; ch
   // Leitor de tela ligado (nativo): a barra nunca sai; quem anda item a item rola a tela sem querer e perderia o menu.
   const [leitor, setLeitor] = useState(false);
   // Volta sozinha ao trocar de rota, de dona (a tela saiu) e ao deixar de valer (exercício, menu lateral).
-  const [visto, setVisto] = useState({ caminho, dona, ativo });
-  if (visto.caminho !== caminho || visto.dona !== dona || visto.ativo !== ativo) {
-    setVisto({ caminho, dona, ativo });
+  const [visto, setVisto] = useState({ caminho, dona, ativo, fixa });
+  if (visto.caminho !== caminho || visto.dona !== dona || visto.ativo !== ativo || visto.fixa !== fixa) {
+    setVisto({ caminho, dona, ativo, fixa });
     setEscondida(false);
   }
   useEffect(() => {
@@ -83,9 +87,9 @@ export function ProvedorDaBarraAoRolar({ ativo, children }: { ativo: boolean; ch
   }, []);
   if (leitor && escondida) setEscondida(false);
   const publicar = useCallback((esconder: boolean) => {
-    if (esconder && (!ativo || leitor || focoSegura())) return;
+    if (esconder && !barraPodeEsconder({ ativo, fixa, leitor, foco: focoSegura() })) return;
     setEscondida(esconder);
-  }, [ativo, leitor]);
+  }, [ativo, fixa, leitor]);
   const registrar = useCallback((chave: object) => {
     setDona((d) => d ?? chave);
     return () => setDona((d) => (d === chave ? null : d));
