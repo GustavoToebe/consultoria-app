@@ -1,6 +1,6 @@
 # Lote de correções de 30/11 (antes das 10h)
 
-Situação: Publicado em 28/11 (aguardando a CI) · Onde: `main` (uma branch de trabalho, um push no fim) · Atualizado: 28/11/2026
+Situação: Publicado (merge `260b3cc3`, run 46196356072, CI verde) · Onde: `main` · Atualizado: 30/11/2026
 
 ## Objetivo
 Fechar, antes das 10h de 30/11, o bug de perda de dados do PUT da marca e as sobras do relatório de 28/11 que o Gustavo mandou entrar agora (Evolução em colunas equilibradas, Ajuda em Limitada, índice da mobilidade, corrida do e2e do treino do aluno), mais o limite do plano e o teste real da IA. Origem: pedido do Gustavo em 28/11 (revisão do relatório e respostas A a G).
@@ -36,7 +36,7 @@ Onda 1 (exploração, somente leitura) feita. Onda 2 (execução em paralelo, ar
 - Ligar `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO` e `TREINOS_CADASTRO_ABERTO` (o Gustavo decide e liga).
 
 ## O que ficou para trás
-- `responsavelId` ausente ainda limpa o responsável padrão no `PUT /inscricoes/configuracao` e no `PUT /questionarios/{id}/link` (decidir; o `texto` já mantém).
+- ~~`responsavelId` ausente ainda limpa o responsável padrão~~ · resolvido em 30/11 ([revisao-30-11-correcoes.md](revisao-30-11-correcoes.md)): ausente mantém, `null` limpa, UUID troca; o app sempre manda o campo.
 - Aviso de privacidade §5 corrigido sem subir `Termos.VERSAO` (decisão do Gustavo; sobe com o advogado).
 - Teste real da IA nunca rodou com a chave (a rodar pelo Gustavo); na importação com limite estourado o novo não dá 409, fica de fora com motivo (200).
 - `filtros-laterais-fase-b.spec.ts` intermitente sob carga (passa isolado).
