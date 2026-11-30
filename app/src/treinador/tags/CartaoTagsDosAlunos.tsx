@@ -29,6 +29,9 @@ import { ID_DO_PAINEL_DA_TAG, idDasAcoesDaTag, LinhaDaTag } from './LinhaDaTag';
 import { CorpoDaNovaTag, CorpoDaTag, type ErroDoCampoDaTag } from './PainelDaTag';
 import { AVISO_DE_SAUDE_DAS_TAGS } from './textosDasTags';
 
+/** Largura máxima de uma linha da lista: o chip mais longo (320), a contagem e o ⋯ com folga. */
+const LARGURA_DA_LINHA_DA_TAG = 640;
+
 /** Uma gravação por vez na tela inteira: criar, renomear, trocar a cor e excluir nunca se cruzam (a lista é uma só). */
 type Envio = null | { tipo: 'criar' | 'renomear' | 'cor' | 'excluir'; id?: string };
 /** O que o painel mostra: o formulário de criar ou a tag escolhida (só o id; a tag sai da lista, com a `versao` em dia). */
@@ -333,6 +336,7 @@ const estilos = StyleSheet.create({
   painel: { flexShrink: 0 },
   cartaoEsticado: { flexGrow: 1 },
   busca: { maxWidth: 360 },
-  linhas: { gap: espaco(0.5) },
+  // Teto da linha (30/11): no monitor largo a contagem e o ⋯ ficam perto da pílula, não a 1400 px dela.
+  linhas: { gap: espaco(0.5), maxWidth: LARGURA_DA_LINHA_DA_TAG },
   corpoDaFolha: { gap: espaco(2) },
 });

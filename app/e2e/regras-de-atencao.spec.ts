@@ -235,7 +235,7 @@ for (const largura of [390, 1280]) {
 
 // ---------------------------------------------------------------- capturas nos dois temas
 
-for (const largura of [390, 1920]) for (const tema of ['CLARO', 'ESCURO'] as const) {
+for (const largura of [390, 1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ESCURO'] as const) {
   test(`capturas ${largura} px ${tema.toLowerCase()}`, async ({ page }) => {
     await abrir(page, {
       largura, tema,
@@ -245,6 +245,56 @@ for (const largura of [390, 1920]) for (const tema of ['CLARO', 'ESCURO'] as con
     await page.getByRole('button', { name: 'Adicionar outra pergunta: Nota até um número' }).click();
     await semRolagemHorizontal(page);
     await capturar(page, `regras-${largura}-${tema.toLowerCase()}`);
+  });
+}
+
+// ---------------------------------------------------------------- tela larga: tipografia e contraste (correção de 30/11)
+
+/** Tamanho da fonte e base da linha do texto escrito (a caixa do texto, não a do contêiner). */
+const medidaDoTexto = (page: Page, texto: string) => page.evaluate((t) => {
+  const no = [...document.querySelectorAll('div,span,a')].find((d) => d.textContent === t && d.children.length === 0);
+  if (!no) return null;
+  const faixa = document.createRange();
+  faixa.selectNodeContents(no);
+  const r = faixa.getBoundingClientRect();
+  return { fonte: parseFloat(getComputedStyle(no).fontSize), base: r.bottom, x: r.x, direita: r.right };
+}, texto);
+
+/** Contraste WCAG entre a borda do trilho indisponível e o fundo do primeiro ancestral pintado. */
+const contrasteDoTrilho = (page: Page) => page.getByTestId('trilho-indisponivel').evaluate((el) => {
+  const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  const lum = (c: string) => {
+    const [r, g, b] = rgb(c).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let fundo = 'rgb(255, 255, 255)';
+  for (let no = el.parentElement; no; no = no.parentElement) {
+    const c = getComputedStyle(no).backgroundColor;
+    if (c && c !== 'transparent' && !/rgba\(.*, 0\)$/.test(c)) { fundo = c; break; }
+  }
+  const [a, b] = [lum(getComputedStyle(el).borderTopColor), lum(fundo)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+});
+
+for (const [largura, tema] of [[1920, 'ESCURO'], [2560, 'CLARO']] as const) {
+  test(`${largura} px ${tema.toLowerCase()}: motivo e "Ver questionários" no mesmo tamanho e linha de base; interruptor indisponível visível; "Como funciona" legível`, async ({ page }) => {
+    await abrir(page, { largura, tema });
+    await expect(page.getByText('1 de 6 ligada')).toBeVisible();
+    const motivo = (await medidaDoTexto(page, 'Precisa de uma pergunta de itens do plano'))!;
+    const link = (await medidaDoTexto(page, 'Ver questionários'))!;
+    expect(motivo.fonte).toBe(link.fonte);
+    // Na mesma linha, a mesma linha de base; sem lugar ao lado (cartão de ~420 em 1920), o link desce alinhado à esquerda.
+    if (link.x > motivo.direita) expect(Math.abs(motivo.base - link.base)).toBeLessThanOrEqual(2);
+    else {
+      expect(Math.abs(link.x - motivo.x)).toBeLessThanOrEqual(1);
+      expect(link.base).toBeGreaterThan(motivo.base);
+    }
+    // O desenho do interruptor que não liga: contorno ≥ 3:1 sobre o cartão (WCAG 1.4.11), também no escuro.
+    await expect(page.getByRole('switch', { name: 'Item marcado' })).toBeDisabled();
+    expect(await contrasteDoTrilho(page)).toBeGreaterThanOrEqual(3);
+    // "Como funciona" no corpo do texto (antes, 13 px).
+    const item = (await medidaDoTexto(page, 'A regra vale nos próximos envios; atualizações já enviadas não mudam.'))!;
+    expect(item.fonte).toBeGreaterThanOrEqual(14);
   });
 }
 

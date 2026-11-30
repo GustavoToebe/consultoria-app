@@ -6,7 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import type { ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
 import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arranjoPrincipalComApoio';
 import { corDaRefeicao } from '../dominio/corDaSerie';
-import { algumItemComFibra, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
+import { algumItemComFibra, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
@@ -303,6 +303,8 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
             <View style={estilos.nomeDoItem}>
               <Texto numerico style={estilos.forte}>{i.nome}</Texto>
               <ValoresDaDieta totais={valores([i])} inicio />
+              {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
+              {normalizarObservacaoDoItem(i.observacao) ? <Texto variante="pequeno" testID="observacao-do-alimento">{normalizarObservacaoDoItem(i.observacao)}</Texto> : null}
             </View>
             <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={cor.cor} fundo={cor.fundo}
               rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />

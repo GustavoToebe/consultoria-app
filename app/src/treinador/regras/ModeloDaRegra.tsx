@@ -15,7 +15,6 @@ import { contornoDoCampoPintado } from './cartaoDaRegra';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
-import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinkTexto } from '../../ui/LinkTexto';
@@ -106,9 +105,11 @@ export function ModeloDaRegra({ modelo, regras, ligado, aberto, perguntas, teto,
       controle={indisponivel
         ? <InterruptorIndisponivel rotulo={modelo.titulo} motivo={modelo.semPergunta ?? undefined} />
         : <Switch checked={ligado} onCheckedChange={acoes.alternar} accessibilityLabel={modelo.titulo} />}>
+      {/* O que falta e o atalho na mesma linha de base e no mesmo tamanho do link (15), o motivo em texto suave (30/11: o
+          selo de 12 ao lado do link de 15 ficava desalinhado). */}
       {semPergunta && modelo.semPergunta ? (
         <View style={estilos.motivo}>
-          <Selo texto={modelo.semPergunta} />
+          <Texto cor="suave">{modelo.semPergunta}</Texto>
           {podeVerQuestionarios ? <LinkTexto href="/treinador/planejamento?aba=atualizacao" texto={TEXTOS_DAS_REGRAS.verQuestionarios} /> : null}
         </View>
       ) : null}
@@ -130,18 +131,18 @@ export function ModeloDaRegra({ modelo, regras, ligado, aberto, perguntas, teto,
 }
 
 /**
- * O interruptor que não dá para ligar (falta pergunta do tipo): o desenho do `Switch` no cinza do desabilitado
- * (`ui/desabilitado`), para não parecer livre; o `Switch` desabilitado tem as cores do desligado normal.
+ * O interruptor que não dá para ligar (falta pergunta do tipo): trilho vazado, só o contorno e o botão em `bordaCampo`
+ * (≥ 3:1 sobre as superfícies, `tokens.test`), para continuar visível no escuro (30/11: no cinza do desabilitado,
+ * `superficie3` com borda `borda`, quase sumia) e não parecer o desligado livre, que tem o trilho cheio.
  * shortcut: cópia local do desenho do `components/ui/switch`; troque pelo `Switch` quando ele tiver o visual de desabilitado.
  */
 function InterruptorIndisponivel({ rotulo, motivo }: { rotulo: string; motivo?: string }) {
   const { cores } = useTema();
-  const cinza = coresDoDesabilitado(cores);
   return (
     <View role="switch" aria-checked={false} aria-disabled accessibilityState={{ checked: false, disabled: true }}
       accessibilityLabel={rotulo} accessibilityHint={motivo} style={estilos.alvo}>
-      <View style={[estilos.trilho, { backgroundColor: cinza.fundo, borderColor: cinza.borda }]}>
-        <View style={[estilos.botao, { backgroundColor: cinza.borda }]} />
+      <View testID="trilho-indisponivel" style={[estilos.trilho, { backgroundColor: 'transparent', borderColor: cores.bordaCampo }]}>
+        <View style={[estilos.botao, { backgroundColor: cores.bordaCampo }]} />
       </View>
     </View>
   );
@@ -254,7 +255,7 @@ const estilos = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   // O título alinha ao meio do alvo de 44 px do interruptor.
   titulo: { flex: 1, minWidth: 0, gap: 2, paddingTop: espaco(1.25) },
-  motivo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
+  motivo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5) },
   campos: { gap: espaco(2), alignItems: 'stretch' },
   adicionar: { alignItems: 'flex-start' },
   regra: { gap: espaco(1.5) },

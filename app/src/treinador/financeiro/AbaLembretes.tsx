@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Lembretes } from '../../api/financeiroTipos';
 import { buscarLembretes, salvarLembretes } from '../../api/rotas';
-import { Switch } from '../../components/ui/switch';
 import { arranjoDosLembretes, LARGURA_DA_CONFIGURACAO } from '../../dominio/colunasDosLembretes';
 import { DIAS_ANTES_MAXIMO, DIAS_DEPOIS_MAXIMO, statusDosLembretes, textoDaLinhaDoTempo } from '../../dominio/lembretesDeCobranca';
 import { alternarPonto, diasLembrados, pontosClicaveis, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -32,13 +31,14 @@ const MOTIVO_DESLIGADOS = 'Ligue os lembretes para escolher quando mandar.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o financeiro.';
 
 /**
- * Lembretes de cobrança por e-mail (28/11, pedido do Gustavo): a configuração (interruptor no cabeçalho, linha do tempo
+ * Lembretes de cobrança por e-mail (28/11, pedido do Gustavo): a configuração (interruptor na primeira linha, linha do tempo
  * clicável, "Dias antes"/"Dias depois" digite ou escolha e "No dia do vencimento") e, ao lado, a prévia do e-mail real e
  * "Quem recebe e por onde" ("Próximos envios" só depois de 01/12, decisão do Gustavo: até lá o cartão não aparece). Arranjo
  * em `dominio/colunasDosLembretes` (28/11, revisto em 30/11): da faixa `larga` em diante, coluna 1 de 480 só com a
  * configuração e coluna 2 com a prévia (escolha e um e-mail; com área ≥ 1880, os três e-mails lado a lado) e "Quem recebe"
  * embaixo dela. Sem teto próprio: a coluna 2 vai até a borda da área (teto só o de Limitada, 1800, que vem da `Tela`) e as
- * duas colunas têm a mesma altura, com a prévia crescendo para fechar a base; abaixo, empilhadas. Salvar pelo rodapé
+ * duas colunas têm a mesma altura (os cartões esticam, o conteúdo fica no topo; nada cresce dentro deles); abaixo,
+ * empilhadas na largura da área. Salvar pelo rodapé
  * fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. 0 dias = não manda (0 a 15
  * antes, 0 a 30 depois, como a API). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é enviado por esta tela.
  */
@@ -116,23 +116,21 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   };
 
   const selo = !dados.emailDisponivel ? <Selo texto="E-mail do app desligado" tipo="atencao" /> : null;
-  const principal = podeAlterar ? (
-    <View style={estilos.principal}>
-      {selo}
-      {/* O texto ao lado também alterna (como o `ui/Interruptor`); o nome do interruptor é o mesmo texto. */}
-      <Pressable accessible={false} tabIndex={-1} onPress={() => setLigado(!ligado)}>
-        <Texto variante="rotulo" cor={cores.texto}>{ROTULO_PRINCIPAL}</Texto>
-      </Pressable>
-      <Switch checked={ligado} onCheckedChange={setLigado} accessibilityLabel={ROTULO_PRINCIPAL} />
-    </View>
-  ) : selo;
 
   const erroGeral = erro && Object.keys(doServidor).length === 0 ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null;
   const arranjo = arranjoDosLembretes(area.faixa, area.largura);
   const emColunas = arranjo !== 'empilhado';
 
   const configuracao = (
-    <Cartao style={emColunas ? estilos.crescer : null} preencher={emColunas} titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={principal}>
+    // O cartão estica até a base da coluna (mesma altura), mas o conteúdo fica no topo: nada dentro dele cresce.
+    <Cartao style={emColunas ? estilos.crescer : null} titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={selo ?? undefined}>
+      {/* 30/11: o interruptor saiu do cabeçalho (ficava colado ao rótulo, com a linha vazia) para a linha de opção, à direita
+          como o "No dia do vencimento"; o título também alterna e o nome do interruptor é o mesmo texto. */}
+      {podeAlterar ? (
+        <GrupoDeOpcoes>
+          <LinhaDeOpcao titulo={ROTULO_PRINCIPAL} interruptor={{ valor: ligado, aoMudar: setLigado }} />
+        </GrupoDeOpcoes>
+      ) : null}
       <View style={estilos.secao}>
         <View ref={inicio} tabIndex={-1} style={estilos.tituloDaSecao}>
           <Texto variante="secao" nivel={3}>Quando lembrar</Texto>
@@ -191,11 +189,11 @@ const estilos = StyleSheet.create({
   lado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   crescer: { flexGrow: 1 },
   bloco: { gap: espaco(2) },
-  empilhado: { width: '100%', maxWidth: LARGURA_FORMULARIO },
+  // Empilhado, na largura da área (30/11): o teto de 640 deixava ~440 px vazios à direita em 1366.
+  empilhado: { width: '100%' },
   esquerda: { width: LARGURA_DA_CONFIGURACAO, flexShrink: 0 },
   // Sem teto (30/11): a coluna 2 é o que sobra da área.
   direita: { flex: 1, minWidth: 0 },
-  principal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },
   secao: { gap: espaco(2) },
   tituloDaSecao: { gap: 2 },
   campos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },

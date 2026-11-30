@@ -1,4 +1,23 @@
-import { secaoEmEdicao } from './colunasDaMobilidade';
+import { LARGURA_PARA_A_PREVIA_AO_LADO_NA_MOBILIDADE as AO_LADO, LARGURA_UTIL_DOS_ITENS, lugarDaPreviaDoItem, secaoEmEdicao } from './colunasDaMobilidade';
+
+describe('lugarDaPreviaDoItem', () => {
+  test('ao lado sempre que cabe, nas duas preferências que mostram; Sempre minimizada nunca mostra', () => {
+    for (const largura of [AO_LADO, 950, LARGURA_UTIL_DOS_ITENS]) {
+      expect(lugarDaPreviaDoItem('AUTOMATICA', largura)).toBe('lado');
+      expect(lugarDaPreviaDoItem('SEMPRE_ABERTA', largura)).toBe('lado');
+      expect(lugarDaPreviaDoItem('SEMPRE_MINIMIZADA', largura)).toBe('minimizada');
+    }
+  });
+  test('sem lugar ao lado (ou sem medida): a Automática minimiza e a Sempre aberta vai embaixo', () => {
+    for (const largura of [null, 390, AO_LADO - 1]) {
+      expect(lugarDaPreviaDoItem('AUTOMATICA', largura)).toBe('minimizada');
+      expect(lugarDaPreviaDoItem('SEMPRE_ABERTA', largura)).toBe('embaixo');
+    }
+  });
+  test('a régua cabe dentro da largura útil da lista (senão a prévia nunca iria ao lado)', () => {
+    expect(AO_LADO).toBeLessThan(LARGURA_UTIL_DOS_ITENS);
+  });
+});
 
 describe('secaoEmEdicao', () => {
   const secoes = [{ uid: 'a' }, { uid: 'b' }];

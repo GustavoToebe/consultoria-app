@@ -145,8 +145,8 @@ export function documentoDeExemploDeTreino(marca: Marca, emitidoEm: Date, logoDa
 }
 
 /** `fibra` nula = sem fibra informada (o ovo e o frango): o total do dia sai "(parcial)", como na tela. */
-const item = (uid: string, nome: string, quantidade: number, unidade: 'g' | 'ml' | 'un', kcal: number, proteina: number, carboidrato: number, gordura: number, fibra: number | null = null) => ({
-  uid, alimentoId: null, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, manual: true,
+const item = (uid: string, nome: string, quantidade: number, unidade: 'g' | 'ml' | 'un', kcal: number, proteina: number, carboidrato: number, gordura: number, fibra: number | null = null, observacao: string | null = null) => ({
+  uid, alimentoId: null, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, fibra, manual: true, observacao,
 });
 
 /** Quatro refeições (uma com opções A e B e outra com modo de preparo), orientações, suplementos com cupom e três pesos. */
@@ -163,7 +163,7 @@ function conteudoDeDieta(): ConteudoDieta {
         horario: '07:30',
         observacao: 'Observação da refeição: escolha uma das opções.',
         opcoes: [
-          { uid: 'cafe-a', rotulo: 'A', itens: [item('i1', 'Pão integral', 50, 'g', 125, 5, 22, 2, 3.4), item('i2', 'Ovo cozido', 2, 'un', 140, 12, 1, 10)] },
+          { uid: 'cafe-a', rotulo: 'A', itens: [item('i1', 'Pão integral', 50, 'g', 125, 5, 22, 2, 3.4), item('i2', 'Ovo cozido', 2, 'un', 140, 12, 1, 10, null, 'Observação de exemplo: cozido no ponto firme.')] },
           { uid: 'cafe-b', rotulo: 'B', itens: [item('i3', 'Iogurte natural', 170, 'g', 105, 6, 8, 5, 0), item('i4', 'Aveia em flocos', 30, 'g', 115, 4, 20, 2, 2.9)] },
         ],
       },
@@ -172,7 +172,7 @@ function conteudoDeDieta(): ConteudoDieta {
         nome: 'Almoço',
         horario: '12:30',
         modoDePreparo: 'Cozinhe o arroz em fogo baixo.\nGrelhe o frango com temperos naturais.',
-        opcoes: [{ uid: 'almoco-a', rotulo: 'A', itens: [item('i5', 'Arroz cozido', 120, 'g', 155, 3, 34, 0, 1.9), item('i6', 'Frango grelhado', 150, 'g', 240, 45, 0, 5), item('i7', 'Salada de folhas', 80, 'g', 15, 1, 3, 0, 1.6)] }],
+        opcoes: [{ uid: 'almoco-a', rotulo: 'A', itens: [item('i5', 'Arroz cozido', 120, 'g', 155, 3, 34, 0, 1.9), item('i6', 'Frango grelhado', 150, 'g', 240, 45, 0, 5, null, 'Observação de exemplo: peso depois de grelhado.'), item('i7', 'Salada de folhas', 80, 'g', 15, 1, 3, 0, 1.6)] }],
       },
       {
         uid: 'ref-lanche',
@@ -218,7 +218,7 @@ export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDat
   });
 }
 
-const itemMob = (uid: string, nome: string, prescricao: string, videoUrl = '') => ({ uid, nome, prescricao, videoUrl, observacao: '' });
+const itemMob = (uid: string, nome: string, prescricao: string, videoUrl = '', observacao = '') => ({ uid, nome, prescricao, videoUrl, observacao });
 
 /** Mobilidade de exemplo pelo gerador real: três seções curtas, com um link de vídeo. Sem orientações longas nem dado real. */
 export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null): Documento {
@@ -236,7 +236,7 @@ export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, lo
           titulo: 'Aquecimento',
           itens: [
             itemMob('mob-a1', 'Gato-camelo', '2 séries de 30 segundos', VIDEO),
-            itemMob('mob-a2', 'Rotação de tronco', '2 séries de 10 repetições por lado', ''),
+            itemMob('mob-a2', 'Rotação de tronco', '2 séries de 10 repetições por lado', '', 'Observação de exemplo: gire devagar, sem forçar.'),
             itemMob('mob-a3', 'Agachamento profundo com apoio', '2 séries de 30 segundos', ''),
           ],
         },

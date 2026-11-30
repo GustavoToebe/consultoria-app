@@ -6,7 +6,7 @@ import { AVISO_DO_LINK_PROPRIO } from '../src/dominio/recebimento';
 import { erroApi, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import {
-  CHAVE_PIX_FALSA, estadoFinanceiro, FORMAS_COM_PIX, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
+  CHAVE_PIX_FALSA, CHAVE_PIX_FALSA_MASCARADA, estadoFinanceiro, FORMAS_COM_PIX, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
   type EstadoFinanceiro,
 } from './financeiro-falso';
 
@@ -160,6 +160,92 @@ test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o 
   await expect(page.getByRole('tab', { name: 'Planos', selected: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Correções de 30/11 (revisão das capturas de 1366 a 3440): a moldura da prévia tem a altura do conteúdo, as notas ficam logo
+// embaixo dela, os campos e o aviso da InfinitePay param na largura de formulário (640), a chave Pix gravada tem respiro, e nos
+// Lembretes os cartões empilhados enchem a área e o interruptor principal fica na coluna dos interruptores. Os cartões das
+// colunas continuam com a mesma altura (a sobra fica no fim do cartão, fora de molduras e campos). Capturas com o nome
+// `<tela>-<largura>-<tema>` em `E2E_CAPTURAS`.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const LARGURAS_DA_REVISAO = [[1366, 768], [1920, 1080], [2560, 1440], [3440, 1440]] as const;
+
+const cartaoCom = (page: Page, titulo: string) =>
+  page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
+
+/** A moldura do aparelho termina no fim do conteúdo dela e as notas vêm logo embaixo. */
+async function molduraSemVazio(page: Page) {
+  const moldura = await caixa(page.getByRole('img', { name: /^Prévia / }));
+  const tela = await caixa(page.getByTestId('tela-da-previa'));
+  // A borda (2) e nada mais entre o fim do conteúdo e o fim da moldura.
+  expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
+  const nota = await caixa(page.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
+  // As notas (até três linhas curtas) logo embaixo; antes ficavam presas no fim do cartão, 300 px ou mais abaixo.
+  expect(nota.y - (moldura.y + moldura.height)).toBeLessThan(150);
+}
+
+for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as const) for (const [largura, altura] of LARGURAS_DA_REVISAO) {
+  test(`revisão de 30/11, ${nomeDoTema} ${largura} px: lembretes e recebimento sem vazio em moldura nem campo esticado`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+    const estado = estadoFinanceiro({
+      lembretes: { ...LEMBRETES_PADRAO, ligado: true, versao: 0 },
+      formas: structuredClone(FORMAS_COM_PIX), chavePixGuardada: CHAVE_PIX_FALSA, recebimento: { ...RECEBIMENTO_CONFIGURADO },
+    });
+    const { errosDaPagina } = await abrir(page, 'lembretes', estado);
+    await expect(principal(page)).toBeChecked();
+
+    // Lembretes: o interruptor principal na mesma borda direita do "No dia do vencimento" (não mais colado ao rótulo).
+    await expect.poll(async () => {
+      const a = await caixa(principal(page));
+      const b = await caixa(page.getByRole('switch', { name: 'No dia do vencimento' }));
+      return Math.abs(a.x + a.width - (b.x + b.width));
+    }).toBeLessThan(2);
+    const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
+    const config = await caixa(cartaoCom(page, 'Lembretes de cobrança'));
+    if (largura < 1920) {
+      // Empilhado: os cartões na largura da área (antes, 640 com ~440 px vazios à direita).
+      expect(Math.abs(config.width - linha.width)).toBeLessThan(2);
+      expect(Math.abs((await caixa(cartaoCom(page, 'Prévia do e-mail'))).width - linha.width)).toBeLessThan(2);
+    } else {
+      // Colunas: a mesma altura de antes (os cartões esticam; o conteúdo fica no topo).
+      const quem = await caixa(cartaoCom(page, 'Quem recebe e por onde'));
+      expect(Math.abs(config.y + config.height - (quem.y + quem.height))).toBeLessThan(2);
+    }
+    await semRolagemHorizontal(page);
+    await capturar(page, `lembretes-${largura}-${nomeDoTema}`);
+
+    await page.getByRole('tab', { name: 'Recebimento' }).click();
+    await expect(page.getByRole('switch', { name: 'Pix copia e cola' })).toBeChecked();
+    await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
+    await molduraSemVazio(page);
+
+    // Os campos e o aviso da InfinitePay param na largura de formulário (em 3440 esticavam ~1600 px).
+    const tag = await caixa(page.getByLabel('InfiniteTag'));
+    expect(tag.width).toBeLessThanOrEqual(640);
+    expect((await caixa(page.getByText(/^Confira se a API Key/))).width).toBeLessThanOrEqual(640);
+
+    // A chave Pix gravada: valor e "Trocar a chave" num grupo (≥ 8), e o dobro até "Nome do recebedor" (antes, colados).
+    const valor = await caixa(page.getByText(CHAVE_PIX_FALSA_MASCARADA, { exact: true }));
+    const trocar = await caixa(page.getByRole('button', { name: 'Trocar a chave', exact: true }));
+    const nome = await caixa(page.getByText('Nome do recebedor', { exact: true }));
+    expect(trocar.y - (valor.y + valor.height)).toBeGreaterThanOrEqual(7);
+    expect(nome.y - (trocar.y + trocar.height)).toBeGreaterThanOrEqual(15);
+
+    await semRolagemHorizontal(page);
+    await capturar(page, `recebimento-${largura}-${nomeDoTema}`);
+
+    // O celular (iPhone, chave da loja desligada): a moldura também tem a altura do conteúdo.
+    if (largura === 1920) {
+      await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'iPhone', exact: true }).click();
+      await expect(page.getByRole('img', { name: /^Prévia no iPhone:/ })).toBeVisible();
+      await molduraSemVazio(page);
+      await capturar(page, `recebimento-${largura}-${nomeDoTema}-iphone`);
+    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Capturas: 1920, 1280 e 390 px, escuro e claro. Lembretes ligados, desligados e com alteração pendente; Recebimento com o

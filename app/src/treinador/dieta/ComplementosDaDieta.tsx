@@ -27,7 +27,7 @@ import { CampoDaTabela } from './CampoDaTabela';
 import { COLUNA_DA_DOSE, COLUNA_DE_DETALHE, COLUNA_DO_HORARIO, LARGURA_DA_TABELA } from './colunasDosComplementos';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
 import { OrientacoesDaDieta } from './OrientacoesDaDieta';
-import { ComPrevia, PreviaDasObservacoes, PreviaDosSuplementos } from './PreviaDosComplementos';
+import { type BotoesDaPrevia, ComPrevia, PreviaDasObservacoes, PreviaDosSuplementos, useBotoesDaPrevia } from './PreviaDosComplementos';
 import { SuplementacaoDaDieta } from './SuplementacaoDaDieta';
 
 type Ergogenico = NonNullable<ConteudoDieta['ergogenicos']>[number];
@@ -107,15 +107,18 @@ export function ComplementosDaDieta(props: Props) {
  * aba, com "Como o aluno vê" ao lado, embaixo ou minimizada pela preferência `previaNoEditor` e pela largura medida deste
  * cartão (`dominio/lugarDaPrevia`, a régua do editor de séries: na Automática, ao lado só a partir de 1360).
  */
-export function ComplementoNoEditor(props: Omit<Props, 'irPara'> & { aba: AbaDosComplementos }) {
-  const { aba, aviso } = props;
+export function ComplementoNoEditor(props: Omit<Props, 'irPara'> & { aba: AbaDosComplementos; preencher?: boolean }) {
+  const { aba, aviso, preencher } = props;
   const { preferencias, escolherPreferencia } = useTema();
   const [largura, setLargura] = useState<number | null>(ultimaLargura);
   const lugar = lugarDaPrevia(preferencias?.previaNoEditor ?? 'AUTOMATICA', largura);
   const doEditor = largura === null ? 0 : lugar === 'lado' ? largura - PREVIA_AO_LADO : largura;
-  const previa = { lugar, aoAlternar: (abrir: boolean) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) }) };
+  const aoAlternar = (abrir: boolean) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) });
+  const botoes = useBotoesDaPrevia(aoAlternar);
+  const previa = { lugar, aoAlternar, botoes };
+  // Minimizada, o "Prévia" vai para a faixa do título (30/11, correções), ao lado do nome do complemento.
   return (
-    <Cartao titulo={TITULO_DO_COMPLEMENTO[aba]}>
+    <Cartao titulo={TITULO_DO_COMPLEMENTO[aba]} acoes={lugar === 'minimizada' ? botoes.botao(false) : undefined} style={preencher ? estilos.cresce : undefined}>
       <View onLayout={(e) => { ultimaLargura = Math.round(e.nativeEvent.layout.width); setLargura(ultimaLargura); }} style={estilos.noEditor}>
         {aviso}
         <ConteudoDoComplemento {...props} arranjo={doEditor >= ORIENTACOES_LADO_A_LADO ? 'lado' : 'lista'} previa={previa} />
@@ -128,11 +131,11 @@ export function ComplementoNoEditor(props: Omit<Props, 'irPara'> & { aba: AbaDos
 function ConteudoDoComplemento({ conteudo: c, aoMudar: mudar, comDesfazer, porcoes, veBiblioteca, editaErgogenicos, aoEscolherDaBiblioteca, aba, arranjo, previa }: Omit<Props, 'irPara' | 'aviso'> & {
   aba: AbaDosComplementos;
   arranjo: 'lista' | 'lado';
-  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void };
+  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void; botoes?: BotoesDaPrevia };
 }) {
   const ergogenicos = c.ergogenicos ?? [];
   const comPrevia = (corpo: ReactNode, mostrar: (acao: ReactNode) => ReactNode) =>
-    (previa ? <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar} previa={mostrar}>{corpo}</ComPrevia> : corpo);
+    (previa ? <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar} botoes={previa.botoes} previa={mostrar}>{corpo}</ComPrevia> : corpo);
   if (aba === 'orientacoes') {
     return (
       <OrientacoesDaDieta orientacoes={c.orientacoes} arranjo={arranjo} previa={previa} aoMudar={(orientacoes) => mudar({ orientacoes })}
@@ -280,6 +283,7 @@ function CampoDaColuna(props: Omit<ComponentProps<typeof Campo>, 'linhas' | 'ref
 
 const estilos = StyleSheet.create({
   painel: { paddingTop: espaco(1) },
+  cresce: { flexGrow: 1 },
   noEditor: { gap: espaco(1.5) },
   leitura: { gap: espaco(0.5), maxWidth: LARGURA_TEXTO_CORRIDO },
   outros: { gap: espaco(1.5) },

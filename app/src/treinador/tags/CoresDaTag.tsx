@@ -53,13 +53,15 @@ export function CoresDaTag({ rotulo, valor, nomeDaTag, aoEscolher, aoPrever, des
   const { cores } = useTema();
   const refs = useRef<(Focavel | null)[]>([]);
   const botao = useRef<View>(null);
+  const linha = useRef<View>(null);
   const indice = COR_DAS_TAGS.findIndex((c) => mesmaCor(c.valor, valor));
   const personalizada = indice < 0;
   // Quem fica no Tab: a escolhida, até as setas levarem o foco a outra (que fica no Tab até sair do grupo).
   const [noTab, setNoTab] = useState<number | null>(null);
   const indiceDoTab = noTab ?? Math.max(0, indice);
   const parado = !!desabilitado || !!ocupado;
-  const [aberto, setAberto] = useState<Retangulo | null>(null);
+  // O botão e a linha inteira, medidos na janela: o seletor abre fora dos dois.
+  const [aberto, setAberto] = useState<{ ancora: Retangulo; area: Retangulo } | null>(null);
   // Já fechou: uma prévia que chegue depois (o blur do campo HEX no Esc) não volta a pintar o "Como aparece".
   const seletorAberto = useRef(false);
 
@@ -88,7 +90,12 @@ export function CoresDaTag({ rotulo, valor, nomeDaTag, aoEscolher, aoPrever, des
 
   const abrir = () => {
     if (parado) return;
-    botao.current?.measureInWindow((x, y, w, h) => { seletorAberto.current = true; setAberto({ x, y, w, h }); });
+    botao.current?.measureInWindow((x, y, w, h) => {
+      const ancora = { x, y, w, h };
+      const abrirCom = (area: Retangulo) => { seletorAberto.current = true; setAberto({ ancora, area }); };
+      if (linha.current) linha.current.measureInWindow((lx, ly, lw, lh) => abrirCom({ x: lx, y: ly, w: lw, h: lh }));
+      else abrirCom(ancora);
+    });
   };
   const fechar = () => {
     seletorAberto.current = false;
@@ -100,7 +107,7 @@ export function CoresDaTag({ rotulo, valor, nomeDaTag, aoEscolher, aoPrever, des
   const rotuloDoBotao = personalizada ? `Cor personalizada: ${hexDaTag(valor)}, escolhida` : 'Cor personalizada';
 
   return (
-    <View style={estilos.linha}>
+    <View ref={linha} style={estilos.linha}>
       <View role="radiogroup" aria-label={rotulo} accessibilityLabel={rotulo} aria-disabled={parado} style={estilos.grupo}
         // O foco saiu do grupo: na volta, o Tab cai de novo na escolhida.
         {...(Platform.OS === 'web' ? { onKeyDown: aoTeclar, onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => { if (!dentro(e.currentTarget, e.relatedTarget)) setNoTab(null); } } : null)}>
@@ -152,7 +159,7 @@ export function CoresDaTag({ rotulo, valor, nomeDaTag, aoEscolher, aoPrever, des
         <Texto style={[estilos.textoDoBotao, { color: cores.texto }]}>Personalizada</Texto>
       </Pressable>
       {aberto ? (
-        <SeletorDeCorPersonalizada ancora={aberto} cor={valor} nomeDaTag={nomeDaTag}
+        <SeletorDeCorPersonalizada ancora={aberto.ancora} area={aberto.area} cor={valor} nomeDaTag={nomeDaTag}
           aoMudar={(c) => { if (seletorAberto.current) aoPrever?.(c); }} aoCancelar={fechar}
           aoAplicar={(c) => { fechar(); if (!mesmaCor(c, valor)) aoEscolher(c); }} />
       ) : null}

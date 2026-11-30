@@ -90,29 +90,46 @@ export function PreviaDosSuplementos({ suplementacao = [], ergogenicos = [], aca
   );
 }
 
+/** O par "Minimizar prévia" / "Prévia" de uma prévia, com o id da caixa que controlam e o foco passando de um ao outro. */
+export interface BotoesDaPrevia { id: string; botao: (aberta: boolean) => ReactNode }
+
+/**
+ * Os botões da prévia (`BotaoDaPreviaDaSerie`): quem monta pode pôr o "Prévia" (minimizada) fora do `ComPrevia`, no
+ * cabeçalho do cartão, e passar o mesmo par a ele (`ComplementoNoEditor`), para o foco ir de um ao outro.
+ */
+export function useBotoesDaPrevia(aoAlternar: (abrir: boolean) => void): BotoesDaPrevia {
+  const id = `previa-do-complemento-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [focarEm, setFocarEm] = useState<'minimizar' | 'mostrar' | null>(null);
+  return {
+    id,
+    botao: (aberta: boolean) => (
+      <BotaoDaPreviaDaSerie aberta={aberta} controla={id} focar={focarEm === (aberta ? 'minimizar' : 'mostrar')} aoFocar={() => setFocarEm(null)}
+        aoTocar={() => { setFocarEm(aberta ? 'mostrar' : 'minimizar'); aoAlternar(!aberta); }} />
+    ),
+  };
+}
+
 /**
  * O editor de um complemento com a prévia do aluno ao lado, embaixo ou minimizada (30/11), pela mesma preferência e régua
  * do editor de séries (`previaNoEditor`, `dominio/lugarDaPrevia`, medida na coluna do editor), o mesmo par de botões
  * (`BotaoDaPreviaDaSerie`, com o foco passando de um ao outro) e a caixa sempre montada (o `aria-controls` sempre a acha).
- * `previa` recebe o "Minimizar prévia" para o título dela.
+ * `previa` recebe o "Minimizar prévia" para o título dela. Com `botoes` de fora, o "Prévia" da minimizada mora com quem
+ * os passou (no cabeçalho do cartão: aqui ele abria uma linha só para ele, 45 px acima do conteúdo).
  */
-export function ComPrevia({ lugar, aoAlternar, previa, children }: {
+export function ComPrevia({ lugar, aoAlternar, botoes, previa, children }: {
   lugar: LugarDaPrevia;
   aoAlternar: (abrir: boolean) => void;
+  botoes?: BotoesDaPrevia;
   previa: (acao: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
-  const id = `previa-do-complemento-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [focarEm, setFocarEm] = useState<'minimizar' | 'mostrar' | null>(null);
-  const botao = (aberta: boolean) => (
-    <BotaoDaPreviaDaSerie aberta={aberta} controla={id} focar={focarEm === (aberta ? 'minimizar' : 'mostrar')} aoFocar={() => setFocarEm(null)}
-      aoTocar={() => { setFocarEm(aberta ? 'mostrar' : 'minimizar'); aoAlternar(!aberta); }} />
-  );
+  const proprios = useBotoesDaPrevia(aoAlternar);
+  const { id, botao } = botoes ?? proprios;
   const minimizada = lugar === 'minimizada';
   const lado = lugar === 'lado';
   return (
     <View style={estilos.comPrevia}>
-      {minimizada ? <View style={estilos.linhaDoMostrar}>{botao(false)}</View> : null}
+      {minimizada && !botoes ? <View style={estilos.linhaDoMostrar}>{botao(false)}</View> : null}
       <View style={lado ? estilos.lado : estilos.empilhado}>
         <View style={lado ? estilos.editor : null}>{children}</View>
         <View nativeID={id} style={minimizada ? estilos.oculta : lado ? estilos.previaAoLado : estilos.previaEmbaixo}>

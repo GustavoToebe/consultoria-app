@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { obterPreferenciasDePush, salvarPreferenciasDePush } from '../../api/rotas';
+import { LARGURA_UTIL_DA_LINHA } from '../../dominio/arranjoDasPreferencias';
 import { AJUDA_SEM_PERMISSAO_DO_PUSH, AVISO_PUSH_FALHOU, AVISO_PUSH_NEGADO, oferecerAvisoNoCelular } from '../../dominio/pushDoAluno';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -70,8 +71,11 @@ function CartaoDoPush() {
 
   return (
     <Cartao titulo="Avisos no celular">
-      <Interruptor rotulo={ROTULO_DO_PUSH_DE_ATENCAO} ajuda={atual.atencao && aparelho.negada ? `${AJUDA} ${AJUDA_SEM_PERMISSAO_DO_PUSH}` : AJUDA}
-        valor={atual.atencao} aoMudar={mudar} />
+      {/* A mesma largura útil das linhas de Aparência e preferências: o interruptor perto do texto na coluna larga. */}
+      <View style={estilos.linha}>
+        <Interruptor rotulo={ROTULO_DO_PUSH_DE_ATENCAO} ajuda={atual.atencao && aparelho.negada ? `${AJUDA} ${AJUDA_SEM_PERMISSAO_DO_PUSH}` : AJUDA}
+          valor={atual.atencao} aoMudar={mudar} />
+      </View>
       {atual.atencao && aparelho.permitido === false ? (
         <View style={estilos.receber}>
           <Botao tipo="secundario" rotulo={ROTULO_RECEBER_NESTE_CELULAR} carregando={aparelho.ativando} aoTocar={() => void aparelho.ativar()} />
@@ -115,4 +119,4 @@ function useAparelho() {
   return { permitido: oferecer ? permitido : undefined, negada, ativando, ativar };
 }
 
-const estilos = StyleSheet.create({ receber: { marginTop: espaco(1.5), alignItems: 'flex-start' } });
+const estilos = StyleSheet.create({ linha: { maxWidth: LARGURA_UTIL_DA_LINHA }, receber: { marginTop: espaco(1.5), alignItems: 'flex-start' } });

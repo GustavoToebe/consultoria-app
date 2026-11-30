@@ -37,8 +37,8 @@ const TINTA_DO_PAPEL = '#111111';
  * remetente vem do `GET /consultoria`, que nem todo perfil lê: sem ele, vale o nome da consultoria da sessão.
  * `escolha` (padrão): Antes · No dia · Depois em escolha única (`ui/Escolha`) e um e-mail. `lado-a-lado` (área ≥ 1880,
  * `dominio/colunasDosLembretes`): os três e-mails lado a lado, cada um com o seu título e, desligado, o selo "Desligado",
- * na mesma altura (o papel cresce até a base do mais longo). `crescer`: o cartão estica até a base da coluna (tela larga)
- * e o corpo dele também (`preencher`), então o e-mail (ou a linha dos três) desce até a base.
+ * na mesma altura (o papel cresce até a base do mais longo). `crescer`: o cartão estica até a base da coluna (tela larga);
+ * o conteúdo fica no topo e o papel nunca cresce além do texto (30/11).
  * Sem teto de largura (30/11): o papel enche a coluna; só os parágrafos param em `LARGURA_TEXTO_CORRIDO`.
  */
 export function PreviaDoEmail({ dias, modo = 'escolha', crescer = false }: { dias: DiasDosLembretes; modo?: 'escolha' | 'lado-a-lado'; crescer?: boolean }) {
@@ -48,7 +48,9 @@ export function PreviaDoEmail({ dias, modo = 'escolha', crescer = false }: { dia
   const nomeEscolhido = useCarregar('consultoria-remetente', () => consultoria().then((c) => c.emailRemetenteNome ?? null, () => null)).dados ?? null;
   const remetente = remetenteDoEmail(nomeEscolhido, marca?.nome ?? null, NOME_DO_PRODUTO);
   return (
-    <Cartao style={crescer ? estilos.crescer : null} preencher={crescer} titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
+    // O cartão estica até a base da coluna, mas o papel tem a altura do texto e a sobra fica no fim do cartão, fora dele (30/11:
+    // o papel crescia vazio quando a coluna da configuração era a mais alta). Lado a lado, os três só igualam ao mais longo.
+    <Cartao style={crescer ? estilos.crescer : null} titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
       {modo === 'lado-a-lado' ? (
         <View style={estilos.lado}>
           {ENVIOS.map((e) => (
@@ -58,7 +60,7 @@ export function PreviaDoEmail({ dias, modo = 'escolha', crescer = false }: { dia
                 <Texto variante="secao" nivel={3}>{tituloDaPrevia(e.valor, dias)}</Texto>
                 {!envioLigado(dias, e.valor) ? <Selo texto="Desligado" /> : null}
               </View>
-              <EmailDeExemplo tipo={e.valor} remetente={remetente} />
+              <EmailDeExemplo tipo={e.valor} remetente={remetente} esticar />
             </View>
           ))}
         </View>
@@ -73,7 +75,7 @@ export function PreviaDoEmail({ dias, modo = 'escolha', crescer = false }: { dia
   );
 }
 
-function EmailDeExemplo({ tipo, remetente, testID }: { tipo: TipoDeLembrete; remetente: string; testID?: string }) {
+function EmailDeExemplo({ tipo, remetente, testID, esticar = false }: { tipo: TipoDeLembrete; remetente: string; testID?: string; esticar?: boolean }) {
   const { cores, bordas } = useTema();
   const { marca } = useSessao();
   const nomeDaConsultoria = marca?.nome ?? null;
@@ -81,12 +83,12 @@ function EmailDeExemplo({ tipo, remetente, testID }: { tipo: TipoDeLembrete; rem
   const corDaMarca = marca?.corPrimaria ? marcaParaTexto(marca.corPrimaria, PAPEL_DA_FOLHA) : TINTA_DO_PAPEL;
   const nome = nomeDaConsultoria?.trim() || null;
   return (
-    <View testID={testID} style={[estilos.email, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
+    <View testID={testID} style={[estilos.email, esticar ? estilos.crescer : null, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
       <View style={[estilos.cabecalho, { borderBottomColor: cores.divisor, borderBottomWidth: bordas.item }]}>
         <LinhaDoCabecalho rotulo="De" valor={remetente} />
         <LinhaDoCabecalho rotulo="Assunto" valor={email.assunto} forte />
       </View>
-      <View style={[estilos.corpo, { backgroundColor: PAPEL_DA_FOLHA }]}>
+      <View style={[estilos.corpo, esticar ? estilos.crescer : null, { backgroundColor: PAPEL_DA_FOLHA }]}>
         {marca?.logoUrl || nome ? (
           <View testID="topo-da-marca" style={[estilos.topo, { borderBottomColor: corDaMarca }]}>
             {marca?.logoUrl
@@ -123,15 +125,15 @@ function LinhaDoCabecalho({ rotulo, valor, forte }: { rotulo: string; valor: str
 const estilos = StyleSheet.create({
   crescer: { flexGrow: 1 },
   // `stretch`: os três e-mails terminam na mesma base; o papel (`corpo`) cresce até ela.
-  lado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3), flexGrow: 1 },
+  lado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
   envio: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   tituloDoEnvio: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1), minHeight: 28 },
-  email: { flexGrow: 1, borderRadius: RAIO, overflow: 'hidden' },
+  email: { borderRadius: RAIO, overflow: 'hidden' },
   cabecalho: { padding: espaco(2), gap: espaco(0.75) },
   linha: { flexDirection: 'row', gap: espaco(1), alignItems: 'baseline' },
   rotulo: { width: 64 },
   valor: { flex: 1, minWidth: 0 },
-  corpo: { flexGrow: 1, padding: espaco(2), gap: espaco(1.5) },
+  corpo: { padding: espaco(2), gap: espaco(1.5) },
   paragrafo: { maxWidth: LARGURA_TEXTO_CORRIDO },
   // O topo do HTML do e-mail: fio de 3 px na cor da marca, logo de 40 px de altura (até 200 de largura) ou o nome em 20.
   topo: { borderBottomWidth: 3, paddingBottom: espaco(1.5), marginBottom: espaco(0.5) },

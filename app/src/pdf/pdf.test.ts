@@ -608,6 +608,49 @@ describe('PDF da dieta', () => {
     });
   });
 
+  describe('observação por alimento', () => {
+    // `normalizarDieta` ainda não leva `ItemDieta.observacao`: o teste a põe depois, direto no item.
+    const comObs = (c: ConteudoDieta, obs: Record<string, string | null>): ConteudoDieta => {
+      const itens = (rs: ConteudoDieta['refeicoes']) => rs.map((r) => ({ ...r, opcoes: r.opcoes.map((o) => ({ ...o, itens: o.itens.map((i) => (i.nome in obs ? { ...i, observacao: obs[i.nome] } : i)) })) }));
+      return { ...c, refeicoes: itens(c.refeicoes), variacoes: c.variacoes.map((v) => ({ ...v, refeicoes: itens(v.refeicoes) })) };
+    };
+    const gerar = (c: ConteudoDieta, extra: { variacaoUid?: string | null } = {}) => documentoDieta({ ...base, versao: 1, conteudo: c, pesos: [], ...extra }).corpo;
+
+    it('aparece abaixo do alimento, escapada e com as quebras de linha; sem cálculo, os totais não mudam', () => {
+      const sem = gerar(dieta);
+      const corpo = gerar(comObs(dieta, { Pão: '<img src=x onerror=alert(1)>\nSem manteiga' }));
+      expect(corpo).toContain('<div class="obs">&lt;img src=x onerror=alert(1)&gt;<br>Sem manteiga</div></div>');
+      expect(corpo).not.toContain('<img');
+      expect(corpo.indexOf('Pão')).toBeLessThan(corpo.indexOf('class="obs"'));
+      expect(corpo.replace(/<div class="obs">.*?<\/div>/, '')).toBe(sem);
+    });
+
+    it('vazia, em branco ou nula não gera linha nem espaço', () => {
+      const sem = gerar(dieta);
+      for (const v of ['', '   \n ', null]) expect(gerar(comObs(dieta, { Pão: v }))).toBe(sem);
+      expect(sem).not.toContain('class="obs"');
+    });
+
+    it('com variações, "todas" e uma só trazem a observação do alimento', () => {
+      const v = (uid: string, rotulo: string, dias: number[], nome: string, obs: string) => ({
+        uid, rotulo, dias, refeicoes: comObs(normalizarDieta({ refeicoes: [{ nome: 'Almoço', opcoes: [{ rotulo: 'A', itens: [{ nome, quantidade: 100, unidade: 'g', kcal: 130, proteina: 2, carboidrato: 28, gordura: 0 }] }] }] }), { [nome]: obs }).refeicoes,
+      });
+      const c: ConteudoDieta = { ...dieta, refeicoes: [], variacoes: [v('v1', 'Alta', [1, 3], 'Arroz', 'Obs do arroz'), v('v2', 'Baixa', [2, 4], 'Frango', 'Obs do frango')] };
+      const todas = gerar(c);
+      expect(todas).toContain('<div class="obs">Obs do arroz</div>');
+      expect(todas).toContain('<div class="obs">Obs do frango</div>');
+      const so = gerar(c, { variacaoUid: 'v2' });
+      expect(so).toContain('<div class="obs">Obs do frango</div>');
+      expect(so).not.toContain('Obs do arroz');
+    });
+
+    it('a observação da suplementação continua na tabela e não ganha a linha do alimento', () => {
+      const corpo = gerar({ ...dieta, suplementacao: [{ uid: 's1', nome: 'Creatina', dose: '3 g', horario: 'Manhã', observacao: 'Todo dia', link: null }] });
+      expect(corpo).toContain('<td>Todo dia</td>');
+      expect(corpo).not.toContain('class="obs"');
+    });
+  });
+
   describe('link da suplementação', () => {
     const comSuplementos = (itens: { nome: string; link: string | null; cupom?: string | null }[]) =>
       documentoDieta({
@@ -724,6 +767,16 @@ describe('PDF da mobilidade', () => {
     expect(html).toContain('abc&quot;onmouseover=&quot;x');
     expect(html).not.toContain('javascript:');
     expect(html).toContain('<td>—</td>');
+  });
+
+  it('observação do item: abaixo da prescrição, escapada, com quebras de linha; vazia ou nula não gera linha', () => {
+    const doc = (observacao: string | null) => documentoMobilidade({ ...dados, conteudo: normalizarMobilidade({ secoes: [{ uid: 's', titulo: 'Seção', itens: [{ uid: 'i', nome: 'Gato-camelo', prescricao: '2x30s', videoUrl: null, observacao }] }] }) }).corpo;
+    const com = doc('Sem dor <img src=x onerror=alert(1)>\nRespire');
+    expect(com).toContain('2x30s<div class="pequeno">Sem dor &lt;img src=x onerror=alert(1)&gt;<br>Respire</div></td>');
+    expect(com).not.toContain('<img');
+    for (const vazia of ['', '  \n ', null]) expect(doc(vazia)).toBe(doc(null));
+    const blocos = (h: string) => h.match(/<div class="pequeno">/g)?.length ?? 0;
+    expect(blocos(com)).toBe(blocos(doc(null)) + 1);
   });
 
   it('seção sem itens não aparece e o título da versão publicada sai na capa', () => {

@@ -481,7 +481,7 @@ describe('CartaoRefeicao: itens em tabela', () => {
   const biblioteca = (uid: string, nome: string): ItemDieta => ({ ...item(uid, nome), alimentoId: `al-${uid}`, manual: false });
   const umaOpcao = refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [biblioteca('i1', 'Pão fictício'), item('i2', 'Suco fictício')] }] });
   const comLargura = (a: Arvore, width: number) => {
-    const opcoes = a.root.findAll((n) => n.props.testID === 'opcoes-da-refeicao' && typeof n.type === 'string')[0];
+    const opcoes = a.root.findAll((n) => n.props.testID === 'medida-da-refeicao' && typeof n.type === 'string')[0];
     Renderer.act(() => opcoes.props.onLayout({ nativeEvent: { layout: { width, height: 0, x: 0, y: 0 } } }));
     return a;
   };

@@ -1,5 +1,5 @@
 import type { ConteudoMobilidade } from './mobilidade';
-import { metaDaSecao, pendenciasDoItem, resumoDaMobilidade, resumoDoSobre, textoDasPendencias, textoDosTotais } from './resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, pendenciasDoItem, resumoDaMobilidade, resumoDoSobre, textoDasPendencias, textoDosTotais } from './resumoDaMobilidade';
 
 const VIDEO = 'https://youtu.be/exemploFicticio';
 const item = (uid: string, nome: string, prescricao = '2 x 10', videoUrl = '', observacao = '') => ({ uid, nome, prescricao, videoUrl, observacao });
@@ -56,5 +56,15 @@ describe('textos do resumo', () => {
   it('"Sobre o modelo" recolhido: nome e se há orientações', () => {
     expect(resumoDoSobre('Mobilidade de quadril', 'Sem pressa.')).toBe('Mobilidade de quadril · com orientações');
     expect(resumoDoSobre('  ', '  ')).toBe('Sem nome · sem orientações');
+  });
+});
+
+describe('correcaoDaSecao', () => {
+  it('conta os itens que travam o salvar (sem nome, link inválido, observação longa); prescrição vazia não trava', () => {
+    const ok = item('a', 'Gato-vaca', '', '', '');
+    expect(correcaoDaSecao({ uid: 's', titulo: 'A', itens: [ok] })).toBeNull();
+    expect(correcaoDaSecao({ uid: 's', titulo: 'A', itens: [] })).toBe('seção sem item');
+    expect(correcaoDaSecao({ uid: 's', titulo: 'A', itens: [ok, item('b', '', '', 'https://exemplo.com/x', '')] })).toBe('corrigir 1 item');
+    expect(correcaoDaSecao({ uid: 's', titulo: 'A', itens: [item('b', '', '', '', ''), item('c', 'Ok', '', '', 'x'.repeat(301))] })).toBe('corrigir 2 itens');
   });
 });

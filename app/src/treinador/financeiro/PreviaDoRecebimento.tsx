@@ -58,8 +58,9 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
     ? 'Só o valor e o vencimento, sem botão de pagamento.'
     : previa.botoes.length > 0 ? `Botões: ${previa.botoes.join(', ')}.` : previa.combinar ?? ''}`;
   return (
-    // Sozinha na coluna: estica até o fim da linha nas três colunas, e o aparelho cresce com ela (sem efeito numa coluna só).
-    <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA} preencher
+    // Sozinha na coluna: o cartão estica até o fim da linha nas três colunas, mas o conteúdo fica no topo e o aparelho tem a
+    // altura do que mostra (30/11: o aparelho esticado ficava com 300 a 390 px vazios dentro da moldura).
+    <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA}
       descricao="Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios.">
       <View style={estilos.corpo}>
         <Escolha rotulo="Ver como" compacta valor={verComo} aoMudar={setVerComo} opcoes={OPCOES_VER_COMO.map((o) => ({ ...o }))} />
@@ -72,7 +73,7 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
               ? <View style={estilos.pontos}>{[0, 1, 2].map((i) => <View key={i} style={[estilos.ponto, { backgroundColor: cores.divisor }]} />)}</View>
               : <View style={[estilos.entalhe, { backgroundColor: cores.divisor }]} />}
           </View>
-          <View aria-hidden style={estilos.tela}>
+          <View aria-hidden testID="tela-da-previa" style={estilos.tela}>
             <Texto variante="bloco">Meu plano</Texto>
             <Texto variante="secao">Em aberto</Texto>
             <LinhaDaCobranca cobranca={cobranca} modo={previa.modo} empilhar={previa.botoes.length > 1 || previa.botoes.includes('Copiar código Pix')}>
@@ -111,11 +112,11 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
 }
 
 const estilos = StyleSheet.create({
-  // `flexGrow`: com o cartão esticado, o aparelho fica com a sobra (as notas descem para a base, sem buraco embaixo delas).
-  corpo: { gap: espaco(2), flexGrow: 1 },
-  aparelho: { flexGrow: 1, width: '100%', maxWidth: LARGURA_DO_CELULAR, alignSelf: 'center', borderWidth: 2, overflow: 'hidden' },
-  celular: { borderRadius: 36, minHeight: 520 },
-  janela: { borderRadius: RAIO_CONTROLE + 4, minHeight: 360 },
+  // Sem crescer: as notas ficam logo embaixo do aparelho; a sobra do cartão esticado fica no fim, fora da moldura.
+  corpo: { gap: espaco(2) },
+  aparelho: { width: '100%', maxWidth: LARGURA_DO_CELULAR, alignSelf: 'center', borderWidth: 2, overflow: 'hidden' },
+  celular: { borderRadius: 36 },
+  janela: { borderRadius: RAIO_CONTROLE + 4 },
   topoDoAparelho: { height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espaco(1.5) },
   entalhe: { width: 72, height: 8, borderRadius: 4 },
   pontos: { flexDirection: 'row', gap: 6, alignSelf: 'flex-start' },

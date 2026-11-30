@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
+import { colunasDasSecoes, LARGURA_UTIL_DA_LINHA } from '../dominio/arranjoDasPreferencias';
 import { colunasPorCelula } from '../dominio/colunasPorCelula';
 import { pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
 import type { Preferencias, TamanhoTexto } from '../dominio/preferencias';
@@ -30,10 +31,10 @@ const TAMANHOS: { valor: TamanhoTexto; rotulo: string }[] = [
 ];
 
 const VAO = espaco(3);
-/** Coluna mais estreita que isto não entra: o segmento ainda cabe ao lado de um nome curto. */
-const CELULA_MINIMA = 360;
-/** Colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal e na larga, 3 na ultralarga. */
-const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 2, ultralarga: 3 };
+/** Teto de colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal, 3 na larga e na ultralarga. */
+const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 3, ultralarga: 3 };
+/** Prévias na largura de um celular (a mesma família dos 400 da prévia da fase em Padrões do acompanhamento). */
+const LARGURA_DA_PREVIA = 400;
 /** Tempo sem mudar de altura para a medida decidir as colunas (a seção e as grades se medem e se rearranjam por dentro). */
 const ESTAVEL_MS = 150;
 
@@ -49,8 +50,9 @@ interface Secao {
  * Aparência e preferências (25/11): valem só neste aparelho e para a conta da pessoa. Cinco seções (Tema e cores, Leitura,
  * Layout, Treino e dados, Navegador), uma linha por opção (`ui/LinhaDeConfiguracao`); opção que não vale para o perfil ou a
  * plataforma some, e a seção vazia também. `duasColunas` (Ajustes do treinador): as seções em colunas empilhadas
- * (`ui/Alvenaria`), 1, 2 ou 3 pela faixa da `Tela`, que crescem até encher a área (sem teto próprio; só a "Largura do
- * conteúdo" Limitada segura em 1800); sem ela (a folha do aluno), uma coluna. Regra do item 12 (30/11): cada peça, em
+ * (`ui/Alvenaria`), 1 a 3 (`dominio/arranjoDasPreferencias`: cada coluna com até ~800, teto pela faixa da `Tela`), que crescem até encher
+ * a área (sem teto próprio; só a "Largura do conteúdo" Limitada segura em 1800); sem ela (a folha do aluno), uma coluna. As
+ * linhas de segmento e de interruptor param em `LARGURA_UTIL_DA_LINHA` (o controle perto do rótulo na coluna larga). Regra do item 12 (30/11): cada peça, em
  * ordem, vai para a coluna mais baixa pela altura MEDIDA (`dominio/pesosMedidos`), decidida ao abrir e ao mudar a largura;
  * cada cartão tem a altura do que mostra (colunas empilhadas não têm linha para esticar). "Restaurar padrão" é a
  * `RestaurarPreferencias`, que cada tela põe no próprio cabeçalho. `comTitulo` mostra o título "Preferências".
@@ -83,8 +85,12 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       chave: 'tema', titulo: 'Tema e cores', linhas: [
         <LinhaDeConfiguracao key="tema" nome="Tema" forma="grade">
           <View role="radiogroup" aria-label="Tema" style={estilos.tema}>
-            {/* Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). */}
-            <GradeDeEscolhas minimo={220} maximo={2}>
+            {/*
+              Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). 240: abaixo
+              disso (coluna de ~470 em 1366) "Padrão da consultoria" quebrava em quatro linhas ao lado do "Escuro" de uma; vira
+              uma por linha.
+            */}
+            <GradeDeEscolhas minimo={240} maximo={2}>
               <OpcaoCartao
                 titulo="Padrão da consultoria"
                 descricao={aluno ? 'O tema que o seu treinador escolheu' : 'O tema escolhido em Marca'}
@@ -118,7 +124,8 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
         </LinhaDeConfiguracao>,
         <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" descricao="Botões de adicionar e trocar, a aba ativa e o item em edição." forma="grade">
           <View role="radiogroup" aria-label="Cor de ação">
-            <GradeDeEscolhas minimo={180}>
+            {/* 220: "Cor da marca / A cor da consultoria" em duas linhas (em 180 a descrição quebrava em três). */}
+            <GradeDeEscolhas minimo={220}>
               {CODIGOS_DA_COR_DE_ACAO.map((codigo) => (
                 <OpcaoCartao
                   key={codigo}
@@ -155,71 +162,71 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
           </View>
           <PreviaDoTexto nome={sessao.marca?.nome ?? 'Sua consultoria'} fator={fatorTexto} />
         </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="contraste" nome="Contraste" descricao="Alto deixa bordas, campos e textos secundários mais nítidos.">
+        <Util key="contraste"><LinhaDeConfiguracao nome="Contraste" descricao="Alto deixa bordas, campos e textos secundários mais nítidos.">
           <Escolha descricao="Contraste" opcoes={[{ valor: 'PADRAO', rotulo: 'Padrão' }, { valor: 'ALTO', rotulo: 'Alto' }]}
             valor={preferencias.contraste} aoMudar={(contraste) => mudar({ contraste })} />
-        </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="bordas" nome="Bordas reforçadas" descricao="Bordas mais escuras e mais grossas em volta dos blocos." forma="interruptor">
+        </LinhaDeConfiguracao></Util>,
+        <Util key="bordas"><LinhaDeConfiguracao nome="Bordas reforçadas" descricao="Bordas mais escuras e mais grossas em volta dos blocos." forma="interruptor">
           <Switch checked={preferencias.bordasReforcadas} onCheckedChange={(bordasReforcadas) => mudar({ bordasReforcadas })} accessibilityLabel="Bordas reforçadas" />
-        </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="animacoes" nome="Animações" descricao="Reduzir tira os movimentos de entrada, mola e contagem.">
+        </LinhaDeConfiguracao></Util>,
+        <Util key="animacoes"><LinhaDeConfiguracao nome="Animações" descricao="Reduzir tira os movimentos de entrada, mola e contagem.">
           <Escolha descricao="Animações" opcoes={[{ valor: 'SISTEMA', rotulo: 'Igual ao aparelho' }, { valor: 'REDUZIDO', rotulo: 'Reduzir' }]}
             valor={preferencias.movimento} aoMudar={(movimento) => mudar({ movimento })} />
-        </LinhaDeConfiguracao>,
+        </LinhaDeConfiguracao></Util>,
       ],
     },
     {
       chave: 'layout', titulo: 'Layout', linhas: [
-        <LinhaDeConfiguracao key="largura" nome="Largura do conteúdo" descricao="Automática aproveita a tela larga; Limitada segura em 1800 px.">
+        <Util key="largura"><LinhaDeConfiguracao nome="Largura do conteúdo" descricao="Automática aproveita a tela larga; Limitada segura em 1800 px.">
           <Escolha descricao="Largura do conteúdo" opcoes={[{ valor: 'AUTOMATICA', rotulo: 'Automática' }, { valor: 'LIMITADA', rotulo: 'Limitada' }]}
             valor={preferencias.larguraConteudo} aoMudar={(larguraConteudo) => mudar({ larguraConteudo })} />
-        </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="detalhes" nome="Detalhes abrem" descricao="No computador. No celular, abrem sempre de baixo.">
+        </LinhaDeConfiguracao></Util>,
+        <Util key="detalhes"><LinhaDeConfiguracao nome="Detalhes abrem" descricao="No computador. No celular, abrem sempre de baixo.">
           <Escolha descricao="Detalhes abrem" opcoes={[{ valor: 'LATERAL', rotulo: 'Na lateral' }, { valor: 'CENTRO', rotulo: 'No centro' }]}
             valor={preferencias.detalhesAbrem} aoMudar={(detalhesAbrem) => mudar({ detalhesAbrem })} />
-        </LinhaDeConfiguracao>,
+        </LinhaDeConfiguracao></Util>,
       ],
     },
     {
       chave: 'treino', titulo: 'Treino e dados', linhas: [
-        <LinhaDeConfiguracao key="cor-das-series" nome="Cor das séries" descricao="Cada série na cor do seu tipo ou todas na cor de ação; o nome do tipo aparece sempre.">
+        <Util key="cor-das-series"><LinhaDeConfiguracao nome="Cor das séries" descricao="Cada série na cor do seu tipo ou todas na cor de ação; o nome do tipo aparece sempre.">
           <Escolha descricao="Cor das séries" opcoes={[{ valor: 'TIPO', rotulo: 'Cor do tipo' }, { valor: 'ACAO', rotulo: 'Cor de ação' }]}
             valor={preferencias.corDasSeries} aoMudar={(corDasSeries) => mudar({ corDasSeries })} />
-        </LinhaDeConfiguracao>,
+        </LinhaDeConfiguracao></Util>,
         // Só o treinador tem o editor de séries. Minimizar ou abrir a prévia lá dentro grava uma das fixas (`dominio/lugarDaPrevia`).
         aluno ? null : (
-          <LinhaDeConfiguracao key="previa-no-editor" nome="Prévia do aluno no editor de séries"
+          <Util key="previa-no-editor"><LinhaDeConfiguracao nome="Prévia do aluno no editor de séries"
             descricao="Automática abre a prévia ao lado da série aberta larga e a minimiza na estreita. Minimizar ou abrir no editor troca esta escolha.">
             <Escolha descricao="Prévia do aluno no editor de séries"
               opcoes={[{ valor: 'AUTOMATICA', rotulo: 'Automática' }, { valor: 'SEMPRE_ABERTA', rotulo: 'Sempre aberta' }, { valor: 'SEMPRE_MINIMIZADA', rotulo: 'Sempre minimizada' }]}
               valor={preferencias.previaNoEditor} aoMudar={(previaNoEditor) => mudar({ previaNoEditor })} />
-          </LinhaDeConfiguracao>
+          </LinhaDeConfiguracao></Util>
         ),
         escolheUnidade ? (
-          <LinhaDeConfiguracao key="unidade" nome="Unidade da carga" descricao={aluno
+          <Util key="unidade"><LinhaDeConfiguracao nome="Unidade da carga" descricao={aluno
             ? 'Como você vê e digita o peso. O registro fica em kg; trocar não muda o que já foi registrado.'
             : 'Como você vê e digita a carga, recordes, relatórios e PDFs. Tudo fica em kg; trocar não muda plano nem registro.'}>
             <Escolha descricao="Unidade da carga" opcoes={[{ valor: 'kg', rotulo: 'Quilos (kg)' }, { valor: 'lb', rotulo: 'Libras (lb)' }]}
               valor={preferencias.unidadeDeCarga} aoMudar={(unidadeDeCarga) => mudar({ unidadeDeCarga })} />
-          </LinhaDeConfiguracao>
+          </LinhaDeConfiguracao></Util>
         ) : null,
-        <LinhaDeConfiguracao key="graficos" nome="Mostrar gráficos" descricao="De progresso e de peso. Desligado, as telas mostram só as listas." forma="interruptor">
+        <Util key="graficos"><LinhaDeConfiguracao nome="Mostrar gráficos" descricao="De progresso e de peso. Desligado, as telas mostram só as listas." forma="interruptor">
           <Switch checked={preferencias.graficos} onCheckedChange={(graficos) => mudar({ graficos })} accessibilityLabel="Mostrar gráficos" />
-        </LinhaDeConfiguracao>,
+        </LinhaDeConfiguracao></Util>,
         // A vibração só acontece no treino do aluno (marcar série e fim do descanso): o treinador não a vê.
         Platform.OS !== 'web' && aluno ? (
-          <LinhaDeConfiguracao key="vibracao" nome="Vibração" descricao="Ao marcar série e no fim do descanso." forma="interruptor">
+          <Util key="vibracao"><LinhaDeConfiguracao nome="Vibração" descricao="Ao marcar série e no fim do descanso." forma="interruptor">
             <Switch checked={preferencias.vibracao} onCheckedChange={(vibracao) => mudar({ vibracao })} accessibilityLabel="Vibração" />
-          </LinhaDeConfiguracao>
+          </LinhaDeConfiguracao></Util>
         ) : null,
       ],
     },
     {
       chave: 'navegador', titulo: 'Navegador', linhas: [
         Platform.OS === 'web' ? (
-          <LinhaDeConfiguracao key="barras" nome="Barras de rolagem escuras" descricao="No tema escuro. Desligado, as barras ficam claras." forma="interruptor">
+          <Util key="barras"><LinhaDeConfiguracao nome="Barras de rolagem escuras" descricao="No tema escuro. Desligado, as barras ficam claras." forma="interruptor">
             <Switch checked={preferencias.barrasEscuras} onCheckedChange={(barrasEscuras) => mudar({ barrasEscuras })} accessibilityLabel="Barras de rolagem escuras" />
-          </LinhaDeConfiguracao>
+          </LinhaDeConfiguracao></Util>
         ) : null,
       ],
     },
@@ -262,7 +269,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       <View style={duasColunas && TETO_DE_COLUNAS[faixa] > 1 && !pesosFixos ? estilos.invisivel : undefined}>
         <Alvenaria
           vao={VAO}
-          colunas={(largura) => (duasColunas ? Math.min(TETO_DE_COLUNAS[faixa], pecas.length, colunasPorCelula(largura, CELULA_MINIMA, VAO)) : 1)}
+          colunas={(largura) => (duasColunas ? colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], pecas.length) : 1)}
           pecas={pecas}
         />
       </View>
@@ -302,9 +309,18 @@ export function RestaurarPreferencias() {
   );
 }
 
-/** Grade de opções em cartão medida pela própria largura (a coluna, não a janela), até 4 por linha (ou `maximo`). */
+/**
+ * Grade de opções em cartão medida pela própria largura (a coluna, não a janela), até 4 por linha (ou `maximo`). Linhas
+ * equilibradas (`ultimaLinha="esticar"`, 30/11): 5 em 4 colunas dão 3 + 2 e 7 dão 4 + 3, cada linha na largura toda, em vez
+ * de um "Extra" ou um "Rosa" sozinho com um vão ao lado.
+ */
 function GradeDeEscolhas({ minimo, maximo, children }: { minimo: number; maximo?: number; children: ReactNode }) {
-  return <Grade gap={espaco(1)} colunas={(largura) => colunasPorCelula(largura, minimo, espaco(1), maximo)}>{children}</Grade>;
+  return <Grade gap={espaco(1)} ultimaLinha="esticar" colunas={(largura) => colunasPorCelula(largura, minimo, espaco(1), maximo)}>{children}</Grade>;
+}
+
+/** Linha de segmento ou interruptor com a largura útil limitada (`LARGURA_UTIL_DA_LINHA`); a `key` fica aqui. */
+function Util({ children }: { children: ReactNode }) {
+  return <View style={estilos.util}>{children}</View>;
 }
 
 /** Caixa neutra rotulada "Prévia" (mesmo fundo da prévia do texto): só para olhar, nada aqui recebe foco nem toque. */
@@ -312,7 +328,7 @@ function CaixaDePrevia({ rotulo, children }: { rotulo: string; children: ReactNo
   const { cores } = useTema();
   const id = useId();
   return (
-    <View role="group" aria-labelledby={id} style={[estilos.previa, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+    <View role="group" aria-labelledby={id} style={[estilos.previa, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} testID="previa-da-acao">
       <Texto variante="secao" nativeID={id}>{rotulo}</Texto>
       {children}
     </View>
@@ -362,6 +378,7 @@ function PreviaDoTexto({ nome, fator }: { nome: string; fator: number }) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       aria-hidden
+      testID="previa-do-texto"
       style={[estilos.previa, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
       <Texto variante="secao">Prévia ({Math.round(fator * 100)}%)</Texto>
       <Texto variante="bloco">{nome}</Texto>
@@ -387,7 +404,9 @@ const estilos = StyleSheet.create({
   variacoes: { gap: espaco(1) },
   amostraDaAcao: { width: 26, height: 26, borderRadius: 13 },
   inerte: { pointerEvents: 'none' },
-  previa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(0.5) },
+  // Na largura de um celular, à esquerda (30/11: na largura toda, o conteúdo ficava num canto da caixa).
+  previa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(0.5), width: '100%', maxWidth: LARGURA_DA_PREVIA, alignSelf: 'flex-start' },
+  util: { maxWidth: LARGURA_UTIL_DA_LINHA },
   linhaDaPrevia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap', marginTop: espaco(0.5) },
   botaoDaPrevia: { minHeight: 40, paddingHorizontal: espaco(2), borderRadius: RAIO_CONTROLE, borderWidth: 1, justifyContent: 'center' },
   textoDaPrevia: { fontFamily: fontes.semi, fontSize: 14 },

@@ -12,7 +12,6 @@ import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
@@ -20,6 +19,7 @@ import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
@@ -50,11 +50,12 @@ type Aberta = { modelo: ModeloDeContrato | null; aba: AbaDoModelo };
  * Configurações › Contratos (`docs/planos/contrato-digital-telas.md`, tela A). Lê com `CONTRATO_LER`; cria, edita, vê a
  * prévia e arquiva com `CONTRATO_ALTERAR`. Com a chave da plataforma desligada (ou o 503 `CONTRATOS_INDISPONIVEL`) a tela
  * diz que o recurso não está ativo e não chama a API. Desenho das telas largas (`dominio/arranjoDosContratos`): a partir de
- * 1280 de área, linha 1 com "Modelos de contrato" (flexível, sem teto) e "Prazo para assinar" (400), os dois cartões com a
- * mesma altura; linha 2, na largura toda, "Campos que o app preenche" em grade. Abaixo de 1280, uma coluna: modelos, prazo,
- * campos. Sem teto próprio (30/11): na largura "Automática" o bloco enche a área; na "Limitada", para nos 1800 da `Tela`. O
- * salvar do prazo é o `RodapeDeSalvar`, logo abaixo do cartão do prazo, na coluna dele. `embutida`: aberta dentro de
- * Configurações, sem seta nem trilha.
+ * 1280 de área, à esquerda (flexível, sem teto) "Modelos de contrato" e logo abaixo "Campos que o app preenche" em grade; à
+ * direita "Prazo para assinar" (440). As colunas alinham no topo e cada cartão tem a altura do que mostra (correção de 30/11:
+ * esticado, o cartão dos modelos ficava com ~290 px vazios). Abaixo de 1280, uma coluna: modelos, prazo, campos. Sem teto
+ * próprio (30/11): na largura "Automática" o bloco enche a área; na "Limitada", para nos 1800 da `Tela`. O salvar do prazo é
+ * o `RodapeDeSalvar`, logo abaixo do cartão do prazo, na coluna dele. `embutida`: aberta dentro de Configurações, sem seta
+ * nem trilha.
  */
 export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   const { pode, contratosHabilitados } = useSessao();
@@ -83,8 +84,8 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
                       aoSalvar={prazo.salvar} aoCancelar={prazo.descartar} />
                   ) : null}
                 </>
-              )} />
-            <CartaoCamposDoContrato />
+              )}
+              fim={<CartaoCamposDoContrato />} />
           </>
         )}
       </View>
@@ -93,18 +94,23 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
 }
 
 /**
- * Linha 1: modelos + prazo. No DOM os modelos vêm primeiro (leitor de tela e Tab). Não é a `PrincipalComApoio` porque ela
- * abre lado a lado em 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo. Lado a lado as colunas
- * esticam até a mais alta e o cartão de cada uma cresce junto (30/11: mesma altura, sem buraco no fim; por isso o prazo não
- * gruda mais ao rolar). `zIndex` 1 nos dois arranjos: o balão do ⓘ que passar da base da linha fica por cima do cartão dos
- * campos (toda `View` da web é contexto de empilhamento).
+ * Modelos, prazo e campos. No DOM os modelos vêm primeiro (leitor de tela e Tab). Lado a lado: os modelos e, embaixo, os
+ * campos (`fim`) numa coluna; o prazo e o salvar na outra; as duas alinhadas no topo, sem esticar. Empilhado: modelos,
+ * prazo, campos. Os modelos e o prazo ficam sempre no mesmo lugar da árvore (só os campos, sem estado, trocam de coluna):
+ * cruzar os 1280 não remonta a folha aberta nem o campo dos dias. Não é a `PrincipalComApoio` porque ela abre lado a lado em
+ * 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo. `zIndex` 1 na coluna do prazo: o balão do ⓘ que
+ * passar da base dela fica por cima do que vier depois (toda `View` da web é contexto de empilhamento).
  */
-function Colunas({ principal, apoio }: { principal: ReactNode; apoio: ReactNode }) {
+function Colunas({ principal, apoio, fim }: { principal: ReactNode; apoio: ReactNode; fim: ReactNode }) {
   const lado = prazoAoLado(useAreaDaTela().largura);
   return (
-    <View style={[lado ? estilos.ladoALado : estilos.empilhado, estilos.porCima]}>
-      <View style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
-      <View style={lado ? estilos.apoio : estilos.empilhado}>{apoio}</View>
+    <View style={lado ? estilos.ladoALado : estilos.empilhado}>
+      <View style={lado ? estilos.principal : estilos.empilhado}>
+        {principal}
+        {lado ? fim : null}
+      </View>
+      <View style={[lado ? estilos.apoio : estilos.empilhado, estilos.porCima]}>{apoio}</View>
+      {lado ? null : fim}
     </View>
   );
 }
@@ -169,9 +175,11 @@ function CartaoModelos({ lista, podeAlterar }: { lista: ReturnType<typeof useCar
         {alerta ? <Alerta tom="perigo" texto={alerta} /> : null}
         {ativos.length ? <ListaDeLinhas>{ativos.map(linha)}</ListaDeLinhas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
         {arquivados.length ? (
+          // Sem faixa pintada (30/11): o `superficie3` do `CabecalhoDeGrupo` saía oliva no escuro; a seção recolhível é neutra.
           <View style={estilos.arquivados}>
-            <CabecalhoDeGrupo titulo={`Arquivados (${arquivados.length})`} linha="fina" aberto={secoes.estaAberta('arquivados')} aoAlternar={() => secoes.alternar('arquivados')} />
-            {secoes.estaAberta('arquivados') ? <ListaDeLinhas>{arquivados.map(linha)}</ListaDeLinhas> : null}
+            <SecaoRecolhivel titulo={`Arquivados (${arquivados.length})`} aberta={secoes.estaAberta('arquivados')} aoMudar={() => secoes.alternar('arquivados')}>
+              <ListaDeLinhas>{arquivados.map(linha)}</ListaDeLinhas>
+            </SecaoRecolhivel>
           </View>
         ) : null}
       </>
@@ -179,7 +187,7 @@ function CartaoModelos({ lista, podeAlterar }: { lista: ReturnType<typeof useCar
   };
 
   return (
-    <Cartao titulo={ativos.length ? `Modelos de contrato (${ativos.length})` : 'Modelos de contrato'} style={estilos.esticado}
+    <Cartao titulo={ativos.length ? `Modelos de contrato (${ativos.length})` : 'Modelos de contrato'}
       // Sem modelo, o "Novo modelo" fica só no vazio (um botão só na tela).
       acoes={podeAlterar && temModelos ? <Botao rotulo="Novo modelo" tipo="acao" Icone={Plus} aoTocar={novo} /> : undefined}>
       {corpo()}
@@ -225,15 +233,13 @@ const estilos = StyleSheet.create({
   // Sem teto próprio: a largura vem da `Tela` (Automática enche a área; Limitada, 1800).
   bloco: { width: '100%', gap: espaco(3) },
   porCima: { zIndex: 1 },
-  // `stretch`: as duas colunas na altura da mais alta (os cartões crescem com `esticado`).
-  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DOS_CONTRATOS },
+  // `flex-start`: cada coluna termina onde o conteúdo dela termina (nenhum cartão esticado com buraco dentro).
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CONTRATOS },
   principal: { flex: 1, minWidth: 0, gap: espaco(3) },
   apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, gap: espaco(3) },
-  // Lado a lado, o cartão ocupa a coluna esticada; empilhado, não muda nada.
-  esticado: { flexGrow: 1 },
   empilhado: { gap: espaco(3) },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  arquivados: { gap: espaco(1.5), marginTop: espaco(1) },
+  arquivados: { marginTop: espaco(1) },
   vazio: { gap: espaco(2), alignItems: 'flex-start', paddingVertical: espaco(1) },
   passos: { gap: espaco(1.5) },
   passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },

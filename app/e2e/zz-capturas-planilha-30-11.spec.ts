@@ -6,7 +6,7 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
 import { planilhaFicticia } from './planilha-ficticia';
 
 /**
- * Capturas da planilha completa (30/11): as 6 etapas (com a amostra ligada) em 2560, 1366 e 390, escuro e claro, com a
+ * Capturas da planilha completa (30/11): as 6 etapas (com a amostra ligada) em 2560, 1920, 1366 e 390, escuro e claro, com a
  * API simulada e a planilha fictícia (`planilha-ficticia.ts`). Só roda com `E2E_CAPTURAS=<pasta fora do git>` e grava
  * `<pasta>/planilha-etapaN-<largura>-<tema>.png` (mais `planilha-etapa1-vazia-...`, antes de escolher o arquivo). Só dados
  * fictícios. Copiado do caminho de `migracao-assistida-amostra.spec.ts`.
@@ -77,7 +77,7 @@ const AMOSTRA = {
   ],
 };
 
-const ALTURA: Record<number, number> = { 2560: 1440, 1366: 768, 390: 844 };
+const ALTURA: Record<number, number> = { 2560: 1440, 1920: 1080, 1366: 768, 390: 844 };
 
 async function preparar(page: Page, largura: number, tema: 'ESCURO' | 'CLARO') {
   await page.setViewportSize({ width: largura, height: ALTURA[largura] });
@@ -98,40 +98,47 @@ async function preparar(page: Page, largura: number, tema: 'ESCURO' | 'CLARO') {
   });
 }
 
-for (const largura of [2560, 1366, 390]) {
+for (const largura of [2560, 1920, 1366, 390]) {
   for (const tema of ['ESCURO', 'CLARO'] as const) {
     test(`capturas: planilha completa, 6 etapas (${largura}px, ${tema.toLowerCase()})`, async ({ page }) => {
       test.skip(!BASE, 'só com E2E_CAPTURAS');
       mkdirSync(BASE!, { recursive: true });
       const { naoTratadas, errosDaPagina } = await preparar(page, largura, tema);
-      const capturar = (nome: string) => page.screenshot({ path: `${BASE}/planilha-${nome}-${largura}-${tema.toLowerCase()}.png` });
+      // Só depois de o botão principal assentar (habilitado ou não), sem o hover do último clique e sem transição (os cinzas das capturas de 30/11).
+      const capturar = async (nome: string, botao: string, habilitado = true) => {
+        const principal = page.getByRole('button', { name: botao, exact: true });
+        await (habilitado ? expect(principal).toBeEnabled() : expect(principal).toBeDisabled());
+        // O ponteiro fica onde foi o último clique (o principal da etapa anterior): sem tirar, a captura sai com o hover.
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: `${BASE}/planilha-${nome}-${largura}-${tema.toLowerCase()}.png`, animations: 'disabled' });
+      };
 
       await page.goto('/treinador/importacao/planilha-completa');
       await expect(page.getByRole('heading', { name: 'Planilha completa', level: 1 })).toBeVisible();
-      await capturar('etapa1-vazia');
+      await capturar('etapa1-vazia', 'Continuar', false);
       await page.getByLabel('Arquivo da planilha').setInputFiles(planilhaFicticia());
       await expect(page.getByText('planilha-ficticia.xlsx')).toBeVisible();
-      await capturar('etapa1');
+      await capturar('etapa1', 'Continuar');
 
       await page.getByRole('button', { name: 'Continuar' }).click();
       await expect(page.getByText('“Treinos”', { exact: true })).toBeVisible();
-      await capturar('etapa2');
+      await capturar('etapa2', 'Continuar');
 
       await page.getByRole('button', { name: 'Continuar' }).click();
       await expect(page.getByLabel('Buscar em exercícios')).toBeVisible();
-      await capturar('etapa3');
+      await capturar('etapa3', 'Gerar prévia');
 
       await page.getByRole('button', { name: 'Gerar prévia' }).click();
       await expect(page.getByText('Treinos e dietas entram em rascunho: nada é publicado e o aluno não vê nada até você revisar e publicar cada plano.')).toBeVisible();
-      await capturar('etapa4');
+      await capturar('etapa4', 'Ver a amostra');
 
       await page.getByRole('button', { name: 'Ver a amostra' }).click();
       await expect(page.getByText('Alunos 1 a 3 de 3')).toBeVisible();
-      await capturar('etapa5');
+      await capturar('etapa5', 'Confirmar importação');
 
       await page.getByRole('button', { name: 'Confirmar importação' }).click();
       await expect(page.getByRole('button', { name: 'Concluir' })).toBeVisible();
-      await capturar('etapa6');
+      await capturar('etapa6', 'Concluir');
 
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);

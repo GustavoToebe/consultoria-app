@@ -39,10 +39,11 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
  * Padrões do acompanhamento (Configurações › Alunos e atendimento; 28/11, colunas e exemplos ao vivo): o prazo da nova
  * atualização, a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
- * área medida da `Tela`): três a partir de 1440 (a prévia "Como a aluna vê" numa coluna própria), duas de 900 a 1439 (a
- * prévia embaixo das fases) e uma abaixo disso. Nas três, a linha estica as colunas e cada coluna estica o seu último
- * cartão (30/11): Atualização e Peso, Ciclo e a prévia terminam na mesma base (por isso a prévia não gruda mais ao rolar:
- * da altura da coluna, não teria onde andar). As colunas ficam sempre na mesma ordem e no mesmo invólucro:
+ * área medida da `Tela`): três a partir de 1520 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1519
+ * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas duas e nas três, a linha estica as
+ * colunas e cada coluna estica o seu último cartão (30/11): todas terminam na mesma base, e a sobra fica no fim do cartão,
+ * nunca dentro de uma caixa de texto ou da "tela" da prévia (correção de 30/11). As colunas ficam sempre na mesma ordem e no
+ * mesmo invólucro:
  * trocar de arranjo não remonta os campos. A fase da prévia é daqui porque o campo e a prévia podem estar em colunas
  * diferentes.
  */
@@ -102,7 +103,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
 
   return (
     <View style={estilos.tudo}>
-      <View style={lado ? [estilos.linha, colunas.tipo === 'tres' ? estilos.linhaEsticada : null] : estilos.coluna}>
+      <View style={lado ? estilos.linha : estilos.coluna}>
         {esquerda}
         {cicloHabilitado ? (
           <View testID="coluna-do-ciclo" style={colunas.tipo === 'tres' ? { width: colunas.ciclo, flexShrink: 0 } : lado ? estilos.flexivel : null}>
@@ -127,10 +128,8 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
 const estilos = StyleSheet.create({
   tudo: { gap: espaco(2) },
   coluna: { gap: espaco(2) },
-  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DAS_COLUNAS },
-  // Só nas três: as colunas ficam da altura da mais alta e o `esticado` leva o último cartão de cada uma até a base. Nas
-  // duas o ciclo leva a prévia embaixo e fica bem mais alto: esticar a esquerda abriria um buraco no Peso.
-  linhaEsticada: { alignItems: 'stretch' },
+  // As colunas ficam da altura da mais alta e o `esticado` leva o último cartão de cada uma até a base.
+  linha: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DAS_COLUNAS },
   flexivel: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   colunaDaPrevia: { flexShrink: 0 },
   esticado: { flexGrow: 1 },

@@ -11,7 +11,7 @@ import {
 } from '../../dominio/financeiro';
 import type { ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -74,8 +74,13 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   return (
     <Cartao titulo={TITULO} nivel={3} descricao={TEXTO_RECEBIMENTO_ONLINE} style={style} preencher
       acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'neutro'} /> : undefined}>
-      {aviso}
-      {corpo}
+      {/* Na largura de formulário (30/11): em 2560 e 3440 os campos e o aviso esticavam até ~1600 px. */}
+      {aviso || corpo ? (
+        <View style={estilos.leitura}>
+          {aviso}
+          {corpo}
+        </View>
+      ) : null}
     </Cartao>
   );
 }
@@ -243,7 +248,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova 
             {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
           </View>
         ) : (
-          <View style={estilos.chave}>
+          <View style={[estilos.chave, estilos.grupoDaChave]}>
             <Texto variante="rotulo">API Key</Texto>
             <Texto>Chave configurada</Texto>
             <LinhaDeAcoes>
@@ -298,8 +303,11 @@ function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) 
 }
 
 const estilos = StyleSheet.create({
+  // O mesmo vão que o corpo do `Cartao` dava ao aviso e ao formulário; teto de formulário, alinhado à esquerda.
+  leitura: { gap: espaco(2), width: '100%', maxWidth: LARGURA_FORMULARIO },
   corpo: { gap: espaco(3) },
-  // Sem teto próprio (30/11): os campos acompanham a largura do cartão, sem buraco à direita.
   secao: { gap: espaco(1.5) },
-  chave: { gap: espaco(0.5) },
+  // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `secao` (12) mais a margem: o dobro.
+  chave: { gap: espaco(1) },
+  grupoDaChave: { marginBottom: espaco(0.5) },
 });

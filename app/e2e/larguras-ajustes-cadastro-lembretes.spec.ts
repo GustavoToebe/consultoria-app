@@ -7,8 +7,8 @@ import { estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './fina
 /**
  * Larguras no PC (12/11): Novo aluno saiu da faixa estreita centralizada (1040 e 640) para a largura útil,
  * com as colunas por assunto lado a lado quando o contêiner cabe; no celular, uma coluna na ordem de antes. Os campos não
- * esticam além de 560 px. Lembretes do Financeiro: aba própria (o Recebimento online é outra aba); empilhado, o cartão segue
- * com a largura de formulário (640), alinhado ao cabeçalho; em duas colunas (faixa larga), a coluna 1 tem 480 (28/11). Menu aberto (o padrão). Só dados fictícios.
+ * esticam além de 560 px. Lembretes do Financeiro: aba própria (o Recebimento online é outra aba); empilhado, o cartão ocupa
+ * a largura da área (30/11), alinhado ao cabeçalho; em duas colunas (faixa larga), a coluna 1 tem 480 (28/11). Menu aberto (o padrão). Só dados fictícios.
  */
 const CAPTURAS = process.env.E2E_CAPTURAS;
 
@@ -131,7 +131,7 @@ test.describe('Novo aluno', () => {
 });
 
 test.describe('Financeiro › Lembretes', () => {
-  for (const [largura, altura] of [...PC, [390, 844]] as const) test(`${largura} px: cartão alinhado ao cabeçalho, 640 empilhado ou 480 em duas colunas, sem rolagem horizontal`, async ({ page }) => {
+  for (const [largura, altura] of [...PC, [1366, 768], [390, 844]] as const) test(`${largura} px: cartão alinhado ao cabeçalho, na largura da área empilhado ou 480 em duas colunas, sem rolagem horizontal`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await fixarHoje(page);
     const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro()) });
@@ -143,7 +143,8 @@ test.describe('Financeiro › Lembretes', () => {
     await expect(page.getByLabel('InfiniteTag')).toHaveCount(0);
     // 28/11: os dias são "digite ou escolha" (`ui/EscolhaSuspensa`) e não esticam. As duas colunas (configuração em 480 e, ao
     // lado, a prévia do e-mail) só existem da faixa larga (área ≥ 1600: 1920 com o menu aberto), alinhadas pelo topo; em 1440
-    // e no celular a prévia desce e o cartão fica em até 640. A área mede a própria largura antes.
+    // e no celular a prévia desce e o cartão ocupa a largura da área (30/11: o teto de 640 deixava ~440 px vazios em 1366).
+    // A área mede a própria largura antes.
     const dias = page.getByRole('button', { name: /^Dias antes: / });
     const campo = await caixa(dias);
     const abas = await caixa(page.getByRole('tab', { name: 'Visão geral' }));
@@ -158,7 +159,7 @@ test.describe('Financeiro › Lembretes', () => {
       expect(Math.abs((await caixa(cartao)).width - 480)).toBeLessThan(2);
     } else {
       await expect.poll(async () => (await caixa(apoio)).y > (await caixa(ajustes)).y).toBe(true);
-      expect((await caixa(cartao)).width).toBeLessThanOrEqual(640);
+      expect(Math.abs((await caixa(cartao)).width - (await caixa(page.getByTestId('colunas-dos-lembretes'))).width)).toBeLessThan(2);
     }
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-${largura}`);

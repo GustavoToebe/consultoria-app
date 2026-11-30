@@ -40,6 +40,7 @@ jest.mock('../treino/BotaoDaPreviaDaSerie', () => ({
     require('react').createElement(require('react-native').Pressable, { accessibilityLabel: aberta ? 'Minimizar prévia' : 'Mostrar prévia para o aluno', onPress: aoTocar }),
 }));
 jest.mock('../treino/LinhaDoFormulario', () => ({
+  deveEmpilhar: () => false, LARGURA_DO_NOME_DA_LINHA: 124,
   LinhaDoFormulario: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children),
 }));
 jest.mock('./PreviaDaMobilidade', () => ({

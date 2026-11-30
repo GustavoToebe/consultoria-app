@@ -1045,6 +1045,8 @@ export interface ItemDieta {
   gordura: number | null;
   /** Fibra do item (g), calculada como os macros; nulo ou ausente (versão antiga) = "—", nunca zero; não entra na kcal. */
   fibra?: number | null;
+  /** Observação do treinador sobre o alimento (até 300; vazio = nulo; ausente em versão antiga = nulo). Só se mostra: nada é calculado. */
+  observacao?: string | null;
   manual: boolean;
   /**
    * Fatores do alimento da biblioteca, copiados pelo servidor ao publicar (só na versão publicada; no rascunho o que
