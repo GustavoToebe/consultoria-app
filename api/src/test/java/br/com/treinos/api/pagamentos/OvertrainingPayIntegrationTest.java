@@ -269,4 +269,29 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         nadaVazou(consultoria, CNPJ_REAL, CHAVE_MATRIZ, "$aact_fake");
         assertThat(ASAAS.violacoes()).isEmpty();
     }
+    @Test
+    void alterarSemOsCamposOpcionaisMantemORepasseOTelefoneEAContaEOFalseExplicitoMuda() throws Exception {
+        Map<String, Object> pedido = payloadPf(null);
+        pedido.put("repasseAutomatico", false);
+        JsonNode criada = api.put(ROTA, admin, pedido, 200);
+        assertThat(criada.get("repasseAutomatico").asBoolean()).isFalse();
+        String telefone = criada.get("telefoneMascarado").asString();
+        String conta = criada.get("contaMascarada").asString();
+
+        // Só os obrigatórios do corpo e a versão: o repasse (e o que não veio) fica como estava.
+        Map<String, Object> minimo = new LinkedHashMap<>();
+        for (String chave : new String[]{"tipoPessoa", "nomeTitular", "emailFinanceiro", "bancoCodigo", "bancoNome", "tipoConta"}) {
+            minimo.put(chave, payloadPf(null).get(chave));
+        }
+        minimo.put("versao", criada.get("versao").asLong());
+        JsonNode mantida = api.put(ROTA, admin, minimo, 200);
+        assertThat(mantida.get("repasseAutomatico").asBoolean()).isFalse();
+        assertThat(mantida.get("telefoneMascarado").asString()).isEqualTo(telefone);
+        assertThat(mantida.get("contaMascarada").asString()).isEqualTo(conta);
+
+        // Com valor: altera.
+        minimo.put("repasseAutomatico", true);
+        minimo.put("versao", mantida.get("versao").asLong());
+        assertThat(api.put(ROTA, admin, minimo, 200).get("repasseAutomatico").asBoolean()).isTrue();
+    }
 }

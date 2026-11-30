@@ -47,7 +47,11 @@ public final class CicloDtos {
 
     public record AtivarCiclo(@NotNull Integer consentimentoVersao, @Min(21) @Max(45) Integer duracaoHabitual) { }
 
-    public record ConfiguracaoCiclo(@Min(21) @Max(45) Integer duracaoHabitual, @NotNull Boolean mostrarFases) { }
+    /**
+     * {@code duracaoHabitual} (21 a 45): ausente mantém a gravada, {@code null} explícito a tira. {@code JsonNode} para separar os
+     * dois (componente nulo = a chave não veio); conferido no serviço (400 {@code DADOS_INVALIDOS}).
+     */
+    public record ConfiguracaoCiclo(tools.jackson.databind.JsonNode duracaoHabitual, @NotNull Boolean mostrarFases) { }
 
     public record RegistroRequest(@NotNull UUID id, @NotNull LocalDate inicio, LocalDate fim) { }
 

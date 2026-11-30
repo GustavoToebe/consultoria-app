@@ -122,13 +122,14 @@ public class ConfiguracaoInscricaoService {
     @Auditar(acao = "INSCRICAO_CONFIGURACAO_ALTERADA", entidade = "QUESTIONARIO", resumo = "Alterou o link de inscrição.")
     public ConfiguracaoResponse alterar(UUID questionarioId, ConfiguracaoRequest r) {
         String texto = textoDaApresentacao(r.texto());
+        UUID responsavel = r.responsavelId() == null || r.responsavelId().isNull() ? null : uuidDoResponsavel(r.responsavelId());
         Questionario q = paraAlterar(questionarioId, r.versao());
         if (r.aberta() && q.isArquivado()) {
             throw new ConflictException("Questionário arquivado não recebe inscrição. Desarquive antes de abrir o link.",
                     "QUESTIONARIO_ARQUIVADO");
         }
         q.setPublicoAberto(r.aberta());
-        q.setResponsavelPadraoId(responsaveis.exigirValido(r.responsavelId()));
+        if (r.responsavelId() != null) q.setResponsavelPadraoId(responsaveis.exigirValido(responsavel));
         if (r.texto() != null) q.setTextoApresentacao(texto);
         if (r.mostrarPrecoDosPlanos() != null) q.setMostrarPrecoDosPlanos(r.mostrarPrecoDosPlanos());
         if (r.aberta() && q.getCodigoPublico() == null) {
@@ -175,6 +176,16 @@ public class ConfiguracaoInscricaoService {
             throw new BadRequestException("O texto da página pode ter até 2000 caracteres.", "DADOS_INVALIDOS");
         }
         return Buscas.opcional(valor.asString());
+    }
+
+    /** UUID do responsável enviado (texto que não é UUID = 400 {@code DADOS_INVALIDOS}, sem repetir o valor). */
+    private static UUID uuidDoResponsavel(tools.jackson.databind.JsonNode valor) {
+        try {
+            if (valor.isString()) return UUID.fromString(valor.asString());
+        } catch (IllegalArgumentException e) {
+            // cai no 400 abaixo
+        }
+        throw new BadRequestException("Responsável inválido.", "DADOS_INVALIDOS");
     }
 
     /** Trava a linha, exige formulário de inscrição (404 de outra consultoria pelo filtro de tenant) e confere a versão. */

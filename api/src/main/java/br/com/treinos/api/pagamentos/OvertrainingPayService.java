@@ -273,7 +273,7 @@ public class OvertrainingPayService {
                     d.cep(), d.enderecoResumo(), d.rendaMensalCentavos(),
                     d.bancoCodigo(), d.bancoNome(),
                     mascararAgencia(d.agencia()), mascararConta(d.conta()),
-                    d.tipoConta(), d.repasseAutomatico(),
+                    d.tipoConta(), d.repasseAutomatico() == null || d.repasseAutomatico(),
                     situacaoInicial, statusInicial.onboardingUrl(), agora);
             SubcontaAsaas gravada;
             try {
@@ -313,7 +313,7 @@ public class OvertrainingPayService {
                     d.bancoCodigo(), d.bancoNome(),
                     d.agencia() != null ? mascararAgencia(d.agencia()) : null,
                     d.conta() != null ? mascararConta(d.conta()) : null,
-                    d.tipoConta(), d.repasseAutomatico(), agora);
+                    d.tipoConta(), d.repasseAutomatico() == null ? s.isRepasseAutomatico() : d.repasseAutomatico(), agora);
             if (tokenParaSalvar != null) {
                 s.rotacionarWebhook(cifra.cifrar(consultoriaId, tokenParaSalvar),
                         agora.plus(VALIDADE_TOKEN_ANTERIOR), agora);
@@ -374,7 +374,7 @@ public class OvertrainingPayService {
                                   String numeroEndereco, String bairro, String enderecoResumo,
                                   Long rendaMensalCentavos, String tipoEmpresa, LocalDate dataNascimento,
                                   String bancoCodigo, String bancoNome, String agencia, String conta,
-                                  SubcontaAsaas.TipoConta tipoConta, boolean repasseAutomatico) {
+                                  SubcontaAsaas.TipoConta tipoConta, Boolean repasseAutomatico) {
     }
 
     private record SubcontaSnapshot(UUID id, String apiKeyCifrada, String documentoCifrado, String walletId,
@@ -473,7 +473,7 @@ public class OvertrainingPayService {
         return new DadosValidados(tipoPessoa, docLimpo, nome, email, telefoneLimpo, cepLimpo,
                 endereco, numero, bairro, resumo, r.rendaMensalCentavos(), tipoEmpresa, dataNascimento,
                 bancoCodigo, bancoNome, agencia, conta, tipoConta,
-                r.repasseAutomatico() == null || r.repasseAutomatico());
+                r.repasseAutomatico());
     }
 
     static String mascararDocumento(SubcontaAsaas.TipoPessoa tipo, String digitos) {

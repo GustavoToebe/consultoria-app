@@ -4,6 +4,9 @@ import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
 import br.com.treinos.api.treino.ConteudoTreino;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +27,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** LGPD fail-closed: nada do arquivo vai a um provedor sem a propriedade explícita. Só valores fictícios. */
+@ExtendWith(OutputCaptureExtension.class)
 class RoteadorInterpretadorIaTest {
 
     private static final String SENTINELA = "Sentinela Zzyx Fulano";
@@ -99,6 +103,20 @@ class RoteadorInterpretadorIaTest {
         assertThat(exec.fallbackParaRegras()).isTrue();
         assertThat(exec.motivoFallback()).isEqualTo("ERRO_DEFINITIVO");
         assertThat(exec.resultado().grupos()).hasSize(1);
+    }
+
+    @Test
+    void logDeUsoTrazTipoEIdDoPedidoMasNuncaAMensagemDoProvedor(CapturedOutput saida) {
+        String repetido = "mensagem-do-provedor-9f3a " + SENTINELA;
+        when(claude.interpretar(any())).thenThrow(new FalhaDefinitivaDoProvedor("Falha na chamada Claude (HTTP 400).",
+                new FalhaDoProvedor.Detalhe("invalid_request_error", "req_fake123", repetido)));
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+
+        roteador.interpretarComModo(contexto(), UUID.randomUUID());
+
+        assertThat(saida.getAll()).contains("Leitura da importação assistida").contains("tipoDoErro=invalid_request_error")
+                .contains("requestId=req_fake123").doesNotContain("mensagem-do-provedor-9f3a").doesNotContain(SENTINELA)
+                .doesNotContain("mensagemDoProvedor");
     }
 
     @Test

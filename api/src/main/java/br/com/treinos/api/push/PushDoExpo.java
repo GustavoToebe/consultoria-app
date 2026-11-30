@@ -203,8 +203,8 @@ public class PushDoExpo {
                     }
                 }
             } catch (FalhaNoEnvio e) {
-                LOG.warn("Push não enviado ({}).", e.getMessage());
-                parte.forEach(m -> falhados.put(m.envio().id(), e.getMessage()));
+                LOG.warn("Push não enviado ({}).", e.codigo());
+                parte.forEach(m -> falhados.put(m.envio().id(), e.codigo()));
             } catch (RuntimeException e) {
                 LOG.warn("Push não enviado ({}).", e.getClass().getSimpleName());
                 parte.forEach(m -> falhados.put(m.envio().id(), e.getClass().getSimpleName()));

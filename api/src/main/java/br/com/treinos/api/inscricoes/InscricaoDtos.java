@@ -148,12 +148,13 @@ public final class InscricaoDtos {
     }
 
     /**
-     * {@code versao} nula só quando ainda não há configuração; {@code responsavelId} nulo = sem responsável.
+     * {@code versao} nula só quando ainda não há configuração. {@code responsavelId} ausente mantém o gravado, {@code null}
+     * explícito tira o responsável e um UUID o troca ({@code JsonNode} separa o ausente do nulo; conferido no serviço).
      * {@code mostrarPrecoDosPlanos} ausente = mantém o valor gravado (um cliente que não conhece a opção não a desliga sem querer).
      * {@code texto} (até 2000) ausente mantém o gravado; {@code null} explícito ou em branco apaga (é como o app o limpa).
      * {@code JsonNode} para separar os dois (componente nulo = a chave não veio); conferido no serviço.
      */
-    public record ConfiguracaoRequest(@NotNull Boolean aberta, UUID responsavelId, JsonNode texto,
+    public record ConfiguracaoRequest(@NotNull Boolean aberta, JsonNode responsavelId, JsonNode texto,
                                       Long versao, Boolean mostrarPrecoDosPlanos) {
     }
 
