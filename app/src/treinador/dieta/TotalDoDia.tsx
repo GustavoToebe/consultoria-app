@@ -20,17 +20,15 @@ import { PorRefeicao } from './PorRefeicao';
  * "—" sem unidade quando falta valor (nunca zero). Item que deixa o total incompleto: aviso âmbar com "Mostrar o primeiro".
  * Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título). A água saiu daqui: é configuração do plano.
  */
-export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, preencher = false }: {
+export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
   refeicoes: Refeicao[]; rotulo?: string | null; semValor: ItemSemValor[]; aoAbrirRefeicao: (uid: string) => void;
-  /** Na 3ª coluna do editor: o cartão estica até a base da coluna (mesma altura do cartão da refeição ao lado). */
-  preencher?: boolean;
 }) {
   const { rolarAte } = useRolagem();
   const t = totalDoDia(refeicoes);
   const parcial = fibraParcial(t);
   const primeiro = semValor[0];
   return (
-    <Cartao faixa style={preencher ? estilos.cresce : undefined} titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)}>
+    <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)}>
       <View style={estilos.faixa}>
         <View style={estilos.totais}>
           <View style={estilos.ladrilhos} role="list">
@@ -98,7 +96,6 @@ function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, principal }: {
 }
 
 const estilos = StyleSheet.create({
-  cresce: { flexGrow: 1 },
   // Faixa cheia (PC abaixo de 1600 px): totais e "Por refeição" lado a lado; na coluna fixa e no celular, um embaixo do outro.
   faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(4), rowGap: espaco(2) },
   totais: { flexGrow: 1, flexShrink: 1, flexBasis: 340, maxWidth: 640, minWidth: 0, gap: espaco(1) },

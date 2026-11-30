@@ -6,7 +6,8 @@ import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } f
 /**
  * Correções da tela de Dieta (30/11, à tarde) e a observação por alimento:
  * - "Dias da semana" colado na frase do convite (não mais solto acima dela);
- * - em duas colunas, o cartão da coluna do editor e o "Total do dia" terminam na linha da coluna mais alta;
+ * - em duas colunas, o cartão da coluna do editor termina na linha da coluna mais alta (o "Total do dia" fica mais baixo,
+ *   grudado abaixo da barra ao rolar);
  * - "Prévia" minimizada do complemento na faixa do título (não numa linha só para ela) e o item do índice sem o fundo
  *   de "escolhido" ao passar o mouse;
  * - campos da configuração com a largura do editor e a ajuda da Água numa linha;
@@ -141,13 +142,12 @@ for (const [largura, altura] of TELAS) {
         expect(previa.x).toBeGreaterThan(observacao.direita);
         expect(previa.x - observacao.direita).toBeLessThan(200);
       }
-      // 2 e 4) A refeição e o Total do dia (3ª coluna) terminam juntos.
-      if (totalNaColuna && largura >= 2560) {
+      // 2) A coluna central não acaba antes do Total do dia (o total segue mais baixo e grudado ao rolar; `tela-larga`).
+      if (totalNaColuna) {
         const inspetor = await caixa(page.locator('#inspetor-da-dieta'));
-        const coluna = await caixa(colunaDoTotal);
-        expect(Math.abs(coluna.base - inspetor.base)).toBeLessThanOrEqual(2);
-        const cartaoDoTotal = await caixa(colunaDoTotal.locator('> div').first());
-        expect(Math.abs(cartaoDoTotal.base - coluna.base)).toBeLessThanOrEqual(2);
+        const cartaoDaRefeicao = await caixa(page.locator('#inspetor-da-dieta > div').first());
+        expect(inspetor.base).toBeGreaterThanOrEqual((await caixa(colunaDoTotal)).base - 1);
+        expect(Math.abs(cartaoDaRefeicao.base - inspetor.base)).toBeLessThanOrEqual(2);
       }
       // 6) "Salvar como modelo de refeição" é secundário, como o "Item manual": mesmo fundo e mesma altura.
       const salvar = page.getByRole('button', { name: /^Salvar como modelo de refeição/ });
@@ -171,7 +171,7 @@ for (const [largura, altura] of TELAS) {
       await page.getByRole('button', { name: /^Configuração do plano/ }).first().scrollIntoViewIfNeeded();
       await capturar(page, `dieta-configuracao-aberta-${sufixo}`);
 
-      // 2) Complemento aberto: o cartão vai até o fim do índice e até a base do Total do dia; "Prévia" na faixa do título.
+      // 2) Complemento aberto: o cartão vai até o fim do índice e não acaba antes do Total do dia; "Prévia" na faixa do título.
       const indice = page.getByRole('group', { name: 'Complementos do plano' });
       await indice.getByRole('button', { name: /^Suplementação/ }).click();
       const titulo = page.getByRole('heading', { name: 'Suplementação', exact: true }).first();

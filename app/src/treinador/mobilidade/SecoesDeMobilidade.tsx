@@ -67,8 +67,8 @@ type DesfazerDaTela = Desfazer<ConteudoMobilidade> & { voltarPara?: string; seca
  * Seções e itens da mobilidade na receita do editor de treino (30/11), para o plano do aluno e o modelo do Planejamento (o
  * topo de cada um fica com o editor dele). Em duas colunas: à esquerda o cartão "Nesta página" (`ui/IndiceDeSecoes`, o
  * mesmo do editor de questionário; 260 px, grudado ao rolar com a altura da área visível: "Sobre o modelo", as seções com o
- * ponto de pendência e, no rodapé, "Adicionar seção"), o editor no meio (flexível: a linha "Sobre o modelo" e o cartão da
- * seção com a faixa de ação) e, da faixa larga em diante, o Resumo à direita (320 px, o do treino, também da altura da área,
+ * ponto de pendência), o editor no meio (flexível: a linha "Sobre o modelo", o cartão da seção com a faixa de ação e,
+ * embaixo dele, o bloco "Adicionar próxima seção") e, da faixa larga em diante, o Resumo à direita (320 px, o do treino, também da altura da área,
  * para as duas colunas terminarem juntas); abaixo dela o Resumo vira a faixa compacta acima das colunas. Empilhado
  * (celular), cada seção é um cartão, com a alça no cabeçalho. Na tela larga mover a seção fica no ⋯ do cartão (o índice
  * compartilhado não tem alça); no celular, na alça e no ⋯. Excluir seção com itens confirma num painel; remover tem
@@ -207,13 +207,13 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
       aoAdicionarItem={() => { const { conteudo, uid } = adicionarItem(mob, si); aoMudar(conteudo); setItemNovo(uid); setItemAberto(uid); }} />
   );
 
-  // O único lugar de adicionar seção: no rodapé do índice (PC) ou no fim dos cartões (celular), como "Adicionar próxima refeição".
-  const botaoAdicionar = (
-    <BotaoDoBloco rotulo="Adicionar seção" tipo="acao" Icone={Plus} desabilitado={mob.secoes.length >= MAXIMO_DE_SECOES}
-      motivo={`No máximo ${MAXIMO_DE_SECOES} seções.`} aoTocar={adicionarSecao} />
-  );
+  // O único lugar de adicionar seção, o bloco tracejado "Adicionar próxima seção" (como "Adicionar próxima refeição"): no PC
+  // embaixo do cartão da seção, no editor (o índice "Nesta página" é navegação, não lugar de ação); no celular, no fim dos cartões.
   const adicionar = (
-    <BlocoAdicionar titulo="Adicionar próxima seção" descricao="Um bloco do plano, como Aquecimento ou Alongamento.">{botaoAdicionar}</BlocoAdicionar>
+    <BlocoAdicionar titulo="Adicionar próxima seção" descricao="Um bloco do plano, como Aquecimento ou Alongamento.">
+      <BotaoDoBloco rotulo="Adicionar seção" tipo="acao" Icone={Plus} desabilitado={mob.secoes.length >= MAXIMO_DE_SECOES}
+        motivo={`No máximo ${MAXIMO_DE_SECOES} seções.`} aoTocar={adicionarSecao} />
+    </BlocoAdicionar>
   );
   // "Nesta página": "Sobre o modelo" (ícone, fora da numeração) e as seções na ordem, com o que trava o salvar no ponto âmbar.
   const antesDasSecoes = sobre ? 1 : 0;
@@ -253,10 +253,11 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
     {duas && escolhida ? <LinhaComPrevia>
       <IndiceDeSecoes itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
-        aria="Índice da mobilidade" testID="indice-da-mobilidade" rodape={botaoAdicionar} style={[estilos.indice, colunaCheia]} />
+        aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, colunaCheia]} />
       <View style={estilos.editor}>
         {linhaDoSobre}
         {painel(escolhida, mob.secoes.indexOf(escolhida), true)}
+        <View style={estilos.blocoNoEditor}>{adicionar}</View>
       </View>
       {tres ? (
         <View style={[estilos.colunaDoResumo, colunaCheia, fixo ? ROLA_POR_DENTRO : null]} testID="coluna-resumo-mobilidade">
@@ -359,6 +360,9 @@ const estilos = StyleSheet.create({
   indice: { width: LARGURA_DO_INDICE_DO_EDITOR },
   // O editor fica com o resto da linha (sem teto: as três colunas enchem a área, receita do treino de 30/11).
   editor: { flex: 1, minWidth: 0, gap: espaco(3) },
+  // O bloco de adicionar no editor tem a largura de um cartão de ação (a do índice), não a da coluna: em 3440 o botão "cheio"
+  // ia a 2500 px.
+  blocoNoEditor: { width: '100%', maxWidth: LARGURA_DO_INDICE_DO_EDITOR },
   colunaDoResumo: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start' },
   // O cartão do Resumo ocupa a coluna inteira (a altura da área visível), como o índice ao lado.
   cartaoCheio: { flexGrow: 1 },

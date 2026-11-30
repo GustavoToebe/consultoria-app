@@ -240,8 +240,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           aviso={desfazer?.secao === 'variacoes' ? barra : undefined} />
       )}
       <ComColunas>{(duas, tres) => {
-        const totalDoDia = (totalNaColuna: boolean) => (
-          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} preencher={totalNaColuna} />
+        const totalDoDiaEl = (
+          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} />
         );
         // Da faixa `larga` em diante (medida na própria linha), o total vira a 3ª coluna e as três preenchem a largura;
         // antes da primeira medida vale o palpite da `TelaDoEditor` (ultralarga em Automática), para não pular no 1º quadro.
@@ -303,7 +303,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           />
         );
         return <>
-          {totalNaColuna ? null : totalDoDia(false)}
+          {totalNaColuna ? null : totalDoDiaEl}
           <View style={estilos.cabecalhoRefeicoes}>
             <Texto variante="bloco" nivel={2}>Refeições ({refs.length})</Texto>
             <LinhaDeAcoes>
@@ -339,7 +339,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                   <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
                 ) : null}
               </View>
-              {totalNaColuna ? <FixoAbaixoDaBarra rola style={[estilos.colunaTotal, { width: larguraDoTotal }]} testID="coluna-total-dieta">{totalDoDia(true)}</FixoAbaixoDaBarra> : null}
+              {totalNaColuna ? <FixoAbaixoDaBarra rola style={[estilos.colunaTotal, { width: larguraDoTotal }]} testID="coluna-total-dieta">{totalDoDiaEl}</FixoAbaixoDaBarra> : null}
             </View>
           ) : <>
             {refs.flatMap((r, ri) => (ri === avisoNoLugar ? [barra, cartao(r, ri, false)] : [cartao(r, ri, false)]))}
@@ -470,8 +470,8 @@ interface OndeDesfazer {
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
   // Lista (mestre) estreita: o inspetor fica com o resto (a opção aberta, em abas desde 19/11, tem uns 668 px em 1280 com o menu aberto).
-  // `stretch` (30/11, correções): o cartão da coluna do editor e o "Total do dia" terminam na mesma linha da coluna mais
-  // alta (regra de mesma altura dos cartões numa linha), em vez de deixarem 300 a 950 px vazios embaixo deles.
+  // `stretch` (30/11, correções): o cartão da coluna do editor termina na linha da coluna mais alta (regra de mesma altura
+  // dos cartões numa linha), em vez de deixar 300 a 950 px vazios embaixo dele e acabar antes do "Total do dia".
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   // 248 px de base (20/11 era 260, antes 280: a tabela de alimentos aparece em 1280 com o menu aberto; 25/11, a coluna
   // "Fibras (g)" numa linha só pediu mais 14 px); quase não cresce: a sobra vai à refeição.
@@ -483,7 +483,8 @@ const estilos = StyleSheet.create({
   // faixa vazia à direita); o peso 1000 deixa a lista quase parada nos 248.
   inspetor: { flexGrow: 1000, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   // Largura do total por faixa em `larguraDoTotalNaColuna` (400 na larga, 460 na ultralarga).
-  // Esticada até a altura da linha (o `maxHeight` da coluna grudada a limita à janela; rola por dentro se passar).
-  colunaTotal: { flexShrink: 0 },
+  // O total NÃO estica: precisa ser mais baixo que a linha para grudar 16 px abaixo da barra ao rolar (esticado até a
+  // linha, o `sticky` não tinha para onde andar e o total rolava junto com a refeição).
+  colunaTotal: { flexShrink: 0, alignSelf: 'flex-start' },
   cabecalhoRefeicoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
 });
