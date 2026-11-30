@@ -1,6 +1,6 @@
 # Rodada de correção do APK (29/11)
 
-Situação: Em andamento · Onde: branch `rodada-apk-29-11` (base `05a22b88`, sem push) · Atualizado: 29/11/2026
+Situação: No ar e APK gerado, falta testar no aparelho · Onde: `main` (`b64b7b57`) · Atualizado: 29/11/2026
 
 ## Objetivo
 Corrigir o que o Gustavo e o Vitor viram no APK: o aviso (push) não ativa no Android, o texto não tem tamanho menor, a aba "Conta" ocupa a barra de baixo do aluno no celular e a barra poderia sair da frente ao rolar. Não mexe em `api/`.
@@ -23,8 +23,9 @@ Corrigir o que o Gustavo e o Vitor viram no APK: o aviso (push) não ativa no An
 - [x] 4b. Descanso correndo mantém a barra à vista (R5): `barraPodeEsconder` com teste, `useDescansoCorrendo`, e2e novo (falha com o `fixa` desligado, conferido) — commit `ae88e5dd` (local); textos do push (R6) — commit `c6343535` (local)
 - [x] 5. Verificações em `baa7bbc0`: `tsc` ok, lint 0 erros (10 avisos antigos), jest 579 suítes/15.977 testes ok, e2e completa 4.264 passaram, 427 ignorados, 4 falhas: 3 intermitências (`financeiro-visao-geral-19-11`, `lista-alunos-filtros`, passam isoladas) e `visualizador-de-fotos` (corrigido no teste, commit `ceb010ef` local; 132/132); `aluno-barra-ao-rolar.spec.ts` 9/9. Capturas (29, 390 px) em `Documents/capturas-rodada-apk-29-11/`. Sem push, aguardando o ok do Gustavo
 
+- [x] 6. No ar e APK: PR #113 verde (`testar-app` 5 min 7 s), push fast-forward no `main` (`b64b7b57`), run `46336669021` com `publicar` ok. APK `preview` gerado no EAS (build `ccaa9cab-ac01-43f3-9ccb-4405e071b79b`, commit `b64b7b57`, 19 min 30 s): o log mostra `./google-services.json` e a tarefa `:app:processReleaseGoogleServices`. Falta testar no aparelho (push de compromisso, Pequeno, Conta pelo avatar, barra ao rolar)
+
 ## Fora do escopo
-- APK novo (`eas build --profile preview --platform android`): só depois do push e com o ok do Gustavo.
 - Telas com rolagem própria (MapaDeTreinos, sessão de treino): mantêm a barra fixa.
 
 ## O que ficou para trás
