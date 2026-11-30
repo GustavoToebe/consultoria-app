@@ -278,7 +278,8 @@ const estilos = StyleSheet.create({
   acaoDoComentario: { flexDirection: 'row', marginLeft: -espaco(2) },
   // Divisor como entre os comentários: o "Carregar mais" é o fim do trecho já lido.
   mais: { borderTopWidth: 1, paddingTop: espaco(1.5), gap: espaco(1) },
-  // O rodapé da folha é uma linha; o bloco de escrever ocupa a largura toda dela.
-  escrever: { flexBasis: '100%', flexGrow: 1, gap: espaco(1) },
+  // `width`, nunca `flexBasis: '100%'`: no celular o rodapé é uma coluna e o Yoga (Android/iOS) leria a base como altura (88% da folha),
+  // esmagando a lista de comentários a 0 px. Na web (CSS) a diferença não aparece.
+  escrever: { width: '100%', gap: espaco(1) },
   contador: { alignSelf: 'flex-end' },
 });
