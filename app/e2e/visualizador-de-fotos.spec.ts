@@ -108,7 +108,10 @@ for (const largura of [390, 1280, 1920]) {
       await capturar(page, `visualizador-miniaturas-${largura}-${tema}`);
 
       // A foto fica inteira dentro do palco e centralizada.
-      const imagem = await foto.getByRole('img', { name: 'Frente, 29/01/2026' }).boundingBox();
+      // Nome exato: sem isso o "Carregando: Frente, 29/01/2026" também casa e é trocado quando a foto termina de carregar.
+      const fotoNoPalco = foto.getByRole('img', { name: 'Frente, 29/01/2026', exact: true });
+      await expect(fotoNoPalco).toBeVisible();
+      const imagem = await fotoNoPalco.boundingBox();
       expect(imagem).not.toBeNull();
       expect(imagem!.x).toBeGreaterThanOrEqual(0);
       expect(imagem!.x + imagem!.width).toBeLessThanOrEqual(largura + 1);
