@@ -16,6 +16,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { ProvedorDaPrevia } from '../../ui/emPrevia';
 import { Texto } from '../../ui/Texto';
+import { PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 
 /** O ícone de cada botão, o mesmo da Conta do aluno (só desenho: os botões da prévia não fazem nada). */
 function iconeDoBotao(rotulo: string): LucideIcon {
@@ -41,7 +42,7 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
   const { cores, bordas } = useTema();
   const { pagarNoIos, pagarNoAndroid } = useSessao();
   const [verComo, setVerComo] = useState<PlataformaDoApp>('web');
-  if (!estado) return <Cartao titulo="O que o aluno vê"><Esqueleto /></Cartao>;
+  if (!estado) return <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA} preencher><Esqueleto /></Cartao>;
   const chaves = { pagarNoIos, pagarNoAndroid };
   const previa = previaNaPlataforma(
     estado,
@@ -57,7 +58,9 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
     ? 'Só o valor e o vencimento, sem botão de pagamento.'
     : previa.botoes.length > 0 ? `Botões: ${previa.botoes.join(', ')}.` : previa.combinar ?? ''}`;
   return (
-    <Cartao titulo="O que o aluno vê" descricao="Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios.">
+    // Sozinha na coluna: estica até o fim da linha nas três colunas, e o aparelho cresce com ela (sem efeito numa coluna só).
+    <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA} preencher
+      descricao="Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios.">
       <View style={estilos.corpo}>
         <Escolha rotulo="Ver como" compacta valor={verComo} aoMudar={setVerComo} opcoes={OPCOES_VER_COMO.map((o) => ({ ...o }))} />
         {/* A moldura é desenho (peças do aluno em modo prévia): o leitor de tela lê o resumo, e nada dentro dela recebe toque ou foco. */}
@@ -108,8 +111,9 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(2) },
-  aparelho: { width: '100%', maxWidth: LARGURA_DO_CELULAR, alignSelf: 'center', borderWidth: 2, overflow: 'hidden' },
+  // `flexGrow`: com o cartão esticado, o aparelho fica com a sobra (as notas descem para a base, sem buraco embaixo delas).
+  corpo: { gap: espaco(2), flexGrow: 1 },
+  aparelho: { flexGrow: 1, width: '100%', maxWidth: LARGURA_DO_CELULAR, alignSelf: 'center', borderWidth: 2, overflow: 'hidden' },
   celular: { borderRadius: 36, minHeight: 520 },
   janela: { borderRadius: RAIO_CONTROLE + 4, minHeight: 360 },
   topoDoAparelho: { height: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espaco(1.5) },

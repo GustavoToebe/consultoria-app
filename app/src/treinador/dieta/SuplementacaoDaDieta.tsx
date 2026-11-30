@@ -36,7 +36,8 @@ const RECUO = espaco(1);
  * (mover, Tirar link, Tirar cupom e Excluir com Desfazer). Sem teto de largura (26/11): colunas proporcionais (Suplemento
  * 28%, Dose 12% e Horário 10%, os dois com teto; a Observação fica com o resto). Os campos crescem sozinhos de uma a
  * duas linhas (`CampoDaTabela`; o que passar rola dentro do campo); o link do
- * produto abre fora do app (só https, `linkParaAbrir`) pelo ícone no fim do campo do nome (só com link; 27/11); o cupom fica embaixo dele. Celular:
+ * produto abre fora do app (só https, `linkParaAbrir`) pelo "Abrir produto" do ⋯ (só com link; 30/11: saiu do campo do nome,
+ * que ocupa a coluna toda); o cupom fica embaixo do nome. Celular:
  * um cartão compacto (nome em cima, "dose · horário" embaixo) que abre os campos ao tocar, um aberto por vez.
  */
 export function SuplementacaoDaDieta({ itens, porcoes, veBiblioteca, aoMudar, aoMover, aoRemover, aoAdicionarManual, aoEscolherDaBiblioteca }: {
@@ -126,24 +127,24 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
   const linkInvalido = !!s.link?.trim() && !link;
   const falta = faltaNoSuplemento(s);
   const L = LIMITES_DOS_COMPLEMENTOS;
+  const abrirLink = () => { if (link) void abrirLinkExterno(link).then((ok) => { if (!ok) avisar('Não foi possível abrir o link.', 'perigo'); }); };
   const acoes: AcaoDoMenu[] = [
     ...acoesDeMover({ nome, posicao, total, aoMover }),
+    // Na tabela o link sai do campo do nome (30/11) e mora aqui; no cartão o ícone continua ao lado do ⋯.
+    ...(tabela && link ? [{ rotulo: 'Abrir produto', detalhe: `Abre a página de ${nome} fora do app.`, Icone: ExternalLink, aoTocar: abrirLink }] : []),
     ...(s.link ? [{ rotulo: 'Tirar link', detalhe: `O aluno deixa de ver o link do produto de ${nome}.`, Icone: Link2Off, aoTocar: () => aoMudar({ link: null }) }] : []),
     ...(s.cupom ? [{ rotulo: 'Tirar cupom', detalhe: `O aluno deixa de ver o cupom de ${nome}.`, Icone: TicketX, aoTocar: () => aoMudar({ cupom: null }) }] : []),
     { rotulo: 'Excluir suplemento', detalhe: `Remover ${nome}. Dá para desfazer logo depois.`, Icone: Trash2, perigo: true, aoTocar: aoRemover },
   ];
 
-  const abrirProduto = link ? (
-    <IconeBotao Icone={ExternalLink} rotulo={`Abrir produto ${nome} (fora do app)`}
-      aoTocar={() => { void abrirLinkExterno(link).then((ok) => { if (!ok) avisar('Não foi possível abrir o link.', 'perigo'); }); }} />
-  ) : null;
-  // Na tabela os quatro campos são `CampoDaTabela` (uma a duas linhas, mesma altura e o texto na mesma linha de base). No
-  // cartão o nome quebra quantas linhas precisar (`linhasDoNome`) e os outros são de uma linha. Na tabela o link do produto
-  // é o ícone no fim do campo do nome (`acao` do `Campo`, 27/11), só quando há link: sem coluna vazia nas linhas sem link.
+  const abrirProduto = link && !tabela ? <IconeBotao Icone={ExternalLink} rotulo={`Abrir produto ${nome} (fora do app)`} aoTocar={abrirLink} /> : null;
+  // Na tabela os quatro campos são `CampoDaTabela` (uma a duas linhas, mesma altura e o texto na mesma linha de base) e o
+  // nome ocupa a coluna toda: o link do produto é "Abrir produto" no ⋯ (30/11). No cartão o nome quebra quantas linhas
+  // precisar (`linhasDoNome`) e os outros são de uma linha.
   const CampoDaLinha = tabela ? CampoDaTabela : Campo;
   const campoNome = tabela ? (
     <CampoDaTabela rotulo="Nome" rotuloAcessivel={`Nome do suplemento ${n}`} valor={s.nome} maxLength={L.campoCurto} autoFocus={focar}
-      placeholder="Ex.: Creatina" acao={abrirProduto ?? undefined} aoMudar={(nome) => aoMudar({ nome })} />
+      placeholder="Ex.: Creatina" aoMudar={(nome) => aoMudar({ nome })} />
   ) : (
     <View onLayout={(e) => setLarguraDoNome(e.nativeEvent.layout.width)}>
       <Campo rotulo="Nome" rotuloAcessivel={`Nome do suplemento ${n}`} valor={s.nome} linhas={linhasDoNome(s.nome, larguraDoNome, fatorTexto)}

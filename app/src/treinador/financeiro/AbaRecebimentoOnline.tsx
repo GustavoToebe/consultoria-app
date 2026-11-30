@@ -3,7 +3,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { buscarOvertrainingPay } from '../../api/financeiroOvertrainingPay';
 import { buscarRecebimentoOnline } from '../../api/rotas';
-import { arranjoDoRecebimento } from '../../dominio/recebimento';
+import { arranjoDoRecebimento, descricaoDasIntegracoes } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -13,6 +13,7 @@ import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { AvisoDaChaveGravada, useChaveConferida } from './AvisoDaChave';
 import { CartaoFormasDeRecebimento } from './CartaoFormasDeRecebimento';
+import { PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 import { HomologacaoOvertrainingPay } from './HomologacaoOvertrainingPay';
 import { InfinitePayConfiguracao } from './InfinitePayConfiguracao';
 import { estiloDoCartaoDaIntegracao, IntegracoesExternas } from './IntegracoesExternas';
@@ -20,9 +21,9 @@ import { KiwifyConfiguracao } from './KiwifyConfiguracao';
 import { ProvedorDoSalvar, RodapeDoRecebimento } from './SalvarDoRecebimento';
 
 /**
- * Aba Recebimento (pedido do Gustavo, 28/11): da faixa larga em diante, três colunas, formas de recebimento (480, com a
- * homologação do Overtraining Pay embaixo) | integrações externas (InfinitePay e Kiwify, lado a lado quando cabem dois cartões
- * de 480) | "O que o aluno vê" (400, fixa ao rolar); abaixo, uma coluna nessa ordem (`arranjoDoRecebimento`). As integrações
+ * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11): da faixa larga em diante, três colunas da mesma altura,
+ * formas de recebimento (480, com a homologação do Overtraining Pay embaixo) | integrações externas (as que estão na instalação,
+ * lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo, uma coluna nessa ordem (`arranjoDoRecebimento`). As integrações
  * só recolhem no celular. Aqui moram as buscas das integrações (cada uma com o próprio endpoint) e o rodapé único: qualquer
  * alteração faz aparecer "Alterações não salvas · Descartar · Salvar", que salva em sequência só o que mudou
  * (`SalvarDoRecebimento`).
@@ -64,6 +65,9 @@ export function AbaRecebimentoOnline({ podeAlterar }: { podeAlterar: boolean }) 
       {otDados ? (
         <HomologacaoOvertrainingPay
           key={otDados.versao ?? 'novo'}
+          // Embaixo das formas, é o último cartão da coluna: estica até o fim da linha nas três colunas.
+          style={PREENCHER_A_COLUNA}
+          preencher
           dados={otDados}
           podeAlterar={podeAlterar}
           aoMudar={cargaOvertrainingPay.definir}
@@ -79,6 +83,7 @@ export function AbaRecebimentoOnline({ podeAlterar }: { podeAlterar: boolean }) 
       aberta={integracoesAbertas}
       aoAlternar={() => setIntegracoesAbertas((v) => !v)}
       ladoALado={arranjo.integracoesLadoALado}
+      descricao={descricaoDasIntegracoes({ infinitePay: recebimentoOnlineHabilitado, kiwify: kiwifyHabilitada, overtrainingPay: overtrainingPayHabilitado })}
       aviso={arranjo.integracoesRecolhem ? avisoDaChave : null}
     >
       {recebimentoOnlineHabilitado ? (

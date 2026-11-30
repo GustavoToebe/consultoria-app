@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, QrCode, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import {
   gerarCobrancaTesteOvertrainingPay,
@@ -30,7 +30,7 @@ import {
   type EstadoFormularioOvertrainingPay,
 } from '../../dominio/overtrainingPay';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FORMULARIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -55,13 +55,17 @@ interface Props {
   podeAlterar: boolean;
   aoMudar: (novo: OvertrainingPayConfigResponse) => void;
   aoRecarregar: () => void;
+  /** Vai no `Cartao` (na aba Recebimento: esticar até o fim da coluna). */
+  style?: StyleProp<ViewStyle>;
+  /** Vai no `Cartao`: o corpo acompanha o cartão esticado (`style`). */
+  preencher?: boolean;
 }
 
 /**
  * Cartão de homologação e conta de repasse do Overtraining Pay (Prancha 2).
  * Recebe `key={dados.versao ?? 'novo'}` do pai para reinicializar o estado sem `setState` em `useEffect`.
  */
-export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoRecarregar }: Props) {
+export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoRecarregar, style, preencher }: Props) {
   const { cores } = useTema();
   const { avisar } = useAviso();
 
@@ -197,6 +201,8 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
   return (
     <>
       <Cartao
+        style={style}
+        preencher={preencher}
         titulo="Homologação e conta de repasse"
         descricao="Configure o titular, a conta bancária de repasse e realize a cobrança teste para ativar o Overtraining Pay."
         acoes={(
@@ -613,7 +619,7 @@ const estilos = StyleSheet.create({
     paddingVertical: espaco(0.75),
   },
   secaoAlerta: { gap: espaco(1.5) },
-  formulario: { gap: espaco(2.5), maxWidth: LARGURA_FORMULARIO },
+  formulario: { gap: espaco(2.5) },
   secao: { gap: espaco(1.5) },
   blocoMascarado: { gap: espaco(0.75) },
   rodape: { gap: espaco(1) },

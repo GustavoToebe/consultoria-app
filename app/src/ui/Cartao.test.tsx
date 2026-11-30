@@ -74,6 +74,20 @@ describe('aoLadoDoTitulo', () => {
   });
 });
 
+describe('preencher', () => {
+  const { StyleSheet } = require('react-native') as typeof import('react-native');
+  // O invólucro do corpo: a `View` mais funda que ainda contém os filhos.
+  const crescimentoDoCorpo = (preencher?: boolean) => {
+    let r!: ReactTestRenderer;
+    act(() => { r = create(<Cartao titulo="Ciclo" preencher={preencher}><View testID="corpo" /></Cartao>); });
+    const acima = r.root.findAll((n) => String(n.type) === 'View' && n.props.testID !== 'corpo' && n.findAll((f) => f.props.testID === 'corpo').length > 0);
+    return (StyleSheet.flatten(acima[acima.length - 1].props.style) as { flexGrow?: number }).flexGrow;
+  };
+
+  it('o corpo cresce com a prop', () => expect(crescimentoDoCorpo(true)).toBe(1));
+  it('sem a prop, o corpo não cresce', () => expect(crescimentoDoCorpo()).toBeUndefined());
+});
+
 it('sem recolhivel não há botão e o corpo aparece', () => {
   const r = montar({});
   expect(botao(r)).toBeUndefined();

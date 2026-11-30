@@ -8,8 +8,9 @@ import { conferirSombra } from './sombraDoArraste';
  * Editor de dieta › Complementos (25/11): um cartão com abas (Orientações, Observações, Suplementação e, com
  * ERGOGENICO_LER, Outros), contagens, ícone de problema na aba, aba lembrada ao salvar e ao trocar de refeição,
  * orientações em lista compacta (uma aberta por vez, reordenar, excluir com Desfazer, nova já aberta), observações com
- * contador e suplementação em tabela (cabeçalho uma vez, nome em duas linhas, link, ⋯) ou cartões no celular.
- * Só dados fictícios.
+ * contador e suplementação em tabela (cabeçalho uma vez, nome em duas linhas, link, ⋯) ou cartões no celular. Desde
+ * 30/11, em duas colunas (a partir de 1280) não há o cartão com abas: cada complemento é um item do índice (contagem e
+ * pendência) e abre na coluna do editor; as abas ficam só no empilhado. Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000c1';
 const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000c2';
@@ -85,10 +86,44 @@ async function linhasVisiveis(campo: Locator) {
   });
 }
 
-/** O cartão Complementos (a refeição aberta também tem "Nome" e "Horário"). */
-const cartao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Complementos' }) });
+/** A partir desta janela (menu aberto) o editor tem duas colunas e os complementos moram no índice (30/11). */
+const JANELA_DE_DUAS_COLUNAS = 1280;
+const emDuasColunas = (page: Page) => page.viewportSize()!.width >= JANELA_DE_DUAS_COLUNAS;
+
+/**
+ * O complemento aberto. Empilhado, o cartão Complementos (a refeição aberta também tem "Nome" e "Horário"); em duas
+ * colunas, o cartão da coluna do editor (o primeiro: com a prévia do aluno aberta, os cartões dela ficam dentro dele).
+ */
+const cartao = (page: Page) => (emDuasColunas(page)
+  ? page.locator('#inspetor-da-dieta').getByTestId('cartao').first()
+  : page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Complementos' }) }));
 
 const aba = (page: Page, nome: RegExp) => page.getByRole('tab', { name: nome });
+const indice = (page: Page) => page.getByRole('group', { name: 'Complementos do plano' });
+/** Item do índice pelo nome acessível inteiro ("Suplementação, 3 suplementos, pendente: falta a dose"). */
+const itemDoIndice = (page: Page, rotulo: string) => indice(page).getByRole('button', { name: rotulo, exact: true });
+
+type Complemento = 'Orientações' | 'Observações' | 'Suplementação' | 'Outros';
+
+/** Abre o complemento: pela aba (empilhado) ou pelo item do índice, que o leva à coluna do editor (duas colunas). */
+async function abrirComplemento(page: Page, nome: Complemento) {
+  if (!emDuasColunas(page)) return aba(page, new RegExp(`^${nome}`)).click();
+  await indice(page).getByRole('button', { name: new RegExp(`^${nome},`) }).click();
+  await expect(cartao(page).getByRole('heading', { name: nome, exact: true }).first()).toBeVisible();
+}
+
+/**
+ * Largura do conteúdo do cartão (sem borda nem recuo). O cartão com título não tem recuo próprio: a faixa do título vai
+ * rente às bordas e o recuo fica no corpo, o último filho; então mede o corpo.
+ */
+const larguraInterna = (l: Locator) => l.evaluate((cartao) => {
+  const px = (v: string) => parseFloat(v) || 0;
+  const interna = (e: Element) => {
+    const cs = getComputedStyle(e);
+    return e.getBoundingClientRect().width - px(cs.borderLeftWidth) - px(cs.borderRightWidth) - px(cs.paddingLeft) - px(cs.paddingRight);
+  };
+  return px(getComputedStyle(cartao).paddingLeft) > 0 ? interna(cartao) : interna(cartao.lastElementChild!);
+});
 
 /** Os nomes das orientações na ordem da tela (pelo nome acessível de cada linha). */
 async function ordemDasOrientacoes(page: Page) {
@@ -110,31 +145,55 @@ async function arrastar(page: Page, alca: Locator, alvo: Locator) {
 }
 
 for (const largura of [1280, 390]) {
-  test(`complementos: abas com contagem e problema, aba lembrada ao salvar e ao trocar de refeição (${largura}px)`, async ({ page }) => {
+  test(`complementos: contagem e problema (abas no celular, índice em duas colunas), escolha lembrada ao salvar e ao trocar de refeição (${largura}px)`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { largura });
-    // Contagens reais; Observações não conta; o suplemento sem dose avisa na própria aba (a orientação sem título avisa só
-    // no campo Título, 27/11).
-    await expect(aba(page, /^Orientações \(3\)$/)).toHaveAttribute('aria-selected', 'true');
-    await expect(aba(page, /^Observações$/)).toBeVisible();
-    await expect(aba(page, /^Suplementação \(3\), com aviso$/)).toBeVisible();
-    await expect(aba(page, /^Outros \(3\)$/)).toBeVisible();
-    // Uma aba aberta por vez, na largura toda: só a lista das orientações está na tela.
+    const duas = largura >= JANELA_DE_DUAS_COLUNAS;
+    // Contagens reais; Observações não conta; o suplemento sem dose avisa no próprio complemento (a orientação sem título
+    // avisa só no campo Título, 27/11). Em duas colunas não há abas: o índice traz a contagem e o que falta.
+    if (duas) {
+      await expect(aba(page, /^Orientações/)).toHaveCount(0);
+      await expect(itemDoIndice(page, 'Orientações, 3 orientações')).toBeVisible();
+      await expect(itemDoIndice(page, 'Observações, Com texto')).toBeVisible();
+      await expect(itemDoIndice(page, 'Suplementação, 3 suplementos, pendente: falta a dose')).toBeVisible();
+      await expect(itemDoIndice(page, 'Outros, 3 itens')).toBeVisible();
+      await abrirComplemento(page, 'Orientações');
+      await expect(itemDoIndice(page, 'Orientações, 3 orientações')).toHaveAttribute('aria-current', 'true');
+    } else {
+      await expect(aba(page, /^Orientações \(3\)$/)).toHaveAttribute('aria-selected', 'true');
+      await expect(aba(page, /^Observações$/)).toBeVisible();
+      await expect(aba(page, /^Suplementação \(3\), com aviso$/)).toBeVisible();
+      await expect(aba(page, /^Outros \(3\)$/)).toBeVisible();
+    }
+    // Um complemento aberto por vez: só a lista das orientações está na tela.
     await expect(page.getByRole('button', { name: /^Orientação 1 de 3: Hidratação/ })).toBeVisible();
     await expect(page.getByLabel('Observações (opcional)')).toHaveCount(0);
 
-    // Uma mudança (para o "Salvar rascunho" valer) e a aba Suplementação aberta.
-    await aba(page, /^Observações$/).click();
+    // Uma mudança (para o "Salvar rascunho" valer) e a Suplementação aberta.
+    await abrirComplemento(page, 'Observações');
     await page.getByLabel('Observações (opcional)').fill('Texto fictício.');
-    await aba(page, /^Suplementação/).click();
-    await expect(aba(page, /^Suplementação/)).toHaveAttribute('aria-selected', 'true');
-    // Salvar não volta à primeira aba.
+    await abrirComplemento(page, 'Suplementação');
+    const suplementacao = duas ? indice(page).getByRole('button', { name: /^Suplementação,/ }) : aba(page, /^Suplementação/);
+    const marca = duas ? 'aria-current' : 'aria-selected';
+    await expect(suplementacao).toHaveAttribute(marca, 'true');
+    // Salvar não volta ao primeiro complemento.
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho')).length).toBe(1);
-    await expect(aba(page, /^Suplementação/)).toHaveAttribute('aria-selected', 'true');
-    // Trocar de refeição também não.
-    if (largura >= 1280) await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();
-    else await page.getByRole('button', { name: '12:00 · Almoço, fechado' }).click();
-    await expect(aba(page, /^Suplementação/)).toHaveAttribute('aria-selected', 'true');
+    await expect(suplementacao).toHaveAttribute(marca, 'true');
+    if (duas) {
+      await expect(page.getByLabel('Nome do suplemento 1')).toHaveValue(NOME_LONGO);
+      // Em duas colunas a refeição escolhida toma a coluna do editor (o complemento sai dela); o índice traz a
+      // Suplementação de volta como estava.
+      await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();
+      await expect(suplementacao).not.toHaveAttribute('aria-current', 'true');
+      await expect(page.getByLabel('Nome do suplemento 1')).toHaveCount(0);
+      await abrirComplemento(page, 'Suplementação');
+      await expect(suplementacao).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByLabel('Nome do suplemento 1')).toHaveValue(NOME_LONGO);
+    } else {
+      // Empilhado, trocar de refeição também não troca a aba.
+      await page.getByRole('button', { name: '12:00 · Almoço, fechado' }).click();
+      await expect(suplementacao).toHaveAttribute('aria-selected', 'true');
+    }
     // O corpo salvo leva os complementos como estavam (só a apresentação mudou).
     const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho'));
     const salvo = (put?.corpo as { conteudo: ConteudoDieta }).conteudo;
@@ -148,8 +207,12 @@ for (const largura of [1280, 390]) {
   });
 }
 
+// Em 1280 a parte do editor na coluna fica abaixo de 720 px: a edição continua na própria linha (lado a lado a partir
+// dali, `dieta-complementos-ultralarga.spec.ts`).
 test('orientações: abre na linha, uma aberta por vez, reordena, exclui com Desfazer e a nova nasce aberta (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { largura: 1280 });
+  await abrirComplemento(page, 'Orientações');
+  await expect(page.getByRole('listbox', { name: 'Orientações da dieta' })).toHaveCount(0);
   expect(await ordemDasOrientacoes(page)).toEqual(['Hidratação', 'Preparo', 'sem título']);
   // Fechadas: o título e o começo do texto; nenhum campo.
   await expect(page.getByText('Beba água ao longo do dia', { exact: false })).toBeVisible();
@@ -178,22 +241,22 @@ test('orientações: abre na linha, uma aberta por vez, reordena, exclui com Des
   await page.getByRole('button', { name: 'Mais ações de Hidratação' }).click();
   await page.getByRole('button', { name: /^Excluir orientação/ }).click();
   await expect(page.getByText('Orientação “Hidratação” removida.')).toBeVisible();
-  await expect(aba(page, /^Orientações \(2\)/)).toBeVisible();
+  await expect(itemDoIndice(page, 'Orientações, 2 orientações')).toBeVisible();
   await page.getByRole('button', { name: 'Desfazer' }).first().click();
-  await expect(aba(page, /^Orientações \(3\)/)).toBeVisible();
+  await expect(itemDoIndice(page, 'Orientações, 3 orientações')).toBeVisible();
 
   // A nova nasce aberta, com o foco no título, e as outras fecham.
   await page.getByRole('button', { name: 'Adicionar orientação' }).click();
   await expect(page.getByLabel('Título da orientação 4')).toBeFocused();
   await expect(page.getByLabel('Título da orientação 1')).toHaveCount(0);
-  await expect(aba(page, /^Orientações \(4\)$/)).toBeVisible();
+  await expect(itemDoIndice(page, 'Orientações, 4 orientações')).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
 
 test('observações: largura de leitura e contador de caracteres (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { largura: 1280 });
-  await aba(page, /^Observações$/).click();
+  await abrirComplemento(page, 'Observações');
   const campo = page.getByLabel('Observações (opcional)');
   await expect(campo).toHaveValue('Evite frituras.');
   await expect(page.getByLabel('15 de 8.000 caracteres')).toBeVisible();
@@ -209,7 +272,7 @@ test('observações: largura de leitura e contador de caracteres (1280px)', asyn
 
 test('suplementação em tabela: cabeçalho uma vez, nome em duas linhas, link, ⋯ e os dois botões (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { largura: 1280 });
-  await aba(page, /^Suplementação/).click();
+  await abrirComplemento(page, 'Suplementação');
   for (const titulo of ['Suplemento', 'Dose prescrita', 'Horário', 'Observação']) await expect(cartao(page).getByText(titulo, { exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: /^#1 ·/ })).toHaveCount(0);
   // O nome quebra em até duas linhas (o que passar rola no campo), sem a alça de redimensionar; o curto fica em uma.
@@ -218,17 +281,39 @@ test('suplementação em tabela: cabeçalho uma vez, nome em duas linhas, link, 
   expect(await nome.evaluate((el) => [el.tagName, getComputedStyle(el).resize])).toEqual(['TEXTAREA', 'none']);
   expect(await linhasVisiveis(nome)).toBe(2);
   expect(Math.round((await page.getByLabel('Nome do suplemento 2').boundingBox())!.height)).toBe(44);
-  // Link: só no que tem, ao lado do nome; cupom à vista embaixo; o que falta avisa na linha.
-  await expect(page.getByRole('button', { name: /^Abrir produto/ })).toHaveCount(1);
+  // Link: na tabela, "Abrir produto" é item do ⋯ da linha (30/11, saiu do campo do nome), só na que tem link; cupom à vista
+  // embaixo; o que falta avisa na linha.
+  const excluir = page.getByRole('button', { name: /^Excluir suplemento/ });
+  const abrirProduto = page.getByRole('button', { name: /^Abrir produto/ });
+  await expect(abrirProduto).toHaveCount(0);
+  await page.getByRole('button', { name: `Mais ações de ${NOME_LONGO}` }).click();
+  await expect(excluir).toBeVisible();
+  await expect(abrirProduto).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(excluir).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mais ações de Whey fictício' }).click();
+  await expect(excluir).toBeVisible();
+  await expect(abrirProduto).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(excluir).toHaveCount(0);
   await expect(page.getByText('TESTE10')).toBeVisible();
-  await expect(page.getByText('Falta a dose')).toHaveCount(1);
+  // O que falta avisa uma vez na tabela (e no selo do item do índice, que é outra peça).
+  await expect(cartao(page).getByText('Falta a dose')).toHaveCount(1);
+  await expect(itemDoIndice(page, 'Suplementação, 3 suplementos, pendente: falta a dose')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Suplemento da biblioteca' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Suplemento manual' })).toBeVisible();
 
   // ⋯: Tirar link e Tirar cupom.
   await page.getByRole('button', { name: `Mais ações de ${NOME_LONGO}` }).click();
   await page.getByRole('button', { name: /^Tirar link/ }).click();
-  await expect(page.getByRole('button', { name: /^Abrir produto/ })).toHaveCount(0);
+  await expect(excluir).toHaveCount(0);
+  // Sem link, o ⋯ da linha não traz mais "Abrir produto" (nem "Tirar link"); o cupom fica.
+  await page.getByRole('button', { name: `Mais ações de ${NOME_LONGO}` }).click();
+  await expect(excluir).toBeVisible();
+  await expect(abrirProduto).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Tirar link/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(excluir).toHaveCount(0);
   await expect(page.getByText('TESTE10')).toBeVisible();
 
   // Reordenar arrastando: o terceiro vai para o topo.
@@ -241,41 +326,66 @@ test('suplementação em tabela: cabeçalho uma vez, nome em duas linhas, link, 
   await page.getByRole('button', { name: 'Mais ações de Whey fictício' }).click();
   await page.getByRole('button', { name: /^Excluir suplemento/ }).click();
   await expect(page.getByText('Suplemento “Whey fictício” removido.')).toBeVisible();
-  await expect(aba(page, /^Suplementação \(2\)$/)).toBeVisible();
+  await expect(itemDoIndice(page, 'Suplementação, 2 suplementos')).toBeVisible();
   await page.getByRole('button', { name: 'Desfazer' }).first().click();
-  await expect(aba(page, /^Suplementação \(3\), com aviso$/)).toBeVisible();
+  await expect(itemDoIndice(page, 'Suplementação, 3 suplementos, pendente: falta a dose')).toBeVisible();
 
   // Manual: linha nova com o foco no nome.
   await page.getByRole('button', { name: 'Suplemento manual' }).click();
   await expect(page.getByLabel('Nome do suplemento 4')).toBeFocused();
-  await expect(page.getByText('Falta o nome')).toHaveCount(1);
+  await expect(cartao(page).getByText('Falta o nome')).toHaveCount(1);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
 
-// 26/11: sem o teto de 1400 nos Complementos; colunas proporcionais (Suplemento 28%, Dose 12% e Horário 10% com teto,
-// Observação com o resto); nome e observação inteiros em até duas linhas. Orientações: desde 27/11, na faixa `larga` em
-// diante, a lista fica com ~40% do cartão (o editor e a prévia ao lado; `dieta-complementos-ultralarga.spec.ts`).
+// 26/11: sem o teto de 1400 nos Complementos; colunas proporcionais (Suplemento 28%, Dose 12% e Horário 10% com teto e
+// piso, Observação com o resto); nome e observação inteiros em até duas linhas. Desde 30/11 o complemento abre na coluna
+// do editor (índice à esquerda e, da `larga` em diante, o Total à direita): em 1920 ela tem uns 900 px e a prévia do aluno
+// nasce minimizada (Automática abaixo de 1360), então a tabela ocupa o cartão todo, Dose e Horário ficam no piso e o nome
+// longo usa as duas linhas e rola (como em 1280); em 3440 a prévia fica ao lado e a tabela vai até ela, ainda com mais de
+// 1400. Orientações: com a parte do editor a partir de 720, a lista fica com ~40% (`dieta-complementos-ultralarga.spec.ts`).
 for (const largura of [1920, 3440]) {
-  test(`suplementação sem teto, colunas proporcionais e texto inteiro em duas linhas (${largura}px)`, async ({ page }) => {
+  test(`suplementação sem teto, colunas proporcionais e texto em duas linhas (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura, conteudo: {
       ...CONTEUDO,
       suplementacao: CONTEUDO.suplementacao.map((s, i) => (i === 0 ? { ...s, observacao: 'Misturar em 200 ml de água, todos os dias, inclusive nos dias sem treino.' } : s)),
     } });
+    const ultralarga = largura === 3440;
+    await abrirComplemento(page, 'Orientações');
     const lista = page.getByRole('listbox', { name: 'Orientações da dieta' });
     expect((await lista.boundingBox())!.width).toBeLessThan((await cartao(page).boundingBox())!.width * 0.45);
-    await aba(page, /^Suplementação/).click();
-    const tabela = (await page.getByRole('group', { name: 'Suplementação da dieta' }).boundingBox())!.width;
-    expect(tabela).toBeGreaterThan(1400);
+    await abrirComplemento(page, 'Suplementação');
+    const t = (await page.getByRole('group', { name: 'Suplementação da dieta' }).boundingBox())!;
+    const tabela = t.width;
+    const previa = page.getByRole('region', { name: 'Como o aluno vê' });
+    if (ultralarga) {
+      expect(tabela).toBeGreaterThan(1400);
+      // Sem teto: a tabela vai até a prévia ao lado (o vão entre as duas é de 24).
+      const pv = (await previa.boundingBox())!;
+      expect(pv.x - (t.x + t.width)).toBeGreaterThanOrEqual(0);
+      expect(pv.x - (t.x + t.width)).toBeLessThan(24 + 2);
+    } else {
+      // Sem teto: com a prévia minimizada, a tabela ocupa a largura toda do cartão.
+      await expect(previa).toHaveCount(0);
+      expect(Math.abs(tabela - (await larguraInterna(cartao(page))))).toBeLessThan(2);
+    }
     const celula = async (rotulo: string) => (await cartao(page).getByText(rotulo, { exact: true }).locator('..').boundingBox())!.width;
     const linha = tabela - 2 * 9; // a faixa tem 1 px de borda e 8 de recuo de cada lado
+    const entre = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
     expect(Math.abs((await celula('Suplemento')) - linha * 0.28)).toBeLessThan(2);
-    expect(Math.abs((await celula('Dose prescrita')) - Math.min(240, linha * 0.12))).toBeLessThan(2);
-    expect(Math.abs((await celula('Horário')) - Math.min(200, linha * 0.1))).toBeLessThan(2);
-    expect(await celula('Observação')).toBeGreaterThan(linha * 0.4);
+    expect(Math.abs((await celula('Dose prescrita')) - entre(linha * 0.12, 120, 240))).toBeLessThan(2);
+    expect(Math.abs((await celula('Horário')) - entre(linha * 0.1, 104, 200))).toBeLessThan(2);
+    // A Observação fica com o resto da linha (alça de 24, ⋯ de 44 e cinco vãos de 8 em volta das quatro colunas); na
+    // ultralarga, bem mais que as outras.
+    const colunas = (await celula('Suplemento')) + (await celula('Dose prescrita')) + (await celula('Horário')) + (await celula('Observação'));
+    expect(Math.abs(colunas + 24 + 44 + 5 * 8 - linha)).toBeLessThan(3);
+    if (ultralarga) expect(await celula('Observação')).toBeGreaterThan(linha * 0.4);
     for (const campo of ['Nome do suplemento 1', 'Observação do suplemento 1']) {
       const el = page.getByLabel(campo);
-      expect(await el.evaluate((e) => [e.tagName, getComputedStyle(e).resize, e.scrollHeight <= e.clientHeight + 1])).toEqual(['TEXTAREA', 'none', true]);
+      expect(await el.evaluate((e) => [e.tagName, getComputedStyle(e).resize])).toEqual(['TEXTAREA', 'none']);
+      // Na ultralarga, inteiros (sem rolar); em 1920, duas linhas inteiras à vista (o que passar rola no campo).
+      if (ultralarga) expect(await el.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+      else expect(await linhasVisiveis(el)).toBe(2);
     }
     expect(await page.getByLabel('Observação do suplemento 2').evaluate((e) => (e as HTMLTextAreaElement).rows)).toBe(1);
     // Linha de uma linha só: os quatro campos com a mesma altura (o texto na mesma linha de base).
@@ -309,21 +419,31 @@ function semSobreposicao(caixas: { x: number; y: number; width: number }[]) {
   }
 }
 
+// 30/11: na coluna do editor. Em 1920 (prévia minimizada) a linha vai na largura toda do item; em 3440 (prévia ao lado),
+// passa de 1400 como antes.
 for (const largura of [1920, 3440]) {
   test(`outros sem teto: Dose e Horário até o teto, Nome e Observação com o resto, sem sobreposição (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura, conteudo: { ...CONTEUDO, ergogenicos: OUTROS_LONGOS } });
-    await aba(page, /^Outros/).click();
+    const ultralarga = largura === 3440;
+    await abrirComplemento(page, 'Outros');
     await expect(page.getByRole('heading', { name: /^#1 · Medicação fictícia/ })).toBeVisible();
+    if (!ultralarga) await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+    // O item (borda de 1 e recuo de 12 de cada lado) tem a largura do conteúdo do cartão com a prévia minimizada.
+    const doItem = ultralarga ? null : (await larguraInterna(cartao(page))) - 2 * 13;
+    let fimDaLinha = 0;
     for (const i of [0, 1]) {
       const [nome, dose, horario] = await caixasDoItem(page, i, ['Nome', 'Dose prescrita', 'Horário']);
+      if (i === 0) fimDaLinha = horario.x + horario.width;
       semSobreposicao([nome, dose, horario]);
       expect(dose.width).toBeGreaterThanOrEqual(120);
       expect(dose.width).toBeLessThanOrEqual(241);
       expect(horario.width).toBeGreaterThanOrEqual(104);
       expect(horario.width).toBeLessThanOrEqual(201);
       expect(nome.width).toBeGreaterThan(dose.width + horario.width);
-      // Sem o teto de 1400: a linha vai na largura toda.
-      expect(horario.x + horario.width - nome.x).toBeGreaterThan(1400);
+      // Sem teto: a linha vai na largura toda do item (mais de 1400 na ultralarga, com a prévia ao lado).
+      const daLinha = horario.x + horario.width - nome.x;
+      if (doItem === null) expect(daLinha).toBeGreaterThan(1400);
+      else expect(Math.abs(daLinha - doItem)).toBeLessThan(2);
     }
     await page.getByRole('button', { name: 'Mais detalhes (princípio ativo, concentração, observação)' }).first().click();
     const [principio, concentracao, prescricao, observacao] = await caixasDoItem(page, 0, ['Princípio ativo', 'Concentração', 'Prescrição (opcional)', 'Observação']);
@@ -331,7 +451,9 @@ for (const largura of [1920, 3440]) {
     expect(principio.width).toBeLessThanOrEqual(321);
     expect(concentracao.width).toBeLessThanOrEqual(241);
     expect(prescricao.width).toBeLessThanOrEqual(321);
-    expect(observacao.width).toBeGreaterThan(principio.width + concentracao.width + prescricao.width);
+    // A Observação com o resto: vai até o fim da linha de cima (o fim do item); na ultralarga, mais que as três juntas.
+    expect(Math.abs(observacao.x + observacao.width - fimDaLinha)).toBeLessThan(2);
+    if (ultralarga) expect(observacao.width).toBeGreaterThan(principio.width + concentracao.width + prescricao.width);
     // Nome e observação longos inteiros em até duas linhas, sem a alça de redimensionar (o campo da Suplementação).
     for (const rotulo of ['Nome', 'Observação']) {
       const el = cartao(page).getByLabel(rotulo, { exact: true }).first();
@@ -394,7 +516,7 @@ test('outros no celular: a grade que quebra, um campo por linha (390px)', async 
 // mesmo que o ponteiro desde o ponto de pega, também depois de reordenar.
 test('suplementação: a sombra do arraste sai sobre a linha e acompanha o ponteiro (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { largura: 1280 });
-  await aba(page, /^Suplementação/).click();
+  await abrirComplemento(page, 'Suplementação');
   const alca = cartao(page).getByTestId('alca-de-arraste').nth(1);
   await conferirSombra(page, alca, { x: 9, y: 7 }, { x: 40, y: -60 });
   await conferirSombra(page, cartao(page).getByTestId('alca-de-arraste').nth(2), { x: -6, y: -8 }, { x: -30, y: -50 });
@@ -429,16 +551,16 @@ test('suplementação no celular: cartão compacto que abre ao tocar, um aberto 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('permissões: sem ERGOGENICO_LER não há a aba Outros; só com LER, Outros é só leitura (1280px)', async ({ page }) => {
+test('permissões: sem ERGOGENICO_LER não há Outros no índice; só com LER, Outros é só leitura (1280px)', async ({ page }) => {
   const primeira = await abrir(page, { largura: 1280, permissoes: [], conteudo: { ...CONTEUDO, ergogenicos: null } });
-  await expect(aba(page, /^Outros/)).toHaveCount(0);
-  await expect(aba(page, /^Suplementação/)).toBeVisible();
+  await expect(indice(page).getByRole('button', { name: /^Outros,/ })).toHaveCount(0);
+  await expect(indice(page).getByRole('button', { name: /^Suplementação,/ })).toBeVisible();
   expect(primeira.naoTratadas).toEqual([]);
 });
 
 test('permissões: com ERGOGENICO_LER sem ALTERAR, Outros sem ações nem edição (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { largura: 1280, permissoes: ['ERGOGENICO_LER'] });
-  await aba(page, /^Outros/).click();
+  await abrirComplemento(page, 'Outros');
   await expect(page.getByText('Seu perfil só pode ler esta lista.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Remover Item fictício/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Ergogênico/ })).toHaveCount(0);

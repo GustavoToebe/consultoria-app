@@ -253,10 +253,16 @@ for (const caso of CASOS) {
       await capturar(page, caso, v, 'painel');
       await caso.ligar(page, painel);
       await expect(painel).toBeVisible();
+      // O "Mostrar N" conta o rascunho com um pedido da lista depois de 300 ms (BarraDeFiltros, useContagemDoRascunho): esse pedido
+      // é só contagem. Espera-se ele sair antes do Cancelar; depois do Cancelar nenhum pedido novo pode sair (falha de 30/11: o
+      // Cancelar chegava antes dos 300 ms e o teste contava o pedido de contagem como "com filtro").
+      await page.waitForTimeout(500);
+      const comFiltroNoCancelar = comFiltro().length;
       await painel.getByRole('button', { name: 'Cancelar' }).click();
       await expect(painel).toHaveCount(0);
       expect(page.url()).toBe(enderecoAntes);
-      expect(comFiltro()).toEqual([]);
+      await page.waitForTimeout(500);
+      expect(comFiltro().length).toBe(comFiltroNoCancelar);
       await expect(page.getByRole('button', { name: caso.chip })).toHaveCount(0);
       await expect(botao).toBeFocused();
 

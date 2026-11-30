@@ -10,7 +10,6 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { RAIO, espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { Cartao } from '../../ui/Cartao';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { textoDoErro } from '../../ui/erros';
@@ -25,6 +24,7 @@ import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
  */
 export function ConferirOArquivo({ arquivo }: { arquivo: ArquivoEscolhido | null }) {
   const { migracaoAssistidaHabilitada, pode } = useSessao();
+  const { cores } = useTema();
   const [lido, setLido] = useState<{ de: ArquivoEscolhido; diagnostico: DiagnosticoDoArquivo } | null>(null);
   const [falha, setFalha] = useState<{ de: ArquivoEscolhido | null; erro: unknown } | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -49,19 +49,20 @@ export function ConferirOArquivo({ arquivo }: { arquivo: ArquivoEscolhido | null
   const diagnostico = lido && arquivo && lido.de === arquivo ? lido.diagnostico : null;
   const erro = falha && falha.de === arquivo ? falha.erro : null;
 
+  // Sem cartão próprio (30/11): mora no cartão do arquivo, abaixo dele, separado por um fio. O aviso "o arquivo não fica
+  // guardado" sai daqui: a planilha completa diz isso uma vez só, na coluna de apoio.
   return (
-    <Cartao titulo="Conferir o arquivo antes de importar" descricao="Mostra o que dá e o que não dá para importar, sem gravar nada. O arquivo não fica guardado.">
-      <View style={estilos.coluna}>
-        <Botao rotulo="Conferir o arquivo antes de importar" tipo="secundario" carregando={ocupado} desabilitado={!arquivo}
-          motivo="Escolha um arquivo primeiro." aoTocar={conferir} testID="conferir-arquivo" />
-        {/* Sempre montada: o leitor de tela anuncia o que entra aqui (o veredito ou o erro). */}
-        <View accessibilityLiveRegion="polite" style={estilos.coluna}>
-          {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
-          {diagnostico ? <Alerta tom={veredito(diagnostico).tom} titulo={veredito(diagnostico).titulo} texto={veredito(diagnostico).texto} /> : null}
-        </View>
-        {diagnostico ? <Resultado diagnostico={diagnostico} /> : null}
+    <View style={[estilos.coluna, estilos.secao, { borderTopColor: cores.divisor }]}>
+      <Texto variante="suave">Mostra o que dá e o que não dá para importar, sem gravar nada.</Texto>
+      <Botao rotulo="Conferir o arquivo antes de importar" tipo="secundario" carregando={ocupado} desabilitado={!arquivo}
+        motivo="Escolha um arquivo primeiro." aoTocar={conferir} testID="conferir-arquivo" />
+      {/* Sempre montada: o leitor de tela anuncia o que entra aqui (o veredito ou o erro). */}
+      <View accessibilityLiveRegion="polite" style={estilos.coluna}>
+        {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+        {diagnostico ? <Alerta tom={veredito(diagnostico).tom} titulo={veredito(diagnostico).titulo} texto={veredito(diagnostico).texto} /> : null}
       </View>
-    </Cartao>
+      {diagnostico ? <Resultado diagnostico={diagnostico} /> : null}
+    </View>
   );
 }
 
@@ -107,5 +108,6 @@ function Resultado({ diagnostico }: { diagnostico: DiagnosticoDoArquivo }) {
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(1) },
+  secao: { borderTopWidth: 1, paddingTop: espaco(2) },
   aba: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.5) },
 });

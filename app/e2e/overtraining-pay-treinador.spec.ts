@@ -10,7 +10,8 @@ import { estadoKiwify, rotasDaKiwify } from './kiwify-falso';
  * Overtraining Pay — jornada do treinador (Onda 3 E2E):
  * Hub Configurações ("Homologação e Conta de Repasse") -> Financeiro › Recebimento ->
  * Overtraining Pay na primeira linha das formas, com a homologação embaixo, e as integrações externas (InfinitePay e Kiwify)
- * ao lado ou embaixo, recolhidas só no celular (28/11) ->
+ * ao lado ou embaixo, recolhidas só no celular (28/11); nas três colunas, todas da mesma altura, com a homologação e a prévia
+ * esticadas até a base (30/11) ->
  * preenchimento de titular e conta de repasse -> PRONTA_PARA_TESTE ->
  * cobrança de teste de R$ 5,00 (QR Code Pix + Copia e Cola) -> confirmação via polling ->
  * conta "Ativo e homologado" + prévia "O que o aluno vê" atualizada.
@@ -193,8 +194,8 @@ for (const largura of LARGURAS) {
     await expect(cartaoHomologacao.first()).toBeVisible();
     await cartaoHomologacao.first().click();
 
-    // 2. Financeiro › Recebimento (28/11): Overtraining Pay na primeira linha das formas, com a homologação logo embaixo; as
-    // integrações externas (InfinitePay e Kiwify) recolhem só no celular.
+    // 2. Financeiro › Recebimento (28/11): Overtraining Pay na primeira linha das formas, com a homologação logo embaixo (nas
+    // três colunas, esticada até a base da linha, 30/11); as integrações externas (InfinitePay e Kiwify) recolhem só no celular.
     // No PC o item abre dentro de Configurações, só com essa parte do Financeiro e o título do item (28/11); no celular,
     // a tela Financeiro na aba Recebimento.
     if (largura >= 1024) {

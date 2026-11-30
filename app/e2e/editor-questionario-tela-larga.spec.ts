@@ -148,15 +148,15 @@ async function rodaDoMouse(page: Page, dy: number) {
 }
 
 /**
- * Regra das colunas (Gustavo, 28/11; `colunasComPrevia` e `larguraDoBlocoComPrevia`): índice de 260, vãos fixos de 24,
- * editor até 1400 e prévia de 440 a 720; o editor cresce primeiro, depois a prévia. O bloco (cabeçalho, barra e linha) para
- * na soma dos máximos (2428) em Automática e em 1800 em Limitada; o que sobra da área vira margem IGUAL dos dois lados,
- * nunca um buraco à direita. Medidas na página: área = largura da rolagem menos o recuo computado (não fixamos menu, barra de
- * rolagem nem recuo, que vira 48 a partir de 2400 de área).
+ * Regra das colunas (Gustavo, 28/11; sem teto desde o lote de 30/11; `colunasComPrevia`): índice de 260, vãos fixos de 24,
+ * o editor cresce primeiro até 1400, depois a prévia de 440 a 720, e o que passar disso volta ao editor. Em Automática o
+ * bloco (cabeçalho, barra e linha) é a área inteira, sem margem; em Limitada para em 1800, com margem IGUAL dos dois lados.
+ * Medidas na página: área = largura da rolagem menos o recuo computado (não fixamos menu, barra de rolagem nem recuo, que
+ * vira 48 a partir de 2400 de área).
  */
 const EDITORES = ['atualizacao', 'anamnese', 'inscricao'] as const;
 const PUBLICAR = { atualizacao: 'Publicar questionário', anamnese: 'Publicar anamnese', inscricao: 'Publicar perguntas' } as const;
-const TETO = { AUTOMATICA: 2428, LIMITADA: 1800 } as const;
+const TETO = { AUTOMATICA: Number.POSITIVE_INFINITY, LIMITADA: 1800 } as const;
 
 /** Abre um dos três editores na largura e na preferência de largura do conteúdo dadas (gravada junto com o tema). */
 async function abrirNaPreferencia(page: Page, qual: (typeof EDITORES)[number], largura: number, preferencia: keyof typeof TETO) {
@@ -164,8 +164,8 @@ async function abrirNaPreferencia(page: Page, qual: (typeof EDITORES)[number], l
   await expect(page.getByRole('button', { name: PUBLICAR[qual], exact: true })).toBeVisible();
 }
 
-// 1600 cai no índice + editor (área < 1440); 1920, 2560 e 3440 nas três colunas. 2560 com o menu aberto: ~2273 de área,
-// abaixo dos 2428 da soma dos máximos, então em Automática nada sobra (editor 1400, prévia ~565) e em Limitada 1800 centralizado.
+// 1600 cai no índice + editor (área < 1440); 1920, 2560 e 3440 nas três colunas. 2560 com o menu aberto: ~2273 de área
+// (editor 1400, prévia ~565 em Automática; 1800 centralizado em Limitada); 3440 passa dos máximos e o editor fica com o resto.
 for (const largura of [1600, 1920, 2560, 3440]) {
   for (const preferencia of ['AUTOMATICA', 'LIMITADA'] as const) {
     for (const qual of EDITORES) {
@@ -198,17 +198,17 @@ for (const largura of [1600, 1920, 2560, 3440]) {
           expect(m.bloco.x + m.bloco.largura - direitaDasColunas).toBeLessThan(1.5);
           // O botão Publicar (barra) termina onde terminam as colunas.
           expect(Math.abs(publicar.x + publicar.width - direitaDasColunas)).toBeLessThanOrEqual(2);
-          // Larguras: índice 260, vãos 24, editor até 1400 e prévia de 440 a 720, que só cresce com o editor no máximo.
+          // Larguras: índice 260, vãos 24 e prévia de 440 a 720, que só cresce com o editor em 1400 ou mais.
           expect(Math.round(i.width)).toBe(260);
           expect(Math.round(vaos)).toBe(tres ? 48 : 24);
-          expect(editor.width).toBeLessThanOrEqual(1401);
           if (p) {
             expect(p.width).toBeGreaterThanOrEqual(439);
             expect(p.width).toBeLessThanOrEqual(721);
-            if (p.width > 441) expect(Math.round(editor.width)).toBe(1400);
+            if (p.width > 441) expect(Math.round(editor.width)).toBeGreaterThanOrEqual(1400);
+            if (editor.width > 1401) expect(Math.round(p.width)).toBe(720);
           }
-          // Margem só com todas as colunas no máximo (Automática) ou com o teto de 1800 (Limitada).
-          if (m.margemEsquerda > 1 && preferencia === 'AUTOMATICA') expect([Math.round(editor.width), Math.round(p!.width)]).toEqual([1400, 720]);
+          // Automática não tem margem nenhuma; Limitada, só com o teto de 1800.
+          if (preferencia === 'AUTOMATICA') expect(m.margemEsquerda).toBeLessThanOrEqual(1);
           if (preferencia === 'LIMITADA' && p && m.area >= 1800) expect([Math.round(editor.width), Math.round(p.width)]).toEqual([1052, 440]);
         }).toPass({ timeout: 5_000 });
       });
@@ -216,18 +216,33 @@ for (const largura of [1600, 1920, 2560, 3440]) {
   }
 }
 
-test('3440 px, Automática: editor em 1400, prévia em 720 e o bloco centralizado, sem faixa vazia só à direita', async ({ page }) => {
+test('3440 px, Automática: sem teto, o editor fica com o que passa dos máximos e a prévia em 720, sem margem', async ({ page }) => {
   await abrirNaPreferencia(page, 'anamnese', 3440, 'AUTOMATICA');
   await expect(previa(page)).toBeVisible();
   await expect(async () => {
     const m = await medirArea(page);
     const p = (await previa(page).boundingBox())!;
-    expect(Math.round((await page.locator('#questionario-instrucoes').boundingBox())!.width)).toBe(1400);
+    const editor = (await page.locator('#questionario-instrucoes').boundingBox())!;
+    expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
     expect(Math.round(p.width)).toBe(720);
-    expect(Math.round(m.bloco.largura)).toBe(2428);
-    expect(m.margemEsquerda).toBeGreaterThan(100);
-    expect(Math.abs(m.margemEsquerda - m.margemDireita)).toBeLessThanOrEqual(1);
+    expect(Math.abs(editor.width - (Math.floor(m.bloco.largura) - 260 - 48 - 720))).toBeLessThanOrEqual(1);
+    expect(m.margemEsquerda).toBeLessThanOrEqual(1);
     expect(Math.abs(m.bloco.x + m.bloco.largura - (p.x + p.width))).toBeLessThan(1.5);
+  }).toPass({ timeout: 5_000 });
+});
+
+test('1920 px: o índice é um cartão com a altura da área visível e termina junto com a prévia', async ({ page }) => {
+  await abrirEditor(page, { qual: 'anamnese', largura: 1920 });
+  await expect(previa(page)).toBeVisible();
+  await expect(indice(page).getByTestId('cartao')).toHaveCount(1);
+  await indice(page).getByRole('button', { name: /^Alimentação, 10 perguntas/ }).click();
+  await expect(async () => {
+    const i = (await indice(page).boundingBox())!;
+    const p = (await previa(page).boundingBox())!;
+    expect(Math.abs(i.y - p.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(i.height - p.height)).toBeLessThanOrEqual(1);
+    // A base fica a 16 px da base da janela (o respiro do `useFixoAbaixoDaBarra`).
+    expect(Math.abs(i.y + i.height - (page.viewportSize()!.height - 16))).toBeLessThanOrEqual(2);
   }).toPass({ timeout: 5_000 });
 });
 
@@ -241,6 +256,8 @@ test('1920 px: o índice traz o resumo, a situação e os problemas, e o link do
   await page.getByLabel('Texto da pergunta').first().fill('');
   const link = indice(page).getByRole('link', { name: '1 pergunta sem texto. Ir até o problema' });
   await expect(link).toBeVisible();
+  // A seção ganha a bolinha da pendência, dita também no nome do item.
+  await expect(indice(page).getByRole('button', { name: /^Treino, 10 perguntas.*, pendente para publicar: 1 pergunta sem texto$/ })).toBeVisible();
   await indice(page).getByRole('button', { name: 'Instruções' }).click();
   await link.click();
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[id^="questionario-pergunta-"]') !== null)).toBe(true);
@@ -255,7 +272,7 @@ test('1920 px, Inscrição: "Seu contato" com os campos fixos antes das seções
   const contato = indice(page).getByRole('button', { name: 'Seu contato, 4 campos fixos' });
   await expect(contato).toBeVisible();
   // Antes, a última seção: a prévia rola para longe dos campos fixos, e "Seu contato" precisa trazê-los de volta.
-  await indice(page).getByRole('button', { name: /, (\d+ perguntas?|Sem pergunta)$/ }).last().click();
+  await indice(page).getByRole('button', { name: /, (\d+ perguntas?|Sem pergunta)( · \d+ obrigatórias?)?$/ }).last().click();
   await expect(previa(page).getByLabel('WhatsApp com DDD')).not.toBeInViewport();
   await contato.click();
   await expect(previa(page).getByLabel('WhatsApp com DDD')).toBeInViewport();

@@ -1,7 +1,6 @@
-import { Check } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
   analisarPlanilhaCompleta, confirmarPlanilhaCompleta, esquecerRespostasDaPlanilha, listarAlimentos, listarExercicios,
@@ -22,7 +21,7 @@ import {
 } from '../../../dominio/planilhaCompleta';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { useTema } from '../../../tema/TemaProvider';
-import { LARGURA_EDITOR_DE_CAMPOS, LARGURA_FORMULARIO, LARGURA_MAXIMA, RAIO, espaco } from '../../../tema/tokens';
+import { LARGURA_FORMULARIO, LARGURA_MAXIMA, RAIO, espaco } from '../../../tema/tokens';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
@@ -31,8 +30,10 @@ import { Cartao } from '../../../ui/Cartao';
 import { EscolhaEmFolha } from '../../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../../ui/Estados';
+import { Grade } from '../../../ui/Grade';
 import { useGuardaDeSaida, useSaidaGuardada } from '../../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { LinkTexto } from '../../../ui/LinkTexto';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
@@ -41,13 +42,17 @@ import { TelaDoEditor } from '../../plano/TelaDoEditor';
 import { formulario, pegarArquivoEmEspera, type ArquivoEscolhido } from '../formularioDaImportacao';
 import { ConferirOArquivo } from '../ConferirOArquivo';
 import { Numeros, ZonaDeArquivo } from '../TelaImportacao';
+import { ColunasDoAssistente } from './ColunasDoAssistente';
 import { EtapaDaAmostra, useAmostraDaPlanilha } from './EtapaDaAmostra';
+import { IndicadorDeEtapas, LARGURA_DO_TEXTO } from './IndicadorDeEtapas';
 import { ProblemasAgrupados } from './ProblemasAgrupados';
+import { RodapeDoAssistente } from './RodapeDoAssistente';
 
-/** Abaixo desta largura o indicador de etapas vira "Etapa N de 5" (6 com a amostra). */
-const LARGURA_ESTREITA = 600;
 /** Quantas tabelas de uma aba em blocos a lista mostra (o resto só conta). */
 const BLOCOS_MOSTRADOS = 30;
+const VAO_DOS_ITENS = espaco(1.5);
+/** Abas e nomes em colunas de pelo menos 480 px (nome e escolha lado a lado), até 4: a tela larga enche sem esticar a linha. */
+const colunasDosItens = (largura: number) => Math.max(1, Math.min(4, Math.floor((largura + VAO_DOS_ITENS) / (480 + VAO_DOS_ITENS))));
 
 /** Uma parte JSON do FormData (na web um Blob `application/json`, no celular o texto). */
 function parteJson(dados: FormData, nome: string, valor: unknown) {
@@ -80,12 +85,14 @@ async function formularioDaPlanilha(arquivo: ArquivoEscolhido, respostas?: Respo
 /** `voltarPara`: a tela de Importação de onde a pessoa veio (a rota inteira ou, aberta em Configurações, o item de lá). */
 export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: { voltarPara?: '/treinador/importacao' | '/treinador/configuracoes/importacao' } = {}) {
   const { pode, migracaoAssistidaHabilitada } = useSessao();
-  const { cores } = useTema();
   const router = useRouter();
   const { avisar } = useAviso();
   const { confirmar: confirmarSaida } = useSaidaGuardada();
   const [etapa, setEtapa] = useState<EtapaDaPlanilha>(1);
-  const [largura, setLargura] = useState<number>(LARGURA_MAXIMA);
+  // Até a medida chegar, a janela: no celular o 1º quadro já sai em uma coluna, sem o indicador largo piscar.
+  // shortcut: não desconta o menu lateral (1024 a 1200 px de janela podem abrir em duas colunas por um quadro); trocar pela estimativa da `TelaDoEditor` se incomodar.
+  const janela = useWindowDimensions().width;
+  const [largura, setLargura] = useState<number>(janela);
   // Vindo da entrada única (`/nova`), o arquivo já chega escolhido (só em memória; o inicializador o tira de lá).
   const [arquivo, setArquivo] = useState<ArquivoEscolhido | null>(pegarArquivoEmEspera);
   const [daEntrada] = useState(arquivo);
@@ -100,7 +107,7 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
   const [preenchidas, setPreenchidas] = useState(0);
   /** Só a resposta do último pedido vale. */
   const pedido = useRef(0);
-  const estreita = largura < LARGURA_ESTREITA;
+  const estreita = largura < LARGURA_DO_TEXTO;
   // A amostra lê o arquivo com as mesmas respostas da prévia: o hash dela é o que a confirmação confere.
   const amostra = useAmostraDaPlanilha(arquivo && analise ? () => formularioDaPlanilha(arquivo, respostasParaApi(analise, respostas)) : null, () => {
     setEtapa((e) => (e === ETAPA_AMOSTRA ? ETAPA_PREVIA : e));
@@ -235,6 +242,11 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
     setErro(null);
     if (etapa > 1 && etapa < ETAPA_RESULTADO) setEtapa((etapa - 1) as EtapaDaPlanilha);
   };
+  /** O indicador volta direto a uma etapa feita: o mesmo que tocar Voltar até ela (nada é descartado no caminho). */
+  const irParaEtapa = (e: EtapaDaPlanilha) => {
+    setErro(null);
+    if (e < etapa && etapa < ETAPA_RESULTADO) setEtapa(e);
+  };
 
   useGuardaDeSaida(etapa < ETAPA_RESULTADO && !!arquivo);
   const aoCancelar = () => confirmarSaida(() => router.replace(voltarPara));
@@ -249,66 +261,72 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
   // Na amostra, a confirmação espera só a primeira página (o hash); se ela falhou, vale o hash da prévia.
   const esperandoAmostra = etapa === ETAPA_AMOSTRA && !amostra.hash && amostra.carregando;
   const semAlunoMarcado = !!amostra.pagina && todosIgnorados(amostra.pagina.total, ignorados);
-  const botoes = etapa === ETAPA_RESULTADO ? (
-    <Botao rotulo="Concluir" aoTocar={aoConcluir} />
-  ) : (
-    <>
-      <Botao rotulo={etapa === 1 ? 'Cancelar' : 'Voltar'} tipo="secundario" aoTocar={etapa === 1 ? aoCancelar : voltar}
-        desabilitado={ocupado && etapa >= ETAPA_PREVIA} motivo="Aguarde." />
-      {etapa < ETAPA_PREVIA ? (
-        <Botao rotulo={etapa === 3 ? 'Gerar prévia' : 'Continuar'} carregando={ocupado && etapa === 1} desabilitado={motivo !== null}
-          motivo={motivo ?? undefined} aoTocar={avancar} />
-      ) : etapa === ETAPA_PREVIA && comAmostra ? (
-        <Botao rotulo="Ver a amostra" desabilitado={!previa || ocupado} motivo="Gere a prévia antes de ver a amostra." aoTocar={avancar} />
-      ) : (
-        <Botao rotulo="Confirmar importação" carregando={ocupado} desabilitado={!previa || esperandoAmostra || semAlunoMarcado}
-          motivo={!previa ? 'Gere a prévia antes de confirmar.' : semAlunoMarcado ? TODOS_IGNORADOS : 'Aguarde a amostra.'} aoTocar={confirmar} />
-      )}
-    </>
-  );
+  const voltarBloqueado = ocupado && etapa >= ETAPA_PREVIA;
+  // O principal de cada etapa. O motivo dele desabilitado vai ao lado dos botões, no rodapé (não no `Botao`).
+  const primario = etapa === ETAPA_RESULTADO
+    ? { rotulo: 'Concluir', carregando: false, desabilitado: false, motivo: null }
+    : etapa < ETAPA_PREVIA
+      ? { rotulo: etapa === 3 ? 'Gerar prévia' : 'Continuar', carregando: ocupado && etapa === 1, desabilitado: motivo !== null, motivo }
+      : etapa === ETAPA_PREVIA && comAmostra
+        ? { rotulo: 'Ver a amostra', carregando: false, desabilitado: !previa || ocupado, motivo: ocupado ? 'Aguarde.' : 'Gere a prévia antes de ver a amostra.' }
+        : {
+          rotulo: 'Confirmar importação', carregando: ocupado, desabilitado: !previa || esperandoAmostra || semAlunoMarcado,
+          motivo: !previa ? 'Gere a prévia antes de confirmar.' : semAlunoMarcado ? TODOS_IGNORADOS : 'Aguarde a amostra.',
+        };
+  // A ação fica fora do objeto: `avancar` e `confirmar` mexem no `pedido` (ref) e o lint não deixa ler um objeto que as guarda durante o render.
+  const aoTocarOPrimario = etapa === ETAPA_RESULTADO ? aoConcluir : etapa < ETAPA_PREVIA || (etapa === ETAPA_PREVIA && comAmostra) ? avancar : confirmar;
+  // Como no `Botao`: carregando não explica nada (o giro já diz); com o Voltar travado, o "Aguarde." dele.
+  const motivoDoRodape = primario.desabilitado && !primario.carregando ? primario.motivo : voltarBloqueado ? 'Aguarde.' : null;
 
-  // Tela larga (24/11): as etapas são um editor de campos (nome à esquerda, resposta à direita) e param em
-  // `LARGURA_EDITOR_DE_CAMPOS`, alinhadas à esquerda; os botões do rodapé acompanham a borda do conteúdo.
-  const rodape = <View style={[estilos.rodape, estilos.limite]}>{botoes}</View>;
+  const rodape = (
+    <RodapeDoAssistente estado={etapa < ETAPA_RESULTADO ? 'Nada foi gravado ainda.' : null} motivo={motivoDoRodape} estreita={estreita}>
+      {etapa < ETAPA_RESULTADO ? (
+        <Botao rotulo={etapa === 1 ? 'Cancelar' : 'Voltar'} tipo="secundario" aoTocar={etapa === 1 ? aoCancelar : voltar} desabilitado={voltarBloqueado} />
+      ) : null}
+      <Botao rotulo={primario.rotulo} aoTocar={aoTocarOPrimario} carregando={primario.carregando} desabilitado={primario.desabilitado} />
+    </RodapeDoAssistente>
+  );
 
   return (
     <TelaDoEditor largura={LARGURA_MAXIMA} rodape={rodape}
       cabecalho={<Cabecalho titulo="Planilha completa" descricao="Alunos, pesos, treinos e dietas de uma vez. Nada é gravado antes de Confirmar importação; treinos e dietas entram em rascunho."
         trilha={[{ rotulo: 'Importação', href: voltarPara }]} />}
-      barra={<View style={estilos.limite}><Etapas etapa={etapa} estreita={estreita} comAmostra={comAmostra} /></View>}>
-      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={[estilos.coluna, estilos.limite]}>
+      barra={<IndicadorDeEtapas etapas={etapasDaPlanilha(comAmostra)} atual={etapa} largura={largura}
+        aoVoltarPara={etapa < ETAPA_RESULTADO && !voltarBloqueado ? irParaEtapa : null} />}>
+      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.coluna}>
         {/* Sem conexão na leitura ou na prévia, o "Tentar de novo" repete o pedido; a confirmação o treinador refaz. */}
         {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro}
           tentarDeNovo={etapa === ETAPA_PREVIA && !previa ? gerarPrevia : etapa === 1 && !analise ? ler : undefined} /> : null}
 
         {etapa === 1 ? (
-          <>
-            <Cartao titulo="Carregue a planilha (.xlsx ou .csv)" descricao="Uma planilha com várias abas: alunos, pesos, rotinas e exercícios dos treinos, planos de dieta, refeições, suplementos e a lista de exercícios. O arquivo não fica guardado.">
-              <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} />
+          <ColunasDoAssistente largura={largura} apoio={<ApoioDoArquivo podeDicionario={pode('ALUNO_LER')} />} principal={
+            <Cartao titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
+              <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
+              {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
+              <ConferirOArquivo arquivo={arquivo} />
             </Cartao>
-            {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
-            <ConferirOArquivo arquivo={arquivo} />
-            <Texto variante="suave">Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas, sem gravar nada. Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.</Texto>
-          </>
+          } />
         ) : null}
 
-        {etapa === 2 && analise ? <EtapaDasAbas analise={analise} respostas={respostas} aoMudar={mudarRespostas} aoEsquecer={aoEsquecer} /> : null}
+        {etapa === 2 && analise ? <EtapaDasAbas analise={analise} respostas={respostas} aoMudar={mudarRespostas} aoEsquecer={aoEsquecer} largura={largura} /> : null}
 
         {etapa === 3 && analise ? <EtapaDosNomes analise={analise} respostas={respostas} aoMudar={mudarRespostas}
           podeBiblioteca={pode('BIBLIOTECA_LER')} preenchidas={preenchidas} /> : null}
 
         {etapa === ETAPA_PREVIA && analise ? (
-          <>
-            {desatualizada ? (
-              <Cartao titulo="A prévia ficou desatualizada">
-                <Alerta tom="atencao" texto="Algo mudou desde a prévia (o arquivo ou as respostas). Nada foi gravado. Gere a prévia de novo e confira antes de confirmar." />
-                <LinhaDeAcoes><Botao rotulo="Gerar a prévia de novo" tipo="acao" aoTocar={gerarPrevia} /></LinhaDeAcoes>
-              </Cartao>
-            ) : null}
-            {ocupado && !previa && !desatualizada ? <><Texto variante="suave">Montando a prévia…</Texto><Esqueleto cartoes={1} /></> : null}
-            {amostra.indisponivel && ignorados.length > 0 ? <Alerta tom="atencao" texto={textoDosIgnoradosSemAmostra(ignorados.length)} /> : null}
-            {previa ? <Previa previa={previa} /> : null}
-          </>
+          <ColunasDoAssistente largura={largura} apoio={previa ? apoioDaPrevia(previa) : null} principal={
+            <>
+              {desatualizada ? (
+                <Cartao titulo="A prévia ficou desatualizada">
+                  <Alerta tom="atencao" texto="Algo mudou desde a prévia (o arquivo ou as respostas). Nada foi gravado. Gere a prévia de novo e confira antes de confirmar." />
+                  <LinhaDeAcoes><Botao rotulo="Gerar a prévia de novo" tipo="acao" aoTocar={gerarPrevia} /></LinhaDeAcoes>
+                </Cartao>
+              ) : null}
+              {ocupado && !previa && !desatualizada ? <><Texto variante="suave">Montando a prévia…</Texto><Esqueleto cartoes={1} /></> : null}
+              {amostra.indisponivel && ignorados.length > 0 ? <Alerta tom="atencao" texto={textoDosIgnoradosSemAmostra(ignorados.length)} /> : null}
+              {previa ? <Previa previa={previa} /> : null}
+            </>
+          } />
         ) : null}
 
         {etapa === ETAPA_AMOSTRA && previa ? (
@@ -322,38 +340,45 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
           </>
         ) : null}
 
-        {etapa === ETAPA_RESULTADO && resultado ? <Resultado resultado={resultado} /> : null}
-        {etapa < ETAPA_RESULTADO ? <Texto variante="pequeno" cor={cores.textoSuave}>Nada foi gravado ainda. O arquivo, a leitura e as suas respostas ficam só nesta tela.</Texto> : null}
+        {etapa === ETAPA_RESULTADO && resultado ? (
+          <ColunasDoAssistente largura={largura} principal={<Resultado resultado={resultado} />}
+            apoio={resultado.partesPuladas.length > 0 ? (
+              <Cartao titulo="Ficou de fora pelo seu perfil">
+                {resultado.partesPuladas.map((p) => <Texto key={p.parte}>{textoDaPartePulada(p)}</Texto>)}
+              </Cartao>
+            ) : null} />
+        ) : null}
       </View>
     </TelaDoEditor>
   );
 }
 
-/** Indicador das etapas, como o do assistente de uma aba. */
-function Etapas({ etapa, estreita, comAmostra }: { etapa: EtapaDaPlanilha; estreita: boolean; comAmostra: boolean }) {
-  const { cores } = useTema();
-  const etapas = etapasDaPlanilha(comAmostra);
-  // Sem a amostra a numeração continua 1 a 5: a posição na lista, não o número interno da etapa.
-  const posicao = Math.max(1, etapas.findIndex((e) => e.etapa === etapa) + 1);
-  const nome = etapas[posicao - 1].rotulo;
-  const total = etapas.length;
-  if (estreita) return <Texto variante="secao" accessibilityLabel={`Etapa ${posicao} de ${total}: ${nome}`}>{`Etapa ${posicao} de ${total} · ${nome}`}</Texto>;
+/**
+ * Coluna de apoio da etapa 1: as abas que a planilha pode ter (os tipos que entram, da regra), o Dicionário da importação
+ * e o bloco curto de como a leitura funciona, o único lugar do fluxo que diz que o arquivo não fica guardado.
+ * Lacuna: não há "Baixar planilha de exemplo" (nenhum arquivo de exemplo existe no app); entra aqui quando houver.
+ */
+function ApoioDoArquivo({ podeDicionario }: { podeDicionario: boolean }) {
+  const abas = opcoesDoTipoDaAba().filter((o) => o.valor !== 'IGNORAR');
   return (
-    <View style={estilos.etapas} accessible accessibilityLabel={`Etapa ${posicao} de ${total}: ${nome}`}>
-      {etapas.map(({ rotulo }, i) => {
-        const n = i + 1;
-        const atual = n === posicao;
-        const feita = n < posicao;
-        return (
-          <View key={rotulo} style={[estilos.etapa, { borderBottomColor: atual ? cores.texto : cores.borda }]}>
-            <View style={[estilos.bolinha, { borderColor: atual || feita ? cores.texto : cores.bordaCampo, backgroundColor: atual ? cores.texto : 'transparent' }]}>
-              {feita ? <Check size={14} color={cores.texto} /> : <Texto variante="pequeno" cor={atual ? cores.fundo : cores.textoSuave}>{n}</Texto>}
+    <>
+      <Cartao titulo="O que a planilha pode ter" descricao="Uma planilha com várias abas; cada aba é reconhecida pelos títulos das colunas.">
+        <View role="list" style={estilos.lista}>
+          {abas.map((a) => (
+            <View key={a.valor} role="listitem" style={estilos.itemDaLista}>
+              <Texto variante="bloco">{a.rotulo}</Texto>
+              <Texto variante="suave">{a.detalhe}</Texto>
             </View>
-            <Texto variante={atual ? 'rotulo' : 'pequeno'} cor={atual ? cores.texto : cores.textoSuave} numberOfLines={2} style={estilos.nomeDaEtapa}>{rotulo}</Texto>
-          </View>
-        );
-      })}
-    </View>
+          ))}
+        </View>
+        {podeDicionario ? <LinkTexto href="/treinador/importacao/dicionario" texto="Dicionário da importação" /> : null}
+      </Cartao>
+      <Cartao titulo="Antes de continuar">
+        <Texto variante="suave">Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas. Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.</Texto>
+        {/* "Nada foi gravado ainda." já está no rodapé, à esquerda: aqui só o porquê (P5, uma mensagem uma vez). */}
+        <Texto variante="suave">O arquivo não fica guardado: ele, a leitura e as suas respostas ficam só nesta tela até você confirmar.</Texto>
+      </Cartao>
+    </>
   );
 }
 
@@ -400,19 +425,30 @@ function RespondidoAntes() {
 }
 
 /** Etapa 2: o tipo reconhecido de cada aba (trocar ou ignorar), o formato e o aluno de cada aba, as ligações e as linhas ambíguas. */
-function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer }: {
-  analise: AnaliseDaPlanilha; respostas: EstadoDasRespostas; aoMudar: (r: EstadoDasRespostas) => void; aoEsquecer: () => void;
+function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
+  analise: AnaliseDaPlanilha; respostas: EstadoDasRespostas; aoMudar: (r: EstadoDasRespostas) => void; aoEsquecer: () => void; largura: number;
 }) {
   const { cores } = useTema();
   const opcoes = opcoesDoTipoDaAba();
   const ambiguas = linhasAmbiguas(analise);
   const nomeDaAba = (i: number) => analise.abas.find((a) => a.indice === i)?.nome ?? `aba ${i + 1}`;
-  return (
+  // Apoio: as respostas guardadas e como as abas se ligam (o que se decide, tipo e linha ambígua, fica na principal).
+  const apoio = analise.respostasSalvas > 0 || analise.ligacoes.length > 0 ? (
     <>
+      <RespostasSalvas analise={analise} respostas={respostas} aoEsquecer={aoEsquecer} />
+      {analise.ligacoes.length > 0 ? (
+        <Cartao titulo="Como as abas se ligam" descricao="Pelo código (ou, sem código, pelo nome) de uma aba na outra.">
+          {analise.ligacoes.map((l) => <Texto key={`${l.abaFilha}-${l.abaMae}`}>{textoDaLigacao(analise, l)}</Texto>)}
+        </Cartao>
+      ) : null}
+    </>
+  ) : null;
+  return (
+    <ColunasDoAssistente largura={largura} apoio={apoio} principal={<>
       <Texto>{textoDaLeitura(analise)}</Texto>
       {temNomeDeAbaInvalido(analise.abas.map((a) => a.nome)) ? <Alerta tom="atencao" texto={AVISO_NOME_DE_ABA_INVALIDO} /> : null}
-      <RespostasSalvas analise={analise} respostas={respostas} aoEsquecer={aoEsquecer} />
       <Cartao titulo="Abas da planilha" descricao="Cada aba foi reconhecida pelos títulos das colunas. Troque o tipo se estiver errado, ou ignore a aba.">
+        <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
         {analise.abas.map((a) => {
           const tipo = tipoDaAba(analise, respostas, a.indice);
           const trocado = respostas.tipos[a.indice] !== undefined;
@@ -440,14 +476,11 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer }: {
             </View>
           );
         })}
+        </Grade>
       </Cartao>
-      {analise.ligacoes.length > 0 ? (
-        <Cartao titulo="Como as abas se ligam" descricao="Pelo código (ou, sem código, pelo nome) de uma aba na outra.">
-          {analise.ligacoes.map((l) => <Texto key={`${l.abaFilha}-${l.abaMae}`}>{textoDaLigacao(analise, l)}</Texto>)}
-        </Cartao>
-      ) : null}
       {ambiguas.length > 0 ? (
         <Cartao titulo="Ligações ambíguas" descricao="Na aba de cima há mais de uma linha com o mesmo nome. Diga qual é; sem resposta, a linha não entra.">
+          <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
           {ambiguas.map((l) => {
             const escolhida = respostas.ligacoes[chaveDaLigacao(l.aba, l.linha)] ?? null;
             return (
@@ -460,9 +493,10 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer }: {
               </View>
             );
           })}
+          </Grade>
         </Cartao>
       ) : null}
-    </>
+    </>} />
   );
 }
 
@@ -507,6 +541,7 @@ function ListaDeNomes({ titulo, lista, perguntas, respostas, aoMudar, biblioteca
     <Cartao titulo={titulo} descricao={`${perguntas.length} ${perguntas.length === 1 ? 'nome' : 'nomes'} sem par certo na biblioteca (${provaveis} com sugestão).`}
       acoes={provaveis > 0 ? <Botao rotulo="Aceitar todos os prováveis" tipo="secundario" aoTocar={() => aoMudar(aceitarTodosOsProvaveis(respostas, lista, perguntas))} /> : undefined}>
       <View style={estilos.busca}><Campo rotulo={`Buscar em ${titulo.toLowerCase()}`} valor={busca} aoMudar={setBusca} autoCorrect={false} /></View>
+      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
       {mostradas.map((x) => {
         const r = respostas[lista][x.nome];
         const valor = valorDaResposta(r);
@@ -524,6 +559,7 @@ function ListaDeNomes({ titulo, lista, perguntas, respostas, aoMudar, biblioteca
           </View>
         );
       })}
+      </Grade>
       {filtradas.length > mostradas.length ? <Texto variante="suave">{`Mostrando ${mostradas.length} de ${filtradas.length}. Use a busca para achar os outros.`}</Texto> : null}
       {filtradas.length === 0 ? <Texto variante="suave">Nenhum nome com essa busca.</Texto> : null}
     </Cartao>
@@ -540,6 +576,7 @@ function ListaDeSuplementos({ analise, respostas, aoMudar }: { analise: AnaliseD
     <Cartao titulo="Suplementos e medicação" descricao="Diga para onde vai cada nome na dieta: Suplementação ou Medicação e ergogênicos."
       acoes={comSugestao > 0 ? <Botao rotulo="Aceitar as sugestões" tipo="secundario" aoTocar={() => aoMudar(aceitarSugestoesDeSuplemento(respostas, analise.suplementos))} /> : undefined}>
       <View style={estilos.busca}><Campo rotulo="Buscar em suplementos" valor={busca} aoMudar={setBusca} autoCorrect={false} /></View>
+      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
       {mostradas.map((x) => {
         const valor = respostas.suplementos[x.nome] ?? '';
         const opcoes = opcoesDoSuplemento(x);
@@ -555,15 +592,15 @@ function ListaDeSuplementos({ analise, respostas, aoMudar }: { analise: AnaliseD
           </View>
         );
       })}
+      </Grade>
       {filtradas.length > mostradas.length ? <Texto variante="suave">{`Mostrando ${mostradas.length} de ${filtradas.length}. Use a busca para achar os outros.`}</Texto> : null}
     </Cartao>
   );
 }
 
+/** Prévia, coluna principal: o rascunho, os números, o que vai acontecer e os problemas. */
 function Previa({ previa }: { previa: PreviaDaPlanilha }) {
   const c = previa.criacao;
-  const pend = previa.pendencias;
-  const pendentes = pend.exerciciosProvaveis + pend.alimentosProvaveis + pend.ligacoesAmbiguas + pend.suplementosSemClassificacao;
   return (
     <>
       <Alerta tom="atencao" texto="Treinos e dietas entram em rascunho: nada é publicado e o aluno não vê nada até você revisar e publicar cada plano." />
@@ -576,20 +613,39 @@ function Previa({ previa }: { previa: PreviaDaPlanilha }) {
       <Cartao titulo="O que vai acontecer">
         {frasesDaCriacao(c).map((f) => <Texto key={f}>{f}</Texto>)}
       </Cartao>
+      {previa.problemas.length > 0 ? (
+        <Cartao titulo="Problemas encontrados" descricao="O que ficou de fora, foi cortado ou não foi entendido. Corrija na planilha e importe de novo, ou ajuste depois no app.">
+          <ProblemasAgrupados erros={errosDosProblemas(previa.problemas)} alem={previa.problemasAlem} />
+        </Cartao>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Prévia, coluna de apoio: o que fica de fora pelo perfil e as regras fixas que valem sem resposta. Função, não componente:
+ * `null` sem nada disso faz a etapa ficar numa coluna só (um componente que devolve `null` ainda abriria a coluna vazia).
+ */
+function apoioDaPrevia(previa: PreviaDaPlanilha) {
+  const pend = previa.pendencias;
+  const pendentes = pend.exerciciosProvaveis + pend.alimentosProvaveis + pend.ligacoesAmbiguas + pend.suplementosSemClassificacao;
+  const validacao = previa.validacaoDosTreinos.erros + previa.validacaoDosTreinos.avisos > 0;
+  if (previa.partesPuladas.length === 0 && pendentes === 0 && !validacao) return null;
+  return (
+    <>
       {previa.partesPuladas.length > 0 ? (
         <Cartao titulo="Fica de fora pelo seu perfil">
           {previa.partesPuladas.map((p) => <Alerta key={p.parte} tom="atencao" texto={textoDaPartePulada(p)} />)}
         </Cartao>
       ) : null}
-      {pendentes > 0 ? (
-        <Texto variante="suave">{`Sem resposta, valem as regras fixas: ${pend.exerciciosProvaveis} exercícios e ${pend.alimentosProvaveis} alimentos ficam com o nome da planilha, ${pend.suplementosSemClassificacao} suplementos vão para Medicação e ergogênicos e ${pend.ligacoesAmbiguas} linhas ambíguas não entram. Volte se quiser responder.`}</Texto>
-      ) : null}
-      {previa.validacaoDosTreinos.erros + previa.validacaoDosTreinos.avisos > 0 ? (
-        <Texto variante="suave">{`Ao publicar, os treinos montados teriam ${previa.validacaoDosTreinos.erros} problemas e ${previa.validacaoDosTreinos.avisos} avisos para corrigir no editor. Eles entram em rascunho mesmo assim.`}</Texto>
-      ) : null}
-      {previa.problemas.length > 0 ? (
-        <Cartao titulo="Problemas encontrados" descricao="O que ficou de fora, foi cortado ou não foi entendido. Corrija na planilha e importe de novo, ou ajuste depois no app.">
-          <ProblemasAgrupados erros={errosDosProblemas(previa.problemas)} alem={previa.problemasAlem} />
+      {pendentes > 0 || validacao ? (
+        <Cartao titulo="Antes de confirmar">
+          {pendentes > 0 ? (
+            <Texto variante="suave">{`Sem resposta, valem as regras fixas: ${pend.exerciciosProvaveis} exercícios e ${pend.alimentosProvaveis} alimentos ficam com o nome da planilha, ${pend.suplementosSemClassificacao} suplementos vão para Medicação e ergogênicos e ${pend.ligacoesAmbiguas} linhas ambíguas não entram. Volte se quiser responder.`}</Texto>
+          ) : null}
+          {validacao ? (
+            <Texto variante="suave">{`Ao publicar, os treinos montados teriam ${previa.validacaoDosTreinos.erros} problemas e ${previa.validacaoDosTreinos.avisos} avisos para corrigir no editor. Eles entram em rascunho mesmo assim.`}</Texto>
+          ) : null}
         </Cartao>
       ) : null}
     </>
@@ -603,27 +659,18 @@ function Resultado({ resultado }: { resultado: ConfirmacaoDaPlanilha }) {
       <Cartao titulo="O que foi criado">
         {frasesDaCriacao(resultado.criados, true).map((f) => <Texto key={f}>{f}</Texto>)}
       </Cartao>
-      {resultado.partesPuladas.length > 0 ? (
-        <Cartao titulo="Ficou de fora pelo seu perfil">
-          {resultado.partesPuladas.map((p) => <Texto key={p.parte}>{textoDaPartePulada(p)}</Texto>)}
-        </Cartao>
-      ) : null}
     </>
   );
 }
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
-  limite: { width: '100%', maxWidth: LARGURA_EDITOR_DE_CAMPOS },
-  // O rodapé do editor alinha à direita; `marginRight: auto` traz a linha de 1400 px para a esquerda, junto do conteúdo.
-  rodape: { width: '100%', marginRight: 'auto', flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: espaco(1) },
   // A busca não estica com o cartão: a largura de um campo de formulário.
   busca: { maxWidth: LARGURA_FORMULARIO },
-  etapas: { flexDirection: 'row' },
-  etapa: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingBottom: espaco(1), paddingRight: espaco(0.5), borderBottomWidth: 2 },
-  bolinha: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  nomeDaEtapa: { flexShrink: 1 },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  lista: { gap: espaco(1.5) },
+  itemDaLista: { gap: 2 },
+  // `flexGrow`: na grade, os itens da mesma linha ficam da mesma altura.
+  item: { flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   textos: { flexGrow: 1, flexBasis: 220, gap: 2 },
   blocos: { gap: 2, marginTop: espaco(0.5) },
 });

@@ -1,19 +1,14 @@
 import {
-  arranjoDosLembretes, LARGURA_DA_CONFIGURACAO, LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO, LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO,
-  larguraMaximaDaColunaDasPrevias, tituloDaPrevia,
+  arranjoDosLembretes, LARGURA_DA_CONFIGURACAO, LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO, LARGURA_PARA_TRES_PREVIAS, tituloDaPrevia,
 } from './colunasDosLembretes';
 
 const VAO = 24;
 const FOLGA = 42;
 
-/** O que a tela faz com a regra (flex + centro): a coluna 2 cresce até o teto; a sobra vira margem igual dos dois lados. */
-function medidas(largura: number) {
-  const arranjo = arranjoDosLembretes('larga', largura);
-  const teto = larguraMaximaDaColunaDasPrevias(arranjo, VAO, FOLGA) ?? Infinity;
-  const coluna2 = Math.min(largura - LARGURA_DA_CONFIGURACAO - VAO, teto);
-  const margem = (largura - LARGURA_DA_CONFIGURACAO - VAO - coluna2) / 2;
-  const previa = arranjo === 'tres' ? (coluna2 - FOLGA - 2 * VAO) / 3 : coluna2;
-  return { arranjo, margem, previa };
+/** O que a tela faz com a regra (flex, sem teto): a coluna 2 é o que sobra da área depois da coluna 1 e do vão. */
+function previa(largura: number) {
+  const coluna2 = largura - LARGURA_DA_CONFIGURACAO - VAO;
+  return arranjoDosLembretes('larga', largura) === 'tres' ? (coluna2 - FOLGA - 2 * VAO) / 3 : coluna2;
 }
 
 describe('arranjoDosLembretes', () => {
@@ -33,26 +28,15 @@ describe('arranjoDosLembretes', () => {
   });
 });
 
-describe('larguraMaximaDaColunaDasPrevias', () => {
-  it('uma prévia até 900; três de até 640 com os vãos e a folga do cartão; empilhado sem teto próprio', () => {
-    expect(larguraMaximaDaColunaDasPrevias('segmento', VAO, FOLGA)).toBe(900);
-    expect(larguraMaximaDaColunaDasPrevias('tres', VAO, FOLGA)).toBe(640 * 3 + 2 * VAO + FOLGA);
-    expect(larguraMaximaDaColunaDasPrevias('empilhado', VAO, FOLGA)).toBeUndefined();
+describe('largura das prévias (sem teto, 30/11)', () => {
+  it('as três nascem perto de 440 e crescem com a área, sem parar em 640 nem sobrar margem', () => {
+    expect(previa(LARGURA_PARA_TRES_PREVIAS)).toBeGreaterThan(LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO - 20);
+    expect(previa(2288)).toBeGreaterThan(previa(LARGURA_PARA_TRES_PREVIAS));
+    expect(previa(3104)).toBeGreaterThan(640); // 3440 com o menu aberto
   });
 
-  it('três prévias: crescem de cerca de 440 a 640 enchendo a área, e só com as três em 640 aparece margem', () => {
-    const em2560 = medidas(2288);
-    expect(em2560.margem).toBe(0);
-    expect(em2560.previa).toBeGreaterThan(LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO);
-    expect(em2560.previa).toBeLessThan(LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO);
-
-    const noTeto = 480 + VAO + 640 * 3 + 2 * VAO + FOLGA;
-    expect(medidas(noTeto).margem).toBe(0);
-    expect(medidas(noTeto).previa).toBe(640);
-
-    const em3440 = medidas(3104);
-    expect(em3440.previa).toBe(640);
-    expect(em3440.margem).toBeCloseTo((3104 - noTeto) / 2);
+  it('uma prévia ocupa toda a coluna 2, sem o teto de 900', () => {
+    expect(previa(1648)).toBe(1648 - LARGURA_DA_CONFIGURACAO - VAO);
   });
 });
 

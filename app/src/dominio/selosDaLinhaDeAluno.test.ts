@@ -3,7 +3,7 @@ import {
   alvoDoMaisTags, dicaDoMaisTags, lugarDaListaDeTags, rotuloDoMaisTags, selosDeExcecaoDoAluno, tagsEscondidasDaLinha, TEXTO_DA_COBRANCA_VENCIDA,
 } from './selosDaLinhaDeAluno';
 
-const tag = (n: number, nome = `Tag ${n}`): TagDeAluno => ({ id: `t0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, nome, cor: 'AZUL' });
+const tag = (n: number, nome = `Tag ${n}`): TagDeAluno => ({ id: `t0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, nome, cor: '#2B6CD0' });
 const varias = (n: number) => Array.from({ length: n }, (_, i) => tag(i + 1));
 
 describe('selosDeExcecaoDoAluno', () => {

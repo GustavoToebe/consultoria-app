@@ -13,12 +13,12 @@ import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { Alvenaria, type PecaDaAlvenaria } from '../../ui/Alvenaria';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Alerta } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, textoDoErro } from '../../ui/erros';
+import { Grade } from '../../ui/Grade';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
@@ -43,11 +43,13 @@ const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), o
 const GRUDADA_EMBAIXO = (Platform.OS === 'web' ? { position: 'sticky', bottom: 0, zIndex: 10 } : {}) as unknown as ViewStyle;
 
 /**
- * O corpo de Configurações › Regras de atenção (28/11): os 6 modelos numa grade de cartões (`ui/Alvenaria`: 1 coluna, 2 a
- * partir de 1280 de área e 3 na ultralarga, `arranjoDasRegras`) e, ao lado, fixa ao rolar, a coluna com "Como funciona" e
- * "Exceções por aluno" (embaixo da grade quando não cabe). Com `REGRA_ATENCAO_ALTERAR` edita um rascunho e salva o lote
- * inteiro (C1, `corpoDoLote`) pelo rodapé fixo, que só aparece com alteração; sem ela, só leitura. O rascunho mora aqui; a
- * validação, o lote, os textos e o arranjo são de `dominio/regrasDeAtencao`.
+ * O corpo de Configurações › Regras de atenção (28/11; arranjo de 30/11): os 6 modelos numa grade de cartões (`ui/Grade`: 1
+ * coluna, 2 a partir de 1280 de área e 3 na ultralarga, `arranjoDasRegras`; os da mesma linha com a mesma altura),
+ * "Exceções por aluno" embaixo da grade, na largura dela, e, ao lado, fixa ao rolar, a coluna com "Como funciona" (embaixo
+ * de tudo quando não cabe). Sem teto próprio: em "Largura do conteúdo" Automática a grade enche a área; o 1800 da Limitada é
+ * da `Tela`. Com `REGRA_ATENCAO_ALTERAR` edita um rascunho e salva o lote inteiro (C1, `corpoDoLote`) pelo rodapé fixo, que
+ * só aparece com alteração; sem ela, só leitura. O rascunho mora aqui; a validação, o lote, os textos e o arranjo são de
+ * `dominio/regrasDeAtencao`.
  */
 export function FormularioDasRegras({ dados, podeAlterar, aoSalvar, aoRecarregar }: {
   dados: RegrasDeAtencaoResposta;
@@ -55,20 +57,22 @@ export function FormularioDasRegras({ dados, podeAlterar, aoSalvar, aoRecarregar
   aoSalvar: (novo: RegrasDeAtencaoResposta) => void;
   aoRecarregar: () => void;
 }) {
-  const apoio = <><ComoFunciona /><ExcecoesPorAluno dados={dados} /></>;
+  const excecoes = <ExcecoesPorAluno dados={dados} />;
   return podeAlterar
-    ? <Edicao dados={dados} aoSalvar={aoSalvar} aoRecarregar={aoRecarregar} apoio={apoio} />
-    : <Leitura dados={dados} apoio={apoio} />;
+    ? <Edicao dados={dados} aoSalvar={aoSalvar} aoRecarregar={aoRecarregar} excecoes={excecoes} />
+    : <Leitura dados={dados} excecoes={excecoes} />;
 }
 
 /**
  * Grade e lateral pela área da `Tela` (4.10). A mesma árvore nos dois arranjos (só o estilo muda): cruzar 1280 não remonta
- * os campos nem perde o que foi digitado. No DOM a grade vem antes da lateral (Tab e leitor de tela leem as regras primeiro).
+ * os campos nem perde o que foi digitado. No DOM a grade e as exceções vêm antes da lateral (Tab e leitor de tela leem as
+ * regras primeiro).
  */
-function GradeComLateral({ cabeca, pecas, apoio, folgaEmbaixo }: {
+function GradeComLateral({ cabeca, cartoes, excecoes, folgaEmbaixo }: {
   cabeca: ReactNode;
-  pecas: readonly PecaDaAlvenaria[];
-  apoio: ReactNode;
+  /** Os cartões dos modelos, na ordem de `TIPOS_DE_REGRA` (com `key`). */
+  cartoes: ReactNode;
+  excecoes: ReactNode;
   /** Altura do rodapé fixo que aparece embaixo (a lateral fixa não passa por baixo dele). */
   folgaEmbaixo: number;
 }) {
@@ -80,13 +84,14 @@ function GradeComLateral({ cabeca, pecas, apoio, folgaEmbaixo }: {
     <View style={[lado ? estilos.ladoALado : estilos.empilhado, largura === 0 ? estilos.semMedida : null]}>
       <View style={estilos.principal}>
         {cabeca}
-        <Alvenaria colunas={() => colunas} vao={espaco(2)} pecas={pecas} />
+        <Grade colunas={() => colunas} gap={espaco(2)}>{cartoes}</Grade>
+        <View style={estilos.excecoes}>{excecoes}</View>
       </View>
-      <View role="complementary" aria-label="Como funciona e exceções por aluno"
+      <View role="complementary" aria-label={TEXTOS_DAS_REGRAS.comoFunciona}
         style={lado
           ? [estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) - folgaEmbaixo }]
           : estilos.lateralEmbaixo}>
-        {apoio}
+        <ComoFunciona />
       </View>
     </View>
   );
@@ -105,11 +110,11 @@ function CabecaDaGrade({ resumo, foco }: { resumo: string; foco?: RefObject<View
 /** Campo da regra que a pessoa já deixou (o erro local só aparece depois disso, ou depois de tentar salvar). */
 const chaveDoCampo = (chave: string, campo: keyof ErrosDaRegra) => `${chave}:${campo}`;
 
-function Edicao({ dados, aoSalvar, aoRecarregar, apoio }: {
+function Edicao({ dados, aoSalvar, aoRecarregar, excecoes }: {
   dados: RegrasDeAtencaoResposta;
   aoSalvar: (novo: RegrasDeAtencaoResposta) => void;
   aoRecarregar: () => void;
-  apoio: ReactNode;
+  excecoes: ReactNode;
 }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
@@ -212,22 +217,19 @@ function Edicao({ dados, aoSalvar, aoRecarregar, apoio }: {
   const podeVerQuestionarios = pode('QUESTIONARIO_LER');
   // Uma regra gravada desligada também vai no lote e é validada: com erro a corrigir, os campos do modelo aparecem.
   const comErroVisivel = (tipo: TipoDeRegraDeAtencao) => regrasDoModelo(rascunho, tipo).some((r) => erro(r.chave, 'perguntaId') || erro(r.chave, 'limite'));
-  // Peso igual em todos: ligar ou desligar um modelo nunca o leva para outra coluna.
-  const pecas = TIPOS_DE_REGRA.map((tipo) => {
+  // Ordem fixa por linha: ligar ou desligar um modelo nunca o leva para outro lugar.
+  const cartoes = TIPOS_DE_REGRA.map((tipo) => {
     const ligado = modeloLigado(rascunho, tipo);
-    return {
-      chave: tipo, peso: 1,
-      conteudo: (
-        <ModeloDaRegra modelo={MODELOS_DE_REGRA[tipo]} regras={regrasDoModelo(rascunho, tipo)} ligado={ligado}
-          aberto={ligado || comErroVisivel(tipo)} perguntas={dados.perguntas} teto={teto} acoes={acoesDo(tipo)}
-          podeVerQuestionarios={podeVerQuestionarios} />
-      ),
-    };
+    return (
+      <ModeloDaRegra key={tipo} modelo={MODELOS_DE_REGRA[tipo]} regras={regrasDoModelo(rascunho, tipo)} ligado={ligado}
+        aberto={ligado || comErroVisivel(tipo)} perguntas={dados.perguntas} teto={teto} acoes={acoesDo(tipo)}
+        podeVerQuestionarios={podeVerQuestionarios} />
+    );
   });
 
   return (
     <View style={estilos.formulario}>
-      <GradeComLateral cabeca={<CabecaDaGrade resumo={resumoDasRegras(rascunho)} foco={topo} />} pecas={pecas} apoio={apoio}
+      <GradeComLateral cabeca={<CabecaDaGrade resumo={resumoDasRegras(rascunho)} foco={topo} />} cartoes={cartoes} excecoes={excecoes}
         folgaEmbaixo={mudou ? ALTURA_DO_RODAPE : 0} />
       <RodapeDasRegras mudou={mudou} enviando={enviando} erro={erroGeral} aoSalvar={salvar} aoCancelar={cancelar} />
     </View>
@@ -276,22 +278,19 @@ function RodapeDasRegras({ mudou, enviando, erro, aoSalvar, aoCancelar }: {
 }
 
 /** Sem `REGRA_ATENCAO_ALTERAR`: a mesma grade, sem interruptores, com o que cada modelo faz hoje. */
-function Leitura({ dados, apoio }: { dados: RegrasDeAtencaoResposta; apoio: ReactNode }) {
+function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes: ReactNode }) {
   const rascunho = rascunhoDasRegras(dados.regras);
-  const pecas = TIPOS_DE_REGRA.map((tipo) => {
+  const cartoes = TIPOS_DE_REGRA.map((tipo) => {
     const regras = regrasDoModelo(rascunho, tipo);
     const textos = regras.length ? regras.map((r) => textoDaLeitura(r, dados.perguntas)) : [TEXTOS_DAS_REGRAS.desligada];
-    return {
-      chave: tipo, peso: 1,
-      conteudo: (
-        <CascaDaRegra modelo={MODELOS_DE_REGRA[tipo]} ligado={modeloLigado(rascunho, tipo)}>
-          <View style={estilos.leitura}>{textos.map((t, i) => <Texto key={i}>{t}</Texto>)}</View>
-        </CascaDaRegra>
-      ),
-    };
+    return (
+      <CascaDaRegra key={tipo} modelo={MODELOS_DE_REGRA[tipo]} ligado={modeloLigado(rascunho, tipo)}>
+        <View style={estilos.leitura}>{textos.map((t, i) => <Texto key={i}>{t}</Texto>)}</View>
+      </CascaDaRegra>
+    );
   });
   return (
-    <GradeComLateral folgaEmbaixo={0} pecas={pecas} apoio={apoio}
+    <GradeComLateral folgaEmbaixo={0} cartoes={cartoes} excecoes={excecoes}
       cabeca={(
         <View style={estilos.cabecaDaLeitura}>
           <CabecaDaGrade resumo={resumoDasRegras(rascunho)} />
@@ -327,10 +326,13 @@ function ComoFunciona() {
 
 const estilos = StyleSheet.create({
   formulario: { gap: espaco(3) },
-  // `flex-start`: sem ele a lateral estica até a altura da grade e o `sticky` não tem para onde andar.
+  // `flex-start`: sem ele a lateral estica até a altura da grade e o `sticky` não tem para onde andar (curta, ela fica
+  // grudada no alto enquanto a grade rola).
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
   empilhado: { gap: espaco(3) },
   principal: { flex: 1, minWidth: 0, gap: espaco(2) },
+  // Com o `gap` da principal: espaco(3) acima das exceções (outro grupo, mais que o vão dos cartões), o mesmo de antes no celular.
+  excecoes: { marginTop: espaco(1) },
   lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0, gap: espaco(3) },
   lateralEmbaixo: { gap: espaco(3) },
   semMedida: { opacity: 0 },

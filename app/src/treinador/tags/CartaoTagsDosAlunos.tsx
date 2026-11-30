@@ -1,10 +1,10 @@
 import { Lock, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { apagarTagDeAluno, criarTagDeAluno, listarTagsDeAlunos, renomearTagDeAluno } from '../../api/tagsDeAlunos';
 import type { CorDaTag, TagDaConsultoria } from '../../api/tipos';
-import { larguraDoPainelDaTag, LARGURA_MAXIMA_DA_LISTA_DE_TAGS, VAO_DAS_TAGS } from '../../dominio/arranjoDasTags';
+import { larguraDoPainelDaTag, VAO_DAS_TAGS } from '../../dominio/arranjoDasTags';
 import { mostrarBuscaDasTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag } from '../../dominio/listaDeTags';
 import {
   erroDoNomeDaTag, MENSAGEM_TAG_NOME_EM_USO, nomeDaCor, nomeDaTagParaEnviar, primeiraCorLivre, tagPeloNome, traduzirErroDeTag,
@@ -40,15 +40,11 @@ function focarAcoes(id: string) {
   setTimeout(() => document.getElementById(idDasAcoesDaTag(id))?.querySelector<HTMLElement>('[role="button"],button')?.focus(), 0);
 }
 
-/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo da `NavegacaoDaAjuda`). */
-const grudado = (alturaDaJanela: number) =>
-  (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: alturaDaJanela - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
-
 /**
- * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`; desenho de 28/11). Duas colunas: a lista (até 1000 px;
- * cada linha com o chip, "N alunos" e o ⋯; "Nova tag" no cabeçalho; tocar na linha escolhe a tag) e o painel da tag
- * escolhida (400 a 520 px, fixo ao rolar): Nome, Cor da tag (10 rádios), Como aparece, os alunos que a têm e "Excluir
- * tag". Sem tag escolhida, ou depois de "Nova tag", o painel é o formulário de criar, com a primeira cor livre. Abaixo da
+ * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`; desenho de 28/11, largura de 30/11). Duas colunas da
+ * mesma altura: a lista (flexível, cresce até encher a área; cada linha com o chip, "N alunos" e o ⋯; "Nova tag" no
+ * cabeçalho; tocar na linha escolhe a tag) e o painel da tag escolhida (um terço da área, de 480 a 640): Nome, Cor da tag
+ * (10 atalhos e "Personalizada"), Como aparece, os alunos que a têm e "Excluir tag" na base do cartão. Sem tag escolhida, ou depois de "Nova tag", o painel é o formulário de criar, com a primeira cor livre. Abaixo da
  * faixa normal o painel vira folha. Só com `ALUNO_LER`, tudo só leitura. Nada é otimista: cada mudança espera a resposta,
  * com a `versao` lida da lista (409 recarrega).
  */
@@ -57,7 +53,6 @@ export function CartaoTagsDosAlunos() {
   const { avisar } = useAviso();
   const { cores } = useTema();
   const { faixa, largura } = useAreaDaTela();
-  const { height } = useWindowDimensions();
   const podeGerir = pode('ALUNO_ALTERAR');
   const lista = useCarregar('tags-dos-alunos-configuracoes', () => listarTagsDeAlunos());
   const todas = lista.dados ?? [];
@@ -257,7 +252,7 @@ export function CartaoTagsDosAlunos() {
   );
 
   const listaDasTags = (
-    <Cartao titulo={titulo} nivel={2} descricao={podeGerir ? undefined : 'Só quem pode alterar os alunos cria, renomeia ou exclui tags.'}
+    <Cartao titulo={titulo} nivel={2} style={emFolha ? undefined : estilos.cartaoEsticado} descricao={podeGerir ? undefined : 'Só quem pode alterar os alunos cria, renomeia ou exclui tags.'}
       acoes={podeGerir ? <Botao rotulo="Nova tag" tipo="acao" Icone={Plus} tamanho="pequeno" aoTocar={novaTag} /> : undefined}>
       {!painelVisivel ? alertaNoTopo : null}
       {comBusca ? (
@@ -293,8 +288,8 @@ export function CartaoTagsDosAlunos() {
       {emFolha ? listaDasTags : (
         <View style={estilos.colunas}>
           <View style={estilos.lista}>{listaDasTags}</View>
-          <View nativeID={ID_DO_PAINEL_DA_TAG} role="region" aria-label={tituloDoPainel} style={[{ width: larguraDoPainel }, grudado(height)]}>
-            <Cartao titulo={tituloDoPainel} nivel={2} rodape={rodapeDoPainel ?? undefined}>
+          <View nativeID={ID_DO_PAINEL_DA_TAG} role="region" aria-label={tituloDoPainel} style={[estilos.painel, { width: larguraDoPainel }]}>
+            <Cartao titulo={tituloDoPainel} nivel={2} rodape={rodapeDoPainel ?? undefined} style={estilos.cartaoEsticado}>
               {alertaNoTopo}
               {corpoDoPainel}
             </Cartao>
@@ -331,9 +326,12 @@ const estilos = StyleSheet.create({
   raiz: { gap: espaco(2) },
   // Logo abaixo do título: o cadeado e a frase curta, sempre à vista.
   saude: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  // `flex-start`: sem ele o painel estica até a altura da lista e o `sticky` não tem para onde andar.
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DAS_TAGS },
-  lista: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_LISTA_DE_TAGS },
+  // `stretch` (30/11): os dois cartões com a altura do mais alto e o cartão enche a coluna, sem buraco embaixo; o "Excluir
+  // tag" desce para a base (`rodape` do `Cartao`). O painel deixou de ficar fixo ao rolar (o `sticky` precisa do `flex-start`).
+  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DAS_TAGS },
+  lista: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  painel: { flexShrink: 0 },
+  cartaoEsticado: { flexGrow: 1 },
   busca: { maxWidth: 360 },
   linhas: { gap: espaco(0.5) },
   corpoDaFolha: { gap: espaco(2) },

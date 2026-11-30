@@ -214,18 +214,14 @@ async function abrirImportacao(page: Page, largura: number) {
 /** Teto das etapas, medido a partir da borda esquerda do conteúdo (a do título da página). */
 const TETO = 1400 + 2;
 
-test('Importação › planilha completa em 3440 px: etapas, cartões e rodapé param em 1400 px à esquerda; a busca não estica', async ({ page }) => {
+// 30/11: a planilha completa não tem mais o teto de 1400 px (o indicador de etapas ocupa a largura toda e o rodapé é fixo).
+test('Importação › planilha completa em 3440 px: o passo atual das etapas e a busca não esticam, sem rolagem lateral', async ({ page }) => {
   const { errosDaPagina } = await abrirImportacao(page, 3440);
   await page.goto('/treinador/importacao/planilha-completa');
-  const h1 = await caixa(page.getByRole('heading', { name: 'Planilha completa', level: 1 }));
+  await expect(page.getByRole('heading', { name: 'Planilha completa', level: 1 })).toBeVisible();
   await page.getByLabel('Arquivo da planilha').setInputFiles({ name: 'planilha.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK ficticio') });
   await page.getByRole('button', { name: 'Continuar' }).click();
-  const seletor = page.getByRole('button', { name: /^Tipo da aba “Alunos”/ });
-  await expect(seletor).toBeVisible();
-  const s = await caixa(seletor);
-  expect(s.x + s.width - h1.x).toBeLessThanOrEqual(TETO);
-  const continuar = await caixa(page.getByRole('button', { name: 'Continuar' }));
-  expect(continuar.x + continuar.width - h1.x).toBeLessThanOrEqual(TETO);
+  await expect(page.getByRole('button', { name: /^Tipo da aba “Alunos”/ })).toBeVisible();
   const etapa = await caixa(page.getByLabel(/^Etapa 2 de 5/));
   expect(etapa.width).toBeLessThanOrEqual(TETO);
   await page.getByRole('button', { name: 'Continuar' }).click();

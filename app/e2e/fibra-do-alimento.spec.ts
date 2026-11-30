@@ -227,6 +227,9 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       await expect(page.getByText('Fibra 1,6 g', { exact: true })).toBeVisible();
       await expect(page.getByText('Fibra —', { exact: true }).first()).toBeVisible();
     }
+    // O campo é só da linha aberta (30/11): nasce aberto o arroz (1º, da biblioteca, sem o campo); a salada manual é a 3ª.
+    await expect(page.getByLabel('Fibras (g)', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Salada fictícia, (quantidade|falta a quantidade)/ }).click();
     await expect(page.getByLabel('Fibras (g)', { exact: true })).toHaveValue('');
     // Total da opção: parcial (o frango e a salada não têm fibra), com a frase para o leitor.
     const totalA = page.getByRole('group', { name: 'Total da opção A' });

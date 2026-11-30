@@ -1,12 +1,9 @@
 import { Ellipsis, FileSignature, Plus } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { arquivarModeloDeContrato, listarModelosDeContrato, type ModeloDeContrato } from '../../api/contratos';
-import {
-  LARGURA_DO_BLOCO_DOS_CONTRATOS, LARGURA_DO_PRAZO, LARGURA_MAXIMA_DOS_MODELOS, prazoAoLado, VAO_DOS_CONTRATOS,
-} from '../../dominio/arranjoDosContratos';
-import { apoioGruda } from '../../dominio/arranjoPrincipalComApoio';
+import { LARGURA_DO_PRAZO, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -52,11 +49,12 @@ type Aberta = { modelo: ModeloDeContrato | null; aba: AbaDoModelo };
 /**
  * Configurações › Contratos (`docs/planos/contrato-digital-telas.md`, tela A). Lê com `CONTRATO_LER`; cria, edita, vê a
  * prévia e arquiva com `CONTRATO_ALTERAR`. Com a chave da plataforma desligada (ou o 503 `CONTRATOS_INDISPONIVEL`) a tela
- * diz que o recurso não está ativo e não chama a API. Desenho das telas largas (28/11, `dominio/arranjoDosContratos`): a
- * partir de 1280 de área, linha 1 com "Modelos de contrato" (flexível, até 1400) e "Prazo para assinar" (400); linha 2, na
- * largura toda, "Campos que o app preenche" em grade. Abaixo de 1280, uma coluna: modelos, prazo, campos. Cabeçalho e corpo
- * no mesmo bloco (até 1832), centralizado quando sobra largura. O salvar do prazo é o `RodapeDeSalvar`, logo abaixo do
- * cartão do prazo, na coluna dele. `embutida`: aberta dentro de Configurações, sem seta nem trilha.
+ * diz que o recurso não está ativo e não chama a API. Desenho das telas largas (`dominio/arranjoDosContratos`): a partir de
+ * 1280 de área, linha 1 com "Modelos de contrato" (flexível, sem teto) e "Prazo para assinar" (400), os dois cartões com a
+ * mesma altura; linha 2, na largura toda, "Campos que o app preenche" em grade. Abaixo de 1280, uma coluna: modelos, prazo,
+ * campos. Sem teto próprio (30/11): na largura "Automática" o bloco enche a área; na "Limitada", para nos 1800 da `Tela`. O
+ * salvar do prazo é o `RodapeDeSalvar`, logo abaixo do cartão do prazo, na coluna dele. `embutida`: aberta dentro de
+ * Configurações, sem seta nem trilha.
  */
 export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   const { pode, contratosHabilitados } = useSessao();
@@ -94,28 +92,19 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   );
 }
 
-/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo de `FormMarca`). */
-const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), zIndex: 1 } : {}) as unknown as ViewStyle;
-
 /**
  * Linha 1: modelos + prazo. No DOM os modelos vêm primeiro (leitor de tela e Tab). Não é a `PrincipalComApoio` porque ela
- * abre lado a lado em 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo; o prazo só gruda se couber
- * na janela (`apoioGruda`), senão rola com a página. `zIndex` 1 nos dois arranjos: o balão do ⓘ que passar da base da linha
- * fica por cima do cartão dos campos (toda `View` da web é contexto de empilhamento).
+ * abre lado a lado em 972 e põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo. Lado a lado as colunas
+ * esticam até a mais alta e o cartão de cada uma cresce junto (30/11: mesma altura, sem buraco no fim; por isso o prazo não
+ * gruda mais ao rolar). `zIndex` 1 nos dois arranjos: o balão do ⓘ que passar da base da linha fica por cima do cartão dos
+ * campos (toda `View` da web é contexto de empilhamento).
  */
 function Colunas({ principal, apoio }: { principal: ReactNode; apoio: ReactNode }) {
-  const { largura } = useAreaDaTela();
-  const janela = useWindowDimensions();
-  const [alturaDoApoio, setAlturaDoApoio] = useState(0);
-  const lado = prazoAoLado(largura);
-  const gruda = lado && apoioGruda(alturaDoApoio, janela.height - espaco(4));
+  const lado = prazoAoLado(useAreaDaTela().largura);
   return (
     <View style={[lado ? estilos.ladoALado : estilos.empilhado, estilos.porCima]}>
       <View style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
-      <View onLayout={(e) => setAlturaDoApoio(e.nativeEvent.layout.height)}
-        style={[lado ? estilos.apoio : estilos.empilhado, gruda ? GRUDADA : null]}>
-        {apoio}
-      </View>
+      <View style={lado ? estilos.apoio : estilos.empilhado}>{apoio}</View>
     </View>
   );
 }
@@ -190,7 +179,7 @@ function CartaoModelos({ lista, podeAlterar }: { lista: ReturnType<typeof useCar
   };
 
   return (
-    <Cartao titulo={ativos.length ? `Modelos de contrato (${ativos.length})` : 'Modelos de contrato'}
+    <Cartao titulo={ativos.length ? `Modelos de contrato (${ativos.length})` : 'Modelos de contrato'} style={estilos.esticado}
       // Sem modelo, o "Novo modelo" fica só no vazio (um botão só na tela).
       acoes={podeAlterar && temModelos ? <Botao rotulo="Novo modelo" tipo="acao" Icone={Plus} aoTocar={novo} /> : undefined}>
       {corpo()}
@@ -233,13 +222,15 @@ function VazioDosModelos({ aoCriar }: { aoCriar: () => void }) {
 }
 
 const estilos = StyleSheet.create({
-  // Cabeçalho, linha 1 e campos até 1400 + 32 + 400; passado isso, centralizado (a sobra vira margem igual dos dois lados).
-  bloco: { width: '100%', maxWidth: LARGURA_DO_BLOCO_DOS_CONTRATOS, alignSelf: 'center', gap: espaco(3) },
+  // Sem teto próprio: a largura vem da `Tela` (Automática enche a área; Limitada, 1800).
+  bloco: { width: '100%', gap: espaco(3) },
   porCima: { zIndex: 1 },
-  // `flex-start`: sem ele o prazo estica até a altura dos modelos e o `sticky` não tem para onde andar.
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CONTRATOS },
-  principal: { flex: 1, minWidth: 0, maxWidth: LARGURA_MAXIMA_DOS_MODELOS, gap: espaco(3) },
-  apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(3) },
+  // `stretch`: as duas colunas na altura da mais alta (os cartões crescem com `esticado`).
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DOS_CONTRATOS },
+  principal: { flex: 1, minWidth: 0, gap: espaco(3) },
+  apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, gap: espaco(3) },
+  // Lado a lado, o cartão ocupa a coluna esticada; empilhado, não muda nada.
+  esticado: { flexGrow: 1 },
   empilhado: { gap: espaco(3) },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   arquivados: { gap: espaco(1.5), marginTop: espaco(1) },

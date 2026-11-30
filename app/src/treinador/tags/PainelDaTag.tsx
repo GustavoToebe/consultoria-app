@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { listarAlunos } from '../../api/rotas';
@@ -52,29 +52,34 @@ function ComoAparece({ tag }: { tag: TagDeAluno }) {
   );
 }
 
-/** O formulário de criar: Nome (0/30), "Cor da tag" (começa na primeira livre) e "Como aparece". O botão vai no rodapé. */
+/**
+ * O formulário de criar: Nome (0/30), "Cor da tag" (começa no primeiro atalho livre; "Personalizada" abre o seletor livre)
+ * e "Como aparece", que acompanha a cor em edição no seletor. O botão vai no rodapé.
+ */
 export function CorpoDaNovaTag({ campo, nome, cor, erro, aoMudarNome, aoMudarCor, aoCriar }: {
   campo: RefObject<TextInput | null>; nome: string; cor: CorDaTag; erro: ErroDoCampoDaTag | null;
   aoMudarNome: (n: string) => void; aoMudarCor: (c: CorDaTag) => void; aoCriar: () => void;
 }) {
   const { cores } = useTema();
+  const [previa, setPrevia] = useState<CorDaTag | null>(null);
+  const nomeDaPrevia = nome.trim() || 'Nome da tag';
   return (
     <>
       <Campo ref={campo} rotulo="Nome" rotuloAcessivel="Nome da nova tag" valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
         sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
         submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoCriar} aoMudar={aoMudarNome} />
       <Secao titulo="Cor da tag">
-        <CoresDaTag rotulo="Cor da nova tag" valor={cor} aoEscolher={aoMudarCor} />
+        <CoresDaTag rotulo="Cor da nova tag" valor={cor} nomeDaTag={nomeDaPrevia} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
         {erro?.noCampo === 'cor' ? <Texto variante="pequeno" cor={cores.perigo}>{erro.mensagem}</Texto> : null}
       </Secao>
-      <ComoAparece tag={{ id: 'previa', nome: nome.trim() || 'Nome da tag', cor }} />
+      <ComoAparece tag={{ id: 'previa', nome: nomeDaPrevia, cor: previa ?? cor }} />
     </>
   );
 }
 
 /**
- * A tag escolhida: Nome (com "Salvar nome" e "Cancelar" só depois de mexer; Enter salva, Esc desfaz), "Cor da tag" (grava
- * na hora), "Como aparece" e os alunos que têm a tag. Sem `ALUNO_ALTERAR`, só o que dá para ler. O "Excluir tag" vai no rodapé.
+ * A tag escolhida: Nome (com "Salvar nome" e "Cancelar" só depois de mexer; Enter salva, Esc desfaz), "Cor da tag" (o atalho
+ * grava na hora; a personalizada, em "Usar esta cor"), "Como aparece" e os alunos que têm a tag. Sem `ALUNO_ALTERAR`, só o que dá para ler. O "Excluir tag" vai no rodapé.
  */
 export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvandoNome, ocupado, aoMudarNome, aoSalvarNome, aoCancelarNome, aoMudarCor }: {
   tag: TagDaConsultoria; podeGerir: boolean; campo: RefObject<TextInput | null>;
@@ -84,6 +89,8 @@ export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvan
 }) {
   const nome = rascunho ?? tag.nome;
   const mexeu = rascunho !== null && rascunho !== tag.nome;
+  // A cor em edição no seletor livre (só a prévia; grava em "Usar esta cor").
+  const [previa, setPrevia] = useState<CorDaTag | null>(null);
   return (
     <>
       {podeGerir ? (
@@ -103,10 +110,10 @@ export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvan
       ) : null}
       {podeGerir ? (
         <Secao titulo="Cor da tag">
-          <CoresDaTag rotulo={`Cor da tag ${tag.nome}`} valor={tag.cor} ocupado={ocupado} aoEscolher={aoMudarCor} />
+          <CoresDaTag rotulo={`Cor da tag ${tag.nome}`} valor={tag.cor} nomeDaTag={tag.nome} ocupado={ocupado} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
         </Secao>
       ) : null}
-      <ComoAparece tag={tag} />
+      <ComoAparece tag={previa ? { ...tag, cor: previa } : tag} />
       <AlunosDaTag tag={tag} />
     </>
   );

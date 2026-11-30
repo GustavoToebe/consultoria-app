@@ -123,7 +123,10 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await expect(subtotal.getByText('323 kcal', { exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`aberta-${sufixo}.png`), fullPage: true });
 
-      // Só item da biblioteca tem "Trocar alimento" (botão com texto desde 19/11); troca o 2º (leite, 200 ml) pelo iogurte.
+      // Só item da biblioteca tem "Trocar alimento" (botão com texto desde 19/11), na linha aberta do alimento (30/11: nasce
+      // aberta a 1ª); abre a linha do 2º (leite, 200 ml) e troca pelo iogurte.
+      await expect(cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' })).toHaveCount(0);
+      await cafeAberto.getByRole('button', { name: /^Leite fictício, (quantidade|falta a quantidade)/ }).click();
       await cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' }).click();
       await expect(page.getByText('No lugar de “Leite fictício”. A posição, a quantidade e a unidade ficam; os valores são recalculados.')).toBeVisible();
       // O alimento atual não aparece na lista da troca; a busca sem resultado diz que não achou.
@@ -136,6 +139,8 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await page.getByRole('button', { name: 'Escolher Iogurte fictício' }).click();
 
       await expect(page.getByText('“Leite fictício” trocado por “Iogurte fictício”.')).toBeVisible();
+      // O item trocado mantém o uid: a linha continua a aberta, no mesmo lugar, agora com o iogurte.
+      await expect(cafeAberto.getByRole('button', { name: /^Iogurte fictício, quantidade 200 ml/ })).toHaveAttribute('aria-expanded', 'true');
       await expect(cafeAberto.getByRole('button', { name: 'Trocar alimento: Iogurte fictício' })).toBeVisible();
       await expect(subtotal.getByText('343 kcal', { exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`trocado-${sufixo}.png`), fullPage: true });
@@ -172,6 +177,8 @@ for (const largura of [390, 1280]) {
     await abrirRefeicao(page, largura, '07:00 · Café da manhã');
     const cafe2 = cartao(page, 'cafe2');
     // Banana em "un" trocada por arroz (base em g, sem gramas por unidade): o valor fica "—" e o aviso diz o que falta.
+    // A banana é o 3º item, recolhido (30/11): o "Trocar alimento" só existe na linha aberta.
+    await cafe2.getByRole('button', { name: /^Banana fictícia, (quantidade|falta a quantidade)/ }).click();
     await cafe2.getByRole('button', { name: 'Trocar alimento: Banana fictícia' }).click();
     await page.getByRole('button', { name: 'Escolher Arroz fictício' }).click();
     await expect(cafe2.getByText('Informe gramas por unidade no alimento')).toBeVisible();

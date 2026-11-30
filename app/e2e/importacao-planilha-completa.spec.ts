@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ABAS_DA_PLANILHA_FICTICIA, planilhaFicticia } from './planilha-ficticia';
 
 /**
  * Planilha completa (fases 1 e 2): a página inteira que lê as abas, deixa trocar o tipo e responder os nomes, mostra a prévia
@@ -198,7 +199,65 @@ async function abrirELer(page: Page) {
   await page.getByRole('button', { name: 'Continuar' }).click();
 }
 
+// O gerador das capturas (30/11): um zip de verdade (assinatura, diretório central com as 8 partes) com as quatro abas.
+test('planilha fictícia: um .xlsx com as abas Alunos, Pesos, Treinos e Dietas', () => {
+  const { buffer, name } = planilhaFicticia();
+  expect(name).toBe('planilha-ficticia.xlsx');
+  expect(buffer.readUInt32LE(0)).toBe(0x04034b50);
+  const fim = buffer.length - 22;
+  expect(buffer.readUInt32LE(fim)).toBe(0x06054b50);
+  expect(buffer.readUInt16LE(fim + 10)).toBe(8);
+  for (const nome of ABAS_DA_PLANILHA_FICTICIA) expect(buffer.includes(`<sheet name="${nome}"`)).toBe(true);
+});
+
 for (const largura of [390, 1280]) {
+  test(`planilha completa (30/11): etapas ligadas, voltar pela etapa feita, motivo ao lado do botão e o aviso do arquivo uma vez em ${largura}px`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina, pedidos } = await preparar(page, largura);
+    await page.goto('/treinador/importacao/planilha-completa');
+    await expect(page.getByRole('heading', { name: 'Planilha completa', level: 1 })).toBeVisible();
+
+    // Sem arquivo: o motivo aparece uma vez, ao lado dos botões (no PC, na mesma linha e à esquerda deles), não embaixo.
+    const continuar = page.getByRole('button', { name: 'Continuar' });
+    await expect(continuar).toBeDisabled();
+    const motivo = page.getByText('Escolha o arquivo da planilha.', { exact: true });
+    await expect(motivo).toHaveCount(1);
+    if (largura === 1280) {
+      const [m, c] = await Promise.all([motivo.boundingBox(), page.getByRole('button', { name: 'Cancelar' }).boundingBox()]);
+      expect(m!.x + m!.width).toBeLessThanOrEqual(c!.x);
+      expect(Math.abs((m!.y + m!.height / 2) - (c!.y + c!.height / 2))).toBeLessThan(12);
+    }
+    // "O arquivo não fica guardado" uma vez só no fluxo; as abas aceitas e o Dicionário na coluna de apoio.
+    await expect(page.getByText(/O arquivo não fica guardado/)).toHaveCount(1);
+    await expect(page.getByText('Lista de exercícios', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Dicionário da importação' })).toBeVisible();
+
+    await page.getByLabel('Arquivo da planilha').setInputFiles(planilhaFicticia());
+    await expect(page.getByText('planilha-ficticia.xlsx')).toBeVisible();
+    await expect(page.getByText('Nada foi gravado ainda.', { exact: true })).toBeVisible();
+    await continuar.click();
+    await expect(page.getByText('“Notas”', { exact: true })).toBeVisible();
+
+    if (largura === 390) {
+      // Celular: o texto de sempre no lugar do indicador.
+      await expect(page.getByText('Etapa 2 de 5 · Abas')).toBeVisible();
+    } else {
+      await expect(page.getByRole('listitem', { name: 'Etapa 2 de 5: Abas' })).toHaveAttribute('aria-current', 'step');
+      // A futura é neutra e não se toca; a feita volta.
+      await expect(page.getByRole('button', { name: /^Etapa 3 de 5/ })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByLabel('Buscar em exercícios')).toBeVisible();
+      await page.getByRole('button', { name: /^Etapa 1 de 5: Arquivo, concluída/ }).click();
+      await expect(page.getByRole('listitem', { name: 'Etapa 1 de 5: Arquivo' })).toHaveAttribute('aria-current', 'step');
+      await expect(page.getByText('planilha-ficticia.xlsx')).toBeVisible();
+      // Voltar não descarta a leitura: Continuar segue sem ler de novo.
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByText('“Notas”', { exact: true })).toBeVisible();
+      expect(pedidos.analisar).toBe(1);
+    }
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`planilha completa: abas, nomes, prévia e confirmação em rascunho em ${largura}px`, async ({ page }) => {
     const { naoTratadas, errosDaPagina, pedidos } = await preparar(page, largura);
     await abrirELer(page);

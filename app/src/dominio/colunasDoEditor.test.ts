@@ -74,39 +74,39 @@ describe('colunas do editor de treino', () => {
     const bloco = larguraDoBlocoComPrevia();
     expect(larguraDoBlocoDoEditor(true, bloco)).toBe(bloco);
     expect(larguraDoBlocoDoEditor(false, bloco)).toBe(bloco);
-    // Depois da preferência: 2428 em Automática e 1800 em Limitada, como o questionário.
+    // Depois da preferência: 2428 em Automática e 1800 em Limitada (a mobilidade; o questionário não tem mais teto em Automática).
     expect(larguraMaximaDoConteudo(larguraDoBlocoDoEditor(true, bloco), 'AUTOMATICA')).toBe(2428);
     expect(larguraMaximaDoConteudo(larguraDoBlocoDoEditor(true, bloco), 'LIMITADA')).toBe(LARGURA_MAXIMA);
     expect(larguraMaximaDoConteudo(larguraDoBlocoDoEditor(true, LARGURA_EDITOR), 'AUTOMATICA')).toBeUndefined();
   });
 });
 
-describe('colunas com prévia (índice + editor + prévia, 28/11)', () => {
-  const larguras = [1200, 1440, 1600, 1917.5, 2148, 2149, 2428, 2429, 2560, 3104, 3440];
+describe('colunas com prévia (índice + editor + prévia; 28/11, sem teto desde 30/11)', () => {
+  const larguras = [1200, 1440, 1600, 1917.5, 2148, 2149, 2428, 2429, 2560, 3104, 3440, 5120];
   for (let l = 1200; l <= 3440; l += 40) larguras.push(l);
 
   for (const l of larguras) {
-    it(`${l} px: soma exata, vão fixo de 24 e crescimento na ordem`, () => {
+    it(`${l} px: soma exata, vão fixo de 24, crescimento na ordem e nada sobra além da fração`, () => {
       const c = colunasComPrevia(l);
       expect(c.indice + c.editor + c.previa + 2 * c.vao + c.sobra).toBeCloseTo(l, 6);
       expect(c.vao).toBe(VAO_ENTRE_COLUNAS);
       expect(c.indice).toBe(LARGURA_DO_INDICE_DO_EDITOR);
       expect(c.sobra).toBeGreaterThanOrEqual(0);
-      expect(c.editor).toBeLessThanOrEqual(LARGURA_EDITOR_DE_CAMPOS);
+      expect(c.sobra).toBeLessThan(1);
       expect(c.previa).toBeGreaterThanOrEqual(PREVIA_MINIMA);
       expect(c.previa).toBeLessThanOrEqual(PREVIA_MAXIMA);
-      if (c.previa > PREVIA_MINIMA) expect(c.editor).toBe(LARGURA_EDITOR_DE_CAMPOS);
-      if (c.sobra >= 1) expect(c.previa).toBe(PREVIA_MAXIMA);
+      if (c.previa > PREVIA_MINIMA) expect(c.editor).toBeGreaterThanOrEqual(LARGURA_EDITOR_DE_CAMPOS);
+      if (c.editor > LARGURA_EDITOR_DE_CAMPOS) expect(c.previa).toBe(PREVIA_MAXIMA);
       expect(Number.isInteger(c.editor) && Number.isInteger(c.previa)).toBe(true);
     });
   }
 
-  it('pontos de quebra: editor chega a 1400 em 2148 e a prévia a 720 em 2428; depois, a sobra vai para o fim', () => {
+  it('pontos de quebra: editor chega a 1400 em 2148 e a prévia a 720 em 2428; depois, o editor fica com o resto', () => {
     expect(colunasComPrevia(2000)).toEqual({ indice: 260, editor: 1252, previa: 440, vao: 24, sobra: 0 });
     expect(colunasComPrevia(2148)).toMatchObject({ editor: 1400, previa: 440, sobra: 0 });
     expect(colunasComPrevia(2300)).toMatchObject({ editor: 1400, previa: 592, sobra: 0 });
     expect(colunasComPrevia(2428)).toMatchObject({ editor: 1400, previa: 720, sobra: 0 });
-    expect(colunasComPrevia(3440)).toMatchObject({ editor: 1400, previa: 720, sobra: 1012 });
+    expect(colunasComPrevia(3440)).toMatchObject({ editor: 2412, previa: 720, sobra: 0 });
   });
 
   it('cresce sem voltar: editor e prévia nunca diminuem com a linha maior', () => {
@@ -119,10 +119,10 @@ describe('colunas com prévia (índice + editor + prévia, 28/11)', () => {
     }
   });
 
-  it('índice próprio (a lista da mobilidade, 280) e sem prévia (índice + editor, um vão só)', () => {
+  it('índice próprio (a lista da mobilidade, 280) e sem prévia (índice + editor, um vão só, o editor com tudo)', () => {
     expect(colunasComPrevia(1920, 280)).toEqual({ indice: 280, editor: 1152, previa: 440, vao: 24, sobra: 0 });
     expect(colunasComPrevia(1200, 260, false)).toEqual({ indice: 260, editor: 916, previa: 0, vao: 24, sobra: 0 });
-    expect(colunasComPrevia(3000, 260, false)).toMatchObject({ editor: 1400, previa: 0, sobra: 1316 });
+    expect(colunasComPrevia(3000, 260, false)).toMatchObject({ editor: 2716, previa: 0, sobra: 0 });
   });
 
   it('largura que não cabe nem o mínimo: nada negativo', () => {
@@ -133,30 +133,24 @@ describe('colunas com prévia (índice + editor + prévia, 28/11)', () => {
 });
 
 /**
- * O editor de questionário na tela (Gustavo, 28/11): a `TelaDoEditor` recebe `larguraDoBlocoComPrevia()` e põe o teto de
- * `larguraMaximaDoConteudo` no bloco (cabeçalho, barra e linha), centralizado (`alignSelf: center`); a linha mede o bloco e
- * reparte pela `colunasComPrevia`. Disponível = janela − menu aberto (240) − faixa da barra de rolagem (15) − 2 × recuo (16,
- * ou 48 com a área da raiz na faixa ultralarga).
+ * O editor de questionário na tela (lote de 30/11): a `TelaDoEditor` recebe `LARGURA_MAXIMA`, que vira sem teto em
+ * Automática e 1800 centralizado em Limitada (`larguraMaximaDoConteudo`); a linha mede o bloco e reparte pela
+ * `colunasComPrevia`. Disponível = janela − menu aberto (240) − faixa da barra de rolagem (15) − 2 × recuo (16, ou 48 com a
+ * área da raiz na faixa ultralarga).
  */
 describe('editor de questionário na área disponível (colunas + vãos + margens = área)', () => {
-  const BLOCO = larguraDoBlocoComPrevia();
   const disponivel = (janela: number) => {
     const raiz = janela - 240;
     return raiz - 15 - 2 * (respiroLateralDaTela(faixaDeLargura(raiz)) ?? 16);
   };
   const naTela = (area: number, preferencia: LarguraConteudo) => {
-    const bloco = Math.min(area, larguraMaximaDoConteudo(BLOCO, preferencia) ?? Infinity);
+    const bloco = Math.min(area, larguraMaximaDoConteudo(LARGURA_MAXIMA, preferencia) ?? Infinity);
     const arranjo = arranjoDoEditor(bloco, true);
     const c = colunasComPrevia(bloco, LARGURA_DO_INDICE_DO_EDITOR, arranjo === 'tres');
     const fora = (area - bloco) / 2;
     // A sobra da linha (só a fração do `onLayout`) fica no fim dela, à direita.
     return { ...c, arranjo, bloco, margemEsquerda: fora, margemDireita: fora + c.sobra };
   };
-
-  it('a soma dos máximos é 2428 (260 + 24 + 1400 + 24 + 720)', () => {
-    expect(BLOCO).toBe(2428);
-    expect(larguraDoBlocoComPrevia(280)).toBe(2448);
-  });
 
   // [janela, preferência, área, editor, prévia, margem de cada lado]
   const casos: [number, LarguraConteudo, number, number, number, number][] = [
@@ -166,7 +160,7 @@ describe('editor de questionário na área disponível (colunas + vãos + margen
     [1920, 'LIMITADA', 1633, 885, 440, 0],
     [2560, 'AUTOMATICA', 2273, 1400, 565, 0],
     [2560, 'LIMITADA', 2273, 1052, 440, 236.5],
-    [3440, 'AUTOMATICA', 3089, 1400, 720, 330.5],
+    [3440, 'AUTOMATICA', 3089, 2061, 720, 0],
     [3440, 'LIMITADA', 3089, 1052, 440, 644.5],
   ];
   for (const [janela, preferencia, area, editor, previa, margem] of casos) {
@@ -182,12 +176,12 @@ describe('editor de questionário na área disponível (colunas + vãos + margen
     });
   }
 
-  it('Automática: só sobra margem com todas as colunas no máximo, e ela é igual dos dois lados (também com fração)', () => {
-    for (let area = 1440; area <= 3600; area += 7.25) {
+  it('Automática: nenhum teto, as colunas enchem a área inteira (sem margem dos lados, só a fração no fim)', () => {
+    for (let area = 1440; area <= 5200; area += 7.25) {
       const t = naTela(area, 'AUTOMATICA');
-      expect(Math.abs(t.margemDireita - t.margemEsquerda)).toBeLessThan(1);
-      if (t.margemEsquerda > 0) expect([t.editor, t.previa]).toEqual([LARGURA_EDITOR_DE_CAMPOS, PREVIA_MAXIMA]);
-      else expect(t.bloco).toBe(area);
+      expect(t.bloco).toBe(area);
+      expect(t.margemEsquerda).toBe(0);
+      expect(t.margemDireita).toBeLessThan(1);
     }
   });
 

@@ -7,7 +7,7 @@ import type { Alimento, AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoMobili
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { LARGURA_MAXIMA_DAS_COLUNAS } from '../src/treinador/treino/colunasDasSeries';
-import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, VAO_ENTRE_COLUNAS } from '../src/dominio/colunasDoEditor';
+import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO, VAO_ENTRE_COLUNAS } from '../src/dominio/colunasDoEditor';
 import { BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { estadoFinanceiro, INADIMPLENTE, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 
@@ -512,38 +512,31 @@ const VAO_DAS_COLUNAS = 16;
 for (const largura of [1280, 1920, 2400, 2800, 3440]) {
   test(`${largura} px (Automática): painel de campos até 1400 px, à esquerda junto da lista`, async ({ page }) => {
     const { errosDaPagina } = await prepararAmbiente(page, largura, { altura: 1600 });
-    // Com o menu aberto (240 px) e 16 px de recuo, a partir de 2400 o painel teria mais de 1400 px sem o teto.
-    const limitado = largura >= 2400;
 
-    // Mobilidade: lista de seções | painel da seção.
+    // Mobilidade (receita do treino, 30/11): índice de 260 | 24 | seção (sem teto) e, da faixa larga (1920 com o menu aberto)
+    // em diante, | 24 | Resumo de 320, a última coluna terminando na borda da linha (Automática enche a área, sem margem).
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
     await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
-    // A prévia entra depois da primeira medida da linha: medir antes pegaria as duas colunas de antes.
-    if (largura >= 1920) await expect(page.getByTestId('previa-da-mobilidade')).toBeVisible();
-    const lista = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }));
-    const secao = await caixa(page.locator('#secao-s1'));
-    expect(secao.width).toBeLessThanOrEqual(TETO);
-    // 28/11 (item da mobilidade, `colunasDaMobilidade`): índice de 260 e vão de 24 também em duas colunas; com a linha a
-    // partir de 1440 (1920 com o menu aberto) a 3ª coluna é a prévia ao vivo (regra `colunasComPrevia`).
-    if (largura >= 1920) {
-      // Medido de novo a cada tentativa: a linha pode ainda estar assentando com a prévia (era a intermitência do teste).
-      await expect(async () => {
-        const listaDeNovo = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }));
-        const secaoDeNovo = await caixa(page.locator('#secao-s1'));
-        const previa = await caixa(page.getByTestId('previa-da-mobilidade'));
-        const linha = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }).locator('xpath=../..'));
-        const esperado = colunasComPrevia(Math.floor(linha.width), LARGURA_DO_INDICE_DO_EDITOR);
-        expect(Math.abs(listaDeNovo.width - esperado.indice)).toBeLessThanOrEqual(2);
-        expect(Math.abs(secaoDeNovo.width - esperado.editor)).toBeLessThanOrEqual(2);
-        expect(Math.abs(previa.width - esperado.previa)).toBeLessThanOrEqual(2);
-        expect(Math.abs(secaoDeNovo.x - (listaDeNovo.x + listaDeNovo.width) - esperado.vao)).toBeLessThanOrEqual(2);
-        expect(Math.abs(previa.x - (secaoDeNovo.x + secaoDeNovo.width) - esperado.vao)).toBeLessThanOrEqual(2);
-      }).toPass({ timeout: 5_000 });
-    } else {
-      if (limitado) expect(secao.width).toBeGreaterThan(1390);
+    const tresNaMobilidade = largura >= 1920;
+    // O Resumo entra depois da primeira medida da largura: medir antes pegaria as duas colunas.
+    if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
+    else await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
+    // Medido de novo a cada tentativa: a linha pode ainda estar assentando.
+    await expect(async () => {
+      const lista = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }));
+      const secao = await caixa(page.locator('#secao-s1'));
+      const linha = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }).locator('xpath=../..'));
       expect(Math.round(lista.width)).toBe(LARGURA_DO_INDICE_DO_EDITOR);
       expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
-    }
+      const ultima = tresNaMobilidade ? await caixa(page.getByTestId('coluna-resumo-mobilidade')) : secao;
+      if (tresNaMobilidade) {
+        expect(Math.round(ultima.width)).toBe(LARGURA_DO_RESUMO_DO_TREINO);
+        expect(Math.abs(ultima.x - (secao.x + secao.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
+      }
+      expect(Math.abs(ultima.x + ultima.width - (linha.x + linha.width))).toBeLessThanOrEqual(2);
+      // Sem teto: em 2800 a seção já passa dos 1400 de antes (a conta: 2800 − menu − recuos − 260 − 320 − 2 vãos).
+      if (largura >= 2800) expect(secao.width).toBeGreaterThan(1400);
+    }).toPass({ timeout: 10_000 });
     await semRolagemHorizontal(page);
     await capturar(page, `${largura}-automatica-mobilidade`);
 

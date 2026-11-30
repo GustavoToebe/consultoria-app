@@ -14,7 +14,7 @@ import { previaDoAluno, type EstadoDasFormas } from './formasDeRecebimento';
 
 /** Coluna das formas de recebimento (com a homologação do Overtraining Pay embaixo), à esquerda nas três colunas. */
 export const LARGURA_COLUNA_DAS_FORMAS = 480;
-/** "O que o aluno vê", à direita nas três colunas, fixa ao rolar. */
+/** "O que o aluno vê", à direita nas três colunas (da mesma altura das outras desde 30/11; não fica mais fixa ao rolar). */
 export const LARGURA_COLUNA_DA_PREVIA = 400;
 /** Vão entre as colunas e entre os cartões das integrações (`espaco(3)`). */
 export const VAO_DO_RECEBIMENTO = 24;
@@ -24,7 +24,7 @@ export const LARGURA_DO_CARTAO_DA_INTEGRACAO = 480;
 export const LARGURA_DO_CELULAR = 380;
 
 export interface ArranjoDoRecebimento {
-  /** Formas (480) | Integrações externas (o resto) | prévia (400, fixa). Abaixo, uma coluna: formas, integrações, prévia. */
+  /** Formas (480) | Integrações externas (o resto, sem teto) | prévia (400), as três da mesma altura. Abaixo, uma coluna: formas, integrações, prévia. */
   tresColunas: boolean;
   /** As integrações recolhem (e nascem recolhidas) só abaixo da faixa normal: a partir de 1024 px de área, sempre abertas. */
   integracoesRecolhem: boolean;
@@ -45,6 +45,22 @@ export function arranjoDoRecebimento(faixa: FaixaDeLargura, largura: number): Ar
     integracoesRecolhem: faixa === 'compacta',
     integracoesLadoALado: daColuna >= 2 * LARGURA_DO_CARTAO_DA_INTEGRACAO + VAO_DO_RECEBIMENTO,
   };
+}
+
+/**
+ * A descrição da seção "Integrações externas": cita só as integrações que aparecem (as flags de sessão, que já fazem E com
+ * `pagamentosHabilitados`) e só fala do Overtraining Pay quando ele está na instalação. `null` sem nenhuma integração.
+ */
+export function descricaoDasIntegracoes({ infinitePay, kiwify, overtrainingPay }: {
+  infinitePay: boolean;
+  kiwify: boolean;
+  overtrainingPay: boolean;
+}): string | null {
+  const nomes = [infinitePay ? 'InfinitePay' : null, kiwify ? 'Kiwify' : null].filter((n) => n !== null);
+  if (nomes.length === 0) return null;
+  return overtrainingPay
+    ? `${nomes.join(' e ')} para quem recebe fora do Overtraining Pay.`
+    : `Receba pela sua conta na ${nomes.join(' e na ')}.`;
 }
 
 // ---- O que o aluno vê ----

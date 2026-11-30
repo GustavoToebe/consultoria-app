@@ -15,7 +15,7 @@ const CONTEUDO: ConteudoMobilidadeApi = {
       titulo: 'Quadril',
       itens: [
         { uid: 'lunge', nome: 'Lunge com rotação', prescricao: '2 x 30 s', videoUrl: null },
-        { uid: 'gato', nome: 'Gato e vaca', prescricao: '10 repetições', videoUrl: null },
+        { uid: 'gato', nome: 'Gato e vaca', prescricao: '10 repetições', videoUrl: null, observacao: 'Devagar, sem dor.' },
       ],
     },
     { uid: 'sec-ombro', titulo: 'Ombro', itens: [{ uid: 'parede', nome: 'Deslize na parede', prescricao: '2 x 10', videoUrl: null }] },
@@ -59,6 +59,10 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   const lunge = page.getByRole('checkbox', { name: 'Lunge com rotação: não feito em hoje' });
   await expect(page.getByRole('checkbox', { name: 'Deslize na parede: feito em hoje' })).toBeChecked();
   await expect(lunge).not.toBeChecked();
+  // A observação do treinador (30/11) aparece abaixo da prescrição do item; item sem observação não ganha linha.
+  const [prescricao, observacao] = [(await page.getByText('10 repetições', { exact: true }).boundingBox())!, (await page.getByText('Devagar, sem dor.', { exact: true }).boundingBox())!];
+  expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
+  expect(Math.abs(observacao.x - prescricao.x)).toBeLessThan(2);
 
   await lunge.click();
   await expect(page.getByText('Hoje: 2 de 3 feitos')).toBeVisible();

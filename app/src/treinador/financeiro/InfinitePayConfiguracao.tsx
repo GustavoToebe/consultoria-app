@@ -11,7 +11,7 @@ import {
 } from '../../dominio/financeiro';
 import type { ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -72,7 +72,7 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
     corpo = carregando ? <Esqueleto /> : null;
   }
   return (
-    <Cartao titulo={TITULO} nivel={3} descricao={TEXTO_RECEBIMENTO_ONLINE} style={style}
+    <Cartao titulo={TITULO} nivel={3} descricao={TEXTO_RECEBIMENTO_ONLINE} style={style} preencher
       acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'neutro'} /> : undefined}>
       {aviso}
       {corpo}
@@ -299,7 +299,7 @@ function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) 
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
-  // Campos curtos numa coluna de leitura confortável, não na largura toda do cartão.
-  secao: { gap: espaco(1.5), maxWidth: LARGURA_FORMULARIO },
+  // Sem teto próprio (30/11): os campos acompanham a largura do cartão, sem buraco à direita.
+  secao: { gap: espaco(1.5) },
   chave: { gap: espaco(0.5) },
 });

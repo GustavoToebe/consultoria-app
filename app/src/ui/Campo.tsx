@@ -57,6 +57,8 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
   centralizado?: boolean;
   /** Contorno em repouso sobre um fundo que não é o neutro (cartão pintado), para manter 3:1; foco e erro continuam valendo. */
   corDaBorda?: string;
+  /** O campo (e a caixa de digitar) cresce para ocupar a sobra de altura de quem o contém (cartão esticado numa linha). */
+  preencher?: boolean;
 }
 
 /**
@@ -65,7 +67,7 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
  * leitor de tela: `aria-invalid` na web, região viva no Android e anúncio no iOS. Foco = borda de 2 px na cor do anel de
  * foco (a cor da marca não contrasta no escuro).
  */
-export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDiscreto, sufixo, erroSemTexto, grande, corDoTexto, mono, centralizado, corDaBorda, ...resto }: Props) {
+export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDiscreto, sufixo, erroSemTexto, grande, corDoTexto, mono, centralizado, corDaBorda, preencher, ...resto }: Props) {
   const { cores, fatorTexto } = useTema();
   const [foco, setFoco] = useState(false);
   const cinza = coresDoDesabilitado(cores);
@@ -75,9 +77,9 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
   useAnunciarErro(erro, rotulo);
   const entrada = useRef<TextInput | null>(null);
   return (
-    <View style={estilos.campo}>
+    <View style={[estilos.campo, preencher ? estilos.preencher : null]}>
       {rotuloOculto ? null : <Label onPress={() => entrada.current?.focus()} style={[ESTILOS_TEXTO.rotulo, rotuloDiscreto ? { fontFamily: fontes.normal } : null, { color: rotuloDiscreto ? cores.textoSuave : cores.texto }]}>{rotulo}</Label>}
-      <View>
+      <View style={preencher ? estilos.preencher : undefined}>
       <Input
         {...resto}
         ref={(no) => { entrada.current = no; entregarRef(resto.ref, no); }}
@@ -112,6 +114,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           mono ? { fontFamily: fontes.monoSemi } : null,
           centralizado ? { textAlign: 'center' as const } : null,
           resto.editable === false ? { color: cinza.texto, backgroundColor: cinza.fundo, borderColor: cinza.borda } : null,
+          preencher ? estilos.preencher : null,
         ]}
       />
       {acao ? <View style={estilos.acao}>{acao}</View> : null}
@@ -153,6 +156,7 @@ export function useAnunciarErro(erro: string | null | undefined, rotulo: string)
 
 const estilos = StyleSheet.create({
   campo: { gap: espaco(0.5) },
+  preencher: { flexGrow: 1 },
   erro: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(0.5) },
   // O ícone desce até o meio da primeira linha do texto pequeno (linha de 16 px).
   iconeDoErro: { paddingTop: 1 },

@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
+
+import type { ItemDieta, OpcaoRefeicao } from '../../api/tipos';
+import { AlimentosDaOpcao } from './AlimentosDaOpcao';
+import { larguraDaTabela } from './colunasDoAlimento';
+
+/**
+ * Alimentos como linhas expansíveis (30/11, no padrão das séries do treino): a linha recolhida é um botão disclosure com o
+ * alimento numa frase; uma aberta por vez (a primeira nasce aberta), com o formulário, a prévia e o rodapé. Peças com
+ * primitivos nativos viram falsas que só repassam rótulo e toque. Dados fictícios.
+ */
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('@rn-primitives/slot', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
+jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
+jest.mock('@rn-primitives/portal', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
+const mockEscolherPreferencia = jest.fn();
+const mockPreferencias: { previaNoEditor: string } = { previaNoEditor: 'AUTOMATICA' };
+jest.mock('../../tema/TemaProvider', () => ({
+  useTema: () => ({
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, fatorTexto: 1,
+    preferencias: mockPreferencias, escolherPreferencia: mockEscolherPreferencia, identificacao: {},
+  }),
+}));
+jest.mock('../../ui/Botao', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Botao: ({ rotulo, rotuloAcessivel, aoTocar, tipo }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; tipo?: string }) => require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar, testID: tipo }),
+}));
+const campoFalso = (campo: { rotulo: string }) =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('react').createElement(require('react-native').View, { accessibilityLabel: `campo ${campo.rotulo}`, campo });
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('../../ui/Campo', () => ({ Campo: campoFalso, MensagemDeErro: ({ erro }: { erro: string }) => require('react').createElement(require('react-native').Text, null, erro) }));
+jest.mock('../../ui/Campos', () => ({ CampoNumerico: campoFalso }));
+jest.mock('../../ui/EscolhaSuspensa', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  EscolhaSuspensa: ({ rotulo, valor }: { rotulo: string; valor: string }) => require('react').createElement(require('react-native').View, { accessibilityLabel: `suspensa ${rotulo}: ${valor}` }),
+}));
+jest.mock('../biblioteca/AbaAlimentos', () => ({ UNIDADES: [{ valor: 'g', rotulo: 'g' }, { valor: 'ml', rotulo: 'ml' }, { valor: 'un', rotulo: 'un' }] }));
+jest.mock('./CampoDaQuantidade', () => ({ CampoDaQuantidade: () => campoFalso({ rotulo: 'Quantidade' }) }));
+jest.mock('../FolhaDeAcoes', () => ({
+  FolhaDeAcoes: ({ acoes }: { acoes: { rotulo: string; aoTocar: () => void }[] }) =>
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    require('react').createElement(require('react-native').View, null, acoes.map((x) => require('react').createElement(require('react-native').Pressable, {
+      key: x.rotulo, accessibilityLabel: `menu ${x.rotulo}`, onPress: x.aoTocar,
+    }))),
+    /* eslint-enable @typescript-eslint/no-require-imports */
+}));
+jest.mock('../../ui/ArrasteDaLista', () => ({
+  LARGURA_DA_ALCA: 24,
+  useArrasteDaLista: () => ({}),
+  ItemArrastavel: ({ children }: { children: unknown }) => children,
+  AlcaDeArraste: () => null,
+}));
+jest.mock('../../dominio/uid', () => {
+  let n = 0;
+  return { ...jest.requireActual('../../dominio/uid'), novoUid: () => `novo-${++n}` };
+});
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+type Arvore = import('react-test-renderer').ReactTestRenderer;
+
+const item = (uid: string, nome: string, extra: Partial<ItemDieta> = {}): ItemDieta =>
+  ({ uid, alimentoId: null, nome, quantidade: 150, unidade: 'g', kcal: 192, proteina: 3.8, carboidrato: 42.2, gordura: 0.3, fibra: null, manual: false, ...extra });
+const OPCAO: OpcaoRefeicao = { uid: 'a', rotulo: 'A', itens: [item('arroz', 'Arroz fictício'), item('salada', 'Salada fictícia', { manual: true, quantidade: null })] };
+
+function ComEstado({ inicial, comProblema = new Set<string>(), largura = 0, aoEscolher = () => undefined }: {
+  inicial: OpcaoRefeicao; comProblema?: Set<string>; largura?: number; aoEscolher?: () => void;
+}) {
+  const [o, setO] = useState(inicial);
+  return (
+    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} varias={false} comProblema={comProblema} alimentos={new Map()}
+      aoMudarItens={(fn) => setO((x) => ({ ...x, itens: fn(x.itens) }))} aoEscolherAlimento={aoEscolher} aoTrocarAlimento={() => undefined}
+      nomeDaRefeicao="Almoço fictício" />
+  );
+}
+function montar(props: Parameters<typeof ComEstado>[0]): Arvore {
+  let a: Arvore | undefined;
+  Renderer.act(() => { a = Renderer.create(<ComEstado {...props} />); });
+  return a as Arvore;
+}
+const nativos = (a: Arvore, f: (n: ReactTestInstance) => boolean) => a.root.findAll((n) => typeof n.type === 'string' && f(n));
+const comRotulo = (a: Arvore, rotulo: string) => nativos(a, (n) => n.props.accessibilityLabel === rotulo);
+/** Os botões das linhas (o `Pressable`, com o `onPress` e o `aria-expanded`), um por alimento. */
+const linhas = (a: Arvore) => {
+  const nos = a.root.findAll((n) => typeof n.props.onPress === 'function' && n.props['aria-expanded'] !== undefined && /quantidade/.test(n.props.accessibilityLabel ?? ''));
+  return nos.filter((n, i) => nos.findIndex((m) => m.props.accessibilityLabel === n.props.accessibilityLabel) === i);
+};
+const abertas = (a: Arvore) => linhas(a).filter((n) => n.props['aria-expanded']).map((n) => (n.props.accessibilityLabel as string).split(',')[0]);
+const comTestID = (a: Arvore, id: string) => a.root.findAll((n) => n.props.testID === id && typeof n.props.onPress === 'function');
+const tocar = (a: Arvore, rotulo: string) => {
+  const alvo = a.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === rotulo)[0];
+  if (!alvo) throw new Error(`nada para tocar: ${rotulo}`);
+  Renderer.act(() => alvo.props.onPress());
+};
+
+describe('AlimentosDaOpcao: linhas expansíveis', () => {
+  it('a linha recolhida é um botão com o alimento numa frase; a primeira nasce aberta e só ela tem o formulário', () => {
+    const a = montar({ inicial: OPCAO });
+    expect(linhas(a).map((n) => n.props.accessibilityLabel)).toEqual([
+      'Arroz fictício, quantidade 150 g, 192 kcal, proteína 3,8 g, carboidrato 42,2 g, gordura 0,3 g, fibra sem dado',
+      'Salada fictícia, falta a quantidade, 192 kcal, proteína 3,8 g, carboidrato 42,2 g, gordura 0,3 g, fibra sem dado',
+    ]);
+    expect(abertas(a)).toEqual(['Arroz fictício']);
+    // A aberta: Trocar (biblioteca), Quantidade e o rodapé com "Excluir alimento" e "Fechar edição".
+    expect(comRotulo(a, 'Trocar alimento: Arroz fictício')).toHaveLength(1);
+    // Estreita (sem medida ainda), o número e a lista suspensa da unidade, como sempre foi no celular.
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(1);
+    expect(comRotulo(a, 'suspensa Unidade: g')).toHaveLength(1);
+    expect(comRotulo(a, 'Remover Arroz fictício')[0].props.testID).toBe('perigoTexto');
+    expect(comRotulo(a, 'Fechar edição de Arroz fictício')[0].props.testID).toBe('secundario');
+    // O ⋯ fica em toda linha, fora do botão dela (mover e excluir).
+    expect(comRotulo(a, 'Mais ações de Arroz fictício')).toHaveLength(1);
+    expect(comRotulo(a, 'Mais ações de Salada fictícia')).toHaveLength(1);
+  });
+
+  it('tocar abre outra (uma por vez) e tocar na aberta fecha; "Fechar edição" fecha', () => {
+    const a = montar({ inicial: OPCAO });
+    tocar(a, linhas(a)[1].props.accessibilityLabel);
+    expect(abertas(a)).toEqual(['Salada fictícia']);
+    // O manual digita o nome e os valores na linha aberta (Kcal, P, C, G e Fibras).
+    for (const campo of ['Item', 'Kcal']) expect(comRotulo(a, `campo ${campo}`)).toHaveLength(1);
+    expect(nativos(a, (n) => n.props.testID === 'valores-do-item-manual')).toHaveLength(1);
+    tocar(a, linhas(a)[1].props.accessibilityLabel);
+    expect(abertas(a)).toEqual([]);
+    tocar(a, linhas(a)[0].props.accessibilityLabel);
+    tocar(a, 'Fechar edição de Arroz fictício');
+    expect(abertas(a)).toEqual([]);
+  });
+
+  it('reordenar não troca o aberto: o primeiro descido pelo ⋯ continua aberto', () => {
+    const a = montar({ inicial: OPCAO });
+    tocar(a, 'Mais ações de Arroz fictício');
+    tocar(a, 'menu Mover para baixo');
+    expect(linhas(a).map((n) => (n.props.accessibilityLabel as string).split(',')[0])).toEqual(['Salada fictícia', 'Arroz fictício']);
+    expect(abertas(a)).toEqual(['Arroz fictício']);
+  });
+
+  it('o alimento novo abre sozinho (o "Item manual" e o que volta pelo Desfazer)', () => {
+    const a = montar({ inicial: OPCAO });
+    tocar(a, 'Item manual');
+    expect(linhas(a)).toHaveLength(3);
+    expect(abertas(a)).toEqual(['Item sem nome']);
+  });
+
+  it('o primeiro alimento com problema da validação abre sozinho', () => {
+    const a = montar({ inicial: OPCAO, comProblema: new Set(['salada']) });
+    expect(abertas(a)).toEqual(['Salada fictícia']);
+  });
+
+  it('"Novo alimento" é a linha tracejada no fim da lista e abre a busca; "Item manual" fica secundário', () => {
+    const aoEscolher = jest.fn();
+    const a = montar({ inicial: OPCAO, aoEscolher });
+    tocar(a, 'Novo alimento');
+    expect(aoEscolher).toHaveBeenCalledTimes(1);
+    expect(comRotulo(a, 'Item manual')[0].props.testID).toBe('secundario');
+    // Nenhum `acao` na lista: o "Novo alimento" é neutro, como o "+ Nova série".
+    expect(nativos(a, (n) => n.props.testID === 'acao')).toHaveLength(0);
+  });
+
+  it('larga, o cabeçalho das colunas aparece uma vez, fora do leitor de tela; um pixel abaixo, a linha empilha sem ele', () => {
+    const cabecalho = (a: Arvore) => nativos(a, (n) => n.props.testID === 'cabecalho-dos-alimentos');
+    const larga = montar({ inicial: OPCAO, largura: larguraDaTabela() });
+    expect(cabecalho(larga)).toHaveLength(1);
+    expect(cabecalho(larga)[0].props['aria-hidden']).toBe(true);
+    expect(cabecalho(montar({ inicial: OPCAO, largura: larguraDaTabela() - 1 }))).toHaveLength(0);
+  });
+
+  it('prévia: Automática minimiza abaixo de 1360 px e abre ao lado a partir dele; o botão grava a preferência', () => {
+    const minimizada = montar({ inicial: OPCAO, largura: 1359 });
+    expect(comTestID(minimizada, 'mostrar-previa').length).toBeGreaterThan(0);
+    expect(nativos(minimizada, (n) => n.props['aria-label'] === 'Prévia para o aluno')).toHaveLength(0);
+    Renderer.act(() => comTestID(minimizada, 'mostrar-previa')[0].props.onPress());
+    expect(mockEscolherPreferencia).toHaveBeenCalledWith({ previaNoEditor: 'SEMPRE_ABERTA' });
+    const aberta = montar({ inicial: OPCAO, largura: 1360 });
+    expect(nativos(aberta, (n) => n.props['aria-label'] === 'Prévia para o aluno')).toHaveLength(1);
+    expect(comTestID(aberta, 'minimizar-previa').length).toBeGreaterThan(0);
+    expect(comTestID(aberta, 'mostrar-previa')).toHaveLength(0);
+  });
+});

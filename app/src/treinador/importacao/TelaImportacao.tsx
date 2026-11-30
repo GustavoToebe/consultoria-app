@@ -874,9 +874,17 @@ function CelulaDaPlanilha({ largura, linha, coluna, valor, ajustada, cortada, er
   );
 }
 
-/** Área do arquivo. `erro` = recusa da API junto do arquivo (ex.: 422 `FORMATO_XLS_ANTIGO`). */
-export function ZonaDeArquivo({ arquivo, aoEscolher, erro }: { arquivo: ArquivoEscolhido | null; aoEscolher: (arquivo: ArquivoEscolhido) => void; erro?: string | null }) {
+/**
+ * Área do arquivo. `erro` = recusa da API junto do arquivo (ex.: 422 `FORMATO_XLS_ANTIGO`). `tamanho` `grande` (planilha
+ * completa, 30/11): a área de soltar é alta e, com o arquivo escolhido, perde a moldura tracejada (o cartão de fora vira o
+ * cartão do arquivo; arrastar outro por cima ainda mostra o contorno). Sem ele, o desenho de sempre (importação de uma aba).
+ */
+export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
+  arquivo: ArquivoEscolhido | null; aoEscolher: (arquivo: ArquivoEscolhido) => void; erro?: string | null; tamanho?: 'grande';
+}) {
   const { cores } = useTema();
+  const grande = porte === 'grande';
+  const semMoldura = grande && !!arquivo;
   const idDaEntrada = `arquivo-da-planilha-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [arrastando, setArrastando] = useState(false);
   const escolherNativo = () => {
@@ -908,22 +916,28 @@ export function ZonaDeArquivo({ arquivo, aoEscolher, erro }: { arquivo: ArquivoE
     </View>
   ) : (
     <Pressable accessibilityRole="button" accessibilityLabel="Escolher arquivo" onPress={escolher}
-      style={(e) => [estilos.vazioDoArquivo, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
-      <FileUp size={28} color={cores.textoSuave} />
-      <Texto variante="suave">{Platform.OS === 'web' ? 'Clique ou arraste o arquivo até aqui.' : 'Toque para escolher o arquivo no aparelho.'}</Texto>
+      style={(e) => [estilos.vazioDoArquivo, grande && estilos.vazioGrande, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
+      <FileUp size={grande ? 40 : 28} color={cores.textoSuave} />
+      <Texto variante={grande ? 'bloco' : 'suave'}>{Platform.OS === 'web' ? 'Clique ou arraste o arquivo até aqui.' : 'Toque para escolher o arquivo no aparelho.'}</Texto>
       <Texto variante="pequeno">XLSX ou CSV · até 900 KB</Texto>
     </Pressable>
   );
 
-  if (Platform.OS !== 'web') return <View style={[estilos.zona, { borderColor: cores.bordaCampo, backgroundColor: cores.campo }]}>{conteudo}</View>;
+  if (Platform.OS !== 'web') {
+    return <View style={semMoldura ? null : [estilos.zona, { borderColor: cores.bordaCampo, backgroundColor: cores.campo }]}>{conteudo}</View>;
+  }
+  // Sem moldura, o arrastar usa `outline` (fora da caixa): trocar a borda ou o recuo no meio do arrasto faria a linha pular.
+  const moldura = semMoldura
+    ? { border: 'none', background: arrastando ? cores.sobre : 'transparent', outline: arrastando ? `2px dashed ${cores.texto}` : 'none', outlineOffset: 4, padding: 0 }
+    : {
+      border: `${arrastando ? 2 : 1}px dashed ${arrastando ? cores.texto : cores.bordaCampo}`, background: arrastando ? cores.sobre : cores.campo,
+      padding: 16, minHeight: grande ? 240 : 120,
+    };
   return createElement('div', {
     onDragOver: (e: DragEvent) => { e.preventDefault(); if (!arrastando) setArrastando(true); },
     onDragLeave: () => setArrastando(false),
     onDrop: (e: DragEvent) => { e.preventDefault(); setArrastando(false); receber(e.dataTransfer?.files?.[0]); },
-    style: {
-      display: 'flex', flexDirection: 'column', border: `${arrastando ? 2 : 1}px dashed ${arrastando ? cores.texto : cores.bordaCampo}`,
-      borderRadius: RAIO, background: arrastando ? cores.sobre : cores.campo, padding: 16, minHeight: 120, justifyContent: 'center',
-    },
+    style: { display: 'flex', flexDirection: 'column', borderRadius: RAIO, justifyContent: 'center', ...moldura },
   }, conteudo, createElement('input', {
     id: idDaEntrada,
     type: 'file',
@@ -949,6 +963,8 @@ const estilos = StyleSheet.create({
   numero: { flexGrow: 1, flexBasis: 140, borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: 2 },
   zona: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2) },
   vazioDoArquivo: { alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1.5) },
+  // A área grande enche a moldura alta (o alvo do clique é a área inteira, não só o meio).
+  vazioGrande: { flexGrow: 1, justifyContent: 'center', minHeight: 200, borderRadius: RAIO },
   arquivo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap' },
   textosDoArquivo: { flex: 1, minWidth: 180, gap: 2 },
   tabela: { borderWidth: 1, borderRadius: RAIO },

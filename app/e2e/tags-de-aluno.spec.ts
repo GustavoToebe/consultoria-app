@@ -7,15 +7,15 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
  * Tags de aluno (`docs/planos/tags-de-aluno.md`, passo 4): o campo dos Dados do aluno (chips, sugestões, criar ao digitar,
  * limite de 10, 409 de nome em uso, só leitura sem `ALUNO_ALTERAR`), as tags na linha da lista (2 e "+N"), o seletor no painel
  * "Filtros de alunos" (com o endereço) e a tela "Tags dos alunos" (28/11: lista + painel da tag escolhida a partir da faixa
- * normal, folha na compacta; 10 cores em rádio). Só dados fictícios; capturas em
+ * normal, folha na compacta; 10 atalhos de cor em rádio e a cor personalizada, 30/11). Só dados fictícios; capturas em
  * `CAPTURAS_TAGS` quando a variável existe (fora do repositório).
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000031';
-const tag = (n: number, nome: string, cor: TagDeAluno['cor'] = 'AZUL'): TagDeAluno => ({ id: `70000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, nome, cor });
-const ONLINE = tag(1, 'Online', 'CIANO');
-const RETORNO = tag(2, 'Retorno', 'ROXO');
-const PRESENCIAL = tag(3, 'Presencial', 'ROSA');
-const AVANCADO = tag(4, 'Avançado', 'AZUL');
+const tag = (n: number, nome: string, cor: TagDeAluno['cor'] = '#2B6CD0'): TagDeAluno => ({ id: `70000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, nome, cor });
+const ONLINE = tag(1, 'Online', '#00799E');
+const RETORNO = tag(2, 'Retorno', '#9B3FC4');
+const PRESENCIAL = tag(3, 'Presencial', '#C02E93');
+const AVANCADO = tag(4, 'Avançado', '#2B6CD0');
 const daConsultoria = (t: TagDeAluno, totalAlunos: number, versao = 0): TagDaConsultoria => ({ ...t, totalAlunos, versao });
 const CONSULTORIA: TagDaConsultoria[] = [daConsultoria(ONLINE, 3), daConsultoria(RETORNO, 1), daConsultoria(PRESENCIAL, 0), daConsultoria(AVANCADO, 2)];
 
@@ -143,7 +143,7 @@ for (const largura of [1280, 390]) {
       await expect(sugestoes(page).getByRole('option', { name: 'Criar tag “Manhã”' })).toBeVisible();
       await campo(page).press('Enter');
       await expect(page.getByRole('button', { name: 'Remover tag Manhã' })).toBeVisible();
-      expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')!.corpo).toEqual({ nome: 'Manhã', cor: 'CINZA' });
+      expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')!.corpo).toEqual({ nome: 'Manhã', cor: '#6B7280' });
       expect((pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo as { tagIds: string[] }).tagIds).toHaveLength(3);
       await expect(campo(page)).toHaveValue('');
 
@@ -174,7 +174,7 @@ for (const largura of [1280, 390]) {
 
     test('Dados do aluno: 409 de nome em uso recarrega a lista e usa a tag existente; limite de 10 trava o campo', async ({ page }) => {
       // Outra pessoa criou "Noite" agora: o POST dá 409 e a lista nova já a traz.
-      const noite = daConsultoria(tag(9, 'Noite', 'CIANO'), 1);
+      const noite = daConsultoria(tag(9, 'Noite', '#00799E'), 1);
       const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [ONLINE] };
       let listas = 0;
       const { pedidos } = await preparar(page, {
@@ -350,6 +350,16 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       expect([pedido.busca.get('tag'), pedido.busca.get('tamanho'), pedido.busca.get('situacao'), pedido.busca.get('meus')]).toEqual([ONLINE.id, '10', 'TODOS', 'false']);
       await expect(online.getByRole('link', { name: 'Ver todos os 3 na lista de alunos' })).toHaveAttribute('href', new RegExp(`tag=${ONLINE.id}`));
       await expect(online.getByRole('button', { name: 'Excluir a tag Online' })).toBeVisible();
+      if (comPainel) {
+        // Sem teto (30/11): o painel tem de 480 a 640 e os dois cartões, a mesma altura (a linha estica).
+        const caixaDoPainel = (await online.boundingBox())!;
+        expect(caixaDoPainel.width).toBeGreaterThanOrEqual(480);
+        expect(caixaDoPainel.width).toBeLessThanOrEqual(640);
+        const cartaoDaLista = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) });
+        const caixaDaLista = (await cartaoDaLista.boundingBox())!;
+        const caixaDoCartao = (await online.getByTestId('cartao').boundingBox())!;
+        expect(Math.abs(caixaDaLista.height - caixaDoCartao.height)).toBeLessThanOrEqual(1);
+      }
       await capturar(page, `painel-${largura}-claro`);
 
       // Tag sem aluno: o painel diz de onde adicioná-la, sem buscar alunos.
@@ -374,10 +384,10 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       const coresDoOnline = online.getByRole('radiogroup', { name: 'Cor da tag Online' });
       await coresDoOnline.getByRole('radio', { name: 'Cor: Roxo' }).click();
       await expect(coresDoOnline.getByRole('radio', { name: 'Cor: Roxo' })).toHaveAttribute('aria-checked', 'true');
-      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Online', cor: 'ROXO', versao: 0 });
+      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Online', cor: '#9B3FC4', versao: 0 });
       await expect(page.getByText('Cor da tag “Online”: Roxo.')).toBeVisible();
       await page.getByRole('button', { name: 'Desfazer' }).click();
-      await expect.poll(() => puts().at(-1)!.corpo).toEqual({ nome: 'Online', cor: 'CIANO', versao: 1 });
+      await expect.poll(() => puts().at(-1)!.corpo).toEqual({ nome: 'Online', cor: '#00799E', versao: 1 });
       await expect(coresDoOnline.getByRole('radio', { name: 'Cor: Ciano' })).toHaveAttribute('aria-checked', 'true');
 
       // Teclado de rádio: um só ponto no Tab (a escolhida); cada seta move o foco E escolhe, uma gravação por seta.
@@ -391,11 +401,11 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       await page.keyboard.press('ArrowLeft');
       await expect(coresDoPresencial.getByRole('radio', { name: 'Cor: Roxo' })).toBeFocused();
       await expect(coresDoPresencial.getByRole('radio', { name: 'Cor: Roxo' })).toHaveAttribute('aria-checked', 'true');
-      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Presencial', cor: 'ROXO', versao: 0 });
+      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Presencial', cor: '#9B3FC4', versao: 0 });
       await page.keyboard.press('Home');
       await expect(coresDoPresencial.getByRole('radio', { name: 'Cor: Cinza' })).toBeFocused();
       await expect(coresDoPresencial.getByRole('radio', { name: 'Cor: Cinza' })).toHaveAttribute('aria-checked', 'true');
-      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Presencial', cor: 'CINZA', versao: 1 });
+      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Presencial', cor: '#6B7280', versao: 1 });
       expect(puts()).toHaveLength(antesDasSetas + 2);
       await fecharFolha(page);
 
@@ -423,7 +433,7 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       await expect(linha(page, 'Online ao vivo')).toBeVisible();
       await expect(painel(page, 'Online ao vivo')).toBeVisible();
       expect(puts()).toHaveLength(antes + 1);
-      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Online ao vivo', cor: 'CIANO', versao: 2 });
+      expect(puts().at(-1)!.corpo).toEqual({ nome: 'Online ao vivo', cor: '#00799E', versao: 2 });
       await fecharFolha(page);
 
       // ⋯ › Renomear: escolhe a tag e leva o foco ao nome.
@@ -457,7 +467,7 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       await nome.fill('Tarde');
       await nova.getByRole('radio', { name: 'Cor: Verde-água' }).click();
       await nova.getByRole('button', { name: 'Criar tag', exact: true }).click();
-      await expect.poll(() => pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')?.corpo).toEqual({ nome: 'Tarde', cor: 'VERDE_AGUA' });
+      await expect.poll(() => pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')?.corpo).toEqual({ nome: 'Tarde', cor: '#138A7E' });
       // A criada fica escolhida.
       const tarde = painel(page, 'Tarde');
       await expect(tarde.getByText('Nenhum aluno tem esta tag. Adicione em Dados do aluno.')).toBeVisible();
@@ -469,6 +479,63 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       const deNovo = await escolher(page, 'Retorno');
       await deNovo.getByRole('radio', { name: 'Cor: Azul' }).click();
       await expect(deNovo.getByText('A tag mudou enquanto você editava. Confira e tente de novo.')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('cor personalizada: quadrado e matiz pelo teclado, HEX com erro, prévia ao vivo, Esc desiste e "Usar esta cor" grava uma vez', async ({ page }) => {
+      const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [] };
+      const { pedidos, errosDaPagina } = await preparar(page, { largura, rotas: rotasDasTags(e, alunosDaTag()) });
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      const puts = () => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.startsWith('/tags-de-alunos/'));
+      await page.goto('/treinador/alunos/tags');
+      const online = await escolher(page, 'Online');
+      const botao = online.getByRole('button', { name: 'Cor personalizada', exact: true });
+      await expect(botao).toHaveAttribute('aria-haspopup', 'dialog');
+      await botao.click();
+      const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+      await expect(seletor).toBeVisible();
+      // O foco entra no quadrado; setas mexem na saturação e no brilho (Shift = 10), a matiz vai de 0 a 359.
+      const quadrado = seletor.getByRole('slider', { name: 'Saturação e brilho' });
+      await expect(quadrado).toBeFocused();
+      const antes = await quadrado.getAttribute('aria-valuetext');
+      await page.keyboard.press('Shift+ArrowDown');
+      await expect(quadrado).not.toHaveAttribute('aria-valuetext', antes!);
+      const matiz = seletor.getByRole('slider', { name: 'Matiz' });
+      await matiz.focus();
+      await page.keyboard.press('Home');
+      await expect(matiz).toHaveAttribute('aria-valuetext', 'Matiz 0 graus, vermelho');
+      await capturar(page, `cor-personalizada-${largura}-claro`);
+      // O Tab dá a volta dentro da caixa: do X para trás, o foco continua num controle dela (nunca no fundo invisível).
+      await page.keyboard.press('Shift+Tab');
+      await expect(quadrado).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(seletor.getByRole('button', { name: 'Fechar sem mudar a cor' })).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => seletor.evaluate((caixa) => caixa.contains(document.activeElement) && document.activeElement !== caixa)).toBe(true);
+      // Esc desiste: nada gravado, o foco volta ao botão.
+      await page.keyboard.press('Escape');
+      await expect(seletor).toHaveCount(0);
+      await expect(botao).toBeFocused();
+      expect(puts()).toHaveLength(0);
+
+      await botao.click();
+      const hex = seletor.getByRole('textbox', { name: 'Código HEX' });
+      await expect(hex).toHaveValue('#00799E');
+      await hex.fill('#12ab3');
+      await hex.press('Enter');
+      await expect(seletor.getByText('Use 6 dígitos de 0 a 9 ou de A a F, como #2B6CD0.')).toBeVisible();
+      await hex.fill('12ab34');
+      await expect(seletor.getByRole('slider', { name: 'Matiz' })).toHaveAttribute('aria-valuetext', 'Matiz 133 graus, verde');
+      await expect(online.getByLabel('Na lista de alunos: Online, Personalizada #12AB34')).toHaveCount(1);
+      await seletor.getByRole('button', { name: 'Copiar o código #12AB34' }).click();
+      await expect(seletor.getByText('Código #12AB34 copiado.')).toBeVisible();
+      await seletor.getByRole('button', { name: 'Usar a cor #12AB34' }).click();
+      await expect(seletor).toHaveCount(0);
+      await expect.poll(() => puts().length).toBe(1);
+      expect(puts()[0].corpo).toEqual({ nome: 'Online', cor: '#12AB34', versao: 0 });
+      await expect(online.getByRole('button', { name: 'Cor personalizada: #12AB34, escolhida' })).toBeVisible();
+      await expect(online.getByRole('radio', { checked: true })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errosDaPagina).toEqual([]);
     });

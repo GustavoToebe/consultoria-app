@@ -60,6 +60,12 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta | 'erro', extra: 
   return api;
 }
 
+/**
+ * Nome, dias, duplicar, excluir, "Criar variação por dia" e a água moram na "Configuração do plano" (30/11), que nasce
+ * recolhida com o resumo à vista; as abas e o aviso dos dias ficam fora.
+ */
+const abrirConfiguracao = (page: Page) => page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
+
 /** O conteúdo do último "Salvar rascunho". */
 async function salvarERetornar(page: Page, pedidos: { metodo: string; caminho: string; corpo: unknown }[]): Promise<ConteudoDieta> {
   const antes = pedidos.filter((p) => p.metodo === 'PUT').length;
@@ -85,6 +91,7 @@ for (const largura of [390, 1280]) {
     await abas.getByRole('tab', { name: /^Descanso,/ }).click();
     await expect(page.getByRole('heading', { name: 'Total do dia · Descanso' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+    await abrirConfiguracao(page);
     await expect(page.getByRole('textbox', { name: 'Nome da variação' })).toHaveValue('Descanso');
 
     // Segunda está no "Dia de treino": marcar aqui tira de lá.
@@ -125,6 +132,8 @@ for (const largura of [390, 1280]) {
     const abas = page.getByRole('tablist', { name: 'Variações da dieta' });
     await expect(abas.getByRole('tab', { name: /^Dia de treino, Seg, Qua e Sex$/ })).toContainText('Dia de treino· Seg, Qua e Sex');
     await expect(abas.getByRole('tab', { name: /^Descanso, Ter, Qui, Sáb e Dom$/ })).toContainText('2');
+    await expect(page.getByText('2 variações por dia · Água —', { exact: true })).toBeVisible();
+    await abrirConfiguracao(page);
 
     // Faixa: os dias da aberta (1) marcados com o número dela; os outros com o número da outra (2).
     const faixa = page.getByRole('group', { name: 'Dias da variação Dia de treino' });
@@ -193,12 +202,17 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrirEditor(page, SEM_VARIACAO);
     await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
     await expect(page.getByRole('tablist', { name: 'Variações da dieta' })).toHaveCount(0);
+    // Recolhida, a configuração já diz como está a semana e a água.
+    await expect(page.getByText('Mesma dieta todos os dias · Água —', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Criar variação por dia' })).toHaveCount(0);
+    await abrirConfiguracao(page);
 
     await page.getByRole('button', { name: 'Criar variação por dia' }).click();
     const abas = page.getByRole('tablist', { name: 'Variações da dieta' });
     await expect(abas.getByRole('tab', { name: /^Variação 1, Seg, Ter, Qua, Qui, Sex, Sáb e Dom/ })).toBeVisible();
     await expect(abas.getByRole('tab', { name: /^Variação 2, Nenhum dia/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Total do dia · Variação 2' })).toBeVisible();
+    await expect(page.getByText('2 variações por dia · Água —', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-criada-${largura}.png`), fullPage: true });
     const dividida = await salvarERetornar(page, pedidos);
     expect(dividida.refeicoes).toEqual([]);
@@ -210,6 +224,25 @@ for (const largura of [390, 1280]) {
     const uma = await salvarERetornar(page, pedidos);
     expect(uma.variacoes).toEqual([]);
     expect(uma.refeicoes.map((r) => r.nome)).toEqual(['Café']);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`editor: água por dia na Configuração do plano, fora do Total do dia, e o resumo mostra o valor (${largura}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: largura, height: 1000 });
+    const { pedidos, naoTratadas, errosDaPagina } = await abrirEditor(page, SEM_VARIACAO);
+    await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
+    const agua = page.getByLabel('Água por dia, em litros (opcional)');
+    // Fechada, nem o campo nem o resto da configuração aparecem; o Total do dia não tem mais a água.
+    await expect(agua).toHaveCount(0);
+    await expect(page.getByLabel('Objetivo (opcional)')).toHaveCount(0);
+    await abrirConfiguracao(page);
+    await expect(page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true })).toBeVisible();
+    await agua.fill('2,5');
+    await expect(page.getByText('Mesma dieta todos os dias · Água 2,5 L', { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`editor-configuracao-${largura}.png`), fullPage: true });
+    const salvo = await salvarERetornar(page, pedidos);
+    expect(salvo.aguaLitros).toBe(2.5);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

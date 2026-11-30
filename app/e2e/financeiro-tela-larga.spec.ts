@@ -82,7 +82,14 @@ for (const largura of [1920, 2560]) {
 test('2560 px com o menu recolhido (ultralarga): o detalhe abre fixo à direita, com 480 px, e a tabela encolhe', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 2560, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas', true);
   const tabela = page.getByRole('table', { name: 'Cobranças' });
-  const antes = (await tabela.boundingBox())!.width;
+  // A `Tela` nasce na faixa compacta (recuo de 16) e passa à ultralarga (48) quando se mede: a largura de antes é a assentada.
+  let antes = 0;
+  await expect.poll(async () => {
+    const agora = Math.round((await tabela.boundingBox())!.width);
+    const parou = agora === antes;
+    antes = agora;
+    return parou;
+  }, { timeout: 10_000, intervals: [300] }).toBe(true);
   const linha = page.getByRole('button', { name: 'Abrir cobrança de Ana Teste' });
   await linha.click();
   const painel = page.getByRole('region', { name: 'Cobrança de 10/2026' });
@@ -118,7 +125,7 @@ test('2560 px com o menu recolhido (ultralarga): o detalhe abre fixo à direita,
   await painel.getByRole('button', { name: 'Fechar' }).click();
   await expect(painel).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruno Teste' })).toBeFocused();
-  expect(Math.round((await tabela.boundingBox())!.width)).toBe(Math.round(antes));
+  await expect.poll(async () => Math.round((await tabela.boundingBox())!.width)).toBe(antes);
 
   // O Esc da confirmação aberta a partir do painel fecha só a confirmação; o Esc dentro do painel fecha o painel.
   await linha.click();

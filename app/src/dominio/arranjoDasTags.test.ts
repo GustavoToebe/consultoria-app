@@ -1,3 +1,4 @@
+import { larguraMaximaDoConteudo } from './larguraDoConteudo';
 import { LARGURA_DA_TELA_DAS_TAGS, larguraDoPainelDaTag } from './arranjoDasTags';
 
 describe('larguraDoPainelDaTag', () => {
@@ -6,15 +7,20 @@ describe('larguraDoPainelDaTag', () => {
     expect(larguraDoPainelDaTag('compacta', 1500)).toBeNull();
   });
 
-  it('a lista cresce primeiro até 1000; depois o painel, de 400 até 520', () => {
-    expect(larguraDoPainelDaTag('normal', 992)).toBe(400);
-    expect(larguraDoPainelDaTag('normal', 1424)).toBe(400);
-    expect(larguraDoPainelDaTag('normal', 1484)).toBe(460);
-    expect(larguraDoPainelDaTag('larga', 1544)).toBe(520);
-    expect(larguraDoPainelDaTag('ultralarga', 3000)).toBe(520);
+  it.each([
+    // [faixa, largura do conteúdo, painel]: um terço da área, de 480 a 640; a lista fica com o resto e cresce sempre.
+    ['normal', 992, 480],
+    ['normal', 1232, 480],
+    ['normal', 1552, 509],
+    ['larga', 1872, 616],
+    ['larga', 2512, 640],
+    ['ultralarga', 3344, 640],
+  ] as const)('%s, %i px: painel de %i', (faixa, largura, painel) => {
+    expect(larguraDoPainelDaTag(faixa, largura)).toBe(painel);
   });
 
-  it('o bloco inteiro (e o cabeçalho) para em 1000 + 24 + 520', () => {
-    expect(LARGURA_DA_TELA_DAS_TAGS).toBe(1544);
+  it('sem teto que centraliza: Automática sem teto, Limitada em 1800', () => {
+    expect(larguraMaximaDoConteudo(LARGURA_DA_TELA_DAS_TAGS, 'AUTOMATICA')).toBeUndefined();
+    expect(larguraMaximaDoConteudo(LARGURA_DA_TELA_DAS_TAGS, 'LIMITADA')).toBe(1800);
   });
 });

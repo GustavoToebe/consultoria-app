@@ -54,6 +54,27 @@ function alturaMinima(linhas: number): number {
   return estilo.minHeight;
 }
 
+describe('preencher', () => {
+  const crescimento = (preencher?: boolean) => {
+    let raiz!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => {
+      raiz = Renderer.create(<Campo rotulo="Texto" valor="" aoMudar={() => undefined} linhas={3} preencher={preencher} />);
+    });
+    const entrada = raiz.root.findByType(RN.TextInput);
+    // A caixa e cada `View` acima dela dentro do campo (as duas do `Campo`).
+    const views = raiz.root.findAll((n) => String(n.type) === 'View' && n.findAll((f) => f === entrada).length > 0);
+    return [entrada, ...views].map((n) => (RN.StyleSheet.flatten(n.props.style) as { flexGrow?: number } | undefined)?.flexGrow);
+  };
+
+  it('com a prop, a caixa e os dois níveis do campo crescem', () => {
+    expect(crescimento(true)).toEqual([1, 1, 1]);
+  });
+
+  it('sem a prop, nada cresce', () => {
+    expect(crescimento()).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe('Campo de várias linhas', () => {
   it('com uma linha não fica abaixo do alvo de toque (a conta dava 42)', () => {
     expect(alturaMinima(1)).toBe(ALVO_TOQUE);

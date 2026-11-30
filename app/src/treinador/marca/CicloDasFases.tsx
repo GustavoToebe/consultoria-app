@@ -44,7 +44,9 @@ export function CicloDasFases({ fases, aoMudar, aoFocar, erros, recolhivel, prev
   const ladoALado = largura >= LARGURA_DA_GRADE_LADO_A_LADO;
   return (
     // A chave recria o cartão ao cruzar os 900 px: o estado "recolhido" nasce de novo (sem botão, nunca fica fechado).
-    <Cartao key={recolhivel ? 'recolhivel' : 'aberto'} titulo="Ciclo menstrual: textos das fases" recolhivel={recolhivel}>
+    // Esticado até a base da coluna quando lado a lado (empilhado não há sobra): o corpo (`preencher`), a grade, as linhas e
+    // os quatro campos crescem juntos, e a sobra vai para as caixas de texto, não para o fim do cartão.
+    <Cartao key={recolhivel ? 'recolhivel' : 'aberto'} titulo="Ciclo menstrual: textos das fases" recolhivel={recolhivel} preencher style={estilos.esticado}>
       <View style={estilos.aviso}>
         <View aria-hidden style={estilos.icone}><Info size={16} color={cores.textoSuave} strokeWidth={2} /></View>
         <Texto variante="suave" style={estilos.textoDoAviso}>O app não recomenda nada por conta própria: escreva só o que você orienta.</Texto>
@@ -81,7 +83,7 @@ function CampoDaFase({ fase, rotulo, valor, erro, ladoALado, aoMudar, aoFocar }:
         <Texto variante="rotulo">{rotulo}</Texto>
       </View>
       <CampoQueCresce rotulo={rotulo} rotuloOculto valor={valor} aoMudar={aoMudar} maxLength={MAXIMO_DO_TEXTO} linhas={3} maximoDeLinhas={12}
-        erro={erro} onFocus={aoFocar} />
+        erro={erro} onFocus={aoFocar} preencher />
       <ContadorDeCaracteres usados={valor.length} maximo={MAXIMO_DO_TEXTO} />
     </View>
   );
@@ -91,10 +93,11 @@ const estilos = StyleSheet.create({
   aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   icone: { paddingTop: 2 },
   textoDoAviso: { flexShrink: 1 },
-  grade: { gap: espaco(2) },
-  linhaLadoALado: { flexDirection: 'row', gap: espaco(2), alignItems: 'flex-start' },
-  linhaEmpilhada: { gap: espaco(2) },
-  campo: { gap: espaco(0.5) },
+  esticado: { flexGrow: 1 },
+  grade: { gap: espaco(2), flexGrow: 1 },
+  linhaLadoALado: { flexDirection: 'row', gap: espaco(2), alignItems: 'stretch', flexGrow: 1 },
+  linhaEmpilhada: { gap: espaco(2), flexGrow: 1 },
+  campo: { gap: espaco(0.5), flexGrow: 1 },
   campoLadoALado: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   rotulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   ponto: { width: 10, height: 10, borderRadius: 5 },

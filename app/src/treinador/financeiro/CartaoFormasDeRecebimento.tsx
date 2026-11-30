@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type KeyboardTypeOptions, type TextInput, type TextInputProps } from 'react-native';
+import { StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextInput, type TextInputProps, type ViewStyle } from 'react-native';
 
 import type { SituacaoHomologacao } from '../../api/financeiroOvertrainingPay';
 import type { FormasDeRecebimento, TipoDeChavePix } from '../../api/financeiroTipos';
@@ -33,7 +33,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { GrupoDeOpcoes, LinhaDeOpcao, LinkDeAba } from './AjustesDaAba';
 import { CampoEmDestaque, ConfiguracaoDaForma } from './BlocoDaForma';
-import { ColunasDoRecebimento } from './ColunasDoRecebimento';
+import { ColunasDoRecebimento, PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 import { PreviaDoRecebimento } from './PreviaDoRecebimento';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
 
@@ -109,13 +109,16 @@ export function CartaoFormasDeRecebimento({
   // O que o formulário tem na tela, para a prévia. Vale só para a versão em que foi digitado: salvar ou recarregar traz outra.
   const [naTela, setNaTela] = useState<{ versao: number | null; estado: EstadoDasFormas } | null>(null);
   const estadoDaPrevia = dados ? (naTela && naTela.versao === dados.versao ? naTela.estado : estadoDasFormas(dados)) : null;
+  // Sem a homologação embaixo, as formas são o último cartão da coluna: esticam até o fim da linha nas três colunas.
+  const comHomologacao = comOvertrainingPay && !!homologacao;
+  const doCartao = comHomologacao ? undefined : PREENCHER_A_COLUNA;
 
   let cartao: ReactNode;
   if (!podeLer || !dados) {
     // Sem as formas (sem permissão de ver alunos, carregando ou com erro), as configurações das integrações seguem à mão.
     cartao = (
       <>
-        <Cartao titulo={TITULO} descricao={podeLer ? DESCRICAO : undefined}>
+        <Cartao titulo={TITULO} descricao={podeLer ? DESCRICAO : undefined} style={doCartao} preencher={!comHomologacao}>
           {!podeLer
             ? <Texto variante="suave">Para ver as formas de recebimento, o seu perfil precisa também da permissão de ver alunos. Peça a um administrador da consultoria.</Texto>
             : erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : <Esqueleto />}
@@ -123,13 +126,15 @@ export function CartaoFormasDeRecebimento({
       </>
     );
   } else if (!podeAlterar) {
-    cartao = <Leitura dados={dados} comInfinitePay={comInfinitePay} comOvertrainingPay={comOvertrainingPay} />;
+    cartao = <Leitura dados={dados} comInfinitePay={comInfinitePay} comOvertrainingPay={comOvertrainingPay} style={doCartao} preencher={!comHomologacao} />;
   } else {
     // A chave do formulário é a versão: salvar ou recarregar traz outra versão e o formulário nasce de novo, sem resto de digitação.
     cartao = (
       <Formulario
         key={dados.versao ?? 'novo'}
         dados={dados}
+        style={doCartao}
+        preencher={!comHomologacao}
         comInfinitePay={comInfinitePay}
         infinitePayConfigurada={infinitePayConfigurada}
         comOvertrainingPay={comOvertrainingPay}
@@ -146,7 +151,7 @@ export function CartaoFormasDeRecebimento({
   return (
     <ColunasDoRecebimento
       tresColunas={tresColunas}
-      formas={<>{cartao}{comOvertrainingPay ? homologacao : null}</>}
+      formas={<>{cartao}{comHomologacao ? homologacao : null}</>}
       integracoes={integracoes}
       previa={podeLer ? (
         <PreviaDoRecebimento
@@ -161,11 +166,13 @@ export function CartaoFormasDeRecebimento({
   );
 }
 
-function Leitura({ dados, comInfinitePay, comOvertrainingPay }: { dados: FormasDeRecebimento; comInfinitePay: boolean; comOvertrainingPay: boolean }) {
+function Leitura({ dados, comInfinitePay, comOvertrainingPay, style, preencher }: {
+  dados: FormasDeRecebimento; comInfinitePay: boolean; comOvertrainingPay: boolean; style?: StyleProp<ViewStyle>; preencher?: boolean;
+}) {
   const p = dados.pixConfig;
   const valor = (texto: string) => <Texto variante="suave">{texto}</Texto>;
   return (
-    <Cartao titulo={TITULO} descricao={DESCRICAO}>
+    <Cartao titulo={TITULO} descricao={DESCRICAO} style={style} preencher={preencher}>
       <GrupoDeOpcoes>
         {comOvertrainingPay ? (
           <LinhaDeOpcao titulo="Overtraining Pay" descricao="Principal · No aplicativo" controle={valor(ligada(dados.overtrainingPay === true))} />
@@ -195,6 +202,8 @@ function Leitura({ dados, comInfinitePay, comOvertrainingPay }: { dados: FormasD
 
 function Formulario({
   dados,
+  style,
+  preencher,
   comInfinitePay,
   infinitePayConfigurada,
   comOvertrainingPay,
@@ -206,6 +215,8 @@ function Formulario({
   aoMudarEstado,
 }: {
   dados: FormasDeRecebimento;
+  style?: StyleProp<ViewStyle>;
+  preencher?: boolean;
   comInfinitePay: boolean;
   infinitePayConfigurada: boolean | undefined;
   comOvertrainingPay: boolean;
@@ -363,7 +374,7 @@ function Formulario({
   );
 
   return (
-    <Cartao titulo={TITULO} descricao={DESCRICAO}>
+    <Cartao titulo={TITULO} descricao={DESCRICAO} style={style} preencher={preencher}>
       <GrupoDeOpcoes>
         {comOvertrainingPay ? (
           <LinhaDeOpcao

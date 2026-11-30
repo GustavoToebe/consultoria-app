@@ -13,11 +13,10 @@ import type { Configuracao, ConteudoPastaModelo, Receita } from '../../api/tipos
 import { normalizarDieta } from '../../dominio/dieta';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
-import { BLOCO_DA_MOBILIDADE } from '../../dominio/colunasDaMobilidade';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
-import { type ConteudoMobilidade, mobilidadeParaApi, mobilidadeValida, normalizarMobilidade } from '../../dominio/mobilidade';
+import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -35,13 +34,13 @@ import { FolhaReceitas } from '../FolhaReceitas';
 import { metodologiaParaSalvar, problemasDaMetodologia, type MetodologiaEmEdicao } from '../../dominio/edicaoMetodologia';
 import { CartaoMetodologia } from '../marca/CartaoMetodologia';
 import { listaDeProblemas, motivoDoSalvar } from '../marca/problemasDaTela';
-import { SecoesDeMobilidade } from '../mobilidade/SecoesDeMobilidade';
 import { SobreOModelo } from '../mobilidade/SobreAMobilidade';
 import { EditorSeries } from '../treino/EditorSeries';
 
+/** Editor dos modelos do Planejamento que não têm editor próprio (séries, metodologia, pacote); a mobilidade tem o seu. */
 export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { receita: Receita; aoRecarregar: () => void; salvoAs: Date | null; aoSalvar: (quando: Date) => void }) {
   const [nome, setNome] = useState(r.nome); const [descricao, setDescricao] = useState(r.descricao ?? '');
-  const [conteudo, setConteudo] = useState(r.tipo === 'SERIES' ? { series: seriesDaReceita(r.conteudo) } : r.tipo === 'MOBILIDADE' ? normalizarMobilidade(r.conteudo) : r.conteudo);
+  const [conteudo, setConteudo] = useState(r.tipo === 'SERIES' ? { series: seriesDaReceita(r.conteudo) } : r.conteudo);
   const [salvando, setSalvando] = useState(false); const [erro, setErro] = useState<unknown>(null);
   // Nada é salvo sozinho: qualquer mudança fica pendente até "Salvar modelo" e sair da tela pergunta antes.
   const [pendente, setPendente] = useState(false);
@@ -56,7 +55,6 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   const pasta = conteudo as ConteudoPastaModelo;
   // Itens do pacote nascem fechados (um só nasce aberto); o que acaba de entrar no pacote abre. Id = posição na lista.
   const itensAbertos = useSecoesAbertas(r.tipo === 'PASTA_PLANO' ? pasta.planos.map((_, i) => String(i)) : []);
-  const mob = r.tipo === 'MOBILIDADE' ? (conteudo as ConteudoMobilidade) : null;
   const metodologia = r.tipo === 'METODOLOGIA' ? (conteudo as MetodologiaEmEdicao) : null;
   // Séries do modelo: as mesmas regras da publicação (a API as confere também na receita), por campo no editor.
   const errosDasSeries = r.tipo === 'SERIES'
@@ -66,37 +64,28 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   const motivo = !nome.trim() ? 'Informe o nome do modelo.'
     : r.tipo === 'SERIES' && !(conteudo as { series: unknown[] }).series.length ? 'Adicione ao menos uma série.'
       : r.tipo === 'SERIES' && errosDasSeries > 0 ? `Corrija ${errosDasSeries === 1 ? '1 problema' : `${errosDasSeries} problemas`} nas séries (marcados em vermelho) antes de salvar.`
-      : mob && !mobilidadeValida(mob) ? 'Toda seção precisa de item, todo item de nome e o vídeo precisa ser do YouTube.'
-        : metodologia ? motivoDoSalvar(listaDeProblemas(metodologia, problemasDaMetodologia(metodologia))) : null;
+      : metodologia ? motivoDoSalvar(listaDeProblemas(metodologia, problemasDaMetodologia(metodologia))) : null;
   const paraApi = (c: unknown) => r.tipo === 'SERIES' ? seriesParaReceita((c as { series: ReturnType<typeof seriesDaReceita> }).series)
-    : r.tipo === 'MOBILIDADE' ? mobilidadeParaApi(c as ConteudoMobilidade)
-      : r.tipo === 'METODOLOGIA' ? metodologiaParaSalvar(c as MetodologiaEmEdicao) : c;
+    : r.tipo === 'METODOLOGIA' ? metodologiaParaSalvar(c as MetodologiaEmEdicao) : c;
   const salvar = async () => {
     setSalvando(true); setErro(null);
     try { await alterarReceita(r.id, { ...r, nome: nome.trim(), descricao: descricao.trim() || null, conteudo: paraApi(conteudo) }); setPendente(false); aoSalvar(new Date()); avisar('Modelo salvo.', 'sucesso'); aoRecarregar(); }
     catch (e) { setErro(e); } finally { setSalvando(false); }
   };
-  // "Sobre o modelo" em todo tipo (28/11): Nome (1/3) e Descrição (2/3) na mesma linha; na mobilidade, as Orientações embaixo,
-  // e o cartão vai para a coluna da seção, como o 1º item do índice (`SecoesDeMobilidade`).
+  // "Sobre o modelo" em todo tipo (28/11): Nome (1/3) e Descrição (2/3) na mesma linha.
   const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
   const cartaoDoNome = <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome}
-    orientacoes={mob ? { valor: mob.orientacoes, aoMudar: (orientacoes) => mudarConteudo({ ...mob, orientacoes }) } : undefined}
     aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />;
   const situacao: SituacaoDoEditor = salvando ? 'salvando' : erro ? 'erro' : pendente ? 'pendente' : 'salvo';
   return <TelaDoEditor
-    colunas={r.tipo === 'MOBILIDADE'}
-    // A mobilidade para na soma dos máximos de índice | seção | prévia (2428), centralizada; os outros tipos, nos 1040 de sempre.
-    largura={mob ? BLOCO_DA_MOBILIDADE : undefined}
     // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
     cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
     barra={<BarraDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
       desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} />}>
-    {mob ? null : cartaoDoNome}
+    {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}
     {r.tipo === 'SERIES' ? <Cartao titulo="Séries"><EditorSeries series={(conteudo as { series: ReturnType<typeof seriesDaReceita> }).series} config={configDaConsultoria} cardio={false} aoMudar={(series) => mudarConteudo({ series })} /></Cartao> : null}
-    {mob ? <SecoesDeMobilidade conteudo={mob} aoMudar={mudarConteudo}
-      sobre={{ cartao: cartaoDoNome, titulo: 'Sobre o modelo', linha: 'Nome, descrição e orientações', comProblema: erroDoNome !== null }} /> : null}
     {r.tipo === 'PASTA_PLANO' ? <Cartao titulo="Planos do pacote" descricao="Cópias dos modelos de semana, dieta e mobilidade. Mudar o modelo original depois não muda o pacote: para atualizar um item, remova e adicione de novo.">
       {pasta.planos.length === 0 ? <Texto variante="suave">Pacote vazio. Adicione uma semana de treino, uma dieta ou uma mobilidade.</Texto> : null}
       {pasta.planos.map((p, i) => <ItemDoPacote key={i} posicao={i} total={pasta.planos.length} plano={p}

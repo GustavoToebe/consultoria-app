@@ -1,10 +1,6 @@
-import { colunasDosCampos, LARGURA_DO_BLOCO_DOS_CONTRATOS, prazoAoLado } from './arranjoDosContratos';
+import { colunasDosCampos, prazoAoLado } from './arranjoDosContratos';
 
 describe('arranjo de Configurações › Contratos', () => {
-  test('o bloco é 1400 + 32 + 400', () => {
-    expect(LARGURA_DO_BLOCO_DOS_CONTRATOS).toBe(1832);
-  });
-
   test('prazo ao lado dos modelos a partir de 1280 de área', () => {
     expect(prazoAoLado(0)).toBe(false);
     expect(prazoAoLado(1279)).toBe(false);
@@ -20,7 +16,8 @@ describe('arranjo de Configurações › Contratos', () => {
     expect(colunasDosCampos(576, 16)).toBe(2);
     expect(colunasDosCampos(568, 8)).toBe(2);
     expect(colunasDosCampos(567, 8)).toBe(1);
-    // A largura útil do cartão no bloco cheio (1832 menos o recuo de 20 dos dois lados).
+    // Sem teto: a grade acompanha a área (1792 de cartão = 6 colunas; 2424, na área de 2560 da ultralarga = 8).
     expect(colunasDosCampos(1792, 16)).toBe(6);
+    expect(colunasDosCampos(2424, 16)).toBe(8);
   });
 });

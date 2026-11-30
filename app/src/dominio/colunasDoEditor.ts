@@ -11,28 +11,28 @@ export const PREVIA_MAXIMA = 720;
 export interface ColunasComPrevia { indice: number; editor: number; previa: number; vao: number; sobra: number }
 
 /**
- * Soma dos máximos da linha índice | editor | prévia (2428 com o índice de 260): o teto do bloco inteiro (cabeçalho, barra e
- * colunas) em "Largura do conteúdo" Automática. Passada como `largura` da `TelaDoEditor`, a área que passa disso vira margem
- * igual dos dois lados (`larguraMaximaDoConteudo` + o `alignSelf: center` do conteúdo), nunca um buraco à direita; em
- * Limitada o teto é o de sempre (1800), também centralizado (Gustavo, 28/11).
+ * Soma dos máximos de antes da linha índice | editor | prévia (2428 com o índice de 260). Só a mobilidade ainda a passa
+ * como `largura` da `TelaDoEditor` (teto em Automática, margem igual dos dois lados); o questionário deixou de ter teto em
+ * Automática no lote de 30/11 (as colunas enchem a área; em Limitada vale 1800).
  */
 export const larguraDoBlocoComPrevia = (indice: number = LARGURA_DO_INDICE_DO_EDITOR): number =>
   indice + 2 * VAO_ENTRE_COLUNAS + LARGURA_EDITOR_DE_CAMPOS + PREVIA_MAXIMA;
 
 /**
  * Larguras (px) da linha índice | editor | prévia para a largura medida da linha. O espaço vai para as colunas, nunca para
- * os vãos (24, fixos): o editor cresce primeiro, até `LARGURA_EDITOR_DE_CAMPOS` (1400); depois a prévia, de 440 até 720. A
- * linha mais larga que `larguraDoBlocoComPrevia` deixa `sobra` no fim; o questionário e a mobilidade não chegam a ter (o
- * bloco para na soma dos máximos: `larguraDoBlocoDoEditor`). `comPrevia` falso: só
- * índice + editor (a prévia é 0 e há um vão só). Arredonda para baixo e deixa a fração na sobra: o `onLayout` da web traz
- * fração, e um meio pixel a mais quebraria a linha. Quem decide se há prévia é cada tela (o limiar é dela).
+ * os vãos (24, fixos): o editor cresce primeiro, até `LARGURA_EDITOR_DE_CAMPOS` (1400); depois a prévia, de 440 até 720
+ * (a largura em que o aluno vê o questionário: passar disso não mostraria nada a mais); o que passar dos dois máximos volta
+ * ao editor, que enche a linha (lote de 30/11: nenhum buraco à direita nem teto em Automática). `comPrevia` falso: só
+ * índice + editor (a prévia é 0, há um vão só e o editor fica com tudo). Arredonda para baixo e deixa a fração em `sobra`:
+ * o `onLayout` da web traz fração, e um meio pixel a mais quebraria a linha. Quem decide se há prévia é cada tela (o limiar é dela).
  */
 export function colunasComPrevia(largura: number, indice: number = LARGURA_DO_INDICE_DO_EDITOR, comPrevia = true): ColunasComPrevia {
   const vaos = (comPrevia ? 2 : 1) * VAO_ENTRE_COLUNAS;
   const livre = Math.max(0, Math.floor(largura) - indice - vaos);
   const minima = comPrevia ? Math.min(PREVIA_MINIMA, livre) : 0;
-  const editor = Math.min(LARGURA_EDITOR_DE_CAMPOS, livre - minima);
-  const previa = comPrevia ? Math.min(PREVIA_MAXIMA, livre - editor) : 0;
+  const ateOMaximo = Math.min(LARGURA_EDITOR_DE_CAMPOS, livre - minima);
+  const previa = comPrevia ? Math.min(PREVIA_MAXIMA, livre - ateOMaximo) : 0;
+  const editor = livre - previa;
   return { indice, editor, previa, vao: VAO_ENTRE_COLUNAS, sobra: largura - indice - vaos - editor - previa };
 }
 

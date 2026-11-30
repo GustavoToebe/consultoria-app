@@ -4,10 +4,11 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
 import {
-  abertaDepoisDeMover, abertaDepoisDeRemover, type ArranjoDosComplementos, avisoDoTitulo, comecoDoTexto, LIMITES_DOS_COMPLEMENTOS, problemaDaOrientacao,
+  abertaDepoisDeMover, abertaDepoisDeRemover, avisoDoTitulo, comecoDoTexto, LIMITES_DOS_COMPLEMENTOS, problemaDaOrientacao,
   selecionadaDepoisDeRemover, selecionadaValida,
 } from '../../dominio/complementosDaDieta';
 import { inteiroComMilhar } from '../../dominio/formatos';
+import type { LugarDaPrevia } from '../../dominio/lugarDaPrevia';
 import { mover, substituir } from '../../dominio/editorTreino';
 import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
@@ -24,7 +25,7 @@ import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
-import { PreviaDasOrientacoes } from './PreviaDosComplementos';
+import { ComPrevia, PreviaDasOrientacoes } from './PreviaDosComplementos';
 
 type Orientacao = ConteudoDieta['orientacoes'][number];
 
@@ -37,23 +38,25 @@ const VAZIA = 'Nenhuma orientação ainda. Escreva o que o aluno deve ler junto 
  * Aba Orientações do cartão Complementos (25/11). Lista compacta e reordenável, uma linha por orientação com a alça, o
  * título em negrito, o começo do texto em secundário (uma linha, reticências) e o ⋯ (mover e excluir, com Desfazer).
  *
- * `lista` (abaixo da faixa `larga`): tocar na linha abre a edição ali mesmo, em largura de leitura; uma aberta por vez.
- * `lado` e `ladoComPrevia` (27/11, faixa `larga` em diante): a lista à esquerda (40%) é uma `listbox` (↑↓, Home e End
- * trocam a selecionada) e à direita (60%) o editor da selecionada e "Como o aluno vê" (`PreviaDasOrientacoes`), embaixo do
- * editor na `larga` e ao lado dele na `ultralarga`. Sempre há uma selecionada enquanto há orientação.
+ * `lista` (o cartão com abas do celular e a coluna do editor estreita): tocar na linha abre a edição ali mesmo, em
+ * largura de leitura; uma aberta por vez. `lado` (coluna do editor larga, 30/11): a lista à esquerda (40%) é uma `listbox`
+ * (↑↓, Home e End trocam a selecionada) e à direita (60%) o editor da selecionada. Sempre há uma selecionada enquanto há
+ * orientação. Com `previa`, "Como o aluno vê" (`PreviaDasOrientacoes`, a selecionada marcada) vai pelo `ComPrevia`.
  *
  * As orientações não têm uid: a aberta/selecionada é um índice só (um dono, nos dois arranjos) que segue o item ao mover;
  * ao remover, na lista fecha e lado a lado passa à vizinha (`selecionadaDepoisDeRemover`). A nova nasce aberta com o foco
  * no título. "Sem título" avisa só no campo Título (`avisoDoTitulo`), não na linha nem na aba.
  */
-export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }: {
+export function OrientacoesDaDieta({ orientacoes, arranjo, previa, aoMudar, aoRemover }: {
   orientacoes: Orientacao[];
-  arranjo: ArranjoDosComplementos;
+  arranjo: 'lista' | 'lado';
+  /** Na coluna do editor (30/11): "Como o aluno vê" ao lado, embaixo ou minimizada (`ComPrevia`); sem ela, nada de prévia. */
+  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void };
   aoMudar: (lista: Orientacao[]) => void;
   /** Remove com a barra "Desfazer" do editor. */
   aoRemover: (indice: number) => void;
 }) {
-  const lado = arranjo !== 'lista';
+  const lado = arranjo === 'lado';
   const [aberta, setAberta] = useState<number | null>(null);
   const [focarNova, setFocarNova] = useState(false);
   const [largura, setLargura] = useState(0);
@@ -86,8 +89,13 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }:
   });
   const aoMedir = (e: { nativeEvent: { layout: { width: number } } }) => setLargura(e.nativeEvent.layout.width);
 
+  const comPrevia = (corpo: ReactNode) => (previa ? (
+    <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar}
+      previa={(acao) => <PreviaDasOrientacoes orientacoes={orientacoes} selecionada={selecionada} acao={acao} />}>{corpo}</ComPrevia>
+  ) : corpo);
+
   if (!lado) {
-    return (
+    return comPrevia(
       // Vazia, sem o teto de leitura: a frase cabe numa linha na tela larga (com o teto quebrava em duas).
       <View style={total === 0 ? estilos.abaVazia : estilos.aba}>
         {total === 0 ? <Texto variante="suave">{VAZIA}</Texto> : (
@@ -102,7 +110,7 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }:
           </View>
         )}
         {adicionar}
-      </View>
+      </View>,
     );
   }
 
@@ -113,7 +121,7 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }:
     opcoes.current[i]?.focus();
   };
   const atual = selecionada === null ? null : orientacoes[selecionada];
-  return (
+  return comPrevia(
     <View style={estilos.lado}>
       <View style={estilos.colunaDaLista}>
         {total === 0 ? <Texto variante="suave">{VAZIA}</Texto> : (
@@ -129,19 +137,16 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }:
         )}
         {adicionar}
       </View>
-      <View style={[estilos.colunaDoEditor, arranjo === 'ladoComPrevia' ? estilos.editorComPreviaAoLado : null]}>
+      <View style={estilos.colunaDoEditor}>
         {atual && selecionada !== null ? (
-          <View style={[estilos.editorAoLado, arranjo === 'ladoComPrevia' ? estilos.metade : null]} role="group" accessibilityLabel={`Editando orientação ${selecionada + 1}`}>
+          <View style={estilos.editorAoLado} role="group" accessibilityLabel={`Editando orientação ${selecionada + 1}`}>
             {/* A chave troca o editor junto com a seleção: o campo que cresce mede de novo e o foco não fica no da anterior. */}
             <EditorDaOrientacao key={selecionada} orientacao={atual} n={selecionada + 1} focar={focarNova} linhas={8}
               aoMudar={(nova) => aoMudar(substituir(orientacoes, selecionada, nova))} />
           </View>
         ) : null}
-        <View style={arranjo === 'ladoComPrevia' ? estilos.metade : null}>
-          <PreviaDasOrientacoes orientacoes={orientacoes} selecionada={selecionada} />
-        </View>
       </View>
-    </View>
+    </View>,
   );
 }
 
@@ -298,8 +303,6 @@ const estilos = StyleSheet.create({
   lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   colunaDaLista: { flexGrow: 4, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: espaco(2) },
   colunaDoEditor: { flexGrow: 6, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: espaco(3) },
-  editorComPreviaAoLado: { flexDirection: 'row', alignItems: 'flex-start' },
-  metade: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   editorAoLado: { gap: espaco(1.5) },
   itens: { gap: 6 },
   faixa: { borderRadius: 12, borderWidth: 1, paddingHorizontal: espaco(1), paddingVertical: espaco(0.5) },

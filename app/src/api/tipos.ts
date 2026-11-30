@@ -310,8 +310,8 @@ export interface AlunoResumo {
   tags?: TagDeAluno[];
 }
 
-/** As 10 cores das tags (V119; ordem do seletor em `CHAVES_DAS_TAGS`); a cor resolvida por tema vem de `corDaTagNoTema` (`tema/tokens.ts`). */
-export type CorDaTag = 'CINZA' | 'VERMELHO' | 'LARANJA' | 'AMBAR' | 'VERDE' | 'VERDE_AGUA' | 'CIANO' | 'AZUL' | 'ROXO' | 'ROSA';
+/** Cor livre da tag: hex `#RRGGBB` em maiúsculas (a API normaliza; fora do formato, 422 `TAG_INVALIDA` em `cor`). Atalhos e chip: `dominio/tagsDeAluno.COR_DAS_TAGS` e `dominio/corDaTag`. */
+export type CorDaTag = string;
 
 /** Tag como o aluno a carrega (`AlunoDetalhe.tags`, `AlunoResumo.tags`, resposta de `PUT /alunos/{id}/tags`). */
 export interface TagDeAluno { id: string; nome: string; cor: CorDaTag }
@@ -1132,7 +1132,7 @@ export interface ConteudoDieta {
 /** Mobilidade como a API entrega (campos de texto opcionais vêm nulos); o editor usa `dominio/mobilidade`. */
 export interface ConteudoMobilidadeApi {
   orientacoes: string | null;
-  secoes: { uid: string; titulo: string | null; itens: { uid: string; nome: string; prescricao: string | null; videoUrl: string | null }[] }[];
+  secoes: { uid: string; titulo: string | null; itens: { uid: string; nome: string; prescricao: string | null; videoUrl: string | null; observacao?: string | null }[] }[];
 }
 
 export type TipoPlano = 'treino' | 'dieta' | 'mobilidade';

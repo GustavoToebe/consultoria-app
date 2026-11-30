@@ -1,5 +1,4 @@
 import type { ConteudoQuestionario, PerguntaAtualizacao } from '../api/tipos';
-import { agruparProblemas } from './editorQuestionario';
 import { arranjoDoEditor, chaveDaSecao, itensDoIndice, itemVisivel, quantasPerguntas, secaoDaChave } from './indiceDoQuestionario';
 
 const p = (id: string): PerguntaAtualizacao => ({ id, tipo: 'TEXTO', rotulo: `Pergunta ${id}`, obrigatoria: false });
@@ -23,20 +22,33 @@ describe('arranjoDoEditor', () => {
 });
 
 describe('itensDoIndice', () => {
-  it('Instruções e cada seção com a contagem; sem título vira "Seção N"', () => {
-    const itens = itensDoIndice(conteudo, agruparProblemas(conteudo, []));
-    expect(itens.map((i) => [i.titulo, i.resumo, i.erro])).toEqual([
-      ['Instruções', null, false], ['Saúde', '2 perguntas', false], ['Seção 2', 'Sem pergunta', false], ['Rotina', '1 pergunta', false],
+  it('Instruções e cada seção com a contagem; sem título vira "Seção N"; sem erro, sem pendência', () => {
+    const itens = itensDoIndice(conteudo);
+    expect(itens.map((i) => [i.titulo, i.meta, i.pendencia])).toEqual([
+      ['Instruções', '1 instrução', null], ['Saúde', '2 perguntas', null], ['Seção 2', 'Sem pergunta', null], ['Rotina', '1 pergunta', null],
     ]);
     expect(itens[2].chave).toBe(chaveDaSecao(1));
+    expect(itensDoIndice({ ...conteudo, instrucoes: [] })[0].meta).toBe('Sem instrução');
   });
-  it('erro na pergunta, no título da seção ou numa instrução marca o item certo', () => {
-    const problemas = agruparProblemas(conteudo, [
+  it('conta as obrigatórias só onde o tipo aceita; título com emoji fica como está', () => {
+    const c: ConteudoQuestionario = {
+      formato: 2, instrucoes: ['a', 'b'],
+      secoes: [{ uid: 's1', titulo: '✅ Alimentar', perguntas: [{ ...p('a'), obrigatoria: true }, { ...p('b'), obrigatoria: true }, p('c'), { ...p('d'), tipo: 'INFORMATIVO', obrigatoria: true }] }],
+    };
+    expect(itensDoIndice(c).map((i) => [i.titulo, i.meta])).toEqual([['Instruções', '2 instruções'], ['✅ Alimentar', '4 perguntas · 2 obrigatórias']]);
+  });
+  it('a pendência cai no item certo (pergunta, título da seção, instrução), agrupada e sem repetir o que vem duas vezes', () => {
+    const erros = [
       { caminho: 'secoes[2].perguntas[0].rotulo', mensagem: 'Pergunta sem texto.' },
-      { caminho: 'secoes[1].titulo', mensagem: 'Seção sem título.' },
+      { caminho: 'secoes[2].perguntas[0].rotulo', mensagem: 'Pergunta sem texto.' },
+      { caminho: 'secoes[2].titulo', mensagem: 'Seção sem título.' },
+      { caminho: 'secoes[1].perguntas', mensagem: 'Seção sem pergunta.' },
       { caminho: 'instrucoes[0]', mensagem: 'Instrução vazia.' },
+      { caminho: 'nome', mensagem: 'Questionário sem nome.' },
+    ];
+    expect(itensDoIndice(conteudo, erros).map((i) => i.pendencia)).toEqual([
+      '1 instrução vazia', null, '1 seção sem pergunta', '1 pergunta sem texto; 1 seção sem título',
     ]);
-    expect(itensDoIndice(conteudo, problemas).map((i) => i.erro)).toEqual([true, false, true, true]);
   });
 });
 

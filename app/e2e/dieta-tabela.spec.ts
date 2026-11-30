@@ -1,12 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
- * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11): os alimentos da opção numa tabela (cabeçalho de colunas
- * uma vez, cada item numa faixa com o número, quantidade e unidade num campo só, os números sem o "g" e só o ⋯ no fim),
- * com a opção larga; estreita (390), o item empilhado com os rótulos de sempre. Só dados fictícios.
+ * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
+ * treino): o cabeçalho de colunas uma vez e cada alimento numa linha recolhida (o número, o nome com os selos, a
+ * quantidade e os números sem o "g", o chevron e o ⋯), com uma aberta por vez (a primeira nasce aberta) e, embaixo dela,
+ * o formulário (rótulo à esquerda, controle à direita), a prévia do aluno (lado, embaixo ou minimizada, pela preferência
+ * das séries) e o rodapé "Excluir alimento" e "Fechar edição". Estreita (390), a linha vira texto corrido, sem cabeçalho.
+ * Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000b1';
 const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000b2';
@@ -15,6 +18,8 @@ const alimento = (id: string, nome: string, kcal: number, p: number, c: number, 
   ({ id, nome, baseQuantidade: 100, baseUnidade: 'g', kcal, proteina: p, carboidrato: c, gordura: g, gramasPorUnidade: null, fonte: null, origem: 'MANUAL', fatorCorrecao: null, fatorCoccao: null, grupo: null });
 const ARROZ = alimento('f0000000-0000-4000-8000-0000000000b3', 'Arroz fictício', 128, 2.5, 28.1, 0.2);
 const FRANGO = alimento('f0000000-0000-4000-8000-0000000000b4', 'Frango fictício grelhado em tiras', 159, 32, 0, 2.5);
+const SALADA = 'Salada fictícia';
+const MOLHO = 'Molho fictício';
 
 const biblioteca = (uid: string, a: Alimento, quantidade: number | null): ItemDieta => {
   const f = quantidade === null ? null : quantidade / 100;
@@ -29,8 +34,8 @@ const CONTEUDO: ConteudoDieta = {
   refeicoes: [{ uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: null, modoDePreparo: null, opcoes: [{ uid: 'aa', rotulo: 'A', itens: [
     biblioteca('arroz', ARROZ, 150),
     biblioteca('frango', FRANGO, null),
-    manual('salada', 'Salada fictícia', 80),
-    manual('molho', 'Molho fictício', 0),
+    manual('salada', SALADA, 80),
+    manual('molho', MOLHO, 0),
   ] }] }],
 };
 const DETALHE: PlanoDetalhe<ConteudoDieta> = {
@@ -47,9 +52,10 @@ const PROBLEMAS = [
   { caminho: 'refeicoes[0].opcoes[0].itens[3].quantidade', mensagem: 'Quantidade precisa ser maior que zero.' },
 ];
 
-async function abrir(page: Page, largura: number, escuro = false) {
+async function abrir(page: Page, largura: number, { escuro = false, previa }: { escuro?: boolean; previa?: 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA' } = {}) {
   await page.setViewportSize({ width: largura, height: 1000 });
-  if (escuro) await page.addInitScript(([id]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), [TREINADOR.id]);
+  const preferencias = { ...(escuro ? { tema: 'ESCURO' } : {}), ...(previa ? { previaNoEditor: previa } : {}) };
+  await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [TREINADOR.id, JSON.stringify(preferencias)]);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -59,44 +65,55 @@ async function abrir(page: Page, largura: number, escuro = false) {
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
+    // "Validar" salva antes quando há alteração (o teste da tabela digita a quantidade): o rascunho volta como foi enviado.
+    [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: (pedido, route) => route.fulfill({ json: {
+      ...DETALHE, rascunho: (pedido.corpo as { conteudo: ConteudoDieta }).conteudo,
+      plano: { ...DETALHE.plano, versao: DETALHE.plano.versao + 1, rascunhoAlteradoDepoisDePublicar: true },
+    } }),
     [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: PROBLEMAS, avisos: [] } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
   await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();
-  await expect(page.getByText(ARROZ.nome, { exact: true })).toBeVisible();
+  await expect(linha(page, ARROZ.nome)).toBeVisible();
   return api;
 }
 
 const opcoes = (page: Page) => page.getByTestId('opcoes-da-refeicao');
+const cabecalho = (page: Page) => page.getByTestId('cabecalho-dos-alimentos');
+/** A linha recolhida do alimento (botão disclosure): o nome acessível começa pelo nome dele. */
+const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
+const linhas = (page: Page) => page.getByRole('button', { name: /, (quantidade|falta a quantidade)/ });
+/** O editor do alimento aberto (região nomeada, embaixo da linha). */
+const editor = (page: Page, nome: string) => page.getByRole('region', { name: `Editando ${nome}` });
 
-/** Cor do contorno da faixa do item (o primeiro ancestral do nome com cantos de 12 px). */
+/** Cor do contorno da faixa do item (o primeiro ancestral da linha com cantos de 12 px e contorno de 1 px). */
 const contornoDaFaixa = (page: Page, nome: string) =>
-  page.getByText(nome, { exact: true }).first().evaluate((el) => {
-    let no: HTMLElement | null = el as HTMLElement;
-    while (no && getComputedStyle(no).borderTopLeftRadius !== '12px') no = no.parentElement;
-    return no ? getComputedStyle(no).borderTopColor : null;
-  });
-/** O mesmo, para o item manual (o nome é um campo): `posicao` entre os itens manuais. */
-const contornoDoManual = (page: Page, posicao: number) =>
-  page.getByRole('textbox', { name: 'Item', exact: true }).nth(posicao).evaluate((el) => {
-    let no: HTMLElement | null = el as HTMLElement;
-    while (no && getComputedStyle(no).borderTopLeftRadius !== '12px') no = no.parentElement;
+  linha(page, nome).evaluate((el) => {
+    let no: HTMLElement | null = el.parentElement;
+    while (no && !(getComputedStyle(no).borderTopLeftRadius === '12px' && getComputedStyle(no).borderTopWidth === '1px')) no = no.parentElement;
     return no ? getComputedStyle(no).borderTopColor : null;
   });
 
 const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
 
-/** "Validar" acha os dois problemas: os itens com problema ganham o contorno; o resto fica sem. */
+/**
+ * "Validar" acha os dois problemas: os itens com problema ganham o contorno na cor dele (âmbar falta, vermelho zero) e o
+ * primeiro deles (o frango, sem quantidade) abre sozinho, com o campo à vista; os outros ficam sem contorno.
+ */
 async function validarComProblemas(page: Page) {
   await page.getByRole('button', { name: 'Validar', exact: true }).click();
+  await expect(linha(page, FRANGO.nome)).toHaveAttribute('aria-expanded', 'true');
+  await expect(editor(page, FRANGO.nome).getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
   await expect.poll(() => contornoDaFaixa(page, FRANGO.nome)).not.toBe(TRANSPARENTE);
-  await expect.poll(() => contornoDoManual(page, 1)).not.toBe(TRANSPARENTE);
-  // Âmbar na quantidade que falta, vermelho na quantidade zero: cores diferentes.
-  expect(await contornoDoManual(page, 1)).not.toBe(await contornoDaFaixa(page, FRANGO.nome));
+  await expect.poll(() => contornoDaFaixa(page, MOLHO)).not.toBe(TRANSPARENTE);
+  expect(await contornoDaFaixa(page, MOLHO)).not.toBe(await contornoDaFaixa(page, FRANGO.nome));
   expect(await contornoDaFaixa(page, ARROZ.nome)).toBe(TRANSPARENTE);
-  expect(await contornoDoManual(page, 0)).toBe(TRANSPARENTE);
+  expect(await contornoDaFaixa(page, SALADA)).toBe(TRANSPARENTE);
+  // O zero é erro no campo: a mensagem aparece ao abrir a linha dele.
+  await linha(page, MOLHO).click();
+  await expect(editor(page, MOLHO).getByText('Quantidade precisa ser maior que zero.', { exact: true })).toBeVisible();
 }
 
 /**
@@ -109,10 +126,27 @@ async function mesmaLarguraNosValoresDoManual(page: Page) {
   await expect.poll(async () => (await caixas()).length).toBe(5);
   await expect.poll(async () => { const c = await caixas(); return Math.max(...c.map((x) => x.w)) - Math.min(...c.map((x) => x.w)); }).toBeLessThanOrEqual(1);
   const c = await caixas();
-  const linhas = [...new Set(c.map((x) => Math.round(x.y)))].length;
-  expect(linhas === 1 || linhas === 2).toBe(true);
+  const nLinhas = [...new Set(c.map((x) => Math.round(x.y)))].length;
+  expect(nLinhas === 1 || nLinhas === 2).toBe(true);
   // Em duas linhas, 3 + 2: as de baixo começam nas colunas das de cima.
-  if (linhas === 2) for (const i of [3, 4]) expect(Math.abs(c[i].x - c[i - 3].x)).toBeLessThan(1);
+  if (nLinhas === 2) for (const i of [3, 4]) expect(Math.abs(c[i].x - c[i - 3].x)).toBeLessThan(1);
+}
+
+/** Campo e unidade são uma peça: o segmento tem a altura do campo e fica dentro do contorno; o realce do mouse também. */
+async function unidadeDentroDoCampo(page: Page, campo: Locator, segmento: Locator, realce: Locator) {
+  const caixa = (await campo.boundingBox())!;
+  const s = (await segmento.boundingBox())!;
+  expect(Math.abs(s.height - caixa.height)).toBeLessThanOrEqual(1);
+  expect(s.y).toBeGreaterThanOrEqual(caixa.y - 0.5);
+  expect(s.x).toBeGreaterThan(caixa.x);
+  expect(s.x + s.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
+  await segmento.hover();
+  // Medido depois do hover, que pode rolar a página.
+  const [aberta, r] = [(await campo.boundingBox())!, (await realce.boundingBox())!];
+  expect(r.y).toBeGreaterThanOrEqual(aberta.y + 1);
+  expect(r.y + r.height).toBeLessThanOrEqual(aberta.y + aberta.height - 1);
+  expect(r.x + r.width).toBeLessThanOrEqual(aberta.x + aberta.width - 1);
+  await page.mouse.move(0, 0);
 }
 
 /** Captura (só com `CAPTURAS`): a janela alta, com a refeição no topo. */
@@ -122,6 +156,7 @@ async function capturar(page: Page, nome: string) {
   const { width } = page.viewportSize() ?? { width: 1280 };
   await page.setViewportSize({ width, height: 1300 });
   await page.getByRole('heading', { name: 'Refeições (1)' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: `${pasta}/${nome}.png` });
 }
 
@@ -129,62 +164,57 @@ async function capturar(page: Page, nome: string) {
 for (const escuro of [false, true]) {
   const sufixo = escuro ? 'escuro' : 'claro';
   for (const largura of [1920, 1280]) {
-    test(`opção larga: cabeçalho uma vez, colunas alinhadas e contorno do problema (${largura}, ${sufixo})`, async ({ page }) => {
-      const { naoTratadas, errosDaPagina } = await abrir(page, largura, escuro);
+    test(`opção larga: cabeçalho uma vez, colunas alinhadas, uma linha aberta e contorno do problema (${largura}, ${sufixo})`, async ({ page }) => {
+      const { naoTratadas, errosDaPagina } = await abrir(page, largura, { escuro });
       expect((await opcoes(page).boundingBox())!.width).toBeGreaterThan(660);
-      await expect(page.getByText('Alimento', { exact: true })).toHaveCount(1);
-      // O título de cada coluna fica em cima do campo dela, nas duas espécies de item; a unidade fica dentro do campo.
-      const titulo = (await page.getByText('Quantidade', { exact: true }).boundingBox())!;
-      const campos = page.getByRole('textbox', { name: 'Quantidade', exact: true });
-      await expect(campos).toHaveCount(4);
-      for (const i of [0, 2]) expect(Math.abs((await campos.nth(i).boundingBox())!.x - titulo.x)).toBeLessThan(2);
-      const unidades = page.getByRole('button', { name: 'Unidade: g. Escolher.' });
-      await expect(unidades).toHaveCount(4);
-      const campo = (await campos.first().boundingBox())!;
-      const unidade = (await unidades.first().boundingBox())!;
-      expect(unidade.x).toBeGreaterThan(campo.x);
-      expect(unidade.x + unidade.width).toBeLessThanOrEqual(campo.x + campo.width + 1);
-      // O número do item fica embaixo do título da coluna, à direita, sem o "g" (está no título).
-      const kcal = (await page.getByText('Kcal', { exact: true }).first().boundingBox())!;
-      const numero = (await page.getByText('192', { exact: true }).boundingBox())!;
-      expect(Math.abs(numero.x + numero.width - (kcal.x + kcal.width))).toBeLessThan(2);
-      await expect(page.getByText('3,8', { exact: true })).toBeVisible();
-      // O item manual digita os valores na linha de baixo, com o rótulo à vista (os campos não cabem nas colunas).
-      const nomeDoManual = (await page.getByRole('textbox', { name: 'Item', exact: true }).first().boundingBox())!;
-      const campoKcal = (await page.getByRole('textbox', { name: 'Kcal', exact: true }).first().boundingBox())!;
-      expect(campoKcal.y).toBeGreaterThan(nomeDoManual.y + nomeDoManual.height);
-      // A quantidade do item manual na mesma linha e com a mesma altura do campo do nome (25/11: ficava ~13 px abaixo).
-      const quantidadeDoManual = (await campos.nth(2).boundingBox())!;
-      expect(Math.abs(quantidadeDoManual.y - nomeDoManual.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(quantidadeDoManual.height - nomeDoManual.height)).toBeLessThanOrEqual(1);
-      // Campo e unidade são uma peça: o segmento da unidade tem a altura do campo e fica dentro do contorno dele.
-      for (const i of [0, 2]) {
-        const caixa = (await campos.nth(i).boundingBox())!;
-        const segmento = (await page.getByTestId('segmento-da-unidade').nth(i).boundingBox())!;
-        expect(Math.abs(segmento.height - caixa.height)).toBeLessThanOrEqual(1);
-        expect(segmento.y).toBeGreaterThanOrEqual(caixa.y - 0.5);
-        expect(segmento.x + segmento.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
-        // O realce do mouse fica dentro da borda (antes pintava por cima dela e cortava o contorno).
-        await page.getByTestId('segmento-da-unidade').nth(i).hover();
-        // Medido depois do hover, que pode rolar a página.
-        const [aberta, realce] = [(await campos.nth(i).boundingBox())!, (await page.getByTestId('realce-da-unidade').nth(i).boundingBox())!];
-        expect(realce.y).toBeGreaterThanOrEqual(aberta.y + 1);
-        expect(realce.y + realce.height).toBeLessThanOrEqual(aberta.y + aberta.height - 1);
-        expect(realce.x + realce.width).toBeLessThanOrEqual(aberta.x + aberta.width - 1);
+      await expect(cabecalho(page)).toHaveCount(1);
+      await expect(cabecalho(page).getByText('Alimento', { exact: true })).toHaveCount(1);
+      // Quatro linhas expansíveis; a primeira nasce aberta, as outras recolhidas (uma aberta por vez).
+      await expect(linhas(page)).toHaveCount(4);
+      await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
+      for (const nome of [FRANGO.nome, SALADA, MOLHO]) await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(1);
+      // A linha recolhida: a quantidade embaixo do título da coluna, o número da kcal à direita da coluna dela, sem o "g".
+      const titulo = (await cabecalho(page).getByText('Quantidade', { exact: true }).boundingBox())!;
+      for (const [nome, texto] of [[ARROZ.nome, '150 g'], [SALADA, '80 g'], [MOLHO, '0 g']] as const) {
+        expect(Math.abs((await linha(page, nome).getByText(texto, { exact: true }).boundingBox())!.x - titulo.x)).toBeLessThan(2);
       }
-      await page.mouse.move(0, 0);
-      await mesmaLarguraNosValoresDoManual(page);
+      const kcal = (await cabecalho(page).getByText('Kcal', { exact: true }).boundingBox())!;
+      const numero = (await linha(page, ARROZ.nome).getByText('192', { exact: true }).boundingBox())!;
+      expect(Math.abs(numero.x + numero.width - (kcal.x + kcal.width))).toBeLessThan(2);
+      await expect(linha(page, ARROZ.nome).getByText('3,8', { exact: true })).toBeVisible();
+      // Os valores do item manual também ficam nas colunas da linha recolhida (o campo só na aberta).
+      const kcalDaSalada = (await linha(page, SALADA).getByText('45', { exact: true }).boundingBox())!;
+      expect(Math.abs(kcalDaSalada.x + kcalDaSalada.width - (kcal.x + kcal.width))).toBeLessThan(2);
+      // Sem valor, "—", nunca zero: o frango sem quantidade não tem kcal.
+      await expect(linha(page, FRANGO.nome).getByText('Falta a quantidade', { exact: true })).toBeVisible();
+      await expect(linha(page, FRANGO.nome).getByText('0', { exact: true })).toHaveCount(0);
       // "Fibras (g)" no cabeçalho numa linha só (25/11), com a mesma altura do "Kcal".
-      const fibras = (await page.getByText('Fibras (g)', { exact: true }).first().boundingBox())!;
+      const fibras = (await cabecalho(page).getByText('Fibras (g)', { exact: true }).boundingBox())!;
       expect(Math.abs(fibras.height - kcal.height)).toBeLessThan(1);
+
+      // A linha aberta (o arroz): o formulário com o rótulo à esquerda e o controle à direita; o "Trocar alimento", o
+      // campo da quantidade com a unidade dentro e o rodapé. O nome não se repete no formulário.
+      const aberto = editor(page, ARROZ.nome);
+      await expect(aberto.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` })).toBeVisible();
+      const campos = page.getByRole('textbox', { name: 'Quantidade', exact: true });
+      await expect(campos).toHaveCount(1);
+      const rotuloDaQuantidade = (await aberto.getByText('Quantidade', { exact: true }).boundingBox())!;
+      expect((await campos.first().boundingBox())!.x).toBeGreaterThan(rotuloDaQuantidade.x + rotuloDaQuantidade.width);
+      await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
+      await unidadeDentroDoCampo(page, campos.first(), aberto.getByTestId('segmento-da-unidade'), aberto.getByTestId('realce-da-unidade'));
+      // O rodapé da aberta: "Excluir alimento" (perigo) e "Fechar edição"; a lixeira não aparece nas recolhidas.
+      await expect(aberto.getByRole('button', { name: `Remover ${ARROZ.nome}`, exact: true })).toBeVisible();
+      await expect(aberto.getByRole('button', { name: `Fechar edição de ${ARROZ.nome}`, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: `Remover ${FRANGO.nome}` })).toHaveCount(0);
+      // O ⋯ e a alça em toda linha.
+      await expect(page.getByRole('button', { name: /^Mais ações de / })).toHaveCount(4);
       // Dois selos "Item manual" e o botão "Item manual" da opção.
       await expect(page.getByText('Item manual', { exact: true })).toHaveCount(3);
-      // Na linha, só o ⋯ e a alça: a lixeira foi para o ⋯ ("Excluir alimento").
-      await expect(page.getByRole('button', { name: `Remover ${ARROZ.nome}` })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Mais ações de / })).toHaveCount(4);
-      expect(await contornoDaFaixa(page, ARROZ.nome)).toBe(TRANSPARENTE);
-      await validarComProblemas(page);
-      // "1000" e "12,5" cabem no campo de 100 px sem cortar (a unidade ocupa os 44 da direita); um número longo corta,
+      // A aberta tem a borda de ação; as recolhidas sem pendência ficam sem contorno.
+      expect(await contornoDaFaixa(page, ARROZ.nome)).not.toBe(TRANSPARENTE);
+      expect(await contornoDaFaixa(page, SALADA)).toBe(TRANSPARENTE);
+      // "1000" e "12,5" cabem no campo de 120 px sem cortar (a unidade ocupa os 44 da direita); um número longo corta,
       // o que prova que a medida enxerga o corte.
       await campos.first().fill('123456789');
       expect(await campos.first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(false);
@@ -192,23 +222,46 @@ for (const escuro of [false, true]) {
         await campos.first().fill(texto);
         expect(await campos.first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+      // A quantidade digitada recalcula a linha recolhida (12,5 g de arroz: 16 kcal).
+      await expect(linha(page, ARROZ.nome).getByText('12,5 g', { exact: true })).toBeVisible();
+      await expect(linha(page, ARROZ.nome).getByText('16', { exact: true })).toBeVisible();
       await capturar(page, `tabela-${largura}-${sufixo}`);
+
+      // A manual aberta: o nome e os cinco valores são campos, com a quantidade e a unidade numa peça.
+      await linha(page, SALADA).click();
+      await expect(linha(page, SALADA)).toHaveAttribute('aria-expanded', 'true');
+      await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'false');
+      const manualAberto = editor(page, SALADA);
+      await expect(manualAberto.getByRole('textbox', { name: 'Item', exact: true })).toHaveValue(SALADA);
+      // A sigla começa o nome acessível e o macro por extenso vem depois (`CampoDoMacro`, WCAG 2.5.3).
+      for (const campo of ['Kcal', 'P (g), proteína', 'C (g), carboidrato', 'G (g), gordura', 'Fibras (g)']) await expect(manualAberto.getByRole('textbox', { name: campo, exact: true })).toBeVisible();
+      await mesmaLarguraNosValoresDoManual(page);
+      await unidadeDentroDoCampo(page, manualAberto.getByRole('textbox', { name: 'Quantidade', exact: true }), manualAberto.getByTestId('segmento-da-unidade'), manualAberto.getByTestId('realce-da-unidade'));
+      await capturar(page, `tabela-manual-aberto-${largura}-${sufixo}`);
+
+      await validarComProblemas(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
   }
 
   for (const largura of [390]) {
-    test(`opção estreita: item empilhado com os rótulos, sem cabeçalho (${largura}, ${sufixo})`, async ({ page }) => {
-      const { naoTratadas, errosDaPagina } = await abrir(page, largura, escuro);
-      await expect(page.getByText('Alimento', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Quantidade', { exact: true })).toHaveCount(4);
-      await expect(page.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveCount(4);
-      await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(4);
+    test(`opção estreita: linha empilhada com o texto corrido, sem cabeçalho; o formulário da aberta embaixo (${largura}, ${sufixo})`, async ({ page }) => {
+      const { naoTratadas, errosDaPagina } = await abrir(page, largura, { escuro });
+      await expect(cabecalho(page)).toHaveCount(0);
+      await expect(linhas(page)).toHaveCount(4);
+      await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
+      // Recolhida: a quantidade e os valores em texto corrido, com a unidade.
+      await expect(linha(page, SALADA).getByText('80 g', { exact: true })).toBeVisible();
+      await expect(linha(page, FRANGO.nome).getByText('Falta a quantidade', { exact: true })).toBeVisible();
+      // Aberta: só ela tem a quantidade e a unidade.
+      await expect(page.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
+      await linha(page, SALADA).click();
       await mesmaLarguraNosValoresDoManual(page);
       await validarComProblemas(page);
-      // Nada passa da janela no celular.
+      // Nada passa da janela no celular, também com o formulário e o rodapé abertos.
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
       await capturar(page, `empilhado-${largura}-${sufixo}`);
       expect(naoTratadas).toEqual([]);
@@ -217,34 +270,41 @@ for (const escuro of [false, true]) {
   }
 }
 
-// O limite é a largura da OPÇÃO, `larguraDaTabela()` = 670 px desde 25/11 (era 656 em 20/11; a coluna "Fibras (g)" passou
-// de 56 a 70 para o título caber numa linha): quantidade e unidade num campo só, números em 48 px sem o "g", só o ⋯ no fim,
-// vão de 6 e o nome no mínimo da largura do "Trocar alimento". No layout de duas colunas a opção acompanha a janela 1:1
-// (com o menu aberto e a lista de 248 desde 25/11: 1280 → 680), então a tabela começa em ~1270 px de janela; 1263
-// (663 px) ainda empilha e 1273 (673 px) já é tabela.
+// O limite é a largura da OPÇÃO, `larguraDaTabela()` = 670 px desde 25/11 (30/11: o chevron entrou na linha e o nome
+// mínimo cedeu os 26 px dele; a conta é a mesma): números em 48 px sem o "g", o chevron, o ⋯ no fim e vão de 6. No layout
+// de duas colunas a opção acompanha a janela 1:1 (com o menu aberto e a lista de 248 desde 25/11: 1280 → 680), então a
+// tabela começa em ~1270 px de janela; 1263 (663 px) ainda empilha e 1273 (673 px) já é tabela.
 test('o limite sai das colunas: a opção abaixo de 670 px empilha e a partir dele vira tabela (janelas de 1263 e 1273)', async ({ page }) => {
   await abrir(page, 1263);
   const estreita = (await opcoes(page).boundingBox())!.width;
   expect(estreita).toBeLessThan(670);
   expect(estreita).toBeGreaterThan(656);
-  await expect(page.getByText('Alimento', { exact: true })).toHaveCount(0);
+  await expect(cabecalho(page)).toHaveCount(0);
   await page.setViewportSize({ width: 1273, height: 1000 });
   await expect.poll(async () => (await opcoes(page).boundingBox())!.width).toBeGreaterThanOrEqual(670);
-  await expect(page.getByText('Alimento', { exact: true })).toHaveCount(1);
+  await expect(cabecalho(page)).toHaveCount(1);
+  // No limite, nada da linha passa da faixa: o ⋯ da última coluna fica dentro da opção.
+  const caixa = (await opcoes(page).boundingBox())!;
+  const menu = (await page.getByRole('button', { name: `Mais ações de ${FRANGO.nome}`, exact: true }).boundingBox())!;
+  expect(menu.x + menu.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
   await capturar(page, 'opcao-670-claro');
 });
 
-// Na tabela, a linha fica com a alça e o ⋯ (20/11): a lixeira é o "Excluir alimento" do ⋯, com o mesmo Desfazer; a unidade
-// é um botão de menu dentro do campo da quantidade (Menu Button da APG); o nome longo corta e fica inteiro na dica.
+// Na tabela, cada linha tem a alça e o ⋯ ("Excluir alimento", com o mesmo Desfazer); a unidade é um botão de menu dentro
+// do campo da quantidade (Menu Button da APG); o nome longo corta e fica inteiro na dica.
 test('na tabela (1280): "Excluir alimento" no ⋯ com Desfazer, a unidade pelo menu do campo e o nome inteiro na dica', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
   await expect(page.locator(`[title="${FRANGO.nome}"]`)).toHaveCount(1);
   await page.getByRole('button', { name: `Mais ações de ${ARROZ.nome}`, exact: true }).click();
-  await page.getByText('Excluir alimento', { exact: true }).click();
+  // O do ⋯ (a folha de ações com o nome do alimento): a linha aberta também tem o "Excluir alimento" no rodapé.
+  await page.getByRole('dialog', { name: ARROZ.nome }).getByText('Excluir alimento', { exact: true }).click();
   await expect(page.getByText(`Alimento “${ARROZ.nome}” removido.`)).toBeVisible();
-  await expect(page.getByText(ARROZ.nome, { exact: true })).toHaveCount(0);
+  await expect(linha(page, ARROZ.nome)).toHaveCount(0);
+  // O aberto saiu: nenhum abre no lugar dele.
+  await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(0);
   await page.getByRole('button', { name: 'Desfazer' }).click();
-  await expect(page.getByText(ARROZ.nome, { exact: true })).toBeVisible();
+  // De volta, ele reabre (o item que volta à lista abre, como o novo).
+  await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
 
   const unidade = page.getByRole('button', { name: 'Unidade: g. Escolher.' }).first();
   await unidade.click();
@@ -263,6 +323,64 @@ test('na tabela (1280): "Excluir alimento" no ⋯ com Desfazer, a unidade pelo m
   const ml = page.getByRole('button', { name: 'Unidade: ml. Escolher.' });
   await expect(ml).toHaveCount(1);
   await expect(ml).toBeFocused();
+  await expect(linha(page, ARROZ.nome).getByText('150 ml', { exact: true })).toBeVisible();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Teclado na lista (APG Accordion): setas, Home e End movem o foco entre as linhas sem abrir; Enter abre e fecha; o
+// "Fechar edição" devolve o foco à linha. "Novo alimento" abre a busca e o escolhido entra aberto.
+test('teclado nas linhas, "Fechar edição" devolve o foco e o alimento novo entra aberto (1280)', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
+  await linha(page, ARROZ.nome).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(linha(page, FRANGO.nome)).toBeFocused();
+  await expect(linha(page, FRANGO.nome)).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('End');
+  await expect(linha(page, MOLHO)).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(linha(page, ARROZ.nome)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(linha(page, MOLHO)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(linha(page, MOLHO)).toHaveAttribute('aria-expanded', 'true');
+  await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: `Fechar edição de ${MOLHO}`, exact: true }).click();
+  await expect(linha(page, MOLHO)).toHaveAttribute('aria-expanded', 'false');
+  await expect(linha(page, MOLHO)).toBeFocused();
+  await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Novo alimento', exact: true }).click();
+  await page.getByRole('button', { name: `Escolher ${FRANGO.nome}` }).click();
+  await expect(linhas(page)).toHaveCount(5);
+  await expect(page.getByRole('region', { name: `Editando ${FRANGO.nome}` })).toHaveCount(1);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+// A prévia do alimento para o aluno usa a preferência das séries ("Prévia do aluno no editor de séries") e o mesmo
+// limiar, pela largura da opção: Sempre aberta fica ao lado a partir de 1100 px e embaixo abaixo disso; minimizar grava
+// Sempre minimizada e deixa o "Prévia" no canto.
+test('prévia do alimento: Sempre aberta ao lado em 1920 e embaixo em 1280; minimizar grava a preferência', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1920, { previa: 'SEMPRE_ABERTA' });
+  const aberto = editor(page, ARROZ.nome);
+  const previa = aberto.getByRole('group', { name: 'Prévia para o aluno' });
+  await expect(previa).toBeVisible();
+  await expect(previa.getByLabel('Quantidade: 150 g', { exact: true })).toBeVisible();
+  const [campo, caixaDaPrevia] = [(await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).boundingBox())!, (await previa.boundingBox())!];
+  if ((await opcoes(page).boundingBox())!.width >= 1100) expect(caixaDaPrevia.x).toBeGreaterThan(campo.x + campo.width);
+  else expect(caixaDaPrevia.y).toBeGreaterThan(campo.y + campo.height);
+  await capturar(page, 'previa-ao-lado-1920-claro');
+  await page.getByTestId('minimizar-previa').click();
+  await expect(previa).toHaveCount(0);
+  await expect(page.getByTestId('mostrar-previa')).toBeFocused();
+  await expect.poll(() => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`), TREINADOR.id)).toContain('"previaNoEditor":"SEMPRE_MINIMIZADA"');
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.getByTestId('mostrar-previa').click();
+  await expect(previa).toBeVisible();
+  const [campo2, previa2] = [(await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).boundingBox())!, (await previa.boundingBox())!];
+  expect(previa2.y).toBeGreaterThan(campo2.y + campo2.height);
+  await capturar(page, 'previa-embaixo-1280-claro');
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

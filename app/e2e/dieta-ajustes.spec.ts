@@ -6,8 +6,9 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
 /**
  * Ajustes do editor de dieta (04/11): observação e modo de preparo numa seção recolhível (27/11: fechada vazia, aberta
  * com texto, abre e fecha pelo título), unidade do alimento numa
- * lista suspensa ao lado da quantidade, "Adicionar refeição" só no pé da lista (duas colunas) e no topo (uma coluna), os
- * complementos em abas (25/11; detalhes em `complementos-orientacoes-e-suplementos.spec.ts`), cada linha de "Outros" num
+ * lista suspensa ao lado da quantidade (só na linha aberta do alimento, 30/11), "Adicionar refeição" só no pé da lista
+ * (duas colunas) e no topo (uma coluna), os complementos em abas no celular e no índice em duas colunas (30/11; detalhes
+ * em `complementos-orientacoes-e-suplementos.spec.ts` e `dieta-indice-complementos.spec.ts`), cada linha de "Outros" num
  * sub-cartão "#N · Nome" com a lixeira, "Mais detalhes" em "Outros" e o modelo de uma
  * refeição só sem complementos, sem duas colunas e sem "Salvar como modelo de refeição". Só dados fictícios.
  */
@@ -105,9 +106,10 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(page.getByRole('textbox', { name: 'Observação', exact: true })).toHaveCount(0);
 
     // Unidade: a atual ao lado da quantidade, numa lista suspensa; nenhum chip de unidade. Opções em abas (19/11): a A
-    // aberta mostra só os alimentos dela (g e ml); a fruta em "un" fica na aba B.
+    // aberta mostra só os alimentos dela (g e ml); a fruta em "un" fica na aba B. Alimento em linha expansível (30/11): só
+    // a linha aberta tem a quantidade e a unidade; nasce aberta a primeira (o pão, em g) e o leite (ml) fica recolhido.
     await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Unidade: ml. Escolher.' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Unidade: ml. Escolher.' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Unidade: un. Escolher.' })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'ml' })).toHaveCount(0);
     const [qtd, unidade] = [await page.getByLabel('Quantidade', { exact: true }).first().boundingBox(), await page.getByRole('button', { name: 'Unidade: g. Escolher.' }).boundingBox()];
@@ -121,6 +123,12 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       expect(Math.abs(unidade.y + unidade.height - (qtd.y + qtd.height))).toBeLessThan(12);
     }
     await capturar(page, `refeicao-${sufixo}`, page.getByRole('heading', { name: 'Refeições (2)' }));
+    // Abrir o leite fecha o pão: a unidade dele (ml) aparece e a do pão some.
+    const leite = page.getByRole('button', { name: /^Leite fictício, (quantidade|falta a quantidade)/ });
+    await leite.click();
+    await expect(leite).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Unidade: ml. Escolher.' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(0);
     const abas = page.getByRole('tablist', { name: 'Opções de 07:00 · Café da manhã' });
     await abas.getByRole('tab', { name: /^Opção B,/ }).click();
     await expect(page.getByRole('button', { name: 'Unidade: un. Escolher.' })).toHaveCount(1);
@@ -144,21 +152,41 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(page.getByRole('textbox', { name: 'Modo de preparo', exact: true })).toHaveCount(duas ? 1 : 2);
     await expect(page.getByRole('textbox', { name: 'Modo de preparo', exact: true }).last()).toHaveValue('Grelhe sem óleo.');
 
-    // Complementos (25/11): um cartão com abas; nasce em Orientações, e a Suplementação abre no toque da aba.
-    await expect(page.getByRole('tab', { name: /^Orientações/ })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('tab', { name: /^Suplementação \(2\)/ }).click();
+    // Complementos: empilhado (390), um cartão com abas (25/11) que nasce em Orientações, e a Suplementação abre no toque
+    // da aba. Em duas colunas (30/11) não há abas: os complementos são itens do índice (nenhum escolhido enquanto há uma
+    // refeição no editor) e abrem na coluna do editor.
+    const indice = page.getByRole('group', { name: 'Complementos do plano' });
+    if (duas) {
+      await expect(page.getByRole('tab', { name: /^Orientações/ })).toHaveCount(0);
+      await expect(indice.getByRole('button', { name: /^Orientações,/ })).toBeVisible();
+      await expect(indice.getByRole('button', { name: /^Orientações,/ })).not.toHaveAttribute('aria-current', 'true');
+      const sup = indice.getByRole('button', { name: /^Suplementação, 2 suplementos/ });
+      await sup.click();
+      await expect(sup).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByRole('heading', { name: 'Suplementação', exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole('tab', { name: /^Orientações/ })).toHaveAttribute('aria-selected', 'true');
+      await page.getByRole('tab', { name: /^Suplementação \(2\)/ }).click();
+    }
+    // Em duas colunas a pendência também aparece no item do índice: o que é do complemento se procura na coluna do editor.
+    const complemento = duas ? page.locator('#inspetor-da-dieta') : page;
 
     // Suplementação: tabela no PC (nome editável na linha), cartão compacto no celular; sem o "#N · Nome" repetido.
     await expect(page.getByRole('heading', { name: /^#1 ·/ })).toHaveCount(0);
     if (duas) await expect(page.getByLabel('Nome do suplemento 1')).toHaveValue('Creatina fictícia');
     else await expect(page.getByRole('button', { name: /^Suplemento 1 de 2: Creatina fictícia, 3 g · Manhã/ })).toBeVisible();
-    await expect(page.getByText('Falta o nome')).toBeVisible();
+    await expect(complemento.getByText('Falta o nome')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mais ações de Creatina fictícia' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mais ações de suplemento 2' })).toBeVisible();
-    await capturar(page, `suplementacao-${sufixo}`, page.getByRole('heading', { name: 'Complementos' }));
+    await capturar(page, `suplementacao-${sufixo}`, page.getByRole('heading', { name: duas ? 'Suplementação' : 'Complementos', exact: true }));
 
     // Outros: nome, dose e horário à vista; "Mais detalhes" nasce fechado em todos os itens, também no que tem princípio ativo.
-    await page.getByRole('tab', { name: /^Outros \(2\)/ }).click();
+    if (duas) {
+      const outros = indice.getByRole('button', { name: /^Outros, 2 itens/ });
+      await outros.click();
+      await expect(outros).toHaveAttribute('aria-current', 'true');
+      await expect(page.getByRole('heading', { name: 'Outros', exact: true })).toBeVisible();
+    } else await page.getByRole('tab', { name: /^Outros \(2\)/ }).click();
     await expect(page.getByRole('heading', { name: '#1 · Item fictício A' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remover Item fictício A' })).toBeVisible();
     const detalhes = page.getByRole('button', { name: 'Mais detalhes (princípio ativo, concentração, observação)' });
@@ -170,7 +198,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await detalhes.first().click();
     await expect(page.getByLabel('Princípio ativo', { exact: true })).toHaveCount(1);
     await expect(page.getByLabel('Princípio ativo', { exact: true })).toHaveValue('Substância fictícia');
-    await capturar(page, `outros-${sufixo}`, page.getByRole('heading', { name: 'Complementos' }));
+    await capturar(page, `outros-${sufixo}`, page.getByRole('heading', { name: duas ? 'Outros' : 'Complementos', exact: true }));
     await detalhes.last().click();
     await expect(page.getByLabel('Princípio ativo', { exact: true })).toHaveCount(2);
 
@@ -241,6 +269,11 @@ for (const largura of [390, 1280]) {
     // Modelo: o objetivo e o profissional ficam; a data de início não existe e a antiga não é regravada.
     await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
     await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    // Cabeçalho do modelo (30/11, como o do treino): o nome é o título, com o lápis; sem o cartão "Sobre o modelo".
+    await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia padrão' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar nome' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toHaveCount(0);
     await page.getByRole('button', { name: /Configuração do plano/ }).click();
     await expect(page.getByLabel('Profissional (opcional)')).toBeVisible();
     await expect(page.getByText('Data de início (opcional)')).toHaveCount(0);

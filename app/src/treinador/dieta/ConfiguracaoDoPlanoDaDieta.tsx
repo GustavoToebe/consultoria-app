@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import type { ConteudoDieta, VariacaoDaDieta } from '../../api/tipos';
+import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
+import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida } from '../../dominio/dieta';
+import { dataParaTela, numeroParaTela } from '../../dominio/formatos';
+import { resumoDaConfiguracaoDaDieta } from '../../dominio/resumoDaDieta';
+import { espaco } from '../../tema/tokens';
+import { Campo } from '../../ui/Campo';
+import { CampoData, CampoNumerico } from '../../ui/Campos';
+import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
+import type { usePlanoEditor } from '../plano/usePlanoEditor';
+import { VariacoesDaDieta } from './VariacoesDaDieta';
+
+/**
+ * "Configuração do plano" da dieta (30/11): uma linha recolhível no topo do editor, com o resumo à vista também fechada
+ * ("Mesma dieta todos os dias · Água —", `resumoDaConfiguracaoDaDieta`). Aberta: título e período (da peça comum), objetivo,
+ * data de início, profissional e água por dia (configuração, não resumo: saiu do Total do dia) e os "Dias da semana" da
+ * variação aberta. As abas das variações e o aviso dos dias ficam fora, à vista (`VariacoesNoTopo`). O modelo não tem
+ * data de início (C59). Nasce fechada; `aberta` abre na montagem (quem monta remonta por `key` para abrir).
+ */
+export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, aoMudar, variacao, aoAbrirVariacao, comDesfazer }: {
+  editor: ReturnType<typeof usePlanoEditor<ConteudoDieta>>;
+  modelo: boolean;
+  aberta?: boolean;
+  /** Campos da raiz (objetivo, data, profissional, água), pelo `mudar` do editor (que completa os nomes das refeições). */
+  aoMudar: (parcial: Partial<ConteudoDieta>) => void;
+  variacao: VariacaoDaDieta | null;
+  aoAbrirVariacao: (uid: string) => void;
+  comDesfazer: (rotulo: string, mudanca: (a: ConteudoDieta) => ConteudoDieta) => void;
+}) {
+  const estado = editor.estado;
+  if (!estado) return null;
+  const c = estado.conteudo;
+  return (
+    <ConfiguracaoDoPlano
+      editor={editor}
+      modelo={modelo}
+      recolhido={!aberta}
+      descricao="Título, período, objetivo, profissional, água por dia e dias da semana da dieta."
+      resumo={resumoDaConfiguracaoDaDieta(c)}>
+      <CamposDaDieta conteudo={c} aoMudar={aoMudar} modelo={modelo} />
+      <VariacoesDaDieta conteudo={c} aberta={variacao} aoAbrir={aoAbrirVariacao}
+        alterar={(mudanca) => editor.alterarConteudo(mudanca)} comDesfazer={comDesfazer} />
+    </ConfiguracaoDoPlano>
+  );
+}
+
+/** Objetivo, data de início, profissional (como no topo do PDF do Saraiva) e água por dia. O modelo não tem data de início (C59). */
+function CamposDaDieta({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void; modelo: boolean }) {
+  const [inicio, setInicio] = useState(dataParaTela(conteudo.dataInicio));
+  return (
+    <>
+      <Campo rotulo="Objetivo (opcional)" valor={conteudo.objetivo ?? ''} aoMudar={(t) => aoMudar({ objetivo: t || null })} maxLength={200} />
+      <View style={estilos.grade}>
+        {modelo ? null : <View style={estilos.campo}>
+          <CampoData
+            rotulo="Data de início (opcional)"
+            nome="Data de início da dieta"
+            regra="PLANEJAMENTO"
+            valor={inicio}
+            aoMudar={(t) => {
+              setInicio(t);
+              const iso = dataDaTelaNaFaixa(t, 'PLANEJAMENTO');
+              if (iso !== undefined) aoMudar({ dataInicio: iso });
+            }}
+          />
+        </View>}
+        <View style={estilos.cresce}>
+          <Campo rotulo="Profissional (opcional)" valor={conteudo.profissional ?? ''} aoMudar={(t) => aoMudar({ profissional: t || null })} maxLength={120} />
+        </View>
+        <View style={estilos.agua}>
+          <CampoNumerico
+            rotulo="Água por dia, em litros (opcional)"
+            valor={conteudo.aguaLitros ?? null}
+            aoMudar={(aguaLitros) => aoMudar({ aguaLitros })}
+            erro={aguaValida(conteudo.aguaLitros ?? null) ? null : `De ${numeroParaTela(AGUA_MINIMA)} a ${AGUA_MAXIMA} L, com uma casa decimal.`}
+            ajuda="Aparece no início e na dieta do aluno. Vazio não aparece."
+          />
+        </View>
+      </View>
+    </>
+  );
+}
+
+const estilos = StyleSheet.create({
+  cresce: { flex: 1, minWidth: 220, gap: espaco(1) },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
+  campo: { minWidth: 190, flex: 1 },
+  agua: { flexGrow: 1, flexBasis: 220, maxWidth: 320 },
+});

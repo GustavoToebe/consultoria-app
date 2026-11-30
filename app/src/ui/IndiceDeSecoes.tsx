@@ -1,0 +1,129 @@
+import type { LucideIcon } from 'lucide-react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { useTema } from '../tema/TemaProvider';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { Cartao } from './Cartao';
+import { NumeroInvertido } from './NumeroInvertido';
+import { sobre } from './sobre';
+import { Texto } from './Texto';
+
+/**
+ * "Nesta página" num cartão (lote de 30/11; primeiro uso: o editor de questionário, depois mobilidade, Termos e Ajuda).
+ *
+ * Props:
+ * - `itens`: as seções na ordem da página. Cada uma tem `chave` (única), `numero` (o quadradinho "1", "2"…) OU `icone`
+ *   (um Lucide no mesmo quadradinho, para o que não é seção numerada: "Instruções", "Seu contato"), `titulo` (até duas
+ *   linhas, depois "…"; o texto do usuário vai como está, emoji incluído), `meta` (linha secundária, "6 perguntas · 2
+ *   obrigatórias"), `pendencia` (o que falta para publicar: bolinha âmbar à direita, o texto no `title` da web e no nome
+ *   acessível) e `dica` (o que o toque faz, para o leitor de tela, quando não é ir até a seção).
+ * - `atual`: posição do item à vista (fundo `acaoSuave`, barra de 2 px na cor de ação à esquerda, título em 600 e
+ *   `aria-current="location"`); fora da lista (-1), nenhum.
+ * - `aoEscolher(posicao)`: o toque (quem chama rola até a seção e marca o item).
+ * - `rodape`: embaixo da lista, depois de um divisor (o resumo do que a página tem). Fica sempre à vista: só a lista rola.
+ * - `aria`: nome do `navigation` ("Seções do questionário"). `titulo`: o rótulo de cima, "Nesta página" por padrão.
+ * - `style`: o contêiner de fora (largura, `sticky`, altura). Com altura definida o cartão a ocupa inteira e a lista rola
+ *   por dentro; sem altura, ele tem a altura do conteúdo.
+ *
+ * O hover é o fundo neutro `sobre`; o foco do teclado é o anel do `global.css` (`:focus-visible`), com a folga de 4 px
+ * da lista para ele não ser cortado pela rolagem. A cor nunca é o único sinal: o ativo também muda o peso e o
+ * `aria-current`, e a pendência está no nome do item.
+ */
+export interface ItemDeSecao {
+  chave: string;
+  numero?: number;
+  icone?: LucideIcon;
+  titulo: string;
+  meta?: string | null;
+  pendencia?: string | null;
+  dica?: string;
+}
+
+interface Props {
+  itens: readonly ItemDeSecao[];
+  atual: number;
+  aoEscolher: (posicao: number) => void;
+  rodape?: ReactNode;
+  aria: string;
+  titulo?: string;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style }: Props) {
+  const { cores, bordas } = useTema();
+  return (
+    <View role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style]}>
+      <Cartao style={estilos.cartao}>
+        <Texto variante="secao" style={estilos.titulo}>{titulo}</Texto>
+        <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.lista}>
+          <View role="list" style={estilos.itens}>
+            {itens.map((item, i) => <Item key={item.chave} item={item} ativo={i === atual} aoTocar={() => aoEscolher(i)} />)}
+          </View>
+        </ScrollView>
+        {rodape ? <View style={[estilos.rodape, { borderTopColor: cores.divisor, borderTopWidth: bordas.bloco }]}>{rodape}</View> : null}
+      </Cartao>
+    </View>
+  );
+}
+
+function Item({ item, ativo, aoTocar }: { item: ItemDeSecao; ativo: boolean; aoTocar: () => void }) {
+  const { cores } = useTema();
+  const { numero, icone: Icone, titulo, meta, pendencia, dica } = item;
+  const rotulo = [titulo, meta, pendencia ? `pendente para publicar: ${pendencia}` : null].filter(Boolean).join(', ');
+  return (
+    <View role="listitem">
+      <Pressable accessibilityRole="button" aria-current={ativo ? 'location' : undefined} accessibilityLabel={rotulo} accessibilityHint={dica}
+        onPress={aoTocar}
+        style={(estado) => [estilos.item, { backgroundColor: ativo ? cores.acaoSuave : sobre(estado) ? cores.sobre : 'transparent' }]}>
+        {ativo ? <View aria-hidden style={[estilos.barra, { backgroundColor: cores.acao }]} /> : null}
+        {numero !== undefined ? <NumeroInvertido numero={numero} invertido={ativo} /> : Icone ? (
+          <View aria-hidden style={[estilos.icone, ativo ? { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo } : { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
+            <Icone size={16} color={ativo ? cores.texto : cores.textoSuave} strokeWidth={2} />
+          </View>
+        ) : null}
+        <View style={estilos.textos}>
+          <Texto numberOfLines={2} style={{ color: cores.texto, fontFamily: ativo ? fontes.semi : fontes.medio }}>{titulo}</Texto>
+          {meta ? <Texto variante="pequeno" numerico numberOfLines={1}>{meta}</Texto> : null}
+        </View>
+        {pendencia ? <Pendencia texto={pendencia} /> : null}
+      </Pressable>
+    </View>
+  );
+}
+
+/** A bolinha âmbar; na web o texto vai no `title` (o react-native-web não repassa a prop), lido do nó do DOM. */
+function Pendencia({ texto }: { texto: string }) {
+  const { cores } = useTema();
+  const ref = useRef<View>(null);
+  useEffect(() => {
+    const no: unknown = ref.current;
+    if (Platform.OS === 'web' && typeof HTMLElement !== 'undefined' && no instanceof HTMLElement) no.title = texto;
+  }, [texto]);
+  return (
+    <View ref={ref} aria-hidden style={estilos.pendencia} testID="pendencia-da-secao">
+      <View style={[estilos.ponto, { backgroundColor: cores.atencao }]} />
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  fora: { alignSelf: 'flex-start', flexShrink: 0 },
+  // O contêiner de fora manda na altura; o cartão a ocupa e corta o fundo do item ativo nos cantos.
+  cartao: { flexGrow: 1, flexShrink: 1, minHeight: 0, padding: 0, gap: 0, overflow: 'hidden' },
+  titulo: { paddingHorizontal: espaco(2), paddingTop: espaco(2), paddingBottom: espaco(1) },
+  // Cresce até a altura do conteúdo e encolhe (rolando) quando o cartão é mais baixo que a lista.
+  rolagem: { flexGrow: 1, flexShrink: 1, minHeight: 0 },
+  // A folga (4 px em cima, 8 dos lados) deixa o anel de foco inteiro dentro da rolagem; o quadradinho fica a 16 px da
+  // borda, alinhado com o título e o rodapé.
+  lista: { paddingHorizontal: espaco(1), paddingTop: 4, paddingBottom: espaco(1) },
+  itens: { gap: 2 },
+  item: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, overflow: 'hidden' },
+  barra: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 2 },
+  icone: { minWidth: 28, minHeight: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  textos: { flex: 1, minWidth: 0, gap: 2 },
+  pendencia: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
+  rodape: { paddingHorizontal: espaco(2), paddingVertical: espaco(2), gap: espaco(2) },
+});

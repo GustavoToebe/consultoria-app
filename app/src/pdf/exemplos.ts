@@ -218,7 +218,7 @@ export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDat
   });
 }
 
-const itemMob = (uid: string, nome: string, prescricao: string, videoUrl = '') => ({ uid, nome, prescricao, videoUrl });
+const itemMob = (uid: string, nome: string, prescricao: string, videoUrl = '') => ({ uid, nome, prescricao, videoUrl, observacao: '' });
 
 /** Mobilidade de exemplo pelo gerador real: três seções curtas, com um link de vídeo. Sem orientações longas nem dado real. */
 export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null): Documento {

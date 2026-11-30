@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { RespostasAtualizacao } from '../../api/tipos';
-import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, larguraDoBlocoComPrevia } from '../../dominio/colunasDoEditor';
+import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR } from '../../dominio/colunasDoEditor';
 import {
   agruparProblemas, alterarInstrucoes, descricaoDoLocal, localDoProblema, posicaoDaPergunta, type ProblemasAgrupados,
 } from '../../dominio/editorQuestionario';
@@ -17,7 +17,7 @@ import {
 import { LIMITES_QUESTIONARIO as L, type ProblemaDoQuestionario } from '../../dominio/questionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { espaco, LARGURA_MAXIMA, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -38,9 +38,9 @@ import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { BarraDoEditor } from '../plano/BarraDoEditor';
 import { LinhaComPrevia } from '../plano/ColunasDoEditor';
 import { AvisoDePerguntaDoInstagram } from './AvisoDePerguntaDoInstagram';
-import { FixoAbaixoDaBarra, TelaDoEditor } from '../plano/TelaDoEditor';
+import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { CamposFixosNaPrevia, useCamposFixos } from './CamposFixosNaPrevia';
-import { IndiceDoQuestionario, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
+import { ColunaCheia, IndiceDoQuestionario, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
 import { PreviaDoQuestionario, SECAO_DOS_CAMPOS_FIXOS } from './PreviaDoQuestionario';
 import { SecoesDoQuestionario } from './SecoesDoQuestionario';
 import { useQuestionarioEditor } from './useQuestionarioEditor';
@@ -48,8 +48,6 @@ import { useQuestionarioEditor } from './useQuestionarioEditor';
 const ABA_ATUALIZACAO = '/treinador/planejamento?aba=atualizacao' as const;
 const ABA_ANAMNESE = '/treinador/planejamento?aba=anamnese' as const;
 const ABA_INSCRICAO = '/treinador/planejamento?aba=inscricao' as const;
-/** Teto do bloco em Automática (260 + 24 + 1400 + 24 + 720); em Limitada vale 1800, centralizado. */
-const BLOCO = larguraDoBlocoComPrevia();
 
 /**
  * Editor de um questionário de atualização, de anamnese ou das perguntas da inscrição: rascunho (nome, instruções, seções e perguntas), prévia do que o aluno vê
@@ -89,7 +87,7 @@ export function EditorQuestionario({ id }: { id: string }) {
 
   const e = editor.estado;
   if (!e) {
-    return <Tela bordas={['top']} largura={BLOCO}>
+    return <Tela bordas={['top']}>
       <Cabecalho titulo="Questionário" voltar="/treinador/planejamento" />
       {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
           acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/planejamento') }} /> : <Esqueleto />}
@@ -104,10 +102,10 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Nas três colunas a prévia fica sempre à vista e as abas somem: a coluna do meio é sempre a de editar.
   const abaAtiva = !editavel ? 'previa' : arranjo === 'tres' ? 'editar' : aba;
   const agrupados: ProblemasAgrupados = agruparProblemas(e.conteudo, problemas ?? []);
-  // Índice | editor | prévia pela regra da peça (`colunasComPrevia`: vão fixo de 24). A linha nunca passa da soma dos máximos:
-  // a `TelaDoEditor` para o bloco nela (`BLOCO`), e a área que sobra vira margem igual dos dois lados.
+  // Índice | editor | prévia pela regra da peça (`colunasComPrevia`: vão fixo de 24, o editor fica com o que passa dos
+  // máximos). Sem teto em Automática: as colunas enchem a área (lote de 30/11); em Limitada, 1800 centralizado.
   const colunas = area === null || arranjo === 'simples' ? null : colunasComPrevia(area, LARGURA_DO_INDICE_DO_EDITOR, arranjo === 'tres');
-  // O "Para publicar" do índice conta ao vivo o que travaria a publicação; os selos "Corrigir" seguem só o último 422.
+  // O "Para publicar" do índice conta ao vivo o que travaria a publicação; a bolinha de cada item junta esses e o último 422.
   const aoVivo = arranjo === 'simples' ? [] : errosAoVivo(e.conteudo, d.finalidade);
   const editarSecao = (secao: number) => setFoco((f) => (f?.secao === secao ? f : { secao, vez: (f?.vez ?? 0) + 1 }));
   /** Índice: abre as perguntas da seção (o acordeão que existe), rola até ela, põe o foco no título e leva a prévia junto. */
@@ -191,8 +189,9 @@ export function EditorQuestionario({ id }: { id: string }) {
     aoMudarErros={setErrosPrevia} aoLimpar={() => { setRespostas({}); setErrosPrevia(null); }}
     secaoEmFoco={naColuna ? foco : null} antes={naColuna && inscricao ? <CamposFixosNaPrevia fixos={fixos} /> : undefined} />;
 
-  // Teto fixo (não depende do arranjo): cabeçalho, barra e colunas com a mesma largura desde o 1º quadro.
-  return <TelaDoEditor largura={BLOCO}
+  // `LARGURA_MAXIMA`: sem teto em Automática e 1800 em Limitada (`larguraMaximaDoConteudo`), igual em todo arranjo, para
+  // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro.
+  return <TelaDoEditor largura={LARGURA_MAXIMA}
     cabecalho={<Cabecalho titulo={titulo}
       descricao="Monte as seções e as perguntas, confira na Prévia e publique. Nada muda para quem responde enquanto for rascunho."
       trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: inscricao ? 'Inscrição' : anamnese ? 'Anamnese' : 'Atualização', href: ABA_VOLTAR }, { rotulo: e.nome || 'Questionário' }]}
@@ -207,7 +206,7 @@ export function EditorQuestionario({ id }: { id: string }) {
     </BarraDoEditor>}>
     {/* A mesma linha nos três arranjos (no `simples` vira pilha): trocar de elemento ao cruzar o limiar remontaria o editor. */}
     <LinhaComPrevia ref={ancora} onLayout={(ev) => setArea(ev.nativeEvent.layout.width)} style={arranjo === 'simples' ? estilos.pilha : null}>
-      {colunas ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, agrupados)} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
+      {colunas ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, [...aoVivo, ...(problemas ?? [])])} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
         camposFixos={inscricao && arranjo === 'tres' ? {
           resumo: fixos.carregando ? 'Carregando…' : quantosCamposFixos(camposDoSeuContato(fixos.campos).length),
           aoEscolher: () => setFoco((f) => ({ secao: SECAO_DOS_CAMPOS_FIXOS, vez: (f?.vez ?? 0) + 1 })),
@@ -257,14 +256,14 @@ export function EditorQuestionario({ id }: { id: string }) {
           aoAbrir={perguntas.abrir} problemas={agrupados} finalidade={d.finalidade} aoEditarSecao={editarSecao} />
         </> : previa(false)}
       </View>
-      {arranjo === 'tres' && colunas ? <FixoAbaixoDaBarra role="complementary" aria-label="Prévia ao vivo" testID="previa-ao-vivo"
+      {arranjo === 'tres' && colunas ? <ColunaCheia role="complementary" aria-label="Prévia ao vivo" testID="previa-ao-vivo"
         style={[estilos.lateral, { width: colunas.previa }]}>
         {/* A coluna tem o fundo da tela do aluno e rolagem própria (a `useRolagem` de dentro, de "Avançar" e dos erros,
             rola a coluna, não a página). */}
         <View style={[estilos.moldura, { backgroundColor: cores.fundo, borderColor: cores.borda }]}>
           <RolagemComTopo contentContainerStyle={estilos.rolagemDaPrevia}>{previa(true)}</RolagemComTopo>
         </View>
-      </FixoAbaixoDaBarra> : null}
+      </ColunaCheia> : null}
     </LinhaComPrevia>
 
     <PainelConfirmacao visivel={confirmando && avisos === null} titulo={inscricao ? 'Publicar estas perguntas?' : anamnese ? 'Publicar esta anamnese?' : 'Publicar este questionário?'}
@@ -296,7 +295,8 @@ const estilos = StyleSheet.create({
   // Também a linha no arranjo `simples` (a `LinhaComPrevia` é linha): coluna, com o vão dos blocos.
   pilha: { width: '100%', flexDirection: 'column', alignItems: 'stretch', gap: espaco(3) },
   lateral: { alignSelf: 'flex-start', flexShrink: 0 },
-  moldura: { flexShrink: 1, minHeight: 0, borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
+  // Enche a coluna (a altura da área visível, a mesma do índice): os dois terminam juntos na base da janela.
+  moldura: { flexGrow: 1, flexShrink: 1, minHeight: 0, borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
   rolagemDaPrevia: { padding: espaco(2) },
   instrucao: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(0.5) },
   campoInstrucao: { flex: 1 },

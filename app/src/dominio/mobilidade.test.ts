@@ -1,14 +1,17 @@
 import {
-  adicionarItem, aplicarModeloDeMobilidade, AVISO_CURTO_DO_LINK_INVALIDO, AVISO_DO_LINK_INVALIDO, estadoDoVideo, excluirSecaoPedeConfirmacao, itemParaTela,
-  mobilidadeParaApi, mobilidadeParaExibir, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, removerItem,
-  resumoDaSecao, resumoDasOrientacoes, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
+  adicionarItem, aplicarModeloDeMobilidade, AVISO_DO_LINK_INVALIDO, estadoDoVideo, excluirSecaoPedeConfirmacao, itemParaTela,
+  mobilidadeParaApi, mobilidadeParaExibir, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, OBSERVACAO_DO_ITEM_MAXIMO,
+  removerItem, resumoDaSecao, resumoDasOrientacoes, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
 } from './mobilidade';
 
 it('normaliza o conteúdo da API com campos nulos e cria uma seção quando vem vazio', () => {
   expect(normalizarMobilidade(null).secoes).toHaveLength(1);
   const c = normalizarMobilidade({ orientacoes: null, secoes: [{ uid: 'a', titulo: null, itens: [{ uid: 'b', nome: 'Lunge', prescricao: null, videoUrl: null }] }] });
   expect(c.orientacoes).toBe('');
-  expect(c.secoes[0]).toEqual({ uid: 'a', titulo: '', itens: [{ uid: 'b', nome: 'Lunge', prescricao: '', videoUrl: '' }] });
+  expect(c.secoes[0]).toEqual({ uid: 'a', titulo: '', itens: [{ uid: 'b', nome: 'Lunge', prescricao: '', videoUrl: '', observacao: '' }] });
+  // Observação do item (30/11): versão publicada antes do campo não o traz e lê vazia; com texto, o texto.
+  const comObs = normalizarMobilidade({ secoes: [{ uid: 'a', itens: [{ uid: 'b', nome: 'X', observacao: 'Sem dor.' }] }] });
+  expect(comObs.secoes[0].itens[0].observacao).toBe('Sem dor.');
 });
 
 it('usar modelo troca as seções por uma cópia com uids novos e mantém as orientações do plano', () => {
@@ -23,8 +26,10 @@ it('usar modelo troca as seções por uma cópia com uids novos e mantém as ori
 });
 
 it('envia texto aparado e vazio como nulo', () => {
-  const c = { orientacoes: ' ', secoes: [{ uid: 'a', titulo: ' Alongamentos ', itens: [{ uid: 'b', nome: ' Lunge ', prescricao: '', videoUrl: ' ' }] }] };
-  expect(mobilidadeParaApi(c)).toEqual({ orientacoes: null, secoes: [{ uid: 'a', titulo: 'Alongamentos', itens: [{ uid: 'b', nome: 'Lunge', prescricao: null, videoUrl: null }] }] });
+  const c = { orientacoes: ' ', secoes: [{ uid: 'a', titulo: ' Alongamentos ', itens: [{ uid: 'b', nome: ' Lunge ', prescricao: '', videoUrl: ' ', observacao: '  ' }] }] };
+  expect(mobilidadeParaApi(c)).toEqual({ orientacoes: null, secoes: [{ uid: 'a', titulo: 'Alongamentos', itens: [{ uid: 'b', nome: 'Lunge', prescricao: null, videoUrl: null, observacao: null }] }] });
+  c.secoes[0].itens[0].observacao = '  Respire fundo.  ';
+  expect(mobilidadeParaApi(c).secoes[0].itens[0].observacao).toBe('Respire fundo.');
 });
 
 it('só valida com nome em todo item e link do YouTube quando informado', () => {
@@ -42,11 +47,18 @@ it('só valida com nome em todo item e link do YouTube quando informado', () => 
   expect(secaoValida({ ...base, itens: [] })).toBe(false);
   expect(mobilidadeValida({ orientacoes: '', secoes: [{ ...base, itens: [] }] })).toBe(false);
   expect(secaoValida({ ...base, itens: [...base.itens,{ ...base.itens[0], uid: 'c', nome: ' ' }] })).toBe(false);
+  // Observação: opcional, até 300 contados depois de aparar (a regra da API).
+  expect(OBSERVACAO_DO_ITEM_MAXIMO).toBe(300);
+  base.itens[0].observacao = `  ${'a'.repeat(300)}  `;
+  expect(secaoValida(base)).toBe(true);
+  base.itens[0].observacao = 'a'.repeat(301);
+  expect(secaoValida(base)).toBe(false);
+  expect(mobilidadeValida({ orientacoes: '', secoes: [base] })).toBe(false);
 });
 
 // Mobilidade no padrão do editor (19/11): vídeo em três estados, mover/excluir seção e item, resumos.
 describe('editor de mobilidade', () => {
-  const item = (uid: string, nome: string, videoUrl = '') => ({ uid, nome, prescricao: '', videoUrl });
+  const item = (uid: string, nome: string, videoUrl = '') => ({ uid, nome, prescricao: '', videoUrl, observacao: '' });
   const conteudo = () => ({
     orientacoes: '',
     secoes: [
@@ -64,7 +76,6 @@ describe('editor de mobilidade', () => {
     expect(estadoDoVideo('http://youtu.be/abc')).toBe('invalido');
     expect(TEXTO_DO_VIDEO_ADICIONADO).toBe('Vídeo adicionado');
     expect(AVISO_DO_LINK_INVALIDO).toBe('Link do YouTube inválido');
-    expect(AVISO_CURTO_DO_LINK_INVALIDO).toBe('Link inválido');
   });
 
   it('excluir seção só confirma com itens', () => {
@@ -86,7 +97,7 @@ describe('editor de mobilidade', () => {
     const c = conteudo();
     expect(removerItem(c, 0, 1).secoes[0].itens.map((i) => i.uid)).toEqual(['a', 'c']);
     const { conteudo: depois, uid } = adicionarItem(c, 1);
-    expect(depois.secoes[1].itens).toEqual([{ uid, nome: '', prescricao: '', videoUrl: '' }]);
+    expect(depois.secoes[1].itens).toEqual([{ uid, nome: '', prescricao: '', videoUrl: '', observacao: '' }]);
     expect(depois.secoes[0]).toBe(c.secoes[0]);
   });
 
@@ -120,8 +131,14 @@ describe('mobilidade do aluno', () => {
   });
 
   it('item sem prescrição mostra "—" e só link de vídeo válido vira botão', () => {
-    expect(itemParaTela({ uid: 'a', nome: 'Gato e vaca', prescricao: null, videoUrl: null })).toEqual({ nome: 'Gato e vaca', prescricao: '—', video: null });
+    expect(itemParaTela({ uid: 'a', nome: 'Gato e vaca', prescricao: null, videoUrl: null })).toEqual({ nome: 'Gato e vaca', prescricao: '—', observacao: null, video: null });
     expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: ' ', videoUrl: 'https://exemplo.com/v' }).video).toBeNull();
-    expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: '2 x 20s', videoUrl: 'https://youtu.be/tsGPYSQbZx4' })).toEqual({ nome: 'X', prescricao: '2 x 20s', video: 'https://youtu.be/tsGPYSQbZx4' });
+    expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: '2 x 20s', videoUrl: 'https://youtu.be/tsGPYSQbZx4' })).toEqual({ nome: 'X', prescricao: '2 x 20s', observacao: null, video: 'https://youtu.be/tsGPYSQbZx4' });
+  });
+
+  it('a observação aparece só com texto (vazia ou ausente, nada)', () => {
+    expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: null, videoUrl: null, observacao: '  Sem dor.  ' }).observacao).toBe('Sem dor.');
+    expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: null, videoUrl: null, observacao: '  ' }).observacao).toBeNull();
+    expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: null, videoUrl: null, observacao: null }).observacao).toBeNull();
   });
 });

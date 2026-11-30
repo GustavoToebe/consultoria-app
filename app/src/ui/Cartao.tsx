@@ -45,6 +45,11 @@ interface Props {
    * de ícone do próprio título); quebra para a linha de baixo quando não cabe. Ações do cartão vão em `acoes`. Mesmo nome do `Cabecalho`.
    */
   aoLadoDoTitulo?: ReactNode;
+  /**
+   * O corpo (cartão com título ou `cabecalho`) cresce até a base do cartão esticado (`style={{ flexGrow: 1 }}` numa linha
+   * `stretch`), para os filhos com `flexGrow` (campo `preencher`, prévia) ocuparem a sobra em vez de deixá-la no fim.
+   */
+  preencher?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -53,7 +58,7 @@ interface Props {
  * no contraste alto, `contornoDoCartao`), cantos de 20 px e a `sombra` do tema, que é quem separa o cartão da página; o
  * título fica no próprio cartão, com o filete `divisor` embaixo (divisória interna: não acompanha o contorno no contraste alto). Separa seções, dias, exercícios.
  */
-export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, rodape, recolhivel, recolhido = true, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, style }: Props) {
+export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, rodape, recolhivel, recolhido = true, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, preencher, style }: Props) {
   const { cores, bordas, preferencias } = useTema();
   const { width } = useWindowDimensions();
   const [fechado, setFechado] = useState(recolhivel ? recolhido : false);
@@ -100,7 +105,7 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
           {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}
         </View>
       ) : null}
-      {fechado || (rente && semCorpo) ? null : rente ? <View style={[estilos.corpo, { padding: recuo }]}>{children}</View> : children}
+      {fechado || (rente && semCorpo) ? null : rente ? <View style={[estilos.corpo, { padding: recuo }, preencher ? estilos.preencher : null]}>{children}</View> : children}
       {rodape && !fechado ? <View style={[estilos.rodape, rente ? { paddingHorizontal: recuo, paddingBottom: recuo } : null]}>{rodape}</View> : null}
     </Card>
   );
@@ -110,6 +115,7 @@ const estilos = StyleSheet.create({
   cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO, gap: espaco(2) },
   comCabecalho: { overflow: 'hidden', gap: 0 },
   corpo: { gap: espaco(2) },
+  preencher: { flexGrow: 1 },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   tituloEDescricao: { flexShrink: 1, flexGrow: 1, flexBasis: 200, gap: 2 },
   titulo: { flexShrink: 1 },

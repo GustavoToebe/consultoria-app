@@ -52,22 +52,27 @@ const CONTAGEM: Record<string, [string, string]> = {
   'Instrução vazia.': ['instrução vazia', 'instruções vazias'],
 };
 
-/**
- * Problemas do rascunho por tipo, na ordem em que aparecem: os erros que travam a publicação e, na inscrição, as perguntas
- * que repetem o campo fixo Instagram (D4: só aviso, mas fica na lista para não se perder no topo do editor).
- */
-export function problemasDoIndice(c: ConteudoQuestionario, finalidade: FinalidadeQuestionario, erros: readonly ProblemaDoQuestionario[] = errosAoVivo(c, finalidade)): ProblemaDoIndice[] {
+/** Os erros agrupados por mensagem, na ordem em que aparecem ("2 perguntas sem texto"), com o caminho do primeiro de cada. */
+export function rotulosDosProblemas(erros: readonly ProblemaDoQuestionario[]): ProblemaDoIndice[] {
   const grupos = new Map<string, { caminho: string; n: number }>();
   for (const e of erros) {
     const g = grupos.get(e.mensagem);
     if (g) g.n++;
     else grupos.set(e.mensagem, { caminho: e.caminho, n: 1 });
   }
-  const lista: ProblemaDoIndice[] = [...grupos].map(([mensagem, { caminho, n }]) => {
+  return [...grupos].map(([mensagem, { caminho, n }]) => {
     const nomes = CONTAGEM[mensagem];
     const solta = mensagem.replace(/\.$/, '');
     return { caminho, rotulo: nomes ? plural(n, nomes[0], nomes[1]) : n === 1 ? solta : `${solta} (${n})` };
   });
+}
+
+/**
+ * Problemas do rascunho por tipo, na ordem em que aparecem: os erros que travam a publicação e, na inscrição, as perguntas
+ * que repetem o campo fixo Instagram (D4: só aviso, mas fica na lista para não se perder no topo do editor).
+ */
+export function problemasDoIndice(c: ConteudoQuestionario, finalidade: FinalidadeQuestionario, erros: readonly ProblemaDoQuestionario[] = errosAoVivo(c, finalidade)): ProblemaDoIndice[] {
+  const lista = rotulosDosProblemas(erros);
   if (finalidade === 'INSCRICAO') {
     const parecidas = perguntasParecidasComInstagram(c);
     const primeira = parecidas[0];

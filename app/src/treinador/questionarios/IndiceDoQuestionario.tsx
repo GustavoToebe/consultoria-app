@@ -1,12 +1,12 @@
-import { CircleAlert } from 'lucide-react-native';
+import { CircleAlert, Contact, ScrollText } from 'lucide-react-native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
-import { idDoBloco, itemVisivel, type ItemDoIndice } from '../../dominio/indiceDoQuestionario';
+import { idDoBloco, itemVisivel, secaoDaChave, type ItemDoIndice } from '../../dominio/indiceDoQuestionario';
 import type { ProblemaDoIndice } from '../../dominio/resumoDoQuestionario';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
-import { Selo } from '../../ui/Selo';
+import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ID_DA_BARRA, mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
@@ -15,11 +15,26 @@ import { ID_DA_BARRA, mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plan
 export interface CamposFixosDoIndice { resumo: string; aoEscolher: () => void }
 
 /**
- * Índice do editor de questionário na tela larga: "Instruções" e cada seção com quantas perguntas tem (na Inscrição, antes
- * delas, os campos fixos da página); fica parado ao rolar, com a altura da área visível, e rola por dentro se passar dela.
- * O item da seção à vista usa a seleção neutra (`superficie3`), o texto em negrito e o indicador pequeno da marca (o mesmo
- * do índice da Ajuda), com `aria-current`; erro = selo "Corrigir". Embaixo das seções, sem deixar a coluna vazia: o resumo
- * do rascunho, a situação em relação ao publicado e os problemas que travam a publicação, cada um um link até o lugar.
+ * Web: a coluna grudada abaixo da barra (`useFixoAbaixoDaBarra`) com a altura da área visível inteira, não só como máximo:
+ * o índice e a prévia ao vivo terminam juntos, na base da janela, sem buraco embaixo do mais curto (lote de 30/11).
+ */
+function useColunaCheia(): StyleProp<ViewStyle> {
+  const fixo = useFixoAbaixoDaBarra();
+  return fixo ? [fixo, { height: fixo.maxHeight }] : null;
+}
+
+/** A prévia ao vivo como coluna cheia (o hook só lê a altura da barra dentro da `TelaDoEditor`). */
+export function ColunaCheia({ style, ...resto }: ViewProps) {
+  const coluna = useColunaCheia();
+  return <View {...resto} style={[style, coluna]} />;
+}
+
+/**
+ * Índice do editor de questionário na tela larga, no cartão "Nesta página" (`ui/IndiceDeSecoes`): na Inscrição, antes de
+ * tudo, os campos fixos da página; "Instruções" (ícone) e cada seção (número) com a meta ("6 perguntas · 2
+ * obrigatórias") e a bolinha âmbar da pendência para publicar. Parado ao rolar, com a altura da área visível, e a lista
+ * rola por dentro. No rodapé, sem deixar a coluna vazia: o resumo do rascunho, a situação em relação ao publicado e os
+ * problemas que travam a publicação, cada um um link até o lugar.
  */
 export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, camposFixos, resumo, situacao, problemas, aoIrAoProblema }: {
   itens: readonly ItemDoIndice[]; atual: number; largura: number; aoEscolher: (indice: number) => void;
@@ -27,55 +42,41 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
   resumo: string; situacao: string;
   problemas: readonly ProblemaDoIndice[]; aoIrAoProblema: (problema: ProblemaDoIndice) => void;
 }) {
-  const { cores, marcaPeca } = useTema();
-  const fixo = useFixoAbaixoDaBarra();
-  const item = (chave: string, titulo: string, linha: string | null, ativo: boolean, erro: boolean, aoTocar: () => void, dica?: string) => (
-    <View key={chave} role="listitem">
-      <Pressable accessibilityRole="button" aria-current={ativo ? 'location' : undefined}
-        accessibilityLabel={[titulo, linha, erro ? 'precisa de correção' : null].filter(Boolean).join(', ')} accessibilityHint={dica}
-        onPress={aoTocar}
-        style={(estado) => [estilos.item, ativo ? { backgroundColor: cores.superficie3 } : sobre(estado) && { backgroundColor: cores.superficie2 }]}>
-        {ativo ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
-        <View style={estilos.textos}>
-          <Texto numberOfLines={2} style={{ color: ativo ? cores.texto : cores.textoSuave, fontFamily: ativo ? fontes.semi : fontes.medio }}>{titulo}</Texto>
-          {linha ? <Texto variante="pequeno" numerico>{linha}</Texto> : null}
-        </View>
-        {erro ? <Selo texto="Corrigir" tipo="perigo" /> : null}
-      </Pressable>
+  const { cores } = useTema();
+  const coluna = useColunaCheia();
+  const antes = camposFixos ? 1 : 0;
+  const secoes: ItemDeSecao[] = [
+    ...(camposFixos ? [{ chave: 'campos-fixos', icone: Contact, titulo: 'Seu contato', meta: camposFixos.resumo, dica: 'Mostra na prévia; os campos fixos não se editam aqui.' }] : []),
+    ...itens.map((x) => {
+      const secao = secaoDaChave(x.chave);
+      return { chave: x.chave, titulo: x.titulo, meta: x.meta, pendencia: x.pendencia, ...(secao === null ? { icone: ScrollText } : { numero: secao + 1 }) };
+    }),
+  ];
+  const rodape = <>
+    <View style={estilos.bloco}>
+      <Texto variante="secao">Resumo</Texto>
+      <Texto variante="pequeno" numerico testID="resumo-do-questionario">{resumo}</Texto>
+      <Texto variante="pequeno" numerico testID="situacao-do-questionario">{situacao}</Texto>
     </View>
-  );
-  return (
-    <View role="navigation" aria-label="Seções do questionário" testID="indice-do-questionario"
-      style={[estilos.indice, { width: largura }, fixo, Platform.OS === 'web' && ({ overflowY: 'auto' } as unknown as ViewStyle)]}>
-      <Texto variante="secao" style={estilos.titulo}>Nesta página</Texto>
-      <View role="list" style={estilos.lista}>
-        {camposFixos ? item('campos-fixos', 'Seu contato', camposFixos.resumo, false, false, camposFixos.aoEscolher, 'Mostra na prévia; os campos fixos não se editam aqui.') : null}
-        {itens.map((x, i) => item(x.chave, x.titulo, x.resumo, i === atual, x.erro, () => aoEscolher(i)))}
-      </View>
-      <View style={[estilos.rodape, { borderTopColor: cores.divisor }]}>
-        <View style={estilos.bloco}>
-          <Texto variante="secao">Resumo</Texto>
-          <Texto variante="pequeno" numerico testID="resumo-do-questionario">{resumo}</Texto>
-          <Texto variante="pequeno" numerico testID="situacao-do-questionario">{situacao}</Texto>
-        </View>
-        {problemas.length ? <View style={estilos.bloco}>
-          <Texto variante="secao">Para publicar</Texto>
-          <View role="list">
-            {problemas.map((p) => (
-              <View key={p.rotulo} role="listitem">
-                <Pressable accessibilityRole="link" accessibilityLabel={`${p.rotulo}. Ir até o problema`}
-                  onPress={() => aoIrAoProblema(p)}
-                  style={(estado) => [estilos.problema, sobre(estado) && { backgroundColor: cores.superficie2 }]}>
-                  <CircleAlert aria-hidden size={16} color={cores.perigo} />
-                  <Texto numerico style={[estilos.textoDoProblema, { color: cores.texto }]}>{p.rotulo}</Texto>
-                </Pressable>
-              </View>
-            ))}
+    {problemas.length ? <View style={estilos.bloco}>
+      <Texto variante="secao">Para publicar</Texto>
+      <View role="list">
+        {problemas.map((p) => (
+          <View key={p.rotulo} role="listitem">
+            <Pressable accessibilityRole="link" accessibilityLabel={`${p.rotulo}. Ir até o problema`}
+              onPress={() => aoIrAoProblema(p)}
+              style={(estado) => [estilos.problema, sobre(estado) && { backgroundColor: cores.sobre }]}>
+              <CircleAlert aria-hidden size={16} color={cores.perigo} />
+              <Texto numerico style={[estilos.textoDoProblema, { color: cores.texto }]}>{p.rotulo}</Texto>
+            </Pressable>
           </View>
-        </View> : null}
+        ))}
       </View>
-    </View>
-  );
+    </View> : null}
+  </>;
+  return <IndiceDeSecoes itens={secoes} atual={atual + antes} aria="Seções do questionário" testID="indice-do-questionario" rodape={rodape}
+    aoEscolher={(i) => (camposFixos && i === 0 ? camposFixos.aoEscolher() : aoEscolher(i - antes))}
+    style={[{ width: largura }, coluna]} />;
 }
 
 /**
@@ -136,16 +137,7 @@ export function irParaBloco(chave: string): void {
 }
 
 const estilos = StyleSheet.create({
-  // A folga de 4 px deixa o anel de foco inteiro: o índice rola por dentro e cortaria a borda (o mesmo da Ajuda).
-  indice: { alignSelf: 'flex-start', flexShrink: 0, gap: 2, padding: 4 },
-  titulo: { paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
-  lista: { gap: 2 },
-  item: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderRadius: RAIO },
-  textos: { flex: 1, minWidth: 0, gap: 2 },
-  indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-  // Fio + 16 acima: o grupo de baixo é outro assunto (o espaço entre grupos é o dobro do de dentro).
-  rodape: { marginTop: espaco(2), paddingTop: espaco(2), paddingHorizontal: espaco(1.5), borderTopWidth: 1, gap: espaco(2) },
   bloco: { gap: espaco(0.5) },
-  problema: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginHorizontal: -espaco(1.5), paddingHorizontal: espaco(1.5), borderRadius: RAIO },
+  problema: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginHorizontal: -espaco(1), paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
   textoDoProblema: { flex: 1, minWidth: 0 },
 });

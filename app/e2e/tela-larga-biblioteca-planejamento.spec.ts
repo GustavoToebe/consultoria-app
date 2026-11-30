@@ -275,18 +275,28 @@ for (const [largura, altura, colunas] of ESPERADO) {
       expect(antes).toBeLessThanOrEqual(32);
     };
 
-    // Editor do modelo de dieta: só o nome no cartão (a gravação do conteúdo não leva descrição), na largura toda dele.
+    // Editor do modelo de dieta (30/11, como o do treino): o nome é o título, com o lápis "Editar nome", sem o cartão
+    // "Sobre o modelo" (logo, sem cartão com vão ao lado). O lápis abre o campo do nome.
     await page.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`);
     await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
-    const nomeDaDieta = page.getByLabel('Nome do modelo');
-    const caixaDaDieta = (await nomeDaDieta.boundingBox())!;
-    preencheOCartao(await caixaDoCartao(nomeDaDieta), caixaDaDieta.x, caixaDaDieta.x + caixaDaDieta.width);
+    await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia base' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toHaveCount(0);
+    const nomeDaDieta = page.getByRole('textbox', { name: 'Nome do modelo' });
+    await expect(nomeDaDieta).toHaveCount(0);
+    await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
+    await expect(nomeDaDieta).toBeFocused();
     await semRolagemHorizontal(page);
 
-    // Editor do modelo de mobilidade: Nome (1/3) e Descrição (2/3) na mesma linha, juntos na largura toda do cartão.
+    // Editor do modelo de mobilidade (30/11): o nome é o título, e "Sobre o modelo" é uma linha recolhível no topo, fechada
+    // com nome. O lápis "Editar nome" a abre com o foco no Nome; aberta, Nome (1/3) e Descrição (2/3) na mesma linha, juntos
+    // na largura toda do cartão.
     await page.goto(`/treinador/planejamento/modelo/${M_MOB.id}`);
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
-    const campoNome = page.getByLabel('Nome do modelo');
+    await expect(page.getByRole('heading', { level: 1, name: 'Mobilidade fictícia geral' })).toBeVisible();
+    const campoNome = page.getByRole('textbox', { name: 'Nome do modelo' });
+    await expect(campoNome).toHaveCount(0);
+    await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
+    await expect(campoNome).toBeFocused();
     const nome = (await campoNome.boundingBox())!;
     const descricao = (await page.getByLabel('Descrição (opcional)').boundingBox())!;
     expect(Math.abs(nome.y - descricao.y)).toBeLessThan(2);

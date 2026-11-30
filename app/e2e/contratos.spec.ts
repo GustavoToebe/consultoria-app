@@ -171,7 +171,7 @@ async function caixas(page: Page) {
 }
 const MODELOS_DO_DESENHO = [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })];
 
-test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 (1920) ou empilhados (1280); campos na largura toda embaixo', async ({ page }) => {
+test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 com a mesma altura (1920) ou empilhados (1280); campos na largura toda embaixo', async ({ page }) => {
   for (const largura of [1280, 1920]) {
     await abrirModelos(page, { largura, modelos: MODELOS_DO_DESENHO }, '/treinador/configuracoes/contratos');
     const h1 = page.getByRole('heading', { level: 1, name: 'Contratos' });
@@ -195,40 +195,51 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 (1920) 
       expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
       expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
       expect(Math.abs(prazo.x + prazo.width - (campos.x + campos.width))).toBeLessThanOrEqual(1);
+      // Cartões da mesma linha com a mesma altura (30/11): o prazo estica até a base dos modelos, sem buraco embaixo.
+      expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
     } else {
       // Em 1280 de janela a área é menor que 1280: uma coluna, modelos, prazo e campos.
       expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
       expect(Math.abs(prazo.x - modelos.x)).toBeLessThanOrEqual(1);
     }
-    // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela).
+    // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela). O cartão encolhe para dar lugar ao
+    // rodapé: mede de novo.
     await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
     const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
-    expect(salvar.x).toBeGreaterThanOrEqual(prazo.x - 1);
-    expect(salvar.x + salvar.width).toBeLessThanOrEqual(prazo.x + prazo.width + 1);
-    expect(salvar.y).toBeGreaterThan(prazo.y + prazo.height - 1);
+    const prazoComRodape = (await cartaoDe(page, 'Prazo para assinar').boundingBox())!;
+    expect(salvar.x).toBeGreaterThanOrEqual(prazoComRodape.x - 1);
+    expect(salvar.x + salvar.width).toBeLessThanOrEqual(prazoComRodape.x + prazoComRodape.width + 1);
+    expect(salvar.y).toBeGreaterThan(prazoComRodape.y + prazoComRodape.height - 1);
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await capturar(page, `configuracoes-contratos-${largura}`);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
 
-test('2560 na rota inteira: modelos até 1400, prazo 400, campos em grade; bloco centralizado com margens iguais', async ({ page }) => {
+/** Largura útil do conteúdo da `Tela` em volta do bloco (a caixa do pai menos o recuo dele). */
+const larguraDoPai = (page: Page) => page.getByTestId('bloco-dos-contratos').evaluate((el) => {
+  const pai = el.parentElement!;
+  const cs = getComputedStyle(pai);
+  return pai.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+});
+
+/** Preferência "Largura do conteúdo" gravada antes de abrir (a mesma chave da `PreferenciasDoApp`). */
+const comLargura = (page: Page, larguraConteudo: 'AUTOMATICA' | 'LIMITADA') =>
+  page.addInitScript(([id, l]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ larguraConteudo: l })), [TREINADOR.id, larguraConteudo] as const);
+
+test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelos crescem, prazo 400 com a mesma altura, campos em grade', async ({ page }) => {
+  await comLargura(page, 'AUTOMATICA');
   await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
   await expect(page.getByText('Prestação de serviço')).toBeVisible();
   const { bloco, modelos, prazo, campos } = await caixas(page);
-  expect(Math.abs(bloco.width - 1832)).toBeLessThanOrEqual(1);
-  expect(Math.abs(modelos.width - 1400)).toBeLessThanOrEqual(1);
+  // Nenhum teto centralizando o bloco (antes, 1832): ele ocupa o conteúdo inteiro da `Tela`.
+  expect(bloco.width).toBeGreaterThan(1832);
+  expect(Math.abs(bloco.width - await larguraDoPai(page))).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - (bloco.width - 32 - 400))).toBeLessThanOrEqual(1);
   expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
-  expect(Math.abs(campos.width - 1832)).toBeLessThanOrEqual(1);
-  // A sobra vira margem igual dos dois lados do bloco (dentro do conteúdo da `Tela`), nunca um buraco à direita.
-  const margens = await page.getByTestId('bloco-dos-contratos').evaluate((el) => {
-    const pai = el.parentElement!.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    return { esquerda: r.left - pai.left, direita: pai.right - r.right };
-  });
-  expect(margens.esquerda).toBeGreaterThan(0);
-  expect(Math.abs(margens.esquerda - margens.direita)).toBeLessThanOrEqual(1);
-  // Grade auto-fill: com 1832 de bloco, mais de uma célula por linha (os botões da 1ª linha na mesma altura).
+  expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
+  // Grade auto-fill: mais de uma célula por linha (os botões da 1ª linha na mesma altura).
   const copiar = page.getByRole('button', { name: /^Copiar campo / });
   await expect(copiar).toHaveCount(12);
   const primeiro = (await copiar.nth(0).boundingBox())!;
@@ -236,6 +247,19 @@ test('2560 na rota inteira: modelos até 1400, prazo 400, campos em grade; bloco
   expect(Math.abs(primeiro.y - segundo.y)).toBeLessThanOrEqual(1);
   expect(segundo.x - primeiro.x).toBeGreaterThanOrEqual(280);
   await capturar(page, 'contratos-2560');
+});
+
+test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos 1368, prazo 400, mesma altura', async ({ page }) => {
+  await comLargura(page, 'LIMITADA');
+  await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
+  await expect(page.getByText('Prestação de serviço')).toBeVisible();
+  const { bloco, modelos, prazo, campos } = await caixas(page);
+  expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - 1368)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - 1800)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
+  await capturar(page, 'contratos-2560-limitada');
 });
 
 test('390: uma coluna (modelos, prazo, campos) e a grade dos campos em uma coluna', async ({ page }) => {
@@ -271,22 +295,31 @@ const putsDoPrazo = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.metodo =
 
 for (const largura of [390, 1280]) {
   test.describe(`prazo para assinar em ${largura} px`, () => {
-    test('"Travar" nasce com 7 dias, o atalho troca, salvar pelo rodapé; sem "Tudo salvo" solto; desligar manda nulo', async ({ page }) => {
+    test('rádio em cartões: "Travar" nasce com 7 dias na frase, setas trocam, salvar pelo rodapé; sem "Tudo salvo" solto; desligar manda nulo', async ({ page }) => {
       const api = await abrirModelos(page, { largura, modelos: [MODELO], rotas: rotasDoPrazo(null) });
       await expect(opcaoDoPrazo(page, 'Não travar o acesso')).toBeChecked();
+      await expect(page.getByText('O contrato fica como pendência para o aluno, sem travar o acesso.')).toBeVisible();
+      await expect(page.getByLabel('Dias para assinar', { exact: true })).toHaveCount(0);
+      // Os atalhos 3 · 7 · 15 saíram (30/11): o campo nasce com 7 e se digita.
+      await expect(page.getByRole('group', { name: 'Atalhos de dias para assinar' })).toHaveCount(0);
       await expect(page.getByText('Tudo salvo')).toHaveCount(0);
       await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
       // A explicação longa é o ⓘ do título.
       await expect(page.getByRole('button', { name: 'Sobre o prazo para assinar' })).toBeVisible();
+      // Teclado do `radiogroup` (APG): a seta escolhe a outra opção e leva o foco a ela.
+      await opcaoDoPrazo(page, 'Não travar o acesso').focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(opcaoDoPrazo(page, 'Travar depois de um prazo')).toBeChecked();
+      await expect(opcaoDoPrazo(page, 'Travar depois de um prazo')).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(opcaoDoPrazo(page, 'Não travar o acesso')).toBeChecked();
       await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
       const dias = page.getByLabel('Dias para assinar', { exact: true });
       await expect(dias).toHaveValue('7');
+      await expect(page.getByText('dias depois do envio, se o aluno não assinar')).toBeVisible();
       await expect(page.getByText('De 1 a 60 dias. Vale para os contratos gerados daqui em diante.')).toBeVisible();
       await expect(page.getByText('Alterações não salvas')).toBeVisible();
-      // Atalho que preenche o campo (regra 17): botão comum; o campo recebe o valor e o foco.
-      await page.getByRole('group', { name: 'Atalhos de dias para assinar' }).getByRole('button', { name: '15 dias', exact: true }).click();
-      await expect(dias).toHaveValue('15');
-      await expect(dias).toBeFocused();
+      await dias.fill('15');
       await page.getByRole('button', { name: 'Salvar prazo' }).click();
       await expect(page.getByText('Prazo para assinar salvo.')).toBeVisible();
       await expect(page.getByText('Alterações não salvas')).toHaveCount(0);

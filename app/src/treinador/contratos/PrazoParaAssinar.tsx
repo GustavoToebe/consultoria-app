@@ -6,12 +6,11 @@ import { lerPrazoDias, textoDoPrazo } from '../../dominio/travaDoContrato';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
-import { Escolha } from '../../ui/Escolha';
+import { EscolhaEmCartoes } from '../../ui/EscolhaEmCartoes';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { erroDeConexao, errosPorCampo, textoDoErro } from '../../ui/erros';
@@ -22,9 +21,8 @@ const SEM_INTERNET = 'Confira a internet e tente de novo.';
 const TITULO = 'Prazo para assinar';
 const AJUDA = 'Depois desse prazo, quem não assinou fica sem acesso ao app até assinar. Vale para os contratos gerados daqui em diante: os que já foram gerados não mudam.';
 export const ROTULO_DA_ESCOLHA = 'Quando o aluno não assina';
-/** Ao escolher "Travar" sem dias digitados, o campo já nasce com isto (o atalho do meio). */
+/** Ao escolher "Travar" sem dias digitados, o campo já nasce com isto. */
 const PRAZO_SUGERIDO = 7;
-const ATALHOS: readonly number[] = [3, 7, 15];
 
 type ModoDoPrazo = 'livre' | 'prazo';
 interface Rascunho { modo: ModoDoPrazo; dias: string }
@@ -95,9 +93,11 @@ export function usePrazoParaAssinar(ativo: boolean, campo: RefObject<TextInput |
 export type PrazoParaAssinar = ReturnType<typeof usePrazoParaAssinar>;
 
 /**
- * Cartão "Prazo para assinar": segmento "Não travar o acesso · Travar depois de um prazo" e, com "Travar", a frase com o campo
- * de dias e os atalhos 3 · 7 · 15. A explicação longa é o ⓘ do título. Sem `CONTRATO_ALTERAR`, só a leitura e o motivo.
- * O salvar é o `RodapeDeSalvar` da tela (fora daqui).
+ * Cartão "Prazo para assinar" (refeito em 30/11): rádio em cartões (`ui/EscolhaEmCartoes`), "Não travar o acesso" com a
+ * descrição e "Travar depois de um prazo" com a frase "Travar o acesso [7] dias depois do envio, se o aluno não assinar" dentro
+ * do próprio cartão. Os atalhos 3 · 7 · 15 saíram: o campo já nasce com 7 e dois dígitos se digitam direto. A explicação longa
+ * é o ⓘ do título. Sem `CONTRATO_ALTERAR`, só a leitura e o motivo. O salvar é o `RodapeDeSalvar` da tela (fora daqui).
+ * O cartão estica até a altura da linha (os modelos ao lado, a partir de 1280 de área).
  */
 export function CartaoPrazoParaAssinar({ prazo, campo, podeAlterar }: { prazo: PrazoParaAssinar; campo: RefObject<TextInput | null>; podeAlterar: boolean }) {
   const { carga } = prazo;
@@ -117,43 +117,36 @@ export function CartaoPrazoParaAssinar({ prazo, campo, podeAlterar }: { prazo: P
 }
 
 function FormularioDoPrazo({ prazo, campo }: { prazo: PrazoParaAssinar; campo: RefObject<TextInput | null> }) {
-  const { modo, dias } = prazo;
   // Altura da dica, guardada para o erro que toma o lugar dela (abaixo).
   const [alturaDaDica, setAlturaDaDica] = useState(0);
+  const dias = (
+    <>
+      <View style={estilos.frase}>
+        <Texto>Travar o acesso</Texto>
+        <View style={estilos.campoDosDias}>
+          <Campo ref={campo} numerico centralizado rotulo="Dias para assinar" rotuloOculto valor={prazo.dias} maxLength={2} autoComplete="off"
+            aoMudar={prazo.mudarDias} onBlur={prazo.conferirDias} onSubmitEditing={prazo.salvar} erro={prazo.erroDoCampo} erroSemTexto />
+        </View>
+        <Texto style={estilos.resto}>dias depois do envio, se o aluno não assinar</Texto>
+      </View>
+      {/*
+        O erro toma o lugar da dica, logo abaixo do campo, com o espaço dela reservado: o erro de sair do campo (clique no
+        "Salvar prazo") não empurra o rodapé para baixo do ponteiro no meio do clique, que se perdia.
+      */}
+      <View style={{ minHeight: alturaDaDica }}>
+        {prazo.erroDoCampo ? <MensagemDeErro erro={prazo.erroDoCampo} /> : (
+          <Texto variante="suave" onLayout={(e) => setAlturaDaDica(e.nativeEvent.layout.height)}>De 1 a 60 dias. Vale para os contratos gerados daqui em diante.</Texto>
+        )}
+      </View>
+    </>
+  );
   return (
     <View style={estilos.bloco}>
       {prazo.erroGeral ? <Alerta tom="perigo" texto={prazo.erroGeral} /> : null}
-      <Escolha<ModoDoPrazo> rotulo={ROTULO_DA_ESCOLHA} valor={modo} aoMudar={prazo.escolherModo}
-        opcoes={[{ valor: 'livre', rotulo: 'Não travar o acesso' }, { valor: 'prazo', rotulo: 'Travar depois de um prazo' }]} />
-      {modo === 'prazo' ? (
-        <View style={estilos.prazo}>
-          <View style={estilos.frase}>
-            <Texto>Travar o acesso depois de</Texto>
-            <View style={estilos.campoDosDias}>
-              <Campo ref={campo} numerico centralizado rotulo="Dias para assinar" rotuloOculto valor={dias} maxLength={2} autoComplete="off"
-                aoMudar={prazo.mudarDias} onBlur={prazo.conferirDias} onSubmitEditing={prazo.salvar} erro={prazo.erroDoCampo} erroSemTexto />
-            </View>
-            <Texto>dias sem assinar</Texto>
-          </View>
-          {/*
-            O erro toma o lugar da dica, logo abaixo do campo, com o espaço dela reservado: o erro de sair do campo (clique no
-            "Salvar prazo") não empurra o rodapé para baixo do ponteiro no meio do clique, que se perdia.
-          */}
-          <View style={{ minHeight: alturaDaDica }}>
-            {prazo.erroDoCampo ? <MensagemDeErro erro={prazo.erroDoCampo} /> : (
-              <Texto variante="suave" onLayout={(e) => setAlturaDaDica(e.nativeEvent.layout.height)}>De 1 a 60 dias. Vale para os contratos gerados daqui em diante.</Texto>
-            )}
-          </View>
-          {/* Atalho que preenche o campo (regra 17): botão comum, sem estado de escolhido; o valor vive no campo, que recebe o foco. */}
-          <View role="group" accessibilityLabel="Atalhos de dias para assinar" style={estilos.atalhos}>
-            {ATALHOS.map((d) => (
-              <Botao key={d} tipo="secundario" tamanho="pequeno" rotulo={`${d} dias`} aoTocar={() => { prazo.mudarDias(String(d)); setTimeout(() => campo.current?.focus(), 0); }} />
-            ))}
-          </View>
-        </View>
-      ) : (
-        <Texto variante="suave">O contrato fica como pendência para o aluno, sem travar o acesso.</Texto>
-      )}
+      <EscolhaEmCartoes<ModoDoPrazo> rotulo={ROTULO_DA_ESCOLHA} valor={prazo.modo} aoMudar={prazo.escolherModo} opcoes={[
+        { valor: 'livre', titulo: 'Não travar o acesso', descricao: 'O contrato fica como pendência para o aluno, sem travar o acesso.' },
+        { valor: 'prazo', titulo: 'Travar depois de um prazo', conteudo: dias },
+      ]} />
     </View>
   );
 }
@@ -175,7 +168,7 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
     </View>
   );
   return (
-    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, aberta ? estilos.porCima : null]}>
+    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, estilos.esticado, aberta ? estilos.porCima : null]}>
       {children}
     </Cartao>
   );
@@ -183,12 +176,14 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
 
 const estilos = StyleSheet.create({
   semCorte: { overflow: 'visible' },
+  // Lado a lado, a coluna tem a altura dos modelos: o cartão a ocupa (sem buraco embaixo); empilhado, não muda nada.
+  esticado: { flexGrow: 1 },
   porCima: { zIndex: 10 },
   faixa: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingVertical: espaco(0.5) },
   titulo: { flexShrink: 1 },
   bloco: { gap: espaco(2) },
-  prazo: { gap: espaco(1.5) },
   frase: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   campoDosDias: { width: 88 },
-  atalhos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.5) },
+  // Quebra por dentro quando não cabe ao lado do campo (coluna de 400, celular).
+  resto: { flexShrink: 1 },
 });

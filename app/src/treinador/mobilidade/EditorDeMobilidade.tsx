@@ -4,7 +4,6 @@ import { useState } from 'react';
 
 import { salvarPlanoComoReceita } from '../../api/rotas';
 import type { ResultadoValidacao } from '../../api/tipos';
-import { BLOCO_DA_MOBILIDADE } from '../../dominio/colunasDaMobilidade';
 import { aplicarModeloDeMobilidade, type ConteudoMobilidade, normalizarMobilidade } from '../../dominio/mobilidade';
 import { tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { situacaoDoRascunho } from '../../dominio/resumoDoQuestionario';
@@ -15,6 +14,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { LARGURA_EDITOR } from '../../tema/tokens';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
@@ -38,8 +38,7 @@ import { OrientacoesDaMobilidade } from './SobreAMobilidade';
  * Editor do plano de mobilidade do aluno: mesmo ciclo do treino e da dieta (salvar rascunho, validar, publicar
  * versão imutável, PDF do rascunho ou da versão publicada pela `BarraDoPlano`), com as seções e itens do modelo de
  * mobilidade. "Modelos" (como no treino e na dieta) usa um modelo de mobilidade no rascunho, com "Desfazer", ou guarda o
- * rascunho como modelo no Planejamento. Não há "Ver como o aluno" na mobilidade: com a linha a partir de 1440 px a prévia ao vivo
- * fica ao lado da seção (`SecoesDeMobilidade`).
+ * rascunho como modelo no Planejamento. "Ver como o aluno vê" fica no Resumo das seções (`SecoesDeMobilidade`), não na barra.
  */
 export default function EditorDeMobilidade() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,7 +55,7 @@ export default function EditorDeMobilidade() {
   const estado = editor.estado;
   if (!estado) {
     return (
-      <Tela bordas={['top']} largura={BLOCO_DA_MOBILIDADE}>
+      <Tela bordas={['top']} largura={LARGURA_EDITOR}>
         <Cabecalho titulo="Plano de mobilidade" voltar="/treinador/alunos" />
         {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
           acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : <Esqueleto />}
@@ -70,9 +69,10 @@ export default function EditorDeMobilidade() {
 
   return (
     <TelaDoEditor
+      // A receita do treino (30/11): índice | seção | Resumo enchem a área (sem teto nem margem dos lados), com a 3ª coluna
+      // da faixa larga em diante, como o editor de treino do aluno.
       colunas
-      // O bloco (cabeçalho, barra e colunas) para na soma dos máximos de índice | seção | prévia (2428), centralizado.
-      largura={BLOCO_DA_MOBILIDADE}
+      tresDesde="larga"
       cabecalho={<Cabecalho titulo={titulo} descricao="Monte os itens de alongamento e mobilidade, com prescrição e vídeo, em rascunho. O aluno só vê o que você publica e marca o que fez." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />}
       barra={<BarraDoPlano tipo="mobilidade" editor={editor} aoProblemas={setProblemas} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}

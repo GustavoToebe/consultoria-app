@@ -11,7 +11,7 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
  * celular, 2 na normal e na larga, 3 na ultralarga). O aluno vê o mesmo componente numa folha, numa coluna. Menu aberto
  * (o padrão). Capturas só com `E2E_CAPTURAS` (pasta fora do git). Só dados fictícios.
  * Sem vazios (28/11): o cartão "Avisos no celular" (regras de atenção ligadas) entra nas colunas como mais uma peça, na mais
- * baixa (embaixo de Navegador em 2 colunas, de Leitura em 3), e nenhum cartão ocupa a largura toda.
+ * baixa, e nenhum cartão ocupa a largura toda. Desde 30/11 a coluna de cada peça sai da altura medida (`dominio/pesosMedidos`).
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -22,11 +22,11 @@ const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
 /** Colunas esperadas (área ao lado do menu de 240 px): 1040 é normal, 1680 é larga, 3200 é ultralarga. */
 const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1920: 2, 3440: 3 };
 /**
- * A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pelo peso, `dominio/alvenaria.test.ts`). Em 3
- * colunas, com a unidade da carga e a "Prévia do aluno no editor de séries" (28/11), Treino e dados pesa 6: os Avisos vão
- * para baixo dele (e o Navegador para baixo de Leitura).
+ * A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pela altura medida, 30/11): em 1 e 2 colunas,
+ * Navegador; em 3 (tema | leitura | layout+treino+navegador, medido em 30/11), Leitura. A regra em si é conferida à parte:
+ * a peça de cima dos avisos termina antes (ou junto) do fim de todas as outras colunas.
  */
-const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'treino' };
+const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'leitura' };
 const AVISOS = 'Avisos no celular';
 
 /** A rolagem é da `Tela`, não da página: para caber tudo, a janela cresce na altura (a faixa depende só da largura). */
@@ -83,8 +83,13 @@ for (const largura of [390, 1280, 1920, 3440]) for (const tema of ['ESCURO', 'CL
     // largura de uma coluna; nenhuma peça na largura toda.
     const colunas = await colunasEstaveis(page, 'preferencias');
     expect(colunas).toHaveLength(COLUNAS[largura]);
+    const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
     const daVizinha = colunas.find((c) => c.pecas.includes(VIZINHA_DOS_AVISOS[COLUNAS[largura]]))!;
-    expect(daVizinha.pecas.at(-1), colunas.map((c) => c.pecas.join('+')).join(' | ')).toBe('avisos');
+    expect(daVizinha.pecas.at(-1), resumo).toBe('avisos');
+    // A coluna mais baixa: antes dos avisos, a coluna deles terminava antes (ou junto) de todas as outras.
+    const deCima = await caixa(page.getByTestId(`preferencias-${daVizinha.pecas.at(-2)!}`));
+    const fimAntesDosAvisos = deCima.y + deCima.height;
+    for (const outra of colunas.filter((c) => c !== daVizinha)) expect(fimAntesDosAvisos, resumo).toBeLessThanOrEqual(outra.fim + 1);
     const larguraDaColuna = (await caixa(page.getByTestId('preferencias-tema'))).width;
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);

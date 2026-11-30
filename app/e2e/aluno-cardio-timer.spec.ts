@@ -160,6 +160,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('6 × 30 s all-out / 3 min (passiva) · ~25 min', { exact: true })).toBeVisible();
     await expect(page.getByText('Aquecimento 4 min · Desaquecimento 3 min', { exact: true })).toBeVisible();
     await capturar(page, `cardio-sit-escuro-${largura}`);
+    // Relógio parado: com o tempo correndo, o laço de tempo real do relógio falso pode voltar o Date.now depois de um
+    // fastForward e congelar o timer (falha intermitente de 30/11 sob 8 workers; trace: tela parada em "2:00" por 10 s).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 2', exact: true }).click();
     // 4 min de aquecimento + o 1º tiro (30 s) + 1 min da recuperação passiva da volta 1.
     await page.clock.fastForward('05:30');

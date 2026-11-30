@@ -1,6 +1,7 @@
 import { codigoApi, erroDeConexao, errosPorCampo, mensagemApi } from '@plataforma/web';
 
 import type { CorDaTag, TagDeAluno } from '../api/tipos';
+import { hexDaTag, mesmaCor } from './corDaTag';
 import { ehId, lista, type Parametro } from './filtrosComuns';
 
 /**
@@ -13,31 +14,32 @@ export const LIMITE_DE_TAGS = 10;
 export const MAXIMO_DO_NOME_DA_TAG = 30;
 
 /**
- * As 10 cores das tags, na ordem do seletor (a de `CHAVES_DAS_TAGS` e da API, V119). O rótulo é o nome da cor (a cor nunca
- * vai sozinha); a cor do tema vem de `corDaTagNoTema` (`tema/tokens.ts`).
+ * Os 10 atalhos da cor da tag, na ordem do seletor (a cor é livre desde 30/11; estes são os hex canônicos para onde a API
+ * migrou as cores com nome de antes, a bolinha do tema claro). O rótulo é o nome da cor (a cor nunca vai sozinha).
  */
 export const COR_DAS_TAGS: readonly { valor: CorDaTag; rotulo: string }[] = [
-  { valor: 'CINZA', rotulo: 'Cinza' },
-  { valor: 'VERMELHO', rotulo: 'Vermelho' },
-  { valor: 'LARANJA', rotulo: 'Laranja' },
-  { valor: 'AMBAR', rotulo: 'Âmbar' },
-  { valor: 'VERDE', rotulo: 'Verde' },
-  { valor: 'VERDE_AGUA', rotulo: 'Verde-água' },
-  { valor: 'CIANO', rotulo: 'Ciano' },
-  { valor: 'AZUL', rotulo: 'Azul' },
-  { valor: 'ROXO', rotulo: 'Roxo' },
-  { valor: 'ROSA', rotulo: 'Rosa' },
+  { valor: '#6B7280', rotulo: 'Cinza' },
+  { valor: '#D92D20', rotulo: 'Vermelho' },
+  { valor: '#D9570E', rotulo: 'Laranja' },
+  { valor: '#B07200', rotulo: 'Âmbar' },
+  { valor: '#1F8F55', rotulo: 'Verde' },
+  { valor: '#138A7E', rotulo: 'Verde-água' },
+  { valor: '#00799E', rotulo: 'Ciano' },
+  { valor: '#2B6CD0', rotulo: 'Azul' },
+  { valor: '#9B3FC4', rotulo: 'Roxo' },
+  { valor: '#C02E93', rotulo: 'Rosa' },
 ];
 
-/** "Âmbar" (o nome da cor na tela); código desconhecido volta como veio. */
-export const nomeDaCor = (cor: string): string => COR_DAS_TAGS.find((c) => c.valor === cor)?.rotulo ?? cor;
+/** "Âmbar" para um atalho; "Personalizada #12AB34" para outra cor (o hex em maiúsculas). */
+export const nomeDaCor = (cor: string): string =>
+  COR_DAS_TAGS.find((c) => mesmaCor(c.valor, cor))?.rotulo ?? `Personalizada ${hexDaTag(cor)}`;
 
 /**
- * Cor de uma tag nova: a primeira da paleta que nenhuma tag usa. Com as 10 em uso, a menos usada (empate: a primeira na
- * ordem), para a lista continuar variada.
+ * Cor de uma tag nova: o primeiro atalho que nenhuma tag usa. Com os 10 em uso, o menos usado (empate: o primeiro na
+ * ordem), para a lista continuar variada. Cor personalizada não ocupa atalho.
  */
 export function primeiraCorLivre(tags: readonly { cor: string }[]): CorDaTag {
-  const usos = (cor: CorDaTag) => tags.filter((t) => t.cor === cor).length;
+  const usos = (cor: CorDaTag) => tags.filter((t) => mesmaCor(t.cor, cor)).length;
   const livre = COR_DAS_TAGS.find((c) => usos(c.valor) === 0);
   if (livre) return livre.valor;
   return COR_DAS_TAGS.reduce((menor, c) => (usos(c.valor) < usos(menor.valor) ? c : menor)).valor;
@@ -132,7 +134,7 @@ export interface ErroDeTag {
 
 export const MENSAGEM_TAG_NOME_EM_USO = 'Já existe uma tag com esse nome.';
 export const MENSAGEM_TAG_INVALIDA_NOME = `Confira o nome da tag: de 1 a ${MAXIMO_DO_NOME_DA_TAG} caracteres.`;
-export const MENSAGEM_TAG_INVALIDA_COR = 'Escolha uma das cores da lista.';
+export const MENSAGEM_TAG_INVALIDA_COR = 'Confira a cor: use um código como #2B6CD0.';
 export const MENSAGEM_TAG_MUDOU = 'A tag mudou enquanto você editava. Confira e tente de novo.';
 export const MENSAGEM_TAG_NAO_ENCONTRADA = 'Não encontramos a tag ou o aluno. Atualize a tela.';
 export const MENSAGEM_ALUNO_ANONIMIZADO_NAS_TAGS = 'Este aluno foi anonimizado: as tags não podem mais ser alteradas.';

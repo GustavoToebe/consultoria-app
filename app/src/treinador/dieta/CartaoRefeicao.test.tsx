@@ -29,7 +29,7 @@ jest.mock('../../tema/TemaProvider', () => ({
   }),
 }));
 jest.mock('../../ui/Botao', () => ({
-  // O tipo vai no `testID`: o "Adicionar alimento" é a ação de construção da opção (`acao`, 25/11).
+  // O tipo vai no `testID` (o "Novo alimento" não é `Botao`: é a linha tracejada neutra, 30/11).
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   Botao: ({ rotulo, aoTocar, tipo }: { rotulo: string; aoTocar: () => void; tipo?: string }) => require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotulo, onPress: aoTocar, testID: tipo }),
 }));
@@ -151,6 +151,10 @@ const medirAberta = (a: Arvore) => {
   Renderer.act(() => aba.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 160, height: 46 } } }));
 };
 const NOVA_OPCAO = 'Adicionar opção em 15:00 · Lanche fictício';
+/** A linha do alimento (30/11): o botão que abre e fecha, com o nome acessível "<nome>, quantidade …" (ou "falta a quantidade"). */
+const linhaDoAlimento = (a: Arvore, nome: string) => a.root.findAll((n) => typeof n.type === 'string'
+  && new RegExp(`^${nome}, (quantidade|falta a quantidade)`).test(n.props.accessibilityLabel ?? ''));
+const linhaAberta = (a: Arvore, nome: string) => linhaDoAlimento(a, nome)[0].props.accessibilityState?.expanded as boolean;
 
 describe('CartaoRefeicao: observação e modo de preparo', () => {
   it('vazios: a seção nasce fechada abaixo de Nome e Horário, com "Nenhuma" ao lado do título', () => {
@@ -233,17 +237,22 @@ describe('CartaoRefeicao: opções em abas', () => {
     medirAberta(a);
     expect(comRotulo(a, 'Mais ações da opção A')).toHaveLength(0);
     expect(a.root.findAll((n) => n.props['aria-label'] === 'Comparação das opções')).toHaveLength(0);
-    // Nada no cabeçalho "Alimentos (N)": o único `acao` da área é o "Adicionar alimento"; o "Item manual" fica secundário.
-    expect(comRotulo(a, 'Adicionar alimento')[0].props.testID).toBe('acao');
+    // Nada no cabeçalho "Alimentos (N)": o "Novo alimento" é a linha tracejada neutra no fim da lista (30/11), o "Item
+    // manual" fica secundário e a área não tem nenhum botão `acao`.
+    expect(comRotulo(a, 'Novo alimento')).toHaveLength(1);
+    expect(comRotulo(a, 'Novo alimento')[0].props.testID).toBe('novo-alimento');
     expect(comRotulo(a, 'Item manual')[0].props.testID).toBe('secundario');
-    expect(a.root.findAll((n) => n.props.testID === 'acao' && typeof n.type === 'string')).toHaveLength(1);
+    expect(a.root.findAll((n) => n.props.testID === 'acao' && typeof n.type === 'string')).toHaveLength(0);
     expect(a.root.findAll((n) => n.props.children === 'Cada opção substitui a refeição inteira: o aluno escolhe uma.')).toHaveLength(0);
   });
 
   it('com várias, cada aba e cada linha da comparação têm o círculo com a letra, preenchido só na aberta; um "+ Nova opção"', () => {
     const a = montar(tres());
     expect(comRotulo(a, NOVA_OPCAO)).toHaveLength(1);
-    expect(a.root.findAll((n) => n.props.testID === 'acao' && typeof n.type === 'string')).toHaveLength(1);
+    // Um "Novo alimento" só, o da opção aberta (com várias, o nome diz qual), neutro: nenhum `acao` na área.
+    expect(comRotulo(a, 'Novo alimento na opção A')).toHaveLength(1);
+    expect(a.root.findAll((n) => n.props.testID === 'novo-alimento' && typeof n.type === 'string')).toHaveLength(1);
+    expect(a.root.findAll((n) => n.props.testID === 'acao' && typeof n.type === 'string')).toHaveLength(0);
     const marcadores = a.root.findAll((n) => n.props.testID === 'marcador-de-opcao' && typeof n.type === 'string');
     // Três abas e três linhas da comparação.
     expect(marcadores).toHaveLength(6);
@@ -260,7 +269,12 @@ describe('CartaoRefeicao: opções em abas', () => {
     const a = montar(tres());
     expect(abas(a)).toEqual(['Opção A, 100 kcal, conta no total do dia', 'Opção B, 50 kcal', 'Opção C, vazia']);
     expect(abaAberta(a)).toEqual(['Opção A, 100 kcal, conta no total do dia']);
-    expect(comRotulo(a, 'campo Item')).toHaveLength(2);
+    // Os dois alimentos da A viram linhas; só a primeira nasce aberta (como a série 1) e só ela tem o campo do nome.
+    expect(linhaDoAlimento(a, 'Suco fictício')).toHaveLength(1);
+    expect(linhaDoAlimento(a, 'Pão fictício')).toHaveLength(1);
+    expect([linhaAberta(a, 'Suco fictício'), linhaAberta(a, 'Pão fictício')]).toEqual([true, false]);
+    expect(comRotulo(a, 'campo Item')).toHaveLength(1);
+    expect(linhaDoAlimento(a, 'Leite fictício')).toHaveLength(0);
   });
 
   it('tocar na aba (ou na linha da comparação) abre a opção; só ela mostra os alimentos', () => {
@@ -449,9 +463,12 @@ describe('CartaoRefeicao: trocar alimento (C56)', () => {
     const aoTrocarAlimento = jest.fn();
     const a = montar(comItens([biblioteca('i1', 'Pão fictício'), item('i2', 'Suco fictício')]), { aoTrocarAlimento });
     expect(trocar(a, 'Pão fictício')).toHaveLength(1);
-    expect(trocar(a, 'Suco fictício')).toHaveLength(0);
     Renderer.act(() => trocar(a, 'Pão fictício')[0].props.onPress());
     expect(aoTrocarAlimento).toHaveBeenCalledWith('i1');
+    // O botão só existe na linha aberta (30/11): com o suco manual aberto, continua sem "Trocar alimento".
+    tocar(a, /^Suco fictício, quantidade/);
+    expect(linhaAberta(a, 'Suco fictício')).toBe(true);
+    expect(trocar(a, 'Suco fictício')).toHaveLength(0);
   });
 
   it('sem quem trate a troca, o botão não aparece', () => {
@@ -469,20 +486,25 @@ describe('CartaoRefeicao: itens em tabela', () => {
     return a;
   };
   const textos = (a: Arvore) => a.root.findAllByType(Text).map((t) => t.props.children);
-  const temCabecalho = (a: Arvore) => textos(a).includes('Alimento');
+  // O "Alimento" também é o rótulo do formulário da linha aberta (30/11): o cabeçalho se acha pelo `testID`.
+  const cabecalhos = (a: Arvore) => a.root.findAll((n) => n.props.testID === 'cabecalho-dos-alimentos' && typeof n.type === 'string');
+  const temCabecalho = (a: Arvore) => cabecalhos(a).length > 0;
 
   it('larga, mostra o cabeçalho uma vez, escondido do leitor, os valores da biblioteca como texto e o "Trocar alimento"', () => {
     const a = comLargura(montar(umaOpcao, { aoTrocarAlimento: () => undefined }), 1200);
-    expect(textos(a).filter((t) => t === 'Alimento')).toHaveLength(1);
+    expect(cabecalhos(a)).toHaveLength(1);
+    expect(cabecalhos(a)[0].props['aria-hidden']).toBe(true);
+    expect(cabecalhos(a)[0].findAll((f) => f.props.children === 'Alimento').length).toBeGreaterThan(0);
+    // Fora do cabeçalho, "Alimento" só como o rótulo da linha "Alimento" do formulário aberto (um alimento aberto por vez).
+    expect(textos(a).filter((t) => t === 'Alimento')).toHaveLength(2);
     // Quantidade e unidade num campo só (20/11): sem a coluna "Unidade".
     for (const titulo of ['#', 'Quantidade', 'Kcal', 'P (g)', 'C (g)', 'G (g)', 'Fibras (g)']) expect(textos(a)).toContain(titulo);
     expect(textos(a)).not.toContain('Unidade');
-    const cabecalho = a.root.findAll((n) => typeof n.type === 'string' && n.props['aria-hidden'] && n.findAll((f) => f.props.children === 'Alimento').length > 0);
-    expect(cabecalho.length).toBeGreaterThan(0);
-    // O item da biblioteca: número solto na coluna, sem o "g" (está no título), e uma frase só para o leitor.
+    // O item da biblioteca: número solto na coluna, sem o "g" (está no título), e uma frase só para o leitor, no nome do
+    // botão da linha (30/11).
     expect(textos(a)).toContain('1,0');
     expect(textos(a)).not.toContain('1,0 g');
-    expect(textos(a)).toContain('Pão fictício: 50 kcal, proteína 1,0 g, carboidrato 10,0 g, gordura 0,0 g, fibra sem dado');
+    expect(comRotulo(a, 'Pão fictício, quantidade 100 ml, 50 kcal, proteína 1,0 g, carboidrato 10,0 g, gordura 0,0 g, fibra sem dado')).toHaveLength(1);
     expect(textos(a)).toContain('Trocar alimento');
     // O total da opção embaixo das colunas: os números soltos, a frase só para o leitor.
     expect(textos(a)).toContain('100');
@@ -491,8 +513,15 @@ describe('CartaoRefeicao: itens em tabela', () => {
 
   it('larga, os campos mantêm os nomes de hoje (quantidade e os valores do item manual); a unidade fica dentro do campo', () => {
     const a = comLargura(montar(umaOpcao), 1200);
-    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(2);
+    // Só a linha aberta tem campos (30/11): nasce aberta a primeira, o pão da biblioteca, com a quantidade e sem valores.
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(1);
     // A sigla da unidade é a `acao` do campo da quantidade (o `Campo` falso não a desenha; o e2e confere o botão).
+    expect(comRotulo(a, 'suspensa Unidade: ml')).toHaveLength(0);
+    expect(temCampo(a, 'Item')).toBe(false);
+    // Abrir o item manual fecha o pão: a quantidade continua uma só, e aparecem o nome e os valores dele.
+    tocar(a, /^Suco fictício, quantidade/);
+    expect([linhaAberta(a, 'Pão fictício'), linhaAberta(a, 'Suco fictício')]).toEqual([false, true]);
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(1);
     expect(comRotulo(a, 'suspensa Unidade: ml')).toHaveLength(0);
     for (const campo of ['Item', 'Kcal', 'P (g)', 'C (g)', 'G (g)']) expect(temCampo(a, campo)).toBe(true);
   });
@@ -573,6 +602,10 @@ describe('CartaoRefeicao: fibra (V089, 18/11)', () => {
     const textos = a.root.findAllByType(Text).map(textoDoNo);
     expect(textos).toContain('Fibra 2,5 g');
     expect(textos).toContain('Fibra —');
+    // Os campos são só da linha aberta (30/11): aberto o pão da biblioteca, nenhum "Fibras (g)".
+    tocar(a, /^Pão fictício, quantidade/);
+    expect(linhaAberta(a, 'Pão fictício')).toBe(true);
+    expect(comRotulo(a, 'campo Fibras (g)')).toHaveLength(0);
   });
 
   it('total com item sem fibra é parcial, no visível e no leitor', () => {

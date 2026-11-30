@@ -1,14 +1,13 @@
 import { ErroApi } from '@plataforma/web';
 
 import type { TagDeAluno } from '../api/tipos';
-import { CHAVES_DAS_TAGS } from '../tema/tokens';
 import {
   chaveDaTag, COR_DAS_TAGS, erroDoNomeDaTag, idsDasTags, LIMITE_DE_TAGS, lerTagsDoEndereco, nomeDaCor, nomeDaTagParaEnviar,
   podeAdicionarTag, primeiraCorLivre, proximasTags, resumoDasTagsNaLinha, tagPeloNome, tagsParaEndereco, textoDeRenomear,
   traduzirErroDeTag,
 } from './tagsDeAluno';
 
-const tag = (n: number, nome = `Tag ${n}`): TagDeAluno => ({ id: `t0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, nome, cor: 'AZUL' });
+const tag = (n: number, nome = `Tag ${n}`): TagDeAluno => ({ id: `t0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, nome, cor: '#2B6CD0' });
 const varias = (n: number) => Array.from({ length: n }, (_, i) => tag(i + 1));
 
 describe('nome e chave', () => {
@@ -68,22 +67,23 @@ describe('limite e escolha', () => {
 });
 
 describe('cores', () => {
-  it('são as 10 da paleta das tags, na mesma ordem, cada uma com o nome em português', () => {
-    expect(COR_DAS_TAGS.map((c) => c.valor)).toEqual([...CHAVES_DAS_TAGS]);
+  it('os 10 atalhos são os hex canônicos das cores de antes, na ordem do seletor, cada um com o nome', () => {
+    expect(COR_DAS_TAGS.map((c) => c.valor)).toEqual(['#6B7280', '#D92D20', '#D9570E', '#B07200', '#1F8F55', '#138A7E', '#00799E', '#2B6CD0', '#9B3FC4', '#C02E93']);
     expect(COR_DAS_TAGS.map((c) => c.rotulo)).toEqual(['Cinza', 'Vermelho', 'Laranja', 'Âmbar', 'Verde', 'Verde-água', 'Ciano', 'Azul', 'Roxo', 'Rosa']);
-    expect(nomeDaCor('VERDE_AGUA')).toBe('Verde-água');
-    expect(nomeDaCor('INDIGO')).toBe('INDIGO');
+    expect(nomeDaCor('#138A7E')).toBe('Verde-água');
+    expect(nomeDaCor('#138a7e')).toBe('Verde-água');
+    expect(nomeDaCor('#12ab34')).toBe('Personalizada #12AB34');
   });
 
-  it('tag nova: a primeira cor que nenhuma tag usa; com as 10 em uso, a menos usada (empate, a primeira)', () => {
+  it('tag nova: o primeiro atalho que nenhuma tag usa; com os 10 em uso, o menos usado (empate, o primeiro)', () => {
     const com = (...cores: string[]) => cores.map((cor) => ({ cor }));
-    expect(primeiraCorLivre([])).toBe('CINZA');
-    expect(primeiraCorLivre(com('CINZA', 'LARANJA'))).toBe('VERMELHO');
-    // Código antigo ou desconhecido não ocupa cor nenhuma.
-    expect(primeiraCorLivre(com('INDIGO'))).toBe('CINZA');
-    const todas = CHAVES_DAS_TAGS.map((cor) => ({ cor }));
-    expect(primeiraCorLivre(todas)).toBe('CINZA');
-    expect(primeiraCorLivre([...todas, ...com('CINZA', 'VERMELHO')])).toBe('LARANJA');
+    expect(primeiraCorLivre([])).toBe('#6B7280');
+    expect(primeiraCorLivre(com('#6B7280', '#d9570e'))).toBe('#D92D20');
+    // Cor personalizada ou valor fora do formato não ocupa atalho.
+    expect(primeiraCorLivre(com('#123456', 'AZUL'))).toBe('#6B7280');
+    const todas = COR_DAS_TAGS.map((c) => ({ cor: c.valor }));
+    expect(primeiraCorLivre(todas)).toBe('#6B7280');
+    expect(primeiraCorLivre([...todas, ...com('#6B7280', '#D92D20')])).toBe('#D9570E');
   });
 });
 

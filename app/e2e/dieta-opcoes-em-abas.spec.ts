@@ -6,8 +6,9 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
 /**
  * Opções em abas (19/11; 25/11 à noite: a barra aparece também com uma opção, com o "+ Nova opção" tracejado no fim e o
  * ⋯ da aba aberta, que exclui): com duas ou mais opções, também a comparação dos totais; as abas seguem o padrão Tabs da
- * APG (setas, Home/End, a aberta com `aria-selected`) e a opção aberta fica na largura toda. O
- * "Trocar alimento" (secundário compacto) fica embaixo do nome na tabela e com as ações no empilhado. Só dados fictícios.
+ * APG (setas, Home/End, a aberta com `aria-selected`) e a opção aberta fica na largura toda. Os alimentos são linhas
+ * expansíveis (30/11): uma aberta por vez (a primeira nasce aberta), e o "Trocar alimento" (secundário compacto) fica no
+ * formulário da aberta, embaixo da linha. Só dados fictícios.
  * Com `CAPTURAS=<pasta>`, guarda as telas (tema escuro).
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000e1';
@@ -80,6 +81,10 @@ async function abrirRefeicao(page: Page, largura: number, posicao: number, titul
 const abasDoAlmoco = (page: Page) => page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' });
 const aba = (page: Page, rotulo: string) => abasDoAlmoco(page).getByRole('tab', { name: new RegExp(`^Opção ${rotulo},`) });
 
+/** A linha (botão disclosure) do alimento: o nome acessível começa pelo nome dele. */
+const linhaDo = (escopo: Page | ReturnType<Page['locator']>, nome: string) =>
+  escopo.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
+
 /** O primeiro fundo pintado do botão (ele ou o que está dentro dele). */
 const fundoDe = (l: ReturnType<Page['getByRole']>) =>
   l.evaluate((el) => [el, ...el.querySelectorAll('*')].map((e) => getComputedStyle(e).backgroundColor).find((c) => c !== 'rgba(0, 0, 0, 0)'));
@@ -107,11 +112,18 @@ for (const largura of [1280, 390, 1920]) {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     if (largura < 1280) await abrirRefeicao(page, largura, 1, '07:00 · Café da manhã');
     const cafe = page.locator('#refeicao-cafe');
-    // Uma opção: a barra com a A e o "+ Nova opção", sem comparação; um "Trocar alimento" por alimento da biblioteca.
+    // Uma opção: a barra com a A e o "+ Nova opção", sem comparação. Os quatro alimentos são linhas expansíveis; a
+    // primeira nasce aberta e só ela tem o "Trocar alimento" (uma aberta por vez).
     await expect(cafe.getByRole('tablist').getByRole('tab')).toHaveCount(1);
     await expect(cafe.getByRole('group', { name: 'Comparação das opções' })).toHaveCount(0);
     await expect(cafe.getByRole('button', { name: 'Adicionar opção em 07:00 · Café da manhã' })).toBeVisible();
-    await expect(cafe.getByRole('button', { name: /^Trocar alimento: / })).toHaveCount(4);
+    for (const a of [PAO, IOGURTE, BANANA, AVEIA]) await expect(linhaDo(cafe, a.nome)).toHaveAttribute('aria-expanded', a === PAO ? 'true' : 'false');
+    await expect(cafe.getByRole('button', { name: /^Trocar alimento: / })).toHaveCount(1);
+    await expect(cafe.getByRole('button', { name: `Trocar alimento: ${PAO.nome}` })).toBeVisible();
+    await linhaDo(cafe, IOGURTE.nome).click();
+    await expect(linhaDo(cafe, IOGURTE.nome)).toHaveAttribute('aria-expanded', 'true');
+    await expect(linhaDo(cafe, PAO.nome)).toHaveAttribute('aria-expanded', 'false');
+    await expect(cafe.getByRole('button', { name: /^Trocar alimento: / })).toHaveCount(1);
     await expect(cafe.getByRole('button', { name: `Trocar alimento: ${IOGURTE.nome}` })).toBeVisible();
     await capturar(page, 'cafe', `1-opcao-4-alimentos-${largura}-escuro`);
 
@@ -127,14 +139,25 @@ for (const largura of [1280, 390, 1920]) {
     // O painel da aba: rótulo dela no `tabpanel` (Radix liga o painel à aba).
     await expect(almoco.getByRole('tabpanel', { name: /^Opção A,/ })).toBeVisible();
     await expect(almoco.getByRole('group', { name: 'Total da opção A' })).toBeVisible();
-    // 25/11: o "+ Nova opção" é um só, tracejado e sem fundo; o `acao` da área é o "Adicionar alimento" (o fundo do
-    // "Adicionar refeição"). Cada aba começa pelo círculo com a letra, preenchido na cor da aba aberta (a do sublinhado)
-    // só nela; com poll, porque a cor transita.
+    // 25/11: o "+ Nova opção" é um só, tracejado e sem fundo. 30/11: o "Novo alimento" também (a última linha da lista,
+    // como o "+ Nova série" do treino), na largura toda da lista e neutro (o "Adicionar refeição" segue com fundo).
+    // Cada aba começa pelo círculo com a letra, preenchido na cor da aba aberta (a do sublinhado) só nela; com poll,
+    // porque a cor transita.
     const mais = almoco.getByRole('button', { name: 'Adicionar opção em 12:00 · Almoço' });
     await expect(mais).toHaveCount(1);
     expect(await fundoDe(mais)).toBeUndefined();
-    expect(await fundoDe(almoco.getByRole('button', { name: 'Adicionar alimento na opção A' })))
-      .toBe(await fundoDe(page.getByRole('button', { name: 'Adicionar refeição' })));
+    const novo = almoco.getByRole('button', { name: 'Novo alimento na opção A', exact: true });
+    await expect(novo).toHaveCount(1);
+    expect(await fundoDe(novo)).toBeUndefined();
+    expect(await novo.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed');
+    expect(await fundoDe(page.getByRole('button', { name: 'Adicionar refeição' }))).toBeDefined();
+    // Na largura toda: a mesma largura da faixa do alimento (o primeiro ancestral da linha com cantos de 12 px).
+    const larguraDaFaixa = await linhaDo(almoco, ARROZ.nome).evaluate((el) => {
+      let no: HTMLElement | null = el.parentElement;
+      while (no && !(getComputedStyle(no).borderTopLeftRadius === '12px' && getComputedStyle(no).borderTopWidth === '1px')) no = no.parentElement;
+      return no?.getBoundingClientRect().width ?? 0;
+    });
+    expect(Math.abs((await novo.boundingBox())!.width - larguraDaFaixa)).toBeLessThan(2);
     await expect.poll(async () => (await circuloDa(page, 'A')).fundo === (await sublinhadoDa(page, 'A'))).toBe(true);
     expect((await circuloDa(page, 'A')).letra).toBe('A');
     await expect.poll(async () => (await circuloDa(page, 'B')).fundo).toBe('rgba(0, 0, 0, 0)');
@@ -158,16 +181,20 @@ for (const largura of [1280, 390, 1920]) {
     await capturar(page, 'almoco', `3-opcoes-aba-B-${largura}-escuro`);
 
     if (largura >= 1280) {
-      // Tabela (em 1280 com o menu aberto desde 20/11): o "Trocar alimento" embaixo do nome, e cada número do total
-      // embaixo da coluna dele.
+      // Tabela (em 1280 com o menu aberto desde 20/11): cada número do total e da linha recolhida embaixo da coluna dele;
+      // o "Trocar alimento" no formulário da linha aberta (o arroz, a primeira), abaixo dela.
       await aba(page, 'A').click();
-      const titulo = (await almoco.getByRole('tabpanel').getByText('Kcal', { exact: true }).boundingBox())!;
+      const titulo = (await almoco.getByTestId('cabecalho-dos-alimentos').getByText('Kcal', { exact: true }).boundingBox())!;
       const total = (await almoco.getByRole('group', { name: 'Total da opção A' }).getByText('383', { exact: true }).boundingBox())!;
       expect(Math.abs(total.x + total.width - (titulo.x + titulo.width))).toBeLessThan(2);
-      const nome = (await almoco.getByText(ARROZ.nome, { exact: true }).boundingBox())!;
-      const trocar = (await almoco.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).boundingBox())!;
+      const kcalDoFrango = (await linhaDo(almoco, FRANGO.nome).getByText('191', { exact: true }).boundingBox())!;
+      expect(Math.abs(kcalDoFrango.x + kcalDoFrango.width - (titulo.x + titulo.width))).toBeLessThan(2);
+      // Pela linha: em 1920 a prévia do aluno pode abrir ao lado e repetir o nome.
+      const nome = (await linhaDo(almoco, ARROZ.nome).getByText(ARROZ.nome, { exact: true }).boundingBox())!;
+      const editor = almoco.getByRole('region', { name: `Editando ${ARROZ.nome}` });
+      const trocar = (await editor.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).boundingBox())!;
       expect(trocar.y).toBeGreaterThan(nome.y + nome.height - 1);
-      expect(Math.abs(trocar.x - nome.x)).toBeLessThan(2);
+      expect(trocar.x).toBeGreaterThanOrEqual(nome.x - 2);
     }
     // Nada passa da janela.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
@@ -179,6 +206,9 @@ for (const largura of [1280, 390, 1920]) {
 test('Desfazer do alimento removido fica à vista, perto da lista (390)', async ({ page }) => {
   await abrir(page, 390, false);
   await abrirRefeicao(page, 390, 1, '07:00 · Café da manhã');
+  // A aveia (a quarta) está recolhida: o "Excluir alimento" fica no rodapé da linha aberta (o ⋯ também exclui).
+  await expect(page.getByRole('button', { name: `Remover ${AVEIA.nome}` })).toHaveCount(0);
+  await linhaDo(page, AVEIA.nome).click();
   await page.getByRole('button', { name: `Remover ${AVEIA.nome}` }).click();
   await expect(page.getByText(`Alimento “${AVEIA.nome}” removido.`)).toBeInViewport();
 });
@@ -249,5 +279,8 @@ test('a linha da comparação abre a aba; a validação abre a opção com o err
   await page.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
   await expect(aba(page, 'B')).toHaveAccessibleName(/com problema a corrigir$/);
+  // E o alimento com o erro abre sozinho, com o campo da quantidade à vista.
+  await expect(linhaDo(page, BATATA.nome)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('region', { name: `Editando ${BATATA.nome}` }).getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
   await capturar(page, 'almoco', 'erro-na-aba-B-1280-claro');
 });

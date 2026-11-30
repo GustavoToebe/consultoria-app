@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { colunasPorCelula } from '../dominio/colunasPorCelula';
+import { pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
 import type { Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -33,29 +34,14 @@ const VAO = espaco(3);
 const CELULA_MINIMA = 360;
 /** Colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal e na larga, 3 na ultralarga. */
 const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 2, ultralarga: 3 };
-
-/**
- * Peso além das linhas de Tema e cores pela faixa da `Tela`: as grades (temas, variações, cor de ação) têm 2 ou 3 opções
- * por linha na coluna de ~500 px (1280) e 4 na de ~800 (1920), e a seção cai de ~1160 para ~810 px. Com o peso de 1280
- * em toda faixa, em 1920 Treino e dados ficava do lado de Leitura e Layout e as colunas terminavam 181 px desencontradas.
- */
-const EXTRA_DO_TEMA: Record<FaixaDeLargura, number> = { compacta: 12, normal: 12, larga: 8, ultralarga: 8 };
+/** Tempo sem mudar de altura para a medida decidir as colunas (a seção e as grades se medem e se rearranjam por dentro). */
+const ESTAVEL_MS = 150;
 
 const VARIACOES_DE_TOM = CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== 'ESCURO' && c !== 'CLARO');
 
 interface Secao {
   chave: string;
   titulo: string;
-  /**
-   * Altura estimada além das linhas, em linhas de ~80 px (grades, prévias, descrições de duas linhas), para a alvenaria
-   * escolher a coluna antes de medir. Medido em 1280 (28/11, com a "Prévia do aluno no editor de séries"): Tema e cores
-   * ~1160 px, Leitura ~740, Treino e dados ~520, Layout ~240, Navegador ~140, Avisos ~160; fica Tema e cores com Navegador
-   * e Avisos de um lado e o resto do outro. Na faixa larga e na ultralarga a coluna passa de ~500 para ~800 px e as grades
-   * de Tema e cores ganham colunas: ela cai para ~810 px (`EXTRA_DO_TEMA`), e Treino e dados vai para baixo dela (Leitura
-   * ~640, Layout ~220, Treino ~400). Os `cartoes` do treinador (Avisos no celular) caem embaixo de Navegador em 2 colunas e
-   * de Treino e dados em 3 (`dominio/alvenaria.test.ts`).
-   */
-  extra: number;
   linhas: ReactNode[];
 }
 
@@ -63,17 +49,20 @@ interface Secao {
  * Aparência e preferências (25/11): valem só neste aparelho e para a conta da pessoa. Cinco seções (Tema e cores, Leitura,
  * Layout, Treino e dados, Navegador), uma linha por opção (`ui/LinhaDeConfiguracao`); opção que não vale para o perfil ou a
  * plataforma some, e a seção vazia também. `duasColunas` (Ajustes do treinador): as seções em colunas empilhadas
- * (`ui/Alvenaria`), 1, 2 ou 3 pela faixa da `Tela`; sem ela (a folha do aluno), uma coluna. "Restaurar padrão" é a
+ * (`ui/Alvenaria`), 1, 2 ou 3 pela faixa da `Tela`, que crescem até encher a área (sem teto próprio; só a "Largura do
+ * conteúdo" Limitada segura em 1800); sem ela (a folha do aluno), uma coluna. Regra do item 12 (30/11): cada peça, em
+ * ordem, vai para a coluna mais baixa pela altura MEDIDA (`dominio/pesosMedidos`), decidida ao abrir e ao mudar a largura;
+ * cada cartão tem a altura do que mostra (colunas empilhadas não têm linha para esticar). "Restaurar padrão" é a
  * `RestaurarPreferencias`, que cada tela põe no próprio cabeçalho. `comTitulo` mostra o título "Preferências".
  * `cartoes` (Ajustes do treinador, 28/11): cartões de quem usa a tela que entram nas colunas depois das seções, cada um na
- * mais baixa pelo peso (nenhum cartão na largura toda); só entra o que vai aparecer, porque uma peça vazia deixa um vão.
+ * mais baixa (nenhum cartão na largura toda); só entra o que vai aparecer, porque uma peça vazia deixa um vão.
  * `extras` (a folha do aluno): cartões depois das colunas, que podem sumir sozinhos (os do aparelho somem na web).
  * Cada peça leva o testID `preferencias-<chave>` (o e2e mede o fim das colunas, `e2e/alturasDeColunas`).
  */
 export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false }: {
   comTitulo?: boolean;
   extras?: ReactNode;
-  cartoes?: readonly PecaDaAlvenaria[];
+  cartoes?: readonly Omit<PecaDaAlvenaria, 'peso'>[];
   duasColunas?: boolean;
 }) {
   const sessao = useSessao();
@@ -86,10 +75,12 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   // Aluno e treinador escolhem, cada um a sua, só com a chave da plataforma ligada; desligada, o app segue em kg e a escolha nem aparece.
   const escolheUnidade = sessao.unidadeDeCargaHabilitada;
   const idDasVariacoes = useId();
+  const [medidas, setMedidas] = useState<Readonly<Record<string, MedidaDaPeca>>>({});
+  const [pesosFixos, setPesosFixos] = useState<{ assinatura: string; pesos: Record<string, number> } | null>(null);
 
   const secoes: Secao[] = [
     {
-      chave: 'tema', titulo: 'Tema e cores', extra: EXTRA_DO_TEMA[faixa], linhas: [
+      chave: 'tema', titulo: 'Tema e cores', linhas: [
         <LinhaDeConfiguracao key="tema" nome="Tema" forma="grade">
           <View role="radiogroup" aria-label="Tema" style={estilos.tema}>
             {/* Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). */}
@@ -146,7 +137,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       ],
     },
     {
-      chave: 'leitura', titulo: 'Leitura', extra: 5, linhas: [
+      chave: 'leitura', titulo: 'Leitura', linhas: [
         <LinhaDeConfiguracao key="tamanho" nome="Tamanho do texto" descricao="Vale para todos os textos do app." forma="grade">
           <View role="radiogroup" aria-label="Tamanho do texto">
             <GradeDeEscolhas minimo={140}>
@@ -178,7 +169,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       ],
     },
     {
-      chave: 'layout', titulo: 'Layout', extra: 1, linhas: [
+      chave: 'layout', titulo: 'Layout', linhas: [
         <LinhaDeConfiguracao key="largura" nome="Largura do conteúdo" descricao="Automática aproveita a tela larga; Limitada segura em 1800 px.">
           <Escolha descricao="Largura do conteúdo" opcoes={[{ valor: 'AUTOMATICA', rotulo: 'Automática' }, { valor: 'LIMITADA', rotulo: 'Limitada' }]}
             valor={preferencias.larguraConteudo} aoMudar={(larguraConteudo) => mudar({ larguraConteudo })} />
@@ -190,7 +181,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       ],
     },
     {
-      chave: 'treino', titulo: 'Treino e dados', extra: 2, linhas: [
+      chave: 'treino', titulo: 'Treino e dados', linhas: [
         <LinhaDeConfiguracao key="cor-das-series" nome="Cor das séries" descricao="Cada série na cor do seu tipo ou todas na cor de ação; o nome do tipo aparece sempre.">
           <Escolha descricao="Cor das séries" opcoes={[{ valor: 'TIPO', rotulo: 'Cor do tipo' }, { valor: 'ACAO', rotulo: 'Cor de ação' }]}
             valor={preferencias.corDasSeries} aoMudar={(corDasSeries) => mudar({ corDasSeries })} />
@@ -224,7 +215,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       ],
     },
     {
-      chave: 'navegador', titulo: 'Navegador', extra: 1, linhas: [
+      chave: 'navegador', titulo: 'Navegador', linhas: [
         Platform.OS === 'web' ? (
           <LinhaDeConfiguracao key="barras" nome="Barras de rolagem escuras" descricao="No tema escuro. Desligado, as barras ficam claras." forma="interruptor">
             <Switch checked={preferencias.barrasEscuras} onCheckedChange={(barrasEscuras) => mudar({ barrasEscuras })} accessibilityLabel="Barras de rolagem escuras" />
@@ -234,10 +225,30 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
     },
   ];
   const visiveis = secoes.map((s) => ({ ...s, linhas: s.linhas.filter(Boolean) })).filter((s) => s.linhas.length > 0);
-  const pecas = [
-    ...visiveis.map((s) => ({ chave: s.chave, peso: s.linhas.length + s.extra, conteudo: <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
+  const todas = [
+    ...visiveis.map((s) => ({ chave: s.chave, conteudo: <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
     ...cartoes,
-  ].map((p) => ({ ...p, conteudo: <View testID={`preferencias-${p.chave}`}>{p.conteudo}</View> }));
+  ];
+  const chaves = todas.map((p) => p.chave).join(',');
+  const assinaturaFixa = pesosFixos?.assinatura;
+  // A distribuição vale para a largura e as peças com conteúdo; altura nova de peça já posta não a refaz. Só decide com as
+  // medidas paradas por `ESTAVEL_MS`, para não congelar a altura de um quadro intermediário.
+  useEffect(() => {
+    const lidos = pesosMedidos(chaves.split(','), medidas, VAO);
+    if (!lidos || lidos.assinatura === assinaturaFixa) return;
+    const relogio = setTimeout(() => setPesosFixos(lidos), ESTAVEL_MS);
+    return () => clearTimeout(relogio);
+  }, [chaves, medidas, assinaturaFixa]);
+  const medir = (chave: string) => (evento: LayoutChangeEvent) => {
+    const { width, height } = evento.nativeEvent.layout;
+    setMedidas((atual) => (atual[chave]?.largura === width && atual[chave]?.altura === height ? atual : { ...atual, [chave]: { largura: width, altura: height } }));
+  };
+  // Antes da primeira medida a alvenaria está invisível: qualquer peso serve; peça nova sem medida pesa 0.
+  const pecas = todas.map((p) => ({
+    chave: p.chave,
+    peso: pesosFixos ? (pesosFixos.pesos[p.chave] ?? 0) : 1,
+    conteudo: <View testID={`preferencias-${p.chave}`} onLayout={medir(p.chave)}>{p.conteudo}</View>,
+  }));
 
   return (
     <View style={estilos.coluna}>
@@ -247,11 +258,14 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
           <Texto variante="suave">Valem só neste aparelho e para a sua conta.</Texto>
         </View>
       ) : null}
-      <Alvenaria
-        vao={VAO}
-        colunas={(largura) => (duasColunas ? Math.min(TETO_DE_COLUNAS[faixa], pecas.length, colunasPorCelula(largura, CELULA_MINIMA, VAO)) : 1)}
-        pecas={pecas}
-      />
+      {/* Invisível só até a primeira decisão (ao abrir, em colunas); ao mudar a largura, as colunas de antes ficam até a nova. */}
+      <View style={duasColunas && TETO_DE_COLUNAS[faixa] > 1 && !pesosFixos ? estilos.invisivel : undefined}>
+        <Alvenaria
+          vao={VAO}
+          colunas={(largura) => (duasColunas ? Math.min(TETO_DE_COLUNAS[faixa], pecas.length, colunasPorCelula(largura, CELULA_MINIMA, VAO)) : 1)}
+          pecas={pecas}
+        />
+      </View>
       {/* Fora da alvenaria: os do aparelho somem na web, e uma peça vazia deixaria um vão. */}
       {extras}
     </View>
@@ -367,6 +381,7 @@ function AmostraDaAcao({ cor }: { cor: string }) {
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(3) },
+  invisivel: { opacity: 0 },
   cabecaPreferencias: { gap: 2, marginTop: espaco(1) },
   tema: { gap: espaco(2) },
   variacoes: { gap: espaco(1) },

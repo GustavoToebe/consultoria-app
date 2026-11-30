@@ -5,14 +5,14 @@ import { StyleSheet, View } from 'react-native';
 import { urlDaApi } from '../../../api/cliente';
 import type { TipoDeLembrete } from '../../../api/financeiroTipos';
 import { consultoria } from '../../../api/rotas';
-import { LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO, tituloDaPrevia } from '../../../dominio/colunasDosLembretes';
+import { tituloDaPrevia } from '../../../dominio/colunasDosLembretes';
 import { PAPEL_DA_FOLHA } from '../../../dominio/editorDoPdf';
 import { ORIGEM_PUBLICA_DO_APP } from '../../../dominio/loja';
 import { NOME_DO_PRODUTO } from '../../../dominio/produto';
 import { emailDoLembrete, envioLigado, EXEMPLO_DO_EMAIL, remetenteDoEmail, type DiasDosLembretes } from '../../../dominio/telaDosLembretes';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { useTema } from '../../../tema/TemaProvider';
-import { espaco, fontes, marcaParaTexto, RAIO } from '../../../tema/tokens';
+import { espaco, fontes, LARGURA_TEXTO_CORRIDO, marcaParaTexto, RAIO } from '../../../tema/tokens';
 import { Cartao } from '../../../ui/Cartao';
 import { Escolha, type OpcaoEscolha } from '../../../ui/Escolha';
 import { Selo } from '../../../ui/Selo';
@@ -36,16 +36,19 @@ const TINTA_DO_PAPEL = '#111111';
  * como pagar" e o endereço da Conta. Sem botão nem link de pagamento (o servidor nunca põe). Nada é enviado. O nome do
  * remetente vem do `GET /consultoria`, que nem todo perfil lê: sem ele, vale o nome da consultoria da sessão.
  * `escolha` (padrão): Antes · No dia · Depois em escolha única (`ui/Escolha`) e um e-mail. `lado-a-lado` (área ≥ 1880,
- * `dominio/colunasDosLembretes`): os três e-mails lado a lado, cada um com o seu título e, desligado, o selo "Desligado".
+ * `dominio/colunasDosLembretes`): os três e-mails lado a lado, cada um com o seu título e, desligado, o selo "Desligado",
+ * na mesma altura (o papel cresce até a base do mais longo). `crescer`: o cartão estica até a base da coluna (tela larga)
+ * e o corpo dele também (`preencher`), então o e-mail (ou a linha dos três) desce até a base.
+ * Sem teto de largura (30/11): o papel enche a coluna; só os parágrafos param em `LARGURA_TEXTO_CORRIDO`.
  */
-export function PreviaDoEmail({ dias, modo = 'escolha' }: { dias: DiasDosLembretes; modo?: 'escolha' | 'lado-a-lado' }) {
+export function PreviaDoEmail({ dias, modo = 'escolha', crescer = false }: { dias: DiasDosLembretes; modo?: 'escolha' | 'lado-a-lado'; crescer?: boolean }) {
   const { cores } = useTema();
   const { marca } = useSessao();
   const [tipo, setTipo] = useState<TipoDeLembrete>('ANTES');
   const nomeEscolhido = useCarregar('consultoria-remetente', () => consultoria().then((c) => c.emailRemetenteNome ?? null, () => null)).dados ?? null;
   const remetente = remetenteDoEmail(nomeEscolhido, marca?.nome ?? null, NOME_DO_PRODUTO);
   return (
-    <Cartao titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
+    <Cartao style={crescer ? estilos.crescer : null} preencher={crescer} titulo="Prévia do e-mail" descricao="Exemplo com dados fictícios. Nada é enviado daqui.">
       {modo === 'lado-a-lado' ? (
         <View style={estilos.lado}>
           {ENVIOS.map((e) => (
@@ -94,13 +97,13 @@ function EmailDeExemplo({ tipo, remetente, testID }: { tipo: TipoDeLembrete; rem
         {email.paragrafos.map((p) => {
           if (email.link && p.endsWith(email.link)) {
             return (
-              <Texto key={p} cor={TINTA_DO_PAPEL}>
+              <Texto key={p} cor={TINTA_DO_PAPEL} style={estilos.paragrafo}>
                 {p.slice(0, p.length - email.link.length)}
                 <Texto style={[estilos.link, { color: corDaMarca }]}>{email.link}</Texto>
               </Texto>
             );
           }
-          return <Texto key={p} cor={TINTA_DO_PAPEL}>{p}</Texto>;
+          return <Texto key={p} cor={TINTA_DO_PAPEL} style={estilos.paragrafo}>{p}</Texto>;
         })}
       </View>
     </View>
@@ -118,15 +121,18 @@ function LinhaDoCabecalho({ rotulo, valor, forte }: { rotulo: string; valor: str
 }
 
 const estilos = StyleSheet.create({
-  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
-  envio: { flex: 1, minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_PREVIA_LADO_A_LADO, gap: espaco(1.5) },
+  crescer: { flexGrow: 1 },
+  // `stretch`: os três e-mails terminam na mesma base; o papel (`corpo`) cresce até ela.
+  lado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3), flexGrow: 1 },
+  envio: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   tituloDoEnvio: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1), minHeight: 28 },
-  email: { borderRadius: RAIO, overflow: 'hidden' },
+  email: { flexGrow: 1, borderRadius: RAIO, overflow: 'hidden' },
   cabecalho: { padding: espaco(2), gap: espaco(0.75) },
   linha: { flexDirection: 'row', gap: espaco(1), alignItems: 'baseline' },
   rotulo: { width: 64 },
   valor: { flex: 1, minWidth: 0 },
-  corpo: { padding: espaco(2), gap: espaco(1.5) },
+  corpo: { flexGrow: 1, padding: espaco(2), gap: espaco(1.5) },
+  paragrafo: { maxWidth: LARGURA_TEXTO_CORRIDO },
   // O topo do HTML do e-mail: fio de 3 px na cor da marca, logo de 40 px de altura (até 200 de largura) ou o nome em 20.
   topo: { borderBottomWidth: 3, paddingBottom: espaco(1.5), marginBottom: espaco(0.5) },
   logo: { height: 40, width: 200 },

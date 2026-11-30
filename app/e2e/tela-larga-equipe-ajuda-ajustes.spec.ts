@@ -79,7 +79,7 @@ const CONSULTORIA: ConsultoriaResponse = {
   whatsapp: '(45) 99999-8888', emailRemetenteNome: 'Equipe Fictícia', emailResponderPara: 'contato@exemplo.test',
 };
 
-const CORES: TagDaConsultoria['cor'][] = ['CIANO', 'AZUL', 'VERDE', 'ROXO', 'ROSA'];
+const CORES: TagDaConsultoria['cor'][] = ['#00799E', '#2B6CD0', '#1F8F55', '#9B3FC4', '#C02E93'];
 const TAGS: TagDaConsultoria[] = ['Iniciante', 'Avançado', 'Online', 'Presencial', 'Emagrecimento', 'Hipertrofia', 'Corrida', 'Retorno'].map((nome, i) => ({
   id: `t-${i}`, nome, cor: CORES[i % CORES.length], totalAlunos: 3 + i * 4, versao: 1,
 }));

@@ -1,14 +1,18 @@
-import { Check } from 'lucide-react-native';
+import { Check, Pipette } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { CorDaTag } from '../../api/tipos';
+import { aparenciaDoChip, hexDaTag, mesmaCor } from '../../dominio/corDaTag';
+import type { Retangulo } from '../../dominio/selosDaLinhaDeAluno';
 import { COR_DAS_TAGS } from '../../dominio/tagsDeAluno';
 import { useTema } from '../../tema/TemaProvider';
-import { corDaTagNoTema, espaco, textoSobre } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
+import { Texto } from '../../ui/Texto';
+import { SeletorDeCorPersonalizada } from './SeletorDeCorPersonalizada';
 
-/** Alvo de 32 px (pedido de 28/11: dez cores cabem numa linha do painel de 400; WCAG 2.5.8 pede 24) e bolinha de 24. */
+/** Alvo de 32 px (pedido de 28/11: dez cores cabem numa linha do painel; WCAG 2.5.8 pede 24) e bolinha de 24. */
 const ALVO = 32;
 const BOLINHA = 24;
 type Focavel = { focus: () => void };
@@ -19,32 +23,50 @@ const comTitulo = (dica: string) => (el: View | null) => {
   if (Platform.OS === 'web' && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', dica);
 };
 
+/** A bolinha com a cor como o chip a pinta no tema (o que se escolhe é o que aparece), o ✓ e o contorno quando some. */
+function Bolinha({ cor, marcada, superficie }: { cor: string; marcada: boolean; superficie: string }) {
+  const { fundo, texto, borda } = aparenciaDoChip(cor, superficie);
+  return (
+    <View aria-hidden style={[estilos.bolinha, { backgroundColor: fundo, borderColor: borda ?? fundo }]}>
+      {marcada ? <Check size={14} color={texto} strokeWidth={3} /> : null}
+    </View>
+  );
+}
+
 /**
- * As 10 cores da tag (`PALETA_DAS_TAGS`) em bolinhas de 24 px com alvo de 32, para criar e para trocar no painel. Escolha
- * única (regra 17, 28/11): grupo de rádio (`radiogroup` com o nome do grupo, cada bolinha `radio` com `aria-checked` e o
- * nome da cor, "Cor: Verde-água", e o nome no `title`); a escolhida tem o anel na cor do texto e o ✓ em preto ou branco
- * sobre a bolinha (≥ 3:1 em `tokens.test.ts`). Teclado do rádio da APG: um só ponto no Tab (a escolhida), setas, Home e
- * End movem o foco E escolhem, Espaço escolhe a focada. No painel da tag cada escolha grava na hora (uma por seta); com
- * `ocupado` (uma gravação em curso) a seta é ignorada e o foco fica onde está, sem `disabled`, que tiraria o foco da bolinha.
+ * A cor da tag: os 10 atalhos (`COR_DAS_TAGS`) em bolinhas de 24 px com alvo de 32 e o botão "Personalizada" (conta-gotas)
+ * que abre o seletor livre (`SeletorDeCorPersonalizada`). Atalhos = grupo de rádio (regra 17, 28/11: `radiogroup` com o
+ * nome do grupo, cada bolinha `radio` com `aria-checked` e o nome, "Cor: Verde-água", e o nome no `title`); a escolhida
+ * tem o anel na cor do texto e o ✓. Teclado do rádio da APG: um só ponto no Tab (a escolhida; com cor personalizada, a
+ * primeira), setas, Home e End movem o foco E escolhem, Espaço escolhe a focada. No painel da tag cada atalho grava na
+ * hora; com `ocupado` (uma gravação em curso) nada responde e o foco fica onde está. Com cor personalizada nenhum rádio
+ * fica marcado e o "Personalizada" mostra a cor, o anel e o ✓. O seletor livre só grava em "Usar esta cor" (uma vez);
+ * enquanto ele está aberto, `aoPrever` recebe a cor em edição (a prévia "Como aparece") e `null` ao fechar.
  */
-export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }: {
+export function CoresDaTag({ rotulo, valor, nomeDaTag, aoEscolher, aoPrever, desabilitado, ocupado }: {
   /** Nome do grupo, com o nome da tag na linha ("Cor da tag Online"): sem ele, N grupos iguais na leitura. */
-  rotulo: string; valor: CorDaTag; aoEscolher: (cor: CorDaTag) => void; desabilitado?: boolean;
+  rotulo: string; valor: CorDaTag; nomeDaTag: string; aoEscolher: (cor: CorDaTag) => void;
+  aoPrever?: (cor: CorDaTag | null) => void; desabilitado?: boolean;
   /** Gravando outra coisa: as bolinhas não respondem (apagadas), mas continuam focáveis. */
   ocupado?: boolean;
 }) {
-  const { cores, variante } = useTema();
+  const { cores } = useTema();
   const refs = useRef<(Focavel | null)[]>([]);
-  const atual = Math.max(0, COR_DAS_TAGS.findIndex((c) => c.valor === valor));
+  const botao = useRef<View>(null);
+  const indice = COR_DAS_TAGS.findIndex((c) => mesmaCor(c.valor, valor));
+  const personalizada = indice < 0;
   // Quem fica no Tab: a escolhida, até as setas levarem o foco a outra (que fica no Tab até sair do grupo).
   const [noTab, setNoTab] = useState<number | null>(null);
-  const indiceDoTab = noTab ?? atual;
+  const indiceDoTab = noTab ?? Math.max(0, indice);
   const parado = !!desabilitado || !!ocupado;
+  const [aberto, setAberto] = useState<Retangulo | null>(null);
+  // Já fechou: uma prévia que chegue depois (o blur do campo HEX no Esc) não volta a pintar o "Como aparece".
+  const seletorAberto = useRef(false);
 
   const escolher = (i: number) => {
     setNoTab(i);
     const cor = COR_DAS_TAGS[i];
-    if (cor && cor.valor !== valor) aoEscolher(cor.valor);
+    if (cor && !mesmaCor(cor.valor, valor)) aoEscolher(cor.valor);
   };
   const aoTeclar = (e: { key: string; repeat?: boolean; preventDefault: () => void }) => {
     const n = COR_DAS_TAGS.length;
@@ -64,45 +86,88 @@ export function CoresDaTag({ rotulo, valor, aoEscolher, desabilitado, ocupado }:
     escolher(destino);
   };
 
+  const abrir = () => {
+    if (parado) return;
+    botao.current?.measureInWindow((x, y, w, h) => { seletorAberto.current = true; setAberto({ x, y, w, h }); });
+  };
+  const fechar = () => {
+    seletorAberto.current = false;
+    setAberto(null);
+    aoPrever?.(null);
+    // O Modal sai do DOM e o foco cairia no corpo da página: volta ao "Personalizada".
+    if (Platform.OS === 'web') setTimeout(() => (botao.current as unknown as HTMLElement | null)?.focus?.(), 0);
+  };
+  const rotuloDoBotao = personalizada ? `Cor personalizada: ${hexDaTag(valor)}, escolhida` : 'Cor personalizada';
+
   return (
-    <View role="radiogroup" aria-label={rotulo} accessibilityLabel={rotulo} aria-disabled={parado} style={estilos.grupo}
-      // O foco saiu do grupo: na volta, o Tab cai de novo na escolhida.
-      {...(Platform.OS === 'web' ? { onKeyDown: aoTeclar, onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => { if (!dentro(e.currentTarget, e.relatedTarget)) setNoTab(null); } } : null)}>
-      {COR_DAS_TAGS.map((c, i) => {
-        const marcada = c.valor === valor;
-        const { bolinha } = corDaTagNoTema(c.valor, variante);
-        return (
-          <Pressable
-            key={c.valor}
-            ref={(no) => { refs.current[i] = no as Focavel | null; comTitulo(c.rotulo)(no); }}
-            role="radio"
-            accessibilityRole="radio"
-            accessibilityLabel={`Cor: ${c.rotulo}`}
-            aria-checked={marcada}
-            accessibilityState={{ checked: marcada, disabled: parado }}
-            aria-disabled={parado}
-            // Só o `desabilitado` de verdade tira o toque; o `ocupado` ignora no `onPress` para o foco não cair.
-            disabled={desabilitado}
-            tabIndex={i === indiceDoTab ? 0 : -1}
-            onPress={() => { if (!parado) escolher(i); }}
-            style={(estado) => [estilos.alvo, {
-              borderColor: marcada ? cores.texto : 'transparent',
-              backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
-              opacity: parado ? 0.5 : 1,
-            }]}>
-            <View aria-hidden style={[estilos.bolinha, { backgroundColor: bolinha }]}>
-              {marcada ? <Check size={14} color={textoSobre(bolinha)} strokeWidth={3} /> : null}
-            </View>
-          </Pressable>
-        );
-      })}
+    <View style={estilos.linha}>
+      <View role="radiogroup" aria-label={rotulo} accessibilityLabel={rotulo} aria-disabled={parado} style={estilos.grupo}
+        // O foco saiu do grupo: na volta, o Tab cai de novo na escolhida.
+        {...(Platform.OS === 'web' ? { onKeyDown: aoTeclar, onBlur: (e: { currentTarget: unknown; relatedTarget?: unknown }) => { if (!dentro(e.currentTarget, e.relatedTarget)) setNoTab(null); } } : null)}>
+        {COR_DAS_TAGS.map((c, i) => {
+          const marcada = i === indice;
+          return (
+            <Pressable
+              key={c.valor}
+              ref={(no) => { refs.current[i] = no as Focavel | null; comTitulo(c.rotulo)(no); }}
+              role="radio"
+              accessibilityRole="radio"
+              accessibilityLabel={`Cor: ${c.rotulo}`}
+              aria-checked={marcada}
+              accessibilityState={{ checked: marcada, disabled: parado }}
+              aria-disabled={parado}
+              // Só o `desabilitado` de verdade tira o toque; o `ocupado` ignora no `onPress` para o foco não cair.
+              disabled={desabilitado}
+              tabIndex={i === indiceDoTab ? 0 : -1}
+              onPress={() => { if (!parado) escolher(i); }}
+              style={(estado) => [estilos.alvo, {
+                borderColor: marcada ? cores.texto : 'transparent',
+                backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
+                opacity: parado ? 0.5 : 1,
+              }]}>
+              <Bolinha cor={c.valor} marcada={marcada} superficie={cores.superficie} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable
+        ref={(no) => { botao.current = no; comTitulo('Escolher qualquer cor')(no); }}
+        accessibilityRole="button"
+        accessibilityLabel={rotuloDoBotao}
+        aria-haspopup="dialog"
+        aria-expanded={!!aberto}
+        accessibilityState={{ expanded: !!aberto, disabled: parado }}
+        aria-disabled={parado}
+        disabled={desabilitado}
+        onPress={abrir}
+        style={(estado) => [estilos.personalizada, {
+          borderColor: personalizada ? cores.texto : cores.bordaCampo,
+          borderWidth: personalizada ? 2 : 1,
+          backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
+          opacity: parado ? 0.5 : 1,
+        }]}>
+        {personalizada ? <Bolinha cor={valor} marcada superficie={cores.superficie} /> : (
+          <View aria-hidden style={estilos.icone}><Pipette size={16} color={cores.texto} strokeWidth={2} /></View>
+        )}
+        <Texto style={[estilos.textoDoBotao, { color: cores.texto }]}>Personalizada</Texto>
+      </Pressable>
+      {aberto ? (
+        <SeletorDeCorPersonalizada ancora={aberto} cor={valor} nomeDaTag={nomeDaTag}
+          aoMudar={(c) => { if (seletorAberto.current) aoPrever?.(c); }} aoCancelar={fechar}
+          aoAplicar={(c) => { fechar(); if (!mesmaCor(c, valor)) aoEscolher(c); }} />
+      ) : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  // 4 px entre os alvos: dez cabem em 356 px (o painel de 400 menos o recuo); mais estreito, quebra a linha.
+  // Os dez atalhos numa linha (4 px entre os alvos: 356 px); o "Personalizada" ao lado quando cabe, senão na linha de baixo.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(1) },
   grupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.5) },
   alvo: { width: ALVO, height: ALVO, borderRadius: ALVO / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  bolinha: { width: BOLINHA, height: BOLINHA, borderRadius: BOLINHA / 2, alignItems: 'center', justifyContent: 'center' },
+  bolinha: { width: BOLINHA, height: BOLINHA, borderRadius: BOLINHA / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  // Pílula de 32 px (como os alvos), com o conta-gotas ou a cor escolhida antes do texto.
+  personalizada: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), height: ALVO, borderRadius: ALVO / 2, paddingLeft: 3, paddingRight: espaco(1.5) },
+  icone: { width: BOLINHA, height: BOLINHA, alignItems: 'center', justifyContent: 'center' },
+  textoDoBotao: { fontFamily: fontes.medio, fontSize: 13, lineHeight: 18 },
 });

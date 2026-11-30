@@ -180,9 +180,9 @@ for (const [largura, inspetor] of [[390, false], [1280, true]] as const) {
 /**
  * Opções como abas (25/11 à noite): a barra aparece também com uma opção só ("Opção A" e "+ Nova opção" tracejado, logo
  * depois da última aba, acima da tabela e à esquerda); o "+ Nova opção" cria a próxima letra, vazia ("vazia" na aba);
- * trocar de aba troca a tabela e o "Total da opção X"; o ⋯ da aba aberta exclui com Desfazer. "Adicionar alimento" é o
- * único `acao` da área (o fundo do "Adicionar refeição"); "Item manual" não. Com `CAPTURAS_OPCOES`, guarda o editor com a
- * A aberta e a B vazia em 1920.
+ * trocar de aba troca a tabela e o "Total da opção X"; o ⋯ da aba aberta exclui com Desfazer. O "Novo alimento" (30/11)
+ * é a linha tracejada no fim da lista, neutra como o "+ Nova série" do treino; "Item manual" é secundário: nenhum dos dois
+ * tem o fundo de ação do "Adicionar refeição". Com `CAPTURAS_OPCOES`, guarda o editor com a A aberta e a B vazia em 1920.
  */
 const UMA_OPCAO: PlanoDetalhe<ConteudoDieta> = {
   ...DETALHE,
@@ -231,11 +231,17 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     expect(caixaNova.height).toBeGreaterThanOrEqual(44);
     // O "+ Opção" saiu do cabeçalho "Alimentos": nada de botão na linha dele.
     await expect(cartao.getByRole('button', { name: 'Opção', exact: true })).toHaveCount(0);
-    // Um só `acao` na área: o "Adicionar alimento" (o fundo do "Adicionar refeição"); o "Item manual" fica secundário.
-    const adicionar = cartao.getByRole('button', { name: 'Adicionar alimento', exact: true });
+    // 30/11: o "Novo alimento" é a linha tracejada no fim da lista, sem fundo; o "Item manual" fica secundário. Nenhum
+    // dos dois tem a cor de ação do "Adicionar refeição".
+    const novoAlimento = cartao.getByRole('button', { name: 'Novo alimento', exact: true });
     const corDeAcao = await fundoDe(page.getByRole('button', { name: 'Adicionar refeição' }));
-    expect(await fundoDe(adicionar)).toBe(corDeAcao);
+    expect(corDeAcao).toBeDefined();
+    expect(await fundoDe(novoAlimento)).toBeUndefined();
+    expect(await novoAlimento.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed');
     expect(await fundoDe(cartao.getByRole('button', { name: 'Item manual', exact: true }))).not.toBe(corDeAcao);
+    // A linha tracejada fica depois do último alimento.
+    const [linhaDoArroz, caixaDoNovo] = [(await cartao.getByRole('button', { name: /^Arroz fictício, quantidade/ }).boundingBox())!, (await novoAlimento.boundingBox())!];
+    expect(caixaDoNovo.y).toBeGreaterThan(linhaDoArroz.y + linhaDoArroz.height);
     // A aba tracejada é discreta: sem fundo, contorno tracejado e o texto na cor de ação.
     const tracejado = await nova.evaluate((el) => {
       const d = [...el.querySelectorAll('*')].find((e) => getComputedStyle(e).borderStyle === 'dashed');
@@ -382,11 +388,11 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
 }
 
 /**
- * 30/10: "Água por dia" fica no cartão "Total do dia", à vista. Antes morava na "Configuração do plano", que já abre
- * fechada quando a dieta tem refeições, e o treinador não a achava.
+ * 30/11: "Água por dia" voltou à "Configuração do plano" (é configuração, não total), que nasce recolhida; o resumo da
+ * linha fechada mostra a água ("Água —"), para o treinador achá-la sem abrir. Aberta, o campo salva no rascunho.
  */
 for (const largura of [390, 1280]) {
-  test(`treinador: água por dia à vista no Total do dia e salva no rascunho (${largura}px)`, async ({ page }) => {
+  test(`treinador: água por dia no resumo da Configuração do plano, no campo dela e salva no rascunho (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'] })),
@@ -401,11 +407,15 @@ for (const largura of [390, 1280]) {
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
     const total = page.getByRole('heading', { name: 'Total do dia' });
     await expect(total).toBeVisible();
-    // A configuração do plano está fechada, e mesmo assim o campo da água aparece.
+    // A configuração do plano está fechada: sem campos, com a água no resumo.
     await expect(page.getByLabel('Objetivo (opcional)')).toHaveCount(0);
     const agua = page.getByLabel('Água por dia, em litros (opcional)');
+    await expect(agua).toHaveCount(0);
+    await expect(page.getByText('Mesma dieta todos os dias · Água —', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
     await expect(agua).toBeVisible();
     await agua.fill('2,5');
+    await expect(page.getByText('Mesma dieta todos os dias · Água 2,5 L', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho')).length).toBe(1);
     const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho'));

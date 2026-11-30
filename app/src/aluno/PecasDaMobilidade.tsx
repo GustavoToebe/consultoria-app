@@ -14,8 +14,8 @@ type Secao = ConteudoMobilidadeApi['secoes'][number];
 type Item = Secao['itens'][number];
 
 /**
- * Uma seção da mobilidade como o aluno vê: o título, e cada item com nome, prescrição ("—" sem ela) e "Ver vídeo" quando o
- * link é do YouTube. Usada pela tela do aluno (`ConteudoDaMobilidade`, com o ✓ em `marcar`) e pela prévia ao vivo do editor
+ * Uma seção da mobilidade como o aluno vê: o título, e cada item com nome, prescrição ("—" sem ela), a observação do
+ * treinador logo abaixo, em texto secundário (só quando há), e "Ver vídeo" quando o link é do YouTube. Usada pela tela do aluno (`ConteudoDaMobilidade`, com o ✓ em `marcar`) e pela prévia ao vivo do editor
  * do treinador (`treinador/mobilidade/PreviaDaMobilidade`, sem `marcar`), para as duas nunca divergirem.
  */
 export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, marcar }: {
@@ -33,6 +33,7 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, marcar }: {
             <View style={estilos.item}>
               <Texto numerico style={estilos.nome}>{i.nome}</Texto>
               <Texto numerico variante="suave">{i.prescricao}</Texto>
+              {i.observacao ? <Texto variante="pequeno" style={estilos.corrido}>{i.observacao}</Texto> : null}
               {i.video ? <Botao rotulo="Ver vídeo" tipo="secundario" Icone={PlayCircle} aoTocar={() => aoVerVideo(i.video!)} /> : null}
             </View>
             {marcar?.(item)}

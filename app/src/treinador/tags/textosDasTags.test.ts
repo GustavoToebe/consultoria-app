@@ -1,7 +1,7 @@
 import type { TagDaConsultoria, TagDeAluno } from '../../api/tipos';
 import { opcoesDoCampo, opcoesDoFiltroDeTags, rotuloDasTagsNaLinha, textoDeVerTodos } from './textosDasTags';
 
-const tag = (id: string, nome: string): TagDeAluno => ({ id, nome, cor: 'AZUL' });
+const tag = (id: string, nome: string): TagDeAluno => ({ id, nome, cor: '#2B6CD0' });
 const ONLINE = tag('t1', 'Online');
 const RETORNO = tag('t2', 'Retorno');
 const PRESENCIAL = tag('t3', 'Presencial');

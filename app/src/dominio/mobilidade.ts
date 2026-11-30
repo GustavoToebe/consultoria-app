@@ -3,18 +3,22 @@ import { moverPara } from './reordenar';
 import { novoUid } from './uid';
 import { videoValido } from './video';
 
-/** Modelo de mobilidade e alongamento: seções com itens (nome, prescrição em texto e link do vídeo). */
-export interface ItemMobilidade { uid: string; nome: string; prescricao: string; videoUrl: string }
+/** Modelo de mobilidade e alongamento: seções com itens (nome, prescrição em texto, link do vídeo e observação opcional). */
+export interface ItemMobilidade { uid: string; nome: string; prescricao: string; videoUrl: string; observacao: string }
 export interface SecaoMobilidade { uid: string; titulo: string; itens: ItemMobilidade[] }
 export interface ConteudoMobilidade { orientacoes: string; secoes: SecaoMobilidade[] }
 
-export const novoItemMobilidade = (): ItemMobilidade => ({ uid: novoUid(), nome: '', prescricao: '', videoUrl: '' });
+export const novoItemMobilidade = (): ItemMobilidade => ({ uid: novoUid(), nome: '', prescricao: '', videoUrl: '', observacao: '' });
+
+/** Limite da observação do item (o `@Size(max = 300)` de `ConteudoMobilidade.Item.observacao` na API, contado depois do strip). */
+export const OBSERVACAO_DO_ITEM_MAXIMO = 300;
+export const observacaoDoItemValida = (texto: string): boolean => texto.trim().length <= OBSERVACAO_DO_ITEM_MAXIMO;
 export const novaSecaoMobilidade = (titulo = ''): SecaoMobilidade => ({ uid: novoUid(), titulo, itens: [novoItemMobilidade()] });
 
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 interface SecaoApi { uid?: unknown; titulo?: unknown; itens?: unknown }
-interface ItemApi { uid?: unknown; nome?: unknown; prescricao?: unknown; videoUrl?: unknown }
+interface ItemApi { uid?: unknown; nome?: unknown; prescricao?: unknown; videoUrl?: unknown; observacao?: unknown }
 
 /** Conteúdo vindo da API (campos nulos) para o formato do editor. */
 export function normalizarMobilidade(conteudo: unknown): ConteudoMobilidade {
@@ -31,6 +35,7 @@ export function normalizarMobilidade(conteudo: unknown): ConteudoMobilidade {
             nome: texto(i.nome),
             prescricao: texto(i.prescricao),
             videoUrl: texto(i.videoUrl),
+            observacao: texto(i.observacao),
           })),
         }))
       : [novaSecaoMobilidade()],
@@ -54,19 +59,19 @@ export function mobilidadeParaApi(c: ConteudoMobilidade) {
     secoes: c.secoes.map((s) => ({
       uid: s.uid,
       titulo: ou(s.titulo),
-      itens: s.itens.map((i) => ({ uid: i.uid, nome: i.nome.trim(), prescricao: ou(i.prescricao), videoUrl: ou(i.videoUrl) })),
+      itens: s.itens.map((i) => ({ uid: i.uid, nome: i.nome.trim(), prescricao: ou(i.prescricao), videoUrl: ou(i.videoUrl), observacao: ou(i.observacao) })),
     })),
   };
 }
 
-/** Pode salvar: toda seção tem item, todo item tem nome e o link (se houver) é do YouTube. */
+/** Pode salvar: toda seção tem item, todo item tem nome, o link (se houver) é do YouTube e a observação cabe no limite. */
 export function mobilidadeValida(c: ConteudoMobilidade): boolean {
   return c.secoes.length > 0 && c.secoes.every(secaoValida);
 }
 
 /** A parte de `mobilidadeValida` de uma seção (o selo "Corrigir" da lista de seções em duas colunas). */
 export function secaoValida(s: SecaoMobilidade): boolean {
-  return s.itens.length > 0 && s.itens.every((i) => !!i.nome.trim() && (!i.videoUrl.trim() || videoValido(i.videoUrl)));
+  return s.itens.length > 0 && s.itens.every((i) => !!i.nome.trim() && (!i.videoUrl.trim() || videoValido(i.videoUrl)) && observacaoDoItemValida(i.observacao));
 }
 
 /** "3 itens: Gato-vaca, Lunge…" na lista de seções; sem item, "Nenhum item". */
@@ -84,8 +89,6 @@ export type EstadoDoVideo = 'vazio' | 'valido' | 'invalido';
 export const estadoDoVideo = (url: string): EstadoDoVideo => (!url.trim() ? 'vazio' : videoValido(url) ? 'valido' : 'invalido');
 export const TEXTO_DO_VIDEO_ADICIONADO = 'Vídeo adicionado';
 export const AVISO_DO_LINK_INVALIDO = 'Link do YouTube inválido';
-/** Na tabela (coluna Vídeo de ~145 px em 1280 com o menu aberto) o texto longo cortaria; o rótulo oculto já diz YouTube. */
-export const AVISO_CURTO_DO_LINK_INVALIDO = 'Link inválido';
 
 /** Excluir seção pede confirmação só quando leva itens junto (a vazia sai direto, com Desfazer). */
 export const excluirSecaoPedeConfirmacao = (s: SecaoMobilidade): boolean => s.itens.length > 0;
@@ -128,7 +131,10 @@ export function temAbaMobilidade(vigente: VersaoMobilidade | null, escolhida: { 
   return !!vigente || !!escolhida?.mobilidade;
 }
 
-/** Item como a tela mostra: prescrição ausente é "—" e o vídeo só existe se o link for do YouTube. */
-export function itemParaTela(i: ConteudoMobilidadeApi['secoes'][number]['itens'][number]): { nome: string; prescricao: string; video: string | null } {
-  return { nome: i.nome, prescricao: i.prescricao?.trim() || '—', video: videoValido(i.videoUrl) ? i.videoUrl!.trim() : null };
+/**
+ * Item como a tela mostra: prescrição ausente é "—", a observação só existe com texto (sem ela, nada: versão publicada antes do
+ * campo não o traz) e o vídeo só existe se o link for do YouTube.
+ */
+export function itemParaTela(i: ConteudoMobilidadeApi['secoes'][number]['itens'][number]): { nome: string; prescricao: string; observacao: string | null; video: string | null } {
+  return { nome: i.nome, prescricao: i.prescricao?.trim() || '—', observacao: i.observacao?.trim() || null, video: videoValido(i.videoUrl) ? i.videoUrl!.trim() : null };
 }

@@ -1,6 +1,6 @@
 import { estadoDasFormas } from './formasDeRecebimento';
 import {
-  arranjoDoRecebimento, avisoDoCelular, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
+  arranjoDoRecebimento, avisoDoCelular, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
   previaNaPlataforma, salvarEmSequencia, textoDoResultado, type SecaoDoSalvar,
 } from './recebimento';
 
@@ -36,6 +36,24 @@ describe('arranjoDoRecebimento', () => {
 
   it('antes da medida (largura 0, compacta): uma coluna, recolhida, nada lado a lado', () => {
     expect(arranjoDoRecebimento('compacta', 0)).toEqual({ tresColunas: false, integracoesRecolhem: true, integracoesLadoALado: false });
+  });
+});
+
+describe('descricaoDasIntegracoes', () => {
+  it('cita só as integrações que aparecem e só fala do Overtraining Pay com ele na instalação', () => {
+    const d = (infinitePay: boolean, kiwify: boolean, overtrainingPay: boolean) => descricaoDasIntegracoes({ infinitePay, kiwify, overtrainingPay });
+    expect(d(true, true, true)).toBe('InfinitePay e Kiwify para quem recebe fora do Overtraining Pay.');
+    expect(d(true, false, true)).toBe('InfinitePay para quem recebe fora do Overtraining Pay.');
+    expect(d(false, true, true)).toBe('Kiwify para quem recebe fora do Overtraining Pay.');
+    expect(d(true, true, false)).toBe('Receba pela sua conta na InfinitePay e na Kiwify.');
+    expect(d(true, false, false)).toBe('Receba pela sua conta na InfinitePay.');
+    expect(d(false, true, false)).toBe('Receba pela sua conta na Kiwify.');
+    expect(d(false, false, true)).toBeNull();
+    expect(d(false, false, false)).toBeNull();
+  });
+
+  it('com a Kiwify desligada, a frase não cita a Kiwify', () => {
+    for (const ot of [true, false]) expect(descricaoDasIntegracoes({ infinitePay: true, kiwify: false, overtrainingPay: ot })).not.toMatch(/Kiwify/);
   });
 });
 

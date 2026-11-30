@@ -480,17 +480,22 @@ for (const item of ['meus-dados', 'seguranca', 'marca', 'ajustes'] as const) {
   });
 }
 
-// Tags dos alunos (28/11, regra geral do Gustavo): lista até 1000 + vão 24 + painel até 520 = bloco de 1544 px (abaixo do teto
-// de 1800 da Limitada). Passou disso, as colunas já estão no máximo e a sobra vira margem igual dos dois lados, nas duas
-// preferências.
+// Tags dos alunos (lote 30/11): a mesma régua dos outros itens (`LARGURA_MAXIMA`). Automática: o bloco preenche a área à
+// direita da coluna (só o respiro de 48 px); Limitada: para em 1800, centrado na área.
 for (const larguraConteudo of ['AUTOMATICA', 'LIMITADA'] as const) {
-  test(`3440, tags-dos-alunos, ${larguraConteudo === 'AUTOMATICA' ? 'Automática' : 'Limitada'}: bloco de 1544 px centrado na área`, async ({ page }) => {
+  const automatica = larguraConteudo === 'AUTOMATICA';
+  test(`3440, tags-dos-alunos, ${automatica ? 'Automática: preenche a área à direita da coluna' : 'Limitada: 1800 px centrado na área'}`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, 3440, { ...ADMIN, larguraConteudo }, '/treinador/configuracoes/tags-dos-alunos');
     await expect(h1(page)).toBeVisible();
     await expect(async () => {
       const b = await blocoDoItem(page);
-      expect(Math.abs(b.largura - 1544)).toBeLessThanOrEqual(1);
-      expect(Math.abs(b.antes - b.depois)).toBeLessThanOrEqual(2);
+      if (automatica) {
+        expect(b.antes).toBeLessThanOrEqual(48 + 1);
+        expect(b.depois).toBeLessThanOrEqual(48 + 1);
+      } else {
+        expect(Math.abs(b.largura - 1800)).toBeLessThanOrEqual(1);
+        expect(Math.abs(b.antes - b.depois)).toBeLessThanOrEqual(2);
+      }
     }).toPass({ timeout: 10_000 });
     // As duas colunas abriram: o painel "Nova tag" fica ao lado da lista, não numa folha.
     await expect(page.getByRole('region', { name: 'Nova tag', exact: true })).toBeVisible();

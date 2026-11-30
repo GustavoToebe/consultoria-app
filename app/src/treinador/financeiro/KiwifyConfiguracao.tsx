@@ -54,7 +54,7 @@ export function KiwifyConfiguracao({ podeAlterar, style }: { podeAlterar: boolea
   else if (erro) corpo = <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
   else corpo = carga.carregando ? <Esqueleto /> : null;
   return (
-    <Cartao titulo="Assinaturas pela Kiwify" nivel={3} descricao={TEXTO_DA_KIWIFY} style={style}
+    <Cartao titulo="Assinaturas pela Kiwify" nivel={3} descricao={TEXTO_DA_KIWIFY} style={style} preencher
       acoes={dados ? <Selo texto={dados.configurada ? 'Configurada' : 'Ainda não configurada'} tipo={dados.configurada ? 'sucesso' : 'neutro'} /> : undefined}>
       {corpo}
     </Cartao>

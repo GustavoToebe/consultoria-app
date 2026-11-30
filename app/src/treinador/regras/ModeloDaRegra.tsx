@@ -248,7 +248,9 @@ function FraseComNumero({ modelo, regra, acoes, ajuda, contorno }: {
 }
 
 const estilos = StyleSheet.create({
-  cartao: { borderRadius: RAIO, gap: espaco(2) },
+  // `flexGrow`: na `Grade` de 2 ou 3 colunas o cartão enche a célula esticada (mesma altura na linha); não `flex: 1`, que
+  // na pilha do celular (altura automática) poderia encolher o cartão.
+  cartao: { borderRadius: RAIO, gap: espaco(2), flexGrow: 1 },
   cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   // O título alinha ao meio do alvo de 44 px do interruptor.
   titulo: { flex: 1, minWidth: 0, gap: 2, paddingTop: espaco(1.25) },

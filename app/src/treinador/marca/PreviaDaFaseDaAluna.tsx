@@ -45,7 +45,8 @@ export function PreviaDaFaseDaAluna({ chave, textos, aoEscolher }: {
   );
 }
 
+// `flexGrow`: no cartão esticado da coluna própria (`Cartao preencher`), a "tela" do celular desce até a base.
 const estilos = StyleSheet.create({
-  bloco: { gap: espaco(1.5), maxWidth: LARGURA_DA_PREVIA, width: '100%' },
-  tela: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  bloco: { gap: espaco(1.5), maxWidth: LARGURA_DA_PREVIA, width: '100%', flexGrow: 1 },
+  tela: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), flexGrow: 1 },
 });

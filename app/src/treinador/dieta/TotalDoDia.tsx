@@ -1,97 +1,115 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { ConteudoDieta, Refeicao } from '../../api/tipos';
-import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida, descricaoDoTotalDoDia, type ItemSemValor, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
-import { numeroParaTela } from '../../dominio/formatos';
-import { espaco } from '../../tema/tokens';
+import type { Refeicao } from '../../api/tipos';
+import { descricaoDoTotalDoDia, type ItemSemValor, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, fontes, PALETA_DA_FIBRA } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { CampoNumerico } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
-import { Incompleto } from '../../ui/Estados';
+import { Alerta } from '../../ui/Estados';
 import { useRolagem } from '../../ui/RolagemComTopo';
+import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
-import { AJUDA_DA_FIBRA_PARCIAL, FIBRA, fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro } from '../../ui/ValoresDaDieta';
+import { AJUDA_DA_FIBRA_PARCIAL, type CorDoMacro, fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro } from '../../ui/ValoresDaDieta';
 import { PorRefeicao } from './PorRefeicao';
 
 /**
- * "Total do dia" (opção A de cada refeição; guia premium pág. 10), compacto: kcal em destaque neutro (a maior variante de
- * `Texto`) e os três macros em `bloco` (C60, números maiores sem tipografia nova)
- * lado a lado com a marca da cor, o número antes do nome ("—" sem unidade quando falta valor), e a água por dia na mesma faixa, sempre à vista (dentro da "Configuração do plano", que fecha
- * sozinha quando a dieta já tem refeições, o treinador não a encontrava, 30/10). Se algum item deixa o total incompleto,
- * diz quantos são e leva ao primeiro. Modelo de uma refeição só não tem água. Com variações, soma as `refeicoes` da variação
- * aberta (`rotulo` no título); a água é da dieta toda e vem de `conteudo`. Embaixo, "Por refeição" (`PorRefeicao`, 25/11):
- * quanto cada refeição pesa no dia; tocar numa a escolhe no editor.
+ * "Total do dia" (opção A de cada refeição) no formato do "Resumo da sessão" do treino (30/11): ladrilhos pequenos com o
+ * número grande, Kcal neutra e P, C, G e Fibra pintados na cor do macro (`ui/superficiePintada`, a mesma do resumo; o
+ * número segue neutro), e o "Por refeição" com as barras ao lado (faixa cheia, PC) ou embaixo (coluna fixa e celular).
+ * "—" sem unidade quando falta valor (nunca zero). Item que deixa o total incompleto: aviso âmbar com "Mostrar o primeiro".
+ * Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título). A água saiu daqui: é configuração do plano.
  */
-export function TotalDoDia({ conteudo: c, refeicoes, rotulo, semValor, aoAbrirRefeicao, aoMudarAgua }: {
-  conteudo: ConteudoDieta; refeicoes: Refeicao[]; rotulo?: string | null; semValor: ItemSemValor[]; aoAbrirRefeicao: (uid: string) => void;
-  aoMudarAgua?: (litros: number | null) => void;
+export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
+  refeicoes: Refeicao[]; rotulo?: string | null; semValor: ItemSemValor[]; aoAbrirRefeicao: (uid: string) => void;
 }) {
   const { rolarAte } = useRolagem();
   const t = totalDoDia(refeicoes);
-  const kcal = kcalNaTela(t.kcal);
   const parcial = fibraParcial(t);
   const primeiro = semValor[0];
   return (
     <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)}>
       <View style={estilos.faixa}>
-        {/* Um destaque só, as kcal, em texto neutro (nunca vermelho por ser alto) com a unidade pequena; os macros ao lado,
-            menores, cada um com a marca da cor e o nome escrito. No celular os macros descem juntos para a linha de baixo. */}
-        <View style={estilos.numeros} role="list">
-          <View style={estilos.kcal} role="listitem" accessibilityLabel={`Calorias: ${t.kcal === null ? kcal : `${kcal} kcal`}`}>
-            <Texto variante="destaque" numerico>{kcal}</Texto>
-            {t.kcal === null ? null : <Texto variante="subtitulo" cor="suave">kcal</Texto>}
-          </View>
-          <View style={estilos.macros}>
-            {MACROS.map((m) => (
-              <View key={m.chave} style={estilos.macro} role="listitem" accessibilityLabel={`${m.nome}: ${gramasNaTela(t[m.chave])}`}>
-                <Texto variante="bloco" numerico>{gramasNaTela(t[m.chave])}</Texto>
-                <View style={estilos.nomeDoMacro}><MarcaDoMacro cor={m.cor} /><Texto variante="pequeno">{m.nome}</Texto></View>
-              </View>
-            ))}
-            {/* Fibra (V089) depois dos macros, no mesmo grupo (os quatro numa linha quando cabem, 25/11), com a marca dela
-                (19/11) e o número neutro; não entra na kcal. */}
-            <View style={estilos.macro} role="listitem" accessibilityLabel={`Fibra: ${gramasNaTela(t.fibra)}${parcial ? ', parcial' : ''}`}>
-              <Texto variante="bloco" numerico>{gramasNaTela(t.fibra)}</Texto>
-              <View style={estilos.nomeDoMacro}><MarcaDoMacro cor={FIBRA.cor} /><Texto variante="pequeno">{parcial ? 'Fibra (parcial)' : 'Fibra'}</Texto></View>
+        <View style={estilos.totais}>
+          <View style={estilos.ladrilhos} role="list">
+            <Ladrilho rotulo="Kcal" valor={t.kcal} unidade="kcal" acessivel={`Calorias: ${t.kcal === null ? kcalNaTela(t.kcal) : `${kcalNaTela(t.kcal)} kcal`}`} principal />
+            {/* P, C, G e Fibra numa linha só, também na coluna de 400 px (a Kcal fica na linha de cima). */}
+            <View style={estilos.macros}>
+              {MACROS.map((m) => (
+                <Ladrilho key={m.chave} rotulo={m.curto} valor={t[m.chave]} unidade="g" cor={m.cor} acessivel={`${m.nome}: ${gramasNaTela(t[m.chave])}`} />
+              ))}
+              {/* Fibra (V089): não entra na kcal; "(parcial)" quando algum item não tem a fibra. */}
+              <Ladrilho rotulo="Fibra" valor={t.fibra} unidade="g" cor="FIBRA" nota={parcial ? 'parcial' : undefined}
+                acessivel={`Fibra: ${gramasNaTela(t.fibra)}${parcial ? ', parcial' : ''}`} />
             </View>
           </View>
+          {parcial ? <Texto variante="pequeno" cor="suave">{`Fibra parcial: ${AJUDA_DA_FIBRA_PARCIAL.toLowerCase()}`}</Texto> : null}
         </View>
-        {aoMudarAgua ? (
-          <View style={estilos.agua}>
-            <CampoNumerico
-              rotulo="Água por dia, em litros (opcional)"
-              valor={c.aguaLitros ?? null}
-              aoMudar={aoMudarAgua}
-              erro={aguaValida(c.aguaLitros ?? null) ? null : `De ${numeroParaTela(AGUA_MINIMA)} a ${AGUA_MAXIMA} L, com uma casa decimal.`}
-              ajuda="Aparece no início e na dieta do aluno. Vazio não aparece."
-            />
+        {/* Com uma refeição só o "Por refeição" não aparece (uma barra cheia não diz nada): sem a caixa, os totais ficam com a linha. */}
+        {refeicoes.length > 1 ? (
+          <View style={estilos.porRefeicao}>
+            <PorRefeicao refeicoes={refeicoes} aoEscolher={(uid) => { aoAbrirRefeicao(uid); rolarAte([uid]); }} />
           </View>
         ) : null}
       </View>
-      {parcial ? <Texto variante="pequeno">{`Fibra parcial: ${AJUDA_DA_FIBRA_PARCIAL.toLowerCase()}`}</Texto> : null}
       {primeiro ? (
-        <View style={estilos.semValor}>
-          <Incompleto texto={textoItensSemValor(semValor.length)} />
-          <Botao rotulo="Mostrar o primeiro" rotuloAcessivel={`Mostrar o primeiro item sem valor: ${primeiro.nome || 'sem nome'}`} tipo="fantasma"
-            aoTocar={() => { aoAbrirRefeicao(primeiro.refeicaoUid); rolarAte([primeiro.refeicaoUid]); }} />
-        </View>
+        // Aviso, não erro: o total não soma esses itens (nada é inventado), e publicar não trava por isso.
+        <Alerta tom="atencao" titulo={textoItensSemValor(semValor.length)}>
+          <View style={estilos.acaoDoAviso}>
+            <Botao rotulo="Mostrar o primeiro" rotuloAcessivel={`Mostrar o primeiro item sem valor: ${primeiro.nome || 'sem nome'}`} tipo="fantasma"
+              aoTocar={() => { aoAbrirRefeicao(primeiro.refeicaoUid); rolarAte([primeiro.refeicaoUid]); }} />
+          </View>
+        </Alerta>
       ) : null}
-      <PorRefeicao refeicoes={refeicoes} aoEscolher={(uid) => { aoAbrirRefeicao(uid); rolarAte([uid]); }} />
     </Cartao>
   );
 }
 
+/** O número do ladrilho sem a unidade ("30,0", "2010"); "—" sem valor, e aí a unidade não aparece. */
+const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal') => (unidade === 'kcal' ? kcalNaTela(v) : gramasNaTela(v).replace(/ g$/, ''));
+
+/**
+ * Um ladrilho do total, no desenho dos "Séries por tipo" do resumo do treino: rótulo pequeno com a marca da cor em cima e o
+ * número grande embaixo. Com `cor`, o fundo é pintado na cor do macro (sem identificação no tema, fica neutro); a Kcal
+ * (`principal`) é neutra e maior.
+ */
+function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, principal }: {
+  rotulo: string; valor: number | null; unidade: 'g' | 'kcal'; acessivel: string; cor?: CorDoMacro; nota?: string; principal?: boolean;
+}) {
+  const { cores, identificacao, variante } = useTema();
+  const tinta = !cor ? undefined : cor === 'FIBRA' ? (identificacao ? PALETA_DA_FIBRA[variante] : undefined) : identificacao?.[cor]?.cor;
+  const p = tinta ? superficiePintada(tinta, cores.superficie2, variante, cores) : null;
+  return (
+    <View role="listitem" accessibilityLabel={acessivel}
+      style={[estilos.ladrilho, principal ? estilos.principal : null, { borderColor: p?.borda ?? cores.divisor }, p ? fundoPintado(p) : { backgroundColor: cores.superficie2 }]}>
+      <View style={estilos.cabeca} aria-hidden>
+        {cor ? <MarcaDoMacro cor={cor} /> : null}
+        <Texto variante="pequeno" cor="suave" numberOfLines={1} style={estilos.flexivel}>{rotulo}</Texto>
+      </View>
+      <View style={estilos.linhaDoValor} aria-hidden>
+        <Texto numerico style={principal ? estilos.numeroPrincipal : estilos.numero}>{numeroDoLadrilho(valor, unidade)}</Texto>
+        {valor === null ? null : <Texto variante="pequeno" cor="suave">{unidade}</Texto>}
+      </View>
+      {nota ? <Texto variante="pequeno" cor="suave" aria-hidden>{nota}</Texto> : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
-  // Números e água na mesma faixa no PC, a água logo depois dos números (em 1920 px, encostada na beirada, ficava longe
-  // demais do que ela soma); no celular a água desce para a linha de baixo.
-  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(6), rowGap: espaco(2) },
-  numeros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(3), rowGap: espaco(1.5), flexShrink: 1 },
-  kcal: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.5) },
-  // P, C, G e Fibra num grupo só: cabem numa linha na coluna de 400 px (até com "Carboidrato", ~84 px, e "Fibra (parcial)", ~100: 64 + 84 + 64 + 100 + 3 × 12 = 348); quebram só no celular estreito.
-  macros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(1.5), rowGap: espaco(1), flexShrink: 1 },
-  macro: { minWidth: 64, gap: 2 },
-  nomeDoMacro: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
-  agua: { width: 220, maxWidth: '100%' },
-  // Coluna: o aviso de item sem valor ocupa a linha toda (em 390 px cortava ao lado do botão).
-  semValor: { gap: espaco(0.5), alignItems: 'flex-start' },
+  // Faixa cheia (PC abaixo de 1600 px): totais e "Por refeição" lado a lado; na coluna fixa e no celular, um embaixo do outro.
+  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(4), rowGap: espaco(2) },
+  totais: { flexGrow: 1, flexShrink: 1, flexBasis: 340, maxWidth: 640, minWidth: 0, gap: espaco(1) },
+  porRefeicao: { flexGrow: 1, flexShrink: 1, flexBasis: 300, maxWidth: 560, minWidth: 0 },
+  ladrilhos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  // A Kcal ao lado dos quatro quando cabe (faixa cheia); na coluna de 400 px e no celular, sozinha na linha de cima.
+  macros: { flexGrow: 999, flexShrink: 1, flexBasis: 300, minWidth: 0, flexDirection: 'row', gap: espaco(1) },
+  ladrilho: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderWidth: 1, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1), gap: 2 },
+  principal: { flexBasis: 140, paddingHorizontal: espaco(1.5) },
+  cabeca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  flexivel: { flexShrink: 1 },
+  // A unidade desce para a linha de baixo só quando o número não deixa espaço (390 px com valor de 3 dígitos).
+  linhaDoValor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(0.5) },
+  numero: { fontFamily: fontes.semi, fontSize: 18, lineHeight: 24 },
+  numeroPrincipal: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 28 },
+  acaoDoAviso: { alignItems: 'flex-start', marginLeft: -espaco(1) },
 });
