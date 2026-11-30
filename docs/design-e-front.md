@@ -255,6 +255,7 @@ Uso de cada nível (11/11):
   - lista e painel: até 1800;
   - aluno: sem teto próprio desde 27/11 (`TelaDoAluno` usa o contêiner da `Tela`; os de 1120, 1688 e 1312 saíram; o Limitada para em 1800);
   - Comunidade do treinador: coluna de leitura de 800 (constante local da tela, guia de 11/11; `LARGURA_LISTA` não muda).
+- Barra inferior do aluno no celular (29/11): sem "Conta" (abre pela foto do Início; no menu lateral continua) e some ao rolar para baixo, volta ao rolar para cima (`ui/BarraAoRolar`, regra em `dominio/barraAoRolar`). Só aluno e só abaixo de 768 px; por cima do conteúdo, com a altura reservada no fim da rolagem (sem pulo); sem animação com Movimento reduzido; volta no topo, ao trocar de tela, com teclado ou foco, e nas telas de rolagem própria ou do exercício ela fica fixa.
 - Pontos de quebra: abaixo de 768 px é celular (barra inferior); de 768 a 1023, menu lateral em trilho, com o
   rótulo curto embaixo de cada ícone; a partir de 1024, menu lateral completo, em grupos com título.
 
