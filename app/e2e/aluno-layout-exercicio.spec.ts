@@ -239,6 +239,8 @@ test('3440 × 1440: rolando até o fim das séries, o exercício e a 3ª coluna 
 
 test('1280 × 720: o exercício fica fixo ao rolar pelas séries', async ({ page }) => {
   await abrir(page, 1280, { altura: 720 });
+  // O primeiro desenho é o empilhado: as séries são remontadas em colunas na primeira medida (falha de 30/11: "Element is not attached").
+  await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(380);
   const quinta = marcar(page).nth(4);
   await quinta.scrollIntoViewIfNeeded();
   await expect(quinta).toBeInViewport();

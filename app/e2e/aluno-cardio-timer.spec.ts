@@ -74,6 +74,9 @@ for (const largura of [390, 1280]) {
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-blocos-claro-${largura}`);
 
+    // Relógio parado antes de iniciar: com o tempo correndo, a captura e a carga do worker gastam segundos reais entre as
+    // conferências e o timer mostra "0:19" onde se espera "0:20" (falha de 30/11). Parado, só o fastForward move o tempo.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
     await expect(timer.getByText('Estímulo', { exact: true })).toBeVisible();
@@ -106,6 +109,8 @@ for (const largura of [390, 1280]) {
     // No fim, o bloco é marcado como feito pelo mesmo registro do ✓ (carga e repetições nulas), uma vez.
     expect(api.enviados).toEqual([]);
     await page.clock.fastForward('20:00');
+    // O envio do registro espera um timer do app (`ESPERA_APOS_GRAVAR_MS`): com o relógio parado ele nunca dispara.
+    await page.clock.resume();
     await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'esteira-intervalado').length).toBe(1);
     expect(api.enviados[0]).toMatchObject({ serieUid: 'esteira-intervalado', exercicioUid: 'esteira', carga: null, repeticoes: null, concluida: true });
     // Com um bloco novo (com modo) o exercício conta em blocos: o ✓ é do bloco.
@@ -122,6 +127,8 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, 'ESCURO');
     await expect(page.getByText('Bloco 1 · Intervalado', { exact: true })).toBeVisible();
     await capturar(page, `cardio-blocos-escuro-${largura}`);
+    // Relógio parado antes de iniciar (ver o primeiro teste): o tempo só anda pelo fastForward.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     // 2 voltas (2 min) + o 3º estímulo (30 s) + 10 s da recuperação da volta 3.
     await page.clock.fastForward('02:40');

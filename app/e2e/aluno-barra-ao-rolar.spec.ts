@@ -182,11 +182,15 @@ test('390: no fim da rolagem o último item fica acima da barra', async ({ page 
   await abrir(page, '/aluno/dieta');
   const altura = (await bloco(page).boundingBox())?.height ?? 0;
   expect(altura).toBeGreaterThan(40);
-  await rolar(page, 6000);
-  const fim = await medidasDaRolagem(page);
-  expect(fim?.topo).toBe(fim?.maximo);
-  // A folga reservada no fim tem a altura do bloco: com a barra de volta, nada fica atrás dela.
-  expect(fim?.fimDoConteudo ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(ALTURA - altura + 0.5);
+  // A folga do fim nasce da medida do bloco de baixo (onLayout): se ela chega depois da rolagem, o máximo cresce e o topo fica
+  // para trás (falha de 30/11: 2259 de 2317). Rola de novo até o layout assentar; as duas conferências são as mesmas.
+  await expect(async () => {
+    await rolar(page, 6000);
+    const fim = await medidasDaRolagem(page);
+    expect(fim?.topo).toBe(fim?.maximo);
+    // A folga reservada no fim tem a altura do bloco: com a barra de volta, nada fica atrás dela.
+    expect(fim?.fimDoConteudo ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(ALTURA - altura + 0.5);
+  }).toPass({ timeout: 15_000 });
   await rolar(page, -40);
   await barraVisivel(page);
 });

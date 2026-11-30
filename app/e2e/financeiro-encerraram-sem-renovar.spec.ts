@@ -44,8 +44,11 @@ for (const [largura, tema] of [[1280, 'CLARO'], [1280, 'ESCURO'], [390, 'CLARO']
     await expect(grupo.getByText('Encerrado em 25/09/2026', { exact: true })).toBeVisible();
     await expect(grupo.getByText('R$ 700,00', { exact: true })).toBeVisible();
     // Os dois grupos não se misturam: a contagem das renovações continua a dela, acima do grupo.
-    const renovar = await page.getByText('1 plano', { exact: true }).first().boundingBox();
-    expect(renovar!.y).toBeLessThan((await grupo.boundingBox())!.y);
+    // As duas caixas saem de leituras separadas e a grade ainda assenta depois do primeiro desenho (falha de 30/11: 1943 contra 1896).
+    await expect(async () => {
+      const renovar = await page.getByText('1 plano', { exact: true }).first().boundingBox();
+      expect(renovar!.y).toBeLessThan((await grupo.boundingBox())!.y);
+    }).toPass({ timeout: 10_000 });
     await expect(grupo.getByRole('link', { name: /Abrir ficha de Aluno Fictício Um/ })).toHaveAttribute('href', `/treinador/alunos/${ALUNO.id}?aba=ficha`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.CAPTURAS) {

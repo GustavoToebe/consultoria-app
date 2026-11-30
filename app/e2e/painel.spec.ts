@@ -413,6 +413,11 @@ test('Editar: Cancelar com alteração pergunta; Restaurar padrão pede confirma
   await page.getByRole('button', { name: 'Restaurar padrão do Início' }).click();
   await confirmar.getByRole('button', { name: 'Restaurar padrão' }).click();
   await botaoSalvar(page).click();
+  // Sai da edição e espera o histórico assentar antes de recarregar: salvar tira a entrada da guarda de saída com um
+  // `history.go(-1)` assíncrono (`ui/historicoDasFolhas`), e um reload no meio dele aborta (net::ERR_ABORTED) ou trava (falhas de
+  // 30/11). A Agenda já está visível na edição, então não serve de sinal.
+  await expect(botaoSalvar(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
