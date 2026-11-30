@@ -4,7 +4,7 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgTexto } from 'react-native
 
 import { faixasSobrePontos, type FaixaDoGrafico } from '../dominio/cicloMenstrual';
 import { caminhoReto, caminhoSuave, fracaoNoEixo, marcasDaEscala, marcasDoEixo } from '../dominio/grafico';
-import { escalar } from '../dominio/preferencias';
+import { escalar, fatorDoGrafico } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { Texto } from './Texto';
@@ -133,9 +133,10 @@ export function GraficoLinha({
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
-  // Os rótulos do eixo acompanham o tamanho do texto; margens e altura crescem junto para não cortar.
-  const fonte = escalar(11, fatorTexto);
-  const MARGEM = { ...MARGEM_BASE, base: escalar(MARGEM_BASE.base, fatorTexto), esq: escalar(MARGEM_BASE.esq, fatorTexto) };
+  // Os rótulos do eixo acompanham o tamanho do texto, sem descer de 11 px (Pequeno); margens e altura crescem junto para não cortar.
+  const fatorEixo = fatorDoGrafico(fatorTexto);
+  const fonte = escalar(11, fatorEixo);
+  const MARGEM = { ...MARGEM_BASE, base: escalar(MARGEM_BASE.base, fatorEixo), esq: escalar(MARGEM_BASE.esq, fatorEixo) };
   const ALTURA = ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base);
   const [largura, setLargura] = useState(larguraInicial);
   const [ativo, setAtivo] = useState<string | null>(null);

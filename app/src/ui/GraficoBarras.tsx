@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Svg, { G, Line, Rect, Text as SvgTexto } from 'react-native-svg';
 
-import { escalar } from '../dominio/preferencias';
+import { escalar, fatorDoGrafico } from '../dominio/preferencias';
 import { descricaoDoGrafico, graficoTemDados, linhasDaTabelaDoGrafico, maiorValorDoGrafico, reaisCompactos, type BarraDoMes } from '../dominio/financeiro';
 import { marcasDoEixo } from '../dominio/grafico';
 import { useTema } from '../tema/TemaProvider';
@@ -34,8 +34,9 @@ export function GraficoBarras({ barras, rotulo = 'Recebido e previsto por mês' 
   const descricao = `${rotulo}. ${descricaoDoGrafico(barras)}`;
   const comTabela = !preferencias.graficos || (largura > 0 && largura < LARGURA_MINIMA_DO_GRAFICO) || !graficoTemDados(barras);
 
-  const fonte = escalar(11, fatorTexto);
-  const MARGEM = { ...MARGEM_BASE, base: escalar(MARGEM_BASE.base, fatorTexto), esq: escalar(MARGEM_BASE.esq, fatorTexto) };
+  const fatorEixo = fatorDoGrafico(fatorTexto);
+  const fonte = escalar(11, fatorEixo);
+  const MARGEM = { ...MARGEM_BASE, base: escalar(MARGEM_BASE.base, fatorEixo), esq: escalar(MARGEM_BASE.esq, fatorEixo) };
   const ALTURA = ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base);
 
   if (barras.length === 0) return null;
