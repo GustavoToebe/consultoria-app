@@ -22,8 +22,8 @@ export function useDescansoCorrendo(): boolean {
   const [agora, atualizar] = useState(() => Date.now());
   useEffect(() => {
     if (!descanso) return undefined;
+    // O `agora` guardado só envelhece: um valor antigo faz o descanso parecer mais longe de acabar, nunca mais perto.
     const falta = descanso.terminaEm - Date.now();
-    atualizar(Date.now());
     if (falta <= 0) return undefined;
     const fim = setTimeout(() => atualizar(Date.now()), falta + 50);
     return () => clearTimeout(fim);
