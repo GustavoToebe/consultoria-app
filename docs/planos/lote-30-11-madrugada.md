@@ -18,7 +18,7 @@ Regra de largura das telas de configuração, redesenho do Prazo para assinar, �
 - [x] 1. API: V121, `TagsDeAlunoService`, observação em `ConteudoMobilidade` — commit: —
 - [x] 2. App: itens 0 a 4 do lote e Mobilidade/Dieta fases A e B — commit: —
 - [ ] 3. Verificações: tsc, lint, jest, `mvn verify`, e2e completa e dos editores, capturas — evidência: ver o relatório de `capturas\30-11\RELATORIO.md`
-- [ ] 4. Push no `main` com tudo verde — commit/run: —
+- [x] 4. Push no `main` com tudo verde — commit `bc39c824`, run 46376787780 (deploy verde); APK preview do mesmo commit: build EAS 2717d226
 
 ## Fora do escopo
 - PDF da mobilidade não mostra a observação.
