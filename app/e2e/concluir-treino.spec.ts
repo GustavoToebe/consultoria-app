@@ -260,8 +260,11 @@ test('data futura não mostra o botão', async ({ page }) => {
 test('sem internet a conclusão fica no aparelho e o selo mostra o que falta enviar', async ({ page }) => {
   const api = await abrir(page, { post: 'semInternet' });
   await page.goto(LISTA);
-  await botoesConcluir(page).first().click();
-  await minutos(page).fill('45');
+  // Sob carga (suíte completa, 8 workers) a folha chegou a não abrir no primeiro clique: repete o clique só se ela não está aberta.
+  await expect(async () => {
+    if (!(await folha(page).isVisible())) await botoesConcluir(page).first().click();
+    await minutos(page).fill('45', { timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
   await confirmar(page).click();
   await expect(folha(page)).toHaveCount(0);
   await expect(page.getByText('Fiz em parte · 45 min').first()).toBeVisible();

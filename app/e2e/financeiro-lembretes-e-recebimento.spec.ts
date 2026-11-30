@@ -210,8 +210,11 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
       expect(Math.abs((await caixa(cartaoCom(page, 'Prévia do e-mail'))).width - linha.width)).toBeLessThan(2);
     } else {
       // Colunas: a mesma altura de antes (os cartões esticam; o conteúdo fica no topo).
-      const quem = await caixa(cartaoCom(page, 'Quem recebe e por onde'));
-      expect(Math.abs(config.y + config.height - (quem.y + quem.height))).toBeLessThan(2);
+      await expect.poll(async () => {
+        const c = await caixa(cartaoCom(page, 'Lembretes de cobrança'));
+        const quem = await caixa(cartaoCom(page, 'Quem recebe e por onde'));
+        return Math.abs(c.y + c.height - (quem.y + quem.height));
+      }).toBeLessThan(2);
     }
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-${largura}-${nomeDoTema}`);
