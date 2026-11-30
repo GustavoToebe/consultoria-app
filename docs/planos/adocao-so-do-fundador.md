@@ -1,6 +1,6 @@
 # Adoção por e-mail só do fundador da consultoria
 
-Situação: Planejando, revisado pelo `revisor` em 29/11 (um achado bloqueante mudou a proposta); aguarda a decisão do Gustavo (D1) · Onde: ainda sem branch (frente separada da confirmação de e-mail; sai de uma `main` com a V120) · Atualizado: 29/11/2026
+Situação: Implementada na branch `adocao-so-do-fundador` (a partir do `main` com a V120, `60c32c39`), com `mvn verify` e relatório ao Gustavo antes do push; D1 = A e D5 = sim decididos em 29/11 · Onde: branch `adocao-so-do-fundador` (pasta `consultoria-app-adocao-fundador`) · Atualizado: 29/11/2026
 
 ## Objetivo
 Fechar a brecha do convite de equipe: hoje quem tem conta própria convida `vitima@x` como Administrador, aceita o convite com a senha dele e, quando a vítima contrata pela Central, o `ProvisionamentoService` adota essa consultoria (`VINCULADO`, sem convite) e dá os direitos dela ao atacante. Depois desta frente, o provisionamento só adota quem **fundou** a consultoria. **É condição do passo 8 de `confirmacao-de-email-no-cadastro.md` (reabrir o cadastro), não do push dele.**
@@ -16,11 +16,11 @@ Fechar a brecha do convite de equipe: hoje quem tem conta própria convida `viti
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | Regra de fundador | **Duas opções, a decidir.** **(A) recomendada:** fundador = o TREINADOR **mais antigo** da consultoria (`criado_em`, depois `id`); só ele é adotável (`VINCULADO`), os demais `422 ADMINISTRADOR_INVALIDO`; não depende de nenhuma linha apagável. **(B) a proposta original do Gustavo:** fundador = sem linha em `usuario_convite` com `criado_por` e `usado_em` preenchidos para aquele e-mail e consultoria; **só vale junto com a correção do `EquipeService.apagarPerfil`** (que hoje apaga convites já usados e anula o critério, ver Achado 2). Pode-se somar as duas por redundância | **A decidir (Gustavo)** |
+| D1 | Regra de fundador | **Duas opções, a decidir.** **(A) recomendada:** fundador = o TREINADOR **mais antigo** da consultoria (`criado_em`, depois `id`); só ele é adotável (`VINCULADO`), os demais `422 ADMINISTRADOR_INVALIDO`; não depende de nenhuma linha apagável. **(B) a proposta original do Gustavo:** fundador = sem linha em `usuario_convite` com `criado_por` e `usado_em` preenchidos para aquele e-mail e consultoria; **só vale junto com a correção do `EquipeService.apagarPerfil`** (que hoje apaga convites já usados e anula o critério, ver Achado 2). Pode-se somar as duas por redundância | **A (Gustavo, 29/11)** |
 | D2 | Contrato v1 e versão | Não muda o contrato nem a versão: o status e o código já existem no app; só a lista de erros do documento ganha o código (D5) | Proposta |
 | D3 | Quem já está vinculado | Ninguém perde o vínculo (ver "Quem já está vinculado") | Proposta, com conferência antes do deploy |
 | D4 | Ocupar o e-mail de terceiro por convite | **Continua possível** e vira caso de suporte; esta frente não o impede | Gustavo (29/11) |
-| D5 | Documentar `ADMINISTRADOR_INVALIDO` (422) e `CONSULTORIA_JA_VINCULADA` (409) na tabela de erros do contrato (`central-api-back/docs/contrato-integracao-v1.md`, seção 3, que hoje lista só `SLUG_EM_USO` no 422) | Só texto, no repo da Central, **só com o ok do Gustavo** | A decidir |
+| D5 | Documentar `ADMINISTRADOR_INVALIDO` (422) e `CONSULTORIA_JA_VINCULADA` (409) na tabela de erros do contrato (`central-api-back/docs/contrato-integracao-v1.md`, seção 3, que hoje lista só `SLUG_EM_USO` no 422) | Só texto, no repo da Central, **só com o ok do Gustavo** | **Sim (Gustavo, 29/11)**, por PR à parte na Central |
 
 ## Mapa (lido em 29/11)
 **consultoria-app**
@@ -46,7 +46,7 @@ Fechar a brecha do convite de equipe: hoje quem tem conta própria convida `viti
 - O vínculo vive em `direitos_locais` (consultoria e `contratacao_id`) e na operação gravada em `integracao_operacao`; a regra nova só roda quando **não há operação gravada** para a chave e o e-mail já existe. Repetição da mesma chave devolve a resposta gravada sem olhar o e-mail (`provisionar`, primeira instrução).
 - A Idempotency-Key é sempre o `contratacaoId` (o app recusa outra), então a única forma de uma consultoria já vinculada cair na regra nova é uma contratação **diferente** para o mesmo e-mail, que hoje já dá `409 CONSULTORIA_JA_VINCULADA`.
 - Atualização de direitos (PUT, webhook e sincronização), reemissão de convite, consumo e abatimento não usam `treinadorPorEmail`.
-- **Conferência obrigatória antes do deploy** (só leitura, `begin read only; … rollback;`, Postgres da VPS, **só contagens, nenhuma coluna de e-mail**). Olhar só consultorias com `direitos_locais` não basta: essas já dão 409 numa contratação nova; quem a regra nova recusa de fato é administrador de consultoria **sem** vínculo (vinda do cadastro) que for contratar. Contagens: (1) administradores ativos que **não** seriam fundadores pela regra escolhida, separados por ter ou não `direitos_locais` (esperado: poucos ou zero, e o Gustavo conhece cada um); (2) consultorias com mais de um "fundador" pela opção B (sinal de convite usado apagado, esperado 0); (3) `select count(*) from auditoria where acao = 'PERFIL_APAGADO'` (perfis já apagados, retenção de 1 ano). Com a opção A, trocar (2) por "consultorias cujo treinador mais antigo não é administrador ativo" (deixam de ser adotáveis). Mesmo com resultado maior que 0 ninguém perde o vínculo (acima).
+- **Conferência obrigatória antes do deploy** (só leitura, `begin read only; … rollback;`, Postgres da VPS, **só contagens, nenhuma coluna de e-mail**). Olhar só consultorias com `direitos_locais` não basta: essas já dão 409 numa contratação nova; quem a regra nova recusa de fato é administrador de consultoria **sem** vínculo (vinda do cadastro) que for contratar. Contagens: (1) administradores ativos que **não** seriam fundadores pela regra escolhida, separados por ter ou não `direitos_locais` (esperado: poucos ou zero, e o Gustavo conhece cada um); (2) consultorias com mais de um "fundador" pela opção B (sinal de convite usado apagado, esperado 0); (3) `select count(*) from auditoria where acao = 'PERFIL_APAGADO'` (perfis já apagados, retenção de 1 ano). Com a opção A, trocar (2) por "consultorias cujo treinador mais antigo não é administrador ativo" (deixam de ser adotáveis), e somar (4): consultorias sem `direitos_locais` cujo fundador foi criado pelo cadastro antigo, antes da V120 (e-mail não provado; continuam adotáveis pelo e-mail; só a contagem, sem coluna de e-mail; sugestão do `revisor` de 29/11). Mesmo com resultado maior que 0 ninguém perde o vínculo (acima).
 - Teste de regressão: repetir a chamada da operação já gravada de uma consultoria cujo administrador **não** é fundador e esperar 200 com a resposta antiga.
 
 ## Caso de suporte (decisão D4, registrado)
@@ -64,13 +64,13 @@ Ocupar o e-mail de terceiro continua possível: quem convida `vitima@x` (ou defi
 - Verificações: `mvn verify` (toca `api/`), e revisão independente (`revisor`) por mexer em provisionamento e em quem pode ter conta. App: nada muda.
 
 ## Passos
-- [ ] 1. Decisão do Gustavo sobre D1 (e D5) — commit/run: —
-- [ ] 2. Conferência de leitura em produção (só contagens, as três consultas do item "Quem já está vinculado") — commit/run: —
-- [ ] 3. `IntegracaoRepositorio` e `ProvisionamentoService` (e, na opção B, `EquipeService.apagarPerfil`) + testes novos — commit/run: —
-- [ ] 4. `docs/integracao-central.md` (seção 3, uma linha) e AGENTS.md (a frase da brecha vira "fechada") — commit/run: —
-- [ ] 5. `mvn verify` e revisão do `revisor` — commit/run: —
-- [ ] 6. (D5, só com ok) linha do código na tabela de erros do contrato v1 da Central — commit/run: —
-- [ ] 7. Push desta frente (sozinha, sem migration) e só então liberar o passo 8 da confirmação de e-mail — commit/run: —
+- [x] 1. Decisão do Gustavo sobre D1 (e D5): D1 = A, D5 = sim (29/11) — commit/run: —
+- [x] 2. Conferência de leitura em produção (só contagens, `begin read only`/`rollback`; fonte: conferência do Gustavo/Claude, 29/11): 1 consultoria, 2 administradores ativos; (1) 1 administrador ativo que não seria fundador pela opção A, **com** `direitos_locais` (já vinculada, dá 409 antes do 422, ninguém perde o vínculo), **0** sem `direitos_locais`; (2A) 0 consultorias cujo treinador mais antigo não é administrador ativo; (3) `PERFIL_APAGADO` = 0. (4) = 0 (1 consultoria só, já com `direitos_locais`) — commit/run: —
+- [x] 3. `IntegracaoRepositorio.treinadorPorEmail` (campo `fundador`, mesma instrução SQL) e `ProvisionamentoService` (`422` depois do `409`) + 6 testes novos em `IntegracaoCentralIntegrationTest` (cenário do Achado 2, administrador por convite de equipe, fundador do convite do sistema, fundador com membros e e-mail em caixa alta, `409` antes do `422`, repetição gravada `200`); sem os dois primeiros a guarda desligada, eles falham (verificado) — commit/run: ver o relatório
+- [x] 4. `docs/integracao-central.md` (seção 3) e AGENTS.md (a frase da brecha vira "fechada") — commit/run: junto do passo 3
+- [x] 5. `mvn verify` e revisão do `revisor`: revisão de 29/11 sem bloqueante; acrescentou o teste do fundador desativado (feito) e a contagem (4) (= 0, passo 2). `mvn verify` completo em `020fd0d3`: 4041 testes, 0 falhas, JaCoCo ok (44 min); depois o teste do fundador desativado: `IntegracaoCentralIntegrationTest` 38/38 — commit/run: local, sem push
+- [x] 6. (D5) linha do código na tabela de erros do contrato v1 da Central — PR central#44 (só texto), mesclado em 29/11 (`8a2251f8`, checks obrigatórios verdes)
+- [x] 7. Push desta frente (sozinha, sem migration): PR #112 verde (`testar-api` 20 min 52 s, bateria completa), depois push fast-forward no `main` (`53f7ba8a`, mesma árvore do PR, sem commit novo); run 46324155248 (CI do main em `53f7ba8a`, `publicar` ok em 34 s). `TREINOS_CADASTRO_ABERTO` continua `false`; o passo 8 da confirmação de e-mail só com a ordem do Gustavo
 
 ## Fora do escopo
 - Impedir que o convite de equipe ocupe o e-mail de terceiro (D4): caso de suporte.

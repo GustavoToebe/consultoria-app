@@ -19,7 +19,7 @@ public class IntegracaoRepositorio {
 
     public record Operacao(String hashCorpo, int statusHttp, String resposta) { }
 
-    public record TreinadorExistente(UUID usuarioId, UUID consultoriaId, boolean administrador, boolean ativo) { }
+    public record TreinadorExistente(UUID usuarioId, UUID consultoriaId, boolean administrador, boolean ativo, boolean fundador) { }
 
     public record ConsultoriaResumo(String nome, String slug) { }
 
@@ -68,11 +68,15 @@ public class IntegracaoRepositorio {
      * {@code administrador=false}.
      */
     public Optional<TreinadorExistente> treinadorPorEmail(String email) {
-        return jdbc.query("select u.id, u.consultoria_id, coalesce(p.acesso_total, false) and u.papel = 'TREINADOR', u.ativo from usuario u "
+        // Fundador na mesma instrução que acha o usuário (retrato coerente): o treinador mais antigo da consultoria. Não depende de
+        // linha apagável (convite usado some com o perfil) nem de e-mail: treinador nunca é apagado e criado_em não muda.
+        return jdbc.query("select u.id, u.consultoria_id, coalesce(p.acesso_total, false) and u.papel = 'TREINADOR', u.ativo, "
+                        + "not exists (select 1 from usuario o where o.consultoria_id = u.consultoria_id and o.papel = 'TREINADOR' "
+                        + "and (o.criado_em, o.id) < (u.criado_em, u.id)) from usuario u "
                         + "left join perfil p on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id "
                         + "where lower(u.email) = ?",
                 (rs, n) -> new TreinadorExistente(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getBoolean(3), rs.getBoolean(4)), email).stream().findFirst();
+                        rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), email).stream().findFirst();
     }
 
     public long alunosAtivos(UUID consultoriaId) {
