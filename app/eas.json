@@ -30,6 +30,13 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "apk-alunos": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }
