@@ -16,7 +16,7 @@ O que já está pronto no repositório:
 
 - `app/app.json` com os textos de câmera e fotos, `privacyManifests` do iOS e só as permissões que o app usa no Android.
   O iPhone tem a seção própria: [5. iPhone](#5-iphone).
-- Push do aviso de compromisso: código pronto e desligado; as credenciais que faltam estão em [6. Push do Expo](#6-push-do-expo-aviso-de-compromisso).
+- Push do aviso de compromisso: ligado por padrão na API (regra de 28/11); o Android (Firebase e FCM V1) foi feito em 29/11 e falta só o iPhone (chave APNs), em [6. Push do Expo](#6-push-do-expo-aviso-de-compromisso).
 - Ícone e abertura com a marca do Overtraining (três barras em `#F2050B` sobre `#0A0A0A`). Ver "Ícones e arquivos da marca".
 
 ## 1. Primeira vez
@@ -340,10 +340,10 @@ Use o mesmo roteiro, com estas diferenças. Anote o modelo do iPhone e a versão
 
 ## 6. Push do Expo (aviso de compromisso)
 
-O código do push está pronto e **desligado** (`TREINOS_PUSH_HABILITADO=false` na API; plano em `docs/planos/push-do-expo.md`).
+O push vem **ligado por padrão** na API desde 28/11 (`TREINOS_PUSH_HABILITADO`; `false` no `consultoria.env` o desliga; plano em `docs/planos/push-do-expo.md`).
 Com a chave desligada o app nem mostra o interruptor "Avisar no celular quando um compromisso mudar". Para o push chegar a
-um **build próprio** (APK, AAB ou TestFlight) são precisas credenciais que só o Gustavo tem (o Android já está feito, ver
-abaixo; falta o iPhone). O Expo Go não serve para testar: no Android ele não recebe push e o app já desliga as notificações lá.
+um **build próprio** (APK, AAB ou TestFlight) são precisas credenciais que só o Gustavo tem (o Android, com Firebase e FCM V1, foi
+feito em 29/11, ver abaixo; falta o iPhone). O Expo Go não serve para testar: no Android ele não recebe push e o app já desliga as notificações lá.
 Confira cada passo na documentação de push do Expo da versão instalada (SDK 57) antes de fazer.
 
 ### Android (Firebase / FCM): feito em 29/11/2026
@@ -383,7 +383,7 @@ arquivo do Firebase fica preso ao `android.package`.
 
 ### 🛑 Servidor (só depois do APK testado)
 
-- `TREINOS_PUSH_HABILITADO=true` no `consultoria.env` da VPS e recriar a API (`deploy/recriar.sh`, no `central-api-back`).
+- `TREINOS_PUSH_HABILITADO` já é `true` por padrão (28/11): só mexer no `consultoria.env` da VPS se alguém o pôs em `false` (aí, recriar a API com `deploy/recriar.sh`, no `central-api-back`).
 - `TREINOS_PUSH_EXPO_TOKEN` é opcional: só se o Gustavo ligar a "segurança reforçada" do push no projeto da Expo. É um
   token de acesso da conta Expo (segredo): entra pelo `deploy/gravar-segredo.sh` (também no `central-api-back`), nunca pelo chat.
 
