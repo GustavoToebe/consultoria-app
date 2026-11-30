@@ -74,9 +74,6 @@ for (const largura of [390, 1280]) {
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-blocos-claro-${largura}`);
 
-    // Relógio parado antes de iniciar (ver o teste do bloco 2): com o tempo correndo, o laço de tempo real do relógio falso
-    // desfaz o fastForward (falha de 30/11 no 'Pausado': o tempo andou com o timer pausado).
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
     await expect(timer.getByText('Estímulo', { exact: true })).toBeVisible();
@@ -125,9 +122,6 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, 'ESCURO');
     await expect(page.getByText('Bloco 1 · Intervalado', { exact: true })).toBeVisible();
     await capturar(page, `cardio-blocos-escuro-${largura}`);
-    // Relógio parado antes de iniciar (ver o teste do bloco 2): com o tempo correndo, o laço de tempo real do relógio falso
-    // desfaz o fastForward (falha de 30/11 no 'Pausado': o tempo andou com o timer pausado).
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     // 2 voltas (2 min) + o 3º estímulo (30 s) + 10 s da recuperação da volta 3.
     await page.clock.fastForward('02:40');
