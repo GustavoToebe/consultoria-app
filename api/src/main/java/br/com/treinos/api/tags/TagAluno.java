@@ -3,8 +3,6 @@ package br.com.treinos.api.tags;
 import br.com.treinos.api.web.Buscas;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,9 +33,9 @@ public class TagAluno {
     private String nome;
     @Column(name = "nome_normalizado", nullable = false, length = 60)
     private String nomeNormalizado;
-    @Enumerated(EnumType.STRING)
+    /** Hex {@code #RRGGBB} em maiúsculas (V121; o serviço normaliza). */
     @Column(nullable = false, length = 20)
-    private CorDeTag cor;
+    private String cor;
     @Version
     private Long versao;
     @Column(name = "criado_em", nullable = false, updatable = false)
@@ -48,7 +46,7 @@ public class TagAluno {
     protected TagAluno() {
     }
 
-    TagAluno(String nome, CorDeTag cor, Instant agora) {
+    TagAluno(String nome, String cor, Instant agora) {
         this.criadoEm = agora;
         this.atualizadoEm = agora;
         this.nome = nome;
@@ -57,8 +55,8 @@ public class TagAluno {
     }
 
     /** Devolve se algo mudou; só então {@code atualizadoEm} anda (e a versão, pelo Hibernate). */
-    boolean alterar(String novoNome, CorDeTag novaCor, Instant agora) {
-        boolean mudou = !nome.equals(novoNome) || cor != novaCor;
+    boolean alterar(String novoNome, String novaCor, Instant agora) {
+        boolean mudou = !nome.equals(novoNome) || !cor.equals(novaCor);
         if (mudou) {
             this.nome = novoNome;
             this.nomeNormalizado = Buscas.semAcento(novoNome);
@@ -71,7 +69,7 @@ public class TagAluno {
     public UUID getId() { return id; }
     public String getNome() { return nome; }
     public String getNomeNormalizado() { return nomeNormalizado; }
-    public CorDeTag getCor() { return cor; }
+    public String getCor() { return cor; }
     public Long getVersao() { return versao; }
 
     @Override

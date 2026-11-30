@@ -18,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
+ * V121 (cor em hex): os 10 nomes viram o hex canônico, valor desconhecido vira #6B7280, e o CHECK só aceita {@code #RRGGBB} em
+ * maiúsculas.
+ * <p>
  * V119 (paleta de 10 cores): INDIGO, VIOLETA e MAGENTA viram AZUL, ROXO e ROSA nas tags que já existem, as outras ficam, e o CHECK
  * novo aceita os 10 códigos e recusa os antigos.
  * <p>
@@ -130,6 +133,43 @@ class TagsDeAlunoMigrationTest extends AbstractIntegrationTest {
                     st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Nova " + cor, cor));
                 }
                 for (String cor : new String[]{"INDIGO", "VIOLETA", "MAGENTA", "MARCA", "azul"}) {
+                    assertThatThrownBy(() -> st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Recusada " + cor, cor)))
+                            .hasMessageContaining("ck_tag_aluno_cor");
+                }
+            }
+        } finally {
+            admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
+        }
+    }
+
+    @Test
+    void v121ConverteOsDezNomesParaHexEOCheckSoAceitaHexMaiusculo() throws Exception {
+        String banco = "v121_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        try {
+            admin("postgres", "CREATE DATABASE " + banco);
+            flyway(banco).target("120").load().migrate();
+            try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+                st.execute("insert into consultoria(id, nome, slug) values ('" + CONSULTORIA + "', 'Consultoria fictícia V121', 'v121-"
+                        + CONSULTORIA + "')");
+                String[][] esperado = {{"CINZA", "#6B7280"}, {"VERMELHO", "#D92D20"}, {"LARANJA", "#D9570E"}, {"AMBAR", "#B07200"},
+                        {"VERDE", "#1F8F55"}, {"VERDE_AGUA", "#138A7E"}, {"CIANO", "#00799E"}, {"AZUL", "#2B6CD0"}, {"ROXO", "#9B3FC4"},
+                        {"ROSA", "#C02E93"}};
+                for (String[] par : esperado) {
+                    st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Tag " + par[0], par[0]));
+                }
+                // Valor fora da paleta (só possível sem o CHECK) cai no CINZA.
+                st.execute("alter table tag_aluno drop constraint ck_tag_aluno_cor");
+                st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Tag TURQUESA", "TURQUESA"));
+
+                assertThat(flyway(banco).target("121").load().migrate().migrationsExecuted).isEqualTo(1);
+
+                for (String[] par : esperado) {
+                    assertThat(contar(c, "select count(*) from tag_aluno where nome = 'Tag " + par[0] + "' and cor = '" + par[1] + "'"))
+                            .isEqualTo(1);
+                }
+                assertThat(contar(c, "select count(*) from tag_aluno where nome = 'Tag TURQUESA' and cor = '#6B7280'")).isEqualTo(1);
+                st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Nova hex", "#1A5CBA"));
+                for (String cor : new String[]{"AZUL", "#1a5cba", "#FFF", "1A5CBA", "#1A5CBA0", "#GGGGGG"}) {
                     assertThatThrownBy(() -> st.execute(tag(UUID.randomUUID(), CONSULTORIA, "Recusada " + cor, cor)))
                             .hasMessageContaining("ck_tag_aluno_cor");
                 }

@@ -323,7 +323,7 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
         String id = confirmar(treinador).path("importacaoId").asString();
         UUID aluno = alunoLivre(id, 1);
         String tag = api.post("/tags-de-alunos", treinador, Map.of("nome", "Retorno " + UUID.randomUUID().toString().substring(0, 8),
-                "cor", "AZUL"), 200).path("id").asString();
+                "cor", "#2B6CD0"), 200).path("id").asString();
         api.put("/alunos/" + aluno + "/tags", treinador, Map.of("tagIds", List.of(tag)), 200);
         // A tag sozinha é o que segura o aluno: o cadastro dele continua como a importação o gravou.
         assertThat(jdbc.queryForObject("select versao from aluno where id = ?", Long.class, aluno)).isZero();

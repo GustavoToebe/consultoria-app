@@ -181,6 +181,49 @@ class MobilidadeIntegrationTest extends AbstractIntegrationTest {
                 .hasSize(SemanasPadrao.mobilidades().size() + 2);
     }
 
+    /** Observação do item (30/11): aparada, vazio = nulo, até 300; vai do modelo ao plano, à versão, à réplica e ao modelo salvo. */
+    @Test
+    void observacaoDoItemVaiDoModeloAoPlanoEAsCopiasELimiteNaoRepeteOTexto() throws Exception {
+        Map<String, Object> comObs = item("Lunge", "2 x 20s", null, null);
+        comObs.put("observacao", "  Sem dor, respirando fundo.  ");
+        Map<String, Object> branca = item("Gato e vaca", null, null, null);
+        branca.put("observacao", "   ");
+        String receita = api.post("/receitas", treinador, Map.of("tipo", "MOBILIDADE", "nome", "Mobilidade com observação",
+                "conteudo", conteudo(secao("Quadril", null, comObs, branca, item("Sem a chave", null, null, null)))), 200)
+                .get("id").asString();
+        JsonNode criado = api.post("/alunos/" + aluno + "/planos-mobilidade", treinador,
+                Map.of("titulo", "Com observação", "receitaId", receita), 200);
+        JsonNode itens = criado.get("rascunho").get("secoes").get(0).get("itens");
+        assertThat(itens.get(0).get("observacao").asString()).isEqualTo("Sem dor, respirando fundo.");
+        assertThat(itens.get(1).path("observacao").isNull() || itens.get(1).path("observacao").isMissingNode()).isTrue();
+        assertThat(itens.get(2).path("observacao").isNull() || itens.get(2).path("observacao").isMissingNode()).isTrue();
+
+        String id = criado.get("plano").get("id").asString();
+        JsonNode p = api.post("/planos-mobilidade/" + id + "/publicar", treinador,
+                Map.of("versao", criado.get("plano").get("versao").asLong(), "confirmarAvisos", true), 200);
+        assertThat(api.get("/planos-mobilidade/" + id + "/versoes/1", treinador, 200).get("conteudo").get("secoes").get(0)
+                .get("itens").get(0).get("observacao").asString()).isEqualTo("Sem dor, respirando fundo.");
+        JsonNode copia = api.post("/planos-mobilidade/" + id + "/replicar", treinador,
+                Map.of("titulo", "Próximo ciclo", "inicio", "2026-11-01", "fim", "2026-11-14"), 200);
+        assertThat(copia.get("rascunho").get("secoes").get(0).get("itens").get(0).get("observacao").asString())
+                .isEqualTo("Sem dor, respirando fundo.");
+        String modeloSalvo = api.post("/planos-mobilidade/" + id + "/salvar-como-receita", treinador,
+                Map.of("nome", "Modelo salvo com observação"), 200).get("id").asString();
+        assertThat(api.get("/receitas/" + modeloSalvo, treinador, 200).get("conteudo").get("secoes").get(0).get("itens").get(0)
+                .get("observacao").asString()).isEqualTo("Sem dor, respirando fundo.");
+
+        // Acima de 300 (depois do strip): recusado no rascunho e no modelo, sem o texto na resposta.
+        String longa = "Observação fictícia " + "x".repeat(300);
+        Map<String, Object> longo = item("Lunge", null, null, UUID.randomUUID());
+        longo.put("observacao", longa);
+        String recusaDoRascunho = api.put("/planos-mobilidade/" + id + "/rascunho", treinador, ApiDeTeste.rascunho("Com observação",
+                conteudo(secao("Quadril", UUID.randomUUID(), longo)), p.get("plano").get("versao").asLong()), 400).toString();
+        assertThat(recusaDoRascunho).doesNotContain("fictícia").doesNotContain("xxxxxxxx");
+        String recusaDoModelo = api.post("/receitas", treinador, Map.of("tipo", "MOBILIDADE", "nome", "Mobilidade longa",
+                "conteudo", conteudo(secao("Quadril", null, longo))), 400).toString();
+        assertThat(recusaDoModelo).doesNotContain("fictícia").doesNotContain("xxxxxxxx");
+    }
+
     @Test
     void outraConsultoriaEOutroAlunoRecebem404() throws Exception {
         String receita = modelo().get("id").asString();

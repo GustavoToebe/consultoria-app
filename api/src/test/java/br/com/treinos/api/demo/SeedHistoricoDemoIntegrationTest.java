@@ -178,6 +178,6 @@ class SeedHistoricoDemoIntegrationTest extends AbstractIntegrationTest {
 
     private static ConteudoMobilidade mobilidade() {
         return new ConteudoMobilidade(null, List.of(new ConteudoMobilidade.Secao(UUID.randomUUID(), "Sequência",
-                List.of(new ConteudoMobilidade.Item(UUID.randomUUID(), "Gato-vaca", "2x10", null)))));
+                List.of(new ConteudoMobilidade.Item(UUID.randomUUID(), "Gato-vaca", "2x10", null, null)))));
     }
 }

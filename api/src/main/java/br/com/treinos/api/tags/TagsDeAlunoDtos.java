@@ -11,7 +11,7 @@ public final class TagsDeAlunoDtos {
     private TagsDeAlunoDtos() { }
 
     /** A tag como a ficha e a lista de alunos a mostram (só a equipe a recebe). */
-    public record TagResumo(UUID id, String nome, CorDeTag cor) {
+    public record TagResumo(UUID id, String nome, String cor) {
         @Override
         public String toString() {
             return "TagResumo[" + id + "]";
@@ -19,7 +19,7 @@ public final class TagsDeAlunoDtos {
     }
 
     /** A tag na lista da consultoria. {@code versao} é a do PUT e do DELETE; {@code totalAlunos} inclui alunos inativos. */
-    public record TagDaConsultoria(UUID id, String nome, CorDeTag cor, long totalAlunos, Long versao) {
+    public record TagDaConsultoria(UUID id, String nome, String cor, long totalAlunos, Long versao) {
         @Override
         public String toString() {
             return "TagDaConsultoria[" + id + "]";
@@ -27,7 +27,7 @@ public final class TagsDeAlunoDtos {
     }
 
     /**
-     * {@code cor} é o código de {@link CorDeTag}; {@code versao} só vale no PUT (lock otimista; ausente = 409). Tudo é conferido no
+     * {@code cor} é hex {@code #RRGGBB} (sem diferença de caixa; a resposta traz em maiúsculas); {@code versao} só vale no PUT (lock otimista; ausente = 409). Tudo é conferido no
      * serviço (422 {@code TAG_INVALIDA} com o campo), para o erro nunca repetir o valor enviado.
      */
     public record TagRequest(String nome, String cor, Long versao) {

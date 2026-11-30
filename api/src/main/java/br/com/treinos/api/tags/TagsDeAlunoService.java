@@ -27,9 +27,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -45,6 +47,8 @@ public class TagsDeAlunoService {
     /** Tamanho da coluna {@code tag_aluno.nome_normalizado} (V093). */
     static final int NOME_NORMALIZADO_MAXIMO = 60;
     static final int TAGS_POR_ALUNO = 10;
+    /** A cor da tag (V121, {@code ck_tag_aluno_cor}): hex livre, gravado em maiúsculas. */
+    private static final Pattern COR = Pattern.compile("#[0-9A-Fa-f]{6}");
 
     private final TagAlunoRepository tags;
     private final AlunoTagRepository ligacoes;
@@ -194,7 +198,7 @@ public class TagsDeAlunoService {
 
     // ---- validação ----
 
-    private record Dados(String nome, CorDeTag cor) {
+    private record Dados(String nome, String cor) {
         @Override
         public String toString() {
             return "Dados[...]";
@@ -215,14 +219,14 @@ public class TagsDeAlunoService {
             // Alfabetos que decompõem (hangul) passam de 60 depois do NFD e estourariam a coluna nome_normalizado.
             problemas.add(new ApiError.FieldError("nome", "Este nome é longo demais; use um nome mais curto."));
         }
-        CorDeTag cor = CorDeTag.ler(r.cor()).orElse(null);
-        if (cor == null) {
-            problemas.add(new ApiError.FieldError("cor", "Escolha uma das cores."));
+        String cor = r.cor() == null ? "" : r.cor().strip();
+        if (!COR.matcher(cor).matches()) {
+            problemas.add(new ApiError.FieldError("cor", "Escolha uma cor válida."));
         }
         if (!problemas.isEmpty()) {
             throw new ValidacaoException("Confira os dados da tag.", "TAG_INVALIDA", problemas);
         }
-        return new Dados(nome, cor);
+        return new Dados(nome, cor.toUpperCase(Locale.ROOT));
     }
 
     // ---- apoio ----

@@ -299,8 +299,8 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
             var primeira = Flyway.configure().dataSource(urlDe(banco), migrador, SENHA_MIGRADOR).locations("classpath:db/migration")
                     .placeholders(papel).load().migrate();
             assertThat(primeira.success).isTrue();
-            // V112 regras de atenção, V113 cardio na biblioteca e V114 exceção por aluno (renumeradas de V190, V199 e V191 no merge da leva 1); V115 origem da receita; V116 texto de "Outro" no plano da inscrição; V117 funcionalidades das consultorias existentes; V118 formato JPG e PNG da importação assistida; V119 paleta de 10 cores das tags de aluno; V120 pedidos de cadastro pendentes de confirmação por e-mail.
-            assertThat(primeira.migrationsExecuted).isEqualTo(119);
+            // V112 regras de atenção, V113 cardio na biblioteca e V114 exceção por aluno (renumeradas de V190, V199 e V191 no merge da leva 1); V115 origem da receita; V116 texto de "Outro" no plano da inscrição; V117 funcionalidades das consultorias existentes; V118 formato JPG e PNG da importação assistida; V119 paleta de 10 cores das tags de aluno; V120 pedidos de cadastro pendentes de confirmação por e-mail; V121 cor das tags de aluno em hex.
+            assertThat(primeira.migrationsExecuted).isEqualTo(120);
             try (Connection c = como(banco, app, SENHA_APP); Statement st = c.createStatement()) {
                 assertThatThrownBy(() -> st.executeQuery("SELECT * FROM flyway_schema_history")).hasMessageContaining("permission denied");
                 // V120: a tabela global dos pedidos de cadastro chega ao app pelos privilégios padrão (lê e apaga; a limpeza é do app).

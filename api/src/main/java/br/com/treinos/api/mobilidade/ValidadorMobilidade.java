@@ -54,6 +54,10 @@ public class ValidadorMobilidade {
                 if (item.videoUrl() != null && !item.videoUrl().isBlank() && !videoUrls.valida(item.videoUrl())) {
                     c.erro(ci + ".videoUrl", "Link de vídeo não aceito. Use um link https do YouTube.");
                 }
+                // O texto nunca vai para a mensagem: só o limite.
+                if (item.observacao() != null && item.observacao().length() > ConteudoMobilidade.OBSERVACAO_MAXIMO) {
+                    c.erro(ci + ".observacao", "Observação com mais de " + ConteudoMobilidade.OBSERVACAO_MAXIMO + " caracteres.");
+                }
             }
         }
         if (inicio != null && fim != null && fim.isBefore(inicio)) {
