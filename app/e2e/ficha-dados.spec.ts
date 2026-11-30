@@ -104,27 +104,31 @@ for (const largura of [1280, 1920]) {
     await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anamnese', exact: true })).toBeVisible();
     await expect(page.getByLabel('Valor: R$ 997,00 por trimestre')).toBeVisible();
-    const esquerda = await Promise.all(ESQUERDA.map((t) => caixaDoCartao(page, t)));
-    const direita = await Promise.all(DIREITA.map((t) => caixaDoCartao(page, t)));
-    // As duas colunas começam no mesmo topo e a direita vem depois da esquerda.
-    expect(Math.abs(esquerda[0].y - direita[0].y)).toBeLessThanOrEqual(1);
-    expect(direita[0].x).toBeGreaterThan(esquerda[0].x + esquerda[0].width);
-    for (const coluna of [esquerda, direita]) {
-      // Uma pilha: mesma borda esquerda, na ordem, e o mesmo vão (24 px) entre cada par, sem alinhar com a outra coluna.
-      for (const c of coluna) expect(Math.abs(c.x - coluna[0].x)).toBeLessThanOrEqual(1);
-      for (const v of vaos(coluna)) expect(Math.abs(v - 24)).toBeLessThanOrEqual(1);
-    }
-    // Uma proporção para a página toda: 3 para 2.
-    expect(esquerda[0].width / direita[0].width).toBeGreaterThan(1.45);
-    expect(esquerda[0].width / direita[0].width).toBeLessThan(1.55);
     // Em duas colunas não há o cartão "Lesões ativas" separado: as ativas ficam no topo do histórico.
     await expect(page.getByRole('heading', { name: 'Lesões ativas' })).toHaveCount(0);
-    // O Histórico embaixo das duas: 24 px abaixo da coluna mais alta, da borda esquerda da 1ª à direita da 2ª, e em tabela.
-    const historico = await caixaDoCartao(page, 'Histórico de lesões');
-    const fundo = Math.max(...[esquerda.at(-1)!, direita.at(-1)!].map((c) => c.y + c.height));
-    expect(Math.abs(historico.y - fundo - 24)).toBeLessThanOrEqual(1);
-    expect(Math.abs(historico.x - esquerda[0].x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(historico.x + historico.width - (direita[0].x + direita[0].width))).toBeLessThanOrEqual(1);
+    // As listas de dados da coluna estreita trocam de "em linha" para empilhado no próprio onLayout, uma a uma, e as caixas
+    // saem de leituras separadas: só valem com o layout parado (falha de 30/11, vão Acesso → Anamnese medido com 16 px de erro).
+    await expect(async () => {
+      const esquerda = await Promise.all(ESQUERDA.map((t) => caixaDoCartao(page, t)));
+      const direita = await Promise.all(DIREITA.map((t) => caixaDoCartao(page, t)));
+      // As duas colunas começam no mesmo topo e a direita vem depois da esquerda.
+      expect(Math.abs(esquerda[0].y - direita[0].y)).toBeLessThanOrEqual(1);
+      expect(direita[0].x).toBeGreaterThan(esquerda[0].x + esquerda[0].width);
+      for (const coluna of [esquerda, direita]) {
+        // Uma pilha: mesma borda esquerda, na ordem, e o mesmo vão (24 px) entre cada par, sem alinhar com a outra coluna.
+        for (const c of coluna) expect(Math.abs(c.x - coluna[0].x)).toBeLessThanOrEqual(1);
+        for (const v of vaos(coluna)) expect(Math.abs(v - 24)).toBeLessThanOrEqual(1);
+      }
+      // Uma proporção para a página toda: 3 para 2.
+      expect(esquerda[0].width / direita[0].width).toBeGreaterThan(1.45);
+      expect(esquerda[0].width / direita[0].width).toBeLessThan(1.55);
+      // O Histórico embaixo das duas: 24 px abaixo da coluna mais alta, da borda esquerda da 1ª à direita da 2ª, e em tabela.
+      const historico = await caixaDoCartao(page, 'Histórico de lesões');
+      const fundo = Math.max(...[esquerda.at(-1)!, direita.at(-1)!].map((c) => c.y + c.height));
+      expect(Math.abs(historico.y - fundo - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(historico.x - esquerda[0].x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(historico.x + historico.width - (direita[0].x + direita[0].width))).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 10_000 });
     // (25/11: as duas colunas não têm mais teto de 1400; a borda direita acima já prova que o histórico segue a largura delas.)
     await expect(page.getByRole('table', { name: 'Lesões' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Lesões' })).toHaveCount(0);

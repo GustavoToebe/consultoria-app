@@ -74,6 +74,9 @@ for (const largura of [390, 1280]) {
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-blocos-claro-${largura}`);
 
+    // Relógio parado antes de iniciar (ver o teste do bloco 2): com o tempo correndo, o laço de tempo real do relógio falso
+    // desfaz o fastForward (falha de 30/11 no 'Pausado': o tempo andou com o timer pausado).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     const timer = page.getByRole('timer', { name: 'Timer do bloco 1' });
     await expect(timer.getByText('Estímulo', { exact: true })).toBeVisible();
@@ -122,6 +125,9 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, 'ESCURO');
     await expect(page.getByText('Bloco 1 · Intervalado', { exact: true })).toBeVisible();
     await capturar(page, `cardio-blocos-escuro-${largura}`);
+    // Relógio parado antes de iniciar (ver o teste do bloco 2): com o tempo correndo, o laço de tempo real do relógio falso
+    // desfaz o fastForward (falha de 30/11 no 'Pausado': o tempo andou com o timer pausado).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 1', exact: true }).click();
     // 2 voltas (2 min) + o 3º estímulo (30 s) + 10 s da recuperação da volta 3.
     await page.clock.fastForward('02:40');
@@ -160,6 +166,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('6 × 30 s all-out / 3 min (passiva) · ~25 min', { exact: true })).toBeVisible();
     await expect(page.getByText('Aquecimento 4 min · Desaquecimento 3 min', { exact: true })).toBeVisible();
     await capturar(page, `cardio-sit-escuro-${largura}`);
+    // Relógio parado: com o tempo correndo, o laço de tempo real do relógio falso pode voltar o Date.now depois de um
+    // fastForward e congelar o timer (falha intermitente de 30/11 sob 8 workers; trace: tela parada em "2:00" por 10 s).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole('button', { name: 'Iniciar timer do bloco 2', exact: true }).click();
     // 4 min de aquecimento + o 1º tiro (30 s) + 1 min da recuperação passiva da volta 1.
     await page.clock.fastForward('05:30');

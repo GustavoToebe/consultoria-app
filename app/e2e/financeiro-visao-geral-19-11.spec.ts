@@ -34,6 +34,8 @@ const caixa = async (l: Locator) => {
   if (!c) throw new Error('sem caixa');
   return c;
 };
+/** A Grade nasce em 1 coluna e a Tabela vazia até o primeiro onLayout; as caixas são lidas uma a uma: confere de novo até assentar (falha de 30/11). */
+const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ timeout: 10_000 });
 
 /** Cartões agrupados por linha (pelo topo): quantos em cada linha, e cada linha com a mesma altura e a mesma largura. */
 async function linhasDosCartoes(page: Page, rotulos: string[]) {
@@ -59,11 +61,15 @@ for (const [largura, indicadores, parcelas] of [
 ] as const) {
   test(`grade dos indicadores em ${largura}: ${indicadores.join(' + ')} e resultado do mês ${parcelas.join(' + ')}, mesma altura na linha`, async ({ page }, testInfo) => {
     const { errosDaPagina } = await abrir(page, largura);
-    const seis = await linhasDosCartoes(page, INDICADORES);
-    const quatro = await linhasDosCartoes(page, PARCELAS);
+    let seis!: Awaited<ReturnType<typeof linhasDosCartoes>>;
+    let quatro!: Awaited<ReturnType<typeof linhasDosCartoes>>;
+    await assentado(async () => {
+      seis = await linhasDosCartoes(page, INDICADORES);
+      quatro = await linhasDosCartoes(page, PARCELAS);
+      expect(seis.porLinha).toEqual(indicadores);
+      expect(quatro.porLinha).toEqual(parcelas);
+    });
     testInfo.annotations.push({ type: `grade em ${largura}`, description: `indicadores ${seis.largura} px, resultado ${quatro.largura} px` });
-    expect(seis.porLinha).toEqual(indicadores);
-    expect(quatro.porLinha).toEqual(parcelas);
     // Os títulos seguem h2 (a tela não perdeu a navegação por títulos).
     await expect(page.getByRole('heading', { name: 'Valor médio por aluno', level: 2 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -91,9 +97,10 @@ for (const largura of [1280, 1920]) {
     const { errosDaPagina } = await abrir(page, largura);
     const tabela = page.getByRole('table', { name: 'Cobranças vencidas em aberto' });
     await expect(tabela).toBeVisible();
-    const cabecalho = await Promise.all((await tabela.getByRole('columnheader').all()).map(caixa));
     const linhas = tabela.getByRole('row');
     await expect(linhas).toHaveCount(INADIMPLENTES.length + 1);
+    await assentado(async () => {
+    const cabecalho = await Promise.all((await tabela.getByRole('columnheader').all()).map(caixa));
     for (let r = 1; r <= INADIMPLENTES.length; r++) {
       const celulas = await Promise.all((await linhas.nth(r).getByRole('cell').all()).map(caixa));
       expect(celulas).toHaveLength(cabecalho.length);
@@ -123,6 +130,7 @@ for (const largura of [1280, 1920]) {
     // O botão fica centrado na primeira linha do nome, não 11 px abaixo dela.
     const botao = await caixa(linha.getByRole('button', { name: /^Registrar pagamento de Aluno Ficticio Tres/ }));
     expect(Math.abs(botao.y + botao.height / 2 - (nome.y + 11))).toBeLessThan(3);
+    });
     expect(errosDaPagina).toEqual([]);
   });
 }

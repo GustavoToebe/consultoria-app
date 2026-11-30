@@ -98,10 +98,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await opcao(painel, 'Último registro', 'Nunca registrou').click();
       await marcar(page, painel, 'Responsável', 'Todos', ['Bia Fictícia', 'Sem responsável']);
 
-      // Nada foi gravado com o painel aberto.
+      // Com o painel aberto o endereço não muda; só sai a contagem do "Mostrar N" (300 ms sem mudança, useContagemDoRascunho),
+      // que é um GET /alunos igual ao da lista. Espera a contagem do rascunho final: depois dela, o único pedido novo é o do Aplicar
+      // (falha de 30/11: o toEqual abaixo lia a contagem de um rascunho ainda pela metade).
+      const aplicar = painel.getByRole('button', { name: /^Mostrar \d/ });
+      await expect(aplicar).toBeVisible();
       expect(busca(page).get('situacao')).toBeNull();
-      expect(filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
-      await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+      await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, nenhum ligado');
+      await aplicar.click();
       await expect(painel).toHaveCount(0);
 
       await expect.poll(() => busca(page).get('situacao')).toBe('TODOS');
