@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { comentarComoAluno, comentarComoEquipe, listarComentariosDaEquipe, listarComentariosDoAluno } from '../api/comunidade';
@@ -135,4 +136,18 @@ it('a equipe com moderar responde no post do mural pela rota dela; no vídeo e s
   expect(r.root.findAllByProps({ accessibilityLabel: 'Responder como equipe' })).toHaveLength(0);
   await act(async () => { r.update(equipe(POST, false)); });
   expect(r.root.findAllByProps({ accessibilityLabel: 'Responder como equipe' })).toHaveLength(0);
+});
+
+it('o bloco de escrever do rodapé não usa flexBasis nem flexGrow (no Yoga viraria altura e esconderia os comentários) e a lista e o campo seguem visíveis', async () => {
+  listar.mockResolvedValueOnce({ itens: de(1, 5), total: 5 });
+  let r!: ReactTestRenderer;
+  await act(async () => { r = create(folha(AULA)); });
+  let no = r.root.findByProps({ accessibilityLabel: 'Seu comentário' }).parent;
+  while (no && !no.props.style) no = no.parent;
+  const estilo = StyleSheet.flatten(no?.props.style);
+  expect(estilo.flexBasis).toBeUndefined();
+  expect(estilo.flexGrow).toBeUndefined();
+  expect(estilo.width).toBe('100%');
+  expect(textos(r)).toEqual(expect.arrayContaining(de(1, 5).map((c) => c.texto)));
+  expect(botao(r, 'Comentar')).toBeDefined();
 });
