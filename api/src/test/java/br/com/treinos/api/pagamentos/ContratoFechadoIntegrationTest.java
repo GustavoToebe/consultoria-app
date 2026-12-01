@@ -86,6 +86,8 @@ class ContratoFechadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(previa.get("somaCentavos").asLong()).isEqualTo(100_000);
         assertThat(previa.get("fecha").asBoolean()).isTrue();
         assertThat(previa.get("diferencaCentavos").asLong()).isZero();
+        // O restante (total − entrada) vem do servidor: a tela só o mostra ao lado da entrada.
+        assertThat(previa.get("restanteCentavos").asLong()).isEqualTo(80_000);
         assertThat(previa.get("parcelas")).hasSize(3);
         assertThat(previa.get("parcelas").get(0).get("descricao").asString()).isEqualTo("Entrada");
         assertThat(previa.get("parcelas").get(0).get("numero").isNull()).isTrue();
@@ -139,6 +141,8 @@ class ContratoFechadoIntegrationTest extends AbstractIntegrationTest {
         List<Long> valores = previa.get("parcelas").valueStream().map(p -> p.get("valorCentavos").asLong()).toList();
         assertThat(valores).containsExactly(3_333L, 3_333L, 3_335L);
         assertThat(previa.get("fecha").asBoolean()).isTrue();
+        // Sem entrada, o restante é o próprio total.
+        assertThat(previa.get("restanteCentavos").asLong()).isEqualTo(10_001);
 
         // A tela pode editar as parcelas: o servidor só confere a soma.
         List<Map<String, Object>> editadas = List.of(parcela(HOJE.plusDays(5), 5_000), parcela(HOJE.plusMonths(1), 5_001));
@@ -168,6 +172,8 @@ class ContratoFechadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(previa.get("somaCentavos").asLong()).isEqualTo(9_000);
         assertThat(previa.get("fecha").asBoolean()).isFalse();
         assertThat(previa.get("diferencaCentavos").asLong()).isEqualTo(1_000);
+        // O restante não depende das parcelas editadas (que somam 8.000): é total − entrada.
+        assertThat(previa.get("restanteCentavos").asLong()).isEqualTo(9_000);
         // A prévia não grava nada.
         assertThat(contrato.cobrancas(aluno)).isEmpty();
     }
@@ -253,6 +259,23 @@ class ContratoFechadoIntegrationTest extends AbstractIntegrationTest {
         recorrente.put("diaVencimento", 5);
         assertThat(campos(contrato.contratar(aluno, recorrente, 422))).containsExactly("valorTotalCentavos");
         assertThat(api.get("/alunos/" + aluno + "/contratacoes", admin, 200)).isEmpty();
+    }
+
+    @Test
+    void entradaIgualAoTotalNoSaldoLivreDeixaRestanteZeroENasParcelasFixasDa422NaEntrada() throws Exception {
+        Map<String, Object> entrada = entrada(5_000, HOJE, false, null);
+        Map<String, Object> saldo = new LinkedHashMap<>(pedidoDaPrevia(5_000L, entrada, null, null, null));
+        saldo.put("modoCobranca", "SALDO_ABERTO");
+        saldo.remove("quantidade");
+        saldo.remove("primeiroVencimento");
+        JsonNode previa = api.post(PREVIA, admin, saldo, 200);
+        assertThat(previa.get("fecha").asBoolean()).isTrue();
+        assertThat(previa.get("restanteCentavos").asLong()).isZero();
+
+        Map<String, Object> pedido = pedidoDaPrevia(5_000L, entrada, 3, HOJE.plusMonths(1), null);
+        JsonNode erro = api.post(PREVIA, admin, pedido, 422);
+        assertThat(campos(erro)).containsExactly("entrada.valorCentavos");
+        assertThat(ContratoDeTeste.mensagens(erro)).contains("Use Entrada + saldo livre ou um plano de parcela única.").doesNotContain("5000");
     }
 
     private static List<String> campos(JsonNode erro) {

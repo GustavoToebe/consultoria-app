@@ -47,8 +47,15 @@ public final class ImportacaoDtos {
     public record Reconhecimento(String trilha, List<AbaReconhecida> abas, Integer aba, String destino) {
     }
 
+    /**
+     * Só nas cobranças (nos outros destinos, 0 e false): {@code naoCasaram} = das linhas com erro, as recusadas pelo aluno;
+     * {@code abertas} e {@code pagas} = as cobranças a criar; {@code abertasVencidas} = abertas com vencimento antes de hoje;
+     * {@code abertasNaJanelaDeLembrete} = abertas com vencimento de hoje-32 a hoje+15 (entram na régua de lembretes);
+     * {@code pausaAutomaticaLigada} = a pausa automática por atraso da consultoria está ligada.
+     */
     public record Previa(String hash, int linhas, int novos, int atualizados, int ignorados, int comErro,
-                         List<Erro> erros, int errosAlem, List<Amostra> amostra) {
+                         List<Erro> erros, int errosAlem, List<Amostra> amostra, int naoCasaram, int abertas, int pagas,
+                         int abertasVencidas, int abertasNaJanelaDeLembrete, boolean pausaAutomaticaLigada) {
     }
 
     public record Item(UUID id, String nomeArquivo, String destino, String nomeUsuario, Instant criadoEm,

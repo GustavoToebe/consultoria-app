@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { Apple, Check, Download, Dumbbell, FileSpreadsheet, FileUp, FlaskConical, Pill, Scale, Trash2, Undo2, Users, type LucideIcon } from 'lucide-react-native';
+import { Apple, Check, Download, Dumbbell, FileSpreadsheet, FileUp, FlaskConical, Pill, Scale, Trash2, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useId, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -12,7 +12,8 @@ import {
   opcoesDaLinhaDoCabecalho, opcoesDoCampoDaColuna, paginaDaPlanilha, primeiraLinhaDeDados, resumoDaValidacao, tamanhoParaTela, textoDoQueVaiAcontecer, tipoDoArquivo,
   totalDeAjustes, type AjustesDaTabela, type EtapaDaImportacao, type MapaDaImportacao,
 } from '../../dominio/assistenteDaImportacao';
-import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, type Destino, type DestinoDaImportacao } from '../../dominio/mapeamentoDaImportacao';
+import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, podeCampoSensivel, type Destino, type DestinoDaImportacao } from '../../dominio/mapeamentoDaImportacao';
+import { avisoDosLembretes, CAMINHO_DAS_COBRANCAS, COMO_O_ALUNO_E_RECONHECIDO, contagensDaPrevia, textoDaPreviaDeCobrancas, textoDoResultadoDeCobrancas, type PreviaDeCobrancas } from '../../dominio/importacaoDeCobrancas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   ARQUIVOS, CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SITUACOES,
@@ -40,6 +41,7 @@ import { FolhaNovaImportacao } from './FolhaNovaImportacao';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { corDoNumero } from '../../ui/indicador';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { LinkTexto } from '../../ui/LinkTexto';
 import { Selo, type TipoSelo } from '../../ui/Selo';
 import { coresDaSelecao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
@@ -92,9 +94,9 @@ const tituloDoDetalhe = (destino: string) => (destino === 'assistida' ? ROTULO_A
  * filtros, no endereço (`?destino=&situacao=&arquivo=&de=&ate=`; `docs/planos/filtros-nas-listas.md`, D10 e lote 2).
  */
 export function TelaImportacao() {
-  const { pode, migracaoAssistidaHabilitada } = useSessao();
+  const { pode, migracaoAssistidaHabilitada, pagamentosHabilitados } = useSessao();
   const router = useRouter();
-  const permitidos = destinosPermitidos(pode);
+  const permitidos = destinosPermitidos(pode, pagamentosHabilitados);
   const filtros = lerDoEndereco(useLocalSearchParams<Record<keyof ParametrosDoEndereco, string>>(), permitidos);
   const [pagina, setPagina] = useState(0);
   const [modelos, setModelos] = useState(false);
@@ -199,12 +201,24 @@ function ResultadoDaImportacao({ dados }: { dados: DetalheDeImportacao }) {
   return (
     <>
       <Texto variante="suave">{`${rotuloDoDestino(dados.destino)} · ${dataHoraParaTela(dados.criadoEm)} · arquivo ${dados.nomeArquivo}`}</Texto>
-      <Numeros itens={[
-        { rotulo: 'Novos', valor: dados.novos },
-        { rotulo: 'Atualizados', valor: dados.atualizados },
-        { rotulo: 'Já existiam (ficaram como estavam)', valor: dados.ignorados },
-        { rotulo: 'Com erro (ficaram de fora)', valor: dados.comErro, tipo: dados.comErro > 0 ? 'perigo' : undefined },
-      ]} />
+      {dados.destino === 'cobrancas' ? (
+        <>
+          <Texto>{textoDoResultadoDeCobrancas(dados)}</Texto>
+          <Numeros itens={[
+            { rotulo: 'Cobranças criadas', valor: dados.novos },
+            { rotulo: 'Já importadas antes (ficaram como estavam)', valor: dados.ignorados },
+            { rotulo: 'Não importadas (com erro)', valor: dados.comErro, tipo: dados.comErro > 0 ? 'perigo' : undefined },
+          ]} />
+          <LinkTexto href={CAMINHO_DAS_COBRANCAS} texto="Ver em Financeiro › Cobranças" />
+        </>
+      ) : (
+        <Numeros itens={[
+          { rotulo: 'Novos', valor: dados.novos },
+          { rotulo: 'Atualizados', valor: dados.atualizados },
+          { rotulo: 'Já existiam (ficaram como estavam)', valor: dados.ignorados },
+          { rotulo: 'Com erro (ficaram de fora)', valor: dados.comErro, tipo: dados.comErro > 0 ? 'perigo' : undefined },
+        ]} />
+      )}
       {dados.erros.length > 0 ? (
         <Cartao titulo="Linhas que ficaram de fora" descricao="Corrija na planilha e importe só essas linhas de novo. O CSV traz linha, campo e motivo de cada uma."
           acoes={<Botao rotulo="Baixar CSV de erros" tipo="secundario" Icone={Download} carregando={baixando} aoTocar={baixar} />}>
@@ -311,18 +325,18 @@ function Etapas({ etapa, estreita }: { etapa: EtapaDaImportacao; estreita: boole
  * antes, pela guarda de saída dos editores.
  */
 export function AssistenteDaImportacao() {
-  const { pode } = useSessao();
+  const { pode, pagamentosHabilitados } = useSessao();
   const { cores } = useTema();
   const router = useRouter();
   const { avisar } = useAviso();
   const { confirmar: confirmarSaida } = useSaidaGuardada();
   const sairSemPerguntar = useSairSemPerguntar();
-  const destinos = destinosPermitidos(pode);
-  const podeSensivel = pode('ALUNO_SENSIVEL_ALTERAR');
+  const destinos = destinosPermitidos(pode, pagamentosHabilitados);
   const podeCompleta = pode('ALUNO_ALTERAR');
   const [etapa, setEtapa] = useState<EtapaDaImportacao>(1);
   const [largura, setLargura] = useState<number>(LARGURA_MAXIMA);
   const [destino, setDestino] = useState<Destino | null>(destinos.length === 1 ? destinos[0] : null);
+  const podeSensivel = podeCampoSensivel(destino, pode);
   const [arquivo, setArquivo] = useState<ArquivoEscolhido | null>(null);
   const [colunas, setColunas] = useState<ColunasDaImportacao | null>(null);
   const [aba, setAba] = useState(0);
@@ -597,6 +611,11 @@ export function AssistenteDaImportacao() {
                 <Texto variante="pequeno">Número da linha no arquivo com o nome das colunas, já escolhida pelo app: troque se estiver errada. As linhas acima dela não entram nos dados. Escolha Nenhuma se a planilha começa direto nos dados; as colunas viram A, B, C…</Texto>
               </View>
             </Cartao>
+            {destino.id === 'cobrancas' ? (
+              <Cartao titulo="Como o aluno é reconhecido">
+                <Texto>{COMO_O_ALUNO_E_RECONHECIDO}</Texto>
+              </Cartao>
+            ) : (
             <Cartao titulo="Quem já está cadastrado">
               <View style={estilos.campo}>
                 <EscolhaEmFolha rotulo="Reconhecer pelo" valor={chave} aoMudar={(v) => { setChave(v); setPrevia(null); }} opcoes={destino.chaves} />
@@ -608,6 +627,7 @@ export function AssistenteDaImportacao() {
                 <Texto variante="pequeno">{explicacaoDosExistentes(existentes)}</Texto>
               </View>
             </Cartao>
+            )}
           </>
         ) : null}
 
@@ -629,14 +649,18 @@ export function AssistenteDaImportacao() {
             {ocupado && !previa ? <><Texto variante="suave">Validando a planilha…</Texto><Esqueleto cartoes={1} /></> : null}
             {previa && resumo ? (
               <>
-                <Numeros itens={[
-                  { rotulo: 'Total', valor: resumo.total },
-                  { rotulo: 'Novos', valor: previa.novos },
-                  { rotulo: 'Atualizados', valor: previa.atualizados },
-                  { rotulo: 'Já existem (ficam como estão)', valor: previa.ignorados },
-                  { rotulo: 'Com erro (ficam de fora)', valor: previa.comErro, tipo: 'perigo' },
-                ]} />
-                <Texto>{textoDoQueVaiAcontecer(previa)}</Texto>
+                {destino.id === 'cobrancas' ? <PreviaDasCobrancas previa={previa} /> : (
+                  <>
+                    <Numeros itens={[
+                      { rotulo: 'Total', valor: resumo.total },
+                      { rotulo: 'Novos', valor: previa.novos },
+                      { rotulo: 'Atualizados', valor: previa.atualizados },
+                      { rotulo: 'Já existem (ficam como estão)', valor: previa.ignorados },
+                      { rotulo: 'Com erro (ficam de fora)', valor: previa.comErro, tipo: 'perigo' },
+                    ]} />
+                    <Texto>{textoDoQueVaiAcontecer(previa)}</Texto>
+                  </>
+                )}
                 {previa.comErro > 0 ? (
                   <Cartao titulo="Linhas com erro" descricao="Ficam de fora se você confirmar agora. Ajuste os valores diretamente na tabela e valide de novo."
                     acoes={<Botao rotulo="Corrigir na tabela" tipo="secundario" aoTocar={() => { setSoComErro(true); setEtapa(3); }} />}>
@@ -667,8 +691,30 @@ export function AssistenteDaImportacao() {
 }
 
 const ICONES_DO_DESTINO: Record<DestinoDaImportacao, LucideIcon> = {
-  alunos: Users, pesos: Scale, exercicios: Dumbbell, alimentos: Apple, suplementos: Pill, outros: FlaskConical,
+  alunos: Users, pesos: Scale, exercicios: Dumbbell, alimentos: Apple, suplementos: Pill, outros: FlaskConical, cobrancas: Wallet,
 };
+
+/**
+ * Prévia das cobranças: as três contagens (casaram, não casaram, com outro erro) e o que a confirmação vai criar. O motivo de
+ * cada linha recusada fica na lista de erros abaixo, como nos outros destinos.
+ */
+function PreviaDasCobrancas({ previa }: { previa: PreviaDeCobrancas }) {
+  const c = contagensDaPrevia(previa);
+  const aviso = avisoDosLembretes(previa);
+  return (
+    <>
+      <Numeros itens={[
+        { rotulo: 'Total', valor: previa.linhas },
+        { rotulo: 'Casaram com um aluno', valor: c.casaram },
+        { rotulo: 'Não casaram (ficam de fora)', valor: c.naoCasaram, tipo: 'perigo' },
+        { rotulo: 'Com outro erro (ficam de fora)', valor: c.comOutroErro, tipo: 'perigo' },
+      ]} />
+      <Texto>{textoDaPreviaDeCobrancas(previa)}</Texto>
+      {/* Com a pausa automática ligada, o aviso fica em âmbar: a cobrança vencida importada pode pausar o aluno. */}
+      {aviso ? (previa.pausaAutomaticaLigada ? <Alerta tom="atencao" texto={aviso} /> : <Texto variante="suave">{aviso}</Texto>) : null}
+    </>
+  );
+}
 
 /** Um cartão grande com ícone por destino (como a referência de 30/10); o escolhido fica com a seleção invertida. */
 function CartoesDeDestino({ destinos, valor, aoMudar }: { destinos: Destino[]; valor: string | null; aoMudar: (id: string) => void }) {
@@ -749,7 +795,9 @@ function Mapeamento({ destino, colunas, linhaDoCabecalho, chave, mapa, estreita,
           : 'A aba não tem linhas de dados. Volte e confira a aba ou o cabeçalho.'}
       </Texto>
       {!podeSensivel && destino.campos.some((c) => c.sensivel) ? (
-        <Texto variante="pequeno">CPF, endereço, objetivo e observações precisam da permissão de dados sensíveis e não aparecem na lista.</Texto>
+        <Texto variante="pequeno">{destino.id === 'cobrancas'
+          ? 'O CPF precisa da permissão de ver dados sensíveis e não aparece na lista: o aluno é achado só pelo e-mail.'
+          : 'CPF, endereço, objetivo e observações precisam da permissão de dados sensíveis e não aparecem na lista.'}</Texto>
       ) : null}
       <View style={estilos.linha}>
         <View style={estilos.busca}>

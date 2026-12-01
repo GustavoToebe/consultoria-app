@@ -15,6 +15,8 @@ import type { ContratacaoResponse, FormaDePagamento, ModoDeCobranca } from './fi
  *   `diaVencimento` é opcional (usa o dia do início): a tela não manda nenhum deles.
  * - O saldo livre também chama a prévia, só com o total e a entrada (`fecha` = soma ≤ total); entrada acima do total é
  *   o 422 `CONTRATO_INVALIDO` no campo `entrada.valorCentavos`, que a tela mostra no campo.
+ * - Parcelas fixas com a entrada igual ao total (sem `parcelas`): 422 no campo `entrada.valorCentavos` ("não sobra nada
+ *   para parcelar", com a orientação para o saldo livre ou a parcela única).
  */
 
 export type ModoFechado = Exclude<ModoDeCobranca, 'RECORRENTE'>;
@@ -76,6 +78,11 @@ export interface PreviaDoContrato {
   /** Parcelas fixas: diferença zero; saldo livre: soma ≤ total. Só com `true` o "Criar contrato" habilita. */
   fecha: boolean;
   diferencaCentavos: number;
+  /**
+   * Total − entrada (sem entrada, o total): o que as parcelas ou o saldo livre cobrem. Não depende das parcelas editadas. A
+   * tela mostra "Restante" ao lado da Entrada com este número (R1128-C47, 01/12); nunca o calcula.
+   */
+  restanteCentavos: number;
 }
 
 /**

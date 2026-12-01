@@ -1,7 +1,7 @@
 /** Destinos da tela de importação e o mapeamento sugerido pela API (`sugestoes` de `/colunas`). */
 import type { SugestaoDeColuna } from '../api/tipos';
 
-export type DestinoDaImportacao = 'alunos' | 'pesos' | 'exercicios' | 'alimentos' | 'suplementos' | 'outros';
+export type DestinoDaImportacao = 'alunos' | 'pesos' | 'exercicios' | 'alimentos' | 'suplementos' | 'outros' | 'cobrancas';
 
 export interface CampoDaImportacao {
   id: string;
@@ -137,10 +137,39 @@ export const DESTINOS: readonly Destino[] = [
       campo('observacao', 'Observação', false),
     ],
   },
+  {
+    // R1128-C54: cada linha vira uma cobrança avulsa de um aluno que já existe (casado pelo e-mail e, sem ele, pelo CPF).
+    // Só com o financeiro ligado (`destinosPermitidos`); nada que já existe muda, por isso a chave e a regra são fixas.
+    id: 'cobrancas', rotulo: 'Cobranças', permissao: 'FINANCEIRO_ALTERAR',
+    chaves: [{ valor: 'email_cpf', rotulo: 'E-mail ou CPF do aluno' }],
+    existentes: [IGNORAR],
+    campos: [
+      campo('email', 'E-mail do aluno', false),
+      campo('cpf', 'CPF do aluno', false, true),
+      campo('valor', 'Valor', true),
+      campo('vencimento', 'Vencimento', true),
+      campo('descricao', 'Descrição', false),
+      campo('situacao', 'Situação', false),
+      campo('pagamento', 'Data do pagamento', false),
+      campo('forma', 'Forma de pagamento', false),
+    ],
+  },
 ];
 
-export function destinosPermitidos(pode: (codigo: string) => boolean): Destino[] {
-  return DESTINOS.filter((d) => pode(d.permissao));
+/** O aluno da cobrança vem do e-mail ou do CPF: basta uma das duas colunas. */
+const COLUNA_DO_ALUNO = 'E-mail ou CPF do aluno';
+
+/** `pagamentosHabilitados` falso (financeiro desligado na API) tira as cobranças, como o resto do financeiro. */
+export function destinosPermitidos(pode: (codigo: string) => boolean, pagamentosHabilitados = true): Destino[] {
+  return DESTINOS.filter((d) => pode(d.permissao) && (d.id !== 'cobrancas' || pagamentosHabilitados));
+}
+
+/**
+ * Quem vê o CPF na lista do mapeamento: os destinos que gravam o dado pedem `ALUNO_SENSIVEL_ALTERAR`; as cobranças só o leem
+ * para achar o aluno, então basta `ALUNO_SENSIVEL_LER` (a API confere igual).
+ */
+export function podeCampoSensivel(destino: Destino | null, pode: (codigo: string) => boolean): boolean {
+  return pode(destino?.id === 'cobrancas' ? 'ALUNO_SENSIVEL_LER' : 'ALUNO_SENSIVEL_ALTERAR');
 }
 
 /**
@@ -167,5 +196,7 @@ export function mapaDasSugestoes(sugestoes: readonly SugestaoDeColuna[], destino
 export function faltandoColuna(destino: Destino, chave: string, mapa: Record<string, number | null>): string[] {
   const ids = new Set(destino.campos.filter((c) => c.obrigatorio).map((c) => c.id));
   if (destino.id === 'alunos' && chave !== 'nome') ids.add(chave);
-  return [...ids].filter((id) => mapa[id] === null || mapa[id] === undefined).map((id) => destino.campos.find((c) => c.id === id)?.rotulo ?? id);
+  const vazio = (id: string) => mapa[id] === null || mapa[id] === undefined;
+  const faltando = [...ids].filter(vazio).map((id) => destino.campos.find((c) => c.id === id)?.rotulo ?? id);
+  return destino.id === 'cobrancas' && vazio('email') && vazio('cpf') ? [COLUNA_DO_ALUNO, ...faltando] : faltando;
 }

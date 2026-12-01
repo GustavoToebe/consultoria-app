@@ -35,7 +35,8 @@ public class ImportacaoController {
 
     private static final String PERMISSOES = """
             hasAuthority('PERM_ALUNO_ALTERAR') or hasAuthority('PERM_ALUNO_SENSIVEL_ALTERAR') \
-            or hasAuthority('PERM_BIBLIOTECA_ALTERAR') or hasAuthority('PERM_ERGOGENICO_ALTERAR')
+            or hasAuthority('PERM_BIBLIOTECA_ALTERAR') or hasAuthority('PERM_ERGOGENICO_ALTERAR') \
+            or hasAuthority('PERM_FINANCEIRO_ALTERAR')
             """;
 
     private final ImportacaoService service;

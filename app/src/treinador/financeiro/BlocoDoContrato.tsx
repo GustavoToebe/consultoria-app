@@ -4,8 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { previaDoContrato, type PreviaDoContrato, type PreviaDoContratoRequest } from '../../api/financeiroContrato';
 import type { FormaDePagamento, ModoDeCobranca } from '../../api/financeiroTipos';
 import {
-  cobrancasCriadas, corpoDaPreviaDoContrato, ehModoFechado, estadoDoCriar, LEGENDA_DAS_PARCELAS, LIMITES_DO_CONTRATO, linhaDaConferencia, NOTA_DO_RESUMO,
-  errosNaLinha, ordemPorVencimento, parcelasDaPrevia, parcelasParaEditar, parcelasResumidas, primeiroVencimentoSugerido, rotuloDoModo, traduzirErroDoContrato, validarContrato,
+  ajudaDasParcelas, cobrancasCriadas, corpoDaPreviaDoContrato, ehModoFechado, estadoDoCriar, LEGENDA_DAS_PARCELAS, LIMITES_DO_CONTRATO, linhaDaConferencia, NOTA_DO_RESUMO,
+  errosNaLinha, ordemPorVencimento, parcelasDaPrevia, parcelasParaEditar, parcelasResumidas, primeiroVencimentoSugerido, rotuloDoModo, textoDoRestante, traduzirErroDoContrato,
+  validarContrato,
   type CampoDoContrato, type ContratoDigitado, type ErrosDoContrato, type ParcelaDigitada,
 } from '../../dominio/contratoFechado';
 import { FORMAS_MANUAIS, hojeEmBrasilia } from '../../dominio/financeiro';
@@ -111,7 +112,11 @@ export function useContrato(modo: ModoDeCobranca) {
 
 export type Contrato = ReturnType<typeof useContrato>;
 
-/** Valor total, entrada e (nas parcelas fixas) o passo, o primeiro vencimento, a tabela e a conferência. */
+/**
+ * Na ordem da folha (R1128-C47): "Valor do contrato" (Total; Entrada | Restante lado a lado, o Restante vindo da prévia;
+ * "Sem entrada"), "Pagamento da entrada" (data, já paga e a forma, que é só da entrada) e, nas parcelas fixas, as parcelas
+ * do valor restante com a tabela e a conferência; no saldo livre, a seção "Saldo".
+ */
 export function CamposDoContrato({ contrato, tentou }: { contrato: Contrato; tentou: boolean }) {
   const { fechado, validado, campos: c } = contrato;
   if (!fechado || !validado) return null;
@@ -119,30 +124,39 @@ export function CamposDoContrato({ contrato, tentou }: { contrato: Contrato; ten
   const erroDe = (campo: CampoDoContrato) => contrato.erros[campo] ?? (tentou ? validado.erros[campo] : undefined) ?? null;
   return (
     <>
-      <CampoMoeda mascara rotulo="Valor total do contrato" texto={c.totalTexto} aoMudar={c.setTotalTexto} erro={erroDe('total')}
-        ajuda="O valor fechado com o aluno, somando a entrada e o resto." />
       <View style={estilos.grupo}>
-        <Texto variante="secao" nivel={3}>Entrada</Texto>
+        <Texto variante="secao" nivel={3}>Valor do contrato</Texto>
+        <CampoMoeda mascara rotulo="Total" texto={c.totalTexto} aoMudar={c.setTotalTexto} erro={erroDe('total')}
+          ajuda="O valor fechado com o aluno: entrada + restante." />
+        {/* Duas colunas também no celular: a Entrada e o que sobra dela lidos juntos. Sem entrada, a coluna fica (o Restante não pula). */}
+        <CamposEmLinha minimo={150}>
+          {c.semEntrada ? <CampoLeitura rotulo="Entrada" valor="Sem entrada" />
+            : <CampoMoeda mascara rotulo="Entrada" texto={c.entradaTexto} aoMudar={c.setEntradaTexto} erro={erroDe('entrada')} />}
+          <CampoLeitura rotulo="Restante" valor={textoDoRestante(contrato.dadosEmDia, contrato.chavePedida !== null, contrato.emDia)} numerico />
+        </CamposEmLinha>
         <Interruptor rotulo="Sem entrada" valor={c.semEntrada} aoMudar={c.setSemEntrada} />
-        {c.semEntrada ? null : (
-          <>
-            <CamposEmLinha minimo={200}>
-              <CampoMoeda mascara rotulo="Valor da entrada" texto={c.entradaTexto} aoMudar={c.setEntradaTexto} erro={erroDe('entrada')} />
-              <CampoData rotulo="Data da entrada" valor={c.entradaDataTexto} aoMudar={c.setEntradaDataTexto} erro={erroDe('entradaData')} />
-            </CamposEmLinha>
-            <Interruptor rotulo="A entrada já foi paga" valor={c.entradaJaPaga} aoMudar={c.setEntradaJaPaga}
-              ajuda="Ligado, a entrada já nasce paga. Desligado, nasce em aberto e pode ser paga pelo link ou com baixa manual." />
-            {c.entradaJaPaga ? (
-              <Escolha rotulo="Como foi paga" valor={c.entradaForma} aoMudar={c.setEntradaForma} erro={erroDe('entradaForma')}
-                opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))} />
-            ) : null}
-          </>
-        )}
       </View>
+      {c.semEntrada ? null : (
+        <View style={estilos.grupo}>
+          <Texto variante="secao" nivel={3}>Pagamento da entrada</Texto>
+          {/* As mesmas duas colunas da linha Entrada | Restante: a data não estica na folha larga. */}
+          <CamposEmLinha minimo={150}>
+            <CampoData rotulo="Data da entrada" valor={c.entradaDataTexto} aoMudar={c.setEntradaDataTexto} erro={erroDe('entradaData')} />
+            <View />
+          </CamposEmLinha>
+          <Interruptor rotulo="A entrada já foi paga" valor={c.entradaJaPaga} aoMudar={c.setEntradaJaPaga}
+            ajuda="Ligado, a entrada já nasce paga. Desligado, nasce em aberto e pode ser paga pelo link ou com baixa manual." />
+          {/* R1128-C50: a forma só existe para a entrada já paga (revelação progressiva; sem forma o servidor grava "Outro"). */}
+          {c.entradaJaPaga ? (
+            <Escolha rotulo="Como a entrada foi paga" valor={c.entradaForma} aoMudar={c.setEntradaForma} erro={erroDe('entradaForma')}
+              opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))} />
+          ) : null}
+        </View>
+      )}
       {fechado === 'PARCELADO_FIXO' ? <ParcelasDoContrato contrato={contrato} erroDe={erroDe} /> : (
         <View style={estilos.grupo}>
           <Texto variante="secao" nivel={3}>Saldo</Texto>
-          <Texto variante="suave">O resto do valor total fica em aberto: cada pagamento do aluno você registra no cartão do plano, com o valor e a data, quando ele pagar.</Texto>
+          <Texto variante="suave">O restante fica em aberto: cada pagamento do aluno você registra no cartão do plano, com o valor e a data, quando ele pagar.</Texto>
           <Conferencia contrato={contrato} pedida={contrato.chavePedida !== null} dados={contrato.dadosEmDia} />
         </View>
       )}
@@ -166,8 +180,8 @@ function ParcelasDoContrato({ contrato, erroDe }: { contrato: Contrato; erroDe: 
     <View style={estilos.grupo}>
       <Texto variante="secao" nivel={3}>Parcelas</Texto>
       <CamposEmLinha minimo={200}>
-        <PassoDeDias rotulo="Quantidade de parcelas" valor={c.quantidade} minimo={1} maximo={LIMITES_DO_CONTRATO.parcelas} aoMudar={c.setQuantidade}
-          texto={(n) => (n === 1 ? '1 parcela' : `${n} parcelas`)} ajuda={`De 1 a ${LIMITES_DO_CONTRATO.parcelas}.`} erro={erroDe('quantidade')} />
+        <PassoDeDias rotulo="Parcelas do valor restante" valor={c.quantidade} minimo={1} maximo={LIMITES_DO_CONTRATO.parcelas} aoMudar={c.setQuantidade}
+          texto={(n) => (n === 1 ? '1 parcela' : `${n} parcelas`)} ajuda={ajudaDasParcelas(dadosEmDia)} erro={erroDe('quantidade')} />
         <CampoData rotulo="Primeiro vencimento" valor={c.primeiroVencimentoTexto} aoMudar={c.setPrimeiroVencimentoTexto} erro={erroDe('primeiroVencimento')} />
         <CampoLeitura rotulo="Repetir" valor="Todo mês" />
       </CamposEmLinha>
@@ -224,29 +238,43 @@ function Conferencia({ contrato, pedida, dados }: { contrato: Contrato; pedida: 
 }
 
 /**
- * Cartão "Resumo" (à direita no PC, embaixo no celular): só o que a pessoa escolheu e o que a prévia disse, nada somado.
- * No recorrente, só o modo e como as cobranças nascem.
+ * Cartão "Resumo" (à direita no PC, embaixo no celular), como um recibo: Plano, Como cobrar, Entrada e Restante (da prévia),
+ * a divisória e o Total embaixo em destaque, depois as cobranças que nascem. Nada somado aqui. No recorrente, só o modo e
+ * como as cobranças nascem.
  */
 export function ResumoDaContratacao({ modo, contrato, planoNome }: { modo: ModoDeCobranca; contrato: Contrato; planoNome: string | null }) {
   const { cores } = useTema();
   const { fechado, validado, dadosEmDia } = contrato;
   const total = fechado ? centavosDaTela(contrato.campos.totalTexto) : null;
   const entrada = validado?.entrada ?? null;
+  const restante = textoDoRestante(dadosEmDia, contrato.chavePedida !== null, contrato.emDia);
+  const parcelas = dadosEmDia ? parcelasDaPrevia(dadosEmDia) : [];
+  const comoPaga = fechado === 'PARCELADO_FIXO' ? (parcelas.length > 0 ? `Em ${parcelasResumidas(parcelas)}` : undefined) : 'Livre, até quitar';
+  const textoDoTotal = total !== null ? centavosParaTela(total) : '—';
   return (
     <View style={[estilos.resumo, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} accessibilityLabel="Resumo do contrato">
       <Texto variante="secao" nivel={3}>Resumo</Texto>
       <ListaDeDados>
-        <LinhaDeDado rotulo="Modo" valor={rotuloDoModo(modo)} />
         {planoNome ? <LinhaDeDado rotulo="Plano" valor={planoNome} /> : null}
+        <LinhaDeDado rotulo="Como cobrar" valor={rotuloDoModo(modo)} />
         {fechado ? (
           <>
-            <LinhaDeDado rotulo="Valor total" valor={total !== null ? centavosParaTela(total) : ''} numerico />
             <LinhaDeDado rotulo="Entrada" valor={contrato.campos.semEntrada ? 'Sem entrada' : entrada ? `${centavosParaTela(entrada.valorCentavos)} em ${dataParaTela(entrada.data)}` : ''} numerico />
-            {fechado === 'PARCELADO_FIXO' ? <LinhaDeDado rotulo="Parcelas" valor={dadosEmDia ? parcelasResumidas(parcelasDaPrevia(dadosEmDia)) : ''} numerico /> : <LinhaDeDado rotulo="Saldo" valor="Livre, até quitar" />}
-            <LinhaDeDado rotulo="Cobranças criadas" valor={cobrancasCriadas(fechado, !contrato.campos.semEntrada, dadosEmDia ? parcelasDaPrevia(dadosEmDia).length : null)} />
+            <LinhaDeDado rotulo="Restante" valor={restante === '—' ? '' : restante} numerico nota={comoPaga} />
           </>
         ) : <LinhaDeDado rotulo="Cobranças" valor="Uma por período, sem data para acabar" />}
       </ListaDeDados>
+      {fechado ? (
+        <>
+          <View style={[estilos.total, { borderTopColor: cores.divisor }]} accessibilityLabel={`Total: ${textoDoTotal}`}>
+            <Texto variante="rotulo" cor={cores.texto}>Total</Texto>
+            <Texto variante="destaque" numerico>{textoDoTotal}</Texto>
+          </View>
+          <ListaDeDados>
+            <LinhaDeDado rotulo="Cobranças criadas" valor={cobrancasCriadas(fechado, !contrato.campos.semEntrada, dadosEmDia ? parcelas.length : null)} />
+          </ListaDeDados>
+        </>
+      ) : null}
       <Texto variante="pequeno">{NOTA_DO_RESUMO}</Texto>
     </View>
   );
@@ -258,4 +286,6 @@ const estilos = StyleSheet.create({
   // A lista da resposta anterior enquanto a nova não chega (como a lista de alunos com filtro novo carregando).
   esperando: { opacity: 0.6 },
   resumo: { gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
+  // O fim do recibo: a divisória e o Total em destaque, o número à direita como numa nota.
+  total: { borderTopWidth: 1, paddingTop: espaco(1.5), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: espaco(1) },
 });

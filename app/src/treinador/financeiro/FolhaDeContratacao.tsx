@@ -10,7 +10,7 @@ import {
   AJUDA_GERAR_MESES_ANTERIORES, inicioAntesDoMesCorrente, PREVIA_CARREGANDO, PREVIA_ERRO, PREVIA_INCOMPLETA, ROTULO_GERAR_MESES_ANTERIORES,
   textoDaPrevia,
 } from '../../dominio/contratarNoPassado';
-import { corpoDoContrato, MODOS_DE_COBRANCA, MOTIVO_PLANO_KIWIFY, traduzirErroDoContrato } from '../../dominio/contratoFechado';
+import { corpoDoContrato, MODOS_DE_COBRANCA, MOTIVO_PLANO_KIWIFY, traduzirErroDoContrato, valorAoTrocarDePlano } from '../../dominio/contratoFechado';
 import { hojeEmBrasilia, LIMITES, rotuloDaPeriodicidade, validarContratacao } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { planoPodeTerMinimo, validarMinimoAte } from '../../dominio/saidaDoPlano';
@@ -20,6 +20,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
+import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { CampoData, CampoNumerico, Interruptor } from '../../ui/Campos';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Alerta, MensagemErro } from '../../ui/Estados';
@@ -39,7 +40,9 @@ const LARGURA_COM_RESUMO_AO_LADO = 820;
 const LARGURA_DO_RESUMO = 320;
 
 /**
- * Folha de contratar (ou alterar) o plano comercial do aluno, aberta pelo cartão "Plano contratado". Ao contratar, "Como
+ * Folha de contratar (ou alterar) o plano comercial do aluno, aberta pelo cartão "Plano contratado". Ao contratar, Plano e
+ * Início ficam na mesma linha e escolher o plano preenche o valor (o do recorrente e o Total do fechado, R1128-C51), que
+ * continua editável; trocar de plano só sobrescreve o campo vazio ou ainda igual ao do plano anterior. "Como
  * cobrar" escolhe entre Recorrente (o padrão: o fluxo de sempre, o mesmo corpo), Entrada + parcelas fixas e Entrada + saldo
  * livre (contrato fechado, `BlocoDoContrato`; o app não calcula dinheiro, tudo vem da prévia da API). Contratar abre larga
  * (`LARGURA_EDITOR`) com o Resumo ao lado, e no celular em tela cheia; alterar continua a folha de 600 px.
@@ -77,11 +80,20 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
   const aoLado = !contratacao && largura >= LARGURA_COM_RESUMO_AO_LADO;
 
   const plano: PlanoResponse | undefined = planos.dados?.find((p) => p.id === planoId);
+  // C51: o valor do plano entra nos dois campos (o modo pode mudar depois); no recorrente, igual ao plano continua indo como `null`.
+  const escolherPlano = (id: string | null) => {
+    const anterior = plano?.valorCentavos ?? null;
+    const novo = planos.dados?.find((p) => p.id === id)?.valorCentavos ?? null;
+    setPlanoId(id);
+    setValor((v) => valorAoTrocarDePlano(v, anterior, novo));
+    contrato.campos.setTotalTexto(valorAoTrocarDePlano(contrato.campos.totalTexto, anterior, novo));
+  };
   const fechado = contrato.fechado;
   const centavos = centavosDaTela(valor);
   const valorIlegivel = !fechado && valor.trim() !== '' && centavos === null;
   const iso = dataDaTela(inicio);
-  // Ao contratar, valor em branco = o do plano; ao alterar, o valor é sempre enviado. No contrato fechado o valor é o total.
+  // Ao contratar, o valor vem com o do plano (C51) e, em branco, vale o do plano; ao alterar, o valor é sempre enviado. No
+  // contrato fechado o valor é o total.
   const problema = valorIlegivel
     ? 'Valor inválido. Use reais, por exemplo 150,00.'
     : contratacao && centavos === null
@@ -199,10 +211,17 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
       ) : (
         <>
           {planos.erro ? <MensagemErro texto={textoDoErro(planos.erro)} erro={planos.erro} tentarDeNovo={planos.recarregar} /> : null}
-          <EscolhaEmFolha rotulo="Plano" titulo="Escolha o plano" valor={planoId} carregando={planos.carregando && !planos.dados}
-            textoVazio="Nenhum plano comercial ativo. Crie um na tela Financeiro."
-            opcoes={(planos.dados ?? []).map((p) => ({ valor: p.id as string | null, rotulo: p.nome, detalhe: `${centavosParaTela(p.valorCentavos)} · ${rotuloDaPeriodicidade(p.periodicidade)}` }))}
-            aoMudar={setPlanoId} rotuloDoValor="Escolher plano" />
+          {/* Plano e Início lado a lado no PC; empilhados no celular (duas de 190 não cabem em 390). */}
+          <CamposEmLinha minimo={190}>
+            {/* O botão do plano não tem rótulo em cima: desce até a base do campo Início, lado a lado. */}
+            <View style={estilos.planoNaBase}>
+              <EscolhaEmFolha rotulo="Plano" titulo="Escolha o plano" valor={planoId} carregando={planos.carregando && !planos.dados}
+                textoVazio="Nenhum plano comercial ativo. Crie um na tela Financeiro."
+                opcoes={(planos.dados ?? []).map((p) => ({ valor: p.id as string | null, rotulo: p.nome, detalhe: `${centavosParaTela(p.valorCentavos)} · ${rotuloDaPeriodicidade(p.periodicidade)}` }))}
+                aoMudar={escolherPlano} rotuloDoValor="Escolher plano" />
+            </View>
+            <CampoData rotulo="Início" valor={inicio} aoMudar={setInicio} />
+          </CamposEmLinha>
           {/* P3: três opções com descrição, uma embaixo da outra (a GradeDeOpcoes poria 2 + 1, com o terceiro cartão esticado). */}
           <View style={estilos.grupo}>
             <Texto variante="rotulo" cor={cores.texto}>Como cobrar</Texto>
@@ -219,15 +238,14 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
       )}
       {fechado ? null : (
         <>
-          <CampoMoeda mascara rotulo={contratacao ? 'Valor' : 'Valor, em branco usa o do plano'} texto={valor} aoMudar={setValor}
-            ajuda={plano ? `Valor do plano: ${centavosParaTela(plano.valorCentavos)}. Digite outro só se combinou diferente.` : undefined} />
+          <CampoMoeda mascara rotulo="Valor" texto={valor} aoMudar={setValor}
+            ajuda={plano ? `Valor do plano: ${centavosParaTela(plano.valorCentavos)}. Mude só se combinou diferente com o aluno.` : undefined} />
           {motivoVisivel ? (
             <Campo rotulo="Motivo do valor diferente" valor={motivo} aoMudar={setMotivo} maxLength={LIMITES.motivoDoValor}
               ajuda="Obrigatório quando o valor não é o do plano." />
           ) : null}
         </>
       )}
-      {contratacao ? null : <CampoData rotulo="Início" valor={inicio} aoMudar={setInicio} />}
       {comInterruptor ? (
         <View style={estilos.interruptorComPrevia}>
           <Interruptor rotulo={ROTULO_GERAR_MESES_ANTERIORES} valor={gerarAnteriores} aoMudar={setGerarAnteriores} ajuda={AJUDA_GERAR_MESES_ANTERIORES} />
@@ -290,6 +308,7 @@ const estilos = StyleSheet.create({
   grupo: { gap: espaco(0.75) },
   opcoes: { gap: espaco(1) },
   campoComAjuda: { gap: espaco(0.5) },
+  planoNaBase: { flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start' },
   // A prévia é o resultado da escolha, não parte da ajuda: um pouco mais de espaço que entre a ajuda e o rótulo.
   interruptorComPrevia: { gap: espaco(1) },
   lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },

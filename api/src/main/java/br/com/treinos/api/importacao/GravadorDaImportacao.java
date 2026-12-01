@@ -117,8 +117,15 @@ class GravadorDaImportacao {
         this.json = json;
     }
 
+    /** {@code naoCasaram}: linhas recusadas porque o aluno não casou (só a importação de cobranças conta; nas outras, 0). */
     record Resultado(int linhas, int novos, int atualizados, int ignorados, int comErro, List<Erro> erros,
-                     List<Amostra> amostra) {
+                     List<Amostra> amostra, int naoCasaram, ResumoDeCobrancas cobrancas) {
+    }
+
+    /** O que a prévia das cobranças mostra a mais ({@link GravadorDeCobrancas}); nos outros destinos, {@link #NENHUM}. */
+    record ResumoDeCobrancas(int abertas, int pagas, int abertasVencidas, int abertasNaJanelaDeLembrete,
+                             boolean pausaAutomaticaLigada) {
+        static final ResumoDeCobrancas NENHUM = new ResumoDeCobrancas(0, 0, 0, 0, false);
     }
 
     /** Linhas por lote de INSERT/UPDATE na confirmação; os ids são UUID gerados no Java, então o lote funciona. */
@@ -151,7 +158,7 @@ class GravadorDaImportacao {
             descarregar();
         }
         return new Resultado(dados.size(), conta.novos, conta.atualizados, conta.ignorados, conta.comErro,
-                conta.erros, conta.amostra);
+                conta.erros, conta.amostra, 0, ResumoDeCobrancas.NENHUM);
         } finally {
             if (sessao != null) {
                 sessao.setJdbcBatchSize(null);
@@ -1142,7 +1149,7 @@ class GravadorDaImportacao {
         return new FalhaDaLinha(CTX.get().linha, campo, motivo);
     }
 
-    private static Leitura leitura(Linha linha, ConfiguracaoDaImportacao config, String campo) {
+    static Leitura leitura(Linha linha, ConfiguracaoDaImportacao config, String campo) {
         if (!config.mapeado(campo)) {
             return Leitura.ausente();
         }
@@ -1255,7 +1262,7 @@ class GravadorDaImportacao {
         }
     }
 
-    private static final class Leitura {
+    static final class Leitura {
         final String texto;
         final boolean numero;
         final boolean erro;
@@ -1308,7 +1315,7 @@ class GravadorDaImportacao {
         }
     }
 
-    private static final class FalhaDaLinha extends RuntimeException {
+    static final class FalhaDaLinha extends RuntimeException {
         final int linha;
         final String campo;
         final String motivo;
@@ -1320,7 +1327,7 @@ class GravadorDaImportacao {
         }
     }
 
-    private static final class Conta {
+    static final class Conta {
         int novos;
         int atualizados;
         int ignorados;
@@ -1353,7 +1360,7 @@ class GravadorDaImportacao {
         }
     }
 
-    private static final class Indice {
+    static final class Indice {
         private final Map<String, List<Aluno>> porEmail = new LinkedHashMap<>();
         private final Map<String, List<Aluno>> porCpf = new LinkedHashMap<>();
         private final Map<String, List<Aluno>> porNome = new LinkedHashMap<>();

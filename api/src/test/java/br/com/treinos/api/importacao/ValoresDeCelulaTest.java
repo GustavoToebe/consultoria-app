@@ -131,4 +131,46 @@ class ValoresDeCelulaTest {
         assertThat(ValoresDeCelula.comZerosAEsquerda(texto(" 012.345.678-90 "), 11)).isEqualTo("012.345.678-90");
         assertThat(ValoresDeCelula.comZerosAEsquerda(numero("12.5"), 11)).isEqualTo("12.5");
     }
+
+    /** Valor da cobrança importada: reais em formato brasileiro (ou com ponto decimal) viram centavos, sem ponto flutuante. */
+    @Test
+    void reaisViramCentavos() {
+        assertThat(ValoresDeCelula.centavos(texto("R$ 1.234,56")).valor()).isEqualTo(123_456);
+        assertThat(ValoresDeCelula.centavos(texto("r$1234,56")).valor()).isEqualTo(123_456);
+        assertThat(ValoresDeCelula.centavos(texto("R$ 150")).valor()).isEqualTo(15_000);
+        assertThat(ValoresDeCelula.centavos(texto("1234,5")).valor()).isEqualTo(123_450);
+        assertThat(ValoresDeCelula.centavos(texto("99.90")).valor()).isEqualTo(9_990);
+        assertThat(ValoresDeCelula.centavos(texto("1.500,00")).valor()).isEqualTo(150_000);
+        assertThat(ValoresDeCelula.centavos(texto("0,01")).valor()).isEqualTo(1);
+        // Célula nativa do Excel com resíduo de conta volta às duas casas.
+        assertThat(ValoresDeCelula.centavos(numero("199.90000000000001")).valor()).isEqualTo(19_990);
+        assertThat(ValoresDeCelula.centavos(numero("250")).valor()).isEqualTo(25_000);
+        // Recusas: casa a mais, ambíguo, texto, vazio, erro e número que não cabe.
+        assertThat(ValoresDeCelula.centavos(texto("10,005")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("1,500")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("10,5000")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("10.500")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("12,3456")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("10 mil")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("50 USD")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(new Celula("45321", true, false, true)).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("R$ 1.500")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("cem reais")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("R$")).situacao()).isEqualTo(Situacao.VAZIO);
+        assertThat(ValoresDeCelula.centavos(Celula.comErro()).situacao()).isEqualTo(Situacao.COM_ERRO);
+        assertThat(ValoresDeCelula.centavos(texto("9" + "9".repeat(25))).situacao()).isEqualTo(Situacao.INVALIDO);
+        // O sinal passa: a faixa (1 centavo em diante) é de quem chama.
+        assertThat(ValoresDeCelula.centavos(texto("-10,00")).valor()).isEqualTo(-1_000);
+    }
+
+    @Test
+    void pedidoDaLinhaDaCobrancaEhDeterministico() {
+        java.util.UUID aluno = java.util.UUID.randomUUID();
+        LocalDate dia = LocalDate.of(2026, 1, 10);
+        assertThat(GravadorDeCobrancas.pedido(aluno, 1000, dia, 1)).isEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia, 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia, 2))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1001, dia, 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia.plusDays(1), 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(java.util.UUID.randomUUID(), 1000, dia, 1));
+    }
 }

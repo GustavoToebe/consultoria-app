@@ -164,6 +164,16 @@ public final class SugestaoDeColunas {
                 c("concentracao", "Concentração", "dosagem"),
                 c("apresentacao", "Apresentação"),
                 c("observacao", "Observação", List.of(Campo.OBSERVACAO)));
+        destino("cobrancas",
+                // E-mail e CPF só acham o aluno (GravadorDeCobrancas): nada do cadastro muda.
+                c("email", "E-mail do aluno", List.of(Campo.EMAIL), "e mail do aluno", "email do aluno"),
+                c("cpf", "CPF do aluno", "cpf", "documento"),
+                c("valor", "Valor", "valor r$", "valor cobrado", "valor da cobranca", "preco", "quantia"),
+                c("vencimento", "Vencimento", "data de vencimento", "vence em", "vence"),
+                c("descricao", "Descrição", "historico", "referente a", "cobranca"),
+                c("situacao", "Situação", List.of(Campo.STATUS)),
+                c("pagamento", "Data do pagamento", "pago em", "dt pagamento", "quitado em"),
+                c("forma", "Forma de pagamento", "forma do pagamento", "meio de pagamento"));
     }
 
     private SugestaoDeColunas() {

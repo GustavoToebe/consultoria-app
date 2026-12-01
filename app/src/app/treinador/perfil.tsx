@@ -68,7 +68,7 @@ export default function PerfilTreinador() {
           ) : null}
           <Permitido codigo="EQUIPE_LER"><ItemDeLista href="/treinador/equipe" Icone={UsersRound} titulo="Equipe" detalhe="Membros, perfis e convites" /></Permitido>
           {/* Importação e Auditoria somem com a trava "Só os próprios alunos" (a API as fecha; `telaForaDaTrava`). */}
-          {!soAlunosProprios && destinosPermitidos(pode).length > 0 ? <ItemDeLista href="/treinador/importacao" Icone={FileUp} titulo="Importação" detalhe="Planilhas de alunos, pesos e biblioteca" /> : null}
+          {!soAlunosProprios && destinosPermitidos(pode, pagamentosHabilitados).length > 0 ? <ItemDeLista href="/treinador/importacao" Icone={FileUp} titulo="Importação" detalhe="Planilhas de alunos, pesos e biblioteca" /> : null}
           {soAlunosProprios ? null : <Permitido codigo="AUDITORIA_LER"><ItemDeLista href="/treinador/auditoria" Icone={History} titulo="Auditoria" detalhe="O que foi feito na consultoria" /></Permitido>}
           <ItemDeLista href="/treinador/ajuda" Icone={LifeBuoy} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
           <ItemDeLista href="/treinador/termos" Icone={FileText} titulo="Termos e privacidade" detalhe="Termo de uso e aviso de privacidade" />
