@@ -1,5 +1,6 @@
 package br.com.treinos.api.fotos;
 
+import br.com.treinos.api.fotos.ComparacaoDeFotosService.Ajuste;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService.ArquivoComparacao;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService.FormatoPedido;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService.Item;
@@ -27,8 +28,10 @@ public class FotoTreinadorController {
     public record GrupoComparacao(@NotNull @Size(min = 2, max = 4) List<@NotNull UUID> fotoIds) {
     }
 
+    /** {@code ajustes} é opcional: ausente ou vazio, cada foto cobre o lugar centralizada e sem giro. Conferido no serviço (422). */
     public record PedidoComparacao(@NotNull FormatoPedido formato, boolean comLogo,
-                                   @NotNull @Size(min = 1, max = 6) List<@NotNull @Valid GrupoComparacao> imagens) {
+                                   @NotNull @Size(min = 1, max = 6) List<@NotNull @Valid GrupoComparacao> imagens,
+                                   List<Ajuste> ajustes) {
     }
 
     private final FotoService fotos;
@@ -50,7 +53,7 @@ public class FotoTreinadorController {
     public ResponseEntity<byte[]> comparar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
                                            @Valid @RequestBody PedidoComparacao pedido) {
         ArquivoComparacao arquivo = comparacao.gerar(eu, alunoId, pedido.formato(), pedido.comLogo(),
-                pedido.imagens().stream().map(GrupoComparacao::fotoIds).toList());
+                pedido.imagens().stream().map(GrupoComparacao::fotoIds).toList(), pedido.ajustes());
         return ResponseEntity.ok()
                 .contentType(arquivo.tipo())
                 .cacheControl(CacheControl.noStore())
