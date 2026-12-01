@@ -72,6 +72,16 @@ export function planoDaReceitaDeSeries(receita: { id: string; nome: string }, se
 }
 
 /**
+ * "Ver como o aluno" do modelo de uma refeição do Planejamento (01/12): só as refeições do modelo (a raiz, que é onde o
+ * "Salvar como modelo" e o editor de uma refeição as guardam), numa dieta sem mais nada. Orientações, observações,
+ * suplementação, água, objetivo e o resto que um conteúdo antigo possa trazer ficam de fora: o aluno veria só a refeição.
+ * Passa depois por `dietaDaPrevia`, como a dieta.
+ */
+export function planoDaRefeicao(e: PlanoNoEditor<ConteudoDieta>): PlanoNoEditor<ConteudoDieta> {
+  return { ...e, conteudo: { ...normalizarDieta(null), refeicoes: e.conteudo.refeicoes } };
+}
+
+/**
  * A dieta do editor como `dieta` da `DietaAtual` do aluno, com fatores e grupo da biblioteca nos itens. `fatores` é o
  * resultado de `GET /alimentos/fatores` para `alimentosDaDieta(e.conteudo)`; lista vazia deixa os itens sem fator.
  */

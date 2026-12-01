@@ -4,7 +4,7 @@ import { exercicio, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { alimentosDaDieta } from './listaDeCompras';
 import { configDoTreino } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
-import { dietaDaPrevia, planoDaReceitaDeSeries, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
+import { dietaDaPrevia, planoDaReceitaDeSeries, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid-novo' }));
 
@@ -168,6 +168,31 @@ describe('dietaDaPrevia', () => {
     const antes = JSON.stringify(conteudo);
     const d = dietaDaPrevia(editor(conteudo), [fator('ovo', { grupo: 'Carnes e ovos' })], AGORA);
     expect(d.conteudo.objetivo).toBe('Mudou agora');
+    expect(JSON.stringify(conteudo)).toBe(antes);
+  });
+});
+
+describe('planoDaRefeicao (modelo de uma refeição)', () => {
+  it('só a refeição vai à prévia: orientações, observações, suplementação, água, objetivo e o resto ficam de fora', () => {
+    const lanche = refeicao('lanche', [item('Iogurte', { alimentoId: 'iogurte', manual: false })]);
+    const conteudo = dietaBase({
+      objetivo: 'Sobra antiga', profissional: 'Fulana', dataInicio: '2026-11-01', aguaLitros: 2, observacoes: 'Sobra',
+      orientacoes: [{ titulo: 'Sono', texto: 'Dormir cedo' }],
+      suplementacao: [{ uid: 'sup', nome: 'Creatina', dose: '5 g', horario: '', observacao: '', link: null, cupom: null }],
+      ergogenicos: [], refeicoes: [lanche],
+    });
+    const e = planoDaRefeicao(editor(conteudo, { titulo: 'Lanche da tarde' }));
+    expect(e.conteudo).toEqual({ ...normalizarDieta(null), refeicoes: [lanche] });
+    expect(e.conteudo.ergogenicos).toBeNull();
+    expect(e).toMatchObject({ titulo: 'Lanche da tarde', plano: { id: 'plano-1', versaoPublicada: 2 } });
+  });
+
+  it('com dietaDaPrevia, os itens recebem os fatores da biblioteca, e o editor não muda', () => {
+    const conteudo = dietaBase({ observacoes: 'Sobra', refeicoes: [refeicao('lanche', [item('Iogurte', { alimentoId: 'iogurte', manual: false })])] });
+    const antes = JSON.stringify(conteudo);
+    const d = dietaDaPrevia(planoDaRefeicao(editor(conteudo)), [fator('iogurte', { grupo: 'Leite e derivados' })], AGORA);
+    expect(d.conteudo.refeicoes[0].opcoes[0].itens[0]).toMatchObject({ grupo: 'Leite e derivados' });
+    expect(d.conteudo.observacoes).toBeNull();
     expect(JSON.stringify(conteudo)).toBe(antes);
   });
 });

@@ -149,9 +149,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const titulo = modelo ? tituloDoModelo(unica ? 'REFEICAO' : 'PLANO_DIETA') : tituloDoPlanoDoAluno('dieta', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
   const nomeDoModelo = modelo ? estado.titulo.trim() : '';
-  // D7 (01/12): no modelo de dieta, um único "Ver como o aluno" no cabeçalho com a dieta inteira (o plano do aluno o tem na
-  // `BarraDoPlano`); o modelo de uma refeição só não tem (o aluno nunca vê uma refeição solta; a Ajuda lista só o de dieta).
-  const previaDoModelo = unica ? undefined : (): PreviaDoPlano => ({ tipo: 'dieta', estado });
+  // D7 (01/12): no modelo, um único "Ver como o aluno" no cabeçalho (o plano do aluno o tem na `BarraDoPlano`): a dieta
+  // inteira no de dieta e, no de uma refeição (pedido de 01/12), só a refeição na aba Dieta do aluno.
+  const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'dieta', estado, refeicao: unica });
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
         aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
