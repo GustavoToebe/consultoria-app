@@ -65,7 +65,13 @@ async function abrir(page: Page, { tema = 'CLARO' as Tema, fotos = true, recusar
 const titulo = (page: Page) => page.getByRole('heading', { name: 'Salvar treino' });
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar treino', exact: true });
 const campo = (page: Page, nome: string) => page.getByRole('textbox', { name: nome, exact: true });
-const esforco = (page: Page, n: number) => page.getByRole('radio', { name: new RegExp(`^${n} de 10`) });
+const deslizante = (page: Page) => page.getByRole('slider', { name: /^Esforço da sessão/ });
+/** Esforço pelo teclado no deslizante (toque e arraste: `salvar-treino-esforco-01-12.spec.ts`). */
+const esforco = async (page: Page, n: number) => {
+  await deslizante(page).press('Home');
+  for (let i = 0; i < n; i++) await deslizante(page).press('ArrowRight');
+  await expect(deslizante(page)).toHaveAttribute('aria-valuenow', String(n));
+};
 const capturar = async (page: Page, caso: string, largura: number, tema: Tema) => {
   if (BASE) await page.screenshot({ path: `${BASE}/salvar-treino-${caso}-${largura}-${tema.toLowerCase()}.png`, fullPage: true });
 };
@@ -129,22 +135,21 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     await campo(page, 'Nome do treino').fill('Treino curto pesado');
     await campo(page, 'Comentário (opcional)').fill('Comentario-ficticio do treino.');
     await expect(page.getByText('30/1.000', { exact: true })).toBeVisible();
-    // Esforço: escolher, tocar de novo limpa, escolher de novo.
-    await esforco(page, 8).click();
-    await expect(esforco(page, 8)).toHaveAttribute('aria-checked', 'true');
-    await esforco(page, 8).click();
-    await expect(esforco(page, 8)).toHaveAttribute('aria-checked', 'false');
-    await esforco(page, 8).click();
+    // Esforço: escolher, "Limpar" volta a ficar sem nota, escolher de novo.
+    await esforco(page, 8);
+    await page.getByRole('button', { name: 'Limpar esforço da sessão' }).click();
+    await expect(deslizante(page)).toHaveAttribute('aria-valuetext', 'sem nota');
+    await esforco(page, 8);
 
     // Mídia: foto fictícia entra; vídeo sem duração legível é recusado com a mensagem.
     await escolherFoto(page);
-    await expect(page.getByText('1 de 4 fotos · 0 de 1 vídeo', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('1 de 4 fotos, 0 de 1 vídeo de até 30 segundos', { exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Foto 1' })).toBeVisible();
     const seletorDoVideo = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Escolher vídeo' }).click();
     await (await seletorDoVideo).setFiles({ name: 'video-ficticio.mp4', mimeType: 'video/mp4', buffer: Buffer.from('nao e um video') });
     await expect(page.getByText('Não deu para saber a duração do vídeo. Escolha outro.')).toBeVisible();
-    await expect(page.getByText('1 de 4 fotos · 0 de 1 vídeo', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('1 de 4 fotos, 0 de 1 vídeo de até 30 segundos', { exact: true })).toBeVisible();
     await semEstourar(page);
     await capturar(page, 'preenchida', largura, tema);
 
@@ -325,7 +330,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await campo(page, 'Nome do treino').fill('Treino curto pesado com cadência controlada e pausa');
     await campo(page, 'Comentário (opcional)').fill(`Comentario-ficticio longo. ${'Treino bom e cansativo, mantive a tecnica. '.repeat(30)}`);
     await expect(page.getByText('1.000/1.000', { exact: true })).toBeVisible();
-    await esforco(page, 8).click();
+    await esforco(page, 8);
     const fotos = await Promise.all([20, 120, 200, 300].map((h) => jpegFicticio(page, h)));
     const seletor = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Escolher fotos' }).click();
@@ -336,7 +341,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       const seletorDoVideo = page.waitForEvent('filechooser');
       await page.getByRole('button', { name: 'Escolher vídeo' }).click();
       await (await seletorDoVideo).setFiles({ name: 'video-ficticio.mp4', mimeType: 'video/mp4', buffer: readFileSync(VIDEO) });
-      await expect(page.getByText('4 de 4 fotos · 1 de 1 vídeo', { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByLabel('4 de 4 fotos, 1 de 1 vídeo de até 30 segundos', { exact: true })).toBeVisible({ timeout: 20_000 });
     }
     await campo(page, 'Hora do início').fill('11:50');
     await campo(page, 'Duração').fill('55');

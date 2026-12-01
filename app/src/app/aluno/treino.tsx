@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { FileDown, Play } from 'lucide-react-native';
+import { FileDown, Play, Trophy } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
@@ -12,14 +12,17 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
-import { caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
+import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
 import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
+import { useTreinoEmAndamentoAtual } from '../../aluno/barra/TreinoEmAndamento';
 import type { Sessao } from '../../api/tipos';
+import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { apoioGruda, larguraDoApoioDaFaixa, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
 import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
 import { contagem } from '../../dominio/contagens';
 import { colunasDoTreino, divisaoEscolhida, ondeFicaAMobilidade } from '../../dominio/divisaoDoTreino';
 import { normalizarTreino } from '../../dominio/editorTreino';
+import { feitoNaSemana } from '../../dominio/feitoNaSemana';
 import { dataParaTela, diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { dataParaAbrir, detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, temAbaMobilidade } from '../../dominio/mobilidade';
@@ -66,7 +69,7 @@ export default function TreinoAluno() {
 }
 
 function ConteudoDoTreino() {
-  const { pacote, escolhida, mobilidade, pacoteRecusado, carregando, erroPacote, tentarDeNovo } = useAluno();
+  const { pacote, escolhida, mobilidade, pacoteRecusado, carregando, erroPacote, tentarDeNovo, sessaoConcluidaDe } = useAluno();
   const { temFuncionalidade } = useSessao();
   const faixa = useFaixaDaTela();
   const colunas = colunasDoTreino(faixa);
@@ -112,20 +115,22 @@ function ConteudoDoTreino() {
   };
 
   const divisoes = conteudo ? sessoesDaSemana(conteudo) : [];
+  // Feita nesta semana (01/12): pelas conclusões que o aparelho já tem, sem chamada à API; só no plano em uso.
+  const feito = (s: Sessao) => (somenteLeitura || !treino ? null : feitoNaSemana(hoje, (d) => sessaoConcluidaDe(treino.versaoId, s.uid, d)));
   const selecionada = colunas === 'pilha' ? null : divisaoEscolhida(divisoes, pedida, diaDaSemana());
   // Celular: cada divisão abre o dia, como antes.
   const divisaoDoCelular = (s: Sessao) => {
     if (somenteLeitura || !conteudo || !treino) return <CartaoDivisaoLeitura sessao={s} />;
     const destino = s.exercicios.length ? caminhoDaSessao(s.uid, dataParaAbrir(s, treino.inicio, treino.fim, hoje)) : null;
     return (
-      <LinhaDaDivisao sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana())}
+      <LinhaDaDivisao sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana())} feito={feito(s)}
         href={destino ?? undefined} aoAbrir={destino ? () => router.push(destino) : undefined} />
     );
   };
   // Computador: a linha escolhe a divisão (o treino aparece ao lado); `setParams` troca o endereço sem empilhar histórico.
   const divisaoDoComputador = (s: Sessao) => conteudo ? (
     <DivisaoDaSemana sessao={s} letra={letraDaDivisao(conteudo, s)} tipo={linhaDaSemana(s, diaDaSemana())}
-      selecionada={s.uid === selecionada?.uid} aoEscolher={s.exercicios.length ? () => router.setParams({ divisao: s.uid }) : undefined} />
+      selecionada={s.uid === selecionada?.uid} feito={feito(s)} aoEscolher={s.exercicios.length ? () => router.setParams({ divisao: s.uid }) : undefined} />
   ) : null;
   const listaDeDivisoes = (linha: (s: Sessao) => ReactNode) => divisoes.map((s, i) => (
     <EntradaEmCascata key={s.uid} indice={i} animar={animar}>{linha(s)}</EntradaEmCascata>
@@ -213,7 +218,8 @@ function ConteudoDoTreino() {
 
 /**
  * O treino da divisão escolhida, na coluna que preenche: o cartão com o nome, o dia que se registra e o "Começar treino"
- * (o primário da tela, que abre o primeiro exercício por fazer, como na tela do dia) e os exercícios, que abrem cada um.
+ * (o primário da tela, que abre o primeiro exercício por fazer, como na tela do dia; com o treino de hoje concluído, o
+ * primário é "Ver resumo" e "Treinar de novo" fica secundário, `acaoPrincipalDaDivisao`) e os exercícios, que abrem cada um.
  * Registros e cargas vêm do mesmo `useSessaoDoDia` da tela do dia, na data que o toque no celular abriria.
  */
 function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessao; letra: string; inicio: string | null; fim: string | null; animar: boolean }) {
@@ -227,22 +233,38 @@ function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessa
   const abrir = (exercicioUid?: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
   // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
   const { comecar, painel } = useComecarTreino();
+  // Como na tela do dia: este treino já começado diz "Continuar", mesmo sem série marcada.
+  const andamento = useTreinoEmAndamentoAtual()?.andamento ?? null;
+  const continuar = feitas > 0 || (andamento?.sessao.uid === sessao.uid && andamento.data === data);
+  const { sessaoConcluidaDe } = useAluno();
+  const { retornoHabilitado } = useSessao();
+  const concluida = retornoHabilitado && !!dia.treino && !!sessaoConcluidaDe(dia.treino.versaoId, sessao.uid, data)?.concluida;
+  const acao = acaoPrincipalDaDivisao({ data, hoje, concluida, comecado: continuar, temPendente: !!pendente });
+  // O mesmo efeito de antes, com o rótulo novo quando o treino já foi concluído: nada aqui zera a conclusão.
+  const comecarOuContinuar = () => {
+    if (!pendente) return;
+    if (continuar) abrir(pendente.uid);
+    else comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); });
+  };
   return (<>
     {painel}
     <Cartao titulo={`Divisão ${letra} · ${sessao.nome}`} descricao={detalheDaDivisao(sessao)}>
       <View style={estilos.linhaDoDia}>
         <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : `Próximo: ${dataParaTela(data)}`} tipo="neutro" />
+        {acao.principal === 'VER_RESUMO' ? <Selo texto="Treino concluído" tipo="sucesso" /> : null}
         {total ? <Texto variante="suave" numerico>{feitas} de {contagem(total, 'série feita', 'séries feitas')}</Texto> : null}
       </View>
       {base.cardio ? <Texto>Cardio: {base.cardio}</Texto> : null}
       {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
       <View style={estilos.acoes}>
-        {pendente ? (
-          <Botao rotulo={feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play}
-            aoTocar={() => (feitas ? abrir(pendente.uid) : comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); }))} />
-        ) : (
-          <Botao rotulo="Abrir o treino" tipo="secundario" aoTocar={() => abrir()} />
-        )}
+        {acao.principal === 'VER_RESUMO' ? (
+          <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />
+        ) : pendente ? (
+          <Botao rotulo={continuar ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play} aoTocar={comecarOuContinuar} />
+        ) : null}
+        {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" Icone={Play} aoTocar={comecarOuContinuar} /> : null}
+        {/* Sem nada por fazer: a tela do dia (onde ficam o "Reabrir" e as outras datas). */}
+        {pendente ? null : <Botao rotulo="Abrir o treino" tipo="secundario" aoTocar={() => abrir()} />}
       </View>
     </Cartao>
     <ExerciciosDoDia

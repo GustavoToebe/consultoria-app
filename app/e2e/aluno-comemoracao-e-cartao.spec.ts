@@ -172,7 +172,10 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Modelo anterior' }).click();
       await page.getByRole('button', { name: 'Modelo anterior' }).click();
       await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Lista de exercícios/);
-      await expect(cartao(page).getByText('3× Mesa flexora')).toHaveCount(1);
+      // Cada exercício com o nome e, embaixo, as séries feitas por tipo (rodada 2 do APK, 01/12).
+      await expect(cartao(page).getByText('Mesa flexora', { exact: true })).toHaveCount(1);
+      await expect(cartao(page).getByText('WS 3×', { exact: true })).toHaveCount(2);
+      await expect(cartao(page)).toHaveAttribute('aria-label', /Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
       await page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' }).click();
       await expect(page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' })).toHaveAttribute('aria-selected', 'true');
 
@@ -230,7 +233,7 @@ test('copiar texto põe o resumo na área de transferência e avisa; "via Overtr
   // A área de transferência do Windows devolve as quebras como CRLF.
   const texto = (await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n');
   expect(texto).toBe(
-    'Treino concluído: Posterior de coxa · 19/10\nDuração: 52 min\nVolume: 2.930 kg\nSéries: 6\n2 recordes: Mesa flexora 70 kg × 9 · Cadeira flexora 55 kg × 8',
+    'Treino concluído: Posterior de coxa · 19/10\nDuração: 52 min\nVolume: 2.930 kg\nSéries: 6\nMesa flexora: 3 WS\nCadeira flexora: 3 WS\n2 recordes: Mesa flexora 70 kg × 9 · Cadeira flexora 55 kg × 8',
   );
 });
 

@@ -1,18 +1,23 @@
-import { forwardRef } from 'react';
+import { forwardRef, Fragment } from 'react';
 import { View } from 'react-native';
-import Svg, { Defs, Image as SvgImagem, LinearGradient, Rect, Stop, Text as SvgTexto } from 'react-native-svg';
+import Svg, { Circle, Defs, Image as SvgImagem, LinearGradient, Rect, Stop, Text as SvgTexto } from 'react-native-svg';
 
 import {
   arranjoDoCartao,
+  corDaBolinha,
   coresDoModelo,
   FIM_DO_TOPO,
   inicioDoTexto,
   cortar,
   dimensoesDoCartao,
+  ladoDaLogo,
+  LISTA,
   linhasDaLista,
+  MARGEM_DO_CARTAO,
   paradasDoEscurecimento,
   ROTULO_DA_PROPORCAO,
   ROTULO_DO_MODELO,
+  textoDoExercicio,
   type ExercicioDaLista,
   type ModeloDoCartao,
   type NumerosDoTreino,
@@ -41,15 +46,26 @@ export interface DadosDoCartao {
 }
 
 const FONTE = 'Arial, Helvetica, sans-serif';
-const MARGEM = 80;
+const MARGEM = MARGEM_DO_CARTAO;
 const W = 1080;
 
-/** O que o leitor de tela ouve do cartão: modelo, proporção e tudo o que a imagem mostra. */
+/**
+ * O que o leitor de tela ouve do cartão: modelo, proporção e tudo o que a imagem mostra. No modelo "Lista", os exercícios
+ * que aparecem, com as séries feitas por tipo ("Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS"), e "e mais N exercícios".
+ */
 export function rotuloDoCartao(dados: DadosDoCartao, modelo: ModeloDoCartao, proporcao: Proporcao): string {
   const volume = dados.numeros.volume === '—' ? 'sem volume' : `volume ${dados.numeros.volume}`;
   const series = `${dados.numeros.series} ${dados.numeros.series === 1 ? 'série' : 'séries'}`;
+  let exercicios = '';
+  if (modelo === 'lista' && dados.exercicios.length) {
+    const mostrados = linhasDaLista(dados.exercicios, dimensoesDoCartao(proporcao).altura).blocos.length;
+    const sobram = dados.exercicios.length - mostrados;
+    const lista = dados.exercicios.slice(0, mostrados).map(textoDoExercicio);
+    if (sobram) lista.push(`e mais ${sobram} ${sobram === 1 ? 'exercício' : 'exercícios'}`);
+    exercicios = ` Exercícios: ${lista.join('; ')}.`;
+  }
   return `Cartão do treino, modelo ${ROTULO_DO_MODELO[modelo]}, ${ROTULO_DA_PROPORCAO[proporcao]}: ${dados.titulo}, ${dados.subtitulo}. `
-    + `Duração ${duracaoFalada(dados.duracaoSegundos)}, ${volume}, ${series}. ${dados.nomeDaConsultoria}.`;
+    + `Duração ${duracaoFalada(dados.duracaoSegundos)}, ${volume}, ${series}.${exercicios} ${dados.nomeDaConsultoria}.`;
 }
 
 /**
@@ -66,7 +82,7 @@ export const CartaoDoTreino = forwardRef<Svg, { dados: DadosDoCartao; modelo: Mo
     const a = arranjoDoCartao(H);
     const comFoto = modelo === 'foto' && !!dados.foto;
     const comLogo = !!dados.logo;
-    const lado = proporcao === '9:16' ? 168 : 144;
+    const lado = ladoDaLogo(H);
     const colunas = [
       { valor: dados.numeros.duracao, rotulo: 'Duração' },
       { valor: dados.numeros.volume, rotulo: 'Volume' },
@@ -111,11 +127,20 @@ export const CartaoDoTreino = forwardRef<Svg, { dados: DadosDoCartao; modelo: Mo
           <Rect x={MARGEM} y={MARGEM + lado + 40} width={120} height={10} rx={5} fill={c.acento} />
           {lista ? (
             <>
-              {lista.linhas.map((linha, i) => (
-                <SvgTexto key={`l${i}`} x={MARGEM} y={a.lista.topo + 48 + i * a.lista.passo} fill={c.texto} fontSize={46} fontFamily={FONTE}>{linha}</SvgTexto>
+              {lista.blocos.map((b, i) => (
+                <Fragment key={`e${i}`}>
+                  <SvgTexto x={MARGEM} y={b.nome.y} fill={c.texto} fontSize={LISTA.fonteDoNome} fontWeight="bold" fontFamily={FONTE}>{b.nome.texto}</SvgTexto>
+                  {b.linhas.flatMap((linha, j) => linha.tipos.map((t, k) => (
+                    <Fragment key={`t${j}-${k}`}>
+                      {/* A bolinha fica na altura do meio das minúsculas; a cor nunca é a única informação (o rótulo vem ao lado). */}
+                      <Circle cx={t.x + LISTA.raio} cy={linha.y - 12} r={LISTA.raio} fill={corDaBolinha(t.cor, c)} />
+                      <SvgTexto x={t.x + 2 * LISTA.raio + LISTA.vaoDaBolinha} y={linha.y} fill={c.texto} fontSize={LISTA.fonteDoTipo} fontFamily={FONTE}>{t.texto}</SvgTexto>
+                    </Fragment>
+                  )))}
+                </Fragment>
               ))}
               {lista.resto ? (
-                <SvgTexto x={MARGEM} y={a.lista.topo + 48 + lista.linhas.length * a.lista.passo} fill={c.suave} fontSize={42} fontFamily={FONTE}>{lista.resto}</SvgTexto>
+                <SvgTexto x={MARGEM} y={lista.resto.y} fill={c.suave} fontSize={LISTA.fonteDoResto} fontFamily={FONTE}>{lista.resto.texto}</SvgTexto>
               ) : null}
             </>
           ) : null}

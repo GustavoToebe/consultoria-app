@@ -1,6 +1,11 @@
-import { contraste, textoSobre } from '../tema/tokens';
+import type { Configuracao, ExercicioPlano } from '../api/tipos';
+import { contraste, PALETA_DE_IDENTIFICACAO, textoSobre, type ChaveDeIdentificacao } from '../tema/tokens';
+import { corDoTipoDeSerie } from './corDaSerie';
 import { dataCurta } from './formatos';
+import { nomesCurtosDosTipos } from './inspetorDoTreino';
+import { nomeDoTipo, papelDe } from './metodologia';
 import type { Recorde } from './recordesPessoais';
+import { seriesMarcadas, type RegistroDoVolume } from './treinoAoVivo';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -143,6 +148,10 @@ export function opacidadeEm(paradas: readonly { posicao: number; opacidade: numb
 export const FIM_DO_TOPO = 380;
 /** Onde começa o bloco de baixo (rótulo, título, nome do treino, números). */
 export const inicioDoTexto = (altura: number) => altura - 680;
+/** Margem das bordas do cartão. */
+export const MARGEM_DO_CARTAO = 80;
+/** Lado do quadro da logo: 168 no Stories, 144 no feed. */
+export const ladoDaLogo = (altura: number) => (altura >= ALTURAS['9:16'] ? 168 : 144);
 
 /** As linhas do cartão, ancoradas embaixo, para as duas proporções. */
 export function arranjoDoCartao(altura: number) {
@@ -153,25 +162,180 @@ export function arranjoDoCartao(altura: number) {
     valores: altura - 230,
     rotulosDosValores: altura - 172,
     via: altura - 60,
-    /** Área da lista de exercícios (modelo "Lista"): entre a faixa de cima e o bloco de baixo. */
-    lista: { topo: FIM_DO_TOPO + 40, fim: inicioDoTexto(altura) - 20, passo: 72 },
+    /**
+     * Área da lista de exercícios (modelo "Lista"): de 50 abaixo da barrinha de destaque (que fica em `MARGEM + lado + 40`,
+     * 10 de altura) até o começo do bloco de baixo, que ainda deixa ~58 até o topo das letras de "Treino concluído".
+     */
+    lista: { topo: MARGEM_DO_CARTAO + ladoDaLogo(altura) + 100, fim: inicioDoTexto(altura) },
   };
 }
 
-export interface ExercicioDaLista {
+// ---- Lista de exercícios ----
+
+/** As séries feitas de um tipo num exercício. `nome` é o da metodologia do plano (tipo fora dela, o código; sem tipo, "Série"). */
+export interface TipoFeito {
+  codigo: string;
   nome: string;
-  series: number;
+  /** Cor de identificação do tipo (a mesma da execução), sempre no cartão; `null` = neutra. */
+  cor: ChaveDeIdentificacao | null;
+  quantidade: number;
 }
 
-/** As linhas da lista que cabem; o que sobra vira "+ N exercícios". */
-export function linhasDaLista(exercicios: readonly ExercicioDaLista[], altura: number): { linhas: string[]; resto: string | null } {
+/** Um exercício da lista: o nome e as séries FEITAS por tipo, na ordem em que o tipo aparece no exercício. */
+export interface ExercicioDaLista {
+  nome: string;
+  tipos: TipoFeito[];
+}
+
+const SEM_TIPO = 'Série';
+
+/**
+ * Os exercícios do cartão a partir do treino do dia (o exercício como valeu no dia, a alternativa se trocado): só série
+ * MARCADA conta (a mesma regra do total "Séries", `seriesMarcadas`; no "Fiz em parte" também), somada por tipo, cada tipo
+ * uma vez, na ordem em que aparece no exercício. Exercício sem série feita sai; tipo sem série feita não aparece.
+ */
+export function exerciciosDoCartao(
+  exercicios: readonly ExercicioPlano[],
+  registroDe: (serieUid: string) => RegistroDoVolume | undefined,
+  metodologia: Configuracao | null | undefined,
+): ExercicioDaLista[] {
+  return exercicios.flatMap((e) => {
+    const tipos = new Map<string, TipoFeito>();
+    for (const s of e.series) {
+      if (!seriesMarcadas({ exercicios: [{ ...e, series: [s] }] }, registroDe)) continue;
+      const codigo = s.tipo?.trim() ?? '';
+      const atual = tipos.get(codigo);
+      if (atual) atual.quantidade++;
+      else {
+        const cor = codigo ? corDoTipoDeSerie(codigo, papelDe(metodologia, codigo)) : null;
+        tipos.set(codigo, { codigo, nome: nomeDoTipo(metodologia, codigo) || SEM_TIPO, cor, quantidade: 1 });
+      }
+    }
+    return tipos.size ? [{ nome: e.nome, tipos: [...tipos.values()] }] : [];
+  });
+}
+
+/** "Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS": nome inteiro do tipo, para o leitor de tela e o texto copiado. */
+export function textoDoExercicio(e: ExercicioDaLista): string {
+  const tipos = e.tipos.map((t) => (t.codigo ? `${t.quantidade} ${t.nome}` : `${t.quantidade} ${t.quantidade === 1 ? 'série' : 'séries'}`));
+  return `${e.nome}: ${tipos.join(', ')}`;
+}
+
+/** Tamanhos da lista (unidades do SVG): nome do exercício em negrito e, embaixo, os tipos com a bolinha. */
+export const LISTA = {
+  fonteDoNome: 44,
+  fonteDoTipo: 34,
+  fonteDoResto: 40,
+  raio: 10,
+  /** Da bolinha ao texto do tipo. */
+  vaoDaBolinha: 14,
+  /** Entre um tipo e o próximo na mesma linha. */
+  vaoEntreTipos: 40,
+  /** Do topo do bloco à linha de base do nome. */
+  baseDoNome: 38,
+  /** Da base do nome à base da 1ª linha de tipos, e entre linhas de tipos. */
+  passoDoTipo: 44,
+  /** Abaixo da última linha de base (descendentes). */
+  descida: 10,
+  /** Entre um exercício e o próximo. */
+  vaoEntreExercicios: 26,
+} as const;
+
+/**
+ * Largura estimada de um texto em Arial (o SVG não quebra linha nem mede): por classe de letra, com folga para cima, para
+ * que nada passe da margem. Negrito ~8% mais largo.
+ */
+export function larguraDoTexto(texto: string, fonte: number, negrito = false): number {
+  let em = 0;
+  for (const ch of texto) {
+    if (/[ijlI.,:;'|!]/.test(ch)) em += 0.28;
+    else if (/[ftr ]/.test(ch)) em += 0.34;
+    else if (/[mwMW]/.test(ch)) em += 0.92;
+    else if (/\p{Lu}/u.test(ch)) em += 0.74;
+    else em += 0.57;
+  }
+  return em * fonte * (negrito ? 1.08 : 1);
+}
+
+/** O texto inteiro se cabe na largura; senão cortado com "…" no fim (o cartão não quebra linha). */
+export function cortarNaLargura(texto: string, largura: number, fonte: number, negrito = false): string {
+  const limpo = texto.trim().replace(/\s+/g, ' ');
+  if (larguraDoTexto(limpo, fonte, negrito) <= largura) return limpo;
+  let n = limpo.length;
+  while (n > 1 && larguraDoTexto(`${limpo.slice(0, n).trimEnd()}…`, fonte, negrito) > largura) n--;
+  return `${limpo.slice(0, n).trimEnd()}…`;
+}
+
+/** Um tipo desenhado: a bolinha começa em `x`, o texto ("Aquec. 1×") vem depois dela. */
+export interface TipoNaLinha {
+  x: number;
+  texto: string;
+  cor: ChaveDeIdentificacao | null;
+}
+
+/** Um exercício desenhado: `y` são as linhas de base; `fim`, a borda de baixo do bloco. */
+export interface BlocoDaLista {
+  nome: { y: number; texto: string };
+  linhas: { y: number; tipos: TipoNaLinha[] }[];
+  fim: number;
+}
+
+/** Os tipos de um exercício em linhas: quebra só ENTRE tipos (nunca no meio do rótulo ou entre a bolinha e ele). */
+function tiposEmLinhas(tipos: readonly TipoFeito[], curto: (nome: string) => string, inicio: number, largura: number): TipoNaLinha[][] {
+  const linhas: TipoNaLinha[][] = [[]];
+  let x = inicio;
+  for (const t of tipos) {
+    const texto = `${curto(t.nome)} ${t.quantidade}×`;
+    const w = 2 * LISTA.raio + LISTA.vaoDaBolinha + larguraDoTexto(texto, LISTA.fonteDoTipo);
+    const atual = linhas[linhas.length - 1]!;
+    if (atual.length && x + w > inicio + largura) {
+      linhas.push([]);
+      x = inicio;
+    }
+    linhas[linhas.length - 1]!.push({ x, texto, cor: t.cor });
+    x += w + LISTA.vaoEntreTipos;
+  }
+  return linhas;
+}
+
+/**
+ * A lista do modelo "Lista": cada exercício em duas linhas (o nome e, embaixo, os tipos com a bolinha e a contagem; muitos
+ * tipos quebram em mais linhas, entre um tipo e outro), a partir de `lista.topo`. Entra o que cabe até `lista.fim`; se nem
+ * todos cabem, o último lugar é de "+ N exercícios" (N conta exercícios, não séries). Os rótulos curtos dos tipos
+ * ("Aquecimento" → "Aquec.") saem de `nomesCurtosDosTipos`, sobre todos os tipos do cartão (o mesmo tipo, o mesmo rótulo).
+ */
+export function linhasDaLista(
+  exercicios: readonly ExercicioDaLista[],
+  altura: number,
+): { blocos: BlocoDaLista[]; resto: { y: number; texto: string } | null } {
   const { lista } = arranjoDoCartao(altura);
-  const cabem = Math.max(1, Math.floor((lista.fim - lista.topo) / lista.passo));
-  const todas = exercicios.map((e) => `${e.series}× ${cortar(e.nome, 30)}`);
-  if (todas.length <= cabem) return { linhas: todas, resto: null };
-  const ficam = cabem - 1;
-  const sobram = todas.length - ficam;
-  return { linhas: todas.slice(0, ficam), resto: `+ ${sobram} ${sobram === 1 ? 'exercício' : 'exercícios'}` };
+  const largura = LARGURA_DO_CARTAO - 2 * MARGEM_DO_CARTAO;
+  const nomes = [...new Set(exercicios.flatMap((e) => e.tipos.map((t) => t.nome)))];
+  const curtos = nomesCurtosDosTipos(nomes);
+  const curto = (nome: string) => curtos[nomes.indexOf(nome)] ?? nome;
+  const blocos: BlocoDaLista[] = [];
+  let y = lista.topo;
+  for (const e of exercicios) {
+    const base = y + LISTA.baseDoNome;
+    const linhas = tiposEmLinhas(e.tipos, curto, MARGEM_DO_CARTAO, largura).map((tipos, i) => ({ y: base + (i + 1) * LISTA.passoDoTipo, tipos }));
+    const fim = linhas[linhas.length - 1]!.y + LISTA.descida;
+    blocos.push({ nome: { y: base, texto: cortarNaLargura(e.nome, largura, LISTA.fonteDoNome, true) }, linhas, fim });
+    y = fim + LISTA.vaoEntreExercicios;
+  }
+  const cabem = blocos.filter((b) => b.fim <= lista.fim).length;
+  if (cabem === blocos.length) return { blocos, resto: null };
+  // "+ N exercícios" ocupa uma linha depois do último que fica: sai exercício até a linha caber.
+  const yDoResto = (ficam: number) => (ficam ? blocos[ficam - 1]!.fim + LISTA.vaoEntreExercicios : lista.topo) + LISTA.baseDoNome;
+  let ficam = cabem;
+  while (ficam > 0 && yDoResto(ficam) + LISTA.descida > lista.fim) ficam--;
+  const sobram = blocos.length - ficam;
+  return { blocos: blocos.slice(0, ficam), resto: { y: yDoResto(ficam), texto: `+ ${sobram} ${sobram === 1 ? 'exercício' : 'exercícios'}` } };
+}
+
+/** Cor da bolinha do tipo no cartão: a do tipo (variante do tema escuro sobre fundo escuro, a do claro sobre fundo claro); sem cor, a suave. */
+export function corDaBolinha(cor: ChaveDeIdentificacao | null, cores: CoresDoCartao): string {
+  if (!cor) return cores.suave;
+  return PALETA_DE_IDENTIFICACAO[contraste(cores.fundo, '#FFFFFF') > contraste(cores.fundo, '#000000') ? 'escuro' : 'claro'][cor];
 }
 
 // ---- Recordes e texto copiável ----
@@ -209,13 +373,17 @@ export interface NumerosDoTreino {
   series: number;
 }
 
-/** O resumo que "Copiar texto" põe na área de transferência: treino, números e recordes. Nada de peso corporal. */
-export function textoParaCopiar(p: { subtitulo: string; numeros: NumerosDoTreino; recordes: string | null }): string {
+/**
+ * O resumo que "Copiar texto" põe na área de transferência: treino, números, uma linha por exercício com as séries feitas
+ * por tipo (todos, sem o corte da imagem) e recordes. Nada de peso corporal.
+ */
+export function textoParaCopiar(p: { subtitulo: string; numeros: NumerosDoTreino; exercicios: readonly ExercicioDaLista[]; recordes: string | null }): string {
   return [
     `Treino concluído: ${p.subtitulo}`,
     `Duração: ${p.numeros.duracao}`,
     `Volume: ${p.numeros.volume}`,
     `Séries: ${p.numeros.series}`,
+    ...p.exercicios.map(textoDoExercicio),
     ...(p.recordes ? [p.recordes] : []),
   ].join('\n');
 }
