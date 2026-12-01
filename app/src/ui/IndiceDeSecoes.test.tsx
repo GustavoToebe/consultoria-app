@@ -80,4 +80,18 @@ describe('IndiceDeSecoes', () => {
     const raiz = montar(0, jest.fn(), <RN.Text testID="resumo">3 perguntas · 1 seção</RN.Text>);
     expect(raiz.root.findAll((n) => n.props.testID === 'resumo' && n.type === RN.Text)).toHaveLength(1);
   });
+
+  it('opcionais dos Termos e da Ajuda: `rotulo` troca o nome acessível, `papel` vira link; sem eles, como antes', () => {
+    let raiz!: ReactTestRenderer;
+    const itens: ItemDeSecao[] = [{ chave: 's1', numero: 1, titulo: 'O que é este aplicativo', rotulo: '1. O que é este aplicativo' }, { chave: 's2', titulo: 'Sua conta' }];
+    Renderer.act(() => {
+      raiz = Renderer.create(<IndiceDeSecoes itens={itens} atual={0} aoEscolher={jest.fn()} aria="Nesta página" papel="link" fixo={16} />);
+    });
+    const links = raiz.root.findAll((n) => n.props.accessibilityRole === 'link' && typeof n.props.style === 'function');
+    expect(links.map((b) => b.props.accessibilityLabel)).toEqual(['1. O que é este aplicativo', 'Sua conta']);
+    expect(botoes(montar(0))).toHaveLength(3);
+    // Fora da web o `fixo` não gruda nada (não há `sticky` no nativo).
+    const fora = raiz.root.findAll((n) => n.props.role === 'navigation' && typeof n.type !== 'string')[0];
+    expect(RN.StyleSheet.flatten(fora.props.style).position).toBeUndefined();
+  });
 });

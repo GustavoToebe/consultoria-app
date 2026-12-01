@@ -38,7 +38,8 @@ export function LinhaDaTag({ tag, escolhida, ocupado, aoEscolher, aoAbrirAcoes }
       <Pressable accessibilityRole="button" accessibilityLabel={`Tag ${tag.nome}`} aria-current={escolhida ? 'true' : undefined}
         {...(Platform.OS === 'web' ? { 'aria-controls': ID_DO_PAINEL_DA_TAG } : null)}
         onPress={aoEscolher} style={estilos.escolher}>
-        <ChipDeTag tag={tag} larguraMaxima={320} />
+        {/* A pílula se alinha ao topo de quem a contém (`alignSelf`): a caixa dela fica no centro da linha, com a contagem. */}
+        <View style={estilos.chip}><ChipDeTag tag={tag} larguraMaxima={320} /></View>
       </Pressable>
       <View style={estilos.fim}>
         {tag.totalAlunos > 0
@@ -59,5 +60,7 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2), paddingLeft: espaco(1.5), paddingRight: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, minHeight: ALVO_TOQUE + espaco(1) },
   // O botão ocupa o vazio da linha até o link: tocar em qualquer lugar à esquerda escolhe a tag.
   escolher: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', borderRadius: RAIO_CONTROLE },
+  // Em linha: o `alignSelf` da pílula vale na vertical (topo desta caixa, da altura dela) e o nome longo encolhe e corta.
+  chip: { flexDirection: 'row', flexShrink: 1, minWidth: 0 },
   fim: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 0 },
 });

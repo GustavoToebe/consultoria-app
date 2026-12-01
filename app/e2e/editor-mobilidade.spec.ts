@@ -13,14 +13,15 @@ import { pngDeCor } from './imagens-falsas';
  * empilhado (390), acima das seções. Três colunas que enchem a área: índice de 260 | 24 | editor (flexível) | 24 | Resumo de
  * 320, este da faixa larga em diante (abaixo, a faixa compacta acima das seções), grudado ao rolar; em Limitada o bloco para
  * nos 1800, centralizado. O Resumo traz os totais, os números (Seções, Itens, Com vídeo), as barras de itens por seção, as
- * pendências em âmbar e o "Ver como o aluno vê", que abre o painel lateral com o modelo inteiro. Seções no índice com a alça
- * de arrastar (mouse em 1280), "Ordem alterada." com Desfazer e as setas no ⋯ ("Mover para cima/baixo"); o cartão da seção
+ * pendências em âmbar e o "Ver como o aluno vê", que abre o painel lateral com o modelo inteiro. O índice é o cartão "Nesta
+ * página" do questionário (`ui/IndiceDeSecoes`, 30/11): a seção em edição com `aria-current="location"` e o ponto âmbar no que
+ * trava o salvar; ele não tem alça, então na tela larga mover a seção é pelo ⋯ ("Mover para cima/baixo"); o cartão da seção
  * com "Seção N de M · K itens", o título editável no cabeçalho, ⋯ e "Excluir seção" (confirma com itens). Itens em linhas
  * recolhidas (cabeçalho das colunas uma vez, alça, número, Nome, Prescrição, ▶ e ⋯ com mover e "Excluir item"); tocar abre a
  * linha com o formulário (rótulo à esquerda, campo à direita), a prévia do item e o rodapé "Excluir item" e "Fechar edição"; o
  * vídeo vazio, "Vídeo adicionado" (miniatura, Abrir e Trocar) ou o erro em vermelho, que trava o salvar; a Observação
  * (opcional, até 300, com a contagem) vai aparada para a API e o aluno a lê abaixo da prescrição. "Novo item" (a linha
- * tracejada) abre o novo com o foco no Nome. Dados fictícios. Com `CAPTURAS=<pasta>`, guarda as telas.
+ * tracejada) abre o novo com o foco no Nome. Dados fictícios. Com `E2E_CAPTURAS=<pasta>` (ou `CAPTURAS`), guarda as telas.
  */
 
 const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000m1';
@@ -28,8 +29,8 @@ const MOB_ID = 'p0000000-0000-4000-8000-0000000000m1';
 const MODELO_ID = 'r0000000-0000-4000-8000-0000000000m2';
 /** Id de 11 caracteres, como os do YouTube: com outro tamanho o app não reconhece o id e não monta a miniatura. */
 const VIDEO = 'https://youtu.be/exemploFict';
-/** A miniatura do YouTube (`i.ytimg.com`), servida aqui: o teste não sai para a internet. */
-const MINIATURA = pngDeCor(16, [60, 120, 200]);
+/** A miniatura do YouTube (`i.ytimg.com`), servida aqui (cinza neutro, como uma foto qualquer): o teste não sai para a internet. */
+const MINIATURA = pngDeCor(16, [150, 150, 150]);
 const servirMiniatura = (page: Page) => page.route(/i\.ytimg\.com/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: MINIATURA }));
 
 const MOBILIDADE: ConteudoMobilidadeApi = {
@@ -73,11 +74,19 @@ const MODELO: Receita = {
 };
 
 type LarguraConteudo = 'AUTOMATICA' | 'LIMITADA';
+type PreviaNoEditor = 'AUTOMATICA' | 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA';
 
-async function abrir(page: Page, largura: number, { escuro = false, conteudo = MOBILIDADE, publicado = false, extra = {}, larguraConteudo }:
-  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; publicado?: boolean; extra?: RespostasApi; larguraConteudo?: LarguraConteudo } = {}) {
+/** As preferências do aparelho antes de abrir; com `previa`, também "Prévia do aluno no editor de séries". */
+function preferencias(page: Page, escuro: boolean, larguraConteudo?: LarguraConteudo, previa?: PreviaNoEditor) {
+  if (!previa) return gravarPreferencias(page, escuro ? 'ESCURO' : null, larguraConteudo);
+  const valor = { ...(escuro ? { tema: 'ESCURO' } : {}), ...(larguraConteudo ? { larguraConteudo } : {}), previaNoEditor: previa };
+  return page.addInitScript(([u, v]) => localStorage.setItem(`treinos:${u}:preferencias`, v), [TREINADOR.id, JSON.stringify(valor)] as const);
+}
+
+async function abrir(page: Page, largura: number, { escuro = false, conteudo = MOBILIDADE, publicado = false, extra = {}, larguraConteudo, previa }:
+  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; publicado?: boolean; extra?: RespostasApi; larguraConteudo?: LarguraConteudo; previa?: PreviaNoEditor } = {}) {
   await page.setViewportSize({ width: largura, height: 1000 });
-  await gravarPreferencias(page, escuro ? 'ESCURO' : null, larguraConteudo);
+  await preferencias(page, escuro, larguraConteudo, previa);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -96,10 +105,10 @@ async function abrir(page: Page, largura: number, { escuro = false, conteudo = M
 }
 
 /** O editor do modelo de mobilidade do Planejamento (a tela do pedido de 19/11). */
-async function abrirModelo(page: Page, largura: number, { escuro = false, conteudo = COM_VIDEOS, salvar, larguraConteudo, nome = 'Rotina fictícia da manhã' }:
-  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; salvar?: unknown[]; larguraConteudo?: LarguraConteudo; nome?: string } = {}) {
-  await page.setViewportSize({ width: largura, height: 1000 });
-  await gravarPreferencias(page, escuro ? 'ESCURO' : null, larguraConteudo);
+async function abrirModelo(page: Page, largura: number, { escuro = false, conteudo = COM_VIDEOS, salvar, larguraConteudo, nome = 'Rotina fictícia da manhã', previa, altura = 1000 }:
+  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; salvar?: unknown[]; larguraConteudo?: LarguraConteudo; nome?: string; previa?: PreviaNoEditor; altura?: number } = {}) {
+  await page.setViewportSize({ width: largura, height: altura });
+  await preferencias(page, escuro, larguraConteudo, previa);
   const modelo: Receita = { id: MODELO_ID, tipo: 'MOBILIDADE', origem: 'CONSULTORIA', nome, descricao: 'Para os dias de treino de pernas.', conteudo, ordem: 0, pastaId: null, versao: 1 };
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'MODELO_APLICAR', 'TREINO_ALTERAR'] })),
@@ -125,8 +134,10 @@ async function semEstouro(page: Page) {
   expect(fora).toBe(0);
 }
 
+const PASTA_DAS_CAPTURAS = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
+
 async function capturar(page: Page, nome: string, altura = 1800) {
-  const pasta = process.env.CAPTURAS;
+  const pasta = PASTA_DAS_CAPTURAS;
   if (!pasta) return;
   // A rolagem é de um ScrollView: a tela alta mostra o editor inteiro numa captura.
   const { width } = page.viewportSize() ?? { width: 1280 };
@@ -148,8 +159,13 @@ async function arrastar(page: Page, alca: Locator, alvo: Locator) {
   await page.mouse.up();
 }
 
-const lista = (page: Page) => page.getByRole('group', { name: 'Seções da mobilidade' });
-const ordemDasSecoes = (page: Page) => lista(page).getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Seção \d+ de \d+: ([^.,]+).*$/, '$1')));
+/** O cartão "Nesta página" (`ui/IndiceDeSecoes`) da tela larga. */
+const indice = (page: Page) => page.getByRole('navigation', { name: 'Índice da mobilidade' });
+/** O item do índice de uma seção (o nome acessível é "Título, meta[, pendente…]"). */
+const itemDoIndice = (page: Page, titulo: string) => indice(page).getByRole('button', { name: new RegExp(`^${titulo}, `) });
+/** O item marcado como "em edição" (o estado tonal com a barra de ação; `aria-current="location"`). */
+const emEdicao = (page: Page) => indice(page).locator('[aria-current="location"]');
+const ordemDasSecoes = (page: Page) => indice(page).getByRole('listitem').getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').split(', ')[0]).filter((t) => t !== 'Sobre o modelo'));
 /** A linha (recolhida ou aberta) do item `n` de `total` cujo nome começa por `nome`, dentro de `onde`. */
 const linhaDoItem = (onde: Page | Locator, n: number, total: number, nome: string) => onde.getByRole('button', { name: new RegExp(`^Item ${n} de ${total}: ${nome}`) });
 /** Abre "Sobre o modelo" (a linha recolhível do topo do editor), se estiver fechada. */
@@ -164,31 +180,33 @@ async function noMenu(page: Page, de: string, acao: string) {
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${acao}`) }).click();
 }
 
-test('seções: arrastar pela alça com o mouse, Ordem alterada com Desfazer e Mover pelo ⋯ (1280px)', async ({ page }) => {
+test('seções: o índice "Nesta página" marca a seção em edição; Mover pelo ⋯ muda a ordem nele e o título acompanha (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
+  // O mesmo cartão do editor de questionário: título "Nesta página", seções numeradas na ordem do plano.
+  await expect(indice(page).getByText('Nesta página', { exact: true })).toBeVisible();
   expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento']);
-  // O item escolhido é o em edição (o selo "Editando" só na lista); a alça fica fora da árvore de acessibilidade.
-  await expect(page.getByRole('button', { name: /^Seção 1 de 2: Aquecimento/ })).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByText('Editando', { exact: true })).toHaveCount(1);
-  const alcas = lista(page).getByTestId('alca-de-arraste');
-  await expect(alcas).toHaveCount(2);
-  await expect(alcas.first()).toHaveAttribute('aria-hidden', 'true');
-  await arrastar(page, alcas.nth(1), page.getByRole('button', { name: /^Seção 1 de 2: Aquecimento/ }));
-  expect(await ordemDasSecoes(page)).toEqual(['Alongamento', 'Aquecimento']);
-  const aviso = page.getByRole('alert').filter({ hasText: 'Ordem alterada.' });
-  await expect(aviso).toBeVisible();
-  await aviso.getByRole('button', { name: 'Desfazer' }).click();
-  expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento']);
+  // A seção em edição é a única marcada (antes: o selo "Editando" e `aria-current="true"`).
+  await expect(itemDoIndice(page, 'Aquecimento')).toHaveAttribute('aria-current', 'location');
+  await expect(emEdicao(page)).toHaveCount(1);
+  await expect(page.getByText('Editando', { exact: true })).toHaveCount(0);
+  // O índice compartilhado não tem alça: na tela larga, mover é pelo ⋯ do cartão da seção.
+  await expect(indice(page).getByTestId('alca-de-arraste')).toHaveCount(0);
 
-  // Sem arrastar: "Mover para baixo" no ⋯ do painel, com o nome acessível de antes no detalhe ("Descer …").
+  // "Mover para baixo" no ⋯ do painel, com o nome acessível de antes no detalhe ("Descer …"); a seção continua em edição.
   await page.getByRole('button', { name: 'Mais ações de Aquecimento' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /Mover para cima/ })).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: 'Mover para baixo, Descer Aquecimento uma posição.' }).click();
   expect(await ordemDasSecoes(page)).toEqual(['Alongamento', 'Aquecimento']);
   await expect(page.getByText('Seção 2 de 2 · 2 itens', { exact: true })).toBeVisible();
-  // O título é editável no cabeçalho do painel (um campo só, sem o repetido embaixo).
+  await expect(itemDoIndice(page, 'Aquecimento')).toHaveAttribute('aria-current', 'location');
+  await page.getByRole('button', { name: 'Mais ações de Aquecimento' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Mover para cima/ }).click();
+  expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento']);
+  await page.getByRole('button', { name: 'Mais ações de Aquecimento' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Mover para baixo/ }).click();
+  // O título é editável no cabeçalho do painel (um campo só, sem o repetido embaixo), e o índice acompanha.
   await page.getByRole('textbox', { name: 'Título da seção 2' }).fill('Aquecimento leve');
-  await expect(page.getByRole('button', { name: /^Seção 2 de 2: Aquecimento leve/ })).toBeVisible();
+  await expect(itemDoIndice(page, 'Aquecimento leve')).toBeVisible();
   await semEstouro(page);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -201,18 +219,22 @@ test('excluir seção: confirma com itens, sai direto vazia, e Desfazer (1280px)
   await expect(painel.getByText('Os 2 itens dela saem junto. Dá para desfazer logo depois.')).toBeVisible();
   await painel.getByRole('button', { name: 'Excluir seção' }).click();
   await expect(page.getByText('Seção “Aquecimento” removida, com 2 itens.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Seção 1 de 1: Alongamento/ })).toHaveAttribute('aria-current', 'true');
+  await expect(itemDoIndice(page, 'Alongamento')).toHaveAttribute('aria-current', 'location');
   // A única seção não sai: sem "Excluir seção" nem ⋯.
   await expect(page.getByRole('button', { name: /^Excluir seção/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Desfazer' }).click();
-  await expect(page.getByRole('button', { name: /^Seção 1 de 2: Aquecimento/ })).toHaveAttribute('aria-current', 'true');
+  await expect(itemDoIndice(page, 'Aquecimento')).toHaveAttribute('aria-current', 'location');
 
   // Seção nova (vazia de nome) com um item vazio: o item sai pelo ⋯ e a seção sem item sai sem perguntar.
   await page.getByRole('button', { name: 'Adicionar seção' }).click();
-  await expect(page.getByRole('button', { name: /^Seção 3 de 3: Seção 3/ })).toHaveAttribute('aria-current', 'true');
+  await expect(itemDoIndice(page, 'Seção 3')).toHaveAttribute('aria-current', 'location');
   await noMenu(page, 'Item 1', 'Excluir item');
   await expect(page.getByText('Seção sem item. Adicione ao menos um.')).toBeVisible();
   await expect(page.getByText('Corrigir', { exact: true }).first()).toBeVisible();
+  // No índice, o ponto âmbar de pendência e o porquê no nome acessível.
+  await expect(itemDoIndice(page, 'Seção 3')).toHaveAccessibleName(/^Seção 3, Nenhum item, pendente para publicar: seção sem item$/);
+  await expect(itemDoIndice(page, 'Seção 3').getByTestId('pendencia-da-secao')).toHaveCount(1);
+  await expect(itemDoIndice(page, 'Aquecimento').getByTestId('pendencia-da-secao')).toHaveCount(0);
   await page.getByRole('button', { name: 'Excluir seção: Seção 3' }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
@@ -272,7 +294,7 @@ test('itens em linhas: cabeçalho uma vez, recolhidas, uma aberta por vez com o 
   await page.getByRole('button', { name: 'Novo item em Aquecimento' }).click();
   await expect(page.getByRole('textbox', { name: 'Nome do item 3' })).toBeFocused();
   await page.keyboard.type('Respiração');
-  await expect(page.getByRole('button', { name: /^Seção 1 de 2: Aquecimento.*Respiração/ })).toBeVisible();
+  await expect(itemDoIndice(page, 'Aquecimento')).toHaveAccessibleName(/^Aquecimento, 3 itens: .*Respiração/);
   await semEstouro(page);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -341,6 +363,11 @@ for (const escuro of [false, true]) {
     // Recolhida, a linha do item com o link inválido fica com o contorno vermelho.
     await page.getByRole('button', { name: 'Fechar edição do item 3' }).click();
     expect(await page.locator('[id="item-i3"]').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(perigo);
+    // O cartão da seção em edição tem um estado só: a faixa de ação à esquerda, sem o contorno vermelho por cima (o problema
+    // fica no selo "Corrigir" do cabeçalho).
+    const bordas = await page.locator('#secao-s1 > div').first().evaluate((e) => ({ topo: getComputedStyle(e).borderTopColor, esquerda: getComputedStyle(e).borderLeftWidth }));
+    expect(bordas.topo).not.toBe(perigo);
+    expect(parseFloat(bordas.esquerda)).toBeGreaterThanOrEqual(6);
     // O placeholder cabe na caixa (o `scrollWidth` do input não mede o placeholder: mede no canvas com a fonte dele).
     await linhaDoItem(page, 2, 3, 'Lunge').click();
     const vazio = page.getByRole('textbox', { name: 'Vídeo do item 2 (link do YouTube, opcional)' });
@@ -369,7 +396,7 @@ for (const escuro of [false, true]) {
   });
 }
 
-test('1920: linha aberta com o rótulo à esquerda e o campo à direita, a prévia do item e o ⋯ na borda do cartão', async ({ page }) => {
+test('1920: linha aberta com o rótulo à esquerda e o campo à direita, a prévia do item ao lado e o ⋯ na borda do cartão', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   await linhaDoItem(page, 1, 2, 'Gato-vaca').click();
   for (const [rotulo, campo] of [['Nome', 'Nome do item 1'], ['Prescrição', 'Prescrição do item 1'], ['Vídeo', 'Vídeo do item 1 (link do YouTube, opcional)']] as const) {
@@ -378,10 +405,13 @@ test('1920: linha aberta com o rótulo à esquerda e o campo à direita, a prév
     expect(r.x + r.width).toBeLessThan(c.x);
     expect(Math.abs(r.y + r.height / 2 - (c.y + c.height / 2))).toBeLessThan(12);
   }
-  // Em 1920 com o Resumo na 3ª coluna, a lista do editor fica abaixo dos 1360 da Automática: a prévia nasce minimizada.
+  // Em 1920 com o Resumo na 3ª coluna, a prévia cabe ao lado do formulário (a régua é formulário mínimo + vão + prévia, não
+  // os 1360 da série do treino, que punham a prévia embaixo em 1920 e ao lado em 2560): já na Automática ela nasce ao lado.
   const previa = page.getByTestId('previa-do-item');
-  await expect(previa).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mostrar prévia para o aluno' }).click();
+  await expect(previa).toBeVisible();
+  const [campoNome, caixaDaPrevia] = [(await page.getByRole('textbox', { name: 'Nome do item 1' }).boundingBox())!, (await previa.boundingBox())!];
+  expect(caixaDaPrevia.x).toBeGreaterThan(campoNome.x + campoNome.width);
+  expect(caixaDaPrevia.y).toBeLessThan(campoNome.y + campoNome.height + 60);
   // A prévia do item mostra o que o aluno vê (nome e prescrição), sem nada tocável.
   await expect(previa.getByText('Gato-vaca', { exact: true })).toBeVisible();
   await expect(previa.getByRole('button')).toHaveCount(0);
@@ -711,7 +741,7 @@ for (const largura of [1920, 3440]) {
     await expect(page.getByTestId('faixa-resumo-mobilidade')).toHaveCount(0);
     await expect(async () => {
       const m = await medirArea(page);
-      const lista = (await page.getByRole('group', { name: 'Seções da mobilidade' }).boundingBox())!;
+      const lista = (await indice(page).boundingBox())!;
       const painel = (await page.locator('[id^="secao-"]').first().boundingBox())!;
       const caixa = (await resumo.boundingBox())!;
       expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
@@ -721,6 +751,9 @@ for (const largura of [1920, 3440]) {
       expect(Math.abs(painel.x - (lista.x + lista.width) - 24)).toBeLessThan(2);
       expect(Math.abs(caixa.x - (painel.x + painel.width) - 24)).toBeLessThan(2);
       expect(Math.abs(caixa.x + caixa.width - (m.bloco.x + m.bloco.largura))).toBeLessThan(2);
+      // O índice e o Resumo têm a altura da área visível: terminam juntos (antes, cada um na altura do próprio conteúdo).
+      expect(Math.abs(lista.y + lista.height - (caixa.y + caixa.height))).toBeLessThan(2);
+      expect(Math.abs(lista.y - caixa.y)).toBeLessThan(2);
     }).toPass({ timeout: 5_000 });
     // Totais, situação, números neutros, barras por seção e as pendências (âmbar) que abrem o item.
     await expect(resumo.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
@@ -728,10 +761,10 @@ for (const largura of [1920, 3440]) {
     for (const n of ['Seções: 3', 'Itens: 13', 'Com vídeo: 2', 'Aquecimento: 12', 'Alongamento: 1', 'Respiração: 0']) await expect(resumo.getByLabel(n, { exact: true })).toBeVisible();
     await expect(resumo.getByText('2 pendências', { exact: true })).toBeVisible();
     await resumo.getByRole('button', { name: 'Abrir: Alongamento · Posterior sem prescrição' }).click();
-    await expect(page.getByRole('button', { name: /^Seção 2 de 3: Alongamento/ })).toHaveAttribute('aria-current', 'true');
+    await expect(itemDoIndice(page, 'Alongamento')).toHaveAttribute('aria-current', 'location');
     await expect(page.getByRole('textbox', { name: 'Nome do item 1' })).toHaveValue('Posterior');
     // Grudado abaixo da barra ao rolar a página (um item aberto dá altura: com as linhas recolhidas a página quase não rola).
-    await page.getByRole('button', { name: /^Seção 1 de 3: Aquecimento/ }).click();
+    await itemDoIndice(page, 'Aquecimento').click();
     await linhaDoItem(page, 3, 12, 'Item fictício 3').click();
     await expect(page.getByRole('textbox', { name: 'Nome do item 3' })).toBeVisible();
     await conferirGrudado(page, resumo);
@@ -807,7 +840,7 @@ for (const qual of ['plano', 'modelo'] as const) {
         const { naoTratadas, errosDaPagina } = qual === 'plano'
           ? await abrir(page, largura, { conteudo: LONGA, larguraConteudo: preferencia })
           : await abrirModelo(page, largura, { larguraConteudo: preferencia });
-        const grupo = page.getByRole('group', { name: 'Seções da mobilidade' });
+        const grupo = indice(page);
         await expect(async () => {
           const m = await medirArea(page);
           const i = (await grupo.boundingBox())!;
@@ -850,16 +883,17 @@ test('modelo em 1920: cabeçalho único; "Sobre o modelo" é o 1º item do índi
   await expect(faixa.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   await expect(faixa.getByRole('button', { name: 'Aplicar ao aluno' })).toBeVisible();
   await expect(page.locator('#barra-do-editor [role="toolbar"]')).toHaveCount(0);
-  // O item fica acima das seções e fora do grupo delas (não se arrasta, não entra na ordem).
-  const item = page.getByRole('button', { name: 'Sobre o modelo. Nome, descrição e orientações' });
-  const grupo = page.getByRole('group', { name: 'Seções da mobilidade' });
+  // O item é o 1º do índice, acima das seções e fora da numeração (ícone no lugar do número; não entra na ordem).
+  const item = page.getByRole('button', { name: 'Sobre o modelo, Nome, descrição e orientações', exact: true });
   await expect(item).toBeVisible();
-  await expect(grupo.getByRole('button', { name: /^Sobre o modelo/ })).toHaveCount(0);
-  const [caixaDoItem, caixaDoGrupo] = [(await item.boundingBox())!, (await grupo.boundingBox())!];
-  expect(caixaDoItem.y + caixaDoItem.height).toBeLessThanOrEqual(caixaDoGrupo.y);
-  expect(Math.abs(caixaDoItem.x - caixaDoGrupo.x)).toBeLessThan(2);
-  // O selo "Editando" continua só na seção aberta.
-  await expect(page.getByText('Editando', { exact: true })).toHaveCount(1);
+  await expect(indice(page).getByRole('listitem').first().getByRole('button')).toHaveAccessibleName(/^Sobre o modelo, /);
+  expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento', 'Respiração']);
+  const [caixaDoItem, caixaDaSecao] = [(await item.boundingBox())!, (await itemDoIndice(page, 'Aquecimento').boundingBox())!];
+  expect(caixaDoItem.y + caixaDoItem.height).toBeLessThanOrEqual(caixaDaSecao.y);
+  expect(Math.abs(caixaDoItem.x - caixaDaSecao.x)).toBeLessThan(2);
+  // Só a seção aberta fica marcada como em edição (o "Sobre o modelo" não).
+  await expect(emEdicao(page)).toHaveCount(1);
+  await expect(itemDoIndice(page, 'Aquecimento')).toHaveAttribute('aria-current', 'location');
   // A linha na coluna da seção, em cima dela, com a mesma largura; em cima de qualquer seção escolhida.
   const cartao = page.locator('#sobre-do-modelo');
   const conferirCartao = async () => {
@@ -881,7 +915,7 @@ test('modelo em 1920: cabeçalho único; "Sobre o modelo" é o 1º item do índi
     return !!b && !!c && c.y >= b.y + b.height - 1 && c.y - (b.y + b.height) <= 24;
   }).toBe(true);
   // Outra seção escolhida: a linha continua em cima dela.
-  await page.getByRole('button', { name: /^Seção 2 de 3: Alongamento/ }).click();
+  await itemDoIndice(page, 'Alongamento').click();
   await conferirCartao();
   // O lápis do título também abre a linha e leva o foco ao Nome.
   await page.getByRole('button', { name: 'Sobre o modelo', exact: true }).click();
@@ -893,33 +927,34 @@ test('modelo em 1920: cabeçalho único; "Sobre o modelo" é o 1º item do índi
 });
 
 // Item 11 (28/11): o índice gruda abaixo da barra ao rolar, como o do questionário. Só uma seção abre por vez, então a "seção
-// à vista" é a escolhida (aria-current, "Editando"); escolher outra com a página rolada traz o topo dela para baixo da barra.
+// à vista" é a escolhida (`aria-current="location"`); escolher outra com a página rolada traz o topo dela para baixo da barra.
 for (const largura of [1366, 1920]) {
   test(`índice grudado ao rolar e seção escolhida à vista (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, { conteudo: LONGA });
-    const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
-    await expect(indice).toBeVisible();
-    expect(await indice.evaluate((e) => getComputedStyle(e).position)).toBe('sticky');
+    const nav = indice(page);
+    await expect(nav).toBeVisible();
+    expect(await nav.evaluate((e) => getComputedStyle(e).position)).toBe('sticky');
     // Um item aberto dá altura à página (com as linhas recolhidas ela quase não rola, sobretudo em 1920).
     await linhaDoItem(page, 3, 12, 'Item fictício 3').click();
     await expect(page.getByRole('textbox', { name: 'Nome do item 3' })).toBeVisible();
-    await conferirGrudado(page, indice);
-    // O grupo das seções continua com 260 (a folga do anel não come a coluna).
-    expect(Math.round((await lista(page).boundingBox())!.width)).toBe(260);
-    // Arrastar pela alça com o índice grudado e a página rolada continua valendo.
-    const alcas = lista(page).getByTestId('alca-de-arraste');
-    await arrastar(page, alcas.nth(2), page.getByRole('button', { name: /^Seção 1 de 3: Aquecimento/ }));
-    expect(await ordemDasSecoes(page)).toEqual(['Respiração', 'Aquecimento', 'Alongamento']);
-    await page.getByRole('alert').filter({ hasText: 'Ordem alterada.' }).getByRole('button', { name: 'Desfazer' }).click();
+    await conferirGrudado(page, nav);
+    // A coluna do índice continua com 260.
+    expect(Math.round((await nav.boundingBox())!.width)).toBe(260);
+    // Mover pelo ⋯ com o índice grudado e a página rolada: o índice acompanha a ordem.
+    await page.getByRole('button', { name: 'Mais ações de Aquecimento' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Mover para baixo/ }).click();
+    expect(await ordemDasSecoes(page)).toEqual(['Alongamento', 'Aquecimento', 'Respiração']);
+    await page.getByRole('button', { name: 'Mais ações de Aquecimento' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Mover para cima/ }).click();
     expect(await ordemDasSecoes(page)).toEqual(['Aquecimento', 'Alongamento', 'Respiração']);
     await rolarPagina(page, 600);
     // Teclado: Enter no item escolhe a seção e o foco fica nele, para seguir pelo índice.
-    const segunda = page.getByRole('button', { name: /^Seção 2 de 3: Alongamento/ });
+    const segunda = itemDoIndice(page, 'Alongamento');
     await segunda.focus();
     await page.keyboard.press('Enter');
-    await expect(segunda).toHaveAttribute('aria-current', 'true');
-    await expect(page.getByRole('button', { name: /^Seção 1 de 3: Aquecimento/ })).not.toHaveAttribute('aria-current', 'true');
-    await expect(page.getByText('Editando', { exact: true })).toHaveCount(1);
+    await expect(segunda).toHaveAttribute('aria-current', 'location');
+    await expect(itemDoIndice(page, 'Aquecimento')).not.toHaveAttribute('aria-current', 'location');
+    await expect(emEdicao(page)).toHaveCount(1);
     await expect.poll(async () => {
       const [b, s] = [await page.locator('#barra-do-editor').boundingBox(), await page.locator('#secao-s2').boundingBox()];
       return !!b && !!s && s.y >= b.y + b.height - 1 && s.y < 1000;
@@ -938,18 +973,21 @@ test('celular (390): sem índice grudado, as seções empilhadas', async ({ page
   expect(errosDaPagina).toEqual([]);
 });
 
-test('modelo sem nome: o item "Sobre o modelo" do índice leva o selo Corrigir', async ({ page }) => {
+test('modelo sem nome: o item "Sobre o modelo" do índice leva o ponto de pendência, que some com o nome', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirModelo(page, 1920, { nome: '' });
-  await expect(page.getByRole('button', { name: 'Sobre o modelo, corrigir. Nome, descrição e orientações' })).toBeVisible();
+  const sobre = indice(page).getByRole('button', { name: /^Sobre o modelo, / });
+  await expect(sobre).toHaveAccessibleName('Sobre o modelo, Nome, descrição e orientações, pendente para publicar: falta o nome do modelo');
+  await expect(sobre.getByTestId('pendencia-da-secao')).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Nome do modelo' }).fill('Rotina fictícia');
-  await expect(page.getByRole('button', { name: 'Sobre o modelo. Nome, descrição e orientações' })).toBeVisible();
+  await expect(sobre).toHaveAccessibleName('Sobre o modelo, Nome, descrição e orientações');
+  await expect(sobre.getByTestId('pendencia-da-secao')).toHaveCount(0);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
 
 test('modelo no celular (390): "Sobre o modelo" acima das seções, sem índice', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirModelo(page, 390);
-  await expect(page.getByRole('button', { name: /^Sobre o modelo\./ })).toHaveCount(0);
+  await expect(indice(page)).toHaveCount(0);
   await abrirSobre(page);
   const [cartao, secoes] = [(await page.locator('#sobre-do-modelo').boundingBox())!, (await page.getByRole('heading', { name: 'Seções (3)' }).boundingBox())!];
   expect(cartao.y + cartao.height).toBeLessThan(secoes.y);
@@ -961,3 +999,97 @@ test('modelo no celular (390): "Sobre o modelo" acima das seções, sem índice'
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
+
+// Correção de 30/11: miniatura do vídeo sem imagem (id que o app não lê ou miniatura que não carregou) = caixa neutra com o ▶,
+// do mesmo tamanho, em vez de sumir.
+test('vídeo: miniatura que não carrega vira a caixa neutra com o ▶ (1280px)', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrirModelo(page, 1280);
+  await page.route(/i\.ytimg\.com/, (r) => r.fulfill({ status: 404, body: '' }));
+  await linhaDoItem(page, 1, 3, 'Gato-vaca').click();
+  const caixa = page.getByTestId('miniatura-do-video');
+  await expect(caixa).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Miniatura do vídeo do item 1' })).toHaveCount(0);
+  const { width, height } = (await caixa.boundingBox())!;
+  expect(Math.round(width)).toBe(128);
+  expect(Math.abs(height - 72)).toBeLessThan(2);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina.filter((e) => !/ytimg/.test(e))).toEqual([]);
+});
+
+/**
+ * Correção de 30/11 (capturas de 1366 a 3440): a lista dos itens para na largura útil (formulário de 760 + 24 + prévia de até
+ * 400), o formulário não estica, Nome e Prescrição ficam lado a lado no cabeçalho das colunas, a prévia vai ao lado sempre que
+ * cabe e, embaixo, começa na coluna dos campos; com a prévia minimizada ou ao lado, "Excluir item" e "Fechar edição" ficam na
+ * primeira tela.
+ */
+const UTIL = 760 + 24 + 400;
+for (const largura of [1366, 1920, 2560, 3440]) {
+  for (const previa of ['AUTOMATICA', 'SEMPRE_ABERTA'] as const) {
+    test(`modelo ${largura} px, prévia ${previa}: largura útil, colunas juntas e a prévia no lugar`, async ({ page }) => {
+      const { naoTratadas, errosDaPagina } = await abrirModelo(page, largura, { previa });
+      const cabecalho = page.locator('[id^="secao-"]').first();
+      const [rotuloNome, rotuloPrescricao] = [(await cabecalho.getByText('Nome', { exact: true }).boundingBox())!, (await cabecalho.getByText('Prescrição', { exact: true }).boundingBox())!];
+      // Lado a lado: a Prescrição começa logo depois do teto do Nome (360 + vão), não a centenas de px.
+      expect(rotuloPrescricao.x - rotuloNome.x).toBeLessThanOrEqual(360 + 24);
+      const recolhida = (await page.locator('#item-i2').boundingBox())!;
+      expect(recolhida.width).toBeLessThanOrEqual(UTIL + 1);
+      await linhaDoItem(page, 1, 3, 'Gato-vaca').click();
+      const campo = (await page.getByRole('textbox', { name: 'Nome do item 1' }).boundingBox())!;
+      const aberto = (await page.getByTestId('item-aberto').boundingBox())!;
+      expect(aberto.width).toBeLessThanOrEqual(UTIL + 1);
+      // O campo para dentro do formulário de 760 (rótulo de 124 e o vão incluídos).
+      expect(campo.width).toBeLessThanOrEqual(760 - 124);
+      const caixaDaPrevia = page.getByTestId('previa-do-item');
+      if (aberto.width >= 520 + 24 + 340 + 27) {
+        // Cabe ao lado: ao lado nas duas preferências, alinhada ao topo do formulário.
+        const p = (await caixaDaPrevia.boundingBox())!;
+        expect(p.x).toBeGreaterThan(campo.x + campo.width);
+        expect(p.y).toBeLessThan(campo.y + campo.height + 60);
+      } else if (previa === 'SEMPRE_ABERTA') {
+        // Embaixo, começa na coluna dos campos (antes, encostada à direita com centenas de px vazios à esquerda).
+        const p = (await caixaDaPrevia.boundingBox())!;
+        expect(Math.abs(p.x - campo.x)).toBeLessThanOrEqual(2);
+        expect(p.y).toBeGreaterThan(campo.y + campo.height);
+      } else {
+        await expect(caixaDaPrevia).toHaveCount(0);
+      }
+      if (previa === 'AUTOMATICA' || aberto.width >= 520 + 24 + 340 + 27) {
+        // Ao lado ou minimizada, a prévia não empurra o rodapé: "Excluir item" e "Fechar edição" vêm logo depois da Observação.
+        const fimDoFormulario = (await page.getByRole('textbox', { name: 'Observação do item 1 (opcional)' }).boundingBox())!;
+        for (const nome of ['Excluir item: Gato-vaca', 'Fechar edição do item 1']) {
+          const b = (await page.getByRole('button', { name: nome }).boundingBox())!;
+          expect(b.y - (fimDoFormulario.y + fimDoFormulario.height)).toBeLessThan(100);
+        }
+      }
+      await semEstouro(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+// Capturas da correção de 30/11 (só com E2E_CAPTURAS): recolhidos, item aberto e "Ver como o aluno vê", com a prévia "Sempre
+// aberta" (a das capturas que acharam os defeitos), nas larguras de PC e nos dois temas.
+const ALTURAS = { 1366: 768, 1920: 1080, 2560: 1440, 3440: 1440 } as const;
+for (const largura of [1366, 1920, 2560, 3440] as const) {
+  for (const escuro of [false, true]) {
+    test(`capturas do modelo (${largura}px, ${escuro ? 'escuro' : 'claro'})`, async ({ page }) => {
+      test.skip(!PASTA_DAS_CAPTURAS, 'só com E2E_CAPTURAS');
+      const tema = escuro ? 'escuro' : 'claro';
+      const { naoTratadas, errosDaPagina } = await abrirModelo(page, largura, { escuro, previa: 'SEMPRE_ABERTA', altura: ALTURAS[largura] });
+      const foto = (estado: string) => page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/mobilidade-modelo-${estado}-${largura}-${tema}.png` });
+      await foto('recolhidos');
+      await linhaDoItem(page, 1, 3, 'Gato-vaca').click();
+      await expect(page.getByText('Vídeo adicionado', { exact: true })).toHaveCount(1);
+      await expect(page.getByRole('img', { name: 'Miniatura do vídeo do item 1' })).toBeVisible();
+      await foto('item-aberto');
+      const ver = largura >= 1920 ? page.getByTestId('coluna-resumo-mobilidade') : page.getByTestId('faixa-resumo-mobilidade');
+      await ver.getByRole('button', { name: 'Ver como o aluno vê' }).click();
+      await expect(page.getByRole('dialog', { name: 'Como o aluno vê' }).getByTestId('previa-da-mobilidade')).toBeVisible();
+      await page.waitForTimeout(400);
+      await foto('ver-como-aluno');
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}

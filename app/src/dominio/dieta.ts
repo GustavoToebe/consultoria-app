@@ -341,6 +341,8 @@ function normalizarRefeicoes(refeicoes: unknown): Refeicao[] {
         fatorCorrecao: i.fatorCorrecao ?? null,
         fatorCoccao: i.fatorCoccao ?? null,
         grupo: i.grupo ?? null,
+        // Ausente (versão publicada antes do campo) é nula, como na API.
+        observacao: i.observacao ?? null,
       })),
     })),
   }));
@@ -430,6 +432,25 @@ export function modoDePreparoValido(texto: string | null | undefined): boolean {
 /** Texto do modo de preparo para mostrar, ou `null` quando só há espaços (nada aparece). Quebras de linha ficam. */
 export function modoDePreparoParaMostrar(texto: string | null | undefined): string | null {
   return texto && texto.trim() ? texto : null;
+}
+
+/**
+ * Limite da observação do alimento (`ConteudoDieta.Item.observacao` na API, contado depois de aparar). É a observação do
+ * ITEM, não a da refeição (`observacaoEPreparo`): só se mostra ao aluno, nada é calculado com ela.
+ */
+export const OBSERVACAO_DO_ITEM_MAXIMO = 300;
+
+export const observacaoDoItemValida = (texto: string | null | undefined): boolean => (texto ?? '').trim().length <= OBSERVACAO_DO_ITEM_MAXIMO;
+
+/** Mensagem do campo "Observação (opcional)" do alimento; `null` quando cabe no limite (ou está vazia). */
+export function erroDaObservacaoDoItem(texto: string | null | undefined): string | null {
+  return observacaoDoItemValida(texto) ? null : `Passou do limite: use até ${OBSERVACAO_DO_ITEM_MAXIMO} caracteres.`;
+}
+
+/** Como a API grava: aparada, e vazia (ou só espaços) vira nula. Serve também para decidir se a observação aparece. */
+export function normalizarObservacaoDoItem(texto: string | null | undefined): string | null {
+  const t = (texto ?? '').trim();
+  return t ? t : null;
 }
 
 /** Faixa da água por dia aceita pelo servidor (`ValidadorDieta`): de 0,1 a 20 L, no máximo uma casa decimal. */

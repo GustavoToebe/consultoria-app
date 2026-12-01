@@ -24,4 +24,10 @@ describe('excluir a própria conta', () => {
     expect(avisoDeNaoEnviados(0, 2)).toContain('mobilidade de 2 dias ainda não enviada');
     expect(avisoDeNaoEnviados(1, 1)).toContain('1 treino e mobilidade de 1 dia ainda não enviados');
   });
+
+  test('avisa também das notas e da mídia do treino não enviadas', () => {
+    expect(avisoDeNaoEnviados(0, 0, 0, { notas: 1 })).toBe('Você tem 1 nota de exercício ainda não enviada neste aparelho; ela também será apagada.');
+    expect(avisoDeNaoEnviados(0, 0, 0, { fotos: 2 })).toBe('Você tem 2 fotos ainda não enviadas neste aparelho; elas também serão apagadas.');
+    expect(avisoDeNaoEnviados(0, 0, 0, { notas: 0, fotos: 0, videos: 0 })).toBeNull();
+  });
 });

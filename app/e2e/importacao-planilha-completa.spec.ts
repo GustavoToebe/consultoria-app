@@ -517,3 +517,74 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+/** Teto da largura útil do assistente (`MolduraDoAssistente.LARGURA_DO_ASSISTENTE`). */
+const LARGURA_DO_ASSISTENTE = 1280;
+
+// Moldura da planilha completa (30/11): o rodapé encosta no fim da janela em toda etapa (curta ou longa), é opaco e nada do
+// conteúdo fica sob ele; o título, as etapas, o conteúdo e os botões ficam no mesmo teto centralizado; o aviso sobe acima
+// do rodapé e o balão do ⓘ abre por cima do conteúdo.
+for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
+  test(`planilha completa (30/11): rodapé no fim da janela, nada sob ele e largura útil limitada em ${largura}px`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await preparar(page, largura, { analise: ANALISE_FASE2 });
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.goto('/treinador/importacao/planilha-completa');
+    await expect(page.getByRole('heading', { name: 'Planilha completa', level: 1 })).toBeVisible();
+    const rodape = page.getByTestId('rodape-do-assistente');
+    const coluna = page.getByTestId('coluna-do-assistente');
+
+    const conferirAMoldura = async (botao: string) => {
+      const r = (await rodape.boundingBox())!;
+      expect(Math.abs(r.y + r.height - altura)).toBeLessThanOrEqual(1);
+      expect(await rodape.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+      // Rolada até o fim, a coluna termina acima do topo do rodapé: nenhum texto fica atrás dele.
+      await coluna.evaluate((el) => {
+        let rolagem = el.parentElement;
+        while (rolagem && !/(auto|scroll)/.test(getComputedStyle(rolagem).overflowY)) rolagem = rolagem.parentElement;
+        if (rolagem) rolagem.scrollTop = rolagem.scrollHeight;
+      });
+      const c = (await coluna.boundingBox())!;
+      expect(c.y + c.height).toBeLessThanOrEqual(r.y + 0.5);
+      // Teto centralizado na área, e as etapas e o botão principal nas mesmas bordas da coluna.
+      const area = (await page.getByTestId('area-do-assistente').boundingBox())!;
+      expect(c.width).toBeLessThanOrEqual(LARGURA_DO_ASSISTENTE + 0.5);
+      if (largura === 2560) expect(c.width).toBeGreaterThan(LARGURA_DO_ASSISTENTE - 1);
+      expect(Math.abs((c.x + c.width / 2) - (area.x + area.width / 2))).toBeLessThanOrEqual(1);
+      const etapas = (await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!;
+      expect(Math.abs(etapas.x - c.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs((etapas.x + etapas.width) - (c.x + c.width))).toBeLessThanOrEqual(1);
+      const b = (await page.getByRole('button', { name: botao }).boundingBox())!;
+      expect(Math.abs((b.x + b.width) - (c.x + c.width))).toBeLessThanOrEqual(1);
+    };
+
+    // Etapa 1 (longa em 1366: o apoio e as abas aceitas passam da janela).
+    await conferirAMoldura('Continuar');
+    // O balão do ⓘ abre por cima do conteúdo e o "Saiba mais" recebe o clique.
+    await page.getByRole('button', { name: 'Sobre esta tela' }).click();
+    const saibaMais = page.getByRole('dialog', { name: 'Sobre esta tela' }).getByRole('link', { name: 'Saiba mais' });
+    await expect(saibaMais).toBeVisible();
+    await saibaMais.click({ trial: true });
+    await page.keyboard.press('Escape');
+
+    // Etapa 2 (curta em 2560): o rodapé continua no fim da janela, não no fim do conteúdo.
+    await page.getByLabel('Arquivo da planilha').setInputFiles(planilhaFicticia());
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('button', { name: 'Esquecer as respostas salvas' })).toBeVisible();
+    await conferirAMoldura('Continuar');
+
+    // O aviso sobe acima do rodapé.
+    await page.getByRole('button', { name: 'Esquecer as respostas salvas' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Esquecer' }).click();
+    const aviso = page.getByText('5 respostas salvas foram esquecidas.');
+    await expect(aviso).toBeVisible();
+    const [a, r] = await Promise.all([aviso.boundingBox(), rodape.boundingBox()]);
+    expect(a!.y + a!.height).toBeLessThanOrEqual(r!.y);
+
+    // Etapa 3: os nomes em cartões que enchem a linha (dois nomes, duas colunas em 2560) e a escolha inteira, sem corte.
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByLabel('Buscar em exercícios')).toBeVisible();
+    await conferirAMoldura('Gerar prévia');
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

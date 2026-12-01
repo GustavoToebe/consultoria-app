@@ -1,5 +1,5 @@
 import { Trophy } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
@@ -35,6 +35,7 @@ import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
 import { ESTREITO } from './PartesDaSerie';
 import { LinhaDaSerie } from './LinhaDaSerie';
+import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
 import { ehExercicioDeCardio, selosDaSerie } from './serieDoAluno';
 
 export interface DadosSerie {
@@ -67,6 +68,11 @@ interface Props {
   salvarRascunho?: (serieUid: string, mudanca: MudancaDoRascunho | null) => void;
   /** Botão "Descanso 1:30" da linha de ações (`DescansoManual`); some na prévia. */
   acaoDescanso?: ReactNode;
+  /**
+   * A nota do exercício nesta data (D5), da rota do aluno com "Concluir treino" ligado: o botão "Nota" ao lado do Descanso e
+   * o campo logo abaixo. Sem ela não há nota; na prévia o botão aparece desabilitado.
+   */
+  nota?: DadosDaNotaDoExercicio;
   /** Atalho para o histórico no cabeçalho das séries; some na prévia. */
   acaoHistorico?: ReactNode;
   /** Inicia o cronômetro com a pausa da técnica (cluster, rest pause); sem ele, o botão não aparece. `rotulo` vai na barra; `origem` liga o cronômetro à etapa. */
@@ -123,7 +129,7 @@ export function ExercicioAluno(props: Props) {
     salvarRascunho: (uid: string, m: MudancaDoRascunho | null) => setNaMemoria((antes) => aplicarRascunho(antes, uid, m, '')),
   };
   const p: Props = props.previa
-    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, acaoDescanso: undefined, acaoHistorico: undefined, demonstracao: null }
+    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, acaoDescanso: undefined, acaoHistorico: undefined, demonstracao: null, nota: undefined }
     : props.rascunhoDe && props.salvarRascunho ? props : { ...props, ...memoria };
   return (
     <ProvedorDaPrevia value={!!props.previa}>
@@ -146,6 +152,14 @@ function CorpoDoExercicio(p: Props) {
   const area = useAreaDaTela();
   const e = p.exercicio;
   const [comoFazerAberto, abrirComoFazer] = useState(false);
+  const [notaAberta, setNotaAberta] = useState(false);
+  // O toque no "Nota" com o campo aberto chega depois do blur, que já fechou (e salvou): não reabre logo em seguida.
+  const notaFechadaEm = useRef(0);
+  const fecharNota = () => { notaFechadaEm.current = Date.now(); setNotaAberta(false); };
+  const tocarNaNota = () => {
+    if (notaAberta) return fecharNota();
+    if (Date.now() - notaFechadaEm.current > 400) setNotaAberta(true);
+  };
   const base = p.cargaDoDia ?? p.ultima?.carga ?? null;
   // A base digitada chega gravada depois (B1, 30/10): a caixa mostra o que foi digitado até lá; a conta usa a gravada.
   // A caixa só mostra o que o aluno digitou (D1, 02/11): a última carga fica apagada dentro dela, como sugestão.
@@ -196,6 +210,9 @@ function CorpoDoExercicio(p: Props) {
   if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={abrirVideo} /> });
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Como fazer" rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
+  const botaoDaNota = p.nota || p.previa ? <BotaoDaNota nome={e.nome} comNota={!!p.nota?.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
+  if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
+  const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 
   const meta = <Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
   const emBlocos = contaEmBlocos(e);
@@ -351,7 +368,16 @@ function CorpoDoExercicio(p: Props) {
               {/* Com o histórico aberto na 3ª coluna, o botão que abria a folha sairia repetido. */}
               {terceira && historico ? null : p.acaoHistorico}
             </View>
-            {p.acaoDescanso ? secao('Descanso', p.acaoDescanso) : null}
+            {/* A nota mora ao lado do Descanso também aqui; o campo abre logo abaixo dos dois. */}
+            {p.acaoDescanso || botaoDaNota ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : 'Descanso', (
+              <View style={estilos.descansoENota}>
+                <View style={estilos.acoes}>
+                  {p.acaoDescanso ? <View style={estilos.acao}>{p.acaoDescanso}</View> : null}
+                  {botaoDaNota ? <View style={estilos.acao}>{botaoDaNota}</View> : null}
+                </View>
+                {painelDaNota}
+              </View>
+            )) : null}
             {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={abrirFora} />) : null}
             {temComoFazer ? secao('Como fazer', conteudoDoComoFazer) : null}
           </>
@@ -379,6 +405,7 @@ function CorpoDoExercicio(p: Props) {
           {acoes.map((a) => <View key={a.chave} style={estilos.acao}>{a.peca}</View>)}
         </View>
       ) : null}
+      {painelDaNota}
       <Folha visivel={comoFazerAberto} titulo="Como fazer" aoFechar={() => abrirComoFazer(false)}>
         {conteudoDoComoFazer}
       </Folha>
@@ -393,10 +420,12 @@ function CorpoDoExercicio(p: Props) {
 
 const estilos = StyleSheet.create({
   exercicio: { gap: espaco(2) },
-  acoes: { flexDirection: 'row', gap: espaco(1), maxWidth: 560 },
+  // Com a Nota (30/11) são até quatro: o que não cabe na linha desce inteiro (sem quebrar "Descanso 1:30" em duas linhas).
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), maxWidth: 560 },
   // Mesma altura e mesmo desenho; a largura parte do texto e divide a sobra, para "Descanso 1:30" caber numa linha em 390 px.
   acao: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   comoFazer: { gap: espaco(1.5) },
+  descansoENota: { gap: espaco(1) },
   observacao: { fontStyle: 'italic' },
   series: { gap: espaco(1.5) },
   secao: { gap: espaco(1.5) },

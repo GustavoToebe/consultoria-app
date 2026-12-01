@@ -154,13 +154,20 @@ afterEach(async () => {
   });
 });
 
-async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40, ultima: UltimaCarga | null = null, metodologia?: Configuracao, opcoes: { unidade?: UnidadeDeCarga; arredondamentoKg?: number } = {}) {
+async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40, ultima: UltimaCarga | null = null, metodologia?: Configuracao, opcoes: { unidade?: UnidadeDeCarga; arredondamentoKg?: number; minimizada?: boolean } = {}) {
   const controle: Controle = { registros: new Map(), gravacoes: [], base: () => null, mudarVisivel: () => undefined, adiar: false, fila: [], rascunhos: new Map() };
   let arvore!: Arvore;
   await Renderer.act(async () => {
     arvore = Renderer.create(<Harness {...opcoes} metodologia={metodologia} exercicio={exercicio} baseInicial={baseInicial} ultima={ultima} controle={controle} ponte={(p) => { controle.base = () => p.base; controle.mudarVisivel = p.mudarVisivel; }} />);
     montados.push(arvore);
   });
+  /** Com registro anterior a carga de trabalho abre minimizada (30/11); os casos da conta a abrem, como o aluno que vai mexer nela. */
+  const linhaMinimizada = () => arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith('expandir para alterar') && typeof x.props.onPress === 'function')[0];
+  const expandirBase = async () => {
+    const linha = linhaMinimizada();
+    if (linha) await Renderer.act(async () => linha.props.onPress());
+  };
+  if (!opcoes.minimizada) await expandirBase();
   const achar = (rotulo: string, prop: 'onChangeText' | 'onPress') => {
     const n = arvore.root.findAll((x) => x.props.accessibilityLabel === rotulo && typeof x.props[prop] === 'function')[0];
     if (!n) throw new Error(`Sem "${rotulo}" na tela`);
@@ -195,9 +202,12 @@ async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40
     /** Toca um botão −/+ pelo rótulo acessível ("Aumentar 5 lb em carga de trabalho", "Diminuir 5 lb em carga da série 1"). */
     tocarPasso: (rotulo: string) => Renderer.act(async () => achar(rotulo, 'onPress').props.onPress()),
     tocar: (rotulo: string) => Renderer.act(async () => achar(rotulo, 'onPress').props.onPress()),
+    linhaMinimizada,
+    expandirBase,
     remontar: async () => {
       await Renderer.act(async () => controle.mudarVisivel(false));
       await Renderer.act(async () => controle.mudarVisivel(true));
+      if (!opcoes.minimizada) await expandirBase();
     },
     /** Passa a gravação a assíncrona (como no app). */
     adiar: () => {
@@ -725,5 +735,48 @@ describe('N6 · série marcada sem kg avisa que não entra no progresso (D3 e D6
       achar.props.onChangeText('50');
     });
     expect(baseCapturada).toBe(50);
+  });
+});
+
+describe('carga de trabalho de hoje minimizada com registro anterior (pedido de 30/11)', () => {
+  const ULTIMA: UltimaCarga = { carga: 70, repeticoes: 6, data: '2026-10-23' };
+  /** Todo o texto da tela numa string (os números vão num `Text` aninhado, em mono). */
+  const textosDe = (t: Awaited<ReturnType<typeof montar>>) => {
+    const juntar = (n: unknown): string => (typeof n === 'string' ? n : Array.isArray(n) ? n.map(juntar).join('') : n && typeof n === 'object' && 'children' in n ? juntar((n as { children: unknown }).children) : '');
+    return juntar(t.arvore.toJSON());
+  };
+
+  it('com registro anterior abre numa linha só, com o valor da última vez, e o botão diz o valor e expande', async () => {
+    const t = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true });
+    const linha = t.linhaMinimizada()!;
+    expect(linha.props.accessibilityLabel).toBe('Carga de trabalho de hoje, 70 quilos, igual a 23 de outubro, expandir para alterar');
+    expect(linha.props['aria-expanded']).toBe(false);
+    expect(textosDe(t)).toContain('igual a 23/10');
+    // O valor que vale é o da última vez: o Back off (80%) sai dele.
+    expect(t.sugestao(2)).toBe('56');
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em quilos')).toHaveLength(0);
+    await t.expandirBase();
+    expect(t.linhaMinimizada()).toBeUndefined();
+    expect(t.caixaDaBase()).toBe('');
+  });
+
+  it('sem registro anterior abre aberta, como antes', async () => {
+    const t = await montar(treino(ws('w'), backOff('b1')), null, null, undefined, { minimizada: true });
+    expect(t.linhaMinimizada()).toBeUndefined();
+    expect(textosDe(t)).toContain('Sem registro anterior');
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Minimizar a carga de trabalho de hoje')).toHaveLength(0);
+  });
+
+  it('mudou a carga: fica aberta até minimizar, e a linha mostra o valor novo e "alterado hoje" (em libras também)', async () => {
+    const t = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true });
+    await t.expandirBase();
+    await t.digitarBase('75');
+    expect(t.linhaMinimizada()).toBeUndefined();
+    await t.tocar('Minimizar a carga de trabalho de hoje');
+    expect(t.linhaMinimizada()!.props.accessibilityLabel).toBe('Carga de trabalho de hoje, 75 quilos, alterado hoje, expandir para alterar');
+    expect(textosDe(t)).toContain('alterado hoje');
+
+    const lb = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true, unidade: 'lb' });
+    expect(lb.linhaMinimizada()!.props.accessibilityLabel).toBe('Carga de trabalho de hoje, 154,3 libras, igual a 23 de outubro, expandir para alterar');
   });
 });

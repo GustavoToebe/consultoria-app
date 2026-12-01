@@ -55,6 +55,18 @@ const resultados = (page: Page) => page.getByRole('list', { name: 'Resultados da
 const artigo = (page: Page, titulo: string) => page.getByRole('heading', { name: titulo, level: 2, exact: true });
 const topico = (page: Page, titulo: string) => page.getByRole('heading', { name: titulo, level: 3, exact: true });
 
+/** O "Nesta página" inteiro dentro da janela (o cartão nunca passa da base: a lista rola por dentro). */
+async function nestaPaginaCabeNaJanela(page: Page) {
+  await expect(async () => {
+    const { topo, base, janela } = await nestaPagina(page).evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return { topo: b.top, base: b.bottom, janela: window.innerHeight };
+    });
+    expect(topo).toBeGreaterThanOrEqual(0);
+    expect(base).toBeLessThanOrEqual(janela);
+  }).toPass({ timeout: 5_000 });
+}
+
 async function semRolagemLateral(page: Page) {
   const { documento, janela } = await page.evaluate(() => ({ documento: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
   expect(documento).toBeLessThanOrEqual(janela);
@@ -150,9 +162,14 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
       expect(perguntas.width).toBeLessThanOrEqual(560);
       expect(Math.abs(perguntas.x + perguntas.width - (await direitaDoConjunto(page)))).toBeLessThanOrEqual(2);
     }
+    // O cartão "Nesta página" das três telas (`ui/IndiceDeSecoes`), dentro da janela antes e depois de rolar.
+    await expect(nestaPagina(page).getByTestId('cartao')).toHaveCount(1);
+    await nestaPaginaCabeNaJanela(page);
     const ultimo = nestaPagina(page).getByRole('link').last();
     await ultimo.click();
     await expect(ultimo).toHaveAttribute('aria-current', 'location');
+    await expect(page.locator('[id^="ajuda-topico-"]').last()).toBeInViewport();
+    await nestaPaginaCabeNaJanela(page);
     // A rolagem até o tópico é animada (sem movimento reduzido) e parte do topo da página (ao abrir, a tela não rola
     // sozinha): a posição é conferida quando a animação termina, não no meio dela.
     const topoDe = (alvo: ReturnType<Page['locator']>) => alvo.evaluate((el) => el.getBoundingClientRect().top);
@@ -390,4 +407,33 @@ for (const tema of [undefined, 'ESCURO'] as const) test(`aluno em 3440${tema ? '
   await semRolagemLateral(page);
   await page.screenshot({ path: captura(`ajuda-aluno-3440${tema ? '-escuro' : ''}.png`) });
   expect(errosDaPagina).toEqual([]);
+});
+
+// Capturas (só com `E2E_CAPTURAS`, fora do git): o artigo "Início" nas quatro larguras e nos dois temas (em 1366 não há
+// "Nesta página": a área fica abaixo de 1188 px).
+const CAPTURAS = process.env.E2E_CAPTURAS;
+for (const largura of [1366, 1920, 2560, 3440]) {
+  for (const tema of ['claro', 'escuro'] as const) {
+    test(`captura da ajuda ${largura}, ${tema}`, async ({ page }) => {
+      test.skip(!CAPTURAS, 'sem E2E_CAPTURAS');
+      await abrirTreinador(page, largura, { caminho: '/treinador/ajuda?secao=inicio', ...(tema === 'escuro' ? { prefs: { tema: 'ESCURO' } } : {}) });
+      await expect(artigo(page, 'Início')).toBeVisible();
+      if (largura >= 1920) await nestaPaginaCabeNaJanela(page);
+      else await expect(nestaPagina(page)).toHaveCount(0);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${CAPTURAS}/ajuda-${largura}-${tema}.png` });
+    });
+  }
+}
+
+test('treinador em 1920 numa janela baixa (560): o "Nesta página" cabe na janela e o último tópico ainda se alcança', async ({ page }) => {
+  await abrirTreinador(page, 1920, { caminho: '/treinador/ajuda?secao=inicio' });
+  await page.setViewportSize({ width: 1920, height: 560 });
+  await expect(artigo(page, 'Início')).toBeVisible();
+  await nestaPaginaCabeNaJanela(page);
+  const ultimo = nestaPagina(page).getByRole('link').last();
+  await ultimo.scrollIntoViewIfNeeded();
+  await ultimo.click();
+  await expect(ultimo).toHaveAttribute('aria-current', 'location');
+  await nestaPaginaCabeNaJanela(page);
 });

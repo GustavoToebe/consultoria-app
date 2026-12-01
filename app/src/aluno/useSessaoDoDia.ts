@@ -189,6 +189,13 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     diaDe,
     podeTrocar,
     trocado,
+    /**
+     * "Começar treino" (D1): grava o início deste treino (só hoje; o provedor só grava com "Concluir treino" ligado e se ainda
+     * não houver). Não espera nem trava a navegação: falha aqui deixa a 1ª série marcada como plano B.
+     */
+    comecar: () => {
+      if (treino && sessao && data === hoje) void aluno.iniciarTreino({ planoVersaoId: treino.versaoId, sessaoUid: sessao.uid, data }).catch(() => null);
+    },
     salvarCargaDoDia: (e: ExercicioPlano, carga: number | null) => {
       if (chaveDaBase(e)) void aluno.salvarCargaDeTrabalho(e.uid, data, carga);
     },

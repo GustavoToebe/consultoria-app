@@ -57,8 +57,9 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
       });
     const esperado = {
       treino: '8a3967f877e60a3fa2894253f5e00072f40610d32baf534ed87bbdd3ab768c5a',
-      // Dieta: refeito em 18/11 com a fibra (V089) por item e no total do dia; o CSS não mudou.
-      dieta: '3b812a5b460041d2df23575c61048464cef2c4030d5c3d25fa7e3658964b90a8',
+      // Dieta: refeito em 18/11 com a fibra (V089) por item e no total do dia; o CSS não mudou. Refeito em 30/11 com a
+      // observação por alimento no exemplo (dois itens com a linha `.obs`); o CSS antigo segue igual (a regra nova sai em `comoAntesDaDieta`).
+      dieta: '5cef0d1c033fe35937b00668d9cca0b4870458864322c76048bef3914892ead3',
       cargas: '836b3c4e2132b5749596bf531fac767b8dab21d7ca0dcd6ebc932b545a156098',
     };
     // D7 (contraste 4,5:1 vale para o PDF; Gustavo, 26/11): o Clássico DEIXOU de ser byte a byte o de antes onde o antigo violava
@@ -74,7 +75,9 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
       ...d,
       css: d.css
         .replace('.doc .item .macros { color: #666666; font-size: 9pt; }', '.doc .item .macros { color: #777; font-size: 9pt; }')
-        .replace('.doc table.dark th { background: #1A1A2E; color: #fff; }', '.doc table.dark th { background: #1A1A2E; }'),
+        .replace('.doc table.dark th { background: #1A1A2E; color: #fff; }', '.doc table.dark th { background: #1A1A2E; }')
+        // 30/11: observação por alimento (regra nova `.item .obs`, só usada onde o item tem observação).
+        .replace('.doc .item .obs { color: #666666; font-size: 9pt; margin: 0 0 0 9pt; }\n', ''),
     });
     expect(comoAntesDaDieta(documentoDeExemploDeDieta(marca, emitidoEm)).css).not.toBe(documentoDeExemploDeDieta(marca, emitidoEm).css);
     for (const m of [marca, { ...marca, temaPdf: 'CLASSICO' }, { ...marca, temaPdf: 'inexistente' }, { ...marca, temaPdf: null }]) {

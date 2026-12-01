@@ -1,64 +1,76 @@
 import type Svg from 'react-native-svg';
 
 import { ErroDoCartao } from './erroDoCartao';
-import { ALTURA_DO_CARTAO, LARGURA_DO_CARTAO } from '../../dominio/cartaoDoTreino';
 import { ID_DO_CARTAO } from '../CartaoDoTreino';
 
-export type ModoDeSaida = 'compartilhar' | 'baixar';
+export type ModoDeSaida = 'stories' | 'compartilhar' | 'baixar';
 
-/** Web: "Baixar imagem" sempre; "Compartilhar" só onde o navegador compartilha arquivo (celular, em geral). */
+export interface Dimensoes {
+  largura: number;
+  altura: number;
+}
+
+export const SEM_PERMISSAO_DA_GALERIA = '';
+export const SALVE_PELO_COMPARTILHAR = '';
+
+/**
+ * Web: "Baixar" sempre; Stories e "Mais" só onde o navegador compartilha arquivo (celular, em geral). Recurso que não
+ * existe não aparece (AGENTS): no PC sem compartilhar, os dois botões somem.
+ */
 export function modosDeSaida(): ModoDeSaida[] {
   try {
     const teste = new File([''], 'teste.png', { type: 'image/png' });
-    return typeof navigator !== 'undefined' && navigator.canShare?.({ files: [teste] }) ? ['baixar', 'compartilhar'] : ['baixar'];
+    return typeof navigator !== 'undefined' && navigator.canShare?.({ files: [teste] }) ? ['stories', 'compartilhar', 'baixar'] : ['baixar'];
   } catch {
     return ['baixar'];
   }
 }
 
 /**
- * Web: o `<svg>` da prévia (dentro de `ID_DO_CARTAO`) é serializado e desenhado num canvas de 1080 × 1920, que vira PNG.
- * Tudo na página, sem `fetch` (a CSP só deixa `connect-src 'self'`): a imagem do SVG é um `data:` em `<img>`, que a CSP
- * permite em `img-src`. A logo já está dentro do SVG como data URI. A fonte é a do sistema (o SVG como imagem não usa
- * as fontes da página).
+ * Web: o `<svg>` da prévia (dentro de `ID_DO_CARTAO`) é serializado e desenhado num canvas na proporção escolhida, que
+ * vira PNG. Tudo na página, sem `fetch` (a CSP só deixa `connect-src 'self'`): a imagem do SVG é um `data:` em `<img>`,
+ * que a CSP permite em `img-src`. A logo e a foto já estão dentro do SVG como data URI (SVG como imagem não carrega
+ * endereço externo nem `blob:`). A fonte é a do sistema (o SVG como imagem não usa as fontes da página).
  */
-async function gerarPng(): Promise<Blob> {
+async function gerarPng(d: Dimensoes): Promise<Blob> {
   const svg = document.getElementById(ID_DO_CARTAO)?.querySelector('svg');
   if (!svg) throw new ErroDoCartao('O cartão ainda não está pronto.');
   const copia = svg.cloneNode(true) as SVGSVGElement;
   copia.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  copia.setAttribute('width', String(LARGURA_DO_CARTAO));
-  copia.setAttribute('height', String(ALTURA_DO_CARTAO));
+  copia.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+  copia.setAttribute('width', String(d.largura));
+  copia.setAttribute('height', String(d.altura));
   copia.removeAttribute('style');
   const xml = new XMLSerializer().serializeToString(copia);
   const imagem = new Image();
-  imagem.width = LARGURA_DO_CARTAO;
-  imagem.height = ALTURA_DO_CARTAO;
+  imagem.width = d.largura;
+  imagem.height = d.altura;
   imagem.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
   await imagem.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = LARGURA_DO_CARTAO;
-  canvas.height = ALTURA_DO_CARTAO;
+  canvas.width = d.largura;
+  canvas.height = d.altura;
   const contexto = canvas.getContext('2d');
   if (!contexto) throw new ErroDoCartao('Este navegador não consegue gerar a imagem.');
-  contexto.drawImage(imagem, 0, 0, LARGURA_DO_CARTAO, ALTURA_DO_CARTAO);
+  contexto.drawImage(imagem, 0, 0, d.largura, d.altura);
   return new Promise((resolver, rejeitar) =>
     canvas.toBlob((b) => (b ? resolver(b) : rejeitar(new ErroDoCartao('Este navegador não consegue gerar a imagem.'))), 'image/png'),
   );
 }
 
-export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoDeSaida): Promise<void> {
-  const blob = await gerarPng();
-  if (modo === 'compartilhar') {
+export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes): Promise<string | null> {
+  const blob = await gerarPng(d);
+  if (modo !== 'baixar') {
     const arquivo = new File([blob], nome, { type: 'image/png' });
     try {
+      // shortcut: sem App ID da Meta, o Stories usa o compartilhar do sistema; trocar quando houver o App ID.
       await navigator.share({ files: [arquivo], title: 'Treino concluído' });
     } catch (erro) {
       // Fechar o compartilhar não é erro.
-      if (erro instanceof DOMException && erro.name === 'AbortError') return;
+      if (erro instanceof DOMException && erro.name === 'AbortError') return null;
       throw erro;
     }
-    return;
+    return null;
   }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -68,4 +80,5 @@ export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoD
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  return 'Imagem baixada.';
 }

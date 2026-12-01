@@ -2,7 +2,8 @@ import type { FiltroDeSituacao, TipoDeLancamento } from '../api/financeiroTipos'
 import {
   ehId, lista, periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, um, validos, type Parametro, type Periodo,
 } from './filtrosComuns';
-import { FILTROS_DE_SITUACAO, periodoDoMes } from './financeiro';
+import { atalhoDasSituacoes } from './atalhosDeCobrancas';
+import { periodoDoMes } from './financeiro';
 import { dataParaTela, somarDias } from './formatos';
 import { rotuloDoMesNumerico } from './mesDaCompetencia';
 
@@ -18,17 +19,23 @@ export const DIAS_DA_JANELA = 7;
 
 /** As situações do filtro (sem "Todas": nada marcado = todas). */
 export type SituacaoDoFiltro = Exclude<FiltroDeSituacao, 'TODAS'>;
-export const SITUACOES_DO_FILTRO = FILTROS_DE_SITUACAO.filter((o): o is { valor: SituacaoDoFiltro; rotulo: string } => o.valor !== 'TODAS');
 
 /**
- * "Ativas" (filtro padrão das cobranças, 19/11): as mesmas que entram nos Totais da API, ABERTA (com as vencidas), PAGA e
- * CONTESTADA. Cancelada, estornada e renegociada ficam fora (a renegociada nem é opção do filtro).
+ * As situações reais, uma por chip, no plural dos outros filtros (30/11; o "Ativas" saiu: para quem usa, "ativa" era "falta
+ * pagar" e mostrava a paga).
+ * Sem sobreposição (Gustavo, 30/11): "A vencer" (`A_VENCER`) é a ABERTA com vencimento de hoje em diante e "Vencidas" a de
+ * antes de hoje (Brasília, decidido pela API). Cancelada, estornada e renegociada aparecem na lista, mas ficam fora dos
+ * Totais (contrato da API).
  */
-export const SITUACOES_ATIVAS: readonly SituacaoDoFiltro[] = ['ABERTA', 'PAGA', 'CONTESTADA'];
-
-/** As situações marcadas são exatamente as ativas (o chip e a descrição dizem "Ativas"). */
-export const saoAsAtivas = (situacoes: readonly SituacaoDoFiltro[]) =>
-  situacoes.length === SITUACOES_ATIVAS.length && SITUACOES_ATIVAS.every((s) => situacoes.includes(s));
+export const SITUACOES_DO_FILTRO: readonly { valor: SituacaoDoFiltro; rotulo: string }[] = [
+  { valor: 'A_VENCER', rotulo: 'A vencer' },
+  { valor: 'VENCIDA', rotulo: 'Vencidas' },
+  { valor: 'PAGA', rotulo: 'Pagas' },
+  { valor: 'CANCELADA', rotulo: 'Canceladas' },
+  { valor: 'ESTORNADA', rotulo: 'Estornadas' },
+  { valor: 'RENEGOCIADA', rotulo: 'Renegociadas' },
+  { valor: 'CONTESTADA', rotulo: 'Contestadas' },
+];
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -40,7 +47,7 @@ export const FORMAS_DO_FILTRO: { valor: FormaDoFiltro; rotulo: string }[] = [
 ];
 
 export interface FiltrosDeCobrancas {
-  /** Vazio = todas. "Em aberto" já inclui as vencidas (a API junta). */
+  /** Vazio = todas. A vencer e Vencidas não se sobrepõem; as duas juntas são toda a ABERTA. */
   situacoes: SituacaoDoFiltro[];
   meus: boolean;
   /** Vencimento de hoje a hoje + 7 (vale mais que o período). */
@@ -107,13 +114,16 @@ export interface ParametrosDeCobrancas {
   filtro?: Parametro;
 }
 
+/** `situacao=ABERTA` de links antigos (e do Vencendo do Início) abre como A vencer + Vencidas: a mesma lista na API. */
+const semAberta = (v: Parametro) => lista(v).flatMap((s) => (s.toUpperCase() === 'ABERTA' ? ['A_VENCER', 'VENCIDA'] : [s]));
+
 export function lerCobrancasDoEndereco(q: ParametrosDeCobrancas): FiltrosDeCobrancas {
   const proximos7Dias = lista(q.vencimento)[0] === PROXIMOS_7_DIAS;
   const id = (v: Parametro) => lista(v).find(ehId) ?? null;
   const periodo = proximos7Dias ? SEM_PERIODO : periodoDoEndereco(q.de, q.ate);
   const mes = lista(q.mesVencimento)[0];
   return {
-    situacoes: validos(q.situacao, SITUACOES_DO_FILTRO),
+    situacoes: validos(semAberta(q.situacao), SITUACOES_DO_FILTRO),
     meus: lista(q.meus)[0] === 'true',
     proximos7Dias,
     periodo,
@@ -210,19 +220,20 @@ export function semOFiltroDeCobrancas(f: FiltrosDeCobrancas, chave: ChaveDoFiltr
   }
 }
 
-/** "Em aberto, Pagas", na ordem das opções; vazio = "Todas"; as três ativas = "Ativas". */
+/** "A vencer, Pagas", na ordem das opções; vazio = "Todas". O atalho em vigor já aparece marcado acima da lista. */
 export function textoDasSituacoes(situacoes: readonly SituacaoDoFiltro[]): string {
-  if (saoAsAtivas(situacoes)) return 'Ativas';
   const texto = SITUACOES_DO_FILTRO.filter((o) => situacoes.includes(o.valor)).map((o) => o.rotulo).join(', ');
   return texto || 'Todas';
 }
 
-/** Texto da contagem do cartão ("Em aberto, vencimento de hoje até 26/10/2026: 3 cobranças"). */
+/** Texto da contagem do cartão ("A vencer, Vencidas, vencimento de hoje até 26/10/2026: 3 cobranças, por vencimento."). */
 export function descricaoDasCobrancas(f: FiltrosDeCobrancas, hoje: string, total: number): string {
   const situacao = textoDasSituacoes(f.situacoes);
   const vencimento = temVencimento(f) ? `, vencimento ${textoDoVencimento(f, hoje)}`
     : f.mesVencimento ? `, mês de vencimento ${rotuloDoMesNumerico(f.mesVencimento)}` : '';
-  return `${situacao}${vencimento}: ${total} ${total === 1 ? 'cobrança' : 'cobranças'}, por vencimento. Toque na linha para abrir.`;
+  // Só vencidas: a mais antiga primeiro é a de mais dias de atraso (a API ordena pelo vencimento crescente).
+  const ordem = atalhoDasSituacoes(f.situacoes) === 'INADIMPLENTES' ? 'da mais atrasada para a menos atrasada' : 'por vencimento';
+  return `${situacao}${vencimento}: ${total} ${total === 1 ? 'cobrança' : 'cobranças'}, ${ordem}. Toque na linha para abrir.`;
 }
 
 // ---- Lançamentos ----

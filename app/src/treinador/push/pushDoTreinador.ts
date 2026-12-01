@@ -50,11 +50,19 @@ export async function removerPushDoTreinadorAoSair(): Promise<void> {
 
 type RespostaDoToque = { actionIdentifier: string; notification: { request: { identifier: string; content: { data?: unknown } } } };
 
-/** Regra pura: só o toque no corpo (ação padrão) de um push `atencao` leva à lista; o resto (compromisso, lembrete local) não. */
+/**
+ * Para onde o toque num push `nota` ("Nota no treino", `TipoDePush.NOTA_NO_TREINO`) leva: o texto do push é fixo e não traz aluno,
+ * então abre a lista de alunos (de lá, o Histórico de cada um).
+ */
+export const DESTINO_DO_TOQUE_DE_NOTA = '/treinador/alunos';
+
+/** Regra pura: só o toque no corpo (ação padrão) de um push `atencao` ou `nota` leva ao destino; o resto (compromisso, lembrete local) não. */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {
   if (resposta.actionIdentifier !== acaoPadrao) return null;
   const dados = resposta.notification.request.content.data;
-  return dados && typeof dados === 'object' && (dados as { tipo?: unknown }).tipo === 'atencao' ? DESTINO_DO_TOQUE_DE_ATENCAO : null;
+  const tipo = dados && typeof dados === 'object' ? (dados as { tipo?: unknown }).tipo : undefined;
+  if (tipo === 'atencao') return DESTINO_DO_TOQUE_DE_ATENCAO;
+  return tipo === 'nota' ? DESTINO_DO_TOQUE_DE_NOTA : null;
 }
 
 // O mesmo toque pode chegar pelo ouvinte e pela "última resposta" (app aberto pela notificação): navega uma vez só.

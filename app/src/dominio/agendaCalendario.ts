@@ -1,5 +1,6 @@
 import type { AgendaPessoal, Compromisso, CorDaAgenda, DiaDoResumo, OcorrenciaDeEvento } from '../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
+import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
 import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromisso, nomesCompletos, nomesDosParticipantes } from './agendaPresencial';
 import { diaDaSemanaIso, somarDias } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -329,12 +330,16 @@ export function agendasDoPainel(pessoais: readonly AgendaPessoal[], ocultas: rea
   return lista;
 }
 
+/** A chave dos aniversários do Início (o mesmo valor de `AGENDA_ANIVERSARIOS` de `treinador/agenda/itemDaAgenda`). */
+const CHAVE_DOS_ANIVERSARIOS = 'aniversarios';
+
 /**
  * A preferência sem os ids de agendas pessoais que não existem mais (apagadas em outro aparelho). Só chamar com a lista de
- * agendas lida com sucesso e **sem gravar** o resultado de volta quando a leitura falhou. As duas fixas sempre valem.
+ * agendas lida com sucesso e **sem gravar** o resultado de volta quando a leitura falhou. As fixas (compromissos,
+ * atualizações e os aniversários do Início) sempre valem.
  */
 export function agendasOcultasValidas(ocultas: readonly string[], idsDasPessoais: readonly string[]): string[] {
-  const existentes = new Set([AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES, ...idsDasPessoais]);
+  const existentes = new Set([AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES, CHAVE_DOS_ANIVERSARIOS, ...idsDasPessoais]);
   return ocultas.filter((o) => existentes.has(o));
 }
 
@@ -417,11 +422,14 @@ export function itemDeCompromisso(c: Compromisso): ItemDoCalendario {
   };
 }
 
-/** `agendas` dá a cor; evento de agenda desconhecida (acabou de ser apagada) usa a cor neutra. */
+/**
+ * `agendas` dá a cor; evento de agenda desconhecida (a lista não carregou ou a agenda acabou de ser apagada) usa a cor da
+ * agenda pessoal padrão, não o cinza das atualizações.
+ */
 export function itemDeEvento(o: OcorrenciaDeEvento, agendas: readonly Pick<AgendaPessoal, 'id' | 'cor'>[] = []): ItemDoCalendario {
   return {
     chave: `evento:${o.eventoId}:${o.dataOriginal}`, origem: 'EVENTO', refId: o.eventoId, fonte: { origem: 'EVENTO', ocorrencia: o }, ocorrencia: o.dataOriginal, agendaId: o.agendaId,
-    cor: agendas.find((a) => a.id === o.agendaId)?.cor ?? 'ARDOSIA', titulo: o.titulo, local: o.local, inicio: o.inicio, fim: o.fim,
+    cor: agendas.find((a) => a.id === o.agendaId)?.cor ?? COR_DA_AGENDA_PADRAO, titulo: o.titulo, local: o.local, inicio: o.inicio, fim: o.fim,
     diaInteiro: o.diaInteiro, data: dataEmBrasilia(o.inicio), dataFim: diaDoFim(o.fim), recorrente: o.recorrente, cancelado: false,
   };
 }

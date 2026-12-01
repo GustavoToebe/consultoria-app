@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
@@ -17,7 +17,8 @@ import { Texto } from './Texto';
  *   (um Lucide no mesmo quadradinho, para o que não é seção numerada: "Instruções", "Seu contato"), `titulo` (até duas
  *   linhas, depois "…"; o texto do usuário vai como está, emoji incluído), `meta` (linha secundária, "6 perguntas · 2
  *   obrigatórias"), `pendencia` (o que falta para publicar: bolinha âmbar à direita, o texto no `title` da web e no nome
- *   acessível) e `dica` (o que o toque faz, para o leitor de tela, quando não é ir até a seção).
+ *   acessível), `dica` (o que o toque faz, para o leitor de tela, quando não é ir até a seção) e `rotulo` (o nome
+ *   acessível no lugar do título, quando o texto da página traz o número: "1. O que é este aplicativo", nos Termos).
  * - `atual`: posição do item à vista (fundo `acaoSuave`, barra de 2 px na cor de ação à esquerda, título em 600 e
  *   `aria-current="location"`); fora da lista (-1), nenhum.
  * - `aoEscolher(posicao)`: o toque (quem chama rola até a seção e marca o item).
@@ -25,6 +26,10 @@ import { Texto } from './Texto';
  * - `aria`: nome do `navigation` ("Seções do questionário"). `titulo`: o rótulo de cima, "Nesta página" por padrão.
  * - `style`: o contêiner de fora (largura, `sticky`, altura). Com altura definida o cartão a ocupa inteira e a lista rola
  *   por dentro; sem altura, ele tem a altura do conteúdo.
+ * - `fixo` (web): o topo do `sticky`, em px. O cartão para ao rolar e nunca passa da base da janela: a altura máxima é a
+ *   janela menos onde o cartão está agora (abaixo do cabeçalho, com a página no topo; no `fixo`, grudado), com 16 px de
+ *   respiro; a lista rola por dentro e o rodapé fica à vista. Com pouco conteúdo, a altura do conteúdo (não estica).
+ * - `papel`: o papel de cada item, `button` (padrão) ou `link` (a Ajuda, cujos tópicos são âncoras na página).
  *
  * O hover é o fundo neutro `sobre`; o foco do teclado é o anel do `global.css` (`:focus-visible`), com a folga de 4 px
  * da lista para ele não ser cortado pela rolagem. A cor nunca é o único sinal: o ativo também muda o peso e o
@@ -38,6 +43,7 @@ export interface ItemDeSecao {
   meta?: string | null;
   pendencia?: string | null;
   dica?: string;
+  rotulo?: string;
 }
 
 interface Props {
@@ -49,17 +55,23 @@ interface Props {
   titulo?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  fixo?: number;
+  papel?: 'button' | 'link';
 }
 
-export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style }: Props) {
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button' }: Props) {
   const { cores, bordas } = useTema();
+  const fora = useRef<View>(null);
+  const teto = useTetoNaJanela(fixo, fora);
+  // `sticky` não está no tipo do React Native; o react-native-web o passa direto ao CSS.
+  const grudado = teto === undefined ? null : ({ position: 'sticky', top: fixo, maxHeight: teto } as unknown as ViewStyle);
   return (
-    <View role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style]}>
+    <View ref={fora} role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style, grudado]}>
       <Cartao style={estilos.cartao}>
         <Texto variante="secao" style={estilos.titulo}>{titulo}</Texto>
         <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.lista}>
           <View role="list" style={estilos.itens}>
-            {itens.map((item, i) => <Item key={item.chave} item={item} ativo={i === atual} aoTocar={() => aoEscolher(i)} />)}
+            {itens.map((item, i) => <Item key={item.chave} item={item} ativo={i === atual} papel={papel} aoTocar={() => aoEscolher(i)} />)}
           </View>
         </ScrollView>
         {rodape ? <View style={[estilos.rodape, { borderTopColor: cores.divisor, borderTopWidth: bordas.bloco }]}>{rodape}</View> : null}
@@ -68,13 +80,13 @@ export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo 
   );
 }
 
-function Item({ item, ativo, aoTocar }: { item: ItemDeSecao; ativo: boolean; aoTocar: () => void }) {
+function Item({ item, ativo, papel, aoTocar }: { item: ItemDeSecao; ativo: boolean; papel: 'button' | 'link'; aoTocar: () => void }) {
   const { cores } = useTema();
   const { numero, icone: Icone, titulo, meta, pendencia, dica } = item;
-  const rotulo = [titulo, meta, pendencia ? `pendente para publicar: ${pendencia}` : null].filter(Boolean).join(', ');
+  const rotulo = [item.rotulo ?? titulo, meta, pendencia ? `pendente para publicar: ${pendencia}` : null].filter(Boolean).join(', ');
   return (
     <View role="listitem">
-      <Pressable accessibilityRole="button" aria-current={ativo ? 'location' : undefined} accessibilityLabel={rotulo} accessibilityHint={dica}
+      <Pressable accessibilityRole={papel} aria-current={ativo ? 'location' : undefined} accessibilityLabel={rotulo} accessibilityHint={dica}
         onPress={aoTocar}
         style={(estado) => [estilos.item, { backgroundColor: ativo ? cores.acaoSuave : sobre(estado) ? cores.sobre : 'transparent' }]}>
         {ativo ? <View aria-hidden style={[estilos.barra, { backgroundColor: cores.acao }]} /> : null}
@@ -92,6 +104,43 @@ function Item({ item, ativo, aoTocar }: { item: ItemDeSecao; ativo: boolean; aoT
     </View>
   );
 }
+
+/**
+ * Web, com `fixo`: a altura máxima do cartão, da posição dele agora até 16 px acima da base da janela (o `sticky` sozinho
+ * só vale grudado; com a página no topo o cabeçalho empurra o cartão para baixo e a base passava da janela). Relida a cada
+ * quadro de rolagem (de qualquer rolagem, na captura) e ao mudar a janela; só muda o estado quando o valor muda. Fora da
+ * web ou sem `fixo`, `undefined`.
+ */
+function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
+  const { height } = useWindowDimensions();
+  const web = Platform.OS === 'web' && typeof window !== 'undefined';
+  const [teto, setTeto] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (fixo === undefined || !web) return undefined;
+    let quadro = 0;
+    const medir = () => {
+      quadro = 0;
+      const no: unknown = ref.current;
+      if (!(no instanceof HTMLElement)) return;
+      const cima = Math.max(fixo, no.getBoundingClientRect().top);
+      setTeto(Math.max(MINIMO_DO_CARTAO, Math.floor(window.innerHeight - cima - espaco(2))));
+    };
+    const pedir = () => { if (!quadro) quadro = requestAnimationFrame(medir); };
+    window.addEventListener('scroll', pedir, { capture: true, passive: true });
+    window.addEventListener('resize', pedir);
+    medir();
+    return () => {
+      window.removeEventListener('scroll', pedir, { capture: true });
+      window.removeEventListener('resize', pedir);
+      if (quadro) cancelAnimationFrame(quadro);
+    };
+  }, [fixo, web, ref, height]);
+  if (fixo === undefined || !web) return undefined;
+  return teto ?? Math.max(MINIMO_DO_CARTAO, height - fixo - espaco(2));
+}
+
+/** Abaixo disto a janela é baixa demais: o cartão fica com o título e uns três itens e a página rola. */
+const MINIMO_DO_CARTAO = 200;
 
 /** A bolinha âmbar; na web o texto vai no `title` (o react-native-web não repassa a prop), lido do nó do DOM. */
 function Pendencia({ texto }: { texto: string }) {

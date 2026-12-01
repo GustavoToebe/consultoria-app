@@ -435,9 +435,9 @@ for (const largura of [1280, 390]) {
 
     await page.getByRole('button', { name: 'Abrir cobrança avulsa de Ana Avulsa' }).click();
     const folha = page.getByRole('dialog', { name: 'Cobrança avulsa' });
-    // folha da cobrança (23/11): a origem por extenso e a competência "—" na linha das datas.
+    // folha da cobrança (23/11): a origem por extenso; sem competência, a linha das datas diz "Avulsa" (30/11).
     await expect(folha.getByText('Avulsa · Camiseta do time · Parcela 1 de 3')).toBeVisible();
-    await expect(folha.getByLabel('Competência: —')).toBeVisible();
+    await expect(folha.getByLabel('Competência: Avulsa')).toBeVisible();
     await expect(folha.getByRole('button', { name: /Pausar|Encerrar/ })).toHaveCount(0);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/folha-avulsa-${largura}.png`, fullPage: true });

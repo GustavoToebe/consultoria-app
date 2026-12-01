@@ -2,10 +2,9 @@ import { ErroApi } from '@plataforma/web';
 import type { PaginaInadimplentes, Painel as PainelFinanceiro } from '../api/financeiroTipos';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelTreinador, RecordesDaSemana, TrocaDeExercicio, TrocasPendentes } from '../api/tipos';
-import { periodoDoCalendario } from './agendaCalendario';
 import {
   barrasDoRecebido, blocoDisponivel, BLOCOS_DO_PAINEL, blocosParaEditar, blocosPermitidos, blocosVisiveis,
-  chaveDaConsulta, compromissosDaSemana, consultaDaAgenda, consultasDoBloco, contarAlteracoes, definirOpcaoDoBloco, diasDoBlocoAniversarios,
+  chaveDaConsulta, consultasDoBloco, contarAlteracoes, definirOpcaoDoBloco, diasDoBlocoAniversarios,
   enderecoDoBloco, textoDaBarra, textoDaPosicao, FONTE_CARREGANDO, FONTE_DESLIGADA,
   FONTE_FALHOU, fontePronta, folhaPastasARenovar, folhaRecordes, folhaSemRegistro, folhaTrocas, fonteDaConsulta, inicioSemAlunos, listaDaFolha, moverBloco, moverBlocoPara, MOTIVO_EDITAR_SEM_ALUNOS, motivoDoEditar,
   montarBloco, mostrarBloco, PAINEL_DO_INICIO_PADRAO, periodoDoFinanceiroNoPainel, reaisSemCentavos, redimensionarBloco, restaurarPadrao,
@@ -67,7 +66,7 @@ const trocas = (total = 4): TrocasPendentes => ({ de: '2026-10-25', ate: '2026-1
 
 const fontes = (extra: FontesDoPainel = {}): FontesDoPainel => ({
   painel: fontePronta(painel()), interessados: fontePronta(contagens()), recordes: fontePronta(recordes()), trocas: fontePronta(trocas()),
-  agenda: fontePronta({ dias: [{ data: '2026-10-26', compromissos: 2, eventos: 0 }, { data: '2026-10-28', compromissos: 3, eventos: 1 }] }),
+  agenda: fontePronta(null),
   inadimplentes: fontePronta(inadimplentes()), financeiro: fontePronta(financeiro()), ...extra,
 });
 
@@ -559,38 +558,19 @@ describe('Pastas', () => {
 });
 
 describe('Agenda', () => {
-  it('consulta é a semana (segunda a domingo) e "Meus" vira responsavel; "Todos" vai sem responsavel', () => {
-    const semana = periodoDoCalendario('semana', HOJE);
-    expect(semana).toEqual({ de: '2026-10-26', ate: '2026-11-01' });
-    expect(consultaDaAgenda({ hoje: HOJE, meus: false, usuarioId: 'u1' })).toEqual({ fonte: 'agenda', ...semana, responsavel: null });
-    expect(consultaDaAgenda({ hoje: HOJE, meus: true, usuarioId: 'u1' })).toEqual({ fonte: 'agenda', ...semana, responsavel: 'u1' });
-    expect(consultaDaAgenda({ hoje: HOJE, meus: true, usuarioId: null })).toBeNull();
-  });
-
-  it('soma os compromissos da semana; resposta vazia é zero em cinza', () => {
-    expect(compromissosDaSemana({ dias: [{ data: 'a', compromissos: 2, eventos: 4 }, { data: 'b', compromissos: 3, eventos: 0 }] })).toBe(5);
+  it('sem cartões nem consulta nas vagas: a lista é o corpo próprio do bloco (consultas da tela)', () => {
+    expect(consultasDoBloco('agenda', ctxCom(), opcoes())).toEqual([]);
     const b = bloco('agenda');
-    expect(cartaoDe(b, 'agenda.semana')).toMatchObject({ texto: '5', enfase: 'neutro', estado: 'valor', largo: true });
-    expect(href(cartaoDe(b, 'agenda.semana').destino)).toBe('/treinador/agenda?visao=semana');
-    const vazio = bloco('agenda', fontes({ agenda: fontePronta({ dias: [] }) }));
-    expect(cartaoDe(vazio, 'agenda.semana')).toMatchObject({ texto: '0', estado: 'valor' });
+    expect(b).toMatchObject({ cartoes: [], linha: null, periodo: 'Próximos 14 dias', carregando: false, falhou: false, abrir: '/treinador/agenda?visao=semana' });
+    expect(bloco('agenda', fontes({ agenda: FONTE_CARREGANDO })).carregando).toBe(true);
   });
 
-  it('em Meus o destino leva meus=true, a consulta leva responsavel e a chave difere da de Todos', () => {
-    const m = bloco('agenda', fontes(), ctxCom(), { meus: true });
-    expect(href(cartaoDe(m, 'agenda.semana').destino)).toBe('/treinador/agenda?visao=semana&meus=true');
-    const [cm] = consultasDoBloco('agenda', ctxCom(), opcoes({ meus: true }));
-    const [ct] = consultasDoBloco('agenda', ctxCom(), opcoes({ meus: false }));
-    expect(chaveDaConsulta(cm)).not.toBe(chaveDaConsulta(ct));
-  });
-
-  it('Meus sem id do usuário: "Não carregou" em vez de contar a equipe toda', () => {
-    const b = bloco('agenda', fontes(), ctxCom(), { meus: true, usuarioId: null });
-    expect(cartaoDe(b, 'agenda.semana').estado).toBe('naoCarregou');
-  });
-
-  it('consulta falhou: "Não carregou"', () => {
-    expect(cartaoDe(bloco('agenda', fontes({ agenda: FONTE_FALHOU })), 'agenda.semana').estado).toBe('naoCarregou');
+  it('o funil abre o filtro: diz o que vale e ganha a moldura com Meus ou com agenda escondida', () => {
+    const todos = bloco('agenda');
+    expect(todos).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: compromissos de todos', filtroAtivo: false, escopo: null });
+    const meus = bloco('agenda', fontes(), ctxCom(), { meus: true, agendasEscondidas: 2 });
+    expect(meus).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: só os meus compromissos, 2 agendas escondidas', filtroAtivo: true, abrir: '/treinador/agenda?visao=semana&meus=true' });
+    expect(bloco('agenda', fontes(), ctxCom(), { agendasEscondidas: 1 }).filtroAtivo).toBe(true);
   });
 });
 
@@ -616,10 +596,10 @@ describe('Financeiro', () => {
   it('destinos: Vencidas, Vencendo e Recebido; meus=true em Meus', () => {
     const t = bloco('financeiro');
     expect(href(cartaoDe(t, 'financeiro.vencidas').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=VENCIDA');
-    expect(href(cartaoDe(t, 'financeiro.vencendo').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=ABERTA&vencimento=PROXIMOS_7_DIAS');
+    expect(href(cartaoDe(t, 'financeiro.vencendo').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=A_VENCER&vencimento=PROXIMOS_7_DIAS');
     const m = bloco('financeiro', fontes(), ctxCom(), { meus: true });
     expect(href(cartaoDe(m, 'financeiro.vencidas').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=VENCIDA&meus=true');
-    expect(href(cartaoDe(m, 'financeiro.vencendo').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=ABERTA&vencimento=PROXIMOS_7_DIAS&meus=true');
+    expect(href(cartaoDe(m, 'financeiro.vencendo').destino)).toBe('/treinador/financeiro?aba=cobrancas&situacao=A_VENCER&vencimento=PROXIMOS_7_DIAS&meus=true');
     expect(href(cartaoDe(m, 'financeiro.recebido').destino)).toContain('meus=true');
   });
 
@@ -847,8 +827,9 @@ describe('Alunos (rosca)', () => {
 
 describe('faixa de cada bloco (Todos/Meus e abrir)', () => {
   it('todos os blocos têm o filtro Todos/Meus; o rótulo do leitor de tela diz o estado e a ação', () => {
-    // Os aniversários não têm cartões (`montarBloco` devolve null): a tela monta a lista.
-    for (const id of BLOCOS_DO_PAINEL.filter((b) => b !== 'aniversarios')) {
+    // Os aniversários não têm cartões (`montarBloco` devolve null): a tela monta a lista. O funil da Agenda abre o filtro
+    // de agendas (testado em "Agenda").
+    for (const id of BLOCOS_DO_PAINEL.filter((b) => b !== 'aniversarios' && b !== 'agenda')) {
       const t = bloco(id);
       const m = bloco(id, fontes(), ctxCom(), { meus: true });
       expect(t.temFiltro && m.temFiltro).toBe(true);

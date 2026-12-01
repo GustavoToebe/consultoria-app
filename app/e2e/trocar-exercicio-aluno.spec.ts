@@ -82,7 +82,9 @@ for (const largura of [390, 1280]) {
 
     // A lista do dia mostra o exercício que valeu hoje. Volta pela própria tela: um `page.goto` logo depois de mexer
     // na folha e na série às vezes termina em `net::ERR_ABORTED` (navegação do navegador sobreposta à do app).
-    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+    // A seta do topo sai da execução para a tela Treino (30/11). Último exercício com a chave do retorno desligada: a lista
+    // do dia abre pelo "Voltar à lista do dia" do fim (o "Lista do dia" da linha de baixo só aparece com próximo ou retorno).
+    await page.getByRole('button', { name: 'Voltar à lista do dia', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${LISTA.replace('?', '\\?')}$`));
     await expect(page.getByText('Supino com halteres de teste').first()).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);

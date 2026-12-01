@@ -25,7 +25,7 @@ import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
-import { ComPrevia, PreviaDasOrientacoes } from './PreviaDosComplementos';
+import { type BotoesDaPrevia, ComPrevia, PreviaDasOrientacoes } from './PreviaDosComplementos';
 
 type Orientacao = ConteudoDieta['orientacoes'][number];
 
@@ -51,7 +51,7 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, previa, aoMudar, aoRe
   orientacoes: Orientacao[];
   arranjo: 'lista' | 'lado';
   /** Na coluna do editor (30/11): "Como o aluno vê" ao lado, embaixo ou minimizada (`ComPrevia`); sem ela, nada de prévia. */
-  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void };
+  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void; botoes?: BotoesDaPrevia };
   aoMudar: (lista: Orientacao[]) => void;
   /** Remove com a barra "Desfazer" do editor. */
   aoRemover: (indice: number) => void;
@@ -90,7 +90,7 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, previa, aoMudar, aoRe
   const aoMedir = (e: { nativeEvent: { layout: { width: number } } }) => setLargura(e.nativeEvent.layout.width);
 
   const comPrevia = (corpo: ReactNode) => (previa ? (
-    <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar}
+    <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar} botoes={previa.botoes}
       previa={(acao) => <PreviaDasOrientacoes orientacoes={orientacoes} selecionada={selecionada} acao={acao} />}>{corpo}</ComPrevia>
   ) : corpo);
 

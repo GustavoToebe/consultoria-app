@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 import type { AnterioresDoPacote, PainelAluno, ProgressoPonto, RecordesDoPacote, Sessao } from '../src/api/tipos';
 import { ALUNO, sessao, simularApi } from './api-falsa';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { conferirAlturasDeColunas } from './alturasDeColunas';
 
 /**
@@ -63,6 +63,9 @@ async function abrir(page: Page, largura: number, caminho = HOJE, opcoes: Opcoes
     'GET /aluno/painel': { corpo: { ...painel, recordes: RECORDES, anteriores: ANTERIORES } },
     'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
     'GET /aluno/progresso': { corpo: PONTOS },
+    // A "Última vez" da nota do exercício (30/11): sem nota anterior.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
   });
   await page.goto(caminho);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -153,6 +156,23 @@ test('1920 × 720: rolando até o fim, o resumo e a 3ª coluna continuam à vist
   await expect(page.getByRole('button', { name: 'Concluir treino' }).last()).toBeInViewport();
   await expect(apoio(page).getByRole('button', { name: 'Começar treino', exact: true })).toBeInViewport();
   await expect(extras(page).getByRole('heading', { name: 'Primeiro exercício', exact: true })).toBeInViewport();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1920 × 720 sem internet, com o selo "aguardando envio" na tela: o resumo e a 3ª coluna continuam à vista ao rolar até o fim', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1920, HOJE, { altura: 720 });
+  await page.route(/\/aluno\/execucoes\/lote/, (r) => r.abort('internetdisconnected'));
+  // A série fica na fila do aparelho; o selo aparece no topo da execução (30/11) e, na lista do dia, no rodapé.
+  await page.goto('/aluno/sessao/sa/sae1?data=2026-10-19');
+  await fazerSerie(page, 1, '40', '8');
+  await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible({ timeout: 15_000 });
+  await page.goto(HOJE);
+  await expect(daLista(page)).toHaveCount(5);
+  await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible();
+  await page.mouse.move(1000, 400);
+  await page.mouse.wheel(0, 3000);
+  await expect(page.getByRole('button', { name: 'Concluir treino' }).last()).toBeInViewport();
+  await expect(extras(page).getByRole('heading', { name: /exercício$/ }).first()).toBeInViewport();
   expect(errosDaPagina).toEqual([]);
 });
 

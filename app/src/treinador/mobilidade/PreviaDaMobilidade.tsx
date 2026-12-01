@@ -31,15 +31,15 @@ function Inerte({ children, testID }: { children: ReactNode; testID?: string }) 
  * "Ver como o aluno vê" (receita do treino, 30/11): o modelo ou plano inteiro no painel lateral (`Folha lateral`, 460 px no PC: a largura de um
  * celular; no celular, a folha de baixo), com os cartões da tela do aluno
  * (`aluno/PecasDaMobilidade`), sobre o estado atual do editor (salvo ou não). Saiu da 3ª coluna fixa: a coluna da direita
- * agora é o Resumo, e o botão que abre esta folha mora nele.
+ * agora é o Resumo, e o botão que abre esta folha mora nele. Os cartões ficam direto no painel (30/11: a caixa de fundo com
+ * contorno em volta deles fazia moldura dupla e terminava no meio do painel, deixando uma faixa vazia embaixo).
  */
 export function PreviaDaMobilidade({ conteudo, aoFechar }: { conteudo: ConteudoMobilidade; aoFechar: () => void }) {
-  const { cores } = useTema();
   const api = mobilidadeParaApi(conteudo);
   return (
     <Folha visivel lateral titulo="Como o aluno vê" aoFechar={aoFechar}
       faixa={<Texto variante="suave">Prévia do rascunho, com o que ainda não foi salvo nem publicado. Nada aqui é tocável.</Texto>}>
-      <View testID="previa-da-mobilidade" style={[estilos.fundo, { backgroundColor: cores.fundo, borderColor: cores.borda }]}>
+      <View testID="previa-da-mobilidade">
         <Inerte>
           <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
           {api.secoes.map((s) => <View key={s.uid} testID={`previa-secao-${s.uid}`}><CartaoDaSecaoDaMobilidade secao={s} aoVerVideo={nada} /></View>)}
@@ -69,8 +69,6 @@ export function PreviaDoItem({ secao, item, acao }: { secao: SecaoMobilidade; it
 }
 
 const estilos = StyleSheet.create({
-  // O fundo da tela do aluno atrás dos cartões, para a prévia ler como "o celular dele".
-  fundo: { borderWidth: 1, borderRadius: 12, padding: espaco(2) },
   pilha: { gap: espaco(2) },
   previaDoItem: { width: '100%', gap: espaco(1.5) },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },

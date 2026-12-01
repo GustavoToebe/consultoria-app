@@ -3,15 +3,17 @@ import { useMovimentoReduzido } from '../../../../ui/useMovimentoReduzido';
 import { usePrimeiraLista } from '../../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Medal, Play } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { StyleSheet, Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Pressable, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
 import { ConcluirTreino } from '../../../../aluno/ConcluirTreino';
 import { DatasDaDivisao } from '../../../../aluno/DatasDaDivisao';
 import { ExerciciosDoDia } from '../../../../aluno/ExerciciosDoDia';
-import { colunasDoExercicio } from '../../../../aluno/exercicio/colunasDoExercicio';
-import { FaixaDoTreino } from '../../../../aluno/FaixaDoTreino';
+import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } from '../../../../aluno/exercicio/colunasDoExercicio';
+import { ResumoAoVivo } from '../../../../aluno/ResumoAoVivo';
+import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
 import { PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { ColunaDoProximo, type ProximoDoTreinoDoDia } from '../../../../aluno/treino/ColunaDoProximo';
@@ -26,7 +28,10 @@ import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
 import { contagemDoExercicio, datasDaSessao, nomeComDia } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
-import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, fontes, RAIO_CONTROLE } from '../../../../tema/tokens';
+import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, fontes, LARGURA_MAXIMA, RAIO_CONTROLE } from '../../../../tema/tokens';
+import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../../../../dominio/larguraDoConteudo';
+import { useFundoDaArea } from '../../../../ui/fundoDaArea';
+import { useFaixaDeLargura } from '../../../../ui/useFaixaDeLargura';
 import { BarraProgresso } from '../../../../ui/BarraProgresso';
 import { Cabecalho } from '../../../../ui/Cabecalho';
 import { useDestaques } from '../../../../ui/NumeroDeDestaque';
@@ -49,11 +54,21 @@ export default function SessaoAluno() {
   const { sessao, data, hoje } = dia;
   const animar = usePrimeiraLista(dia.carregado);
   const reduzido = useMovimentoReduzido();
-  const { cores, marcaPeca } = useTema();
+  const { cores, marcaPeca, preferencias } = useTema();
+  const fundo = useFundoDaArea();
+  const medida = useFaixaDeLargura();
   // Botão principal neutro (D7, 17/11), o mesmo par do `Botao primario`.
   const principal = coresDoBotaoPrincipal(cores);
   const { violeta } = useDestaques();
   const { retornoHabilitado } = useSessao();
+  // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
+  const { comecar, painel } = useComecarTreino();
+  // O topo (cabeçalho e resumo ao vivo) fica fora da rolagem: as colunas fixas só podem ter a altura da área que rola,
+  // como no Exercício (`alturaForaDaRolagem`), senão numa janela baixa o topo delas sai da vista ao rolar.
+  const janela = useWindowDimensions();
+  const [alturaDaRaiz, setAlturaDaRaiz] = useState<number | null>(null);
+  const [alturaDoTopo, setAlturaDoTopo] = useState(0);
+  const alturaForaDaRolagem = alturaDaRaiz === null ? 0 : Math.max(0, janela.height - (alturaDaRaiz - alturaDoTopo)) + FOLGA_NO_FIM_DA_ROLAGEM;
 
   if (!dia.carregado) {
     return (
@@ -89,14 +104,13 @@ export default function SessaoAluno() {
       <Cartao>
         <View style={estilos.linhaResumo}>
           <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : dataParaTela(data)} tipo="neutro" />
-          {/* Com a faixa do treino ao vivo (0.3) as séries feitas já estão nela. */}
+          {/* Com o resumo ao vivo (fixo no topo) as séries feitas já estão nele. */}
           {retornoHabilitado ? null : (
             <Texto variante="suave" numerico>
               {feitas} de {contagem(total, 'série feita', 'séries feitas')}
             </Texto>
           )}
         </View>
-        <FaixaDoTreino versaoId={conclusao.versaoId} sessao={sessao} data={data} hoje={hoje} feitas={feitas} total={total} registroDe={dia.registroDe} />
         <BarraProgresso feitas={feitas} total={total} cor={marcaPeca} trilho={cores.superficie3} />
         {dia.recordesNoDia ? (
           <View style={estilos.recordes}>
@@ -108,7 +122,7 @@ export default function SessaoAluno() {
         {largo
           ? frase ? <Texto variante="suave">{frase}</Texto> : null
           : data !== hoje ? <Texto variante="suave">Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
-        <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} />
+        <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} comFilaDeMidia />
         {largo ? <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto> : null}
       </Cartao>
   );
@@ -119,7 +133,7 @@ export default function SessaoAluno() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'}
-          onPress={() => abrir(pendente.uid)}
+          onPress={() => (feitas ? abrir(pendente.uid) : comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); }))}
           style={({ pressed }) => [
             estilos.ctaTreino,
             { backgroundColor: pressed ? principal.fundoAoPassar : principal.fundo },
@@ -193,17 +207,30 @@ export default function SessaoAluno() {
       {largo ? null : <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto>}
   </>);
 
+  // O cabeçalho e o resumo ao vivo ficam fora da rolagem (fixos, como o topo do exercício), no mesmo recuo e largura da
+  // `Tela` de baixo; por cima dela (`zIndex`), porque o balão do ⓘ do volume abre para baixo.
+  const lateralDaTela = respiroLateralDaTela(medida.faixa) ?? espaco(2);
+  const tetoDaTela = larguraMaximaDoConteudo(LARGURA_MAXIMA, preferencias.larguraConteudo);
   return (
-    <TelaDoAluno bordas={['top']}>
-      <Animated.View entering={reduzido ? undefined : FadeInUp.duration(220).reduceMotion(ReduceMotion.System)}>
-      <Cabecalho
-        titulo={nomeComDia(sessao)}
-        subtitulo={contagem(sessao.exercicios.length, 'exercício programado', 'exercícios programados')}
-        voltar="/aluno/treino"
-      />
-      </Animated.View>
-      <ArranjoDoDia lateral={lateral} exercicios={exercicios} proximo={proximo} />
-    </TelaDoAluno>
+    <View style={estilos.raiz} onLayout={(ev) => setAlturaDaRaiz(ev.nativeEvent.layout.height)}>
+      <SafeAreaView edges={['top']} onLayout={(ev) => { medida.aoMedir(ev); setAlturaDoTopo(ev.nativeEvent.layout.height); }}
+        style={[estilos.topo, { backgroundColor: fundo, borderBottomColor: cores.divisor, paddingHorizontal: lateralDaTela }]}>
+        <View style={[estilos.topoConteudo, tetoDaTela === undefined ? null : { maxWidth: tetoDaTela }]}>
+          <Animated.View entering={reduzido ? undefined : FadeInUp.duration(220).reduceMotion(ReduceMotion.System)}>
+            <Cabecalho
+              titulo={nomeComDia(sessao)}
+              subtitulo={contagem(sessao.exercicios.length, 'exercício programado', 'exercícios programados')}
+              voltar="/aluno/treino"
+            />
+          </Animated.View>
+          <ResumoAoVivo versaoId={conclusao.versaoId} sessao={doDia} data={data} hoje={hoje} registroDe={dia.registroDe} />
+        </View>
+      </SafeAreaView>
+      {painel}
+      <TelaDoAluno bordas={[]}>
+        <ArranjoDoDia lateral={lateral} exercicios={exercicios} proximo={proximo} alturaForaDaRolagem={alturaForaDaRolagem} />
+      </TelaDoAluno>
+    </View>
   );
 }
 
@@ -217,25 +244,30 @@ const NOTA_DO_SALVAMENTO = 'Cada série marcada fica salva no aparelho na hora e
  * sem histórico (cardio, exercício livre): a 3ª coluna fica com a largura do apoio e a lista com o resto (em colunas). Sem
  * próximo, ou abaixo de 640 para a lista, a coluna não abre. Celular: uma pilha, como antes (o vão é o da `Tela`).
  */
-function ArranjoDoDia({ lateral, exercicios, proximo }: {
+function ArranjoDoDia({ lateral, exercicios, proximo, alturaForaDaRolagem }: {
   lateral: (largo: boolean) => ReactNode;
   exercicios: (largo: boolean) => ReactNode;
   proximo: ProximoDoTreinoDoDia | null;
+  /** O que fica fora da área que rola (topo da rota e o que o layout põe embaixo): limita a altura das colunas fixas. */
+  alturaForaDaRolagem: number;
 }) {
   const area = useAreaDaTela();
   if (!temColunasDoAluno(area.faixa)) return <View style={estilos.pilha}>{lateral(false)}{exercicios(false)}</View>;
   const c = proximo ? colunasDoExercicio(area.largura || null, area.faixa, { proximo: true, historico: !!proximo.historico }) : null;
   // A peça de dentro existe sempre (sem apoio ela não desenha nada): abrir ou fechar a 3ª coluna não remonta a lista.
   return (
-    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraDoApoio={c?.apoio}
+    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraDoApoio={c?.apoio} alturaForaDaRolagem={alturaForaDaRolagem}
       apoio={lateral(true)} principal={
-        <PrincipalComApoio larguraDoApoio={c?.extras} rotuloDoApoio="Próximo exercício e histórico" idDoApoio="coluna-do-proximo"
+        <PrincipalComApoio larguraDoApoio={c?.extras} rotuloDoApoio="Próximo exercício e histórico" idDoApoio="coluna-do-proximo" alturaForaDaRolagem={alturaForaDaRolagem}
           principal={exercicios(true)} apoio={proximo && c && c.colunasDosExtras > 0 ? <ColunaDoProximo {...proximo} emDuas={c.colunasDosExtras === 2} /> : null} />
       } />
   );
 }
 
 const estilos = StyleSheet.create({
+  raiz: { flex: 1 },
+  topo: { zIndex: 1, borderBottomWidth: 1, paddingTop: espaco(2), paddingBottom: espaco(1.5) },
+  topoConteudo: { width: '100%', alignSelf: 'center', gap: espaco(1.5) },
   pilha: { gap: espaco(3) },
   recordes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   linhaResumo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },

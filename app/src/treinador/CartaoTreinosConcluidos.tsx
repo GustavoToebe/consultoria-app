@@ -1,11 +1,12 @@
-import { Check, Eye } from 'lucide-react-native';
+import { Check, Eye, FileText } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { desmarcarTreinoVisto, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
-import type { SessoesConcluidasResponse } from '../api/tipos';
+import type { SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../api/tipos';
 import { dataRelativa } from '../dominio/datasRelativas';
 import { hojeIso, somarDias } from '../dominio/formatos';
-import { metadadosDoTreino, textoDoTotalDeTreinos, treinosConcluidos } from '../dominio/retornoDoTreinador';
+import { textoDoTotalDeTreinos, treinosConcluidos } from '../dominio/retornoDoTreinador';
+import { metadadosDaLinha, SELO_COM_NOTA, tituloDoTreino } from '../dominio/treinoConcluidoNaFicha';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
@@ -15,14 +16,17 @@ import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
 import { useCarregar } from '../ui/useCarregar';
+import { FolhaTreinoConcluido } from './treinoConcluido/FolhaTreinoConcluido';
 
 /** Dias para trás na lista (hoje incluído): duas semanas, o padrão da rota. */
 const DIAS = 14;
 
 /**
- * Treinos que o aluno concluiu nos últimos 14 dias (Engajamento 0.5), com o que ele informou (resultado, duração e, com
- * `ALUNO_SENSIVEL_LER`, o comentário, que a API manda nulo sem ela) e o "Visto" (P4: a única reação, sem texto; com
- * `REGISTRO_REAGIR`). Marcar de novo não duplica; "Visto" de novo desfaz (toque errado). Quem renderiza confere
+ * Treinos que o aluno concluiu nos últimos 14 dias (Engajamento 0.5), com o que ele informou (resultado, duração, esforço,
+ * quantas fotos e vídeos e, com `ALUNO_SENSIVEL_LER`, o comentário, que a API manda nulo sem ela), o selo "Com nota" (há
+ * nota de exercício com texto; vale sem a permissão) e o "Visto" (P4: a única reação, sem texto; com `REGISTRO_REAGIR`).
+ * Marcar de novo não duplica; "Visto" de novo desfaz (toque errado). "Ver treino" (ou tocar no nome) abre o treino com os
+ * exercícios, as notas, as fotos e o vídeo (`treinoConcluido/FolhaTreinoConcluido`, 30/11). Quem renderiza confere
  * `REGISTRO_LER` e a chave do retorno.
  */
 export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
@@ -32,6 +36,7 @@ export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
   const { dados, erro, recarregar, definir } = useCarregar(`treinos-concluidos:${alunoId}:${hoje}`,
     () => sessoesConcluidasDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje));
   const [salvando, setSalvando] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<SessaoConcluidaDoServidor | null>(null);
   const reagir = pode('REGISTRO_REAGIR');
 
   const alternar = async (id: string, visto: boolean) => {
@@ -61,20 +66,31 @@ export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
         <ListaDeLinhas>
           {lista.map((s) => {
             const visto = !!s.vistoEm;
-            const titulo = `${s.sessaoNome ?? 'Treino'} · ${dataRelativa(s.data)}`;
+            const titulo = `${tituloDoTreino(s)} · ${dataRelativa(s.data)}`;
+            const selos = [
+              ...(s.comNota ? [{ texto: SELO_COM_NOTA, tipo: 'neutro' as const }] : []),
+              ...(visto && !reagir ? [{ texto: 'Visto', tipo: 'sucesso' as const }] : []),
+            ];
             return (
-              <LinhaDaLista key={s.id} titulo={titulo} metadados={metadadosDoTreino(s) || undefined}
+              <LinhaDaLista key={s.id} titulo={titulo} metadados={metadadosDaLinha(s) || undefined}
                 descricao={s.comentario ?? undefined}
-                selos={visto && !reagir ? [{ texto: 'Visto', tipo: 'sucesso' }] : undefined}
-                acoes={reagir ? (
-                  <Botao rotulo={visto ? 'Visto' : 'Marcar como visto'} tipo="secundario" Icone={visto ? Check : Eye}
-                    rotuloAcessivel={visto ? `${titulo}: visto. Tocar desfaz.` : `Marcar ${titulo} como visto`}
-                    carregando={salvando === s.id} aoTocar={() => void alternar(s.id!, visto)} />
-                ) : undefined} />
+                selos={selos.length ? selos : undefined}
+                aoTocarTextos={() => setAberto(s)}
+                acoes={(
+                  <>
+                    <Botao rotulo="Ver treino" tipo="fantasma" Icone={FileText} rotuloAcessivel={`Ver treino: ${titulo}`} aoTocar={() => setAberto(s)} />
+                    {reagir ? (
+                      <Botao rotulo={visto ? 'Visto' : 'Marcar como visto'} tipo="secundario" Icone={visto ? Check : Eye}
+                        rotuloAcessivel={visto ? `${titulo}: visto. Tocar desfaz.` : `Marcar ${titulo} como visto`}
+                        carregando={salvando === s.id} aoTocar={() => void alternar(s.id!, visto)} />
+                    ) : null}
+                  </>
+                )} />
             );
           })}
         </ListaDeLinhas>
       ) : null}
+      <FolhaTreinoConcluido alunoId={alunoId} sessao={aberto} aoFechar={() => setAberto(null)} />
     </Cartao>
   );
 }

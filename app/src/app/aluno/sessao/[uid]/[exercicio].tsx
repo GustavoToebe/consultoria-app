@@ -3,18 +3,22 @@ import { CabecalhoDoGrupo } from '../../../../aluno/CabecalhoDoGrupo';
 import { DescansoManual } from '../../../../aluno/DescansoManual';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ArrowRight, List } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
 import { ConcluirTreino } from '../../../../aluno/ConcluirTreino';
 import { ExercicioAluno } from '../../../../aluno/ExercicioAluno';
 import { colunaDasSeriesNoBloco, colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } from '../../../../aluno/exercicio/colunasDoExercicio';
 import { BarraDescanso } from '../../../../aluno/BarraDescanso';
+import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { TopoDoExercicio } from '../../../../aluno/TopoDoExercicio';
 import { HistoricoDoExercicio, PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { TrocarSoHoje } from '../../../../aluno/TrocarSoHoje';
+import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
+import { useSaidaGuardada } from '../../../../ui/GuardaDeSaida';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
 import { useAluno } from '../../../../offline/AlunoProvider';
@@ -49,7 +53,7 @@ export default function ExercicioDaSessao() {
   const { uid, exercicio: exercicioUid, data: dataDaRota } = useLocalSearchParams<{ uid: string; exercicio: string; data?: string }>();
   const dia = useSessaoDoDia(uid, dataDaRota);
   useTelaAcesa();
-  const { iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe } = useAluno();
+  const { iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
   const { retornoHabilitado } = useSessao();
   const { sessao, data } = dia;
   const voltar = caminhoDaSessao(uid ?? '', data);
@@ -83,6 +87,20 @@ export default function ExercicioDaSessao() {
   // (medida), menos o que a rolagem põe embaixo dela no fim (`FOLGA_NO_FIM_DA_ROLAGEM`).
   const janela = useWindowDimensions();
   const [alturaDaRolagem, setAlturaDaRolagem] = useState<number | null>(null);
+  // A barra do treino em andamento volta para este exercício; o voltar do Android sai da execução para a tela Treino
+  // (a navegação de baixo e a barra voltam; o treino segue contando). Pedido de 30/11.
+  const andamento = useTreinoEmAndamentoAtual();
+  const marcarExercicio = andamento?.marcarExercicio;
+  useEffect(() => {
+    if (uid && exercicioUid && marcarExercicio) marcarExercicio(uid, data, exercicioUid);
+  }, [uid, data, exercicioUid, marcarExercicio]);
+  // Como a seta do topo: com algo por salvar, a guarda pergunta antes de sair.
+  const { confirmar } = useSaidaGuardada();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => { confirmar(() => router.replace('/aluno/treino')); return true; });
+    return () => assinatura.remove();
+  }, [confirmar]);
 
   if (!dia.carregado) {
     return (
@@ -152,7 +170,16 @@ export default function ExercicioDaSessao() {
   const emColunas = colunas !== null;
   const completo = indiceDaSerieAtiva(e.series, dia.estaFeita) === -1;
   const topo = topoDoExercicio(sessao, posicao);
-  const progresso = progressoDosExercicios({ exercicios: sessao.exercicios.map((x) => dia.diaDe(x)) }, dia.estaFeita, dia.config.metodologia);
+  const doDia = { ...sessao, exercicios: sessao.exercicios.map((x) => dia.diaDe(x)) };
+  const progresso = progressoDosExercicios(doDia, dia.estaFeita, dia.config.metodologia);
+  // Nota do exercício (D5): pelo exercício do plano (o uid fica com a troca) e, para "Última vez", o da biblioteca do dia.
+  const versaoId = dia.treino.versaoId;
+  const nota = retornoHabilitado ? {
+    texto: notaDoExercicio(versaoId, principal.uid, data),
+    vistaEm: vistoDaNota(versaoId, principal.uid, data),
+    ultima: ultimaNotaDoExercicio(e.exercicioId, data),
+    salvar: (texto: string | null) => salvarNotaDoExercicio({ planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: principal.uid, exercicioId: e.exercicioId, data, texto }),
+  } : undefined;
   // "Próximo: <exercício>" enquanto faltam séries; com todas feitas vira o principal, "Próximo exercício: <nome>". Com o
   // treino inteiro marcado (B5) o principal é o "Revisar e concluir" do fim da tela e o "Próximo" continua secundário.
   const botaoDoProximo = proximo ? (
@@ -222,7 +249,7 @@ export default function ExercicioDaSessao() {
           <>
             <Texto numerico variante="suave">{resumoDoDia}</Texto>
             {retornoHabilitado ? (
-              <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura={!proximo} />
+              <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura={!proximo} comFilaDeMidia />
             ) : (
               // Chave desligada: nada é concluído, então o botão não promete isso e não é primário (auditoria de 03/11).
               <Botao rotulo="Voltar à lista do dia" Icone={List} tipo="secundario" cheio aoTocar={() => router.replace(voltar)} />
@@ -258,8 +285,10 @@ export default function ExercicioDaSessao() {
   return (
     <View ref={raiz} style={estilos.raiz} onLayout={(ev) => { setLarguraDaRota(ev.nativeEvent.layout.width); medirBloco(); }}>
     <AlvoDoVidro ref={alvoDoVidro} style={estilos.raiz}>
-    <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} voltar={voltar} progresso={progresso} atual={posicao}
-      versaoId={dia.treino.versaoId} sessao={sessao} data={data} hoje={dia.hoje} bloco={emColunas ? bloco : null} />
+    <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} voltar="/aluno/treino" progresso={progresso} atual={posicao}
+      versaoId={dia.treino.versaoId} sessao={doDia} data={data} hoje={dia.hoje} registroDe={dia.registroDe} bloco={emColunas ? bloco : null} />
+    {/* Na execução o rodapé do aluno não tem o selo (a tela vai até o fim): o "aguardando envio" e a falha ficam aqui, no topo. */}
+    <SeloSincronizacao noRodape />
     <View style={estilos.raiz} onLayout={(ev) => setAlturaDaRolagem(ev.nativeEvent.layout.height)}>
     <Tela bordas={[]}>
       <View ref={blocoMedido} style={estilos.conteudo} onLayout={(ev) => { setArea(ev.nativeEvent.layout.width); medirBloco(); }}>
@@ -285,6 +314,7 @@ export default function ExercicioDaSessao() {
           chaveDaExecucao={dia.chaveDaExecucao}
           descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
           demonstracao={demonstracao}
+          nota={nota}
           emColunas={emColunas ? {
             topo: cabecalho, fim, proximo: cartaoDoProximo, historico: historicoAberto,
             alturaForaDaRolagem: alturaDaRolagem === null ? 0 : Math.max(0, janela.height - alturaDaRolagem) + FOLGA_NO_FIM_DA_ROLAGEM,
@@ -295,7 +325,8 @@ export default function ExercicioDaSessao() {
     </Tela>
     </View>
     {/* Fixa embaixo, fora da rolagem: o descanso (azul) quando conta, senão o "Próximo" (na web larga, na coluna das séries). */}
-    <BarraDescanso proximo={conteudoDaBarra} coluna={colunaDaBarra} />
+    {/* Sem a navegação de baixo na execução (30/11), a barra fica colada no fim, acima da barra de gestos e do indicador. */}
+    <SafeAreaView edges={['bottom']}><BarraDescanso proximo={conteudoDaBarra} coluna={colunaDaBarra} /></SafeAreaView>
     </AlvoDoVidro>
     <AvisoDeRecorde aviso={aviso} aoFechar={fecharAviso} alvo={alvoDoVidro} />
     </View>

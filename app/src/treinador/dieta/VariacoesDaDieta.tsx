@@ -42,16 +42,17 @@ export function VariacoesDaDieta({ conteudo: c, aberta, aoAbrir, alterar, comDes
 
   if (!aberta) {
     return (
-      <View style={estilos.secao}>
-        <Texto variante="rotulo" nivel={3}>Dias da semana</Texto>
-        <View style={estilos.convite}>
-          <Texto variante="suave" style={estilos.textoDoConvite}>A mesma dieta vale em todos os dias. Para refeições diferentes em alguns dias, crie uma variação.</Texto>
-          <Botao rotulo="Criar variação por dia" tipo="acao" Icone={CalendarDays} aoTocar={() => {
-            const dividida = dividirPorDia(c);
-            comDesfazer('Variação criada. A dieta de antes virou a “Variação 1”.', () => dividida);
-            aoAbrir(dividida.variacoes[1].uid);
-          }} />
+      // O rótulo e a frase formam um bloco só (o rótulo ficava solto, 33-44 px acima da frase, que centrava com o botão).
+      <View style={estilos.convite}>
+        <View style={estilos.textoDoConvite}>
+          <Texto variante="rotulo" nivel={3}>Dias da semana</Texto>
+          <Texto variante="suave">A mesma dieta vale em todos os dias. Para refeições diferentes em alguns dias, crie uma variação.</Texto>
         </View>
+        <Botao rotulo="Criar variação por dia" tipo="acao" Icone={CalendarDays} aoTocar={() => {
+          const dividida = dividirPorDia(c);
+          comDesfazer('Variação criada. A dieta de antes virou a “Variação 1”.', () => dividida);
+          aoAbrir(dividida.variacoes[1].uid);
+        }} />
       </View>
     );
   }
@@ -162,7 +163,7 @@ const estilos = StyleSheet.create({
   secao: { gap: espaco(1.5) },
   topo: { gap: espaco(1.5) },
   convite: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1) },
-  textoDoConvite: { flexGrow: 1, flexShrink: 1, flexBasis: 280 },
+  textoDoConvite: { flexGrow: 1, flexShrink: 1, flexBasis: 280, gap: espaco(0.5) },
   // PC: nome, faixa e ações numa linha (quebra quando não cabe); celular: cada um na largura toda, um embaixo do outro.
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(3), rowGap: espaco(2) },
   nome: { position: 'relative', flexGrow: 1, flexBasis: 260, maxWidth: 420 },

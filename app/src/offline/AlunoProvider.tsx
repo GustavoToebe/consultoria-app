@@ -9,6 +9,9 @@ import { ErroApi } from '../api/cliente';
 import {
   aguaDoAluno,
   enviarAgua,
+  enviarNotasDeExercicio,
+  notasDeExercicioDoAluno,
+  ultimasNotasDoAluno,
   enviarRegistros,
   enviarRegistrosMobilidade,
   historicoAluno,
@@ -20,10 +23,14 @@ import {
   enviarSessoesConcluidas,
   sessoesConcluidasDoAluno,
 } from '../api/rotas';
-import type { AguaRegistrada, Atualizacao, ConteudoMobilidadeApi, DemonstracaoDoAluno, PastaDoAluno, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, VersaoDetalhe } from '../api/tipos';
+import type { AguaRegistrada, Atualizacao, ConteudoMobilidadeApi, DemonstracaoDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, VersaoDetalhe } from '../api/tipos';
 import { fundirAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
-import { inicioDaJanelaDeConclusao, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
+import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
+import { seriesParaDesmarcar } from '../dominio/descartarTreino';
+import { validarMidia, type MidiaPendente, type TipoDeMidia } from '../dominio/midiaDoTreino';
+import { chaveDaNota, ultimaNotaDoExercicio as ultimaNotaDe, validarNota, vistoDaNota as vistoDaNotaDe, type UltimaNota } from '../dominio/notaDoExercicio';
+import { podeRegistrarEm } from '../dominio/semana';
 import { filaVisivel } from '../dominio/filaVisivel';
 import { hojeIso, somarDias } from '../dominio/formatos';
 import { conclusaoDe, fundirConclusoes, totalDeConcluidos, type ConclusaoDoTreino } from '../dominio/sessoesConcluidas';
@@ -36,7 +43,10 @@ import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
-import { chaveDoInicioDoTreino, type DadosAgua, type DadosMobilidade, type DadosRegistro, type PacoteSalvo, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
+import { apagarMidiaLocal, guardarMidiaLocal } from './arquivoDeMidia';
+import { EnviadorDeMidias } from './enviadorDeMidias';
+import { enviarMidiaDoAparelho } from './enviarMidia';
+import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, type DadosAgua, type DadosMobilidade, type DadosRegistro, type PacoteSalvo, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ESPERAS_MS, Sincronizador } from './sincronizacao';
 
@@ -48,15 +58,53 @@ export interface PlanoEscolhido {
 
 export type EstadoEnvio = 'ocioso' | 'enviando' | 'semConexao' | 'erro';
 
-/** O que a tela manda ao concluir um treino. `resultado` e `duracaoSegundos` passam por `validarConclusao`. */
+/** Foto ou vídeo escolhido para anexar ao treino (D6). `arquivo` só na web (o navegador não tem caminho em disco). */
+export interface NovaMidia {
+  tipo: TipoDeMidia;
+  uriLocal: string;
+  /** Bytes. */
+  tamanho: number;
+  /** Vídeo: segundos (até 30). */
+  duracaoSegundos?: number | null;
+  arquivo?: Blob | null;
+}
+
+/** O que a tela manda ao concluir um treino. `resultado`, `duracaoSegundos` e os campos novos passam por `validarConclusao`. */
 export interface DadosDaConclusao {
   planoVersaoId: string;
   sessaoUid: string;
   data: string;
   resultado: string | null;
   duracaoSegundos: number | null;
+  /** Até 1000 (D3). */
   comentario: string | null;
+  /** Nome do treino (≤ 120); em branco ou ausente = o da sessão. */
+  nome?: string | null;
+  /** 0 a 10; ausente ou nulo = não informou. */
+  esforco?: number | null;
+  /**
+   * Início editado (instante ISO). Ausente (`undefined`) = o início deste aparelho, se for aceito pelo servidor (hoje ou a
+   * véspera da `data`, não futuro); `null` = sem início.
+   */
+  inicioEm?: string | null;
+  /** Fotos e vídeo do Salvar treino: entram na fila de mídia ligados a esta conclusão. */
+  midias?: NovaMidia[];
 }
+
+/** Dados de uma nota de exercício (D5): `texto` em branco ou nulo apaga a nota. */
+export interface DadosDaNota {
+  planoVersaoId: string;
+  sessaoUid: string;
+  exercicioUid: string;
+  /** Exercício da biblioteca do dia (a alternativa, se trocado); nulo = exercício livre. */
+  exercicioId: string | null;
+  data: string;
+  texto: string | null;
+}
+
+export type ResultadoDaNota = { ok: true } | { ok: false; problema: string };
+export type ResultadoDaMidia = { ok: true; midia: MidiaPendente } | { ok: false; problema: string };
+export type ResultadoDoDescarte = { ok: true; series: number; notas: number } | { ok: false; motivo: string };
 
 /** Identifica o treino (versão do plano, sessão e dia) ao reabrir. */
 export interface ChaveDoTreino {
@@ -67,10 +115,13 @@ export interface ChaveDoTreino {
 
 /** Nada é lançado: `ok: false` traz os problemas por campo (ou `geral`) para a tela mostrar. */
 export type ResultadoDaConclusao =
-  | { ok: true; registro: RegistroSessaoConcluidaLocal }
+  /** `midiasNaoAdicionadas`: quantas fotos ou vídeos não entraram na fila (o arquivo não pôde ser copiado); a tela avisa. Ausente = todas entraram. */
+  | { ok: true; registro: RegistroSessaoConcluidaLocal; midiasNaoAdicionadas?: number }
   | { ok: false; problemas: ProblemasDaConclusao };
 
 const RETORNO_DESLIGADO = 'Não foi possível concluir o treino agora.';
+const NOTA_DESLIGADA = 'Não foi possível salvar a nota agora.';
+const MIDIA_DESLIGADA = 'Não foi possível adicionar o arquivo agora.';
 
 /**
  * Data da conclusão conferida nos dois "hoje": o do aparelho e o de Brasília (o do servidor). Uma data que um dos dois
@@ -164,6 +215,39 @@ interface ValorAluno {
    */
   concluirTreino: (dados: DadosDaConclusao) => Promise<ResultadoDaConclusao>;
   /**
+   * "Começar treino" (D1): grava o início deste treino no aparelho se ainda não houver (o primeiro vence; a primeira série
+   * marcada é o plano B) e devolve o instante que vale. Só com "Concluir treino" ligado; desligado ou com falha, `null`.
+   */
+  iniciarTreino: (treino: ChaveDoTreino) => Promise<string | null>;
+  /**
+   * "Descartar treino": desmarca as séries do dia dessa sessão (voltam ao servidor como não feitas, o "apagar" que funciona
+   * offline), apaga o início, o texto das notas e a mídia pendente. Treino concluído não descarta (`ok: false`: reabra antes).
+   */
+  descartarTreino: (treino: ChaveDoTreino) => Promise<ResultadoDoDescarte>;
+  /** O texto da nota do exercício naquele dia (versão do plano, exercício do plano e data); `null` se não há. */
+  notaDoExercicio: (planoVersaoId: string, exercicioUid: string, data: string) => string | null;
+  /** Quando o treinador viu essa nota (o aluno vê "Visto"); `null` se não viu, se a nota mudou no aparelho depois ou sem dado do servidor. */
+  vistoDaNota: (planoVersaoId: string, exercicioUid: string, data: string) => string | null;
+  /**
+   * A nota da última vez do exercício da biblioteca (o do dia: a alternativa, se trocado), do cache do servidor mais as notas do
+   * aparelho, funciona offline. `antesDe` (data, exclusivo) deixa de fora a nota do próprio dia; `null` se não há.
+   */
+  ultimaNotaDoExercicio: (exercicioId: string | null | undefined, antesDe?: string) => { data: string; texto: string } | null;
+  /** Grava a nota no aparelho na hora (validada por `validarNota`: ≤ 300; em branco apaga) e entra na fila de envio. */
+  salvarNotaDoExercicio: (dados: DadosDaNota) => Promise<ResultadoDaNota>;
+  /** As notas no aparelho (inclui as apagadas ainda não enviadas, `texto` nulo e o que ainda não foi enviado). Vazio com a chave desligada. */
+  notasNoAparelho: RegistroNotaLocal[];
+  /** Fila de mídia do treino, com o estado de cada item (`aguardando`, `enviando`, `enviada`, `falhou`). Vazio com a chave desligada. */
+  midias: MidiaPendente[];
+  /** Quantas mídias ainda vão ser enviadas (`aguardando` ou `enviando`): o que "Sair" apagaria. */
+  midiasNaFila: number;
+  /** Anexa uma foto ou vídeo a uma sessão concluída já gravada (`registro.id` do `concluirTreino`); envia só depois de o servidor aceitá-la. */
+  adicionarMidia: (sessaoConcluidaId: string, midia: NovaMidia) => Promise<ResultadoDaMidia>;
+  /** O item `falhou` volta a `aguardando`. `false` se não está em `falhou`. */
+  reenviarMidia: (id: string) => Promise<boolean>;
+  /** Tira o item da fila e apaga o arquivo do aparelho (o já enviado fica no servidor: apagar de lá é `apagarMidiaDaSessao`). */
+  removerMidia: (id: string) => Promise<void>;
+  /**
    * Reabre o treino: o MESMO registro com `concluida: false`, `resultado` e `duracaoSegundos` nulos, mantendo o
    * comentário. Só reabre o que está concluído (no aparelho ou no servidor); senão `ok: false` com `geral`.
    */
@@ -186,6 +270,8 @@ interface ValorAluno {
   conclusoesDoServidorLidas: boolean;
   /** Instante (ISO) da primeira série marcada como feita daquele treino, só deste aparelho; `null` se não há. */
   inicioDoTreino: (planoVersaoId: string, sessaoUid: string, data: string) => string | null;
+  /** Todos os inícios guardados no aparelho (`versao|sessao|data` → instante): a barra do treino em andamento os percorre. */
+  iniciosDoTreino: Readonly<Record<string, string>>;
   /** Conclusões gravadas no aparelho (inclui o que ainda não foi enviado). Vazio com "Concluir treino" desligado. */
   sessoesConcluidasNoAparelho: RegistroSessaoConcluidaLocal[];
   /** Conclusões recusadas pelo servidor, esperando "tentar de novo". Vazio com "Concluir treino" desligado. */
@@ -277,6 +363,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [totalDoServidor, setTotalDoServidor] = useState<number | null>(null);
   const [conclusoesLidas, setConclusoesLidas] = useState(false);
   const [inicios, setInicios] = useState<Record<string, string>>({});
+  const [notasLocais, setNotasLocais] = useState<RegistroNotaLocal[]>([]);
+  const [ultimasNotas, setUltimasNotas] = useState<UltimaNota[]>([]);
+  // shortcut: as notas do servidor (só para o "Visto") ficam em memória, das 2 últimas semanas; sem conexão some o "Visto". Guardar no aparelho se o aluno pedir o "Visto" offline.
+  const [notasDoServidor, setNotasDoServidor] = useState<NotasDoAlunoResponse['notas']>([]);
+  const [midiasLocais, setMidiasLocais] = useState<MidiaPendente[]>([]);
+  // A lista de mídia é relida a cada envio: só troca o estado quando algo mudou (evita redesenhar o app inteiro a cada ✓).
+  const trocarMidias = useCallback((nova: MidiaPendente[]) => setMidiasLocais((antes) => (JSON.stringify(antes) === JSON.stringify(nova) ? antes : nova)), []);
   // A chave lida por ref: ela pode virar `true` depois da abertura (o /eu chega com o perfil) sem refazer a abertura inteira.
   const retornoRef = useRef(false);
   // O Sincronizador lê a chave a cada ciclo (`ligada`); o 503 `RETORNO_INDISPONIVEL` em pleno envio a desliga na hora, sem
@@ -295,8 +388,21 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
           },
         },
         enviarAgua,
+        enviarNotasDeExercicio,
       ),
     [repositorio],
+  );
+  // A mídia tem fila e trava próprias: um vídeo grande nunca segura o envio das séries.
+  const enviador = useMemo(
+    () =>
+      new EnviadorDeMidias(repositorio, enviarMidiaDoAparelho, {
+        ligada: () => retornoRef.current,
+        aoDesligar: () => {
+          retornoRef.current = false;
+        },
+        aoMudar: () => void repositorio.listarMidias().then(trocarMidias, () => undefined),
+      }),
+    [repositorio, trocarMidias],
   );
   const [doServidor, setDoServidor] = useState<RegistroLocal[]>([]);
   const [semanaDoAparelho, setSemanaDoAparelho] = useState(false);
@@ -328,9 +434,17 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       repositorio.listarMobilidade().then(setMobilidadeLocal),
       repositorio.listarSessoesConcluidas().then(setConclusoesLocais),
       repositorio.listarAgua().then(setAguaLocal),
+      repositorio.listarNotas().then(setNotasLocais),
+      repositorio.listarMidias().then(setMidiasLocais),
     ]).then(() => undefined),
     [repositorio],
   );
+
+  // Fotos e vídeo do treino que já podem ir (a sessão concluída foi aceita). Nunca falha para fora.
+  const enviarMidias = useCallback(async () => {
+    await enviador.enviarPendentes().catch(() => 0);
+    await repositorio.listarMidias().then(trocarMidias, () => undefined);
+  }, [enviador, repositorio, trocarMidias]);
 
   // Mobilidade vigente: 404 = o aluno não tem (some do aparelho); sem conexão ou erro = segue com a última salva.
   const baixarMobilidade = useCallback(async () => {
@@ -397,6 +511,27 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     setConclusoesLidas(true);
   }, []);
 
+  // "Última vez" das notas: o cache do servidor, lido de novo a cada abertura e depois de enviar. Sem conexão, rota ainda inexistente
+  // (servidor antigo) ou chave desligada, segue com o último guardado no aparelho. O texto da nota nunca vai a log.
+  const baixarUltimasNotas = useCallback(async () => {
+    if (!retornoRef.current) return;
+    try {
+      const { ultimas } = await ultimasNotasDoAluno();
+      await repositorio.salvarUltimasNotas(ultimas);
+      setUltimasNotas(ultimas);
+    } catch {
+      // Fica como está.
+    }
+    // O "Visto" do treinador em cada nota (só as do próprio aluno; o servidor decide pela sessão).
+    try {
+      const hoje = hojeDoCiclo();
+      const { notas } = await notasDeExercicioDoAluno(somarDias(hoje, -13), hoje);
+      setNotasDoServidor(notas);
+    } catch {
+      // Fica como está.
+    }
+  }, [repositorio]);
+
   // Chave ligada (abertura ou retomada): as conclusões LOCAL anteriores à janela que o servidor aceita (hoje de Brasília
   // - 60) saem da fila sem envio. Ficaram presas com a chave desligada e virariam falha que "Tentar de novo" nunca resolve.
   // Desligada, nada sai: elas ficam como estão até a chave voltar.
@@ -440,6 +575,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const baixarPacote = useCallback(async () => {
     // As conclusões não dependem do pacote: começam juntas (o mapa do Início espera por elas) e nunca falham para fora.
     const conclusoes = baixarSessoesConcluidas();
+    const ultimas = baixarUltimasNotas();
     try {
       const novo = await painelAluno();
       await repositorio.salvarPacote(novo);
@@ -463,7 +599,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       await carregarSemanaDoServidor(hojeIso(), true);
     }
     await conclusoes;
-  }, [repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarSessoesConcluidas, carregarSemanaDoServidor, recarregarPerfil]);
+    await ultimas;
+  }, [repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarSessoesConcluidas, baixarUltimasNotas, carregarSemanaDoServidor, recarregarPerfil]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -479,16 +616,19 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setMensagemEnvio(null);
       // Depois de enviar, atualiza o plano (o treinador pode ter publicado versão nova).
       if (r.tipo === 'ok' && r.enviados > 0) void baixarPacote();
+      // A conclusão aceita libera a mídia dela; fila e trava próprias, sem esperar.
+      if (r.tipo === 'ok') void enviarMidias();
     } else if (r.tipo === 'semConexao') {
       setEnvio('semConexao');
-      const [series, mobilidade, conclusoes, agua] = await Promise.all([
+      const [series, mobilidade, conclusoes, agua, notas] = await Promise.all([
         repositorio.pendentes(1),
         repositorio.pendentesMobilidade(1),
-        // Chave desligada: a conclusão na fila não é pendência (não é enviada) e não pede nova tentativa.
+        // Chave desligada: a conclusão (e a nota) na fila não é pendência (não é enviada) e não pede nova tentativa.
         retornoRef.current ? repositorio.pendentesSessoesConcluidas(1) : Promise.resolve([]),
         repositorio.pendentesAgua(1),
+        retornoRef.current ? repositorio.pendentesNotas(1) : Promise.resolve([]),
       ]);
-      if (series.length || mobilidade.length || conclusoes.length || agua.length) {
+      if (series.length || mobilidade.length || conclusoes.length || agua.length || notas.length) {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
         espera.current = setTimeout(() => void sincronizar(), ms);
@@ -497,7 +637,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setEnvio('erro');
       setMensagemEnvio(r.mensagem);
     }
-  }, [sincronizador, repositorio, recarregarRegistros, baixarPacote]);
+  }, [sincronizador, repositorio, recarregarRegistros, baixarPacote, enviarMidias]);
 
   // Liga/desliga a chave. Na abertura quem baixa as conclusões é o `baixarPacote`; aqui só quando a chave vira `true`
   // depois (o /eu chegou com a sessão já aberta offline, ou voltou a ligar): baixa as conclusões do servidor e retoma o
@@ -538,6 +678,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         setAguaLocal(ag);
         setConclusoesLocais(cl);
         setInicios(ini);
+        void repositorio.listarNotas().then(setNotasLocais, () => undefined);
+        void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
+        void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);
         setPacote(p);
         setMobilidade(m);
         setDemonstracoes(dem);
@@ -587,9 +730,17 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   // Chave desligada: as conclusões seguem no aparelho e na fila, mas ficam fora da conta (selo, Conta, "Sair", excluir conta).
   const { pendentes, falhasDeConclusao, sessoesConcluidasNoAparelho } = useMemo(
-    () => filaVisivel(registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal),
-    [registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal],
+    () => filaVisivel(registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais),
+    [registros, mobilidadeLocal, conclusoesLocais, retornoHabilitado, aguaLocal, notasLocais],
   );
+
+  // Mídia esperando: tenta de novo a cada 60 s (as esperas de cada item decidem quem vai de fato).
+  const temMidiaNaFila = retornoHabilitado && midiasLocais.some((m) => m.estado === 'aguardando' || m.estado === 'enviando');
+  useEffect(() => {
+    if (!temMidiaNaFila) return;
+    const relogio = setInterval(() => void enviarMidias(), INTERVALO_COM_PENDENCIA_MS);
+    return () => clearInterval(relogio);
+  }, [temMidiaNaFila, enviarMidias]);
 
   useEffect(() => {
     if (!pendentes) return;
@@ -663,13 +814,52 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
   }, [sincronizar]);
 
+  // Copia o arquivo para a pasta privada do usuário e põe na fila de mídia (o envio espera a sessão concluída ser aceita).
+  const guardarEnfileirandoMidia = useCallback(
+    async (sessaoConcluidaId: string, midia: NovaMidia): Promise<MidiaPendente> => {
+      const uriLocal = await guardarMidiaLocal(usuarioId, midia.uriLocal, midia.tipo, midia.arquivo);
+      return repositorio.adicionarMidia({ sessaoConcluidaId, tipo: midia.tipo, uriLocal, tamanho: midia.tamanho, duracaoSegundos: midia.duracaoSegundos ?? null });
+    },
+    [repositorio, usuarioId],
+  );
+
   const concluirTreino = useCallback(
     async (dados: DadosDaConclusao): Promise<ResultadoDaConclusao> => {
       if (!retornoRef.current) return { ok: false, problemas: { geral: RETORNO_DESLIGADO } };
-      const validacao = validarConclusao({ data: dados.data, hoje: hojeIso(), resultado: dados.resultado, duracaoSegundos: dados.duracaoSegundos, comentario: dados.comentario });
+      const agora = new Date();
+      // Sem `inicioEm` explícito vale o início deste aparelho, desde que o servidor o aceite (hoje ou a véspera da data do treino):
+      // um treino lançado no dia seguinte não trava na conclusão por um início que o aluno nem digitou.
+      let inicioEm = dados.inicioEm;
+      if (inicioEm === undefined) {
+        const local = await repositorio.inicioDoTreino(chaveDoInicioDoTreino(dados.planoVersaoId, dados.sessaoUid, dados.data));
+        inicioEm = local && inicioDoTreinoValido(local, dados.data, agora) ? local : null;
+      }
+      const validacao = validarConclusao({
+        data: dados.data,
+        hoje: hojeIso(),
+        resultado: dados.resultado,
+        duracaoSegundos: dados.duracaoSegundos,
+        comentario: dados.comentario,
+        nome: dados.nome,
+        esforco: dados.esforco,
+        inicioEm,
+        agora,
+      });
       if (!validacao.valida) return { ok: false, problemas: validacao.problemas };
       const doData = problemaDeData(dados.data);
       if (doData) return { ok: false, problemas: doData };
+      // A mídia é conferida antes de gravar a conclusão: nada fica pela metade. Concluir de novo o mesmo treino conta o que já
+      // está na fila dele (o mesmo registro), para não passar de 4 fotos nem de um vídeo.
+      const novas = dados.midias ?? [];
+      const existente = (await repositorio.listarSessoesConcluidas()).find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(dados));
+      const jaNaFila = existente ? (await repositorio.listarMidias()).filter((m) => m.sessaoConcluidaId === existente.id) : [];
+      const jaNoTreino = { fotos: jaNaFila.filter((m) => m.tipo === 'FOTO').length, video: jaNaFila.some((m) => m.tipo === 'VIDEO') };
+      for (const m of novas) {
+        const problema = validarMidia(m, jaNoTreino);
+        if (problema) return { ok: false, problemas: { midia: problema } };
+        if (m.tipo === 'FOTO') jaNoTreino.fotos++;
+        else jaNoTreino.video = true;
+      }
       const registro = await repositorio.registrarSessaoConcluida({
         planoVersaoId: dados.planoVersaoId,
         sessaoUid: dados.sessaoUid,
@@ -678,12 +868,21 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         resultado: validacao.registro.resultado,
         duracaoSegundos: validacao.registro.duracaoSegundos,
         comentario: validacao.registro.comentario,
+        nome: validacao.registro.nome,
+        inicioEm: validacao.registro.inicioEm,
+        esforco: validacao.registro.esforco,
       });
+      let naoAdicionadas = 0;
+      for (const m of novas) {
+        // Um arquivo ilegível (copia falhou) não derruba a conclusão, mas a tela precisa saber que ele não entrou.
+        const entrou = await guardarEnfileirandoMidia(registro.id, m).then(() => true, () => false);
+        if (!entrou) naoAdicionadas++;
+      }
       await recarregarRegistros();
       agendarEnvio();
-      return { ok: true, registro };
+      return naoAdicionadas ? { ok: true, registro, midiasNaoAdicionadas: naoAdicionadas } : { ok: true, registro };
     },
-    [repositorio, recarregarRegistros, agendarEnvio],
+    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia],
   );
 
   const reabrirTreino = useCallback(
@@ -702,12 +901,101 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         resultado: null,
         duracaoSegundos: null,
         comentario: atual.comentario,
+        // Reabrir não apaga o que o aluno escreveu no Salvar: só a conclusão (resultado e duração) volta a ser nula.
+        nome: atual.nome ?? null,
+        inicioEm: atual.inicioEm ?? null,
+        esforco: atual.esforco ?? null,
       });
       await recarregarRegistros();
       agendarEnvio();
       return { ok: true, registro };
     },
     [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor],
+  );
+
+  const iniciarTreino = useCallback(
+    async (treino: ChaveDoTreino): Promise<string | null> => {
+      if (!retornoRef.current) return null;
+      const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
+      try {
+        const instante = await repositorio.marcarInicioDoTreino(chave, new Date().toISOString());
+        setInicios((antes) => (antes[chave] === instante ? antes : { ...antes, [chave]: instante }));
+        return instante;
+      } catch {
+        return null;
+      }
+    },
+    [repositorio],
+  );
+
+  const descartarTreino = useCallback(
+    async (treino: ChaveDoTreino): Promise<ResultadoDoDescarte> => {
+      if (!retornoRef.current) return { ok: false, motivo: RETORNO_DESLIGADO };
+      const locais = await repositorio.listarSessoesConcluidas();
+      if (conclusaoDe(fundirConclusoes(locais, conclusoesDoServidor), treino.planoVersaoId, treino.sessaoUid, treino.data)?.concluida) {
+        return { ok: false, motivo: 'Este treino já foi concluído. Reabra antes de descartar.' };
+      }
+      // As séries do servidor que este aparelho não tem também saem (`fundirComServidor`): o "apagar" é um registro novo, `concluida: false`.
+      const series = seriesParaDesmarcar(fundirComServidor(await repositorio.listar(), doServidor), treino);
+      for (const s of series) await repositorio.registrar(s);
+      const notas = await repositorio.apagarNotasDoTreino(treino);
+      const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
+      await repositorio.apagarInicioDoTreino(chave);
+      setInicios((antes) => Object.fromEntries(Object.entries(antes).filter(([k]) => k !== chave)));
+      const conclusao = locais.find((c) => chaveDaSessaoConcluida(c) === chaveDaSessaoConcluida(treino));
+      if (conclusao) for (const m of await repositorio.removerMidiasDaSessao(conclusao.id)) apagarMidiaLocal(m.uriLocal);
+      await recarregarRegistros();
+      agendarEnvio();
+      return { ok: true, series: series.length, notas };
+    },
+    [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor],
+  );
+
+  const salvarNotaDoExercicio = useCallback(
+    async (dados: DadosDaNota): Promise<ResultadoDaNota> => {
+      if (!retornoRef.current) return { ok: false, problema: NOTA_DESLIGADA };
+      const validacao = validarNota(dados.texto);
+      if (!validacao.valida) return { ok: false, problema: validacao.problema };
+      if (!podeRegistrarEm(dados.data, hojeIso())) return { ok: false, problema: 'Esta data está fora do período aceito.' };
+      await repositorio.registrarNota({ ...dados, texto: validacao.texto });
+      await recarregarRegistros();
+      agendarEnvio();
+      return { ok: true };
+    },
+    [repositorio, recarregarRegistros, agendarEnvio],
+  );
+
+  const adicionarMidia = useCallback(
+    async (sessaoConcluidaId: string, midia: NovaMidia): Promise<ResultadoDaMidia> => {
+      if (!retornoRef.current) return { ok: false, problema: MIDIA_DESLIGADA };
+      const doTreino = (await repositorio.listarMidias()).filter((m) => m.sessaoConcluidaId === sessaoConcluidaId);
+      const problema = validarMidia(midia, { fotos: doTreino.filter((m) => m.tipo === 'FOTO').length, video: doTreino.some((m) => m.tipo === 'VIDEO') });
+      if (problema) return { ok: false, problema };
+      const item = await guardarEnfileirandoMidia(sessaoConcluidaId, midia);
+      await recarregarRegistros();
+      void enviarMidias();
+      return { ok: true, midia: item };
+    },
+    [repositorio, guardarEnfileirandoMidia, recarregarRegistros, enviarMidias],
+  );
+
+  const reenviarMidia = useCallback(
+    async (id: string): Promise<boolean> => {
+      const voltou = await repositorio.reenviarMidia(id);
+      await recarregarRegistros();
+      if (voltou) void enviarMidias();
+      return voltou;
+    },
+    [repositorio, recarregarRegistros, enviarMidias],
+  );
+
+  const removerMidia = useCallback(
+    async (id: string): Promise<void> => {
+      const saiu = await repositorio.removerMidia(id);
+      if (saiu) apagarMidiaLocal(saiu.uriLocal);
+      await recarregarRegistros();
+    },
+    [repositorio, recarregarRegistros],
   );
 
   const salvarCargaDeTrabalho = useCallback(
@@ -755,12 +1043,29 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       marcarAgua,
       concluirTreino,
       reabrirTreino,
+      iniciarTreino,
+      descartarTreino,
+      notaDoExercicio: (v, e, d) => (retornoHabilitado ? notasLocais.find((n) => chaveDaNota(n) === chaveDaNota({ planoVersaoId: v, exercicioUid: e, data: d }))?.texto ?? null : null),
+      vistoDaNota: (v, e, d) => {
+        if (!retornoHabilitado) return null;
+        const chave = chaveDaNota({ planoVersaoId: v, exercicioUid: e, data: d });
+        return vistoDaNotaDe(notasLocais.find((n) => chaveDaNota(n) === chave)?.texto, notasDoServidor.find((n) => chaveDaNota(n) === chave));
+      },
+      ultimaNotaDoExercicio: (exercicioId, antesDe) => (retornoHabilitado ? ultimaNotaDe(exercicioId, ultimasNotas, notasLocais, antesDe) : null),
+      salvarNotaDoExercicio,
+      notasNoAparelho: retornoHabilitado ? notasLocais : [],
+      midias: retornoHabilitado ? midiasLocais : [],
+      midiasNaFila: retornoHabilitado ? midiasLocais.filter((m) => m.estado === 'aguardando' || m.estado === 'enviando').length : 0,
+      adicionarMidia,
+      reenviarMidia,
+      removerMidia,
       sessaoConcluidaDe: (v, s, d) => conclusaoDe(conclusoesFundidas, v, s, d),
       totalConcluidos: retornoHabilitado ? totalDeConcluidos(totalDoServidor, conclusoesDoServidor, conclusoesLocais) : null,
       conclusoes: conclusoesFundidas,
       conclusoesDoServidor,
       conclusoesDoServidorLidas: conclusoesLidas,
       inicioDoTreino: (v, s, d) => inicios[chaveDoInicioDoTreino(v, s, d)] ?? null,
+      iniciosDoTreino: inicios,
       sessoesConcluidasNoAparelho,
       falhasDeConclusao,
       pendentes,
@@ -774,7 +1079,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

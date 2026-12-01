@@ -46,8 +46,8 @@ const NAVEGADORES = [
 const navegador = NAVEGADORES.find((c) => existsSync(c));
 if (!navegador && !soHtml) throw new Error('Edge ou Chrome não encontrado. Defina NAVEGADOR_PDF com o caminho do executável.');
 
-// O ciclo está desligado em produção: o PDF não cita a frase dele (a tela de Ajuda faz o mesmo com cicloHabilitado).
-const semCiclo = (t) => textoDoItem(String(t), false);
+// O ciclo nasce ligado (regra de 28/11): o PDF traz a frase dele, como a tela de Ajuda com cicloHabilitado.
+const semCiclo = (t) => textoDoItem(String(t), true);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const trechos = (lista) => lista.map((t) => (t.negrito ? `<b>${esc(t.texto)}</b>` : esc(t.texto))).join('');
 /** Texto de um tópico em HTML, bloco a bloco como na tela (texto antigo, sem marcação, sai em parágrafos por frase). */
@@ -60,8 +60,8 @@ const blocos = (texto) => blocosDoTexto(semCiclo(texto)).map((b) => {
 
 function html(guia) {
   const passos = (lista) => lista.map((p, i) => `<li><b>${esc(p.titulo)}</b><br>${esc(semCiclo(p.texto))}</li>`).join('');
-  // O retorno imediato e a vitrine também estão desligados em produção: as seções deles ficam só na tela, com a chave ligada.
-  const secoes = secoesDoGuia(guia, false, false)
+  // Regra de 28/11 (tudo liberado): ciclo, retorno, vitrine, loja e contratos nascem ligados, então o guia traz as seções deles.
+  const secoes = secoesDoGuia(guia, true, true, true, true)
     .map((s) => `<h2>${esc(s.titulo)}</h2>${s.itens.map((i) => `<h3>${esc(i.titulo)}</h3>${blocos(i.texto)}`).join('')}`)
     .join('');
   const perguntas = guia.perguntas.map((p) => `<h3>${esc(p.pergunta)}</h3>${blocos(p.resposta)}`).join('');

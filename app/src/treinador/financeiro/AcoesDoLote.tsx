@@ -1,4 +1,4 @@
-import { Ban, Copy, Download, Ellipsis, Handshake, Link2, RotateCw } from 'lucide-react-native';
+import { Ban, Copy, Download, Ellipsis, Handshake, Link2, MessageCircle, RotateCw } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -38,12 +38,14 @@ const quantas = (n: number) => (n === 1 ? '1 cobrança' : `${n} cobranças`);
  * o resultado (`aoResultado` + `FolhaDoResultadoDaAcao`): esta barra some quando a seleção esvazia. "Renegociar" (D14) só
  * entrega a seleção a quem chamou (`aoRenegociar`), que abre a `FolhaRenegociar` fora desta barra pelo mesmo motivo.
  */
-export function AcoesDoLote({ lote, comLink, aoCancelar, aoRenegociar, aoResultado, estilo }: {
+export function AcoesDoLote({ lote, comLink, aoCancelar, aoRenegociar, aoWhatsApp, aoResultado, estilo }: {
   lote: readonly CobrancaResponse[];
   comLink: boolean;
   aoCancelar: (cancelados: string[]) => void;
   /** Abre a renegociação com a seleção de agora (as que não podem entrar são explicadas na primeira etapa). */
   aoRenegociar?: (selecao: CobrancaResponse[]) => void;
+  /** Abre a fila de lembretes pelo WhatsApp (30/11) com a seleção de agora; quem chama ordena como a lista. */
+  aoWhatsApp?: (selecao: CobrancaResponse[]) => void;
   aoResultado: (resultado: ResultadoDaAcao) => void;
   /** O estilo dos botões da barra (no celular, crescer para a fileira ocupar a largura). */
   estilo?: StyleProp<ViewStyle>;
@@ -116,6 +118,10 @@ export function AcoesDoLote({ lote, comLink, aoCancelar, aoRenegociar, aoResulta
       {menu ? (
         <FolhaDeAcoes titulo={`Ações com ${quantas(n)}`} aoFechar={() => setMenu(false)} acoes={[
           comLink && { rotulo: 'Gerar links de pagamento', detalhe: 'Um link da InfinitePay para cada uma, para você mandar ao aluno.', Icone: Link2, aoTocar: gerarLinks },
+          !!aoWhatsApp && {
+            rotulo: 'Enviar lembrete pelo WhatsApp', detalhe: 'Abre um por vez, na ordem da lista, com o lembrete pronto.', Icone: MessageCircle,
+            aoTocar: () => aoWhatsApp([...lote]),
+          },
           { rotulo: 'Exportar selecionadas', detalhe: 'Baixa um CSV só com estas cobranças.', Icone: Download, aoTocar: exportar },
           !!aoRenegociar && {
             rotulo: 'Renegociar', detalhe: semRenegociar ?? 'Junta as cobranças de um aluno num acordo, em parcelas.', Icone: Handshake,

@@ -30,6 +30,7 @@ import { CartaoPeso } from '../../../treinador/CartaoPeso';
 import { CartaoAvaliacaoFisica } from '../../../treinador/CartaoAvaliacaoFisica';
 import { CartaoFotos } from '../../../fotos/CartaoFotos';
 import { CartaoProgresso } from '../../../treinador/CartaoProgresso';
+import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
 import { BlocosDaFicha, type ColunaDaFicha } from '../../../treinador/BlocosDaFicha';
@@ -179,7 +180,12 @@ export default function FichaAluno() {
       case 'trocasDeExercicio':
         return <CartaoTrocasDeExercicio alunoId={a.id} rolarAte={secao === 'trocas'} aoRolar={() => router.setParams({ secao: undefined })} />;
       case 'evolucaoDasRespostas': return <CartaoEvolucaoRespostas alunoId={a.id} />;
-      case 'progresso': return <CartaoProgresso alunoId={a.id} />;
+      // Esforço e duração por treino (30/11) moram no bloco do progresso, sem bloco novo na regra das abas: vêm das sessões
+      // concluídas, que só existem com a chave do retorno.
+      case 'progresso':
+        return retornoHabilitado ? (
+          <View style={estilos.blocoDoProgresso}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} /></View>
+        ) : <CartaoProgresso alunoId={a.id} />;
       // A meta na chave: salvar outra meta na ficha busca o peso de novo, e as cores vêm da meta de cada item.
       case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} />;
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
@@ -376,4 +382,5 @@ const estilos = StyleSheet.create({
   // Duas pilhas 1:1 alinhadas pelo topo, cada uma com a própria altura (o mesmo arranjo das colunas dos Dados).
   pilhas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   pilha: { flex: 1, minWidth: 0, gap: espaco(3) },
+  blocoDoProgresso: { gap: espaco(3) },
 });

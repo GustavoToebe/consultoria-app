@@ -7,6 +7,7 @@ import { NOME_DA_AGENDA_PADRAO, ROTULOS_DAS_CORES_DA_AGENDA } from '../../domini
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { MensagemDeErro } from '../../ui/Campo';
+import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { Folha } from '../../ui/Folha';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -18,8 +19,10 @@ import { MarcadorDaAgenda } from './itemDaAgenda';
  * Peça local porque a lista compartilhada não tem marca por opção. A cor nunca fala sozinha: o nome dela vai no nome
  * acessível ("Pessoal, azul"). Sem agenda nenhuma, mostra a "Pessoal" que nasce ao salvar, só leitura.
  */
-export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro }: {
+export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro, travada }: {
   agendas: readonly AgendaPessoal[]; valor: string; aoMudar: (id: string) => void; erro?: string;
+  /** Motivo de não poder trocar agora (escopo da série; o motivo fica escrito abaixo, por quem chama). */
+  travada?: string | null;
 }) {
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
@@ -36,8 +39,10 @@ export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro }: {
   return (
     <View style={estilos.grupo}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Agenda: ${escolhida ? nomeComCor(escolhida) : 'nenhuma'}. Escolher.`}
-        accessibilityState={{ expanded: aberta }} aria-invalid={!!erro} onPress={() => setAberta(true)}
-        style={(e) => [estilos.botao, { borderColor: erro ? cores.perigo : cores.bordaCampo, backgroundColor: sobre(e) ? cores.sobre : cores.campo }]}>
+        accessibilityState={{ expanded: aberta, disabled: !!travada }} aria-invalid={!!erro} disabled={!!travada} onPress={() => setAberta(true)}
+        style={(e) => [estilos.botao, travada
+          ? { borderColor: coresDoDesabilitado(cores).borda, backgroundColor: coresDoDesabilitado(cores).fundo }
+          : { borderColor: erro ? cores.perigo : cores.bordaCampo, backgroundColor: sobre(e) ? cores.sobre : cores.campo }]}>
         <Texto variante="suave" style={estilos.valor}>Agenda: </Texto>
         {escolhida ? <MarcadorDaAgenda cor={escolhida.cor} /> : null}
         <Texto style={[estilos.valor, estilos.encolhe]} numberOfLines={1}>{escolhida?.nome ?? 'Escolher'}</Texto>

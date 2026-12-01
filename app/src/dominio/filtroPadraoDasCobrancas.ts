@@ -1,11 +1,13 @@
+import { comOAtalho } from './atalhosDeCobrancas';
 import {
-  CHAVES_DE_COBRANCAS, cobrancasParaEndereco, lerCobrancasDoEndereco, SEM_FILTROS_DE_COBRANCAS, SITUACOES_ATIVAS,
+  CHAVES_DE_COBRANCAS, cobrancasParaEndereco, lerCobrancasDoEndereco, SEM_FILTROS_DE_COBRANCAS,
   type FiltrosDeCobrancas, type ParametrosDeCobrancas,
 } from './filtrosDoFinanceiro';
 import { rotuloDoMesNumerico } from './mesDaCompetencia';
 
 /**
- * Filtro padrão das cobranças (Gustavo, 19/11): a aba abre em Situação = Ativas e Mês de vencimento = mês atual de Brasília.
+ * Filtro padrão das cobranças (Gustavo, 19/11; o atalho "A receber" no lugar de "Ativas" em 30/11): a aba abre no atalho
+ * A receber (A vencer + Vencidas) e no Mês de vencimento = mês atual de Brasília.
  * Só no app, sem mudar a API: o mês vai como vencimento do dia 1 ao último dia do mês (`vencimentoDaApi`), então
  * a avulsa e a parcela de acordo (sem competência) entram pelo mês em que vencem e a avulsa recém-criada para este mês
  * não some. O padrão só vale com o endereço sem nenhuma chave das cobranças: quem chega com filtro próprio (Vencidas e
@@ -14,9 +16,9 @@ import { rotuloDoMesNumerico } from './mesDaCompetencia';
  */
 export const MARCA_SEM_FILTRO = { filtro: 'nenhum' } as const;
 
-/** Situação: Ativas; Mês de vencimento: o mês de `hoje` (`AAAA-MM-DD` de Brasília, `hojeEmBrasilia`). */
+/** Atalho A receber; Mês de vencimento: o mês de `hoje` (`AAAA-MM-DD` de Brasília, `hojeEmBrasilia`). */
 export function filtroPadraoDasCobrancas(hoje: string): FiltrosDeCobrancas {
-  return { ...SEM_FILTROS_DE_COBRANCAS, situacoes: [...SITUACOES_ATIVAS], mesVencimento: hoje.slice(0, 7) };
+  return { ...comOAtalho(SEM_FILTROS_DE_COBRANCAS, 'A_RECEBER'), mesVencimento: hoje.slice(0, 7) };
 }
 
 /** O endereço traz alguma chave das cobranças (presença, não validade: `?situacao=QUALQUER` também conta). */

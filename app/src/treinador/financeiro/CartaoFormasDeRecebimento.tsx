@@ -14,7 +14,7 @@ import {
 import { faltaNaInfinitePay, faltaNoPix, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { seloDaHomologacao } from '../../dominio/overtrainingPay';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -415,7 +415,7 @@ function Formulario({
                   opcoes={TIPOS_DE_CHAVE_PIX.map((o) => ({ valor: o.valor, rotulo: o.rotulo }))}
                   aoMudar={(t) => { mudar({ tipoChave: t, chave: '' }, 'tipoChave'); setErros((e) => ({ ...e, chave: undefined })); }} />
                 {campoDaChave ? (
-                  <View style={estilos.chave}>
+                  <View style={[estilos.chave, estilos.grupoDaChave]}>
                     {estado.chaveConfigurada ? campoDaChavePix : <CampoEmDestaque>{campoDaChavePix}</CampoEmDestaque>}
                     {estado.chaveConfigurada && estado.tipoChave === estado.tipoChaveGravado ? (
                       <LinhaDeAcoes>
@@ -426,7 +426,7 @@ function Formulario({
                     ) : null}
                   </View>
                 ) : (
-                  <View style={estilos.chave}>
+                  <View style={[estilos.chave, estilos.grupoDaChave]}>
                     <CampoLeitura rotulo="Chave Pix" valor={estado.chaveMascarada ?? 'Chave gravada'} />
                     <LinhaDeAcoes>
                       <Botao ref={refTrocar} rotulo="Trocar a chave" tipo="secundario" aoTocar={() => { setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
@@ -467,8 +467,11 @@ function Formulario({
 }
 
 const estilos = StyleSheet.create({
-  secao: { gap: espaco(1.5) },
-  chave: { gap: espaco(0.5) },
+  // Teto de formulário (30/11): numa coluna só (1366), os campos do Pix não esticam até ~1040 px.
+  secao: { gap: espaco(1.5), width: '100%', maxWidth: LARGURA_FORMULARIO },
+  // Valor e botão da chave são um grupo (8); até o grupo seguinte, o `secao` (12) mais a margem: o dobro (30/11, estava colado).
+  chave: { gap: espaco(1) },
+  grupoDaChave: { marginBottom: espaco(0.5) },
   // O fantasma não tem contorno: sem o recuo do preenchimento, o texto dele começa na mesma borda dos rótulos dos campos.
   fantasmaNaColuna: { marginLeft: -espaco(2) },
 });

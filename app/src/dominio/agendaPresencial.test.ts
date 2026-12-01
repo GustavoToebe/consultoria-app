@@ -1,11 +1,11 @@
-import type { Compromisso, DiaDaSemana, Participante, Repeticao } from '../api/agendaTipos';
+import type { Compromisso, Participante, Repeticao } from '../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import {
   acaoDeCancelamento, acoesDeSituacao, adicionarParticipante, AJUDA_DIAS_UTEIS, ALUNOS_MAXIMO, datasEmConflito, erroDosParticipantes, escopoPermitido,
   escoposPermitidos, nomesDosParticipantes, OCORRENCIAS_MAXIMO, previsaoDaSerie, removerParticipante, repeticaoDoFormulario,
   resumoDosParticipantes, seloDoCompromisso, SEM_REPETICAO, situacaoDoCompromisso, textoDaOcorrencia, textoDaPrevisao,
   textoDeAlunosOcupados, textoDoConflitoPorData, vagasNoCompromisso, conflitoNaLista, dataEmBrasilia, deslocarReferencia, diasDaAgenda, diasDoCompromisso, formularioDoCompromisso,
-  formularioNovo, hojeEmBrasilia, horaEmBrasilia, horaValida, instanteDeBrasilia, intervaloDoPedido, lerDataDeReferencia, lerSituacoes, linhaDoCompletoDoCompromisso, OPCOES_SITUACAO, parametroDasSituacoes,
+  formularioNovo, hojeEmBrasilia, horaEmBrasilia, horaValida, instanteDeBrasilia, intervaloDoPedido, lerDataDeReferencia, lerSituacoes, OPCOES_SITUACAO, parametroDasSituacoes,
   duracaoEntre, erroDoFim, fimDaHora, horaDigitada, horaDosMinutos, opcaoDigitadaDoFim, opcaoDigitadaDoInicio, inicioMudou, LIMITES_COMPROMISSO, minutosDaHora, opcoesDaRepeticao, opcoesDoFim,
   opcoesDoInicio, PERSONALIZAR_REPETICAO, rotuloDaRepeticaoAtual, terminaNoDiaSeguinte,
   lerVisao, mascaraHora, metadadosDoCompromisso, pedidoDoFormulario, periodoDaVisao, resumoDoDia, seloDaSituacao, sobrepoe,
@@ -206,13 +206,30 @@ describe('formulário', () => {
   });
 
   it('monta o pedido com data ISO; sem permissão a observação nem vai', () => {
-    const f = { ...formularioNovo('r1', '2026-11-10'), alunoIds: ['a1'], hora: '23:30', local: ' Sala 2 ', observacao: 'Nota fictícia' };
+    const f = { ...formularioNovo('r1', '2026-11-10'), alunoIds: ['a1'], hora: '22:30', local: ' Sala 2 ', observacao: 'Nota fictícia' };
     expect(f.data).toBe('10/11/2026');
     const { erros, pedido } = pedidoDoFormulario(f, true);
     expect(erros).toEqual({});
-    expect(pedido).toEqual({ alunoIds: ['a1'], responsavelId: 'r1', data: '2026-11-10', hora: '23:30', duracaoMinutos: 60, local: 'Sala 2', observacao: 'Nota fictícia', lembretesMinutos: [30] });
+    expect(pedido).toEqual({ alunoIds: ['a1'], responsavelId: 'r1', data: '2026-11-10', hora: '22:30', duracaoMinutos: 60, local: 'Sala 2', observacao: 'Nota fictícia', lembretesMinutos: [30] });
     expect(pedidoDoFormulario(f, false, 4).pedido).toMatchObject({ observacao: null, versao: 4, lembretesMinutos: [30] });
-    expect(intervaloDoPedido(pedido!)).toEqual({ inicio: '2026-11-11T02:30:00.000Z', fim: '2026-11-11T03:30:00.000Z' });
+    expect(intervaloDoPedido(pedido!)).toEqual({ inicio: '2026-11-11T01:30:00.000Z', fim: '2026-11-11T02:30:00.000Z' });
+  });
+
+  it('o compromisso não passa da meia-noite; terminar às 00:00 em ponto vale (Gustavo, 30/11)', () => {
+    const f = { ...formularioNovo('r1', '2026-11-10'), alunoIds: ['a1'], hora: '23:30' };
+    expect(pedidoDoFormulario(f, false).erros).toEqual({ duracao: 'O compromisso precisa terminar no mesmo dia' });
+    expect(pedidoDoFormulario({ ...f, hora: '23:00' }, false).erros).toEqual({});
+  });
+
+  it('o gravado que já passa da meia-noite também não salva até o horário caber no dia (a API também recusa)', () => {
+    // 23:30 de Brasília, 1 h: termina 00:30 do dia seguinte.
+    const f = formularioDoCompromisso(compromisso({ id: 'c', inicio: '2026-11-05T02:30:00Z', fim: '2026-11-05T03:30:00Z' }));
+    expect(f).toMatchObject({ data: '04/11/2026', hora: '23:30', duracao: '60' });
+    const soOLocal = pedidoDoFormulario({ ...f, local: 'Sala 3' }, false, 2);
+    expect(soOLocal.erros).toEqual({ duracao: 'O compromisso precisa terminar no mesmo dia' });
+    expect(soOLocal.pedido).toBeNull();
+    expect(pedidoDoFormulario({ ...f, duracao: '30' }, false, 2).pedido).toMatchObject({ hora: '23:30', duracaoMinutos: 30, versao: 2 });
+    expect(pedidoDoFormulario({ ...f, hora: '22:00' }, false, 2).erros).toEqual({});
   });
 
   it('as notificações vão sempre, na ordem da tela; vazia = sem lembrete; com erro não há pedido', () => {
@@ -254,44 +271,6 @@ describe('formularioNovo', () => {
   it('abre no dia pedido com a duração padrão; a hora vem do horário clicado ou fica para escolher', () => {
     expect(formularioNovo('r1', '2026-10-21')).toMatchObject({ data: '21/10/2026', hora: '', duracao: '60', responsavelId: 'r1', alunoIds: [] });
     expect(formularioNovo('r1', '2026-10-21', '14:00')).toMatchObject({ data: '21/10/2026', hora: '14:00', duracao: '60' });
-  });
-});
-
-describe('linha do completo no painel rápido', () => {
-  const novo = formularioNovo('r1', '2026-11-02');
-
-  it('nenhum campo do completo preenchido não tem linha, e o semanal da lista também não', () => {
-    expect(linhaDoCompletoDoCompromisso(novo)).toBeNull();
-    expect(linhaDoCompletoDoCompromisso({
-      ...novo, repeticao: trocarTipoDaRepeticao(novo.repeticao, 'SEMANAL', novo.data),
-    })).toBeNull();
-    expect(linhaDoCompletoDoCompromisso({ ...novo, alunoIds: ['a1'], observacao: '   ' })).toBeNull();
-  });
-
-  it('repetição personalizada cita só repetição', () => {
-    const semanal = trocarTipoDaRepeticao(novo.repeticao, 'SEMANAL', novo.data);
-    expect(linhaDoCompletoDoCompromisso({
-      ...novo, repeticao: { ...semanal, dias: ['MONDAY', 'WEDNESDAY'] },
-    })).toBe('Também preenchido em Mais opções: repetição.');
-  });
-
-  it('dois campos saem na ordem do formulário', () => {
-    const semanal = trocarTipoDaRepeticao(novo.repeticao, 'SEMANAL', novo.data);
-    const dias: DiaDaSemana[] = ['MONDAY', 'WEDNESDAY'];
-    const personalizada = { ...semanal, dias };
-    expect(linhaDoCompletoDoCompromisso({
-      ...novo, observacao: 'Levar a ficha', repeticao: personalizada,
-    })).toBe('Também preenchido em Mais opções: repetição, observação.');
-    expect(linhaDoCompletoDoCompromisso({
-      ...novo, alunoIds: ['a1', 'a2'], observacao: 'Levar a ficha', repeticao: personalizada,
-    })).toBe('Também preenchido em Mais opções: repetição, alunos, observação.');
-  });
-
-  it('notificações diferentes da padrão (uma de 30 minutos) entram por último', () => {
-    expect(linhaDoCompletoDoCompromisso({ ...novo, lembretes: [{ id: 'n1', valor: '30', unidade: 'MINUTOS' }] })).toBeNull();
-    expect(linhaDoCompletoDoCompromisso({ ...novo, lembretes: [] })).toBe('Também preenchido em Mais opções: notificações.');
-    expect(linhaDoCompletoDoCompromisso({ ...novo, observacao: 'x', lembretes: [{ id: 'n1', valor: '1', unidade: 'HORAS' }] }))
-      .toBe('Também preenchido em Mais opções: observação, notificações.');
   });
 });
 

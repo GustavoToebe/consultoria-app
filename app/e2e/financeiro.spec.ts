@@ -1375,7 +1375,7 @@ test('cobrança paga pelo provedor ganha o selo "Online", sem botão de link; a 
     pagamentoOnline: true,
   });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
-  await page.goto('/treinador/financeiro?aba=cobrancas');
+  await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
 
   await expect(page.getByText('Online', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
@@ -1389,7 +1389,7 @@ test('cobrança paga pelo provedor ganha o selo "Online", sem botão de link; a 
   await fixarHoje(manual);
   const estadoManual = estadoFinanceiro({ cobrancas: [{ ...paga, forma: 'PIX_DIRETO', provedor: 'MANUAL' }], recebimento: { ...RECEBIMENTO_CONFIGURADO } });
   const doManual = await simularApi(manual, { ...(await sessaoComFinanceiro(manual)), ...rotasDoFinanceiro(estadoManual) });
-  await manual.goto('/treinador/financeiro?aba=cobrancas');
+  await manual.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await expect(manual.getByRole('button', { name: /^Abrir cobrança de/ })).toBeVisible();
   await expect(manual.getByText('Online', { exact: true })).toHaveCount(0);
   expect(doManual.errosDaPagina).toEqual([]);
@@ -1461,7 +1461,7 @@ test('cobrança paga sem permissão de alterar: nenhuma ação de contestação 
   const paga = { ...COBRANCA_ATRASADA, situacao: 'PAGA' as const, vencida: false, diasDeAtraso: null, pagoEm: '2026-10-18', versao: 1 };
   const estado = estadoFinanceiro({ cobrancas: [{ ...paga, forma: 'PIX_DIRETO', provedor: 'MANUAL' }] });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER'])), ...rotasDoFinanceiro(estado) });
-  await page.goto('/treinador/financeiro?aba=cobrancas');
+  await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
   const folha = page.getByRole('dialog');
   await expect(folha.getByText('Paga', { exact: true })).toBeVisible();

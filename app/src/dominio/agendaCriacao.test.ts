@@ -1,5 +1,5 @@
 // agenda: criar unificado (23/11)
-import { dicaDaGradeVazia, horarioSugerido, textoDaDuracaoDoHorario, textoDasPerdas, trocarTipoDaCriacao } from './agendaCriacao';
+import { dicaDaGradeVazia, errosDaApiNoFormulario, horarioSugerido, textoDaDuracaoDoHorario, textoDasPerdas, trocarTipoDaCriacao } from './agendaCriacao';
 import { formularioDeEventoNovo } from './agendaEvento';
 import { erroDoFim, fimDaHora, formularioNovo, inicioMudou, LIMITES_COMPROMISSO, opcaoDigitadaDoFim } from './agendaPresencial';
 
@@ -103,5 +103,23 @@ describe('dicaDaGradeVazia', () => {
     expect(dicaDaGradeVazia('semana', false)).toBe('Nenhum compromisso nesta semana.');
     expect(dicaDaGradeVazia('dia', true)).toBe('Nenhum compromisso neste dia. Clique num horário para criar.');
     expect(dicaDaGradeVazia('dia', false)).toBe('Nenhum compromisso neste dia.');
+  });
+});
+
+describe('errosDaApiNoFormulario (editor unificado, 30/11)', () => {
+  const mapa = { titulo: 'titulo', duracaoMinutos: 'duracao' } as const;
+  it('leva o 422 ao campo do formulário e separa o que a tela não mostra', () => {
+    expect(errosDaApiNoFormulario({ duracaoMinutos: 'De 5 a 1440.', 'lembretesMinutos[0]': 'x' }, mapa)).toEqual({ porCampo: { duracao: 'De 5 a 1440.' }, sobra: false });
+    expect(errosDaApiNoFormulario({ titulo: 'Obrigatório.', versao: 'y' }, mapa)).toEqual({ porCampo: { titulo: 'Obrigatório.' }, sobra: true });
+    expect(errosDaApiNoFormulario({ toString: 'z' }, mapa)).toEqual({ porCampo: {}, sobra: true });
+  });
+});
+
+describe('a troca de tipo leva as notificações', () => {
+  it('compromisso → evento e de volta', () => {
+    const c = { ...formularioNovo('r1', HOJE, '09:00'), lembretes: [{ id: 'n1', valor: '2', unidade: 'HORAS' as const }] };
+    const r = trocarTipoDaCriacao('evento', c, formularioDeEventoNovo('', HOJE), true);
+    expect(r.evento.lembretes).toEqual(c.lembretes);
+    expect(trocarTipoDaCriacao('compromisso', c, { ...r.evento, lembretes: [] }, true).compromisso.lembretes).toEqual([]);
   });
 });

@@ -3,7 +3,6 @@ import { CalendarDays } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { Compromisso } from '../../api/agendaTipos';
 import {
   alternarAgendaOculta, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, modoDaVisao, periodoDoCalendario,
   type RetanguloNaJanela, type VisaoDoCalendario, visaoDoAtalho,
@@ -17,18 +16,17 @@ import {
 } from '../../dominio/filtrosDaAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { PeriodoDoCalendario, SegmentoDaVisao } from '../../treinador/agenda/BarraDoCalendario';
-import { type AcaoInicial, FolhaCompromisso } from '../../treinador/agenda/FolhaCompromisso';
-import { type CriacaoAberta, FolhaCriar } from '../../treinador/agenda/FolhaCriar';
-import { type EventoAberto, FolhaEvento } from '../../treinador/agenda/FolhaEvento';
+import { LARGURA_DO_PAINEL_DO_ITEM, PainelDoItemNaPagina } from '../../treinador/agenda/DetalhesDoItem';
+import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
 import { GradeDeHorarios } from '../../treinador/agenda/GradeDeHorarios';
 import { CartaoSemData, ListaDoCalendario } from '../../treinador/agenda/ListaDoCalendario';
-import { iconeDoTom } from '../../treinador/agenda/itemDaAgenda';
+import { ancoraDoToque, iconeDoTom, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
+import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
 import { MenuCriar } from '../../treinador/agenda/MenuCriar';
 import { LARGURA_DA_LATERAL, MiniCalendario } from '../../treinador/agenda/MiniCalendario';
 import { PainelDeAgendas, SecaoDaLateral } from '../../treinador/agenda/PainelDeAgendas';
-import { ResumoDoCompromisso } from '../../treinador/agenda/ResumoDoCompromisso';
 import { useCalendario } from '../../treinador/agenda/useCalendario';
 import { UmaOpcao } from '../../treinador/SeletoresDeFiltro';
 import { VisaoDoAno } from '../../treinador/agenda/VisaoDoAno';
@@ -40,7 +38,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
-import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
+import { portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { Selo } from '../../ui/Selo';
@@ -49,6 +47,9 @@ import { Texto } from '../../ui/Texto';
 
 /** Conteúdo a partir do qual o mini calendário e as agendas ficam numa coluna à esquerda (PC). */
 const LARGURA_DO_PAINEL_LATERAL = 960;
+
+/** O editor aberto (do G3): criar com o tipo, o dia e a hora sugeridos, ou editar um item. `vez` recomeça o editor. */
+type Editor = { vez: number; inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string }; editar?: ItemDaAgenda };
 
 type Parametros = { meus?: string; membro?: string; visao?: string; data?: string; situacao?: string | string[]; novo?: string };
 
@@ -78,7 +79,9 @@ function algoPorCima(menuAberto: boolean): boolean {
  * empilhar passos; trocar de visão e abrir um dia empilham (o voltar desfaz). Atalhos D, W, M e Y (só web). Datas e horas
  * de Brasília. `?novo=1` (atalho da busca) abre a janela de criação no compromisso e `?novo=evento`, no evento; os dois saem
  * do endereço. Criar (agenda: criar unificado, 23/11): o "Criar" fica no topo da coluna da esquerda no PC (no cabeçalho sem
- * ela) e abre a `FolhaCriar`, a mesma do clique num horário vazio da grade. Uma barra só acima da grade: "Hoje", setas e o
+ * ela) e abre o `EditorDaAgenda`, o mesmo do clique num horário vazio da grade e do "Editar". Tocar num compromisso ou
+ * evento abre o mesmo balão (`ItemDaAgendaAberto`); "Abrir detalhes" vai ao painel ao lado do calendário com "Na lateral"
+ * e espaço, senão à folha de detalhe (30/11). Uma barra só acima da grade: "Hoje", setas e o
  * período à esquerda; "Filtros" e o segmento da visão à direita.
  */
 export default function AgendaDoTreinador() {
@@ -107,6 +110,8 @@ export default function AgendaDoTreinador() {
   const { situacoes } = filtros;
   const modo = modoDaVisao(visao, larguraDaJanela);
   const lateral = largura >= LARGURA_DO_PAINEL_LATERAL;
+  // "Detalhes abrem: Na lateral" com espaço para a coluna da esquerda, a grade e o painel do item lado a lado.
+  const detalhesNaPagina = preferencias.detalhesAbrem === 'LATERAL' && largura >= LARGURA_DO_PAINEL_LATERAL + LARGURA_DO_PAINEL_DO_ITEM + espaco(3);
 
   const cal = useCalendario(permissoes, {
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
@@ -151,16 +156,17 @@ export default function AgendaDoTreinador() {
     return () => document.removeEventListener('keydown', ouvir, true);
   }, []);
 
-  // Folhas: a criação (`?novo=` abre e sai do endereço na hora), o compromisso, o evento e, no celular, as agendas.
-  const [criar, setCriar] = useState<CriacaoAberta | null>(null);
-  // Cada abertura ganha um número novo: a folha começa limpa mesmo no mesmo dia e na mesma hora.
+  // O editor (criar ou editar; `?novo=` abre e sai do endereço na hora), o item aberto (balão e detalhes) e, no celular, as agendas.
+  const [editor, setEditor] = useState<Editor | null>(null);
+  // Cada abertura ganha um número novo: o editor começa limpo mesmo no mesmo dia e na mesma hora.
   const vezes = useRef(0);
-  const abrirCriacao = (tipo: TipoDaCriacao, dia: string, hora?: string) => { vezes.current += 1; setCriar({ tipo, data: dia, hora, vez: vezes.current }); };
-  const [compromisso, setCompromisso] = useState<Compromisso | null>(null);
-  // O que a folha do compromisso faz ao abrir pelo resumo (Editar, Cancelar).
-  const [acaoInicial, setAcaoInicial] = useState<AcaoInicial | undefined>(undefined);
-  const [resumo, setResumo] = useState<{ compromisso: Compromisso; origem: HTMLElement | null; ancora: RetanguloNaJanela | null } | null>(null);
-  const [evento, setEvento] = useState<EventoAberto | null>(null);
+  const abrirCriacao = (tipo: TipoDaCriacao, dia: string, hora?: string) => {
+    vezes.current += 1;
+    setEditor({ vez: vezes.current, inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: dia, hora } });
+  };
+  const [aberto, setAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
+  // Detalhes "Na lateral" com a Agenda larga: o painel ao lado do calendário (sem modal).
+  const [naPagina, setNaPagina] = useState<ItemDaAgenda | null>(null);
   const [agendasAbertas, setAgendasAbertas] = useState(false);
   // `setParams` e não `replace`/`push`: troca o endereço sem remontar a tela e sem criar passo (o Voltar não desfaz o filtro).
   // O painel lateral chama o `aoAplicar` depois de fechar (fora da entrada de histórico dele).
@@ -173,38 +179,27 @@ export default function AgendaDoTreinador() {
     void Promise.resolve().then(() => {
       if (!vivo) return;
       vezes.current += 1;
-      setCriar({ tipo, data: diaSugerido, vez: vezes.current });
+      setEditor({ vez: vezes.current, inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: diaSugerido } });
       router.setParams({ novo: undefined });
     });
     return () => { vivo = false; };
   }, [p.novo, podeAlterar, diaSugerido]);
-  // O item aberto na folha fica marcado na grade e na lista (contorno forte), só enquanto a folha dele está aberta.
-  const [chaveAberta, setChaveAberta] = useState<string | null>(null);
-  const escolhido = resumo || compromisso || evento ? chaveAberta : null;
-  // F13: o compromisso tocado abre o resumo (ao lado do item no PC, numa folha no celular); o evento, a folha dele.
+  // O item aberto no balão ou nos detalhes fica marcado na grade e na lista (contorno forte).
+  const escolhido = aberto?.item.chave ?? (detalhesNaPagina ? naPagina?.chave : null) ?? null;
+  // Compromisso e evento abrem o mesmo balão (ao lado do bloco no PC, numa folha no celular); a atualização é link.
   const abrirItem = (item: ItemDoCalendario, origem?: HTMLElement | null) => {
-    const f = item.fonte;
-    setChaveAberta(item.chave);
-    if (f.origem === 'COMPROMISSO') {
-      const caixa = Platform.OS === 'web' && larguraDaJanela >= LARGURA_MENU_LATERAL ? origem?.getBoundingClientRect?.() : undefined;
-      const ancora = caixa && caixa.width > 0 ? { x: caixa.left, y: caixa.top, w: caixa.width, h: caixa.height } : null;
-      setResumo({ compromisso: f.compromisso, origem: origem ?? null, ancora });
-    } else if (f.origem === 'EVENTO') setEvento({ eventoId: f.ocorrencia.eventoId, ocorrencia: item.ocorrencia });
+    if (item.origem === 'ATUALIZACAO') return;
+    setNaPagina(null);
+    setAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   };
-  /**
-   * Fecha o resumo e, se `depois` vier, abre a folha do compromisso. No PC o foco volta ao item antes de a folha abrir
-   * (é para ele que ela devolve o foco ao fechar); a folha do celular devolve o foco sozinha.
-   */
-  const fecharResumo = (depois?: () => void) => {
-    const origem = resumo?.ancora ? resumo.origem : null;
-    setResumo(null);
-    const seguir = () => { if (origem?.isConnected) origem.focus(); depois?.(); };
-    if (origem) setTimeout(seguir, 0); else if (depois) depoisDeFecharAsFolhas(depois);
-  };
-  const doResumo = (acao?: AcaoInicial) => {
-    const c = resumo?.compromisso;
-    if (!c) return;
-    fecharResumo(() => { setAcaoInicial(acao); setCompromisso(c); });
+  // O item aberto como está na lista agora (a recarga depois de uma mudança traz a versão nova).
+  const atual = (i: ItemDaAgenda | null): ItemDaAgenda | null => (i ? cal.itens?.find((x) => x.chave === i.chave) ?? i : null);
+  const recarregarItens = () => { cal.recarregarCompromissos(); cal.recarregarEventos(); };
+  const editarItem = (item: ItemDaAgenda) => {
+    if (item.origem !== 'COMPROMISSO' && item.origem !== 'EVENTO') return;
+    vezes.current += 1;
+    setNaPagina(null);
+    setEditor({ vez: vezes.current, editar: item });
   };
   const alternar = (chave: string) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(cal.ocultas, chave) });
 
@@ -291,6 +286,8 @@ export default function AgendaDoTreinador() {
             {avisos}
             {conteudo}
           </View>
+          {detalhesNaPagina && naPagina ? <PainelDoItemNaPagina key={naPagina.chave} item={atual(naPagina) ?? naPagina} hoje={hoje} agendas={cal.agendas}
+            aoFechar={() => setNaPagina(null)} aoEditar={editarItem} aoAlterado={recarregarItens} /> : null}
         </View>
       )}
     </View>
@@ -301,19 +298,12 @@ export default function AgendaDoTreinador() {
         {atrasadas}
       </View>
     </Folha>}
-    {resumo ? <ResumoDoCompromisso compromisso={resumo.compromisso} hoje={hoje} ancora={resumo.ancora} aoFechar={() => fecharResumo()}
-      aoAbrirDetalhes={() => doResumo()} aoEditar={() => doResumo('editar')} aoCancelar={() => doResumo('cancelar')} /> : null}
-    {permissoes.agenda ? <FolhaCompromisso aberto={compromisso} acaoInicial={acaoInicial} hoje={hoje} responsaveis={cal.equipe}
-      carregados={cal.compromissosCarregados} aoFechar={() => setCompromisso(null)}
-      aoMudar={(c) => { setCompromisso((atual) => (atual ? c : atual)); cal.recarregarCompromissos(); }} /> : null}
-    {podeAlterar ? <FolhaCriar aberto={criar} hoje={hoje} responsaveis={cal.equipe} carregados={cal.compromissosCarregados}
-      agendas={cal.agendas} erroDasAgendas={cal.erros.find((x) => x.chave === 'agendas')?.erro} recarregarAgendas={cal.recarregarAgendas}
-      aoFechar={() => setCriar(null)} aoCriarCompromisso={() => cal.recarregarCompromissos()}
-      aoCriarEvento={(o) => { cal.recarregarEventos(); if (o.agendas) cal.recarregarAgendas(); }} /> : null}
-    {permissoes.agenda ? <FolhaEvento aberto={evento} agendas={cal.agendas} erroDasAgendas={cal.erros.find((x) => x.chave === 'agendas')?.erro}
-      recarregarAgendas={cal.recarregarAgendas} hoje={hoje} podeAlterar={podeAlterar}
-      aoFechar={() => setEvento(null)}
-      aoMudar={(o) => { cal.recarregarEventos(); if (o.agendas) cal.recarregarAgendas(); }} /> : null}
+    {permissoes.agenda ? <ItemDaAgendaAberto item={atual(aberto?.item ?? null)} ancora={aberto?.ancora} hoje={hoje} agendas={cal.agendas}
+      aoFechar={() => setAberto(null)} aoEditar={editarItem} aoAlterado={recarregarItens}
+      aoAbrirDetalhesNaPagina={detalhesNaPagina ? setNaPagina : undefined} /> : null}
+    {podeAlterar ? <EditorDaAgenda key={editor?.vez ?? 0} visivel={editor !== null} inicial={editor?.inicial} editar={editor?.editar}
+      responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados}
+      aoFechar={() => setEditor(null)} aoSalvar={() => { recarregarItens(); cal.recarregarAgendas(); }} /> : null}
   </Tela>;
 }
 

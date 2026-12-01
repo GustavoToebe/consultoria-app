@@ -168,7 +168,7 @@ test('"Ver meu treino" abre a lista do dia de hoje', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda · Peito e tríceps');
 });
 
-test('N3: treino de hoje concluído: o cartão diz "Treino concluído · …" e "Ver resumo" abre o "Bom trabalho!"', async ({ page }) => {
+test('N3: treino de hoje concluído: o cartão diz "Treino concluído · …" e "Ver resumo" abre o "Mandou bem!"', async ({ page }) => {
   const VERSAO = 't0000000-0000-4000-8000-000000000002';
   await abrirInicio(page, {
     extra: {
@@ -185,7 +185,7 @@ test('N3: treino de hoje concluído: o cartão diz "Treino concluído · …" e 
   await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toHaveCount(0);
   await page.getByRole('button', { name: /^Ver resumo do treino/ }).click();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sa\/concluido\?data=2026-10-19$/);
-  await expect(page.getByRole('heading', { name: 'Bom trabalho!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
 });
 
 test('a divisão de outro dia abre a próxima vez dela e a tela do dia deixa escolher outra data', async ({ page }) => {

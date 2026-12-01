@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PilulaDaQuantidade } from '../../aluno/PilulaDaQuantidade';
 import type { ItemDieta } from '../../api/tipos';
-import { somar } from '../../dominio/dieta';
+import { normalizarObservacaoDoItem, somar } from '../../dominio/dieta';
 import { numeroParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
@@ -17,7 +17,8 @@ const BARRA_DA_REFEICAO = 6;
 /**
  * Prévia para o aluno do alimento aberto no editor da dieta (30/11, no molde da `PreviaDaSerie` do treino): o item como a
  * dieta do aluno o mostra hoje (`aluno/DietaDoAluno`, `CartaoRefeicaoAluno`): o nome, os valores (kcal, P, C, G e a fibra)
- * e a etiqueta da quantidade à direita na cor da refeição, num cartão com a barra dela. Sem quantidade, "—". Só leitura:
+ * e a etiqueta da quantidade à direita na cor da refeição, num cartão com a barra dela, e a observação do alimento embaixo
+ * (texto secundário, só com texto). Sem quantidade, "—". Só leitura:
  * nada é registrado nem sai da tela. `acao` é o "Minimizar prévia" à direita do título.
  */
 export function PreviaDoAlimento({ item, nomeDaRefeicao, cor, comFibra, acao }: {
@@ -39,6 +40,7 @@ export function PreviaDoAlimento({ item, nomeDaRefeicao, cor, comFibra, acao }: 
   const quantidade = numeroParaTela(item.quantidade);
   const unidade = item.quantidade === null ? '' : (item.unidade ?? '').trim();
   const corDaPilula = cor?.cor ?? cores.texto;
+  const observacao = normalizarObservacaoDoItem(item.observacao);
   return (
     <View style={estilos.previa}>
       <View style={estilos.cabecalho}>
@@ -53,6 +55,7 @@ export function PreviaDoAlimento({ item, nomeDaRefeicao, cor, comFibra, acao }: 
           <View style={estilos.nome}>
             <Texto numerico style={estilos.forte}>{item.nome || 'Item sem nome'}</Texto>
             <ValoresDaDieta totais={valores} inicio />
+            {observacao ? <Texto variante="pequeno" testID="observacao-do-alimento">{observacao}</Texto> : null}
           </View>
           <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={corDaPilula} fundo={cor?.fundo}
             rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />

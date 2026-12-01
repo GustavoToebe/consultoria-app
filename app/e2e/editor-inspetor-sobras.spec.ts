@@ -228,21 +228,30 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const secao1 = page.getByRole('textbox', { name: 'Título da seção 1' });
     const secao2 = page.getByRole('textbox', { name: 'Título da seção 2' });
+    // O índice é o cartão "Nesta página" (`ui/IndiceDeSecoes`, 30/11): nome acessível "Título, meta[, pendente…]", a seção em
+    // edição com `aria-current="location"` e o que trava o salvar no ponto âmbar (a peça não leva "Seção N de M" no nome).
+    const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
     if (duasColunas(largura)) {
-      const item1 = page.getByRole('button', { name: 'Seção 1 de 2: Aquecimento. 2 itens: Gato-vaca, Lunge' });
-      const item2 = page.getByRole('button', { name: 'Seção 2 de 2: Alongamento, corrigir. 1 item' });
-      await expect(item1).toHaveAttribute('aria-current', 'true');
+      const item1 = indice.getByRole('button', { name: 'Aquecimento, 2 itens: Gato-vaca, Lunge', exact: true });
+      const item2 = indice.getByRole('button', { name: 'Alongamento, 1 item, pendente para publicar: corrigir 1 item', exact: true });
+      await expect(item1).toHaveAttribute('aria-current', 'location');
       await expect(item2).toBeVisible();
+      await expect(item2).not.toHaveAttribute('aria-current', 'location');
+      await expect(item2.getByTestId('pendencia-da-secao')).toHaveCount(1);
+      await expect(item1.getByTestId('pendencia-da-secao')).toHaveCount(0);
       await expect(secao1).toHaveValue('Aquecimento');
       await expect(secao2).toHaveCount(0);
       await item2.click();
       await expect(secao2).toHaveValue('Alongamento');
       await expect(secao1).toHaveCount(0);
+      await expect(item2).toHaveAttribute('aria-current', 'location');
+      await expect(item1).not.toHaveAttribute('aria-current', 'location');
       await page.getByRole('button', { name: 'Adicionar seção' }).click();
       await expect(page.getByRole('textbox', { name: 'Título da seção 3' })).toHaveValue('');
-      await expect(page.getByRole('button', { name: /^Seção 3 de 3: Seção 3/ })).toHaveAttribute('aria-current', 'true');
+      await expect(indice.getByRole('button', { name: /^Seção 3, / })).toHaveAttribute('aria-current', 'location');
+      await expect(indice.locator('[aria-current="location"]')).toHaveCount(1);
     } else {
-      await expect(page.getByRole('button', { name: /^Seção \d de/ })).toHaveCount(0);
+      await expect(indice).toHaveCount(0);
       await expect(secao1).toHaveValue('Aquecimento');
       await expect(secao2).toHaveValue('Alongamento');
     }

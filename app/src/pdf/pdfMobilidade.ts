@@ -17,13 +17,15 @@ export interface DadosPdfMobilidade {
 
 function blocoSecao(s: SecaoMobilidade): string {
   const linhas = s.itens
-    .map(
-      (i) => `<tr>
+    .map((i) => {
+      // Observação do item: texto secundário abaixo da prescrição; vazia ou nula não gera linha.
+      const obs = i.observacao?.trim();
+      return `<tr>
 <td><strong>${esc(i.nome.trim() || '—')}</strong></td>
-<td>${i.prescricao.trim() ? escLinhas(i.prescricao) : '—'}</td>
+<td>${i.prescricao.trim() ? escLinhas(i.prescricao) : '—'}${obs ? `<div class="pequeno">${escLinhas(obs)}</div>` : ''}</td>
 <td>${link(i.videoUrl, 'Vídeo')}</td>
-</tr>`,
-    )
+</tr>`;
+    })
     .join('');
   // Seção curta fica inteira numa página; o título nunca sobra sozinho.
   return `<section class="${s.itens.length <= 8 ? 'bloco' : ''}">

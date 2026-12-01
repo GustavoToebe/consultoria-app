@@ -74,6 +74,7 @@ async function abrirComoTreinador(page: Page, lista: Compromisso[], opcoes: {
     'GET /atualizacoes': { corpo: [ATUALIZACAO] },
     'GET /agenda/compromissos': (_p, route) => json(route, lista),
     'GET /agenda/agendas': { corpo: [] },
+    'GET /agenda/compromissos/{id}/historico': { corpo: { eventos: [] } },
     'GET /agenda/compromissos/alunos-ocupados': (p, route) => json(route, opcoes.ocupados?.(p) ?? []),
     'POST /agenda/compromissos/{id}/alunos/{alunoId}/situacao': (p, route) => {
       const partes = p.caminho.split('/');
@@ -108,7 +109,9 @@ async function escolherNaLista(page: Page, onde: Locator, rotulo: string, opcaoE
   await expect(lista).toBeHidden();
 }
 /** O início do compromisso (o fim acompanha: a duração se mantém). */
-const escolherInicio = (page: Page, folha: Locator, hora: string) => escolherNaLista(page, folha, 'Início', hora, 'Início (Brasília)');
+// Editor unificado (30/11): o início é digitável (HH:MM); a lista fica de apoio.
+const escolherInicio = (_page: Page, folha: Locator, hora: string) => folha.getByRole('textbox', { name: 'Início', exact: true }).fill(hora);
+const valorDa = (folha: Locator, nome: 'Início' | 'Fim') => folha.getByRole('textbox', { name: nome, exact: true });
 
 /** Abre a busca "Aluno: Adicionar" da folha e escolhe o aluno. */
 async function adicionarAluno(page: Page, folha: Locator, nome: string) {
@@ -201,16 +204,13 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // O responsável já vem com quem está marcando; a data, com o dia da agenda.
       await expect(folha.getByRole('button', { name: /^Responsável: Treinadora Teste/ })).toBeVisible();
       await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('19/10/2026');
-      // Painel rápido: início "até" fim em listas (o fim acompanha o início; a duração fica ao lado); "Mais opções" no rodapé.
-      // agenda: criar unificado (23/11): o início já vem na próxima meia hora e o fim aparece desde o começo.
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toBeVisible();
-      await expect(folha.getByText('Escolha o início para ver o fim.')).toHaveCount(0);
-      await expect(folha.getByRole('button', { name: 'Fim: 13:00. Escolher.', exact: true })).toBeVisible();
+      // Editor unificado (30/11): o início já vem na próxima meia hora e o fim aparece desde o começo; os dois são digitáveis.
+      await expect(valorDa(folha, 'Fim')).toHaveValue('13:00');
       await escolherInicio(page, folha, '09:30');
-      await expect(folha.getByRole('button', { name: 'Início: 09:30. Escolher.', exact: true })).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Fim: 10:30. Escolher.', exact: true })).toBeVisible();
-      // O fim vai de início + 15 min até o máximo do compromisso (8 h); não há mais duração digitada.
-      await folha.getByRole('button', { name: 'Fim: 10:30. Escolher.', exact: true }).click();
+      await expect(valorDa(folha, 'Início')).toHaveValue('09:30');
+      await expect(valorDa(folha, 'Fim')).toHaveValue('10:30');
+      // A lista de apoio do fim vai de início + 15 min até o máximo do compromisso (8 h).
+      await folha.getByRole('button', { name: 'Escolher fim na lista', exact: true }).click();
       const fins = page.getByRole('dialog', { name: 'Fim (Brasília)', exact: true }).getByRole('radio');
       await expect(fins.first()).toHaveAccessibleName('09:45, 15 min');
       await expect(fins.last()).toHaveAccessibleName('17:30, 8 h');
@@ -224,12 +224,12 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect([ocupados?.busca.get('data'), ocupados?.busca.get('hora'), ocupados?.busca.get('duracaoMinutos')]).toEqual(['2026-10-19', '09:30', '60']);
 
       // 409 com a data que conflita: a mensagem fica junto dos botões e o formulário continua preenchido.
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha.getByText('O responsável já tem compromisso nesse horário em 19/10. Escolha outro horário.')).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Remover Carla Teste', exact: true })).toBeVisible();
       await escolherInicio(page, folha, '10:00');
       await expect(folha.getByText(/Escolha outro horário/)).toHaveCount(0);
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       if (naLista) await expect(page.getByText('Bruno Exemplo e Carla Teste')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Bruno Exemplo e Carla Teste, das 10h às 11h', exact: true })).toBeVisible();
@@ -263,7 +263,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await escolherInicio(page, folha, '09:30');
       const data = folha.getByLabel('Data', { exact: true });
       const mensagem = folha.getByText('Data do compromisso: use uma data entre 01/01/2000 e 31/12/2031');
-      const marcar = folha.getByRole('button', { name: 'Marcar compromisso', exact: true });
+      const marcar = folha.getByRole('button', { name: 'Salvar', exact: true });
 
       for (const invalida of ['05/05/0261', '01/01/2040']) {
         await data.fill(invalida);
@@ -306,48 +306,46 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await adicionarAluno(page, folha, 'Ana Fictícia');
       await escolherInicio(page, folha, '08:00');
 
-      // A repetição é uma lista com os rótulos do Google para a data (segunda-feira, 19/10).
+      // A repetição (editor unificado, 30/11): as cinco opções do pedido; dias úteis e todo ano ficam em "Personalizar…".
       await folha.getByRole('button', { name: 'Repetição: Não se repete. Escolher.', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Repetição', exact: true }).getByRole('radio')).toHaveText([
-        'Não se repete', 'Todos os dias', 'Semanal: cada segunda-feira', 'Mensal no dia 19', 'Anual em 19 de outubro',
-        'Todos os dias da semana (segunda a sexta-feira)', 'Personalizar…',
+        'Não se repete', 'Todo dia', 'Toda semana', 'Todo mês', 'Personalizar…',
       ]);
       await page.getByRole('dialog', { name: 'Repetição', exact: true }).getByRole('button', { name: 'Fechar', exact: true }).click();
       // Dias úteis não pulam feriado: a ajuda diz o que fazer, e some nos outros tipos.
-      await escolherNaLista(page, folha, 'Repetição', 'Todos os dias da semana (segunda a sexta-feira)');
+      await escolherNaLista(page, folha, 'Repetição', 'Personalizar…');
+      await opcao(folha, 'Repete', 'Dias úteis').click();
       await expect(folha.getByText('Feriados não são pulados: cancele só a ocorrência do feriado.')).toBeVisible();
-      // Semanal já vem com a segunda-feira (o dia da data); no painel rápido aparecem o "Termina" e a prévia, sem os dias.
-      await escolherNaLista(page, folha, 'Repetição', 'Semanal: cada segunda-feira');
+      // Semanal já vem com a segunda-feira (o dia da data), com os dias à vista (a semana começa na segunda) e o "Termina".
+      await escolherNaLista(page, folha, 'Repetição', 'Toda semana');
       await expect(folha.getByText('Feriados não são pulados: cancele só a ocorrência do feriado.')).toHaveCount(0);
       await expect(folha.getByRole('radiogroup', { name: 'Termina' })).toBeVisible();
-      await expect(folha.getByRole('group', { name: 'Dias da semana' })).toHaveCount(0);
-      // "Mais opções": o formulário completo, com os dias da semana (a semana começa na segunda).
-      await folha.getByRole('button', { name: 'Mais opções', exact: true }).click();
       await expect(folha.getByRole('heading', { name: 'Quando', exact: true })).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
       const dias = folha.getByRole('group', { name: 'Dias da semana' }).getByRole('checkbox');
       await expect(dias).toHaveCount(7);
       await expect(dias.first()).toHaveAccessibleName('Segunda-feira');
       await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toBeChecked();
       await folha.getByRole('checkbox', { name: 'Quarta-feira' }).click();
       await expect(folha.getByRole('checkbox', { name: 'Quarta-feira' })).toBeChecked();
-      await expect(folha.getByRole('button', { name: 'Repetição: Semanal: segunda e quarta. Escolher.', exact: true })).toBeVisible();
-      await expect(folha.getByText('Informe a data e o fim para ver quantos compromissos serão marcados.')).toBeVisible();
+      await expect(folha.getByText('Repete toda segunda e toda quarta', { exact: true })).toBeVisible();
+      // "Nunca" não existe no compromisso: aparece desabilitado, com o motivo.
+      await expect(opcao(folha, 'Termina', 'Nunca')).toBeDisabled();
+      await opcao(folha, 'Termina', 'Depois de algumas vezes').click();
 
       // O fim é obrigatório: sem o número de vezes, o erro aparece junto do campo.
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha.getByText('Informe quantas vezes.')).toBeVisible();
       await expect(folha.getByText('Confira os campos destacados.')).toBeVisible();
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([]);
       await folha.getByLabel('Quantas vezes').fill('6');
       await expect(folha.getByText('6 compromissos, de 19/10 a 04/11')).toBeVisible();
 
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha.getByText('O responsável já tem compromisso nesse horário nestas datas: 21/10 e 28/10. Escolha outro horário.')).toBeVisible();
       // O formulário fica: troca só a hora e marca a série.
       await expect(folha.getByText('6 compromissos, de 19/10 a 04/11')).toBeVisible();
       await escolherInicio(page, folha, '07:00');
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       // A série cai em mais de um dia da semana: o título se repete; a ocorrência diz qual.
       if (naLista) await expect(page.getByText('07:00–08:00 · Ana Fictícia', { exact: true }).first()).toBeVisible();
@@ -380,34 +378,24 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
       await adicionarAluno(page, folha, 'Ana Fictícia');
 
-      // Início: a busca aceita qualquer minuto, e o digitado vira a opção do topo.
-      await folha.getByRole('button', { name: /^Início: / }).click();
-      const inicios = page.getByRole('dialog', { name: 'Início (Brasília)', exact: true });
-      await inicios.getByLabel('Buscar ou digitar (HH:MM)').fill('0910');
-      await expect(inicios.getByRole('radio').first()).toHaveAccessibleName('09:10');
-      await inicios.getByRole('radio', { name: '09:10', exact: true }).click();
-      await expect(inicios).toBeHidden();
-      await expect(folha.getByRole('button', { name: 'Fim: 10:10. Escolher.', exact: true })).toBeVisible();
+      // Início digitado com qualquer minuto (máscara HH:MM): o fim acompanha.
+      await valorDa(folha, 'Início').fill('0910');
+      await expect(valorDa(folha, 'Início')).toHaveValue('09:10');
+      await expect(valorDa(folha, 'Fim')).toHaveValue('10:10');
 
-      // Fim: abaixo do mínimo avisa e não vira opção; 09:30 vira 20 min.
-      await folha.getByRole('button', { name: /^Fim: / }).click();
-      const fins = page.getByRole('dialog', { name: 'Fim (Brasília)', exact: true });
-      await fins.getByLabel('Buscar ou digitar (HH:MM)').fill('09:12');
-      await expect(fins.getByText('A duração mínima é 5 min.')).toBeVisible();
-      await fins.getByLabel('Buscar ou digitar (HH:MM)').fill('09:30');
-      await fins.getByRole('radio', { name: '09:30, 20 min', exact: true }).click();
-      await expect(fins).toBeHidden();
-      await expect(folha.getByRole('button', { name: 'Fim: 09:30. Escolher.', exact: true })).toBeVisible();
+      // Fim digitado: abaixo do mínimo avisa no próprio campo; 09:30 vira 20 min.
+      await valorDa(folha, 'Fim').fill('09:12');
+      await expect(folha.getByText('Fim: A duração mínima é 5 min.', { exact: true })).toBeVisible();
+      await valorDa(folha, 'Fim').fill('09:30');
+      await expect(folha.getByText('20 min', { exact: true })).toBeVisible();
 
-      // "Personalizar…": o completo com o semanal da segunda-feira (dia da data) e o foco na repetição; o horário fica.
+      // "Personalizar…": o semanal da segunda-feira (dia da data); o horário fica.
       await escolherNaLista(page, folha, 'Repetição', 'Personalizar…');
-      await expect(folha.getByRole('heading', { name: 'Quando', exact: true })).toBeVisible();
-      const repeticao = folha.getByRole('button', { name: 'Repetição: Semanal: cada segunda-feira. Escolher.', exact: true });
-      await expect(repeticao).toBeFocused();
       await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toBeChecked();
-      await expect(folha.getByRole('button', { name: 'Fim: 09:30. Escolher.', exact: true })).toBeVisible();
+      await expect(valorDa(folha, 'Fim')).toHaveValue('09:30');
+      await opcao(folha, 'Termina', 'Depois de algumas vezes').click();
       await folha.getByLabel('Quantas vezes').fill('4');
-      await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
 
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([{
@@ -438,47 +426,53 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const detalhe = page.getByRole('dialog', { name: 'Compromisso' });
       await expect(detalhe.getByText('Ocorrência 3 de 10')).toBeVisible();
       await expect(detalhe.getByText('Alunos (4)')).toBeVisible();
-      // Com vários alunos não há link de ficha (seria de quem?).
-      await expect(detalhe.getByRole('link', { name: 'Abrir ficha do aluno' })).toHaveCount(0);
+      // Cada aluno tem o link da ficha na linha dele (30/11).
+      await expect(detalhe.getByRole('link', { name: 'Abrir ficha', exact: true })).toHaveCount(4);
       await detalhe.getByRole('button', { name: 'Editar', exact: true }).click();
 
       const folha = page.getByRole('dialog', { name: 'Editar compromisso' });
-      await expect(folha.getByText(/Ocorrência 3 de 10\. Ao salvar, você escolhe/)).toBeVisible();
-      // A edição abre direto no formulário completo; remarcar nunca repete: sem a lista da repetição.
+      // Editor unificado (30/11): o escopo vem antes dos campos; remarcar nunca repete (sem a lista da repetição).
+      await expect(folha.getByText('Ocorrência 3 de 10.', { exact: true })).toBeVisible();
       await expect(folha.getByRole('heading', { name: 'Quando', exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: /^Repetição: / })).toHaveCount(0);
-      await expect(folha.getByRole('button', { name: 'Fim: 16:00. Escolher.', exact: true })).toBeVisible();
+      await expect(valorDa(folha, 'Fim')).toHaveValue('16:00');
       await folha.getByRole('button', { name: 'Remover Davi Modelo', exact: true }).click();
       await escolherInicio(page, folha, '16:00');
       // Ao remarcar, o aviso de aluno ocupado ignora o próprio compromisso (consulta depois de parar de digitar).
       await expect.poll(() => pedidos.some((p) => p.caminho === '/agenda/compromissos/alunos-ocupados'
         && p.busca.get('ignorar') === 'k4' && p.busca.get('hora') === '16:00')).toBe(true);
-      await folha.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+      await expect(folha.getByText('Só o compromisso de 20/10.')).toBeVisible();
+      await opcao(folha, 'Salvar em', 'Este e os seguintes').click();
+      await expect(folha.getByText('O de 20/10 e os seguintes da série que ainda não terminaram.')).toBeVisible();
+      // Fora de "Só este" a data não muda (a API recusa): travada, com o motivo.
+      await expect(folha.getByLabel('Data', { exact: true })).not.toBeEditable();
+      await expect(folha.getByText('A data só muda em "Só este".', { exact: true })).toBeVisible();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(folha).toBeHidden();
+      expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/agenda/compromissos/k4').at(-1)?.busca.get('escopo')).toBe('SEGUINTES');
 
-      const painel = page.getByRole('alertdialog', { name: 'Salvar em quais compromissos da série?' });
-      await expect(painel).toBeVisible();
-      await expect(painel.getByText('Só o compromisso de 20/10.')).toBeVisible();
-      await opcao(painel, 'Aplicar a', 'Este e os seguintes').click();
-      await expect(painel.getByText('O de 20/10 e os seguintes da série que ainda não terminaram.')).toBeVisible();
-      await painel.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      await expect(painel).toBeHidden();
-      await expect(page.getByRole('dialog', { name: 'Compromisso' }).getByText('Alunos (3)')).toBeVisible();
-
-      // Mudar a data numa série vale só para esta ocorrência: salva sem perguntar.
+      // Mudar a data numa série: só em "Só este" (o padrão).
+      await abrirDetalhe(page, 'Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 1, das 16h às 17h');
       await page.getByRole('dialog', { name: 'Compromisso' }).getByRole('button', { name: 'Editar', exact: true }).click();
       await folha.getByLabel('Data', { exact: true }).fill('21102026');
-      await expect(folha.getByText('Ocorrência 3 de 10. Mudar a data vale só para este compromisso da série.')).toBeVisible();
-      await folha.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Compromisso' }).getByText(/21\/10 · 16:00–17:00/)).toBeVisible();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(folha).toBeHidden();
+      // "Só este" é o padrão da API: vai sem `?escopo=` (`comEscopo` em `api/rotas.ts`).
+      expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/agenda/compromissos/k4').at(-1)?.busca.get('escopo')).toBeNull();
+      await abrirDetalhe(page, 'Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 1, das 16h às 17h');
 
       // Cancelar o compromisso inteiro numa série também pergunta o escopo; a escolha vai na rota.
       await page.getByRole('dialog', { name: 'Compromisso' }).getByRole('button', { name: 'Cancelar compromisso inteiro', exact: true }).click();
       const cancelar = page.getByRole('alertdialog', { name: 'Cancelar o compromisso inteiro?' });
-      await opcao(cancelar, 'Aplicar a', 'Todos da série').click();
+      await opcao(cancelar, 'Aplicar a', 'Todos').click();
       await expect(cancelar.getByText('Todos os da série que ainda não começaram. Os que já passaram não mudam.')).toBeVisible();
       await cancelar.getByRole('button', { name: 'Cancelar compromisso inteiro', exact: true }).click();
       await expect(cancelar).toBeHidden();
-      await expect(page.getByRole('dialog', { name: 'Compromisso' }).getByRole('button', { name: 'Reabrir compromisso', exact: true })).toBeVisible();
+      // Cancelado, os detalhes fecham (como o balão, 30/11); reabertos, oferecem "Reabrir compromisso".
+      await expect(page.getByRole('dialog', { name: 'Compromisso', exact: true })).toBeHidden();
+      await page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 1, das 16h às 17h, cancelado/ }).click();
+      await page.getByRole('dialog', { name: 'Resumo do compromisso' }).getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Compromisso', exact: true }).getByRole('button', { name: 'Reabrir compromisso', exact: true })).toBeVisible();
       const cancelamento = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/agenda/compromissos/k4/situacao');
       expect([cancelamento?.corpo, cancelamento?.busca.get('escopo')]).toEqual([{ cancelado: true, versao: 2 }, 'TODAS']);
 
@@ -538,6 +532,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(inteiro.getByText(/2 alunos recebem o aviso do cancelamento/)).toBeVisible();
       await inteiro.getByRole('button', { name: 'Cancelar compromisso inteiro', exact: true }).click();
       await expect(inteiro).toBeHidden();
+      // Cancelado, os detalhes fecham (como o balão, 30/11); reabertos, dizem "Cancelado".
+      await expect(folha).toBeHidden();
+      await page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 1, das 11h30 às 12h30, cancelado/ }).click();
+      await page.getByRole('dialog', { name: 'Resumo do compromisso' }).getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
       await expect(folha.getByText('Cancelado', { exact: true }).first()).toBeVisible();
       // Cancelado inteiro: nada por aluno; reabrir com aluno inativo mostra a mensagem da API e a folha continua.
       await expect(folha.getByRole('button', { name: /^Marcar/ })).toHaveCount(0);
@@ -552,12 +550,15 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const outra = page.getByRole('dialog', { name: 'Compromisso' });
       await expect(outra.getByText('Realizado e falta ficam disponíveis a partir do horário do compromisso.')).toBeVisible();
       await expect(outra.getByRole('button', { name: /^Marcar/ })).toHaveCount(0);
-      await expect(outra.getByRole('link', { name: 'Abrir ficha do aluno' })).toBeVisible();
+      await expect(outra.getByRole('link', { name: 'Abrir ficha', exact: true })).toBeVisible();
       await outra.getByRole('button', { name: 'Cancelar compromisso', exact: true }).click();
       const painel = page.getByRole('alertdialog', { name: 'Cancelar este compromisso?' });
       await expect(painel.getByText(/1 aluno recebe o aviso do cancelamento/)).toBeVisible();
       await painel.getByRole('button', { name: 'Cancelar compromisso', exact: true }).click();
-      await expect(outra.getByText('Cancelado', { exact: true })).toBeVisible();
+      await expect(outra).toBeHidden();
+      await page.getByRole('button', { name: /^Abrir compromisso de Bruno Exemplo, das 15h às 16h, cancelado/ }).click();
+      await page.getByRole('dialog', { name: 'Resumo do compromisso' }).getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
+      await expect(outra.getByText('Cancelado', { exact: true }).first()).toBeVisible();
       await expect(outra.getByRole('button', { name: 'Reabrir compromisso', exact: true })).toBeVisible();
 
       const situacoes = pedidos.filter((p) => p.caminho.endsWith('/situacao')).map((p) => [p.caminho, p.corpo, p.busca.get('escopo')]);
@@ -577,7 +578,6 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const { naoTratadas, errosDaPagina, pedidos } = await abrirComoTreinador(page, [], { permissoes: ['ATUALIZACAO_LER'] });
       await page.goto('/treinador/agenda');
       await expect(page.getByRole('link', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Novo compromisso' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Criar', exact: true })).toHaveCount(0);
       expect(pedidos.some((p) => p.caminho.startsWith('/agenda'))).toBe(false);
       expect(naoTratadas).toEqual([]);

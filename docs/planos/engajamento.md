@@ -29,6 +29,7 @@ A base do retorno imediato foi entregue na Etapa 0, testada com sucesso e coloca
 3. **Tela "Bom trabalho!" & Cartão para Stories (`concluido.tsx` e `CartaoDoTreino.tsx`)**:
    - Tela comemorativa com contagem cumulativa de treinos ("Este é o seu 12º treino"), resumo da sessão e PRs batidos no dia.
    - Exportação de imagem SVG/PNG em 1080×1920 para Stories do Instagram com calendário mensal dos dias treinados e identidade visual da consultoria.
+   - **P8 revisada (D10 de `execucao-e-fim-do-treino-30-11.md`, Gustavo, 30/11/2026):** a tela virou "Mandou bem!" (🎉, "Esse é o seu 5º treino", Duração, Volume e Séries, recordes do dia em uma linha) e o cartão passou a mostrar **sempre** Duração, Volume e Séries (o interruptor do volume saiu), em 9:16 (1080×1920) ou 4:5 (1080×1350), com a logo da consultoria em destaque (sem logo, o nome), "via Overtraining" no canto (some com `mostrarViaOvertraining = false`) e modelos por deslizar ou botões: Com foto (só se o aluno escolheu foto no Salvar treino: a primeira, escurecida), Cor da marca, Escuro, Claro e Lista de exercícios. Continua **sem peso corporal, medidas nem dieta** e sem o nome do aluno; o calendário do mês saiu. Ações: Stories (Instagram), Mais, Copiar texto e Baixar (galeria no celular, PNG na web); "Concluído" volta ao Início. Sem App ID da Meta, o Stories abre o compartilhar do sistema.
 4. **Reação do Treinador ("Visto", V040)**:
    - Tabela `sessao_concluida_visto` com permissão `REGISTRO_REAGIR`.
    - Treinador visualiza treinos concluídos recentes na ficha do aluno e marca como "Visto".

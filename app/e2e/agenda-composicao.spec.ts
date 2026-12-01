@@ -60,6 +60,7 @@ async function abrir(page: Page, opcoes: { compromissos?: Compromisso[]; permiss
     'GET /atualizacoes': { corpo: [] },
     'GET /agenda/compromissos': (p, route) => json(route, compromissos.filter((c) => c.data >= (p.busca.get('de') ?? '') && c.data <= (p.busca.get('ate') ?? ''))),
     'GET /agenda/compromissos/alunos-ocupados': { corpo: [] },
+    'GET /agenda/compromissos/{id}/historico': { corpo: { eventos: [] } },
     'GET /agenda/agendas': { corpo: AGENDAS },
     'GET /agenda/eventos': { corpo: [] },
     'GET /agenda/resumo': { corpo: { dias: [] } },
@@ -138,6 +139,15 @@ const criarNaLista = (lista: Compromisso[]): RespostasApi => ({
   },
 });
 
+/** O início do editor unificado é digitável; a lista de apoio abre pelo relógio ao lado do campo. */
+async function escolherInicio(page: Page, folha: Locator, hora: string) {
+  await folha.getByRole('button', { name: 'Escolher início na lista', exact: true }).click();
+  const lista = page.getByRole('dialog', { name: 'Início (Brasília)', exact: true });
+  await lista.getByRole('radio', { name: hora, exact: true }).click();
+  await expect(lista).toBeHidden();
+  await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue(hora);
+}
+
 async function escolherNaLista(page: Page, onde: Locator, rotulo: string, opcao: string, titulo = rotulo) {
   await onde.getByRole('button', { name: new RegExp(`^${rotulo}: .*\\. Escolher\\.$`) }).click();
   const lista = page.getByRole('dialog', { name: titulo, exact: true });
@@ -161,24 +171,27 @@ test.describe('F12: formulário do compromisso novo', () => {
       await expect(data).toHaveValue('19/10/2026');
       await expect(folha.getByRole('button', { name: /^Responsável: Treinadora Teste/ })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Repetição: Não se repete. Escolher.', exact: true })).toBeVisible();
-      // Ordem natural: alunos, quando (data, repetição), detalhes (responsável, local, observação).
-      const ordem = [
-        folha.getByRole('button', { name: /^Aluno: Adicionar/ }), data, folha.getByRole('button', { name: /^Repetição: / }),
-        folha.getByRole('button', { name: /^Responsável: / }), folha.getByRole('textbox', { name: /^Local/ }), folha.getByRole('textbox', { name: /^Observação/ }),
-      ];
-      const ys = [];
-      for (const l of ordem) ys.push(await topo(l));
-      expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+      // Ordem natural: alunos, quando (data, repetição) e detalhes (responsável, local, observação). No PC o editor tem duas
+      // colunas (Quem e Quando à esquerda, Detalhes à direita); no celular, uma só, na mesma ordem.
+      const quemEQuando = [folha.getByRole('button', { name: /^Aluno: Adicionar/ }), data, folha.getByRole('button', { name: /^Repetição: / })];
+      const detalhes = [folha.getByRole('button', { name: /^Responsável: / }), folha.getByRole('textbox', { name: /^Local/ }), folha.getByRole('textbox', { name: /^Observação/ })];
+      const ysDe = async (ls: Locator[]) => { const ys: number[] = []; for (const l of ls) ys.push(await topo(l)); return ys; };
+      const ys1 = await ysDe(quemEQuando);
+      const ys2 = await ysDe(detalhes);
+      expect([...ys1].sort((a, b) => a - b)).toEqual(ys1);
+      expect([...ys2].sort((a, b) => a - b)).toEqual(ys2);
+      if (largura >= 1024) expect((await detalhes[0].boundingBox())!.x).toBeGreaterThan((await quemEQuando[0].boundingBox())!.x + 200);
+      else expect(ys2[0]).toBeGreaterThan(ys1[ys1.length - 1]);
       // Rótulos sempre visíveis, opcionais marcados; o rodapé fica fixo à vista.
       await expect(folha.getByText('Local (opcional)')).toBeVisible();
       await expect(folha.getByText('Observação (opcional)')).toBeVisible();
-      const marcar = folha.getByRole('button', { name: 'Marcar compromisso', exact: true });
+      const marcar = folha.getByRole('button', { name: 'Salvar', exact: true });
       await expect(folha.getByRole('button', { name: 'Cancelar', exact: true })).toBeInViewport();
       await expect(marcar).toBeInViewport();
-      // Data e Início na mesma linha (PC): a base do botão alinha com a do campo, embora só a data tenha rótulo em cima.
-      const campo = (await data.boundingBox())!;
-      const inicio = (await folha.getByRole('button', { name: /^Início: / }).boundingBox())!;
-      if (Math.abs(inicio.y - campo.y) < campo.height) expect(Math.abs(inicio.y + inicio.height - (campo.y + campo.height))).toBeLessThanOrEqual(2);
+      // Início e Fim na mesma linha, com a mesma base.
+      const inicio = (await folha.getByRole('textbox', { name: 'Início', exact: true }).boundingBox())!;
+      const fim = (await folha.getByRole('textbox', { name: 'Fim', exact: true }).boundingBox())!;
+      expect(Math.abs(inicio.y + inicio.height - (fim.y + fim.height))).toBeLessThanOrEqual(2);
 
       // Erros por campo, sem chamar a API.
       await marcar.click();
@@ -194,8 +207,8 @@ test.describe('F12: formulário do compromisso novo', () => {
       const busca = page.getByRole('dialog', { name: 'Adicionar aluno' });
       await busca.getByRole('radio', { name: NOME_LONGO.nome }).click();
       await expect(busca).toBeHidden();
-      await escolherNaLista(page, folha, 'Início', '09:30', 'Início (Brasília)');
-      await expect(folha.getByRole('button', { name: 'Fim: 10:30. Escolher.', exact: true })).toBeVisible();
+      await escolherInicio(page, folha, '09:30');
+      await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('10:30');
       const chip = (await folha.getByRole('button', { name: `Remover ${NOME_LONGO.nome}`, exact: true }).boundingBox())!;
       const caixa = (await folha.boundingBox())!;
       expect(chip.x + chip.width).toBeLessThanOrEqual(caixa.x + caixa.width);
@@ -239,10 +252,10 @@ test.describe('Notificações do compromisso', () => {
     const busca = page.getByRole('dialog', { name: 'Adicionar aluno' });
     await busca.getByRole('radio', { name: ANA.nome }).click();
     await expect(busca).toBeHidden();
-    await escolherNaLista(page, folha, 'Início', '09:30', 'Início (Brasília)');
-    // No painel rápido não há notificações (como no Google); ficam em "Mais opções".
-    await expect(notificacao(folha, 1)).toHaveCount(0);
-    await folha.getByRole('button', { name: 'Mais opções', exact: true }).click();
+    await escolherInicio(page, folha, '09:30');
+    // Editor unificado (30/11): o formulário inteiro de uma vez, as notificações já à vista (sem "Mais opções").
+    await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
+    await expect(notificacao(folha, 1)).toBeVisible();
     return folha;
   }
 
@@ -282,7 +295,7 @@ test.describe('Notificações do compromisso', () => {
       // 29 dias passa de 28 dias: erro na linha, sem repetir o valor, e nada é enviado.
       await quantidade(folha, 2).fill('29');
       await escolherNaLista(page, notificacao(folha, 2), 'Unidade', 'dias', 'Unidade da notificação 2');
-      const marcar = folha.getByRole('button', { name: 'Marcar compromisso', exact: true });
+      const marcar = folha.getByRole('button', { name: 'Salvar', exact: true });
       await marcar.click();
       await expect(notificacao(folha, 2).getByText('De 1 minuto a 28 dias antes.', { exact: true })).toBeVisible();
       await expect(folha.getByText('Confira os campos destacados.')).toBeVisible();
@@ -338,7 +351,7 @@ test.describe('Notificações do compromisso', () => {
     await expect(folha.getByRole('button', { name: 'Adicionar notificação', exact: true })).toBeFocused();
     await expect(folha.getByText('Notificações · 0 de 5', { exact: true })).toBeVisible();
     await page.screenshot({ path: captura('notificacoes-vazia-1280.png') });
-    await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+    await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(folha).toBeHidden();
     expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
       { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [] },
@@ -361,7 +374,7 @@ test.describe('Notificações do compromisso', () => {
     await expect(notificacao(folha, 2).getByRole('button', { name: 'Unidade: horas. Escolher.', exact: true })).toBeVisible();
     await expect(quantidade(folha, 3)).toHaveValue('90');
     await notificacao(folha, 1).getByRole('button', { name: 'Remover a notificação 1', exact: true }).click();
-    await folha.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(folha).toBeHidden();
     expect(pedidos.filter((p) => p.metodo === 'PUT').map((p) => p.corpo)).toEqual([expect.objectContaining({ lembretesMinutos: [120, 90], versao: 0 })]);
   });
@@ -416,7 +429,7 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
 
     await bloco.click();
     await resumo.getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
-    const detalhe = page.getByRole('dialog', { name: 'Compromisso' });
+    const detalhe = page.getByRole('dialog', { name: 'Compromisso', exact: true });
     await expect(detalhe).toBeVisible();
     await expect(resumo).toBeHidden();
     await detalhe.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -438,15 +451,18 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const painel = page.getByRole('alertdialog', { name: 'Cancelar este compromisso?' });
     await expect(painel).toBeVisible();
     await page.screenshot({ path: captura('f13-cancelar-1280.png') });
+    // "Voltar" desiste da confirmação e fica no balão, sem cancelar nada.
     await painel.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(painel).toBeHidden();
     await expect(detalhe).toBeHidden();
+    await expect(resumo).toBeVisible();
+    expect(corposDe(pedidos, 'POST', '/agenda/compromissos/k1/situacao')).toEqual([]);
 
-    await bloco.click();
     await resumo.getByRole('button', { name: 'Cancelar compromisso', exact: true }).click();
     await painel.getByRole('button', { name: 'Cancelar compromisso', exact: true }).click();
-    await expect(painel).toBeHidden();
-    await expect(detalhe.getByText('Cancelado', { exact: true }).first()).toBeVisible();
+    // Cancelado, o balão fecha (como o excluir do Google Agenda) e o bloco relido diz "cancelado".
+    await expect(resumo).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia, das 9h às 10h, cancelado/ })).toBeVisible();
     expect(corposDe(pedidos, 'POST', '/agenda/compromissos/k1/situacao')).toEqual([{ cancelado: true, versao: 0 }]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -462,7 +478,7 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const b = (await bloco.boundingBox())!;
     const r = (await resumo.boundingBox())!;
     expect(r.x >= b.x + b.width).toBe(true);
-    // O Tab anda dentro do resumo (fechar e as ações).
+    // O Tab anda dentro do resumo (as ações e o fechar).
     await page.keyboard.press('Tab');
     await expect(resumo.locator(':focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -482,7 +498,7 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     await page.getByRole('button', { name: 'Criar', exact: true }).click();
     await page.getByRole('menuitem', { name: /^Compromisso com aluno/ }).click();
     const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-    await folha.getByRole('button', { name: 'Marcar compromisso', exact: true }).click();
+    await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(folha.getByText('Escolha ao menos um aluno.')).toBeVisible();
     await page.screenshot({ path: captura('f12-erros-1280-escuro.png') });
     await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
@@ -529,8 +545,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
     await expect(folha).toBeVisible();
     await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('21/10/2026');
-    await expect(folha.getByRole('button', { name: 'Início: 14:00. Escolher.', exact: true })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Fim: 15:00. Escolher.', exact: true })).toBeVisible();
+    await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('14:00');
+    await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('15:00');
     await page.screenshot({ path: captura('f13-horario-vazio-1280.png') });
   });
 

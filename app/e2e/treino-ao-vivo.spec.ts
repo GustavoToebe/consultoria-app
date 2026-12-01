@@ -58,8 +58,8 @@ for (const largura of [390, 1280]) {
     // A terceira WS não foi feita da última vez: a linha fica, com "—".
     await expect(anterior(page, 3, 'sem registro')).toBeVisible();
 
-    // A tela redesenhada (25/11) tirou o cartão Duração/Volume/Séries: o tempo fica no topo (só depois da 1ª série).
-    await expect(page.getByLabel(/^Duração do treino/)).toHaveCount(0);
+    // O resumo ao vivo fica no topo fixo (30/11); sem "Começar treino" nem série marcada, a duração ainda não começou.
+    await expect(page.getByLabel('Duração do treino: ainda não começou', { exact: true })).toBeVisible();
     await expect(page.getByText('Séries 0 de 3 feitas', { exact: true })).toBeVisible();
 
     await peso(page, 1).fill('60');
@@ -78,9 +78,9 @@ for (const largura of [390, 1280]) {
     await marcar(page, 2);
     await expect(page.getByText('Séries 2 de 3 feitas', { exact: true })).toBeVisible();
 
-    // Na lista do dia a mesma faixa, no lugar do "N de M séries feitas".
+    // Na lista do dia o mesmo resumo, no lugar do "N de M séries feitas" (conta todas as marcadas, D9).
     await page.goto(LISTA);
-    await expect(page.getByLabel('2 de 3 séries feitas', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('2 séries feitas', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Volume: 1.100 kg', { exact: true })).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -116,7 +116,7 @@ for (const largura of [390, 1280]) {
 test('a coluna "Anterior" aparece sem internet (vem no pacote)', async ({ page }) => {
   await abrir(page, true);
   await page.goto(LISTA);
-  await expect(page.getByLabel('0 de 3 séries feitas', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('0 séries feitas', { exact: true })).toBeVisible();
   await page.context().setOffline(true);
   await page.getByRole('link', { name: /Supino de teste/ }).first().click();
   await expect(anterior(page, 1, '60 kg × 10')).toBeVisible();

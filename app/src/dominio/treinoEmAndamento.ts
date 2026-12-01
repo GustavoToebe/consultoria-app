@@ -34,3 +34,89 @@ export function treinoEmAndamento({
   }
   return escolhida?.sessao ?? null;
 }
+
+/** O treino em andamento da barra (30/11): a sessão, o dia, o início gravado e a última série marcada. */
+export interface TreinoIniciado {
+  sessao: Sessao;
+  data: string;
+  /** Instante do "Começar treino" (ou da 1ª série); `null` se só há série marcada sem início (chave ligada no meio). */
+  inicio: string | null;
+  /** `alteradoEm` da última série marcada desse treino; `null` sem nenhuma. */
+  ultimaSerieEm: string | null;
+}
+
+/** Quatro horas sem série marcada: o treino foi esquecido aberto ("Ainda treinando?"). */
+export const ESQUECIDO_APOS_MS = 4 * 60 * 60 * 1000;
+
+const ontem = (iso: string): string => {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a!, m! - 1, d! - 1)).toISOString().slice(0, 10);
+};
+
+/**
+ * A barra "Treino em andamento" (pedido de 30/11): um treino começado ("Começar treino" grava o início no aparelho) ou com
+ * série marcada, ainda não concluído. Vale o início de hoje ou da véspera (o treino que atravessa a meia-noite) e a série
+ * marcada hoje; com mais de um, o da atividade mais recente (início ou última série). Lê só o aparelho (registros e os
+ * inícios do SQLite): sobrevive a fechar o app, reiniciar e ficar sem internet. `inicios` é `versao|sessao|data → instante`.
+ */
+export function treinoIniciado({ versaoId, sessoes, registros, inicios, hoje, concluida }: {
+  versaoId: string | null;
+  sessoes: readonly Sessao[];
+  registros: readonly (Registro & { exercicioUid?: string })[];
+  inicios: Readonly<Record<string, string>>;
+  hoje: string;
+  /** O treino (sessão e dia) já foi concluído nesta versão? */
+  concluida: (sessaoUid: string, data: string) => boolean;
+}): TreinoIniciado | null {
+  if (!versaoId) return null;
+  const dias = [hoje, ontem(hoje)];
+  const candidatos = new Map<string, { sessaoUid: string; data: string; inicio: string | null; ultimaSerieEm: string | null }>();
+  for (const [chave, instante] of Object.entries(inicios)) {
+    const [v, s, d] = chave.split('|');
+    if (v !== versaoId || !s || !d || !dias.includes(d)) continue;
+    candidatos.set(`${s}|${d}`, { sessaoUid: s, data: d, inicio: instante, ultimaSerieEm: null });
+  }
+  for (const r of registros) {
+    if (!r.concluida || r.planoVersaoId !== versaoId) continue;
+    const k = `${r.sessaoUid}|${r.data}`;
+    const c = candidatos.get(k);
+    if (c) {
+      if (!c.ultimaSerieEm || r.alteradoEm > c.ultimaSerieEm) c.ultimaSerieEm = r.alteradoEm;
+    } else if (r.data === hoje) {
+      candidatos.set(k, { sessaoUid: r.sessaoUid, data: r.data, inicio: null, ultimaSerieEm: r.alteradoEm });
+    }
+  }
+  let escolhido: (TreinoIniciado & { atividade: string }) | null = null;
+  for (const c of candidatos.values()) {
+    const sessao = sessoes.find((s) => s.uid === c.sessaoUid);
+    if (!sessao || concluida(c.sessaoUid, c.data)) continue;
+    const atividade = [c.inicio, c.ultimaSerieEm].filter((x): x is string => !!x).sort().at(-1) ?? '';
+    if (escolhido && atividade <= escolhido.atividade) continue;
+    escolhido = { sessao, data: c.data, inicio: c.inicio, ultimaSerieEm: c.ultimaSerieEm, atividade };
+  }
+  return escolhido ? { sessao: escolhido.sessao, data: escolhido.data, inicio: escolhido.inicio, ultimaSerieEm: escolhido.ultimaSerieEm } : null;
+}
+
+/** "Ainda treinando?": mais de 4 h desde a última série marcada (ou desde o início, sem série nenhuma). */
+export function treinoEsquecido(t: Pick<TreinoIniciado, 'inicio' | 'ultimaSerieEm'>, agora: Date): boolean {
+  const referencia = Date.parse(t.ultimaSerieEm ?? t.inicio ?? '');
+  return !Number.isNaN(referencia) && agora.getTime() - referencia > ESQUECIDO_APOS_MS;
+}
+
+/**
+ * Duração do treino esquecido ao concluir: do início até a última série marcada (e não até agora, que daria 9 horas).
+ * `null` sem início, sem série ou com o relógio ao contrário; o servidor ainda confere 60 s a 6 h (`validarConclusao`).
+ */
+export function duracaoAteUltimaSerie(t: Pick<TreinoIniciado, 'inicio' | 'ultimaSerieEm'>): number | null {
+  if (!t.inicio || !t.ultimaSerieEm) return null;
+  const s = Math.round((Date.parse(t.ultimaSerieEm) - Date.parse(t.inicio)) / 1000);
+  return Number.isNaN(s) || s < 0 ? null : s;
+}
+
+/**
+ * Para onde a volta ao treino leva quando o app não sabe em que exercício o aluno estava (reaberto ou recarregado): o
+ * primeiro com série por fazer, senão o primeiro; sessão sem exercício = `null` (a lista do dia).
+ */
+export function exercicioParaVoltar(sessao: Pick<Sessao, 'exercicios'>, feita: (serieUid: string) => boolean): string | null {
+  return (sessao.exercicios.find((e) => e.series.some((s) => !feita(s.uid))) ?? sessao.exercicios[0])?.uid ?? null;
+}

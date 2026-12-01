@@ -3,6 +3,7 @@ import type {
   EventoDetalhe, EventoRequest, OcorrenciaDeEvento, RepeticaoDeEvento, TipoDeRepeticaoDeEvento,
 } from '../api/agendaTipos';
 import { CHAVES_DA_AGENDA } from '../tema/tokens';
+import { conferirLembretes, LEMBRETES_PADRAO, type LinhaDeLembrete, linhasDosMinutos } from './antecedenciaDoLembrete';
 import { DIAS_DA_SEMANA, DIAS_NO_TEXTO, diaDaSemanaDaData, horaValida, juntarComE } from './agendaPresencial';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
@@ -60,12 +61,6 @@ export interface FormularioDaRepeticaoDoEvento {
 }
 
 export const SEM_REPETICAO_DO_EVENTO: FormularioDaRepeticaoDoEvento = { tipo: 'NENHUMA', dias: [], fim: 'NUNCA', ate: '', vezes: '' };
-
-export const OPCOES_DE_FIM_DA_REPETICAO: readonly { valor: FormularioDaRepeticaoDoEvento['fim']; rotulo: string }[] = [
-  { valor: 'NUNCA', rotulo: 'Nunca' },
-  { valor: 'DATA', rotulo: 'Numa data' },
-  { valor: 'VEZES', rotulo: 'Depois de' },
-];
 
 export type CampoDaRepeticaoDoEvento = 'tipo' | 'dias' | 'fim' | 'ate' | 'vezes';
 export type ErrosDaRepeticaoDoEvento = Partial<Record<CampoDaRepeticaoDoEvento, string>>;
@@ -154,12 +149,6 @@ export function textoDaRepeticaoDoEvento(r: RepeticaoDeEvento | null | undefined
 
 // ---- Escopo de série ----
 
-export const ROTULOS_DO_ESCOPO_DO_EVENTO: Record<EscopoDaSerie, string> = {
-  ESTA: 'Somente este evento',
-  SEGUINTES: 'Este e os seguintes',
-  TODAS: 'Todos os eventos da série',
-};
-
 interface RestricoesDoEscopoDoEvento {
   /** A data do formulário é outra que a da ocorrência: só vale em `ESTA` (400 `DATA_SO_NESTA_OCORRENCIA`). */
   mudouData?: boolean;
@@ -221,42 +210,17 @@ export interface FormularioDoEvento {
   hora: string;
   duracao: string;
   repeticao: FormularioDaRepeticaoDoEvento;
+  /** As notificações (0 a 5), como as do compromisso; o evento novo sugere 30 min, o antigo sem lembrete fica vazio. */
+  lembretes: LinhaDeLembrete[];
 }
 
 export type ErrosDoEvento = Partial<Record<keyof FormularioDoEvento, string>>;
-
-const diasIguais = (a: readonly DiaDaSemana[], b: readonly DiaDaSemana[]) => {
-  const na = DIAS_DA_SEMANA.filter((d) => a.includes(d));
-  const nb = DIAS_DA_SEMANA.filter((d) => b.includes(d));
-  return na.length === nb.length && na.every((d, i) => d === nb[i]);
-};
-
-/**
- * A repetição que a lista do painel rápido grava sozinha. Dias a mais ou um fim diferente do padrão ("Nunca")
- * só se ajustam no formulário completo.
- */
-function repeticaoPersonalizada(r: FormularioDaRepeticaoDoEvento, data: string): boolean {
-  const preset = trocarTipoDaRepeticaoDoEvento({ ...SEM_REPETICAO_DO_EVENTO, dias: [] }, r.tipo, data);
-  return r.fim !== preset.fim || r.ate.trim() !== preset.ate.trim() || r.vezes.trim() !== preset.vezes.trim() || !diasIguais(r.dias, preset.dias);
-}
-
-/**
- * Campos que o formulário completo guarda e o painel rápido não mostra por inteiro, quando fogem do padrão de um
- * evento novo. Nomes na ordem do formulário (Quando, depois Detalhes). Vazio = sem a linha.
- * Título, dia inteiro, agenda e local ficam no painel rápido.
- */
-export function linhaDoCompletoDoEvento(form: FormularioDoEvento): string | null {
-  const nomes: string[] = [];
-  if (repeticaoPersonalizada(form.repeticao, form.data)) nomes.push('repetição');
-  if (form.descricao.trim()) nomes.push('descrição');
-  return nomes.length ? `Também preenchido em Mais opções: ${nomes.join(', ')}.` : null;
-}
 
 /** Evento novo; `hora` já preenchida quando a pessoa tocou num horário da grade. */
 export function formularioDeEventoNovo(agendaId: string, data: string, hora = ''): FormularioDoEvento {
   return {
     agendaId, titulo: '', local: '', descricao: '', data: dataParaTela(data), diaInteiro: false, hora, duracao: String(DURACAO_PADRAO_DO_EVENTO),
-    repeticao: { ...SEM_REPETICAO_DO_EVENTO, dias: [] },
+    repeticao: { ...SEM_REPETICAO_DO_EVENTO, dias: [] }, lembretes: linhasDosMinutos(LEMBRETES_PADRAO),
   };
 }
 
@@ -266,7 +230,7 @@ const minutosEntre = (inicio: string, fim: string) => Math.round((Date.parse(fim
  * O formulário de um evento já gravado. Mostra a ocorrência aberta (com a exceção aplicada: data, hora, título) e a regra de
  * repetição; sem ocorrência (a aberta foi cancelada), a regra.
  */
-export function formularioDoEvento(e: EventoDetalhe, ocorrencia: OcorrenciaDeEvento | null = e.ocorrencia): FormularioDoEvento {
+export function formularioDoEvento(e: EventoDetalhe,ocorrencia: OcorrenciaDeEvento | null = e.ocorrencia): FormularioDoEvento {
   const o = ocorrencia;
   const r = e.repeticao;
   const duracao = o && !o.diaInteiro ? minutosEntre(o.inicio, o.fim) : e.duracaoMinutos;
@@ -286,6 +250,7 @@ export function formularioDoEvento(e: EventoDetalhe, ocorrencia: OcorrenciaDeEve
       ate: dataParaTela(r.ate ?? null),
       vezes: r.vezes != null ? String(r.vezes) : '',
     },
+    lembretes: linhasDosMinutos(e.lembretesMinutos),
   };
 }
 
@@ -310,7 +275,7 @@ export interface OpcoesDoPedidoDoEvento {
 
 /** Confere o formulário e monta o pedido. Hora e duração só no evento com horário; título, local e descrição aparados. */
 export function pedidoDoEvento(f: FormularioDoEvento, opcoes: OpcoesDoPedidoDoEvento = {}):
-  { erros: ErrosDoEvento; errosDaRepeticao: ErrosDaRepeticaoDoEvento; pedido: EventoRequest | null } {
+  { erros: ErrosDoEvento; errosDaRepeticao: ErrosDaRepeticaoDoEvento; errosDosLembretes: Record<string, string>; pedido: EventoRequest | null } {
   const erros: ErrosDoEvento = {};
   if (!f.agendaId) erros.agendaId = 'Escolha a agenda.';
   const titulo = f.titulo.trim();
@@ -343,13 +308,17 @@ export function pedidoDoEvento(f: FormularioDoEvento, opcoes: OpcoesDoPedidoDoEv
   const semRepeticao = serie?.escopo === 'ESTA';
   const rep = semRepeticao ? { erros: {} as ErrosDaRepeticaoDoEvento, repeticao: null } : repeticaoDoEvento(f.repeticao, data);
   if (Object.keys(rep.erros).length) erros.repeticao = 'Confira a repetição.';
-  if (Object.keys(erros).length || !data) return { erros, errosDaRepeticao: rep.erros, pedido: null };
+  const lembretes = conferirLembretes(f.lembretes);
+  if (lembretes.lista) erros.lembretes = lembretes.lista;
+  const errosDosLembretes = lembretes.porLinha;
+  if (Object.keys(erros).length || !data || !lembretes.minutos) return { erros, errosDaRepeticao: rep.erros, errosDosLembretes, pedido: null };
   return {
     erros,
     errosDaRepeticao: rep.erros,
+    errosDosLembretes,
     pedido: {
       agendaId: f.agendaId, titulo, local: local || null, descricao: descricao || null, data, diaInteiro: f.diaInteiro, hora, duracaoMinutos,
-      repeticao: rep.repeticao, ...(opcoes.versao !== undefined ? { versao: opcoes.versao } : {}),
+      repeticao: rep.repeticao, lembretesMinutos: lembretes.minutos, ...(opcoes.versao !== undefined ? { versao: opcoes.versao } : {}),
     },
   };
 }
@@ -471,7 +440,8 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
     case 'EVENTO_INVALIDO': return 'Confira o título, a hora e a duração do evento.';
     case 'EVENTO_SEM_SERIE': return 'Este evento não se repete mais. Feche e abra de novo para ver a versão atual.';
     case 'OCORRENCIA_OBRIGATORIA': return 'Abra o evento pela agenda para alterar só este ou os seguintes.';
-    case 'DATA_SO_NESTA_OCORRENCIA': return 'A data só muda em "Somente este evento".';
+    case 'DATA_SO_NESTA_OCORRENCIA': return 'A data só muda em "Só este".';
+    case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os seguintes" ou "Todos".';
     case 'AGENDA_SO_NA_SERIE_TODA': return 'A agenda só muda para a série toda.';
     case 'PERIODO_INVALIDO': return 'O período escolhido é inválido. Volte e tente de novo.';
     case 'FILTRO_INVALIDO': return 'O filtro escolhido é inválido. Tente de novo.';
@@ -479,4 +449,18 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
       return `Outra pessoa ou aba alterou ${contexto === 'agenda' ? 'esta agenda' : 'este evento'}. Feche e abra de novo para ver a versão atual.`;
     default: return null;
   }
+}
+
+// ---- Lembretes no aparelho (A3 do plano de 30/11) ----
+
+/**
+ * As ocorrências de evento no formato dos lembretes locais do compromisso (`dominio/lembretesCompromisso`), para o mesmo
+ * agendador disparar os dois: id único por ocorrência (`evento:<id>:<dataOriginal>`) e sempre "agendada" (evento excluído
+ * não vem na lista).
+ */
+export function eventosParaLembrete(ocorrencias: readonly OcorrenciaDeEvento[]):
+  { id: string; inicio: string; situacao: 'AGENDADO'; lembretesMinutos: number[] }[] {
+  return ocorrencias.map((o) => ({
+    id: `evento:${o.eventoId}:${o.dataOriginal}`, inicio: o.inicio, situacao: 'AGENDADO', lembretesMinutos: o.lembretesMinutos,
+  }));
 }

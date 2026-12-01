@@ -1,8 +1,8 @@
-import { ChevronRight, Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
+import { Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
+import { LARGURA_UTIL_DOS_ITENS, secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
 import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
@@ -10,27 +10,27 @@ import {
   adicionarItem, type ConteudoMobilidade, excluirSecaoPedeConfirmacao, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
-import { metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre } from '../../dominio/resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
-import { AlcaDeArraste, type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
-import { sobre as sobOPonteiro } from '../../ui/sobre';
+import { FOLGA_DO_BOTAO } from '../../ui/folgaDoBotao';
 import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
-import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
-import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { ItensDaSecao } from './ItemDeMobilidade';
 import { PreviaDaMobilidade } from './PreviaDaMobilidade';
@@ -45,6 +45,9 @@ const MAXIMO_DE_ITENS = 40;
  * (`CartaoRefeicao`). shortcut: valor repetido nos três editores; se mudar, extrair um token e usar nos três.
  */
 const FAIXA_DO_PAINEL = 6;
+
+/** A coluna do Resumo rola por dentro quando passa da janela, por cima do conteúdo que passa embaixo (web). */
+const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle;
 
 /** Id no DOM (web) do cartão da seção: `mostrarAbaixoDaBarra` rola até ele ao adicionar ou escolher uma seção. */
 const idDaSecao = (uid: string) => `secao-${uid}`;
@@ -62,12 +65,14 @@ type DesfazerDaTela = Desfazer<ConteudoMobilidade> & { voltarPara?: string; seca
 
 /**
  * Seções e itens da mobilidade na receita do editor de treino (30/11), para o plano do aluno e o modelo do Planejamento (o
- * topo de cada um fica com o editor dele). Em duas colunas: o índice à esquerda (260 px, grudado ao rolar: "Sobre o modelo",
- * as seções com a alça de arrastar e, embaixo, "Adicionar próxima seção"), o editor no meio (flexível: a linha "Sobre o
- * modelo" e o cartão da seção com a faixa de ação) e, da faixa larga em diante, o Resumo fixo à direita (320 px, o do
- * treino); abaixo dela o Resumo vira a faixa compacta acima das colunas. Empilhado (celular), cada seção é um cartão, com a
- * alça no cabeçalho. Mover fica na alça e no ⋯; excluir seção com itens confirma num painel; remover tem "Desfazer". A
- * prévia do modelo inteiro saiu da coluna: é o "Ver como o aluno vê" do Resumo. Nada salva sozinho.
+ * topo de cada um fica com o editor dele). Em duas colunas: à esquerda o cartão "Nesta página" (`ui/IndiceDeSecoes`, o
+ * mesmo do editor de questionário; 260 px, grudado ao rolar com a altura da área visível: "Sobre o modelo", as seções com o
+ * ponto de pendência), o editor no meio (flexível: a linha "Sobre o modelo", o cartão da seção com a faixa de ação e,
+ * embaixo dele, o bloco "Adicionar próxima seção") e, da faixa larga em diante, o Resumo à direita (320 px, o do treino, também da altura da área,
+ * para as duas colunas terminarem juntas); abaixo dela o Resumo vira a faixa compacta acima das colunas. Empilhado
+ * (celular), cada seção é um cartão, com a alça no cabeçalho. Na tela larga mover a seção fica no ⋯ do cartão (o índice
+ * compartilhado não tem alça); no celular, na alça e no ⋯. Excluir seção com itens confirma num painel; remover tem
+ * "Desfazer". A prévia do modelo inteiro é o "Ver como o aluno vê" do Resumo. Nada salva sozinho.
  */
 export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situacao, sobre }: {
   conteudo: ConteudoMobilidade;
@@ -83,8 +88,12 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [desfazer, setDesfazer] = useState<DesfazerDaTela | null>(null);
   const duas = useDuasColunas();
   const tres = useTresColunas();
-  // Web: o índice gruda abaixo da barra ao rolar e rola por dentro se passar da janela, como o do questionário.
+  // Web: o índice e o Resumo grudam abaixo da barra ao rolar com a altura da área visível inteira (não só como máximo),
+  // como o índice e a prévia do questionário: as duas colunas terminam juntas, na base da janela, e rolam por dentro.
   const fixo = useFixoAbaixoDaBarra();
+  // A altura desconta a folga do botão de voltar ao topo (`FOLGA_DO_BOTAO`, no fim da rolagem), como no detalhe da
+  // auditoria: no fim da página o `sticky` não passa do fim da linha, e uma coluna mais alta que isso subia sob a barra.
+  const colunaCheia = fixo && typeof fixo.maxHeight === 'number' ? [fixo, { height: fixo.maxHeight + espaco(2) - FOLGA_DO_BOTAO }] : null;
   const { rolarAte } = useRolagem();
   const web = Platform.OS === 'web';
   // Seção do editor; a que sumiu (removida, modelo recarregado) cai na primeira.
@@ -186,7 +195,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const painel = (sec: SecaoMobilidade, si: number, noEditor: boolean) => (
     <PainelDaSecao key={sec.uid} secao={sec} posicao={si} total={mob.secoes.length} noEditor={noEditor} itemNovo={itemNovo}
       itemAberto={itemAberto} aoAbrirItem={(uid) => { setItemAberto(uid); if (uid !== itemNovo) setItemNovo(null); }}
-      // Empilhado a alça fica no cabeçalho do cartão; em duas colunas ela é do item do índice.
+      // Empilhado a alça fica no cabeçalho do cartão; em duas colunas mover é pelo ⋯ (o índice compartilhado não tem alça).
       alca={noEditor || mob.secoes.length < 2 ? null : <AlcaDeArraste arraste={arraste} indice={si} />}
       aviso={avisoNaSecao && desfazer?.secaoDoItem === sec.uid ? barra : null}
       aoMudarTitulo={(titulo) => alterarSecao(si, (x) => ({ ...x, titulo }))}
@@ -198,13 +207,29 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
       aoAdicionarItem={() => { const { conteudo, uid } = adicionarItem(mob, si); aoMudar(conteudo); setItemNovo(uid); setItemAberto(uid); }} />
   );
 
-  // O único lugar de adicionar seção: no fim do índice (PC) ou dos cartões (celular), como "Adicionar próxima refeição".
+  // O único lugar de adicionar seção, o bloco tracejado "Adicionar próxima seção" (como "Adicionar próxima refeição"): no PC
+  // embaixo do cartão da seção, no editor (o índice "Nesta página" é navegação, não lugar de ação); no celular, no fim dos cartões.
   const adicionar = (
     <BlocoAdicionar titulo="Adicionar próxima seção" descricao="Um bloco do plano, como Aquecimento ou Alongamento.">
       <BotaoDoBloco rotulo="Adicionar seção" tipo="acao" Icone={Plus} desabilitado={mob.secoes.length >= MAXIMO_DE_SECOES}
         motivo={`No máximo ${MAXIMO_DE_SECOES} seções.`} aoTocar={adicionarSecao} />
     </BlocoAdicionar>
   );
+  // "Nesta página": "Sobre o modelo" (ícone, fora da numeração) e as seções na ordem, com o que trava o salvar no ponto âmbar.
+  const antesDasSecoes = sobre ? 1 : 0;
+  const itensDoIndice: ItemDeSecao[] = [
+    ...(sobre ? [{ chave: ID_DO_SOBRE, icone: NotebookTabs, titulo: 'Sobre o modelo', meta: 'Nome, descrição e orientações',
+      pendencia: sobre.campos.erroDoNome ? 'falta o nome do modelo' : null, dica: 'Abre a linha no topo do editor.' }] : []),
+    ...mob.secoes.map((sec, si) => ({ chave: sec.uid, numero: si + 1, titulo: tituloDaSecao(sec, si), meta: resumoDaSecao(sec), pendencia: correcaoDaSecao(sec) })),
+  ];
+  const escolherNoIndice = (i: number) => {
+    if (sobre && i === 0) { setSobreAberto(true); setFocoNoSobre((f) => ({ alvo: 'titulo', vez: (f?.vez ?? 0) + 1 })); return; }
+    const sec = mob.secoes[i - antesDasSecoes];
+    if (!sec) return;
+    setEscolhidaUid(sec.uid); setItemNovo(null);
+    // Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela.
+    if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);
+  };
   const resumo = (compacto: boolean) => (
     <ResumoDaMobilidade conteudo={mob} situacao={situacao} compacto={compacto} aoAbrirPendencia={abrirPendencia} aoVerComoAluno={() => setVerComoAluno(true)} />
   );
@@ -227,28 +252,17 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     </View>
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
     {duas && escolhida ? <LinhaComPrevia>
-      <View role="navigation" aria-label="Índice da mobilidade"
-        style={[estilos.indice, fixo ? [fixo, estilos.folgaDoAnel, { overflowY: 'auto' } as unknown as ViewStyle] : null]}>
-        {/* Fora do grupo das seções: não é seção, não se arrasta e não entra na ordem. */}
-        {sobre ? <ItemDoSobre comProblema={!!sobre.campos.erroDoNome} aoTocar={() => { setSobreAberto(true); setFocoNoSobre((f) => ({ alvo: 'titulo', vez: (f?.vez ?? 0) + 1 })); }} /> : null}
-        <View style={estilos.itensDoIndice} role="group" accessibilityLabel="Seções da mobilidade">
-          {/* Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela. */}
-          {mob.secoes.map((sec, si) => <ItemDoIndice key={sec.uid} secao={sec} posicao={si} total={mob.secoes.length} arraste={arraste}
-            escolhida={sec.uid === escolhida.uid} aoEscolher={() => {
-              setEscolhidaUid(sec.uid); setItemNovo(null);
-              if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);
-            }} />)}
-        </View>
-        {adicionar}
-      </View>
+      <IndiceDeSecoes itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
+        aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, colunaCheia]} />
       <View style={estilos.editor}>
         {linhaDoSobre}
         {painel(escolhida, mob.secoes.indexOf(escolhida), true)}
+        <View style={estilos.blocoNoEditor}>{adicionar}</View>
       </View>
       {tres ? (
-        <FixoAbaixoDaBarra rola style={estilos.colunaDoResumo} testID="coluna-resumo-mobilidade">
-          <Cartao faixa titulo="Resumo">{resumo(false)}</Cartao>
-        </FixoAbaixoDaBarra>
+        <View style={[estilos.colunaDoResumo, colunaCheia, fixo ? ROLA_POR_DENTRO : null]} testID="coluna-resumo-mobilidade">
+          <Cartao faixa titulo="Resumo" style={estilos.cartaoCheio}>{resumo(false)}</Cartao>
+        </View>
       ) : null}
     </LinhaComPrevia> : <>
       {mob.secoes.flatMap((sec, si) => {
@@ -272,54 +286,11 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
 }
 
 /**
- * O 1º item do índice, "Sobre o modelo": não é seção (sem número, sem alça, sem "Editando"); leva até a linha recolhível no
- * topo do editor e a abre. A mesma caixa do item da lista (cantos 12, 44 de alvo, fundo só no hover), com o ícone no lugar
- * do número, para as bordas do índice ficarem alinhadas.
- */
-function ItemDoSobre({ comProblema, aoTocar }: { comProblema: boolean; aoTocar: () => void }) {
-  const { cores, bordas } = useTema();
-  const linha = 'Nome, descrição e orientações';
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Sobre o modelo${comProblema ? ', corrigir' : ''}. ${linha}`}
-      accessibilityHint="Abre a linha no topo do editor." onPress={aoTocar}
-      style={(estado) => [estilos.itemDoSobre, {
-        borderWidth: bordas.bloco, borderLeftWidth: 4, borderColor: 'transparent',
-        borderLeftColor: comProblema ? cores.perigo : 'transparent',
-        backgroundColor: sobOPonteiro(estado) ? cores.sobre : 'transparent',
-      }]}>
-      <View aria-hidden style={estilos.iconeDoSobre}><NotebookTabs size={18} color={cores.textoSuave} strokeWidth={2} /></View>
-      <View style={estilos.textosDoSobre}>
-        <Texto style={estilos.tituloDoSobre} numberOfLines={2}>Sobre o modelo</Texto>
-        {comProblema ? <View style={estilos.linha}><Selo texto="Corrigir" tipo="perigo" /></View> : null}
-        <Texto variante="pequeno" numberOfLines={2}>{linha}</Texto>
-      </View>
-      <ChevronRight size={18} color={cores.textoSuave} strokeWidth={2} />
-    </Pressable>
-  );
-}
-
-/** A seção no índice: o `ItemDaListaDoEditor` com a alça, o "Corrigir" e o resumo dos itens. */
-function ItemDoIndice({ secao: sec, posicao, total, arraste, escolhida, aoEscolher }: {
-  secao: SecaoMobilidade; posicao: number; total: number; arraste: ArrasteDaLista; escolhida: boolean; aoEscolher: () => void;
-}) {
-  const titulo = sec.titulo.trim() || `Seção ${posicao + 1}`;
-  const linha = resumoDaSecao(sec);
-  const problema = !secaoValida(sec);
-  return (
-    <ItemArrastavel arraste={arraste} indice={posicao}>
-      <ItemDaListaDoEditor numero={posicao + 1} titulo={titulo} linha={linha} escolhido={escolhida}
-        comProblema={problema} selo={problema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
-        rotulo={`Seção ${posicao + 1} de ${total}: ${titulo}${problema ? ', corrigir' : ''}. ${linha}`}
-        alca={<AlcaDeArraste arraste={arraste} indice={posicao} />} aoEscolher={aoEscolher} />
-    </ItemArrastavel>
-  );
-}
-
-/**
  * A seção aberta (o cartão do exercício do treino): no cabeçalho (faixa `superficie3`), "Seção N de M · K itens", o título
  * editável ali mesmo, o ⋯ (mover) e "Excluir seção" (perigo tonal); no corpo, os itens em linhas e o "Novo item". No editor
- * ganha a faixa de ação à esquerda (o único destaque de ação do painel: o "Editando" fica no índice). Com problema, o
- * contorno fica vermelho.
+ * ganha a faixa de ação à esquerda (o único destaque do painel: a seção em edição fica marcada no índice) e o problema fica
+ * só no selo "Corrigir" do cabeçalho: faixa azul com contorno vermelho eram dois estados ao mesmo tempo. Empilhado (sem a
+ * faixa), o problema contorna o cartão de vermelho.
  */
 function PainelDaSecao({ secao: sec, posicao, total, noEditor, itemNovo, itemAberto, aoAbrirItem, alca, aviso, aoMudarTitulo, aoMover, aoExcluir, aoMudarItem, aoMoverItem, aoRemoverItem, aoAdicionarItem }: {
   secao: SecaoMobilidade;
@@ -348,7 +319,7 @@ function PainelDaSecao({ secao: sec, posicao, total, noEditor, itemNovo, itemAbe
   const acoesDoMenu = acoesDeMover({ nome: titulo, posicao, total, aoMover });
   return (
     <AlvoDeRolagem chave={sec.uid}><View nativeID={idDaSecao(sec.uid)}><Cartao
-      style={[noEditor ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null, problema ? { borderColor: cores.perigo } : null]}
+      style={noEditor ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : problema ? { borderColor: cores.perigo } : null}
       cabecalho={
         <View style={[estilos.cabecalho, alca ? estilos.cabecalhoComAlca : null, { backgroundColor: cores.superficie3, borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco }]}>
           {alca}
@@ -386,24 +357,21 @@ function PainelDaSecao({ secao: sec, posicao, total, noEditor, itemNovo, itemAbe
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   // Índice de 260 px (o do questionário, 28/11).
-  indice: { width: LARGURA_DO_INDICE_DO_EDITOR, flexShrink: 0, gap: espaco(2) },
-  // Grudado e rolando por dentro (web), o índice cortaria o halo de 4 px do item em edição e o anel de foco: a folga de 4
-  // devolve o espaço e a margem negativa a desconta, para a coluna seguir com 260 e no mesmo lugar.
-  folgaDoAnel: { width: LARGURA_DO_INDICE_DO_EDITOR + 8, margin: -4, padding: 4 },
-  itensDoIndice: { gap: espaco(1) },
+  indice: { width: LARGURA_DO_INDICE_DO_EDITOR },
   // O editor fica com o resto da linha (sem teto: as três colunas enchem a área, receita do treino de 30/11).
   editor: { flex: 1, minWidth: 0, gap: espaco(3) },
+  // O bloco de adicionar no editor tem a largura de um cartão de ação (a do índice), não a da coluna: em 3440 o botão "cheio"
+  // ia a 2500 px.
+  blocoNoEditor: { width: '100%', maxWidth: LARGURA_DO_INDICE_DO_EDITOR },
   colunaDoResumo: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start' },
-  // A caixa do `ItemDaListaDoEditor` (cantos 12, recuos 8 e 10, 44 de alvo), com o ícone no lugar do número.
-  itemDoSobre: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.25), minHeight: ALVO_TOQUE, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1.25) },
-  iconeDoSobre: { width: 28, alignItems: 'center' },
-  textosDoSobre: { flex: 1, gap: 4 },
-  tituloDoSobre: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 20 },
+  // O cartão do Resumo ocupa a coluna inteira (a altura da área visível), como o índice ao lado.
+  cartaoCheio: { flexGrow: 1 },
   cabecalhoSecoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   cabecalho: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(0.5), paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
   // Com a alça, o recuo da esquerda fica com ela (a alça já tem a largura do vão), como no exercício.
   cabecalhoComAlca: { paddingLeft: espaco(0.5) },
-  tituloDaSecao: { flex: 1, minWidth: 0, gap: espaco(0.5) },
+  // O título e as ações da seção param na largura útil dos itens: o ⋯ e o "Excluir seção" ficam acima da ponta da lista.
+  tituloDaSecao: { flex: 1, minWidth: 0, maxWidth: LARGURA_UTIL_DOS_ITENS, gap: espaco(0.5) },
   linhaDoContexto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1) },
   contexto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexGrow: 1, flexShrink: 1 },
   acoesDaSecao: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), marginLeft: 'auto' },

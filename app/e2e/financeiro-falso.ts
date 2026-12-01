@@ -768,14 +768,15 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       return json(route, resposta);
     },
     'GET /financeiro/cobrancas': (p, route) => {
-      // Várias situações em OU (VENCIDA = aberta já vencida) e a busca pelo nome do aluno, como a API.
+      // Várias situações em OU (VENCIDA = aberta já vencida, A_VENCER = aberta ainda no prazo) e a busca pelo nome do aluno, como a API.
       const situacoes = p.busca.getAll('situacao');
       const busca = (p.busca.get('busca') ?? '').toLowerCase();
       // Vencimento (`de`/`ate`), emissão (dia de `criadoEm`) e pagamento (`pagoEm`), dias inclusivos como na API.
       const entre = (dia: string | null | undefined, de: string | null, ate: string | null) =>
         (!de && !ate) || (!!dia && (!de || dia >= de) && (!ate || dia <= ate));
       const q = (k: string) => p.busca.get(k);
-      const itens = estado.cobrancas.filter((c) => (!situacoes.length || situacoes.some((s) => (s === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida : c.situacao === s)))
+      const itens = estado.cobrancas.filter((c) => (!situacoes.length || situacoes.some((s) => (s === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida
+        : s === 'A_VENCER' ? c.situacao === 'ABERTA' && !c.vencida : c.situacao === s)))
         && (!busca || (c.alunoNome ?? '').toLowerCase().includes(busca))
         && (!q('alunoId') || c.alunoId === q('alunoId'))
         && entre(c.vencimento, q('de'), q('ate'))

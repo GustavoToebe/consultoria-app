@@ -69,6 +69,9 @@ async function abrir(page: Page, largura: number, opcoes: Opcoes = {}) {
     'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
     'GET /aluno/exercicios/demonstracoes': { corpo: [] },
     'GET /aluno/progresso': { corpo: PONTOS },
+    // Notas do exercício (30/11; o AlunoProvider as busca com o retorno ligado): sem nota.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
   });
   await page.goto(`/aluno/sessao/lay/${exercicio}?data=2026-10-19`);
   await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
@@ -133,11 +136,11 @@ for (const { largura, apoio: larguraDoApoio, terceira } of CASOS) {
     // O primeiro desenho é o empilhado (sem medida ainda): espera as colunas assentarem.
     await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(larguraDoApoio);
     const lateral = await caixa(apoio(page));
-    // O exercício: nome, Histórico e as seções Descanso, Vídeo (embutido) e Como fazer (aberto), sem os botões que abriam folha.
+    // O exercício: nome, Histórico e as seções Descanso e nota (com o Concluir treino ligado a seção ganha a Nota), Vídeo (embutido) e Como fazer (aberto), sem os botões que abriam folha.
     await expect(apoio(page).getByRole('heading', { level: 1, name: 'Remada curvada de teste' })).toBeVisible();
     // Com o histórico aberto na 3ª coluna, o botão que abria a folha sai.
     await expect(apoio(page).getByRole('button', { name: 'Histórico de Remada curvada de teste' })).toHaveCount(terceira ? 0 : 1);
-    for (const secao of ['Descanso', 'Vídeo', 'Como fazer']) await expect(apoio(page).getByRole('heading', { name: secao, exact: true })).toBeVisible();
+    for (const secao of ['Descanso e nota', 'Vídeo', 'Como fazer']) await expect(apoio(page).getByRole('heading', { name: secao, exact: true })).toBeVisible();
     await expect(apoio(page).getByRole('button', { name: /^Descanso 1:30/ })).toBeVisible();
     await expect(apoio(page).getByRole('button', { name: 'Assistir aqui: Remada curvada de teste' })).toBeVisible();
     await expect(apoio(page).getByRole('button', { name: 'Abrir no YouTube: Remada curvada de teste' })).toBeVisible();
@@ -239,6 +242,8 @@ test('3440 × 1440: rolando até o fim das séries, o exercício e a 3ª coluna 
 
 test('1280 × 720: o exercício fica fixo ao rolar pelas séries', async ({ page }) => {
   await abrir(page, 1280, { altura: 720 });
+  // O primeiro desenho é o empilhado: as séries são remontadas em colunas na primeira medida (falha de 30/11: "Element is not attached").
+  await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(380);
   const quinta = marcar(page).nth(4);
   await quinta.scrollIntoViewIfNeeded();
   await expect(quinta).toBeInViewport();

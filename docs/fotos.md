@@ -18,6 +18,27 @@ consultorias/<consultoriaId>/fotos/<fotoId>.jpg
 - Sem compatibilidade com o formato antigo (o objeto se chamava só `<fotoId>`): quando a V008 entrou o bucket estava vazio e as
   fotos desligadas.
 
+## Mídia do treino concluído (30/11, V122; plano `docs/planos/execucao-e-fim-do-treino-30-11.md`, D6)
+O aluno anexa ao treino concluído **até 4 fotos e 1 vídeo**, no mesmo bucket e com a mesma chave `TREINOS_FOTOS_HABILITADO` (desligada,
+o botão "Adicionar foto ou vídeo" some). Metadados na tabela `sessao_midia` (sai com a sessão e com o aluno, em cascata); código em
+`fotos/SessaoMidia*`.
+```
+consultorias/<consultoriaId>/treino/<midiaId>.jpg   (foto)
+consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
+```
+- Nome montado só em `fotos/ChaveDeFoto.deTreino`; o `consultoriaId` vem da linha do aluno ou da mídia, nunca do cliente; nenhum nome
+  de arquivo de pessoa.
+- **Foto:** multipart da API (JPEG ≤ 1 MB, comprimida no aparelho) e `JpegSemMetadados`, como as fotos da atualização; nasce `OK`.
+- **Vídeo:** até 30 s e 25 MB. A API limita o corpo a 1 MiB, então o aparelho pede `…/video/iniciar` e recebe um endereço de PUT
+  pré-assinado (5 min) direto ao bucket; a linha nasce `PENDENTE` e só vira `OK` no `…/video/confirmar`, depois de o servidor conferir
+  o objeto (tamanho e assinatura `ftyp`). Pendente há mais de 1 h sai do banco e o objeto vai para a fila (`SessaoMidiaManutencao`).
+  A leitura é por endereço de 5 min pedido só no toque (`…/link`), sem token nem cookie da API.
+- **Metadados do vídeo (ex.: localização) não são limpos no servidor**: risco aceito (D6).
+- **Remoção:** apagar a mídia, a sessão ou o aluno (anonimização e "Excluir minha conta") enfileira em `foto_remocao`; depois do commit
+  o servidor já tenta apagar no bucket e, se falhar, a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem
+  apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
+- Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
+
 ## Quando uma consultoria sair: apagar tudo dela pelo prefixo
 Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`. Para encerrar:
 

@@ -71,7 +71,8 @@ import type {
 import type {
   AgendaPessoal, AgendaPessoalRequest, AlunoOcupado, AlvoDoEvento, AvisoDeCompromisso, CancelamentoRequest, Compromisso,
   CompromissoDoAluno, CompromissoRequest, ContagemDaAgenda, CruzamentoDeEvento, CruzamentoRequest, EscopoDaSerie, EventoDetalhe, EventoRequest, FiltroAlunosOcupados,
-  FiltroAtualizacoes, FiltroCompromissos, FiltroEventos, FiltroResumo, OcorrenciaDeEvento, ResumoDaAgenda, SituacaoDoAlunoRequest,
+  FiltroAtualizacoes, FiltroCompromissos, FiltroEventos, FiltroResumo, HistoricoDoCompromisso, OcorrenciaDeEvento, ResumoDaAgenda,
+  SituacaoDoAlunoRequest,
 } from './agendaTipos';
 import type {
   Atualizacao,
@@ -163,6 +164,15 @@ import type {
   RegistroMobilidadeEnvio,
   RegistroMobilidadeFeito,
   RegistroSessaoConcluidaEnvio,
+  RegistroNotaEnvio,
+  NotasDoAlunoResponse,
+  UltimasNotasResponse,
+  NotasDoExercicioParaTreinadorResponse,
+  MidiasDaSessaoResponse,
+  MidiaDaSessao,
+  IniciarVideoRequest,
+  IniciarVideoResponse,
+  LinkDoVideo,
   RegistroPeso,
   ResultadoValidacao,
   SessoesConcluidasResponse,
@@ -690,6 +700,9 @@ export const listarAlunosOcupados = (filtro: FiltroAlunosOcupados) => {
   if (filtro.ignorar) q.set('ignorar', filtro.ignorar);
   return requisicao<AlunoOcupado[]>(`/agenda/compromissos/alunos-ocupados?${q.toString()}`);
 };
+/** Criado, remarcado, realizado, falta, cancelado e reaberto, do mais antigo ao mais novo. */
+export const historicoDoCompromisso = (id: string) =>
+  requisicao<HistoricoDoCompromisso>(`/agenda/compromissos/${seg(id)}/historico`);
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 
@@ -760,6 +773,8 @@ export const alterarMarca = (dados: {
   emailResponderPara: string;
   /** Redes sociais: nulo ou ausente mantém, em branco apaga, preenchido valida (`@usuario` ou link; 422 `MARCA_INVALIDA` por campo) e grava o link https. */
   redesSociais?: Partial<Record<import('./tipos').RedeDaConsultoria, string>>;
+  /** "via Overtraining" nos cartões do aluno (D8). Ausente mantém o gravado (`MarcaService`: só grava quando vem não nulo). */
+  mostrarViaOvertraining?: boolean;
 }) => requisicao<ConsultoriaResponse>('/consultoria/marca', { metodo: 'PUT', corpo: dados });
 
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
@@ -1205,6 +1220,66 @@ export const enviarSessoesConcluidas = (registros: RegistroSessaoConcluidaEnvio[
 
 export const sessoesConcluidasDoAluno = (de: string, ate: string) =>
   requisicao<SessoesConcluidasResponse>(`/aluno/sessoes-concluidas?de=${de}&ate=${ate}`);
+
+// ---- Notas do exercício (D5): o texto é dado do aluno, nunca vai a log ----
+
+export const enviarNotasDeExercicio = (registros: RegistroNotaEnvio[]) =>
+  requisicao<LoteResponse>('/aluno/notas-de-exercicio', { metodo: 'POST', corpo: { registros } });
+
+export const notasDeExercicioDoAluno = (de: string, ate: string) =>
+  requisicao<NotasDoAlunoResponse>(`/aluno/notas-de-exercicio?de=${de}&ate=${ate}`);
+
+/** A última nota de cada exercício da biblioteca (até 200), para o "Última vez" funcionar sem internet. */
+export const ultimasNotasDoAluno = () => requisicao<UltimasNotasResponse>('/aluno/notas-de-exercicio/ultimas');
+
+/** Notas do aluno para o treinador (`REGISTRO_LER`; `texto` nulo sem `ALUNO_SENSIVEL_LER`). */
+export const notasDeExercicioDoAlunoParaTreinador = (alunoId: string, de: string, ate: string) =>
+  requisicao<NotasDoExercicioParaTreinadorResponse>(`/alunos/${seg(alunoId)}/notas-de-exercicio?de=${de}&ate=${ate}`);
+
+/** "Visto" das notas do treino concluído (o aluno vê "Visto"): a folha do treinador chama ao abrir. `REGISTRO_LER` + `ALUNO_SENSIVEL_LER`; 204. */
+export const marcarNotasVistas = (alunoId: string, sessaoConcluidaId: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoConcluidaId)}/notas/visto`, { metodo: 'PUT', corpo: {} });
+
+// ---- Mídia da sessão concluída (D6): a sessão tem de existir no servidor antes ----
+
+const midiasDaSessao = (sessaoId: string) => `/aluno/sessoes-concluidas/${seg(sessaoId)}/midias`;
+const midiasDaSessaoDoAluno = (alunoId: string, sessaoId: string) => `/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoId)}/midias`;
+
+/** Foto (JPEG ≤ 1 MB, campo `arquivo`; até 4 por sessão); idempotente pelo `midiaId`. */
+export const enviarFotoDaSessao = (sessaoId: string, midiaId: string, arquivo: FormData) =>
+  requisicao<MidiaDaSessao>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}`, { metodo: 'PUT', corpoBruto: arquivo, limiteMs: 60000 });
+
+/** Vídeo, passo 1: pede o endereço de envio do bucket. O PUT dos bytes NÃO passa por aqui (sem token nem cookie nosso). */
+export const iniciarVideoDaSessao = (sessaoId: string, midiaId: string, corpo: IniciarVideoRequest) =>
+  requisicao<IniciarVideoResponse>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}/video/iniciar`, { metodo: 'POST', corpo });
+
+/** Vídeo, passo 3: depois do PUT ao bucket, o servidor confere o objeto e registra. */
+export const confirmarVideoDaSessao = (sessaoId: string, midiaId: string) =>
+  requisicao<MidiaDaSessao>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}/video/confirmar`, { metodo: 'POST', corpo: {} });
+
+export const midiasDaSessaoDoAlunoLogado = (sessaoId: string) => requisicao<MidiasDaSessaoResponse>(midiasDaSessao(sessaoId));
+
+/** Foto: os bytes (com token, só pela API). */
+export const arquivoDaFotoDaSessao = (sessaoId: string, midiaId: string) =>
+  requisicao<Blob>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}/arquivo`, { binario: true, limiteMs: 60000 });
+
+/** Vídeo: endereço de leitura curto (o app abre fora, sem token). */
+export const linkDoVideoDaSessao = (sessaoId: string, midiaId: string) =>
+  requisicao<LinkDoVideo>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}/link`);
+
+/** Só o próprio aluno apaga. */
+export const apagarMidiaDaSessao = (sessaoId: string, midiaId: string) =>
+  requisicao<void>(`${midiasDaSessao(sessaoId)}/${seg(midiaId)}`, { metodo: 'DELETE' });
+
+/** Treinador (`REGISTRO_LER`): lista, bytes da foto e link do vídeo (rotas `/arquivo` e `/link` sob o mesmo prefixo; confirmar com a API). */
+export const midiasDaSessaoParaTreinador = (alunoId: string, sessaoId: string) =>
+  requisicao<MidiasDaSessaoResponse>(midiasDaSessaoDoAluno(alunoId, sessaoId));
+
+export const arquivoDaFotoParaTreinador = (alunoId: string, sessaoId: string, midiaId: string) =>
+  requisicao<Blob>(`${midiasDaSessaoDoAluno(alunoId, sessaoId)}/${seg(midiaId)}/arquivo`, { binario: true, limiteMs: 60000 });
+
+export const linkDoVideoParaTreinador = (alunoId: string, sessaoId: string, midiaId: string) =>
+  requisicao<LinkDoVideo>(`${midiasDaSessaoDoAluno(alunoId, sessaoId)}/${seg(midiaId)}/link`);
 
 export const historicoAluno = (de: string, ate: string) => requisicao<DiaDeTreino[]>(`/aluno/execucoes?de=${de}&ate=${ate}`);
 

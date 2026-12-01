@@ -58,7 +58,7 @@ function compromisso(id: string, inicio: string, fim: string, extra: Partial<Com
 function ocorrencia(eventoId: string, agendaId: string, inicio: string, fim: string, extra: Partial<OcorrenciaDeEvento> = {}): OcorrenciaDeEvento {
   return {
     eventoId, agendaId, dataOriginal: inicio.slice(0, 10), data: inicio.slice(0, 10), hora: null, horaFim: null, inicio, fim,
-    diaInteiro: false, titulo: `Evento ${eventoId}`, local: null, descricao: null, recorrente: false, ...extra,
+    diaInteiro: false, titulo: `Evento ${eventoId}`, local: null, descricao: null, recorrente: false, lembretesMinutos: [], ...extra,
   } as OcorrenciaDeEvento;
 }
 
@@ -219,6 +219,8 @@ describe('agendas do painel', () => {
 
   it('tira da preferência só as agendas pessoais que sumiram', () => {
     expect(agendasOcultasValidas(['a1', 'a2', AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES], ['a1'])).toEqual(['a1', AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES]);
+    // Os aniversários escondidos no Início sobrevivem a alternar outra agenda na tela Agenda.
+    expect(agendasOcultasValidas(['aniversarios', 'a2'], ['a1'])).toEqual(['aniversarios']);
   });
 
   it('esconder e mostrar uma agenda, com teto', () => {
@@ -260,10 +262,12 @@ describe('itens do calendário', () => {
     expect(tituloCompleto(itemDeEvento(ocorrencia('e9', 'a1', em(HOJE, '09:00'), em(HOJE, '10:00')), []))).toBe('Evento e9');
   });
 
-  it('evento: chave por ocorrência, cor da agenda e cor neutra quando a agenda sumiu', () => {
+  it('evento: chave por ocorrência, cor da agenda e a cor da agenda padrão quando a agenda é desconhecida', () => {
     const o = ocorrencia('e1', 'a1', em(HOJE, '09:00'), em(HOJE, '10:00'), { dataOriginal: '2026-10-22', recorrente: true });
     expect(itemDeEvento(o, [pessoal('a1', 'OLIVA')])).toMatchObject({ chave: 'evento:e1:2026-10-22', ocorrencia: '2026-10-22', cor: 'OLIVA', recorrente: true, data: HOJE });
-    expect(itemDeEvento(o, []).cor).toBe('ARDOSIA');
+    // Lista de agendas que não carregou (vazia) ou agenda apagada: nunca o cinza das atualizações.
+    expect(itemDeEvento(o, []).cor).toBe('AZUL');
+    expect(itemDeEvento(o, [pessoal('outra', 'OLIVA')]).cor).toBe('AZUL');
   });
 
   it('atualização: dia inteiro no dia do prazo; sem data não vira item; pasta sem linha ainda tem chave', () => {

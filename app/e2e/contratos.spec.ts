@@ -5,6 +5,7 @@ import type {
   ContratoDetalhe, ContratoDoAlunoDetalhe, ContratoDoAlunoResumo, ContratoResumo, ModeloDeContrato, PreviaDoContrato,
 } from '../src/api/contratos';
 import type { ContratacaoResponse } from '../src/api/financeiroTipos';
+import { LARGURA_DO_PRAZO } from '../src/dominio/arranjoDosContratos';
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
@@ -171,7 +172,53 @@ async function caixas(page: Page) {
 }
 const MODELOS_DO_DESENHO = [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })];
 
-test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 com a mesma altura (1920) ou empilhados (1280); campos na largura toda embaixo', async ({ page }) => {
+/** Vazio no fim do cartão: a borda de baixo menos o fim do último texto, ícone ou controle dele (o recuo do cartão entra). */
+const vazioNoFimDoCartao = (cartao: Locator) => cartao.evaluate((el) => {
+  const caixa = el.getBoundingClientRect();
+  let fim = caixa.top;
+  for (const f of el.querySelectorAll('*')) {
+    if (f.tagName.toLowerCase() !== 'svg' && (f.children.length > 0 || f.closest('svg'))) continue;
+    const r = f.getBoundingClientRect();
+    if (r.height > 0 && r.width > 0) fim = Math.max(fim, r.bottom);
+  }
+  return caixa.bottom - fim;
+});
+
+/** Caixa do texto que está escrito (não a da caixa que o contém): o fim real da linha mais larga. */
+const caixaDoTexto = (page: Page, texto: string) => page.evaluate((t) => {
+  const no = [...document.querySelectorAll('div,span')].find((d) => d.textContent === t && d.children.length === 0);
+  if (!no) return null;
+  const faixa = document.createRange();
+  faixa.selectNodeContents(no);
+  const r = faixa.getBoundingClientRect();
+  return { x: r.x, y: r.y, direita: r.right, base: r.bottom, altura: r.height };
+}, texto);
+
+/**
+ * O "Travar depois de um prazo" aberto (pedido de 30/11): o "[campo] dias" numa linha só e o resto da frase embaixo, sem
+ * encostar na borda; o rodapé "Alterações não salvas" numa linha, com Cancelar e Salvar lado a lado à direita.
+ */
+async function conferirPrazoAberto(page: Page) {
+  const dias = (await page.getByLabel('Dias para assinar', { exact: true }).boundingBox())!;
+  const unidade = (await caixaDoTexto(page, 'dias'))!;
+  expect(Math.abs((unidade.y + unidade.altura / 2) - (dias.y + dias.height / 2))).toBeLessThanOrEqual(4);
+  expect(unidade.x).toBeGreaterThan(dias.x + dias.width);
+  const opcao = (await page.getByTestId('opcao-em-cartao').nth(1).boundingBox())!;
+  const resto = (await caixaDoTexto(page, 'depois do envio, se o aluno não assinar.'))!;
+  // O recuo do cartão (12) mais o do conteúdo (8): nenhuma linha a menos de 16 px da borda de dentro.
+  expect(opcao.x + opcao.width - 2 - resto.direita).toBeGreaterThanOrEqual(16);
+  const cancelar = (await page.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
+  const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
+  const rotulo = (await caixaDoTexto(page, 'Alterações não salvas'))!;
+  expect(Math.abs(cancelar.y - salvar.y)).toBeLessThanOrEqual(1);
+  expect(salvar.x).toBeGreaterThan(cancelar.x + cancelar.width);
+  // Rótulo na mesma linha dos botões, e os botões à direita dele.
+  expect(rotulo.y + rotulo.altura / 2).toBeGreaterThan(salvar.y);
+  expect(rotulo.y + rotulo.altura / 2).toBeLessThan(salvar.y + salvar.height);
+  expect(cancelar.x).toBeGreaterThan(rotulo.direita);
+}
+
+test('1280 e 1920 dentro das Configurações: modelos e campos numa coluna e o prazo ao lado (1920), ou tudo empilhado (1280); nenhum cartão esticado', async ({ page }) => {
   for (const largura of [1280, 1920]) {
     await abrirModelos(page, { largura, modelos: MODELOS_DO_DESENHO }, '/treinador/configuracoes/contratos');
     const h1 = page.getByRole('heading', { level: 1, name: 'Contratos' });
@@ -183,35 +230,56 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo na linha 1 com a m
     await expect(cartaoDe(page, 'Campos que o app preenche').getByText('Revise o texto com o seu advogado antes de usar o modelo.')).toBeVisible();
     const { bloco, modelos, prazo, campos } = await caixas(page);
     // Cabeçalho e corpo com a mesma borda esquerda (embutida: sem a seta de voltar).
-    expect(Math.abs((await h1.boundingBox())!.x - campos.x)).toBeLessThanOrEqual(1);
-    // Linha 2: os campos ocupam o bloco inteiro, abaixo dos modelos e do prazo.
-    expect(Math.abs(campos.x - bloco.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
-    expect(campos.y).toBeGreaterThanOrEqual(Math.max(modelos.y + modelos.height, prazo.y + prazo.height));
+    expect(Math.abs((await h1.boundingBox())!.x - modelos.x)).toBeLessThanOrEqual(1);
     if (largura === 1920) {
-      // A partir de 1280 de área (1920 de janela, com o menu e a lista): prazo de 400 à direita, na altura dos modelos, e
-      // a borda direita dele é a do bloco (sem faixa vazia à direita).
+      // A partir de 1280 de área (1920 de janela, com o menu e a lista): à esquerda os modelos e, logo abaixo, os campos; à
+      // direita o prazo, com o topo dos modelos e a borda direita do bloco (sem faixa vazia à direita).
       expect(Math.abs(prazo.y - modelos.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
+      expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
       expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
-      expect(Math.abs(prazo.x + prazo.width - (campos.x + campos.width))).toBeLessThanOrEqual(1);
-      // Cartões da mesma linha com a mesma altura (30/11): o prazo estica até a base dos modelos, sem buraco embaixo.
-      expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(prazo.x + prazo.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.x - modelos.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
+      expect(campos.y).toBeGreaterThan(modelos.y + modelos.height);
+      expect(campos.y - (modelos.y + modelos.height)).toBeLessThanOrEqual(25);
     } else {
-      // Em 1280 de janela a área é menor que 1280: uma coluna, modelos, prazo e campos.
+      // Em 1280 de janela a área é menor que 1280: uma coluna, modelos, prazo e campos, na largura toda.
       expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
       expect(Math.abs(prazo.x - modelos.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.x - bloco.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
+      expect(campos.y).toBeGreaterThanOrEqual(prazo.y + prazo.height);
     }
-    // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela). O cartão encolhe para dar lugar ao
-    // rodapé: mede de novo.
+    // Nenhum cartão esticado à altura do vizinho (o buraco de ~290 px nos modelos, 30/11): só o recuo embaixo do conteúdo.
+    expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
+    expect(await vazioNoFimDoCartao(cartaoDe(page, 'Prazo para assinar'))).toBeLessThan(40);
+    // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela).
     await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
     const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
     const prazoComRodape = (await cartaoDe(page, 'Prazo para assinar').boundingBox())!;
     expect(salvar.x).toBeGreaterThanOrEqual(prazoComRodape.x - 1);
     expect(salvar.x + salvar.width).toBeLessThanOrEqual(prazoComRodape.x + prazoComRodape.width + 1);
     expect(salvar.y).toBeGreaterThan(prazoComRodape.y + prazoComRodape.height - 1);
+    await conferirPrazoAberto(page);
+    expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await capturar(page, `configuracoes-contratos-${largura}`);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
+test('campos que o app preenche: o botão de copiar logo depois do nome do campo, não na borda da célula', async ({ page }) => {
+  for (const largura of [1920, 3440]) {
+    await abrirModelos(page, { largura, modelos: [MODELO] });
+    await expect(page.getByText('Prestação de serviço')).toBeVisible();
+    for (const [codigo, rotulo] of [['aluno_nome', 'Nome do aluno'], ['responsavel_nome', 'Nome do responsável'], ['data', 'Data de geração']]) {
+      const nome = (await caixaDoTexto(page, `{${codigo}}`))!;
+      const descricao = (await caixaDoTexto(page, rotulo))!;
+      const botao = (await page.getByRole('button', { name: `Copiar campo ${rotulo}`, exact: true }).boundingBox())!;
+      // O botão de 44 tem o ícone de 18 no meio (13 de folga): até 24 px do fim do texto mais largo da célula.
+      expect(botao.x - Math.max(nome.direita, descricao.direita)).toBeLessThanOrEqual(24);
+      expect(botao.x).toBeGreaterThanOrEqual(Math.max(nome.direita, descricao.direita) - 1);
+    }
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
@@ -227,7 +295,7 @@ const larguraDoPai = (page: Page) => page.getByTestId('bloco-dos-contratos').eva
 const comLargura = (page: Page, larguraConteudo: 'AUTOMATICA' | 'LIMITADA') =>
   page.addInitScript(([id, l]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ larguraConteudo: l })), [TREINADOR.id, larguraConteudo] as const);
 
-test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelos crescem, prazo 400 com a mesma altura, campos em grade', async ({ page }) => {
+test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelos e campos crescem, prazo ao lado sem esticar, campos em grade', async ({ page }) => {
   await comLargura(page, 'AUTOMATICA');
   await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
   await expect(page.getByText('Prestação de serviço')).toBeVisible();
@@ -235,10 +303,11 @@ test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelo
   // Nenhum teto centralizando o bloco (antes, 1832): ele ocupa o conteúdo inteiro da `Tela`.
   expect(bloco.width).toBeGreaterThan(1832);
   expect(Math.abs(bloco.width - await larguraDoPai(page))).toBeLessThanOrEqual(1);
-  expect(Math.abs(modelos.width - (bloco.width - 32 - 400))).toBeLessThanOrEqual(1);
-  expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
-  expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - (bloco.width - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.y - modelos.y)).toBeLessThanOrEqual(1);
+  expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
   // Grade auto-fill: mais de uma célula por linha (os botões da 1ª linha na mesma altura).
   const copiar = page.getByRole('button', { name: /^Copiar campo / });
   await expect(copiar).toHaveCount(12);
@@ -249,17 +318,68 @@ test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelo
   await capturar(page, 'contratos-2560');
 });
 
-test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos 1368, prazo 400, mesma altura', async ({ page }) => {
+test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos e campos no resto, prazo ao lado', async ({ page }) => {
   await comLargura(page, 'LIMITADA');
   await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
   await expect(page.getByText('Prestação de serviço')).toBeVisible();
   const { bloco, modelos, prazo, campos } = await caixas(page);
   expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
-  expect(Math.abs(modelos.width - 1368)).toBeLessThanOrEqual(1);
-  expect(Math.abs(prazo.width - 400)).toBeLessThanOrEqual(1);
-  expect(Math.abs(campos.width - 1800)).toBeLessThanOrEqual(1);
-  expect(Math.abs(prazo.height - modelos.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - (1800 - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
+  expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
   await capturar(page, 'contratos-2560-limitada');
+});
+
+/** Captura da tela inteira: a rolagem é da `Tela`, então a janela cresce até a altura do conteúdo (no mínimo a dela). */
+async function capturaInteira(page: Page, caminho: string) {
+  const janela = page.viewportSize()!;
+  const conteudo = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));
+  await page.setViewportSize({ width: janela.width, height: Math.min(2600, Math.max(janela.height, conteudo)) });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: caminho });
+  await page.setViewportSize(janela);
+}
+
+// Capturas do pedido de 30/11 (fora do git): o prazo em "Travar" com o rodapé aberto, nas quatro larguras e nos dois temas,
+// e os arquivados abertos no escuro (a faixa neutra, sem o tom de `superficie3`).
+for (const largura of [1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`captura ${largura} px ${tema.toLowerCase()}: prazo em "Travar" com o rodapé`, async ({ page }) => {
+    const pasta = process.env.E2E_CAPTURAS;
+    test.skip(!pasta, 'só com E2E_CAPTURAS');
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+    await abrirModelos(page, { largura, modelos: MODELOS_DO_DESENHO });
+    await expect(page.getByText('Prestação de serviço')).toBeVisible();
+    await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
+    await expect(page.getByRole('button', { name: 'Salvar prazo' })).toBeVisible();
+    await conferirPrazoAberto(page);
+    await page.waitForTimeout(300);
+    await capturaInteira(page, `${pasta}/contratos-${largura}-${tema.toLowerCase()}.png`);
+    if (largura === 1920 && tema === 'ESCURO') {
+      await page.getByRole('button', { name: 'Arquivados (1)', exact: true }).click();
+      await expect(page.getByText('Termo antigo')).toBeVisible();
+      // O ponteiro sai de cima do botão: o fundo do hover (`sobre`) não entra na captura como se fosse a faixa antiga.
+      await page.mouse.move(0, 0);
+      await capturaInteira(page, `${pasta}/contratos-${largura}-${tema.toLowerCase()}-arquivados.png`);
+    }
+  });
+}
+
+test('arquivados no escuro: a faixa que abre e fecha não tem fundo próprio (sem o tom oliva de superficie3)', async ({ page }) => {
+  await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  await abrirModelos(page, { largura: 1920, modelos: MODELOS_DO_DESENHO });
+  const botao = page.getByRole('button', { name: 'Arquivados (1)', exact: true });
+  await expect(botao).toHaveAttribute('aria-expanded', 'false');
+  // Do botão até o cartão dos modelos, nenhuma caixa pinta o fundo de `superficie3` (#1F1F1C).
+  const fundos = await botao.evaluate((el) => {
+    const lista: string[] = [];
+    for (let no: Element | null = el; no && no.getAttribute('data-testid') !== 'cartao'; no = no.parentElement) lista.push(getComputedStyle(no).backgroundColor);
+    return lista;
+  });
+  expect(fundos).not.toContain('rgb(31, 31, 28)');
+  await botao.click();
+  await expect(botao).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Termo antigo')).toBeVisible();
 });
 
 test('390: uma coluna (modelos, prazo, campos) e a grade dos campos em uma coluna', async ({ page }) => {
@@ -268,9 +388,10 @@ test('390: uma coluna (modelos, prazo, campos) e a grade dos campos em uma colun
   const { modelos, prazo, campos } = await caixas(page);
   expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
   expect(campos.y).toBeGreaterThan(prazo.y + prazo.height);
-  const copiar = page.getByRole('button', { name: /^Copiar campo / });
-  const primeiro = (await copiar.nth(0).boundingBox())!;
-  const segundo = (await copiar.nth(1).boundingBox())!;
+  // Uma célula por linha: os nomes dos campos começam na mesma borda, um embaixo do outro (o copiar vem logo depois de cada
+  // nome, então a posição dele muda com o tamanho do texto).
+  const primeiro = (await caixaDoTexto(page, '{aluno_nome}'))!;
+  const segundo = (await caixaDoTexto(page, '{aluno_cpf}'))!;
   expect(Math.abs(primeiro.x - segundo.x)).toBeLessThanOrEqual(1);
   expect(segundo.y).toBeGreaterThan(primeiro.y);
   await capturar(page, 'contratos-390');
@@ -316,7 +437,7 @@ for (const largura of [390, 1280]) {
       await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
       const dias = page.getByLabel('Dias para assinar', { exact: true });
       await expect(dias).toHaveValue('7');
-      await expect(page.getByText('dias depois do envio, se o aluno não assinar')).toBeVisible();
+      await expect(page.getByText('depois do envio, se o aluno não assinar.', { exact: true })).toBeVisible();
       await expect(page.getByText('De 1 a 60 dias. Vale para os contratos gerados daqui em diante.')).toBeVisible();
       await expect(page.getByText('Alterações não salvas')).toBeVisible();
       await dias.fill('15');

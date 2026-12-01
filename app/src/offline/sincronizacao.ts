@@ -1,8 +1,9 @@
 import { ErroApi } from '../api/cliente';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
-import type { LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
-import { paraEnvio, paraEnvioAgua, paraEnvioMobilidade, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
+import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
+import type { LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import { paraEnvio, paraEnvioAgua, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 
 export type ResultadoSincronizacao =
   | { tipo: 'ok'; enviados: number }
@@ -39,6 +40,10 @@ export interface EnvioDeConclusoes {
  * dia e por último os treinos concluídos (cada um na sua rota, com o mesmo formato de resposta). Mobilidade fora do plano (403
  * `FUNCIONALIDADE_FORA_DO_PLANO`) vira FALHOU com o motivo, em vez de tentar de novo em laço, e nunca encerra a sessão.
  *
+ * As notas dos exercícios (D5) vão depois das conclusões, com a mesma chave ("Concluir treino" desligado = ficam LOCAL) e o
+ * mesmo 503 `RETORNO_INDISPONIVEL`. Rota que o servidor ainda não tem (404/405/501/503: o app sai antes do deploy, D13) não é
+ * recusa: as notas ficam LOCAL, a sincronização segue `ok` e nada mais da fila trava.
+ *
  * "Concluir treino" desligado (chave `ligada()` falsa) não é falha da conclusão: as conclusões ficam LOCAL como estão e
  * o ciclo nem as tenta. O 503 `RETORNO_INDISPONIVEL` em pleno envio é a mesma coisa: avisa `aoDesligar`, a conclusão que
  * provocou o 503 continua LOCAL, não há segunda tentativa no ciclo e séries e mobilidade não são afetadas. Quando a chave
@@ -55,6 +60,8 @@ export class Sincronizador {
     private readonly conclusoes?: EnvioDeConclusoes,
     /** Sem ela a água fica na fila (os testes que não a usam). */
     private readonly enviarAgua?: (registros: RegistroAguaEnvio[]) => Promise<LoteResponse>,
+    /** Sem ela as notas ficam na fila. Só vão com a chave de `conclusoes` ligada. */
+    private readonly enviarNotas?: (registros: RegistroNotaEnvio[]) => Promise<LoteResponse>,
   ) {}
 
   sincronizar(): Promise<ResultadoSincronizacao> {
@@ -110,7 +117,24 @@ export class Sincronizador {
       );
       if (conclusoes.tipo !== 'ok') return conclusoes;
     }
-    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + conclusoes.enviados };
+    const enviarNotas = this.enviarNotas;
+    let notas: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
+    if (enviarNotas && envioDeConclusoes?.ligada()) {
+      notas = await this.enviarEmLotes(
+        (limite) => this.repositorio.pendentesNotas(limite),
+        (lote) => enviarNotas(lote.map(paraEnvioNota)),
+        (lote, resposta) => this.repositorio.aplicarResultadosNotas(lote, resposta.resultados),
+        async (erro) => {
+          if (ehRetornoDesligado(erro)) {
+            envioDeConclusoes.aoDesligar?.();
+            return true;
+          }
+          return ehRotaNovaIndisponivel(erro);
+        },
+      );
+      if (notas.tipo !== 'ok') return notas;
+    }
+    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + conclusoes.enviados + notas.enviados };
   }
 
   /**

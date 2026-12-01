@@ -12,6 +12,7 @@ const VERSAO = 't0000000-0000-4000-8000-000000000002';
 const LISTA = '/aluno/sessao/sx?data=2026-10-19';
 const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 const ROTA = '/aluno/sessoes-concluidas';
+const EXERCICIO_URL = /\/aluno\/sessao\/sx\/sxe1\?data=2026-10-19$/;
 
 interface Opcoes {
   ligada?: boolean;
@@ -61,19 +62,26 @@ async function abrir(page: Page, { ligada = true, post = 'aceita' }: Opcoes = {}
     // A Conta do aluno (usada no teste do 503) consulta a foto de perfil e o uso de imagem.
     'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
+    // "Última vez" das notas dos exercícios (D5): nenhuma nos testes que não conferem isso.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
   });
   return { ...api, conclusoes, series, mensagens, estado };
 }
 
 const serie = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 const botoesConcluir = (page: Page) => page.getByRole('button', { name: 'Concluir treino', exact: true });
-/** B5 (30/10): com todas as séries marcadas o botão passa a dizer isto (a Folha continua "Concluir treino"). */
+/** B5 (30/10): com todas as séries marcadas o botão passa a dizer isto (o toque abre o "Salvar treino"). */
 const botoesRevisar = (page: Page) => page.getByRole('button', { name: 'Revisar e concluir treino', exact: true });
-const folha = (page: Page) => page.getByRole('dialog', { name: 'Concluir treino' });
-const minutos = (page: Page) => folha(page).getByRole('textbox', { name: 'Duração em minutos', exact: true });
-const comentario = (page: Page) => folha(page).getByRole('textbox', { name: 'Como foi seu treino? (opcional)', exact: true });
-const confirmar = (page: Page) => folha(page).getByRole('button', { name: 'Concluir treino', exact: true });
-const opcao = (page: Page, rotulo: string) => folha(page).getByLabel(rotulo, { exact: true });
+/** F3 (30/11): o "Concluir treino" abre a tela cheia "Salvar treino" no lugar da Folha. */
+const SALVAR = /\/aluno\/sessao\/sx\/salvar\?data=2026-10-19$/;
+const CONCLUIDO = /\/concluido\?data=2026-10-19$/;
+const naTelaDeSalvar = (page: Page) => expect(page.getByRole('heading', { name: 'Salvar treino' })).toBeVisible();
+const minutos = (page: Page) => page.getByRole('textbox', { name: 'Duração', exact: true });
+const comentario = (page: Page) => page.getByRole('textbox', { name: 'Comentário (opcional)', exact: true });
+const confirmar = (page: Page) => page.getByRole('button', { name: 'Salvar treino', exact: true });
+const opcao = (page: Page, rotulo: string) => page.getByLabel(rotulo, { exact: true });
+const perguntaCurta = (page: Page) => page.getByRole('alertdialog', { name: 'Duração curta' });
 
 for (const largura of [390, 1280]) {
   test(`chave desligada: nada novo aparece e o fim do exercício é "Voltar à lista do dia", secundário (${largura}px)`, async ({ page }) => {
@@ -98,7 +106,6 @@ for (const largura of [390, 1280]) {
     await expect(botoesRevisar(page)).toHaveCount(0);
     await voltarALista.click();
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
-    await expect(folha(page)).toHaveCount(0);
     await expect(page.getByText('Treino concluído')).toHaveCount(0);
 
     expect(api.pedidos.filter((p) => p.caminho === ROTA)).toEqual([]);
@@ -121,11 +128,13 @@ for (const largura of [390, 1280]) {
     await fazerSerie(page, 1);
     await expect(serie(page, 1)).toBeChecked();
     await botoesConcluir(page).first().click();
-    await expect(folha(page)).toBeVisible();
+    await expect(page).toHaveURL(SALVAR);
+    await naTelaDeSalvar(page);
     await expect(opcao(page, 'Fiz em parte')).toHaveAttribute('aria-checked', 'true');
-    await expect(folha(page).getByText('Você marcou 1 de 3 séries.')).toBeVisible();
-    await folha(page).getByRole('button', { name: 'Cancelar' }).click();
-    await expect(folha(page)).toHaveCount(0);
+    await expect(page.getByText('Você marcou 1 de 3 séries.')).toBeVisible();
+    // Voltar não conclui: o treino continua de onde estava.
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await expect(page).toHaveURL(EXERCICIO_URL);
 
     // Todas marcadas e 52 minutos depois da primeira: "Fiz tudo" e a duração já preenchida.
     await fazerSerie(page, 2);
@@ -143,16 +152,15 @@ for (const largura of [390, 1280]) {
     await expect(opcao(page, 'Fiz tudo')).toHaveAttribute('aria-checked', 'true');
     await expect(minutos(page)).toHaveValue('52');
     await comentario(page).fill('Treino puxado, mas deu.');
-    await expect(folha(page).getByText('23/300')).toBeVisible();
+    await expect(page.getByText('23/1.000')).toBeVisible();
     await confirmar(page).click();
 
-    await expect(folha(page)).toHaveCount(0);
     // N9: nenhum aviso "Treino concluído." sobre a tela nova.
     await expect(page.getByText('Treino concluído.', { exact: true })).toHaveCount(0);
-    // Abre o "Bom trabalho!" (0.4): 4 no servidor + este = o 5º. A lista do dia volta pelo botão.
+    // Abre a comemoração ("Mandou bem!", F4): 4 no servidor + este = o 5º. A lista do dia volta pela seta "Voltar".
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\/concluido\?data=2026-10-19$/);
-    await expect(page.getByText('Este é o seu 5º treino.', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Voltar à lista do dia' }).click();
+    await expect(page.getByText('Esse é o seu 5º treino', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
     // Topo e rodapé mostram o mesmo estado.
     await expect(page.getByText('Treino concluído', { exact: true })).toHaveCount(2);
@@ -180,37 +188,37 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('duração abaixo de 10 min: pergunta, "Ajustar duração" leva ao campo e menos de 1 min não salva', async ({ page }) => {
+test('duração abaixo de 10 min: menos de 1 min não salva, pergunta, "Ajustar duração" leva ao campo e "Manter" salva', async ({ page }) => {
   const api = await abrir(page);
   await page.goto(EXERCICIO);
   await fazerSerie(page, 1);
   await expect(serie(page, 1)).toBeChecked();
   // O relógio está parado: desde a primeira série passaram 0 min.
   await botoesConcluir(page).last().click();
+  await expect(page).toHaveURL(SALVAR);
   await expect(minutos(page)).toHaveValue('0');
-  const pergunta = folha(page).getByText('Esse treino durou menos de 10 minutos. Quer ajustar a duração?');
-  await expect(pergunta).toHaveCount(0);
-  await confirmar(page).click();
-  await expect(pergunta).toBeVisible();
 
-  await folha(page).getByRole('button', { name: 'Ajustar duração' }).click();
-  await expect(pergunta).toHaveCount(0);
+  // Abaixo de 1 minuto nem pergunta: o servidor recusaria, então o erro fica no campo e nada é enviado.
+  await confirmar(page).click();
+  await expect(page.getByText('Ajuste a duração: o mínimo é 1 minuto.')).toBeVisible();
+  await expect(minutos(page)).toBeFocused();
+  await expect(perguntaCurta(page)).toHaveCount(0);
+
+  // 5 minutos: pergunta; "Ajustar duração" fecha e leva ao campo.
+  await minutos(page).fill('5');
+  await expect(page.getByText('Ajuste a duração: o mínimo é 1 minuto.')).toHaveCount(0);
+  await confirmar(page).click();
+  await expect(perguntaCurta(page).getByText('Esse treino durou menos de 10 minutos. Quer ajustar a duração?')).toBeVisible();
+  await perguntaCurta(page).getByRole('button', { name: 'Ajustar duração' }).click();
+  await expect(perguntaCurta(page)).toHaveCount(0);
   await expect(minutos(page)).toBeFocused();
 
-  // "Manter" abaixo de 1 minuto: a regra recusa e o erro fica no campo, sem enviar nada.
+  // "Manter": salva.
   await confirmar(page).click();
-  await folha(page).getByRole('button', { name: 'Manter' }).click();
-  await expect(folha(page).getByText('Ajuste a duração: o mínimo é 1 minuto.')).toBeVisible();
-  await expect(folha(page)).toBeVisible();
-
-  // 5 minutos e "Manter": salva.
-  await minutos(page).fill('5');
-  await expect(folha(page).getByText('Ajuste a duração: o mínimo é 1 minuto.')).toHaveCount(0);
-  await confirmar(page).click();
-  await expect(pergunta).toBeVisible();
-  await folha(page).getByRole('button', { name: 'Manter' }).click();
-  await expect(folha(page)).toHaveCount(0);
-  await expect(page.getByText('Fiz em parte · 5 min').first()).toBeVisible();
+  await perguntaCurta(page).getByRole('button', { name: 'Manter' }).click();
+  await expect(page).toHaveURL(CONCLUIDO);
+  await expect(page.getByText('Fiz em parte', { exact: true }).first()).toBeVisible();
+  await expect(page.getByLabel('Duração: 5 min', { exact: true })).toBeVisible();
   await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
   expect(api.conclusoes[0]).toMatchObject({ concluida: true, resultado: 'PARCIAL', duracaoSegundos: 300, comentario: null });
 
@@ -218,23 +226,23 @@ test('duração abaixo de 10 min: pergunta, "Ajustar duração" leva ao campo e 
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('comentário passa de 300 caracteres só até o limite e nunca aparece no console', async ({ page }) => {
+test('comentário passa de 1.000 caracteres só até o limite e nunca aparece no console', async ({ page }) => {
   const api = await abrir(page);
   await page.goto(LISTA);
-  const texto = `Comentario-ficticio-${'x'.repeat(281)}`;
-  expect(texto).toHaveLength(301);
+  const texto = `Comentario-ficticio-${'x'.repeat(981)}`;
+  expect(texto).toHaveLength(1001);
   await botoesConcluir(page).first().click();
   // Sem série marcada não há início: o campo vem vazio (sem duração) e não pergunta nada.
   await expect(minutos(page)).toHaveValue('');
   await expect(opcao(page, 'Fiz em parte')).toHaveAttribute('aria-checked', 'true');
   await comentario(page).fill(texto);
-  await expect(comentario(page)).toHaveValue(texto.slice(0, 300));
-  await expect(folha(page).getByText('300/300')).toBeVisible();
+  await expect(comentario(page)).toHaveValue(texto.slice(0, 1000));
+  await expect(page.getByText('1.000/1.000')).toBeVisible();
   await confirmar(page).click();
-  await expect(folha(page)).toHaveCount(0);
+  await expect(page).toHaveURL(CONCLUIDO);
   await expect(page.getByText('Fiz em parte', { exact: true }).first()).toBeVisible();
   await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
-  expect(api.conclusoes[0].comentario).toHaveLength(300);
+  expect(api.conclusoes[0].comentario).toHaveLength(1000);
   expect(api.conclusoes[0].duracaoSegundos).toBeNull();
   expect(api.mensagens.filter((m) => m.includes('Comentario-ficticio'))).toEqual([]);
 
@@ -263,8 +271,11 @@ test('sem internet a conclusão fica no aparelho e o selo mostra o que falta env
   await botoesConcluir(page).first().click();
   await minutos(page).fill('45');
   await confirmar(page).click();
-  await expect(folha(page)).toHaveCount(0);
-  await expect(page.getByText('Fiz em parte · 45 min').first()).toBeVisible();
+  await expect(page).toHaveURL(CONCLUIDO);
+  await expect(page.getByText('Fiz em parte', { exact: true }).first()).toBeVisible();
+  await expect(page.getByLabel('Duração: 45 min', { exact: true })).toBeVisible();
+  // O selo da sincronização não aparece na execução (Salvar e comemoração): fica na lista do dia.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page.getByText(/1 salvo\(s\) no aparelho|1 aguardando envio/)).toBeVisible({ timeout: 15_000 });
   expect(api.conclusoes).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
@@ -278,10 +289,10 @@ test('conclusão recusada pelo servidor acende a falha no selo', async ({ page }
   await minutos(page).fill('30');
   await confirmar(page).click();
   await expect.poll(() => api.conclusoes.length, { timeout: 15_000 }).toBe(1);
-  await expect(page.getByText('Falha ao enviar — tentar de novo')).toBeVisible({ timeout: 15_000 });
-  // A recusada não vale como concluída: o "Bom trabalho!" diz isso e, na lista, o botão volta.
-  await expect(page.getByText('Este treino não está concluído. Volte à lista do dia para concluir.')).toBeVisible();
+  // A recusada não vale como concluída: a comemoração diz isso e, na lista, o botão volta com o selo da falha.
+  await expect(page.getByText('Este treino não está concluído. Volte à lista do dia para concluir.')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Voltar à lista do dia' }).click();
+  await expect(page.getByText('Falha ao enviar — tentar de novo')).toBeVisible({ timeout: 15_000 });
   await expect(botoesConcluir(page)).toHaveCount(2);
   expect(api.naoTratadas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);

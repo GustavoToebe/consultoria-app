@@ -21,7 +21,7 @@ import {
 } from '../../../dominio/planilhaCompleta';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { useTema } from '../../../tema/TemaProvider';
-import { LARGURA_FORMULARIO, LARGURA_MAXIMA, RAIO, espaco } from '../../../tema/tokens';
+import { LARGURA_FORMULARIO, RAIO, espaco } from '../../../tema/tokens';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
@@ -38,21 +38,30 @@ import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
-import { TelaDoEditor } from '../../plano/TelaDoEditor';
 import { formulario, pegarArquivoEmEspera, type ArquivoEscolhido } from '../formularioDaImportacao';
 import { ConferirOArquivo } from '../ConferirOArquivo';
 import { Numeros, ZonaDeArquivo } from '../TelaImportacao';
 import { ColunasDoAssistente } from './ColunasDoAssistente';
 import { EtapaDaAmostra, useAmostraDaPlanilha } from './EtapaDaAmostra';
 import { IndicadorDeEtapas, LARGURA_DO_TEXTO } from './IndicadorDeEtapas';
+import { LARGURA_DO_ASSISTENTE, MolduraDoAssistente } from './MolduraDoAssistente';
 import { ProblemasAgrupados } from './ProblemasAgrupados';
 import { RodapeDoAssistente } from './RodapeDoAssistente';
 
 /** Quantas tabelas de uma aba em blocos a lista mostra (o resto só conta). */
 const BLOCOS_MOSTRADOS = 30;
 const VAO_DOS_ITENS = espaco(1.5);
-/** Abas e nomes em colunas de pelo menos 480 px (nome e escolha lado a lado), até 4: a tela larga enche sem esticar a linha. */
-const colunasDosItens = (largura: number) => Math.max(1, Math.min(4, Math.floor((largura + VAO_DOS_ITENS) / (480 + VAO_DOS_ITENS))));
+/**
+ * Colunas da grade de abas e de nomes: cada cartão com pelo menos `minimo` px (a escolha inteira cabe sem cortar), até 4 e
+ * nunca mais colunas que itens (dois nomes ocupam a linha toda, sem metade vazia). Abas e ligações: 400; nomes: 600, porque
+ * "Resposta para “…”: Usar “…”" é mais longo.
+ */
+const colunasDosItens = (minimo: number, itens: number) => (largura: number) =>
+  Math.max(1, Math.min(4, itens, Math.floor((largura + VAO_DOS_ITENS) / (minimo + VAO_DOS_ITENS))));
+const CARTAO_DA_ABA = 400;
+const CARTAO_DO_NOME = 600;
+/** Os tipos de aba aceitos em colunas de pelo menos 260 px (até 4). */
+const colunasDosTipos = (largura: number) => Math.max(1, Math.min(4, Math.floor((largura + espaco(2)) / (260 + espaco(2)))));
 
 /** Uma parte JSON do FormData (na web um Blob `application/json`, no celular o texto). */
 function parteJson(dados: FormData, nome: string, valor: unknown) {
@@ -92,7 +101,7 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
   // Até a medida chegar, a janela: no celular o 1º quadro já sai em uma coluna, sem o indicador largo piscar.
   // shortcut: não desconta o menu lateral (1024 a 1200 px de janela podem abrir em duas colunas por um quadro); trocar pela estimativa da `TelaDoEditor` se incomodar.
   const janela = useWindowDimensions().width;
-  const [largura, setLargura] = useState<number>(janela);
+  const [largura, setLargura] = useState<number>(Math.min(janela, LARGURA_DO_ASSISTENTE));
   // Vindo da entrada única (`/nova`), o arquivo já chega escolhido (só em memória; o inicializador o tira de lá).
   const [arquivo, setArquivo] = useState<ArquivoEscolhido | null>(pegarArquivoEmEspera);
   const [daEntrada] = useState(arquivo);
@@ -288,23 +297,26 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
   );
 
   return (
-    <TelaDoEditor largura={LARGURA_MAXIMA} rodape={rodape}
+    <MolduraDoAssistente rodape={rodape}
       cabecalho={<Cabecalho titulo="Planilha completa" descricao="Alunos, pesos, treinos e dietas de uma vez. Nada é gravado antes de Confirmar importação; treinos e dietas entram em rascunho."
         trilha={[{ rotulo: 'Importação', href: voltarPara }]} />}
-      barra={<IndicadorDeEtapas etapas={etapasDaPlanilha(comAmostra)} atual={etapa} largura={largura}
+      etapas={<IndicadorDeEtapas etapas={etapasDaPlanilha(comAmostra)} atual={etapa} largura={largura}
         aoVoltarPara={etapa < ETAPA_RESULTADO && !voltarBloqueado ? irParaEtapa : null} />}>
-      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.coluna}>
+      <View testID="coluna-do-assistente" onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.coluna}>
         {/* Sem conexão na leitura ou na prévia, o "Tentar de novo" repete o pedido; a confirmação o treinador refaz. */}
         {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro}
           tentarDeNovo={etapa === ETAPA_PREVIA && !previa ? gerarPrevia : etapa === 1 && !analise ? ler : undefined} /> : null}
 
         {etapa === 1 ? (
-          <ColunasDoAssistente largura={largura} apoio={<ApoioDoArquivo podeDicionario={pode('ALUNO_LER')} />} principal={
-            <Cartao titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
-              <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
-              {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
-              <ConferirOArquivo arquivo={arquivo} />
-            </Cartao>
+          <ColunasDoAssistente largura={largura} apoio={<ApoioDoArquivo />} principal={
+            <>
+              <Cartao titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
+                <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
+                {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
+                <ConferirOArquivo arquivo={arquivo} />
+              </Cartao>
+              <AbasAceitas podeDicionario={pode('ALUNO_LER')} />
+            </>
           } />
         ) : null}
 
@@ -349,30 +361,38 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
             ) : null} />
         ) : null}
       </View>
-    </TelaDoEditor>
+    </MolduraDoAssistente>
   );
 }
 
 /**
- * Coluna de apoio da etapa 1: as abas que a planilha pode ter (os tipos que entram, da regra), o Dicionário da importação
- * e o bloco curto de como a leitura funciona, o único lugar do fluxo que diz que o arquivo não fica guardado.
+ * Etapa 1, abaixo do arquivo: as abas que a planilha pode ter (os tipos que entram, da regra) em colunas e o Dicionário da
+ * importação. Na coluna principal (30/11): no apoio, a lista de 8 tipos deixava a principal vazia por 650 px em 2560.
  * Lacuna: não há "Baixar planilha de exemplo" (nenhum arquivo de exemplo existe no app); entra aqui quando houver.
  */
-function ApoioDoArquivo({ podeDicionario }: { podeDicionario: boolean }) {
+function AbasAceitas({ podeDicionario }: { podeDicionario: boolean }) {
   const abas = opcoesDoTipoDaAba().filter((o) => o.valor !== 'IGNORAR');
   return (
-    <>
-      <Cartao titulo="O que a planilha pode ter" descricao="Uma planilha com várias abas; cada aba é reconhecida pelos títulos das colunas.">
-        <View role="list" style={estilos.lista}>
+    <Cartao titulo="O que a planilha pode ter" descricao="Uma planilha com várias abas; cada aba é reconhecida pelos títulos das colunas.">
+      <View role="list">
+        <Grade gap={espaco(2)} colunas={colunasDosTipos}>
           {abas.map((a) => (
             <View key={a.valor} role="listitem" style={estilos.itemDaLista}>
               <Texto variante="bloco">{a.rotulo}</Texto>
               <Texto variante="suave">{a.detalhe}</Texto>
             </View>
           ))}
-        </View>
-        {podeDicionario ? <LinkTexto href="/treinador/importacao/dicionario" texto="Dicionário da importação" /> : null}
-      </Cartao>
+        </Grade>
+      </View>
+      {podeDicionario ? <LinkTexto href="/treinador/importacao/dicionario" texto="Dicionário da importação" /> : null}
+    </Cartao>
+  );
+}
+
+/** Coluna de apoio da etapa 1: como a leitura funciona, o único lugar do fluxo que diz que o arquivo não fica guardado. */
+function ApoioDoArquivo() {
+  return (
+    <>
       <Cartao titulo="Antes de continuar">
         <Texto variante="suave">Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas. Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.</Texto>
         {/* "Nada foi gravado ainda." já está no rodapé, à esquerda: aqui só o porquê (P5, uma mensagem uma vez). */}
@@ -448,7 +468,7 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
       <Texto>{textoDaLeitura(analise)}</Texto>
       {temNomeDeAbaInvalido(analise.abas.map((a) => a.nome)) ? <Alerta tom="atencao" texto={AVISO_NOME_DE_ABA_INVALIDO} /> : null}
       <Cartao titulo="Abas da planilha" descricao="Cada aba foi reconhecida pelos títulos das colunas. Troque o tipo se estiver errado, ou ignore a aba.">
-        <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
+        <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens(CARTAO_DA_ABA, analise.abas.length)}>
         {analise.abas.map((a) => {
           const tipo = tipoDaAba(analise, respostas, a.indice);
           const trocado = respostas.tipos[a.indice] !== undefined;
@@ -472,7 +492,7 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
                 {abaRespondidaAntes(analise, respostas, a) ? <RespondidoAntes /> : null}
               </View>
               <EscolhaEmFolha rotulo={`Tipo da aba “${a.nome}”`} rotuloDoValor={rotuloDoTipoDeAba(tipo)} valor={tipo} opcoes={opcoes.some((o) => o.valor === tipo) ? opcoes : [{ valor: tipo, rotulo: rotuloDoTipoDeAba(tipo), detalhe: '' }, ...opcoes]}
-                aoMudar={(v: TipoEscolhido) => aoMudar(escolherTipo(analise, respostas, a.indice, v))} />
+                aoMudar={(v: TipoEscolhido) => aoMudar(escolherTipo(analise, respostas, a.indice, v))} style={estilos.escolha} />
             </View>
           );
         })}
@@ -480,7 +500,7 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
       </Cartao>
       {ambiguas.length > 0 ? (
         <Cartao titulo="Ligações ambíguas" descricao="Na aba de cima há mais de uma linha com o mesmo nome. Diga qual é; sem resposta, a linha não entra.">
-          <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
+          <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens(CARTAO_DA_ABA, ambiguas.length)}>
           {ambiguas.map((l) => {
             const escolhida = respostas.ligacoes[chaveDaLigacao(l.aba, l.linha)] ?? null;
             return (
@@ -489,7 +509,7 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
                 <EscolhaEmFolha rotulo={`Linha ${l.linha} de “${nomeDaAba(l.aba)}” liga à`} valor={escolhida}
                   rotuloDoValor={escolhida === null ? 'Não ligar' : `linha ${escolhida} de “${nomeDaAba(l.abaMae)}”`}
                   opcoes={[{ valor: null, rotulo: 'Não ligar' }, ...l.candidatas.map((c) => ({ valor: c, rotulo: `Linha ${c} da aba “${nomeDaAba(l.abaMae)}”` }))]}
-                  aoMudar={(v: number | null) => aoMudar(escolherLigacao(respostas, l.aba, l.linha, v))} />
+                  aoMudar={(v: number | null) => aoMudar(escolherLigacao(respostas, l.aba, l.linha, v))} style={estilos.escolha} />
               </View>
             );
           })}
@@ -541,7 +561,7 @@ function ListaDeNomes({ titulo, lista, perguntas, respostas, aoMudar, biblioteca
     <Cartao titulo={titulo} descricao={`${perguntas.length} ${perguntas.length === 1 ? 'nome' : 'nomes'} sem par certo na biblioteca (${provaveis} com sugestão).`}
       acoes={provaveis > 0 ? <Botao rotulo="Aceitar todos os prováveis" tipo="secundario" aoTocar={() => aoMudar(aceitarTodosOsProvaveis(respostas, lista, perguntas))} /> : undefined}>
       <View style={estilos.busca}><Campo rotulo={`Buscar em ${titulo.toLowerCase()}`} valor={busca} aoMudar={setBusca} autoCorrect={false} /></View>
-      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
+      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens(CARTAO_DO_NOME, mostradas.length)}>
       {mostradas.map((x) => {
         const r = respostas[lista][x.nome];
         const valor = valorDaResposta(r);
@@ -555,7 +575,7 @@ function ListaDeNomes({ titulo, lista, perguntas, respostas, aoMudar, biblioteca
               {nomeRespondidoAntes(x, r) ? <RespondidoAntes /> : null}
             </View>
             <EscolhaEmFolha rotulo={`Resposta para “${x.nome}”`} titulo={`O que fazer com “${x.nome}”`} valor={valor} rotuloDoValor={rotuloDoValor}
-              opcoes={opcoes} aoMudar={(v: string) => aoMudar(responderNome(respostas, lista, x.nome, respostaDoValor(v)))} />
+              opcoes={opcoes} aoMudar={(v: string) => aoMudar(responderNome(respostas, lista, x.nome, respostaDoValor(v)))} style={estilos.escolha} />
           </View>
         );
       })}
@@ -576,7 +596,7 @@ function ListaDeSuplementos({ analise, respostas, aoMudar }: { analise: AnaliseD
     <Cartao titulo="Suplementos e medicação" descricao="Diga para onde vai cada nome na dieta: Suplementação ou Medicação e ergogênicos."
       acoes={comSugestao > 0 ? <Botao rotulo="Aceitar as sugestões" tipo="secundario" aoTocar={() => aoMudar(aceitarSugestoesDeSuplemento(respostas, analise.suplementos))} /> : undefined}>
       <View style={estilos.busca}><Campo rotulo="Buscar em suplementos" valor={busca} aoMudar={setBusca} autoCorrect={false} /></View>
-      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens}>
+      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens(CARTAO_DO_NOME, mostradas.length)}>
       {mostradas.map((x) => {
         const valor = respostas.suplementos[x.nome] ?? '';
         const opcoes = opcoesDoSuplemento(x);
@@ -588,7 +608,7 @@ function ListaDeSuplementos({ analise, respostas, aoMudar }: { analise: AnaliseD
               {suplementoRespondidoAntes(x, respostas.suplementos[x.nome]) ? <RespondidoAntes /> : null}
             </View>
             <EscolhaEmFolha rotulo={`Destino de “${x.nome}”`} valor={valor} rotuloDoValor={opcoes.find((o) => o.valor === valor)?.rotulo}
-              opcoes={opcoes} aoMudar={(v: string) => aoMudar(responderSuplemento(respostas, x.nome, v === '' ? null : v as 'SUPLEMENTO' | 'SENSIVEL'))} />
+              opcoes={opcoes} aoMudar={(v: string) => aoMudar(responderSuplemento(respostas, x.nome, v === '' ? null : v as 'SUPLEMENTO' | 'SENSIVEL'))} style={estilos.escolha} />
           </View>
         );
       })}
@@ -667,10 +687,12 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   // A busca não estica com o cartão: a largura de um campo de formulário.
   busca: { maxWidth: LARGURA_FORMULARIO },
-  lista: { gap: espaco(1.5) },
   itemDaLista: { gap: 2 },
-  // `flexGrow`: na grade, os itens da mesma linha ficam da mesma altura.
-  item: { flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
-  textos: { flexGrow: 1, flexBasis: 220, gap: 2 },
+  // Um arranjo só (30/11): o nome e os detalhes em cima e a escolha embaixo (antes ela ia ao lado ou embaixo conforme o
+  // texto, e os cartões da mesma linha ficavam de alturas diferentes). `flexGrow`: na grade, mesma altura na linha.
+  item: { flexGrow: 1, gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  textos: { gap: 2 },
+  // A escolha no pé do cartão: na mesma linha da grade, todas na mesma altura.
+  escolha: { marginTop: 'auto' },
   blocos: { gap: 2, marginTop: espaco(0.5) },
 });

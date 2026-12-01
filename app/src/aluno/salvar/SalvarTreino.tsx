@@ -1,0 +1,371 @@
+import { router } from 'expo-router';
+import { Check, Trash2 } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, View, type TextInput } from 'react-native';
+
+import type { Configuracao, ExercicioPlano, Sessao } from '../../api/tipos';
+import { ehSerieDeTrabalho } from '../../dominio/cargas';
+import {
+  contagemDeSeries, duracaoDoTreino, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
+} from '../../dominio/conclusaoDoTreino';
+import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
+import { dataParaTela, hojeIso } from '../../dominio/formatos';
+import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
+import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
+import {
+  camposDoInicio, inicioDosCampos, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
+} from '../../dominio/salvarTreino';
+import { perguntaDasPreenchidas, preenchidasSemMarcar, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
+import { nomeComDia } from '../../dominio/semana';
+import { duracaoFalada, resumoDeSeries, seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
+import { useAluno } from '../../offline/AlunoProvider';
+import type { RegistroLocal } from '../../offline/repositorioLocal';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { espaco } from '../../tema/tokens';
+import { useAviso } from '../../ui/Aviso';
+import { Botao } from '../../ui/Botao';
+import { Cabecalho } from '../../ui/Cabecalho';
+import { SeloSincronizacao } from '../SeloSincronizacao';
+import { Cartao } from '../../ui/Cartao';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { Tela } from '../../ui/Tela';
+import { Texto } from '../../ui/Texto';
+import { textoDoErro } from '../../ui/erros';
+import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
+import { vibrar } from '../../ui/vibrar';
+import { buscarConfiguracaoDeFotos } from '../atualizacao/fotos/configuracaoSalva';
+import { FotoRecusada, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
+import { caminhoDaConclusao, caminhoDaSessao } from '../useSessaoDoDia';
+import { ComentarioEEsforco } from './ComentarioEEsforco';
+import { escolherFotosDoTreino, escolherVideoDoTreino } from './escolherMidia';
+import { InicioEDuracao } from './InicioEDuracao';
+import { MidiaDoTreino } from './MidiaDoTreino';
+import { chaveDoRascunho, esquecerRascunho, type MudancaDoSalvar, useRascunhoDoSalvar } from './rascunhoDoSalvar';
+import { ResumoDoSalvar } from './ResumoDoSalvar';
+
+/**
+ * Foco num campo depois de fechar um `PainelConfirmacao`. Na web o painel devolve o foco a quem o abriu (o "Salvar") só
+ * quando termina de sair, num momento que varia (portal + `setTimeout` do Radix): o campo é focado logo depois dessa
+ * devolução, ou em 500 ms se ela não vier.
+ */
+function focarDepoisDoPainel(alvo: { current: TextInput | null }) {
+  if (Platform.OS !== 'web') {
+    alvo.current?.focus();
+    return;
+  }
+  const focar = () => {
+    clearTimeout(reserva);
+    document.removeEventListener('focusin', focar);
+    setTimeout(() => alvo.current?.focus());
+  };
+  document.addEventListener('focusin', focar);
+  const reserva = setTimeout(focar, 500);
+}
+
+/** Coluna central do formulário na tela larga (a mesma largura das telas de formulário do aluno). */
+const LARGURA_DO_FORMULARIO = 720;
+
+interface Props {
+  versaoId: string;
+  sessao: Sessao;
+  data: string;
+  metodologia: Configuracao | null;
+  registroDe: (serieUid: string) => RegistroLocal | undefined;
+  /** O exercício como vale no dia (a alternativa, se trocado). */
+  diaDe: (e: ExercicioPlano) => ExercicioPlano;
+  rascunhoDe: (e: ExercicioPlano, serieUid: string) => Pick<RascunhoDaSerie, 'carga' | 'repeticoes'> | null;
+}
+
+/** Pergunta aberta antes de gravar (uma de cada vez) ou a confirmação do descarte. */
+type Pergunta = { tipo: 'duracao' } | { tipo: 'preenchidas'; series: SeriePreenchida[] } | { tipo: 'descartar' } | null;
+
+/**
+ * "Salvar treino" (F3 de `docs/planos/execucao-e-fim-do-treino-30-11.md`): tela cheia aberta pelo "Concluir treino", com
+ * nome, resumo e resultado, comentário e esforço, fotos e vídeo, início e duração, e "Descartar treino". Grava no aparelho
+ * na hora (funciona sem internet; a mídia entra na fila e sobe depois) e vai para a comemoração. O que o aluno escreve fica
+ * num rascunho em memória enquanto ele volta ao treino. O comentário é dado do aluno: nunca vai a aviso, log ou erro.
+ */
+export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, diaDe, rascunhoDe }: Props) {
+  const aluno = useAluno();
+  const { usuario } = useSessao();
+  const { avisar } = useAviso();
+  const unidade = useUnidadeDeCarga();
+  const chave = chaveDoRascunho(usuario?.id ?? '', versaoId, sessao.uid, data);
+  const feita = (uid: string) => !!registroDe(uid)?.concluida;
+  const contagem = contagemDeSeries(sessao, feita, metodologia);
+
+  // Estado montado uma vez: o rascunho em memória, senão o que já estava no registro (treino reaberto) e o início deste aparelho.
+  const { form, mudar: mudarForm } = useRascunhoDoSalvar(chave, () => {
+    const anterior = aluno.sessaoConcluidaDe(versaoId, sessao.uid, data);
+    const inicio = anterior?.inicioEm ?? aluno.inicioDoTreino(versaoId, sessao.uid, data);
+    const campos = camposDoInicio(inicio, data);
+    const conhecido = campos.hora !== '' ? inicio : null;
+    return {
+      nome: anterior?.nome ?? sessao.nome,
+      comentario: anterior?.comentario ?? '',
+      esforco: anterior?.esforco ?? null,
+      resultado: sugestaoDoResultado(contagem.total, contagem.feitas),
+      diaDoInicio: campos.dia,
+      horaDoInicio: campos.hora,
+      minutos: campoDaDuracao(duracaoDoTreino(conhecido, new Date())),
+      midias: [],
+      manteveDuracao: false,
+    };
+  });
+  const [inicioConhecido] = useState(form.horaDoInicio !== '');
+  const [erros, setErros] = useState<ProblemasDaConclusao>({});
+  const [erroDaMidia, setErroDaMidia] = useState<string | null>(null);
+  const [pergunta, setPergunta] = useState<Pergunta>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [descartando, setDescartando] = useState(false);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [midiaLigada, setMidiaLigada] = useState(false);
+  const emCurso = useRef(false);
+  const refNome = useRef<TextInput>(null);
+  const refComentario = useRef<TextInput>(null);
+  const refHora = useRef<TextInput>(null);
+  const refMinutos = useRef<TextInput>(null);
+
+  // A mídia só aparece com o armazenamento de fotos ligado no servidor (a última resposta guardada, sem conexão).
+  const usuarioId = usuario?.id;
+  const { online } = aluno;
+  useEffect(() => {
+    if (!usuarioId) return;
+    let vale = true;
+    void buscarConfiguracaoDeFotos(usuarioId, online).then((c) => {
+      if (vale) setMidiaLigada(c?.habilitado === true);
+    });
+    return () => {
+      vale = false;
+    };
+  }, [usuarioId, online]);
+
+  const mudar = (parcial: MudancaDoSalvar, limpar?: (keyof ProblemasDaConclusao)[]) => {
+    mudarForm(parcial);
+    if (limpar?.length) setErros((antes) => ({ ...antes, ...Object.fromEntries(limpar.map((k) => [k, undefined])) }));
+  };
+
+  const inicio = inicioDosCampos(form.diaDoInicio, form.horaDoInicio);
+  const inicioEm = 'inicioEm' in inicio ? inicio.inicioEm : null;
+  const segundos = segundosDoCampo(form.minutos);
+  const marcadas = seriesMarcadas(sessao, registroDe);
+  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe), unidade);
+  const numeros = [
+    // Sem duração válida (vazia ou 0) o resumo diz "—": o `textoDaDuracao` arredondaria para "1 min", um valor inventado.
+    { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? textoDaDuracao(segundos) : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
+    { rotulo: 'Volume', valor: volume, falado: `Volume: ${volume === '—' ? 'sem carga registrada' : volume}` },
+    // D9: "N séries · M de trabalho" (todas as marcadas e as de trabalho da metodologia).
+    // O número grande como os outros dois; "M de trabalho" na linha de baixo (em 390 px a frase inteira quebrava em três linhas).
+    { rotulo: 'Séries', valor: String(marcadas), detalhe: `${contagem.feitas} de trabalho`, falado: resumoDeSeries(marcadas, contagem.feitas) },
+  ];
+
+  /** Confere tudo antes das perguntas; com problema, o erro vai ao campo e o foco ao primeiro. */
+  const conferir = (): boolean => {
+    const agora = new Date();
+    const v = validarConclusao({
+      data, hoje: hojeIso(), agora, resultado: form.resultado, duracaoSegundos: segundos, comentario: form.comentario,
+      nome: nomeDoRegistro(form.nome, sessao.nome), esforco: form.esforco, inicioEm,
+    });
+    const problemas: ProblemasDaConclusao = v.valida ? {} : { ...v.problemas };
+    if ('erro' in inicio) problemas.inicio = inicio.erro;
+    const doFim = problemas.inicio || problemas.duracao ? null : problemaDoFim(inicioEm, segundos, agora);
+    if (doFim) problemas.duracao = doFim;
+    setErros(problemas);
+    const geral = problemas.data ?? problemas.geral;
+    if (geral) avisar(geral, 'perigo');
+    const primeiro = problemas.nome ? refNome : problemas.comentario ? refComentario : problemas.inicio ? refHora : problemas.duracao ? refMinutos : null;
+    primeiro?.current?.focus();
+    return Object.values(problemas).every((p) => !p);
+  };
+
+  const salvar = () => {
+    if (emCurso.current || !conferir()) return;
+    if (precisaAjustarDuracao(segundos) && !form.manteveDuracao) {
+      setPergunta({ tipo: 'duracao' });
+      return;
+    }
+    perguntarPreenchidas();
+  };
+
+  const perguntarPreenchidas = () => {
+    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe);
+    if (series.length) setPergunta({ tipo: 'preenchidas', series });
+    else void gravar([]);
+  };
+
+  /** Marca as séries pedidas pela mesma gravação do ✓ (sem o descanso) e grava a conclusão. */
+  const gravar = async (marcar: SeriePreenchida[]) => {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    setPergunta(null);
+    setSalvando(true);
+    try {
+      for (const p of marcar) {
+        const d = semCargaNaSerieIlegivel(p.serie, { carga: p.carga, repeticoes: p.repeticoes, concluida: true });
+        await aluno.registrar({
+          planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: p.exercicio.uid, serieUid: p.serie.uid,
+          exercicioId: p.exercicio.exercicioId, trabalho: ehSerieDeTrabalho(p.serie), data, carga: d.carga, repeticoes: d.repeticoes,
+          concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
+        });
+      }
+      // Com séries marcadas agora, o resultado sugerido continua o que o aluno escolheu na tela.
+      const r = await aluno.concluirTreino({
+        planoVersaoId: versaoId, sessaoUid: sessao.uid, data, resultado: form.resultado, duracaoSegundos: segundos,
+        comentario: form.comentario, nome: nomeDoRegistro(form.nome, sessao.nome), esforco: form.esforco, inicioEm,
+        midias: form.midias.map((m) => ({
+          tipo: m.tipo, uriLocal: m.uri, tamanho: m.tamanho, arquivo: m.arquivo,
+          duracaoSegundos: m.duracaoSegundos == null ? null : Math.max(1, Math.round(m.duracaoSegundos)),
+        })),
+      });
+      if (r.ok) {
+        vibrar.sucesso();
+        esquecerRascunho(chave);
+        router.replace(caminhoDaConclusao(sessao.uid, data));
+        return;
+      }
+      setErros(r.problemas);
+      if (r.problemas.midia) setErroDaMidia(r.problemas.midia);
+      const geral = r.problemas.data ?? r.problemas.geral;
+      if (geral) avisar(geral, 'perigo');
+    } catch (erro) {
+      avisar(textoDoErro(erro), 'perigo');
+    } finally {
+      emCurso.current = false;
+      setSalvando(false);
+    }
+  };
+
+  const descartar = async () => {
+    setDescartando(true);
+    try {
+      const r = await aluno.descartarTreino({ planoVersaoId: versaoId, sessaoUid: sessao.uid, data });
+      setPergunta(null);
+      if (!r.ok) {
+        avisar(r.motivo, 'perigo');
+        return;
+      }
+      esquecerRascunho(chave);
+      avisar('Treino descartado.', 'sucesso');
+      router.replace(caminhoDaSessao(sessao.uid, data));
+    } catch (erro) {
+      setPergunta(null);
+      avisar(textoDoErro(erro), 'perigo');
+    } finally {
+      setDescartando(false);
+    }
+  };
+
+  const adicionar = async (escolher: () => Promise<{ midias: MidiaEscolhida[]; recusa: string | null }>) => {
+    if (escolhendo) return;
+    setEscolhendo(true);
+    setErroDaMidia(null);
+    try {
+      const { midias, recusa } = await escolher();
+      let problema = recusa;
+      // Depois do await: confere e grava contra o formulário de agora (o aluno pode ter digitado enquanto a foto era reduzida).
+      mudar((atual) => {
+        const aceitas: MidiaEscolhida[] = [];
+        for (const m of midias) {
+          const p = problemaDaMidia(m, [...atual.midias, ...aceitas]);
+          if (p) problema ??= p;
+          else aceitas.push(m);
+        }
+        return { midias: [...atual.midias, ...aceitas] };
+      });
+      setErroDaMidia(problema);
+    } catch (erro) {
+      setErroDaMidia(erro instanceof FotoRecusada ? erro.message : 'Não deu para abrir o arquivo. Tente de novo.');
+    } finally {
+      setEscolhendo(false);
+    }
+  };
+  const adicionarFotos = (origem: OrigemDaFoto) =>
+    void adicionar(() => escolherFotosDoTreino(origem, Math.max(1, 4 - form.midias.filter((m) => m.tipo === 'FOTO').length)));
+  const adicionarVideo = () =>
+    void adicionar(async () => {
+      const v = await escolherVideoDoTreino();
+      return { midias: v ? [v] : [], recusa: null };
+    });
+
+  const fimEstimado = textoDoFimEstimado(inicioEm, segundos);
+  // O descarte também apaga as notas dos exercícios deste treino: a confirmação diz quantas há.
+  const notasDoTreino = sessao.exercicios.filter((e) => aluno.notaDoExercicio(versaoId, e.uid, data)).length;
+  const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series.length : 0;
+
+  return (
+    <Tela bordas={['top', 'bottom']} largura={LARGURA_DO_FORMULARIO}>
+      <Cabecalho
+        titulo="Salvar treino"
+        subtitulo={`${nomeComDia(sessao)} · ${dataParaTela(data)}`}
+        voltar={caminhoDaSessao(sessao.uid, data)}
+        acoesNaLinha
+        // "Salvar" curto; o nome acessível repete o objeto (começa pelo texto visível). Em 390 px ele desce para a linha de baixo,
+        // à direita: a base de 320 px do título no `Cabecalho` (acoesNaLinha) só deixa os dois juntos a partir de ~440 px.
+        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} aoTocar={salvar} />}
+      />
+      {/* Aqui o treino é enviado: o rodapé do aluno não tem o selo na execução, então o "aguardando envio" fica no topo. */}
+      <SeloSincronizacao noRodape />
+      <View style={estilos.blocos}>
+        <Cartao titulo="Resumo">
+          <ResumoDoSalvar
+            nome={form.nome} nomeDaSessao={sessao.nome} numeros={numeros} resultado={form.resultado}
+            textoDasMarcadas={textoDasSeriesMarcadas(contagem.feitas, contagem.total)} erros={erros} refNome={refNome}
+            aoMudarNome={(nome) => mudar({ nome }, ['nome'])} aoMudarResultado={(resultado) => mudar({ resultado }, ['resultado'])}
+          />
+        </Cartao>
+        <Cartao titulo="Como foi o seu treino?" descricao="Seu treinador vê o comentário e o esforço.">
+          <ComentarioEEsforco
+            comentario={form.comentario} esforco={form.esforco} erros={erros} refComentario={refComentario}
+            aoMudarComentario={(comentario) => mudar({ comentario }, ['comentario'])} aoMudarEsforco={(esforco) => mudar({ esforco }, ['esforco'])}
+          />
+        </Cartao>
+        {midiaLigada ? (
+          <Cartao titulo="Adicionar foto ou vídeo">
+            <MidiaDoTreino
+              midias={form.midias} online={online} ocupado={escolhendo} erro={erroDaMidia} aoAdicionarFotos={adicionarFotos}
+              aoAdicionarVideo={adicionarVideo}
+              aoRemover={(id) => { setErroDaMidia(null); mudar((atual) => ({ midias: atual.midias.filter((m) => m.id !== id) })); }}
+            />
+          </Cartao>
+        ) : null}
+        <Cartao titulo="Início e duração" descricao="Corrija se esqueceu de começar ou de concluir o treino.">
+          <InicioEDuracao
+            data={data} dia={form.diaDoInicio} hora={form.horaDoInicio} minutos={form.minutos} inicioConhecido={inicioConhecido}
+            fimEstimado={fimEstimado} erros={erros} refHora={refHora} refMinutos={refMinutos} aoEnviar={salvar}
+            aoMudarDia={(diaDoInicio) => mudar({ diaDoInicio }, ['inicio', 'duracao'])}
+            aoMudarHora={(horaDoInicio) => mudar({ horaDoInicio }, ['inicio', 'duracao'])}
+            aoMudarMinutos={(minutos) => mudar({ minutos, manteveDuracao: false }, ['duracao'])}
+          />
+        </Cartao>
+        <View style={estilos.descartar}>
+          <Botao rotulo="Descartar treino" tipo="perigo" Icone={Trash2} aoTocar={() => setPergunta({ tipo: 'descartar' })} />
+          <Texto variante="pequeno">Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
+        </View>
+      </View>
+
+      <PainelConfirmacao
+        visivel={pergunta?.tipo === 'duracao'} titulo="Duração curta" mensagem={PERGUNTA_DURACAO_CURTA}
+        rotuloConfirmar="Manter" rotuloCancelar="Ajustar duração"
+        aoConfirmar={() => { mudar({ manteveDuracao: true }); setPergunta(null); perguntarPreenchidas(); }}
+        aoCancelar={() => { setPergunta(null); focarDepoisDoPainel(refMinutos); }}
+      />
+      <PainelConfirmacao
+        visivel={pergunta?.tipo === 'preenchidas'} titulo="Séries sem marcar" mensagem={perguntaDasPreenchidas(preenchidas)}
+        rotuloConfirmar="Marcar e salvar" rotuloCancelar="Voltar"
+        aoConfirmar={() => { if (pergunta?.tipo === 'preenchidas') void gravar(pergunta.series); }}
+        aoCancelar={() => setPergunta(null)}>
+        <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => void gravar([])} />
+      </PainelConfirmacao>
+      <PainelConfirmacao
+        visivel={pergunta?.tipo === 'descartar'} titulo="Descartar treino?" mensagem={mensagemDoDescarte(notasDoTreino, form.midias.length > 0)}
+        rotuloConfirmar="Descartar treino" perigo carregando={descartando}
+        aoConfirmar={() => void descartar()} aoCancelar={() => setPergunta(null)}
+      />
+    </Tela>
+  );
+}
+
+const estilos = StyleSheet.create({
+  blocos: { gap: espaco(2), paddingBottom: espaco(4) },
+  descartar: { gap: espaco(1), alignItems: 'flex-start', marginTop: espaco(1) },
+});

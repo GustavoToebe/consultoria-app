@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { execucoesDoAluno, historicoAluno } from '../api/rotas';
+import { execucoesDoAluno, historicoAluno, notasDeExercicioDoAlunoParaTreinador } from '../api/rotas';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
 import { PERIODO_DO_PROGRESSO } from '../dominio/historicoDoAluno';
@@ -54,6 +54,9 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   const de = somarDias(hoje, -DIAS_DA_LISTA);
   const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:${alunoId ?? 'eu'}:${de}:${hoje}`, () =>
     alunoId ? execucoesDoAluno(alunoId, de, hoje) : historicoAluno(de, hoje));
+  // Marcadores de nota (D5), só para o treinador: uma busca para o cartão inteiro. Falhar não mexe no gráfico nem na tabela.
+  // shortcut: notas só do último ano (o limite da rota), como a lista de exercícios; ponto mais antigo fica sem marcador.
+  const notas = useCarregar(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
@@ -99,7 +102,8 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   const avisoDosGraficos = textoDoHistoricoVazio({ temRegistros: true, graficosLigados: preferencias.graficos, papel });
 
   const bloco = (o: (typeof mostrados)[number]) => (
-    <ProgressoDoExercicio key={o.valor} alunoId={alunoId} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)} />
+    <ProgressoDoExercicio key={o.valor} alunoId={alunoId} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)}
+      notas={notas.dados?.notas} />
   );
   return (
     <>

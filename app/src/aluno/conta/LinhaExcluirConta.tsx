@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { entradaDoPublico } from '../../dominio/entradaPorPublico';
 import { avisoDeNaoEnviados, EXPLICACAO_DA_EXCLUSAO, motivoParaNaoExcluir, PALAVRA_DE_CONFIRMACAO } from '../../dominio/excluirConta';
-import { diasDeAguaNaoEnviados, diasDeMobilidadeNaoEnviados, treinosNaoEnviados } from '../../dominio/treinosNaoEnviados';
+import { naoEnviadosDoAparelho } from '../../dominio/treinosNaoEnviados';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
@@ -24,7 +24,7 @@ import { LinhaDaConta } from './SecaoDaConta';
  */
 export function LinhaExcluirConta() {
   const sessao = useSessao();
-  const { registros, mobilidadeNoAparelho, sessoesConcluidasNoAparelho, aguaNoAparelho } = useAluno();
+  const aluno = useAluno();
   const { avisar } = useAviso();
   const [aberto, setAberto] = useState(false);
   const [senha, setSenha] = useState('');
@@ -57,7 +57,7 @@ export function LinhaExcluirConta() {
   };
 
   const motivo = motivoParaNaoExcluir(senha, palavra);
-  const mensagem = [EXPLICACAO_DA_EXCLUSAO, avisoDeNaoEnviados(treinosNaoEnviados(registros, sessoesConcluidasNoAparelho), diasDeMobilidadeNaoEnviados(mobilidadeNoAparelho), diasDeAguaNaoEnviados(aguaNoAparelho))].filter(Boolean).join(' ');
+  const mensagem = [EXPLICACAO_DA_EXCLUSAO, avisoDeNaoEnviados(...naoEnviadosDoAparelho(aluno))].filter(Boolean).join(' ');
 
   return (
     <>

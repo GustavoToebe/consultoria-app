@@ -2,13 +2,15 @@ import * as Clipboard from 'expo-clipboard';
 import { Check, Copy, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type LayoutChangeEvent, type TextInput, type ViewStyle } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+// O `ScrollView` do gesture-handler: no nativo, o arrasto do quadrado e da matiz não vira rolagem.
+import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 'react-native-gesture-handler';
 
 import {
   CORES_DO_MARCADOR, corDaMatiz, DEGRADE_DA_MATIZ, DEGRADE_DA_SATURACAO, DEGRADE_DO_BRILHO, hexDaTag, hexParaHsv, hsvDoHex, hsvParaHex, lerHex,
   MENSAGEM_HEX_INVALIDO, passoDoHsv, textoDaMatiz, textoDoQuadrado, type Hsv,
 } from '../../dominio/corDaTag';
-import { lugarDaListaDeTags, type Retangulo } from '../../dominio/selosDaLinhaDeAluno';
+import { lugarDoSeletorDeCor } from '../../dominio/corDaTagLugar';
+import type { Retangulo } from '../../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -128,15 +130,16 @@ function BarraDeMatiz({ hsv, aoMudar }: { hsv: Hsv; aoMudar: (h: Hsv) => void })
  * Mudou num, os outros acompanham; o HSV manda enquanto está aberto (o hex só o refaz quando o campo tem 6 dígitos
  * válidos, e a matiz fica quando o hex não tem matiz). Cada mudança vai a `aoMudar` (a prévia "Como aparece" ao vivo);
  * só "Usar esta cor" grava (uma vez). Esc, tocar fora, o X e "Cancelar" desistem; quem abriu devolve o foco ao botão.
- * Caixa ancorada como a das outras tags da linha (`Modal` transparente, trava de foco e Esc dele).
+ * Caixa ancorada (`Modal` transparente, trava de foco e Esc dele) fora da linha de cores, inteira na janela
+ * (`dominio/corDaTagLugar`); numa janela mais baixa que ela, o conteúdo rola dentro da caixa.
  */
-export function SeletorDeCorPersonalizada({ ancora, cor, nomeDaTag, aoMudar, aoAplicar, aoCancelar }: {
-  ancora: Retangulo; cor: string; nomeDaTag: string;
+export function SeletorDeCorPersonalizada({ ancora, area, cor, nomeDaTag, aoMudar, aoAplicar, aoCancelar }: {
+  /** O botão que abriu e a linha de cores inteira (a caixa nunca os cobre), medidos na janela. */
+  ancora: Retangulo; area: Retangulo; cor: string; nomeDaTag: string;
   aoMudar: (hex: string) => void; aoAplicar: (hex: string) => void; aoCancelar: () => void;
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
-  const [altura, setAltura] = useState(0);
   const caixa = useRef<View>(null);
   const campo = useRef<TextInput>(null);
   const [hsv, setHsv] = useState(() => hexParaHsv(cor));
@@ -145,16 +148,18 @@ export function SeletorDeCorPersonalizada({ ancora, cor, nomeDaTag, aoMudar, aoA
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const largura = Math.min(LARGURA, width - 2 * FOLGA);
-  const lugar = lugarDaListaDeTags(ancora, { largura, altura }, { largura: width, altura: height }, FOLGA);
+  // O lugar sai da altura natural (o conteúdo, sem o teto): medir a caixa já encolhida faria o lugar oscilar.
+  const [alturaDoConteudo, setAlturaDoConteudo] = useState(0);
+  const alturaNatural = alturaDoConteudo > 0 ? alturaDoConteudo + 2 * bordas.bloco : 0;
+  const lugar = lugarDoSeletorDeCor(ancora, area, { largura, altura: alturaNatural }, { largura: width, altura: height }, FOLGA);
 
   const focouAoAbrir = useRef(false);
   const aoMedirACaixa = (e: LayoutChangeEvent) => {
     const h = Math.round(e.nativeEvent.layout.height);
-    setAltura(h);
     // O foco entra no quadrado (o primeiro controle), não em volta da caixa. Na web o `Modal` nasce escondido e a trava de
     // foco dele (e a da `Folha` de baixo, no celular) só passa a ser desta caixa um render depois, pondo o foco no X (o
     // primeiro botão): um foco único se perdia. Então, da primeira medida com altura até a primeira tecla ou toque na caixa
-    // (no máximo 1,5 s), o foco que estiver fora da caixa ou no X volta ao quadrado; num campo da caixa, fica.
+    // (no máximo 1,5 s), o foco que estiver fora da caixa, no X ou fora de um controle volta ao quadrado; num campo, fica.
     const el = caixa.current as unknown as HTMLElement | null;
     if (Platform.OS !== 'web' || focouAoAbrir.current || h <= 0 || !el) return;
     focouAoAbrir.current = true;
@@ -166,7 +171,9 @@ export function SeletorDeCorPersonalizada({ ancora, cor, nomeDaTag, aoMudar, aoA
     const vigiar = () => {
       if (mexeu || !el.isConnected) return;
       const ativo = document.activeElement;
-      if (!el.contains(ativo) || ativo === el.querySelector('[role="button"],button')) el.querySelector<HTMLElement>('[role="slider"]')?.focus();
+      // Também a área de rolagem (o Chrome a torna focável quando rola, e a trava do `Modal` pode escolhê-la).
+      const noControle = ativo instanceof HTMLElement && ativo.matches('[role="slider"],input,[role="button"],button');
+      if (!el.contains(ativo) || !noControle || ativo === el.querySelector('[role="button"],button')) el.querySelector<HTMLElement>('[role="slider"]')?.focus();
       if (Date.now() < ate) requestAnimationFrame(vigiar);
     };
     vigiar();
@@ -231,31 +238,39 @@ export function SeletorDeCorPersonalizada({ ancora, cor, nomeDaTag, aoMudar, aoA
         <View ref={caixa} role="dialog" aria-modal aria-label="Cor personalizada" accessibilityViewIsModal
           onLayout={aoMedirACaixa}
           style={[estilos.caixa, {
-            left: lugar.esquerda, top: lugar.topo, width: largura, maxHeight: height - 2 * FOLGA,
+            left: lugar.esquerda, top: lugar.topo, width: largura, maxHeight: lugar.alturaMaxima,
             backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco,
+            // Antes da primeira medida o lugar ainda é provisório: não pisca num canto e pula.
+            opacity: alturaNatural > 0 ? 1 : 0,
           }]}>
-          <View style={estilos.topo}>
-            <Texto variante="rotulo" cor={cores.texto}>Cor personalizada</Texto>
-            <IconeBotao Icone={X} compacto rotulo="Fechar sem mudar a cor" aoTocar={aoCancelar} />
-          </View>
-          <QuadradoDeSaturacao hsv={hsv} aoMudar={mudarHsv} />
-          <BarraDeMatiz hsv={hsv} aoMudar={mudarHsv} />
-          <Campo ref={campo} rotulo="Código HEX" valor={texto} aoMudar={mudarTexto} erro={erro} mono maxLength={9}
-            autoCapitalize="characters" autoCorrect={false} autoComplete="off" spellCheck={false}
-            onBlur={() => { conferir(); }} submitBehavior="submit" returnKeyType="done" onSubmitEditing={() => { conferir(); }}
-            acao={<IconeBotao Icone={copiado ? Check : Copy} compacto rotulo={copiado ? 'Código copiado' : `Copiar o código ${hex}`} aoTocar={copiar} />} />
-          {/* Anunciado sem tirar o foco do botão de copiar. */}
-          <View aria-live="polite" accessibilityLiveRegion="polite">
-            {copiado ? <Texto variante="pequeno">Código {hex} copiado.</Texto> : null}
-          </View>
-          <View style={estilos.previa} accessible accessibilityLabel={`Prévia: ${nomeDaTag}`}>
-            <Texto variante="pequeno">Prévia</Texto>
-            <ChipDeTag tag={{ id: 'previa-personalizada', nome: nomeDaTag, cor: hex }} larguraMaxima={largura - 2 * espaco(2) - 64} />
-          </View>
-          <View style={estilos.acoes}>
-            <Botao rotulo="Cancelar" tipo="secundario" tamanho="pequeno" aoTocar={aoCancelar} />
-            <Botao rotulo="Usar esta cor" rotuloAcessivel={`Usar a cor ${hex}`} tamanho="pequeno" aoTocar={aplicar} />
-          </View>
+          {/* O respiro fica no conteúdo, não na caixa: a rolagem corta, e o anel de foco dos controles precisa dele. */}
+          <ScrollView scrollEnabled={alturaNatural > lugar.alturaMaxima} onContentSizeChange={(_w, h) => setAlturaDoConteudo(h)}
+            contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled"
+            // Na web, rolar até o fim da caixa não arrasta a página de baixo.
+            style={Platform.OS === 'web' ? ({ overscrollBehavior: 'contain' } as unknown as ViewStyle) : undefined}>
+            <View style={estilos.topo}>
+              <Texto variante="rotulo" cor={cores.texto}>Cor personalizada</Texto>
+              <IconeBotao Icone={X} compacto rotulo="Fechar sem mudar a cor" aoTocar={aoCancelar} />
+            </View>
+            <QuadradoDeSaturacao hsv={hsv} aoMudar={mudarHsv} />
+            <BarraDeMatiz hsv={hsv} aoMudar={mudarHsv} />
+            <Campo ref={campo} rotulo="Código HEX" valor={texto} aoMudar={mudarTexto} erro={erro} mono maxLength={9}
+              autoCapitalize="characters" autoCorrect={false} autoComplete="off" spellCheck={false}
+              onBlur={() => { conferir(); }} submitBehavior="submit" returnKeyType="done" onSubmitEditing={() => { conferir(); }}
+              acao={<IconeBotao Icone={copiado ? Check : Copy} compacto rotulo={copiado ? 'Código copiado' : `Copiar o código ${hex}`} aoTocar={copiar} />} />
+            {/* Anunciado sem tirar o foco do botão de copiar. */}
+            <View aria-live="polite" accessibilityLiveRegion="polite">
+              {copiado ? <Texto variante="pequeno">Código {hex} copiado.</Texto> : null}
+            </View>
+            <View style={estilos.previa} accessible accessibilityLabel={`Prévia: ${nomeDaTag}`}>
+              <Texto variante="pequeno">Prévia</Texto>
+              <ChipDeTag tag={{ id: 'previa-personalizada', nome: nomeDaTag, cor: hex }} larguraMaxima={largura - 2 * espaco(2) - 64} />
+            </View>
+            <View style={estilos.acoes}>
+              <Botao rotulo="Cancelar" tipo="secundario" tamanho="pequeno" aoTocar={aoCancelar} />
+              <Botao rotulo="Usar esta cor" rotuloAcessivel={`Usar a cor ${hex}`} tamanho="pequeno" aoTocar={aplicar} />
+            </View>
+          </ScrollView>
         </View>
       </GestureHandlerRootView>
     </Modal>
@@ -264,8 +279,8 @@ export function SeletorDeCorPersonalizada({ ancora, cor, nomeDaTag, aoMudar, aoA
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
-  // Sem `overflow: hidden`: cortaria o anel de foco dos controles.
-  caixa: { position: 'absolute', borderRadius: RAIO, padding: espaco(2), paddingTop: espaco(1), gap: espaco(1.5) },
+  caixa: { position: 'absolute', borderRadius: RAIO, overflow: 'hidden' },
+  conteudo: { padding: espaco(2), paddingTop: espaco(1), gap: espaco(1.5) },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: -espaco(1) },
   quadrado: { height: ALTURA_DO_QUADRADO, borderRadius: RAIO_CONTROLE },
   fundoDoQuadrado: { borderRadius: RAIO_CONTROLE, borderWidth: 1, overflow: 'hidden' },

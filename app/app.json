@@ -73,9 +73,18 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Overtraining usa suas fotos só para você anexar à atualização enviada ao seu treinador.",
-          "cameraPermission": "O Overtraining usa a câmera só para você tirar fotos da atualização enviada ao seu treinador.",
+          "photosPermission": "O Overtraining usa suas fotos e vídeos só para você anexar à atualização ou ao treino enviado ao seu treinador.",
+          "cameraPermission": "O Overtraining usa a câmera só para você tirar fotos da atualização ou do treino enviado ao seu treinador.",
           "microphonePermission": false
+        }
+      ],
+      "expo-video",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "O Overtraining salva na sua galeria só a imagem do treino que você escolher baixar.",
+          "granularPermissions": ["photo"]
         }
       ]
     ],

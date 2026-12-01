@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { PaginaInadimplentes } from '../src/api/financeiroTipos';
-import type { ResumoDaAgenda } from '../src/api/agendaTipos';
+import type { Compromisso } from '../src/api/agendaTipos';
 import type { PainelTreinador, RecordesDaSemana } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
-import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type AparelhoFalso, type RespostasApi } from './api-falsa';
+import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type AparelhoFalso, type Resposta, type RespostasApi } from './api-falsa';
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 
@@ -38,7 +38,19 @@ const RECORDES: RecordesDaSemana = {
   })),
 };
 
-const AGENDA: ResumoDaAgenda = { dias: [{ data: '2026-10-19', compromissos: 4, eventos: 1 }, { data: '2026-10-21', compromissos: 5, eventos: 0 }] };
+/** Um compromisso hoje (19/10, 09:00 de Brasília): a lista da Agenda do Início. */
+const COMPROMISSOS: Compromisso[] = [{
+  id: 'c0000000-0000-4000-8000-000000000001', responsavelId: TREINADOR.id, responsavelNome: null, inicio: '2026-10-19T12:00:00Z', fim: '2026-10-19T13:00:00Z',
+  data: '2026-10-19', hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false,
+  participantes: [{ id: id(900), nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+  lembretesMinutos: [],
+}];
+const DA_AGENDA = '/agenda/compromissos';
+const itemDaAgenda = (page: Page) => page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia/ });
+/** Responde 500 enquanto `falhar()` for verdadeiro; depois, o corpo. */
+const quePodeFalhar = (falhar: () => boolean, corpo: unknown): Resposta => (_p, route) => route.fulfill(falhar()
+  ? { status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Falha.').corpo) }
+  : { contentType: 'application/json', body: JSON.stringify(corpo) });
 const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 4, valorTotalCentavos: 124_000, pagina: 0 };
 const CONTAGENS = { porSituacao: { NOVA: 4, EM_CONTATO: 4, EM_NEGOCIACAO: 2 }, abertas: 10, todas: 10, retornosAtrasados: 1, retornosHoje: 1 };
 
@@ -72,7 +84,8 @@ async function abrir(page: Page, c: Cenario = {}) {
     // O ponto do menu em Interessados.
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /recordes/semana': { corpo: RECORDES },
-    'GET /agenda/resumo': { corpo: AGENDA },
+    'GET /agenda/agendas': { corpo: [] },
+    'GET /agenda/compromissos': { corpo: COMPROMISSOS },
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
     'GET /financeiro/inadimplentes': { corpo: INADIMPLENTES },
     'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },
@@ -96,7 +109,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('link', { name: 'Interessados em contato ou negociação: 6' })).toBeVisible();
     await expect(page.getByText('Últimos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 34. Abre a lista' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Compromissos nesta semana, de segunda a domingo: 9' })).toBeVisible();
+    await expect(itemDaAgenda(page)).toBeVisible();
     await expect(page.getByRole('link', { name: /^Cobranças vencidas: R\$\s1\.240,00, 4 cobranças$/ })).toBeVisible();
     await expect(page.getByText('R$', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('img', { name: /^Recebido \(bruto\) e entradas avulsas por mês/ })).toBeVisible();
@@ -116,7 +129,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Aluno Fictício 1', { exact: true })).toHaveCount(0);
     // O membro (sem acesso total) começa em "Meus" em todos os blocos.
     expect(pedidos.some((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'true')).toBe(true);
-    expect(pedidos.some((p) => p.caminho === '/agenda/resumo' && p.busca.get('responsavel') === TREINADOR.id)).toBe(true);
+    expect(pedidos.some((p) => p.caminho === DA_AGENDA && p.busca.get('responsavel') === TREINADOR.id)).toBe(true);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -204,10 +217,10 @@ test('Todos/Meus é de cada bloco, fica gravado e o Restaurar padrão limpa; atu
   await expect(page.getByRole('button', { name: /^Filtro de Interessados: mostrando todos os alunos/ })).toBeVisible();
   await expect(page.getByText('Só os meus alunos')).toHaveCount(8);
   await expect.poll(() => pedidos.filter((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'false').length).toBe(1);
-  const agendaAntes = pedidos.filter((p) => p.caminho === '/agenda/resumo').length;
+  const agendaAntes = pedidos.filter((p) => p.caminho === DA_AGENDA).length;
   const painelAntes = pedidos.filter((p) => p.caminho === '/painel').length;
   await page.getByRole('button', { name: 'Atualizar Agenda' }).click();
-  await expect.poll(() => pedidos.filter((p) => p.caminho === '/agenda/resumo').length).toBe(agendaAntes + 1);
+  await expect.poll(() => pedidos.filter((p) => p.caminho === DA_AGENDA).length).toBe(agendaAntes + 1);
   expect(pedidos.filter((p) => p.caminho === '/painel').length).toBe(painelAntes);
 
   // A escolha de cada bloco fica gravada: depois de recarregar, Interessados continua em Todos e os outros em Meus.
@@ -231,19 +244,20 @@ test('consulta que falhou e campo nulo mostram "Não carregou", nunca zero; Atua
   const { pedidos } = await abrir(page, {
     painel: { ...PAINEL, pastasARenovar: null, alunosSemPastaComPeriodo: null },
     extra: {
-      'GET /agenda/resumo': (_p, route) => route.fulfill(falhar
-        ? { status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Falha.').corpo) }
-        : { contentType: 'application/json', body: JSON.stringify(AGENDA) }),
+      // As três fontes da Agenda falham: o bloco diz que não carregou, com "Tentar de novo".
+      'GET /agenda/compromissos': quePodeFalhar(() => falhar, COMPROMISSOS),
+      'GET /agenda/agendas': quePodeFalhar(() => falhar, []),
+      'GET /alunos/aniversariantes': quePodeFalhar(() => falhar, []),
     },
   });
   await expect(page.getByLabel('Pastas a renovar em 7 dias: não carregou')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Alunos sem pasta com período: não carregou' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Compromissos nesta semana, de segunda a domingo: não carregou' })).toBeVisible();
+  await expect(page.getByText('A agenda não carregou.')).toBeVisible();
   falhar = false;
-  const antes = pedidos.filter((p) => p.caminho === '/agenda/resumo').length;
-  await page.getByRole('button', { name: 'Atualizar Agenda' }).last().click();
-  await expect.poll(() => pedidos.filter((p) => p.caminho === '/agenda/resumo').length).toBeGreaterThan(antes);
-  await expect(page.getByRole('link', { name: 'Compromissos nesta semana, de segunda a domingo: 9' })).toBeVisible();
+  const antes = pedidos.filter((p) => p.caminho === DA_AGENDA).length;
+  await page.getByRole('button', { name: 'Tentar carregar a agenda de novo' }).click();
+  await expect.poll(() => pedidos.filter((p) => p.caminho === DA_AGENDA).length).toBeGreaterThan(antes);
+  await expect(itemDaAgenda(page)).toBeVisible();
 });
 
 test('sem permissão: só os blocos do perfil, sem consultas a mais; financeiro desligado não aparece', async ({ page }) => {
@@ -359,7 +373,7 @@ for (const largura of [390, 1280]) {
     await preferir(page, { painelDoInicio: { ordem: [], escondidos: ['agenda', 'interessados'], meus: {} } });
     const { pedidos } = await abrir(page);
     await expect(page.getByRole('link', { name: 'Atualizações para revisar: 3' })).toBeVisible();
-    const daAgenda = () => pedidos.filter((p) => p.caminho === '/agenda/resumo').length;
+    const daAgenda = () => pedidos.filter((p) => p.caminho === DA_AGENDA).length;
     expect(daAgenda()).toBe(0);
     await botaoEditar(page).click();
     await expect(page.getByRole('heading', { name: 'Adicionar blocos' })).toBeVisible();
@@ -369,13 +383,13 @@ for (const largura of [390, 1280]) {
     await expect(anuncio(page, 'Agenda, posição 8 de 8')).toBeAttached();
     expect((await blocosEmEdicao(page)).at(-1)).toBe('Agenda');
     await expect.poll(daAgenda).toBeGreaterThan(0);
-    await expect(page.getByRole('group', { name: 'Agenda', exact: true }).getByText('Esta semana', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Agenda', exact: true }).getByText('Ana Fictícia', { exact: true })).toBeVisible();
     await adicionar(page, 'Interessados').click();
     await expect(page.getByRole('heading', { name: 'Adicionar blocos' })).toHaveCount(0);
     expect((await blocosEmEdicao(page)).slice(-2)).toEqual(['Agenda', 'Interessados']);
     await botaoSalvar(page).click();
     expect((await titulosDosBlocos(page)).slice(-2)).toEqual(['Agenda', 'Interessados']);
-    await expect(page.getByRole('link', { name: 'Compromissos nesta semana, de segunda a domingo: 9' })).toBeVisible();
+    await expect(itemDaAgenda(page)).toBeVisible();
   });
 }
 
@@ -413,6 +427,11 @@ test('Editar: Cancelar com alteração pergunta; Restaurar padrão pede confirma
   await page.getByRole('button', { name: 'Restaurar padrão do Início' }).click();
   await confirmar.getByRole('button', { name: 'Restaurar padrão' }).click();
   await botaoSalvar(page).click();
+  // Sai da edição e espera o histórico assentar antes de recarregar: salvar tira a entrada da guarda de saída com um
+  // `history.go(-1)` assíncrono (`ui/historicoDasFolhas`), e um reload no meio dele aborta (net::ERR_ABORTED) ou trava (falhas de
+  // 30/11). A Agenda já está visível na edição, então não serve de sinal.
+  await expect(botaoSalvar(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
@@ -765,10 +784,10 @@ test('Início sem alunos: cadastrou o primeiro e voltou, os blocos voltam depois
   await page.getByRole('button', { name: 'Cadastrar aluno' }).click();
   await expect(page).toHaveURL(/\/treinador\/alunos\/novo$/);
   comAlunos = true;
-  const agendaAntes = pedidos.filter((p) => p.caminho === '/agenda/resumo').length;
+  const agendaAntes = pedidos.filter((p) => p.caminho === DA_AGENDA).length;
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
-  await expect.poll(() => pedidos.filter((p) => p.caminho === '/agenda/resumo').length).toBeGreaterThan(agendaAntes);
+  await expect.poll(() => pedidos.filter((p) => p.caminho === DA_AGENDA).length).toBeGreaterThan(agendaAntes);
 });
 
 test('o passeio termina apontando os Primeiros passos do Início', async ({ page }) => {

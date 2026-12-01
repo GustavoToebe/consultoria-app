@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento, Participante, SituacaoCompromisso } from '../src/api/agendaTipos';
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
+import { fundoDoBloco } from '../src/dominio/agendaItem';
 import { CLARO as T_CLARO, ESCURO as T_ESCURO, PALETA_DA_AGENDA } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
@@ -62,7 +63,7 @@ function ocorrencia(eventoId: string, agendaId: string, titulo: string, hora: st
   const fim = new Date(inicio.getTime() + (diaInteiro ? 24 * 60 : 60) * 60_000);
   return {
     eventoId, agendaId, dataOriginal: HOJE, data: HOJE, hora, horaFim: diaInteiro ? null : horaDe(fim), inicio: inicio.toISOString(),
-    fim: fim.toISOString(), diaInteiro, titulo, local: null, descricao: null, recorrente: false,
+    fim: fim.toISOString(), diaInteiro, titulo, local: null, descricao: null, recorrente: false, lembretesMinutos: [],
   };
 }
 
@@ -80,19 +81,22 @@ const ATUALIZACAO: AtualizacaoDaLista = {
 const PAINEL = { atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 1, alunosAtivos: 4, alunosSemRegistro: [], ultimasExecucoes: [], planosTerminando: [] };
 
 /**
- * Cores esperadas (tema claro da marca de teste e tema escuro escolhido nas preferências). O fundo do item é neutro, a
- * `superficie2` do tema (guia de 11/11: a cor da agenda fica só na faixa; contraste em `contrasteDaAgenda.test.ts`).
+ * Cores esperadas (tema claro da marca de teste e tema escuro escolhido nas preferências). O fundo do bloco é tonal na cor da
+ * agenda (30/11, `fundoDoBloco` sobre a `superficie`; contraste em `contrasteDoBloco.test.ts`).
  */
 function rgb(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return `rgb(${r}, ${g}, ${b})`;
 }
-// Lidas de `tokens.ts` (não literais): a escada de 17/11 mudou a `superficie2` e o teste não pode ficar com a antiga.
+// Lidas de `tokens.ts` (não literais): a escada de 17/11 mudou as superfícies e o teste não pode ficar com a antiga.
+const tonal = (cor: string, superficie: string) => rgb(fundoDoBloco(cor, superficie, false));
 const CLARO = {
-  texto: rgb(T_CLARO.texto), superficie2: rgb(T_CLARO.superficie2),
+  texto: rgb(T_CLARO.texto),
+  fundoAzul: tonal(PALETA_DA_AGENDA.claro.AZUL, T_CLARO.superficie), fundoIndigo: tonal(PALETA_DA_AGENDA.claro.INDIGO, T_CLARO.superficie),
+  fundoOliva: tonal(PALETA_DA_AGENDA.claro.OLIVA, T_CLARO.superficie),
   azul: rgb(PALETA_DA_AGENDA.claro.AZUL), indigo: rgb(PALETA_DA_AGENDA.claro.INDIGO), oliva: rgb(PALETA_DA_AGENDA.claro.OLIVA),
 };
-const ESCURO = { texto: rgb(T_ESCURO.texto), azul: rgb(PALETA_DA_AGENDA.escuro.AZUL), superficie2: rgb(T_ESCURO.superficie2) };
+const ESCURO = { texto: rgb(T_ESCURO.texto), azul: rgb(PALETA_DA_AGENDA.escuro.AZUL), fundoAzul: tonal(PALETA_DA_AGENDA.escuro.AZUL, T_ESCURO.superficie) };
 
 async function abrirAgenda(page: Page, opcoes: { escuro?: boolean } = {}) {
   await fixarHoje(page);
@@ -108,6 +112,7 @@ async function abrirAgenda(page: Page, opcoes: { escuro?: boolean } = {}) {
     'GET /atualizacoes': { corpo: [ATUALIZACAO] },
     'GET /agenda/compromissos': (p, route) => json(route, COMPROMISSOS.filter((c) => c.data >= (p.busca.get('de') ?? '') && c.data <= (p.busca.get('ate') ?? ''))),
     'GET /agenda/compromissos/alunos-ocupados': { corpo: [] },
+    'GET /agenda/compromissos/{id}/historico': { corpo: { eventos: [] } },
     'GET /agenda/agendas': { corpo: AGENDAS },
     'GET /agenda/eventos': (p, route) => json(route, EVENTOS.filter((o) => o.data >= (p.busca.get('de') ?? '') && o.data <= (p.busca.get('ate') ?? ''))),
   });
@@ -166,23 +171,23 @@ test.describe('390 px (lista do celular)', () => {
 test.describe('1280 px (grade de horários)', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('Dia: faixa de 8 px, fundo neutro, texto na cor do texto e status escrito ou em ícone', async ({ page }) => {
+  test('Dia: faixa de 8 px, fundo tonal na cor da agenda, texto na cor do texto e status escrito ou em ícone', async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirAgenda(page);
     await page.goto(`/treinador/agenda?visao=dia&data=${HOJE}`);
 
-    // Evento: faixa larga na cor da agenda e fundo neutro; título e horário em `texto`.
+    // Evento: faixa larga e fundo tonal na cor da agenda; título e horário em `texto`.
     const reuniao = doCompromisso(page, NOMES.reuniao);
     await expect(reuniao).toBeVisible();
     await expect(reuniao).toHaveCSS('border-left-width', '8px');
     await expect(reuniao).toHaveCSS('border-left-color', CLARO.azul);
-    await expect(reuniao).toHaveCSS('background-color', CLARO.superficie2);
+    await expect(reuniao).toHaveCSS('background-color', CLARO.fundoAzul);
     await expect(reuniao.getByText('Reunião de teste', { exact: true })).toHaveCSS('color', CLARO.texto);
     await expect(reuniao.getByText('14:00–15:00', { exact: true })).toHaveCSS('color', CLARO.texto);
 
     // Sobrepostos: cada um com a sua faixa e o seu texto, lado a lado (metade do dia cada).
     const sobreposto = doCompromisso(page, NOMES.sobreposto);
     await expect(sobreposto).toHaveCSS('border-left-color', CLARO.indigo);
-    await expect(sobreposto).toHaveCSS('background-color', CLARO.superficie2);
+    await expect(sobreposto).toHaveCSS('background-color', CLARO.fundoIndigo);
     await expect(sobreposto.getByText('Carla Teste', { exact: true })).toBeVisible();
     const [a, b] = [await reuniao.boundingBox(), await sobreposto.boundingBox()];
     expect(a && b && (a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1)).toBe(true);
@@ -196,14 +201,14 @@ test.describe('1280 px (grade de horários)', () => {
     const cancelado = doCompromisso(page, NOMES.cancelado);
     await expect(cancelado.getByText('Cancelado', { exact: true })).toBeVisible();
     await expect(cancelado.getByText('Bruno Exemplo', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
-    await expect(cancelado).toHaveCSS('background-color', CLARO.superficie2);
+    await expect(cancelado).toHaveCSS('background-color', CLARO.fundoIndigo);
     await expect.poll(() => opacidadeAcumulada(cancelado)).toBe(1);
 
-    // Dia inteiro: a mesma faixa e o fundo neutro; a atualização adiada leva o selo escrito ao lado do nome.
+    // Dia inteiro: a mesma faixa e o mesmo fundo tonal; a atualização adiada leva o selo escrito ao lado do nome.
     const feriado = doCompromisso(page, NOMES.feriado);
     await expect(feriado).toHaveCSS('border-left-width', '8px');
     await expect(feriado).toHaveCSS('border-left-color', CLARO.oliva);
-    await expect(feriado).toHaveCSS('background-color', CLARO.superficie2);
+    await expect(feriado).toHaveCSS('background-color', CLARO.fundoOliva);
     const atualizacao = page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ });
     await expect(atualizacao.getByText('Adiada para 21/10', { exact: true })).toBeVisible();
     await expect(atualizacao).toHaveCSS('border-left-width', '8px');
@@ -237,12 +242,12 @@ test.describe('1280 px (grade de horários)', () => {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test('tema escuro: faixa na cor escura da agenda, fundo neutro e texto claro', async ({ page }) => {
+  test('tema escuro: faixa e fundo tonal na cor escura da agenda e texto claro', async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirAgenda(page, { escuro: true });
     await page.goto(`/treinador/agenda?visao=dia&data=${HOJE}`);
     const reuniao = doCompromisso(page, NOMES.reuniao);
     await expect(reuniao).toHaveCSS('border-left-color', ESCURO.azul);
-    await expect(reuniao).toHaveCSS('background-color', ESCURO.superficie2);
+    await expect(reuniao).toHaveCSS('background-color', ESCURO.fundoAzul);
     await expect(reuniao.getByText('Reunião de teste', { exact: true })).toHaveCSS('color', ESCURO.texto);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);

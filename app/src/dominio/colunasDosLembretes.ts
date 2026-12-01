@@ -6,7 +6,7 @@ import type { DiasDosLembretes } from './telaDosLembretes';
  * Arranjo da aba Lembretes do Financeiro (28/11, revisto em 30/11; decisões do Gustavo; só desta aba, as faixas da `Tela` não
  * mudam). Mede a área do conteúdo (`useAreaDaTela`, que já desconta o menu lateral e o recuo e já vem no teto da preferência
  * "Largura do conteúdo": sem teto em Automática, 1800 em Limitada):
- * - abaixo da faixa `larga` (área < 1600): tudo empilhado (configuração, prévia, "Quem recebe"), cartões em até 640;
+ * - abaixo da faixa `larga` (área < 1600): tudo empilhado (configuração, prévia, "Quem recebe"), cartões com a largura da área;
  * - da `larga` até `LARGURA_PARA_TRES_PREVIAS`: coluna 1 de `LARGURA_DA_CONFIGURACAO` só com a configuração; coluna 2 com a
  *   escolha Antes · No dia · Depois, uma prévia e, embaixo dela, "Quem recebe e por onde";
  * - de `LARGURA_PARA_TRES_PREVIAS` em diante (2560 de janela com o menu aberto já chega): a mesma coluna 1; na 2, as três

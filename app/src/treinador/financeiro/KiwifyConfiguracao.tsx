@@ -9,7 +9,7 @@ import {
 } from '../../dominio/kiwify';
 import type { ResultadoDaSecao } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
@@ -249,7 +249,8 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(3) },
+  // Na largura de formulário (30/11), alinhado à esquerda: em 3440 os campos não esticam até a borda do cartão.
+  corpo: { gap: espaco(3), width: '100%', maxWidth: LARGURA_FORMULARIO },
   secao: { gap: espaco(1.5) },
   // A lista de passos e os campos são dois grupos: o dobro do espaço entre eles.
   passos: { gap: espaco(1), marginBottom: espaco(1.5) },

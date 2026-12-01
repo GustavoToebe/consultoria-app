@@ -32,6 +32,9 @@ async function abrir(page: Page, tema: 'CLARO' | 'ESCURO' = 'ESCURO', comHistori
     ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
     'GET /aluno/painel': { corpo: { ...painel, configuracao: { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }, ultimasCargas: comHistorico ? { x1: { carga: 90, repeticoes: 7, data: '2026-10-16' } } : {} } },
     'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } satisfies SessoesConcluidasResponse },
+    // A "Última vez" da nota do exercício (30/11): sem nota anterior.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: RegistroEnvio[] }).registros;
       enviados.push(...lote);
@@ -66,11 +69,12 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     const caixas = await Promise.all(['Vídeo de Agachamento de teste', 'Descanso 0:30: iniciar descanso'].map((nome) => page.getByRole('button', { name: nome, exact: true }).boundingBox()));
     expect(Math.abs((caixas[0]?.y ?? 0) - (caixas[1]?.y ?? 1))).toBeLessThan(2);
     expect(Math.abs((caixas[0]?.height ?? 0) - (caixas[1]?.height ?? 99))).toBeLessThan(2); // "Descanso 0:30" numa linha só
-    await expect(page.getByText('Carga de trabalho de hoje', { exact: true })).toBeVisible();
-    await expect(page.getByText('Último registro: 90 kg × 7 em 16/10', { exact: true })).toBeVisible();
+    // Com registro anterior a carga de trabalho abre minimizada numa linha (30/11), com o valor da última vez.
+    await expect(page.getByRole('button', { name: 'Carga de trabalho de hoje, 90 quilos, igual a 16 de outubro, expandir para alterar', exact: true })).toBeVisible();
+    await expect(page.getByText('igual a 16/10', { exact: true })).toBeVisible();
     await expect(page.getByText('Séries 0 de 3 feitas', { exact: true })).toBeVisible();
-    // O cartão antigo Duração/Volume/Séries saiu.
-    await expect(page.getByText('Volume', { exact: true })).toHaveCount(0);
+    // Duração, Volume e Séries ficam no resumo ao vivo, fixo no topo (30/11), não num cartão na lista.
+    await expect(page.getByTestId('resumo-ao-vivo').getByText('Volume', { exact: true })).toBeVisible();
 
     // (A) Série 1 ativa, sugestões apagadas nos campos ("sugerido"): a progressão sugere 90 kg × 8, então o ✓ já habilita.
     await expect(carga(page, 1)).toHaveValue('');

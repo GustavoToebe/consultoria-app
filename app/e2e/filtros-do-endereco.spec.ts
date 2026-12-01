@@ -159,7 +159,8 @@ async function abrirFinanceiro(page: Page, caminho: string) {
       const situacoes = p.busca.getAll('situacao');
       const de = p.busca.get('de') ?? '0000-01-01';
       const ate = p.busca.get('ate') ?? '9999-12-31';
-      const itens = estado.cobrancas.filter((c) => (!situacoes.length || situacoes.some((situacao) => (situacao === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida : c.situacao === situacao)))
+      const itens = estado.cobrancas.filter((c) => (!situacoes.length || situacoes.some((situacao) => (situacao === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida
+        : situacao === 'A_VENCER' ? c.situacao === 'ABERTA' && !c.vencida : c.situacao === situacao)))
         && c.vencimento >= de && c.vencimento <= ate);
       return json(route, { itens, total: itens.length, pagina: 0 });
     },
@@ -207,16 +208,17 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Aluno Depois', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Aluna Atrasada', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Aluna Paga', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Em aberto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas' })).toBeVisible();
     const comJanela = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
-    expect([comJanela?.busca.get('situacao'), comJanela?.busca.get('de'), comJanela?.busca.get('ate')]).toEqual(['ABERTA', '2026-10-19', '2026-10-26']);
+    // O ABERTA do endereço (link do Início) vai à API como A_VENCER + VENCIDA: a mesma lista.
+    expect([comJanela?.busca.getAll('situacao'), comJanela?.busca.get('de'), comJanela?.busca.get('ate')]).toEqual([['A_VENCER', 'VENCIDA'], '2026-10-19', '2026-10-26']);
 
     // O ✕ do chip tira só a janela; a situação fica.
     await chipDaJanela.click();
-    await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas&situacao=ABERTA$/);
+    await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas&situacao=A_VENCER(%2C|,)VENCIDA$/);
     await expect(page.getByText('Aluno Depois', { exact: true })).toBeVisible();
     await expect(page.getByText('Aluna Atrasada', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Em aberto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas' })).toBeVisible();
     await expect(chipDaJanela).toHaveCount(0);
     const semJanela = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
     expect(semJanela?.busca.get('de')).toBeNull();

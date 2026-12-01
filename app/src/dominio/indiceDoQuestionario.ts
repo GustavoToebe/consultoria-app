@@ -1,4 +1,5 @@
 import type { ConteudoQuestionario } from '../api/tipos';
+import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, PREVIA_MAXIMA, PREVIA_MINIMA, VAO_ENTRE_COLUNAS, type ColunasComPrevia } from './colunasDoEditor';
 import { aceitaObrigatoria, localDoProblema } from './editorQuestionario';
 import type { ProblemaDoQuestionario } from './questionario';
 import { rotulosDosProblemas } from './resumoDoQuestionario';
@@ -81,4 +82,26 @@ export function itemVisivel(topos: readonly number[], linha: number, noFim: bool
   let atual = 0;
   topos.forEach((t, i) => { if (t <= linha) atual = i; });
   return atual;
+}
+
+/**
+ * Teto do editor do questionário nas três colunas (correções do lote de 30/11): sem ele, em 3440 os campos Nome, Descrição,
+ * Instrução e Título da seção chegavam a ~2000 px e o título da pergunta ficava a ~1400 px das setas e da lixeira.
+ */
+export const EDITOR_MAXIMO_DO_QUESTIONARIO = 1100;
+/** O bloco inteiro (cabeçalho, barra e colunas) no máximo: índice + vãos + editor no teto + prévia no máximo (2128). */
+export const BLOCO_MAXIMO_DO_QUESTIONARIO = LARGURA_DO_INDICE_DO_EDITOR + 2 * VAO_ENTRE_COLUNAS + EDITOR_MAXIMO_DO_QUESTIONARIO + PREVIA_MAXIMA;
+
+/**
+ * Larguras da linha índice | editor | prévia do questionário. Com a prévia, o editor cresce primeiro (a prévia em 440) até
+ * o teto de 1100, depois a prévia até 720; a sobra fica fora da linha, como margem igual dos dois lados (a tela limita o
+ * bloco em `BLOCO_MAXIMO_DO_QUESTIONARIO`). Sem a prévia, a regra das colunas do editor (`colunasComPrevia`).
+ */
+export function colunasDoQuestionario(largura: number, comPrevia: boolean): ColunasComPrevia {
+  if (!comPrevia) return colunasComPrevia(largura, LARGURA_DO_INDICE_DO_EDITOR, false);
+  const indice = LARGURA_DO_INDICE_DO_EDITOR;
+  const livre = Math.max(0, Math.floor(largura) - indice - 2 * VAO_ENTRE_COLUNAS);
+  const editor = Math.max(0, Math.min(EDITOR_MAXIMO_DO_QUESTIONARIO, livre - PREVIA_MINIMA));
+  const previa = Math.min(PREVIA_MAXIMA, livre - editor);
+  return { indice, editor, previa, vao: VAO_ENTRE_COLUNAS, sobra: largura - indice - 2 * VAO_ENTRE_COLUNAS - editor - previa };
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import type { PerguntaDaRegra, RegraDeAtencao } from '../api/tipos';
 import {
   alternarModelo, arranjoDasRegras, corpoDoLote, ehTipoDeRegra, errosDasRegras, errosDoLoteDaApi, juntarPerguntas, legendaDaRegra, MODELOS_DE_REGRA, modeloLigado,
@@ -18,8 +21,8 @@ const regra = (extra: Partial<RegraEmEdicao> & Pick<RegraEmEdicao, 'tipo'>): Reg
   ({ chave: extra.id ?? `nova-${extra.tipo}`, id: null, perguntaId: null, limite: '', ativa: true, ...extra });
 
 describe('modelos', () => {
-  test('seis modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
-    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO']);
+  test('sete modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
+    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO']);
     for (const t of TIPOS_DE_REGRA) {
       const m = MODELOS_DE_REGRA[t];
       expect(m.tipo).toBe(t);
@@ -30,6 +33,7 @@ describe('modelos', () => {
     expect(Object.fromEntries(TIPOS_DE_REGRA.map((t) => [t, [MODELOS_DE_REGRA[t].pergunta, MODELOS_DE_REGRA[t].campo !== null]]))).toEqual({
       NOTA_ABAIXO: ['NOTA', true], NOTA_CAIU: [null, true], SIM: ['SIM_NAO', false],
       PESO_MUDOU: [null, true], POUCOS_TREINOS: [null, true], ITEM_MARCADO: ['ITENS_DO_PLANO', false],
+      NOTA_NO_TREINO: [null, false],
     });
     expect(MODELOS_DE_REGRA.SIM.semPergunta).toBe('Precisa de uma pergunta de Sim ou Não');
     expect(MODELOS_DE_REGRA.ITEM_MARCADO.semPergunta).toBe('Precisa de uma pergunta de itens do plano');
@@ -61,6 +65,30 @@ describe('modelos', () => {
   test('os textos usam o operador inclusivo: nada de "abaixo de", "mais de" ou "menos de"', () => {
     const textos = TIPOS_DE_REGRA.flatMap((t) => [MODELOS_DE_REGRA[t].titulo, MODELOS_DE_REGRA[t].descricao, MODELOS_DE_REGRA[t].campo ?? '']);
     for (const t of textos) expect(t).not.toMatch(/abaixo de\b|mais de\b|menos de\b|\bMais de|\bMenos de/);
+  });
+
+  test('Nota no treino (D7): sem pergunta, sem número, com a ajuda e a frase', () => {
+    expect(MODELOS_DE_REGRA.NOTA_NO_TREINO).toEqual({
+      tipo: 'NOTA_NO_TREINO', titulo: 'Nota no treino', descricao: 'O aluno escreveu uma nota num exercício.',
+      pergunta: null, campo: null, semPergunta: null,
+      ajuda: 'Avisa o responsável quando o aluno escreve uma nota num exercício. O texto da nota só aparece na ficha do aluno, em Treinos concluídos e no Progresso por exercício.',
+    });
+    expect(fraseDaRegra('NOTA_NO_TREINO', '')).toEqual({ antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null });
+    expect(textoDaRegra('NOTA_NO_TREINO', null)).toBe('nota no treino');
+    expect(legendaDaRegra('NOTA_NO_TREINO', null)).toBe('Sua regra: nota no treino');
+    expect(ehTipoDeRegra('NOTA_NO_TREINO')).toBe(true);
+    // Nasce desligada: só o interruptor cria a regra, e a nova vai no lote sem pergunta nem número.
+    const ligada = alternarModelo([], 'NOTA_NO_TREINO', true, 'k');
+    expect(corpoDoLote(3, ligada).corpo.regras).toEqual([{ tipo: 'NOTA_NO_TREINO', perguntaId: null, limite: null, ativa: true }]);
+    expect(errosDasRegras(ligada, PERGUNTAS)).toEqual({});
+  });
+
+  test('paridade com o Java: os tipos, a pergunta e o número iguais aos de TipoDeRegra.java', () => {
+    const java = readFileSync(resolve(__dirname, '../../../api/src/main/java/br/com/treinos/api/atencao/TipoDeRegra.java'), 'utf8');
+    const daApi = Object.fromEntries([...java.matchAll(/^\s{4}([A-Z_]+)\((null|"([A-Z_]+)"), (true|false)\)[,;]/gm)]
+      .map(([, tipo, , pergunta, limite]) => [tipo, [pergunta ?? null, limite === 'true']]));
+    expect(Object.keys(daApi).length).toBeGreaterThanOrEqual(7);
+    expect(Object.fromEntries(TIPOS_DE_REGRA.map((t) => [t, [MODELOS_DE_REGRA[t].pergunta, MODELOS_DE_REGRA[t].campo !== null]]))).toEqual(daApi);
   });
 
   test('tipo conhecido e desconhecido', () => {
@@ -172,8 +200,8 @@ describe('rascunho', () => {
     expect(modeloLigado(r, 'NOTA_ABAIXO')).toBe(true);
     expect(modeloLigado(r, 'PESO_MUDOU')).toBe(false);
     expect(resumoDasRegras([])).toBe('Nenhuma regra ligada');
-    expect(resumoDasRegras(r)).toBe('1 de 6 ligada');
-    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 6 ligadas');
+    expect(resumoDasRegras(r)).toBe('1 de 7 ligada');
+    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 7 ligadas');
   });
 
   test('interruptor do modelo: religa a gravada com o número dela, sem criar outra; cria vazia só sem nenhuma', () => {

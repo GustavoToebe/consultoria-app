@@ -6,14 +6,15 @@ import type { FaixaDeLargura } from '../tema/tokens';
 import { numeroDaTela, numeroParaTela } from './formatos';
 
 /**
- * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 6 modelos, os textos, a validação
+ * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 7 modelos (o 7º, "Nota no treino",
+ * é D7 de `docs/planos/execucao-e-fim-do-treino-30-11.md`: fora da atualização, sem pergunta e sem número), os textos, a validação
  * do rascunho e o corpo do lote. O número é sempre do treinador: nada aqui sugere valor, e a regra nova nasce com o campo
  * vazio. Operador **inclusivo** (C4), o mesmo do avaliador do servidor: "Sono 5 ou menos", "caiu 2 pontos ou mais",
  * "mudou 2 kg ou mais", "3 dias com treino ou menos". O app nunca reavalia regra: a legenda usa o `limiteVigente` gravado.
  * Pura (sem rede nem relógio).
  */
 
-export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO'];
+export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO'];
 
 export const ehTipoDeRegra = (t: unknown): t is TipoDeRegraDeAtencao => (TIPOS_DE_REGRA as readonly unknown[]).includes(t);
 
@@ -66,6 +67,13 @@ export const MODELOS_DE_REGRA: Readonly<Record<TipoDeRegraDeAtencao, ModeloDeReg
     pergunta: 'ITENS_DO_PLANO', campo: null,
     semPergunta: 'Precisa de uma pergunta de itens do plano', ajuda: null,
   },
+  // D7 (30/11): fora da atualização; o disparo é a nota nova aceita, e o aviso é por push, sem nome nem conteúdo.
+  NOTA_NO_TREINO: {
+    tipo: 'NOTA_NO_TREINO', titulo: 'Nota no treino',
+    descricao: 'O aluno escreveu uma nota num exercício.',
+    pergunta: null, campo: null, semPergunta: null,
+    ajuda: 'Avisa o responsável quando o aluno escreve uma nota num exercício. O texto da nota só aparece na ficha do aluno, em Treinos concluídos e no Progresso por exercício.',
+  },
 };
 
 /**
@@ -81,6 +89,7 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
     case 'PESO_MUDOU': return { antes: 'Avisar quando o peso mudar', depois: 'kg ou mais (para cima ou para baixo)' };
     case 'POUCOS_TREINOS': return { antes: 'Avisar quando houver', depois: `${um ? 'dia' : 'dias'} de treino ou menos no período` };
     case 'ITEM_MARCADO': return { antes: 'Avisar quando o aluno marcar um item.', depois: null };
+    case 'NOTA_NO_TREINO': return { antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null };
   }
 }
 
@@ -100,7 +109,7 @@ export function arranjoDasRegras(faixa: FaixaDeLargura, area: number): { lado: b
 /** Textos fixos da tela de Configurações › Regras de atenção (a tela não escreve texto próprio). */
 export const TEXTOS_DAS_REGRAS = {
   titulo: 'Regras de atenção',
-  descricao: 'Escolha quando a atualização de um aluno deve chamar a sua atenção. O número é seu: o app não sugere nenhum.',
+  descricao: 'Escolha quando a atualização ou o treino de um aluno deve chamar a sua atenção. O número é seu: o app não sugere nenhum.',
   cartao: 'Me avise quando',
   adicionarPergunta: 'Adicionar outra pergunta',
   verQuestionarios: 'Ver questionários',
@@ -166,6 +175,7 @@ export function textoDaRegra(tipo: TipoDeRegraDeAtencao, limite: number | null, 
     case 'PESO_MUDOU': return `peso mudou ${numero(limite)} kg ou mais`;
     case 'POUCOS_TREINOS': return `${numero(limite)} ${plural(limite, 'dia', 'dias')} com treino ou menos`;
     case 'ITEM_MARCADO': return `item marcado em ${r}`;
+    case 'NOTA_NO_TREINO': return 'nota no treino';
   }
 }
 

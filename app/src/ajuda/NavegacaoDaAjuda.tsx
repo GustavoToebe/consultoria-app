@@ -2,6 +2,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewSt
 
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
+import { IndiceDeSecoes } from '../ui/IndiceDeSecoes';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 
@@ -19,15 +20,15 @@ export function useFixo(): ViewStyle {
 }
 
 /** Linha de navegação: seleção neutra (`superficie3`), texto principal em negrito e o indicador da marca; a cor nunca é o único sinal. */
-function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, papel, aoTocar, compacta }: {
-  ativo: boolean; rotulo: string; detalhe?: string; rotuloAcessivel?: string; papel: 'button' | 'link'; aoTocar: () => void; compacta?: boolean;
+function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, aoTocar }: {
+  ativo: boolean; rotulo: string; detalhe?: string; rotuloAcessivel?: string; aoTocar: () => void;
 }) {
   const { cores, marcaPeca } = useTema();
   return (
-    <Pressable accessibilityRole={papel} aria-label={rotuloAcessivel} aria-current={ativo ? 'location' : undefined} onPress={aoTocar}
-      style={(estado) => [estilos.linha, compacta && estilos.linhaCompacta, ativo ? { backgroundColor: cores.superficie3 } : sobre(estado) && { backgroundColor: cores.superficie2 }]}>
+    <Pressable accessibilityRole="button" aria-label={rotuloAcessivel} aria-current={ativo ? 'location' : undefined} onPress={aoTocar}
+      style={(estado) => [estilos.linha, ativo ? { backgroundColor: cores.superficie3 } : sobre(estado) && { backgroundColor: cores.superficie2 }]}>
       {ativo ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
-      <Texto variante={compacta ? 'suave' : 'corpo'} style={[estilos.rotulo, { color: ativo ? cores.texto : cores.textoSuave, fontFamily: ativo ? fontes.semi : fontes.medio }]}>{rotulo}</Texto>
+      <Texto variante="corpo" style={[estilos.rotulo, { color: ativo ? cores.texto : cores.textoSuave, fontFamily: ativo ? fontes.semi : fontes.medio }]}>{rotulo}</Texto>
       {detalhe ? <Texto variante="pequeno" numerico aria-hidden>{detalhe}</Texto> : null}
     </Pressable>
   );
@@ -45,7 +46,7 @@ export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura }: {
     <View role="navigation" aria-label="Tópicos da ajuda" style={[estilos.coluna, { width: largura }, fixo]}>
       <Texto variante="secao" style={estilos.titulo}>Assuntos</Texto>
       {entradas.map((e) => (
-        <Linha key={e.id} papel="button" ativo={e.id === atual} rotulo={e.rotulo} aoTocar={() => aoEscolher(e.id)}
+        <Linha key={e.id} ativo={e.id === atual} rotulo={e.rotulo} aoTocar={() => aoEscolher(e.id)}
           detalhe={e.quantos === undefined ? undefined : String(e.quantos)}
           rotuloAcessivel={e.quantos === undefined ? undefined : `${e.rotulo}, ${e.quantos} ${e.quantos === 1 ? 'tópico' : 'tópicos'}`} />
       ))}
@@ -53,19 +54,16 @@ export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura }: {
   );
 }
 
-/** "Nesta página" (PC largo): os tópicos do artigo aberto, com o que está à vista destacado ao rolar. */
+/**
+ * "Nesta página" (PC largo): os tópicos do artigo aberto no cartão das três telas (`IndiceDeSecoes`, como no editor de
+ * questionário e nos Termos), com o que está à vista destacado ao rolar, parado ao rolar e nunca além da base da janela.
+ * Sem número (os tópicos não são numerados no artigo); cada item é um link até o tópico.
+ */
 export function NestaPagina({ topicos, atual, aoEscolher, largura }: {
   topicos: readonly { id: string; titulo: string }[]; atual: number; aoEscolher: (indice: number) => void; largura: number;
 }) {
-  const fixo = useFixo();
-  return (
-    <View role="navigation" aria-label="Nesta página" style={[estilos.coluna, { width: largura }, fixo]}>
-      <Texto variante="secao" style={estilos.titulo}>Nesta página</Texto>
-      {topicos.map((t, i) => (
-        <Linha key={t.id} papel="link" compacta ativo={i === atual} rotulo={t.titulo} aoTocar={() => aoEscolher(i)} />
-      ))}
-    </View>
-  );
+  return <IndiceDeSecoes itens={topicos.map((t) => ({ chave: t.id, titulo: t.titulo }))} atual={atual} aoEscolher={aoEscolher}
+    aria="Nesta página" papel="link" fixo={espaco(2)} style={{ width: largura }} />;
 }
 
 const estilos = StyleSheet.create({
@@ -73,8 +71,6 @@ const estilos = StyleSheet.create({
   coluna: { alignSelf: 'flex-start', gap: 2, padding: 4 },
   titulo: { paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
   linha: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderRadius: RAIO },
-  // Texto menor, alvo de 44 px igual.
-  linhaCompacta: { paddingVertical: espaco(0.5) },
   rotulo: { flex: 1, minWidth: 0 },
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
 });

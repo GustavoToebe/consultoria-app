@@ -1,4 +1,4 @@
-import { avisoAoSairComPendencias, descreverNaoEnviados, diasDeAguaNaoEnviados, diasDeMobilidadeNaoEnviados, treinosNaoEnviados } from './treinosNaoEnviados';
+import { avisoAoSairComPendencias, descreverNaoEnviados, diasDeAguaNaoEnviados, diasDeMobilidadeNaoEnviados, midiasNaoEnviadas, naoEnviadosDoAparelho, notasNaoEnviadas, treinosNaoEnviados } from './treinosNaoEnviados';
 
 const r = (situacao: 'LOCAL' | 'ENVIADO' | 'FALHOU', data: string, sessaoUid: string) => ({ situacao, data, sessaoUid });
 
@@ -97,5 +97,65 @@ describe('água ainda não enviada', () => {
     expect(descreverNaoEnviados(0, 1, 2)).toMatchObject({ texto: 'mobilidade de 1 dia e água de 2 dias', enviado: 'enviadas', ele: 'elas', sera: 'serão apagadas' });
     expect(descreverNaoEnviados(2, 1, 1)).toMatchObject({ texto: '2 treinos, mobilidade de 1 dia e água de 1 dia', enviado: 'enviados' });
     expect(descreverNaoEnviados(1, 0, 1)).toMatchObject({ texto: '1 treino e água de 1 dia', enviado: 'enviados', ele: 'eles' });
+  });
+});
+
+describe('notas de exercício e mídia do treino ainda não enviadas', () => {
+  it('conta notas e mídias fora do servidor (a falha também) e ignora o que já foi enviado', () => {
+    expect(notasNaoEnviadas([{ situacao: 'LOCAL' }, { situacao: 'FALHOU' }, { situacao: 'ENVIADO' }])).toBe(2);
+    expect(
+      midiasNaoEnviadas([
+        { tipo: 'FOTO', estado: 'aguardando' },
+        { tipo: 'FOTO', estado: 'falhou' },
+        { tipo: 'VIDEO', estado: 'enviando' },
+        { tipo: 'FOTO', estado: 'enviada' },
+      ]),
+    ).toEqual({ fotos: 2, videos: 1 });
+  });
+
+  it('entram no aviso de sair com a concordância certa, sem o texto da nota', () => {
+    expect(avisoAoSairComPendencias(0, 0, 0, { notas: 1 })).toBe(
+      'Você tem 1 nota de exercício ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+    );
+    expect(avisoAoSairComPendencias(0, 0, 0, { notas: 2 })).toBe(
+      'Você tem 2 notas de exercício ainda não enviadas. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.',
+    );
+    expect(avisoAoSairComPendencias(0, 0, 0, { videos: 1 })).toBe(
+      'Você tem 1 vídeo ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+    );
+    expect(descreverNaoEnviados(0, 0, 0, { fotos: 1, videos: 1 })).toMatchObject({ texto: '1 foto e 1 vídeo', enviado: 'enviados' });
+    expect(descreverNaoEnviados(0, 0, 0, { fotos: 3 })).toMatchObject({ texto: '3 fotos', enviado: 'enviadas', esse: 'esses registros' });
+    expect(descreverNaoEnviados(1, 0, 0, { notas: 1 })).toMatchObject({ texto: '1 treino e 1 nota de exercício', enviado: 'enviados' });
+    expect(descreverNaoEnviados(0, 1, 0, { notas: 2 })).toMatchObject({ texto: 'mobilidade de 1 dia e 2 notas de exercício', enviado: 'enviadas' });
+    expect(descreverNaoEnviados(1, 0, 0, { notas: 2, fotos: 1, videos: 1 })).toMatchObject({
+      texto: '1 treino, 2 notas de exercício, 1 foto e 1 vídeo',
+      enviado: 'enviados',
+    });
+  });
+
+  it('com tudo enviado não há aviso', () => {
+    const fila = {
+      registros: [r('ENVIADO', '2026-10-07', 'a')],
+      sessoesConcluidasNoAparelho: [],
+      mobilidadeNoAparelho: [],
+      aguaNoAparelho: [],
+      notasNoAparelho: [{ situacao: 'ENVIADO' as const }],
+      midias: [{ tipo: 'VIDEO' as const, estado: 'enviada' as const }],
+    };
+    expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho(fila))).toBeNull();
+    expect(avisoAoSairComPendencias(0, 0, 0, {})).toBeNull();
+  });
+
+  it('naoEnviadosDoAparelho lê as notas e a mídia da fila', () => {
+    expect(
+      naoEnviadosDoAparelho({
+        registros: [r('LOCAL', '2026-10-07', 'a')],
+        sessoesConcluidasNoAparelho: [],
+        mobilidadeNoAparelho: [],
+        aguaNoAparelho: [],
+        notasNoAparelho: [{ situacao: 'LOCAL' }],
+        midias: [{ tipo: 'FOTO', estado: 'falhou' }],
+      }),
+    ).toEqual([1, 0, 0, { notas: 1, fotos: 1, videos: 0 }]);
   });
 });

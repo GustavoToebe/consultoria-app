@@ -20,16 +20,22 @@ interface Props {
   /** Erro da lista inteira (o 422 `lembretesMinutos`). */
   erroDaLista?: string;
   aoMudar: (lembretes: LinhaDeLembrete[]) => void;
+  /** Quem recebe, abaixo do título ("No app do celular, antes do início, só para você."). */
+  ajuda: string;
+  /** O texto da lista vazia ("Sem notificação: você não recebe lembrete deste evento."). */
+  textoVazio: string;
+  /** Motivo de a lista não poder mudar agora ("Só este" numa série de eventos); `null` = livre. */
+  travada?: string | null;
 }
 
 /**
- * "Notificações" do compromisso, como no Google Agenda (D4 de `docs/planos/lembretes-do-compromisso.md`): cada linha é o
+ * "Notificações" do compromisso e do evento (editor unificado, 30/11), como no Google Agenda (D4 de `docs/planos/lembretes-do-compromisso.md`): cada linha é o
  * número, a unidade (minutos, horas ou dias, na mesma lista suspensa do Início e do Fim) e o X para remover; até cinco e
  * nenhuma vale (= sem lembrete). A ordem é a digitada. O erro fica sob a linha, sem repetir o valor; toda regra vem de
  * `dominio/antecedenciaDoLembrete`.
  */
-export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar }: Props) {
-  const motivo = motivoSemAdicionar(lembretes);
+export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar, ajuda, textoVazio, travada }: Props) {
+  const motivo = travada ?? motivoSemAdicionar(lembretes);
   // O X tocado some com a linha: na web o foco iria para a página; vai para "Adicionar notificação" (sempre habilitado depois).
   const adicionarRef = useRef<View>(null);
   const remover = (id: string) => {
@@ -39,7 +45,8 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar }: 
   return (
     <View style={estilos.grupo}>
       <Texto variante="rotulo" numerico>{`Notificações · ${lembretes.length} de ${LEMBRETES_MAXIMO}`}</Texto>
-      <Texto variante="pequeno">No app do celular, antes do início, para os alunos e o responsável.</Texto>
+      <Texto variante="pequeno">{ajuda}</Texto>
+      {travada ? <Texto variante="pequeno">{travada}</Texto> : null}
       {lembretes.length ? lembretes.map((l, i) => {
         const nome = `Notificação ${i + 1}`;
         const erro = erros[l.id];
@@ -49,18 +56,18 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar }: 
           <View key={l.id} role="group" aria-label={nome} style={estilos.linha}>
             <View style={estilos.campos}>
               <View style={estilos.numero}>
-                <Campo rotulo={nome} rotuloOculto rotuloAcessivel={`${nome}: quantidade`} valor={l.valor} erro={erro} erroSemTexto
+                <Campo rotulo={nome} rotuloOculto rotuloAcessivel={`${nome}: quantidade`} valor={l.valor} erro={erro} erroSemTexto editable={!travada}
                   aoMudar={(t) => aoMudar(mudarLembrete(lembretes, l.id, { valor: t }))}
                   keyboardType="number-pad" inputMode="numeric" maxLength={DIGITOS_DA_ANTECEDENCIA} numerico />
               </View>
               <EscolhaEmFolha<UnidadeDaAntecedencia> rotulo="Unidade" titulo={`Unidade da ${nome.toLowerCase()}`} valor={l.unidade}
-                opcoes={opcoes} aoMudar={(unidade) => aoMudar(mudarLembrete(lembretes, l.id, { unidade }))} />
-              <IconeBotao moldura Icone={X} rotulo={`Remover a ${nome.toLowerCase()}`} aoTocar={() => remover(l.id)} />
+                opcoes={opcoes} aoMudar={(unidade) => aoMudar(mudarLembrete(lembretes, l.id, { unidade }))} desabilitado={!!travada} />
+              <IconeBotao moldura Icone={X} rotulo={`Remover a ${nome.toLowerCase()}`} aoTocar={() => remover(l.id)} desabilitado={!!travada} />
             </View>
             {erro ? <MensagemDeErro erro={erro} /> : null}
           </View>
         );
-      }) : <Texto variante="suave">Sem notificação: ninguém recebe lembrete deste compromisso.</Texto>}
+      }) : <Texto variante="suave">{textoVazio}</Texto>}
       {erroDaLista ? <MensagemDeErro erro={erroDaLista} /> : null}
       <Botao ref={adicionarRef} rotulo="Adicionar notificação" tipo="acao" Icone={Plus} aoTocar={() => aoMudar(adicionarLembrete(lembretes))}
         desabilitado={!!motivo} motivo={motivo ?? undefined} />
