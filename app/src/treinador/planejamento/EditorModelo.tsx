@@ -10,7 +10,7 @@ import { BarraDoModelo } from '../plano/TopoModelo';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { alterarReceita, listarReceitas } from '../../api/rotas';
-import type { Configuracao, ConteudoPastaModelo, Receita } from '../../api/tipos';
+import type { Configuracao, ConteudoPastaModelo, Receita, Serie } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
@@ -30,6 +30,9 @@ import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
+import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
+import { rotuloDasSeries } from '../../dominio/rotuloDaMudanca';
 import { useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { FolhaReceitas } from '../FolhaReceitas';
@@ -42,12 +45,26 @@ import { EditorSeries } from '../treino/EditorSeries';
 /** Editor dos modelos do Planejamento que não têm editor próprio (séries, metodologia, pacote); a mobilidade tem o seu. */
 export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { receita: Receita; aoRecarregar: () => void; salvoAs: Date | null; aoSalvar: (quando: Date) => void }) {
   const [nome, setNome] = useState(r.nome); const [descricao, setDescricao] = useState(r.descricao ?? '');
-  const [conteudo, setConteudo] = useState(r.tipo === 'SERIES' ? { series: seriesDaReceita(r.conteudo) } : r.conteudo);
+  // O conteúdo em edição e o histórico do desfazer (R1128-C08) andam juntos; `salvo` é o que o servidor tem.
+  const [edicao, setEdicao] = useState(() => ({ conteudo: r.tipo === 'SERIES' ? { series: seriesDaReceita(r.conteudo) } as unknown : r.conteudo, historico: historicoVazio<unknown>() }));
+  const conteudo = edicao.conteudo;
+  const [salvo, setSalvo] = useState({ conteudo, nome: r.nome, descricao: r.descricao ?? '' });
   const [salvando, setSalvando] = useState(false); const [erro, setErro] = useState<unknown>(null);
-  // Nada é salvo sozinho: qualquer mudança fica pendente até "Salvar modelo" e sair da tela pergunta antes.
-  const [pendente, setPendente] = useState(false);
-  useGuardaDeSaida(pendente);
-  const mudarConteudo: typeof setConteudo = (c) => { setConteudo(c); setPendente(true); };
+  // Nada é salvo sozinho: qualquer mudança fica pendente até "Salvar modelo" e sair da tela pergunta antes ("Salvar e sair"
+  // está entre as opções). Desfazer até o salvo não deixa nada pendente.
+  const pendente = conteudo !== salvo.conteudo || nome !== salvo.nome || descricao !== salvo.descricao;
+  const mudarConteudo = (novo: unknown) => setEdicao((e) => {
+    if (novo === e.conteudo) return e;
+    const nomeDaMudanca = r.tipo === 'SERIES'
+      ? rotuloDasSeries((e.conteudo as { series: Serie[] }).series, (novo as { series: Serie[] }).series)
+      : { rotulo: 'Alteração', chave: 'conteudo' };
+    return { conteudo: novo, historico: registrar(e.historico as Historico<unknown>, e.conteudo, nomeDaMudanca?.rotulo ?? 'Alteração', Date.now(), nomeDaMudanca?.chave) };
+  });
+  const desfazer = () => setEdicao((e) => { const x = desfazerNoHistorico(e.historico, e.conteudo); return x ? { conteudo: x.conteudo, historico: x.historico } : e; });
+  const refazer = () => setEdicao((e) => { const x = refazerNoHistorico(e.historico, e.conteudo); return x ? { conteudo: x.conteudo, historico: x.historico } : e; });
+  // O botão e os atalhos só na receita de séries (o editor de séries, R1128-C08); metodologia e pacote ficam como estavam.
+  const comDesfazer = r.tipo === 'SERIES';
+  useAtalhosDeDesfazer(comDesfazer ? desfazer : () => undefined, comDesfazer ? refazer : () => undefined);
   const [adicionar, setAdicionar] = useState<'PLANO_TREINO' | 'PLANO_DIETA' | 'MOBILIDADE' | null>(null);
   const { avisar } = useAviso();
   // Modelo de séries usa a metodologia da consultoria (a primeira, como o servidor faz nos planos), não a do sistema:
@@ -69,15 +86,18 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
       : metodologia ? motivoDoSalvar(listaDeProblemas(metodologia, problemasDaMetodologia(metodologia))) : null;
   const paraApi = (c: unknown) => r.tipo === 'SERIES' ? seriesParaReceita((c as { series: ReturnType<typeof seriesDaReceita> }).series)
     : r.tipo === 'METODOLOGIA' ? metodologiaParaSalvar(c as MetodologiaEmEdicao) : c;
-  const salvar = async () => {
+  /** Devolve `true` se salvou (o "Salvar e sair" da guarda espera a resposta). */
+  const salvar = async (): Promise<boolean> => {
+    if (motivo !== null) return false;
     setSalvando(true); setErro(null);
-    try { await alterarReceita(r.id, { ...r, nome: nome.trim(), descricao: descricao.trim() || null, conteudo: paraApi(conteudo) }); setPendente(false); aoSalvar(new Date()); avisar('Modelo salvo.', 'sucesso'); aoRecarregar(); }
-    catch (e) { setErro(e); } finally { setSalvando(false); }
+    try { await alterarReceita(r.id, { ...r, nome: nome.trim(), descricao: descricao.trim() || null, conteudo: paraApi(conteudo) }); setSalvo({ conteudo, nome, descricao }); aoSalvar(new Date()); avisar('Modelo salvo.', 'sucesso'); aoRecarregar(); return true; }
+    catch (e) { setErro(e); return false; } finally { setSalvando(false); }
   };
+  useGuardaDeSaida(pendente, salvar);
   // "Sobre o modelo" em todo tipo (28/11): Nome (1/3) e Descrição (2/3) na mesma linha.
   const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
   const cartaoDoNome = <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome}
-    aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />;
+    aoMudarNome={setNome} aoMudarDescricao={setDescricao} />;
   // Receita de séries (D7 de 01/12): "Ver como o aluno" mostra as séries num exercício de exemplo, já aberto nele.
   const previa = r.tipo === 'SERIES'
     ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: 'exercicio', estado: planoDaReceitaDeSeries({ id: r.id, nome }, (conteudo as { series: ReturnType<typeof seriesDaReceita> }).series, configDaConsultoria) })
@@ -87,7 +107,8 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
     cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
     barra={<BarraDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
-      desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} previa={previa} />}>
+      desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} previa={previa}
+      desfazer={comDesfazer ? { rotulo: rotuloDoDesfazer(edicao.historico), aoDesfazer: desfazer, rotuloRefazer: rotuloDoRefazer(edicao.historico), aoRefazer: refazer } : undefined} />}>
     {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}

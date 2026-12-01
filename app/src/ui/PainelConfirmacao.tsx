@@ -23,6 +23,11 @@ interface Props {
   /** Confirmar fica bloqueado (ex.: digitar o nome ainda não conferiu); `motivo` diz o porquê ao leitor de tela. */
   desabilitado?: boolean;
   motivo?: string;
+  /**
+   * Terceira ação, a principal (ex.: "Salvar e sair" da guarda), à direita do confirmar: o perigo é tonal e a principal é
+   * a neutra cheia (`Botao`), então o painel continua com um destaque só.
+   */
+  acaoPrincipal?: { rotulo: string; aoTocar: () => void; carregando?: boolean };
   /** Folha por cima da qual o diálogo deve aparecer, quando ele não está dentro dela (ex.: o "Sair sem salvar?" da guarda). */
   portal?: PortalDaFolhaValor;
   aoConfirmar: () => void;
@@ -67,7 +72,7 @@ export function PainelConfirmacao(props: Props) {
               </AlertDialogCancel>
               <Botao
                 rotulo={props.rotuloConfirmar}
-                tipo={props.perigo ? 'perigo' : 'primario'}
+                tipo={props.perigo ? 'perigo' : props.acaoPrincipal ? 'secundario' : 'primario'}
                 Icone={props.perigo ? TriangleAlert : undefined}
                 carregando={props.carregando}
                 desabilitado={props.desabilitado}
@@ -75,6 +80,7 @@ export function PainelConfirmacao(props: Props) {
                 motivo={props.motivo}
                 aoTocar={props.aoConfirmar}
               />
+              {props.acaoPrincipal ? <Botao rotulo={props.acaoPrincipal.rotulo} tipo="primario" carregando={props.acaoPrincipal.carregando} aoTocar={props.acaoPrincipal.aoTocar} /> : null}
             </RodapeDeAcoes></View>
           </View>
       </AlertDialogContent>

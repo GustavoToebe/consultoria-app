@@ -4,8 +4,9 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { Configuracao, PapelDaSerie, Serie, TipoDeTecnica } from '../../api/tipos';
 import { agrupar, tituloDoGrupoDeSeries, type GrupoDeSeries } from '../../dominio/agrupamento';
-import { adicionarSerie, alterarGrupoComANova, LIMITE_SERIES, moverGrupo, mudarQuantidade, novoExercicio, removerGrupo, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
-import { grupoComSerie, uidDaAbaAposMudar } from '../../dominio/inspetorDoTreino';
+import { adicionarSerie, alterarGrupoComANova, LIMITE_SERIES, mudarQuantidade, novoExercicio, removerGrupo, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
+import { uidDaAbaAposMudar } from '../../dominio/inspetorDoTreino';
+import { agruparComBloco, membrosAposMudar, membrosDoBloco, moverBloco } from '../../dominio/blocoAberto';
 import { restPauseNestaSerie } from '../../dominio/exemplosDePrescricao';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
@@ -57,13 +58,14 @@ const TECNICAS_DE_1_CLIQUE: TipoDeTecnica[] = ['REST_PAUSE', 'CLUSTER', 'DROP_SE
  * de 1 clique, "+ FS", "+ WS", "+ Rest pause"...) e, embaixo, o grupo da aba aberta (`EditorDoGrupoDeSeries`): o formulário
  * em linhas (a prévia do aluno é o "Ver como o aluno" do cabeçalho, D7 de 01/12). Séries iguais e seguidas formam um grupo e
  * se editam juntas; o % e o RIR de cada série são próprios. Cada campo mostra o erro e o aviso da validação (a mesma da publicação).
+ * O bloco aberto é congelado (R1128-C03, `dominio/blocoAberto`): enquanto está aberto, as mudanças valem só para as séries
+ * dele e ele não junta com o vizinho; ao fechar (ou abrir outro), vale de novo o agrupamento.
  */
 export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita }: Props) {
   const { identificacao, cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
   const modalidade = cardio ? 'CARDIO' : null;
-  const grupos = agrupar(series);
   // A largura desta coluna, não da janela (no inspetor de 1280 a coluna é estreita): abaixo das colunas da tabela, a linha
   // vira divulgação (`empilhado`).
   const [largura, setLargura] = useState<number | null>(ultimaLargura);
@@ -73,10 +75,14 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const controlado = aoAbrirGrupo !== undefined;
 
   const guardado = controlado ? grupoAbertoUid ?? null : abertoInterno;
-  // Séries no padrão da dieta (19/11): tocar na série aberta fecha. O sentinela vem antes do `grupoComSerie`, que trata
+  // Séries no padrão da dieta (19/11): tocar na série aberta fecha. O sentinela vem antes da busca do grupo, que trata
   // uid desconhecido (e nulo) como "o primeiro grupo"; nulo continua sendo a primeira aberta, como antes.
   const fechado = guardado === NENHUM_BLOCO_ABERTO;
-  const grupoAberto = fechado ? null : grupoComSerie(series, guardado);
+  // Quem é do bloco aberto, congelado na última mudança feita nele (o que estava no bloco ao abrir, mais as cópias do "+").
+  const [membrosGuardados, setMembrosGuardados] = useState<string[] | null>(null);
+  const membros = fechado ? null : membrosDoBloco(series, guardado, membrosGuardados);
+  const grupos = agruparComBloco(series, membros);
+  const grupoAberto = fechado ? null : (grupos.find((x) => guardado !== null && x.series.some((s) => s.uid === guardado)) ?? grupos[0] ?? null);
   const uidAberto = grupoAberto?.series[0].uid ?? null;
   // A série que a pessoa abriu (o guardado, se é do grupo; senão a 1ª): é a chave do editor e o que segue a aba depois de
   // uma mudança. Pela 1ª do grupo, juntar a aberta ao grupo de cima (o − de um bloco que a deixa igual à anterior) trocava
@@ -88,12 +94,23 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
     if (aoAbrirGrupo) aoAbrirGrupo(uid);
     else setAbertoInterno(uid);
   };
-  /** Toda mudança nas séries passa por aqui: a aba aberta segue o grupo (ou passa ao vizinho, se ele sumiu). */
-  const aoMudar = (novas: Serie[], abrir?: string | null) => {
+  /** Abrir outro bloco (ou fechar): o novo começa pelo agrupamento, sem o congelado do anterior. */
+  const abrirBloco = (uid: string | null) => { setMembrosGuardados(null); definirAberto(uid); };
+  /**
+   * Toda mudança nas séries passa por aqui: a aba aberta segue o grupo (ou passa ao vizinho, se ele sumiu) e o bloco aberto
+   * continua com as mesmas séries (mais as novas que a mudança somou a ele; `sair` tira as que a mudança separou).
+   * `abrir` (série nova, receita, a nova que se separou) abre esse bloco, com `bloco` como membros se vier.
+   */
+  const aoMudar = (novas: Serie[], abrir?: string | null, opcoes: { sair?: string[]; bloco?: string[] } = {}) => {
     aoMudarFora(novas);
     // Tudo fechado continua fechado (arrastar não reabre a série 1); série nova e receita abrem a delas.
-    if (abrir !== undefined) definirAberto(abrir);
-    else if (!fechado) definirAberto(uidDaAbaAposMudar(series, novas, uidDaSerieAberta));
+    if (abrir !== undefined) {
+      setMembrosGuardados(opcoes.bloco ?? null);
+      definirAberto(abrir);
+    } else if (!fechado) {
+      setMembrosGuardados(membrosAposMudar(series, novas, membros ?? [], opcoes.sair));
+      definirAberto(uidDaAbaAposMudar(series, novas, uidDaSerieAberta));
+    }
   };
   const cheio = series.length >= LIMITE_SERIES;
   const tipos = opcoesDeTipo(cfg, series);
@@ -117,7 +134,8 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const [uidDaNova, setUidDaNova] = useState<string | null>(null);
   const alterar = (g: GrupoDeSeries, m: AlteracaoDeGrupo) => {
     const r = alterarGrupoComANova(series, g, m, cfg, uidDaNova);
-    if (r.separou) aoMudar(r.series, r.abrir);
+    // A nova que se separou fica sozinha no bloco aberto (sem juntar com o vizinho que tenha ficado igual a ela).
+    if (r.separou && uidDaNova) aoMudar(r.series, uidDaNova, { bloco: [uidDaNova] });
     else aoMudar(r.series);
   };
   const iAberto = grupoAberto ? grupos.findIndex((g) => g.series[0].uid === uidAberto) : -1;
@@ -134,24 +152,25 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const botoesDaNova = cardio || cheio ? null : <BotoesDeNovaSerie config={cfg} aoAdicionar={adicionar} />;
   // Estreito (390): a linha vira divulgação e o editor abre logo abaixo da série escolhida (guia premium pág. 9).
   const empilhado = largura !== null && largura < LARGURA_DAS_COLUNAS;
-  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => definirAberto(NENHUM_BLOCO_ABERTO)} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga}
+  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => abrirBloco(NENHUM_BLOCO_ABERTO)} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga}
     descansoSoDoGrupo={!descansoPorSerie}
     tipos={tipos} podeMais={!cheio} numero={iAberto + 1}
     porSerie={validacao.porSerieErros}
     aoAlterar={(m) => alterar(g, m)}
     aoMudarSeries={(novas) => aoMudar(novas)}
     aoQuantidade={(n) => aoMudar(mudarQuantidade(series, g, n, cfg))}
-    aoRestPauseNaUltima={() => aoMudar(restPauseNestaSerie(series, g, cfg))}
+    aoRestPauseNaUltima={() => aoMudar(restPauseNestaSerie(series, g, cfg), undefined, { sair: [g.series[g.series.length - 1].uid] })}
     aoRemover={() => aoMudar(removerGrupo(series, g))} /> : null;
   return <View style={estilos.lista} onLayout={medir}>
-    {grupos.length > 0 ? <TabelaDeBlocos ativa={uidAberto} aoMudar={(uid) => { setUidDaNova(null); definirAberto(uid ?? NENHUM_BLOCO_ABERTO); }}
+    {grupos.length > 0 ? <TabelaDeBlocos ativa={uidAberto} aoMudar={(uid) => { setUidDaNova(null); abrirBloco(uid ?? NENHUM_BLOCO_ABERTO); }}
       empilhado={empilhado} detalhe={editor}
       // "Mover para cima/baixo" do ⋯ de cada linha (a alternativa ao arrastar): o bloco anda e a aberta vai junto.
-      aoMover={(i, d) => aoMudar(moverGrupo(series, i, d))}
-      // Arrastar (18/11): a mesma regra da seta (`moverGrupo`), um vizinho por vez, achando o bloco pela 1ª série dele.
+      aoMover={(i, d) => aoMudar(moverBloco(series, grupos, i, d))}
+      // Arrastar (18/11): a mesma regra da seta, um vizinho por vez, achando o bloco pela 1ª série dele (nos blocos da tela).
       aoSoltar={(de, para) => {
         const uid = grupos[de]?.series[0].uid;
-        aoMudar(reordenarPorPassos(series, para, (s) => agrupar(s).findIndex((x) => x.series.some((y) => y.uid === uid)), moverGrupo));
+        const blocos = (s: Serie[]) => agruparComBloco(s, membros);
+        aoMudar(reordenarPorPassos(series, para, (s) => blocos(s).findIndex((x) => x.series.some((y) => y.uid === uid)), (s, i, d) => moverBloco(s, blocos(s), i, d)));
       }}
       semCarga={semCarga}
       linhas={grupos.map((x, i) => {

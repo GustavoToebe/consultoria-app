@@ -34,7 +34,8 @@ import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDe
 import { proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
-import { BarraDesfazer, type Desfazer } from '../../treinador/plano/BarraDesfazer';
+import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
+import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { BarraDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BarraDoPlano, ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
@@ -131,7 +132,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
     void Promise.resolve().then(() => { if (!vivo) return; setColando(true); router.setParams({ colar: undefined }); });
     return () => { vivo = false; };
   }, [colar]);
-  const editor = usePlanoEditor<ConteudoTreino>('treino', id, normalizarTreino, modelo);
+  // O histórico do editor dá nome a cada alteração pela diferença (R1128-C08): "Desfazer: Tipo da série trocado".
+  const editor = usePlanoEditor<ConteudoTreino>('treino', id, normalizarTreino, modelo, rotuloDaMudancaNoTreino);
+  useAtalhosDeDesfazer(editor.desfazer, editor.refazer);
   const nomeDoAluno = useNomeDoAluno(modelo ? null : editor.estado?.plano.alunoId);
   const config = editor.estado?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   // Exercício escolhido na sessão aberta (`selecionadaUid` é o da sessão). Duas colunas: o do inspetor, nunca vazio com
@@ -151,7 +154,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [trocaPendente, setTrocaPendente] = useState<TrocaPendente | null>(null);
   const [trocaEmTodas, setTrocaEmTodas] = useState<TrocaEmTodas | null>(null);
   const [folha, setFolha] = useState<FolhaAberta | null>(null);
-  const [desfazer, setDesfazer] = useState<Desfazer<ConteudoTreino> | null>(null);
   // Uma sessão aparece por vez. Se o uid sumiu (desfazer, recarregar), vale a primeira.
   const [selecionadaUid, setSelecionadaUid] = useState<string | null>(null);
   // Miniatura da demonstração: vem da biblioteca, pelo vínculo `exercicioId`. Sem permissão ou sem internet, fica sem miniatura.
@@ -271,18 +273,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const prefixoDaSessao = `sessoes[${indiceSelecionado}].`;
   const erroNosDadosDaSessao = errosVivos.some((p) => p.caminho.startsWith(prefixoDaSessao) && !/^(exercicios|grupos)\b/.test(p.caminho.slice(prefixoDaSessao.length)));
 
-  /** Mudança grande (receita, remoção): guarda o conteúdo anterior para o "Desfazer". */
-  const comDesfazer = (rotulo: string, mudanca: (c: ConteudoTreino) => ConteudoTreino) => {
-    setDesfazer({ rotulo, conteudo: c });
-    editor.alterarConteudo(mudanca);
-  };
+  /** Mudança grande (receita, remoção) com o nome dela no "Desfazer: <rótulo>" da barra (o histórico do editor). */
+  const comDesfazer = (rotulo: string, mudanca: (c: ConteudoTreino) => ConteudoTreino) => editor.alterarConteudo(mudanca, { rotulo });
 
-  /** Receita de séries aplicada (Gustavo, leva 2): o "Desfazer" vem no aviso (toast), não na faixa; a faixa anterior sai para não desfazer duas mudanças. */
+  /**
+   * Receita de séries ou semana aplicada (Gustavo, leva 2): também o "Desfazer" no aviso (toast). Ele só volta se a receita
+   * ainda é a última alteração; depois disso vale o "Desfazer: <rótulo>" da barra, um passo de cada vez.
+   */
   const comDesfazerNoAviso = (rotulo: string, mudanca: (c: ConteudoTreino) => ConteudoTreino) => {
-    const anterior = c;
-    setDesfazer(null);
-    editor.alterarConteudo(mudanca);
-    avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.alterarConteudo(() => anterior) });
+    editor.alterarConteudo(mudanca, { rotulo });
+    avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.desfazer(rotulo) });
   };
 
   const mudarSessoes = (fn: (s: ConteudoTreino['sessoes']) => ConteudoTreino['sessoes']) =>
@@ -382,7 +382,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
         aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} /> : undefined} />
+        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer /> : undefined} />
     : <Cabecalho titulo={titulo} descricao="Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
 
   return (
@@ -391,7 +391,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       tresDesde="larga"
       cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
-      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
+      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>
@@ -425,17 +425,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           />
         </View>
       )}
-      {desfazer ? (
-        <BarraDesfazer
-          desfazer={desfazer}
-          aoDesfazer={() => {
-            const anterior = desfazer.conteudo;
-            setDesfazer(null);
-            editor.alterarConteudo(() => anterior);
-          }}
-          aoFechar={() => setDesfazer(null)}
-        />
-      ) : null}
       {unica ? <LinhaDeAcoes>{botaoDeColar}<EstadoDasPendencias {...estadoDasPendencias} /></LinhaDeAcoes> : null}
       {c.sessoes.length === 0 ? (
         <Vazio texto="O plano ainda não tem sessões. Adicione uma ou comece de uma semana de treino pronta."

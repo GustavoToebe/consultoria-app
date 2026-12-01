@@ -16,6 +16,8 @@ interface Props {
   erro?: string | null;
   /** Antes do selo (a foto pequena do aluno no editor de treino em duas colunas). */
   inicio?: ReactNode;
+  /** Logo depois do selo: o "Desfazer: <rótulo>" do editor de treino e de séries (`BotaoDesfazer`). */
+  aoLadoDoSelo?: ReactNode;
   /** Os botões: "Salvar" (secundário) e, nos planos, "Publicar" (o único primário). */
   children: ReactNode;
 }
@@ -24,7 +26,7 @@ interface Props {
  * Barra de ações dos editores: um selo de estado, uma linha de informação e os botões, sempre no mesmo lugar em todo
  * editor (plano, modelo de qualquer tipo, questionário). Vai na `TelaDoEditor`, que a mantém fixa ao rolar.
  */
-export function BarraDoEditor({ selo, info, erro, inicio, children }: Props) {
+export function BarraDoEditor({ selo, info, erro, inicio, aoLadoDoSelo, children }: Props) {
   const { cores } = useTema();
   // No PC a linha de informação cabe inteira (é curta): fica numa linha só ao lado do selo, sem quebrar no meio. Quem
   // desce quando falta largura são os botões, não este trecho. No celular ela pode quebrar, como qualquer texto.
@@ -35,6 +37,7 @@ export function BarraDoEditor({ selo, info, erro, inicio, children }: Props) {
         {inicio}
         {/* "Alterações não salvas" é neutro com o lápis no lugar do ponto: não é pendência nem erro (D12). */}
         <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.naoSalvo ? PencilLine : undefined} />
+        {aoLadoDoSelo}
         {info ? <Texto variante="pequeno" numerico numberOfLines={largo ? 1 : undefined} style={largo ? estilos.infoLarga : estilos.info}>{info}</Texto> : null}
         {erro ? <Texto variante="pequeno" cor={cores.perigo} style={estilos.info}>{erro}</Texto> : null}
       </View>
