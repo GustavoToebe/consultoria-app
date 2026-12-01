@@ -74,6 +74,10 @@ public class FotosManutencao {
         for (ObjetoDeFoto objeto : lote == null ? List.<ObjetoDeFoto>of() : lote) {
             try {
                 bucket.apagar(objeto.chave());
+                // A mídia do treino (SessaoMidia) usa a mesma fila, que só guarda o id: tenta as chaves dela também (apagar o que não existe não é erro).
+                // Seguro porque os ids não se cruzam: o da foto de atualização é do servidor e o da mídia nunca é um deles (SessaoMidiaService.exigirIdLivre).
+                // shortcut: 2 DELETEs a mais por item da fila, trocar por uma coluna de tipo na fila se o volume pesar.
+                ChaveDeFoto.deTreinoTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
                 transacao.executeWithoutResult(s -> remocoes.concluir(objeto));
                 apagados++;
             } catch (RuntimeException e) {

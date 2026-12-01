@@ -29,12 +29,12 @@ class TotaisDeCobrancas {
     }
 
     Totais calcular(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes, boolean soVencidas,
-                    LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, UUID planoId,
+                    boolean soAVencer, LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, UUID planoId,
                     String forma, boolean busca, String nome, Instant emissaoDe, Instant emissaoAte,
                     boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte) {
-        var t = cobrancas.totais(filtraSituacoes, situacoes, soVencidas, CobrancaAluno.Situacao.ABERTA,
+        var t = cobrancas.totais(filtraSituacoes, situacoes, soVencidas, soAVencer, CobrancaAluno.Situacao.ABERTA,
                 CobrancaAluno.Situacao.PAGA, FORA, hoje, de, ate, alunoId, responsavelId, planoId, forma, busca, nome,
                 emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
-        return new Totais(t.getTotal(), t.getPago(), t.getEmAberto(), t.getVencido());
+        return new Totais(t.getTotal(), t.getPago(), t.getEmAberto(), t.getVencido(), t.getAlunosInadimplentes());
     }
 }

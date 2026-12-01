@@ -175,6 +175,17 @@ class LimpezaDaProducaoIntegrationTest extends AbstractIntegrationTest {
                 "A", aluno.toString(), "U", usuarioDoAluno.toString(), "CODIGO", sufixo));
         String script = new String(getClass().getResourceAsStream("/limpeza/dados-da-consultoria.sql").readAllBytes(), StandardCharsets.UTF_8);
         banco.execute(MARCADOR.matcher(script).replaceAll(m -> ids.computeIfAbsent(m.group(1), k -> UUID.randomUUID().toString())));
+        // V122: nota do exercício na versão do treino, o aviso dela e uma mídia da sessão. A limpeza não as lista: saem pelo cascade
+        // da versão (a nota, e o aviso pela nota) e da sessão concluída (a mídia), e as contagens abaixo provam que zeram.
+        UUID nota = UUID.randomUUID();
+        banco.update("insert into nota_de_exercicio (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, data, texto, "
+                + "alterado_no_aparelho_em) values (?, ?, ?, ?::uuid, gen_random_uuid(), gen_random_uuid(), current_date, 'Nota fictícia', now())",
+                nota, consultoria, aluno, ids.get("PTV"));
+        banco.update("insert into aviso_nota_no_treino (id, consultoria_id, aluno_id, nota_id) values (gen_random_uuid(), ?, ?, ?)",
+                consultoria, aluno, nota);
+        banco.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, situacao, "
+                + "objeto_chave) values (gen_random_uuid(), ?, ?, ?::uuid, 'FOTO', 1, 1000, 'image/jpeg', 'OK', 'chave-ficticia')",
+                consultoria, aluno, ids.get("SC"));
         // Ip e user agent fictícios nos eventos do treinador e do aluno, para provar que só os do aluno apagado saem.
         banco.update("update auditoria set ip = '203.0.113.7', user_agent = 'agente-ficticio' where consultoria_id = ? and acao in ('ACAO_T', 'ACAO_ALUNO')",
                 consultoria);

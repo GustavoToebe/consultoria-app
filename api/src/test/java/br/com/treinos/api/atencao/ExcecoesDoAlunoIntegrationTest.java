@@ -304,4 +304,40 @@ class ExcecoesDoAlunoIntegrationTest extends AbstractIntegrationTest {
         // Anonimizado não ganha exceção nova.
         assertThat(definir(treinador, anonimizado.id(), nota, corpo(true, 4, null), 409).path("codigo").asString()).isEqualTo("ALUNO_ANONIMIZADO");
     }
+
+    @Test
+    void excecaoDaNotaNoTreinoSoDesligaESemNumero() throws Exception {
+        AlunoDeTeste a = aluno("Aluno Fictício Nota no Treino");
+        Map<String, Object> daNota = regra("NOTA_ABAIXO", "humor", 5);
+        daNota.put("id", nota);
+        Map<String, Object> doSim = regra("SIM", "dor", null);
+        doSim.put("id", sim);
+        JsonNode lista = api.get("/regras-de-atencao", treinador, 200);
+        JsonNode salvas = api.put("/regras-de-atencao", treinador, Map.of("versao", lista.path("versao").asLong(),
+                "regras", List.of(daNota, doSim, regra("NOTA_NO_TREINO", null, null))), 200);
+        String notaNoTreino = null;
+        for (JsonNode r : salvas.path("regras")) {
+            if (r.path("tipo").asString().equals("NOTA_NO_TREINO")) notaNoTreino = r.path("id").asString();
+        }
+        assertThat(notaNoTreino).isNotNull();
+        assertThat(daRegra(api.get("/alunos/" + a.id() + "/regras-de-atencao", treinador, 200), notaNoTreino).path("excecao").isNull()).isTrue();
+
+        // Sem número: religar com ativa=true ou mandar limite é 422 em "ativa" (voltar à geral é o DELETE).
+        for (Map<String, Object> corpo : List.of(corpo(true, null, null), corpo(true, 3, null))) {
+            JsonNode erro = definir(treinador, a.id(), notaNoTreino, corpo, 422);
+            assertThat(erro.path("codigo").asString()).isEqualTo("REGRA_INVALIDA");
+            assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("ativa");
+        }
+        assertThat(excecoesNoBanco(a.id())).isZero();
+
+        JsonNode desligada = definir(treinador, a.id(), notaNoTreino, corpo(false, null, null), 200);
+        assertThat(daRegra(desligada, notaNoTreino).path("excecao").path("ativa").asBoolean()).isFalse();
+        assertThat(daRegra(desligada, notaNoTreino).path("excecao").path("limite").isNull()).isTrue();
+        for (JsonNode r : api.get("/regras-de-atencao", treinador, 200).path("regras")) {
+            if (r.path("id").asString().equals(notaNoTreino)) assertThat(r.path("alunosComExcecao").asLong()).isEqualTo(1);
+        }
+
+        api.delete("/alunos/" + a.id() + "/regras-de-atencao/" + notaNoTreino, treinador, 204);
+        assertThat(daRegra(api.get("/alunos/" + a.id() + "/regras-de-atencao", treinador, 200), notaNoTreino).path("excecao").isNull()).isTrue();
+    }
 }

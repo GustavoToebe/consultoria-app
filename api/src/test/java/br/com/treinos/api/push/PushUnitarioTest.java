@@ -89,6 +89,46 @@ class PushUnitarioTest {
         assertThat(TipoDePush.ATUALIZACAO_ATENCAO.corpo()).isEqualTo("Novo ponto de atenção. Abra o app para ver.");
     }
 
+    @Test
+    void notaNoTreinoLevaPrimeiroNomeEExercicioCortadosENuncaANota() {
+        assertThat(TipoDePush.NOTA_NO_TREINO.titulo()).isEqualTo("Nota no treino");
+        assertThat(TipoDePush.NOTA_NO_TREINO.paraMembro()).isTrue();
+        assertThat(TipoDePush.ATUALIZACAO_ATENCAO.paraMembro()).isTrue();
+        assertThat(TipoDePush.COMPROMISSO.paraMembro()).isFalse();
+        assertThat(TipoDePush.PLANO_LIBERADO.paraMembro()).isFalse();
+        assertThat(TipoDePush.corpoDaNota("Ana Fictícia Souza", "Agachamento livre")).isEqualTo("Ana escreveu uma nota em Agachamento livre");
+        assertThat(TipoDePush.corpoDaNota("  Bia  ", "  Supino   reto \n inclinado ")).isEqualTo("Bia escreveu uma nota em Supino reto inclinado");
+        assertThat(TipoDePush.corpoDaNota(null, "Remada")).isEqualTo("Um aluno escreveu uma nota em Remada");
+        assertThat(TipoDePush.corpoDaNota("   ", null)).isEqualTo("Um aluno escreveu uma nota em um exercício");
+        assertThat(TipoDePush.corpoDaNota("Ana", " ")).isEqualTo("Ana escreveu uma nota em um exercício");
+        assertThat(TipoDePush.NOTA_NO_TREINO.corpo()).isEqualTo("Um aluno escreveu uma nota em um exercício");
+        // Corte em 40 caracteres (por ponto de código, sem partir um par substituto), no nome e no exercício.
+        assertThat(TipoDePush.corpoDaNota("A".repeat(60), "E".repeat(60)))
+                .isEqualTo("A".repeat(40) + " escreveu uma nota em " + "E".repeat(40));
+        String haltere = new String(Character.toChars(0x1F3CB));
+        assertThat(TipoDePush.corpoDaNota("Ana", haltere.repeat(50))).isEqualTo("Ana escreveu uma nota em " + haltere.repeat(40));
+    }
+
+    @Test
+    void avisosDeNotaDoMesmoResponsavelSaemJuntosComLiderEstavelEOsOutrosFicamDeFora() {
+        UUID consultoria = UUID.randomUUID();
+        UUID responsavel = UUID.randomUUID();
+        UUID outro = UUID.randomUUID();
+        PushRepositorio.Reservado a = new PushRepositorio.Reservado(UUID.fromString("00000000-0000-0000-0000-00000000000a"), consultoria, responsavel, 0, TipoDePush.NOTA_NO_TREINO);
+        PushRepositorio.Reservado b = new PushRepositorio.Reservado(UUID.fromString("00000000-0000-0000-0000-00000000000b"), consultoria, responsavel, 0, TipoDePush.NOTA_NO_TREINO);
+        PushRepositorio.Reservado deOutro = new PushRepositorio.Reservado(UUID.randomUUID(), consultoria, outro, 0, TipoDePush.NOTA_NO_TREINO);
+        PushRepositorio.Reservado compromisso = new PushRepositorio.Reservado(UUID.randomUUID(), consultoria, responsavel, 0, TipoDePush.COMPROMISSO);
+
+        var juntos = PushDoExpo.juntarNotas(List.of(b, deOutro, compromisso, a));
+
+        // Só o grupo de 2 ou mais do mesmo responsável; o líder é o de menor id, qualquer que seja a ordem do lote.
+        assertThat(juntos).containsOnlyKeys(a.id());
+        assertThat(juntos.get(a.id())).containsExactly(a, b);
+        assertThat(PushDoExpo.juntarNotas(List.of(a, deOutro, compromisso))).isEmpty();
+        assertThat(TipoDePush.corpoDeVariasNotas(2)).isEqualTo("2 alunos escreveram notas no treino");
+        assertThat(TipoDePush.corpoDeVariasNotas(7)).isEqualTo("7 alunos escreveram notas no treino");
+    }
+
     /** Item 4 do Gustavo (ciclo): nenhum push fala de ciclo menstrual, nem o título, nem o corpo, nem o de atenção com nome. */
     @Test
     void nenhumTextoDePushFalaDeCiclo() {

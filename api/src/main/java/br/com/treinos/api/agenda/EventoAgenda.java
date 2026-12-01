@@ -9,11 +9,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -69,6 +72,11 @@ public class EventoAgenda {
     @Column(name = "repete_vezes")
     private Short repeteVezes;
 
+    /** Antecedências dos lembretes em minutos (0 a 5, sem repetir); valem para a série inteira, nunca por exceção. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "lembretes_minutos", nullable = false, columnDefinition = "integer[]")
+    private List<Integer> lembretesMinutos = List.of();
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
 
@@ -98,6 +106,7 @@ public class EventoAgenda {
     public TipoDeRecorrencia getRecorrencia() { return recorrencia; }
     public LocalDate getRepeteAte() { return repeteAte; }
     public Long getVersao() { return versao; }
+    public List<Integer> getLembretesMinutos() { return lembretesMinutos; }
     public boolean isDiaInteiro() { return horaInicio == null; }
     public boolean repete() { return recorrencia != TipoDeRecorrencia.NENHUMA; }
 
@@ -122,6 +131,12 @@ public class EventoAgenda {
         this.dataInicio = dataInicio;
         this.horaInicio = horaInicio;
         this.duracaoMinutos = horaInicio == null ? null : duracaoMinutos;
+        tocar();
+    }
+
+    /** Troca a lista já validada ({@link LembretesDoCompromisso#validar}). */
+    void definirLembretes(List<Integer> lembretesMinutos) {
+        this.lembretesMinutos = lembretesMinutos;
         tocar();
     }
 

@@ -69,9 +69,9 @@ public class CobrancaService {
     public enum FormaDaBaixa { MANUAL, ONLINE }
 
     /**
-     * Filtros crus da lista ({@code GET /financeiro/cobrancas}): {@code situacao} repetível (TODAS, VENCIDA ou uma situação
-     * gravada; ABERTA inclui as vencidas; vazio = todas), vencimento {@code de}/{@code ate}, {@code busca} no nome do aluno,
-     * {@code alunoId}, {@code planoId} (plano comercial da contratação), {@code forma} ({@link FormaDaBaixa}), período de
+     * Filtros crus da lista ({@code GET /financeiro/cobrancas}): {@code situacao} repetível (TODAS, VENCIDA, A_VENCER ou uma
+     * situação gravada; ABERTA inclui as vencidas, e A_VENCER + VENCIDA = ABERTA; vazio = todas), vencimento
+     * {@code de}/{@code ate}, {@code busca} no nome do aluno, {@code alunoId}, {@code planoId} (plano comercial da contratação), {@code forma} ({@link FormaDaBaixa}), período de
      * emissão ({@code criado_em} da cobrança, dias de Brasília) e período do pagamento ({@code pago_em}, só cobranças com baixa).
      */
     public record FiltroDeCobrancas(List<String> situacao, LocalDate de, LocalDate ate, String busca, String alunoId,
@@ -87,26 +87,33 @@ public class CobrancaService {
     /**
      * Lista paginada com os filtros (todos opcionais, combinados com E; as situações em OU). Valor desconhecido = 400
      * {@code FILTRO_INVALIDO} sem repetir o valor; aluno ou plano de outra consultoria = 404; vencimento invertido = 400.
-     * Só abertas e/ou vencidas vêm das mais antigas; o resto, das mais recentes. {@code responsavelId} nulo = todos os
-     * alunos; preenchido = só os alunos dele ("Meus").
+     * Só abertas, a vencer e/ou vencidas vêm das mais antigas; o resto, das mais recentes. {@code responsavelId} nulo =
+     * todos os alunos; preenchido = só os alunos dele ("Meus").
      */
     @Transactional(readOnly = true)
     public PaginaCobrancas listar(FiltroDeCobrancas f, UUID responsavelId, int pagina) {
         java.util.Set<CobrancaAluno.Situacao> gravadas = java.util.EnumSet.noneOf(CobrancaAluno.Situacao.class);
         boolean todas = false;
         boolean vencidas = false;
+        boolean aVencer = false;
         for (String v : FiltrosDeLista.valores(f.situacao(), "situacao")) {
             String valor = v.toUpperCase(Locale.ROOT);
             if (valor.equals("TODAS")) todas = true;
             else if (valor.equals("VENCIDA")) vencidas = true;
+            else if (valor.equals("A_VENCER")) aVencer = true;
             else gravadas.add(FiltrosDeLista.umEnum(CobrancaAluno.Situacao.class, valor, "situacao"));
         }
         if (todas) {
             gravadas.clear();
             vencidas = false;
+            aVencer = false;
         }
-        // ABERTA já inclui as vencidas.
-        if (gravadas.contains(CobrancaAluno.Situacao.ABERTA)) vencidas = false;
+        // A vencer + vencida = toda a ABERTA; e ABERTA já inclui as duas.
+        if (vencidas && aVencer) gravadas.add(CobrancaAluno.Situacao.ABERTA);
+        if (gravadas.contains(CobrancaAluno.Situacao.ABERTA)) {
+            vencidas = false;
+            aVencer = false;
+        }
         UUID alunoId = f.alunoId() == null || f.alunoId().isBlank() ? null : FiltrosDeLista.uuid(f.alunoId(), "alunoId");
         UUID planoId = f.planoId() == null || f.planoId().isBlank() ? null : FiltrosDeLista.uuid(f.planoId(), "planoId");
         FormaDaBaixa forma = FiltrosDeLista.umEnum(FormaDaBaixa.class, f.forma(), "forma");
@@ -119,7 +126,7 @@ public class CobrancaService {
         LocalDate fim = f.ate() == null ? ULTIMO_DIA : f.ate();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         var pageable = PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA);
-        boolean crescente = (vencidas || !gravadas.isEmpty())
+        boolean crescente = (vencidas || aVencer || !gravadas.isEmpty())
                 && java.util.Set.of(CobrancaAluno.Situacao.ABERTA).containsAll(gravadas);
         boolean filtraSituacoes = !gravadas.isEmpty();
         // Coleção nunca vazia na consulta: sem situação gravada a flag desliga o trecho e a lista não importa.
@@ -134,13 +141,13 @@ public class CobrancaService {
         LocalDate pagoDe = naFaixa(f.pagoDe(), PRIMEIRO_DIA);
         LocalDate pagoAte = naFaixa(f.pagoAte(), ULTIMO_DIA);
         Page<LinhaDeCobranca> page = crescente
-                ? cobrancas.filtrarCrescente(filtraSituacoes, situacoes, vencidas, CobrancaAluno.Situacao.ABERTA, hoje,
-                        inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
+                ? cobrancas.filtrarCrescente(filtraSituacoes, situacoes, vencidas, aVencer, CobrancaAluno.Situacao.ABERTA,
+                        hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
                         filtraPagamento, pagoDe, pagoAte, pageable)
-                : cobrancas.filtrarDecrescente(filtraSituacoes, situacoes, vencidas, CobrancaAluno.Situacao.ABERTA, hoje,
-                        inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
+                : cobrancas.filtrarDecrescente(filtraSituacoes, situacoes, vencidas, aVencer, CobrancaAluno.Situacao.ABERTA,
+                        hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
                         filtraPagamento, pagoDe, pagoAte, pageable);
-        var totaisDoFiltro = totais.calcular(filtraSituacoes, situacoes, vencidas, hoje, inicio, fim, alunoId,
+        var totaisDoFiltro = totais.calcular(filtraSituacoes, situacoes, vencidas, aVencer, hoje, inicio, fim, alunoId,
                 responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
         return new PaginaCobrancas(respostas(page.getContent(), hoje), page.getTotalElements(), Math.max(0, pagina),
                 totaisDoFiltro);

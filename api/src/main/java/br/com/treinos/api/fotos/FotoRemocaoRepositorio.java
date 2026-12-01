@@ -14,7 +14,8 @@ import java.util.UUID;
  * SQL nativo da manutenção das fotos, permitido no {@code ArquiteturaTest}: a fila de remoção é global (só os UUIDs da foto e da
  * consultoria, sem aluno) e a limpeza das pendentes (da atualização, do mural e as capas de vídeo da comunidade) vê todas as consultorias de uma vez, no job, sem
  * {@code TenantContext}.
- * O {@code @TenantId} não protege SQL nativo, por isso aqui nada devolve dado de pessoa: só ids de objeto e de consultoria. Quem remove foto de
+ * O {@code @TenantId} não protege SQL nativo, por isso aqui nada devolve dado de pessoa: só ids de objeto e de consultoria (e o sim ou
+ * não de {@link #ehIdDeFotoDeAtualizacao}, que atravessa consultorias de propósito). Quem remove foto de
  * um aluno específico usa a JPA (com o tenant) e só chama {@link #enfileirar}.
  */
 @Component
@@ -87,6 +88,16 @@ class FotoRemocaoRepositorio {
 
     void concluir(ObjetoDeFoto objeto) {
         jdbc.update("delete from foto_remocao where objeto = ?", objeto.fotoId());
+    }
+
+    /**
+     * O id já é de uma foto de atualização ou de anamnese, de QUALQUER consultoria (por isso nativo: o {@code @TenantId} esconderia as
+     * de outra). A fila guarda só o id e apaga {@code fotos/<id>.jpg} e {@code treino/<id>.*}, e o id da mídia do treino vem do
+     * aparelho: aceitar o id de uma foto deixaria quem o conhece apagar a foto de evolução pela fila (e dividiria a linha da fila,
+     * que é única por id). Devolve só sim ou não.
+     */
+    boolean ehIdDeFotoDeAtualizacao(UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?)", Boolean.class, id));
     }
 
     long naFila() {

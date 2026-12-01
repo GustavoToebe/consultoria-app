@@ -26,9 +26,14 @@ final class LembretesDoCompromisso {
 
     /** Confere e devolve a lista (na ordem recebida); {@code null} não é validado aqui (quem chama decide o padrão). */
     static List<Integer> validar(List<Integer> pedido) {
+        return validar(pedido, "Confira os lembretes do compromisso.", "COMPROMISSO_INVALIDO");
+    }
+
+    /** A mesma regra com a mensagem e o código de quem pede (o evento pessoal usa os dele): o texto é fixo, nunca o valor. */
+    static List<Integer> validar(List<Integer> pedido, String mensagem, String codigo) {
         // Acima do limite recusa já, sem um erro por item: o DTO não tem @Size e a lista pode vir enorme.
         if (pedido.size() > MAXIMO) {
-            throw new ValidacaoException("Confira os lembretes do compromisso.", "COMPROMISSO_INVALIDO",
+            throw new ValidacaoException(mensagem, codigo,
                     List.of(new ApiError.FieldError(CAMPO, "Use no máximo " + MAXIMO + " lembretes.")));
         }
         List<ApiError.FieldError> erros = new ArrayList<>();
@@ -47,7 +52,7 @@ final class LembretesDoCompromisso {
             erros.add(new ApiError.FieldError(CAMPO, "Há lembretes repetidos."));
         }
         if (!erros.isEmpty()) {
-            throw new ValidacaoException("Confira os lembretes do compromisso.", "COMPROMISSO_INVALIDO", erros);
+            throw new ValidacaoException(mensagem, codigo, erros);
         }
         return List.copyOf(pedido);
     }

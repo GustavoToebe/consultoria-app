@@ -138,7 +138,7 @@ class AvaliadorDeAtencaoTest {
         List<Regra> todas = new ArrayList<>(List.of(r(TipoDeRegra.NOTA_ABAIXO, "sono", "5"), r(TipoDeRegra.NOTA_CAIU, null, "1"),
                 r(TipoDeRegra.SIM, "dor", null), r(TipoDeRegra.PESO_MUDOU, null, "1"), r(TipoDeRegra.POUCOS_TREINOS, null, "3"),
                 r(TipoDeRegra.ITEM_MARCADO, "itens", null), r(TipoDeRegra.NOTA_ABAIXO, null, "5"), r(TipoDeRegra.NOTA_ABAIXO, "sono", null),
-                new Regra(null, "sono", BigDecimal.ONE)));
+                r(TipoDeRegra.NOTA_NO_TREINO, null, null), new Regra(null, "sono", BigDecimal.ONE)));
         todas.add(null);
         for (String conteudo : new String[] {"null", "[]", "\"texto\"", "{\"secoes\":\"x\"}", "{\"secoes\":[{\"perguntas\":[1,null,{\"id\":2}]}]}"}) {
             for (String respostas : new String[] {"null", "[]", "7", "{\"sono\":{\"a\":1},\"peso\":[1],\"dor\":null,\"itens\":\"x\"}",
@@ -150,6 +150,16 @@ class AvaliadorDeAtencaoTest {
         }
         // Valor absurdo (não cabe na coluna) é ignorado.
         assertThat(avaliar("{\"peso\":1e7}", anterior("{\"peso\":80}"), null, r(TipoDeRegra.PESO_MUDOU, null, "1"))).isEmpty();
+    }
+
+    @Test
+    void notaNoTreinoNuncaGeraFatoDeAtualizacao() {
+        // O aviso é de NotaNoTreinoAtencao; o avaliador (só de atualização) o ignora, com ou sem outras regras, mesmo com número ou pergunta.
+        String respostas = "{\"sono\":0,\"dor\":true,\"peso\":90}";
+        assertThat(avaliar(respostas, anterior("{\"sono\":9,\"peso\":80}"), 0L, r(TipoDeRegra.NOTA_NO_TREINO, null, null))).isEmpty();
+        assertThat(avaliar(respostas, null, 0L, r(TipoDeRegra.NOTA_NO_TREINO, "sono", "5"))).isEmpty();
+        assertThat(avaliar("{\"sono\":1}", null, null, r(TipoDeRegra.NOTA_NO_TREINO, null, null), r(TipoDeRegra.NOTA_ABAIXO, "sono", "5")))
+                .containsExactly(new Fato("NOTA_ABAIXO", "sono", n("5"), n("1")));
     }
 
     @Test

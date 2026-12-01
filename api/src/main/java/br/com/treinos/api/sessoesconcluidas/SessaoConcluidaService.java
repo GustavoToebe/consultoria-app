@@ -9,6 +9,8 @@ import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
+import br.com.treinos.api.notas.NotaDeExercicioRepository;
+import br.com.treinos.api.notas.NotaDeExercicioService;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.RegistroSessaoConcluida;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaLinha;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessoesConcluidasResponse;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -47,7 +50,10 @@ public class SessaoConcluidaService {
     static final int DIAS_PARA_TRAS = 60;
     static final long DURACAO_MINIMA_SEGUNDOS = 60;
     static final long DURACAO_MAXIMA_SEGUNDOS = 21_600;
-    static final int COMENTARIO_MAXIMO = 300;
+    static final int COMENTARIO_MAXIMO = 1000;
+    static final int NOME_MAXIMO = 120;
+    static final int ESFORCO_MAXIMO = 10;
+    private static final Duration TOLERANCIA_DO_INICIO = Duration.ofMinutes(5);
     private static final int PERIODO_PADRAO_DIAS = 13;
     private static final int PERIODO_MAXIMO_DIAS = 366;
     private static final String ACEITO = "ACEITO";
@@ -61,10 +67,13 @@ public class SessaoConcluidaService {
     private final IndicesDeVersao indicesDeVersao;
     private final AlunoRepository alunos;
     private final SessaoConcluidaVistoRepository vistos;
+    private final NotaDeExercicioService notas;
 
     public SessaoConcluidaService(SessaoConcluidaUpsert upsert, SessaoConcluidaRepository registros,
-                                  IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos) {
+                                  IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos,
+                                  NotaDeExercicioService notas) {
         this.vistos = vistos;
+        this.notas = notas;
         this.upsert = upsert;
         this.registros = registros;
         this.indicesDeVersao = indicesDeVersao;
@@ -87,7 +96,8 @@ public class SessaoConcluidaService {
                 if (motivo.equals(SESSAO_FORA_DA_VERSAO)
                         && motivoDosCamposDataEId(r, alunoId, existentes, hoje, limiteFuturo) == null) {
                     upsert.gravar(new SessaoConcluidaUpsert.Linha(r.id(), consultoriaId, alunoId, r.planoVersaoId(),
-                            r.sessaoUid(), r.data(), false, null, null, null, RECUSADO, motivo, r.alteradoNoAparelhoEm()));
+                            r.sessaoUid(), r.data(), false, null, null, null, null, null, null, RECUSADO, motivo,
+                            r.alteradoNoAparelhoEm()));
                     existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
                 }
                 resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
@@ -95,7 +105,8 @@ public class SessaoConcluidaService {
             }
             boolean gravou = upsert.gravar(new SessaoConcluidaUpsert.Linha(r.id(), consultoriaId, alunoId,
                     r.planoVersaoId(), r.sessaoUid(), r.data(), r.concluida(), r.resultado(),
-                    r.duracaoSegundos() == null ? null : r.duracaoSegundos().intValue(), comentarioNormalizado(r),
+                    r.duracaoSegundos() == null ? null : r.duracaoSegundos().intValue(), textoOuNulo(r.nome()), r.inicioEm(),
+                    r.esforco() == null ? null : r.esforco().intValue(), textoOuNulo(r.comentario()),
                     ACEITO, null, r.alteradoNoAparelhoEm()));
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
@@ -110,8 +121,8 @@ public class SessaoConcluidaService {
     }
 
     /**
-     * Sessões aceitas de um aluno, vistas pelo treinador. Aluno de outra consultoria = 404. O comentário sai nulo sem
-     * {@code ALUNO_SENSIVEL_LER}.
+     * Sessões aceitas de um aluno, vistas pelo treinador. Aluno de outra consultoria = 404. Sem {@code ALUNO_SENSIVEL_LER} a linha
+     * vem {@code restrito}: sem comentário, esforço e mídias.
      */
     @Transactional(readOnly = true)
     public SessoesConcluidasResponse doAluno(UUID alunoId, LocalDate de, LocalDate ate) {
@@ -121,7 +132,7 @@ public class SessaoConcluidaService {
 
     /**
      * Exportação de dados: todos os registros aceitos, sem o limite de período das telas. Quem chama confere
-     * {@code REGISTRO_LER}; o comentário só sai com {@code ALUNO_SENSIVEL_LER}.
+     * {@code REGISTRO_LER}; comentário, esforço e mídias só saem com {@code ALUNO_SENSIVEL_LER}.
      */
     @Transactional(readOnly = true)
     public List<SessaoConcluidaLinha> completoDoAluno(UUID alunoId) {
@@ -130,29 +141,41 @@ public class SessaoConcluidaService {
                 AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
     }
 
-    private SessoesConcluidasResponse montar(UUID alunoId, LocalDate de, LocalDate ate, boolean comComentario) {
+    private SessoesConcluidasResponse montar(UUID alunoId, LocalDate de, LocalDate ate, boolean sensivel) {
         LocalDate fim = ate == null ? LocalDate.now(Fuso.BRASILIA) : ate;
         LocalDate inicio = de == null ? fim.minusDays(PERIODO_PADRAO_DIAS) : de;
         if (inicio.isAfter(fim) || ChronoUnit.DAYS.between(inicio, fim) > PERIODO_MAXIMO_DIAS) {
             throw new BadRequestException("Período inválido (até 1 ano).");
         }
         return new SessoesConcluidasResponse(registros.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, ACEITO),
-                carregar(alunoId, inicio, fim, comComentario));
+                carregar(alunoId, inicio, fim, sensivel));
     }
 
-    private List<SessaoConcluidaLinha> carregar(UUID alunoId, LocalDate inicio, LocalDate fim, boolean comComentario) {
+    /** {@code sensivel} falso = linha restrita (decisão do Gustavo, 30/11): comentário, esforço e mídias não saem da API. */
+    private List<SessaoConcluidaLinha> carregar(UUID alunoId, LocalDate inicio, LocalDate fim, boolean sensivel) {
         List<SessaoConcluida> lista = registros.findByAlunoIdAndSituacaoAndDataBetweenOrderByDataDescIdAsc(alunoId, ACEITO, inicio, fim);
         Map<UUID, IndiceVersao> indices = indicesDeVersao.carregar(lista.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<UUID, Instant> vistoEm = new java.util.HashMap<>();
+        Map<UUID, Integer> midias = Map.of();
         if (!lista.isEmpty()) {
-            vistos.findBySessaoConcluidaIdIn(lista.stream().map(SessaoConcluida::getId).toList())
-                    .forEach(v -> vistoEm.put(v.getSessaoConcluidaId(), v.getVistoEm()));
+            List<UUID> ids = lista.stream().map(SessaoConcluida::getId).toList();
+            vistos.findBySessaoConcluidaIdIn(ids).forEach(v -> vistoEm.put(v.getSessaoConcluidaId(), v.getVistoEm()));
+            // A consultoria vem das linhas lidas sob o @TenantId, não de um valor do cliente.
+            if (sensivel) {
+                midias = upsert.midiasOk(lista.get(0).getConsultoriaId(), alunoId, ids);
+            }
         }
+        // "comNota" vale mesmo para quem não lê o texto: só a chave (versão, sessão, dia) sai da consulta.
+        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = lista.isEmpty() ? Set.of() : notas.sessoesComNota(alunoId, inicio, fim);
+        Map<UUID, Integer> midiasDaSessao = midias;
         return lista.stream()
                 .map(r -> new SessaoConcluidaLinha(r.getId(), r.getPlanoVersaoId(), r.getSessaoUid(),
                         indices.containsKey(r.getPlanoVersaoId()) ? indices.get(r.getPlanoVersaoId()).nomeSessao(r.getSessaoUid()) : null,
-                        r.getData(), r.isConcluida(), r.getResultado(), r.getDuracaoSegundos(),
-                        comComentario ? r.getComentario() : null, vistoEm.get(r.getId())))
+                        r.getData(), r.isConcluida(), r.getResultado(), r.getDuracaoSegundos(), r.getNome(), r.getInicioEm(),
+                        sensivel && r.getEsforco() != null ? r.getEsforco().intValue() : null,
+                        sensivel ? r.getComentario() : null,
+                        comNota.contains(new NotaDeExercicioRepository.ChaveDaSessao(r.getPlanoVersaoId(), r.getSessaoUid(), r.getData())),
+                        midiasDaSessao.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel))
                 .toList();
     }
 
@@ -173,6 +196,17 @@ public class SessaoConcluidaService {
                 .orElseGet(() -> vistos.save(new SessaoConcluidaVisto(s.getId(), alunoId, usuarioId,
                         Instant.now().truncatedTo(ChronoUnit.MICROS))));
         return new SessaoConcluidaDtos.Visto(visto.getVistoEm());
+    }
+
+    /**
+     * "Visto" das notas desta sessão (o aluno vê "Visto" na nota): o treinador com {@code ALUNO_SENSIVEL_LER} abriu o treino (a
+     * permissão é conferida na rota). Endpoint próprio chamado pela tela, nunca efeito de um GET. Idempotente; sessão de outro
+     * aluno ou consultoria = 404. Versão, sessão e dia vêm da linha do banco.
+     */
+    @Transactional
+    public void marcarNotasVistas(UUID alunoId, UUID sessaoConcluidaId) {
+        SessaoConcluida s = sessaoDoAluno(alunoId, sessaoConcluidaId, false);
+        notas.marcarVistasDaSessao(s.getConsultoriaId(), alunoId, s.getPlanoVersaoId(), s.getSessaoUid(), s.getData());
     }
 
     /** Desfaz o "Visto" (toque errado). Sem marca, nada muda; sessão de outro aluno ou consultoria = 404. */
@@ -197,12 +231,12 @@ public class SessaoConcluidaService {
         return new SessaoConcluidaUpsert.Chave(alunoId, r.planoVersaoId(), r.sessaoUid(), r.data());
     }
 
-    /** Comentário depois do strip; em branco vira nulo. Só chamar com o registro já validado. */
-    private static String comentarioNormalizado(RegistroSessaoConcluida r) {
-        if (r.comentario() == null) {
+    /** Texto livre (comentário, nome) depois do strip; em branco vira nulo. Só chamar com o registro já validado. */
+    private static String textoOuNulo(String texto) {
+        if (texto == null) {
             return null;
         }
-        String limpo = r.comentario().strip();
+        String limpo = texto.strip();
         return limpo.isEmpty() ? null : limpo;
     }
 
@@ -241,11 +275,33 @@ public class SessaoConcluidaService {
                 return "Comentário longo demais (até " + COMENTARIO_MAXIMO + " caracteres).";
             }
         }
+        if (r.nome() != null) {
+            if (r.nome().indexOf('\u0000') >= 0) {
+                return "Nome com caractere inválido.";
+            }
+            String limpo = r.nome().strip();
+            if (limpo.codePointCount(0, limpo.length()) > NOME_MAXIMO) {
+                return "Nome longo demais (até " + NOME_MAXIMO + " caracteres).";
+            }
+        }
+        if (r.esforco() != null && (r.esforco() < 0 || r.esforco() > ESFORCO_MAXIMO)) {
+            return "Esforço fora do intervalo aceito (0 a " + ESFORCO_MAXIMO + ").";
+        }
         if (r.data().isAfter(hoje)) {
             return "Data no futuro.";
         }
         if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS))) {
             return "Data fora do período aceito (até " + DIAS_PARA_TRAS + " dias para trás).";
+        }
+        if (r.inicioEm() != null) {
+            if (r.inicioEm().isAfter(Instant.now().plus(TOLERANCIA_DO_INICIO))) {
+                return "Início no futuro.";
+            }
+            // A data da sessão não muda (D2): o início editado cai no dia dela ou na véspera (treino que atravessa a meia-noite).
+            LocalDate diaDoInicio = r.inicioEm().atZone(Fuso.BRASILIA).toLocalDate();
+            if (!diaDoInicio.equals(r.data()) && !diaDoInicio.equals(r.data().minusDays(1))) {
+                return "Início fora do dia do treino.";
+            }
         }
         if (r.alteradoNoAparelhoEm().isAfter(limiteFuturo)) {
             return "Horário do aparelho inválido.";

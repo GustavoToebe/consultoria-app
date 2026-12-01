@@ -1,5 +1,6 @@
 package br.com.treinos.api.fotos;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -19,5 +20,18 @@ final class ChaveDeFoto {
 
     static String de(UUID consultoriaId, UUID fotoId) {
         return prefixoDaConsultoria(consultoriaId) + "fotos/" + fotoId + ".jpg";
+    }
+
+    /** Mídia do treino concluído: {@code consultorias/<consultoriaId>/treino/<midiaId>.jpg} (foto) ou {@code .mp4} (vídeo). */
+    static String deTreino(UUID consultoriaId, UUID midiaId, String extensao) {
+        return prefixoDaConsultoria(consultoriaId) + "treino/" + midiaId + "." + extensao;
+    }
+
+    /**
+     * As duas chaves possíveis de uma mídia do treino. A fila de remoção só guarda o id (sem o tipo), então quem apaga tenta as duas
+     * (apagar o que não existe não é erro).
+     */
+    static List<String> deTreinoTodas(UUID consultoriaId, UUID midiaId) {
+        return List.of(deTreino(consultoriaId, midiaId, "jpg"), deTreino(consultoriaId, midiaId, "mp4"));
     }
 }

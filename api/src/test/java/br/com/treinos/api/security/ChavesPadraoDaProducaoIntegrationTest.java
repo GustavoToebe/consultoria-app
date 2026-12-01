@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * com a variável ausente) e a prova de que, com esses padrões e SEM nenhum segredo (o {@code application-test.yml} injeta chaves de
  * pagamentos, WhatsApp, MFA e e-mail; aqui tudo é esvaziado), a API sobe. Ficam {@code false} só as que recusariam a subida sem
  * segredo, o e-mail (o provedor log fingiria envio), o bloqueio da Central (sem integração derrubaria o login), o cadastro aberto
- * (só depois do Turnstile) e o cardio (decisão de lançamento). Mudar um padrão = mudar o mapa e o {@code docs/planos/liberacao-01-12.md}.
+ * (só depois do Turnstile). O cardio intervalado deixou de ser exceção em 30/11 (mudança de regra combinada com o Gustavo). Mudar um padrão = mudar o mapa e o {@code docs/planos/liberacao-01-12.md}.
  */
 @AutoConfigureMockMvc
 class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
@@ -72,8 +72,8 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         PADROES.put("treinos.integracao.bloqueio-ativo", "false");
         // Cadastro aberto só pelo ambiente, depois do Turnstile ligado (decisão de 29/11): esquecer a variável não abre sem proteção.
         PADROES.put("treinos.cadastro.aberto", "false");
-        // Única exceção da regra: até o APK novo estar nos aparelhos de teste.
-        PADROES.put("treinos.cardio.intervalado-habilitado", "false");
+        // Cardio intervalado: ligado desde 30/11 (o APK novo está nos aparelhos de teste); deixou de ser exceção da regra.
+        PADROES.put("treinos.cardio.intervalado-habilitado", "true");
     }
 
     private static final Pattern PLACEHOLDER = Pattern.compile("^\\$\\{[A-Z0-9_]+:(true|false)}$");
@@ -117,11 +117,11 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         for (String ligada : new String[] {"pagamentosHabilitados", "pagarNoIos", "pagarNoAndroid", "cicloHabilitado",
                 "retornoHabilitado", "pushHabilitado", "unidadeDeCargaHabilitada", "migracaoAssistidaHabilitada",
                 "vitrineHabilitada", "lojaHabilitada", "marketplaceHabilitado", "contratosHabilitados",
-                "regrasAtencaoHabilitada"}) {
+                "regrasAtencaoHabilitada", "cardioIntervaladoHabilitado"}) {
             assertThat(eu.path(ligada).asBoolean()).as(ligada).isTrue();
         }
         for (String desligada : new String[] {"recebimentoOnlineHabilitado", "kiwifyHabilitada", "overtrainingPayHabilitado",
-                "whatsappHabilitado", "cardioIntervaladoHabilitado"}) {
+                "whatsappHabilitado"}) {
             assertThat(eu.path(desligada).asBoolean()).as(desligada).isFalse();
         }
         // Plano aplicado ligado, mas a consultoria sem linha em direitos_locais: nada é barrado.

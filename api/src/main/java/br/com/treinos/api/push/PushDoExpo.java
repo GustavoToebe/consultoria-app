@@ -13,9 +13,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -143,41 +147,48 @@ public class PushDoExpo {
         int apagados = 0;
         Map<String, Integer> porCodigo = new TreeMap<>();
         List<Grupo> grupos = new ArrayList<>();
+        // Avisos de nota de alunos diferentes do mesmo responsável, reservados juntos nesta rodada: um push só (o primeiro pelo id
+        // lidera; os outros só são concluídos, cancelados ou falhados junto com ele).
+        Map<UUID, List<Reservado>> juntos = juntarNotas(lote);
+        Set<UUID> absorvidos = new HashSet<>();
+        juntos.forEach((lider, membros) -> membros.stream().map(Reservado::id).filter(id -> !id.equals(lider)).forEach(absorvidos::add));
         for (Reservado envio : lote) {
+            if (absorvidos.contains(envio.id())) {
+                continue;
+            }
+            List<Reservado> membros = juntos.getOrDefault(envio.id(), List.of(envio));
             try {
                 PushService.Membro situacao = situacao(envio);
                 if (situacao != PushService.Membro.RECEBE) {
+                    String motivo = situacao == PushService.Membro.INATIVO ? "USUARIO_INATIVO" : "NAO_ELEGIVEL";
                     transacao.executeWithoutResult(s -> {
                         if (situacao == PushService.Membro.INATIVO) {
                             fila.apagarDoUsuario(envio.consultoriaId(), envio.usuarioId());
                         }
-                        fila.cancelar(envio.consultoriaId(), envio.id(), dono,
-                                situacao == PushService.Membro.INATIVO ? "USUARIO_INATIVO" : "NAO_ELEGIVEL");
+                        membros.forEach(m -> fila.cancelar(m.consultoriaId(), m.id(), dono, motivo));
                     });
-                    entregues.esquecer(envio.id());
-                    cancelados++;
+                    membros.forEach(m -> entregues.esquecer(m.id()));
+                    cancelados += membros.size();
                     continue;
                 }
                 List<String> tokens = fila.tokens(envio.consultoriaId(), envio.usuarioId());
                 if (tokens.isEmpty()) {
-                    transacao.executeWithoutResult(s -> fila.cancelar(envio.consultoriaId(), envio.id(), dono, "SEM_TOKEN"));
-                    entregues.esquecer(envio.id());
-                    cancelados++;
+                    transacao.executeWithoutResult(s -> membros.forEach(m -> fila.cancelar(m.consultoriaId(), m.id(), dono, "SEM_TOKEN")));
+                    membros.forEach(m -> entregues.esquecer(m.id()));
+                    cancelados += membros.size();
                     continue;
                 }
                 // Nova tentativa de um envio que já chegou a parte dos aparelhos: vai só aos que ainda não receberam.
                 List<String> faltam = entregues.semReceber(envio.id(), tokens);
                 if (faltam.isEmpty()) {
                     // Todos já receberam (a conclusão da tentativa anterior não gravou): só conclui, sem avisar de novo.
-                    if (concluirEnviado(envio, dono)) {
-                        enviadosSemChamar++;
-                    }
+                    enviadosSemChamar += concluirTodos(membros, dono);
                     continue;
                 }
                 // Um usuário tem no máximo 5 aparelhos; o corte é só para um envio nunca estourar sozinho o limite do Expo.
-                grupos.add(new Grupo(envio, faltam.subList(0, Math.min(faltam.size(), ExpoCliente.MAXIMO_POR_CHAMADA)), corpo(envio)));
+                grupos.add(new Grupo(envio, faltam.subList(0, Math.min(faltam.size(), ExpoCliente.MAXIMO_POR_CHAMADA)), corpo(envio, membros)));
             } catch (RuntimeException e) {
-                falhou(envio, dono, e.getClass().getSimpleName(), false, porCodigo);
+                falhouTodos(membros, dono, e.getClass().getSimpleName(), false, porCodigo);
             }
         }
         Map<UUID, String> falhados = new HashMap<>();
@@ -203,8 +214,8 @@ public class PushDoExpo {
                     }
                 }
             } catch (FalhaNoEnvio e) {
-                LOG.warn("Push não enviado ({}).", e.getMessage());
-                parte.forEach(m -> falhados.put(m.envio().id(), e.getMessage()));
+                LOG.warn("Push não enviado ({}).", e.codigo());
+                parte.forEach(m -> falhados.put(m.envio().id(), e.codigo()));
             } catch (RuntimeException e) {
                 LOG.warn("Push não enviado ({}).", e.getClass().getSimpleName());
                 parte.forEach(m -> falhados.put(m.envio().id(), e.getClass().getSimpleName()));
@@ -213,17 +224,18 @@ public class PushDoExpo {
         int enviados = enviadosSemChamar;
         for (Grupo g : grupos) {
             Reservado envio = g.envio();
+            List<Reservado> membros = juntos.getOrDefault(envio.id(), List.of(envio));
             if (falhados.containsKey(envio.id())) {
                 boolean ultima = envio.tentativas() + 1 >= MAXIMO_DE_TENTATIVAS;
-                if (falhou(envio, dono, falhados.get(envio.id()), false, porCodigo) && ultima) {
+                if (falhouTodos(membros, dono, falhados.get(envio.id()), false, porCodigo) && ultima) {
                     entregues.esquecer(envio.id());
                 }
             } else if (definitivos.containsKey(envio.id())) {
-                if (falhou(envio, dono, definitivos.get(envio.id()), true, porCodigo)) {
+                if (falhouTodos(membros, dono, definitivos.get(envio.id()), true, porCodigo)) {
                     entregues.esquecer(envio.id());
                 }
-            } else if (concluirEnviado(envio, dono)) {
-                enviados++;
+            } else {
+                enviados += concluirTodos(membros, dono);
             }
         }
         int falhas = porCodigo.values().stream().mapToInt(Integer::intValue).sum();
@@ -231,12 +243,56 @@ public class PushDoExpo {
     }
 
     /**
-     * Elegibilidade por tipo. Os do aluno: aluno ativo e não anonimizado, senão INATIVO (os tokens saem). O do membro
-     * ({@code ATUALIZACAO_ATENCAO}, B1): conta inativa = INATIVO; ativa sem as permissões, sem a preferência ou que não é da
+     * Agrupa os {@code NOTA_NO_TREINO} do lote por (consultoria, responsável): com 2 ou mais saem num push só. Chave do mapa = o
+     * líder, o de menor id (estável entre tentativas, para o {@link EntreguesNoEnvio} reconhecer o envio); só entram grupos de 2+.
+     * As linhas já foram reservadas todas de uma vez ({@code skip locked}), então outra instância não as divide; um aviso que nasce
+     * depois sai no próximo ciclo.
+     */
+    static Map<UUID, List<Reservado>> juntarNotas(List<Reservado> lote) {
+        Map<String, List<Reservado>> porDestino = new LinkedHashMap<>();
+        for (Reservado e : lote) {
+            if (e.tipo() == TipoDePush.NOTA_NO_TREINO) {
+                porDestino.computeIfAbsent(e.consultoriaId() + "|" + e.usuarioId(), k -> new ArrayList<>()).add(e);
+            }
+        }
+        Map<UUID, List<Reservado>> juntos = new HashMap<>();
+        for (List<Reservado> grupo : porDestino.values()) {
+            if (grupo.size() > 1) {
+                List<Reservado> ordenado = new ArrayList<>(grupo);
+                ordenado.sort(Comparator.comparing(Reservado::id));
+                juntos.put(ordenado.get(0).id(), List.copyOf(ordenado));
+            }
+        }
+        return juntos;
+    }
+
+    /** Conclui todas as linhas do grupo como ENVIADO; devolve quantas gravaram. */
+    private int concluirTodos(List<Reservado> membros, UUID dono) {
+        int n = 0;
+        for (Reservado m : membros) {
+            if (concluirEnviado(m, dono)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Registra a falha em todas as linhas do grupo; verdadeiro se todas gravaram. */
+    private boolean falhouTodos(List<Reservado> membros, UUID dono, String codigo, boolean definitiva, Map<String, Integer> porCodigo) {
+        boolean tudo = true;
+        for (Reservado m : membros) {
+            tudo &= falhou(m, dono, codigo, definitiva, porCodigo);
+        }
+        return tudo;
+    }
+
+    /**
+     * Elegibilidade por tipo. Os do aluno: aluno ativo e não anonimizado, senão INATIVO (os tokens saem). Os do membro
+     * ({@code ATUALIZACAO_ATENCAO}, B1, e {@code NOTA_NO_TREINO}): conta inativa = INATIVO; ativa sem as permissões, sem a preferência ou que não é da
      * equipe = NAO_RECEBE, que só cancela e guarda os tokens (o join com {@code aluno} apagaria o token de todo treinador).
      */
     private PushService.Membro situacao(Reservado envio) {
-        if (envio.tipo() == TipoDePush.ATUALIZACAO_ATENCAO) {
+        if (envio.tipo().paraMembro()) {
             return TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId()));
         }
         return fila.elegivel(envio.consultoriaId(), envio.usuarioId()) ? PushService.Membro.RECEBE : PushService.Membro.INATIVO;
@@ -246,7 +302,15 @@ public class PushDoExpo {
      * O corpo do push. O de atenção leva o primeiro nome quando o aviso (que junta os pendentes do membro) é de um aluno só; de
      * nenhum ou de mais de um, o corpo sem nome (nomear um esconderia o outro).
      */
-    private String corpo(Reservado envio) {
+    private String corpo(Reservado envio, List<Reservado> membros) {
+        if (envio.tipo() == TipoDePush.NOTA_NO_TREINO) {
+            long alunos = membros.stream().map(Reservado::referencia).distinct().count();
+            if (alunos > 1) {
+                return TipoDePush.corpoDeVariasNotas((int) alunos);
+            }
+            String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
+            return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;
+        }
         if (envio.tipo() != TipoDePush.ATUALIZACAO_ATENCAO) {
             return envio.tipo().corpo();
         }

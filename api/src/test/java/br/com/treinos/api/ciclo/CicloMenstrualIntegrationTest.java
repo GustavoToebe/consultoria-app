@@ -111,6 +111,34 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void configuracaoDaDuracaoAusenteMantemNuloTiraENumeroAltera() throws Exception {
+        definirSexo("FEMININO");
+        api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1, "duracaoHabitual", 28), 200);
+        String rota = "/aluno/ciclo/configuracao";
+
+        // Sem a chave: mantém os 28 e muda só o que veio.
+        JsonNode mantida = api.put(rota, alunoLogin, json.createObjectNode().put("mostrarFases", false), 200);
+        assertThat(mantida.path("duracaoHabitual").asInt()).isEqualTo(28);
+        assertThat(mantida.path("mostrarFases").asBoolean()).isFalse();
+
+        assertThat(api.put(rota, alunoLogin, json.createObjectNode().put("mostrarFases", true).put("duracaoHabitual", 30), 200)
+                .path("duracaoHabitual").asInt()).isEqualTo(30);
+
+        // Fora da faixa ou não inteiro: 400 e nada muda.
+        api.put(rota, alunoLogin, Map.of("mostrarFases", true, "duracaoHabitual", 20), 400);
+        api.put(rota, alunoLogin, Map.of("mostrarFases", true, "duracaoHabitual", 46), 400);
+        api.put(rota, alunoLogin, Map.of("mostrarFases", true, "duracaoHabitual", "30"), 400);
+        assertThat(api.get("/aluno/ciclo", alunoLogin, 200).path("duracaoHabitual").asInt()).isEqualTo(30);
+
+        var nulo = json.createObjectNode().put("mostrarFases", true);
+        nulo.putNull("duracaoHabitual");
+        JsonNode tirada = api.put(rota, alunoLogin, nulo, 200).path("duracaoHabitual");
+        assertThat(tirada.isNull() || tirada.isMissingNode()).isTrue();
+        JsonNode lida = api.get("/aluno/ciclo", alunoLogin, 200).path("duracaoHabitual");
+        assertThat(lida.isNull() || lida.isMissingNode()).isTrue();
+    }
+
+    @Test
     void sintomasSubstituemESomemComOApagarTudo() throws Exception {
         definirSexo("FEMININO");
         api.post("/aluno/ciclo/ativar", alunoLogin, Map.of("consentimentoVersao", 1), 200);

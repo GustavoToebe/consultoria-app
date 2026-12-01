@@ -110,15 +110,33 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarAtencaoAoResponsavel(UUID consultoriaId, UUID alunoId) {
+        responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarAtencao(consultoriaId, u.getId(), alunoId));
+    }
+
+    /**
+     * Gancho da regra "Nota no treino" (D7), chamado por {@code atencao.NotaNoTreinoAtencao} numa transação própria: o mesmo
+     * destinatário e a mesma preferência do aviso de atenção ({@link #PERMISSOES_DA_ATENCAO}, {@code push_atencao}, token). O corpo
+     * leva o primeiro nome do aluno e o exercício ({@link TipoDePush#corpoDaNota}), nunca o texto da nota; nada vai a log. Sem limite
+     * por hora: quem chama decide quando avisar (uma vez por sessão); só o pendente repetido do mesmo aluno é juntado, e os de
+     * alunos diferentes saem num push só no job ({@code "N alunos escreveram notas no treino"}). Exige {@code TenantContext} e
+     * transação abertos pelo chamador. Chave do push desligada, sem responsável ou sem token: nada.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enfileirarNotaNoTreinoAoResponsavel(UUID consultoriaId, UUID alunoId, String exercicioNome) {
+        responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarNotaNoTreino(consultoriaId, u.getId(),
+                alunoId, TipoDePush.corpoDaNota(repositorio.nomeDoAluno(consultoriaId, alunoId), exercicioNome)));
+    }
+
+    /** O responsável do aluno, se é membro ativo da consultoria e recebe os avisos de atenção; vazio com a chave do push desligada. */
+    private Optional<Usuario> responsavelQueRecebe(UUID consultoriaId, UUID alunoId) {
         if (!propriedades.habilitado()) {
-            return;
+            return Optional.empty();
         }
         UUID responsavel = repositorio.responsavelDoAluno(consultoriaId, alunoId);
         if (responsavel == null) {
-            return;
+            return Optional.empty();
         }
-        usuarios.findById(responsavel).filter(u -> consultoriaId.equals(u.getConsultoriaId())).filter(this::recebeAtencao)
-                .ifPresent(u -> repositorio.enfileirarAtencao(consultoriaId, u.getId(), alunoId));
+        return usuarios.findById(responsavel).filter(u -> consultoriaId.equals(u.getConsultoriaId())).filter(this::recebeAtencao);
     }
 
     /**

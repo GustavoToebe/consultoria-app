@@ -80,6 +80,16 @@ public final class AgendaDtos {
                                       long versao, UUID serieId, Integer ocorrenciaDaSerie, Integer totalDaSerie,
                                       List<Integer> lembretesMinutos) { }
 
+    /**
+     * Um fato do histórico do compromisso (V200), só para a equipe que já o vê: {@code porNome} é o membro que fez (nulo se
+     * saiu ou foi o sistema), {@code em} quando, {@code de} o início anterior (só {@code REMARCADO}) e {@code alunoNome} o
+     * aluno (só {@code REALIZADO} e {@code FALTOU}). Nunca a observação.
+     */
+    public record EventoDoHistorico(TipoDoHistorico tipo, String porNome, Instant em, Instant de, String alunoNome) { }
+
+    /** O histórico de um compromisso, do mais antigo ao mais novo; vazio nos anteriores à V200. */
+    public record HistoricoDoCompromissoResponse(List<EventoDoHistorico> eventos) { }
+
     /** Aluno que já tem outro compromisso sobreposto (só aviso): id e nome, sem horário nem observação do outro. */
     public record AlunoOcupado(UUID id, String nome) { }
 

@@ -366,7 +366,7 @@ public final class PagamentosDtos {
      * Os totais do filtro inteiro (todas as páginas): cancelada e estornada ficam fora de tudo; {@code pagoCentavos} é só PAGA;
      * {@code emAbertoCentavos} inclui a vencida; {@code vencidoCentavos} é a aberta com vencimento antes de hoje (Brasília).
      */
-    public record Totais(long totalCentavos, long pagoCentavos, long emAbertoCentavos, long vencidoCentavos) { }
+    public record Totais(long totalCentavos, long pagoCentavos, long emAbertoCentavos, long vencidoCentavos, long alunosInadimplentes) { }
 
     public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais) { }
 

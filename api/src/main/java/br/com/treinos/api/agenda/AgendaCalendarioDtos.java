@@ -66,12 +66,16 @@ public final class AgendaCalendarioDtos {
      * Criar ou alterar um evento. Dia inteiro ({@code diaInteiro}) ignora {@code hora} e {@code duracaoMinutos}; com hora,
      * os dois são obrigatórios (a hora é de Brasília, a duração de 5 a 1440). {@code versao} obrigatória só no PUT. No PUT
      * de uma série, {@code escopo} {@code ESTA} ignora {@code repeticao} e não troca de agenda.
+     * {@code lembretesMinutos}: antecedências dos lembretes em minutos (0 a 5, de 1 a 40320, sem repetir; vazia = sem lembrete;
+     * validada no serviço, 422 {@code EVENTO_INVALIDO} no campo {@code lembretesMinutos}); ausente (nula) vale vazia ao criar e
+     * mantém a gravada ao alterar. O lembrete vale para a série inteira: em {@code ESTA} de uma série só pode repetir o que já
+     * está gravado (senão 400 {@code LEMBRETES_SO_NA_SERIE}).
      */
     public record EventoRequest(@NotNull UUID agendaId, @NotBlank @Size(max = TITULO_MAXIMO) String titulo,
                                 @Size(max = LOCAL_MAXIMO) String local, @Size(max = DESCRICAO_MAXIMA) String descricao,
                                 @NotNull LocalDate data, boolean diaInteiro, LocalTime hora,
                                 @Min(EVENTO_DURACAO_MINIMA) @Max(EVENTO_DURACAO_MAXIMA) Integer duracaoMinutos,
-                                @Valid RepeticaoDeEvento repeticao, Long versao) {
+                                @Valid RepeticaoDeEvento repeticao, Long versao, List<Integer> lembretesMinutos) {
         @Override
         public String toString() {
             return "EventoRequest[agendaId=" + agendaId + ", data=" + data + ", versao=" + versao + "]";
@@ -103,7 +107,7 @@ public final class AgendaCalendarioDtos {
      */
     public record OcorrenciaDeEvento(UUID eventoId, UUID agendaId, LocalDate dataOriginal, LocalDate data, String hora,
                                      String horaFim, Instant inicio, Instant fim, boolean diaInteiro, String titulo,
-                                     String local, String descricao, boolean recorrente) {
+                                     String local, String descricao, boolean recorrente, List<Integer> lembretesMinutos) {
         @Override
         public String toString() {
             return "OcorrenciaDeEvento[eventoId=" + eventoId + ", agendaId=" + agendaId + ", data=" + data + "]";
@@ -116,7 +120,7 @@ public final class AgendaCalendarioDtos {
      */
     public record EventoResponse(UUID id, UUID agendaId, String titulo, String local, String descricao, LocalDate data,
                                  boolean diaInteiro, String hora, Integer duracaoMinutos, RepeticaoDeEvento repeticao,
-                                 long versao, OcorrenciaDeEvento ocorrencia) {
+                                 long versao, OcorrenciaDeEvento ocorrencia, List<Integer> lembretesMinutos) {
         @Override
         public String toString() {
             return "EventoResponse[id=" + id + ", agendaId=" + agendaId + ", versao=" + versao + "]";

@@ -557,12 +557,11 @@ public class RoteadorInterpretadorIa {
             log.info("Leitura da importação assistida: consultoria={} sessao={} provedor={} modelo={} duracaoMs={} "
                             + "paradas={} tokensEntrada={} tokensSaida={} cacheLido={} cacheGravado={} modo={} "
                             + "motivoFallback={} tentativas={} partes={} erro={} statusHttp={} tipoDoErro={} "
-                            + "requestId={} mensagemDoProvedor={}",
+                            + "requestId={}",
                     TenantContext.get(), sessaoId, exec.provedorConfigurado(), modelo,
                     Duration.ofNanos(System.nanoTime() - inicio).toMillis(), String.join(",", paradas), entrada, saida,
                     cacheLido, cacheGravado, exec.modoEfetivo(), exec.motivoFallback(), tentativas, partes, erro,
-                    statusHttp, detalhe == null ? null : detalhe.tipo(), detalhe == null ? null : detalhe.requestId(),
-                    detalhe == null ? null : detalhe.mensagem());
+                    statusHttp, detalhe == null ? null : detalhe.tipo(), detalhe == null ? null : detalhe.requestId());
         }
     }
 }

@@ -201,6 +201,79 @@ class ValidadorDietaTest {
                 "variacoes[1].refeicoes");
     }
 
+    // ---------------------------------------------------------------- observação por alimento (30/11)
+
+    private static Item itemComObservacao(String observacao) {
+        return new Item(UUID.randomUUID(), null, "Arroz fictício", new BigDecimal("100"), "g", new BigDecimal("130"),
+                BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, true, null, null, null, null, observacao);
+    }
+
+    private static Refeicao refeicaoCom(Item item) {
+        return new Refeicao(UUID.randomUUID(), "Almoço", "12:00", null, List.of(new Opcao(UUID.randomUUID(), "A", List.of(item))));
+    }
+
+    @Test
+    void observacaoDoItemEmBrancoViraNulaEAparadaGuardaSoOTexto() {
+        assertThat(itemComObservacao(null).observacao()).isNull();
+        assertThat(itemComObservacao("   ").observacao()).isNull();
+        assertThat(itemComObservacao("  Pesar cru.  ").observacao()).isEqualTo("Pesar cru.");
+        // O construtor curto (rascunho, seed, testes) não tem observação.
+        assertThat(item().observacao()).isNull();
+    }
+
+    @Test
+    void observacaoDoItemAte300PublicaEAcimaRecusaNoCaminhoDoItemSemRepetirOTexto() {
+        assertThat(validador.validar(dieta(refeicaoCom(itemComObservacao("  " + "a".repeat(300) + "  "))), null, null).erros())
+                .isEmpty();
+
+        String longa = "Texto fictício " + "b".repeat(300);
+        ResultadoValidacao raiz = validador.validar(dieta(refeicaoCom(itemComObservacao(longa))), null, null);
+        assertThat(caminhosDosErros(raiz)).containsExactly("refeicoes[0].opcoes[0].itens[0].observacao");
+        assertThat(raiz.erros().getFirst().mensagem()).isEqualTo("Observação com mais de 300 caracteres.")
+                .doesNotContain("fictício").doesNotContain("bbb");
+
+        // Dentro de uma variação o caminho leva o prefixo da variação.
+        ResultadoValidacao naVariacao = validador.validar(comVariacoes(
+                variacao("A", List.of(1, 2, 3, 4, 5, 6, 7), refeicaoCom(itemComObservacao(longa)))), null, null);
+        assertThat(caminhosDosErros(naVariacao)).containsExactly("variacoes[0].refeicoes[0].opcoes[0].itens[0].observacao");
+        assertThat(naVariacao.erros().getFirst().mensagem()).doesNotContain("fictício").doesNotContain("bbb");
+    }
+
+    @Test
+    void todasAsCopiasDoConteudoLevamAObservacaoDoItem() {
+        ConteudoDieta original = comVariacoes(
+                variacao("A", List.of(1, 2, 3, 4), refeicaoCom(itemComObservacao("Na variação."))),
+                variacao("B", List.of(5, 6, 7), refeicaoCom(itemComObservacao("Outra."))));
+        ConteudoDieta comRaiz = new ConteudoDieta(null, null, null, List.of(refeicaoCom(itemComObservacao("Na raiz."))),
+                List.of(), null, List.of());
+
+        for (ConteudoDieta c : List.of(comRaiz, original)) {
+            assertThat(observacoes(c.comUidsNovos())).isEqualTo(observacoes(c)).isNotEmpty();
+            assertThat(observacoes(c.semErgogenicos())).isEqualTo(observacoes(c));
+            assertThat(observacoes(c.comDataInicio("2026-12-07"))).isEqualTo(observacoes(c));
+            assertThat(observacoes(c.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.TEN, "Grupo"))))
+                    .isEqualTo(observacoes(c));
+        }
+    }
+
+    private static List<String> observacoes(ConteudoDieta c) {
+        return c.todasAsRefeicoes().stream().flatMap(r -> r.opcoesOuVazio().stream())
+                .flatMap(o -> o.itensOuVazio().stream()).map(Item::observacao).toList();
+    }
+
+    @Test
+    void jsonDaObservacaoDoItemEVersaoAntigaSemOCampoLeNula() {
+        JsonMapper json = JsonMapper.builder().build();
+        String texto = json.writeValueAsString(dieta(refeicaoCom(itemComObservacao("  Sem sal.  "))));
+        assertThat(texto).contains("\"observacao\":\"Sem sal.\"");
+        assertThat(json.readValue(texto, ConteudoDieta.class).refeicoes().getFirst().opcoes().getFirst().itens().getFirst()
+                .observacao()).isEqualTo("Sem sal.");
+
+        String antiga = "{\"refeicoes\":[{\"nome\":\"Almoço\",\"opcoes\":[{\"itens\":[{\"nome\":\"Arroz\"}]}]}]}";
+        assertThat(json.readValue(antiga, ConteudoDieta.class).refeicoes().getFirst().opcoes().getFirst().itens().getFirst()
+                .observacao()).isNull();
+    }
+
     @Test
     void semVariacaoRaizVazia_aMensagemDeAntesContinua() {
         ResultadoValidacao r = validador.validar(ConteudoDieta.vazio(), null, null);

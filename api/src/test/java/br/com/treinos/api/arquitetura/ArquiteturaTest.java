@@ -51,7 +51,11 @@ class ArquiteturaTest {
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
      * chave natural, {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; guarda o
-     * comentário do aluno, dado sensível, que a anonimização apaga);
+     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta, só leitura, as linhas OK de
+     * {@code sessao_midia} (V122) com consultoria e aluno explícitos);
+     * {@code NotaDeExercicioUpsert} (V122, nota do aluno num exercício do treino: idempotente pelo id do aparelho e pela chave natural
+     * (aluno, versão, exercício, dia), {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na sessão
+     * concluída; guarda o texto do aluno, dado sensível, que a anonimização apaga);
      * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia, idempotente pelo id do aparelho e pela chave (aluno, dia),
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; apaga as linhas do
      * aluno na anonimização, filtrando consultoria e aluno);
@@ -73,9 +77,12 @@ class ArquiteturaTest {
      * fora do tenant, e todo método recebe e filtra {@code consultoria_id});
      * {@code AnonimizacaoRepositorio} (anonimização do aluno: limpa texto livre de {@code execucao_serie} e títulos de versões,
      * que a JPA trata como imutáveis, e posts, comentários e reações da comunidade, que guardam {@code autor_id}/{@code usuario_id} e não
-     * {@code aluno_id}; todo método filtra {@code consultoria_id} e o aluno, ou o usuário dele);
+     * {@code aluno_id}, e o {@code corpo} do push pendente de nota no treino, que guarda o aluno em {@code referencia}; todo método
+     * filtra {@code consultoria_id} e o aluno, ou o usuário dele);
      * {@code FotoRemocaoRepositorio} (fila durável de remoção das fotos no bucket e limpeza das fotos pendentes vencidas: roda no job, sem tenant,
-     * e só mexe em ids de objeto e em linhas ainda não ligadas a nenhuma atualização ou post do mural ({@code comunidade_mural_foto}); nenhum método devolve dado de pessoa);
+     * e só mexe em ids de objeto e em linhas ainda não ligadas a nenhuma atualização ou post do mural ({@code comunidade_mural_foto}); nenhum método devolve dado de pessoa;
+     * {@code ehIdDeFotoDeAtualizacao} atravessa consultorias de propósito e responde só sim ou não: o id da mídia do treino vem do
+     * aparelho e não pode ser o de uma foto de atualização de ninguém, porque a fila é única por id e apaga as duas chaves);
      * {@code InscricaoBusca} (link público de inscrição: descobre só a consultoria de um link aberto pelo código, antes de abrir a
      * sessão nela);
      * {@code VitrinePublicaRepositorio} (leituras públicas da vitrine, sem login e sem tenant: a página da loja descobre só a
@@ -102,8 +109,10 @@ class ArquiteturaTest {
      * consultorias, sem tenant; toda escrita leva {@code consultoria_id} explícito e confere a posse da reserva, menos duas,
      * globais de propósito: registrar apaga o MESMO token de qualquer outra conta ou consultoria (o token é único no banco: um
      * aparelho que muda de conta ou de consultoria não pode avisar o dono antigo) e a limpeza apaga o token vencido (30 dias sem
-     * renovar) e a fila antiga; o valor do token só sai para o envio e a fila não guarda texto, nome nem compromisso, só o
-     * usuário e o andamento).
+     * renovar) e a fila antiga; o valor do token só sai para o envio; a fila não guarda compromisso nem texto do aluno, só o
+     * usuário, o andamento e, no aviso {@code NOTA_NO_TREINO} (V122), o aluno em {@code referencia} e o {@code corpo} pronto com o
+     * primeiro nome dele e o nome do exercício (nunca o texto da nota), apagado quando o envio sai, é cancelado, esgota as tentativas
+     * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
@@ -111,6 +120,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
+            "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
@@ -219,6 +229,11 @@ class ArquiteturaTest {
                                 "AlunoMobilidadeRegistrosController",
                                 // Sessões que o próprio aluno conclui (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
                                 "AlunoSessoesConcluidasController",
+                                // Notas do próprio aluno nos exercícios (hasRole ALUNO, sempre o da sessão); a leitura do treinador declara PERM_REGISTRO_LER.
+                                "AlunoNotasDeExercicioController",
+                                // Fotos e vídeos do treino concluído do próprio aluno (hasRole ALUNO, sempre o aluno da sessão); mover para o
+                                // FotoAlunoController perderia o @ExigeRetorno da classe. A equipe lê pelo SessaoMidiaTreinadorController (PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER).
+                                "SessaoMidiaAlunoController",
                                 // Água que o próprio aluno marca no dia (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoAguaController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
@@ -361,6 +376,13 @@ class ArquiteturaTest {
     void gravacaoDeSessaoConcluidaNaoEPublica() {
         classes().that().haveSimpleName("SessaoConcluidaUpsert").should().notBePublic()
                 .because("grava sessao_concluida com consultoria e aluno explícitos; só o pacote sessoesconcluidas usa")
+                .check(codigo);
+    }
+
+    @Test
+    void gravacaoDeNotaDeExercicioNaoEPublica() {
+        classes().that().haveSimpleName("NotaDeExercicioUpsert").should().notBePublic()
+                .because("grava nota_de_exercicio com consultoria e aluno explícitos; só o pacote notas usa")
                 .check(codigo);
     }
 

@@ -28,8 +28,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Modo padrão de produção ({@code TREINOS_CARDIO_INTERVALADO_HABILITADO=false}; docs/planos/cardio-e-hiit.md, D16): o app do
- * aluno das lojas recusa o pacote com as chaves novas do cardio, então salvar o rascunho e publicar com elas dão 422 no caminho
+ * Modo com a chave desligada ({@code TREINOS_CARDIO_INTERVALADO_HABILITADO=false}, não é mais o padrão desde 30/11; docs/planos/cardio-e-hiit.md,
+ * D16): o app do aluno antigo recusa o pacote com as chaves novas do cardio, então salvar o rascunho e publicar com elas dão 422 no caminho
  * do bloco, com texto fixo. O contínuo e o intervalado antigo (sem {@code modo}) seguem como antes, e o que já está gravado
  * continua legível. A suíte liga a chave; só esta classe a desliga.
  */

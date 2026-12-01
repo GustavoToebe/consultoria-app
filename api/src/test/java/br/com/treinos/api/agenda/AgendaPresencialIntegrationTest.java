@@ -243,15 +243,34 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
     // ---- fuso e conflito ----
 
     @Test
-    void horarioDeBrasiliaAtravessandoAMeiaNoiteEConflitoDoResponsavel() throws Exception {
+    void compromissoNaoPassaDaMeiaNoiteETerminarAs00EmPontoVale() throws Exception {
+        // Gustavo, 30/11/2026: o compromisso termina no mesmo dia; 23:30 + 1 h é recusado no campo da duração, sem gravar.
+        LocalDate dia = hoje().plusDays(31);
+        JsonNode erro = marcar(admin, dia, "23:30", 60, 422);
+        assertThat(erro.path("codigo").asString()).isEqualTo("COMPROMISSO_INVALIDO");
+        assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("duracaoMinutos");
+        assertThat(erro.path("fieldErrors").get(0).path("message").asString()).isEqualTo("O compromisso precisa terminar no mesmo dia");
+        assertThat(ids(listar(admin, dia, dia.plusDays(1)))).isEmpty();
+        // 16:00 + 8 h termina às 00:00, o fim do dia: vale.
+        JsonNode ateAMeiaNoite = marcar(admin, dia, "16:00", 480, 200);
+        assertThat(ateAMeiaNoite.path("horaFim").asString()).isEqualTo("00:00");
+        // Editar um compromisso para passar da meia-noite também é recusado.
+        Map<String, Object> corpo = pedido(aluno, usuarioId(admin), dia, "17:00", 480);
+        corpo.put("versao", ateAMeiaNoite.path("versao").asLong());
+        JsonNode aoEditar = api.put("/agenda/compromissos/" + ateAMeiaNoite.path("id").asString(), admin, corpo, 422);
+        assertThat(aoEditar.path("fieldErrors").get(0).path("message").asString()).isEqualTo("O compromisso precisa terminar no mesmo dia");
+    }
+
+    @Test
+    void horarioDeBrasiliaPertoDaMeiaNoiteEConflitoDoResponsavel() throws Exception {
         LocalDate dia = hoje().plusDays(30);
-        JsonNode c = marcar(admin, dia, "23:30", 60, 200);
+        JsonNode c = marcar(admin, dia, "23:30", 30, 200);
         // 23:30 em Brasília (UTC-3, sem horário de verão) é 02:30 UTC do dia seguinte; a resposta fala em Brasília.
         assertThat(Instant.parse(c.path("inicio").asString()))
                 .isEqualTo(dia.plusDays(1).atTime(2, 30).toInstant(java.time.ZoneOffset.UTC));
         assertThat(c.path("data").asString()).isEqualTo(dia.toString());
         assertThat(c.path("hora").asString()).isEqualTo("23:30");
-        assertThat(c.path("horaFim").asString()).isEqualTo("00:30");
+        assertThat(c.path("horaFim").asString()).isEqualTo("00:00");
         assertThat(c.path("cancelado").asBoolean()).isFalse();
         assertThat(nomesDosParticipantes(c)).containsExactly("Aluno Fictício da Agenda");
         assertThat(situacaoDe(c, aluno)).isEqualTo("AGENDADO");
@@ -260,22 +279,22 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
         assertThat(c.has("alunoNome")).isFalse();
         assertThat(c.has("situacao")).isFalse();
 
-        // Aparece no dia em que começa e no seguinte (toca a madrugada), e não no anterior.
+        // Aparece só no dia em que começa: termina às 00:00 em ponto, sem tocar o dia seguinte.
         assertThat(ids(listar(admin, dia, dia))).containsExactly(c.path("id").asString());
-        assertThat(ids(listar(admin, dia.plusDays(1), dia.plusDays(1)))).containsExactly(c.path("id").asString());
+        assertThat(ids(listar(admin, dia.plusDays(1), dia.plusDays(1)))).isEmpty();
         assertThat(ids(listar(admin, dia.minusDays(1), dia.minusDays(1)))).isEmpty();
 
-        // Mesmo responsável, 00:15 do dia seguinte: sobrepõe. A resposta não diz nada do outro compromisso.
+        // Mesmo responsável, 23:45 do mesmo dia: sobrepõe. A resposta não diz nada do outro compromisso.
         UUID outroAluno = api.criarAluno(admin, "Outra Pessoa Fictícia");
         JsonNode ocupado = api.post("/agenda/compromissos", admin,
-                pedido(outroAluno, usuarioId(admin), dia.plusDays(1), "00:15", 30), 409);
+                pedido(outroAluno, usuarioId(admin), dia, "23:45", 15), 409);
         assertThat(ocupado.path("codigo").asString()).isEqualTo("HORARIO_OCUPADO");
         assertThat(ocupado.toString()).doesNotContain("Aluno Fictício").doesNotContain("Sala 2").doesNotContain(OBSERVACAO);
-        // Encostar não é sobrepor: começa quando o outro termina.
-        api.post("/agenda/compromissos", admin, pedido(outroAluno, usuarioId(admin), dia.plusDays(1), "00:30", 30), 200);
+        // Encostar não é sobrepor: começa quando o outro termina (00:00 do dia seguinte).
+        api.post("/agenda/compromissos", admin, pedido(outroAluno, usuarioId(admin), dia.plusDays(1), "00:00", 30), 200);
         // Outro responsável no mesmo horário: livre.
         JsonNode membro = outroMembro();
-        api.post("/agenda/compromissos", admin, pedido(outroAluno, usuarioId(membro), dia, "23:45", 30), 200);
+        api.post("/agenda/compromissos", admin, pedido(outroAluno, usuarioId(membro), dia, "23:45", 15), 200);
         // Filtro por responsável.
         JsonNode doMembro = api.get("/agenda/compromissos?de=" + dia + "&ate=" + dia.plusDays(1) + "&responsavel="
                 + usuarioId(membro), admin, 200);

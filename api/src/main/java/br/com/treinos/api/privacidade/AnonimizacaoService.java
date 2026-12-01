@@ -70,6 +70,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano;
     private final br.com.treinos.api.contratos.ContratoService contratos;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
+    private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -86,7 +87,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp,
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
                                br.com.treinos.api.contratos.ContratoService contratos,
-                               br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao) {
+                               br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
+                               br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes) {
+        this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
         this.contratos = contratos;
@@ -184,6 +187,9 @@ public class AnonimizacaoService {
         dietas.flush();
         // Fotos de corpo: saem do ar na hora e o bucket é esvaziado pela fila de remoção (HTTP fora desta transação).
         fotos.removerTodasDoAluno(alunoId);
+        // Fotos e vídeos dos treinos concluídos (V199): as linhas saem e os objetos vão para a mesma fila. Antes de o aluno sair,
+        // porque o cascade do banco levaria as linhas sem enfileirar os objetos.
+        midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira.
         inscricao.apagarDoAluno(alunoId);

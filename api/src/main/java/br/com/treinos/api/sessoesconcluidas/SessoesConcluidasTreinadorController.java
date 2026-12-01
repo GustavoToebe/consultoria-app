@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * Sessões que um aluno concluiu, vistas pelo treinador, e o "Visto" (Engajamento 0.5, {@code REGISTRO_REAGIR}). Aluno de
- * outra consultoria = 404. O comentário do aluno é dado sensível e vem nulo sem {@code ALUNO_SENSIVEL_LER}.
+ * outra consultoria = 404. Sem {@code ALUNO_SENSIVEL_LER} a linha vem {@code restrito} (sem comentário, esforço e mídias).
  */
 @ExigeRetorno
 @RestController
@@ -47,6 +47,17 @@ public class SessoesConcluidasTreinadorController {
     @PutMapping("/{id}/visto")
     public Visto marcarVisto(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId, @PathVariable UUID id) {
         return sessoes.marcarVisto(alunoId, id, eu.usuarioId());
+    }
+
+    /**
+     * "Visto" das notas do aluno neste treino: a tela do treinador chama ao abrir o treino concluído. Só quem lê o texto da nota
+     * ({@code ALUNO_SENSIVEL_LER}) conta como "abriu"; quem está no modo restrito leva 403 e não marca. Idempotente, não auditado.
+     */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @PutMapping("/{id}/notas/visto")
+    public ResponseEntity<Void> marcarNotasVistas(@PathVariable UUID alunoId, @PathVariable UUID id) {
+        sessoes.marcarNotasVistas(alunoId, id);
+        return ResponseEntity.noContent().build();
     }
 
     /** Desfaz o "Visto". */

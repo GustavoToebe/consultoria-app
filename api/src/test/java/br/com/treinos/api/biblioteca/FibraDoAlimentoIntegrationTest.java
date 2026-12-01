@@ -219,7 +219,7 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void todoMetodoQueReconstroiOItemLevaAFibra() {
         Item item = new Item(UUID.randomUUID(), null, "Item fictício", BigDecimal.TEN, "g", BigDecimal.ONE, BigDecimal.ONE,
-                BigDecimal.ONE, BigDecimal.ONE, true, null, null, null, new BigDecimal("4.2"));
+                BigDecimal.ONE, BigDecimal.ONE, true, null, null, null, new BigDecimal("4.2"), null);
         assertThat(item.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo").fibra()).isEqualByComparingTo("4.2");
         ConteudoDieta base = new ConteudoDieta("Objetivo", null, null, List.of(new Refeicao(UUID.randomUUID(), "Almoço",
                 "12:00", null, List.of(new Opcao(UUID.randomUUID(), "A", List.of(item))))), List.of(), null, List.of());
@@ -239,7 +239,7 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
     private static ConteudoDieta conteudo(BigDecimal fibra) {
         Item calculado = new Item(UUID.randomUUID(), null, "Aveia fictícia", new BigDecimal("100"), "g",
                 new BigDecimal("380"), new BigDecimal("13"), new BigDecimal("67"), new BigDecimal("7"), true, null, null,
-                null, fibra);
+                null, fibra, null);
         Item manual = new Item(UUID.randomUUID(), null, "Item manual fictício", new BigDecimal("100"), "g",
                 new BigDecimal("100"), BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, true);
         return new ConteudoDieta(null, null, null, List.of(new Refeicao(UUID.randomUUID(), "Almoço", "12:00", null,

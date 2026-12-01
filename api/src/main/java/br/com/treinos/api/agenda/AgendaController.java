@@ -4,6 +4,7 @@ import br.com.treinos.api.agenda.AgendaDtos.AlunoOcupado;
 import br.com.treinos.api.agenda.AgendaDtos.CancelamentoRequest;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoRequest;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoResponse;
+import br.com.treinos.api.agenda.AgendaDtos.HistoricoDoCompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.SituacaoDoAlunoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -71,6 +72,13 @@ public class AgendaController {
     @GetMapping("/{id}")
     public CompromissoResponse detalhe(@PathVariable UUID id) {
         return agenda.detalhe(id);
+    }
+
+    /** O histórico do compromisso (criado, remarcado, realizado, falta, cancelado, reativado), do mais antigo ao mais novo. */
+    @PreAuthorize("hasAuthority('PERM_AGENDA_LER')")
+    @GetMapping("/{id}/historico")
+    public HistoricoDoCompromissoResponse historico(@PathVariable UUID id) {
+        return agenda.historico(id);
     }
 
     @PreAuthorize("hasAuthority('PERM_AGENDA_ALTERAR')")

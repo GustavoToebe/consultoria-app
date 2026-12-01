@@ -131,6 +131,21 @@ public class RegrasDeAtencaoService {
                 problemas.add(new ApiError.FieldError(campo + ".tipo", "O modelo de uma regra não muda; apague e crie outra."));
                 continue;
             }
+            if (!tipo.temPergunta() && !tipo.temLimite()) {
+                // Modelo sem pergunta e sem número (NOTA_NO_TREINO): vir um dos dois é erro (os demais modelos ignoram o que não usam).
+                boolean trouxe = false;
+                if (p.perguntaId() != null && !p.perguntaId().isBlank()) {
+                    problemas.add(new ApiError.FieldError(campo + ".perguntaId", "Este modelo não tem pergunta."));
+                    trouxe = true;
+                }
+                if (p.limite() != null) {
+                    problemas.add(new ApiError.FieldError(campo + ".limite", "Este modelo não tem número."));
+                    trouxe = true;
+                }
+                if (trouxe) {
+                    continue;
+                }
+            }
             String pergunta = tipo.temPergunta() && p.perguntaId() != null && !p.perguntaId().isBlank() ? p.perguntaId().strip() : null;
             BigDecimal limite = tipo.temLimite() ? p.limite() : null;
             boolean perguntaMudou = existente == null || !java.util.Objects.equals(existente.getPerguntaId(), pergunta);
@@ -228,7 +243,7 @@ public class RegrasDeAtencaoService {
             case POUCOS_TREINOS -> inteiro && dentro(limite, 1, 31) ? null : "Use um número inteiro de 1 a 31.";
             case PESO_MUDOU -> limite.stripTrailingZeros().scale() <= 1 && limite.compareTo(new BigDecimal("0.1")) >= 0
                     && limite.compareTo(BigDecimal.valueOf(50)) <= 0 ? null : "Use de 0,1 a 50 kg, com até uma casa decimal.";
-            case SIM, ITEM_MARCADO -> null;
+            case SIM, ITEM_MARCADO, NOTA_NO_TREINO -> null;
         };
     }
 

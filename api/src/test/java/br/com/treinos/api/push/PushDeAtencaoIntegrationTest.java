@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -60,6 +61,7 @@ class PushDeAtencaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PushDoExpo job;
     @Autowired private PushService push;
+    @Autowired private PushRepositorio fila;
     @Autowired private PlatformTransactionManager transacoes;
 
     private ApiDeTeste api;
@@ -373,6 +375,56 @@ class PushDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         job.rodar();
         assertThat(ultimoEnvio(inativo)).containsEntry("motivo", "USUARIO_INATIVO");
         assertThat(tokens(inativo)).isZero();
+    }
+
+    // ---- aviso novo durante a reserva da linha anterior (o índice só vale para PENDENTE sem reserva) ----
+
+    /** Simula o job no meio do envio: o aviso PENDENTE do membro fica reservado; devolve o dono da reserva. */
+    private UUID reservarAviso(JsonNode quem) {
+        UUID dono = UUID.randomUUID();
+        jdbc.update("update push_envio set reservado_por = ?, reserva_ate = now() + interval '5 minutes' where consultoria_id = ? "
+                + "and usuario_id = ? and tipo = 'ATUALIZACAO_ATENCAO' and situacao = 'PENDENTE' and reservado_por is null",
+                dono, consultoria, idDe(quem));
+        return dono;
+    }
+
+    @Test
+    void segundoAlunoDuranteAReservaDoPrimeiroNaoEEngolido() throws Exception {
+        String token = registrar(admin);
+        Questionario q = new Questionario(questionario, versao);
+        enviar(aluno(admin, q, "Jurema Fictícia"), true);
+        reservarAviso(admin);
+
+        enviar(aluno(admin, q, "Luzia Fictícia"), true);
+        assertThat(pendentes(admin)).isEqualTo(2);
+
+        job.rodar();
+        // A linha reservada fica fora do ciclo; a do segundo aluno sai, com o nome só dele.
+        assertThat(mensagemPara(token).path("body").asString()).isEqualTo("Novo ponto de atenção: Luzia. Abra o app para ver.");
+        assertThat(pendentes(admin)).isEqualTo(1);
+    }
+
+    @Test
+    void falhaDaReservadaComOutroAlunoJaNaFilaNaoViolaOIndiceENenhumAlunoSomeDoTexto() throws Exception {
+        String token = registrar(admin);
+        Questionario q = new Questionario(questionario, versao);
+        enviar(aluno(admin, q, "Jurema Fictícia"), true);
+        UUID dono = reservarAviso(admin);
+        UUID reservada = jdbc.queryForObject("select id from push_envio where usuario_id = ? and tipo = 'ATUALIZACAO_ATENCAO' "
+                + "and reservado_por = ?", UUID.class, idDe(admin), dono);
+        enviar(aluno(admin, q, "Luzia Fictícia"), true);
+
+        // Volta à fila só se não houver outro PENDENTE sem reserva com a mesma chave; havendo, é cancelada, sem violar o índice.
+        assertThatCode(() -> fila.falhou(consultoria, reservada, dono, "HTTP_500", 3, 60)).doesNotThrowAnyException();
+        assertThat(jdbc.queryForMap("select situacao, motivo from push_envio where id = ?", reservada))
+                .containsEntry("situacao", "CANCELADO").containsEntry("motivo", "SUBSTITUIDO");
+        assertThat(pendentes(admin)).isEqualTo(1);
+
+        // O aviso que ficou herdou o início do cancelado: o job vê os dois alunos e o texto genérico não esconde nenhum.
+        job.rodar();
+        assertThat(mensagemPara(token).path("body").asString()).isEqualTo(CORPO_SEM_NOME);
+        assertThat(jdbc.queryForObject("select count(*) from push_envio where usuario_id = ? and tipo = 'ATUALIZACAO_ATENCAO' "
+                + "and situacao = 'ENVIADO'", Integer.class, idDe(admin))).isEqualTo(1);
     }
 
     // ---- preferência ----

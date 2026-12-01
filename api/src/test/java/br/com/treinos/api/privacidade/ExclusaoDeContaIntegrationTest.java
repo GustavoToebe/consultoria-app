@@ -6,6 +6,8 @@ import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 
 /** "Excluir minha conta" pelo próprio aluno (App Store 5.1.1(v), LGPD). Só dados fictícios. */
 @AutoConfigureMockMvc
@@ -35,6 +39,9 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+    // O bucket fora do ar: a exclusão não trava e os objetos ficam na fila de nova tentativa.
+    @MockitoSpyBean
+    private ArmazenamentoDeFotos bucket;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -133,6 +140,35 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
         assertThat(contar("select count(*) from auditoria where acao = 'ALUNO_EXCLUIU_CONTA' and entidade_id = ?", alunoId)).isZero();
         api.get("/eu", loginDoAluno, 200);
         api.post("/auth/login", null, Map.of("email", emailDoAluno, "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    /** Insere uma mídia da sessão concluída do aluno (a tabela é do E3; aqui só as linhas) e devolve o id. */
+    private UUID midia(UUID aluno, String tipo, String situacao) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "
+                + "situacao, objeto_chave) select ?, s.consultoria_id, s.aluno_id, s.id, ?, 1, 1000, 'image/jpeg', ?, ? "
+                + "from sessao_concluida s where s.aluno_id = ?", id, tipo, situacao, "chave-ficticia-" + id, aluno);
+        return id;
+    }
+
+    @Test
+    void excluirApagaAsMidiasDosTreinosEEnfileiraOsObjetosSemTocarNoColega() throws Exception {
+        doThrow(new IllegalStateException("fora do ar")).when(bucket).apagar(anyString());
+        UUID foto = midia(alunoId, "FOTO", "OK");
+        UUID video = midia(alunoId, "VIDEO", "OK");
+        UUID pendente = midia(alunoId, "VIDEO", "PENDENTE");
+        UUID doColega = midia(outroAluno, "FOTO", "OK");
+
+        api.post("/aluno/conta/excluir", loginDoAluno, pedido(ApiDeTeste.SENHA, "EXCLUIR"), 204);
+
+        assertThat(contar("select count(*) from sessao_midia where aluno_id = ?", alunoId)).isZero();
+        for (UUID objeto : List.of(foto, video, pendente)) {
+            assertThat(contar("select count(*) from foto_remocao where objeto = ?", objeto)).as(objeto.toString()).isEqualTo(1);
+        }
+        // A sessão (sem o texto) fica; o colega e as mídias dele não foram tocados.
+        assertThat(contar("select count(*) from sessao_concluida where aluno_id = ?", alunoId)).isEqualTo(1);
+        assertThat(contar("select count(*) from sessao_midia where aluno_id = ? and id = ?", outroAluno, doColega)).isEqualTo(1);
+        assertThat(contar("select count(*) from foto_remocao where objeto = ?", doColega)).isZero();
     }
 
     @Test

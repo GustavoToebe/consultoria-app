@@ -263,7 +263,7 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
             try (ConfigurableApplicationContext api = subirApi(banco, migrador, app,
                     contexto -> contexto.getBeanFactory().registerSingleton("leitorDoLockTimeout", leitorDoLockTimeout(lockTimeoutDoFlyway)))) {
                 assertThat(api.isRunning()).isTrue();
-                // Prova que o leitor rodou (105 migrations) e que todas viram 60 s (60000 ms); lista vazia seria teste sem efeito.
+                // Prova que o leitor rodou (todas as migrations) e que todas viram 60 s (60000 ms); lista vazia seria teste sem efeito.
                 assertThat(lockTimeoutDoFlyway).isNotEmpty().containsOnly("60000");
                 // O limite é só do Flyway: o datasource da API segue com o padrão do Postgres (0 = esperar).
                 try (Connection c = api.getBean(DataSource.class).getConnection()) {
@@ -299,13 +299,18 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
             var primeira = Flyway.configure().dataSource(urlDe(banco), migrador, SENHA_MIGRADOR).locations("classpath:db/migration")
                     .placeholders(papel).load().migrate();
             assertThat(primeira.success).isTrue();
-            // V112 regras de atenção, V113 cardio na biblioteca e V114 exceção por aluno (renumeradas de V190, V199 e V191 no merge da leva 1); V115 origem da receita; V116 texto de "Outro" no plano da inscrição; V117 funcionalidades das consultorias existentes; V118 formato JPG e PNG da importação assistida; V119 paleta de 10 cores das tags de aluno; V120 pedidos de cadastro pendentes de confirmação por e-mail; V121 cor das tags de aluno em hex.
-            assertThat(primeira.migrationsExecuted).isEqualTo(120);
+            // V112 regras de atenção, V113 cardio na biblioteca e V114 exceção por aluno (renumeradas de V190, V199 e V191 no merge da leva 1); V115 origem da receita; V116 texto de "Outro" no plano da inscrição; V117 funcionalidades das consultorias existentes; V118 formato JPG e PNG da importação assistida; V119 paleta de 10 cores das tags de aluno; V120 pedidos de cadastro pendentes de confirmação por e-mail; V121 cor das tags de aluno em hex; V122 execução e fim do treino; V123 agenda: lembretes do evento e histórico do compromisso.
+            assertThat(primeira.migrationsExecuted).isEqualTo(122);
             try (Connection c = como(banco, app, SENHA_APP); Statement st = c.createStatement()) {
                 assertThatThrownBy(() -> st.executeQuery("SELECT * FROM flyway_schema_history")).hasMessageContaining("permission denied");
                 // V120: a tabela global dos pedidos de cadastro chega ao app pelos privilégios padrão (lê e apaga; a limpeza é do app).
                 st.execute("SELECT count(*) FROM cadastro_pendente");
                 st.execute("DELETE FROM cadastro_pendente WHERE false");
+                // V122: as tabelas novas da execução do treino chegam ao app do mesmo jeito.
+                st.execute("SELECT count(*) FROM nota_de_exercicio");
+                st.execute("SELECT count(*) FROM sessao_midia");
+                st.execute("UPDATE push_envio SET corpo = NULL, referencia = referencia WHERE false");
+                st.execute("SELECT count(*) FROM aviso_nota_no_treino");
             }
 
             admin(banco, "GRANT SELECT, INSERT, UPDATE, DELETE ON public.flyway_schema_history TO " + app);

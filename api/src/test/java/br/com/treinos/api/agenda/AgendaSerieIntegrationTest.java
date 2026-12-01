@@ -390,15 +390,21 @@ class AgendaSerieIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void ocorrenciasDaMesmaSerieNaoConflitamComAPosicaoAntigaUmaDaOutra() throws Exception {
-        // Diária das 07:00 por 8 h; passar para 23:30 por 8 h sobrepõe o 07:00 ANTIGO do dia seguinte, que também vai mudar.
+    void serieNaoPassaDaMeiaNoiteNemAoMudarTodas() throws Exception {
+        // Diária das 07:00 por 8 h. Passar para 23:30 por 8 h atravessaria a meia-noite (Gustavo, 30/11/2026): recusado, nada
+        // muda; 16:00 por 8 h termina às 00:00, o fim do dia, e vale para todas, sem conflitar com a posição antiga das outras.
         LocalDate inicio = hoje().plusDays(10);
         JsonNode primeira = criarSerie(List.of(aluno), inicio, "07:00", 480, diaria(3, null), 200);
         List<String> ids = ocorrencias(primeira);
-        Map<String, Object> corpo = pedido(List.of(aluno), eu(), inicio, "23:30", 480);
-        alterar(ids.getFirst(), corpo, detalhe(ids.getFirst()).path("versao").asLong(), "TODAS", 200);
+        long versao = detalhe(ids.getFirst()).path("versao").asLong();
+        JsonNode erro = alterar(ids.getFirst(), pedido(List.of(aluno), eu(), inicio, "23:30", 480), versao, "TODAS", 422);
+        assertThat(erro.path("codigo").asString()).isEqualTo("COMPROMISSO_INVALIDO");
         for (String id : ids) {
-            assertThat(hora(detalhe(id))).isEqualTo("23:30");
+            assertThat(hora(detalhe(id))).isEqualTo("07:00");
+        }
+        alterar(ids.getFirst(), pedido(List.of(aluno), eu(), inicio, "16:00", 480), versao, "TODAS", 200);
+        for (String id : ids) {
+            assertThat(hora(detalhe(id))).isEqualTo("16:00");
         }
     }
 
