@@ -72,3 +72,11 @@ describe('filtro padrão das cobranças', () => {
     expect(mesesDoFiltro('2026-01-15', '2026-01')).toHaveLength(13);
   });
 });
+
+describe('situação renegociada', () => {
+  it('a renegociada vai à API e ao endereço como as outras', () => {
+    const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['RENEGOCIADA' as const] };
+    expect(cobrancasParaApi(f, HOJE).situacoes).toEqual(['RENEGOCIADA']);
+    expect(lerCobrancasDoEndereco({ situacao: 'RENEGOCIADA,PAGA' }).situacoes).toEqual(['RENEGOCIADA', 'PAGA']);
+  });
+});

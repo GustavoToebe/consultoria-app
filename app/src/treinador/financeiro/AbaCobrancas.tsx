@@ -60,6 +60,7 @@ import { FolhaDaCobranca } from './FolhaDaCobranca';
 import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDoLote } from './FolhaDoLote';
 import { FolhaRenegociar } from './FolhaRenegociar';
+import { InadimplentesPorAluno } from './InadimplentesPorAluno';
 import { ListaOuTabela } from './ListaOuTabela';
 import { PainelDaCobranca } from './PainelDaCobranca';
 
@@ -101,8 +102,10 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
  * Tudo no endereço junto do `?aba=cobrancas` (`?meus=true&situacao=A_VENCER,PAGA&vencimento=PROXIMOS_7_DIAS` ou `&de=&ate=`,
  * `&mesVencimento=AAAA-MM&emissaoDe=&emissaoAte=&pagoDe=&pagoAte=&planoId=&forma=`), como os mini-cartões do Início abrem.
  * Atalhos acima da lista (30/11, `dominio/atalhosDeCobrancas.ts`): A receber (A vencer + Vencidas), Inadimplentes (só
- * Vencida, da mais atrasada para a menos, sem o mês de vencimento, com o cartão extra nos Totais), Pagas e Todas; o atalho
- * é lido das situações e grava só elas. Filtro padrão (19/11, `dominio/filtroPadraoDasCobrancas.ts`): sem nenhuma chave das
+ * Vencida, sem o mês de vencimento), Pagas e Todas; o atalho é lido das situações e grava só elas. Inadimplentes sem outro
+ * critério (só o responsável), sem a busca e sem o aluno da ficha mostra a lista por aluno (`InadimplentesPorAluno`, que
+ * busca e age sozinha: `GET /financeiro/inadimplentes/por-aluno`) no lugar da tabela, sem busca nem lote, e o painel fica só
+ * com o responsável; com algum desses, a tabela das vencidas (da mais atrasada para a menos, com o cartão extra nos Totais). Filtro padrão (19/11, `dominio/filtroPadraoDasCobrancas.ts`): sem nenhuma chave das
  * cobranças no endereço, a aba abre em A receber e Mês de vencimento: o mês atual de Brasília. O mês é só do app (a API não o filtra): vai como
  * vencimento do dia 1 ao último do mês, então avulsa e parcela de acordo entram pelo mês em que vencem. Tirar todos os
  * filtros grava `filtro=nenhum`, para recarregar e voltar não trazerem o padrão de novo; quem chega com filtro próprio
@@ -133,8 +136,10 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     emissaoDe?: string; emissaoAte?: string; pagoDe?: string; pagoAte?: string; mesVencimento?: string; filtro?: string;
   }>();
   const hoje = hojeEmBrasilia();
-  // Filtro padrão das cobranças (19/11): sem chave das cobranças no endereço, Ativas e o mês atual.
+  // Filtro padrão das cobranças (19/11, A receber desde 30/11): sem chave das cobranças no endereço, A receber e o mês atual.
   const filtros = filtrosDaAbaDeCobrancas(parametros, hoje);
+  // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.
+  const atalho = atalhoDasSituacoes(filtros.situacoes);
   const [pagina, setPagina] = useState(0);
   const [aberta, setAberta] = useState<CobrancaResponse | null>(null);
   const [buscaDigitada, setBuscaDigitada] = useState('');
@@ -149,6 +154,10 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // A fila do WhatsApp também mora fora da barra do lote: ela continua aberta mesmo se a seleção mudar.
   const [filaDoWhatsApp, setFilaDoWhatsApp] = useState<CobrancaResponse[] | null>(null);
   const busca = useAtrasado(buscaDigitada.trim(), 300);
+  // Inadimplentes vira a lista por aluno (`InadimplentesPorAluno`, que só filtra o responsável) quando nada mais filtra a
+  // lista; com o aluno da ficha, outro critério do painel ou a busca, continua a tabela das vencidas, que os respeita.
+  const inadimplentes = atalho === 'INADIMPLENTES' && !filtros.alunoId && !busca
+    && chipsDasCobrancas(filtros, hoje).every((c) => c.chave === 'responsavel' || c.chave === 'situacao');
   const { fatorTexto, preferencias } = useTema();
   // A largura da própria lista decide a medida das colunas (folgada ou justa).
   const { largura: larguraDaLista, aoMedir: aoMedirLista } = useFaixaDeLargura();
@@ -156,7 +165,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // Painel fixo só na `ultralarga` da área inteira; abaixo, a folha. A mesma `aberta` serve aos dois.
   // "Detalhes abrem: No centro" (24/11) vale também na ultralarga: sem painel fixo, a folha central de 800 px.
   const comPainel = useFaixaDaTela() === 'ultralarga' && preferencias.detalhesAbrem !== 'CENTRO';
-  const lista = useCarregar(`cobrancas|${chaveDasCobrancas(filtros, busca)}|${hoje}|${pagina}`, () =>
+  const lista = useCarregar(inadimplentes ? null : `cobrancas|${chaveDasCobrancas(filtros, busca)}|${hoje}|${pagina}`, () =>
     listarCobrancas({ ...cobrancasParaApi(filtros, hoje), busca: busca || undefined, pagina }));
   // Planos ativos e arquivados (uma cobrança antiga pode ser de um plano já arquivado); falha deixa o filtro sem opções.
   const planos = useCarregar('planos-do-filtro-de-cobrancas', () =>
@@ -199,8 +208,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     if (Platform.OS === 'web') requestAnimationFrame(() => (barra.current as unknown as HTMLElement | null)?.querySelector('input')?.focus());
   };
   const chips = chipsDasCobrancas(filtros, hoje, { plano: nomeDoPlano });
-  // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.
-  const atalho = atalhoDasSituacoes(filtros.situacoes);
   const opcoesDePlano = [{ valor: TODOS, rotulo: 'Todos' }, ...opcoesDePlanoDoFiltro(planos.dados ?? [])];
 
   // A seleção usa a versão mais nova que a página mostra; a que deixou de estar em aberto (paga em outra aba) sai sozinha.
@@ -223,14 +230,16 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       {(recebimentoOnlineHabilitado || kiwifyHabilitada) && pode('ALUNO_LER') ? <CartaoDeConferencias podeAlterar={podeAlterar} /> : null}
       {filtros.alunoId ? <FaixaDoAluno nome={textoDoAluno} aoVerTodos={verTodos} /> : null}
       <View ref={barra}>
-        <BarraDeFiltros busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); limparSelecao(); }, placeholder: 'Nome do aluno' }}
+        {/* A lista por aluno não busca pelo nome: sem o campo, a barra é só o "Filtros". */}
+        <BarraDeFiltros busca={inadimplentes ? undefined : { valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); limparSelecao(); }, placeholder: 'Nome do aluno' }}
           valor={filtros} aoAplicar={aplicar} limpo={limpoDasCobrancas(filtros)} chips={chips}
           aoTirar={(chave) => aplicar(semOFiltroDeCobrancas(filtros, chave as ChaveDoFiltroDeCobrancas))}
           painelLateral={{ titulo: 'Filtros de cobranças' }}
-          resultado={{ itens: { um: 'cobrança', varios: 'cobranças' }, total: lista.dadosDeOutraChave ? undefined : lista.dados?.total, buscar: (r) => listarCobrancas({ ...cobrancasParaApi(r, hoje), busca: busca || undefined, pagina: 0 }).then((p) => p.total) }}
+          resultado={{ itens: { um: 'cobrança', varios: 'cobranças' }, total: inadimplentes || lista.dadosDeOutraChave ? undefined : lista.dados?.total, buscar: (r) => listarCobrancas({ ...cobrancasParaApi(r, hoje), busca: busca || undefined, pagina: 0 }).then((p) => p.total) }}
           depois={podeAlterar ? <AcaoDaBusca rotulo="Nova cobrança avulsa" Icone={Plus} aoTocar={() => setNovaAvulsa(true)} /> : undefined}
           seletores={(atuais, mudar) => (
-            <SeletoresDeCobrancas filtros={atuais} aoMudar={mudar} opcoesDePlano={opcoesDePlano} aluno={atuais.alunoId ? textoDoAluno : null} hoje={hoje} />
+            <SeletoresDeCobrancas filtros={atuais} aoMudar={mudar} opcoesDePlano={opcoesDePlano} aluno={atuais.alunoId ? textoDoAluno : null} hoje={hoje}
+              soResponsavel={inadimplentes} />
           )} />
       </View>
       {/* Atalhos acima da lista (30/11): escolha única que troca só as situações; no celular a faixa rola na horizontal. */}
@@ -238,6 +247,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
         <ChipsDeUmaOpcao<AtalhoDeCobrancas | typeof SEM_ATALHO> rotulo="Atalhos de cobranças" rotuloVisivel={false} opcoes={ATALHOS_DE_COBRANCAS}
           valor={atalho ?? SEM_ATALHO} aoMudar={(a) => { if (a !== SEM_ATALHO) aplicar(comOAtalho(filtros, a)); }} />
       </FaixaDeChips>
+      {inadimplentes ? <InadimplentesPorAluno meus={filtros.meus} /> : (<>
       <View style={painelAberto ? estilos.comPainel : estilos.coluna}>
       <View style={painelAberto ? estilos.ladoDaTabela : estilos.coluna}>
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
@@ -335,6 +345,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       </View>
       {painelAberto ? <PainelDaCobranca cobranca={abertaAgora} podeAlterar={podeAlterar} mostrarFicha aoFechar={() => setAberta(null)} aoMudar={aoMudarAAberta} /> : null}
       </View>
+      </>)}
       <FolhaDaCobranca cobranca={comPainel ? null : abertaAgora} podeAlterar={podeAlterar} mostrarFicha aoFechar={() => setAberta(null)} aoMudar={aoMudarAAberta} />
       {resultadoDoLote ? <FolhaDoResultadoDaAcao {...resultadoDoLote} aoFechar={() => setResultadoDoLote(null)} /> : null}
       {novaAvulsa ? <FolhaDaCobrancaAvulsa aoFechar={() => setNovaAvulsa(false)} aoGerar={recarregar} /> : null}
@@ -428,11 +439,13 @@ const FORMAS: { valor: FormaDoFiltro | typeof TODOS; rotulo: string }[] = [{ val
  * endereço é "qualquer data"). Os filtros se combinam (todos valem juntos), menos Mês de vencimento e Vencimento: o mês
  * é o vencimento dentro do mês (só no app, 19/11), então escolher um tira o outro.
  */
-function SeletoresDeCobrancas({ filtros, aoMudar, opcoesDePlano, aluno: nomeDoAluno, hoje }: {
+function SeletoresDeCobrancas({ filtros, aoMudar, opcoesDePlano, aluno: nomeDoAluno, hoje, soResponsavel }: {
   filtros: FiltrosDeCobrancas; aoMudar: (f: FiltrosDeCobrancas) => void; opcoesDePlano: { valor: string; rotulo: string }[];
   hoje: string;
   /** O aluno de quem chegou pela ficha: só leitura aqui (o painel não o muda nem o "Limpar filtros" o tira). */
   aluno: string | null;
+  /** A lista por aluno do atalho "Inadimplentes" está à vista: ela só respeita o responsável, então o resto não aparece. */
+  soResponsavel: boolean;
 }) {
   const doFiltro: ModoDoVencimento = filtros.proximos7Dias ? 'PROXIMOS_7_DIAS' : filtros.periodo.de || filtros.periodo.ate ? 'PERIODO' : 'QUALQUER';
   const [escolhido, setEscolhido] = useState<ModoDoVencimento>(doFiltro);
@@ -460,9 +473,12 @@ function SeletoresDeCobrancas({ filtros, aoMudar, opcoesDePlano, aluno: nomeDoAl
           </View>
         ) : null}
         <UmaOpcao rotulo="Responsável" opcoes={OPCOES_RESPONSABILIDADE} valor={filtros.meus ? 'meus' : 'todos'} aoMudar={(v) => aoMudar({ ...filtros, meus: v === 'meus' })} />
-        <UmaOpcao rotulo="Plano" valor={filtros.planoId ?? TODOS} opcoes={opcoesDePlano}
-          aoMudar={(v) => aoMudar({ ...filtros, planoId: v === TODOS ? null : v })} />
+        {soResponsavel ? null : (
+          <UmaOpcao rotulo="Plano" valor={filtros.planoId ?? TODOS} opcoes={opcoesDePlano}
+            aoMudar={(v) => aoMudar({ ...filtros, planoId: v === TODOS ? null : v })} />
+        )}
       </GrupoDoPainel>
+      {soResponsavel ? null : (<>
       <GrupoDoPainel titulo="Situação">
         <View style={estilos.alunoNoPainel}>
           <ChipsMultiplos<SituacaoDoFiltro> rotulo="Situação" opcoes={SITUACOES_COM_TOM} marcados={filtros.situacoes}
@@ -487,6 +503,7 @@ function SeletoresDeCobrancas({ filtros, aoMudar, opcoesDePlano, aluno: nomeDoAl
         <CamposDePeriodo nomeUnico rotulo="Emissão" valor={filtros.emissao} aoMudar={(emissao) => aoMudar({ ...filtros, emissao })} />
         <CamposDePeriodo nomeUnico rotulo="Pagamento" valor={filtros.pagamento} aoMudar={(pagamento) => aoMudar({ ...filtros, pagamento })} />
       </GrupoDoPainel>
+      </>)}
     </>
   );
 }

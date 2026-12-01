@@ -26,6 +26,7 @@ describe('categorias da auditoria', () => {
       ['ALUNO_ACESSO_PAUSADO', 'FINANCEIRO'], ['ALUNO_QUESTIONARIO_ALTERADO', 'ALUNOS'], ['PASTA_QUESTIONARIO_ALTERADO', 'PLANOS'],
       ['MFA_ATIVADO', 'ACESSO'], ['TAG_ALUNO_CRIADA', 'CONFIGURACOES'], ['ALUNO_TAGS_ALTERADAS', 'ALUNOS'], ['PERFIL_CRIADO', 'EQUIPE'], ['GRUPOS_MUSCULARES_UNIDOS', 'PLANOS'],
       ['TEXTO_DA_FASE_DO_CICLO_ALTERADO', 'CONFIGURACOES'],
+      ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'FINANCEIRO'], ['ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'FINANCEIRO'],
     ];
     for (const [codigo, categoria] of casos) expect([codigo, categoriaDaAcao(codigo)]).toEqual([codigo, categoria]);
     expect(categoriaDaAcao('CODIGO_NOVO_DA_API')).toBeNull();
@@ -34,8 +35,9 @@ describe('categorias da auditoria', () => {
   // A `acao` de `GET /auditoria` aceita até 100 valores; "Sem logins" vai por `acaoExceto` (até 50) e não entra aqui.
   it('as categorias cabem no teto da acao (100)', () => {
     const tamanhos = Object.fromEntries((['ALUNOS', 'PLANOS', 'FINANCEIRO', 'EQUIPE'] as const).map((a) => [a, acoesDoAtalho(a, ACOES_AUDITORIA)!.length]));
-    // Alunos: 65 desde o convite de acesso em lote (`ALUNOS_CONVITES_GERADOS`, 28/11).
-    expect(tamanhos).toEqual({ ALUNOS: 65, PLANOS: 25, FINANCEIRO: 55, EQUIPE: 11 });
+    // Alunos: 65 desde o convite de acesso em lote (`ALUNOS_CONVITES_GERADOS`, 28/11). Financeiro: 59 com a inadimplência
+    // (pausa automática, exceção por aluno, vencimento e desconto, 30/11).
+    expect(tamanhos).toEqual({ ALUNOS: 65, PLANOS: 25, FINANCEIRO: 59, EQUIPE: 11 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(100);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });

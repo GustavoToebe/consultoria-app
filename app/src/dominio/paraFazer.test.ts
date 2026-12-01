@@ -2,7 +2,7 @@ import type { Atualizacao } from '../api/tipos';
 import type { CobrancaDoAluno } from '../api/financeiroTipos';
 import type { AvisoDeCompromisso } from '../api/agendaTipos';
 import type { ContratoDoAlunoResumo } from '../api/contratos';
-import { AVISOS_VISIVEIS, avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoAviso, itemDoContrato, itemDoPagamento, itemDosNovos, temAvisoDeCompromisso, textoDoAviso } from './paraFazer';
+import { AVISOS_VISIVEIS, avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoAviso, itemDoAvisoDePausa, itemDoContrato, itemDoPagamento, itemDosNovos, temAvisoDeCompromisso, textoDoAviso } from './paraFazer';
 
 const base = { id: 'a', pastaId: 'p', alunoId: 'x', nomeAluno: null, dataAtualizacao: '2026-10-20', fase: 'AVISO', diasParaData: 3, diasDeAtraso: 0,
   atrasoAte: null, atrasoMotivo: null, questionarioVersaoNumero: 1, questionarioVersaoId: 'v', questionarioNome: null, modelo: null, respostas: null,
@@ -219,5 +219,25 @@ describe('contrato para assinar nas pendências', () => {
 
   it('o id vai codificado no endereço', () => {
     expect(itemDoContrato([contrato({ id: 'a/b?c' })])?.href).toBe('/aluno/contrato/a%2Fb%3Fc');
+  });
+});
+
+describe('aviso prévio da pausa nas pendências', () => {
+  it('sem aviso, nada', () => {
+    expect(itemDoAvisoDePausa(null)).toBeNull();
+    expect(itemDoAvisoDePausa(undefined)).toBeNull();
+  });
+
+  it('o texto do aviso no detalhe e o selo âmbar com a data (ou "Pausa hoje")', () => {
+    expect(itemDoAvisoDePausa({ pausaEm: '2026-10-23', diasRestantes: 3, valorCentavos: 25_000 })).toEqual({
+      titulo: 'Pausa do acesso',
+      detalhe: 'Seu acesso será pausado em 3 dias se a mensalidade de R$ 250,00 não for paga',
+      selo: { texto: 'Pausa em 23/10', tipo: 'atencao' },
+      responder: false,
+    });
+    expect(itemDoAvisoDePausa({ pausaEm: '2026-10-21', diasRestantes: 1, valorCentavos: 25_000 })?.detalhe).toMatch(/em 1 dia se/);
+    const hoje = itemDoAvisoDePausa({ pausaEm: '2026-10-20', diasRestantes: 0, valorCentavos: 25_000 });
+    expect(hoje?.detalhe).toMatch(/pausado hoje se/);
+    expect(hoje?.selo).toEqual({ texto: 'Pausa hoje', tipo: 'atencao' });
   });
 });

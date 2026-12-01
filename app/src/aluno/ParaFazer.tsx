@@ -1,11 +1,11 @@
-import { CalendarDays, ClipboardList, FileSignature, FileText, Wallet } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, FileSignature, FileText, CirclePause, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { mostrarCartaoAnamnese } from '../dominio/anamnese';
 import { mostrarCartaoAtualizacao } from '../dominio/atualizacao';
 import { contagem } from '../dominio/contagens';
 import { hojeEmBrasilia } from '../dominio/financeiro';
-import { avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoContrato, itemDoPagamento } from '../dominio/paraFazer';
+import { avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoAvisoDePausa, itemDoContrato, itemDoPagamento } from '../dominio/paraFazer';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Grade } from '../ui/Grade';
@@ -24,7 +24,7 @@ import { useFinanceiroDoAluno, useRecarregarFinanceiroAoFocar } from './financei
 import { SecaoDoInicio } from './SecaoDoInicio';
 
 /**
- * "Suas pendências" no início do aluno, abaixo do Hoje: o contrato para assinar (primeiro: é a única que pode travar), anamnese inicial, atualização do período e pagamento em aberto
+ * "Suas pendências" no início do aluno, abaixo do Hoje: o contrato para assinar (primeiro: é a única que pode travar), anamnese inicial, atualização do período, o aviso prévio da pausa automática e pagamento em aberto
  * (só com o módulo de pagamentos ligado; o item leva à Conta, onde fica o "Pagar", se a plataforma o tem), cada uma um item
  * inteiro tocável (`ItemDeLista`: ícone, uma linha de contexto, selo curto e seta). Só a atualização atrasada é vermelha;
  * o resto é neutro, para a lista não gritar. Os avisos de compromisso (D12) vêm por último: informam, não pedem nada;
@@ -45,12 +45,13 @@ export function ParaFazer({ estreito = false }: {
   const financeiro = useFinanceiroDoAluno();
   useRecarregarFinanceiroAoFocar();
   const pagamento = financeiro.habilitado ? itemDoPagamento(financeiro.dados?.abertas, hojeEmBrasilia(), financeiro.modoDePagamento) : null;
+  const pausa = financeiro.habilitado ? itemDoAvisoDePausa(financeiro.dados?.avisoDePausa) : null;
   const contrato = itemDoContrato(useContratosDoAluno().contratos);
   useRecarregarContratosAoFocar();
   const { avisos, marcarVisto } = useCompromissosDoAluno();
   const { rolarAte } = useRolagem();
   const { itens: avisosVisiveis, ocultos, total: totalDeAvisos } = avisosDoInicio(avisos, hojeEmBrasilia());
-  if (!contrato && !comAnamnese && !comAtualizacao && !pagamento && totalDeAvisos === 0) return null;
+  if (!contrato && !comAnamnese && !comAtualizacao && !pausa && !pagamento && totalDeAvisos === 0) return null;
   const item = comAtualizacao ? itemDaAtualizacao(atualizacao) : null;
   // Estreito: o selo vai como filho do item (embaixo do detalhe); senão, à direita, como sempre.
   // O nome acessível do item continua com o selo ("…, Atrasada"), como no desenho de sempre.
@@ -61,7 +62,7 @@ export function ParaFazer({ estreito = false }: {
         children: selo ? <View style={estilos.seloEmbaixo}><Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /></View> : null,
       }
     : { selo: selo ?? undefined });
-  const total = (contrato ? 1 : 0) + (comAnamnese ? 1 : 0) + (item ? 1 : 0) + (pagamento ? 1 : 0) + totalDeAvisos;
+  const total = (contrato ? 1 : 0) + (comAnamnese ? 1 : 0) + (item ? 1 : 0) + (pausa ? 1 : 0) + (pagamento ? 1 : 0) + totalDeAvisos;
   return (
     <SecaoDoInicio titulo="Suas pendências" direita={<Contador total={total} />}>
       <Grade>
@@ -76,6 +77,7 @@ export function ParaFazer({ estreito = false }: {
           />
         ) : null}
         {item ? <ItemDeLista titulo={item.titulo} detalhe={item.detalhe} Icone={FileText} {...comSelo(item)} href="/aluno/atualizacao" /> : null}
+        {pausa ? <ItemDeLista titulo={pausa.titulo} detalhe={pausa.detalhe} Icone={CirclePause} {...comSelo(pausa)} href="/aluno/conta" /> : null}
         {pagamento ? <ItemDeLista titulo={pagamento.titulo} detalhe={pagamento.detalhe} Icone={Wallet} {...comSelo(pagamento)} href="/aluno/conta" /> : null}
         {avisosVisiveis.map((aviso) => (
           <ItemDeLista

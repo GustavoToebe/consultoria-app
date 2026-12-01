@@ -351,7 +351,7 @@ export interface FontesDoPainel {
    * consulta própria da tela, fora das vagas): só a situação importa aqui.
    */
   agenda?: Fonte<unknown>;
-  /** `GET /financeiro/inadimplentes?meus=` (página 0: só `total` e `valorTotalCentavos` importam). */
+  /** `GET /financeiro/inadimplentes/por-aluno?meus=` (página 0: só `cobrancas` e `valorTotalCentavos` importam). */
   inadimplentes?: Fonte<PaginaInadimplentes>;
   /** `GET /financeiro/painel` do período {@link periodoDoFinanceiroNoPainel} e do escopo do bloco. */
   financeiro?: Fonte<PainelFinanceiro>;
@@ -422,7 +422,7 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
     }
     case 'financeiro': {
       const lista: ConsultaDoPainel[] = [{ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) }];
-      // `/financeiro/inadimplentes` pede também `ALUNO_LER`; sem ela o cartão Vencidas nem existe.
+      // `/financeiro/inadimplentes/por-aluno` pede também `ALUNO_LER`; sem ela o cartão Vencidas nem existe.
       if (ctx.pode('ALUNO_LER')) lista.push({ fonte: 'inadimplentes', meus });
       return lista;
     }
@@ -836,7 +836,8 @@ function blocoFinanceiro(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
     const sit = situacaoDe(o.fontes.inadimplentes);
     const i = dadosDe(o.fontes.inadimplentes);
     const destino = href('aba=cobrancas', 'situacao=VENCIDA');
-    const n = i && ehNumero(i.total) ? i.total : null;
+    // `cobrancas` (cobranças vencidas), não `total` (que conta alunos): o mesmo número do "Vencidas" do painel do Financeiro.
+    const n = i && ehNumero(i.cobrancas) ? i.cobrancas : null;
     cartoes.push(cartao({
       chave: 'financeiro.vencidas', rotulo: 'Vencidas', nome: 'Cobranças vencidas', situacao: n === null && sit === 'pronta' ? 'falhou' : sit, valor: i?.valorTotalCentavos,
       destaque: 'vermelho', destino, moeda: true, detalhe: n ? quantidade(n) : null, detalheFalado: n ? quantidade(n) : null,

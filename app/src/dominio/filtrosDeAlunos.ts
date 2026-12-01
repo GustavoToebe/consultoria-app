@@ -14,6 +14,8 @@ export type AcessoDoFiltro = 'COM' | 'SEM' | 'AGUARDANDO';
 export type FaseDoFiltro = FaseAtualizacao | 'SEM_PASTA';
 export type PlanoDoFiltro = 'COM' | 'SEM';
 export type RegistroDoFiltro = 'NUNCA' | 'HA_MAIS_DE_7' | 'HA_MAIS_DE_14' | 'HA_MAIS_DE_30';
+/** Ordem da lista: por nome (padrão da API) ou mais dias de atraso primeiro, depois nome (`ordem=ATRASO`). */
+export type OrdemDosAlunos = 'NOME' | 'ATRASO';
 
 /** "Meus alunos" no seletor de responsável (o usuário da sessão). */
 export const MEUS = 'meus';
@@ -31,9 +33,12 @@ export interface FiltrosDeAlunos {
   registro: RegistroDoFiltro | null;
   /** Ids de tags (`docs/planos/tags-de-aluno.md`); OU entre elas, E com os outros filtros. Vazio = qualquer. */
   tags: string[];
+  /** Só quem tem cobrança vencida (`emAtraso=true`, `FINANCEIRO_LER`). */
+  emAtraso: boolean;
+  ordem: OrdemDosAlunos;
 }
 
-export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'acesso' | 'tag' | 'atualizacao' | 'plano' | 'pasta' | 'registro';
+export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'acesso' | 'tag' | 'atualizacao' | 'plano' | 'pasta' | 'emAtraso' | 'registro' | 'ordem';
 
 export const SITUACOES: readonly { valor: SituacaoFiltro; rotulo: string }[] = [
   { valor: 'ATIVO', rotulo: 'Ativos' },
@@ -66,10 +71,14 @@ export const REGISTROS: readonly { valor: RegistroDoFiltro; rotulo: string }[] =
   { valor: 'HA_MAIS_DE_14', rotulo: 'Há mais de 14 dias' },
   { valor: 'HA_MAIS_DE_30', rotulo: 'Há mais de 30 dias' },
 ];
+export const ORDENS: readonly { valor: OrdemDosAlunos; rotulo: string }[] = [
+  { valor: 'NOME', rotulo: 'Nome' },
+  { valor: 'ATRASO', rotulo: 'Mais dias de atraso' },
+];
 
 /** Nada filtrado: ativos de todos os responsáveis. É o que o "Limpar filtros" deixa. */
 export const SEM_FILTROS: FiltrosDeAlunos = {
-  situacao: 'ATIVO', responsaveis: [], acesso: [], atualizacao: [], plano: null, pastaARenovar: false, registro: null, tags: [],
+  situacao: 'ATIVO', responsaveis: [], acesso: [], atualizacao: [], plano: null, pastaARenovar: false, registro: null, tags: [], emAtraso: false, ordem: 'NOME',
 };
 
 /** O que cada permissão libera; sem ela o filtro some (a API daria 403). Situação, responsável, acesso e tag (`ALUNO_LER`, que a lista já exige) valem para todos. */
@@ -80,13 +89,16 @@ export interface PermissoesDosFiltros {
   treino: boolean;
   /** `REGISTRO_LER`: último registro. */
   registro: boolean;
+  /** `FINANCEIRO_LER` com o financeiro ligado: "Em atraso" e a ordem por atraso (sem a permissão a API dá 403). */
+  financeiro: boolean;
 }
 
-export function permissoesDosFiltros(pode: (codigo: string) => boolean): PermissoesDosFiltros {
+export function permissoesDosFiltros(pode: (codigo: string) => boolean, financeiroLigado = false): PermissoesDosFiltros {
   return {
     atualizacao: pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER'),
     treino: pode('TREINO_LER'),
     registro: pode('REGISTRO_LER'),
+    financeiro: financeiroLigado && pode('FINANCEIRO_LER'),
   };
 }
 
@@ -96,7 +108,9 @@ export function filtrosVisiveis(p: PermissoesDosFiltros): ChaveDoFiltro[] {
     'situacao', 'responsavel', 'acesso', 'tag',
     ...(p.atualizacao ? ['atualizacao' as const] : []),
     ...(p.treino ? ['plano' as const, 'pasta' as const] : []),
+    ...(p.financeiro ? ['emAtraso' as const] : []),
     ...(p.registro ? ['registro' as const] : []),
+    ...(p.financeiro ? ['ordem' as const] : []),
   ];
 }
 
@@ -108,6 +122,8 @@ export function semOQueNaoPode(f: FiltrosDeAlunos, p: PermissoesDosFiltros): Fil
     plano: p.treino ? f.plano : null,
     pastaARenovar: p.treino ? f.pastaARenovar : false,
     registro: p.registro ? f.registro : null,
+    emAtraso: p.financeiro && f.emAtraso,
+    ordem: p.financeiro ? f.ordem : 'NOME',
   };
 }
 
@@ -130,7 +146,7 @@ function um<T extends string>(valor: Parametro, opcoes: readonly { valor: T }[])
 const ehId = (v: string) => /^[0-9a-z-]{8,64}$/i.test(v);
 
 /** Todas as chaves que os filtros usam no endereço (para tirar as que saíram). */
-export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'registro'] as const;
+export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'registro', 'emAtraso', 'ordem'] as const;
 
 export interface ParametrosDoEndereco {
   situacao?: Parametro;
@@ -142,6 +158,8 @@ export interface ParametrosDoEndereco {
   plano?: Parametro;
   pasta?: Parametro;
   registro?: Parametro;
+  emAtraso?: Parametro;
+  ordem?: Parametro;
 }
 
 /**
@@ -163,6 +181,8 @@ export function lerDoEndereco(q: ParametrosDoEndereco, comecaEmMeus: boolean): F
     plano: um(q.plano, PLANOS),
     pastaARenovar: lista(q.pasta).some((v) => v.toUpperCase() === 'A_RENOVAR'),
     registro: um(q.registro, REGISTROS),
+    emAtraso: lista(q.emAtraso)[0]?.toLowerCase() === 'true',
+    ordem: um(q.ordem, ORDENS) ?? 'NOME',
   };
 }
 
@@ -188,6 +208,8 @@ export function paraEndereco(f: FiltrosDeAlunos, comecaEmMeus: boolean): Record<
   if (f.plano) q.plano = f.plano;
   if (f.pastaARenovar) q.pasta = 'A_RENOVAR';
   if (f.registro) q.registro = f.registro;
+  if (f.emAtraso) q.emAtraso = 'true';
+  if (f.ordem !== 'NOME') q.ordem = f.ordem;
   return q;
 }
 
@@ -216,12 +238,15 @@ export function pedidoDaApi(f: FiltrosDeAlunos, usuarioId: string | null | undef
   if (f.plano) q.push(['plano', f.plano]);
   if (f.pastaARenovar) q.push(['pasta', 'A_RENOVAR']);
   if (f.registro) q.push(['registro', f.registro]);
+  // Só o que difere do padrão: `ordem=NOME` nunca vai (é o padrão da API).
+  if (f.emAtraso) q.push(['emAtraso', 'true']);
+  if (f.ordem !== 'NOME') q.push(['ordem', f.ordem]);
   return q;
 }
 
 /** Chave estável dos filtros (para recarregar a lista quando mudam). */
 export function chaveDosFiltros(f: FiltrosDeAlunos): string {
-  return JSON.stringify([f.situacao, [...f.responsaveis].sort(), [...f.acesso].sort(), [...f.tags].sort(), [...f.atualizacao].sort(), f.plano, f.pastaARenovar, f.registro]);
+  return JSON.stringify([f.situacao, [...f.responsaveis].sort(), [...f.acesso].sort(), [...f.tags].sort(), [...f.atualizacao].sort(), f.plano, f.pastaARenovar, f.registro, f.emAtraso, f.ordem]);
 }
 
 export interface ChipDeFiltro {
@@ -257,7 +282,10 @@ export function chipsDosFiltros(
   if (f.atualizacao.length) chips.push({ chave: 'atualizacao', texto: `Atualização: ${rotulos(f.atualizacao, FASES)}` });
   if (f.plano) chips.push({ chave: 'plano', texto: `Plano: ${rotulos([f.plano], PLANOS)}` });
   if (f.pastaARenovar) chips.push({ chave: 'pasta', texto: 'Pasta a renovar' });
+  if (f.emAtraso) chips.push({ chave: 'emAtraso', texto: 'Cobrança: Em atraso' });
   if (f.registro) chips.push({ chave: 'registro', texto: `Último registro: ${rotulos([f.registro], REGISTROS)}` });
+  // A ordem também vira chip: diz por que a lista não está por nome e o ✕ volta ao padrão.
+  if (f.ordem !== 'NOME') chips.push({ chave: 'ordem', texto: `Ordem: ${rotulos([f.ordem], ORDENS)}` });
   return chips;
 }
 
@@ -277,6 +305,8 @@ export function semOFiltro(f: FiltrosDeAlunos, chave: ChaveDoFiltro): FiltrosDeA
     case 'plano': return { ...f, plano: null };
     case 'pasta': return { ...f, pastaARenovar: false };
     case 'registro': return { ...f, registro: null };
+    case 'emAtraso': return { ...f, emAtraso: false };
+    case 'ordem': return { ...f, ordem: 'NOME' };
   }
 }
 

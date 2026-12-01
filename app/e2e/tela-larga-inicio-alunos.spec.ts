@@ -38,7 +38,7 @@ const PAINEL: PainelTreinador = {
   alunosSemRegistroTotal: 4, alunosSemAcesso: 3, alunosInativos: 3, sessoesConcluidas7Dias: 18,
 };
 const RECORDES: RecordesDaSemana = { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] };
-const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 4, valorTotalCentavos: 124_000, pagina: 0 };
+const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 4, cobrancas: 4, valorTotalCentavos: 124_000, pagina: 0 };
 const NUMEROS: NumerosDaConsultoria = {
   meses: ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((mes, i) => ({
     mes, parcial: i === 5, alunosAtivos: 30 + i, atualizacoesNoPrazo: 20 + i, atualizacoesAtrasadas: i,
@@ -68,7 +68,7 @@ async function abrir(page: Page, largura: number, altura: number, alunos: AlunoR
     'GET /agenda/agendas': { corpo: [] },
     'GET /agenda/compromissos': { corpo: [] },
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
-    'GET /financeiro/inadimplentes': { corpo: INADIMPLENTES },
+    'GET /financeiro/inadimplentes/por-aluno': { corpo: INADIMPLENTES },
     'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },
     'GET /alunos': { corpo: { itens: alunos, total: alunos.length } },
     'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },

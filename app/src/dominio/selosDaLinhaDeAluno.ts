@@ -3,20 +3,21 @@ import { seloDoMotivo, type MotivoDoAcesso } from './acessoAoApp';
 import { resumoDasTagsNaLinha } from './tagsDeAluno';
 
 /**
- * Selos de exceção da linha da lista de alunos, na ordem em que aparecem (primeiro a situação, depois as tags). O texto diz
- * **o que** está vencido: a única fonte do atraso é `GET /financeiro/alunos-em-atraso` (cobrança aberta vencida), então é
- * "Cobrança vencida"; "Vencida" sozinho podia ser a pasta ou o plano. Pasta e plano não têm selo na lista (a atualização
- * atrasada já tem o seu, na coluna "Atualização").
+ * Selos de exceção da linha da lista de alunos, na ordem em que aparecem (primeiro a situação, depois as tags). O atraso
+ * vem de `diasDeAtraso` do `GET /alunos` (maior atraso entre as cobranças vencidas; nulo sem atraso ou sem `FINANCEIRO_LER`)
+ * e diz quantos dias ("Atraso de 12 dias"). Pasta e plano não têm selo na lista (a atualização atrasada já tem o seu, na
+ * coluna "Atualização").
  */
 export interface SeloDeExcecao { texto: string; tipo: 'perigo' | 'atencao' | 'neutro'; ponto?: true }
 
-export const TEXTO_DA_COBRANCA_VENCIDA = 'Cobrança vencida';
+/** "Atraso de 1 dia", "Atraso de 12 dias". */
+export const textoDoAtraso = (dias: number) => `Atraso de ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
 
 /** O selo do acesso (pausado ou desativado, 26/11) tem as palavras do cartão e do cabeçalho (`seloDoMotivo`) e toma o lugar do "Sem acesso". */
-export function selosDeExcecaoDoAluno(a: { ativo: boolean; temAcesso: boolean; emAtraso: boolean; acessoDesativadoMotivo?: MotivoDoAcesso | null }): SeloDeExcecao[] {
+export function selosDeExcecaoDoAluno(a: { ativo: boolean; temAcesso: boolean; diasDeAtraso?: number | null; acessoDesativadoMotivo?: MotivoDoAcesso | null }): SeloDeExcecao[] {
   const doAcesso = a.ativo ? seloDoMotivo(a.acessoDesativadoMotivo) : null;
   return [
-    ...(a.emAtraso ? [{ texto: TEXTO_DA_COBRANCA_VENCIDA, tipo: 'perigo' as const }] : []),
+    ...(a.diasDeAtraso && a.diasDeAtraso > 0 ? [{ texto: textoDoAtraso(a.diasDeAtraso), tipo: 'perigo' as const }] : []),
     ...(doAcesso ? [doAcesso] : []),
     ...(!a.ativo ? [{ texto: 'Inativo', tipo: 'neutro' as const }] : []),
     ...(a.ativo && !a.temAcesso && !doAcesso ? [{ texto: 'Sem acesso', tipo: 'neutro' as const }] : []),

@@ -30,6 +30,7 @@ export interface PerfilDaSessao {
   importacaoPorImagemHabilitada?: boolean;
   /** Só do aluno (dígitos, sem 55); ausente = a consultoria não tem número. */
   whatsappDaConsultoria?: string;
+  emailDaConsultoria?: string | null;
   /** Só do aluno: links das redes preenchidas da consultoria (públicos); ausente = nenhuma. */
   redesSociaisDaConsultoria?: EuResponse['redesSociaisDaConsultoria'];
   /** Só do aluno: pausado por atraso (`eu.aluno.acessoDesativadoMotivo === 'ATRASO'` ou o 403 `ACESSO_PAUSADO_POR_ATRASO`); salvo no aparelho para bloquear também offline. */
@@ -68,6 +69,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     cardioIntervaladoHabilitado: eu.cardioIntervaladoHabilitado,
     importacaoPorImagemHabilitada: eu.importacaoPorImagemHabilitada,
     whatsappDaConsultoria: eu.whatsappDaConsultoria,
+    emailDaConsultoria: eu.emailDaConsultoria,
     redesSociaisDaConsultoria: eu.redesSociaisDaConsultoria,
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,

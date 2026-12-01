@@ -4,7 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import type { Lembretes } from '../../api/financeiroTipos';
 import { buscarLembretes, salvarLembretes } from '../../api/rotas';
 import { arranjoDosLembretes, LARGURA_DA_CONFIGURACAO } from '../../dominio/colunasDosLembretes';
-import { DIAS_ANTES_MAXIMO, DIAS_DEPOIS_MAXIMO, statusDosLembretes, textoDaLinhaDoTempo } from '../../dominio/lembretesDeCobranca';
+import {
+  atrasoParaTela, corpoDoAtraso, DIAS_ANTES_MAXIMO, DIAS_DEPOIS_MAXIMO, FAIXA_DA_PAUSA_AUTOMATICA, FAIXA_DO_AVISO_DE_ATRASO, lerDiasDoAtraso,
+  resumoDoAtraso, statusDosLembretes, textoDaLinhaDoTempo, type AtrasoNaTela, type FaixaDeDias,
+} from '../../dominio/lembretesDeCobranca';
 import { alternarPonto, diasLembrados, pontosClicaveis, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -21,6 +24,7 @@ import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { GrupoDeOpcoes, LinhaDeOpcao } from './AjustesDaAba';
 import { avisoDeConflito, ehConflito } from './comum';
 import { CampoDeDias } from './lembretes/CampoDeDias';
+import { CartaoDoAtraso } from './lembretes/CartaoDoAtraso';
 import { LinhaDoTempoClicavel } from './lembretes/LinhaDoTempoClicavel';
 import { PreviaDoEmail } from './lembretes/PreviaDoEmail';
 import { QuemRecebe } from './lembretes/QuemRecebe';
@@ -29,6 +33,7 @@ const TITULO = 'Lembretes de cobrança';
 const ROTULO_PRINCIPAL = 'Mandar lembretes por e-mail';
 const MOTIVO_DESLIGADOS = 'Ligue os lembretes para escolher quando mandar.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o financeiro.';
+const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias no cartão Atraso.';
 
 /**
  * Lembretes de cobrança por e-mail (28/11, pedido do Gustavo): a configuração (interruptor na primeira linha, linha do tempo
@@ -41,6 +46,8 @@ const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o
  * empilhadas na largura da área. Salvar pelo rodapé
  * fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. 0 dias = não manda (0 a 15
  * antes, 0 a 30 depois, como a API). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é enviado por esta tela.
+ * Desde 30/11 (`docs/planos/inadimplencia.md`) o cartão "Atraso" (`lembretes/CartaoDoAtraso`: aviso ao treinador e pausa
+ * automática) fica embaixo da configuração, na coluna 1, e vai no mesmo `PUT` (a API exige os quatro campos sempre).
  */
 export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
   const { dados, erro, carregando, recarregar, definir } = useCarregar('lembretes-de-cobranca', () => buscarLembretes());
@@ -67,13 +74,18 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const [ligado, setLigado] = useState(dados.ligado);
   const [dias, setDias] = useState<DiasDosLembretes>(salvos);
   const [lembrados, setLembrados] = useState(() => diasLembrados(salvos));
+  const [atraso, setAtraso] = useState<AtrasoNaTela>(() => atrasoParaTela(dados));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const inicio = useRef<View>(null);
 
   const doServidor = errosPorCampo(erro);
+  const doAtraso = corpoDoAtraso(atraso, dados);
+  const atrasoComErro = Object.keys(doAtraso.erros).length > 0;
+  const atrasoMudou = atrasoComErro || doAtraso.corpo.atrasoAvisoLigado !== dados.atrasoAvisoLigado || doAtraso.corpo.atrasoAvisoDias !== dados.atrasoAvisoDias
+    || doAtraso.corpo.pausaAutomaticaLigada !== dados.pausaAutomaticaLigada || doAtraso.corpo.pausaAutomaticaDias !== dados.pausaAutomaticaDias;
   // Sem linha gravada (`versao` nula) vale o padrão do servidor, que é o que a tela mostra: sem mudança, sem rodapé.
-  const mudou = podeAlterar && (ligado !== dados.ligado || dias.noDia !== dados.noDia || dias.diasAntes !== dados.diasAntes || dias.diasDepois !== dados.diasDepois);
+  const mudou = podeAlterar && (atrasoMudou || ligado !== dados.ligado || dias.noDia !== dados.noDia || dias.diasAntes !== dados.diasAntes || dias.diasDepois !== dados.diasDepois);
   const naTela: DiasDosLembretes = podeAlterar ? dias : salvos;
   const ligadoNaTela = podeAlterar ? ligado : dados.ligado;
   const bloqueado = !podeAlterar || !ligado;
@@ -88,16 +100,17 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     setLigado(dados.ligado);
     setDias(salvos);
     setLembrados(diasLembrados(salvos));
+    setAtraso(atrasoParaTela(dados));
     setErro(null);
     // O rodapé some com os botões: o foco vai ao começo da configuração.
     requestAnimationFrame(() => inicio.current?.focus());
   };
 
   const salvar = () => {
-    if (enviando) return;
+    if (enviando || atrasoComErro) return;
     setEnviando(true);
     setErro(null);
-    salvarLembretes({ ligado, ...dias, versao: dados.versao }).then(
+    salvarLembretes({ ligado, ...dias, ...doAtraso.corpo, versao: dados.versao }).then(
       (novo) => {
         setEnviando(false);
         avisar('Lembretes salvos.', 'sucesso');
@@ -122,8 +135,8 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const emColunas = arranjo !== 'empilhado';
 
   const configuracao = (
-    // O cartão estica até a base da coluna (mesma altura), mas o conteúdo fica no topo: nada dentro dele cresce.
-    <Cartao style={emColunas ? estilos.crescer : null} titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={selo ?? undefined}>
+    // Na coluna 1 quem estica até a base é o cartão Atraso, o último; nada dentro dos cartões cresce.
+    <Cartao titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={selo ?? undefined}>
       {/* 30/11: o interruptor saiu do cabeçalho (ficava colado ao rótulo, com a linha vazia) para a linha de opção, à direita
           como o "No dia do vencimento"; o título também alterna e o nome do interruptor é o mesmo texto. */}
       {podeAlterar ? (
@@ -155,6 +168,26 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     </Cartao>
   );
 
+  // Desligar com um número que não se lê volta o campo ao salvo: o campo apagado nunca guarda um valor inválido.
+  const mudarAtraso = (novo: AtrasoNaTela) => {
+    const salvo = atrasoParaTela(dados);
+    const vale = (texto: string, faixa: FaixaDeDias) => 'dias' in lerDiasDoAtraso(texto, faixa);
+    setAtraso({
+      ...novo,
+      avisoDias: novo.avisoLigado || vale(novo.avisoDias, FAIXA_DO_AVISO_DE_ATRASO) ? novo.avisoDias : salvo.avisoDias,
+      pausaDias: novo.pausaLigada || vale(novo.pausaDias, FAIXA_DA_PAUSA_AUTOMATICA) ? novo.pausaDias : salvo.pausaDias,
+    });
+  };
+  const atrasoNaTela = podeAlterar ? atraso : atrasoParaTela(dados);
+  const cartaoDoAtraso = (
+    <CartaoDoAtraso tela={atrasoNaTela} aoMudar={mudarAtraso} podeAlterar={podeAlterar} crescer={emColunas}
+      resumo={resumoDoAtraso(podeAlterar ? doAtraso.corpo : dados)} motivo={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO}
+      erros={{
+        atrasoAvisoDias: doAtraso.erros.atrasoAvisoDias ?? doServidor.atrasoAvisoDias ?? null,
+        pausaAutomaticaDias: doAtraso.erros.pausaAutomaticaDias ?? doServidor.pausaAutomaticaDias ?? null,
+      }} />
+  );
+
   const previa = <PreviaDoEmail dias={naTela} modo={arranjo === 'tres' ? 'lado-a-lado' : 'escolha'} crescer={emColunas} />;
 
   return (
@@ -163,17 +196,17 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
       <View testID="colunas-dos-lembretes" style={[estilos.colunas, emColunas ? estilos.lado : null, area.largura === 0 ? estilos.semMedida : null]}>
         {!emColunas ? (
           <>
-            <View style={[estilos.bloco, estilos.empilhado]}>{configuracao}</View>
+            <View style={[estilos.bloco, estilos.empilhado]}>{configuracao}{cartaoDoAtraso}</View>
             <View style={[estilos.bloco, estilos.empilhado]}>{previa}<QuemRecebe /></View>
           </>
         ) : (
           <>
-            <View style={estilos.esquerda}>{configuracao}</View>
+            <View style={[estilos.bloco, estilos.esquerda]}>{configuracao}{cartaoDoAtraso}</View>
             <View style={[estilos.bloco, estilos.direita]}>{previa}<QuemRecebe /></View>
           </>
         )}
       </View>
-      {podeAlterar ? <RodapeDeSalvar alterado={mudou} rotulo="Salvar" aoSalvar={salvar} salvando={enviando} motivo={null} aoCancelar={cancelar} /> : null}
+      {podeAlterar ? <RodapeDeSalvar alterado={mudou} rotulo="Salvar" aoSalvar={salvar} salvando={enviando} motivo={atrasoComErro ? MOTIVO_DIAS_DO_ATRASO : null} aoCancelar={cancelar} /> : null}
     </>
   );
 }
@@ -185,9 +218,8 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(2), width: '100%' },
   colunas: { gap: espaco(2) },
   semMedida: { opacity: 0 },
-  // `stretch` (30/11): as duas colunas com a mesma altura; o cartão da configuração e a prévia crescem até a base.
+  // `stretch` (30/11): as duas colunas com a mesma altura; o cartão Atraso (o último da coluna 1) e a prévia crescem até a base.
   lado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
-  crescer: { flexGrow: 1 },
   bloco: { gap: espaco(2) },
   // Empilhado, na largura da área (30/11): o teto de 640 deixava ~440 px vazios à direita em 1366.
   empilhado: { width: '100%' },

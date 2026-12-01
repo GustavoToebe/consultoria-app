@@ -49,7 +49,7 @@ const financeiro = (extra: Record<string, unknown> = {}): PainelFinanceiro => ({
   ...extra,
 } as unknown as PainelFinanceiro);
 
-const inadimplentes = (extra: Partial<PaginaInadimplentes> = {}): PaginaInadimplentes => ({ itens: [], total: 3, valorTotalCentavos: 45050, pagina: 0, ...extra });
+const inadimplentes = (extra: Partial<PaginaInadimplentes> = {}): PaginaInadimplentes => ({ itens: [], total: 2, cobrancas: 3, valorTotalCentavos: 45050, pagina: 0, ...extra });
 const recordes = (total = 2): RecordesDaSemana => ({
   de: '2026-10-25', ate: '2026-10-31', total,
   series: [{ alunoId: 'a1', alunoNome: 'Aluno Um', data: '2026-10-30', exercicioId: 'e1', exercicioNome: 'Supino', recordes: [{ tipo: 'MAIOR_CARGA', carga: 70, repeticoes: 8, valor: 70 }] }],
@@ -578,6 +578,7 @@ describe('Financeiro', () => {
   it('Vencidas, Vencendo em 7 dias e Recebido no mês: cores, texto sem centavos e valor completo para o leitor de tela', () => {
     const b = bloco('financeiro');
     const v = cartaoDe(b, 'financeiro.vencidas');
+    // 2 alunos com 3 cobranças vencidas: o cartão conta cobranças (`cobrancas`), como o painel do Financeiro.
     expect(v).toMatchObject({ texto: 'R$ 451', enfase: 'vermelho', moeda: true, detalhe: '3 cobranças', estado: 'valor' });
     expect(v.falado).toContain('R$ 450,50');
     expect(v.falado).toContain('3 cobranças');
@@ -605,7 +606,7 @@ describe('Financeiro', () => {
 
   it('consulta válida e vazia (a API manda 0 com 0 cobranças) é zero em cinza, não "Não carregou"', () => {
     const b = bloco('financeiro', fontes({
-      inadimplentes: fontePronta(inadimplentes({ total: 0, valorTotalCentavos: 0 })),
+      inadimplentes: fontePronta(inadimplentes({ total: 0, cobrancas: 0, valorTotalCentavos: 0 })),
       financeiro: fontePronta(financeiro({ proximosRecebimentos: { fonte: 'ABERTAS', em7Dias: { valorCentavos: 0, cobrancas: 0 }, em30Dias: { valorCentavos: 0, cobrancas: 0 } } })),
     }));
     expect(cartaoDe(b, 'financeiro.vencidas')).toMatchObject({ estado: 'valor', texto: 'R$ 0', enfase: 'zero', detalhe: null });
@@ -614,7 +615,7 @@ describe('Financeiro', () => {
 
   it('valor nulo é sem dado ("Não carregou"), mesmo com 0 cobranças: o app não converte nulo em zero', () => {
     const b = bloco('financeiro', fontes({
-      inadimplentes: fontePronta(inadimplentes({ total: 0, valorTotalCentavos: null })),
+      inadimplentes: fontePronta(inadimplentes({ total: 0, cobrancas: 0, valorTotalCentavos: null })),
       financeiro: fontePronta(financeiro({ proximosRecebimentos: { fonte: 'ABERTAS', em7Dias: { valorCentavos: null, cobrancas: 0 }, em30Dias: { valorCentavos: null, cobrancas: 0 } } })),
     }));
     expect(cartaoDe(b, 'financeiro.vencidas')).toMatchObject({ estado: 'naoCarregou', valor: null });
@@ -651,7 +652,7 @@ describe('Financeiro', () => {
   });
 
   it('há cobranças mas o valor veio nulo: "Não carregou", nunca R$ 0', () => {
-    const b = bloco('financeiro', fontes({ inadimplentes: fontePronta(inadimplentes({ total: 2, valorTotalCentavos: null })) }));
+    const b = bloco('financeiro', fontes({ inadimplentes: fontePronta(inadimplentes({ total: 2, cobrancas: 2, valorTotalCentavos: null })) }));
     expect(cartaoDe(b, 'financeiro.vencidas')).toMatchObject({ estado: 'naoCarregou', valor: null });
   });
 

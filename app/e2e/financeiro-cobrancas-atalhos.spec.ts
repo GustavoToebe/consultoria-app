@@ -5,12 +5,13 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse, LembretesDaCobranca } from '../src/api/financeiroTipos';
 import { erroApi, json, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
 /**
  * Cobranças: atalhos e situações (30/11, `docs/planos/financeiro-cobrancas-filtros-30-11.md`). Os atalhos acima da lista
- * (A receber, o padrão; Inadimplentes, da mais atrasada para a menos, sem o mês de vencimento e com o cartão de alunos
- * inadimplentes; Pagas; Todas), as sete situações em chips no painel (sem "Ativas"), a Competência "Avulsa" no lugar do
+ * (A receber, o padrão; Inadimplentes, sem o mês de vencimento, com a lista por aluno no lugar da tabela (inadimplência,
+ * 30/11); Pagas; Todas), as sete situações em chips no painel (sem "Ativas"), a Competência "Avulsa" no lugar do
  * traço e a fila "Enviar lembrete pelo WhatsApp" do lote, um por vez, na ordem da lista. Também o erro da API e o vazio.
  * A lista é simulada aqui como a API (ordem crescente só com A vencer e/ou Vencida; `totais.alunosInadimplentes` distintos
  * sobre o filtro inteiro). Relógio em 19/10/2026. Só dados fictícios, API simulada.
@@ -119,17 +120,16 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Edu Teste', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel(/^Inadimplentes:/)).toHaveCount(0);
 
-    // Inadimplentes: só Vencida, sem o mês, da mais atrasada para a menos atrasada; Ana conta uma vez.
+    // Inadimplentes: só Vencida, sem o mês; sem outro filtro, a lista por aluno no lugar da tabela (a tabela nem é buscada).
+    const antes = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length;
     await atalho(page, 'Inadimplentes').click();
     await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
     await expect(page).toHaveURL(/situacao=VENCIDA/);
     await expect(page).not.toHaveURL(/mesVencimento/);
-    const pedido = ultimoPedido(pedidos);
-    expect(pedido?.busca.getAll('situacao')).toEqual(['VENCIDA']);
-    expect(pedido?.busca.get('de')).toBeNull();
-    await expect.poll(() => nomesDaLista(page)).toEqual(['Ana Teste', 'Ana Teste', 'Carla Teste', 'Bruno Teste']);
-    await expect(page.getByLabel(/^Inadimplentes: 3 alunos\. R\$\s550,00 vencidos/)).toBeVisible();
-    await expect(page.getByText(/da mais atrasada para a menos atrasada/)).toBeVisible();
+    await expect.poll(() => pedidos.some((p) => p.caminho === '/financeiro/inadimplentes/por-aluno')).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Abrir (cobrança|cobrança avulsa) de/ })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length).toBe(antes);
     await page.reload();
     await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
 
@@ -171,7 +171,8 @@ for (const largura of [390, 1280]) {
 
   test(`lembrete pelo WhatsApp em lote (${largura}px): confirma no painel e abre um por vez, na ordem da lista; sem telefone é pulado`, async ({ page, context }) => {
     await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp</title>' }));
-    const { pedidos, errosDaPagina } = await abrir(page, largura, { consulta: '&situacao=VENCIDA' });
+    // A tabela das abertas sem o mês (Inadimplentes mostra a lista por aluno, com o WhatsApp de cada um): as vencidas vêm antes.
+    const { pedidos, errosDaPagina } = await abrir(page, largura, { consulta: '&situacao=A_VENCER,VENCIDA' });
     // Marcadas fora da ordem: a fila segue a lista, não o clique.
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruno Teste/ }).click();
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Carla Teste/ }).click();
@@ -211,9 +212,8 @@ for (const largura of [390, 1280]) {
 
   test(`erro da API e vazio (${largura}px): a mensagem com "Tentar de novo" e os atalhos à vista; Inadimplentes sem vencida diz o porquê`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, { cobrancas: [{ ...DANI }, { ...EDU }], consulta: '&situacao=VENCIDA' });
-    await expect(page.getByText('Nenhuma cobrança vencida', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nenhum aluno está com pagamento atrasado neste filtro.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Limpar filtros', exact: true })).toBeVisible();
+    // A lista por aluno vazia diz que ninguém deve.
+    await expect(page.getByText(TEXTO_SEM_INADIMPLENTES, { exact: true })).toBeVisible();
     await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
     await page.screenshot({ path: testInfoPath(`vazio-inadimplentes-${largura}.png`), fullPage: true });
 
@@ -251,7 +251,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await expect(page.getByRole('dialog', { name: 'Filtros de cobranças' })).toHaveCount(0);
 
     await atalho(page, 'Inadimplentes').click();
-    await expect(page.getByLabel(/^Inadimplentes: 3 alunos/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
     await page.screenshot({ path: path.join(CAPTURAS, `inadimplentes-1920-${t}.png`), fullPage: true });
 
     await atalho(page, 'Pagas').click();
@@ -270,10 +270,10 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     // Fechar o painel volta o histórico (assíncrono): espera ele sair antes de trocar o atalho, senão a volta desfaz a troca.
     await expect(page.getByRole('dialog', { name: 'Filtros de cobranças' })).toHaveCount(0);
 
-    await atalho(page, 'Inadimplentes').click();
-    await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
-    await expect.poll(() => nomesDaLista(page)).toEqual(['Ana Teste', 'Ana Teste', 'Carla Teste', 'Bruno Teste']);
-    await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
+    // A fila do WhatsApp sai do lote da tabela: A receber sem o mês (Inadimplentes é a lista por aluno); só as quatro vencidas.
+    await atalho(page, 'A receber').click();
+    await expect.poll(() => nomesDaLista(page)).toEqual(['Ana Teste', 'Ana Teste', 'Carla Teste', 'Bruno Teste', 'Dani Teste']);
+    for (const caixa of await page.getByRole('checkbox', { name: /^Selecionar cobrança de (Ana|Carla|Bruno) Teste/ }).all()) await caixa.click();
     await page.getByRole('button', { name: 'Mais ações' }).click();
     await page.getByRole('dialog', { name: 'Ações com 4 cobranças' }).getByRole('button', { name: /^Enviar lembrete pelo WhatsApp/ }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();

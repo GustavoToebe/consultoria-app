@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { CobrancaDoAluno } from '../../api/financeiroTipos';
 import { codigoPixDoAluno, linkDePagamentoDoAluno } from '../../api/rotas';
+import { textoDoAvisoDePausa } from '../../dominio/acessoPausado';
 import {
   camposDoMeuPlano, informacaoDaCobranca, referenciaDaCobranca, rotuloDaAcaoDePagamento, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca,
   seloDaContratacao, seloDoTipoNoMeuPlano, textoDasAbertasDoAluno, type AcaoDePagamento, type ComoPagar,
@@ -20,7 +21,7 @@ import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
+import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Selo } from '../../ui/Selo';
@@ -96,6 +97,8 @@ export function CartaoMeuPlano() {
       {!dados && carregando ? <Esqueleto /> : null}
       {dados ? (
         <>
+          {/* Aviso prévio da pausa automática: atenção (ainda não bloqueou), só informa, igual em qualquer plataforma. */}
+          {dados.avisoDePausa ? <Alerta tom="atencao" texto={textoDoAvisoDePausa(dados.avisoDePausa)} /> : null}
           {dados.plano ? (
             <View style={estilos.bloco}>
               <View style={estilos.linha}>

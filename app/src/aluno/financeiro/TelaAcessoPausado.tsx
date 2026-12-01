@@ -25,6 +25,7 @@ import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { AcoesDaCobranca, LinhaDaCobranca } from './CartaoMeuPlano';
+import { ContatoDoAcessoPausado } from './ContatoDoAcessoPausado';
 import { FolhaCheckoutTransparente } from './FolhaCheckoutTransparente';
 
 // Sem frase de pagamento (26/11): no celular com a chave da loja desligada a tela só informa.
@@ -35,10 +36,11 @@ const ERRO_SEM_INTERNET = 'Conecte-se à internet para ver suas cobranças e reg
 /**
  * Tela exclusiva exibida ao aluno quando o treinador pausou o acesso por atraso.
  * Fica FORA do `AlunoProvider` e do menu: não lê cache local nem sincroniza treinos/dieta/mobilidade, respeita a regra
- * das lojas (`pagarNoIos`/`pagarNoAndroid` via `comoPagar`) e reativa o app assim que o servidor liberar o perfil.
+ * das lojas (`pagarNoIos`/`pagarNoAndroid` via `comoPagar`) e reativa o app assim que o servidor liberar o perfil. O contato
+ * ("Falar com meu treinador" pelo WhatsApp, senão o e-mail) é o de `ContatoDoAcessoPausado`.
  */
 export function TelaAcessoPausado() {
-  const { usuario, offline, pagarNoIos, pagarNoAndroid, recarregarPerfil, sair } = useSessao();
+  const { usuario, offline, pagarNoIos, pagarNoAndroid, recarregarPerfil, sair, whatsappDaConsultoria, emailDaConsultoria } = useSessao();
   const { avisar } = useAviso();
   const params = useLocalSearchParams<Record<string, string | string[]>>();
   const [verificando, setVerificando] = useState(false);
@@ -217,6 +219,9 @@ export function TelaAcessoPausado() {
       )}
 
       {avisoPendente ? <Texto variante="suave">{avisoPendente}</Texto> : null}
+
+      {/* Do perfil (`GET /eu`), não das cobranças: aparece também sem internet ou com a lista em erro. */}
+      <ContatoDoAcessoPausado whatsapp={whatsappDaConsultoria} email={emailDaConsultoria} />
 
       <LinhaDeAcoes alinhar="inicio">
         <Botao

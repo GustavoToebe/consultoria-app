@@ -417,11 +417,12 @@ for (const largura of [1280, 390]) {
   test(`a avulsa na lista, na folha e no lote em ${largura}px: selo, descrição e nenhum "—" de competência`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: [{ ...AVULSA }, { ...BRUNA }], alunos: [ANA] }));
-    // 25/11: a tabela (1280) tem a Competência só em MM/AAAA, "—" na avulsa; a descrição fica no detalhe (e, no celular, no cartão).
+    // 25/11: a tabela (1280) tem a Competência só em MM/AAAA; na avulsa, "Avulsa" (30/11); a descrição fica no detalhe (e, no celular, no cartão).
     if (largura === 1280) {
       const tabela = page.getByRole('table', { name: 'Cobranças' });
       await expect(tabela.getByText('Camiseta do time (Parcela 1/3)')).toHaveCount(0);
-      await expect(tabela.getByRole('row').filter({ hasText: 'Ana Avulsa' }).getByText('—', { exact: true }).first()).toBeVisible();
+      // Duas vezes na linha: a Competência e o selo do tipo, ao lado da situação.
+      await expect(tabela.getByRole('row').filter({ hasText: 'Ana Avulsa' }).getByText('Avulsa', { exact: true })).toHaveCount(2);
     } else {
       await expect(page.getByText('Camiseta do time (Parcela 1/3)').first()).toBeVisible();
       await expect(page.getByText('Avulsa', { exact: true }).first()).toBeVisible();

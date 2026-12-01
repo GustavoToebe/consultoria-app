@@ -97,3 +97,7 @@ test('alterar o texto de uma fase do ciclo tem rótulo no filtro da auditoria', 
 test('unir grupos musculares da biblioteca tem rótulo no filtro da auditoria', () => {
   expect(ACOES_AUDITORIA.GRUPOS_MUSCULARES_UNIDOS).toBeTruthy();
 });
+
+test('ações da inadimplência (pausa automática, exceção por aluno, vencimento e desconto) têm rótulo no filtro da auditoria', () => {
+  for (const acao of ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'COBRANCA_VENCIMENTO_ALTERADO', 'COBRANCA_DESCONTO_DADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+});

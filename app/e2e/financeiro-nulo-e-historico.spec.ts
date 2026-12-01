@@ -41,7 +41,7 @@ test('consulta válida sem pagamentos: R$ 0,00 no recebido, sem a frase dos regi
   await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
   // O período e a explicação do "—" continuam.
   await expect(page.getByText(/Onde aparece “—”, o número não está disponível\.$/)).toBeVisible();
-  // "Cobranças já geradas" segue visível nos cartões de previsto, a receber e atraso.
+  // "Cobranças já geradas" segue visível no a receber, no previsto e na inadimplência.
   await expect(page.getByText('considera as cobranças já geradas').first()).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
@@ -49,11 +49,12 @@ test('consulta válida sem pagamentos: R$ 0,00 no recebido, sem a frase dos regi
 test('sem dado (nulo da API): "—" nos cartões, nunca R$ 0,00', async ({ page }) => {
   const nulo: Painel = {
     ...PAINEL_VAZIO,
-    cartoes: { recebidoCentavos: null, aReceberCentavos: null, emAtraso: { valorCentavos: null, cobrancas: 0 }, receitaRecorrenteMensalCentavos: null, alunosPagantes: null, valorMedioPorAlunoCentavos: null },
+    cartoes: { recebidoCentavos: null, aReceberCentavos: null, vencidas: { valorCentavos: null, cobrancas: 0 }, venceuNoPeriodo: { valorCentavos: null, cobrancas: 0 }, receitaRecorrenteMensalCentavos: null, alunosPagantes: null, valorMedioPorAlunoCentavos: null },
   };
   const { errosDaPagina } = await abrir(page, nulo);
   await expect(page.getByLabel('Recebido no período: —')).toBeVisible();
   await expect(page.getByLabel('A receber: —')).toBeVisible();
+  await expect(page.getByLabel(/^Vencidas: —/)).toBeVisible();
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
@@ -236,7 +237,7 @@ for (const aba of ['visao', 'cobrancas', 'planos', 'lancamentos'] as const) {
       rota: `/treinador/financeiro?aba=${aba}`,
       extra: {
         'GET /financeiro/painel': indisponivel, 'GET /financeiro/cobrancas': indisponivel, 'GET /financeiro/planos': indisponivel,
-        'GET /financeiro/lancamentos': indisponivel, 'GET /financeiro/inadimplentes': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
+        'GET /financeiro/lancamentos': indisponivel, 'GET /financeiro/inadimplentes/por-aluno': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
       },
     });
     await expect(page.getByText('Recurso desativado', { exact: true }).first()).toBeVisible();

@@ -1,6 +1,6 @@
 import { ErroApi } from '@plataforma/web';
 
-import { CODIGO_ACESSO_PAUSADO, ehAcessoPausado, ordenarCobrancasParaRegularizacao } from './acessoPausado';
+import { CODIGO_ACESSO_PAUSADO, ehAcessoPausado, ordenarCobrancasParaRegularizacao, textoDoAvisoDePausa } from './acessoPausado';
 
 describe('ehAcessoPausado', () => {
   it('reconhece 403 ACESSO_PAUSADO_POR_ATRASO', () => {
@@ -29,5 +29,20 @@ describe('ordenarCobrancasParaRegularizacao', () => {
       'futura-1',
       'futura-2',
     ]);
+  });
+});
+
+describe('textoDoAvisoDePausa', () => {
+  it('N dias, 1 dia (singular) e hoje, com o valor no formato de moeda', () => {
+    expect(textoDoAvisoDePausa({ diasRestantes: 3, valorCentavos: 25_000 })).toBe('Seu acesso será pausado em 3 dias se a mensalidade de R$ 250,00 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: 1, valorCentavos: 123_456 })).toBe('Seu acesso será pausado em 1 dia se a mensalidade de R$ 1.234,56 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: 0, valorCentavos: 9_990 })).toBe('Seu acesso será pausado hoje se a mensalidade de R$ 99,90 não for paga');
+    expect(textoDoAvisoDePausa({ diasRestantes: -1, valorCentavos: 9_990 })).toMatch(/pausado hoje/);
+  });
+
+  it('só informa: sem chamada de pagamento nem outro meio (regra das lojas, a mesma de `informacaoDaCobranca`)', () => {
+    for (const diasRestantes of [0, 1, 3]) {
+      expect(textoDoAvisoDePausa({ diasRestantes, valorCentavos: 25_000 })).not.toMatch(/treinador|pagar|pague|pagu|link|site/i);
+    }
   });
 });

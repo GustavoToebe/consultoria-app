@@ -4,8 +4,8 @@ import { abrirListaDeAlunos, SEM_SELO, SITUACAO_E_QUATRO_TAGS, SITUACAO_E_UMA_TA
 
 /**
  * Selos da lista de alunos (pedido de 24/11): embaixo do nome, o selo de situação e as tags ficam na MESMA linha, o selo
- * primeiro; no máximo 2 tags e "+N" com tooltip (`title`) e nome acessível listando as outras; o selo diz o que venceu
- * ("Cobrança vencida", a fonte é `GET /financeiro/alunos-em-atraso`). Só dados fictícios, API simulada.
+ * primeiro; no máximo 2 tags e "+N" com tooltip (`title`) e nome acessível listando as outras; o selo diz quantos dias de
+ * atraso ("Atraso de N dias", de `diasDeAtraso` do `GET /alunos`; a rota `alunos-em-atraso` saiu). Só dados fictícios, API simulada.
  */
 const linkDe = (page: Page, nome: string) => page.getByRole('link', { name: new RegExp(`^Abrir ${nome}`) });
 const topo = async (l: Locator) => (await l.boundingBox())?.y ?? Number.NaN;
@@ -20,32 +20,33 @@ async function emOrdemDeLeitura(...itens: Locator[]) {
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
-    test('situação e tags na mesma linha (o selo primeiro), máximo de 2 tags e "+N"; o selo diz "Cobrança vencida"', async ({ page }) => {
-      const { naoTratadas, errosDaPagina } = await abrirListaDeAlunos(page, largura);
+    test('situação e tags na mesma linha (o selo primeiro), máximo de 2 tags e "+N"; o selo diz "Atraso de N dias"', async ({ page }) => {
+      const { naoTratadas, errosDaPagina, pedidos } = await abrirListaDeAlunos(page, largura);
       await page.goto('/treinador/alunos');
       await expect(linkDe(page, SEM_SELO)).toBeVisible();
 
-      // O substantivo: nunca "Vencida" sozinho.
+      // Quantos dias, no singular e no plural; nunca "Vencida" sozinho; a rota antiga não é pedida.
       await expect(page.getByText('Vencida', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Cobrança vencida', { exact: true })).toHaveCount(3);
+      await expect(page.getByText(/^Atraso de \d+ dias?$/)).toHaveCount(3);
+      expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
 
       // Sem selo e sem tag: nada embaixo do nome; só situação: um selo e nenhuma tag.
-      await expect(linkDe(page, SEM_SELO).getByText(/Cobrança vencida|Online|\+\d/)).toHaveCount(0);
-      await expect(linkDe(page, SO_SITUACAO)).toHaveAttribute('aria-label', /^Abrir Bruno Exemplo\. Cobrança vencida\./);
-      await expect(linkDe(page, SO_SITUACAO).getByText('Cobrança vencida', { exact: true })).toBeVisible();
+      await expect(linkDe(page, SEM_SELO).getByText(/Atraso de|Online|\+\d/)).toHaveCount(0);
+      await expect(linkDe(page, SO_SITUACAO)).toHaveAttribute('aria-label', /^Abrir Bruno Exemplo\. Atraso de 1 dia\./);
+      await expect(linkDe(page, SO_SITUACAO).getByText('Atraso de 1 dia', { exact: true })).toBeVisible();
 
       // Situação + 1 tag: lado a lado (mesmo topo) quando cabem, o selo antes da tag.
       const uma = linkDe(page, SITUACAO_E_UMA_TAG);
-      const seloUma = uma.getByText('Cobrança vencida', { exact: true });
+      const seloUma = uma.getByText('Atraso de 5 dias', { exact: true });
       const tagUma = uma.getByText('Online', { exact: true });
       await expect(tagUma).toBeVisible();
       await emOrdemDeLeitura(seloUma, tagUma);
-      // No celular a coluna do nome é estreita (lápis e seta ao lado): "Cobrança vencida" + "Online" não cabem e a tag quebra.
+      // No celular a coluna do nome é estreita (lápis e seta ao lado): o selo do atraso + "Online" podem não caber e a tag quebra.
       if (largura >= 1024) expect(Math.abs(await topo(seloUma) - await topo(tagUma))).toBeLessThan(8);
 
       // Situação + 4 tags: o selo e a primeira tag lado a lado quando cabem; só 2 tags e "+2" (nunca as 4).
       const quatro = linkDe(page, SITUACAO_E_QUATRO_TAGS);
-      const seloQuatro = quatro.getByText('Cobrança vencida', { exact: true });
+      const seloQuatro = quatro.getByText('Atraso de 12 dias', { exact: true });
       const primeira = quatro.getByText('Online', { exact: true });
       const segunda = quatro.getByText('Retorno', { exact: true });
       await expect(primeira).toBeVisible();
@@ -62,7 +63,7 @@ for (const largura of [390, 1280]) {
       const mais = page.getByLabel('Mais 2 tags: Presencial, Avançado', { exact: true });
       await expect(mais).toBeVisible();
       await expect(mais).toHaveAttribute('title', 'Presencial\nAvançado');
-      await expect(quatro).toHaveAttribute('aria-label', /^Abrir Davi Modelo\. Cobrança vencida\. Tags: Online, Retorno e mais 2\. Treino de outubro\./);
+      await expect(quatro).toHaveAttribute('aria-label', /^Abrir Davi Modelo\. Atraso de 12 dias\. Tags: Online, Retorno e mais 2\. Treino de outubro\./);
       await expect(quatro).not.toHaveAttribute('aria-label', /Presencial/);
       await expect(page.getByLabel(/^Mais \d tags?: /)).toHaveCount(1);
 

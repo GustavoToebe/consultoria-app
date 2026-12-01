@@ -1,9 +1,14 @@
+import type { PendenciaDeCobranca } from '../api/financeiroTipos';
+import { textoDaPendenciaDeCobranca } from './pendenciasDeCobranca';
+
 /**
  * Regras do Início do treinador (padrão das telas, 19/10): por onde começar e o que mostrar sem repetir.
  * Só leitura do painel; nada é feito sozinho.
  */
 
-export type DestinoDoInicio = 'SEM_ACESSO' | 'PARA_REVISAR' | 'ATRASADAS' | 'RETORNOS' | 'INTERESSADOS' | 'PLANOS_TERMINANDO' | 'SEM_REGISTRO' | 'TROCAS';
+export type DestinoDoInicio =
+  | 'SEM_ACESSO' | 'PARA_REVISAR' | 'ATRASADAS' | 'RETORNOS' | 'COBRAR_WHATSAPP' | 'COBRANCA_ATRASADA' | 'INTERESSADOS' | 'PLANOS_TERMINANDO'
+  | 'SEM_REGISTRO' | 'TROCAS';
 
 export interface PendenciasDoInicio {
   /** Alunos ativos que ainda não entraram no app (`alunosSemAcesso` do painel). Nulo = sem permissão de convidar ou sem o número. */
@@ -20,6 +25,8 @@ export interface PendenciasDoInicio {
   diasSemRegistro: number;
   /** Trocas de exercício sem "Visto" nos últimos 7 dias (`GET /trocas-de-exercicio/pendentes`). */
   trocas?: number | null;
+  /** A pendência de cobrança mais atrasada (`pendenciaMaisAtrasada`); nulo = nenhuma, sem permissão ou a busca falhou. */
+  cobranca?: PendenciaDeCobranca | null;
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -27,17 +34,21 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /**
  * A primeira pendência, na ordem do trabalho do dia: aluno sem acesso (sem convite ele não registra nem atualiza, então
  * convidar vem antes de cobrar o que ele não consegue fazer), atualização para revisar (o aluno espera o feedback), atrasadas,
- * retorno a interessado já vencido (combinado e não cumprido), interessados novos (quem espera contato), retornos
+ * retorno a interessado já vencido (combinado e não cumprido), pagamento atrasado (fecha o grupo dos atrasos), interessados novos (quem espera contato), retornos
  * marcados para hoje, planos que terminam, alunos sem registro e trocas de exercício para ver. Nada pendente = nulo.
  */
 /** Teto da lista `planosTerminando` do `GET /painel` (a API não manda o total): no teto, o texto diz "20 ou mais". */
 export const TETO_PLANOS_TERMINANDO = 20;
 
-export function proximoPassoDoInicio(p: PendenciasDoInicio): { texto: string; acao: string; destino: DestinoDoInicio } | null {
+export function proximoPassoDoInicio(p: PendenciasDoInicio): { texto: string; acao: string; destino: DestinoDoInicio; cobranca?: PendenciaDeCobranca } | null {
   if (p.semAcesso) return { texto: `${plural(p.semAcesso, 'aluno ainda não tem', 'alunos ainda não têm')} acesso.`, acao: p.semAcesso === 1 ? 'Enviar convite' : 'Enviar convites', destino: 'SEM_ACESSO' };
   if (p.paraRevisar) return { texto: `${plural(p.paraRevisar, 'atualização chegou', 'atualizações chegaram')} para revisar.`, acao: 'Revisar agora', destino: 'PARA_REVISAR' };
   if (p.atrasadas) return { texto: `${plural(p.atrasadas, 'atualização está atrasada', 'atualizações estão atrasadas')}.`, acao: 'Ver atrasadas', destino: 'ATRASADAS' };
   if (p.retornosAtrasados) return { texto: `${plural(p.retornosAtrasados, 'retorno a interessado está atrasado', 'retornos a interessados estão atrasados')}.`, acao: 'Ver retornos', destino: 'RETORNOS' };
+  if (p.cobranca) {
+    const destino = p.cobranca.tipo === 'SEM_PAGAMENTO_APOS_LEMBRETE' ? 'COBRAR_WHATSAPP' : 'COBRANCA_ATRASADA';
+    return { ...textoDaPendenciaDeCobranca(p.cobranca), destino, cobranca: p.cobranca };
+  }
   if (p.interessadosNovos) return { texto: `${plural(p.interessadosNovos, 'interessado novo espera', 'interessados novos esperam')} contato.`, acao: 'Ver interessados', destino: 'INTERESSADOS' };
   if (p.retornosHoje) return { texto: `${plural(p.retornosHoje, 'retorno a interessado está marcado', 'retornos a interessados estão marcados')} para hoje.`, acao: 'Ver retornos', destino: 'RETORNOS' };
   if (p.planosTerminando) {
@@ -64,6 +75,8 @@ export interface FontesDoResumo {
   planosTerminando: EstadoDaFonte;
   semRegistro: EstadoDaFonte;
   trocas?: EstadoDaFonte;
+  /** Só presente com Financeiro ligado e `FINANCEIRO_LER` + `ALUNO_LER`: sem eles a fonte não existe (não vira "sem acesso"). */
+  cobrancas?: EstadoDaFonte;
 }
 
 /** Sem acesso, nada a consultar; carregando, ainda não se sabe; só `pronta` com o número lido vale como consultada. */
@@ -95,7 +108,7 @@ export type ResumoDoInicio =
  * afirma "em dia". `p` traz nulo nas fontes que não foram consultadas (o item não entra na conta).
  */
 export function resumoDoInicio(p: PendenciasDoInicio, fontes: FontesDoResumo): ResumoDoInicio {
-  const estados = Object.values(fontes);
+  const estados = Object.values(fontes).filter((e): e is EstadoDaFonte => e !== undefined);
   const incompleto = estados.some((e) => e === 'semAcesso' || e === 'falhou');
   const passo = proximoPassoDoInicio(p);
   if (passo) return { tipo: 'pendencia', passo, aviso: incompleto ? TEXTO_NAO_CONFERIU_TUDO : null };

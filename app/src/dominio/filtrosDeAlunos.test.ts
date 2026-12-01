@@ -25,7 +25,7 @@ describe('lerDoEndereco', () => {
     }, true);
     expect(lido).toEqual({
       situacao: 'INATIVO', responsaveis: [ID, SEM_RESPONSAVEL], acesso: ['SEM', 'AGUARDANDO'], atualizacao: ['ATRASADA', 'SEM_PASTA'],
-      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', tags: [TAG_A],
+      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', tags: [TAG_A], emAtraso: false, ordem: 'NOME',
     });
   });
 
@@ -142,6 +142,43 @@ describe('tags', () => {
 
   it('o filtro vale para toda a equipe (ALUNO_LER) e não é tirado sem permissão extra', () => {
     expect(semOQueNaoPode(f({ tags: [TAG_A] }), nada).tags).toEqual([TAG_A]);
+  });
+});
+
+describe('em atraso e ordem por atraso (FINANCEIRO_LER)', () => {
+  const comFinanceiro = permissoesDosFiltros((c) => todas.has(c) || c === 'FINANCEIRO_LER', true);
+
+  it('só aparecem com FINANCEIRO_LER e o financeiro ligado: o filtro em Situação, a ordem por último', () => {
+    expect(filtrosVisiveis(comFinanceiro)).toEqual(['situacao', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'emAtraso', 'registro', 'ordem']);
+    expect(permissoesDosFiltros((c) => c === 'FINANCEIRO_LER', false).financeiro).toBe(false);
+    expect(permissoesDosFiltros(() => false, true).financeiro).toBe(false);
+    expect(filtrosVisiveis(tudo)).not.toContain('emAtraso');
+  });
+
+  it('vão ao endereço com os nomes da API, voltam iguais e vão ao pedido só quando ligados, no fim', () => {
+    const filtros = f({ emAtraso: true, ordem: 'ATRASO', responsaveis: [MEUS] });
+    const q = paraEndereco(filtros, false);
+    expect(q).toEqual({ meus: 'true', emAtraso: 'true', ordem: 'ATRASO' });
+    expect(lerDoEndereco(q, false)).toEqual(filtros);
+    expect(pedidoDaApi(filtros, EU)).toEqual([['situacao', 'ATIVO'], ['meus', 'true'], ['emAtraso', 'true'], ['ordem', 'ATRASO']]);
+    expect(pedidoDaApi(SEM_FILTROS, EU)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
+    expect(lerDoEndereco({ emAtraso: 'sim', ordem: 'VALOR' }, false)).toEqual(SEM_FILTROS);
+  });
+
+  it('chips, contagem, ✕ e chave', () => {
+    const filtros = f({ pastaARenovar: true, emAtraso: true, registro: 'NUNCA', ordem: 'ATRASO' });
+    expect(chipsDosFiltros(filtros).map((c) => c.texto)).toEqual(['Pasta a renovar', 'Cobrança: Em atraso', 'Último registro: Nunca registrou', 'Ordem: Mais dias de atraso']);
+    expect(quantosFiltros(filtros)).toBe(4);
+    expect(semOFiltro(filtros, 'emAtraso').emAtraso).toBe(false);
+    expect(semOFiltro(filtros, 'ordem').ordem).toBe('NOME');
+    expect(chaveDosFiltros(f({ emAtraso: true }))).not.toBe(chaveDosFiltros(SEM_FILTROS));
+    expect(chaveDosFiltros(f({ ordem: 'ATRASO' }))).not.toBe(chaveDosFiltros(SEM_FILTROS));
+  });
+
+  it('do endereço sem a permissão: tirados antes de ir à API (seria 403)', () => {
+    const doEndereco = f({ emAtraso: true, ordem: 'ATRASO' });
+    expect(semOQueNaoPode(doEndereco, tudo)).toEqual(SEM_FILTROS);
+    expect(semOQueNaoPode(doEndereco, comFinanceiro)).toEqual(doEndereco);
   });
 });
 

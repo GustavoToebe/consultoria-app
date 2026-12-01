@@ -119,6 +119,87 @@ test('lembretes: erro ao carregar mostra "Tentar de novo" e depois o cartão', a
   expect(errosDaPagina.filter((e) => !/500/.test(e))).toEqual([]);
 });
 
+// Cartão Atraso (30/11, `docs/planos/inadimplencia.md`): aviso ao treinador (1 a 60) e pausa automática (3 a 60), cada um
+// com interruptor e dias; vão no mesmo PUT dos lembretes, sempre os quatro campos.
+const aviso = (page: Page) => page.getByRole('switch', { name: 'Avisar-me quando um aluno atrasar' });
+const pausa = (page: Page) => page.getByRole('switch', { name: 'Pausar o acesso automaticamente por atraso' });
+const diasDoAviso = (page: Page) => page.getByLabel('Dias de atraso para avisar', { exact: true });
+const diasDaPausa = (page: Page) => page.getByLabel('Dias de atraso para pausar', { exact: true });
+
+for (const largura of [390, 1280]) {
+  test(`atraso ${largura} px: desligados por padrão; ligar, conferir a faixa no campo e salvar manda os quatro campos`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, errosDaPagina } = await abrir(page, 'lembretes', estadoFinanceiro());
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Atraso', exact: true }) });
+
+    await expect(cartao.getByText('Aviso de atraso desligado; pausa automática desligada.')).toBeVisible();
+    await expect(aviso(page)).not.toBeChecked();
+    await expect(pausa(page)).not.toBeChecked();
+    await expect(diasDoAviso(page)).toHaveValue('3');
+    await expect(diasDoAviso(page)).not.toBeEditable();
+    await expect(diasDaPausa(page)).toHaveValue('10');
+    await expect(diasDaPausa(page)).not.toBeEditable();
+    await expect(cartao.getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
+    await expect(cartao.getByText(/3 dias antes/)).toBeVisible();
+
+    // Aviso: fora da faixa, o erro fica no campo e o Salvar trava com o motivo.
+    await aviso(page).click();
+    await expect(diasDoAviso(page)).toBeEditable();
+    await diasDoAviso(page).fill('0');
+    await expect(cartao.getByText('Use de 1 a 60 dias.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+    await diasDoAviso(page).fill('5');
+    await expect(cartao.getByText('Use de 1 a 60 dias.')).toHaveCount(0);
+
+    // Pausa: de 3 a 60.
+    await pausa(page).click();
+    await diasDaPausa(page).fill('2');
+    await expect(cartao.getByText('Use de 3 a 60 dias.')).toBeVisible();
+    await diasDaPausa(page).fill('15');
+    await expect(cartao.getByText('Aviso com 5 dias de atraso; pausa automática com 15 dias.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByText('Lembretes salvos.')).toBeVisible();
+    const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/lembretes');
+    expect(put?.corpo).toEqual({
+      ligado: false, diasAntes: 3, noDia: true, diasDepois: 3, versao: null,
+      atrasoAvisoLigado: true, atrasoAvisoDias: 5, pausaAutomaticaLigada: true, pausaAutomaticaDias: 15,
+    });
+    await expect(page.getByText('Alterações não salvas', { exact: true })).toHaveCount(0);
+    await expect(pausa(page)).toBeChecked();
+    await semRolagemHorizontal(page);
+    await capturar(page, `lembretes-atraso-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('atraso: desligar com um número inválido volta ao salvo; o 422 da API aparece no campo', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const estado = estadoFinanceiro({ lembretes: { ...LEMBRETES_PADRAO, versao: 0, pausaAutomaticaLigada: true, pausaAutomaticaDias: 12 } });
+  const { errosDaPagina } = await abrir(page, 'lembretes', estado, {
+    'PUT /financeiro/lembretes': {
+      status: 422,
+      corpo: { status: 422, message: 'Confira os lembretes de cobrança.', codigo: 'LEMBRETES_INVALIDOS', fieldErrors: [{ field: 'pausaAutomaticaDias', message: 'Use de 3 a 60 dias.' }] },
+    },
+  });
+  const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Atraso', exact: true }) });
+  await expect(diasDaPausa(page)).toHaveValue('12');
+
+  await diasDaPausa(page).fill('');
+  await expect(cartao.getByText('Informe de 3 a 60 dias.')).toBeVisible();
+  await pausa(page).click();
+  await expect(diasDaPausa(page)).toHaveValue('12');
+  await expect(cartao.getByText('Informe de 3 a 60 dias.')).toHaveCount(0);
+
+  // Religa e salva: a recusa do servidor fica no campo, sem perder o que está na tela.
+  await pausa(page).click();
+  await diasDaPausa(page).fill('20');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(cartao.getByText('Use de 3 a 60 dias.')).toBeVisible();
+  await expect(diasDaPausa(page)).toHaveValue('20');
+  expect(errosDaPagina.filter((e) => !/422/.test(e))).toEqual([]);
+});
+
 test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o que falta; o link do plano leva a Planos', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, 'recebimento', estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } }));

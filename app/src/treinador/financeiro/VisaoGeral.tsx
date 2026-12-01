@@ -1,24 +1,20 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import type { CobrancaResponse, Inadimplente, PaginaInadimplentes } from '../../api/financeiroTipos';
-import { listarCobrancasDoAluno, listarInadimplentes, painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
+import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, atrasoParaTela, cartoesDoPainel, DEFINICOES_DO_PAINEL, hojeEmBrasilia, inadimplenciaParaTela, LIMITES_DOS_DADOS,
-  liquidoParaTela, listaTrazOutraBase, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, vencidasDoPeriodo, type AtalhoDePeriodo, type CartaoDoPainel,
-  NOTA_CONSIDERA_GERADAS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, hojeEmBrasilia, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
+  type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
 import { LARGURA_COLUNA_DE_APOIO, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
-import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { contagemParaTela } from '../../dominio/numeros';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, LARGURA_FORMULARIO, LARGURA_MAXIMA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
+import { espaco, LARGURA_FORMULARIO, LARGURA_MAXIMA } from '../../tema/tokens';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
@@ -30,14 +26,13 @@ import { textoDoErro } from '../../ui/erros';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { GraficoBarras } from '../../ui/GraficoBarras';
 import { ItemDeLista } from '../../ui/ItemDeLista';
-import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
-import { FolhaDaCobranca } from './FolhaDaCobranca';
+import { InadimplentesPorAluno } from './InadimplentesPorAluno';
 import { ResultadoDoMes } from './ResultadoDoMes';
 
 /**
@@ -48,50 +43,29 @@ import { ResultadoDoMes } from './ResultadoDoMes';
  * movimento), renovações, próximos recebimentos e líquido, o resultado do mês, as quebras (forma e plano) e o "como
  * calculamos". Blocos da mesma linha dividem a largura medida (`LinhaDeBlocos`); sem largura, empilham nessa ordem.
  */
-export function VisaoGeral({ escopo, aoMudarEscopo, podeAlterar }: {
+export function VisaoGeral({ escopo, aoMudarEscopo }: {
   escopo: Responsabilidade;
   aoMudarEscopo: (v: Responsabilidade) => void;
-  podeAlterar: boolean;
 }) {
-  const { avisar } = useAviso();
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>('6m');
   const periodo = useMemo(() => periodoDoPainel(atalho, hojeEmBrasilia()), [atalho]);
   const meus = escopo === 'meus';
   const painel = useCarregar(`painel|${periodo.de}|${periodo.ate}|${meus}`, () => painelFinanceiro({ ...periodo, meus }));
-  const atrasados = useCarregar(`inadimplentes|${meus}`, () => listarInadimplentes({ meus, pagina: 0 }));
   // A rota segue o escopo (não filtra por período). Falhar aqui não derruba a tela; o cartão só fica de fora.
   const renovacoes = useCarregar(`visao-geral-financeiro|${meus}`, () => visaoGeralDoFinanceiro({ meus }));
-  const [aberta, setAberta] = useState<{ cobranca: CobrancaResponse; emBaixa: boolean } | null>(null);
-  const [buscando, setBuscando] = useState<string | null>(null);
   const { recarregar: recarregarPainel } = painel;
-  const { recarregar: recarregarAtrasados } = atrasados;
   const { recarregar: recarregarRenovacoes } = renovacoes;
   const dados = painel.dados;
-  // Voltando da ficha ou de outra tela, os números são buscados de novo.
-  useFocusEffect(useCallback(() => { recarregarPainel(); recarregarAtrasados(); recarregarRenovacoes(); }, [recarregarPainel, recarregarAtrasados, recarregarRenovacoes]));
-
-  // A lista de inadimplentes não traz a versão da cobrança: busca a do aluno para abrir (ou dar a baixa) com ela.
-  const abrirCobrancaDe = (i: Inadimplente, emBaixa: boolean) => {
-    setBuscando(i.cobrancaId);
-    listarCobrancasDoAluno(i.alunoId).then(
-      (lista) => {
-        setBuscando(null);
-        const c = lista.find((x) => x.id === i.cobrancaId);
-        if (c) setAberta({ cobranca: c, emBaixa });
-        else {
-          avisar('Essa cobrança mudou. Recarregamos a lista para você conferir.', 'neutro');
-          recarregarAtrasados();
-        }
-      },
-      (e: unknown) => { setBuscando(null); avisar(textoDoErro(e), 'perigo'); },
-    );
-  };
-  const aoMudar = () => { recarregarPainel(); recarregarAtrasados(); };
+  // Voltando da ficha ou de outra tela, os números são buscados de novo (a lista de inadimplentes recarrega sozinha).
+  useFocusEffect(useCallback(() => { recarregarPainel(); recarregarRenovacoes(); }, [recarregarPainel, recarregarRenovacoes]));
   const { largura: larguraDaVisao, aoMedir: aoMedirVisao } = useFaixaDeLargura();
   const comApoio = visaoGeralComColunaDeApoio(larguraDaVisao);
+  // Uma baixa ou renegociação na lista muda os números do período e o cartão "Vencidas": o painel é buscado de novo.
   const inadimplencia = dados ? (
-    <Inadimplencia painel={dados.inadimplencia} vencidasNoPeriodo={vencidasDoPeriodo(dados.cartoes.emAtraso)} lista={atrasados}
-      buscando={buscando} podeAlterar={podeAlterar} aoAbrir={(i) => abrirCobrancaDe(i, false)} aoRegistrar={(i) => abrirCobrancaDe(i, true)} />
+    <>
+      <Inadimplencia painel={dados.inadimplencia} venceuNoPeriodo={dados.cartoes.venceuNoPeriodo} />
+      <View style={estilos.blocoLimitado}><InadimplentesPorAluno meus={meus} aoMudar={recarregarPainel} /></View>
+    </>
   ) : null;
   const mensal = dados ? (
     <LinhaDeBlocos nome="mensal" minimo={MINIMO_MENSAL} larguraMaxima={LARGURA_MAXIMA}>
@@ -196,15 +170,13 @@ export function VisaoGeral({ escopo, aoMudarEscopo, podeAlterar }: {
           </Cartao>
         </>
       ) : null}
-      <FolhaDaCobranca cobranca={aberta?.cobranca ?? null} podeAlterar={podeAlterar} abrirEmBaixa={aberta?.emBaixa} mostrarFicha
-        aoFechar={() => setAberta(null)} aoMudar={aoMudar} />
     </View>
   );
 }
 
 /**
  * Tom de um número do período (cor como sinal, 25/11: sem azul nem roxo no Financeiro): recebido `sucesso`, a receber
- * `atencao`, em atraso `perigo`; recorrente, pagantes e valor médio ficam neutros (não são situação). A função de cor vem da
+ * `atencao`, vencidas `perigo`; recorrente, pagantes e valor médio ficam neutros (não são situação). A função de cor vem da
  * `enfase` de `cartoesDoPainel`; negativo, zero e "—" saem neutros. Os seis dividem a linha em colunas iguais
  * (`GradeDeIndicadores`): 6, 3 + 3, 2 ou 1.
  */
@@ -307,105 +279,28 @@ function Liquido({ liquido }: { liquido: Parameters<typeof liquidoParaTela>[0] }
 }
 
 /**
- * Inadimplência e a fila de quem está com cobrança vencida. No PC é tabela com "Registrar pagamento" (atalho, abre a
- * cobrança já no formulário) e "Abrir ficha"; no celular cada linha é um item que abre a cobrança, onde ficam os mesmos
- * botões (na tabela empilhada os dois botões espremiam o nome do aluno).
+ * Inadimplência do período: o percentual e, ao lado, "Venceu neste período" (o vencido em aberto do período, de quanto foi
+ * cobrado nele, e quantas cobranças), com a nota que separa esse número do cartão "Vencidas" (todas, de qualquer data; D1 de
+ * `docs/planos/inadimplencia.md`). A lista de quem deve vem logo abaixo, no `InadimplentesPorAluno`, que tem outra base.
  */
-function Inadimplencia({ painel, vencidasNoPeriodo, lista, buscando, podeAlterar, aoAbrir, aoRegistrar }: {
+function Inadimplencia({ painel, venceuNoPeriodo }: {
   painel: Parameters<typeof inadimplenciaParaTela>[0];
-  /** Quantas cobranças entram no vencido do período (a API conta as mesmas do "Em atraso"). */
-  vencidasNoPeriodo: number | null;
-  lista: { dados?: PaginaInadimplentes; erro?: unknown; recarregar: () => void };
-  buscando: string | null;
-  podeAlterar: boolean;
-  aoAbrir: (i: Inadimplente) => void;
-  aoRegistrar: (i: Inadimplente) => void;
+  venceuNoPeriodo: Parameters<typeof venceuNoPeriodoParaTela>[1];
 }) {
-  const { width } = useWindowDimensions();
-  const { fatorTexto } = useTema();
-  const celular = width < LARGURA_MENU_LATERAL;
-  // A `Tabela` não tem largura "automática" (o cabeçalho da coluna de ações é vazio e não acompanharia as linhas):
-  // a largura dos dois botões (conferida nas capturas de 19/11; a de um só, sem `FINANCEIRO_ALTERAR`, é estimada) cresce
-  // com o texto ampliado.
-  const acoes = Math.round((podeAlterar ? LARGURA_DOS_DOIS_BOTOES : LARGURA_DE_UM_BOTAO) * fatorTexto);
-  const larguraMinima = larguraMinimaDaTabela(acoes);
-  // Mesma largura que a `Tabela` mede: decide se ela está em colunas ou em cartões.
-  const [larguraDaTabela, setLarguraDaTabela] = useState(0);
-  // Em colunas, botão de 44 centrado na primeira linha do nome (22): com as linhas alinhadas pelo topo, o rótulo do botão
-  // ficaria 11 px abaixo do nome. No cartão empilhado o topo já os centra, e a margem encostaria o botão na borda.
-  const recuoDosBotoes = larguraDaTabela >= larguraMinima ? -Math.max(0, (ALVO_TOQUE - LINHA_DO_NOME * fatorTexto) / 2) : 0;
   const i = inadimplenciaParaTela(painel);
-  const itens = lista.dados?.itens ?? [];
-  const temBase = !!painel && painel.percentual !== null && painel.vencidoCentavos !== null && painel.cobradoCentavos !== null;
-  const quantas = vencidasNoPeriodo !== null && vencidasNoPeriodo > 0 ? ` · ${contagemParaTela(vencidasNoPeriodo)} ${vencidasNoPeriodo === 1 ? 'cobrança' : 'cobranças'}` : '';
-  // A lista não tem filtro de período: quando ela traz o mesmo conjunto do resumo, repetir quantidade e valor só alonga o
-  // cartão; quando traz mais (vencidas antes do período), a frase diz que a base é outra.
-  const outraBase = listaTrazOutraBase(lista.dados, vencidasNoPeriodo, painel?.vencidoCentavos);
+  const venceu = venceuNoPeriodoParaTela(painel, venceuNoPeriodo);
   return (
-    <Cartao titulo="Inadimplência e cobranças vencidas" descricao={i.detalhe} style={estilos.blocoLimitado}>
-      {/* Resumo compacto, tudo do mesmo conjunto (vencidas no período): percentual, valor de quanto venceu e quantidade. */}
-      <View style={estilos.resumo} accessible accessibilityLabel={`Inadimplência: ${i.comBase}${quantas}`}>
+    <Cartao titulo="Inadimplência no período" descricao={i.detalhe} style={estilos.blocoLimitado}>
+      <View style={estilos.resumo} accessible accessibilityLabel={`Inadimplência: ${i.percentual}${venceu ? ` · ${venceu}` : ''}`}>
         <Texto variante="destaque" numerico>{i.percentual}</Texto>
-        {temBase && painel ? (
-          <Texto numerico>{`${centavosParaTela(painel.vencidoCentavos)} de ${centavosParaTela(painel.cobradoCentavos)}${quantas}`}</Texto>
-        ) : null}
+        {venceu ? <Texto numerico>{venceu}</Texto> : null}
       </View>
-      {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
-      {lista.dados?.total === 0 ? <Texto variante="suave">Nenhuma cobrança vencida em aberto.</Texto> : null}
-      {outraBase && lista.dados ? (
-        <Texto variante="suave">
-          A lista abaixo traz todas as vencidas em aberto, de qualquer data, não só as do período.
-        </Texto>
-      ) : null}
-      {itens.length > 0 && celular ? (
-        <View accessibilityRole="list" accessibilityLabel="Cobranças vencidas em aberto" style={estilos.lista}>
-          {itens.map((x) => (
-            <ItemDeLista key={x.cobrancaId} titulo={x.alunoNome ?? '—'}
-              detalhe={`${centavosParaTela(x.valorCentavos)} · venceu ${dataSemAnoCorrente(x.vencimento, hojeEmBrasilia())} · ${atrasoParaTela(x.diasDeAtraso)}`} numerico
-              aoTocar={() => aoAbrir(x)} rotulo={`Abrir cobrança vencida de ${x.alunoNome ?? 'aluno'}, ${dataParaTela(x.vencimento)}`} />
-          ))}
-        </View>
-      ) : null}
-      {itens.length > 0 && !celular ? (
-        <View onLayout={(e) => setLarguraDaTabela(e.nativeEvent.layout.width)}>
-          <Tabela rotulo="Cobranças vencidas em aberto" linhas={itens} chave={(x) => x.cobrancaId} vao={VAO_DA_TABELA} alinharLinhas="topo"
-            larguraMinima={larguraMinima} colunas={[
-            { chave: 'aluno', titulo: 'Aluno', principal: true, flex: 2, minimo: MINIMOS.aluno, render: (x) => <Texto variante="bloco" numberOfLines={2}>{x.alunoNome ?? '—'}</Texto> },
-            { chave: 'valor', titulo: 'Valor', alinhar: 'direita', flex: 1, minimo: MINIMOS.valor, render: (x) => <Texto numerico>{centavosParaTela(x.valorCentavos)}</Texto> },
-            { chave: 'vencimento', titulo: 'Venceu em', flex: 1, minimo: MINIMOS.vencimento, render: (x) => <Texto numerico>{dataParaTela(x.vencimento)}</Texto> },
-            { chave: 'atraso', titulo: 'Atraso', flex: 1, minimo: MINIMOS.atraso, render: (x) => <Texto>{atrasoParaTela(x.diasDeAtraso)}</Texto> },
-            { chave: 'acoes', titulo: 'Ações', acao: true, largura: acoes, render: (x) => (
-              <LinhaDeAcoes alinhar="fim" style={{ marginVertical: recuoDosBotoes }}>
-                {podeAlterar ? <Botao rotulo="Registrar pagamento" tipo="secundario" carregando={buscando === x.cobrancaId}
-                  rotuloAcessivel={`Registrar pagamento de ${x.alunoNome ?? 'aluno'}, vencida em ${dataParaTela(x.vencimento)}`} aoTocar={() => aoRegistrar(x)} /> : null}
-                <Botao rotulo="Abrir ficha" tipo="fantasma" rotuloAcessivel={`Abrir ficha de ${x.alunoNome ?? 'aluno'}`}
-                  aoTocar={() => router.push(`/treinador/alunos/${x.alunoId}?aba=ficha`)} />
-              </LinhaDeAcoes>
-            ) },
-          ]} />
-        </View>
-      ) : null}
+      {venceu ? <Texto variante="suave" style={estilos.textoCorrido}>{NOTA_VENCEU_NO_PERIODO}</Texto> : null}
     </Cartao>
   );
 }
 
 const VAO = espaco(2);
-/**
- * Tabela de inadimplência (financeiro 19/11): Aluno flex 2, Valor, Venceu em e Atraso flex 1, ações na largura dos
- * botões, 24 px entre colunas. Mínimos: o nome em duas linhas, "R$ 100.000,00" e "05/10/2026" na fonte numérica de 15 px
- * e o atraso que quebra em duas linhas ("197 dias / de atraso"). Abaixo da soma (mínimos + ações + vãos + 24 de recuo da
- * linha), a `Tabela` vira cartões, como antes; no celular, a lista de itens.
- */
-const VAO_DA_TABELA = espaco(3);
-const MINIMOS = { aluno: 160, valor: 120, vencimento: 96, atraso: 96 };
-const LARGURA_DOS_DOIS_BOTOES = 320;
-const LARGURA_DE_UM_BOTAO = 124;
-/** Altura da linha da variante `bloco` (o nome do aluno). */
-const LINHA_DO_NOME = 22;
-function larguraMinimaDaTabela(acoes: number): number {
-  const m = MINIMOS.aluno + MINIMOS.valor + MINIMOS.vencimento + MINIMOS.atraso;
-  return m + acoes + VAO_DA_TABELA * 4 + espaco(3);
-}
 /**
  * Largura mínima de cada bloco para ficar lado a lado. Mensal: o gráfico vira tabela abaixo de 420 px de desenho
  * (`GraficoBarras`), e 480 por cartão o mantém de pé com o recuo. Tabela das quebras: a `Tabela` empilha abaixo de 300

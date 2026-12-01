@@ -97,7 +97,8 @@ import {
   validarRecebimentoOnline,
   valorEQuantidadeParaTela,
   vencidasDoPeriodo,
-  listaTrazOutraBase,
+  venceuNoPeriodoParaTela,
+  NOTA_VENCIDAS_DE_QUALQUER_DATA,
   MOTIVO_SEM_PAGANTES,
 } from './financeiro';
 
@@ -273,24 +274,23 @@ describe('contas do painel', () => {
     expect(vencidasDoPeriodo(undefined)).toBeNull();
     expect(vencidasDoPeriodo({ valorCentavos: null })).toBeNull();
   });
-  it('a lista de vencidas só "traz outra base" com a quantidade do período em mãos', () => {
-    const lista = { total: 4, valorTotalCentavos: 40000 };
-    expect(listaTrazOutraBase(lista, 4, 40000)).toBe(false);
-    expect(listaTrazOutraBase(lista, 2, 40000)).toBe(true);
-    expect(listaTrazOutraBase(lista, 4, 10000)).toBe(true);
-    // Nada venceu no período (a API mandou 0 e valor nulo) e a lista tem vencidas antigas: outra base.
-    expect(listaTrazOutraBase(lista, 0, null)).toBe(true);
-    // Sem a quantidade do período (nulo) não há com o que comparar: não afirma nada (antes virava 0 e afirmava).
-    expect(listaTrazOutraBase(lista, null, null)).toBe(false);
-    expect(listaTrazOutraBase({ total: 0, valorTotalCentavos: null }, 0, null)).toBe(false);
-    expect(listaTrazOutraBase(undefined, 3, 100)).toBe(false);
+  it('"Venceu neste período" ao lado do percentual: vencido de cobrado e a quantidade do período; sem base, nada', () => {
+    const i = { percentual: 12.5, vencidoCentavos: 30000, cobradoCentavos: 240000 };
+    expect(espacos(venceuNoPeriodoParaTela(i, { valorCentavos: 30000, cobrancas: 2 }) ?? '')).toBe('Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças');
+    expect(espacos(venceuNoPeriodoParaTela(i, { valorCentavos: 30000, cobrancas: 1 }) ?? '')).toBe('Venceu neste período: R$ 300,00 de R$ 2.400,00 · 1 cobrança');
+    // Tudo pago: 0% com a base e sem quantidade (0 cobranças não se escreve); sem o número do período, sem quantidade.
+    expect(espacos(venceuNoPeriodoParaTela({ percentual: 0, vencidoCentavos: 0, cobradoCentavos: 50000 }, { valorCentavos: 0, cobrancas: 0 }) ?? '')).toBe('Venceu neste período: R$ 0,00 de R$ 500,00');
+    expect(espacos(venceuNoPeriodoParaTela(i, undefined) ?? '')).toBe('Venceu neste período: R$ 300,00 de R$ 2.400,00');
+    expect(venceuNoPeriodoParaTela({ percentual: null, vencidoCentavos: null, cobradoCentavos: null }, { valorCentavos: 0, cobrancas: 0 })).toBeNull();
+    expect(venceuNoPeriodoParaTela(null, null)).toBeNull();
   });
   // 13/11: a API devolve 0 na consulta válida e vazia; o app não converte nulo em zero.
   it('cartões com tudo nulo (sem dado): "—" em tudo, sem zero inventado', () => {
     const cartoes = cartoesDoPainel({
       recebidoCentavos: null,
       aReceberCentavos: null,
-      emAtraso: { valorCentavos: null, cobrancas: 0 },
+      vencidas: { valorCentavos: null, cobrancas: 0 },
+      venceuNoPeriodo: { valorCentavos: null, cobrancas: 0 },
       receitaRecorrenteMensalCentavos: null,
       alunosPagantes: null,
       valorMedioPorAlunoCentavos: null,
@@ -299,13 +299,14 @@ describe('contas do painel', () => {
     expect(cartoes.map((c) => espacos(c.valor))).toEqual(['—', '—', '—', '—', '—', '—']);
     expect(cartoes.map((c) => c.enfase)).toEqual(Array(6).fill('indisponivel'));
     expect(cartoes[5].motivo).toBe(MOTIVO_SEM_PAGANTES);
-    expect(cartoes[2].detalhe).toBe(NOTA_CONSIDERA_GERADAS);
+    expect(cartoes[2].detalhe).toBe(NOTA_VENCIDAS_DE_QUALQUER_DATA);
   });
   it('cartões com consulta válida e vazia (zeros da API): R$ 0,00 e 0 em cinza, médio indisponível', () => {
     const cartoes = cartoesDoPainel({
       recebidoCentavos: 0,
       aReceberCentavos: 0,
-      emAtraso: { valorCentavos: 0, cobrancas: 0 },
+      vencidas: { valorCentavos: 0, cobrancas: 0 },
+      venceuNoPeriodo: { valorCentavos: 0, cobrancas: 0 },
       receitaRecorrenteMensalCentavos: 0,
       alunosPagantes: 0,
       valorMedioPorAlunoCentavos: null,
@@ -314,13 +315,13 @@ describe('contas do painel', () => {
     expect(cartoes.map((c) => c.enfase)).toEqual(['zero', 'zero', 'zero', 'zero', 'zero', 'indisponivel']);
   });
   it('valor médio é medida calculada: 0 com base válida não vira o zero apagado, e sem pagante segue "—"', () => {
-    const c = { recebidoCentavos: 0, aReceberCentavos: 0, emAtraso: { valorCentavos: 0, cobrancas: 0 }, receitaRecorrenteMensalCentavos: 0, alunosPagantes: 2 };
+    const c = { recebidoCentavos: 0, aReceberCentavos: 0, vencidas: { valorCentavos: 0, cobrancas: 0 }, venceuNoPeriodo: { valorCentavos: 0, cobrancas: 0 }, receitaRecorrenteMensalCentavos: 0, alunosPagantes: 2 };
     expect(cartoesDoPainel({ ...c, valorMedioPorAlunoCentavos: 0 })[5].enfase).toBe('neutro');
     expect(cartoesDoPainel({ ...c, valorMedioPorAlunoCentavos: null })[5].enfase).toBe('indisponivel');
   });
-  it('em atraso sem soma mas com cobranças não vira zero (a contagem não confirma a ausência)', () => {
+  it('vencidas sem soma mas com cobranças não vira zero (a contagem não confirma a ausência)', () => {
     const [, , atraso] = cartoesDoPainel({
-      recebidoCentavos: 0, aReceberCentavos: 0, emAtraso: { valorCentavos: null, cobrancas: 2 },
+      recebidoCentavos: 0, aReceberCentavos: 0, vencidas: { valorCentavos: null, cobrancas: 2 }, venceuNoPeriodo: { valorCentavos: null, cobrancas: 0 },
       receitaRecorrenteMensalCentavos: 0, alunosPagantes: 0, valorMedioPorAlunoCentavos: null,
     });
     expect(atraso.valor).toBe('—');
@@ -330,17 +331,20 @@ describe('contas do painel', () => {
     const cartoes = cartoesDoPainel({
       recebidoCentavos: 120000,
       aReceberCentavos: 50000,
-      emAtraso: { valorCentavos: 10000, cobrancas: 1 },
+      vencidas: { valorCentavos: 10000, cobrancas: 1 },
+      venceuNoPeriodo: { valorCentavos: 5000, cobrancas: 1 },
       receitaRecorrenteMensalCentavos: 90000,
       alunosPagantes: 3,
       valorMedioPorAlunoCentavos: 30000,
     });
     expect(espacos(cartoes[0].valor)).toBe('R$ 1.200,00');
     expect(cartoes[1].detalhe).toContain(NOTA_CONSIDERA_GERADAS);
-    expect(cartoes[2].detalhe).toContain(NOTA_CONSIDERA_GERADAS);
-    expect(cartoes[2].detalhe).toContain('1 cobrança');
+    // "Vencidas" são todas, sem recorte do período (o mesmo número do Início): R$ 100,00, não os R$ 50,00 do período.
+    expect(cartoes[2].titulo).toBe('Vencidas');
+    expect(espacos(cartoes[2].valor)).toBe('R$ 100,00');
+    expect(cartoes[2].detalhe).toBe(`1 cobrança · ${NOTA_VENCIDAS_DE_QUALQUER_DATA}`);
     expect(cartoes[4].valor).toBe('3');
-    // Cor só de situação, sem azul nem roxo (25/11): recebido verde, a receber âmbar, em atraso vermelho; o resto neutro.
+    // Cor só de situação, sem azul nem roxo (25/11): recebido verde, a receber âmbar, vencidas vermelho; o resto neutro.
     expect(cartoes.map((c) => c.enfase)).toEqual(['verde', 'ambar', 'vermelho', 'neutro', 'neutro', 'neutro']);
     expect(cartoes.map((c) => c.enfase)).not.toEqual(expect.arrayContaining(['azul', 'ciano', 'violeta']));
   });
@@ -778,6 +782,7 @@ describe('recebimento online: link e selo', () => {
     expect(valores).toContain('ESTORNADA');
     expect(valores).toContain('CONTESTADA');
     expect(FILTROS_DE_SITUACAO.find((f) => f.valor === 'ESTORNADA')?.rotulo).toBe('Estornadas');
+    expect(FILTROS_DE_SITUACAO.find((f) => f.valor === 'RENEGOCIADA')?.rotulo).toBe('Renegociadas');
   });
 });
 

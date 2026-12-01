@@ -84,14 +84,15 @@ export const AVISO_LIQUIDO =
 export const DEFINICOES_DO_PAINEL: readonly { termo: string; explicacao: string }[] = [
   { termo: 'Recebido', explicacao: 'Soma das cobranças pagas no período, pela data do pagamento.' },
   { termo: 'A receber', explicacao: 'Cobranças em aberto com vencimento de hoje em diante.' },
-  { termo: 'Em atraso', explicacao: 'Cobranças em aberto com vencimento anterior a hoje (horário de Brasília).' },
+  { termo: 'Vencidas', explicacao: 'Todas as cobranças em aberto com vencimento anterior a hoje (horário de Brasília), de qualquer data: não muda com o período. É o mesmo número do Início.' },
+  { termo: 'Venceu neste período', explicacao: 'Das vencidas, só as que têm o vencimento dentro do período escolhido. É a base da inadimplência.' },
   { termo: 'Inadimplência', explicacao: 'Entre as cobranças que já venceram no período e não foram canceladas, a parte do valor que segue em aberto.' },
   { termo: 'Receita recorrente mensal', explicacao: 'Contratações ativas, sem parcela única, com o valor dividido pelos meses da periodicidade do plano.' },
 ];
 
 /** Parte 2, "Períodos e limites dos dados": o que vale para vários números ao mesmo tempo (não é definição de um só). */
 export const LIMITES_DOS_DADOS: readonly string[] = [
-  'Previsto, atrasado e inadimplência consideram as cobranças já geradas. A mensalidade é gerada todo mês, paga ou não, uma de cada vez: os meses depois da próxima cobrança ainda não entram no previsto.',
+  'Previsto, vencidas e inadimplência consideram as cobranças já geradas. A mensalidade é gerada todo mês, paga ou não, uma de cada vez: os meses depois da próxima cobrança ainda não entram no previsto.',
   'Resultado do mês: entradas menos saídas registradas, somando o recebido das cobranças com os lançamentos avulsos. Não é um resultado contábil.',
   'Com o filtro "Meus", os lançamentos avulsos ficam de fora, porque não pertencem a um aluno.',
 ];
@@ -296,7 +297,12 @@ export function resumoDaCobranca(
 
 // ---- Filtros da lista de cobranças ----
 
-export const FILTROS_DE_SITUACAO: { valor: FiltroDeSituacao; rotulo: string }[] = [
+/**
+ * As situações do filtro de cobranças: as gravadas e a derivada "Vencidas" (aberta com vencimento antes de hoje, decidida
+ * pela API). A renegociada entra desde 30/11 (a API já a aceita em `situacao=`).
+ */
+export type SituacaoDoFiltroDeCobrancas = FiltroDeSituacao;
+export const FILTROS_DE_SITUACAO: { valor: SituacaoDoFiltroDeCobrancas; rotulo: string }[] = [
   { valor: 'TODAS', rotulo: 'Todas' },
   { valor: 'ABERTA', rotulo: 'Em aberto' },
   { valor: 'VENCIDA', rotulo: 'Vencidas' },
@@ -304,6 +310,7 @@ export const FILTROS_DE_SITUACAO: { valor: FiltroDeSituacao; rotulo: string }[] 
   { valor: 'CANCELADA', rotulo: 'Canceladas' },
   { valor: 'ESTORNADA', rotulo: 'Estornadas' },
   { valor: 'CONTESTADA', rotulo: 'Contestadas' },
+  { valor: 'RENEGOCIADA', rotulo: 'Renegociadas' },
 ];
 
 // ---- O que cada botão pode fazer (a API confere de novo) ----
@@ -734,9 +741,13 @@ export interface CartaoDoPainel {
 /** Valor médio sem ninguém que pagou: a média não tem base (não é zero). */
 export const MOTIVO_SEM_PAGANTES = 'Sem pagamentos no período';
 
+/** Nota do cartão "Vencidas": ele não segue o período (o mesmo número do Início, D1 de `docs/planos/inadimplencia.md`). */
+export const NOTA_VENCIDAS_DE_QUALQUER_DATA = 'de qualquer data';
+
 /**
  * Os seis cartões, na ordem da tela. Cor só de situação (25/11, sem azul nem roxo no Financeiro): recebido verde, a receber
- * âmbar, em atraso vermelho. Recorrente, pagantes e valor médio ficam neutros: projeção, contagem e média não são situação (a
+ * âmbar, vencidas vermelho. "Vencidas" são TODAS as vencidas, sem recorte de período (o mesmo número do Início); o recorte
+ * do período ("Venceu neste período") fica com a inadimplência (`venceuNoPeriodoParaTela`). Recorrente, pagantes e valor médio ficam neutros: projeção, contagem e média não são situação (a
  * média é medida calculada: zero com base válida não é apagado, `enfaseDaMedida`).
  * Zero da API (consulta válida e vazia) aparece como R$ 0,00; nulo é sem dado e aparece "—". O valor médio, sem pagante,
  * fica indisponível.
@@ -744,7 +755,7 @@ export const MOTIVO_SEM_PAGANTES = 'Sem pagamentos no período';
 export function cartoesDoPainel(c: CartoesDoPainel): CartaoDoPainel[] {
   const recebido = c.recebidoCentavos;
   const aReceber = c.aReceberCentavos;
-  const atraso = c.emAtraso?.valorCentavos;
+  const vencidas = c.vencidas?.valorCentavos;
   const recorrente = c.receitaRecorrenteMensalCentavos;
   const pagantes = c.alunosPagantes;
   return [
@@ -757,13 +768,13 @@ export function cartoesDoPainel(c: CartoesDoPainel): CartaoDoPainel[] {
       detalhe: NOTA_CONSIDERA_GERADAS,
     },
     {
-      chave: 'emAtraso',
-      titulo: 'Em atraso',
-      valor: centavosParaTela(atraso),
-      enfase: enfaseDoNumero('vermelho', atraso),
-      detalhe: c.emAtraso?.cobrancas
-        ? `${contagemParaTela(c.emAtraso.cobrancas)} ${c.emAtraso.cobrancas === 1 ? 'cobrança' : 'cobranças'} · ${NOTA_CONSIDERA_GERADAS}`
-        : NOTA_CONSIDERA_GERADAS,
+      chave: 'vencidas',
+      titulo: 'Vencidas',
+      valor: centavosParaTela(vencidas),
+      enfase: enfaseDoNumero('vermelho', vencidas),
+      detalhe: c.vencidas?.cobrancas
+        ? `${contagemParaTela(c.vencidas.cobrancas)} ${c.vencidas.cobrancas === 1 ? 'cobrança' : 'cobranças'} · ${NOTA_VENCIDAS_DE_QUALQUER_DATA}`
+        : NOTA_VENCIDAS_DE_QUALQUER_DATA,
     },
     {
       chave: 'recorrente',
@@ -805,24 +816,29 @@ export function inadimplenciaParaTela(i: Painel['inadimplencia'] | null | undefi
 }
 
 /**
- * Quantas cobranças entram no vencido do período (a API conta as mesmas do "Em atraso"): `0` só quando a API mandou o
- * cartão e a quantidade 0; sem o cartão (ou sem número) é `null`, nunca zero.
+ * Quantas cobranças entram no vencido do período (`cartoes.venceuNoPeriodo`, as mesmas do vencido da inadimplência): `0` só
+ * quando a API mandou o número e a quantidade 0; sem ele (ou sem número) é `null`, nunca zero.
  */
-export function vencidasDoPeriodo(emAtraso: Partial<ValorEQuantidade> | null | undefined): number | null {
-  return typeof emAtraso?.cobrancas === 'number' && Number.isFinite(emAtraso.cobrancas) ? emAtraso.cobrancas : null;
+export function vencidasDoPeriodo(venceuNoPeriodo: Partial<ValorEQuantidade> | null | undefined): number | null {
+  return typeof venceuNoPeriodo?.cobrancas === 'number' && Number.isFinite(venceuNoPeriodo.cobrancas) ? venceuNoPeriodo.cobrancas : null;
 }
 
+/** Nota sob o "Venceu neste período": a diferença para o cartão "Vencidas" (D1 de `docs/planos/inadimplencia.md`). */
+export const NOTA_VENCEU_NO_PERIODO = 'Só as vencidas com vencimento dentro do período. O cartão Vencidas soma todas, de qualquer data.';
+
 /**
- * A lista de vencidas em aberto traz um conjunto maior que o resumo do período? Só diz que sim com a base do período em
- * mãos: sem a quantidade (`null`) não há com o que comparar e a frase "a lista traz todas as vencidas" não aparece.
+ * Ao lado do percentual da inadimplência: "Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças" (o vencido em
+ * aberto do período, do total cobrado nele, e quantas cobranças). Sem base (nada venceu no período), `null`: o percentual
+ * já mostra "—".
  */
-export function listaTrazOutraBase(
-  lista: { total: number; valorTotalCentavos: number | null } | null | undefined,
-  vencidasNoPeriodo: number | null,
-  vencidoCentavos: number | null | undefined,
-): boolean {
-  if (!lista || lista.total <= 0 || vencidasNoPeriodo === null) return false;
-  return lista.total !== vencidasNoPeriodo || lista.valorTotalCentavos !== (vencidoCentavos ?? null);
+export function venceuNoPeriodoParaTela(
+  i: Painel['inadimplencia'] | null | undefined,
+  venceuNoPeriodo: Partial<ValorEQuantidade> | null | undefined,
+): string | null {
+  if (!i || i.percentual === null || i.vencidoCentavos === null || i.cobradoCentavos === null) return null;
+  const n = vencidasDoPeriodo(venceuNoPeriodo);
+  const quantas = n !== null && n > 0 ? ` · ${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'}` : '';
+  return `Venceu neste período: ${centavosParaTela(i.vencidoCentavos)} de ${centavosParaTela(i.cobradoCentavos)}${quantas}`;
 }
 
 /** Líquido: sempre "indisponível" na Fase 1; nunca um desconto inventado. Mostra o bruto, quando houver. */

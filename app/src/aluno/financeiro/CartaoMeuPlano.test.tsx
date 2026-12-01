@@ -42,7 +42,10 @@ jest.mock('../../ui/CamposEmLinha', () => ({ CamposEmLinha: passa }));
 jest.mock('../../ui/CampoLeitura', () => ({ CampoLeitura: () => null }));
 jest.mock('../../ui/Selo', () => ({ Selo: () => null }));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => null }));
-jest.mock('../../ui/Estados', () => ({ MensagemErro: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto) }));
+jest.mock('../../ui/Estados', () => ({
+  MensagemErro: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
+  Alerta: ({ tom, texto }: { tom: string; texto: string }) => require('react').createElement(require('react-native').Text, null, `<${tom}: ${texto}>`),
+}));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 const { Platform, Text } = require('react-native') as typeof import('react-native');
@@ -209,5 +212,28 @@ describe('CartaoMeuPlano: Overtraining Pay (checkout transparente no app)', () =
     mockDados = { ...financeiro({ pagamentoOnline: false, formasDePagamento: ['MANUAL'] }), overtrainingPayDisponivel: true } as FinanceiroDoAluno;
     mockChaves = { ...chaves };
     expect(await textos(os)).toContain('[Pagar agora]');
+  });
+});
+
+describe('CartaoMeuPlano: aviso prévio da pausa automática', () => {
+  const AVISO = { pausaEm: '2026-11-08', diasRestantes: 3, valorCentavos: 15_000 };
+
+  it.each(['android', 'ios', 'web'] as const)('%s: o aviso no topo, em atenção, antes do plano; só informa', async (os) => {
+    mockDados = financeiro({ avisoDePausa: AVISO });
+    const t = await textos(os);
+    expect(t).toContain('<atencao: Seu acesso será pausado em 3 dias se a mensalidade de R$ 150,00 não for paga>');
+    expect(t.indexOf('<atencao:')).toBeLessThan(t.indexOf('Consultoria mensal'));
+  });
+
+  it('celular com a chave desligada: o aviso aparece e continua sem ação de pagamento', async () => {
+    mockDados = financeiro({ avisoDePausa: { ...AVISO, diasRestantes: 0 } });
+    const t = await textos('ios');
+    expect(t).toContain('pausado hoje se');
+    expect(t).not.toMatch(/\[Pagar|\[Copiar código Pix/);
+  });
+
+  it('sem aviso (nulo ou ausente), nada', async () => {
+    mockDados = financeiro({ avisoDePausa: null });
+    expect(await textos('web')).not.toContain('<atencao:');
   });
 });

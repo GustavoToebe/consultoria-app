@@ -3,7 +3,7 @@ import { ErroApi } from '@plataforma/web';
 import {
   acoesDoAcesso, comMotivoVisivel, ehFinanceiroIndisponivel, errosDoNovoEmail, MENSAGEM_EMAIL_EM_USO, MENSAGEM_FINANCEIRO_INDISPONIVEL,
   MOTIVO_SEM_COBRANCA_VENCIDA, motivoDoAcesso, motivoVisivel, notaDoAcessoDesativado, seloDoMotivo,
-  TEXTO_ACESSO_DESATIVADO, TEXTO_ACESSO_PAUSADO, traduzirErroDoAcesso, ultimoLoginNaLinha,
+  TEXTO_ACESSO_DESATIVADO, TEXTO_ACESSO_PAUSADO, textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from './acessoAoApp';
 import { seloDaSituacao } from './cabecalhoDaFicha';
 import { seloDoAcesso } from './cadastroDoAluno';
@@ -59,11 +59,11 @@ describe('motivoVisivel', () => {
     const motivo = motivoDoAcesso(aluno);
     expect(seloDoAcesso(aluno)).toEqual({ texto: TEXTO_ACESSO_DESATIVADO, tipo: 'neutro', ponto: true });
     expect(seloDaSituacao(aluno).texto).toBe(TEXTO_ACESSO_DESATIVADO);
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, emAtraso: false, acessoDesativadoMotivo: motivo })).toEqual([
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, acessoDesativadoMotivo: motivo })).toEqual([
       { texto: TEXTO_ACESSO_DESATIVADO, tipo: 'neutro', ponto: true }]);
     expect(notaDoAcessoDesativado(motivo!, '2026-11-20T12:00:00Z', new Date('2026-11-25T15:00:00Z'))).not.toMatch(/Pausado|cobrança vencida/);
     // Sem FINANCEIRO_LER a tela também não pode pausar nem reativar pelo Financeiro.
-    expect(acoesDoAcesso(aluno, { convite: true, financeiro: false, pausarVisivel: false }, null)).toEqual({ reativar: 'desativacao', pausar: null, desativar: false });
+    expect(acoesDoAcesso(aluno, { convite: true, financeiro: false, pausarVisivel: false }, null)).toEqual({ reativar: 'desativacao', pausar: null, desativar: false, pausaAutomatica: null });
   });
 });
 
@@ -71,36 +71,51 @@ describe('acoesDoAcesso', () => {
   const ativo = { ativo: true, anonimizado: false, temAcesso: true, acessoDesativadoMotivo: null } as const;
   const tudo = { convite: true, financeiro: true, pausarVisivel: true };
   test('acesso normal: pausar (com cobrança vencida) e desativar no ⋯, sem reativar', () => {
-    expect(acoesDoAcesso(ativo, tudo, true)).toEqual({ reativar: null, pausar: { motivo: null }, desativar: true });
+    expect(acoesDoAcesso(ativo, tudo, true)).toEqual({ reativar: null, pausar: { motivo: null }, desativar: true, pausaAutomatica: null });
   });
   test('sem cobrança vencida: pausar desabilitado com o motivo; sem saber (null), habilitado', () => {
     expect(acoesDoAcesso(ativo, tudo, false).pausar).toEqual({ motivo: MOTIVO_SEM_COBRANCA_VENCIDA });
     expect(acoesDoAcesso(ativo, tudo, null).pausar).toEqual({ motivo: null });
   });
   test('cada ação só com a sua permissão', () => {
-    expect(acoesDoAcesso(ativo, { ...tudo, financeiro: false }, true)).toEqual({ reativar: null, pausar: null, desativar: true });
-    expect(acoesDoAcesso(ativo, { ...tudo, convite: false }, true)).toEqual({ reativar: null, pausar: { motivo: null }, desativar: false });
+    expect(acoesDoAcesso(ativo, { ...tudo, financeiro: false }, true)).toEqual({ reativar: null, pausar: null, desativar: true, pausaAutomatica: null });
+    expect(acoesDoAcesso(ativo, { ...tudo, convite: false }, true)).toEqual({ reativar: null, pausar: { motivo: null }, desativar: false, pausaAutomatica: null });
     // Financeiro desligado: sem a cobrança vencida para conferir, o pausar some.
     expect(acoesDoAcesso(ativo, { ...tudo, pausarVisivel: false }, null).pausar).toBeNull();
   });
   test('MANUAL: só o reativar da equipe (ALUNO_CONVITE); nada no ⋯', () => {
     const manual = { ...ativo, acessoDesativadoMotivo: 'MANUAL' } as const;
-    expect(acoesDoAcesso(manual, tudo, true)).toEqual({ reativar: 'desativacao', pausar: null, desativar: false });
+    expect(acoesDoAcesso(manual, tudo, true)).toEqual({ reativar: 'desativacao', pausar: null, desativar: false, pausaAutomatica: null });
     expect(acoesDoAcesso(manual, { ...tudo, convite: false }, true).reativar).toBeNull();
   });
   test('ATRASO: o reativar do Financeiro e, no ⋯, só desativar (troca para MANUAL)', () => {
     const atraso = { ...ativo, acessoDesativadoMotivo: 'ATRASO' } as const;
-    expect(acoesDoAcesso(atraso, tudo, true)).toEqual({ reativar: 'pausa', pausar: null, desativar: true });
+    expect(acoesDoAcesso(atraso, tudo, true)).toEqual({ reativar: 'pausa', pausar: null, desativar: true, pausaAutomatica: null });
     expect(acoesDoAcesso(atraso, { ...tudo, financeiro: false }, true).reativar).toBeNull();
     // Pausado sem conta (a API deixa): reativar ainda aparece; desativar não (409 ALUNO_SEM_ACESSO).
-    expect(acoesDoAcesso({ ...atraso, temAcesso: false }, tudo, true)).toEqual({ reativar: 'pausa', pausar: null, desativar: false });
+    expect(acoesDoAcesso({ ...atraso, temAcesso: false }, tudo, true)).toEqual({ reativar: 'pausa', pausar: null, desativar: false, pausaAutomatica: null });
   });
   test('sem conta: nada a pausar nem desativar', () => {
-    expect(acoesDoAcesso({ ...ativo, temAcesso: false }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false });
+    expect(acoesDoAcesso({ ...ativo, temAcesso: false }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false, pausaAutomatica: null });
+  });
+  test('pausa automática: o item só com FINANCEIRO_ALTERAR, o financeiro à vista e o campo vindo na ficha', () => {
+    expect(acoesDoAcesso({ ...ativo, pausaAutomaticaNunca: false }, tudo, true).pausaAutomatica).toEqual({ nunca: false });
+    expect(acoesDoAcesso({ ...ativo, pausaAutomaticaNunca: true }, tudo, true).pausaAutomatica).toEqual({ nunca: true });
+    // Pausado por atraso também (vale para depois de quitar); ausente = sem saber, sem item.
+    expect(acoesDoAcesso({ ...ativo, acessoDesativadoMotivo: 'ATRASO', pausaAutomaticaNunca: false }, tudo, true).pausaAutomatica).toEqual({ nunca: false });
+    expect(acoesDoAcesso(ativo, tudo, true).pausaAutomatica).toBeNull();
+    for (const sem of [{ financeiro: false }, { pausarVisivel: false }]) {
+      expect(acoesDoAcesso({ ...ativo, pausaAutomaticaNunca: true }, { ...tudo, ...sem }, true).pausaAutomatica).toBeNull();
+    }
+    expect(acoesDoAcesso({ ...ativo, temAcesso: false, pausaAutomaticaNunca: false }, tudo, true).pausaAutomatica).toBeNull();
+    expect(acoesDoAcesso({ ...ativo, acessoDesativadoMotivo: 'MANUAL', pausaAutomaticaNunca: false }, tudo, true).pausaAutomatica).toBeNull();
+    expect(acoesDoAcesso({ ...ativo, ativo: false, pausaAutomaticaNunca: false }, tudo, true).pausaAutomatica).toBeNull();
+    expect(textosDaPausaAutomatica(false).rotulo).toBe('Nunca pausar automaticamente este aluno');
+    expect(textosDaPausaAutomatica(true).rotulo).toBe('Voltar a pausar automaticamente');
   });
   test('inativo ou anonimizado: nenhuma ação, nem reativar', () => {
-    expect(acoesDoAcesso({ ...ativo, ativo: false, acessoDesativadoMotivo: 'MANUAL' }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false });
-    expect(acoesDoAcesso({ ...ativo, anonimizado: true, acessoDesativadoMotivo: 'ATRASO' }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false });
+    expect(acoesDoAcesso({ ...ativo, ativo: false, acessoDesativadoMotivo: 'MANUAL' }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false, pausaAutomatica: null });
+    expect(acoesDoAcesso({ ...ativo, anonimizado: true, acessoDesativadoMotivo: 'ATRASO' }, tudo, true)).toEqual({ reativar: null, pausar: null, desativar: false, pausaAutomatica: null });
   });
 });
 

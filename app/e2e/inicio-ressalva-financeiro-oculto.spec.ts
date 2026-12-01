@@ -91,7 +91,7 @@ for (const largura of [1280, 390]) {
 test('financeiro desligado na plataforma (503): os cartões do Início dizem "Recurso desativado", sem zero e sem "Não carregou"', async ({ page }) => {
   const desligado = (_p: unknown, route: Parameters<typeof json>[0]) => json(route, erroApi(503, 'Indisponível.', 'FINANCEIRO_INDISPONIVEL').corpo, 503);
   const { errosDaPagina } = await abrirInicio(page, {
-    'GET /financeiro/inadimplentes': desligado, 'GET /financeiro/painel': desligado, 'GET /financeiro/cobrancas': desligado,
+    'GET /financeiro/inadimplentes/por-aluno': desligado, 'GET /financeiro/painel': desligado, 'GET /financeiro/cobrancas': desligado,
   });
   await expect(page.getByText('Recurso desativado', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Não carregou', { exact: true })).toHaveCount(0);
