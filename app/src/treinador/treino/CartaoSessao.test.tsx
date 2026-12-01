@@ -5,7 +5,7 @@ import { CartaoSessao } from './CartaoSessao';
 
 /**
  * Cabeçalho da sessão (SERIE-ABERTA 0.4): nome e "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho"; as ações
- * juntas ("Editar sessão", ← →, ⋯, "Excluir sessão"); "Editar sessão" abre e fecha os dados logo abaixo da faixa.
+ * juntas ("Editar sessão", ⋯, "Excluir sessão"; mover a sessão fica no ⋯, R1128-C11); "Editar sessão" abre e fecha os dados logo abaixo da faixa.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
@@ -25,7 +25,8 @@ const campoFalso = ({ rotulo }: { rotulo: string }) => require('react').createEl
 jest.mock('../../ui/Campo', () => ({ Campo: campoFalso }));
 jest.mock('../../ui/Campos', () => ({ CampoNumerico: campoFalso }));
 jest.mock('../../ui/EscolhaEmFolha', () => ({ EscolhaEmFolha: campoFalso }));
-jest.mock('../FolhaDeAcoes', () => ({ FolhaDeAcoes: () => null }));
+let mockAcoes: ({ rotulo: string; aoTocar: () => void } | null)[] = [];
+jest.mock('../FolhaDeAcoes', () => ({ FolhaDeAcoes: ({ acoes }: { acoes: typeof mockAcoes }) => { mockAcoes = acoes; return null; } }));
 jest.mock('../plano/BlocoAdicionar', () => ({ BlocoAdicionar: () => null, BotaoDoBloco: () => null }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -68,13 +69,27 @@ describe('CartaoSessao', () => {
     expect(textos(montar(sessao('b', [], [], { nome: 'Extra' })))).toContain('Sem dia fixo · Treino');
   });
 
-  it('ações juntas na ordem: Editar sessão, ← →, ⋯ e Excluir sessão', () => {
-    expect(rotulos(montar())).toEqual([
-      'Editar sessão', 'Mover sessão para antes', 'Mover sessão para depois', 'Mais ações da sessão Full Body 1', 'Excluir sessão: Full Body 1',
-    ]);
+  it('ações juntas na ordem: Editar sessão, ⋯ e Excluir sessão; sem as setas ← → (R1128-C11)', () => {
+    expect(rotulos(montar())).toEqual(['Editar sessão', 'Mais ações da sessão Full Body 1', 'Excluir sessão: Full Body 1']);
   });
 
-  it('modelo de sessão única: sem ← → nem Excluir, mas com Editar sessão', () => {
+  it('o ⋯ move a sessão (só para onde cabe) e salva o dia de treino', () => {
+    const movidas: number[] = [];
+    const menu = (posicao: number) => {
+      const raiz = montar(FULL_BODY, { posicao, aoMover: (d) => movidas.push(d) });
+      Renderer.act(() => tocaveis(raiz).find((x) => x.props.accessibilityLabel === 'Mais ações da sessão Full Body 1')!.props.onPress());
+      return mockAcoes.filter((a) => a !== null);
+    };
+    expect(menu(0).map((a) => a.rotulo)).toEqual(['Mover sessão para depois', 'Salvar como dia de treino']);
+    expect(menu(2).map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Salvar como dia de treino']);
+    const meio = menu(1);
+    expect(meio.map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Mover sessão para depois', 'Salvar como dia de treino']);
+    meio[0].aoTocar();
+    meio[1].aoTocar();
+    expect(movidas).toEqual([-1, 1]);
+  });
+
+  it('modelo de sessão única: sem mover nem Excluir, mas com Editar sessão', () => {
     expect(rotulos(montar(FULL_BODY, { total: 1, removivel: false, aoSalvarModelo: undefined }))).toEqual(['Editar sessão']);
   });
 

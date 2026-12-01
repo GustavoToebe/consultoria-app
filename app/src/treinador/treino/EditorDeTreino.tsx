@@ -32,6 +32,7 @@ import {
 } from '../../dominio/editorTreino';
 import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
 import { proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema } from '../../dominio/inspetorDoTreino';
+import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { BarraDesfazer, type Desfazer } from '../../treinador/plano/BarraDesfazer';
@@ -329,6 +330,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const alvoDaAlternativa = folha?.tipo === 'alternativa' ? folha : null;
   const principalDaAlternativa = alvoDaAlternativa ? c.sessoes[alvoDaAlternativa.sessao]?.exercicios.find((x) => x.uid === alvoDaAlternativa.exercicioUid) ?? null : null;
 
+  // "Mover para outra sessão" (R1128-C11): a lista é a mesma para todos os exercícios da sessão aberta.
+  const destinos = destinosDoMover(c.sessoes, indiceSelecionado);
+
   /** Props do exercício, as mesmas no cartão empilhado (uma coluna) e no inspetor (duas colunas). */
   const propsDoExercicio = (sessao: Sessao, e: ExercicioPlano, ei: number, noGrupo: boolean, descansoPorSerie: boolean): PropsDoInspetor => ({
     exercicio: e,
@@ -353,6 +357,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       }));
     },
     aoTirarDoGrupo: () => mudarGrupos((s) => tirarDoGrupo(s, ei)),
+    destinos,
+    // Pelo uid na hora de aplicar (o índice pode ter mudado); o aviso traz o Desfazer.
+    aoMoverParaSessao: (para) => comDesfazerNoAviso(`“${e.nome || 'Exercício'}” movido para ${destinos[para]?.rotulo ?? 'outra sessão'}.`, (a) => ({
+      ...a,
+      sessoes: moverParaOutraSessao(a.sessoes, indiceSelecionado, a.sessoes[indiceSelecionado]?.exercicios.findIndex((x) => x.uid === e.uid) ?? -1, para),
+    })),
     aoEscolherDaBiblioteca: () => setFolha({ tipo: 'biblioteca', alvo: { sessao: indiceSelecionado, exercicio: ei, cardio: e.modalidade === 'CARDIO' } }),
     aoUsarReceita: () => setFolha({ tipo: 'receitaSeries', alvo: { sessao: indiceSelecionado, exercicio: ei } }),
     aoSalvarReceita: () => setFolha({ tipo: 'salvarSeries', alvo: { sessao: indiceSelecionado, exercicio: ei } }),

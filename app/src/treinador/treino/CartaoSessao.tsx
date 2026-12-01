@@ -65,7 +65,7 @@ interface Props {
  * A sessão selecionada do plano (um dia). Cabeçalho (proposta de 27/11): o nome e, embaixo, "Segunda · Treino · 7
  * exercícios · 23 séries · 16 de trabalho"; as ações juntas à direita: "Editar sessão" (secundário; abre nome, dia, tipo
  * e observação logo abaixo da faixa, recolhido quando a sessão já tem nome; o nome acessível diz se há observação),
- * ← → (só com mais de uma sessão), ⋯ ("Salvar como dia de treino") e "Excluir sessão" (perigo). Embaixo, os
+ * ⋯ ("Mover sessão para antes/depois", com mais de uma sessão, e "Salvar como dia de treino") e "Excluir sessão" (perigo). Embaixo, os
  * exercícios e, no fim, adicionar exercício, cardio, modelos e criar grupo. A sessão não tem moldura, só a faixa do título.
  */
 export function CartaoSessao(p: Props) {
@@ -80,7 +80,12 @@ export function CartaoSessao(p: Props) {
   // O texto livre de cardio da sessão só aparece enquanto existir; cardio novo é um exercício de cardio ("+ Adicionar cardio").
   const [comTextoDeCardio] = useState(!!s.cardio);
   const [menu, setMenu] = useState(false);
-  const acoesDoMenu = p.aoSalvarModelo ? [{ rotulo: rotuloSalvarComo('SESSAO_TREINO'), detalhe: 'Guarda uma cópia no Planejamento.', Icone: Save, aoTocar: p.aoSalvarModelo }] : [];
+  // R1128-C11 (01/12): as setas ← → do cabeçalho pareciam "voltar"; mudar a ordem das sessões passou para o ⋯, com nome.
+  const acoesDoMenu = [
+    p.posicao > 0 ? { rotulo: 'Mover sessão para antes', detalhe: 'Troca de lugar com a sessão anterior.', Icone: ArrowLeft, aoTocar: () => p.aoMover(-1) } : null,
+    p.posicao < p.total - 1 ? { rotulo: 'Mover sessão para depois', detalhe: 'Troca de lugar com a sessão seguinte.', Icone: ArrowRight, aoTocar: () => p.aoMover(1) } : null,
+    p.aoSalvarModelo ? { rotulo: rotuloSalvarComo('SESSAO_TREINO'), detalhe: 'Guarda uma cópia no Planejamento.', Icone: Save, aoTocar: p.aoSalvarModelo } : null,
+  ].filter((a) => a !== null);
   // "Excluir sessão" (26/11): botão de perigo ao lado do ⋯, como "Excluir seção" na mobilidade; no editor de sessão única (modelo de sessão) não há.
   const excluivel = p.removivel !== false;
   const titulo = s.nome || `Sessão ${p.posicao + 1}`;
@@ -95,14 +100,8 @@ export function CartaoSessao(p: Props) {
           acoes={
             <>
               <BotaoEditarSessao sessao={s} aberto={dadosAbertos} aoAlternar={() => setEscolhaDosDados(!dadosAbertos)} />
-              {/* ← → ⋯ e "Excluir sessão" andam juntos: no celular quem desce de linha é o "Editar sessão", não o "Excluir". */}
+              {/* ⋯ e "Excluir sessão" andam juntos: no celular quem desce de linha é o "Editar sessão", não o "Excluir". */}
               <View style={estilos.acoesJuntas}>
-                {p.total > 1 ? (
-                  <>
-                    <IconeBotao moldura Icone={ArrowLeft} rotulo="Mover sessão para antes" desabilitado={p.posicao === 0} aoTocar={() => p.aoMover(-1)} />
-                    <IconeBotao moldura Icone={ArrowRight} rotulo="Mover sessão para depois" desabilitado={p.posicao === p.total - 1} aoTocar={() => p.aoMover(1)} />
-                  </>
-                ) : null}
                 {acoesDoMenu.length ? <IconeBotao moldura Icone={Ellipsis} rotulo={`Mais ações da sessão ${s.nome || p.posicao + 1}`} aoTocar={() => setMenu(true)} /> : null}
                 {excluivel ? <Botao tipo="perigo" rotulo="Excluir sessão" rotuloAcessivel={`Excluir sessão: ${titulo}`} Icone={Trash2} aoTocar={p.aoRemover} /> : null}
               </View>

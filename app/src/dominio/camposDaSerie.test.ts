@@ -149,6 +149,9 @@ describe('resumos das seções recolhidas', () => {
       .toBe('Agachamento livre · sem vídeo · cadência 3-1-1-0');
     expect(resumoDosExtras({ nome: 'Supino', videoUrl: 'https://youtu.be/x', cadencia: null, isometriaSegundos: 3, observacao: 'Pegada aberta' }))
       .toBe('Supino · com vídeo · sem cadência · isometria 3 s · com observação');
+    // Cardio (R1128-C13): nem "sem cadência", nem a isometria que tenha ficado gravada.
+    expect(resumoDosExtras({ nome: 'Bike', videoUrl: null, cadencia: '3-1-1-0', isometriaSegundos: 3, observacao: 'Leve', modalidade: 'CARDIO' }))
+      .toBe('Bike · sem vídeo · com observação');
   });
   test('alternativas', () => {
     expect(resumoDasAlternativas([])).toBe('Nenhuma alternativa');

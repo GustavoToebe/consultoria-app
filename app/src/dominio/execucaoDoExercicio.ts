@@ -42,8 +42,20 @@ export function textoIsometriaPorExtenso(segundos: number | null | undefined): s
   return segundos ? `Isometria: segure ${segundos} s.` : '';
 }
 
+/** Exercício com a modalidade (opcional: quem não a tem é musculação). */
+type ComExecucao = Pick<ExercicioPlano, 'cadencia' | 'isometriaSegundos'> & Partial<Pick<ExercicioPlano, 'modalidade'>>;
+
+/**
+ * Cadência e isometria são da musculação (R1128-C13): o cardio não mostra os campos no editor, e o que tiver ficado gravado
+ * (exercício trocado para cardio) não aparece no resumo, no PDF nem para o aluno. O dado não é apagado.
+ */
+export function temCadenciaEIsometria(e: Partial<Pick<ExercicioPlano, 'modalidade'>>): boolean {
+  return e.modalidade !== 'CARDIO';
+}
+
 /** Texto curto para o PDF e o resumo do editor: "Cadência 3-1-1-0 · Isometria 10 s". */
-export function textoExecucao(e: Pick<ExercicioPlano, 'cadencia' | 'isometriaSegundos'>): string {
+export function textoExecucao(e: ComExecucao): string {
+  if (!temCadenciaEIsometria(e)) return '';
   const partes: string[] = [];
   if (e.cadencia) partes.push(`Cadência ${e.cadencia}`);
   if (e.isometriaSegundos) partes.push(`Isometria ${e.isometriaSegundos} s`);
@@ -51,6 +63,7 @@ export function textoExecucao(e: Pick<ExercicioPlano, 'cadencia' | 'isometriaSeg
 }
 
 /** Linhas para o aluno ler antes das séries (vazio quando o treinador não escreveu nada). */
-export function textosDeExecucao(e: Pick<ExercicioPlano, 'cadencia' | 'isometriaSegundos'>): string[] {
+export function textosDeExecucao(e: ComExecucao): string[] {
+  if (!temCadenciaEIsometria(e)) return [];
   return [textoCadenciaPorExtenso(e.cadencia), textoIsometriaPorExtenso(e.isometriaSegundos)].filter(Boolean);
 }

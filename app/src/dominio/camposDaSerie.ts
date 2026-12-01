@@ -2,6 +2,7 @@ import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, PapelDaSerie
 import type { GrupoDeSeries } from './agrupamento';
 import { sugestaoSobreReferencia } from './cargas';
 import { alterarPercentuais, alterarRirDaSerie, cargaDoModo, DESCANSO_MAXIMO_SEGUNDOS } from './editorTreino';
+import { temCadenciaEIsometria } from './execucaoDoExercicio';
 import { nomeDaSerieDeTrabalho, papelDe } from './metodologia';
 import { numeroDaCarga, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -179,14 +180,15 @@ export function rpeEmTodas(series: Serie[], g: GrupoDeSeries, rpe: number | null
 
 /**
  * "Agachamento livre · sem vídeo · sem cadência": nome, vídeo e cadência (o que falta também, 27/11) e, se houver,
- * isometria e observação.
+ * isometria e observação. No cardio, sem cadência nem isometria (R1128-C13).
  */
-export function resumoDosExtras(e: Pick<ExercicioPlano, 'nome' | 'videoUrl' | 'cadencia' | 'isometriaSegundos' | 'observacao'>): string {
+export function resumoDosExtras(e: Pick<ExercicioPlano, 'nome' | 'videoUrl' | 'cadencia' | 'isometriaSegundos' | 'observacao'> & Partial<Pick<ExercicioPlano, 'modalidade'>>): string {
+  const execucao = temCadenciaEIsometria(e);
   return [
     e.nome.trim() || 'Sem nome de exibição',
     e.videoUrl ? 'com vídeo' : 'sem vídeo',
-    e.cadencia ? `cadência ${e.cadencia}` : 'sem cadência',
-    e.isometriaSegundos != null ? `isometria ${e.isometriaSegundos} s` : null,
+    !execucao ? null : e.cadencia ? `cadência ${e.cadencia}` : 'sem cadência',
+    execucao && e.isometriaSegundos != null ? `isometria ${e.isometriaSegundos} s` : null,
     e.observacao?.trim() ? 'com observação' : null,
   ].filter(Boolean).join(' · ');
 }
