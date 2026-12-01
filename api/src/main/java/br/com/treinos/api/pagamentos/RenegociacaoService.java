@@ -186,13 +186,18 @@ public class RenegociacaoService {
         }
         Set<UUID> alunosDasCobrancas = new HashSet<>();
         donos.forEach(d -> alunosDasCobrancas.add(d.getAlunoId()));
+        // Trava "só os próprios alunos": cobrança de aluno de outro responsável é "não encontrada", antes do 409 de alunos
+        // diferentes (senão uma própria + uma alheia revelaria que a alheia existe).
+        UUID travado = br.com.treinos.api.alunos.AlunosDoEscopo.responsavelTravado();
+        if (travado != null && !new HashSet<>(alunos.idsDoResponsavel(alunosDasCobrancas, travado)).containsAll(alunosDasCobrancas)) {
+            throw cobrancaNaoEncontrada();
+        }
         if (alunosDasCobrancas.size() > 1) {
             throw new ConflictException("Escolha cobranças de um aluno só.", "COBRANCAS_DE_ALUNOS_DIFERENTES");
         }
         UUID alunoId = alunosDasCobrancas.iterator().next();
-        // Trava "só os próprios alunos": cobrança de aluno de outro responsável é "não encontrada".
         Aluno aluno = (travar ? alunos.buscarParaAlterar(alunoId) : alunos.findById(alunoId)).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca)
-                .orElseThrow(Travas::cobrancaNaoEncontrada);
+                .orElseThrow(RenegociacaoService::cobrancaNaoEncontrada);
         return new Alvo(aluno, ids);
     }
 

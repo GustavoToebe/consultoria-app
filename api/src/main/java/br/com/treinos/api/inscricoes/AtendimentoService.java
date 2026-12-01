@@ -48,10 +48,13 @@ public class AtendimentoService {
     private final DetalheDaInscricao detalhes;
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
+    private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
 
     public AtendimentoService(InscricaoRepository inscricoes, ModeloDeMensagemRepository modelos,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
-                              PlanoComercialRepository planos, PagamentosProperties pagamentos) {
+                              PlanoComercialRepository planos, PagamentosProperties pagamentos,
+                              br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
+        this.escopo = escopo;
         this.inscricoes = inscricoes;
         this.modelos = modelos;
         this.historico = historico;
@@ -151,7 +154,11 @@ public class AtendimentoService {
         Inscricao i = inscricoes.findById(id).orElseThrow(InscricaoService::naoEncontrada);
         String email = i.getEmail() == null ? null : i.getEmail().toLowerCase(Locale.ROOT);
         List<Semelhante> lista = inscricoes.semelhantes(i.getId(), email, i.getWhatsapp(), PageRequest.of(0, SEMELHANTES))
-                .stream().map(o -> {
+                .stream()
+                // Trava "só os próprios alunos": a aceita de aluno de outro responsável não aparece (é o aluno dele).
+                .filter(o -> o.getSituacao() != SituacaoInscricao.ACEITA || o.getAlunoId() == null
+                        || escopo.alcancaTodos(List.of(o.getAlunoId())))
+                .map(o -> {
                     List<String> coincide = new ArrayList<>();
                     if (email != null && o.getEmail() != null && email.equals(o.getEmail().toLowerCase(Locale.ROOT))) {
                         coincide.add("EMAIL");
@@ -164,8 +171,8 @@ public class AtendimentoService {
         if (email != null) {
             var alunos = inscricoes.alunosComEmail(List.of(email));
             if (!alunos.isEmpty()) {
-                boolean podeVer = AcessoAtual.pode("ALUNO_LER");
                 UUID alunoId = alunos.getFirst().id();
+                boolean podeVer = AcessoAtual.pode("ALUNO_LER") && escopo.alcancaTodos(List.of(alunoId));
                 aluno = new AlunoSemelhante(podeVer ? alunoId : null, null);
             }
         }

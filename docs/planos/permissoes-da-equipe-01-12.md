@@ -1,6 +1,6 @@
 # Permissões da equipe (01/12)
 
-Situação: Em andamento · Onde: branch permissoes-da-equipe (saída de origin/main be46ab01), sem commit · Atualizado: 01/12/2026
+Situação: Em andamento · Onde: branch permissoes-da-equipe (saída de origin/main be46ab01), sem commit · Atualizado: 01/12/2026 (revisão aplicada sobre 41926f67, sem commit)
 
 ## Objetivo
 Pedidos das reuniões de 28 e 30/11 (perfil de treinador de verdade, o do Bruce): perfil com a trava "vê e edita só os próprios
@@ -47,11 +47,17 @@ mudar o perfil vale na próxima requisição. Este arquivo cobre a parte da API 
 | Copiar plano/pasta para outro aluno, aplicar modelo, criar pasta e plano | `PlanoServiceBase` e `PastaService` (`exigirAluno`, `exigirAlunoParaGravar`, destino da cópia) |
 | Financeiro: baixa/cancelar/link em lote, renegociar, desfazer acordo, cobrança avulsa, contratar, filtro por aluno | `pagamentos/Travas`, `LinkDePagamentoService.ler`, `RenegociacaoService`, `CobrancaAvulsaService.gerar` |
 | Rotas sem recorte (D7) | `TravaDosAlunosProprios.NEGADAS` |
+| Revisão de 01/12 (achados A1, M1, M2, B1, B3) | inscrição ACEITA de aluno de outro responsável: 404 igual ao da inexistente no detalhe e em todas as ações (`RECURSOS` `/inscricoes/{id}` e `/inscricoes/retornos/{retornoId}`), fora da fila e das contagens (`FilaDeInscricoesService.aceitasDoEscopo`) e dos semelhantes; o `alunoId` da duplicidade só sai se for alcançável; aceitar com a trava deixa o aluno com quem aceitou; `POST /alunos` com outro responsável = 403 `PERMISSAO_NEGADA`; recurso inexistente no caminho responde na trava o mesmo 404 do alheio (antes de corpo e permissão), e compromisso sem responsável não é de ninguém; prévia e confirmação da renegociação conferem o alcance de todas as cobranças antes do 409 de alunos diferentes, com `COBRANCA_NAO_ENCONTRADA` |
+| Retornos pendentes (`/inscricoes/retornos`) | já só listam inscrições abertas (`SituacaoInscricao.ABERTAS`): a aceita nunca aparece |
+
+### Decidir com o Gustavo (B2, revisão de 01/12; código não mudou)
+- Comunidade não travada: o membro travado modera conteúdo (posts, comentários, apelidos, grupos) de aluno de outro responsável e vê a foto do perfil dele.
+- Totais das tags (`GET /tags-de-alunos`, `totalAlunos`) contam a consultoria inteira (só número, sem nome).
+- `/financeiro/lancamentos` (lançamentos avulsos da consultoria, sem aluno) segue aberto ao travado com `FINANCEIRO_LER`, enquanto `/financeiro/numeros` dá 403.
 
 ### Portas que não foram travadas (e por quê)
-- Comunidade (mural, aulões, comentários, apelidos, grupos): é da consultoria inteira, os próprios alunos se veem lá; moderar post de aluno de outro responsável continua possível.
-- Interessados (`/inscricoes*`, retornos): ainda não são alunos. O detalhe pode trazer o `alunoId` de um aluno já existente com o mesmo contato (abrir dá 404).
-- Totais das tags (`GET /tags-de-alunos`, `totalAlunos`): contam a consultoria inteira (só número, sem nome).
+- Interessados ainda não aceitos (`/inscricoes*` abertos, retornos, indicadores): ainda não são alunos; seguem para quem atende a fila.
+- `POST /inscricoes/{id}/aceitar` com e-mail de aluno já existente responde 409 `ALUNO_JA_EXISTE` com o `alunoId` dele, mesmo que seja de outro responsável (abrir dá 404).
 
 ## Fora do escopo
 - Tela do perfil e a matriz (outro agente). Contrato para ele: `soAlunosProprios` em `POST/PUT /perfis` (opcional, ausente mantém no PUT) e em `PerfilResponse`; `GET /eu` traz `perfil.soAlunosProprios`.
@@ -61,5 +67,5 @@ mudar o perfil vale na próxima requisição. Este arquivo cobre a parte da API 
 - Filho por id sob o caminho do aluno: conferidos peso, lesão, sessão concluída, mídia, foto da atualização e da anamnese, alteração da anamnese e aluno do compromisso (todos casam com o pai, não só com a consultoria); outros filhos não foram lidos um a um.
 - Mensagem do 404 do aluno no caminho: a trava responde "Aluno não encontrado." (a de 24 serviços); um serviço que use outro texto para o aluno inexistente deixaria a diferença à vista (não varrido rota a rota).
 - D7 e D8 pedem a confirmação do Gustavo.
-- Totais das tags e o `alunoId` no detalhe do interessado (acima).
+- Itens do "Decidir com o Gustavo" (acima) e o `alunoId` do 409 `ALUNO_JA_EXISTE` no aceite.
 - Na integração com a V125 (outra frente), os totais de `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` sobem para 125.

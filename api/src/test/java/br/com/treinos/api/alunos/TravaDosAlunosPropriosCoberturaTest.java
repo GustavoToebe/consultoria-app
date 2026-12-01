@@ -21,14 +21,26 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
     private static final List<String> FORA_DA_EQUIPE = List.of("/aluno", "/publico", "/auth", "/integracao", "/actuator", "/monitoramento");
 
     /**
-     * Sem aluno no id do caminho: catálogo e conteúdo da consultoria (biblioteca, modelos, questionários, vitrine, WhatsApp, planos
-     * comerciais, lançamentos sem aluno, conta, equipe), agenda pessoal do próprio membro, interessados (ainda não são alunos) e a
-     * comunidade (mural e aulões são da consultoria inteira, como para os próprios alunos; ficou registrado no plano).
+     * Sem aluno no id do caminho, por prefixo: catálogo e conteúdo da consultoria (biblioteca, modelos, questionários, vitrine,
+     * WhatsApp, planos comerciais, lançamentos sem aluno, conta, equipe e tags).
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
-            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/agenda/agendas", "/agenda/eventos", "/contratos/modelos",
-            "/inscricoes", "/comunidade");
+            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos");
+
+    /**
+     * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
+     * próprio membro, modelos de mensagem dos interessados e a comunidade (mural, aulões, grupos e perfis são da consultoria inteira,
+     * como para os próprios alunos; a decisão de travar ou não fica com o Gustavo, registrada no plano).
+     */
+    private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
+            "/agenda/eventos/{id}", "/inscricoes/modelos-de-mensagem/{id}",
+            "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
+            "/comunidade/capas/{id}", "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
+            "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
+            "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",
+            "/comunidade/perfis/{autorId}/apelido", "/comunidade/perfis/{autorId}/foto", "/comunidade/playlists/{id}",
+            "/comunidade/playlists/{id}/aulas/ordem", "/comunidade/pods/{id}");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -44,6 +56,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
                 .filter(p -> TravaDosAlunosProprios.RECURSOS.stream().noneMatch(r -> TravaDosAlunosProprios.casa(p, r.prefixo())))
                 .filter(p -> TravaDosAlunosProprios.NEGADAS.stream().noneMatch(n -> TravaDosAlunosProprios.casa(p, n)))
                 .filter(p -> SEM_ALUNO.stream().noneMatch(s -> TravaDosAlunosProprios.casa(p, s)))
+                .filter(p -> !SEM_ALUNO_EXATAS.contains(p))
                 .distinct().sorted().toList();
         assertThat(semClasse).isEmpty();
     }

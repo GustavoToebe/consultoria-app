@@ -273,6 +273,11 @@ public class AlunoService {
     @br.com.treinos.api.auditoria.Auditar(acao="ALUNO_CRIADO",entidade="ALUNO",resumo="Cadastrou um aluno.")
     public AlunoDetalhe criar(AlunoRequest r) {
         exigirEscritaSensivel(r);
+        // Trava "só os próprios alunos": quem a tem só cadastra aluno dele (o responsável é sempre quem pede; outro = 403).
+        UUID travado = AlunosDoEscopo.responsavelTravado();
+        if (travado != null && r.responsavelId() != null && !travado.equals(r.responsavelId())) {
+            throw new ForbiddenException("Seu perfil vê só os próprios alunos: o responsável do aluno novo é você.", "PERMISSAO_NEGADA");
+        }
         plano.exigirVagaDeAluno();
         boolean sensivel = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR");
         Dados dados = Dados.de(r, sensivel);

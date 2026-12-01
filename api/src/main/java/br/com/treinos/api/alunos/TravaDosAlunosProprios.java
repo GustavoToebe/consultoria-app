@@ -27,7 +27,7 @@ import java.util.UUID;
  *   contrato): o dono é lido do banco (JPQL, com o {@code @TenantId}) e conferido como acima; compromisso da agenda: só o do próprio
  *   membro.</li>
  * </ol>
- * Recurso inexistente passa (o serviço responde o 404 de sempre). Ids no corpo e listas ficam nos serviços e controllers
+ * Recurso inexistente responde o mesmo 404 (com a mensagem do serviço), antes de corpo e permissão. Ids no corpo e listas ficam nos serviços e controllers
  * ({@link AlunosDoEscopo#exigirTodos}, {@link AlunosDoEscopo#responsavel}). O inventário de portas está em
  * {@code docs/planos/permissoes-da-equipe-01-12.md}; rota nova com aluno no caminho entra aqui sozinha, a com recurso entra em
  * {@link #RECURSOS} ({@code TravaDosAlunosPropriosCoberturaTest} acusa a que ficar de fora).
@@ -41,11 +41,17 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
      * moram fora de {@code pagamentos/} de propósito (exceção à regra do {@code ArquiteturaTest}, que não enxerga JPQL em texto): leem
      * só o {@code alunoId} para autorizar, nunca situação de pagamento, então "atraso nunca bloqueia o aluno" continua valendo.
      */
-    record Recurso(String prefixo, String variavel, String dono, boolean donoEhResponsavel, String mensagem) {
+    record Recurso(String prefixo, String variavel, String dono, Dono tipo, String mensagem) {
         Recurso(String prefixo, String variavel, String entidade, String mensagem) {
-            this(prefixo, variavel, "select e.alunoId from " + entidade + " e where e.id = :id", false, mensagem);
+            this(prefixo, variavel, "select e.alunoId from " + entidade + " e where e.id = :id", Dono.ALUNO, mensagem);
         }
     }
+
+    /**
+     * O que a consulta devolve: o aluno (precisa ser alcançável), o membro responsável (precisa ser quem pede) ou o aluno que pode
+     * faltar (inscrição ainda não aceita: interessado sem aluno segue aberto a quem atende a fila).
+     */
+    enum Dono { ALUNO, RESPONSAVEL, ALUNO_SE_HOUVER }
 
     static final List<Recurso> RECURSOS = List.of(
             new Recurso("/planos-treino/{id}", "id", "PlanoTreino", "Plano de treino não encontrado."),
@@ -63,8 +69,14 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
             new Recurso("/contratacoes/{id}", "id", "ContratacaoAluno", "Contratação não encontrada."),
             new Recurso("/contratos/{id}", "id", "ContratoAluno", "Contrato não encontrado."),
             // O compromisso pode ter vários alunos: com a trava, só abre e altera o que é do próprio membro.
-            new Recurso("/agenda/compromissos/{id}", "id", "select c.responsavelId from Compromisso c where c.id = :id", true,
-                    "Compromisso não encontrado."));
+            new Recurso("/agenda/compromissos/{id}", "id", "select c.responsavelId from Compromisso c where c.id = :id", Dono.RESPONSAVEL,
+                    "Compromisso não encontrado."),
+            // Inscrição aceita é o aluno (respostas, objetivo, observação): de outro responsável, some como a inexistente.
+            new Recurso("/inscricoes/{id}", "id", "select e.alunoId from Inscricao e where e.id = :id", Dono.ALUNO_SE_HOUVER,
+                    "Inscrição não encontrada."),
+            new Recurso("/inscricoes/retornos/{retornoId}", "retornoId",
+                    "select i.alunoId from InscricaoRetorno r, Inscricao i where r.id = :id and i.id = r.inscricaoId",
+                    Dono.ALUNO_SE_HOUVER, "Retorno não encontrado."));
 
     /**
      * Listas e números da consultoria inteira sem recorte por responsável (nomes, contagens ou planilha de todos): com a trava, 403.
@@ -106,10 +118,16 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
         for (Recurso r : RECURSOS) {
             UUID id = casa(padrao, r.prefixo()) ? uuid(variaveis.get(r.variavel())) : null;
             if (id == null) continue;
-            UUID dono = leitura.execute(t -> em.createQuery(r.dono(), UUID.class).setParameter("id", id)
-                    .getResultStream().findFirst().orElse(null));
-            if (dono == null) continue; // inexistente (ou de outra consultoria): o serviço responde o 404 de sempre
-            boolean alcanca = r.donoEhResponsavel() ? dono.equals(eu) : escopo.alcancaTodos(List.of(dono));
+            List<UUID> achados = leitura.execute(t -> em.createQuery(r.dono(), UUID.class).setParameter("id", id).setMaxResults(1)
+                    .getResultList());
+            // Inexistente (ou de outra consultoria) também cai aqui, antes de corpo e permissão: a resposta é igual à do alheio.
+            if (achados == null || achados.isEmpty()) throw new NaoEncontradoException(r.mensagem());
+            UUID dono = achados.getFirst();
+            boolean alcanca = switch (r.tipo()) {
+                case RESPONSAVEL -> eu.equals(dono); // compromisso sem responsável não é de ninguém
+                case ALUNO -> dono != null && escopo.alcancaTodos(List.of(dono));
+                case ALUNO_SE_HOUVER -> dono == null || escopo.alcancaTodos(List.of(dono));
+            };
             if (!alcanca) throw new NaoEncontradoException(r.mensagem());
         }
         return true;

@@ -89,6 +89,16 @@ public class AlunosDoEscopo {
         return pedidos.isEmpty() || new HashSet<>(alunos.idsDoResponsavel(pedidos, travado)).containsAll(pedidos);
     }
 
+    /** Quais destes alunos quem pede alcança (sem a trava, todos). */
+    @Transactional(readOnly = true)
+    public Set<UUID> alcancaveis(Collection<UUID> alunoIds) {
+        Set<UUID> pedidos = new HashSet<>(alunoIds);
+        pedidos.remove(null);
+        UUID travado = responsavelTravado();
+        if (travado == null || pedidos.isEmpty()) return pedidos;
+        return new HashSet<>(alunos.idsDoResponsavel(pedidos, travado));
+    }
+
     /** Para quem já tem o aluno carregado (lotes que respondem item a item): falso = tratar como não encontrado. */
     public static boolean alcanca(Aluno aluno) {
         UUID travado = responsavelTravado();

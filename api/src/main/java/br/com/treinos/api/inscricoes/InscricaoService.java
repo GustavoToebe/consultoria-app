@@ -494,7 +494,9 @@ public class InscricaoService {
                         "ALUNO_JA_EXISTE", "alunoId", mesmos.getFirst().id());
             }
         }
-        UUID responsavel = responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
+        // Com a trava "só os próprios alunos", quem aceita fica com o aluno (senão ele sumiria da vista de quem acabou de aceitar).
+        UUID travado = br.com.treinos.api.alunos.AlunosDoEscopo.responsavelTravado();
+        UUID responsavel = travado != null ? travado : responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
         String objetivo = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") && i.getObjetivo() != null
                 && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
         // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo). Telefone e demais campos como antes.

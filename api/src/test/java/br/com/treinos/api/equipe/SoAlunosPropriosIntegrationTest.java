@@ -34,6 +34,7 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate banco;
     private ApiDeTeste api;
     private JsonNode admin;
 
@@ -271,6 +272,97 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
         api.post("/financeiro/cobrancas-avulsas", travado, Map.of("pedidoId", UUID.randomUUID(), "alunoIds", List.of(outro),
                 "descricao", "Outra fictícia", "valorCentavos", 5_000, "parcelas", 1, "primeiroVencimento", "2026-12-20"), 404);
         api.get("/financeiro/exportacao?de=2026-12-01&ate=2026-12-31", travado, 403);
+    }
+
+    @Test
+    void inscricaoAceitaDeOutroResponsavelSomeEAceitarFicaComQuemAceita() throws Exception {
+        Set<String> comInteressados = new java.util.HashSet<>(TREINADOR);
+        comInteressados.addAll(Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR"));
+        var travado = membro(perfil("Treinador dos interessados", comInteressados, true));
+        String codigo = abrirLink();
+        String aceitaPeloAdmin = inscrever(codigo);
+        String aberta = inscrever(codigo);
+        api.post("/inscricoes/" + aceitaPeloAdmin + "/aceitar", admin, Map.of("convidar", false,
+                "versao", api.get("/inscricoes/" + aceitaPeloAdmin, admin, 200).path("versao").asLong(), "semCobranca", true), 200);
+
+        // Fila, contagens e retornos: a aceita do aluno do admin some; a aberta segue.
+        List<String> fila = new java.util.ArrayList<>();
+        api.get("/inscricoes?situacao=TODAS", travado, 200).path("itens").forEach(i -> fila.add(i.path("id").asString()));
+        assertThat(fila).contains(aberta).doesNotContain(aceitaPeloAdmin);
+        assertThat(api.get("/inscricoes/contagens", travado, 200).at("/porSituacao/ACEITA").asLong()).isZero();
+        assertThat(api.get("/inscricoes/contagens", admin, 200).at("/porSituacao/ACEITA").asLong()).isEqualTo(1);
+        api.get("/inscricoes/retornos", travado, 200);
+        // Detalhe e ações: o mesmo 404 da inexistente (antes do corpo).
+        assertThat(semRequestId(api.get("/inscricoes/" + aceitaPeloAdmin, travado, 404)))
+                .isEqualTo(semRequestId(api.get("/inscricoes/" + UUID.randomUUID(), travado, 404)));
+        assertThat(semRequestId(api.post("/inscricoes/" + aceitaPeloAdmin + "/aceitar", travado, Map.of(), 404)))
+                .isEqualTo(semRequestId(api.post("/inscricoes/" + UUID.randomUUID() + "/aceitar", travado, Map.of(), 404)));
+        api.post("/inscricoes/" + aceitaPeloAdmin + "/retornos", travado, Map.of(), 404);
+        // Aceitar a aberta: o aluno novo fica com quem aceitou (senão sumiria da vista dele).
+        var aceite = api.post("/inscricoes/" + aberta + "/aceitar", travado, Map.of("convidar", false,
+                "versao", api.get("/inscricoes/" + aberta, travado, 200).path("versao").asLong(), "semCobranca", true), 200);
+        api.get("/alunos/" + aceite.path("alunoId").asString(), travado, 200);
+    }
+
+    @Test
+    void comATravaOAlunoNovoEDeQuemCadastra() throws Exception {
+        var travado = membro(perfil("Treinador que cadastra", TREINADOR, true));
+        api.post("/alunos", travado, Map.of("nome", "Aluno para outro", "responsavelId", id(admin)), 403);
+        String novo = api.post("/alunos", travado, Map.of("nome", "Aluno do próprio"), 200).path("id").asString();
+        api.get("/alunos/" + novo, travado, 200);
+        // Sem a trava nada muda: o livre cadastra para outro.
+        var livre = membro(perfil("Treinador livre que cadastra", TREINADOR, false));
+        api.post("/alunos", livre, Map.of("nome", "Aluno para o admin", "responsavelId", id(admin)), 200);
+    }
+
+    @Test
+    void inexistenteEAlheioDaoAMesmaRespostaMesmoComCorpoInvalido() throws Exception {
+        Set<String> comFinanceiro = new java.util.HashSet<>(TREINADOR);
+        comFinanceiro.addAll(Set.of("FINANCEIRO_LER", "FINANCEIRO_ALTERAR"));
+        var travado = membro(perfil("Treinador do inexistente", comFinanceiro, true));
+        UUID meu = alunoDe(travado, "Aluno Inexistente Próprio");
+        UUID outro = alunoDe(admin, "Aluno Inexistente Alheio");
+        api.post("/financeiro/cobrancas-avulsas", admin, new HashMap<>(Map.of("pedidoId", UUID.randomUUID(), "alunoIds", List.of(meu, outro),
+                "descricao", "Avaliação fictícia", "valorCentavos", 5_000, "parcelas", 1, "primeiroVencimento", "2026-12-20")), 201);
+        var alheia = api.get("/alunos/" + outro + "/cobrancas", admin, 200).get(0);
+        var propria = api.get("/alunos/" + meu + "/cobrancas", travado, 200).get(0);
+        // Corpo inválido: o inexistente não chega à validação (antes daria 400) e responde como o alheio.
+        assertThat(semRequestId(api.post("/cobrancas/" + alheia.path("id").asString() + "/cancelar", travado, Map.of(), 404)))
+                .isEqualTo(semRequestId(api.post("/cobrancas/" + UUID.randomUUID() + "/cancelar", travado, Map.of(), 404)));
+        // Prévia da renegociação: própria + alheia = própria + inexistente (sem o 409 de alunos diferentes).
+        assertThat(semRequestId(api.post("/cobrancas/renegociar/previa", travado, previa(propria, alheia.path("id").asString(),
+                alheia.path("versao").asLong()), 404)))
+                .isEqualTo(semRequestId(api.post("/cobrancas/renegociar/previa", travado, previa(propria, UUID.randomUUID().toString(), 0), 404)));
+        // Compromisso sem responsável (o membro saiu): não é de ninguém, como o inexistente.
+        String compromisso = api.post("/agenda/compromissos", admin, compromisso(outro, id(admin), "2026-12-21", "09:00"), 200)
+                .path("id").asString();
+        banco.update("update compromisso set responsavel_id = null where id = ?::uuid", compromisso);
+        assertThat(semRequestId(api.get("/agenda/compromissos/" + compromisso, travado, 404)))
+                .isEqualTo(semRequestId(api.get("/agenda/compromissos/" + UUID.randomUUID(), travado, 404)));
+    }
+
+    private static Map<String, Object> previa(JsonNode propria, String outraId, long outraVersao) {
+        return new HashMap<>(Map.of("itens", List.of(
+                Map.of("cobrancaId", propria.path("id").asString(), "versao", propria.path("versao").asLong()),
+                Map.of("cobrancaId", outraId, "versao", outraVersao)),
+                "acrescimoCentavos", 0, "descontoCentavos", 0, "parcelas", 1, "primeiroVencimento", "2026-12-25"));
+    }
+
+    private String abrirLink() throws Exception {
+        JsonNode atual = api.get("/inscricoes/configuracao", admin, 200);
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("aberta", true);
+        corpo.put("responsavelId", null);
+        corpo.put("texto", null);
+        corpo.put("versao", atual.path("versao").isNull() ? null : atual.path("versao").asLong());
+        return api.put("/inscricoes/configuracao", admin, corpo, 200).path("codigo").asString();
+    }
+
+    private String inscrever(String codigo) throws Exception {
+        String email = ApiDeTeste.emailUnico("interessado");
+        api.post("/publico/inscricoes/" + codigo, null, Map.of("nome", "Interessado Fictício", "whatsapp",
+                "119" + (10_000_000 + (int) (Math.random() * 89_999_999)), "email", email), 202);
+        return api.get("/inscricoes?situacao=TODAS&busca=" + email, admin, 200).path("itens").get(0).path("id").asString();
     }
 
     private static Map<String, Object> compromisso(UUID aluno, String responsavel, String data, String hora) {
