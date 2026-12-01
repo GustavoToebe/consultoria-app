@@ -130,6 +130,9 @@ for (const largura of [360, 390]) {
         await page.waitForTimeout(1200);
         await page.screenshot({ path: nome('visualizador', largura, tema) });
         await page.keyboard.press('Escape');
+        // Fechar o visualizador volta a entrada dele no histórico (`history.go(-1)`, assíncrono): o `goto` de baixo, antes do
+        // `popstate`, era abortado por essa volta (net::ERR_ABORTED).
+        await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
       } else {
         await page.screenshot({ path: nome('visualizador', largura, tema) });
       }

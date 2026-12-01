@@ -8,7 +8,8 @@ import { ALUNO_ID as ALUNO_DO_TREINO, BIBLIOTECA, PLANO_ID as PLANO_DO_TREINO, p
 /**
  * Blocos "Adicionar próxima refeição" (dieta), "Adicionar próximo exercício" (treino) e "Adicionar próxima seção"
  * (mobilidade) no fim da lista (26/11): botões um embaixo do outro, na largura útil do bloco, mesma altura, ícone e rótulo
- * alinhados à esquerda (`BotaoDoBloco`); "Adicionar refeição/exercício/seção" é `acao` e os demais `secundario`. Medidas
+ * alinhados à esquerda (`BotaoDoBloco`); "Adicionar refeição/exercício/seção" é `acao` e os demais `secundario`. Exceção
+ * (01/12, 05628a1f, D4): na mobilidade em duas colunas o "Adicionar seção" fica do tamanho do texto, à esquerda. Medidas
  * com `boundingBox`/`getBoundingClientRect`; os cliques ainda fazem a ação. Com `CAPTURAS=<pasta>`, guarda as telas do
  * bloco (1280, escuro e claro; a mobilidade só no escuro). Dados fictícios.
  */
@@ -157,15 +158,20 @@ async function medir(page: Page, titulo: string): Promise<Medida> {
   return medida!;
 }
 
-/** O que vale em toda largura e em todo editor: empilhados, mesma largura (a útil do bloco), alinhados à esquerda, mesma altura e tipo certo. */
-async function conferir(page: Page, titulo: string, nomes: string[], tema: Tema) {
+/**
+ * O que vale em toda largura e em todo editor: empilhados, mesma largura (a útil do bloco), alinhados à esquerda, mesma altura
+ * e tipo certo. `cheio: false` (mobilidade em duas colunas, 05628a1f, D4 de `editores-planejamento-01-12`): o botão fica do
+ * tamanho do texto, encostado no recuo esquerdo (cheio, na coluna larga de 3440, ia a 2500 px).
+ */
+async function conferir(page: Page, titulo: string, nomes: string[], tema: Tema, cheio = true) {
   const m = await medir(page, titulo);
   expect(m.botoes.map((b) => b.nome)).toEqual(nomes);
   const util = m.bloco.w - 2 * RECUO;
   const cores = PALETAS[tema].cores;
   m.botoes.forEach((b, i) => {
-    // Largura = a útil do bloco, encostada no padrão esquerdo.
-    expect(Math.abs(b.caixa.w - util), `${b.nome}: largura ${b.caixa.w} x útil ${util}`).toBeLessThanOrEqual(1);
+    // Largura = a útil do bloco (ou a do texto, sem esticar), encostada no padrão esquerdo.
+    if (cheio) expect(Math.abs(b.caixa.w - util), `${b.nome}: largura ${b.caixa.w} x útil ${util}`).toBeLessThanOrEqual(1);
+    else expect(b.caixa.w, `${b.nome}: largura ${b.caixa.w} do tamanho do texto (útil ${util})`).toBeLessThan(Math.min(util, 320));
     expect(Math.abs(b.caixa.x - (m.bloco.x + RECUO)), `${b.nome}: x`).toBeLessThanOrEqual(1);
     // Empilhados: cada um começa onde o anterior termina.
     if (i > 0) expect(b.caixa.y, `${b.nome} abaixo de ${m.botoes[i - 1].nome}`).toBeGreaterThanOrEqual(m.botoes[i - 1].caixa.y + m.botoes[i - 1].caixa.h - 1);
@@ -256,9 +262,13 @@ test.describe('treino', () => {
 test.describe('mobilidade', () => {
   for (const largura of [1280, 390]) {
     for (const tema of TEMAS) {
-      test(`o botão do bloco é cheio, à esquerda e do tipo acao (${largura}, ${tema})`, async ({ page }) => {
+      test(`o botão do bloco fica à esquerda e é do tipo acao: cheio numa coluna, do tamanho do texto em duas (${largura}, ${tema})`, async ({ page }) => {
         const api = await abrirMobilidade(page, largura, tema);
-        await conferir(page, 'Adicionar próxima seção', ['Adicionar seção'], tema);
+        // Duas colunas = o índice "Nesta página" à esquerda; esperado antes de medir (a linha assenta depois da 1ª medida).
+        const duas = largura >= 1280;
+        const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
+        if (duas) await expect(indice).toBeVisible(); else await expect(indice).toHaveCount(0);
+        await conferir(page, 'Adicionar próxima seção', ['Adicionar seção'], tema, !duas);
         expect(api.errosDaPagina).toEqual([]);
       });
     }
