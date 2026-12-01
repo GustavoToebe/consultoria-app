@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -49,6 +50,7 @@ public class PagamentosDoAluno {
     private final AcordoDeCobrancaRepository acordos;
     private final Auditoria auditoria;
     private final ClienteAsaasAlunoRepository clientesAsaas;
+    private final CobrancaAutomatica automatica;
 
     PagamentosDoAluno(ContratacaoAlunoRepository contratacoes, CobrancaAlunoRepository cobrancas,
                       PlanoComercialRepository planos, AvisoDePagamentoRepositorio avisos,
@@ -56,7 +58,7 @@ public class PagamentosDoAluno {
                       PagamentosProperties propriedades, ResponsavelFinanceiroService responsaveis,
                       AcordoDeCobrancaRepository acordos, Auditoria auditoria) {
         this(contratacoes, cobrancas, planos, avisos, lembretes, alunos, propriedades, responsaveis, acordos,
-                auditoria, null);
+                auditoria, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -65,7 +67,7 @@ public class PagamentosDoAluno {
                       LembreteDeCobrancaRepository lembretes, AlunoRepository alunos,
                       PagamentosProperties propriedades, ResponsavelFinanceiroService responsaveis,
                       AcordoDeCobrancaRepository acordos, Auditoria auditoria,
-                      ClienteAsaasAlunoRepository clientesAsaas) {
+                      ClienteAsaasAlunoRepository clientesAsaas, CobrancaAutomatica automatica) {
         this.contratacoes = contratacoes;
         this.cobrancas = cobrancas;
         this.planos = planos;
@@ -77,6 +79,7 @@ public class PagamentosDoAluno {
         this.acordos = acordos;
         this.auditoria = auditoria;
         this.clientesAsaas = clientesAsaas;
+        this.automatica = automatica;
     }
 
     /**
@@ -213,8 +216,12 @@ public class PagamentosDoAluno {
     @Transactional(propagation = Propagation.MANDATORY)
     public void reativarSeQuitou(Aluno aluno, boolean porSistema) {
         cobrancas.flush();
-        if (cobrancas.existsByAlunoIdAndSituacaoAndVencimentoBefore(
-                aluno.getId(), CobrancaAluno.Situacao.ABERTA, LocalDate.now(Fuso.BRASILIA))) {
+        // A mensalidade vencida da Kiwify não segura a pausa: a baixa dela depende de um webhook que o app não controla, e quem
+        // pagou a outra cobrança não pode seguir pausado por ela (a mesma regra da pausa automática, que também a ignora).
+        List<CobrancaAluno> abertas = cobrancas.findByAlunoIdAndSituacaoOrderByVencimentoAscIdAsc(
+                aluno.getId(), CobrancaAluno.Situacao.ABERTA);
+        Set<UUID> daKiwify = automatica == null ? Set.of() : automatica.contratacoesAutomaticas(abertas);
+        if (RegraDaPausaAutomatica.maisAntigaVencida(abertas, daKiwify, LocalDate.now(Fuso.BRASILIA)).isPresent()) {
             return;
         }
         if (alunos.reativarAcessoPausadoPorAtraso(aluno.getConsultoriaId(), aluno.getId()) == 0) {
@@ -292,11 +299,12 @@ public class PagamentosDoAluno {
 
     /**
      * A mensalidade e a parcela avulsa abertas que ainda não venceram (D9) são as que a inativação cancela; o resto (vencida,
-     * saída e parcela de acordo de renegociação, vencida ou a vencer: D2 de 18/11) fica.
+     * saída e parcela de acordo de renegociação, vencida ou a vencer: D2 de 18/11) fica. "Ainda não venceu" olha o vencimento
+     * ORIGINAL ({@link CobrancaAluno#vencimentoDaDivida}): a vencida que teve a data empurrada continua dívida e fica.
      */
     static boolean cancelaAoInativar(CobrancaAluno c, LocalDate hoje) {
         return c.getTipo() != CobrancaAluno.Tipo.SAIDA && c.getTipo() != CobrancaAluno.Tipo.RENEGOCIACAO
-                && !c.getVencimento().isBefore(hoje);
+                && !c.vencimentoDaDivida().isBefore(hoje);
     }
 
     private void encerrarVigente(UUID alunoId) {

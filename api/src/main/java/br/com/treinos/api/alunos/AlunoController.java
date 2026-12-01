@@ -60,9 +60,11 @@ public class AlunoController {
                                @RequestParam(required = false) String plano,
                                @RequestParam(required = false) String pasta,
                                @RequestParam(required = false) String registro,
-                               @RequestParam(required = false) List<String> tag) {
+                               @RequestParam(required = false) List<String> tag,
+                               @RequestParam(defaultValue = "false") boolean emAtraso,
+                               @RequestParam(required = false) String ordem) {
         return alunos.listar(busca, situacao, pagina, tamanho, meus,
-                new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag));
+                new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag, emAtraso, ordem));
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
@@ -102,6 +104,17 @@ public class AlunoController {
     @PostMapping("/{id}/reativar-acesso")
     public AlunoDetalhe reativarAcessoPausado(@PathVariable UUID id) {
         return acessos.reativarPausadoPorAtraso(id);
+    }
+
+    /** "Nunca pausar automaticamente este aluno" por atraso; devolve a ficha com {@code pausaAutomaticaNunca}. */
+    public record PausaAutomaticaRequest(@jakarta.validation.constraints.NotNull Boolean nunca) {
+    }
+
+    @br.com.treinos.api.pagamentos.ExigePagamentos
+    @PreAuthorize("hasAuthority('PERM_ALUNO_LER') and hasAuthority('PERM_FINANCEIRO_ALTERAR')")
+    @PutMapping("/{id}/pausa-automatica")
+    public AlunoDetalhe pausaAutomatica(@PathVariable UUID id, @RequestBody @Valid PausaAutomaticaRequest request) {
+        return acessos.definirPausaAutomaticaNunca(id, request.nunca());
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_CONVITE')")

@@ -514,7 +514,7 @@ class WhatsAppEnvioIntegrationTest extends WhatsAppIntegrationTestBase {
     }
 
     private void ligarLembretes() throws Exception {
-        api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3), 200);
+        api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3, "atrasoAvisoLigado", false, "atrasoAvisoDias", 3, "pausaAutomaticaLigada", false, "pausaAutomaticaDias", 10), 200);
     }
 
     @Test

@@ -485,7 +485,7 @@ class SaidaETempoMinimoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update cobranca_aluno set vencimento = ?::date where id = ?::uuid", hoje.minusDays(3).toString(),
                 saida.get("id").asString());
         JsonNode vencida = api.get("/financeiro/painel", admin, 200).get("cartoes");
-        assertThat(vencida.get("emAtraso").get("valorCentavos").asLong()).isEqualTo(30000);
+        assertThat(vencida.get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(30000);
         assertThat(api.get("/financeiro/inadimplentes", admin, 200).get("valorTotalCentavos").asLong()).isEqualTo(30000);
 
         // CSV: descrição fixa e tipo vazio (nenhuma coluna nova).

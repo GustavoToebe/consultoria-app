@@ -49,7 +49,7 @@ class LembretesParaResponsavelIntegrationTest extends AbstractIntegrationTest {
         api = new ApiDeTeste(mvc, json);
         admin = api.novoTreinador();
         api.put("/financeiro/lembretes", admin,
-                Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3), 200);
+                Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3, "atrasoAvisoLigado", false, "atrasoAvisoDias", 3, "pausaAutomaticaLigada", false, "pausaAutomaticaDias", 10), 200);
     }
 
     // ---- ajudantes ----

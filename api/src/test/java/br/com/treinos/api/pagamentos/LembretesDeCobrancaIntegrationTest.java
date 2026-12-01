@@ -70,6 +70,10 @@ class LembretesDeCobrancaIntegrationTest extends AbstractIntegrationTest {
         corpo.put("diasAntes", antes);
         corpo.put("noDia", noDia);
         corpo.put("diasDepois", depois);
+        corpo.put("atrasoAvisoLigado", false);
+        corpo.put("atrasoAvisoDias", 3);
+        corpo.put("pausaAutomaticaLigada", false);
+        corpo.put("pausaAutomaticaDias", 10);
         if (versao != null) {
             corpo.put("versao", versao);
         }
@@ -155,7 +159,7 @@ class LembretesDeCobrancaIntegrationTest extends AbstractIntegrationTest {
         UUID consultoria = consultoriaDe(admin);
         JsonNode padrao = api.get(ROTA, admin, 200);
         assertThat(padrao.propertyNames()).containsExactlyInAnyOrder("ligado", "diasAntes", "noDia", "diasDepois", "versao",
-                "emailDisponivel");
+                "emailDisponivel", "atrasoAvisoLigado", "atrasoAvisoDias", "pausaAutomaticaLigada", "pausaAutomaticaDias");
         assertThat(padrao.get("ligado").asBoolean()).isFalse();
         assertThat(padrao.get("diasAntes").asInt()).isEqualTo(3);
         assertThat(padrao.get("noDia").asBoolean()).isTrue();

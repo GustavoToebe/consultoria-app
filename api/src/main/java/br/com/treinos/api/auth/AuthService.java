@@ -217,6 +217,9 @@ public class AuthService {
         }
         var perfil = usuario.getPerfilId() == null ? null : perfis.buscar(usuario.getPerfilId(), usuario.getConsultoriaId())
                 .map(p -> new EuResponse.PerfilResumo(p.getId(), p.getNome(), p.isAcessoTotal())).orElse(null);
+        // Contato da consultoria só vai ao aluno; o treinador o lê em GET /consultoria.
+        var contato = usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
+                : java.util.Optional.<br.com.treinos.api.consultoria.Consultoria>empty();
         return new EuResponse(UsuarioResumo.de(usuario), marca(usuario), aluno, perfil,
                 usuario.getPapel() == Papel.TREINADOR ? permissoes.codigos(usuario) : null,
                 termos.pendente(usuario.getId()), Termos.VERSAO,
@@ -227,10 +230,9 @@ public class AuthService {
                 ciclo.habilitado(), retorno.habilitado(), push.habilitado(), unidadeDeCarga.habilitado(), migracao.habilitado(),
                 vitrine.habilitada(), vitrine.lojaEfetiva(), vitrine.marketplaceEfetivo(), whatsapp.habilitado(),
                 contratos.habilitado(), regrasAtencao.habilitado(), cardio.intervaladoHabilitado(), ia.arquivoVaiAoProvedor(),
-                usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
-                        .map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null) : null,
-                usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
-                        .map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null) : null);
+                contato.map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null),
+                contato.map(br.com.treinos.api.consultoria.Consultoria::getEmailResponderPara).orElse(null),
+                contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null));
     }
 
     /**

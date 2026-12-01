@@ -127,7 +127,9 @@ public final class AlunoDtos {
                               /** Tags do aluno (V093), em ordem de nome; sempre presente (lista vazia sem tag). Só a equipe as recebe. */
                               List<TagResumo> tags,
                               /** {@code MANUAL} ou {@code ATRASO} com o acesso ao app desativado (V100/V104); nulo = acesso normal. */
-                              String acessoDesativadoMotivo) {
+                              String acessoDesativadoMotivo,
+                              /** Maior atraso em dias entre as cobranças vencidas; nulo sem vencida ou sem {@code FINANCEIRO_LER}. */
+                              Integer diasDeAtraso) {
     }
 
     public record PaginaAlunos(List<AlunoResumo> itens, long total) {
@@ -173,7 +175,10 @@ public final class AlunoDtos {
                                /** Instagram e TikTok (só o usuário, sem @); com {@code ALUNO_LER}, como o telefone. Dado pessoal. */
                                String instagram, String tiktok,
                                /** Links https normalizados (V103), ou nulos; com {@code ALUNO_LER}. Dado pessoal. */
-                               String youtube, String facebook, String linkedin, String telegram) {
+                               String youtube, String facebook, String linkedin, String telegram,
+                               /** "Nunca pausar automaticamente" por atraso (V124); só com {@code FINANCEIRO_LER}, senão omitido (falso para o app). */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               Boolean pausaAutomaticaNunca) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
@@ -205,7 +210,8 @@ public final class AlunoDtos {
                     ler ? a.getAcessoDesativadoEm() : null,
                     ler ? br.com.treinos.api.alunos.MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()) : null,
                     ler ? a.getInstagram() : null, ler ? a.getTiktok() : null,
-                    ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null);
+                    ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null,
+                    br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null);
         }
     }
 

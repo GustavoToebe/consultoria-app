@@ -1,5 +1,9 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.pagamentos.AjusteDeCobrancaDtos.DescontoRequest;
+import br.com.treinos.api.pagamentos.AjusteDeCobrancaDtos.NovoVencimentoRequest;
+import br.com.treinos.api.pagamentos.AjusteDeCobrancaDtos.PreviaDoDesconto;
+import br.com.treinos.api.pagamentos.AjusteDeCobrancaDtos.PreviaDoDescontoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.BaixaEmLoteRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.BaixaManualRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CancelarEmLoteRequest;
@@ -36,7 +40,8 @@ import java.util.UUID;
 /**
  * Cobranças. As listas mostram aluno, então pedem também {@code ALUNO_LER}; baixa, desfazer, cancelar, estorno e
  * contestação pedem {@code FINANCEIRO_ALTERAR}. O corpo nunca traz valor, com uma exceção: a cobrança avulsa (D5), cujo valor e
- * descrição o treinador digita; nas demais o valor sai da contratação. Estorno e contestação só registram o que aconteceu fora do
+ * descrição o treinador digita; nas demais o valor sai da contratação (o desconto traz só o desconto: o valor final é conta do
+ * servidor). Estorno e contestação só registram o que aconteceu fora do
  * app (na InfinitePay ou no banco): nada aqui move dinheiro.
  */
 @RestController
@@ -51,9 +56,12 @@ public class CobrancaController {
     private final CancelamentoEmLote cancelamentos;
     private final CobrancaAvulsaService avulsas;
     private final ExportacaoFinanceiraService exportacao;
+    private final AjusteDeCobrancaService ajustes;
 
     public CobrancaController(CobrancaService cobrancas, BaixaEmLote lote, CancelamentoEmLote cancelamentos,
-                              CobrancaAvulsaService avulsas, ExportacaoFinanceiraService exportacao) {
+                              CobrancaAvulsaService avulsas, ExportacaoFinanceiraService exportacao,
+                              AjusteDeCobrancaService ajustes) {
+        this.ajustes = ajustes;
         this.cobrancas = cobrancas;
         this.lote = lote;
         this.cancelamentos = cancelamentos;
@@ -174,5 +182,29 @@ public class CobrancaController {
     @PostMapping("/cobrancas/{id}/manter-paga")
     public CobrancaResponse manterPaga(@PathVariable UUID id, @Valid @RequestBody MotivoRequest r) {
         return cobrancas.manterPaga(id, r);
+    }
+
+    /** Novo vencimento de uma cobrança aberta (a competência não muda); zera o link e refaz os lembretes pendentes. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/cobrancas/{id}/vencimento")
+    public CobrancaResponse mudarVencimento(@PathVariable UUID id, @Valid @RequestBody NovoVencimentoRequest r) {
+        return ajustes.mudarVencimento(id, r);
+    }
+
+    /** A conta do desconto, só leitura. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/cobrancas/{id}/desconto/previa")
+    public PreviaDoDesconto previaDoDesconto(@PathVariable UUID id, @RequestBody PreviaDoDescontoRequest r) {
+        return ajustes.previaDoDesconto(id, r);
+    }
+
+    /**
+     * Desconto numa cobrança aberta: o corpo traz o desconto (em centavos ou percentual) e o servidor faz a conta do valor final,
+     * mais uma exceção do tipo "o corpo traz o valor do desconto", como na renegociação.
+     */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/cobrancas/{id}/desconto")
+    public CobrancaResponse darDesconto(@PathVariable UUID id, @Valid @RequestBody DescontoRequest r) {
+        return ajustes.darDesconto(id, r);
     }
 }

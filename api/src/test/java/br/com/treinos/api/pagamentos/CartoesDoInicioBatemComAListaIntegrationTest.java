@@ -21,11 +21,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Os números dos cartões do Início do treinador (vencidas e vencendo em 7 dias) são os da lista que o toque abre: o total de
- * {@code GET /financeiro/inadimplentes} bate com {@code GET /financeiro/cobrancas?situacao=VENCIDA} e o
- * {@code proximosRecebimentos.em7Dias} do {@code GET /financeiro/painel} com
- * {@code ?situacao=ABERTA&de=<hoje>&ate=<hoje+7>}, com e sem {@code meus}. Só teste: nenhuma regra mudou. O
- * {@code cartoes.emAtraso} do painel recorta 6 meses e não é o número do cartão. Dados fictícios; uma consultoria por teste.
+ * Os números dos cartões do Início do treinador (vencidas e vencendo em 7 dias) são os da lista que o toque abre: as
+ * cobranças de {@code GET /financeiro/inadimplentes/por-aluno} e o {@code cartoes.vencidas} do painel batem com
+ * {@code GET /financeiro/cobrancas?situacao=VENCIDA} e o {@code proximosRecebimentos.em7Dias} do
+ * {@code GET /financeiro/painel} com {@code ?situacao=ABERTA&de=<hoje>&ate=<hoje+7>}, com e sem {@code meus}. O
+ * {@code cartoes.venceuNoPeriodo} recorta o período e não é o número do cartão. Dados fictícios; uma consultoria por teste.
  */
 @AutoConfigureMockMvc
 class CartoesDoInicioBatemComAListaIntegrationTest extends AbstractIntegrationTest {
@@ -90,9 +90,13 @@ class CartoesDoInicioBatemComAListaIntegrationTest extends AbstractIntegrationTe
     private record Numero(long quantidade, long valor) { }
 
     private Numero vencidasDoCartao(JsonNode quem, boolean meus) throws Exception {
-        JsonNode pagina = api.get("/financeiro/inadimplentes?meus=" + meus, quem, 200);
+        JsonNode pagina = api.get("/financeiro/inadimplentes/por-aluno?meus=" + meus, quem, 200);
         assertThat(pagina.get("itens").size()).as("a lista cabe numa página").isEqualTo(pagina.get("total").asInt());
-        return new Numero(pagina.get("total").asLong(), pagina.get("valorTotalCentavos").asLong());
+        Numero daLista = new Numero(pagina.get("cobrancas").asLong(), pagina.get("valorTotalCentavos").asLong());
+        JsonNode doPainel = api.get("/financeiro/painel?meus=" + meus, quem, 200).path("cartoes").path("vencidas");
+        assertThat(new Numero(doPainel.get("cobrancas").asLong(), doPainel.get("valorCentavos").asLong()))
+                .as("painel.cartoes.vencidas = inadimplentes (meus=%s)", meus).isEqualTo(daLista);
+        return daLista;
     }
 
     private Numero vencidasDaLista(JsonNode quem, boolean meus) throws Exception {
@@ -167,7 +171,7 @@ class CartoesDoInicioBatemComAListaIntegrationTest extends AbstractIntegrationTe
         assertThat(janela.get("cobrancas").asLong()).isZero();
         // O valor é 0 de verdade (número), não nulo que o asLong() esconderia.
         assertThat(janela.get("valorCentavos").isNumber()).isTrue();
-        assertThat(api.get("/financeiro/inadimplentes", admin, 200).get("valorTotalCentavos").isNumber()).isTrue();
+        assertThat(api.get("/financeiro/inadimplentes/por-aluno", admin, 200).get("valorTotalCentavos").isNumber()).isTrue();
         assertThat(vencendoDaLista(admin, false)).isEqualTo(new Numero(0, 0));
     }
 }

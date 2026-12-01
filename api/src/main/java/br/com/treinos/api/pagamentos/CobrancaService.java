@@ -246,6 +246,11 @@ public class CobrancaService {
         return resposta(id, LocalDate.now(Fuso.BRASILIA));
     }
 
+    /** A resposta de uma cobrança, como as listas a montam (CPF conforme a permissão, marca da Kiwify, ajuste). */
+    CobrancaResponse resposta(UUID id) {
+        return resposta(id, LocalDate.now(Fuso.BRASILIA));
+    }
+
     private CobrancaResponse resposta(UUID id, LocalDate hoje) {
         return respostas(List.of(cobrancas.linha(id).orElseThrow(Travas::cobrancaNaoEncontrada)), hoje).get(0);
     }

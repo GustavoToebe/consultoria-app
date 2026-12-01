@@ -45,7 +45,14 @@ final class Respostas {
                 c.getCompetencia(), c.getVencimento(), c.getValorCentavos(), c.getSituacao(), vencida,
                 vencida ? diasDeAtraso(c, hoje) : null, c.getForma(), c.getProvedor(), c.getPagoEm(), c.getBaixaPor(),
                 l.baixaPorNome(), c.getObservacao(), c.getMotivo(), c.getVersao(), c.getCriadoEm(), c.getIdExterno(),
-                alunoCpf, c.getTipo(), c.getDescricao(), c.getAcordoId(), automatica ? CobrancaAutomatica.KIWIFY : null);
+                alunoCpf, c.getTipo(), c.getDescricao(), c.getAcordoId(), automatica ? CobrancaAutomatica.KIWIFY : null,
+                c.getValorOriginalCentavos(), c.getVencimentoOriginal(), ajuste(c, automatica));
+    }
+
+    private static AjusteDeCobrancaDtos.Ajuste ajuste(CobrancaAluno c, boolean automatica) {
+        String motivo = AjusteDeCobrancaService.motivoSemAjuste(c, automatica);
+        String semDesconto = AjusteDeCobrancaService.motivoSemDesconto(c, automatica);
+        return new AjusteDeCobrancaDtos.Ajuste(motivo == null, motivo, semDesconto == null, semDesconto);
     }
 
     /** Só o que o aluno pode ver: sem observação, motivo, quem deu a baixa nem o provedor. */

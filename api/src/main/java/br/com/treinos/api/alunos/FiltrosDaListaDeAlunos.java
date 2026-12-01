@@ -2,6 +2,7 @@ package br.com.treinos.api.alunos;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.pagamentos.AtrasoDosAlunos;
 import br.com.treinos.api.tags.AlunoTag;
 import br.com.treinos.api.treino.PlanoTreino;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -10,6 +11,7 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -26,10 +28,13 @@ import java.util.UUID;
  * <p>Os que o banco resolve (busca, situação, responsável, acesso e plano em uso) viram uma {@link Specification} (Criteria,
  * sem SQL nativo; o {@code @TenantId} de {@link Aluno} vale). Os calculados (fase da atualização, pasta a renovar e último
  * registro) são aplicados em memória pelo {@link AlunoService} sobre os candidatos, e só então a página é cortada.
+ *
+ * <p>{@code emAtraso} (só quem tem cobrança vencida) e {@code ordem=ATRASO} (mais dias de atraso primeiro, depois nome) também
+ * vão para a {@link Specification}, pela subconsulta de {@link AtrasoDosAlunos} (a cobrança só se lê em {@code pagamentos/}).
  */
 public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsavel, Set<Acesso> acesso,
                                      Set<String> atualizacao, Plano plano, boolean pastaARenovar, Registro registro,
-                                     Set<UUID> tags) {
+                                     Set<UUID> tags, boolean emAtraso, Ordem ordem) {
 
     public static final String CODIGO = "FILTRO_INVALIDO";
     public static final String SEM_RESPONSAVEL = "nenhum";
@@ -43,6 +48,9 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
 
     /** Plano de treino ativo. */
     public enum Plano { COM, SEM }
+
+    /** Ordem da lista; ausente = por nome. */
+    public enum Ordem { ATRASO }
 
     /**
      * Último registro (dias de Brasília). {@code HA_MAIS_DE_N}: o último registro foi antes de hoje − N (a mesma conta do
@@ -60,10 +68,10 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
 
     /** O que veio na URL, cru. */
     public record Pedido(List<String> responsavel, List<String> acesso, List<String> atualizacao, String plano, String pasta,
-                         String registro, List<String> tag) {
+                         String registro, List<String> tag, boolean emAtraso, String ordem) {
 
         public static Pedido vazio() {
-            return new Pedido(null, null, null, null, null, null, null);
+            return new Pedido(null, null, null, null, null, null, null, false, null);
         }
     }
 
@@ -99,8 +107,9 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
             aRenovar = true;
         }
         Registro registro = vazio(p.registro()) ? null : valor(Registro.class, p.registro().trim(), "registro");
+        Ordem ordem = vazio(p.ordem()) ? null : valor(Ordem.class, p.ordem().trim(), "ordem");
         return new FiltrosDaListaDeAlunos(Set.copyOf(ids), nenhum, acesso, Set.copyOf(fases), plano, aRenovar, registro,
-                Set.copyOf(tags));
+                Set.copyOf(tags), p.emAtraso(), ordem);
     }
 
     /** Algum filtro que precisa de conta fora do banco: a lista inteira do escopo é lida e paginada em memória. */
@@ -112,11 +121,17 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         return !responsaveis.isEmpty() || semResponsavel;
     }
 
+    /** Pede {@code FINANCEIRO_LER}: o filtro ou a ordem pelo atraso. */
+    public boolean usaAtraso() {
+        return emAtraso || ordem == Ordem.ATRASO;
+    }
+
     /**
-     * Busca, situação ({@code ATIVO}, {@code INATIVO} ou {@code TODOS}), responsável, acesso e plano em uso. Ordena por
-     * nome (e id no empate) só na consulta da lista; a de contagem fica sem ordem.
+     * Busca, situação ({@code ATIVO}, {@code INATIVO} ou {@code TODOS}), responsável, acesso, plano em uso, tags e atraso
+     * ({@code hoje} = dia de Brasília). Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
+     * lista; a de contagem fica sem ordem.
      */
-    public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro) {
+    public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje) {
         return (root, query, cb) -> {
             List<Predicate> e = new ArrayList<>();
             e.add(cb.like(cb.lower(root.get("nome")), padrao, '\\'));
@@ -152,8 +167,15 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
                 comTag.select(l.get("alunoId")).where(cb.equal(l.get("alunoId"), root.get("id")), l.get("tagId").in(tags));
                 e.add(cb.exists(comTag));
             }
+            if (emAtraso) e.add(AtrasoDosAlunos.temVencida(root, query, cb, hoje));
             if (Aluno.class.equals(query.getResultType())) {
-                query.orderBy(cb.asc(cb.lower(root.get("nome"))), cb.asc(root.get("id")));
+                if (ordem == Ordem.ATRASO) {
+                    // Vencimento mais antigo primeiro = mais dias de atraso; sem vencida (nulo) vai para o fim.
+                    query.orderBy(cb.asc(AtrasoDosAlunos.maisAntigaVencida(root, query, cb, hoje), jakarta.persistence.criteria.Nulls.LAST),
+                            cb.asc(cb.lower(root.get("nome"))), cb.asc(root.get("id")));
+                } else {
+                    query.orderBy(cb.asc(cb.lower(root.get("nome"))), cb.asc(root.get("id")));
+                }
             }
             return cb.and(e.toArray(Predicate[]::new));
         };

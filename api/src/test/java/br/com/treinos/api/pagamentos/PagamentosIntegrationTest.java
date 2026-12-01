@@ -358,8 +358,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode painelA = api.get("/financeiro/painel", admin, 200);
         assertThat(painelA.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(11111);
         assertThat(painelA.get("cartoes").get("alunosPagantes").asLong()).isEqualTo(1);
-        assertThat(painelA.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(22222);
-        assertThat(painelA.get("cartoes").get("emAtraso").get("cobrancas").asLong()).isEqualTo(1);
+        assertThat(painelA.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(22222);
+        assertThat(painelA.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(1);
         assertThat(painelA.get("cartoes").get("receitaRecorrenteMensalCentavos").asLong()).isEqualTo(11111 + 22222);
         assertThat(painelA.get("serie").get(5).get("recebidoCentavos").asLong()).isEqualTo(11111);
         assertThat(painelA.get("porPlano")).hasSize(1);
@@ -407,7 +407,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         // ---- consultoria B: o espelho ----
         JsonNode painelB = api.get("/financeiro/painel", outro, 200);
         assertThat(painelB.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(77777);
-        assertThat(painelB.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(66666);
+        assertThat(painelB.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(66666);
         assertThat(painelB.get("resultadoDoMes").get("entradasAvulsasCentavos").asLong()).isEqualTo(33333);
         assertThat(painelB.toString()).doesNotContain("Alfa");
         JsonNode inadimplentesB = api.get("/financeiro/inadimplentes", outro, 200);
@@ -452,7 +452,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode semFinanceiro = membro("Sem financeiro", Set.of("ALUNO_LER"));
         for (String rota : List.of("/financeiro/planos", "/financeiro/cobrancas", "/financeiro/numeros", "/financeiro/painel",
-                "/financeiro/inadimplentes", "/financeiro/lancamentos", "/alunos/" + aluno + "/contratacoes",
+                "/financeiro/inadimplentes", "/financeiro/inadimplentes/por-aluno", "/financeiro/alunos-em-atraso",
+                "/financeiro/lancamentos", "/alunos/" + aluno + "/contratacoes",
                 "/alunos/" + aluno + "/cobrancas")) {
             api.get(rota, semFinanceiro, 403);
         }
@@ -460,7 +461,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode leitor = membro("Leitor financeiro", Set.of("FINANCEIRO_LER", "ALUNO_LER"));
         for (String rota : List.of("/financeiro/planos", "/financeiro/cobrancas", "/financeiro/numeros?meses=6",
-                "/financeiro/painel", "/financeiro/inadimplentes", "/financeiro/lancamentos",
+                "/financeiro/painel", "/financeiro/inadimplentes", "/financeiro/inadimplentes/por-aluno",
+                "/financeiro/alunos-em-atraso", "/financeiro/lancamentos",
                 "/alunos/" + aluno + "/contratacoes", "/alunos/" + aluno + "/cobrancas")) {
             api.get(rota, leitor, 200);
         }
@@ -1382,7 +1384,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode cartoes = painel.get("cartoes");
         assertThat(zero(cartoes.get("recebidoCentavos"))).isTrue();
         assertThat(zero(cartoes.get("aReceberCentavos"))).isTrue();
-        assertThat(zero(cartoes.get("emAtraso").get("valorCentavos"))).isTrue();
+        assertThat(zero(cartoes.get("venceuNoPeriodo").get("valorCentavos"))).isTrue();
         assertThat(zero(cartoes.get("receitaRecorrenteMensalCentavos"))).isTrue();
         assertThat(zero(cartoes.get("alunosPagantes"))).isTrue();
         // Sem pagante não há média (classe d, sem base): nulo.
@@ -1393,7 +1395,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(zero(painel.get("proximosRecebimentos").get("em7Dias").get("valorCentavos"))).isTrue();
         assertThat(zero(painel.get("proximosRecebimentos").get("em30Dias").get("valorCentavos"))).isTrue();
         assertThat(zero(api.get("/financeiro/inadimplentes", admin, 200).get("valorTotalCentavos"))).isTrue();
-        assertThat(cartoes.get("emAtraso").get("cobrancas").asLong()).isZero();
+        assertThat(cartoes.get("venceuNoPeriodo").get("cobrancas").asLong()).isZero();
         // Série: recebido 0 em todos os meses até o corrente; previsto 0 só no corrente, nulo nos meses encerrados.
         for (int i = 0; i < 6; i++) {
             assertThat(zero(painel.get("serie").get(i).get("recebidoCentavos"))).as("recebido do mês %d", i).isTrue();
@@ -1479,8 +1481,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(nulo(cartoes.get("recebidoCentavos"))).isTrue();
         assertThat(nulo(cartoes.get("alunosPagantes"))).isTrue();
         assertThat(nulo(cartoes.get("valorMedioPorAlunoCentavos"))).isTrue();
-        assertThat(nulo(cartoes.get("emAtraso").get("valorCentavos"))).isTrue();
-        assertThat(cartoes.get("emAtraso").get("cobrancas").asLong()).isZero();
+        assertThat(nulo(cartoes.get("venceuNoPeriodo").get("valorCentavos"))).isTrue();
+        assertThat(cartoes.get("venceuNoPeriodo").get("cobrancas").asLong()).isZero();
         assertThat(zero(cartoes.get("aReceberCentavos"))).isTrue();
         assertThat(zero(cartoes.get("receitaRecorrenteMensalCentavos"))).isTrue();
         assertThat(nulo(futuro.get("inadimplencia").get("cobradoCentavos"))).isTrue();
@@ -1500,7 +1502,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(nulo(passado.get("cartoes").get("aReceberCentavos"))).isTrue();
         assertThat(zero(passado.get("cartoes").get("recebidoCentavos"))).isTrue();
         assertThat(zero(passado.get("cartoes").get("alunosPagantes"))).isTrue();
-        assertThat(zero(passado.get("cartoes").get("emAtraso").get("valorCentavos"))).isTrue();
+        assertThat(zero(passado.get("cartoes").get("venceuNoPeriodo").get("valorCentavos"))).isTrue();
         assertThat(zero(passado.get("inadimplencia").get("cobradoCentavos"))).isTrue();
         assertThat(zero(passado.get("inadimplencia").get("vencidoCentavos"))).isTrue();
         for (JsonNode mes : passado.get("serie")) {
@@ -1518,7 +1520,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode c0 = vazio.get("cartoes");
         assertThat(zero(c0.get("recebidoCentavos"))).isTrue();
         assertThat(zero(c0.get("aReceberCentavos"))).isTrue();
-        assertThat(zero(c0.get("emAtraso").get("valorCentavos"))).isTrue();
+        assertThat(zero(c0.get("venceuNoPeriodo").get("valorCentavos"))).isTrue();
         assertThat(zero(c0.get("alunosPagantes"))).isTrue();
         assertThat(nulo(c0.get("valorMedioPorAlunoCentavos"))).isTrue();
         assertThat(zero(vazio.get("inadimplencia").get("cobradoCentavos"))).isTrue();
@@ -1547,8 +1549,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode c = painel.get("cartoes");
         assertThat(c.get("recebidoCentavos").asLong()).isEqualTo(30000);
         assertThat(c.get("aReceberCentavos").asLong()).isEqualTo(10000);
-        assertThat(c.get("emAtraso").get("valorCentavos").asLong()).isEqualTo(20000);
-        assertThat(c.get("emAtraso").get("cobrancas").asLong()).isEqualTo(1);
+        assertThat(c.get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(20000);
+        assertThat(c.get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(1);
         assertThat(c.get("alunosPagantes").asLong()).isEqualTo(1);
         assertThat(painel.get("inadimplencia").get("vencidoCentavos").asLong()).isEqualTo(20000);
         assertThat(painel.get("liquido").get("brutoCentavos").asLong()).isEqualTo(30000);
@@ -1650,7 +1652,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode cartoes = painel.get("cartoes");
         assertThat(zero(cartoes.get("recebidoCentavos"))).isTrue();
         assertThat(zero(cartoes.get("aReceberCentavos"))).isTrue();
-        assertThat(zero(cartoes.get("emAtraso").get("valorCentavos"))).isTrue();
+        assertThat(zero(cartoes.get("venceuNoPeriodo").get("valorCentavos"))).isTrue();
         assertThat(zero(cartoes.get("receitaRecorrenteMensalCentavos"))).isTrue();
         assertThat(zero(cartoes.get("alunosPagantes"))).isTrue();
         assertThat(painel.get("porForma")).isEmpty();
@@ -1729,8 +1731,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode painel = api.get("/financeiro/painel", admin, 200);
         assertThat(painel.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(10000);
-        assertThat(painel.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(10000);
-        assertThat(painel.get("cartoes").get("emAtraso").get("cobrancas").asLong()).isEqualTo(1);
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(10000);
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(1);
         assertThat(painel.get("cartoes").get("alunosPagantes").asLong()).isEqualTo(1);
         assertThat(painel.get("cartoes").get("valorMedioPorAlunoCentavos").asLong()).isEqualTo(10000);
         assertThat(painel.get("cartoes").get("receitaRecorrenteMensalCentavos").asLong()).isEqualTo(13333);
@@ -1803,8 +1805,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(meus.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(30000);
         assertThat(meus.get("cartoes").get("alunosPagantes").asLong()).isEqualTo(1);
         assertThat(meus.get("cartoes").get("valorMedioPorAlunoCentavos").asLong()).isEqualTo(30000);
-        assertThat(meus.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(10000);
-        assertThat(meus.get("cartoes").get("emAtraso").get("cobrancas").asLong()).isEqualTo(1);
+        assertThat(meus.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(10000);
+        assertThat(meus.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(1);
         assertThat(meus.get("cartoes").get("receitaRecorrenteMensalCentavos").asLong()).isEqualTo(10000 + 30000);
         assertThat(meus.get("porForma")).hasSize(1);
         assertThat(meus.get("porForma").get(0).get("valorCentavos").asLong()).isEqualTo(30000);
@@ -1825,8 +1827,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode todos = api.get("/financeiro/painel", admin, 200);
         assertThat(todos.get("somenteMeus").asBoolean()).isFalse();
         assertThat(todos.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(70000);
-        assertThat(todos.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(30000);
-        assertThat(todos.get("cartoes").get("emAtraso").get("cobrancas").asLong()).isEqualTo(2);
+        assertThat(todos.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(30000);
+        assertThat(todos.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(2);
         assertThat(todos.get("cartoes").get("receitaRecorrenteMensalCentavos").asLong()).isEqualTo(100000);
         assertThat(todos.get("movimentoDeAlunos").get(5).get("contratacoesNovas").asLong()).isEqualTo(4);
         assertThat(todos.get("resultadoDoMes").get("entradasAvulsasCentavos").asLong()).isEqualTo(5000);
@@ -1835,7 +1837,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         // O outro responsável vê o que é dele (e nunca o do administrador), também sem avulsas.
         JsonNode doOutro = api.get("/financeiro/painel?meus=true", outroResponsavel, 200);
         assertThat(doOutro.get("cartoes").get("recebidoCentavos").asLong()).isEqualTo(40000);
-        assertThat(doOutro.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(20000);
+        assertThat(doOutro.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(20000);
         assertThat(doOutro.get("cartoes").get("receitaRecorrenteMensalCentavos").asLong()).isEqualTo(20000 + 40000);
         assertThat(doOutro.get("movimentoDeAlunos").get(5).get("contratacoesNovas").asLong()).isEqualTo(2);
         assertThat(nulo(doOutro.get("resultadoDoMes").get("entradasAvulsasCentavos"))).isTrue();
@@ -1934,8 +1936,8 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(40000);
 
         // Inadimplência: só a aberta vencida; cancelada e estornada não entram no atraso.
-        assertThat(painel.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(10000);
-        assertThat(painel.get("cartoes").get("emAtraso").get("cobrancas").asLong()).isEqualTo(1);
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(10000);
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asLong()).isEqualTo(1);
         assertThat(painel.get("inadimplencia").get("vencidoCentavos").asLong()).isEqualTo(10000);
         // A cancelada não entra nem no que foi cobrado (aberta 10000 + estornada 30000 é o teto).
         assertThat(painel.get("inadimplencia").get("cobradoCentavos").asLong()).isLessThanOrEqualTo(10000 + 30000);

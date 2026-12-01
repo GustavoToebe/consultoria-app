@@ -73,6 +73,7 @@ public class AlunoService {
     private final br.com.treinos.api.comunidade.ComunidadePodRepository pods;
     private final UltimoPlanoPublicadoService ultimoPlano;
     private final br.com.treinos.api.tags.TagsDeAlunoService tags;
+    private final br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -83,7 +84,9 @@ public class AlunoService {
                         br.com.treinos.api.pastas.PastaRepository pastas, LimiteDoTreinador limiteDoTreinador,
                         br.com.treinos.api.push.PushService push,
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
-                        br.com.treinos.api.tags.TagsDeAlunoService tags) {
+                        br.com.treinos.api.tags.TagsDeAlunoService tags,
+                        br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso) {
+        this.atraso = atraso;
         this.tags = tags;
         this.ultimoPlano = ultimoPlano;
         this.pods = pods;
@@ -118,7 +121,8 @@ public class AlunoService {
      * Lista paginada com os filtros avançados ({@link FiltrosDaListaDeAlunos}). Sem filtro calculado, a página sai do
      * banco como sempre; com algum (atualização, pasta a renovar, último registro), lê os candidatos do escopo (já
      * filtrados no banco pelo resto), aplica os calculados em memória e só então corta a página: o {@code total} é quantos
-     * passaram em todos os filtros. Ordem por nome. A resposta não muda.
+     * passaram em todos os filtros. Ordem por nome, ou pelo atraso com {@code ordem=ATRASO} (a mesma da consulta, que os
+     * filtros em memória preservam).
      */
     @Transactional(readOnly = true)
     public PaginaAlunos listar(String busca, String situacao, int pagina, int tamanho, boolean meus,
@@ -134,7 +138,8 @@ public class AlunoService {
                 : filtros.responsaveis();
         if (!meus) responsaveis.forEach(this::exigirResponsavel);
         tags.exigirExistem(filtros.tags()); // tag de outra consultoria ou inexistente = 404
-        Specification<Aluno> consulta = filtros.especificacao(Buscas.padrao(busca), filtro, responsaveis);
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        Specification<Aluno> consulta = filtros.especificacao(Buscas.padrao(busca), filtro, responsaveis, hoje);
         int numero = Math.max(0, pagina);
         int porPagina = Math.clamp(tamanho, 1, 100);
         List<Aluno> daPagina;
@@ -156,12 +161,14 @@ public class AlunoService {
         Map<UUID, LocalDate> ultimo = ultimosRegistros(ids);
         Map<UUID, SituacaoAtualizacao> situacoes = situacoesDasAtualizacoes(ids);
         Map<UUID, List<TagResumo>> tagsDosAlunos = ids.isEmpty() ? Map.of() : tags.dosAlunos(ids); // uma consulta por lote, sem N+1
+        Map<UUID, Integer> diasDeAtraso = br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER")
+                ? atraso.maiorAtraso(ids, hoje) : Map.of(); // uma consulta pela página, sem N+1
         List<AlunoResumo> itens = daPagina.stream().map(a -> {
             PlanoTreino p = planoAtivo.get(a.getId());
             return new AlunoResumo(a.getId(), a.getNome(), a.isAtivo(), a.getUsuarioId() != null,
                     (p == null || !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER")) ? null : new PlanoAtivoResumo(p.getId(), p.getTitulo()), br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER") ? ultimo.get(a.getId()) : null,a.getResponsavelId(),
                     situacoes.get(a.getId()), tagsDosAlunos.getOrDefault(a.getId(), List.of()),
-                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()));
+                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()));
         }).toList();
         return new PaginaAlunos(itens, total);
     }
@@ -171,7 +178,8 @@ public class AlunoService {
         boolean semPermissao = (!f.atualizacao().isEmpty() && !(br.com.treinos.api.equipe.AcessoAtual.pode("ATUALIZACAO_LER")
                         && br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER")))
                 || ((f.plano() != null || f.pastaARenovar()) && !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER"))
-                || (f.registro() != null && !br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER"));
+                || (f.registro() != null && !br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER"))
+                || (f.usaAtraso() && !br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER"));
         if (semPermissao) {
             throw new ForbiddenException("Seu perfil não permite este filtro.", "PERMISSAO_NEGADA");
         }

@@ -244,7 +244,10 @@ public final class PagamentosDtos {
     /** O pagamento criado (ou o que o mesmo {@code pedidoId} já criou) e a contratação como ficou, com o bloco {@code contrato}. */
     public record PagamentoDoSaldoResponse(UUID cobrancaId, ContratacaoResponse contratacao) { }
 
-    /** {@code GET /financeiro/alunos-em-atraso}: alunos com ao menos uma cobrança ABERTA vencida; {@code truncado} se passou do teto. */
+    /**
+     * {@code GET /financeiro/alunos-em-atraso}: alunos com ao menos uma cobrança ABERTA vencida; {@code truncado} se passou do teto.
+     * Só para o app já instalado; sair quando não houver mais APK antigo.
+     */
     public record AlunosEmAtraso(List<UUID> alunoIds, boolean truncado) { }
 
     // ---- Encerrar com cobrança de saída ----
@@ -327,7 +330,9 @@ public final class PagamentosDtos {
      * (nulo nas outras). {@code acordoId} (D14) vem nas originais RENEGOCIADA e nas parcelas RENEGOCIACAO, nulo nas demais e nas
      * originais reabertas ao desfazer; a parcela tem {@code descricao} fixa do servidor e o {@code motivo} da renegociação fica nas
      * originais (só a equipe vê). {@code cobrancaAutomatica} (D18) é {@code KIWIFY} na mensalidade de plano com assinatura pela
-     * Kiwify, calculada na leitura e só com a chave ligada e a credencial configurada (senão nulo).
+     * Kiwify, calculada na leitura e só com a chave ligada e a credencial configurada (senão nulo). {@code valorOriginalCentavos}
+     * e {@code vencimentoOriginal} (V124) são os de antes do primeiro desconto ou da primeira mudança de vencimento (nulos = nunca
+     * ajustada) e {@code ajuste} diz se a cobrança pode ser ajustada agora ({@link AjusteDeCobrancaService#motivoSemAjuste}).
      */
     public record CobrancaResponse(UUID id, UUID contratacaoId, UUID alunoId, String alunoNome, String planoNome,
                                    LocalDate competencia, LocalDate vencimento, long valorCentavos,
@@ -335,7 +340,9 @@ public final class PagamentosDtos {
                                    FormaDePagamento forma, String provedor, LocalDate pagoEm, UUID baixaPor,
                                    String baixaPorNome, String observacao, String motivo, Long versao,
                                    Instant criadoEm, String idExterno, String alunoCpf, CobrancaAluno.Tipo tipo,
-                                   String descricao, UUID acordoId, String cobrancaAutomatica) {
+                                   String descricao, UUID acordoId, String cobrancaAutomatica,
+                                   Long valorOriginalCentavos, LocalDate vencimentoOriginal,
+                                   AjusteDeCobrancaDtos.Ajuste ajuste) {
 
         @Override
         public String toString() {
@@ -500,7 +507,16 @@ public final class PagamentosDtos {
 
     public record ValorEQuantidade(Long valorCentavos, long cobrancas) { }
 
-    public record Cartoes(Long recebidoCentavos, Long aReceberCentavos, ValorEQuantidade emAtraso,
+    /**
+     * {@code vencidas}: ABERTA com vencimento antes de hoje, sem recorte de período (a mesma conta de
+     * {@code GET /financeiro/inadimplentes/por-aluno}; nunca nula). {@code venceuNoPeriodo}: as mesmas, só com vencimento no
+     * período (valor nulo quando nada do período pode ter vencido). {@code emAtraso}: o mesmo valor do {@code venceuNoPeriodo},
+     * com o nome antigo.
+     */
+    public record Cartoes(Long recebidoCentavos, Long aReceberCentavos, ValorEQuantidade vencidas,
+                          ValorEQuantidade venceuNoPeriodo,
+                          // Só para o app já instalado; sair quando não houver mais APK antigo.
+                          @Deprecated ValorEQuantidade emAtraso,
                           Long receitaRecorrenteMensalCentavos, Long alunosPagantes, Long valorMedioPorAlunoCentavos) { }
 
     /**
@@ -533,9 +549,23 @@ public final class PagamentosDtos {
                          List<MovimentoDeAlunos> movimentoDeAlunos, ProximosRecebimentos proximosRecebimentos,
                          ResultadoDoMes resultadoDoMes, Liquido liquido, boolean historicoFinanceiroParcial) { }
 
+    /**
+     * Um aluno com cobranças vencidas: {@code totalCentavos} e {@code cobrancasEmAberto} contam só as vencidas;
+     * {@code cobrancaMaisAntigaId} é a de menor vencimento (desempate por id); {@code ultimoLembreteEm} é o último lembrete
+     * ENVIADO dela (nulo se nenhum; só o instante).
+     */
+    public record InadimplentePorAluno(UUID alunoId, String alunoNome, long totalCentavos, long cobrancasEmAberto,
+                                       long maiorAtrasoDias, UUID cobrancaMaisAntigaId, Instant ultimoLembreteEm) { }
+
+    /** {@code total} = alunos; {@code cobrancas} e {@code valorTotalCentavos} = todas as vencidas, não só da página. */
+    public record PaginaInadimplentesPorAluno(List<InadimplentePorAluno> itens, long total, long cobrancas,
+                                              long valorTotalCentavos, int pagina) { }
+
+    /** Uma cobrança vencida no formato antigo de {@code GET /financeiro/inadimplentes} (só para o app já instalado). */
     public record Inadimplente(UUID cobrancaId, UUID alunoId, String alunoNome, long valorCentavos, LocalDate vencimento,
                                long diasDeAtraso) { }
 
+    /** Formato antigo, uma linha por COBRANÇA: {@code total} = cobranças. Só para o app já instalado; sair quando não houver mais APK antigo. */
     public record PaginaInadimplentes(List<Inadimplente> itens, long total, Long valorTotalCentavos, int pagina) { }
 
     /**
@@ -579,7 +609,14 @@ public final class PagamentosDtos {
     /** {@code pagamentoOnline}: o aluno pode pedir o link de pagamento (módulo, InfinitePay e credencial do treinador). A Tag nunca vem. */
     public record FinanceiroDoAluno(PlanoDoAluno plano, List<CobrancaDoAluno> abertas, List<CobrancaDoAluno> historico,
                                     boolean pagamentoOnline, List<FormasDePagamentoDoAluno.Forma> formasDePagamento,
-                                    boolean overtrainingPayDisponivel, boolean cpfPagadorCadastrado) { }
+                                    boolean overtrainingPayDisponivel, boolean cpfPagadorCadastrado,
+                                    AvisoDePausa avisoDePausa) { }
+
+    /**
+     * Aviso prévio da pausa automática por atraso ({@link RegraDaPausaAutomatica#avisoDePausa}): a data da pausa, quantos dias faltam
+     * (1 a 3) e o valor da cobrança vencida mais antiga. Nulo = nada a avisar.
+     */
+    public record AvisoDePausa(LocalDate pausaEm, int diasRestantes, long valorCentavos) { }
 
     /** O link de pagamento de uma cobrança aberta. */
     public record LinkDePagamento(String url) { }
@@ -634,13 +671,19 @@ public final class PagamentosDtos {
     /**
      * Configuração dos lembretes. {@code versao} nula só na criação; o intervalo dos dias é conferido no serviço (422
      * {@code LEMBRETES_INVALIDOS} com o campo), não aqui, para a mensagem sair igual à das outras telas do financeiro.
+     * Os quatro campos de atraso (V124: aviso ao treinador, 1 a 60 dias, e pausa automática, 3 a 60) são opcionais: o app já
+     * instalado não os manda, e ausente mantém o valor gravado da consultoria (ou o padrão, se nunca configurou), em vez de
+     * voltar ao padrão: senão o app antigo desligaria em silêncio uma pausa automática já ligada a cada salvar.
      */
     public record LembretesRequest(@NotNull Boolean ligado, @NotNull Integer diasAntes, @NotNull Boolean noDia,
-                                   @NotNull Integer diasDepois, Long versao) { }
+                                   @NotNull Integer diasDepois, Long versao,
+                                   Boolean atrasoAvisoLigado, Integer atrasoAvisoDias,
+                                   Boolean pausaAutomaticaLigada, Integer pausaAutomaticaDias) { }
 
     /** {@code emailDisponivel}: o e-mail do app está ligado (sem ele nenhum lembrete sai, mesmo ligado aqui). */
     public record LembretesResponse(boolean ligado, int diasAntes, boolean noDia, int diasDepois, Long versao,
-                                    boolean emailDisponivel) { }
+                                    boolean emailDisponivel, boolean atrasoAvisoLigado, int atrasoAvisoDias,
+                                    boolean pausaAutomaticaLigada, int pausaAutomaticaDias) { }
 
     /** Um lembrete da cobrança, para a folha dela. {@code motivo} só no cancelado. */
     public record LembreteResponse(UUID id, TipoDeLembrete tipo, LembreteDeCobranca.Situacao situacao, String motivo,

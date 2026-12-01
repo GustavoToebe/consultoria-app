@@ -260,6 +260,10 @@ treinos:
     # (eles a chamam à mão).
     geracao:
       agendada: ${TREINOS_PAGAMENTOS_GERACAO_AGENDADA:true}
+    # Rotina diária (9h de Brasília) da pausa automática por atraso: só age nas consultorias que ligaram a opção (desligada por
+    # padrão, em Financeiro > Lembretes). Só os testes a desligam (eles a chamam à mão).
+    pausa-automatica:
+      agendada: ${TREINOS_PAGAMENTOS_PAUSA_AUTOMATICA_AGENDADA:true}
 
 # Coleta de métricas (docs/biblioteca-comum.md): fechada sem um token de 32 a 128 caracteres [A-Za-z0-9_-].
 monitoramento:

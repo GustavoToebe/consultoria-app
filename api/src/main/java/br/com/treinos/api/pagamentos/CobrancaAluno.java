@@ -88,6 +88,11 @@ public class CobrancaAluno {
     private long valorCentavos;
     @Column(nullable = false)
     private LocalDate vencimento;
+    /** V124: o valor e o vencimento de antes da primeira mudança (desconto, novo vencimento); nulos = nunca ajustada. */
+    @Column(name = "valor_original_centavos")
+    private Long valorOriginalCentavos;
+    @Column(name = "vencimento_original")
+    private LocalDate vencimentoOriginal;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Situacao situacao;
@@ -206,13 +211,58 @@ public class CobrancaAluno {
         return c;
     }
 
-    /** Valor e vencimento novos de uma aberta ainda não vencida (alteração da contratação). */
+    /**
+     * Valor e vencimento novos de uma aberta ainda não vencida (alteração da contratação). Os originais do ajuste somem: valor e data
+     * voltam a ser os da contratação, e "de R$ X" ou "vencia em" ficariam falsos.
+     */
     void reajustar(long valorCentavos, LocalDate vencimento) {
         if (valorCentavos != this.valorCentavos) {
             orfanarAsaas();
         }
         this.valorCentavos = valorCentavos;
         this.vencimento = vencimento;
+        this.valorOriginalCentavos = null;
+        this.vencimentoOriginal = null;
+    }
+
+    /**
+     * O vencimento da dívida: o original quando o treinador empurrou a data, senão o atual. Decide o que é "a vencer" ao cancelar
+     * por saída (inativar, encerrar contrato) e ao reajustar: a cobrança de período já usado não vira futura por ter a data mudada.
+     */
+    LocalDate vencimentoDaDivida() {
+        return vencimentoOriginal != null ? vencimentoOriginal : vencimento;
+    }
+
+    /**
+     * Novo vencimento dado pelo treinador (a competência não muda). O original fica guardado só na primeira mudança e o link sai:
+     * a validade dele no provedor dependia do vencimento. {@code motivo} nulo mantém o que já estava gravado.
+     */
+    void mudarVencimento(LocalDate novo, String motivo) {
+        if (vencimentoOriginal == null) {
+            vencimentoOriginal = vencimento;
+        }
+        vencimento = novo;
+        ajustada(motivo);
+    }
+
+    /** Desconto do treinador: {@code valorFinal} é a conta do servidor. O original fica guardado só na primeira vez; o link sai. */
+    void darDesconto(long valorFinalCentavos, String motivo) {
+        if (valorOriginalCentavos == null) {
+            valorOriginalCentavos = valorCentavos;
+        }
+        valorCentavos = valorFinalCentavos;
+        ajustada(motivo);
+    }
+
+    private void ajustada(String motivo) {
+        linkUrl = null;
+        linkSlug = null;
+        linkValorCentavos = null;
+        linkGeradoEm = null;
+        linkValidoAte = null;
+        if (motivo != null) {
+            this.motivo = motivo;
+        }
     }
 
     /** {@code idExterno} é a transação no provedor (única por consultoria e provedor); nulo na baixa manual. */
@@ -343,6 +393,8 @@ public class CobrancaAluno {
     public UUID getAcordoId() { return acordoId; }
     public long getValorCentavos() { return valorCentavos; }
     public LocalDate getVencimento() { return vencimento; }
+    public Long getValorOriginalCentavos() { return valorOriginalCentavos; }
+    public LocalDate getVencimentoOriginal() { return vencimentoOriginal; }
     public Situacao getSituacao() { return situacao; }
     public Tipo getTipo() { return tipo; }
     public FormaDePagamento getForma() { return forma; }

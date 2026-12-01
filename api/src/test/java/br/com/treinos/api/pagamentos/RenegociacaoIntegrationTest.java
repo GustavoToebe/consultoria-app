@@ -649,7 +649,7 @@ class RenegociacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/financeiro/cobrancas?alunoId=" + a, admin, 200).get("totais").get("totalCentavos").asLong()).isEqualTo(30_000);
         assertThat(api.get("/financeiro/inadimplentes", admin, 200).get("itens").toString()).contains(vencida.get("id").asString());
         JsonNode painelAntes = api.get("/financeiro/painel", admin, 200);
-        assertThat(painelAntes.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isEqualTo(10_000);
+        assertThat(painelAntes.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isEqualTo(10_000);
         assertThat(painelAntes.get("inadimplencia").get("cobradoCentavos").asLong()).isEqualTo(10_000);
 
         renegociar(List.of(vencida, mensalidade), 0, 0, 3);
@@ -674,8 +674,8 @@ class RenegociacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/financeiro/cobrancas?alunoId=" + a + "&situacao=VENCIDA", admin, 200).get("itens")).isEmpty();
         assertThat(api.get("/financeiro/inadimplentes", admin, 200).get("itens")).isEmpty();
         JsonNode painel = api.get("/financeiro/painel", admin, 200);
-        assertThat(painel.get("cartoes").get("emAtraso").get("valorCentavos").asLong()).isZero();
-        assertThat(painel.get("cartoes").get("emAtraso").get("cobrancas").asInt()).isZero();
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("valorCentavos").asLong()).isZero();
+        assertThat(painel.get("cartoes").get("venceuNoPeriodo").get("cobrancas").asInt()).isZero();
         assertThat(painel.get("inadimplencia").get("cobradoCentavos").asLong()).as("a renegociada não entra no cobrado").isZero();
         // O aluno só vê as parcelas abertas (nunca a RENEGOCIADA): ver o financeiro dele é com o login do aluno.
         assertThat(jdbc.queryForList("select situacao from cobranca_aluno where aluno_id = ? and situacao = 'ABERTA' and tipo = 'RENEGOCIACAO'", a))
@@ -960,7 +960,7 @@ class RenegociacaoIntegrationTest extends AbstractIntegrationTest {
         UUID a = UUID.fromString(api.post("/alunos", admin, Map.of("nome", "Aluno Fictício " + UUID.randomUUID(), "email", email), 200)
                 .get("id").asString());
         JsonNode original = avulsa(a, 5_000, hoje.minusDays(1));
-        api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3), 200);
+        api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3, "atrasoAvisoLigado", false, "atrasoAvisoDias", 3, "pausaAutomaticaLigada", false, "pausaAutomaticaDias", 10), 200);
         api.post("/cobrancas/renegociar", admin, confirmar(previa(List.of(original), 0, 0, 1, hoje.plusDays(2)), UUID.randomUUID()), 201);
 
         job.rodar(hoje, enviador);

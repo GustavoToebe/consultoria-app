@@ -80,6 +80,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "left join PlanoComercial p on p.id = k.planoComercialId "
             + "left join Usuario u on u.id = c.baixaPor ";
 
+    /** Só do formato antigo de {@code GET /financeiro/inadimplentes} (app já instalado). */
     String FILTRO = "where (:todas = true or c.situacao = :situacao) and (:soVencidas = false or c.vencimento < :hoje) "
             + "and c.vencimento between :de and :ate and (:alunoId is null or c.alunoId = :alunoId) "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId) ";
@@ -301,12 +302,79 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     /**
      * Os alunos com ao menos uma cobrança ABERTA vencida (antes de {@code hoje}); o mesmo escopo "meus" dos inadimplentes
-     * ({@code responsavelId} nulo = todos). Em ordem de id, limitada pela página, para o teto ser fixo.
+     * ({@code responsavelId} nulo = todos). Em ordem de id, limitada pela página, para o teto ser fixo. Só para o app já instalado
+     * ({@code GET /financeiro/alunos-em-atraso}).
      */
     @Query("select distinct c.alunoId from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "where c.situacao = :aberta and c.vencimento < :hoje "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId) order by c.alunoId")
     List<UUID> alunosEmAtraso(CobrancaAluno.Situacao aberta, LocalDate hoje, UUID responsavelId, Pageable pagina);
+
+    // ---- Vencidas: ABERTA com vencimento antes de hoje (Brasília), sem recorte de período ----
+
+    /** O filtro único das vencidas (o painel e os inadimplentes leem por aqui); "meus" = alunos do responsável. */
+    String VENCIDAS = "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
+            + "where c.situacao = :aberta and c.vencimento < :hoje "
+            + "and (:responsavelId is null or a.responsavelId = :responsavelId) ";
+
+    String VENCIDAS_POR_ALUNO = "select c.alunoId as alunoId, a.nome as alunoNome, sum(c.valorCentavos) as total, "
+            + "count(c) as cobrancas, min(c.vencimento) as maisAntiga " + VENCIDAS + "group by c.alunoId, a.nome ";
+
+    interface ResumoDasVencidas {
+        Long getTotal();
+
+        Long getCobrancas();
+
+        Long getAlunos();
+    }
+
+    interface VencidasDoAluno {
+        UUID getAlunoId();
+
+        String getAlunoNome();
+
+        Long getTotal();
+
+        Long getCobrancas();
+
+        LocalDate getMaisAntiga();
+    }
+
+    interface CobrancaDoAluno {
+        UUID getAlunoId();
+
+        UUID getId();
+    }
+
+    interface UltimoLembrete {
+        UUID getCobrancaId();
+
+        Instant getEnviadoEm();
+    }
+
+    /** Soma, cobranças e alunos distintos das vencidas; soma sem linha volta nula (o serviço a lê como 0). */
+    @Query("select sum(c.valorCentavos) as total, count(c) as cobrancas, count(distinct c.alunoId) as alunos " + VENCIDAS)
+    ResumoDasVencidas resumoDasVencidas(CobrancaAluno.Situacao aberta, LocalDate hoje, UUID responsavelId);
+
+    /** Uma linha por aluno: maior atraso primeiro, depois maior valor, nome e id (id deixa a paginação estável). */
+    @Query(VENCIDAS_POR_ALUNO + "order by min(c.vencimento) asc, sum(c.valorCentavos) desc, a.nome asc, c.alunoId asc")
+    List<VencidasDoAluno> vencidasPorAlunoPorDias(CobrancaAluno.Situacao aberta, LocalDate hoje, UUID responsavelId,
+            Pageable pagina);
+
+    /** Uma linha por aluno: maior valor primeiro, depois maior atraso, nome e id. */
+    @Query(VENCIDAS_POR_ALUNO + "order by sum(c.valorCentavos) desc, min(c.vencimento) asc, a.nome asc, c.alunoId asc")
+    List<VencidasDoAluno> vencidasPorAlunoPorValor(CobrancaAluno.Situacao aberta, LocalDate hoje, UUID responsavelId,
+            Pageable pagina);
+
+    /** As vencidas dos alunos dados, da mais antiga (vencimento, id): a primeira de cada aluno é a "mais antiga". */
+    @Query("select c.alunoId as alunoId, c.id as id from CobrancaAluno c where c.situacao = :aberta "
+            + "and c.vencimento < :hoje and c.alunoId in :alunoIds order by c.alunoId, c.vencimento asc, c.id asc")
+    List<CobrancaDoAluno> vencidasDosAlunos(CobrancaAluno.Situacao aberta, LocalDate hoje, Collection<UUID> alunoIds);
+
+    /** O maior {@code enviado_em} dos lembretes na situação dada, por cobrança (só o instante; o {@code @TenantId} filtra). */
+    @Query("select l.cobrancaId as cobrancaId, max(l.enviadoEm) as enviadoEm from LembreteDeCobranca l "
+            + "where l.cobrancaId in :cobrancaIds and l.situacao = :enviado group by l.cobrancaId")
+    List<UltimoLembrete> ultimosLembretes(Collection<UUID> cobrancaIds, LembreteDeCobranca.Situacao enviado);
 
     /** O que um pedido da avulsa já gerou nesta consultoria (o {@code @TenantId} filtra): cobranças e alunos distintos. */
     interface DoPedido {
@@ -320,7 +388,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     // ---- Listas ----
 
-    /** Em aberto e vencidas: as mais antigas primeiro. */
+    /** Em aberto e vencidas: as mais antigas primeiro (o formato antigo de {@code GET /financeiro/inadimplentes}). */
     @Query(value = LINHA + FILTRO + "order by c.vencimento asc, c.id asc", countQuery = CONTAGEM + FILTRO)
     Page<LinhaDeCobranca> listarCrescente(boolean todas, CobrancaAluno.Situacao situacao, boolean soVencidas,
             LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, Pageable pagina);

@@ -81,13 +81,22 @@ public class LembretesService {
     /**
      * Cria ou altera, como o recebimento online: sem configuração, {@code versao} preenchida é 409 (alguém a apagou); com ela,
      * a versão é obrigatória e conferida. Igual ao que está gravado = 200 sem auditoria. Os lembretes já planejados não são
-     * mexidos aqui: o job confere a regra de novo antes de cada envio e cancela o que deixou de ser devido.
+     * mexidos aqui: o job confere a regra de novo antes de cada envio e cancela o que deixou de ser devido. Cada campo de atraso
+     * ausente (o app já instalado não os conhece) mantém o gravado, ou o padrão sem configuração; nunca 400 por ausência.
      */
     @Transactional
     public LembretesResponse salvar(LembretesRequest r) {
-        RegraDosLembretes.Configuracao nova = validar(r);
-        Instant agora = Instant.now();
+        validar(r);
+        RegraDosLembretes.Configuracao nova = new RegraDosLembretes.Configuracao(r.ligado(), r.diasAntes(), r.noDia(), r.diasDepois());
         Optional<ConfiguracaoDeLembretes> existente = configuracoes.daConsultoria();
+        RegraDaPausaAutomatica.Opcoes atuais = existente.map(ConfiguracaoDeLembretes::opcoes)
+                .orElse(RegraDaPausaAutomatica.Opcoes.PADRAO);
+        RegraDaPausaAutomatica.Opcoes opcoes = new RegraDaPausaAutomatica.Opcoes(
+                r.atrasoAvisoLigado() != null ? r.atrasoAvisoLigado() : atuais.atrasoAvisoLigado(),
+                r.atrasoAvisoDias() != null ? r.atrasoAvisoDias() : atuais.atrasoAvisoDias(),
+                r.pausaAutomaticaLigada() != null ? r.pausaAutomaticaLigada() : atuais.pausaAutomaticaLigada(),
+                r.pausaAutomaticaDias() != null ? r.pausaAutomaticaDias() : atuais.pausaAutomaticaDias());
+        Instant agora = Instant.now();
         ConfiguracaoDeLembretes gravada;
         boolean mudou;
         try {
@@ -95,14 +104,14 @@ public class LembretesService {
                 if (r.versao() != null) {
                     throw conflito();
                 }
-                gravada = configuracoes.saveAndFlush(new ConfiguracaoDeLembretes(nova, agora));
+                gravada = configuracoes.saveAndFlush(new ConfiguracaoDeLembretes(nova, opcoes, agora));
                 mudou = true;
             } else {
                 gravada = existente.get();
                 if (r.versao() == null || !r.versao().equals(gravada.getVersao())) {
                     throw conflito();
                 }
-                mudou = gravada.alterar(nova, agora);
+                mudou = gravada.alterar(nova, opcoes, agora);
                 gravada = configuracoes.saveAndFlush(gravada);
             }
         } catch (DataIntegrityViolationException e) {
@@ -210,11 +219,13 @@ public class LembretesService {
     private LembretesResponse resposta(Optional<ConfiguracaoDeLembretes> gravada) {
         RegraDosLembretes.Configuracao c = gravada.map(ConfiguracaoDeLembretes::configuracao)
                 .orElse(RegraDosLembretes.Configuracao.PADRAO);
+        RegraDaPausaAutomatica.Opcoes o = gravada.map(ConfiguracaoDeLembretes::opcoes).orElse(RegraDaPausaAutomatica.Opcoes.PADRAO);
         return new LembretesResponse(c.ligado(), c.diasAntes(), c.noDia(), c.diasDepois(),
-                gravada.map(ConfiguracaoDeLembretes::getVersao).orElse(null), emails.getIfAvailable() != null);
+                gravada.map(ConfiguracaoDeLembretes::getVersao).orElse(null), emails.getIfAvailable() != null,
+                o.atrasoAvisoLigado(), o.atrasoAvisoDias(), o.pausaAutomaticaLigada(), o.pausaAutomaticaDias());
     }
 
-    private static RegraDosLembretes.Configuracao validar(LembretesRequest r) {
+    private static void validar(LembretesRequest r) {
         List<ApiError.FieldError> problemas = new ArrayList<>();
         if (r.diasAntes() < 0 || r.diasAntes() > RegraDosLembretes.MAXIMO_ANTES) {
             problemas.add(new ApiError.FieldError("diasAntes", "Use de 0 a " + RegraDosLembretes.MAXIMO_ANTES + " dias."));
@@ -222,10 +233,19 @@ public class LembretesService {
         if (r.diasDepois() < 0 || r.diasDepois() > RegraDosLembretes.MAXIMO_DEPOIS) {
             problemas.add(new ApiError.FieldError("diasDepois", "Use de 0 a " + RegraDosLembretes.MAXIMO_DEPOIS + " dias."));
         }
+        faixa(problemas, "atrasoAvisoDias", r.atrasoAvisoDias(), RegraDaPausaAutomatica.AVISO_MINIMO, RegraDaPausaAutomatica.AVISO_MAXIMO);
+        faixa(problemas, "pausaAutomaticaDias", r.pausaAutomaticaDias(), RegraDaPausaAutomatica.PAUSA_MINIMA,
+                RegraDaPausaAutomatica.PAUSA_MAXIMA);
         if (!problemas.isEmpty()) {
             throw new ValidacaoException("Confira os lembretes de cobrança.", "LEMBRETES_INVALIDOS", problemas);
         }
-        return new RegraDosLembretes.Configuracao(r.ligado(), r.diasAntes(), r.noDia(), r.diasDepois());
+    }
+
+    /** Ausente ({@code null}) não é conferido: mantém o gravado. */
+    private static void faixa(List<ApiError.FieldError> problemas, String campo, Integer valor, int minimo, int maximo) {
+        if (valor != null && (valor < minimo || valor > maximo)) {
+            problemas.add(new ApiError.FieldError(campo, "Use de " + minimo + " a " + maximo + " dias."));
+        }
     }
 
     private static ConflictException conflito() {
