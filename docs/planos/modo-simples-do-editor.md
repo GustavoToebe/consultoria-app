@@ -1,6 +1,6 @@
 # Modo simples do editor de treino
 
-Situação: Em andamento · Onde: branch `modo-simples-do-editor` (worktree `consultoria-app-modo-simples`, saída de `origin/lote-01-12` `20fc691b`; sem push até o ok escrito do Gustavo) · Atualizado: 01/12/2026
+Situação: Pronto para teste local (sem push; aguardando ok escrito do Gustavo) · Onde: branch `modo-simples-do-editor` (worktree `consultoria-app-modo-simples`, saída de `origin/lote-01-12` `20fc691b`; sem push até o ok escrito do Gustavo) · Atualizado: 01/12/2026
 
 Origem: pedido R1130-C02 (treinador "basicão" que só faz "4 de 12"). Base de dados: nenhuma mudança; **sem migration, sem API**.
 
@@ -28,14 +28,14 @@ Dar ao treinador que só prescreve "N séries × repetições, descanso" um edit
 | D16 | O segmentado e o modo valem também nos modelos do Planejamento (semana e dia). O modo vem da URL `?modo=simples\|avancado` (mantida; o segmentado só muda a visão e não grava preferência nem marca "Alterações não salvas"), depois da preferência, depois Avançado. | conservadora | Claude, a confirmar |
 
 ## Passos
-- [ ] 1. Plano + índice (este arquivo) — commit/run: —
-- [ ] 2. `plano-front`: desenho dentro do editor atual (tabela SÉRIES → uma linha, selo, aviso de voltar ao simples, "Novo treino", dia vazio, 390 px) — commit/run: —
-- [ ] 3. Regra pura em `dominio/modoSimples.ts` (+ preferência `modoDoEditor`) com jest — commit/run: —
-- [ ] 4. Tela: segmentado, linha simples, selo "Avançado", aviso, dia vazio, herança, "Novo treino", cardio, descanso — commit/run: —
-- [ ] 5. e2e: criar no simples, alternar sem perder nada, voltar ao simples com exercício avançado, importado com tipos, aluno vendo igual — commit/run: —
-- [ ] 6. Capturas lado a lado (avançado × simples, claro e escuro, 1920 e 390 px; modal, aviso, dia vazio) e relatório — commit/run: —
-- [ ] 7. Rebase sobre `origin/main` depois do #127, bateria completa (tsc, lint, jest, build, e2e), revisão — commit/run: —
-- [ ] 8. PR (só depois do #127 no main e do ok escrito do Gustavo; sem merge) — commit/run: —
+- [x] 1. Plano + índice (este arquivo) — commit `481048e6`
+- [x] 2. `plano-front`: desenho dentro do editor atual (tabela SÉRIES → uma linha, selo, aviso de voltar ao simples, "Novo treino", dia vazio, 390 px) — feito pelo `plano-front` antes do código; decisões D9 a D16 acima
+- [x] 3. Regra pura em `dominio/modoSimples.ts` (+ preferência `modoDoEditor`) com jest — commits `ac600c35`, `6ce934fa` (`modoSimples.test.ts`, 31 testes; `preferencias.test.ts`)
+- [x] 4. Tela: segmentado, linha simples, selo "Avançado", aviso, dia vazio, herança, "Novo treino", cardio, descanso — commit `26b14791` (jest dos componentes novos)
+- [x] 5. e2e: criar no simples, alternar sem perder nada, voltar ao simples com exercício avançado, importado com tipos, aluno vendo igual — commits `11dd6627`, `140d8304` (`editor-modo-simples.spec.ts`, 10 casos; `novo-treino-modo.spec.ts`)
+- [x] 6. Capturas lado a lado (26 PNG em `Documents\capturas\modo-simples-01-12\`) e relatório (`RELATORIO.md` na mesma pasta) — spec `capturas-modo-simples-01-12.spec.ts`
+- [x] 7. Bateria completa na árvore integrada (base `origin/main` `20fc691b`, sem rebase necessário): tsc limpo, lint 0 erros, jest 661 suítes / 17.083 testes, build, e2e 4679 passed / 789 skipped / 1 falha intermitente que passou isolada (ver relatório)
+- [ ] 8. PR (só depois do #127 no main e do ok escrito do Gustavo; sem merge) — bloqueado: Gustavo vai testar localmente primeiro; nada foi enviado
 
 ## Fora do escopo
 - Qualquer mudança no editor avançado além do segmentado e da quebra do descanso (perguntar antes).
@@ -44,4 +44,10 @@ Dar ao treinador que só prescreve "N séries × repetições, descanso" um edit
 - Avisos de lesão e alergia nos editores (lote-02-12, `restricoes-do-aluno`).
 
 ## O que ficou para trás
-- (preencher na entrega; cada sobra também vai para "Pendências soltas" do README)
+- Decisões a confirmar com o Gustavo: D6 (nunca escolheu → editor aberto direto fica Avançado), D8 (arrastar aba / "Mover para…" não feitos), D14 (segmentado neutro), D2/D3/D5/D15/D16.
+- Linha simples mostra Carga "—" (o avançado mostra "Carga de trabalho"); descanso aparece "90 s" no simples e "1 min 30 s" no avançado.
+- `aparencia-e-preferencias.spec.ts` ajustado (não o app): vizinha dos avisos passou a 'layout' e a tolerância de diferença de coluna foi de 160 para 200 px, porque a nova linha "Modo do editor de treino" muda o equilíbrio das colunas.
+- Preferência por pessoa **neste aparelho** (sem API): não sincroniza entre aparelhos.
+- Sem e2e: modelos Dia/Receita do Planejamento; aplicar "dia pronto" / "Copiar de outro dia" de fato. Sem verificar: aparelho nativo, tema Areia, contraste do selo "Avançado" sobre `faixaForte`, possível piscada Avançado→Simples ao abrir com preferência SIMPLES enquanto as preferências carregam.
+- Já existia: "Salvar como receita" cortado em 390 px no avançado (não mexido).
+- Intermitente fora do escopo: `aluno-layout-historico.spec.ts:148` (1280, "fim: peso/fotos") falhou sob carga na suíte inteira e passou isolada (15 passed); `editor-mobilidade` 1920 idem numa rodada anterior.
