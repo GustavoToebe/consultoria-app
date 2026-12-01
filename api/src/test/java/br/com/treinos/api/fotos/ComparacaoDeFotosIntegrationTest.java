@@ -270,6 +270,168 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/fotos/linha-do-tempo", loginAluno, 200)).hasSize(4);
     }
 
+    @Test
+    void ajustesDaoZoomCentroEGiroEmTodosOsFormatos() throws Exception {
+        UUID quadros = subir(FotosDeTeste.jpegDeQuadrantes(400, 600));
+        UUID azul = subir(FotosDeTeste.jpeg(Color.BLUE));
+        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6,
+                "fotos", List.of(quadros.toString(), azul.toString())), 200);
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
+        List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul)));
+        // Stories com 2 fotos: o lugar da primeira é 536×1920 a partir de (0, 0); o centro dele é (268, 960).
+
+        // Zoom 2 com o centro num canto: a janela fica presa dentro da foto e mostra só aquele quadrante.
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 0)), 268, 960)).isEqualTo("vermelho");
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 1, 1, 0)), 268, 960)).isEqualTo("amarelo");
+        // Giro horário: em 90 o azul (embaixo à esquerda) vai para cima à esquerda e o vermelho para cima à direita.
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 90)), 268, 960)).isEqualTo("azul");
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 1, 0, 90)), 268, 960)).isEqualTo("vermelho");
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 180)), 268, 960)).isEqualTo("amarelo");
+        assertThat(cor(imagem(par, "STORIES", ajuste(quadros, 2, 0, 0, 270)), 268, 960)).isEqualTo("verde");
+
+        // Zoom 0,5 (mínimo 0,41875 aqui): cabe na largura, presa à esquerda; na altura sobra preto em cima e embaixo.
+        BufferedImage menor = imagem(par, "STORIES", ajuste(quadros, 0.5, 0, 0.5, 0));
+        assertThat(cor(menor, 268, 100)).isEqualTo("preto");
+        assertThat(cor(menor, 268, 700)).isEqualTo("vermelho");
+        assertThat(cor(menor, 268, 1300)).isEqualTo("azul");
+        assertThat(cor(menor, 268, 1850)).isEqualTo("preto");
+
+        // "Os dois" e carrossel: o mesmo ajuste vale em Stories e em Feed.
+        MvcResult ambos = postarComAjustes(par, "AMBOS", List.of(ajuste(quadros, 2, 1, 1, 0)), 200);
+        Map<String, byte[]> pacote = lerZip(ambos.getResponse().getContentAsByteArray());
+        assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Stories/01-fotos-em-jejum.jpg"))), 268, 960)).isEqualTo("amarelo");
+        assertThat(cor(ImageIO.read(new ByteArrayInputStream(pacote.get("Feed/01-fotos-em-jejum.jpg"))), 268, 675)).isEqualTo("amarelo");
+        // O mínimo de Feed (536×1350) é 0,5956: o zoom 0,5 que vale em Stories não vale com os dois formatos.
+        assertThat(campoRecusado(postarComAjustes(par, "AMBOS", List.of(ajuste(quadros, 0.5, 0.5, 0.5, 0)), 422)))
+                .isEqualTo("ajustes[0].zoom");
+    }
+
+    @Test
+    void semAjusteOResultadoEOMesmoDeAntes() throws Exception {
+        UUID quadros = subir(FotosDeTeste.jpegDeQuadrantes(400, 600));
+        UUID azul = subir(FotosDeTeste.jpeg(Color.BLUE));
+        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6,
+                "fotos", List.of(quadros.toString(), azul.toString())), 200);
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
+        List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(quadros, azul)));
+
+        byte[] semCampo = postar(par, "STORIES", false, 200).getResponse().getContentAsByteArray();
+        byte[] vazio = postarComAjustes(par, "STORIES", List.of(), 200).getResponse().getContentAsByteArray();
+        assertThat(vazio).isEqualTo(semCampo);
+        // Sem ajuste, o recorte central de sempre (código intocado): janela de 167,5 × 600 px no meio da foto de 400 × 600.
+        BufferedImage antes = ImageIO.read(new ByteArrayInputStream(semCampo));
+        assertThat(cor(antes, 100, 760)).isEqualTo("vermelho");
+        assertThat(cor(antes, 450, 760)).isEqualTo("verde");
+        assertThat(cor(antes, 100, 1160)).isEqualTo("azul");
+
+        // O ajuste padrão explícito (zoom 1, centro no meio, sem giro) dá a mesma imagem, a menos do arredondamento.
+        BufferedImage padrao = ImageIO.read(new ByteArrayInputStream(
+                postarComAjustes(par, "STORIES", List.of(ajuste(quadros, 1, 0.5, 0.5, 0)), 200).getResponse().getContentAsByteArray()));
+        assertThat(diferencaMedia(antes, padrao)).isLessThan(3.0);
+    }
+
+    @Test
+    void ajusteForaDaRegraE422EAsTravasDeSempreContinuam() throws Exception {
+        UUID[] fotos = autorizarEEnviarFotos(2);
+        List<Map<String, Object>> par = List.of(Map.of("fotoIds", List.of(fotos[0], fotos[1])));
+
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 3.5, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].zoom");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 1, 0.5, 0.5, 45)), 422))).isEqualTo("ajustes[0].rotacao");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 1, 1.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].centroX");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 1, 0.5, -0.1, 0)), 422))).isEqualTo("ajustes[0].centroY");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(UUID.randomUUID(), 1, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].fotoId");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES",
+                List.of(ajuste(fotos[0], 1, 0.5, 0.5, 0), ajuste(fotos[0], 2, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[1].fotoId");
+        Map<String, Object> semZoom = new LinkedHashMap<>(ajuste(fotos[0], 1, 0.5, 0.5, 0));
+        semZoom.remove("zoom");
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(semZoom), 422))).isEqualTo("ajustes[0].zoom");
+        // Foto 64×64 em lugar 536×1920: o mínimo é 536/1920 ≈ 0,279; abaixo disso a foto ficaria menor que inteira.
+        assertThat(campoRecusado(postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 0.25, 0.5, 0.5, 0)), 422))).isEqualTo("ajustes[0].zoom");
+        assertThat(contagem("COMPARACAO_DE_FOTOS_GERADA")).isZero();
+
+        List<Map<String, Object>> valido = List.of(ajuste(fotos[0], 2, 0.5, 0.5, 90));
+        // Outra consultoria: 404, mesmo com ajuste válido.
+        mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo(par, "STORIES", valido)))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(api.novoTreinador())))
+                .andExpect(status().isNotFound());
+        // Sem a autorização do aluno: 409, antes de olhar os ajustes (mesmo inválidos).
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", false), 200);
+        assertThat(api.ler(postarComAjustes(par, "STORIES", valido, 409)).path("codigo").asString()).isEqualTo("USO_DE_IMAGEM_NAO_AUTORIZADO");
+        postarComAjustes(par, "STORIES", List.of(ajuste(fotos[0], 9, 0.5, 0.5, 45)), 409);
+    }
+
+    private static Map<String, Object> ajuste(UUID fotoId, double zoom, double centroX, double centroY, int rotacao) {
+        return Map.of("fotoId", fotoId, "zoom", zoom, "centroX", centroX, "centroY", centroY, "rotacao", rotacao);
+    }
+
+    private static Map<String, Object> corpo(List<Map<String, Object>> imagens, String formato, List<Map<String, Object>> ajustes) {
+        return Map.of("formato", formato, "comLogo", false, "imagens", imagens, "ajustes", ajustes);
+    }
+
+    private MvcResult postarComAjustes(List<Map<String, Object>> imagens, String formato, List<Map<String, Object>> ajustes,
+                                       int esperado) throws Exception {
+        return mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(corpo(imagens, formato, ajustes)))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private BufferedImage imagem(List<Map<String, Object>> imagens, String formato, Map<String, Object> ajuste) throws Exception {
+        MvcResult r = postarComAjustes(imagens, formato, List.of(ajuste), 200);
+        BufferedImage imagem = ImageIO.read(new ByteArrayInputStream(r.getResponse().getContentAsByteArray()));
+        assertThat(imagem.getWidth()).isEqualTo(1080);
+        return imagem;
+    }
+
+    private String campoRecusado(MvcResult r) throws Exception {
+        JsonNode erro = api.ler(r);
+        assertThat(erro.path("codigo").asString()).isEqualTo("AJUSTE_INVALIDO");
+        assertThat(erro.path("fieldErrors")).hasSize(1);
+        return erro.path("fieldErrors").get(0).path("field").asString();
+    }
+
+    /** Cor dominante do pixel, com a mesma folga dos outros testes (JPEG mexe um pouco nas cores). */
+    private static String cor(BufferedImage imagem, int x, int y) {
+        Color c = new Color(imagem.getRGB(x, y));
+        boolean r = c.getRed() > 150;
+        boolean g = c.getGreen() > 150;
+        boolean b = c.getBlue() > 150;
+        if (c.getRed() < 30 && c.getGreen() < 30 && c.getBlue() < 30) {
+            return "preto";
+        }
+        if (r && !g && c.getBlue() < 80 && c.getGreen() < 80) {
+            return "vermelho";
+        }
+        if (g && !r && c.getRed() < 80 && c.getBlue() < 80) {
+            return "verde";
+        }
+        if (b && c.getRed() < 80 && c.getGreen() < 80) {
+            return "azul";
+        }
+        if (r && g && c.getBlue() < 80) {
+            return "amarelo";
+        }
+        return "outra " + c;
+    }
+
+    private static double diferencaMedia(BufferedImage a, BufferedImage b) {
+        assertThat(b.getWidth()).isEqualTo(a.getWidth());
+        assertThat(b.getHeight()).isEqualTo(a.getHeight());
+        long soma = 0;
+        for (int y = 0; y < a.getHeight(); y++) {
+            for (int x = 0; x < a.getWidth(); x++) {
+                Color p = new Color(a.getRGB(x, y));
+                Color q = new Color(b.getRGB(x, y));
+                soma += Math.abs(p.getRed() - q.getRed()) + Math.abs(p.getGreen() - q.getGreen()) + Math.abs(p.getBlue() - q.getBlue());
+            }
+        }
+        return soma / (3.0 * a.getWidth() * a.getHeight());
+    }
+
     /** Sobe as fotos (uma cor para cada), envia a atualização com elas e liga a autorização de uso do aluno. */
     private UUID[] autorizarEEnviarFotos(int quantidade) throws Exception {
         Color[] cores = {Color.BLUE, Color.GREEN, Color.YELLOW, Color.MAGENTA, Color.PINK, Color.GRAY};

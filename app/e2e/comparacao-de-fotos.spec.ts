@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
-import { LARGURA_IMAGEM, layoutDaImagem, type RetanguloDaImagem } from '../src/dominio/comparacaoDeFotos';
+import { LARGURA_IMAGEM, layoutDaImagem, type PedidoDeComparacao, type RetanguloDaImagem } from '../src/dominio/comparacaoDeFotos';
+import { ajustePadrao, girarAjuste, moverPorTeclado, zoomPorPasso, type Geometria } from '../src/dominio/enquadramento';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { pngDeTeste } from './fotoDeTeste';
 
 /**
  * Comparação de fotos na ficha e no Histórico. A API é falsa e as fotos são um JPEG mínimo,
@@ -246,7 +248,7 @@ function contraste(l: Locator) {
 
 async function abrirComparacao(page: Page, opcoes: {
   largura: number; altura: number; preferencias?: object; autorizadoEm?: string | null; fotos?: FotoDaLinha[];
-  gerar?: Resposta;
+  gerar?: Resposta; foto?: Resposta;
 }) {
   await page.setViewportSize({ width: opcoes.largura, height: opcoes.altura });
   await page.addInitScript(([id, pref]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(pref)),
@@ -258,8 +260,8 @@ async function abrirComparacao(page: Page, opcoes: {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: opcoes.autorizadoEm === undefined ? AUTORIZADO_EM : opcoes.autorizadoEm } },
     [`GET /alunos/${ALUNO_ID}/fotos`]: { corpo: opcoes.fotos ?? FOTOS },
-    'GET /atualizacoes/{id}/fotos/{fotoId}': jpeg,
-    'GET /anamneses/{id}/fotos/{fotoId}': jpeg,
+    'GET /atualizacoes/{id}/fotos/{fotoId}': opcoes.foto ?? jpeg,
+    'GET /anamneses/{id}/fotos/{fotoId}': opcoes.foto ?? jpeg,
     'GET /publico/marcas/{id}/logo': jpeg,
     ...(opcoes.gerar ? { [`POST /alunos/${ALUNO_ID}/fotos/comparacao`]: opcoes.gerar } : {}),
   });
@@ -502,4 +504,125 @@ test('no formato, o foco do teclado é distinto da opção marcada', async ({ pa
   await expect(feed).toHaveAttribute('aria-checked', 'true');
   await expect.poll(async () => (await estilo(feed)).fundo).toBe(marcado.fundo);
   expect(await contraste(feed.locator('div[dir="auto"]').first())).toBeGreaterThanOrEqual(4.5);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enquadramento (F6, R1130-C74): zoom, arrastar e girar cada foto antes de gerar; o corpo do pedido leva `ajustes`.
+// A foto é um PNG fictício 300×400 (grade e um bloco no canto), para o zoom e o giro mexerem na caixa da imagem.
+
+const PNG = pngDeTeste(300, 400);
+function png(_pedido: unknown, route: Parameters<typeof json>[0]) {
+  return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+}
+const QUADRO_STORIES_2 = layoutDaImagem('STORIES', 2, false).fotos[0];
+const GEO: Geometria = { foto: { largura: 300, altura: 400 }, quadro: { largura: QUADRO_STORIES_2.largura, altura: QUADRO_STORIES_2.altura } };
+
+/** A imagem dentro do quadro (passa do quadro com zoom; com giro, a caixa é a girada). */
+async function caixaDaFoto(quadro: Locator) {
+  return caixa(quadro.locator('img').first());
+}
+
+for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
+  for (const tema of ['claro', 'escuro'] as const) {
+    test(`enquadra com teclado, mouse e roda, e o pedido leva os ajustes, em ${largura}px, tema ${tema}`, async ({ page }) => {
+      const corpos: PedidoDeComparacao[] = [];
+      const { errosDaPagina } = await abrirComparacao(page, {
+        largura, altura, preferencias: TEMAS[tema], foto: png,
+        gerar: (pedido, route) => {
+          corpos.push(pedido.corpo as PedidoDeComparacao);
+          return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
+        },
+      });
+      await page.getByRole('button', { name: 'Gerar imagem' }).click();
+      const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+      await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
+      const primeira = dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ });
+      const segunda = dialogo.getByRole('application', { name: /^Enquadrar foto de 10\/02/ });
+      const restaurar = dialogo.getByRole('button', { name: 'Restaurar enquadramento' });
+      // Botões só depois de a foto dar o tamanho natural; no padrão, "Restaurar" fica desabilitado com o motivo.
+      await expect(dialogo.getByRole('button', { name: 'Afastar' })).toBeEnabled();
+      await expect(restaurar).toBeDisabled();
+      await expect(dialogo.getByText('Já está no enquadramento original.')).toBeVisible();
+      await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 100%');
+
+      // Teclado: setas movem 2% do quadro, `+` aproxima 25%, `]` gira à direita (duas vezes = 180).
+      const antes = await caixaDaFoto(primeira);
+      await primeira.focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+      await expect.poll(async () => (await caixaDaFoto(primeira)).x).toBeGreaterThan(antes.x);
+      await page.keyboard.press('+');
+      await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
+      await expect.poll(async () => (await caixaDaFoto(primeira)).width).toBeGreaterThan(antes.width * 1.2);
+      await page.keyboard.press(']');
+      await page.keyboard.press(']');
+      await expect(restaurar).toBeEnabled();
+
+      // Mouse: arrastar a segunda foto a leva junto e a escolhe em "Ajustar a foto de"; Ctrl + roda aproxima no ponteiro.
+      const quadro = await caixa(segunda);
+      const fotoAntes = await caixaDaFoto(segunda);
+      const meio = { x: quadro.x + quadro.width / 2, y: quadro.y + quadro.height / 2 };
+      await page.mouse.move(meio.x, meio.y);
+      await page.mouse.down();
+      await page.mouse.move(meio.x + 40, meio.y, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => (await caixaDaFoto(segunda)).x).toBeGreaterThan(fotoAntes.x + 10);
+      await expect(dialogo.getByRole('radio', { name: '10/02' })).toHaveAttribute('aria-checked', 'true');
+      await page.mouse.move(meio.x, quadro.y + quadro.height * 0.25);
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -100);
+      await page.keyboard.up('Control');
+      await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 140%');
+      await expect(dialogo.getByText('Zoom 140%', { exact: true })).toBeVisible();
+
+      const download = page.waitForEvent('download');
+      await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+      await download;
+      expect(corpos).toHaveLength(1);
+      let esperado = ajustePadrao();
+      for (let i = 0; i < 3; i++) esperado = moverPorTeclado(esperado, GEO, 1, 0, false);
+      esperado = zoomPorPasso(esperado, GEO, 1);
+      esperado = girarAjuste(girarAjuste(esperado, GEO, 'direita'), GEO, 'direita');
+      const [a1, a2] = corpos[0].ajustes ?? [];
+      expect(corpos[0].ajustes).toHaveLength(2);
+      expect(a1).toMatchObject({ fotoId: 'f1', zoom: 1.25, rotacao: 180 });
+      expect(a1.centroX).toBeCloseTo(esperado.centroX, 6);
+      expect(a1.centroY).toBeCloseTo(esperado.centroY, 6);
+      expect(a2).toMatchObject({ fotoId: 'f5', rotacao: 0 });
+      expect(a2.zoom).toBeCloseTo(Math.exp(1 / 3), 3);
+      expect(a2.centroX).toBeLessThan(0.5);
+
+      // Reabrir: o rascunho continua. `0` restaura a primeira; "Restaurar enquadramento" a segunda; o pedido sai sem `ajustes`.
+      await expect(dialogo).toHaveCount(0);
+      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+      await page.getByRole('button', { name: 'Gerar imagem' }).click();
+      await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
+      await primeira.focus();
+      await page.keyboard.press('0');
+      await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 100%');
+      await dialogo.getByRole('radio', { name: '10/02' }).click();
+      await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 140%');
+      await restaurar.click();
+      await expect(restaurar).toBeDisabled();
+      await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 100%');
+      const outro = page.waitForEvent('download');
+      await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
+      await outro;
+      expect(corpos).toHaveLength(2);
+      expect(corpos[1]).not.toHaveProperty('ajustes');
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('sem autorização dá para enquadrar, e o Baixar continua bloqueado', async ({ page }) => {
+  const { errosDaPagina } = await abrirComparacao(page, { largura: 1280, altura: 900, autorizadoEm: null, foto: png });
+  await page.getByRole('button', { name: 'Gerar imagem' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+  await dialogo.getByRole('button', { name: 'Aproximar' }).click();
+  await expect(dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ })).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
+  await dialogo.getByRole('button', { name: 'Girar à esquerda' }).click();
+  await expect(dialogo.getByRole('button', { name: 'Restaurar enquadramento' })).toBeEnabled();
+  await expect(dialogo.getByRole('button', { name: 'Baixar imagem' })).toBeDisabled();
+  await expect(dialogo.getByText(/autoriz/i)).toHaveCount(1);
+  expect(errosDaPagina).toEqual([]);
 });

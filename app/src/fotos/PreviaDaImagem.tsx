@@ -1,21 +1,36 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useId, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { FotoDaLinha } from '../api/tipos';
-import { LARGURA_IMAGEM, layoutDaImagem, type FormatoDaImagem, type RetanguloDaImagem } from '../dominio/comparacaoDeFotos';
+import { LARGURA_IMAGEM, layoutDaImagem, rotuloDaData, type FormatoDaImagem, type RetanguloDaImagem } from '../dominio/comparacaoDeFotos';
+import { ajustePadrao, type Enquadramento } from '../dominio/enquadramento';
 import { dataParaTela } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { useEnderecoDoBlob } from '../ui/ImagemProtegida';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { GuiasDoEnquadramento, QuadroAjustavel, type EstadoDaFoto } from './QuadroAjustavel';
+
+/** Enquadramento das fotos na folha de gerar (o Histórico do aluno e a ficha mostram a prévia parada). */
+export interface EnquadrarNaPrevia {
+  ajustes: Readonly<Record<string, Enquadramento>>;
+  /** Formatos que saem além do da prévia ("Os dois": o Feed): o ajuste tem de valer neles também. */
+  outrosFormatos: readonly FormatoDaImagem[];
+  escolhida: string | null;
+  aoAjustar: (fotoId: string, ajuste: Enquadramento, anuncio?: string) => void;
+  aoCarregar: (fotoId: string, estado: EstadoDaFoto) => void;
+  aoEscolher: (fotoId: string) => void;
+}
+
+const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura.';
 
 /**
  * Prévia de uma imagem da comparação na escala da tela, com a mesma geometria do arquivo gerado
  * (`layoutDaImagem`, espelho do `LayoutDaComparacao` do servidor): quadros sem borda nem canto, espaço de 8 px
  * escalado, foto cobrindo o quadro e a logo a 30% da largura, com a proporção dela, a 24 px do pé.
  */
-export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura, logoUrl, baixar }: {
+export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura, logoUrl, baixar, enquadrar }: {
   chave: string;
   rotulo: string;
   fotos: FotoDaLinha[];
@@ -25,8 +40,11 @@ export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura,
   /** Endereço da logo já resolvido, ou `null` sem logo. */
   logoUrl: string | null;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
+  enquadrar?: EnquadrarNaPrevia;
 }) {
   const { cores } = useTema();
+  const instrucoesId = useId();
+  const [ativos, setAtivos] = useState<Record<string, boolean>>({});
   const [logo, setLogo] = useState<{ largura: number; altura: number } | null>(null);
   const escala = largura / LARGURA_IMAGEM;
   // Até a logo carregar, a conta usa um quadrado; o `onLoad` corrige para a proporção real.
@@ -40,10 +58,33 @@ export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura,
     // A borda de 1 px fica por fora: a área da imagem mede exatamente `largura` × `altura`.
     <View style={[estilos.quadro, { width: largura + 2, height: altura + 2, backgroundColor: '#000', borderColor: cores.borda }]}>
       <View role="group" accessibilityLabel="Prévia da imagem" style={StyleSheet.absoluteFill}>
-        {fotos.map((foto, i) => (
+        {fotos.map((foto, i) => (enquadrar ? (
+          <QuadroAjustavel
+            key={foto.fotoId}
+            chave={`gerar:${chave}:${foto.fotoId}`}
+            descricao={`${rotulo}, ${dataParaTela(foto.data)}`}
+            rotuloDaData={rotuloDaData(fotos, foto.data)}
+            carregar={() => baixar(foto)}
+            estilo={naTela(layout.fotos[i])}
+            quadro={layout.fotos[i]}
+            outrosQuadros={enquadrar.outrosFormatos.map((f) => layoutDaImagem(f, fotos.length, false).fotos[i])}
+            ajuste={enquadrar.ajustes[foto.fotoId] ?? ajustePadrao()}
+            escolhida={enquadrar.escolhida === foto.fotoId}
+            marcarEscolhida={Object.values(ativos).some(Boolean)}
+            instrucoesId={instrucoesId}
+            aoAjustar={(e, anuncio) => enquadrar.aoAjustar(foto.fotoId, e, anuncio)}
+            aoCarregar={(estado) => enquadrar.aoCarregar(foto.fotoId, estado)}
+            aoEscolher={() => enquadrar.aoEscolher(foto.fotoId)}
+            aoAtivar={(ativo) => setAtivos((a) => ({ ...a, [foto.fotoId]: ativo }))}
+          />
+        ) : (
           <Quadro key={foto.fotoId} chave={`gerar:${chave}:${foto.fotoId}`} descricao={`${rotulo}, ${dataParaTela(foto.data)}`} carregar={() => baixar(foto)} estilo={naTela(layout.fotos[i])} />
-        ))}
+        )))}
       </View>
+      {enquadrar && Object.values(ativos).some(Boolean) ? <GuiasDoEnquadramento /> : null}
+      {enquadrar && Platform.OS === 'web' ? (
+        <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto variante="pequeno">{INSTRUCOES}</Texto></View>
+      ) : null}
       {logoUrl && layout.logo ? (
         <Image
           source={{ uri: logoUrl }}
@@ -89,4 +130,5 @@ const estilos = StyleSheet.create({
   absoluto: { position: 'absolute' },
   centro: { alignItems: 'center', justifyContent: 'center', padding: 4 },
   textoCentro: { textAlign: 'center' },
+  soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });

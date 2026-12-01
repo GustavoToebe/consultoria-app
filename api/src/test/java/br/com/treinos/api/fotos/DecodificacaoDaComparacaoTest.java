@@ -56,6 +56,30 @@ class DecodificacaoDaComparacaoTest {
     }
 
     @Test
+    void girarEmAnguloRetoSoMudaOsPixelsDeLugar() {
+        BufferedImage foto = FotosDeTeste.quadrantes(4, 6);
+        assertThat(ComparacaoDeFotosService.girar(foto, 0)).isSameAs(foto);
+
+        BufferedImage noventa = ComparacaoDeFotosService.girar(foto, 90);
+        assertThat(noventa.getWidth()).isEqualTo(6);
+        assertThat(noventa.getHeight()).isEqualTo(4);
+        assertThat(new Color(noventa.getRGB(0, 0))).isEqualTo(Color.BLUE);
+        assertThat(new Color(noventa.getRGB(5, 0))).isEqualTo(Color.RED);
+        assertThat(new Color(noventa.getRGB(0, 3))).isEqualTo(Color.YELLOW);
+        assertThat(new Color(noventa.getRGB(5, 3))).isEqualTo(Color.GREEN);
+
+        BufferedImage cento = ComparacaoDeFotosService.girar(foto, 180);
+        assertThat(cento.getWidth()).isEqualTo(4);
+        assertThat(new Color(cento.getRGB(0, 0))).isEqualTo(Color.YELLOW);
+        assertThat(new Color(cento.getRGB(3, 5))).isEqualTo(Color.RED);
+
+        BufferedImage duzentos = ComparacaoDeFotosService.girar(foto, 270);
+        assertThat(duzentos.getWidth()).isEqualTo(6);
+        assertThat(new Color(duzentos.getRGB(0, 0))).isEqualTo(Color.GREEN);
+        assertThat(new Color(duzentos.getRGB(0, 3))).isEqualTo(Color.RED);
+    }
+
+    @Test
     void bytesQueNaoSaoImagemViramImagemInvalida() {
         assertThatThrownBy(() -> ComparacaoDeFotosService.decodificar(new byte[] {1, 2, 3, 4}, List.of(new Alvo(100, 100))))
                 .isInstanceOf(ValidacaoException.class);
