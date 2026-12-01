@@ -46,7 +46,7 @@ class SemanasPadraoTest {
             assertThat(resultado.erros()).as(modelo.nome()).isEmpty();
             assertThat(resultado.avisos()).as(modelo.nome())
                     .extracting(br.com.treinos.api.planos.ResultadoValidacao.Problema::mensagem)
-                    .containsOnly("O plano não tem dia de descanso.");
+                    .containsOnly("Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.");
         }
         for (Modelo modelo : SemanasPadrao.mobilidades()) {
             var resultado = mobilidade.validar((ConteudoMobilidade) modelo.conteudo(), null, null);

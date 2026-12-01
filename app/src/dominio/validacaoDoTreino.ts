@@ -234,7 +234,7 @@ export function validarTreino(
   const sessoes = conteudo.sessoes ?? [];
   if (sessoes.length === 0) c.erro('sessoes', 'O plano não tem nenhuma sessão.');
   sessoes.forEach((s, i) => validarSessaoNoColetor(c, s, `sessoes[${i}]`, metodologia));
-  if (sessoes.length > 0 && !c.temDescanso) c.aviso('sessoes', 'O plano não tem dia de descanso.');
+  if (sessoes.length > 0 && !c.temDescanso) c.aviso('sessoes', 'Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.');
   if (periodo?.inicio && periodo.fim && periodo.fim < periodo.inicio) c.aviso('fim', 'O fim do período é antes do início.');
   return c.resultado();
 }

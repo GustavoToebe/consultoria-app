@@ -111,6 +111,16 @@ describe('LinhasDaSerie', () => {
     expect(t.textos()).not.toContain('Falta o descanso.');
   });
 
+  it('"Nenhum" limpa o descanso: volta a nulo, não a 0 (R1128-C18)', () => {
+    const aoAlterar = jest.fn();
+    const s = serie('a', { descansoSegundos: 90 });
+    const t = montar(<LinhasDaSerie {...props} aoAlterar={aoAlterar} grupo={{ inicio: 0, series: [s] }} series={[s]} />);
+    const descanso = t.porProp('rotulo', 'Descanso')[0];
+    expect(descanso.props.opcoes[0]).toEqual({ valor: null, rotulo: 'Nenhum' });
+    Renderer.act(() => descanso.props.aoMudar(null));
+    expect(aoAlterar).toHaveBeenLastCalledWith({ descansoSegundos: null });
+  });
+
   it('observação: o contador dentro do campo e a quebra de linha vira espaço', () => {
     const aoAlterar = jest.fn();
     const s = serie('a', { alvoExtra: 'Desça devagar' });

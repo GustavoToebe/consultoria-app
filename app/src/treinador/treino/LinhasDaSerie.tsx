@@ -107,7 +107,8 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
 
 /**
  * "Volume": Séries e Descanso, os dois "digite ou escolha" (o descanso aceita "75", "1:30" e "2 min" e mostra "90 s" ou
- * "2 min"). `dica` é a frase de quem usa (o cluster explica o descanso); o erro do descanso vence, depois o aviso.
+ * "2 min"; "Nenhum" o limpa, volta a nulo, R1128-C18). `dica` é a frase de quem usa (o cluster explica o descanso); o
+ * erro do descanso vence, depois o aviso.
  */
 export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDescanso, erroDoDescanso, avisoDoDescanso, dica }: {
   quantidade: number; maximo: number; aoQuantidade: (n: number) => void;

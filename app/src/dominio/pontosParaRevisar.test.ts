@@ -1,5 +1,6 @@
 import type { ExercicioPlano, Grupo, Serie, Sessao, TecnicaDeGrupo } from '../api/tipos';
 import { agrupar } from './agrupamento';
+import { alterarGrupo } from './editorTreino';
 import { blocoSemDescanso, pontosDaSessao, pontosDoPlano, resumoDasPendencias, textoDosPontos } from './pontosParaRevisar';
 
 const serie = (uid: string, descansoSegundos: number | null, extra: Partial<Serie> = {}): Serie => ({
@@ -8,6 +9,7 @@ const serie = (uid: string, descansoSegundos: number | null, extra: Partial<Seri
 // Cluster sem descanso: o único bloco que gera ponto; a série comum sem descanso é válida.
 const pendente = (uid: string, extra: Partial<Serie> = {}): Serie =>
   serie(uid, null, { tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 }, ...extra });
+const cluster4x2 = (uid: string, extra: Partial<Serie> = {}): Serie => serie(uid, null, { tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15 }, ...extra });
 const exercicio = (uid: string, nome: string, series: Serie[], extra: Partial<ExercicioPlano> = {}): ExercicioPlano => ({
   uid, exercicioId: null, nome, modalidade: 'MUSCULACAO', videoUrl: null, observacao: null, progressao: false, unidade: 'kg', series, ...extra,
 });
@@ -62,6 +64,26 @@ describe('pontosDaSessao', () => {
   it('nome vazio vira "Exercício N"', () => {
     const [p] = pontosDaSessao(sessao('s1', [exercicio('e1', 'Leg press', [serie('a', 60)]), exercicio('e2', '  ', [pendente('b')])]), 0);
     expect(p.texto).toBe('Exercício 2 · Série 1 sem descanso');
+  });
+});
+
+describe('preencher o descanso do cluster (R1128-C20: o indicador não fica velho)', () => {
+  it('tira o ponto do bloco preenchido; com todos os blocos preenchidos, nenhum', () => {
+    const series = [cluster4x2('a'), serie('b', 90), cluster4x2('c', { tipo: 'BACK_OFF' })];
+    const com = (lista: Serie[]) => pontosDaSessao(sessao('s1', [exercicio('e1', 'Agachamento livre', lista)]), 0).map((p) => p.bloco);
+    expect(com(series)).toEqual([0, 2]);
+    const primeiro = alterarGrupo(series, agrupar(series)[0], { descansoSegundos: 120 }, null);
+    expect(com(primeiro)).toEqual([2]);
+    const todos = alterarGrupo(primeiro, agrupar(primeiro)[2], { descansoSegundos: 120 }, null);
+    expect(com(todos)).toEqual([]);
+    // Limpar ("Nenhum" = nulo) volta a acusar; 0 é descanso informado.
+    expect(com(alterarGrupo(todos, agrupar(todos)[0], { descansoSegundos: null }, null))).toEqual([0]);
+    expect(com(alterarGrupo(todos, agrupar(todos)[0], { descansoSegundos: 0 }, null))).toEqual([]);
+  });
+
+  it('série comum, drop-set e rest pause sem descanso não acusam', () => {
+    const series = [serie('a', null), serie('b', null, { tecnica: { tipo: 'DROP_SET', quedas: 2 } }), serie('c', null, { tecnica: { tipo: 'REST_PAUSE', pausaSegundos: 15 } })];
+    expect(pontosDaSessao(sessao('s1', [exercicio('e1', 'Supino', series)]), 0)).toEqual([]);
   });
 });
 
