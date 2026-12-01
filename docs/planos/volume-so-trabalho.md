@@ -22,12 +22,12 @@ O treinador escolhe, para a consultoria inteira, se "Volume" e "Séries" (totais
 | D3 | Onde mora a regra | Uma regra pura no app (`dominio/`), usada pelas duas somas de volume e pela contagem de séries; a API só guarda e entrega a opção (não calcula total nenhum) | sessão principal, 01/12 (a confirmar com o Gustavo se quiser a regra também na API) |
 | D4 | Onde se escolhe | Configurações › Padrões do acompanhamento, bloco "Volume e séries", mesma permissão do PUT parcial da marca (`MARCA_ALTERAR`), auditoria com resumo fixo | Gustavo/Saraiva, 01/12 |
 | D5 | Rótulos | Com `SO_TRABALHO`, "Séries de trabalho" e "Volume de trabalho"; o cartão do story segue mostrando por exercício as séries feitas por tipo (rodada 2 do APK); só os totais seguem a opção | Gustavo/Saraiva, 01/12 |
-| D6 | Migration | Número provisório alto (V198) e renumerar para o próximo livre só depois da migration das tags (V120) estar no main | Gustavo, 01/12 |
+| D6 | Migration | V125, a próxima livre (o main vai até a V124, inadimplência; a das tags já está no main como V121); renumerar no merge se aparecer outra V125 | Gustavo, 01/12 |
 
 ## Passos
 - [x] 1. Mapa (app e API) — leitura sobre a `origin/main`
 - [ ] 2. Regra pura no app (`dominio/`) com teste, e as duas somas e a contagem passando por ela (parâmetro com padrão `TODAS`, sem mexer em tela) — commit: —
-- [ ] 3. API: migration provisória, campo na consultoria, PUT parcial da marca (permissão, auditoria), entrega ao aluno (o que já baixa offline), testes — commit: —
+- [ ] 3. API: migration V125, campo na consultoria, PUT parcial da marca (permissão, auditoria), entrega ao aluno (o que já baixa offline), testes — commit: —
 - [ ] 4. Revisão independente (migration e contrato) — commit: —
 - [ ] 5. Depois da rodada-apk-2 no main (merge do main antes): telas do aluno (topo, Salvar treino, concluído, story, Histórico, PDF, Ajuda) com o rótulo certo — commit: —
 - [ ] 6. Configurações › Padrões do acompanhamento: bloco "Volume e séries" — commit: —
