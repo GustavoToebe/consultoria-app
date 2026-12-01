@@ -649,6 +649,16 @@ describe('PDF da dieta', () => {
       expect(corpo).toContain('<td>Todo dia</td>');
       expect(corpo).not.toContain('class="obs"');
     });
+
+    it('a dose sai como na tela do aluno: a principal e o parêntese do fim numa linha suave, escapados', () => {
+      const corpo = gerar({
+        ...dieta,
+        suplementacao: [{ uid: 's1', nome: 'D3', dose: '10.000 ui (2 caps de 5.000 ui)', horario: '', observacao: '', link: null }],
+        ergogenicos: [{ uid: 'e1', nome: 'Item', principioAtivo: '', concentracao: '', dose: '1 <b>g</b> (2 caps)', horario: '', observacao: '', prescricao: '' }],
+      });
+      expect(corpo).toContain('<td>10.000 UI<br><span class="suave">2 cápsulas de 5.000 UI</span></td>');
+      expect(corpo).toContain('<td>1 &lt;b&gt;g&lt;/b&gt;<br><span class="suave">2 cápsulas</span></td>');
+    });
   });
 
   describe('link da suplementação', () => {

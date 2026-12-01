@@ -6,6 +6,7 @@ import { DIAS_DO_PERIODO, NOTA_DA_LISTA, NOTA_DA_PREVIA, type LinhaDaLista, type
 import { cabecalhoDaTabela, corpoDaTabela } from './pdfListaDeCompras';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
+import { doseNaTela } from '../dominio/doseDoSuplemento';
 import { linkParaAbrir } from '../dominio/links';
 import { tomDaVariacaoDoPeso } from '../dominio/corDaVariacaoDoPeso';
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
@@ -70,6 +71,12 @@ export function nomeDoSuplemento(s: Pick<Suplemento, 'nome' | 'link'>): string {
   const nome = esc(s.nome) || '—';
   const url = linkParaAbrir(s.link);
   return url ? `<a href="${esc(url)}">${nome}</a>` : nome;
+}
+
+/** A dose como na tela do aluno (`doseNaTela`, 01/12): a principal e, numa linha suave embaixo, o parêntese do fim; vazia, "—". */
+export function celulaDaDose(dose: string): string {
+  const { principal, detalhe } = doseNaTela(dose);
+  return `${esc(principal) || '—'}${detalhe ? `<br><span class="suave">${esc(detalhe)}</span>` : ''}`;
 }
 
 /** Cor da faixa de cada opção (A usa a cor da marca). */
@@ -256,14 +263,14 @@ ${tabelaDoTotal(totalDoDia(c.refeicoes))}
     c.observacoes ? `<div class="bloco"><strong>Observações e Diretrizes do Protocolo:</strong><div class="suave">${htmlFormatadoNoPdf(c.observacoes)}</div></div>` : '',
     suplementos.length
       ? `${barra}<div class="bloco">${sec('Sugestão de suplementação')}<table class="dark"><thead><tr><th>Suplemento</th><th>Dose</th><th>Horário</th><th>Obs</th></tr></thead><tbody>${suplementos
-          .map((s) => `<tr><td>${nomeDoSuplemento(s)}${s.cupom?.trim() ? ` · Cupom: ${esc(s.cupom.trim())}` : ''}</td><td>${esc(s.dose) || '—'}</td><td>${esc(s.horario) || '—'}</td><td>${esc(s.observacao) || '—'}</td></tr>`)
+          .map((s) => `<tr><td>${nomeDoSuplemento(s)}${s.cupom?.trim() ? ` · Cupom: ${esc(s.cupom.trim())}` : ''}</td><td>${celulaDaDose(s.dose)}</td><td>${esc(s.horario) || '—'}</td><td>${esc(s.observacao) || '—'}</td></tr>`)
           .join('')}</tbody></table></div>`
       : '',
     ergogenicos.length
       ? `${barra}<div class="bloco">${sec('Medicação e ergogênicos')}<table class="dark"><thead><tr><th>Item</th><th>Dose</th><th>Horário</th><th>Obs</th>${comPrescricao ? '<th>Prescrição</th>' : ''}</tr></thead><tbody>${ergogenicos
           .map(
             (e) =>
-              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br><span class="suave">${esc(e.principioAtivo)}</span>` : ''}</td><td>${esc(e.dose) || '—'}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
+              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br><span class="suave">${esc(e.principioAtivo)}</span>` : ''}</td><td>${celulaDaDose(e.dose)}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
           )
           .join('')}</tbody></table></div>`
       : '',

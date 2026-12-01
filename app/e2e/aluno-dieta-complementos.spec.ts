@@ -84,10 +84,16 @@ for (const largura of [390, 1280, 1920]) {
       await expect(medicacao.getByRole('heading', { name: 'Pós-treino', exact: true }).locator('xpath=..').locator('svg')).toHaveCount(1);
       await expect(medicacao.getByRole('heading', { name: 'Medicação e ergogênicos', exact: true }).locator('xpath=..').locator('svg')).toHaveCount(1);
 
-      // Dose na pílula, formatada só para mostrar; sem dose, "—". Os rótulos "Dose:" e "Horário:" saíram.
-      for (const dose of ['5 mg', '2 caps', '10.000 UI', 'não informada']) await expect(medicacao.getByLabel(`Dose: ${dose}`, { exact: true })).toBeVisible();
-      for (const dose of ['1,2 g', '1 scoop (30 g)', '2 cápsulas']) await expect(suplementacao.getByLabel(`Dose: ${dose}`, { exact: true })).toBeVisible();
-      await expect(medicacao.getByLabel('Dose: não informada', { exact: true }).getByText('—', { exact: true })).toBeVisible();
+      // Dose na pílula, formatada só para mostrar; sem dose, "—". Os rótulos "Dose:" e "Horário:" saíram. O leitor ouve
+      // "Nome, dose D, detalhe" numa frase (01/12): o parêntese do fim vira a linha menor embaixo da pílula.
+      for (const frase of ['Medicação fictícia A, dose 5 mg', 'Medicação fictícia B, dose não informada', 'Medicação fictícia C, dose 10.000 UI', 'Medicação fictícia D, dose 2 caps']) {
+        await expect(medicacao.getByText(frase, { exact: true })).toHaveCount(1);
+      }
+      for (const frase of ['Creatina fictícia, dose 1,2 g', 'Whey fictício, dose 1 scoop, 30 g', 'Ômega fictício, dose 2 cápsulas']) {
+        await expect(suplementacao.getByText(frase, { exact: true })).toHaveCount(1);
+      }
+      await expect(suplementacao.getByText('30 g', { exact: true })).toBeVisible();
+      await expect(medicacao.getByText('—', { exact: true })).toBeVisible();
       // (O "Horário: 07:00" da refeição continua: é o cabeçalho dela.)
       await expect(page.getByText(/^(Dose: |Horário: (08:00|8:00|22:00|Pós-treino|Antes de dormir))/)).toHaveCount(0);
       await expect(medicacao.getByText('Com água', { exact: true })).toBeVisible();
