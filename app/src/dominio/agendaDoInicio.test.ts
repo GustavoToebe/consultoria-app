@@ -67,11 +67,11 @@ describe('montarAgendaDoInicio', () => {
     const [nov, dez] = r.meses;
     expect(nov.dias).toHaveLength(1);
     expect(nov.dias[0]).toMatchObject({ data: HOJE, curto: 'seg.', numero: 30, hoje: true, rotulo: 'segunda-feira, 30 de novembro, hoje' });
-    expect(nov.dias[0].itens[0]).toMatchObject({ titulo: 'Maria', horario: '17:50–18:50', cor: 'INDIGO' });
+    expect(nov.dias[0].itens[0]).toMatchObject({ titulo: 'Maria', horario: '17:50 – 18:50', cor: 'INDIGO' });
     expect(dez.dias).toHaveLength(1);
     expect(dez.dias[0]).toMatchObject({ curto: 'dom.', numero: 6, hoje: false, rotulo: 'domingo, 6 de dezembro' });
     // Dia inteiro antes do horário; o evento leva a cor da agenda pessoal.
-    expect(dez.dias[0].itens.map((i) => [i.titulo, i.horario, i.cor])).toEqual([['Evento e1', 'Dia inteiro', 'TURQUESA'], ['Maria', '09:00–10:00', 'INDIGO']]);
+    expect(dez.dias[0].itens.map((i) => [i.titulo, i.horario, i.cor])).toEqual([['Evento e1', 'Dia inteiro', 'TURQUESA'], ['Maria', '09:00 – 10:00', 'INDIGO']]);
     expect(r).toMatchObject({ total: 3, vazia: false });
   });
 
@@ -83,7 +83,7 @@ describe('montarAgendaDoInicio', () => {
       aniversariantes: [aniv('a1', 'Zeca', 2, 12)],
       agendas: [PESSOAL],
     });
-    expect(r.meses[0].dias[0].itens.map((i) => i.horario ?? i.titulo)).toEqual(['Zeca', '08:00–09:00', '12:00–13:00', '15:00–16:00']);
+    expect(r.meses[0].dias[0].itens.map((i) => i.horario ?? i.titulo)).toEqual(['Zeca', '08:00 – 09:00', '12:00 – 13:00', '15:00 – 16:00']);
   });
 
   it('aniversário: sem horário, cor própria, filtra a janela de 14 dias (a API manda 15)', () => {

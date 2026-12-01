@@ -9,7 +9,7 @@ import {
   duracaoEntre, erroDoFim, fimDaHora, horaDigitada, horaDosMinutos, opcaoDigitadaDoFim, opcaoDigitadaDoInicio, inicioMudou, LIMITES_COMPROMISSO, minutosDaHora, opcoesDaRepeticao, opcoesDoFim,
   opcoesDoInicio, PERSONALIZAR_REPETICAO, rotuloDaRepeticaoAtual, terminaNoDiaSeguinte,
   lerVisao, mascaraHora, metadadosDoCompromisso, pedidoDoFormulario, periodoDaVisao, resumoDoDia, seloDaSituacao, sobrepoe,
-  textoDaDuracao, textoDoHorario, textosDoCompromissoDoAluno, tituloDoPeriodo,
+  textoDaDuracao, textosDoCompromissoDoAluno, tituloDoPeriodo,
   alternarDiaDaRepeticao, avisadosAoCancelar, explicacaoDoEscopo, filtroDeAlunosOcupados, mudouAData, nomesPorExtenso,
   textoDoCancelamentoDoAluno, textoDoCancelamentoInteiro, textoDoErroDaAgenda, trocarTipoDaRepeticao,
 } from './agendaPresencial';
@@ -107,8 +107,8 @@ describe('visões Dia e Semana', () => {
     expect(diasDoCompromisso(c)).toEqual(['2026-11-10', '2026-11-11']);
     // Terminar exatamente à meia-noite não toca o dia seguinte.
     expect(diasDoCompromisso(compromisso({ id: 'd', inicio: '2026-11-11T02:00:00Z', fim: '2026-11-11T03:00:00Z' }))).toEqual(['2026-11-10']);
-    expect(textoDoHorario(c)).toBe('23:30–00:30 (termina no dia seguinte)');
-    expect(textoDoHorario(compromisso({ id: 'e', inicio: '2026-11-10T12:00:00Z', fim: '2026-11-10T13:00:00Z' }))).toBe('09:00–10:00');
+    // O texto escrito não indica o dia seguinte (formato da hora, 01/12): só o intervalo.
+    expect(metadadosDoCompromisso(c)).toBe('Compromisso · 23:30 – 00:30 · com Ana');
   });
 
   it('agrupa por dia: todos os dias do período, compromissos por hora e atualizações por nome', () => {
@@ -152,11 +152,11 @@ describe('textos', () => {
     expect(textoDaDuracao(60)).toBe('1 h');
     expect(textoDaDuracao(90)).toBe('1 h 30 min');
     const c = compromisso({ id: 'c', inicio: '2026-11-04T12:00:00Z', fim: '2026-11-04T13:00:00Z', local: 'Sala 2' });
-    expect(metadadosDoCompromisso(c)).toBe('Compromisso · 09:00–10:00 · Sala 2 · com Ana');
-    expect(metadadosDoCompromisso({ ...c, local: null, responsavelNome: null })).toBe('Compromisso · 09:00–10:00');
+    expect(metadadosDoCompromisso(c)).toBe('Compromisso · 09:00 – 10:00 · Sala 2 · com Ana');
+    expect(metadadosDoCompromisso({ ...c, local: null, responsavelNome: null })).toBe('Compromisso · 09:00 – 10:00');
     const doAluno = { id: 'c', inicio: c.inicio, fim: c.fim, data: c.data, hora: c.hora, horaFim: c.horaFim, duracaoMinutos: 60,
       local: null, situacao: 'AGENDADO' as const, responsavelNome: 'Ana', lembretesMinutos: [30] };
-    expect(textosDoCompromissoDoAluno(doAluno, '2026-11-03')).toEqual({ titulo: 'Amanhã, 04/11 · 09:00–10:00', detalhe: 'com Ana' });
+    expect(textosDoCompromissoDoAluno(doAluno, '2026-11-03')).toEqual({ titulo: 'Amanhã, 04/11 · 09:00 – 10:00', tituloFalado: 'Amanhã, 04/11, das 9h às 10h', detalhe: 'com Ana' });
     expect(textosDoCompromissoDoAluno({ ...doAluno, responsavelNome: null }, '2026-11-03').detalhe).toBeNull();
   });
 });
@@ -350,7 +350,7 @@ describe('participantes', () => {
     expect(textoDaOcorrencia({ serieId: 's', ocorrenciaDaSerie: 3, totalDaSerie: 10 })).toBe('Ocorrência 3 de 10');
     expect(textoDaOcorrencia({ serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null })).toBeNull();
     expect(metadadosDoCompromisso(comParticipantes([participante('1')], { serieId: 's', ocorrenciaDaSerie: 3, totalDaSerie: 10 })))
-      .toBe('Compromisso · 09:00–10:00 · com Ana · Ocorrência 3 de 10');
+      .toBe('Compromisso · 09:00 – 10:00 · com Ana · Ocorrência 3 de 10');
   });
 });
 

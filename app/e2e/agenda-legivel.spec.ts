@@ -160,7 +160,7 @@ test.describe('390 px (lista do celular)', () => {
     // O título começa pelo horário ("Dia inteiro" no de dia inteiro); a agenda fica embaixo, depois do que é.
     await expect(page.getByText('Dia inteiro · Feriado fictício', { exact: true })).toBeVisible();
     await expect(page.getByText('Evento · Feriados', { exact: true })).toBeVisible();
-    await expect(page.getByText(/09:00–09:15/)).toBeVisible();
+    await expect(page.getByText(/09:00 – 09:15/)).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(naoTratadas).toEqual([]);
@@ -182,7 +182,7 @@ test.describe('1280 px (grade de horários)', () => {
     await expect(reuniao).toHaveCSS('border-left-color', CLARO.azul);
     await expect(reuniao).toHaveCSS('background-color', CLARO.fundoAzul);
     await expect(reuniao.getByText('Reunião de teste', { exact: true })).toHaveCSS('color', CLARO.texto);
-    await expect(reuniao.getByText('14:00–15:00', { exact: true })).toHaveCSS('color', CLARO.texto);
+    await expect(reuniao.getByText('14:00 – 15:00', { exact: true })).toHaveCSS('color', CLARO.texto);
 
     // Sobrepostos: cada um com a sua faixa e o seu texto, lado a lado (metade do dia cada).
     const sobreposto = doCompromisso(page, NOMES.sobreposto);
@@ -195,7 +195,7 @@ test.describe('1280 px (grade de horários)', () => {
     // Curto (15 min): título e horário inteiros, sem cortar; o status do compromisso fica no ícone e no nome acessível.
     const curto = doCompromisso(page, NOMES.curto);
     await expect(curto.getByText('Davi Modelo', { exact: true })).toBeVisible();
-    await expect(curto.getByText('09:00–09:15', { exact: true })).toBeVisible();
+    await expect(curto.getByText('09:00 – 09:15', { exact: true })).toBeVisible();
 
     // Cancelado: selo "Cancelado" escrito, título riscado e sem opacidade.
     const cancelado = doCompromisso(page, NOMES.cancelado);

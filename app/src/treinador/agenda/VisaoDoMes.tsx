@@ -10,8 +10,9 @@ import { coresDaSelecao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { TracoDeHoje } from '../../ui/TracoDeHoje';
+import { horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { textoDoItemNoMes } from '../../dominio/agendaLegivel';
-import { horarioDoItem, useCorDaAgenda } from './itemDaAgenda';
+import { useCorDaAgenda } from './itemDaAgenda';
 
 /** Itens por célula no Mês do PC antes do "+N". */
 const ITENS_NA_CELULA = 4;
@@ -101,7 +102,7 @@ function Celula({ celula, itens, compacta, aoTocar }: { celula: CelulaDoDia; ite
             <Texto variante="pequeno" numberOfLines={1} style={[estilos.textoDoChip, item.cancelado && estilos.riscado]}>
               {textoDoItemNoMes({
                 titulo: item.titulo, diaInteiro: item.diaInteiro, origem: item.origem, cancelado: item.cancelado,
-                inicioCurto: horarioDoItem(item).split('–')[0],
+                inicioCurto: horasDoItemDoCalendario(item)?.hora ?? '',
               })}
             </Texto>
           </View>
