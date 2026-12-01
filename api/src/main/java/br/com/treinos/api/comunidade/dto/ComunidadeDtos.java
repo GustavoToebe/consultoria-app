@@ -257,7 +257,9 @@ public final class ComunidadeDtos {
      * saem {@code autorId}, {@code nome}, {@code apelido}, {@code ehVoce} e {@code reservado}: o resto fica nulo e sai do JSON
      * (nível, conquistas, destaques, cor, moldura, foto, atividade e recordes; decisão 3). {@code nome} já vem montado pela escolha do
      * aluno ({@code exibicaoDoNome}, V085) e {@code apelido} é sempre nulo (entrou no nome). Visível, ou o próprio aluno, traz tudo.
-     * Nunca contato, data de nascimento, medidas, dieta ou dado de saúde.
+     * {@code redes} (V129) só sai a outro aluno quando o dono ligou "Mostrar minhas redes no meu perfil da Comunidade" e o perfil
+     * não está reservado (o próprio aluno sempre as vê); sem rede preenchida, ou sem a opção, o campo fica AUSENTE (nunca {@code {}}).
+     * Nunca telefone, e-mail, data de nascimento, medidas, dieta ou dado de saúde.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PerfilResponse(
@@ -274,11 +276,31 @@ public final class ComunidadeDtos {
             String moldura,
             Boolean temFoto,
             AtividadeRecente atividade,
-            List<RecordeDoColega> recordes) {
+            List<RecordeDoColega> recordes,
+            RedesDoColega redes) {
 
         /** A resposta de quem não pode ver mais que o nome e o apelido. */
         public static PerfilResponse soONome(UUID autorId, String nome, String apelido) {
-            return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null);
+            return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null);
+        }
+    }
+
+    /**
+     * Redes do aluno no perfil da Comunidade, no formato de Meus dados: {@code instagram} e {@code tiktok} só o usuário, as outras
+     * o link https normalizado; só as preenchidas saem. Dado pessoal: o {@code toString} não mostra nada.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RedesDoColega(String instagram, String tiktok, String youtube, String facebook, String linkedin, String telegram) {
+
+        /** Nulo quando nenhuma rede está preenchida (o campo some do JSON). */
+        public static RedesDoColega de(br.com.treinos.api.alunos.Aluno a) {
+            var redes = new RedesDoColega(a.getInstagram(), a.getTiktok(), a.getYoutube(), a.getFacebook(), a.getLinkedin(), a.getTelegram());
+            return redes.equals(new RedesDoColega(null, null, null, null, null, null)) ? null : redes;
+        }
+
+        @Override
+        public String toString() {
+            return "RedesDoColega[...]";
         }
     }
 
@@ -334,8 +356,12 @@ public final class ComunidadeDtos {
             @Size(max = 20) String moldura,
             JsonNode exibicaoDoNome) {}
 
-    /** Preferências do perfil na exportação LGPD (sem a data de nascimento, que sai no cadastro); {@code exibicaoDoNome} nulo = não escolheu. */
-    public record PerfilExportado(Boolean perfilReservado, List<String> destaques, String cor, String moldura, String exibicaoDoNome) {}
+    /**
+     * Preferências do perfil na exportação LGPD (sem a data de nascimento, que sai no cadastro); {@code exibicaoDoNome} nulo = não escolheu;
+     * {@code mostrarRedesNaComunidade} é a opção de Meus dados (V129; as redes em si saem no cadastro).
+     */
+    public record PerfilExportado(Boolean perfilReservado, List<String> destaques, String cor, String moldura, String exibicaoDoNome,
+                                  boolean mostrarRedesNaComunidade) {}
 
     /** Tudo o que o aluno escreveu ou marcou na comunidade (exportação LGPD). Inclui o que a moderação ocultou. */
     public record ComunidadeExportada(

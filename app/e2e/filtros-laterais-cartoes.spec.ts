@@ -335,7 +335,7 @@ for (const largura of [390, 1280]) {
 
     test('Progresso: o grupo é etapa da folha "Escolher exercícios" e as marcações ficam', async ({ page }, testInfo) => {
       const { errosDaPagina } = await ficha(page, 'evolucao');
-      await page.getByRole('button', { name: 'Escolher exercícios (1)' }).click();
+      await page.getByRole('button', { name: 'Exercícios: 1 escolhido' }).click();
       const lista = page.getByRole('dialog', { name: 'Escolher exercícios' });
       await lista.getByRole('checkbox', { name: 'Remada baixa' }).click();
       const botao = filtros(lista);
@@ -351,7 +351,7 @@ for (const largura of [390, 1280]) {
       await expect(lista.getByRole('checkbox', { name: 'Remada baixa' })).toHaveCount(0);
       await lista.getByRole('button', { name: 'Concluir' }).click();
       // Remada (Costas) continua marcada: o grupo só mudou a lista para escolher.
-      await expect(page.getByRole('button', { name: 'Escolher exercícios (2)' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Exercícios: 2 escolhidos' })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
   });

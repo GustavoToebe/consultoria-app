@@ -11,6 +11,7 @@ import {
   pastaAnterior,
   periodoDesdeOPrimeiro,
   periodoValido,
+  rotuloDosExerciciosDoProgresso,
   rotuloDoPeriodo,
   semanasDoHistorico,
   tituloDaSemana,
@@ -193,5 +194,13 @@ describe('"hoje" de Brasília (D4)', () => {
     const hoje = hojeEmBrasilia(instante);
     expect(hoje).toBe('2026-11-03');
     expect(intervaloDoPeriodo('ULTIMOS_30', hoje, null, null)).toEqual({ de: '2026-10-05', ate: '2026-11-03' });
+  });
+});
+
+describe('filtro de exercícios do Progresso por exercício', () => {
+  test('diz quantos estão escolhidos, no singular e no plural, e "nenhum" sem escolha', () => {
+    expect(rotuloDosExerciciosDoProgresso(0)).toBe('Exercícios: nenhum');
+    expect(rotuloDosExerciciosDoProgresso(1)).toBe('Exercícios: 1 escolhido');
+    expect(rotuloDosExerciciosDoProgresso(10)).toBe('Exercícios: 10 escolhidos');
   });
 });

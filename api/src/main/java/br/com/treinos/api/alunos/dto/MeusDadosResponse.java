@@ -7,11 +7,12 @@ import br.com.treinos.api.auth.Usuario;
 /**
  * O cadastro do próprio aluno. {@code nome}, {@code email} (do cadastro) e {@code emailDeAcesso} só se leem (quem muda é o
  * treinador). {@code telefone}, {@code cpf}, {@code endereco} e {@code sexo} saem nulos quando não há valor; {@code sexo} é o
- * nome do enum. {@code apelido} (da comunidade) só se lê aqui: troca-se em {@code PUT /aluno/comunidade/apelido}. Dado pessoal: o {@code toString} não mostra nada.
+ * nome do enum. {@code apelido} (da comunidade) só se lê aqui: troca-se em {@code PUT /aluno/comunidade/apelido}. {@code mostrarRedesNaComunidade}: se outro aluno vê as redes no perfil da Comunidade (V129). Dado pessoal: o {@code toString} não mostra nada.
  */
 public record MeusDadosResponse(String nome, String email, String emailDeAcesso, String telefone, String cpf,
                                 Endereco endereco, String sexo, String apelido, String instagram, String tiktok,
-                                String youtube, String facebook, String linkedin, String telegram, long versao) {
+                                String youtube, String facebook, String linkedin, String telegram, long versao,
+                                boolean mostrarRedesNaComunidade) {
 
     /** {@code usuario} é o do aluno (telefone e e-mail de acesso moram nele); nulo se ainda não existe. */
     public static MeusDadosResponse de(Aluno a, Usuario usuario) {
@@ -19,7 +20,8 @@ public record MeusDadosResponse(String nome, String email, String emailDeAcesso,
                 usuario == null || a.isAnonimizado() ? null : usuario.getEmail(),
                 usuario == null ? null : usuario.getTelefone(), a.getCpf(), a.endereco(),
                 a.getSexo() == null ? null : a.getSexo().name(), a.getApelido(), a.getInstagram(), a.getTiktok(),
-                a.getYoutube(), a.getFacebook(), a.getLinkedin(), a.getTelegram(), a.getVersao());
+                a.getYoutube(), a.getFacebook(), a.getLinkedin(), a.getTelegram(), a.getVersao(),
+                a.isRedesNaComunidade());
     }
 
     @Override

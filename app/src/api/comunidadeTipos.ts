@@ -1,3 +1,5 @@
+import type { RedesDoColega } from './redesNaComunidade';
+
 /**
  * Tipos da Comunidade (aulões, mural, conquistas e ranking): espelham `comunidade/dto/ComunidadeDtos.java` da API.
  */
@@ -239,6 +241,8 @@ export interface PerfilDaComunidade {
   /** `diasTreinadosUltimos30`: `AAAA-MM-DD` de Brasília, de hoje−29 a hoje, sem repetir, do mais antigo ao mais novo. */
   atividade?: { diasTreinadosUltimos30: string[]; ultimasConquistas: ConquistaRecente[] };
   recordes?: RecordeDoColega[];
+  /** V129: as redes do colega, só quando ele ligou a opção em Meus dados e o perfil não está reservado (formato em `redesNaComunidade`). */
+  redes?: RedesDoColega;
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */

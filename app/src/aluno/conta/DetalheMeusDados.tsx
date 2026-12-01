@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { MeusDadosComRedesNaComunidade } from '../../api/redesNaComunidade';
 import { salvarMeusDados } from '../../api/rotas';
 import type { MeusDadosResponse } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
@@ -9,8 +10,9 @@ import { CAMPOS_DO_ENDERECO, CPF_EM_USO, enderecoParaLeitura, MENSAGEM_CPF_EM_US
 import { cpfMascarado } from '../../dominio/contaDoAluno';
 import { entradaDoTelefone } from '../../dominio/entradaDoTelefone';
 import {
-  ALUNO_ANONIMIZADO, corpoDoPut, cpfEditavel, CPF_SO_PELO_TREINADOR, ehConflitoDeEdicao, emailParaLeitura, errosDoForm, errosDoServidor, formDeMeusDados,
-  houveMudanca, mensagemDeErroMeusDados, temErros, TEXTO_SO_LEITURA, type ErrosMeusDados, type FormMeusDados,
+  AJUDA_REDES_NA_COMUNIDADE, ALUNO_ANONIMIZADO, corpoDoPut, cpfEditavel, CPF_SO_PELO_TREINADOR, ehConflitoDeEdicao, emailParaLeitura, errosDoForm, errosDoServidor, formDeMeusDados,
+  houveMudanca, mensagemDeErroMeusDados, ROTULO_REDES_NA_COMUNIDADE, subtituloDasRedes, temErros, TEXTO_SO_LEITURA, type ErrosMeusDados,
+  type FormMeusDados,
 } from '../../dominio/meusDados';
 import { redesDoAluno, REDES_SOCIAIS_DO_ALUNO } from '../../dominio/redesSociais';
 import { OPCOES_DE_SEXO, rotuloDoSexo, sexoDoCampo } from '../../dominio/sexo';
@@ -20,6 +22,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CamposDeEndereco } from '../../ui/CamposDeEndereco';
+import { Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
@@ -34,21 +37,21 @@ import type { Carga } from './tipos';
 const SEM_ERROS: ErrosMeusDados = { endereco: {} };
 const OPCOES_DO_SEXO = [{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO];
 const NAO_INFORMADO = 'Não informado';
-/** A única vez que a dica de privacidade aparece: no subtítulo da seção, não em cada rede. */
-const SUBTITULO_DAS_REDES = 'Só a sua consultoria vê.';
 /** Recusas em que o que está na tela já não vale: a edição volta à leitura com os dados do servidor e o aviso neutro. */
 const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, ALUNO_ANONIMIZADO]);
 
 /**
  * Detalhe "Meus dados" da Conta (23/11; antes o cartão `CartaoMeusDados`): lê primeiro (nome e e-mail só leitura, com quem
  * muda) numa `ListaDeDados` (24/11) e, em "Editar", telefone, redes sociais, sexo, CPF (só se vazio) e endereço com a busca de CEP.
- * As redes (26/11) são uma seção própria depois do telefone, com subtítulo "Só a sua consultoria vê.": na edição, a peça
- * `RedesSociais` (uma linha por rede adicionada, "Adicionar rede"); na leitura, a fileira de botões (sem rede, a seção some).
+ * As redes (26/11) são uma seção própria depois do telefone, com a dica de privacidade no subtítulo ("Só a sua consultoria vê."
+ * ou, com o interruptor "Mostrar minhas redes no meu perfil na Comunidade" ligado, V129, "A sua consultoria e os colegas da
+ * Comunidade veem."): na edição, a peça `RedesSociais` (uma linha por rede adicionada, "Adicionar rede") e o interruptor, que
+ * vai no mesmo Salvar; na leitura, a fileira de botões (sem rede, a seção some).
  * O `PUT` leva sempre as seis redes (a removida vai em branco e apaga). O CPF aparece mascarado, com "Mostrar CPF". O rodapé da folha segue a barra de salvar do app ("Tudo salvo" / "Alterações não salvas", Cancelar e
  * Salvar); fechar com alteração pergunta "Sair sem salvar?". Só com internet; nada fica no aparelho. Versão velha (409)
  * recarrega e avisa sem cor de erro. Salvar outro sexo avisa o ciclo, que consulta de novo.
  */
-export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void }) {
+export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosComRedesNaComunidade>; aoFechar: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const [form, setForm] = useState<FormMeusDados | null>(null);
@@ -146,8 +149,10 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
                     aoMudar={(t) => { const entrada = entradaDoTelefone(t, form.telefone); setRecusaDoTelefone(entrada.erro); mudar({ telefone: entrada.valor }); }}
                     erro={recusaDoTelefone ?? locais.telefone ?? doServidor.telefone}
                     keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" textContentType="telephoneNumber" />
-                  <SecaoDeRedes>
+                  <SecaoDeRedes naComunidade={form.mostrarRedes}>
                     <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={form.redes} aoMudar={(redes) => mudar({ redes })} erros={errosDasRedes} />
+                    <Interruptor rotulo={ROTULO_REDES_NA_COMUNIDADE} ajuda={AJUDA_REDES_NA_COMUNIDADE} valor={form.mostrarRedes}
+                      aoMudar={(mostrarRedes) => mudar({ mostrarRedes })} />
                   </SecaoDeRedes>
                   <View style={estilos.campo}>
                     <Escolha rotulo="Sexo" valor={form.sexo} aoMudar={(sexo) => mudar({ sexo })} opcoes={OPCOES_DO_SEXO} />
@@ -170,7 +175,9 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
                     <LinhaDeDado rotulo="Telefone" valor={resp.telefone} numerico />
                   </ListaDeDados>
                   {/* Sem rede (ou só com link que não abre), a seção inteira some. */}
-                  {linksDasRedes.length ? <SecaoDeRedes><RedesSociais modo="leitura" redes={linksDasRedes} /></SecaoDeRedes> : null}
+                  {linksDasRedes.length ? (
+                    <SecaoDeRedes naComunidade={resp.mostrarRedesNaComunidade === true}><RedesSociais modo="leitura" redes={linksDasRedes} /></SecaoDeRedes>
+                  ) : null}
                   <ListaDeDados>
                     <LinhaDeDado rotulo="Sexo" valor={rotuloDoSexo(resp.sexo)} />
                     {linhaDoCpf}
@@ -187,13 +194,13 @@ export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosRe
   );
 }
 
-/** Seção "Redes sociais": título (h3 na folha), o subtítulo com a dica de privacidade (a única) e o conteúdo da peça. */
-function SecaoDeRedes({ children }: { children: ReactNode }) {
+/** Seção "Redes sociais": título (h3 na folha), o subtítulo com a dica de privacidade (a única, segue o interruptor) e o conteúdo. */
+function SecaoDeRedes({ naComunidade, children }: { naComunidade: boolean; children: ReactNode }) {
   return (
     <View style={estilos.secao}>
       <View style={estilos.cabecaDaSecao}>
         <Texto variante="secao" nivel={3}>Redes sociais</Texto>
-        <Texto variante="pequeno">{SUBTITULO_DAS_REDES}</Texto>
+        <Texto variante="pequeno">{subtituloDasRedes(naComunidade)}</Texto>
       </View>
       {children}
     </View>

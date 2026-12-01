@@ -17,6 +17,7 @@ import { IconeBotao } from './IconeBotao';
 import { RodapeDeAcoes } from './LinhaDeAcoes';
 import { RolagemComTopo } from './RolagemComTopo';
 import { useRegistroDoRodapeDaFolha } from './rodapeFixoDaPagina';
+import { useTecladoDaWeb } from './tecladoDaWeb';
 import { Texto } from './Texto';
 
 /**
@@ -155,6 +156,9 @@ function Painel({titulo,aoFechar,children,rodape,statusDoRodape,largura:larguraP
   // abrir e fechar a coluna não remonta a lista nem perde a rolagem e o foco dela.
   const emLinha = aoLado !== undefined && centralizado && !aDireita;
   const reduzido = useMovimentoReduzido();
+  // Web do celular: o teclado só encolhe a área visível; a folha encolhe junto (o rodapé fica acima dele e a rolagem do
+  // corpo traz o campo focado de volta). Teclado fechado = 0, nada muda. No nativo é o `KeyboardAvoidingView`.
+  const tecladoDaWeb = useTecladoDaWeb();
   const portal = useId();
   const [elementoPortal, setElementoPortal] = useState<HTMLElement | null>(null);
   const hostDoPortal = useRef<View | null>(null);
@@ -264,7 +268,7 @@ function Painel({titulo,aoFechar,children,rodape,statusDoRodape,largura:larguraP
   return (
     <PortalDaFolha.Provider value={valorPortal}>
     <GestureHandlerRootView style={{flex:1}} {...capturaDoGatilho}>
-      <KeyboardAvoidingView style={estilos.fundoArea} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <KeyboardAvoidingView style={[estilos.fundoArea, tecladoDaWeb ? { paddingBottom: tecladoDaWeb } : null]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={[estilos.fundo, (semVeu || aDireita) && estilos.semVeu, aDireita ? estilos.fundoLateral : centralizado ? estilos.fundoCentral : estilos.fundoInferior]}>
         {/* Véu em camada própria: a opacidade no fundo apagaria o painel junto. */}
         {aDireita && !semVeu ? <Animated.View style={[StyleSheet.absoluteFill, estilos.veu, veuDaEntrada]} pointerEvents="none" /> : null}
