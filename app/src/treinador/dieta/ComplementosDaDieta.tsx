@@ -64,7 +64,7 @@ let ultimaLargura: number | null = null;
 /**
  * Complementos da dieta empilhados (celular e editor abaixo de duas colunas, 25/11): um cartão com abas depois das
  * refeições. Orientações (lista compacta e reordenável, `OrientacoesDaDieta`) e Observações (com o contador) em largura
- * de leitura; Suplementação (tabela ou cartões pela largura, `SuplementacaoDaDieta`) e, só com `ERGOGENICO_LER`, Outros
+ * de leitura (na coluna do editor, na largura dela, 01/12); Suplementação (tabela ou cartões pela largura, `SuplementacaoDaDieta`) e, só com `ERGOGENICO_LER`, Outros
  * (medicação e ergogênicos; sem `ERGOGENICO_ALTERAR`, só leitura). A aba com problema leva o ícone na cor da gravidade
  * (`problemasDosComplementos`). A aba aberta fica neste estado: o editor não remonta o cartão ao salvar, ao recarregar o
  * plano nem ao trocar de refeição (e nada se guarda no aparelho, 4.8). Em duas colunas (30/11) os complementos moram no
@@ -203,16 +203,17 @@ function OutrosDaDieta({ ergogenicos, editavel, aoMudar, aoRemover, aoEscolherDa
 }
 
 /**
- * Observações com o contador de caracteres no canto (até 8.000, o limite da API), em largura de leitura (~72 caracteres).
- * No cartão empilhado, o campo de 8 linhas com a ajuda; na coluna do editor (`cresce`), o campo que cresce com o texto (a
- * prévia ao lado já mostra que o aluno lê junto com a dieta, então a frase sai).
+ * Observações com o contador de caracteres no canto (até 8.000, o limite da API). No cartão empilhado, o campo de 8 linhas
+ * com a ajuda, em largura de leitura (~72 caracteres); na coluna do editor (`cresce`), o campo que cresce com o texto, na
+ * largura da coluna (01/12, Gustavo: a caixa de ~620 px deixava o resto vazio; a prévia ao lado já mostra que o aluno lê
+ * junto com a dieta, então a frase sai).
  */
 function ObservacoesDaDieta({ valor, cresce, aoMudar }: { valor: string; cresce: boolean; aoMudar: (t: string) => void }) {
   const max = LIMITES_DOS_COMPLEMENTOS.observacoes;
   const idDoContador = useId();
   const erro = valor.length > max ? `Até ${inteiroComMilhar(max)} caracteres.` : null;
   return (
-    <View style={estilos.leitura}>
+    <View style={[estilos.observacoes, cresce ? null : estilos.leitura]}>
       {cresce ? (
         <CampoQueCresce rotulo="Observações (opcional)" valor={valor} aoMudar={aoMudar} linhas={8} maximoDeLinhas={30} maxLength={max}
           ajudaForaDoCampo={{ id: idDoContador, texto: `${inteiroComMilhar(valor.length)} de ${inteiroComMilhar(max)} caracteres` }} erro={erro} />
@@ -285,7 +286,8 @@ const estilos = StyleSheet.create({
   painel: { paddingTop: espaco(1) },
   cresce: { flexGrow: 1 },
   noEditor: { gap: espaco(1.5) },
-  leitura: { gap: espaco(0.5), maxWidth: LARGURA_TEXTO_CORRIDO },
+  observacoes: { gap: espaco(0.5) },
+  leitura: { maxWidth: LARGURA_TEXTO_CORRIDO },
   outros: { gap: espaco(1.5) },
   subCartao: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },

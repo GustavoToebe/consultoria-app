@@ -8,6 +8,7 @@ import { MODO_DE_PREPARO_MAXIMO } from '../../dominio/dieta';
 import { MACROS, valoresPorExtenso } from '../../ui/ValoresDaDieta';
 import { ESCURO } from '../../tema/tokens';
 import { CartaoRefeicao, colunasDosValores, larguraDaTabela, larguraDoValor } from './CartaoRefeicao';
+import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, largurasDasColunas, NOME_CONFORTAVEL, RECUO_DA_FAIXA, TETO_DA_COLUNA, VAO_DA_TABELA } from './colunasDoAlimento';
 
 // Frase com número leva o número num Text aninhado (fonte mono só nele): o texto do nó é o das duas partes juntas.
 const textoDoNo = (t: ReactTestInstance): string => t.children.map((c) => (typeof c === 'string' ? c : textoDoNo(c))).join('');
@@ -614,5 +615,40 @@ describe('CartaoRefeicao: fibra (V089, 18/11)', () => {
     const textos = a.root.findAllByType(Text).map(textoDoNo);
     expect(textos).toContain('Fibra 3,0 g (parcial)');
     expect(textos).toContain('Total da opção A: 100 kcal, proteína 2,0 g, carboidrato 20,0 g, gordura 0,0 g, fibra 3,0 g, parcial');
+  });
+});
+
+describe('largurasDasColunas (tabela de alimentos na largura da coluna central, 01/12)', () => {
+  // O que a linha ocupa além das colunas: fim da linha, vãos, recuo e contorno (a mesma conta de `larguraDaTabela`).
+  const fixo = FIM_DA_LINHA + VAO_DA_TABELA * COLUNAS.length + 2 * (RECUO_DA_FAIXA + CONTORNO_DA_FAIXA);
+  const soma = (l: Readonly<Record<string, number>>) => COLUNAS.reduce((s, c) => s + l[c.chave], 0);
+  const minima = (chave: string) => COLUNAS.find((c) => c.chave === chave)!.largura;
+
+  it('na largura mínima da tabela (e abaixo dela) devolve as larguras fixas de antes', () => {
+    for (const largura of [0, 400, larguraDaTabela()]) {
+      const l = largurasDasColunas(largura);
+      for (const c of COLUNAS) expect(l[c.chave]).toBe(c.largura);
+    }
+  });
+
+  it('a sobra vai primeiro ao nome, até o confortável, sem mexer nos números', () => {
+    const l = largurasDasColunas(larguraDaTabela() + 100);
+    expect(l.nome).toBe(minima('nome') + 100);
+    expect(l.kcal).toBe(minima('kcal'));
+    expect(l.fibra).toBe(minima('fibra'));
+  });
+
+  it('depois do nome confortável, quantidade e números crescem até o teto e o resto volta ao nome; a linha fecha na largura', () => {
+    for (const largura of [1000, 1100, 1500, 2400]) {
+      const l = largurasDasColunas(largura);
+      expect(soma(l) + fixo).toBe(largura);
+      expect(l.nome).toBeGreaterThanOrEqual(NOME_CONFORTAVEL);
+      for (const [chave, teto] of Object.entries(TETO_DA_COLUNA)) {
+        expect(l[chave]).toBeLessThanOrEqual(teto);
+        expect(l[chave]).toBeGreaterThanOrEqual(minima(chave));
+      }
+    }
+    const larga = largurasDasColunas(1500);
+    for (const [chave, teto] of Object.entries(TETO_DA_COLUNA)) expect(larga[chave]).toBe(teto);
   });
 });

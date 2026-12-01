@@ -51,7 +51,7 @@ import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
 import { rotuloSalvarComo } from '../planejamento/modelos';
 import { AbasDeOpcao, type ReordenarOpcoes } from './AbasDeOpcao';
 import { AlimentosDaOpcao } from './AlimentosDaOpcao';
-import { COLUNAS_DA_COMPARACAO, larguraDaTabela } from './colunasDoAlimento';
+import { colunasDaComparacao, larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 import { ComparacaoDasOpcoes } from './ComparacaoDasOpcoes';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
 
@@ -273,6 +273,8 @@ export function CartaoRefeicao(p: Props) {
   const menuDaAberta = aberta && varias ? (
     <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações da ${opcaoNaFrase(aberta.rotulo)}`} aoTocar={() => setMenuDaOpcao(true)} />
   ) : undefined;
+  // Colunas da tabela de alimentos e da comparação na largura do conteúdo (empilhado, ele para na medida do editor).
+  const larguras = largurasDasColunas(p.preencher ? largura : Math.min(largura, LARGURA_EDITOR));
   // `key`: o arraste, o ⋯ e a confirmação de cada opção não passam para a outra ao trocar de aba.
   const opcaoAberta = aberta ? (
     <AlimentosDaOpcao
@@ -281,6 +283,7 @@ export function CartaoRefeicao(p: Props) {
       corDaRefeicao={corDaRefeicaoAqui}
       opcao={aberta}
       larguraDisponivel={largura}
+      larguras={larguras}
       varias={varias}
       comProblema={p.comProblema}
       alimentos={p.alimentos}
@@ -316,11 +319,12 @@ export function CartaoRefeicao(p: Props) {
         />
       }>
       {p.aberta ? (
-        // A largura das opções (tabela ou empilhado, lugar da prévia) é medida aqui, sem o teto; o conteúdo para na medida
-        // do editor (30/11, correções): na tela larga a tabela esticava até 1.500 px, com os números a ~1.000 px do nome, e
-        // Nome e Horário paravam antes dela. Agora dados, opções e rodapé têm a mesma borda direita.
+        // A largura das opções (tabela ou empilhado, lugar da prévia) é medida aqui. Dados, opções e rodapé têm a mesma borda
+        // direita (30/11). Na coluna do editor (`preencher`, 01/12) o conteúdo usa a coluna inteira, sem a medida do editor:
+        // a tabela de alimentos reparte a sobra (`largurasDasColunas`: o nome primeiro, os números até o teto). Empilhado,
+        // continua na medida do editor.
         <View testID="medida-da-refeicao" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-        <View style={estilos.corpo}>
+        <View style={[estilos.corpo, p.preencher ? null : estilos.naMedidaDoEditor]}>
           <View style={estilos.dados}>
             <View style={estilos.linha}>
               <View style={estilos.nome}>
@@ -345,7 +349,7 @@ export function CartaoRefeicao(p: Props) {
           <View testID="opcoes-da-refeicao" style={estilos.opcoes}>
             {varias && aberta ? (
               <ComparacaoDasOpcoes opcoes={r.opcoes} aberta={aberta.uid} aoAbrir={setAbertaUid} reordenar={reordenar}
-                colunas={largura >= larguraDaTabela() ? COLUNAS_DA_COMPARACAO : undefined} />
+                colunas={largura >= larguraDaTabela() ? colunasDaComparacao(larguras) : undefined} />
             ) : null}
             {/* A barra aparece também com uma opção só ("Opção A" e "+ Nova opção"), acima da tabela, à esquerda. */}
             {aberta ? (
@@ -440,7 +444,8 @@ const estilos = StyleSheet.create({
   encolhe: { flexShrink: 1, minWidth: 0 },
   naoEncolhe: { flexShrink: 0 },
   cresce: { flexGrow: 1 },
-  corpo: { width: '100%', maxWidth: LARGURA_EDITOR, gap: espaco(1.5) },
+  corpo: { width: '100%', gap: espaco(1.5) },
+  naMedidaDoEditor: { maxWidth: LARGURA_EDITOR },
   dados: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5), alignItems: 'flex-end' },
   nome: { flex: 1, minWidth: 200 },

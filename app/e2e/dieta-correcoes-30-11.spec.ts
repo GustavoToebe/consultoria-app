@@ -121,7 +121,8 @@ for (const [largura, altura] of TELAS) {
       await total.scrollIntoViewIfNeeded();
       await capturar(page, `dieta-indice-${sufixo}`);
 
-      // 4 e 5) Alimento aberto: dados, tabela e alimento aberto com a mesma borda direita, no máximo na medida do editor.
+      // 4 e 5) Alimento aberto: dados, tabela e alimento aberto com a mesma borda direita (01/12: na coluna central inteira,
+      // sem a medida do editor; `dieta-largura-editor-01-12`).
       const pao = page.getByRole('button', { name: /^Pão fictício, (quantidade|falta a quantidade)/ });
       if ((await pao.getAttribute('aria-expanded')) !== 'true') await pao.click();
       const aberto = page.getByTestId('alimento-aberto');
@@ -129,12 +130,11 @@ for (const [largura, altura] of TELAS) {
       await aberto.scrollIntoViewIfNeeded();
       const faixa = await caixa(aberto);
       const horario = await caixa(page.getByRole('textbox', { name: 'Horário', exact: true }));
-      expect(faixa.width).toBeLessThanOrEqual(1040 + 1);
       expect(Math.abs(horario.direita - faixa.direita)).toBeLessThanOrEqual(2);
-      // O número da quantidade a menos de 600 px do nome (antes, a ~1.000 px em 2560 e 3440).
-      const nome = await caixa(aberto.getByText('Pão fictício', { exact: true }).first());
+      // O nome cresce primeiro e os números ficam em largura limitada (01/12): da quantidade ao fim da linha, no máximo
+      // as colunas no teto (140 + 4 × 72 + 96), os vãos e o fim da linha.
       const quantidade = await caixa(aberto.getByText('100 g', { exact: true }).first());
-      expect(quantidade.x - nome.x).toBeLessThan(600);
+      expect(faixa.direita - quantidade.x).toBeLessThan(140 + 4 * 72 + 96 + 6 * 6 + 70 + 20);
       if (largura >= 2560) {
         // A prévia segue ao lado (medida da coluna, não do teto), perto do formulário (antes, 800 a 900 px de vão).
         const previa = await caixa(page.getByRole('group', { name: 'Prévia para o aluno' }));
