@@ -27,6 +27,7 @@ import { gerarPdfDoPlano } from '../gerarPdf';
 import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
 import { BarraDoEditor } from './BarraDoEditor';
+import { BotaoDesfazer, desfazerDoEditor } from './BotaoDesfazer';
 import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
 import type { usePlanoEditor } from './usePlanoEditor';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
@@ -191,7 +192,9 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
 
   return (
     <>
-      <BarraDoEditor selo={selo} info={info} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null} inicio={inicio}>
+      <BarraDoEditor selo={selo} info={info} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null} inicio={inicio}
+        // O desfazer do histórico do editor só no treino (R1128-C08); a dieta e a mobilidade seguem com a faixa delas.
+        aoLadoDoSelo={tipo === 'treino' && escritaLiberada ? <BotaoDesfazer desfazer={desfazerDoEditor(editor)} /> : null}>
         {comPrevia ? <BotaoVerComoAluno previa={verComoAluno} /> : null}
         <NoPlano funcionalidade="PDF">
           {estreito

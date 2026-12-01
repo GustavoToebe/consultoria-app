@@ -19,7 +19,7 @@ import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
 import { MODALIDADES } from '../../dominio/modalidades';
 import { periodoCurto } from '../../dominio/periodoCurto';
-import { dietaDaPrevia, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
+import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
 import { contagemDoExercicio, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
@@ -50,11 +50,12 @@ const TOPO = 'previa-do-aluno-topo';
 /**
  * O que a folha mostra. No treino, `abrirEm` é onde ela abre (e até onde o "Voltar" sobe): `semana` (o padrão: o plano do
  * aluno e a Semana de treino do Planejamento), `dia` (o Dia de treino: a sessão) ou `exercicio` (a Receita de séries, pelo
- * `planoDaReceitaDeSeries`). A dieta (plano do aluno e, depois, o modelo) abre sempre na aba Dieta.
+ * `planoDaReceitaDeSeries`). A dieta (plano do aluno e, depois, o modelo) abre sempre na aba Dieta; `refeicao` (o modelo de
+ * uma refeição) mostra só as refeições dele nessa aba (`planoDaRefeicao`).
  */
 export type PreviaDoPlano =
   | { tipo: 'treino'; estado: PlanoNoEditor<ConteudoTreino>; abrirEm?: 'semana' | 'dia' | 'exercicio' }
-  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta> };
+  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta>; refeicao?: boolean };
 
 /**
  * O botão "Ver como o aluno" (C34) e a folha, a mesma peça na barra do plano do aluno e no cabeçalho dos modelos (D7 de
@@ -89,7 +90,7 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
       {/* Decisão 17 (Gustavo, 04/11): a unidade do aluno fica no aparelho dele, então a prévia mostra em kg, que é como o plano é guardado. */}
       <ContextoDaUnidadeDeCarga.Provider value="kg">
         <TelaDoCelular>
-          {previa.tipo === 'treino' ? <PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} /> : <PreviaDaDieta estado={previa.estado} agora={agora} />}
+          {previa.tipo === 'treino' ? <PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} /> : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} />}
         </TelaDoCelular>
       </ContextoDaUnidadeDeCarga.Provider>
     </Folha>
@@ -243,15 +244,18 @@ function PreviaDoTreino({ estado, abrirEm, agora }: { estado: PlanoNoEditor<Cont
   );
 }
 
-/** A aba Dieta do aluno com os fatores e o grupo da biblioteca nos itens (D7), buscados ao abrir, como a lista de compras. */
-function PreviaDaDieta({ estado, agora }: { estado: PlanoNoEditor<ConteudoDieta>; agora: Date }) {
+/**
+ * A aba Dieta do aluno com os fatores e o grupo da biblioteca nos itens (D7), buscados ao abrir, como a lista de compras.
+ * `refeicao`: o modelo de uma refeição, numa dieta só com ela (o Total do dia é o dela).
+ */
+function PreviaDaDieta({ estado, refeicao, agora }: { estado: PlanoNoEditor<ConteudoDieta>; refeicao: boolean; agora: Date }) {
   const ids = alimentosDaDieta(estado.conteudo);
   // A folha cobre o editor: o conteúdo não muda enquanto ela está aberta, então a chave só serve para buscar uma vez.
   const fatores = useCarregar(ids.length ? `previa-fatores:${ids.join(',')}` : null, () => buscarFatores(ids));
   const prontos = ids.length ? fatores.dados : [];
   return (
     <View style={estilos.pilha}>
-      <TituloDaTela titulo="Dieta" subtitulo="A dieta que o seu treinador publicou, só para consulta." />
+      <TituloDaTela titulo="Dieta" subtitulo={refeicao ? 'Esta refeição na dieta do aluno; o total do dia conta só ela.' : 'A dieta que o seu treinador publicou, só para consulta.'} />
       {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
       {!fatores.erro && !prontos ? <Esqueleto /> : null}
       {!fatores.erro && prontos ? <DietaDoAluno versao={dietaDaPrevia(estado, prontos, agora)} salva={false} previa /> : null}

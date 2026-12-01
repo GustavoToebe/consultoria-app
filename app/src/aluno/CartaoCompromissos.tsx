@@ -33,14 +33,17 @@ export function CartaoCompromissos() {
       <Cartao>
         <View style={estilos.lista} accessibilityRole="list">
           {itens.map((c) => {
-            const { titulo, detalhe } = textosDoCompromissoDoAluno(c, hoje);
+            const { titulo, tituloFalado, detalhe } = textosDoCompromissoDoAluno(c, hoje);
             const cancelado = c.situacao === 'CANCELADO';
             const selo = seloDaSituacao(c.situacao);
             return (
               <View key={c.id} style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.divisor }, cancelado && estilos.apagado]}>
                 <CalendarDays size={20} color={cores.textoSuave} />
                 <View style={estilos.textos}>
-                  <Texto variante="rotulo" cor={cores.texto}>{titulo}</Texto>
+                  {/* O leitor de tela ouve "das 9h às 10h" no lugar de "09:00 – 10:00". */}
+                  <View accessible accessibilityRole="text" accessibilityLabel={tituloFalado}>
+                    <Texto variante="rotulo" cor={cores.texto} style={estilos.tabular}>{titulo}</Texto>
+                  </View>
                   {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
                 </View>
                 {cancelado ? <Selo texto={selo.texto} tipo={selo.tipo} /> : null}
@@ -58,5 +61,6 @@ const estilos = StyleSheet.create({
   lista: { gap: espaco(1) },
   item: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(1.5), borderRadius: RAIO, borderWidth: 1 },
   textos: { flex: 1, gap: espaco(0.5) },
+  tabular: { fontVariant: ['tabular-nums'] },
   apagado: { opacity: 0.7 },
 });

@@ -42,7 +42,22 @@ jest.mock('../ui/Estados', () => {
 jest.mock('../ui/Esqueleto', () => ({ Esqueleto: () => require('react').createElement(require('react-native').Text, null, 'carregando') }));
 jest.mock('../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: ({ children }: { children?: ReactNode }) => children }));
 jest.mock('../ui/FotoDePerfil', () => ({ IniciaisDePerfil: () => null, FotoDePerfil: () => null }));
-jest.mock('./FotoDoColega', () => ({ FotoDoColega: ({ temFoto }: { temFoto: boolean }) => require('react').createElement(require('react-native').Text, null, temFoto ? 'foto' : 'iniciais') }));
+jest.mock('./FotoDoColega', () => {
+  const { createElement, Fragment } = require('react');
+  const { Pressable, Text } = require('react-native');
+  return {
+    fotoDoColega: jest.fn(),
+    FotoDoColega: ({ temFoto, aoAbrir }: { temFoto: boolean; aoAbrir?: () => void }) => createElement(Fragment, null,
+      createElement(Text, null, temFoto ? 'foto' : 'iniciais'), aoAbrir ? createElement(Pressable, { accessibilityLabel: 'Ver foto', onPress: aoAbrir }) : null),
+  };
+});
+jest.mock('../ui/RedesSociais', () => ({
+  RedesSociais: ({ redes, de }: { redes: { rede: string; url: string }[]; de?: string }) =>
+    require('react').createElement(require('react-native').Text, null, redes.map((r) => `Abrir ${r.rede} de ${de}: ${r.url}`).join(' | ')),
+}));
+jest.mock('../fotos/VisualizadorDeImagens', () => ({
+  VisualizadorDeImagens: ({ titulo }: { titulo: string }) => require('react').createElement(require('react-native').Text, null, `Visualizador: ${titulo}`),
+}));
 
 const obter = obterPerfilDaComunidade as jest.Mock;
 const VISIVEL: PerfilDaComunidade = {
@@ -77,6 +92,20 @@ it('perfil visível: nível, treinos, insígnias, recordes em kg e a foto pedida
   expect(t).not.toContain('Mapa dos treinos');
   expect(t).not.toContain('Barra do nível');
   expect(botao(r, 'Editar meu perfil')).toBeUndefined();
+});
+
+it('redes (V129): aparecem com o nome do colega só quando a API manda; tocar na foto abre o visualizador', async () => {
+  obter.mockResolvedValueOnce({ ...VISIVEL, redes: { instagram: 'aluno.ficticio', tiktok: null, youtube: 'https://www.youtube.com/@canalficticio' } });
+  const r = await abrir('u2');
+  expect(textos(r)).toContain('Abrir instagram de Aluno (Fictí): https://www.instagram.com/aluno.ficticio | Abrir youtube de Aluno (Fictí): https://www.youtube.com/@canalficticio');
+  await act(async () => { botao(r, 'Ver foto').props.onPress(); });
+  expect(textos(r)).toContain('Visualizador: Foto de Aluno (Fictí)');
+
+  obter.mockResolvedValueOnce(VISIVEL);
+  expect(textos(await abrir('u3')).some((x) => x.startsWith('Abrir '))).toBe(false);
+  // No próprio perfil a API sempre manda as redes do dono; a fileira não aparece (diria que os colegas veem).
+  obter.mockResolvedValueOnce({ ...VISIVEL, ehVoce: true, redes: { instagram: 'aluno.ficticio' } });
+  expect(textos(await abrir('u4')).some((x) => x.startsWith('Abrir '))).toBe(false);
 });
 
 it('reservado para outro aluno: só nome e o aviso, nada de nível, foto, insígnia ou recorde', async () => {

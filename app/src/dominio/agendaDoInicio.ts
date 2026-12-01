@@ -7,6 +7,7 @@ import { COR_DOS_ANIVERSARIOS } from './agendaItem';
 import { nomesDosParticipantes } from './agendaPresencial';
 import { type Aniversariante, aniversariantesDosProximosDias, type NascimentoSemAno } from './aniversariosDosAlunos';
 import { diaDaSemanaIso, somarDias } from './formatos';
+import { textoDoIntervalo } from './horarioDaAgenda';
 
 /**
  * Cartão "Agenda" do Início do treinador, em lista no jeito do Google Agenda (plano
@@ -40,7 +41,7 @@ interface BaseDoItem {
   data: string;
   /** "Maria", "3 alunos", o título do evento ou o nome do aniversariante. */
   titulo: string;
-  /** "17:50–18:50", "Dia inteiro"; nulo no aniversário. */
+  /** "17:50 – 18:50", "Dia inteiro"; nulo no aniversário. */
   horario: string | null;
   cor: CorDaAgenda;
 }
@@ -83,12 +84,18 @@ export function tituloDoCompromisso(c: Pick<Compromisso, 'participantes'>): stri
   return c.participantes.length > 1 ? `${c.participantes.length} alunos` : nomesDosParticipantes(c);
 }
 
-/** "17:50–18:50" ou "Dia inteiro" (só o evento tem dia inteiro). */
-export function horarioDoItemDoCalendario(item: ItemDoCalendario): string {
+/** Início e fim do item com hora (compromisso, evento com hora); `null` no dia inteiro e na atualização. */
+export function horasDoItemDoCalendario(item: ItemDoCalendario): { hora: string; horaFim: string | null } | null {
   const f = item.fonte;
-  if (f.origem === 'COMPROMISSO') return `${f.compromisso.hora}–${f.compromisso.horaFim}`;
-  if (item.diaInteiro || f.origem !== 'EVENTO') return 'Dia inteiro';
-  return `${f.ocorrencia.hora ?? ''}–${f.ocorrencia.horaFim ?? ''}`;
+  if (f.origem === 'COMPROMISSO') return { hora: f.compromisso.hora, horaFim: f.compromisso.horaFim };
+  if (item.diaInteiro || f.origem !== 'EVENTO' || !f.ocorrencia.hora) return null;
+  return { hora: f.ocorrencia.hora, horaFim: f.ocorrencia.horaFim ?? null };
+}
+
+/** "17:50 – 18:50" ou "Dia inteiro" (só o evento tem dia inteiro). */
+export function horarioDoItemDoCalendario(item: ItemDoCalendario): string {
+  const h = horasDoItemDoCalendario(item);
+  return h ? textoDoIntervalo(h.hora, h.horaFim) : 'Dia inteiro';
 }
 
 function doCalendario(item: ItemDoCalendario, hoje: string): ItemDaAgendaDoInicio {

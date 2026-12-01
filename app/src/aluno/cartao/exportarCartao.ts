@@ -40,6 +40,12 @@ function pngEmBase64(svg: Svg, d: Dimensoes): Promise<string> {
   });
 }
 
+/** O mesmo PNG do "Baixar", como `data:` (o "Publicar na comunidade" o reduz a JPEG e envia como foto do mural). */
+export async function pngDoCartao(svg: Svg | null, d: Dimensoes): Promise<string> {
+  if (!svg) throw new ErroDoCartao('O cartão ainda não está pronto.');
+  return `data:image/png;base64,${await pngEmBase64(svg, d)}`;
+}
+
 /**
  * Celular: o `Svg` da prévia vira PNG na proporção escolhida (`toDataURL`), gravado na pasta dos temporários (apagada no
  * próximo arquivo e no "Sair"). "Baixar" pede a permissão de galeria só agora, só de escrita (`writeOnly`, iOS "só

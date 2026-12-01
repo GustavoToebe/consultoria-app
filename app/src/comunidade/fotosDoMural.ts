@@ -1,3 +1,4 @@
+import { ImageManipulator } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
 import {
@@ -6,7 +7,7 @@ import {
 } from '../api/comunidade';
 import { anexarFoto } from '../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
-import { escolherFoto, type OrigemDaFoto } from '../aluno/atualizacao/fotos/prepararFoto';
+import { escolherFoto, type FotoPronta, type OrigemDaFoto, prepararFoto } from '../aluno/atualizacao/fotos/prepararFoto';
 import { LIMITES_FOTO_DO_MURAL, type PapelNoMural } from '../dominio/comunidade';
 
 /**
@@ -15,7 +16,10 @@ import { LIMITES_FOTO_DO_MURAL, type PapelNoMural } from '../dominio/comunidade'
  */
 async function escolherEEnviar(origem: OrigemDaFoto, enviar: (dados: FormData) => Promise<{ id: string }>): Promise<string | null> {
   const pronta = await escolherFoto(origem, LIMITES_FOTO_DO_MURAL);
-  if (!pronta) return null;
+  return pronta ? enviarPronta(pronta, enviar) : null;
+}
+
+async function enviarPronta(pronta: FotoPronta, enviar: (dados: FormData) => Promise<{ id: string }>): Promise<string> {
   try {
     const dados = new FormData();
     // Sem fetch da blob: na web (a CSP recusa): o JPEG já vem em memória.
@@ -37,3 +41,12 @@ export const escolherEEnviarFotoDoMural = (origem: OrigemDaFoto, papel: PapelNoM
 
 /** A capa do vídeo (post ou aulão) segue as mesmas regras da foto do mural: JPEG, 1600 px, 300 KB. */
 export const escolherEEnviarCapa = (origem: OrigemDaFoto) => escolherEEnviar(origem, enviarCapa);
+
+/**
+ * Uma imagem que já está no app (`data:` ou arquivo do aparelho: o cartão do treino, a cópia de uma foto do treino) vai ao
+ * mural pelo mesmo caminho da foto escolhida: reduzida a JPEG sem EXIF (1600 px, 300 KB) e enviada como pendente.
+ */
+export async function enviarImagemAoMural(uri: string, papel: PapelNoMural): Promise<string> {
+  const imagem = await ImageManipulator.manipulate(uri).renderAsync();
+  return enviarPronta(await prepararFoto(uri, imagem.width, imagem.height, LIMITES_FOTO_DO_MURAL), rotasDaFotoDoMural[papel].enviar);
+}

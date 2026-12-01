@@ -79,8 +79,13 @@ export function fraseDoHistorico(visao: 'divisao' | 'dia', de: string, ate: stri
 }
 
 /** Os períodos fixos dos outros cartões do Histórico (o que cada busca realmente traz). */
-export const PERIODO_DO_PROGRESSO = 'Todas as pastas · 12 meses';
+export const PERIODO_DO_PROGRESSO = '12 meses';
 export const PERIODO_DE_TUDO = 'Desde o primeiro registro';
+
+/** Rótulo do filtro de exercícios do Progresso por exercício: "Exercícios: 1 escolhido", "3 escolhidos" ou "nenhum". */
+export function rotuloDosExerciciosDoProgresso(quantos: number): string {
+  return `Exercícios: ${quantos === 0 ? 'nenhum' : quantos === 1 ? '1 escolhido' : `${quantos} escolhidos`}`;
+}
 
 /** "Desde o primeiro registro (12/03/2026)"; sem registro, só a frase. `datas` em ISO, em qualquer ordem (vazias ficam de fora). */
 export function periodoDesdeOPrimeiro(datas: readonly (string | null | undefined)[]): string {

@@ -5,18 +5,22 @@ import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type Svg from 'react-native-svg';
 
+import { ErroApi } from '../../../../api/cliente';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
 import { CartaoDoTreino, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
 import { CarrosselDoCartao } from '../../../../aluno/cartao/CarrosselDoCartao';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
-import { exportarCartao, modosDeSaida, SALVE_PELO_COMPARTILHAR, SEM_PERMISSAO_DA_GALERIA, type ModoDeSaida } from '../../../../aluno/cartao/exportarCartao';
+import { exportarCartao, modosDeSaida, pngDoCartao, SALVE_PELO_COMPARTILHAR, SEM_PERMISSAO_DA_GALERIA, type ModoDeSaida } from '../../../../aluno/cartao/exportarCartao';
 import { fotoDoCartao } from '../../../../aluno/cartao/fotoDoCartao';
 import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemoracao';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
+import { guardarAnexosDoTreino } from '../../../../comunidade/anexosDoTreino';
+import { enviarImagemAoMural } from '../../../../comunidade/fotosDoMural';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import {
   dimensoesDoCartao,
+  exerciciosDoCartao,
   fraseDoNumero,
   fraseDosRecordes,
   modeloNaTela,
@@ -41,6 +45,7 @@ import { logoComoDataUri } from '../../../../pdf/logo';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { espaco, fontes } from '../../../../tema/tokens';
 import { useAviso } from '../../../../ui/Aviso';
+import { textoDoErro } from '../../../../ui/erros';
 import { Botao } from '../../../../ui/Botao';
 import { Cabecalho } from '../../../../ui/Cabecalho';
 import { Cartao } from '../../../../ui/Cartao';
@@ -83,7 +88,7 @@ export default function TreinoConcluido() {
   const [proporcao, setProporcao] = useState<Proporcao>('9:16');
   const [disponivel, setDisponivel] = useState(PREVIA_MAXIMA['9:16']);
   const [larguraDoCorpo, setLarguraDoCorpo] = useState(0);
-  const [saindo, setSaindo] = useState<ModoDeSaida | 'copiar' | null>(null);
+  const [saindo, setSaindo] = useState<ModoDeSaida | 'copiar' | 'publicar' | null>(null);
   const marca = aluno.pacote?.pacote.marca ?? null;
   const logo = useCarregar(marca?.logoUrl ?? null, () => logoComoDataUri(marca));
   const { sessao, data, hoje } = dia;
@@ -136,7 +141,7 @@ export default function TreinoConcluido() {
     subtitulo,
     numeros,
     duracaoSegundos: conclusao.duracaoSegundos,
-    exercicios: doDia.map((e) => ({ nome: e.nome, series: e.series.filter((s) => dia.estaFeita(s.uid)).length })).filter((e) => e.series > 0),
+    exercicios: exerciciosDoCartao(doDia, dia.registroDe, dia.config.metodologia),
     via: mostrarViaOvertraining(marca),
   };
   const modelos = modelosDisponiveis(!!dados.foto);
@@ -161,7 +166,7 @@ export default function TreinoConcluido() {
     setSaindo('copiar');
     try {
       // Na web o `setStringAsync` não rejeita quando o navegador recusa: resolve `false`.
-      const ok = await Clipboard.setStringAsync(textoParaCopiar({ subtitulo, numeros, recordes: textoDosRecordes }));
+      const ok = await Clipboard.setStringAsync(textoParaCopiar({ subtitulo, numeros, exercicios: dados.exercicios, recordes: textoDosRecordes }));
       if (ok === false) throw new Error('recusada');
       avisar('Texto copiado', 'sucesso');
     } catch {
@@ -169,6 +174,29 @@ export default function TreinoConcluido() {
     } finally {
       setSaindo(null);
     }
+  };
+  // Item 7 (01/12): o cartão escolhido (o mesmo PNG do "Baixar") vai como a 1ª foto pendente da publicação; no modelo
+  // "Com foto" ele mostra a foto privada do treino, então só gera e a pessoa decide na folha. Falhou ou a comunidade não
+  // aceita foto dessa conta (403): abre só com o texto, como antes. Nada é publicado daqui.
+  const publicarNaComunidade = async () => {
+    setSaindo('publicar');
+    let cartao: string | null = null;
+    let cartaoId: string | null = null;
+    try {
+      cartao = await pngDoCartao(svg.current, dimensoesDoCartao(proporcao));
+      if (modelo !== 'foto') cartaoId = await enviarImagemAoMural(cartao, 'aluno');
+    } catch (erro) {
+      // O motivo da API (ex.: o limite diário de fotos) diz por que tentar de novo não adianta.
+      const motivo = erro instanceof ErroApi ? textoDoErro(erro) : textoDoErroDoCartao(erro);
+      if (!(erro instanceof ErroApi && erro.status === 403)) avisar(`${motivo} A publicação abre sem o cartão.`, 'neutro');
+    } finally {
+      setSaindo(null);
+    }
+    const treino = guardarAnexosDoTreino({ cartao, cartaoId, cartaoComFoto: modelo === 'foto', sessaoId: sessaoId ?? '', locais: fotosLocais, noServidor: (conclusao.midias ?? 0) > 0 });
+    router.push({
+      pathname: '/aluno/comunidade',
+      params: { publicar: 'RESULTADO', treino, texto: textoDoResultado({ treino: nome, resultado: conclusao.resultado ?? null, recordes: recordes.length }) },
+    });
   };
   const medir = (e: LayoutChangeEvent) => setDisponivel(Math.max(160, Math.floor(e.nativeEvent.layout.width - LADOS_DO_CARROSSEL)));
   const concluir = () => router.replace(INICIO);
@@ -233,19 +261,15 @@ export default function TreinoConcluido() {
         <Botao rotulo="Copiar texto" tipo="secundario" Icone={Copy} carregando={saindo === 'copiar'} aoTocar={() => void copiar()} />
         <Botao rotulo="Baixar" rotuloAcessivel="Baixar imagem" tipo="secundario" Icone={Download} carregando={saindo === 'baixar'} aoTocar={() => void sair('baixar')} />
       </LinhaDeAcoes>
-      {/* C11: abre a publicação RESULTADO com o texto pronto e editável; nada é publicado daqui. */}
+      {/* C11: abre a publicação RESULTADO com o texto pronto e editável e o cartão anexado (item 7); nada é publicado daqui. */}
       <Botao
         rotulo="Publicar na comunidade"
         tipo="secundario"
         Icone={Users}
         desabilitado={!aluno.online}
         motivo="Sem conexão: a comunidade precisa de internet."
-        aoTocar={() =>
-          router.push({
-            pathname: '/aluno/comunidade',
-            params: { publicar: 'RESULTADO', texto: textoDoResultado({ treino: nome, resultado: conclusao.resultado ?? null, recordes: recordes.length }) },
-          })
-        }
+        carregando={saindo === 'publicar'}
+        aoTocar={() => void publicarNaComunidade()}
       />
     </Cartao>
   );

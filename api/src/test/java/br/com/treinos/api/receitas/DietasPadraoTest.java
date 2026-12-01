@@ -22,7 +22,6 @@ class DietasPadraoTest {
 
     private static final Set<String> MANUAIS = Set.of(
             "Pão de forma branco",
-            "Semente de chia",
             "Frutas (mamão, abacaxi, melão, morango, maçã ou kiwi)",
             "Legumes (brócolis, abobrinha, chuchu, beterraba, vagem ou tomate)");
     private static final String FRANGO = "Frango, peito, sem pele, grelhado";

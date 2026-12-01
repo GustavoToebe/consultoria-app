@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import type { AtualizacaoDaLista } from '../../api/tipos';
 import { rotuloDoDia } from '../../dominio/agenda';
 import { agruparPorDia, type ItemDoCalendario } from '../../dominio/agendaCalendario';
-import { resumoDoDia, textoDaOcorrencia, textoDoHorario } from '../../dominio/agendaPresencial';
+import { horarioDoItemDoCalendario } from '../../dominio/agendaDoInicio';
+import { resumoDoDia, textoDaOcorrencia } from '../../dominio/agendaPresencial';
 import { caminhoAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { useTema } from '../../tema/TemaProvider';
@@ -104,15 +105,14 @@ function Linha({ item, dia, hoje, meus, nomesDasAgendas, aoAbrir, escolhido }: {
     const c = f.compromisso;
     // Horário e quem antes; embaixo o que é, o local e o responsável (o compromisso não tem tipo nem descrição).
     const meta = ['Compromisso', c.local, c.responsavelNome ? `com ${c.responsavelNome}` : null, textoDaOcorrencia(c)].filter((p): p is string => !!p);
-    return <LinhaDaLista titulo={`${textoDoHorario(c)} · ${item.titulo}`} metadados={meta.join(' · ')} selos={[seloDoCompromissoComIcone(c)]}
+    return <LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={meta.join(' · ')} selos={[seloDoCompromissoComIcone(c)]}
       inicio={marcador} marcado={escolhido}
       aoTocarTextos={() => aoAbrir(item)}
       acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={() => aoAbrir(item)} />} />;
   }
   const o = f.ocorrencia;
-  const horario = o.diaInteiro ? 'Dia inteiro' : `${o.hora ?? ''}–${o.horaFim ?? ''}`;
   const partes = ['Evento', o.local, nomesDasAgendas.get(o.agendaId)].filter((p): p is string => !!p);
-  return <LinhaDaLista titulo={`${horario} · ${item.titulo}`} metadados={partes.join(' · ')} inicio={marcador} marcado={escolhido}
+  return <LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={partes.join(' · ')} inicio={marcador} marcado={escolhido}
     aoTocarTextos={() => aoAbrir(item)}
     acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={() => aoAbrir(item)} />} />;
 }

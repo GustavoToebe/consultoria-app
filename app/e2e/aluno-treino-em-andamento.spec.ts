@@ -66,7 +66,11 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await capturar(page, 'execucao-sem-navegacao', tema.toLowerCase());
     await fazerSerie(page, 1, '40', '8');
 
-    // A seta do topo sai para a tela Treino: navegação de volta e a barra do treino, contando.
+    // A seta do topo volta uma tela, para a divisão (01/12), com o "Continuar"; a seta da divisão leva à tela Treino:
+    // navegação de volta e a barra do treino, contando.
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
+    await expect(page.getByRole('button', { name: 'Continuar: Mesa flexora' })).toBeVisible();
     await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page).toHaveURL(/\/aluno\/treino/);
     await expect(navegacao(page)).toBeVisible();

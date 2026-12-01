@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { alterarReceita, criarReceita, duplicarReceita, excluirReceita, listarPastasModelos, listarReceitas } from '../../api/rotas';
 import type { Receita, TipoReceita } from '../../api/tipos';
 import { agruparPorColecao, filtrarModelos, resumoDeModelos } from '../../dominio/colecoes';
+import { fatiarGrupos, paginaDoEndereco, paginar, textoDaPagina } from '../../dominio/paginacao';
 import { mensagemCopiaCriada } from '../../dominio/planoDoAluno';
 import { AplicarAoAluno } from './AplicarAoAluno';
 import { FolhaColecoes } from './FolhaColecoes';
@@ -30,6 +31,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from '../ListaEmColunas';
+import { InicioDaPaginacao, Paginacao } from '../../ui/Paginacao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { descricaoDoModelo, podeAplicarModelo } from '../../dominio/modelos';
 import { Tela } from '../../ui/Tela';
@@ -61,7 +63,6 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   const veAtualizacao = pode('QUESTIONARIO_LER');
   const modelos = useCarregar(veModelos ? 'planejamento' : null, () => listarReceitas());
   const colecoes = useCarregar(veModelos ? 'pastas-modelos' : null, listarPastasModelos);
-  const [tipoEscolhido, setTipo] = useState<TipoReceita | null>(null);
   const [busca, setBusca] = useState('');
   // A aba mora no endereço (`?aba=treino|dieta|pacotes|mobilidade|atualizacao`; sem ela, a primeira): tocar numa aba é um
   // passo do histórico e o voltar a desfaz. `?novo=1` (atalho da busca do topo) abre o formulário de novo modelo ou, na
@@ -69,7 +70,13 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   // formulário não reescreve a URL e o voltar do navegador não tem passo sobrando).
   // `?colar=1` junto com `?novo=1` (atalho "Colar treino de PDF / Docs" da Importação): o modelo novo abre o editor já com a
   // Folha de colar o texto aberta. Vale só para esse "novo" (guardado em `colarAoCriar`, nunca fica no endereço).
-  const { novo: pedirNovo, aba: abaPedida, tipo: tipoPedido, colar: pedirColar } = useLocalSearchParams<{ novo?: string; aba?: string; tipo?: string; colar?: string }>();
+  // `?tipo=` (o chip) e `?pagina=` (lista paginada, T-006) também moram no endereço, trocados com `setParams` (sem passo no
+  // histórico): o editor do modelo desmonta esta tela, e o voltar dele reabre o mesmo chip na mesma página. Trocar de aba
+  // (`push` só com `?aba=`), de chip ou buscar volta à página 1; `?pagina=` inválida ou além da última vale a ponta mais
+  // próxima só na conta (`paginar`), sem reescrever o endereço (com a lista ainda carregando, o total é 0).
+  const { novo: pedirNovo, aba: abaPedida, tipo: tipoPedido, colar: pedirColar, pagina: paginaPedida } = useLocalSearchParams<{ novo?: string; aba?: string; tipo?: string; colar?: string; pagina?: string }>();
+  const pagina = paginaDoEndereco(paginaPedida);
+  const mudarPagina = (n: number) => router.setParams({ pagina: n > 1 ? String(n) : undefined });
   const [colarAoCriar, setColarAoCriar] = useState(false);
   const aba = abaDoPlanejamento(so?.aba ?? abaPedida, veModelos, veAtualizacao, funcionalidadesDoPlano);
   const grupos = gruposLiberados(funcionalidadesDoPlano);
@@ -104,7 +111,7 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   };
   const todasAsChaves = gruposDosTipos('');
   const secoes = useSecoesAbertas(todasAsChaves.flat(), todasAsChaves.filter((chaves) => chaves.length === 1).flat());
-  const buscar = (texto: string) => { setBusca(texto); secoes.aoBuscar(texto, gruposDosTipos(texto).flat()); };
+  const buscar = (texto: string) => { setBusca(texto); secoes.aoBuscar(texto, gruposDosTipos(texto).flat()); if (pagina > 1) mudarPagina(1); };
   const [menu, setMenu] = useState<Receita | null>(null);
   const [excluir, setExcluir] = useState<Receita | null>(null);
   const [aplicar, setAplicar] = useState<Receita | null>(null);
@@ -112,9 +119,10 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   const atualizar = () => { modelos.recarregar(); colecoes.recarregar(); };
   // Grupo (Treino, Dieta, Pacotes, Mobilidade) são abas; os tipos do grupo, chips numa faixa que rola.
   const grupo = grupos.find((g) => g.rotulo === aba) ?? grupos[0];
-  // O chip escolhido só vale dentro do grupo da aba (o menu pode trocar a aba sem remontar a tela).
-  // Sem toque num chip, vale o `?tipo=` do endereço (os Primeiros passos abrem direto em Metodologias).
-  const tipoDesejado = so?.tipo ?? tipoEscolhido ?? tipoDoPlanejamento(tipoPedido);
+  // O chip (`?tipo=`) só vale dentro do grupo da aba (o menu pode trocar a aba sem remontar a tela); os Primeiros passos
+  // abrem direto em Metodologias.
+  const tipoDesejado = so?.tipo ?? tipoDoPlanejamento(tipoPedido);
+  const setTipo = (t: TipoReceita) => router.setParams({ tipo: t.toLowerCase(), pagina: undefined });
   const tipo: TipoReceita = tipoDesejado && grupo.tipos.includes(tipoDesejado) ? tipoDesejado : grupo.tipos[0];
   const categoria = CATEGORIAS.find((c) => c.valor === tipo) ?? CATEGORIAS[0];
   const uso = usoDoModelo(tipo);
@@ -124,12 +132,18 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   // Nas abas de questionário não há lista de modelos.
   const carregando = (!modelos.dados && modelos.carregando) || (!colecoes.dados && colecoes.carregando);
   const porColecao = !emAtualizacao && filtrados && !carregando && !colecoes.erro ? agruparPorColecao(filtrados, colecoes.dados ?? []) : undefined;
+  // Paginada por MODELO na ordem dos grupos (20 por página) e reagrupada só a fatia: a coleção que atravessa a página aparece
+  // nas duas, com o total dela no cabeçalho ("14 modelos · 2 nesta página"). As seções abertas seguem a lista completa.
+  const paginaDosModelos = paginar(filtrados?.length ?? 0, pagina);
+  const gruposDaPagina = porColecao ? fatiarGrupos(porColecao, paginaDosModelos) : undefined;
+  const alvoDaLista = 'inicio-dos-modelos';
   const duplicar = (r: Receita) => {
     setMenu(null); setOcupado(r.id);
     duplicarReceita(r.id).then(() => { modelos.recarregar(); avisar('Modelo duplicado.', 'sucesso'); }, (e: unknown) => avisar(textoDoErro(e), 'perigo')).finally(() => setOcupado(null));
   };
   const corpo = <>
-    {emAtualizacao ? <ListaDeQuestionarios key={aba} finalidade={emInscricao ? 'INSCRICAO' : emAnamnese ? 'ANAMNESE' : 'ATUALIZACAO'} pedirNovo={pedirNovo === '1'} aoConsumirNovo={() => router.setParams({ novo: undefined })} /> : null}
+    {emAtualizacao ? <ListaDeQuestionarios key={aba} finalidade={emInscricao ? 'INSCRICAO' : emAnamnese ? 'ANAMNESE' : 'ATUALIZACAO'} pedirNovo={pedirNovo === '1'}
+      aoConsumirNovo={() => router.setParams({ novo: undefined })} pagina={pagina} aoMudarPagina={mudarPagina} /> : null}
     {!emAtualizacao && !so?.tipo && grupo.tipos.length > 1 ? (
       <FaixaDeChips quebrar accessibilityLabel={`Modelos de ${grupo.rotulo.toLocaleLowerCase()}`}>
         <Escolha descricao={`Modelos de ${grupo.rotulo.toLocaleLowerCase()}`} valor={tipo} aoMudar={setTipo} opcoes={CATEGORIAS.filter((c) => grupo.tipos.includes(c.valor))} />
@@ -154,11 +168,13 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
       {porColecao?.length === 0 ? <Vazio texto={busca.trim() ? 'Nenhum modelo com essa busca.' : `Nenhum modelo ainda. Toque em “${rotuloNovoModelo(tipo)}” para começar.`} /> : null}
     </Cartao>}
     {/* Um cartão por coleção (alfabética, "Sem coleção" por último), como a Biblioteca › Outros; recolhido mostra só a faixa. */}
-    {porColecao?.map((g) => {
+    {gruposDaPagina?.map((g, i) => {
       const chave = chaveDaColecao(tipo, g.pastaId);
       const aberto = secoes.estaAberta(chave);
       const colecao = g.pastaId ? colecoes.dados?.find((c) => c.id === g.pastaId) : undefined;
-      return <Cartao key={g.pastaId ?? ''} cabecalho={<CabecalhoDeGrupo titulo={g.rotulo} resumo={resumoDeModelos(g.itens.length)} aberto={aberto} aoAlternar={() => secoes.alternar(chave)} acoesJuntas
+      // O primeiro cartão da página é o começo da lista: destino da rolagem e do foco ao trocar de página.
+      return <InicioDaPaginacao key={g.pastaId ?? ''} chave={alvoDaLista}
+        texto={i === 0 && paginaDosModelos.totalDePaginas > 1 ? `${categoria.rotulo}, ${textoDaPagina(paginaDosModelos).toLocaleLowerCase()}` : null}><Cartao cabecalho={<CabecalhoDeGrupo titulo={g.rotulo} resumo={resumoDeModelos(g.total, g.itens.length)} aberto={aberto} aoAlternar={() => secoes.alternar(chave)} acoesJuntas
         acoes={colecao && pode('MODELO_ALTERAR') ? <>
           <IconeBotao Icone={Plus} rotulo={`${rotuloNovoModelo(tipo)} em ${g.rotulo}`} aoTocar={() => setFormulario({ pastaId: colecao.id })} />
           <IconeBotao Icone={Pencil} rotulo={`Renomear coleção ${g.rotulo}`} aoTocar={() => setOrganizar({ editarId: colecao.id })} />
@@ -166,8 +182,9 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
         {aberto ? <ListaEmColunas minimo={MINIMO_DA_COLUNA_COM_ACOES}>{g.itens.map((r) => <LinhaDeModelo key={r.id} modelo={r} aplicavel={uso.aplicavel && podeAplicarModelo(r.tipo, pode)}
           ocupado={ocupado === r.id} aoAplicar={() => setAplicar(r)} aoEditar={() => router.push(`/treinador/planejamento/modelo/${r.id}`)}
           aoMenu={pode('MODELO_ALTERAR') ? () => setMenu(r) : undefined} />)}</ListaEmColunas> : null}
-      </Cartao>;
+      </Cartao></InicioDaPaginacao>;
     })}
+    {gruposDaPagina ? <Paginacao total={paginaDosModelos.total} pagina={pagina} aoMudar={mudarPagina} rotulo={`Paginação de ${categoria.rotulo.toLocaleLowerCase()}`} alvo={alvoDaLista} /> : null}
   </>;
   return <Tela bordas={['top']} largura={LARGURA_LISTA}>
     {/* A explicação da página vai no ⓘ do cabeçalho; nas abas de modelo o apoio é a descrição do tipo, no cartão ("Aplicar" já diz

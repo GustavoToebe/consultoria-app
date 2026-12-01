@@ -51,10 +51,13 @@ export function textoCurtoDoDescanso(segundos: number): string {
   return seg === 0 ? `${min} min` : `${min} min ${seg} s`;
 }
 
-/** As opções prontas e, se o gravado não é uma delas, ele também (na ordem). */
-export function opcoesDoDescanso(atual: number | null | undefined): OpcaoDaLista<number>[] {
+/** A opção que limpa o descanso (R1128-C18): volta a nulo, não a 0. Para o aluno dá no mesmo (só vê descanso acima de 0). */
+export const ROTULO_SEM_DESCANSO_DEFINIDO = 'Nenhum';
+
+/** "Nenhum" (nulo), as opções prontas e, se o gravado não é uma delas, ele também (na ordem). */
+export function opcoesDoDescanso(atual: number | null | undefined): OpcaoDaLista<number | null>[] {
   const lista = atual != null && !DESCANSOS_DA_SERIE.includes(atual) ? [...DESCANSOS_DA_SERIE, atual].sort((a, b) => a - b) : DESCANSOS_DA_SERIE;
-  return lista.map((s) => ({ valor: s, rotulo: textoCurtoDoDescanso(s) }));
+  return [{ valor: null, rotulo: ROTULO_SEM_DESCANSO_DEFINIDO }, ...lista.map((s) => ({ valor: s, rotulo: textoCurtoDoDescanso(s) }))];
 }
 
 /**
@@ -123,7 +126,10 @@ export function dicaDaCarga(s: Serie, ctx: { config: Configuracao; unidade: Unid
 
 // ---- Descanso do cluster ----
 
-/** O aviso âmbar do cluster sem descanso, no Volume da série aberta (decisão do Gustavo, 27/11: não trava o salvar). */
+/**
+ * O aviso âmbar do cluster sem descanso, no Volume da série aberta (decisão do Gustavo, 27/11: não trava o salvar). Só o
+ * cluster: nas demais séries o descanso é opcional e não acusa (R1128-C19, confirmado pelo Gustavo em 01/12).
+ */
 export const MENSAGEM_DESCANSO_DO_CLUSTER = 'Defina o descanso. Sem ele, o aluno não tem o timer entre as séries.';
 
 /** Cluster sem descanso (aviso âmbar, não trava a publicação). 0 é descanso informado ("sem descanso"), não pendente. */

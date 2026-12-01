@@ -1,4 +1,5 @@
 import type { FotoDaLinha } from '../api/tipos';
+import type { AjusteDaFoto } from './enquadramento';
 import { dataCurta } from './formatos';
 import { pesoComCasas } from './variacaoDoPeso';
 
@@ -19,6 +20,8 @@ export interface PedidoDeComparacao {
   formato: FormatoComparacao;
   comLogo: boolean;
   imagens: { fotoIds: string[] }[];
+  /** Enquadramento por foto (`dominio/enquadramento`); foto sem item, ou sem a lista, sai coberta e centralizada. */
+  ajustes?: AjusteDaFoto[];
 }
 
 export interface RetanguloDaImagem {

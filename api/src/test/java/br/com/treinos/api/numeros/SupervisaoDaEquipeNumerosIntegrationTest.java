@@ -79,6 +79,8 @@ class SupervisaoDaEquipeNumerosIntegrationTest extends AbstractIntegrationTest {
         guardar(lim.aluno(m1));
         UUID dormente = guardar(lim.aluno(m1));
         lim.inativar(dormente);
+        // A atrasada só conta se o aluno já existia no prazo.
+        banco.update("update aluno set criado_em = now() - interval '30 days' where id = ?", atrasada);
         atualizacao(atrasada, versao, hoje.minusDays(3), null, "ABERTA");
         atualizacao(paraRevisar, versao, hoje, Timestamp.from(Instant.now()), "ENVIADA");
         atualizacao(revisada, versao, hoje, Timestamp.from(Instant.now()), "REVISADA");

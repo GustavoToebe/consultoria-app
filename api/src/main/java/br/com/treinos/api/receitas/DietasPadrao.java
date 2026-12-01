@@ -17,7 +17,7 @@ import java.util.UUID;
  * As 11 dietas padrão (M-T6). O JSON guarda quantidade e unidade, com kcal e macros nulos.
  * {@link #comAlimentoIds} preenche os quatro do item resolvido com a mesma conta de {@code recalcularItem}
  * no app: valor do alimento vezes a quantidade, convertendo g/un por {@code gramasPorUnidade}.
- * Sem peso por unidade (ovo em {@code un}) ou item manual, o valor continua nulo. Nada é estimado.
+ * Sem peso por unidade ou item manual, o valor continua nulo. Nada é estimado. A chia e o peso do ovo vêm da V130.
  */
 public final class DietasPadrao {
 
@@ -51,7 +51,7 @@ public final class DietasPadrao {
         return ReceitasPadrao.todas().size() + MODELOS.size();
     }
 
-    /** Nomes sem acento dos itens que não são manuais. O Whey entra aqui; pão, chia, frutas e legumes não. */
+    /** Nomes sem acento dos itens que não são manuais. O Whey e a chia entram aqui; pão, frutas e legumes não. */
     public static Set<String> buscasParaResolver() {
         Set<String> buscas = new LinkedHashSet<>();
         for (Modelo modelo : MODELOS) {
@@ -105,7 +105,7 @@ public final class DietasPadrao {
      * Valor do alimento na quantidade do item, arredondado em 3 casas como {@code Math.round(n * 1000) / 1000}.
      * {@code null} se o alimento não tem o valor, a base é zero ou a unidade não converte.
      */
-    static BigDecimal valorNaQuantidade(BigDecimal valorDoAlimento, Nutrientes alimento, Item item) {
+    public static BigDecimal valorNaQuantidade(BigDecimal valorDoAlimento, Nutrientes alimento, Item item) {
         Double naBase = quantidadeNaBase(alimento, item.quantidade(), item.unidade());
         if (naBase == null || alimento.baseQuantidade() == null || alimento.baseQuantidade().signum() == 0
                 || valorDoAlimento == null) {

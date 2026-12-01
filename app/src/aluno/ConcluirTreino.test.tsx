@@ -57,6 +57,20 @@ it('com uma foto que falhou, o aviso aparece uma vez só (no ponto com a fila), 
   expect(vezes(r, '1 foto não foi enviada.')).toBe(1);
 });
 
+it('`semVerResumo` (a divisão já mostra "Ver resumo" como principal) tira só o "Ver resumo"; o "Reabrir" fica', () => {
+  mockMidias = [];
+  let r!: ReactTestRenderer;
+  act(() => {
+    r = create(<>
+      <ConcluirTreino {...props} tipo="secundario" semVerResumo />
+      <ConcluirTreino {...props} tipo="primario" />
+    </>);
+  });
+  expect(vezes(r, 'Treino concluído')).toBe(2);
+  expect(vezes(r, 'Ver resumo')).toBe(1);
+  expect(vezes(r, 'Reabrir')).toBe(2);
+});
+
 it('sem falha (nada na fila ou tudo enviado) o bloco de mídia some', () => {
   expect(vezes(montarTopoERodape([]), 'Foto 1 · Não enviou')).toBe(0);
   const enviada = montarTopoERodape([{ id: 'm1', sessaoConcluidaId: 'conclusao-1', tipo: 'FOTO', estado: 'enviada', motivo: null }]);

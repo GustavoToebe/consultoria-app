@@ -5,8 +5,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
 
 /**
  * Editor de dieta › complementos no índice (30/11): em duas colunas, Orientações, Observações, Suplementação e Outros
- * entram no índice depois das refeições, com contagem e pendência, e abrem na coluna do editor com a prévia do aluno
- * minimizável (a mesma preferência do editor de séries); o Total do dia não sai do lugar. No celular, o cartão com abas
+ * entram no índice depois das refeições, com contagem e pendência, e abrem na coluna do editor (sem prévia própria desde
+ * 01/12, D7: a prévia é a da dieta inteira, "Ver como o aluno"); o Total do dia não sai do lugar. No celular, o cartão com abas
  * continua no fim. Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000d1';
@@ -83,13 +83,10 @@ for (const largura of [1280, 1920]) {
     // O total não sai do lugar ao escolher um complemento.
     await expect(total).toHaveCount(comTotal ? 1 : 0);
 
-    // Automática abaixo de 1360 px de coluna: a prévia nasce minimizada e abre pelo "Prévia".
+    // Sem "Prévia" no complemento (D7): a prévia do aluno é o "Ver como o aluno" da barra do plano.
     await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Mostrar prévia para o aluno' }).click();
-    await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Minimizar prévia' })).toBeFocused();
-    await page.getByRole('button', { name: 'Minimizar prévia' }).click();
-    await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Mostrar prévia para o aluno|Minimizar prévia)$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
 
     // De volta a uma refeição pelo índice.
     await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();

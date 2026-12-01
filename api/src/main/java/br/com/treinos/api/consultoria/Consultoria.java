@@ -33,6 +33,9 @@ public class Consultoria {
     /** Modelos dos PDFs da consultoria (V096, ampliada na V107; lista fechada igual a `pdf/` no app). A coluna segue {@code tema_pdf}. */
     public enum ModeloPdf { CLASSICO, MINIMALISTA, MARCANTE, COMPACTO, ELEGANTE, ESPORTIVO }
 
+    /** Totais de volume e séries: todas as séries feitas ou só as de trabalho (sem aquecimento e preparação). CHECK da V125. */
+    public enum TotaisContam { TODAS, SO_TRABALHO }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -109,6 +112,14 @@ public class Consultoria {
      */
     @Column(name = "mostrar_via_overtraining", nullable = false)
     private boolean mostrarViaOvertraining = true;
+
+    /**
+     * O que entra nos totais de volume e séries do treino (V125); a conta é do app. Padrão Java igual ao do banco: o Hibernate
+     * grava todas as colunas.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "totais_contam", nullable = false)
+    private TotaisContam totaisContam = TotaisContam.TODAS;
 
     /** Contato (V076), tudo opcional: WhatsApp já em {@code Formatos.telefone}; nome e responder-para só para o e-mail da consultoria. */
     @Column(name = "whatsapp")
@@ -315,6 +326,14 @@ public class Consultoria {
 
     public void definirMostrarViaOvertraining(boolean mostrar) {
         this.mostrarViaOvertraining = mostrar;
+    }
+
+    public TotaisContam getTotaisContam() {
+        return totaisContam;
+    }
+
+    public void definirTotaisContam(TotaisContam totaisContam) {
+        this.totaisContam = totaisContam;
     }
 
     public String getLogoTipo() {

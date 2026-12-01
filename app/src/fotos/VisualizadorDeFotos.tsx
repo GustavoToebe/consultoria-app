@@ -197,7 +197,7 @@ function Palco({ largo, indice, total, aoIr, children }: {
 }
 
 /** Seta sobre o palco: círculo da camada da foto, ícone e anel de foco brancos (o anel do tema some no escuro). */
-function SetaDoPalco({ Icone, rotulo, motivo, lado, desabilitada, aoTocar }: {
+export function SetaDoPalco({ Icone, rotulo, motivo, lado, desabilitada, aoTocar }: {
   Icone: LucideIcon;
   rotulo: string;
   motivo: string;
@@ -299,7 +299,7 @@ function PainelDeBaixo({ foto }: { foto: FotoDaLinha }) {
  * anunciaria dois diálogos. O papel sai dela (e volta a sair se ela o repuser), como na `Folha`.
  */
 // shortcut: cópia do `semPapelNoModal` de `ui/Folha.tsx`; exportar o de lá e usar aqui quando a `Folha` puder ser mexida.
-function semPapelNoModal(modal: Modal | null) {
+export function semPapelNoModal(modal: Modal | null) {
   if (Platform.OS !== 'web' || typeof MutationObserver === 'undefined' || !modal) return;
   const no = modal as unknown as HTMLElement;
   const limpar = () => {
@@ -313,7 +313,7 @@ function semPapelNoModal(modal: Modal | null) {
 }
 
 /** Web: o foco entra no "Fechar" ao abrir (as setas do teclado já trocam de foto) e volta a quem abriu ao sair. */
-function useFocoDoDialogo() {
+export function useFocoDoDialogo() {
   const [quemAbriu] = useState(() => (Platform.OS === 'web' ? (document.activeElement as HTMLElement | null) : null));
   useEffect(() => {
     if (Platform.OS !== 'web') return;

@@ -28,6 +28,27 @@ public final class FotosDeTeste {
         g.setColor(Color.WHITE);
         g.fillRect(lado / 4, lado / 4, lado / 2, lado / 2);
         g.dispose();
+        return codificar(imagem, progressivo);
+    }
+
+    /** Quatro quadrantes: vermelho em cima à esquerda, verde em cima à direita, azul embaixo à esquerda, amarelo embaixo à direita. */
+    public static BufferedImage quadrantes(int largura, int altura) {
+        BufferedImage imagem = new BufferedImage(largura, altura, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = imagem.createGraphics();
+        Color[] cores = {Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW};
+        for (int q = 0; q < 4; q++) {
+            g.setColor(cores[q]);
+            g.fillRect(q % 2 == 0 ? 0 : largura / 2, q < 2 ? 0 : altura / 2, largura - largura / 2, altura - altura / 2);
+        }
+        g.dispose();
+        return imagem;
+    }
+
+    public static byte[] jpegDeQuadrantes(int largura, int altura) {
+        return codificar(quadrantes(largura, altura), false);
+    }
+
+    private static byte[] codificar(BufferedImage imagem, boolean progressivo) {
         try {
             ImageWriter escritor = ImageIO.getImageWritersByFormatName("jpeg").next();
             ImageWriteParam parametros = escritor.getDefaultWriteParam();

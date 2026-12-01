@@ -1,3 +1,6 @@
+import type { RedeDaConsultoria } from './tipos';
+
+
 /**
  * Tipos da Comunidade (aulões, mural, conquistas e ranking): espelham `comunidade/dto/ComunidadeDtos.java` da API.
  */
@@ -239,6 +242,8 @@ export interface PerfilDaComunidade {
   /** `diasTreinadosUltimos30`: `AAAA-MM-DD` de Brasília, de hoje−29 a hoje, sem repetir, do mais antigo ao mais novo. */
   atividade?: { diasTreinadosUltimos30: string[]; ultimasConquistas: ConquistaRecente[] };
   recordes?: RecordeDoColega[];
+  /** V129: as redes do colega, só quando ele ligou a opção em Meus dados e o perfil não está reservado (formato em `redesNaComunidade`). */
+  redes?: RedesDoColega;
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */
@@ -277,3 +282,10 @@ export interface PreferenciasDoPerfil {
   /** Como o nome aparece para os colegas (`NOME`, `NOME_COMPLETO`, `APELIDO`, `NOME_E_APELIDO`): sempre o efetivo (não escolheu = `NOME`). */
   exibicaoDoNome: string;
 }
+
+/**
+ * Redes de outro aluno no `GET /aluno/comunidade/perfis/{autorId}` (`redes`), no formato de Meus dados: Instagram e TikTok
+ * só o usuário, as outras o link https normalizado; só as preenchidas. Vem só quando o dono ligou a opção e o perfil não
+ * está reservado; senão o campo fica ausente. Dado pessoal: nunca em log.
+ */
+export type RedesDoColega = Partial<Record<Exclude<RedeDaConsultoria, 'x' | 'site'>, string | null>>;

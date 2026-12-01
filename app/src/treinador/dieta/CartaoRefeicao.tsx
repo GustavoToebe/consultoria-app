@@ -127,8 +127,7 @@ interface Props {
 export function CartaoRefeicao(p: Props) {
   const { cores, identificacao } = useTema();
   // A cor diz qual refeição é (pela posição na seção aberta: na dieta por dia, dentro da variação), nunca status.
-  const corDaRefeicaoAqui = identificacao?.[corDaRefeicao(p.posicao)];
-  const corDaBarra = corDaRefeicaoAqui?.cor;
+  const corDaBarra = identificacao?.[corDaRefeicao(p.posicao)]?.cor;
   const r = p.refeicao;
   const [largura, setLargura] = useState(0);
   const mudar = (parcial: Partial<Refeicao>) => p.aoMudar({ ...r, ...parcial });
@@ -279,8 +278,6 @@ export function CartaoRefeicao(p: Props) {
   const opcaoAberta = aberta ? (
     <AlimentosDaOpcao
       key={aberta.uid}
-      nomeDaRefeicao={r.nome || 'Refeição'}
-      corDaRefeicao={corDaRefeicaoAqui}
       opcao={aberta}
       larguraDisponivel={largura}
       larguras={larguras}

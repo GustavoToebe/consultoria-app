@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -16,6 +16,11 @@ interface Props {
   aoMudar: (valor: number) => void;
   minimo?: number;
   maximo?: number;
+  /** Texto curto das pontas ("muito leve", "máximo"): embaixo da faixa, "0 = muito leve". Sem ele, só os números. */
+  rotuloMinimo?: string;
+  rotuloMaximo?: string;
+  /** Para devolver o foco à faixa (o "Limpar" do esforço some ao limpar). */
+  ref?: Ref<View>;
 }
 
 const BOTAO = 28;
@@ -24,10 +29,11 @@ const TRILHA = 6;
 
 /**
  * Nota por controle deslizante: toque ou arraste na horizontal em qualquer ponto da faixa (alvo de 44 px de altura); arrastar na vertical rola a tela. O valor
- * aparece grande ao lado do rótulo. Teclado (setas, Home, End) e leitor de tela (aumentar/diminuir) também ajustam.
- * `aoMudar` só dispara quando a nota inteira muda, não a cada pixel arrastado.
+ * aparece grande ao lado do rótulo. Teclado (setas, Home, End, PageUp/PageDown) e leitor de tela (aumentar/diminuir) também ajustam.
+ * `aoMudar` só dispara quando a nota inteira muda, não a cada pixel arrastado. A parte preenchida e o botão vão na cor de
+ * ação (rodada 2 do APK, 01/12): ≥ 3:1 contra o cartão em todas as paletas (`aluno/salvar/contrasteDoSalvar.test.ts`).
  */
-export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10 }: Props) {
+export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10, rotuloMinimo, rotuloMaximo, ref }: Props) {
   const { cores } = useTema();
   const [largura, setLargura] = useState(0);
   // Última nota enviada no gesto atual: o arraste pode passar várias vezes pelo mesmo valor antes de a tela repintar.
@@ -56,6 +62,9 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10 }
   const gesto = Gesture.Race(arrastar, tocar);
 
   const passo = (direcao: 1 | -1) => aoMudar(valorAposPasso(valor, direcao, minimo, maximo));
+  // PageUp/PageDown: um quinto da escala (2 na de 0 a 10); sem nota, cai no meio como as setas.
+  const salto = (direcao: 1 | -1) => aoMudar(valor === null ? valorAposPasso(null, direcao, minimo, maximo)
+    : Math.min(maximo, Math.max(minimo, valor + direcao * Math.max(1, Math.round((maximo - minimo) / 5)))));
   const aoAcessibilidade = (evento: AccessibilityActionEvent) => {
     if (evento.nativeEvent.actionName === 'increment') passo(1);
     if (evento.nativeEvent.actionName === 'decrement') passo(-1);
@@ -66,6 +75,8 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10 }
     else if (tecla === 'ArrowLeft' || tecla === 'ArrowDown') passo(-1);
     else if (tecla === 'Home') aoMudar(minimo);
     else if (tecla === 'End') aoMudar(maximo);
+    else if (tecla === 'PageUp') salto(1);
+    else if (tecla === 'PageDown') salto(-1);
     else return;
     evento.preventDefault?.();
   };
@@ -73,6 +84,7 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10 }
 
   const pronta = largura > 2 * MARGEM;
   const centro = valor === null ? null : posicaoDoValor(valor, largura, minimo, maximo, MARGEM);
+  const pontasFaladas = [rotuloMinimo?.trim() && `${minimo} = ${rotuloMinimo.trim()}`, rotuloMaximo?.trim() && `${maximo} = ${rotuloMaximo.trim()}`].filter(Boolean).join(', ');
   const pontos = Array.from({ length: maximo - minimo + 1 }, (_, i) => minimo + i);
 
   return (
@@ -84,35 +96,39 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10 }
       </View>
       <GestureDetector gesture={gesto} touchAction="pan-y">
       <View
+        ref={ref}
         {...teclado}
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={valor === null ? `${rotulo}. Toque ou arraste para escolher a nota` : `${rotulo}, ${valor}`}
-        accessibilityValue={{ min: minimo, max: maximo, now: valor ?? undefined, text: valor === null ? 'sem nota' : String(valor) }}
+        // `aria-value*` e não `accessibilityValue`: a web (react-native-web) ignora o objeto e o `role=slider` ficava sem valor.
+        aria-valuemin={minimo} aria-valuemax={maximo} aria-valuenow={valor ?? undefined} aria-valuetext={valor === null ? 'sem nota' : String(valor)}
+        accessibilityHint={pontasFaladas || undefined}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={aoAcessibilidade}
         onLayout={(e: LayoutChangeEvent) => setLargura(e.nativeEvent.layout.width)}
         style={estilos.area}>
         {pronta ? (
           <>
-            <View pointerEvents="none" style={[estilos.trilha, { left: MARGEM, right: MARGEM, backgroundColor: cores.borda }]} />
+            <View pointerEvents="none" style={[estilos.trilha, { left: MARGEM, right: MARGEM, backgroundColor: cores.divisor }]} />
             {centro !== null ? (
-              <View pointerEvents="none" style={[estilos.trilha, { left: MARGEM, width: centro - MARGEM, backgroundColor: cores.texto }]} />
+              <View pointerEvents="none" style={[estilos.trilha, { left: MARGEM, width: centro - MARGEM, backgroundColor: cores.acao }]} />
             ) : null}
             {pontos.map((n) => (
               <View key={n} pointerEvents="none"
-                style={[estilos.marca, { left: posicaoDoValor(n, largura, minimo, maximo, MARGEM) - 2, backgroundColor: valor !== null && n <= valor ? cores.fundo : cores.bordaCampo }]} />
+                style={[estilos.marca, { left: posicaoDoValor(n, largura, minimo, maximo, MARGEM) - 2, backgroundColor: valor !== null && n <= valor ? cores.sobreAcao : cores.bordaCampo }]} />
             ))}
             {centro !== null ? (
-              <View pointerEvents="none" style={[estilos.botao, { left: centro - MARGEM, backgroundColor: cores.texto, borderColor: cores.fundo }]} />
+              <View pointerEvents="none" style={[estilos.botao, { left: centro - MARGEM, backgroundColor: cores.acao, borderColor: cores.superficie }]} />
             ) : null}
           </>
         ) : null}
       </View>
       </GestureDetector>
-      <View style={estilos.pontas}>
-        <Texto variante="pequeno" numerico>{minimo}</Texto>
-        <Texto variante="pequeno" numerico>{maximo}</Texto>
+      {/* O leitor de tela ouve as pontas na dica da faixa (`pontasFaladas`): aqui só para os olhos. */}
+      <View style={estilos.pontas} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Texto variante="pequeno" numerico style={estilos.pontaInicio}>{rotuloMinimo?.trim() ? `${minimo} = ${rotuloMinimo.trim()}` : String(minimo)}</Texto>
+        <Texto variante="pequeno" numerico style={estilos.pontaFim}>{rotuloMaximo?.trim() ? `${maximo} = ${rotuloMaximo.trim()}` : String(maximo)}</Texto>
       </View>
     </View>
   );
@@ -126,5 +142,7 @@ const estilos = StyleSheet.create({
   trilha: { position: 'absolute', height: TRILHA, borderRadius: TRILHA / 2 },
   marca: { position: 'absolute', width: 4, height: 4, borderRadius: 2 },
   botao: { position: 'absolute', width: BOTAO, height: BOTAO, borderRadius: BOTAO / 2, borderWidth: 3 },
-  pontas: { flexDirection: 'row', justifyContent: 'space-between' },
+  pontas: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(2) },
+  pontaInicio: { flex: 1 },
+  pontaFim: { flex: 1, textAlign: 'right' },
 });

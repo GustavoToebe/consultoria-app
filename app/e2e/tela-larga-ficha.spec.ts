@@ -273,7 +273,8 @@ const LARGURAS = [1280, 1920, 2560, 3440];
 
 // Três colunas (revisão 2, decisão 1): pela largura medida da aba, a mesma régua do Resumo (2560 com o menu aberto é `larga`).
 const TRES_COLUNAS = [
-  ['Identificação', 'Contato e endereço', 'Objetivo e observações'],
+  // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
+  ['Identificação', 'Contato e endereço', 'Redes sociais', 'Objetivo e observações'],
   ['Plano contratado', 'Histórico de lesões'],
   ['Configuração do acompanhamento', 'Acesso ao app', 'Anamnese'],
 ];

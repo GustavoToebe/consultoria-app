@@ -1,5 +1,5 @@
-import { CircleCheck } from 'lucide-react-native';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { CircleCheck, RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut } from 'lucide-react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useState } from 'react';
 
 import { ErroApi, urlDaApi } from '../api/cliente';
@@ -34,7 +34,23 @@ import {
   textoDaDiferenca,
   type FormatoComparacao,
   type PedidoDeComparacao,
+  layoutDaImagem,
+  type FormatoDaImagem,
 } from '../dominio/comparacaoDeFotos';
+import {
+  ajustePadrao,
+  ajustesDoPedido,
+  ehPadrao,
+  girarAjuste,
+  limitarAjuste,
+  limitesDoZoom,
+  textoDoZoom,
+  zoomPorPasso,
+  ZOOM_MAXIMO,
+  type Enquadramento,
+  type Geometria,
+  type Tamanho,
+} from '../dominio/enquadramento';
 import { dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { enviosDasFotos, gradeDasMiniaturas } from '../dominio/gradeDeFotos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
@@ -57,6 +73,7 @@ import { textoDoErro } from '../ui/erros';
 import { useCarregar } from '../ui/useCarregar';
 import { baixarComparacao } from './baixarComparacao';
 import { PreviaDaImagem } from './PreviaDaImagem';
+import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
 
 const AVISO_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos. Ele autoriza em Conta › Uso das suas fotos.';
@@ -122,6 +139,11 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar }: {
   const [trocas, setTrocas] = useState<Record<string, string>>({});
   const [ampliada, setAmpliada] = useState<FotoDaLinha | null>(null);
   const [folha, setFolha] = useState<'imagem' | 'carrossel' | null>(null);
+  // Rascunho do enquadramento por foto: sobrevive a fechar e reabrir a folha e some ao sair da ficha (nada salvo).
+  const [ajustes, setAjustes] = useState<Record<string, Enquadramento>>({});
+  // Tamanho natural de cada foto (ou erro), do `onLoad` da prévia: guardado aqui para o pedido prender o ajuste certo
+  // mesmo se a folha reabrir e "Baixar" vier antes de a foto carregar de novo.
+  const [estadosDasFotos, setEstadosDasFotos] = useState<Record<string, EstadoDaFoto>>({});
   const grupos = posicoesDe(fotos);
   const grupo = grupos.find((g) => g.chave === posicaoEscolhida) ?? grupos[0];
   if (grupo && grupo.chave !== posicaoDasDatas) {
@@ -236,6 +258,10 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar }: {
           baixar={baixar}
           gerar={gerar}
           autorizadoEm={autorizadoEm}
+          ajustes={ajustes}
+          aoMudarAjustes={setAjustes}
+          estados={estadosDasFotos}
+          aoMudarEstados={setEstadosDasFotos}
           aoFechar={() => setFolha(null)}
           aoRecarregar={aoRecarregar}
         />
@@ -304,12 +330,18 @@ const FOLGA_DA_FOLHA = 230;
 /** No carrossel, cada prévia é menor para caberem lado a lado. */
 const ALTURA_MAXIMA_CARROSSEL = 220;
 
-function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, aoRecarregar }: {
+const AVISO_DE_SAIDA = 'Ao baixar ou compartilhar, a imagem sai do app e quem receber pode guardá-la.';
+
+function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, ajustes, aoMudarAjustes, estados, aoMudarEstados, aoFechar, aoRecarregar }: {
   titulo: string;
   imagens: ImagemDaComparacao[];
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   gerar: (pedido: PedidoDeComparacao) => Promise<Blob>;
   autorizadoEm: string | null;
+  ajustes: Record<string, Enquadramento>;
+  aoMudarAjustes: (mudar: (atual: Record<string, Enquadramento>) => Record<string, Enquadramento>) => void;
+  estados: Record<string, EstadoDaFoto>;
+  aoMudarEstados: (mudar: (atual: Record<string, EstadoDaFoto>) => Record<string, EstadoDaFoto>) => void;
   aoFechar: () => void;
   aoRecarregar?: () => void;
 }) {
@@ -346,6 +378,58 @@ function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, ao
   const larguraPrevia = Math.max(1, Math.round((alturaPrevia * LARGURA_IMAGEM) / alturaCheia));
   const logoUrl = comLogo && temLogo && marca?.logoUrl ? urlDaApi(marca.logoUrl) : null;
 
+  // Enquadramento: a foto escolhida em "Ajustar a foto de", o tamanho natural de cada uma (vem do `onLoad` da prévia) e o
+  // quadro em que ela sai em cada formato pedido ("Os dois": o ajuste tem de valer no Stories e no Feed).
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [anuncio, setAnuncio] = useState('');
+  const formatosPedidos: FormatoDaImagem[] = formato === 'AMBOS' ? ['STORIES', 'FEED'] : [formato];
+  const outrosFormatos = formatosPedidos.filter((f) => f !== visual);
+  const tamanhos: Record<string, Tamanho> = {};
+  for (const [id, estado] of Object.entries(estados)) if (estado !== 'erro') tamanhos[id] = estado;
+  const opcoesDeFoto: { valor: string; rotulo: string }[] = [];
+  for (const imagem of imagens) {
+    for (const foto of imagem.fotos) {
+      if (opcoesDeFoto.some((o) => o.valor === foto.fotoId)) continue;
+      const data = rotuloDaData(imagem.fotos, foto.data);
+      opcoesDeFoto.push({ valor: foto.fotoId, rotulo: varias ? `${imagem.rotulo} · ${data}` : data });
+    }
+  }
+  const fotoId = opcoesDeFoto.find((o) => o.valor === escolhida)?.valor ?? opcoesDeFoto[0]?.valor ?? null;
+  const imagemDaFoto = imagens.find((imagem) => imagem.fotos.some((f) => f.fotoId === fotoId));
+  const quadroNo = (f: FormatoDaImagem, n: number): Tamanho => layoutDaImagem(f, n, false).fotos[0];
+  const estadoDaFoto = fotoId ? estados[fotoId] : undefined;
+  const geometria: Geometria | null = imagemDaFoto && estadoDaFoto && estadoDaFoto !== 'erro'
+    ? { foto: estadoDaFoto, quadro: quadroNo(visual, imagemDaFoto.fotos.length), outrosQuadros: outrosFormatos.map((f) => quadroNo(f, imagemDaFoto.fotos.length)) }
+    : null;
+  const efetivo = geometria && fotoId ? limitarAjuste(ajustes[fotoId] ?? ajustePadrao(), geometria) : ajustePadrao();
+  const zoomMinimo = geometria
+    ? Math.max(...[geometria.quadro, ...(geometria.outrosQuadros ?? [])].map((q) =>
+      limitesDoZoom(geometria.foto.largura, geometria.foto.altura, efetivo.rotacao, q.largura, q.altura).minimo))
+    : 1;
+  const motivoDaFoto = estadoDaFoto === 'erro' ? 'A foto não carregou.' : !geometria ? 'A foto ainda está carregando.' : undefined;
+
+  const ajustar = (id: string, novo: Enquadramento, texto?: string) => {
+    aoMudarAjustes((atual) => {
+      const resto = { ...atual };
+      delete resto[id];
+      return ehPadrao(novo) ? resto : { ...resto, [id]: novo };
+    });
+    setEscolhida(id);
+    if (texto) {
+      // O mesmo texto duas vezes seguidas ("Foto girada") não seria lido de novo: alterna um espaço no fim.
+      setAnuncio((a) => (a === texto ? `${texto}\u00A0` : texto));
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
+    }
+  };
+  const pelosBotoes = (mudar: (e: Enquadramento, g: Geometria) => Enquadramento, texto: (e: Enquadramento) => string) => {
+    if (!geometria || !fotoId) return;
+    const novo = mudar(efetivo, geometria);
+    ajustar(fotoId, novo, texto(novo));
+  };
+  const dicaDoGesto = Platform.OS === 'web' && centralizada
+    ? 'Arraste para enquadrar; a roda do mouse aproxima.'
+    : 'Arraste para os lados para enquadrar; faça pinça ou use Aproximar.';
+
   const mudarLogo = (ligada: boolean) => {
     if (!temLogo) return;
     setComLogo(ligada);
@@ -355,7 +439,12 @@ function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, ao
   const baixarImagem = () => {
     setBaixando(true);
     setErro(null);
-    const pedido: PedidoDeComparacao = { formato, comLogo: comLogo && temLogo, imagens: grupos };
+    const doPedido = ajustesDoPedido(
+      ajustes,
+      imagens.flatMap((imagem) => imagem.fotos.map((foto) => ({ fotoId: foto.fotoId, quadros: formatosPedidos.map((f) => quadroNo(f, imagem.fotos.length)) }))),
+      tamanhos,
+    );
+    const pedido: PedidoDeComparacao = { formato, comLogo: comLogo && temLogo, imagens: grupos, ...(doPedido.length ? { ajustes: doPedido } : {}) };
     gerar(pedido).then(
       async (blob) => {
         await baixarComparacao(blob, nomeDaComparacao(formato, grupos.length));
@@ -416,6 +505,14 @@ function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, ao
                 altura={alturaPrevia}
                 logoUrl={logoUrl}
                 baixar={baixar}
+                enquadrar={{
+                  ajustes,
+                  outrosFormatos,
+                  escolhida: fotoId,
+                  aoAjustar: ajustar,
+                  aoCarregar: (id, estado) => aoMudarEstados((atual) => ({ ...atual, [id]: estado })),
+                  aoEscolher: setEscolhida,
+                }}
               />
             </View>
           )) : null}
@@ -433,8 +530,43 @@ function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, ao
                 { valor: 'AMBOS', rotulo: 'Os dois' },
               ]}
             />
+            {/* Lado a lado, a coluna das configurações pode ser mais alta que a prévia e dita a altura da folha: o espaço da
+                explicação fica reservado (invisível) para trocar o formato não mexer no rodapé. */}
             {formato === 'AMBOS' ? <Texto variante="pequeno">{explicacaoDosDois}</Texto> : null}
+            {formato !== 'AMBOS' && ladoALado ? <Texto variante="pequeno" aria-hidden style={estilos.reservado}>{explicacaoDosDois}</Texto> : null}
           </View>
+          {fotoId ? (
+            <View style={estilos.grupo}>
+              <Escolha rotulo="Ajustar a foto de" valor={fotoId} aoMudar={setEscolhida} distribuida opcoes={opcoesDeFoto} />
+              <View style={estilos.ajustes}>
+                <Texto numerico cor={cores.texto}>Zoom {textoDoZoom(efetivo.zoom)}</Texto>
+                {/* Foto carregando ou com erro: o motivo uma vez só, para os cinco botões. */}
+                {motivoDaFoto ? <Texto variante="pequeno">{motivoDaFoto}</Texto> : null}
+                <LinhaDeAcoes>
+                  <Botao rotulo="Afastar" tipo="secundario" Icone={ZoomOut}
+                    desabilitado={!!motivoDaFoto || efetivo.zoom <= zoomMinimo + 1e-6}
+                    motivo={motivoDaFoto ? undefined : 'Já mostra a foto inteira.'}
+                    aoTocar={() => pelosBotoes((e, g) => zoomPorPasso(e, g, -1), (e) => `Zoom ${textoDoZoom(e.zoom)}`)} />
+                  <Botao rotulo="Aproximar" tipo="secundario" Icone={ZoomIn}
+                    desabilitado={!!motivoDaFoto || efetivo.zoom >= ZOOM_MAXIMO - 1e-6}
+                    motivo={motivoDaFoto ? undefined : 'Já está no zoom máximo.'}
+                    aoTocar={() => pelosBotoes((e, g) => zoomPorPasso(e, g, 1), (e) => `Zoom ${textoDoZoom(e.zoom)}`)} />
+                </LinhaDeAcoes>
+                <LinhaDeAcoes>
+                  <Botao rotulo="Girar ←" rotuloAcessivel="Girar à esquerda" tipo="secundario" Icone={RotateCcw} desabilitado={!!motivoDaFoto}
+                    aoTocar={() => pelosBotoes((e, g) => girarAjuste(e, g, 'esquerda'), () => 'Foto girada')} />
+                  <Botao rotulo="Girar →" rotuloAcessivel="Girar à direita" tipo="secundario" Icone={RotateCw} desabilitado={!!motivoDaFoto}
+                    aoTocar={() => pelosBotoes((e, g) => girarAjuste(e, g, 'direita'), () => 'Foto girada')} />
+                </LinhaDeAcoes>
+                <Botao rotulo="Restaurar enquadramento" tipo="secundario" Icone={Undo2}
+                  desabilitado={!!motivoDaFoto || ehPadrao(efetivo)}
+                  motivo={motivoDaFoto ? undefined : 'Já está no enquadramento original.'}
+                  aoTocar={() => pelosBotoes(() => ajustePadrao(), () => 'Enquadramento restaurado')} />
+                <Texto variante="pequeno">{dicaDoGesto}</Texto>
+                <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite" aria-live="polite">{anuncio}</Texto>
+              </View>
+            </View>
+          ) : null}
           {/* O `Interruptor` estica o rótulo até a borda; numa caixa do tamanho do conteúdo o switch fica junto dele. */}
           <View style={estilos.junto}>
             <Interruptor
@@ -444,6 +576,7 @@ function FolhaGerar({ titulo, imagens, baixar, gerar, autorizadoEm, aoFechar, ao
               ajuda={temLogo ? undefined : 'A consultoria não tem logo.'}
             />
           </View>
+          <Texto variante="pequeno">{AVISO_DE_SAIDA}</Texto>
         </View>
       </View>
     </Folha>
@@ -471,4 +604,7 @@ const estilos = StyleSheet.create({
   junto: { alignSelf: 'flex-start', maxWidth: '100%' },
   status: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
   textoDoStatus: { flexShrink: 1 },
+  ajustes: { gap: espaco(1), marginTop: espaco(1) },
+  soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  reservado: { opacity: 0 },
 });

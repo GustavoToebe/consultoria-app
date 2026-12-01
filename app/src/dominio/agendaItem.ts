@@ -3,6 +3,7 @@ import { misturar } from '../tema/tokens';
 import { rotuloDoDia } from './agenda';
 import { DIAS_DA_SEMANA, DIAS_NO_TEXTO, dataEmBrasilia, horaEmBrasilia, juntarComE } from './agendaPresencial';
 import { dataSemAnoCorrente } from './datasRelativas';
+import { intervaloPorExtenso, textoDoIntervalo } from './horarioDaAgenda';
 
 /**
  * Regras puras do item aberto da agenda (bloco, balão e detalhes; agenda: lista e editor unificado, 30/11): o texto do
@@ -33,12 +34,22 @@ export interface QuandoDoItem {
   horaFim?: string | null;
 }
 
-/** "Amanhã, 01/12 · 02:00–03:00", "Hoje, 30/11 · Dia inteiro", "Quarta-feira, 03/12 · 09:00". */
+const diaDoQuando = (q: QuandoDoItem, hoje: string) => `${rotuloDoDia(q.data, hoje)}, ${dataSemAnoCorrente(q.data, hoje)}`;
+
+/** "Amanhã, 01/12 · 02:00 – 03:00", "Hoje, 30/11 · Dia inteiro", "Quarta-feira, 03/12 · 09:00". */
 export function textoDoQuando(q: QuandoDoItem, hoje: string): string {
-  const dia = `${rotuloDoDia(q.data, hoje)}, ${dataSemAnoCorrente(q.data, hoje)}`;
+  const dia = diaDoQuando(q, hoje);
   if (q.diaInteiro) return `${dia} · Dia inteiro`;
   if (!q.hora) return dia;
-  return `${dia} · ${q.hora}${q.horaFim ? `–${q.horaFim}` : ''}`;
+  return `${dia} · ${textoDoIntervalo(q.hora, q.horaFim)}`;
+}
+
+/** O "quando" para o leitor de tela, no lugar do escrito: "Amanhã, 01/12, das 2h às 3h", "Hoje, 30/11, dia inteiro". */
+export function quandoPorExtenso(q: QuandoDoItem, hoje: string): string {
+  const dia = diaDoQuando(q, hoje);
+  if (q.diaInteiro) return `${dia}, dia inteiro`;
+  if (!q.hora) return dia;
+  return `${dia}, ${intervaloPorExtenso(q.hora, q.horaFim)}`;
 }
 
 /** "Repete toda segunda", "Repete toda segunda e quarta, até 20/12", "Repete todo dia, 10 vezes"; `null` sem repetição. */

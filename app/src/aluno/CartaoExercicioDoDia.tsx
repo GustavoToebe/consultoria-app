@@ -14,12 +14,14 @@ import { propsDeLink } from '../ui/propsDeLink';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { coresDoFeito } from './coresDoFeito';
 import { ehExercicioDeCardio } from './serieDoAluno';
 
 /**
  * Exercício na lista do dia: nome, modalidade, a carga de trabalho (a do dia ou, sem ela, a última registrada) e
  * quantas séries já foram feitas, com a técnica de cada série e o descanso ("Cluster na série 4 · descanso 90 s").
- * Toque abre o exercício.
+ * Toque abre o exercício. Com todas as séries feitas (a contagem da D6), o cartão fica verde (`coresDoFeito`: fundo tingido,
+ * borda e o visto; pedido do Saraiva, 01/12); começado e não terminado continua neutro, com o "1/3 séries".
  */
 export function CartaoExercicioDoDia({
   exercicio: e,
@@ -50,6 +52,7 @@ export function CartaoExercicioDoDia({
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const completo = total > 0 && feitas >= total;
+  const feito = completo ? coresDoFeito(cores, 'tudo') : null;
   // Só aquecimento: nada entra na contagem, mas as séries continuam planejadas.
   const planejadas = total || e.series.length;
   const cardio = ehExercicioDeCardio(e);
@@ -68,13 +71,13 @@ export function CartaoExercicioDoDia({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Abrir ${e.nome}, ${feitas} de ${total} ${emBlocos ? 'blocos feitos' : 'séries feitas'}`}
+      accessibilityLabel={`Abrir ${e.nome}, ${feitas} de ${total} ${emBlocos ? 'blocos feitos' : 'séries feitas'}${completo ? ', concluído' : ''}`}
       {...(href ? propsDeLink(href, aoAbrir) : { onPress: aoAbrir })}
       style={({ pressed }) => [
         estilos.cartao,
         {
-          backgroundColor: pressed ? cores.sobre : cores.superficie,
-          borderColor: cores.divisor,
+          backgroundColor: pressed ? cores.sobre : feito?.fundo ?? cores.superficie,
+          borderColor: feito?.borda ?? cores.divisor,
         },
       ]}>
       <View style={estilos.topo}>
@@ -90,9 +93,9 @@ export function CartaoExercicioDoDia({
           {resumo ? <Texto numerico variante="pequeno">{resumo}</Texto> : null}
           {prescricaoDeCardio ? <Texto numerico variante="pequeno">{prescricaoDeCardio}</Texto> : null}
         </View>
-        {completo ? <CheckCircle2 size={22} color={cores.sucesso} /> : <ChevronRight size={22} color={cores.textoSuave} />}
+        {feito ? <CheckCircle2 size={22} color={feito.sinal} aria-hidden /> : <ChevronRight size={22} color={cores.textoSuave} />}
       </View>
-      <View style={[estilos.rodape, { backgroundColor: cores.superficie2, borderTopColor: cores.divisor }]}>
+      <View style={[estilos.rodape, { backgroundColor: feito ? 'transparent' : cores.superficie2, borderTopColor: cores.divisor }]}>
         {carga ? (
           <Texto numerico variante="suave" style={estilos.carga}>
             {carga.rotulo}: <Texto numerico style={estilos.valor}>{carga.valor}</Texto>

@@ -2,7 +2,7 @@ import Animated, { FadeInUp, ReduceMotion } from 'react-native-reanimated';
 import { useMovimentoReduzido } from '../../../../ui/useMovimentoReduzido';
 import { usePrimeiraLista } from '../../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Medal, Play } from 'lucide-react-native';
+import { Medal, Play, Trophy } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Pressable, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,11 +14,14 @@ import { ExerciciosDoDia } from '../../../../aluno/ExerciciosDoDia';
 import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } from '../../../../aluno/exercicio/colunasDoExercicio';
 import { ResumoAoVivo } from '../../../../aluno/ResumoAoVivo';
 import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
+import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
 import { PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { ColunaDoProximo, type ProximoDoTreinoDoDia } from '../../../../aluno/treino/ColunaDoProximo';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
-import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
+import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
+import { acaoPrincipalDaDivisao } from '../../../../dominio/acaoDaDivisao';
+import { useAluno } from '../../../../offline/AlunoProvider';
 import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
 import { contagem } from '../../../../dominio/contagens';
 import { dataParaTela } from '../../../../dominio/formatos';
@@ -33,6 +36,7 @@ import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../../../../domin
 import { useFundoDaArea } from '../../../../ui/fundoDaArea';
 import { useFaixaDeLargura } from '../../../../ui/useFaixaDeLargura';
 import { BarraProgresso } from '../../../../ui/BarraProgresso';
+import { Botao } from '../../../../ui/Botao';
 import { Cabecalho } from '../../../../ui/Cabecalho';
 import { useDestaques } from '../../../../ui/NumeroDeDestaque';
 import { Cartao } from '../../../../ui/Cartao';
@@ -63,6 +67,8 @@ export default function SessaoAluno() {
   const { retornoHabilitado } = useSessao();
   // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
   const { comecar, painel } = useComecarTreino();
+  const andamento = useTreinoEmAndamentoAtual()?.andamento ?? null;
+  const { sessaoConcluidaDe } = useAluno();
   // O topo (cabeçalho e resumo ao vivo) fica fora da rolagem: as colunas fixas só podem ter a altura da área que rola,
   // como no Exercício (`alturaForaDaRolagem`), senão numa janela baixa o topo delas sai da vista ao rolar.
   const janela = useWindowDimensions();
@@ -94,6 +100,22 @@ export default function SessaoAluno() {
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((e) => dia.diaDe(e)) };
   const equipamentos = equipamentosDoDia(doDia);
   const pendente = doDia.exercicios.find((e) => dia.feitas(e) < e.series.length);
+  // Este treino já começou (série marcada, ou "Começar treino" tocado e o aluno voltou do exercício sem marcar): "Continuar",
+  // nunca um "Começar treino" de novo, que não zera nada mas contradiz a barra do treino em andamento.
+  const continuar = feitas > 0 || (andamento?.sessao.uid === sessao.uid && andamento.data === data);
+  // Treino de hoje concluído (01/12): o principal vira "Ver resumo" e o "Começar/Continuar" desce a "Treinar de novo".
+  const acao = acaoPrincipalDaDivisao({
+    data, hoje, comecado: continuar, temPendente: !!pendente,
+    concluida: retornoHabilitado && !!sessaoConcluidaDe(dia.treino.versaoId, sessao.uid, data)?.concluida,
+  });
+  const verResumo = acao.principal === 'VER_RESUMO';
+  // O mesmo efeito de antes, com o rótulo novo quando o treino já foi concluído: nada aqui zera a conclusão.
+  const comecarOuContinuar = () => {
+    if (!pendente) return;
+    if (continuar) abrir(pendente.uid);
+    else comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); });
+  };
+  const rotuloDoComecar = pendente ? (continuar ? `Continuar: ${pendente.nome}` : 'Começar treino') : '';
   const datas = sessao.exercicios.length ? datasDaSessao(sessao, dia.treino.inicio, dia.treino.fim, hoje) : [];
   const abrir = (exercicioUid: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
   // "Concluir treino" no topo e no rodapé (some com a chave desligada): os dois leem a mesma conclusão.
@@ -122,27 +144,30 @@ export default function SessaoAluno() {
         {largo
           ? frase ? <Texto variante="suave">{frase}</Texto> : null
           : data !== hoje ? <Texto variante="suave">Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
-        <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} comFilaDeMidia />
+        <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} comFilaDeMidia semVerResumo={verResumo} />
         {largo ? <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto> : null}
       </Cartao>
   );
   // Logo depois do cartão do dia, antes de "Outras datas": em 390×844 o começar aparece sem rolar (auditoria de 03/11).
   const lateral = (largo: boolean) => (<>
       {resumo(largo)}
-      {pendente ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'}
-          onPress={() => (feitas ? abrir(pendente.uid) : comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); }))}
-          style={({ pressed }) => [
-            estilos.ctaTreino,
-            { backgroundColor: pressed ? principal.fundoAoPassar : principal.fundo },
-          ]}>
-          <Play size={18} color={principal.texto} />
-          <Texto style={[estilos.ctaTreinoTexto, { color: principal.texto }]}>
-            {feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'}
-          </Texto>
-        </Pressable>
+      {acao.principal ? (
+        <View style={estilos.acoes}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={verResumo ? 'Ver o resumo do treino' : rotuloDoComecar}
+            onPress={verResumo ? () => router.push(caminhoDaConclusao(sessao.uid, data)) : comecarOuContinuar}
+            style={({ pressed }) => [
+              estilos.ctaTreino,
+              { backgroundColor: pressed ? principal.fundoAoPassar : principal.fundo },
+            ]}>
+            {verResumo ? <Trophy size={18} color={principal.texto} /> : <Play size={18} color={principal.texto} />}
+            <Texto style={[estilos.ctaTreinoTexto, { color: principal.texto }]}>
+              {verResumo ? 'Ver resumo' : rotuloDoComecar}
+            </Texto>
+          </Pressable>
+          {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" cheio Icone={Play} aoTocar={comecarOuContinuar} /> : null}
+        </View>
       ) : null}
       {equipamentos.length ? (
         <Cartao titulo="Equipamentos para hoje">
@@ -174,7 +199,7 @@ export default function SessaoAluno() {
   const posicaoDoPendente = pendente ? doDia.exercicios.indexOf(pendente) : -1;
   const grupoDoPendente = pendente ? posicaoNoGrupo(sessao, posicaoDoPendente, dia.config.metodologia) : null;
   const proximo: ProximoDoTreinoDoDia | null = pendente ? {
-    titulo: feitas ? 'Próximo exercício' : 'Primeiro exercício',
+    titulo: continuar ? 'Próximo exercício' : 'Primeiro exercício',
     cartao: (
       <CartaoExercicioDoDia exercicio={pendente} posicao={posicaoDoPendente}
         contagem={contagemDoExercicio(pendente, dia.estaFeita, dia.config.metodologia)}
@@ -269,6 +294,8 @@ const estilos = StyleSheet.create({
   topo: { zIndex: 1, borderBottomWidth: 1, paddingTop: espaco(2), paddingBottom: espaco(1.5) },
   topoConteudo: { width: '100%', alignSelf: 'center', gap: espaco(1.5) },
   pilha: { gap: espaco(3) },
+  // O principal e o "Treinar de novo" são um grupo: vão menor que o da pilha.
+  acoes: { gap: espaco(1) },
   recordes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   linhaResumo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   ctaTreino: {

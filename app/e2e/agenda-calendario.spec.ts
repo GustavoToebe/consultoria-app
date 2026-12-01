@@ -428,7 +428,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         await expect(page.getByText('Amanhã, 20/10', { exact: true })).toBeVisible();
         await expect(page.getByText('Nada marcado', { exact: true })).toHaveCount(6);
         // O horário abre o título; o que é e a agenda ficam embaixo.
-        await expect(page.getByText('10:00–11:00 · Consulta pessoal', { exact: true })).toBeVisible();
+        await expect(page.getByText('10:00 – 11:00 · Consulta pessoal', { exact: true })).toBeVisible();
         await expect(page.getByText('Evento · Pessoal', { exact: true })).toBeVisible();
         // Sem grade nem mini calendário no celular; o painel abre numa folha.
         await expect(page.getByRole('button', { name: /^Abrir o dia / })).toHaveCount(0);

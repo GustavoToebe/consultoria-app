@@ -113,6 +113,14 @@ public class Aluno {
     private String linkedin;
     private String telegram;
 
+    /**
+     * "Mostrar minhas redes no meu perfil da Comunidade" (V129), escolha do aluno em Meus dados; desligada por padrão. Só com ela
+     * as redes vão a outro aluno ({@code ColegasDaComunidadeService.perfil}). Preferência: não sobe a versão do cadastro.
+     */
+    @OptimisticLock(excluded = true)
+    @Column(name = "redes_na_comunidade")
+    private boolean redesNaComunidade;
+
     /** Quando o aluno desligou, só para ele, os lembretes de cobrança por e-mail. Nulo = recebe. */
     @Column(name = "lembretes_cobranca_desligados_em")
     private Instant lembretesCobrancaDesligadosEm;
@@ -446,6 +454,14 @@ public class Aluno {
         this.atualizadoEm = Instant.now();
     }
 
+    public boolean isRedesNaComunidade() {
+        return redesNaComunidade;
+    }
+
+    public void definirRedesNaComunidade(boolean mostrar) {
+        this.redesNaComunidade = mostrar;
+    }
+
     /** Troca o nome e apaga o que identifica a pessoa; a situação fica inativa. Contagens (pastas, treinos) seguem. */
     public void anonimizar(Instant quando) {
         this.nome = NOME_ANONIMIZADO;
@@ -484,6 +500,7 @@ public class Aluno {
         this.facebook = null;
         this.linkedin = null;
         this.telegram = null;
+        this.redesNaComunidade = false;
         this.acessoDesativadoEm = null;
         this.acessoDesativadoMotivo = null;
         this.cicloAtivadoEm = null;

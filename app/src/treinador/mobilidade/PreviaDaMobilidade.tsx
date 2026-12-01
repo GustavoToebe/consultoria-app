@@ -73,6 +73,6 @@ const estilos = StyleSheet.create({
   previaDoItem: { width: '100%', gap: espaco(1.5) },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   titulo: { flex: 1, minWidth: 0 },
-  // O alvo de 44 do botão centrado na linha do título sem empurrar o cartão (o mesmo da `PreviaDaSerie`).
+  // O alvo de 44 do botão centrado na linha do título sem empurrar o cartão.
   acao: { marginVertical: -espaco(1.5) },
 });

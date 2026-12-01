@@ -391,7 +391,7 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const resumo = page.getByRole('dialog', { name: 'Resumo do compromisso' });
     await expect(resumo).toBeVisible();
     await expect(resumo.getByRole('heading', { name: 'Ana Fictícia' })).toBeVisible();
-    await expect(resumo.getByText(/09:00–10:00/)).toBeVisible();
+    await expect(resumo.getByText(/09:00 – 10:00/)).toBeVisible();
     for (const t of ['Compromissos com alunos', 'Sala 2', 'Observação fictícia', 'Treinadora Teste']) await expect(resumo.getByText(t, { exact: true })).toBeVisible();
     // Ao lado do bloco, na altura dele.
     const b = (await bloco.boundingBox())!;

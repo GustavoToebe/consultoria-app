@@ -45,7 +45,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o aluno: e-mail de contato da consultoria (o "responder para" de Configurações › Contato); some se não há. */
                          String emailDaConsultoria,
                          /* Só para o aluno: as redes sociais da consultoria que estão preenchidas (links https por chave); some se nenhuma. */
-                         java.util.Map<String, String> redesSociaisDaConsultoria) {
+                         java.util.Map<String, String> redesSociaisDaConsultoria,
+                         /* Só para o aluno, sempre presente: o que entra nos totais de volume e séries do treino ({@code TODAS} ou {@code SO_TRABALHO}); o app guarda com o perfil e usa offline. */
+                         String totaisContam) {
 
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal) { }
 

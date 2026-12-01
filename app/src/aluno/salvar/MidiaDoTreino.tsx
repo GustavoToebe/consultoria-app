@@ -1,30 +1,33 @@
 import { Image } from 'expo-image';
-import { Camera, Film, ImagePlus, X } from 'lucide-react-native';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Camera, Film, ImagePlus, X, type LucideIcon } from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { textoDaMidia, vagasDaMidia, type MidiaEscolhida } from '../../dominio/salvarTreino';
+import { FOTOS_MAXIMAS_POR_TREINO, VIDEO_SEGUNDOS_MAXIMOS } from '../../dominio/midiaDoTreino';
+import { contagemDaMidia, vagasDaMidia, type MidiaEscolhida } from '../../dominio/salvarTreino';
 import { textoDaDuracaoAoVivo } from '../../dominio/treinoAoVivo';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { MensagemDeErro } from '../../ui/Campo';
+import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import type { OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
 
 const MINIATURA = 96;
 
-/** Quem vê: o cartão de compartilhar (F4) só usa a foto se o aluno escolher um modelo com foto. */
-export const TEXTO_DA_MIDIA =
-  'Até 4 fotos e 1 vídeo de até 30 segundos. Só você e seu treinador veem. A foto só vai ao cartão de compartilhar se você escolher um modelo com foto.';
+/**
+ * Quem vê (rodada 2 do APK, 01/12, item 6: texto curto). Os limites estão no contador; que a foto só vai ao cartão de
+ * compartilhar com um modelo "Com foto" é dito na escolha do modelo, no cartão do treino.
+ */
+export const TEXTO_DA_MIDIA = 'Só você e seu treinador veem.';
 
 export const TEXTO_SOBE_DEPOIS = 'As fotos e o vídeo sobem quando houver conexão.';
 
 interface Props {
   midias: MidiaEscolhida[];
   online: boolean;
-  /** Um seletor aberto ou foto sendo reduzida: os botões mostram o andamento e não abrem outro. */
+  /** Um seletor aberto ou foto sendo reduzida: os blocos mostram o andamento e não abrem outro. */
   ocupado: boolean;
   erro: string | null;
   aoAdicionarFotos: (origem: OrigemDaFoto) => void;
@@ -33,18 +36,33 @@ interface Props {
 }
 
 /**
- * "Adicionar foto ou vídeo" do Salvar treino: miniaturas com o X de remover e os botões de escolher. Até 4 fotos e 1 vídeo
- * (D6); a câmera só para foto e só no celular (vídeo gravado pede o microfone). A mídia nunca segura o Salvar: sem
- * conexão entra na fila e sobe depois.
+ * "Adicionar foto ou vídeo" do Salvar treino (item 6 da rodada 2 do APK, 01/12): Galeria · Câmera · Vídeo em três blocos
+ * iguais numa linha (no lugar de três botões que quebravam em duas linhas), as miniaturas com o × de tirar e o contador
+ * "2/4 fotos · 0/1 vídeo". Até 4 fotos e 1 vídeo (D6); a câmera só para foto e só no celular (vídeo gravado pede o
+ * microfone), então na web são dois blocos. A mídia nunca segura o Salvar: sem conexão entra na fila e sobe depois.
  */
 export function MidiaDoTreino({ midias, online, ocupado, erro, aoAdicionarFotos, aoAdicionarVideo, aoRemover }: Props) {
   const { cores } = useTema();
   const vagas = vagasDaMidia(midias);
+  const contagem = contagemDaMidia(midias);
   const semFoto = vagas.fotos === 0 ? 'Este treino já tem 4 fotos.' : undefined;
   const semVideo = vagas.video ? undefined : 'Este treino já tem um vídeo.';
+  const motivos = [...new Set([semFoto, semVideo].filter((m): m is string => !!m))];
+  const video = contagem.video ? 1 : 0;
   return (
     <View style={estilos.bloco}>
       <Texto variante="pequeno">{TEXTO_DA_MIDIA}</Texto>
+      <View style={estilos.blocos}>
+        <BlocoDeMidia rotulo="Galeria" rotuloAcessivel="Galeria: escolher fotos" Icone={ImagePlus} ocupado={ocupado} motivo={semFoto}
+          aoTocar={() => aoAdicionarFotos('galeria')} />
+        {Platform.OS === 'web' ? null : (
+          <BlocoDeMidia rotulo="Câmera" rotuloAcessivel="Câmera: fotografar agora" Icone={Camera} ocupado={ocupado} motivo={semFoto}
+            aoTocar={() => aoAdicionarFotos('camera')} />
+        )}
+        <BlocoDeMidia rotulo="Vídeo" rotuloAcessivel={`Vídeo: escolher vídeo de até ${VIDEO_SEGUNDOS_MAXIMOS} segundos`} Icone={Film}
+          ocupado={ocupado} motivo={semVideo} aoTocar={aoAdicionarVideo} />
+      </View>
+      {motivos.map((m) => <Texto key={m} variante="pequeno">{m}</Texto>)}
       {midias.length ? (
         <View style={estilos.grade}>
           {midias.map((m, i) => {
@@ -62,33 +80,65 @@ export function MidiaDoTreino({ midias, online, ocupado, erro, aoAdicionarFotos,
                   </View>
                 )}
                 <View style={estilos.remover}>
-                  <IconeBotao Icone={X} rotulo={`Remover ${nome.toLowerCase()}`} moldura compacto aoTocar={() => aoRemover(m.id)} />
+                  <IconeBotao Icone={X} rotulo={`Tirar ${nome.toLowerCase()}`} moldura compacto aoTocar={() => aoRemover(m.id)} />
                 </View>
               </View>
             );
           })}
         </View>
       ) : null}
-      {midias.length ? <Texto variante="pequeno" numerico>{textoDaMidia(midias)}</Texto> : null}
+      <Texto variante="pequeno" numerico
+        accessibilityLabel={`${contagem.fotos} de ${FOTOS_MAXIMAS_POR_TREINO} fotos, ${video} de 1 vídeo de até ${VIDEO_SEGUNDOS_MAXIMOS} segundos`}>
+        {`${contagem.fotos}/${FOTOS_MAXIMAS_POR_TREINO} fotos · ${video}/1 vídeo de até ${VIDEO_SEGUNDOS_MAXIMOS} s`}
+      </Texto>
       {erro ? <MensagemDeErro erro={erro} /> : null}
       {!online && midias.length ? <Texto variante="pequeno" accessibilityLiveRegion="polite">{TEXTO_SOBE_DEPOIS}</Texto> : null}
-      <LinhaDeAcoes>
-        <Botao rotulo="Escolher fotos" tipo="secundario" Icone={ImagePlus} carregando={ocupado} desabilitado={!!semFoto} motivo={semFoto}
-          aoTocar={() => aoAdicionarFotos('galeria')} />
-        {Platform.OS === 'web' ? null : (
-          <Botao rotulo="Tirar foto" tipo="secundario" Icone={Camera} carregando={ocupado} desabilitado={!!semFoto} motivo={semFoto}
-            aoTocar={() => aoAdicionarFotos('camera')} />
-        )}
-        <Botao rotulo="Escolher vídeo" tipo="secundario" Icone={Film} carregando={ocupado} desabilitado={!!semVideo} motivo={semVideo}
-          aoTocar={aoAdicionarVideo} />
-      </LinhaDeAcoes>
     </View>
+  );
+}
+
+interface PropsDoBloco {
+  rotulo: string;
+  rotuloAcessivel: string;
+  Icone: LucideIcon;
+  ocupado: boolean;
+  /** Por que não dá para escolher mais (limite atingido): bloco cinza, motivo embaixo da linha e na dica. */
+  motivo?: string;
+  aoTocar: () => void;
+}
+
+/**
+ * Um dos blocos (peça local: o `Botao` põe ícone e rótulo lado a lado e não divide a linha em partes iguais). Visual do
+ * `Botao secundario` (poço `superficie2`, contorno `borda`, `bordaCampo` e `sobre` com o mouse ou o dedo em cima) e o
+ * cinza único do desabilitado.
+ */
+function BlocoDeMidia({ rotulo, rotuloAcessivel, Icone, ocupado, motivo, aoTocar }: PropsDoBloco) {
+  const { cores } = useTema();
+  const desabilitado = !!motivo;
+  const cinza = coresDoDesabilitado(cores);
+  const texto = desabilitado ? cinza.texto : cores.texto;
+  return (
+    <Pressable onPress={aoTocar} disabled={desabilitado || ocupado}
+      accessibilityRole="button" accessibilityLabel={rotuloAcessivel} accessibilityHint={motivo}
+      accessibilityState={{ disabled: desabilitado, busy: ocupado }} aria-disabled={desabilitado || undefined} aria-busy={ocupado || undefined}
+      style={(estado) => [estilos.botao, desabilitado
+        ? { backgroundColor: cinza.fundo, borderColor: cinza.borda }
+        : { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2, borderColor: sobre(estado) ? cores.bordaCampo : cores.borda }]}>
+      {ocupado && !desabilitado ? <ActivityIndicator size="small" color={cores.texto} /> : <Icone size={22} color={texto} aria-hidden />}
+      <Texto style={[estilos.rotulo, { color: texto }]}>{rotulo}</Texto>
+    </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  blocos: { flexDirection: 'row', gap: espaco(1) },
+  botao: {
+    flexBasis: 0, flexGrow: 1, minWidth: 0, minHeight: ALVO_TOQUE + espaco(3), paddingVertical: espaco(1.25), paddingHorizontal: espaco(0.5),
+    borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', gap: espaco(0.5),
+  },
+  rotulo: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), marginTop: espaco(0.5) },
   celula: { position: 'relative' },
   miniatura: { width: MINIATURA, height: MINIATURA, borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
   video: { alignItems: 'center', justifyContent: 'center', gap: espaco(0.5) },

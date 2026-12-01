@@ -56,11 +56,17 @@ public class MarcaService {
             /** Redes sociais (V101): objeto nulo ou campo nulo mantém o gravado, em branco apaga, preenchido valida ({@code @usuario} ou link) e grava o link https. */
             RedesSociaisDto redesSociais,
             /** "via Overtraining" no cartão do aluno (V199): ausente (nulo) mantém o gravado; o padrão de quem nunca mexeu é {@code true}. */
-            Boolean mostrarViaOvertraining) {
+            Boolean mostrarViaOvertraining,
+            /**
+             * Totais de volume e séries (V125): ausente mantém, {@code null} explícito volta ao padrão {@code TODAS} (a coluna é
+             * NOT NULL: limpar = padrão), {@code "TODAS"} ou {@code "SO_TRABALHO"} grava; o resto é 422 {@code MARCA_INVALIDA} no
+             * campo, sem repetir o valor. {@code JsonNode} pelo mesmo motivo de {@code diasAtualizacaoPadrao}.
+             */
+            JsonNode totaisContam) {
 
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null);
+            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -93,7 +99,9 @@ public class MarcaService {
                                      MetaDoPeso metaDoPeso, String whatsapp, String emailRemetenteNome, String emailResponderPara,
                                      RedesSociaisDto redesSociais,
             /** "via Overtraining" (V199, padrão {@code true}); o mesmo valor vai em {@code marca.mostrarViaOvertraining}. */
-            boolean mostrarViaOvertraining) {
+            boolean mostrarViaOvertraining,
+            /** Totais de volume e séries (V125): {@code TODAS} ou {@code SO_TRABALHO}; o aluno recebe o mesmo em {@code GET /eu}. */
+            Consultoria.TotaisContam totaisContam) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -144,6 +152,7 @@ public class MarcaService {
         Consultoria c = buscar(consultoriaId);
         exigirMesmaVersao(c, r.versao());
         Integer dias = diasDoPadrao(c, r.diasAtualizacaoPadrao());
+        Consultoria.TotaisContam totais = totaisDoPedido(c, r.totaisContam());
         conferirContato(c, r);
         c.alterarMarca(r.nome().trim(), r.corPrimaria().toUpperCase(java.util.Locale.ROOT),
                 r.fonteTitulo(), r.temaPadrao(), dias);
@@ -165,8 +174,32 @@ public class MarcaService {
         if (r.mostrarViaOvertraining() != null) {
             c.definirMostrarViaOvertraining(r.mostrarViaOvertraining());
         }
+        if (totais != c.getTotaisContam()) {
+            c.definirTotaisContam(totais);
+            auditoria.registrarEvento("TOTAIS_DO_TREINO_ALTERADOS", "CONSULTORIA", c.getId(),
+                    "Alterou o que entra nos totais de volume e séries do treino.");
+        }
         consultorias.saveAndFlush(c);
         return resposta(c);
+    }
+
+    /** Ausente mantém, JSON {@code null} volta a {@code TODAS}, um dos dois nomes exatos grava; o resto é 422 sem repetir o valor. */
+    private static Consultoria.TotaisContam totaisDoPedido(Consultoria c, JsonNode valor) {
+        if (valor == null) {
+            return c.getTotaisContam();
+        }
+        if (valor.isNull()) {
+            return Consultoria.TotaisContam.TODAS;
+        }
+        if (valor.isString()) {
+            for (Consultoria.TotaisContam opcao : Consultoria.TotaisContam.values()) {
+                if (opcao.name().equals(valor.asString())) {
+                    return opcao;
+                }
+            }
+        }
+        throw new ValidacaoException("Confira o que entra nos totais do treino.", "MARCA_INVALIDA",
+                java.util.List.of(new ApiError.FieldError("totaisContam", "Escolha todas as séries ou só as de trabalho.")));
     }
 
     /** Ausente mantém o gravado, JSON {@code null} tira o padrão, inteiro de 1 a 365 grava; o resto é 422 sem repetir o valor. */
@@ -345,7 +378,7 @@ public class MarcaService {
     private ConsultoriaResponse resposta(Consultoria c) {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
-                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining());
+                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

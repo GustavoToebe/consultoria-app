@@ -1,0 +1,546 @@
+{
+  "_leia": "Casos de paridade do enquadramento da foto na comparação (EnquadramentoDaFoto.java e app/src/dominio/comparacaoDeFotos.ts). Calculados à parte, em frações exatas. 'janela' em px da foto girada (x e y negativos = sobra preto). 'erro' = campo recusado com 422 AJUSTE_INVALIDO (ajustes[i].<campo>). Tolerância de comparação: 1e-6.",
+  "tolerancia": 1e-06,
+  "casos": [
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom 1 (cobrir, como hoje)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 1.2,
+        "janela": {
+          "x": 376.6666666666667,
+          "y": 0.0,
+          "largura": 446.6666666666667,
+          "altura": 1600.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom 2, centro no canto de cima à esquerda (preso)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 2,
+        "centroX": 0,
+        "centroY": 0,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 2.4,
+        "janela": {
+          "x": 0.0,
+          "y": 0.0,
+          "largura": 223.33333333333334,
+          "altura": 800.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom 2, centro no canto de baixo à direita (preso)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 2,
+        "centroX": 1,
+        "centroY": 1,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 2.4,
+        "janela": {
+          "x": 976.6666666666666,
+          "y": 800.0,
+          "largura": 223.33333333333334,
+          "altura": 800.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom 0,5: cabe na largura (preso) e sobra preto na altura (centralizado)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 0.5,
+        "centroX": 0.9,
+        "centroY": 0.1,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 0.6,
+        "janela": {
+          "x": 306.6666666666667,
+          "y": -800.0,
+          "largura": 893.3333333333334,
+          "altura": 3200.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom 0,4, perto do mínimo",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 0.4,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 0.48,
+        "janela": {
+          "x": 41.666666666666664,
+          "y": -1200.0,
+          "largura": 1116.6666666666667,
+          "altura": 4000.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 2 fotos, zoom no mínimo exato (foto inteira)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 0.37222222222222223,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.37222222222222223,
+        "escala": 0.44666666666666666,
+        "janela": {
+          "x": 0.0,
+          "y": -1349.2537313432836,
+          "largura": 1200.0,
+          "altura": 4298.507462686567
+        }
+      }
+    },
+    {
+      "nome": "Paisagem em Feed, zoom 1",
+      "foto": {
+        "largura": 1600,
+        "altura": 1200
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1350
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1600,
+          "altura": 1200
+        },
+        "escalaCobrir": 1.125,
+        "escalaInteira": 0.335,
+        "zoomMinimo": 0.29777777777777775,
+        "escala": 1.125,
+        "janela": {
+          "x": 561.7777777777778,
+          "y": 0.0,
+          "largura": 476.44444444444446,
+          "altura": 1200.0
+        }
+      }
+    },
+    {
+      "nome": "Paisagem girada 90 em Stories com 4 fotos, zoom 1,5",
+      "foto": {
+        "largura": 1600,
+        "altura": 1200
+      },
+      "quadro": {
+        "largura": 264,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1.5,
+        "centroX": 0.25,
+        "centroY": 0.5,
+        "rotacao": 90
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.22,
+        "zoomMinimo": 0.18333333333333332,
+        "escala": 1.8,
+        "janela": {
+          "x": 226.66666666666666,
+          "y": 266.6666666666667,
+          "largura": 146.66666666666666,
+          "altura": 1066.6666666666667
+        }
+      }
+    },
+    {
+      "nome": "Retrato girado 270 em Feed, zoom 1, centro na esquerda (preso)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1350
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0,
+        "centroY": 0.5,
+        "rotacao": 270
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1600,
+          "altura": 1200
+        },
+        "escalaCobrir": 1.125,
+        "escalaInteira": 0.335,
+        "zoomMinimo": 0.29777777777777775,
+        "escala": 1.125,
+        "janela": {
+          "x": 0.0,
+          "y": 0.0,
+          "largura": 476.44444444444446,
+          "altura": 1200.0
+        }
+      }
+    },
+    {
+      "nome": "Paisagem girada 180 em Feed, zoom 3, centro em cima à direita (preso)",
+      "foto": {
+        "largura": 1600,
+        "altura": 1200
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1350
+      },
+      "ajuste": {
+        "zoom": 3,
+        "centroX": 1,
+        "centroY": 0,
+        "rotacao": 180
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1600,
+          "altura": 1200
+        },
+        "escalaCobrir": 1.125,
+        "escalaInteira": 0.335,
+        "zoomMinimo": 0.29777777777777775,
+        "escala": 3.375,
+        "janela": {
+          "x": 1441.1851851851852,
+          "y": 0.0,
+          "largura": 158.8148148148148,
+          "altura": 400.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Feed, zoom 1",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1350
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 0.84375,
+        "escalaInteira": 0.44666666666666666,
+        "zoomMinimo": 0.5293827160493827,
+        "escala": 0.84375,
+        "janela": {
+          "x": 282.3703703703704,
+          "y": 0.0,
+          "largura": 635.2592592592592,
+          "altura": 1600.0
+        }
+      }
+    },
+    {
+      "nome": "Retrato em Stories com 4 fotos, zoom 1",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 264,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "esperado": {
+        "fotoGirada": {
+          "largura": 1200,
+          "altura": 1600
+        },
+        "escalaCobrir": 1.2,
+        "escalaInteira": 0.22,
+        "zoomMinimo": 0.18333333333333332,
+        "escala": 1.2,
+        "janela": {
+          "x": 490.0,
+          "y": 0.0,
+          "largura": 220.0,
+          "altura": 1600.0
+        }
+      }
+    },
+    {
+      "nome": "Zoom acima de 3",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 3.01,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "erro": "zoom"
+    },
+    {
+      "nome": "Zoom zero",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 0,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "erro": "zoom"
+    },
+    {
+      "nome": "Zoom abaixo do mínimo em Stories com 2 fotos (mínimo 0,3722)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 0.3,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "erro": "zoom"
+    },
+    {
+      "nome": "Os dois: zoom 0,4 vale em Stories (mínimo 0,3722) e não em Feed (mínimo 0,5294)",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1350
+      },
+      "ajuste": {
+        "zoom": 0.4,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "erro": "zoom"
+    },
+    {
+      "nome": "Rotação de 45 graus",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": 45
+      },
+      "erro": "rotacao"
+    },
+    {
+      "nome": "Rotação de -90 graus",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": 0.5,
+        "rotacao": -90
+      },
+      "erro": "rotacao"
+    },
+    {
+      "nome": "Centro X acima de 1",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 1.2,
+        "centroY": 0.5,
+        "rotacao": 0
+      },
+      "erro": "centroX"
+    },
+    {
+      "nome": "Centro Y abaixo de 0",
+      "foto": {
+        "largura": 1200,
+        "altura": 1600
+      },
+      "quadro": {
+        "largura": 536,
+        "altura": 1920
+      },
+      "ajuste": {
+        "zoom": 1,
+        "centroX": 0.5,
+        "centroY": -0.1,
+        "rotacao": 0
+      },
+      "erro": "centroY"
+    }
+  ]
+}

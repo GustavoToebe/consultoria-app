@@ -59,6 +59,10 @@ Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`
 
 Anonimizar **um aluno** não precisa disso: a API já enfileira a remoção das fotos dele e o job apaga cada objeto.
 
+## Comparação: ajustes por foto (01/12, plano `docs/planos/fotos-comparacao-01-12.md`)
+`POST /alunos/{id}/fotos/comparacao` aceita `ajustes` opcional, `[{fotoId, zoom, centroX, centroY, rotacao}]`, válido para todos os formatos: giro horário 0/90/180/270, zoom relativo ao cobrir (de "foto inteira" a 3), centro de 0 a 1 preso dentro da foto, preto onde sobra (`EnquadramentoDaFoto`, paridade em `api/src/test/resources/paridade-enquadramento/`).
+Fora da regra, foto fora do pedido ou repetida: 422 `AJUSTE_INVALIDO` com `ajustes[i].<campo>`; foto sem ajuste sai igual a antes. A montagem é no servidor; nada vai a terceiros e os valores não vão a log nem à auditoria.
+
 ## Variáveis
 `TREINOS_FOTOS_HABILITADO` (padrão `false`), `TREINOS_FOTOS_ENDPOINT`, `TREINOS_FOTOS_BUCKET`, `TREINOS_FOTOS_CHAVE`,
 `TREINOS_FOTOS_SEGREDO` e, opcional, `TREINOS_FOTOS_REGIAO` (`auto` no R2). Segredos só em variável de ambiente, sem valor padrão.

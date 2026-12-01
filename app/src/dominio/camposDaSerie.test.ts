@@ -42,10 +42,15 @@ describe('descanso: "Digite ou escolha"', () => {
     expect(textoCurtoDoDescanso(120)).toBe('2 min');
     expect(textoCurtoDoDescanso(150)).toBe('2 min 30 s');
   });
-  test('as prontas e o gravado fora delas, em ordem', () => {
-    expect(opcoesDoDescanso(90).map((o) => o.rotulo)).toEqual(['45 s', '60 s', '90 s', '2 min', '3 min']);
-    expect(opcoesDoDescanso(75).map((o) => o.valor)).toEqual([45, 60, 75, 90, 120, 180]);
-    expect(opcoesDoDescanso(null)).toHaveLength(5);
+  test('"Nenhum" (nulo) primeiro, as prontas e o gravado fora delas, em ordem', () => {
+    expect(opcoesDoDescanso(90).map((o) => o.rotulo)).toEqual(['Nenhum', '45 s', '60 s', '90 s', '2 min', '3 min']);
+    expect(opcoesDoDescanso(75).map((o) => o.valor)).toEqual([null, 45, 60, 75, 90, 120, 180]);
+    expect(opcoesDoDescanso(null)).toHaveLength(6);
+  });
+  test('limpar volta a nulo, não a 0; 0 digitado continua valendo (R1128-C18)', () => {
+    expect(opcoesDoDescanso(90)[0]).toEqual({ valor: null, rotulo: 'Nenhum' });
+    expect(lerDescanso('0')).toBe(0);
+    expect(opcoesDoDescanso(0).map((o) => o.valor)).toEqual([null, 0, 45, 60, 90, 120, 180]);
   });
 });
 

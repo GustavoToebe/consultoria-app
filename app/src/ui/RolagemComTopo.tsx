@@ -1,6 +1,8 @@
 import { ArrowUp } from 'lucide-react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type HostInstance, type StyleProp, type ViewStyle,
+} from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { useTema } from '../tema/TemaProvider';
@@ -116,15 +118,31 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
   }, [reduzido]);
   const contexto = useMemo(() => ({ registrar, rolarAte }), [registrar, rolarAte]);
   // Com o teclado aberto a janela encolhe (KeyboardAvoidingView da `Tela` e da `Folha`): traz o campo focado de volta à vista.
-  // Fora desta rolagem (campo de uma folha por cima da tela) o `measureLayout` falha e nada acontece.
+  // Antes media contra `getInnerViewNode()` (um número): no Fabric o `measureLayout` saía calado e nada rolava (01/12, o rodapé
+  // da folha cobria o campo). Fora desta rolagem (campo de uma folha por cima da tela) a medida falha ou cai fora do
+  // conteúdo, e nada acontece.
   const mostrarCampoFocado = useCallback(() => {
     const campo = TextInput.State.currentlyFocusedInput();
-    const interior = rolagem.current?.getInnerViewNode?.();
-    if (!campo || interior == null) return;
-    campo.measureLayout(interior, (_x, topo, _largura, altura) => {
+    const conteudo = conteudoDaRolagem(rolagem.current);
+    if (!campo || !conteudo) return;
+    campo.measureLayout(conteudo, (_x, topo, _largura, altura) => {
+      if (topo < 0 || topo > medidas.current.total) return;
       const destino = deslocamentoParaMostrar({ topo, altura }, deslocamento.current, medidas.current.janela, espaco(2));
       if (destino !== null) rolagem.current?.scrollTo({ y: destino, animated: !reduzido });
     }, () => undefined);
+  }, [reduzido]);
+  // Web: a janela da rolagem encolhe (teclado do celular pela `visualViewport` na `Folha`, janela menor, rodapé que cresce) e
+  // o navegador só rola o campo à vista ao focar. Mede pelo DOM, no `onLayout` (que na web vem do ResizeObserver).
+  const mostrarCampoFocadoNaWeb = useCallback(() => {
+    const no: unknown = rolagem.current?.getScrollableNode();
+    const campo = document.activeElement;
+    if (!(no instanceof HTMLElement) || !(campo instanceof HTMLElement) || !no.contains(campo) || !campo.matches('input, textarea')) return;
+    const caixa = campo.getBoundingClientRect();
+    const topo = caixa.top - no.getBoundingClientRect().top + no.scrollTop;
+    const destino = deslocamentoParaMostrar({ topo, altura: caixa.height }, no.scrollTop, no.clientHeight, espaco(2));
+    // Pelo `scrollTo` da ScrollView: o react-native-web troca o `scrollTo` do próprio nó pelo dele (`{ x, y, animated }`), e
+    // o `{ top }` do DOM viraria rolar ao topo.
+    if (destino !== null) rolagem.current?.scrollTo({ y: destino, animated: !reduzido });
   }, [reduzido]);
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -147,7 +165,8 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
         onLayout={(e) => {
           medidas.current.janela = e.nativeEvent.layout.height;
           conferirFolga();
-          if (Platform.OS !== 'web' && Keyboard.isVisible()) mostrarCampoFocado();
+          if (Platform.OS === 'web') mostrarCampoFocadoNaWeb();
+          else if (Keyboard.isVisible()) mostrarCampoFocado();
         }}
         onContentSizeChange={(_largura, altura) => {
           medidas.current.total = altura;
@@ -187,6 +206,14 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
     </View>
     </RolagemContexto.Provider>
   );
+}
+
+/**
+ * O conteúdo da rolagem como elemento, para o `measureLayout` (no Fabric ele só aceita o elemento; o número do
+ * `getInnerViewNode` faz a medida sair calada). O `getInnerViewRef` existe no React Native 0.86, mas não nos tipos.
+ */
+function conteudoDaRolagem(rolagem: ScrollView | null): HostInstance | null {
+  return rolagem && 'getInnerViewRef' in rolagem && typeof rolagem.getInnerViewRef === 'function' ? rolagem.getInnerViewRef() : null;
 }
 
 const estilos = StyleSheet.create({

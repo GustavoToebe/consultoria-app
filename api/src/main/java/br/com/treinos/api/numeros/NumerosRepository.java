@@ -35,10 +35,12 @@ public interface NumerosRepository extends Repository<Aluno, UUID> {
      * As datas de cada atualização da consultoria, com a pasta e o aluno (só para o cálculo interno da pasta vigente) e o
      * {@code fim} da pasta, que é o prazo original. Filtro grosso por data (o prazo é {@code max(data, atrasoAte)}, ou seja,
      * está na janela se uma das duas datas está em {@code [inicio, ...]}); o recorte exato do mês é feito em Java com
-     * {@code RegrasAtualizacao.prazo}.
+     * {@code RegrasAtualizacao.prazo}. As datas de situação do aluno servem para conferir, como na pasta sem linha, se ele
+     * existia e estava ativo no prazo.
      */
     @Query("select new br.com.treinos.api.numeros.LinhaPrazo(u.pastaId, u.alunoId, p.fim, u.dataAtualizacao, u.atrasoAte, "
-            + "u.enviadaEm) from Atualizacao u join PastaPlano p on p.id = u.pastaId "
+            + "u.enviadaEm, a.criadoEm, a.inativadoEm, a.anonimizadoEm) from Atualizacao u "
+            + "join PastaPlano p on p.id = u.pastaId join Aluno a on a.id = u.alunoId "
             + "where u.dataAtualizacao <= :fim and (u.dataAtualizacao >= :inicio or u.atrasoAte >= :inicio)")
     List<LinhaPrazo> prazosNaJanela(LocalDate inicio, LocalDate fim);
 

@@ -168,14 +168,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       // Hoje: o compromisso (horário, local, responsável) e a atualização, cada um com o seu texto.
       if (naLista) await expect(page.getByText('Hoje, 19/10')).toBeVisible();
-      if (naLista) await expect(page.getByText('09:00–10:00 · Ana Fictícia', { exact: true })).toBeVisible();
+      if (naLista) await expect(page.getByText('09:00 – 10:00 · Ana Fictícia', { exact: true })).toBeVisible();
       if (naLista) await expect(page.getByText('Compromisso · Sala 2 · com Treinadora Teste', { exact: true }).first()).toBeVisible();
       await expect(page.getByRole('link', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       if (naLista) await expect(page.getByText('1 compromisso · 1 atualização')).toBeVisible();
       // Vários alunos: dois nomes e "+2"; o selo resume a situação; a série aparece nos metadados; o cancelado se diz.
       if (naLista) await expect(page.getByText('Ana Fictícia, Bruno Exemplo +2')).toBeVisible();
       if (naLista) await expect(page.getByText('4 agendados', { exact: true })).toBeVisible();
-      if (naLista) await expect(page.getByText('15:00–16:00 · Ana Fictícia, Bruno Exemplo +2', { exact: true })).toBeVisible();
+      if (naLista) await expect(page.getByText('15:00 – 16:00 · Ana Fictícia, Bruno Exemplo +2', { exact: true })).toBeVisible();
       if (naLista) await expect(page.getByText('Compromisso · Sala 2 · com Treinadora Teste · Ocorrência 3 de 10')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 2, das 15h às 16h', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Bruno Exemplo, das 11h às 12h, cancelado', exact: true })).toBeVisible();
@@ -217,7 +217,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.getByRole('dialog', { name: 'Fim (Brasília)', exact: true }).getByRole('radio', { name: '10:30, 1 h', exact: true }).click();
       await expect(folha.getByRole('textbox', { name: 'Duração em minutos' })).toHaveCount(0);
       // Avisos que não bloqueiam: o responsável com outro compromisso na lista e o aluno ocupado (a API diz quem).
-      await expect(folha.getByText(/já tem um compromisso das 09:00 às 10:00/)).toBeVisible();
+      await expect(folha.getByText(/já tem um compromisso nesse período \(09:00 – 10:00\)/)).toBeVisible();
       await expect(folha.getByText('Atenção: Bruno Exemplo já tem outro compromisso nesse horário. Dá para salvar mesmo assim.')).toBeVisible();
       const ocupados = pedidos.filter((p) => p.caminho === '/agenda/compromissos/alunos-ocupados').at(-1);
       expect(ocupados?.busca.getAll('alunoIds')).toEqual([BRUNO.id, CARLA.id]);
@@ -348,7 +348,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       // A série cai em mais de um dia da semana: o título se repete; a ocorrência diz qual.
-      if (naLista) await expect(page.getByText('07:00–08:00 · Ana Fictícia', { exact: true }).first()).toBeVisible();
+      if (naLista) await expect(page.getByText('07:00 – 08:00 · Ana Fictícia', { exact: true }).first()).toBeVisible();
       if (naLista) await expect(page.getByText('Compromisso · Sala 2 · com Treinadora Teste · Ocorrência 1 de 6')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 7h às 8h', exact: true })).toBeVisible();
 
@@ -603,7 +603,7 @@ test('aluno vê os próximos compromissos no Início, só leitura', async ({ pag
   });
   await page.goto('/aluno');
   await expect(page.getByText('Seus compromissos')).toBeVisible();
-  await expect(page.getByText('Amanhã, 20/10 · 09:00–10:00')).toBeVisible();
+  await expect(page.getByText('Amanhã, 20/10 · 09:00 – 10:00')).toBeVisible();
   await expect(page.getByText('Sala 2 · com Treinadora Teste')).toBeVisible();
   await expect(page.getByText('Cancelado', { exact: true })).toBeVisible();
   // Só leitura: nada de marcar, remarcar ou cancelar.

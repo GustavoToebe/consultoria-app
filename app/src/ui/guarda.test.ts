@@ -64,3 +64,28 @@ describe('guarda de saída', () => {
     expect(() => SEM_GUARDA.liberar()()).not.toThrow();
   });
 });
+
+describe('"Salvar e sair" da guarda (R1128-C03, 01/12)', () => {
+  it('só oferece salvar quando toda tela pendente sabe salvar, e salva todas', async () => {
+    const g = criarGuarda(jest.fn());
+    expect(g.salvarPendentes()).toBeNull();
+    const salvarA = jest.fn(() => Promise.resolve(true));
+    const soltarA = g.registrar('a', salvarA);
+    expect(await g.salvarPendentes()!()).toBe(true);
+    expect(salvarA).toHaveBeenCalledTimes(1);
+    const soltarB = g.registrar('b');
+    expect(g.salvarPendentes()).toBeNull();
+    soltarB();
+    soltarA();
+    expect(g.salvarPendentes()).toBeNull();
+  });
+
+  it('para no primeiro que falha', async () => {
+    const g = criarGuarda(jest.fn());
+    const depois = jest.fn(() => Promise.resolve(true));
+    g.registrar('a', () => Promise.resolve(false));
+    g.registrar('b', depois);
+    expect(await g.salvarPendentes()!()).toBe(false);
+    expect(depois).not.toHaveBeenCalled();
+  });
+});

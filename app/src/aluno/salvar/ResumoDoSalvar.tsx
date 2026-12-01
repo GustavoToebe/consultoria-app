@@ -2,14 +2,11 @@ import type { Ref } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { NOME_MAXIMO, type ResultadoDoTreino } from '../../dominio/conclusaoDoTreino';
-import { ROTULO_DO_RESULTADO } from '../../dominio/conclusaoNaTela';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
-import { Escolha } from '../../ui/Escolha';
 import { Texto } from '../../ui/Texto';
-
-const OPCOES_DO_RESULTADO = (['COMPLETA', 'PARCIAL'] as const).map((valor) => ({ valor, rotulo: ROTULO_DO_RESULTADO[valor] }));
+import { EscolhaDoResultado } from './EscolhaDoResultado';
 
 export interface NumeroDoResumo {
   rotulo: string;
@@ -52,7 +49,7 @@ export function ResumoDoSalvar({ nome, nomeDaSessao, numeros, resultado, textoDa
         ))}
       </View>
       <View style={estilos.campo}>
-        <Escolha rotulo="Resultado" opcoes={OPCOES_DO_RESULTADO} valor={resultado} aoMudar={aoMudarResultado} segmentosIguais erro={erros.resultado} />
+        <EscolhaDoResultado valor={resultado} aoMudar={aoMudarResultado} erro={erros.resultado} />
         <Texto variante="pequeno" numerico>{textoDasMarcadas}</Texto>
       </View>
     </View>

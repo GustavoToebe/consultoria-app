@@ -1,5 +1,6 @@
 import type { Compromisso } from '../api/agendaTipos';
 import { resumoDosParticipantes } from './agendaPresencial';
+import { textoDoIntervalo } from './horarioDaAgenda';
 
 /**
  * Legibilidade dos itens da agenda (reunião de 30/10 com o Saraiva: "a cor ocupa pouco do evento"). A cor da agenda
@@ -13,36 +14,6 @@ export const LARGURA_DA_FAIXA = 8;
 /** Texto ≥ 4,5:1 (WCAG 1.4.3); faixa e ícones ≥ 3:1 (WCAG 1.4.11). */
 export const CONTRASTE_DO_TEXTO = 4.5;
 export const CONTRASTE_DO_GRAFICO = 3;
-
-/** "09:00" vira "9h"; "09:30", "9h30". Texto que não é hora fica como veio. */
-function horaPorExtenso(hhmm: string): string {
-  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm);
-  if (!m) return hhmm;
-  return `${Number(m[1])}h${m[2] === '00' ? '' : m[2]}`;
-}
-
-/** "a" concorda com a hora: a 0h e a 1h são singular ("à 1h", "da 1h"), as outras plural ("às 9h", "das 9h"). */
-const singular = (hhmm: string) => /^0?[01]:/.test(hhmm);
-
-/** Minutos desde a meia-noite de "HH:MM"; `null` quando o texto não é hora. */
-function minutosDoDia(hhmm: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-
-/**
- * O horário no nome acessível do compromisso: "das 9h às 10h" quando há fim, e só o início ("09:00") quando não há,
- * como era antes de existir o fim. Fim no dia seguinte ("das 23h à 0h do dia seguinte"): a duração vai de 5 a 480
- * minutos, então fim igual ou antes do início (na hora de Brasília) só acontece quando o compromisso passa da
- * meia-noite (decisão D18 do Gustavo, 03/11).
- */
-export function horarioNoRotuloDoCompromisso(hora: string, horaFim?: string | null): string {
-  if (!horaFim) return hora;
-  const inicio = minutosDoDia(hora);
-  const fim = minutosDoDia(horaFim);
-  const diaSeguinte = inicio !== null && fim !== null && fim <= inicio ? ' do dia seguinte' : '';
-  return `${singular(hora) ? 'da' : 'das'} ${horaPorExtenso(hora)} ${singular(horaFim) ? 'à' : 'às'} ${horaPorExtenso(horaFim)}${diaSeguinte}`;
-}
 
 /**
  * O status do compromisso no fim do nome acessível (", cancelado", ", realizado", ", 2 de 3 realizados · 1 faltou"). Vazio
@@ -91,11 +62,11 @@ export function arranjoDoBloco(altura: number, largura: number, temStatus: boole
 }
 
 /**
- * Largura mínima do bloco (com a faixa de 8 px, bordas e respiro) para o intervalo "09:00–10:00" caber inteiro na linha do
- * horário; cresce com o tamanho do texto. Medida no Chromium (23/11): o intervalo ocupa 75 px na fonte numérica de 13 px,
- * mais 17 de faixa, bordas e respiro, e 4 de folga.
+ * Largura mínima do bloco (com a faixa de 8 px, bordas e respiro) para o intervalo "09:00 – 10:00" caber inteiro na linha do
+ * horário; cresce com o tamanho do texto. Medida no Chromium (01/12): o intervalo ocupa 84 px na fonte normal de 13 px
+ * com algarismos tabulares, mais 17 de faixa, bordas e respiro, e 4 de folga.
  */
-export const LARGURA_PARA_INTERVALO = 96;
+export const LARGURA_PARA_INTERVALO = 105;
 /** O ícone do status (14 px) e o vão (4 px) dividem a linha do horário. */
 const LARGURA_DO_ICONE = 18;
 
@@ -104,9 +75,9 @@ const LARGURA_DO_ICONE = 18;
  * Semana), só o início ("09:00"), para não cortar no meio. O intervalo inteiro fica no nome acessível e no bloco aberto.
  * Largura 0 (antes de medir) = só o início.
  */
-export function horarioNoBloco(horario: string, largura: number, comIcone: boolean, linha = 16): string {
+export function horarioNoBloco(hora: string, horaFim: string | null, largura: number, comIcone: boolean, linha = 16): string {
   const minima = ((LARGURA_PARA_INTERVALO + (comIcone ? LARGURA_DO_ICONE : 0)) * linha) / 16;
-  return largura >= minima ? horario : horario.split('–')[0];
+  return largura >= minima ? textoDoIntervalo(hora, horaFim) : hora;
 }
 
 /**

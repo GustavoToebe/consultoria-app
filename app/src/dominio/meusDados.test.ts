@@ -4,7 +4,7 @@ import type { MeusDadosResponse } from '../api/tipos';
 import { CPF_EM_USO, ENDERECO_VAZIO, MENSAGEM_CPF_EM_USO } from './cadastroDoAluno';
 import {
   corpoDoPut, cpfEditavel, ehConflitoDeEdicao, errosDoForm, emailParaLeitura, errosDoServidor, formDeMeusDados, houveMudanca, MENSAGEM_ANONIMIZADO,
-  MENSAGEM_CAMPOS_INVALIDOS, MENSAGEM_CONFLITO, MENSAGEM_CPF_SO_PELO_TREINADOR, mensagemDeErroMeusDados, temErros, TEXTO_SO_LEITURA,
+  MENSAGEM_CAMPOS_INVALIDOS, MENSAGEM_CONFLITO, MENSAGEM_CPF_SO_PELO_TREINADOR, mensagemDeErroMeusDados, subtituloDasRedes, temErros, TEXTO_SO_LEITURA,
 } from './meusDados';
 
 // Só dados de teste: 529.982.247-25 é um CPF válido de exemplo (dígitos verificadores corretos), sem dono.
@@ -43,11 +43,11 @@ describe('emailParaLeitura', () => {
 describe('formDeMeusDados', () => {
   it('traz os dados com máscara', () => {
     expect(formDeMeusDados({ ...RESP, telefone: '45999998888', cpf: '52998224725' })).toEqual({
-      telefone: '(45) 99999-8888', cpf: CPF_DE_TESTE, endereco: ENDERECO, sexo: 'FEMININO', redes: { instagram: '@aluno.exemplo' },
+      telefone: '(45) 99999-8888', cpf: CPF_DE_TESTE, endereco: ENDERECO, sexo: 'FEMININO', redes: { instagram: '@aluno.exemplo' }, mostrarRedes: false,
     });
   });
   it('ausente e nulo viram vazio; sexo inválido vira "Não informado"', () => {
-    expect(formDeMeusDados(SEM_NADA)).toEqual({ telefone: '', cpf: '', endereco: ENDERECO_VAZIO, sexo: '', redes: {} });
+    expect(formDeMeusDados(SEM_NADA)).toEqual({ telefone: '', cpf: '', endereco: ENDERECO_VAZIO, sexo: '', redes: {}, mostrarRedes: false });
     expect(formDeMeusDados({ ...RESP, sexo: 'XYZ', endereco: null }).sexo).toBe('');
   });
   it('só as redes com valor entram: usuário com @, as outras como o link', () => {
@@ -74,7 +74,7 @@ describe('corpoDoPut', () => {
     });
   });
   it('telefone em branco apaga, endereço vazio apaga, sexo vazio = não informado, redes em branco apagam', () => {
-    const form = { telefone: '  ', cpf: '', endereco: ENDERECO_VAZIO, sexo: '', redes: { instagram: ' ' } };
+    const form = { telefone: '  ', cpf: '', endereco: ENDERECO_VAZIO, sexo: '', redes: { instagram: ' ' }, mostrarRedes: false };
     expect(corpoDoPut(form, RESP)).toEqual({ telefone: null, cpf: null, endereco: null, sexo: null, ...SEIS_VAZIAS, versao: 3 });
   });
   it('leva sempre as seis redes: removida ou nunca adicionada vai em branco', () => {
@@ -105,6 +105,18 @@ describe('corpoDoPut', () => {
   });
   it('sexo desconhecido não vai', () => {
     expect(corpoDoPut({ ...formDeMeusDados(RESP), sexo: 'XYZ' }, RESP).sexo).toBeNull();
+  });
+  it('redes na Comunidade (V129): só vão quando mudam (o PUT mantém o ausente)', () => {
+    expect('mostrarRedesNaComunidade' in corpoDoPut(formDeMeusDados(RESP), RESP)).toBe(false);
+    expect(corpoDoPut({ ...formDeMeusDados(RESP), mostrarRedes: true }, RESP).mostrarRedesNaComunidade).toBe(true);
+    const ligado = { ...RESP, mostrarRedesNaComunidade: true };
+    expect(formDeMeusDados(ligado).mostrarRedes).toBe(true);
+    expect('mostrarRedesNaComunidade' in corpoDoPut(formDeMeusDados(ligado), ligado)).toBe(false);
+    expect(corpoDoPut({ ...formDeMeusDados(ligado), mostrarRedes: false }, ligado).mostrarRedesNaComunidade).toBe(false);
+  });
+  it('o subtítulo das redes segue o interruptor', () => {
+    expect(subtituloDasRedes(false)).toBe('Só a sua consultoria vê.');
+    expect(subtituloDasRedes(true)).toBe('A sua consultoria e os colegas da Comunidade veem.');
   });
 });
 
@@ -151,6 +163,10 @@ describe('houveMudanca', () => {
   it('sem mexer, não há mudança', () => {
     expect(houveMudanca(formDeMeusDados(RESP), RESP)).toBe(false);
     expect(houveMudanca(formDeMeusDados(SEM_NADA), SEM_NADA)).toBe(false);
+  });
+  it('ligar ou desligar as redes na Comunidade é mudança', () => {
+    expect(houveMudanca({ ...formDeMeusDados(RESP), mostrarRedes: true }, RESP)).toBe(true);
+    expect(houveMudanca(formDeMeusDados({ ...RESP, mostrarRedesNaComunidade: true }), { ...RESP, mostrarRedesNaComunidade: true })).toBe(false);
   });
   it('máscara e espaços não contam', () => {
     const form = { ...formDeMeusDados(RESP), telefone: '45999998888', endereco: { ...ENDERECO, cep: '01310100', logradouro: ' Rua Exemplo ' } };

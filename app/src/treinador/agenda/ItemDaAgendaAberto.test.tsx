@@ -83,7 +83,7 @@ describe('ItemDaAgendaAberto (balão)', () => {
     expect(rotulos(r)).toEqual(expect.arrayContaining(['Editar', 'Abrir detalhes', 'Cancelar compromisso']));
     expect(presenca(r)).toHaveLength(1);
     const t = textos(r);
-    expect(t).toEqual(expect.arrayContaining(['Hoje, 19/10 · 09:00–10:00', 'Compromissos com alunos', 'Treinadora Fictícia', '30 min antes']));
+    expect(t).toEqual(expect.arrayContaining(['Hoje, 19/10 · 09:00 – 10:00', 'Compromissos com alunos', 'Treinadora Fictícia', '30 min antes']));
     expect(t.some((x) => x === '—' || x.startsWith('Local'))).toBe(false);
   });
 
@@ -111,7 +111,7 @@ describe('ItemDaAgendaAberto (balão)', () => {
       aoFechar={jest.fn()} aoEditar={jest.fn()} aoAlterado={jest.fn()} />);
     expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Resumo do evento');
     expect(rotulos(r)).toEqual(expect.arrayContaining(['Editar', 'Abrir detalhes', 'Excluir evento']));
-    expect(textos(r)).toEqual(expect.arrayContaining(['Pessoal', 'Hoje, 19/10 · 14:00–15:00']));
+    expect(textos(r)).toEqual(expect.arrayContaining(['Pessoal', 'Hoje, 19/10 · 14:00 – 15:00']));
   });
 
   it('aniversário só informa: sem editar, sem detalhes, sem excluir', () => {

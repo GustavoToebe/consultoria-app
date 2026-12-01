@@ -219,7 +219,7 @@ describe('treino todo', () => {
   });
 
   it('plano sem dia de descanso é aviso; descanso ou descanso ativo resolvem', () => {
-    const aviso = { caminho: 'sessoes', mensagem: 'O plano não tem dia de descanso.' };
+    const aviso = { caminho: 'sessoes', mensagem: 'Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.' };
     expect(validarTreino({ sessoes: [dia('a')] })).toEqual({ erros: [], avisos: [aviso] });
     expect(validarTreino({ sessoes: [dia('a'), descanso('d')] }).avisos).toEqual([]);
     expect(validarTreino({ sessoes: [dia('a'), sessao('d', [], [], { tipo: 'DESCANSO_ATIVO' })] }).avisos).toEqual([]);

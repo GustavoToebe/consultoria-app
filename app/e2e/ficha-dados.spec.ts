@@ -92,7 +92,8 @@ const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(h
 
 // ficha: colunas independentes (24/11). Medido no contorno do cartão (o título do Plano tem a descrição embaixo).
 // O Histórico de lesões fica abaixo das duas colunas, na largura delas somada (ficha: histórico embaixo, 24/11).
-const ESQUERDA = ['Identificação', 'Contato e endereço', 'Plano contratado'];
+// "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
+const ESQUERDA = ['Identificação', 'Contato e endereço', 'Redes sociais', 'Plano contratado'];
 const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app', 'Anamnese'];
 const caixaDoCartao = async (page: Page, titulo: string) =>
   (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first().boundingBox())!;

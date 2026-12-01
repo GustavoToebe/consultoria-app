@@ -58,6 +58,17 @@ async function gerarPng(d: Dimensoes): Promise<Blob> {
   );
 }
 
+/** O mesmo PNG do "Baixar", como `data:` (sem `fetch`: o `FileReader` lê o Blob na página). */
+export async function pngDoCartao(_svg: Svg | null, d: Dimensoes): Promise<string> {
+  const blob = await gerarPng(d);
+  return new Promise((resolver, rejeitar) => {
+    const leitor = new FileReader();
+    leitor.onload = () => (typeof leitor.result === 'string' ? resolver(leitor.result) : rejeitar(new ErroDoCartao('Não foi possível ler o cartão.')));
+    leitor.onerror = () => rejeitar(new ErroDoCartao('Não foi possível ler o cartão.'));
+    leitor.readAsDataURL(blob);
+  });
+}
+
 export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoDeSaida, d: Dimensoes): Promise<string | null> {
   const blob = await gerarPng(d);
   if (modo !== 'baixar') {

@@ -16,8 +16,10 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -72,6 +74,7 @@ public class MeusDadosDoAlunoService {
         String facebook = AlunoService.Dados.link(erros, "facebook", RedesSociais.Rede.FACEBOOK, r.facebook());
         String linkedin = AlunoService.Dados.link(erros, "linkedin", RedesSociais.Rede.LINKEDIN, r.linkedin());
         String telegram = AlunoService.Dados.link(erros, "telegram", RedesSociais.Rede.TELEGRAM, r.telegram());
+        boolean redesNaComunidade = redesNaComunidade(erros, r.mostrarRedesNaComunidade(), aluno.isRedesNaComunidade());
         Sexo sexo = Sexo.ler(r.sexo());
         if (sexo == null && r.sexo() != null && !r.sexo().isBlank()) {
             erros.add(new ApiError.FieldError("sexo", AlunoService.SEXO_INVALIDO));
@@ -101,6 +104,7 @@ public class MeusDadosDoAlunoService {
         boolean mudaRedes = !Objects.equals(aluno.getInstagram(), instagram) || !Objects.equals(aluno.getTiktok(), tiktok)
                 || !Objects.equals(aluno.getYoutube(), youtube) || !Objects.equals(aluno.getFacebook(), facebook)
                 || !Objects.equals(aluno.getLinkedin(), linkedin) || !Objects.equals(aluno.getTelegram(), telegram);
+        boolean mudaOpcao = redesNaComunidade != aluno.isRedesNaComunidade();
 
         if (mudaTelefone) {
             alunoService.trocarTelefone(aluno, r.telefone() == null ? "" : r.telefone(), telefone);
@@ -117,12 +121,32 @@ public class MeusDadosDoAlunoService {
         if (mudaRedes) {
             aluno.alterarRedes(instagram, tiktok, youtube, facebook, linkedin, telegram);
         }
+        if (mudaOpcao) {
+            aluno.definirRedesNaComunidade(redesNaComunidade); // preferência: fora do lock otimista, não sobe a versão
+        }
         if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes) {
             aluno.tocar(); // a versão sobe mesmo quando só o telefone (que mora no usuário) mudou
             aluno = alunoService.gravar(aluno); // traduz a corrida do índice do CPF em 409 ALUNO_CPF_EM_USO
+        }
+        if (mudaTelefone || mudaCpf || mudaEndereco || mudaSexo || mudaRedes || mudaOpcao) {
             auditoria.registrarEvento("ALUNO_DADOS_ALTERADOS_PELO_ALUNO", "ALUNO", aluno.getId(), RESUMO);
         }
         return resposta(aluno);
+    }
+
+    /** Ausente = a escolha gravada fica; {@code null} explícito = desligada; só booleano vale (texto "true" ou 1 = erro no campo). */
+    private static boolean redesNaComunidade(List<ApiError.FieldError> erros, JsonNode valor, boolean atual) {
+        if (valor == null) {
+            return atual;
+        }
+        if (valor.isNull()) {
+            return false;
+        }
+        if (!valor.isBoolean()) {
+            erros.add(new ApiError.FieldError("mostrarRedesNaComunidade", "Informe se as redes aparecem no perfil da Comunidade (sim ou não)."));
+            return atual;
+        }
+        return valor.asBoolean();
     }
 
     private MeusDadosResponse resposta(Aluno aluno) {

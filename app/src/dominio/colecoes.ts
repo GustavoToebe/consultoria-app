@@ -31,9 +31,13 @@ export function agruparPorColecao(modelos: readonly Receita[], colecoes: readonl
   return sem.length ? [...grupos, { pastaId: null, rotulo: SEM_COLECAO, itens: sem }] : grupos;
 }
 
-/** "1 modelo" / "13 modelos". */
-export function resumoDeModelos(quantidade: number): string {
-  return quantidade === 1 ? '1 modelo' : `${quantidade} modelos`;
+/**
+ * "1 modelo" / "13 modelos". Com a lista paginada, a coleção que atravessa a página conta o total dela e diz quantos estão
+ * nesta página: "14 modelos · 2 nesta página" (`naPagina` igual ao total, ou ausente, não acrescenta nada).
+ */
+export function resumoDeModelos(quantidade: number, naPagina = quantidade): string {
+  const total = quantidade === 1 ? '1 modelo' : `${quantidade} modelos`;
+  return naPagina < quantidade ? `${total} · ${naPagina} nesta página` : total;
 }
 
 /** Quantos modelos cada coleção tem, de TODOS os tipos (a exclusão da API solta todos eles, sem olhar o tipo). */

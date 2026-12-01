@@ -223,14 +223,14 @@ test.describe('1280 px: horário do bloco', () => {
     await expect(bloco).toBeVisible();
     // Três lado a lado na coluna de 1280 px: o bloco tem ~28 px e o próprio início sai com reticências; o texto é só o início.
     await expect(bloco.getByText('09:00', { exact: true })).toHaveCount(1);
-    await expect(bloco.getByText('09:00–10:00', { exact: true })).toHaveCount(0);
+    await expect(bloco.getByText('09:00 – 10:00', { exact: true })).toHaveCount(0);
     // O mouse abre o bloco por cima da grade (cresce na altura) com o intervalo inteiro, que pode quebrar em duas linhas.
     await bloco.hover();
-    await expect(bloco.getByText('09:00–10:00', { exact: true })).toHaveCount(1);
+    await expect(bloco.getByText('09:00 – 10:00', { exact: true })).toHaveCount(1);
 
     await page.getByRole('radiogroup', { name: 'Visão do calendário' }).getByRole('radio', { name: 'Dia', exact: true }).click();
     await expect(page.getByRole('heading', { name: '19 de outubro de 2026', level: 2 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia, das 9h às 10h/ }).getByText('09:00–10:00', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Abrir compromisso de Ana Fictícia, das 9h às 10h/ }).getByText('09:00 – 10:00', { exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
     expect(naoTratadas).toEqual([]);
   });

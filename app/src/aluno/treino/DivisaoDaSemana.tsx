@@ -1,7 +1,8 @@
-import { ChevronRight } from 'lucide-react-native';
+import { Check, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Sessao } from '../../api/tipos';
+import { textoDoFeito, type FeitoNaSemana } from '../../dominio/feitoNaSemana';
 import { detalheDaDivisao } from '../../dominio/inicioDoAluno';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
@@ -9,6 +10,7 @@ import { coresDaSelecao } from '../../ui/selecao';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { coresDoFeito } from '../coresDoFeito';
 import type { LinhaDaSemana } from './arranjoDoTreino';
 
 /**
@@ -17,20 +19,24 @@ import type { LinhaDaSemana } from './arranjoDoTreino';
  * aparece ao lado), não navega. `hoje`: o mesmo, no poço (`superficie2`) com a barrinha da marca à esquerda e o selo "Hoje".
  * A escolhida tem a seleção neutra (`coresDaSelecao`: `sobre` + contorno `bordaCampo`, seta forte): a marca nunca diz
  * "escolhido". `descanso` (sem exercício): 48 a 56 px, tudo suave numa linha, sem seta e sem toque. O nome acessível é o da
- * `LinhaDaDivisao` do celular ("Divisão A, nome, detalhe[, hoje]").
+ * `LinhaDaDivisao` do celular ("Divisão A, nome, detalhe[, hoje][, Concluído · ter. 20/10]"). Feita na semana (01/12), como no
+ * celular: verde com "Fiz tudo", borda âmbar com "Fiz em parte", e o selo com o texto; a escolhida mantém a seleção neutra.
  */
-export function DivisaoDaSemana({ tipo, sessao, letra, selecionada = false, aoEscolher }: {
+export function DivisaoDaSemana({ tipo, sessao, letra, selecionada = false, feito = null, aoEscolher }: {
   tipo: LinhaDaSemana;
   sessao: Sessao;
   letra: string;
   selecionada?: boolean;
+  /** Concluída nesta semana (`feitoNaSemana`). */
+  feito?: FeitoNaSemana | null;
   /** Sem ele (sem exercício) a linha só informa. */
   aoEscolher?: () => void;
 }) {
   const { cores, marcaPeca, bordas } = useTema();
   const detalhe = detalheDaDivisao(sessao);
   const hoje = tipo === 'hoje';
-  const nome = `Divisão ${letra}, ${sessao.nome}, ${detalhe}${hoje ? ', hoje' : ''}`;
+  const nome = `Divisão ${letra}, ${sessao.nome}, ${detalhe}${hoje ? ', hoje' : ''}${feito ? `, ${textoDoFeito(feito)}` : ''}`;
+  const pintura = feito ? coresDoFeito(cores, feito.tipo) : null;
 
   if (tipo === 'descanso') {
     return (
@@ -55,14 +61,15 @@ export function DivisaoDaSemana({ tipo, sessao, letra, selecionada = false, aoEs
       <View style={estilos.textos}>
         <Texto numberOfLines={2} style={estilos.nome}>{sessao.nome}</Texto>
         <Texto variante="suave" numerico>{detalhe}</Texto>
+        {feito ? <Selo texto={textoDoFeito(feito)} tipo={feito.tipo === 'tudo' ? 'sucesso' : 'atencao'} Icone={feito.tipo === 'tudo' ? Check : undefined} /> : null}
       </View>
       {hoje ? <Selo texto="Hoje" tipo="neutro" /> : null}
       {aoEscolher ? <ChevronRight size={20} color={selecionada ? cores.texto : cores.textoSuave} aria-hidden /> : null}
     </>
   );
-  const fundo = selecionada ? selecao.fundo : hoje ? cores.superficie2 : cores.superficie;
+  const fundo = selecionada ? selecao.fundo : pintura && feito?.tipo === 'tudo' ? pintura.fundo : hoje ? cores.superficie2 : cores.superficie;
   // Contorno forte só na escolhida (o mesmo peso da preferência "bordas reforçadas" que os outros contêineres seguem).
-  const contorno = selecionada ? { borderColor: selecao.borda, borderWidth: bordas.bloco } : { borderColor: cores.divisor };
+  const contorno = selecionada ? { borderColor: selecao.borda, borderWidth: bordas.bloco } : { borderColor: pintura?.borda ?? cores.divisor };
   const estilo = [estilos.linha, estilos.treino, contorno];
   if (!aoEscolher) return <View accessible accessibilityLabel={nome} style={[estilo, { backgroundColor: fundo }]}>{conteudo}</View>;
   return (
