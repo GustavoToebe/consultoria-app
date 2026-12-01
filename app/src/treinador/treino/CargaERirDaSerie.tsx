@@ -118,8 +118,11 @@ const OPCOES_DO_ESFORCO: { valor: Esforco; rotulo: string }[] = [{ valor: 'RIR',
  * não separa o grupo; os kg são do grupo (kg diferentes separam as séries em grupos) e ficam na linha de cima. No Cluster,
  * embaixo, "Carga diferente por bloco". A dica é a estimativa sobre a WS de referência (`dicaDaCarga`, `wsDeReferenciaKg`).
  */
-export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga, aoMudar }: {
-  grupo: GrupoDeSeries; series: Serie[]; config: Configuracao; porSerie: readonly ProblemasDaSerie[]; semCarga: boolean; aoMudar: (novas: Serie[]) => void;
+export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga, semEsforco = false, aoMudar }: {
+  grupo: GrupoDeSeries; series: Serie[]; config: Configuracao; porSerie: readonly ProblemasDaSerie[]; semCarga: boolean;
+  /** Aquecimento sem esforço gravado (R1128-C01): sem RIR nem RPE, e a linha se chama "Carga". */
+  semEsforco?: boolean;
+  aoMudar: (novas: Serie[]) => void;
 }) {
   const { cores, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -133,7 +136,7 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const temRpe = esforcoDoGrupo(g) === 'RPE';
   const temRir = g.series.some((x) => x.esforco?.rir != null);
   const [usarRpe, setUsarRpe] = useState(temRpe);
-  const podeRpe = podeEscolherRpe(papel, temRpe);
+  const podeRpe = !semEsforco && podeEscolherRpe(papel, temRpe);
   // O gravado vence a escolha guardada: o editor não remonta quando o grupo cresce, e a série que entra com RPE (ou com
   // RIR) não pode ficar escondida atrás do segmento. Sem esforço gravado, vale o segmento.
   const rpe = podeRpe && (temRpe || (!temRir && usarRpe));
@@ -205,7 +208,7 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
     valor={kgParaTela(s.carga?.valorKg, unidade)} mascara={(t) => mascaraDeNumero(t, unidade === 'lb' ? CASAS_EM_LIBRA : 2)}
     erro={kgPendente ? null : mensagemNaUnidade(erros['carga.valorKg'], unidade)}
     aoMudar={(v) => aoMudar(alterarGrupo(series, g, { carga: { modo: 'CARGA_FIXA', valorKg: telaParaKg(v, unidade) } }, config))} />;
-  const campoDoEsforco = (x: Serie, i: number, nome: string) => rpe
+  const campoDoEsforco = (x: Serie, i: number, nome: string) => semEsforco ? null : rpe
     ? <CampoDaSerie rotulo={`${nome} · RPE`} unidade="RPE" valor={x.esforco?.rpe ?? null} erro={porSerie[i]?.erros['esforco.rpe']} aoMudar={(v) => mudarRpe(i, v)} />
     : <EscolhaDoRir rotulo="RIR" rotuloAcessivel={`${nome} · RIR`} valor={x.esforco?.rir ?? null} aoMudar={(rir) => mudarRir(i, rir)} style={largura(LARGURA_DO_RIR)} />;
 
@@ -234,12 +237,14 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
     ? <View style={estilos.frases}>{frases}{dicas.map((d) => <Texto key={d} variante="pequeno">{d}</Texto>)}</View>
     : undefined;
 
-  const nome = semCarga ? (podeRpe ? 'Esforço' : 'RIR') : podeRpe ? 'Carga e esforço' : 'Carga e RIR';
+  const nome = semEsforco ? 'Carga' : semCarga ? (podeRpe ? 'Esforço' : 'RIR') : podeRpe ? 'Carga e esforço' : 'Carga e RIR';
   // No aquecimento em % da WS a dica já diz "em branco, o aluno não recebe sugestão": o ⓘ repetiria a mesma frase.
   const info = ajuda && !estimativa?.includes(AJUDA_SEM_CARGA) ? ajuda : null;
   const atual: Esforco = rpe ? 'RPE' : 'RIR';
   // Só há duas opções: o alvo da troca é sempre a outra (o texto não fica vazio enquanto o painel fecha).
   const outro: Esforco = rpe ? 'RIR' : 'RPE';
+  // Sem carga e sem esforço (exercício sem carga num aquecimento) não sobra nada para a linha.
+  if (semCarga && semEsforco) return null;
   return <><LinhaDoFormulario nome={nome} dica={dica}>
     {semCarga ? null : <Escolha<ModoDeCarga> descricao="Forma de carga" compacta opcoes={escolha.opcoes} valor={escolha.marcado}
       aoMudar={(m) => { if (m !== escolha.marcado) aoMudar(alterarGrupo(series, g, { modo: modoAoEscolher(papel, m) }, config)); }} />}

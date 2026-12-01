@@ -20,9 +20,9 @@ jest.mock('../../ui/Botao', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   Botao: ({ rotuloAcessivel, rotulo, tipo, aoTocar }: { rotuloAcessivel?: string; rotulo: string; tipo?: string; aoTocar: () => void }) => require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar, testID: `botao-${tipo ?? 'primario'}` }),
 }));
-const campoFalso = ({ rotulo }: { rotulo: string }) =>
+const campoFalso = ({ rotulo, erro }: { rotulo: string; erro?: string }) =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('react').createElement(require('react-native').View, { accessibilityLabel: `campo ${rotulo}` });
+  require('react').createElement(require('react-native').View, { accessibilityLabel: `campo ${rotulo}`, accessibilityHint: erro });
 jest.mock('../../ui/Campo', () => ({ Campo: campoFalso }));
 jest.mock('../../ui/Campos', () => ({ CampoNumerico: campoFalso }));
 jest.mock('../../ui/Selo', () => ({
@@ -166,6 +166,13 @@ describe('CartaoExercicio: nome de exibição e instruções', () => {
     expect(aberto(comErro)).toBe(true);
     Renderer.act(() => botaoDosExtras(comErro).props.onPress());
     expect(aberto(comErro)).toBe(true);
+  });
+
+  it('nome vazio: o campo já vem em vermelho com a frase do selo, sem esperar o Validar (R1128-C16)', () => {
+    const a = montar({ ...base, nome: '' });
+    expect(a.root.findAll((n) => n.props.accessibilityLabel === 'campo Nome de exibição')[0].props.accessibilityHint).toBe('Exercício sem nome.');
+    expect(a.root.findAll((n) => n.props.children === 'Exercício sem nome').length).toBeGreaterThan(0);
+    expect(montar(base).root.findAll((n) => n.props.accessibilityLabel === 'campo Nome de exibição')).toHaveLength(0);
   });
 
   it('não tem campo de modalidade, carga do exercício nem progressão de carga', () => {

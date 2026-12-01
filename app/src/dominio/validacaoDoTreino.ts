@@ -67,10 +67,13 @@ function avisosDoTipo(c: Coletor, s: Serie, caminho: string, metodologia: Config
   }
 }
 
+/** A frase do nome vazio: também a do campo no cartão, ao vivo (R1128-C16). */
+export const EXERCICIO_SEM_NOME = 'Exercício sem nome.';
+
 /** Um exercício: as regras dele e de cada série, com as regras que dependem do exercício todo. */
 function validarExercicioNoColetor(c: Coletor, e: ExercicioPlano, caminho: string, metodologia: Configuracao | null) {
   c.uid(e.uid, caminho);
-  if (vazio(e.nome)) c.erro(junta(caminho, 'nome'), 'Exercício sem nome.');
+  if (vazio(e.nome)) c.erro(junta(caminho, 'nome'), EXERCICIO_SEM_NOME);
   if (!vazio(e.videoUrl) && !videoValido(e.videoUrl)) c.erro(junta(caminho, 'videoUrl'), 'Link de vídeo não aceito (só https do YouTube).');
   if (e.unidade != null && e.unidade !== 'kg' && e.unidade !== 'nenhuma') c.erro(junta(caminho, 'unidade'), 'Unidade precisa ser kg ou nenhuma.');
   if (!vazio(e.cadencia) && !CADENCIA.test(e.cadencia!)) c.erro(junta(caminho, 'cadencia'), 'Cadência em 4 partes separadas por hífen, cada uma de 0 a 9 ou X (ex.: 3-1-1-0).');

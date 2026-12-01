@@ -6,7 +6,7 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
 
 /**
  * Dados e abertura do modelo de semana usado por `editor-cardio-e-mover-01-12.spec.ts` e pelas capturas de 01/12
- * (R1128-C11, C12, C13). Segunda com uma remada e uma bike (com cadência e isometria que ficaram gravadas, que o cardio não
+ * (R1128-C11, C12, C13; a onda 2, C01 e C16, passa o próprio conteúdo). Segunda com uma remada e uma bike (com cadência e isometria que ficaram gravadas, que o cardio não
  * mostra) e quarta com um supino. A biblioteca traz os cardios padrão (Bike, Caminhada, Corrida). Só dados fictícios.
  */
 export const ID = 'm0000000-0000-4000-8000-0000000001c1';
@@ -33,11 +33,11 @@ export function conteudoInicial(): ConteudoTreino {
 
 export type Tema = 'CLARO' | 'ESCURO';
 
-export async function abrirModelo(page: Page, largura: number, tema: Tema = 'CLARO') {
+export async function abrirModelo(page: Page, largura: number, tema: Tema = 'CLARO', conteudo: ConteudoTreino = conteudoInicial()) {
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 1000 });
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
   let atual: Receita = { id: ID, tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1,
-    conteudo: conteudoInicial() };
+    conteudo };
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'], cardioIntervaladoHabilitado: true })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },

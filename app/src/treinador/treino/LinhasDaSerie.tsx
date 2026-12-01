@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Configuracao, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { explicacaoDoCatalogo } from '../../dominio/catalogoMetodologia';
+import { camposDaSerieAberta } from '../../dominio/camposDoAquecimento';
 import { lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO_CLUSTER, opcoesDeQuantidade, opcoesDoDescanso, textoCurtoDoDescanso } from '../../dominio/camposDaSerie';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, tecnicaVazia, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
@@ -63,8 +64,10 @@ const textoPequeno = (t: string | null | undefined) => (t ? <Texto key={t} varia
 export interface OpcaoDoTipo { valor: string; rotulo: string; foraDaMetodologia: boolean }
 
 /** "Tipo e técnica": os dois selects iguais (o tipo com a bolinha da cor dele) e o ⓘ "O que é o tipo X?". */
-export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlterar, aoRestPauseNaUltima }: {
+export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlterar, aoRestPauseNaUltima, semTecnica = false }: {
   grupo: GrupoDeSeries; config: Configuracao; tipos: readonly OpcaoDoTipo[];
+  /** Aquecimento sem técnica gravada (R1128-C01): só o tipo, e a linha se chama "Tipo". */
+  semTecnica?: boolean;
   /** Os problemas do grupo (`problemasDoGrupoDeSeries`): o erro e o aviso do tipo vão para a dica. */
   problemas?: ProblemasDaSerie;
   aoAlterar: (m: AlteracaoDeGrupo) => void;
@@ -80,26 +83,26 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
   const textoTecnica = s.tecnica ? (explicacaoDaTecnica(config, s.tecnica.tipo) || (tecnicaDescritiva(s.tecnica.tipo) ? explicacaoDoCatalogo(s.tecnica.tipo) : null)) : null;
   const foraDaTecnica = opcoesTecnica.find((o) => o.valor === (s.tecnica?.tipo ?? 'NENHUMA'))?.detalhe;
   const infoTipo = useInfo(explicacao ? { rotulo: `O que é o tipo ${nomeTipo}?`, texto: explicacao } : null);
-  const infoTecnica = useInfo(textoTecnica && nomeTecnica ? { rotulo: `O que é ${nomeTecnica}?`, texto: textoTecnica } : null);
+  const infoTecnica = useInfo(!semTecnica && textoTecnica && nomeTecnica ? { rotulo: `O que é ${nomeTecnica}?`, texto: textoTecnica } : null);
   // A bolinha segue a preferência "Cor das séries": no modo de ação o tipo vai só pelo nome (sem bolinha).
   const corDoTipo = (codigo: string) => corDaSerie(preferencias?.corDasSeries ?? 'TIPO', corDoTipoDeSerie(codigo, papelDe(config, codigo)), identificacao, cores).categoria?.cor;
   const opcoesTipo = tipos.map((o) => ({ valor: o.valor, rotulo: o.rotulo, cor: corDoTipo(o.valor), detalhe: o.foraDaMetodologia ? 'Fora da metodologia' : undefined }));
   // Até 320 cada; numa coluna estreita (o inspetor de 1280) os dois encolhem juntos até 160 antes de um descer.
   const largura = { flexGrow: 1, flexBasis: escalar(MINIMO_DO_SELECT, fatorTexto), maxWidth: escalar(LARGURA_DO_SELECT, fatorTexto) };
   const aoTecnica = (v: EscolhaDeTecnica) => aoAlterar({ tecnica: v === 'NENHUMA' ? null : tecnicaVazia(v, padraoDaTecnica(config, v)) });
-  return <LinhaDoFormulario nome="Tipo e técnica" info={[infoTipo.botao, infoTecnica.botao]}
+  return <LinhaDoFormulario nome={semTecnica ? 'Tipo' : 'Tipo e técnica'} info={[infoTipo.botao, infoTecnica.botao]}
     dica={dicaDe(<ErroDoCampo key="erro" mensagem={problemas?.erros.tipo} />, <AvisoDoCampo key="aviso" mensagem={problemas?.avisos.tipo} />, infoTipo.explicacao, infoTecnica.explicacao,
-      textoPequeno(foraDaTecnica),
+      semTecnica ? null : textoPequeno(foraDaTecnica),
       aoRestPauseNaUltima && podeRestPauseNaUltima(g, config)
         ? <View key="rp" style={estilos.acaoDaDica}><Botao rotulo="Aplicar Rest-pause só na última série" tipo="secundario" aoTocar={aoRestPauseNaUltima} /></View> : null)}>
     <View style={largura}>
       <EscolhaSuspensa<string> rotulo="Tipo da série" valor={s.tipo ?? ''} opcoes={opcoesTipo} aoMudar={(tipo) => aoAlterar({ tipo })}
         semBusca={tipos.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar tipo" textoVazio="Nenhum tipo encontrado." style={estilos.controle} />
     </View>
-    <View style={largura}>
+    {semTecnica ? null : <View style={largura}>
       <EscolhaSuspensa<EscolhaDeTecnica> rotulo="Técnica da série" opcoes={opcoesTecnica} valor={s.tecnica?.tipo ?? 'NENHUMA'} aoMudar={aoTecnica}
         semBusca={opcoesTecnica.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar técnica" textoVazio="Nenhuma técnica encontrada." style={estilos.controle} />
-    </View>
+    </View>}
   </LinhaDoFormulario>;
 }
 
@@ -110,8 +113,10 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
  * "2 min"; "Nenhum" o limpa, volta a nulo, R1128-C18). `dica` é a frase de quem usa (o cluster explica o descanso); o
  * erro do descanso vence, depois o aviso.
  */
-export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDescanso, erroDoDescanso, avisoDoDescanso, dica }: {
+export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDescanso, erroDoDescanso, avisoDoDescanso, dica, semDescanso = false }: {
   quantidade: number; maximo: number; aoQuantidade: (n: number) => void;
+  /** Aquecimento sem descanso gravado (R1128-C01): só as Séries. */
+  semDescanso?: boolean;
   descanso: number | null; aoDescanso: (segundos: number | null) => void;
   erroDoDescanso?: string | null; avisoDoDescanso?: string | null; dica?: string | null;
 }) {
@@ -124,12 +129,12 @@ export function LinhaDoVolume({ quantidade, maximo, aoQuantidade, descanso, aoDe
         digitado={{ maxLength: 3, opcao: (t) => { const n = lerQuantidade(t, maximo); return n ? { valor: n, rotulo: String(n) } : null; } }}
         aoMudar={(n) => { if (n !== quantidade) aoQuantidade(n); }} />
     </View>
-    <View style={{ width: escalar(LARGURA_DO_DESCANSO, fatorTexto) }}>
+    {semDescanso ? null : <View style={{ width: escalar(LARGURA_DO_DESCANSO, fatorTexto) }}>
       <EscolhaSuspensa<number | null> rotulo="Descanso" titulo="Descanso depois da série" valor={descanso} opcoes={opcoesDoDescanso(descanso)}
         rotuloDaBusca="Digite ou escolha" textoVazio="Use segundos (75), 1:30 ou 2 min, até 60 min." style={estilos.controle}
         digitado={{ maxLength: 12, opcao: (t) => { const seg = lerDescanso(t); return seg != null ? { valor: seg, rotulo: textoCurtoDoDescanso(seg) } : null; } }}
         aoMudar={aoDescanso} />
-    </View>
+    </View>}
   </LinhaDoFormulario>;
 }
 
@@ -202,15 +207,16 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
   const problemas = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
   const { erros } = problemas;
   const erroDoDescanso = erroDoDescansoDoGrupo(erros, s.descansoSegundos);
+  const campos = camposDaSerieAberta(g.series, config);
   return <View>
-    <LinhaDoTipoETecnica grupo={g} config={config} tipos={tipos} problemas={problemas} aoAlterar={aoAlterar} aoRestPauseNaUltima={aoRestPauseNaUltima} />
+    <LinhaDoTipoETecnica grupo={g} config={config} tipos={tipos} problemas={problemas} aoAlterar={aoAlterar} aoRestPauseNaUltima={aoRestPauseNaUltima} semTecnica={!campos.tecnica} />
     <LinhaDoVolume quantidade={g.series.length} maximo={maximoDeSeriesNoGrupo(series.length, g.series.length, LIMITE_SERIES)} aoQuantidade={aoQuantidade}
       descanso={s.descansoSegundos ?? null} aoDescanso={(descansoSegundos) => aoAlterar({ descansoSegundos })}
       erroDoDescanso={erroDoDescanso} avisoDoDescanso={!descansoSoDoGrupo && blocoSemDescanso(g) ? MENSAGEM_DESCANSO_DO_CLUSTER : null}
-      dica={cluster ? DICA_DO_DESCANSO_DO_CLUSTER : null} />
+      dica={cluster ? DICA_DO_DESCANSO_DO_CLUSTER : null} semDescanso={!campos.descanso} />
     {cluster ? null : <LinhaDasRepeticoes serie={s} erros={erros} aoMudar={aoAlterar} />}
     {linhasDaTecnica}
-    <CargaERirDaSerie grupo={g} series={series} config={config} porSerie={porSerie} semCarga={semCarga} aoMudar={aoMudarSeries} />
+    <CargaERirDaSerie grupo={g} series={series} config={config} porSerie={porSerie} semCarga={semCarga} semEsforco={!campos.esforco} aoMudar={aoMudarSeries} />
     <LinhaDaObservacao valor={s.alvoExtra ?? ''} erro={erros.alvoExtra} aoMudar={(alvoExtra) => aoAlterar({ alvoExtra })} />
   </View>;
 }
