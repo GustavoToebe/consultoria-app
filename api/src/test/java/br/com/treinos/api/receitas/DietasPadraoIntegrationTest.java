@@ -20,9 +20,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,6 +120,62 @@ class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
         assertThat(contarReceitas(consultoria)).isEqualTo(receitasAntes);
         assertThat(contar("select count(*) from alimento where consultoria_id = ?", consultoria)).isEqualTo(alimentosAntes);
         assertThat(kcalDe(consultoria, ARROZ)).isEqualByComparingTo("1");
+    }
+
+    /**
+     * Itens que abrem sem kcal num modelo pronto e ainda não têm fonte (lista em
+     * {@code docs/planos/modelos-de-dieta-itens-sem-valor-01-12.md}). Valor sem fonte não entra: o item fica aqui até
+     * o Gustavo trazer a fonte. A comparação é por igualdade: item novo sem valor falha, e item corrigido sai da lista.
+     */
+    private static final Map<String, String> PENDENTES_SEM_FONTE = Map.of(
+            // Manual: a TACO só tem "Pão, trigo, forma, integral" (código 52), que é outro alimento. Falta rótulo.
+            "Pão de forma branco", "manual",
+            // Manual: a TACO não tem chia (nem entre os descartados da importação). Falta rótulo ou tabela oficial.
+            "Semente de chia", "manual",
+            // Manual: é uma escolha entre várias frutas, não um alimento; trocar por uma muda a prescrição.
+            "Frutas (mamão, abacaxi, melão, morango, maçã ou kiwi)", "manual",
+            // Manual: escolha entre vários legumes, pelo mesmo motivo das frutas.
+            "Legumes (brócolis, abobrinha, chuchu, beterraba, vagem ou tomate)", "manual",
+            // Em "un": a TACO (código 488) não traz peso por unidade e o projeto não tem medida caseira do ovo.
+            OVO, "un sem gramas por unidade");
+
+    @Test
+    void todoModeloProntoAbreComKcalEmTodosOsItensMenosOsPendentesSemFonte() throws Exception {
+        UUID consultoria = consultoriaNova();
+        Map<String, String> semValor = new TreeMap<>();
+        StringBuilder lista = new StringBuilder("| Modelo | Item | Quantidade | Unidade | Motivo |\n|---|---|---|---|---|\n");
+        for (DietasPadrao.Modelo modelo : DietasPadrao.modelos()) {
+            String corpo = jdbc.queryForObject("select conteudo from receita where consultoria_id = ? "
+                    + "and tipo = 'PLANO_DIETA' and origem = 'PADRAO' and nome = ?", String.class, consultoria, modelo.nome());
+            DietasPadrao.cadaItem(json.readValue(corpo, ConteudoDieta.class), item -> {
+                if (item.kcal() != null) {
+                    return;
+                }
+                String motivo = motivoSemKcal(item);
+                semValor.put(item.nome(), motivo);
+                lista.append("| ").append(modelo.nome()).append(" | ").append(item.nome()).append(" | ")
+                        .append(item.quantidade().stripTrailingZeros().toPlainString()).append(" | ")
+                        .append(item.unidade()).append(" | ").append(motivo).append(" |\n");
+            });
+        }
+        // A lista por modelo sai em target/ para conferir a tabela do plano sem rodar SQL à mão.
+        Files.writeString(Path.of("target", "dietas-padrao-itens-sem-valor.md"), lista);
+        assertThat(semValor).as(lista.toString()).isEqualTo(PENDENTES_SEM_FONTE);
+        // Total da lista do plano (soma por modelo): mais uma ocorrência de um pendente também falha; corrigir baixa o número.
+        assertThat(lista.toString().lines().count() - 2).as(lista.toString()).isEqualTo(83);
+    }
+
+    private String motivoSemKcal(Item item) {
+        if (DietasPadrao.manual(item)) {
+            return "manual";
+        }
+        if (item.alimentoId() == null) {
+            long linhas = contar("select count(*) from catalogo_alimento where nome_busca = ?", Buscas.semAcento(item.nome()));
+            return linhas == 0 ? "sem correspondência no catálogo" : linhas + " linhas no catálogo";
+        }
+        BigDecimal porUnidade = jdbc.queryForObject("select gramas_por_unidade from alimento where id = ?",
+                BigDecimal.class, item.alimentoId());
+        return "un".equals(item.unidade()) && porUnidade == null ? "un sem gramas por unidade" : "outro";
     }
 
     private void apagarAsDietas(UUID consultoria) {
