@@ -154,8 +154,10 @@ class FotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(FotosDeTeste.contem(guardado, FotosDeTeste.MARCA_EXIF)).isFalse();
         assertThat(FotosDeTeste.contem(guardado, "qualquer-nome")).isFalse();
         assertThat(JpegSemMetadados.temMetadados(guardado)).isFalse();
+        // O bucket é dividido com a mídia do treino concluído (treino/<id>.jpg ou .mp4, 30/11): toda chave segue só de UUIDs.
+        String uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         assertThat(MinioDeTeste.chaves()).contains(chave(foto)).allSatisfy(chave -> assertThat(chave).matches(
-                "consultorias/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/fotos/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg"));
+                "consultorias/" + uuid + "/(fotos/" + uuid + "\\.jpg|treino/" + uuid + "\\.(jpg|mp4))"));
         assertThat(linha(foto).get("atualizacao_id")).as("pendente até o envio").isNull();
 
         // O aluno vê a própria foto, sem cache.
