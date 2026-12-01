@@ -1,16 +1,17 @@
+import { CalendarDays, ChevronDown, ChevronUp, ListChecks } from 'lucide-react-native';
 import { useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { execucoesDoAluno, historicoAluno, notasDeExercicioDoAlunoParaTreinador } from '../api/rotas';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
-import { PERIODO_DO_PROGRESSO } from '../dominio/historicoDoAluno';
+import { PERIODO_DO_PROGRESSO, rotuloDosExerciciosDoProgresso } from '../dominio/historicoDoAluno';
 import { chipsDoGrupo } from '../dominio/filtrosDosCartoes';
 import { agruparPorGrupo } from '../dominio/progresso';
 import { cargasPorDivisao, opcoesDeProgresso, periodoMisturaVersoes, TEXTO_PERIODO_MISTURA_VERSOES, textoDoHistoricoVazio, totalDeRegistros } from '../dominio/relatorio';
 import { LIMITE_PROGRESSO } from '../dominio/selecaoMultipla';
-import { espaco } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { useTema } from '../tema/TemaProvider';
 import { BarraDeFiltros } from '../ui/BarraDeFiltros';
@@ -77,10 +78,11 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   // B6: o cartão não some mais em silêncio. Carregando, erro e vazio dizem o que está acontecendo; o caminho dos gráficos
   // muda com o papel (sem `alunoId` é o próprio aluno, no Histórico dele).
   const papel = alunoId ? 'TREINADOR' : 'ALUNO';
-  const titulo = 'Progresso por exercício';
+  // Nasce fechado, como todo cartão recolhível (regra de 18/11).
+  const [aberto, setAberto] = useState(false);
   if (!dias) {
     return (
-      <Cartao titulo={titulo} periodo={PERIODO_DO_PROGRESSO}>
+      <Cartao cabecalho={<CabecalhoDoProgresso comCorpo />}>
         {erro ? (
           erro instanceof ErroApi && erro.semConexao
             ? <Texto variante="suave">Sem conexão: o progresso aparece quando a internet voltar.</Texto>
@@ -92,8 +94,8 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   if (grupos.length === 0) {
     // Vazio compacto (guia de 11/11, pág. 34): a frase vai na faixa, junto do período, e o cartão fica sem corpo.
     return (
-      <Cartao titulo={titulo} periodo={PERIODO_DO_PROGRESSO}
-        descricao={textoDoHistoricoVazio({ temRegistros: totalDeRegistros(cargasPorDivisao(dias)) > 0, graficosLigados: preferencias.graficos, papel, semProgresso: true }) ?? undefined}>
+      <Cartao cabecalho={<CabecalhoDoProgresso
+        descricao={textoDoHistoricoVazio({ temRegistros: totalDeRegistros(cargasPorDivisao(dias)) > 0, graficosLigados: preferencias.graficos, papel, semProgresso: true }) ?? undefined} />}>
         {null}
       </Cartao>
     );
@@ -108,12 +110,10 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   return (
     <>
     <View onLayout={aoMedir}>
-    <Cartao
-      titulo="Progresso por exercício"
-      periodo={PERIODO_DO_PROGRESSO}
-      descricao="Histórico completo de cada exercício, somando todas as pastas."
-      recolhivel
-      acoes={<Botao rotulo={`Escolher exercícios (${mostrados.length})`} tipo="secundario" aoTocar={() => setEscolhendo(true)} />}>
+    <Cartao cabecalho={<CabecalhoDoProgresso aberto={aberto} aoAlternar={() => setAberto((v) => !v)} comCorpo={aberto}
+      descricao={aberto ? 'Histórico completo de cada exercício, somando todas as pastas.' : undefined}
+      exercicios={{ rotulo: rotuloDosExerciciosDoProgresso(mostrados.length), aoTocar: () => setEscolhendo(true) }} />}>
+      {aberto ? <>
       {/* Preferência pessoal deste aparelho; vale também para o gráfico de peso. */}
       <Interruptor rotulo="Mostrar gráficos" valor={preferencias.graficos} aoMudar={(graficos) => escolherPreferencia({ graficos })} />
       {avisoDosGraficos ? <Texto numerico variante="pequeno">{avisoDosGraficos}</Texto> : null}
@@ -127,6 +127,7 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
       ) : (
         <View style={estilos.coluna}>{mostrados.map(bloco)}</View>
       )}
+      </> : null}
     </Cartao>
     </View>
     {etapa.aberta ? (
@@ -169,7 +170,60 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   );
 }
 
+/**
+ * Faixa do cartão (o mesmo desenho da faixa do `Cartao`: `superficie`, filete `divisor` embaixo quando há corpo) com três
+ * linhas: o título, que com `aoAlternar` é um botão da largura toda (44 px, chevron no fim, `aria-expanded`); os filtros,
+ * cada um com o rótulo escrito ("Período: 12 meses", "Exercícios: 1 escolhido"), lado a lado quando cabem e empilhados
+ * quando não; e a descrição. Os filtros ficam à vista também com o cartão fechado. Local porque o `Cartao` não tem uma
+ * linha de filtros abaixo do título nem o título recolhível na largura toda (sugestão para o design system no relatório).
+ */
+function CabecalhoDoProgresso({ aberto = false, aoAlternar, comCorpo = false, descricao, exercicios }: {
+  aberto?: boolean;
+  aoAlternar?: () => void;
+  comCorpo?: boolean;
+  descricao?: string;
+  exercicios?: { rotulo: string; aoTocar: () => void };
+}) {
+  const { cores, bordas } = useTema();
+  const recuo = espaco(useWindowDimensions().width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
+  const Seta = aberto ? ChevronUp : ChevronDown;
+  const titulo = 'Progresso por exercício';
+  const textoDoTitulo = <Texto variante="bloco" nivel={2} style={estilos.titulo}>{titulo}</Texto>;
+  return (
+    <View style={[estilos.faixa, { backgroundColor: cores.superficie, paddingHorizontal: recuo },
+      comCorpo ? { borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco } : null]}>
+      {aoAlternar ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${titulo}, ${aberto ? 'expandido' : 'recolhido'}`}
+          accessibilityState={{ expanded: aberto }}
+          aria-expanded={aberto}
+          onPress={aoAlternar}
+          style={({ pressed }) => [estilos.linhaDoTitulo, { opacity: pressed ? 0.7 : 1 }]}>
+          {textoDoTitulo}
+          <Seta size={18} color={cores.textoSuave} />
+        </Pressable>
+      ) : <View style={estilos.linhaDoTitulo}>{textoDoTitulo}</View>}
+      <View style={estilos.filtros}>
+        <View style={[estilos.periodo, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie }]} accessibilityLabel={`Período: ${PERIODO_DO_PROGRESSO}`}>
+          <CalendarDays size={14} color={cores.texto} />
+          <Texto numerico variante="pequeno" cor={cores.texto} numberOfLines={1} style={estilos.textoDoPeriodo}>Período: {PERIODO_DO_PROGRESSO}</Texto>
+        </View>
+        {exercicios ? <Botao rotulo={exercicios.rotulo} tipo="secundario" tamanho="pequeno" Icone={ListChecks} aoTocar={exercicios.aoTocar} style={estilos.semEncolher} /> : null}
+      </View>
+      {descricao ? <Texto variante="suave">{descricao}</Texto> : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   coluna: { flex: 1, gap: espaco(3) },
+  faixa: { paddingVertical: espaco(1.5), gap: espaco(0.5) },
+  linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE },
+  titulo: { flexShrink: 1 },
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 0 },
+  periodo: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: espaco(1.25) },
+  textoDoPeriodo: { fontFamily: fontes.semi },
+  semEncolher: { flexShrink: 0 },
 });

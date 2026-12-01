@@ -1,6 +1,7 @@
 import { codigoApi, erroDeConexao, errosPorCampo, mensagemApi, somenteDigitos } from '@plataforma/web';
 
-import type { MeusDadosRequest, MeusDadosResponse } from '../api/tipos';
+import type { MeusDadosComRedesNaComunidade, MeusDadosRequestComRedesNaComunidade } from '../api/redesNaComunidade';
+import type { MeusDadosResponse } from '../api/tipos';
 import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco, MENSAGEM_CPF_EM_USO,
   mascaraCpf, mascaraTelefone, type CampoDoEndereco, type EnderecoNoForm,
@@ -39,7 +40,16 @@ export interface FormMeusDados {
   sexo: string;
   /** Como digitado (`@usuario`, usuário ou link). Chave presente (também `''`) = rede adicionada na peça; ausente = não adicionada. */
   redes: ValoresDasRedes<RedeSocialDoAluno>;
+  /** "Mostrar minhas redes no meu perfil na Comunidade" (V129): desligado por padrão. */
+  mostrarRedes: boolean;
 }
+
+/** Interruptor das redes na Comunidade (Meus dados › Editar, seção Redes sociais). */
+export const ROTULO_REDES_NA_COMUNIDADE = 'Mostrar minhas redes no meu perfil na Comunidade';
+export const AJUDA_REDES_NA_COMUNIDADE = 'Com o perfil reservado, os colegas veem só o seu nome.';
+/** A única dica de privacidade das redes (subtítulo da seção): segue o interruptor. */
+export const subtituloDasRedes = (naComunidade: boolean): string =>
+  naComunidade ? 'A sua consultoria e os colegas da Comunidade veem.' : 'Só a sua consultoria vê.';
 
 /** Erros por campo (do formulário ou do servidor); o endereço tem uma chave por campo e cada rede, a sua. */
 export type ErrosMeusDados = Partial<Record<RedeSocialDoAluno, string>> & {
@@ -50,13 +60,14 @@ export type ErrosMeusDados = Partial<Record<RedeSocialDoAluno, string>> & {
 };
 
 /** Form inicial, com as máscaras do que a API devolveu; só as redes com valor entram (Instagram e TikTok com o `@` na frente). */
-export function formDeMeusDados(resp: MeusDadosResponse): FormMeusDados {
+export function formDeMeusDados(resp: MeusDadosComRedesNaComunidade): FormMeusDados {
   return {
     telefone: resp.telefone?.trim() ? mascaraTelefone(resp.telefone) : '',
     cpf: resp.cpf?.trim() ? mascaraCpf(resp.cpf) : '',
     endereco: enderecoParaForm(resp.endereco),
     sexo: sexoDoCampo(resp.sexo) ?? '',
     redes: valoresDasRedesDoAluno(resp),
+    mostrarRedes: resp.mostrarRedesNaComunidade === true,
   };
 }
 
@@ -65,15 +76,18 @@ export const cpfEditavel = (resp: MeusDadosResponse): boolean => !resp.cpf?.trim
 
 /**
  * Corpo do `PUT`: telefone, endereço, sexo e as seis redes substituem (vazio apaga); `cpf` só vai se o campo é editável e
- * está preenchido, senão `null` (sem efeito). A `versao` é a da resposta que a tela mostra.
+ * está preenchido, senão `null` (sem efeito). A `versao` é a da resposta que a tela mostra. `mostrarRedesNaComunidade` só vai
+ * quando mudou (no `PUT` o ausente mantém a escolha gravada).
  */
-export function corpoDoPut(form: FormMeusDados, resp: MeusDadosResponse): MeusDadosRequest {
+export function corpoDoPut(form: FormMeusDados, resp: MeusDadosComRedesNaComunidade): MeusDadosRequestComRedesNaComunidade {
+  const mostrarRedes = resp.mostrarRedesNaComunidade === true;
   return {
     telefone: form.telefone.trim() ? mascaraTelefone(form.telefone) : null,
     cpf: cpfEditavel(resp) && form.cpf.trim() ? mascaraCpf(form.cpf) : null,
     endereco: enderecoParaEnvio(form.endereco),
     sexo: sexoDoCampo(form.sexo),
     ...corpoDasRedesDoAluno(form.redes),
+    ...(form.mostrarRedes === mostrarRedes ? {} : { mostrarRedesNaComunidade: form.mostrarRedes }),
     versao: resp.versao,
   };
 }
@@ -105,8 +119,9 @@ export function errosDoForm(form: FormMeusDados, resp: MeusDadosResponse): Erros
 }
 
 /** Algo foi mexido em relação ao que o servidor tem (habilita o "Salvar")? Espaços e máscaras não contam. */
-export function houveMudanca(form: FormMeusDados, resp: MeusDadosResponse): boolean {
+export function houveMudanca(form: FormMeusDados, resp: MeusDadosComRedesNaComunidade): boolean {
   const inicial = formDeMeusDados(resp);
+  if (form.mostrarRedes !== inicial.mostrarRedes) return true;
   if (somenteDigitos(form.telefone) !== somenteDigitos(inicial.telefone)) return true;
   if (cpfEditavel(resp) && somenteDigitos(form.cpf) !== '') return true;
   if (sexoDoCampo(form.sexo) !== sexoDoCampo(inicial.sexo)) return true;

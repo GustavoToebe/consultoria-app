@@ -10,6 +10,8 @@ import { MapaDeTreinos } from '../aluno/MapaDeTreinos';
 import { NivelDoAluno } from '../aluno/NivelDoAluno';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { corDoPerfil, molduraDoPerfil } from '../dominio/perfilDaComunidade';
+import { redesDoAluno } from '../dominio/redesSociais';
+import { VisualizadorDeImagens } from '../fotos/VisualizadorDeImagens';
 import {
   buscarFotoDoColega, erroDaLeitura, soONome, TEXTO_LIMITE_DE_LEITURA, TEXTO_PERFIL_NAO_ENCONTRADO, TEXTO_PERFIL_RESERVADO,
   TEXTO_PERFIL_SEM_CONEXAO, textoDoNivel, textoDosTreinos,
@@ -22,11 +24,12 @@ import { Alerta, MensagemErro, Vazio } from '../ui/Estados';
 import { Folha } from '../ui/Folha';
 import { IniciaisDePerfil } from '../ui/FotoDePerfil';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
+import { RedesSociais } from '../ui/RedesSociais';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
 import { useCarregar } from '../ui/useCarregar';
-import { FotoDoColega } from './FotoDoColega';
+import { FotoDoColega, fotoDoColega } from './FotoDoColega';
 import { AtividadeRecente, Destaques, Insignias, RecordesDeCarga } from './SecoesDoPerfilDoColega';
 
 const FOTO = 88;
@@ -37,6 +40,10 @@ const FOTO = 88;
  * carga. Aberto pelo autor de um post ou comentário e pela lista de colegas. Só com internet e nada fica no aparelho: sem
  * conexão a folha diz isso e não mostra o que tinha lido. Reservado e visto por outro aluno: só nome e iniciais. O
  * próprio aluno vê tudo e ganha o atalho "Editar meu perfil". Nunca peso corporal, medidas, dieta, saúde nem horário.
+ * Tocar na foto (depois de carregada) abre o visualizador em tela cheia; Esc o fecha e a folha continua. As redes (V129) só
+ * aparecem quando a API as manda (o colega ligou a opção em Meus dados e o perfil não está reservado), abrem fora do app
+ * pelo `abrirLinkExterno`, sem token; no próprio perfil não aparecem (a API sempre manda as do dono, e a fileira diria que
+ * os colegas as veem).
  */
 export function FolhaPerfilDoColega({ autorId, online, aoFechar }: { autorId: string | null; online: boolean; aoFechar: () => void }) {
   // Cada abertura (e cada volta da internet) é uma leitura nova: o colega pode ter reservado o perfil ou saído no meio-tempo,
@@ -81,6 +88,8 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
   // Reservado para quem vê: nada da cor nem da moldura (a API nem manda); a faixa da capa fica neutra.
   const tom = reservadoParaMim ? cores.borda : corDoTomDoPerfil(corDoPerfil(perfil.cor).tom, variante);
   const atividade = perfil.atividade;
+  const [fotoAberta, setFotoAberta] = useState(false);
+  const redes = !reservadoParaMim && !perfil.ehVoce && perfil.redes ? redesDoAluno(perfil.redes).links : [];
 
   return (
     <View style={estilos.blocos}>
@@ -92,7 +101,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           {reservadoParaMim
             ? <IniciaisDePerfil nome={perfil.nome} tamanho={FOTO} />
             : <FotoDoColega autorId={perfil.autorId} nome={perfil.nome} temFoto={buscarFotoDoColega(perfil)} tamanho={FOTO}
-                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} />}
+                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} aoAbrir={() => setFotoAberta(true)} />}
         </View>
         <View style={estilos.identidade}>
           <View style={estilos.linha}>
@@ -114,8 +123,13 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
               {perfil.treinosConcluidos !== undefined ? <Texto variante="suave" numerico>{textoDosTreinos(perfil.treinosConcluidos)}</Texto> : null}
             </View>
           )}
+          {redes.length ? <View style={estilos.redes}><RedesSociais modo="leitura" redes={redes} de={perfil.nome} /></View> : null}
         </View>
       </View>
+      {fotoAberta ? (
+        <VisualizadorDeImagens titulo={`Foto de ${perfil.nome}`} inicial={0} aoFechar={() => setFotoAberta(false)}
+          imagens={[{ chave: `colega:${perfil.autorId}`, descricao: `Foto de perfil de ${perfil.nome}`, carregar: () => fotoDoColega(perfil.autorId) }]} />
+      ) : null}
 
       {perfil.ehVoce ? (
         <View style={estilos.meu}>
@@ -150,4 +164,5 @@ const estilos = StyleSheet.create({
   // Nível num selo de contorno na cor do colega; o número fica na cor do texto (o laranja do claro não serve de texto).
   nivel: { borderWidth: 1, borderRadius: 999, paddingHorizontal: espaco(1.25), paddingVertical: 2 },
   meu: { gap: espaco(1) },
+  redes: { marginTop: espaco(0.5) },
 });

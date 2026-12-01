@@ -17,6 +17,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DestaqueDoPerfil;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PaginaDeColegas;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PerfilResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RecordeDoColega;
+import br.com.treinos.api.comunidade.dto.ComunidadeDtos.RedesDoColega;
 import br.com.treinos.api.recordes.RecordesService;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
@@ -70,7 +71,8 @@ public class ColegasDaComunidadeService {
 
     /**
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
-     * Senão traz nível (do XP; o XP em si nunca sai), insígnias, destaques, cor, moldura, foto (só se tem), atividade (só datas) e recordes de carga.
+     * Senão traz nível (do XP; o XP em si nunca sai), insígnias, destaques, cor, moldura, foto (só se tem), atividade (só datas), recordes de
+     * carga e, só se o dono ligou a opção em Meus dados (ou é o próprio aluno), as redes preenchidas (V129). O filtro é daqui, nunca da tela.
      */
     @Transactional(readOnly = true)
     public PerfilResponse perfil(UUID autorId, UsuarioAutenticado eu) {
@@ -95,7 +97,8 @@ public class ColegasDaComunidadeService {
                 todas, destaques(aluno, ganhas),
                 (aluno.getPerfilCor() == null ? CorDoPerfil.PADRAO : aluno.getPerfilCor()).name(),
                 (aluno.getPerfilMoldura() == null ? MolduraDoPerfil.PADRAO : aluno.getPerfilMoldura()).name(),
-                fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje), recordes(aluno));
+                fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje), recordes(aluno),
+                ehVoce || aluno.isRedesNaComunidade() ? RedesDoColega.de(aluno) : null);
     }
 
     /**

@@ -1,8 +1,11 @@
 import { Ellipsis, Megaphone, MessageSquare, Pin, Users } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { CodigoDeReacao, PostDoMural } from '../api/comunidadeTipos';
 import { rotuloDoTipo, textoDasDenuncias, textoDeComentarios } from '../dominio/comunidade';
+import { gradeDaPublicacao, rotuloDaFotoDoPost } from '../dominio/formatoDaFotoDoFeed';
+import { VisualizadorDeImagens } from '../fotos/VisualizadorDeImagens';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
 import { Cartao } from '../ui/Cartao';
@@ -22,6 +25,9 @@ import { CapaDoVideo } from './CapaDoVideo';
  * equipe respondeu; o número de denúncias só para a equipe (`post.denuncias`). O vídeo é o texto como título e a
  * `CapaDoVideo` (player só depois do toque, "Abrir no YouTube" sempre); a enquete, a pergunta como título e o
  * `BlocoDaEnquete`. Fotos e capa só pela rota com token. `grupo` (só a equipe) = nome do pod do post, num selo neutro.
+ * Fotos (01/12): grade 4:5 no formato do feed (`dominio/formatoDaFotoDoFeed`: uma na largura do cartão, duas e três numa linha,
+ * quatro em 2×2, até 70% da altura da janela), recorte `cover`; cada uma é um botão que abre o `VisualizadorDeImagens` (foto
+ * inteira, "2 de 3", setas). O cartão em si não é tocável: o toque na foto não disputa com nada.
  */
 export function CartaoDoPost({
   post, baixarFoto, baixarCapa, aoAbrirPerfil, aoReagir, ocupado, aoComentarios, aoAbrirMenu, aoAbrirFora,
@@ -51,6 +57,15 @@ export function CartaoDoPost({
   const video = post.tipo === 'VIDEO';
   const enquete = post.tipo === 'ENQUETE' ? post.enquete ?? null : null;
   const denuncias = post.denuncias ?? 0;
+  const { height } = useWindowDimensions();
+  const [larguraDasFotos, setLarguraDasFotos] = useState(0);
+  const [fotoAberta, setFotoAberta] = useState<number | null>(null);
+  const total = post.fotos.length;
+  const grade = gradeDaPublicacao(total, larguraDasFotos, height, VAO_DAS_FOTOS);
+  const descricao = (i: number) => (total > 1 ? `Foto ${i + 1} de ${total} da publicação de ${post.autorNome}` : `Foto da publicação de ${post.autorNome}`);
+  // shortcut: o visualizador baixa a foto de novo (a da lista está no `useCarregar` do cartão); até 4 fotos de 300 KB por
+  // publicação aberta. Trocar por um cache de blobs por id se o mural crescer ou o limite da API apertar.
+  const imagens = post.fotos.map((id, i) => ({ chave: `mural-foto:${id}`, descricao: descricao(i), carregar: () => baixarFoto(id) }));
   return (
     <Cartao>
       <AutorDoPost post={post} aoAbrirPerfil={aoAbrirPerfil} acao={aoAbrirMenu ? (
@@ -79,13 +94,21 @@ export function CartaoDoPost({
           aoMostrarVotos={aoMostrarVotos} baixarFotoDoVotante={baixarFotoDoVotante} />
       ) : null}
 
-      {post.fotos.length ? (
-        <View style={estilos.fotos}>
-          {post.fotos.map((id, i) => (
-            <ImagemProtegida key={id} chave={`mural-foto:${id}`} carregar={() => baixarFoto(id)} tamanho={140}
-              descricao={`Foto ${i + 1} de ${post.fotos.length} da publicação de ${post.autorNome}`} />
-          ))}
+      {total ? (
+        <View style={estilos.fotos} onLayout={(e) => setLarguraDasFotos(Math.floor(e.nativeEvent.layout.width))}>
+          {grade ? post.fotos.map((id, i) => (
+            // Botão próprio: o `imagebutton` da `ImagemProtegida` não vira papel nenhum na web (como em `MidiasDoTreino`).
+            <Pressable key={id} accessibilityRole="button" accessibilityLabel={rotuloDaFotoDoPost(i, total, post.autorNome)}
+              onPress={() => setFotoAberta(i)} style={estilos.foto}>
+              <ImagemProtegida chave={`mural-foto:${id}`} carregar={() => baixarFoto(id)} tamanho={grade.largura} altura={grade.altura}
+                descricao={descricao(i)} dentroDeBotao />
+            </Pressable>
+          )) : null}
         </View>
+      ) : null}
+      {fotoAberta !== null ? (
+        <VisualizadorDeImagens imagens={imagens} inicial={fotoAberta} aoFechar={() => setFotoAberta(null)}
+          titulo={total > 1 ? `Fotos da publicação de ${post.autorNome}` : `Foto da publicação de ${post.autorNome}`} />
       ) : null}
 
       <View style={[estilos.linha, estilos.rodape, { borderTopColor: cores.divisor }]}>
@@ -103,9 +126,12 @@ export function CartaoDoPost({
   );
 }
 
+const VAO_DAS_FOTOS = espaco(1);
+
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexWrap: 'wrap' },
-  fotos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  fotos: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO_DAS_FOTOS },
+  foto: { borderRadius: RAIO },
   rodape: { borderTopWidth: 1, paddingTop: espaco(1), columnGap: espaco(2), rowGap: espaco(0.5) },
   // Hover e pressionado pintam `sobre` (`ui/sobre`); o respiro e o raio dão forma ao fundo.
   interacao: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, borderRadius: RAIO, paddingHorizontal: espaco(1), marginHorizontal: -espaco(1) },
