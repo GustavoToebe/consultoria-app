@@ -8,9 +8,10 @@ import { SEM_DADO } from '../../dominio/formatos';
 import { situacaoDoLimite } from '../../dominio/limiteDeAlunos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { escalar } from '../../dominio/preferencias';
-import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, paraRevisarDaEquipe, percentualNoPrazo, REGRA_ALUNOS_ATIVOS, REGRA_ATUALIZACOES, REGRA_DA_EQUIPE, REGRA_DA_EQUIPE_ATUALIZACOES, resumoDasAtualizacoes, textoDoResumo, totalDoMes, type LinhaDaTabelaDaEquipe } from '../../dominio/numeros';
-import { espaco, LARGURA_FORMULARIO, LARGURA_MAXIMA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, REGRA_ALUNOS_ATIVOS, REGRA_ATUALIZACOES, REGRA_DA_EQUIPE, REGRA_DA_EQUIPE_ATUALIZACOES, resumoDasAtualizacoes, textoDoResumo, totalDoMes, type LinhaDaTabelaDaEquipe } from '../../dominio/numeros';
+import { espaco, LARGURA_FORMULARIO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { ICONE_DO_SELO } from '../../treinador/iconesDosSelos';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
@@ -70,7 +71,9 @@ export default function NumerosDoTreinador() {
 
   const percentual = atual ? percentualNoPrazo(atual) : null;
   const paraRevisar = paraRevisarDaEquipe(equipe);
-  const semAtualizacoesNoMes = atual !== null && totalDoMes(atual) === 0;
+  // A API manda nulo no mês sem atualização contável e a quem não pode vê-las: o cartão diz qual dos dois (01/12).
+  const { pode } = useSessao();
+  const motivoDoMes = atual ? motivoSemAtualizacoes(atual, pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER')) : undefined;
 
   return <Tela bordas={['top']} folga={width >= LARGURA_MENU_LATERAL ? espaco(3.5) : undefined}>
     <Cabecalho titulo="Números" mostrarMarca="celular"
@@ -79,19 +82,19 @@ export default function NumerosDoTreinador() {
     {numeros.carregando && !meses ? <Esqueleto /> : null}
     {meses && meses.length === 0 ? <Vazio titulo="Sem números ainda" texto="Quando houver alunos e atualizações, as contagens aparecem aqui." /> : null}
     {/* Quatro por linha, 2 + 2 ou 1 (a mesma grade da Visão geral do Financeiro); "Para revisar" só existe com a equipe. */}
-    {/* Tela larga: revisão (24/11): no mesmo teto das colunas de baixo (`LARGURA_MAXIMA`), para as bordas direitas
-        coincidirem; antes os indicadores iam até o fim da área e as tabelas paravam em 1800 px. */}
-    {temMeses ? <View style={estilos.teto}><GradeDeIndicadores minimo={211}>
+    {/* Regra de largura (30/11): sem teto próprio, os indicadores e as colunas vão até a borda da área (a `Tela` já põe os
+        1800 da preferência Limitada); as bordas direitas coincidem porque os dois blocos têm a largura toda. */}
+    {temMeses ? <GradeDeIndicadores minimo={211}>
       <CartaoDeIndicador rotulo="Alunos ativos hoje" valor={contagemParaTela(atual?.alunosAtivos)} estado={estadoDe(atual?.alunosAtivos)} />
       <CartaoDeIndicador rotulo="No prazo no mês atual" valor={percentualParaTela(percentual)} tom="sucesso"
         estado={percentual === null ? 'indisponivel' : percentual === 0 ? 'zero' : 'valor'}
-        motivo={semAtualizacoesNoMes ? 'Nenhuma atualização no mês' : undefined}
+        motivo={motivoDoMes}
         detalhe={atual ? baseDoPercentualNoPrazo(atual) : null} />
       <CartaoDeIndicador rotulo="Atrasadas" valor={contagemParaTela(atual?.atualizacoesAtrasadas)} tom="perigo"
-        estado={estadoDe(atual?.atualizacoesAtrasadas)} detalhe="No mês atual" />
+        estado={estadoDe(atual?.atualizacoesAtrasadas)} motivo={motivoDoMes} detalhe="No mês atual" />
       {equipe ? <CartaoDeIndicador rotulo="Para revisar" valor={contagemParaTela(paraRevisar)} tom="atencao"
         estado={estadoDe(paraRevisar)} detalhe="Hoje, somando a equipe" /> : null}
-    </GradeDeIndicadores></View> : null}
+    </GradeDeIndicadores> : null}
     {/* A mesma árvore empilhada e lado a lado (só o estilo muda): as tabelas não remontam ao trocar de modo. Empilhado, a
         ordem é Mês a mês, Equipe hoje, Como contamos. */}
     {temMeses || equipe ? <View onLayout={aoMedir} style={[estilos.colunas, ladoALado ? estilos.ladoALado : null]}>
@@ -165,8 +168,8 @@ const ESPACO_ENTRE = espaco(3);
 /** Recuo interno do `Cartao` a partir de 768 px de janela (lado a lado só acontece no PC). */
 const RECUO_DO_CARTAO = espaco(2.5);
 
-/** Legenda da tabela mensal (no próprio grupo, P5): o mês corrente é parcial e "—" não é zero. */
-const LEGENDA = `Mês atual: dados até hoje. ${SEM_DADO} = indisponível.`;
+/** Legenda da tabela mensal (no próprio grupo, P5): o mês corrente é parcial e "—" (sem dado ou sem permissão) não é zero. */
+const LEGENDA = `Mês atual: dados até hoje. ${SEM_DADO} = sem dado no mês, não é zero.`;
 
 /** Estado do cartão de indicador: sem dado é indisponível ("—", nunca zero), zero fica sem tom. */
 function estadoDe(v: number | null | undefined): EstadoDoIndicador {
@@ -206,8 +209,7 @@ function AlunosELimite({ linha }: { linha: LinhaDaTabelaDaEquipe }) {
 }
 
 const estilos = StyleSheet.create({
-  teto: { width: '100%', maxWidth: LARGURA_MAXIMA },
-  colunas: { gap: ESPACO_ENTRE, width: '100%', maxWidth: LARGURA_MAXIMA },
+  colunas: { gap: ESPACO_ENTRE, width: '100%' },
   // Lado a lado cada coluna termina junto com o seu conteúdo (sem esticar até a altura da vizinha): "Como contamos" fica
   // logo abaixo de "Equipe hoje", sem buraco.
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },

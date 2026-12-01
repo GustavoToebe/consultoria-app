@@ -441,6 +441,30 @@ class NumerosIntegrationTest extends AbstractIntegrationTest {
         assertThat(mes(corpo, 3).path("atualizacoesAtrasadas").isNull()).isTrue();
     }
 
+    /** Defeito de 01/12: linha (importada ou de seed) com prazo anterior ao cadastro do aluno inflava um mês sem alunos. */
+    @Test
+    void linhaComPrazoAntesDoCadastroDoAlunoNaoContaNoPrazoNemAtrasada() throws Exception {
+        UUID enviou = api.criarAluno(admin, "Aluno importado que enviou");
+        UUID naoEnviou = api.criarAluno(admin, "Aluno importado que não enviou");
+        UUID consultoria = consultoriaDe(enviou);
+        banco.update("update consultoria set criado_em=? where id=?", quando(atual.minusMonths(5), 1, 12, 0), consultoria);
+        YearMonth m3 = atual.minusMonths(3);
+        YearMonth m1 = atual.minusMonths(1);
+        banco.update("update aluno set criado_em=? where id in (?,?)", quando(m1, 20, 12, 0), enviou, naoEnviou);
+        UUID versao = versaoDoQuestionario(consultoria);
+        // M-3, antes do cadastro: uma enviada no prazo e uma aberta vencida (pasta vigente, com treino publicado).
+        atualizacao(consultoria, enviou, versao, m3.atDay(10), null, quando(m3, 9, 12, 0));
+        atualizacao(consultoria, naoEnviou, versao, m3.atDay(15), null, null);
+        // Controle: depois do cadastro a linha conta normalmente.
+        atualizacao(consultoria, enviou, versao, m1.atDay(25), null, quando(m1, 24, 12, 0));
+
+        JsonNode corpo = numeros(admin);
+        assertThat(mes(corpo, 2).path("alunosAtivos").asLong()).isZero();
+        assertThat(mes(corpo, 2).path("atualizacoesNoPrazo").isNull()).isTrue();
+        assertThat(mes(corpo, 2).path("atualizacoesAtrasadas").isNull()).isTrue();
+        assertThat(mes(corpo, 4).path("atualizacoesNoPrazo").asLong()).isEqualTo(1);
+    }
+
     @Test
     void pastaVencidaDeOutraConsultoriaNaoEntraNaContagem() throws Exception {
         UUID meu = alunoAntigo(admin, "Aluno da consultoria A");
