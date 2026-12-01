@@ -23,7 +23,7 @@ Fonte: levantamento de 30/11/2026 (conversa com o Gustavo; base `07ec9d43`/`354e
 
 Fuso: Brasília. Vencida = `ABERTA` com vencimento < hoje. Dinheiro em centavos. Texto de interface em português, sem `alert()`. Nunca valor em push, log ou auditoria (resumo fixo).
 
-**Migration `V122__inadimplencia.sql`** (número real, direto na `main`; a outra frente, ainda sem commit, usa V199/V200 provisórios):
+**Migration `V124__inadimplencia.sql`** (a frente de notas no treino e agenda entrou antes com V122 e V123; esta foi a V122 até o rebase de 30/11):
 - `lembrete_configuracao`: `atraso_aviso_ligado boolean NOT NULL DEFAULT false`, `atraso_aviso_dias smallint NOT NULL DEFAULT 3 CHECK (1..60)`, `pausa_automatica_ligada boolean NOT NULL DEFAULT false`, `pausa_automatica_dias smallint NOT NULL DEFAULT 10 CHECK (3..60)`.
 - `aluno`: `pausa_automatica_nunca boolean NOT NULL DEFAULT false` (só leitura na JPA; update dirigido no `AlunoRepository`, como `acesso_desativado_*`).
 - `cobranca_aluno`: `valor_original_centavos bigint NULL CHECK (> 0)`, `vencimento_original date NULL` (preenchidos na primeira mudança).
@@ -55,7 +55,7 @@ Fuso: Brasília. Vencida = `ABERTA` com vencimento < hoje. Dinheiro em centavos.
 ## Passos e unidades
 Cada unidade trabalha num worktree próprio (`../consultoria-app-w/<id>`), com lista exclusiva de arquivos; a sessão principal integra por patch.
 
-Base (sessão principal): V124, campos das entidades (`ConfiguracaoDeLembretes`, `Aluno`, `CobrancaAluno`), contagens dos testes de migration.
+Base (sessão principal): V124 (era V122 antes do rebase), campos das entidades (`ConfiguracaoDeLembretes`, `Aluno`, `CobrancaAluno`), contagens dos testes de migration.
 
 Backend (depois da base): T-002 vencidas único + inadimplentes por aluno + painel; T-003 pendências de cobrança; T-004 lista de alunos (`emAtraso`, `ordem=ATRASO`, `diasDeAtraso`); T-005 mudar vencimento e dar desconto; T-006 configuração (atraso e pausa), pausa automática, aviso prévio, exceção por aluno; T-007 `emailDaConsultoria` no `/eu`.
 
@@ -83,7 +83,7 @@ Push e regra de atenção (onda final, depois que a frente de notas no treino e 
 - O e-mail de aviso prévio da pausa tem uma tentativa só e sai mesmo para o aluno que desligou os lembretes (é aviso de acesso, não lembrete) e leva o valor em R$.
 - A lógica de destino do e-mail do aviso prévio repete a de `PreparoDoLembrete.destino`; unificar quando mexer num dos dois.
 - O motivo do ajuste fica em `cobranca_aluno.motivo` (mesma coluna do cancelamento e da renegociação, que já entra na exportação LGPD do próprio aluno); nunca vai a log, provedor ou tela do aluno.
-- Migration V124 é o número real; a frente de notas (V199/V200 provisórios) entra antes e, ao renumerar, esta vira o próximo número livre (renomear o arquivo e acertar as contagens de `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`).
+- Migration renumerada de V122 para V124 no rebase de 30/11 (o lote do treino ficou com V122 e V123; contagem 123 nos testes de migration).
 - Compatibilidade com o app instalado resolvida na API (rotas e campos deprecados acima); a ordem de publicação não importa, mas remover os deprecados só sem APK antigo.
 - `PagamentosDoAluno.reativarSeQuitou` ignora a vencida da Kiwify (ordem O3 do orquestrador, 30/11; teste em `PausaAutomaticaSemKiwifyIntegrationTest`): quem foi pausado e pagou a outra cobrança volta, mesmo com a Kiwify vencida aberta. Efeito colateral: a pausa MANUAL "até quitar" de um aluno cuja única vencida é da Kiwify também sai ao próximo pagamento ou cancelamento de qualquer cobrança dele.
 - Revisão independente de 30/11 (backend): corrigidos desconto em parcela de contrato fechado ou de acordo (agora 409, só o vencimento muda), aviso prévio que vence e é refeito (`RegraDaPausaAutomatica.avisoVale`), mudar o vencimento reativa quem só estava pausado por aquela vencida, inativar usa o vencimento original da dívida. Resolvidos na sequência: botão "Dar desconto" escondido por ação e Kiwify fora da pausa automática. Fica: `CobrancaAluno.ajustada` sobrescreve o `motivo` anterior.
