@@ -384,8 +384,9 @@ for (const largura of [390, 1280]) {
     expect(antes(adicionar, modelos)).toBe(true);
     expect(antes(modelos, cardio)).toBe(true);
     await excluir.click();
-    await expect(page.getByText(/Sessão “.*” removida\./)).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    // 01/12 (F1, D3 de `serie-que-some-01-12.md`): o desfazer da remoção é o "Desfazer: <rótulo>" da barra, que diz o que
+    // volta (no celular só o ícone, com o mesmo nome); a faixa "Sessão … removida." com "Desfazer" saiu.
+    await page.getByRole('button', { name: /^Desfazer: Sessão “.*” removida$/ }).click();
     await expect(page.getByRole('button', { name: /^Mais ações da sessão/ }).first()).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);

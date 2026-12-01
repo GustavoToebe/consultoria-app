@@ -130,8 +130,8 @@ test.describe('alternativas de troca no PC (1280)', () => {
     // O principal virou a alternativa e o antigo ficou como alternativa dele.
     await expect(page.getByRole('button', { name: new RegExp(`^Exercício 1 de 7: ${HALTERES.nome}`) })).toBeVisible();
     await expect(page.getByRole('button', { name: `Remover a alternativa ${SUPINO.nome}`, exact: true })).toBeVisible();
-    await expect(page.getByText(`“${SUPINO.nome}” trocado por “${HALTERES.nome}” em todas as sessões.`)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Desfazer', exact: true })).toBeVisible();
+    // 01/12 (F1, D3): o desfazer é o "Desfazer: <rótulo>" da barra, com o nome da troca.
+    await expect(page.getByRole('button', { name: `Desfazer: “${SUPINO.nome}” trocado por “${HALTERES.nome}” em todas as sessões`, exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await expect.poll(() => corpoSalvo(api.pedidos)?.sessoes[0].exercicios[0]).toMatchObject({

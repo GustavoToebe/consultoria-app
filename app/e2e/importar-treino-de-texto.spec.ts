@@ -79,7 +79,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toHaveCount(0);
     await expect(page.getByText(/^1 sessão · /)).toBeVisible();
     await expect(page.getByText('Treino A - Peito e costas', { exact: false }).first()).toBeVisible();
-    await expect(page.getByText('Treino colado trazido para o editor.', { exact: false })).toBeVisible();
+    // 01/12 (F1, D3): o desfazer é o "Desfazer: <rótulo>" da barra (no celular só o ícone, com o mesmo nome).
+    const desfazer = page.getByRole('button', { name: 'Desfazer: Treino colado trazido para o editor', exact: true });
+    await expect(desfazer).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
 
     // Salvar grava o que veio do texto, com o vínculo da biblioteca.
@@ -90,7 +92,7 @@ for (const largura of [390, 1280]) {
     expect(salvo[0].exercicios.map((e) => [e.nome, e.exercicioId])).toEqual([['Supino inclinado máquina', 'ex-supino'], ['Puxada frontal aberta', 'ex-puxada']]);
     expect(salvo[0].exercicios[0].series.map((s) => s.tipo)).toEqual(['FEEDER', 'FEEDER', 'WORKING']);
 
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await desfazer.click();
     await expect(page.getByText(/^1 sessão · /)).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
