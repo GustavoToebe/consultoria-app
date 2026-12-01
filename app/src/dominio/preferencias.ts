@@ -33,6 +33,8 @@ export type Movimento = 'SISTEMA' | 'REDUZIDO';
 export type CorDasSeries = 'TIPO' | 'ACAO';
 /** Prévia do aluno ao lado da série aberta no editor de treino (28/11): pela largura da série, sempre aberta ou sempre minimizada. */
 export type PreviaNoEditor = 'AUTOMATICA' | 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA';
+/** Forma de ver o editor de treino: `SIMPLES` mostra uma linha por exercício, `AVANCADO` a tabela de séries. Nada disso é guardado no treino. */
+export type ModoDoEditor = 'SIMPLES' | 'AVANCADO';
 export type ModoPdfDieta = 'simples' | 'detalhado';
 
 /** Última escolha da folha "PDF da dieta". Fica no aparelho, como as outras preferências. */
@@ -66,6 +68,8 @@ export interface Preferencias {
    * na série larga e minimiza na estreita; o Minimizar e o Prévia do editor gravam as duas fixas.
    */
   previaNoEditor: PreviaNoEditor;
+  /** Só treinador: modo do editor de treino neste aparelho; `null` = nunca escolheu (o "Novo treino" recomenda o Simples). */
+  modoDoEditor: ModoDoEditor | null;
   movimento: Movimento;
   /** Só aparece no celular. */
   vibracao: boolean;
@@ -131,6 +135,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   detalhesAbrem: 'LATERAL',
   corDasSeries: 'TIPO',
   previaNoEditor: 'AUTOMATICA',
+  modoDoEditor: null,
   movimento: 'SISTEMA',
   vibracao: true,
   graficos: true,
@@ -169,6 +174,8 @@ const MOVIMENTOS: readonly Movimento[] = ['SISTEMA', 'REDUZIDO'];
 const CORES_DAS_SERIES: readonly CorDasSeries[] = ['TIPO', 'ACAO'];
 const PREVIAS_NO_EDITOR: readonly PreviaNoEditor[] = ['AUTOMATICA', 'SEMPRE_ABERTA', 'SEMPRE_MINIMIZADA'];
 
+const MODOS_DO_EDITOR: readonly string[] = ['SIMPLES', 'AVANCADO'];
+
 function entre<T extends string>(valor: unknown, validos: readonly T[], padrao: T): T {
   return typeof valor === 'string' && (validos as readonly string[]).includes(valor) ? (valor as T) : padrao;
 }
@@ -193,6 +200,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     detalhesAbrem: entre(o.detalhesAbrem, DETALHES_ABREM, PREFERENCIAS_PADRAO.detalhesAbrem),
     corDasSeries: entre(o.corDasSeries, CORES_DAS_SERIES, PREFERENCIAS_PADRAO.corDasSeries),
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
+    modoDoEditor: typeof o.modoDoEditor === 'string' && MODOS_DO_EDITOR.includes(o.modoDoEditor) ? (o.modoDoEditor as ModoDoEditor) : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     vibracao: typeof o.vibracao === 'boolean' ? o.vibracao : PREFERENCIAS_PADRAO.vibracao,
     graficos: typeof o.graficos === 'boolean' ? o.graficos : PREFERENCIAS_PADRAO.graficos,

@@ -1,0 +1,242 @@
+import type { Cardio, Configuracao, ConteudoTreino, ExercicioPlano, Serie } from '../api/tipos';
+import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie } from './editorTreino';
+import { nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from './metodologia';
+import { mensagemDaCargaFixa, VALOR_KG_MAXIMO } from './validacaoDeSerie';
+
+/**
+ * Modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`): uma linha "4 × 8 a 10, 90 s" por exercício
+ * no lugar da tabela de séries. Nada novo é guardado: a linha vira N séries de trabalho normais e o "modo" é só a forma
+ * de ver. Tudo aqui é puro (devolve cópia) e nunca produz o que a publicação recusa.
+ */
+
+/** Atalhos de repetições que a linha oferece (o campo também aceita "8", "8-10" e "AMRAP"). */
+export const OPCOES_DE_REPS = ['6 a 8', '8 a 10', '10 a 12', '12 a 15', 'AMRAP'] as const;
+
+/** Mesmo teto de `validacaoDeSerie.problemasDasRepeticoes` (a API aceita de 0 a 500); o Simples pede ao menos 1. */
+const REPS_MAXIMAS = 500;
+const DURACAO_MAXIMA_MIN = 600;
+
+export interface RepsLidas {
+  repsMin: number | null;
+  repsMax: number | null;
+  amrap: boolean;
+}
+
+/** "8", "8 a 10", "8-10", "8–10" ou "AMRAP" (sem caixa, com espaços); vazio, ilegível ou mínimo maior que o máximo dão erro. */
+export function lerReps(texto: string): RepsLidas | { erro: string } {
+  const t = texto.trim().toLowerCase();
+  if (!t) return { erro: 'Informe as repetições, por exemplo 8, 8 a 10 ou AMRAP.' };
+  if (t === 'amrap') return { repsMin: null, repsMax: null, amrap: true };
+  const m = /^(\d{1,3})(?:\s*(?:a|-|–|—)\s*(\d{1,3}))?$/.exec(t);
+  if (!m) return { erro: 'Repetições: use 8, 8 a 10 ou AMRAP.' };
+  const min = Number(m[1]);
+  const max = m[2] === undefined ? min : Number(m[2]);
+  if (min < 1 || max > REPS_MAXIMAS) return { erro: `Repetições entre 1 e ${REPS_MAXIMAS}.` };
+  if (max < min) return { erro: 'A repetição máxima não pode ser menor que a mínima.' };
+  return { repsMin: min, repsMax: max, amrap: false };
+}
+
+/** O inverso de `lerReps`: "8 a 10", "10", "AMRAP"; série sem repetições (por tempo) dá vazio. */
+export function textoDeReps(s: Pick<Serie, 'repsMin' | 'repsMax' | 'amrap'>): string {
+  if (s.amrap) return 'AMRAP';
+  if (s.repsMin == null || s.repsMax == null) return '';
+  return s.repsMin === s.repsMax ? String(s.repsMin) : `${s.repsMin} a ${s.repsMax}`;
+}
+
+export interface LinhaSimples {
+  natureza: 'FORCA' | 'CARDIO';
+  quantidade: number;
+  repsTexto: string;
+  /** Segundos; nulo = sem descanso definido (o "Nenhum" do editor). */
+  descansoSegundos: number | null;
+  /** Só força: carga fixa em kg para todas as séries; nulo = não mexe (ou volta à padrão da metodologia se era fixa). */
+  cargaKg: number | null;
+  /** Só cardio. */
+  duracaoMin: number | null;
+}
+
+const plural = (n: number, singular: string, pluralDe: string) => (n === 1 ? singular : pluralDe);
+const codigoDe = (s: Serie): string => (s.tipo ?? '').trim();
+const valoresUnicos = (chaves: string[]): number => new Set(chaves).size;
+
+/** Chave que diz se duas cargas "são a mesma": sem carga e `NENHUMA` são iguais; a fixa compara o valor. */
+function chaveDaCarga(s: Serie): string {
+  const modo = s.carga?.modo ?? 'NENHUMA';
+  return modo === 'CARGA_FIXA' ? `F${s.carga?.valorKg ?? ''}` : modo;
+}
+
+const chaveDeReps = (s: Serie): string => (s.amrap ? 'A' : `${s.repsMin ?? ''}-${s.repsMax ?? ''}`);
+const chaveDoEsforco = (s: Serie): string => `${s.esforco?.rir ?? ''}/${s.esforco?.rpe ?? ''}`;
+const chaveDaObservacao = (s: Serie): string => s.alvoExtra?.trim() ?? '';
+const chaveDoDescanso = (s: Serie): string => String(s.descansoSegundos ?? '');
+
+/** Cardio só com a duração: sem distância, ritmo, zona, intervalos, intervalado, protocolo, aquecimento nem recuperação. */
+function cardioSoDuracao(c: Cardio | null | undefined): boolean {
+  if (!c) return true;
+  return c.distanciaKm == null && !c.ritmo && c.zona == null && c.intervalos == null && (c.modo == null || c.modo === 'CONTINUO')
+    && c.protocolo == null && c.aquecimentoSeg == null && c.desaquecimentoSeg == null && c.recuperacaoTipo == null && !c.esforcoMaximo;
+}
+
+function motivosDoCardio(series: Serie[]): string[] {
+  if (series.some((s) => !cardioSoDuracao(s.cardio))) return ['Cardio com distância, ritmo ou intervalos'];
+  const motivos: string[] = [];
+  if (valoresUnicos(series.map((s) => String(s.cardio?.duracaoMin ?? ''))) > 1) motivos.push('Duração diferente por série');
+  if (valoresUnicos(series.map(chaveDoDescanso)) > 1) motivos.push('Descanso diferente por série');
+  if (valoresUnicos(series.map(chaveDaObservacao)) > 1) motivos.push('Observação diferente por série');
+  return motivos;
+}
+
+function motivosDaForca(series: Serie[], config: Configuracao | null | undefined): string[] {
+  const motivos: string[] = [];
+  const ehTrabalho = (s: Serie) => tipoPorCodigo(config, s.tipo)?.papel === 'TRABALHO';
+  // A série de trabalho "de verdade" é a primeira de papel TRABALHO; as de outro código viram motivo pelo nome do tipo.
+  const primeira = series.find(ehTrabalho);
+  const base = primeira ? codigoDe(primeira) : null;
+
+  const contagem = new Map<string, number>();
+  for (const s of series) if (codigoDe(s) !== base) contagem.set(codigoDe(s), (contagem.get(codigoDe(s)) ?? 0) + 1);
+  for (const [codigo, n] of contagem) {
+    const nome = nomeDoTipo(config, codigo);
+    if (!nome) motivos.push('Série sem tipo');
+    else if (tipoPorCodigo(config, codigo)?.papel === 'AQUECIMENTO') motivos.push(`${n} ${plural(n, 'série', 'séries')} de ${nome.toLowerCase()}`);
+    else motivos.push(nome);
+  }
+
+  const daBase = series.filter((s) => codigoDe(s) === base);
+  if (base !== null) {
+    const tecnicas = [...new Set(daBase.flatMap((s) => (s.tecnica ? [s.tecnica.tipo] : [])))];
+    for (const t of tecnicas) motivos.push(nomeDaTecnica(config, t));
+    if (daBase.some((s) => s.carga?.modo === 'PERCENTUAL_WS')) motivos.push('Carga em %');
+    else if (valoresUnicos(daBase.map(chaveDaCarga)) > 1) motivos.push('Carga diferente por série');
+    if (valoresUnicos(daBase.map(chaveDeReps)) > 1) motivos.push('Repetições diferentes por série');
+    if (valoresUnicos(daBase.map(chaveDoDescanso)) > 1) motivos.push('Descanso diferente por série');
+    if (valoresUnicos(daBase.map(chaveDoEsforco)) > 1) motivos.push(daBase.some((s) => s.esforco?.rpe != null) ? 'Esforço por série' : 'RIR por série');
+    if (valoresUnicos(daBase.map(chaveDaObservacao)) > 1) motivos.push('Observação diferente por série');
+  }
+  return motivos;
+}
+
+/**
+ * Por que o exercício não cabe na linha simples (D2 a D4 do plano); vazio = simples. Série de trabalho do mesmo tipo e
+ * iguais entre si, sem técnica nem % e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
+ * observação, alternativas, progressão e vídeo são do cartão e nunca tornam o exercício avançado.
+ */
+export function motivosAvancados(ex: ExercicioPlano, config: Configuracao | null | undefined): string[] {
+  const motivos = ex.modalidade === 'CARDIO' ? motivosDoCardio(ex.series) : motivosDaForca(ex.series, config);
+  if (ex.grupoUid) motivos.push('Em grupo (superset, circuito…)');
+  return motivos;
+}
+
+/** A linha do exercício simples; `null` quando ele é avançado. Sem séries, quantidade 0. */
+export function linhaSimples(ex: ExercicioPlano, config: Configuracao | null | undefined): LinhaSimples | null {
+  if (motivosAvancados(ex, config).length) return null;
+  const primeira = ex.series[0];
+  const cardio = ex.modalidade === 'CARDIO';
+  return {
+    natureza: cardio ? 'CARDIO' : 'FORCA',
+    quantidade: ex.series.length,
+    repsTexto: !cardio && primeira ? textoDeReps(primeira) : '',
+    descansoSegundos: primeira?.descansoSegundos ?? null,
+    cargaKg: !cardio && primeira?.carga?.modo === 'CARGA_FIXA' ? (primeira.carga.valorKg ?? null) : null,
+    duracaoMin: cardio ? (primeira?.cardio?.duracaoMin ?? null) : null,
+  };
+}
+
+/** Muda a quantidade sem perder os uids: mantém as primeiras, soma clones da última (ou a série nova) ou tira do fim. */
+function comQuantidade(ex: ExercicioPlano, n: number, config: Configuracao | null | undefined): Serie[] {
+  if (n <= ex.series.length) return ex.series.slice(0, n);
+  let series = ex.series.length ? ex.series : [novaSerie(config, undefined, ex.modalidade)];
+  while (series.length < n) series = duplicarSerie(series, series.length - 1);
+  return series;
+}
+
+function comReps(s: Serie, r: RepsLidas): Serie {
+  if ((s.repsMin ?? null) === r.repsMin && (s.repsMax ?? null) === r.repsMax && !!s.amrap === r.amrap) return s;
+  return { ...s, repsMin: r.repsMin, repsMax: r.repsMax, amrap: r.amrap ? true : null };
+}
+
+function comCargaFixa(s: Serie, kg: number | null, config: Configuracao | null | undefined): Serie {
+  if (kg != null) {
+    if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg === kg) return s;
+    return { ...s, carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: kg } };
+  }
+  // Carga limpa: só a fixa com valor volta à padrão da metodologia (a de trabalho, da WS, e as outras ficam como estão).
+  if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg != null) return { ...s, carga: novaSerie(config, s.tipo ?? undefined).carga };
+  return s;
+}
+
+const inteiroEntre = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
+
+/**
+ * Aplica a linha às séries do exercício simples (nunca mexe em tipo, esforço, observação da série nem técnica). Repetições
+ * em branco não mudam as que já estão (série por tempo continua por tempo). Dado inválido ou exercício avançado: `{erro}`.
+ */
+export function aplicarLinhaSimples(
+  ex: ExercicioPlano,
+  linha: LinhaSimples,
+  config: Configuracao | null | undefined,
+): { exercicio: ExercicioPlano } | { erro: string } {
+  if (motivosAvancados(ex, config).length) return { erro: 'Este exercício tem recursos avançados: edite pela tabela de séries.' };
+  const cardio = ex.modalidade === 'CARDIO';
+  if (!inteiroEntre(linha.quantidade, 0, LIMITE_SERIES)) return { erro: `Séries: de 0 a ${LIMITE_SERIES}.` };
+  const descanso = linha.descansoSegundos;
+  if (descanso != null && !inteiroEntre(descanso, 0, DESCANSO_MAXIMO_SEGUNDOS)) return { erro: `Descanso: de 0 a ${DESCANSO_MAXIMO_SEGUNDOS} s.` };
+
+  let reps: RepsLidas | null = null;
+  if (!cardio && linha.repsTexto.trim()) {
+    const lidas = lerReps(linha.repsTexto);
+    if ('erro' in lidas) return { erro: lidas.erro };
+    reps = lidas;
+  }
+  const kg = cardio ? null : linha.cargaKg;
+  if (kg != null && (!Number.isFinite(kg) || kg <= 0 || kg > VALOR_KG_MAXIMO || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6)) return { erro: mensagemDaCargaFixa() };
+  const duracao = cardio ? linha.duracaoMin : null;
+  if (duracao != null && !inteiroEntre(duracao, 1, DURACAO_MAXIMA_MIN)) return { erro: `Duração de 1 a ${DURACAO_MAXIMA_MIN} minutos.` };
+
+  const series = comQuantidade(ex, linha.quantidade, config).map((original) => {
+    let s = original;
+    if ((s.descansoSegundos ?? null) !== descanso) s = { ...s, descansoSegundos: descanso };
+    if (cardio) return (s.cardio?.duracaoMin ?? null) === duracao ? s : { ...s, cardio: { ...(s.cardio ?? {}), duracaoMin: duracao } };
+    if (reps) s = comReps(s, reps);
+    return comCargaFixa(s, kg, config);
+  });
+  return { exercicio: { ...ex, series } };
+}
+
+/**
+ * O exercício novo herda do de cima (só no simples, D9): quantidade, repetições e descanso (no cardio, a duração). Carga
+ * volta à padrão da metodologia e a observação da série fica vazia; tipo e esforço são os do de cima (iguais entre as
+ * séries, pois ele é simples). De cima avançado, vazio ou de outra natureza, o novo fica como está. Não toca no de cima.
+ */
+export function herdarDoDeCima(deCima: ExercicioPlano | null, novo: ExercicioPlano, config: Configuracao | null | undefined): ExercicioPlano {
+  if (!deCima || deCima.series.length === 0 || motivosAvancados(deCima, config).length) return novo;
+  const cardio = deCima.modalidade === 'CARDIO';
+  if (cardio !== (novo.modalidade === 'CARDIO')) return novo;
+  const series = deCima.series.map((s) => {
+    const clone: Serie = { ...duplicarSerie([s], 0)[1], alvoExtra: null };
+    return cardio ? clone : { ...clone, carga: novaSerie(config, clone.tipo ?? undefined, novo.modalidade).carga };
+  });
+  return { ...novo, series };
+}
+
+export interface ExercicioAvancado {
+  sessaoUid: string;
+  exercicioUid: string;
+  nome: string;
+  motivos: string[];
+}
+
+/** Os exercícios do plano que não cabem no simples, com o porquê: o aviso de "voltar ao simples". */
+export function avancadosDoPlano(conteudo: Pick<ConteudoTreino, 'sessoes'>, config: Configuracao | null | undefined): ExercicioAvancado[] {
+  return conteudo.sessoes.flatMap((sessao) =>
+    sessao.exercicios.flatMap((ex) => {
+      const motivos = motivosAvancados(ex, config);
+      return motivos.length ? [{ sessaoUid: sessao.uid, exercicioUid: ex.uid, nome: ex.nome, motivos }] : [];
+    }),
+  );
+}
+
+/** Uma linha por exercício: "Supino reto: 2 séries de aquecimento, Rest-pause". */
+export function textoDoAvisoDeVoltar(lista: readonly ExercicioAvancado[]): string[] {
+  return lista.map((e) => `${e.nome.trim() || 'Exercício sem nome'}: ${e.motivos.join(', ')}`);
+}
