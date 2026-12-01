@@ -105,7 +105,7 @@ for (const contexto of ['aluno', 'modelo'] as const) {
 
       // (b) Orientações abre no cartão da coluna central: à direita da lista e, com o Total ao lado, à esquerda dele.
       await page.getByRole('group', { name: 'Complementos do plano' }).getByRole('button', { name: /^Orientações,/ }).click();
-      // O título do cartão (a prévia ao lado repete "Orientações" num h3).
+      // O título do cartão.
       await expect(cartao(page).getByRole('heading', { name: 'Orientações', exact: true, level: 2 })).toBeVisible();
       const orientacoes = await caixa(cartao(page));
       expect(orientacoes.x).toBeGreaterThan(lista.direita);
@@ -113,16 +113,14 @@ for (const contexto of ['aluno', 'modelo'] as const) {
       else expect(orientacoes.y).toBeGreaterThan((await caixa(page.getByRole('heading', { name: 'Total do dia', exact: true }))).base);
       // A lista de orientações usa a largura (lado a lado: lista 40% | editor 60%, até a borda de dentro do cartão).
       const editorDaOrientacao = await caixa(page.getByRole('group', { name: 'Editando orientação 1' }));
-      const previaAberta = (await page.getByRole('region', { name: 'Como o aluno vê' }).count()) > 0;
-      const fimDoEditor = previaAberta ? (await caixa(page.getByRole('region', { name: 'Como o aluno vê' }))).x - 24 : (await conteudoDoCartao(page)).direita;
-      expect(fimDoEditor - editorDaOrientacao.direita).toBeLessThan(26);
+      // Sem a prévia ao lado desde 01/12 (D7): vai até a borda de dentro do cartão.
+      await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+      expect((await conteudoDoCartao(page)).direita - editorDaOrientacao.direita).toBeLessThan(26);
 
-      // (c) Observações: o campo vai até o fim da parte do editor (sem o teto de leitura de ~620 px).
+      // (c) Observações: o campo vai até o fim do cartão (sem o teto de leitura de ~620 px).
       await page.getByRole('group', { name: 'Complementos do plano' }).getByRole('button', { name: /^Observações,/ }).click();
       const campo = await caixa(page.getByLabel('Observações (opcional)'));
-      const previa = page.getByRole('region', { name: 'Como o aluno vê' });
-      const fim = (await previa.count()) > 0 ? (await caixa(previa)).x - 24 : (await conteudoDoCartao(page)).direita;
-      expect(fim - campo.direita).toBeLessThan(26);
+      expect((await conteudoDoCartao(page)).direita - campo.direita).toBeLessThan(26);
       expect(campo.width).toBeGreaterThan(640);
 
       expect(naoTratadas).toEqual([]);

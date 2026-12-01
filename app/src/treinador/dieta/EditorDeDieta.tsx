@@ -32,6 +32,7 @@ import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { AtualizacaoDoPlano } from '../plano/AtualizacaoDoPlano';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
+import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { ComColunas } from '../plano/ColunasDoEditor';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
@@ -61,7 +62,8 @@ import { VariacoesNoTopo } from './VariacoesDaDieta';
  * no plano do aluno, o cabeçalho e a `BarraDoPlano` do treino do aluno. Dias da semana, variação e água moram na
  * "Configuração do plano" recolhida (com o resumo à vista); as abas das variações e o aviso dos dias ficam fora, à vista. Com 960 px de conteúdo (`TelaDoEditor colunas`), as
  * refeições viram uma lista à esquerda e a escolhida abre inteira à direita (inspetor); os complementos (30/11) entram
- * nesse índice depois das refeições e abrem no mesmo lugar, com a prévia do aluno (`ComplementoNoEditor`). Abaixo disso,
+ * nesse índice depois das refeições e abrem no mesmo lugar (`ComplementoNoEditor`). A prévia do aluno é uma só, a dieta
+ * inteira no "Ver como o aluno" (D7 de 01/12: no cabeçalho do modelo; no plano do aluno, na `BarraDoPlano`). Abaixo disso,
  * os cartões empilhados que abrem e fecham e, no fim, o cartão dos complementos com abas; da faixa `larga` em diante (1600 de área) o total do dia vira a 3ª coluna, fixa ao rolar, e as três
  * preenchem a largura (`larguraDoTotalNaColuna`). O modelo de uma refeição só fica sempre empilhado e aberto. Com variações por dia, total, refeições e
  * folhas agem na variação aberta (`secao`): toda escrita passa por `mudarRefeicoesDaSecao` com o uid dela, nunca na raiz.
@@ -147,10 +149,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const titulo = modelo ? tituloDoModelo(unica ? 'REFEICAO' : 'PLANO_DIETA') : tituloDoPlanoDoAluno('dieta', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
   const nomeDoModelo = modelo ? estado.titulo.trim() : '';
+  // D7 (01/12): no modelo de dieta, um único "Ver como o aluno" no cabeçalho com a dieta inteira (o plano do aluno o tem na
+  // `BarraDoPlano`); o modelo de uma refeição só não tem (o aluno nunca vê uma refeição solta; a Ajuda lista só o de dieta).
+  const previaDoModelo = unica ? undefined : (): PreviaDoPlano => ({ tipo: 'dieta', estado });
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
         aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={editor} receita={receita} /> : undefined} />
+        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} /> : undefined} />
     : <Cabecalho titulo={titulo} descricao="Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
   const semValor = itensSemValorNoTotal(refs);
   const escolhaAtual = escolhaValida(escolha, refs.map((r) => r.uid), veErgogenicos);
@@ -197,7 +202,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
       colunas={!unica}
       cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
-      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={editor} receita={receita} />) : <BarraDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} />}>
+      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} />) : <BarraDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>
@@ -412,7 +417,7 @@ function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar }:
 /**
  * Os complementos no índice (30/11), depois das refeições e do "Adicionar próxima refeição": Orientações, Observações,
  * Suplementação e, com `ERGOGENICO_LER`, Outros, com a contagem e o que falta (`dominio/indiceDaDieta`). Tocar abre o
- * complemento na coluna do editor, com a prévia do aluno.
+ * complemento na coluna do editor.
  */
 function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher }: {
   conteudo: ConteudoDieta;

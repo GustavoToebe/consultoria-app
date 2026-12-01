@@ -7,10 +7,9 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
 
 /**
  * Editor de dieta › Complementos na tela larga. Desde 30/11, em duas colunas (a partir de 1280) cada complemento é um item
- * do índice e abre na coluna do editor, com "Como o aluno vê" pela preferência `previaNoEditor` (na Automática, ao lado
- * só com a coluna a partir de 1360: minimizada em 1920, ao lado em 3440; "Prévia" grava Sempre aberta, que abaixo de 1100
- * põe a prévia embaixo). Orientações em duas partes (lista como `listbox` à esquerda e o editor da selecionada à direita)
- * quando a parte do editor tem 720 px ou mais; abaixo disso, edição na própria linha. Na Suplementação o nome na coluna
+ * do índice e abre na coluna do editor, sem prévia própria (01/12, D7: a prévia do aluno é a da dieta inteira, "Ver
+ * como o aluno"). Orientações em duas partes (lista como `listbox` à esquerda e o editor da selecionada à direita)
+ * quando o cartão tem 720 px ou mais; abaixo disso, edição na própria linha. Na Suplementação o nome na coluna
  * toda, com o link do produto em "Abrir produto" no ⋯ da linha. Empilhado (cartão com abas), como antes. Capturas com
  * `E2E_CAPTURAS`: `<base>/complementos-<aba>-<largura>-<tema>.png`. Só dados fictícios.
  */
@@ -73,10 +72,7 @@ async function abrir(page: Page, { largura, conteudo = CONTEUDO, tema = 'ESCURO'
 
 /** A partir desta janela (menu aberto) o editor tem duas colunas e os complementos moram no índice. */
 const JANELA_DE_DUAS_COLUNAS = 1280;
-/**
- * O complemento aberto: empilhado, o cartão Complementos; em duas colunas, o cartão da coluna do editor (o primeiro: com
- * a prévia do aluno aberta, os cartões dela ficam dentro dele).
- */
+/** O complemento aberto: empilhado, o cartão Complementos; em duas colunas, o cartão da coluna do editor. */
 const cartao = (page: Page) => (page.viewportSize()!.width >= JANELA_DE_DUAS_COLUNAS
   ? page.locator('#inspetor-da-dieta').getByTestId('cartao').first()
   : page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Complementos' }) }));
@@ -91,15 +87,8 @@ async function abrirComplemento(page: Page, nome: 'Orientações' | 'Observaçõ
   await expect(cartao(page).getByRole('heading', { name: nome, exact: true }).first()).toBeVisible();
 }
 
-/** Na Automática a prévia nasce minimizada com a coluna abaixo de 1360 (1920); o "Prévia" a abre (grava Sempre aberta). */
-async function mostrarPrevia(page: Page) {
-  await expect(previa(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mostrar prévia para o aluno' }).click();
-  await expect(previa(page)).toBeVisible();
-}
-
 /**
- * A parte do editor do complemento com a prévia minimizada: o conteúdo do cartão (sem borda nem recuo). O cartão com
+ * A parte do editor do complemento: o conteúdo do cartão (sem borda nem recuo). O cartão com
  * título não tem recuo próprio (a faixa do título vai rente às bordas): o recuo fica no corpo, o último filho.
  */
 const parteDoEditor = (page: Page) => cartao(page).evaluate((cartao) => {
@@ -112,7 +101,9 @@ const parteDoEditor = (page: Page) => cartao(page).evaluate((cartao) => {
 });
 const lista = (page: Page) => page.getByRole('listbox', { name: 'Orientações da dieta' });
 const opcao = (page: Page, n: number) => lista(page).getByRole('option', { name: new RegExp(`^Orientação ${n} de \\d+:`) });
+/** A prévia do complemento que existia até 01/12 (D7): não pode voltar. */
 const previa = (page: Page) => page.getByRole('region', { name: 'Como o aluno vê' });
+const botaoDaPrevia = (page: Page) => page.getByRole('button', { name: /^(Mostrar prévia para o aluno|Minimizar prévia)$/ });
 const caixa = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
 
 async function capturar(page: Page, nome: string) {
@@ -127,7 +118,7 @@ async function capturar(page: Page, nome: string) {
 }
 
 for (const largura of [1920, 3440]) {
-  test(`orientações lado a lado: lista, editor e prévia formatada; teclado e remover (${largura}px)`, async ({ page }) => {
+  test(`orientações lado a lado: lista e editor, sem prévia; teclado e remover (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura });
     await abrirComplemento(page, 'Orientações');
     // "Sem título" não marca o item do índice (o aviso fica só no campo).
@@ -139,37 +130,24 @@ for (const largura of [1920, 3440]) {
     await expect(opcao(page, 2)).toHaveAttribute('tabindex', '-1');
     await expect(page.getByLabel('Título da orientação 1')).toHaveValue('Hidratação');
 
-    // A lista fica com ~40% e o editor com ~60% das Orientações (a prévia, quando ao lado, fica fora das duas).
+    // A lista fica com ~40% e o editor com ~60% das Orientações.
     const l = await caixa(lista(page));
     const ed = await caixa(page.getByRole('group', { name: 'Editando orientação 1' }));
     const orientacoes = ed.x + ed.width - l.x;
     expect(l.width / orientacoes).toBeGreaterThan(0.3);
     expect(l.width / orientacoes).toBeLessThan(0.45);
 
-    // Prévia: as peças do aluno, com negrito e sublinhado aplicados e sem os marcadores; a selecionada com aria-current.
-    if (largura === 1920) await mostrarPrevia(page);
-    const p = previa(page);
-    await expect(p.getByRole('heading', { name: 'Orientações' })).toBeVisible();
-    await expect(p.getByText('3 litros', { exact: true })).toHaveCSS('font-family', /Bold|Negrito|700/i);
-    await expect(p.getByText('acordar', { exact: true })).toHaveCSS('text-decoration-line', 'underline');
-    await expect(p.getByText(/\*\*|__/)).toHaveCount(0);
-    await expect(p.locator('[aria-current="true"]')).toHaveCount(1);
-    await expect(p.locator('[aria-current="true"]')).toContainText('Hidratação');
-
-    // Em 1920 (Sempre aberta, coluna abaixo de 1100) a prévia vem embaixo do editor; em 3440 (Automática), ao lado.
-    const editor = await caixa(page.getByRole('group', { name: 'Editando orientação 1' }));
-    const pv = await caixa(p);
-    if (largura === 1920) expect(pv.y).toBeGreaterThan(editor.y + editor.height - 1);
-    else expect(pv.x).toBeGreaterThan(editor.x + editor.width - 1);
+    // Sem prévia no complemento (D7): nem a caixa nem o botão.
+    await expect(previa(page)).toHaveCount(0);
+    await expect(botaoDaPrevia(page)).toHaveCount(0);
     await capturar(page, `complementos-orientacoes-${largura}-escuro`);
 
-    // Teclado: ↓ seleciona e foca a próxima; o editor e o destaque da prévia acompanham.
+    // Teclado: ↓ seleciona e foca a próxima; o editor acompanha.
     await opcao(page, 1).focus();
     await page.keyboard.press('ArrowDown');
     await expect(opcao(page, 2)).toHaveAttribute('aria-selected', 'true');
     await expect(opcao(page, 2)).toBeFocused();
     await expect(page.getByLabel('Título da orientação 2')).toHaveValue('Preparo');
-    await expect(p.locator('[aria-current="true"]')).toContainText('Preparo');
     // Texto longo (14 linhas): o campo cresce até mostrar tudo, sem rolar (não fica nas 8 linhas iniciais).
     const texto = page.getByLabel('Texto da orientação 2');
     expect((await caixa(texto)).height).toBeGreaterThan(260);
@@ -187,34 +165,25 @@ for (const largura of [1920, 3440]) {
     await expect(lista(page).getByRole('option')).toHaveCount(2);
     await expect(opcao(page, 2)).toHaveAttribute('aria-selected', 'true');
 
-    // Adicionar: a nova entra selecionada, com o foco no título; a prévia não a mostra enquanto está vazia.
+    // Adicionar: a nova entra selecionada, com o foco no título.
     await page.getByRole('button', { name: 'Adicionar orientação' }).click();
     await expect(page.getByLabel('Título da orientação 3')).toBeFocused();
-    await expect(p.locator('[aria-current="true"]')).toHaveCount(0);
+    await expect(opcao(page, 3)).toHaveAttribute('aria-selected', 'true');
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`observações com a prévia formatada (embaixo em 1920, ao lado em 3440); vazio diz "Nada para mostrar ainda" (${largura}px)`, async ({ page }) => {
+  test(`observações na largura do cartão, com o contador e sem prévia (${largura}px)`, async ({ page }) => {
     await abrir(page, { largura });
     await abrirComplemento(page, 'Observações');
     const campo = page.getByLabel('Observações (opcional)');
-    if (largura === 1920) await mostrarPrevia(page);
-    const p = previa(page);
-    await expect(p.getByRole('heading', { name: 'Observações' })).toBeVisible();
-    await expect(p.getByText('frituras', { exact: true })).toHaveCSS('font-family', /Bold|Negrito|700/i);
-    const cc = await caixa(campo);
-    const pc = await caixa(p);
-    // Em 1920 (Sempre aberta, coluna abaixo de 1100) embaixo do campo; em 3440 (Automática), ao lado.
-    if (largura === 1920) expect(pc.y).toBeGreaterThan(cc.y + cc.height);
-    else expect(pc.x).toBeGreaterThan(cc.x + cc.width);
-    // A prévia na largura de um celular (a do aluno), nos dois lugares (`ComPrevia`: 340 a 420).
-    expect(pc.width).toBeGreaterThanOrEqual(340);
-    expect(pc.width).toBeLessThanOrEqual(421);
+    await expect(campo).toHaveValue(CONTEUDO.observacoes ?? '');
+    await expect(previa(page)).toHaveCount(0);
+    await expect(botaoDaPrevia(page)).toHaveCount(0);
+    // O campo usa a largura do cartão (01/12, D3), sem a caixa de leitura nem a prévia ao lado.
+    expect((await caixa(campo)).width).toBeGreaterThan((await parteDoEditor(page)) - 40);
     await expect(page.getByText('O aluno lê junto com a dieta, com as quebras de linha.')).toHaveCount(0);
     await capturar(page, `complementos-observacoes-${largura}-escuro`);
-    await campo.fill('');
-    await expect(p.getByText('Nada para mostrar ainda')).toBeVisible();
   });
 
   test(`suplementação: o nome ocupa a coluna toda e o link é "Abrir produto" no ⋯ da linha, só quando há link (${largura}px)`, async ({ page }) => {
@@ -266,13 +235,12 @@ for (const largura of [1920, 3440]) {
   });
 }
 
-test('orientações vazias na tela larga: sem editor, prévia com "Nada para mostrar ainda" (1920px)', async ({ page }) => {
+test('orientações vazias na tela larga: sem editor e sem prévia (1920px)', async ({ page }) => {
   await abrir(page, { largura: 1920, conteudo: { ...CONTEUDO, orientacoes: [] } });
   await expect(itemDoIndice(page, 'Orientações, Nenhuma ainda')).toBeVisible();
   await abrirComplemento(page, 'Orientações');
   await expect(page.getByText(/^Nenhuma orientação ainda/)).toBeVisible();
-  await mostrarPrevia(page);
-  await expect(previa(page).getByText('Nada para mostrar ainda')).toBeVisible();
+  await expect(previa(page)).toHaveCount(0);
   await expect(page.getByLabel(/^Título da orientação/)).toHaveCount(0);
   await capturar(page, 'complementos-orientacoes-vazias-1920-escuro');
   await page.getByRole('button', { name: 'Adicionar orientação' }).click();
@@ -289,11 +257,10 @@ test('texto acima do limite: contador em perigo, erro no campo e o item do índi
   await capturar(page, 'complementos-orientacoes-erro-1920-escuro');
 });
 
-// O limite das Orientações lado a lado (30/11): a parte do editor do complemento (a coluna do editor sem a prévia ao
-// lado), medida no próprio cartão, a partir de 720 px; não depende mais da coluna do Total do dia. Em 1280 (menu aberto)
-// ela tem uns 690 e a troca fica perto de 1310; nessas janelas a coluna não chega a 1360, então na Automática a prévia
-// fica minimizada e a parte do editor é o cartão todo. 1400 tem lado a lado sem o Total; 1880, com ele.
-test('limite das Orientações lado a lado: a parte do editor a partir de 720 px, com ou sem o Total e a prévia ao lado', async ({ page }) => {
+// O limite das Orientações lado a lado (30/11): o cartão do complemento, medido nele mesmo, a partir de 720 px; não
+// depende da coluna do Total do dia nem (desde 01/12, D7) de prévia ao lado. Em 1280 (menu aberto) ele tem uns 690 e a
+// troca fica perto de 1310. 1400 tem lado a lado sem o Total; 1880, com ele.
+test('limite das Orientações lado a lado: o cartão a partir de 720 px, com ou sem o Total', async ({ page }) => {
   await abrir(page, { largura: 1280 });
   await abrirComplemento(page, 'Orientações');
   for (const janela of [1280, 1300, 1305, 1310, 1315, 1320, 1330, 1340, 1400, 1880]) {
@@ -319,39 +286,6 @@ test('limite das Orientações lado a lado: a parte do editor a partir de 720 px
     if (janela === 1880) {
       expect(parte).toBeGreaterThanOrEqual(720);
       expect(total).toBe(1);
-    }
-  }
-
-  // Com a prévia ao lado (Sempre aberta, a partir de 1100 de cartão) ela sai da parte do editor: a régua é o cartão menos
-  // a prévia (420 de teto mais o vão de 24, `PREVIA_AO_LADO`), então um cartão de 1130 ainda edita na linha e um de
-  // 1200 já abre lado a lado. Larga, com o Total: o cartão mede uns janela − 1010.
-  await page.getByRole('button', { name: 'Mostrar prévia para o aluno' }).click();
-  for (const janela of [1880, 2140, 2150, 2190, 2200, 2300]) {
-    await page.setViewportSize({ width: janela, height: 1100 });
-    await page.waitForTimeout(300);
-    await expect(previa(page), `janela ${janela}`).toBeVisible();
-    const cartaoTodo = await parteDoEditor(page);
-    const aoLado = cartaoTodo >= 1100;
-    if (Math.abs(cartaoTodo - 1100) >= 1) {
-      // Ao lado, a prévia começa acima do "Adicionar orientação" (fim da lista); embaixo, depois dele.
-      const pv = await caixa(previa(page));
-      const adicionar = await caixa(page.getByRole('button', { name: 'Adicionar orientação' }));
-      expect(pv.y < adicionar.y, `janela ${janela}, cartão ${cartaoTodo}`).toBe(aoLado);
-    }
-    const parte = aoLado ? cartaoTodo - (420 + 24) : cartaoTodo;
-    if (Math.abs(parte - 720) >= 1) {
-      await expect(lista(page), `janela ${janela}, parte do editor ${parte}`).toHaveCount(parte >= 720 ? 1 : 0);
-      await expect(page.getByRole('button', { name: /^Orientação 1 de 3:/ }), `janela ${janela}`).toHaveCount(parte >= 720 ? 0 : 1);
-    }
-    // Os dois lados da régua com a prévia ao lado: cartão largo o bastante sozinho, mas a parte do editor não.
-    if (janela === 2140) {
-      expect(aoLado).toBe(true);
-      expect(cartaoTodo).toBeGreaterThanOrEqual(720);
-      expect(parte).toBeLessThan(720);
-    }
-    if (janela === 2300) {
-      expect(aoLado).toBe(true);
-      expect(parte).toBeGreaterThanOrEqual(720);
     }
   }
 });

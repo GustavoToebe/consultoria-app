@@ -7,8 +7,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
  * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
  * treino): o cabeçalho de colunas uma vez e cada alimento numa linha recolhida (o número, o nome com os selos, a
  * quantidade e os números sem o "g", o chevron e o ⋯), com uma aberta por vez (a primeira nasce aberta) e, embaixo dela,
- * o formulário (rótulo à esquerda, controle à direita), a prévia do aluno (lado, embaixo ou minimizada, pela preferência
- * das séries) e o rodapé "Excluir alimento" e "Fechar edição". Estreita (390), a linha vira texto corrido, sem cabeçalho.
+ * o formulário (rótulo à esquerda, controle à direita) e o rodapé "Excluir alimento" e "Fechar edição" (sem prévia
+ * própria desde 01/12, D7). Estreita (390), a linha vira texto corrido, sem cabeçalho.
  * Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000b1';
@@ -358,29 +358,19 @@ test('teclado nas linhas, "Fechar edição" devolve o foco e o alimento novo ent
   expect(errosDaPagina).toEqual([]);
 });
 
-// A prévia do alimento para o aluno usa a preferência das séries ("Prévia do aluno no editor de séries") e o mesmo
-// limiar, pela largura da opção: Sempre aberta fica ao lado a partir de 1100 px e embaixo abaixo disso; minimizar grava
-// Sempre minimizada e deixa o "Prévia" no canto.
-test('prévia do alimento: Sempre aberta ao lado em 1920 e embaixo em 1280; minimizar grava a preferência', async ({ page }) => {
+// D7 (01/12): o alimento aberto não tem mais a prévia do aluno, nem com a preferência "Sempre aberta" das séries; a
+// prévia é a da dieta inteira, no "Ver como o aluno" da barra do plano.
+test('alimento aberto sem prévia própria, mesmo com Sempre aberta; "Ver como o aluno" na barra (1920 e 1280)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920, { previa: 'SEMPRE_ABERTA' });
-  const aberto = editor(page, ARROZ.nome);
-  const previa = aberto.getByRole('group', { name: 'Prévia para o aluno' });
-  await expect(previa).toBeVisible();
-  await expect(previa.getByLabel('Quantidade: 150 g', { exact: true })).toBeVisible();
-  const [campo, caixaDaPrevia] = [(await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).boundingBox())!, (await previa.boundingBox())!];
-  if ((await opcoes(page).boundingBox())!.width >= 1100) expect(caixaDaPrevia.x).toBeGreaterThan(campo.x + campo.width);
-  else expect(caixaDaPrevia.y).toBeGreaterThan(campo.y + campo.height);
-  await capturar(page, 'previa-ao-lado-1920-claro');
-  await page.getByTestId('minimizar-previa').click();
-  await expect(previa).toHaveCount(0);
-  await expect(page.getByTestId('mostrar-previa')).toBeFocused();
-  await expect.poll(() => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`), TREINADOR.id)).toContain('"previaNoEditor":"SEMPRE_MINIMIZADA"');
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.getByTestId('mostrar-previa').click();
-  await expect(previa).toBeVisible();
-  const [campo2, previa2] = [(await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).boundingBox())!, (await previa.boundingBox())!];
-  expect(previa2.y).toBeGreaterThan(campo2.y + campo2.height);
-  await capturar(page, 'previa-embaixo-1280-claro');
+  for (const largura of [1920, 1280]) {
+    await page.setViewportSize({ width: largura, height: 1000 });
+    const aberto = editor(page, ARROZ.nome);
+    await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
+    await expect(page.getByTestId('mostrar-previa')).toHaveCount(0);
+    await expect(page.getByTestId('minimizar-previa')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
+  }
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

@@ -9,8 +9,6 @@ import {
   faltaNoSuplemento,
   linhasDoNome,
   nomeSemQuebra,
-  orientacoesNaPrevia,
-  previaVazia,
   problemaDaOrientacao,
   problemaDoErgogenico,
   problemaDoSuplemento,
@@ -136,12 +134,7 @@ describe('orientações lado a lado (27/11)', () => {
     expect(selecionadaDepoisDeRemover(null, 0, 3)).toBeNull();
   });
 
-  it('a prévia mostra só o que tem algo escrito, com a posição; vazio é "nada para mostrar"', () => {
-    const r = orientacoesNaPrevia([{ titulo: '', texto: ' ' }, { titulo: 'Água', texto: '' }, { titulo: '', texto: 'Texto' }]);
-    expect(r.map((x) => x.indice)).toEqual([1, 2]);
-    expect(previaVazia(null)).toBe(true);
-    expect(previaVazia(' \n ')).toBe(true);
-    expect(previaVazia('Evite frituras.')).toBe(false);
+  it('o começo do texto na linha sai sem os marcadores, numa linha só', () => {
     expect(comecoDoTexto('Beba **3 litros**.\nAo __acordar__.\n\nDepois, mais.')).toBe('Beba 3 litros. Ao acordar. Depois, mais.');
     expect(comecoDoTexto('  ')).toBe('');
   });

@@ -5,7 +5,6 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
 import { erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
-import type { LugarDaPrevia } from '../../dominio/lugarDaPrevia';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -27,22 +26,9 @@ import { CampoDoMacro, valoresPorExtenso, ValoresDaDieta } from '../../ui/Valore
 import { UNIDADES } from '../biblioteca/AbaAlimentos';
 import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
-// Só leitura: o mesmo botão da prévia das séries do treino (disclosure com `aria-expanded`/`aria-controls` e o foco).
-import { BotaoDaPreviaDaSerie } from '../treino/BotaoDaPreviaDaSerie';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
-import { PreviaDoAlimento } from './PreviaDoAlimento';
-
-export interface PreviaDaLinha {
-  /** Onde fica a prévia do alimento aberto (`dominio/lugarDaPrevia`, a mesma preferência e o mesmo limiar das séries). */
-  lugar: LugarDaPrevia;
-  /** "Minimizar prévia" (`false`) e "Prévia" (`true`): grava a preferência `previaNoEditor`, que vale também para o treino. */
-  aoAlternar: (abrir: boolean) => void;
-  nomeDaRefeicao: string;
-  cor?: { cor: string; fundo: string };
-  comFibra: boolean;
-}
 
 interface Props {
   modo: ModoDoItem;
@@ -70,7 +56,6 @@ interface Props {
   registrar: (no: View | null) => void;
   /** `onKeyDown` da linha na web (setas, Home e End). */
   teclado: object;
-  previa: PreviaDaLinha;
 }
 
 /**
@@ -78,8 +63,8 @@ interface Props {
  * recolhida, uma faixa (`superficie2`, cantos de 12) com a alça, o botão da linha (o número, o nome com os selos, a
  * quantidade, os números nas colunas do cabeçalho e o chevron) e o ⋯ (mover e "Excluir alimento"); estreita, o mesmo
  * botão com o texto corrido. Aberta (uma por opção), embaixo da linha: o formulário em linhas (rótulo à esquerda, controle
- * à direita: Alimento com o "Trocar alimento" ou o nome do item manual, Quantidade e, no manual, os valores) e a prévia
- * do alimento para o aluno ao lado, embaixo ou minimizada; no rodapé, "Excluir alimento" e "Fechar edição". O botão da
+ * à direita: Alimento com o "Trocar alimento" ou o nome do item manual, Quantidade, no manual os valores, e a Observação);
+ * no rodapé, "Excluir alimento" e "Fechar edição" (a prévia do aluno é a da dieta inteira, "Ver como o aluno", D7). O botão da
  * linha é um disclosure (APG): `aria-expanded` e, na web, `aria-controls` para o editor. Sinais que não se confundem: a
  * aberta tem a borda de ação e o chevron ⌃; a pendência tem o contorno na cor dela (âmbar falta, vermelho erro) e o selo.
  */
@@ -173,7 +158,7 @@ export function LinhaDoAlimento(p: Props) {
       </ItemArrastavel>
       {aberta ? (
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
-          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} previa={p.previa}
+          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade}
             aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar} />
         </View>
       ) : null}
@@ -183,21 +168,13 @@ export function LinhaDoAlimento(p: Props) {
 }
 
 /**
- * O corpo do alimento aberto: o formulário em linhas à esquerda e a prévia do aluno à direita (a partir do limiar da
- * preferência), embaixo (Sempre aberta, opção estreita) ou minimizada, com o "Prévia" no canto de cima; o rodapé embaixo.
- * O nome não se repete aqui: a linha acima já é o título (o item manual digita o nome na linha "Alimento").
+ * O corpo do alimento aberto: o formulário em linhas na largura toda e o rodapé embaixo. O nome não se repete aqui: a
+ * linha acima já é o título (o item manual digita o nome na linha "Alimento").
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMudar, aoTrocar, aoRemover, aoFechar }: {
-  item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null; previa: PreviaDaLinha;
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoTrocar, aoRemover, aoFechar }: {
+  item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
 }) {
-  const idDaPrevia = `previa-do-alimento-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  // O botão clicado some (a prévia abre ou fecha): o foco vai para o outro assim que ele aparece (WCAG 2.4.3).
-  const [focarEm, setFocarEm] = useState<'minimizar' | 'mostrar' | null>(null);
-  const botaoDaPrevia = (aberta: boolean) => (
-    <BotaoDaPreviaDaSerie aberta={aberta} controla={idDaPrevia} focar={focarEm === (aberta ? 'minimizar' : 'mostrar')} aoFocar={() => setFocarEm(null)}
-      aoTocar={() => { setFocarEm(aberta ? 'mostrar' : 'minimizar'); previa.aoAlternar(!aberta); }} />
-  );
   const mudarValor = (chave: NonNullable<ColunaDoItem['valor']>, v: number | null) => aoMudar({ ...item, [chave]: v });
   const campoDoValor = (c: ColunaDoItem) => {
     const macro = macroDa(c.valor);
@@ -210,8 +187,6 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMu
       <CampoNumerico rotulo={c.rotulo} valor={item[chave] ?? null} aoMudar={(v) => mudarValor(chave, v)} />
     );
   };
-  const lado = previa.lugar === 'lado';
-  const minimizada = previa.lugar === 'minimizada';
   const formulario = (
     <View>
       <LinhaDoEditor nome="Alimento">
@@ -258,15 +233,7 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMu
   );
   return (
     <View style={[estilos.corpo, emTabela ? estilos.corpoNaTabela : null]}>
-      {minimizada ? <View style={estilos.linhaDoMostrar}>{botaoDaPrevia(false)}</View> : null}
-      <View style={lado ? estilos.lado : estilos.empilhado}>
-        <View style={lado ? estilos.formulario : null}>{formulario}</View>
-        {/* A caixa fica montada também minimizada (vazia e oculta): o `aria-controls` dos dois botões sempre acha a prévia. */}
-        <View nativeID={idDaPrevia} style={minimizada ? estilos.oculta : lado ? estilos.previaAoLado : estilos.previaEmbaixo}>
-          {minimizada ? null : <PreviaDoAlimento item={item} nomeDaRefeicao={previa.nomeDaRefeicao} cor={previa.cor} comFibra={previa.comFibra}
-            acao={<View style={estilos.minimizar}>{botaoDaPrevia(true)}</View>} />}
-        </View>
-      </View>
+      {formulario}
       <View style={estilos.rodape}>
         <Divisor />
         <LinhaDeAcoes alinhar="fim">
@@ -396,11 +363,6 @@ function GradeDosValores({ children }: { children: { chave: string; campo: React
   );
 }
 
-/** Prévia ao lado: base de 340 px, até 420, como a da série. */
-const LARGURA_DA_PREVIA = 340;
-/** O desenho do botão (32) encosta na borda direita da prévia: o alvo de 44 passa 6 px dela. */
-const SOBRA_DO_ALVO = (ALVO_TOQUE - 32) / 2;
-
 const estilos = StyleSheet.create({
   faixa: { borderRadius: 12, borderWidth: CONTORNO_DA_FAIXA, paddingHorizontal: RECUO_DA_FAIXA, paddingVertical: espaco(0.5) },
   // Alça, botão da linha e ⋯ lado a lado, com o vão das colunas (o cabeçalho e o total repetem a conta).
@@ -421,14 +383,6 @@ const estilos = StyleSheet.create({
   // O corpo começa embaixo do nome (depois da alça e do número); empilhado, na largura toda da faixa.
   corpo: { gap: espaco(2), paddingTop: espaco(1), paddingBottom: espaco(1) },
   corpoNaTabela: { paddingLeft: LARGURA_DA_ALCA + VAO_DA_TABELA },
-  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
-  empilhado: { gap: espaco(2) },
-  formulario: { flex: 1, minWidth: 0 },
-  previaAoLado: { flexBasis: LARGURA_DA_PREVIA, flexShrink: 0, minWidth: 340, maxWidth: 420 },
-  previaEmbaixo: { width: '100%', maxWidth: 420, alignSelf: 'flex-end' },
-  oculta: { display: 'none' },
-  minimizar: { marginRight: -SOBRA_DO_ALVO },
-  linhaDoMostrar: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -espaco(2) },
   rodape: { gap: espaco(1.5) },
   linhaDoEditor: { paddingVertical: espaco(1.5) },
   linhaAoLado: { flexDirection: 'row', gap: espaco(2) },
@@ -437,8 +391,7 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(0.75) },
   colunaAoLado: { flex: 1, minWidth: 0 },
   controles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(1) },
-  // Na largura do formulário (01/12): com a tabela na coluna central inteira, o teto de 480 abria um vão de ~500 px até a
-  // prévia ao lado (a prévia fica perto do campo, regra de 30/11).
+  // Na largura do formulário (01/12): com a tabela na coluna central inteira, o teto de 480 deixava um vão grande à direita.
   observacao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: espaco(0.5) },
   campoDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0 },
   // Cabe "1.000" e a sigla com ▾ (44) dentro do campo.
