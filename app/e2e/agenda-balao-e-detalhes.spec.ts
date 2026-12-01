@@ -106,7 +106,7 @@ for (const [largura, altura, escuro] of [[1280, 900, false], [1280, 900, true], 
       await expect(balao).toBeVisible();
       for (const nome of ['Editar', 'Abrir detalhes', 'Excluir evento', 'Fechar']) await expect(balao.getByRole('button', { name: nome, exact: true })).toBeVisible();
       await expect(balao.getByRole('heading', { name: 'Reunião de teste' })).toBeVisible();
-      await expect(balao.getByText('Hoje, 19/10 · 14:00–15:00', { exact: true })).toBeVisible();
+      await expect(balao.getByText('Hoje, 19/10 · 14:00 – 15:00', { exact: true })).toBeVisible();
       await expect(balao.getByText('Pessoal', { exact: true })).toBeVisible();
       await expect(balao.getByText('30 min antes', { exact: true })).toBeVisible();
       // Campo vazio não aparece: nada de "—", "Local" ou "Não se repete".
@@ -288,7 +288,7 @@ for (const escuro of [false, true]) {
     const { errosDaPagina } = await abrir(page, { escuro });
     await page.getByRole('button', { name: BLOCO_EVENTO }).first().click();
     const balao = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
-    await expect(balao.getByText('Hoje, 19/10 · 14:00–15:00', { exact: true })).toBeVisible();
+    await expect(balao.getByText('Hoje, 19/10 · 14:00 – 15:00', { exact: true })).toBeVisible();
     await expect(balao.getByRole('button', { name: 'Excluir evento', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: captura(`balao-evento-390-${escuro ? 'escuro' : 'claro'}.png`) });

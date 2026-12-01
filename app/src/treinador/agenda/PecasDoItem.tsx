@@ -48,11 +48,14 @@ export function CabecalhoDoItem({ aberto, grande = false }: { aberto: ItemAberto
  */
 export function LinhasDoItem({ aberto, comDescricao }: { aberto: ArgumentoDasLinhas; comDescricao: boolean }) {
   const linhas = linhasDoItem(comDescricao ? aberto.campos : { ...aberto.campos, descricao: null });
-  return <View style={estilos.linhas}>{linhas.map((l) => <Linha key={l.tipo} linha={l} cor={aberto.item.cor} longa={comDescricao} />)}</View>;
+  return <View style={estilos.linhas}>{linhas.map((l) => (
+    <Linha key={l.tipo} linha={l} cor={aberto.item.cor} longa={comDescricao} falado={l.tipo === 'quando' ? aberto.quandoFalado : null} />
+  ))}</View>;
 }
-type ArgumentoDasLinhas = Pick<ItemAberto, 'campos' | 'item'>;
+type ArgumentoDasLinhas = Pick<ItemAberto, 'campos' | 'item' | 'quandoFalado'>;
 
-function Linha({ linha, cor, longa }: { linha: LinhaDoItem; cor: string; longa: boolean }) {
+/** `falado`: o nome acessível no lugar do texto (o "quando" diz "das 9h às 10h" em vez de "09:00 – 10:00"). */
+function Linha({ linha, cor, longa, falado }: { linha: LinhaDoItem; cor: string; longa: boolean; falado: string | null }) {
   const { cores } = useTema();
   const Icone = linha.tipo === 'agenda' ? null : ICONES[linha.tipo];
   const corrido = linha.tipo === 'descricao' || linha.tipo === 'observacao';
@@ -62,7 +65,11 @@ function Linha({ linha, cor, longa }: { linha: LinhaDoItem; cor: string; longa: 
         {Icone ? <Icone size={16} color={cores.textoSuave} strokeWidth={2} /> : <MarcadorDaAgenda cor={cor} />}
       </View>
       <View style={estilos.flex}>
-        <Texto numerico={linha.tipo === 'quando'} numberOfLines={corrido && !longa ? 3 : undefined}>{linha.texto}</Texto>
+        {falado ? (
+          <View accessible accessibilityRole="text" accessibilityLabel={falado}>
+            <Texto style={estilos.tabular}>{linha.texto}</Texto>
+          </View>
+        ) : <Texto numberOfLines={corrido && !longa ? 3 : undefined}>{linha.texto}</Texto>}
         {linha.tipo === 'observacao' ? <Texto variante="pequeno" cor={cores.textoSuave}>Só a equipe vê</Texto> : null}
       </View>
     </View>
@@ -188,6 +195,8 @@ function ConfirmacaoEmLinha({ titulo, children }: { titulo: string; children: Re
 }
 
 const estilos = StyleSheet.create({
+  // O "quando" na fonte da linha, com algarismos tabulares (formato da hora, 01/12: sem Geist Mono).
+  tabular: { fontVariant: ['tabular-nums'] },
   cabecalho: { gap: espaco(1) },
   titulo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   ponto: { width: 16, height: 26, alignItems: 'center', justifyContent: 'center' },

@@ -9,13 +9,13 @@ import type { AniversarianteDoAluno } from '../../api/aniversariosTipos';
 import type { CorDaAgenda, SituacaoCompromisso } from '../../api/agendaTipos';
 import { type ItemDoCalendario, type RetanguloNaJanela, tituloCompleto } from '../../dominio/agendaCalendario';
 import { COR_DOS_ANIVERSARIOS, fundoDoBloco } from '../../dominio/agendaItem';
-import {
-  arranjoDoBloco, horarioNoBloco, horarioNoRotuloDoCompromisso, LARGURA_DA_FAIXA, statusNoDiaInteiro, statusNoRotuloDoCompromisso,
-} from '../../dominio/agendaLegivel';
+import { horarioDoItemDoCalendario, horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
+import { arranjoDoBloco, horarioNoBloco, LARGURA_DA_FAIXA, statusNoDiaInteiro, statusNoRotuloDoCompromisso } from '../../dominio/agendaLegivel';
 import { nomesPorExtenso, seloDaSituacao, seloDoCompromisso, situacaoDoCompromisso } from '../../dominio/agendaPresencial';
 import { caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { somarDias } from '../../dominio/formatos';
+import { intervaloPorExtenso } from '../../dominio/horarioDaAgenda';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -82,13 +82,9 @@ export function elementoDoToque(e: GestureResponderEvent | undefined): HTMLEleme
   return document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
 }
 
-/** "09:00–10:00", "Dia inteiro" ou, na atualização, "Atualização". */
+/** "09:00 – 10:00", "Dia inteiro" ou, na atualização, "Atualização". */
 export function horarioDoItem(item: ItemDoCalendario): string {
-  const f = item.fonte;
-  if (f.origem === 'ATUALIZACAO') return 'Atualização';
-  if (item.diaInteiro) return 'Dia inteiro';
-  if (f.origem === 'COMPROMISSO') return `${f.compromisso.hora}–${f.compromisso.horaFim}`;
-  return `${f.ocorrencia.hora ?? ''}–${f.ocorrencia.horaFim ?? ''}`;
+  return item.fonte.origem === 'ATUALIZACAO' ? 'Atualização' : horarioDoItemDoCalendario(item);
 }
 
 /**
@@ -101,7 +97,7 @@ export function rotuloDoItem(item: ItemDoCalendario, hoje: string): string {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') {
     const c = f.compromisso;
-    return `Abrir compromisso de ${nomesPorExtenso(c)}, ${horarioNoRotuloDoCompromisso(c.hora, c.horaFim)}${statusNoRotuloDoCompromisso(c)}`;
+    return `Abrir compromisso de ${nomesPorExtenso(c)}, ${intervaloPorExtenso(c.hora, c.horaFim)}${statusNoRotuloDoCompromisso(c)}`;
   }
   if (f.origem === 'EVENTO') return `Abrir evento ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : f.ocorrencia.hora ?? ''}${item.cancelado ? ', cancelado' : ''}`;
   const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
@@ -272,7 +268,8 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
 
 /**
  * O bloco da agenda, o mesmo para compromisso, evento, atualização e aniversário (30/11): barra de 8 px à esquerda e fundo
- * tonal na cor da agenda, o ícone do tipo, o título em semibold e o horário em Geist Mono, e o status (situação do
+ * tonal na cor da agenda, o ícone do tipo, o título em semibold e o horário na fonte normal com algarismos tabulares
+ * ("09:00 – 10:00", `dominio/horarioDaAgenda`; formato da hora, 01/12), e o status (situação do
  * compromisso, atualização atrasada, cancelado) em selo quando cabe ou em ícone (o nome acessível o diz por extenso). A
  * atualização é link para a ficha; os outros abrem o balão (`aoAbrir`, com o elemento tocado para a âncora).
  */
@@ -290,6 +287,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   // Na grade o dia inteiro já tem a faixa dele; em linha (listas, Início) o evento de dia inteiro escreve "Dia inteiro".
   const horario = !calendario ? null : !calendario.diaInteiro ? horarioDoItem(calendario)
     : altura === undefined && calendario.origem === 'EVENTO' ? 'Dia inteiro' : null;
+  const horas = calendario ? horasDoItemDoCalendario(calendario) : null;
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
   const titulo = aberto && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
@@ -302,7 +300,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
     <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
-      {comHora && horario ? <Texto variante="pequeno" cor={cores.texto} style={estilos.mono}>{`${horario.split('–')[0]} `}</Texto> : null}
+      {comHora && horas ? <Texto variante="pequeno" cor={cores.texto} style={estilos.tabular}>{`${horas.hora} `}</Texto> : null}
       {titulo}
     </Texto>
   );
@@ -311,7 +309,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   if (altura !== undefined) {
     const arranjo = arranjoDoBloco(altura, Math.max(0, largura - 16), !!status, linha);
     const icone = arranjo.status === 'icone' && status ? <IconeDoStatus selo={status} /> : null;
-    const horarioEscrito = horario ? (aberto ? horario : horarioNoBloco(horario, largura - 16, !!icone, linha)) : null;
+    const horarioEscrito = horario ? (aberto || !horas ? horario : horarioNoBloco(horas.hora, horas.horaFim, largura - 16, !!icone, linha)) : null;
     corpo = <>
       <View style={estilos.linha}>
         {iconeDoTipoVisto}
@@ -321,7 +319,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
       {arranjo.horarioSeparado && horarioEscrito ? (
         <View style={estilos.linha}>
           {icone}
-          <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : 1} style={[estilos.mono, estilos.encolhe]}>{horarioEscrito}</Texto>
+          <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : 1} style={[estilos.tabular, estilos.encolhe]}>{horarioEscrito}</Texto>
         </View>
       ) : null}
       {arranjo.status === 'selo' && status ? <View style={estilos.linha}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
@@ -336,12 +334,12 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
         {iconeDoTipoVisto}
         {forma === 'icone' && status ? <IconeDoStatus selo={status} /> : null}
         {tituloVisto(1, false)}
-        {horario && !horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.mono, estilos.aDireita]}>{horario}</Texto> : null}
+        {horario && !horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.tabular, estilos.aDireita]}>{horario}</Texto> : null}
         {forma === 'selo' && status ? (
           <View style={horario && !horaEmbaixo ? estilos.depoisDaHora : estilos.aDireita}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View>
         ) : null}
       </View>
-      {horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.mono, estilos.horaEmbaixo]}>{horario}</Texto> : null}
+      {horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.tabular, estilos.horaEmbaixo]}>{horario}</Texto> : null}
     </>;
   }
 
@@ -370,7 +368,8 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
   // `minWidth: 0` deixa o texto encolher e cortar com reticências (sem ele a palavra empurra a largura).
   titulo: { fontFamily: fontes.semi, flexShrink: 1, minWidth: 0 },
-  mono: { fontFamily: fontes.mono },
+  // O horário na fonte da linha, com algarismos tabulares (formato da hora, 01/12: sem Geist Mono).
+  tabular: { fontVariant: ['tabular-nums'] },
   encolhe: { flexShrink: 1, minWidth: 0 },
   aDireita: { flexShrink: 0, marginLeft: 'auto' },
   riscado: { textDecorationLine: 'line-through' },

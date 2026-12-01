@@ -3,7 +3,9 @@ import { useState } from 'react';
 import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe, Participante } from '../../api/agendaTipos';
 import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, detalheDoEvento, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
 import { NOME_DA_AGENDA_PADRAO, alvoDoEvento, ehSerieDeEventos, escoposParaExcluirEvento, explicacaoDoEscopoDoEvento, textoDeExcluirEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
-import { type CamposDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes } from '../../dominio/agendaItem';
+import {
+  type CamposDoItem, quandoPorExtenso, type QuandoDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes,
+} from '../../dominio/agendaItem';
 import {
   type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
   textoDoCancelamentoInteiro, textoDoErroDaAgenda,
@@ -67,8 +69,14 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
   const [agora] = useState(() => new Date());
   const comecou = !!c && Date.parse(c.inicio) <= agora.getTime();
 
+  const quando: QuandoDoItem | null = c ? { data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }
+    : o ? { data: o.data, diaInteiro: o.diaInteiro, hora: o.hora, horaFim: o.horaFim }
+      : item.origem === 'ANIVERSARIO' ? { data: item.data, diaInteiro: false } : null;
+  // O "quando" falado substitui o escrito no leitor de tela ("Hoje, 19/10, das 9h às 10h").
+  const quandoFalado = quando ? quandoPorExtenso(quando, hoje) : null;
+  const quandoEscrito = quando ? textoDoQuando(quando, hoje) : null;
   const campos: CamposDoItem = c ? {
-    quando: textoDoQuando({ data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }, hoje),
+    quando: quandoEscrito,
     repeticao: textoDaOcorrencia(c),
     agenda: 'Compromissos com alunos',
     responsavel: c.responsavelNome ?? (c.responsavelId ? 'Membro inativo' : null),
@@ -77,14 +85,14 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     // A API já devolve nula sem `ALUNO_SENSIVEL_LER`; a tela confere de novo.
     observacao: pode('ALUNO_SENSIVEL_LER') ? c.observacao : null,
   } : o ? {
-    quando: textoDoQuando({ data: o.data, diaInteiro: o.diaInteiro, hora: o.hora, horaFim: o.horaFim }, hoje),
+    quando: quandoEscrito,
     repeticao: textoDaRepeticaoNoBalao(e?.repeticao, hoje),
     agenda: agenda?.nome ?? (agendas || listaDeAgendas.dados ? NOME_DA_AGENDA_PADRAO : null),
     local: o.local,
     notificacoes: textoDosLembretes(e?.lembretesMinutos),
     descricao: o.descricao,
   } : item.origem === 'ANIVERSARIO' ? {
-    quando: textoDoQuando({ data: item.data, diaInteiro: false }, hoje),
+    quando: quandoEscrito,
     agenda: 'Aniversários',
   } : {};
 
@@ -179,7 +187,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
 
   const mensagemDoErro = erro ? (o ? textoDoErroDoCalendario(erro, 'evento') : textoDoErroDaAgenda(erro, hoje)) ?? textoDoErro(erro) : null;
   return {
-    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, podeAlterar, remover, marcar, enviando,
+    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, marcar, enviando,
     erro, mensagemDoErro, aviso,
     pergunta, escopo, setEscopo, confirmar: () => { if (pergunta) void pergunta.executar(escopo); }, voltar: () => setPergunta(null),
   };

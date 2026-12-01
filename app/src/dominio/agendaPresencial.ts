@@ -10,6 +10,7 @@ import { dataSemAnoCorrente } from './datasRelativas';
 import { naOrdem } from './filtrosComuns';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
 import { dataDaTela, dataParaTela, diaDaSemanaIso, somarDias } from './formatos';
+import { intervaloPorExtenso, textoDoIntervalo } from './horarioDaAgenda';
 
 /**
  * Agenda presencial do consultório (compromissos marcados pela equipe com um aluno) e a tela Agenda, que mostra os
@@ -586,12 +587,6 @@ export function parametroDasSituacoes(situacoes: readonly SituacaoCompromisso[])
   return marcadas.length ? marcadas.join(',') : undefined;
 }
 
-/** "09:00–10:00", ou "23:30–00:30 (termina no dia seguinte)" quando atravessa a meia-noite. */
-export function textoDoHorario(c: Pick<Compromisso, 'inicio' | 'fim' | 'hora' | 'horaFim'>): string {
-  const vira = dataEmBrasilia(c.inicio) !== dataEmBrasilia(new Date(Date.parse(c.fim) - 1));
-  return `${c.hora}–${c.horaFim}${vira ? ' (termina no dia seguinte)' : ''}`;
-}
-
 /** "1 h 30 min", "45 min", "2 h". */
 export function textoDaDuracao(minutos: number): string {
   const h = Math.floor(minutos / 60);
@@ -603,7 +598,7 @@ export function textoDaDuracao(minutos: number): string {
 // ---- Início e fim (estilo Google Agenda) ----
 //
 // O formulário continua guardando `hora` + `duracao` (o contrato com a API não muda); o fim é sempre derivado deles. O
-// compromisso e o evento podem atravessar a meia-noite (ver `textoDoHorario` e o cabeçalho do arquivo), então o fim "volta"
+// compromisso e o evento podem atravessar a meia-noite (ver o cabeçalho do arquivo), então o fim "volta"
 // no relógio: 23:30 + 1 h = 00:30 do dia seguinte. Quem barra o excesso é o máximo de duração do tipo
 // (`LIMITES_COMPROMISSO` ou `LIMITES_DO_EVENTO`), nunca as 23:59.
 
@@ -640,7 +635,7 @@ export function fimDaHora(hora: string, duracao: string | number): string | null
   return inicio === null || minutos === null ? null : horaDosMinutos(inicio + minutos);
 }
 
-/** O fim cai no dia seguinte? Terminar à meia-noite em ponto ainda é o mesmo dia (como em {@link textoDoHorario}). */
+/** O fim cai no dia seguinte? Terminar à meia-noite em ponto ainda é o mesmo dia. */
 export function terminaNoDiaSeguinte(hora: string, duracao: string | number): boolean {
   const inicio = minutosDaHora(hora);
   const minutos = minutosDeDuracao(duracao);
@@ -761,9 +756,9 @@ export function erroDoFim(inicio: string, fim: string, limites: LimitesDeDuracao
   return null;
 }
 
-/** Linha de metadados na agenda: "Compromisso · 09:00–10:00 · Sala 2 · com Ana" e, numa série, "· Ocorrência 3 de 10". */
+/** Linha de metadados na agenda: "Compromisso · 09:00 – 10:00 · Sala 2 · com Ana" e, numa série, "· Ocorrência 3 de 10". */
 export function metadadosDoCompromisso(c: Compromisso): string {
-  const partes = ['Compromisso', textoDoHorario(c)];
+  const partes = ['Compromisso', textoDoIntervalo(c.hora, c.horaFim)];
   if (c.local) partes.push(c.local);
   if (c.responsavelNome) partes.push(`com ${c.responsavelNome}`);
   const ocorrencia = textoDaOcorrencia(c);
@@ -771,11 +766,17 @@ export function metadadosDoCompromisso(c: Compromisso): string {
   return partes.join(' · ');
 }
 
-/** Para o aluno: "Terça-feira, 04/11 · 09:00–10:00" e, abaixo, "Sala 2 · com Ana" (sem o que não existe). */
-export function textosDoCompromissoDoAluno(c: CompromissoDoAluno, hoje: string): { titulo: string; detalhe: string | null } {
-  const titulo = `${rotuloDoDia(c.data, hoje)}, ${dataSemAnoCorrente(c.data, hoje)} · ${textoDoHorario(c)}`;
+/**
+ * Para o aluno: "Terça-feira, 04/11 · 09:00 – 10:00" e, abaixo, "Sala 2 · com Ana" (sem o que não existe); `tituloFalado` é o
+ * nome acessível do título ("Terça-feira, 04/11, das 9h às 10h").
+ */
+export function textosDoCompromissoDoAluno(c: CompromissoDoAluno, hoje: string): { titulo: string; tituloFalado: string; detalhe: string | null } {
+  const dia = `${rotuloDoDia(c.data, hoje)}, ${dataSemAnoCorrente(c.data, hoje)}`;
   const partes = [c.local, c.responsavelNome ? `com ${c.responsavelNome}` : null].filter((p): p is string => !!p);
-  return { titulo, detalhe: partes.length ? partes.join(' · ') : null };
+  return {
+    titulo: `${dia} · ${textoDoIntervalo(c.hora, c.horaFim)}`, tituloFalado: `${dia}, ${intervaloPorExtenso(c.hora, c.horaFim)}`,
+    detalhe: partes.length ? partes.join(' · ') : null,
+  };
 }
 
 // ---- Ações sobre a situação ----

@@ -11,6 +11,7 @@ import {
 } from '../../dominio/agendaPresencial';
 import { errosDaApiNoFormulario } from '../../dominio/agendaCriacao';
 import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
+import { textoDoIntervalo } from '../../dominio/horarioDaAgenda';
 import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -90,7 +91,7 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
   const previa = ativo ? pedidoDoFormulario(form, comObservacao).pedido : null;
   const conflito = previa ? conflitoNaLista(carregados, { id: c?.id, responsavelId: previa.responsavelId, ...intervaloDoPedido(previa) }) : null;
   const avisos = textoOcupados || conflito || falhouOcupados ? <View style={estilos.avisos} accessibilityLiveRegion="polite" aria-live="polite">
-    {conflito ? <Alerta tom="atencao" texto={`Atenção: este responsável já tem um compromisso das ${conflito.hora} às ${conflito.horaFim} nesse período.`} /> : null}
+    {conflito ? <Alerta tom="atencao" texto={`Atenção: este responsável já tem um compromisso nesse período (${textoDoIntervalo(conflito.hora, conflito.horaFim)}).`} /> : null}
     {textoOcupados ? <Alerta tom="atencao" texto={`Atenção: ${textoOcupados}`} /> : null}
     {falhouOcupados ? <Alerta tom="atencao" texto="Não deu para conferir se os alunos estão livres nesse horário." /> : null}
   </View> : null;
