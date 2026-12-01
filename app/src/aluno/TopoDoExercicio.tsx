@@ -1,4 +1,3 @@
-import { router, type Href } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +8,6 @@ import type { RegistroDoVolume } from '../dominio/treinoAoVivo';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { useFundoDaArea } from '../ui/fundoDaArea';
-import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Texto } from '../ui/Texto';
 import { ResumoAoVivo } from './ResumoAoVivo';
@@ -19,11 +17,11 @@ import { ResumoAoVivo } from './ResumoAoVivo';
  * e, logo abaixo, o resumo ao vivo (Duração, Volume e Séries; só com "Concluir treino" ligado, `ResumoAoVivo`). Neutro: a
  * barra cheia é `texto`, o trilho `superficie3`. Fica por cima da rolagem (`zIndex`): o balão do ⓘ do volume abre para baixo.
  */
-export function TopoDoExercicio({ titulo, posicao, voltar, progresso, atual, versaoId, sessao, data, hoje, registroDe, bloco }: {
+export function TopoDoExercicio({ titulo, posicao, aoVoltar, progresso, atual, versaoId, sessao, data, hoje, registroDe, bloco }: {
   titulo: string;
   posicao: string;
-  /** Para onde a seta leva: sair da execução vai à tela Treino (30/11), não ao histórico de navegação. */
-  voltar: Href;
+  /** A seta: volta uma tela, para a divisão, com a guarda de saída (`useSairDaExecucao`, 01/12), o mesmo do voltar do Android. */
+  aoVoltar: () => void;
   progresso: ProgressoDoExercicio[];
   /** Índice do exercício aberto. */
   atual: number;
@@ -41,13 +39,12 @@ export function TopoDoExercicio({ titulo, posicao, voltar, progresso, atual, ver
 }) {
   const { cores } = useTema();
   const fundo = useFundoDaArea();
-  const { confirmar } = useSaidaGuardada();
   const completos = progresso.filter((x) => x.completo).length;
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: fundo, borderBottomWidth: 1, borderBottomColor: cores.divisor, zIndex: 1 }}>
       <View style={[estilos.conteudo, bloco && { marginLeft: bloco.esquerda, width: bloco.largura, maxWidth: undefined, paddingHorizontal: 0, alignSelf: 'flex-start' }]}>
         <View style={estilos.linha}>
-          <IconeBotao Icone={ArrowLeft} rotulo="Voltar" moldura aoTocar={() => confirmar(() => router.replace(voltar))} />
+          <IconeBotao Icone={ArrowLeft} rotulo="Voltar" moldura aoTocar={aoVoltar} />
           <View style={estilos.textos}>
             <Texto style={estilos.titulo} numberOfLines={1}>{titulo}</Texto>
             <Texto variante="pequeno" numerico>{posicao}</Texto>

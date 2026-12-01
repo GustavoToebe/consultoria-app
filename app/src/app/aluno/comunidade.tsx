@@ -11,6 +11,7 @@ import { ErroApi } from '../../api/cliente';
 import type { AlvoDosComentarios, ConquistaDoAluno, FiltrosDoMural, PostDoMural, TipoDePost } from '../../api/comunidadeTipos';
 import { AvisoDoPerfilNaComunidade } from '../../aluno/AvisoDoPerfil';
 import { ColecoesDeAuloes } from '../../aluno/ColecoesDeAuloes';
+import { type AnexosDoTreino, retirarAnexosDoTreino } from '../../comunidade/anexosDoTreino';
 import { BarraDoMural } from '../../comunidade/BarraDoMural';
 import { CartaoDoPost } from '../../comunidade/CartaoDoPost';
 import { FolhaComentarios } from '../../comunidade/FolhaComentarios';
@@ -82,7 +83,7 @@ export default function ComunidadeAluno() {
   const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const { avisar } = useAviso();
   const { usuario } = useSessao();
-  const params = useLocalSearchParams<{ aba?: string; mural?: string; grupo?: string; publicar?: string; texto?: string }>();
+  const params = useLocalSearchParams<{ aba?: string; mural?: string; grupo?: string; publicar?: string; texto?: string; treino?: string }>();
   // A aba mora no endereço (`?aba=`). `setParams` mantém a tela montada e preserva os outros parâmetros.
   const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
   // Coleção aberta pelo toque ocupa uma entrada do histórico (o voltar a fecha): trocar de aba a fecha primeiro e só grava a
@@ -135,27 +136,35 @@ export default function ComunidadeAluno() {
   // O rascunho com que a folha abriu (vazio, ou o texto pronto do "Bom trabalho!"): é o que conta como "sem alteração".
   const [inicial, setInicial] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
   const [compondo, setCompondo] = useState(false);
+  // O cartão e as fotos do treino que o "Publicar na comunidade" do treino concluído trouxe (item 7, 01/12).
+  const [doTreino, setDoTreino] = useState<AnexosDoTreino | null>(null);
   // Sair sem salvar no aluno (19/11), como na equipe: fechar (depois do "Sair sem salvar?", se havia alteração) ou publicar
   // apaga o rascunho, e a folha reabre vazia.
-  const pararDeCompor = () => { setRascunho(RASCUNHO_VAZIO); setInicial(RASCUNHO_VAZIO); setCompondo(false); };
+  const pararDeCompor = () => { setRascunho(RASCUNHO_VAZIO); setInicial(RASCUNHO_VAZIO); setCompondo(false); setDoTreino(null); };
   const [menuDe, setMenuDe] = useState<PostDoMural | null>(null);
   const [denunciar, setDenunciar] = useState<PostDoMural | null>(null);
 
-  // C11: o "Bom trabalho!" manda `?publicar=RESULTADO&texto=`. Abre a publicação com o texto pronto e editável e tira os
-  // parâmetros do endereço na hora (voltar não reabre); nunca publica sozinho. Com a chave desligada, fica a frase neutra.
+  // C11: o "Bom trabalho!" manda `?publicar=RESULTADO&texto=` (e `treino=`, a chave do cartão e das fotos do treino, item 7).
+  // Abre a publicação com o texto pronto e editável e o cartão já anexado, e tira os parâmetros do endereço na hora (voltar
+  // não reabre); nunca publica sozinho. Com a chave desligada, fica a frase neutra.
   useEffect(() => {
     if (params.publicar === undefined && params.texto === undefined) return undefined;
     const tipo = tipoPedido(params.publicar, 'aluno');
     const texto = params.texto ?? '';
+    const chave = params.treino;
     let vivo = true;
     void Promise.resolve().then(() => {
       if (!vivo) return;
-      if (tipo) { setRascunho({ tipo, texto }); setInicial({ tipo, texto }); setCompondo(true); }
+      const anexos = retirarAnexosDoTreino(chave);
+      if (tipo) {
+        const aberto: RascunhoDoPost = { tipo, texto, ...(anexos?.cartaoId ? { fotoIds: [anexos.cartaoId] } : {}) };
+        setRascunho(aberto); setInicial(aberto); setDoTreino(anexos); setCompondo(true);
+      }
       // Atrás da folha, o mural na aba onde o post vai aparecer.
-      router.setParams({ publicar: undefined, texto: undefined, ...(tipo ? { aba: undefined, mural: abaDoTipo(tipo) } : {}) });
+      router.setParams({ publicar: undefined, texto: undefined, treino: undefined, ...(tipo ? { aba: undefined, mural: abaDoTipo(tipo) } : {}) });
     });
     return () => { vivo = false; };
-  }, [params.publicar, params.texto]);
+  }, [params.publicar, params.texto, params.treino]);
   // Autor (usuário) cujo perfil está aberto na folha; `null` = fechada.
   const [perfilAberto, setPerfilAberto] = useState<string | null>(null);
   // Post ou aula cujos comentários estão abertos; a folha fica aberta sem internet (o campo trava com o motivo).
@@ -346,7 +355,7 @@ export default function ComunidadeAluno() {
       {/* Só existe aberta: cada abertura nasce do zero (o estado interno da folha some ao fechar). */}
       {compondo && publica ? (
         <FolhaNovaPublicacao visivel papel="aluno" rascunho={rascunho} aoMudar={setRascunho} inicial={inicial}
-          comFotos={podeAnexarFoto(config.dados)} online={online} aoFechar={pararDeCompor} aoPublicar={publicado}
+          comFotos={podeAnexarFoto(config.dados)} online={online} aoFechar={pararDeCompor} aoPublicar={publicado} doTreino={doTreino ?? undefined}
           destino={pod ? { podId: podDoMural?.id ?? null, rotulo: podDoMural?.nome ?? ROTULO_DO_MURAL_GERAL } : undefined} />
       ) : null}
       {menuDe ? (

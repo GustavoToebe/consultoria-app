@@ -220,7 +220,7 @@ test('390: com descanso correndo a barra fica; depois de pular, volta a sumir ao
   await abrir(page, '/aluno/sessao/sa/sae1?data=2026-10-19');
   await page.getByRole('button', { name: 'Descanso: iniciar descanso' }).click();
   await page.getByRole('button', { name: '5 min', exact: true }).click();
-  // A execução não tem a navegação de baixo (30/11): sai pela seta (vai à tela Treino, sem recarregar) e abre a Dieta.
+  // A execução não tem a navegação de baixo (30/11): sai pela seta (vai à divisão, sem recarregar, 01/12) e abre a Dieta.
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await menu(page).getByRole('link', { name: /^Dieta/ }).click();
   await expect(page).toHaveURL(/\/aluno\/dieta$/);

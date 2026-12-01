@@ -99,8 +99,8 @@ for (const largura of [390, 1280]) {
     // nome, sem os rótulos "Dose:" e "Horário:"; sem horário, "Sem horário definido".
     await expect(page.getByRole('heading', { name: '08:00', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sem horário definido', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Dose: 5 g', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Dose: 1 cápsula', { exact: true })).toBeVisible();
+    await expect(page.getByText('Suplemento fictício, dose 5 g', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Item fictício, dose 1 cápsula', { exact: true })).toHaveCount(1);
     await expect(page.getByText('Com água', { exact: true })).toBeVisible();
     await expect(page.getByText(/^(Dose|Horário|Observação): (5 g|08:00|1 cápsula|Com água)$/)).toHaveCount(0);
     await expect(page.getByText(/1 cápsula · /)).toHaveCount(0);

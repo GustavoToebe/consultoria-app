@@ -4,7 +4,7 @@ import { DescansoManual } from '../../../../aluno/DescansoManual';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ArrowRight, List } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
@@ -18,7 +18,7 @@ import { HistoricoDoExercicio, PorDataDoHistorico, RecentesDoHistorico, temHisto
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { TrocarSoHoje } from '../../../../aluno/TrocarSoHoje';
 import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
-import { useSaidaGuardada } from '../../../../ui/GuardaDeSaida';
+import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
 import { useAluno } from '../../../../offline/AlunoProvider';
@@ -87,20 +87,15 @@ export default function ExercicioDaSessao() {
   // (medida), menos o que a rolagem põe embaixo dela no fim (`FOLGA_NO_FIM_DA_ROLAGEM`).
   const janela = useWindowDimensions();
   const [alturaDaRolagem, setAlturaDaRolagem] = useState<number | null>(null);
-  // A barra do treino em andamento volta para este exercício; o voltar do Android sai da execução para a tela Treino
-  // (a navegação de baixo e a barra voltam; o treino segue contando). Pedido de 30/11.
+  // A barra do treino em andamento volta para este exercício. A seta do topo e o voltar do Android voltam UMA tela, para a
+  // divisão (pedido do Gustavo, 01/12, no lugar do "sair para a tela Treino" de 30/11), com a guarda de saída; a navegação de
+  // baixo e a barra voltam e o treino segue contando (`useSairDaExecucao`).
   const andamento = useTreinoEmAndamentoAtual();
   const marcarExercicio = andamento?.marcarExercicio;
   useEffect(() => {
     if (uid && exercicioUid && marcarExercicio) marcarExercicio(uid, data, exercicioUid);
   }, [uid, data, exercicioUid, marcarExercicio]);
-  // Como a seta do topo: com algo por salvar, a guarda pergunta antes de sair.
-  const { confirmar } = useSaidaGuardada();
-  useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
-    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => { confirmar(() => router.replace('/aluno/treino')); return true; });
-    return () => assinatura.remove();
-  }, [confirmar]);
+  const sair = useSairDaExecucao(voltar);
 
   if (!dia.carregado) {
     return (
@@ -252,13 +247,13 @@ export default function ExercicioDaSessao() {
               <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura={!proximo} comFilaDeMidia />
             ) : (
               // Chave desligada: nada é concluído, então o botão não promete isso e não é primário (auditoria de 03/11).
-              <Botao rotulo="Voltar à lista do dia" Icone={List} tipo="secundario" cheio aoTocar={() => router.replace(voltar)} />
+              <Botao rotulo="Voltar à lista do dia" Icone={List} tipo="secundario" cheio aoTocar={sair} />
             )}
           </>
         ) : null}
         <LinhaDeAcoes alinhar="entre">
           {(emColunas ? null : botaoDoAnterior) ?? <View />}
-          {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={() => router.replace(voltar)} /> : null}
+          {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={sair} /> : null}
         </LinhaDeAcoes>
       </View>
       <Texto variante="suave">Cada série marcada fica salva no aparelho na hora e é enviada quando houver internet. O que você digita também fica guardado no aparelho.</Texto>
@@ -285,7 +280,7 @@ export default function ExercicioDaSessao() {
   return (
     <View ref={raiz} style={estilos.raiz} onLayout={(ev) => { setLarguraDaRota(ev.nativeEvent.layout.width); medirBloco(); }}>
     <AlvoDoVidro ref={alvoDoVidro} style={estilos.raiz}>
-    <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} voltar="/aluno/treino" progresso={progresso} atual={posicao}
+    <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} aoVoltar={sair} progresso={progresso} atual={posicao}
       versaoId={dia.treino.versaoId} sessao={doDia} data={data} hoje={dia.hoje} registroDe={dia.registroDe} bloco={emColunas ? bloco : null} />
     {/* Na execução o rodapé do aluno não tem o selo (a tela vai até o fim): o "aguardando envio" e a falha ficam aqui, no topo. */}
     <SeloSincronizacao noRodape />

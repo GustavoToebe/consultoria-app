@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PainelAluno, RecordesDoPacote, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { CLARO, PALETA_DE_DESTAQUE } from '../src/tema/tokens';
-import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
 
 /**
  * "Bom trabalho!" e cartão para compartilhar (frente Engajamento, passo 0.4). Exercício fictício da biblioteca ("x1")
@@ -56,6 +56,8 @@ async function abrir(page: Page, ligada = true) {
       : {}),
     // A Comunidade, para onde o "Publicar na comunidade" leva (C11): chave ligada, mural vazio.
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
+    // Sem foto liberada, o envio do cartão (item 7, 01/12) dá o 403 do servidor e a folha abre só com o texto.
+    'POST /aluno/comunidade/mural/fotos': erroApi(403, 'Sem permissão para anexar fotos.', 'FOTO_NAO_PERMITIDA'),
     'GET /aluno/comunidade/mural': { corpo: { content: [], totalElements: 0 } },
     'GET /aluno/comunidade/aulas': { corpo: [] },
     'GET /aluno/comunidade/conquistas': { corpo: [] },

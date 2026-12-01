@@ -43,15 +43,17 @@ interface Props {
   avisarDataFutura?: boolean;
   /** Mostra as fotos e o vídeo que ainda não enviaram (só num dos pontos da tela, como `avisarDataFutura`). */
   comFilaDeMidia?: boolean;
+  /** Concluído: sem o "Ver resumo" daqui, porque a tela já o mostra como botão principal (divisão concluída hoje, 01/12). */
+  semVerResumo?: boolean;
 }
 
 /**
  * "Concluir treino" (frente Engajamento, passo 0.1): o botão que abre a tela cheia "Salvar treino" (F3, 30/11; antes era
- * uma Folha), ou, depois de concluído, a linha "Treino concluído" com o resultado, a duração e "Reabrir". O mesmo
+ * uma Folha), ou, depois de concluído, a linha "Treino concluído" com o resultado e a duração e, embaixo, "Ver resumo" e "Reabrir". O mesmo
  * componente vai no topo e no rodapé da lista do dia e do último exercício; todos leem a mesma conclusão do
  * `AlunoProvider`, então mostram o mesmo estado. A fila de mídia aparece só no ponto com `comFilaDeMidia`. Com a chave `retornoHabilitado` desligada não desenha nada.
  */
-export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia }: Props) {
+export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
   const { retornoHabilitado } = useSessao();
   const { sessaoConcluidaDe, reabrirTreino, sessoesConcluidasNoAparelho, midias, reenviarMidia, removerMidia } = useAluno();
   const { avisar } = useAviso();
@@ -90,25 +92,27 @@ export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feit
     <Animated.View
       entering={reduzido ? undefined : FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
       style={estilos.concluido}>
-      <View style={estilos.textosConcluido}>
-        <View style={estilos.selo}>
-          <Selo texto="Treino concluído" tipo="sucesso" />
-          {conclusao.vistoEm ? <Selo texto="Visto pelo treinador" tipo="sucesso" /> : null}
-        </View>
+      {/* Os selos e o resultado numa linha acima dos botões: o selo nunca encolhe (no Android, dividindo a linha com os
+          botões, "Treino concluído" quebrava no meio da palavra, 01/12); o que não cabe desce inteiro para a linha de baixo. */}
+      <View style={estilos.linhaDoSelo}>
+        <View style={estilos.seloInteiro}><Selo texto="Treino concluído" tipo="sucesso" /></View>
+        {conclusao.vistoEm ? <View style={estilos.seloInteiro}><Selo texto="Visto pelo treinador" tipo="sucesso" /></View> : null}
         {resumoDaConclusao(conclusao) ? (
-          <Texto variante="suave" numerico>
+          <Texto variante="suave" numerico style={estilos.resumo}>
             {resumoDaConclusao(conclusao)}
           </Texto>
         ) : null}
       </View>
       <LinhaDeAcoes>
-        <Botao
-          rotulo="Ver resumo"
-          rotuloAcessivel="Ver o resumo do treino"
-          tipo="secundario"
-          Icone={Trophy}
-          aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))}
-        />
+        {semVerResumo ? null : (
+          <Botao
+            rotulo="Ver resumo"
+            rotuloAcessivel="Ver o resumo do treino"
+            tipo="secundario"
+            Icone={Trophy}
+            aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))}
+          />
+        )}
         <Botao
           rotulo="Reabrir"
           rotuloAcessivel="Reabrir o treino"
@@ -131,7 +135,8 @@ export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feit
 }
 
 const estilos = StyleSheet.create({
-  concluido: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
-  textosConcluido: { flexGrow: 1, flexShrink: 1, flexBasis: 180, gap: espaco(0.5) },
-  selo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
+  concluido: { gap: espaco(1) },
+  linhaDoSelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+  seloInteiro: { flexShrink: 0 },
+  resumo: { flexShrink: 1 },
 });

@@ -1,14 +1,25 @@
-import { contraste, misturar } from '../tema/tokens';
+import type { ExercicioPlano, Serie } from '../api/tipos';
+import { contraste, misturar, PALETA_DE_IDENTIFICACAO } from '../tema/tokens';
 import {
   arranjoDoCartao,
+  corDaBolinha,
   coresDoModelo,
   cortar,
   dimensoesDoCartao,
+  exerciciosDoCartao,
   FIM_DO_TOPO,
   fraseDoNumero,
   fraseDosRecordes,
   inicioDoTexto,
+  ladoDaLogo,
+  LARGURA_DO_CARTAO,
+  larguraDoTexto,
+  LISTA,
   linhasDaLista,
+  MARGEM_DO_CARTAO,
+  textoDoExercicio,
+  type ExercicioDaLista,
+  type TipoFeito,
   modeloNaTela,
   modelosDisponiveis,
   nomeDoArquivoDoCartao,
@@ -20,6 +31,8 @@ import {
   textoParaCopiar,
   tituloDoCartao,
 } from './cartaoDoTreino';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
+import { seriesMarcadas, type RegistroDoVolume } from './treinoAoVivo';
 import { mostrarViaOvertraining } from './viaOvertraining';
 
 describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
@@ -54,12 +67,20 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     expect(fraseDosRecordes([], 'kg')).toBeNull();
   });
 
-  it('texto para copiar: treino, duração, volume, séries e recordes; sem recorde, sem a linha; nunca peso corporal', () => {
+  it('texto para copiar: treino, duração, volume, séries, cada exercício por tipo e recordes; sem recorde, sem a linha; nunca peso corporal', () => {
     const numeros = { duracao: '52 min', volume: '1.425 kg', series: 12 };
-    expect(textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros, recordes: '1 recorde: Leg press 200 kg × 10' })).toBe(
-      'Treino concluído: Pernas · 19/10\nDuração: 52 min\nVolume: 1.425 kg\nSéries: 12\n1 recorde: Leg press 200 kg × 10',
+    const exercicios = [
+      { nome: 'Cadeira flexora', tipos: [
+        { codigo: 'WARM_UP', nome: 'Aquecimento', cor: 'CIANO' as const, quantidade: 1 },
+        { codigo: 'FEEDER', nome: 'FS', cor: 'AZUL' as const, quantidade: 2 },
+        { codigo: 'WORKING', nome: 'WS', cor: 'INDIGO' as const, quantidade: 3 },
+      ] },
+      { nome: 'Leg press', tipos: [{ codigo: 'WORKING', nome: 'WS', cor: 'INDIGO' as const, quantidade: 6 }] },
+    ];
+    expect(textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros, exercicios, recordes: '1 recorde: Leg press 200 kg × 10' })).toBe(
+      'Treino concluído: Pernas · 19/10\nDuração: 52 min\nVolume: 1.425 kg\nSéries: 12\nCadeira flexora: 1 Aquecimento, 2 FS, 3 WS\nLeg press: 6 WS\n1 recorde: Leg press 200 kg × 10',
     );
-    const sem = textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros: { duracao: '—', volume: '—', series: 0 }, recordes: null });
+    const sem = textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros: { duracao: '—', volume: '—', series: 0 }, exercicios: [], recordes: null });
     expect(sem).toBe('Treino concluído: Pernas · 19/10\nDuração: —\nVolume: —\nSéries: 0');
     expect(sem).not.toMatch(/peso/i);
   });
@@ -117,14 +138,135 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     }
   });
 
-  it('lista de exercícios: cabe o que cabe; o resto vira "+ N exercícios"', () => {
-    const exercicios = Array.from({ length: 20 }, (_, i) => ({ nome: `Exercício ${i + 1}`, series: 3 }));
-    const stories = linhasDaLista(exercicios, 1920);
-    const feed = linhasDaLista(exercicios, 1350);
-    expect(stories.linhas[0]).toBe('3× Exercício 1');
-    expect(stories.linhas.length).toBeGreaterThan(feed.linhas.length);
-    expect(feed.resto).toBe(`+ ${20 - feed.linhas.length} exercícios`);
-    expect(linhasDaLista(exercicios.slice(0, 2), 1350)).toEqual({ linhas: ['3× Exercício 1', '3× Exercício 2'], resto: null });
+  describe('lista de exercícios: séries feitas por tipo (rodada 2 do APK, 01/12)', () => {
+    const cfg = CONFIGURACAO_PADRAO;
+    const serie = (uid: string, tipo: string | null): Serie => ({
+      uid, tipo, repsMin: 8, repsMax: 10, carga: { modo: 'CARGA_TRABALHO', percentualMin: null, percentualMax: null }, esforco: null, descansoSegundos: null,
+    });
+    const exercicio = (uid: string, nome: string, tipos: (string | null)[]): ExercicioPlano => ({
+      uid, exercicioId: null, nome, modalidade: null, videoUrl: null, observacao: null, progressao: false, unidade: 'kg',
+      series: tipos.map((t, i) => serie(`${uid}-s${i + 1}`, t)),
+    });
+    const registros = (feitas: string[]) => (uid: string): RegistroDoVolume | undefined =>
+      (feitas.includes(uid) ? { carga: 40, repeticoes: 10, concluida: true, etapas: null } : undefined);
+    // Cadeira flexora: WS antes do aquecimento no plano (a ordem é a do exercício, não a alfabética nem a da metodologia).
+    const cadeira = exercicio('c', 'Cadeira flexora', ['WARM_UP', 'FEEDER', 'FEEDER', 'WORKING', 'WORKING', 'WORKING', 'BACK_OFF']);
+    const todasDaCadeira = cadeira.series.map((s) => s.uid);
+
+    it('conta só as séries marcadas, por tipo, na ordem do exercício; tipo sem série feita não aparece', () => {
+      const [e] = exerciciosDoCartao([cadeira], registros(todasDaCadeira.slice(0, 6)), cfg);
+      expect(e).toEqual({
+        nome: 'Cadeira flexora',
+        tipos: [
+          { codigo: 'WARM_UP', nome: 'Aquecimento', cor: 'CIANO', quantidade: 1 },
+          { codigo: 'FEEDER', nome: 'FS', cor: 'AZUL', quantidade: 2 },
+          { codigo: 'WORKING', nome: 'WS', cor: 'INDIGO', quantidade: 3 },
+        ],
+      });
+      const fora = exercicio('o', 'Ordem', ['WORKING', 'WARM_UP', 'WORKING']);
+      expect(exerciciosDoCartao([fora], registros(['o-s1', 'o-s2', 'o-s3']), cfg)[0]!.tipos.map((t) => [t.nome, t.quantidade])).toEqual([['WS', 2], ['Aquecimento', 1]]);
+    });
+
+    it('"Fiz em parte": só o que foi marcado; exercício sem série feita sai; a soma bate com o total "Séries"', () => {
+      const elevacao = exercicio('p', 'Elevação pélvica', ['WARM_UP', 'WORKING', 'WORKING', 'BACK_OFF']);
+      const nada = exercicio('n', 'Sem nada feito', ['WORKING']);
+      const feitas = registros([...todasDaCadeira, 'p-s1', 'p-s2']);
+      const lista = exerciciosDoCartao([cadeira, nada, elevacao], feitas, cfg);
+      expect(lista.map((e) => e.nome)).toEqual(['Cadeira flexora', 'Elevação pélvica']);
+      expect(lista[1]!.tipos.map((t) => [t.nome, t.quantidade])).toEqual([['Aquecimento', 1], ['WS', 1]]);
+      const soma = lista.flatMap((e) => e.tipos).reduce((n, t) => n + t.quantidade, 0);
+      expect(soma).toBe(seriesMarcadas({ exercicios: [cadeira, nada, elevacao] }, feitas));
+    });
+
+    it('série com etapas conta como no total (alguma etapa feita); tipo fora da metodologia fica com o código e sem cor; sem tipo, "Série"', () => {
+      const ex = exercicio('x', 'Esteira', [null, null, 'MEU_TIPO']);
+      const registroDe = (uid: string): RegistroDoVolume | undefined => (uid === 'x-s1'
+        ? { carga: null, repeticoes: null, concluida: false, etapas: [{ posicao: 1, repeticoes: null, carga: null, situacao: 'FEITA' }] }
+        : { carga: null, repeticoes: null, concluida: true, etapas: null });
+      const [e] = exerciciosDoCartao([ex], registroDe, cfg);
+      expect(e!.tipos).toEqual([
+        { codigo: '', nome: 'Série', cor: null, quantidade: 2 },
+        { codigo: 'MEU_TIPO', nome: 'MEU_TIPO', cor: null, quantidade: 1 },
+      ]);
+      expect(textoDoExercicio(e!)).toBe('Esteira: 2 séries, 1 MEU_TIPO');
+    });
+
+    it('texto do exercício (leitor de tela e texto copiado) com os nomes da metodologia do plano', () => {
+      const [e] = exerciciosDoCartao([cadeira], registros(todasDaCadeira.slice(0, 6)), cfg);
+      expect(textoDoExercicio(e!)).toBe('Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS');
+      // Metodologia com nomes próprios: o texto usa os dela.
+      const propria = { ...cfg, tipos: cfg.tipos.map((t) => (t.codigo === 'FEEDER' ? { ...t, nome: 'Preparatória' } : t)) };
+      expect(textoDoExercicio(exerciciosDoCartao([cadeira], registros(todasDaCadeira.slice(0, 3)), propria)[0]!)).toBe('Cadeira flexora: 1 Aquecimento, 2 Preparatória');
+    });
+
+    const tipo = (nome: string, quantidade: number, cor: TipoFeito['cor'] = 'INDIGO'): TipoFeito => ({ codigo: nome, nome, cor, quantidade });
+    const tres = [tipo('Aquecimento', 1, 'CIANO'), tipo('FS', 2, 'AZUL'), tipo('WS', 3)];
+    const muitos = (n: number): ExercicioDaLista[] => Array.from({ length: n }, (_, i) => ({ nome: `Exercício ${i + 1}`, tipos: tres }));
+
+    it('desenho: nome e, embaixo, "Aquec. 1×  FS 2×  WS 3×" com a cor do tipo; mesmo rótulo curto em todo o cartão', () => {
+      const { blocos, resto } = linhasDaLista(muitos(2), 1920);
+      expect(resto).toBeNull();
+      expect(blocos[0]!.nome.texto).toBe('Exercício 1');
+      expect(blocos[0]!.linhas).toHaveLength(1);
+      expect(blocos[0]!.linhas[0]!.tipos.map((t) => [t.texto, t.cor])).toEqual([['Aquec. 1×', 'CIANO'], ['FS 2×', 'AZUL'], ['WS 3×', 'INDIGO']]);
+      expect(blocos[0]!.linhas[0]!.y).toBeGreaterThan(blocos[0]!.nome.y);
+      expect(blocos[1]!.nome.y).toBeGreaterThan(blocos[0]!.fim);
+    });
+
+    it('o que cabe: 7 exercícios no Stories e 3 no feed; com mais, "+ N exercícios" (N = os que não couberam)', () => {
+      expect(linhasDaLista(muitos(7), 1920)).toMatchObject({ resto: null });
+      expect(linhasDaLista(muitos(7), 1920).blocos).toHaveLength(7);
+      const oito = linhasDaLista(muitos(8), 1920);
+      expect([oito.blocos.length, oito.resto?.texto]).toEqual([7, '+ 1 exercício']);
+      expect(linhasDaLista(muitos(3), 1350)).toMatchObject({ resto: null });
+      const feed4 = linhasDaLista(muitos(4), 1350);
+      expect([feed4.blocos.length, feed4.resto?.texto]).toEqual([2, '+ 2 exercícios']);
+      const feed20 = linhasDaLista(muitos(20), 1350);
+      expect(feed20.resto?.texto).toBe(`+ ${20 - feed20.blocos.length} exercícios`);
+    });
+
+    it('nada passa da área da lista nem da margem: nome comprido cortado com "…", muitos tipos quebram entre um tipo e outro', () => {
+      const tipos = ['Aquecimento geral', 'Aquecimento específico', 'Feeder set', 'Série de trabalho pesada', 'Back off', 'Top set', 'Rest pause final']
+        .map((n, i) => tipo(n, i + 1));
+      const comprido = 'Elevação pélvica na máquina com pausa no topo e banda elástica nos joelhos';
+      for (const altura of [1920, 1350]) {
+        const { lista } = arranjoDoCartao(altura);
+        for (const n of [1, 4, 8, 20]) {
+          const exercicios = Array.from({ length: n }, (_, i) => ({ nome: i % 2 ? comprido : `Ex ${i}`, tipos: i % 3 ? tres : tipos }));
+          const { blocos, resto } = linhasDaLista(exercicios, altura);
+          expect(blocos.length + (resto ? Number(resto.texto.match(/\d+/)![0]) : 0)).toBe(n);
+          expect(blocos.length).toBeGreaterThanOrEqual(1);
+          for (const b of blocos) {
+            expect(b.fim).toBeLessThanOrEqual(lista.fim);
+            expect(b.nome.y - LISTA.baseDoNome).toBeGreaterThanOrEqual(lista.topo);
+            expect(larguraDoTexto(b.nome.texto, LISTA.fonteDoNome, true)).toBeLessThanOrEqual(LARGURA_DO_CARTAO - 2 * MARGEM_DO_CARTAO);
+            for (const l of b.linhas) {
+              const ultimo = l.tipos[l.tipos.length - 1]!;
+              expect(ultimo.x + 2 * LISTA.raio + LISTA.vaoDaBolinha + larguraDoTexto(ultimo.texto, LISTA.fonteDoTipo)).toBeLessThanOrEqual(LARGURA_DO_CARTAO - MARGEM_DO_CARTAO);
+            }
+          }
+          if (resto) expect(resto.y + LISTA.descida).toBeLessThanOrEqual(lista.fim);
+          // A lista nunca encosta na faixa de cima nem no bloco de baixo.
+          expect(lista.topo).toBeGreaterThan(MARGEM_DO_CARTAO + ladoDaLogo(altura) + 50);
+          expect(lista.fim).toBeLessThanOrEqual(inicioDoTexto(altura));
+        }
+      }
+      const { blocos } = linhasDaLista([{ nome: comprido, tipos }], 1920);
+      expect(blocos[0]!.nome.texto).toMatch(/…$/);
+      expect(blocos[0]!.linhas.length).toBeGreaterThan(1);
+      // Os tipos de nome com o mesmo começo não viram "Aquec." os dois: saem inteiros.
+      expect(blocos[0]!.linhas.flatMap((l) => l.tipos.map((t) => t.texto)).slice(0, 2)).toEqual(['Aquecimento geral 1×', 'Aquecimento específico 2×']);
+    });
+
+    it('bolinha: a cor do tipo na variante do fundo (escura no "Lista"); sem cor, a suave', () => {
+      const escuro = coresDoModelo('lista', null);
+      expect(corDaBolinha('CIANO', escuro)).toBe(PALETA_DE_IDENTIFICACAO.escuro.CIANO);
+      expect(corDaBolinha('CIANO', coresDoModelo('claro', null))).toBe(PALETA_DE_IDENTIFICACAO.claro.CIANO);
+      expect(corDaBolinha(null, escuro)).toBe(escuro.suave);
+      for (const chave of ['CIANO', 'AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA'] as const) {
+        expect(contraste(corDaBolinha(chave, escuro), escuro.fundo)).toBeGreaterThanOrEqual(3);
+      }
+    });
   });
 
   it('textos curtos', () => {
