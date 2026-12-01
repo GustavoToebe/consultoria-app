@@ -135,6 +135,28 @@ const PLANILHAS = [
       ['Observação', 'Não', 'Até 500 letras', 'Item fictício'],
     ],
   },
+  {
+    arquivo: 'cobrancas',
+    titulo: 'Cobranças',
+    chave: 'e-mail do aluno e, se não achar, o CPF; só alunos ativos que já existem',
+    existentes: 'nada que já existe muda; o mesmo arquivo confirmado de novo não repete as cobranças',
+    cabecalho: ['E-mail do aluno', 'CPF do aluno', 'Valor', 'Vencimento', 'Descrição', 'Situação', 'Data do pagamento', 'Forma de pagamento'],
+    linhas: [
+      [PESSOAS[0][1], '', 'R$ 150,00', '10/01/2026', 'Mensalidade de janeiro', 'Aberta', '', ''],
+      ['', PESSOAS[1][2], '1.200,50', '05/12/2025', 'Pacote trimestral', 'Paga', '05/12/2025', 'Pix'],
+      [PESSOAS[2][1], '', '89,90', '20/01/2026', '', '', '', ''],
+    ],
+    instrucoes: [
+      ['E-mail do aluno', 'Este ou o CPF', 'O e-mail do cadastro do aluno. As três pessoas são as do modelo de alunos.', 'ana.ficticia@exemplo.com'],
+      ['CPF do aluno', 'Este ou o e-mail', 'Texto, com o zero à esquerda. Pede a permissão de ver dados sensíveis.', '529.982.247-25'],
+      ['Valor', 'Sim', 'Em reais, com vírgula nos centavos. Escreva 1.500,00 (não 1.500). De R$ 0,01 a R$ 10.000.000,00.', 'R$ 150,00'],
+      ['Vencimento', 'Sim', 'DD/MM/AAAA ou AAAA-MM-DD, de 2000 até cinco anos à frente', '10/01/2026'],
+      ['Descrição', 'Não', 'Até 120 letras. Vazio vira "Cobrança importada".', 'Mensalidade de janeiro'],
+      ['Situação', 'Não', 'Aberta ou Paga. Vazio é Aberta.', 'Aberta'],
+      ['Data do pagamento', 'Só se Paga', 'DD/MM/AAAA, de 2000 até hoje', '05/12/2025'],
+      ['Forma de pagamento', 'Só se Paga', 'Dinheiro, Pix, Transferência ou Outro', 'Pix'],
+    ],
+  },
 ];
 
 const REGRAS = [
