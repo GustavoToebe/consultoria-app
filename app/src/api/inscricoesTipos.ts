@@ -352,6 +352,11 @@ export interface InscricaoDetalhe {
   planoComercialNome: string | null;
   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
   planoOutroTexto?: string | null;
+  /**
+   * Campos fixos que o formulário desta inscrição não perguntava (a ficha rápida esconde seis); a ficha do treinador não os
+   * mostra. Ausente (API antiga) ou vazio = o formulário perguntou tudo.
+   */
+  camposOcultos?: CampoDaInscricao[];
   criadaEm: string;
   atualizadaEm: string;
   ultimaAtividadeEm: string;

@@ -39,6 +39,7 @@ import {
   estaEncerradaSemAluno,
   INTERESSES,
   LIMITES_INSCRICAO,
+  linhasDoQueEscreveu,
   linkDoWhatsApp,
   MODALIDADES_DESEJADAS,
   OPCOES_MOTIVO,
@@ -202,6 +203,7 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
 }) {
   // Plano da lista ou o texto de "Outro" da página completa (V116).
   const planoDaPagina = planoEscolhidoNaPagina(dados);
+  const linhas = linhasDoQueEscreveu(dados, planoDaPagina);
   const { pode, marca, pagamentosHabilitados } = useSessao();
   const { avisar } = useAviso();
   const avisoDoPlano = useAvisoDoPlano(aoFechar);
@@ -452,22 +454,26 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
         <Texto variante="pequeno">Abrir o WhatsApp não envia nada: registre o contato numa nota ou no andamento.</Texto>
       </Cartao>
 
+      {/* Só o que o formulário daquela inscrição perguntou (a ficha rápida não pergunta sexo, objetivo, interesse, modalidade,
+          previsão nem origem): campo que ninguém foi chamado a responder não aparece, nem como "—". */}
+      {linhas.algumaLinha ? (
       <Cartao titulo="O que a pessoa escreveu">
-        <CampoLeitura rotulo="Sexo" valor={dados.sexo ? rotuloDoSexo(dados.sexo) : 'Prefiro não informar'} />
-        <CampoLeitura rotulo="Objetivo" valor={dados.objetivo} />
+        {linhas.sexo ? <CampoLeitura rotulo="Sexo" valor={dados.sexo ? rotuloDoSexo(dados.sexo) : null} /> : null}
+        {linhas.objetivo ? <CampoLeitura rotulo="Objetivo" valor={dados.objetivo} /> : null}
         {planoDaPagina ? <CampoLeitura rotulo="Plano escolhido na página" valor={planoDaPagina} /> : null}
         {/* A "Observação" deixou de ser campo fixo (virou pergunta do treinador); só as inscrições de antes a têm. */}
         {dados.observacao ? <CampoLeitura rotulo="Observação" valor={dados.observacao} /> : null}
-        <CampoLeitura rotulo="O que procura" valor={rotuloOpcional(INTERESSES, dados.interesse)} />
-        <CampoLeitura rotulo="Acompanhamento" valor={rotuloOpcional(MODALIDADES_DESEJADAS, dados.modalidadeDesejada)} />
-        <CampoLeitura rotulo="Quando quer começar" valor={rotuloOpcional(PREVISOES, dados.previsaoInicio)} />
-        <CampoLeitura rotulo="Como conheceu"
-          valor={`${rotuloOpcional(ORIGENS_INFORMADAS, dados.origemInformada)}${dados.origemLink ? ` · Link: ${dados.origemLink}` : ''}`} />
+        {linhas.interesse ? <CampoLeitura rotulo="O que procura" valor={rotuloOpcional(INTERESSES, dados.interesse)} /> : null}
+        {linhas.modalidade ? <CampoLeitura rotulo="Acompanhamento" valor={rotuloOpcional(MODALIDADES_DESEJADAS, dados.modalidadeDesejada)} /> : null}
+        {linhas.previsao ? <CampoLeitura rotulo="Quando quer começar" valor={rotuloOpcional(PREVISOES, dados.previsaoInicio)} /> : null}
+        {linhas.origem ? <CampoLeitura rotulo="Como conheceu"
+          valor={`${rotuloOpcional(ORIGENS_INFORMADAS, dados.origemInformada)}${dados.origemLink ? ` · Link: ${dados.origemLink}` : ''}`} /> : null}
         {dados.indicadoPorAluno ? <CampoLeitura rotulo="Indicado por" valor={dados.indicadoPorAluno} /> : null}
         {dados.indicadoPor ? <CampoLeitura rotulo="Informado pela pessoa, não conferido" valor={dados.indicadoPor} /> : null}
-        <CampoLeitura rotulo="Ciência do texto da consultoria"
-          valor={dados.cienciaEm ? `Marcada em ${dataHoraParaTela(dados.cienciaEm)}` : 'Não havia texto de privacidade'} />
+        {linhas.ciencia ? <CampoLeitura rotulo="Ciência do texto da consultoria"
+          valor={dados.cienciaEm ? `Marcada em ${dataHoraParaTela(dados.cienciaEm)}` : 'Não marcada'} /> : null}
       </Cartao>
+      ) : null}
 
       {/* Respostas às perguntas da página (D9), na versão que a pessoa respondeu; só leitura. O aceite não as copia. */}
       {dados.respostas ? <>

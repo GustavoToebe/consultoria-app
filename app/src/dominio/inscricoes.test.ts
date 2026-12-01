@@ -2,6 +2,7 @@ import { ErroApi } from '@plataforma/web';
 
 import {
   alunoDoConflito,
+  linhasDoQueEscreveu,
   contatoGuardado,
   contatoParaGuardar,
   anamneseInicialDoAceite,
@@ -575,5 +576,33 @@ describe('Instagram: campo fixo e pergunta parecida (D4)', () => {
     expect(oQueVaiNoAceite({ email: 'a@b.test', instagram: null })).toBe('o nome e o e-mail');
     expect(oQueVaiNoAceite({ email: null, instagram: 'ana' })).toBe('o nome e o Instagram');
     expect(oQueVaiNoAceite({ email: 'a@b.test', instagram: 'ana' })).toBe('o nome, o e-mail e o Instagram');
+  });
+});
+
+describe('linhasDoQueEscreveu', () => {
+  const base = { cienciaEm: null, cienciaTexto: null, observacao: null, indicadoPor: null, indicadoPorAluno: null };
+  const seis = ['SEXO', 'OBJETIVO', 'INTERESSE', 'MODALIDADE', 'PREVISAO_INICIO', 'ORIGEM'] as const;
+
+  it('ficha rápida: nada que o formulário não perguntou aparece, e sem dado opcional o cartão some', () => {
+    const l = linhasDoQueEscreveu({ ...base, camposOcultos: [...seis] }, null);
+    expect(l).toEqual({ sexo: false, objetivo: false, interesse: false, modalidade: false, previsao: false, origem: false, ciencia: false, algumaLinha: false });
+  });
+
+  it('ficha rápida com plano escolhido: o cartão fica, só com o plano', () => {
+    const l = linhasDoQueEscreveu({ ...base, camposOcultos: [...seis] }, 'Plano mensal');
+    expect(l.algumaLinha).toBe(true);
+    expect(l.sexo || l.objetivo || l.ciencia).toBe(false);
+  });
+
+  it('completa (ou API antiga sem a lista): mostra todos os campos fixos', () => {
+    for (const camposOcultos of [[], undefined]) {
+      const l = linhasDoQueEscreveu({ ...base, camposOcultos }, null);
+      expect(l).toMatchObject({ sexo: true, objetivo: true, interesse: true, modalidade: true, previsao: true, origem: true, algumaLinha: true });
+    }
+  });
+
+  it('a ciência só aparece quando havia texto ou ela foi marcada', () => {
+    expect(linhasDoQueEscreveu({ ...base, cienciaTexto: 'Texto' }, null).ciencia).toBe(true);
+    expect(linhasDoQueEscreveu({ ...base, cienciaEm: '2026-11-30T10:00:00Z' }, null).ciencia).toBe(true);
   });
 });

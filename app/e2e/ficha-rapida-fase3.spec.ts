@@ -178,6 +178,35 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('FolhaDaInscricao: a ficha rápida não mostra o que o formulário não perguntou; a completa mostra tudo', async ({ page }) => {
+      const rapida = resumoFalso(1, { nome: 'Rita Rápida', versao: 1 });
+      const completa = resumoFalso(2, { nome: 'Caio Completo', versao: 1 });
+      const { naoTratadas, errosDaPagina } = await abrirInteressados(page, largura, {
+        'GET /inscricoes/contagens': { corpo: contagensFalsas({ NOVA: 2 }) },
+        'GET /inscricoes': { corpo: { itens: [rapida, completa], total: 2 } },
+        // A API diz quais campos fixos o formulário daquela inscrição escondeu (a ficha rápida esconde seis).
+        [`GET /inscricoes/${rapida.id}`]: { corpo: detalheFalso(rapida, { camposOcultos: ['SEXO', 'OBJETIVO', 'INTERESSE', 'MODALIDADE', 'PREVISAO_INICIO', 'ORIGEM'] }) },
+        [`GET /inscricoes/${completa.id}`]: { corpo: detalheFalso(completa, { camposOcultos: [], objetivo: 'Ganhar massa', cienciaTexto: 'Texto de privacidade' }) },
+      });
+
+      await page.getByRole('button', { name: 'Abrir inscrição de Rita Rápida' }).click();
+      await expect(page.getByRole('button', { name: 'Aceitar', exact: true })).toBeVisible();
+      for (const texto of ['O que a pessoa escreveu', 'Sexo', 'Objetivo', 'O que procura', 'Quando quer começar', 'Como conheceu',
+        'Ciência do texto da consultoria', 'Prefiro não informar', 'Não havia texto de privacidade']) {
+        await expect(page.getByText(texto, { exact: true })).toHaveCount(0);
+      }
+
+      await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await page.getByRole('button', { name: 'Abrir inscrição de Caio Completo' }).click();
+      for (const texto of ['O que a pessoa escreveu', 'Sexo', 'Objetivo', 'O que procura', 'Quando quer começar', 'Como conheceu',
+        'Ciência do texto da consultoria']) {
+        await expect(page.getByText(texto, { exact: true })).toBeVisible();
+      }
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
     test('Kanban: mover card sem pagamento confirmado para Aceita abre a folha sem abrir o painel de aceite pago', async ({ page }) => {
       const aguardando = resumoFalso(1, { nome: 'Card Aguardando', pagamento: 'AGUARDANDO', versao: 1 });
       const { pedidos, naoTratadas, errosDaPagina } = await abrirInteressados(page, largura, {

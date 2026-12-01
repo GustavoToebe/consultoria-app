@@ -105,7 +105,14 @@ class DetalheDaInscricao {
                 respostas(i),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
-                planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto());
+                planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i));
+    }
+
+    /** Campos fixos que o formulário da inscrição escondia (na ordem do enum); vazio sem formulário. */
+    private List<CampoDaInscricao> camposOcultos(Inscricao i) {
+        if (i.getQuestionarioId() == null) return List.of();
+        return questionarios.findById(i.getQuestionarioId())
+                .map(q -> List.copyOf(CampoDaInscricao.ler(q.getCamposOcultos()))).orElse(List.of());
     }
 
     /** Indicação conferida pela API: o nome só para quem vê alunos, os demais veem só que foi um aluno (sem nome nem id). */
