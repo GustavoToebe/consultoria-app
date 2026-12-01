@@ -983,7 +983,9 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
         // Piso = fim do período da aberta `seguinte` (a última não cancelada); a pulada continua ocupando a competência e
         // nada nasce dentro de período pago ou aberto.
-        assertThat(ancoraDe(contratacao)).isEqualTo(seguinte.plusMonths(3));
+        // A grade é sempre contada da âncora original (inicio + k·período), nunca encadeada a partir de `seguinte`: com início
+        // no dia 31, `seguinte.plusMonths(3)` partiria do dia 30 já cortado e erraria um dia.
+        assertThat(ancoraDe(contratacao)).isEqualTo(inicio.plusMonths(9));
         assertThat(competencias(aluno)).containsExactly(seguinte.toString(), pulada.toString(), inicio.toString());
         assertThat(porCompetencia(aluno, pulada).get("situacao").asString()).isEqualTo("CANCELADA");
         assertThat(porCompetencia(aluno, seguinte).get("situacao").asString()).isEqualTo("ABERTA");

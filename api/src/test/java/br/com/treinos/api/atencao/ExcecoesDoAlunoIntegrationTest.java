@@ -201,7 +201,9 @@ class ExcecoesDoAlunoIntegrationTest extends AbstractIntegrationTest {
             JsonNode erro = definir(treinador, a.id(), c.regraId(), c.corpo(), 422);
             assertThat(erro.path("codigo").asString()).isEqualTo("REGRA_INVALIDA");
             assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo(c.campo());
-            assertThat(erro.toString()).doesNotContain("2.5");
+            // Só as mensagens: o JSON inteiro traz o timestamp (ex.: ...T02:42:12.508), que às vezes contém "2.5".
+            assertThat(erro.path("message").asString()).doesNotContain("2.5");
+            assertThat(erro.path("fieldErrors").get(0).path("message").asString()).doesNotContain("2.5");
         }
         assertThat(excecoesNoBanco(a.id())).isZero();
 
