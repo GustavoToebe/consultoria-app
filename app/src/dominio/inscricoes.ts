@@ -244,6 +244,38 @@ export const CAMPOS_DA_INSCRICAO: readonly { valor: CampoDaInscricao; rotulo: st
   { valor: 'ORIGEM', rotulo: 'Como conheceu a consultoria', uso: 'Aparece no CRM e nos indicadores por origem.' },
 ];
 
+/** O que a ficha do interessado mostra em "O que a pessoa escreveu"; o que o formulário não perguntou não aparece. */
+export interface LinhasDoQueEscreveu {
+  sexo: boolean;
+  objetivo: boolean;
+  interesse: boolean;
+  modalidade: boolean;
+  previsao: boolean;
+  origem: boolean;
+  /** "Ciência do texto da consultoria": só se havia texto para aceitar (ou se a ciência já foi marcada). */
+  ciencia: boolean;
+  /** Alguma linha, fixa ou de dado opcional, aparece: sem nenhuma o cartão inteiro some (a ficha rápida). */
+  algumaLinha: boolean;
+}
+
+export function linhasDoQueEscreveu(d: {
+  camposOcultos?: readonly CampoDaInscricao[];
+  cienciaEm: string | null;
+  cienciaTexto: string | null;
+  observacao: string | null;
+  indicadoPor?: string | null;
+  indicadoPorAluno?: string | null;
+}, planoDaPagina: string | null): LinhasDoQueEscreveu {
+  const ocultos = d.camposOcultos ?? [];
+  const pergunta = (c: CampoDaInscricao) => !ocultos.includes(c);
+  const base = {
+    sexo: pergunta('SEXO'), objetivo: pergunta('OBJETIVO'), interesse: pergunta('INTERESSE'), modalidade: pergunta('MODALIDADE'),
+    previsao: pergunta('PREVISAO_INICIO'), origem: pergunta('ORIGEM'), ciencia: !!(d.cienciaEm || d.cienciaTexto),
+  };
+  const dadoOpcional = !!(d.observacao || planoDaPagina || d.indicadoPor || d.indicadoPorAluno);
+  return { ...base, algumaLinha: dadoOpcional || Object.values(base).some(Boolean) };
+}
+
 /** Todos os campos fixos (o que a página mostra sem nada escondido). */
 export const TODOS_OS_CAMPOS: readonly CampoDaInscricao[] = CAMPOS_DA_INSCRICAO.map((c) => c.valor);
 

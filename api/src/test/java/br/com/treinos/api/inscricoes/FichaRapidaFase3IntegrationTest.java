@@ -156,12 +156,16 @@ class FichaRapidaFase3IntegrationTest extends AbstractIntegrationTest {
         String versaoFicha = pagina.path("perguntas").path("versaoId").asString();
         String idFicha = inscreverNoLink(codigoFicha, "Lead Ficha Rápida", "11987650101",
                 ApiDeTeste.emailUnico("ficha"), versaoFicha, Map.of("plano_combinado", "Trimestral online"));
-        inscreverNoLink(codigoPadrao, "Lead Padrão", "11987650102", ApiDeTeste.emailUnico("padrao"), null, null);
+        String idPadraoInscrito = inscreverNoLink(codigoPadrao, "Lead Padrão", "11987650102", ApiDeTeste.emailUnico("padrao"), null, null);
 
         JsonNode detalheFicha = api.get("/inscricoes/" + idFicha, admin, 200);
         assertThat(detalheFicha.path("questionarioId").asString()).isEqualTo(ficha1.path("id").asString());
         assertThat(detalheFicha.path("respostas").path("respostas").path("plano_combinado").asString())
                 .isEqualTo("Trimestral online");
+        // A ficha do treinador só mostra o que o formulário perguntou: a rápida esconde seis campos fixos, o padrão nenhum.
+        assertThat(detalheFicha.path("camposOcultos").valueStream().map(JsonNode::asString))
+                .containsExactly("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM");
+        assertThat(api.get("/inscricoes/" + idPadraoInscrito, admin, 200).path("camposOcultos").size()).isZero();
 
         JsonNode contagensFicha = api.get("/inscricoes/contagens?questionarioId=" + ficha1.path("id").asString(), admin, 200);
         assertThat(contagensFicha.path("todas").asLong()).isEqualTo(1);

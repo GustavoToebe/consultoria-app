@@ -254,7 +254,14 @@ public final class InscricaoDtos {
                                    /** Plano comercial que a pessoa escolheu na página; o nome é resolvido na hora (nulo se o plano foi apagado). */
                                    UUID planoComercialId, String planoComercialNome,
                                    /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
-                                   String planoOutroTexto) {
+                                   String planoOutroTexto,
+                                   /**
+                                    * Campos fixos que o formulário desta inscrição não perguntava (a ficha rápida esconde seis), para a ficha do
+                                    * treinador não mostrar o que ninguém foi chamado a responder. Lido do formulário na hora (não é gravado na
+                                    * inscrição): se o treinador mudar os campos escondidos depois, a ficha antiga segue o formulário atual. Vazio
+                                    * sem formulário (inscrição de antes dos formulários) ou com o formulário apagado.
+                                    */
+                                   List<CampoDaInscricao> camposOcultos) {
     }
 
     /**
