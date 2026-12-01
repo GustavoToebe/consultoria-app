@@ -13,7 +13,7 @@ import { textoDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { textoDoCiclo } from '../dominio/periodo';
 import { linhaDosPlanosAtivos } from '../dominio/planosAtivos';
 import { textoDoQuestionarioEscolhido } from '../dominio/seletorQuestionario';
-import { redesDoAluno } from '../dominio/redesSociais';
+import { redesDaFicha } from '../dominio/redesNaFicha';
 import { rotuloDoSexo } from '../dominio/sexo';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
@@ -29,7 +29,6 @@ import { IconeWhatsApp } from '../ui/IconeWhatsApp';
 import { LinkTexto } from '../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
-import { RedesSociais } from '../ui/RedesSociais';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
@@ -37,6 +36,7 @@ import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
 import { FormAluno, TITULO_DAS_REDES } from './FormAluno';
+import { RedesDaFicha } from './RedesDaFicha';
 import { SeletorDeQuestionario } from './questionarios/SeletorDeQuestionario';
 import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
 import { CampoDeTags } from './tags/CampoDeTags';
@@ -53,8 +53,9 @@ const PADRAO = 'Padrão da consultoria';
  * CPF, endereço e a seção 4 inteira só com `ALUNO_SENSIVEL_LER`: sem ela a linha ou a seção somem, sem título vazio.
  * Um único "Editar dados" abre o formulário no lugar (`FormAluno`). A edição é da ficha (`editando`): ela é um passo do
  * histórico e o `?editar=1` do lápis da lista de alunos também mora lá. No contato, copiar telefone e e-mail e abrir o
- * WhatsApp (`BotoesDeContato`), só com valor. Com alguma rede do aluno, o cartão "Redes sociais" logo abaixo do Contato, na
- * mesma coluna (`ui/RedesSociais` em leitura, o WhatsApp primeiro e fora da linha do telefone; 26/11). Tags (`docs/planos/tags-de-aluno.md`, D10) na Configuração do acompanhamento,
+ * WhatsApp (`BotoesDeContato`), só com valor. Logo abaixo do Contato, na mesma coluna, o cartão "Redes sociais" (`RedesDaFicha`,
+ * lote 01/12): uma linha por rede com o identificador visível e o "Copiar"; com alguma rede o WhatsApp entra primeiro e sai da
+ * linha do telefone; sem nenhuma, "Nenhuma rede informada". Tags (`docs/planos/tags-de-aluno.md`, D10) na Configuração do acompanhamento,
  * logo depois do questionário e no mesmo padrão dele: na leitura, os chips; na edição, o `CampoDeTags`, que grava na hora.
  */
 export function DadosDoAluno({ aluno, padrao, aoAlterar, editando, aoEditar, colunas }: {
@@ -154,13 +155,10 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
     : questionario.dados ? textoDoQuestionarioEscolhido(aluno.questionarioId, questionario.dados, PADRAO)
       : !aluno.questionarioId ? PADRAO : questionario.erro ? textoDoErro(questionario.erro) : 'Carregando…';
   const linhaDosPlanos = linhaDosPlanosAtivos(aluno.planosAtivos);
-  // As redes que viram botão (só link https seguro; sem ALUNO_LER a API não as manda). Com alguma, o cartão "Redes sociais"
-  // aparece logo abaixo do Contato e o WhatsApp do telefone vai para a fileira dele (26/11); sem nenhuma, o cartão some e o
-  // WhatsApp continua na linha do telefone.
-  const redesDoPerfil = redesDoAluno(aluno).links;
-  const comRedes = redesDoPerfil.length > 0;
+  // As linhas do cartão "Redes sociais" (só link https seguro; sem ALUNO_LER a API não as manda). Com alguma rede, o WhatsApp
+  // do telefone vai para o cartão (26/11); sem nenhuma, o cartão diz "Nenhuma rede informada" e o WhatsApp fica no telefone.
+  const redes = redesDaFicha(aluno);
   const telefone = aluno.telefone?.trim();
-  const whatsapp = telefone ? linkParaFalarComOTreinador(telefone) : null;
   const comGrupo = pode('COMUNIDADE_MODERAR');
   // A coluna de ações só existe com ação dentro (uma vazia tiraria o vão do valor).
   const comFinanceiro = pode('FINANCEIRO_LER') && pagamentosHabilitados;
@@ -183,16 +181,16 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
             <Par rotulo="E-mail" valor={aluno.email} acoes={aluno.email?.trim() ? <BotoesDeContato tipo="email" valor={aluno.email} nome={aluno.nome} /> : undefined} />
             <Par rotulo="Telefone" valor={aluno.telefone} numerico
               nota={!aluno.temAcesso && !aluno.anonimizado ? NOTA_TELEFONE_SEM_ACESSO : undefined}
-              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!comRedes} /> : undefined} />
+              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} /> : undefined} />
             {sensivel ? <Par rotulo="Endereço" valor={enderecoParaLeitura(aluno.endereco)} /> : null}
           </ListaDeDados>
         </Cartao>
     ),
-    redes: comRedes ? (
+    redes: (
         <Cartao titulo={TITULO_DAS_REDES} nivel={nivel}>
-          <RedesSociais modo="leitura" redes={redesDoPerfil} de={aluno.nome} whatsapp={whatsapp ? { url: whatsapp, rotulo: telefone } : null} />
+          <RedesDaFicha linhas={redes.linhas} />
         </Cartao>
-    ) : null,
+    ),
     acompanhamento: (
         <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}>
           {/* Os grupos e a ordem do pedido de 24/11; PLANO e COMUNIDADE só aparecem com a linha deles. */}
@@ -261,7 +259,7 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
  */
 function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
   tipo: 'email' | 'telefone'; valor: string | null | undefined; nome: string;
-  /** `false` com o cartão "Redes sociais" na tela: o WhatsApp mora na fileira dele. */
+  /** `false` com rede no cartão "Redes sociais": o WhatsApp mora numa linha dele. */
   comWhatsapp?: boolean;
 }) {
   const { avisar } = useAviso();

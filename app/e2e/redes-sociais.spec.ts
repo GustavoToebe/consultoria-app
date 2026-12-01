@@ -8,7 +8,8 @@ import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, 
 
 /**
  * Redes sociais (T-107, `docs/planos/ajustes-da-tarde-25-11.md`; 26/11, peça única `ui/RedesSociais`): em leitura, a fileira
- * de botões redondos (ficha e Meus dados do aluno, Conta do aluno); em edição, uma linha por rede adicionada e o "Adicionar
+ * de botões redondos (Meus dados do aluno, Conta do aluno; na ficha do treinador, uma linha por rede com o identificador
+ * visível e o "Copiar", lote 01/12); em edição, uma linha por rede adicionada e o "Adicionar
  * rede" com as que faltam (cadastro e edição do aluno, Meus dados e Configurações › Contato). Aqui: o PUT/POST só leva o que
  * mudou (o aluno) ou as oito (a consultoria), o link que a API normalizou volta ao campo, o 422 cai no campo e cada botão abre
  * fora do app. Só dados fictícios; os hosts das redes são interceptados (nada sai para a rede de verdade).
@@ -362,8 +363,24 @@ function gravarAluno(anterior: AlunoDetalhe, c: AlunoRequest): AlunoDetalhe {
   };
 }
 
+/** A linha tocável de uma rede na ficha: o nome acessível diz a rede, o identificador e que abre em nova aba. */
+const linhaDe = (page: Page, nome: string, identificador: string) =>
+  page.getByRole('button', { name: `${nome}, ${identificador}, abre em nova aba`, exact: true });
+
+/** O navegador de teste não deixa ler a área de transferência: um substituto guarda o que foi copiado (como em `ficha-cabecalho`). */
+async function guardarCopiado(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (texto: string) => { (window as unknown as { __copiado?: string }).__copiado = texto; return Promise.resolve(); } },
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado);
+}
+
 for (const largura of [390, 1280]) {
-  test(`ficha (${largura}): cartão "Redes sociais" com 3 redes e o WhatsApp na fileira, logo abaixo do Contato`, async ({ page, context }) => {
+  test(`ficha (${largura}): cartão "Redes sociais" com o WhatsApp e 3 redes em linhas, o identificador visível, logo abaixo do Contato`, async ({ page, context }) => {
+    const copiado = await guardarCopiado(page);
     await interceptarRedes(context);
     const { errosDaPagina } = await abrirFicha(page, COM_TRES_REDES, largura);
     const titulo = page.getByRole('heading', { name: 'Redes sociais', exact: true });
@@ -374,84 +391,81 @@ for (const largura of [390, 1280]) {
     expect(Math.abs(redes.x - contato.x)).toBeLessThanOrEqual(1);
     expect(redes.y).toBeGreaterThan(contato.y);
 
-    // WhatsApp primeiro, depois Instagram, TikTok e YouTube: quatro botões de 44 px, numa fileira só, da esquerda para a direita.
-    const nome = ALUNO.nome;
-    const caixas = [];
-    for (const rede of ['WhatsApp', 'Instagram', 'TikTok', 'YouTube']) caixas.push(await alvoDe44(botaoDe(page, rede, nome)));
-    for (let i = 1; i < caixas.length; i++) {
-      expect(Math.abs(caixas[i]!.y - caixas[0]!.y)).toBeLessThanOrEqual(1);
-      expect(caixas[i]!.x).toBeGreaterThan(caixas[i - 1]!.x + caixas[i - 1]!.width - 1);
+    // WhatsApp primeiro, depois Instagram, TikTok e YouTube: uma linha cada, de cima para baixo, com o identificador à vista
+    // (sem passar o mouse) e um alvo de 44 px que cabe na janela.
+    const linhas: [string, string, string][] = [
+      ['WhatsApp', '(45) 99999-8888', 'https://wa.me/5545999998888'],
+      ['Instagram', '@aluno.ficticio', 'https://www.instagram.com/aluno.ficticio'],
+      ['TikTok', '@aluno.tt', 'https://www.tiktok.com/@aluno.tt'],
+      ['YouTube', '@aluno', 'https://www.youtube.com/@aluno'],
+    ];
+    let anterior = redes.y;
+    for (const [nome, identificador] of linhas) {
+      const linha = linhaDe(page, nome, identificador);
+      await expect(linha).toHaveText(identificador);
+      const caixa = await alvoDe44(linha);
+      expect(caixa.y).toBeGreaterThan(anterior);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+      anterior = caixa.y;
     }
-    // Os botões ficam abaixo do título do cartão, dentro da janela.
-    expect(caixas[0]!.y).toBeGreaterThan(redes.y);
-    expect(caixas[3]!.x + caixas[3]!.width).toBeLessThanOrEqual(largura);
     // O WhatsApp saiu da linha do telefone: um só na ficha. Copiar telefone e e-mail seguem lá.
-    await expect(page.getByRole('button', { name: `Abrir WhatsApp de ${nome}` })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: `Copiar telefone de ${nome}`, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Abrir (Facebook|LinkedIn|Telegram|X|site)/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^WhatsApp, / })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: `Abrir WhatsApp de ${ALUNO.nome}` })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: `Copiar telefone de ${ALUNO.nome}`, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Facebook|LinkedIn|Telegram), / })).toHaveCount(0);
 
-    // Cada botão abre o perfil certo fora do app.
-    const destinos: Record<string, string> = {
-      WhatsApp: 'https://wa.me/5545999998888', Instagram: 'https://www.instagram.com/aluno.ficticio',
-      TikTok: 'https://www.tiktok.com/@aluno.tt', YouTube: 'https://www.youtube.com/@aluno',
-    };
-    for (const [rede, url] of Object.entries(destinos)) {
-      const [popup] = await Promise.all([page.waitForEvent('popup'), botaoDe(page, rede, nome).click()]);
+    // Cada linha abre o perfil certo fora do app.
+    for (const [nome, identificador, url] of linhas) {
+      const [popup] = await Promise.all([page.waitForEvent('popup'), linhaDe(page, nome, identificador).click()]);
       await popup.waitForLoadState();
       expect(popup.url()).toBe(url);
       await popup.close();
     }
+    // Pelo teclado também: foco na linha e Enter abre o mesmo link.
+    await linhaDe(page, 'YouTube', '@aluno').focus();
+    const [pelaTecla] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+    await pelaTecla.waitForLoadState();
+    expect(pelaTecla.url()).toBe('https://www.youtube.com/@aluno');
+    await pelaTecla.close();
+
+    // "Copiar" como o do Telefone: o @ da rede e o telefone do WhatsApp, com o aviso.
+    const copiarInstagram = page.getByRole('button', { name: 'Copiar Instagram', exact: true });
+    await alvoDe44(copiarInstagram);
+    await copiarInstagram.click();
+    await expect(page.getByText('Instagram copiado.')).toBeVisible();
+    expect(await copiado()).toBe('@aluno.ficticio');
+    await page.getByRole('button', { name: 'Copiar WhatsApp', exact: true }).click();
+    await expect(page.getByText('WhatsApp copiado.')).toBeVisible();
+    expect(await copiado()).toBe('(45) 99999-8888');
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`ficha (${largura}): a dica com o @ aparece no foco e no mouse, dentro da janela, e Esc a dispensa`, async ({ page }) => {
-    const { errosDaPagina } = await abrirFicha(page, COM_TRES_REDES, largura);
-    const instagram = botaoDe(page, 'Instagram', ALUNO.nome);
-    await expect(page.getByText('@aluno.ficticio', { exact: true })).toHaveCount(0);
-    await instagram.hover();
-    const dica = page.getByText('@aluno.ficticio', { exact: true });
-    await expect(dica).toBeVisible();
-    const caixa = (await dica.boundingBox())!;
-    expect(caixa.x).toBeGreaterThanOrEqual(0);
+  test(`ficha (${largura}): identificador longo fica numa linha só, dentro do cartão, e inteiro no nome e no title`, async ({ page }) => {
+    const usuario = '@canal.com.um.nome.bem.comprido.e.ficticio.demais';
+    const { errosDaPagina } = await abrirFicha(page, { ...FICHA, youtube: `https://www.youtube.com/${usuario}` }, largura);
+    const linha = linhaDe(page, 'YouTube', usuario);
+    await expect(linha).toHaveAttribute('title', usuario);
+    const caixa = await alvoDe44(linha);
+    expect(caixa.height).toBeLessThanOrEqual(48);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
-    await page.mouse.move(2, 2);
-    await expect(dica).toHaveCount(0);
-    // Pelo foco do teclado: a dica abre e Esc a fecha sem tirar o foco do botão.
-    await instagram.focus();
-    await expect(dica).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dica).toHaveCount(0);
-    await expect(instagram).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-for (const largura of [390, 1280]) {
-  // A dica do primeiro botão (o telefone do WhatsApp, a mais larga) nasce na borda dele e a do último na de trás
-  // (`ui/RedesSociais.tsx`, `ancora`): o cartão (`overflow: hidden`) não a corta mais.
-  test(`ficha (${largura}): a dica do WhatsApp cabe inteira dentro do cartão "Redes sociais"`, async ({ page }) => {
-    await abrirFicha(page, COM_TRES_REDES, largura);
-    const titulo = (await page.getByRole('heading', { name: 'Redes sociais', exact: true }).boundingBox())!;
-    await botaoDe(page, 'WhatsApp', ALUNO.nome).hover();
-    const dica = page.getByText('(45) 99999-8888', { exact: true }).last();
-    await expect(dica).toBeVisible();
-    const caixa = (await dica.boundingBox())!;
-    // O cartão começa 20 px antes do título (o respiro interno).
-    expect(caixa.x).toBeGreaterThanOrEqual(titulo.x - 20);
-  });
-}
-
-test('ficha: sem rede (ou sem a permissão de contato, quando a API não manda), o cartão não aparece e o WhatsApp fica na linha do telefone', async ({ page }) => {
+test('ficha: sem rede, o cartão diz "Nenhuma rede informada" e o WhatsApp fica na linha do telefone', async ({ page }) => {
   await abrirFicha(page, FICHA);
-  await expect(page.getByRole('heading', { name: 'Redes sociais', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Redes sociais', exact: true })).toBeVisible();
+  await expect(page.getByText('Nenhuma rede informada', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Abrir WhatsApp de ${ALUNO.nome}`, exact: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^WhatsApp, / })).toHaveCount(0);
 });
 
-test('ficha: com rede e sem telefone, a fileira não tem WhatsApp', async ({ page }) => {
+test('ficha: com rede e sem telefone, o cartão não tem WhatsApp', async ({ page }) => {
   await abrirFicha(page, { ...COM_TRES_REDES, telefone: null });
   await expect(page.getByRole('heading', { name: 'Redes sociais', exact: true })).toBeVisible();
-  await expect(botaoDe(page, 'Instagram', ALUNO.nome)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Abrir WhatsApp/ })).toHaveCount(0);
+  await expect(linhaDe(page, 'Instagram', '@aluno.ficticio')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Abrir )?WhatsApp/ })).toHaveCount(0);
 });
 
 test('edição da ficha com 3 redes: remover uma e adicionar outra; só essas duas vão no PUT (a mexida; as intactas ficam ausentes)', async ({ page, context }) => {
@@ -490,11 +504,11 @@ test('edição da ficha com 3 redes: remover uma e adicionar outra; só essas du
   expect(corpo.facebook).toBe('facebook.com/aluno.ficticio');
   for (const intacta of ['instagram', 'youtube', 'linkedin', 'telegram']) expect(intacta in corpo).toBe(false);
 
-  // De volta à leitura: o TikTok saiu da fileira e o Facebook entrou.
-  await expect(botaoDe(page, 'Facebook', ALUNO.nome)).toBeVisible();
-  await expect(botaoDe(page, 'Instagram', ALUNO.nome)).toBeVisible();
-  await expect(botaoDe(page, 'YouTube', ALUNO.nome)).toBeVisible();
-  await expect(botaoDe(page, 'TikTok', ALUNO.nome)).toHaveCount(0);
+  // De volta à leitura: o TikTok saiu do cartão e o Facebook entrou.
+  await expect(linhaDe(page, 'Facebook', '@aluno.ficticio')).toBeVisible();
+  await expect(linhaDe(page, 'Instagram', '@aluno.ficticio')).toBeVisible();
+  await expect(linhaDe(page, 'YouTube', '@aluno')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^TikTok, / })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

@@ -12,7 +12,7 @@ import type { AbaDaFicha, BlocoDaFicha } from './fichaDoAluno';
 
 /**
  * As seções dos Dados do aluno (as quatro de `SECOES_DO_ALUNO` e o cartão "Redes sociais", 26/11, logo abaixo do Contato e
- * sempre na coluna dele; postas pelo `DadosDoAluno`, que tira a das redes sem rede preenchida) e os blocos da aba.
+ * sempre na coluna dele; postas pelo `DadosDoAluno`; desde 01/12 o das redes fica também sem rede, com "Nenhuma rede informada") e os blocos da aba.
  */
 export type PecaDaAbaDados = 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo' | 'planoContratado' | 'contratos' | 'acessoAoApp' | 'anamnese' | 'lesoes';
 export type SecaoDosDados = Extract<PecaDaAbaDados, 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo'>;
