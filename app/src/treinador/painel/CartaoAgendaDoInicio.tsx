@@ -1,10 +1,12 @@
 import { router, type Href } from 'expo-router';
 import { Plus, RefreshCw, TriangleAlert } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import type { AgendaDoPainel } from '../../dominio/agendaCalendario';
-import { type AgendaDoInicio, type DiaDaAgendaDoInicio, FRASE_AGENDA_VAZIA, type ItemDaAgendaDoInicio } from '../../dominio/agendaDoInicio';
+import {
+  type AgendaDoInicio, type DiaDaAgendaDoInicio, FRASE_HOJE_VAZIO, fraseDaAgendaVazia, type ItemDaAgendaDoInicio, textoDoFimDaAgenda,
+} from '../../dominio/agendaDoInicio';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, misturar, RAIO_CONTROLE } from '../../tema/tokens';
 import { BlocoDaAgenda, type ItemDaAgenda, itemDeAniversario } from '../agenda/itemDaAgenda';
@@ -19,10 +21,12 @@ import { Texto } from '../../ui/Texto';
 export const ROTULO_DE_CRIAR = 'Marcar na agenda';
 
 /**
- * Corpo do bloco "Agenda" do Início, em lista no jeito do Google Agenda: os próximos itens (até 8) agrupados por mês, com o
- * dia à esquerda ("dom." e o número; hoje num círculo na cor de ação) e cada item no bloco unificado da agenda (`BlocoDaAgenda`,
- * o mesmo do calendário: fundo tonal na cor da agenda, horário em Geist Mono e título). Dia sem nada não aparece. Sem rolagem dentro do cartão: "Ver agenda
- * completa" fica sempre no fim da lista (no vazio, só quando não há "Marcar na agenda"). Falha total: alerta com "Tentar de novo"; falha de uma fonte: o que veio e um aviso discreto.
+ * Corpo do bloco "Agenda" do Início, no jeito do widget de agenda do celular (`docs/planos/agenda-mes-03-12.md`): de hoje ao fim
+ * do mês (nos 7 últimos dias, também o mês seguinte), com o mês como cabeçalho, o dia à esquerda ("dom." e o número; hoje num
+ * círculo na cor de ação) e cada item no bloco unificado da agenda (`BlocoDaAgenda`: fundo tonal na cor da agenda, horário e
+ * selo da situação). Hoje sempre aparece ("Nada agendado"); os outros dias, só com algo. A lista rola dentro do cartão (altura
+ * máxima); o aviso fica acima e "Ver agenda completa" abaixo, sempre à vista (no vazio, só quando não há "Marcar na agenda").
+ * Falha total: alerta com "Tentar de novo"; falha de uma fonte: o que veio e um aviso discreto.
  */
 export function CartaoAgendaDoInicio({ situacao, agenda, aviso, escondidas, podeCriar, enderecoCompleto, hoje, aoCriar, aoAbrirItem, aoTentarDeNovo }: {
   hoje: string;
@@ -47,6 +51,7 @@ export function CartaoAgendaDoInicio({ situacao, agenda, aviso, escondidas, pode
       </Alerta>
     );
   }
+  const fim = textoDoFimDaAgenda(agenda.ate);
   return (
     <View style={estilos.corpo}>
       {aviso ? (
@@ -56,26 +61,30 @@ export function CartaoAgendaDoInicio({ situacao, agenda, aviso, escondidas, pode
           <Botao rotulo="Tentar de novo" tipo="fantasma" tamanho="pequeno" aoTocar={aoTentarDeNovo} />
         </View>
       ) : null}
-      {agenda.vazia ? (
-        <View style={estilos.vazio}>
-          <Texto variante="suave">{FRASE_AGENDA_VAZIA}</Texto>
-          {escondidas ? <Texto variante="pequeno">{escondidas === 1 ? 'Uma agenda está escondida pelo filtro.' : `${escondidas} agendas estão escondidas pelo filtro.`}</Texto> : null}
-          {podeCriar ? <Botao rotulo={ROTULO_DE_CRIAR} tipo="acao" Icone={Plus} aoTocar={aoCriar} style={estilos.botaoDoVazio} /> : null}
-        </View>
-      ) : (
-        agenda.meses.map((mes) => (
+      {/* Só a lista rola: o resto da página não cresce com ela. Na web a região entra no Tab (rolar pelo teclado).
+          shortcut: sem virtualização (um mês dá dezenas de itens, 150 no teste); trocar por FlatList se a equipe passar de uns 300 por mês. */}
+      <ScrollView style={[estilos.rolagem, ROLAGEM_DA_WEB]} contentContainerStyle={estilos.meses} nestedScrollEnabled
+        role="region" aria-label={`Agenda de hoje a ${fim}`} focusable={Platform.OS === 'web'}>
+        {agenda.meses.map((mes) => (
           <View key={mes.chave} style={estilos.mes}>
             <Texto variante="rotulo" nivel={3}>{mes.titulo}</Texto>
             <View role="list" style={estilos.dias}>
               {mes.dias.map((dia) => <LinhaDoDia key={dia.data} dia={dia} hoje={hoje} aoAbrirItem={aoAbrirItem} />)}
             </View>
           </View>
-        ))
-      )}
+        ))}
+      </ScrollView>
+      {agenda.vazia ? (
+        <View style={estilos.vazio}>
+          <Texto variante="suave">{fraseDaAgendaVazia(agenda.ate)}</Texto>
+          {escondidas ? <Texto variante="pequeno">{escondidas === 1 ? 'Uma agenda está escondida pelo filtro.' : `${escondidas} agendas estão escondidas pelo filtro.`}</Texto> : null}
+          {podeCriar ? <Botao rotulo={ROTULO_DE_CRIAR} tipo="acao" Icone={Plus} aoTocar={aoCriar} style={estilos.botaoDoVazio} /> : null}
+        </View>
+      ) : null}
       {/* Sempre com itens; no vazio só sem o "Marcar na agenda" (uma ação por vez, mas nunca nenhuma). */}
       {!agenda.vazia || !podeCriar ? (
         <Botao rotulo="Ver agenda completa" tipo="fantasma" aoTocar={() => router.push(enderecoCompleto as Href)} style={estilos.verTudo}
-          rotuloAcessivel={agenda.total ? `Ver agenda completa: ${agenda.total} ${agenda.total === 1 ? 'item' : 'itens'} nos próximos 14 dias` : undefined} />
+          rotuloAcessivel={agenda.total ? `Ver agenda completa: ${agenda.total} ${agenda.total === 1 ? 'item' : 'itens'} até ${fim}` : undefined} />
       ) : null}
     </View>
   );
@@ -92,14 +101,21 @@ function LinhaDoDia({ dia, hoje, aoAbrirItem }: { dia: DiaDaAgendaDoInicio; hoje
           <Texto variante="bloco" numerico cor={dia.hoje ? cores.sobreAcao : cores.texto}>{dia.numero}</Texto>
         </View>
       </View>
-      <View role="list" aria-label={dia.rotulo} style={estilos.itens}>
-        {dia.itens.map((item) => (
-          <View key={item.chave} role="listitem">
-            {/* O bloco mostra o título do Início ("3 alunos"); o balão e o editor recebem o item original. */}
-            <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
-          </View>
-        ))}
-      </View>
+      {dia.itens.length ? (
+        <View role="list" aria-label={dia.rotulo} style={estilos.itens}>
+          {dia.itens.map((item) => (
+            <View key={item.chave} role="listitem">
+              {/* O bloco mostra o título do Início ("3 alunos"); o balão e o editor recebem o item original. */}
+              <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        // Só hoje fica vazio (D2): a frase na altura de um item, com o dia por extenso para o leitor de tela.
+        <View style={[estilos.itens, estilos.diaVazio]}>
+          <Texto variante="suave" accessibilityLabel={`${dia.rotulo}: ${FRASE_HOJE_VAZIO}`}>{FRASE_HOJE_VAZIO}</Texto>
+        </View>
+      )}
     </View>
   );
 }
@@ -158,6 +174,10 @@ function paraOBloco(i: ItemDaAgendaDoInicio, hoje: string): ItemDaAgenda {
 const original = (i: ItemDaAgendaDoInicio, hoje: string): ItemDaAgenda => (i.tipo === 'aniversario' ? itemDeAniversario(i.aluno, hoje) : i.item);
 
 const LARGURA_DO_DIA = 48;
+/** Uns 6 itens à vista: a faixa, a lista e o "Ver agenda completa" cabem juntos em 390 × 844. */
+const ALTURA_MAXIMA_DA_LISTA = 440;
+// Na web a rolagem para no fim da lista (não arrasta a página junto).
+const ROLAGEM_DA_WEB = Platform.OS === 'web' ? ({ overscrollBehavior: 'contain' } as unknown as ViewStyle) : null;
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
@@ -165,6 +185,8 @@ const estilos = StyleSheet.create({
   textoDoAviso: { flexShrink: 1 },
   vazio: { gap: espaco(1), alignItems: 'flex-start' },
   botaoDoVazio: { marginTop: espaco(0.5) },
+  rolagem: { maxHeight: ALTURA_MAXIMA_DA_LISTA, flexGrow: 0 },
+  meses: { gap: espaco(2) },
   mes: { gap: espaco(1) },
   dias: { gap: espaco(1.5) },
   dia: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
@@ -172,6 +194,7 @@ const estilos = StyleSheet.create({
   centro: { textAlign: 'center' },
   numero: { minWidth: 32, minHeight: 32, paddingHorizontal: 4, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   itens: { flex: 1, minWidth: 0, gap: 4 },
+  diaVazio: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
   // O texto do botão fantasma (recuo de 16) alinhado à coluna dos dias.
   verTudo: { alignSelf: 'flex-start', marginLeft: -espaco(2) },
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },

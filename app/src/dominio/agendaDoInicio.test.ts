@@ -1,7 +1,7 @@
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../api/agendaTipos';
 import {
-  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, COR_DOS_ANIVERSARIOS, montarAgendaDoInicio,
-  ocultasDoInicio, periodoDaAgendaDoInicio, tituloDoCompromisso, type AniversarianteDaAgenda,
+  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, COR_DOS_ANIVERSARIOS, fraseDaAgendaVazia, montarAgendaDoInicio,
+  ocultasDoInicio, periodoDaAgendaDoInicio, textoDoFimDaAgenda, tituloDoCompromisso, type AniversarianteDaAgenda,
 } from './agendaDoInicio';
 import { instanteDeBrasilia } from './agendaPresencial';
 
@@ -37,9 +37,41 @@ function evento(eventoId: string, data: string, hora: string | null, horaFim: st
 const aniv = (alunoId: string, nome: string, dia: number, mes: number): AniversarianteDaAgenda => ({ alunoId, nome, dia, mes });
 const PESSOAL: AgendaPessoal = { id: 'ag1', nome: 'Pessoal', cor: 'TURQUESA', versao: 0 };
 
-describe('janela', () => {
-  it('vai de hoje a hoje + 13', () => {
-    expect(periodoDaAgendaDoInicio(HOJE)).toEqual({ de: '2026-11-30', ate: '2026-12-13' });
+const ateDe = (hoje: string) => periodoDaAgendaDoInicio(hoje).ate;
+const datas = (r: ReturnType<typeof montarAgendaDoInicio>) => r.meses.flatMap((m) => m.dias.map((d) => d.data));
+
+describe('janela (D1 e D3)', () => {
+  it('início e meio do mês: de hoje ao último dia do mês', () => {
+    expect(periodoDaAgendaDoInicio('2026-12-01')).toEqual({ de: '2026-12-01', ate: '2026-12-31' });
+    expect(ateDe('2026-12-15')).toBe('2026-12-31');
+    expect(ateDe('2026-11-10')).toBe('2026-11-30');
+  });
+
+  it('nos 7 últimos dias (do último − 6 ao último), vai ao fim do mês seguinte', () => {
+    expect(ateDe('2026-12-24')).toBe('2026-12-31');
+    expect(ateDe('2026-11-23')).toBe('2026-11-30');
+    expect(ateDe('2026-11-24')).toBe('2026-12-31');
+    expect(ateDe(HOJE)).toBe('2026-12-31');
+  });
+
+  it('virada de ano: 25/12 a 31/12 vão a 31/01 do ano seguinte', () => {
+    expect(ateDe('2026-12-25')).toBe('2027-01-31');
+    expect(ateDe('2026-12-31')).toBe('2027-01-31');
+    expect(ateDe('2027-01-25')).toBe('2027-02-28');
+  });
+
+  it('fevereiro bissexto (29 dias) e comum (28)', () => {
+    expect(ateDe('2028-02-22')).toBe('2028-02-29');
+    expect(ateDe('2028-02-23')).toBe('2028-03-31');
+    expect(ateDe('2028-02-29')).toBe('2028-03-31');
+    expect(ateDe('2027-02-21')).toBe('2027-02-28');
+    expect(ateDe('2027-02-22')).toBe('2027-03-31');
+    expect(ateDe('2028-01-26')).toBe('2028-02-29');
+  });
+
+  it('o fim da janela por extenso e a frase do vazio', () => {
+    expect(textoDoFimDaAgenda('2027-01-31')).toBe('31 de janeiro');
+    expect(fraseDaAgendaVazia('2026-12-31')).toBe('Nada mais até 31 de dezembro');
   });
 });
 
@@ -52,8 +84,49 @@ describe('título do compromisso', () => {
 });
 
 describe('montarAgendaDoInicio', () => {
-  it('sem nada: vazia, sem meses', () => {
-    expect(montarAgendaDoInicio({ hoje: HOJE })).toEqual({ meses: [], total: 0, vazia: true });
+  it('sem nada: vazia, com o mês e hoje sem itens (D2)', () => {
+    const r = montarAgendaDoInicio({ hoje: HOJE });
+    expect(r).toMatchObject({ ate: '2026-12-31', total: 0, vazia: true });
+    expect(r.meses).toHaveLength(1);
+    expect(r.meses[0]).toMatchObject({ chave: '2026-11', titulo: 'Novembro' });
+    expect(r.meses[0].dias).toEqual([expect.objectContaining({ data: HOJE, hoje: true, rotulo: 'segunda-feira, 30 de novembro, hoje', itens: [] })]);
+  });
+
+  it('hoje vazio com itens depois: hoje continua primeiro, "Nada agendado" é da tela', () => {
+    const r = montarAgendaDoInicio({ hoje: '2026-12-10', compromissos: [compromisso('c', '2026-12-12', '10:00', '11:00')] });
+    expect(datas(r)).toEqual(['2026-12-10', '2026-12-12']);
+    expect(r.meses[0].dias[0].itens).toEqual([]);
+    expect(r).toMatchObject({ total: 1, vazia: false });
+  });
+
+  it('meio do mês: tudo até o dia 31, nada do mês seguinte', () => {
+    const r = montarAgendaDoInicio({
+      hoje: '2026-12-10',
+      compromissos: [compromisso('fim', '2026-12-31', '10:00', '11:00'), compromisso('janeiro', '2027-01-01', '10:00', '11:00')],
+    });
+    expect(r.meses.map((m) => m.titulo)).toEqual(['Dezembro']);
+    expect(datas(r)).toEqual(['2026-12-10', '2026-12-31']);
+  });
+
+  it('últimos 7 dias, hoje vazio e itens só no mês seguinte: os dois cabeçalhos', () => {
+    const r = montarAgendaDoInicio({ hoje: '2026-11-26', compromissos: [compromisso('c', '2026-12-20', '10:00', '11:00')] });
+    expect(r.meses.map((m) => m.titulo)).toEqual(['Novembro', 'Dezembro']);
+    expect(r.meses[0].dias.map((d) => [d.data, d.itens.length])).toEqual([['2026-11-26', 0]]);
+    expect(r.meses[1].dias.map((d) => d.data)).toEqual(['2026-12-20']);
+  });
+
+  it('últimos 7 dias sem nada no mês seguinte: só o mês de hoje', () => {
+    expect(montarAgendaDoInicio({ hoje: '2026-11-26' }).meses.map((m) => m.titulo)).toEqual(['Novembro']);
+  });
+
+  it('fevereiro bissexto: o dia 29 entra e março segue nos últimos 7 dias', () => {
+    const r = montarAgendaDoInicio({
+      hoje: '2028-02-23',
+      compromissos: [compromisso('a', '2028-02-29', '10:00', '11:00'), compromisso('b', '2028-03-31', '10:00', '11:00'), compromisso('c', '2028-04-01', '10:00', '11:00')],
+    });
+    expect(r.meses.map((m) => m.titulo)).toEqual(['Fevereiro', 'Março']);
+    expect(datas(r)).toEqual(['2028-02-23', '2028-02-29', '2028-03-31']);
+    expect(r.meses[0].dias[1]).toMatchObject({ curto: 'ter.', numero: 29 });
   });
 
   it('agrupa por mês e dia, marca hoje e esconde os dias vazios', () => {
@@ -83,19 +156,26 @@ describe('montarAgendaDoInicio', () => {
       aniversariantes: [aniv('a1', 'Zeca', 2, 12)],
       agendas: [PESSOAL],
     });
-    expect(r.meses[0].dias[0].itens.map((i) => i.horario ?? i.titulo)).toEqual(['Zeca', '08:00 – 09:00', '12:00 – 13:00', '15:00 – 16:00']);
+    expect(r.meses[1].dias[0].itens.map((i) => i.horario ?? i.titulo)).toEqual(['Zeca', '08:00 – 09:00', '12:00 – 13:00', '15:00 – 16:00']);
   });
 
-  it('aniversário: sem horário, cor própria, filtra a janela de 14 dias (a API manda 15)', () => {
+  it('aniversário: sem horário, cor própria; só até hoje + 14 (a API vai a 15 dias), mesmo com a janela maior', () => {
     const r = montarAgendaDoInicio({
-      hoje: HOJE,
-      aniversariantes: [aniv('a1', 'Ana', 30, 11), aniv('a2', 'Fora', 14, 12), aniv('a3', 'Última', 13, 12)],
+      hoje: '2026-12-10',
+      compromissos: [compromisso('c', '2026-12-30', '10:00', '11:00')],
+      aniversariantes: [aniv('a1', 'Ana', 10, 12), aniv('a2', 'Última', 24, 12), aniv('a3', 'Fora', 25, 12), aniv('a4', 'Longe', 30, 12)],
     });
     const itens = r.meses.flatMap((m) => m.dias.flatMap((d) => d.itens));
     expect(itens.map((i) => [i.titulo, i.data, i.horario, i.cor, i.tipo])).toEqual([
-      ['Ana', HOJE, null, COR_DOS_ANIVERSARIOS, 'aniversario'],
-      ['Última', '2026-12-13', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
+      ['Ana', '2026-12-10', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
+      ['Última', '2026-12-24', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
+      ['Maria', '2026-12-30', '10:00 – 11:00', 'INDIGO', 'calendario'],
     ]);
+  });
+
+  it('aniversário depois do fim da janela não entra (dia 3 com a janela até o dia 31)', () => {
+    const r = montarAgendaDoInicio({ hoje: '2026-12-20', aniversariantes: [aniv('a', 'Ano Novo', 1, 1), aniv('b', 'Natal', 25, 12)] });
+    expect(r.meses.flatMap((m) => m.dias.flatMap((d) => d.itens.map((i) => i.titulo)))).toEqual(['Natal']);
   });
 
   it('"3 alunos" no compromisso com vários alunos', () => {
@@ -106,11 +186,13 @@ describe('montarAgendaDoInicio', () => {
     expect(item.titulo).toBe('3 alunos');
   });
 
-  it('limita a 8 itens e guarda o total da janela', () => {
-    const compromissos = Array.from({ length: 10 }, (_, i) => compromisso(`c${i}`, '2026-12-01', `${String(8 + i).padStart(2, '0')}:00`, `${String(9 + i).padStart(2, '0')}:00`));
+  it('sem corte: 150 itens entram todos, por dia e horário', () => {
+    const compromissos = Array.from({ length: 150 }, (_, i) => compromisso(`c${i}`, `2026-12-${String(1 + (i % 31)).padStart(2, '0')}`,
+      `${String(6 + (i % 12)).padStart(2, '0')}:00`, `${String(7 + (i % 12)).padStart(2, '0')}:00`));
     const r = montarAgendaDoInicio({ hoje: HOJE, compromissos });
-    expect(r.meses[0].dias[0].itens).toHaveLength(8);
-    expect(r).toMatchObject({ total: 10, vazia: false });
+    expect(r).toMatchObject({ total: 150, vazia: false });
+    expect(r.meses.flatMap((m) => m.dias.flatMap((d) => d.itens))).toHaveLength(150);
+    expect(r.meses[1].dias).toHaveLength(31);
   });
 
   it('o item que começou antes de hoje aparece em hoje, sem dia anterior', () => {
@@ -131,8 +213,8 @@ describe('montarAgendaDoInicio', () => {
       compromissos: [
         compromisso('cancelado', HOJE, '10:00', '11:00', { cancelado: true }),
         compromisso('ontem', '2026-11-29', '10:00', '11:00'),
-        compromisso('longe', '2026-12-14', '10:00', '11:00'),
-        compromisso('ok', '2026-12-13', '10:00', '11:00'),
+        compromisso('longe', '2027-01-01', '10:00', '11:00'),
+        compromisso('ok', '2026-12-31', '10:00', '11:00'),
       ],
     });
     expect(r.meses.flatMap((m) => m.dias.flatMap((d) => d.itens.map((i) => i.chave)))).toEqual(['compromisso:ok']);

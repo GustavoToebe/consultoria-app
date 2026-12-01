@@ -9,7 +9,7 @@ import {
 } from '../../dominio/agendaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
-/** A janela de `GET /alunos/aniversariantes` que cobre os 14 dias (só aceita 0, 3, 7 ou 15; o resto sai na regra). */
+/** O maior `dias` de `GET /alunos/aniversariantes` (só aceita 0, 3, 7 ou 15); a regra corta no fim da janela (`ALCANCE_DOS_ANIVERSARIOS`). */
 const DIAS_DOS_ANIVERSARIANTES = 15;
 
 type Situacao = 'fora' | 'carregando' | 'falhou' | 'pronta';
@@ -35,7 +35,8 @@ export interface OpcoesDaAgendaDoInicio {
 
 /**
  * Carga do cartão Agenda do Início: as agendas pessoais (cores e filtro), os compromissos (Meus = `responsavel`), os eventos
- * pessoais (sempre do próprio usuário) e os aniversariantes, na janela de hoje a hoje + 13. Uma fonte que falha não derruba as
+ * pessoais (sempre do próprio usuário) e os aniversariantes, de hoje ao fim do mês (nos 7 últimos dias, ao fim do mês seguinte:
+ * `periodoDaAgendaDoInicio`). Uma fonte que falha não derruba as
  * outras: o que veio aparece, com o aviso do que faltou. Agenda escondida no filtro não é pedida.
  */
 export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
@@ -49,11 +50,11 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   // Meus sem o id do usuário: não há consulta correta (contaria a equipe toda), então os compromissos falham.
   const semResponsavel = o.meus && !o.usuarioId;
   const responsavel = o.meus ? o.usuarioId : null;
-  const chaveC = o.ligada && !semResponsavel && !ocultas.includes(AGENDA_COMPROMISSOS) ? `inicio:agenda:c:${de}:${responsavel ?? ''}` : null;
+  const chaveC = o.ligada && !semResponsavel && !ocultas.includes(AGENDA_COMPROMISSOS) ? `inicio:agenda:c:${de}:${ate}:${responsavel ?? ''}` : null;
   const compromissos = useCarregar(chaveC, () => listarCompromissos({ de, ate, responsavel }));
 
   const idsDasAgendas = escolha?.ids.join(',') ?? '';
-  const chaveE = o.ligada && escolha && !escolha.semEventos ? `inicio:agenda:e:${de}:${idsDasAgendas}` : null;
+  const chaveE = o.ligada && escolha && !escolha.semEventos ? `inicio:agenda:e:${de}:${ate}:${idsDasAgendas}` : null;
   const eventos = useCarregar(chaveE, () => listarEventos({ de, ate, agendas: escolha?.ids ?? [] }));
 
   const chaveA = o.ligada && o.verAniversarios && !ocultas.includes(AGENDA_ANIVERSARIOS) ? `inicio:agenda:a:${o.meus}` : null;
