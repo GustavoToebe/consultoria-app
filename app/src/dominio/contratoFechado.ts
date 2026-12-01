@@ -5,7 +5,7 @@ import type {
 } from '../api/financeiroContrato';
 import type { CobrancaResponse, FormaDePagamento, ModoDeCobranca, ResumoDoContrato } from '../api/financeiroTipos';
 import { atrasoParaTela, hojeEmBrasilia, rotuloDaForma } from './financeiro';
-import { centavosDaTela, centavosParaTela, dataDaTela, dataParaTela } from './formatos';
+import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from './formatos';
 import { somarMeses } from './saidaDoPlano';
 
 /**
@@ -209,6 +209,34 @@ export function parcelasResumidas(parcelas: readonly Pick<ParcelaDoContrato, 'va
     else grupos.push({ valor: p.valorCentavos, n: 1 });
   }
   return grupos.map((g) => `${g.n} × ${centavosParaTela(g.valor)}`).join(' + ');
+}
+
+/**
+ * O "Restante" ao lado da Entrada (R1128-C47): o número do servidor (`restanteCentavos`), só da prévia em dia. Sem o que
+ * pedir (total ou entrada ainda inválidos) ou com erro da prévia (ex.: entrada acima do total), "—"; enquanto a prévia do
+ * corpo atual não chegou, "Calculando…" (nunca o número de uma resposta velha).
+ */
+export function textoDoRestante(dadosEmDia: Pick<PreviaDoContrato, 'restanteCentavos'> | null, pedida: boolean, emDia: boolean): string {
+  if (!pedida) return '—';
+  if (!emDia) return 'Calculando…';
+  return dadosEmDia ? centavosParaTela(dadosEmDia.restanteCentavos) : '—';
+}
+
+/** A ajuda do passo das parcelas: a divisão que o servidor fez ("2 × R$ 882,33 + 1 × R$ 882,34"), senão o limite. */
+export function ajudaDasParcelas(dadosEmDia: Pick<PreviaDoContrato, 'parcelas'> | null): string {
+  const parcelas = dadosEmDia ? parcelasDaPrevia(dadosEmDia) : [];
+  return parcelas.length > 0 ? parcelasResumidas(parcelas) : `De 1 a ${LIMITES_DO_CONTRATO.parcelas}.`;
+}
+
+/**
+ * R1128-C51: ao trocar de plano, o valor (do recorrente ou o Total do fechado) vem com o do plano novo, mas só se o campo
+ * está vazio ou ainda com o valor do plano anterior; o que a pessoa digitou fica. Compara os centavos lidos (a máscara muda
+ * o texto), sem conta. Devolve o texto do campo.
+ */
+export function valorAoTrocarDePlano(atual: string, valorDoPlanoAnterior: number | null, valorDoPlanoNovo: number | null): string {
+  const digitado = centavosDaTela(atual);
+  const intocado = atual.trim() === '' || (digitado !== null && digitado === valorDoPlanoAnterior);
+  return intocado && valorDoPlanoNovo !== null ? centavosParaCampo(valorDoPlanoNovo) : atual;
 }
 
 /** "4 cobranças (entrada + 3 parcelas)"; saldo livre: só a entrada, e cada pagamento depois vira uma cobrança. */

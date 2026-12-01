@@ -83,4 +83,11 @@ class ContaDoContratoTest {
     void venceHojeNaoEVencida() {
         assertThat(bloco(1_000, linha(Situacao.ABERTA, 1_000, HOJE)).vencidas()).isZero();
     }
+
+    @Test
+    void oRestanteEOTotalMenosAEntradaESemEntradaEOTotal() {
+        assertThat(ContaDoContrato.restante(299_700, 35_000)).isEqualTo(264_700);
+        assertThat(ContaDoContrato.restante(299_700, 0)).isEqualTo(299_700);
+        assertThat(ContaDoContrato.restante(5_000, 5_000)).isZero();
+    }
 }

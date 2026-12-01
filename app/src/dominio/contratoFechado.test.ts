@@ -7,6 +7,7 @@ import {
   alertaDeAtraso, cobrancasCriadas, cobrancasDoContrato, corpoDaPreviaDoContrato, corpoDoContrato, detalheDaFalta, ehDoContratoFechado, estadoDoCriar,
   linhaDaConferencia, motivoSemSaldo, parcelasResumidas, primeiroVencimentoSugerido, situacaoNoContrato, subtituloDoContrato, textoAoEncerrar,
   errosNaLinha, ordemPorVencimento, parcelasDoCorpo, parcelasParaEditar, traduzirErroDoContrato, traduzirErroDoSaldo, validarContrato, type ContratoDigitado,
+  ajudaDasParcelas, textoDoRestante, valorAoTrocarDePlano,
 } from './contratoFechado';
 
 const erro = (status: number, codigo: string, fieldErrors: { field: string; message: string }[] = [], message = 'Recusado.') =>
@@ -65,7 +66,7 @@ describe('prévia e corpo', () => {
         { numero: null, vencimento: '2026-10-19', valorCentavos: 60_000, descricao: 'Entrada' },
         { numero: 1, vencimento: '2026-11-19', valorCentavos: 240_000, descricao: 'Parcela 1/1' },
       ],
-      somaCentavos: 300_000, fecha: true, diferencaCentavos: 0,
+      somaCentavos: 300_000, fecha: true, diferencaCentavos: 0, restanteCentavos: 240_000,
     };
     expect(parcelasParaEditar(previa)).toEqual([{ vencimentoTexto: '19/11/2026', valorTexto: 'R$ 2.400,00' }]);
     expect(corpoDoContrato(base, d, v, previa)).toEqual({
@@ -75,7 +76,7 @@ describe('prévia e corpo', () => {
     expect(corpoDoContrato(base, d, v, { ...previa, fecha: false })).toBeNull();
     const saldo = digitado({ modo: 'SALDO_ABERTO', semEntrada: true });
     expect(corpoDoContrato(base, saldo, validarContrato(saldo), null)).toBeNull();
-    expect(corpoDoContrato(base, saldo, validarContrato(saldo), { parcelas: [], somaCentavos: 0, fecha: true, diferencaCentavos: 300_000 }))
+    expect(corpoDoContrato(base, saldo, validarContrato(saldo), { parcelas: [], somaCentavos: 0, fecha: true, diferencaCentavos: 300_000, restanteCentavos: 300_000 }))
       .toEqual({ ...base, modoCobranca: 'SALDO_ABERTO', valorTotalCentavos: 300_000, entrada: null });
   });
 
@@ -85,7 +86,7 @@ describe('prévia e corpo', () => {
   });
 
   it('o "Criar contrato" espera a conferência em dia e que ela feche', () => {
-    const fecha = { parcelas: [], somaCentavos: 1, fecha: true, diferencaCentavos: 0 };
+    const fecha = { parcelas: [], somaCentavos: 1, fecha: true, diferencaCentavos: 0, restanteCentavos: 1 };
     expect(estadoDoCriar('PARCELADO_FIXO', false, { emDia: true, dados: fecha, erro: false, pedida: true })).toEqual({ habilitado: true });
     expect(estadoDoCriar('PARCELADO_FIXO', false, { emDia: false, dados: fecha, erro: false, pedida: true })).toMatchObject({ habilitado: false });
     expect(estadoDoCriar('PARCELADO_FIXO', false, { emDia: true, dados: { ...fecha, fecha: false }, erro: false, pedida: true }))
@@ -219,5 +220,43 @@ describe('cercas nas regras que já existiam', () => {
     expect(seloDoTipoDaCobranca('AVULSA', 'k')).toBeNull();
     expect(seloDoTipoDaCobranca('AVULSA', null)).toEqual({ tom: 'neutro', rotulo: 'Avulsa' });
     expect(origemDaCobranca({ tipo: 'RENEGOCIACAO', planoNome: 'Trimestral', descricao: 'Parcela 2/3', contratacaoId: 'k' })).toBe('Parcela 2/3 · contrato Trimestral');
+  });
+});
+
+describe('Restante, ajuda das parcelas e valor ao trocar de plano (R1128-C47 e C51)', () => {
+  it('o Restante é o número do servidor, só da prévia em dia; sem pedido ou com erro, "—"; esperando, "Calculando…"', () => {
+    expect(textoDoRestante({ restanteCentavos: 264_700 }, true, true)).toBe('R$ 2.647,00');
+    expect(textoDoRestante({ restanteCentavos: 264_700 }, true, false)).toBe('Calculando…');
+    expect(textoDoRestante(null, true, false)).toBe('Calculando…');
+    expect(textoDoRestante(null, false, false)).toBe('—');
+    // Prévia em dia com erro (422 da entrada acima do total): não há número.
+    expect(textoDoRestante(null, true, true)).toBe('—');
+    expect(textoDoRestante({ restanteCentavos: 0 }, true, true)).toBe('R$ 0,00');
+  });
+
+  it('a ajuda das parcelas resume a divisão do servidor sem a linha da Entrada; sem prévia, o limite', () => {
+    const previa = { parcelas: [
+      { numero: null, descricao: 'Entrada', vencimento: '2026-10-19', valorCentavos: 35_000 },
+      { numero: 1, descricao: 'Parcela 1/3', vencimento: '2026-11-19', valorCentavos: 88_233 },
+      { numero: 2, descricao: 'Parcela 2/3', vencimento: '2026-12-19', valorCentavos: 88_233 },
+      { numero: 3, descricao: 'Parcela 3/3', vencimento: '2027-01-19', valorCentavos: 88_234 },
+    ] };
+    expect(ajudaDasParcelas(previa)).toBe('2 × R$ 882,33 + 1 × R$ 882,34');
+    expect(ajudaDasParcelas(null)).toBe('De 1 a 12.');
+    expect(ajudaDasParcelas({ parcelas: [] })).toBe('De 1 a 12.');
+  });
+
+  it('trocar de plano preenche o campo vazio ou ainda igual ao do plano anterior, e mantém o que a pessoa digitou', () => {
+    expect(valorAoTrocarDePlano('', null, 99_700)).toBe('997,00');
+    expect(valorAoTrocarDePlano('  ', null, 99_700)).toBe('997,00');
+    // Primeira escolha com algo já digitado: fica.
+    expect(valorAoTrocarDePlano('R$ 1.200,00', null, 99_700)).toBe('R$ 1.200,00');
+    // Igual ao anterior (com ou sem a máscara): troca pelo novo.
+    expect(valorAoTrocarDePlano('R$ 997,00', 99_700, 299_700)).toBe('2997,00');
+    expect(valorAoTrocarDePlano('997,00', 99_700, 299_700)).toBe('2997,00');
+    // Editado: fica.
+    expect(valorAoTrocarDePlano('R$ 900,00', 99_700, 299_700)).toBe('R$ 900,00');
+    // Sem plano novo: nada muda.
+    expect(valorAoTrocarDePlano('', 99_700, null)).toBe('');
   });
 });

@@ -65,6 +65,14 @@ final class ContaDoContrato {
                 Math.max(0, total - pago - reservado), pagas, validas, vencidas, valorVencido, antiga);
     }
 
+    /**
+     * O restante da prévia: {@code total − entrada} (sem entrada, o próprio total). Não depende das parcelas: é o que elas têm de
+     * cobrir, nos dois modos fechados. Quem chama já conferiu que a entrada não passa do total.
+     */
+    static long restante(long total, long entrada) {
+        return Math.subtractExact(total, entrada);
+    }
+
     /** O desempate é o id, para a resposta não depender da ordem do banco. */
     private static final Comparator<Linha> ORDEM = Comparator.comparing(Linha::vencimento)
             .thenComparing(Linha::id, Comparator.nullsFirst(Comparator.naturalOrder()));

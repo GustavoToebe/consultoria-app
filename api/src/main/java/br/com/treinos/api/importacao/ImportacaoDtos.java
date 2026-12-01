@@ -47,8 +47,9 @@ public final class ImportacaoDtos {
     public record Reconhecimento(String trilha, List<AbaReconhecida> abas, Integer aba, String destino) {
     }
 
+    /** {@code naoCasaram}: das linhas com erro, as recusadas porque o aluno não casou (só nas cobranças; nos outros destinos, 0). */
     public record Previa(String hash, int linhas, int novos, int atualizados, int ignorados, int comErro,
-                         List<Erro> erros, int errosAlem, List<Amostra> amostra) {
+                         List<Erro> erros, int errosAlem, List<Amostra> amostra, int naoCasaram) {
     }
 
     public record Item(UUID id, String nomeArquivo, String destino, String nomeUsuario, Instant criadoEm,

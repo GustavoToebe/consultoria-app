@@ -139,6 +139,42 @@ public final class ValoresDeCelula {
         return null;
     }
 
+    /** {@code valor} em centavos, só com {@link Situacao#VALIDO}. */
+    public record Centavos(Situacao situacao, long valor) {
+        public boolean valido() {
+            return situacao == Situacao.VALIDO;
+        }
+    }
+
+    /** "R$" na frente (com ou sem espaço, inclusive o não separável do Excel). */
+    private static final Pattern REAIS_NA_FRENTE = Pattern.compile("^[rR]\\$[\\s\\u00A0]*");
+
+    /**
+     * Valor em reais da célula, em centavos (cobrança importada): aceita o que {@link #numero} aceita, com ou sem "R$" na frente
+     * ("R$ 1.234,56", "1234,56", "1234.56"), e no máximo duas casas (casa a mais digitada é {@link Situacao#INVALIDO}, nunca
+     * arredondada; o resíduo de conta da célula nativa volta às duas casas). "R$ 1.500" segue {@link Situacao#AMBIGUO}, como
+     * todo número com ponto e três dígitos: use "1.500,00". Sem ponto flutuante. A faixa de valores é de quem chama.
+     */
+    public static Centavos centavos(Celula c) {
+        if (c == null || c.erro()) {
+            return new Centavos(c == null ? Situacao.VAZIO : Situacao.COM_ERRO, 0);
+        }
+        String t = c.texto() == null ? "" : REAIS_NA_FRENTE.matcher(c.texto().strip()).replaceFirst("").strip();
+        Numero n = numero(new Celula(t, c.numero(), false, c.data()));
+        if (!n.valido()) {
+            return new Centavos(n.situacao(), 0);
+        }
+        BigDecimal reais = naEscala(n.valor(), c.numero(), 2);
+        if (reais == null) {
+            return new Centavos(Situacao.INVALIDO, 0);
+        }
+        try {
+            return new Centavos(Situacao.VALIDO, reais.movePointRight(2).longValueExact());
+        } catch (ArithmeticException e) {
+            return new Centavos(Situacao.INVALIDO, 0); // não cabe num long: bem acima de qualquer teto de valor
+        }
+    }
+
     /**
      * Sim ou não: "sim", "s", "ativo", "ativa", "verdadeiro", "true" e 1 são sim; "não", "n", "inativo", "inativa",
      * "falso", "false" e 0 são não (sem acento nem caixa). O marcador de vazio ("x", "-") é vazio aqui: quem dá outro

@@ -58,7 +58,9 @@ public class ImportacaoService {
             "exercicios", "BIBLIOTECA_ALTERAR",
             "alimentos", "BIBLIOTECA_ALTERAR",
             "suplementos", "BIBLIOTECA_ALTERAR",
-            "outros", "ERGOGENICO_ALTERAR");
+            "outros", "ERGOGENICO_ALTERAR",
+            // Também exige o financeiro ligado (exigir) e, para casar pelo CPF, ALUNO_SENSIVEL_LER (configuracao).
+            "cobrancas", "FINANCEIRO_ALTERAR");
     private static final Map<String, List<String>> CAMPOS = Map.of(
             "alunos", List.of("nome", "email", "telefone", "cpf", "objetivo", "observacoes", "cep", "logradouro",
                     "numero", "complemento", "bairro", "cidade", "uf", "responsavel", "dias", "situacao", "nascimento", "sexo"),
@@ -67,14 +69,16 @@ public class ImportacaoService {
             "alimentos", List.of("nome", "quantidade", "unidade", "kcal", "proteina", "carboidrato", "gordura",
                     "fibra", "gramas", "fonte", "fc", "fcc", "grupo"),
             "suplementos", List.of("nome", "marca", "categoria", "porcao", "porcoes", "sabores", "link", "cupom"),
-            "outros", List.of("nome", "categoria", "principio", "concentracao", "apresentacao", "observacao"));
+            "outros", List.of("nome", "categoria", "principio", "concentracao", "apresentacao", "observacao"),
+            "cobrancas", GravadorDeCobrancas.CAMPOS);
     private static final Map<String, List<String>> OBRIGATORIOS = Map.of(
             "alunos", List.of("nome"),
             "pesos", List.of("aluno", "data", "peso"),
             "exercicios", List.of("nome"),
             "alimentos", List.of("nome", "quantidade", "unidade", "kcal", "proteina", "carboidrato", "gordura"),
             "suplementos", List.of("nome", "marca"),
-            "outros", List.of("nome"));
+            "outros", List.of("nome"),
+            "cobrancas", List.of("valor", "vencimento")); // e o e-mail ou o CPF do aluno (configuracao)
 
     /**
      * Destinos que só aparecem no histórico (lista, detalhe e erros): a planilha completa tem rotas próprias
@@ -82,20 +86,23 @@ public class ImportacaoService {
      */
     private static final Map<String, String> SO_NO_HISTORICO = Map.of("planilha-completa", "ALUNO_ALTERAR", "assistida", "ALUNO_ALTERAR");
 
-    private static final Set<String> TRAVAM_A_CONSULTORIA = Set.of("alunos", "pesos");
+    /** Cobranças também: duas confirmações do mesmo arquivo não passam juntas pela conferência dos pedidos já importados. */
+    private static final Set<String> TRAVAM_A_CONSULTORIA = Set.of("alunos", "pesos", "cobrancas");
 
     private static final TypeReference<List<Erro>> TIPO_ERROS = new TypeReference<>() { };
     private static final TypeReference<LinkedHashMap<String, Object>> TIPO_MAPA = new TypeReference<>() { };
 
     private final ImportacaoRepository importacoes;
     private final GravadorDaImportacao gravador;
+    private final GravadorDeCobrancas gravadorDeCobrancas;
     private final Auditoria auditoria;
     private final UsuarioRepository usuarios;
     private final JsonMapper json;
     private final ConsultoriaRepository consultorias;
 
-    public ImportacaoService(ImportacaoRepository importacoes, GravadorDaImportacao gravador, Auditoria auditoria,
-                             UsuarioRepository usuarios, JsonMapper json, ConsultoriaRepository consultorias) {
+    public ImportacaoService(ImportacaoRepository importacoes, GravadorDaImportacao gravador, GravadorDeCobrancas gravadorDeCobrancas,
+                             Auditoria auditoria, UsuarioRepository usuarios, JsonMapper json, ConsultoriaRepository consultorias) {
+        this.gravadorDeCobrancas = gravadorDeCobrancas;
         this.consultorias = consultorias;
         this.importacoes = importacoes;
         this.gravador = gravador;
@@ -172,11 +179,12 @@ public class ImportacaoService {
         AjustesDaImportacao ajustes = ajustes(configuracao);
         var planilha = ajustes.aplicar(LeitorDePlanilha.ler(nome, bytes, config.aba(), config.linhaDoCabecalho()), config.linhaDoCabecalho());
         conferirTamanho(planilha, config);
-        var resultado = gravador.processar(destino, planilha, config, importador, false); // o importador é o responsável do aluno novo: a prévia confere o limite dele
+        String hash = hash(bytes, destino, config, ajustes);
+        var resultado = processar(destino, planilha, config, hash, importador, false); // o importador é o responsável do aluno novo: a prévia confere o limite dele
         int mostrados = Math.min(ERROS_NA_PREVIA, resultado.erros().size());
-        return new Previa(hash(bytes, destino, config, ajustes), resultado.linhas(), resultado.novos(), resultado.atualizados(),
+        return new Previa(hash, resultado.linhas(), resultado.novos(), resultado.atualizados(),
                 resultado.ignorados(), resultado.comErro(), resultado.erros().subList(0, mostrados),
-                Math.max(0, resultado.comErro() - mostrados), resultado.amostra());
+                Math.max(0, resultado.comErro() - mostrados), resultado.amostra(), resultado.naoCasaram());
     }
 
     @Transactional
@@ -197,7 +205,7 @@ public class ImportacaoService {
             // A prévia não passa por aqui (não tem transação e não grava).
             Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Importação não encontrada."));
         }
-        var resultado = gravador.processar(destino, planilha, config, eu.usuarioId(), true);
+        var resultado = processar(destino, planilha, config, calculado, eu.usuarioId(), true);
         String situacao = resultado.novos() + resultado.atualizados() + resultado.ignorados() == 0
                 ? "FALHOU" : resultado.comErro() > 0 ? "CONCLUIDA_COM_ERROS" : "CONCLUIDA";
         Importacao gravada = importacoes.saveAndFlush(new Importacao(destino, nomeArquivo(nome, bytes), eu.usuarioId(),
@@ -206,6 +214,12 @@ public class ImportacaoService {
                 json.writeValueAsString(resultado.erros())));
         auditoria.registrarEvento("IMPORTACAO_CONCLUIDA", "IMPORTACAO", gravada.getId(), resumo(destino));
         return detalhe(gravada, eu.usuarioId());
+    }
+
+    private GravadorDaImportacao.Resultado processar(String destino, LeitorDePlanilha.Planilha planilha,
+                                                    ConfiguracaoDaImportacao config, String hash, UUID usuarioId, boolean gravar) {
+        return "cobrancas".equals(destino) ? gravadorDeCobrancas.processar(planilha, config, hash, usuarioId, gravar)
+                : gravador.processar(destino, planilha, config, usuarioId, gravar);
     }
 
     /** Tipo do arquivo no filtro do histórico: só a extensão fica gravada (o nome do arquivo não é guardado, LGPD). */
@@ -302,6 +316,9 @@ public class ImportacaoService {
         if (permissao == null) {
             throw new NaoEncontradoException("Importação não encontrada.");
         }
+        if ("cobrancas".equals(destino)) {
+            gravadorDeCobrancas.exigirLigado(); // 503 antes do 403, como as rotas do financeiro
+        }
         AcessoAtual.exigir(permissao);
     }
 
@@ -363,8 +380,13 @@ public class ImportacaoService {
                 mapeamento.put(campo, valor.asInt());
             }
         }
-        if (SENSIVEIS.stream().anyMatch(mapeamento::containsKey) && !AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR")) {
+        // Cobranças só leem o CPF (para casar o aluno): basta ver dado sensível. Os outros destinos gravam: precisam alterar.
+        String sensivel = "cobrancas".equals(destino) ? "ALUNO_SENSIVEL_LER" : "ALUNO_SENSIVEL_ALTERAR";
+        if (SENSIVEIS.stream().anyMatch(mapeamento::containsKey) && !AcessoAtual.pode(sensivel)) {
             throw new AccessDeniedException("Seu perfil não permite esta ação.");
+        }
+        if ("cobrancas".equals(destino) && !mapeamento.containsKey("email") && !mapeamento.containsKey("cpf")) {
+            throw new ValidacaoException("Informe a coluna do e-mail ou do CPF do aluno.", "ARQUIVO_INVALIDO", List.of());
         }
         List<String> obrigatorios = new ArrayList<>(OBRIGATORIOS.get(destino));
         if ("alunos".equals(destino) && !obrigatorios.contains(chave)) {
@@ -405,12 +427,17 @@ public class ImportacaoService {
         return switch (destino) {
             case "alunos", "pesos" -> Set.of("email", "cpf", "nome");
             case "suplementos" -> Set.of("nome_marca");
+            case "cobrancas" -> Set.of("email_cpf"); // fixa: o e-mail e, sem ele, o CPF
             default -> Set.of("nome");
         };
     }
 
     private static Set<String> existentesDe(String destino) {
-        return "pesos".equals(destino) ? Set.of("IGNORAR", "SUBSTITUIR") : Set.of("IGNORAR", "COMPLETAR", "ATUALIZAR");
+        return switch (destino) {
+            case "pesos" -> Set.of("IGNORAR", "SUBSTITUIR");
+            case "cobrancas" -> Set.of("IGNORAR"); // nenhuma linha mexe em cobrança que já existe
+            default -> Set.of("IGNORAR", "COMPLETAR", "ATUALIZAR");
+        };
     }
 
     /** Arquivo, configuração e ajustes da tabela: mudar qualquer um invalida a prévia. */
@@ -468,6 +495,7 @@ public class ImportacaoService {
             case "alimentos" -> "Importou dados de alimentos.";
             case "suplementos" -> "Importou dados de suplementos.";
             case "outros" -> "Importou dados de outros.";
+            case "cobrancas" -> "Importou dados de cobranças.";
             default -> "Importou dados.";
         };
     }

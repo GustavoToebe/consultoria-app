@@ -181,7 +181,7 @@ public class ContratoFechadoService {
         lancar(erros);
         long diferenca = r.valorTotalCentavos() - soma;
         boolean fecha = modo == ModoDeCobranca.PARCELADO_FIXO ? diferenca == 0 : diferenca >= 0;
-        return new PreviaDoContrato(linhas, soma, fecha, diferenca);
+        return new PreviaDoContrato(linhas, soma, fecha, diferenca, ContaDoContrato.restante(r.valorTotalCentavos(), entrada.valorCentavos()));
     }
 
     private List<PagamentosDtos.ParcelaDaPreviaDaRenegociacao> parcelasDivididas(List<ApiError.FieldError> erros,
@@ -199,7 +199,13 @@ public class ContratoFechadoService {
         if (!erros.isEmpty()) {
             return List.of();
         }
-        long restante = r.valorTotalCentavos() - entrada.valorCentavos();
+        long restante = ContaDoContrato.restante(r.valorTotalCentavos(), entrada.valorCentavos());
+        if (restante == 0) {
+            // Entrada igual ao total: não sobra nada para dividir (contrato de pagamento único não é parcelado).
+            erros.add(new ApiError.FieldError("entrada.valorCentavos",
+                    "A entrada já é o valor total: não sobra nada para parcelar. Use Entrada + saldo livre ou um plano de parcela única."));
+            return List.of();
+        }
         if (restante < n) {
             erros.add(new ApiError.FieldError("valorTotalCentavos",
                     "O valor total precisa cobrir a entrada e ao menos 1 centavo por parcela."));

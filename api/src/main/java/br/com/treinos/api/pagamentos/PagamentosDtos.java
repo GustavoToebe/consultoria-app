@@ -230,8 +230,11 @@ public final class PagamentosDtos {
     /**
      * {@code somaCentavos} = entrada + parcelas; {@code diferencaCentavos} = total menos soma (positivo = falta, negativo = passa);
      * {@code fecha} = diferença zero em {@code PARCELADO_FIXO} e, em {@code SALDO_ABERTO}, soma dentro do total (o resto é o saldo livre).
+     * {@code restanteCentavos} = total menos entrada (sem entrada, o total), o que as parcelas ou o saldo livre cobrem; não depende das
+     * parcelas editadas (01/12, R1128-C47: a tela mostra o Restante ao lado da Entrada, sem fazer conta).
      */
-    public record PreviaDoContrato(List<LinhaDaPreviaDoContrato> parcelas, long somaCentavos, boolean fecha, long diferencaCentavos) { }
+    public record PreviaDoContrato(List<LinhaDaPreviaDoContrato> parcelas, long somaCentavos, boolean fecha, long diferencaCentavos,
+                                   long restanteCentavos) { }
 
     /**
      * Um pagamento do saldo de um contrato {@code SALDO_ABERTO}: AVULSA nova ligada à contratação. {@code pedidoId} (UUID) torna a

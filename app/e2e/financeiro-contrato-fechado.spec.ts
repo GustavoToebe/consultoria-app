@@ -84,13 +84,15 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     await expect(comoCobrar.getByRole('radio', { name: /^Recorrente/ })).toBeChecked();
     await comoCobrar.getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
     await expect(folha.getByLabel('Dia do vencimento')).toHaveCount(0);
-    await folha.getByLabel('Valor total do contrato').fill('3.000,00');
-    await folha.getByLabel('Valor da entrada').fill('600,00');
+    await folha.getByLabel('Total', { exact: true }).fill('3.000,00');
+    await folha.getByLabel('Entrada', { exact: true }).fill('600,00');
     await expect(folha.getByText('A soma fecha com o valor total')).toBeVisible();
     await expect(folha.getByText('Soma R$ 3.000,00 de R$ 3.000,00')).toBeVisible();
     await expect(folha.getByLabel('Valor da parcela 1')).toHaveValue('R$ 800,00');
     await expect(folha.getByLabel('Vencimento da parcela 3')).toHaveValue('19/01/2027');
-    await expect(folha.getByLabel('Parcelas: 3 × R$ 800,00')).toBeVisible();
+    // O Restante (do servidor) ao lado da Entrada e no Resumo; a divisão vai como nota do Restante.
+    await expect(folha.getByLabel('Restante: R$ 2.400,00')).toHaveCount(2);
+    await expect(folha.getByText('Em 3 × R$ 800,00', { exact: true })).toBeVisible();
     await expect(folha.getByText('O aluno vê as cobranças na Conta dele.')).toBeVisible();
     const criar = folha.getByRole('button', { name: 'Criar contrato' });
     await expect(criar).toBeEnabled();
@@ -140,16 +142,16 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     await folha.getByRole('button', { name: /^Plano:/ }).click();
     await page.getByRole('radio', { name: /^Contrato Trimestral/ }).click();
     await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ saldo livre/ }).click();
-    await folha.getByLabel('Valor total do contrato').fill('2.000,00');
+    await folha.getByLabel('Total', { exact: true }).fill('2.000,00');
     // Entrada acima do total: a prévia responde 422 no campo da entrada e o botão trava com o motivo.
-    await folha.getByLabel('Valor da entrada').fill('2.500,00');
+    await folha.getByLabel('Entrada', { exact: true }).fill('2.500,00');
     await expect(folha.getByText('A entrada não pode passar do valor total.')).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Criar contrato' })).toBeDisabled();
     await expect(folha.getByText('Preencha os campos destacados.')).toBeVisible();
-    await folha.getByLabel('Valor da entrada').fill('500,00');
+    await folha.getByLabel('Entrada', { exact: true }).fill('500,00');
     await expect(folha.getByText('A entrada cabe no valor total')).toBeVisible();
     await folha.getByRole('switch', { name: 'A entrada já foi paga' }).click();
-    await folha.getByRole('radiogroup', { name: 'Como foi paga' }).getByRole('radio', { name: 'Pix direto' }).click();
+    await folha.getByRole('radiogroup', { name: 'Como a entrada foi paga' }).getByRole('radio', { name: 'Pix direto' }).click();
     await expect(folha.getByText('1 cobrança (a entrada). Cada pagamento do saldo vira outra.')).toBeVisible();
     await expect(folha.getByText('A entrada cabe no valor total')).toBeVisible();
     await page.screenshot({ path: captura(`contratar-saldo-livre-${sufixo}`), fullPage: true });
@@ -366,8 +368,8 @@ test('contratar parcelado em 1280: datas fora de ordem vão ordenadas à API com
   await folha.getByRole('button', { name: /^Plano:/ }).click();
   await page.getByRole('radio', { name: /^Contrato Trimestral/ }).click();
   await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
-  await folha.getByLabel('Valor total do contrato').fill('3.000,00');
-  await folha.getByLabel('Valor da entrada').fill('600,00');
+  await folha.getByLabel('Total', { exact: true }).fill('3.000,00');
+  await folha.getByLabel('Entrada', { exact: true }).fill('600,00');
   await expect(folha.getByText('A soma fecha com o valor total')).toBeVisible();
   const linha = (n: number) => folha.getByRole('row').filter({ has: page.getByLabel(`Vencimento da parcela ${n}`) });
 
@@ -462,3 +464,116 @@ test('desativar em lote em 1280: quem tem contrato fechado vigente fica de fora 
   expect(estado.alunos.map((a) => a.ativo)).toEqual([true, false]);
   expect(errosDaPagina).toEqual([]);
 });
+
+/** O plano de 2.997,00 (R1128-C47: total 2.997, entrada 350) e um mensal de 997,00 para o C51. */
+const PLANO_2997: PlanoResponse = { ...PLANO, id: 'b0000000-0000-4000-8000-0000000000c2', nome: 'Trimestral 2997', valorCentavos: 299_700 };
+const PLANO_997: PlanoResponse = { ...PLANO, id: 'b0000000-0000-4000-8000-0000000000c3', nome: 'Mensal 997', valorCentavos: 99_700, periodicidade: 'MENSAL' };
+
+async function abrirContratar(page: Page, largura: number, estado: ReturnType<typeof estadoFinanceiro>, plano = /^Trimestral 2997/) {
+  const api = await abrir(page, largura, 'ESCURO', estado);
+  await page.getByRole('button', { name: 'Contratar plano' }).click();
+  const folha = page.getByRole('dialog', { name: 'Contratar plano' });
+  await folha.getByRole('button', { name: /^Plano:/ }).click();
+  await page.getByRole('radio', { name: plano }).click();
+  return { ...api, folha };
+}
+
+for (const largura of [390, 1280]) {
+  test(`R1128-C47 em ${largura}: "Restante" do servidor ao lado da Entrada, "Parcelas do valor restante" com a divisão na ajuda e o Resumo como recibo`, async ({ page }) => {
+    const estado = estadoFinanceiro({ planos: [{ ...PLANO_2997 }] });
+    const { folha, errosDaPagina } = await abrirContratar(page, largura, estado);
+    await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
+    // C51 também no fechado: o Total já vem com o valor do plano.
+    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$ 2.997,00');
+    // Sem a entrada não há o que pedir: o Restante fica "—" e a conferência diz o que falta.
+    await expect(folha.getByLabel('Restante: —')).toHaveCount(2);
+    await expect(folha.getByText('Preencha o valor total, a entrada e as parcelas para conferir a soma.')).toBeVisible();
+    await folha.getByLabel('Entrada', { exact: true }).fill('350,00');
+    await expect(folha.getByLabel('Restante: R$ 2.647,00')).toHaveCount(2);
+    await expect(folha.getByText('Parcelas do valor restante', { exact: true })).toBeVisible();
+    await expect(folha.getByText('3 parcelas', { exact: true })).toBeVisible();
+    await expect(folha.getByText('2 × R$ 882,33 + 1 × R$ 882,34', { exact: true })).toBeVisible();
+    await expect(folha.getByText('A soma fecha com o valor total')).toBeVisible();
+    // O restante pedido ao servidor, nunca calculado: a prévia levou o total e a entrada.
+    expect(estado.previasDoContrato.at(-1)).toMatchObject({ valorTotalCentavos: 299_700, entrada: { valorCentavos: 35_000 }, quantidade: 3 });
+    const resumo = folha.getByLabel('Resumo do contrato');
+    await expect(resumo).toHaveText(/Como cobrar[\s\S]*Entrada \+ parcelas fixas[\s\S]*Entrada\s*R\$ 350,00[\s\S]*Restante\s*R\$ 2\.647,00[\s\S]*Total\s*R\$ 2\.997,00[\s\S]*Cobranças criadas/);
+    await expect(folha.getByLabel('Total: R$ 2.997,00')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Criar contrato' })).toBeEnabled();
+    await page.screenshot({ path: captura(`c47-restante-${largura}-escuro`), fullPage: true });
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`R1128-C47 em ${largura}: entrada acima do total é 422 no campo Entrada e o Restante fica "—"; sem entrada, o Restante é o Total`, async ({ page }) => {
+    const estado = estadoFinanceiro({ planos: [{ ...PLANO_2997 }] });
+    const { folha, errosDaPagina } = await abrirContratar(page, largura, estado);
+    await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
+    await folha.getByLabel('Total', { exact: true }).fill('2.000,00');
+    await folha.getByLabel('Entrada', { exact: true }).fill('2.500,00');
+    await expect(folha.getByText('A entrada não pode passar do valor total.')).toBeVisible();
+    await expect(folha.getByLabel('Restante: —')).toHaveCount(2);
+    await expect(folha.getByRole('button', { name: 'Criar contrato' })).toBeDisabled();
+    await expect(folha.getByText('Preencha os campos destacados.')).toBeVisible();
+    await page.screenshot({ path: captura(`c47-entrada-acima-${largura}-escuro`), fullPage: true });
+
+    // Sem entrada: a coluna da Entrada fica ("Sem entrada") e o Restante é o próprio total, vindo do servidor.
+    await folha.getByRole('switch', { name: 'Sem entrada' }).click();
+    // No campo e no Resumo.
+    await expect(folha.getByLabel('Entrada: Sem entrada')).toHaveCount(2);
+    await expect(folha.getByLabel('Restante: R$ 2.000,00')).toHaveCount(2);
+    await expect(folha.getByText('Pagamento da entrada')).toHaveCount(0);
+    expect(estado.previasDoContrato.at(-1)).toMatchObject({ valorTotalCentavos: 200_000, entrada: null });
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`R1128-C47 em ${largura}: a prévia falha (500), a mensagem com "Tentar de novo", o Restante "—" e o Criar travado; de novo, fecha`, async ({ page }) => {
+    const estado = estadoFinanceiro({ planos: [{ ...PLANO_2997 }] });
+    const { folha, errosDaPagina } = await abrirContratar(page, largura, estado);
+    // Registrada depois da API falsa, esta rota vem antes dela: a primeira prévia falha, as outras seguem para a falsa.
+    let falhar = true;
+    await page.route('**/api/contratacoes/previa-do-contrato', (route) => {
+      if (!falhar) return route.fallback();
+      falhar = false;
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, codigo: 'ERRO_INTERNO', message: 'Erro inesperado.' }) });
+    });
+    await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
+    await folha.getByLabel('Entrada', { exact: true }).fill('350,00');
+    await expect(folha.getByText('Não foi possível conferir a soma no servidor.')).toBeVisible();
+    await expect(folha.getByLabel('Restante: —')).toHaveCount(2);
+    const criar = folha.getByRole('button', { name: 'Criar contrato' });
+    await expect(criar).toBeDisabled();
+    await expect(folha.getByText('Sem a conferência do servidor não dá para criar o contrato.')).toBeVisible();
+    await page.screenshot({ path: captura(`c47-previa-500-${largura}-escuro`), fullPage: true });
+    await folha.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(folha.getByLabel('Restante: R$ 2.647,00')).toHaveCount(2);
+    await expect(criar).toBeEnabled();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`R1128-C51 em ${largura}: escolher o plano preenche o valor; trocar de plano só sobrescreve o que não foi editado; igual ao plano vai como null`, async ({ page }) => {
+    const estado = estadoFinanceiro({ planos: [{ ...PLANO_2997 }, { ...PLANO_997 }] });
+    const { folha, pedidos, errosDaPagina } = await abrirContratar(page, largura, estado);
+    const valor = folha.getByLabel('Valor', { exact: true });
+    await expect(valor).toHaveValue('R$ 2.997,00');
+    await folha.getByRole('button', { name: /^Plano:/ }).click();
+    await page.getByRole('radio', { name: /^Mensal 997/ }).click();
+    await expect(valor).toHaveValue('R$ 997,00');
+    await valor.fill('1.200,00');
+    await folha.getByRole('button', { name: /^Plano:/ }).click();
+    await page.getByRole('radio', { name: /^Trimestral 2997/ }).click();
+    // O que a pessoa digitou fica; o Total do fechado, que ninguém editou, acompanhou o plano.
+    await expect(valor).toHaveValue('R$ 1.200,00');
+    await expect(folha.getByLabel('Motivo do valor diferente')).toBeVisible();
+    await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Entrada \+ parcelas fixas/ }).click();
+    await expect(folha.getByLabel('Total', { exact: true })).toHaveValue('R$ 2.997,00');
+    await folha.getByRole('radiogroup', { name: 'Como cobrar' }).getByRole('radio', { name: /^Recorrente/ }).click();
+    // De volta ao valor do plano: o corpo continua mandando null (o servidor usa o do plano).
+    await valor.fill('2.997,00');
+    await expect(folha.getByLabel('Motivo do valor diferente')).toHaveCount(0);
+    await folha.getByRole('button', { name: 'Contratar plano', exact: true }).click();
+    await expect(page.getByText('Plano contratado.')).toBeVisible();
+    expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/contratacoes'))?.corpo)
+      .toMatchObject({ planoComercialId: PLANO_2997.id, valorCentavos: null, motivoValor: null });
+    expect(errosDaPagina).toEqual([]);
+  });
+}

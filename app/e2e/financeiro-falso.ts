@@ -565,6 +565,7 @@ function previaDoContratoFalsa(c: PreviaDoContratoRequest): PreviaDoContrato | E
     const n = c.quantidade ?? 0;
     if (!Number.isInteger(n) || n < 1 || n > 12) return invalido('quantidade', 'Escolha de 1 a 12 parcelas.');
     const restante = c.valorTotalCentavos - entrada;
+    if (restante === 0) return invalido('entrada.valorCentavos', 'A entrada já é o valor total: não sobra nada para parcelar. Use Entrada + saldo livre ou um plano de parcela única.');
     if (restante < n) return invalido('valorTotalCentavos', 'O valor total precisa cobrir a entrada e ao menos 1 centavo por parcela.');
     const base = Math.floor(restante / n);
     parcelas = Array.from({ length: n }, (_, i) => ({
@@ -574,7 +575,8 @@ function previaDoContratoFalsa(c: PreviaDoContratoRequest): PreviaDoContrato | E
   const somaCentavos = entrada + parcelas.reduce((t, p) => t + p.valorCentavos, 0);
   const linhas = c.entrada ? [{ numero: null, descricao: 'Entrada', vencimento: c.entrada.data, valorCentavos: c.entrada.valorCentavos }, ...parcelas] : parcelas;
   const fecha = c.modoCobranca === 'SALDO_ABERTO' ? somaCentavos <= c.valorTotalCentavos : somaCentavos === c.valorTotalCentavos;
-  return { parcelas: linhas, somaCentavos, fecha, diferencaCentavos: c.valorTotalCentavos - somaCentavos };
+  // Como a API: total − entrada nos dois modos, sem olhar as parcelas.
+  return { parcelas: linhas, somaCentavos, fecha, diferencaCentavos: c.valorTotalCentavos - somaCentavos, restanteCentavos: c.valorTotalCentavos - entrada };
 }
 
 /** A prévia de encerramento do contrato fechado (D7): só "Não cobrar" e "Outro valor" (a multa); as de hoje em diante são canceladas. */

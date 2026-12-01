@@ -67,7 +67,7 @@ export default function PerfilTreinador() {
             <Permitido codigo="FINANCEIRO_LER"><ItemDeLista href="/treinador/financeiro" Icone={Wallet} titulo="Financeiro" detalhe="Planos comerciais, cobranças e recebimentos dos alunos" /></Permitido>
           ) : null}
           <Permitido codigo="EQUIPE_LER"><ItemDeLista href="/treinador/equipe" Icone={UsersRound} titulo="Equipe" detalhe="Membros, perfis e convites" /></Permitido>
-          {destinosPermitidos(pode).length > 0 ? <ItemDeLista href="/treinador/importacao" Icone={FileUp} titulo="Importação" detalhe="Planilhas de alunos, pesos e biblioteca" /> : null}
+          {destinosPermitidos(pode, pagamentosHabilitados).length > 0 ? <ItemDeLista href="/treinador/importacao" Icone={FileUp} titulo="Importação" detalhe="Planilhas de alunos, pesos e biblioteca" /> : null}
           <Permitido codigo="AUDITORIA_LER"><ItemDeLista href="/treinador/auditoria" Icone={History} titulo="Auditoria" detalhe="O que foi feito na consultoria" /></Permitido>
           <ItemDeLista href="/treinador/ajuda" Icone={LifeBuoy} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
           <ItemDeLista href="/treinador/termos" Icone={FileText} titulo="Termos e privacidade" detalhe="Termo de uso e aviso de privacidade" />
