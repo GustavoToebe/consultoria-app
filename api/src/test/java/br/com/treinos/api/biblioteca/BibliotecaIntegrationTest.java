@@ -35,6 +35,8 @@ class BibliotecaIntegrationTest extends AbstractIntegrationTest {
     void preparar() throws Exception {
         api = new ApiDeTeste(mvc, json);
         treinador = api.novoTreinador();
+        // A biblioteca nova já traz os cardios padrão (CardiosPadrao, V128); estes testes contam a partir dela vazia.
+        for (JsonNode e : api.get("/exercicios", treinador, 200)) api.delete("/exercicios/" + e.get("id").asString(), treinador, 204);
     }
 
     @Test

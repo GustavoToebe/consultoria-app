@@ -598,13 +598,13 @@ for (const largura of [390, 1280]) {
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`esforço: aquecimento novo não oferece RPE; com RPE gravado, mostra (${largura}px)`, async ({ page }) => {
+  test(`esforço: aquecimento novo não oferece RIR nem RPE (R1128-C01); com RPE gravado, mostra (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await modeloDeSeries(page, [serieCom('aq', 'WARM_UP', null, { rir: null, rpe: 6 }, [10, 15]), serieInicial]);
     await expect(page.getByRole('textbox', { name: 'Série 1 · RPE', exact: true })).toHaveValue('6');
     await novaSerie(page, 'Adicionar Aquecimento');
     await expect(linhaDaSerie(page, /^Série 3 · Aquecimento/, true)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Série 1 · RIR: / })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Série 1 · RIR: / })).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Série 1 · RPE', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Prescrever por RPE/ })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);

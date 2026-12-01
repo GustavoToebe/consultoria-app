@@ -566,7 +566,8 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
         String exercicios = "nome;grupo;modalidade\nRemada fictícia;Costas;livre\n";
         String configEx = config("nome", "IGNORAR", Map.of("nome", 0, "grupo", 1, "modalidade", 2));
         confirmar("exercicios", "ex.csv", exercicios.getBytes(StandardCharsets.UTF_8), configEx, hash("exercicios", "ex.csv", exercicios, configEx));
-        assertThat(api.get("/exercicios", treinador, 200)).hasSize(1);
+        // A importação criou só a remada; o resto são os cardios padrão da consultoria nova (CardiosPadrao).
+        assertThat(api.get("/exercicios", treinador, 200)).hasSize(1 + br.com.treinos.api.biblioteca.CardiosPadrao.ITENS.size());
 
         String alimentos = "nome;quantidade;unidade;kcal;proteina;carboidrato;gordura;grupo\n"
                 + "Aveia fictícia;100;g;380;13;67;7;  Cereais   e derivados \n"

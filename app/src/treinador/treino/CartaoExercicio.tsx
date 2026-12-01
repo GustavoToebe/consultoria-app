@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -7,8 +7,10 @@ import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
 import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
 import { MODALIDADES } from '../../dominio/modalidades';
-import { erroDaCadencia, erroDaIsometria, normalizarCadencia, textoExecucao } from '../../dominio/execucaoDoExercicio';
+import { erroDaCadencia, erroDaIsometria, normalizarCadencia, temCadenciaEIsometria, textoExecucao } from '../../dominio/execucaoDoExercicio';
+import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
+import { EXERCICIO_SEM_NOME } from '../../dominio/validacaoDoTreino';
 import { erroDoVideo } from '../../dominio/video';
 import { useTema } from '../../tema/TemaProvider';
 import { BORDA_BLOCO, espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
@@ -18,7 +20,9 @@ import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { DemonstracaoDoExercicio } from '../../ui/DemonstracaoDoExercicio';
 import { Divisor } from '../../ui/Divisor';
+import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ItemDeLista } from '../../ui/ItemDeLista';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -67,6 +71,9 @@ export interface PropsDoCartaoExercicio {
   medidasDeCardio?: MedidaDeCardio[] | null;
   /** Alça de arrastar (`ui/ArrasteDaLista`) no começo do topo, no cartão empilhado. */
   alca?: ReactNode;
+  /** "Mover para outra sessão" no ⋯ (R1128-C11): as sessões do plano, a atual desabilitada; sem eles a ação não aparece. */
+  destinos?: DestinoDoMover[];
+  aoMoverParaSessao?: (sessao: number) => void;
 }
 
 /**
@@ -83,6 +90,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const e = p.exercicio;
   const erros = p.erros ?? {};
   const cardio = e.modalidade === 'CARDIO';
+  // Cadência, isometria e alternativas de troca são da musculação (R1128-C13): o cardio fica com nome, vídeo e observação.
+  const comExecucao = temCadenciaEIsometria(e);
   const unidade = useUnidadeDeCarga();
   // Cardio: um resumo só, o da lista ("SIT · 6 × 30 s · ~25 min", "2 blocos · ~30 min"); cada série é um bloco (D1).
   const resumoDoCardio = cardio ? resumoDaLista(e.series.map((s) => s.cardio ?? blocoContinuo())) : null;
@@ -95,13 +104,22 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
   const [escolhaDosExtras, setEscolhaDosExtras] = useState(false);
-  const extrasComErro = !!(erros.nome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaCadencia(e.cadencia) ?? erros.cadencia ?? erroDaIsometria(e.isometriaSegundos) ?? erros.isometriaSegundos);
+  const erroDaExecucao = comExecucao ? erroDaCadencia(e.cadencia) ?? erros.cadencia ?? erroDaIsometria(e.isometriaSegundos) ?? erros.isometriaSegundos : undefined;
+  // O nome vazio fica vermelho na hora, sem esperar o "Validar" (R1128-C16): o selo já conta esse problema.
+  const erroDoNome = erros.nome ?? (e.nome.trim() ? undefined : EXERCICIO_SEM_NOME);
+  const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao);
   const extrasAbertos = extrasComErro || !e.nome.trim() || escolhaDosExtras;
   const foraDaBiblioteca = e.exercicioId === null && !!e.nome;
   // Arrastar (18/11): as setas saíram da linha e foram para o ⋯ ("Mover para cima/baixo").
   const [menu, setMenu] = useState(false);
   const nomeDoExercicio = e.nome || 'o exercício';
-  const acoesDoMenu = acoesDeMover({ nome: nomeDoExercicio, posicao: p.posicao, total: p.total, aoMover: p.aoMover });
+  const [escolhendoSessao, setEscolhendoSessao] = useState(false);
+  // R1128-C11 (01/12): a seta da sessão parecia "voltar"; mudar o exercício de dia é uma ação com nome, no ⋯.
+  const aoMoverParaSessao = p.destinos?.length ? p.aoMoverParaSessao : undefined;
+  const acoesDoMenu = [
+    ...acoesDeMover({ nome: nomeDoExercicio, posicao: p.posicao, total: p.total, aoMover: p.aoMover }),
+    ...(aoMoverParaSessao ? [{ rotulo: 'Mover para outra sessão…', detalhe: `Leva ${nomeDoExercicio} para outro dia do plano.`, Icone: CalendarDays, aoTocar: () => setEscolhendoSessao(true) }] : []),
+  ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);
   // Fechada, a seção diz também o que falta ("Agachamento livre · sem vídeo · sem cadência", 27/11).
   const resumoDosDados = resumoDosExtras(e);
@@ -116,7 +134,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       <View style={estilos.extras}>
         <View style={estilos.linhaDosExtras}>
           <View style={estilos.metade}>
-            <Campo rotulo="Nome de exibição" valor={e.nome} aoMudar={(nome) => mudar({ nome })} maxLength={120} erro={erros.nome} />
+            <Campo rotulo="Nome de exibição" valor={e.nome} aoMudar={(nome) => mudar({ nome })} maxLength={120} erro={erroDoNome} />
           </View>
           <View style={estilos.metade}>
             <Campo
@@ -140,7 +158,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
             maxLength={1000}
           />
         </View>
-        <View style={estilos.linhaExecucao}>
+        {comExecucao ? <View style={estilos.linhaExecucao}>
           <View style={estilos.cadencia}>
             <Campo
               rotulo="Cadência"
@@ -165,11 +183,11 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           <View style={estilos.infoDaExecucao}>
             <BotaoDeInfo rotulo="Sobre cadência e isometria" aberto={explicarExecucao} aoAlternar={() => setExplicarExecucao(!explicarExecucao)} />
           </View>
-        </View>
-        {explicarExecucao ? <Explicacao texto="Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível. Isometria: segure N s; diga onde na observação." /> : null}
+        </View> : null}
+        {comExecucao && explicarExecucao ? <Explicacao texto="Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível. Isometria: segure N s; diga onde na observação." /> : null}
       </View>
     </SecaoRecolhivel>
-    {p.aoAdicionarAlternativa && p.aoTrocarEmTodas ? <>
+    {!cardio && p.aoAdicionarAlternativa && p.aoTrocarEmTodas ? <>
       {/* Uma linha entre as duas seções, como entre o cabeçalho e elas (mock de 27/11). */}
       <Divisor />
       <AlternativasDoExercicio exercicio={e} erros={erros} aoMudar={p.aoMudar} aoAdicionar={p.aoAdicionarAlternativa} aoTrocarEmTodas={p.aoTrocarEmTodas} />
@@ -258,6 +276,15 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         </View>
       </View>
       {menu ? <FolhaDeAcoes titulo={e.nome || 'Exercício sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
+      {/* Lista própria, não `FolhaDeAcoes`: a chave lá é o rótulo, e duas sessões podem ter o mesmo nome. */}
+      {escolhendoSessao && aoMoverParaSessao ? (
+        <Folha visivel titulo={`Mover ${nomeDoExercicio} para…`} aoFechar={() => setEscolhendoSessao(false)}>
+          {p.destinos?.map((d, i) => (
+            <ItemDeLista key={i} titulo={d.rotulo} detalhe={d.detalhe} desabilitado={d.atual}
+              aoTocar={() => { setEscolhendoSessao(false); aoMoverParaSessao(i); }} />
+          ))}
+        </Folha>
+      ) : null}
       {p.aberto ? (
         <View style={estilos.corpo}>
           {dados}

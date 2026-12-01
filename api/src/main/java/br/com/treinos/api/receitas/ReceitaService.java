@@ -139,6 +139,7 @@ public class ReceitaService {
             }
         }
         biblioteca.garantirSuplementosPadrao();
+        biblioteca.garantirCardiosPadrao();
         dietas.garantir();
         semanas.garantir();
     }

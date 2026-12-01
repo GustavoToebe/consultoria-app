@@ -24,6 +24,10 @@ public interface ExercicioRepository extends JpaRepository<Exercicio, UUID> {
     @Query("select lower(e.nome) from Exercicio e where e.ativo = true")
     List<String> nomesAtivos();
 
+    /** Todos os nomes, inclusive os excluídos (inativos), em minúsculas: o cardio padrão não volta o que o treinador excluiu. */
+    @Query("select lower(e.nome) from Exercicio e")
+    List<String> todosOsNomes();
+
     List<Exercicio> findByIdIn(Collection<UUID> ids);
 
     /** Ativos e arquivados com o grupo (sem espaço nas pontas, como a tela o vê) em {@code origem} e diferente do destino. */

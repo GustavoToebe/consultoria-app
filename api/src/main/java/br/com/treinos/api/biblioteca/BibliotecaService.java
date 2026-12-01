@@ -393,6 +393,18 @@ public class BibliotecaService {
         garantirWhey(nomes);
     }
 
+    /** Cardios padrão ({@link CardiosPadrao}) que a consultoria ainda não tem pelo nome, ativo ou excluído, sem caixa. */
+    @Transactional
+    public void garantirCardiosPadrao() {
+        Set<String> nomes = new HashSet<>(exercicios.todosOsNomes());
+        for (CardiosPadrao.Item item : CardiosPadrao.ITENS) {
+            if (!nomes.add(chaveDoNome(item.nome()))) continue;
+            Exercicio e = new Exercicio(item.nome(), null, null, Exercicio.Modalidade.CARDIO, null, null, Exercicio.Origem.MANUAL);
+            e.definirCardio(item.tipo(), null);
+            exercicios.save(e);
+        }
+    }
+
     /**
      * Rótulo do Whey (E-002): 30 g, 124 kcal, carboidrato 2,3 g, proteína 24 g, gordura 2,1 g, cerca de 33 porções.
      * Sem marca. Nome que já existe não é alterado. O sódio não tem coluna e a fibra do rótulo não foi informada: fica nula.

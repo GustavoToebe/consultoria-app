@@ -105,6 +105,25 @@ describe('LinhasDaSerie', () => {
     expect(t.raiz.root.findAll((x) => x.props['aria-invalid'] === true)).toHaveLength(0);
   });
 
+  it('aquecimento (R1128-C01): sem técnica, descanso nem RIR; fica tipo, séries, repetições, carga e observação', () => {
+    const a = serie('w', { tipo: 'WARM_UP', descansoSegundos: null, carga: { modo: 'PERCENTUAL_WS', percentualMin: 40, percentualMax: null } });
+    const t = montar(<LinhasDaSerie {...props} grupo={{ inicio: 0, series: [a] }} series={[a]} />);
+    expect(t.linhas()).toEqual(['Tipo', 'Volume', 'Repetições', 'Carga', 'Observação']);
+    expect(t.porProp('rotulo', 'Técnica da série')).toHaveLength(0);
+    expect(t.porProp('rotulo', 'Descanso')).toHaveLength(0);
+    expect(t.porProp('rotulo', 'RIR')).toHaveLength(0);
+    expect(t.porProp('rotulo', 'Séries')).toHaveLength(1);
+    expect(t.campo('Série 1 · Mínimo (%)').props.value).toBe('40');
+  });
+
+  it('aquecimento com descanso, técnica ou RIR já gravados: os campos continuam para poder apagar', () => {
+    const a = serie('w', { tipo: 'WARM_UP', descansoSegundos: 60, esforco: { rir: 3, rpe: null }, tecnica: tecnicaVazia('REST_PAUSE'), carga: { modo: 'NENHUMA' } });
+    const t = montar(<LinhasDaSerie {...props} grupo={{ inicio: 0, series: [a] }} series={[a]} />);
+    expect(t.linhas()).toEqual(expect.arrayContaining(['Tipo e técnica', 'Volume', 'Carga e RIR']));
+    expect(t.porProp('rotulo', 'Descanso')[0].props.valor).toBe(60);
+    expect(t.porProp('rotulo', 'RIR').length).toBeGreaterThan(0);
+  });
+
   it('membro de grupo com descanso só no fim: sem o aviso', () => {
     const s = serie('a', { descansoSegundos: null });
     const t = montar(<LinhasDaSerie {...props} grupo={{ inicio: 0, series: [s] }} series={[s]} descansoSoDoGrupo />);

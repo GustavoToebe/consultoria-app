@@ -4,6 +4,7 @@ import {
   erroDaIsometria,
   normalizarCadencia,
   textoCadenciaPorExtenso,
+  temCadenciaEIsometria,
   textoExecucao,
   textosDeExecucao,
 } from './execucaoDoExercicio';
@@ -39,5 +40,21 @@ describe('cadência e isometria', () => {
     expect(erroDaIsometria(120)).toBeUndefined();
     expect(erroDaIsometria(0)).toBeDefined();
     expect(erroDaIsometria(121)).toBeDefined();
+  });
+});
+
+describe('cardio sem cadência e isometria (R1128-C13)', () => {
+  const gravado = { cadencia: '3-1-1-0', isometriaSegundos: 10 };
+  it('o cardio não mostra o que ficou gravado; o dado continua no exercício', () => {
+    expect(temCadenciaEIsometria({ modalidade: 'CARDIO' })).toBe(false);
+    expect(textoExecucao({ ...gravado, modalidade: 'CARDIO' })).toBe('');
+    expect(textosDeExecucao({ ...gravado, modalidade: 'CARDIO' })).toEqual([]);
+  });
+  it('a musculação (e o exercício sem modalidade) segue igual', () => {
+    for (const modalidade of ['LIVRE', 'MAQUINA', null, undefined]) {
+      expect(temCadenciaEIsometria({ modalidade })).toBe(true);
+      expect(textoExecucao({ ...gravado, modalidade })).toBe('Cadência 3-1-1-0 · Isometria 10 s');
+      expect(textosDeExecucao({ ...gravado, modalidade })).toHaveLength(2);
+    }
   });
 });
