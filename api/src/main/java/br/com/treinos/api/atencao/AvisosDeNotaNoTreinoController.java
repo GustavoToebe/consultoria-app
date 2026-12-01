@@ -26,6 +26,6 @@ public class AvisosDeNotaNoTreinoController {
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER')")
     @GetMapping("/notas-de-exercicio/avisos")
     public Avisos avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(defaultValue = "false") boolean meus) {
-        return avisos.listar(meus ? eu.usuarioId() : null);
+        return avisos.listar(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 }

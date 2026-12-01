@@ -49,7 +49,7 @@ public class TrocasDeExercicioController {
     @GetMapping("/trocas-de-exercicio/pendentes")
     public TrocasPendentes pendentes(@AuthenticationPrincipal UsuarioAutenticado eu,
                                      @RequestParam(defaultValue = "false") boolean meus) {
-        return trocas.pendentes(meus ? eu.usuarioId() : null);
+        return trocas.pendentes(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     /** Marca "Visto" na troca da chave do corpo (idempotente). */

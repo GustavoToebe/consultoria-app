@@ -92,11 +92,11 @@ function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
   aoFechar: () => void;
 }) {
   const { cores } = useTema();
-  const { pode, perfilEquipe, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada } = useSessao();
+  const { pode, perfilEquipe, soAlunosProprios, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada } = useSessao();
   const administrador = !!perfilEquipe?.acessoTotal;
   const permitidas = useMemo(
-    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada),
-    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada],
+    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios),
+    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios],
   );
   const [texto, setTexto] = useState('');
   const [ativo, setAtivo] = useState(0);

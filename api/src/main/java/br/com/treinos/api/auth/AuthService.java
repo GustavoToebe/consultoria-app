@@ -216,7 +216,7 @@ public class AuthService {
                     .orElse(null);
         }
         var perfil = usuario.getPerfilId() == null ? null : perfis.buscar(usuario.getPerfilId(), usuario.getConsultoriaId())
-                .map(p -> new EuResponse.PerfilResumo(p.getId(), p.getNome(), p.isAcessoTotal())).orElse(null);
+                .map(p -> new EuResponse.PerfilResumo(p.getId(), p.getNome(), p.isAcessoTotal(), p.isSoAlunosProprios())).orElse(null);
         // Contato da consultoria só vai ao aluno; o treinador o lê em GET /consultoria.
         var contato = usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
                 : java.util.Optional.<br.com.treinos.api.consultoria.Consultoria>empty();

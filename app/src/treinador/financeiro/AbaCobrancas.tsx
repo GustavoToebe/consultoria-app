@@ -26,6 +26,7 @@ import {
 import { centavosParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { selecaoDepoisDosFiltros } from '../../dominio/painelDeFiltros';
+import { podeChamarApi } from '../../dominio/permissoes';
 import { escalar } from '../../dominio/preferencias';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -129,7 +130,7 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
  * folha) e a tabela encolhe; abrir outra troca o conteúdo. Abaixo dela, a `FolhaDaCobranca` de sempre.
  */
 export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
-  const { pode, recebimentoOnlineHabilitado, kiwifyHabilitada } = useSessao();
+  const { pode, recebimentoOnlineHabilitado, kiwifyHabilitada, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const parametros = useLocalSearchParams<{
     situacao?: string; meus?: string; vencimento?: string; de?: string; ate?: string; alunoId?: string; planoId?: string; forma?: string;
@@ -227,7 +228,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
 
   return (
     <View style={estilos.coluna}>
-      {(recebimentoOnlineHabilitado || kiwifyHabilitada) && pode('ALUNO_LER') ? <CartaoDeConferencias podeAlterar={podeAlterar} /> : null}
+      {(recebimentoOnlineHabilitado || kiwifyHabilitada) && pode('ALUNO_LER') && podeChamarApi('/financeiro/conferencias', soAlunosProprios) ? <CartaoDeConferencias podeAlterar={podeAlterar} /> : null}
       {filtros.alunoId ? <FaixaDoAluno nome={textoDoAluno} aoVerTodos={verTodos} /> : null}
       <View ref={barra}>
         {/* A lista por aluno não busca pelo nome: sem o campo, a barra é só o "Filtros". */}
@@ -280,7 +281,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
               aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
               aoLimpar={() => setSelecao([])} aoRevisar={() => setRevisando(true)}
               acoes={(estilo) => (
-                <AcoesDoLote lote={lote} comLink={recebimentoOnlineHabilitado} aoResultado={setResultadoDoLote} estilo={estilo} aoRenegociar={setRenegociando}
+                <AcoesDoLote lote={lote} comLink={recebimentoOnlineHabilitado} comExportar={podeChamarApi('/financeiro/exportacao', soAlunosProprios)} aoResultado={setResultadoDoLote} estilo={estilo} aoRenegociar={setRenegociando}
                   aoWhatsApp={(selecao) => setFilaDoWhatsApp(naOrdemDaLista(selecao, listaCrescente(filtros.situacoes)))}
                   aoCancelar={(cancelados) => {
                     const feitos = new Set(cancelados);

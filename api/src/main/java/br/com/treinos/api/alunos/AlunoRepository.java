@@ -27,6 +27,10 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     @Query("select a from Aluno a where a.id in :ids order by a.id")
     List<Aluno> buscarParaAlterarVarios(java.util.Collection<UUID> ids);
 
+    /** Quais destes alunos (da consultoria atual) têm este responsável: a trava "só os próprios alunos" ({@link AlunosDoEscopo}). */
+    @Query("select a.id from Aluno a where a.id in :ids and a.responsavelId = :responsavelId")
+    List<UUID> idsDoResponsavel(java.util.Collection<UUID> ids, UUID responsavelId);
+
     /** Trava o aluno do convite: dois aceites simultâneos ficam em série e só o primeiro consome o código. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Aluno a where a.conviteHash = :hash")

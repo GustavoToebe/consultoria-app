@@ -58,7 +58,8 @@ public class CobrancaAvulsaService {
         conferir(r, descricao);
         List<UUID> ids = r.alunoIds();
         Map<UUID, Aluno> doBanco = new HashMap<>();
-        alunos.buscarParaAlterarVarios(ids).forEach(a -> doBanco.put(a.getId(), a));
+        // Com a trava "só os próprios alunos", o de outro responsável fica de fora e cai no mesmo 404 do inexistente.
+        alunos.buscarParaAlterarVarios(ids).stream().filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca).forEach(a -> doBanco.put(a.getId(), a));
         // D11: o pedido repetido devolve o que já foi gerado, sem comparar o corpo (outros alunos ou valor são ignorados), sem gravar nem
         // auditar. Fica DEPOIS da trava dos alunos: a segunda de duas chamadas simultâneas espera a primeira terminar e a enxerga aqui
         // (READ COMMITTED), então a unique ux_cobranca_avulsa_pedido nunca estoura por corrida do mesmo aluno. O @TenantId isola o UUID.

@@ -168,6 +168,6 @@ public class AgendaCalendarioController {
             @RequestParam(required = false) UUID responsavel,
             @RequestParam(required = false) List<String> situacao,
             @RequestParam(required = false) List<UUID> agendas) {
-        return resumo.resumir(eu.usuarioId(), de, ate, responsavel, situacao, agendas);
+        return resumo.resumir(eu.usuarioId(), de, ate, br.com.treinos.api.alunos.AlunosDoEscopo.responsavelDoFiltro(responsavel), situacao, agendas);
     }
 }

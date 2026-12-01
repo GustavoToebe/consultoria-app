@@ -1,21 +1,26 @@
-import { moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela } from './permissoes';
+import { moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela, podeChamarApi, telaForaDaTrava } from './permissoes';
 
 const ADMIN_SEM_CONTA = ['PAINEL_VER','ALUNO_LER','EQUIPE_LER','MARCA_ALTERAR','AUDITORIA_LER'];
 describe('navegação de membros da equipe', () => {
   const assistente = ['PAINEL_VER','ALUNO_LER','ALUNO_ALTERAR','TREINO_LER','DIETA_LER','BIBLIOTECA_LER','MODELO_LER'];
   const acesso = (codigos: string[]) => (codigo: string) => pode(codigos, codigo);
-  it('permite a ficha e a biblioteca, mas impede editores e telas administrativas do Assistente', () => {
+  it('permite a ficha, a biblioteca e a leitura dos planos e do modelo, mas impede telas administrativas do Assistente', () => {
     const tem = acesso(assistente);
     expect(podeAcessarTela('/treinador/alunos/um-id', tem)).toBe(true);
     expect(podeAcessarTela('/treinador/biblioteca', tem)).toBe(true);
-    for (const caminho of ['/treinador/treinos/um-id','/treinador/dietas/um-id','/treinador/mobilidades/um-id','/treinador/marca','/treinador/equipe','/treinador/auditoria','/treinador/atualizacoes/um-id']) {
+    // Só ler abre a rota do plano e do modelo em leitura (R1130-C26); o editor só monta com o *_ALTERAR (a rota decide).
+    for (const caminho of ['/treinador/treinos/um-id','/treinador/dietas/um-id','/treinador/mobilidades/um-id','/treinador/planejamento/modelo/um-id']) {
+      expect(podeAcessarTela(caminho, tem)).toBe(true);
+    }
+    for (const caminho of ['/treinador/marca','/treinador/equipe','/treinador/auditoria','/treinador/atualizacoes/um-id']) {
       expect(podeAcessarTela(caminho, tem)).toBe(false);
     }
   });
-  it('habilita apenas o editor de dieta ao passar de Assistente a Nutricionista', () => {
-    const tem = acesso([...assistente,'DIETA_ALTERAR']);
+  it('sem ler o plano, a rota do plano não abre', () => {
+    const tem = acesso(['PAINEL_VER','ALUNO_LER','DIETA_LER']);
     expect(podeAcessarTela('/treinador/dietas/um-id', tem)).toBe(true);
     expect(podeAcessarTela('/treinador/treinos/um-id', tem)).toBe(false);
+    expect(podeAcessarTela('/treinador/mobilidades/um-id', tem)).toBe(false);
   });
   it('exige leitura sensível para as respostas e falha fechado sem perfil ou em rota desconhecida', () => {
     expect(podeAcessarTela('/treinador/atualizacoes', acesso(['ATUALIZACAO_LER']))).toBe(false);
@@ -78,7 +83,7 @@ describe('navegação de membros da equipe', () => {
     expect(podeAcessarTela('/treinador/minha-conta', acesso(ADMIN_SEM_CONTA))).toBe(false);
     expect(podeAcessarTela('/treinador/minha-conta', acesso(['CONTA_LER']))).toBe(true);
   });
-  it('Planejamento abre com modelos ou questionários; o editor de questionário só com QUESTIONARIO_LER; o de modelo segue igual', () => {
+  it('Planejamento abre com modelos ou questionários; o editor de questionário só com QUESTIONARIO_LER; o de modelo com MODELO_LER', () => {
     expect(podeAcessarTela('/treinador/planejamento', acesso(['QUESTIONARIO_LER']))).toBe(true);
     expect(podeAcessarTela('/treinador/planejamento', acesso(['MODELO_LER']))).toBe(true);
     expect(podeAcessarTela('/treinador/planejamento', acesso(['ALUNO_LER']))).toBe(false);
@@ -86,14 +91,17 @@ describe('navegação de membros da equipe', () => {
     expect(podeAcessarTela('/treinador/planejamento/questionario/um-id', acesso(['MODELO_LER','MODELO_ALTERAR']))).toBe(false);
     expect(podeAcessarTela('/treinador/planejamento/modelo/um-id', acesso(['QUESTIONARIO_LER']))).toBe(false);
     expect(podeAcessarTela('/treinador/planejamento/modelo/um-id', acesso(['MODELO_LER','MODELO_ALTERAR']))).toBe(true);
+    // Só ver também abre (R1130-C26): a rota mostra o modelo em leitura.
+    expect(podeAcessarTela('/treinador/planejamento/modelo/um-id', acesso(['MODELO_LER']))).toBe(true);
     // Subrota que não é nenhuma das conhecidas não se abre só com questionário.
     expect(podeAcessarTela('/treinador/planejamento/outra', acesso(['QUESTIONARIO_LER']))).toBe(false);
     expect(podeAcessarTela('/treinador/planejamento/outra', acesso(['MODELO_LER']))).toBe(true);
     expect(podeAcessarTela('/treinador/receitas', acesso(['QUESTIONARIO_LER']))).toBe(true);
   });
-  it('mobilidade usa as permissões do treino, não as da dieta', () => {
+  it('mobilidade usa as permissões do treino, não as da dieta; abre com ler (leitura, R1130-C26)', () => {
     expect(podeAcessarTela('/treinador/mobilidades/um-id', acesso(['TREINO_LER','TREINO_ALTERAR']))).toBe(true);
-    expect(podeAcessarTela('/treinador/mobilidades/um-id', acesso(['TREINO_LER']))).toBe(false);
+    expect(podeAcessarTela('/treinador/mobilidades/um-id', acesso(['TREINO_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/treinos/um-id', acesso(['TREINO_LER']))).toBe(true);
     expect(podeAcessarTela('/treinador/mobilidades/um-id', acesso(['DIETA_LER','DIETA_ALTERAR']))).toBe(false);
     expect(PERMISSOES_DO_PLANO.mobilidade).toEqual(PERMISSOES_DO_PLANO.treino);
     expect(PERMISSOES_DO_PLANO.dieta).toEqual({ ler: 'DIETA_LER', alterar: 'DIETA_ALTERAR', publicar: 'DIETA_PUBLICAR' });
@@ -135,5 +143,25 @@ describe('Vitrine', () => {
     expect(moduloDesligadoDaTela('/treinador/vitrine')).not.toBeNull();
     expect(moduloDesligadoDaTela('/treinador/vitrine', false, true)).toBeNull();
     expect(moduloDesligadoDaTela('/treinador/financeiro', true, false)).toBeNull();
+  });
+});
+
+describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () => {
+  const tudo = (_: string) => true;
+  it('fecha Números, Auditoria e Importação (e subrotas); o resto segue a regra de sempre', () => {
+    for (const c of ['/treinador/numeros', '/treinador/auditoria', '/treinador/importacao', '/treinador/importacao/nova', '/treinador/importacao/assistida', '/treinador/configuracoes/auditoria', '/treinador/configuracoes/importacao']) {
+      expect(podeAcessarTela(c, tudo, true, false, false, true)).toBe(false);
+      expect(podeAcessarTela(c, tudo, true, false, false, false)).toBe(true);
+    }
+    for (const c of ['/treinador/alunos', '/treinador/equipe', '/treinador/financeiro', '/treinador']) expect(podeAcessarTela(c, tudo, true, false, false, true)).toBe(true);
+    expect(telaForaDaTrava('/treinador/numerosx')).toBe(false);
+  });
+
+  it('não chama as rotas da API que a trava fecha (conferências e exportação do Financeiro inclusive)', () => {
+    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes']) {
+      expect(podeChamarApi(r, true)).toBe(false);
+      expect(podeChamarApi(r, false)).toBe(true);
+    }
+    for (const r of ['/financeiro/cobrancas', '/financeiro/painel', '/financeiro/inadimplentes/por-aluno', '/financeiro/exportacaox']) expect(podeChamarApi(r, true)).toBe(true);
   });
 });

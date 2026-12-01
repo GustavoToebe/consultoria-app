@@ -1,8 +1,12 @@
+/**
+ * `soAlunosProprios` (R1128-C38): quem usa o perfil vê e edita só os alunos de quem é responsável (a API filtra e devolve
+ * 404 nos outros). Opcional na leitura enquanto a API não o manda: ausente = falso.
+ */
 export interface PerfilEquipe {
   id:string; nome:string; descricao:string|null; acessoTotal:boolean; sistema:boolean; ativo:boolean;
-  permissoes:string[]; usuarios:number; versao:number;
+  permissoes:string[]; usuarios:number; versao:number; soAlunosProprios?:boolean;
 }
-export interface PerfilEquipeRequest { nome:string; descricao:string|null; permissoes:string[]; ativo:boolean; versao:number|null }
+export interface PerfilEquipeRequest { nome:string; descricao:string|null; permissoes:string[]; ativo:boolean; soAlunosProprios:boolean; versao:number|null }
 export interface PermissaoEquipe { codigo:string; secao:string; modulo:string; descricao:string; sensivel:boolean }
 export interface MembroEquipe {
   id:string; nome:string; email:string; perfilId:string; perfilNome:string; ativo:boolean;

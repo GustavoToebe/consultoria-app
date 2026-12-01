@@ -68,7 +68,7 @@ const COLUNAS: readonly ColunaDaLista[] = [
 ];
 
 export default function Alunos() {
-  const { pode, perfilEquipe, usuario, pagamentosHabilitados } = useSessao();
+  const { pode, perfilEquipe, usuario, pagamentosHabilitados, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   // Modo "Selecionar" (ações em lote): os marcados valem entre páginas, mas mudar busca ou filtro limpa a marcação.
   const [selecionando, setSelecionando] = useState(false);
@@ -97,7 +97,9 @@ export default function Alunos() {
   const comecaEmMeus = !perfilEquipe?.acessoTotal;
   // "Em atraso" e a ordem por atraso só com `FINANCEIRO_LER` e o financeiro ligado (sem a permissão a API dá 403).
   const permissoes = permissoesDosFiltros(pode, !!pagamentosHabilitados);
-  const visiveis = filtrosVisiveis(permissoes);
+  const soProprios = soAlunosProprios;
+  // Com a trava a API força "Meus" (D6 de `docs/planos/permissoes-da-equipe-01-12.md`): o filtro de responsável não tem o que escolher.
+  const visiveis = filtrosVisiveis(permissoes).filter((c) => !soProprios || c !== 'responsavel');
   const parametros = useLocalSearchParams<Record<keyof ParametrosDoEndereco, string | string[]>>();
   const filtros = semOQueNaoPode(lerDoEndereco(parametros, comecaEmMeus), permissoes);
   const chaveFiltros = chaveDosFiltros(filtros);
@@ -166,7 +168,7 @@ export default function Alunos() {
   const tagsDaConsultoria = useCarregar('tags-da-lista-de-alunos', () => listarTagsDeAlunos());
   const nomeDaTag = (id: string) => tagsDaConsultoria.dados?.find((t) => t.id === id)?.nome ?? null;
   const chips = chipsDosFiltros(filtros, nomeCompleto, nomeDaTag);
-  const vazio = vazioDaLista({ termo, chaves: chips.map((c) => c.chave), responsaveis: filtros.responsaveis });
+  const vazio = vazioDaLista({ termo, chaves: chips.map((c) => c.chave), responsaveis: filtros.responsaveis, soProprios });
   // Tela larga: revisão (24/11): com espaço para duas listas inteiras, os cartões de grupo vão em duas colunas (a esquerda
   // com os primeiros grupos), medidas pela largura da própria lista; senão, um embaixo do outro como sempre.
   const { largura: larguraDaLista, aoMedir: medirLista } = useFaixaDeLargura();

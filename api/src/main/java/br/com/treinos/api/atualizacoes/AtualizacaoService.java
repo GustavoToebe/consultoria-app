@@ -269,7 +269,8 @@ public class AtualizacaoService {
         FiltrosDeLista.Responsaveis r = FiltrosDeLista.Responsaveis.ler(responsavel, meus);
         membros.exigir(r.ids());
         exigirPeriodo(de, ate);
-        return new FiltroDaLista(meus ? FiltrosDeLista.Responsaveis.so(eu) : r, Buscas.opcional(busca), de, ate, comAtencao);
+        return new FiltroDaLista(br.com.treinos.api.alunos.AlunosDoEscopo.recortar(meus ? FiltrosDeLista.Responsaveis.so(eu) : r),
+                Buscas.opcional(busca), de, ate, comAtencao);
     }
 
     @Transactional(readOnly = true)

@@ -1,5 +1,7 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.equipe.MembrosDoFiltro;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Contagens;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PaginaInscricoes;
@@ -7,6 +9,9 @@ import br.com.treinos.api.web.Fuso;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,7 +63,7 @@ public class FilaDeInscricoesService {
     @Transactional(readOnly = true)
     public PaginaInscricoes listar(Filtro f, int pagina, int tamanho) {
         FiltrosDaFila filtros = ler(f);
-        Page<Inscricao> page = inscricoes.findAll(filtros.especificacao(FiltrosDaFila.situacoes(f.situacao())),
+        Page<Inscricao> page = inscricoes.findAll(filtros.especificacao(FiltrosDaFila.situacoes(f.situacao())).and(aceitasDoEscopo()),
                 PageRequest.of(Math.max(0, pagina), Math.clamp(tamanho, 1, 100),
                         Sort.by(Sort.Order.desc("naFilaDesde"), Sort.Order.asc("id"))));
         return new PaginaInscricoes(detalhes.resumos(page.getContent()), page.getTotalElements());
@@ -74,7 +79,7 @@ public class FilaDeInscricoesService {
         Map<SituacaoInscricao, Long> por = new EnumMap<>(SituacaoInscricao.class);
         // Uma contagem por situação (são seis): a Specification não agrupa, e a consulta continua filtrada pelo tenant.
         for (SituacaoInscricao s : SituacaoInscricao.values()) {
-            por.put(s, inscricoes.count(filtros.especificacao(EnumSet.of(s))));
+            por.put(s, inscricoes.count(filtros.especificacao(EnumSet.of(s)).and(aceitasDoEscopo())));
         }
         long abertas = SituacaoInscricao.ABERTAS.stream().mapToLong(por::get).sum();
         long todas = por.values().stream().mapToLong(Long::longValue).sum();
@@ -83,6 +88,21 @@ public class FilaDeInscricoesService {
                 hoje.minusDays(1));
         long deHoje = retornos.contarPendentes(SituacaoInscricao.ABERTAS, f.meus(), hoje, hoje);
         return new Contagens(por, abertas, todas, atrasados, deHoje);
+    }
+
+    /**
+     * Trava "só os próprios alunos" ({@link AlunosDoEscopo}): a inscrição aceita é o aluno, então a de aluno de outro responsável sai
+     * da fila e das contagens; as não aceitas seguem para quem atende. Sem a trava, não restringe nada.
+     */
+    static Specification<Inscricao> aceitasDoEscopo() {
+        UUID travado = AlunosDoEscopo.responsavelTravado();
+        return (root, consulta, cb) -> {
+            if (travado == null) return null;
+            Subquery<UUID> proprios = consulta.subquery(UUID.class);
+            Root<Aluno> aluno = proprios.from(Aluno.class);
+            proprios.select(aluno.get("id")).where(cb.equal(aluno.get("responsavelId"), travado));
+            return cb.or(cb.notEqual(root.get("situacao"), SituacaoInscricao.ACEITA), root.get("alunoId").in(proprios));
+        };
     }
 
     /** Lê o filtro e confere os responsáveis escolhidos (membros desta consultoria, senão 404). */

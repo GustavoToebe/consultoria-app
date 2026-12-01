@@ -161,6 +161,7 @@ public class LinkDePagamentoService {
             throw naoAberta();
         }
         var aluno = alunos.findById(cobranca.getAlunoId()).orElseThrow(Travas::alunoNaoEncontrado);
+        if (!br.com.treinos.api.alunos.AlunosDoEscopo.alcanca(aluno)) throw Travas.cobrancaNaoEncontrada(); // trava "só os próprios alunos"
         AlunoService.exigirNaoAnonimizado(aluno);
         if (!aluno.isAtivo()) {
             throw new ConflictException("Este aluno está inativo; reative-o para gerar o link.", "ALUNO_INATIVO");

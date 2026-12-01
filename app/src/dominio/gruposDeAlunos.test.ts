@@ -139,6 +139,15 @@ describe('vazioDaLista (N2, N23)', () => {
     expect(vazioDaLista({ termo: '', chaves: ['responsavel'], responsaveis: ['meus', 'x'] }).verTodos).toBe(false);
   });
 
+  it('perfil "Só os próprios alunos" sem aluno: frase própria, sem "Ver todos" (R1128-C38)', () => {
+    const vazio = vazioDaLista({ termo: '', chaves: ['responsavel'], responsaveis: ['meus'], soProprios: true });
+    expect(vazio).toMatchObject({ titulo: 'Nenhum aluno seu ainda', verTodos: false });
+    expect(vazioDaLista({ termo: '', chaves: [], responsaveis: [], soProprios: true }).titulo).toBe('Nenhum aluno seu ainda');
+    // Com outro filtro ou busca, os textos de sempre.
+    expect(vazioDaLista({ termo: '', chaves: ['situacao'], responsaveis: [], soProprios: true }).titulo).toBe('Nenhum aluno encontrado');
+    expect(vazioDaLista({ termo: 'ana', chaves: [], responsaveis: [], soProprios: true }).titulo).toBe('Nenhum aluno encontrado');
+  });
+
   it('o texto do vazio não manda "limpar" (o botão é um só, na barra de filtros)', () => {
     expect(vazioDaLista({ termo: '', chaves: ['acesso'], responsaveis: [] }).texto).not.toMatch(/limpe/i);
   });

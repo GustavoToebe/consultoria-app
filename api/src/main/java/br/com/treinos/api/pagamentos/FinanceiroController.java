@@ -52,14 +52,14 @@ public class FinanceiroController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
                          @RequestParam(defaultValue = "false") boolean meus,
                          @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return financeiro.painel(de, ate, meus ? eu.usuarioId() : null);
+        return financeiro.painel(de, ate, br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     @PreAuthorize(LER)
     @GetMapping("/financeiro/visao-geral")
     public VisaoGeralResponse visaoGeral(@RequestParam(defaultValue = "false") boolean meus,
                                          @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return financeiro.visaoGeral(meus ? eu.usuarioId() : null);
+        return financeiro.visaoGeral(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     @PreAuthorize(LER_COM_ALUNO)
@@ -68,7 +68,7 @@ public class FinanceiroController {
                                                              @RequestParam(defaultValue = "0") int pagina,
                                                              @RequestParam(defaultValue = "DIAS") String ordem,
                                                              @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return financeiro.inadimplentesPorAluno(meus ? eu.usuarioId() : null, pagina, ordem);
+        return financeiro.inadimplentesPorAluno(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()), pagina, ordem);
     }
 
     /** Formato antigo, por cobrança. Só para o app já instalado; sair quando não houver mais APK antigo. */
@@ -78,7 +78,7 @@ public class FinanceiroController {
     public PaginaInadimplentes inadimplentes(@RequestParam(defaultValue = "false") boolean meus,
                                              @RequestParam(defaultValue = "0") int pagina,
                                              @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return financeiro.inadimplentes(meus ? eu.usuarioId() : null, pagina);
+        return financeiro.inadimplentes(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()), pagina);
     }
 
     /** Quem tem cobrança aberta vencida. Só para o app já instalado (o novo usa {@code GET /alunos?emAtraso=true}); sair quando não houver mais APK antigo. */
@@ -87,7 +87,7 @@ public class FinanceiroController {
     @GetMapping("/financeiro/alunos-em-atraso")
     public AlunosEmAtraso alunosEmAtraso(@RequestParam(defaultValue = "false") boolean meus,
                                          @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return financeiro.alunosEmAtraso(meus ? eu.usuarioId() : null);
+        return financeiro.alunosEmAtraso(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     /** CSV de cobranças (por vencimento) e lançamentos (por data); mostra o nome do aluno, por isso pede também ALUNO_LER. */

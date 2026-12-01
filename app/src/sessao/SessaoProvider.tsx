@@ -58,6 +58,8 @@ interface ValorSessao {
   termosPendentes: boolean;
   aceitarTermos: (versao: string) => Promise<void>;
   perfilEquipe: PerfilDaEquipe | null;
+  /** Perfil com a trava "Só os próprios alunos" (`GET /eu`, `perfil.soAlunosProprios`); a API recorta e fecha o resto. */
+  soAlunosProprios: boolean;
   pode: (codigo:string) => boolean;
   /** A funcionalidade (`MOBILIDADE`, `PDF`, `EQUIPE`) está ligada no plano? Só apresentação; a API barra. */
   temFuncionalidade: (codigo: string) => boolean;
@@ -112,6 +114,11 @@ interface ValorSessao {
   /** Só do aluno: contrato pendente com o prazo vencido (D3/D5) e a chave dos contratos ligada; verdadeiro = só a tela de assinar. */
   contratoPendenteVencido: boolean;
   recarregarPerfil: () => Promise<void>;
+  /**
+   * A pessoa abriu outra tela (layout do treinador): relê o `/eu` com piso de 10 s, para a permissão dada ao perfil valer
+   * sem F5 (R1130-C27/C28). Offline não relê (vale o perfil salvo); perfil igual não redesenha nada (`perfilAtualizado`).
+   */
+  relerAoTrocarDeTela: () => void;
   situacao: Situacao;
   usuario: UsuarioResumo | null;
   marca: Marca | null;
@@ -363,6 +370,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       rede();
     };
   }, [situacao, offline, recarga]);
+  // Troca de tela (layout do treinador): estável enquanto a sessão não muda de situação, para o efeito do layout depender só do caminho.
+  const relerAoTrocarDeTela = useCallback(() => {
+    if (situacao === 'autenticado' && !offline) void recarga().aoTrocarDeTela();
+  }, [situacao, offline, recarga]);
   const aceitarTermos = useCallback(async (versao: string) => {
     await rotas.aceitarTermos(versao);
     setPerfil((atual) => {
@@ -486,6 +497,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       termosPendentes: perfil?.termosPendentes ?? false,
       aceitarTermos,
       perfilEquipe:perfil?.perfil??null,
+      soAlunosProprios:perfil?.perfil?.soAlunosProprios===true,
       aceitarConviteEquipe:async(codigo,senha)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha)),
       pode:(codigo)=>conferirPermissao(perfil?.permissoes,codigo),
       temFuncionalidade:(codigo)=>conferirFuncionalidade(perfil?.funcionalidadesDoPlano,codigo),
@@ -516,6 +528,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       recarregarPerfil,
+      relerAoTrocarDeTela,
       situacao,
       usuario: perfil?.usuario ?? null,
       marca: perfil?.marca ?? null,
@@ -563,7 +576,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, offline, abrir, encerrarLocal,recarregarPerfil,aceitarTermos,atualizarMarca],
+    [situacao, perfil, offline, abrir, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,atualizarMarca],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { painelFinanceiro } from '../../api/rotas';
 import { hojeEmBrasilia, periodoDoMes } from '../../dominio/financeiro';
+import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { type Responsabilidade } from '../../treinador/EscolhaResponsabilidade';
@@ -41,7 +42,7 @@ const ABAS: { valor: Aba; rotulo: string }[] = [
  * assinatura da consultoria, que fica em Assinatura e faturas.
  */
 export default function FinanceiroDoTreinador() {
-  const { pode } = useSessao();
+  const { pode, soAlunosProprios } = useSessao();
   // A aba mora no endereço (`?aba=`): tocar numa aba é um passo do histórico, então o voltar a desfaz. Os filtros das
   // Cobranças e dos Lançamentos moram no endereço também (cada aba lê os seus); os mini-cartões do Início trazem o ponto
   // de partida das Cobranças (`?situacao=VENCIDA`, ou `ABERTA&vencimento=PROXIMOS_7_DIAS`) e o `?meus=true` de lá.
@@ -65,7 +66,7 @@ export default function FinanceiroDoTreinador() {
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Financeiro" mostrarMarca="celular"
         descricao="O que os seus alunos pagam a você: planos, cobranças e recebimentos. O aluno vê o plano e as cobranças na Conta dele. O app não recebe nem guarda dinheiro."
-        acoes={pode('FINANCEIRO_LER') ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
+        acoes={pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
       {/* Ativação manual, como na ficha do aluno: com a pergunta de saída, a aba que recebe o foco de volta (Continuar editando)
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={ABAS} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>

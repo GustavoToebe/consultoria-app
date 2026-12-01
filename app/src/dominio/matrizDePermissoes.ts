@@ -163,9 +163,27 @@ export function filtrarMatriz(secoes: readonly SecaoDaMatriz[], termo: string): 
 }
 
 /** Mudou alguma coisa desde que a folha abriu (a ordem das permissões não conta). */
-export function perfilAlterado(inicial: { nome: string; descricao: string; ativo: boolean; permissoes: readonly string[] }, atual: typeof inicial): boolean {
+export function perfilAlterado(
+  inicial: { nome: string; descricao: string; ativo: boolean; soAlunosProprios: boolean; permissoes: readonly string[] },
+  atual: typeof inicial,
+): boolean {
   const ordenar = (l: readonly string[]) => [...l].sort().join(',');
-  return inicial.nome !== atual.nome || inicial.descricao !== atual.descricao || inicial.ativo !== atual.ativo || ordenar(inicial.permissoes) !== ordenar(atual.permissoes);
+  return inicial.nome !== atual.nome || inicial.descricao !== atual.descricao || inicial.ativo !== atual.ativo
+    || inicial.soAlunosProprios !== atual.soAlunosProprios || ordenar(inicial.permissoes) !== ordenar(atual.permissoes);
+}
+
+/**
+ * O nível do recurso em palavras, ao lado do nome (R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem
+ * ninguém perceber). Pelas colunas fixas: sem "Ver" marcado = "Sem acesso"; com ele, "Só vê", "Vê e edita" ou "Vê, edita e
+ * publica"; recurso que só tem "Ver" diz "Vê". Nulo = o recurso não tem coluna "Ver" (só ações em "Outras").
+ */
+export function nivelDoRecurso(linha: Pick<LinhaDaMatriz, 'celulas'>, marcadas: ReadonlySet<string>): string | null {
+  const { ver, editar, publicar } = linha.celulas;
+  if (!ver) return null;
+  if (!marcadas.has(ver.codigo)) return 'Sem acesso';
+  if (!editar) return 'Vê';
+  if (!marcadas.has(editar.codigo)) return 'Só vê';
+  return publicar && marcadas.has(publicar.codigo) ? 'Vê, edita e publica' : 'Vê e edita';
 }
 
 /**

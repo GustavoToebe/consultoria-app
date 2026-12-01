@@ -50,6 +50,7 @@ public class ConvitesEmLote {
         }
         // Outra consultoria não volta da consulta (@TenantId) e fica igual a id inexistente.
         Map<UUID, Aluno> achados = alunos.buscarParaAlterarVarios(ids).stream()
+                .filter(AlunosDoEscopo::alcanca) // com a trava "só os próprios alunos", o de outro responsável fica NAO_ENCONTRADO
                 .collect(Collectors.toMap(Aluno::getId, Function.identity()));
         List<ItemDoConvite> resultados = new ArrayList<>(ids.size());
         int gerados = 0;

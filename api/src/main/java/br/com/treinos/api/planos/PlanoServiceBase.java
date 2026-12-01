@@ -461,7 +461,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
             throw new NaoEncontradoException(nomeDoPlano + " não encontrado.");
         }
         AlunoService.exigirNaoAnonimizado(
-                alunos.findById(destinoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+                alunos.findById(destinoId).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
         if (origem.getAlunoId().equals(destinoId)) {
             throw new BadRequestException("Escolha outro aluno: para o mesmo aluno, use Replicar ou Novo plano.");
         }
@@ -469,12 +469,12 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
     }
 
     private void exigirAluno(UUID alunoId) {
-        Exigir.existe(alunos.findById(alunoId), () -> new NaoEncontradoException("Aluno não encontrado."));
+        Exigir.existe(alunos.findById(alunoId).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca), () -> new NaoEncontradoException("Aluno não encontrado."));
     }
 
     /** Plano novo (criar, aplicar modelo, replicar): o aluno existe e não foi anonimizado. */
     private void exigirAlunoParaGravar(UUID alunoId) {
-        AlunoService.exigirNaoAnonimizado(alunos.findById(alunoId)
+        AlunoService.exigirNaoAnonimizado(alunos.findById(alunoId).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca)
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
     }
 

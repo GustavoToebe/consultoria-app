@@ -94,7 +94,7 @@ public class CobrancaController {
                                   @RequestParam(defaultValue = "0") int pagina,
                                   @AuthenticationPrincipal UsuarioAutenticado eu) {
         return cobrancas.listar(new CobrancaService.FiltroDeCobrancas(situacao, de, ate, busca, alunoId, planoId, forma,
-                emissaoDe, emissaoAte, pagoDe, pagoAte), meus ? eu.usuarioId() : null, pagina);
+                emissaoDe, emissaoAte, pagoDe, pagoAte), br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()), pagina);
     }
 
     @PreAuthorize(LER)

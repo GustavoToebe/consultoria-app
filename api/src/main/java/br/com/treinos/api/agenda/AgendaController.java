@@ -6,6 +6,7 @@ import br.com.treinos.api.agenda.AgendaDtos.CompromissoRequest;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.HistoricoDoCompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.SituacaoDoAlunoRequest;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -34,9 +35,11 @@ import java.util.UUID;
 public class AgendaController {
 
     private final AgendaService agenda;
+    private final AlunosDoEscopo alunosDoEscopo;
 
-    public AgendaController(AgendaService agenda) {
+    public AgendaController(AgendaService agenda, AlunosDoEscopo alunosDoEscopo) {
         this.agenda = agenda;
+        this.alunosDoEscopo = alunosDoEscopo;
     }
 
     /**
@@ -50,7 +53,8 @@ public class AgendaController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
             @RequestParam(required = false) UUID responsavel,
             @RequestParam(required = false) List<String> situacao) {
-        return agenda.listar(de, ate, responsavel, situacao);
+        // Trava "só os próprios alunos": só a agenda de quem pede (o compromisso aberto pelo id é conferido em TravaDosAlunosProprios).
+        return agenda.listar(de, ate, AlunosDoEscopo.responsavelDoFiltro(responsavel), situacao);
     }
 
     /**
@@ -65,6 +69,7 @@ public class AgendaController {
             @RequestParam int duracaoMinutos,
             @RequestParam List<UUID> alunoIds,
             @RequestParam(required = false) UUID ignorar) {
+        alunosDoEscopo.exigirTodos(alunoIds);
         return agenda.alunosOcupados(data, hora, duracaoMinutos, alunoIds, ignorar);
     }
 
@@ -84,6 +89,7 @@ public class AgendaController {
     @PreAuthorize("hasAuthority('PERM_AGENDA_ALTERAR')")
     @PostMapping
     public CompromissoResponse criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CompromissoRequest request) {
+        alunosDoEscopo.exigirTodos(request.alunoIds());
         return agenda.criar(request, eu.usuarioId());
     }
 
@@ -95,6 +101,7 @@ public class AgendaController {
     @PutMapping("/{id}")
     public CompromissoResponse alterar(@PathVariable UUID id, @RequestBody @Valid CompromissoRequest request,
                                        @RequestParam(defaultValue = "ESTA") EscopoDaSerie escopo) {
+        alunosDoEscopo.exigirTodos(request.alunoIds());
         return agenda.alterar(id, request, escopo);
     }
 

@@ -30,7 +30,7 @@ public class RecordesTreinadorController {
     @GetMapping("/recordes/semana")
     public RecordesDaSemanaResponse daConsultoria(@AuthenticationPrincipal UsuarioAutenticado eu,
                                                   @RequestParam(defaultValue = "false") boolean meus) {
-        return recordes.daConsultoria(meus ? eu.usuarioId() : null);
+        return recordes.daConsultoria(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER')")

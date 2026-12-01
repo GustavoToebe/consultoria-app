@@ -1,7 +1,7 @@
 import { Permitido } from '../ui/Permitido';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { router } from 'expo-router';
-import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
+import { CalendarClock, CalendarCog, Copy, Ellipsis, Eye, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -154,7 +154,9 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
           {/* "Editar" é o que se faz todo dia e vem primeiro; o resto (PDF, duplicar, copiar, excluir) fica no ⋯.
               `LinhaDeAcoes` nunca passa da largura do cartão (em 390 px os cinco botões estouravam a folha). */}
           <LinhaDeAcoes>
-            {podeAlterar ? <Botao rotulo="Editar" rotuloAcessivel={`${rotuloEditarPlano(tipo)} “${p.titulo}”`} tipo="secundario" Icone={Pencil} aoTocar={() => confirmar(() => { aoNavegar?.(); router.push(rotaDoEditor(tipo, p.id)); })} /> : null}
+            {podeAlterar ? <Botao rotulo="Editar" rotuloAcessivel={`${rotuloEditarPlano(tipo)} “${p.titulo}”`} tipo="secundario" Icone={Pencil} aoTocar={() => confirmar(() => { aoNavegar?.(); router.push(rotaDoEditor(tipo, p.id)); })} />
+              // Só com ler (R1130-C26): a rota do editor abre em leitura.
+              : pode(PERMISSOES_DO_PLANO[tipo].ler) ? <Botao rotulo="Ver" rotuloAcessivel={`Ver “${p.titulo}”`} tipo="secundario" Icone={Eye} aoTocar={() => confirmar(() => { aoNavegar?.(); router.push(rotaDoEditor(tipo, p.id)); })} /> : null}
             {acoesDoMenu(p).some(Boolean) ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações de ${p.titulo}`} aoTocar={() => setMenu(p)} /> : null}
           </LinhaDeAcoes>
         </EntradaEmCascata>

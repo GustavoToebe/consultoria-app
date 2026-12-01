@@ -112,6 +112,16 @@ describe('cartoesVisiveis', () => {
       .toMatchObject({ grupo: 'Alunos e atendimento', href: '/treinador/configuracoes/padroes-do-acompanhamento' });
   });
 
+  it('trava "Só os próprios alunos": Auditoria e as três de Importação somem (a API as fecha)', () => {
+    const membro = com(['AUDITORIA_LER', 'ALUNO_ALTERAR', 'EQUIPE_LER']);
+    const comTrava = ids(cartoesVisiveis({ ...membro, soAlunosProprios: true }));
+    for (const id of ['auditoria', 'importacao', 'planilha-completa', 'dicionario-da-importacao']) {
+      expect(ids(cartoesVisiveis(membro))).toContain(id);
+      expect(comTrava).not.toContain(id);
+    }
+    expect(comTrava).toContain('equipe-membros');
+  });
+
   it('Documentos (PDF): administrador com MARCA_ALTERAR e o PDF no plano; a busca acha por pdf e tema', () => {
     const admin = com(['MARCA_ALTERAR'], { administrador: true });
     expect(ids(cartoesVisiveis(admin))).toContain('documentos-pdf');

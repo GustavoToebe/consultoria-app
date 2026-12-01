@@ -57,17 +57,19 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
 const web = Platform.OS === 'web';
 
 function SemInicio() {
-  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe}=useSessao();const caminho=usePathname();
+  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
   const administrador=!!perfilEquipe?.acessoTotal;
-  if(caminho!=='/treinador'||podeAcessarTela(caminho,pode,pagamentosHabilitados,administrador,vitrineHabilitada)) return null;
-  const destino=primeiraTelaPermitida(telasPermitidas(pode,undefined,funcionalidadesDoPlano,pagamentosHabilitados,administrador,vitrineHabilitada));
+  if(caminho!=='/treinador'||podeAcessarTela(caminho,pode,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios)) return null;
+  const destino=primeiraTelaPermitida(telasPermitidas(pode,undefined,funcionalidadesDoPlano,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios));
   return destino?<Redirect href={destino as never} />:null;
 }
 
 export default function LayoutTreinador() {
-  const {pode,recarregarPerfil,usuario,pagamentosHabilitados,vitrineHabilitada}=useSessao();const caminho=usePathname();
+  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,soAlunosProprios}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
-  useEffect(()=>{if(caminho.startsWith('/treinador')) void recarregarPerfil().catch(()=>undefined);},[recarregarPerfil,caminho]);
+  // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
+  // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou.
+  useEffect(()=>{if(caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho]);
   // Ponto em Atualizações quando há alguma para revisar (no celular, no Início, que leva a elas) e em Interessados quando
   // há inscrição nova (no celular, no Perfil, que tem o atalho). Só para quem pode ver; falha silenciosa, sem travar o menu.
   const verAtualizacoes=pode('PAINEL_VER')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
@@ -97,7 +99,7 @@ export default function LayoutTreinador() {
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
-          itens={ITENS.filter(i=>podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada)).map(comPontos)} conteudo={<GuardaDePermissao><Slot /></GuardaDePermissao>} />
+          itens={ITENS.filter(i=>podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><Slot /></GuardaDePermissao>} />
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
       </ProvedorDoPasseio>

@@ -25,6 +25,6 @@ public class AniversariantesController {
     @GetMapping("/alunos/aniversariantes")
     public List<Aniversariante> listar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam int dias,
                                        @RequestParam(defaultValue = "false") boolean meus) {
-        return aniversariantes.proximos(dias, meus ? eu.usuarioId() : null);
+        return aniversariantes.proximos(dias, br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 }

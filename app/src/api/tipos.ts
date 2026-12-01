@@ -48,7 +48,7 @@ export interface MfaStatus { ativo: boolean; configurado: boolean; codigosRestan
 export interface MfaPreparacao { segredo: string; expiraEm: string; otpauthUri: string }
 export interface MfaAtivacao { codigosDeRecuperacao: string[]; sessao: LoginResponse }
 
-export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean }
+export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; soAlunosProprios?:boolean }
 
 /** O que entra nos totais de volume e séries do treino (consultoria inteira). */
 export type TotaisContam = 'TODAS' | 'SO_TRABALHO';

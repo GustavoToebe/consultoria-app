@@ -40,7 +40,7 @@ test('PC (1280): quatro grupos com título, na ordem do D6, e o fim do menu alca
   const nomes = async (grupo: string) => menu(page).getByRole('group', { name: grupo }).getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
   expect(await nomes('Acompanhamento')).toEqual(['Alunos', 'Atualizações', 'Agenda']);
   expect(await nomes('Conteúdo')).toEqual(['Biblioteca', 'Planejamento']);
-  expect(await nomes('Negócio')).toEqual(['Interessados', 'Financeiro', 'Números']);
+  expect(await nomes('Negócio')).toEqual(['Financeiro', 'Interessados', 'Números']);
   // Na web o Perfil não entra na lista: a conta fica no pé do menu.
   expect(await nomes('Configurações')).toEqual(['Equipe', 'Importação', 'Ajuda', 'Auditoria']);
   for (const titulo of ['Acompanhamento', 'Conteúdo', 'Negócio', 'Configurações']) await expect(menu(page).getByText(titulo, { exact: true })).toBeVisible();

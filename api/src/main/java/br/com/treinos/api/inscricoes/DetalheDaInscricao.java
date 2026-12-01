@@ -53,10 +53,13 @@ class DetalheDaInscricao {
     private final QuestionarioResolver questionarios;
     private final PlanosDaInscricao planosComerciais;
     private final JsonMapper json;
+    private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
 
     DetalheDaInscricao(InscricaoRepository inscricoes, InscricaoNotaRepository notas, InscricaoEventoRepository eventos,
                        InscricaoRetornoRepository retornos, ResponsaveisDaInscricao responsaveis,
-                       QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json) {
+                       QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json,
+                       br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
+        this.escopo = escopo;
         this.questionarios = questionarios;
         this.planosComerciais = planosComerciais;
         this.json = json;
@@ -182,6 +185,8 @@ class DetalheDaInscricao {
             inscricoes.alunosComEmail(emails).forEach(a -> alunoPorEmail.putIfAbsent(a.email(), a.id()));
         }
         boolean podeVerAlunos = AcessoAtual.pode("ALUNO_LER");
+        // Trava "só os próprios alunos": o id do aluno de outro responsável não sai (o aviso de que existe continua).
+        java.util.Set<UUID> alcancaveis = escopo.alcancaveis(alunoPorEmail.values());
         Map<UUID, Duplicidade> resultado = new HashMap<>();
         for (Inscricao i : conferir) {
             String email = i.getEmail() == null ? null : i.getEmail().toLowerCase(Locale.ROOT);
@@ -192,7 +197,7 @@ class DetalheDaInscricao {
             int anteriores = mesmas.size() - abertas;
             UUID aluno = email == null ? null : alunoPorEmail.get(email);
             if (aluno != null || !mesmas.isEmpty()) {
-                resultado.put(i.getId(), new Duplicidade(aluno != null, podeVerAlunos ? aluno : null, abertas, anteriores));
+                resultado.put(i.getId(), new Duplicidade(aluno != null, podeVerAlunos && alcancaveis.contains(aluno) ? aluno : null, abertas, anteriores));
             }
         }
         return resultado;

@@ -17,6 +17,8 @@ public class Perfil {
     @Column(name="acesso_total",nullable=false) private boolean acessoTotal;
     @Column(nullable=false) private boolean sistema;
     @Column(nullable=false) private boolean ativo=true;
+    /** Trava "vê e edita só os próprios alunos" (V126): lida do banco a cada requisição por {@link PermissoesDoUsuario}. */
+    @Column(name="so_proprios_alunos",nullable=false) private boolean soAlunosProprios;
     @Version private Long versao;
     @Column(name="criado_em",insertable=false,updatable=false) private Instant criadoEm;
     @ElementCollection
@@ -33,6 +35,9 @@ public class Perfil {
     public boolean isAcessoTotal() { return acessoTotal; }
     public boolean isSistema() { return sistema; }
     public boolean isAtivo() { return ativo; }
+    public boolean isSoAlunosProprios() { return soAlunosProprios; }
+    /** O banco recusa a trava no perfil de acesso total (CHECK da V126); aqui ela simplesmente não vale para ele. */
+    public void travarNosAlunosProprios(boolean trava) { soAlunosProprios=trava && !acessoTotal; }
     public Long getVersao() { return versao; }
     public Instant getCriadoEm() { return criadoEm; }
     public Set<String> getPermissoes() { return Set.copyOf(permissoes); }

@@ -145,6 +145,10 @@ describe('MENU_DO_TREINADOR', () => {
     expect(grupos.filter((g, i) => i === 0 || g !== grupos[i - 1])).toEqual([...GRUPOS_DO_MENU]);
   });
 
+  it('Financeiro é o primeiro do grupo Negócio (R1128-C43)', () => {
+    expect(MENU_DO_TREINADOR.filter((m) => m.grupo === 'Negócio').map((m) => m.caminho)[0]).toBe('/treinador/financeiro');
+  });
+
   it('a barra do celular (Início, Alunos, Biblioteca, Planejamento, Perfil) fica na mesma ordem', () => {
     const barra = ['/treinador', '/treinador/alunos', '/treinador/biblioteca', '/treinador/planejamento', '/treinador/perfil'];
     expect(MENU_DO_TREINADOR.map((m) => m.caminho).filter((c) => barra.includes(c))).toEqual(barra);

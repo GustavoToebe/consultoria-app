@@ -104,28 +104,38 @@ export function perfilAtualizado(atual: PerfilDaSessao, novo: PerfilDaSessao): P
 export const INTERVALO_RECARGA_DO_PERFIL_MS = 5 * 60_000;
 
 /**
- * Busca automática do perfil, no máximo uma por {@link INTERVALO_RECARGA_DO_PERFIL_MS} e uma por vez. O prazo conta da
- * última tentativa, com sucesso ou não: falha sem conexão não vira uma busca a cada volta do app. Erro é engolido (o
- * perfil que já estava fica).
+ * Piso entre duas releituras do `/eu` pela troca de tela (R1130-C27/C28): a permissão dada a um perfil vale na próxima
+ * tela, sem F5, e quem navega rápido não faz um `/eu` a cada toque.
  */
-export function criarRecargaDoPerfil(recarregar: () => Promise<void>, agora: () => number = Date.now, intervaloMs = INTERVALO_RECARGA_DO_PERFIL_MS) {
+export const PISO_RELEITURA_AO_TROCAR_DE_TELA_MS = 10_000;
+
+/**
+ * Busca automática do perfil, uma por vez. `talvez` (app de volta à tela, internet de volta) busca no máximo uma por
+ * {@link INTERVALO_RECARGA_DO_PERFIL_MS}; `aoTrocarDeTela` ignora esse intervalo e respeita só o piso de
+ * {@link PISO_RELEITURA_AO_TROCAR_DE_TELA_MS}. O prazo é um só e conta da última tentativa, com sucesso ou não: falha sem
+ * conexão não vira uma busca a cada volta do app. Erro é engolido (o perfil que já estava fica).
+ */
+export function criarRecargaDoPerfil(recarregar: () => Promise<void>, agora: () => number = Date.now, intervaloMs = INTERVALO_RECARGA_DO_PERFIL_MS, pisoMs = PISO_RELEITURA_AO_TROCAR_DE_TELA_MS) {
   let ultima: number | null = null;
   let emAndamento: Promise<void> | null = null;
+  const buscarSePassou = (prazo: number): Promise<boolean> => {
+    if (emAndamento) return emAndamento.then(() => false);
+    const t = agora();
+    if (ultima !== null && t - ultima < prazo) return Promise.resolve(false);
+    ultima = t;
+    emAndamento = recarregar().catch(() => undefined).finally(() => {
+      emAndamento = null;
+    });
+    return emAndamento.then(() => true);
+  };
   return {
     /** Começa a contar a partir de agora (o perfil acabou de vir do servidor, na abertura da sessão). */
     marcar(): void {
       ultima = agora();
     },
     /** Busca se já passou o intervalo; devolve se buscou. */
-    talvez(): Promise<boolean> {
-      if (emAndamento) return emAndamento.then(() => false);
-      const t = agora();
-      if (ultima !== null && t - ultima < intervaloMs) return Promise.resolve(false);
-      ultima = t;
-      emAndamento = recarregar().catch(() => undefined).finally(() => {
-        emAndamento = null;
-      });
-      return emAndamento.then(() => true);
-    },
+    talvez: (): Promise<boolean> => buscarSePassou(intervaloMs),
+    /** A pessoa abriu outra tela: busca se já passou o piso; devolve se buscou. */
+    aoTrocarDeTela: (): Promise<boolean> => buscarSePassou(pisoMs),
   };
 }

@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
@@ -40,6 +41,7 @@ class Travas {
     DaContratacao daContratacao(UUID contratacaoId) {
         UUID alunoId = contratacoes.donoDe(contratacaoId).orElseThrow(Travas::contratacaoNaoEncontrada).getAlunoId();
         Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(Travas::alunoNaoEncontrado);
+        if (!AlunosDoEscopo.alcanca(aluno)) throw contratacaoNaoEncontrada(); // trava "só os próprios alunos"
         exigirAlunoNaConsultoria(aluno);
         ContratacaoAluno contratacao = contratacoes.buscarParaAlterar(contratacaoId)
                 .orElseThrow(Travas::contratacaoNaoEncontrada);
@@ -77,6 +79,9 @@ class Travas {
     private DaCobranca travar(UUID cobrancaId, Exigencia exigencia) {
         var travas = cobrancas.referenciasDe(cobrancaId).orElseThrow(Travas::cobrancaNaoEncontrada);
         Aluno aluno = alunos.buscarParaAlterar(travas.getAlunoId()).orElseThrow(Travas::alunoNaoEncontrado);
+        // Trava "só os próprios alunos": a cobrança de outro responsável é "não encontrada" (no lote, o item cai em
+        // COBRANCA_NAO_ENCONTRADA como o id inexistente). O caminho do provedor roda sem sessão e não é afetado.
+        if (!AlunosDoEscopo.alcanca(aluno)) throw cobrancaNaoEncontrada();
         if (exigencia == Exigencia.ATIVO) {
             exigirAlunoNaConsultoria(aluno);
         } else if (exigencia == Exigencia.INATIVO_OK) {
@@ -101,9 +106,10 @@ class Travas {
         }
     }
 
-    /** 404 se o aluno não existe nesta consultoria (o filtro do tenant vale na leitura). */
+    /** 404 se o aluno não existe nesta consultoria (o filtro do tenant vale na leitura) ou, com a trava, não é de quem pede. */
     static void exigirAluno(AlunoRepository alunos, UUID alunoId) {
-        if (!alunos.existsById(alunoId)) {
+        UUID travado = AlunosDoEscopo.responsavelTravado();
+        if (!alunos.existsById(alunoId) || (travado != null && alunos.idsDoResponsavel(java.util.List.of(alunoId), travado).isEmpty())) {
             throw alunoNaoEncontrado();
         }
     }
