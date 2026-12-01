@@ -16,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,18 +26,23 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Chia e ovo com valor nos modelos prontos de dieta (decisão do Gustavo, 01/12; lista em
+ * Chia, ovo e pão de forma com valor nos modelos prontos de dieta (decisões do Gustavo, 01/12; lista em
  * {@code docs/planos/modelos-de-dieta-itens-sem-valor-01-12.md}). Número provisório: renumerar no merge.
  * <ul>
  * <li>Catálogo: entra "Chia, semente", por 100 g, com os valores da USDA FoodData Central informados pelo Gustavo
  * (486 kcal; proteína 16,5 g; carboidrato 42,1 g; gordura 30,7 g; fibra 34,4 g). Os micronutrientes da fonte não entram:
  * o catálogo não tem coluna para eles. Os fatores de correção e cocção são a estimativa nativa
  * ({@link FatoresDeRendimento}), como em todo o catálogo desde a V060.</li>
+ * <li>Catálogo: entra "Pão, trigo, forma, branco", por 100 g, com 25 g por unidade (1 fatia), da USDA FoodData
+ * Central, SR Legacy, "Bread, white, commercially prepared (includes soft bread crumbs)", FDC ID 174924, NDB 18069,
+ * registro de 04/2019 (informado pelo Gustavo): 266 kcal; proteína 8,85 g; carboidrato 49,42 g; gordura 3,33 g;
+ * fibra 2,70 g. O sódio (490 mg) não entra: o catálogo não tem a coluna. A TACO não tem pão de forma branco (só o
+ * integral, código 52); a troca pela USDA foi decisão do Gustavo. Fatores pela mesma estimativa nativa.</li>
  * <li>Catálogo: o "Ovo, de galinha, inteiro, cozido/10minutos" (TACO 488) ganha 50 g por unidade (decisão do
  * Gustavo: medida do ovo quando o modelo não diz outra). Só se ainda não tinha.</li>
  * <li>Biblioteca de cada consultoria: o ovo que veio do catálogo e está sem gramas por unidade ganha os 50 g; a chia
- * é copiada do catálogo se a consultoria não tem alimento com esse nome (mesmo inativo, como a V062).</li>
- * <li>Receitas {@code PADRAO} das dietas padrão: só o item de chia ou ovo do modelo (mesmo {@code uid}) que continua
+ * e o pão são copiados do catálogo se a consultoria não tem alimento com o nome (mesmo inativo, como a V062).</li>
+ * <li>Receitas {@code PADRAO} das dietas padrão: só o item de chia, ovo ou pão do modelo (mesmo {@code uid}) que continua
  * sem kcal recebe o alimento e os valores na quantidade que está gravada (a conta de {@code DietasPadrao}). Valor que
  * já existe não muda; receita da {@code CONSULTORIA} não é lida. A versão da receita sobe para um editor aberto não
  * gravar por cima.</li>
@@ -44,13 +50,20 @@ import java.util.UUID;
  * Idempotente: a segunda execução não acha nada para preencher. O {@code consultoria_id} vai explícito. Fica no pacote
  * {@code db.migration}, fora do {@code ArquiteturaTest}.
  */
-public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
+public class V130__chia_ovo_e_pao_nas_dietas_padrao extends BaseJavaMigration {
 
     public static final String CHIA = "Chia, semente";
     /** Nome do item manual antes desta migration (o JSON passou a usar {@link #CHIA}). */
     static final String CHIA_ANTES = "Semente de chia";
     public static final String OVO = "Ovo, de galinha, inteiro, cozido/10minutos";
     public static final BigDecimal GRAMAS_DO_OVO = new BigDecimal("50");
+    public static final String PAO = "Pão, trigo, forma, branco";
+    /** Nome do item manual antes desta migration (o JSON passou a usar {@link #PAO}). */
+    static final String PAO_ANTES = "Pão de forma branco";
+    private static final String FONTE_DO_PAO = "USDA FoodData Central, SR Legacy, FDC ID 174924 (NDB 18069, 04/2019), "
+            + "informado pelo Gustavo em 01/12/2026, por 100 g";
+    private static final String GRUPO_DA_CHIA = "Nozes e sementes";
+    private static final String GRUPO_DO_PAO = "Cereais e derivados";
     private static final String FONTE_DA_CHIA =
             "USDA FoodData Central (informado pelo Gustavo em 01/12/2026), por 100 g";
 
@@ -70,29 +83,44 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
             ps.setString(2, OVO);
             ps.executeUpdate();
         }
-        BigDecimal kcal = new BigDecimal("486");
-        var fatores = FatoresDeRendimento.estimar(CHIA, "Nozes e sementes", kcal, new BigDecimal("100"), "g");
+        inserirNoCatalogo(conexao, CHIA, GRUPO_DA_CHIA, FONTE_DA_CHIA, new BigDecimal("486"), new BigDecimal("16.5"),
+                new BigDecimal("42.1"), new BigDecimal("30.7"), new BigDecimal("34.4"), null);
+        inserirNoCatalogo(conexao, PAO, GRUPO_DO_PAO, FONTE_DO_PAO, new BigDecimal("266"), new BigDecimal("8.85"),
+                new BigDecimal("49.42"), new BigDecimal("3.33"), new BigDecimal("2.70"), new BigDecimal("25"));
+    }
+
+    /** Linha por 100 g com id fixo pelo nome; nome que já está no catálogo não muda. */
+    private static void inserirNoCatalogo(Connection conexao, String nome, String grupo, String fonte, BigDecimal kcal,
+                                          BigDecimal proteina, BigDecimal carboidrato, BigDecimal gordura,
+                                          BigDecimal fibra, BigDecimal gramasPorUnidade) throws SQLException {
+        var fatores = FatoresDeRendimento.estimar(nome, grupo, kcal, new BigDecimal("100"), "g");
         try (PreparedStatement ps = conexao.prepareStatement("""
                 insert into catalogo_alimento (id, nome, base_quantidade, base_unidade, kcal, proteina, carboidrato,
                     gordura, fibra, gramas_por_unidade, fonte, grupo, codigo_fonte, tracos, nome_busca, fator_correcao,
                     fator_coccao)
-                select md5('catalogo-alimento:usda:' || ?)::uuid, ?, 100, 'g', ?, 16.5, 42.1, 30.7, 34.4, null, ?,
-                    'Nozes e sementes', null, null, ?, ?, ?
+                select md5('catalogo-alimento:usda:' || ?)::uuid, ?, 100, 'g', ?, ?, ?, ?, ?, ?, ?, ?, null, null, ?, ?, ?
                 where not exists (select 1 from catalogo_alimento where nome_busca = ?)
                 """)) {
-            ps.setString(1, CHIA);
-            ps.setString(2, CHIA);
+            String busca = Buscas.semAcento(nome);
+            ps.setString(1, nome);
+            ps.setString(2, nome);
             ps.setBigDecimal(3, kcal);
-            ps.setString(4, FONTE_DA_CHIA);
-            ps.setString(5, Buscas.semAcento(CHIA));
-            ps.setBigDecimal(6, fatores.fatorCorrecao());
-            ps.setBigDecimal(7, fatores.fatorCoccao());
-            ps.setString(8, Buscas.semAcento(CHIA));
+            ps.setBigDecimal(4, proteina);
+            ps.setBigDecimal(5, carboidrato);
+            ps.setBigDecimal(6, gordura);
+            ps.setBigDecimal(7, fibra);
+            ps.setObject(8, gramasPorUnidade, Types.NUMERIC);
+            ps.setString(9, fonte);
+            ps.setString(10, grupo);
+            ps.setString(11, busca);
+            ps.setBigDecimal(12, fatores.fatorCorrecao());
+            ps.setBigDecimal(13, fatores.fatorCoccao());
+            ps.setString(14, busca);
             ps.executeUpdate();
         }
     }
 
-    /** Uma consultoria (o catálogo já tem a chia e o ovo com gramas por unidade). */
+    /** Uma consultoria (o catálogo já tem a chia, o pão e o ovo com gramas por unidade). */
     public static void aplicar(Connection conexao, UUID consultoria) throws SQLException {
         try (PreparedStatement ps = conexao.prepareStatement("update alimento set gramas_por_unidade = ? "
                 + "where consultoria_id = ? and origem = 'CATALOGO' and tipo = 'ALIMENTO' and gramas_por_unidade is null "
@@ -103,11 +131,13 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
             ps.executeUpdate();
         }
         Map<String, DietasPadrao.Nutrientes> nutrientes = alimentos(conexao, consultoria);
-        String buscaChia = Buscas.semAcento(CHIA);
-        if (!nutrientes.containsKey(buscaChia)) {
-            DietasPadrao.Nutrientes chia = copiarChia(conexao, consultoria);
-            if (chia != null) {
-                nutrientes.put(buscaChia, chia);
+        for (String[] alimento : new String[][] {{CHIA, GRUPO_DA_CHIA}, {PAO, GRUPO_DO_PAO}}) {
+            String busca = Buscas.semAcento(alimento[0]);
+            if (!nutrientes.containsKey(busca)) {
+                DietasPadrao.Nutrientes copiado = copiarDoCatalogo(conexao, consultoria, alimento[0], alimento[1]);
+                if (copiado != null) {
+                    nutrientes.put(busca, copiado);
+                }
             }
         }
         preencherReceitas(conexao, consultoria, nutrientes);
@@ -120,7 +150,7 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
         for (DietasPadrao.Modelo modelo : DietasPadrao.modelos()) {
             Set<UUID> alvos = new HashSet<>();
             DietasPadrao.cadaItem(modelo.conteudo(), item -> {
-                if (CHIA.equals(item.nome()) || OVO.equals(item.nome())) {
+                if (CHIA.equals(item.nome()) || OVO.equals(item.nome()) || PAO.equals(item.nome())) {
                     alvos.add(item.uid());
                 }
             });
@@ -173,6 +203,8 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
             nome = OVO;
         } else if (CHIA.equals(item.nome()) || CHIA_ANTES.equals(item.nome())) {
             nome = CHIA;
+        } else if (PAO.equals(item.nome()) || PAO_ANTES.equals(item.nome())) {
+            nome = PAO;
         } else {
             return item;
         }
@@ -202,10 +234,10 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
         return ids;
     }
 
-    /** Só o ovo e a chia, pelo nome sem acento; ativo ganha de inativo, como na V062. */
+    /** Só o ovo, a chia e o pão, pelo nome sem acento; ativo ganha de inativo, como na V062. */
     private static Map<String, DietasPadrao.Nutrientes> alimentos(Connection conexao, UUID consultoria)
             throws SQLException {
-        Set<String> buscas = Set.of(Buscas.semAcento(OVO), Buscas.semAcento(CHIA));
+        Set<String> buscas = Set.of(Buscas.semAcento(OVO), Buscas.semAcento(CHIA), Buscas.semAcento(PAO));
         Map<String, DietasPadrao.Nutrientes> nutrientes = new HashMap<>();
         Map<String, Boolean> ativo = new HashMap<>();
         try (PreparedStatement ps = conexao.prepareStatement(
@@ -234,8 +266,9 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
         return nutrientes;
     }
 
-    /** Copia a linha da chia do catálogo para a biblioteca, como a V062 copia (com a fibra, que já existe). */
-    private static DietasPadrao.Nutrientes copiarChia(Connection conexao, UUID consultoria) throws SQLException {
+    /** Copia a linha do catálogo para a biblioteca, como a V062 copia (com a fibra, que já existe). */
+    private static DietasPadrao.Nutrientes copiarDoCatalogo(Connection conexao, UUID consultoria, String nome,
+                                                           String grupo) throws SQLException {
         UUID id = UUID.randomUUID();
         try (PreparedStatement ps = conexao.prepareStatement("""
                 insert into alimento (id, consultoria_id, nome, base_quantidade, base_unidade, kcal, proteina,
@@ -247,8 +280,8 @@ public class V130__chia_e_ovo_nas_dietas_padrao extends BaseJavaMigration {
                 """)) {
             ps.setObject(1, id);
             ps.setObject(2, consultoria);
-            ps.setString(3, GrupoDoAlimento.doCatalogo("Nozes e sementes"));
-            ps.setString(4, Buscas.semAcento(CHIA));
+            ps.setString(3, GrupoDoAlimento.doCatalogo(grupo));
+            ps.setString(4, Buscas.semAcento(nome));
             if (ps.executeUpdate() != 1) {
                 return null;
             }

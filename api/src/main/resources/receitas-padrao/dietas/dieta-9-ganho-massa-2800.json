@@ -23,14 +23,14 @@
                   {
                     "uid": "9277357a-7838-4968-9ff6-15b10fd00420",
                     "alimentoId": null,
-                    "nome": "Pão de forma branco",
+                    "nome": "Pão, trigo, forma, branco",
                     "quantidade": 75,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   },
                   {
                     "uid": "26768d3e-8b26-4220-ba74-93939d522ea5",
@@ -260,14 +260,14 @@
                   {
                     "uid": "fbb1ba17-7671-441d-9de5-308efcb3e3b1",
                     "alimentoId": null,
-                    "nome": "Pão de forma branco",
+                    "nome": "Pão, trigo, forma, branco",
                     "quantidade": 60,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   },
                   {
                     "uid": "d543af1e-f914-4d7c-b866-77feed13bdb7",

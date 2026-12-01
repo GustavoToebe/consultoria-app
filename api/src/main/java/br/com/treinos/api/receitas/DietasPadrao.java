@@ -17,7 +17,7 @@ import java.util.UUID;
  * As 11 dietas padrão (M-T6). O JSON guarda quantidade e unidade, com kcal e macros nulos.
  * {@link #comAlimentoIds} preenche os quatro do item resolvido com a mesma conta de {@code recalcularItem}
  * no app: valor do alimento vezes a quantidade, convertendo g/un por {@code gramasPorUnidade}.
- * Sem peso por unidade ou item manual, o valor continua nulo. Nada é estimado. A chia e o peso do ovo vêm da V130.
+ * Sem peso por unidade ou item manual, o valor continua nulo. Nada é estimado. A chia, o pão e o peso do ovo vêm da V130.
  */
 public final class DietasPadrao {
 
@@ -51,7 +51,7 @@ public final class DietasPadrao {
         return ReceitasPadrao.todas().size() + MODELOS.size();
     }
 
-    /** Nomes sem acento dos itens que não são manuais. O Whey e a chia entram aqui; pão, frutas e legumes não. */
+    /** Nomes sem acento dos itens que não são manuais. O Whey, a chia e o pão entram aqui; frutas e legumes não. */
     public static Set<String> buscasParaResolver() {
         Set<String> buscas = new LinkedHashSet<>();
         for (Modelo modelo : MODELOS) {

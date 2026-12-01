@@ -23,14 +23,14 @@
                   {
                     "uid": "01ddfa49-c1ef-40cc-8871-9a71092a547a",
                     "alimentoId": null,
-                    "nome": "Pão de forma branco",
+                    "nome": "Pão, trigo, forma, branco",
                     "quantidade": 50,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   },
                   {
                     "uid": "5d4c9543-542b-4fb6-b09c-06e58aa41f84",
