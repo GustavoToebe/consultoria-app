@@ -10,25 +10,48 @@ import { diaDaSemanaIso, somarDias } from './formatos';
 import { textoDoIntervalo } from './horarioDaAgenda';
 
 /**
- * Cartão "Agenda" do Início do treinador, em lista no jeito do Google Agenda (plano
- * `docs/planos/agenda-lista-e-editor-unificado-30-11.md`, A1 e A6): junta compromissos, eventos pessoais e aniversariantes
- * dos próximos 14 dias (de hoje de Brasília, inclusive), tira as agendas escondidas, ordena, agrupa por mês e dia, marca
- * hoje, esconde o dia sem nada e corta em 8 itens, guardando o total. Regra pura: o "hoje" chega por parâmetro.
+ * Cartão "Agenda" do Início do treinador, no jeito do widget de agenda do celular (planos
+ * `docs/planos/agenda-lista-e-editor-unificado-30-11.md` e `docs/planos/agenda-mes-03-12.md`): junta compromissos, eventos
+ * pessoais e aniversariantes de hoje (Brasília) até o fim do mês (nos 7 últimos dias, até o fim do mês seguinte), tira as
+ * agendas escondidas, ordena e agrupa por mês e dia. Hoje sempre aparece (vazio = "Nada agendado"); os outros dias só com
+ * algo. Sem corte: o cartão rola. Regra pura: o "hoje" chega por parâmetro.
  */
 
-export const DIAS_DA_AGENDA_DO_INICIO = 14;
-export const LIMITE_DA_AGENDA_DO_INICIO = 8;
+/** Nos 7 últimos dias do mês (do último − 6 ao último, inclusive), a janela segue até o fim do mês seguinte (D3). */
+export const DIAS_DA_VIRADA_DO_MES = 7;
+/**
+ * shortcut: `GET /alunos/aniversariantes` só aceita até 15 dias (hoje + 14); depois disso o aniversário só entra quando
+ * chega nos 15 dias. Trocar quando a API aceitar o período da janela (decisão do Gustavo, muda o contrato).
+ */
+export const ALCANCE_DOS_ANIVERSARIOS = 14;
 /** Chave da agenda fixa dos aniversários em `agendasOcultas` (a mesma preferência da tela Agenda). */
 export const AGENDA_ANIVERSARIOS = 'aniversarios';
 /** A cor da agenda dos aniversários é a do bloco unificado (`dominio/agendaItem`). */
 export { COR_DOS_ANIVERSARIOS };
-export const FRASE_AGENDA_VAZIA = `Nada marcado nos próximos ${DIAS_DA_AGENDA_DO_INICIO} dias`;
-export const PERIODO_DA_AGENDA_DO_INICIO = `Próximos ${DIAS_DA_AGENDA_DO_INICIO} dias`;
+/** Hoje sem nada (D2). */
+export const FRASE_HOJE_VAZIO = 'Nada agendado';
+/** A faixa do bloco não tem mais frase de período: o mês é o cabeçalho da lista (D1). */
+export const PERIODO_DA_AGENDA_DO_INICIO: string | null = null;
 
-/** De hoje a hoje + 13: a janela das três fontes. */
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+const ultimoDiaDoMes = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+
+/** De hoje ao último dia do mês; nos {@link DIAS_DA_VIRADA_DO_MES} últimos dias, ao último dia do mês seguinte. */
 export function periodoDaAgendaDoInicio(hoje: string): { de: string; ate: string } {
-  return { de: hoje, ate: somarDias(hoje, DIAS_DA_AGENDA_DO_INICIO - 1) };
+  const [a, m, d] = partes(hoje);
+  const vira = d > ultimoDiaDoMes(a, m) - DIAS_DA_VIRADA_DO_MES;
+  const [ano, mes] = !vira ? [a, m] : m === 12 ? [a + 1, 1] : [a, m + 1];
+  return { de: hoje, ate: `${ano}-${doisDigitos(mes)}-${doisDigitos(ultimoDiaDoMes(ano, mes))}` };
 }
+
+/** "31 de dezembro": o fim da janela, no vazio e no nome acessível do "Ver agenda completa". */
+export function textoDoFimDaAgenda(ate: string): string {
+  const [, m, d] = partes(ate);
+  return `${d} de ${nomeDoMes(m)}`;
+}
+
+/** Nada na janela inteira, abaixo do "Nada agendado" de hoje: "Nada mais até 31 de dezembro". */
+export const fraseDaAgendaVazia = (ate: string) => `Nada mais até ${textoDoFimDaAgenda(ate)}`;
 
 export interface AniversarianteDaAgenda extends NascimentoSemAno {
   alunoId: string;
@@ -58,6 +81,7 @@ export interface DiaDaAgendaDoInicio {
   hoje: boolean;
   /** "domingo, 6 de dezembro" (", hoje" no fim quando é hoje). */
   rotulo: string;
+  /** Vazio só em hoje ({@link FRASE_HOJE_VAZIO}). */
   itens: ItemDaAgendaDoInicio[];
 }
 
@@ -70,8 +94,11 @@ export interface MesDaAgendaDoInicio {
 }
 
 export interface AgendaDoInicio {
+  /** O mês de hoje sempre (com hoje, mesmo vazio); o seguinte, na virada, só com algo. */
   meses: MesDaAgendaDoInicio[];
-  /** Quantos itens há na janela (antes do corte); o "Ver agenda completa" diz o número. */
+  /** Último dia da janela (AAAA-MM-DD). */
+  ate: string;
+  /** Quantos itens há na janela; o "Ver agenda completa" diz o número. */
   total: number;
   vazia: boolean;
 }
@@ -131,13 +158,20 @@ export interface FontesDaAgendaDoInicio {
   hoje: string;
   compromissos?: readonly Compromisso[] | null;
   eventos?: readonly OcorrenciaDeEvento[] | null;
-  /** A lista de `GET /alunos/aniversariantes?dias=15`: a janela de 14 dias é refeita aqui. */
+  /** A lista de `GET /alunos/aniversariantes?dias=15`: a janela é refeita aqui ({@link ALCANCE_DOS_ANIVERSARIOS}). */
   aniversariantes?: readonly AniversarianteDaAgenda[] | null;
   /** As pessoais (dão a cor do evento). */
   agendas?: readonly Pick<AgendaPessoal, 'id' | 'cor'>[] | null;
   /** `agendasOcultas` já validada ({@link ocultasDoInicio}). */
   ocultas?: readonly string[];
-  limite?: number;
+}
+
+function novoDia(data: string, hoje: string): DiaDaAgendaDoInicio {
+  const ehHoje = data === hoje;
+  return {
+    data, curto: DIAS_DA_SEMANA_CURTOS[diaDaSemanaIso(data) - 1], numero: partes(data)[2], hoje: ehHoje,
+    rotulo: `${rotuloDoDiaDaAgenda(data)}${ehHoje ? ', hoje' : ''}`, itens: [],
+  };
 }
 
 export function montarAgendaDoInicio(f: FontesDaAgendaDoInicio): AgendaDoInicio {
@@ -148,34 +182,32 @@ export function montarAgendaDoInicio(f: FontesDaAgendaDoInicio): AgendaDoInicio 
     ...(f.compromissos ?? []).map(itemDeCompromisso),
     ...(f.eventos ?? []).map((o) => itemDeEvento(o, f.agendas ?? [])),
   ].filter((i) => !i.cancelado && !ocultas.has(i.agendaId) && i.dataFim >= hoje && i.data <= ate);
-  const aniversarios: ItemDaAgendaDoInicio[] = ocultas.has(AGENDA_ANIVERSARIOS) ? [] : aniversariantesDosProximosDias(f.aniversariantes ?? [], hoje, DIAS_DA_AGENDA_DO_INICIO - 1)
-    .map((a) => ({
+  const aniversarios: ItemDaAgendaDoInicio[] = ocultas.has(AGENDA_ANIVERSARIOS) ? [] : aniversariantesDosProximosDias(f.aniversariantes ?? [], hoje, ALCANCE_DOS_ANIVERSARIOS)
+    .map((a): ItemDaAgendaDoInicio => ({
       tipo: 'aniversario', aluno: a, chave: `aniversario:${a.alunoId}`, data: somarDias(hoje, a.diasAte), titulo: a.nome, horario: null,
       cor: COR_DOS_ANIVERSARIOS,
-    }));
+    }))
+    .filter((a) => a.data <= ate);
   const todos = [...calendario.map((i) => doCalendario(i, hoje)), ...aniversarios].sort(comparar);
-  const limite = f.limite ?? LIMITE_DA_AGENDA_DO_INICIO;
 
-  const meses: MesDaAgendaDoInicio[] = [];
-  for (const item of todos.slice(0, limite)) {
+  // Hoje abre a lista mesmo sem nada (D2); o resto entra pelos itens, já em ordem.
+  const chaveDeHoje = hoje.slice(0, 7);
+  const meses: MesDaAgendaDoInicio[] = [{ chave: chaveDeHoje, titulo: tituloDoMesDaAgenda(chaveDeHoje, hoje), dias: [novoDia(hoje, hoje)] }];
+  for (const item of todos) {
     const chaveDoMes = item.data.slice(0, 7);
     let mes = meses[meses.length - 1];
-    if (mes?.chave !== chaveDoMes) {
+    if (mes.chave !== chaveDoMes) {
       mes = { chave: chaveDoMes, titulo: tituloDoMesDaAgenda(chaveDoMes, hoje), dias: [] };
       meses.push(mes);
     }
     let dia = mes.dias[mes.dias.length - 1];
     if (dia?.data !== item.data) {
-      const ehHoje = item.data === hoje;
-      dia = {
-        data: item.data, curto: DIAS_DA_SEMANA_CURTOS[diaDaSemanaIso(item.data) - 1], numero: partes(item.data)[2], hoje: ehHoje,
-        rotulo: `${rotuloDoDiaDaAgenda(item.data)}${ehHoje ? ', hoje' : ''}`, itens: [],
-      };
+      dia = novoDia(item.data, hoje);
       mes.dias.push(dia);
     }
     dia.itens.push(item);
   }
-  return { meses, total: todos.length, vazia: todos.length === 0 };
+  return { meses, ate, total: todos.length, vazia: todos.length === 0 };
 }
 
 // ---- Filtro: quais agendas aparecem (a preferência `agendasOcultas`, a mesma da tela Agenda) ----

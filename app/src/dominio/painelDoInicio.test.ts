@@ -561,7 +561,7 @@ describe('Agenda', () => {
   it('sem cartões nem consulta nas vagas: a lista é o corpo próprio do bloco (consultas da tela)', () => {
     expect(consultasDoBloco('agenda', ctxCom(), opcoes())).toEqual([]);
     const b = bloco('agenda');
-    expect(b).toMatchObject({ cartoes: [], linha: null, periodo: 'Próximos 14 dias', carregando: false, falhou: false, abrir: '/treinador/agenda?visao=semana' });
+    expect(b).toMatchObject({ cartoes: [], linha: null, periodo: null, carregando: false, falhou: false, abrir: '/treinador/agenda?visao=semana' });
     expect(bloco('agenda', fontes({ agenda: FONTE_CARREGANDO })).carregando).toBe(true);
   });
 

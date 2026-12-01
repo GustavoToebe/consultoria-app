@@ -191,7 +191,7 @@ export default function InicioTreinador() {
     [carregarAniversarios.dados, hoje, diasDoAniversario],
   );
 
-  // ---- Agenda em lista: consulta própria (compromissos, eventos e aniversariantes dos próximos 14 dias), só com o bloco na
+  // ---- Agenda em lista: consulta própria (compromissos, eventos e aniversariantes de hoje ao fim do mês), só com o bloco na
   // grade e depois de ler o aparelho (o Todos/Meus e as agendas escondidas moram lá).
   const meusDaAgenda = meusDe('agenda');
   const agendaDoInicio = useAgendaDoInicio({

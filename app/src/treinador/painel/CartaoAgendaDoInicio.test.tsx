@@ -80,7 +80,7 @@ describe('CartaoAgendaDoInicio', () => {
   it('vazio: a frase e o "+" (só com permissão de criar); diz quando o filtro esconde agendas', () => {
     const criar = jest.fn();
     const r = montar(VAZIA, { aoCriar: criar, escondidas: 2 });
-    expect(textos(r)).toEqual(expect.arrayContaining(['Nada marcado nos próximos 14 dias', '2 agendas estão escondidas pelo filtro.']));
+    expect(textos(r)).toEqual(expect.arrayContaining(['Novembro', 'Nada agendado', 'Nada mais até 31 de dezembro', '2 agendas estão escondidas pelo filtro.']));
     Renderer.act(() => botao(r, 'Marcar na agenda').props.onPress());
     expect(criar).toHaveBeenCalled();
     // No vazio com o "Marcar na agenda", uma ação só; sem permissão de criar, o "Ver agenda completa" no lugar.
@@ -88,6 +88,15 @@ describe('CartaoAgendaDoInicio', () => {
     const semCriar = montar(VAZIA, { podeCriar: false });
     expect(semCriar.root.findAll((n) => n.props.accessibilityLabel === 'Marcar na agenda')).toHaveLength(0);
     expect(botao(semCriar, 'Ver agenda completa')).toBeTruthy();
+  });
+
+  it('hoje sem nada e itens depois: "Nada agendado" em hoje, com o dia por extenso', () => {
+    const r = montar(montarAgendaDoInicio({ hoje: HOJE, compromissos: [compromisso('c1', '2026-12-03', '10:00', ['Maria'])] }));
+    expect(textos(r)).toEqual(expect.arrayContaining(['Novembro', 'Dezembro', 'Nada agendado']));
+    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'segunda-feira, 30 de novembro, hoje: Nada agendado').length).toBeGreaterThan(0);
+    // Com itens na janela, sem a frase do vazio nem o "Marcar na agenda" do vazio.
+    expect(textos(r)).not.toContain('Nada mais até 31 de dezembro');
+    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Marcar na agenda')).toHaveLength(0);
   });
 
   it('lista por mês e dia, hoje marcado no rótulo, "3 alunos" e o aniversário no bloco unificado; tocar abre o item', () => {
@@ -109,16 +118,21 @@ describe('CartaoAgendaDoInicio', () => {
     Renderer.act(() => blocos[2].props.onPress());
     expect(abrir).toHaveBeenLastCalledWith(expect.objectContaining({ chave: 'compromisso:c2', titulo: 'Ana, Bia +1' }), null);
     // Com itens, o "Ver agenda completa" está sempre lá (não só acima de 8) e leva à agenda.
-    Renderer.act(() => botao(r, 'Ver agenda completa: 3 itens nos próximos 14 dias').props.onPress());
+    Renderer.act(() => botao(r, 'Ver agenda completa: 3 itens até 31 de dezembro').props.onPress());
     expect(require('expo-router').router.push).toHaveBeenCalledWith('/treinador/agenda?visao=semana');
     expect(botao(montar(montarAgendaDoInicio({ hoje: HOJE, compromissos: [compromisso('c1', HOJE, '17:00', ['Maria'])] })),
-      'Ver agenda completa: 1 item nos próximos 14 dias')).toBeTruthy();
+      'Ver agenda completa: 1 item até 31 de dezembro')).toBeTruthy();
   });
 
-  it('mais de 8: o total no "Ver agenda completa"; falha parcial: o aviso com "Tentar de novo"', () => {
-    const compromissos = Array.from({ length: 9 }, (_, i) => compromisso(`c${i}`, '2026-12-01', `${String(8 + i).padStart(2, '0')}:00`, ['Maria']));
+  it('sem corte: todos os itens na região que rola; falha parcial: o aviso com "Tentar de novo"', () => {
+    const compromissos = Array.from({ length: 150 }, (_, i) => compromisso(`c${i}`, `2026-12-${String(1 + (i % 31)).padStart(2, '0')}`, `${String(6 + (i % 12)).padStart(2, '0')}:00`, ['Maria']));
     const r = montar(montarAgendaDoInicio({ hoje: HOJE, compromissos }), { aviso: 'Não carregaram os eventos pessoais.' });
-    expect(botao(r, 'Ver agenda completa: 9 itens nos próximos 14 dias')).toBeTruthy();
+    const regiao = r.root.find((n) => typeof n.type !== 'string' && n.props.role === 'region');
+    expect(regiao.props['aria-label']).toBe('Agenda de hoje a 31 de dezembro');
+    expect(regiao.findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('bloco-') && n.props.onPress)).toHaveLength(150);
+    // O aviso e o "Ver agenda completa" ficam fora da rolagem, sempre à vista.
+    expect(regiao.findAll((n) => n.props.accessibilityLabel?.startsWith?.('Ver agenda completa'))).toHaveLength(0);
+    expect(botao(r, 'Ver agenda completa: 150 itens até 31 de dezembro')).toBeTruthy();
     expect(textos(r)).toContain('Não carregaram os eventos pessoais.');
     expect(botao(r, 'Tentar de novo')).toBeTruthy();
   });

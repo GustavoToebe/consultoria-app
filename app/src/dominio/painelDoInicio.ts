@@ -59,7 +59,7 @@ export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   interessados: 'Novos, retornos e em contato ou negociação',
   treinos: 'Concluídos, recordes e trocas para ver dos últimos 7 dias, sem registro',
   pastas: 'A renovar em 7 dias e sem pasta com período',
-  agenda: 'Compromissos, eventos e aniversários dos próximos 14 dias',
+  agenda: 'Compromissos, eventos e aniversários de hoje ao fim do mês',
   financeiro: 'Vencidas, vencendo e recebido no mês',
   recebido: 'Gráfico de barras dos últimos 6 meses',
   alunos: 'Rosca: ativos com e sem acesso, inativos',
@@ -808,7 +808,7 @@ function blocoPastas(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
 }
 
 /**
- * Agenda: a lista dos próximos 14 dias (`dominio/agendaDoInicio`) é o corpo próprio do bloco
+ * Agenda: a lista de hoje ao fim do mês (`dominio/agendaDoInicio`) é o corpo próprio do bloco
  * (`treinador/painel/CartaoAgendaDoInicio`), como nos Aniversários. Aqui só a faixa e o carregando: a falha (total ou de
  * uma das três fontes) o corpo mostra com "Tentar de novo". O funil abre o filtro (Todos/Só os meus e quais agendas).
  */
