@@ -178,6 +178,13 @@ export default function ComunidadeTreinador() {
     }
   };
 
+  // Grupo excluído (a folha já recarregou a lista de grupos): as publicações dele saíram, então o mural e os destaques vêm
+  // de novo (inclusive a fila "Só denunciadas", que olha todos os grupos), e o mural escolhido volta ao Geral se era ele.
+  const aoExcluirGrupo = (id: string) => {
+    if (grupoDoMural === id) setGrupoDoMural(null);
+    recarregarMural();
+  };
+
   // A folha abre com o tipo da aba (Aviso em Avisos, Conversa em Alunos) enquanto nada foi digitado.
   const comporNovaPublicacao = () => { setRascunho((r) => rascunhoAoAbrir(r, abaDoMural, 'equipe')); setCompondo(true); };
 
@@ -343,7 +350,9 @@ export default function ComunidadeTreinador() {
 
       {/* Configurações e "Nova publicação" só existem abertas: cada abertura nasce do zero. Fechar com alteração pergunta
           "Sair sem salvar?" na própria folha; fechar (sem alteração ou depois de sair) apaga o rascunho. */}
-      {configurando && podePublicar ? <FolhaConfiguracoesDoMural grupos={pods} secao={configurando} aoFechar={() => setConfigurando(null)} /> : null}
+      {configurando && podePublicar ? (
+        <FolhaConfiguracoesDoMural grupos={pods} secao={configurando} aoFechar={() => setConfigurando(null)} aoExcluirGrupo={aoExcluirGrupo} />
+      ) : null}
 
       {compondo && podePublicar ? (
         <FolhaNovaPublicacao visivel papel="equipe" rascunho={rascunho} aoMudar={setRascunho} inicial={rascunhoAoAbrir(RASCUNHO_VAZIO, abaDoMural, 'equipe')}

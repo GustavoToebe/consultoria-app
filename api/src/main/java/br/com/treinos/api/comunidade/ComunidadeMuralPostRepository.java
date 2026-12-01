@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +27,23 @@ public interface ComunidadeMuralPostRepository extends JpaRepository<ComunidadeM
             + "order by p.fixado desc, p.criadoEm desc, p.id desc")
     Page<ComunidadeMuralPost> mural(String tipo, String busca, boolean soDenunciados, boolean todosOsPods, boolean soGeral,
                                     UUID podId, Pageable pageable);
+
+    /** Publicações por pod (qualquer uma, inclusive oculta, pois todas somem com o grupo); só as contagens saem daqui. */
+    interface ContagemDoPod {
+        UUID getPodId();
+        long getTotal();
+    }
+
+    @Query("select p.podId as podId, count(p) as total from ComunidadeMuralPost p where p.podId is not null group by p.podId")
+    List<ContagemDoPod> contagensDosPods();
+
+    /**
+     * Apaga em definitivo os posts do pod (excluir o grupo). Comentário, reação, foto, denúncia, enquete e capa saem em cascata
+     * (V065, V068, V071, V072) e foto e capa do mural são bytea no banco, então não há objeto no R2 nem fila {@code foto_remocao}.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ComunidadeMuralPost p where p.consultoriaId = :consultoriaId and p.podId = :podId")
+    int apagarDoPod(UUID consultoriaId, UUID podId);
 
     /** Exportação LGPD: o que o usuário publicou, inclusive o que a moderação ocultou. */
     List<ComunidadeMuralPost> findTop5000ByAutorIdOrderByCriadoEmDesc(UUID autorId);

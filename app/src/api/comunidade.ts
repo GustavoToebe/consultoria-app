@@ -231,6 +231,10 @@ export const criarPod = (nome: string) => requisicao<PodResumo>('/comunidade/pod
 export const renomearPod = (id: string, nome: string) =>
   requisicao<PodResumo>(`/comunidade/pods/${encodeURIComponent(id)}`, { metodo: 'PUT', corpo: { nome } });
 
+/** 204; os alunos voltam a ficar sem grupo e as publicações do grupo (com as fotos) são apagadas. 404 = já não existe. */
+export const excluirPod = (id: string) =>
+  requisicao<void>(`/comunidade/pods/${encodeURIComponent(id)}`, { metodo: 'DELETE' });
+
 /** 204; `podId` nulo tira o aluno do pod. 409 `POD_CHEIO`, `ALUNO_INATIVO`, `ALUNO_ANONIMIZADO` ou `ALUNO_SEM_ACESSO`. */
 export const atribuirPod = (alunoId: string, podId: string | null) =>
   requisicao<void>(`/alunos/${encodeURIComponent(alunoId)}/pod`, { metodo: 'PUT', corpo: { podId } });

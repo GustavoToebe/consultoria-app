@@ -1,14 +1,18 @@
-import { Pencil, Plus, TriangleAlert } from 'lucide-react-native';
+import { Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react-native';
 import { codigoApi } from '@plataforma/web';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { criarPod, obterConfiguracaoDaComunidade, renomearPod, salvarConfiguracaoDaComunidade } from '../../api/comunidade';
+import { criarPod, excluirPod, obterConfiguracaoDaComunidade, renomearPod, salvarConfiguracaoDaComunidade } from '../../api/comunidade';
+import { ErroApi } from '../../api/cliente';
 import type { ConfiguracaoDaComunidade, PodResumo } from '../../api/comunidadeTipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import {
   avisoDoPod, erroDoNomeDoPod, nomeDoPodParaEnviar, POD_NOME_MAXIMO, POD_NOME_MINIMO, POD_TETO, traduzirErroDoPod,
 } from '../../dominio/comunidade';
+import {
+  mensagemDaExclusaoDoGrupo, motivoParaNaoExcluirGrupo, pedeONomeParaExcluir, ROTULO_DE_EXCLUIR_GRUPO, TITULO_DA_EXCLUSAO_DO_GRUPO,
+} from '../../dominio/excluirGrupo';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -22,6 +26,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
@@ -29,7 +34,7 @@ import { useCarregar } from '../../ui/useCarregar';
 /** Por onde a folha abre: "Configurações do mural" (topo) ou "Gerenciar grupos" do seletor (já na seção Grupos). */
 export type SecaoDasConfiguracoes = 'quemPublica' | 'grupos';
 
-/** A lista que a tela carregou (`listarPods`): a folha só mostra e, depois de criar ou renomear, pede para recarregar. */
+/** A lista que a tela carregou (`listarPods`): a folha só mostra e, depois de criar, renomear ou excluir, pede para recarregar. */
 export interface GruposCarregados {
   dados: PodResumo[] | undefined;
   erro: unknown;
@@ -47,16 +52,18 @@ function erroNoCampo(e: unknown): { mensagem: string; noCampo: boolean } {
 
 /**
  * "Configurações do mural" (D5 de 19/11, `COMUNIDADE_MODERAR`): uma folha só, com "Quem publica" (as duas chaves) e
- * "Grupos" (criar e renomear). Não há excluir grupo: a API não tem a rota (o post do grupo é `ON DELETE NO ACTION`).
+ * "Grupos" (criar, renomear e excluir; excluir apaga as publicações do grupo e solta os alunos, com confirmação).
  * A tela só monta a folha aberta, então cada abertura nasce do zero; com `secao="grupos"` ela rola até a seção e põe o
  * foco no título dela. Sem rodapé: as chaves salvam na hora e os grupos têm os próprios botões. Fechar com um nome de
  * grupo digitado (novo ou renomeação aberta) pergunta "Sair sem salvar?". As recusas ficam dentro da folha, porque o
  * aviso de rodapé (`useAviso`) fica atrás do véu do Modal.
  */
-export function FolhaConfiguracoesDoMural({ grupos, secao = 'quemPublica', aoFechar }: {
+export function FolhaConfiguracoesDoMural({ grupos, secao = 'quemPublica', aoFechar, aoExcluirGrupo }: {
   grupos: GruposCarregados;
   secao?: SecaoDasConfiguracoes;
   aoFechar: () => void;
+  /** Depois de o grupo sair (ou já ter saído): a tela recarrega o mural e volta ao Geral se era o escolhido. */
+  aoExcluirGrupo: (id: string) => void;
 }) {
   const [novo, setNovo] = useState('');
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
@@ -71,7 +78,8 @@ export function FolhaConfiguracoesDoMural({ grupos, secao = 'quemPublica', aoFec
         <ChavesDoMural />
       </View>
       <AlvoDeRolagem chave={ALVO_DOS_GRUPOS}>
-        <SecaoDosGrupos grupos={grupos} novo={novo} setNovo={setNovo} editando={editando} setEditando={setEditando} focar={secao === 'grupos'} />
+        <SecaoDosGrupos grupos={grupos} novo={novo} setNovo={setNovo} editando={editando} setEditando={setEditando} focar={secao === 'grupos'}
+          aoExcluirGrupo={aoExcluirGrupo} />
       </AlvoDeRolagem>
       {aviso}
     </Folha>
@@ -127,17 +135,18 @@ function AvisoDeMenor({ texto }: { texto: string }) {
 }
 
 /**
- * Grupos (pods): criar e renomear, com "N de 12" e o aviso de menor de cada um. Sem lista de membros (decisão 8 do plano
+ * Grupos (pods): criar, renomear e excluir (painel de perigo; com publicações, só depois de digitar o nome), com "N de 12" e o aviso de menor de cada um. Sem lista de membros (decisão 8 do plano
  * dos pods). O erro do nome vai para o campo (`traduzirErroDoPod`, `noCampoNome`); os outros num `Alerta` no topo da seção.
  * O rascunho (`novo`, `editando`) mora na folha, que decide o "Sair sem salvar?".
  */
-function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar }: {
+function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar, aoExcluirGrupo }: {
   grupos: GruposCarregados;
   novo: string;
   setNovo: (t: string) => void;
   editando: { id: string; nome: string } | null;
   setEditando: (e: { id: string; nome: string } | null) => void;
   focar: boolean;
+  aoExcluirGrupo: (id: string) => void;
 }) {
   const { cores } = useTema();
   const { rolarAte } = useRolagem();
@@ -147,6 +156,11 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar }:
   const [erroDoNome, setErroDoNome] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
+  // O grupo da confirmação (cópia de quando tocou: a lista pode recarregar por baixo), o nome digitado e o erro da API.
+  const [excluir, setExcluir] = useState<PodResumo | null>(null);
+  const [nomeDigitado, setNomeDigitado] = useState('');
+  const [erroDaExclusao, setErroDaExclusao] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   // "Gerenciar grupos": a folha abre já aqui. Rola (a rolagem da folha) e, na web, o foco vai ao título da seção.
   useEffect(() => {
@@ -196,6 +210,30 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar }:
     }
   };
 
+  const fecharExclusao = () => { setExcluir(null); setNomeDigitado(''); setErroDaExclusao(null); };
+
+  // 404 = já saiu (outra aba ou outra pessoa): vale como sucesso. Outro erro fica dentro do painel, com o texto da API.
+  const confirmarExclusao = async () => {
+    if (!excluir || excluindo || motivoParaNaoExcluirGrupo(excluir, nomeDigitado)) return;
+    setExcluindo(true);
+    setErroDaExclusao(null);
+    try {
+      await excluirPod(excluir.id);
+    } catch (e) {
+      if (!(e instanceof ErroApi && e.status === 404)) {
+        setErroDaExclusao(textoDoErro(e));
+        setExcluindo(false);
+        return;
+      }
+    }
+    const { id } = excluir;
+    if (editando?.id === id) { setEditando(null); setErroDoNome(null); }
+    setExcluindo(false);
+    fecharExclusao();
+    grupos.recarregar();
+    aoExcluirGrupo(id);
+  };
+
   const lista = grupos.dados;
   return (
     <View style={[estilos.secao, estilos.secaoSeguinte, { borderTopColor: cores.divisor }]}>
@@ -232,8 +270,12 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar }:
               <LinhaDaLista key={p.id} titulo={p.nome} acoesAoLado
                 valores={<Texto variante="pequeno">{`${p.membros} de ${POD_TETO} alunos${p.membros >= POD_TETO ? ' (cheio)' : ''}`}</Texto>}
                 acoes={aberto ? undefined : (
-                  <IconeBotao Icone={Pencil} rotulo={`Renomear o grupo ${p.nome}`} moldura
-                    aoTocar={() => { setRecusa(null); setErroDoNome(null); setEditando({ id: p.id, nome: p.nome }); }} />
+                  <>
+                    <IconeBotao Icone={Pencil} rotulo={`Renomear o grupo ${p.nome}`} moldura
+                      aoTocar={() => { setRecusa(null); setErroDoNome(null); setEditando({ id: p.id, nome: p.nome }); }} />
+                    <IconeBotao Icone={Trash2} rotulo={`Excluir o grupo ${p.nome}`} moldura
+                      aoTocar={() => { setRecusa(null); setNomeDigitado(''); setErroDaExclusao(null); setExcluir(p); }} />
+                  </>
                 )}>
                 {avisoDoGrupo ? <AvisoDeMenor texto={avisoDoGrupo} /> : null}
                 {aberto ? (
@@ -252,6 +294,25 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar }:
           })}
         </ListaDeLinhas>
       )}
+
+      {/* Dentro da `Folha`, para o painel ir ao portal dela (no da raiz ficaria atrás do Modal). */}
+      <PainelConfirmacao
+        visivel={!!excluir}
+        titulo={TITULO_DA_EXCLUSAO_DO_GRUPO}
+        mensagem={excluir ? mensagemDaExclusaoDoGrupo(excluir) : undefined}
+        rotuloConfirmar={ROTULO_DE_EXCLUIR_GRUPO}
+        perigo
+        carregando={excluindo}
+        desabilitado={!!excluir && !!motivoParaNaoExcluirGrupo(excluir, nomeDigitado)}
+        motivo={excluir ? motivoParaNaoExcluirGrupo(excluir, nomeDigitado) ?? undefined : undefined}
+        aoConfirmar={() => void confirmarExclusao()}
+        aoCancelar={fecharExclusao}>
+        {excluir && pedeONomeParaExcluir(excluir) ? (
+          <Campo rotulo={`Digite «${excluir.nome}» para confirmar`} valor={nomeDigitado} aoMudar={setNomeDigitado}
+            maxLength={POD_NOME_MAXIMO} autoCorrect={false} autoComplete="off" onSubmitEditing={() => void confirmarExclusao()} />
+        ) : null}
+        {erroDaExclusao ? <MensagemErro texto={erroDaExclusao} /> : null}
+      </PainelConfirmacao>
     </View>
   );
 }

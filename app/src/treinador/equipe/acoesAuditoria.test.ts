@@ -49,7 +49,7 @@ test('o apelido da Comunidade (do aluno e da moderação) tem rótulo no filtro 
 });
 
 test('ações dos pods da Comunidade têm rótulo no filtro da auditoria', () => {
-  for (const acao of ['POD_CRIADO', 'POD_ALTERADO', 'ALUNO_POD_ALTERADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+  for (const acao of ['POD_CRIADO', 'POD_ALTERADO', 'POD_EXCLUIDO', 'ALUNO_POD_ALTERADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
 test('ações da vitrine têm rótulo no filtro da auditoria', () => {

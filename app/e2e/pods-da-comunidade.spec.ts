@@ -11,8 +11,8 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
  * 409 `POD_CHEIO`. A API simulada segue os formatos reais (`/comunidade/pods`, `/alunos/{id}/pod`, `?podId=`). Só dados
  * fictícios; o grupo do aluno vem do servidor (`pod` da configuração), nunca de uma escolha do app.
  */
-const POD_A: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: true, criadoEm: '2026-11-10T12:00:00-03:00' };
-const POD_B: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000b2', nome: 'Turma da noite', membros: 11, temMenor: false, criadoEm: '2026-11-11T12:00:00-03:00' };
+const POD_A: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: true, publicacoes: 3, criadoEm: '2026-11-10T12:00:00-03:00' };
+const POD_B: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000b2', nome: 'Turma da noite', membros: 11, temMenor: false, publicacoes: 0, criadoEm: '2026-11-11T12:00:00-03:00' };
 const AVISO_DE_MENOR = 'Este grupo tem pelo menos um aluno menor de idade. Confira o que será publicado nele.';
 
 const POST_GERAL: PostDoMural = {
@@ -52,9 +52,12 @@ const ALUNO_COMUM: RespostasApi = {
 const configuracaoDoAluno = (pod: { id: string; nome: string } | null) =>
   ({ 'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false, pod } } });
 
-/** Grupos com estado, como a API: criar e renomear mudam a lista; nome repetido (sem caixa) = 409 `POD_NOME_EM_USO`. */
+/**
+ * Grupos com estado, como a API: criar, renomear e excluir mudam a lista; nome repetido (sem caixa) = 409 `POD_NOME_EM_USO`;
+ * excluir quem já saiu = 404; `falharAoExcluir` faz o DELETE responder 500.
+ */
 function comPods(inicial: PodResumo[]) {
-  const estado = { pods: [...inicial] };
+  const estado = { pods: [...inicial], falharAoExcluir: false };
   const repetido = (nome: string, id?: string) => estado.pods.some((p) => p.id !== id && p.nome.toLowerCase() === nome.toLowerCase());
   const emUso = erroApi(409, 'Nome em uso.', 'POD_NOME_EM_USO');
   const rotas: RespostasApi = {
@@ -62,7 +65,7 @@ function comPods(inicial: PodResumo[]) {
     'POST /comunidade/pods': (p, route) => {
       const { nome } = p.corpo as { nome: string };
       if (repetido(nome)) return json(route, emUso.corpo, 409);
-      const novo: PodResumo = { id: `d0000000-0000-4000-8000-00000000000${estado.pods.length + 1}`, nome, membros: 0, temMenor: false, criadoEm: '2026-11-17T12:00:00-03:00' };
+      const novo: PodResumo = { id: `d0000000-0000-4000-8000-00000000000${estado.pods.length + 1}`, nome, membros: 0, temMenor: false, publicacoes: 0, criadoEm: '2026-11-17T12:00:00-03:00' };
       estado.pods.push(novo);
       return json(route, novo, 201);
     },
@@ -72,6 +75,13 @@ function comPods(inicial: PodResumo[]) {
       if (repetido(nome, id)) return json(route, emUso.corpo, 409);
       estado.pods = estado.pods.map((x) => (x.id === id ? { ...x, nome } : x));
       return json(route, estado.pods.find((x) => x.id === id));
+    },
+    'DELETE /comunidade/pods/{id}': (p, route) => {
+      const id = p.caminho.split('/').pop();
+      if (estado.falharAoExcluir) return json(route, erroApi(500, 'Falha no servidor.').corpo, 500);
+      if (!estado.pods.some((x) => x.id === id)) return json(route, erroApi(404, 'Grupo não encontrado.', 'POD_NAO_ENCONTRADO').corpo, 404);
+      estado.pods = estado.pods.filter((x) => x.id !== id);
+      return route.fulfill({ status: 204 });
     },
   };
   return { estado, rotas };
@@ -231,6 +241,96 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Turma das 19h', { exact: true })).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'PUT' && p.caminho.startsWith('/comunidade/pods/') && (p.corpo as { nome: string }).nome === 'Turma das 19h')).toBe(true);
       expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('treinador: exclui grupo sem publicações com confirmação simples e diz quantos alunos saem', async ({ page }) => {
+      const pods = comPods([POD_A, POD_B]);
+      const api = await abrirMuralDaEquipe(page, pods.rotas);
+      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
+
+      // Sem publicações: não pede o nome; o botão já vale e a frase conta os alunos.
+      const painel = page.getByRole('alertdialog', { name: 'Excluir o grupo?' });
+      await expect(painel.getByText(`O grupo «${POD_B.nome}» será excluído. 11 alunos voltam a ficar sem grupo.`)).toBeVisible();
+      await expect(painel.getByRole('textbox')).toHaveCount(0);
+      await expect(painel.getByText(/publicações/)).toHaveCount(0);
+      await capturar(page, `treinador-excluir-grupo-simples-${largura}`);
+      await expect(painel.getByRole('button', { name: 'Excluir grupo' })).toBeEnabled();
+      await painel.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      expect(api.pedidos.some((p) => p.metodo === 'DELETE')).toBe(false);
+
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
+      await page.getByRole('alertdialog', { name: 'Excluir o grupo?' }).getByRole('button', { name: 'Excluir grupo' }).click();
+      await expect.poll(() => api.pedidos.some((p) => foi(p, 'DELETE', `/comunidade/pods/${POD_B.id}`))).toBe(true);
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(folha.getByText(POD_B.nome, { exact: true })).toHaveCount(0);
+      await expect(folha.getByText(POD_A.nome, { exact: true })).toBeVisible();
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('treinador: grupo com publicações só exclui depois de digitar o nome; o erro fica no painel e o mural volta ao Geral', async ({ page }) => {
+      const pods = comPods([POD_A, POD_B]);
+      pods.estado.falharAoExcluir = true;
+      const api = await abrirMuralDaEquipe(page, pods.rotas);
+      // O mural já está no grupo que vai sair.
+      const mural = page.getByRole('radiogroup', { name: 'Mural' });
+      await mural.getByRole('radio', { name: POD_A.nome }).click();
+      await expect(page.getByText('Recado só da turma das 6h.')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_A.nome}` }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Excluir o grupo?' });
+      await expect(painel.getByText('5 alunos voltam a ficar sem grupo.')).toBeVisible();
+      await expect(painel.getByText('3 publicações e as fotos delas serão apagadas para sempre.')).toBeVisible();
+      const confirmar = painel.getByRole('button', { name: /^Excluir grupo/ });
+      await expect(confirmar).toBeDisabled();
+      await capturar(page, `treinador-excluir-grupo-com-publicacoes-${largura}`);
+
+      // Nome errado não libera; certo (sem caixa nem espaços nas pontas) libera.
+      const campo = painel.getByRole('textbox', { name: `Digite «${POD_A.nome}» para confirmar` });
+      await campo.fill('Turma das 6');
+      await expect(confirmar).toBeDisabled();
+      await campo.fill('  turma DAS 6H ');
+      await expect(confirmar).toBeEnabled();
+
+      // A API recusa: o texto dela aparece dentro do painel, que continua aberto.
+      await confirmar.click();
+      await expect(painel.getByText('Falha no servidor.')).toBeVisible();
+      expect(api.pedidos.filter((p) => p.metodo === 'DELETE')).toHaveLength(1);
+
+      pods.estado.falharAoExcluir = false;
+      await confirmar.click();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(folha.getByText(POD_A.nome, { exact: true })).toHaveCount(0);
+      await expect(folha.getByText(POD_B.nome, { exact: true })).toBeVisible();
+
+      // Fechada a folha, o mural volta ao Geral (sem podId no último pedido) e o grupo some do seletor.
+      await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(page.getByText('Recado para o time todo.')).toBeVisible();
+      await expect(mural.getByRole('radio', { name: 'Geral' })).toHaveAttribute('aria-checked', 'true');
+      await expect(mural.getByRole('radio', { name: POD_A.nome })).toHaveCount(0);
+      expect(api.pedidos.filter((p) => foi(p, 'GET', '/comunidade/mural')).at(-1)?.busca.has('podId')).toBe(false);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('treinador: excluir grupo que já saiu (404) vale como sucesso e a lista recarrega', async ({ page }) => {
+      const pods = comPods([POD_A, POD_B]);
+      const api = await abrirMuralDaEquipe(page, pods.rotas);
+      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
+      // Outra pessoa exclui antes: o DELETE responde 404.
+      pods.estado.pods = pods.estado.pods.filter((x) => x.id !== POD_B.id);
+      await page.getByRole('alertdialog', { name: 'Excluir o grupo?' }).getByRole('button', { name: 'Excluir grupo' }).click();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(folha.getByText(POD_B.nome, { exact: true })).toHaveCount(0);
+      await expect(folha.getByText(POD_A.nome, { exact: true })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
 

@@ -146,8 +146,11 @@ export interface CriarPostRequest {
   podId?: string;
 }
 
-/** Pod da comunidade (`PodResumo`): `membros` é contagem e `temMenor` só diz se algum nasceu há menos de 18 anos; nunca lista de gente. */
-export interface PodResumo { id: string; nome: string; membros: number; temMenor: boolean; criadoEm: string }
+/**
+ * Pod da comunidade (`PodResumo`): `membros` é contagem e `temMenor` só diz se algum nasceu há menos de 18 anos; nunca lista de gente.
+ * `publicacoes` é a contagem de posts do grupo, que saem todos com ele ao excluir.
+ */
+export interface PodResumo { id: string; nome: string; membros: number; temMenor: boolean; publicacoes: number; criadoEm: string }
 
 /** O pod do próprio aluno (`PodDoAluno`): só id e nome. */
 export interface PodDoAluno { id: string; nome: string }
