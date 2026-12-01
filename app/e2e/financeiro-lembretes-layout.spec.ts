@@ -79,11 +79,8 @@ for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
       const prv = await caixa(cartaoDe(page, 'Prévia do e-mail'));
       const qr = await caixa(cartaoDe(page, 'Quem recebe e por onde'));
       const atr = await caixa(cartaoDe(page, 'Atraso'));
-      // Coluna 1 de 480 com a configuração e, embaixo, o cartão Atraso (30/11); "Quem recebe" na coluna 2, embaixo da prévia.
+      // Coluna 1 de 480 só com a configuração; "Quem recebe" na coluna 2, embaixo da prévia, na mesma borda.
       expect(Math.abs(cfg.width - 480)).toBeLessThan(2);
-      expect(Math.abs(atr.width - 480)).toBeLessThan(2);
-      expect(Math.abs(atr.x - cfg.x)).toBeLessThan(2);
-      expect(atr.y).toBeGreaterThanOrEqual(cfg.y + cfg.height);
       expect(prv.x).toBeGreaterThan(cfg.x + cfg.width);
       expect(Math.abs(qr.x - prv.x)).toBeLessThan(2);
       expect(Math.abs(qr.width - prv.width)).toBeLessThan(2);
@@ -92,8 +89,12 @@ for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
       const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
       expect(Math.abs(cfg.x - linha.x)).toBeLessThan(2);
       expect(Math.abs(linha.x + linha.width - (prv.x + prv.width))).toBeLessThan(2);
-      // Mesma altura: o cartão Atraso (o último da coluna 1) termina na base de "Quem recebe".
-      expect(Math.abs(atr.y + atr.height - (qr.y + qr.height))).toBeLessThan(2);
+      // Mesma altura: a configuração termina na base de "Quem recebe".
+      expect(Math.abs(cfg.y + cfg.height - (qr.y + qr.height))).toBeLessThan(2);
+      // O cartão Atraso (30/11) fica numa faixa própria embaixo das duas colunas, na largura da configuração e na borda dela.
+      expect(Math.abs(atr.width - 480)).toBeLessThan(2);
+      expect(Math.abs(atr.x - cfg.x)).toBeLessThan(2);
+      expect(atr.y).toBeGreaterThanOrEqual(Math.max(cfg.y + cfg.height, qr.y + qr.height));
       if (esperado === 'segmento') {
         await expect(escolha).toHaveCount(1);
         await expect(page.getByTestId('previa-do-email')).toHaveCount(1);

@@ -47,7 +47,7 @@ const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias no cartão Atraso.';
  * fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. 0 dias = não manda (0 a 15
  * antes, 0 a 30 depois, como a API). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é enviado por esta tela.
  * Desde 30/11 (`docs/planos/inadimplencia.md`) o cartão "Atraso" (`lembretes/CartaoDoAtraso`: aviso ao treinador e pausa
- * automática) fica embaixo da configuração, na coluna 1, e vai no mesmo `PUT` (a API exige os quatro campos sempre).
+ * automática) fica embaixo da configuração (empilhado) ou numa faixa própria embaixo das duas colunas (em colunas, para a configuração e "Quem recebe" terminarem na mesma base) e vai no mesmo `PUT` (a API exige os quatro campos sempre).
  */
 export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
   const { dados, erro, carregando, recarregar, definir } = useCarregar('lembretes-de-cobranca', () => buscarLembretes());
@@ -135,8 +135,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const emColunas = arranjo !== 'empilhado';
 
   const configuracao = (
-    // Na coluna 1 quem estica até a base é o cartão Atraso, o último; nada dentro dos cartões cresce.
-    <Cartao titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={selo ?? undefined}>
+    <Cartao style={emColunas ? estilos.crescer : null} titulo={TITULO} descricao={statusDosLembretes(ligadoNaTela, dados.emailDisponivel)} acoes={selo ?? undefined}>
       {/* 30/11: o interruptor saiu do cabeçalho (ficava colado ao rótulo, com a linha vazia) para a linha de opção, à direita
           como o "No dia do vencimento"; o título também alterna e o nome do interruptor é o mesmo texto. */}
       {podeAlterar ? (
@@ -180,7 +179,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   };
   const atrasoNaTela = podeAlterar ? atraso : atrasoParaTela(dados);
   const cartaoDoAtraso = (
-    <CartaoDoAtraso tela={atrasoNaTela} aoMudar={mudarAtraso} podeAlterar={podeAlterar} crescer={emColunas}
+    <CartaoDoAtraso tela={atrasoNaTela} aoMudar={mudarAtraso} podeAlterar={podeAlterar}
       resumo={resumoDoAtraso(podeAlterar ? doAtraso.corpo : dados)} motivo={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO}
       erros={{
         atrasoAvisoDias: doAtraso.erros.atrasoAvisoDias ?? doServidor.atrasoAvisoDias ?? null,
@@ -201,11 +200,13 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
           </>
         ) : (
           <>
-            <View style={[estilos.bloco, estilos.esquerda]}>{configuracao}{cartaoDoAtraso}</View>
+            <View style={estilos.esquerda}>{configuracao}</View>
             <View style={[estilos.bloco, estilos.direita]}>{previa}<QuemRecebe /></View>
           </>
         )}
       </View>
+      {/* Em colunas o cartão Atraso vai numa faixa própria, na largura da configuração: a configuração e "Quem recebe" ficam com a mesma base. */}
+      {emColunas ? <View style={estilos.atrasoEmbaixo}>{cartaoDoAtraso}</View> : null}
       {podeAlterar ? <RodapeDeSalvar alterado={mudou} rotulo="Salvar" aoSalvar={salvar} salvando={enviando} motivo={atrasoComErro ? MOTIVO_DIAS_DO_ATRASO : null} aoCancelar={cancelar} /> : null}
     </>
   );
@@ -218,8 +219,10 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(2), width: '100%' },
   colunas: { gap: espaco(2) },
   semMedida: { opacity: 0 },
-  // `stretch` (30/11): as duas colunas com a mesma altura; o cartão Atraso (o último da coluna 1) e a prévia crescem até a base.
+  // `stretch` (30/11): as duas colunas com a mesma altura; o cartão da configuração e a prévia crescem até a base.
   lado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
+  crescer: { flexGrow: 1 },
+  atrasoEmbaixo: { width: LARGURA_DA_CONFIGURACAO, maxWidth: '100%', marginTop: VAO },
   bloco: { gap: espaco(2) },
   // Empilhado, na largura da área (30/11): o teto de 640 deixava ~440 px vazios à direita em 1366.
   empilhado: { width: '100%' },
