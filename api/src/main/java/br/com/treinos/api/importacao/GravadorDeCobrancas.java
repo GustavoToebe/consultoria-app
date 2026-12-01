@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +50,11 @@ class GravadorDeCobrancas {
     static final String VALOR_AMBIGUO = "Valor ambíguo: escreva os centavos com vírgula (1.500,00).";
     static final String SITUACAO_INVALIDA = "Situação inválida: use aberta ou paga.";
     static final String FORMA_INVALIDA = "Forma inválida: use dinheiro, Pix, transferência ou outro.";
+    static final String SEM_SITUACAO = "Informe a situação.";
+    static final String ALUNO_SAIU = "O aluno ficou inativo ou foi anonimizado durante a importação.";
+    /** A janela em que a cobrança aberta entra na régua de lembretes: de 32 dias vencida a 15 dias antes de vencer. */
+    static final int JANELA_ANTES = 32;
+    static final int JANELA_DEPOIS = 15;
 
     private static final Set<String> ABERTA = Set.of("aberta", "aberto", "em aberto", "a receber", "pendente");
     private static final Set<String> PAGA = Set.of("paga", "pago", "quitada", "quitado", "recebida", "recebido");
@@ -72,8 +78,16 @@ class GravadorDeCobrancas {
         cobrancas.exigirLigado();
     }
 
-    /** {@code hash}: o da prévia (arquivo, configuração e ajustes), que dá o pedido de cada linha. */
-    GravadorDaImportacao.Resultado processar(LeitorDePlanilha.Planilha planilha, ConfiguracaoDaImportacao config, String hash,
+    /** Uma linha boa e o número dela no arquivo (para recusar depois, se o aluno sair durante a confirmação). */
+    private record Boa(int linha, CobrancasImportadas.Nova nova) {
+    }
+
+    /**
+     * Valida as linhas e, com {@code gravar}, grava as boas que ainda não foram importadas. O pedido de cada cobrança sai do
+     * CONTEÚDO da linha ({@link #pedido}): reenviar a planilha corrigida (outros bytes, outra aba ou outro mapeamento) acha as
+     * cobranças já gravadas e não as repete.
+     */
+    GravadorDaImportacao.Resultado processar(LeitorDePlanilha.Planilha planilha, ConfiguracaoDaImportacao config,
                                              UUID usuarioId, boolean gravar) {
         List<Linha> dados = List.copyOf(planilha.linhas().subList(
                 ConfiguracaoDaImportacao.primeiraDeDados(planilha, config.linhaDoCabecalho()), planilha.linhas().size()));
@@ -81,7 +95,8 @@ class GravadorDeCobrancas {
         LocalDate hoje = FaixaDeData.hoje();
         Conta conta = new Conta();
         int naoCasaram = 0;
-        List<CobrancasImportadas.Nova> boas = new ArrayList<>();
+        List<Boa> boas = new ArrayList<>();
+        Map<String, Integer> iguais = new HashMap<>();
         for (Linha linha : dados) {
             conta.amostra(linha, config, CAMPOS);
             Aluno aluno;
@@ -93,23 +108,57 @@ class GravadorDeCobrancas {
                 continue;
             }
             try {
-                boas.add(cobranca(linha, config, planilha.data1904(), hoje, aluno.getId(), pedido(hash, linha.numero())));
+                CobrancasImportadas.Nova n = cobranca(linha, config, planilha.data1904(), hoje, aluno.getId());
+                // k = a posição desta linha entre as iguais (aluno, valor, vencimento) do arquivo: duas iguais são duas cobranças.
+                int k = iguais.merge(n.alunoId() + ":" + n.valorCentavos() + ":" + n.vencimento(), 1, Integer::sum);
+                boas.add(new Boa(linha.numero(), new CobrancasImportadas.Nova(pedido(n.alunoId(), n.valorCentavos(), n.vencimento(), k),
+                        n.alunoId(), n.descricao(), n.valorCentavos(), n.vencimento(), n.pagoEm(), n.forma())));
             } catch (FalhaDaLinha e) {
                 conta.falha(e.linha, e.campo, e.motivo);
             }
         }
-        Set<UUID> ja = cobrancas.jaImportados(boas.stream().map(CobrancasImportadas.Nova::pedidoId).toList());
-        List<CobrancasImportadas.Nova> novas = boas.stream().filter(n -> !ja.contains(n.pedidoId())).toList();
+        Set<UUID> ja = cobrancas.jaImportados(boas.stream().map(b -> b.nova().pedidoId()).toList());
+        List<Boa> novas = boas.stream().filter(b -> !ja.contains(b.nova().pedidoId())).toList();
+        int jaImportadas = boas.size() - novas.size();
         if (gravar && !novas.isEmpty()) {
-            cobrancas.gravar(novas, usuarioId);
+            Set<UUID> sairam = cobrancas.gravar(novas.stream().map(Boa::nova).toList(), usuarioId);
+            if (!sairam.isEmpty()) {
+                for (Boa b : novas) {
+                    if (sairam.contains(b.nova().alunoId())) {
+                        conta.falha(b.linha(), config.mapeado("email") ? "email" : "cpf", ALUNO_SAIU);
+                        naoCasaram++;
+                    }
+                }
+                novas = novas.stream().filter(b -> !sairam.contains(b.nova().alunoId())).toList();
+            }
         }
-        return new GravadorDaImportacao.Resultado(dados.size(), novas.size(), 0, boas.size() - novas.size(), conta.comErro,
-                conta.erros, conta.amostra, naoCasaram);
+        return new GravadorDaImportacao.Resultado(dados.size(), novas.size(), 0, jaImportadas, conta.comErro, conta.erros, conta.amostra, naoCasaram, resumo(novas, hoje));
     }
 
-    /** Um pedido por linha do mesmo arquivo e configuração: reconfirmar acha o mesmo e não grava de novo. */
-    static UUID pedido(String hash, int linha) {
-        return UUID.nameUUIDFromBytes(("importacao-cobrancas:" + hash + ":" + linha).getBytes(StandardCharsets.UTF_8));
+    /** Abertas e pagas a criar, e o que delas cai nos lembretes e na pausa automática (vencidas e janela do lembrete). */
+    private GravadorDaImportacao.ResumoDeCobrancas resumo(List<Boa> novas, LocalDate hoje) {
+        int abertas = 0;
+        int vencidas = 0;
+        int naJanela = 0;
+        for (Boa b : novas) {
+            LocalDate v = b.nova().vencimento();
+            if (b.nova().pagoEm() == null) {
+                abertas++;
+                vencidas += v.isBefore(hoje) ? 1 : 0;
+                naJanela += !v.isBefore(hoje.minusDays(JANELA_ANTES)) && !v.isAfter(hoje.plusDays(JANELA_DEPOIS)) ? 1 : 0;
+            }
+        }
+        return new GravadorDaImportacao.ResumoDeCobrancas(abertas, novas.size() - abertas, vencidas, naJanela,
+                cobrancas.pausaAutomaticaLigada());
+    }
+
+    /**
+     * O pedido de uma cobrança importada: o aluno, o valor, o vencimento e a posição {@code k} entre as linhas iguais do mesmo
+     * arquivo. Descrição, situação e número da linha ficam de fora: a mesma cobrança vinda de outro arquivo é "já importada".
+     */
+    static UUID pedido(UUID alunoId, long valorCentavos, LocalDate vencimento, int k) {
+        return UUID.nameUUIDFromBytes(("importacao-cobrancas:" + alunoId + ":" + valorCentavos + ":" + vencimento + ":" + k)
+                .getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -149,7 +198,12 @@ class GravadorDeCobrancas {
         }
         List<Aluno> vivos = candidatos.stream().filter(a -> a.isAtivo() && !a.isAnonimizado()).toList();
         if (vivos.size() == 1) {
-            return vivos.getFirst();
+            Aluno aluno = vivos.getFirst();
+            // Achado pelo e-mail com CPF gravado diferente do CPF da linha: não é a mesma pessoa.
+            if (!cpf.vazio() && aluno.getCpf() != null && !aluno.getCpf().equals(Formatos.cpf(cpf.texto()))) {
+                throw new FalhaDaLinha(n, "cpf", ALUNOS_DIFERENTES);
+            }
+            return aluno;
         }
         throw new FalhaDaLinha(n, campo, vivos.isEmpty() ? INATIVO : AMBIGUO);
     }
@@ -163,8 +217,10 @@ class GravadorDeCobrancas {
         }
     }
 
+    /** A cobrança da linha, ainda sem o pedido (que depende das linhas iguais do arquivo). */
     private static CobrancasImportadas.Nova cobranca(Linha linha, ConfiguracaoDaImportacao config, boolean data1904, LocalDate hoje,
-                                                     UUID alunoId, UUID pedido) {
+                                                     UUID alunoId) {
+        UUID pedido = null;
         int n = linha.numero();
         long valor = valor(linha, config);
         LocalDate vencimento = data(leitura(linha, config, "vencimento"), data1904, n, "vencimento", "Informe o vencimento.");
@@ -172,7 +228,12 @@ class GravadorDeCobrancas {
             throw new FalhaDaLinha(n, "vencimento", FaixaDeData.PLANEJAMENTO.mensagem("Vencimento", hoje));
         }
         String descricao = descricao(linha, config);
-        if (!paga(leitura(linha, config, "situacao"), n)) {
+        Leitura situacao = leitura(linha, config, "situacao");
+        if (!situacao.erro() && situacao.vazio() && (preenchida(leitura(linha, config, "pagamento"))
+                || preenchida(leitura(linha, config, "forma")))) {
+            throw new FalhaDaLinha(n, "situacao", SEM_SITUACAO); // pagamento sem dizer se pagou: não adivinha
+        }
+        if (!paga(situacao, n)) {
             return new CobrancasImportadas.Nova(pedido, alunoId, descricao, valor, vencimento, null, null);
         }
         LocalDate pagoEm = data(leitura(linha, config, "pagamento"), data1904, n, "pagamento", "Informe a data do pagamento.");
@@ -180,6 +241,10 @@ class GravadorDeCobrancas {
             throw new FalhaDaLinha(n, "pagamento", "Data do pagamento: use uma data entre 01/01/2000 e hoje.");
         }
         return new CobrancasImportadas.Nova(pedido, alunoId, descricao, valor, vencimento, pagoEm, forma(leitura(linha, config, "forma"), n));
+    }
+
+    private static boolean preenchida(Leitura lida) {
+        return lida.erro() || !lida.vazio();
     }
 
     private static long valor(Linha linha, ConfiguracaoDaImportacao config) {

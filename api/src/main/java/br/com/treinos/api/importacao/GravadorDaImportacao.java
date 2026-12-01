@@ -119,7 +119,13 @@ class GravadorDaImportacao {
 
     /** {@code naoCasaram}: linhas recusadas porque o aluno não casou (só a importação de cobranças conta; nas outras, 0). */
     record Resultado(int linhas, int novos, int atualizados, int ignorados, int comErro, List<Erro> erros,
-                     List<Amostra> amostra, int naoCasaram) {
+                     List<Amostra> amostra, int naoCasaram, ResumoDeCobrancas cobrancas) {
+    }
+
+    /** O que a prévia das cobranças mostra a mais ({@link GravadorDeCobrancas}); nos outros destinos, {@link #NENHUM}. */
+    record ResumoDeCobrancas(int abertas, int pagas, int abertasVencidas, int abertasNaJanelaDeLembrete,
+                             boolean pausaAutomaticaLigada) {
+        static final ResumoDeCobrancas NENHUM = new ResumoDeCobrancas(0, 0, 0, 0, false);
     }
 
     /** Linhas por lote de INSERT/UPDATE na confirmação; os ids são UUID gerados no Java, então o lote funciona. */
@@ -152,7 +158,7 @@ class GravadorDaImportacao {
             descarregar();
         }
         return new Resultado(dados.size(), conta.novos, conta.atualizados, conta.ignorados, conta.comErro,
-                conta.erros, conta.amostra, 0);
+                conta.erros, conta.amostra, 0, ResumoDeCobrancas.NENHUM);
         } finally {
             if (sessao != null) {
                 sessao.setJdbcBatchSize(null);

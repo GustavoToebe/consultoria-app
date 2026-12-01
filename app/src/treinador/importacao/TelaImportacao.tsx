@@ -13,7 +13,7 @@ import {
   totalDeAjustes, type AjustesDaTabela, type EtapaDaImportacao, type MapaDaImportacao,
 } from '../../dominio/assistenteDaImportacao';
 import { DESTINOS, destinosPermitidos, faltandoColuna, mapaDasSugestoes, podeCampoSensivel, type Destino, type DestinoDaImportacao } from '../../dominio/mapeamentoDaImportacao';
-import { CAMINHO_DAS_COBRANCAS, COMO_O_ALUNO_E_RECONHECIDO, contagensDaPrevia, textoDaPreviaDeCobrancas, textoDoResultadoDeCobrancas, type PreviaDeCobrancas } from '../../dominio/importacaoDeCobrancas';
+import { avisoDosLembretes, CAMINHO_DAS_COBRANCAS, COMO_O_ALUNO_E_RECONHECIDO, contagensDaPrevia, textoDaPreviaDeCobrancas, textoDoResultadoDeCobrancas, type PreviaDeCobrancas } from '../../dominio/importacaoDeCobrancas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   ARQUIVOS, CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SITUACOES,
@@ -700,6 +700,7 @@ const ICONES_DO_DESTINO: Record<DestinoDaImportacao, LucideIcon> = {
  */
 function PreviaDasCobrancas({ previa }: { previa: PreviaDeCobrancas }) {
   const c = contagensDaPrevia(previa);
+  const aviso = avisoDosLembretes(previa);
   return (
     <>
       <Numeros itens={[
@@ -709,6 +710,8 @@ function PreviaDasCobrancas({ previa }: { previa: PreviaDeCobrancas }) {
         { rotulo: 'Com outro erro (ficam de fora)', valor: c.comOutroErro, tipo: 'perigo' },
       ]} />
       <Texto>{textoDaPreviaDeCobrancas(previa)}</Texto>
+      {/* Com a pausa automática ligada, o aviso fica em âmbar: a cobrança vencida importada pode pausar o aluno. */}
+      {aviso ? (previa.pausaAutomaticaLigada ? <Alerta tom="atencao" texto={aviso} /> : <Texto variante="suave">{aviso}</Texto>) : null}
     </>
   );
 }

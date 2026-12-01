@@ -1,6 +1,9 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.auditoria.Auditoria;
 import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -10,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -21,7 +25,8 @@ import java.util.UUID;
  * do servidor"). O {@code pedidoId} de cada linha é derivado do hash da prévia e do número da linha: reconfirmar o mesmo arquivo
  * acha o pedido ({@link #jaImportados}) e não grava de novo; o índice {@code ux_cobranca_avulsa_pedido} (V090) é a rede. A linha
  * PAGA ganha a baixa manual por {@link BaixaManualDeUma} (o {@link BaixaDeCobranca} e a auditoria da baixa manual). Nunca altera
- * cobrança que já existe. A gravação roda na transação da confirmação, com a consultoria travada.
+ * cobrança que já existe. A gravação roda na transação da confirmação, com a consultoria travada, e trava os alunos como a avulsa
+ * digitada; um evento {@code COBRANCAS_AVULSAS_GERADAS} por aluno, com resumo fixo.
  */
 @Service
 public class CobrancasImportadas {
@@ -46,9 +51,16 @@ public class CobrancasImportadas {
     private final CobrancaAlunoRepository cobrancas;
     private final BaixaManualDeUma baixaManual;
     private final EntityManager entityManager;
+    private final AlunoRepository alunos;
+    private final Auditoria auditoria;
+    private final ConfiguracaoDeLembretesRepository configuracoes;
 
     CobrancasImportadas(PagamentosProperties propriedades, CobrancaAlunoRepository cobrancas, BaixaManualDeUma baixaManual,
-                        EntityManager entityManager) {
+                        EntityManager entityManager, AlunoRepository alunos, Auditoria auditoria,
+                        ConfiguracaoDeLembretesRepository configuracoes) {
+        this.alunos = alunos;
+        this.auditoria = auditoria;
+        this.configuracoes = configuracoes;
         this.propriedades = propriedades;
         this.cobrancas = cobrancas;
         this.baixaManual = baixaManual;
@@ -74,9 +86,33 @@ public class CobrancasImportadas {
         return achados;
     }
 
-    /** Grava as novas e dá a baixa das pagas; a violação do índice de pedido (corrida por fora da trava) vira 409. */
+    /** A pausa automática por atraso está ligada na consultoria (a prévia avisa que a cobrança vencida pode pausar o aluno). */
+    @Transactional(readOnly = true)
+    public boolean pausaAutomaticaLigada() {
+        return configuracoes.daConsultoria().map(ConfiguracaoDeLembretes::isPausaAutomaticaLigada).orElse(false);
+    }
+
+    /**
+     * Trava os alunos (ordem de id, a primeira trava do financeiro, como {@link CobrancaAvulsaService}), reconfere que seguem ativos
+     * e não anonimizados, grava as novas desses e dá a baixa das pagas. Devolve os alunos que saíram entre a leitura e a trava: as
+     * linhas deles não são gravadas e quem chama as recusa. A violação do índice de pedido (corrida por fora da trava) vira 409.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void gravar(List<Nova> novas, UUID usuarioId) {
+    public Set<UUID> gravar(List<Nova> todas, UUID usuarioId) {
+        Set<UUID> ids = new LinkedHashSet<>();
+        todas.forEach(n -> ids.add(n.alunoId()));
+        Set<UUID> vivos = new HashSet<>();
+        for (Aluno a : alunos.buscarParaAlterarVarios(ids)) {
+            if (a.isAtivo() && !a.isAnonimizado()) {
+                vivos.add(a.getId());
+            }
+        }
+        Set<UUID> sairam = new HashSet<>(ids);
+        sairam.removeAll(vivos);
+        List<Nova> novas = todas.stream().filter(n -> vivos.contains(n.alunoId())).toList();
+        if (novas.isEmpty()) {
+            return sairam;
+        }
         List<CobrancaAluno> gravadas = new ArrayList<>(novas.size());
         for (Nova n : novas) {
             gravadas.add(CobrancaAluno.avulsa(n.pedidoId(), n.alunoId(), 1, n.descricao(), n.valorCentavos(), n.vencimento()));
@@ -93,5 +129,9 @@ public class CobrancasImportadas {
                 baixaManual.baixar(gravadas.get(i).getId(), n.pagoEm(), n.forma(), null, null, usuarioId);
             }
         }
+        // Um evento por aluno cobrado, como a avulsa digitada: resumo fixo, sem valor, nome nem descrição.
+        novas.stream().map(Nova::alunoId).distinct().forEach(id ->
+                auditoria.registrarEvento("COBRANCAS_AVULSAS_GERADAS", "ALUNO", id, "Gerou cobranças avulsas para o aluno pela importação."));
+        return sairam;
     }
 }

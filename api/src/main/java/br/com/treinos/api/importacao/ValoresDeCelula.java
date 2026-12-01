@@ -148,6 +148,8 @@ public final class ValoresDeCelula {
 
     /** "R$" na frente (com ou sem espaço, inclusive o não separável do Excel). */
     private static final Pattern REAIS_NA_FRENTE = Pattern.compile("^[rR]\\$[\\s\\u00A0]*");
+    /** "1,500": vírgula e exatamente três dígitos, sem ponto; espelho de {@link #PONTO_E_TRES_DIGITOS} para o dinheiro. */
+    private static final Pattern VIRGULA_E_TRES_DIGITOS = Pattern.compile("[+-]?[1-9]\\d*,\\d{3}");
 
     /**
      * Valor em reais da célula, em centavos (cobrança importada): aceita o que {@link #numero} aceita, com ou sem "R$" na frente
@@ -160,9 +162,23 @@ public final class ValoresDeCelula {
             return new Centavos(c == null ? Situacao.VAZIO : Situacao.COM_ERRO, 0);
         }
         String t = c.texto() == null ? "" : REAIS_NA_FRENTE.matcher(c.texto().strip()).replaceFirst("").strip();
+        if (c.data() && !t.isEmpty()) {
+            return new Centavos(Situacao.INVALIDO, 0); // célula com formato de data: o número é um dia, não dinheiro
+        }
+        if (!c.numero()) {
+            if (COM_UNIDADE.matcher(t).matches()) {
+                return new Centavos(Situacao.INVALIDO, 0); // "10 mil", "50 USD": unidade em dinheiro não se adivinha
+            }
+            if (VIRGULA_E_TRES_DIGITOS.matcher(t).matches()) {
+                return new Centavos(Situacao.AMBIGUO, 0); // "1,500": milhar em inglês ou 1,5 com zero a mais
+            }
+        }
         Numero n = numero(new Celula(t, c.numero(), false, c.data()));
         if (!n.valido()) {
             return new Centavos(n.situacao(), 0);
+        }
+        if (!c.numero() && n.valor().scale() > 2) {
+            return new Centavos(Situacao.INVALIDO, 0); // digitado com mais de duas casas, mesmo "10,5000": não arredonda
         }
         BigDecimal reais = naEscala(n.valor(), c.numero(), 2);
         if (reais == null) {

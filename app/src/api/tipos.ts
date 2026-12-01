@@ -659,7 +659,7 @@ export interface ItemDeImportacao {
 }
 export interface PaginaDeImportacao { itens: ItemDeImportacao[]; total: number; pagina: number }
 export interface PreviaDeImportacao {
-  hash: string; linhas: number; novos: number; atualizados: number; ignorados: number; comErro: number; naoCasaram?: number;
+  hash: string; linhas: number; novos: number; atualizados: number; ignorados: number; comErro: number; naoCasaram?: number; abertas?: number; pagas?: number; abertasVencidas?: number; abertasNaJanelaDeLembrete?: number; pausaAutomaticaLigada?: boolean;
   erros: ErroDeImportacao[]; errosAlem: number; amostra: { linha: number; campos: Record<string, string> }[];
 }
 /** Campo sugerido para uma coluna: `PARECIDA` (nome só parecido) a tela marca para conferir. */

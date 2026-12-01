@@ -26,7 +26,7 @@ for (const largura of [390, 1280]) {
 
       // Etapa 2: sem "Reconhecer pelo" nem "Se já existir": a regra é fixa e explicada.
       await expect(tela.getByText('Como o aluno é reconhecido')).toBeVisible();
-      await expect(tela.getByText(/pelo e-mail e, se não achar, pelo CPF/)).toBeVisible();
+      await expect(tela.getByText(/pelo e-mail e pelo CPF, só entre os alunos ativos/)).toBeVisible();
       await expect(tela.getByRole('button', { name: /^Reconhecer pelo/ })).toHaveCount(0);
       await tela.getByRole('button', { name: 'Continuar' }).click();
 
@@ -40,7 +40,8 @@ for (const largura of [390, 1280]) {
       await expect(tela.getByLabel('Casaram com um aluno: 12')).toBeVisible();
       await expect(tela.getByLabel('Não casaram (ficam de fora): 2')).toBeVisible();
       await expect(tela.getByLabel('Com outro erro (ficam de fora): 1')).toBeVisible();
-      await expect(tela.getByText('Ao confirmar, a importação vai criar 10 cobranças. 2 já foram importadas antes e ficam como estão.')).toBeVisible();
+      await expect(tela.getByText('Ao confirmar, a importação vai criar 10 cobranças (8 abertas e 2 pagas). 2 já foram importadas antes e ficam como estão.')).toBeVisible();
+      await expect(tela.getByText(/^3 abertas já vencidas; 5 dentro da janela dos lembretes .*pausar o acesso dele ao app\.$/)).toBeVisible();
       await expect(tela.getByText('Linha 5 · E-mail do aluno (coluna “E-mail do aluno”): Aluno não encontrado entre os ativos.')).toBeVisible();
       await expect(tela.getByText(/Linha 12 · Valor \(coluna “Valor”\): Valor ambíguo/)).toBeVisible();
       expect(pedidos.confirmacoes).toBe(0);

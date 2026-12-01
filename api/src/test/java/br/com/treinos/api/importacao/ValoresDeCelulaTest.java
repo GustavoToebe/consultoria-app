@@ -146,7 +146,14 @@ class ValoresDeCelulaTest {
         assertThat(ValoresDeCelula.centavos(numero("199.90000000000001")).valor()).isEqualTo(19_990);
         assertThat(ValoresDeCelula.centavos(numero("250")).valor()).isEqualTo(25_000);
         // Recusas: casa a mais, ambíguo, texto, vazio, erro e número que não cabe.
-        assertThat(ValoresDeCelula.centavos(texto("10,005")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("10,005")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("1,500")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("10,5000")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("10.500")).situacao()).isEqualTo(Situacao.AMBIGUO);
+        assertThat(ValoresDeCelula.centavos(texto("12,3456")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("10 mil")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(texto("50 USD")).situacao()).isEqualTo(Situacao.INVALIDO);
+        assertThat(ValoresDeCelula.centavos(new Celula("45321", true, false, true)).situacao()).isEqualTo(Situacao.INVALIDO);
         assertThat(ValoresDeCelula.centavos(texto("R$ 1.500")).situacao()).isEqualTo(Situacao.AMBIGUO);
         assertThat(ValoresDeCelula.centavos(texto("cem reais")).situacao()).isEqualTo(Situacao.INVALIDO);
         assertThat(ValoresDeCelula.centavos(texto("R$")).situacao()).isEqualTo(Situacao.VAZIO);
@@ -158,7 +165,12 @@ class ValoresDeCelulaTest {
 
     @Test
     void pedidoDaLinhaDaCobrancaEhDeterministico() {
-        assertThat(GravadorDeCobrancas.pedido("abc", 2)).isEqualTo(GravadorDeCobrancas.pedido("abc", 2))
-                .isNotEqualTo(GravadorDeCobrancas.pedido("abc", 3)).isNotEqualTo(GravadorDeCobrancas.pedido("abd", 2));
+        java.util.UUID aluno = java.util.UUID.randomUUID();
+        LocalDate dia = LocalDate.of(2026, 1, 10);
+        assertThat(GravadorDeCobrancas.pedido(aluno, 1000, dia, 1)).isEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia, 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia, 2))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1001, dia, 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(aluno, 1000, dia.plusDays(1), 1))
+                .isNotEqualTo(GravadorDeCobrancas.pedido(java.util.UUID.randomUUID(), 1000, dia, 1));
     }
 }

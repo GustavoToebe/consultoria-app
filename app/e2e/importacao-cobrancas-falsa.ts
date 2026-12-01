@@ -34,6 +34,7 @@ const UMA_ABA = {
 /** 15 linhas: 12 casaram (10 a criar e 2 já importadas), 2 não casaram e 1 com valor ambíguo. */
 export const PREVIA_DE_COBRANCAS = {
   hash: 'hash-cobrancas', linhas: 15, novos: 10, atualizados: 0, ignorados: 2, comErro: 3, naoCasaram: 2, errosAlem: 0, amostra: [],
+  abertas: 8, pagas: 2, abertasVencidas: 3, abertasNaJanelaDeLembrete: 5, pausaAutomaticaLigada: true,
   erros: [
     { linha: 5, campo: 'email', motivo: 'Aluno não encontrado entre os ativos.' },
     { linha: 9, campo: 'email', motivo: 'O aluno está inativo ou anonimizado: reative-o antes de importar a cobrança.' },

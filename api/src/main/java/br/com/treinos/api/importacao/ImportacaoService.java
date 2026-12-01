@@ -180,11 +180,13 @@ public class ImportacaoService {
         var planilha = ajustes.aplicar(LeitorDePlanilha.ler(nome, bytes, config.aba(), config.linhaDoCabecalho()), config.linhaDoCabecalho());
         conferirTamanho(planilha, config);
         String hash = hash(bytes, destino, config, ajustes);
-        var resultado = processar(destino, planilha, config, hash, importador, false); // o importador é o responsável do aluno novo: a prévia confere o limite dele
+        var resultado = processar(destino, planilha, config, importador, false); // o importador é o responsável do aluno novo: a prévia confere o limite dele
         int mostrados = Math.min(ERROS_NA_PREVIA, resultado.erros().size());
         return new Previa(hash, resultado.linhas(), resultado.novos(), resultado.atualizados(),
                 resultado.ignorados(), resultado.comErro(), resultado.erros().subList(0, mostrados),
-                Math.max(0, resultado.comErro() - mostrados), resultado.amostra(), resultado.naoCasaram());
+                Math.max(0, resultado.comErro() - mostrados), resultado.amostra(), resultado.naoCasaram(),
+                resultado.cobrancas().abertas(), resultado.cobrancas().pagas(), resultado.cobrancas().abertasVencidas(),
+                resultado.cobrancas().abertasNaJanelaDeLembrete(), resultado.cobrancas().pausaAutomaticaLigada());
     }
 
     @Transactional
@@ -205,7 +207,7 @@ public class ImportacaoService {
             // A prévia não passa por aqui (não tem transação e não grava).
             Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Importação não encontrada."));
         }
-        var resultado = processar(destino, planilha, config, calculado, eu.usuarioId(), true);
+        var resultado = processar(destino, planilha, config, eu.usuarioId(), true);
         String situacao = resultado.novos() + resultado.atualizados() + resultado.ignorados() == 0
                 ? "FALHOU" : resultado.comErro() > 0 ? "CONCLUIDA_COM_ERROS" : "CONCLUIDA";
         Importacao gravada = importacoes.saveAndFlush(new Importacao(destino, nomeArquivo(nome, bytes), eu.usuarioId(),
@@ -217,8 +219,8 @@ public class ImportacaoService {
     }
 
     private GravadorDaImportacao.Resultado processar(String destino, LeitorDePlanilha.Planilha planilha,
-                                                    ConfiguracaoDaImportacao config, String hash, UUID usuarioId, boolean gravar) {
-        return "cobrancas".equals(destino) ? gravadorDeCobrancas.processar(planilha, config, hash, usuarioId, gravar)
+                                                    ConfiguracaoDaImportacao config, UUID usuarioId, boolean gravar) {
+        return "cobrancas".equals(destino) ? gravadorDeCobrancas.processar(planilha, config, usuarioId, gravar)
                 : gravador.processar(destino, planilha, config, usuarioId, gravar);
     }
 
