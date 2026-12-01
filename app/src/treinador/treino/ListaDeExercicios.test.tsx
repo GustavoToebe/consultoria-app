@@ -93,3 +93,16 @@ describe('ListaDeExercicios', () => {
     expect(raiz.root.findAllByType(RN.Text).map((t) => t.props.children)).toEqual(['item']);
   });
 });
+
+describe('ItemDaListaDeExercicios: modo Simples', () => {
+  const comAquecimento = exercicio('a', { nome: 'Supino', series: [serie('a1', { tipo: 'WARM_UP', descansoSegundos: 60 }), comDescanso('s1'), comDescanso('s2')] });
+  it('exercício avançado ganha o selo neutro "Avançado"; sem a prop, nada muda', () => {
+    expect(propsDoItem(comAquecimento, { simples: true }).selo).toEqual({ tipo: 'neutro', texto: 'Avançado' });
+    expect(propsDoItem(comAquecimento).selo).toBeUndefined();
+  });
+  it('exercício simples fica sem selo; a pendência vence o "Avançado"', () => {
+    expect(propsDoItem(exercicio('b', { nome: 'Remada', series: [comDescanso('s1'), comDescanso('s2')] }), { simples: true }).selo).toBeUndefined();
+    const avancadoComPendencia = exercicio('c', { nome: 'Agachamento livre', series: [comDescanso('s1'), clusterSemDescanso('s2')] });
+    expect(propsDoItem(avancadoComPendencia, { simples: true }).selo?.texto).toBe('Falta o descanso');
+  });
+});

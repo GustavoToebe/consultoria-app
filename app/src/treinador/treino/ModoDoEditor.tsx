@@ -1,0 +1,105 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import type { Configuracao, ConteudoTreino } from '../../api/tipos';
+import { rotuloDaSessao } from '../../dominio/editorTreino';
+import { avancadosDoPlano, textoDoAvisoDeVoltar, type ExercicioAvancado } from '../../dominio/modoSimples';
+import type { ModoDoEditor } from '../../dominio/preferencias';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco } from '../../tema/tokens';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { Escolha } from '../../ui/Escolha';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { Texto } from '../../ui/Texto';
+
+/**
+ * Modo do editor de treino (`docs/planos/modo-simples-do-editor.md`, D6 e D16): só a forma de ver, nada vai ao treino.
+ * Vale a URL (`?modo=simples|avancado`, mantida para recarregar no mesmo modo), depois a preferência guardada no aparelho,
+ * depois o Avançado (o editor de sempre). Trocar não grava preferência, não altera o conteúdo nem entra no Desfazer.
+ */
+export function useModoDoEditor(): { modo: ModoDoEditor; mudar: (m: ModoDoEditor) => void } {
+  const { modo: daUrl } = useLocalSearchParams<{ modo?: string }>();
+  const { preferencias } = useTema();
+  const modo: ModoDoEditor = daUrl === 'simples' ? 'SIMPLES' : daUrl === 'avancado' ? 'AVANCADO' : preferencias.modoDoEditor ?? 'AVANCADO';
+  return { modo, mudar: (m) => router.setParams({ modo: m === 'SIMPLES' ? 'simples' : 'avancado' }) };
+}
+
+const OPCOES: { valor: ModoDoEditor; rotulo: string }[] = [
+  { valor: 'SIMPLES', rotulo: 'Simples' },
+  { valor: 'AVANCADO', rotulo: 'Avançado' },
+];
+
+const SOBRE_OS_MODOS = 'Simples: uma linha por exercício, com séries, repetições e descanso. Avançado: a tabela de séries completa (aquecimento, técnicas, carga em %). O treino é o mesmo nos dois e o aluno vê igual.';
+
+/** Linhas do aviso de voltar antes do "e mais N exercícios": o painel não vira uma lista que rola. */
+const LINHAS_NO_AVISO = 6;
+
+/**
+ * Segmentado Simples · Avançado (D14: o `Escolha compacta` de seleção neutra, como Faixa · Exata · AMRAP) com o ⓘ ao lado.
+ * Do Avançado para o Simples com exercícios que o Simples não edita, o painel lista quais e por quê antes de trocar; sem
+ * nenhum, e do Simples para o Avançado, troca direto. A conta (`avancadosDoPlano`) só roda no clique.
+ */
+export function SegmentoDoModo({ modo, aoMudar, conteudo, config }: {
+  modo: ModoDoEditor;
+  aoMudar: (m: ModoDoEditor) => void;
+  conteudo: Pick<ConteudoTreino, 'sessoes'>;
+  config: Configuracao | null | undefined;
+}) {
+  const [pendentes, setPendentes] = useState<ExercicioAvancado[] | null>(null);
+  // Com o balão do ⓘ aberto a linha sobe de camada: os blocos que vêm depois no DOM pintariam por cima (web).
+  const [dicaAberta, setDicaAberta] = useState(false);
+  const escolher = (m: ModoDoEditor) => {
+    if (m === modo) return;
+    if (m === 'AVANCADO') { aoMudar(m); return; }
+    const lista = avancadosDoPlano(conteudo, config);
+    if (lista.length === 0) aoMudar(m);
+    else setPendentes(lista);
+  };
+  return (
+    <View style={[estilos.linha, dicaAberta ? estilos.porCima : null]}>
+      <Escolha descricao="Modo do editor" compacta opcoes={OPCOES} valor={modo} aoMudar={escolher} />
+      <DicaDeTexto rotulo="Sobre os modos" texto={SOBRE_OS_MODOS} aoMudar={setDicaAberta} />
+      {pendentes ? (
+        <PainelConfirmacao
+          visivel
+          titulo="Mudar para o modo Simples?"
+          mensagem="Estes exercícios usam recursos que o Simples não mostra. Eles continuam no treino, iguais, e aparecem com o selo “Avançado” só para ver. Para editar, volte ao Avançado."
+          rotuloConfirmar="Mudar para o Simples"
+          rotuloCancelar="Continuar no Avançado"
+          aoCancelar={() => setPendentes(null)}
+          aoConfirmar={() => { setPendentes(null); aoMudar('SIMPLES'); }}>
+          <ListaDoAviso lista={pendentes} conteudo={conteudo} />
+        </PainelConfirmacao>
+      ) : null}
+    </View>
+  );
+}
+
+/** Os exercícios avançados agrupados pela sessão (na ordem do plano), até `LINHAS_NO_AVISO` linhas e o resto contado. */
+function ListaDoAviso({ lista, conteudo }: { lista: ExercicioAvancado[]; conteudo: Pick<ConteudoTreino, 'sessoes'> }) {
+  const { cores } = useTema();
+  const mostrados = lista.slice(0, LINHAS_NO_AVISO);
+  const resto = lista.length - mostrados.length;
+  const grupos = conteudo.sessoes
+    .map((s, i) => ({ uid: s.uid, rotulo: rotuloDaSessao(s, i), linhas: textoDoAvisoDeVoltar(mostrados.filter((e) => e.sessaoUid === s.uid)) }))
+    .filter((g) => g.linhas.length > 0);
+  return (
+    <View style={estilos.lista}>
+      {grupos.map((g) => (
+        <View key={g.uid} style={estilos.grupo}>
+          {conteudo.sessoes.length > 1 ? <Texto variante="rotulo" cor={cores.texto}>{g.rotulo}</Texto> : null}
+          {g.linhas.map((l, i) => <Texto key={i} variante="suave">{`• ${l}`}</Texto>)}
+        </View>
+      ))}
+      {resto > 0 ? <Texto variante="suave">{`e mais ${resto} ${resto === 1 ? 'exercício' : 'exercícios'}`}</Texto> : null}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), alignSelf: 'flex-start' },
+  porCima: { zIndex: 10 },
+  lista: { gap: espaco(1.5) },
+  grupo: { gap: espaco(0.5) },
+});

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ResumoDoBloco } from '../../dominio/editorDeTreino';
 import { colunasDasSeries } from './colunasDasSeries';
-import { TabelaDeBlocos, type LinhaDoBloco } from './TabelaDeBlocos';
+import { descansoSemQuebra, TabelaDeBlocos, type LinhaDoBloco } from './TabelaDeBlocos';
 
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../../tema/tokens').ESCURO, variante: 'escuro', bordas: { item: 1 }, fatorTexto: 1 }),
@@ -90,5 +90,33 @@ describe('TabelaDeBlocos (linha fechada, 27/11)', () => {
     const raiz = montar({ nova: { rotulo: 'Nova série', aoTocar } });
     Renderer.act(() => raiz.root.find((x) => x.props.testID === 'nova-serie' && typeof x.props.onPress === 'function').props.onPress());
     expect(aoTocar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TabelaDeBlocos: descanso que quebra só entre os valores (D12, modo simples)', () => {
+  it('espaço não separável dentro de cada valor, vírgula e espaço comum entre eles; o nome acessível não muda', () => {
+    expect(descansoSemQuebra('1 min 30 s, 2 min')).toBe('1 min 30 s, 2 min');
+    const raiz = montar({ linhas: [linha('1', { descanso: '1 min 30 s, 2 min' })] });
+    expect(textos(raiz)).toContain('1 min 30 s, 2 min');
+    const botao = raiz.root.findAll((x) => x.props.accessibilityRole === 'button' && typeof x.props.onPress === 'function')[0];
+    expect(botao.props.accessibilityLabel).toContain('1 min 30 s, 2 min');
+  });
+});
+
+describe('TabelaDeBlocos: somente leitura (exercício avançado no modo Simples)', () => {
+  it('itens de lista com o mesmo nome, sem botão, ⋯, "+ Nova série" nem a coluna do chevron', () => {
+    const raiz = montar({ somenteLeitura: true, linhas: [linha('1'), linha('2')], nova: { rotulo: 'Nova série', aoTocar: () => undefined }, aoMover: () => undefined, aoSoltar: () => undefined });
+    const itens = raiz.root.findAll((x) => x.props.role === 'listitem' && typeof x.type === 'string');
+    expect(itens).toHaveLength(2);
+    expect(String(itens[0].props['aria-label'])).toContain('Série 1 · WS');
+    expect(raiz.root.findAll((x) => typeof x.props.onPress === 'function')).toHaveLength(0);
+    expect(raiz.root.findAll((x) => x.props.testID === 'cabecalho-chevron')).toHaveLength(0);
+    expect(raiz.root.findAll((x) => x.props.role === 'list' && typeof x.type === 'string')).toHaveLength(1);
+  });
+
+  it('sem a prop, igual a hoje: a coluna do chevron e a linha como botão', () => {
+    const raiz = montar();
+    expect(raiz.root.findAll((x) => x.props.testID === 'cabecalho-chevron').length).toBeGreaterThan(0);
+    expect(raiz.root.findAll((x) => x.props.accessibilityRole === 'button').length).toBeGreaterThan(0);
   });
 });

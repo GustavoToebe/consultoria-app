@@ -202,6 +202,15 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
               valor={preferencias.previaNoEditor} aoMudar={(previaNoEditor) => mudar({ previaNoEditor })} />
           </LinhaDeConfiguracao></Util>
         ),
+        // Nulo = nunca escolheu: o "Novo treino" pergunta (e recomenda o Simples); o editor aberto direto fica no Avançado.
+        aluno ? null : (
+          <Util key="modo-do-editor"><LinhaDeConfiguracao nome="Modo do editor de treino"
+            descricao="Como o editor abre os treinos neste aparelho. O treino é o mesmo nos dois modos.">
+            <Escolha descricao="Modo do editor de treino"
+              opcoes={[{ valor: null, rotulo: 'Escolher a cada treino novo' }, { valor: 'SIMPLES', rotulo: 'Simples' }, { valor: 'AVANCADO', rotulo: 'Avançado' }]}
+              valor={preferencias.modoDoEditor} aoMudar={(modoDoEditor) => mudar({ modoDoEditor })} />
+          </LinhaDeConfiguracao></Util>
+        ),
         escolheUnidade ? (
           <Util key="unidade"><LinhaDeConfiguracao nome="Unidade da carga" descricao={aluno
             ? 'Como você vê e digita o peso. O registro fica em kg; trocar não muda o que já foi registrado.'

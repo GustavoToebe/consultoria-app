@@ -7,6 +7,8 @@ import { agrupar } from '../../dominio/agrupamento';
 import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
 import { LARGURA_DA_LISTA_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
+import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { motivosAvancados } from '../../dominio/modoSimples';
 import { blocoSemDescanso, TEXTO_FALTA_DESCANSO } from '../../dominio/pontosParaRevisar';
 import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
@@ -61,6 +63,8 @@ interface PropsDoItem {
    * mesmo `descansoPorSerie` do cartão. Sem ele, só o exercício solto entra na pendência "Falta o descanso".
    */
   descansoPorSerie?: boolean;
+  /** Modo Simples: o exercício que não cabe na linha simples ganha o selo neutro "Avançado" (só sem pendência). */
+  simples?: boolean;
 }
 
 /** "Falta o descanso" (SERIE-ABERTA 0.6): a mesma regra de `pontosDaSessao` (cardio e descanso só do grupo ficam fora). */
@@ -78,9 +82,10 @@ export function seloDoItem(estado: EstadoDoExercicio, semDescanso: boolean): Est
 }
 
 /** Item da lista: o `ItemDaListaDoEditor` com o selo de pendência e a linha das séries (`linhaDoExercicio`). */
-export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, escolhido, comProblema, aoEscolher, alca, descansoPorSerie }: PropsDoItem) {
+export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, escolhido, comProblema, aoEscolher, alca, descansoPorSerie, simples }: PropsDoItem) {
   const estado = useMemo(() => estadoDoExercicio(e, config), [e, config]);
-  const selo = seloDoItem(estado, faltaODescanso(e, descansoPorSerie ?? !e.grupoUid));
+  const avancado = useMemo(() => !!simples && motivosAvancados(e, config ?? CONFIGURACAO_PADRAO).length > 0, [simples, e, config]);
+  const selo = seloDoItem(estado, faltaODescanso(e, descansoPorSerie ?? !e.grupoUid)) ?? (avancado ? { tipo: 'neutro' as const, texto: 'Avançado' } : undefined);
   // Cardio: o resumo dos blocos ("SIT · 6 × 30 s · ~25 min", "2 blocos · ~30 min"), o mesmo do cabeçalho do inspetor.
   const linha = useMemo(() => (e.modalidade === 'CARDIO' && e.series.length
     ? `Cardio · ${resumoDaLista(e.series.map((s) => s.cardio ?? blocoContinuo()))}`

@@ -16,6 +16,7 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
+import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { useSecoesAbertas } from '../ui/useSecoesAbertas';
@@ -39,6 +40,7 @@ export function FolhaReceitas({
   explicacao,
   config,
   seriesAtuais = 0,
+  selo,
   aoUsar,
   aoFechar,
 }: {
@@ -49,11 +51,15 @@ export function FolhaReceitas({
   config?: Configuracao | null;
   /** Quantas séries o exercício já tem (só receita de séries): com alguma, cada receita oferece substituir ou acrescentar. */
   seriesAtuais?: number;
+  /** Selo neutro ao lado do nome do modelo (o "Simples" do dia pronto); nulo = sem selo. Não vale nas receitas de séries. */
+  selo?: (r: Receita) => string | null;
   /** `modo` só vem na receita de séries; os outros tipos ignoram. */
   aoUsar: (r: Receita, modo?: ModoDaReceita) => void;
   aoFechar: () => void;
 }) {
   const { dados, erro, carregando, recarregar } = useCarregar(`receitas:${tipo}`, () => listarReceitas(tipo));
+  // Uma vez por lista (o React Compiler guarda enquanto `dados` e `selo` não mudam).
+  const selos = selo && dados ? new Map(dados.map((r) => [r.id, selo(r)])) : null;
   return (
     <Folha visivel titulo={titulo} aoFechar={aoFechar}>
       {explicacao ? <Texto variante="suave">{explicacao}</Texto> : null}
@@ -61,7 +67,7 @@ export function FolhaReceitas({
       {!dados && carregando ? <Esqueleto /> : null}
       {dados && dados.length === 0 ? <Vazio titulo="Sem modelos deste tipo" texto="Cadastre um modelo em Planejamento para reutilizá-la nos planos." /> : null}
       {dados && dados.length > 0 && tipo === 'SERIES' ? <ReceitasDeSeries receitas={dados} config={config} seriesAtuais={seriesAtuais} aoUsar={aoUsar} /> : null}
-      {dados && tipo !== 'SERIES' ? dados.map((r) => <ModeloSimples key={r.id} receita={r} tipo={tipo} aoUsar={aoUsar} />) : null}
+      {dados && tipo !== 'SERIES' ? dados.map((r) => <ModeloSimples key={r.id} receita={r} tipo={tipo} selo={selos?.get(r.id) ?? null} aoUsar={aoUsar} />) : null}
     </Folha>
   );
 }
@@ -75,12 +81,17 @@ function linhaDoModelo(tipo: TipoReceita, conteudo: unknown): string | null {
   return `${tipo === 'PLANO_TREINO' ? 'Estrutura de semana' : 'Estrutura do dia'} · ${metadados}`;
 }
 
-function ModeloSimples({ receita: r, tipo, aoUsar }: { receita: Receita; tipo: TipoReceita; aoUsar: (r: Receita) => void }) {
+function ModeloSimples({ receita: r, tipo, selo, aoUsar }: { receita: Receita; tipo: TipoReceita; selo: string | null; aoUsar: (r: Receita) => void }) {
   const { cores } = useTema();
   const linha = linhaDoModelo(tipo, r.conteudo);
   return (
     <View style={[estilos.receita, { borderColor: cores.borda }]}>
-      <Texto variante="subtitulo">{r.nome}</Texto>
+      {selo ? (
+        <View style={estilos.nomeComSelo}>
+          <Texto variante="subtitulo" style={estilos.nome}>{r.nome}</Texto>
+          <Selo texto={selo} />
+        </View>
+      ) : <Texto variante="subtitulo">{r.nome}</Texto>}
       {linha ? <Texto variante="suave" numerico>{linha}</Texto> : null}
       {r.descricao ? <Texto variante="suave">{r.descricao}</Texto> : null}
       <View style={estilos.botoes}>
@@ -195,6 +206,8 @@ const estilos = StyleSheet.create({
   lista: { gap: espaco(1.5) },
   receita: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   botoes: { flexDirection: 'row', justifyContent: 'flex-end' },
+  nomeComSelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  nome: { flexShrink: 1 },
   sequencia: { gap: espaco(0.75), marginTop: espaco(0.25) },
   peca: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderLeftWidth: 4, borderRadius: 6, paddingVertical: espaco(0.5), paddingHorizontal: espaco(1) },
   seloDoTipo: { borderWidth: 1, borderRadius: 999, paddingHorizontal: espaco(1), paddingVertical: 1 },

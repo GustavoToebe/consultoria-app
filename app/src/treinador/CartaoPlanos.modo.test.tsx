@@ -1,0 +1,168 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+import type { ReactNode } from 'react';
+
+import type { PastaResumo, TipoPlano } from '../api/tipos';
+import { criarPlano, listarPlanos, listarReceitas } from '../api/rotas';
+import { router } from 'expo-router';
+import type { ModoDoEditor } from '../dominio/preferencias';
+import { GuardaDeSaida } from '../ui/GuardaDeSaida';
+import { CartaoPlanos } from './CartaoPlanos';
+
+/**
+ * "Novo treino" pergunta o modo do editor (plano modo-simples, D5/D6/D16): nunca escolheu = Simples recomendado; o
+ * interruptor ligado grava a preferência; o modo vai na URL do editor. Dieta e mobilidade não têm a pergunta.
+ */
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
+  useNavigation: () => ({ addListener: () => () => undefined }),
+  usePathname: () => '/treinador/alunos/aluno-1',
+}));
+jest.mock('../api/rotas', () => ({
+  listarPlanos: jest.fn(),
+  listarReceitas: jest.fn(() => Promise.resolve([])),
+  criarPlano: jest.fn(),
+  replicarPlano: jest.fn(),
+  excluirPlano: jest.fn(),
+  versaoPlano: jest.fn(),
+}));
+jest.mock('../sessao/SessaoProvider', () => ({
+  useSessao: () => ({ pode: () => true, temFuncionalidade: () => true, usuario: { id: 'u1', papel: 'TREINADOR', nome: 'Treinador' } }),
+}));
+const mockTema: { modoDoEditor: ModoDoEditor | null; escolher: jest.Mock } = { modoDoEditor: null, escolher: jest.fn() };
+jest.mock('../tema/TemaProvider', () => ({
+  useTema: () => ({
+    cores: require('../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1,
+    preferencias: { animacoes: false, modoDoEditor: mockTema.modoDoEditor }, escolherPreferencia: mockTema.escolher,
+  }),
+}));
+jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }));
+jest.mock('../ui/useAvisoDoPlano', () => ({ useAvisoDoPlano: () => () => false }));
+jest.mock('../ui/Botao', () => ({
+  Botao: ({ rotulo, rotuloAcessivel, aoTocar, desabilitado }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; desabilitado?: boolean }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: () => { if (!desabilitado) aoTocar(); } }),
+}));
+jest.mock('../ui/IconeBotao', () => ({ IconeBotao: () => null }));
+jest.mock('../ui/Texto', () => ({
+  Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
+}));
+jest.mock('../ui/Campo', () => ({ Campo: () => null }));
+// Cada opção vira um botão com o rótulo; o grupo leva o rótulo dele e a opção marcada.
+jest.mock('../ui/Escolha', () => ({
+  Escolha: ({ rotulo, opcoes, valor, aoMudar }: { rotulo?: string; opcoes: { valor: unknown; rotulo: string }[]; valor: unknown; aoMudar: (v: unknown) => void }) => {
+    const React = require('react') as typeof import('react');
+    const { View, Pressable } = require('react-native') as typeof import('react-native');
+    return React.createElement(View, { accessibilityLabel: `escolha:${rotulo ?? ''}` },
+      opcoes.map((o) => React.createElement(Pressable, { key: o.rotulo, accessibilityLabel: o.rotulo, accessibilityState: { checked: o.valor === valor }, onPress: () => aoMudar(o.valor) })));
+  },
+}));
+jest.mock('../ui/Campos', () => ({
+  CampoData: () => null,
+  Interruptor: ({ rotulo, valor, aoMudar }: { rotulo: string; valor: boolean; aoMudar: (v: boolean) => void }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotulo, accessibilityState: { checked: valor }, onPress: () => aoMudar(!valor) }),
+}));
+jest.mock('../ui/Esqueleto', () => ({ Esqueleto: () => null }));
+jest.mock('../ui/Estados', () => ({ MensagemErro: () => null, Vazio: () => null }));
+jest.mock('../ui/Selo', () => ({ Selo: () => null }));
+jest.mock('../ui/EntradaEmCascata', () => ({ EntradaEmCascata: ({ children }: { children?: unknown }) => children, usePrimeiraLista: () => false }));
+jest.mock('../ui/FolhaPdfDieta', () => ({ FolhaPdfDieta: () => null }));
+jest.mock('./CopiarParaAluno', () => ({ CopiarParaAluno: () => null }));
+jest.mock('./gerarPdf', () => ({ gerarPdfDoPlano: jest.fn() }));
+jest.mock('../ui/PainelConfirmacao', () => ({ PainelConfirmacao: () => null }));
+jest.mock('../ui/Folha', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  const { useFolhaNoHistorico } = require('../ui/historicoDasFolhas') as typeof import('../ui/historicoDasFolhas');
+  function Folha({ visivel = true, titulo, aoFechar, children, rodape }: { visivel?: boolean; titulo: string; aoFechar: () => void; children?: ReactNode; rodape?: ReactNode }) {
+    const nome = React.useId();
+    useFolhaNoHistorico(aoFechar, { nome, elemento: null });
+    if (!visivel) return null;
+    return React.createElement(View, { accessibilityLabel: `folha:${titulo}` }, children, rodape);
+  }
+  return { Folha, usePortalDaFolha: () => undefined };
+});
+
+const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+type Raiz = import('react-test-renderer').ReactTestRenderer;
+
+const PASTA: PastaResumo = {
+  id: 'pasta-1', alunoId: 'aluno-1', titulo: 'Ciclo 1', inicio: '2026-01-01', fim: '2026-01-31', concluidaEm: null,
+};
+
+function achar(raiz: Raiz, rotulo: string) {
+  return raiz.root.findAll((n) => n.props.accessibilityLabel === rotulo && typeof n.props.onPress === 'function').at(-1);
+}
+
+async function tocar(raiz: Raiz, rotulo: string) {
+  const alvo = achar(raiz, rotulo);
+  if (!alvo) throw new Error(`Não achei “${rotulo}”.`);
+  await Renderer.act(async () => { (alvo.props.onPress as () => void)(); await Promise.resolve(); });
+}
+
+async function abrirNovo(tipo: TipoPlano) {
+  (listarPlanos as jest.Mock).mockResolvedValue([]);
+  (listarReceitas as jest.Mock).mockResolvedValue([]);
+  let raiz!: Raiz;
+  await Renderer.act(async () => {
+    raiz = Renderer.create(
+      <GuardaDeSaida>
+        <CartaoPlanos tipo={tipo} alunoId="aluno-1" pasta={PASTA} novo={{ aberto: true, aoMudar: () => undefined }} />
+      </GuardaDeSaida>,
+    );
+  });
+  await Renderer.act(async () => { await Promise.resolve(); });
+  return raiz;
+}
+
+beforeAll(() => {
+  jest.replaceProperty((require('react-native') as typeof import('react-native')).Platform, 'OS', 'android');
+});
+
+beforeEach(() => {
+  mockTema.modoDoEditor = null;
+  mockTema.escolher.mockClear();
+  (router.push as jest.Mock).mockClear();
+  (criarPlano as jest.Mock).mockResolvedValue({ plano: { id: 'plano-novo' } });
+});
+
+describe('modo do editor no "Novo treino"', () => {
+  it('nunca escolheu: Simples recomendado e marcado, interruptor desligado, não grava e abre no simples', async () => {
+    const raiz = await abrirNovo('treino');
+    expect(achar(raiz, 'Simples (recomendado)')?.props.accessibilityState).toEqual({ checked: true });
+    expect(achar(raiz, 'Usar este modo nos próximos treinos')?.props.accessibilityState).toEqual({ checked: false });
+    await tocar(raiz, 'Criar e abrir');
+    expect(mockTema.escolher).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
+  });
+
+  it('interruptor ligado grava o modo escolhido e abre nele', async () => {
+    const raiz = await abrirNovo('treino');
+    await tocar(raiz, 'Avançado');
+    await tocar(raiz, 'Usar este modo nos próximos treinos');
+    await tocar(raiz, 'Criar e abrir');
+    expect(mockTema.escolher).toHaveBeenCalledWith({ modoDoEditor: 'AVANCADO' });
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=avancado');
+  });
+
+  it('com preferência guardada: abre nela, sem "(recomendado)", e o interruptor já vem ligado', async () => {
+    mockTema.modoDoEditor = 'AVANCADO';
+    const raiz = await abrirNovo('treino');
+    expect(achar(raiz, 'Simples (recomendado)')).toBeUndefined();
+    expect(achar(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(achar(raiz, 'Usar este modo nos próximos treinos')?.props.accessibilityState).toEqual({ checked: true });
+    await tocar(raiz, 'Simples');
+    await tocar(raiz, 'Usar este modo nos próximos treinos');
+    await tocar(raiz, 'Criar e abrir');
+    expect(mockTema.escolher).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
+  });
+
+  it.each<TipoPlano>(['dieta', 'mobilidade'])('%s: sem a pergunta e abre na rota de sempre', async (tipo) => {
+    const raiz = await abrirNovo(tipo);
+    expect(raiz.root.findAll((n) => n.props.accessibilityLabel === 'escolha:Como você quer montar')).toHaveLength(0);
+    expect(achar(raiz, 'Usar este modo nos próximos treinos')).toBeUndefined();
+    await tocar(raiz, 'Criar e abrir');
+    expect(mockTema.escolher).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith(`/treinador/${tipo === 'dieta' ? 'dietas' : 'mobilidades'}/plano-novo`);
+  });
+});

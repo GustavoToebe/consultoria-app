@@ -32,7 +32,7 @@ jest.mock('../sessao/SessaoProvider', () => ({
   useSessao: () => ({ pode: () => true, temFuncionalidade: () => true, usuario: { id: 'u1', papel: 'TREINADOR', nome: 'Treinador' } }),
 }));
 jest.mock('../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false } }),
+  useTema: () => ({ cores: require('../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, modoDoEditor: null }, escolherPreferencia: jest.fn() }),
 }));
 jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }));
 jest.mock('../ui/useAvisoDoPlano', () => ({ useAvisoDoPlano: () => () => false }));
@@ -51,7 +51,7 @@ jest.mock('../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
 jest.mock('../ui/Campo', () => ({ Campo: () => null }));
-jest.mock('../ui/Campos', () => ({ CampoData: () => null }));
+jest.mock('../ui/Campos', () => ({ CampoData: () => null, Interruptor: () => null }));
 jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../ui/Estados', () => ({ MensagemErro: () => null, Vazio: () => null }));
@@ -194,7 +194,7 @@ describe('guarda dentro da Folha no celular', () => {
     await Renderer.act(async () => { tocar(raiz, 'Criar e abrir')(); await Promise.resolve(); });
     await Renderer.act(async () => { tocar(raiz, 'Sair sem salvar')(); });
     expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo');
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
   });
 
   it('Replicar e abrir pergunta na hora e, ao confirmar, abre o editor uma vez', async () => {

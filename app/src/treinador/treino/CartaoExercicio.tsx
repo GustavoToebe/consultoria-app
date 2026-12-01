@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink, Weight } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -7,6 +7,8 @@ import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
 import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
 import { MODALIDADES } from '../../dominio/modalidades';
+import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { motivosAvancados } from '../../dominio/modoSimples';
 import { erroDaCadencia, erroDaIsometria, normalizarCadencia, temCadenciaEIsometria, textoExecucao } from '../../dominio/execucaoDoExercicio';
 import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
@@ -34,6 +36,8 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { estadoDoExercicio } from './estadoDoExercicio';
+import { SimplesCargaOpcional } from './SimplesCargaOpcional';
+import { SimplesLinhaDeSeries } from './SimplesLinhaDeSeries';
 
 export interface PropsDoCartaoExercicio {
   exercicio: ExercicioPlano;
@@ -74,6 +78,13 @@ export interface PropsDoCartaoExercicio {
   /** "Mover para outra sessão" no ⋯ (R1128-C11): as sessões do plano, a atual desabilitada; sem eles a ação não aparece. */
   destinos?: DestinoDoMover[];
   aoMoverParaSessao?: (sessao: number) => void;
+  /**
+   * Modo Simples (`docs/planos/modo-simples-do-editor.md`): no lugar da tabela de séries, uma linha editável
+   * (`SimplesLinhaDeSeries`); o exercício que não cabe nela ganha o selo "Avançado" e fica só para ver. Sem ela, o de hoje.
+   */
+  simples?: boolean;
+  /** "Editar no Avançado" do exercício avançado no modo Simples. */
+  aoMudarParaAvancado?: () => void;
 }
 
 /**
@@ -100,6 +111,12 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const mudar = (parcial: Partial<ExercicioPlano>) => p.aoMudar({ ...e, ...parcial });
   // Estado do exercício na faixa, pela mesma validação da publicação, ao vivo (protótipo de 30/10).
   const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
+  // Modo Simples: por que o exercício não cabe na linha (vazio = cabe). Sem metodologia, a padrão (como o `EditorSeries`).
+  const cfg = p.config ?? CONFIGURACAO_PADRAO;
+  const motivos = useMemo(() => (p.simples ? motivosAvancados(e, cfg) : []), [p.simples, e, cfg]);
+  const avancado = motivos.length > 0;
+  const semCarga = e.unidade === 'nenhuma';
+  const [editandoCarga, setEditandoCarga] = useState(false);
   const comErro = p.comProblema || estado.tipo === 'perigo';
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
@@ -119,6 +136,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const acoesDoMenu = [
     ...acoesDeMover({ nome: nomeDoExercicio, posicao: p.posicao, total: p.total, aoMover: p.aoMover }),
     ...(aoMoverParaSessao ? [{ rotulo: 'Mover para outra sessão…', detalhe: `Leva ${nomeDoExercicio} para outro dia do plano.`, Icone: CalendarDays, aoTocar: () => setEscolhendoSessao(true) }] : []),
+    ...(p.simples && !avancado && !cardio && !semCarga
+      ? [{ rotulo: 'Carga (opcional)', detalhe: `Uma carga para todas as séries de ${nomeDoExercicio}.`, Icone: Weight, aoTocar: () => setEditandoCarga(true) }] : []),
   ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);
   // Fechada, a seção diz também o que falta ("Agachamento livre · sem vídeo · sem cadência", 27/11).
@@ -205,15 +224,25 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
       </View>
       {/* Sem séries, "Usar receita" fica no estado vazio do `EditorSeries` (D13), não duas vezes. */}
-      {cardio || !total ? null : <View style={estilos.acoesDasSeries}>
+      {cardio || !total || p.simples ? null : <View style={estilos.acoesDasSeries}>
         <Botao rotulo="Usar receita de séries" tipo="acao" Icone={NotebookTabs} aoTocar={p.aoUsarReceita} />
         <Botao rotulo="Salvar como receita" rotuloAcessivel="Salvar como receita de séries" tipo="secundario" Icone={Save} aoTocar={p.aoSalvarReceita} />
       </View>}
     </View>
-    {cardio
+    {avancado ? <View style={estilos.avancado}>
+      <Texto>{`Este exercício usa: ${motivos.join(' · ')}. No modo Simples ele fica só para ver.`}</Texto>
+      {p.aoMudarParaAvancado ? <View style={estilos.botaoAvancado}>
+        <Botao rotulo="Editar no Avançado" rotuloAcessivel={`Editar no Avançado: ${nomeDoExercicio}`} tipo="secundario" aoTocar={p.aoMudarParaAvancado} />
+      </View> : null}
+    </View> : null}
+    {p.simples && !avancado
+      ? <SimplesLinhaDeSeries exercicio={e} config={cfg} semCarga={semCarga} aoMudar={p.aoMudar} />
+      // Cardio avançado (distância, ritmo, zona, intervalado): só o resumo do título, os motivos e o botão.
+      : avancado && cardio ? null
+      : cardio
       ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoMudar={(series) => mudar({ series })}
         blocoAbertoUid={p.grupoAbertoUid} aoAbrirBloco={p.aoAbrirGrupo} />
-      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={e.unidade === 'nenhuma'}
+      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={semCarga} somenteLeitura={avancado}
         aoUsarReceita={p.aoUsarReceita}
         descansoPorSerie={p.descansoPorSerie !== false} aoMudar={(series) => mudar({ series })}
         grupoAbertoUid={p.grupoAbertoUid} aoAbrirGrupo={p.aoAbrirGrupo} />}
@@ -251,7 +280,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           <Texto variante="pequeno" numerico>{[...new Set([`Exercício ${p.posicao + 1} de ${p.total}`, p.grupoMuscular, e.modalidade ? MODALIDADES[e.modalidade] : null])].filter(Boolean).join(' · ')}</Texto>
           <View style={estilos.linhaDoNome}>
             <Texto variante="bloco" style={estilos.nome}>{e.nome || 'sem nome'}</Texto>
-            {estado.tipo === 'sucesso' ? null : <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} />}
+            {estado.tipo !== 'sucesso' ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} />
+              : avancado ? <Selo texto="Avançado" tipo="neutro" /> : null}
           </View>
           {/* Fechado, o resumo e os atributos; aberto, eles estão nos próprios campos logo abaixo. "Fora da biblioteca" não
               tem campo: fica também aberto. */}
@@ -276,6 +306,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         </View>
       </View>
       {menu ? <FolhaDeAcoes titulo={e.nome || 'Exercício sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
+      {editandoCarga ? <SimplesCargaOpcional exercicio={e} config={cfg} aoMudar={p.aoMudar} aoFechar={() => setEditandoCarga(false)} /> : null}
       {/* Lista própria, não `FolhaDeAcoes`: a chave lá é o rótulo, e duas sessões podem ter o mesmo nome. */}
       {escolhendoSessao && aoMoverParaSessao ? (
         <Folha visivel titulo={`Mover ${nomeDoExercicio} para…`} aoFechar={() => setEscolhendoSessao(false)}>
@@ -327,6 +358,8 @@ const estilos = StyleSheet.create({
   linhaExecucao: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5), alignItems: 'flex-start' },
   cadencia: { width: 200 },
   isometria: { width: 120 },
+  avancado: { gap: espaco(1), maxWidth: LARGURA_TEXTO_CORRIDO },
+  botaoAvancado: { alignItems: 'flex-start' },
   // Separa o contexto do exercício das séries.
   divisor: { marginVertical: espaco(0.5) },
 });

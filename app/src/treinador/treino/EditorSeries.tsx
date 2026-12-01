@@ -46,6 +46,8 @@ interface Props {
   descansoPorSerie?: boolean;
   /** Abre a folha de receitas; com ela, o estado vazio oferece "Usar receita" antes dos botões de tipo (D13). */
   aoUsarReceita?: () => void;
+  /** Só para ver (o exercício avançado no modo Simples): a tabela sem abrir, mover, arrastar nem "+ Nova série". */
+  somenteLeitura?: boolean;
 }
 
 /** A ordem dos botões de 1 clique do "+ Nova série" (FS, WS, Back off, Aquecimento), pelo papel do tipo. */
@@ -61,7 +63,7 @@ const TECNICAS_DE_1_CLIQUE: TipoDeTecnica[] = ['REST_PAUSE', 'CLUSTER', 'DROP_SE
  * O bloco aberto é congelado (R1128-C03, `dominio/blocoAberto`): enquanto está aberto, as mudanças valem só para as séries
  * dele e ele não junta com o vizinho; ao fechar (ou abrir outro), vale de novo o agrupamento.
  */
-export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita }: Props) {
+export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita, somenteLeitura = false }: Props) {
   const { identificacao, cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
@@ -161,8 +163,27 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
     aoQuantidade={(n) => aoMudar(mudarQuantidade(series, g, n, cfg))}
     aoRestPauseNaUltima={() => aoMudar(restPauseNestaSerie(series, g, cfg), undefined, { sair: [g.series[g.series.length - 1].uid] })}
     aoRemover={() => aoMudar(removerGrupo(series, g))} /> : null;
+  const linhas = grupos.map((x, i) => {
+    const faltaCarga = !cardio && faltaCargaNoGrupo(validacao.porSerieErros, x);
+    const chaveCor = corDoTipoDeSerie(x.series[0].tipo, papelDe(cfg, x.series[0].tipo));
+    const tipo = cardio ? undefined : tipos.find((t) => t.valor === x.series[0].tipo)?.rotulo ?? nomeDoTipo(cfg, x.series[0].tipo);
+    return {
+      valor: x.series[0].uid,
+      rotulo: `Série ${i + 1}${tipo ? ` · ${tipo}` : ''}`,
+      serie: `Série ${i + 1}`,
+      tipo,
+      ...comCor(corDaSerie(preferencias?.corDasSeries ?? 'TIPO', chaveCor, identificacao, cores)),
+      carga: cardio ? '—' : faltaCarga ? FALTA_A_CARGA : cargaDoBloco(x, cfg, unidade),
+      cargaFalta: faltaCarga,
+      // Cardio e membro de grupo com o descanso depois da volta não acusam "Falta o descanso".
+      resumo: resumoDoBloco(x, cfg, { ignorarDescanso: cardio || !descansoPorSerie }),
+      problema: problemaDaAba(nivelDoGrupo(validacao.porSerieErros, x)),
+      edicao: `Editando série ${i + 1}${cardio ? '' : `, ${tituloDoGrupoDeSeries(x, cfg)}`}`,
+    };
+  });
   return <View style={estilos.lista} onLayout={medir}>
-    {grupos.length > 0 ? <TabelaDeBlocos ativa={uidAberto} aoMudar={(uid) => { setUidDaNova(null); abrirBloco(uid ?? NENHUM_BLOCO_ABERTO); }}
+    {grupos.length > 0 && somenteLeitura ? <TabelaDeBlocos somenteLeitura ativa={null} aoMudar={() => undefined} empilhado={empilhado} semCarga={semCarga} linhas={linhas} />
+      : grupos.length > 0 ? <TabelaDeBlocos ativa={uidAberto} aoMudar={(uid) => { setUidDaNova(null); abrirBloco(uid ?? NENHUM_BLOCO_ABERTO); }}
       empilhado={empilhado} detalhe={editor}
       // "Mover para cima/baixo" do ⋯ de cada linha (a alternativa ao arrastar): o bloco anda e a aberta vai junto.
       aoMover={(i, d) => aoMudar(moverBloco(series, grupos, i, d))}
@@ -173,32 +194,15 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
         aoMudar(reordenarPorPassos(series, para, (s) => blocos(s).findIndex((x) => x.series.some((y) => y.uid === uid)), (s, i, d) => moverBloco(s, blocos(s), i, d)));
       }}
       semCarga={semCarga}
-      linhas={grupos.map((x, i) => {
-        const faltaCarga = !cardio && faltaCargaNoGrupo(validacao.porSerieErros, x);
-        const chaveCor = corDoTipoDeSerie(x.series[0].tipo, papelDe(cfg, x.series[0].tipo));
-        const tipo = cardio ? undefined : tipos.find((t) => t.valor === x.series[0].tipo)?.rotulo ?? nomeDoTipo(cfg, x.series[0].tipo);
-        return {
-          valor: x.series[0].uid,
-          rotulo: `Série ${i + 1}${tipo ? ` · ${tipo}` : ''}`,
-          serie: `Série ${i + 1}`,
-          tipo,
-          ...comCor(corDaSerie(preferencias?.corDasSeries ?? 'TIPO', chaveCor, identificacao, cores)),
-          carga: cardio ? '—' : faltaCarga ? FALTA_A_CARGA : cargaDoBloco(x, cfg, unidade),
-          cargaFalta: faltaCarga,
-          // Cardio e membro de grupo com o descanso depois da volta não acusam "Falta o descanso".
-          resumo: resumoDoBloco(x, cfg, { ignorarDescanso: cardio || !descansoPorSerie }),
-          problema: problemaDaAba(nivelDoGrupo(validacao.porSerieErros, x)),
-          edicao: `Editando série ${i + 1}${cardio ? '' : `, ${tituloDoGrupoDeSeries(x, cfg)}`}`,
-        };
-      })}
+      linhas={linhas}
       // Cheio, a linha sai do fim da tabela: o botão desabilitado com o motivo fica embaixo dela.
       nova={cheio ? undefined : { rotulo: rotuloDaNova, aoTocar: aoNova }} />
       : <View style={estilos.vazio}>
         <Texto variante="suave">Nenhuma série ainda.</Texto>
-        {aoUsarReceita ? <LinhaDeAcoes><Botao rotulo="Usar receita de séries" tipo="acao" Icone={NotebookTabs} aoTocar={aoUsarReceita} /></LinhaDeAcoes> : null}
-        {botoesDaNova ?? <LinhaDeAcoes>{nova}</LinhaDeAcoes>}
+        {aoUsarReceita && !somenteLeitura ? <LinhaDeAcoes><Botao rotulo="Usar receita de séries" tipo="acao" Icone={NotebookTabs} aoTocar={aoUsarReceita} /></LinhaDeAcoes> : null}
+        {somenteLeitura ? null : botoesDaNova ?? <LinhaDeAcoes>{nova}</LinhaDeAcoes>}
       </View>}
-    {grupos.length > 0 && cheio ? <LinhaDeAcoes>{nova}</LinhaDeAcoes> : null}
+    {grupos.length > 0 && cheio && !somenteLeitura ? <LinhaDeAcoes>{nova}</LinhaDeAcoes> : null}
     <ErroDoCampo mensagem={validacao.daLista.series} />
     <AvisoDoCampo mensagem={validacao.avisosDaLista.series} />
   </View>;

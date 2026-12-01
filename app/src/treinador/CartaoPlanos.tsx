@@ -13,6 +13,7 @@ import { dataParaTela, hojeIso } from '../dominio/formatos';
 import { rotuloDoNovoPlano, tituloDaFolhaDaPasta, vazioDoTipo } from '../dominio/folhaDaPasta';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { proximoPeriodo } from '../dominio/periodo';
+import type { ModoDoEditor } from '../dominio/preferencias';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
@@ -20,7 +21,7 @@ import { useAviso } from '../ui/Aviso';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { Botao } from '../ui/Botao';
 import { Campo } from '../ui/Campo';
-import { CampoData } from '../ui/Campos';
+import { CampoData, Interruptor } from '../ui/Campos';
 import { ParDeDatas } from '../ui/CamposEmLinha';
 import { Escolha } from '../ui/Escolha';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
@@ -230,6 +231,11 @@ function FolhaNovoPlano({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const avisarDoPlano = useAvisoDoPlano(aoNavegar);
+  // Só o treino escolhe o modo do editor (plano modo-simples, D5/D6): nunca escolheu = Simples recomendado e marcado.
+  const { preferencias, escolherPreferencia } = useTema();
+  const escolhido = preferencias.modoDoEditor;
+  const [modo, setModo] = useState<ModoDoEditor>(escolhido ?? 'SIMPLES');
+  const [lembrar, setLembrar] = useState(escolhido != null);
 
   const valido =
     titulo.trim() !== '' &&
@@ -249,8 +255,11 @@ function FolhaNovoPlano({
       copiarDoPlanoId: origem === 'copia' ? (copiaId ?? undefined) : undefined,
     }).then(
       (d) => {
+        // A preferência só muda com o plano criado; desligado, fica como estava. O modo vai na URL do editor (D16).
+        if (tipo === 'treino' && lembrar) escolherPreferencia({ modoDoEditor: modo });
+        const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${modo === 'SIMPLES' ? 'simples' : 'avancado'}` as const : rotaDoEditor(tipo, d.plano.id);
         aoFechar();
-        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(rotaDoEditor(tipo, d.plano.id)); });
+        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(destino); });
       },
       (e: unknown) => {
         setSalvando(false);
@@ -302,6 +311,25 @@ function FolhaNovoPlano({
           valor={copiaId}
           aoMudar={setCopiaId}
         />
+      ) : null}
+      {tipo === 'treino' ? (
+        <>
+          <Escolha
+            rotulo="Como você quer montar"
+            opcoes={[
+              { valor: 'SIMPLES', rotulo: escolhido == null ? 'Simples (recomendado)' : 'Simples' },
+              { valor: 'AVANCADO', rotulo: 'Avançado' },
+            ]}
+            valor={modo}
+            aoMudar={setModo}
+          />
+          <Texto variante="pequeno">
+            {modo === 'SIMPLES'
+              ? 'Uma linha por exercício: séries, repetições e descanso. Dá para trocar no topo do editor.'
+              : 'A tabela de séries completa: tipos, técnicas, carga em % e aquecimento.'}
+          </Texto>
+          <Interruptor rotulo="Usar este modo nos próximos treinos" valor={lembrar} aoMudar={setLembrar} ajuda="Dá para mudar em Aparência e preferências." />
+        </>
       ) : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
     </Folha>

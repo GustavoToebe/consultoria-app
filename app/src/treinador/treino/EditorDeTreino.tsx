@@ -72,6 +72,9 @@ import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTr
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
+import { SimplesSessaoVazia } from './SimplesSessaoVazia';
+import { SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
+import { herdarDoDeCima } from '../../dominio/modoSimples';
 import { EscolhaDoExercicio } from './EscolhaDoExercicio';
 import { FolhasDoTreino, type FolhaDoTreino } from './FolhasDoTreino';
 import { ID_DO_INSPETOR, InspetorDoExercicio, type PropsDoInspetor } from './InspetorDoExercicio';
@@ -96,8 +99,11 @@ import { trilhaDoPlano } from '../plano/trilha';
 
 /** Exercício alvo da folha; `exercicio` nulo = um novo no fim da sessão, criado só quando se escolhe algo. `cardio` = o item é de cardio. */
 type Alvo = { sessao: number; exercicio: number | null; cardio?: boolean };
-/** `alternativa`: a folha da biblioteca para uma alternativa de troca do exercício `exercicioUid` da sessão `sessao`. */
-type FolhaAberta = FolhaDoTreino | { tipo: 'biblioteca'; alvo: Alvo } | { tipo: 'grupo' } | { tipo: 'alternativa'; sessao: number; exercicioUid: string };
+/**
+ * `alternativa`: a folha da biblioteca para uma alternativa de troca do exercício `exercicioUid` da sessão `sessao`.
+ * `busca` da biblioteca: o termo digitado na sessão vazia do modo Simples, já na busca ao abrir.
+ */
+type FolhaAberta = FolhaDoTreino | { tipo: 'biblioteca'; alvo: Alvo; busca?: string } | { tipo: 'grupo' } | { tipo: 'alternativa'; sessao: number; exercicioUid: string };
 
 /** Troca de exercício da biblioteca que apagaria as séries (de ou para cardio): espera a confirmação. */
 interface TrocaPendente {
@@ -170,6 +176,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState(0);
   // Modelo na web com o menu lateral (SERIE-ABERTA 0.1): título, estado e ações numa faixa só, grudada; fora disso, a barra à parte.
   const cabecalhoUnico = useCabecalhoUnico();
+  // Simples · Avançado (docs/planos/modo-simples-do-editor.md): só a forma de ver; a URL guarda o modo, o conteúdo não muda.
+  const { modo, mudar: mudarModo } = useModoDoEditor();
+  const simples = modo === 'SIMPLES';
 
   const estado = editor.estado;
   if (!estado) {
@@ -324,7 +333,23 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
 
   // O exercício novo só nasce quando se escolhe algo na folha: fechar a folha não deixa um "5." vazio nem rascunho pendente.
   // O cardio entra pela mesma folha, com os cardios da biblioteca, e nasce `CARDIO` (04/11: não há seletor de modalidade).
-  const adicionarExercicio = (si: number, cardio = false) => setFolha({ tipo: 'biblioteca', alvo: { sessao: si, exercicio: null, cardio } });
+  const adicionarExercicio = (si: number, cardio = false, busca?: string) => setFolha({ tipo: 'biblioteca', alvo: { sessao: si, exercicio: null, cardio }, busca });
+
+  /**
+   * "Editar no Avançado" do exercício avançado no Simples: troca o modo, mantém o exercício escolhido e, na web, leva o foco
+   * à primeira linha da tabela de séries dele (sem a tabela à vista, só rola até o exercício).
+   */
+  const editarNoAvancado = (uid: string) => {
+    mudarModo('AVANCADO');
+    escolherExercicio(uid);
+    if (Platform.OS !== 'web') return;
+    setTimeout(() => {
+      const raiz = document.getElementById(ID_DO_INSPETOR) ?? document.getElementById(idDoExercicio(uid));
+      const linha = raiz?.querySelector('[data-testid="cabecalho-das-series"]')?.parentElement?.querySelector<HTMLElement>('[aria-expanded]');
+      if (linha) linha.focus();
+      else mostrarAbaixoDaBarra(document.getElementById(ID_DO_INSPETOR) ? ID_DO_INSPETOR : idDoExercicio(uid));
+    }, ESPERA_DA_SELECAO);
+  };
 
   const blocos = sessaoAtual ? gruposDaSessao(sessaoAtual, config) : [];
   // A folha da alternativa lê o principal pelo uid (o índice pode mudar com a folha aberta); sumiu, a folha não abre.
@@ -377,6 +402,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       const sessoes = c.sessoes.filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
       setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
     },
+    simples,
+    aoMudarParaAvancado: () => editarNoAvancado(e.uid),
   });
 
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
@@ -403,6 +430,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
       barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
+      {/* Primeira linha do corpo (não a barra: no modelo com cabeçalho único ela é nula), à esquerda, em todo editor de treino. */}
+      <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} />
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>
@@ -459,7 +488,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             }
             if (e.uid === escolhido) noInspetor = propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie);
             return <ItemArrastavel key={e.uid} arraste={arraste} indice={ei}>
-              <ItemDaListaDeExercicios exercicio={e} posicao={ei} total={sessaoAtual.exercicios.length} config={config} alca={alca} descansoPorSerie={descansoPorSerie}
+              <ItemDaListaDeExercicios exercicio={e} posicao={ei} total={sessaoAtual.exercicios.length} config={config} alca={alca} descansoPorSerie={descansoPorSerie} simples={simples}
                 escolhido={e.uid === escolhido} comProblema={comErro.has(e.uid)} aoEscolher={() => { escolherExercicio(e.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
             </ItemArrastavel>;
           });
@@ -533,7 +562,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             aoSalvarModelo={() => setFolha({ tipo: 'salvarSessao', indice: indiceSelecionado })}
             {...adicionar}
             adicionarNoFim={!duas}>
-            {vazia !== 'preenchida' ? (
+            {vazia === 'vazia' && simples ? (
+              // Simples: a busca à vista e os atalhos de dia pronto e cópia; o descanso segue a frase da `SessaoVazia`.
+              <SimplesSessaoVazia
+                aoBuscar={(termo) => adicionarExercicio(indiceSelecionado, false, termo || undefined)}
+                aoNovoExercicio={adicionar.aoNovoExercicio}
+                aoNovoCardio={adicionar.aoNovoCardio}
+                aoUsarDiaPronto={() => setFolha({ tipo: 'diaNaSessao', indice: indiceSelecionado })}
+                aoCopiarDia={c.sessoes.some((x, i) => i !== indiceSelecionado && x.exercicios.length > 0) ? () => setFolha({ tipo: 'copiarDia', indice: indiceSelecionado }) : undefined}
+              />
+            ) : vazia !== 'preenchida' ? (
               // Sem exercício: o convite (ou a frase do descanso) no lugar da lista e do editor vazios.
               <SessaoVazia estado={vazia} aoNovoExercicio={adicionar.aoNovoExercicio} aoNovoCardio={adicionar.aoNovoCardio} aoAbrirModelos={adicionar.aoAbrirModelos} />
             ) : duas ? (
@@ -589,6 +627,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         visivel={folha?.tipo === 'biblioteca'}
         multiplo={folha?.tipo === 'biblioteca' && folha.alvo.exercicio === null && !folha.alvo.cardio}
         cardio={folha?.tipo === 'biblioteca' && !!folha.alvo.cardio}
+        buscaInicial={folha?.tipo === 'biblioteca' ? folha.busca : undefined}
         atual={folha?.tipo === 'biblioteca' && folha.alvo.exercicio !== null ? c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio] : undefined}
         aoFechar={() => setFolha(null)}
         aoEscolher={(escolhidos) => {
@@ -608,7 +647,13 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             });
             // Com um grupo escolhido, o inspetor ficaria no grupo: escolher o exercício tira o grupo da seleção.
             escolherExercicio(novos[0].uid);
-            mudarExercicios(si, (lista) => [...lista, ...novos]);
+            // Simples (D9): cada novo herda do de cima (o último da sessão; ao escolher vários, o novo anterior). Uids mantidos.
+            mudarExercicios(si, (lista) => {
+              if (!simples) return [...lista, ...novos];
+              const herdados: ExercicioPlano[] = [];
+              for (const n of novos) herdados.push(herdarDoDeCima(herdados.at(-1) ?? lista.at(-1) ?? null, n, config));
+              return [...lista, ...herdados];
+            });
             return;
           }
           const sessao = c.sessoes[si];

@@ -90,6 +90,7 @@ export function FolhaBiblioteca({
   cardio = false,
   alternativaDe,
   atual,
+  buscaInicial,
   aoEscolher,
   aoFechar,
 }: {
@@ -98,12 +99,14 @@ export function FolhaBiblioteca({
   cardio?: boolean;
   alternativaDe?: ExercicioPlano;
   atual?: ExercicioPlano;
+  /** A busca já preenchida ao abrir (Enter na busca da sessão vazia do modo Simples); sem ela, abre sem busca. */
+  buscaInicial?: string;
   aoEscolher: (escolhidos: (Exercicio | { nome: string })[]) => void;
   aoFechar: () => void;
 }) {
   const { cores } = useTema();
   const prefixo = useId();
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(() => (visivel && buscaInicial) || '');
   // Nulo = os filtros de quando a folha abriu (na troca, o grupo do atual, que só se sabe com a biblioteca carregada).
   const [escolhidos, setEscolhidos] = useState<FiltrosDeExercicios | null>(null);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
@@ -151,7 +154,10 @@ export function FolhaBiblioteca({
   if (visivel !== estavaVisivel) {
     setEstavaVisivel(visivel);
     if (!visivel) { setMarcados(new Set()); setAvisoDoGrupo(null); setBusca(''); setEscolhidos(null); setDestaque(null); setPendente(null); etapa.reiniciar(); }
-    else if (modo === 'aoLado' && lerPainelAberto(guardaDoAparelho())) etapa.abrirSemFoco();
+    else {
+      if (buscaInicial) setBusca(buscaInicial);
+      if (modo === 'aoLado' && lerPainelAberto(guardaDoAparelho())) etapa.abrirSemFoco();
+    }
   }
   // Ao cruzar 1440 ou 1024 com o painel aberto, ele continua aberto com o mesmo valor: o que estava pendente ao lado vira o
   // rascunho; o rascunho de cima vira o pendente ao lado (e vale na lista).

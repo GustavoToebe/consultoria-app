@@ -1,6 +1,8 @@
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino } from '../../api/tipos';
 import { agrupar } from '../../dominio/agrupamento';
+import { avancadosDoPlano, sessaoPreenchidaCom } from '../../dominio/modoSimples';
+import { destinosDoMover } from '../../dominio/moverParaOutraSessao';
 import { aplicarReceitaDePlano, comUidsNovos, normalizarTreino, seriesComReceita, seriesDaReceita, seriesParaReceita, substituir } from '../../dominio/editorTreino';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
@@ -10,6 +12,7 @@ import { FolhaUsarReceita } from './FolhaUsarReceita';
 import { FolhaUsarSemana } from './FolhaUsarSemana';
 import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
+import { ItemDeLista } from '../../ui/ItemDeLista';
 
 type AlvoExistente = { sessao: number; exercicio: number };
 
@@ -22,7 +25,11 @@ export type FolhaDoTreino =
   | { tipo: 'salvarPlano' }
   | { tipo: 'metodologia' }
   | { tipo: 'sessao' }
-  | { tipo: 'salvarSessao'; indice: number };
+  | { tipo: 'salvarSessao'; indice: number }
+  /** Modo Simples, sessão vazia: "Ou comece de um dia pronto" preenche a sessão `indice` (nome e dia ficam). */
+  | { tipo: 'diaNaSessao'; indice: number }
+  /** Modo Simples, sessão vazia: "Copiar de outro dia deste treino" para a sessão `indice`. */
+  | { tipo: 'copiarDia'; indice: number };
 
 interface Props {
   /** A folha aberta no editor; as que não são daqui (biblioteca, grupo) são ignoradas. */
@@ -80,6 +87,38 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
       return <FolhaReceitas tipo="SESSAO_TREINO" titulo="Adicionar dia de treino" aoFechar={fechar} aoUsar={(r) => {
         fechar(); comDesfazer('Dia de treino adicionado.', (a) => ({ ...a, sessoes: [...a.sessoes, ...comUidsNovos(normalizarTreino(r.conteudo)).sessoes] }));
       }} />;
+    case 'diaNaSessao': {
+      const destino = c.sessoes[folha.indice];
+      return <FolhaReceitas tipo="SESSAO_TREINO" titulo="Começar de um dia pronto" aoFechar={fechar}
+        selo={(r) => (avancadosDoPlano(normalizarTreino(r.conteudo), config).length === 0 ? 'Simples' : null)}
+        aoUsar={(r) => {
+          fechar();
+          const origem = normalizarTreino(r.conteudo).sessoes[0];
+          if (!origem || !destino) return;
+          // Pelo uid na hora de aplicar (o índice pode ter mudado com a folha aberta).
+          comDesfazerNoAviso(`Dia “${r.nome}” usado nesta sessão.`, (a) => ({
+            ...a, sessoes: a.sessoes.map((s) => (s.uid === destino.uid ? sessaoPreenchidaCom(s, origem) : s)),
+          }));
+        }} />;
+    }
+    case 'copiarDia': {
+      const destino = c.sessoes[folha.indice];
+      const origens = destinosDoMover(c.sessoes, folha.indice).flatMap((d, i) => (!d.atual && c.sessoes[i].exercicios.length > 0 ? [{ ...d, sessao: c.sessoes[i] }] : []));
+      return (
+        <Folha visivel titulo="Copiar de outro dia" aoFechar={fechar}>
+          {origens.map((o) => (
+            <ItemDeLista key={o.sessao.uid} titulo={o.rotulo} detalhe={o.detalhe} numerico aoTocar={() => {
+              fechar();
+              if (!destino) return;
+              comDesfazerNoAviso(`Exercícios de “${o.rotulo}” copiados.`, (a) => {
+                const daVez = a.sessoes.find((s) => s.uid === o.sessao.uid);
+                return daVez ? { ...a, sessoes: a.sessoes.map((s) => (s.uid === destino.uid ? sessaoPreenchidaCom(s, daVez) : s)) } : a;
+              });
+            }} />
+          ))}
+        </Folha>
+      );
+    }
     case 'salvarSessao':
       return <FolhaSalvarReceita titulo={rotuloSalvarComo('SESSAO_TREINO')} aoFechar={fechar} aoSalvar={async (nome, descricao) => {
         await criarReceita({ tipo: 'SESSAO_TREINO', nome, descricao, conteudo: { ...c, sessoes: [c.sessoes[folha.indice]] } });

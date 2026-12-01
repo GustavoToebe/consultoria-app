@@ -36,7 +36,20 @@ jest.mock('../FolhaDeAcoes', () => {
   return { FolhaDeAcoes: ({ acoes }: { acoes: { rotulo: string; detalhe?: string; aoTocar: () => void }[] }) =>
     acoes.map((a) => <Pressable key={a.rotulo} accessibilityLabel={`${a.rotulo}, ${a.detalhe}`} onPress={a.aoTocar} />) };
 });
-jest.mock('./EditorSeries', () => ({ EditorSeries: () => null, BotaoDeMover: () => null }));
+// As séries viram marcadores com o que interessa ao cartão (somente leitura, linha simples, folha da carga).
+jest.mock('./EditorSeries', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  EditorSeries: ({ somenteLeitura }: { somenteLeitura?: boolean }) => require('react').createElement(require('react-native').View, { accessibilityLabel: somenteLeitura ? 'tabela somente leitura' : 'tabela editavel' }),
+  BotaoDeMover: () => null,
+}));
+jest.mock('./SimplesLinhaDeSeries', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  SimplesLinhaDeSeries: () => require('react').createElement(require('react-native').View, { accessibilityLabel: 'linha simples' }),
+}));
+jest.mock('./SimplesCargaOpcional', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  SimplesCargaOpcional: () => require('react').createElement(require('react-native').View, { accessibilityLabel: 'folha Carga (opcional)' }),
+}));
 jest.mock('./EditorDoCardio', () => ({ EditorDoCardio: () => null }));
 jest.mock('./AlternativasDoExercicio', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -72,7 +85,8 @@ function montar(e: ExercicioPlano, extra: { total?: number; grupoMuscular?: stri
         aoMudar={() => undefined} aoMover={() => undefined} aoRemover={() => undefined}
         aoEscolherDaBiblioteca={() => undefined} aoUsarReceita={() => undefined} aoSalvarReceita={() => undefined}
         destinos={extra.destinos} aoMoverParaSessao={extra.aoMoverParaSessao}
-        aoAdicionarAlternativa={extra.aoAdicionarAlternativa} aoTrocarEmTodas={extra.aoTrocarEmTodas} />,
+        aoAdicionarAlternativa={extra.aoAdicionarAlternativa} aoTrocarEmTodas={extra.aoTrocarEmTodas}
+        simples={extra.simples} aoMudarParaAvancado={extra.aoMudarParaAvancado} />,
     );
   });
   return arvore as Arvore;
@@ -238,5 +252,57 @@ describe('CartaoExercicio: "Mover para outra sessão…" no ⋯ (R1128-C11)', ()
   it('sem destinos (uma sessão só) a ação não existe e, sozinho, o exercício nem tem ⋯', () => {
     const a = montar(base, { destinos: [], aoMoverParaSessao: () => undefined });
     expect(a.root.findAll((n) => n.props.accessibilityLabel === `Mais ações de ${base.nome}`)).toHaveLength(0);
+  });
+});
+
+describe('CartaoExercicio: modo Simples', () => {
+  const rotulos = (a: Arvore) => a.root.findAll((n) => typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel as string);
+  const textosSoltos = (a: Arvore) => a.root.findAll((n) => typeof n.props.children === 'string').map((n) => n.props.children as string);
+  const tocar = (a: Arvore, rotulo: string | RegExp) => {
+    const alvo = a.root.findAll((n) => typeof n.props.onPress === 'function' && (typeof rotulo === 'string' ? n.props.accessibilityLabel === rotulo : rotulo.test(String(n.props.accessibilityLabel ?? ''))))[0];
+    Renderer.act(() => alvo.props.onPress());
+  };
+  const simples = exercicio('ex', { nome: 'Supino de teste', modalidade: 'LIVRE', series: [serie('s1', { descansoSegundos: 90 }), serie('s2', { descansoSegundos: 90 })] });
+  const comAquecimento = { ...simples, series: [serie('a1', { tipo: 'WARM_UP', descansoSegundos: 60 }), ...simples.series] };
+
+  it('sem a prop, o cartão de hoje: tabela editável, receitas e sem selo "Avançado"', () => {
+    const a = montar(comAquecimento, { total: 2 });
+    expect(rotulos(a)).toContain('tabela editavel');
+    expect(rotulos(a)).toContain('Usar receita de séries');
+    expect(textosSoltos(a)).not.toContain('Avançado');
+  });
+
+  it('exercício simples: a linha no lugar da tabela, sem as receitas, e "Carga (opcional)" no ⋯', () => {
+    const a = montar(simples, { simples: true, total: 2 });
+    expect(rotulos(a)).toContain('linha simples');
+    expect(rotulos(a)).not.toContain('tabela editavel');
+    expect(rotulos(a)).not.toContain('Usar receita de séries');
+    expect(rotulos(a)).not.toContain('Salvar como receita de séries');
+    expect(textosSoltos(a)).not.toContain('Avançado');
+    tocar(a, `Mais ações de ${simples.nome}`);
+    tocar(a, /^Carga \(opcional\)/);
+    expect(rotulos(a)).toContain('folha Carga (opcional)');
+  });
+
+  it('exercício avançado: selo, os motivos, "Editar no Avançado" e a tabela só para ver', () => {
+    let mudou = 0;
+    const a = montar(comAquecimento, { simples: true, total: 2, aoMudarParaAvancado: () => { mudou += 1; } });
+    expect(textosSoltos(a)).toContain('Avançado');
+    expect(textosSoltos(a)).toContain('Este exercício usa: 1 série de aquecimento. No modo Simples ele fica só para ver.');
+    expect(rotulos(a)).toContain('tabela somente leitura');
+    expect(rotulos(a)).not.toContain('linha simples');
+    tocar(a, `Editar no Avançado: ${simples.nome}`);
+    expect(mudou).toBe(1);
+    // A carga opcional é só do exercício simples.
+    tocar(a, `Mais ações de ${simples.nome}`);
+    expect(rotulos(a).some((r) => r.startsWith('Carga (opcional)'))).toBe(false);
+  });
+
+  it('cardio avançado (com distância): sem tabela nem linha, só os motivos e o botão', () => {
+    const cardio = exercicio('c', { nome: 'Esteira', modalidade: 'CARDIO', series: [serie('c1', { tipo: null, cardio: { duracaoMin: 20, distanciaKm: 3, ritmo: null, zona: null, intervalos: null } })] });
+    const a = montar(cardio, { simples: true, aoMudarParaAvancado: () => undefined });
+    expect(textosSoltos(a).some((t) => t.startsWith('Este exercício usa: Cardio com distância, ritmo ou intervalos.'))).toBe(true);
+    expect(rotulos(a)).not.toContain('linha simples');
+    expect(rotulos(a)).toContain('Editar no Avançado: Esteira');
   });
 });
