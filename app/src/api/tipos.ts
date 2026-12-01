@@ -50,6 +50,9 @@ export interface MfaAtivacao { codigosDeRecuperacao: string[]; sessao: LoginResp
 
 export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean }
 
+/** O que entra nos totais de volume e séries do treino (consultoria inteira). */
+export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
+
 export interface EuResponse {
   perfil?: PerfilDaEquipe;
   permissoes?: string[];
@@ -98,6 +101,8 @@ export interface EuResponse {
   emailDaConsultoria?: string | null;
   /** Só do aluno: links das redes da consultoria que estão preenchidas (a API só manda as preenchidas); ausente = nenhuma. */
   redesSociaisDaConsultoria?: Partial<Record<RedeDaConsultoria, string>>;
+  /** Só do aluno, sempre presente na API: o que entra nos totais de volume e séries. Ausente = perfil antigo salvo no aparelho (vale TODAS). */
+  totaisContam?: TotaisContam;
   usuario: UsuarioResumo;
   marca: Marca;
   /**
@@ -224,6 +229,8 @@ export type MetaDoPeso = 'REDUZIR' | 'AUMENTAR' | 'SEM_META';
 export interface ConsultoriaResponse {
   marca: Marca;
   versao: number;
+  /** Totais de volume e séries: TODAS (padrão) ou SO_TRABALHO; PUT /consultoria/marca: ausente mantém, null volta a TODAS. */
+  totaisContam?: TotaisContam;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
   diasAtualizacaoPadrao: number | null;
   /** Meta do peso padrão dos alunos (nasce `REDUZIR`). */
@@ -1359,6 +1366,8 @@ export interface SerieFeita {
   id: string;
   serieUid: string;
   tipo: string;
+  /** Papel do tipo da série na metodologia da versão executada; nulo no cardio ou com código fora dela; ausente em histórico de cache antigo. */
+  papel?: 'AQUECIMENTO' | 'PREPARACAO' | 'TRABALHO' | 'POS_TRABALHO' | 'OUTRO' | null;
   trabalho: boolean;
   carga: number | null;
   unidade: string | null;

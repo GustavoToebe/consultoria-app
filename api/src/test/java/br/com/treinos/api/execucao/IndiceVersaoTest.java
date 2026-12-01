@@ -40,6 +40,10 @@ class IndiceVersaoTest {
         assertThat(tipoDe(indice, t.wsUid())).isEqualTo("WS");
         assertThat(tipoDe(indice, t.backOffUid())).isEqualTo("Recuo");
         assertThat(indice.serie(t.wsUid()).orElseThrow().trabalho()).isTrue();
+        // O papel vem da metodologia da versão (o app separa aquecimento e preparação dos totais).
+        assertThat(indice.papel(t.fsUid())).isEqualTo("PREPARACAO");
+        assertThat(indice.papel(t.wsUid())).isEqualTo("TRABALHO");
+        assertThat(indice.papel(t.backOffUid())).isEqualTo("POS_TRABALHO");
     }
 
     @Test
@@ -61,5 +65,9 @@ class IndiceVersaoTest {
         assertThat(tipoDe(indice, semTipo)).isNull();
         assertThat(tipoDe(indice, cardio)).isEqualTo("Cardio");
         assertThat(indice.serie(cardio).orElseThrow().unidade()).isEqualTo("nenhuma");
+        assertThat(indice.papel(ws)).isEqualTo("TRABALHO");
+        assertThat(indice.papel(desconhecida)).as("código fora da metodologia").isNull();
+        assertThat(indice.papel(semTipo)).isNull();
+        assertThat(indice.papel(cardio)).isNull();
     }
 }

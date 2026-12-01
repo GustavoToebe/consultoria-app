@@ -39,6 +39,8 @@ public final class IndiceVersao {
 
     private final UUID alunoId;
     private final Map<UUID, LocalSerie> series = new HashMap<>();
+    /** Papel do tipo da série na metodologia da versão; ausente = cardio ou código que a metodologia não tem. */
+    private final Map<UUID, ConfiguracaoConsultoria.Papel> papeis = new HashMap<>();
     private final Map<UUID, String> nomesSessao = new HashMap<>();
     private final Map<UUID, String> nomesExercicio = new HashMap<>();
     /** Alternativas de cada exercício do plano (por uid), pelo id da biblioteca: a troca "só hoje" do aluno. */
@@ -78,6 +80,10 @@ public final class IndiceVersao {
                                 !cardio && "kg".equals(unidade) && x.etapas() == null
                                         && (x.tecnica() == null || x.tecnica().tipo() == null),
                                 codigo, ordemNoTipo));
+                        ConfiguracaoConsultoria.TipoDeSerie doCodigo = codigo == null ? null : metodologia.tipoPorCodigo(codigo);
+                        if (doCodigo != null && doCodigo.papel() != null) {
+                            papeis.put(x.uid(), doCodigo.papel());
+                        }
                     }
                 }
             }
@@ -110,6 +116,12 @@ public final class IndiceVersao {
 
     public Optional<LocalSerie> serie(UUID serieUid) {
         return Optional.ofNullable(series.get(serieUid));
+    }
+
+    /** Nome do papel do tipo da série na metodologia desta versão ({@code AQUECIMENTO}...); nulo no cardio ou sem o código nela. */
+    public String papel(UUID serieUid) {
+        ConfiguracaoConsultoria.Papel papel = papeis.get(serieUid);
+        return papel == null ? null : papel.name();
     }
 
     /** A sessão existe nesta versão do treino (qualquer tipo de dia, descanso inclusive). */

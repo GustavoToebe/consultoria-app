@@ -82,10 +82,12 @@ public final class ExecucaoDtos {
      * Série registrada. {@code etapas} nulo = registro da série inteira (ou registro antigo, sem detalhe); com etapas,
      * {@code repeticoes} e {@code carga} são o total e a carga comum calculados pelo servidor (nulos quando parcial ou
      * com cargas diferentes). {@code referenciaCarga}/{@code referenciaOrigem}: a referência congelada pelo aparelho.
+     * {@code papel}: o papel do tipo da série na metodologia da versão executada ({@code AQUECIMENTO}, {@code PREPARACAO},
+     * {@code TRABALHO}, {@code POS_TRABALHO}, {@code OUTRO}); nulo no cardio ou quando o código não existe nela.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
-                             BigDecimal referenciaCarga, String referenciaOrigem) {
+                             BigDecimal referenciaCarga, String referenciaOrigem, String papel) {
     }
 
     /** {@code grupoMuscular} vem da biblioteca da consultoria; nulo quando o exercício não está nela. */

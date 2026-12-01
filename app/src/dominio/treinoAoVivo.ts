@@ -1,6 +1,7 @@
-import type { EtapaRegistrada, Sessao } from '../api/tipos';
-import { somarVolumes, volumeDaSerie, type Volume } from './etapas';
+import type { Configuracao, EtapaRegistrada, Sessao } from '../api/tipos';
+import type { Volume } from './etapas';
 import { somarDias } from './formatos';
+import { serieEntraNosTotais, serieMarcada, volumeDasSeries, type TotaisContam } from './totaisDoTreino';
 import { numeroDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -24,30 +25,37 @@ export interface RegistroDoVolume {
   etapas: EtapaRegistrada[] | null;
 }
 
-/** Volume do dia na sessão; `null` sem carga e repetições registradas. */
-export function volumeDaSessao(sessao: Pick<Sessao, 'exercicios'>, registroDe: (serieUid: string) => RegistroDoVolume | undefined): Volume | null {
-  const volumes: (Volume | null)[] = [];
+/**
+ * Volume do dia na sessão; `null` sem carga e repetições registradas. Com `SO_TRABALHO`, aquecimento e preparação ficam
+ * fora (papel do tipo da série na `metodologia` da versão: `totaisDoTreino`).
+ */
+export function volumeDaSessao(
+  sessao: Pick<Sessao, 'exercicios'>,
+  registroDe: (serieUid: string) => RegistroDoVolume | undefined,
+  metodologia?: Configuracao | null,
+  opcao: TotaisContam = 'TODAS',
+): Volume | null {
+  const registros: (RegistroDoVolume | undefined)[] = [];
   for (const e of sessao.exercicios) {
     if (e.modalidade === 'CARDIO' || e.unidade === 'nenhuma') continue;
-    for (const s of e.series) {
-      if (s.cardio) continue;
-      const r = registroDe(s.uid);
-      if (marcada(r)) volumes.push(volumeDaSerie(r!, false));
-    }
+    for (const s of e.series) if (!s.cardio && serieEntraNosTotais(s.tipo, metodologia, opcao)) registros.push(registroDe(s.uid));
   }
-  return somarVolumes(volumes, volumes.length);
+  return volumeDasSeries(registros);
 }
 
-/** A série está marcada: com etapas, alguma FEITA; sem elas, `concluida`. A mesma regra do volume. */
-const marcada = (r: RegistroDoVolume | undefined): boolean => !!r && (r.etapas ? r.etapas.some((x) => x.situacao === 'FEITA') : r.concluida);
-
 /**
- * Séries marcadas como feitas na sessão (D9): TODAS, de qualquer tipo, inclusive cardio e exercício sem carga (volume e
- * contagem são contas diferentes). `contagemDeSeries` segue sendo "as de trabalho" (metodologia).
+ * Séries marcadas como feitas na sessão (D9): com `TODAS`, de qualquer tipo, inclusive cardio e exercício sem carga (volume
+ * e contagem são contas diferentes); com `SO_TRABALHO`, sem aquecimento e preparação. `contagemDeSeries` segue sendo
+ * "x de y" (metodologia).
  */
-export function seriesMarcadas(sessao: Pick<Sessao, 'exercicios'>, registroDe: (serieUid: string) => RegistroDoVolume | undefined): number {
+export function seriesMarcadas(
+  sessao: Pick<Sessao, 'exercicios'>,
+  registroDe: (serieUid: string) => RegistroDoVolume | undefined,
+  metodologia?: Configuracao | null,
+  opcao: TotaisContam = 'TODAS',
+): number {
   let n = 0;
-  for (const e of sessao.exercicios) for (const s of e.series) if (marcada(registroDe(s.uid))) n++;
+  for (const e of sessao.exercicios) for (const s of e.series) if (serieEntraNosTotais(s.tipo, metodologia, opcao) && serieMarcada(registroDe(s.uid))) n++;
   return n;
 }
 
