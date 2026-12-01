@@ -1,4 +1,5 @@
 import { Eye } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoMobilidade } from '../../dominio/mobilidade';
@@ -11,7 +12,7 @@ import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
-/** Quantas pendências aparecem listadas; o resto vira "e mais N" (como os pontos do Resumo da sessão do treino). */
+/** Quantas pendências aparecem listadas; o resto fica atrás do "Mostrar mais N" (como os pontos do Resumo da sessão do treino). */
 const PENDENCIAS_VISIVEIS = 5;
 
 interface Props {
@@ -38,7 +39,7 @@ export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVer
   const r = resumoDaMobilidade(conteudo);
   const totais = <Texto variante="suave" numerico>{textoDosTotais(r.secoes, r.itens)}</Texto>;
   const ver = <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={aoVerComoAluno} />;
-  const pendencias = r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} /> : null;
+  const pendencias = r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
   if (compacto) {
     return (
       <View style={estilos.resumo} testID="faixa-resumo-mobilidade">
@@ -63,21 +64,33 @@ export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVer
   );
 }
 
-/** Caixa âmbar: aviso, não erro. Cada pendência é um botão que abre o item (ou a seção vazia). */
-function Pendencias({ pendencias, aoAbrir }: { pendencias: PendenciaDaMobilidade[]; aoAbrir: (p: PendenciaDaMobilidade) => void }) {
+/**
+ * Caixa âmbar: aviso, não erro. Cada pendência é um botão que abre o item (ou a seção vazia). Na faixa compacta (sem a 3ª
+ * coluna) elas vão em grade, lado a lado quando cabem (01/12: uma por linha, seis pendências enchiam a primeira tela em 1366 e
+ * empurravam a seção para baixo); na coluna de 320, uma por linha. Passadas as 5 primeiras, "Mostrar mais N" abre o resto
+ * (antes, um "e mais N" sem saída).
+ */
+function Pendencias({ pendencias, aoAbrir, emGrade }: { pendencias: PendenciaDaMobilidade[]; aoAbrir: (p: PendenciaDaMobilidade) => void; emGrade?: boolean }) {
   const { cores } = useTema();
+  const [todas, setTodas] = useState(false);
   const resto = pendencias.length - PENDENCIAS_VISIVEIS;
+  const fundo = (s: Parameters<typeof sobre>[0]) => ({ backgroundColor: sobre(s) ? cores.sobre : 'transparent' });
   return (
     <Alerta tom="atencao" titulo={textoDasPendencias(pendencias.length)}>
-      <View>
-        {pendencias.slice(0, PENDENCIAS_VISIVEIS).map((p) => (
+      <View style={emGrade ? estilos.grade : null}>
+        {(todas ? pendencias : pendencias.slice(0, PENDENCIAS_VISIVEIS)).map((p) => (
           <Pressable key={`${p.secaoUid}-${p.itemUid}-${p.tipo}`} accessibilityRole="button" accessibilityLabel={`Abrir: ${p.texto}`} onPress={() => aoAbrir(p)}
-            style={(s) => [estilos.pendencia, { backgroundColor: sobre(s) ? cores.sobre : 'transparent' }]}>
+            style={(s) => [estilos.pendencia, emGrade ? estilos.pendenciaNaGrade : estilos.pendenciaNaLista, fundo(s)]}>
             <Texto variante="pequeno" cor={cores.texto}>{p.texto}</Texto>
           </Pressable>
         ))}
-        {resto > 0 ? <Texto variante="pequeno" cor={cores.texto}>{`e mais ${resto}`}</Texto> : null}
       </View>
+      {resto > 0 ? (
+        <Pressable accessibilityRole="button" aria-expanded={todas} accessibilityState={{ expanded: todas }} onPress={() => setTodas((t) => !t)}
+          style={(s) => [estilos.pendencia, estilos.pendenciaNaLista, estilos.mostrarMais, fundo(s)]}>
+          <Texto variante="pequeno" style={[estilos.semi, { color: cores.texto }]}>{todas ? 'Mostrar menos' : `Mostrar mais ${resto}`}</Texto>
+        </Pressable>
+      ) : null}
     </Alerta>
   );
 }
@@ -129,5 +142,13 @@ const estilos = StyleSheet.create({
   trilho: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   preenchido: { height: 6, borderRadius: 3 },
   valor: { fontFamily: fontes.semi, minWidth: 18, textAlign: 'right' },
-  pendencia: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(0.75), marginHorizontal: -espaco(0.75) },
+  // Alvo de 44 com o texto rente ao do título: na lista o recuo sai pela margem negativa; na grade, não (a margem negativa
+  // desalinhava as colunas), então o fundo do hover fica dentro da célula.
+  pendencia: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(0.75) },
+  pendenciaNaLista: { marginHorizontal: -espaco(0.75) },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(1), marginHorizontal: -espaco(0.75) },
+  // Células de 320 sem crescer: as colunas ficam alinhadas (a última linha não estica); estreita, a célula encolhe e vira lista.
+  pendenciaNaGrade: { flexBasis: 320, flexShrink: 1, minWidth: 0 },
+  mostrarMais: { alignSelf: 'flex-start' },
+  semi: { fontFamily: fontes.semi },
 });
