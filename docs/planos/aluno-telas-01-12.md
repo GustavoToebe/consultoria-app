@@ -46,6 +46,7 @@ uma seção não reescreve as dos outros.
 | 9A.3 | Perfil do colega | `GET /aluno/comunidade/perfis/{autorId}` traz `redes {instagram, tiktok, youtube, facebook, linkedin, telegram}` (formato de Meus dados, só as preenchidas) quando o dono ligou a opção E o perfil não está reservado; o próprio aluno sempre as recebe; sem rede preenchida o campo fica ausente (nunca `{}`). Inativo, anonimizado e outra consultoria já são o 404 igual de `exigirColega` (`@TenantId`, sem SQL nativo) | pedido + executor (reservado = sem redes: decisão a confirmar com o coordenador) |
 | 9A.4 | LGPD | Exportação: `comunidade.perfil.mostrarRedesNaComunidade` (as redes seguem no `cadastro`); anonimizar e "Excluir minha conta" voltam a opção a `false`; `RedesDoColega.toString` não mostra nada | executor |
 | 9A.5 | Ficha do treinador | Não muda (nem ganha a opção) | pedido |
+| 9A.6 | Idade | O colega só recebe `redes` se o dono é maior de idade (`RegrasDoPerfil.maiorDeIdade`): menor ou sem data de nascimento que marcou "perfil visível" e ligou a opção não expõe Instagram/Telegram (LGPD); o próprio aluno continua vendo as dele. Conservadora, achada na revisão independente de 01/12 | revisão + coordenador; decidir com o Gustavo |
 
 ### Passos
 - [x] 1. V129, entidade, Meus dados, perfil do colega, exportação e anonimização + `RedesNaComunidadeIntegrationTest` e `RedesNaComunidadeMigrationTest`; totais de migration 124 nesta árvore — commit: —
@@ -55,7 +56,7 @@ uma seção não reescreve as dos outros.
 - Espelho em `acoesAuditoria.ts`: não há ação nova.
 
 ### O que ficou para trás
-- Na integração, os totais de `FlywayMigrationIntegrationTest`/`PapeisBancoIntegrationTest` somam V125 a V129 (128 sobre a base be46ab01, mais o que já estiver mergeado), e a lista `containsExactly` das descrições do `FlywayMigrationIntegrationTest` precisa de "redes na comunidade" depois das descrições da V125 a V128. O `RedesNaComunidadeMigrationTest` acha sozinho a versão anterior à V129.
+- Na integração, os totais de `FlywayMigrationIntegrationTest`/`PapeisBancoIntegrationTest` somam a V129 (as V125 a V128 dependem das outras frentes do lote; na integração a ordem é V125, V129, V130), e a lista `containsExactly` das descrições do `FlywayMigrationIntegrationTest` precisa de "redes na comunidade" na posição da V129 nessa ordem. O `RedesNaComunidadeMigrationTest` acha sozinho a versão anterior à V129.
 
 ## Item 12: Ficha do aluno (treinador) › "Redes sociais" com o identificador visível
 

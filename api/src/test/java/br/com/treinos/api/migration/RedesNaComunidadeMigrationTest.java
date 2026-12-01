@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * V129: {@code aluno.redes_na_comunidade} nasce {@code false} para quem já existia, é {@code boolean NOT NULL} e o default vale
- * para aluno novo. O banco novo é migrado até a versão anterior à V129 (V124 nesta árvore; V128 depois do merge do lote) e só então recebe a V129. Só dados fictícios.
+ * para aluno novo. O banco novo é migrado até a versão anterior à V129 (achada sozinha, a maior abaixo da 129) e só então recebe a V129. Só dados fictícios.
  */
 class RedesNaComunidadeMigrationTest extends AbstractIntegrationTest {
 

@@ -2,6 +2,7 @@ package br.com.treinos.api.comunidade;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -19,8 +21,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Redes do aluno no perfil da Comunidade (V129): o colega só as recebe com a opção do dono ligada em Meus dados, perfil não
- * reservado, ativo e não anonimizado, da mesma consultoria; senão o campo {@code redes} fica ausente. O próprio aluno sempre as vê e
+ * Redes do aluno no perfil da Comunidade (V129): o colega só as recebe com a opção do dono ligada em Meus dados, dono maior de
+ * idade, perfil não reservado, ativo e não anonimizado, da mesma consultoria; senão o campo {@code redes} fica ausente. O próprio aluno sempre as vê e
  * a ficha do treinador não muda. Só dados fictícios.
  */
 @AutoConfigureMockMvc
@@ -46,8 +48,9 @@ class RedesNaComunidadeIntegrationTest extends AbstractIntegrationTest {
         loginA = api.convidarEEntrar(admin, alunoA);
         loginB = api.convidarEEntrar(admin, alunoB);
         usuarioA = jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, alunoA);
-        // Sem data de nascimento o perfil nasce reservado pela regra da idade: aqui A escolhe ficar visível.
-        jdbc.update("update aluno set perfil_reservado = false where id = ?", alunoA);
+        // A é adulta (as redes só saem ao colega de maior de idade) e escolhe deixar o perfil visível.
+        jdbc.update("update aluno set perfil_reservado = false, data_nascimento = ? where id = ?",
+                LocalDate.now(Fuso.BRASILIA).minusYears(30), alunoA);
         Map<String, Object> redes = new LinkedHashMap<>();
         redes.put("instagram", "@ana_redes_ficticia");
         redes.put("telegram", "@ana_tg_ficticia");
@@ -123,6 +126,28 @@ class RedesNaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(reservado.get("reservado").asBoolean()).isTrue();
         assertThat(reservado.has("redes")).isFalse();
         assertThat(reservado.toString()).doesNotContain("ana_redes_ficticia");
+    }
+
+    @Test
+    void menorOuSemDataDeNascimentoNaoMostraAsRedesMesmoComPerfilVisivel() throws Exception {
+        opcao(true);
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", LocalDate.now(Fuso.BRASILIA).minusYears(15), alunoA);
+        JsonNode menor = perfilDeA(loginB);
+        assertThat(menor.has("nivel")).isTrue(); // perfil_reservado = false: o perfil aparece, só as redes não
+        assertThat(menor.has("redes")).isFalse();
+        assertThat(menor.toString()).doesNotContain("ana_redes_ficticia").doesNotContain("ana_tg_ficticia");
+        assertThat(perfilDeA(loginA).get("redes").get("instagram").asString()).isEqualTo("ana_redes_ficticia");
+
+        jdbc.update("update aluno set data_nascimento = null where id = ?", alunoA);
+        assertThat(perfilDeA(loginB).has("redes")).isFalse();
+    }
+
+    @Test
+    void inativoSemAnonimizarDaOMesmo404() throws Exception {
+        opcao(true);
+        String inexistente = erroNormalizado("/aluno/comunidade/perfis/" + UUID.randomUUID(), loginB);
+        api.patch("/alunos/" + alunoA + "/situacao", admin, Map.of("ativo", false), 200);
+        assertThat(erroNormalizado("/aluno/comunidade/perfis/" + usuarioA, loginB)).isEqualTo(inexistente);
     }
 
     @Test
