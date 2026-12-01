@@ -23,6 +23,9 @@ Dar ao treinador que só prescreve "N séries × repetições, descanso" um edit
 | D11 | Carga opcional no simples: no "…" do exercício ("Carga (opcional)"), em kg ou na unidade da pessoa; vazia, a carga fica como estava (ou a padrão da metodologia). | pedido (ajuste 7) | Gustavo |
 | D12 | Descanso com vários valores quebrando linha na tabela do avançado: correção só de layout em `TabelaDeBlocos` (texto "1 min 30 s, 2 min" de `resumoDoBloco.juntar` não muda). | pedido | Gustavo |
 | D13 | Avisos de lesão e alergia do lote-02-12 esperam este PR; arquivos combinados com a sessão gusta-ec em 01/12 (ela fica com dieta, API e o componente próprio do aviso de treino). | combinado | Gustavo / gusta-ec |
+| D14 | Segmentado Simples · Avançado = o `ui/Escolha compacta` de hoje (seleção neutra, igual ao Faixa · Exata · AMRAP); a cor de ação só nos botões. Mudar o `Escolha` para a cor de ação seria design system (suíte e2e inteira): **não feito**. | conservadora | Claude, **confirmar com o Gustavo** |
+| D15 | "Criar grupo" (superset) continua no simples; o exercício agrupado passa a Avançado (somente leitura, "Editar no Avançado"). | conservadora | Claude, a confirmar |
+| D16 | O segmentado e o modo valem também nos modelos do Planejamento (semana e dia). O modo vem da URL `?modo=simples\|avancado` (mantida; o segmentado só muda a visão e não grava preferência nem marca "Alterações não salvas"), depois da preferência, depois Avançado. | conservadora | Claude, a confirmar |
 
 ## Passos
 - [ ] 1. Plano + índice (este arquivo) — commit/run: —

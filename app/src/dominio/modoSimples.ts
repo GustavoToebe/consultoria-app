@@ -1,5 +1,5 @@
-import type { Cardio, Configuracao, ConteudoTreino, ExercicioPlano, Serie } from '../api/tipos';
-import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie } from './editorTreino';
+import type { Cardio, Configuracao, ConteudoTreino, ExercicioPlano, Serie, Sessao } from '../api/tipos';
+import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie, sessaoComUidsNovos } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from './metodologia';
 import { mensagemDaCargaFixa, VALOR_KG_MAXIMO } from './validacaoDeSerie';
 
@@ -239,4 +239,10 @@ export function avancadosDoPlano(conteudo: Pick<ConteudoTreino, 'sessoes'>, conf
 /** Uma linha por exercício: "Supino reto: 2 séries de aquecimento, Rest-pause". */
 export function textoDoAvisoDeVoltar(lista: readonly ExercicioAvancado[]): string[] {
   return lista.map((e) => `${e.nome.trim() || 'Exercício sem nome'}: ${e.motivos.join(', ')}`);
+}
+
+/** "Dia pronto" e "Copiar de outro dia": os exercícios e grupos de `origem` (uids novos) entram em `destino`, que mantém uid, nome e dia. */
+export function sessaoPreenchidaCom(destino: Sessao, origem: Sessao): Sessao {
+  const copia = sessaoComUidsNovos(origem);
+  return { ...destino, exercicios: copia.exercicios, grupos: copia.grupos };
 }

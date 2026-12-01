@@ -10,6 +10,7 @@ import {
   linhaSimples,
   motivosAvancados,
   OPCOES_DE_REPS,
+  sessaoPreenchidaCom,
   textoDeReps,
   textoDoAvisoDeVoltar,
   type LinhaSimples,
@@ -316,5 +317,22 @@ describe('avancadosDoPlano e textoDoAvisoDeVoltar', () => {
 
   it('plano todo simples não gera aviso', () => {
     expect(avancadosDoPlano({ sessoes: [sessao('s', [supino()])] }, CONFIG)).toEqual([]);
+  });
+});
+
+describe('sessaoPreenchidaCom', () => {
+  it('copia exercícios e grupos com uids novos, remapeia o grupo e mantém uid, nome e dia do destino', () => {
+    const origem = sessao('o', [exercicio('e1', { grupoUid: 'g1', series: iguais(2) }), exercicio('e2')], [{ uid: 'g1', tecnica: 'SUPERSET', descansoAposSegundos: 60, voltas: null }], { nome: 'Peito' });
+    const destino = sessao('d', [], [], { nome: 'Segunda', diaSemana: 1 });
+    const r = sessaoPreenchidaCom(destino, origem);
+    expect(r.uid).toBe('d');
+    expect(r.nome).toBe('Segunda');
+    expect(r.exercicios).toHaveLength(2);
+    expect(r.exercicios[0].uid).not.toBe('e1');
+    expect(r.exercicios[0].series.map((x) => x.uid)).not.toContain('s1');
+    expect(r.grupos).toHaveLength(1);
+    expect(r.grupos[0].uid).not.toBe('g1');
+    expect(r.exercicios[0].grupoUid).toBe(r.grupos[0].uid);
+    expect(origem.exercicios[0].uid).toBe('e1');
   });
 });
