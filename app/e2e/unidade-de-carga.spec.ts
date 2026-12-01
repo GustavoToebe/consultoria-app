@@ -97,6 +97,9 @@ for (const largura of [390, 1280]) {
     await page.goto(EXERCICIO);
     for (const n of [2, 3, 4]) await expect(pesoEm(page, n, 'libras')).toHaveValue('');
     for (const n of [2, 3, 4]) await expect(pesoEm(page, n, 'libras')).toHaveAttribute('placeholder', '132,3');
+    // Com registro anterior a carga de trabalho abre minimizada (30/11), já em libras; aberta, o "Último registro".
+    await expect(page.getByText('Carga de trabalho de hoje · 132,3 lb', { exact: false })).toBeVisible();
+    await expandirBase(page);
     await expect(page.getByText('Último registro: 132,3 lb × 7', { exact: false }).first()).toBeVisible();
     await expect(page.getByText(/ kg/)).toHaveCount(0);
     await semEstourar(page);
@@ -145,11 +148,14 @@ for (const largura of [390, 1280]) {
 // O campo diz a unidade por extenso nas duas (`CampoDeCarga.rotuloDaCarga`).
 const baseDoDia = (page: Page, unidade: 'libras' | 'quilos') =>
   page.getByRole('textbox', { name: `Carga de trabalho de hoje, em ${unidade}`, exact: true });
+// Com registro anterior (o x1 tem 60 kg) a carga de trabalho abre minimizada (30/11): abre uma vez antes de editar.
+const expandirBase = (page: Page) => page.getByRole('button', { name: /^Carga de trabalho de hoje, .*expandir para alterar$/ }).click();
 
 test('aluno em libras: o passo de 1 kg do painel de teste vira 2,5 lb (o mínimo), sem 102,2', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { chave: true, preferida: 'lb' });
   await page.goto(EXERCICIO);
+  await expandirBase(page);
   await baseDoDia(page, 'libras').fill('100');
   await page.getByRole('button', { name: 'Aumentar 2,5 lb em carga de trabalho', exact: true }).click();
   await expect(baseDoDia(page, 'libras')).toHaveValue('102,5');
@@ -163,6 +169,7 @@ test('aluno em libras com arredondamento de 2,5 kg: o rótulo diz 5 lb e 100 lb 
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { chave: true, preferida: 'lb', arredondamentoKg: 2.5 });
   await page.goto(EXERCICIO);
+  await expandirBase(page);
   await baseDoDia(page, 'libras').fill('100');
   await page.getByRole('button', { name: 'Aumentar 5 lb em carga de trabalho', exact: true }).click();
   await expect(baseDoDia(page, 'libras')).toHaveValue('105');
@@ -176,6 +183,7 @@ test('em kg o passo continua o arredondamento da metodologia (sem mudança)', as
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { chave: true, preferida: 'kg' });
   await page.goto(EXERCICIO);
+  await expandirBase(page);
   await baseDoDia(page, 'quilos').fill('100');
   await page.getByRole('button', { name: 'Aumentar 1 kg em carga de trabalho', exact: true }).click();
   await expect(baseDoDia(page, 'quilos')).toHaveValue('101');

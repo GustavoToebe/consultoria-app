@@ -3,8 +3,8 @@ import { type ReactNode, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
-import { erroDaFibra, semConversao, somar } from '../../dominio/dieta';
-import { numeroParaTela } from '../../dominio/formatos';
+import { erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import type { LugarDaPrevia } from '../../dominio/lugarDaPrevia';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -12,6 +12,7 @@ import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { type ArrasteDoItem, ItemArrastavel, LARGURA_DA_ALCA } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
+import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { CampoNumerico } from '../../ui/Campos';
 import { Divisor } from '../../ui/Divisor';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
@@ -29,6 +30,7 @@ import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 // Só leitura: o mesmo botão da prévia das séries do treino (disclosure com `aria-expanded`/`aria-controls` e o foco).
 import { BotaoDaPreviaDaSerie } from '../treino/BotaoDaPreviaDaSerie';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
+import { ContadorDeCaracteres } from './ContadorDeCaracteres';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 import { PreviaDoAlimento } from './PreviaDoAlimento';
 
@@ -105,6 +107,7 @@ export function LinhaDoAlimento(p: Props) {
     valoresPorExtenso(totais),
     semGramas ? 'informe gramas por unidade no alimento' : null,
     erroDaQuantidade ? 'quantidade precisa ser maior que zero' : null,
+    normalizarObservacaoDoItem(item.observacao) ? 'com observação' : null,
   ].filter(Boolean).join(', ');
 
   const selos = faltaQuantidade || semGramas || item.manual ? (
@@ -151,7 +154,9 @@ export function LinhaDoAlimento(p: Props) {
     </View>
   );
   const web = Platform.OS === 'web';
-  const borda = p.comProblema ? cores[tom] : aberta ? cores.acao : 'transparent';
+  // A observação acima do limite (texto que veio de fora) é erro local, como o da quantidade zero.
+  const erroDaObservacao = erroDaObservacaoDoItem(item.observacao);
+  const borda = p.comProblema ? cores[tom] : erroDaObservacao ? cores.perigo : aberta ? cores.acao : 'transparent';
 
   return (
     <View testID={aberta ? 'alimento-aberto' : undefined} style={[estilos.faixa, { backgroundColor: cores.superficie2, borderColor: borda }]}>
@@ -214,7 +219,7 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMu
           </View>
         ) : aoTrocar ? <BotaoTrocar nome={nome} aoTocar={aoTrocar} /> : <Texto cor="suave">Da biblioteca</Texto>}
       </LinhaDoEditor>
-      <LinhaDoEditor nome="Quantidade" ultima={!item.manual}
+      <LinhaDoEditor nome="Quantidade"
         dica={erroDaQuantidade ? <MensagemDeErro erro={erroDaQuantidade} /> : undefined}>
         {/* Na tabela, quantidade e unidade num campo só ("50 g ▾"); empilhado, o número e a lista suspensa da unidade lado
             a lado, alinhados embaixo, como sempre foi no celular. */}
@@ -235,10 +240,18 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMu
       </LinhaDoEditor>
       {/* Os valores do item manual são campos (o da biblioteca vem calculado, nas colunas da linha). */}
       {item.manual ? (
-        <LinhaDoEditor nome="Valores" ultima>
+        <LinhaDoEditor nome="Valores">
           <GradeDosValores>{COLUNAS_DE_VALOR.map((c) => ({ chave: c.chave, campo: campoDoValor(c) }))}</GradeDosValores>
         </LinhaDoEditor>
       ) : null}
+      <LinhaDoEditor nome="Observação" ultima>
+        <ObservacaoDoAlimento uid={item.uid} nome={nome} valor={item.observacao ?? ''}
+          aoMudar={(t) => aoMudar({ observacao: t || null })} aoSair={() => {
+            const aparada = normalizarObservacaoDoItem(item.observacao);
+            // Só grava quando aparar muda algo: sair do campo sem mexer não marca o rascunho como alterado.
+            if (aparada !== (item.observacao ?? null)) aoMudar({ observacao: aparada });
+          }} />
+      </LinhaDoEditor>
     </View>
   );
   return (
@@ -259,6 +272,26 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, previa, aoMu
           <Botao tipo="secundario" rotulo="Fechar edição" rotuloAcessivel={`Fechar edição de ${nome}`} Icone={X} aoTocar={aoFechar} />
         </LinhaDeAcoes>
       </View>
+    </View>
+  );
+}
+
+/**
+ * Observação do alimento (opcional, até 300; lote 30/11, como a do item da mobilidade): campo de 2 a 4 linhas que cresce com
+ * o texto, com o contador embaixo à direita, que o campo aponta como descrição. Não é a observação da refeição. Ao sair do
+ * campo, apara (vazio vira nulo), como a API grava; enquanto digita, nada é aparado. O aluno a lê abaixo do alimento.
+ */
+function ObservacaoDoAlimento({ uid, nome, valor, aoMudar, aoSair }: { uid: string; nome: string; valor: string; aoMudar: (t: string) => void; aoSair: () => void }) {
+  const idDoContador = `contador-da-observacao-${uid}`;
+  // Conta o texto cru, como o `maxLength`; a regra da API (depois de aparar) nunca fica acima disso.
+  const usados = valor.length;
+  return (
+    <View style={estilos.observacao}>
+      <CampoQueCresce rotulo="Observação (opcional)" rotuloOculto rotuloAcessivel={`Observação de ${nome} (opcional)`} valor={valor}
+        linhas={2} maximoDeLinhas={4} maxLength={OBSERVACAO_DO_ITEM_MAXIMO} placeholder="Ex.: sem casca, pode trocar por tapioca"
+        ajudaForaDoCampo={{ id: idDoContador, texto: `${inteiroComMilhar(usados)} de ${inteiroComMilhar(OBSERVACAO_DO_ITEM_MAXIMO)} caracteres` }}
+        erro={erroDaObservacaoDoItem(valor)} aoMudar={aoMudar} onBlur={aoSair} />
+      <ContadorDeCaracteres nativeID={idDoContador} usados={usados} maximo={OBSERVACAO_DO_ITEM_MAXIMO} />
     </View>
   );
 }
@@ -402,6 +435,8 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(0.75) },
   colunaAoLado: { flex: 1, minWidth: 0 },
   controles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(1) },
+  // Até ~60 caracteres por linha: o campo não estica pela largura toda do formulário (tela larga).
+  observacao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0, gap: espaco(0.5) },
   campoDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0 },
   // Cabe "1.000" e a sigla com ▾ (44) dentro do campo.
   campoDaQuantidade: { width: 120 },

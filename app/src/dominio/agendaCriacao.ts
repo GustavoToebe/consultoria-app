@@ -56,7 +56,7 @@ export interface TrocaDeTipo {
 }
 
 /**
- * Trocar o tipo no segmento: o destino recebe da origem o que os dois têm (data, início e fim, local e a observação, que
+ * Trocar o tipo no segmento: o destino recebe da origem o que os dois têm (data, início e fim, local, notificações e a observação, que
  * no evento se chama descrição); o resto do destino fica como estava (aluno, responsável, título, agenda, repetição). A
  * origem não muda: voltar ao tipo anterior mostra o que foi digitado nele. `comObservacao` = o compromisso tem o campo
  * (`ALUNO_SENSIVEL_ALTERAR`). Não migram e entram em `perdas` quando preenchidos: alunos, título, repetição, dia inteiro,
@@ -73,7 +73,7 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
     return {
       compromisso,
       evento: {
-        ...evento, data: c.data, hora: c.hora, duracao: duracao.valor, local: c.local.slice(0, LIMITES_DO_EVENTO.local),
+        ...evento, data: c.data, hora: c.hora, duracao: duracao.valor, local: c.local.slice(0, LIMITES_DO_EVENTO.local), lembretes: c.lembretes,
         descricao: comObservacao ? c.observacao.slice(0, LIMITES_DO_EVENTO.descricao) : evento.descricao,
       },
       perdas,
@@ -90,7 +90,7 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
   return {
     evento,
     compromisso: {
-      ...compromisso, data: e.data, hora: e.hora, duracao: duracao.valor, local: e.local.slice(0, LIMITES_COMPROMISSO.local),
+      ...compromisso, data: e.data, hora: e.hora, duracao: duracao.valor, local: e.local.slice(0, LIMITES_COMPROMISSO.local), lembretes: e.lembretes,
       observacao: comObservacao ? e.descricao.slice(0, LIMITES_COMPROMISSO.observacao) : compromisso.observacao,
     },
     perdas,
@@ -110,4 +110,22 @@ export function textoDasPerdas(para: TipoDaCriacao, perdas: readonly string[]): 
 export function dicaDaGradeVazia(visao: Extract<VisaoDoCalendario, 'dia' | 'semana'>, podeCriarNoHorario: boolean): string {
   const base = visao === 'dia' ? 'Nenhum compromisso neste dia.' : 'Nenhum compromisso nesta semana.';
   return podeCriarNoHorario ? `${base} Clique num horário para criar.` : base;
+}
+
+/**
+ * O 422 da API no campo certo do editor: `fieldErrors` pelo nome do campo do pedido (`duracaoMinutos`, `titulo`...) vira o
+ * erro do campo do formulário pelo `mapa`. Os de `lembretesMinutos` ficam de fora (têm conversão própria, por linha:
+ * `errosDosLembretesDaApi`). `sobra` = algum campo que a tela não mostra: a mensagem também vai ao rodapé.
+ */
+export function errosDaApiNoFormulario<C extends string>(campos: Readonly<Record<string, string>>, mapa: Readonly<Record<string, C>>):
+  { porCampo: Partial<Record<C, string>>; sobra: boolean } {
+  const porCampo: Partial<Record<C, string>> = {};
+  let sobra = false;
+  for (const [campo, mensagem] of Object.entries(campos)) {
+    if (campo.startsWith('lembretesMinutos')) continue;
+    const alvo = Object.hasOwn(mapa, campo) ? mapa[campo] : undefined;
+    if (alvo) porCampo[alvo] = mensagem;
+    else sobra = true;
+  }
+  return { porCampo, sobra };
 }

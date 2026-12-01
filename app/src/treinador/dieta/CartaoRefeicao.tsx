@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
@@ -112,6 +112,8 @@ interface Props {
   aoEscolherAlimento: (opcao: number) => void;
   /** "Trocar alimento" de um item da biblioteca (C56): abre a escolha para o item `uid`. */
   aoTrocarAlimento?: (uid: string) => void;
+  /** Na coluna do editor (duas colunas): o cartão estica até a base da linha, como o "Total do dia" ao lado. */
+  preencher?: boolean;
 }
 
 /**
@@ -292,8 +294,8 @@ export function CartaoRefeicao(p: Props) {
   const avisoAcima = p.avisoDoAlimento ? null : p.aviso;
 
   return (
-    <AlvoDeRolagem chave={r.uid}><View nativeID={idDaRefeicao(r.uid)}><Cartao
-      style={[corDaBarra ? { borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: corDaBarra } : null, problema ? { borderColor: cores.perigo } : null]}
+    <AlvoDeRolagem chave={r.uid} style={p.preencher ? estilos.cresce : undefined}><View nativeID={idDaRefeicao(r.uid)} style={p.preencher ? estilos.cresce : undefined}><Cartao
+      style={[p.preencher ? estilos.cresce : null, corDaBarra ? { borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: corDaBarra } : null, problema ? { borderColor: cores.perigo } : null]}
       cabecalho={
         <CabecalhoDoItem
           faixa
@@ -314,8 +316,11 @@ export function CartaoRefeicao(p: Props) {
         />
       }>
       {p.aberta ? (
+        // A largura das opções (tabela ou empilhado, lugar da prévia) é medida aqui, sem o teto; o conteúdo para na medida
+        // do editor (30/11, correções): na tela larga a tabela esticava até 1.500 px, com os números a ~1.000 px do nome, e
+        // Nome e Horário paravam antes dela. Agora dados, opções e rodapé têm a mesma borda direita.
+        <View testID="medida-da-refeicao" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
         <View style={estilos.corpo}>
-          {/* Os dados da refeição seguram a medida do editor (em 1920 px o inspetor passa de 1300 px); as opções usam a largura toda. */}
           <View style={estilos.dados}>
             <View style={estilos.linha}>
               <View style={estilos.nome}>
@@ -337,7 +342,7 @@ export function CartaoRefeicao(p: Props) {
             </SecaoRecolhivel>
           </View>
           <Divisor />
-          <View testID="opcoes-da-refeicao" style={estilos.opcoes} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+          <View testID="opcoes-da-refeicao" style={estilos.opcoes}>
             {varias && aberta ? (
               <ComparacaoDasOpcoes opcoes={r.opcoes} aberta={aberta.uid} aoAbrir={setAbertaUid} reordenar={reordenar}
                 colunas={largura >= larguraDaTabela() ? COLUNAS_DA_COMPARACAO : undefined} />
@@ -364,10 +369,12 @@ export function CartaoRefeicao(p: Props) {
             <>
               <Divisor />
               <LinhaDeAcoes>
-                <Botao rotulo={rotuloSalvarComo('REFEICAO')} rotuloAcessivel={`${rotuloSalvarComo('REFEICAO')}: ${titulo}`} tipo="fantasma" aoTocar={p.aoSalvarModelo} />
+                {/* Secundário, como o "Item manual" (30/11, correções): o fantasma lia como título em negrito. */}
+                <Botao rotulo={rotuloSalvarComo('REFEICAO')} rotuloAcessivel={`${rotuloSalvarComo('REFEICAO')}: ${titulo}`} tipo="secundario" Icone={NotebookTabs} aoTocar={p.aoSalvarModelo} />
               </LinhaDeAcoes>
             </>
           ) : null}
+        </View>
         </View>
       ) : null}
     </Cartao>
@@ -432,8 +439,9 @@ const estilos = StyleSheet.create({
   resumoDosExtras: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minWidth: 0 },
   encolhe: { flexShrink: 1, minWidth: 0 },
   naoEncolhe: { flexShrink: 0 },
-  corpo: { gap: espaco(1.5) },
-  dados: { width: '100%', maxWidth: LARGURA_EDITOR, gap: espaco(1.5) },
+  cresce: { flexGrow: 1 },
+  corpo: { width: '100%', maxWidth: LARGURA_EDITOR, gap: espaco(1.5) },
+  dados: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5), alignItems: 'flex-end' },
   nome: { flex: 1, minWidth: 200 },
   horario: { width: 100 },

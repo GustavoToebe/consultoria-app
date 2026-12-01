@@ -32,6 +32,9 @@ async function abrirInicio(page: Page, ranking: RespostasApi[string], { retorno 
     'GET /aluno/atualizacao': erroApi(404, 'Nenhuma atualização.', 'NAO_ENCONTRADO'),
     'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
     'GET /aluno/comunidade/ranking': ranking,
+    // Notas do exercício (30/11; o AlunoProvider as busca com o retorno ligado): sem nota.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
   });
   await page.goto('/aluno');
   return api;

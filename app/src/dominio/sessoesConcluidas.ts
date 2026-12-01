@@ -22,6 +22,12 @@ const paraConclusao = (c: ConclusaoDoTreino): ConclusaoDoTreino => ({
   resultado: c.resultado,
   duracaoSegundos: c.duracaoSegundos,
   comentario: c.comentario,
+  // O que o treino ganhou no Salvar (nome, início, esforço) e o que só o servidor sabe (nota, mídia) seguem junto.
+  ...(c.nome != null ? { nome: c.nome } : {}),
+  ...(c.inicioEm != null ? { inicioEm: c.inicioEm } : {}),
+  ...(c.esforco != null ? { esforco: c.esforco } : {}),
+  ...(c.comNota ? { comNota: c.comNota } : {}),
+  ...(c.midias ? { midias: c.midias } : {}),
 });
 
 /**
@@ -41,7 +47,9 @@ export function fundirConclusoes(
     // O "Visto" do treinador (0.5) é do registro no servidor: continua com a conclusão do aparelho enquanto ela é concluída.
     const doServidor = porChave.get(chaveDaConclusao(c));
     const visto = c.concluida && doServidor?.vistoEm ? { vistoEm: doServidor.vistoEm } : {};
-    porChave.set(chaveDaConclusao(c), { ...paraConclusao(c), ...visto });
+    // Nota e mídia também são do servidor: a conclusão do aparelho não as conhece, então herda as dele.
+    const doTreinador = doServidor ? { ...(doServidor.comNota ? { comNota: doServidor.comNota } : {}), ...(doServidor.midias ? { midias: doServidor.midias } : {}) } : {};
+    porChave.set(chaveDaConclusao(c), { ...doTreinador, ...paraConclusao(c), ...visto });
   }
   return [...porChave.values()].sort(
     (a, b) => a.data.localeCompare(b.data) || a.sessaoUid.localeCompare(b.sessaoUid) || a.planoVersaoId.localeCompare(b.planoVersaoId),

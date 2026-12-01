@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen, type LucideIcon 
 import { Image } from 'expo-image';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { LayoutAnimationConfig, ReduceMotion, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 
 import { urlDaApi } from '../api/cliente';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
@@ -37,6 +38,7 @@ import { propsDeLink } from './propsDeLink';
 import { sobre } from './sobre';
 import { IconeDoGrupo, SubmenuDoGrupo, useSubmenuDoTrilho } from './SubmenuDoTrilho';
 import { Texto } from './Texto';
+import { useMovimentoReduzido } from './useMovimentoReduzido';
 import { useTeclado } from './usoWeb';
 import { Vidro } from './Vidro';
 
@@ -83,8 +85,14 @@ export interface ItemMenu {
  * grupos no trilho do tablet. Com `sempreInferior` (aluno) a
  * barra inferior vale em qualquer largura e, no PC, fica na mesma coluna do conteúdo (`larguraInferior`).
  */
-export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, conteudo, busca, conta }: {
+export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, conteudo, busca, conta, semInferior = false }: {
   itens: ItemMenu[];
+  /**
+   * Esconde a barra inferior (o aluno na execução do treino, 30/11): ela desliza para baixo e a tela fica com a altura
+   * toda (quem fica no fim cuida da área segura); ao voltar, desliza de volta. Sem animação com "Reduzir animações". Não
+   * mexe no menu lateral.
+   */
+  semInferior?: boolean;
   sempreInferior?: boolean;
   /** Largura máxima da barra inferior no PC (a coluna do aluno, 720); sem isto ocupa a janela toda. */
   larguraInferior?: number;
@@ -98,6 +106,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
   const { width } = useWindowDimensions();
   const { cores, bordas, stndrd: stndrdTema, preferencias, escolherPreferencia } = useTema();
   const stndrd = stndrdTema ?? TOKENS_STNDRD_ESCURO;
+  const reduzido = useMovimentoReduzido();
   const { marca } = useSessao();
   const caminho = usePathname();
   const lateral = !sempreInferior && width >= LARGURA_MENU_LATERAL;
@@ -244,15 +253,23 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
         <BlocoDeBaixo>
           {rodape}
           {/* Sem alvo: no Android a barra fica sólida (o vidro não borra o que passa por baixo). */}
-          <Vidro estilo={[estilos.inferior, { borderColor: stndrd.glass.border }]}>
-            <SafeAreaView edges={['bottom']} style={estilos.areaInferior}>
-              <View accessibilityRole="menubar" style={[estilos.itensInferiores, larguraInferior ? { maxWidth: larguraInferior } : null]}>
-                {itens.filter((item) => !item.soLateral).map((item) => (
-                  <ItemNavegacao key={item.caminho} item={item} />
-                ))}
-              </View>
-            </SafeAreaView>
-          </Vidro>
+          {/* Ao abrir o app a barra já está lá (sem deslizar); só desliza ao sair da execução e ao entrar nela. */}
+          <LayoutAnimationConfig skipEntering>
+          {semInferior ? null : (
+            <Animated.View entering={reduzido ? undefined : SlideInDown.duration(200).reduceMotion(ReduceMotion.System)}
+              exiting={reduzido ? undefined : SlideOutDown.duration(200).reduceMotion(ReduceMotion.System)}>
+              <Vidro estilo={[estilos.inferior, { borderColor: stndrd.glass.border }]}>
+                <SafeAreaView edges={['bottom']} style={estilos.areaInferior}>
+                  <View accessibilityRole="menubar" style={[estilos.itensInferiores, larguraInferior ? { maxWidth: larguraInferior } : null]}>
+                    {itens.filter((item) => !item.soLateral).map((item) => (
+                      <ItemNavegacao key={item.caminho} item={item} />
+                    ))}
+                  </View>
+                </SafeAreaView>
+              </Vidro>
+            </Animated.View>
+          )}
+          </LayoutAnimationConfig>
         </BlocoDeBaixo>
       )}
     </View>

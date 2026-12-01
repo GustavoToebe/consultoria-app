@@ -5,7 +5,11 @@ import {
   contagemDeSeries,
   duracaoDoTreino,
   duracaoValida,
+  esforcoValido,
   inicioDaJanelaDeConclusao,
+  inicioDoTreinoValido,
+  NOME_MAXIMO,
+  normalizarNome,
   minutosParaSegundos,
   normalizarComentario,
   podeConcluirEm,
@@ -157,7 +161,7 @@ describe('validarConclusao', () => {
   it('conclusão boa devolve o registro normalizado', () => {
     expect(validarConclusao(entrada({ comentario: '  ótimo  ' }))).toEqual({
       valida: true,
-      registro: { data: HOJE, resultado: 'COMPLETA', duracaoSegundos: 3600, comentario: 'ótimo' },
+      registro: { data: HOJE, resultado: 'COMPLETA', duracaoSegundos: 3600, comentario: 'ótimo', nome: null, esforco: null, inicioEm: null },
     });
   });
 
@@ -181,14 +185,15 @@ describe('validarConclusao', () => {
     expect(validarConclusao(entrada({ duracaoSegundos: undefined }))).toMatchObject({ valida: true, registro: { duracaoSegundos: null } });
   });
 
-  it('comentário: 300 passa, 301 não, em branco vira nulo; o tamanho conta depois do strip', () => {
+  it('comentário: 1000 passa, 1001 não, em branco vira nulo; o tamanho conta depois do strip (D3)', () => {
     const texto = (n: number) => 'a'.repeat(n);
+    expect(COMENTARIO_MAXIMO).toBe(1000);
     expect(validarConclusao(entrada({ comentario: texto(COMENTARIO_MAXIMO) })).valida).toBe(true);
     expect(validarConclusao(entrada({ comentario: texto(COMENTARIO_MAXIMO + 1) }))).toMatchObject({
       valida: false,
-      problemas: { comentario: expect.stringContaining('300') },
+      problemas: { comentario: expect.stringContaining('1000') },
     });
-    expect(validarConclusao(entrada({ comentario: `  ${texto(300)}  ` })).valida).toBe(true);
+    expect(validarConclusao(entrada({ comentario: `  ${texto(1000)}  ` })).valida).toBe(true);
     expect(validarConclusao(entrada({ comentario: '   ' }))).toMatchObject({ valida: true, registro: { comentario: null } });
   });
 
@@ -207,8 +212,94 @@ describe('validarConclusao', () => {
   });
 
   it('junta os problemas de vários campos', () => {
-    const r = validarConclusao(entrada({ data: '2026-11-01', resultado: null, duracaoSegundos: 5, comentario: 'a'.repeat(301) }));
+    const r = validarConclusao(entrada({ data: '2026-11-01', resultado: null, duracaoSegundos: 5, comentario: 'a'.repeat(1001) }));
     expect(r.valida).toBe(false);
     if (!r.valida) expect(Object.keys(r.problemas).sort()).toEqual(['comentario', 'data', 'duracao', 'resultado']);
+  });
+});
+
+
+describe('duração = agora − início, com relógio simulado (D1: nunca contador)', () => {
+  const inicio = '2026-11-30T13:00:00.000Z'; // 10:00 em Brasília
+  const em = (segundos: number) => new Date(Date.parse(inicio) + segundos * 1000);
+
+  it('logo depois de começar', () => {
+    expect(duracaoDoTreino(inicio, em(5))).toBe(5);
+  });
+
+  it('app em segundo plano por 30 min e reaberto: o valor sai do relógio, não do que a tela contou', () => {
+    expect(duracaoDoTreino(inicio, em(30 * 60))).toBe(1800);
+    // Reaberto horas depois, a mesma conta (nenhum estado de contador entra nela).
+    expect(duracaoDoTreino(inicio, em(2 * 3600))).toBe(7200);
+  });
+
+  it('virada de dia: começou 23:50 (Brasília) e agora é 00:10, são 20 min', () => {
+    expect(duracaoDoTreino('2026-12-01T02:50:00.000Z', new Date('2026-12-01T03:10:00.000Z'))).toBe(1200);
+  });
+
+  it('início a mais de 6 h e relógio para trás não viram duração', () => {
+    expect(duracaoDoTreino(inicio, em(6 * 3600 + 1))).toBeNull();
+    expect(duracaoDoTreino(inicio, em(-30))).toBeNull();
+  });
+});
+
+describe('inicioDoTreinoValido (D2: espelha o servidor)', () => {
+  const agora = new Date('2026-11-30T17:00:00.000Z'); // 14:00 em Brasília
+
+  it('aceita um início de hoje, da data do treino, no passado', () => {
+    expect(inicioDoTreinoValido('2026-11-30T13:00:00.000Z', '2026-11-30', agora)).toBe(true);
+  });
+
+  it('aceita a véspera da data (o treino que atravessa a meia-noite) e recusa dois dias antes', () => {
+    expect(inicioDoTreinoValido('2026-11-30T02:30:00.000Z', '2026-11-30', agora)).toBe(true); // 29/11 23:30 em Brasília
+    expect(inicioDoTreinoValido('2026-11-29T02:30:00.000Z', '2026-11-30', agora)).toBe(false); // 28/11 23:30
+  });
+
+  it('o dia é o de Brasília, não o UTC nem o do aparelho: 30/11 01:00Z ainda é 29/11 em Brasília', () => {
+    expect(inicioDoTreinoValido('2026-11-30T01:00:00.000Z', '2026-11-29', agora)).toBe(true);
+    expect(inicioDoTreinoValido('2026-11-30T03:00:00.000Z', '2026-11-29', agora)).toBe(false); // já é 30/11 às 00:00 em Brasília
+  });
+
+  it('futuro: até 5 min à frente passa (relógios diferentes), 6 min não', () => {
+    expect(inicioDoTreinoValido('2026-11-30T17:04:00.000Z', '2026-11-30', agora)).toBe(true);
+    expect(inicioDoTreinoValido('2026-11-30T17:06:00.000Z', '2026-11-30', agora)).toBe(false);
+  });
+
+  it('texto que não é instante não passa', () => {
+    expect(inicioDoTreinoValido('ontem', '2026-11-30', agora)).toBe(false);
+    expect(inicioDoTreinoValido('', '2026-11-30', agora)).toBe(false);
+  });
+});
+
+describe('nome, esforço e início na conclusão (D2, D4)', () => {
+  const agora = new Date('2026-10-28T15:00:00.000Z');
+  const completa = (extra: Partial<Parameters<typeof validarConclusao>[0]> = {}) => validarConclusao(entrada({ agora, ...extra }));
+
+  it('nome em branco vira nulo, é cortado nas pontas e perde o caractere nulo', () => {
+    expect(normalizarNome('  Peito e tríceps ')).toBe('Peito e tríceps');
+    expect(normalizarNome('   ')).toBeNull();
+    expect(normalizarNome(null)).toBeNull();
+    expect(normalizarNome('A\u0000B')).toBe('AB');
+    expect(completa({ nome: '  ' })).toMatchObject({ valida: true, registro: { nome: null } });
+  });
+
+  it('nome: 120 passa, 121 não', () => {
+    expect(completa({ nome: 'n'.repeat(NOME_MAXIMO) }).valida).toBe(true);
+    expect(completa({ nome: 'n'.repeat(NOME_MAXIMO + 1) })).toMatchObject({ valida: false, problemas: { nome: expect.stringContaining('120') } });
+  });
+
+  it('esforço: inteiro de 0 a 10 ou nulo', () => {
+    for (const ok of [0, 1, 7, 10, null]) expect(esforcoValido(ok)).toBe(true);
+    for (const ruim of [-1, 11, 5.5, Number.NaN]) expect(esforcoValido(ruim)).toBe(false);
+    expect(completa({ esforco: 0 })).toMatchObject({ valida: true, registro: { esforco: 0 } });
+    expect(completa({ esforco: 11 })).toMatchObject({ valida: false, problemas: { esforco: expect.any(String) } });
+    expect(completa({})).toMatchObject({ valida: true, registro: { esforco: null, nome: null, inicioEm: null } });
+  });
+
+  it('início: vai no registro quando é aceito e trava quando não é', () => {
+    const inicioEm = '2026-10-28T12:00:00.000Z';
+    expect(completa({ inicioEm })).toMatchObject({ valida: true, registro: { inicioEm } });
+    expect(completa({ inicioEm: '2026-10-28T15:30:00.000Z' })).toMatchObject({ valida: false, problemas: { inicio: expect.any(String) } });
+    expect(completa({ inicioEm: '2026-10-26T12:00:00.000Z' })).toMatchObject({ valida: false, problemas: { inicio: expect.any(String) } });
   });
 });

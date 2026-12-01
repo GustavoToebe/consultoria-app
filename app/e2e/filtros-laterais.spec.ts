@@ -95,7 +95,7 @@ for (const largura of [390, 1280]) {
     const painel = await abrirPainel(page);
     // O foco entra no painel.
     await expect.poll(() => painel.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-    await marcar(page, painel, 'Situação', 'Todas', ['Em aberto', 'Pagas']);
+    await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas', 'Pagas']);
     await painel.getByRole('radiogroup', { name: 'Vencimento' }).getByRole('radio', { name: 'Escolher período' }).click();
     await data(painel, 'Vencimento entre', 'De').fill('01/10/2026');
     await data(painel, 'Vencimento entre', 'Até').fill('31/10/2026');
@@ -106,15 +106,15 @@ for (const largura of [390, 1280]) {
 
     await expect(painel).toHaveCount(0);
     await expect(botao(page)).toBeFocused();
-    await expect(page).toHaveURL(/situacao=ABERTA(%2C|,)PAGA/);
+    await expect(page).toHaveURL(/situacao=A_VENCER(%2C|,)VENCIDA(%2C|,)PAGA/);
     await expect(page).toHaveURL(/de=2026-10-01/);
     // O endereço muda antes de o pedido sair: espera o pedido novo, que tem de levar tudo de uma vez.
-    await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['ABERTA', 'PAGA']);
+    await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['A_VENCER', 'VENCIDA', 'PAGA']);
     const ultimo = pedidosDeCobrancas(pedidos).at(-1)!;
     expect([ultimo.busca.get('de'), ultimo.busca.get('ate')]).toEqual(['2026-10-01', '2026-10-31']);
     // Botão, chips e lista contam o mesmo: dois critérios (as duas situações são um só) e as 4 de outubro.
     await expect(page.getByRole('button', { name: 'Filtros, 2 ligados' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Em aberto, Pagas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas, Pagas' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Tirar filtro: Vencimento: / })).toBeVisible();
     await expect(linhas(page)).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' })).toHaveCount(0);
@@ -131,7 +131,7 @@ for (const largura of [390, 1280]) {
     // Lista vazia não esconde as condições: os chips continuam e o "Limpar filtros" da página limpa todos, a busca fica.
     await page.getByRole('textbox', { name: 'Buscar' }).fill('ninguem');
     await expect(page.getByText('Nenhuma cobrança nesta lista')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Em aberto, Pagas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas, Pagas' })).toBeVisible();
     await page.getByRole('button', { name: 'Limpar filtros aplicados' }).click();
     await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Buscar' })).toHaveValue('ninguem');
@@ -216,7 +216,7 @@ test('Cobranças: seleção em lote antes de filtrar; Cancelar e os mesmos filtr
   await expect(page.getByText('4 cobranças selecionadas')).toBeVisible();
 
   painel = await abrirPainel(page);
-  await marcar(page, painel, 'Situação', 'Todas', ['Em aberto']);
+  await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas']);
   await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
   await expect(page.getByText('As 4 cobranças marcadas saíram da seleção porque os filtros mudaram.')).toBeVisible();
   await expect(page.getByText('4 cobranças selecionadas')).toHaveCount(0);
@@ -446,7 +446,7 @@ for (const largura of [1280, 390]) {
 
     // "Ver cobranças de todos os alunos" tira só o aluno: o critério escolhido fica.
     painel = await abrirPainel(page);
-    await marcar(page, painel, 'Situação', 'Todas', ['Em aberto']);
+    await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas']);
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(linhas(page)).toHaveCount(1);
     await faixa.getByRole('button', { name: 'Ver cobranças de todos os alunos' }).focus();
@@ -455,9 +455,9 @@ for (const largura of [1280, 390]) {
     // O botão sumiu com a faixa: o foco vai à busca, logo abaixo, e não ao início da página.
     await expect(page.getByRole('textbox', { name: 'Buscar' })).toBeFocused();
     await expect(page).not.toHaveURL(/alunoId=/);
-    await expect(page).toHaveURL(/situacao=ABERTA/);
+    await expect(page).toHaveURL(/situacao=A_VENCER(%2C|,)VENCIDA/);
     await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.has('alunoId')).toBe(false);
-    expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['ABERTA']);
+    expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['A_VENCER', 'VENCIDA']);
     await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
     await expect(linhas(page)).toHaveCount(2);
     expect(errosDaPagina).toEqual([]);

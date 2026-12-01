@@ -13,6 +13,7 @@ import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
 import { caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
+import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
 import type { Sessao } from '../../api/tipos';
 import { apoioGruda, larguraDoApoioDaFaixa, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
 import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
@@ -224,7 +225,10 @@ function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessa
   const { total, feitas } = contagemDeSeries(base, dia.estaFeita, dia.config.metodologia);
   const pendente = doDia.exercicios.find((e) => dia.feitas(e) < e.series.length);
   const abrir = (exercicioUid?: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
+  // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
+  const { comecar, painel } = useComecarTreino();
   return (<>
+    {painel}
     <Cartao titulo={`Divisão ${letra} · ${sessao.nome}`} descricao={detalheDaDivisao(sessao)}>
       <View style={estilos.linhaDoDia}>
         <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : `Próximo: ${dataParaTela(data)}`} tipo="neutro" />
@@ -234,7 +238,8 @@ function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessa
       {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
       <View style={estilos.acoes}>
         {pendente ? (
-          <Botao rotulo={feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play} aoTocar={() => abrir(pendente.uid)} />
+          <Botao rotulo={feitas ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play}
+            aoTocar={() => (feitas ? abrir(pendente.uid) : comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); }))} />
         ) : (
           <Botao rotulo="Abrir o treino" tipo="secundario" aoTocar={() => abrir()} />
         )}

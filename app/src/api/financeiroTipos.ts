@@ -346,6 +346,11 @@ export interface TotaisDasCobrancas {
   pagoCentavos: number;
   emAbertoCentavos: number;
   vencidoCentavos: number;
+  /**
+   * Alunos distintos com cobrança vencida no filtro inteiro (ABERTA com vencimento antes de hoje, Brasília). Opcional até a
+   * API trazer o campo: ausente, o cartão "Inadimplentes" não aparece (nunca uma contagem da página).
+   */
+  alunosInadimplentes?: number;
 }
 
 export interface PaginaCobrancas {
@@ -355,8 +360,11 @@ export interface PaginaCobrancas {
   totais: TotaisDasCobrancas;
 }
 
-/** `VENCIDA` é só filtro: é ABERTA com vencimento anterior a hoje (Brasília). `ABERTA` inclui as vencidas. */
-export type FiltroDeSituacao = 'TODAS' | 'ABERTA' | 'VENCIDA' | 'PAGA' | 'CANCELADA' | 'ESTORNADA' | 'CONTESTADA';
+/**
+ * `VENCIDA` e `A_VENCER` são só filtro: ABERTA com vencimento antes de hoje (Brasília) e de hoje em diante. `ABERTA` inclui as
+ * duas (A_VENCER + VENCIDA = ABERTA).
+ */
+export type FiltroDeSituacao = 'TODAS' | 'ABERTA' | 'A_VENCER' | 'VENCIDA' | 'PAGA' | 'CANCELADA' | 'ESTORNADA' | 'RENEGOCIADA' | 'CONTESTADA';
 
 // ---- Lançamentos avulsos ----
 

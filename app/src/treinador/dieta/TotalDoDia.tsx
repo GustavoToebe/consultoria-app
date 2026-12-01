@@ -101,8 +101,9 @@ const estilos = StyleSheet.create({
   totais: { flexGrow: 1, flexShrink: 1, flexBasis: 340, maxWidth: 640, minWidth: 0, gap: espaco(1) },
   porRefeicao: { flexGrow: 1, flexShrink: 1, flexBasis: 300, maxWidth: 560, minWidth: 0 },
   ladrilhos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  // A Kcal ao lado dos quatro quando cabe (faixa cheia); na coluna de 400 px e no celular, sozinha na linha de cima.
-  macros: { flexGrow: 999, flexShrink: 1, flexBasis: 300, minWidth: 0, flexDirection: 'row', gap: espaco(1) },
+  // A Kcal sempre sozinha na linha de cima e os quatro embaixo (30/11, correções): na faixa cheia, a Kcal ao lado deixava a
+  // coluna dos totais ~110 px mais baixa que a do "Por refeição" (1366 px); assim as duas terminam juntas.
+  macros: { flexBasis: '100%', minWidth: 0, flexDirection: 'row', gap: espaco(1) },
   ladrilho: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderWidth: 1, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1), gap: 2 },
   principal: { flexBasis: 140, paddingHorizontal: espaco(1.5) },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },

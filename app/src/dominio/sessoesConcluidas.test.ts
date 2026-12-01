@@ -19,6 +19,23 @@ const servidor = (extra: Partial<ConclusaoDoTreino> = {}): ConclusaoDoTreino => 
   return resto;
 };
 
+describe('fundirConclusoes com nome, início, esforço, nota e mídia', () => {
+  it('o do aparelho leva nome, início e esforço; nota e mídia são do servidor e seguem junto', () => {
+    const [f] = fundirConclusoes(
+      [c({ nome: 'Peito pesado', inicioEm: '2026-10-28T12:00:00.000Z', esforco: 0 })],
+      [servidor({ nome: 'Antigo', esforco: 9, comNota: true, midias: 2 })],
+    );
+    expect(f).toMatchObject({ nome: 'Peito pesado', inicioEm: '2026-10-28T12:00:00.000Z', esforco: 0, comNota: true, midias: 2 });
+  });
+
+  it('o do servidor sozinho traz os campos novos como vieram; sem eles a conclusão não ganha chaves a mais', () => {
+    const [comTudo] = fundirConclusoes([], [servidor({ nome: 'X', inicioEm: '2026-10-28T12:00:00.000Z', esforco: 5, comNota: true, midias: 1 })]);
+    expect(comTudo).toMatchObject({ nome: 'X', esforco: 5, comNota: true, midias: 1 });
+    const [simples] = fundirConclusoes([c()], []);
+    expect(Object.keys(simples).sort()).toEqual(['comentario', 'concluida', 'data', 'duracaoSegundos', 'planoVersaoId', 'resultado', 'sessaoUid']);
+  });
+});
+
 describe('fundirConclusoes', () => {
   it('o aparelho ganha do servidor na mesma versão, sessão e dia', () => {
     const fundidas = fundirConclusoes([c({ resultado: 'PARCIAL', comentario: 'aparelho' })], [servidor({ resultado: 'COMPLETA', comentario: 'servidor' })]);

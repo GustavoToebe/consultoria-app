@@ -179,4 +179,25 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
     expect(comTestID(aberta, 'minimizar-previa').length).toBeGreaterThan(0);
     expect(comTestID(aberta, 'mostrar-previa')).toHaveLength(0);
   });
+
+  it('observação do alimento (lote 30/11): campo na linha aberta, apara ao sair, aparece na prévia e na frase da linha', () => {
+    const a = montar({ inicial: OPCAO, largura: 1360 });
+    const campo = () => comRotulo(a, 'campo Observação (opcional)')[0].props.campo;
+    expect(campo()).toMatchObject({ rotuloAcessivel: 'Observação de Arroz fictício (opcional)', maxLength: 300, erro: null });
+    Renderer.act(() => campo().aoMudar('  Sem sal  '));
+    Renderer.act(() => campo().onBlur());
+    expect(campo().valor).toBe('Sem sal');
+    expect(a.root.findAll((n) => n.props.testID === 'observacao-do-alimento' && typeof n.type === 'string').map((n) => n.props.children)).toContain('Sem sal');
+    expect(linhas(a)[0].props.accessibilityLabel).toMatch(/, com observação$/);
+    // Só espaços vira nula ao sair: some da prévia e da frase.
+    Renderer.act(() => campo().aoMudar('   '));
+    Renderer.act(() => campo().onBlur());
+    expect(campo().valor).toBe('');
+    expect(linhas(a)[0].props.accessibilityLabel).not.toMatch(/observação/);
+  });
+
+  it('observação acima de 300 (texto que veio de fora): erro no campo', () => {
+    const a = montar({ inicial: { ...OPCAO, itens: [item('arroz', 'Arroz fictício', { observacao: 'x'.repeat(301) })] } });
+    expect(comRotulo(a, 'campo Observação (opcional)')[0].props.campo.erro).toBe('Passou do limite: use até 300 caracteres.');
+  });
 });

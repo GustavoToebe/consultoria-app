@@ -1,4 +1,4 @@
-import type { Compromisso } from '../../../api/agendaTipos';
+import type { Compromisso, OcorrenciaDeEvento } from '../../../api/agendaTipos';
 import type { CompromissoParaLembrete } from '../../../dominio/lembretesCompromisso';
 import { LembretesDoTreinador } from './LembretesDoTreinador';
 
@@ -7,7 +7,11 @@ import { LembretesDoTreinador } from './LembretesDoTreinador';
  * agenda o que é dele como responsável, com a preferência ligada e `AGENDA_LER`; desligar apaga; sair apaga.
  */
 const mockListar = jest.fn<Promise<Compromisso[]>, [{ responsavel?: string | null; situacoes?: readonly string[] }]>();
-jest.mock('../../../api/rotas', () => ({ listarCompromissos: (f: { responsavel?: string | null }) => mockListar(f) }));
+const mockEventos = jest.fn<Promise<OcorrenciaDeEvento[]>, []>();
+jest.mock('../../../api/rotas', () => ({
+  listarCompromissos: (f: { responsavel?: string | null }) => mockListar(f),
+  listarEventos: () => mockEventos(),
+}));
 let mockPode = true;
 let mockSair: ((id: string, motivo: 'sair' | 'recusada') => Promise<void>) | null = null;
 jest.mock('../../../sessao/SessaoProvider', () => ({
@@ -56,6 +60,7 @@ beforeEach(() => {
   mockLigado = true;
   mockSair = null;
   mockListar.mockResolvedValue([equipe('meu', 'u1'), equipe('de-outro', 'u2')]);
+  mockEventos.mockResolvedValue([]);
 });
 
 describe('LembretesDoTreinador', () => {
@@ -66,6 +71,20 @@ describe('LembretesDoTreinador', () => {
     expect(mockReagendar).toHaveBeenCalledTimes(1);
     expect(mockReagendar.mock.calls[0][0]).toBe('u1');
     expect(mockReagendar.mock.calls[0][1]?.map((c) => [c.id, c.lembretesMinutos])).toEqual([['meu', [1440, 30]]]);
+  });
+
+  it('os eventos pessoais entram na mesma lista (A3, 30/11); falha dos eventos mantém os compromissos', async () => {
+    mockEventos.mockResolvedValue([{
+      eventoId: 'e1', agendaId: 'a1', dataOriginal: '2030-11-06', data: '2030-11-06', hora: '08:00', horaFim: '09:00', inicio: '2030-11-06T11:00:00Z',
+      fim: '2030-11-06T12:00:00Z', diaInteiro: false, titulo: 'Evento fictício', local: null, descricao: null, recorrente: false, lembretesMinutos: [15],
+    }]);
+    await montar();
+    expect(mockReagendar.mock.calls[0][1]?.map((c) => [c.id, c.lembretesMinutos])).toEqual([['meu', [1440, 30]], ['evento:e1:2030-11-06', [15]]]);
+    await Renderer.act(async () => { montados.splice(0).forEach((m) => m.unmount()); });
+    jest.clearAllMocks();
+    mockEventos.mockRejectedValue(new Error('500'));
+    await montar();
+    expect(mockReagendar.mock.calls[0][1]?.map((c) => c.id)).toEqual(['meu']);
   });
 
   it('preferência desligada: não busca nem agenda; desligar depois de ligada apaga', async () => {

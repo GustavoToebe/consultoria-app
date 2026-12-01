@@ -33,14 +33,15 @@ export function ItemDoComplemento({ item, escolhido, aoEscolher }: { item: Compl
       aria-current={escolhido ? 'true' : undefined}
       accessibilityLabel={rotulo}
       onPress={aoEscolher}
+      // Passar o mouse só contorna (30/11, correções): o fundo `sobre` no item parado sob o ponteiro lia como "escolhido".
       style={(s) => [
         estilos.item,
         {
           borderWidth: bordas.bloco,
           borderLeftWidth: BARRA,
-          borderColor: borda,
-          borderLeftColor: perigo ? cores.perigo : borda,
-          backgroundColor: escolhido ? edicao.fundo : sobre(s) ? cores.sobre : 'transparent',
+          borderColor: !escolhido && !perigo && sobre(s) ? cores.borda : borda,
+          borderLeftColor: perigo ? cores.perigo : !escolhido && sobre(s) ? cores.borda : borda,
+          backgroundColor: escolhido ? edicao.fundo : 'transparent',
           boxShadow: escolhido ? edicao.halo : undefined,
         },
       ]}>

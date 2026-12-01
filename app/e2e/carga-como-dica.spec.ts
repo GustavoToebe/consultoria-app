@@ -140,9 +140,9 @@ test('chave do retorno ligada: a sugestão continua a mesma (última carga), e o
   await expect(page.getByText('Séries 4 de 4 feitas', { exact: true })).toBeVisible();
   // Concluir: os aquecimentos não feitos não tornam o treino parcial (D6).
   await page.getByRole('button', { name: /^(Revisar e c|C)oncluir treino$/ }).first().click();
-  const folha = page.getByRole('dialog', { name: 'Concluir treino' });
-  await expect(folha.getByText('Você marcou 4 de 4 séries.', { exact: true })).toBeVisible();
-  await expect(folha.getByLabel('Fiz tudo', { exact: true })).toHaveAttribute('aria-checked', 'true');
+  // F3: abre a tela cheia "Salvar treino".
+  await expect(page.getByText('Você marcou 4 de 4 séries.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Fiz tudo', { exact: true })).toHaveAttribute('aria-checked', 'true');
   expect(api.errosDaPagina).toEqual([]);
 });
 

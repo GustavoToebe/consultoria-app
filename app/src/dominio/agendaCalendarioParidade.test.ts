@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type {
-  AgendaPessoal, AgendaPessoalRequest, ContagemDaAgenda, DiaDoResumo, EventoDetalhe, EventoRequest, OcorrenciaDeEvento,
-  RepeticaoDeEvento, ResumoDaAgenda,
+  AgendaPessoal, AgendaPessoalRequest, ContagemDaAgenda, DiaDoResumo, EventoDetalhe, EventoDoHistorico, EventoRequest,
+  HistoricoDoCompromisso, OcorrenciaDeEvento, RepeticaoDeEvento, ResumoDaAgenda,
 } from '../api/agendaTipos';
 import { CHAVES_DA_AGENDA, PALETA_DA_AGENDA } from '../tema/tokens';
 import { LIMITES_DA_AGENDA, LIMITES_DO_EVENTO, textoDoErroDoCalendario } from './agendaEvento';
@@ -98,19 +98,28 @@ describe('campos iguais aos dos records da API', () => {
     const repeticao: Record<keyof RepeticaoDeEvento, true> = { tipo: true, diasDaSemana: true, ate: true, vezes: true };
     const pedido: Record<keyof EventoRequest, true> = {
       agendaId: true, titulo: true, local: true, descricao: true, data: true, diaInteiro: true, hora: true, duracaoMinutos: true, repeticao: true, versao: true,
+      lembretesMinutos: true,
     };
     const ocorrencia: Record<keyof OcorrenciaDeEvento, true> = {
       eventoId: true, agendaId: true, dataOriginal: true, data: true, hora: true, horaFim: true, inicio: true, fim: true, diaInteiro: true, titulo: true,
-      local: true, descricao: true, recorrente: true,
+      local: true, descricao: true, recorrente: true, lembretesMinutos: true,
     };
     const detalhe: Record<keyof EventoDetalhe, true> = {
       id: true, agendaId: true, titulo: true, local: true, descricao: true, data: true, diaInteiro: true, hora: true, duracaoMinutos: true, repeticao: true,
-      versao: true, ocorrencia: true,
+      versao: true, ocorrencia: true, lembretesMinutos: true,
     };
     expect(chaves(repeticao)).toEqual(igual(componentes(dtos, 'RepeticaoDeEvento')));
     expect(chaves(pedido)).toEqual(igual(componentes(dtos, 'EventoRequest')));
     expect(chaves(ocorrencia)).toEqual(igual(componentes(dtos, 'OcorrenciaDeEvento')));
     expect(chaves(detalhe)).toEqual(igual(componentes(dtos, 'EventoResponse')));
+  });
+
+  it('histórico do compromisso (`AgendaDtos`)', () => {
+    const agendaDtos = ler('AgendaDtos.java');
+    const evento: Record<keyof EventoDoHistorico, true> = { tipo: true, porNome: true, em: true, de: true, alunoNome: true };
+    const historico: Record<keyof HistoricoDoCompromisso, true> = { eventos: true };
+    expect(chaves(evento)).toEqual(igual(componentes(agendaDtos, 'EventoDoHistorico')));
+    expect(chaves(historico)).toEqual(igual(componentes(agendaDtos, 'HistoricoDoCompromissoResponse')));
   });
 
   it('resumo do Ano', () => {

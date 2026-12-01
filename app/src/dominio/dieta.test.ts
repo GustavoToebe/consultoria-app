@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, algumItemComFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -505,5 +505,38 @@ describe('trocar alimento (C56)', () => {
     const depois = trocarAlimentoNasRefeicoes(refeicoes, 'i2', arroz);
     expect(depois[0].opcoes[0].itens.map((i) => [i.uid, i.nome])).toEqual([['i1', pao.nome], ['i2', 'Arroz fictício'], ['i3', pao.nome]]);
     expect(depois[0].opcoes[0].itens[0]).toBe(refeicoes[0].opcoes[0].itens[0]);
+  });
+});
+
+describe('observação do alimento (lote 30/11)', () => {
+  it('limite de 300 contado depois de aparar; vazio é válido', () => {
+    expect(OBSERVACAO_DO_ITEM_MAXIMO).toBe(300);
+    expect(observacaoDoItemValida(null)).toBe(true);
+    expect(observacaoDoItemValida('x'.repeat(300))).toBe(true);
+    expect(observacaoDoItemValida(`  ${'x'.repeat(300)}  `)).toBe(true);
+    expect(observacaoDoItemValida('x'.repeat(301))).toBe(false);
+    expect(erroDaObservacaoDoItem('x'.repeat(300))).toBeNull();
+    expect(erroDaObservacaoDoItem('x'.repeat(301))).toBe('Passou do limite: use até 300 caracteres.');
+  });
+
+  it('normalizar apara e transforma vazio em nulo, como a API', () => {
+    expect(normalizarObservacaoDoItem('  sem casca  ')).toBe('sem casca');
+    expect(normalizarObservacaoDoItem('   ')).toBeNull();
+    expect(normalizarObservacaoDoItem('')).toBeNull();
+    expect(normalizarObservacaoDoItem(undefined)).toBeNull();
+  });
+
+  it('normalizarDieta mantém a observação do item e lê ausente (versão antiga) como nula', () => {
+    const c = normalizarDieta({ refeicoes: [{ uid: 'r', nome: 'Café', opcoes: [{ uid: 'a', rotulo: 'A', itens: [
+      { uid: 'i1', alimentoId: 'p', nome: 'Pão', quantidade: 50, unidade: 'g', observacao: 'Sem casca' },
+      { uid: 'i2', alimentoId: 'p', nome: 'Pão', quantidade: 50, unidade: 'g' },
+    ] }] }] });
+    expect(c.refeicoes[0].opcoes[0].itens.map((i) => i.observacao)).toEqual(['Sem casca', null]);
+  });
+
+  it('trocar o alimento e mudar a quantidade preservam a observação', () => {
+    const item = { ...novoItem(pao), observacao: 'Sem casca' };
+    expect(recalcularItem({ ...item, quantidade: 30 }, pao).observacao).toBe('Sem casca');
+    expect(trocarAlimento(item, { ...pao, id: 'arroz', nome: 'Arroz fictício' }).observacao).toBe('Sem casca');
   });
 });

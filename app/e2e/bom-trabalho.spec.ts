@@ -32,6 +32,9 @@ async function abrir(page: Page, ligada = true) {
     ...base,
     ...(ligada ? await sessao(page, ALUNO, { retornoHabilitado: true }) : {}),
     'GET /aluno/painel': { corpo: { ...painel, marca: { ...painel.marca, corPrimaria: '#C62828' }, ...(ligada ? { recordes: RECORDES } : {}) } },
+    // "Última vez" das notas dos exercícios (D5): nenhuma nos testes que não conferem isso.
+    'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+    'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: { id: string }[] }).registros;
       return json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
@@ -64,7 +67,8 @@ async function abrir(page: Page, ligada = true) {
 const peso = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => fazerSerie(page, n);
-const folha = (page: Page) => page.getByRole('dialog', { name: 'Concluir treino' });
+/** F3 (30/11): o "Concluir treino" abre a tela cheia "Salvar treino"; o botão de salvar fica no topo dela. */
+const salvarTreino = (page: Page) => page.getByRole('button', { name: 'Salvar treino', exact: true });
 const cartao = (page: Page) => page.getByRole('img', { name: /^Cartão do treino/ });
 
 for (const largura of [390, 1280]) {
@@ -85,31 +89,31 @@ for (const largura of [390, 1280]) {
     }
     await page.clock.setFixedTime(new Date('2026-10-19T12:45:00-03:00'));
     await page.getByRole('button', { name: 'Revisar e concluir treino', exact: true }).last().click();
-    await folha(page).getByRole('button', { name: 'Concluir treino', exact: true }).click();
+    await salvarTreino(page).click();
 
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\/concluido\?data=2026-10-19$/);
-    await expect(page.getByRole('heading', { name: 'Bom trabalho!' })).toBeVisible();
-    await expect(page.getByText('Este é o seu 12º treino.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Fiz tudo · 45 min', { exact: true })).toBeVisible();
+    // A comemoração ("Mandou bem!") foi refeita em 30/11 (D10); o detalhe dela está em `aluno-comemoracao-e-cartao.spec.ts`.
+    await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
+    await expect(page.getByText('Esse é o seu 12º treino', { exact: true })).toBeVisible();
+    await expect(page.getByText('Fiz tudo', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Duração: 45 min', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Volume: 1.425 kg', { exact: true })).toBeVisible();
-    await expect(page.getByText('Supino de teste: Maior carga · 62,5 kg', { exact: true })).toBeVisible();
-    await expect(page.getByText('Supino de teste: Maior volume · 625 kg', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 recorde: Supino de teste 62,5 kg × 10', { exact: true })).toBeVisible();
     // Recorde em violeta (medalha); conclusão segue verde (`cores-de-destaque.md`, D6).
-    const medalha = page.getByText('Supino de teste: Maior carga · 62,5 kg', { exact: true }).locator('xpath=..').locator('svg');
+    const medalha = page.getByText('1 recorde: Supino de teste 62,5 kg × 10', { exact: true }).locator('xpath=..').locator('svg');
     expect((await medalha.getAttribute('stroke'))?.toLowerCase()).toBe(PALETA_DE_DESTAQUE.claro.violeta.toLowerCase());
     const verde = `rgb(${[1, 3, 5].map((i) => parseInt(CLARO.sucesso.slice(i, i + 2), 16)).join(', ')})`;
     expect(await page.getByText('Treino concluído', { exact: true }).first().evaluate((e) => getComputedStyle(e).color)).toBe(verde);
 
-    // Cartão: número, treino, dias do mês (05/10 do servidor e hoje); o volume só entra se o aluno ligar.
-    await expect(cartao(page)).toHaveAttribute('aria-label', 'Cartão do treino: 12º treino, Segunda · Treino curto · 19/10. 2 dias treinados em outubro.');
-    await page.getByRole('switch', { name: 'Mostrar o volume no cartão' }).click();
-    await expect(cartao(page)).toHaveAttribute('aria-label', /2 dias treinados em outubro\. Volume: 1\.425 kg\.$/);
+    // Cartão: número, treino, duração, volume (sempre, D10) e séries.
+    await expect(cartao(page)).toHaveAttribute('aria-label',
+      'Cartão do treino, modelo Cor da marca, Stories 9:16: 12º treino, Treino curto · 19/10. Duração 45 minutos, volume 1.425 kg, 3 séries. Equipe Teste.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const baixando = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Baixar imagem' }).click();
     const arquivo = await baixando;
-    expect(arquivo.suggestedFilename()).toBe('treino-2026-10-19.png');
+    expect(arquivo.suggestedFilename()).toBe('treino-2026-10-19-stories.png');
     const bytes = readFileSync((await arquivo.path())!);
     // PNG de verdade (assinatura) e 1080 × 1920 (cabeçalho IHDR).
     expect(bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
@@ -146,17 +150,18 @@ test('"Ver resumo" no treino concluído leva de volta ao "Bom trabalho!"', async
   const api = await abrir(page);
   await page.goto(LISTA);
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
-  await folha(page).getByRole('textbox', { name: 'Duração em minutos', exact: true }).fill('40');
-  await folha(page).getByRole('button', { name: 'Concluir treino', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Duração', exact: true }).fill('40');
+  await salvarTreino(page).click();
   await expect(page).toHaveURL(/\/concluido\?data=2026-10-19$/);
   // Sem série marcada: sem recorde e sem volume.
   await expect(page.getByText(/Maior carga/)).toHaveCount(0);
-  await expect(page.getByLabel('Volume: sem carga registrada', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Volume: —', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
   await page.getByRole('button', { name: 'Ver o resumo do treino' }).first().click();
   await expect(page).toHaveURL(/\/concluido\?data=2026-10-19$/);
-  await expect(page.getByText('Fiz em parte · 40 min', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fiz em parte', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Duração: 40 min', { exact: true })).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });
 

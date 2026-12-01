@@ -3,20 +3,16 @@ import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet
 
 import {
   alturaDaGrade, colunasDaGrade, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, horaDoPontoDaGrade, type ItemDoCalendario, minutoDoDiaEmBrasilia,
-  minutoInicialDaGrade, posicaoDoMinuto, ROTULOS_DAS_HORAS, type SegmentoNaGrade, tituloCompleto,
+  minutoInicialDaGrade, posicaoDoMinuto, ROTULOS_DAS_HORAS, type SegmentoNaGrade,
 } from '../../dominio/agendaCalendario';
-import { arranjoDoBloco, horarioNoBloco, LARGURA_DA_FAIXA, statusNoDiaInteiro } from '../../dominio/agendaLegivel';
 import { diaDaSemanaIso } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
-import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { TracoDeHoje } from '../../ui/TracoDeHoje';
-import {
-  type AoAbrirItem, horarioDoItem, IconeDoStatus, rotuloDoItem, seloCurtoDoItem, toqueDoItem, useCorDaAgenda, useCoresDoItem,
-} from './itemDaAgenda';
+import { type AoAbrirItem, BlocoDaAgenda } from './itemDaAgenda';
 
 /** Altura de uma hora: 48 px, como no Google Agenda, vezes o tamanho do texto (o bloco de 1 h precisa de título e horário). O item tem no mínimo o alvo de toque (44 px). */
 const ALTURA_BASE_DA_HORA = 48;
@@ -177,16 +173,6 @@ function pontoY(e: GestureResponderEvent): number {
   return n.offsetY ?? n.locationY ?? 0;
 }
 
-/**
- * Passar o mouse ou focar abre o nome inteiro do item (o bloco corta o título em uma ou duas linhas). `aoMudar` avisa quem
- * precisa subir a camada (a linha de dia inteiro).
- */
-function useRotulo(aoMudar?: (aberto: boolean) => void) {
-  const [aberto, setAberto] = useState(false);
-  const mudar = (v: boolean) => { setAberto(v); aoMudar?.(v); };
-  return { aberto, eventos: { onHoverIn: () => mudar(true), onHoverOut: () => mudar(false), onFocus: () => mudar(true), onBlur: () => mudar(false) } };
-}
-
 /** O instante de agora, atualizado a cada minuto (a linha do "agora" anda sozinha). */
 function useAgora(): Date {
   const [agora, setAgora] = useState(() => new Date());
@@ -198,73 +184,29 @@ function useAgora(): Date {
 }
 
 /**
- * Bloco de um item com horário. A cor da agenda é só a faixa de 8 px à esquerda (a borda, que o e2e confere); o fundo é
- * neutro e título e horário vão na cor `texto`. O que entra depende da altura e da largura medidas (`arranjoDoBloco`): no
- * bloco curto (15 a 30 min) ou estreito (sobrepostos) o status vira ícone, e o nome acessível o diz por extenso.
+ * Lugar de um item com horário: o `BlocoDaAgenda` (o mesmo de todo item: faixa e fundo tonal na cor da agenda) posicionado
+ * pelo segmento. Aberto (mouse ou foco), o lugar cresce por cima da grade e o bloco mostra o intervalo e o nome inteiros.
  */
 function Bloco({ segmento: s, hoje, meus, aoAbrir, escolhido }: { segmento: SegmentoNaGrade; hoje: string; meus: boolean; aoAbrir: AoAbrirItem; escolhido: boolean }) {
-  const { cores, fatorTexto } = useTema();
-  const { aberto, eventos } = useRotulo();
-  const corDe = useCorDaAgenda();
-  const coresDe = useCoresDoItem();
-  const [largura, setLargura] = useState(0);
-  const item = s.item;
-  const status = seloCurtoDoItem(item, hoje);
-  const arranjo = arranjoDoBloco(s.altura, largura, !!status, escalar(16, fatorTexto));
-  const faixa = corDe(item.cor);
-  const horario = horarioDoItem(item);
-  // Aberto (a dica do mouse ou do foco), o bloco cresce por cima da grade e mostra o intervalo inteiro.
-  const horarioEscrito = aberto ? horario : horarioNoBloco(horario, largura, arranjo.status === 'icone' && !!status, escalar(16, fatorTexto));
-  const titulo = aberto ? tituloCompleto(item) : item.titulo;
-  const icone = arranjo.status === 'icone' && status ? <IconeDoStatus selo={status} /> : null;
+  const [aberto, setAberto] = useState(false);
   return (
     <View pointerEvents="box-none" style={[estilos.lugar, { top: s.topo, height: s.altura, left: `${s.esquerda * 100}%`, width: `${s.largura * 100}%` }, aberto && { height: undefined, minHeight: s.altura, zIndex: 10 }]}>
-      <Pressable {...toqueDoItem(item, meus, aoAbrir)} accessibilityLabel={rotuloDoItem(item, hoje)}
-        onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} {...eventos}
-        style={(e) => [estilos.bloco, coresDe(sobre(e), escolhido), { borderLeftColor: faixa }]}>
-        <View style={estilos.linhaDoBloco}>
-          {arranjo.horarioSeparado ? null : icone}
-          <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : arranjo.linhasDoTitulo}
-            style={[estilos.tituloDoBloco, item.cancelado && estilos.riscado]}>
-            {arranjo.horarioSeparado ? titulo : `${horario.split('–')[0]} ${titulo}`}
-          </Texto>
-        </View>
-        {arranjo.horarioSeparado ? (
-          <View style={estilos.linhaDoBloco}>
-            {icone}
-            <Texto variante="pequeno" numerico cor={cores.texto} numberOfLines={aberto ? undefined : 1} style={estilos.encolhe}>{horarioEscrito}</Texto>
-          </View>
-        ) : null}
-        {/* Numa linha: o selo com ícone se centraliza no eixo cruzado, e aqui ele fica rente à esquerda, sob o horário. */}
-        {arranjo.status === 'selo' && status ? <View style={estilos.linhaDoBloco}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
-      </Pressable>
+      <BlocoDaAgenda item={s.item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={escolhido} altura={s.altura} aoMudarAberto={setAberto} />
     </View>
   );
 }
 
 /**
- * Item de dia inteiro (evento ou atualização) na faixa do topo: a mesma faixa de 8 px e o mesmo fundo neutro do bloco, e
- * o status (atualização atrasada ou adiada, item cancelado) escrito no selo ao lado do título quando cabe, ou em ícone.
+ * Item de dia inteiro (evento ou atualização) na faixa do topo: o mesmo bloco, numa linha, com o status em selo ao lado do
+ * título quando cabe, ou em ícone.
  */
 function ItemDeDiaInteiro({ item, hoje, meus, aoAbrir, aoRotulo, escolhido }: { item: ItemDoCalendario; hoje: string; meus: boolean; aoAbrir: AoAbrirItem; aoRotulo: (aberto: boolean) => void; escolhido: boolean }) {
-  const { cores, fatorTexto } = useTema();
-  const { aberto, eventos } = useRotulo(aoRotulo);
-  const corDe = useCorDaAgenda();
-  const coresDe = useCoresDoItem();
-  const [largura, setLargura] = useState(0);
-  const status = seloCurtoDoItem(item, hoje);
-  const forma = statusNoDiaInteiro(largura, !!status, escalar(16, fatorTexto));
-  const faixa = corDe(item.cor);
+  const [aberto, setAberto] = useState(false);
   // Aberto, o item deixa o fluxo (a linha não muda de altura) e cresce por cima da grade com o nome inteiro.
   return (
     <View style={[estilos.reserva, aberto && estilos.porCima]}>
-    <Pressable {...toqueDoItem(item, meus, aoAbrir)} accessibilityLabel={rotuloDoItem(item, hoje)} {...eventos}
-      onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}
-      style={(e) => [estilos.diaInteiro, aberto && estilos.soltoDoFluxo, coresDe(sobre(e), escolhido), { borderLeftColor: faixa }]}>
-      {forma === 'icone' && status ? <IconeDoStatus selo={status} /> : null}
-      <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : 1} style={[estilos.tituloDoBloco, item.cancelado && estilos.riscado]}>{aberto ? tituloCompleto(item) : item.titulo}</Texto>
-      {forma === 'selo' && status ? <View style={estilos.seloAoLado}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
-    </Pressable>
+      <BlocoDaAgenda item={item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={escolhido} estiloAberto={estilos.soltoDoFluxo}
+        aoMudarAberto={(v) => { setAberto(v); aoRotulo(v); }} />
     </View>
   );
 }
@@ -280,15 +222,10 @@ const estilos = StyleSheet.create({
   numero: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   faixaDoDia: { flex: 1, minWidth: 0, borderLeftWidth: 1, padding: 2, gap: 2 },
   pista: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, maxWidth: LARGURA_TEXTO_CORRIDO },
-  diaInteiro: {
-    minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingHorizontal: espaco(0.75), borderWidth: 1,
-    borderLeftWidth: LARGURA_DA_FAIXA, borderRadius: 4,
-  },
   // O item de dia inteiro para na mesma largura da pista dos blocos.
   reserva: { minHeight: ALVO_TOQUE, maxWidth: LARGURA_TEXTO_CORRIDO },
   porCima: { zIndex: 30 },
   soltoDoFluxo: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30 },
-  seloAoLado: { flexShrink: 0, marginLeft: 'auto' },
   mais: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(0.75), borderRadius: 4 },
   corpo: { flexDirection: 'row' },
   vazio: { alignItems: 'center', justifyContent: 'center', paddingLeft: LARGURA_DAS_HORAS, paddingHorizontal: espaco(2) },
@@ -298,16 +235,6 @@ const estilos = StyleSheet.create({
   coluna: { flex: 1, minWidth: 0, borderLeftWidth: 1, position: 'relative' },
   linhaDaHora: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1 },
   lugar: { position: 'absolute', padding: 1 },
-  // A faixa da cor é a borda esquerda (8 px); `overflow: hidden` só segura o fundo nos cantos: o que entra no bloco já foi
-  // medido para caber (`arranjoDoBloco`), com reticências no título.
-  bloco: {
-    flex: 1, borderWidth: 1, borderLeftWidth: LARGURA_DA_FAIXA, borderRadius: 4, paddingHorizontal: espaco(0.5), paddingVertical: 2, overflow: 'hidden', gap: 2,
-  },
-  linhaDoBloco: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
-  // `minWidth: 0` deixa o texto encolher na linha e cortar com reticências (sem ele a palavra empurra a largura).
-  tituloDoBloco: { fontFamily: fontes.semi, flexShrink: 1, minWidth: 0 },
-  encolhe: { flexShrink: 1, minWidth: 0 },
-  riscado: { textDecorationLine: 'line-through' },
   agora: { position: 'absolute', left: 0, right: 0, height: 2, flexDirection: 'row', alignItems: 'center' },
   pontoDoAgora: { width: 10, height: 10, borderRadius: 5, marginLeft: -5 },
   linhaDoAgora: { flex: 1, height: 2 },

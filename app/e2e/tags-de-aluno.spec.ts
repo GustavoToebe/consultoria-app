@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, AlunoResumo, Atualizacao, TagDaConsultoria, TagDeAluno } from '../src/api/tipos';
+import { aparenciaDoChip } from '../src/dominio/corDaTag';
+import { CLARO, contraste, ESCURO } from '../src/tema/tokens';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
@@ -8,7 +10,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
  * limite de 10, 409 de nome em uso, só leitura sem `ALUNO_ALTERAR`), as tags na linha da lista (2 e "+N"), o seletor no painel
  * "Filtros de alunos" (com o endereço) e a tela "Tags dos alunos" (28/11: lista + painel da tag escolhida a partir da faixa
  * normal, folha na compacta; 10 atalhos de cor em rádio e a cor personalizada, 30/11). Só dados fictícios; capturas em
- * `CAPTURAS_TAGS` quando a variável existe (fora do repositório).
+ * `E2E_CAPTURAS` (ou `CAPTURAS_TAGS`) quando a variável existe (fora do repositório).
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000031';
 const tag = (n: number, nome: string, cor: TagDeAluno['cor'] = '#2B6CD0'): TagDeAluno => ({ id: `70000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, nome, cor });
@@ -68,9 +70,9 @@ function rotasDasTags(e: Estado, extra: RespostasApi = {}): RespostasApi {
   };
 }
 
-async function preparar(page: Page, o: { largura: number; tema?: string; permissoes?: string[]; ficha?: AlunoDetalhe; alunos?: AlunoResumo[]; rotas?: RespostasApi }) {
+async function preparar(page: Page, o: { largura: number; altura?: number; tema?: string; permissoes?: string[]; ficha?: AlunoDetalhe; alunos?: AlunoResumo[]; rotas?: RespostasApi }) {
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, o.tema ?? 'CLARO']);
-  await page.setViewportSize({ width: o.largura, height: 900 });
+  await page.setViewportSize({ width: o.largura, height: o.altura ?? 900 });
   return simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? PERMISSOES })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -89,7 +91,7 @@ async function preparar(page: Page, o: { largura: number; tema?: string; permiss
 }
 
 async function capturar(page: Page, nome: string) {
-  const pasta = process.env.CAPTURAS_TAGS;
+  const pasta = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS_TAGS;
   if (pasta) await page.screenshot({ path: `${pasta}/tags-${nome}.png`, fullPage: false });
 }
 
@@ -635,3 +637,83 @@ test('Configurações › Tags dos alunos abre a mesma tela dentro do hub', asyn
   await capturar(page, 'configuracoes-1280-claro');
   expect(errosDaPagina).toEqual([]);
 });
+
+// ---- Correções de 30/11: popover sempre na janela, linha alinhada e com teto, contraste das cores extremas ----
+
+type Caixa = { x: number; y: number; width: number; height: number };
+const sobrepoe = (a: Caixa, b: Caixa) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const centroY = (c: Caixa) => c.y + c.height / 2;
+const JANELAS = [[390, 844], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440]] as const;
+
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  for (const [largura, altura] of JANELAS) {
+    test(`popover "Cor personalizada" inteiro na janela (16 px) e fora da linha de cores; linha alinhada: ${largura}×${altura} ${tema}`, async ({ page }) => {
+      const comPainel = largura >= 1366;
+      const nomeDoTema = tema.toLowerCase();
+      const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [] };
+      const { errosDaPagina } = await preparar(page, { largura, altura, tema, rotas: rotasDasTags(e, alunosDaTag()) });
+      await page.goto('/treinador/alunos/tags');
+      const linha = page.getByRole('button', { name: 'Tag Online', exact: true });
+      await expect(linha).toBeVisible();
+
+      // A pílula, a contagem e o ⋯ no mesmo centro vertical da linha (antes a pílula ficava ~11 px acima).
+      const item = page.getByRole('listitem').filter({ has: linha });
+      const pilula = (await linha.getByText('Online', { exact: true }).boundingBox())!;
+      const contagem = (await item.getByRole('link', { name: '3 alunos', exact: true }).boundingBox())!;
+      const acoes = (await item.getByRole('button', { name: 'Mais ações da tag Online' }).boundingBox())!;
+      expect(Math.abs(centroY(pilula) - centroY(contagem))).toBeLessThanOrEqual(1);
+      expect(Math.abs(centroY(pilula) - centroY(acoes))).toBeLessThanOrEqual(1);
+      // Teto da linha: no monitor largo a contagem fica perto da pílula.
+      expect((await item.boundingBox())!.width).toBeLessThanOrEqual(640);
+      expect(contagem.x - (pilula.x + pilula.width)).toBeLessThanOrEqual(560);
+
+      await linha.click();
+      const painel = page.getByRole(comPainel ? 'region' : 'dialog', { name: 'Online', exact: true });
+      await expect(painel.getByRole('radiogroup', { name: 'Cor da tag Online' })).toBeVisible();
+      if (comPainel) await capturar(page, `lista-painel-${largura}-${nomeDoTema}`);
+
+      const botao = painel.getByRole('button', { name: 'Cor personalizada', exact: true });
+      await botao.click();
+      const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+      // Só aparece depois de medido (o lugar provisório não pisca).
+      await expect(seletor).toHaveCSS('opacity', '1');
+      const caixa = (await seletor.boundingBox())!;
+      expect(caixa.x).toBeGreaterThanOrEqual(16);
+      expect(caixa.y).toBeGreaterThanOrEqual(16);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura - 16);
+      expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura - 16);
+      // Nunca por cima do botão que o abriu; com o painel ao lado, também não cobre as cores da tag.
+      expect(sobrepoe(caixa, (await botao.boundingBox())!)).toBe(false);
+      if (comPainel) {
+        expect(sobrepoe(caixa, (await painel.getByRole('radiogroup', { name: 'Cor da tag Online' }).boundingBox())!)).toBe(false);
+      }
+      // O "Usar esta cor" (o fim da caixa) continua alcançável.
+      await expect(seletor.getByRole('button', { name: /^Usar a cor / })).toBeInViewport();
+      if (comPainel) await capturar(page, `popover-personalizada-${largura}-${nomeDoTema}`);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+
+  test(`contraste das cores extremas: texto do chip ≥ 4,5:1 sobre o fundo pintado (${tema})`, async ({ page }) => {
+    const extremas = ['#FFFF00', '#00FFFF', '#000000', '#FFFFFF'].map((cor, i) => daConsultoria(tag(60 + i, `Extrema ${cor}`, cor), 0));
+    const e: Estado = { consultoria: extremas, doAluno: [] };
+    const { errosDaPagina } = await preparar(page, { largura: 1366, altura: 768, tema, rotas: rotasDasTags(e, alunosDaTag()) });
+    await page.goto('/treinador/alunos/tags');
+    for (const t of extremas) {
+      const linha = page.getByRole('button', { name: `Tag ${t.nome}`, exact: true });
+      await linha.click();
+      await expect(page.getByRole('region', { name: t.nome, exact: true })).toBeVisible();
+      // A cor do texto e a do fundo da pílula, como o navegador pintou (rgb → hex).
+      const [texto, fundo] = await linha.getByText(t.nome, { exact: true }).evaluate((el) => {
+        const hex = (rgb: string) => `#${(rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+        return [hex(getComputedStyle(el).color), hex(getComputedStyle(el.parentElement!).backgroundColor)];
+      });
+      // O fundo lido é o da pílula (senão um transparente viraria #000000 e passaria por engano).
+      const esperado = aparenciaDoChip(t.cor, (tema === 'CLARO' ? CLARO : ESCURO).superficie);
+      expect([texto, fundo]).toEqual([esperado.texto, esperado.fundo]);
+      expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+      await capturar(page, `contraste-${t.cor.slice(1)}-${tema.toLowerCase()}`);
+    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}

@@ -14,8 +14,11 @@ describe('filtros das cobranças', () => {
     expect(lerCobrancasDoEndereco({})).toEqual(SEM_FILTROS_DE_COBRANCAS);
     expect(lerCobrancasDoEndereco({ situacao: 'QUALQUER,TODAS', vencimento: 'ONTEM', meus: 'talvez', forma: 'BOLETO', alunoId: '../x' }))
       .toEqual(SEM_FILTROS_DE_COBRANCAS);
-    expect(lerCobrancasDoEndereco({ situacao: 'ABERTA', vencimento: 'PROXIMOS_7_DIAS', meus: 'true', de: '2026-10-01' }))
-      .toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['ABERTA'], meus: true, proximos7Dias: true });
+    expect(lerCobrancasDoEndereco({ situacao: 'A_VENCER', vencimento: 'PROXIMOS_7_DIAS', meus: 'true', de: '2026-10-01' }))
+      .toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER'], meus: true, proximos7Dias: true });
+    // O Vencendo do Início ainda manda ABERTA: abre como A vencer + Vencidas (na janela de hoje em diante, a mesma lista).
+    expect(lerCobrancasDoEndereco({ situacao: 'ABERTA', vencimento: 'PROXIMOS_7_DIAS' }))
+      .toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER', 'VENCIDA'], proximos7Dias: true });
     expect(lerCobrancasDoEndereco({ situacao: 'vencida,PAGA', alunoId: ALUNO, planoId: PLANO, forma: 'online' }))
       .toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['VENCIDA', 'PAGA'], alunoId: ALUNO, planoId: PLANO, forma: 'ONLINE' });
     expect(lerCobrancasDoEndereco({ de: '2026-10-01', ate: '2026-10-31' }).periodo).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
@@ -38,11 +41,11 @@ describe('filtros das cobranças', () => {
   });
 
   test('chips, ✕ e descrição', () => {
-    const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['ABERTA' as const, 'VENCIDA' as const], meus: true, proximos7Dias: true,
+    const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER' as const, 'VENCIDA' as const], meus: true, proximos7Dias: true,
       alunoId: ALUNO, planoId: PLANO, forma: 'ONLINE' as const };
     // O aluno é o contexto da tela (D5): nem chip nem contador.
     expect(chipsDasCobrancas(f, HOJE, { plano: () => 'Mensal' }).map((c) => c.texto)).toEqual([
-      'Responsável: Meus', 'Situação: Em aberto, Vencidas', 'Vencimento: de hoje até 26/10/2026', 'Plano: Mensal', 'Forma: Pagamento online',
+      'Responsável: Meus', 'Situação: A vencer, Vencidas', 'Vencimento: de hoje até 26/10/2026', 'Plano: Mensal', 'Forma: Pagamento online',
     ]);
     expect(chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, alunoId: ALUNO }, HOJE)).toEqual([]);
     expect(semOFiltroDeCobrancas(f, 'vencimento').proximos7Dias).toBe(false);
@@ -52,8 +55,8 @@ describe('filtros das cobranças', () => {
     expect(semOFiltroDeCobrancas(f, 'aluno')).toEqual({ ...f, alunoId: null });
     expect(semOFiltroDeCobrancas(f, 'plano').planoId).toBeNull();
     expect(semOFiltroDeCobrancas(f, 'forma').forma).toBeNull();
-    expect(descricaoDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['ABERTA'], proximos7Dias: true }, HOJE, 1))
-      .toBe('Em aberto, vencimento de hoje até 26/10/2026: 1 cobrança, por vencimento. Toque na linha para abrir.');
+    expect(descricaoDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER'], proximos7Dias: true }, HOJE, 1))
+      .toBe('A vencer, vencimento de hoje até 26/10/2026: 1 cobrança, por vencimento. Toque na linha para abrir.');
     expect(descricaoDasCobrancas(SEM_FILTROS_DE_COBRANCAS, HOJE, 2)).toBe('Todas: 2 cobranças, por vencimento. Toque na linha para abrir.');
   });
   test('"Limpar filtros" tira os critérios e mantém o aluno de quem chegou pela ficha', () => {

@@ -147,6 +147,8 @@ test('2560 px com o menu recolhido: na cobrança paga o rodapé do painel segue 
     baixaPor: 'u1', baixaPorNome: 'Treinador Teste', versao: 1,
   });
   const { errosDaPagina } = await abrir(page, 2560, estadoFinanceiro({ cobrancas: [paga] }), 'cobrancas', true);
+  // A aba abre em "A receber" (30/11): a cobrança paga só aparece em "Todas".
+  await page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: 'Todas' }).click();
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
   const painel = page.getByRole('region', { name: 'Cobrança de 10/2026' });
   await expect(painel).toBeVisible();

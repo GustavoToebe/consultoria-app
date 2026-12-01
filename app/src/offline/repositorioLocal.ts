@@ -1,4 +1,6 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, ConteudoDieta, ConteudoMobilidadeApi, DemonstracaoDoAluno, DiaDeTreino, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio, VersaoDetalhe } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, ConteudoDieta, ConteudoMobilidadeApi, DemonstracaoDoAluno, DiaDeTreino, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, VersaoDetalhe } from '../api/tipos';
+import type { MidiaPendente } from '../dominio/midiaDoTreino';
+import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import type { ChaveValor } from './armazenamento';
@@ -70,8 +72,8 @@ export type DadosMobilidade = Omit<RegistroMobilidadeLocal, 'id' | 'alteradoEm' 
 
 /**
  * Treino concluído (ou reaberto) no aparelho. Mesma fila de envio, depósito próprio (como a mobilidade). Reabrir é o
- * MESMO registro com `concluida = false`, `resultado` e `duracaoSegundos` nulos. A chave natural é versão + sessão + dia.
- * O `comentario` é dado do aluno: nunca em log, mensagem de erro nem console.
+ * MESMO registro com `concluida = false`, `resultado` e `duracaoSegundos` nulos (nome, esforço, início e comentário ficam). A chave
+ * natural é versão + sessão + dia. O `comentario` é dado do aluno: nunca em log, mensagem de erro nem console.
  */
 export interface RegistroSessaoConcluidaLocal {
   id: string;
@@ -82,13 +84,47 @@ export interface RegistroSessaoConcluidaLocal {
   resultado: 'COMPLETA' | 'PARCIAL' | null;
   duracaoSegundos: number | null;
   comentario: string | null;
+  /** Nome editado do treino (≤ 120); nulo = o da sessão. */
+  nome: string | null;
+  /** Instante ISO do início (editável na conclusão); nulo = não informado. */
+  inicioEm: string | null;
+  /** Esforço de 0 a 10; nulo = não informou. */
+  esforco: number | null;
   /** Instante da última mudança no aparelho (ISO); decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;
   motivo: string | null;
 }
 
-export type DadosSessaoConcluida = Omit<RegistroSessaoConcluidaLocal, 'id' | 'alteradoEm' | 'situacao' | 'motivo'>;
+/** `nome`, `inicioEm` e `esforco` ausentes valem nulo (quem não os conhece continua gravando como antes). */
+export type DadosSessaoConcluida = Omit<RegistroSessaoConcluidaLocal, 'id' | 'alteradoEm' | 'situacao' | 'motivo' | 'nome' | 'inicioEm' | 'esforco'> &
+  Partial<Pick<RegistroSessaoConcluidaLocal, 'nome' | 'inicioEm' | 'esforco'>>;
+
+/**
+ * Nota de um exercício num dia (D5). Mesma fila de envio, depósito próprio. A chave natural é versão + exercício do plano +
+ * dia; `texto` nulo é a nota apagada (vai ao servidor para apagar lá também). O texto é dado do aluno: nunca em log.
+ */
+export interface RegistroNotaLocal {
+  id: string;
+  planoVersaoId: string;
+  sessaoUid: string;
+  exercicioUid: string;
+  /** Exercício da biblioteca do dia (a alternativa, se trocado); casa o "Última vez". */
+  exercicioId: string | null;
+  data: string;
+  texto: string | null;
+  alteradoEm: string;
+  situacao: SituacaoLocal;
+  motivo: string | null;
+}
+
+export type DadosNota = Omit<RegistroNotaLocal, 'id' | 'alteradoEm' | 'situacao' | 'motivo'>;
+
+/** Dados de uma mídia nova na fila; o resto (id, estado, tentativas, datas) nasce no repositório. */
+export type DadosMidia = Pick<MidiaPendente, 'sessaoConcluidaId' | 'tipo' | 'uriLocal' | 'tamanho' | 'duracaoSegundos'>;
+
+/** O que a fila de envio muda num item: o resto só muda por `reenviarMidia`/`removerMidia`. */
+export type MudancaDaMidia = Partial<Pick<MidiaPendente, 'estado' | 'tentativas' | 'proximaTentativaEm' | 'motivo'>>;
 
 /**
  * Água marcada no dia (copos de 250 ml, guardados em mililitros). Mesma fila de envio, depósito próprio (como a
@@ -251,6 +287,42 @@ export interface RepositorioLocal {
    * servidor as recusaria para sempre. ENVIADO e FALHOU não mudam. Devolve quantas saíram.
    */
   descartarSessoesConcluidasAntesDe(limite: string): Promise<number>;
+  /** Notas dos exercícios, na ordem em que foram criadas (inclui as apagadas ainda não enviadas, `texto` nulo). */
+  listarNotas(): Promise<RegistroNotaLocal[]>;
+  /**
+   * Grava a nota no aparelho na hora. A mesma nota (versão, exercício e dia) mantém o id e só troca o texto; `texto` nulo
+   * apaga. Apagar o que nunca existiu não grava nada e devolve `null`.
+   */
+  registrarNota(dados: DadosNota): Promise<RegistroNotaLocal | null>;
+  pendentesNotas(limite?: number): Promise<RegistroNotaLocal[]>;
+  aplicarResultadosNotas(enviados: Pick<RegistroNotaLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void>;
+  /**
+   * "Descartar treino": apaga o texto das notas daquele treino (versão, sessão e dia) e as deixa na fila para apagar no
+   * servidor também. Devolve quantas tinham texto.
+   */
+  apagarNotasDoTreino(treino: { planoVersaoId: string; sessaoUid: string; data: string }): Promise<number>;
+  /** Cache de `GET /aluno/notas-de-exercicio/ultimas` (a última nota de cada exercício da biblioteca) para o "Última vez" offline. */
+  lerUltimasNotas(): Promise<UltimaNota[]>;
+  salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void>;
+  /** Fila de mídia (D6): fotos e vídeo do treino, enviados só depois de o servidor aceitar a sessão concluída. */
+  listarMidias(): Promise<MidiaPendente[]>;
+  adicionarMidia(dados: DadosMidia): Promise<MidiaPendente>;
+  /**
+   * Até `limite` itens `aguardando` com a espera vencida (`agoraIso`) cuja sessão concluída o servidor já aceitou
+   * (`ENVIADO`), os mais antigos primeiro.
+   */
+  midiasParaEnviar(agoraIso: string, limite?: number): Promise<MidiaPendente[]>;
+  atualizarMidia(id: string, mudanca: MudancaDaMidia): Promise<void>;
+  /** O app foi fechado no meio do envio: o que ficou `enviando` volta a `aguardando`. Devolve quantos. */
+  recolocarMidiasEnviando(): Promise<number>;
+  /** "Reenviar": o item `falhou` volta a `aguardando` com as tentativas zeradas. `false` se não está em `falhou`. */
+  reenviarMidia(id: string): Promise<boolean>;
+  /** Tira o item da fila e o devolve (quem chama apaga o arquivo local); `null` se não existe. */
+  removerMidia(id: string): Promise<MidiaPendente | null>;
+  /** Tira da fila todas as mídias da sessão concluída e as devolve. */
+  removerMidiasDaSessao(sessaoConcluidaId: string): Promise<MidiaPendente[]>;
+  /** Esquece o início do treino (`chaveDoInicioDoTreino`): o "Descartar treino" recomeça do zero. */
+  apagarInicioDoTreino(chave: string): Promise<void>;
   /**
    * Instante da primeira série marcada como feita de cada treino (versão|sessão|dia, ver `chaveDoInicioDoTreino`). Só
    * no aparelho: nunca vai ao servidor nem à fila retida.
@@ -259,7 +331,7 @@ export interface RepositorioLocal {
   /** Grava o início uma única vez (insere se ausente, nunca sobrescreve). Devolve o instante que vale. */
   marcarInicioDoTreino(chave: string, instanteIso: string): Promise<string>;
   inicioDoTreino(chave: string): Promise<string | null>;
-  /** "Tentar de novo": os que falharam (séries, mobilidade, conclusões e água) voltam para a fila de envio. Devolve quantos. */
+  /** "Tentar de novo": os que falharam (séries, mobilidade, conclusões, água e notas) voltam para a fila de envio. Devolve quantos. A mídia tem o próprio `reenviarMidia`. */
   reenviarFalhas(): Promise<number>;
   /** Ao sair da conta: apaga tudo deste usuário no aparelho. Depois disso o repositório não grava mais nada. */
   apagarTudo(): Promise<void>;
@@ -692,6 +764,9 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const anterior = i >= 0 ? lista[i] : null;
       const registro: RegistroSessaoConcluidaLocal = {
         ...dados,
+        nome: dados.nome ?? null,
+        inicioEm: dados.inicioEm ?? null,
+        esforco: dados.esforco ?? null,
         id: anterior?.id ?? this.novoId(),
         alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
         situacao: 'LOCAL',
@@ -750,7 +825,179 @@ export class RepositorioChaveValor implements RepositorioLocal {
     });
   }
 
+  // ---- Notas dos exercícios (depósito próprio, mesma fila de envio) ----
+
+  listarNotas(): Promise<RegistroNotaLocal[]> {
+    return this.emFila(() => this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', []));
+  }
+
+  registrarNota(dados: DadosNota): Promise<RegistroNotaLocal | null> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', []);
+      const chave = chaveDaNota(dados);
+      const i = lista.findIndex((r) => chaveDaNota(r) === chave);
+      const anterior = i >= 0 ? lista[i] : null;
+      if (!anterior && dados.texto === null) return null;
+      const registro: RegistroNotaLocal = {
+        ...dados,
+        id: anterior?.id ?? this.novoId(),
+        alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
+        situacao: 'LOCAL',
+        motivo: null,
+      };
+      if (i >= 0) lista[i] = registro;
+      else lista.push(registro);
+      await this.gravarJson('notasDeExercicio', lista);
+      return registro;
+    });
+  }
+
+  pendentesNotas(limite = 300): Promise<RegistroNotaLocal[]> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', []);
+      return lista
+        .filter((r) => r.situacao === 'LOCAL')
+        .sort((a, b) => a.alteradoEm.localeCompare(b.alteradoEm))
+        .slice(0, limite);
+    });
+  }
+
+  aplicarResultadosNotas(enviados: Pick<RegistroNotaLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', []);
+      const enviadoEm = new Map(enviados.map((e) => [e.id, e.alteradoEm]));
+      const porId = new Map(resultados.map((r) => [r.id, r]));
+      for (const r of lista) {
+        const resultado = porId.get(r.id);
+        if (!resultado || r.situacao !== 'LOCAL' || enviadoEm.get(r.id) !== r.alteradoEm) continue;
+        if (resultado.situacao === 'RECUSADO') {
+          r.situacao = 'FALHOU';
+          r.motivo = resultado.motivo ?? 'Recusado pelo servidor.';
+        } else {
+          r.situacao = 'ENVIADO';
+          r.motivo = null;
+        }
+      }
+      const limite = limiteGuardados(this.agora());
+      await this.gravarJson('notasDeExercicio', lista.filter((r) => r.situacao !== 'ENVIADO' || r.data >= limite));
+    });
+  }
+
+  apagarNotasDoTreino(treino: { planoVersaoId: string; sessaoUid: string; data: string }): Promise<number> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', []);
+      let n = 0;
+      for (const r of lista) {
+        if (r.planoVersaoId !== treino.planoVersaoId || r.sessaoUid !== treino.sessaoUid || r.data !== treino.data || r.texto === null) continue;
+        r.texto = null;
+        r.alteradoEm = proximoInstante(this.agora(), r.alteradoEm);
+        r.situacao = 'LOCAL';
+        r.motivo = null;
+        n++;
+      }
+      if (n) await this.gravarJson('notasDeExercicio', lista);
+      return n;
+    });
+  }
+
+  lerUltimasNotas(): Promise<UltimaNota[]> {
+    return this.emFila(() => this.lerJson<UltimaNota[]>('ultimasNotas', []));
+  }
+
+  salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void> {
+    return this.emFila(() => this.gravarJson('ultimasNotas', ultimas));
+  }
+
+  // ---- Fila de mídia do treino (só no aparelho; o envio espera a sessão concluída ser aceita) ----
+
+  listarMidias(): Promise<MidiaPendente[]> {
+    return this.emFila(() => this.lerJson<MidiaPendente[]>('midias', []));
+  }
+
+  adicionarMidia(dados: DadosMidia): Promise<MidiaPendente> {
+    return this.emFila(async () => {
+      const agora = this.agora();
+      // Aproveita para tirar o que é de mais de 60 dias, como as demais marcas do aparelho.
+      const limite = limiteGuardados(agora);
+      const lista = (await this.lerJson<MidiaPendente[]>('midias', [])).filter((m) => m.criadaEm.slice(0, 10) >= limite);
+      const midia: MidiaPendente = { ...dados, id: this.novoId(), estado: 'aguardando', tentativas: 0, proximaTentativaEm: null, motivo: null, criadaEm: agora.toISOString() };
+      lista.push(midia);
+      await this.gravarJson('midias', lista);
+      return midia;
+    });
+  }
+
+  midiasParaEnviar(agoraIso: string, limite = 3): Promise<MidiaPendente[]> {
+    return this.emFila(async () => {
+      const aceitas = new Set(
+        (await this.lerJson<RegistroSessaoConcluidaLocal[]>('sessoesConcluidas', [])).filter((s) => s.situacao === 'ENVIADO').map((s) => s.id),
+      );
+      return (await this.lerJson<MidiaPendente[]>('midias', []))
+        .filter((m) => m.estado === 'aguardando' && aceitas.has(m.sessaoConcluidaId) && (!m.proximaTentativaEm || m.proximaTentativaEm <= agoraIso))
+        .sort((a, b) => a.criadaEm.localeCompare(b.criadaEm))
+        .slice(0, limite);
+    });
+  }
+
+  atualizarMidia(id: string, mudanca: MudancaDaMidia): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<MidiaPendente[]>('midias', []);
+      const m = lista.find((x) => x.id === id);
+      if (!m) return;
+      Object.assign(m, mudanca);
+      await this.gravarJson('midias', lista);
+    });
+  }
+
+  recolocarMidiasEnviando(): Promise<number> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<MidiaPendente[]>('midias', []);
+      const presas = lista.filter((m) => m.estado === 'enviando');
+      for (const m of presas) m.estado = 'aguardando';
+      if (presas.length) await this.gravarJson('midias', lista);
+      return presas.length;
+    });
+  }
+
+  reenviarMidia(id: string): Promise<boolean> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<MidiaPendente[]>('midias', []);
+      const m = lista.find((x) => x.id === id);
+      if (!m || m.estado !== 'falhou') return false;
+      Object.assign(m, { estado: 'aguardando', tentativas: 0, proximaTentativaEm: null, motivo: null });
+      await this.gravarJson('midias', lista);
+      return true;
+    });
+  }
+
+  removerMidia(id: string): Promise<MidiaPendente | null> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<MidiaPendente[]>('midias', []);
+      const achada = lista.find((x) => x.id === id) ?? null;
+      if (achada) await this.gravarJson('midias', lista.filter((x) => x.id !== id));
+      return achada;
+    });
+  }
+
+  removerMidiasDaSessao(sessaoConcluidaId: string): Promise<MidiaPendente[]> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<MidiaPendente[]>('midias', []);
+      const saem = lista.filter((x) => x.sessaoConcluidaId === sessaoConcluidaId);
+      if (saem.length) await this.gravarJson('midias', lista.filter((x) => x.sessaoConcluidaId !== sessaoConcluidaId));
+      return saem;
+    });
+  }
+
   // ---- Início do treino (só no aparelho, fora da fila) ----
+
+  apagarInicioDoTreino(chave: string): Promise<void> {
+    return this.emFila(async () => {
+      const inicios = await this.lerJson<Record<string, string>>('iniciosDeTreino', {});
+      if (!(chave in inicios)) return;
+      delete inicios[chave];
+      await this.gravarJson('iniciosDeTreino', inicios);
+    });
+  }
 
   lerIniciosDoTreino(): Promise<Record<string, string>> {
     return this.emFila(() => this.lerJson<Record<string, string>>('iniciosDeTreino', {}));
@@ -776,7 +1023,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
   reenviarFalhas(): Promise<number> {
     return this.emFila(async () => {
       let n = 0;
-      for (const nome of ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua']) {
+      for (const nome of ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'notasDeExercicio']) {
         const lista = await this.lerJson<{ situacao: SituacaoLocal; motivo: string | null }[]>(nome, []);
         let mudou = false;
         for (const r of lista) {
@@ -933,6 +1180,23 @@ export function paraEnvioSessaoConcluida(r: RegistroSessaoConcluidaLocal): Regis
     resultado: r.resultado,
     duracaoSegundos: r.duracaoSegundos,
     comentario: r.comentario,
+    // `?? null`: o JSON guardado antes dos campos novos (web) não os tem.
+    nome: r.nome ?? null,
+    inicioEm: r.inicioEm ?? null,
+    esforco: r.esforco ?? null,
+    alteradoNoAparelhoEm: r.alteradoEm,
+  };
+}
+
+export function paraEnvioNota(r: RegistroNotaLocal): RegistroNotaEnvio {
+  return {
+    id: r.id,
+    planoVersaoId: r.planoVersaoId,
+    sessaoUid: r.sessaoUid,
+    exercicioUid: r.exercicioUid,
+    exercicioId: r.exercicioId ?? null,
+    data: r.data,
+    texto: r.texto,
     alteradoNoAparelhoEm: r.alteradoEm,
   };
 }

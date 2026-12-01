@@ -43,7 +43,8 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome
     });
   });
   const api = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
-  await page.goto('/treinador/financeiro?aba=cobrancas');
+  // Sem o filtro padrão (A receber): a paga também abre daqui.
+  await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await page.getByRole('button', { name: `Abrir cobrança de ${nome}` }).click();
   return { ...api, folha: page.getByRole('dialog') };
 }

@@ -1,4 +1,4 @@
-import type { ConteudoMobilidade, ItemMobilidade, SecaoMobilidade } from './mobilidade';
+import { type ConteudoMobilidade, type ItemMobilidade, observacaoDoItemValida, type SecaoMobilidade } from './mobilidade';
 import { videoValido } from './video';
 
 /**
@@ -72,6 +72,16 @@ export function resumoDaMobilidade(c: ConteudoMobilidade): ResumoDaMobilidade {
     porSecao: c.secoes.map((s, si) => ({ uid: s.uid, titulo: tituloDaSecao(s, si), itens: s.itens.length })),
     pendencias,
   };
+}
+
+/**
+ * O que trava o salvar na seção, para o ponto de pendência do índice "Nesta página" ("corrigir 2 itens", "seção sem
+ * item"); nulo na seção válida. Conta itens, não problemas: o item com nome e link errados é um item a corrigir.
+ */
+export function correcaoDaSecao(s: SecaoMobilidade): string | null {
+  if (!s.itens.length) return 'seção sem item';
+  const n = s.itens.filter((i) => !i.nome.trim() || (!!i.videoUrl.trim() && !videoValido(i.videoUrl)) || !observacaoDoItemValida(i.observacao)).length;
+  return n ? `corrigir ${plural(n, 'item', 'itens')}` : null;
 }
 
 /** "N pendências" no título da caixa âmbar. */

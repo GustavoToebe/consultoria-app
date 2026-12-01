@@ -21,6 +21,8 @@ export interface Marca {
   temaPdf?: string | null;
   /** Sobrescritas do modelo dos PDFs (`dominio/configuracaoPdf`); nulo ou ausente = as do modelo. */
   opcoesPdf?: OpcoesPdf | null;
+  /** "via Overtraining" nos cartões de compartilhar (D8); ausente (pacote salvo antes do campo) = `true`, ver `dominio/viaOvertraining`. */
+  mostrarViaOvertraining?: boolean;
 }
 
 export interface UsuarioResumo {
@@ -1045,6 +1047,8 @@ export interface ItemDieta {
   gordura: number | null;
   /** Fibra do item (g), calculada como os macros; nulo ou ausente (versão antiga) = "—", nunca zero; não entra na kcal. */
   fibra?: number | null;
+  /** Observação do treinador sobre o alimento (até 300; vazio = nulo; ausente em versão antiga = nulo). Só se mostra: nada é calculado. */
+  observacao?: string | null;
   manual: boolean;
   /**
    * Fatores do alimento da biblioteca, copiados pelo servidor ao publicar (só na versão publicada; no rascunho o que
@@ -1618,8 +1622,14 @@ export interface RegistroSessaoConcluidaEnvio {
   resultado: 'COMPLETA' | 'PARCIAL' | null;
   /** Segundos (60 a 21600) ou nulo; sempre nulo quando `concluida` é falso. */
   duracaoSegundos: number | null;
-  /** Dado do aluno: nunca em log. */
+  /** Dado do aluno: nunca em log. Até 1000 (D3). */
   comentario: string | null;
+  /** Nome do treino editado na conclusão (≤ 120); nulo = o da sessão. Ausente = não mexeu (servidor antigo ignora). */
+  nome?: string | null;
+  /** Instante ISO do início (editável); nulo = não informado. */
+  inicioEm?: string | null;
+  /** Esforço percebido, inteiro de 0 a 10; nulo = não informou. */
+  esforco?: number | null;
   alteradoNoAparelhoEm: string;
 }
 
@@ -1636,8 +1646,100 @@ export interface SessaoConcluidaDoServidor {
   resultado: 'COMPLETA' | 'PARCIAL' | null;
   duracaoSegundos: number | null;
   comentario: string | null;
+  /** Nome editado do treino; nulo = o da sessão (`sessaoNome`). */
+  nome?: string | null;
+  inicioEm?: string | null;
+  esforco?: number | null;
+  /** Há nota de exercício com texto naquela sessão e dia (vale mesmo sem `ALUNO_SENSIVEL_LER`; o texto não vem aqui). */
+  comNota?: boolean;
+  /** Quantas fotos e vídeos a sessão tem. */
+  midias?: number;
   /** Quando o treinador marcou "Visto" (Engajamento 0.5); nulo = não marcou. */
   vistoEm?: string | null;
+  /**
+   * Equipe sem `ALUNO_SENSIVEL_LER` (decisão de 30/11): comentário, esforço e mídias não vêm (`midias` 0) e as notas ficam só no
+   * `comNota`; nome, data, duração e resultado continuam. Sempre falso para o aluno.
+   */
+  restrito?: boolean;
+}
+
+// ---- Notas do exercício (D5): do aluno, ao treinador ----
+
+/** Nota de um exercício num dia, como está no aparelho; `id` nasce no aparelho (idempotente). `texto` nulo = nota apagada. Dado do aluno: nunca em log. */
+export interface RegistroNotaEnvio {
+  id: string;
+  planoVersaoId: string;
+  sessaoUid: string;
+  exercicioUid: string;
+  /** Exercício da biblioteca do dia (a alternativa, se trocado); nulo = exercício livre. */
+  exercicioId: string | null;
+  data: string;
+  texto: string | null;
+  alteradoNoAparelhoEm: string;
+}
+
+/**
+ * `GET /aluno/notas-de-exercicio?de&ate`. `vistoEm` = quando o treinador (que lê o texto) abriu o treino com a nota; nulo se
+ * não abriu ou se o texto mudou depois. Só as notas do próprio aluno.
+ */
+export interface NotasDoAlunoResponse {
+  notas: (RegistroNotaEnvio & { vistoEm?: string | null })[];
+}
+
+/** A última nota de cada exercício da biblioteca (até 200): o "Última vez" do aparelho. */
+export interface UltimasNotasResponse {
+  ultimas: { exercicioId: string; data: string; texto: string }[];
+}
+
+/** `GET /alunos/{id}/notas-de-exercicio?de&ate` (`REGISTRO_LER`); `texto` nulo sem `ALUNO_SENSIVEL_LER`. */
+export interface NotaDoExercicioParaTreinador {
+  id: string;
+  sessaoUid: string;
+  exercicioUid: string;
+  exercicioId: string | null;
+  exercicioNome: string | null;
+  data: string;
+  texto: string | null;
+}
+
+export interface NotasDoExercicioParaTreinadorResponse {
+  notas: NotaDoExercicioParaTreinador[];
+  /** A regra de atenção "Nota no treino" vale para este aluno; nula com as regras de atenção desligadas no servidor. */
+  regraNotaNoTreino?: boolean | null;
+}
+
+// ---- Mídia da sessão concluída (D6) ----
+
+export interface MidiaDaSessao {
+  id: string;
+  tipo: 'FOTO' | 'VIDEO';
+  ordem: number;
+  tamanho: number;
+  duracaoSegundos?: number | null;
+}
+
+export interface MidiasDaSessaoResponse {
+  midias: MidiaDaSessao[];
+}
+
+/** `POST .../video/iniciar`. */
+export interface IniciarVideoRequest {
+  tamanho: number;
+  contentType: string;
+  duracaoSegundos: number;
+}
+
+/** O endereço de envio é do bucket: sem o token nem o cookie da API. `cabecalhos` vão como vierem. */
+export interface IniciarVideoResponse {
+  urlPut: string;
+  cabecalhos: Record<string, string>;
+  expiraEm: string;
+}
+
+/** Leitura curta do vídeo (`.../video/link`). */
+export interface LinkDoVideo {
+  url: string;
+  expiraEm: string;
 }
 
 /** Um recorde batido (a mesma forma de `Recorde` de `dominio/recordesPessoais`). */
@@ -1879,7 +1981,7 @@ export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: numb
  * congela o resultado; o app só mostra (nunca reavalia nem sugere número). Regras puras em `dominio/regrasDeAtencao` e
  * `dominio/pontosDeAtencao`.
  */
-export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO';
+export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO';
 /** Tipo da pergunta que uma regra pode usar (NOTA_ABAIXO = NOTA, SIM = SIM_NAO, ITEM_MARCADO = ITENS_DO_PLANO). */
 export type TipoDePerguntaDaRegra = 'NOTA' | 'SIM_NAO' | 'ITENS_DO_PLANO';
 /** Uma regra gravada. `perguntaId` só nos tipos com pergunta e `limite` só nos tipos com número; desligada = `ativa:false`. */

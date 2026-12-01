@@ -1,16 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse } from '../src/api/tipos';
-import { LARGURA_DA_ESQUERDA, PREVIA_MAXIMA, PREVIA_MINIMA, VAO_DAS_COLUNAS } from '../src/dominio/colunasDoAcompanhamento';
+import { LARGURA_DA_ESQUERDA, LARGURA_DA_PREVIA, VAO_DAS_COLUNAS } from '../src/dominio/colunasDoAcompanhamento';
 import { ESCURO } from '../src/tema/tokens';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
  * Configurações › Padrões do acompanhamento (28/11, colunas e exemplos ao vivo; regra `dominio/colunasDoAcompanhamento`,
  * pela área útil ao lado do menu aberto (240) e da coluna de Configurações (300)): uma coluna abaixo de 900 (390, e 1280
- * de janela, que mede 708: o ciclo recolhe), duas de 900 a 1439 (1920 mede ~1348: Atualização e Peso em 460 e o ciclo
- * aberto, com a prévia embaixo das fases) e três a partir de 1440 (2560 e 3440, de ~2012 de janela em diante: a prévia
- * "Como a aluna vê" numa coluna de 360 a 440; os três cartões com o mesmo topo e a mesma base). Sem teto próprio (30/11):
+ * de janela, que mede 708: o ciclo recolhe), duas de 900 a 1519 (1920 mede ~1348: Atualização e Peso em 460 e o ciclo
+ * aberto, com a prévia embaixo das fases, chips ao lado da "tela") e três a partir de 1520 (2560 e 3440: a prévia "Como a
+ * aluna vê" numa coluna de 440, os quatro chips numa linha). Nas duas e nas três os cartões têm o mesmo topo e a mesma base,
+ * e a sobra fica no fim do cartão, nunca nas caixas de texto nem na "tela" da prévia (correção de 30/11). Sem teto (30/11):
  * em Automática as colunas enchem a área (3440 sem margem dos lados); em Limitada vale o teto da `Tela`, 1800 centralizado,
  * com o cabeçalho e o rodapé de salvar na largura das colunas. Atalhos do prazo como botão comum (preenchem o
  * campo) e o exemplo do período no "hoje" de Brasília; o exemplo do peso pintado pela regra da cor da variação; a grade 2×2
@@ -57,6 +58,20 @@ const caixaDoRodape = (page: Page) => page.evaluate(() => {
   const r = el?.getBoundingClientRect();
   return r ? { x: r.x, width: r.width } : null;
 });
+const FASES = ['Menstrual', 'Folicular', 'Ovulatória', 'Lútea'] as const;
+const caixasDasFases = (page: Page) => Promise.all(FASES.map(async (f) => (await page.getByRole('textbox', { name: f, exact: true }).boundingBox())!));
+/** A "tela" da prévia não estica: só o recuo (12 de cada lado) e a borda em volta do cartão de dentro. */
+async function conferirTelaSemSobra(page: Page) {
+  const tela = await caixaDe(page, 'previa-da-fase');
+  const dentro = (await page.getByTestId('previa-da-fase').getByTestId('cartao').boundingBox())!;
+  expect(tela.height - dentro.height).toBeLessThanOrEqual(2 * 12 + 2 + 1);
+}
+/** Os chips das fases numa linha só. */
+async function conferirChipsNumaLinha(page: Page) {
+  const ys = await page.getByRole('radiogroup', { name: 'Fase na prévia' }).getByRole('radio').evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().top)));
+  expect(ys).toHaveLength(4);
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(1);
+}
 
 test('1920: duas colunas; atalho do prazo preenche e foca o campo, com o exemplo do período; vazio diz que não há padrão', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1920, 1080);
@@ -73,6 +88,18 @@ test('1920: duas colunas; atalho do prazo preenche e foca o campo, com o exemplo
   const previa = (await page.getByTestId('previa-da-fase').boundingBox())!;
   const lutea = (await page.getByRole('textbox', { name: 'Lútea', exact: true }).boundingBox())!;
   expect(previa.y).toBeGreaterThan(lutea.y + lutea.height);
+  // A prévia usa a largura do cartão (30/11): chips à esquerda e a "tela" de 400 à direita, rente ao recuo do cartão.
+  const cartaoDoCiclo = (await page.getByTestId('coluna-do-ciclo').getByTestId('cartao').first().boundingBox())!;
+  expect(Math.abs(previa.width - 400)).toBeLessThan(1);
+  expect(Math.abs(cartaoDoCiclo.x + cartaoDoCiclo.width - (previa.x + previa.width))).toBeLessThanOrEqual(24);
+  const chips = (await page.getByRole('radiogroup', { name: 'Fase na prévia' }).boundingBox())!;
+  expect(chips.x + chips.width).toBeLessThanOrEqual(previa.x);
+  await conferirChipsNumaLinha(page);
+  await conferirTelaSemSobra(page);
+  // As duas colunas terminam na mesma base (antes, 560 contra 730), e as caixas das fases não esticam.
+  const baseDaEsquerda = (await page.getByTestId('coluna-da-esquerda').getByTestId('cartao').last().boundingBox())!;
+  expect(Math.abs(baseDaEsquerda.y + baseDaEsquerda.height - (cartaoDoCiclo.y + cartaoDoCiclo.height))).toBeLessThan(1);
+  for (const f of await caixasDasFases(page)) expect(f.height).toBeLessThan(110);
   // O cabeçalho começa onde as colunas começam.
   const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
@@ -197,14 +224,13 @@ const cartoesDaColuna = async (page: Page, testId: string) => {
   return { topo: primeiro.y, base: testId === 'coluna-da-previa-da-fase' ? primeiro.y + primeiro.height : ultimo.y + ultimo.height };
 };
 
-test('2560: três colunas (460 | ciclo | prévia de 360 a 440) com os cartões do mesmo tamanho; chips trocam a fase na coluna ao lado', async ({ page }) => {
+test('2560: três colunas (460 | ciclo | prévia de 440) com os cartões do mesmo tamanho; chips numa linha trocam a fase na coluna ao lado', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 2560, 1200);
   const [esquerda, ciclo, previa] = [await caixaDe(page, 'coluna-da-esquerda'), await caixaDe(page, 'coluna-do-ciclo'), await caixaDe(page, 'coluna-da-previa-da-fase')];
   expect(Math.abs(esquerda.width - LARGURA_DA_ESQUERDA)).toBeLessThan(1);
   expect(Math.abs(ciclo.x - (esquerda.x + esquerda.width + 24))).toBeLessThan(1);
   expect(Math.abs(previa.x - (ciclo.x + ciclo.width + 24))).toBeLessThan(1);
-  expect(previa.width).toBeGreaterThanOrEqual(PREVIA_MINIMA - 0.5);
-  expect(previa.width).toBeLessThanOrEqual(PREVIA_MAXIMA + 0.5);
+  expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
   expect(Math.abs(previa.y - esquerda.y)).toBeLessThan(1);
   // A grade 2×2 cabe lado a lado no ciclo flexível; a prévia mora só na coluna ao lado, com título próprio.
   const menstrual = (await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!;
@@ -219,6 +245,10 @@ test('2560: três colunas (460 | ciclo | prévia de 360 a 440) com os cartões d
     expect(Math.abs(c.topo - cartoes[0].topo)).toBeLessThan(1);
     expect(Math.abs(c.base - cartoes[0].base)).toBeLessThan(1);
   }
+  // Os quatro chips numa linha (em 360 o "Lútea" descia sozinho) e a sobra da coluna fica no cartão, não na "tela" nem nas caixas.
+  await conferirChipsNumaLinha(page);
+  await conferirTelaSemSobra(page);
+  for (const f of await caixasDasFases(page)) expect(f.height).toBeLessThan(110);
   // Foco no campo e chip: a mesma fase nas duas pontas.
   await page.getByRole('textbox', { name: 'Ovulatória', exact: true }).focus();
   await expect(coluna.getByText('Fase ovulatória', { exact: true })).toBeVisible();
@@ -243,25 +273,33 @@ const caixasDoConteudo = (page: Page) => page.getByTestId('coluna-da-esquerda').
   return { linha: { x: linha.x, largura: linha.width }, teto: teto ? { x: teto.x, largura: teto.width } : null, fora: fora ? { x: fora.x, largura: fora.width } : null };
 });
 
-test('3440 em Automática: sem teto, as colunas enchem a área; o ciclo leva a sobra e a prévia fica em 440', async ({ page }) => {
+test('3440 em Automática: sem teto, as colunas enchem a área; o ciclo leva a sobra com as quatro fases numa linha, sem caixa enorme', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 3440, 1440);
   // A `Tela` nasce na faixa compacta (recuo de 16) e passa à ultralarga (48) quando se mede: a conta vale depois de assentar.
   let [esquerda, previa] = [await caixaDe(page, 'coluna-da-esquerda'), await caixaDe(page, 'coluna-da-previa-da-fase')];
   await expect(async () => {
     const ciclo = await caixaDe(page, 'coluna-do-ciclo');
     [esquerda, previa] = [await caixaDe(page, 'coluna-da-esquerda'), await caixaDe(page, 'coluna-da-previa-da-fase')];
-    expect(Math.abs(previa.width - PREVIA_MAXIMA)).toBeLessThan(1);
+    expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
     // O teto antigo do ciclo era 1320 e o do bloco, 2268: agora nenhum dos dois. O ciclo leva toda a sobra da linha (em 3440,
     // 2900 ao lado do menu e de Configurações, menos o recuo de 48 dos dois lados e a barra de rolagem: 2788, ciclo em 1840).
     const { linha } = await caixasDoConteudo(page);
     expect(linha.largura).toBeGreaterThan(2268);
-    expect(Math.abs(ciclo.width - (linha.largura - LARGURA_DA_ESQUERDA - PREVIA_MAXIMA - 2 * VAO_DAS_COLUNAS))).toBeLessThan(1);
+    expect(Math.abs(ciclo.width - (linha.largura - LARGURA_DA_ESQUERDA - LARGURA_DA_PREVIA - 2 * VAO_DAS_COLUNAS))).toBeLessThan(1);
     expect(ciclo.width).toBeGreaterThan(1320);
     // Da coluna da prévia até a borda da janela, só o recuo da `Tela` (48 na ultralarga) e a barra de rolagem.
     const sobra = 3440 - (previa.x + previa.width);
     expect(sobra).toBeGreaterThanOrEqual(48);
     expect(sobra).toBeLessThan(80);
   }).toPass({ timeout: 10_000 });
+  // As quatro fases numa linha (30/11: em 2×2 cada caixa passava de 900 px), cada uma com até ~930.
+  const fases = await caixasDasFases(page);
+  for (const f of fases) {
+    expect(Math.abs(f.y - fases[0].y)).toBeLessThan(2);
+    expect(f.width).toBeLessThanOrEqual(930);
+  }
+  await conferirChipsNumaLinha(page);
+  await conferirTelaSemSobra(page);
   const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
   await page.getByRole('radio', { name: 'Aumentar', exact: true }).click();
@@ -280,8 +318,8 @@ test('3440 em Limitada: o teto é o da Tela (1800, centralizado), com o cabeçal
   expect(Math.abs(linha.largura - 1800)).toBeLessThan(1);
   // Margem igual dos dois lados.
   expect(Math.abs((teto!.x - fora!.x) - (fora!.x + fora!.largura - (teto!.x + teto!.largura)))).toBeLessThan(2);
-  // 1800 − 460 − 48 = 1292: um quarto fica abaixo de 360, a prévia para no mínimo.
-  expect(Math.abs(previa.width - PREVIA_MINIMA)).toBeLessThan(1);
+  // A prévia é sempre 440; o ciclo fica com 1800 − 460 − 440 − 48 = 852, na grade 2×2.
+  expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
   const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
   await page.getByRole('radio', { name: 'Aumentar', exact: true }).click();
@@ -290,3 +328,38 @@ test('3440 em Limitada: o teto é o da Tela (1800, centralizado), com o cabeçal
   expect(Math.abs(rodape.x + rodape.width - (previa.x + previa.width))).toBeLessThan(1);
   expect(errosDaPagina).toEqual([]);
 });
+
+/** Captura da tela inteira: a rolagem é da `Tela`, então a janela cresce até a altura do conteúdo (no mínimo a dela). */
+async function capturaInteira(page: Page, caminho: string) {
+  const janela = page.viewportSize()!;
+  const conteudo = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));
+  await page.setViewportSize({ width: janela.width, height: Math.min(2600, Math.max(janela.height, conteudo)) });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: caminho });
+  await page.setViewportSize(janela);
+}
+
+// Capturas do pedido de 30/11 (fora do git), nas quatro larguras e nos dois temas, com textos fictícios em duas fases.
+for (const largura of [1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`captura ${largura} px ${tema.toLowerCase()}`, async ({ page }) => {
+    const pasta = process.env.E2E_CAPTURAS;
+    test.skip(!pasta, 'só com E2E_CAPTURAS');
+    await page.clock.setFixedTime(new Date('2026-11-28T12:00:00-03:00'));
+    await page.setViewportSize({ width: largura, height: largura === 3440 ? 1440 : 1080 });
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+    const comTextos: ConsultoriaResponse = {
+      ...VAZIA, diasAtualizacaoPadrao: 14,
+      textosFasesCiclo: { menstrual: 'Orientação fictícia da menstrual.', folicular: 'Orientação fictícia da folicular.', ovulatoria: null, lutea: null },
+    };
+    await simularApi(page, {
+      ...(await sessao(page, TREINADOR, ADMIN)),
+      'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'GET /consultoria': { corpo: comTextos },
+    });
+    await page.goto(CAMINHO);
+    await expect(page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' })).toBeVisible();
+    await page.waitForTimeout(400);
+    await capturaInteira(page, `${pasta}/padroes-${largura}-${tema.toLowerCase()}.png`);
+  });
+}

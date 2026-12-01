@@ -1,5 +1,6 @@
 import { cancelarLembretesAtualizacao } from '../aluno/atualizacao/lembretes';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import { apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import type { RepositorioLocal } from './repositorioLocal';
 
@@ -8,6 +9,7 @@ jest.mock('../aluno/atualizacao/lembretes', () => ({ cancelarLembretesAtualizaca
 jest.mock('../aluno/compromissos/lembretes', () => ({ encerrarLembretesDeCompromisso: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(() => Promise.resolve()) }));
+jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
 jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()) }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
 
@@ -24,6 +26,18 @@ describe('limparDadosDoAluno', () => {
     expect(cancelarLembretesAtualizacao).toHaveBeenCalledWith('u1');
     expect(encerrarLembretesDeCompromisso).toHaveBeenCalledWith('u1');
     expect(motivo === 'sair' ? repo.apagarTudo : repo.reterSoAFila).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['sair', 'recusada'] as const)('apaga a pasta das fotos e vídeos do treino (%s) e uma falha nela não impede o resto', async (motivo) => {
+    const repo = repositorioFalso();
+    await limparDadosDoAluno('u1', motivo, repo as unknown as RepositorioLocal);
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('u1');
+    jest.mocked(apagarTodasAsMidiasLocais).mockImplementationOnce(() => {
+      throw new Error('sem acesso');
+    });
+    const outro = repositorioFalso();
+    await expect(limparDadosDoAluno('u1', motivo, outro as unknown as RepositorioLocal)).resolves.toBeUndefined();
+    expect(motivo === 'sair' ? outro.apagarTudo : outro.reterSoAFila).toHaveBeenCalledTimes(1);
   });
 
   it('falha ao cancelar os lembretes não impede de apagar o resto', async () => {

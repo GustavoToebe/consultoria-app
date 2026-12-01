@@ -7,12 +7,14 @@ import { consultoria as buscarConsultoria, enviarLogo, removerLogo } from '../..
 import type { ConsultoriaResponse, Fonte, Marca, Tema } from '../../api/tipos';
 import { avaliarMarca, avisoDeMarcaPertoDeStatus, paletaDaCor, PALETAS } from '../../dominio/paletas';
 import { remetenteDosEmails } from '../../dominio/previaDaMarca';
+import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { CODIGOS_PALETAS_VISIVEIS, espaco, PALETAS as PALETAS_DO_TEMA, RAIO, textoSobre, type Cores } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
+import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -51,7 +53,7 @@ interface Props {
 
 /**
  * Marca da consultoria, só a identidade (27/11): Identidade (nome e logo), Cor da marca (grade de bolinhas), Fonte do nome e
- * Tema padrão, com a prévia ao vivo do app do aluno. Contato e acompanhamento moram nas telas deles e vão no mesmo PUT
+ * Tema padrão e o "via Overtraining" do cartão de compartilhar (D8, 30/11), com a prévia ao vivo do app do aluno. Contato e acompanhamento moram nas telas deles e vão no mesmo PUT
  * com os valores gravados (`useSalvarConsultoria`).
  */
 export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
@@ -67,6 +69,9 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const [fonte, setFonte] = useState<Fonte>(inicial.fonteTitulo);
   const [tema, setTema] = useState<Tema>(inicial.temaPadrao);
   const [logoUrl, setLogoUrl] = useState(inicial.logoUrl);
+  // D8: ausente na resposta = ligado (o padrão da consultoria).
+  const viaInicial = mostrarViaOvertraining(inicial);
+  const [via, setVia] = useState(viaInicial);
   const [enviando, setEnviando] = useState(false);
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   // Erro da logo fica no próprio campo (guia de 11/11, pág. 16): a prévia segue com a logo que valia.
@@ -77,12 +82,12 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const corValida = HEX.test(cor);
   const avaliacao = avaliarMarca(cor, tema);
   const pertoDeStatus = avisoDeMarcaPertoDeStatus(cor);
-  const alterado = nome.trim() !== inicial.nome || cor !== inicial.corPrimaria || fonte !== inicial.fonteTitulo || tema !== inicial.temaPadrao;
+  const alterado = nome.trim() !== inicial.nome || cor !== inicial.corPrimaria || fonte !== inicial.fonteTitulo || tema !== inicial.temaPadrao || via !== viaInicial;
   const motivo = !nome.trim() ? 'Informe o nome da consultoria.'
     : !corValida ? 'Use uma cor no formato #RRGGBB.'
       : avaliacao.bloqueia ? 'Escolha uma cor que segure texto branco.'
         : null;
-  const previa: Marca = { ...inicial, nome: nome.trim() || inicial.nome, corPrimaria: corValida ? cor : inicial.corPrimaria, fonteTitulo: fonte, temaPadrao: tema, logoUrl };
+  const previa: Marca = { ...inicial, nome: nome.trim() || inicial.nome, corPrimaria: corValida ? cor : inicial.corPrimaria, fonteTitulo: fonte, temaPadrao: tema, logoUrl, mostrarViaOvertraining: via };
   const marcaNaMiniatura = corValida ? cor : inicial.corPrimaria;
   const paletaAtual = personalizada ? undefined : paletaDaCor(cor);
   const nomeNaFonte = nome.trim() || inicial.nome;
@@ -234,6 +239,11 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         </View>
         <LinkTexto texto="Escolher o tema do meu painel em Aparência e preferências" href="/treinador/ajustes" />
       </Cartao>
+
+      <Cartao titulo="Cartão de compartilhar" descricao="O cartão que o aluno compartilha ao terminar um treino leva a sua logo.">
+        <Interruptor rotulo="Mostrar “via Overtraining” no cartão de compartilhar" valor={via} aoMudar={setVia}
+          ajuda="Uma linha pequena no pé do cartão, abaixo da sua marca. Desligado, o cartão leva só a sua marca." />
+      </Cartao>
     </>
   );
 
@@ -249,7 +259,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
           <>
             {erro && Object.keys(campos).length === 0 ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
             <RodapeDeSalvar alterado={alterado} rotulo="Salvar marca" salvando={salvando} motivo={motivo}
-              aoSalvar={() => salvar({ nome: nome.trim(), corPrimaria: cor, fonteTitulo: fonte, temaPadrao: tema })} />
+              aoSalvar={() => salvar({ nome: nome.trim(), corPrimaria: cor, fonteTitulo: fonte, temaPadrao: tema, mostrarViaOvertraining: via })} />
           </>
         )}
       />

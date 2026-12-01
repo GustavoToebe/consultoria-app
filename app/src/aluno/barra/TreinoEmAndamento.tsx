@@ -1,0 +1,91 @@
+import { router } from 'expo-router';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+
+import { hojeIso } from '../../dominio/formatos';
+import { exercicioParaVoltar, treinoIniciado, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
+import { useAluno } from '../../offline/AlunoProvider';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { useAviso } from '../../ui/Aviso';
+import { caminhoDaSessao } from '../useSessaoDoDia';
+
+/** O treino em andamento e o que a barra, o "Ainda treinando?" e o "Começar treino" fazem com ele. */
+export interface ValorDoTreinoEmAndamento {
+  /** O treino começado e não concluído (`dominio/treinoEmAndamento.treinoIniciado`); `null` sem treino ou com a chave desligada. */
+  andamento: (TreinoIniciado & { versaoId: string }) | null;
+  /** O exercício em que o aluno estava nesse treino (só nesta abertura do app); `null` = ainda não abriu nenhum. */
+  exercicioAtual: (sessaoUid: string, data: string) => string | null;
+  /** A tela do exercício avisa onde o aluno está (a barra volta para ele). */
+  marcarExercicio: (sessaoUid: string, data: string, exercicioUid: string) => void;
+  /** Volta para a execução, no exercício em que o aluno estava (ou no primeiro por fazer). */
+  voltarAoTreino: (exercicioUid: string | null) => void;
+  /** "Descartar treino": desmarca as séries do dia, apaga o início e as notas (ponte `descartarTreino`); devolve se descartou. */
+  descartar: () => Promise<boolean>;
+}
+
+const Contexto = createContext<ValorDoTreinoEmAndamento | null>(null);
+
+/** Fora do layout do aluno (prévia do treinador, testes) não há treino em andamento. */
+export const useTreinoEmAndamentoAtual = () => useContext(Contexto);
+
+/**
+ * Treino em andamento do aluno (pedido de 30/11, referência Hevy), calculado num ponto só, no layout: a barra acima da
+ * navegação, o "Ainda treinando?" e o aviso ao começar outro leem daqui. Só o aparelho (inícios e registros do SQLite),
+ * então sobrevive a fechar o app e a ficar sem internet; nada disso vai a log. O exercício em que o aluno estava fica só em
+ * memória: depois de reabrir o app, a barra volta ao primeiro exercício com série por fazer.
+ */
+export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode }) {
+  const { retornoHabilitado } = useSessao();
+  const { pacote, registros, iniciosDoTreino, sessaoConcluidaDe, descartarTreino } = useAluno();
+  const { avisar } = useAviso();
+  const [atuais, setAtuais] = useState<Record<string, string>>({});
+  const treino = pacote?.pacote.treino ?? null;
+  const hoje = hojeIso();
+  const andamento = useMemo(() => {
+    if (!retornoHabilitado || !treino) return null;
+    const t = treinoIniciado({
+      versaoId: treino.versaoId,
+      sessoes: treino.conteudo.sessoes ?? [],
+      registros,
+      inicios: iniciosDoTreino,
+      hoje,
+      concluida: (s, d) => !!sessaoConcluidaDe(treino.versaoId, s, d)?.concluida,
+    });
+    return t ? { ...t, versaoId: treino.versaoId } : null;
+  }, [retornoHabilitado, treino, registros, iniciosDoTreino, hoje, sessaoConcluidaDe]);
+
+  const marcarExercicio = useCallback((sessaoUid: string, data: string, exercicioUid: string) => {
+    const chave = `${sessaoUid}|${data}`;
+    setAtuais((antes) => (antes[chave] === exercicioUid ? antes : { ...antes, [chave]: exercicioUid }));
+  }, []);
+  const valor = useMemo<ValorDoTreinoEmAndamento>(() => ({
+    andamento,
+    exercicioAtual: (sessaoUid, data) => atuais[`${sessaoUid}|${data}`] ?? null,
+    marcarExercicio,
+    voltarAoTreino: (exercicioUid) => {
+      if (!andamento) return;
+      // Sem o exercício em memória (app reaberto ou recarregado), o primeiro por fazer, como a barra: nunca a lista.
+      const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
+      const alvo = exercicioUid ?? exercicioParaVoltar(andamento.sessao, (s) => feitas.has(s));
+      router.push(caminhoDaSessao(andamento.sessao.uid, andamento.data, alvo ?? undefined));
+    },
+    descartar: async () => {
+      if (!andamento) return false;
+      const r = await descartarTreino({ planoVersaoId: andamento.versaoId, sessaoUid: andamento.sessao.uid, data: andamento.data })
+        .catch(() => ({ ok: false as const, motivo: 'Não foi possível descartar o treino. Tente de novo.' }));
+      if (!r.ok) {
+        avisar(r.motivo, 'perigo');
+        return false;
+      }
+      avisar('Treino descartado.');
+      return true;
+    },
+  }), [andamento, atuais, registros, marcarExercicio, descartarTreino, avisar]);
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+}
+
+/**
+ * Telas da execução (pedido de 30/11): cada exercício, o "Salvar treino" e a comemoração (`/aluno/sessao/<uid>/<algo>`).
+ * Nelas a navegação de baixo sai e a barra do treino em andamento não aparece; nas outras telas do aluno, as duas voltam.
+ * A lista do dia (`/aluno/sessao/<uid>`) não é execução.
+ */
+export const ehTelaDaExecucao = (caminho: string) => /^\/aluno\/sessao\/[^/]+\/[^/]+$/.test(caminho);

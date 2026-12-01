@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { RespostasAtualizacao } from '../../api/tipos';
-import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR } from '../../dominio/colunasDoEditor';
 import {
   agruparProblemas, alterarInstrucoes, descricaoDoLocal, localDoProblema, posicaoDaPergunta, type ProblemasAgrupados,
 } from '../../dominio/editorQuestionario';
 import { motivoSemPublicar, quandoPublicado, seloDoEditor } from '../../dominio/barraDoEditor';
-import { arranjoDoEditor, CHAVE_DAS_INSTRUCOES, chaveDaSecao, idDoBloco, itensDoIndice, secaoDaChave } from '../../dominio/indiceDoQuestionario';
+import {
+  arranjoDoEditor, BLOCO_MAXIMO_DO_QUESTIONARIO, CHAVE_DAS_INSTRUCOES, chaveDaSecao, colunasDoQuestionario, idDoBloco, itensDoIndice, secaoDaChave,
+} from '../../dominio/indiceDoQuestionario';
 import { AVISO_SAUDE_NA_INSCRICAO } from '../../dominio/inscricoes';
 import {
   camposDoSeuContato, chaveDaPergunta, errosAoVivo, problemasDoIndice, type ProblemaDoIndice, quantosCamposFixos, resumoDoQuestionario, situacaoDoRascunho,
@@ -17,7 +18,7 @@ import {
 import { LIMITES_QUESTIONARIO as L, type ProblemaDoQuestionario } from '../../dominio/questionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MAXIMA, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -102,9 +103,9 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Nas três colunas a prévia fica sempre à vista e as abas somem: a coluna do meio é sempre a de editar.
   const abaAtiva = !editavel ? 'previa' : arranjo === 'tres' ? 'editar' : aba;
   const agrupados: ProblemasAgrupados = agruparProblemas(e.conteudo, problemas ?? []);
-  // Índice | editor | prévia pela regra da peça (`colunasComPrevia`: vão fixo de 24, o editor fica com o que passa dos
-  // máximos). Sem teto em Automática: as colunas enchem a área (lote de 30/11); em Limitada, 1800 centralizado.
-  const colunas = area === null || arranjo === 'simples' ? null : colunasComPrevia(area, LARGURA_DO_INDICE_DO_EDITOR, arranjo === 'tres');
+  // Índice | editor | prévia (`colunasDoQuestionario`: vãos de 24, o editor até 1100, depois a prévia até 720). O bloco
+  // para em `BLOCO_MAXIMO_DO_QUESTIONARIO` (2128) em Automática e a sobra vira margem igual; em Limitada, 1800 centralizado.
+  const colunas = area === null || arranjo === 'simples' ? null : colunasDoQuestionario(area, arranjo === 'tres');
   // O "Para publicar" do índice conta ao vivo o que travaria a publicação; a bolinha de cada item junta esses e o último 422.
   const aoVivo = arranjo === 'simples' ? [] : errosAoVivo(e.conteudo, d.finalidade);
   const editarSecao = (secao: number) => setFoco((f) => (f?.secao === secao ? f : { secao, vez: (f?.vez ?? 0) + 1 }));
@@ -189,9 +190,9 @@ export function EditorQuestionario({ id }: { id: string }) {
     aoMudarErros={setErrosPrevia} aoLimpar={() => { setRespostas({}); setErrosPrevia(null); }}
     secaoEmFoco={naColuna ? foco : null} antes={naColuna && inscricao ? <CamposFixosNaPrevia fixos={fixos} /> : undefined} />;
 
-  // `LARGURA_MAXIMA`: sem teto em Automática e 1800 em Limitada (`larguraMaximaDoConteudo`), igual em todo arranjo, para
+  // O bloco máximo (2128 em Automática, 1800 em Limitada, `larguraMaximaDoConteudo`), igual em todo arranjo, para
   // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro.
-  return <TelaDoEditor largura={LARGURA_MAXIMA}
+  return <TelaDoEditor largura={BLOCO_MAXIMO_DO_QUESTIONARIO}
     cabecalho={<Cabecalho titulo={titulo}
       descricao="Monte as seções e as perguntas, confira na Prévia e publique. Nada muda para quem responde enquanto for rascunho."
       trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: inscricao ? 'Inscrição' : anamnese ? 'Anamnese' : 'Atualização', href: ABA_VOLTAR }, { rotulo: e.nome || 'Questionário' }]}
@@ -259,8 +260,8 @@ export function EditorQuestionario({ id }: { id: string }) {
       {arranjo === 'tres' && colunas ? <ColunaCheia role="complementary" aria-label="Prévia ao vivo" testID="previa-ao-vivo"
         style={[estilos.lateral, { width: colunas.previa }]}>
         {/* A coluna tem o fundo da tela do aluno e rolagem própria (a `useRolagem` de dentro, de "Avançar" e dos erros,
-            rola a coluna, não a página). */}
-        <View style={[estilos.moldura, { backgroundColor: cores.fundo, borderColor: cores.borda }]}>
+            rola a coluna, não a página). Sem borda: os cartões da prévia já são os cartões (antes, cartão dentro de cartão). */}
+        <View style={[estilos.moldura, { backgroundColor: cores.fundo }]}>
           <RolagemComTopo contentContainerStyle={estilos.rolagemDaPrevia}>{previa(true)}</RolagemComTopo>
         </View>
       </ColunaCheia> : null}
@@ -295,9 +296,10 @@ const estilos = StyleSheet.create({
   // Também a linha no arranjo `simples` (a `LinhaComPrevia` é linha): coluna, com o vão dos blocos.
   pilha: { width: '100%', flexDirection: 'column', alignItems: 'stretch', gap: espaco(3) },
   lateral: { alignSelf: 'flex-start', flexShrink: 0 },
-  // Enche a coluna (a altura da área visível, a mesma do índice): os dois terminam juntos na base da janela.
-  moldura: { flexGrow: 1, flexShrink: 1, minHeight: 0, borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
-  rolagemDaPrevia: { padding: espaco(2) },
+  // Enche a coluna (a altura da área visível) e corta o que rola por dentro.
+  moldura: { flexGrow: 1, flexShrink: 1, minHeight: 0, overflow: 'hidden' },
+  // Sem a moldura, os cartões da prévia vão até a borda da coluna (alinhados com o topo do índice); embaixo, o respiro.
+  rolagemDaPrevia: { paddingBottom: espaco(2) },
   instrucao: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(0.5) },
   campoInstrucao: { flex: 1 },
   // Linha simples (24/11, sem a faixa lateral): selo + texto, alinhada ao conteúdo do cartão ou do painel, sem moldura.

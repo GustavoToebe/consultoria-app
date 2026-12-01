@@ -8,7 +8,7 @@ import { CHAVES_DA_AGENDA, contraste, marcaParaTexto, PALETA_DA_AGENDA, PALETAS,
  * Contraste dos itens da agenda (grade do PC, faixa de dia inteiro e lista do celular) sobre o fundo neutro, em todos os
  * temas (claro, claro areia, escuro), com e sem contraste alto e bordas reforçadas, em repouso (`superficie2`) e no hover ou
  * aberto (`sobre`, desde 17/11; a `superficie3` continua na lista): título e horário (`texto`) ≥ 4,5:1, a faixa de 8 px e os ícones de status ≥ 3:1, e o contorno do
- * item aberto (`bordaCampo`) ≥ 3:1. A cor da agenda fica só na faixa (guia de 11/11): as telas usam `useCoresDoItem`.
+ * item aberto (`bordaCampo`) ≥ 3:1. A cor da agenda fica só na faixa (guia de 11/11).
  */
 const BASES: [string, Cores, boolean, VarianteDoTema][] = Object.entries(PALETAS).map(([codigo, p]) => [codigo, p.cores, p.modo === 'ESCURO', p.variante]);
 const VARIANTES: [string, Cores, VarianteDoTema][] = BASES.flatMap(([nome, base, escuro, variante]) => [false, true].flatMap((alto) => [false, true].map((reforcadas): [string, Cores, VarianteDoTema] => [

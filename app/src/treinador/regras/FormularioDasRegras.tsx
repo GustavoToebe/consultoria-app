@@ -300,7 +300,10 @@ function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes
   );
 }
 
-/** Apoio: o que a regra faz e o que não faz (texto menor), e onde ligar o aviso no celular. */
+/**
+ * Apoio: o que a regra faz e o que não faz, e onde ligar o aviso no celular. Texto de corpo (15) em cor suave, o mesmo
+ * tamanho do link (30/11: em 13 ficava pouco legível e menor que o "Aparência e preferências" da mesma linha).
+ */
 function ComoFunciona() {
   const { pode } = useSessao();
   const duas = useDuasColunas();
@@ -311,14 +314,14 @@ function ComoFunciona() {
       <View role="list" style={estilos.itens}>
         {TEXTOS_DAS_REGRAS.itensDoComoFunciona.map((t) => (
           <View key={t} role="listitem" style={estilos.item}>
-            <Texto variante="pequeno" aria-hidden>•</Texto>
-            <Texto variante="pequeno" style={estilos.textoDoItem}>{t}</Texto>
+            <Texto cor="suave" aria-hidden>•</Texto>
+            <Texto cor="suave" style={estilos.textoDoItem}>{t}</Texto>
           </View>
         ))}
       </View>
       {comAviso ? (
         // No PC, Aparência e preferências abre aqui mesmo, na coluna da direita de Configurações.
-        <Texto variante="pequeno">Avisos no celular: <LinkTexto href={duas ? '/treinador/configuracoes/ajustes' : '/treinador/ajustes'} texto="Aparência e preferências" />.</Texto>
+        <Texto cor="suave">Avisos no celular: <LinkTexto href={duas ? '/treinador/configuracoes/ajustes' : '/treinador/ajustes'} texto="Aparência e preferências" />.</Texto>
       ) : null}
     </Cartao>
   );

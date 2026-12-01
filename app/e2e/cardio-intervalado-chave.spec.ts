@@ -6,8 +6,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } fr
 import { sessaoFalsa } from './aluno';
 
 /**
- * Chave do cardio intervalado (`cardioIntervaladoHabilitado` no `/eu`, D16 de docs/planos/cardio-e-hiit.md). Desligada (o
- * padrão de produção até o APK com o timer estar nas lojas): o segmento só tem o contínuo, o contínuo sai sem `modo`, e o
+ * Chave do cardio intervalado (`cardioIntervaladoHabilitado` no `/eu`, D16 de docs/planos/cardio-e-hiit.md). Desligada (não é
+ * mais o padrão de produção desde 30/11; só com a variável em false): o segmento só tem o contínuo, o contínuo sai sem `modo`, e o
  * intervalado que já existe fica só para leitura com o aviso; o 422 da API aparece no topo. Ligada: o Intervalado volta.
  * Só dados fictícios; a API é simulada. Capturas em `E2E_CAPTURAS` (padrão: a pasta do teste).
  */

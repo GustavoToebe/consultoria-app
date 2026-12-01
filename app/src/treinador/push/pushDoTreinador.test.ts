@@ -2,7 +2,7 @@ import { obterPushDoAparelho, pushPermitido } from '../../aluno/push/pushNativo'
 import { carregarNotificacoes } from '../../aluno/compromissos/lembretes';
 import { requisicao } from '../../api/cliente';
 import {
-  ativarPushDoTreinador, DESTINO_DO_TOQUE_DE_ATENCAO, destinoDoToque, ouvirToqueNaNotificacao, registrarPushDoTreinador,
+  ativarPushDoTreinador, DESTINO_DO_TOQUE_DE_ATENCAO, DESTINO_DO_TOQUE_DE_NOTA, destinoDoToque, ouvirToqueNaNotificacao, registrarPushDoTreinador,
   removerPushDoTreinadorAoSair,
 } from './pushDoTreinador';
 import { recebePushDeAtencao } from './regraDoPushDoTreinador';
@@ -89,6 +89,20 @@ describe('toque na notificação', () => {
     expect(destinoDoToque(resposta('1', { tipo: 'compromisso' }), 'padrao')).toBeNull();
     expect(destinoDoToque(resposta('1', undefined), 'padrao')).toBeNull();
     expect(destinoDoToque(resposta('1', { tipo: 'atencao' }, 'outra'), 'padrao')).toBeNull();
+  });
+
+  it('o toque no corpo de um push "nota" leva à lista de alunos; em outra ação, não', () => {
+    expect(destinoDoToque(resposta('1', { tipo: 'nota' }), 'padrao')).toBe(DESTINO_DO_TOQUE_DE_NOTA);
+    expect(DESTINO_DO_TOQUE_DE_NOTA).toBe('/treinador/alunos');
+    expect(destinoDoToque(resposta('1', { tipo: 'nota' }, 'outra'), 'padrao')).toBeNull();
+  });
+
+  it('o ouvinte navega para a lista de alunos no push "nota"', async () => {
+    mockNotificacoes.getLastNotificationResponseAsync.mockResolvedValueOnce(resposta('n-nota', { tipo: 'nota' }));
+    const navegar = jest.fn();
+    mockNotificacoes.addNotificationResponseReceivedListener.mockReturnValueOnce({ remove: jest.fn() });
+    await ouvirToqueNaNotificacao(navegar);
+    expect(navegar).toHaveBeenCalledWith(DESTINO_DO_TOQUE_DE_NOTA);
   });
 
   it('app aberto pela notificação: navega uma vez, limpa a última resposta e o ouvinte não repete a mesma', async () => {

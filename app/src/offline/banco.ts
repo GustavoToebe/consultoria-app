@@ -34,8 +34,10 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 4: tabelas `sessao_concluida` (treino concluído ou reaberto, na mesma fila de envio) e `inicio_do_treino` (instante da
  *    primeira série feita de cada treino; só no aparelho, nunca enviado).
  * 5: tabela `agua_do_dia` (água marcada no dia, na mesma fila de envio; um registro por dia).
+ * 6: colunas `nome`, `inicio_em` e `esforco` em `sessao_concluida`; tabelas `nota_de_exercicio` (nota por exercício e dia, na
+ *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
  */
-export const VERSAO_ESQUEMA = 5;
+export const VERSAO_ESQUEMA = 6;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -95,12 +97,43 @@ const ESQUEMA = `
     resultado text check (resultado is null or resultado in ('COMPLETA', 'PARCIAL')),
     duracao_segundos integer,
     comentario text,
+    nome text,
+    inicio_em text,
+    esforco integer,
     alterado_em text not null,
     situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
     motivo text,
     unique (plano_versao_id, sessao_uid, data)
   );
   create index if not exists ix_sessao_concluida_situacao on sessao_concluida (situacao, alterado_em);
+  create table if not exists nota_de_exercicio (
+    id text primary key,
+    plano_versao_id text not null,
+    sessao_uid text not null,
+    exercicio_uid text not null,
+    exercicio_id text,
+    data text not null,
+    texto text,
+    alterado_em text not null,
+    situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
+    motivo text,
+    unique (plano_versao_id, exercicio_uid, data)
+  );
+  create index if not exists ix_nota_de_exercicio_situacao on nota_de_exercicio (situacao, alterado_em);
+  create table if not exists midia_pendente (
+    id text primary key,
+    sessao_concluida_id text not null,
+    tipo text not null check (tipo in ('FOTO', 'VIDEO')),
+    uri_local text not null,
+    tamanho integer not null,
+    duracao_segundos integer,
+    estado text not null check (estado in ('aguardando', 'enviando', 'enviada', 'falhou')),
+    tentativas integer not null,
+    proxima_tentativa_em text,
+    motivo text,
+    criada_em text not null
+  );
+  create index if not exists ix_midia_pendente_estado on midia_pendente (estado, criada_em);
   create table if not exists agua_do_dia (
     id text primary key,
     data text not null unique,
@@ -128,6 +161,9 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'registro', coluna: 'etapas', tipo: 'text' },
   { tabela: 'registro', coluna: 'referencia_carga', tipo: 'real' },
   { tabela: 'registro', coluna: 'referencia_origem', tipo: 'text' },
+  { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
+  { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
+  { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },
 ];
 
 /**

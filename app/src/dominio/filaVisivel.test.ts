@@ -1,4 +1,4 @@
-import type { RegistroSessaoConcluidaLocal, SituacaoLocal } from '../offline/repositorioLocal';
+import type { RegistroNotaLocal, RegistroSessaoConcluidaLocal, SituacaoLocal } from '../offline/repositorioLocal';
 import { filaVisivel } from './filaVisivel';
 import { treinosNaoEnviados } from './treinosNaoEnviados';
 
@@ -13,6 +13,9 @@ const conclusao = (situacao: SituacaoLocal, data: string, sessaoUid = 'sx'): Reg
   resultado: 'COMPLETA',
   duracaoSegundos: 3600,
   comentario: 'Comentario-ficticio',
+  nome: null,
+  inicioEm: null,
+  esforco: null,
   alteradoEm: '2026-10-19T12:00:00.000Z',
   situacao,
   motivo: situacao === 'FALHOU' ? 'Recusado.' : null,
@@ -44,5 +47,15 @@ describe('filaVisivel', () => {
     const registros = [serie('LOCAL', '2026-10-20', 'sy')];
     expect(treinosNaoEnviados(registros, filaVisivel(registros, [], conclusoes, true).sessoesConcluidasNoAparelho)).toBe(3);
     expect(treinosNaoEnviados(registros, filaVisivel(registros, [], conclusoes, false).sessoesConcluidasNoAparelho)).toBe(1);
+  });
+});
+
+
+describe('filaVisivel com as notas dos exercícios', () => {
+  const nota = (situacao: SituacaoLocal): Pick<RegistroNotaLocal, 'situacao'> => ({ situacao });
+
+  it('a nota LOCAL é pendência com a chave ligada; desligada, não (nem é enviada)', () => {
+    expect(filaVisivel([], [], [], true, [], [nota('LOCAL'), nota('ENVIADO'), nota('FALHOU')]).pendentes).toBe(1);
+    expect(filaVisivel([], [], [], false, [], [nota('LOCAL')]).pendentes).toBe(0);
   });
 });

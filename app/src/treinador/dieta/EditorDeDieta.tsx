@@ -274,6 +274,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             // Direto, sem o nome padrão: apagar o Nome para digitar outro não pode preencher na hora (preenche ao sair do campo).
             aoMudar={(nova) => editor.alterarConteudo((a) => naSecao(a, (lista) => substituir(lista, ri, nova)))}
             aoSairDoNome={() => { if (refs.some((x) => x.nome.trim() === '')) editor.alterarConteudo(comNomesPadrao); }}
+            preencher={noInspetor}
             aoRemoverOpcao={(oi) => comDesfazer(`${nomeDaOpcao(r.opcoes[oi]?.rotulo ?? String(oi + 1))} removida.`, (a) =>
               naSecao(a, (lista) => substituir(lista, ri, { ...lista[ri], opcoes: reletrarOpcoes(remover(lista[ri].opcoes, oi)) })),
               { refeicaoDaOpcao: r.uid })}
@@ -335,7 +336,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
               </View>
               <View style={estilos.inspetor} nativeID={ID_DO_INSPETOR}>
                 {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? (
-                  <ComplementoNoEditor {...dosComplementos} aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
+                  <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
                 ) : null}
               </View>
               {totalNaColuna ? <FixoAbaixoDaBarra rola style={[estilos.colunaTotal, { width: larguraDoTotal }]} testID="coluna-total-dieta">{totalDoDiaEl}</FixoAbaixoDaBarra> : null}
@@ -469,7 +470,9 @@ interface OndeDesfazer {
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
   // Lista (mestre) estreita: o inspetor fica com o resto (a opção aberta, em abas desde 19/11, tem uns 668 px em 1280 com o menu aberto).
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
+  // `stretch` (30/11, correções): o cartão da coluna do editor termina na linha da coluna mais alta (regra de mesma altura
+  // dos cartões numa linha), em vez de deixar 300 a 950 px vazios embaixo dele e acabar antes do "Total do dia".
+  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   // 248 px de base (20/11 era 260, antes 280: a tabela de alimentos aparece em 1280 com o menu aberto; 25/11, a coluna
   // "Fibras (g)" numa linha só pediu mais 14 px); quase não cresce: a sobra vai à refeição.
   lista: { flexGrow: 1, flexShrink: 0, flexBasis: 248, maxWidth: 400, gap: espaco(2) },
@@ -480,6 +483,8 @@ const estilos = StyleSheet.create({
   // faixa vazia à direita); o peso 1000 deixa a lista quase parada nos 248.
   inspetor: { flexGrow: 1000, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   // Largura do total por faixa em `larguraDoTotalNaColuna` (400 na larga, 460 na ultralarga).
+  // O total NÃO estica: precisa ser mais baixo que a linha para grudar 16 px abaixo da barra ao rolar (esticado até a
+  // linha, o `sticky` não tinha para onde andar e o total rolava junto com a refeição).
   colunaTotal: { flexShrink: 0, alignSelf: 'flex-start' },
   cabecalhoRefeicoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
 });

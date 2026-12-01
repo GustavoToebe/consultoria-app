@@ -14,10 +14,7 @@ import { ID_DA_BARRA, mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plan
 /** O item dos campos fixos da Inscrição ("Seu contato · 4 campos fixos"), antes das seções; leva à prévia, não ao editor. */
 export interface CamposFixosDoIndice { resumo: string; aoEscolher: () => void }
 
-/**
- * Web: a coluna grudada abaixo da barra (`useFixoAbaixoDaBarra`) com a altura da área visível inteira, não só como máximo:
- * o índice e a prévia ao vivo terminam juntos, na base da janela, sem buraco embaixo do mais curto (lote de 30/11).
- */
+/** Web: a prévia ao vivo grudada abaixo da barra (`useFixoAbaixoDaBarra`), com a altura da área visível inteira. */
 function useColunaCheia(): StyleProp<ViewStyle> {
   const fixo = useFixoAbaixoDaBarra();
   return fixo ? [fixo, { height: fixo.maxHeight }] : null;
@@ -32,8 +29,9 @@ export function ColunaCheia({ style, ...resto }: ViewProps) {
 /**
  * Índice do editor de questionário na tela larga, no cartão "Nesta página" (`ui/IndiceDeSecoes`): na Inscrição, antes de
  * tudo, os campos fixos da página; "Instruções" (ícone) e cada seção (número) com a meta ("6 perguntas · 2
- * obrigatórias") e a bolinha âmbar da pendência para publicar. Parado ao rolar, com a altura da área visível, e a lista
- * rola por dentro. No rodapé, sem deixar a coluna vazia: o resumo do rascunho, a situação em relação ao publicado e os
+ * obrigatórias") e a bolinha âmbar da pendência para publicar. Parado ao rolar logo abaixo da barra (`fixo` da peça), com a
+ * altura do conteúdo e nunca além da base da janela: a lista rola por dentro (correções do lote de 30/11: o cartão
+ * esticado deixava um vão sob o último item e cortava o Resumo na base da janela). No rodapé, sem deixar a coluna vazia: o resumo do rascunho, a situação em relação ao publicado e os
  * problemas que travam a publicação, cada um um link até o lugar.
  */
 export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, camposFixos, resumo, situacao, problemas, aoIrAoProblema }: {
@@ -43,7 +41,7 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
   problemas: readonly ProblemaDoIndice[]; aoIrAoProblema: (problema: ProblemaDoIndice) => void;
 }) {
   const { cores } = useTema();
-  const coluna = useColunaCheia();
+  const topo = useFixoAbaixoDaBarra()?.top;
   const antes = camposFixos ? 1 : 0;
   const secoes: ItemDeSecao[] = [
     ...(camposFixos ? [{ chave: 'campos-fixos', icone: Contact, titulo: 'Seu contato', meta: camposFixos.resumo, dica: 'Mostra na prévia; os campos fixos não se editam aqui.' }] : []),
@@ -76,7 +74,7 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
   </>;
   return <IndiceDeSecoes itens={secoes} atual={atual + antes} aria="Seções do questionário" testID="indice-do-questionario" rodape={rodape}
     aoEscolher={(i) => (camposFixos && i === 0 ? camposFixos.aoEscolher() : aoEscolher(i - antes))}
-    style={[{ width: largura }, coluna]} />;
+    fixo={typeof topo === 'number' ? topo : undefined} style={{ width: largura }} />;
 }
 
 /**

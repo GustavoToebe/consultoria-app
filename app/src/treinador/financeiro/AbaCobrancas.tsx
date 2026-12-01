@@ -1,12 +1,17 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { AlertCircle, Plus, UserRound, type LucideIcon } from 'lucide-react-native';
+import { AlertCircle, Plus, UserRound } from 'lucide-react-native';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
 import { aluno, listarCobrancas, listarPlanosComerciais } from '../../api/rotas';
 import {
-  alternarNoLote, competenciaDaCobranca, contagemDoLote, ehPagamentoOnline, emissaoDaCobranca, estadoDaPaginaNoLote,
+  atalhoDasSituacoes, ATALHOS_DE_COBRANCAS, cartoesDosTotais, comOAtalho, listaCrescente, naOrdemDaLista, situacaoNoVazio,
+  type AtalhoDeCobrancas,
+} from '../../dominio/atalhosDeCobrancas';
+import { competenciaNaLista } from '../../dominio/competenciaNaLista';
+import {
+  alternarNoLote, contagemDoLote, ehPagamentoOnline, emissaoDaCobranca, estadoDaPaginaNoLote,
   hojeEmBrasilia, idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote, problemaDoLote,
   referenciaDaCobranca, resumoDaCobranca, ROTULO_ONLINE, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca, seloDaCobrancaNaTabela, seloDoTipoDaCobranca,
   temBaixaRegistrada, temDescricaoPropria,
@@ -15,7 +20,7 @@ import { paraSetParams } from '../../dominio/filtrosComuns';
 import { mesesDoFiltro, enderecoDasCobrancas, filtrosDaAbaDeCobrancas } from '../../dominio/filtroPadraoDasCobrancas';
 import {
   CHAVES_DE_COBRANCAS, chaveDasCobrancas, chipsDasCobrancas, cobrancasParaApi, descricaoDasCobrancas,
-  FORMAS_DO_FILTRO, limpoDasCobrancas, saoAsAtivas, SEM_FILTROS_DE_COBRANCAS, semOFiltroDeCobrancas, SITUACOES_DO_FILTRO, temVencimento,
+  FORMAS_DO_FILTRO, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS, semOFiltroDeCobrancas, SITUACOES_DO_FILTRO, temVencimento,
   textoDoVencimento, type ChaveDoFiltroDeCobrancas, type FiltrosDeCobrancas, type FormaDoFiltro, type SituacaoDoFiltro,
 } from '../../dominio/filtrosDoFinanceiro';
 import { centavosParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
@@ -32,14 +37,15 @@ import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
-import { CartaoDeIndicador, type TomDoIndicador } from '../../ui/CartaoDeIndicador';
+import { CartaoDeIndicador } from '../../ui/CartaoDeIndicador';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { CaixaDaLinha } from '../../ui/LinhaDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { ChipsMultiplos, type TomDoChip } from '../../ui/ChipsDeFiltro';
+import { ChipsDeUmaOpcao, ChipsMultiplos, type TomDoChip } from '../../ui/ChipsDeFiltro';
+import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
@@ -49,6 +55,7 @@ import { useFaixaDaTela } from '../../ui/Tela';
 import { AcoesDoLote, FolhaDoResultadoDaAcao, type ResultadoDaAcao } from './AcoesDoLote';
 import { CartaoDeConferencias } from './CartaoDeConferencias';
 import { AcaoDaBusca } from './comum';
+import { FilaDoWhatsApp } from './FilaDoWhatsApp';
 import { FolhaDaCobranca } from './FolhaDaCobranca';
 import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDoLote } from './FolhaDoLote';
@@ -84,17 +91,19 @@ const LARGURA_DA_TABELA = 940;
 const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) : SEM_DADO);
 
 /**
- * Cobranças dos alunos, por vencimento. "Vencidas" é só um filtro (a API decide pela data de Brasília); "Em aberto"
- * inclui as vencidas. Tocar na linha abre a cobrança, com Registrar pagamento, Desfazer e Cancelar para quem pode alterar.
+ * Cobranças dos alunos, por vencimento. "A vencer" e "Vencidas" são só filtros, sem sobreposição (a API decide pela data
+ * de Brasília: de hoje em diante e antes de hoje). Tocar na linha abre a cobrança, com Registrar pagamento, Desfazer e Cancelar para quem pode alterar.
  * No topo, com o recebimento online ligado, "Pagamentos para conferir" (só aparece quando há algum). Cobrança paga pelo
  * provedor leva o selo "Online". Na barra de filtros: a busca pelo nome do aluno (na API, 300 ms depois de digitar) fica
  * na página; o resto mora no painel lateral "Filtros de cobranças" (`docs/planos/filtros-laterais.md`), em grupos:
  * Identificação (responsável, plano), Situação (situações, várias, e forma da baixa) e Datas (vencimento: próximos 7 dias
  * ou um período; emissão; pagamento), com rascunho até o "Aplicar filtros".
- * Tudo no endereço junto do `?aba=cobrancas` (`?meus=true&situacao=ABERTA,PAGA&vencimento=PROXIMOS_7_DIAS` ou `&de=&ate=`,
+ * Tudo no endereço junto do `?aba=cobrancas` (`?meus=true&situacao=A_VENCER,PAGA&vencimento=PROXIMOS_7_DIAS` ou `&de=&ate=`,
  * `&mesVencimento=AAAA-MM&emissaoDe=&emissaoAte=&pagoDe=&pagoAte=&planoId=&forma=`), como os mini-cartões do Início abrem.
- * Filtro padrão (19/11, `dominio/filtroPadraoDasCobrancas.ts`): sem nenhuma chave das cobranças no endereço, a aba abre
- * em Situação: Ativas e Mês de vencimento: o mês atual de Brasília. O mês é só do app (a API não o filtra): vai como
+ * Atalhos acima da lista (30/11, `dominio/atalhosDeCobrancas.ts`): A receber (A vencer + Vencidas), Inadimplentes (só
+ * Vencida, da mais atrasada para a menos, sem o mês de vencimento, com o cartão extra nos Totais), Pagas e Todas; o atalho
+ * é lido das situações e grava só elas. Filtro padrão (19/11, `dominio/filtroPadraoDasCobrancas.ts`): sem nenhuma chave das
+ * cobranças no endereço, a aba abre em A receber e Mês de vencimento: o mês atual de Brasília. O mês é só do app (a API não o filtra): vai como
  * vencimento do dia 1 ao último do mês, então avulsa e parcela de acordo entram pelo mês em que vencem. Tirar todos os
  * filtros grava `filtro=nenhum`, para recarregar e voltar não trazerem o padrão de novo; quem chega com filtro próprio
  * (Início, ficha) fica com o dele. Um aluno só chega pelo
@@ -137,6 +146,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const [resultadoDoLote, setResultadoDoLote] = useState<ResultadoDaAcao | null>(null);
   // Também fora da barra: renegociar tira as cobranças do aberto, a seleção esvazia e a barra some com a folha aberta.
   const [renegociando, setRenegociando] = useState<CobrancaResponse[] | null>(null);
+  // A fila do WhatsApp também mora fora da barra do lote: ela continua aberta mesmo se a seleção mudar.
+  const [filaDoWhatsApp, setFilaDoWhatsApp] = useState<CobrancaResponse[] | null>(null);
   const busca = useAtrasado(buscaDigitada.trim(), 300);
   const { fatorTexto, preferencias } = useTema();
   // A largura da própria lista decide a medida das colunas (folgada ou justa).
@@ -188,6 +199,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     if (Platform.OS === 'web') requestAnimationFrame(() => (barra.current as unknown as HTMLElement | null)?.querySelector('input')?.focus());
   };
   const chips = chipsDasCobrancas(filtros, hoje, { plano: nomeDoPlano });
+  // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.
+  const atalho = atalhoDasSituacoes(filtros.situacoes);
   const opcoesDePlano = [{ valor: TODOS, rotulo: 'Todos' }, ...opcoesDePlanoDoFiltro(planos.dados ?? [])];
 
   // A seleção usa a versão mais nova que a página mostra; a que deixou de estar em aberto (paga em outra aba) sai sozinha.
@@ -220,22 +233,29 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
             <SeletoresDeCobrancas filtros={atuais} aoMudar={mudar} opcoesDePlano={opcoesDePlano} aluno={atuais.alunoId ? textoDoAluno : null} hoje={hoje} />
           )} />
       </View>
+      {/* Atalhos acima da lista (30/11): escolha única que troca só as situações; no celular a faixa rola na horizontal. */}
+      <FaixaDeChips quebrar>
+        <ChipsDeUmaOpcao<AtalhoDeCobrancas | typeof SEM_ATALHO> rotulo="Atalhos de cobranças" rotuloVisivel={false} opcoes={ATALHOS_DE_COBRANCAS}
+          valor={atalho ?? SEM_ATALHO} aoMudar={(a) => { if (a !== SEM_ATALHO) aplicar(comOAtalho(filtros, a)); }} />
+      </FaixaDeChips>
       <View style={painelAberto ? estilos.comPainel : estilos.coluna}>
       <View style={painelAberto ? estilos.ladoDaTabela : estilos.coluna}>
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
       {!dados && lista.carregando ? <Esqueleto /> : null}
       {/* Sem resposta (primeira carga ou erro) não há totais: nunca um zero inventado. Lista vazia: o vazio já diz tudo. */}
-      {dados?.totais && dados.itens.length > 0 && !lista.erro ? <TotaisDaLista totais={dados.totais} atualizando={desatualizada} /> : null}
+      {dados?.totais && dados.itens.length > 0 && !lista.erro ? <TotaisDaLista totais={dados.totais} atalho={atalho} atualizando={desatualizada} /> : null}
       {dados && dados.itens.length === 0 && filtros.mesVencimento ? (
         // Filtro padrão das cobranças (19/11): o mês sem cobrança diz qual mês e oferece os outros, sem tirar a situação.
-        <Vazio titulo={`Nenhuma cobrança${saoAsAtivas(filtros.situacoes) ? ' ativa' : ''} em ${rotuloDoMesNumerico(filtros.mesVencimento)}`}
+        <Vazio titulo={`Nenhuma cobrança${situacaoNoVazio(atalho)} em ${rotuloDoMesNumerico(filtros.mesVencimento)}`}
           texto={busca ? 'Nenhum aluno com este nome tem cobrança neste mês. Tente outra busca ou veja todos os meses.'
             : 'Nenhuma cobrança deste filtro vence neste mês. As de outros meses aparecem sem o filtro de mês de vencimento.'}
           acao={{ rotulo: 'Ver todos os meses', aoTocar: () => aplicar(semOFiltroDeCobrancas(filtros, 'mesVencimento')) }} />
       ) : null}
       {dados && dados.itens.length === 0 && !filtros.mesVencimento ? (
-        <Vazio titulo="Nenhuma cobrança nesta lista"
-          texto={temVencimento(filtros) ? `Nenhuma cobrança${filtros.situacoes.length ? ' nesta situação' : ''} vence ${textoDoVencimento(filtros, hoje)}.`
+        // Inadimplentes vazio é boa notícia: diz isso, sem "tente outro filtro" (30/11).
+        <Vazio titulo={atalho === 'INADIMPLENTES' && !busca ? 'Nenhuma cobrança vencida' : 'Nenhuma cobrança nesta lista'}
+          texto={atalho === 'INADIMPLENTES' && !busca ? 'Nenhum aluno está com pagamento atrasado neste filtro.'
+            : temVencimento(filtros) ? `Nenhuma cobrança${filtros.situacoes.length ? ' nesta situação' : ''} vence ${textoDoVencimento(filtros, hoje)}.`
             : chips.length === 0 && !busca
               ? filtros.alunoId ? 'Este aluno ainda não tem cobranças. Elas aparecem quando ele tem um plano comercial contratado na ficha.'
                 : 'As cobranças aparecem quando um aluno tem um plano comercial contratado na ficha.'
@@ -244,13 +264,14 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
           acao={chips.length ? { rotulo: 'Limpar filtros', aoTocar: () => aplicar(limpoDasCobrancas(filtros)) } : undefined} />
       ) : null}
       {dados && dados.itens.length > 0 ? (
-        <Cartao descricao={desatualizada ? undefined : descricaoDasCobrancas(filtros, hoje, dados.total)}>
+        <Cartao>
           {comLote ? (
             <BarraDoLote lote={lote} pagina={dados.itens}
               aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
               aoLimpar={() => setSelecao([])} aoRevisar={() => setRevisando(true)}
               acoes={(estilo) => (
                 <AcoesDoLote lote={lote} comLink={recebimentoOnlineHabilitado} aoResultado={setResultadoDoLote} estilo={estilo} aoRenegociar={setRenegociando}
+                  aoWhatsApp={(selecao) => setFilaDoWhatsApp(naOrdemDaLista(selecao, listaCrescente(filtros.situacoes)))}
                   aoCancelar={(cancelados) => {
                     const feitos = new Set(cancelados);
                     setSelecao((s) => s.filter((x) => !feitos.has(x.id)));
@@ -258,6 +279,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
                   }} />
               )} />
           ) : null}
+          {/* O `descricao` do Cartao só aparece com título; a contagem e a ordem ("da mais atrasada…") ficam logo acima da lista. */}
+          {desatualizada ? null : <Texto variante="suave">{descricaoDasCobrancas(filtros, hoje, dados.total)}</Texto>}
           <View style={lista.carregando ? estilos.esmaecido : null} pointerEvents={desatualizada ? 'none' : 'auto'}
             onLayout={aoMedirLista}>
             <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={setAberta} larguraMinima={LARGURA_DA_TABELA}
@@ -286,10 +309,11 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
                   <Texto variante="pequeno" style={NUMERICO} numberOfLines={1} accessibilityLabel={`ID terminado em ${idCurtoDaCobranca(c.id)}`}>{idCurtoDaCobranca(c.id)}</Texto>
                 ) },
                 { chave: 'aluno', titulo: 'Aluno', flex: 2, minimo: medida.aluno, principal: true, render: (c) => <AlunoDaCobranca cobranca={c} /> },
-                // Só o mês (MM/AAAA); a avulsa e a parcela de acordo não têm e mostram "—": a descrição fica no detalhe da cobrança.
-                { chave: 'competencia', titulo: 'Competência', flex: 1, minimo: MINIMOS.competencia, render: (c) => (
-                  <Texto numerico numberOfLines={1}>{competenciaDaCobranca(c)}</Texto>
-                ) },
+                // Só o mês (MM/AAAA); a avulsa, a parcela do acordo e a do contrato fechado não têm e dizem o tipo (30/11).
+                { chave: 'competencia', titulo: 'Competência', flex: 1, minimo: MINIMOS.competencia, render: (c) => {
+                  const competencia = competenciaNaLista(c);
+                  return <Texto numerico={competencia.numerico} numberOfLines={1}>{competencia.texto}</Texto>;
+                } },
                 { chave: 'vencimento', titulo: 'Vencimento', flex: 1, minimo: MINIMOS.data, render: (c) => <Texto numerico numberOfLines={1}>{dataParaTela(c.vencimento)}</Texto> },
                 { chave: 'emissao', titulo: 'Emissão', flex: 1, minimo: MINIMOS.data, render: (c) => <Texto numerico numberOfLines={1}>{dataOuNada(emissaoDaCobranca(c))}</Texto> },
                 // Folgada: mais largura, para a forma da baixa caber ao lado da data (linha de uma altura só).
@@ -314,6 +338,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       <FolhaDaCobranca cobranca={comPainel ? null : abertaAgora} podeAlterar={podeAlterar} mostrarFicha aoFechar={() => setAberta(null)} aoMudar={aoMudarAAberta} />
       {resultadoDoLote ? <FolhaDoResultadoDaAcao {...resultadoDoLote} aoFechar={() => setResultadoDoLote(null)} /> : null}
       {novaAvulsa ? <FolhaDaCobrancaAvulsa aoFechar={() => setNovaAvulsa(false)} aoGerar={recarregar} /> : null}
+      {filaDoWhatsApp ? <FilaDoWhatsApp cobrancas={filaDoWhatsApp} aoFechar={() => setFilaDoWhatsApp(null)} /> : null}
       {renegociando ? (
         <FolhaRenegociar cobrancas={renegociando} aoFechar={() => setRenegociando(null)}
           aoMudar={(renegociadas) => {
@@ -364,7 +389,7 @@ function BarraDoLote({ lote, pagina, aoMarcarPagina, aoLimpar, aoRevisar, acoes 
       <View style={estilos.contagem} aria-live="polite">
         <Texto variante="rotulo">{n === 0 ? 'Registrar vários pagamentos' : contagemDoLote(n)}</Texto>
         <Texto variante="suave">
-          {n === 0 ? 'Marque as cobranças em aberto para registrar o pagamento, cancelar, renegociar ou gerar o link de várias de uma vez.'
+          {n === 0 ? 'Marque as cobranças em aberto para registrar o pagamento, cancelar, renegociar, gerar o link ou lembrar pelo WhatsApp várias de uma vez.'
             : emOutras > 0 ? `${emOutras === 1 ? '1 está' : `${emOutras} estão`} em outra página.` : 'Revise antes de registrar.'}
         </Texto>
       </View>
@@ -389,8 +414,10 @@ const MODOS_DO_VENCIMENTO: { valor: ModoDoVencimento; rotulo: string }[] = [
 ];
 
 const TODOS = 'TODOS';
+/** Situações escolhidas no painel que não são as de nenhum atalho: nenhum chip de atalho marcado. */
+const SEM_ATALHO = 'SEM_ATALHO';
 /** A bolinha de cada situação no chip do filtro: a mesma cor do selo da lista (aberta âmbar, vencida vermelha, paga verde). */
-const TOM_DA_SITUACAO: Partial<Record<SituacaoDoFiltro, TomDoChip>> = { ABERTA: 'atencao', VENCIDA: 'perigo', PAGA: 'sucesso', CONTESTADA: 'atencao' };
+const TOM_DA_SITUACAO: Partial<Record<SituacaoDoFiltro, TomDoChip>> = { A_VENCER: 'atencao', VENCIDA: 'perigo', PAGA: 'sucesso', CONTESTADA: 'atencao' };
 const SITUACOES_COM_TOM = SITUACOES_DO_FILTRO.map((o) => ({ ...o, tom: TOM_DA_SITUACAO[o.valor] }));
 const FORMAS: { valor: FormaDoFiltro | typeof TODOS; rotulo: string }[] = [{ valor: TODOS, rotulo: 'Qualquer' }, ...FORMAS_DO_FILTRO];
 
@@ -437,8 +464,11 @@ function SeletoresDeCobrancas({ filtros, aoMudar, opcoesDePlano, aluno: nomeDoAl
           aoMudar={(v) => aoMudar({ ...filtros, planoId: v === TODOS ? null : v })} />
       </GrupoDoPainel>
       <GrupoDoPainel titulo="Situação">
-        <ChipsMultiplos<SituacaoDoFiltro> rotulo="Situação" opcoes={SITUACOES_COM_TOM} marcados={filtros.situacoes}
-          aoMudar={(situacoes) => aoMudar({ ...filtros, situacoes })} />
+        <View style={estilos.alunoNoPainel}>
+          <ChipsMultiplos<SituacaoDoFiltro> rotulo="Situação" opcoes={SITUACOES_COM_TOM} marcados={filtros.situacoes}
+            aoMudar={(situacoes) => aoMudar({ ...filtros, situacoes })} />
+          <Texto variante="pequeno">Nenhuma marcada mostra todas. A vencer: ainda não venceram. Vencidas: venceram antes de hoje.</Texto>
+        </View>
         <UmaOpcao rotulo="Forma da baixa" opcoes={FORMAS} valor={filtros.forma ?? TODOS}
           aoMudar={(v) => aoMudar({ ...filtros, forma: v === TODOS ? null : (v as FormaDoFiltro) })} />
       </GrupoDoPainel>
@@ -534,23 +564,19 @@ export function SituacaoDaCobranca({ cobranca, compacta = false }: { cobranca: C
  * o mesmo `CartaoDeIndicador` da Visão geral, com a cor da pílula da linha: Pago no `sucesso` de "Paga" (e de "Recebido no
  * período"), Em aberto no `atencao` de "Em aberto", Vencido no `perigo` de "Vencida" (e de "Em atraso"), com o ícone de
  * alerta, e Total neutro como "Resultado". Zero fica sem tom (`estado="zero"`), para R$ 0,00 não alarmar nem comemorar.
- * Com o filtro novo a caminho, os números do anterior ficam esmaecidos e marcados como ocupados. Grade de 4, 2 + 2 ou 1.
+ * Com o filtro novo a caminho, os números do anterior ficam esmaecidos e marcados como ocupados. Grade de 4, 2 + 2 ou 1. No
+ * atalho Inadimplentes (30/11) entra o quinto, "Inadimplentes": alunos distintos com cobrança vencida no filtro inteiro e o
+ * valor vencido somado, os dois do servidor (`cartoesDosTotais`).
  */
-function TotaisDaLista({ totais, atualizando }: { totais: TotaisDasCobrancas; atualizando: boolean }) {
-  const itens: { rotulo: string; centavos: number; tom: TomDoIndicador; detalhe?: string; Icone?: LucideIcon }[] = [
-    { rotulo: 'Total', centavos: totais.totalCentavos, tom: 'neutro' },
-    { rotulo: 'Pago', centavos: totais.pagoCentavos, tom: 'sucesso' },
-    { rotulo: 'Em aberto', centavos: totais.emAbertoCentavos, tom: 'atencao', detalhe: 'Inclui as vencidas' },
-    { rotulo: 'Vencido', centavos: totais.vencidoCentavos, tom: 'perigo', Icone: AlertCircle },
-  ];
+function TotaisDaLista({ totais, atalho, atualizando }: { totais: TotaisDasCobrancas; atalho: AtalhoDeCobrancas | null; atualizando: boolean }) {
   return (
     <Cartao titulo="Totais" descricao="De todas as páginas deste filtro. Em aberto inclui as vencidas; canceladas, estornadas e renegociadas não entram. Contestadas entram no total, mas não em pago nem em aberto.">
       <View style={atualizando ? estilos.esmaecido : null} aria-busy={atualizando}>
         <GradeDeIndicadores minimo={211}>
-          {itens.map((t) => (
-            // O "R$" colado ao número: o valor nunca parte em duas linhas.
-            <CartaoDeIndicador key={t.rotulo} rotulo={t.rotulo} valor={centavosParaTela(t.centavos).replace('R$ ', 'R$ ')}
-              tom={t.tom} estado={t.centavos === 0 ? 'zero' : 'valor'} detalhe={t.detalhe} Icone={t.Icone} tamanho="medio" lugar="cartao" />
+          {cartoesDosTotais(totais, atalho).map((t) => (
+            // O "R$" vem colado ao número: o valor nunca parte em duas linhas.
+            <CartaoDeIndicador key={t.rotulo} rotulo={t.rotulo} valor={t.valor} tom={t.tom} estado={t.zero ? 'zero' : 'valor'}
+              detalhe={t.detalhe} Icone={t.alerta ? AlertCircle : undefined} tamanho="medio" lugar="cartao" />
           ))}
         </GradeDeIndicadores>
       </View>

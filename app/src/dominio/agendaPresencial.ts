@@ -5,7 +5,7 @@ import type {
 import type { AtualizacaoDaLista } from '../api/tipos';
 import type { TipoSelo } from '../ui/Selo';
 import { compararItens, rotuloDoDia } from './agenda';
-import { conferirLembretes, LEMBRETES_PADRAO, lembretesSaoOPadrao, type LinhaDeLembrete, linhasDosMinutos } from './antecedenciaDoLembrete';
+import { conferirLembretes, LEMBRETES_PADRAO, type LinhaDeLembrete, linhasDosMinutos } from './antecedenciaDoLembrete';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { naOrdem } from './filtrosComuns';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
@@ -352,6 +352,17 @@ function mesmoDiaDoAno(iso: string): string {
   return isoDe(a, mes, dia);
 }
 
+/** O dia da ocorrência seguinte a `ultima` (AAAA-MM-DD) na regra da API; `dias` só vale no semanal. */
+export function proximaDataDaSerie(tipo: TipoDeRepeticao, ultima: string, dias: ReadonlySet<DiaDaSemana>): string {
+  switch (tipo) {
+    case 'DIARIA': return somarDias(ultima, 1);
+    case 'DIAS_UTEIS': return diaUtilDepoisDe(ultima);
+    case 'SEMANAL': return proximoDiaEscolhido(ultima, dias);
+    case 'MENSAL': return mesmoDiaDoMes(ultima);
+    default: return mesmoDiaDoAno(ultima);
+  }
+}
+
 const erroDaSerie = (campo: CampoDaRepeticao, mensagem: string): PrevisaoDaSerie => ({ datas: [], erro: { campo, mensagem } });
 
 /**
@@ -388,15 +399,7 @@ export function previsaoDaSerie(primeira: string, r: Repeticao): PrevisaoDaSerie
   const limite = temAte ? OCORRENCIAS_MAXIMO + 1 : vezes;
   const datas = [primeira];
   while (datas.length < limite) {
-    const ultima = datas[datas.length - 1];
-    let proxima: string;
-    switch (r.tipo) {
-      case 'DIARIA': proxima = somarDias(ultima, 1); break;
-      case 'DIAS_UTEIS': proxima = diaUtilDepoisDe(ultima); break;
-      case 'SEMANAL': proxima = proximoDiaEscolhido(ultima, dias); break;
-      case 'MENSAL': proxima = mesmoDiaDoMes(ultima); break;
-      default: proxima = mesmoDiaDoAno(ultima);
-    }
+    const proxima = proximaDataDaSerie(r.tipo, datas[datas.length - 1], dias);
     if (temAte && proxima > ate) break;
     datas.push(proxima);
   }
@@ -415,10 +418,14 @@ export function textoDaPrevisao(p: PrevisaoDaSerie, hoje: string): string {
   return `${p.datas.length} compromissos, de ${dataSemAnoCorrente(p.datas[0], hoje)} a ${dataSemAnoCorrente(p.datas[p.datas.length - 1], hoje)}`;
 }
 
+/** Os rótulos do escopo de uma série, os mesmos no editor, no cancelar e no excluir (Gustavo, 30/11). */
+/** O compromisso com aluno começa e termina no mesmo dia (Gustavo, 30/11); terminar às 00:00 é o fim do dia, ainda vale. */
+export const MESMO_DIA = 'O compromisso precisa terminar no mesmo dia';
+
 export const ROTULOS_DO_ESCOPO: Record<EscopoDaSerie, string> = {
-  ESTA: 'Somente este',
+  ESTA: 'Só este',
   SEGUINTES: 'Este e os seguintes',
-  TODAS: 'Todos da série',
+  TODAS: 'Todos',
 };
 
 interface RestricoesDoEscopo {
@@ -945,36 +952,6 @@ export function formularioNovo(responsavelId: string, data: string, hora = ''): 
   };
 }
 
-const diasIguais = (a: readonly DiaDaSemana[], b: readonly DiaDaSemana[]) => {
-  const na = DIAS_DA_SEMANA.filter((d) => a.includes(d));
-  const nb = DIAS_DA_SEMANA.filter((d) => b.includes(d));
-  return na.length === nb.length && na.every((d, i) => d === nb[i]);
-};
-
-/**
- * A repetição que a lista do painel rápido grava sozinha (o tipo, com o dia da data no semanal e o fim padrão).
- * Dias a mais ou um fim diferente disso só se ajustam no formulário completo.
- */
-function repeticaoPersonalizada(r: FormularioDaRepeticao, data: string): boolean {
-  const preset = trocarTipoDaRepeticao({ ...SEM_REPETICAO, dias: [] }, r.tipo, data);
-  return r.fim !== preset.fim || r.ate.trim() !== preset.ate.trim() || r.vezes.trim() !== preset.vezes.trim() || !diasIguais(r.dias, preset.dias);
-}
-
-/**
- * Campos do formulário completo que fogem do padrão de um compromisso novo, na ordem do formulário (Quem, Quando,
- * Detalhes). Vazio = sem a linha. A repetição entra quando não é a da lista do painel rápido. Mais de um
- * aluno entra como "alunos". A observação entra quando tem texto. As notificações entram quando não são a padrão (uma
- * de 30 minutos). Responsável e local ficam de fora: são o padrão ou a linha que o painel rápido já mostra vazia.
- */
-export function linhaDoCompletoDoCompromisso(form: FormularioDoCompromisso): string | null {
-  const nomes: string[] = [];
-  if (repeticaoPersonalizada(form.repeticao, form.data)) nomes.push('repetição');
-  if (form.alunoIds.length > 1) nomes.push('alunos');
-  if (form.observacao.trim()) nomes.push('observação');
-  if (!lembretesSaoOPadrao(form.lembretes)) nomes.push('notificações');
-  return nomes.length ? `Também preenchido em Mais opções: ${nomes.join(', ')}.` : null;
-}
-
 export function formularioDoCompromisso(c: Compromisso): FormularioDoCompromisso {
   return {
     alunoIds: c.participantes.map((p) => p.id), responsavelId: c.responsavelId ?? '', data: dataParaTela(c.data), hora: c.hora,
@@ -1044,6 +1021,9 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
   const duracao = /^\d+$/.test(f.duracao.trim()) ? Number(f.duracao.trim()) : NaN;
   if (!Number.isInteger(duracao) || duracao < LIMITES_COMPROMISSO.duracaoMinima || duracao > LIMITES_COMPROMISSO.duracaoMaxima) {
     erros.duracao = `De ${LIMITES_COMPROMISSO.duracaoMinima} a ${LIMITES_COMPROMISSO.duracaoMaxima} minutos.`;
+  } else if (!erros.hora && terminaNoDiaSeguinte(hora, duracao)) {
+    // O compromisso com aluno não passa da meia-noite (Gustavo, 30/11), nem o que já foi gravado assim: a API também recusa.
+    erros.duracao = MESMO_DIA;
   }
   const local = f.local.trim();
   if (local.length > LIMITES_COMPROMISSO.local) erros.local = `Use até ${LIMITES_COMPROMISSO.local} caracteres.`;

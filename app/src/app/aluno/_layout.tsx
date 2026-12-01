@@ -1,5 +1,6 @@
 import { Slot, usePathname } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarraDescanso, ehTelaDoExercicio, useDescansoCorrendo } from '../../aluno/BarraDescanso';
 import { SeloSincronizacao } from '../../aluno/SeloSincronizacao';
 import { CalendarDays, Dumbbell, House, Salad, UserRound, Users } from 'lucide-react-native';
@@ -29,6 +30,9 @@ import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contr
 import { TelaDeContratoPendente } from '../../aluno/contratos/TelaDeContratoPendente';
 import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
+import { AindaTreinando } from '../../aluno/barra/AindaTreinando';
+import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
+import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
 
 /** Aluno: barra inferior no celular (< 768 px) e menu lateral no tablet/web (>= 768 px). */
 const ITENS: ItemMenu[] = [
@@ -110,27 +114,42 @@ function MenuAluno() {
   // de baixo, e enquanto há descanso correndo (o cronômetro fica à vista com a barra). O provedor fica sempre montado:
   // cruzar os 768 px não remonta a tela.
   const descansoCorrendo = useDescansoCorrendo();
+  // Execução do treino (cada exercício, "Salvar treino" e comemoração, 30/11): no celular sem a navegação de baixo e sem a
+  // barra do treino em andamento; nas outras telas as duas voltam (`RodapeAluno`). As duas regras moram aqui.
+  const execucao = ehTelaDaExecucao(caminho);
   return (
-    <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
-      <Navegacao
-        itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
-        conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}
-        rodape={lateral ? undefined : <RodapeAluno />}
-      />
-    </ProvedorDaBarraAoRolar>
+    <ProvedorDoTreinoEmAndamento>
+      <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
+        <Navegacao
+          itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
+          conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}
+          rodape={lateral ? undefined : <RodapeAluno />}
+          semInferior={!lateral && execucao}
+        />
+      </ProvedorDaBarraAoRolar>
+      <AindaTreinando />
+    </ProvedorDoTreinoEmAndamento>
   );
 }
 
 /**
- * Sincronização à vista em todas as telas do aluno, logo acima da barra de baixo; o descanso vem por último. A tela do
- * exercício desenha a própria barra (descanso ou "Próximo"), então aqui ela não entra.
+ * Logo acima da barra de baixo, em todas as telas do aluno fora da execução: a barra do treino em andamento (30/11) e a
+ * sincronização; o descanso vem por último. A tela do exercício desenha a própria barra (descanso ou "Próximo"), então aqui
+ * ela não entra. O bloco de baixo reserva a altura dele no fim da rolagem: a barra nunca cobre o último item.
  */
 function RodapeAluno() {
   const caminho = usePathname();
+  // Na execução no celular a tela vai até o fim (a barra "Próximo" cuida da área segura): nada do rodapé fica embaixo dela.
+  const execucao = ehTelaDaExecucao(caminho);
+  const descansoCorrendo = useDescansoCorrendo();
   return (
     <>
-      <SeloSincronizacao noRodape />
-      {ehTelaDoExercicio(caminho) ? null : <BarraDescanso />}
+      {execucao ? null : <BarraDoTreinoEmAndamento />}
+      {execucao ? null : <SeloSincronizacao noRodape />}
+      {ehTelaDoExercicio(caminho) ? null : execucao && descansoCorrendo ? (
+        // Na comemoração, sem a navegação embaixo, o cronômetro fica acima da barra de gestos e do indicador.
+        <SafeAreaView edges={['bottom']}><BarraDescanso /></SafeAreaView>
+      ) : <BarraDescanso />}
     </>
   );
 }

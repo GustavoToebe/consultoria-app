@@ -50,6 +50,11 @@ const algumContinuar = (page: Page) => page.getByRole('button', { name: /^Contin
 const verTreino = (page: Page) => page.getByRole('button', { name: 'Ver meu treino: Peito e tríceps', exact: true });
 const semanaCompleta = (page: Page) => page.getByLabel('Semana completa: você fez todos os treinos desta semana.');
 const faixa = (page: Page) => page.getByText('Treino em andamento', { exact: true });
+/** A execução não tem a navegação de baixo (30/11): sai pela seta (tela Treino) e vai ao Início pelo menu. */
+async function sairParaOInicio(page: Page) {
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await page.getByRole('link', { name: 'Início', exact: true }).click();
+}
 const inicio = (page: Page) => page.getByRole('heading', { level: 1 }).filter({ hasText: 'Olá' });
 
 /** Marca a série 1 do primeiro exercício (`fazerSerie` digita 40 kg × 8, já que o ✓ exige kg e reps) e confere que ficou marcada. */
@@ -75,7 +80,7 @@ for (const largura of [390, 1280]) {
 
       await marcarUmaSerie(page);
       // Sai da execução pela navegação do app.
-      await page.getByRole('link', { name: 'Início', exact: true }).click();
+      await sairParaOInicio(page);
       await expect(continuar(page)).toBeVisible();
       // Um botão só para a lista do dia: sem a faixa e sem o "Ver meu treino".
       await expect(faixa(page)).toHaveCount(0);
@@ -112,11 +117,11 @@ test('sem internet o "Continuar treino" aparece e abre a lista (dados do aparelh
   await page.context().setOffline(true);
   await fazerSerie(page, 1);
   await expect(serie(page, 1)).toBeChecked();
-  await page.getByRole('link', { name: 'Início', exact: true }).click();
+  await sairParaOInicio(page);
   await expect(continuar(page)).toBeVisible();
   await continuar(page).click();
   await expect(page).toHaveURL(LISTA);
-  await expect(page.getByLabel('1 de 6 séries feitas', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('1 série feita', { exact: true })).toBeVisible();
   await page.context().setOffline(false);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -126,7 +131,7 @@ test('série desmarcada não deixa andamento', async ({ page }) => {
   await marcarUmaSerie(page);
   await fazerSerie(page, 1);
   await expect(serie(page, 1)).not.toBeChecked();
-  await page.getByRole('link', { name: 'Início', exact: true }).click();
+  await sairParaOInicio(page);
   await expect(inicio(page)).toBeVisible();
   await expect(verTreino(page)).toBeVisible();
   await expect(faixa(page)).toHaveCount(0);
@@ -138,7 +143,7 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 844 });
     const api = await abrir(page, { outraDivisao: true });
     await marcarUmaSerie(page, '/aluno/sessao/sy/sye1?data=2026-10-19');
-    await page.getByRole('link', { name: 'Início', exact: true }).click();
+    await sairParaOInicio(page);
     await expect(faixa(page)).toBeVisible();
     await expect(page.getByText('1 de 6 séries feitas', { exact: true })).toBeVisible();
     await expect(verTreino(page)).toBeVisible();
@@ -159,12 +164,14 @@ for (const largura of [390, 1280]) {
 test('treino concluído: o andamento some e a semana completa é comemorada', async ({ page }) => {
   const api = await abrir(page);
   await marcarUmaSerie(page);
+  // A série foi às 12:00: 45 min depois, o fim (12:45) não fica no futuro (a tela "Salvar treino" recusa fim depois de agora).
+  await page.clock.setFixedTime(new Date('2026-10-19T12:50:00-03:00'));
   await page.goto(LISTA);
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
-  const folha = page.getByRole('dialog', { name: 'Concluir treino' });
-  await folha.getByRole('textbox', { name: 'Duração em minutos', exact: true }).fill('45');
-  await folha.getByRole('button', { name: 'Concluir treino', exact: true }).click();
-  await expect(folha).toHaveCount(0);
+  // F3: o "Concluir treino" abre a tela cheia "Salvar treino"; salvar leva à comemoração.
+  await page.getByRole('textbox', { name: 'Duração', exact: true }).fill('45');
+  await page.getByRole('button', { name: 'Salvar treino', exact: true }).click();
+  await expect(page).toHaveURL(/\/concluido\?data=/);
   await page.goto('/aluno');
   await expect(inicio(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver resumo do treino: Peito e tríceps', exact: true })).toBeVisible();
@@ -178,7 +185,7 @@ test('treino concluído: o andamento some e a semana completa é comemorada', as
 test('chave do retorno desligada: marcar não muda o Início', async ({ page }) => {
   const api = await abrir(page, { ligada: false });
   await marcarUmaSerie(page);
-  await page.getByRole('link', { name: 'Início', exact: true }).click();
+  await sairParaOInicio(page);
   await expect(inicio(page)).toBeVisible();
   await expect(verTreino(page)).toBeVisible();
   await expect(faixa(page)).toHaveCount(0);

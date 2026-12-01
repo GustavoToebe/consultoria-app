@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PaginaInadimplentes } from '../src/api/financeiroTipos';
-import type { ResumoDaAgenda } from '../src/api/agendaTipos';
 import type { AlunoResumo, AtualizacaoDaLista, NumerosDaConsultoria, PainelTreinador, RecordesDaSemana, SituacaoDaAtualizacao } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
@@ -39,7 +38,6 @@ const PAINEL: PainelTreinador = {
   alunosSemRegistroTotal: 4, alunosSemAcesso: 3, alunosInativos: 3, sessoesConcluidas7Dias: 18,
 };
 const RECORDES: RecordesDaSemana = { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] };
-const AGENDA: ResumoDaAgenda = { dias: [{ data: '2026-10-19', compromissos: 4, eventos: 1 }] };
 const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 4, valorTotalCentavos: 124_000, pagina: 0 };
 const NUMEROS: NumerosDaConsultoria = {
   meses: ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((mes, i) => ({
@@ -67,7 +65,8 @@ async function abrir(page: Page, largura: number, altura: number, alunos: AlunoR
     'GET /painel': { corpo: PAINEL },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /recordes/semana': { corpo: RECORDES },
-    'GET /agenda/resumo': { corpo: AGENDA },
+    'GET /agenda/agendas': { corpo: [] },
+    'GET /agenda/compromissos': { corpo: [] },
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
     'GET /financeiro/inadimplentes': { corpo: INADIMPLENTES },
     'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },

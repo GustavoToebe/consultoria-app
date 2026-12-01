@@ -296,6 +296,8 @@ async function prepararAmbiente(
     'GET /inscricoes': { corpo: { itens: [], total: 2 } },
     'GET /agenda': { corpo: { itens: [] } },
     'GET /agenda/resumo': { corpo: { dias: [{ data: '2026-10-19', compromissos: 3, eventos: 0 }] } },
+    'GET /agenda/agendas': { corpo: [] },
+    'GET /agenda/compromissos': { corpo: [] },
     'GET /treinos/recordes-semana': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     'GET /treinos/trocas': { corpo: { total: 0, trocas: [] } },
     'GET /alunos/aniversarios': { corpo: [] },
@@ -513,8 +515,10 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
   test(`${largura} px (Automática): painel de campos até 1400 px, à esquerda junto da lista`, async ({ page }) => {
     const { errosDaPagina } = await prepararAmbiente(page, largura, { altura: 1600 });
 
-    // Mobilidade (receita do treino, 30/11): índice de 260 | 24 | seção (sem teto) e, da faixa larga (1920 com o menu aberto)
-    // em diante, | 24 | Resumo de 320, a última coluna terminando na borda da linha (Automática enche a área, sem margem).
+    // Mobilidade (receita do treino, 30/11): índice "Nesta página" de 260 | 24 | seção (o cartão sem teto) e, da faixa larga
+    // (1920 com o menu aberto) em diante, | 24 | Resumo de 320, a última coluna terminando na borda da linha (Automática enche
+    // a área, sem margem). Dentro do cartão (correção de 30/11, pedido do Gustavo: campos de 1070 a 1400 px para valores
+    // curtos), a lista dos itens para em 760 + 24 + 400 = 1184 e o formulário do item aberto em 760, à esquerda.
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
     await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
     const tresNaMobilidade = largura >= 1920;
@@ -522,10 +526,11 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
     else await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
     // Medido de novo a cada tentativa: a linha pode ainda estar assentando.
+    const indiceDaMobilidade = page.getByRole('navigation', { name: 'Índice da mobilidade' });
     await expect(async () => {
-      const lista = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }));
+      const lista = await caixa(indiceDaMobilidade);
       const secao = await caixa(page.locator('#secao-s1'));
-      const linha = await caixa(page.getByRole('group', { name: 'Seções da mobilidade' }).locator('xpath=../..'));
+      const linha = await caixa(indiceDaMobilidade.locator('xpath=..'));
       expect(Math.round(lista.width)).toBe(LARGURA_DO_INDICE_DO_EDITOR);
       expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
       const ultima = tresNaMobilidade ? await caixa(page.getByTestId('coluna-resumo-mobilidade')) : secao;
@@ -534,11 +539,22 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
         expect(Math.abs(ultima.x - (secao.x + secao.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
       }
       expect(Math.abs(ultima.x + ultima.width - (linha.x + linha.width))).toBeLessThanOrEqual(2);
-      // Sem teto: em 2800 a seção já passa dos 1400 de antes (a conta: 2800 − menu − recuos − 260 − 320 − 2 vãos).
+      // O cartão continua sem teto: em 2800 a seção já passa dos 1400 de antes (a conta: 2800 − menu − recuos − 260 − 320 − 2 vãos).
       if (largura >= 2800) expect(secao.width).toBeGreaterThan(1400);
+      // As linhas dos itens param na largura útil e começam à esquerda, logo depois do recuo do cartão.
+      const linhaDoItem = await caixa(page.locator('#item-i1'));
+      expect(linhaDoItem.width).toBeLessThanOrEqual(Math.min(1184, secao.width) + 1);
+      expect(linhaDoItem.x - secao.x).toBeLessThanOrEqual(40);
     }).toPass({ timeout: 10_000 });
     await semRolagemHorizontal(page);
     await capturar(page, `${largura}-automatica-mobilidade`);
+    // O item aberto: o formulário (rótulo e campo) até 760 px, à esquerda, e o bloco do item dentro da largura útil.
+    await page.getByRole('button', { name: /^Item 1 de 2: Gato-vaca/ }).click();
+    const campoDoNome = await caixa(page.getByRole('textbox', { name: 'Nome do item 1' }));
+    const itemAberto = await caixa(page.getByTestId('item-aberto'));
+    expect(itemAberto.width).toBeLessThanOrEqual(1184 + 1);
+    expect(campoDoNome.x + campoDoNome.width - itemAberto.x).toBeLessThanOrEqual(760 + 27);
+    await semRolagemHorizontal(page);
 
     // Dieta (25/11): da faixa larga (1920 com o menu aberto) em diante, lista | refeição (sem teto) | Total do dia (400 na
     // larga, 460 na ultralarga), as três até a borda direita do conteúdo; em 1280 nada muda (total em faixa cheia acima).

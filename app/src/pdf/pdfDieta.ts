@@ -78,7 +78,9 @@ const NAVY = '#1A1A2E';
 
 function linhaItem(i: ItemDieta, cor: string): string {
   const qtd = `${numeroParaTela(i.quantidade)} ${i.unidade}`;
-  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong> <span class="macros">| ${esc(textoTotaisPdf(somar([i])))}</span></div>`;
+  // Observação do alimento: só texto abaixo da linha (nada é calculado); vazia ou nula não gera linha.
+  const obs = i.observacao?.trim();
+  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong> <span class="macros">| ${esc(textoTotaisPdf(somar([i])))}</span>${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}</div>`;
 }
 
 function secaoDaLista(lista: NonNullable<DadosPdfDieta['lista']>, versao: number | null, cor: string, comVariacoes: boolean): string {
@@ -121,6 +123,7 @@ const CSS_DIETA = `
 .doc .opcao > .cab { color: #fff; font-weight: 800; font-size: 9pt; padding: 3pt 8pt 3pt 18pt; margin: 6pt 0 4pt; letter-spacing: .5px; }
 .doc .item { margin: 2pt 0; }
 .doc .item .macros { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; }
+.doc .item .obs { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; margin: 0 0 0 9pt; }
 .doc .total { font-size: 9pt; font-weight: 700; margin: 3pt 0 2pt; }
 .doc .escolha { font-size: 9pt; font-weight: 700; margin: 4pt 0 0; }
 .doc .preparo { margin: 6pt 0 2pt; padding: 5pt 8pt; border-left: 3px solid #bbb; background: #f7f7f7; break-inside: avoid; page-break-inside: avoid; }

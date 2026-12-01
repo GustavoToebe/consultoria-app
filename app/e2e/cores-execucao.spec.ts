@@ -30,9 +30,7 @@ function sessaoColorida(): Sessao[] {
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-async function corDoSelo(page: Page, uid: string, nome: string) {
-  return page.getByTestId(`serie-${uid}`).getByText(nome, { exact: true }).first().evaluate((el) => getComputedStyle(el).color);
-}
+const selo = (page: Page, uid: string, nome: string) => page.getByTestId(`serie-${uid}`).getByText(nome, { exact: true }).first();
 
 for (const tema of ['CLARO', 'ESCURO'] as const) {
   for (const largura of [390, 1280]) {
@@ -51,6 +49,9 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       });
       const ultimo = (uid: string) => enviados.filter((r) => r.serieUid === uid).at(-1);
       await page.goto('/aluno/sessao/cores/supino?data=2026-10-19');
+      // Na web larga a rota desenha primeiro empilhado e remonta as séries em colunas na primeira medida: espera assentar
+      // (a cor lida de um nó já solto do DOM vinha "", falha de 30/11 só em 1280).
+      if (largura >= 1280) await expect(page.getByRole('complementary', { name: 'Sobre o exercício' })).toBeVisible();
 
       // D9 e o cartão pintado (25/11): selo na cor do tipo, com o nome escrito (D7), e a faixa reta de 4 px à esquerda (a
       // da série ativa na cor cheia; as pendentes, mais apagadas).
@@ -59,10 +60,10 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       for (const [uid, chave, nome] of esperado) {
         await expect(page.getByTestId(`serie-${uid}`)).toBeVisible();
         await expect(page.getByTestId(`serie-${uid}-faixa`)).toBeVisible();
-        expect(await corDoSelo(page, uid, nome)).toBe(rgb(paleta[chave]));
+        await expect(selo(page, uid, nome)).toHaveCSS('color', rgb(paleta[chave]));
         await expect(page.getByTestId(`serie-${uid}`).getByRole('button', { name: new RegExp(`^Explicação de ${nome}, série`) })).toBeVisible();
       }
-      expect(await page.getByTestId('serie-aq-faixa').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(rgb(paleta.CIANO));
+      await expect(page.getByTestId('serie-aq-faixa')).toHaveCSS('background-color', rgb(paleta.CIANO));
 
       // D12: o Cluster é um cartão só, com os três blocos dentro, a pausa entre eles e o rodapé.
       await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('40');

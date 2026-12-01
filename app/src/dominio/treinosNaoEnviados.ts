@@ -1,4 +1,5 @@
-import type { RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { MidiaPendente } from './midiaDoTreino';
 
 /**
  * Treinos (dia + sessão) com ao menos um registro ainda não enviado: LOCAL (na fila) ou FALHOU (recusado, esperando
@@ -27,40 +28,91 @@ export function diasDeAguaNaoEnviados(agua: readonly Pick<RegistroAguaLocal, 'si
   return new Set(agua.filter((a) => a.situacao !== 'ENVIADO').map((a) => a.data)).size;
 }
 
+/** Notas de exercício ainda não enviadas (LOCAL ou FALHOU; a nota apagada ainda não enviada também): "Sair" as apagaria. */
+export function notasNaoEnviadas(notas: readonly Pick<RegistroNotaLocal, 'situacao'>[]): number {
+  return notas.filter((n) => n.situacao !== 'ENVIADO').length;
+}
+
+/** Fotos e vídeos do treino ainda no aparelho (aguardando, enviando ou que falharam): "Sair" apaga o arquivo. */
+export function midiasNaoEnviadas(midias: readonly Pick<MidiaPendente, 'tipo' | 'estado'>[]): { fotos: number; videos: number } {
+  const fila = midias.filter((m) => m.estado !== 'enviada');
+  const fotos = fila.filter((m) => m.tipo === 'FOTO').length;
+  return { fotos, videos: fila.length - fotos };
+}
+
+/** O que mais "Sair" apagaria, além de treinos, mobilidade e água. */
+export interface OutrosNaoEnviados {
+  notas?: number;
+  fotos?: number;
+  videos?: number;
+}
+
+/** A fila do aparelho como o `useAluno()` a entrega (vazia com a chave do retorno desligada). */
+export interface FilaDoAparelho {
+  registros: readonly Pick<RegistroLocal, 'situacao' | 'data' | 'sessaoUid'>[];
+  sessoesConcluidasNoAparelho: readonly Pick<RegistroSessaoConcluidaLocal, 'situacao' | 'data' | 'sessaoUid'>[];
+  mobilidadeNoAparelho: readonly Pick<RegistroMobilidadeLocal, 'situacao' | 'data'>[];
+  aguaNoAparelho: readonly Pick<RegistroAguaLocal, 'situacao' | 'data'>[];
+  notasNoAparelho: readonly Pick<RegistroNotaLocal, 'situacao'>[];
+  midias: readonly Pick<MidiaPendente, 'tipo' | 'estado'>[];
+}
+
+/** As contagens na ordem de `descreverNaoEnviados` e dos avisos: um lugar só para o "Sair" e o "Excluir minha conta". */
+export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, number, OutrosNaoEnviados] {
+  return [
+    treinosNaoEnviados(f.registros, f.sessoesConcluidasNoAparelho),
+    diasDeMobilidadeNaoEnviados(f.mobilidadeNoAparelho),
+    diasDeAguaNaoEnviados(f.aguaNoAparelho),
+    { notas: notasNaoEnviadas(f.notasNoAparelho), ...midiasNaoEnviadas(f.midias) },
+  ];
+}
+
 const dias = (n: number) => (n === 1 ? '1 dia' : `${n} dias`);
+const contado = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+
+interface Parte {
+  texto: string;
+  feminino: boolean;
+  plural: boolean;
+}
 
 /**
- * "1 treino", "3 treinos e mobilidade de 2 dias", "mobilidade de 1 dia e água de 2 dias"... e a concordância do que vem
- * depois. Mobilidade e água falam no feminino ("água de 2 dias ainda não enviada"); com treino, masculino plural. Sem nada
+ * "1 treino", "3 treinos e mobilidade de 2 dias", "2 notas de exercício, 1 foto e 1 vídeo"... e a concordância do que
+ * vem depois: uma parte só concorda com ela ("mobilidade de 3 dias ainda não enviada", "2 fotos ainda não enviadas");
+ * várias vão para o plural, masculino se alguma for masculina. Da nota só entra a contagem, nunca o texto. Sem nada
  * para contar, `null`.
  */
 export function descreverNaoEnviados(
   treinos: number,
   diasDeMobilidade = 0,
   diasDeAgua = 0,
+  { notas = 0, fotos = 0, videos = 0 }: OutrosNaoEnviados = {},
 ): { texto: string; enviado: string; esse: string; ele: string; sera: string } | null {
-  if (treinos <= 0 && diasDeMobilidade <= 0 && diasDeAgua <= 0) return null;
   const partes = [
-    treinos > 0 ? (treinos === 1 ? '1 treino' : `${treinos} treinos`) : null,
-    diasDeMobilidade > 0 ? `mobilidade de ${dias(diasDeMobilidade)}` : null,
-    diasDeAgua > 0 ? `água de ${dias(diasDeAgua)}` : null,
-  ].filter((p): p is string => p !== null);
-  const soFeminino = treinos <= 0;
-  const femininas = (diasDeMobilidade > 0 ? 1 : 0) + (diasDeAgua > 0 ? 1 : 0);
-  const singular = (soFeminino && femininas === 1) || (treinos === 1 && femininas === 0);
-  const registros = treinos + diasDeMobilidade + diasDeAgua;
+    treinos > 0 ? { texto: contado(treinos, 'treino', 'treinos'), feminino: false, plural: treinos > 1 } : null,
+    diasDeMobilidade > 0 ? { texto: `mobilidade de ${dias(diasDeMobilidade)}`, feminino: true, plural: false } : null,
+    diasDeAgua > 0 ? { texto: `água de ${dias(diasDeAgua)}`, feminino: true, plural: false } : null,
+    notas > 0 ? { texto: contado(notas, 'nota de exercício', 'notas de exercício'), feminino: true, plural: notas > 1 } : null,
+    fotos > 0 ? { texto: contado(fotos, 'foto', 'fotos'), feminino: true, plural: fotos > 1 } : null,
+    videos > 0 ? { texto: contado(videos, 'vídeo', 'vídeos'), feminino: false, plural: videos > 1 } : null,
+  ].filter((p): p is Parte => p !== null);
+  if (!partes.length) return null;
+  const plural = partes.length > 1 || partes[0].plural;
+  const feminino = partes.every((p) => p.feminino);
+  const registros = treinos + diasDeMobilidade + diasDeAgua + notas + fotos + videos;
+  const textos = partes.map((p) => p.texto);
   return {
-    texto: partes.length > 2 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes.join(' e '),
-    enviado: singular ? (soFeminino ? 'enviada' : 'enviado') : soFeminino ? 'enviadas' : 'enviados',
+    texto: textos.length > 2 ? `${textos.slice(0, -1).join(', ')} e ${textos[textos.length - 1]}` : textos.join(' e '),
+    enviado: plural ? (feminino ? 'enviadas' : 'enviados') : feminino ? 'enviada' : 'enviado',
     esse: registros === 1 ? 'esse registro' : 'esses registros',
-    ele: singular ? (soFeminino ? 'ela' : 'ele') : soFeminino ? 'elas' : 'eles',
-    sera: singular ? (soFeminino ? 'será apagada' : 'será apagado') : soFeminino ? 'serão apagadas' : 'serão apagados',
+    ele: plural ? (feminino ? 'elas' : 'eles') : feminino ? 'ela' : 'ele',
+    sera: plural ? (feminino ? 'serão apagadas' : 'serão apagados') : feminino ? 'será apagada' : 'será apagado',
   };
 }
 
-/** Texto do painel "Sair da conta?" do aluno; sem treino, mobilidade nem água pendente não há aviso. */
-export function avisoAoSairComPendencias(treinos: number, diasDeMobilidade = 0, diasDeAgua = 0): string | null {
-  const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua);
+/** Texto do painel "Sair da conta?" do aluno; sem nada pendente no aparelho não há aviso. */
+export function avisoAoSairComPendencias(treinos: number, diasDeMobilidade = 0, diasDeAgua = 0, outros: OutrosNaoEnviados = {}): string | null {
+  const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
   if (!d) return null;
   return `Você tem ${d.texto} ainda não ${d.enviado}. Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.`;
 }

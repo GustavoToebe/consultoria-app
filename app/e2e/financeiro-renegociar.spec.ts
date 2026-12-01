@@ -128,6 +128,15 @@ for (const largura of [1280, 390]) {
     // A lista recarregou: originais "Renegociada" (neutras, fora do lote) e três parcelas com o selo "Acordo".
     await expect(page.getByText('Renegociada', { exact: true })).toHaveCount(2);
     await expect(page.getByText('Acordo', { exact: true })).toHaveCount(3);
+    // 30/11: a Competência da parcela do acordo fica com "—"; só o selo diz "Acordo" (na tabela; o cartão do celular não tem a coluna).
+    if (largura === 1280) {
+      const tabela = page.getByRole('table', { name: 'Cobranças' });
+      const coluna = (await tabela.getByRole('columnheader').evaluateAll((hs) => hs.map((h) => h.textContent ?? ''))).findIndex((t) => t.includes('Competência'));
+      expect(coluna).toBeGreaterThanOrEqual(0);
+      const parcelas = tabela.getByRole('row').filter({ has: page.getByText('Acordo', { exact: true }) });
+      await expect(parcelas).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await expect(parcelas.nth(i).getByRole('cell').nth(coluna)).toHaveText('—');
+    }
     // 25/11: a descrição não está mais na Competência da tabela (fica "—"); está no nome da caixa de marcar da linha.
     await expect(page.getByRole('checkbox', { name: 'Selecionar cobrança de Bruna Teste, Renegociação (Parcela 3/3)' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 09\/2026/ })).toHaveCount(0);

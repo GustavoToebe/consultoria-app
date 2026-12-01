@@ -200,7 +200,13 @@ const treino = normalizarTreino({
   ],
 });
 
-const dieta: ConteudoDieta = normalizarDieta({
+// `normalizarDieta` ainda não leva `ItemDieta.observacao`: o teste a põe nos itens depois, para o ataque também passar por ela.
+const comObservacaoNosItens = (c: ConteudoDieta): ConteudoDieta => ({
+  ...c,
+  refeicoes: c.refeicoes.map((r) => ({ ...r, opcoes: r.opcoes.map((o) => ({ ...o, itens: o.itens.map((i) => ({ ...i, observacao: 'Observação do alimento\nSegunda linha' })) })) })),
+});
+
+const dieta: ConteudoDieta = comObservacaoNosItens(normalizarDieta({
   objetivo: 'Objetivo',
   profissional: 'Profissional',
   observacoes: 'Observações',
@@ -220,7 +226,7 @@ const dieta: ConteudoDieta = normalizarDieta({
   ],
   suplementacao: [{ uid: 's1', nome: 'Suplemento', dose: 'Dose', horario: 'Horário', observacao: 'Observação', link: 'https://loja.exemplo/produto' }],
   ergogenicos: [{ uid: 'e1', nome: 'Item', principioAtivo: 'Princípio', concentracao: '200 mg', dose: 'Dose', horario: 'Horário', observacao: 'Obs', prescricao: 'Prescrição' }],
-});
+}));
 
 // Dieta por dia da semana: o rótulo da variação é texto do treinador e entra no PDF como título da seção.
 const dietaComVariacoes: ConteudoDieta = {
@@ -234,7 +240,7 @@ const dietaComVariacoes: ConteudoDieta = {
 
 const mobilidade = normalizarMobilidade({
   orientacoes: 'Orientações',
-  secoes: [{ uid: 's1', titulo: 'Seção', itens: [{ uid: 'i1', nome: 'Gato-camelo', prescricao: '2x30s', videoUrl: 'https://youtu.be/abc' }] }],
+  secoes: [{ uid: 's1', titulo: 'Seção', itens: [{ uid: 'i1', nome: 'Gato-camelo', prescricao: '2x30s', videoUrl: 'https://youtu.be/abc', observacao: 'Observação do item' }] }],
 });
 
 const linhaDaLista = (chave: string, extra: Partial<LinhaDaLista> = {}): LinhaDaLista => ({

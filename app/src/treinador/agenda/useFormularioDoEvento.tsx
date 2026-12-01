@@ -1,14 +1,18 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 
 import type { AgendaPessoal, AlvoDoEvento, EventoDetalhe, EventoRequest } from '../../api/agendaTipos';
 import { alterarEvento, criarAgendaPessoal, criarEvento, listarAgendasPessoais } from '../../api/rotas';
+import { errosDaApiNoFormulario } from '../../dominio/agendaCriacao';
 import {
-  agendaDoFormulario, type ErrosDaRepeticaoDoEvento, type ErrosDoEvento, type FormularioDaRepeticaoDoEvento, type FormularioDoEvento,
-  garantirAgendaPadrao, linhaDoCompletoDoEvento, type OpcoesDoPedidoDoEvento, pedidoDeCruzamento, pedidoDoEvento, textoDoCruzamento, textoDoErroDoCalendario,
+  agendaDoFormulario, type ErrosDaRepeticaoDoEvento, type ErrosDoEvento, type FormularioDaRepeticaoDoEvento,
+  type FormularioDoEvento, garantirAgendaPadrao, type OpcoesDoPedidoDoEvento, pedidoDeCruzamento, pedidoDoEvento, textoDoCruzamento,
+  textoDoErroDoCalendario,
 } from '../../dominio/agendaEvento';
+import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
+import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { MensagemErro } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
+import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { CamposDoEvento } from './CamposDoEvento';
 import { useAvisoDeCruzamento } from './useAvisoDeCruzamento';
 
@@ -22,24 +26,29 @@ interface Opcoes {
   /** O formulário está à vista: só então o aviso de cruzamento pergunta à API. */
   ativo: boolean;
   hoje: string;
-  completoInicial: boolean;
 }
+
+/** Campo do pedido (`fieldErrors` do 422) → campo do formulário. */
+const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoEvento>> = {
+  agendaId: 'agendaId', titulo: 'titulo', local: 'local', descricao: 'descricao', data: 'data', hora: 'hora', duracaoMinutos: 'duracao',
+  diaInteiro: 'diaInteiro', repeticao: 'repeticao',
+};
 
 /**
  * O formulário do evento pessoal (novo ou edição), fora da folha que o mostra: estado, erros, a agenda efetiva (a sugerida
  * enquanto a pessoa não escolhe; sem agenda nenhuma a "Pessoal" nasce ao salvar), o aviso de outro evento no mesmo horário
- * (só aviso, P5) e o envio. Usado pela `FolhaEvento` (edição) e pela `FolhaCriar` (novo).
+ * (só aviso, P5), as notificações (A3 do plano de 30/11) e o envio (o 422 no campo certo). Usado pelo `EditorDaAgenda`.
  */
-export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje, completoInicial }: Opcoes) {
+export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje }: Opcoes) {
   const { offline } = useSessao();
   const lista = agendas ?? [];
   const [form, setForm] = useState<FormularioDoEvento>(inicial);
   const [erros, setErros] = useState<ErrosDoEvento>({});
   const [errosDaRepeticao, setErrosDaRepeticao] = useState<ErrosDaRepeticaoDoEvento>({});
+  const [errosDosLembretes, setErrosDosLembretes] = useState<Record<string, string>>({});
   const [conferir, setConferir] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [salvando, setSalvando] = useState(false);
-  const [completo, setCompleto] = useState(completoInicial);
 
   const limparMensagens = () => { setErro(null); setConferir(false); };
   const mudar = <K extends keyof FormularioDoEvento>(campo: K, valor: FormularioDoEvento[K]) => {
@@ -53,11 +62,16 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
     setErros((x) => ({ ...x, repeticao: undefined }));
     limparMensagens();
   };
+  const mudarLembretes = (lembretes: LinhaDeLembrete[]) => {
+    mudar('lembretes', lembretes);
+    setErrosDosLembretes({});
+  };
   /** Troca o formulário inteiro (o "Editar" e a troca de tipo da criação), sem erro à vista. */
   const substituir = (f: FormularioDoEvento) => {
     setForm(f);
     setErros({});
     setErrosDaRepeticao({});
+    setErrosDosLembretes({});
     limparMensagens();
   };
 
@@ -78,6 +92,7 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
     const r = pedidoDoEvento(formParaConferir, opcoes);
     setErros(r.erros);
     setErrosDaRepeticao(r.errosDaRepeticao);
+    setErrosDosLembretes(r.errosDosLembretes);
     setErro(null);
     setConferir(!r.pedido);
     return r.pedido;
@@ -105,7 +120,17 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
       else await criarEvento(pedido);
       return { ok: true, criouAgenda, erro: null };
     } catch (x) {
-      return { ok: false, criouAgenda, erro: x };
+      // 422: o que a API apontou vai ao campo (`lembretesMinutos[i]` à linha i enviada); sem campo da tela, ao rodapé.
+      const campos = errosPorCampo(x);
+      const daApi = errosDosLembretesDaApi(campos, form.lembretes);
+      const noFormulario = errosDaApiNoFormulario(campos, CAMPOS_DA_API);
+      const algum = Object.keys(daApi.porLinha).length > 0 || !!daApi.lista || Object.keys(noFormulario.porCampo).length > 0;
+      if (algum) {
+        setErrosDosLembretes(daApi.porLinha);
+        setErros((y) => ({ ...y, ...noFormulario.porCampo, lembretes: daApi.lista }));
+        setConferir(true);
+      }
+      return { ok: false, criouAgenda, erro: !algum || noFormulario.sobra ? x : null };
     } finally {
       setSalvando(false);
     }
@@ -113,17 +138,14 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
 
   const texto = erro ? textoDoErroDoCalendario(erro, 'evento') ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
-  /** O que ficou preenchido só no completo, para o rodapé do painel rápido do evento novo. */
-  const avisoDoCompleto = !e && !completo && agendas !== null ? linhaDoCompletoDoEvento(formComAgenda) : null;
-
-  const campos = (extra: { comRepeticao: boolean; sobreASerie?: ReactNode }) => (
-    <CamposDoEvento form={formComAgenda} erros={erros} errosDaRepeticao={errosDaRepeticao} mudar={mudar} mudarRepeticao={mudarRepeticao}
-      agendas={lista} comRepeticao={extra.comRepeticao} hoje={hoje} sobreASerie={extra.sobreASerie} aviso={textoDoAviso}
-      completo={completo} aoMaisOpcoes={() => setCompleto(true)} />
+  const campos = (extra: { comRepeticao: boolean; travas: TravasDoEscopo; aoEnviar: () => void }) => (
+    <CamposDoEvento form={formComAgenda} erros={erros} errosDaRepeticao={errosDaRepeticao} errosDosLembretes={errosDosLembretes} mudar={mudar}
+      mudarRepeticao={mudarRepeticao} mudarLembretes={mudarLembretes} agendas={lista} comRepeticao={extra.comRepeticao} hoje={hoje}
+      aviso={textoDoAviso} travas={extra.travas} aoEnviar={extra.aoEnviar} />
   );
 
   return {
-    form: formComAgenda, completo, setCompleto, salvando, mensagem, avisoDoCompleto, campos,
+    form: formComAgenda, salvando, mensagem, campos, mudar,
     substituir, limparMensagens, mostrarErro: setErro, conferirPedido, enviar,
   };
 }

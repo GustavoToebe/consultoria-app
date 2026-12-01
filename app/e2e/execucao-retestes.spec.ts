@@ -136,6 +136,10 @@ test('C26: a carga do período anterior aparece no período novo (sem registro n
   // O plano começa em 05/10; a última carga do exercício x1 é de 28/09 (período anterior). O x2 nunca teve carga.
   await abrir(page, [ws], { x1: { carga: 60, repeticoes: 7, data: '2026-09-28' } }, 1);
   await page.goto(EXERCICIO);
+  // Com registro anterior a carga de trabalho abre minimizada (30/11), com o valor dele; aberta, o "Último registro".
+  const minimizada = page.getByRole('button', { name: 'Carga de trabalho de hoje, 60 quilos, igual a 28 de setembro, expandir para alterar', exact: true });
+  await expect(minimizada).toBeVisible();
+  await minimizada.click();
   await expect(page.getByText('Último registro: 60 kg × 7 em 28/09', { exact: true })).toBeVisible();
   await expect(peso(page, 1)).toHaveAttribute('placeholder', '60');
   await expect(reps(page, 1)).toHaveAttribute('placeholder', '8');

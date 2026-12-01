@@ -16,10 +16,10 @@ const VAO = espaco(2);
 const colunas = (largura: number) => colunasDosCampos(largura, VAO);
 
 /**
- * "Campos que o app preenche" (linha de baixo de Configurações › Contratos, na largura toda): os campos do texto do modelo,
+ * "Campos que o app preenche" (Configurações › Contratos, abaixo dos modelos): os campos do texto do modelo,
  * da lista real (`CAMPOS_DO_CONTRATO`, com paridade com `CamposDoContrato.java`), em grade auto-fill de células de no mínimo
- * 280 (`colunasDosCampos`); cada um com o nome em mono, a descrição e "Copiar" (o mesmo `expo-clipboard` + aviso do link do
- * responsável). O lembrete de revisar com o advogado fica no rodapé do cartão.
+ * 280 (`colunasDosCampos`); cada um com o nome em mono, a descrição e "Copiar" logo depois do texto (o mesmo
+ * `expo-clipboard` + aviso do link do responsável). O lembrete de revisar com o advogado fica no rodapé do cartão.
  */
 export function CartaoCamposDoContrato() {
   const { avisar } = useAviso();
@@ -51,7 +51,8 @@ export function CartaoCamposDoContrato() {
 }
 
 const estilos = StyleSheet.create({
-  campo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
-  textos: { flex: 1, minWidth: 0, gap: 2 },
+  // O copiar logo depois do texto mais largo da célula (30/11: com o texto crescendo, ele ia para a borda, a até 280 px do nome).
+  campo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  textos: { flexShrink: 1, minWidth: 0, gap: 2 },
   codigo: { fontFamily: fontes.mono, fontSize: 14 },
 });

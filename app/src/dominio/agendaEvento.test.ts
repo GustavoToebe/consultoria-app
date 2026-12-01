@@ -2,6 +2,7 @@ import type { AgendaPessoal, EventoDetalhe, OcorrenciaDeEvento } from '../api/ag
 import { instanteDeBrasilia, LIMITES_COMPROMISSO } from './agendaPresencial';
 import {
   AJUDA_DIAS_UTEIS,
+  eventosParaLembrete,
   LIMITES_DA_AGENDA,
   LIMITES_DO_EVENTO,
   NOME_DA_AGENDA_PADRAO,
@@ -14,7 +15,6 @@ import {
   escoposParaExcluirEvento,
   explicacaoDoEscopoDoEvento,
   formularioDeEventoNovo,
-  linhaDoCompletoDoEvento,
   formularioDoEvento,
   garantirAgendaPadrao,
   mudouAAgendaDoEvento,
@@ -51,7 +51,7 @@ function valido(extra: Partial<FormularioDoEvento> = {}): FormularioDoEvento {
 function detalhe(extra: Partial<EventoDetalhe> = {}): EventoDetalhe {
   return {
     id: 'e1', agendaId: 'a1', titulo: 'Reunião', local: 'Sala 2', descricao: null, data: '2026-10-26', diaInteiro: false, hora: '09:00',
-    duracaoMinutos: 60, repeticao: null, versao: 3, ocorrencia: null, ...extra,
+    duracaoMinutos: 60, repeticao: null, versao: 3, ocorrencia: null, lembretesMinutos: [], ...extra,
   };
 }
 
@@ -59,7 +59,7 @@ function ocorrencia(extra: Partial<OcorrenciaDeEvento> = {}): OcorrenciaDeEvento
   return {
     eventoId: 'e1', agendaId: 'a1', dataOriginal: '2026-11-02', data: '2026-11-02', hora: '09:30', horaFim: '10:15',
     inicio: instanteDeBrasilia('2026-11-02', '09:30'), fim: instanteDeBrasilia('2026-11-02', '10:15'), diaInteiro: false,
-    titulo: 'Reunião do dia', local: null, descricao: 'Pauta', recorrente: true, ...extra,
+    titulo: 'Reunião do dia', local: null, descricao: 'Pauta', recorrente: true, lembretesMinutos: [], ...extra,
   };
 }
 
@@ -208,32 +208,6 @@ describe('escopos de série', () => {
   });
 });
 
-describe('linha do completo no painel rápido', () => {
-  const novo = formularioDeEventoNovo('a1', HOJE);
-
-  it('nenhum campo do completo preenchido não tem linha, e o semanal da lista também não', () => {
-    expect(linhaDoCompletoDoEvento(novo)).toBeNull();
-    expect(linhaDoCompletoDoEvento({
-      ...novo, repeticao: trocarTipoDaRepeticaoDoEvento(novo.repeticao, 'SEMANAL', novo.data),
-    })).toBeNull();
-    expect(linhaDoCompletoDoEvento({ ...novo, descricao: '   ' })).toBeNull();
-  });
-
-  it('repetição personalizada cita só repetição', () => {
-    const semanal = trocarTipoDaRepeticaoDoEvento(novo.repeticao, 'SEMANAL', novo.data);
-    expect(linhaDoCompletoDoEvento({
-      ...novo, repeticao: { ...semanal, dias: ['THURSDAY', 'MONDAY'] },
-    })).toBe('Também preenchido em Mais opções: repetição.');
-  });
-
-  it('dois campos saem na ordem do formulário', () => {
-    const semanal = trocarTipoDaRepeticaoDoEvento(novo.repeticao, 'SEMANAL', novo.data);
-    expect(linhaDoCompletoDoEvento({
-      ...novo, descricao: 'Pauta fictícia', repeticao: { ...semanal, fim: 'VEZES', vezes: '4' },
-    })).toBe('Também preenchido em Mais opções: repetição, descrição.');
-  });
-});
-
 describe('formulário do evento', () => {
   it('evento novo: sem título, uma hora de duração e sem repetição', () => {
     const f = formularioDeEventoNovo('a1', HOJE);
@@ -245,7 +219,7 @@ describe('formulário do evento', () => {
     const e = detalhe({ repeticao: { tipo: 'SEMANAL', diasDaSemana: ['MONDAY', 'FRIDAY'], vezes: 10 }, ocorrencia: ocorrencia() });
     expect(formularioDoEvento(e)).toEqual({
       agendaId: 'a1', titulo: 'Reunião do dia', local: '', descricao: 'Pauta', data: '02/11/2026', diaInteiro: false, hora: '09:30', duracao: '45',
-      repeticao: { tipo: 'SEMANAL', dias: ['MONDAY', 'FRIDAY'], fim: 'VEZES', ate: '', vezes: '10' },
+      repeticao: { tipo: 'SEMANAL', dias: ['MONDAY', 'FRIDAY'], fim: 'VEZES', ate: '', vezes: '10' }, lembretes: [],
     });
     expect(ehSerieDeEventos(e)).toBe(true);
     expect(ehSerieDeEventos(detalhe())).toBe(false);
@@ -275,6 +249,7 @@ describe('pedido do evento', () => {
     expect(erros).toEqual({});
     expect(pedido).toEqual({
       agendaId: 'a1', titulo: 'Reunião', local: 'Sala 1', descricao: null, data: HOJE, diaInteiro: false, hora: '09:00', duracaoMinutos: 60, repeticao: null,
+      lembretesMinutos: [30],
     });
     expect(pedido).not.toHaveProperty('versao');
   });
@@ -459,5 +434,15 @@ describe('erros do calendário', () => {
   it('o conflito de edição diz se é a agenda ou o evento', () => {
     expect(textoDoErroDoCalendario({ codigo: 'CONFLITO_EDICAO' }, 'agenda')).toMatch(/esta agenda/);
     expect(textoDoErroDoCalendario({ codigo: 'CONFLITO_EDICAO' }, 'evento')).toMatch(/este evento/);
+  });
+});
+
+describe('eventosParaLembrete (A3, 30/11)', () => {
+  it('cada ocorrência vira um item do agendador local, com id único e os minutos da série', () => {
+    const o = { ...ocorrencia(), lembretesMinutos: [30, 1440] };
+    expect(eventosParaLembrete([o, { ...ocorrencia(), dataOriginal: '2026-11-09' }])).toEqual([
+      { id: `evento:${o.eventoId}:${o.dataOriginal}`, inicio: o.inicio, situacao: 'AGENDADO', lembretesMinutos: [30, 1440] },
+      { id: `evento:${o.eventoId}:2026-11-09`, inicio: o.inicio, situacao: 'AGENDADO', lembretesMinutos: [] },
+    ]);
   });
 });

@@ -97,7 +97,7 @@ export type PrazoParaAssinar = ReturnType<typeof usePrazoParaAssinar>;
  * descrição e "Travar depois de um prazo" com a frase "Travar o acesso [7] dias depois do envio, se o aluno não assinar" dentro
  * do próprio cartão. Os atalhos 3 · 7 · 15 saíram: o campo já nasce com 7 e dois dígitos se digitam direto. A explicação longa
  * é o ⓘ do título. Sem `CONTRATO_ALTERAR`, só a leitura e o motivo. O salvar é o `RodapeDeSalvar` da tela (fora daqui).
- * O cartão estica até a altura da linha (os modelos ao lado, a partir de 1280 de área).
+ * O cartão tem a altura do que mostra (a coluna dele alinha no topo, ao lado dos modelos, a partir de 1280 de área).
  */
 export function CartaoPrazoParaAssinar({ prazo, campo, podeAlterar }: { prazo: PrazoParaAssinar; campo: RefObject<TextInput | null>; podeAlterar: boolean }) {
   const { carga } = prazo;
@@ -121,14 +121,21 @@ function FormularioDoPrazo({ prazo, campo }: { prazo: PrazoParaAssinar; campo: R
   const [alturaDaDica, setAlturaDaDica] = useState(0);
   const dias = (
     <>
+      {/*
+        "Travar o acesso [7] dias" e, embaixo, o resto da frase: o número nunca se separa da unidade (em 400 o "dias" descia
+        sozinho, 30/11). O "[campo] dias" não quebra; o "Travar o acesso" pode descer antes dele se faltar lugar (390, texto Extra).
+      */}
       <View style={estilos.frase}>
         <Texto>Travar o acesso</Texto>
-        <View style={estilos.campoDosDias}>
-          <Campo ref={campo} numerico centralizado rotulo="Dias para assinar" rotuloOculto valor={prazo.dias} maxLength={2} autoComplete="off"
-            aoMudar={prazo.mudarDias} onBlur={prazo.conferirDias} onSubmitEditing={prazo.salvar} erro={prazo.erroDoCampo} erroSemTexto />
+        <View style={estilos.diasJuntos}>
+          <View style={estilos.campoDosDias}>
+            <Campo ref={campo} numerico centralizado rotulo="Dias para assinar" rotuloOculto valor={prazo.dias} maxLength={2} autoComplete="off"
+              aoMudar={prazo.mudarDias} onBlur={prazo.conferirDias} onSubmitEditing={prazo.salvar} erro={prazo.erroDoCampo} erroSemTexto />
+          </View>
+          <Texto>dias</Texto>
         </View>
-        <Texto style={estilos.resto}>dias depois do envio, se o aluno não assinar</Texto>
       </View>
+      <Texto>depois do envio, se o aluno não assinar.</Texto>
       {/*
         O erro toma o lugar da dica, logo abaixo do campo, com o espaço dela reservado: o erro de sair do campo (clique no
         "Salvar prazo") não empurra o rodapé para baixo do ponteiro no meio do clique, que se perdia.
@@ -145,7 +152,7 @@ function FormularioDoPrazo({ prazo, campo }: { prazo: PrazoParaAssinar; campo: R
       {prazo.erroGeral ? <Alerta tom="perigo" texto={prazo.erroGeral} /> : null}
       <EscolhaEmCartoes<ModoDoPrazo> rotulo={ROTULO_DA_ESCOLHA} valor={prazo.modo} aoMudar={prazo.escolherModo} opcoes={[
         { valor: 'livre', titulo: 'Não travar o acesso', descricao: 'O contrato fica como pendência para o aluno, sem travar o acesso.' },
-        { valor: 'prazo', titulo: 'Travar depois de um prazo', conteudo: dias },
+        { valor: 'prazo', titulo: 'Travar depois de um prazo', conteudo: <View style={estilos.conteudo}>{dias}</View> },
       ]} />
     </View>
   );
@@ -168,7 +175,7 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
     </View>
   );
   return (
-    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, estilos.esticado, aberta ? estilos.porCima : null]}>
+    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, aberta ? estilos.porCima : null]}>
       {children}
     </Cartao>
   );
@@ -176,14 +183,13 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
 
 const estilos = StyleSheet.create({
   semCorte: { overflow: 'visible' },
-  // Lado a lado, a coluna tem a altura dos modelos: o cartão a ocupa (sem buraco embaixo); empilhado, não muda nada.
-  esticado: { flexGrow: 1 },
   porCima: { zIndex: 10 },
   faixa: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingVertical: espaco(0.5) },
   titulo: { flexShrink: 1 },
   bloco: { gap: espaco(2) },
+  // Recuo à direita somado ao do cartão da opção: a frase não encosta na borda (ficava a ~12 px, 30/11).
+  conteudo: { gap: espaco(1), paddingRight: espaco(1) },
   frase: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  diasJuntos: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 0 },
   campoDosDias: { width: 88 },
-  // Quebra por dentro quando não cabe ao lado do campo (coluna de 400, celular).
-  resto: { flexShrink: 1 },
 });

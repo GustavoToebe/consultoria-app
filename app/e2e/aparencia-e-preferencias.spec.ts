@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis, diferencasVizinhas } from './alturasDeColunas';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
+import { LARGURA_UTIL_DA_LINHA } from '../src/dominio/arranjoDasPreferencias';
 
 /**
  * Aparência e preferências (25/11): título igual ao menu, "Restaurar padrão" secundário no cabeçalho com confirmação na tela,
@@ -19,12 +20,16 @@ const CAPTURAS = process.env.E2E_CAPTURAS;
 const SECOES = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Navegador'];
 const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Prévia do aluno no editor de séries', 'Barras de rolagem escuras'];
 const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
-/** Colunas esperadas (área ao lado do menu de 240 px): 1040 é normal, 1680 é larga, 3200 é ultralarga. */
-const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1920: 2, 3440: 3 };
+/**
+ * Colunas esperadas (área ao lado do menu de 240 px): 1040 e 1126 são normais (2), 1680 é larga com colunas de ~800 (2), 2320
+ * é larga e pede 3 (cada coluna com até ~800, correção de 30/11: com 2, o rótulo ficava a 700-1000 px do controle), 3200 é
+ * ultralarga (3).
+ */
+const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1366: 2, 1920: 2, 2560: 3, 3440: 3 };
 /**
  * A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pela altura medida, 30/11): em 1 e 2 colunas,
- * Navegador; em 3 (tema | leitura | layout+treino+navegador, medido em 30/11), Leitura. A regra em si é conferida à parte:
- * a peça de cima dos avisos termina antes (ou junto) do fim de todas as outras colunas.
+ * Navegador; em 3 (tema | leitura | layout+treino+navegador, medido em 30/11, também em 2560), Leitura. A regra em si é
+ * conferida à parte: a peça de cima dos avisos termina antes (ou junto) do fim de todas as outras colunas.
  */
 const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'leitura' };
 const AVISOS = 'Avisos no celular';
@@ -33,7 +38,9 @@ const AVISOS = 'Avisos no celular';
 async function capturar(page: Page, nome: string, inteira = true) {
   if (!CAPTURAS) return;
   const janela = page.viewportSize()!;
-  if (inteira) await page.setViewportSize({ width: janela.width, height: 2600 });
+  // Só a altura do conteúdo (no mínimo a da janela): uma janela de 2600 inventaria um vazio embaixo que a tela não tem.
+  const conteudo = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));
+  if (inteira) await page.setViewportSize({ width: janela.width, height: Math.min(2600, Math.max(janela.height, conteudo)) });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${CAPTURAS}/${nome}.png` });
   if (inteira) await page.setViewportSize(janela);
@@ -66,7 +73,20 @@ async function abrirAjustes(page: Page, largura: number, preferencias: object = 
   return errosDaPagina;
 }
 
-for (const largura of [390, 1280, 1920, 3440]) for (const tema of ['ESCURO', 'CLARO'] as const) {
+/** Opções de cada grade em linhas pela borda de cima: quantas por linha e onde a linha termina, e a borda direita da grade. */
+const linhasDaGrade = (grupo: Locator) => grupo.evaluate((g) => {
+  const linhas = new Map<number, { n: number; fim: number }>();
+  for (const r of g.querySelectorAll('[role="radio"]')) {
+    const c = r.getBoundingClientRect();
+    const y = Math.round(c.top);
+    const chave = [...linhas.keys()].find((k) => Math.abs(k - y) < 3) ?? y;
+    const l = linhas.get(chave) ?? { n: 0, fim: 0 };
+    linhas.set(chave, { n: l.n + 1, fim: Math.max(l.fim, c.right) });
+  }
+  return { direita: g.getBoundingClientRect().right, linhas: [...linhas.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l) };
+});
+
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['ESCURO', 'CLARO'] as const) {
   test(`treinador ${largura} px ${tema.toLowerCase()}: cinco seções, cada nome uma vez, ${COLUNAS[largura]} coluna(s), prévia inerte`, async ({ page }) => {
     const errosDaPagina = await abrirAjustes(page, largura, { tema });
 
@@ -94,9 +114,39 @@ for (const largura of [390, 1280, 1920, 3440]) for (const tema of ['ESCURO', 'CL
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);
     }
-    // Em 2 colunas as duas terminam perto (estimado: ~80 px em 1280, ~30 em 1920); em 3, Tema e cores sozinho manda na
-    // altura e não há o que equilibrar. Folga larga de propósito: o limite foi estimado, não medido.
-    if (COLUNAS[largura] === 2) expect(Math.max(...diferencasVizinhas(colunas)), colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ')).toBeLessThan(160);
+    // As colunas terminam perto umas das outras, em 2 e em 3 (30/11: em 3440 a diferença ficava em ~90).
+    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThan(160);
+
+    // Grades de opções equilibradas (30/11): nenhuma linha com uma opção sozinha ao lado de um vão ("Extra", "Rosa").
+    for (const grupo of [page.getByRole('radiogroup', { name: 'Tamanho do texto' }), page.getByRole('radiogroup', { name: 'Cor de ação' }), page.getByRole('group', { name: 'Variações de tom' })]) {
+      const { direita, linhas } = await linhasDaGrade(grupo);
+      const resumoDaGrade = linhas.map((l) => l.n).join(' + ');
+      // Linhas equilibradas (diferem em no máximo 1) e cada uma na largura toda da grade, sem vão à direita.
+      expect(Math.max(...linhas.map((l) => l.n)) - Math.min(...linhas.map((l) => l.n)), resumoDaGrade).toBeLessThanOrEqual(1);
+      for (const l of linhas) expect(direita - l.fim, resumoDaGrade).toBeLessThanOrEqual(2);
+    }
+    // Tema: as opções lado a lado têm a mesma altura (em 1366 "Padrão da consultoria" quebrava em quatro linhas ao lado do
+    // "Escuro"; abaixo de 2 × 240 vira uma por linha).
+    const padrao = await caixa(page.getByRole('radio', { name: 'Padrão da consultoria. O tema escolhido em Marca' }));
+    const escuro = await caixa(page.getByRole('radio', { name: 'Escuro', exact: true }));
+    if (Math.abs(padrao.y - escuro.y) < 2) expect(Math.abs(padrao.height - escuro.height)).toBeLessThanOrEqual(8);
+    // "Cor da marca" com a descrição em uma linha só (antes, três linhas e o cartão mais alto que os vizinhos).
+    const corDaMarca = await caixa(page.getByRole('radio', { name: 'Cor da marca. A cor da consultoria' }));
+    const indigo = await caixa(page.getByRole('radio', { name: 'Índigo. Padrão' }));
+    expect(Math.abs(corDaMarca.height - indigo.height)).toBeLessThanOrEqual(1);
+
+    // Rótulo perto do controle (30/11): a linha de segmento ou interruptor para na largura útil, também na coluna larga.
+    for (const [nome, papel] of [['Contraste', 'radiogroup'], ['Bordas reforçadas', 'switch'], ['Mostrar gráficos', 'switch'], ['Barras de rolagem escuras', 'switch']] as const) {
+      const rotulo = await caixa(page.getByText(nome, { exact: true }));
+      const controle = await caixa(page.getByRole(papel, { name: nome }));
+      expect(controle.x + controle.width - rotulo.x, nome).toBeLessThanOrEqual(LARGURA_UTIL_DA_LINHA + 1);
+    }
+    // Prévias na largura de um celular, à esquerda da coluna (antes, na largura toda com o conteúdo num canto).
+    for (const id of ['previa-do-texto', 'previa-da-acao']) {
+      const p = await caixa(page.getByTestId(id));
+      expect(p.width, id).toBeLessThanOrEqual(401);
+      expect(Math.abs(p.x - (await caixa(page.getByRole('radiogroup', { name: id === 'previa-do-texto' ? 'Tamanho do texto' : 'Cor de ação' }))).x), id).toBeLessThanOrEqual(1);
+    }
 
     // Cada opção tem o nome escrito uma vez só (o "Variações de tom" também), e nenhum título repete o da seção.
     // "Cor de ação" também é opção da linha "Cor das séries" (a outra é "Cor do tipo"): 2 textos.
@@ -129,7 +179,7 @@ for (const largura of [390, 1280, 1920, 3440]) for (const tema of ['ESCURO', 'CL
     expect(restaurar.y + restaurar.height).toBeLessThan((await caixa(secao(page, 'Tema e cores'))).y);
 
     await semRolagemHorizontal(page);
-    await capturar(page, `ajustes-${largura}-${tema.toLowerCase()}`);
+    await capturar(page, `aparencia-${largura}-${tema.toLowerCase()}`);
     expect(errosDaPagina).toEqual([]);
   });
 }

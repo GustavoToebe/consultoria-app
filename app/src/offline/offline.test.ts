@@ -1222,7 +1222,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(5);
+    expect(VERSAO_ESQUEMA).toBe(6);
   });
 
   it('esquema 2 → 3: o banco antigo ganha as colunas das etapas e a série da fila continua, sem detalhe', async () => {
@@ -1439,10 +1439,14 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
         resultado: 'COMPLETA',
         duracaoSegundos: 3600,
         comentario: null,
+        nome: null,
+        inicioEm: null,
+        esforco: null,
         alteradoNoAparelhoEm: concluido.alteradoEm,
       },
     ]);
-    expect(JSON.stringify(conclusoes)).not.toMatch(/inicio|iniciado/i);
+    // O início do treino (só do aparelho) não vai na fila; `inicioEm` é o campo editável da conclusão, nulo aqui.
+    expect(JSON.stringify(conclusoes)).not.toMatch(/iniciado/i);
     expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
   });

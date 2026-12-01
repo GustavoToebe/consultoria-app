@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Compromisso, CompromissoRequest, EscopoDaSerie, FiltroAlunosOcupados } from '../../api/agendaTipos';
@@ -6,9 +6,11 @@ import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { alterarCompromisso, criarCompromisso, listarAlunosOcupados } from '../../api/rotas';
 import {
   adicionarParticipante, conflitoNaLista, type ErrosDaRepeticao, type ErrosDoCompromisso, type ErrosDosLembretes, filtroDeAlunosOcupados,
-  type FormularioDaRepeticao, type FormularioDoCompromisso, intervaloDoPedido, linhaDoCompletoDoCompromisso, pedidoDoFormulario,
+  type FormularioDaRepeticao, type FormularioDoCompromisso, intervaloDoPedido, pedidoDoFormulario,
   removerParticipante, textoDeAlunosOcupados, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
+import { errosDaApiNoFormulario } from '../../dominio/agendaCriacao';
+import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -28,16 +30,19 @@ interface Opcoes {
   responsaveis: readonly ResponsavelEquipe[];
   /** Compromissos já na tela, só para avisar de sobreposição do responsável antes de salvar (quem decide é a API). */
   carregados: readonly Compromisso[];
-  /** Abre no formulário completo (a edição); o novo abre no painel rápido. */
-  completoInicial: boolean;
 }
+
+/** Campo do pedido (`fieldErrors` do 422) → campo do formulário. */
+const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
+  alunoIds: 'alunoIds', responsavelId: 'responsavelId', data: 'data', hora: 'hora', duracaoMinutos: 'duracao', local: 'local', observacao: 'observacao',
+};
 
 /**
  * O formulário do compromisso com aluno (novo ou edição), fora da folha que o mostra: estado, erros, o aviso de aluno
- * ocupado e de horário do responsável (só avisos, D11/P5), o envio e os campos prontos. Usado pela `FolhaCompromisso`
- * (edição) e pela `FolhaCriar` (novo). A observação é dado sensível: só se edita com `ALUNO_SENSIVEL_ALTERAR`.
+ * ocupado e de horário do responsável (só avisos, D11/P5), o envio (o 422 no campo certo) e os campos prontos. Usado pelo
+ * `EditorDaAgenda`. A observação é dado sensível: só se edita com `ALUNO_SENSIVEL_ALTERAR`.
  */
-export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoje, responsaveis, carregados, completoInicial }: Opcoes) {
+export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoje, responsaveis, carregados }: Opcoes) {
   const { pode } = useSessao();
   const comObservacao = pode('ALUNO_SENSIVEL_ALTERAR');
   const nomesIniciais = () => Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno']));
@@ -49,7 +54,6 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
   const [conferir, setConferir] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [salvando, setSalvando] = useState(false);
-  const [completo, setCompleto] = useState(completoInicial);
 
   const limparMensagens = () => { setErro(null); setConferir(false); };
   const limparErros = () => { setErros({}); setErrosDaRepeticao({}); setErrosDosLembretes({}); limparMensagens(); };
@@ -98,7 +102,6 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
     setErrosDaRepeticao(r.errosDaRepeticao);
     setErrosDosLembretes(r.errosDosLembretes);
     setErro(null);
-    if (r.erros.lembretes || Object.keys(r.errosDosLembretes).length) setCompleto(true);
     setConferir(!r.pedido);
     return r.pedido;
   };
@@ -112,16 +115,17 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
     } catch (e) {
       // 422 nos lembretes (`lembretesMinutos[i]` = a linha i enviada, a ordem da tela): a mensagem vai ao campo, uma vez (D2),
       // e o formulário completo abre para ela estar à vista. Outro motivo (ou outro campo junto) fica no rodapé.
+      // Os outros campos apontados pela API também vão ao campo da tela; o que a tela não mostra, ao rodapé.
       const campos = errosPorCampo(e);
       const daApi = errosDosLembretesDaApi(campos, form.lembretes);
-      const nosLembretes = Object.keys(daApi.porLinha).length > 0 || !!daApi.lista;
-      if (nosLembretes) {
+      const noFormulario = errosDaApiNoFormulario(campos, CAMPOS_DA_API);
+      const algum = Object.keys(daApi.porLinha).length > 0 || !!daApi.lista || Object.keys(noFormulario.porCampo).length > 0;
+      if (algum) {
         setErrosDosLembretes(daApi.porLinha);
-        setErros((x) => ({ ...x, lembretes: daApi.lista }));
-        setCompleto(true);
+        setErros((x) => ({ ...x, ...noFormulario.porCampo, lembretes: daApi.lista }));
         setConferir(true);
       }
-      if (!nosLembretes || Object.keys(campos).some((k) => !k.startsWith('lembretesMinutos'))) setErro(e);
+      if (!algum || noFormulario.sobra) setErro(e);
       return null;
     } finally {
       setSalvando(false);
@@ -130,22 +134,18 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
 
   const texto = erro ? textoDoErroDaAgenda(erro, hoje) ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
-  /** O que ficou preenchido só no completo, para o rodapé do painel rápido do compromisso novo. */
-  const avisoDoCompleto = !c && !completo ? linhaDoCompletoDoCompromisso(form) : null;
-
-  const campos = (extra: { comRepeticao: boolean; sobreASerie?: ReactNode }) => (
+  const campos = (extra: { comRepeticao: boolean; travas: TravasDoEscopo; aoEnviar: () => void }) => (
     <CamposDoCompromisso form={form} erros={erros} errosDaRepeticao={errosDaRepeticao} mudar={mudar} mudarRepeticao={mudarRepeticao}
       errosDosLembretes={errosDosLembretes} mudarLembretes={mudarLembretes}
       nomes={nomes} responsaveis={responsaveis} nomeDoResponsavel={c?.responsavelNome ?? null} comObservacao={comObservacao}
-      comRepeticao={extra.comRepeticao} hoje={hoje} avisos={avisos} sobreASerie={extra.sobreASerie} completo={completo}
-      aoMaisOpcoes={() => setCompleto(true)}
+      comRepeticao={extra.comRepeticao} hoje={hoje} avisos={avisos} travas={extra.travas} aoEnviar={extra.aoEnviar}
       aoAdicionarAluno={(id, nome) => { setNomes((n) => ({ ...n, [id]: nome })); mudar('alunoIds', adicionarParticipante(form.alunoIds, id)); }}
       aoRemoverAluno={(id) => mudar('alunoIds', removerParticipante(form.alunoIds, id))} />
   );
 
   return {
-    form, comObservacao, completo, setCompleto, salvando, mensagem, avisoDoCompleto, campos,
-    recomecar, substituir, limparMensagens, conferirPedido, enviar,
+    form, comObservacao, salvando, mensagem, campos, mudar,
+    recomecar, substituir, limparMensagens, conferirPedido, enviar, mostrarErro: setErro,
   };
 }
 

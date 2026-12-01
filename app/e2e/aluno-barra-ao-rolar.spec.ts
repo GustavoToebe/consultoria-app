@@ -182,11 +182,15 @@ test('390: no fim da rolagem o último item fica acima da barra', async ({ page 
   await abrir(page, '/aluno/dieta');
   const altura = (await bloco(page).boundingBox())?.height ?? 0;
   expect(altura).toBeGreaterThan(40);
-  await rolar(page, 6000);
-  const fim = await medidasDaRolagem(page);
-  expect(fim?.topo).toBe(fim?.maximo);
-  // A folga reservada no fim tem a altura do bloco: com a barra de volta, nada fica atrás dela.
-  expect(fim?.fimDoConteudo ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(ALTURA - altura + 0.5);
+  // A folga do fim nasce da medida do bloco de baixo (onLayout): se ela chega depois da rolagem, o máximo cresce e o topo fica
+  // para trás (falha de 30/11: 2259 de 2317). Rola de novo até o layout assentar; as duas conferências são as mesmas.
+  await expect(async () => {
+    await rolar(page, 6000);
+    const fim = await medidasDaRolagem(page);
+    expect(fim?.topo).toBe(fim?.maximo);
+    // A folga reservada no fim tem a altura do bloco: com a barra de volta, nada fica atrás dela.
+    expect(fim?.fimDoConteudo ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(ALTURA - altura + 0.5);
+  }).toPass({ timeout: 15_000 });
   await rolar(page, -40);
   await barraVisivel(page);
 });
@@ -216,6 +220,8 @@ test('390: com descanso correndo a barra fica; depois de pular, volta a sumir ao
   await abrir(page, '/aluno/sessao/sa/sae1?data=2026-10-19');
   await page.getByRole('button', { name: 'Descanso: iniciar descanso' }).click();
   await page.getByRole('button', { name: '5 min', exact: true }).click();
+  // A execução não tem a navegação de baixo (30/11): sai pela seta (vai à tela Treino, sem recarregar) e abre a Dieta.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await menu(page).getByRole('link', { name: /^Dieta/ }).click();
   await expect(page).toHaveURL(/\/aluno\/dieta$/);
   const cronometro = page.getByRole('timer', { name: 'Descanso' });

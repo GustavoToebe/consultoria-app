@@ -1,0 +1,188 @@
+import { useState } from 'react';
+
+import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe, Participante } from '../../api/agendaTipos';
+import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, detalheDoEvento, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
+import { NOME_DA_AGENDA_PADRAO, alvoDoEvento, ehSerieDeEventos, escoposParaExcluirEvento, explicacaoDoEscopoDoEvento, textoDeExcluirEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
+import { type CamposDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes } from '../../dominio/agendaItem';
+import {
+  type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
+  textoDoCancelamentoInteiro, textoDoErroDaAgenda,
+} from '../../dominio/agendaPresencial';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { codigoApi, textoDoErro } from '../../ui/erros';
+import { useCarregar } from '../../ui/useCarregar';
+import type { ItemDaAgenda } from './itemDaAgenda';
+
+/** A pergunta aberta antes de gravar: o escopo numa série e/ou a confirmação. */
+export interface PerguntaDoItem {
+  titulo: string;
+  /** A frase do painel, que pode mudar com o escopo escolhido. */
+  mensagem: (e: EscopoDaSerie) => string | undefined;
+  rotuloConfirmar: string;
+  perigo: boolean;
+  escopos: EscopoDaSerie[];
+  rotulosDoEscopo: Record<EscopoDaSerie, string>;
+  explicar: (e: EscopoDaSerie) => string;
+  executar: (e: EscopoDaSerie) => Promise<void>;
+}
+
+export interface OpcoesDoItemAberto {
+  hoje: string;
+  /** As agendas pessoais, se quem abre já as tem (a Agenda); sem elas, o evento busca a lista para o nome da agenda. */
+  agendas?: readonly AgendaPessoal[] | null;
+  aoAlterado: () => void;
+  /** Depois de excluir ou cancelar: o item some ou muda de cara, e o balão e os detalhes fecham. */
+  aoFechar: () => void;
+}
+
+const MSG_409 = 'Isto mudou em outra aba ou aparelho. Esta é a versão atual: confira e tente de novo.';
+
+/**
+ * O estado do item aberto, o mesmo no balão e nos detalhes: o compromisso atual (a resposta de cada mudança substitui o da
+ * lista, para a próxima ação ir com a `versao` certa), o detalhe do evento (repetição, notificações e a `versao` do excluir),
+ * as linhas, o cancelar/excluir com o escopo da série, a presença por aluno e o 409 de versão (relê e avisa).
+ */
+export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, aoFechar }: OpcoesDoItemAberto) {
+  const { pode } = useSessao();
+  const podeAlterar = pode('AGENDA_ALTERAR');
+  const f = item.origem === 'COMPROMISSO' || item.origem === 'EVENTO' ? item.fonte : null;
+
+  // Compromisso: o da lista, ou o mais novo que voltou de uma mudança (ou da releitura do 409).
+  const [local, setLocal] = useState<Compromisso | null>(null);
+  const daLista = f?.origem === 'COMPROMISSO' ? f.compromisso : null;
+  const c = daLista && local && local.id === daLista.id && local.versao >= daLista.versao ? local : daLista;
+
+  const o = f?.origem === 'EVENTO' ? f.ocorrencia : null;
+  const detalhe = useCarregar<EventoDetalhe>(o ?`evento:${o.eventoId}:${o.dataOriginal}` : null, () => detalheDoEvento(o?.eventoId ?? '', o?.dataOriginal));
+  const listaDeAgendas = useCarregar(o && !agendas ? 'agendas-do-item' : null, () => listarAgendasPessoais());
+  const agenda = o ? (agendas ?? listaDeAgendas.dados ?? []).find((a) => a.id === o.agendaId) ?? null : null;
+  const e: EventoDetalhe | null = detalhe.dados ?? null;
+
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [erro, setErro] = useState<unknown>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [pergunta, setPergunta] = useState<PerguntaDoItem | null>(null);
+  const [escopo, setEscopo] = useState<EscopoDaSerie>('ESTA');
+  // O instante em que o item abriu: decide se realizado e falta já valem (o balão e os detalhes ficam abertos pouco tempo).
+  const [agora] = useState(() => new Date());
+  const comecou = !!c && Date.parse(c.inicio) <= agora.getTime();
+
+  const campos: CamposDoItem = c ? {
+    quando: textoDoQuando({ data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }, hoje),
+    repeticao: textoDaOcorrencia(c),
+    agenda: 'Compromissos com alunos',
+    responsavel: c.responsavelNome ?? (c.responsavelId ? 'Membro inativo' : null),
+    local: c.local,
+    notificacoes: textoDosLembretes(c.lembretesMinutos),
+    // A API já devolve nula sem `ALUNO_SENSIVEL_LER`; a tela confere de novo.
+    observacao: pode('ALUNO_SENSIVEL_LER') ? c.observacao : null,
+  } : o ? {
+    quando: textoDoQuando({ data: o.data, diaInteiro: o.diaInteiro, hora: o.hora, horaFim: o.horaFim }, hoje),
+    repeticao: textoDaRepeticaoNoBalao(e?.repeticao, hoje),
+    agenda: agenda?.nome ?? (agendas || listaDeAgendas.dados ? NOME_DA_AGENDA_PADRAO : null),
+    local: o.local,
+    notificacoes: textoDosLembretes(e?.lembretesMinutos),
+    descricao: o.descricao,
+  } : item.origem === 'ANIVERSARIO' ? {
+    quando: textoDoQuando({ data: item.data, diaInteiro: false }, hoje),
+    agenda: 'Aniversários',
+  } : {};
+
+  const tratarErro = async (x: unknown) => {
+    if (codigoApi(x) !== 'CONFLITO_EDICAO') { setErro(x); return; }
+    setErro(null);
+    setAviso(MSG_409);
+    aoAlterado();
+    if (o) { detalhe.recarregar(); return; }
+    if (!c) return;
+    try {
+      const atual = (await listarCompromissos({ de: c.data, ate: c.data })).find((x2) => x2.id === c.id);
+      if (atual) setLocal(atual);
+    } catch {
+      // A releitura falhou: a lista da tela já foi pedida de novo (`aoAlterado`); o aviso continua.
+    }
+  };
+  /** Roda a mudança com o "enviando" da chave, limpa a pergunta e trata o erro (409 relê). */
+  const rodar = async (chave: string, acao: () => Promise<void>) => {
+    setEnviando(chave);
+    setErro(null);
+    setAviso(null);
+    try {
+      await acao();
+    } catch (x) {
+      await tratarErro(x);
+    } finally {
+      setPergunta(null);
+      setEnviando(null);
+    }
+  };
+  const perguntar = (p: PerguntaDoItem) => { setEscopo(p.escopos[0] ?? 'ESTA'); setErro(null); setPergunta(p); };
+
+  const cancelamento = c ? acaoDeCancelamento(c) : null;
+  const serieDoEvento = !!e && ehSerieDeEventos(e);
+  /** Cancelar ou reabrir o compromisso, ou excluir o evento (`null` sem permissão ou sem o que fazer). */
+  const remover = !podeAlterar ? null : c && cancelamento ? {
+    rotulo: cancelamento.rotulo, perigo: cancelamento.perigo, destrutivo: cancelamento.cancelado, disponivel: true,
+    pedir: () => {
+      const escopos = escoposPermitidos(c);
+      const executar = (x: EscopoDaSerie) => rodar(`inteiro:${cancelamento.cancelado}`, async () => {
+        setLocal(await alterarCancelamentoCompromisso(c.id, { cancelado: cancelamento.cancelado, versao: c.versao }, x));
+        aoAlterado();
+        if (cancelamento.cancelado) aoFechar();
+      });
+      if (!cancelamento.confirmar && escopos.length <= 1) { void executar('ESTA'); return; }
+      const varios = c.participantes.length > 1;
+      perguntar({
+        titulo: cancelamento.cancelado ? (varios ? 'Cancelar o compromisso inteiro?' : 'Cancelar este compromisso?') : 'Reabrir o compromisso?',
+        mensagem: () => (cancelamento.cancelado ? textoDoCancelamentoInteiro(c, new Date())
+          : 'O compromisso volta a ocupar o horário do responsável. Aluno inativo precisa sair da lista antes.'),
+        rotuloConfirmar: cancelamento.rotulo, perigo: cancelamento.perigo, escopos, rotulosDoEscopo: ROTULOS_DO_ESCOPO,
+        explicar: (x) => explicacaoDoEscopo(x, c.data, hoje), executar,
+      });
+    },
+  } : o ? {
+    rotulo: 'Excluir evento', perigo: true, destrutivo: true, disponivel: !!e,
+    pedir: () => {
+      if (!e) return;
+      const executar = (x: EscopoDaSerie) => rodar('excluir', async () => {
+        await excluirEvento(e.id, e.versao, alvoDoEvento(serieDoEvento, x, o.dataOriginal));
+        aoAlterado();
+        aoFechar();
+      });
+      perguntar({
+        titulo: serieDoEvento ? 'Excluir quais eventos da série?' : 'Excluir o evento?',
+        mensagem: (x) => textoDeExcluirEvento(x, serieDoEvento), rotuloConfirmar: 'Excluir', perigo: true,
+        escopos: escoposParaExcluirEvento(serieDoEvento), rotulosDoEscopo: ROTULOS_DO_ESCOPO,
+        explicar: (x) => explicacaoDoEscopoDoEvento(x, o.data, hoje), executar,
+      });
+    },
+  } : null;
+
+  /** Muda a situação de um aluno (realizado, falta, cancelar ou reabrir a participação). */
+  const marcar = (aluno: Participante, acao: AcaoDeSituacao) => {
+    if (!c || !podeAlterar) return;
+    const escopos = escoposPermitidos(c, { situacao: acao.situacao });
+    const executar = (x: EscopoDaSerie) => rodar(`${aluno.id}:${acao.situacao}`, async () => {
+      setLocal(await alterarSituacaoDoAluno(c.id, aluno.id, { situacao: acao.situacao, versao: c.versao }, x));
+      aoAlterado();
+    });
+    if (!acao.confirmar && escopos.length <= 1) { void executar('ESTA'); return; }
+    const nome = aluno.nome ?? 'Aluno';
+    const cancelando = acao.situacao === 'CANCELADO';
+    perguntar({
+      titulo: cancelando ? `Cancelar a participação de ${nome}?` : `${acao.rotulo}: ${nome}`,
+      mensagem: () => (cancelando ? textoDoCancelamentoDoAluno(nome, c, new Date()) : undefined),
+      rotuloConfirmar: acao.rotulo, perigo: cancelando, escopos, rotulosDoEscopo: ROTULOS_DO_ESCOPO,
+      explicar: (x) => explicacaoDoEscopo(x, c.data, hoje), executar,
+    });
+  };
+
+  const mensagemDoErro = erro ? (o ? textoDoErroDoCalendario(erro, 'evento') : textoDoErroDaAgenda(erro, hoje)) ?? textoDoErro(erro) : null;
+  return {
+    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, podeAlterar, remover, marcar, enviando,
+    erro, mensagemDoErro, aviso,
+    pergunta, escopo, setEscopo, confirmar: () => { if (pergunta) void pergunta.executar(escopo); }, voltar: () => setPergunta(null),
+  };
+}
+
+export type ItemAberto = ReturnType<typeof useItemAberto>;

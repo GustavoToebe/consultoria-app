@@ -1,0 +1,33 @@
+import type { CorDaAgenda } from '../../api/agendaTipos';
+import { fundoDoBloco } from '../../dominio/agendaItem';
+import { CONTRASTE_DO_GRAFICO, CONTRASTE_DO_TEXTO } from '../../dominio/agendaLegivel';
+import { coresComBordasReforcadas, coresComContraste } from '../../dominio/preferencias';
+import { CHAVES_DA_AGENDA, contraste, PALETA_DA_AGENDA, PALETAS, type Cores, type VarianteDoTema } from '../../tema/tokens';
+
+/**
+ * Bloco da agenda com o fundo tonal na cor da agenda (30/11, pedido do Gustavo: o evento e o compromisso com o mesmo bloco,
+ * barra à esquerda e fundo na cor da agenda). Em todos os temas, com e sem contraste alto e bordas reforçadas, em repouso e
+ * aceso: título e horário (`texto`) ≥ 4,5:1, a faixa da agenda ≥ 3:1 sobre o próprio fundo, os ícones de status ≥ 3:1. O
+ * contorno do item aberto é a própria cor da agenda sobre o fundo aceso (a mesma conta da faixa; a `bordaCampo` ficava abaixo
+ * de 3:1 sobre o tonal).
+ */
+const VARIANTES: [string, Cores, VarianteDoTema][] = Object.entries(PALETAS).flatMap(([codigo, p]) => [false, true].flatMap((alto) =>
+  [false, true].map((reforcadas): [string, Cores, VarianteDoTema] => [
+    `${codigo}${alto ? ', contraste alto' : ''}${reforcadas ? ', bordas reforçadas' : ''}`,
+    coresComBordasReforcadas(coresComContraste(p.cores, alto ? 'ALTO' : 'PADRAO', p.modo === 'ESCURO'), reforcadas),
+    p.variante,
+  ])));
+
+describe.each(VARIANTES)('bloco tonal no tema %s', (_nome, cores, variante) => {
+  it.each(CHAVES_DA_AGENDA as CorDaAgenda[])('%s: texto, faixa e status legíveis sobre o fundo tonal', (chave) => {
+    const cor = PALETA_DA_AGENDA[variante][chave];
+    for (const aceso of [false, true]) {
+      const fundo = fundoDoBloco(cor, cores.superficie, aceso);
+      expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+      // O selo neutro ("Agendado") não tem pílula: o texto em `textoSuave` fica direto sobre o tonal.
+      expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+      expect(contraste(cor, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+      for (const tom of [cores.sucesso, cores.atencao, cores.perigo, cores.neutro]) expect(contraste(tom, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+    }
+  });
+});

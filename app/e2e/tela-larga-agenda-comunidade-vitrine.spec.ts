@@ -102,7 +102,7 @@ function ocorrencia(id: string, agendaId: string, titulo: string, data: string, 
   const fim = new Date(inicio.getTime() + 60 * 60_000);
   return {
     eventoId: id, agendaId, dataOriginal: data, data, hora, horaFim: horaDe(fim), inicio: inicio.toISOString(), fim: fim.toISOString(),
-    diaInteiro: false, titulo, local: null, descricao: null, recorrente: false,
+    diaInteiro: false, titulo, local: null, descricao: null, recorrente: false, lembretesMinutos: [],
   };
 }
 const EVENTOS = [

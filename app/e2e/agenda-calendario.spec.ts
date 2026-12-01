@@ -77,7 +77,7 @@ function ocorrenciaDe(e: EventoFalso, data: string): OcorrenciaDeEvento {
   const fim = new Date(inicio.getTime() + 60 * 60_000);
   return {
     eventoId: e.id, agendaId: e.agendaId, dataOriginal: data, data, hora: e.hora, horaFim: horaDe(fim), inicio: inicio.toISOString(),
-    fim: fim.toISOString(), diaInteiro: false, titulo: e.titulo, local: null, descricao: null, recorrente: !!e.repeticao,
+    fim: fim.toISOString(), diaInteiro: false, titulo: e.titulo, local: null, descricao: null, recorrente: !!e.repeticao, lembretesMinutos: [],
   };
 }
 
@@ -85,7 +85,7 @@ function detalheDe(e: EventoFalso, ocorrencia?: string | null): EventoDetalhe {
   const data = ocorrencia && e.datas.includes(ocorrencia) ? ocorrencia : e.datas[0];
   return {
     id: e.id, agendaId: e.agendaId, titulo: e.titulo, local: null, descricao: null, data: e.datas[0], diaInteiro: false, hora: e.hora,
-    duracaoMinutos: 60, repeticao: e.repeticao, versao: e.versao, ocorrencia: data ? ocorrenciaDe(e, data) : null,
+    duracaoMinutos: 60, repeticao: e.repeticao, versao: e.versao, ocorrencia: data ? ocorrenciaDe(e, data) : null, lembretesMinutos: [],
   };
 }
 
@@ -185,7 +185,7 @@ async function abrirAgenda(page: Page, estado: Estado, opcoes: { permissoes?: st
 }
 
 /** O rótulo do "dias úteis" na lista da repetição (como no Google). */
-const DIAS_UTEIS = 'Todos os dias da semana (segunda a sexta-feira)';
+const DIAS_UTEIS = 'Dias úteis';
 
 /** Uma opção de `Escolha` (grupo com o rótulo dado). */
 const opcao = (onde: Locator | Page, grupo: string, rotulo: string) =>
@@ -219,8 +219,20 @@ async function escolherNaLista(page: Page, onde: Locator, rotulo: string, opcaoE
   await lista.getByRole('radio', { name: opcaoEscolhida, exact: true }).click();
   await expect(lista).toBeHidden();
 }
-const escolherInicio = (page: Page, folha: Locator, hora: string) => escolherNaLista(page, folha, 'Início', hora, 'Início (Brasília)');
-const escolherRepeticao = (page: Page, folha: Locator, rotulo: string) => escolherNaLista(page, folha, 'Repetição', rotulo);
+/** O início do editor unificado é digitável; a lista de 15 em 15 min é o apoio (o relógio ao lado do campo). */
+async function escolherInicio(page: Page, folha: Locator, hora: string) {
+  await folha.getByRole('button', { name: 'Escolher início na lista', exact: true }).click();
+  const lista = page.getByRole('dialog', { name: 'Início (Brasília)', exact: true });
+  await lista.getByRole('radio', { name: hora, exact: true }).click();
+  await expect(lista).toBeHidden();
+  await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue(hora);
+}
+/** A repetição: "Não se repete", "Todo dia", "Toda semana", "Todo mês" na lista; dias úteis e anual em "Personalizar…". */
+async function escolherRepeticao(page: Page, folha: Locator, rotulo: string) {
+  if (rotulo !== DIAS_UTEIS) { await escolherNaLista(page, folha, 'Repetição', rotulo); return; }
+  await escolherNaLista(page, folha, 'Repetição', 'Personalizar…');
+  await folha.getByRole('radiogroup', { name: 'Repete' }).getByRole('radio', { name: DIAS_UTEIS, exact: true }).click();
+}
 
 const doCaminho = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho);
 const ultimo = (pedidos: PedidoFalso[], caminho: string) => doCaminho(pedidos, 'GET', caminho).at(-1);
@@ -556,32 +568,30 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha.getByText(PRIVACIDADE, { exact: true })).toBeVisible();
       await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('19/10/2026');
 
-      // Painel rápido: título grande "Adicionar título", horário em listas, "Mais opções" e o primário "Salvar".
-      await expect(folha.getByPlaceholder('Adicionar título')).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toBeVisible();
+      // Editor unificado (30/11): o formulário inteiro de uma vez (sem painel rápido nem "Mais opções"), a repetição na lista.
+      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
       await expect(folha.getByRole('button', { name: 'Repetição: Não se repete. Escolher.', exact: true })).toBeVisible();
-      // agenda: criar unificado (23/11): o início já vem na próxima meia hora (12:00) e o fim, com a duração padrão (1 h).
-      await expect(folha.getByRole('button', { name: 'Início: 12:00. Escolher.', exact: true })).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Fim: 13:00. Escolher.', exact: true })).toBeVisible();
-      await expect(folha.getByText('1 h', { exact: true })).toBeVisible();
-      await expect(folha.getByText('Escolha o início para ver o fim.')).toHaveCount(0);
+      // O início já vem na próxima meia hora (12:00) e o fim, com a duração padrão (1 h, o atalho marcado).
+      await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('12:00');
+      await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('13:00');
+      await expect(folha.getByRole('radio', { name: '1 h', exact: true, checked: true })).toBeVisible();
       // Sem título: o erro fica junto do campo e nada vai à API.
-      await folha.getByRole('button', { name: 'Salvar evento', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha.getByText('Informe o título.')).toBeVisible();
       await expect(folha.getByText('Confira os campos destacados.')).toBeVisible();
       expect(doCaminho(pedidos, 'POST', '/agenda/agendas')).toEqual([]);
 
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
       await escolherInicio(page, folha, '09:00');
-      await expect(folha.getByRole('button', { name: 'Fim: 10:00. Escolher.', exact: true })).toBeVisible();
+      await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('10:00');
       await escolherRepeticao(page, folha, DIAS_UTEIS);
       await expect(folha.getByText('Feriados não são pulados: cancele só a ocorrência do feriado.', { exact: true })).toBeVisible();
       await expect(opcao(folha, 'Termina', 'Nunca')).toHaveAttribute('aria-checked', 'true');
       // A ajuda dos dias úteis some nos outros tipos.
-      await escolherRepeticao(page, folha, 'Todos os dias');
+      await escolherRepeticao(page, folha, 'Todo dia');
       await expect(folha.getByText('Feriados não são pulados: cancele só a ocorrência do feriado.')).toHaveCount(0);
       await escolherRepeticao(page, folha, DIAS_UTEIS);
-      await folha.getByRole('button', { name: 'Salvar evento', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
 
       // A "Pessoal" vai antes, e o evento leva o id que a API devolveu.
@@ -591,7 +601,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect(doCaminho(pedidos, 'POST', '/agenda/agendas').map((p) => p.corpo)).toEqual([{ nome: 'Pessoal', cor: 'AZUL' }]);
       expect(doCaminho(pedidos, 'POST', '/agenda/eventos').map((p) => p.corpo)).toEqual([{
         agendaId: 'g-1', titulo: 'Estudo de teste', local: null, descricao: null, data: '2026-10-19', diaInteiro: false, hora: '09:00',
-        duracaoMinutos: 60, repeticao: { tipo: 'DIAS_UTEIS' },
+        duracaoMinutos: 60, repeticao: { tipo: 'DIAS_UTEIS' }, lembretesMinutos: [30],
       }]);
 
       // A tela relê as agendas e os eventos: um por dia útil da semana, na cor da "Pessoal".
@@ -605,117 +615,48 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('evento de série pergunta o escopo e manda escopo e ocorrência; avulso não pergunta; 409 recarrega e avisa', async ({ page }) => {
+    // A edição (escopo, 409 ao salvar, cruzamento) é do editor unificado (`agenda-editor-unificado.spec.ts`, G3); aqui, o
+    // balão do evento (30/11): a repetição por extenso, excluir a série com o escopo e excluir o avulso sem a pergunta.
+    test('evento: o balão mostra a repetição; excluir a série pergunta o escopo e o avulso não', async ({ page }) => {
       // Série semanal às quartas (uma só ocorrência na semana: 21/10) e um avulso na quinta.
       const serie: EventoFalso = {
         id: 'ev-serie', agendaId: 'g1', titulo: 'Estudo de teste', hora: '09:00',
         datas: ['2026-10-21', '2026-10-28', '2026-11-04', '2026-11-11', '2026-11-18', '2026-11-25'],
-        repeticao: { tipo: 'SEMANAL', diasDaSemana: ['WEDNESDAY'], ate: '2026-11-25' }, versao: 0,
+        repeticao: { tipo: 'SEMANAL', diasDaSemana: ['WEDNESDAY'], ate: '2026-11-25' }, versao: 2,
       };
-      const avulso: EventoFalso = { id: 'ev-avulso', agendaId: 'g1', titulo: 'Reunião de teste', hora: '14:00', datas: ['2026-10-22'], repeticao: null, versao: 0 };
+      const avulso: EventoFalso = { id: 'ev-avulso', agendaId: 'g1', titulo: 'Reunião de teste', hora: '14:00', datas: ['2026-10-22'], repeticao: null, versao: 1 };
       const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [serie, avulso], compromissos: [] };
-      let conflito = true;
-      const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado, {
-        extra: {
-          // O avulso mudou em outra aba: o primeiro PUT dá 409 e a API já tem o título novo.
-          'PUT /agenda/eventos/ev-avulso': (_p, route) => {
-            if (!conflito) return json(route, detalheDe(avulso));
-            conflito = false;
-            avulso.titulo = 'Reunião mudada';
-            avulso.versao = 1;
-            return json(route, erroApi(409, 'O evento mudou.', 'CONFLITO_EDICAO').corpo, 409);
-          },
-        },
-      });
+      const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
       await page.goto('/treinador/agenda');
 
-      // Série, "Somente este evento": sem `escopo` na rota (é o padrão), com a ocorrência aberta.
-      const abrirSerie = async () => {
-        await page.getByRole('button', { name: /^Abrir evento Estudo/ }).click();
-        const detalhe = page.getByRole('dialog', { name: 'Evento', exact: true });
-        await expect(detalhe.getByText('Toda semana: quarta, até 25/11', { exact: true })).toBeVisible();
-        return detalhe;
-      };
-      let detalhe = await abrirSerie();
+      await page.getByRole('button', { name: /^Abrir evento Estudo/ }).click();
+      const balao = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
+      await expect(balao.getByText('Repete toda quarta, até 25/11', { exact: true })).toBeVisible();
+      await expect(balao.getByText('Pessoal', { exact: true })).toBeVisible();
       expect(ultimo(pedidos, '/agenda/eventos/ev-serie')?.busca.get('ocorrencia')).toBe('2026-10-21');
-      await detalhe.getByRole('button', { name: 'Editar', exact: true }).click();
-      const editar = page.getByRole('dialog', { name: 'Editar evento', exact: true });
-      await expect(editar.getByText(/Este evento faz parte de uma série\. Ao salvar, você escolhe/)).toBeVisible();
-      await editar.getByLabel('Título', { exact: true }).fill('Estudo só nesta');
-      await editar.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      let pergunta = page.getByRole('alertdialog', { name: 'Salvar em quais eventos da série?' });
-      await expect(pergunta).toBeVisible();
-      await expect(pergunta.getByRole('radiogroup', { name: 'Aplicar a' }).getByRole('radio')).toHaveText(['Somente este evento', 'Este e os seguintes', 'Todos os eventos da série']);
-      await expect(pergunta.getByText('Só o evento de 21/10. A repetição da série não muda por aqui.', { exact: true })).toBeVisible();
-      await pergunta.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      await expect(editar).toBeHidden();
-
-      // Série, "Este e os seguintes": escopo e ocorrência; a data do corpo é a da ocorrência.
-      detalhe = await abrirSerie();
-      await detalhe.getByRole('button', { name: 'Editar', exact: true }).click();
-      await editar.getByLabel('Título', { exact: true }).fill('Estudo daqui em diante');
-      await editar.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      pergunta = page.getByRole('alertdialog', { name: 'Salvar em quais eventos da série?' });
-      await opcao(pergunta, 'Aplicar a', 'Este e os seguintes').click();
-      await expect(pergunta.getByText('O de 21/10 e todos os seguintes. Os anteriores não mudam.', { exact: true })).toBeVisible();
-      await pergunta.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      await expect(editar).toBeHidden();
-
-      // Série, excluir "Todos": escopo sem ocorrência, com a versão.
-      detalhe = await abrirSerie();
-      await detalhe.getByRole('button', { name: 'Excluir', exact: true }).click();
+      await balao.getByRole('button', { name: 'Excluir evento', exact: true }).click();
       const excluir = page.getByRole('alertdialog', { name: 'Excluir quais eventos da série?' });
       await expect(excluir.getByText('Excluir só este evento? Os outros da série continuam.', { exact: true })).toBeVisible();
-      await opcao(excluir, 'Aplicar a', 'Todos os eventos da série').click();
+      await opcao(excluir, 'Aplicar a', 'Todos').click();
       await expect(excluir.getByText('Excluir a série inteira? Não dá para desfazer.', { exact: true })).toBeVisible();
       await excluir.getByRole('button', { name: 'Excluir', exact: true }).click();
-      await expect(detalhe).toBeHidden();
+      await expect(balao).toBeHidden();
       await expect(page.getByRole('button', { name: /^Abrir evento Estudo/ })).toHaveCount(0);
-
-      const puts = doCaminho(pedidos, 'PUT', '/agenda/eventos/ev-serie');
-      expect(puts.map((p) => [p.busca.get('escopo'), p.busca.get('ocorrencia')])).toEqual([[null, '2026-10-21'], ['SEGUINTES', '2026-10-21']]);
-      expect(puts[0].corpo).toEqual({
-        agendaId: 'g1', titulo: 'Estudo só nesta', local: null, descricao: null, data: '2026-10-21', diaInteiro: false, hora: '09:00',
-        duracaoMinutos: 60, repeticao: null, versao: 0,
-      });
-      expect(puts[1].corpo).toMatchObject({
-        titulo: 'Estudo daqui em diante', data: '2026-10-21', versao: 1,
-        repeticao: { tipo: 'SEMANAL', diasDaSemana: ['WEDNESDAY'], ate: '2026-11-25' },
-      });
-      // Com a confirmação aberta o fundo some da árvore de acessibilidade, e os dois `expect` acima passam antes de o
-      // DELETE chegar: a conferência espera o pedido.
       const apagou = () => doCaminho(pedidos, 'DELETE', '/agenda/eventos/ev-serie');
       await expect.poll(() => apagou().map((p) => [p.busca.get('escopo'), p.busca.get('ocorrencia'), p.busca.get('versao')])).toEqual([['TODAS', null, '2']]);
 
-      // Avulso: sem a repetição no formulário e sem a pergunta do escopo; o 409 relê o evento e avisa.
+      // Avulso: "Não se repete" não aparece (campo sem valor some); excluir sem "Aplicar a", só com a versão.
       await page.getByRole('button', { name: 'Abrir evento Reunião de teste, 14:00', exact: true }).click();
-      const doAvulso = page.getByRole('dialog', { name: 'Evento', exact: true });
-      await expect(doAvulso.getByText('Não se repete', { exact: true })).toBeVisible();
-      await doAvulso.getByRole('button', { name: 'Editar', exact: true }).click();
-      // A edição abre direto no formulário completo.
-      await expect(editar.getByRole('heading', { name: 'Quando', exact: true })).toBeVisible();
-      await expect(editar.getByRole('button', { name: /^Repetição: / })).toHaveCount(0);
-      await expect(editar.getByText(/faz parte de uma série/)).toHaveCount(0);
-      await editar.getByLabel('Título', { exact: true }).fill('Reunião alterada');
-      const leiturasAntes = doCaminho(pedidos, 'GET', '/agenda/eventos/ev-avulso').length;
-      await editar.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      await expect(doAvulso.getByText('Este evento mudou em outra aba ou aparelho. Esta é a versão atual: confira e edite de novo, se precisar.', { exact: true })).toBeVisible();
-      await expect(doAvulso.getByText('Reunião mudada', { exact: true })).toBeVisible();
-      expect(doCaminho(pedidos, 'GET', '/agenda/eventos/ev-avulso').length).toBeGreaterThan(leiturasAntes);
-      await expect(page.getByRole('button', { name: 'Abrir evento Reunião mudada, 14:00', exact: true })).toBeVisible();
-
-      // Excluir o avulso: confirmação sem "Aplicar a"; a rota leva só a versão (a relida).
-      await doAvulso.getByRole('button', { name: 'Excluir', exact: true }).click();
+      const doAvulso = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
+      await expect(doAvulso.getByRole('heading', { name: 'Reunião de teste' })).toBeVisible();
+      await expect(doAvulso.getByText(/^Repete/)).toHaveCount(0);
+      await expect(doAvulso.getByText('Não se repete', { exact: true })).toHaveCount(0);
+      await doAvulso.getByRole('button', { name: 'Excluir evento', exact: true }).click();
       const excluirAvulso = page.getByRole('alertdialog', { name: 'Excluir o evento?' });
       await expect(excluirAvulso.getByText('Excluir este evento? Não dá para desfazer.', { exact: true })).toBeVisible();
       await expect(excluirAvulso.getByRole('radiogroup', { name: 'Aplicar a' })).toHaveCount(0);
       await excluirAvulso.getByRole('button', { name: 'Excluir', exact: true }).click();
       await expect(doAvulso).toBeHidden();
-
-      const putAvulso = doCaminho(pedidos, 'PUT', '/agenda/eventos/ev-avulso');
-      expect(putAvulso.map((p) => p.busca.toString())).toEqual(['']);
-      expect(putAvulso[0].corpo).toMatchObject({ titulo: 'Reunião alterada', repeticao: null, versao: 0 });
       expect(doCaminho(pedidos, 'DELETE', '/agenda/eventos/ev-avulso').map((p) => p.busca.toString())).toEqual(['versao=1']);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -822,10 +763,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await fecharPainel(page);
 
       await page.getByRole('button', { name: 'Abrir evento Consulta pessoal, 10:00', exact: true }).click();
-      const detalhe = page.getByRole('dialog', { name: 'Evento', exact: true });
+      const detalhe = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
       await expect(detalhe.getByText('Consulta pessoal', { exact: true })).toBeVisible();
       await expect(detalhe.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
-      await expect(detalhe.getByRole('button', { name: 'Excluir', exact: true })).toHaveCount(0);
+      await expect(detalhe.getByRole('button', { name: 'Excluir evento', exact: true })).toHaveCount(0);
       await detalhe.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(detalhe).toBeHidden();
       expect(pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.startsWith('/agenda'))).toEqual([]);
@@ -918,38 +859,33 @@ test.describe('filtros em Folha e preferências (1280 px)', () => {
 });
 
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
-  test.describe(`evento: painel rápido e formulário completo (${largura} px)`, () => {
+  test.describe(`evento: repetição personalizada (${largura} px)`, () => {
     test.use({ viewport: { width: largura, height: altura } });
 
-    test('"Personalizar…" na repetição abre o completo com o semanal do dia e o foco na repetição', async ({ page }) => {
+    test('"Personalizar…" na repetição mostra os tipos, com o semanal no dia da data, e o que estava escrito fica', async ({ page }) => {
       const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [] };
       const { pedidos, naoTratadas, errosDaPagina } = await abrirAgenda(page, estado);
       await page.goto('/treinador/agenda');
       const folha = await abrirCriar(page, 'Evento pessoal');
-      // Rápido: sem os dias da semana nem as partes do completo.
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toBeVisible();
-      await expect(folha.getByRole('heading', { name: 'Quando', exact: true })).toHaveCount(0);
-      const larguraRapida = (await folha.boundingBox())?.width ?? 0;
+      // O formulário inteiro de uma vez (30/11): os tipos do "Personalizar…" e os dias da semana só aparecem quando pedidos.
+      await expect(folha.getByRole('radiogroup', { name: 'Repete' })).toHaveCount(0);
+      await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toHaveCount(0);
 
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
       await escolherInicio(page, folha, '09:00');
       await escolherRepeticao(page, folha, 'Personalizar…');
-      // Completo: as partes, os dias da semana (a segunda-feira da data) e o foco na lista da repetição.
-      await expect(folha.getByRole('heading', { name: 'Quando', exact: true })).toBeVisible();
-      await expect(folha.getByRole('heading', { name: 'Detalhes', exact: true })).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
-      const repeticao = folha.getByRole('button', { name: 'Repetição: Semanal: cada segunda-feira. Escolher.', exact: true });
-      await expect(repeticao).toBeVisible();
-      await expect(repeticao).toBeFocused();
-      await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toBeChecked();
-      // O que já estava escrito continua; no PC o completo é mais largo.
+      // Os tipos, com "Dias da semana" marcado e a segunda-feira (o dia da data) já escolhida.
+      const repete = folha.getByRole('radiogroup', { name: 'Repete' });
+      await expect(repete.getByRole('radio', { name: 'Dias da semana', exact: true, checked: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Repetição: Personalizar…. Escolher.', exact: true })).toBeVisible();
+      await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toHaveAttribute('aria-checked', 'true');
+      // O que já estava escrito continua.
       await expect(folha.getByLabel('Título', { exact: true })).toHaveValue('Estudo de teste');
-      await expect(folha.getByRole('button', { name: 'Início: 09:00. Escolher.', exact: true })).toBeVisible();
-      if (largura >= 1024) expect((await folha.boundingBox())?.width ?? 0).toBeGreaterThan(larguraRapida + 200);
+      await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('09:00');
 
       await folha.getByRole('checkbox', { name: 'Quarta-feira' }).click();
-      await expect(folha.getByRole('button', { name: 'Repetição: Semanal: segunda e quarta. Escolher.', exact: true })).toBeVisible();
-      await folha.getByRole('button', { name: 'Salvar evento', exact: true }).click();
+      await expect(folha.getByText('Repete toda segunda e toda quarta, sem fim', { exact: true })).toBeVisible();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       expect(doCaminho(pedidos, 'POST', '/agenda/eventos').map((p) => (p.corpo as EventoRequest).repeticao)).toEqual([
         { tipo: 'SEMANAL', diasDaSemana: ['MONDAY', 'WEDNESDAY'] },
@@ -1177,7 +1113,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
           ? { quantidade: 3, datas: ['2026-10-20', '2026-10-21', '2026-10-22'], incompleto: false } : SEM_CRUZAMENTO));
       // agenda: criar unificado (23/11): o início já vem preenchido (12:00), então a pergunta pode sair antes de escolher.
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
-      await escolherRepeticao(page, folha, 'Todos os dias');
+      await escolherRepeticao(page, folha, 'Todo dia');
 
       const resposta = page.waitForResponse(URL_DO_CRUZAMENTO);
       await escolherInicio(page, folha, '09:00');
@@ -1192,7 +1128,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // Sem repetição a API diz zero: o aviso some.
       await escolherRepeticao(page, folha, 'Não se repete');
       await expect(aviso).toHaveCount(0);
-      await escolherRepeticao(page, folha, 'Todos os dias');
+      await escolherRepeticao(page, folha, 'Todo dia');
       await expect(aviso).toBeVisible();
       // Dia inteiro não pergunta e não avisa.
       const antes = cruzamentos(pedidos).length;
@@ -1203,7 +1139,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect(cruzamentos(pedidos).slice(antes).every((c) => !c.diaInteiro)).toBe(true);
 
       // O aviso não trava: "Salvar" salva direto, sem pergunta nem espera.
-      await folha.getByRole('button', { name: 'Salvar evento', exact: true }).click();
+      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       expect(doCaminho(pedidos, 'POST', '/agenda/eventos').map((p) => (p.corpo as EventoRequest).repeticao)).toEqual([{ tipo: 'DIARIA' }]);
       expect(naoTratadas).toEqual([]);
@@ -1238,7 +1174,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       test(`${caso}: sem aviso nem erro, e salvar funciona`, async ({ page }) => {
         const { folha, pedidos, errosDaPagina } = await abrirNovoEvento(page, resposta);
         await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
-        await escolherRepeticao(page, folha, 'Todos os dias');
+        await escolherRepeticao(page, folha, 'Todo dia');
         const terminou = Promise.race([
           page.waitForEvent('requestfinished', (r) => URL_DO_CRUZAMENTO.test(r.url())),
           page.waitForEvent('requestfailed', (r) => URL_DO_CRUZAMENTO.test(r.url())),
@@ -1248,7 +1184,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         expect(cruzamentos(pedidos).length).toBeGreaterThanOrEqual(1);
         await expect(folha.getByText(AVISO)).toHaveCount(0);
         await expect(folha.getByRole('alert')).toHaveCount(0);
-        await folha.getByRole('button', { name: 'Salvar evento', exact: true }).click();
+        await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
         await expect(folha).toBeHidden();
         expect(doCaminho(pedidos, 'POST', '/agenda/eventos')).toHaveLength(1);
         await expect(page.getByRole('alert')).toHaveCount(0);
@@ -1267,7 +1203,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       });
       await page.goto('/treinador/agenda');
       await page.getByRole('button', { name: /^Abrir evento Estudo/ }).first().click();
-      const detalhe = page.getByRole('dialog', { name: 'Evento', exact: true });
+      const detalhe = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
       await detalhe.getByRole('button', { name: 'Editar', exact: true }).click();
       // No detalhe não há pergunta; no formulário, sim, com o id do evento.
       const editar = page.getByRole('dialog', { name: 'Editar evento', exact: true });
@@ -1277,9 +1213,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         repeticao: { tipo: 'SEMANAL', diasDaSemana: ['WEDNESDAY'], ate: '2026-10-28' },
       }]);
       await editar.getByLabel('Título', { exact: true }).fill('Estudo só nesta');
-      await editar.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
-      const pergunta = page.getByRole('alertdialog', { name: 'Salvar em quais eventos da série?' });
-      await pergunta.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+      // O editor unificado pergunta o escopo antes dos campos ("Salvar em", padrão "Só este"): salvar vai direto.
+      await editar.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(editar).toBeHidden();
       expect(doCaminho(pedidos, 'PUT', '/agenda/eventos/ev-serie')).toHaveLength(1);
       expect(naoTratadas).toEqual([]);

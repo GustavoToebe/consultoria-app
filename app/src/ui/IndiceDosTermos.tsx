@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
 
 import { LARGURA_DO_INDICE_DOS_TERMOS } from '../dominio/colunasDosTermos';
 import { secaoAtiva, type SecaoDoDocumento } from '../dominio/termos';
-import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
+import { IndiceDeSecoes, type ItemDeSecao } from './IndiceDeSecoes';
 import { useRolagem } from './RolagemComTopo';
-import { Texto } from './Texto';
-import { sobre } from './sobre';
 
 /** Teclas que rolam a página à mão (fora de campo e de botão, onde Espaço e Enter são do controle). */
 const TECLAS_DE_ROLAR = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -71,39 +69,31 @@ export function useSecaoVisivel(ids: readonly string[]) {
 }
 
 /**
- * "Nesta página" dos termos: as seções numeradas do documento aberto, parado ao rolar (sticky na web) e com a seção visível
- * destacada (seleção neutra `superficie3`, negrito e o traço da marca; a cor nunca é o único sinal; `aria-current`). Tocar
- * rola até a seção. Peça própria dos termos (o índice da Ajuda é outro); só no PC, à esquerda do texto: no celular a tela não o monta.
+ * "Nesta página" dos termos no cartão das três telas (`IndiceDeSecoes`, como no editor de questionário e na Ajuda): as
+ * seções numeradas do documento aberto (o número no quadradinho, o título ao lado; o nome acessível é o do texto, "1. O
+ * que é este aplicativo"), parado ao rolar e nunca além da base da janela (`fixo`), com a seção visível destacada (fundo
+ * tonal, barra de 2 px, peso e `aria-current`). Tocar rola até a seção. Só no PC, à esquerda do texto: no celular a tela
+ * não o monta.
  */
 export function IndiceDosTermos({ secoes }: { secoes: readonly SecaoDoDocumento[] }) {
-  const { cores, marcaPeca } = useTema();
   const { rolarAte } = useRolagem();
   const { atual, marcar } = useSecaoVisivel(secoes.map((s) => s.id));
-  const fixo = useFixoAoRolar();
   if (!secoes.length) return null;
+  const itens: ItemDeSecao[] = secoes.map((s) => {
+    const numerada = /^(\d+)\.\s+(.+)$/.exec(s.rotulo);
+    return numerada ? { chave: s.id, numero: Number(numerada[1]), titulo: numerada[2], rotulo: s.rotulo } : { chave: s.id, titulo: s.rotulo };
+  });
   return (
-    <View role="navigation" aria-label="Nesta página" style={[estilos.indice, fixo]}>
-      <Texto variante="secao" style={estilos.titulo}>Nesta página</Texto>
-      {secoes.map((s, i) => {
-        const ativo = i === atual;
-        return (
-          <Pressable key={s.id} accessibilityRole="button" aria-current={ativo ? 'location' : undefined}
-            onPress={() => {
-              marcar(i);
-              rolarAte([s.id]);
-            }}
-            style={(estado) => [estilos.topico, ativo ? { backgroundColor: cores.superficie3 } : sobre(estado) && { backgroundColor: cores.superficie2 }]}>
-            {ativo ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
-            <Texto variante="suave" style={{ color: ativo ? cores.texto : cores.textoSuave, fontFamily: ativo ? fontes.semi : fontes.medio }}>{s.rotulo}</Texto>
-          </Pressable>
-        );
-      })}
-    </View>
+    <IndiceDeSecoes itens={itens} atual={atual} aria="Nesta página" fixo={espaco(2)} style={{ width: LARGURA_DO_INDICE_DOS_TERMOS }}
+      aoEscolher={(i) => {
+        marcar(i);
+        rolarAte([secoes[i].id]);
+      }} />
   );
 }
 
 /**
- * Parado ao rolar (web: `sticky` na rolagem da `Tela`, com rolagem própria se passar da altura da janela): o índice e a
+ * Parado ao rolar (web: `sticky` na rolagem da `Tela`, com rolagem própria se passar da altura da janela): a
  * coluna "Versão e aceite" dos termos. O pai precisa de `alignItems: 'flex-start'`, senão a coluna estica e não para.
  */
 export function useFixoAoRolar(): ViewStyle {
@@ -111,11 +101,3 @@ export function useFixoAoRolar(): ViewStyle {
   // `sticky` e `overflowY` não estão no tipo do React Native; o react-native-web os passa direto ao CSS.
   return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: height - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
 }
-
-const estilos = StyleSheet.create({
-  // Os mesmos números do índice da Ajuda: a família de "Nesta página" igual nas duas telas.
-  indice: { width: LARGURA_DO_INDICE_DOS_TERMOS, alignSelf: 'flex-start', gap: 2, padding: 4 },
-  titulo: { paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
-  topico: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderRadius: RAIO },
-  indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
-});

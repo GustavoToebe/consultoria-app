@@ -1,29 +1,29 @@
+import { atalhoDasSituacoes } from './atalhosDeCobrancas';
 import {
   mesesDoFiltro, enderecoDasCobrancas, filtroPadraoDasCobrancas, filtrosDaAbaDeCobrancas, temChaveDasCobrancas,
 } from './filtroPadraoDasCobrancas';
 import {
   chipsDasCobrancas, cobrancasParaApi, descricaoDasCobrancas, lerCobrancasDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS,
-  semOFiltroDeCobrancas, SITUACOES_ATIVAS, textoDasSituacoes,
+  semOFiltroDeCobrancas, textoDasSituacoes,
 } from './filtrosDoFinanceiro';
 
-// Filtro padrão das cobranças (19/11).
+// Filtro padrão das cobranças (19/11; "A receber" no lugar de "Ativas" em 30/11).
 const HOJE = '2026-11-19';
 const ALUNO = '00000000-0000-4000-8000-000000000001';
 
 describe('filtro padrão das cobranças', () => {
-  it('ativas = o que entra nos Totais: aberta (com as vencidas), paga e contestada; cancelada, estornada e renegociada fora', () => {
-    expect([...SITUACOES_ATIVAS].sort()).toEqual(['ABERTA', 'CONTESTADA', 'PAGA']);
-    expect(textoDasSituacoes(['CONTESTADA', 'ABERTA', 'PAGA'])).toBe('Ativas');
-    expect(textoDasSituacoes(['ABERTA', 'PAGA'])).toBe('Em aberto, Pagas');
+  it('não existe mais "Ativas": as três de antes viram a lista das situações', () => {
+    expect(textoDasSituacoes(['CONTESTADA', 'A_VENCER', 'PAGA'])).toBe('A vencer, Pagas, Contestadas');
+    expect(textoDasSituacoes(['A_VENCER', 'PAGA'])).toBe('A vencer, Pagas');
   });
 
-  it('sem chave no endereço: Ativas e o mês de vencimento de Brasília, que vai à API como vencimento do mês inteiro', () => {
+  it('sem chave no endereço: A receber (A vencer + Vencidas) e o mês de vencimento de Brasília, que vai à API como vencimento do mês inteiro', () => {
     const f = filtrosDaAbaDeCobrancas({}, HOJE);
     expect(f).toEqual(filtroPadraoDasCobrancas(HOJE));
     expect(f.mesVencimento).toBe('2026-11');
-    expect(cobrancasParaApi(f, HOJE)).toMatchObject({ situacoes: ['ABERTA', 'PAGA', 'CONTESTADA'], de: '2026-11-01', ate: '2026-11-30' });
-    expect(chipsDasCobrancas(f, HOJE).map((c) => c.texto)).toEqual(['Situação: Ativas', 'Mês de vencimento: 11/2026']);
-    expect(descricaoDasCobrancas(f, HOJE, 2)).toBe('Ativas, mês de vencimento 11/2026: 2 cobranças, por vencimento. Toque na linha para abrir.');
+    expect(cobrancasParaApi(f, HOJE)).toMatchObject({ situacoes: ['A_VENCER', 'VENCIDA'], de: '2026-11-01', ate: '2026-11-30' });
+    expect(chipsDasCobrancas(f, HOJE).map((c) => c.texto)).toEqual(['Situação: A vencer, Vencidas', 'Mês de vencimento: 11/2026']);
+    expect(descricaoDasCobrancas(f, HOJE, 2)).toBe('A vencer, Vencidas, mês de vencimento 11/2026: 2 cobranças, por vencimento. Toque na linha para abrir.');
     // Fevereiro de ano bissexto e virada do ano.
     expect(cobrancasParaApi(filtroPadraoDasCobrancas('2028-02-10'), '2028-02-10')).toMatchObject({ de: '2028-02-01', ate: '2028-02-29' });
   });
@@ -32,6 +32,12 @@ describe('filtro padrão das cobranças', () => {
     expect(filtrosDaAbaDeCobrancas({ situacao: 'VENCIDA' }, HOJE)).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['VENCIDA'] });
     expect(filtrosDaAbaDeCobrancas({ alunoId: ALUNO }, HOJE)).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, alunoId: ALUNO });
     expect(filtrosDaAbaDeCobrancas({ situacao: 'QUALQUER' }, HOJE)).toEqual(SEM_FILTROS_DE_COBRANCAS);
+    // Link antigo com "Em aberto" (ABERTA) abre no atalho A receber, sem o mês do padrão (a mesma lista na API).
+    for (const antigo of ['ABERTA', 'aberta', 'ABERTA,VENCIDA', 'VENCIDA,ABERTA']) {
+      const f = filtrosDaAbaDeCobrancas({ situacao: antigo }, HOJE);
+      expect({ ...f, situacoes: [...f.situacoes].sort() }).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER', 'VENCIDA'] });
+      expect(atalhoDasSituacoes(f.situacoes)).toBe('A_RECEBER');
+    }
     expect(temChaveDasCobrancas({ vencimento: 'PROXIMOS_7_DIAS' })).toBe(true);
     expect(temChaveDasCobrancas({})).toBe(false);
   });
@@ -42,7 +48,7 @@ describe('filtro padrão das cobranças', () => {
     expect(filtrosDaAbaDeCobrancas(enderecoDasCobrancas(tudoFora), HOJE)).toEqual(SEM_FILTROS_DE_COBRANCAS);
     // Tirar só um mantém o outro no endereço, e a marca não vai junto.
     const semMes = semOFiltroDeCobrancas(filtroPadraoDasCobrancas(HOJE), 'mesVencimento');
-    expect(enderecoDasCobrancas(semMes)).toEqual({ situacao: 'ABERTA,PAGA,CONTESTADA' });
+    expect(enderecoDasCobrancas(semMes)).toEqual({ situacao: 'A_VENCER,VENCIDA' });
     expect(filtrosDaAbaDeCobrancas(enderecoDasCobrancas(semMes), HOJE)).toEqual(semMes);
     const semSituacao = semOFiltroDeCobrancas(filtroPadraoDasCobrancas(HOJE), 'situacao');
     expect(enderecoDasCobrancas(semSituacao)).toEqual({ mesVencimento: '2026-11' });

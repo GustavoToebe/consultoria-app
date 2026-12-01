@@ -6,9 +6,9 @@ import {
   painelFinanceiro,
   painelTreinador,
   recordesDaSemana,
-  resumoDaAgenda,
   trocasPendentes,
 } from '../../api/rotas';
+import { avisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import { chaveDaConsulta, fonteDaConsulta, type ConsultaDoPainel, type Fonte, type FontesDoPainel } from '../../dominio/painelDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -21,8 +21,7 @@ type Vaga = `${ConsultaDoPainel['fonte']}:${Escopo}`;
  * período, que são os mesmos para todos os blocos.
  */
 function vagaDe(c: ConsultaDoPainel): Vaga {
-  const meus = c.fonte === 'agenda' ? c.responsavel !== null : c.meus;
-  return `${c.fonte}:${meus ? 'meus' : 'todos'}`;
+  return `${c.fonte}:${c.meus ? 'meus' : 'todos'}`;
 }
 
 function buscar(c: ConsultaDoPainel): Promise<unknown> {
@@ -31,7 +30,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
     case 'interessados': return contagensInscricoes({ meus: c.meus });
     case 'recordes': return recordesDaSemana(c.meus);
     case 'trocas': return trocasPendentes(c.meus);
-    case 'agenda': return resumoDaAgenda({ de: c.de, ate: c.ate, responsavel: c.responsavel });
+    case 'notas': return avisosDeNotaNoTreino(c.meus);
     case 'inadimplentes': return listarInadimplentes({ meus: c.meus });
     case 'financeiro': return painelFinanceiro({ de: c.de, ate: c.ate, meus: c.meus });
   }
@@ -63,8 +62,8 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
     'recordes:meus': useVaga(porVaga.get('recordes:meus')),
     'trocas:todos': useVaga(porVaga.get('trocas:todos')),
     'trocas:meus': useVaga(porVaga.get('trocas:meus')),
-    'agenda:todos': useVaga(porVaga.get('agenda:todos')),
-    'agenda:meus': useVaga(porVaga.get('agenda:meus')),
+    'notas:todos': useVaga(porVaga.get('notas:todos')),
+    'notas:meus': useVaga(porVaga.get('notas:meus')),
     'inadimplentes:todos': useVaga(porVaga.get('inadimplentes:todos')),
     'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus')),
     'financeiro:todos': useVaga(porVaga.get('financeiro:todos')),

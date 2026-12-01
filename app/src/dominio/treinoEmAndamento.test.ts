@@ -1,5 +1,5 @@
 import { novaSessao } from './editorTreino';
-import { treinoEmAndamento } from './treinoEmAndamento';
+import { duracaoAteUltimaSerie, exercicioParaVoltar, treinoEmAndamento, treinoEsquecido, treinoIniciado } from './treinoEmAndamento';
 
 const HOJE = '2026-10-19';
 const a = { ...novaSessao(1), uid: 'a', nome: 'Treino A' };
@@ -39,5 +39,58 @@ describe('treino em andamento no Início', () => {
     const maisNova = { ...marcada, sessaoUid: 'b', alteradoEm: '2026-10-19T16:00:00.000Z' };
     expect(caso([marcada, maisNova])).toBe(b);
     expect(caso([maisNova, marcada])).toBe(b);
+  });
+});
+
+describe('barra do treino em andamento (treinoIniciado, 30/11)', () => {
+  const sessoes = [a, b];
+  const nada = () => false;
+  const base = { versaoId: 'v', sessoes, registros: [] as (typeof marcada)[], inicios: {}, hoje: HOJE, concluida: nada };
+
+  it('"Começar treino" sem série já é treino em andamento; o início vem do aparelho (sobrevive a reabrir)', () => {
+    const t = treinoIniciado({ ...base, inicios: { 'v|a|2026-10-19': '2026-10-19T14:00:00.000Z' } });
+    expect(t).toEqual({ sessao: a, data: HOJE, inicio: '2026-10-19T14:00:00.000Z', ultimaSerieEm: null });
+  });
+
+  it('a última série marcada entra; série de hoje sem início também conta', () => {
+    const comInicio = treinoIniciado({ ...base, inicios: { 'v|a|2026-10-19': '2026-10-19T14:00:00.000Z' }, registros: [marcada] });
+    expect(comInicio?.ultimaSerieEm).toBe(marcada.alteradoEm);
+    expect(treinoIniciado({ ...base, registros: [marcada] })).toEqual({ sessao: a, data: HOJE, inicio: null, ultimaSerieEm: marcada.alteradoEm });
+  });
+
+  it('o início da véspera vale (meia-noite); o de antes, outra versão, sessão fora do plano e concluído não', () => {
+    expect(treinoIniciado({ ...base, inicios: { 'v|a|2026-10-18': '2026-10-18T23:30:00.000Z' } })?.data).toBe('2026-10-18');
+    expect(treinoIniciado({ ...base, inicios: { 'v|a|2026-10-17': '2026-10-17T10:00:00.000Z' } })).toBeNull();
+    expect(treinoIniciado({ ...base, inicios: { 'antiga|a|2026-10-19': '2026-10-19T10:00:00.000Z' } })).toBeNull();
+    expect(treinoIniciado({ ...base, inicios: { 'v|saiu|2026-10-19': '2026-10-19T10:00:00.000Z' } })).toBeNull();
+    expect(treinoIniciado({ ...base, inicios: { 'v|a|2026-10-19': '2026-10-19T10:00:00.000Z' }, concluida: (s) => s === 'a' })).toBeNull();
+  });
+
+  it('dois treinos abertos: vale o da atividade mais recente', () => {
+    const t = treinoIniciado({ ...base, inicios: { 'v|a|2026-10-19': '2026-10-19T10:00:00.000Z', 'v|b|2026-10-19': '2026-10-19T11:00:00.000Z' }, registros: [marcada] });
+    expect(t?.sessao).toBe(a);
+  });
+
+  it('esquecido: mais de 4 h sem série marcada (ou desde o início, sem série); concluir usa a última série como fim', () => {
+    const t = { inicio: '2026-10-19T10:00:00.000Z', ultimaSerieEm: '2026-10-19T11:05:00.000Z' };
+    expect(treinoEsquecido(t, new Date('2026-10-19T15:05:00.000Z'))).toBe(false);
+    expect(treinoEsquecido(t, new Date('2026-10-19T15:05:01.000Z'))).toBe(true);
+    expect(treinoEsquecido({ inicio: '2026-10-19T10:00:00.000Z', ultimaSerieEm: null }, new Date('2026-10-19T14:30:00.000Z'))).toBe(true);
+    expect(duracaoAteUltimaSerie(t)).toBe(3900);
+    expect(duracaoAteUltimaSerie({ inicio: t.inicio, ultimaSerieEm: null })).toBeNull();
+    expect(duracaoAteUltimaSerie({ inicio: null, ultimaSerieEm: t.ultimaSerieEm })).toBeNull();
+  });
+});
+
+describe('exercício para voltar ao treino sem o atual na memória', () => {
+  const sessao = { exercicios: [
+    { uid: 'e1', series: [{ uid: 's1' }, { uid: 's2' }] },
+    { uid: 'e2', series: [{ uid: 's3' }] },
+  ] } as unknown as Parameters<typeof exercicioParaVoltar>[0];
+  it('o primeiro com série por fazer; tudo feito, o primeiro; sem exercício, a lista', () => {
+    expect(exercicioParaVoltar(sessao, () => false)).toBe('e1');
+    expect(exercicioParaVoltar(sessao, (s) => s !== 's3')).toBe('e2');
+    expect(exercicioParaVoltar(sessao, () => true)).toBe('e1');
+    expect(exercicioParaVoltar({ exercicios: [] }, () => false)).toBeNull();
   });
 });

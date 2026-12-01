@@ -187,13 +187,12 @@ for (const largura of [390, 1280]) {
     expect(depois.y).toBeGreaterThan(rodape.y);
     await expect(page.getByText('6 de 6 séries feitas neste treino.', { exact: true })).toBeVisible();
 
-    // Nada é automático: o toque abre a Folha com "Fiz tudo" sugerido, e cancelar não conclui.
+    // Nada é automático: o toque abre o "Salvar treino" (F3) com "Fiz tudo" sugerido, e voltar não conclui.
     await revisar(page).last().click();
-    const folha = page.getByRole('dialog', { name: 'Concluir treino' });
-    await expect(folha).toBeVisible();
-    await expect(folha.getByLabel('Fiz tudo', { exact: true })).toHaveAttribute('aria-checked', 'true');
-    await folha.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(folha).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Salvar treino' })).toBeVisible();
+    await expect(page.getByLabel('Fiz tudo', { exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Salvar treino' })).toHaveCount(0);
     await expect(page.getByText('Treino concluído')).toHaveCount(0);
     expect(api.conclusoes).toEqual([]);
 

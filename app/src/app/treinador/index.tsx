@@ -1,11 +1,13 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Lock, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { aniversariantesDosAlunos, configuracaoInscricao } from '../../api/rotas';
 import type { ContagensInscricoes } from '../../api/inscricoesTipos';
+import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../../api/tipos';
+import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agendaCalendario';
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
@@ -16,6 +18,7 @@ import {
   consultasDoBloco,
   contarAlteracoes,
   definirOpcaoDoBloco,
+  enderecoDoBloco,
   diasDoBlocoAniversarios,
   fonteDaConsulta,
   folhaPastasARenovar,
@@ -63,8 +66,13 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
+import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
+import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
+import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
+import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
+import { BotaoCriarNaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
 import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
 import { PrimeirosPassosAberto, PrimeirosPassosConcluidos, type AcaoGuardada } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
@@ -73,6 +81,7 @@ import { focarDepois, ID_DO_EDITAR, idDaEdicao } from '../../treinador/painel/ed
 import { FolhaDoPainel } from '../../treinador/painel/FolhaDoPainel';
 import { colunasDaGrade, linhasDaGrade } from '../../treinador/painel/grade';
 import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/ProximoPasso';
+import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassosGuardados } from '../../treinador/painel/usePrimeirosPassosGuardados';
 import { Botao } from '../../ui/Botao';
@@ -109,7 +118,7 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
  * abrem numa `Folha`. As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
-  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, marca, offline } = useSessao();
+  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, marca, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
   const ctx: ContextoDoPainel = useMemo(() => ({ pode, pagamentosHabilitados, retornoHabilitado }), [pode, pagamentosHabilitados, retornoHabilitado]);
@@ -147,6 +156,8 @@ export default function InicioTreinador() {
   const verInteressados = pode('INSCRICAO_LER');
   const trocasPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'trocas', meus: padraoMeus }), [padraoMeus]);
   const verTrocas = verPainel && pode('REGISTRO_LER');
+  const notasPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'notas', meus: padraoMeus }), [padraoMeus]);
+  const verNotas = verTrocas && !!regrasAtencaoHabilitada;
   const porBloco = useMemo(() => new Map(visiveis.map((id) => [id, consultasDoBloco(id, ctx, opcoes(id))])), [visiveis, ctx, opcoes]);
   // Consultoria que já se sabe sem alunos (última resposta do painel de Todos): os blocos não aparecem, então as consultas
   // deles não saem. Sem essa resposta saem junto com o painel, para o Início comum não esperar uma volta a mais. Antes de ler
@@ -156,8 +167,9 @@ export default function InicioTreinador() {
     ...(verPainel ? [painelTodos, painelPadrao] : []),
     ...(verInteressados ? [interessadosPadrao] : []),
     ...(verTrocas ? [trocasPadrao] : []),
+    ...(verNotas ? [notasPadrao] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
-  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, porBloco, semAlunosSabido, preferenciasLidas]);
+  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verNotas, notasPadrao, porBloco, semAlunosSabido, preferenciasLidas]);
   const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
@@ -173,6 +185,22 @@ export default function InicioTreinador() {
     [carregarAniversarios.dados, hoje, diasDoAniversario],
   );
 
+  // ---- Agenda em lista: consulta própria (compromissos, eventos e aniversariantes dos próximos 14 dias), só com o bloco na
+  // grade e depois de ler o aparelho (o Todos/Meus e as agendas escondidas moram lá).
+  const meusDaAgenda = meusDe('agenda');
+  const agendaDoInicio = useAgendaDoInicio({
+    ligada: visiveis.includes('agenda') && preferenciasLidas && !semAlunosSabido,
+    hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas,
+  });
+  const recarregarAgenda = agendaDoInicio.recarregar;
+  const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
+  const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
+  const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
+  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda } | null>(null);
+  const { width: larguraDaJanela } = useWindowDimensions();
+  const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
+  const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
+
   // Ao voltar para a tela (não na primeira vez), recarrega tudo e relê o aparelho: cadastrou o aluno ou ligou o link e voltou.
   const consultasAtuais = useRef(consultas);
   useEffect(() => {
@@ -185,8 +213,9 @@ export default function InicioTreinador() {
     recarregar(consultasAtuais.current);
     recarregarConfig();
     recarregarAniversarios();
+    recarregarAgenda();
     releer();
-  }, [recarregar, recarregarConfig, recarregarAniversarios, releer]);
+  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, releer]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -296,7 +325,9 @@ export default function InicioTreinador() {
   const { largura, faixa, aoMedir } = useFaixaDeLargura();
   const blocos = visiveis
     .map((id) => montarBloco(id, ctx, {
-      ...opcoes(id), fontes: id === 'aniversarios' ? { aniversarios: fonteDoAniversario } : fontesDe(porBloco.get(id) ?? []),
+      ...opcoes(id),
+      agendasEscondidas: id === 'agenda' ? agendaDoInicio.escondidas : 0,
+      fontes: id === 'aniversarios' ? { aniversarios: fonteDoAniversario } : id === 'agenda' ? { agenda: fonteDaAgenda } : fontesDe(porBloco.get(id) ?? []),
     }))
     .filter((b): b is NonNullable<typeof b> => b !== null);
   const porId = new Map(blocos.map((b) => [b.id, b]));
@@ -304,12 +335,25 @@ export default function InicioTreinador() {
   const linhas = linhasDaGrade(blocos.map((b) => b.id), colunas, painel.tamanhos);
   const esperandoTodos = verPainel && fonteTodos.situacao === 'carregando';
 
-  const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios() : recarregar(porBloco.get(id) ?? []));
-  /** Corpo próprio do bloco sem cartões (só os Aniversários), no tamanho que vale (na edição, o da prévia). */
-  const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => (id === 'aniversarios' ? (
-    <BlocoAniversarios aniversariantes={aniversariantes} tamanho={tamanho} dias={diasDoAniversario} hoje={hoje}
-      aoAbrirFicha={(alunoId) => router.push(`/treinador/alunos/${alunoId}`)} />
-  ) : null);
+  const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios()
+    : id === 'agenda' ? recarregarAgenda() : recarregar(porBloco.get(id) ?? []));
+  /** Corpo próprio do bloco sem cartões (Aniversários e Agenda), no tamanho que vale (na edição, o da prévia). */
+  const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
+    if (id === 'aniversarios') {
+      return (
+        <BlocoAniversarios aniversariantes={aniversariantes} tamanho={tamanho} dias={diasDoAniversario} hoje={hoje}
+          aoAbrirFicha={(alunoId) => router.push(`/treinador/alunos/${alunoId}`)} />
+      );
+    }
+    if (id === 'agenda') {
+      return (
+        <CartaoAgendaDoInicio situacao={agendaDoInicio.situacao} agenda={agendaDoInicio.agenda} aviso={agendaDoInicio.aviso}
+          escondidas={agendaDoInicio.escondidas} podeCriar={podeCriarNaAgenda} hoje={hoje} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
+          aoCriar={() => setEditor({})} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={recarregarAgenda} />
+      );
+    }
+    return null;
+  };
   /** Na edição, o conteúdo de verdade do bloco, sem a faixa (a barra de controles já traz o nome). */
   const conteudoNaEdicao = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
     const bloco = porId.get(id);
@@ -404,6 +448,10 @@ export default function InicioTreinador() {
           <PrimeirosPassosConcluidos passos={passos} aoAcao={aoAcao} aoFechar={() => gravar(fecharConcluidos)} />
         ) : null}
         {!editando && topo.proximoPasso ? <ProximoPasso passo={topo.proximoPasso} /> : null}
+        {!editando && verNotas && !semAlunos ? (
+          <CartaoNotasNoTreino fonte={fonte<AvisosDeNotaNoTreino>(notasPadrao)} hoje={hoje} meus={padraoMeus}
+            aoTentarDeNovo={() => recarregar([notasPadrao])} />
+        ) : null}
 
         <View onLayout={aoMedir} style={estilos.painel}>
           {rascunho ? (
@@ -436,7 +484,9 @@ export default function InicioTreinador() {
                   return (
                     <BlocoDoPainel key={c.id} bloco={bloco} style={{ flex: c.colunas, flexBasis: 0 }}
                       aoAtualizar={() => aoAtualizarBloco(c.id)}
-                      aoAlternarFiltro={() => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [c.id]: !meusDe(c.id) } } })}
+                      aoAlternarFiltro={c.id === 'agenda' ? () => setFiltroDaAgenda(true)
+                        : () => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [c.id]: !meusDe(c.id) } } })}
+                      acaoNaFaixa={c.id === 'agenda' && podeCriarNaAgenda ? <BotaoCriarNaAgenda aoTocar={() => setEditor({})} /> : undefined}
                       aoAbrirFolha={(id) => setFolhaAberta({ id, meus: bloco.meus })}>
                       {corpoProprio(c.id, tamanhoDoBloco(c.id, painel.tamanhos))}
                     </BlocoDoPainel>
@@ -453,6 +503,17 @@ export default function InicioTreinador() {
               <Escolha descricao="Dias sem registro" opcoes={OPCOES_DIAS_SEM_REGISTRO.map((n) => ({ valor: n, rotulo: `${n} dias` }))} valor={dias}
                 aoMudar={(n) => escolherPreferencia({ diasSemRegistro: n })} />
             ) : null} />
+        ) : null}
+        <FolhaFiltroDaAgenda visivel={filtroDaAgenda} meus={meusDaAgenda} agendas={agendaDoInicio.filtro} pessoais={agendaDoInicio.pessoais}
+          carregando={agendaDoInicio.agendasCarregando} aoFechar={() => setFiltroDaAgenda(false)}
+          aoMudarMeus={(m) => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, agenda: m } } })}
+          aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
+        <ItemDaAgendaAberto item={itemAberto?.item ?? null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
+          aoFechar={() => setItemAberto(null)}
+          aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoAlterado={recarregarAgenda} />
+        {editor ? (
+          <EditorDaAgenda visivel aoFechar={() => setEditor(null)} editar={editor.editar}
+            aoSalvar={() => { setEditor(null); recarregarAgenda(); }} />
         ) : null}
         <PainelConfirmacao visivel={confirmarDispensa} titulo={CONFIRMACAO_DE_DISPENSAR.titulo} mensagem={CONFIRMACAO_DE_DISPENSAR.texto}
           rotuloConfirmar={CONFIRMACAO_DE_DISPENSAR.confirmar} rotuloCancelar={CONFIRMACAO_DE_DISPENSAR.cancelar}

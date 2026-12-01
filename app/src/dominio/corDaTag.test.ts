@@ -2,6 +2,7 @@ import {
   aparenciaDoChip, COR_PADRAO_DA_TAG, DEGRADE_DA_MATIZ, hexDaTag, hexParaHsv, hsvDoHex, hsvParaHex, lerHex, mesmaCor, nomeDaMatiz, passoDoHsv,
   textoDaMatiz, textoDoQuadrado,
 } from './corDaTag';
+import { CLARO, contraste, ESCURO } from '../tema/tokens';
 
 describe('hex da tag', () => {
   it('válido sai em maiúsculas; fora do formato (nome antigo, 3 dígitos, nulo) cai no cinza', () => {
@@ -62,5 +63,47 @@ describe('aparência do chip', () => {
     // Azul-marinho some no cartão escuro.
     expect(aparenciaDoChip('#101830', '#0F0F0F')).toMatchObject({ texto: '#FFFFFF', borda: '#FFFFFF' });
     expect(aparenciaDoChip('AZUL', '#FFFFFF').fundo).toBe(aparenciaDoChip(COR_PADRAO_DA_TAG, '#FFFFFF').fundo);
+  });
+});
+
+/**
+ * Contraste com `MISTURA_DO_CHIP` = 0,15 (aprovado em 30/11 se o texto passar de 4,5:1 em qualquer cor, nos dois temas).
+ * Preto ou branco contra o fundo pintado nunca fica abaixo de ~4,58:1 (o pior fundo tem luminância ~0,18), então a regra
+ * não precisa de ajuste; o teste trava isso nas cores extremas e numa varredura do círculo cromático.
+ */
+describe('contraste do chip nos temas Claro e Escuro', () => {
+  const TEMAS = [['Claro', CLARO], ['Escuro', ESCURO]] as const;
+  const EXTREMAS = ['#FFFF00', '#00FFFF', '#000000', '#FFFFFF'];
+  /** Os 10 nomes da paleta antiga (V119), em hex da V121. */
+  const PALETA_ANTIGA = ['#6B7280', '#D92D20', '#D9570E', '#B07200', '#1F8F55', '#138A7E', '#00799E', '#2B6CD0', '#9B3FC4', '#C02E93'];
+  /** Matiz de 15 em 15 graus × saturação 0/50/100 × brilho 0/25/50/75/100. */
+  const VARREDURA = [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345]
+    .flatMap((h) => [0, 50, 100].flatMap((s) => [0, 25, 50, 75, 100].map((v) => hsvParaHex({ h, s, v }))));
+  const TODAS = [...EXTREMAS, ...PALETA_ANTIGA, ...VARREDURA];
+
+  it.each(TEMAS)('texto ≥ 4,5:1 sobre o fundo do chip nas quatro cores extremas (%s)', (_nome, cores) => {
+    for (const cor of EXTREMAS) {
+      const { fundo, texto } = aparenciaDoChip(cor, cores.superficie);
+      expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('valores medidos das extremas (a tabela do relatório)', () => {
+    const medir = (cor: string, superficie: string) => {
+      const { fundo, texto } = aparenciaDoChip(cor, superficie);
+      return Math.round(contraste(texto, fundo) * 100) / 100;
+    };
+    expect(EXTREMAS.map((c) => medir(c, CLARO.superficie))).toEqual([19.58, 16.83, 15.13, 21]);
+    expect(EXTREMAS.map((c) => medir(c, ESCURO.superficie))).toEqual([14.15, 12.16, 20.75, 15.17]);
+  });
+
+  it.each(TEMAS)('varredura (%s): texto ≥ 4,5:1 e o chip ≥ 3:1 contra o cartão e o fundo da tela (pelo fundo ou pelo contorno)', (_nome, cores) => {
+    for (const cor of TODAS) {
+      const { fundo, texto, borda } = aparenciaDoChip(cor, cores.superficie);
+      expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+      for (const atras of [cores.superficie, cores.fundo]) {
+        expect(Math.max(contraste(fundo, atras), borda ? contraste(borda, atras) : 0)).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

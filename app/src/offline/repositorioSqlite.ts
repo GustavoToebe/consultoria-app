@@ -2,21 +2,27 @@ import type { AnamneseDetalhe, Atualizacao, ConteudoDieta, ConteudoMobilidadeApi
 import { nomeDoBanco, prepararEsquema, type BancoSql, type ConexaoSql, type FabricaBanco, type ValorSql } from './banco';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import type { MidiaPendente } from '../dominio/midiaDoTreino';
+import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import {
   filaRetidaVenceu,
   limiteGuardados,
   proximoInstante,
   type DadosAgua,
+  type DadosMidia,
+  type DadosNota,
   type DadosRegistro,
   type HistoricoSemanaSalvo,
   type MarcaDaFilaRetida,
+  type MudancaDaMidia,
   type DadosMobilidade,
   type DadosSessaoConcluida,
   type PacoteSalvo,
   type RegistroAguaLocal,
   type RegistroLocal,
   type RegistroMobilidadeLocal,
+  type RegistroNotaLocal,
   type RegistroSessaoConcluidaLocal,
   type RepositorioLocal,
   type RascunhoAtualizacao,
@@ -116,13 +122,16 @@ interface LinhaSessaoConcluida {
   resultado: RegistroSessaoConcluidaLocal['resultado'];
   duracao_segundos: number | null;
   comentario: string | null;
+  nome: string | null;
+  inicio_em: string | null;
+  esforco: number | null;
   alterado_em: string;
   situacao: RegistroSessaoConcluidaLocal['situacao'];
   motivo: string | null;
 }
 
 const COLUNAS_CONCLUIDA =
-  'id, plano_versao_id, sessao_uid, data, concluida, resultado, duracao_segundos, comentario, alterado_em, situacao, motivo';
+  'id, plano_versao_id, sessao_uid, data, concluida, resultado, duracao_segundos, comentario, nome, inicio_em, esforco, alterado_em, situacao, motivo';
 
 const paraSessaoConcluida = (l: LinhaSessaoConcluida): RegistroSessaoConcluidaLocal => ({
   id: l.id,
@@ -133,9 +142,72 @@ const paraSessaoConcluida = (l: LinhaSessaoConcluida): RegistroSessaoConcluidaLo
   resultado: l.resultado,
   duracaoSegundos: l.duracao_segundos,
   comentario: l.comentario,
+  nome: l.nome,
+  inicioEm: l.inicio_em,
+  esforco: l.esforco,
   alteradoEm: l.alterado_em,
   situacao: l.situacao,
   motivo: l.motivo,
+});
+
+interface LinhaNota {
+  id: string;
+  plano_versao_id: string;
+  sessao_uid: string;
+  exercicio_uid: string;
+  exercicio_id: string | null;
+  data: string;
+  texto: string | null;
+  alterado_em: string;
+  situacao: RegistroNotaLocal['situacao'];
+  motivo: string | null;
+}
+
+const COLUNAS_NOTA = 'id, plano_versao_id, sessao_uid, exercicio_uid, exercicio_id, data, texto, alterado_em, situacao, motivo';
+
+const paraNota = (l: LinhaNota): RegistroNotaLocal => ({
+  id: l.id,
+  planoVersaoId: l.plano_versao_id,
+  sessaoUid: l.sessao_uid,
+  exercicioUid: l.exercicio_uid,
+  exercicioId: l.exercicio_id,
+  data: l.data,
+  texto: l.texto,
+  alteradoEm: l.alterado_em,
+  situacao: l.situacao,
+  motivo: l.motivo,
+});
+
+interface LinhaMidia {
+  id: string;
+  sessao_concluida_id: string;
+  tipo: MidiaPendente['tipo'];
+  uri_local: string;
+  tamanho: number;
+  duracao_segundos: number | null;
+  estado: MidiaPendente['estado'];
+  tentativas: number;
+  proxima_tentativa_em: string | null;
+  motivo: string | null;
+  criada_em: string;
+}
+
+const COLUNAS_MIDIA = 'id, sessao_concluida_id, tipo, uri_local, tamanho, duracao_segundos, estado, tentativas, proxima_tentativa_em, motivo, criada_em';
+/** As colunas da mídia com o apelido da tabela, para o `join` com a sessão concluída. */
+const COLUNAS_MIDIA_M = COLUNAS_MIDIA.split(', ').map((c) => `m.${c}`).join(', ');
+
+const paraMidia = (l: LinhaMidia): MidiaPendente => ({
+  id: l.id,
+  sessaoConcluidaId: l.sessao_concluida_id,
+  tipo: l.tipo,
+  uriLocal: l.uri_local,
+  tamanho: l.tamanho,
+  duracaoSegundos: l.duracao_segundos,
+  estado: l.estado,
+  tentativas: l.tentativas,
+  proximaTentativaEm: l.proxima_tentativa_em,
+  motivo: l.motivo,
+  criadaEm: l.criada_em,
 });
 
 interface LinhaAgua {
@@ -661,7 +733,7 @@ export class RepositorioSqlite implements RepositorioLocal {
   }
 
   registrarSessaoConcluida(dados: DadosSessaoConcluida): Promise<RegistroSessaoConcluidaLocal> {
-    const semBanco: RegistroSessaoConcluidaLocal = { ...dados, id: '', alteradoEm: '', situacao: 'LOCAL', motivo: null };
+    const semBanco: RegistroSessaoConcluidaLocal = { ...dados, nome: dados.nome ?? null, inicioEm: dados.inicioEm ?? null, esforco: dados.esforco ?? null, id: '', alteradoEm: '', situacao: 'LOCAL', motivo: null };
     return this.emFila(semBanco, (b) =>
       b.transacao(async (t) => {
         const anterior = await t.primeiro<{ id: string; alterado_em: string }>(
@@ -670,6 +742,9 @@ export class RepositorioSqlite implements RepositorioLocal {
         );
         const registro: RegistroSessaoConcluidaLocal = {
           ...dados,
+          nome: dados.nome ?? null,
+          inicioEm: dados.inicioEm ?? null,
+          esforco: dados.esforco ?? null,
           id: anterior?.id ?? this.novoId(),
           alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
           situacao: 'LOCAL',
@@ -678,18 +753,21 @@ export class RepositorioSqlite implements RepositorioLocal {
         if (anterior) {
           await t.rodar(
             'update sessao_concluida set concluida = ?, resultado = ?, duracao_segundos = ?, comentario = ?, ' +
-              "alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+              "nome = ?, inicio_em = ?, esforco = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
             [
               registro.concluida ? 1 : 0,
               registro.resultado,
               registro.duracaoSegundos,
               registro.comentario,
+              registro.nome,
+              registro.inicioEm,
+              registro.esforco,
               registro.alteradoEm,
               registro.id,
             ],
           );
         } else {
-          await t.rodar(`insert into sessao_concluida (${COLUNAS_CONCLUIDA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+          await t.rodar(`insert into sessao_concluida (${COLUNAS_CONCLUIDA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
             registro.id,
             registro.planoVersaoId,
             registro.sessaoUid,
@@ -698,6 +776,9 @@ export class RepositorioSqlite implements RepositorioLocal {
             registro.resultado,
             registro.duracaoSegundos,
             registro.comentario,
+            registro.nome,
+            registro.inicioEm,
+            registro.esforco,
             registro.alteradoEm,
             registro.situacao,
             registro.motivo,
@@ -747,7 +828,209 @@ export class RepositorioSqlite implements RepositorioLocal {
     );
   }
 
+  // ---- Notas dos exercícios (tabela própria, mesma fila de envio) ----
+
+  listarNotas(): Promise<RegistroNotaLocal[]> {
+    return this.emFila([], async (b) => (await b.todos<LinhaNota>(`select ${COLUNAS_NOTA} from nota_de_exercicio order by rowid`)).map(paraNota));
+  }
+
+  registrarNota(dados: DadosNota): Promise<RegistroNotaLocal | null> {
+    return this.emFila(null, (b) =>
+      b.transacao(async (t) => {
+        const anterior = await t.primeiro<{ id: string; alterado_em: string }>(
+          'select id, alterado_em from nota_de_exercicio where plano_versao_id = ? and exercicio_uid = ? and data = ?',
+          [dados.planoVersaoId, dados.exercicioUid, dados.data],
+        );
+        if (!anterior && dados.texto === null) return null;
+        const registro: RegistroNotaLocal = {
+          ...dados,
+          id: anterior?.id ?? this.novoId(),
+          alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
+          situacao: 'LOCAL',
+          motivo: null,
+        };
+        if (anterior) {
+          await t.rodar(
+            "update nota_de_exercicio set sessao_uid = ?, exercicio_id = ?, texto = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+            [registro.sessaoUid, registro.exercicioId, registro.texto, registro.alteradoEm, registro.id],
+          );
+        } else {
+          await t.rodar(`insert into nota_de_exercicio (${COLUNAS_NOTA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+            registro.id,
+            registro.planoVersaoId,
+            registro.sessaoUid,
+            registro.exercicioUid,
+            registro.exercicioId,
+            registro.data,
+            registro.texto,
+            registro.alteradoEm,
+            registro.situacao,
+            registro.motivo,
+          ]);
+        }
+        return registro;
+      }),
+    );
+  }
+
+  pendentesNotas(limite = 300): Promise<RegistroNotaLocal[]> {
+    return this.emFila([], async (b) =>
+      (
+        await b.todos<LinhaNota>(
+          `select ${COLUNAS_NOTA} from nota_de_exercicio where situacao = 'LOCAL' order by alterado_em, rowid limit ?`,
+          [limite],
+        )
+      ).map(paraNota),
+    );
+  }
+
+  aplicarResultadosNotas(enviados: Pick<RegistroNotaLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void> {
+    return this.emFila(undefined, (b) =>
+      b.transacao(async (t) => {
+        const enviadoEm = new Map(enviados.map((e) => [e.id, e.alteradoEm]));
+        for (const r of resultados) {
+          const alteradoEm = enviadoEm.get(r.id);
+          if (alteradoEm === undefined) continue;
+          const [situacao, motivo] =
+            r.situacao === 'RECUSADO' ? ['FALHOU', r.motivo ?? 'Recusado pelo servidor.'] : ['ENVIADO', null];
+          await t.rodar(
+            "update nota_de_exercicio set situacao = ?, motivo = ? where id = ? and situacao = 'LOCAL' and alterado_em = ?",
+            [situacao, motivo, r.id, alteradoEm],
+          );
+        }
+        await t.rodar("delete from nota_de_exercicio where situacao = 'ENVIADO' and data < ?", [limiteGuardados(this.agora())]);
+      }),
+    );
+  }
+
+  apagarNotasDoTreino(treino: { planoVersaoId: string; sessaoUid: string; data: string }): Promise<number> {
+    return this.emFila(0, (b) =>
+      b.transacao(async (t) => {
+        const linhas = await t.todos<{ id: string; alterado_em: string }>(
+          'select id, alterado_em from nota_de_exercicio where plano_versao_id = ? and sessao_uid = ? and data = ? and texto is not null',
+          [treino.planoVersaoId, treino.sessaoUid, treino.data],
+        );
+        for (const l of linhas) {
+          await t.rodar(
+            "update nota_de_exercicio set texto = null, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+            [proximoInstante(this.agora(), l.alterado_em), l.id],
+          );
+        }
+        return linhas.length;
+      }),
+    );
+  }
+
+  lerUltimasNotas(): Promise<UltimaNota[]> {
+    return this.emFila([], async (b) => (await this.lerDocumento<UltimaNota[]>(b, 'ultimasNotas')) ?? []);
+  }
+
+  salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void> {
+    return this.emFila(undefined, (b) => this.gravarDocumento(b, 'ultimasNotas', ultimas));
+  }
+
+  // ---- Fila de mídia do treino (tabela própria; o envio espera a sessão concluída ser aceita) ----
+
+  listarMidias(): Promise<MidiaPendente[]> {
+    return this.emFila([], async (b) => (await b.todos<LinhaMidia>(`select ${COLUNAS_MIDIA} from midia_pendente order by rowid`)).map(paraMidia));
+  }
+
+  adicionarMidia(dados: DadosMidia): Promise<MidiaPendente> {
+    const semBanco: MidiaPendente = { ...dados, id: '', estado: 'aguardando', tentativas: 0, proximaTentativaEm: null, motivo: null, criadaEm: '' };
+    return this.emFila(semBanco, (b) =>
+      b.transacao(async (t) => {
+        const agora = this.agora();
+        const midia: MidiaPendente = { ...dados, id: this.novoId(), estado: 'aguardando', tentativas: 0, proximaTentativaEm: null, motivo: null, criadaEm: agora.toISOString() };
+        // Aproveita para tirar o que é de mais de 60 dias, como as demais marcas do aparelho.
+        await t.rodar('delete from midia_pendente where substr(criada_em, 1, 10) < ?', [limiteGuardados(agora)]);
+        await t.rodar(`insert into midia_pendente (${COLUNAS_MIDIA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+          midia.id,
+          midia.sessaoConcluidaId,
+          midia.tipo,
+          midia.uriLocal,
+          midia.tamanho,
+          midia.duracaoSegundos,
+          midia.estado,
+          midia.tentativas,
+          midia.proximaTentativaEm,
+          midia.motivo,
+          midia.criadaEm,
+        ]);
+        return midia;
+      }),
+    );
+  }
+
+  midiasParaEnviar(agoraIso: string, limite = 3): Promise<MidiaPendente[]> {
+    return this.emFila([], async (b) =>
+      (
+        await b.todos<LinhaMidia>(
+          `select ${COLUNAS_MIDIA_M} from midia_pendente m join sessao_concluida s on s.id = m.sessao_concluida_id ` +
+            "where m.estado = 'aguardando' and s.situacao = 'ENVIADO' and (m.proxima_tentativa_em is null or m.proxima_tentativa_em <= ?) " +
+            'order by m.criada_em, m.rowid limit ?',
+          [agoraIso, limite],
+        )
+      ).map(paraMidia),
+    );
+  }
+
+  atualizarMidia(id: string, mudanca: MudancaDaMidia): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      const colunas: Record<keyof MudancaDaMidia, string> = {
+        estado: 'estado',
+        tentativas: 'tentativas',
+        proximaTentativaEm: 'proxima_tentativa_em',
+        motivo: 'motivo',
+      };
+      const chaves = (Object.keys(mudanca) as (keyof MudancaDaMidia)[]).filter((k) => k in colunas);
+      if (!chaves.length) return;
+      await b.rodar(`update midia_pendente set ${chaves.map((k) => `${colunas[k]} = ?`).join(', ')} where id = ?`, [...chaves.map((k) => mudanca[k] ?? null), id]);
+    });
+  }
+
+  recolocarMidiasEnviando(): Promise<number> {
+    return this.emFila(0, async (b) => (await b.rodar("update midia_pendente set estado = 'aguardando' where estado = 'enviando'")).alteradas);
+  }
+
+  reenviarMidia(id: string): Promise<boolean> {
+    return this.emFila(false, async (b) =>
+      (
+        await b.rodar(
+          "update midia_pendente set estado = 'aguardando', tentativas = 0, proxima_tentativa_em = null, motivo = null where id = ? and estado = 'falhou'",
+          [id],
+        )
+      ).alteradas > 0,
+    );
+  }
+
+  removerMidia(id: string): Promise<MidiaPendente | null> {
+    return this.emFila(null, (b) =>
+      b.transacao(async (t) => {
+        const linha = await t.primeiro<LinhaMidia>(`select ${COLUNAS_MIDIA} from midia_pendente where id = ?`, [id]);
+        if (!linha) return null;
+        await t.rodar('delete from midia_pendente where id = ?', [id]);
+        return paraMidia(linha);
+      }),
+    );
+  }
+
+  removerMidiasDaSessao(sessaoConcluidaId: string): Promise<MidiaPendente[]> {
+    return this.emFila([], (b) =>
+      b.transacao(async (t) => {
+        const linhas = await t.todos<LinhaMidia>(`select ${COLUNAS_MIDIA} from midia_pendente where sessao_concluida_id = ?`, [sessaoConcluidaId]);
+        if (linhas.length) await t.rodar('delete from midia_pendente where sessao_concluida_id = ?', [sessaoConcluidaId]);
+        return linhas.map(paraMidia);
+      }),
+    );
+  }
+
   // ---- Início do treino (só no aparelho, fora da fila) ----
+
+  apagarInicioDoTreino(chave: string): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      await b.rodar('delete from inicio_do_treino where chave = ?', [chave]);
+    });
+  }
 
   lerIniciosDoTreino(): Promise<Record<string, string>> {
     return this.emFila({}, async (b) =>
@@ -792,7 +1075,8 @@ export class RepositorioSqlite implements RepositorioLocal {
           "update sessao_concluida set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'",
         );
         const agua = await t.rodar("update agua_do_dia set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
-        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas;
+        const notas = await t.rodar("update nota_de_exercicio set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
+        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + notas.alteradas;
       }),
     );
   }
@@ -818,6 +1102,9 @@ export class RepositorioSqlite implements RepositorioLocal {
     await t.rodar('delete from carga_trabalho');
     // O início do treino é só do aparelho e não é fila: sai com o resto dos dados da pessoa.
     await t.rodar('delete from inicio_do_treino');
+    // Notas e mídia (D5/D6) não ficam na fila retida: saem na recusa da sessão e no "Sair", como o resto do que é da pessoa.
+    await t.rodar('delete from nota_de_exercicio');
+    await t.rodar('delete from midia_pendente');
   }
 
   reterSoAFila(): Promise<number> {

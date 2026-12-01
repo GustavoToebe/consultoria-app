@@ -151,6 +151,24 @@ export type CodigoDeErroDaAgenda =
   | 'HORARIO_OCUPADO' | 'COMPROMISSO_NO_FUTURO' | 'SERIE_SEM_OCORRENCIAS' | 'ALUNO_INATIVO' | 'ALUNO_ANONIMIZADO'
   | 'CONFLITO_EDICAO';
 
+/** O que aconteceu com o compromisso (`GET /agenda/compromissos/{id}/historico`): só texto fixo e nomes já visíveis à equipe. */
+export type TipoDoHistorico = 'CRIADO' | 'REMARCADO' | 'REALIZADO' | 'FALTOU' | 'CANCELADO' | 'REATIVADO';
+export interface EventoDoHistorico {
+  tipo: TipoDoHistorico;
+  porNome: string | null;
+  /** Instante ISO. */
+  em: string;
+  /** Só no `REMARCADO`: o início anterior (instante ISO). */
+  de: string | null;
+  /** Só em `REALIZADO` e `FALTOU`: o aluno. */
+  alunoNome: string | null;
+}
+
+/** Do mais antigo ao mais novo; vazio no compromisso de antes do histórico. */
+export interface HistoricoDoCompromisso {
+  eventos: EventoDoHistorico[];
+}
+
 // ---- Calendário: agendas pessoais e eventos sem aluno (`agenda/AgendaCalendarioDtos`) ----
 
 /** Chaves da paleta fixa das agendas (D7); o app tem o par claro e escuro de cada uma em `tema/tokens` (`PALETA_DA_AGENDA`). */
@@ -206,6 +224,8 @@ export interface EventoRequest {
   hora: string | null;
   duracaoMinutos: number | null;
   repeticao: RepeticaoDeEvento | null;
+  /** As notificações da série (0 a 5, de 1 a 40320 minutos antes). Ausente: ao criar, nenhuma; ao alterar, mantém as gravadas. */
+  lembretesMinutos?: number[];
   versao?: number;
 }
 
@@ -256,6 +276,8 @@ export interface OcorrenciaDeEvento {
   local: string | null;
   descricao: string | null;
   recorrente: boolean;
+  /** As notificações da série (vazia = nenhuma). */
+  lembretesMinutos: number[];
 }
 
 /** O evento (a regra) e, em `ocorrencia`, a pedida (ou a primeira); nula se essa foi cancelada. */
@@ -274,6 +296,8 @@ export interface EventoDetalhe {
   repeticao: RepeticaoDeEvento | null;
   versao: number;
   ocorrencia: OcorrenciaDeEvento | null;
+  /** As notificações da série (vazia = nenhuma). */
+  lembretesMinutos: number[];
 }
 
 /** Um dia do resumo do Ano: só contagens. Dias sem nada não aparecem. */
@@ -325,10 +349,11 @@ export interface AlvoDoEvento {
 /**
  * Códigos de erro (`codigo`) das agendas pessoais e dos eventos. 400: `AGENDA_INVALIDA` (nome), `COR_INVALIDA`,
  * `EVENTO_INVALIDO`, `REPETICAO_INVALIDA`, `EVENTO_SEM_SERIE`, `OCORRENCIA_OBRIGATORIA`, `DATA_SO_NESTA_OCORRENCIA`,
- * `AGENDA_SO_NA_SERIE_TODA`, `PERIODO_INVALIDO`, `FILTRO_INVALIDO` (`meus` junto de `responsavel`). 409:
- * `LIMITE_DE_AGENDAS`, `AGENDA_NOME_EM_USO`, `LIMITE_DE_EVENTOS`, `CONFLITO_EDICAO`.
+ * `AGENDA_SO_NA_SERIE_TODA`, `LEMBRETES_SO_NA_SERIE` (escopo `ESTA` com notificações diferentes), `PERIODO_INVALIDO`,
+ * `FILTRO_INVALIDO` (`meus` junto de `responsavel`). 422: `EVENTO_INVALIDO` com `fieldErrors` em `lembretesMinutos` ou
+ * `lembretesMinutos[i]`. 409: `LIMITE_DE_AGENDAS`, `AGENDA_NOME_EM_USO`, `LIMITE_DE_EVENTOS`, `CONFLITO_EDICAO`.
  */
 export type CodigoDeErroDoCalendario =
   | 'AGENDA_INVALIDA' | 'COR_INVALIDA' | 'EVENTO_INVALIDO' | 'REPETICAO_INVALIDA' | 'EVENTO_SEM_SERIE'
-  | 'OCORRENCIA_OBRIGATORIA' | 'DATA_SO_NESTA_OCORRENCIA' | 'AGENDA_SO_NA_SERIE_TODA' | 'PERIODO_INVALIDO'
+  | 'OCORRENCIA_OBRIGATORIA' | 'DATA_SO_NESTA_OCORRENCIA' | 'AGENDA_SO_NA_SERIE_TODA' | 'LEMBRETES_SO_NA_SERIE' | 'PERIODO_INVALIDO'
   | 'FILTRO_INVALIDO' | 'LIMITE_DE_AGENDAS' | 'AGENDA_NOME_EM_USO' | 'LIMITE_DE_EVENTOS' | 'CONFLITO_EDICAO';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { ALUNO, erroApi, sessao, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
@@ -23,6 +23,18 @@ const margens = (el: Element) => {
 };
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+/** O índice inteiro dentro da janela (o cartão nunca passa da base: a lista rola por dentro). */
+async function cabeNaJanela(indice: Locator) {
+  await expect(async () => {
+    const { topo, base, janela } = await indice.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return { topo: b.top, base: b.bottom, janela: window.innerHeight };
+    });
+    expect(topo).toBeGreaterThanOrEqual(0);
+    expect(base).toBeLessThanOrEqual(janela);
+  }).toPass({ timeout: 5_000 });
+}
 
 // Arranjo pela largura do item de Configurações (menu aberto, lista de 300 à esquerda): 390 é a rota inteira e 1280 tem ~700,
 // só o texto; 1600 tem ~1030, índice | texto (versão, PDF e notas no topo); de 1920 a 3440, as três colunas.
@@ -69,7 +81,11 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
         await expect(indice).toHaveCount(0);
       } else {
         await expect(indice).toBeVisible();
+        // O cartão "Nesta página" das três telas (`ui/IndiceDeSecoes`): o número no quadradinho, o nome acessível com o número.
+        await expect(indice.getByTestId('cartao')).toHaveCount(1);
         await expect(indice.getByRole('button')).toHaveCount(8);
+        await expect(indice.getByRole('button', { name: '1. O que é este aplicativo' })).toContainText('O que é este aplicativo');
+        await cabeNaJanela(indice);
         await expect(indice.getByRole('button', { name: '1. O que é este aplicativo' })).toHaveAttribute('aria-current', 'location');
 
         // O índice fica à esquerda do texto, com o vão de 24.
@@ -130,6 +146,7 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
         await expect(botao('8. Contato')).toHaveAttribute('aria-current', 'location');
         // Parados ao rolar: o índice (e a coluna, com o "Baixar PDF") continuam à vista no fim do texto.
         await expect(indice).toBeInViewport();
+        await cabeNaJanela(indice);
         if (larga) {
           await expect(lateral).toBeInViewport();
           await expect(lateral.getByRole('button', { name: 'Baixar PDF' })).toBeInViewport();
@@ -221,3 +238,34 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
     });
   });
 }
+
+// Capturas (só com `E2E_CAPTURAS`, fora do git): a página da equipe nas quatro larguras e nos dois temas; com índice, ele
+// cabe na janela também numa janela baixa (o aviso de privacidade, com mais seções).
+const CAPTURAS = process.env.E2E_CAPTURAS;
+for (const largura of [1366, 1920, 2560, 3440]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`captura dos termos ${largura}px, ${tema.toLowerCase()}`, async ({ page }) => {
+      test.skip(!CAPTURAS, 'sem E2E_CAPTURAS');
+      await abrirTermosDaEquipe(page, largura, tema);
+      await expect(page.getByRole('heading', { level: 3, name: '1. O que é este aplicativo' })).toBeVisible();
+      const indice = page.getByRole('navigation', { name: 'Nesta página' });
+      if (largura >= 1920) await cabeNaJanela(indice);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${CAPTURAS}/termos-${largura}-${tema.toLowerCase()}.png` });
+    });
+  }
+}
+
+test('1920px numa janela baixa (600): o índice do aviso de privacidade cabe na janela e rola por dentro', async ({ page }) => {
+  await abrirTermosDaEquipe(page, 1920, 'CLARO');
+  await page.setViewportSize({ width: 1920, height: 600 });
+  await page.getByRole('tab', { name: 'Aviso de privacidade' }).click();
+  const indice = page.getByRole('navigation', { name: 'Nesta página' });
+  await expect(indice.getByRole('button')).toHaveCount(10);
+  await cabeNaJanela(indice);
+  const ultimo = indice.getByRole('button').last();
+  await ultimo.scrollIntoViewIfNeeded();
+  await ultimo.click();
+  await expect(ultimo).toHaveAttribute('aria-current', 'location');
+  await cabeNaJanela(indice);
+});

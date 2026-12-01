@@ -1,0 +1,291 @@
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import type { DiaDeTreino, PainelAluno, RecordesDoPacote, SessoesConcluidasResponse } from '../src/api/tipos';
+import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { ALUNO, sessao, simularApi } from './api-falsa';
+
+/**
+ * "Mandou bem!" e o cartão para compartilhar (Engajamento 0.4 refeito com a D10, 30/11). Abre direto no endereço da
+ * comemoração com o treino já concluído no servidor (sem passar pelo Salvar treino): dois exercícios fictícios da
+ * biblioteca com três séries cada, feitas hoje (19/10/2026), o servidor com 5 treinos concluídos e uma foto no treino.
+ * O pacote diz que o melhor de antes é 60 kg na mesa e 50 kg na cadeira: hoje há um recorde em cada.
+ */
+const VERSAO = 't0000000-0000-4000-8000-000000000002';
+const CONCLUIDO = '/aluno/sessao/sx/concluido?data=2026-10-19';
+const SESSAO_ID = 'c0000000-0000-4000-8000-0000000000aa';
+const RECORDES: RecordesDoPacote = {
+  ate: '2026-10-19',
+  exercicios: {
+    x1: { maiorCarga: 60, maiorVolume: 600, repeticoesPorCarga: [{ carga: 60, repeticoes: 10 }] },
+    x2: { maiorCarga: 50, maiorVolume: 500, repeticoesPorCarga: [{ carga: 50, repeticoes: 10 }] },
+  },
+};
+
+const serie = (uid: string, carga: number, repeticoes: number) => ({
+  id: `id-${uid}`, serieUid: uid, tipo: 'WORKING', trabalho: true, carga, unidade: 'kg', repeticoes, concluida: true, observacao: null,
+});
+
+interface Opcoes {
+  tema?: 'CLARO' | 'ESCURO';
+  reduzido?: boolean;
+  comFoto?: boolean;
+  semVia?: boolean;
+  /** Celular: o navegador compartilha arquivo (Stories e "Mais" aparecem). */
+  compartilha?: boolean;
+  /** Foto em faixas de cor (para ver o recorte nas capturas) no lugar da verde. */
+  listrada?: boolean;
+}
+
+/** Um JPEG verde de verdade (gerado no próprio navegador), para conferir que a foto entra no PNG. */
+async function jpegVerde(page: Page, listrada = false): Promise<Buffer> {
+  const base64 = await page.evaluate((faixas) => {
+    const c = document.createElement('canvas');
+    c.width = faixas ? 600 : 120;
+    c.height = faixas ? 800 : 160;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#00FF00';
+    x.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; faixas && i < 10; i++) {
+      x.fillStyle = `hsl(${i * 36}, 55%, 45%)`;
+      x.fillRect(0, i * 80, c.width, 80);
+    }
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+  }, listrada);
+  return Buffer.from(base64, 'base64');
+}
+
+async function abrir(page: Page, o: Opcoes = {}) {
+  const jpeg = o.comFoto ? await jpegVerde(page, o.listrada) : null;
+  if (o.compartilha) {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: async () => undefined, configurable: true });
+    });
+  }
+  await page.addInitScript(
+    ({ id, tema, reduzido }) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema, ...(reduzido ? { movimento: 'REDUZIDO' } : {}) })),
+    { id: ALUNO.id, tema: o.tema ?? 'CLARO', reduzido: !!o.reduzido },
+  );
+  await fixarHoje(page);
+  const sx = sessaoFalsa('sx', 'Posterior de coxa', 1, 2);
+  sx.exercicios[0] = { ...sx.exercicios[0]!, exercicioId: 'x1', nome: 'Mesa flexora' };
+  sx.exercicios[1] = { ...sx.exercicios[1]!, exercicioId: 'x2', nome: 'Cadeira flexora' };
+  const base = await sessaoDeAlunoComTreino(page, [sx]);
+  const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
+  const execucoes: DiaDeTreino[] = [{
+    data: '2026-10-19',
+    sessoes: [{
+      sessaoUid: 'sx', sessao: 'Posterior de coxa', planoVersaoId: VERSAO,
+      exercicios: [
+        { exercicioUid: 'sxe1', exercicioId: 'x1', nome: 'Mesa flexora', series: [serie('sxe1-s1', 70, 9), serie('sxe1-s2', 60, 8), serie('sxe1-s3', 60, 8)] },
+        { exercicioUid: 'sxe2', exercicioId: 'x2', nome: 'Cadeira flexora', series: [serie('sxe2-s1', 55, 8), serie('sxe2-s2', 45, 10), serie('sxe2-s3', 45, 10)] },
+      ],
+    }],
+  }];
+  const api = await simularApi(page, {
+    ...base,
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+    'GET /aluno/painel': {
+      corpo: { ...painel, marca: { ...painel.marca, corPrimaria: '#C62828', ...(o.semVia ? { mostrarViaOvertraining: false } : {}) }, recordes: RECORDES },
+    },
+    'GET /aluno/execucoes': { corpo: execucoes },
+    'GET /aluno/sessoes-concluidas': {
+      corpo: {
+        totalConcluidos: 5,
+        sessoes: [{ id: SESSAO_ID, planoVersaoId: VERSAO, sessaoUid: 'sx', data: '2026-10-19', concluida: true, resultado: 'COMPLETA', duracaoSegundos: 3120, comentario: null, ...(o.comFoto ? { midias: 1 } : {}) }],
+      } satisfies SessoesConcluidasResponse,
+    },
+    'GET /aluno/sessoes-concluidas/{id}/midias': { corpo: { midias: [{ id: 'm0000000-0000-4000-8000-000000000001', tipo: 'FOTO', ordem: 0, tamanho: jpeg?.length ?? 0 }] } },
+    'GET /aluno/sessoes-concluidas/{id}/midias/{m}/arquivo': (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpeg ?? Buffer.alloc(0) }),
+  });
+  await page.goto(CONCLUIDO);
+  await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
+  return api;
+}
+
+const cartao = (page: Page) => page.getByRole('img', { name: /^Cartão do treino/ });
+
+async function capturar(page: Page, nome: string) {
+  const pasta = process.env.E2E_CAPTURAS;
+  if (!pasta) return;
+  mkdirSync(pasta, { recursive: true });
+  await page.screenshot({ path: path.join(pasta, `mandou-bem-${nome}.png`) });
+}
+
+/** Baixa o PNG e devolve largura, altura e a cor de um ponto (lida num canvas da página). */
+async function baixar(page: Page, x: number, y: number) {
+  const baixando = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar imagem' }).click();
+  const arquivo = await baixando;
+  const bytes = readFileSync((await arquivo.path())!);
+  expect(bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
+  const pixel = await page.evaluate(async ({ b64, x, y }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    return Array.from(ctx.getImageData(x, y, 1, 1).data);
+  }, { b64: bytes.toString('base64'), x, y });
+  return { nome: arquivo.suggestedFilename(), largura: bytes.readUInt32BE(16), altura: bytes.readUInt32BE(20), pixel };
+}
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`"Mandou bem!": número, números do treino, recordes e cartão (${largura} px, ${tema.toLowerCase()})`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const api = await abrir(page, { tema });
+      await expect(page.getByText('Esse é o seu 5º treino', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Duração: 52 min', { exact: true })).toBeVisible();
+      // 70×9 + 60×8 + 60×8 + 55×8 + 45×10 + 45×10 = 2.930 kg; seis séries marcadas.
+      await expect(page.getByLabel('Volume: 2.930 kg', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Séries: 6', { exact: true })).toBeVisible();
+      await expect(page.getByText('2 recordes: Mesa flexora 70 kg × 9 · Cadeira flexora 55 kg × 8', { exact: true })).toBeVisible();
+      // Sem foto, o cartão abre na cor da marca, Stories; com o "via Overtraining" (padrão) e a contagem acessível.
+      await expect(cartao(page)).toHaveAttribute('aria-label',
+        'Cartão do treino, modelo Cor da marca, Stories 9:16: 5º treino, Posterior de coxa · 19/10. Duração 52 minutos, volume 2.930 kg, 6 séries. Equipe Teste.');
+      await expect(page.getByRole('tab')).toHaveCount(4);
+      await expect(page.getByRole('tab', { name: 'Modelo 1 de 4: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
+      await expect(cartao(page).getByText('via Overtraining')).toHaveCount(1);
+      // O interruptor do volume saiu (D10) e o texto diz o que o cartão não mostra.
+      await expect(page.getByRole('switch', { name: 'Mostrar o volume no cartão' })).toHaveCount(0);
+      await expect(page.getByText(/O cartão não mostra peso corporal, medidas nem dieta\./)).toBeVisible();
+      // Stories e "Mais" só onde o navegador compartilha arquivo (recurso que não existe não aparece); "Baixar" sempre.
+      const compartilha = await page.evaluate(() => !!navigator.canShare?.({ files: [new File([''], 't.png', { type: 'image/png' })] }));
+      await expect(page.getByRole('button', { name: 'Stories (Instagram)' })).toHaveCount(compartilha ? 1 : 0);
+      await expect(page.getByRole('button', { name: 'Mais opções de compartilhar' })).toHaveCount(compartilha ? 1 : 0);
+      await expect(page.getByRole('button', { name: 'Baixar imagem' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await capturar(page, `comemoracao-${largura}-${tema.toLowerCase()}`);
+      await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
+      await capturar(page, `comemoracao-cartao-${largura}-${tema.toLowerCase()}`);
+
+      // Botões e pontinhos trocam o modelo; o "anterior" do primeiro vai ao último.
+      await page.getByRole('button', { name: 'Próximo modelo' }).click();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Escuro, Stories 9:16/);
+      await page.getByRole('button', { name: 'Modelo anterior' }).click();
+      await page.getByRole('button', { name: 'Modelo anterior' }).click();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Lista de exercícios/);
+      await expect(cartao(page).getByText('3× Mesa flexora')).toHaveCount(1);
+      await page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' }).click();
+      await expect(page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' })).toHaveAttribute('aria-selected', 'true');
+
+      // Deslizar para a esquerda vai ao próximo (Claro → Lista).
+      const area = (await page.getByTestId('area-de-deslizar').boundingBox())!;
+      await page.mouse.move(area.x + area.width * 0.8, area.y + area.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(area.x + area.width * 0.2, area.y + area.height / 2 + 5, { steps: 10 });
+      await page.mouse.up();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Lista de exercícios/);
+
+      // Feed 4:5: prévia e arquivo na proporção escolhida.
+      await page.getByRole('radio', { name: 'Feed 4:5' }).click();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /Feed 4:5/);
+      const caixa = (await cartao(page).locator('svg').boundingBox())!;
+      expect(Math.abs(caixa.width / caixa.height - 0.8)).toBeLessThan(0.02);
+      const feed = await baixar(page, 10, 10);
+      expect(feed.nome).toBe('treino-2026-10-19-feed.png');
+      expect([feed.largura, feed.altura]).toEqual([1080, 1350]);
+      await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
+      await capturar(page, `comemoracao-feed-lista-${largura}-${tema.toLowerCase()}`);
+      await page.getByRole('radio', { name: 'Stories 9:16' }).click();
+      const stories = await baixar(page, 10, 10);
+      expect([stories.nome, stories.largura, stories.altura]).toEqual(['treino-2026-10-19-stories.png', 1080, 1920]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para dentro do PNG baixado', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await abrir(page, { comFoto: true });
+  await expect(page.getByRole('tab')).toHaveCount(5);
+  await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Cor da marca, Stories 9:16/);
+  await page.getByRole('tab', { name: 'Modelo 5 de 5: Com foto' }).click();
+  await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Com foto, Stories 9:16/);
+  await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
+  await capturar(page, 'comemoracao-com-foto-390');
+  // No meio da imagem (faixa da foto, pouco escurecida) o verde domina.
+  const { pixel, largura, altura } = await baixar(page, 540, 900);
+  expect([largura, altura]).toEqual([1080, 1920]);
+  const [r, g, b] = pixel as [number, number, number];
+  expect(g).toBeGreaterThan(150);
+  expect(g).toBeGreaterThan(r + 80);
+  expect(g).toBeGreaterThan(b + 80);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('copiar texto põe o resumo na área de transferência e avisa; "via Overtraining" desligado some do cartão', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await abrir(page, { semVia: true });
+  await expect(cartao(page).getByText('via Overtraining')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Copiar texto' }).click();
+  await expect(page.getByText('Texto copiado', { exact: true })).toBeVisible();
+  // A área de transferência do Windows devolve as quebras como CRLF.
+  const texto = (await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n');
+  expect(texto).toBe(
+    'Treino concluído: Posterior de coxa · 19/10\nDuração: 52 min\nVolume: 2.930 kg\nSéries: 6\n2 recordes: Mesa flexora 70 kg × 9 · Cadeira flexora 55 kg × 8',
+  );
+});
+
+test('"Concluído" volta ao Início; com "Reduzir animações" o 🎉 fica parado', async ({ page }) => {
+  await abrir(page, { reduzido: true });
+  await expect(page.getByTestId('emoji-da-comemoracao')).toBeVisible();
+  await expect(page.getByTestId('emoji-animado')).toHaveCount(0);
+  await capturar(page, 'comemoracao-reduzido-1280');
+  await page.getByRole('button', { name: 'Concluído', exact: true }).click();
+  await expect(page).toHaveURL(/\/aluno$/);
+});
+
+test('sem "Reduzir animações" o 🎉 anima', async ({ page }) => {
+  await abrir(page);
+  await expect(page.getByTestId('emoji-animado')).toHaveCount(1);
+});
+
+const MODELOS = [['Cor da marca', 'marca'], ['Escuro', 'escuro'], ['Claro', 'claro'], ['Lista de exercícios', 'lista'], ['Com foto', 'foto']] as const;
+
+for (const tema of ['ESCURO', 'CLARO'] as const) {
+  const t = tema.toLowerCase();
+  test(`celular: cada modelo em 9:16 e 4:5, as quatro ações e sem "via Overtraining" (390px, ${t})`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
+    await expect(page.getByRole('tab')).toHaveCount(5);
+    await page.waitForTimeout(1000); // o 🎉 termina de entrar
+    await capturar(page, `celular-topo-${t}`);
+    for (const [formato, sufixo] of [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const) {
+      await page.getByRole('radio', { name: formato }).click();
+      for (const [rotulo, id] of MODELOS) {
+        await page.getByRole('tab', { name: new RegExp(`: ${rotulo}$`) }).click();
+        await expect(cartao(page)).toHaveAttribute('aria-label', new RegExp(`modelo ${rotulo}, ${formato}`));
+        await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await capturar(page, `celular-cartao-${sufixo}-${id}-${t}`);
+      }
+    }
+    // As quatro ações onde o navegador compartilha arquivo; "Copiar texto" confirma com o aviso.
+    for (const nome of ['Stories (Instagram)', 'Mais opções de compartilhar', 'Copiar texto', 'Baixar imagem']) {
+      await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Baixar imagem' }).scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Copiar texto' }).click();
+    await expect(page.getByText('Texto copiado', { exact: true })).toBeVisible();
+    await capturar(page, `celular-acoes-${t}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`celular: sem "via Overtraining" (390px, ${t})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await abrir(page, { tema, semVia: true });
+    await expect(cartao(page).getByText('via Overtraining')).toHaveCount(0);
+    await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await capturar(page, `celular-cartao-9x16-marca-sem-via-${t}`);
+  });
+}

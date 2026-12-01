@@ -1,0 +1,164 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+import type { Compromisso } from '../../api/agendaTipos';
+import { itemDeCompromisso } from '../../dominio/agendaCalendario';
+import { EditorDaAgenda } from './EditorDaAgenda';
+
+/**
+ * O editor unificado (30/11) sobre os hooks e as regras de verdade, com a API, a sessão, o tema e as peças de `ui/` trocadas
+ * por versões mínimas que expõem rótulo, valor e toque: segmento só ao criar, escopo de série com a data travada, Salvar
+ * sem envio duplo, 422 no campo, rascunho que sobrevive ao erro e sem permissão. Só dados fictícios.
+ */
+jest.mock('../../api/rotas', () => ({
+  criarCompromisso: jest.fn(), alterarCompromisso: jest.fn(), listarAlunosOcupados: jest.fn(() => Promise.resolve([])),
+  listarAlunos: jest.fn(() => Promise.resolve({ itens: [], total: 0 })), listarCompromissos: jest.fn(() => Promise.resolve([])),
+  responsaveisEquipe: jest.fn(() => Promise.resolve([{ id: 'u1', nome: 'Treinador Fictício' }])), listarAgendasPessoais: jest.fn(() => Promise.resolve([])),
+  detalheDoEvento: jest.fn(), criarEvento: jest.fn(), alterarEvento: jest.fn(), criarAgendaPessoal: jest.fn(), cruzamentosDoEvento: jest.fn(() => Promise.resolve(null)),
+}));
+let mockPode = true;
+jest.mock('../../sessao/SessaoProvider', () => ({
+  useSessao: () => ({ pode: () => mockPode, usuario: { id: 'u1', papel: 'TREINADOR' }, offline: true }),
+}));
+jest.mock('../../tema/TemaProvider', () => ({
+  useTema: () => ({ cores: new Proxy({}, { get: () => '#000000' }), fatorTexto: 1, bordas: { bloco: 1 } }),
+}));
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../../comunidade/useFecharComAviso', () => ({ useFecharComAviso: (_v: boolean, _a: boolean, fechar: () => void) => ({ fechar, aviso: null }) }));
+
+const h = (...a: unknown[]) => (require('react').createElement as (...x: unknown[]) => unknown)(...a);
+const RN = () => require('react-native') as typeof import('react-native');
+const Toque = ({ rotulo, aoTocar, desabilitado }: { rotulo: string; aoTocar?: () => void; desabilitado?: boolean }) =>
+  h(RN().Pressable, { accessibilityLabel: rotulo, onPress: desabilitado ? undefined : aoTocar }, h(RN().Text, null, rotulo));
+const passa = ({ children }: { children?: unknown }) => h(RN().View, null, children);
+const Rotulado = (tipo: string) => (p: { rotulo?: string; descricao?: string; erro?: string | null; children?: unknown }) =>
+  h(RN().View, { testID: `${tipo}:${p.rotulo ?? p.descricao ?? ''}`, ...p }, p.erro ? h(RN().Text, null, `erro: ${p.erro}`) : null, p.children as never);
+jest.mock('../../ui/Botao', () => ({ Botao: Toque }));
+jest.mock('../../ui/IconeBotao', () => ({ IconeBotao: Toque }));
+jest.mock('../../ui/Folha', () => ({
+  Folha: ({ titulo, children, rodape, statusDoRodape }: { titulo: string; children?: unknown; rodape?: unknown; statusDoRodape?: unknown }) =>
+    h(RN().View, { testID: `folha:${titulo}` }, children, statusDoRodape, rodape),
+}));
+jest.mock('../../ui/Grade', () => ({ Grade: passa }));
+jest.mock('./itemDaAgenda', () => ({ MarcadorDaAgenda: () => null }));
+jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: passa }));
+jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: ({ texto }: { texto: string }) => h(RN().Text, null, texto) }));
+jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => h(RN().Text, null, children) }));
+jest.mock('../../ui/Estados', () => ({
+  Alerta: ({ texto }: { texto: string }) => h(RN().Text, null, texto),
+  MensagemErro: ({ texto }: { texto: string }) => h(RN().Text, null, `rodapé: ${texto}`),
+}));
+jest.mock('../../ui/Campo', () => ({ Campo: Rotulado('campo'), MensagemDeErro: ({ erro }: { erro: string }) => h(RN().Text, null, `erro: ${erro}`) }));
+jest.mock('../../ui/Campos', () => ({ CampoData: Rotulado('data'), Interruptor: Rotulado('interruptor') }));
+jest.mock('../../ui/Escolha', () => ({ Escolha: Rotulado('escolha') }));
+jest.mock('../../ui/EscolhaEmFolha', () => ({ EscolhaEmFolha: Rotulado('lista') }));
+
+const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+const rotas = require('../../api/rotas') as Record<string, jest.Mock>;
+
+const compromisso = (extra: Partial<Compromisso> = {}): Compromisso => ({
+  id: 'c1', responsavelId: 'u1', responsavelNome: 'Treinador Fictício', inicio: '2030-11-05T12:00:00Z', fim: '2030-11-05T13:00:00Z', data: '2030-11-05',
+  hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 3, serieId: null,
+  ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30], participantes: [{ id: 'a1', nome: 'Aluno Fictício', situacao: 'AGENDADO' }],
+  ...extra,
+});
+
+const montados: import('react-test-renderer').ReactTestRenderer[] = [];
+afterEach(async () => { await Renderer.act(async () => { montados.splice(0).forEach((m) => m.unmount()); }); });
+
+async function montar(elemento: unknown) {
+  let raiz!: import('react-test-renderer').ReactTestRenderer;
+  await Renderer.act(async () => { raiz = Renderer.create(elemento as never); montados.push(raiz); });
+  const achar = (id: string) => raiz.root.find((x) => x.props.testID === id);
+  const existe = (id: string) => raiz.root.findAll((x) => x.props.testID === id).length > 0;
+  const tocar = async (rotulo: string) => {
+    const alvo = raiz.root.find((x) => x.props.accessibilityLabel === rotulo && x.props.onPress !== undefined);
+    await Renderer.act(async () => { (alvo.props.onPress as () => void)(); });
+  };
+  const textos = () => raiz.root.findAllByType(RN().Text).map((t) => [t.props.children].flat().join('')).join(' | ');
+  return { raiz, achar, existe, tocar, textos };
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  jest.clearAllMocks();
+  mockPode = true;
+});
+
+describe('EditorDaAgenda', () => {
+  it('ao criar mostra o segmento de tipo; o evento tem título e as notificações sugerem 30 min', async () => {
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} inicial={{ tipo: 'EVENTO', data: '2030-11-05', hora: '09:00' }} />);
+    expect(t.existe('folha:Criar')).toBe(true);
+    const segmento = t.achar('escolha:O que criar');
+    expect(segmento.props.valor).toBe('evento');
+    expect(t.existe('campo:Título')).toBe(true);
+    expect(t.textos()).toContain('Notificações · 1 de 5');
+    // Troca para o compromisso: sem título, com alunos "0 de 20".
+    await Renderer.act(async () => { (segmento.props.aoMudar as (v: string) => void)('compromisso'); });
+    expect(t.existe('campo:Título')).toBe(false);
+    expect(t.textos()).toContain('Alunos · [object Object] de [object Object] | 0 | 20 | Nenhum aluno escolhido ainda.');
+  });
+
+  it('editar um compromisso de série: sem segmento, "Só este" de partida e a data travada fora dele, com o motivo', async () => {
+    const c = compromisso({ serieId: 's1', ocorrenciaDaSerie: 2, totalDaSerie: 8 });
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} editar={itemDeCompromisso(c)} />);
+    expect(t.existe('folha:Editar compromisso')).toBe(true);
+    expect(t.existe('escolha:O que criar')).toBe(false);
+    const escopo = t.achar('escolha:Salvar em');
+    expect(escopo.props.valor).toBe('ESTA');
+    expect(t.achar('data:Data').props.desabilitado).toBe(false);
+    await Renderer.act(async () => { (escopo.props.aoMudar as (v: string) => void)('TODAS'); });
+    expect(t.achar('data:Data').props.desabilitado).toBe(true);
+    expect(t.textos()).toContain('A data só muda em "Só este".');
+    // A repetição não aparece ao editar o compromisso (a API recusa).
+    expect(t.existe('lista:Repetição')).toBe(false);
+  });
+
+  it('Salvar não envia duas vezes; salvo, avisa e fecha; o escopo escolhido vai ao pedido', async () => {
+    let resolver!: (c: Compromisso) => void;
+    rotas.alterarCompromisso.mockImplementation(() => new Promise((r) => { resolver = r; }));
+    const aoSalvar = jest.fn();
+    const aoFechar = jest.fn();
+    const c = compromisso({ serieId: 's1', ocorrenciaDaSerie: 2, totalDaSerie: 8 });
+    const t = await montar(<EditorDaAgenda visivel aoFechar={aoFechar} aoSalvar={aoSalvar} editar={itemDeCompromisso(c)} />);
+    await Renderer.act(async () => { (t.achar('escolha:Salvar em').props.aoMudar as (v: string) => void)('SEGUINTES'); });
+    await t.tocar('Salvar');
+    await t.tocar('Salvar').catch(() => undefined);
+    expect(rotas.alterarCompromisso).toHaveBeenCalledTimes(1);
+    expect(rotas.alterarCompromisso.mock.calls[0][2]).toBe('SEGUINTES');
+    await Renderer.act(async () => { resolver(c); });
+    expect(aoSalvar).toHaveBeenCalledTimes(1);
+    expect(aoFechar).toHaveBeenCalled();
+  });
+
+  it('sem aluno a conferência local barra; 422 da API vai ao campo e o rascunho continua; 409 vai ao rodapé', async () => {
+    const { ErroApi } = require('@plataforma/web') as typeof import('@plataforma/web');
+    rotas.listarAlunos.mockResolvedValue({ itens: [{ id: 'a1', nome: 'Aluno Fictício' }], total: 1 });
+    rotas.criarCompromisso
+      .mockRejectedValueOnce(new ErroApi(422, 'COMPROMISSO_INVALIDO', 'Inválido.', [{ field: 'local', message: 'Local recusado.' }]))
+      .mockRejectedValueOnce(new ErroApi(409, 'CONFLITO_EDICAO', 'Conflito.'));
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} inicial={{ data: '2030-11-05', hora: '09:00' }} />);
+    await t.tocar('Salvar');
+    expect(rotas.criarCompromisso).not.toHaveBeenCalled();
+    expect(t.textos()).toContain('rodapé: Confira os campos destacados.');
+    await Renderer.act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    await Renderer.act(async () => { (t.achar('lista:Aluno').props.aoMudar as (id: string) => void)('a1'); });
+    await t.tocar('Salvar');
+    expect(rotas.criarCompromisso).toHaveBeenCalledTimes(1);
+    expect(t.achar('campo:Local (opcional)').props.erro).toBe('Local recusado.');
+    expect(t.textos()).toContain('Aluno Fictício');
+    await t.tocar('Salvar');
+    expect(t.textos()).toContain('rodapé: Outra pessoa alterou este compromisso.');
+    expect(t.textos()).toContain('Aluno Fictício');
+  });
+
+  it('sem AGENDA_ALTERAR mostra o motivo e só "Fechar"', async () => {
+    mockPode = false;
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} />);
+    expect(t.textos()).toContain('Você não tem permissão para alterar a agenda.');
+    expect(t.textos()).not.toContain('Salvar');
+  });
+
+  it('fechado não desenha nada', async () => {
+    const t = await montar(<EditorDaAgenda visivel={false} aoFechar={jest.fn()} aoSalvar={jest.fn()} />);
+    expect(t.raiz.toJSON()).toBeNull();
+  });
+});

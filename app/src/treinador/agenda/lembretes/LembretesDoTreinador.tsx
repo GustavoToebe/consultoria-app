@@ -2,11 +2,13 @@ import { usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { listarCompromissos } from '../../../api/rotas';
+import { listarCompromissos, listarEventos } from '../../../api/rotas';
 import {
   desligarLembretesDeCompromisso, encerrarLembretesDeCompromisso, iniciarLembretesDeCompromisso,
   reagendarLembretesDeCompromisso,
 } from '../../../aluno/compromissos/lembretes';
+import type { OcorrenciaDeEvento } from '../../../api/agendaTipos';
+import { eventosParaLembrete } from '../../../dominio/agendaEvento';
 import { hojeEmBrasilia } from '../../../dominio/agendaPresencial';
 import { somarDias } from '../../../dominio/formatos';
 import { compromissosDoResponsavelParaLembrete, type CompromissoParaLembrete } from '../../../dominio/lembretesCompromisso';
@@ -23,7 +25,9 @@ const JANELA_EM_DIAS = 60;
  * no prefixo, para os compromissos em que ele é o responsável. Não desenha nada; vive no layout do treinador. Só no celular
  * (na web não há notificação, D8) e só com a preferência `lembretesCompromisso` ligada e `AGENDA_LER`. A lista é buscada
  * ao abrir, a cada troca de tela (como o ponto do menu) e quando o app volta para a frente, então marcar, remarcar ou
- * cancelar valem na tela seguinte. Sair da conta apaga os lembretes dele.
+ * cancelar valem na tela seguinte. Sair da conta apaga os lembretes dele. Os eventos pessoais dele (A3 do plano de 30/11)
+ * entram na MESMA lista (o agendador apaga tudo do prefixo e agenda de novo: duas listas se apagariam), com o mesmo texto
+ * fixo, sem o título do evento; falhar a leitura dos eventos não derruba a dos compromissos.
  */
 export function LembretesDoTreinador() {
   const { usuario, pode, aoSair } = useSessao();
@@ -37,8 +41,12 @@ export function LembretesDoTreinador() {
     ativo && ligado ? `lembretes-do-treinador:${usuarioId}:${caminho}` : null,
     async (): Promise<CompromissoParaLembrete[]> => {
       const hoje = hojeEmBrasilia();
-      const lista = await listarCompromissos({ de: hoje, ate: somarDias(hoje, JANELA_EM_DIAS), responsavel: usuarioId, situacoes: ['AGENDADO'] });
-      return compromissosDoResponsavelParaLembrete(lista, usuarioId as string);
+      const ate = somarDias(hoje, JANELA_EM_DIAS);
+      const [lista, eventos] = await Promise.all([
+        listarCompromissos({ de: hoje, ate, responsavel: usuarioId, situacoes: ['AGENDADO'] }),
+        listarEventos({ de: hoje, ate }).catch((): OcorrenciaDeEvento[] => []),
+      ]);
+      return [...compromissosDoResponsavelParaLembrete(lista, usuarioId as string), ...eventosParaLembrete(eventos)];
     },
   );
   const { recarregar } = carga;

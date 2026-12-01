@@ -1,13 +1,15 @@
 import { VAO_DA_PRINCIPAL } from './arranjoPrincipalComApoio';
 
 /**
- * Configurações › Contratos (telas largas, 28/11; sem teto desde 30/11): linha 1 com "Modelos de contrato" (flexível, ocupa
- * o que sobra) e "Prazo para assinar" (400), os dois na mesma altura; linha 2, na largura toda do bloco, "Campos que o app
- * preenche" em grade (auto-fill, célula de no mínimo 280). A tela não tem teto próprio: na largura "Automática" enche a área,
- * na "Limitada" para nos 1800 da `Tela` (`larguraDoConteudo`). Pura: decide pela área de conteúdo da `Tela`
- * (`useAreaDaTela`), nunca pela janela.
+ * Configurações › Contratos (telas largas, 28/11; sem teto desde 30/11; colunas refeitas na correção de 30/11): à esquerda,
+ * flexível, "Modelos de contrato" e logo abaixo "Campos que o app preenche" em grade (auto-fill, célula de no mínimo 280); à
+ * direita "Prazo para assinar" (440) com o salvar embaixo. As colunas alinham no topo e cada cartão tem a altura do que
+ * mostra: esticar os modelos até o prazo abria ~290 px vazios dentro do cartão. A tela não tem teto próprio: na largura
+ * "Automática" enche a área, na "Limitada" para nos 1800 da `Tela` (`larguraDoConteudo`). Pura: decide pela área de conteúdo
+ * da `Tela` (`useAreaDaTela`), nunca pela janela.
  */
-export const LARGURA_DO_PRAZO = 400;
+/** 440: o rodapé "Alterações não salvas" com Cancelar e "Salvar prazo" cabe numa linha (em 400, os botões desciam). */
+export const LARGURA_DO_PRAZO = 440;
 export const VAO_DOS_CONTRATOS = VAO_DA_PRINCIPAL;
 /** Prazo ao lado dos modelos a partir desta área (pedido de 28/11); abaixo, uma coluna: modelos, prazo, campos. */
 export const AREA_PARA_PRAZO_AO_LADO = 1280;

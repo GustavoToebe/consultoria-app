@@ -15,6 +15,7 @@ import {
   podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, referenciaDaCobranca, ROTULO_ONLINE, rotuloDaForma,
   rotuloDoTipoDaCobranca, seloDaCobranca, seloDoTipoDaCobranca, temBaixaRegistrada, temDescricaoPropria, validarBaixa,
 } from '../../dominio/financeiro';
+import { competenciaNaLista } from '../../dominio/competenciaNaLista';
 import { idEncurtado, origemDaCobranca, prazoDaCobranca, TEXTO_CONFIGURE_PARA_O_LINK, type TomDoPrazo } from '../../dominio/folhaDaCobranca';
 import { centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { DETALHE_COBRADA_PELA_KIWIFY, ehCobradaPelaKiwify, TEXTO_COBRADA_PELA_KIWIFY } from '../../dominio/kiwify';
@@ -609,11 +610,12 @@ function DatasDaCobranca({ cobranca }: { cobranca: CobrancaResponse }) {
   const { fatorTexto } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
   const quatro = largura >= escalar(QUATRO_DATAS, fatorTexto);
+  const competencia = competenciaNaLista(cobranca);
   return (
     <View onLayout={aoMedir}>
       <CamposEmLinha minimo={escalar(quatro ? MINIMO_DA_DATA : MINIMO_DE_DUAS, fatorTexto)}>
-        {/* A avulsa e a parcela do acordo não têm competência: "—". */}
-        <CampoLeitura rotulo="Competência" valor={cobranca.competencia ? rotuloDoMesNumerico(cobranca.competencia) : null} numerico />
+        {/* A avulsa, a parcela do acordo e a do contrato fechado não têm competência: dizem o tipo, como a lista (30/11). */}
+        <CampoLeitura rotulo="Competência" valor={competencia.texto} numerico={competencia.numerico} />
         <CampoLeitura rotulo="Vencimento" valor={dataParaTela(cobranca.vencimento)} numerico />
         <CampoLeitura rotulo="Emissão" valor={dataParaTela(emissaoDaCobranca(cobranca))} numerico />
         <CampoLeitura rotulo="Pagamento" valor={temBaixaRegistrada(cobranca) ? dataParaTela(cobranca.pagoEm) : null} numerico />
