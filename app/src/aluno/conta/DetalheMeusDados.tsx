@@ -2,7 +2,6 @@ import { Pencil } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { MeusDadosComRedesNaComunidade } from '../../api/redesNaComunidade';
 import { salvarMeusDados } from '../../api/rotas';
 import type { MeusDadosResponse } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
@@ -51,7 +50,7 @@ const RECARREGAM = new Set([CPF_SO_PELO_TREINADOR, ALUNO_ANONIMIZADO]);
  * Salvar); fechar com alteração pergunta "Sair sem salvar?". Só com internet; nada fica no aparelho. Versão velha (409)
  * recarrega e avisa sem cor de erro. Salvar outro sexo avisa o ciclo, que consulta de novo.
  */
-export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosComRedesNaComunidade>; aoFechar: () => void }) {
+export function DetalheMeusDados({ dados, aoFechar }: { dados: Carga<MeusDadosResponse>; aoFechar: () => void }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const [form, setForm] = useState<FormMeusDados | null>(null);

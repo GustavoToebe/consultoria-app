@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { PaginaDoMural, PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
-import type { MeusDadosRequestComRedesNaComunidade, MeusDadosComRedesNaComunidade } from '../src/api/redesNaComunidade';
+import type { MeusDadosRequest, MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
 
@@ -129,11 +129,11 @@ test('perfil do colega: a foto abre sem novo pedido, Esc fecha só o visualizado
 
 test('Meus dados: o interruptor das redes muda o subtítulo e vai no Salvar só quando muda', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const estado: { atual: MeusDadosComRedesNaComunidade } = { atual: { ...MEUS_DADOS_VAZIOS, instagram: 'aluno.ficticio', versao: 1 } };
+  const estado: { atual: MeusDadosResponse } = { atual: { ...MEUS_DADOS_VAZIOS, instagram: 'aluno.ficticio', versao: 1 } };
   const { pedidos } = await abrir(page, {
     'GET /aluno/meus-dados': (_p, route: Route) => json(route, estado.atual),
     'PUT /aluno/meus-dados': (p: PedidoFalso, route: Route) => {
-      const corpo = p.corpo as MeusDadosRequestComRedesNaComunidade;
+      const corpo = p.corpo as MeusDadosRequest;
       estado.atual = {
         ...estado.atual, telefone: corpo.telefone, versao: estado.atual.versao + 1,
         ...(corpo.mostrarRedesNaComunidade === undefined ? {} : { mostrarRedesNaComunidade: corpo.mostrarRedesNaComunidade }),

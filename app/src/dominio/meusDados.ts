@@ -1,7 +1,6 @@
 import { codigoApi, erroDeConexao, errosPorCampo, mensagemApi, somenteDigitos } from '@plataforma/web';
 
-import type { MeusDadosComRedesNaComunidade, MeusDadosRequestComRedesNaComunidade } from '../api/redesNaComunidade';
-import type { MeusDadosResponse } from '../api/tipos';
+import type { MeusDadosRequest, MeusDadosResponse } from '../api/tipos';
 import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco, MENSAGEM_CPF_EM_USO,
   mascaraCpf, mascaraTelefone, type CampoDoEndereco, type EnderecoNoForm,
@@ -60,7 +59,7 @@ export type ErrosMeusDados = Partial<Record<RedeSocialDoAluno, string>> & {
 };
 
 /** Form inicial, com as máscaras do que a API devolveu; só as redes com valor entram (Instagram e TikTok com o `@` na frente). */
-export function formDeMeusDados(resp: MeusDadosComRedesNaComunidade): FormMeusDados {
+export function formDeMeusDados(resp: MeusDadosResponse): FormMeusDados {
   return {
     telefone: resp.telefone?.trim() ? mascaraTelefone(resp.telefone) : '',
     cpf: resp.cpf?.trim() ? mascaraCpf(resp.cpf) : '',
@@ -79,7 +78,7 @@ export const cpfEditavel = (resp: MeusDadosResponse): boolean => !resp.cpf?.trim
  * está preenchido, senão `null` (sem efeito). A `versao` é a da resposta que a tela mostra. `mostrarRedesNaComunidade` só vai
  * quando mudou (no `PUT` o ausente mantém a escolha gravada).
  */
-export function corpoDoPut(form: FormMeusDados, resp: MeusDadosComRedesNaComunidade): MeusDadosRequestComRedesNaComunidade {
+export function corpoDoPut(form: FormMeusDados, resp: MeusDadosResponse): MeusDadosRequest {
   const mostrarRedes = resp.mostrarRedesNaComunidade === true;
   return {
     telefone: form.telefone.trim() ? mascaraTelefone(form.telefone) : null,
@@ -119,7 +118,7 @@ export function errosDoForm(form: FormMeusDados, resp: MeusDadosResponse): Erros
 }
 
 /** Algo foi mexido em relação ao que o servidor tem (habilita o "Salvar")? Espaços e máscaras não contam. */
-export function houveMudanca(form: FormMeusDados, resp: MeusDadosComRedesNaComunidade): boolean {
+export function houveMudanca(form: FormMeusDados, resp: MeusDadosResponse): boolean {
   const inicial = formDeMeusDados(resp);
   if (form.mostrarRedes !== inicial.mostrarRedes) return true;
   if (somenteDigitos(form.telefone) !== somenteDigitos(inicial.telefone)) return true;

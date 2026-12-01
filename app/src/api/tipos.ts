@@ -355,6 +355,8 @@ export interface EnderecoDoAluno {
  * pessoal: nunca em log nem em mensagem de erro, e nada fica no aparelho.
  */
 export interface MeusDadosResponse {
+  /** Outro aluno vê as redes no perfil da Comunidade (V129; desligado por padrão, ausente = desligado). */
+  mostrarRedesNaComunidade?: boolean;
   nome: string;
   email: string;
   emailDeAcesso?: string | null;
@@ -381,6 +383,8 @@ export interface MeusDadosResponse {
  * sexo nulo = não informado). `cpf` nulo = sem efeito (o aluno só preenche se estava vazio).
  */
 export interface MeusDadosRequest {
+  /** Exceção ao "substitui": ausente mantém a escolha gravada; o app só o manda quando muda. */
+  mostrarRedesNaComunidade?: boolean;
   telefone: string | null;
   cpf: string | null;
   endereco: EnderecoDoAluno | null;
