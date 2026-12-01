@@ -198,4 +198,25 @@ class ContatoDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         JsonNode login = api.convidarEEntrar(treinador, outroAluno);
         assertThat(login.get("marca").toString()).doesNotContainIgnoringCase("whatsapp").doesNotContain("45999998888");
     }
+
+    @Test
+    void emailDeContatoChegaSoAoAlunoDaPropriaConsultoria() throws Exception {
+        JsonNode aluno = api.convidarEEntrar(treinador, api.criarAluno(treinador, "Aluno E-mail Fictício"));
+        assertThat(api.get("/eu", aluno, 200).has("emailDaConsultoria")).as("sem e-mail, o campo some").isFalse();
+
+        gravar(treinador, Map.of("emailResponderPara", "contato-a@teste.local"));
+        assertThat(api.get("/eu", aluno, 200).get("emailDaConsultoria").asString()).isEqualTo("contato-a@teste.local");
+        assertThat(api.get("/eu", treinador, 200).has("emailDaConsultoria")).as("o treinador não recebe").isFalse();
+
+        // Outra consultoria: o aluno dela não vê o e-mail desta, e o desta não vê o dela.
+        JsonNode outro = api.novoTreinador();
+        JsonNode alunoDoOutro = api.convidarEEntrar(outro, api.criarAluno(outro, "Aluno Outro Fictício"));
+        assertThat(api.get("/eu", alunoDoOutro, 200).has("emailDaConsultoria")).isFalse();
+        gravar(outro, Map.of("emailResponderPara", "contato-b@teste.local"));
+        assertThat(api.get("/eu", alunoDoOutro, 200).get("emailDaConsultoria").asString()).isEqualTo("contato-b@teste.local");
+        assertThat(api.get("/eu", aluno, 200).get("emailDaConsultoria").asString()).isEqualTo("contato-a@teste.local");
+
+        gravar(treinador, Map.of("emailResponderPara", " "));
+        assertThat(api.get("/eu", aluno, 200).has("emailDaConsultoria")).as("apagado, o campo some").isFalse();
+    }
 }

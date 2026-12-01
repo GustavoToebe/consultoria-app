@@ -52,7 +52,8 @@ class PagamentosDesligadosIntegrationTest extends AbstractIntegrationTest {
     void asRotasDoFinanceiroRespondem503EEuDizQueEstaDesligado() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Sem Pagamentos");
         for (String rota : new String[] {"/financeiro/planos", "/financeiro/cobrancas", "/financeiro/numeros",
-                "/financeiro/painel", "/financeiro/inadimplentes", "/financeiro/lancamentos",
+                "/financeiro/painel", "/financeiro/inadimplentes", "/financeiro/inadimplentes/por-aluno",
+                "/financeiro/alunos-em-atraso", "/financeiro/lancamentos",
                 "/financeiro/exportacao?de=" + hoje + "&ate=" + hoje, "/alunos/" + aluno + "/contratacoes",
                 "/alunos/" + aluno + "/cobrancas"}) {
             assertThat(api.get(rota, admin, 503).path("codigo").asString()).as(rota).isEqualTo("FINANCEIRO_INDISPONIVEL");
@@ -97,6 +98,8 @@ class PagamentosDesligadosIntegrationTest extends AbstractIntegrationTest {
         assertThat(json.readTree(aviso.getContentAsString()).path("codigo").asString()).isEqualTo("FINANCEIRO_INDISPONIVEL");
         // Os lembretes de cobrança também.
         assertThat(api.get("/financeiro/lembretes", admin, 503).path("codigo").asString()).isEqualTo("FINANCEIRO_INDISPONIVEL");
+        api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3, "atrasoAvisoLigado", false, "atrasoAvisoDias", 3, "pausaAutomaticaLigada", false, "pausaAutomaticaDias", 10), 503);
+        // O corpo do app já instalado (sem os campos de atraso) também.
         api.put("/financeiro/lembretes", admin, Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3), 503);
         assertThat(api.get("/cobrancas/" + UUID.randomUUID() + "/lembretes", admin, 503).path("codigo").asString())
                 .isEqualTo("FINANCEIRO_INDISPONIVEL");

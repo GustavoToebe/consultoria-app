@@ -13,12 +13,14 @@ import br.com.treinos.api.pagamentos.PagamentosDtos.EncerradoSemRenovar;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Inadimplencia;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlunosEmAtraso;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Inadimplente;
+import br.com.treinos.api.pagamentos.PagamentosDtos.InadimplentePorAluno;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Liquido;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MesDoPainel;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MesRecebido;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MovimentoDeAlunos;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Numeros;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaInadimplentes;
+import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaInadimplentesPorAluno;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Painel;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Periodo;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ProximosRecebimentos;
@@ -166,9 +168,11 @@ public class FinanceiroService {
                 : BigDecimal.valueOf(ouZero(mensalidades.getTotal()))
                         .divide(BigDecimal.valueOf(pagantes), 0, RoundingMode.HALF_UP).longValueExact();
 
+        var vencidas = vencidas(hoje, responsavelId);
+        ValorEQuantidade noPeriodo = new ValorEQuantidade(atrasadas == null ? null : ouZero(atrasadas.getTotal()),
+                atrasadas == null ? 0 : atrasadas.getQuantidade());
         Cartoes cartoes = new Cartoes(recebidoTotal, aReceber,
-                new ValorEQuantidade(atrasadas == null ? null : ouZero(atrasadas.getTotal()),
-                        atrasadas == null ? 0 : atrasadas.getQuantidade()),
+                new ValorEQuantidade(ouZero(vencidas.getTotal()), ouZero(vencidas.getCobrancas())), noPeriodo, noPeriodo,
                 receitaRecorrente(responsavelId), pagantes, medio);
 
         Inadimplencia inadimplencia = inadimplenciaPorValor(atrasadas, cobradas);
@@ -354,13 +358,14 @@ public class FinanceiroService {
         return new VisaoGeralResponse(renovacoesCount, renovacoesCentavos, projecaoAnual, encerradas.size(), itens);
     }
 
-    // ---- GET /financeiro/inadimplentes ----
+    // ---- GET /financeiro/inadimplentes (formato antigo) ----
 
     /**
-     * Cobranças abertas e vencidas, das mais antigas, uma linha por COBRANÇA (um aluno com três vencidas aparece três vezes,
-     * com o mesmo {@code alunoId}); {@code total} conta cobranças, não alunos, e {@code valorTotalCentavos} é a soma de todas, não só
-     * da página. A consulta (a {@code LINHA} de {@code CobrancaAlunoRepository}) usa LEFT JOIN na contratação e no plano, então a
-     * avulsa (sem contratação) e a de saída entram, e {@code total} e {@code valorTotalCentavos} batem com as páginas.
+     * Só para o app já instalado; sair quando não houver mais APK antigo. Cobranças abertas e vencidas, das mais antigas, uma linha
+     * por COBRANÇA (um aluno com três vencidas aparece três vezes, com o mesmo {@code alunoId}); {@code total} conta cobranças, não
+     * alunos, e {@code valorTotalCentavos} é a soma de todas, não só da página. A consulta (a {@code LINHA} de
+     * {@code CobrancaAlunoRepository}) usa LEFT JOIN na contratação e no plano, então a avulsa (sem contratação) e a de saída
+     * entram, e {@code total} e {@code valorTotalCentavos} batem com as páginas.
      */
     @Transactional(readOnly = true)
     public PaginaInadimplentes inadimplentes(UUID responsavelId, int pagina) {
@@ -374,14 +379,15 @@ public class FinanceiroService {
         return new PaginaInadimplentes(itens, page.getTotalElements(), total, Math.max(0, pagina));
     }
 
-    // ---- GET /financeiro/alunos-em-atraso ----
+    // ---- GET /financeiro/alunos-em-atraso (só para o app já instalado) ----
 
-    // shortcut: teto de 2000 alunos (sem paginação), a lista de alunos do app pede tudo de uma vez; paginar se uma consultoria passar disso.
+    // shortcut: teto de 2000 alunos (sem paginação), a lista de alunos do app antigo pede tudo de uma vez; a rota sai com o APK antigo.
     static final int TETO_DE_ALUNOS_EM_ATRASO = 2000;
 
     /**
-     * Os alunos com ao menos uma cobrança ABERTA vencida (Brasília), em ordem de id; o mesmo "meus" dos inadimplentes. Pede um a mais
-     * que o teto para saber se cortou ({@code truncado}); nunca traz nome nem valor.
+     * Só para o app já instalado; sair quando não houver mais APK antigo. Os alunos com ao menos uma cobrança ABERTA vencida
+     * (Brasília), em ordem de id; o mesmo "meus" dos inadimplentes. Pede um a mais que o teto para saber se cortou
+     * ({@code truncado}); nunca traz nome nem valor.
      */
     @Transactional(readOnly = true)
     public AlunosEmAtraso alunosEmAtraso(UUID responsavelId) {
@@ -389,6 +395,53 @@ public class FinanceiroService {
                 PageRequest.of(0, TETO_DE_ALUNOS_EM_ATRASO + 1));
         boolean truncado = ids.size() > TETO_DE_ALUNOS_EM_ATRASO;
         return new AlunosEmAtraso(truncado ? ids.subList(0, TETO_DE_ALUNOS_EM_ATRASO) : ids, truncado);
+    }
+
+    // ---- GET /financeiro/inadimplentes/por-aluno ----
+
+    /**
+     * Os alunos com cobrança vencida, uma linha por ALUNO ({@code DIAS}: maior atraso primeiro, desempate por valor e nome;
+     * {@code VALOR}: maior total primeiro, desempate por atraso). {@code total} conta alunos; {@code cobrancas} e
+     * {@code valorTotalCentavos} são de todas as vencidas, pela mesma conta do {@code cartoes.vencidas} do painel. Qualquer
+     * tipo entra (avulsa e saída também), de aluno ativo ou não, como antes.
+     */
+    @Transactional(readOnly = true)
+    public PaginaInadimplentesPorAluno inadimplentesPorAluno(UUID responsavelId, int pagina, String ordem) {
+        boolean porValor = switch (ordem) {
+            case "DIAS" -> false;
+            case "VALOR" -> true;
+            default -> throw new BadRequestException("Ordem desconhecida: use DIAS ou VALOR.", "FILTRO_INVALIDO");
+        };
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        int numero = Math.max(0, pagina);
+        var resumo = vencidas(hoje, responsavelId);
+        var paginaDeAlunos = PageRequest.of(numero, TAMANHO_PAGINA);
+        List<CobrancaAlunoRepository.VencidasDoAluno> linhas = porValor
+                ? cobrancas.vencidasPorAlunoPorValor(ABERTA, hoje, responsavelId, paginaDeAlunos)
+                : cobrancas.vencidasPorAlunoPorDias(ABERTA, hoje, responsavelId, paginaDeAlunos);
+        if (linhas.isEmpty()) {
+            return new PaginaInadimplentesPorAluno(List.of(), ouZero(resumo.getAlunos()), ouZero(resumo.getCobrancas()),
+                    ouZero(resumo.getTotal()), numero);
+        }
+        // A primeira de cada aluno na ordem (vencimento, id) do banco é a mais antiga.
+        Map<UUID, UUID> maisAntiga = new HashMap<>();
+        cobrancas.vencidasDosAlunos(ABERTA, hoje, linhas.stream().map(CobrancaAlunoRepository.VencidasDoAluno::getAlunoId).toList())
+                .forEach(c -> maisAntiga.putIfAbsent(c.getAlunoId(), c.getId()));
+        Map<UUID, Instant> lembrete = new HashMap<>();
+        cobrancas.ultimosLembretes(maisAntiga.values(), LembreteDeCobranca.Situacao.ENVIADO)
+                .forEach(l -> lembrete.put(l.getCobrancaId(), l.getEnviadoEm()));
+        List<InadimplentePorAluno> itens = linhas.stream().map(l -> {
+            UUID cobranca = maisAntiga.get(l.getAlunoId());
+            return new InadimplentePorAluno(l.getAlunoId(), l.getAlunoNome(), ouZero(l.getTotal()), ouZero(l.getCobrancas()),
+                    java.time.temporal.ChronoUnit.DAYS.between(l.getMaisAntiga(), hoje), cobranca, lembrete.get(cobranca));
+        }).toList();
+        return new PaginaInadimplentesPorAluno(itens, ouZero(resumo.getAlunos()), ouZero(resumo.getCobrancas()),
+                ouZero(resumo.getTotal()), numero);
+    }
+
+    /** O número único das vencidas (ABERTA com vencimento antes de hoje, sem período): o painel e os inadimplentes por aluno. */
+    private CobrancaAlunoRepository.ResumoDasVencidas vencidas(LocalDate hoje, UUID responsavelId) {
+        return cobrancas.resumoDasVencidas(ABERTA, hoje, responsavelId);
     }
 
     // ---- Contas comuns ----

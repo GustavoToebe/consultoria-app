@@ -99,6 +99,10 @@ public class Aluno {
     @Column(name = "acesso_desativado_motivo", insertable = false, updatable = false)
     private MotivoDoAcessoDesativado acessoDesativadoMotivo;
 
+    /** V124: "Nunca pausar automaticamente" por atraso. Só leitura na JPA: quem grava é o update dirigido do {@code AlunoRepository}. */
+    @Column(name = "pausa_automatica_nunca", insertable = false, updatable = false)
+    private boolean pausaAutomaticaNunca;
+
     /** Usuário (sem @) no Instagram e no TikTok (V101), já normalizados por {@code RedesSociais}. Dado pessoal: nunca em log, auditoria nem mensagem de erro. */
     private String instagram;
     private String tiktok;
@@ -385,6 +389,10 @@ public class Aluno {
 
     public Instant getAcessoDesativadoEm() {
         return acessoDesativadoEm;
+    }
+
+    public boolean isPausaAutomaticaNunca() {
+        return pausaAutomaticaNunca;
     }
 
     public MotivoDoAcessoDesativado getAcessoDesativadoMotivo() {

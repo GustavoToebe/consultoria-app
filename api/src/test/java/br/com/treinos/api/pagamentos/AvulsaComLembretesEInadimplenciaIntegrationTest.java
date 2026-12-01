@@ -66,7 +66,7 @@ class AvulsaComLembretesEInadimplenciaIntegrationTest extends AbstractIntegratio
 
     private void ligarLembretes() throws Exception {
         api.put("/financeiro/lembretes", admin,
-                Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3), 200);
+                Map.of("ligado", true, "diasAntes", 3, "noDia", true, "diasDepois", 3, "atrasoAvisoLigado", false, "atrasoAvisoDias", 3, "pausaAutomaticaLigada", false, "pausaAutomaticaDias", 10), 200);
     }
 
     private void avulsa(List<UUID> alunos, long valor, LocalDate vencimento) throws Exception {
@@ -219,23 +219,28 @@ class AvulsaComLembretesEInadimplenciaIntegrationTest extends AbstractIntegratio
 
         long valorVencido = 52 * VALOR_DA_AVULSA + VALOR_DO_PLANO;
 
-        // Inadimplentes: uma linha por cobrança vencida e aberta (53), a avulsa inclusive.
+        // Inadimplentes: uma linha por aluno (52), com as 53 cobranças vencidas e abertas, a avulsa inclusive.
         Set<String> ids = new HashSet<>();
         long soma = 0;
         for (int pagina = 0; pagina < 2; pagina++) {
-            JsonNode p = api.get("/financeiro/inadimplentes?pagina=" + pagina, admin, 200);
-            assertThat(p.get("total").asLong()).isEqualTo(53);
+            JsonNode p = api.get("/financeiro/inadimplentes/por-aluno?pagina=" + pagina, admin, 200);
+            assertThat(p.get("total").asLong()).isEqualTo(52);
+            assertThat(p.get("cobrancas").asLong()).isEqualTo(53);
             assertThat(p.get("valorTotalCentavos").asLong()).isEqualTo(valorVencido);
-            assertThat(p.get("itens")).hasSize(pagina == 0 ? 50 : 3);
+            assertThat(p.get("itens")).hasSize(pagina == 0 ? 50 : 2);
             for (JsonNode i : p.get("itens")) {
-                assertThat(ids.add(i.get("cobrancaId").asString())).as("sem repetir entre páginas").isTrue();
-                soma += i.get("valorCentavos").asLong();
+                assertThat(ids.add(i.get("alunoId").asString())).as("sem repetir entre páginas").isTrue();
+                soma += i.get("totalCentavos").asLong();
+                if (i.get("alunoId").asString().equals(comMensalidade.toString())) {
+                    assertThat(i.get("cobrancasEmAberto").asLong()).isEqualTo(2);
+                    assertThat(i.get("cobrancaMaisAntigaId").asString())
+                            .isEqualTo(cobranca(comMensalidade, "MENSALIDADE").get("id").asString());
+                }
             }
         }
         assertThat(soma).isEqualTo(valorVencido);
-        assertThat(ids).contains(cobranca(comMensalidade, "AVULSA").get("id").asString(),
-                cobranca(comMensalidade, "MENSALIDADE").get("id").asString());
-        assertThat(ids).doesNotContain(futura.get("id").asString());
+        assertThat(ids).containsAll(vencidas.stream().map(UUID::toString).toList());
+        assertThat(ids).doesNotContain(aVencer.toString());
 
         // Lista de cobranças: 52 avulsas vencidas + a mensalidade vencida + a avulsa paga = 54.
         long total = 0;

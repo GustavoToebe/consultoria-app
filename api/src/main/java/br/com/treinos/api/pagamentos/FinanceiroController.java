@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlunosEmAtraso;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Numeros;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaInadimplentes;
+import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaInadimplentesPorAluno;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Painel;
 import br.com.treinos.api.pagamentos.PagamentosDtos.VisaoGeralResponse;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -62,6 +63,17 @@ public class FinanceiroController {
     }
 
     @PreAuthorize(LER_COM_ALUNO)
+    @GetMapping("/financeiro/inadimplentes/por-aluno")
+    public PaginaInadimplentesPorAluno inadimplentesPorAluno(@RequestParam(defaultValue = "false") boolean meus,
+                                                             @RequestParam(defaultValue = "0") int pagina,
+                                                             @RequestParam(defaultValue = "DIAS") String ordem,
+                                                             @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return financeiro.inadimplentesPorAluno(meus ? eu.usuarioId() : null, pagina, ordem);
+    }
+
+    /** Formato antigo, por cobrança. Só para o app já instalado; sair quando não houver mais APK antigo. */
+    @Deprecated
+    @PreAuthorize(LER_COM_ALUNO)
     @GetMapping("/financeiro/inadimplentes")
     public PaginaInadimplentes inadimplentes(@RequestParam(defaultValue = "false") boolean meus,
                                              @RequestParam(defaultValue = "0") int pagina,
@@ -69,7 +81,8 @@ public class FinanceiroController {
         return financeiro.inadimplentes(meus ? eu.usuarioId() : null, pagina);
     }
 
-    /** Quem tem cobrança aberta vencida (a lista de alunos mostra a pílula de atraso; {@code alunos/} não lê o financeiro). */
+    /** Quem tem cobrança aberta vencida. Só para o app já instalado (o novo usa {@code GET /alunos?emAtraso=true}); sair quando não houver mais APK antigo. */
+    @Deprecated
     @PreAuthorize(LER_COM_ALUNO)
     @GetMapping("/financeiro/alunos-em-atraso")
     public AlunosEmAtraso alunosEmAtraso(@RequestParam(defaultValue = "false") boolean meus,

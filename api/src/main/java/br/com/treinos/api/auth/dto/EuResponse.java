@@ -42,6 +42,8 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          boolean importacaoPorImagemHabilitada,
                          /* Só para o aluno: WhatsApp da consultoria só com dígitos (DDD + número, sem o 55), para o app montar wa.me/55<dígitos>; some se não há. */
                          String whatsappDaConsultoria,
+                         /* Só para o aluno: e-mail de contato da consultoria (o "responder para" de Configurações › Contato); some se não há. */
+                         String emailDaConsultoria,
                          /* Só para o aluno: as redes sociais da consultoria que estão preenchidas (links https por chave); some se nenhuma. */
                          java.util.Map<String, String> redesSociaisDaConsultoria) {
 

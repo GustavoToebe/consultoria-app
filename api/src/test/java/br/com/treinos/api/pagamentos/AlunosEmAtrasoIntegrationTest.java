@@ -24,7 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code GET /financeiro/alunos-em-atraso} (V098, D8): os alunos com ao menos uma cobrança ABERTA vencida (Brasília), com o mesmo
- * "meus" dos inadimplentes. Só ids, nunca nome nem valor. Só dados fictícios; cada teste cria a própria consultoria.
+ * "meus" dos inadimplentes. Só ids, nunca nome nem valor. Rota deprecada, só para o app já instalado (o novo usa
+ * {@code GET /alunos?emAtraso=true}); sai junto com ela. Só dados fictícios; cada teste cria a própria consultoria.
  */
 @AutoConfigureMockMvc
 class AlunosEmAtrasoIntegrationTest extends AbstractIntegrationTest {

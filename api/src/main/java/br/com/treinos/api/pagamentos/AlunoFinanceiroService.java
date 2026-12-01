@@ -43,13 +43,18 @@ public class AlunoFinanceiroService {
     private final SubcontaAsaasRepository subcontasAsaas;
     private final ResponsavelFinanceiroRepository responsaveis;
     private final AlunoRepository alunos;
+    private final ConfiguracaoDeLembretesRepository configuracoes;
+    private final AvisoDeAtrasoRepository avisosDeAtraso;
 
     public AlunoFinanceiroService(ContratacaoAlunoRepository contratacoes, CobrancaAlunoRepository cobrancas,
                                   PlanoComercialRepository planos, CredencialPagamentoRepository credenciais,
                                   InfinitePayProperties infinitePay, FormasDeRecebimentoService formas,
                                   CobrancaAutomatica automatica, AsaasProperties asaasProperties,
                                   SubcontaAsaasRepository subcontasAsaas,
-                                  ResponsavelFinanceiroRepository responsaveis, AlunoRepository alunos) {
+                                  ResponsavelFinanceiroRepository responsaveis, AlunoRepository alunos,
+                                  ConfiguracaoDeLembretesRepository configuracoes, AvisoDeAtrasoRepository avisosDeAtraso) {
+        this.configuracoes = configuracoes;
+        this.avisosDeAtraso = avisosDeAtraso;
         this.formas = formas;
         this.automatica = automatica;
         this.contratacoes = contratacoes;
@@ -111,7 +116,26 @@ public class AlunoFinanceiroService {
         return new FinanceiroDoAluno(plano, abertas.stream()
                 .map(c -> Respostas.cobrancaDoAluno(c, hoje, CobrancaAutomatica.eh(c, automaticas))).toList(), historico,
                 pagamentoOnline, formasDePagamento, overtrainingPayDisponivel,
-                cpfPagadorCadastrado);
+                cpfPagadorCadastrado, avisoDePausa(alunoId, abertas, automaticas, hoje));
+    }
+
+    /** O aviso prévio da pausa automática, calculado na leitura ({@link RegraDaPausaAutomatica#avisoDePausa}); nulo = nada a avisar. */
+    private PagamentosDtos.AvisoDePausa avisoDePausa(UUID alunoId, List<CobrancaAluno> abertas, Set<UUID> automaticas,
+                                                     LocalDate hoje) {
+        RegraDaPausaAutomatica.Opcoes opcoes = configuracoes.daConsultoria().map(ConfiguracaoDeLembretes::opcoes)
+                .orElse(RegraDaPausaAutomatica.Opcoes.PADRAO);
+        if (!opcoes.pausaAutomaticaLigada()) {
+            return null;
+        }
+        CobrancaAluno maisAntiga = RegraDaPausaAutomatica.maisAntigaVencida(abertas, automaticas, hoje).orElse(null);
+        if (maisAntiga == null) {
+            return null;
+        }
+        LocalDate diaDoAviso = avisosDeAtraso.findByCobrancaIdAndMarco(maisAntiga.getId(), AvisoDeAtraso.PAUSA_AVISO_PREVIO)
+                .map(a -> a.getCriadoEm().atZone(Fuso.BRASILIA).toLocalDate()).orElse(null);
+        boolean jaPausou = avisosDeAtraso.existsByCobrancaIdAndMarco(maisAntiga.getId(), AvisoDeAtraso.PAUSA_APLICADA);
+        return alunos.findById(alunoId).map(a -> RegraDaPausaAutomatica.avisoDePausa(opcoes, a.isPausaAutomaticaNunca(),
+                a.getAcessoDesativadoMotivo() == null, maisAntiga, diaDoAviso, jaPausou, hoje)).orElse(null);
     }
 
     private boolean temCpfCadastrado(UUID alunoId) {

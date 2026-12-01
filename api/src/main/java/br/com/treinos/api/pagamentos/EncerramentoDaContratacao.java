@@ -68,8 +68,9 @@ public class EncerramentoDaContratacao {
         Instant agora = Instant.now();
         // Contrato fechado (V098): as mensalidades não existem; o que o encerrar cancela são as cobranças futuras do contrato.
         List<CobrancaAluno> abertasDoContrato = c.fechado() ? abertasDoContrato(cobrancas.doContrato(c.getId())) : List.of();
-        List<CobrancaAluno> doContratoACancelar = abertasDoContrato.stream().filter(m -> !m.getVencimento().isBefore(hoje)).toList();
-        List<CobrancaAluno> doContratoVencidas = abertasDoContrato.stream().filter(m -> m.getVencimento().isBefore(hoje)).toList();
+        // "A vencer" pelo vencimento original: a parcela vencida com a data empurrada continua dívida e não é cancelada.
+        List<CobrancaAluno> doContratoACancelar = abertasDoContrato.stream().filter(m -> !m.vencimentoDaDivida().isBefore(hoje)).toList();
+        List<CobrancaAluno> doContratoVencidas = abertasDoContrato.stream().filter(m -> m.vencimentoDaDivida().isBefore(hoje)).toList();
         List<CobrancaAluno> aCancelar = c.fechado() ? doContratoACancelar : calculo.aCancelar();
         int comLink = (int) aCancelar.stream().filter(m -> linkVivo(m, agora)).count();
         return new PreviaDoEncerramento(c.getId(), c.getPeriodicidade(), c.getSituacao(), c.getMinimoAte(),
@@ -163,7 +164,7 @@ public class EncerramentoDaContratacao {
             valor = valorDaSaida(c, saida);
         }
         List<CobrancaAluno> futuras = abertasDoContrato(cobrancas.doContratoTravadas(c.getId())).stream()
-                .filter(m -> !m.getVencimento().isBefore(hoje)).toList();
+                .filter(m -> !m.vencimentoDaDivida().isBefore(hoje)).toList();
         Set<UUID> vistos = saida == null || saida.cobrancasACancelar() == null ? Set.of() : new HashSet<>(saida.cobrancasACancelar());
         if (!vistos.equals(futuras.stream().map(CobrancaAluno::getId).collect(Collectors.toSet()))) {
             throw mudou();

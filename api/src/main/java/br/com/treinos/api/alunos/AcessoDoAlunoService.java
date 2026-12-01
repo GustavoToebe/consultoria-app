@@ -237,6 +237,24 @@ public class AcessoDoAlunoService {
         return alunoService.detalheDe(aluno);
     }
 
+    /**
+     * "Nunca pausar automaticamente este aluno" por atraso ({@code FINANCEIRO_ALTERAR}, na rota): grava pelo update dirigido (a
+     * coluna é só leitura na JPA), sem subir a versão do cadastro. Mesmo valor = 200 sem gravar nem auditar. Anonimizado = 409.
+     */
+    @Transactional
+    public AlunoDetalhe definirPausaAutomaticaNunca(UUID alunoId, boolean nunca) {
+        Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        AlunoService.exigirNaoAnonimizado(aluno);
+        if (aluno.isPausaAutomaticaNunca() == nunca) {
+            return alunoService.detalheDe(aluno);
+        }
+        alunos.definirPausaAutomaticaNunca(aluno.getConsultoriaId(), alunoId, nunca);
+        auditoria.registrarEvento("ALUNO_PAUSA_AUTOMATICA_ALTERADA", "ALUNO", alunoId, RESUMO_PAUSA_AUTOMATICA);
+        return alunoService.detalheDe(alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+    }
+
+    static final String RESUMO_PAUSA_AUTOMATICA = "Alterou a pausa automática por atraso do aluno.";
+
     /** Reativar ou converter em MANUAL o motivo ATRASO é do Financeiro; a mensagem não diz o porquê. */
     private static void exigirPermissaoDoAtraso(MotivoDoAcessoDesativado motivo) {
         if (motivo == MotivoDoAcessoDesativado.ATRASO && !br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_ALTERAR")) {

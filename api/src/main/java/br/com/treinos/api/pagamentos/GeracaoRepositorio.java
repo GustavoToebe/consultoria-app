@@ -14,8 +14,11 @@ import java.util.UUID;
  */
 interface GeracaoRepositorio extends Repository<CobrancaAluno, UUID> {
 
-    /** O maior vencimento das mensalidades da contratação, canceladas incluídas (a saída tem outra data e fica de fora). */
-    @Query("select max(c.vencimento) from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade")
+    /**
+     * O maior vencimento das mensalidades da contratação, canceladas incluídas (a saída tem outra data e fica de fora). Conta o
+     * vencimento ORIGINAL quando a equipe empurrou a data (V124): senão a mensalidade seguinte nasceria um mês depois, já vencida.
+     */
+    @Query("select max(coalesce(c.vencimentoOriginal, c.vencimento)) from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade")
     Optional<LocalDate> maiorVencimentoDaMensalidade(UUID contratacaoId, CobrancaAluno.Tipo mensalidade);
 
     /** Os ids de todas as consultorias, para a rotina entrar em cada uma com o {@code TenantContext}. */

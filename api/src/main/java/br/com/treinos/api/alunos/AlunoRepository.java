@@ -170,6 +170,14 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
             + "where a.id = :alunoId and a.consultoriaId = :consultoriaId")
     int limparAcessoDesativado(UUID consultoriaId, UUID alunoId);
 
+    /**
+     * "Nunca pausar automaticamente" por atraso (V124; a coluna é só leitura na JPA). Sem subir a versão do cadastro. Limpa o
+     * contexto depois: quem chama relê o aluno para devolver a ficha com o valor novo.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Aluno a set a.pausaAutomaticaNunca = :nunca where a.id = :alunoId and a.consultoriaId = :consultoriaId")
+    int definirPausaAutomaticaNunca(UUID consultoriaId, UUID alunoId, boolean nunca);
+
     /** Tira o aluno do pod (nulo é válido): inativar, anonimizar, "Excluir minha conta" e a remoção pela equipe. */
     @Modifying(flushAutomatically = true)
     @Query("update Aluno a set a.podId = null where a.id = :alunoId and a.consultoriaId = :consultoriaId")

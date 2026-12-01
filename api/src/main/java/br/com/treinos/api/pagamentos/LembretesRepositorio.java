@@ -150,6 +150,16 @@ class LembretesRepositorio {
                 classeDoErro, maximo, (double) segundos, id, consultoriaId, dono);
     }
 
+    /**
+     * O vencimento da cobrança mudou: os pendentes dela (fora de reserva) são APAGADOS, não cancelados, porque qualquer linha
+     * (cobrança, tipo) bloqueia o tipo para sempre ({@link Candidata#jaTem} e o {@code on conflict}); assim o planejamento os recria
+     * pela data nova. O ENVIADO fica e nunca é reenviado; o reservado em andamento é reconferido pelo {@link PreparoDoLembrete}.
+     */
+    int apagarPendentes(UUID consultoriaId, UUID cobrancaId) {
+        return jdbc.update("delete from lembrete_cobranca where consultoria_id = ? and cobranca_id = ? and situacao = 'PENDENTE' "
+                + "and (reservado_por is null or reserva_ate < now())", consultoriaId, cobrancaId);
+    }
+
     /** E-mail do app desligado: nenhum pendente fica esperando um envio que não vai acontecer. Global. Devolve quantos. */
     int cancelarPendentes(String motivo) {
         return jdbc.update("update lembrete_cobranca set situacao = 'CANCELADO', motivo = ?, atualizado_em = now(), "

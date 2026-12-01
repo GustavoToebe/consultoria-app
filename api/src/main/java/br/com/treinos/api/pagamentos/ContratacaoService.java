@@ -160,8 +160,8 @@ public class ContratacaoService {
 
     /**
      * Valor e dia de vencimento novos. Refaz no lugar só as cobranças abertas que ainda não venceram (as vencidas e as
-     * pagas não mudam; a cobrança de saída nunca é reajustada); o vencimento refeito nunca fica antes de hoje, então a
-     * edição não gera cobrança vencida. {@code minimoAte} substitui o que havia (nulo apaga): o formulário reenvia o atual.
+     * pagas não mudam, inclusive a vencida com a data empurrada: conta o vencimento original; a cobrança de saída nunca é
+     * reajustada); o vencimento refeito nunca fica antes de hoje, então a edição não gera cobrança vencida. {@code minimoAte} substitui o que havia (nulo apaga): o formulário reenvia o atual.
      */
     @Transactional
     @Auditar(acao = "CONTRATACAO_ALTERADA", entidade = "CONTRATACAO", resumo = "Alterou a contratação de um aluno.")
@@ -181,6 +181,9 @@ public class ContratacaoService {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         for (CobrancaAluno aberta : cobrancas.findByContratacaoIdAndTipoAndSituacaoAndVencimentoGreaterThanEqual(
                 c.getId(), CobrancaAluno.Tipo.MENSALIDADE, CobrancaAluno.Situacao.ABERTA, hoje)) {
+            if (aberta.vencimentoDaDivida().isBefore(hoje)) {
+                continue;
+            }
             aberta.reajustar(r.valorCentavos(),
                     CalendarioDeCobranca.vencimento(aberta.getCompetencia(), r.diaVencimento(), hoje));
         }
