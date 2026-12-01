@@ -54,11 +54,13 @@ public class MarcaService {
             /** Contato (V076): nulo (ausente) mantém o gravado, em branco apaga. Validado no serviço (422 {@code MARCA_INVALIDA} por campo, sem repetir o valor). */
             String whatsapp, String emailRemetenteNome, String emailResponderPara,
             /** Redes sociais (V101): objeto nulo ou campo nulo mantém o gravado, em branco apaga, preenchido valida ({@code @usuario} ou link) e grava o link https. */
-            RedesSociaisDto redesSociais) {
+            RedesSociaisDto redesSociais,
+            /** "via Overtraining" no cartão do aluno (V199): ausente (nulo) mantém o gravado; o padrão de quem nunca mexeu é {@code true}. */
+            Boolean mostrarViaOvertraining) {
 
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null);
+            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -89,7 +91,9 @@ public class MarcaService {
     public record ConsultoriaResponse(MarcaPublica marca, Long versao, Integer diasAtualizacaoPadrao,
                                      br.com.treinos.api.ciclo.CicloDtos.TextosDasFases textosFasesCiclo,
                                      MetaDoPeso metaDoPeso, String whatsapp, String emailRemetenteNome, String emailResponderPara,
-                                     RedesSociaisDto redesSociais) {
+                                     RedesSociaisDto redesSociais,
+            /** "via Overtraining" (V199, padrão {@code true}); o mesmo valor vai em {@code marca.mostrarViaOvertraining}. */
+            boolean mostrarViaOvertraining) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -157,6 +161,9 @@ public class MarcaService {
             c.definirMetaDoPeso(r.metaDoPeso());
             auditoria.registrarEvento("CONSULTORIA_META_DO_PESO_ALTERADA", "CONSULTORIA", c.getId(),
                     "Alterou a meta do peso padrão dos alunos.");
+        }
+        if (r.mostrarViaOvertraining() != null) {
+            c.definirMostrarViaOvertraining(r.mostrarViaOvertraining());
         }
         consultorias.saveAndFlush(c);
         return resposta(c);
@@ -338,7 +345,7 @@ public class MarcaService {
     private ConsultoriaResponse resposta(Consultoria c) {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
-                RedesSociaisDto.de(c.redesSociais()));
+                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

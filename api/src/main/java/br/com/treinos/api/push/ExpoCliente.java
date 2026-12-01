@@ -33,6 +33,12 @@ class ExpoCliente {
         FalhaNoEnvio(String motivo) {
             super(motivo, null, false, false);
         }
+
+        /** O que vai para log e fila: só um código curto (letras, dígitos e _); qualquer outro texto vira {@code ERRO}. */
+        String codigo() {
+            String m = getMessage();
+            return m != null && m.matches("[A-Za-z0-9_]{1,40}") ? m : "ERRO";
+        }
     }
 
     private final PushProperties propriedades;

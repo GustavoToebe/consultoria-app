@@ -103,6 +103,13 @@ public class Consultoria {
     @Column(name = "historico_financeiro_parcial", nullable = false, insertable = false, updatable = false)
     private boolean historicoFinanceiroParcial;
 
+    /**
+     * "via Overtraining" no cartão de compartilhar do aluno (V199, D8); padrão ligado. O padrão Java tem de ser {@code true}: o
+     * Hibernate grava todas as colunas, então um {@code false} aqui valeria no lugar do padrão do banco.
+     */
+    @Column(name = "mostrar_via_overtraining", nullable = false)
+    private boolean mostrarViaOvertraining = true;
+
     /** Contato (V076), tudo opcional: WhatsApp já em {@code Formatos.telefone}; nome e responder-para só para o e-mail da consultoria. */
     @Column(name = "whatsapp")
     private String whatsapp;
@@ -300,6 +307,14 @@ public class Consultoria {
         this.redeFacebook = redes.get(RedesSociais.Rede.FACEBOOK);
         this.redeLinkedin = redes.get(RedesSociais.Rede.LINKEDIN);
         this.redeTelegram = redes.get(RedesSociais.Rede.TELEGRAM);
+    }
+
+    public boolean isMostrarViaOvertraining() {
+        return mostrarViaOvertraining;
+    }
+
+    public void definirMostrarViaOvertraining(boolean mostrar) {
+        this.mostrarViaOvertraining = mostrar;
     }
 
     public String getLogoTipo() {

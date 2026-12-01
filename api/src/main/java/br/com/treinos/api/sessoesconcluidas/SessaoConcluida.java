@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * Sessão do treino que o aluno concluiu (ou reabriu) num dia. Só leitura pelo JPA: a gravação é o upsert idempotente do
- * {@link SessaoConcluidaUpsert} (SQL nativo, com a consultoria e o aluno sempre explícitos). O {@code comentario} é dado
+ * {@link SessaoConcluidaUpsert} (SQL nativo, com a consultoria e o aluno sempre explícitos). O {@code comentario} e o {@code nome} são dado
  * sensível do aluno: não vai a {@code toString}, log nem auditoria.
  */
 @Entity
@@ -50,6 +50,16 @@ public class SessaoConcluida {
 
     private String comentario;
 
+    /** Nome do treino que o aluno deu no registro (V199, até 120); nulo = o da sessão do plano. Texto livre: nunca em log. */
+    private String nome;
+
+    /** Quando o treino começou de verdade (V199); a {@code data} da sessão não muda. */
+    @Column(name = "inicio_em")
+    private Instant inicioEm;
+
+    /** Esforço percebido de 0 a 10 (V199), opcional. */
+    private Short esforco;
+
     @Column(nullable = false)
     private String situacao;
 
@@ -70,6 +80,9 @@ public class SessaoConcluida {
     public String getResultado() { return resultado; }
     public Integer getDuracaoSegundos() { return duracaoSegundos; }
     public String getComentario() { return comentario; }
+    public String getNome() { return nome; }
+    public Instant getInicioEm() { return inicioEm; }
+    public Short getEsforco() { return esforco; }
     public String getSituacao() { return situacao; }
     public Instant getAtualizadoEm() { return atualizadoEm; }
 

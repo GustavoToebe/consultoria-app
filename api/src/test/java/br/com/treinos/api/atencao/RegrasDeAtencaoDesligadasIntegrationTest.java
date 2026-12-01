@@ -42,6 +42,7 @@ class RegrasDeAtencaoDesligadasIntegrationTest extends AbstractIntegrationTest {
         JsonNode treinador = api.novoTreinador();
         assertThat(api.get("/eu", treinador, 200).path("regrasAtencaoHabilitada").asBoolean()).isFalse();
         for (JsonNode erro : new JsonNode[] {api.get("/regras-de-atencao", treinador, 503),
+                api.get("/notas-de-exercicio/avisos", treinador, 503),
                 api.put("/regras-de-atencao", treinador, Map.of("versao", 0, "regras", List.of()), 503),
                 api.get("/alunos/" + UUID.randomUUID() + "/regras-de-atencao", treinador, 503),
                 api.put("/alunos/" + UUID.randomUUID() + "/regras-de-atencao/" + UUID.randomUUID(), treinador, Map.of("ativa", false), 503),

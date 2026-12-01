@@ -11,6 +11,9 @@ import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaL
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,9 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * janela de datas, resultado e duração coerentes, comentário (dado sensível) e isolamento. Só dados fictícios.
  */
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
 
     private static final String COMENTARIO = "Comentário fictício SEGREDO-ABC-123";
+    private static final String NOME = "Nome fictício NOME-XYZ-789";
 
     @Autowired
     private MockMvc mvc;
@@ -145,7 +150,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         lote.add(registro(UUID.randomUUID(), hoje.minusDays(5), true, "COMPLETA", 59L, segredo, Instant.now()));
         lote.add(registro(UUID.randomUUID(), hoje.minusDays(6), true, "COMPLETA", 21601L, segredo, Instant.now()));
         // comentário longo demais, data no futuro e antiga, horário do aparelho absurdo
-        lote.add(registro(UUID.randomUUID(), hoje.minusDays(7), true, "COMPLETA", 3333L, "x".repeat(301), Instant.now()));
+        lote.add(registro(UUID.randomUUID(), hoje.minusDays(7), true, "COMPLETA", 3333L, "x".repeat(1001), Instant.now()));
         // caractere nulo no comentário: o Postgres não o guarda, e isso não pode derrubar o lote
         lote.add(registro(UUID.randomUUID(), hoje.minusDays(9), true, "COMPLETA", 3333L, "a\u0000b " + segredo, Instant.now()));
         lote.add(registro(UUID.randomUUID(), hoje.plusDays(1), true, "COMPLETA", 3333L, segredo, Instant.now()));
@@ -260,19 +265,19 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void comentarioDe300CaracteresVale301ERecusadoEBrancoViraNulo() throws Exception {
+    void comentarioDe1000CaracteresVale1001ERecusadoEBrancoViraNulo() throws Exception {
         UUID branco = UUID.randomUUID();
         UUID comEspacos = UUID.randomUUID();
         JsonNode resposta = enviar(List.of(
-                registro(UUID.randomUUID(), hoje.minusDays(1), true, "COMPLETA", null, "a".repeat(301), Instant.now()),
-                registro(UUID.randomUUID(), hoje.minusDays(2), true, "COMPLETA", null, "a".repeat(300), Instant.now()),
+                registro(UUID.randomUUID(), hoje.minusDays(1), true, "COMPLETA", null, "a".repeat(1001), Instant.now()),
+                registro(UUID.randomUUID(), hoje.minusDays(2), true, "COMPLETA", null, "a".repeat(1000), Instant.now()),
                 registro(branco, hoje.minusDays(3), true, "COMPLETA", null, "   \n  ", Instant.now()),
-                // O limite é contado depois do strip: 300 letras com espaços em volta cabem.
-                registro(comEspacos, hoje.minusDays(4), true, "COMPLETA", null, "  " + "b".repeat(300) + "  ", Instant.now())));
+                // O limite é contado depois do strip: 1000 letras com espaços em volta cabem.
+                registro(comEspacos, hoje.minusDays(4), true, "COMPLETA", null, "  " + "b".repeat(1000) + "  ", Instant.now())));
         assertThat(situacoes(resposta)).containsExactly("RECUSADO", "ACEITO", "ACEITO", "ACEITO");
         assertThat(jdbc.queryForObject("select comentario from sessao_concluida where id = ?", String.class, branco)).isNull();
         assertThat(jdbc.queryForObject("select comentario from sessao_concluida where id = ?", String.class, comEspacos))
-                .isEqualTo("b".repeat(300));
+                .isEqualTo("b".repeat(1000));
     }
 
     @Test
@@ -338,12 +343,15 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(semSensivel.get("totalConcluidos").asLong()).isEqualTo(1);
         JsonNode linha = semSensivel.get("sessoes").get(0);
         assertThat(linha.get("comentario").isNull()).isTrue();
+        assertThat(linha.get("restrito").asBoolean()).isTrue();
         // O resto da linha continua lá.
         assertThat(linha.get("resultado").asString()).isEqualTo("COMPLETA");
         assertThat(linha.get("duracaoSegundos").asInt()).isEqualTo(3000);
 
-        assertThat(api.get(url, membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER")), 200)
-                .get("sessoes").get(0).get("comentario").asString()).isEqualTo(COMENTARIO);
+        JsonNode comSensivel = api.get(url, membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER")), 200).get("sessoes").get(0);
+        assertThat(comSensivel.get("comentario").asString()).isEqualTo(COMENTARIO);
+        assertThat(comSensivel.get("restrito").asBoolean()).isFalse();
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0).get("restrito").asBoolean()).isFalse();
         assertThat(api.get(url, treinador, 200).get("sessoes").get(0).get("comentario").asString()).isEqualTo(COMENTARIO);
         // Sem REGISTRO_LER nem isso.
         api.get(url, membro(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER")), 403);
@@ -374,15 +382,233 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void toStringDosDtosNaoRepeteOComentarioNemADuracao() {
         UUID id = UUID.randomUUID();
-        var registro = new RegistroSessaoConcluida(id, id, id, hoje, true, "COMPLETA", 4321L, COMENTARIO, Instant.now());
-        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, COMENTARIO, null);
+        var registro = new RegistroSessaoConcluida(id, id, id, hoje, true, "COMPLETA", 4321L, NOME, Instant.now(), 7L, COMENTARIO, Instant.now());
+        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false);
         var lote = new SessaoConcluidaDtos.LoteSessoesConcluidasRequest(List.of(registro));
         var resposta = new SessaoConcluidaDtos.SessoesConcluidasResponse(1, List.of(linha));
         for (Object o : List.of(registro, linha, lote, resposta)) {
-            assertThat(o.toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("4321");
+            assertThat(o.toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
         }
-        assertThat(new SessaoConcluidaUpsert.Linha(id, id, id, id, id, hoje, true, "COMPLETA", 4321, COMENTARIO, "ACEITO",
-                null, Instant.now()).toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("4321");
+        assertThat(new SessaoConcluidaUpsert.Linha(id, id, id, id, id, hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, "ACEITO",
+                null, Instant.now()).toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
+    }
+
+    @Test
+    void nomeInicioEsforcoEComentarioDe1000SaemNaLeituraDoAlunoEDoTreinadorEAAtualizacaoMaisNovaTroca() throws Exception {
+        UUID id = UUID.randomUUID();
+        // Já em microssegundos: o Postgres arredonda (não trunca) as casas além do micro e a comparação abaixo falhava às vezes.
+        Instant inicio = Instant.now().minusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant t0 = Instant.now().minusSeconds(120);
+        Map<String, Object> r = registro(id, hoje, true, "COMPLETA", 3600L, "c".repeat(1000), t0);
+        r.put("nome", "  Treino de pernas  ");
+        r.put("inicioEm", inicio.toString());
+        r.put("esforco", 8);
+        assertThat(situacoes(enviar(List.of(r)))).containsExactly("ACEITO");
+
+        JsonNode s = api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0);
+        assertThat(s.get("nome").asString()).isEqualTo("Treino de pernas");
+        assertThat(Instant.parse(s.get("inicioEm").asString())).isEqualTo(inicio.truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+        assertThat(s.get("esforco").asInt()).isEqualTo(8);
+        assertThat(s.get("comentario").asString()).hasSize(1000);
+        assertThat(s.get("comNota").asBoolean()).isFalse();
+        assertThat(s.get("midias").asInt()).isZero();
+
+        // O treinador sem ALUNO_SENSIVEL_LER vê o nome do treino, a data e a duração; o esforço e o comentário não vêm (restrito).
+        JsonNode doTreinador = api.get("/alunos/" + alunoId + "/sessoes-concluidas",
+                membro(Set.of("REGISTRO_LER", "ALUNO_LER")), 200).get("sessoes").get(0);
+        assertThat(doTreinador.get("nome").asString()).isEqualTo("Treino de pernas");
+        assertThat(doTreinador.get("duracaoSegundos").asInt()).isEqualTo(3600);
+        assertThat(doTreinador.get("esforco").isNull()).isTrue();
+        assertThat(doTreinador.get("comentario").isNull()).isTrue();
+        assertThat(doTreinador.get("restrito").asBoolean()).isTrue();
+        assertThat(api.get("/alunos/" + alunoId + "/sessoes-concluidas", treinador, 200).get("sessoes").get(0).get("esforco").asInt())
+                .isEqualTo(8);
+
+        // Um registro mais novo troca os campos novos; um mais antigo é ignorado.
+        Map<String, Object> novo = registro(id, hoje, true, "PARCIAL", 1800L, null, t0.plusSeconds(30));
+        novo.put("esforco", 3);
+        assertThat(situacoes(enviar(List.of(novo)))).containsExactly("ACEITO");
+        JsonNode depois = api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0);
+        assertThat(depois.get("nome").isNull()).isTrue();
+        assertThat(depois.get("inicioEm").isNull()).isTrue();
+        assertThat(depois.get("esforco").asInt()).isEqualTo(3);
+        Map<String, Object> velho = registro(id, hoje, true, "COMPLETA", 3000L, null, t0.minusSeconds(30));
+        velho.put("esforco", 9);
+        assertThat(situacoes(enviar(List.of(velho)))).containsExactly("IGNORADO_ANTIGO");
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0).get("esforco").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void nomeEmBrancoViraNuloEEsforcoNuloOuNosLimitesVale() throws Exception {
+        UUID branco = UUID.randomUUID();
+        Map<String, Object> a = registro(branco, hoje, true, "COMPLETA", null, null, Instant.now());
+        a.put("nome", "   ");
+        a.put("esforco", 0);
+        Map<String, Object> b = registro(UUID.randomUUID(), hoje.minusDays(1), true, "COMPLETA", null, null, Instant.now());
+        b.put("esforco", 10);
+        b.put("nome", "n".repeat(120));
+        assertThat(situacoes(enviar(List.of(a, b)))).containsExactly("ACEITO", "ACEITO");
+        assertThat(jdbc.queryForObject("select nome from sessao_concluida where id = ?", String.class, branco)).isNull();
+        assertThat(jdbc.queryForObject("select esforco from sessao_concluida where id = ?", Integer.class, branco)).isZero();
+    }
+
+    @Test
+    void recusasDeNomeEsforcoEInicioTemMotivoFixoESemRepetirOValor() throws Exception {
+        String segredo = "SEGREDO-NOME-555";
+        Map<String, Object> nomeLongo = registro(UUID.randomUUID(), hoje, true, "COMPLETA", null, null, Instant.now());
+        nomeLongo.put("nome", segredo + "n".repeat(121));
+        Map<String, Object> nomeComNulo = registro(UUID.randomUUID(), hoje.minusDays(1), true, "COMPLETA", null, null, Instant.now());
+        nomeComNulo.put("nome", "a\u0000" + segredo);
+        Map<String, Object> esforcoAlto = registro(UUID.randomUUID(), hoje.minusDays(2), true, "COMPLETA", null, null, Instant.now());
+        esforcoAlto.put("esforco", 11);
+        Map<String, Object> esforcoNegativo = registro(UUID.randomUUID(), hoje.minusDays(3), true, "COMPLETA", null, null, Instant.now());
+        esforcoNegativo.put("esforco", -1);
+        Map<String, Object> inicioFuturo = registro(UUID.randomUUID(), hoje.minusDays(4), true, "COMPLETA", null, null, Instant.now());
+        inicioFuturo.put("inicioEm", Instant.now().plusSeconds(600).toString());
+        // Dois dias antes da data da sessão: nem o dia dela nem a véspera.
+        Map<String, Object> inicioLonge = registro(UUID.randomUUID(), hoje.minusDays(5), true, "COMPLETA", null, null, Instant.now());
+        inicioLonge.put("inicioEm", hoje.minusDays(7).atTime(12, 0).atZone(Fuso.BRASILIA).toInstant().toString());
+        // Depois do dia da sessão (início de ontem para uma sessão de anteontem).
+        Map<String, Object> inicioDepois = registro(UUID.randomUUID(), hoje.minusDays(6), true, "COMPLETA", null, null, Instant.now());
+        inicioDepois.put("inicioEm", hoje.minusDays(4).atTime(12, 0).atZone(Fuso.BRASILIA).toInstant().toString());
+        // A véspera vale (treino que atravessa a meia-noite) e o dia da sessão também.
+        Map<String, Object> vespera = registro(UUID.randomUUID(), hoje.minusDays(8), true, "COMPLETA", null, null, Instant.now());
+        vespera.put("inicioEm", hoje.minusDays(9).atTime(23, 30).atZone(Fuso.BRASILIA).toInstant().toString());
+        Map<String, Object> mesmoDia = registro(UUID.randomUUID(), hoje.minusDays(9), true, "COMPLETA", null, null, Instant.now());
+        mesmoDia.put("inicioEm", hoje.minusDays(9).atTime(7, 0).atZone(Fuso.BRASILIA).toInstant().toString());
+
+        JsonNode resposta = enviar(List.of(nomeLongo, nomeComNulo, esforcoAlto, esforcoNegativo, inicioFuturo, inicioLonge,
+                inicioDepois, vespera, mesmoDia));
+        assertThat(situacoes(resposta)).containsExactly("RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO",
+                "RECUSADO", "ACEITO", "ACEITO");
+        assertThat(resposta.get("resultados").get(4).get("motivo").asString()).contains("futuro");
+        assertThat(resposta.toString()).doesNotContain(segredo);
+        assertThat(contar()).isEqualTo(2);
+    }
+
+    @Test
+    void comNotaVaiMesmoSemAlunoSensivelLerEMidiasContaSoAsOk() throws Exception {
+        UUID id = UUID.randomUUID();
+        enviar(List.of(registro(id, hoje, true, "COMPLETA", null, COMENTARIO, Instant.now())));
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0).get("comNota").asBoolean()).isFalse();
+
+        // Nota com texto de um exercício desta sessão e dia.
+        UUID notaId = UUID.randomUUID();
+        Map<String, Object> nota = new LinkedHashMap<>();
+        nota.put("id", notaId.toString());
+        nota.put("planoVersaoId", versaoId);
+        nota.put("sessaoUid", treino.sessaoUid().toString());
+        nota.put("exercicioUid", treino.exercicioUid().toString());
+        nota.put("exercicioId", treino.exercicioId().toString());
+        nota.put("data", hoje.toString());
+        nota.put("texto", "Nota fictícia NOTA-SECRETA-1");
+        nota.put("alteradoNoAparelhoEm", Instant.now().toString());
+        assertThat(situacoes(api.post("/aluno/notas-de-exercicio", aluno, Map.of("registros", List.of(nota)), 200)))
+                .containsExactly("ACEITO");
+
+        // Duas mídias OK e uma pendente (a tabela é da onda de mídia; aqui só o contador).
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        for (String situacao : List.of("OK", "OK", "PENDENTE")) {
+            jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, "
+                    + "content_type, situacao, objeto_chave) values (?, ?, ?, ?, 'FOTO', 1, 1000, 'image/jpeg', ?, ?)",
+                    UUID.randomUUID(), consultoria, alunoId, id, situacao, "chave-ficticia-" + UUID.randomUUID());
+        }
+
+        JsonNode doAluno = api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0);
+        assertThat(doAluno.get("comNota").asBoolean()).isTrue();
+        assertThat(doAluno.get("midias").asInt()).isEqualTo(2);
+        JsonNode semSensivel = api.get("/alunos/" + alunoId + "/sessoes-concluidas", membro(Set.of("REGISTRO_LER", "ALUNO_LER")), 200);
+        assertThat(semSensivel.get("sessoes").get(0).get("comNota").asBoolean()).isTrue();
+        // Restrito: nem a contagem das fotos e do vídeo vem (o app não chama as rotas da mídia, que dariam 403).
+        assertThat(semSensivel.get("sessoes").get(0).get("midias").asInt()).isZero();
+        assertThat(api.get("/alunos/" + alunoId + "/sessoes-concluidas", treinador, 200).get("sessoes").get(0).get("midias").asInt())
+                .isEqualTo(2);
+        assertThat(semSensivel.toString()).doesNotContain("NOTA-SECRETA-1");
+
+        // Nota apagada: deixa de contar.
+        nota.put("texto", null);
+        nota.put("alteradoNoAparelhoEm", Instant.now().plusSeconds(5).toString());
+        api.post("/aluno/notas-de-exercicio", aluno, Map.of("registros", List.of(nota)), 200);
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0).get("comNota").asBoolean()).isFalse();
+    }
+
+    // ---- "Visto" da nota (decisão do Gustavo, 30/11): o treinador com ALUNO_SENSIVEL_LER abre o treino e o aluno vê "Visto" ----
+
+    @Test
+    void notasVistasSoComSensivelIdempotenteSoDasNotasDaSessaoEOAlunoVeSoAsProprias(CapturedOutput saida) throws Exception {
+        UUID sessao = UUID.randomUUID();
+        enviar(List.of(registro(sessao, hoje, true, "COMPLETA", 3000L, COMENTARIO, Instant.now())));
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        jdbc.update("insert into regra_de_atencao (id, consultoria_id, tipo, ativa) values (gen_random_uuid(), ?, 'NOTA_NO_TREINO', true)",
+                consultoria);
+        Instant t0 = Instant.now().minusSeconds(60);
+        UUID notaId = UUID.randomUUID();
+        enviarNota(notaId, hoje, "Nota fictícia NOTA-SECRETA-1", t0);
+        // Nota de outro dia (outra sessão): não é marcada pelo treino de hoje.
+        UUID deOntem = UUID.randomUUID();
+        enviarNota(deOntem, hoje.minusDays(1), "Nota fictícia NOTA-SECRETA-2", t0);
+        String visto = "/alunos/" + alunoId + "/sessoes-concluidas/" + sessao + "/notas/visto";
+
+        // Modo restrito não conta como "abriu": 403 e nada muda. Sem REGISTRO_LER, também 403.
+        api.put(visto, membro(Set.of("REGISTRO_LER", "ALUNO_LER")), Map.of(), 403);
+        api.put(visto, membro(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER")), Map.of(), 403);
+        assertThat(vistoDaNota(notaId)).isNull();
+
+        // Outra consultoria, outro aluno no caminho e sessão inexistente: 404; o aluno não usa a rota do treinador.
+        api.put(visto, api.novoTreinador(), Map.of(), 404);
+        UUID outroAlunoId = api.criarAluno(treinador, "Outro Aluno Fictício");
+        api.publicarTreino(treinador, outroAlunoId, ApiDeTeste.treino().conteudo());
+        JsonNode outro = api.convidarEEntrar(treinador, outroAlunoId);
+        api.put("/alunos/" + outroAlunoId + "/sessoes-concluidas/" + sessao + "/notas/visto", treinador, Map.of(), 404);
+        api.put("/alunos/" + alunoId + "/sessoes-concluidas/" + UUID.randomUUID() + "/notas/visto", treinador, Map.of(), 404);
+        api.put(visto, aluno, Map.of(), 403);
+        api.put(visto, null, Map.of(), 401);
+        assertThat(vistoDaNota(notaId)).isNull();
+
+        // Quem lê o texto marca; repetir não muda o instante; a nota de ontem fica sem marca; o aviso da regra também fica visto.
+        api.put(visto, membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER")), Map.of(), 204);
+        String primeiro = vistoDaNota(notaId);
+        assertThat(primeiro).isNotNull();
+        api.put(visto, treinador, Map.of(), 204);
+        assertThat(vistoDaNota(notaId)).isEqualTo(primeiro);
+        assertThat(vistoDaNota(deOntem)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from aviso_nota_no_treino where nota_id = ? and visto_em is not null",
+                Integer.class, notaId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from aviso_nota_no_treino where nota_id = ? and visto_em is null",
+                Integer.class, deOntem)).isEqualTo(1);
+
+        // O outro aluno não vê as notas (nem o "Visto") deste.
+        assertThat(api.get("/aluno/notas-de-exercicio?de=" + hoje.minusDays(2) + "&ate=" + hoje, outro, 200).get("notas")).isEmpty();
+
+        // Reenvio com o mesmo texto mantém o "Visto"; texto novo zera (o treinador ainda não leu a versão nova).
+        enviarNota(notaId, hoje, "Nota fictícia NOTA-SECRETA-1", t0.plusSeconds(5));
+        assertThat(vistoDaNota(notaId)).isEqualTo(primeiro);
+        enviarNota(notaId, hoje, "Nota fictícia NOTA-SECRETA-3", t0.plusSeconds(10));
+        assertThat(vistoDaNota(notaId)).isNull();
+
+        // O texto da nota e do comentário nunca vai ao log.
+        assertThat(saida.getAll()).doesNotContain("NOTA-SECRETA").doesNotContain("SEGREDO-ABC-123");
+    }
+
+    private void enviarNota(UUID id, LocalDate data, String texto, Instant quando) throws Exception {
+        Map<String, Object> nota = new LinkedHashMap<>();
+        nota.put("id", id.toString());
+        nota.put("planoVersaoId", versaoId);
+        nota.put("sessaoUid", treino.sessaoUid().toString());
+        nota.put("exercicioUid", treino.exercicioUid().toString());
+        nota.put("exercicioId", treino.exercicioId().toString());
+        nota.put("data", data.toString());
+        nota.put("texto", texto);
+        nota.put("alteradoNoAparelhoEm", quando.toString());
+        assertThat(situacoes(api.post("/aluno/notas-de-exercicio", aluno, Map.of("registros", List.of(nota)), 200)))
+                .containsExactly("ACEITO");
+    }
+
+    /** O "vistoEm" da nota como o próprio aluno lê ({@code GET /aluno/notas-de-exercicio}); nulo se não viu. */
+    private String vistoDaNota(UUID notaId) throws Exception {
+        JsonNode notas = api.get("/aluno/notas-de-exercicio?de=" + hoje.minusDays(2) + "&ate=" + hoje, aluno, 200).get("notas");
+        JsonNode n = notas.valueStream().filter(x -> x.get("id").asString().equals(notaId.toString())).findFirst().orElseThrow();
+        return n.get("vistoEm").isNull() ? null : n.get("vistoEm").asString();
     }
 
     // ---- ajudantes ----

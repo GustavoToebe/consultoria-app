@@ -233,6 +233,10 @@ public class ValidadorDieta {
         if (Boolean.TRUE.equals(item.manual()) && item.kcal() == null) {
             c.erro(ci + ".kcal", "Item manual sem kcal.");
         }
+        // O texto nunca vai para a mensagem: só o limite.
+        if (item.observacao() != null && item.observacao().length() > ConteudoDieta.OBSERVACAO_DO_ITEM_MAXIMO) {
+            c.erro(ci + ".observacao", "Observação com mais de " + ConteudoDieta.OBSERVACAO_DO_ITEM_MAXIMO + " caracteres.");
+        }
         for (BigDecimal valor : new BigDecimal[] {item.kcal(), item.proteina(), item.carboidrato(), item.gordura(), item.fibra()}) {
             if (valor != null && (valor.signum() < 0 || valor.compareTo(MAXIMO) > 0)) {
                 c.erro(ci, "Valores nutricionais precisam ficar entre 0 e 99999.");

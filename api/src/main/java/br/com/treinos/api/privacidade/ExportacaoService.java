@@ -49,6 +49,7 @@ public class ExportacaoService {
     private final HistoricoService historico;
     private final br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros;
     private final br.com.treinos.api.sessoesconcluidas.SessaoConcluidaService sessoesConcluidas;
+    private final br.com.treinos.api.notas.NotaDeExercicioService notasDeExercicio;
     private final PesoService pesos;
     private final LesaoService lesoes;
     private final AtualizacaoRepository atualizacoes;
@@ -76,6 +77,7 @@ public class ExportacaoService {
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
                              br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros,
                              br.com.treinos.api.sessoesconcluidas.SessaoConcluidaService sessoesConcluidas,
+                             br.com.treinos.api.notas.NotaDeExercicioService notasDeExercicio,
                              PesoService pesos, LesaoService lesoes, AtualizacaoRepository atualizacoes,
                              FotoService fotos, FotoPerfilService fotoPerfil,
                              br.com.treinos.api.anamneses.AnamneseService anamneses, InscricaoDoAluno inscricao,
@@ -115,6 +117,7 @@ public class ExportacaoService {
         this.historico = historico;
         this.mobilidadeRegistros = mobilidadeRegistros;
         this.sessoesConcluidas = sessoesConcluidas;
+        this.notasDeExercicio = notasDeExercicio;
         this.pesos = pesos;
         this.lesoes = lesoes;
         this.atualizacoes = atualizacoes;
@@ -145,6 +148,11 @@ public class ExportacaoService {
         // (o serviço o deixa nulo sem ela). Roda com a chave do retorno ligada ou não.
         var sessaoConcluida = secao(AcessoAtual.pode("REGISTRO_LER"), "sessoesConcluidas", omitidas,
                 () -> sessoesConcluidas.completoDoAluno(alunoId));
+        // Notas do aluno nos exercícios (V199): mesma permissão das sessões; o texto só sai com ALUNO_SENSIVEL_LER (o serviço o deixa nulo sem ela).
+        var notas = secao(AcessoAtual.pode("REGISTRO_LER"), "notasDeExercicio", omitidas,
+                () -> notasDeExercicio.completoDoAluno(alunoId));
+        var avisosDeNota = secao(AcessoAtual.pode("REGISTRO_LER"), "avisosDeNotaNoTreino", omitidas,
+                () -> notasDeExercicio.avisosDoAluno(alunoId));
         // Água marcada pelo aluno: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/agua).
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
                 () -> agua.completoDoAluno(alunoId));
@@ -209,7 +217,7 @@ public class ExportacaoService {
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
-                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao);
+                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

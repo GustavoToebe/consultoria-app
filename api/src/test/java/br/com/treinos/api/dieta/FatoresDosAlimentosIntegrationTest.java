@@ -230,6 +230,6 @@ class FatoresDosAlimentosIntegrationTest extends AbstractIntegrationTest {
 
     private static Item item(UUID alimentoId, String nome, BigDecimal fatorCorrecao, BigDecimal fatorCoccao) {
         return new Item(UUID.randomUUID(), alimentoId, nome, new BigDecimal("100"), "g", new BigDecimal("100"),
-                BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, alimentoId == null, fatorCorrecao, fatorCoccao, null, null);
+                BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, alimentoId == null, fatorCorrecao, fatorCoccao, null, null, null);
     }
 }

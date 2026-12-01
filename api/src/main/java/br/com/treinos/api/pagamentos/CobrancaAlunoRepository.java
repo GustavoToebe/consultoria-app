@@ -43,6 +43,9 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         Long getEmAberto();
 
         Long getVencido();
+
+        /** Alunos distintos com cobrança ABERTA vencida (antes de hoje) no filtro: o cartão "Inadimplentes" da lista. */
+        Long getAlunosInadimplentes();
     }
 
     interface SomaMensal {
@@ -85,14 +88,16 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     /**
      * Filtros da lista {@code GET /financeiro/cobrancas} (lote 2 dos filtros). Situações: sem nenhuma, todas; as gravadas
-     * vêm em {@code situacoes} ({@code filtraSituacoes}) e VENCIDA (aberta com vencimento antes de hoje, calculada) em
-     * {@code soVencidas}, as duas em OU. {@code forma}: vazio = qualquer; {@code MANUAL} = baixa registrada pelo treinador
+     * vêm em {@code situacoes} ({@code filtraSituacoes}), VENCIDA (aberta com vencimento antes de hoje, calculada) em
+     * {@code soVencidas} e A_VENCER (aberta com vencimento de hoje em diante, calculada) em {@code soAVencer}, todas em OU.
+     * {@code forma}: vazio = qualquer; {@code MANUAL} = baixa registrada pelo treinador
      * (provedor {@code MANUAL}); {@code ONLINE} = baixa confirmada por um provedor (as duas só em cobranças com baixa).
      * {@code nome} é o padrão do LIKE no nome do aluno ({@code busca} liga).
      */
-    String FILTRO_DA_LISTA = "where ((:filtraSituacoes = false and :soVencidas = false) "
+    String FILTRO_DA_LISTA = "where ((:filtraSituacoes = false and :soVencidas = false and :soAVencer = false) "
             + "or (:filtraSituacoes = true and c.situacao in :situacoes) "
-            + "or (:soVencidas = true and c.situacao = :aberta and c.vencimento < :hoje)) "
+            + "or (:soVencidas = true and c.situacao = :aberta and c.vencimento < :hoje) "
+            + "or (:soAVencer = true and c.situacao = :aberta and c.vencimento >= :hoje)) "
             + "and c.vencimento between :de and :ate and (:alunoId is null or c.alunoId = :alunoId) "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId) "
             + "and (:planoId is null or k.planoComercialId = :planoId) "
@@ -109,12 +114,14 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     /**
      * Totais da lista sobre o filtro inteiro ({@link #FILTRO_DA_LISTA}, sem paginar): CANCELADA e ESTORNADA ficam fora de tudo.
      * {@code total} = todas as demais (aberta, paga e contestada); {@code pago} = só PAGA (como o recebido do painel);
-     * {@code emAberto} = ABERTA (inclui a vencida); {@code vencido} = ABERTA com vencimento antes de hoje.
+     * {@code emAberto} = ABERTA (inclui a vencida); {@code vencido} = ABERTA com vencimento antes de hoje;
+     * {@code alunosInadimplentes} = alunos distintos com alguma ABERTA vencida (o {@code count} ignora o nulo do {@code case}).
      */
     String TOTAIS = "select coalesce(sum(c.valorCentavos), 0L) as total, "
             + "coalesce(sum(case when c.situacao = :paga then c.valorCentavos else 0L end), 0L) as pago, "
             + "coalesce(sum(case when c.situacao = :aberta then c.valorCentavos else 0L end), 0L) as emAberto, "
-            + "coalesce(sum(case when c.situacao = :aberta and c.vencimento < :hoje then c.valorCentavos else 0L end), 0L) as vencido "
+            + "coalesce(sum(case when c.situacao = :aberta and c.vencimento < :hoje then c.valorCentavos else 0L end), 0L) as vencido, "
+            + "count(distinct case when c.situacao = :aberta and c.vencimento < :hoje then c.alunoId else null end) as alunosInadimplentes "
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "left join ContratacaoAluno k on k.id = c.contratacaoId ";
 
@@ -323,17 +330,17 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     Page<LinhaDeCobranca> listarDecrescente(boolean todas, CobrancaAluno.Situacao situacao, boolean soVencidas,
             LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, Pageable pagina);
 
-    /** A lista filtrada ({@link #FILTRO_DA_LISTA}), das mais antigas: só abertas e vencidas. */
+    /** A lista filtrada ({@link #FILTRO_DA_LISTA}), das mais antigas: só abertas, a vencer e/ou vencidas. */
     @Query(value = LINHA + FILTRO_DA_LISTA + "order by c.vencimento asc, c.id asc", countQuery = CONTAGEM_DA_LISTA + FILTRO_DA_LISTA)
     Page<LinhaDeCobranca> filtrarCrescente(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes,
-            boolean soVencidas, CobrancaAluno.Situacao aberta, LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId,
+            boolean soVencidas, boolean soAVencer, CobrancaAluno.Situacao aberta, LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId,
             UUID responsavelId, UUID planoId, String forma, boolean busca, String nome, Instant emissaoDe, Instant emissaoAte,
             boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte, Pageable pagina);
 
     /** A lista filtrada ({@link #FILTRO_DA_LISTA}), das mais recentes: as demais combinações. */
     @Query(value = LINHA + FILTRO_DA_LISTA + "order by c.vencimento desc, c.id desc", countQuery = CONTAGEM_DA_LISTA + FILTRO_DA_LISTA)
     Page<LinhaDeCobranca> filtrarDecrescente(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes,
-            boolean soVencidas, CobrancaAluno.Situacao aberta, LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId,
+            boolean soVencidas, boolean soAVencer, CobrancaAluno.Situacao aberta, LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId,
             UUID responsavelId, UUID planoId, String forma, boolean busca, String nome, Instant emissaoDe, Instant emissaoAte,
             boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte, Pageable pagina);
 
@@ -353,7 +360,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     /** Os totais do mesmo filtro da lista ({@link #FILTRO_DA_LISTA}), uma linha só; {@code fora} = situações que não entram. */
     @Query(TOTAIS + FILTRO_DA_LISTA + "and c.situacao not in :fora")
     TotaisDaLista totais(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes, boolean soVencidas,
-            CobrancaAluno.Situacao aberta, CobrancaAluno.Situacao paga, Collection<CobrancaAluno.Situacao> fora,
+            boolean soAVencer, CobrancaAluno.Situacao aberta, CobrancaAluno.Situacao paga, Collection<CobrancaAluno.Situacao> fora,
             LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, UUID planoId, String forma,
             boolean busca, String nome, Instant emissaoDe, Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe,
             LocalDate pagoAte);

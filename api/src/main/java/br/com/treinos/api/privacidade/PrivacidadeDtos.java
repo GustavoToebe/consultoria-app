@@ -72,7 +72,11 @@ public final class PrivacidadeDtos {
                              /** Os contratos digitais do aluno (V105): texto, hash e evidências de assinatura; só com {@code CONTRATO_LER}. */
                              Secao<br.com.treinos.api.contratos.ContratoDtos.ContratoExportado> contratos,
                              /** Exceções de regra de atenção do aluno (V114): regraId, ativa e limite; mesma permissão de {@code atualizacoes}. */
-                             Secao<br.com.treinos.api.atencao.AtencaoDaAtualizacao.ExcecaoExportada> regrasDeAtencao) { }
+                             Secao<br.com.treinos.api.atencao.AtencaoDaAtualizacao.ExcecaoExportada> regrasDeAtencao,
+                             /** Notas do aluno nos exercícios (V199): com {@code REGISTRO_LER}; o texto só sai com {@code ALUNO_SENSIVEL_LER}. */
+                             Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.NotaDoAluno> notasDeExercicio,
+                             /** Avisos "Nota no treino" dentro do app (V199): só as datas; com {@code REGISTRO_LER}. */
+                             Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.AvisoDaNotaExportado> avisosDeNotaNoTreino) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

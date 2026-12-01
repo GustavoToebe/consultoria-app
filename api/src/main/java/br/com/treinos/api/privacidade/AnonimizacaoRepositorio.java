@@ -41,8 +41,16 @@ class AnonimizacaoRepositorio {
      * duração e data não identificam ninguém e alimentam as contagens); só o texto sai. Roda com a chave do retorno ligada ou não.
      */
     void apagarComentariosDasSessoesConcluidas(UUID consultoriaId, UUID alunoId) {
-        jdbc.update("update sessao_concluida set comentario = null where aluno_id = ? and consultoria_id = ?",
+        // O nome do treino (V199) deixou de ser restrito na leitura da equipe, mas é texto livre do aluno: sai igual. O esforço é
+        // restrito como o comentário (decisão de 30/11) e sai junto. No mais, a linha fica.
+        jdbc.update("update sessao_concluida set comentario = null, nome = null, esforco = null where aluno_id = ? and consultoria_id = ?",
                 alunoId, consultoriaId);
+        // As notas dos exercícios (V199): só o texto sai; a linha (dia, exercício) não identifica ninguém.
+        jdbc.update("update nota_de_exercicio set texto = null where aluno_id = ? and consultoria_id = ?",
+                alunoId, consultoriaId);
+        // O push pendente de nota leva o nome do aluno em `corpo` (referencia = aluno): sai junto, o aviso sai genérico.
+        jdbc.update("update push_envio set corpo = null where consultoria_id = ? and tipo = 'NOTA_NO_TREINO' and referencia = ?",
+                consultoriaId, alunoId);
     }
 
     /**

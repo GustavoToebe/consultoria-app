@@ -43,6 +43,10 @@ import java.util.stream.Stream;
  * versão publicada guarda o número. Nula = sem dado ("—"), nunca zero; versões publicadas antes do campo leem como nula
  * (sem migração do JSON). Não entra na kcal. <b>Todo método que reconstrói o {@code Item} leva {@code fibra}</b>.
  *
+ * <p>{@code Item.observacao} é o recado do treinador sobre aquele alimento no plano (até {@link #OBSERVACAO_DO_ITEM_MAXIMO}
+ * depois do strip; vazio = nulo; não confundir com {@code Refeicao.observacao}). Não vem da biblioteca e nunca vai a log,
+ * auditoria nem mensagem de erro. <b>Todo método que reconstrói o {@code Item} leva {@code observacao}</b>.
+ *
  * <p>{@code variacoes} (dieta por dia da semana, ciclo de carbo; plano {@code dieta-por-dia-da-semana}): sem variação, as
  * refeições ficam em {@code refeicoes} e valem nos 7 dias; com variação, cada uma guarda {@code uid}, {@code rotulo},
  * {@code dias} (1 = segunda ... 7 = domingo) e as próprias refeições, e {@code refeicoes} da raiz fica vazia (o
@@ -69,6 +73,9 @@ public record ConteudoDieta(
 
     /** Limite do modo de preparo da refeição (o mesmo do app, `MODO_DE_PREPARO_MAXIMO` em `dominio/dieta.ts`). */
     public static final int MODO_DE_PREPARO_MAXIMO = 2000;
+
+    /** Limite da observação por alimento (o mesmo do app); conferido depois do strip, ao salvar e na publicação. */
+    public static final int OBSERVACAO_DO_ITEM_MAXIMO = 300;
 
     /** Sem a água por dia. */
     public ConteudoDieta(String objetivo, String dataInicio, String profissional, List<Refeicao> refeicoes,
@@ -126,19 +133,25 @@ public record ConteudoDieta(
             BigDecimal fatorCorrecao,
             BigDecimal fatorCoccao,
             @Size(max = 60) String grupo,
-            BigDecimal fibra) {
+            BigDecimal fibra,
+            @Size(max = OBSERVACAO_DO_ITEM_MAXIMO) String observacao) {
 
-        /** Sem os dados da biblioteca (rascunho, modelo, seed e testes: só a publicação os preenche) nem fibra. */
+        /** Aparada; em branco vira nulo, então toda leitura (corpo, rascunho, versão antiga sem o campo) sai igual. */
+        public Item {
+            observacao = observacao == null || observacao.isBlank() ? null : observacao.strip();
+        }
+
+        /** Sem os dados da biblioteca (rascunho, modelo, seed e testes: só a publicação os preenche), fibra nem observação. */
         public Item(UUID uid, UUID alimentoId, String nome, BigDecimal quantidade, String unidade, BigDecimal kcal,
                     BigDecimal proteina, BigDecimal carboidrato, BigDecimal gordura, Boolean manual) {
             this(uid, alimentoId, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, manual, null, null,
-                    null, null);
+                    null, null, null);
         }
 
         /** Cópia com os fatores e o grupo trocados (a publicação põe os do alimento atual; nulos sem alimento). */
         public Item comDadosDaBiblioteca(BigDecimal correcao, BigDecimal coccao, String grupoDoAlimento) {
             return new Item(uid, alimentoId, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, manual,
-                    correcao, coccao, grupoDoAlimento, fibra);
+                    correcao, coccao, grupoDoAlimento, fibra, observacao);
         }
     }
 
@@ -234,7 +247,7 @@ public record ConteudoDieta(
                         .map(o -> new Opcao(novo.get(), o.rotulo(), o.itensOuVazio().stream().map(i -> new Item(
                                 novo.get(), i.alimentoId(), i.nome(), i.quantidade(), i.unidade(), i.kcal(),
                                 i.proteina(), i.carboidrato(), i.gordura(), i.manual(), i.fatorCorrecao(),
-                                i.fatorCoccao(), i.grupo(), i.fibra())).toList())).toList(), r.modoDePreparo())).toList();
+                                i.fatorCoccao(), i.grupo(), i.fibra(), i.observacao())).toList())).toList(), r.modoDePreparo())).toList();
         ConteudoDieta base = mapearRefeicoes(novasRefeicoes,
                 v -> new Variacao(novo.get(), v.rotulo(), v.dias(), v.refeicoes()));
         List<Suplemento> suplementos = suplementacaoOuVazio().stream().map(s -> new Suplemento(novo.get(), s.nome(),

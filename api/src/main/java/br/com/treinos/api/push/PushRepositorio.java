@@ -13,13 +13,20 @@ import java.util.UUID;
  * reserva, confere a posse ({@code reservado_por}). Duas são globais de propósito: {@link #registrar} apaga o mesmo token de
  * qualquer outra conta ou consultoria (o token é único no banco) e {@link #limpar} apaga o token vencido e a fila antiga de
  * todas. O valor do token só sai daqui para o envio ({@link #tokens}); nada daqui lê texto ou compromisso, e o único nome lido é o
- * do aluno do aviso de atenção ({@link #nomesDaAtencao}), que vai só ao corpo do push do responsável.
+ * do aluno do aviso de atenção ({@link #nomesDaAtencao}) e o do aviso de nota ({@link #nomeDoAluno}, só o primeiro entra no
+ * corpo), que vão só ao corpo do push do responsável.
  */
 @Component
 class PushRepositorio {
 
-    /** Um envio arrendado pelo job. */
-    record Reservado(UUID id, UUID consultoriaId, UUID usuarioId, int tentativas, TipoDePush tipo) {
+    /** Um envio arrendado pelo job. {@code referencia}: o aluno do aviso de nota; zero nos demais tipos. */
+    record Reservado(UUID id, UUID consultoriaId, UUID usuarioId, int tentativas, TipoDePush tipo, UUID referencia) {
+
+        static final UUID SEM_REFERENCIA = new UUID(0L, 0L);
+
+        Reservado(UUID id, UUID consultoriaId, UUID usuarioId, int tentativas, TipoDePush tipo) {
+            this(id, consultoriaId, usuarioId, tentativas, tipo, SEM_REFERENCIA);
+        }
 
         Reservado(UUID id, UUID consultoriaId, UUID usuarioId, int tentativas) {
             this(id, consultoriaId, usuarioId, tentativas, TipoDePush.COMPROMISSO);
@@ -78,7 +85,7 @@ class PushRepositorio {
                     + "select ?, a.consultoria_id, a.usuario_id, ? from aluno a where a.consultoria_id = ? and a.id = ? "
                     + "and a.ativo and a.anonimizado_em is null and a.usuario_id is not null "
                     + "and exists (select 1 from push_token t where t.consultoria_id = a.consultoria_id and t.usuario_id = a.usuario_id) "
-                    + "on conflict (consultoria_id, usuario_id, tipo) where situacao = 'PENDENTE' do nothing",
+                    + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
                     UUID.randomUUID(), tipo.name(), consultoriaId, alunoId);
         }
     }
@@ -104,8 +111,37 @@ class PushRepositorio {
                 + "from usuario u where u.consultoria_id = ? and u.id = ? "
                 + "and u.ativo and u.papel = 'TREINADOR' and u.push_atencao "
                 + "and exists (select 1 from push_token t where t.consultoria_id = u.consultoria_id and t.usuario_id = u.id) "
-                + "on conflict (consultoria_id, usuario_id, tipo) where situacao = 'PENDENTE' do nothing",
+                + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
                 UUID.randomUUID(), TipoDePush.ATUALIZACAO_ATENCAO.name(), alunoId, consultoriaId, usuarioId);
+    }
+
+    /**
+     * Enfileira o aviso de nota no treino para o membro ATIVO da equipe, com a preferência ligada e token. {@code corpo} é a frase do
+     * aviso individual ({@link TipoDePush#corpoDaNota}: primeiro nome do aluno e exercício, nunca a nota), guardada só enquanto o
+     * envio está PENDENTE (sai em {@link #enviado}, {@link #cancelar}, {@link #falhou} e {@link #limpar}). A {@code referencia} é o
+     * aluno: o {@code ux_push_envio_pendente} só junta os avisos repetidos do MESMO aluno; alunos diferentes do mesmo responsável
+     * ficam em linhas próprias e o job os manda num push só ({@link PushDoExpo}). Não há limite por hora: quem chama decide
+     * quando avisar. Roda na transação de quem chama.
+     */
+    void enfileirarNotaNoTreino(UUID consultoriaId, UUID usuarioId, UUID alunoId, String corpo) {
+        jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, corpo, referencia) "
+                + "select ?, u.consultoria_id, u.id, ?, ?, ? from usuario u where u.consultoria_id = ? and u.id = ? "
+                + "and u.ativo and u.papel = 'TREINADOR' and u.push_atencao "
+                + "and exists (select 1 from push_token t where t.consultoria_id = u.consultoria_id and t.usuario_id = u.id) "
+                + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
+                UUID.randomUUID(), TipoDePush.NOTA_NO_TREINO.name(), corpo, alunoId, consultoriaId, usuarioId);
+    }
+
+    /** O nome do aluno (para o corpo do aviso de nota, que só leva o primeiro), ou nulo. */
+    String nomeDoAluno(UUID consultoriaId, UUID alunoId) {
+        return jdbc.query("select nome from aluno where consultoria_id = ? and id = ?",
+                rs -> rs.next() ? rs.getString(1) : null, consultoriaId, alunoId);
+    }
+
+    /** O corpo guardado do envio (só o {@code NOTA_NO_TREINO} tem), ou nulo. */
+    String corpoGuardado(UUID consultoriaId, UUID envioId) {
+        return jdbc.query("select corpo from push_envio where consultoria_id = ? and id = ?",
+                rs -> rs.next() ? rs.getString(1) : null, consultoriaId, envioId);
     }
 
     /**
@@ -126,9 +162,9 @@ class PushRepositorio {
         return jdbc.query("update push_envio p set reservado_por = ?, reserva_ate = now() + make_interval(secs => ?) "
                 + "where p.id in (select id from push_envio where situacao = 'PENDENTE' and proxima_tentativa <= now() "
                 + "and (reservado_por is null or reserva_ate < now()) order by proxima_tentativa limit ? for update skip locked) "
-                + "returning p.id, p.consultoria_id, p.usuario_id, p.tentativas, p.tipo",
+                + "returning p.id, p.consultoria_id, p.usuario_id, p.tentativas, p.tipo, p.referencia",
                 (rs, n) -> new Reservado(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
-                        rs.getInt(4), TipoDePush.valueOf(rs.getString(5))),
+                        rs.getInt(4), TipoDePush.valueOf(rs.getString(5)), rs.getObject(6, UUID.class)),
                 dono, (double) segundos, limite);
     }
 
@@ -151,12 +187,12 @@ class PushRepositorio {
 
     void enviado(UUID consultoriaId, UUID id, UUID dono) {
         jdbc.update("update push_envio set situacao = 'ENVIADO', tentativas = tentativas + 1, enviado_em = now(), "
-                + "erro = null, atualizado_em = now(), reservado_por = null, reserva_ate = null "
+                + "erro = null, corpo = null, atualizado_em = now(), reservado_por = null, reserva_ate = null "
                 + "where id = ? and consultoria_id = ? and situacao = 'PENDENTE' and reservado_por = ?", id, consultoriaId, dono);
     }
 
     void cancelar(UUID consultoriaId, UUID id, UUID dono, String motivo) {
-        jdbc.update("update push_envio set situacao = 'CANCELADO', motivo = ?, atualizado_em = now(), "
+        jdbc.update("update push_envio set situacao = 'CANCELADO', motivo = ?, corpo = null, atualizado_em = now(), "
                 + "reservado_por = null, reserva_ate = null "
                 + "where id = ? and consultoria_id = ? and situacao = 'PENDENTE' and reservado_por = ?",
                 motivo, id, consultoriaId, dono);
@@ -164,13 +200,30 @@ class PushRepositorio {
 
     /** O envio falhou: conta a tentativa e guarda só a classe do erro. Na {@code maximo}-ésima vira FALHOU; antes, volta à fila. */
     void falhou(UUID consultoriaId, UUID id, UUID dono, String classeDoErro, int maximo, long segundos) {
-        jdbc.update("update push_envio set tentativas = tentativas + 1, erro = ?, "
-                + "situacao = case when tentativas + 1 >= ? then 'FALHOU' else 'PENDENTE' end, "
+        // O índice só admite um PENDENTE sem reserva por (consultoria, usuário, tipo, referência). Se um aviso novo já nasceu enquanto
+        // esta linha estava reservada, ela não volta à fila: é cancelada ("SUBSTITUIDO") e o aviso novo cobre o mesmo destinatário.
+        // Antes, o aviso novo herda o criado_em mais antigo: o de atenção conta os alunos com ponto desde o criado_em do envio, e a
+        // linha que sai não pode deixar o aluno dela de fora do texto. Na última tentativa (FALHOU) nada disso vale.
+        jdbc.update("update push_envio o set criado_em = p.criado_em, atualizado_em = now() from push_envio p "
+                + "where p.id = ? and p.consultoria_id = ? and p.situacao = 'PENDENTE' and p.reservado_por = ? and p.tentativas + 1 < ? "
+                + "and o.consultoria_id = p.consultoria_id and o.usuario_id = p.usuario_id and o.tipo = p.tipo "
+                + "and o.referencia = p.referencia and o.id <> p.id and o.situacao = 'PENDENTE' and o.reservado_por is null "
+                + "and o.criado_em > p.criado_em", id, consultoriaId, dono, maximo);
+        jdbc.update("update push_envio p set tentativas = tentativas + 1, erro = ?, "
+                + "situacao = case when p.tentativas + 1 >= ? then 'FALHOU' when " + OUTRA_SEM_RESERVA + " then 'CANCELADO' "
+                + "else 'PENDENTE' end, "
+                + "motivo = case when p.tentativas + 1 < ? and " + OUTRA_SEM_RESERVA + " then 'SUBSTITUIDO' else p.motivo end, "
+                + "corpo = case when p.tentativas + 1 >= ? or " + OUTRA_SEM_RESERVA + " then null else p.corpo end, "
                 + "proxima_tentativa = now() + make_interval(secs => ?), atualizado_em = now(), "
                 + "reservado_por = null, reserva_ate = null "
-                + "where id = ? and consultoria_id = ? and situacao = 'PENDENTE' and reservado_por = ?",
-                classeDoErro, maximo, (double) segundos, id, consultoriaId, dono);
+                + "where p.id = ? and p.consultoria_id = ? and p.situacao = 'PENDENTE' and p.reservado_por = ?",
+                classeDoErro, maximo, maximo, maximo, (double) segundos, id, consultoriaId, dono);
     }
+
+    /** Já existe outro PENDENTE sem reserva com a mesma chave da linha {@code p} (a que o {@code ux_push_envio_pendente} protege). */
+    private static final String OUTRA_SEM_RESERVA = "exists (select 1 from push_envio o where o.consultoria_id = p.consultoria_id "
+            + "and o.usuario_id = p.usuario_id and o.tipo = p.tipo and o.referencia = p.referencia and o.id <> p.id "
+            + "and o.situacao = 'PENDENTE' and o.reservado_por is null)";
 
     /**
      * Limpeza global: pendente velho demais não faz mais sentido ("Compromisso atualizado" horas depois), o concluído some em 7
@@ -179,7 +232,7 @@ class PushRepositorio {
      */
     void limpar(int horasDePendente) {
         jdbc.update("delete from push_token where atualizado_em < now() - make_interval(days => ?)", DIAS_DE_VALIDADE_DO_TOKEN);
-        jdbc.update("update push_envio set situacao = 'CANCELADO', motivo = 'EXPIRADO', atualizado_em = now(), "
+        jdbc.update("update push_envio set situacao = 'CANCELADO', motivo = 'EXPIRADO', corpo = null, atualizado_em = now(), "
                 + "reservado_por = null, reserva_ate = null where situacao = 'PENDENTE' "
                 + "and criado_em < now() - make_interval(hours => ?) and (reservado_por is null or reserva_ate < now())", horasDePendente);
         jdbc.update("delete from push_envio where situacao <> 'PENDENTE' and atualizado_em < now() - interval '7 days'");

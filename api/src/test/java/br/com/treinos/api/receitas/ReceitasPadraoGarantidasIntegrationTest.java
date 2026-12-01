@@ -117,6 +117,7 @@ class ReceitasPadraoGarantidasIntegrationTest extends AbstractIntegrationTest {
     private void rodarV024() throws Exception {
         // A V024 apaga as versões de treino do formato antigo; a V039 (sessao_concluida) nasceu depois e aponta para elas, então
         // numa base já cheia as sessões concluídas (de outros testes que dividem o banco) saem antes, como a V024 faz com execucao_serie.
+        // As notas de exercício (V122) e os avisos delas saem com as versões (cascade).
         jdbc.update("delete from sessao_concluida");
         try (Connection conexao = dataSource.getConnection()) {
             new V024__contrato_de_series_e_tecnicas().migrate(new Context() {

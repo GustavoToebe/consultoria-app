@@ -97,7 +97,7 @@ public final class DietasPadrao {
                     valorNaQuantidade(alimento.carboidrato(), alimento, item),
                     valorNaQuantidade(alimento.gordura(), alimento, item),
                     item.manual(), item.fatorCorrecao(), item.fatorCoccao(), item.grupo(),
-                    valorNaQuantidade(alimento.fibra(), alimento, item));
+                    valorNaQuantidade(alimento.fibra(), alimento, item), item.observacao());
         });
     }
 

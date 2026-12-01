@@ -18,7 +18,11 @@ import java.util.UUID;
  *
  * <p>Upsert pela chave {@code (aluno, versão, sessão, dia)}: o mesmo registro reenviado não duplica, e reabrir é o mesmo
  * registro com {@code concluida = false}. Só atualiza se o {@code alterado_no_aparelho_em} recebido for mais novo (o
- * aparelho é o único autor), como o {@code MobilidadeRegistroUpsert}. Nada aqui entra em log: o comentário é sensível.</p>
+ * aparelho é o único autor), como o {@code MobilidadeRegistroUpsert}. Nada aqui entra em log: o comentário e o nome do treino
+ * são sensíveis.</p>
+ *
+ * <p>Também conta, só para leitura, as mídias {@code OK} de cada sessão ({@code sessao_midia}, V199), filtrando consultoria e
+ * aluno; a entidade e as rotas da mídia são do pacote {@code fotos}.</p>
  *
  * <p>Não público: só o pacote {@code sessoesconcluidas} usa.</p>
  */
@@ -28,10 +32,10 @@ class SessaoConcluidaUpsert {
     record Chave(UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
     }
 
-    /** O {@code toString} deixa o comentário de fora: records imprimem todos os campos. */
+    /** O {@code toString} deixa o comentário e o nome de fora: records imprimem todos os campos. */
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data,
-                 boolean concluida, String resultado, Integer duracaoSegundos, String comentario, String situacao,
-                 String motivo, Instant alteradoNoAparelhoEm) {
+                 boolean concluida, String resultado, Integer duracaoSegundos, String nome, Instant inicioEm,
+                 Integer esforco, String comentario, String situacao, String motivo, Instant alteradoNoAparelhoEm) {
         @Override
         public String toString() {
             return "Linha[id=" + id + "]";
@@ -40,12 +44,15 @@ class SessaoConcluidaUpsert {
 
     private static final String SQL = """
             insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida,
-              resultado, duracao_segundos, comentario, situacao, motivo, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              resultado, duracao_segundos, nome, inicio_em, esforco, comentario, situacao, motivo, alterado_no_aparelho_em)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, sessao_uid, data) do update set
               concluida = excluded.concluida,
               resultado = excluded.resultado,
               duracao_segundos = excluded.duracao_segundos,
+              nome = excluded.nome,
+              inicio_em = excluded.inicio_em,
+              esforco = excluded.esforco,
               comentario = excluded.comentario,
               situacao = excluded.situacao,
               motivo = excluded.motivo,
@@ -66,8 +73,8 @@ class SessaoConcluidaUpsert {
     boolean gravar(Linha l) {
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.data(), l.concluida(),
-                l.resultado(), l.duracaoSegundos(), l.comentario(), l.situacao(), l.motivo(),
-                Timestamp.from(l.alteradoNoAparelhoEm()));
+                l.resultado(), l.duracaoSegundos(), l.nome(), l.inicioEm() == null ? null : Timestamp.from(l.inicioEm()),
+                l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()));
         return !gravados.isEmpty();
     }
 
@@ -86,6 +93,25 @@ class SessaoConcluidaUpsert {
                     mapa.put(rs.getObject(1, UUID.class), new Chave(rs.getObject(2, UUID.class),
                             rs.getObject(3, UUID.class), rs.getObject(4, UUID.class),
                             rs.getObject(5, LocalDate.class)));
+                });
+        return mapa;
+    }
+
+    /** Quantas mídias {@code OK} cada sessão do aluno tem (sem linha = zero). Só contagem, nunca a chave do objeto. */
+    Map<UUID, Integer> midiasOk(UUID consultoriaId, UUID alunoId, Collection<UUID> sessaoIds) {
+        Map<UUID, Integer> mapa = new HashMap<>();
+        if (sessaoIds.isEmpty()) {
+            return mapa;
+        }
+        jdbc.query("select sessao_concluida_id, count(*) from sessao_midia where consultoria_id = ? and aluno_id = ? "
+                        + "and situacao = 'OK' and sessao_concluida_id = any(?) group by sessao_concluida_id",
+                ps -> {
+                    ps.setObject(1, consultoriaId);
+                    ps.setObject(2, alunoId);
+                    ps.setArray(3, ps.getConnection().createArrayOf("uuid", sessaoIds.toArray()));
+                },
+                rs -> {
+                    mapa.put(rs.getObject(1, UUID.class), rs.getInt(2));
                 });
         return mapa;
     }

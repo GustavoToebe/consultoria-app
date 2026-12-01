@@ -1,5 +1,6 @@
 package br.com.treinos.api.agenda;
 
+import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.agenda.AgendaDtos.AlunoOcupado;
@@ -7,6 +8,8 @@ import br.com.treinos.api.agenda.AgendaDtos.CompromissoDoAluno;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoExportado;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoRequest;
 import br.com.treinos.api.agenda.AgendaDtos.CompromissoResponse;
+import br.com.treinos.api.agenda.AgendaDtos.EventoDoHistorico;
+import br.com.treinos.api.agenda.AgendaDtos.HistoricoDoCompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.Participante;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -17,12 +20,15 @@ import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.ConflitoComRecursoException;
 import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,6 +90,7 @@ public class AgendaService {
     private final CompromissoRepository compromissos;
     private final CompromissoAlunoRepository participantes;
     private final AvisoCompromissoRepository avisos;
+    private final HistoricoDoCompromissoRepository historico;
     private final AlunoRepository alunos;
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
@@ -92,12 +99,14 @@ public class AgendaService {
     private final br.com.treinos.api.whatsapp.FilaDeAvisos whatsapp;
 
     public AgendaService(CompromissoRepository compromissos, CompromissoAlunoRepository participantes,
-                         AvisoCompromissoRepository avisos, AlunoRepository alunos, UsuarioRepository usuarios,
+                         AvisoCompromissoRepository avisos, HistoricoDoCompromissoRepository historico,
+                         AlunoRepository alunos, UsuarioRepository usuarios,
                          ConsultoriaRepository consultorias, Auditoria auditoria,
                          br.com.treinos.api.push.PushService push, br.com.treinos.api.whatsapp.FilaDeAvisos whatsapp) {
         this.compromissos = compromissos;
         this.participantes = participantes;
         this.avisos = avisos;
+        this.historico = historico;
         this.alunos = alunos;
         this.usuarios = usuarios;
         this.consultorias = consultorias;
@@ -133,6 +142,24 @@ public class AgendaService {
         return respostas(List.of(buscar(id))).getFirst();
     }
 
+    /**
+     * O histórico do compromisso, do mais antigo ao mais novo (compromisso de outra consultoria = 404; os anteriores à V200
+     * vêm vazios). Nomes só de quem a equipe já vê: o membro que fez (nulo se saiu) e o aluno de realizado e falta.
+     */
+    @Transactional(readOnly = true)
+    public HistoricoDoCompromissoResponse historico(UUID id) {
+        buscar(id);
+        List<HistoricoDoCompromisso> fatos = historico.doCompromisso(id);
+        Map<UUID, String> nomesEquipe = nomesDaEquipe(fatos.stream().map(HistoricoDoCompromisso::getUsuarioId).toList());
+        Map<UUID, String> nomesAlunos = new HashMap<>();
+        List<UUID> idsAlunos = fatos.stream().map(HistoricoDoCompromisso::getAlunoId).filter(Objects::nonNull).distinct().toList();
+        if (!idsAlunos.isEmpty()) {
+            alunos.findAllById(idsAlunos).forEach(a -> nomesAlunos.put(a.getId(), a.getNome()));
+        }
+        return new HistoricoDoCompromissoResponse(fatos.stream().map(h -> new EventoDoHistorico(h.getTipo(),
+                nomesEquipe.get(h.getUsuarioId()), h.getEm(), h.getDeInicio(), nomesAlunos.get(h.getAlunoId()))).toList());
+    }
+
     /** A data do compromisso e o "até" da repetição na faixa de planejamento (C76): 422 {@code COMPROMISSO_INVALIDO} com o campo. */
     private static void exigirDatasNaFaixa(CompromissoRequest r) {
         FaixaDeData.exigir("COMPROMISSO_INVALIDO",
@@ -140,6 +167,20 @@ public class AgendaService {
                 FaixaDeData.PLANEJAMENTO.campo("repeticao.ate", "Última data da repetição",
                         r.repeticao() == null ? null : r.repeticao().ate()));
     }
+
+    /**
+     * O compromisso com aluno começa e termina no mesmo dia (Gustavo, 30/11/2026): terminar às 00:00 em ponto vale (é o fim do
+     * dia); passar disso é 422 {@code COMPROMISSO_INVALIDO} no campo {@code duracaoMinutos}, também ao editar um gravado assim.
+     */
+    static void exigirMesmoDia(CompromissoRequest r) {
+        int inicio = r.hora().getHour() * 60 + r.hora().getMinute();
+        if (inicio + r.duracaoMinutos() > 24 * 60) {
+            throw new ValidacaoException("Confira o compromisso.", "COMPROMISSO_INVALIDO",
+                    List.of(new ApiError.FieldError("duracaoMinutos", MESMO_DIA)));
+        }
+    }
+
+    static final String MESMO_DIA = "O compromisso precisa terminar no mesmo dia";
 
     /**
      * Marca um compromisso ou, com {@code repeticao}, uma série: cada ocorrência é um compromisso de verdade (mesmo
@@ -153,6 +194,7 @@ public class AgendaService {
     public CompromissoResponse criar(CompromissoRequest r, UUID quem) {
         travarConsultoria();
         exigirDatasNaFaixa(r);
+        exigirMesmoDia(r);
         List<Integer> lembretes = r.lembretesMinutos() == null ? LembretesDoCompromisso.PADRAO
                 : LembretesDoCompromisso.validar(r.lembretesMinutos());
         List<UUID> alunoIds = exigirAlunoIds(r.alunoIds());
@@ -183,6 +225,7 @@ public class AgendaService {
             }
         }
         participantes.saveAll(novosParticipantes);
+        criados.forEach(c -> anotar(c, TipoDoHistorico.CRIADO, quem, null, null));
         registrarAvisos(mudancas);
         return respostas(List.of(criados.getFirst())).getFirst();
     }
@@ -211,6 +254,7 @@ public class AgendaService {
             throw new BadRequestException("A repetição só vale ao marcar um compromisso novo.", "REPETICAO_SO_AO_CRIAR");
         }
         exigirDatasNaFaixa(r);
+        exigirMesmoDia(r);
         // Ausente = mantém a lista gravada de cada ocorrência; presente (inclusive vazia) vale para todas do escopo.
         List<Integer> lembretes = r.lembretesMinutos() == null ? null : LembretesDoCompromisso.validar(r.lembretesMinutos());
         Compromisso escolhida = buscar(id);
@@ -252,6 +296,7 @@ public class AgendaService {
             String observacao = pode ? Buscas.opcional(r.observacao()) : c.getObservacao();
             // Quem sai é avisado do horário e do responsável que ele conhecia, não dos novos.
             MudancaDoAluno.Retrato antes = MudancaDoAluno.Retrato.de(c);
+            boolean cancelavaAntes = c.isCancelado();
             c.alterar(responsavel, p.novoInicio(), r.duracaoMinutos(), Buscas.opcional(r.local()), observacao);
             if (lembretes != null) {
                 c.definirLembretes(lembretes);
@@ -261,6 +306,13 @@ public class AgendaService {
             participantes.saveAll(p.entram().stream().map(a -> new CompromissoAluno(c.getId(), a, nasce)).toList());
             if (c.isCancelado() != p.ficaCancelado()) {
                 c.definirCancelado(p.ficaCancelado());
+            }
+            // Só o início conta como remarcar no histórico (a duração e o local mudam sem virar fato).
+            if (!p.novoInicio().equals(antes.inicio())) {
+                anotar(c, TipoDoHistorico.REMARCADO, quemEstaAgindo(), null, antes.inicio());
+            }
+            if (!cancelavaAntes && c.isCancelado()) {
+                anotar(c, TipoDoHistorico.CANCELADO, quemEstaAgindo(), null, null);
             }
             // Quem entra num compromisso cancelado nasce cancelado: não há o que anunciar.
             if (nasce == SituacaoCompromisso.AGENDADO) {
@@ -319,6 +371,7 @@ public class AgendaService {
                 p.alterarSituacao(cancelar ? SituacaoCompromisso.CANCELADO : SituacaoCompromisso.AGENDADO);
             }
             o.definirCancelado(cancelar);
+            anotar(o, cancelar ? TipoDoHistorico.CANCELADO : TipoDoHistorico.REATIVADO, quemEstaAgindo(), null, null);
         }
         compromissos.saveAllAndFlush(mudam);
         auditoria.registrarEvento("COMPROMISSO_SITUACAO_ALTERADA", "COMPROMISSO", c.getId(),
@@ -397,8 +450,21 @@ public class AgendaService {
                 // Só voltar a agendado reabre (avisa); realizado e falta nunca avisam.
                 mudancas.add(MudancaDoAluno.de(o, alunoId, Mudanca.REABERTO));
             }
+            boolean cancelavaAntes = o.isCancelado();
             p.alterarSituacao(nova);
             recalcularCancelado(o, doCompromisso.get(o.getId()));
+            // O compromisso cancelar ou reabrir é fato qualquer que seja a nova situação (realizado num cancelado o reabre);
+            // voltar a agendado de realizado ou falta não é fato.
+            if (!cancelavaAntes && o.isCancelado()) {
+                anotar(o, TipoDoHistorico.CANCELADO, quemEstaAgindo(), null, null);
+            } else if (cancelavaAntes && !o.isCancelado()) {
+                anotar(o, TipoDoHistorico.REATIVADO, quemEstaAgindo(), null, null);
+            }
+            if (nova == SituacaoCompromisso.REALIZADO) {
+                anotar(o, TipoDoHistorico.REALIZADO, quemEstaAgindo(), alunoId, null);
+            } else if (nova == SituacaoCompromisso.FALTOU) {
+                anotar(o, TipoDoHistorico.FALTOU, quemEstaAgindo(), alunoId, null);
+            }
         }
         compromissos.saveAllAndFlush(mudam);
         auditoria.registrarEvento("COMPROMISSO_SITUACAO_ALTERADA", "COMPROMISSO", c.getId(),
@@ -480,11 +546,12 @@ public class AgendaService {
      * Anonimização e "Excluir minha conta": na transação de quem chama, o aluno sai de todos os compromissos e os avisos
      * dele são apagados. O compromisso em que ele era o único participante é apagado (o CASCADE do banco leva o resto); nos
      * de grupo só a participação dele sai, a {@code versao} sobe e, se os que sobraram estão todos cancelados, o compromisso
-     * passa a cancelado.
+     * passa a cancelado, com o fato {@code CANCELADO} no histórico sem autor.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void apagarDoAluno(UUID consultoriaId, UUID alunoId) {
         avisos.apagarDoAluno(consultoriaId, alunoId);
+        historico.apagarDoAluno(consultoriaId, alunoId);
         List<CompromissoAluno> dele = participantes.findByConsultoriaIdAndAlunoId(consultoriaId, alunoId);
         if (dele.isEmpty()) {
             return;
@@ -500,7 +567,14 @@ public class AgendaService {
                 continue;
             }
             todos.remove(meu);
-            compromissos.findById(meu.getCompromissoId()).ifPresent(c -> recalcularCancelado(c, todos));
+            compromissos.findById(meu.getCompromissoId()).ifPresent(c -> {
+                boolean cancelavaAntes = c.isCancelado();
+                recalcularCancelado(c, todos);
+                if (!cancelavaAntes && c.isCancelado()) {
+                    // Como em cancelarFuturosDoAluno; sem autor: quem sai é o próprio aluno, e o usuário dele é anonimizado em seguida.
+                    anotar(c, TipoDoHistorico.CANCELADO, null, null, null);
+                }
+            });
         }
     }
 
@@ -535,7 +609,13 @@ public class AgendaService {
                 .forEach(p -> todos.computeIfAbsent(p.getCompromissoId(), k -> new ArrayList<>()).add(p));
         dele.forEach(p -> p.alterarSituacao(SituacaoCompromisso.CANCELADO));
         List<Compromisso> afetados = compromissos.findAllById(ids);
-        afetados.forEach(c -> recalcularCancelado(c, todos.get(c.getId())));
+        afetados.forEach(c -> {
+            boolean cancelavaAntes = c.isCancelado();
+            recalcularCancelado(c, todos.get(c.getId()));
+            if (!cancelavaAntes && c.isCancelado()) {
+                anotar(c, TipoDoHistorico.CANCELADO, quemEstaAgindo(), null, null);
+            }
+        });
         compromissos.saveAllAndFlush(afetados);
         int total = dele.size();
         auditoria.registrarEvento("ALUNO_COMPROMISSOS_CANCELADOS", "ALUNO", alunoId, "Cancelou " + total
@@ -549,6 +629,17 @@ public class AgendaService {
         if (consultorias.travar(TenantContext.get()).isEmpty()) {
             throw new NaoEncontradoException("Consultoria não encontrada.");
         }
+    }
+
+    /** Grava um fato do histórico na transação de quem chama; o texto exibido vem só do tipo e dos nomes, na leitura. */
+    private void anotar(Compromisso c, TipoDoHistorico tipo, UUID usuarioId, UUID alunoId, Instant deInicio) {
+        historico.save(new HistoricoDoCompromisso(c.getId(), tipo, usuarioId, alunoId, deInicio));
+    }
+
+    /** Quem está na requisição; nulo quando não há membro (o histórico guarda "sistema"). */
+    private static UUID quemEstaAgindo() {
+        var autenticacao = SecurityContextHolder.getContext().getAuthentication();
+        return autenticacao != null && autenticacao.getPrincipal() instanceof UsuarioAutenticado u ? u.usuarioId() : null;
     }
 
     private Compromisso buscar(UUID id) {

@@ -1,6 +1,7 @@
 package br.com.treinos.api.ciclo;
 
 import br.com.plataforma.comum.web.ApiError;
+import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -100,7 +101,17 @@ public class CicloMenstrualService {
     @Transactional
     public CicloDtos.CicloDaAluna configurar(UUID alunoId, CicloDtos.ConfiguracaoCiclo pedido) {
         Aluno aluno = exigirLigado(alunoId);
-        aluno.configurarCiclo(pedido.duracaoHabitual(), pedido.mostrarFases());
+        var dias = pedido.duracaoHabitual();
+        Integer duracao = aluno.getCicloDuracaoHabitual();
+        if (dias != null && dias.isNull()) {
+            duracao = null;
+        } else if (dias != null) {
+            if (!dias.isIntegralNumber() || !dias.canConvertToInt() || dias.intValue() < 21 || dias.intValue() > 45) {
+                throw new BadRequestException("A duração habitual vai de 21 a 45 dias.", "DADOS_INVALIDOS");
+            }
+            duracao = dias.intValue();
+        }
+        aluno.configurarCiclo(duracao, pedido.mostrarFases());
         return daAluna(alunoId);
     }
 

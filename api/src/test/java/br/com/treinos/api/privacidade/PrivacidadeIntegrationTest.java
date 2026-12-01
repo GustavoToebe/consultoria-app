@@ -11,6 +11,8 @@ import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,6 +30,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 
 /** Exportar e anonimizar os dados de um aluno (LGPD). Só dados fictícios. */
 @AutoConfigureMockMvc
@@ -43,6 +47,9 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+    // O bucket fora do ar: a exclusão não trava e os objetos ficam na fila de nova tentativa.
+    @MockitoSpyBean
+    private ArmazenamentoDeFotos bucket;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -296,12 +303,177 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void exportarLevaOsCamposNovosDaSessaoEAsNotasEAAnonimizacaoApagaNomeComentarioETextoDaNota() throws Exception {
+        doThrow(new IllegalStateException("fora do ar")).when(bucket).apagar(anyString());
+        JsonNode painel = api.get("/aluno/painel", loginDoAluno, 200).get("treino");
+        String versao = painel.get("versaoId").asString();
+        JsonNode sessaoDoPlano = painel.get("conteudo").get("sessoes").get(0);
+        String sessaoUid = sessaoDoPlano.get("uid").asString();
+        JsonNode exercicio = sessaoDoPlano.get("exercicios").get(0);
+        Map<String, Object> sessao = new LinkedHashMap<>();
+        sessao.put("id", UUID.randomUUID().toString());
+        sessao.put("planoVersaoId", versao);
+        sessao.put("sessaoUid", sessaoUid);
+        sessao.put("data", hoje.toString());
+        sessao.put("concluida", true);
+        sessao.put("resultado", "COMPLETA");
+        sessao.put("duracaoSegundos", 2700);
+        sessao.put("nome", "Nome fictício do treino");
+        sessao.put("inicioEm", Instant.now().minusSeconds(3000).toString());
+        sessao.put("esforco", 6);
+        sessao.put("comentario", "Comentário fictício da sessão");
+        sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.post("/aluno/sessoes-concluidas", loginDoAluno, Map.of("registros", List.of(sessao)), 200);
+        Map<String, Object> nota = new LinkedHashMap<>();
+        nota.put("id", UUID.randomUUID().toString());
+        nota.put("planoVersaoId", versao);
+        nota.put("sessaoUid", sessaoUid);
+        nota.put("exercicioUid", exercicio.get("uid").asString());
+        nota.put("exercicioId", exercicio.get("exercicioId").asString());
+        nota.put("data", hoje.toString());
+        nota.put("texto", "Nota fictícia do exercício");
+        nota.put("alteradoNoAparelhoEm", Instant.now().toString());
+        assertThat(api.post("/aluno/notas-de-exercicio", loginDoAluno, Map.of("registros", List.of(nota)), 200)
+                .get("resultados").get(0).get("situacao").asString()).isEqualTo("ACEITO");
+
+        JsonNode dados = api.get("/alunos/" + alunoId + "/exportacao", admin, 200);
+        JsonNode item = dados.get("sessoesConcluidas").get("itens").get(0);
+        assertThat(item.get("nome").asString()).isEqualTo("Nome fictício do treino");
+        assertThat(item.get("esforco").asInt()).isEqualTo(6);
+        assertThat(item.get("inicioEm").isNull()).isFalse();
+        assertThat(item.get("comNota").asBoolean()).isTrue();
+        assertThat(dados.get("notasDeExercicio").get("itens")).hasSize(1);
+        assertThat(dados.get("notasDeExercicio").get("itens").get(0).get("texto").asString()).isEqualTo("Nota fictícia do exercício");
+
+        // Sem REGISTRO_LER a seção das notas fica de fora, listada como omitida.
+        JsonNode semRegistro = membro("Exportador sem registro de nota", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR"));
+        JsonNode omitida = api.get("/alunos/" + alunoId + "/exportacao", semRegistro, 200);
+        assertThat(omitida.has("notasDeExercicio")).isFalse();
+        assertThat(omitida.get("secoesOmitidas").valueStream().map(JsonNode::asString)).contains("notasDeExercicio");
+
+        // Mídias do treino (foto e vídeo prontos e um vídeo pendente): saem do banco e os objetos entram na fila de remoção.
+        List<UUID> midias = new java.util.ArrayList<>();
+        for (String[] m : new String[][] {{"FOTO", "OK"}, {"VIDEO", "OK"}, {"VIDEO", "PENDENTE"}}) {
+            UUID id = UUID.randomUUID();
+            jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "
+                    + "situacao, objeto_chave) select ?, s.consultoria_id, s.aluno_id, s.id, ?, 1, 1000, 'image/jpeg', ?, ? "
+                    + "from sessao_concluida s where s.aluno_id = ?::uuid", id, m[0], m[1], "chave-ficticia-" + id, alunoId.toString());
+            midias.add(id);
+        }
+        // Outro aluno da mesma consultoria e uma mídia de outra consultoria não são tocados.
+        UUID colega = api.criarAluno(admin, "Colega fictício");
+        var treinoDoColega = ApiDeTeste.treino();
+        api.publicarTreino(admin, colega, treinoDoColega.conteudo());
+        JsonNode loginDoColega = api.convidarEEntrar(admin, colega);
+        Map<String, Object> sessaoDoColega = new LinkedHashMap<>(sessao);
+        sessaoDoColega.put("id", UUID.randomUUID().toString());
+        sessaoDoColega.put("planoVersaoId", api.get("/aluno/painel", loginDoColega, 200).get("treino").get("versaoId").asString());
+        sessaoDoColega.put("sessaoUid", treinoDoColega.sessaoUid().toString());
+        api.post("/aluno/sessoes-concluidas", loginDoColega, Map.of("registros", List.of(sessaoDoColega)), 200);
+        UUID midiaDoColega = UUID.randomUUID();
+        jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "
+                + "situacao, objeto_chave) select ?, s.consultoria_id, s.aluno_id, s.id, 'FOTO', 1, 1000, 'image/jpeg', 'OK', ? "
+                + "from sessao_concluida s where s.aluno_id = ?", midiaDoColega, "chave-ficticia-" + midiaDoColega, colega);
+
+        // A anonimização apaga o nome do treino, o comentário, o esforço (restrito desde 30/11) e o texto da nota; a linha (dia,
+        // exercício) fica.
+        api.patch("/alunos/" + alunoId + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+        assertThat(jdbc.queryForObject("select count(*) from sessao_concluida where aluno_id = ?::uuid and esforco is null "
+                + "and nome is null and comentario is null", Integer.class, alunoId.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from nota_de_exercicio where aluno_id = ?::uuid and texto is null",
+                Integer.class, alunoId.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from nota_de_exercicio where aluno_id = ?::uuid", Integer.class,
+                alunoId.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from sessao_midia where aluno_id = ?::uuid", Integer.class,
+                alunoId.toString())).isZero();
+        for (UUID objeto : midias) {
+            assertThat(jdbc.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, objeto))
+                    .as(objeto.toString()).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from sessao_midia where id = ?", Integer.class, midiaDoColega)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, midiaDoColega)).isZero();
+    }
+
+    /**
+     * Dois avisos de nota pendentes para o treinador (o do aluno e o de um colega), com o corpo que o push guarda (primeiro nome e
+     * exercício, fictícios). Devolve {@code [doAluno, doColega]}.
+     */
+    private UUID[] pushesDeNotaPendentes() throws Exception {
+        UUID colega = api.criarAluno(admin, "Colega Fictício da Nota");
+        UUID doAluno = UUID.randomUUID();
+        UUID doColega = UUID.randomUUID();
+        String insere = "insert into push_envio (id, consultoria_id, usuario_id, tipo, corpo, referencia) "
+                + "select ?, consultoria_id, ?::uuid, 'NOTA_NO_TREINO', ?, ? from aluno where id = ?";
+        String treinador = admin.path("usuario").path("id").asString();
+        jdbc.update(insere, doAluno, treinador, "Maria escreveu uma nota em Remada fictícia", alunoId, alunoId);
+        jdbc.update(insere, doColega, treinador, "Colega escreveu uma nota em Remada fictícia", colega, alunoId);
+        return new UUID[] {doAluno, doColega};
+    }
+
+    private String corpoDoPush(UUID id) {
+        return jdbc.queryForObject("select corpo from push_envio where id = ?", String.class, id);
+    }
+
+    @Test
+    void anonimizarApagaOCorpoDoPushPendenteDeNotaDoAlunoESoDele() throws Exception {
+        UUID[] pushes = pushesDeNotaPendentes();
+        api.patch("/alunos/" + alunoId + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+        // O aviso continua na fila (sai com o corpo genérico do tipo), sem o primeiro nome nem o exercício.
+        assertThat(corpoDoPush(pushes[0])).isNull();
+        assertThat(corpoDoPush(pushes[1])).isEqualTo("Colega escreveu uma nota em Remada fictícia");
+    }
+
+    @Test
+    void excluirAContaApagaOCorpoDoPushPendenteDeNotaDoAlunoESoDele() throws Exception {
+        UUID[] pushes = pushesDeNotaPendentes();
+        api.post("/aluno/conta/excluir", loginDoAluno, Map.of("senha", ApiDeTeste.SENHA, "confirmacao", "EXCLUIR"), 204);
+        assertThat(corpoDoPush(pushes[0])).isNull();
+        assertThat(corpoDoPush(pushes[1])).isEqualTo("Colega escreveu uma nota em Remada fictícia");
+    }
+
+    @Test
+    void excluirAContaLimpaOTextoDaNotaEMantemANotaOAvisoEAVersaoDoTreino() throws Exception {
+        UUID nota = notaDoAluno();
+        jdbc.update("insert into aviso_nota_no_treino (id, consultoria_id, aluno_id, nota_id) select gen_random_uuid(), consultoria_id, "
+                + "aluno_id, id from nota_de_exercicio where id = ?", nota);
+        api.post("/aluno/conta/excluir", loginDoAluno, Map.of("senha", ApiDeTeste.SENHA, "confirmacao", "EXCLUIR"), 204);
+        // A exclusão é a anonimização: não apaga a versão do treino (o cascade da nota não roda), só limpa o texto da nota.
+        assertThat(jdbc.queryForObject("select count(*) from nota_de_exercicio n join plano_treino_versao v on v.id = n.plano_versao_id "
+                + "where n.id = ? and n.texto is null", Integer.class, nota)).isEqualTo(1);
+        // O aviso só tem ids e datas: fica.
+        assertThat(jdbc.queryForObject("select count(*) from aviso_nota_no_treino where nota_id = ?", Integer.class, nota)).isEqualTo(1);
+    }
+
+    /** Uma nota com texto do aluno no primeiro exercício do treino publicado; devolve o id. */
+    private UUID notaDoAluno() throws Exception {
+        JsonNode sessaoDoPlano = api.get("/aluno/painel", loginDoAluno, 200).get("treino");
+        String versao = sessaoDoPlano.get("versaoId").asString();
+        sessaoDoPlano = sessaoDoPlano.get("conteudo").get("sessoes").get(0);
+        JsonNode exercicio = sessaoDoPlano.get("exercicios").get(0);
+        UUID id = UUID.randomUUID();
+        Map<String, Object> nota = new LinkedHashMap<>();
+        nota.put("id", id.toString());
+        nota.put("planoVersaoId", versao);
+        nota.put("sessaoUid", sessaoDoPlano.get("uid").asString());
+        nota.put("exercicioUid", exercicio.get("uid").asString());
+        nota.put("exercicioId", exercicio.get("exercicioId").asString());
+        nota.put("data", hoje.toString());
+        nota.put("texto", "Nota fictícia do exercício");
+        nota.put("alteradoNoAparelhoEm", Instant.now().toString());
+        assertThat(api.post("/aluno/notas-de-exercicio", loginDoAluno, Map.of("registros", List.of(nota)), 200)
+                .get("resultados").get(0).get("situacao").asString()).isEqualTo("ACEITO");
+        return id;
+    }
+
+    @Test
     void exportarSoLeOQueAPermissaoDeCadaSecaoDeixa() throws Exception {
         // Só as três permissões que a dependência garante: nada de plano, registro, atualização, anamnese, inscrição nem agenda.
         JsonNode minimo = membro("Exportador mínimo", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR"));
         JsonNode dados = api.get("/alunos/" + alunoId + "/exportacao", minimo, 200);
         assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
-                .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas",
+                .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
                         "comunidade", "regrasDeAtencao");
         assertThat(dados.has("treinos")).isFalse();

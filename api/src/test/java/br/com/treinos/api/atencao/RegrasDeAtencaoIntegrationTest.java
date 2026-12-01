@@ -414,4 +414,59 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         // Só os do aluno anonimizado.
         assertThat(fatosNoBanco(doVizinho)).isEqualTo(1);
     }
+
+    // ---- Nota no treino (D7): sem pergunta, sem limite, fora da atualização ----
+
+    @Test
+    void notaNoTreinoLigaDesligaReligaESoAceitaSemPerguntaENumero() throws Exception {
+        JsonNode criada = salvar(List.of(regra("NOTA_NO_TREINO", null, null)));
+        assertThat(criada.path("regras")).hasSize(1);
+        JsonNode r = porTipo(criada, "NOTA_NO_TREINO");
+        assertThat(r.path("perguntaId").isNull()).isTrue();
+        assertThat(r.path("limite").isNull()).isTrue();
+        assertThat(r.path("ativa").asBoolean()).isTrue();
+        assertThat(auditoria("REGRA_ATENCAO_CRIADA")).isEqualTo(1);
+        assertThat(api.get("/regras-de-atencao", treinador, 200).path("regras")).hasSize(1);
+
+        List<Map<String, Object>> desligada = gravadas(criada);
+        doTipo(desligada, "NOTA_NO_TREINO").put("ativa", false);
+        JsonNode off = salvar(treinador, criada.path("versao").asLong(), desligada, 200);
+        assertThat(porTipo(off, "NOTA_NO_TREINO").path("ativa").asBoolean()).isFalse();
+        List<Map<String, Object>> religada = gravadas(off);
+        doTipo(religada, "NOTA_NO_TREINO").put("ativa", true);
+        assertThat(porTipo(salvar(treinador, off.path("versao").asLong(), religada, 200), "NOTA_NO_TREINO").path("ativa").asBoolean()).isTrue();
+        assertThat(auditoria("REGRA_ATENCAO_ALTERADA")).isEqualTo(2);
+
+        // Pergunta ou número é 422 só neste modelo; vazio ou nulo passa (o app manda os campos nulos).
+        long v = api.get("/regras-de-atencao", treinador, 200).path("versao").asLong();
+        assertThat(salvar(treinador, v, List.of(regra("NOTA_NO_TREINO", "dor", null)), 422).path("fieldErrors").get(0).path("field").asString())
+                .isEqualTo("regras[0].perguntaId");
+        JsonNode comNumero = salvar(treinador, v, List.of(regra("NOTA_NO_TREINO", null, 3)), 422);
+        assertThat(comNumero.path("codigo").asString()).isEqualTo("REGRA_INVALIDA");
+        assertThat(comNumero.path("fieldErrors").get(0).path("field").asString()).isEqualTo("regras[0].limite");
+        Map<String, Object> embranco = regra("NOTA_NO_TREINO", null, null);
+        embranco.put("perguntaId", "  ");
+        assertThat(porTipo(salvar(treinador, v, List.of(embranco), 200), "NOTA_NO_TREINO").path("perguntaId").isNull()).isTrue();
+        // Duas iguais no corpo.
+        JsonNode duas = salvar(treinador, api.get("/regras-de-atencao", treinador, 200).path("versao").asLong(),
+                List.of(regra("NOTA_NO_TREINO", null, null), regra("NOTA_NO_TREINO", null, null)), 422);
+        assertThat(duas.path("fieldErrors").get(0).path("field").asString()).isEqualTo("regras[1].tipo");
+    }
+
+    @Test
+    void notaNoTreinoNuncaViraFatoDeAtualizacao() throws Exception {
+        salvar(List.of(regra("NOTA_NO_TREINO", null, null)));
+        AlunoDeTeste sozinha = aluno("Aluno Fictício Só Nota");
+        String semFato = enviar(sozinha, Map.of("humor", 1, "dor", true)).path("id").asString();
+        assertThat(fatosNoBanco(semFato)).isZero();
+
+        // Junto de outra regra, só a outra gera fato; o envio responde 200 e a lista de pontos não traz o tipo novo.
+        salvar(List.of(regra("NOTA_NO_TREINO", null, null), regra("SIM", "dor", null)));
+        AlunoDeTeste junto = aluno("Aluno Fictício Nota e Sim");
+        String comFato = enviar(junto, Map.of("humor", 1, "dor", true)).path("id").asString();
+        assertThat(fatosNoBanco(comFato)).isEqualTo(1);
+        JsonNode atencao = api.get("/atualizacoes/" + comFato, treinador, 200).path("atencao");
+        assertThat(atencao).hasSize(1);
+        assertThat(atencao.get(0).path("tipo").asString()).isEqualTo("SIM");
+    }
 }

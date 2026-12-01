@@ -30,9 +30,9 @@ abstract class FalhaDoProvedor extends IllegalStateException {
     }
 
     /**
-     * Tipo do erro e id do pedido (para abrir chamado) sempre; a mensagem do provedor só até {@link #MAXIMO_DA_MENSAGEM}
-     * caracteres e numa linha. Tudo fica fora do texto da exceção: a mensagem do provedor pode, em tese, repetir o que
-     * foi enviado (dado do aluno), então o log é o único destino e o corte limita o que dela chega lá.
+     * Tipo do erro e id do pedido (para abrir chamado) vão ao log do roteador. A mensagem do provedor pode, em tese, repetir
+     * o que foi enviado (dado do aluno): fica só aqui (até {@link #MAXIMO_DA_MENSAGEM} caracteres, numa linha) e não vai a log
+     * nenhum, nem à mensagem da exceção nem ao app.
      */
     record Detalhe(String tipo, String requestId, String mensagem) {
 

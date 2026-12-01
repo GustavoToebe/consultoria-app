@@ -63,7 +63,8 @@ public class CobrancaController {
 
     /**
      * {@code meus=true}: só os alunos cujo responsável é quem pede (preferência de listagem, não restrição de acesso).
-     * Filtros opcionais, combinados com E: {@code situacao} repetível (VENCIDA = aberta com vencimento antes de hoje),
+     * Filtros opcionais, combinados com E: {@code situacao} repetível (VENCIDA = aberta com vencimento antes de hoje;
+     * A_VENCER = aberta com vencimento de hoje em diante; ABERTA inclui as duas),
      * vencimento {@code de}/{@code ate}, {@code busca} no nome do aluno, {@code alunoId}, {@code planoId} e {@code forma}
      * ({@code MANUAL} ou {@code ONLINE}), emissão {@code emissaoDe}/{@code emissaoAte} (dia de criação da cobrança, Brasília)
      * e pagamento {@code pagoDe}/{@code pagoAte} (data da baixa). Nenhum abre dado que a rota já não mostrava.

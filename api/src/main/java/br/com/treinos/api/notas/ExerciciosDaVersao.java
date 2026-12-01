@@ -1,0 +1,84 @@
+package br.com.treinos.api.notas;
+
+import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.PlanoTreino;
+import br.com.treinos.api.treino.PlanoTreinoRepository;
+import br.com.treinos.api.treino.PlanoTreinoVersao;
+import br.com.treinos.api.treino.PlanoTreinoVersaoRepository;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Os exercícios de cada versão publicada de treino (já filtrada pela consultoria pelo {@code @TenantId}): de quem é a versão, em
+ * que sessão está cada exercício, o exercício da biblioteca e o nome (do principal e das alternativas). Versão que não existe
+ * nesta consultoria não aparece no mapa. Chamar dentro de uma transação.
+ */
+@Component
+class ExerciciosDaVersao {
+
+    /** Um exercício do plano; {@code nomeDaAlternativa} é pelo id da biblioteca de cada alternativa. */
+    record Exercicio(UUID sessaoUid, UUID exercicioId, String nome, Map<UUID, String> nomeDaAlternativa) {
+
+        /** {@code null} (exercício livre) vale; senão tem de ser o do plano ou o de uma alternativa dele. */
+        boolean aceita(UUID idDaBiblioteca) {
+            return idDaBiblioteca == null || idDaBiblioteca.equals(exercicioId) || nomeDaAlternativa.containsKey(idDaBiblioteca);
+        }
+
+        /** O nome do que o aluno fez: o da alternativa quando trocou, senão o do plano; pode ser nulo. */
+        String nomeDo(UUID idDaBiblioteca) {
+            String alternativa = idDaBiblioteca == null ? null : nomeDaAlternativa.get(idDaBiblioteca);
+            return alternativa != null && !alternativa.isBlank() ? alternativa : nome;
+        }
+    }
+
+    record Versao(UUID alunoId, Map<UUID, Exercicio> exercicios) {
+    }
+
+    private final PlanoTreinoVersaoRepository versoes;
+    private final PlanoTreinoRepository planos;
+    private final JsonMapper json;
+
+    ExerciciosDaVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json) {
+        this.versoes = versoes;
+        this.planos = planos;
+        this.json = json;
+    }
+
+    Map<UUID, Versao> carregar(Collection<UUID> versaoIds) {
+        Map<UUID, Versao> mapa = new HashMap<>();
+        if (versaoIds.isEmpty()) {
+            return mapa;
+        }
+        var lista = versoes.findByIdIn(new HashSet<>(versaoIds));
+        Map<UUID, UUID> alunoDoPlano = new HashMap<>();
+        for (PlanoTreino p : planos.findAllById(lista.stream().map(PlanoTreinoVersao::getPlanoId).collect(Collectors.toSet()))) {
+            alunoDoPlano.put(p.getId(), p.getAlunoId());
+        }
+        for (PlanoTreinoVersao v : lista) {
+            Map<UUID, Exercicio> exercicios = new HashMap<>();
+            for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).sessoesOuVazio()) {
+                for (ConteudoTreino.ExercicioPlano e : s.exerciciosOuVazio()) {
+                    if (e.uid() == null) {
+                        continue;
+                    }
+                    Map<UUID, String> alternativas = new HashMap<>();
+                    for (ConteudoTreino.Alternativa a : e.alternativas()) {
+                        if (a.exercicioId() != null) {
+                            alternativas.putIfAbsent(a.exercicioId(), a.nome());
+                        }
+                    }
+                    exercicios.put(e.uid(), new Exercicio(s.uid(), e.exercicioId(), e.nome(), alternativas));
+                }
+            }
+            mapa.put(v.getId(), new Versao(alunoDoPlano.get(v.getPlanoId()), exercicios));
+        }
+        return mapa;
+    }
+}

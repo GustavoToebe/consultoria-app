@@ -217,6 +217,7 @@ public class EventoAgendaService {
         e.definirConteudo(r.agendaId(), c.titulo(), c.descricao(), c.local(), RecorrenciaDeEvento.primeira(c.data(), regra),
                 c.hora(), c.duracao());
         e.definirRegra(regra);
+        e.definirLembretes(c.lembretes() == null ? List.of() : c.lembretes());
         e = eventos.saveAndFlush(e);
         auditoria.registrarEvento("EVENTO_CRIADO", "EVENTO_AGENDA", e.getId(), "Criou um evento na agenda pessoal.");
         return resposta(e, ocorrenciaDe(e, e.getDataInicio()).orElse(null));
@@ -245,6 +246,12 @@ public class EventoAgendaService {
                     exigirOcorrencia(e, ocorrencia);
                     if (!r.agendaId().equals(e.getAgendaId())) {
                         throw new BadRequestException("A agenda só muda para a série toda.", "AGENDA_SO_NA_SERIE_TODA");
+                    }
+                    // O lembrete é do evento, não da exceção: só a lista que já está gravada (a ordem não importa) passa.
+                    if (c.lembretes() != null && !Set.copyOf(c.lembretes()).equals(Set.copyOf(e.getLembretesMinutos()))) {
+                        throw new BadRequestException(
+                                "Os lembretes valem para a série inteira: escolha 'Este e os seguintes' ou 'Todos'.",
+                                "LEMBRETES_SO_NA_SERIE");
                     }
                     RecorrenciaDeEvento.validar(c.data(), Regra.NENHUMA);
                     gravarExcecao(e, ocorrencia, c);
@@ -320,6 +327,9 @@ public class EventoAgendaService {
         LocalDate inicio = RecorrenciaDeEvento.primeira(dataBase, regra);
         e.definirConteudo(r.agendaId(), c.titulo(), c.descricao(), c.local(), inicio, c.hora(), c.duracao());
         e.definirRegra(regra);
+        if (c.lembretes() != null) {
+            e.definirLembretes(c.lembretes());
+        }
         for (ExcecaoDeEvento x : excecoes.findByEventoId(e.getId())) {
             if (!regra.repete() || !RecorrenciaDeEvento.ocorre(inicio, regra, x.getDataOriginal())) {
                 excecoes.delete(x);
@@ -354,6 +364,7 @@ public class EventoAgendaService {
         EventoAgenda novo = new EventoAgenda(dono);
         novo.definirConteudo(r.agendaId(), c.titulo(), c.descricao(), c.local(), inicio, c.hora(), c.duracao());
         novo.definirRegra(pedida);
+        novo.definirLembretes(c.lembretes() != null ? c.lembretes() : antigo.getLembretesMinutos());
         novo = eventos.saveAndFlush(novo);
         for (ExcecaoDeEvento x : daqui) {
             if (x.isCancelada() && pedida.repete() && RecorrenciaDeEvento.ocorre(inicio, pedida, x.getDataOriginal())) {
@@ -565,7 +576,8 @@ public class EventoAgendaService {
         Instant fim = f.fim();
         return new OcorrenciaDeEvento(f.evento().getId(), f.evento().getAgendaId(), f.dataOriginal(), f.data(),
                 f.diaInteiro() ? null : AgendaService.hora(inicio), f.diaInteiro() ? null : AgendaService.hora(fim), inicio,
-                fim, f.diaInteiro(), f.titulo(), f.local(), f.descricao(), f.evento().repete());
+                fim, f.diaInteiro(), f.titulo(), f.local(), f.descricao(), f.evento().repete(),
+                f.evento().getLembretesMinutos());
     }
 
     private static EventoResponse resposta(EventoAgenda e, Efetiva ocorrencia) {
@@ -578,12 +590,15 @@ public class EventoAgendaService {
         }
         return new EventoResponse(e.getId(), e.getAgendaId(), e.getTitulo(), e.getLocal(), e.getDescricao(), e.getDataInicio(),
                 e.isDiaInteiro(), e.isDiaInteiro() ? null : e.getHoraInicio().toString(), e.getDuracaoMinutos(), repeticao,
-                e.getVersao() == null ? 0 : e.getVersao(), ocorrencia == null ? null : ocorrencia(ocorrencia));
+                e.getVersao() == null ? 0 : e.getVersao(), ocorrencia == null ? null : ocorrencia(ocorrencia),
+                e.getLembretesMinutos());
     }
 
     // ---- Validação ----
 
-    private record Conteudo(String titulo, String descricao, String local, LocalDate data, LocalTime hora, Integer duracao) {
+    /** {@code lembretes} nulo = o pedido não trouxe o campo (criar: vazio; alterar: mantém). */
+    private record Conteudo(String titulo, String descricao, String local, LocalDate data, LocalTime hora, Integer duracao,
+                            List<Integer> lembretes) {
         @Override
         public String toString() {
             return "Conteudo[data=" + data + ", hora=" + hora + ", duracao=" + duracao + "]";
@@ -604,7 +619,10 @@ public class EventoAgendaService {
             hora = r.hora().truncatedTo(ChronoUnit.MINUTES);
             duracao = r.duracaoMinutos();
         }
-        return new Conteudo(titulo, Buscas.opcional(r.descricao()), Buscas.opcional(r.local()), r.data(), hora, duracao);
+        List<Integer> lembretes = r.lembretesMinutos() == null ? null
+                : LembretesDoCompromisso.validar(r.lembretesMinutos(), "Confira os lembretes do evento.", "EVENTO_INVALIDO");
+        return new Conteudo(titulo, Buscas.opcional(r.descricao()), Buscas.opcional(r.local()), r.data(), hora, duracao,
+                lembretes);
     }
 
     /** A repetição do pedido como regra (os nomes dos dias são {@link DayOfWeek}, texto; outro valor é 400). */
