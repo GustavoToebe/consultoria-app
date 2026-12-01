@@ -19,7 +19,7 @@ const AJUDA_DA_PAUSA =
  * interruptor e os dias. Desligado, o campo fica no cinza do desabilitado e o número guardado continua; o erro da faixa (do
  * app ou o 422 da API) aparece no campo. Quem não pode alterar vê os valores salvos, sem mexer. Salva no mesmo rodapé da aba.
  */
-export function CartaoDoAtraso({ tela, aoMudar, podeAlterar, erros, resumo, motivo, crescer }: {
+export function CartaoDoAtraso({ tela, aoMudar, podeAlterar, erros, resumo, motivo }: {
   tela: AtrasoNaTela;
   aoMudar: (novo: AtrasoNaTela) => void;
   podeAlterar: boolean;
@@ -27,11 +27,10 @@ export function CartaoDoAtraso({ tela, aoMudar, podeAlterar, erros, resumo, moti
   resumo: string;
   /** Sem permissão: a mesma frase do cartão de lembretes. */
   motivo?: string;
-  crescer?: boolean;
 }) {
   const { cores } = useTema();
   return (
-    <Cartao style={crescer ? estilos.crescer : null} titulo="Atraso" descricao={resumo}>
+    <Cartao titulo="Atraso" descricao={resumo}>
       <View style={estilos.corpo}>
       {motivo ? <Texto variante="suave" cor={cores.texto}>{motivo}</Texto> : null}
       <GrupoDeOpcoes>
@@ -63,7 +62,6 @@ function CampoDosDias({ rotulo, valor, faixa, editavel, erro, aoMudar }: {
 }
 
 const estilos = StyleSheet.create({
-  crescer: { flexGrow: 1 },
   corpo: { gap: espaco(1) },
   campo: { maxWidth: 240, gap: espaco(0.5) },
 });
