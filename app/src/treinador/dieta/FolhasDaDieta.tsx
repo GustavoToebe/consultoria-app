@@ -16,6 +16,7 @@ import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaErgogenicos } from './FolhaErgogenicos';
 import { FolhaListaDeCompras } from './FolhaListaDeCompras';
 import { FolhaSuplementos } from './FolhaSuplementos';
+import { FolhaUsarModeloDeDieta } from './FolhaUsarModeloDeDieta';
 
 export type FolhaDaDieta =
   | { tipo: 'modelos' }
@@ -151,10 +152,7 @@ export function FolhasDaDieta(p: Props) {
       );
     case 'receita':
       return (
-        <FolhaReceitas
-          tipo="PLANO_DIETA"
-          titulo="Modelo de dieta"
-          explicacao="As refeições do plano, e as variações por dia, são trocadas pelas do modelo (orientações, observações e suplementação ficam). Dá para desfazer logo depois."
+        <FolhaUsarModeloDeDieta
           aoFechar={fechar}
           aoUsar={(r) => {
             fechar();

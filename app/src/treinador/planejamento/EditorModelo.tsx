@@ -5,6 +5,7 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import type { SituacaoDoEditor } from '../../dominio/barraDoEditor';
 import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
+import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BarraDoModelo } from '../plano/TopoModelo';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -16,6 +17,7 @@ import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno'
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
+import { planoDaReceitaDeSeries } from '../../dominio/previaDoAluno';
 import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -76,12 +78,16 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
   const cartaoDoNome = <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome}
     aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />;
+  // Receita de séries (D7 de 01/12): "Ver como o aluno" mostra as séries num exercício de exemplo, já aberto nele.
+  const previa = r.tipo === 'SERIES'
+    ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: 'exercicio', estado: planoDaReceitaDeSeries({ id: r.id, nome }, (conteudo as { series: ReturnType<typeof seriesDaReceita> }).series, configDaConsultoria) })
+    : undefined;
   const situacao: SituacaoDoEditor = salvando ? 'salvando' : erro ? 'erro' : pendente ? 'pendente' : 'salvo';
   return <TelaDoEditor
     // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
     cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
     barra={<BarraDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
-      desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} />}>
+      desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} previa={previa} />}>
     {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}

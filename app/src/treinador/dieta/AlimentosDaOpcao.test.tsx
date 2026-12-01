@@ -3,7 +3,7 @@ import type { ReactTestInstance } from 'react-test-renderer';
 
 import type { ItemDieta, OpcaoRefeicao } from '../../api/tipos';
 import { AlimentosDaOpcao } from './AlimentosDaOpcao';
-import { larguraDaTabela } from './colunasDoAlimento';
+import { larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 
 /**
  * Alimentos como linhas expansíveis (30/11, no padrão das séries do treino): a linha recolhida é um botão disclosure com o
@@ -71,7 +71,7 @@ function ComEstado({ inicial, comProblema = new Set<string>(), largura = 0, aoEs
 }) {
   const [o, setO] = useState(inicial);
   return (
-    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} varias={false} comProblema={comProblema} alimentos={new Map()}
+    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} larguras={largurasDasColunas(largura)} varias={false} comProblema={comProblema} alimentos={new Map()}
       aoMudarItens={(fn) => setO((x) => ({ ...x, itens: fn(x.itens) }))} aoEscolherAlimento={aoEscolher} aoTrocarAlimento={() => undefined}
       nomeDaRefeicao="Almoço fictício" />
   );

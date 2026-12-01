@@ -19,8 +19,8 @@ const LARGURA_MINIMA_DO_NOME = 114;
 
 /**
  * Colunas da tabela de alimentos da opção (dieta em tabela, 18/11; linhas expansíveis, 30/11): o cabeçalho, a linha
- * recolhida, o total e a largura mínima da tabela leem daqui. `largura` é fixa, menos a do `nome`, que é o mínimo dela
- * (estica). `valor` liga a coluna ao número do item. A `alca` é o encaixe da alça de arrastar (fora do botão da linha).
+ * recolhida, o total e a largura mínima da tabela leem daqui. `largura` é a mínima: com mais espaço, `largurasDasColunas`
+ * reparte a sobra (o `nome` sempre estica). `valor` liga a coluna ao número do item. A `alca` é o encaixe da alça de arrastar (fora do botão da linha).
  * Os números vão sem o "g", que está no título da coluna; a fibra tem 70 para "Fibras (g)" caber numa linha com a marca.
  */
 export const COLUNAS_DO_ITEM: readonly { chave: string; rotulo: string; largura: number; valor?: ChaveDoValor }[] = [
@@ -46,14 +46,45 @@ export const FIM_DA_LINHA = CHEVRON + VAO_DA_TABELA + ALVO_TOQUE;
 export const RECUO_DA_FAIXA = espaco(1);
 export const CONTORNO_DA_FAIXA = 1;
 
-/** Na opção em tabela, os números da comparação ficam embaixo das colunas de valor dos alimentos. */
-export const COLUNAS_DA_COMPARACAO: ColunasDaTabela = { larguras: COLUNAS_DE_VALOR.map((c) => c.largura), fim: FIM_DA_LINHA, vao: VAO_DA_TABELA };
-
 /** Largura da opção a partir da qual os itens viram tabela: as colunas, o fim da linha, os vãos, o recuo e o contorno. */
 export function larguraDaTabela(): number {
   const colunas = COLUNAS.reduce((soma, c) => soma + c.largura, 0) + FIM_DA_LINHA;
   return colunas + VAO_DA_TABELA * COLUNAS.length + 2 * (RECUO_DA_FAIXA + CONTORNO_DA_FAIXA);
 }
+
+/** O nome cresce primeiro até aqui: um nome de alimento de ~45 caracteres numa linha. */
+export const NOME_CONFORTAVEL = 360;
+/** Teto das colunas que crescem depois do nome: a quantidade e os números ficam em largura limitada, alinhados à direita. */
+export const TETO_DA_COLUNA: Readonly<Record<string, number>> = { quantidade: 140, kcal: 72, proteina: 72, carboidrato: 72, gordura: 72, fibra: 96 };
+export type LargurasDasColunas = Readonly<Record<string, number>>;
+
+/**
+ * Larguras das colunas na largura medida da opção (01/12, a tabela usa a coluna central inteira): a sobra além da tabela
+ * mínima vai primeiro ao nome (até `NOME_CONFORTAVEL`), depois à quantidade e aos números, na proporção do que falta a
+ * cada um até o teto, e o resto de novo ao nome. Cabeçalho, linhas, total e comparação leem daqui (o nome estica na
+ * tela; o valor dele é o que a conta dá). Na largura mínima, as larguras fixas de `COLUNAS_DO_ITEM`.
+ */
+export function largurasDasColunas(largura: number): LargurasDasColunas {
+  const l: Record<string, number> = Object.fromEntries(COLUNAS.map((c) => [c.chave, c.largura]));
+  let sobra = Math.max(0, Math.floor(largura - larguraDaTabela()));
+  const doNome = Math.min(sobra, Math.max(0, NOME_CONFORTAVEL - l.nome));
+  l.nome += doNome;
+  sobra -= doNome;
+  const crescem = COLUNAS.filter((c) => TETO_DA_COLUNA[c.chave]);
+  const folga = crescem.reduce((soma, c) => soma + TETO_DA_COLUNA[c.chave] - c.largura, 0);
+  const parte = Math.min(1, sobra / folga);
+  for (const c of crescem) {
+    const mais = Math.floor((TETO_DA_COLUNA[c.chave] - c.largura) * parte);
+    l[c.chave] += mais;
+    sobra -= mais;
+  }
+  l.nome += sobra;
+  return l;
+}
+
+/** Na opção em tabela, os números da comparação ficam embaixo das colunas de valor dos alimentos (as mesmas larguras). */
+export const colunasDaComparacao = (larguras: LargurasDasColunas): ColunasDaTabela =>
+  ({ larguras: COLUNAS_DE_VALOR.map((c) => larguras[c.chave]), fim: FIM_DA_LINHA, vao: VAO_DA_TABELA });
 
 /** A fibra também tem marca (19/11); a kcal não. */
 export const macroDa = (chave: ChaveDoValor | undefined) => (chave === 'fibra' ? FIBRA : MACROS.find((m) => m.chave === chave));

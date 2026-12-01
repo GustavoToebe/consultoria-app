@@ -4,7 +4,7 @@ import { exercicio, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { alimentosDaDieta } from './listaDeCompras';
 import { configDoTreino } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
-import { dietaDaPrevia, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
+import { dietaDaPrevia, planoDaReceitaDeSeries, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid-novo' }));
 
@@ -67,6 +67,29 @@ describe('treinoDaPrevia', () => {
     const antes = JSON.stringify(conteudo);
     treinoDaPrevia(editor(conteudo), AGORA);
     expect(JSON.stringify(conteudo)).toBe(antes);
+  });
+});
+
+describe('planoDaReceitaDeSeries', () => {
+  const propria = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => (t.papel === 'TRABALHO' ? { ...t, nome: 'Série válida' } : t)) };
+
+  it('as séries da receita num exercício de exemplo, sem nome, vídeo nem carga, com a metodologia da consultoria', () => {
+    const series = [serie('a', { tipo: 'FEEDER' }), serie('b')];
+    const e = planoDaReceitaDeSeries({ id: 'receita-1', nome: 'Pirâmide' }, series, propria);
+    const [s] = e.conteudo.sessoes;
+    expect(e.conteudo.sessoes).toHaveLength(1);
+    expect(s).toMatchObject({ nome: '', diaSemana: null, tipo: 'TREINO', observacao: null, cardio: null });
+    expect(s.exercicios).toHaveLength(1);
+    expect(s.exercicios[0]).toMatchObject({ nome: '', exercicioId: null, videoUrl: null, observacao: null, progressao: true, unidade: 'kg' });
+    expect(s.exercicios[0].series).toBe(series);
+    // A configuração do aluno sai da metodologia da consultoria (os nomes dos tipos), não da padrão.
+    expect(configDoTreino(e.conteudo, { arredondamentoKg: 0.5, tipoTrabalho: 'WS' })).toMatchObject({ tipoTrabalho: 'Série válida' });
+  });
+
+  it('sem período e nunca publicada: a prévia não inventa data e o título é o nome da receita', () => {
+    const t = treinoDaPrevia(planoDaReceitaDeSeries({ id: 'r', nome: 'Pirâmide' }, [], CONFIGURACAO_PADRAO), AGORA);
+    expect(t).toMatchObject({ inicio: null, fim: null, numero: 1, titulo: 'Pirâmide' });
+    expect(t.conteudo.sessoes[0].exercicios[0].series).toEqual([]);
   });
 });
 

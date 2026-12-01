@@ -43,6 +43,11 @@ describe('resumoDeModelos', () => {
     expect(resumoDeModelos(1)).toBe('1 modelo');
     expect(resumoDeModelos(13)).toBe('13 modelos');
   });
+
+  it('coleção que atravessa a página: o total dela e quantos estão nesta página', () => {
+    expect(resumoDeModelos(14, 2)).toBe('14 modelos · 2 nesta página');
+    expect(resumoDeModelos(14, 14)).toBe('14 modelos');
+  });
 });
 
 describe('filtrarModelos', () => {

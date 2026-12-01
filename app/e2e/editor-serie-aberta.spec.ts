@@ -6,8 +6,8 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 
 /**
  * Série aberta do editor de treino (27/11): Tipo e Técnica como selects iguais com o ⓘ, Séries e Descanso como "Digite ou
- * escolha", repetições Faixa · Exata · AMRAP com a dica de uma linha, carga e RIR com "Mesmo valor para todas", a prévia
- * "Para o aluno" em mini cartão, o Cluster (adicionar, remover e editar blocos na hora: o defeito de 27/11), as seções
+ * escolha", repetições Faixa · Exata · AMRAP com a dica de uma linha, carga e RIR com "Mesmo valor para todas", sem a
+ * prévia do aluno dentro da série (01/12, D7: é o "Ver como o aluno" do cabeçalho), o Cluster (adicionar, remover e editar blocos na hora: o defeito de 27/11), as seções
  * recolhíveis do exercício e o fim da lista ("+ Nova série" como última linha, o total no cabeçalho). Só dados fictícios.
  * Capturas em `E2E_CAPTURAS` (padrão: a pasta do teste), em 1280 e 1920, claro e escuro.
  */
@@ -18,8 +18,7 @@ async function capturar(page: Page, nome: string, saida: string) {
 }
 
 async function abrir(page: Page, tema: 'CLARO' | 'ESCURO') {
-  // A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada em 1280 e 1920 (a série tem menos de
-  // 1360 px), e aqui ela é conferida. Minimizar e mostrar ficam em `e2e/previa-da-serie.spec.ts`.
+  // "Sempre aberta" de propósito: mesmo com a preferência que abria a prévia, a série aberta não a tem mais (01/12, D7).
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, previaNoEditor: 'SEMPRE_ABERTA' })), [TREINADOR.id, tema] as const);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR'] })),
@@ -96,9 +95,9 @@ for (const largura of [1280, 1920]) {
       await page.getByRole('radio', { name: 'AMRAP', exact: true }).click();
       await expect(page.getByText('O aluno faz o máximo que conseguir e anota quantas fez.', { exact: true })).toBeVisible();
       expect((await descanso.boundingBox())!.x).toBeCloseTo(x0, 0);
-      // A prévia do aluno (seção 4): os cartões da tela do exercício do aluno e a legenda; a linha "Para o aluno:" saiu.
-      await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toBeVisible();
-      await expect(page.getByText('Descanso de 90 s depois da série', { exact: true })).toBeVisible();
+      // A prévia do aluno saiu da série (01/12, D7): nem os cartões, nem os botões dela, nem a linha "Para o aluno:".
+      await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^(Minimizar prévia|Mostrar prévia para o aluno)$/ })).toHaveCount(0);
       await expect(page.getByText(/^Para o aluno: /)).toHaveCount(0);
       await capturar(page, `serie-amrap-${sufixo}.png`, saida);
 

@@ -13,6 +13,7 @@ import {
   arquivadosDaApi, chipsDosFiltros, filtrarQuestionarios, PUBLICACOES, SEM_FILTROS, semOFiltro, SITUACOES_DO_QUESTIONARIO, type ChaveDoFiltro,
   type FiltrosDeQuestionarios,
 } from '../../dominio/filtrosDeQuestionarios';
+import { paginar, textoDaPagina } from '../../dominio/paginacao';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -29,6 +30,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas, type SeloDaLinha } from '../../ui/LinhaDaLista';
 import { OpcaoCartao } from '../../ui/OpcaoCartao';
+import { InicioDaPaginacao, Paginacao } from '../../ui/Paginacao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { Texto } from '../../ui/Texto';
@@ -75,18 +77,25 @@ const TEXTOS: Record<FinalidadeQuestionario, { titulo: string; descricao: string
  * ser aluno" (a página usa só o padrão) e, acima da lista, os campos fixos que o treinador pode esconder. "Novo
  * questionário" é o único botão primário.
  */
-export function ListaDeQuestionarios({ finalidade = 'ATUALIZACAO', pedirNovo, aoConsumirNovo }: {
+export function ListaDeQuestionarios({ finalidade = 'ATUALIZACAO', pedirNovo, aoConsumirNovo, pagina, aoMudarPagina }: {
   finalidade?: FinalidadeQuestionario; pedirNovo: boolean; aoConsumirNovo: () => void;
+  /** Página da lista (`?pagina=` do Planejamento, dono do endereço); busca e filtros voltam à 1. */
+  pagina: number; aoMudarPagina: (pagina: number) => void;
 }) {
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const textos = TEXTOS[finalidade];
   // Filtros (`docs/planos/filtros-nas-listas.md`, D12): a situação vai à API; busca e publicação filtram o que veio.
-  const [filtros, setFiltros] = useState<FiltrosDeQuestionarios>(SEM_FILTROS);
+  const [filtros, setFiltrosDaLista] = useState<FiltrosDeQuestionarios>(SEM_FILTROS);
   const arquivados = arquivadosDaApi(filtros.situacao);
   const lista = useCarregar(`questionarios:${finalidade}:${arquivados}`, () => listarQuestionarios(arquivados, finalidade));
-  const [busca, setBusca] = useState('');
+  const [busca, setBuscaDaLista] = useState('');
+  const voltarAPrimeira = () => { if (pagina > 1) aoMudarPagina(1); };
+  const setFiltros = (f: FiltrosDeQuestionarios) => { setFiltrosDaLista(f); voltarAPrimeira(); };
+  const setBusca = (texto: string) => { setBuscaDaLista(texto); voltarAPrimeira(); };
   const filtrados = lista.dados ? filtrarQuestionarios(lista.dados, filtros, busca) : undefined;
+  const paginaDaLista = paginar(filtrados?.length ?? 0, pagina);
+  const alvoDaLista = `inicio-dos-questionarios-${finalidade}`;
   const chips = chipsDosFiltros(filtros);
   const [novoAberto, setNovoAberto] = useState(false);
   // `?novo=1` (atalho da busca) abre o formulário e sai do endereço na mesma hora: assim fechar o formulário não reescreve
@@ -137,8 +146,11 @@ export function ListaDeQuestionarios({ finalidade = 'ATUALIZACAO', pedirNovo, ao
         acao={chips.length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltros(SEM_FILTROS) } : busca ? { rotulo: 'Limpar busca', aoTocar: () => setBusca('') } : undefined} /> : null}
       {lista.dados?.length === 0 ? <Vazio texto={arquivados === true ? 'Nenhum questionário arquivado.' : textos.vazio}
         acao={chips.length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltros(SEM_FILTROS) } : undefined} /> : null}
-      {filtrados?.length ? <ListaDeLinhas>{filtrados.map((q) =>
-        <LinhaDoQuestionario key={q.id} q={q} ocupado={ocupado === q.id} podeAlterar={podeAlterar} aoAbrir={() => irParaEditor(q.id)} aoMenu={podeAlterar ? () => setMenu(q) : undefined} />)}</ListaDeLinhas> : null}
+      {filtrados?.length ? <InicioDaPaginacao chave={alvoDaLista} texto={paginaDaLista.totalDePaginas > 1 ? `${textos.titulo}, ${textoDaPagina(paginaDaLista).toLocaleLowerCase()}` : null}>
+        <ListaDeLinhas>{filtrados.slice(paginaDaLista.inicio, paginaDaLista.fim).map((q) =>
+          <LinhaDoQuestionario key={q.id} q={q} ocupado={ocupado === q.id} podeAlterar={podeAlterar} aoAbrir={() => irParaEditor(q.id)} aoMenu={podeAlterar ? () => setMenu(q) : undefined} />)}</ListaDeLinhas>
+      </InicioDaPaginacao> : null}
+      {filtrados ? <Paginacao total={paginaDaLista.total} pagina={pagina} aoMudar={aoMudarPagina} rotulo={`Paginação de ${textos.titulo.toLocaleLowerCase()}`} alvo={alvoDaLista} /> : null}
     </Cartao>
 
     {/* ⋯ da linha (bloco G): a `FolhaDeAcoes` do resto do app, com o motivo no detalhe e Excluir como item de perigo. */}

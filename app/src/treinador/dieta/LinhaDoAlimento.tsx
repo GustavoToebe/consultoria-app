@@ -31,7 +31,7 @@ import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { BotaoDaPreviaDaSerie } from '../treino/BotaoDaPreviaDaSerie';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
-import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
+import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 import { PreviaDoAlimento } from './PreviaDoAlimento';
 
 export interface PreviaDaLinha {
@@ -46,6 +46,8 @@ export interface PreviaDaLinha {
 
 interface Props {
   modo: ModoDoItem;
+  /** Larguras das colunas na largura da opção (`largurasDasColunas`), as mesmas do cabeçalho e do total. */
+  larguras: LargurasDasColunas;
   item: ItemDieta;
   posicao: number;
   total: number;
@@ -134,7 +136,7 @@ export function LinhaDoAlimento(p: Props) {
   const conteudo = emTabela ? (
     <View style={estilos.linhaDaTabela}>
       {COLUNAS.filter((c) => c.chave !== 'alca').map((c) => (
-        <View key={c.chave} style={[estiloDaColuna(c), c.chave === 'nome' ? estilos.celulaDoNome : null, c.valor ? estilos.aDireita : null]}>
+        <View key={c.chave} style={[estiloDaColuna(c, p.larguras), c.chave === 'nome' ? estilos.celulaDoNome : null, c.valor ? estilos.aDireita : null]}>
           {celula(c)}
         </View>
       ))}
@@ -324,8 +326,8 @@ function LinhaDoEditor({ nome, dica, ultima, children }: { nome: string; dica?: 
   );
 }
 
-/** O nome estica a partir do mínimo dele; as outras colunas têm largura fixa (as mesmas do cabeçalho e do total). */
-export const estiloDaColuna = (c: ColunaDoItem) => (c.chave === 'nome' ? [estilos.colunaDoNome, { minWidth: c.largura }] : { width: c.largura });
+/** O nome estica a partir do mínimo dele; as outras colunas têm a largura da conta (as mesmas no cabeçalho, nas linhas e no total). */
+export const estiloDaColuna = (c: ColunaDoItem, larguras: LargurasDasColunas) => (c.chave === 'nome' ? [estilos.colunaDoNome, { minWidth: c.largura }] : { width: larguras[c.chave] ?? c.largura });
 
 /** A alça com um item só: o mesmo ícone, apagado e sem gesto (não há para onde arrastar), no mesmo lugar da de verdade. */
 export function AlcaDesativada() {
@@ -435,8 +437,9 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(0.75) },
   colunaAoLado: { flex: 1, minWidth: 0 },
   controles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(1) },
-  // Até ~60 caracteres por linha: o campo não estica pela largura toda do formulário (tela larga).
-  observacao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0, gap: espaco(0.5) },
+  // Na largura do formulário (01/12): com a tabela na coluna central inteira, o teto de 480 abria um vão de ~500 px até a
+  // prévia ao lado (a prévia fica perto do campo, regra de 30/11).
+  observacao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: espaco(0.5) },
   campoDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0 },
   // Cabe "1.000" e a sigla com ▾ (44) dentro do campo.
   campoDaQuantidade: { width: 120 },
