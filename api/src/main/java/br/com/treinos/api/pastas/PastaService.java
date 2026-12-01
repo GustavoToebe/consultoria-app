@@ -375,7 +375,7 @@ public class PastaService {
         AcessoAtual.exigir("PASTA_ALTERAR"); // cria uma pasta nova
         PastaPlano origem = buscarAtiva(id);
         br.com.treinos.api.alunos.AlunoService.exigirNaoAnonimizado(
-                alunos.findById(r.alunoId()).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+                alunos.findById(r.alunoId()).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
         if (origem.getAlunoId().equals(r.alunoId())) {
             throw new BadRequestException("Escolha outro aluno: para o mesmo aluno, use Renovar pasta.");
         }
@@ -464,13 +464,13 @@ public class PastaService {
     }
 
     private void exigirAluno(UUID alunoId) {
-        Exigir.existe(alunos.findById(alunoId), () -> new NaoEncontradoException("Aluno não encontrado."));
+        Exigir.existe(alunos.findById(alunoId).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca), () -> new NaoEncontradoException("Aluno não encontrado."));
     }
 
     /** Gravar dado novo: o aluno existe e não foi anonimizado (dado de saúde num cadastro anonimizado contraria a LGPD). */
     private void exigirAlunoParaGravar(UUID alunoId) {
         br.com.treinos.api.alunos.AlunoService.exigirNaoAnonimizado(
-                alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+                alunos.findById(alunoId).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
     }
 
     /**

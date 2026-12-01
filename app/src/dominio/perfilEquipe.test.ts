@@ -1,5 +1,5 @@
 import type { PerfilEquipe } from '../api/equipeTipos';
-import { completarPermissoes,desmarcarPermissoes,perfisAtribuiveis,permissaoMarcavel,podeCancelarConvite,podeDuplicarPerfil,podeEditarMembro,podeEditarPerfil,motivoSemEditarPerfil,type AtorEquipe } from './perfilEquipe';
+import { completarPermissoes,desmarcarPermissoes,perfisAtribuiveis,permissaoMarcavel,podeCancelarConvite,podeConvidar,podeDuplicarPerfil,podeEditarMembro,podeEditarPerfil,podeExcluirPerfil,motivoSemEditarPerfil,type AtorEquipe } from './perfilEquipe';
 describe('seleção de permissões de perfil',()=>{
   it('feedback marca a cadeia de leitura sensível e cadastro',()=>{
     expect(completarPermissoes(['ATUALIZACAO_RESPONDER'])).toEqual(expect.arrayContaining(['ATUALIZACAO_RESPONDER','ATUALIZACAO_LER','ALUNO_SENSIVEL_LER','ALUNO_LER']));
@@ -82,6 +82,26 @@ describe('teto de permissões na tela (espelha a API)',()=>{
     expect(motivoSemEditarPerfil(membroGestor,admin)).toMatch(/^Perfil do sistema/);
     expect(motivoSemEditarPerfil(membroGestor,gestor)).toMatch(/^É o seu perfil/);
     expect(motivoSemEditarPerfil(membroGestor,nutri)).toMatch(/^Tem permissões que você não tem/);
+  });
+  it('trava "Só os próprios alunos": quem a tem só mexe em perfil que também a tenha (D9 da API)',()=>{
+    const travado=ator(gestor.permissoes,{soAlunosProprios:true});
+    const leituraTravada={...leitura,id:'leitura-travada',soAlunosProprios:true};
+    expect(podeEditarPerfil(travado,leitura)).toBe(false);
+    expect(podeEditarPerfil(travado,leituraTravada)).toBe(true);
+    expect(motivoSemEditarPerfil(travado,leitura)).toMatch(/Só os próprios alunos/);
+    expect(podeDuplicarPerfil(travado,leitura)).toBe(false);
+    expect(podeDuplicarPerfil(travado,leituraTravada)).toBe(true);
+    expect(podeExcluirPerfil(travado,leitura)).toBe(false);
+    expect(podeExcluirPerfil(travado,leituraTravada)).toBe(true);
+    expect(perfisAtribuiveis(travado,[admin,gestor,leitura,leituraTravada]).map(p=>p.id)).toEqual(['leitura-travada']);
+    expect(podeEditarMembro(travado,{id:'outro',perfilId:'leitura'},[leitura])).toBe(false);
+    expect(podeCancelarConvite(travado,{convitePendente:true,perfilId:'leitura'},[leitura])).toBe(false);
+    expect(podeConvidar(travado,[admin,gestor,leitura])).toBe(false);
+    expect(podeConvidar(travado,[leituraTravada])).toBe(true);
+    // Sem a trava, nada muda (o perfil travado reduz poder: cabe no teto de qualquer um).
+    expect(podeEditarPerfil(membroGestor,leituraTravada)).toBe(true);
+    expect(podeConvidar(membroGestor,[])).toBe(true);
+    expect(podeExcluirPerfil(membroGestor,nutri)).toBe(true);
   });
 });
 

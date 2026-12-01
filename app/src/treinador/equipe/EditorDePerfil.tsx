@@ -19,6 +19,13 @@ import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { SecaoDePermissoes } from './SecaoDePermissoes';
 import { useAtorEquipe } from './useAtorEquipe';
 
+/** Texto da opção "Só os próprios alunos" (R1128-C38). */
+export const AJUDA_SO_ALUNOS_PROPRIOS = 'Vê e edita só os alunos de quem ele é responsável. Os outros alunos não aparecem nem abrem.';
+/** Quem edita tem a trava: não pode dar um perfil sem ela (a API recusa com 403). */
+const MOTIVO_DA_TRAVA_DO_ATOR = 'Seu perfil tem esta opção, então os perfis que você cria ou edita também ficam com ela.';
+/** "Ver" × "Criar e editar" (R1128-C42), coerente com a trava: "Ver" fica travado enquanto "Criar e editar" está marcado. */
+export const AJUDA_VER_E_EDITAR = '“Ver” deixa abrir e consultar; “Criar e editar” deixa mudar. Desmarcar só “Criar e editar” mantém a pessoa vendo. Para tirar o acesso, desmarque também “Ver”.';
+
 /** Folha larga do editor de perfil (pedido de 23/11: ~900 px); constante da tela, como a coluna da Comunidade. */
 const LARGURA_DA_FOLHA_DO_PERFIL = 900;
 
@@ -34,10 +41,13 @@ export function EditorDePerfil({ inicial, catalogo, aoFechar, aoSalvar }: { inic
   const [larguraMedida, setLarguraMedida] = useState<number | null>(null);
   const arranjo = arranjoDaMatriz(larguraMedida ?? (width >= LARGURA_MENU_LATERAL ? Math.min(width - espaco(4), LARGURA_DA_FOLHA_DO_PERFIL) : width) - espaco(4));
   const ator = useAtorEquipe();
-  const partida = { nome: inicial?.nome ?? '', descricao: inicial?.descricao ?? '', ativo: inicial?.ativo ?? true, permissoes: inicial?.permissoes ?? [] };
+  // Quem tem a trava só cria e edita perfil com ela (teto da API, D9 de `docs/planos/permissoes-da-equipe-01-12.md`): a caixa nasce marcada e travada.
+  const atorTravado = ator.soAlunosProprios === true;
+  const partida = { nome: inicial?.nome ?? '', descricao: inicial?.descricao ?? '', ativo: inicial?.ativo ?? true, soAlunosProprios: inicial?.soAlunosProprios === true, permissoes: inicial?.permissoes ?? [] };
   const [nome, setNome] = useState(partida.nome);
   const [descricao, setDescricao] = useState(partida.descricao);
   const [ativo, setAtivo] = useState(partida.ativo);
+  const [soAlunosProprios, setSoAlunosProprios] = useState(partida.soAlunosProprios || atorTravado);
   const [permissoes, setPermissoes] = useState<readonly string[]>(partida.permissoes);
   const [filtro, setFiltro] = useState('');
   const [erro, setErro] = useState<unknown>(null);
@@ -50,14 +60,14 @@ export function EditorDePerfil({ inicial, catalogo, aoFechar, aoSalvar }: { inic
   const marcadas = new Set(permissoes);
   const marcavel = (codigo: string) => permissaoMarcavel(ator, codigo);
   const resumo = resumoDasPermissoes(marcadas, catalogo);
-  const alterado = perfilAlterado(partida, { nome, descricao, ativo, permissoes });
+  const alterado = perfilAlterado(partida, { nome, descricao, ativo, soAlunosProprios, permissoes });
   const { fechar, aviso } = useFecharComAviso(true, alterado && !ocupado, aoFechar);
 
   const filtrar = (termo: string) => { setFiltro(termo); secoes.aoBuscar(termo, filtrarMatriz(matriz, termo).map((s) => s.secao)); };
   const salvar = async () => {
     setOcupado(true); setErro(null);
     try {
-      const dados = { nome: nome.trim(), descricao: descricao.trim() || null, permissoes: [...permissoes], ativo, versao: inicial?.versao ?? null };
+      const dados = { nome: nome.trim(), descricao: descricao.trim() || null, permissoes: [...permissoes], ativo, soAlunosProprios, versao: inicial?.versao ?? null };
       if (inicial) await api.alterarPerfilEquipe(inicial.id, dados); else await api.criarPerfilEquipe(dados);
       aoSalvar();
     } catch (e) { setErro(e); } finally { setOcupado(false); }
@@ -76,16 +86,21 @@ export function EditorDePerfil({ inicial, catalogo, aoFechar, aoSalvar }: { inic
         <Campo rotulo="Nome do perfil" valor={nome} aoMudar={setNome} maxLength={120} />
         <Campo rotulo="Descrição" valor={descricao} aoMudar={setDescricao} linhas={3} maxLength={500} />
         <CaixaSelecao rotulo="Perfil ativo" marcado={ativo} aoMudar={setAtivo} />
+        {/* Fora da matriz (R1128-C38): recorta os alunos, não as ações. A API filtra; aqui é só a escolha. */}
+        <CaixaSelecao rotulo="Só os próprios alunos" ajuda={atorTravado ? `${AJUDA_SO_ALUNOS_PROPRIOS} ${MOTIVO_DA_TRAVA_DO_ATOR}` : AJUDA_SO_ALUNOS_PROPRIOS}
+          marcado={soAlunosProprios} desabilitado={atorTravado} aoMudar={setSoAlunosProprios} />
       </View>
 
       <View style={estilos.topoDasPermissoes} onLayout={(e) => setLarguraMedida(e.nativeEvent.layout.width)}>
         <Texto variante="bloco" nivel={3}>Permissões</Texto>
         {/* Resumo vivo: muda a cada caixa; fonte numérica só nos números. */}
         <View aria-live="polite" style={estilos.resumo}>
-          <Texto variante="suave"><Texto variante="suave" numerico cor={cores.texto}>{resumo.total}</Texto> {resumo.unidade} · <Texto variante="suave" numerico cor={cores.texto}>{resumo.sensiveis}</Texto> com dado sensível</Texto>
+          <Texto variante="suave"><Texto variante="suave" numerico cor={cores.texto}>{resumo.total}</Texto> {resumo.unidade} · <Texto variante="suave" numerico cor={cores.texto}>{resumo.sensiveis}</Texto> com dado sensível{soAlunosProprios ? ' · só os próprios alunos' : ''}</Texto>
         </View>
       </View>
-      <Texto variante="suave">As permissões necessárias para outra ficam marcadas e travadas. Para liberar uma delas, desmarque a que depende dela.</Texto>
+      {/* R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem ninguém perceber; o nível de cada recurso aparece embaixo do nome. */}
+      <Texto variante="suave">{AJUDA_VER_E_EDITAR}</Texto>
+      <Texto variante="suave">As permissões necessárias para outra ficam marcadas e travadas, com o cadeado. Para liberar uma delas, desmarque a que depende dela.</Texto>
       <Campo rotulo="Filtrar permissões" valor={filtro} aoMudar={filtrar} maxLength={60} placeholder="Ex.: treino, convite, anonimizar…" />
 
       {visiveis.length ? visiveis.map((s) => (

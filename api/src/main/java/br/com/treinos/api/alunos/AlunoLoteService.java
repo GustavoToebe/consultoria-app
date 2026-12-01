@@ -128,7 +128,8 @@ public class AlunoLoteService {
             throw new BadRequestException("Escolha de 1 a " + LIMITE + " alunos.");
         }
         List<Aluno> achados = alunos.buscarParaAlterarVarios(distintos);
-        if (achados.size() != distintos.size()) {
+        // Aluno de outro responsável, com a trava "só os próprios alunos", conta como não encontrado (o mesmo 404).
+        if (achados.size() != distintos.size() || !achados.stream().allMatch(AlunosDoEscopo::alcanca)) {
             throw new NaoEncontradoException("Aluno não encontrado.");
         }
         return achados;

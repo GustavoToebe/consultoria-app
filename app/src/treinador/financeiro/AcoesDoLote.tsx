@@ -38,9 +38,11 @@ const quantas = (n: number) => (n === 1 ? '1 cobrança' : `${n} cobranças`);
  * o resultado (`aoResultado` + `FolhaDoResultadoDaAcao`): esta barra some quando a seleção esvazia. "Renegociar" (D14) só
  * entrega a seleção a quem chamou (`aoRenegociar`), que abre a `FolhaRenegociar` fora desta barra pelo mesmo motivo.
  */
-export function AcoesDoLote({ lote, comLink, aoCancelar, aoRenegociar, aoWhatsApp, aoResultado, estilo }: {
+export function AcoesDoLote({ lote, comLink, comExportar = true, aoCancelar, aoRenegociar, aoWhatsApp, aoResultado, estilo }: {
   lote: readonly CobrancaResponse[];
   comLink: boolean;
+  /** Falso para o perfil com a trava "Só os próprios alunos": a API fecha a exportação a ele (`podeChamarApi`). */
+  comExportar?: boolean;
   aoCancelar: (cancelados: string[]) => void;
   /** Abre a renegociação com a seleção de agora (as que não podem entrar são explicadas na primeira etapa). */
   aoRenegociar?: (selecao: CobrancaResponse[]) => void;
@@ -122,7 +124,7 @@ export function AcoesDoLote({ lote, comLink, aoCancelar, aoRenegociar, aoWhatsAp
             rotulo: 'Enviar lembrete pelo WhatsApp', detalhe: 'Abre um por vez, na ordem da lista, com o lembrete pronto.', Icone: MessageCircle,
             aoTocar: () => aoWhatsApp([...lote]),
           },
-          { rotulo: 'Exportar selecionadas', detalhe: 'Baixa um CSV só com estas cobranças.', Icone: Download, aoTocar: exportar },
+          comExportar && { rotulo: 'Exportar selecionadas', detalhe: 'Baixa um CSV só com estas cobranças.', Icone: Download, aoTocar: exportar },
           !!aoRenegociar && {
             rotulo: 'Renegociar', detalhe: semRenegociar ?? 'Junta as cobranças de um aluno num acordo, em parcelas.', Icone: Handshake,
             desabilitado: !!semRenegociar, aoTocar: () => aoRenegociar([...lote]),

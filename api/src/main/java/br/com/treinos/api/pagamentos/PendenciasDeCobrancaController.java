@@ -23,6 +23,6 @@ public class PendenciasDeCobrancaController {
     @GetMapping("/financeiro/pendencias-de-cobranca")
     public PendenciasDeCobranca listar(@RequestParam(defaultValue = "false") boolean meus,
                                        @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return pendencias.listar(meus ? eu.usuarioId() : null);
+        return pendencias.listar(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 }

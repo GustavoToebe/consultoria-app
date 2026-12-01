@@ -70,7 +70,8 @@ for (const largura of [390, 1280]) {
       if (largura === 1280) {
         const tabela = folha.getByRole('table', { name: 'Permissões da seção Planos' });
         await expect(tabela.getByRole('columnheader')).toHaveText(['Recurso', 'Ver', 'Criar e editar', 'Publicar', 'Outras']);
-        await expect(tabela.getByRole('rowheader')).toHaveText(['Pastas', 'Treino', 'Dieta']);
+        // O nível em palavras fica embaixo do nome, no mesmo cabeçalho da linha (01/12, R1128-C42).
+        await expect(tabela.getByRole('rowheader')).toHaveText([/^Pastas/, /^Treino/, /^Dieta/]);
         // Pastas não tem "Ver" nem "Publicar": células vazias, sem caixa.
         const pastas = tabela.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Pastas' }) });
         await expect(pastas.getByRole('cell')).toHaveCount(4);
@@ -88,7 +89,7 @@ for (const largura of [390, 1280]) {
       const ver = caixa(folha, 'Treino: ver');
       await expect(ver).toHaveAttribute('aria-checked', 'true');
       await expect(ver).toHaveAttribute('aria-disabled', 'true');
-      await expect(ver).toHaveAccessibleDescription('Necessária para Treino: criar e editar e Treino: publicar.');
+      await expect(ver).toHaveAccessibleDescription(/Necessária para Treino: criar e editar e Treino: publicar\.$/);
       // Travada continua no Tab (aria-disabled, não fora do foco): Espaço não muda nada.
       await ver.focus();
       await expect(ver).toBeFocused();
@@ -97,7 +98,7 @@ for (const largura of [390, 1280]) {
 
       // Desmarcar quem depende libera, um passo de cada vez.
       await caixa(folha, 'Treino: publicar').click();
-      await expect(ver).toHaveAccessibleDescription('Necessária para Treino: criar e editar.');
+      await expect(ver).toHaveAccessibleDescription(/Necessária para Treino: criar e editar\.$/);
       await expect(caixa(folha, 'Treino: criar e editar')).not.toHaveAttribute('aria-disabled', 'true');
       await caixa(folha, 'Treino: criar e editar').click();
       await expect(ver).not.toHaveAttribute('aria-disabled', 'true');
@@ -129,7 +130,9 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByRole('button', { name: 'Conteúdo, aberto' })).toBeVisible();
       if (largura === 1280) await expect(folha.getByRole('rowheader', { name: /Medicação e ergogênicos/ })).toContainText('Dado sensível');
       else await expect(folha.getByText('Dado sensível', { exact: true }).filter({ visible: true })).toHaveCount(1);
-      await expect(caixa(folha, 'Medicação e ergogênicos: ver')).toHaveAccessibleDescription(largura === 1280 ? 'Dado sensível.' : '');
+      // Desde 01/12 a descrição diz o que a caixa faz (R1128-C42) e vira dica; no PC o "Dado sensível." vem depois dela.
+      if (largura === 1280) await expect(caixa(folha, 'Medicação e ergogênicos: ver')).toHaveAccessibleDescription(/Dado sensível\.$/);
+      else await expect(caixa(folha, 'Medicação e ergogênicos: ver')).not.toHaveAccessibleDescription(/Dado sensível/);
 
       // Selo na mesma posição em todos os recursos (regra única, `arranjoDaMatriz`): ao lado do nome em 1280; em 390 o nome
       // mais longo ("Medicação e ergogênicos") não cabe com ele, então fica abaixo do nome em todos. "Dados sensíveis" não tem selo.
@@ -178,7 +181,7 @@ for (const largura of [390, 1280]) {
       await expect(alunos).toHaveAttribute('aria-checked', 'mixed');
       await expect(folha.getByText('1 de 13')).toBeVisible();
       await abrirSecao(folha, 'Alunos');
-      await expect(caixa(folha, 'Cadastro: ver')).toHaveAccessibleDescription('Necessária para Pastas: criar e editar.');
+      await expect(caixa(folha, 'Cadastro: ver')).toHaveAccessibleDescription(/Necessária para Pastas: criar e editar\.$/);
 
       await folha.getByRole('button', { name: 'Salvar perfil' }).click();
       await expect(folha).toHaveCount(0);

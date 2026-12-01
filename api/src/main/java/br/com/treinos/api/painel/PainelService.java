@@ -126,8 +126,8 @@ public class PainelService {
             throw new BadRequestException("Dias sem registro precisa estar entre 1 e " + DIAS_SEM_REGISTRO_MAXIMO + ".");
         }
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        UUID responsavelId = meus ? ((br.com.treinos.api.security.UsuarioAutenticado)
-                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal()).usuarioId() : null;
+        UUID responsavelId = br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, meus ? ((br.com.treinos.api.security.UsuarioAutenticado)
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal()).usuarioId() : null);
         List<Aluno> ativos = alunos.ativosDoEscopo(responsavelId);
         Map<UUID, Aluno> porId = ativos.stream().collect(Collectors.toMap(Aluno::getId, Function.identity()));
         // Acompanhamento só conta quem tem acesso ao app: sem acesso não registra nem atualiza (os convites são o passo certo).

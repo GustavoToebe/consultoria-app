@@ -98,8 +98,12 @@ export function metadadosDaLinha(plano: string | null, ultimoRegistro: string | 
  * de ninguém (só esse filtro) lê isso, e não "nenhum aluno passa nesses filtros" (N2). O "Limpar filtros" fica só na
  * barra de filtros (N23).
  */
-export function vazioDaLista(o: { termo: string; chaves: readonly string[]; responsaveis: readonly string[] }): { titulo: string; texto: string; verTodos: boolean } {
+export function vazioDaLista(o: { termo: string; chaves: readonly string[]; responsaveis: readonly string[]; soProprios?: boolean }): { titulo: string; texto: string; verTodos: boolean } {
   if (o.termo) return { titulo: 'Nenhum aluno encontrado', texto: 'Tente buscar por outro nome.', verTodos: false };
+  // Perfil "Só os próprios alunos" (R1128-C38): a lista já vem só com os dele; "Ver todos" não existe para ele.
+  if (o.soProprios && o.chaves.every((c) => c === 'responsavel')) {
+    return { titulo: 'Nenhum aluno seu ainda', texto: 'Seu perfil mostra só os alunos de quem você é responsável. Quando um aluno for atribuído a você, ele aparece aqui.', verTodos: false };
+  }
   if (o.chaves.length === 0) return { titulo: 'Nenhum aluno ainda', texto: 'Cadastre seu primeiro aluno para montar os planos.', verTodos: false };
   if (o.chaves.length === 1 && o.chaves[0] === 'responsavel' && o.responsaveis.length === 1 && o.responsaveis[0] === 'meus') {
     return { titulo: 'Nenhum aluno seu', texto: 'Você não é responsável por nenhum aluno.', verTodos: true };

@@ -10,8 +10,8 @@ export function Permitido({codigo,children}:{codigo:string;children:ReactNode}) 
 }
 /** Não monta a tela nem suas buscas quando falta permissão. A proteção de dados continua na API. */
 export function GuardaDePermissao({children}:{children:ReactNode}) {
-  const caminho=usePathname();const {pode,pagamentosHabilitados,vitrineHabilitada,perfilEquipe}=useSessao();
-  if(!podeAcessarTela(caminho,pode,pagamentosHabilitados,!!perfilEquipe?.acessoTotal,vitrineHabilitada)) {
+  const caminho=usePathname();const {pode,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();
+  if(!podeAcessarTela(caminho,pode,pagamentosHabilitados,!!perfilEquipe?.acessoTotal,vitrineHabilitada,soAlunosProprios)) {
     const inicio = caminho.startsWith('/aluno') ? '/aluno' : '/treinador';
     const acao = { rotulo: 'Voltar ao início', aoTocar: () => router.replace(inicio) };
     // Módulo desligado ganha da permissão: ninguém, nem o administrador, abriria a tela pedindo acesso (C4).

@@ -137,6 +137,14 @@ public class AlunoService {
                 org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal()).usuarioId())
                 : filtros.responsaveis();
         if (!meus) responsaveis.forEach(this::exigirResponsavel);
+        // Trava "só os próprios alunos": a lista é sempre a de quem pede; filtrar por outro responsável (ou "sem responsável") não
+        // acha ninguém, em vez de devolver os dele.
+        UUID travado = AlunosDoEscopo.responsavelTravado();
+        if (travado != null) {
+            if (!meus && filtros.filtraResponsavel() && !filtros.responsaveis().contains(travado)) return new PaginaAlunos(List.of(), 0);
+            filtros = filtros.soDoResponsavel(travado);
+            responsaveis = filtros.responsaveis();
+        }
         tags.exigirExistem(filtros.tags()); // tag de outra consultoria ou inexistente = 404
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Specification<Aluno> consulta = filtros.especificacao(Buscas.padrao(busca), filtro, responsaveis, hoje);

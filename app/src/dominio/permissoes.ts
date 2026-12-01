@@ -24,12 +24,29 @@ export function moduloDesligadoDaTela(caminho:string,pagamentosHabilitados:boole
 }
 
 /**
+ * Telas da consultoria inteira que a API fecha (403) para o perfil "Só os próprios alunos", porque contam ou nomeiam alunos
+ * de todos (D7 de `docs/planos/permissoes-da-equipe-01-12.md`, `TravaDosAlunosProprios.NEGADAS`): com a trava, somem do menu,
+ * da busca e de Configurações, e a rota mostra o aviso de sem acesso (decisão do Gustavo, 01/12). Subrotas entram juntas.
+ */
+const TELAS_FORA_DA_TRAVA=['/treinador/numeros','/treinador/auditoria','/treinador/importacao'];
+export const telaForaDaTrava=(caminho:string)=>TELAS_FORA_DA_TRAVA.some((t)=>caminho===t||caminho.startsWith(`${t}/`));
+
+/**
+ * Espelho de `TravaDosAlunosProprios.NEGADAS` (API): rotas que respondem 403 ao perfil com a trava, subrotas juntas. Com a
+ * trava, o app esconde o que as chama (cartão de Conferências, "Exportar CSV", "Exportar selecionadas") em vez de pedir e falhar.
+ */
+const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/importacoes','/auditoria'];
+export const podeChamarApi=(caminho:string,soAlunosProprios:boolean)=>!soAlunosProprios||!API_FORA_DA_TRAVA.some((r)=>caminho===r||caminho.startsWith(`${r}/`));
+
+/**
  * `pagamentosHabilitados`: módulo de pagamentos ligado para a consultoria (vem de `GET /eu`). Ausente = desligado: o
  * Financeiro some do menu mesmo para quem tem a permissão. `vitrineHabilitada`, idem para a Vitrine (`GET /eu`).
+ * `soAlunosProprios`: perfil com a trava "Só os próprios alunos" (`GET /eu`, `perfil.soAlunosProprios`); fecha `telaForaDaTrava`.
  */
-export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,pagamentosHabilitados:boolean=false,administrador:boolean=false,vitrineHabilitada:boolean=false):boolean {
+export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,pagamentosHabilitados:boolean=false,administrador:boolean=false,vitrineHabilitada:boolean=false,soAlunosProprios:boolean=false):boolean {
   // Item aberto dentro de Configurações (`/treinador/configuracoes/<id>`): a mesma regra da rota inteira dele; id desconhecido falha fechado.
-  if(caminho.startsWith('/treinador/configuracoes/')){const inteira=rotaInteiraDoCaminho(caminho);return inteira!==null&&podeAcessarTela(inteira,tem,pagamentosHabilitados,administrador,vitrineHabilitada);}
+  if(caminho.startsWith('/treinador/configuracoes/')){const inteira=rotaInteiraDoCaminho(caminho);return inteira!==null&&podeAcessarTela(inteira,tem,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios);}
+  if(soAlunosProprios&&telaForaDaTrava(caminho)) return false;
   if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/termos','/treinador/configuracoes'].includes(caminho)) return true;
   if(caminho==='/treinador/comunidade') return tem('TREINO_LER');
   if(caminho==='/treinador/minha-conta') return tem('CONTA_LER');
@@ -47,11 +64,13 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/alunos/novo') return tem('ALUNO_ALTERAR');
   if(caminho==='/treinador/interessados') return tem('INSCRICAO_LER');
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
-  if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER')&&tem('TREINO_ALTERAR');
-  if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER')&&tem('DIETA_ALTERAR');
-  if(caminho.startsWith('/treinador/mobilidades')) return tem('TREINO_LER')&&tem('TREINO_ALTERAR');
+  // Planos do aluno abrem com ler (R1130-C26): sem o *_ALTERAR a rota mostra só a leitura, sem montar o editor.
+  if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER');
+  if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');
+  if(caminho.startsWith('/treinador/mobilidades')) return tem('TREINO_LER');
   if(caminho==='/treinador/biblioteca') return tem('BIBLIOTECA_LER');
-  if(caminho.startsWith('/treinador/planejamento/modelo')) return tem('MODELO_LER')&&tem('MODELO_ALTERAR');
+  // Modelo abre com ler (R1130-C26): sem MODELO_ALTERAR a rota mostra só a leitura, em qualquer tipo de modelo.
+  if(caminho.startsWith('/treinador/planejamento/modelo')) return tem('MODELO_LER');
   if(caminho.startsWith('/treinador/planejamento/questionario')) return tem('QUESTIONARIO_LER');
   // O Planejamento abre para quem lê modelos ou questionários; a tela esconde a aba que a pessoa não pode ver.
   // Qualquer outra subrota segue falhando fechado, com a permissão de modelos.

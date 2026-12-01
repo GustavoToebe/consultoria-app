@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import * as api from '../../api/rotas';
 import type { PerfilEquipe, PermissaoEquipe } from '../../api/equipeTipos';
 import { colunasPorCelula } from '../../dominio/colunasPorCelula';
-import { motivoSemEditarPerfil, podeDuplicarPerfil, podeEditarPerfil } from '../../dominio/perfilEquipe';
+import { motivoSemEditarPerfil, podeDuplicarPerfil, podeEditarPerfil, podeExcluirPerfil } from '../../dominio/perfilEquipe';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -66,11 +66,12 @@ export function PerfisEquipe({perfis,catalogo,recarregar}:{perfis:PerfilEquipe[]
         {podeEditarPerfil(ator,p)?<Botao rotulo="Editar" rotuloAcessivel={`Editar ${p.nome}`} tipo="secundario" aoTocar={()=>setEditar(p)}/>
           :<Texto variante="pequeno" style={{flexBasis:'100%'}}>{motivoSemEditarPerfil(ator,p)}</Texto>}
         {criaLiberado&&podeDuplicarPerfil(ator,p)?<Botao rotulo="Duplicar" rotuloAcessivel={`Duplicar ${p.nome}`} tipo="secundario" aoTocar={()=>void duplicar(p)}/>:null}
-        {!p.sistema?<Botao rotulo="Excluir" rotuloAcessivel={`Excluir ${p.nome}`} tipo="perigoTexto" aoTocar={()=>setExcluir(p)}/>:null}
+        {podeExcluirPerfil(ator,p)?<Botao rotulo="Excluir" rotuloAcessivel={`Excluir ${p.nome}`} tipo="perigoTexto" aoTocar={()=>setExcluir(p)}/>:null}
       </View>;
       return <Cartao key={p.id} titulo={p.nome} style={{flexGrow:1}} acoes={<>
         {p.acessoTotal?<Selo texto="Acesso total · perfil do sistema" tipo="neutro"/>:null}
         {!p.ativo?<Selo texto="Inativo" tipo="neutro"/>:null}
+        {p.soAlunosProprios?<Selo texto="Só os próprios alunos" tipo="neutro"/>:null}
       </>} rodape={larga&&pode('PERFIL_ALTERAR')?botoes:undefined}>
         <Texto variante="suave">{p.descricao||DESCRICOES_PADRAO[p.nome]||'—'}</Texto><Texto variante="suave">{p.usuarios} {p.usuarios===1?'usuário':'usuários'}</Texto>
         {larga?null:<Permitido codigo="PERFIL_ALTERAR">{botoes}</Permitido>}

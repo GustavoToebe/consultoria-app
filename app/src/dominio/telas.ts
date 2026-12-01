@@ -108,10 +108,11 @@ export function telasPermitidas(
   pagamentosHabilitados = false,
   administrador = false,
   vitrineHabilitada = false,
+  soAlunosProprios = false,
 ): TelaDoCatalogo[] {
   return telas.filter(
     (t) =>
-      podeAcessarTela(caminhoDoHref(t.href), pode, pagamentosHabilitados, administrador, vitrineHabilitada) &&
+      podeAcessarTela(caminhoDoHref(t.href), pode, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios) &&
       (t.permissao === null || pode(t.permissao)) &&
       (t.funcionalidade === undefined || temFuncionalidade(liberadas, t.funcionalidade)),
   );

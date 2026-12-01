@@ -365,3 +365,16 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/treinador/xyz', 'Saraiva Team')).toBe('Saraiva Team');
   });
 });
+
+describe('busca com a trava "Só os próprios alunos"', () => {
+  it('Números, Auditoria e Importação somem da busca; sem a trava continuam', () => {
+    const tudo = ['PAINEL_VER', 'AUDITORIA_LER', 'ALUNO_LER', 'ALUNO_ALTERAR', 'EQUIPE_LER'];
+    const sem = ids(telasPermitidas(com(tudo), undefined, undefined, false, false, false, false));
+    const comTrava = ids(telasPermitidas(com(tudo), undefined, undefined, false, false, false, true));
+    for (const id of ['numeros', 'auditoria', 'importacao']) {
+      expect(sem).toContain(id);
+      expect(comTrava).not.toContain(id);
+    }
+    expect(comTrava).toContain('alunos');
+  });
+});

@@ -48,7 +48,7 @@ export interface MfaStatus { ativo: boolean; configurado: boolean; codigosRestan
 export interface MfaPreparacao { segredo: string; expiraEm: string; otpauthUri: string }
 export interface MfaAtivacao { codigosDeRecuperacao: string[]; sessao: LoginResponse }
 
-export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean }
+export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; soAlunosProprios?:boolean }
 
 export interface EuResponse {
   perfil?: PerfilDaEquipe;

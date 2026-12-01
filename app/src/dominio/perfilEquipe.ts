@@ -33,11 +33,14 @@ export const exigidaPor=(codigo:string,marcadas:ReadonlySet<string>)=>[...marcad
  * Teto de permissões, só para apresentação (espelha `EquipeService` da API, que decide de verdade):
  * Administrador só administrador atribui; ninguém dá permissão que não tem; quem não é administrador não mexe em
  * administrador, no próprio perfil nem no perfil que usa; e só altera membro cujo perfil atual cabe no teto.
+ * A trava "Só os próprios alunos" reduz poder (D9 de `docs/planos/permissoes-da-equipe-01-12.md`): quem a tem só edita,
+ * duplica, apaga, atribui, convida e cancela convite de perfil que também a tenha (`EquipeService.exigirDentroDoTeto`).
  */
-export interface AtorEquipe { administrador:boolean; perfilId:string|null; usuarioId:string|null; tem:(codigo:string)=>boolean }
-const cabeNoTeto=(ator:AtorEquipe,permissoes:readonly string[])=>ator.administrador||permissoes.every(ator.tem);
+export interface AtorEquipe { administrador:boolean; perfilId:string|null; usuarioId:string|null; tem:(codigo:string)=>boolean; soAlunosProprios?:boolean }
+const foraDaTrava=(ator:AtorEquipe,p:Pick<PerfilEquipe,'soAlunosProprios'>)=>ator.soAlunosProprios===true&&p.soAlunosProprios!==true;
+const cabeNoTeto=(ator:AtorEquipe,p:Pick<PerfilEquipe,'permissoes'|'soAlunosProprios'>)=>ator.administrador||(p.permissoes.every(ator.tem)&&!foraDaTrava(ator,p));
 export const permissaoMarcavel=(ator:AtorEquipe,codigo:string)=>ator.administrador||ator.tem(codigo);
-const podeAtribuir=(ator:AtorEquipe,p:PerfilEquipe)=>ator.administrador||(!p.acessoTotal&&cabeNoTeto(ator,p.permissoes));
+const podeAtribuir=(ator:AtorEquipe,p:PerfilEquipe)=>ator.administrador||(!p.acessoTotal&&cabeNoTeto(ator,p));
 /** Opções de perfil ao convidar (sem membro) ou editar um membro: o perfil atual do membro continua na lista. */
 export function perfisAtribuiveis(ator:AtorEquipe,perfis:readonly PerfilEquipe[],membro?:{id:string;perfilId:string}) {
   if(membro&&!ator.administrador&&membro.id===ator.usuarioId) return perfis.filter(p=>p.id===membro.perfilId);
@@ -49,12 +52,13 @@ export function podeEditarMembro(ator:AtorEquipe,membro:{id:string;perfilId:stri
   const perfil=perfis.find(p=>p.id===membro.perfilId);
   return !!perfil&&podeAtribuir(ator,perfil);
 }
-export const podeEditarPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>!p.sistema&&(ator.administrador||(p.id!==ator.perfilId&&cabeNoTeto(ator,p.permissoes)));
+export const podeEditarPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>!p.sistema&&(ator.administrador||(p.id!==ator.perfilId&&cabeNoTeto(ator,p)));
 /** Por que o perfil não tem "Editar", em texto claro no lugar do botão; `null` quando `podeEditarPerfil` deixa. */
 export function motivoSemEditarPerfil(ator:AtorEquipe,p:PerfilEquipe):string|null {
   if(podeEditarPerfil(ator,p))return null;
   if(p.sistema)return 'Perfil do sistema: não pode ser editado nem excluído.';
   if(p.id===ator.perfilId)return 'É o seu perfil: só um administrador o altera.';
+  if(foraDaTrava(ator,p)&&p.permissoes.every(ator.tem))return 'Não tem a opção “Só os próprios alunos”, que o seu perfil tem: só um administrador o altera.';
   return 'Tem permissões que você não tem: só um administrador o altera.';
 }
 /** Convite pendente só é cancelado por quem poderia convidar para aquele perfil (a API decide de verdade). */
@@ -63,3 +67,10 @@ export const podeCancelarConvite=(ator:AtorEquipe,convite:{convitePendente:boole
   return convite.convitePendente&&!!perfil&&podeAtribuir(ator,perfil);
 };
 export const podeDuplicarPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>podeAtribuir(ator,p);
+/**
+ * "Convidar membro" com a trava: só se houver perfil que ela possa atribuir (um que também tenha a trava); sem nenhum, o
+ * botão some em vez de abrir uma folha que a API recusaria (403). Sem a trava, a regra de sempre (o botão aparece).
+ */
+export const podeConvidar=(ator:AtorEquipe,perfis:readonly PerfilEquipe[])=>ator.soAlunosProprios!==true||perfisAtribuiveis(ator,perfis).length>0;
+/** "Excluir" segue o teto de editar para quem tem a trava (a API confere o teto ao apagar). */
+export const podeExcluirPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>!p.sistema&&(ator.soAlunosProprios!==true||podeEditarPerfil(ator,p));

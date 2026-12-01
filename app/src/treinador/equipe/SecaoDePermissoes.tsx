@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
-  alternarCaixa, alternarSecao, COLUNAS, LARGURA_RECURSO_COM_SELO, LARGURAS_DAS_COLUNAS, estadoDaCaixa, estadoDaSecao, type CaixaDaMatriz, type LinhaDaMatriz, type SecaoDaMatriz,
+  alternarCaixa, alternarSecao, COLUNAS, LARGURA_RECURSO_COM_SELO, LARGURAS_DAS_COLUNAS, estadoDaCaixa, estadoDaSecao, nivelDoRecurso, type CaixaDaMatriz, type LinhaDaMatriz, type SecaoDaMatriz,
 } from '../../dominio/matrizDePermissoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -52,12 +52,19 @@ export function SecaoDePermissoes({ secao, marcadas, marcavel, rotulos, aberta, 
   };
   // Selo sempre na mesma posição em todos os recursos: ao lado do nome (o nome quebra, o selo não desce), ou abaixo em
   // todos quando `seloAbaixo`.
-  const recurso = (l: LinhaDaMatriz) => (
-    <View style={seloAbaixo ? estilos.recursoEmColuna : estilos.recursoEmLinha}>
-      <Texto style={estilos.nomeDoRecurso}>{l.recurso}</Texto>
-      {l.selo ? <View style={estilos.selo}><Selo texto="Dado sensível" tipo="atencao" Icone={ShieldAlert} /></View> : null}
-    </View>
-  );
+  // O nível em palavras embaixo do nome ("Só vê", "Vê e edita", "Sem acesso"), vivo a cada caixa (R1128-C42).
+  const recurso = (l: LinhaDaMatriz) => {
+    const nivel = nivelDoRecurso(l, marcadas);
+    return (
+      <View style={estilos.recurso}>
+        <View style={seloAbaixo ? estilos.recursoEmColuna : estilos.recursoEmLinha}>
+          <Texto style={estilos.nomeDoRecurso}>{l.recurso}</Texto>
+          {l.selo ? <View style={estilos.selo}><Selo texto="Dado sensível" tipo="atencao" Icone={ShieldAlert} /></View> : null}
+        </View>
+        {nivel ? <Texto variante="pequeno" cor={cores.textoSuave} testID={`nivel-${l.recurso}`}>{nivel}</Texto> : null}
+      </View>
+    );
+  };
   return (
     <Cartao cabecalho={(
       <CabecalhoDeGrupo titulo={secao.secao} aberto={aberta} aoAlternar={aoAlternar}
@@ -114,6 +121,7 @@ const estilos = StyleSheet.create({
   colOutras: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 160 },
   centro: { textAlign: 'center' },
   porCima: { zIndex: 1 },
+  recurso: { gap: 2 },
   recursoEmLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   recursoEmColuna: { alignItems: 'flex-start', gap: 4 },
   nomeDoRecurso: { fontFamily: fontes.semi, flexShrink: 1 },

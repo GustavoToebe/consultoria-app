@@ -1,7 +1,7 @@
 // permissões em matriz (23/11)
 import { CATALOGO_DE_EXEMPLO } from './catalogoDePermissoes.exemplo';
 import {
-  arranjoDaMatriz, LARGURA_MINIMA_DA_MATRIZ, alternarCaixa, alternarSecao, estadoDaCaixa, estadoDaSecao, filtrarMatriz, montarMatriz, MOTIVO_DO_TETO, perfilAlterado,
+  arranjoDaMatriz, LARGURA_MINIMA_DA_MATRIZ, alternarCaixa, alternarSecao, estadoDaCaixa, estadoDaSecao, filtrarMatriz, montarMatriz, MOTIVO_DO_TETO, nivelDoRecurso, perfilAlterado,
   resumoDasPermissoes, rotulosDaMatriz, type CaixaDaMatriz, type SecaoDaMatriz,
 } from './matrizDePermissoes';
 import { completarPermissoes } from './perfilEquipe';
@@ -42,7 +42,8 @@ describe('montar a matriz a partir do catálogo da API', () => {
     expect(interessados.dica).toBe('Atender, aceitar e recusar: interessados; configurar o link de inscrição.');
     expect(interessados.dicaAcrescenta).toBe(true);
     // A dica que só repete recurso e coluna fica para o leitor de tela.
-    expect(caixa('ALUNO_LER').dicaAcrescenta).toBe(false);
+    // A descrição que diz o que a caixa faz (01/12, R1128-C42) acrescenta: vira dica à vista.
+    expect(caixa('ALUNO_LER').dicaAcrescenta).toBe(true);
     expect(caixa('TREINO_PUBLICAR').dicaAcrescenta).toBe(false);
     expect(caixa('ALUNO_CONVITE').dicaAcrescenta).toBe(false);
     expect(caixa('PAINEL_VER').dicaAcrescenta).toBe(false);
@@ -179,8 +180,20 @@ describe('resumo vivo, filtro e alteração', () => {
     expect(filtrarMatriz(matriz, '  ')).toHaveLength(matriz.length);
   });
 
-  it('alterado: nome, descrição, situação ou o conjunto de permissões (a ordem não conta)', () => {
-    const inicial = { nome: 'Estagiário', descricao: '', ativo: true, permissoes: ['ALUNO_LER', 'TREINO_LER'] };
+  it('nível do recurso em palavras: sem acesso, só vê, vê e edita, vê, edita e publica (R1128-C42)', () => {
+    expect(nivelDoRecurso(linha('Treino'), new Set())).toBe('Sem acesso');
+    expect(nivelDoRecurso(linha('Treino'), new Set(['TREINO_LER']))).toBe('Só vê');
+    expect(nivelDoRecurso(linha('Treino'), new Set(['TREINO_LER', 'TREINO_ALTERAR']))).toBe('Vê e edita');
+    expect(nivelDoRecurso(linha('Treino'), new Set(['TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR']))).toBe('Vê, edita e publica');
+    // Desmarcar "Criar e editar" mantém "Ver": o nível diz "Só vê", não "Sem acesso".
+    expect(nivelDoRecurso(linha('Treino'), new Set(alternarCaixa(['TREINO_LER', 'TREINO_ALTERAR'], 'TREINO_ALTERAR', false)))).toBe('Só vê');
+    expect(nivelDoRecurso(linha('Auditoria'), new Set(['AUDITORIA_LER']))).toBe('Vê');
+    expect(nivelDoRecurso({ celulas: { ver: null, editar: null, publicar: null } }, new Set())).toBeNull();
+  });
+
+  it('alterado: nome, descrição, situação, só os próprios alunos ou o conjunto de permissões (a ordem não conta)', () => {
+    const inicial = { nome: 'Estagiário', descricao: '', ativo: true, soAlunosProprios: false, permissoes: ['ALUNO_LER', 'TREINO_LER'] };
+    expect(perfilAlterado(inicial, { ...inicial, soAlunosProprios: true })).toBe(true);
     expect(perfilAlterado(inicial, { ...inicial, permissoes: ['TREINO_LER', 'ALUNO_LER'] })).toBe(false);
     expect(perfilAlterado(inicial, { ...inicial, permissoes: ['ALUNO_LER'] })).toBe(true);
     expect(perfilAlterado(inicial, { ...inicial, ativo: false })).toBe(true);

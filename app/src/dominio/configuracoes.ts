@@ -41,6 +41,8 @@ export interface ContextoDeConfiguracoes {
   /** Funcionalidades ligadas no plano (`undefined` = todas, como em `temFuncionalidade`). */
   liberadas?: readonly string[];
   chaves: Readonly<Partial<Record<ChaveDeConfiguracao, boolean>>>;
+  /** Perfil com a trava "Só os próprios alunos": as telas que a API fecha a ele somem (`telaForaDaTrava`). */
+  soAlunosProprios?: boolean;
 }
 
 /** Catálogo na ordem de exibição dentro de cada grupo. Só destinos que existem hoje. */
@@ -91,7 +93,7 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
 export function cartoesVisiveis(contexto: ContextoDeConfiguracoes, cartoes: readonly CartaoDeConfiguracao[] = CARTOES_DE_CONFIGURACAO): CartaoDeConfiguracao[] {
   return cartoes.filter(
     (c) =>
-      podeAcessarTela(caminhoDoHref(c.href), contexto.pode, contexto.pagamentosHabilitados, contexto.administrador) &&
+      podeAcessarTela(caminhoDoHref(c.href), contexto.pode, contexto.pagamentosHabilitados, contexto.administrador, false, contexto.soAlunosProprios === true) &&
       (c.permissao === undefined || contexto.pode(c.permissao)) &&
       (c.funcionalidade === undefined || temFuncionalidade(contexto.liberadas, c.funcionalidade)) &&
       (c.chave === undefined || contexto.chaves[c.chave] === true),

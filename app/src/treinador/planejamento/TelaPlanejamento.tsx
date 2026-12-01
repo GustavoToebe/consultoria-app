@@ -3,7 +3,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Copy, Ellipsis, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Copy, Ellipsis, Eye, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { alterarReceita, criarReceita, duplicarReceita, excluirReceita, listarPastasModelos, listarReceitas } from '../../api/rotas';
 import type { Receita, TipoReceita } from '../../api/tipos';
@@ -214,9 +214,12 @@ function LinhaDeModelo({ modelo: r, aplicavel, ocupado, aoAplicar, aoEditar, aoM
   modelo: Receita; aplicavel: boolean; ocupado: boolean;
   aoAplicar: () => void; aoEditar: () => void; aoMenu?: () => void;
 }) {
+  const podeAlterar = useSessao().pode('MODELO_ALTERAR');
   return <LinhaDaLista titulo={r.nome} metadados={metadadosDoModelo(r.tipo, r.conteudo)} descricao={descricaoDoModelo(r)} acoes={<>
     {aplicavel ? <Permitido codigo="MODELO_APLICAR"><Botao rotulo="Aplicar ao aluno" tipo="secundario" aoTocar={aoAplicar} /></Permitido> : null}
     <Permitido codigo="MODELO_ALTERAR"><Botao rotulo="Editar" tipo="secundario" Icone={Pencil} carregando={ocupado} aoTocar={aoEditar} /></Permitido>
+    {/* Só ver (R1130-C26): a mesma rota abre o modelo em leitura. */}
+    {podeAlterar ? null : <Botao rotulo="Ver" rotuloAcessivel={`Ver ${r.nome}`} tipo="secundario" Icone={Eye} aoTocar={aoEditar} />}
     {aoMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações de ${r.nome}`} desabilitado={ocupado} aoTocar={aoMenu} /> : null}
   </>} />;
 }

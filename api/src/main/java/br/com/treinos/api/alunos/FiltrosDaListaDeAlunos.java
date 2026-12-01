@@ -117,6 +117,12 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         return !atualizacao.isEmpty() || pastaARenovar || registro != null;
     }
 
+    /** O mesmo pedido só com os alunos deste responsável (a trava "só os próprios alunos", {@link AlunosDoEscopo}). */
+    FiltrosDaListaDeAlunos soDoResponsavel(UUID responsavelId) {
+        return new FiltrosDaListaDeAlunos(Set.of(responsavelId), false, acesso, atualizacao, plano, pastaARenovar, registro, tags,
+                emAtraso, ordem);
+    }
+
     public boolean filtraResponsavel() {
         return !responsaveis.isEmpty() || semResponsavel;
     }

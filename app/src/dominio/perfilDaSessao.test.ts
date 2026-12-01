@@ -1,5 +1,5 @@
 import type { EuResponse } from '../api/tipos';
-import { criarRecargaDoPerfil, INTERVALO_RECARGA_DO_PERFIL_MS, perfilAtualizado, perfilDoEu } from './perfilDaSessao';
+import { criarRecargaDoPerfil, INTERVALO_RECARGA_DO_PERFIL_MS, perfilAtualizado, perfilDoEu, PISO_RELEITURA_AO_TROCAR_DE_TELA_MS } from './perfilDaSessao';
 
 const EU: EuResponse = {
   usuario: { id: 'u1', nome: 'Aluno Fictício', email: 'aluno@exemplo.test', papel: 'ALUNO' } as EuResponse['usuario'],
@@ -132,6 +132,45 @@ describe('criarRecargaDoPerfil', () => {
     expect(await recarga.talvez()).toBe(true);
     r.andar(1_000);
     expect(await recarga.talvez()).toBe(false);
+    expect(recarregar).toHaveBeenCalledTimes(1);
+  });
+
+  it('troca de tela ignora os 5 min, mas respeita o piso de 10 s (R1130-C27/C28)', async () => {
+    const r = relogio();
+    const recarregar = jest.fn(async () => undefined);
+    const recarga = criarRecargaDoPerfil(recarregar, r.agora);
+    recarga.marcar();
+    r.andar(PISO_RELEITURA_AO_TROCAR_DE_TELA_MS - 1);
+    expect(await recarga.aoTrocarDeTela()).toBe(false);
+    r.andar(1);
+    expect(await recarga.aoTrocarDeTela()).toBe(true);
+    r.andar(1_000);
+    expect(await recarga.aoTrocarDeTela()).toBe(false);
+    expect(recarregar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a releitura da troca de tela também conta para a volta do app (o prazo é um só)', async () => {
+    const r = relogio();
+    const recarregar = jest.fn(async () => undefined);
+    const recarga = criarRecargaDoPerfil(recarregar, r.agora);
+    expect(await recarga.aoTrocarDeTela()).toBe(true);
+    r.andar(60_000);
+    expect(await recarga.talvez()).toBe(false);
+    expect(await recarga.aoTrocarDeTela()).toBe(true);
+    expect(recarregar).toHaveBeenCalledTimes(2);
+  });
+
+  it('troca de tela durante uma busca não abre outra', async () => {
+    const r = relogio();
+    let soltar!: () => void;
+    const recarregar = jest.fn(() => new Promise<void>((ok) => { soltar = ok; }));
+    const recarga = criarRecargaDoPerfil(recarregar, r.agora);
+    const primeira = recarga.talvez();
+    r.andar(PISO_RELEITURA_AO_TROCAR_DE_TELA_MS * 2);
+    const segunda = recarga.aoTrocarDeTela();
+    soltar();
+    expect(await primeira).toBe(true);
+    expect(await segunda).toBe(false);
     expect(recarregar).toHaveBeenCalledTimes(1);
   });
 });

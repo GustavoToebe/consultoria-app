@@ -49,10 +49,12 @@ public class EquipeService {
     @br.com.treinos.api.auditoria.Auditar(acao="PERFIL_CRIADO",entidade="PERFIL",resumo="Criou um perfil.")
     public PerfilResponse criarPerfil(PerfilRequest r) {
         travar();var permissoes=CatalogoPermissoes.validar(r.permissoes());
-        exigirDentroDoTeto(ator(),permissoes);
+        boolean trava=Boolean.TRUE.equals(r.soAlunosProprios());
+        exigirDentroDoTeto(ator(),permissoes,trava);
         nomeDisponivel(r.nome(),null);
         var p=new Perfil(r.nome().trim(),Buscas.opcional(r.descricao()),permissoes);
         p.alterar(p.getNome(),p.getDescricao(),r.ativo()==null || r.ativo(),permissoes);
+        p.travarNosAlunosProprios(trava);
         return perfilResponse(perfis.saveAndFlush(p));
     }
     @Transactional
@@ -61,16 +63,20 @@ public class EquipeService {
         travar();var p=perfil(id);exigirEditavel(p);
         var permissoes=CatalogoPermissoes.validar(r.permissoes());
         var ator=ator();
-        exigirDentroDoTeto(ator,permissoes);
+        // Ausente mantém o gravado: o app que ainda não conhece o campo não destrava o perfil sem querer.
+        boolean trava=r.soAlunosProprios()==null?p.isSoAlunosProprios():r.soAlunosProprios();
+        exigirDentroDoTeto(ator,permissoes,trava);
         var antes=permissoesDoPerfil(p);
-        exigirDentroDoTeto(ator,antes);
+        exigirDentroDoTeto(ator,antes,p.isSoAlunosProprios());
         if(!ator.administrador() && p.getId().equals(ator.perfilId())) throw negada("Você não pode editar o perfil que você mesmo usa.");
         if(r.versao()==null || !r.versao().equals(p.getVersao())) throw new ConflictException("Outra pessoa alterou; recarregue.","CONFLITO_EDICAO");
         nomeDisponivel(r.nome(),id);
         boolean ativo=r.ativo()==null || r.ativo();
-        // Desativar o perfil ou tirar permissões derruba a sessão de quem o usa (como trocar de perfil ou desativar o membro).
-        boolean perdeAcesso=(p.isAtivo() && !ativo) || !permissoes.containsAll(antes);
+        // Desativar o perfil, tirar permissões ou ligar a trava dos próprios alunos derruba a sessão de quem o usa (como trocar de
+        // perfil ou desativar o membro).
+        boolean perdeAcesso=(p.isAtivo() && !ativo) || !permissoes.containsAll(antes) || (!p.isSoAlunosProprios() && trava);
         p.alterar(r.nome().trim(),Buscas.opcional(r.descricao()),ativo,permissoes);
+        p.travarNosAlunosProprios(trava);
         if(perdeAcesso) usuarios.findByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()).forEach(m -> { m.invalidarCredenciais();autenticador.encerrarSessoes(m.getId().toString());push.apagarDoUsuario(TenantContext.get(),m.getId()); });
         return perfilResponse(perfis.saveAndFlush(p));
     }
@@ -78,17 +84,18 @@ public class EquipeService {
     @br.com.treinos.api.auditoria.Auditar(acao="PERFIL_DUPLICADO",entidade="PERFIL",resumo="Duplicou um perfil.")
     public PerfilResponse duplicarPerfil(UUID id) {
         travar();var original=perfil(id);
-        exigirDentroDoTeto(ator(),permissoesDoPerfil(original));
+        exigirDentroDoTeto(ator(),permissoesDoPerfil(original),original.isSoAlunosProprios());
         String base=original.getNome();if(base.length()>100) base=base.substring(0,100);
         String nome=base+" (cópia)";for(int n=2;nomeExiste(nome,null);n++) nome=base+" (cópia "+n+")";
         var p=new Perfil(nome,original.getDescricao(),original.isAcessoTotal()?CatalogoPermissoes.CODIGOS:original.getPermissoes());
+        p.travarNosAlunosProprios(original.isSoAlunosProprios());
         return perfilResponse(perfis.saveAndFlush(p));
     }
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PERFIL_APAGADO",entidade="PERFIL",resumo="Apagou um perfil.")
     public void apagarPerfil(UUID id) {
         travar();var p=perfil(id);exigirEditavel(p);
-        exigirDentroDoTeto(ator(),permissoesDoPerfil(p)); // apagar também respeita o teto, como editar
+        exigirDentroDoTeto(ator(),permissoesDoPerfil(p),p.isSoAlunosProprios()); // apagar também respeita o teto, como editar
         if(usuarios.countByConsultoriaIdAndPerfilId(TenantContext.get(),id)>0 || convites.countByPerfilIdAndUsadoEmIsNullAndExpiraEmAfter(id,Instant.now())>0)
             throw new ConflictException("Este perfil está vinculado a um membro ou convite.","PERFIL_EM_USO");
         convites.deleteByPerfilId(id);convites.flush();
@@ -177,24 +184,29 @@ public class EquipeService {
         u.alterarNome(r.nome().trim());u.alterarTelefone(Formatos.telefone(r.telefone()));usuarios.saveAndFlush(u);
     }
     /** Quem age: lido do banco a cada chamada, nunca do token. Sem usuário autenticado nada é permitido. */
-    private record Ator(UUID usuarioId,UUID perfilId,boolean administrador,Set<String> permissoes) { }
+    private record Ator(UUID usuarioId,UUID perfilId,boolean administrador,Set<String> permissoes,boolean soAlunosProprios) { }
     private Ator ator() {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         if(auth==null || !(auth.getPrincipal() instanceof UsuarioAutenticado eu)) throw negada(MENSAGEM_TETO);
         var u=usuarios.findById(eu.usuarioId()).filter(v -> v.getConsultoriaId().equals(TenantContext.get())).orElseThrow(() -> negada(MENSAGEM_TETO));
         var p=u.getPerfilId()==null?null:perfis.buscar(u.getPerfilId(),TenantContext.get()).filter(Perfil::isAtivo).orElse(null);
         if(p==null) throw negada(MENSAGEM_TETO);
-        return new Ator(u.getId(),p.getId(),p.isAcessoTotal(),permissoesDoUsuario.codigos(u));
+        return new Ator(u.getId(),p.getId(),p.isAcessoTotal(),permissoesDoUsuario.codigos(u),p.isSoAlunosProprios());
     }
     private static Set<String> permissoesDoPerfil(Perfil p) { return p.isAcessoTotal()?CatalogoPermissoes.CODIGOS:p.getPermissoes(); }
-    private static void exigirDentroDoTeto(Ator ator,Set<String> permissoes) {
-        if(!ator.administrador() && !ator.permissoes().containsAll(permissoes)) throw negada(MENSAGEM_TETO);
+    /**
+     * A trava dos próprios alunos reduz poder: perfil travado cabe no teto de qualquer um; perfil sem trava não cabe no teto de
+     * quem está travado (ele daria a outro o que não tem). Desligar a trava, portanto, só quem não a tem (ou o Administrador).
+     */
+    private static void exigirDentroDoTeto(Ator ator,Set<String> permissoes,boolean perfilTravado) {
+        if(ator.administrador()) return;
+        if(!ator.permissoes().containsAll(permissoes) || (ator.soAlunosProprios() && !perfilTravado)) throw negada(MENSAGEM_TETO);
     }
     /** Perfil de acesso total só um administrador atribui; os demais só os que cabem nas permissões de quem atribui. */
     private static void exigirPodeAtribuir(Ator ator,Perfil perfil) {
         if(ator.administrador()) return;
         if(perfil.isAcessoTotal()) throw negada(MENSAGEM_TETO);
-        exigirDentroDoTeto(ator,permissoesDoPerfil(perfil));
+        exigirDentroDoTeto(ator,permissoesDoPerfil(perfil),perfil.isSoAlunosProprios());
     }
     private static final String MENSAGEM_TETO="Você não pode dar permissões que não tem.";
     private static ForbiddenException negada(String mensagem) { return new ForbiddenException(mensagem,"PERMISSAO_NEGADA"); }
@@ -205,7 +217,7 @@ public class EquipeService {
     private Perfil perfil(UUID id) { return perfis.buscar(id,TenantContext.get()).orElseThrow(EquipeService::naoEncontrado); }
     private Usuario usuario(UUID id) { return usuarios.buscarParaAlterar(id).filter(u -> u.getConsultoriaId().equals(TenantContext.get()) && u.getPapel()==Papel.TREINADOR).orElseThrow(EquipeService::naoEncontrado); }
     private void travar() { Exigir.existe(consultorias.travar(TenantContext.get()),EquipeService::naoEncontrado); }
-    private PerfilResponse perfilResponse(Perfil p) { return new PerfilResponse(p.getId(),p.getNome(),p.getDescricao(),p.isAcessoTotal(),p.isSistema(),p.isAtivo(),p.isAcessoTotal()?CatalogoPermissoes.CODIGOS:p.getPermissoes(),usuarios.countByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()),p.getVersao()); }
+    private PerfilResponse perfilResponse(Perfil p) { return new PerfilResponse(p.getId(),p.getNome(),p.getDescricao(),p.isAcessoTotal(),p.isSistema(),p.isAtivo(),p.isAcessoTotal()?CatalogoPermissoes.CODIGOS:p.getPermissoes(),usuarios.countByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()),p.getVersao(),p.isSoAlunosProprios()); }
     private UsuarioResponse usuarioResponse(Usuario u) { var p=perfil(u.getPerfilId());return new UsuarioResponse(u.getId(),u.getNome(),u.getEmail(),p.getId(),p.getNome(),u.isAtivo(),false,null,u.getUltimoLoginEm(),u.getLimiteDeAlunos()); }
     private boolean nomeExiste(String nome,UUID exceto) { return perfis.findAllByOrderByNomeAsc().stream().anyMatch(p -> !p.getId().equals(exceto) && p.getNome().equalsIgnoreCase(nome.trim())); }
     private void nomeDisponivel(String nome,UUID exceto) { if(nomeExiste(nome,exceto)) throw new ConflictException("Já existe um perfil com este nome.","NOME_EM_USO"); }

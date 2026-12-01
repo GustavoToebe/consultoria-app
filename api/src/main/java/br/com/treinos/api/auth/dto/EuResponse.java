@@ -47,7 +47,8 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o aluno: as redes sociais da consultoria que estão preenchidas (links https por chave); some se nenhuma. */
                          java.util.Map<String, String> redesSociaisDaConsultoria) {
 
-    public record PerfilResumo(UUID id,String nome,boolean acessoTotal) { }
+    /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
+    public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }
 
     /**
      * {@code acessoDesativadoMotivo}: {@code ATRASO} = acesso pausado por atraso (o app mostra só a tela de regularização;
