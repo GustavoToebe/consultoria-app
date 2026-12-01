@@ -367,6 +367,9 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(exercicio.get("nome").asString()).isEqualTo("Remada baixa na polia");
         assertThat(exercicio.get("series").valueStream().map(s -> s.get("tipo").asString()))
                 .containsExactly("FS", "WS", "Back off");
+        assertThat(exercicio.get("series").valueStream().map(s -> s.get("papel").asString()))
+                .containsExactly("PREPARACAO", "TRABALHO", "POS_TRABALHO");
+        assertThat(api.get("/aluno/execucoes", aluno, 200).at("/0/sessoes/0/exercicios/0/series/1/papel").asString()).isEqualTo("TRABALHO");
         assertThat(exercicio.get("series").get(2).get("repeticoes").isNull()).isTrue();
 
         JsonNode progresso = api.get("/alunos/" + alunoId + "/progresso?exercicioId=" + treino.exercicioId(),

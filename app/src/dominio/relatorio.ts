@@ -1,8 +1,9 @@
-import type { DiaDeTreino, EtapaRegistrada, SerieFeita, Sessao } from '../api/tipos';
-import { cargaComum, somarVolumes, volumeDaSerie, type Volume } from './etapas';
+import type { Configuracao, DiaDeTreino, EtapaRegistrada, SerieFeita, Sessao } from '../api/tipos';
+import { cargaComum, type Volume } from './etapas';
 import { DIAS_SEMANA } from './editorTreino';
 import { diaDaSemanaIso, somarDias } from './formatos';
 import { nomeComDia } from './semana';
+import { serieEntraNosTotais, serieMarcada, volumeDasSeries, type TotaisContam } from './totaisDoTreino';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -105,7 +106,7 @@ export function cargasPorDivisao(dias: DiaDeTreino[], sessoesDoPlano?: Map<strin
       divisoes.set(chave, divisao);
       divisao.ordem.push(doPlano?.diaSemana ?? diaDaSemanaIso(dia.data));
       for (const e of s.exercicios) {
-        const feitas = e.series.filter(registrada);
+        const feitas = e.series.filter(serieMarcada);
         if (!feitas.length) continue;
         const chaveEx = e.exercicioId ?? chaveDoNome(e.nome);
         let exercicio = divisao.exercicios.find((x) => x.chave === chaveEx);
@@ -235,11 +236,6 @@ export function repeticoesDasEtapas(s: SerieFeita): string {
   return `${feitas.map(repsDaEtapa).join('+')}${total}${sufixo}`;
 }
 
-/** Série com algo registrado: por etapa, ao menos uma etapa feita (a parcial entra); nas outras, a concluída. */
-function registrada(s: SerieFeita): boolean {
-  return s.etapas ? s.etapas.some((e) => e.situacao === 'FEITA') : s.concluida;
-}
-
 /** Toda etapa feita tem carga e não há carga comum: as cargas são diferentes ("carga variável"). */
 function temCargasDiferentes(s: SerieFeita): boolean {
   if (!s.etapas || s.unidade === 'nenhuma') return false;
@@ -250,13 +246,11 @@ function temCargasDiferentes(s: SerieFeita): boolean {
 /**
  * Volume de carga registrado num exercício (carga × repetições, etapa por etapa), para a linha do histórico. `null` quando
  * o exercício é sem carga ou nada tem número; `completo: false` = faltou carga ou repetição em alguma parte feita, e o
- * valor é só um subtotal.
+ * valor é só um subtotal. Com `SO_TRABALHO`, aquecimento e preparação ficam fora (papel do `tipo` na `metodologia` da
+ * versão executada: `totaisDoTreino`). Série com algo registrado: por etapa, ao menos uma feita (a parcial entra).
  */
-export function volumeDoExercicio(series: readonly SerieFeita[]): Volume | null {
-  const comCarga = series.filter((s) => s.unidade !== 'nenhuma');
-  const feitas = comCarga.filter(registrada);
-  if (!feitas.length) return null;
-  return somarVolumes(feitas.map((s) => volumeDaSerie(s, false)), feitas.length);
+export function volumeDoExercicio(series: readonly SerieFeita[], metodologia?: Configuracao | null, opcao: TotaisContam = 'TODAS'): Volume | null {
+  return volumeDasSeries(series.filter((s) => s.unidade !== 'nenhuma' && serieEntraNosTotais(s.tipo, metodologia, opcao)));
 }
 
 /** "Volume de carga: 1240 kg" ou "Volume de carga: subtotal de 800 kg (faltou carga ou repetição)". */

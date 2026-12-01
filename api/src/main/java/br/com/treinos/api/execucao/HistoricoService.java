@@ -174,7 +174,8 @@ public class HistoricoService {
                     porExercicio.computeIfAbsent(e.getExercicioUid(), x -> new ArrayList<>())
                             .add(new SerieFeita(e.getId(), e.getSerieUid(), tipo, e.isSerieTrabalho(), e.getCarga(),
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
-                                    lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem()));
+                                    lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
+                                    indice == null ? null : indice.papel(e.getSerieUid())));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,

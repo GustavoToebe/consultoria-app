@@ -1,4 +1,6 @@
+import { CATALOGO_DE_TIPOS } from './catalogoMetodologia';
 import { exercicio, serie } from './exemplosDeTreino.apoioTeste';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { telaParaKg } from './unidadeDeCarga';
 import {
   duracaoDaFaixa,
@@ -159,5 +161,51 @@ describe('séries marcadas e volume (D9)', () => {
     expect(resumoDeSeries(12, 8)).toBe('12 séries · 8 de trabalho');
     expect(resumoDeSeries(1, 1)).toBe('1 série · 1 de trabalho');
     expect(resumoDeSeries(0, 0)).toBe('0 séries · 0 de trabalho');
+  });
+});
+
+describe('totais só com as séries de trabalho (SO_TRABALHO)', () => {
+  const metodologia = { ...CONFIGURACAO_PADRAO, tipos: [...CATALOGO_DE_TIPOS] };
+  const sessao = {
+    exercicios: [
+      exercicio('a', { series: [serie('a1', { tipo: 'WARM_UP' }), serie('a2', { tipo: 'FEEDER' }), serie('a3', { tipo: 'TOP_SET' }), serie('a4', { tipo: 'BACK_OFF' })] }),
+      exercicio('b', { unidade: 'nenhuma', series: [serie('b1', { tipo: 'WARM_UP' }), serie('b2', { tipo: 'WORKING' })] }),
+      exercicio('c', { modalidade: 'CARDIO', series: [serie('c1', { tipo: null })] }),
+      exercicio('d', { series: [serie('d1', { tipo: 'RECONHECIMENTO' }), serie('d2', { tipo: 'WORKING' }), serie('d3', { tipo: 'DESCARGA' })] }),
+    ],
+  };
+  const etapa = (posicao: number, situacao: 'FEITA' | 'NAO_REALIZADA', carga: number | null, repeticoes: number | null) => ({ posicao, situacao, carga, repeticoes });
+  const registros: Record<string, RegistroDoVolume> = {
+    a1: r(20, 12),
+    a2: r(40, 5),
+    a3: r(80, 5),
+    a4: r(60, 10),
+    b1: r(null, 15),
+    b2: r(null, 12),
+    c1: r(null, null),
+    d1: r(30, 5),
+    // Cluster de trabalho feito em parte: só as etapas feitas contam.
+    d2: r(null, null, { concluida: false, etapas: [etapa(1, 'FEITA', 50, 4), etapa(2, 'FEITA', 50, 3), etapa(3, 'NAO_REALIZADA', null, null)] }),
+    d3: r(25, 10),
+  };
+  const de = (uid: string) => registros[uid];
+
+  it('TODAS (padrão) segue igual: todas as marcadas contam, com ou sem a metodologia', () => {
+    expect(seriesMarcadas(sessao, de)).toBe(10);
+    expect(seriesMarcadas(sessao, de, metodologia, 'TODAS')).toBe(10);
+    const todas = 240 + 200 + 400 + 600 + 150 + 350 + 250;
+    expect(volumeDaSessao(sessao, de)).toEqual({ valor: todas, completo: true });
+    expect(volumeDaSessao(sessao, de, metodologia)).toEqual({ valor: todas, completo: true });
+  });
+
+  it('aquecimento e preparação (feeder, reconhecimento) saem da contagem e do volume; top set, back off, cluster parcial e descarga ficam', () => {
+    // Fora: a1, a2, b1, d1. Dentro: a3, a4, b2 (sem carga), c1 (cardio), d2 (parcial), d3.
+    expect(seriesMarcadas(sessao, de, metodologia, 'SO_TRABALHO')).toBe(6);
+    expect(volumeDaSessao(sessao, de, metodologia, 'SO_TRABALHO')).toEqual({ valor: 400 + 600 + 350 + 250, completo: true });
+  });
+
+  it('sem a metodologia não há papel para excluir: igual a TODAS', () => {
+    expect(seriesMarcadas(sessao, de, null, 'SO_TRABALHO')).toBe(10);
+    expect(volumeDaSessao(sessao, de, undefined, 'SO_TRABALHO')).toEqual(volumeDaSessao(sessao, de));
   });
 });
