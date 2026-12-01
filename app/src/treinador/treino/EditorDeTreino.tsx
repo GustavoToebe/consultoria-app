@@ -148,7 +148,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [grupoEscolhidoUid, setGrupoEscolhidoUid] = useState<string | null>(null);
   // Resultado do servidor (Validar, Publicar) com o conteúdo a que se refere: ao editar, as marcas dele saem e ficam só as da validação local.
   const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoTreino } | null>(null);
-  const problemas = servidor?.resultado ?? null;
   // Depois da primeira tentativa de salvar, validar ou publicar, `validarTreino` roda a cada edição: erros por campo e avisos, sem bloquear.
   const [verificando, setVerificando] = useState(false);
   const [trocaPendente, setTrocaPendente] = useState<TrocaPendente | null>(null);
@@ -183,7 +182,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   }
 
   const c = estado.conteudo;
-  const errosDoServidor = servidor && servidor.para === c ? servidor.resultado.erros : [];
+  // O resultado do servidor vale só para o conteúdo validado: editou, o cartão volta à validação local (não fica velho).
+  const problemas = servidor && servidor.para === c ? servidor.resultado : null;
+  const errosDoServidor = problemas?.erros ?? [];
   const errosVivos = juntarProblemas(validacaoLocal?.erros ?? [], errosDoServidor);
   const errosDoEstado = juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor);
   // A carga ainda vazia é pendência (selo âmbar "Falta a carga" no exercício), não borda vermelha nem ponto na sessão.

@@ -50,6 +50,14 @@ describe('ItemDaListaDeExercicios', () => {
     expect(p.rotulo).toBe(`Exercício 1 de 7: Agachamento livre, Falta o descanso. ${p.linha}`);
   });
 
+  it('C20: o selo segue o descanso do cluster, bloco a bloco (um preenchido ainda acusa o outro; todos, sem selo)', () => {
+    const outro = (uid: string, d: number | null) => ({ ...clusterSemDescanso(uid), tipo: 'BACK_OFF', descansoSegundos: d });
+    const um = propsDoItem(exercicio('a', { nome: 'Agachamento livre', series: [{ ...clusterSemDescanso('s1'), descansoSegundos: 120 }, outro('s2', null)] }));
+    expect(um.selo?.texto).toBe('Falta o descanso');
+    const todos = propsDoItem(exercicio('a', { nome: 'Agachamento livre', series: [{ ...clusterSemDescanso('s1'), descansoSegundos: 120 }, outro('s2', 90)] }));
+    expect(todos.selo).toBeUndefined();
+  });
+
   it('série comum sem descanso: sem selo', () => {
     expect(propsDoItem(exercicio('a', { nome: 'Supino', series: [serie('s1', { descansoSegundos: null })] })).selo).toBeUndefined();
   });

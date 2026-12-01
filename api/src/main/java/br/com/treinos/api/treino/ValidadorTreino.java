@@ -110,7 +110,7 @@ public class ValidadorTreino {
             grupos(c, uids, s, cs, metodologia);
         }
         if (!sessoes.isEmpty() && !temDescanso) {
-            c.aviso("sessoes", "O plano não tem dia de descanso.");
+            c.aviso("sessoes", "Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.");
         }
         if (inicio != null && fim != null && fim.isBefore(inicio)) {
             c.aviso("fim", "O fim do período é antes do início.");
