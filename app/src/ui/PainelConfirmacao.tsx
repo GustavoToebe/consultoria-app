@@ -57,7 +57,7 @@ export function PainelConfirmacao(props: Props) {
         accessibilityViewIsModal
         onOpenAutoFocus={() => { if (Platform.OS === 'web') focoAnterior.current = document.activeElement as HTMLElement; }}
         onCloseAutoFocus={evento => { if (Platform.OS === 'web' && focoAnterior.current?.isConnected) { evento.preventDefault(); focoAnterior.current.focus(); } }}
-        style={[estilos.painel, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+        style={[estilos.painel, props.acaoPrincipal && estilos.painelLargo, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           <View style={[estilos.faixa, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
             <AlertDialogTitle style={[ESTILOS_TEXTO.bloco, { color: cores.texto }]}>{props.titulo}</AlertDialogTitle>
           </View>
@@ -98,6 +98,8 @@ const estilos = StyleSheet.create({
     padding: 0,
     gap: 0,
   },
+  // Com a 3ª ação ("Salvar e sair") os botões não cabem em 480 px e o rodapé quebrava em duas linhas.
+  painelLargo: { maxWidth: 600 },
   faixa: { paddingHorizontal: espaco(2.5), paddingVertical: espaco(1.5), borderBottomWidth: LINHA_DA_FAIXA },
   corpo: { padding: espaco(2.5), gap: espaco(1.5) },
   botoes: { marginTop: espaco(0.5) },
