@@ -38,6 +38,7 @@ As capturas "antes" saem do build do `origin/main` be46ab01, que já traz o `bfb
 - [ ] 5. T-003 editor de mobilidade — commit: —
 - [ ] 6. T-004 modelos prontos de dieta: lista dos itens sem valor, correções com fonte, teste que garante kcal — commit: —
 - [ ] 6b. T-005 prévia: sai a Prévia por série/item/bloco e entra "Ver como o aluno" no cabeçalho (treino e dieta; mobilidade conforme o mapa); capturas do cabeçalho e da prévia aberta em 1920 e 390 — commit: —
+  - Acréscimo de 01/12 (pedido do Gustavo): o modelo de uma refeição também tem o "Ver como o aluno" no cabeçalho, com só a refeição na aba Dieta do aluno (`planoDaRefeicao` em `dominio/previaDoAluno.ts`); e2e `ver-como-aluno-refeicao-01-12.spec.ts`, capturas `depois/ver-como-aluno-refeicao-*` (1366 e 390, claro e escuro) — commit: —
 - [ ] 6c. T-006 paginação das listas do Planejamento (peça única em `ui/`, regra pura com teste, e2e numa lista com mais de uma página, capturas a 1920 e 390) — commit: —
 - [ ] 7. Verificação: typecheck, lint, jest, e2e das telas tocadas, `mvn verify` (a API muda), capturas "depois" — commit: —
 - [ ] 8. Relatório ao Gustavo (antes/depois e lista do item 4) — commit: —
@@ -48,4 +49,4 @@ As capturas "antes" saem do build do `origin/main` be46ab01, que já traz o `bfb
 
 ## O que ficou para trás
 - (a preencher na entrega; cada sobra também vai para "Pendências soltas" no README)
-- T-004: 83 itens dos 11 modelos prontos de dieta seguem sem kcal (pão de forma branco, chia, "Frutas (…)", "Legumes (…)" e ovo em `un`): nenhum tem fonte no repositório. Lista, fontes a consultar e o que fazer com a fonte em [modelos-de-dieta-itens-sem-valor-01-12.md](modelos-de-dieta-itens-sem-valor-01-12.md). Sem migration: as consultorias existentes ficam como estão. Próximo: Gustavo.
+- T-004: chia (USDA FoodData Central, informada pelo Gustavo) e ovo em `un` (TACO 488 com 50 g por unidade) corrigidos pela V130 (provisória; consultorias novas e existentes). Seguem sem kcal 55 itens: "Frutas (…)" e "Legumes (…)" (decisão do Gustavo) e o pão de forma branco: o "pão de forma tradicional" pedido não existe na TACO 4ª ed. (só aveia, glúten, milho e trigo integral, código 52). Detalhe em [modelos-de-dieta-itens-sem-valor-01-12.md](modelos-de-dieta-itens-sem-valor-01-12.md). Próximo: Gustavo decide a fonte do pão.

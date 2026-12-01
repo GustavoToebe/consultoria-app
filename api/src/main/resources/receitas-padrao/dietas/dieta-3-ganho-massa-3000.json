@@ -134,14 +134,14 @@
                   {
                     "uid": "46885d24-df5e-4573-9a22-a8a0a53e04be",
                     "alimentoId": null,
-                    "nome": "Semente de chia",
+                    "nome": "Chia, semente",
                     "quantidade": 15,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   }
                 ]
               }
@@ -209,14 +209,14 @@
                   {
                     "uid": "68ed99b7-ffe2-4231-921d-ad46a388d59b",
                     "alimentoId": null,
-                    "nome": "Semente de chia",
+                    "nome": "Chia, semente",
                     "quantidade": 10,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   }
                 ]
               }
@@ -347,14 +347,14 @@
                   {
                     "uid": "c9466922-d17a-43e4-a338-41aa2f7c37c0",
                     "alimentoId": null,
-                    "nome": "Semente de chia",
+                    "nome": "Chia, semente",
                     "quantidade": 10,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   }
                 ]
               }

@@ -98,14 +98,14 @@
                   {
                     "uid": "131e6ee3-ee41-4dd8-941e-7d5e1b003889",
                     "alimentoId": null,
-                    "nome": "Semente de chia",
+                    "nome": "Chia, semente",
                     "quantidade": 10,
                     "unidade": "g",
                     "kcal": null,
                     "proteina": null,
                     "carboidrato": null,
                     "gordura": null,
-                    "manual": true
+                    "manual": false
                   }
                 ]
               }
