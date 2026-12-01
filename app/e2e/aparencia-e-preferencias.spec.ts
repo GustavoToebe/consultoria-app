@@ -31,7 +31,8 @@ const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1366: 2, 1920: 2, 256
  * Navegador; em 3 (tema | leitura | layout+treino+navegador, medido em 30/11, também em 2560), Leitura. A regra em si é
  * conferida à parte: a peça de cima dos avisos termina antes (ou junto) do fim de todas as outras colunas.
  */
-const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'leitura' };
+// 01/12: com a linha "Modo do editor de treino" em Treino e dados, em 3 colunas os avisos caem depois do Layout.
+const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'layout' };
 const AVISOS = 'Avisos no celular';
 
 /** A rolagem é da `Tela`, não da página: para caber tudo, a janela cresce na altura (a faixa depende só da largura). */
@@ -114,8 +115,8 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);
     }
-    // As colunas terminam perto umas das outras, em 2 e em 3 (30/11: em 3440 a diferença ficava em ~90).
-    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThan(160);
+    // As colunas terminam perto umas das outras, em 2 e em 3 (30/11: em 3440 a diferença ficava em ~90; 01/12: teto 200 com a linha do modo do editor, ~64 px a mais em Treino e dados).
+    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThan(200);
 
     // Grades de opções equilibradas (30/11): nenhuma linha com uma opção sozinha ao lado de um vão ("Extra", "Rosa").
     for (const grupo of [page.getByRole('radiogroup', { name: 'Tamanho do texto' }), page.getByRole('radiogroup', { name: 'Cor de ação' }), page.getByRole('group', { name: 'Variações de tom' })]) {
