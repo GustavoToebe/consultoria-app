@@ -10,7 +10,7 @@ import br.com.treinos.api.dieta.ConteudoDieta.Item;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import db.migration.V062__dietas_padrao;
-import db.migration.V130__chia_e_ovo_nas_dietas_padrao;
+import db.migration.V130__chia_ovo_e_pao_nas_dietas_padrao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -36,7 +36,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
 
     private static final Set<String> MANUAIS = Set.of(
-            "Pão de forma branco",
             "Frutas (mamão, abacaxi, melão, morango, maçã ou kiwi)",
             "Legumes (brócolis, abobrinha, chuchu, beterraba, vagem ou tomate)");
     private static final String FRANGO = "Frango, peito, sem pele, grelhado";
@@ -128,9 +127,6 @@ class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
      * o Gustavo trazer a fonte. A comparação é por igualdade: item novo sem valor falha, e item corrigido sai da lista.
      */
     private static final Map<String, String> PENDENTES_SEM_FONTE = Map.of(
-            // Manual: o Gustavo pediu o "pão de forma tradicional" da TACO (01/12), mas a TACO 4ª ed. só tem
-            // "Pão, trigo, forma, integral" (código 52), que é outro alimento. Espera a fonte certa.
-            "Pão de forma branco", "manual",
             // Manual: é uma escolha entre várias frutas, não um alimento; fica sem valor (Gustavo, 01/12).
             "Frutas (mamão, abacaxi, melão, morango, maçã ou kiwi)", "manual",
             // Manual: escolha entre vários legumes, pelo mesmo motivo das frutas.
@@ -158,26 +154,29 @@ class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
         // A lista por modelo sai em target/ para conferir a tabela do plano sem rodar SQL à mão.
         Files.writeString(Path.of("target", "dietas-padrao-itens-sem-valor.md"), lista);
         assertThat(semValor).as(lista.toString()).isEqualTo(PENDENTES_SEM_FONTE);
-        // Total da lista do plano (soma por modelo): mais uma ocorrência de um pendente também falha; corrigir baixa o número.
-        assertThat(lista.toString().lines().count() - 2).as(lista.toString()).isEqualTo(55);
+        // Total da lista do plano (soma por modelo, só frutas e legumes): mais uma ocorrência de um pendente também falha; corrigir baixa o número.
+        assertThat(lista.toString().lines().count() - 2).as(lista.toString()).isEqualTo(36);
     }
 
     /**
-     * V130 numa consultoria que tinha as dietas de antes (chia manual, ovo sem gramas por unidade): preenche só o item
+     * V130 numa consultoria que tinha as dietas de antes (chia e pão manuais, ovo sem gramas por unidade): preenche só o item
      * do modelo que segue sem kcal, não mexe no que o treinador editou nem na receita da consultoria, e não repete.
      */
     @Test
     void v133PreencheChiaEOvoDasReceitasPadraoQueJaExistiam() throws Exception {
         UUID consultoria = consultoriaNova();
-        String ovo = V130__chia_e_ovo_nas_dietas_padrao.OVO;
-        String chia = V130__chia_e_ovo_nas_dietas_padrao.CHIA;
+        String ovo = V130__chia_ovo_e_pao_nas_dietas_padrao.OVO;
+        String chia = V130__chia_ovo_e_pao_nas_dietas_padrao.CHIA;
+        String pao = V130__chia_ovo_e_pao_nas_dietas_padrao.PAO;
         assertThat(jdbc.update("update alimento set gramas_por_unidade = null where consultoria_id = ? and nome = ?",
                 consultoria, ovo)).isEqualTo(1);
         assertThat(jdbc.update("delete from alimento where consultoria_id = ? and nome = ?", consultoria, chia))
                 .isEqualTo(1);
+        assertThat(jdbc.update("delete from alimento where consultoria_id = ? and nome = ?", consultoria, pao))
+                .isEqualTo(1);
         String primeira = DietasPadrao.modelos().get(0).nome();
         for (DietasPadrao.Modelo modelo : DietasPadrao.modelos()) {
-            ConteudoDieta antigo = conteudoPadrao(consultoria, modelo.nome()).comItens(item -> comoAntes(item, ovo, chia));
+            ConteudoDieta antigo = conteudoPadrao(consultoria, modelo.nome()).comItens(item -> comoAntes(item, ovo, chia, pao));
             jdbc.update("update receita set conteudo = cast(? as jsonb) where consultoria_id = ? and nome = ? "
                     + "and origem = 'PADRAO' and tipo = 'PLANO_DIETA'", json.writeValueAsString(antigo), consultoria,
                     modelo.nome());
@@ -203,15 +202,17 @@ class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
                 primeira, copia);
 
         try (Connection conexao = dataSource.getConnection()) {
-            V130__chia_e_ovo_nas_dietas_padrao.aplicar(conexao, consultoria);
+            V130__chia_ovo_e_pao_nas_dietas_padrao.aplicar(conexao, consultoria);
         }
         long versoes = contar("select sum(versao) from receita where consultoria_id = ?", consultoria);
         try (Connection conexao = dataSource.getConnection()) {
-            V130__chia_e_ovo_nas_dietas_padrao.aplicar(conexao, consultoria);
+            V130__chia_ovo_e_pao_nas_dietas_padrao.aplicar(conexao, consultoria);
         }
         assertThat(contar("select sum(versao) from receita where consultoria_id = ?", consultoria)).isEqualTo(versoes);
         assertThat(contar("select count(*) from alimento where consultoria_id = ? and nome = ?", consultoria, chia))
                 .isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select gramas_por_unidade from alimento where consultoria_id = ? and nome = ?",
+                BigDecimal.class, consultoria, pao)).isEqualByComparingTo("25");
         assertThat(jdbc.queryForObject("select gramas_por_unidade from alimento where consultoria_id = ? and nome = ?",
                 BigDecimal.class, consultoria, ovo)).isEqualByComparingTo("50");
         assertThat(jdbc.queryForObject("select conteudo::text from receita where consultoria_id = ? "
@@ -222,18 +223,22 @@ class DietasPadraoIntegrationTest extends AbstractIntegrationTest {
                 if (item.uid().equals(uidEditado)) {
                     assertThat(item.kcal()).isEqualByComparingTo("1");
                     assertThat(item.nome()).isEqualTo("Semente de chia");
-                } else if (ovo.equals(item.nome()) || chia.equals(item.nome())) {
+                } else if (ovo.equals(item.nome()) || chia.equals(item.nome()) || pao.equals(item.nome())) {
                     assertThat(item.manual()).isFalse();
                     conferirItem(consultoria, item, Set.of());
                 } else {
-                    assertThat(item.nome()).isNotEqualTo("Semente de chia");
+                    assertThat(item.nome()).isNotIn("Semente de chia", "Pão de forma branco");
                 }
             });
         }
     }
 
     /** Item como as dietas eram gravadas antes da V130. */
-    private static Item comoAntes(Item item, String ovo, String chia) {
+    private static Item comoAntes(Item item, String ovo, String chia, String pao) {
+        if (pao.equals(item.nome())) {
+            return new Item(item.uid(), null, "Pão de forma branco", item.quantidade(), item.unidade(), null, null, null,
+                    null, true);
+        }
         if (chia.equals(item.nome())) {
             return new Item(item.uid(), null, "Semente de chia", item.quantidade(), item.unidade(), null, null, null,
                     null, true);
