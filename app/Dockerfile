@@ -21,7 +21,8 @@ COPY . .
 RUN npx expo export --platform web
 
 FROM caddy:2-alpine
-# A imagem base ainda traz brotli-libs 1.2.0-r0 (CVE-2026-111497) e curl/libcurl 8.22.0-r0 (CVE-2026-92392). A correção já está no Alpine.
-RUN apk upgrade --no-cache brotli-libs curl libcurl
+# A imagem base ainda traz brotli-libs 1.2.0-r0 (CVE-2026-111497), curl/libcurl 8.22.0-r0 (CVE-2026-92392) e libcrypto3/libssl3
+# 3.5.9-r0 (CVE-2026-124709, HIGH, corrigida na 3.5.9-r2; o Alpine 3.24 já tem a 3.5.10-r0). A correção já está no Alpine.
+RUN apk upgrade --no-cache brotli-libs curl libcurl libcrypto3 libssl3
 COPY --from=build /app/dist /srv
 COPY --from=imagens /imagens /srv/catalogo/exercicios
