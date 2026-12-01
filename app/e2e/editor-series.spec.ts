@@ -11,11 +11,16 @@ async function escolher(page: Page, rotulo: string, opcao: string) {
 }
 
 /**
- * A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada com a série abaixo de 1360 px, e estes
- * casos conferem o conteúdo dela. Minimizar e mostrar ficam em `e2e/previa-da-serie.spec.ts`.
+ * A prévia do aluno saiu de dentro da série (01/12, D7): o "Ver como o aluno" do cabeçalho da receita mostra as séries num
+ * exercício, como o aluno as vê. Abre, confere o texto e fecha, voltando ao editor.
  */
-async function previaSempreAberta(page: Page) {
-  await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ previaNoEditor: 'SEMPRE_ABERTA' })), TREINADOR.id);
+async function conferirComoOAluno(page: Page, texto: string) {
+  await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+  await expect(folha.getByTestId('previa-do-aluno')).toContainText(texto);
+  await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await expect(folha).toHaveCount(0);
 }
 
 // Sem série nenhuma, os botões de 1 clique ("Adicionar FS", "Adicionar WS com Cluster") estão à vista. Com séries, o
@@ -34,7 +39,6 @@ async function novaSerie(page: Page, botao: string) {
 for (const largura of [390, 1280]) {
   test(`FS por quantidade e técnica dentro da série WS persistidas (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    await previaSempreAberta(page);
     let modelo: Receita = { id: 'm0000000-0000-4000-8000-000000000003', tipo: 'SERIES', origem: 'CONSULTORIA', nome: 'Séries fictícias', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: { series: [] } };
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
@@ -57,10 +61,9 @@ for (const largura of [390, 1280]) {
     await expect(campo('Série 2 · Mínimo (%)')).toHaveValue('70');
     await expect(campo('Série 3 · Mínimo (%)')).toHaveValue('85');
     await expect(campo('Série 3 · Máximo (%)')).toHaveValue('90');
-    // O nome acessível do bloco aberto diz o que se edita; embaixo do formulário (Sempre aberta com a série abaixo de
-    // 1100 px, em 1280 e no celular), a prévia com os cartões do aluno.
+    // O nome acessível do bloco aberto diz o que se edita; o "Ver como o aluno" mostra a FS como o aluno a vê.
     await expect(page.getByRole('region', { name: 'Editando série 1, Preparação · FS', exact: true })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toContainText('FS');
+    await conferirComoOAluno(page, 'FS');
     await novaSerie(page, 'Adicionar WS');
     // A técnica não é um tipo: a série é WS e o rest pause vai dentro dela. O "+ Nova série" soma uma WS ao grupo da WS e
     // "Aplicar Rest-pause só na última série" separa a última, com a técnica.
@@ -95,7 +98,6 @@ for (const largura of [390, 1280]) {
 for (const largura of [390, 1280]) {
   test(`Cluster com carga por bloco e Rest-pause com meta das retomadas, salvos e na prévia (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    await previaSempreAberta(page);
     let modelo: Receita = { id: 'm0000000-0000-4000-8000-000000000004', tipo: 'SERIES', origem: 'CONSULTORIA', nome: 'Etapas fictícias', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: { series: [] } };
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
@@ -119,8 +121,8 @@ for (const largura of [390, 1280]) {
       await page.getByRole('radiogroup', { name: `Bloco ${bloco} (4 reps)` }).getByRole('radio', { name: 'Percentual da carga de trabalho (WS)', exact: true }).click();
       await campo(`Percentual da WS, bloco ${bloco}`).fill('90');
     }
-    // A prévia do aluno mostra o cluster (a carga de cada bloco vai no plano salvo, conferido no fim).
-    await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toContainText('WS');
+    // O "Ver como o aluno" mostra o cluster (a carga de cada bloco vai no plano salvo, conferido no fim).
+    await conferirComoOAluno(page, 'WS');
     await page.screenshot({ path: testInfo.outputPath('cluster-carga-por-bloco.png'), fullPage: true });
 
     // WS com Rest-pause de 2 pausas: retomada 1 com 2 a 3 reps; retomada 2 AMRAP a 85% da WS.
@@ -134,7 +136,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('radiogroup', { name: 'Carga da retomada 2' }).getByRole('radio', { name: 'Percentual da carga de trabalho (WS)', exact: true }).click();
     await campo('Percentual da WS, retomada 2').fill('85');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toContainText('WS');
+    await conferirComoOAluno(page, 'WS');
     await page.screenshot({ path: testInfo.outputPath('rest-pause-retomadas.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();

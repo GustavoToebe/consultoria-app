@@ -36,6 +36,7 @@ import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { BarraDesfazer, type Desfazer } from '../../treinador/plano/BarraDesfazer';
 import { BarraDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
+import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BarraDoPlano, ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { ComColunas, useDuasColunas } from '../plano/ColunasDoEditor';
@@ -376,10 +377,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const nomeDoModelo = modelo ? estado.titulo.trim() : '';
   // Modelo (SERIE-ABERTA 0.1): o lápis ao lado do título, o aviso do molde no subtítulo (o tipo já está na trilha) e, na faixa
   // única, o estado e as ações à direita; no celular as ações seguem na barra à parte.
+  // "Ver como o aluno" do modelo (D7 de 01/12): a semana inteira, ou o Dia de treino já na sessão; o mesmo do plano do aluno.
+  const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'treino', estado, abrirEm: unica ? 'dia' : 'semana' });
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
         aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={comVerificacao} receita={receita} /> : undefined} />
+        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} /> : undefined} />
     : <Cabecalho titulo={titulo} descricao="Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
 
   return (
@@ -388,7 +391,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       tresDesde="larga"
       cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
-      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
+      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>

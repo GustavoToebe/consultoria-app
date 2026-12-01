@@ -42,7 +42,6 @@ jest.mock('../../ui/Escolha', () => ({
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
-jest.mock('./PreviaDaSerie', () => ({ PreviaDaSerie: () => null }));
 // A tabela só desenha as linhas (tocar abre) e o detalhe da aberta.
 jest.mock('./TabelaDeBlocos', () => ({
   LARGURA_DAS_COLUNAS: 560,

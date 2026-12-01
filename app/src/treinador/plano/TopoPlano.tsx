@@ -1,6 +1,6 @@
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
-import { CheckCircle2, Eye, FileDown, Loader, Save, Send } from 'lucide-react-native';
+import { CheckCircle2, FileDown, Loader, Save, Send } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -27,7 +27,7 @@ import { gerarPdfDoPlano } from '../gerarPdf';
 import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
 import { BarraDoEditor } from './BarraDoEditor';
-import { FolhaVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
+import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
 import type { usePlanoEditor } from './usePlanoEditor';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import { escolhaInicial, rotuloAgendado, textoDoPublicado, type EscolhaDaLiberacao } from '../../dominio/liberacaoDePlano';
@@ -54,8 +54,8 @@ interface Props<C> {
  * ações PDF, Validar, Salvar rascunho e Publicar (o único primário). No celular PDF e Validar viram ícones. O
  * resultado da validação vai para o pai (`aoProblemas`) e aparece no `ProblemasDoPlano`. Nada é salvo sozinho.
  *
- * "Ver como o aluno" (C34, D1 e D6): só no treino e na dieta, fora do `escritaLiberada` (quem só lê o plano também vê). Abre
- * a `FolhaVerComoAluno` com uma cópia do que está na tela ao tocar, salvo ou não.
+ * "Ver como o aluno" (C34, D1 e D6): só no treino e na dieta, fora do `escritaLiberada` (quem só lê o plano também vê). É a
+ * `BotaoVerComoAluno`, a mesma peça do cabeçalho dos modelos, com uma cópia do que está na tela ao tocar, salvo ou não.
  */
 export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>) {
   const { avisar } = useAviso();
@@ -71,7 +71,6 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
   const [folhaDieta, setFolhaDieta] = useState(false);
   const [conteudoPdf, setConteudoPdf] = useState<ConteudoDieta | null>(null);
   const [avisos, setAvisos] = useState<Problema[] | null>(null);
-  const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
   // Publicar (bloco E): a escolha aberta na Folha (nula = fechada), o erro do campo vindo da API e a liberação da última
   // tentativa, que o "Publicar mesmo assim" reenvia igual.
   const [comData, setComData] = useState<EscolhaDaLiberacao | null>(null);
@@ -182,10 +181,10 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
       ))}
     </PainelConfirmacao>
   );
-  const verComoAluno = () => {
+  const verComoAluno = (): PreviaDoPlano => {
     const copia = { plano: e.plano, titulo: e.titulo, inicio: e.inicio, fim: e.fim };
     // O `tipo` diz o formato do conteúdo (o editor é genérico).
-    setPrevia(tipo === 'dieta' ? { tipo, estado: { ...copia, conteudo: e.conteudo as ConteudoDieta } } : { tipo: 'treino', estado: { ...copia, conteudo: e.conteudo as ConteudoTreino } });
+    return tipo === 'dieta' ? { tipo, estado: { ...copia, conteudo: e.conteudo as ConteudoDieta } } : { tipo: 'treino', estado: { ...copia, conteudo: e.conteudo as ConteudoTreino } };
   };
   const comPrevia = tipo === 'treino' || tipo === 'dieta';
   const salvar = () => void editor.salvar().then((ok) => avisar(ok ? 'Rascunho salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o rascunho. Confira o título e as datas.'), ok ? 'sucesso' : 'perigo'));
@@ -193,11 +192,7 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
   return (
     <>
       <BarraDoEditor selo={selo} info={info} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null} inicio={inicio}>
-        {comPrevia
-          ? estreito
-            ? <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={verComoAluno} />
-            : <Botao rotulo="Ver como o aluno" tipo="fantasma" Icone={Eye} aoTocar={verComoAluno} />
-          : null}
+        {comPrevia ? <BotaoVerComoAluno previa={verComoAluno} /> : null}
         <NoPlano funcionalidade="PDF">
           {estreito
             ? <IconeBotao Icone={gerandoPdf ? Loader : FileDown} rotulo={e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho'} desabilitado={gerandoPdf} aoTocar={() => void pdf()} />
@@ -246,7 +241,6 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
         aoConfirmar={editor.recarregar}
         aoCancelar={() => undefined}
       />
-      {previa ? <FolhaVerComoAluno previa={previa} aoFechar={() => setPrevia(null)} /> : null}
       {tipo === 'dieta' ? (
         <FolhaPdfDieta
           visivel={folhaDieta}
