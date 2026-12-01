@@ -1,5 +1,5 @@
 import type { MesDeNumeros } from '../api/tipos';
-import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, paraRevisarDaEquipe, percentualNoPrazo, resumoDasAtualizacoes, rotuloDoMes, rotuloDoMesCompleto, SEM_RESPONSAVEL, textoDoResumo, totalDoMes } from './numeros';
+import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, resumoDasAtualizacoes, rotuloDoMes, rotuloDoMesCompleto, SEM_RESPONSAVEL, textoDoResumo, totalDoMes } from './numeros';
 
 const mes = (m: string, extra: Partial<MesDeNumeros> = {}): MesDeNumeros => ({
   mes: m, parcial: false, alunosAtivos: 10, atualizacoesNoPrazo: 4, atualizacoesAtrasadas: 1, ...extra,
@@ -138,5 +138,21 @@ describe('indicadores do topo', () => {
     expect(paraRevisarDaEquipe([{ paraRevisar: 5 }, { paraRevisar: null }])).toBeNull();
     expect(paraRevisarDaEquipe(null)).toBeNull();
     expect(paraRevisarDaEquipe([])).toBeNull();
+  });
+});
+
+// 01/12: a API manda as duas contagens nulas no mês sem atualização contável (e sem permissão), nunca 0 e 0; o cartão
+// precisa dizer por quê, não só "Sem dados".
+describe('motivoSemAtualizacoes', () => {
+  const vazio = { atualizacoesNoPrazo: null, atualizacoesAtrasadas: null };
+  it('mês corrente sem atualização contável: nenhuma enviada nem vencida até hoje', () => {
+    expect(motivoSemAtualizacoes(mes('2026-12', { parcial: true, ...vazio }), true)).toBe('Nenhuma atualização enviada ou vencida até hoje');
+  });
+  it('sem ATUALIZACAO_LER e ALUNO_SENSIVEL_LER a API também manda nulo: o motivo é a permissão', () => {
+    expect(motivoSemAtualizacoes(mes('2026-12', { parcial: true, ...vazio }), false)).toBe('Sem permissão para ver atualizações');
+  });
+  it('zero e zero (se vier) continua "Nenhuma atualização no mês"; com número, sem motivo', () => {
+    expect(motivoSemAtualizacoes(mes('2026-12', { parcial: true, atualizacoesNoPrazo: 0, atualizacoesAtrasadas: 0 }), true)).toBe('Nenhuma atualização no mês');
+    expect(motivoSemAtualizacoes(mes('2026-11', { atualizacoesNoPrazo: 0, atualizacoesAtrasadas: 5 }), true)).toBeUndefined();
   });
 });

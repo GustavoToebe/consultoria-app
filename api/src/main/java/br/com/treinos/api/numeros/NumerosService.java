@@ -38,7 +38,8 @@ import java.util.UUID;
  * <p><b>Atualizações</b> entram pelo mês do prazo ({@code RegrasAtualizacao.prazo}). Enviada (data de Brasília de
  * {@code enviada_em}) até o prazo = no prazo; depois do prazo = atrasada; não enviada com prazo anterior a hoje = atrasada;
  * aberta com prazo de hoje em diante não entra. Mês sem nenhuma atualização contável = os dois campos {@code null}.
- * Cada pasta tem no máximo uma atualização e conta uma vez.
+ * Cada pasta tem no máximo uma atualização e conta uma vez. A linha só conta se o aluno estava ativo no prazo (a mesma
+ * regra da pasta sem linha, abaixo): linha importada ou de seed com prazo anterior ao cadastro não infla um mês sem alunos.
  *
  * <p><b>Pasta vigente no prazo.</b> Atrasada sem envio só conta a pasta que era a <i>vigente do aluno na data do prazo</i>,
  * como o painel, que só olha a vigente. Renovar antes do fim não deve inflar "atrasadas": a pasta substituída não conta. Vigente
@@ -190,7 +191,8 @@ public class NumerosService {
         for (LinhaPrazo linha : linhas) {
             LocalDate prazo = RegrasAtualizacao.prazo(linha.dataAtualizacao(), linha.atrasoAte());
             YearMonth mes = YearMonth.from(prazo);
-            if (mes.isBefore(primeiro) || mes.isAfter(corrente)) {
+            if (mes.isBefore(primeiro) || mes.isAfter(corrente) || !alunoAtivoNoPrazo(linha.alunoCriadoEm(),
+                    linha.alunoInativadoEm(), linha.alunoAnonimizadoEm(), prazo)) {
                 continue;
             }
             int indice;
@@ -209,7 +211,8 @@ public class NumerosService {
         }
         for (PastaSemLinha pasta : repositorio.pastasSemLinhaNaJanela(primeiro.atDay(1), corrente.atEndOfMonth())) {
             LocalDate prazo = pasta.fim();
-            if (!prazo.isBefore(hoje) || !alunoAtivoNoPrazo(pasta, prazo)
+            if (!prazo.isBefore(hoje)
+                    || !alunoAtivoNoPrazo(pasta.alunoCriadoEm(), pasta.alunoInativadoEm(), pasta.alunoAnonimizadoEm(), prazo)
                     || !eVigenteNoPrazo(vigencia, pasta.alunoId(), pasta.pastaId(), prazo)) {
                 continue;
             }
@@ -224,11 +227,11 @@ public class NumerosService {
         return vigencia.vigente(alunoId, data).filter(pastaId::equals).isPresent();
     }
 
-    /** Mesma regra dos alunos ativos, na data do prazo (fim do dia de Brasília). */
-    private static boolean alunoAtivoNoPrazo(PastaSemLinha pasta, LocalDate prazo) {
+    /** Mesma regra dos alunos ativos, na data do prazo (fim do dia de Brasília); vale para a linha e para a pasta sem linha. */
+    private static boolean alunoAtivoNoPrazo(Instant criadoEm, Instant inativadoEm, Instant anonimizadoEm, LocalDate prazo) {
         Instant limite = prazo.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant();
-        return pasta.alunoCriadoEm().isBefore(limite)
-                && (pasta.alunoInativadoEm() == null || !pasta.alunoInativadoEm().isBefore(limite))
-                && (pasta.alunoAnonimizadoEm() == null || !pasta.alunoAnonimizadoEm().isBefore(limite));
+        return criadoEm.isBefore(limite)
+                && (inativadoEm == null || !inativadoEm.isBefore(limite))
+                && (anonimizadoEm == null || !anonimizadoEm.isBefore(limite));
     }
 }

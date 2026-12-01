@@ -26,18 +26,20 @@ const MESES = 'Alunos ativos e atualizações de cada mês';
 const EQUIPE = 'Alunos e atualizações de cada membro da equipe';
 const REGRAS = /^Como contamos/;
 
-async function abrir(page: Page, largura: number, altura: number, opcoes: { numeros?: NumerosDaConsultoria; tamanhoTexto?: string; tema?: 'CLARO' | 'ESCURO' } = {}) {
-  const { numeros = NUMEROS, tamanhoTexto, tema } = opcoes;
+async function abrir(page: Page, largura: number, altura: number, opcoes: { numeros?: NumerosDaConsultoria; tamanhoTexto?: string; tema?: 'CLARO' | 'ESCURO'; veAtualizacoes?: boolean } = {}) {
+  const { numeros = NUMEROS, tamanhoTexto, tema, veAtualizacoes = true } = opcoes;
   await page.setViewportSize({ width: largura, height: altura });
   if (tamanhoTexto || tema) {
     const preferencias = { ...(tamanhoTexto ? { tamanhoTexto } : {}), ...(tema ? { tema } : {}) };
     await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [TREINADOR.id, JSON.stringify(preferencias)]);
   }
   const { naoTratadas, errosDaPagina } = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'EQUIPE_LER'] })),
+    // ATUALIZACAO_LER + ALUNO_SENSIVEL_LER: o critério do painel para ver as contagens de atualização (e o motivo do "—").
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'EQUIPE_LER', ...(veAtualizacoes ? ['ATUALIZACAO_LER'] : [])] })),
     'GET /numeros': { corpo: numeros },
-    // O menu conta os interessados novos.
+    // O menu conta os interessados novos e, com ATUALIZACAO_LER, as atualizações para revisar.
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
   });
   await page.goto('/treinador/numeros');
   await expect(page.getByRole('heading', { name: 'Números', level: 1 })).toBeVisible();
@@ -126,6 +128,46 @@ test('indicadores sem dado e com zero: "—" com o motivo, zero sem tom, e sem a
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
+
+// 01/12: a API manda nulo e nulo no mês sem atualização contável (em 01/12 nada venceu ainda) e a quem não pode ver as
+// atualizações; o cartão diz qual dos dois, nunca zero nem um "Sem dados" sem motivo.
+test('mês atual sem atualização contável: "—" com o motivo; sem a permissão, o motivo é a permissão', async ({ page }) => {
+  const meses = NUMEROS.meses.map((m) => (m.parcial ? { ...m, atualizacoesNoPrazo: null, atualizacoesAtrasadas: null } : m));
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, { numeros: { ...SEM_EQUIPE, meses } });
+  await expect(page.getByLabel('No prazo no mês atual: —. Nenhuma atualização enviada ou vencida até hoje', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Atrasadas: —. Nenhuma atualização enviada ou vencida até hoje. No mês atual', { exact: true })).toBeVisible();
+  await expect(page.getByText(/sem dado no mês, não é zero/)).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('numeros-1280-mes-sem-atualizacao.png') });
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('sem ATUALIZACAO_LER: os cartões de atualização dizem que falta a permissão', async ({ page }) => {
+  const meses = NUMEROS.meses.map((m) => ({ ...m, atualizacoesNoPrazo: null, atualizacoesAtrasadas: null }));
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, { numeros: { ...SEM_EQUIPE, meses }, veAtualizacoes: false });
+  await expect(page.getByLabel('No prazo no mês atual: —. Sem permissão para ver atualizações', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Atrasadas: —. Sem permissão para ver atualizações. No mês atual', { exact: true })).toBeVisible();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+// 01/12, regra de largura (30/11): sem o teto de 1800 da tela, as colunas e os indicadores vão até a borda da área.
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`2560 px (${tema}): sem teto próprio, a equipe e os indicadores terminam na borda da área`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, 2560, 1440, { tema });
+    const meses = await caixa(page, MESES);
+    const equipe = await caixa(page, EQUIPE);
+    expect(equipe.x).toBeGreaterThan(meses.x + meses.width);
+    // Recuo da tela (28) e do cartão (20 + borda): a tabela da equipe passa de 2480; com o teto antigo parava antes de 2100.
+    expect(equipe.x + equipe.width).toBeGreaterThan(2480);
+    const indicador = (await page.getByLabel(/^Para revisar: /).boundingBox())!;
+    expect(indicador.x + indicador.width).toBeGreaterThan(2500);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: test.info().outputPath(`numeros-2560-${tema.toLowerCase()}.png`) });
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 test('erro da API: a mensagem com "Tentar de novo" e nenhum indicador', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

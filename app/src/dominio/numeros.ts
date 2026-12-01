@@ -149,6 +149,19 @@ export function baseDoPercentualNoPrazo(m: Pick<MesDeNumeros, 'atualizacoesNoPra
 }
 
 /**
+ * Por que o mês não tem número de atualizações (o motivo sob o "—" do cartão); `undefined` quando há número. A API manda as
+ * duas contagens nulas tanto no mês sem nenhuma atualização contável quanto para quem não tem `ATUALIZACAO_LER` +
+ * `ALUNO_SENSIVEL_LER` (`veAtualizacoes`, o critério do painel). Só os cartões do mês corrente o usam, e nele só contam as
+ * enviadas e as já vencidas.
+ */
+export function motivoSemAtualizacoes(m: Pick<MesDeNumeros, 'atualizacoesNoPrazo' | 'atualizacoesAtrasadas'>, veAtualizacoes: boolean): string | undefined {
+  const total = totalDoMes(m);
+  if (total !== null) return total === 0 ? 'Nenhuma atualização no mês' : undefined;
+  if (!veAtualizacoes) return 'Sem permissão para ver atualizações';
+  return 'Nenhuma atualização enviada ou vencida até hoje';
+}
+
+/**
  * "Para revisar" da consultoria hoje: a soma da coluna da tabela da equipe (membros e "Sem responsável" juntos cobrem
  * todos os alunos). `null` sem a equipe (sem `EQUIPE_LER`) ou com um valor faltando (nenhuma soma com buraco).
  */
