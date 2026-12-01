@@ -5,7 +5,6 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
 import { novoItem, opcaoNaFrase, recalcularItem, somar, type TotaisComFibra } from '../../dominio/dieta';
 import { remover, substituir } from '../../dominio/editorTreino';
-import { lugarDaPrevia, preferenciaDoClique } from '../../dominio/lugarDaPrevia';
 import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
@@ -15,7 +14,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { fibraParcial, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../../ui/ValoresDaDieta';
-import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
+import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 import { AlcaDesativada, estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
@@ -31,11 +30,13 @@ const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5) + 2 * CONTORNO_DA_FAIXA;
  * tabela). Teclado na lista (APG Accordion): setas, Home e End movem o foco entre as linhas; Enter e Espaço abrem e fecham.
  */
 export function AlimentosDaOpcao({
-  opcao, larguraDisponivel, varias, comProblema, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem, nomeDaRefeicao, corDaRefeicao,
+  opcao, larguraDisponivel, larguras, varias, comProblema, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
 }: {
   opcao: OpcaoRefeicao;
-  /** Largura medida da opção (a do editor, sem colunas): decide entre a tabela e a linha empilhada, e o lugar da prévia. */
+  /** Largura medida da opção (a do editor, sem colunas): decide entre a tabela e a linha empilhada. */
   larguraDisponivel: number;
+  /** Larguras das colunas da tabela (`largurasDasColunas` na largura do conteúdo da refeição), as mesmas da comparação. */
+  larguras: LargurasDasColunas;
   varias: boolean;
   comProblema: Set<string>;
   alimentos: Map<string, Alimento>;
@@ -43,11 +44,8 @@ export function AlimentosDaOpcao({
   aoEscolherAlimento: () => void;
   aoTrocarAlimento?: (uid: string) => void;
   aoRemoverItem?: (itemIndice: number, nomeItem: string) => void;
-  /** Para a prévia do aluno: o título do cartão e a cor da refeição. */
-  nomeDaRefeicao: string;
-  corDaRefeicao?: { cor: string; fundo: string };
 }) {
-  const { cores, preferencias, escolherPreferencia } = useTema();
+  const { cores } = useTema();
   // Com várias opções, o nome acessível diz a qual delas o botão serve (o texto visível é o mesmo em cada aba).
   const naOpcao = varias ? ` na ${opcaoNaFrase(opcao.rotulo)}` : '';
   const modo: ModoDoItem = larguraDisponivel >= larguraDaTabela() ? 'tabela' : 'empilhado';
@@ -89,15 +87,6 @@ export function AlimentosDaOpcao({
   }
   const abertoUid = abertoDe(guardado, uids);
 
-  // A prévia do aluno pela preferência das séries e pela largura desta opção (não da janela).
-  const previa = {
-    lugar: lugarDaPrevia(preferencias?.previaNoEditor ?? 'AUTOMATICA', larguraDisponivel > 0 ? larguraDisponivel : null),
-    aoAlternar: (abrir: boolean) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) }),
-    nomeDaRefeicao,
-    cor: corDaRefeicao,
-    comFibra: itens.some((i) => i.fibra != null),
-  };
-
   // Teclado (APG Accordion, opcional): setas para cima e para baixo, Home e End movem o foco entre as linhas, sem abrir.
   const linhas = useRef<(View | null)[]>([]);
   const aoTecla = (i: number) => (e: { nativeEvent?: { key?: string }; key?: string; preventDefault?: () => void }) => {
@@ -123,11 +112,12 @@ export function AlimentosDaOpcao({
       </View>
       {itens.length === 0 ? <Texto variante="suave">Nenhum alimento nesta opção ainda. Adicione um da biblioteca ou um item manual.</Texto> : null}
       <View style={estilos.itens}>
-        {modo === 'tabela' && itens.length ? <CabecalhoDosItens /> : null}
+        {modo === 'tabela' && itens.length ? <CabecalhoDosItens larguras={larguras} /> : null}
         {itens.map((item, ii) => (
           <LinhaDoAlimento
             key={item.uid}
             modo={modo}
+            larguras={larguras}
             item={item}
             posicao={ii}
             total={itens.length}
@@ -145,7 +135,6 @@ export function AlimentosDaOpcao({
             arraste={arraste}
             registrar={(no) => { linhas.current[ii] = no; }}
             teclado={web ? ({ onKeyDown: aoTecla(ii) } as object) : {}}
-            previa={previa}
           />
         ))}
         {/* "Novo alimento" (30/11) como a última linha da lista, como o "+ Nova série" do treino: tracejado, na largura toda,
@@ -163,7 +152,7 @@ export function AlimentosDaOpcao({
           esquerda e os números à direita (guia pág. 10). O leitor ouve uma frase só. Opção vazia não tem total (seria "0 kcal"). */}
       {itens.length === 0 ? null : <View role="group" aria-label={rotuloDoTotal} style={[estilos.total, { borderTopColor: cores.divisor }]}>
         <TotalParaLeitor rotulo={rotuloDoTotal} totais={totais} />
-        {modo === 'tabela' ? <TotalNaTabela rotulo={rotuloDoTotal} totais={totais} /> : <>
+        {modo === 'tabela' ? <TotalNaTabela rotulo={rotuloDoTotal} totais={totais} larguras={larguras} /> : <>
           <Texto variante="rotulo" cor={cores.texto} aria-hidden>{rotuloDoTotal}</Texto>
           <View style={estilos.cresce} aria-hidden><ValoresDaDieta totais={totais} forte /></View>
         </>}
@@ -173,13 +162,13 @@ export function AlimentosDaOpcao({
 }
 
 /** Cabeçalho das colunas, uma vez por opção. Fora do leitor de tela: cada linha já diz o nome e os valores numa frase. */
-function CabecalhoDosItens() {
+function CabecalhoDosItens({ larguras }: { larguras: LargurasDasColunas }) {
   return (
     <View testID="cabecalho-dos-alimentos" aria-hidden style={[estilos.linhaDaTabela, estilos.cabecalhoDosItens]}>
       {COLUNAS.map((c) => {
         const macro = macroDa(c.valor);
         return (
-          <View key={c.chave} style={[estiloDaColuna(c), c.valor ? estilos.aDireita : null, estilos.celulaDoCabecalho]}>
+          <View key={c.chave} style={[estiloDaColuna(c, larguras), c.valor ? estilos.aDireita : null, estilos.celulaDoCabecalho]}>
             {macro ? <MarcaDoMacro cor={macro.cor} /> : null}
             {c.rotulo ? <Texto variante="rotulo" numberOfLines={1} style={estilos.tituloDaColuna}>{c.rotulo}</Texto> : null}
           </View>
@@ -194,12 +183,12 @@ function CabecalhoDosItens() {
  * O total da opção na tabela: o rótulo na coluna do nome e cada número embaixo da coluna dele, com o mesmo recuo do
  * cabeçalho. A fibra parcial leva "parcial" embaixo do número (como na comparação).
  */
-function TotalNaTabela({ rotulo, totais }: { rotulo: string; totais: ValoresComFibra & TotaisComFibra }) {
+function TotalNaTabela({ rotulo, totais, larguras }: { rotulo: string; totais: ValoresComFibra & TotaisComFibra; larguras: LargurasDasColunas }) {
   const { cores } = useTema();
   return (
     <View aria-hidden style={[estilos.linhaDaTabela, estilos.cabecalhoDosItens, estilos.cresce]}>
       {COLUNAS.map((c) => (
-        <View key={c.chave} style={[estiloDaColuna(c), c.valor ? estilos.aDireita : null]}>
+        <View key={c.chave} style={[estiloDaColuna(c, larguras), c.valor ? estilos.aDireita : null]}>
           {c.chave === 'nome' ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
           {c.valor ? <Texto numerico cor={cores.texto} style={[estilos.textoADireita, estilos.numeroDoTotal]}>{valorNaTela(c.valor, totais[c.valor])}</Texto> : null}
           {c.valor === 'fibra' && fibraParcial(totais) ? <Texto variante="pequeno" style={estilos.textoADireita}>parcial</Texto> : null}

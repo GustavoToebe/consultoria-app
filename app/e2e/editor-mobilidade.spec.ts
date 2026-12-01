@@ -11,7 +11,8 @@ import { pngDeCor } from './imagens-falsas';
  * linha, o estado, "Aplicar ao aluno" e "Salvar modelo") e a linha recolhível "Sobre o modelo" no topo do editor (Nome 1/3 e
  * Descrição 2/3 na mesma linha e, embaixo, as Orientações na largura toda, de 3 a 8 linhas), que é o 1º item do índice;
  * empilhado (390), acima das seções. Três colunas que enchem a área: índice de 260 | 24 | editor (flexível) | 24 | Resumo de
- * 320, este da faixa larga em diante (abaixo, a faixa compacta acima das seções), grudado ao rolar; em Limitada o bloco para
+ * 320, este da faixa larga em diante (abaixo, a faixa compacta acima das seções), grudado ao rolar e na altura do conteúdo
+ * (01/12); "Seções (N)" e "Adicionar próxima seção" ficam na coluna do editor (01/12); em Limitada o bloco para
  * nos 1800, centralizado. O Resumo traz os totais, os números (Seções, Itens, Com vídeo), as barras de itens por seção, as
  * pendências em âmbar e o "Ver como o aluno vê", que abre o painel lateral com o modelo inteiro. O índice é o cartão "Nesta
  * página" do questionário (`ui/IndiceDeSecoes`, 30/11): a seção em edição com `aria-current="location"` e o ponto âmbar no que
@@ -751,9 +752,10 @@ for (const largura of [1920, 3440]) {
       expect(Math.abs(painel.x - (lista.x + lista.width) - 24)).toBeLessThan(2);
       expect(Math.abs(caixa.x - (painel.x + painel.width) - 24)).toBeLessThan(2);
       expect(Math.abs(caixa.x + caixa.width - (m.bloco.x + m.bloco.largura))).toBeLessThan(2);
-      // O índice e o Resumo têm a altura da área visível: terminam juntos (antes, cada um na altura do próprio conteúdo).
-      expect(Math.abs(lista.y + lista.height - (caixa.y + caixa.height))).toBeLessThan(2);
+      // O índice e o Resumo começam juntos; o Resumo tem a altura do conteúdo (01/12: antes, a da área, com uma caixa vazia embaixo).
       expect(Math.abs(lista.y - caixa.y)).toBeLessThan(2);
+      const ver = (await resumo.getByRole('button', { name: 'Ver como o aluno vê' }).boundingBox())!;
+      expect(caixa.y + caixa.height - (ver.y + ver.height)).toBeLessThanOrEqual(40);
     }).toPass({ timeout: 5_000 });
     // Totais, situação, números neutros, barras por seção e as pendências (âmbar) que abrem o item.
     await expect(resumo.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
@@ -1017,26 +1019,30 @@ test('vídeo: miniatura que não carrega vira a caixa neutra com o ▶ (1280px)'
 });
 
 /**
- * Correção de 30/11 (capturas de 1366 a 3440): a lista dos itens para na largura útil (formulário de 760 + 24 + prévia de até
- * 400), o formulário não estica, Nome e Prescrição ficam lado a lado no cabeçalho das colunas, a prévia vai ao lado sempre que
- * cabe e, embaixo, começa na coluna dos campos; com a prévia minimizada ou ao lado, "Excluir item" e "Fechar edição" ficam na
- * primeira tela.
+ * Correção de 30/11 e de 01/12 (capturas de 1366 a 3440): as linhas recolhidas têm a largura do cartão, com Nome | Prescrição |
+ * Vídeo em 3 | 3 | 2 (antes paravam em 1184, com um vão vazio à direita); o conteúdo do item aberto (formulário de 760 + 24 +
+ * prévia de até 400) continua parando na largura útil, o formulário não estica, a prévia vai ao lado sempre que cabe e,
+ * embaixo, começa na coluna dos campos; com a prévia minimizada ou ao lado, "Excluir item" e "Fechar edição" ficam na primeira tela.
  */
 const UTIL = 760 + 24 + 400;
 for (const largura of [1366, 1920, 2560, 3440]) {
   for (const previa of ['AUTOMATICA', 'SEMPRE_ABERTA'] as const) {
-    test(`modelo ${largura} px, prévia ${previa}: largura útil, colunas juntas e a prévia no lugar`, async ({ page }) => {
+    test(`modelo ${largura} px, prévia ${previa}: linhas na largura do cartão em 3 | 3 | 2, item aberto na largura útil e a prévia no lugar`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirModelo(page, largura, { previa });
       const cabecalho = page.locator('[id^="secao-"]').first();
-      const [rotuloNome, rotuloPrescricao] = [(await cabecalho.getByText('Nome', { exact: true }).boundingBox())!, (await cabecalho.getByText('Prescrição', { exact: true }).boundingBox())!];
-      // Lado a lado: a Prescrição começa logo depois do teto do Nome (360 + vão), não a centenas de px.
-      expect(rotuloPrescricao.x - rotuloNome.x).toBeLessThanOrEqual(360 + 24);
+      const cartao = (await cabecalho.boundingBox())!;
+      const [rotuloNome, rotuloPrescricao, rotuloVideo] = await Promise.all(['Nome', 'Prescrição', 'Vídeo'].map(async (t) => (await cabecalho.getByText(t, { exact: true }).boundingBox())!));
+      expect(Math.abs(rotuloNome.width - rotuloPrescricao.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(rotuloVideo.width - (rotuloNome.width * 2) / 3)).toBeLessThanOrEqual(3);
+      // A linha recolhida com o mesmo recuo dos dois lados do cartão: sem teto, sem vão vazio à direita.
       const recolhida = (await page.locator('#item-i2').boundingBox())!;
-      expect(recolhida.width).toBeLessThanOrEqual(UTIL + 1);
+      expect(Math.abs((recolhida.x - cartao.x) - (cartao.x + cartao.width - recolhida.x - recolhida.width))).toBeLessThanOrEqual(8);
       await linhaDoItem(page, 1, 3, 'Gato-vaca').click();
       const campo = (await page.getByRole('textbox', { name: 'Nome do item 1' }).boundingBox())!;
       const aberto = (await page.getByTestId('item-aberto').boundingBox())!;
-      expect(aberto.width).toBeLessThanOrEqual(UTIL + 1);
+      // O conteúdo do item aberto para na largura útil (o rodapé termina junto da prévia, não na ponta da linha).
+      const fechar = (await page.getByRole('button', { name: 'Fechar edição do item 1' }).boundingBox())!;
+      expect(fechar.x + fechar.width - aberto.x).toBeLessThanOrEqual(UTIL + 2 * 12 + 2);
       // O campo para dentro do formulário de 760 (rótulo de 124 e o vão incluídos).
       expect(campo.width).toBeLessThanOrEqual(760 - 124);
       const caixaDaPrevia = page.getByTestId('previa-do-item');

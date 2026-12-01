@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Eye } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
@@ -19,7 +19,7 @@ import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
 import { MODALIDADES } from '../../dominio/modalidades';
 import { periodoCurto } from '../../dominio/periodoCurto';
-import { dietaDaPrevia, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
+import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
 import { contagemDoExercicio, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
@@ -30,6 +30,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { ContextoDaUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { Texto } from '../../ui/Texto';
@@ -46,9 +47,34 @@ const BASE_SEM_PACOTE = { arredondamentoKg: 0.5, tipoTrabalho: 'WS' };
 const SEM_EFEITO = () => undefined;
 const TOPO = 'previa-do-aluno-topo';
 
+/**
+ * O que a folha mostra. No treino, `abrirEm` é onde ela abre (e até onde o "Voltar" sobe): `semana` (o padrão: o plano do
+ * aluno e a Semana de treino do Planejamento), `dia` (o Dia de treino: a sessão) ou `exercicio` (a Receita de séries, pelo
+ * `planoDaReceitaDeSeries`). A dieta (plano do aluno e, depois, o modelo) abre sempre na aba Dieta; `refeicao` (o modelo de
+ * uma refeição) mostra só as refeições dele nessa aba (`planoDaRefeicao`).
+ */
 export type PreviaDoPlano =
-  | { tipo: 'treino'; estado: PlanoNoEditor<ConteudoTreino> }
-  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta> };
+  | { tipo: 'treino'; estado: PlanoNoEditor<ConteudoTreino>; abrirEm?: 'semana' | 'dia' | 'exercicio' }
+  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta>; refeicao?: boolean };
+
+/**
+ * O botão "Ver como o aluno" (C34) e a folha, a mesma peça na barra do plano do aluno e no cabeçalho dos modelos (D7 de
+ * 01/12): ícone de olho no celular, botão fantasma no PC. `previa` tira a cópia do que está na tela na hora do toque (salvo
+ * ou não). Só leitura: fica fora do `escritaLiberada` e de permissão de escrita, como o PDF.
+ */
+export function BotaoVerComoAluno({ previa }: { previa: () => PreviaDoPlano }) {
+  const { width } = useWindowDimensions();
+  const [aberta, setAberta] = useState<PreviaDoPlano | null>(null);
+  const abrir = () => setAberta(previa());
+  return (
+    <>
+      {width < LARGURA_MENU_LATERAL
+        ? <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={abrir} />
+        : <Botao rotulo="Ver como o aluno" tipo="fantasma" Icone={Eye} aoTocar={abrir} />}
+      {aberta ? <FolhaVerComoAluno previa={aberta} aoFechar={() => setAberta(null)} /> : null}
+    </>
+  );
+}
 
 /**
  * "Ver como o aluno" (C34): o que está no editor, salvo ou não, montado com os componentes das telas do aluno, só para
@@ -64,7 +90,7 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
       {/* Decisão 17 (Gustavo, 04/11): a unidade do aluno fica no aparelho dele, então a prévia mostra em kg, que é como o plano é guardado. */}
       <ContextoDaUnidadeDeCarga.Provider value="kg">
         <TelaDoCelular>
-          {previa.tipo === 'treino' ? <PreviaDoTreino estado={previa.estado} agora={agora} /> : <PreviaDaDieta estado={previa.estado} agora={agora} />}
+          {previa.tipo === 'treino' ? <PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} /> : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} />}
         </TelaDoCelular>
       </ContextoDaUnidadeDeCarga.Provider>
     </Folha>
@@ -107,18 +133,19 @@ function Entrada({ chave, children }: { chave: string; children: ReactNode }) {
 
 /**
  * O caminho do aluno: divisões da semana (aba Treino) → o dia (lista de exercícios) → o exercício (séries). A navegação é
- * estado local da folha, com "Voltar"; sem `href`, para nenhuma rota do aluno abrir com a sessão do treinador.
+ * estado local da folha, com "Voltar"; sem `href`, para nenhuma rota do aluno abrir com a sessão do treinador. O Dia de
+ * treino abre na sessão e a Receita de séries no exercício (`abrirEm`), sem "Voltar" acima de onde abriu.
  */
-function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTreino>; agora: Date }) {
+function PreviaDoTreino({ estado, abrirEm, agora }: { estado: PlanoNoEditor<ConteudoTreino>; abrirEm: 'semana' | 'dia' | 'exercicio'; agora: Date }) {
   const { rolarAte } = useRolagem();
-  const [sessaoUid, setSessaoUid] = useState<string | null>(null);
-  const [exercicioUid, setExercicioUid] = useState<string | null>(null);
-  const [cargasDoDia, setCargasDoDia] = useState<Record<string, number | null>>({});
   const treino = treinoDaPrevia(estado, agora);
   const conteudo = treino.conteudo;
+  const divisoes = sessoesDaSemana(conteudo);
+  const [sessaoUid, setSessaoUid] = useState<string | null>(() => (abrirEm === 'semana' ? null : divisoes[0]?.uid ?? null));
+  const [exercicioUid, setExercicioUid] = useState<string | null>(() => (abrirEm === 'exercicio' ? divisoes[0]?.exercicios[0]?.uid ?? null : null));
+  const [cargasDoDia, setCargasDoDia] = useState<Record<string, number | null>>({});
   const hoje = hojeIso();
   const config = configDoTreino(conteudo, BASE_SEM_PACOTE);
-  const divisoes = sessoesDaSemana(conteudo);
   const sessao = divisoes.find((s) => s.uid === sessaoUid) ?? null;
   const posicao = sessao && exercicioUid ? sessao.exercicios.findIndex((e) => e.uid === exercicioUid) : -1;
   const exercicio = sessao && posicao >= 0 ? sessao.exercicios[posicao] : null;
@@ -131,17 +158,21 @@ function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTrein
   if (sessao && exercicio) {
     const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
     const modalidade = exercicio.modalidade ? `${MODALIDADES[exercicio.modalidade] ?? exercicio.modalidade} · ` : '';
+    const daReceita = abrirEm === 'exercicio';
     return (
       <Entrada chave={`exercicio-${exercicio.uid}`}>
-        <AlvoDeRolagem chave={TOPO}><Voltar rotulo="Lista do dia" aoTocar={() => ir(sessao.uid, null)} /></AlvoDeRolagem>
-        <TituloDaTela titulo={exercicio.nome || 'Exercício'} subtitulo={`${modalidade}Exercício ${posicao + 1} de ${sessao.exercicios.length} · ${nomeComDia(sessao)}`} />
+        <AlvoDeRolagem chave={TOPO} style={estilos.pilha}>
+          {daReceita ? null : <Voltar rotulo="Lista do dia" aoTocar={() => ir(sessao.uid, null)} />}
+          <TituloDaTela titulo={exercicio.nome || 'Exercício'}
+            subtitulo={daReceita ? 'As séries desta receita num exercício, como o aluno as vê.' : `${modalidade}Exercício ${posicao + 1} de ${sessao.exercicios.length} · ${nomeComDia(sessao)}`} />
+        </AlvoDeRolagem>
         {noGrupo ? (
           <Cartao>
             <CabecalhoDoGrupo bloco={noGrupo.grupo} metodologia={config.metodologia} />
             <Texto numerico>Exercício {noGrupo.posicao} de {noGrupo.tamanho}</Texto>
           </Cartao>
         ) : null}
-        <ExercicioAluno
+        {daReceita && !exercicio.series.length ? <Vazio titulo="Sem séries" texto="O aluno ainda não veria nenhuma série: adicione uma no editor." /> : <ExercicioAluno
           key={exercicio.uid}
           previa
           exercicio={exercicio}
@@ -154,7 +185,7 @@ function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTrein
           aoRegistrar={SEM_EFEITO}
           chaveDaExecucao={(serieUid) => `${treino.versaoId}|${serieUid}|${hoje}`}
           descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
-        />
+        />}
       </Entrada>
     );
   }
@@ -162,15 +193,17 @@ function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTrein
   if (sessao) {
     return (
       <Entrada chave={`sessao-${sessao.uid}`}>
-        <AlvoDeRolagem chave={TOPO}><Voltar rotulo="Divisões da semana" aoTocar={() => ir(null, null)} /></AlvoDeRolagem>
-        <TituloDaTela titulo={nomeComDia(sessao)} subtitulo={contagem(sessao.exercicios.length, 'exercício programado', 'exercícios programados')} />
+        <AlvoDeRolagem chave={TOPO} style={estilos.pilha}>
+          {abrirEm === 'semana' ? <Voltar rotulo="Divisões da semana" aoTocar={() => ir(null, null)} /> : null}
+          <TituloDaTela titulo={nomeComDia(sessao) || 'Treino do dia'} subtitulo={contagem(sessao.exercicios.length, 'exercício programado', 'exercícios programados')} />
+        </AlvoDeRolagem>
         {sessao.cardio || sessao.observacao ? (
           <Cartao>
             {sessao.cardio ? <Texto>Cardio: {sessao.cardio}</Texto> : null}
             {sessao.observacao ? <Texto variante="suave">{sessao.observacao}</Texto> : null}
           </Cartao>
         ) : null}
-        <ExerciciosDoDia
+        {sessao.exercicios.length ? <ExerciciosDoDia
           sessao={sessao}
           metodologia={config.metodologia}
           tipoTrabalho={config.tipoTrabalho}
@@ -179,7 +212,7 @@ function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTrein
           ultimaCarga={() => null}
           aoAbrir={(e) => ir(sessao.uid, e.uid)}
           animar={false}
-        />
+        /> : <Vazio titulo="Sem exercícios" texto="O aluno ainda não veria nenhum exercício: adicione um no editor." />}
       </Entrada>
     );
   }
@@ -211,15 +244,18 @@ function PreviaDoTreino({ estado, agora }: { estado: PlanoNoEditor<ConteudoTrein
   );
 }
 
-/** A aba Dieta do aluno com os fatores e o grupo da biblioteca nos itens (D7), buscados ao abrir, como a lista de compras. */
-function PreviaDaDieta({ estado, agora }: { estado: PlanoNoEditor<ConteudoDieta>; agora: Date }) {
+/**
+ * A aba Dieta do aluno com os fatores e o grupo da biblioteca nos itens (D7), buscados ao abrir, como a lista de compras.
+ * `refeicao`: o modelo de uma refeição, numa dieta só com ela (o Total do dia é o dela).
+ */
+function PreviaDaDieta({ estado, refeicao, agora }: { estado: PlanoNoEditor<ConteudoDieta>; refeicao: boolean; agora: Date }) {
   const ids = alimentosDaDieta(estado.conteudo);
   // A folha cobre o editor: o conteúdo não muda enquanto ela está aberta, então a chave só serve para buscar uma vez.
   const fatores = useCarregar(ids.length ? `previa-fatores:${ids.join(',')}` : null, () => buscarFatores(ids));
   const prontos = ids.length ? fatores.dados : [];
   return (
     <View style={estilos.pilha}>
-      <TituloDaTela titulo="Dieta" subtitulo="A dieta que o seu treinador publicou, só para consulta." />
+      <TituloDaTela titulo="Dieta" subtitulo={refeicao ? 'Esta refeição na dieta do aluno; o total do dia conta só ela.' : 'A dieta que o seu treinador publicou, só para consulta.'} />
       {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
       {!fatores.erro && !prontos ? <Esqueleto /> : null}
       {!fatores.erro && prontos ? <DietaDoAluno versao={dietaDaPrevia(estado, prontos, agora)} salva={false} previa /> : null}

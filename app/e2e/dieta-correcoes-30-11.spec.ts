@@ -8,14 +8,13 @@ import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } f
  * - "Dias da semana" colado na frase do convite (não mais solto acima dela);
  * - em duas colunas, o cartão da coluna do editor termina na linha da coluna mais alta (o "Total do dia" fica mais baixo,
  *   grudado abaixo da barra ao rolar);
- * - "Prévia" minimizada do complemento na faixa do título (não numa linha só para ela) e o item do índice sem o fundo
- *   de "escolhido" ao passar o mouse;
+ * - o item do índice sem o fundo de "escolhido" ao passar o mouse (a prévia do complemento saiu em 01/12, D7);
  * - campos da configuração com a largura do editor e a ajuda da Água numa linha;
  * - conteúdo da refeição (dados, tabela, alimento aberto) com a mesma borda direita, na medida do editor;
  * - "Salvar como modelo de refeição" com a cara do "Item manual" (secundário);
  * - no Total do dia em faixa (1366), os totais e o "Por refeição" terminam juntos.
- * Observação do alimento: até 300, apara ao sair, sobrevive a mudar a quantidade, vai no rascunho e aparece na prévia
- * do editor e no "Ver como o aluno". Capturas só com `E2E_CAPTURAS=<pasta>`: `dieta-<tela>-<largura>-<tema>.png`. Só
+ * Observação do alimento: até 300, apara ao sair, sobrevive a mudar a quantidade, vai no rascunho e aparece no "Ver como
+ * o aluno" (a única prévia desde 01/12, D7). Capturas só com `E2E_CAPTURAS=<pasta>`: `dieta-<tela>-<largura>-<tema>.png`. Só
  * dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000e1';
@@ -121,7 +120,8 @@ for (const [largura, altura] of TELAS) {
       await total.scrollIntoViewIfNeeded();
       await capturar(page, `dieta-indice-${sufixo}`);
 
-      // 4 e 5) Alimento aberto: dados, tabela e alimento aberto com a mesma borda direita, no máximo na medida do editor.
+      // 4 e 5) Alimento aberto: dados, tabela e alimento aberto com a mesma borda direita (01/12: na coluna central inteira,
+      // sem a medida do editor; `dieta-largura-editor-01-12`).
       const pao = page.getByRole('button', { name: /^Pão fictício, (quantidade|falta a quantidade)/ });
       if ((await pao.getAttribute('aria-expanded')) !== 'true') await pao.click();
       const aberto = page.getByTestId('alimento-aberto');
@@ -129,19 +129,13 @@ for (const [largura, altura] of TELAS) {
       await aberto.scrollIntoViewIfNeeded();
       const faixa = await caixa(aberto);
       const horario = await caixa(page.getByRole('textbox', { name: 'Horário', exact: true }));
-      expect(faixa.width).toBeLessThanOrEqual(1040 + 1);
       expect(Math.abs(horario.direita - faixa.direita)).toBeLessThanOrEqual(2);
-      // O número da quantidade a menos de 600 px do nome (antes, a ~1.000 px em 2560 e 3440).
-      const nome = await caixa(aberto.getByText('Pão fictício', { exact: true }).first());
+      // O nome cresce primeiro e os números ficam em largura limitada (01/12): da quantidade ao fim da linha, no máximo
+      // as colunas no teto (140 + 4 × 72 + 96), os vãos e o fim da linha.
       const quantidade = await caixa(aberto.getByText('100 g', { exact: true }).first());
-      expect(quantidade.x - nome.x).toBeLessThan(600);
-      if (largura >= 2560) {
-        // A prévia segue ao lado (medida da coluna, não do teto), perto do formulário (antes, 800 a 900 px de vão).
-        const previa = await caixa(page.getByRole('group', { name: 'Prévia para o aluno' }));
-        const observacao = await caixa(page.getByRole('textbox', { name: 'Observação de Pão fictício (opcional)' }));
-        expect(previa.x).toBeGreaterThan(observacao.direita);
-        expect(previa.x - observacao.direita).toBeLessThan(200);
-      }
+      expect(faixa.direita - quantidade.x).toBeLessThan(140 + 4 * 72 + 96 + 6 * 6 + 70 + 20);
+      // D7 (01/12): o alimento aberto não tem mais prévia própria, em nenhuma largura.
+      await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
       // 2) A coluna central não acaba antes do Total do dia (o total segue mais baixo e grudado ao rolar; `tela-larga`).
       if (totalNaColuna) {
         const inspetor = await caixa(page.locator('#inspetor-da-dieta'));
@@ -171,7 +165,7 @@ for (const [largura, altura] of TELAS) {
       await page.getByRole('button', { name: /^Configuração do plano/ }).first().scrollIntoViewIfNeeded();
       await capturar(page, `dieta-configuracao-aberta-${sufixo}`);
 
-      // 2) Complemento aberto: o cartão vai até o fim do índice e não acaba antes do Total do dia; "Prévia" na faixa do título.
+      // 2) Complemento aberto: o cartão vai até o fim do índice e não acaba antes do Total do dia; sem "Prévia" (D7).
       const indice = page.getByRole('group', { name: 'Complementos do plano' });
       await indice.getByRole('button', { name: /^Suplementação/ }).click();
       const titulo = page.getByRole('heading', { name: 'Suplementação', exact: true }).first();
@@ -182,13 +176,8 @@ for (const [largura, altura] of TELAS) {
       expect(inspetor.base).toBeGreaterThanOrEqual(outros.base - 1);
       const cartao = await caixa(page.locator('#inspetor-da-dieta > div').first());
       expect(Math.abs(cartao.base - inspetor.base)).toBeLessThanOrEqual(2);
-      const mostrar = page.locator('#inspetor-da-dieta').getByRole('button', { name: 'Mostrar prévia para o aluno' });
-      if (await mostrar.count()) {
-        const botao = await caixa(mostrar);
-        const cabecalho = await caixa(titulo);
-        // Na linha do título (antes, numa linha só dele, 45 px acima do cabeçalho da tabela).
-        expect(Math.abs((botao.y + botao.height / 2) - (cabecalho.y + cabecalho.height / 2))).toBeLessThan(16);
-      }
+      await expect(page.locator('#inspetor-da-dieta').getByRole('button', { name: /prévia/i })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
       // O item do índice sob o ponteiro não ganha o fundo de "escolhido" (só o contorno).
       const orientacoes = indice.getByRole('button', { name: /^Orientações/ });
       await orientacoes.hover();
@@ -230,11 +219,9 @@ for (const largura of [1280, 390]) {
     await quantidade.blur();
     await expect(campo).toHaveValue('Sem casca, pode ser integral');
 
-    // Prévia do aluno no editor (abre pelo "Prévia" quando está minimizada).
-    const mostrar = page.getByRole('button', { name: 'Mostrar prévia para o aluno' });
-    if (await mostrar.count()) await mostrar.first().click();
-    await expect(page.getByRole('group', { name: 'Prévia para o aluno' }).getByText('Sem casca, pode ser integral')).toBeVisible();
-    await page.getByRole('group', { name: 'Prévia para o aluno' }).scrollIntoViewIfNeeded();
+    // Sem prévia por alimento no editor (D7): nem o botão nem a caixa.
+    await expect(page.getByRole('button', { name: 'Mostrar prévia para o aluno' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
     await capturar(page, `dieta-observacao-editor-${largura}-claro`);
 
     // Vai ao rascunho aparada; o outro alimento segue sem observação (nula).

@@ -5,7 +5,6 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ConteudoDieta } from '../../api/tipos';
 import { type AbaDosComplementos, contagemDaAba, LIMITES_DOS_COMPLEMENTOS, problemasDosComplementos } from '../../dominio/complementosDaDieta';
 import { abaDoProblema, TITULO_DO_COMPLEMENTO } from '../../dominio/indiceDaDieta';
-import { type LugarDaPrevia, lugarDaPrevia, preferenciaDoClique } from '../../dominio/lugarDaPrevia';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import { remover, substituir } from '../../dominio/editorTreino';
 import { linhaDeErgogenico } from '../../dominio/ergogenicos';
@@ -27,7 +26,6 @@ import { CampoDaTabela } from './CampoDaTabela';
 import { COLUNA_DA_DOSE, COLUNA_DE_DETALHE, COLUNA_DO_HORARIO, LARGURA_DA_TABELA } from './colunasDosComplementos';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
 import { OrientacoesDaDieta } from './OrientacoesDaDieta';
-import { type BotoesDaPrevia, ComPrevia, PreviaDasObservacoes, PreviaDosSuplementos, useBotoesDaPrevia } from './PreviaDosComplementos';
 import { SuplementacaoDaDieta } from './SuplementacaoDaDieta';
 
 type Ergogenico = NonNullable<ConteudoDieta['ergogenicos']>[number];
@@ -51,20 +49,18 @@ interface Props {
 
 const SECAO = { secao: 'complementos' } as const;
 
-/** Na coluna do editor, a partir disto (a parte do editor, sem a prévia ao lado) as Orientações ficam lista | editor. */
+/** Na coluna do editor, a partir disto as Orientações ficam lista | editor. */
 const ORIENTACOES_LADO_A_LADO = 720;
-/** A prévia ao lado ocupa até 420 mais o vão (`ComPrevia`). */
-const PREVIA_AO_LADO = 420 + espaco(3);
 /**
  * Última largura medida do complemento na coluna do editor: ele monta de novo a cada troca entre refeição e complemento,
- * e sem isto o 1º quadro saía em lista (e a prévia embaixo) antes de pular para o lado (o `EditorSeries` faz o mesmo).
+ * e sem isto o 1º quadro saía em lista antes de pular para o lado.
  */
 let ultimaLargura: number | null = null;
 
 /**
  * Complementos da dieta empilhados (celular e editor abaixo de duas colunas, 25/11): um cartão com abas depois das
  * refeições. Orientações (lista compacta e reordenável, `OrientacoesDaDieta`) e Observações (com o contador) em largura
- * de leitura; Suplementação (tabela ou cartões pela largura, `SuplementacaoDaDieta`) e, só com `ERGOGENICO_LER`, Outros
+ * de leitura (na coluna do editor, na largura dela, 01/12); Suplementação (tabela ou cartões pela largura, `SuplementacaoDaDieta`) e, só com `ERGOGENICO_LER`, Outros
  * (medicação e ergogênicos; sem `ERGOGENICO_ALTERAR`, só leitura). A aba com problema leva o ícone na cor da gravidade
  * (`problemasDosComplementos`). A aba aberta fica neste estado: o editor não remonta o cartão ao salvar, ao recarregar o
  * plano nem ao trocar de refeição (e nada se guarda no aparelho, 4.8). Em duas colunas (30/11) os complementos moram no
@@ -104,51 +100,39 @@ export function ComplementosDaDieta(props: Props) {
 
 /**
  * Um complemento na coluna do editor (duas colunas, 30/11), escolhido no índice: o cartão com o nome dele e o conteúdo da
- * aba, com "Como o aluno vê" ao lado, embaixo ou minimizada pela preferência `previaNoEditor` e pela largura medida deste
- * cartão (`dominio/lugarDaPrevia`, a régua do editor de séries: na Automática, ao lado só a partir de 1360).
+ * aba na largura da coluna (a prévia do aluno é a da dieta inteira, "Ver como o aluno", D7 de 01/12).
  */
 export function ComplementoNoEditor(props: Omit<Props, 'irPara'> & { aba: AbaDosComplementos; preencher?: boolean }) {
   const { aba, aviso, preencher } = props;
-  const { preferencias, escolherPreferencia } = useTema();
   const [largura, setLargura] = useState<number | null>(ultimaLargura);
-  const lugar = lugarDaPrevia(preferencias?.previaNoEditor ?? 'AUTOMATICA', largura);
-  const doEditor = largura === null ? 0 : lugar === 'lado' ? largura - PREVIA_AO_LADO : largura;
-  const aoAlternar = (abrir: boolean) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) });
-  const botoes = useBotoesDaPrevia(aoAlternar);
-  const previa = { lugar, aoAlternar, botoes };
-  // Minimizada, o "Prévia" vai para a faixa do título (30/11, correções), ao lado do nome do complemento.
   return (
-    <Cartao titulo={TITULO_DO_COMPLEMENTO[aba]} acoes={lugar === 'minimizada' ? botoes.botao(false) : undefined} style={preencher ? estilos.cresce : undefined}>
+    <Cartao titulo={TITULO_DO_COMPLEMENTO[aba]} style={preencher ? estilos.cresce : undefined}>
       <View onLayout={(e) => { ultimaLargura = Math.round(e.nativeEvent.layout.width); setLargura(ultimaLargura); }} style={estilos.noEditor}>
         {aviso}
-        <ConteudoDoComplemento {...props} arranjo={doEditor >= ORIENTACOES_LADO_A_LADO ? 'lado' : 'lista'} previa={previa} />
+        <ConteudoDoComplemento {...props} arranjo={(largura ?? 0) >= ORIENTACOES_LADO_A_LADO ? 'lado' : 'lista'} naColuna />
       </View>
     </Cartao>
   );
 }
 
-/** O conteúdo de uma aba, o mesmo no cartão empilhado (sem prévia) e na coluna do editor (com ela). */
-function ConteudoDoComplemento({ conteudo: c, aoMudar: mudar, comDesfazer, porcoes, veBiblioteca, editaErgogenicos, aoEscolherDaBiblioteca, aba, arranjo, previa }: Omit<Props, 'irPara' | 'aviso'> & {
+/** O conteúdo de uma aba, o mesmo no cartão empilhado e na coluna do editor (`naColuna`: as Observações crescem na largura dela). */
+function ConteudoDoComplemento({ conteudo: c, aoMudar: mudar, comDesfazer, porcoes, veBiblioteca, editaErgogenicos, aoEscolherDaBiblioteca, aba, arranjo, naColuna = false }: Omit<Props, 'irPara' | 'aviso'> & {
   aba: AbaDosComplementos;
   arranjo: 'lista' | 'lado';
-  previa?: { lugar: LugarDaPrevia; aoAlternar: (abrir: boolean) => void; botoes?: BotoesDaPrevia };
+  naColuna?: boolean;
 }) {
   const ergogenicos = c.ergogenicos ?? [];
-  const comPrevia = (corpo: ReactNode, mostrar: (acao: ReactNode) => ReactNode) =>
-    (previa ? <ComPrevia lugar={previa.lugar} aoAlternar={previa.aoAlternar} botoes={previa.botoes} previa={mostrar}>{corpo}</ComPrevia> : corpo);
   if (aba === 'orientacoes') {
     return (
-      <OrientacoesDaDieta orientacoes={c.orientacoes} arranjo={arranjo} previa={previa} aoMudar={(orientacoes) => mudar({ orientacoes })}
+      <OrientacoesDaDieta orientacoes={c.orientacoes} arranjo={arranjo} aoMudar={(orientacoes) => mudar({ orientacoes })}
         aoRemover={(i) => comDesfazer(`Orientação “${c.orientacoes[i]?.titulo.trim() || i + 1}” removida.`, (a) => ({ ...a, orientacoes: remover(a.orientacoes, i) }), SECAO)} />
     );
   }
   if (aba === 'observacoes') {
-    const valor = c.observacoes ?? '';
-    return comPrevia(<ObservacoesDaDieta valor={valor} cresce={!!previa} aoMudar={(t) => mudar({ observacoes: t || null })} />,
-      (acao) => <PreviaDasObservacoes texto={valor} acao={acao} />);
+    return <ObservacoesDaDieta valor={c.observacoes ?? ''} cresce={naColuna} aoMudar={(t) => mudar({ observacoes: t || null })} />;
   }
   if (aba === 'suplementacao') {
-    return comPrevia(
+    return (
       <SuplementacaoDaDieta itens={c.suplementacao} porcoes={porcoes} veBiblioteca={veBiblioteca}
         aoMudar={(i, parcial) => mudar({ suplementacao: substituir(c.suplementacao, i, { ...c.suplementacao[i], ...parcial }) })}
         aoMover={(de, para) => mudar({ suplementacao: moverPara(c.suplementacao, de, para) })}
@@ -158,15 +142,13 @@ function ConteudoDoComplemento({ conteudo: c, aoMudar: mudar, comDesfazer, porco
           mudar({ suplementacao: [...c.suplementacao, { uid, nome: '', dose: '', horario: '', observacao: '', link: null, cupom: null }] });
           return uid;
         }}
-        aoEscolherDaBiblioteca={() => aoEscolherDaBiblioteca('suplemento')} />,
-      (acao) => <PreviaDosSuplementos suplementacao={c.suplementacao} acao={acao} />,
+        aoEscolherDaBiblioteca={() => aoEscolherDaBiblioteca('suplemento')} />
     );
   }
-  return comPrevia(
+  return (
     <OutrosDaDieta ergogenicos={ergogenicos} editavel={editaErgogenicos} aoEscolherDaBiblioteca={() => aoEscolherDaBiblioteca('ergogenico')}
       aoMudar={(lista) => mudar({ ergogenicos: lista })}
-      aoRemover={(ei) => comDesfazer(`Item “${ergogenicos[ei]?.nome || ei + 1}” removido.`, (a) => ({ ...a, ergogenicos: remover(a.ergogenicos ?? [], ei) }), SECAO)} />,
-    (acao) => <PreviaDosSuplementos ergogenicos={ergogenicos} acao={acao} />,
+      aoRemover={(ei) => comDesfazer(`Item “${ergogenicos[ei]?.nome || ei + 1}” removido.`, (a) => ({ ...a, ergogenicos: remover(a.ergogenicos ?? [], ei) }), SECAO)} />
   );
 }
 
@@ -203,16 +185,16 @@ function OutrosDaDieta({ ergogenicos, editavel, aoMudar, aoRemover, aoEscolherDa
 }
 
 /**
- * Observações com o contador de caracteres no canto (até 8.000, o limite da API), em largura de leitura (~72 caracteres).
- * No cartão empilhado, o campo de 8 linhas com a ajuda; na coluna do editor (`cresce`), o campo que cresce com o texto (a
- * prévia ao lado já mostra que o aluno lê junto com a dieta, então a frase sai).
+ * Observações com o contador de caracteres no canto (até 8.000, o limite da API). No cartão empilhado, o campo de 8 linhas
+ * com a ajuda, em largura de leitura (~72 caracteres); na coluna do editor (`cresce`), o campo que cresce com o texto, na
+ * largura da coluna (01/12, Gustavo: a caixa de ~620 px deixava o resto vazio), só com o contador embaixo.
  */
 function ObservacoesDaDieta({ valor, cresce, aoMudar }: { valor: string; cresce: boolean; aoMudar: (t: string) => void }) {
   const max = LIMITES_DOS_COMPLEMENTOS.observacoes;
   const idDoContador = useId();
   const erro = valor.length > max ? `Até ${inteiroComMilhar(max)} caracteres.` : null;
   return (
-    <View style={estilos.leitura}>
+    <View style={[estilos.observacoes, cresce ? null : estilos.leitura]}>
       {cresce ? (
         <CampoQueCresce rotulo="Observações (opcional)" valor={valor} aoMudar={aoMudar} linhas={8} maximoDeLinhas={30} maxLength={max}
           ajudaForaDoCampo={{ id: idDoContador, texto: `${inteiroComMilhar(valor.length)} de ${inteiroComMilhar(max)} caracteres` }} erro={erro} />
@@ -285,7 +267,8 @@ const estilos = StyleSheet.create({
   painel: { paddingTop: espaco(1) },
   cresce: { flexGrow: 1 },
   noEditor: { gap: espaco(1.5) },
-  leitura: { gap: espaco(0.5), maxWidth: LARGURA_TEXTO_CORRIDO },
+  observacoes: { gap: espaco(0.5) },
+  leitura: { maxWidth: LARGURA_TEXTO_CORRIDO },
   outros: { gap: espaco(1.5) },
   subCartao: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },

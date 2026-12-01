@@ -72,6 +72,21 @@ describe('SecoesDeMobilidade (empilhado)', () => {
     expect(rotulos(raiz)).toContain('folha da prévia');
   });
 
+  it('mais de 5 pendências: as 5 primeiras à vista e "Mostrar mais N" abre o resto (e fecha de novo)', () => {
+    let raiz!: Raiz;
+    const itens = Array.from({ length: 7 }, (_, i) => ({ uid: `p${i}`, nome: `Item ${i + 1}`, prescricao: '', videoUrl: '', observacao: '' }));
+    Renderer.act(() => { raiz = Renderer.create(<SecoesDeMobilidade conteudo={{ orientacoes: '', secoes: [{ uid: 's1', titulo: 'Aquecimento', itens }] }} aoMudar={() => undefined} />); });
+    const abrir = () => rotulos(raiz).filter((r) => r.startsWith('Abrir: '));
+    expect(abrir()).toHaveLength(5);
+    expect(textos(raiz)).toContain('Mostrar mais 2');
+    const alternar = () => Renderer.act(() => raiz.root.findAll((x) => typeof x.type !== 'string' && typeof x.props.onPress === 'function' && x.props['aria-expanded'] !== undefined)[0].props.onPress());
+    alternar();
+    expect(abrir()).toHaveLength(7);
+    expect(textos(raiz)).toContain('Mostrar menos');
+    alternar();
+    expect(abrir()).toHaveLength(5);
+  });
+
   it('modelo sem nome: "Sobre o modelo" nasce aberto, com os campos', () => {
     let raiz!: Raiz;
     const campos = { nome: '', descricao: '', maximoDaDescricao: 300, erroDoNome: 'Informe o nome do modelo.', aoMudarNome: () => undefined, aoMudarDescricao: () => undefined,

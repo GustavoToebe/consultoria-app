@@ -3,24 +3,22 @@ import type { ReactTestInstance } from 'react-test-renderer';
 
 import type { ItemDieta, OpcaoRefeicao } from '../../api/tipos';
 import { AlimentosDaOpcao } from './AlimentosDaOpcao';
-import { larguraDaTabela } from './colunasDoAlimento';
+import { larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 
 /**
  * Alimentos como linhas expansíveis (30/11, no padrão das séries do treino): a linha recolhida é um botão disclosure com o
- * alimento numa frase; uma aberta por vez (a primeira nasce aberta), com o formulário, a prévia e o rodapé. Peças com
+ * alimento numa frase; uma aberta por vez (a primeira nasce aberta), com o formulário e o rodapé. Peças com
  * primitivos nativos viram falsas que só repassam rótulo e toque. Dados fictícios.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/portal', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
-const mockEscolherPreferencia = jest.fn();
-const mockPreferencias: { previaNoEditor: string } = { previaNoEditor: 'AUTOMATICA' };
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, fatorTexto: 1,
-    preferencias: mockPreferencias, escolherPreferencia: mockEscolherPreferencia, identificacao: {},
+    identificacao: {},
   }),
 }));
 jest.mock('../../ui/Botao', () => ({
@@ -71,9 +69,9 @@ function ComEstado({ inicial, comProblema = new Set<string>(), largura = 0, aoEs
 }) {
   const [o, setO] = useState(inicial);
   return (
-    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} varias={false} comProblema={comProblema} alimentos={new Map()}
+    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} larguras={largurasDasColunas(largura)} varias={false} comProblema={comProblema} alimentos={new Map()}
       aoMudarItens={(fn) => setO((x) => ({ ...x, itens: fn(x.itens) }))} aoEscolherAlimento={aoEscolher} aoTrocarAlimento={() => undefined}
-      nomeDaRefeicao="Almoço fictício" />
+    />
   );
 }
 function montar(props: Parameters<typeof ComEstado>[0]): Arvore {
@@ -168,28 +166,24 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
     expect(cabecalho(montar({ inicial: OPCAO, largura: larguraDaTabela() - 1 }))).toHaveLength(0);
   });
 
-  it('prévia: Automática minimiza abaixo de 1360 px e abre ao lado a partir dele; o botão grava a preferência', () => {
-    const minimizada = montar({ inicial: OPCAO, largura: 1359 });
-    expect(comTestID(minimizada, 'mostrar-previa').length).toBeGreaterThan(0);
-    expect(nativos(minimizada, (n) => n.props['aria-label'] === 'Prévia para o aluno')).toHaveLength(0);
-    Renderer.act(() => comTestID(minimizada, 'mostrar-previa')[0].props.onPress());
-    expect(mockEscolherPreferencia).toHaveBeenCalledWith({ previaNoEditor: 'SEMPRE_ABERTA' });
-    const aberta = montar({ inicial: OPCAO, largura: 1360 });
-    expect(nativos(aberta, (n) => n.props['aria-label'] === 'Prévia para o aluno')).toHaveLength(1);
-    expect(comTestID(aberta, 'minimizar-previa').length).toBeGreaterThan(0);
-    expect(comTestID(aberta, 'mostrar-previa')).toHaveLength(0);
+  it('sem prévia por alimento (D7, 01/12): nem "Prévia" nem a caixa do aluno, em nenhuma largura', () => {
+    for (const largura of [0, 1359, 1360, 2400]) {
+      const a = montar({ inicial: OPCAO, largura });
+      expect(comTestID(a, 'mostrar-previa')).toHaveLength(0);
+      expect(comTestID(a, 'minimizar-previa')).toHaveLength(0);
+      expect(nativos(a, (n) => n.props['aria-label'] === 'Prévia para o aluno')).toHaveLength(0);
+    }
   });
 
-  it('observação do alimento (lote 30/11): campo na linha aberta, apara ao sair, aparece na prévia e na frase da linha', () => {
+  it('observação do alimento (lote 30/11): campo na linha aberta, apara ao sair e aparece na frase da linha', () => {
     const a = montar({ inicial: OPCAO, largura: 1360 });
     const campo = () => comRotulo(a, 'campo Observação (opcional)')[0].props.campo;
     expect(campo()).toMatchObject({ rotuloAcessivel: 'Observação de Arroz fictício (opcional)', maxLength: 300, erro: null });
     Renderer.act(() => campo().aoMudar('  Sem sal  '));
     Renderer.act(() => campo().onBlur());
     expect(campo().valor).toBe('Sem sal');
-    expect(a.root.findAll((n) => n.props.testID === 'observacao-do-alimento' && typeof n.type === 'string').map((n) => n.props.children)).toContain('Sem sal');
     expect(linhas(a)[0].props.accessibilityLabel).toMatch(/, com observação$/);
-    // Só espaços vira nula ao sair: some da prévia e da frase.
+    // Só espaços vira nula ao sair: some da frase.
     Renderer.act(() => campo().aoMudar('   '));
     Renderer.act(() => campo().onBlur());
     expect(campo().valor).toBe('');

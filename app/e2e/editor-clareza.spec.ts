@@ -55,12 +55,6 @@ async function planoComDoisExercicios(page: Page, listaDeReceitas: Receita[] = r
       }],
     },
   };
-  // A prévia do aluno "Sempre aberta" (28/11): na Automática ela começa minimizada com a série abaixo de 1360 px, e o editor
-  // confere os cartões dela. Junta ao que o teste já gravou (o tema), sem apagar. Minimizar: `e2e/previa-da-serie.spec.ts`.
-  await page.addInitScript((id) => {
-    const chave = `treinos:${id}:preferencias`;
-    localStorage.setItem(chave, JSON.stringify({ ...JSON.parse(localStorage.getItem(chave) ?? '{}'), previaNoEditor: 'SEMPRE_ABERTA' }));
-  }, TREINADOR.id);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
@@ -123,11 +117,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: /^Mover para baixo, Descer série 1/ })).toHaveCount(0);
     // Só a seta, em todas as larguras (o nome acessível diz o quê).
     await expect(page.getByText('Mover exercício', { exact: true })).toHaveCount(0);
-    // O grupo: uma linha por grupo ("Série 1 · FS"), já aberta no 1º, com o tipo, as séries e os percentuais de cada série;
-    // a prévia do aluno (F-006) tem um cartão por percentual.
+    // O grupo: uma linha por grupo ("Série 1 · FS"), já aberta no 1º, com o tipo, as séries e os percentuais de cada série
+    // (a prévia do aluno saiu da série em 01/12, D7: é o "Ver como o aluno" do topo).
     await expect(linhaDaSerie(page, /^Série 1 · FS, 3 séries, repetições 3 reps.*, carga 50% · 70% · 85% a 90% da WS/, true)).toBeVisible();
-    const previa = page.getByRole('group', { name: 'Prévia para o aluno' });
-    for (const uid of ['fs-1', 'fs-2', 'fs-3']) await expect(previa.getByTestId(`serie-${uid}`)).toBeVisible();
     // A série aberta diz o que se edita; a faixa "Exercício 1 · nome" saiu (o exercício já está no alto do cartão).
     // Séries no padrão da dieta (19/11): o título "Editando: Série N · tipo" saiu; vale o nome acessível do bloco aberto.
     await expect(page.getByRole('region', { name: 'Editando série 1, Preparação · FS', exact: true })).toBeVisible();

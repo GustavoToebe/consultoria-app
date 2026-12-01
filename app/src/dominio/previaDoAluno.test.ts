@@ -4,7 +4,7 @@ import { exercicio, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { alimentosDaDieta } from './listaDeCompras';
 import { configDoTreino } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
-import { dietaDaPrevia, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
+import { dietaDaPrevia, planoDaReceitaDeSeries, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from './previaDoAluno';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid-novo' }));
 
@@ -67,6 +67,29 @@ describe('treinoDaPrevia', () => {
     const antes = JSON.stringify(conteudo);
     treinoDaPrevia(editor(conteudo), AGORA);
     expect(JSON.stringify(conteudo)).toBe(antes);
+  });
+});
+
+describe('planoDaReceitaDeSeries', () => {
+  const propria = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => (t.papel === 'TRABALHO' ? { ...t, nome: 'Série válida' } : t)) };
+
+  it('as séries da receita num exercício de exemplo, sem nome, vídeo nem carga, com a metodologia da consultoria', () => {
+    const series = [serie('a', { tipo: 'FEEDER' }), serie('b')];
+    const e = planoDaReceitaDeSeries({ id: 'receita-1', nome: 'Pirâmide' }, series, propria);
+    const [s] = e.conteudo.sessoes;
+    expect(e.conteudo.sessoes).toHaveLength(1);
+    expect(s).toMatchObject({ nome: '', diaSemana: null, tipo: 'TREINO', observacao: null, cardio: null });
+    expect(s.exercicios).toHaveLength(1);
+    expect(s.exercicios[0]).toMatchObject({ nome: '', exercicioId: null, videoUrl: null, observacao: null, progressao: true, unidade: 'kg' });
+    expect(s.exercicios[0].series).toBe(series);
+    // A configuração do aluno sai da metodologia da consultoria (os nomes dos tipos), não da padrão.
+    expect(configDoTreino(e.conteudo, { arredondamentoKg: 0.5, tipoTrabalho: 'WS' })).toMatchObject({ tipoTrabalho: 'Série válida' });
+  });
+
+  it('sem período e nunca publicada: a prévia não inventa data e o título é o nome da receita', () => {
+    const t = treinoDaPrevia(planoDaReceitaDeSeries({ id: 'r', nome: 'Pirâmide' }, [], CONFIGURACAO_PADRAO), AGORA);
+    expect(t).toMatchObject({ inicio: null, fim: null, numero: 1, titulo: 'Pirâmide' });
+    expect(t.conteudo.sessoes[0].exercicios[0].series).toEqual([]);
   });
 });
 
@@ -145,6 +168,31 @@ describe('dietaDaPrevia', () => {
     const antes = JSON.stringify(conteudo);
     const d = dietaDaPrevia(editor(conteudo), [fator('ovo', { grupo: 'Carnes e ovos' })], AGORA);
     expect(d.conteudo.objetivo).toBe('Mudou agora');
+    expect(JSON.stringify(conteudo)).toBe(antes);
+  });
+});
+
+describe('planoDaRefeicao (modelo de uma refeição)', () => {
+  it('só a refeição vai à prévia: orientações, observações, suplementação, água, objetivo e o resto ficam de fora', () => {
+    const lanche = refeicao('lanche', [item('Iogurte', { alimentoId: 'iogurte', manual: false })]);
+    const conteudo = dietaBase({
+      objetivo: 'Sobra antiga', profissional: 'Fulana', dataInicio: '2026-11-01', aguaLitros: 2, observacoes: 'Sobra',
+      orientacoes: [{ titulo: 'Sono', texto: 'Dormir cedo' }],
+      suplementacao: [{ uid: 'sup', nome: 'Creatina', dose: '5 g', horario: '', observacao: '', link: null, cupom: null }],
+      ergogenicos: [], refeicoes: [lanche],
+    });
+    const e = planoDaRefeicao(editor(conteudo, { titulo: 'Lanche da tarde' }));
+    expect(e.conteudo).toEqual({ ...normalizarDieta(null), refeicoes: [lanche] });
+    expect(e.conteudo.ergogenicos).toBeNull();
+    expect(e).toMatchObject({ titulo: 'Lanche da tarde', plano: { id: 'plano-1', versaoPublicada: 2 } });
+  });
+
+  it('com dietaDaPrevia, os itens recebem os fatores da biblioteca, e o editor não muda', () => {
+    const conteudo = dietaBase({ observacoes: 'Sobra', refeicoes: [refeicao('lanche', [item('Iogurte', { alimentoId: 'iogurte', manual: false })])] });
+    const antes = JSON.stringify(conteudo);
+    const d = dietaDaPrevia(planoDaRefeicao(editor(conteudo)), [fator('iogurte', { grupo: 'Leite e derivados' })], AGORA);
+    expect(d.conteudo.refeicoes[0].opcoes[0].itens[0]).toMatchObject({ grupo: 'Leite e derivados' });
+    expect(d.conteudo.observacoes).toBeNull();
     expect(JSON.stringify(conteudo)).toBe(antes);
   });
 });

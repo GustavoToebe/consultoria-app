@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, PlanoDetalhe, PlanoResumo } from '../src/api/tipos';
+import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, PlanoDetalhe, PlanoResumo, Receita } from '../src/api/tipos';
 import { exercicio, serie, sessao as sessaoDeTreino } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
@@ -54,7 +54,7 @@ const FATORES: FatoresDoAlimento[] = [{ alimentoId: 'arroz', fatorCorrecao: null
 async function abrirApi(page: Page, tema: 'CLARO' | 'ESCURO', extra: RespostasApi) {
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
   return simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR'] })),
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
     // O editor em duas colunas (1280) mostra a foto do aluno; sem foto a API responde 404.
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -204,6 +204,107 @@ test('dieta: fatores que não carregam mostram o erro e "Tentar de novo" busca o
   expect(errosDaPagina).toEqual([]);
 });
 
+/**
+ * Modelos do Planejamento (D7 de 01/12): o mesmo botão no cabeçalho (na faixa do título no PC, na barra no celular) da
+ * Semana de treino (a semana inteira), do Dia de treino (abre na sessão) e da Receita de séries (abre nas séries, num
+ * exercício de exemplo sem nome nem carga); o modelo de mobilidade não tem. Só GET sai da tela.
+ */
+const SEMANA_ID = 'r0000000-0000-4000-8000-0000000000c1';
+const DIA_ID = 'r0000000-0000-4000-8000-0000000000c2';
+const RECEITA_ID = 'r0000000-0000-4000-8000-0000000000c3';
+const MOBILIDADE_ID = 'r0000000-0000-4000-8000-0000000000c4';
+const modeloDe = (id: string, tipo: Receita['tipo'], nome: string, conteudo: unknown): Receita =>
+  ({ id, tipo, origem: 'CONSULTORIA', nome, descricao: null, conteudo, ordem: 0, pastaId: null, versao: 1 });
+const MODELOS = {
+  semana: modeloDe(SEMANA_ID, 'PLANO_TREINO', 'Semana fictícia', TREINO.rascunho),
+  dia: modeloDe(DIA_ID, 'SESSAO_TREINO', 'Dia fictício', TREINO.rascunho),
+  receita: modeloDe(RECEITA_ID, 'SERIES', 'Receita fictícia', { series: TREINO.rascunho.sessoes[0].exercicios[0].series.map(({ uid: _uid, ...s }) => s) }),
+  mobilidade: modeloDe(MOBILIDADE_ID, 'MOBILIDADE', 'Mobilidade fictícia', { orientacoes: null, secoes: [{ uid: 's1', titulo: 'Aquecimento', itens: [{ uid: 'i1', nome: 'Gato-vaca', prescricao: '2 x 10', videoUrl: null }] }] }),
+};
+
+async function abrirModelo(page: Page, modelo: Receita, extra: RespostasApi = {}) {
+  const api = await abrirApi(page, 'CLARO', {
+    'GET /pastas-modelos': { corpo: [] },
+    'GET /receitas': { corpo: [] },
+    [`GET /receitas/${modelo.id}`]: { corpo: modelo },
+    ...extra,
+  });
+  await page.goto(`/treinador/planejamento/modelo/${modelo.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  return api;
+}
+
+for (const largura of [390, 1280]) {
+  test(`semana de treino: a semana inteira, com o nome da sessão ainda não salvo, e só GET (${largura}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina } = await abrirModelo(page, MODELOS.semana);
+    await page.getByRole('button', { name: /^Editar sessão/ }).click();
+    await page.getByRole('textbox', { name: 'Nome da sessão' }).fill('Costas no modelo');
+    const { escritas, pedidos } = gravarEscritas(page);
+    await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+    await expect(folha.getByText(TEXTO_DA_PREVIA)).toBeVisible();
+    await expect(folha.getByText('Divisões da semana', { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`modelo-semana-${largura}.png`) });
+    await folha.getByRole('button', { name: /Costas no modelo/ }).click();
+    await folha.getByRole('link', { name: /Remada fictícia/ }).click();
+    await expect(folha.getByText(/Exercício 1 de 1/)).toBeVisible();
+    await expect(folha.getByRole('checkbox').first()).toBeDisabled();
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+    expect(escritas).toEqual([]);
+    expect(pedidos.filter((p) => p.includes('/api/aluno/'))).toEqual([]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`dia de treino: abre na sessão, sem voltar às divisões (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina } = await abrirModelo(page, MODELOS.dia);
+    const { escritas } = gravarEscritas(page);
+    await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+    await expect(folha.getByText('1 exercício programado')).toBeVisible();
+    await expect(folha.getByText('Divisões da semana', { exact: true })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Voltar para divisões da semana' })).toHaveCount(0);
+    await folha.getByRole('link', { name: /Remada fictícia/ }).click();
+    await folha.getByRole('button', { name: 'Voltar para lista do dia' }).click();
+    await expect(folha.getByText('1 exercício programado')).toBeVisible();
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    expect(escritas).toEqual([]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`receita de séries: as séries num exercício de exemplo, ✓ desabilitado, sem carga inventada (${largura}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina } = await abrirModelo(page, MODELOS.receita);
+    const { escritas } = gravarEscritas(page);
+    await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+    await expect(folha.getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
+    await expect(folha.getByRole('button', { name: /^Voltar para/ })).toHaveCount(0);
+    const marcas = folha.getByRole('checkbox');
+    await expect(marcas).toHaveCount(2);
+    await expect(marcas.first()).toBeDisabled();
+    // Nada de carga que ninguém escreveu: o campo da carga começa vazio.
+    await expect(folha.getByText(/\d+(,\d+)? kg/)).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`modelo-receita-${largura}.png`) });
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    expect(escritas).toEqual([]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`modelo de mobilidade: sem "Ver como o aluno" (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await abrirModelo(page, MODELOS.mobilidade);
+    await expect(page.getByRole('button', { name: 'Salvar modelo' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 // Decisão 17 (Gustavo, 04/11): mesmo com o treinador em libras, a prévia mostra kg (a unidade do aluno fica no aparelho dele).
 test('treino: prévia em kg mesmo com o treinador em libras', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -225,3 +326,89 @@ test('treino: prévia em kg mesmo com o treinador em libras', async ({ page }) =
   await expect(folha.getByRole('button', { name: /^Aumentar .* lb em / })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
+
+/**
+ * Dieta (D7 de 01/12): o modelo de dieta ganha o "Ver como o aluno" no cabeçalho (na faixa do título no PC, na barra no
+ * celular), com a dieta inteira (refeições, Orientações e Observações), e só GET sai da tela; no editor da dieta do aluno
+ * (que já tinha o botão na barra) não há mais "Prévia" por alimento, Orientações ou Observações.
+ */
+const MODELO_DIETA_ID = 'r0000000-0000-4000-8000-0000000000c5';
+const CONTEUDO_DO_MODELO_DE_DIETA: ConteudoDieta = {
+  ...DIETA.rascunho,
+  orientacoes: [{ titulo: 'Hidratação fictícia', texto: 'Beba água ao longo do dia.' }],
+  observacoes: 'Evite frituras fictícias.',
+  refeicoes: [
+    ...DIETA.rascunho.refeicoes,
+    { uid: 'jantar', nome: 'Jantar', horario: '19:30', observacao: null, opcoes: [{ uid: 'jantar-a', rotulo: 'A', itens: [{
+      uid: 'batata', alimentoId: null, nome: 'Batata fictícia', quantidade: 200, unidade: 'g',
+      kcal: null, proteina: null, carboidrato: null, gordura: null, manual: true, fatorCorrecao: null, fatorCoccao: null,
+    }] }] },
+  ],
+};
+const MODELO_DE_DIETA = modeloDe(MODELO_DIETA_ID, 'PLANO_DIETA', 'Dieta fictícia de manutenção', CONTEUDO_DO_MODELO_DE_DIETA);
+/** A prévia por item que existia até 01/12: nem o botão, nem a caixa do alimento, nem a do complemento. */
+async function semPreviaPorItem(page: Page) {
+  await expect(page.getByRole('button', { name: /^(Mostrar prévia para o aluno|Minimizar prévia)$/ })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+}
+
+for (const largura of [390, 1280]) {
+  test(`modelo de dieta: "Ver como o aluno" no cabeçalho abre a dieta inteira, sem prévia por item, e só GET (${largura}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina } = await abrirModelo(page, MODELO_DE_DIETA, { 'GET /alimentos/fatores': { corpo: FATORES } });
+    await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia de manutenção' })).toBeVisible();
+    const botao = page.getByRole('button', { name: 'Ver como o aluno', exact: true });
+    await expect(botao).toHaveCount(1);
+    // No PC, na faixa do título (cabeçalho único); no celular, o olho na barra do modelo, que não passa da tela.
+    const caixa = (await botao.boundingBox())!;
+    if (largura >= 1280) {
+      const titulo = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      expect(Math.abs((caixa.y + caixa.height / 2) - (titulo.y + titulo.height / 2))).toBeLessThan(40);
+    }
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+    await semPreviaPorItem(page);
+    await page.screenshot({ path: testInfo.outputPath(`modelo-dieta-cabecalho-${largura}.png`) });
+
+    const { escritas, pedidos } = gravarEscritas(page);
+    await botao.click();
+    const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+    await expect(folha.getByText(TEXTO_DA_PREVIA)).toBeVisible();
+    // A dieta inteira: as duas refeições, as Orientações e as Observações, sem o nome de trabalho do modelo.
+    for (const texto of [/Almoço/, /Jantar/, /Orientações/, /Observações/]) await expect(folha.getByText(texto).first()).toBeVisible();
+    await expect(folha.getByText('Arroz fictício').first()).toBeVisible();
+    await expect(folha.getByText('Dieta fictícia de manutenção')).toHaveCount(0);
+    expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
+    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath(`modelo-dieta-previa-${largura}.png`) });
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+    expect(escritas).toEqual([]);
+    expect(pedidos.filter((p) => p.includes('/api/aluno/'))).toEqual([]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`dieta do aluno: o alimento aberto e os complementos sem "Prévia" própria; o botão segue na barra (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina } = await abrirApi(page, 'CLARO', {
+      [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { ...DIETA, rascunho: CONTEUDO_DO_MODELO_DE_DIETA } },
+    });
+    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
+    const fechada = page.getByRole('button', { name: /Almoço, fechado$/ });
+    if (await fechada.count()) await fechada.click();
+    const arroz = page.getByRole('button', { name: /^Arroz fictício, quantidade/ });
+    if ((await arroz.getAttribute('aria-expanded')) !== 'true') await arroz.click();
+    await expect(page.getByRole('region', { name: 'Editando Arroz fictício' })).toBeVisible();
+    await semPreviaPorItem(page);
+    // Orientações e Observações: no índice (PC) ou nas abas do cartão Complementos (celular).
+    for (const nome of ['Orientações', 'Observações']) {
+      if (largura >= 1280) await page.getByRole('group', { name: 'Complementos do plano' }).getByRole('button', { name: new RegExp(`^${nome},`) }).click();
+      else await page.getByRole('tab', { name: new RegExp(`^${nome}`) }).click();
+      await semPreviaPorItem(page);
+    }
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

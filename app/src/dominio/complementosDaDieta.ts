@@ -44,17 +44,9 @@ export function problemaDaOrientacao(o: Orientacao): GravidadeDoProblema | undef
 export const avisoDoTitulo = (o: Orientacao): string | null =>
   (vazio(o.titulo) ? 'Sem título: o aluno lê o texto sem um nome em cima.' : null);
 
-/** O que a prévia para o aluno mostra: as orientações com algo escrito (a vazia não aparece), com a posição na lista. */
-export function orientacoesNaPrevia(lista: readonly Orientacao[]): { orientacao: Orientacao; indice: number }[] {
-  return lista.flatMap((orientacao, indice) => (vazio(orientacao.titulo) && vazio(orientacao.texto) ? [] : [{ orientacao, indice }]));
-}
-
 /** O começo do texto na linha da lista, como o aluno lê: sem os marcadores de negrito e sublinhado, numa linha só. */
 export const comecoDoTexto = (texto: string): string =>
   textoFormatado(texto).map((p) => p.map((linha) => linha.map((t) => t.texto).join('')).join(' ')).join(' ').trim();
-
-/** Prévia sem nada escrito: "Nada para mostrar ainda". */
-export const previaVazia = (texto: string | null | undefined) => vazio(texto);
 
 /**
  * Arranjo das abas Orientações e Observações pela largura medida do cartão na linha do editor (a mesma régua do Total do

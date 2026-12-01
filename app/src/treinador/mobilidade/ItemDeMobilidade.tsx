@@ -46,12 +46,6 @@ const CHEVRON = 20;
 const RAIO_DA_LINHA = 12;
 /** Altura de uma linha fechada (nome e prescrição numa linha, com os vãos): a do "Novo item". */
 const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5);
-/**
- * Teto das colunas da linha recolhida: Nome e Prescrição ficam lado a lado (na tela larga, antes, a Prescrição ia parar a
- * centenas de px do Nome) e o que sobra vai para antes da seta, que fica com o ⋯ na ponta da lista.
- */
-const TETO_DO_NOME = 360;
-const TETO_DA_PRESCRICAO = 420;
 /** Recuo horizontal do corpo do item aberto (o do estilo `corpo`). */
 const RECUO_DO_CORPO = espaco(1.5);
 const SOBRA_DO_ALVO = (ALVO_TOQUE - 32) / 2;
@@ -133,7 +127,7 @@ function CabecalhoDasColunas({ comAlca }: { comAlca: boolean }) {
       <Texto variante="rotulo" style={estilos.colunaDoNome}>Nome</Texto>
       <Texto variante="rotulo" style={estilos.colunaDaPrescricao}>Prescrição</Texto>
       <Texto variante="rotulo" style={estilos.colunaDoVideo}>Vídeo</Texto>
-      <View style={[estilos.chevron, estilos.naPonta]} />
+      <View style={estilos.chevron} />
     </View>
   );
 }
@@ -204,7 +198,7 @@ function LinhaDoItem({ item: it, posicao, total, secao, aberto, empilhado, focar
               <View style={estilos.colunaDoNome}>{textoDoNome}</View>
               <View style={estilos.colunaDaPrescricao}>{textoDaPrescricao}</View>
               <View style={estilos.colunaDoVideo} aria-hidden>{iconeDoVideo}</View>
-              <View style={[estilos.chevron, estilos.naPonta]} aria-hidden><Seta size={18} color={aberto ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>
+              <View style={estilos.chevron} aria-hidden><Seta size={18} color={aberto ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>
             </View>
           )}
         </Pressable>
@@ -386,8 +380,8 @@ function BotaoCompacto({ texto, rotulo, Icone, aoTocar }: { texto: string; rotul
 }
 
 const estilos = StyleSheet.create({
-  // A lista para na largura útil (formulário + vão + prévia): linhas de 1800 px com pouco conteúdo afastavam a seta e o ⋯ do nome.
-  lista: { gap: espaco(0.5), width: '100%', maxWidth: LARGURA_UTIL_DOS_ITENS },
+  // A lista (cabeçalho das colunas, linhas e "Novo item") tem a largura do cartão da seção: a sobra vai para as colunas (01/12).
+  lista: { gap: espaco(0.5), width: '100%' },
   // Cada item é um cartão no fundo `superficie2`, a 6 px um do outro (o mesmo vão das séries).
   linhas: { gap: 6 },
   // Borda sempre presente (transparente), para nada pular quando o item abre ou ganha pendência.
@@ -400,12 +394,12 @@ const estilos = StyleSheet.create({
   cabecalho: { paddingLeft: espaco(0.5) + 1.5 + espaco(1), paddingRight: ALVO_TOQUE + espaco(0.5) + 1.5 + espaco(1), width: 'auto' },
   cabecalhoComAlca: { paddingLeft: espaco(0.5) + 1.5 + LARGURA_DA_ALCA + espaco(0.25) + espaco(1) },
   colunaDoNumero: { width: LARGURA_DO_NUMERO, alignItems: 'center' },
-  colunaDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 100, maxWidth: TETO_DO_NOME },
-  colunaDaPrescricao: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 100, maxWidth: TETO_DA_PRESCRICAO },
-  colunaDoVideo: { width: LARGURA_DO_VIDEO, alignItems: 'center' },
+  // Nome | Prescrição | Vídeo em 3 | 3 | 2 do que sobra na linha, sem teto (01/12): antes, Nome e Prescrição paravam em 360 e
+  // 420 e a lista em 1184, e a tela larga ficava com um vão vazio à direita. O rótulo "Vídeo" e o ▶ começam na mesma borda.
+  colunaDoNome: { flexGrow: 3, flexShrink: 1, flexBasis: 0, minWidth: 100 },
+  colunaDaPrescricao: { flexGrow: 3, flexShrink: 1, flexBasis: 0, minWidth: 100 },
+  colunaDoVideo: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: LARGURA_DO_VIDEO, alignItems: 'flex-start' },
   chevron: { width: CHEVRON, alignItems: 'center' },
-  // Com Nome e Prescrição no teto, a sobra fica antes da seta (que encosta no ⋯), não entre as colunas.
-  naPonta: { marginLeft: 'auto' },
   empilhado: { flex: 1, minWidth: 0, gap: 2 },
   forte: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21, flexShrink: 1 },
   semi: { fontFamily: fontes.semi },
@@ -413,7 +407,9 @@ const estilos = StyleSheet.create({
     width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75),
     borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5),
   },
-  corpo: { gap: espaco(2), paddingHorizontal: RECUO_DO_CORPO, paddingTop: espaco(0.5), paddingBottom: espaco(1.5) },
+  // O item aberto tem a largura da lista, mas o conteúdo (formulário de 760, vão e prévia de até 400, e o rodapé) para na largura
+  // útil: o rodapé fica junto da prévia, não na ponta de uma linha de 1600 px.
+  corpo: { gap: espaco(2), paddingHorizontal: RECUO_DO_CORPO, paddingTop: espaco(0.5), paddingBottom: espaco(1.5), maxWidth: LARGURA_UTIL_DOS_ITENS + 2 * RECUO_DO_CORPO },
   lado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_PREVIA_DO_ITEM },
   empilhadoNoCorpo: { gap: espaco(2) },
   // O formulário fica com a sobra até os 760 (peso 1000) e só então a prévia cresce dos 340 aos 400 (peso 1).

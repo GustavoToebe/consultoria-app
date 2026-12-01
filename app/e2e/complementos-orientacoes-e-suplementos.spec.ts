@@ -340,10 +340,9 @@ test('suplementação em tabela: cabeçalho uma vez, nome em duas linhas, link, 
 
 // 26/11: sem o teto de 1400 nos Complementos; colunas proporcionais (Suplemento 28%, Dose 12% e Horário 10% com teto e
 // piso, Observação com o resto); nome e observação inteiros em até duas linhas. Desde 30/11 o complemento abre na coluna
-// do editor (índice à esquerda e, da `larga` em diante, o Total à direita): em 1920 ela tem uns 900 px e a prévia do aluno
-// nasce minimizada (Automática abaixo de 1360), então a tabela ocupa o cartão todo, Dose e Horário ficam no piso e o nome
-// longo usa as duas linhas e rola (como em 1280); em 3440 a prévia fica ao lado e a tabela vai até ela, ainda com mais de
-// 1400. Orientações: com a parte do editor a partir de 720, a lista fica com ~40% (`dieta-complementos-ultralarga.spec.ts`).
+// do editor (índice à esquerda e, da `larga` em diante, o Total à direita), sem prévia ao lado (01/12, D7): a tabela
+// ocupa o cartão todo; em 1920 (uns 900 px) Dose e Horário ficam no piso e o nome longo usa as duas linhas e rola (como em
+// 1280); em 3440 passa de 1400. Orientações: com a parte do editor a partir de 720, a lista fica com ~40% (`dieta-complementos-ultralarga.spec.ts`).
 for (const largura of [1920, 3440]) {
   test(`suplementação sem teto, colunas proporcionais e texto em duas linhas (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura, conteudo: {
@@ -357,18 +356,10 @@ for (const largura of [1920, 3440]) {
     await abrirComplemento(page, 'Suplementação');
     const t = (await page.getByRole('group', { name: 'Suplementação da dieta' }).boundingBox())!;
     const tabela = t.width;
-    const previa = page.getByRole('region', { name: 'Como o aluno vê' });
-    if (ultralarga) {
-      expect(tabela).toBeGreaterThan(1400);
-      // Sem teto: a tabela vai até a prévia ao lado (o vão entre as duas é de 24).
-      const pv = (await previa.boundingBox())!;
-      expect(pv.x - (t.x + t.width)).toBeGreaterThanOrEqual(0);
-      expect(pv.x - (t.x + t.width)).toBeLessThan(24 + 2);
-    } else {
-      // Sem teto: com a prévia minimizada, a tabela ocupa a largura toda do cartão.
-      await expect(previa).toHaveCount(0);
-      expect(Math.abs(tabela - (await larguraInterna(cartao(page))))).toBeLessThan(2);
-    }
+    // Sem teto e sem prévia ao lado: a tabela ocupa a largura toda do cartão.
+    await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+    expect(Math.abs(tabela - (await larguraInterna(cartao(page))))).toBeLessThan(2);
+    if (ultralarga) expect(tabela).toBeGreaterThan(1400);
     const celula = async (rotulo: string) => (await cartao(page).getByText(rotulo, { exact: true }).locator('..').boundingBox())!.width;
     const linha = tabela - 2 * 9; // a faixa tem 1 px de borda e 8 de recuo de cada lado
     const entre = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -419,17 +410,16 @@ function semSobreposicao(caixas: { x: number; y: number; width: number }[]) {
   }
 }
 
-// 30/11: na coluna do editor. Em 1920 (prévia minimizada) a linha vai na largura toda do item; em 3440 (prévia ao lado),
-// passa de 1400 como antes.
+// 30/11: na coluna do editor, sem prévia ao lado (01/12, D7): a linha vai na largura toda do item; em 3440 passa de 1400.
 for (const largura of [1920, 3440]) {
   test(`outros sem teto: Dose e Horário até o teto, Nome e Observação com o resto, sem sobreposição (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura, conteudo: { ...CONTEUDO, ergogenicos: OUTROS_LONGOS } });
     const ultralarga = largura === 3440;
     await abrirComplemento(page, 'Outros');
     await expect(page.getByRole('heading', { name: /^#1 · Medicação fictícia/ })).toBeVisible();
-    if (!ultralarga) await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
-    // O item (borda de 1 e recuo de 12 de cada lado) tem a largura do conteúdo do cartão com a prévia minimizada.
-    const doItem = ultralarga ? null : (await larguraInterna(cartao(page))) - 2 * 13;
+    await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
+    // O item (borda de 1 e recuo de 12 de cada lado) tem a largura do conteúdo do cartão.
+    const doItem = (await larguraInterna(cartao(page))) - 2 * 13;
     let fimDaLinha = 0;
     for (const i of [0, 1]) {
       const [nome, dose, horario] = await caixasDoItem(page, i, ['Nome', 'Dose prescrita', 'Horário']);
@@ -440,10 +430,10 @@ for (const largura of [1920, 3440]) {
       expect(horario.width).toBeGreaterThanOrEqual(104);
       expect(horario.width).toBeLessThanOrEqual(201);
       expect(nome.width).toBeGreaterThan(dose.width + horario.width);
-      // Sem teto: a linha vai na largura toda do item (mais de 1400 na ultralarga, com a prévia ao lado).
+      // Sem teto: a linha vai na largura toda do item (mais de 1400 na ultralarga).
       const daLinha = horario.x + horario.width - nome.x;
-      if (doItem === null) expect(daLinha).toBeGreaterThan(1400);
-      else expect(Math.abs(daLinha - doItem)).toBeLessThan(2);
+      expect(Math.abs(daLinha - doItem)).toBeLessThan(2);
+      if (ultralarga) expect(daLinha).toBeGreaterThan(1400);
     }
     await page.getByRole('button', { name: 'Mais detalhes (princípio ativo, concentração, observação)' }).first().click();
     const [principio, concentracao, prescricao, observacao] = await caixasDoItem(page, 0, ['Princípio ativo', 'Concentração', 'Prescrição (opcional)', 'Observação']);

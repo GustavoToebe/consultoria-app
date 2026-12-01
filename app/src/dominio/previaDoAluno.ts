@@ -1,4 +1,4 @@
-import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, TreinoAtual, VersaoDetalhe } from '../api/tipos';
+import type { Configuracao, ConteudoDieta, ConteudoTreino, ExercicioPlano, FatoresDoAlimento, Serie, TreinoAtual, VersaoDetalhe } from '../api/tipos';
 import { normalizarDieta } from './dieta';
 import { normalizarTreino } from './editorTreino';
 import { dataDaTela } from './formatos';
@@ -47,6 +47,38 @@ function versaoDaPrevia<C>(e: PlanoNoEditor<C>, agora: Date, tituloPadrao: strin
 export function treinoDaPrevia(e: PlanoNoEditor<ConteudoTreino>, agora: Date): TreinoAtual {
   const { id, ...resto } = versaoDaPrevia(e, agora, 'Treino');
   return { ...resto, versaoId: id, conteudo: normalizarTreino(e.conteudo) };
+}
+
+/**
+ * "Ver como o aluno" da receita de séries do Planejamento (D7 de 01/12): as séries num exercício de exemplo, o único de uma
+ * sessão sem nome nem dia, com a metodologia da consultoria (os nomes FS e WS são os dela). Nada é inventado: o exercício
+ * não tem nome (a tela diz "Exercício"), vídeo, observação nem carga; `progressao` ligada para não aparecer o "Foco em
+ * controle" do Como fazer.
+ */
+export function planoDaReceitaDeSeries(receita: { id: string; nome: string }, series: Serie[], config: Configuracao): PlanoNoEditor<ConteudoTreino> {
+  const exercicio: ExercicioPlano = { uid: 'receita', exercicioId: null, nome: '', modalidade: null, videoUrl: null, observacao: null, progressao: true, unidade: 'kg', series };
+  return {
+    plano: { id: receita.id, versaoPublicada: 0 },
+    titulo: receita.nome,
+    inicio: '',
+    fim: '',
+    conteudo: {
+      metodologia: { id: receita.id, nome: '', configuracao: config },
+      objetivo: null,
+      orientacoes: null,
+      sessoes: [{ uid: 'receita', nome: '', diaSemana: null, tipo: 'TREINO', frequenciaSemanal: null, observacao: null, cardio: null, exercicios: [exercicio], grupos: [] }],
+    },
+  };
+}
+
+/**
+ * "Ver como o aluno" do modelo de uma refeição do Planejamento (01/12): só as refeições do modelo (a raiz, que é onde o
+ * "Salvar como modelo" e o editor de uma refeição as guardam), numa dieta sem mais nada. Orientações, observações,
+ * suplementação, água, objetivo e o resto que um conteúdo antigo possa trazer ficam de fora: o aluno veria só a refeição.
+ * Passa depois por `dietaDaPrevia`, como a dieta.
+ */
+export function planoDaRefeicao(e: PlanoNoEditor<ConteudoDieta>): PlanoNoEditor<ConteudoDieta> {
+  return { ...e, conteudo: { ...normalizarDieta(null), refeicoes: e.conteudo.refeicoes } };
 }
 
 /**

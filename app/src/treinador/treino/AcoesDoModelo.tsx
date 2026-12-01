@@ -17,6 +17,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { AplicarAoAluno } from '../planejamento/AplicarAoAluno';
 import { usoDoModelo } from '../planejamento/modelos';
+import { BotaoVerComoAluno, type PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
 
 interface Props {
@@ -31,6 +32,8 @@ interface Props {
   aoRecarregar: () => void;
   /** O modelo como está no servidor: com ele, "Aplicar ao aluno" (só para o que se aplica e a quem pode). */
   receita?: Receita | null;
+  /** Com ela, "Ver como o aluno" antes do "Aplicar ao aluno" (o mesmo da `BarraDoModelo`, D7 de 01/12). */
+  previa?: () => PreviaDoPlano;
 }
 
 /**
@@ -40,7 +43,7 @@ interface Props {
  * pílula (pedido do Gustavo; a D12 da barra continua neutra), e o motivo dos botões desabilitados na `DicaDoBotao`, porque
  * escrito embaixo quebraria a faixa. Os outros estados (salvo, salvando, falha, conflito) usam o `Selo` de sempre.
  */
-export function AcoesDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, desabilitado, motivo, aoSalvar, aoRecarregar, receita }: Props) {
+export function AcoesDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, desabilitado, motivo, aoSalvar, aoRecarregar, receita, previa }: Props) {
   const { pode } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
@@ -60,6 +63,7 @@ export function AcoesDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, des
         {/* A falha ao salvar fica à vista: sem ela, quem fecha a aba perde o trabalho sem saber. */}
         {situacao === 'erro' && mensagemDeErro ? <Texto variante="pequeno" cor={cores.perigo} style={estilos.erro}>{mensagemDeErro}</Texto> : null}
       </View>
+      {previa ? <BotaoVerComoAluno previa={previa} /> : null}
       {aplicavel ? (
         <DicaDoBotao rotulo="Aplicar ao aluno" motivo={pendente ? 'Salve o modelo antes.' : undefined}>
           {(m) => <Botao rotulo="Aplicar ao aluno" tipo="secundario" Icone={UserPlus} desabilitado={pendente} motivo={m} aoTocar={() => setAplicando(true)} />}
@@ -84,13 +88,13 @@ export function AcoesDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, des
 }
 
 /** As mesmas ações para o editor de treino (o `usePlanoEditor`), no molde da `BarraDoModeloDoEditor`: troca de uma linha. */
-export function AcoesDoModeloDoEditor<C>({ editor, receita }: { editor: ReturnType<typeof usePlanoEditor<C>>; receita?: Receita | null }) {
+export function AcoesDoModeloDoEditor<C>({ editor, receita, previa }: { editor: ReturnType<typeof usePlanoEditor<C>>; receita?: Receita | null; previa?: () => PreviaDoPlano }) {
   const { avisar } = useAviso();
   const e = editor.estado;
   if (!e) return null;
   return (
     <AcoesDoModelo situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} salvando={false}
-      desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar} receita={receita}
+      desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar} receita={receita} previa={previa}
       aoSalvar={() => void editor.salvar().then((ok) => avisar(ok ? 'Modelo salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o modelo.'), ok ? 'sucesso' : 'perigo'))} />
   );
 }

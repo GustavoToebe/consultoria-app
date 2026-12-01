@@ -11,8 +11,8 @@ export function secaoEmEdicao<S extends { uid: string }>(secoes: readonly S[], e
 /**
  * Larguras do item aberto e das linhas da seção (correção de 30/11): na tela larga o formulário esticava até 1400 px para
  * valores curtos e as colunas Nome e Prescrição ficavam a centenas de px uma da outra. O formulário para nos 760; a prévia
- * do item tem de 340 a 400; a lista inteira (cabeçalho das colunas, linhas, "Novo item" e o item aberto) para na soma dos
- * dois com o vão, e o resto do cartão fica livre (as três colunas da tela continuam enchendo a área).
+ * do item tem de 340 a 400; o conteúdo do item aberto (formulário, vão, prévia e rodapé) para na soma dos dois com o vão. As
+ * linhas recolhidas, não (01/12): Nome | Prescrição | Vídeo dividem a largura do cartão em 3 | 3 | 2, sem vão vazio à direita.
  */
 export const LARGURA_DO_FORMULARIO_DO_ITEM = 760;
 export const LARGURA_DA_PREVIA_DO_ITEM = 340;
