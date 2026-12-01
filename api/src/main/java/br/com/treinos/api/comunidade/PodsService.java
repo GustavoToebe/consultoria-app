@@ -24,8 +24,9 @@ import java.util.UUID;
 /**
  * Pods da comunidade (V082): grupos pequenos, criados e preenchidos só pela equipe ({@code COMUNIDADE_MODERAR}). Um aluno está em
  * no máximo um pod; só entra aluno ativo, não anonimizado e com acesso ({@code usuario_id}); o teto é de {@value #TETO} membros.
- * O nome do pod (texto livre) e quem está em qual pod nunca vão a log nem à auditoria: os resumos são fixos. Não há "excluir pod"
- * na v1 (o post do pod é {@code ON DELETE NO ACTION}, que barra apagar o pod com post, e o grupo vazio não custa nada).
+ * O nome do pod (texto livre) e quem está em qual pod nunca vão a log nem à auditoria: os resumos são fixos. Excluir o pod apaga
+ * em definitivo os posts dele (o post do pod é {@code ON DELETE NO ACTION} de propósito, para nunca virar post do mural geral) e
+ * devolve os alunos ao "sem pod" ({@code aluno.pod_id} é {@code ON DELETE SET NULL}).
  */
 @Service
 @Transactional
@@ -37,15 +38,19 @@ public class PodsService {
 
     static final String RESUMO_CRIADO = "Criou um pod da comunidade.";
     static final String RESUMO_ALTERADO = "Renomeou um pod da comunidade.";
+    static final String RESUMO_EXCLUIDO = "Excluiu um pod da comunidade.";
     static final String RESUMO_ALUNO_ALTERADO = "Alterou o pod de um aluno.";
 
     private final ComunidadePodRepository pods;
     private final AlunoRepository alunos;
+    private final ComunidadeMuralPostRepository posts;
     private final Auditoria auditoria;
 
-    public PodsService(ComunidadePodRepository pods, AlunoRepository alunos, Auditoria auditoria) {
+    public PodsService(ComunidadePodRepository pods, AlunoRepository alunos, ComunidadeMuralPostRepository posts,
+                       Auditoria auditoria) {
         this.pods = pods;
         this.alunos = alunos;
+        this.posts = posts;
         this.auditoria = auditoria;
     }
 
@@ -53,14 +58,16 @@ public class PodsService {
     @Transactional(readOnly = true)
     public List<PodResumo> listar() {
         Map<UUID, AlunoRepository.ContagemDoPod> contagens = contagens();
-        return pods.findAllByOrderByNomeAscIdAsc().stream().map(p -> resumo(p, contagens.get(p.getId()))).toList();
+        Map<UUID, Long> publicacoes = publicacoes();
+        return pods.findAllByOrderByNomeAscIdAsc().stream()
+                .map(p -> resumo(p, contagens.get(p.getId()), publicacoes.getOrDefault(p.getId(), 0L))).toList();
     }
 
     public PodResumo criar(String nome) {
         ComunidadePod pod = new ComunidadePod(nomeLimpo(nome));
         salvar(pod);
         auditoria.registrarEvento("POD_CRIADO", "COMUNIDADE_POD", pod.getId(), RESUMO_CRIADO);
-        return resumo(pod, contagens().get(pod.getId()));
+        return resumo(pod, null, 0);
     }
 
     /** Renomear; a auditoria só sai se o nome mudou. */
@@ -72,7 +79,20 @@ public class PodsService {
             salvar(pod);
             auditoria.registrarEvento("POD_ALTERADO", "COMUNIDADE_POD", pod.getId(), RESUMO_ALTERADO);
         }
-        return resumo(pod, contagens().get(pod.getId()));
+        return resumo(pod, contagens().get(pod.getId()), publicacoes().getOrDefault(pod.getId(), 0L));
+    }
+
+    /**
+     * Exclui o pod, vazio ou não: os alunos voltam a "sem pod" (SET NULL no banco) e os posts do grupo são apagados em definitivo
+     * antes, pela consultoria do próprio pod (a FK do post é NO ACTION e barraria). Os filhos do post saem em cascata e foto e capa
+     * do mural ficam no banco, então não há fila de remoção de arquivo. Pod inexistente ou de outra consultoria: 404 igual.
+     */
+    public void excluir(UUID id) {
+        ComunidadePod pod = pods.travar(id).orElseThrow(() -> new NaoEncontradoException("Pod não encontrado."));
+        posts.apagarDoPod(pod.getConsultoriaId(), pod.getId());
+        pods.delete(pod);
+        pods.flush();
+        auditoria.registrarEvento("POD_EXCLUIDO", "COMUNIDADE_POD", id, RESUMO_EXCLUIDO);
     }
 
     /**
@@ -148,7 +168,14 @@ public class PodsService {
         return mapa;
     }
 
-    private static PodResumo resumo(ComunidadePod p, AlunoRepository.ContagemDoPod c) {
-        return new PodResumo(p.getId(), p.getNome(), c == null ? 0 : c.getMembros(), c != null && c.getMenores() > 0, p.getCriadoEm());
+    private Map<UUID, Long> publicacoes() {
+        Map<UUID, Long> mapa = new HashMap<>();
+        posts.contagensDosPods().forEach(c -> mapa.put(c.getPodId(), c.getTotal()));
+        return mapa;
+    }
+
+    private static PodResumo resumo(ComunidadePod p, AlunoRepository.ContagemDoPod c, long publicacoes) {
+        return new PodResumo(p.getId(), p.getNome(), c == null ? 0 : c.getMembros(), c != null && c.getMenores() > 0, publicacoes,
+                p.getCriadoEm());
     }
 }

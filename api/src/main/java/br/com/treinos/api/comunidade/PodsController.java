@@ -6,6 +6,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PodResumo;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +43,14 @@ public class PodsController {
     @PutMapping("/comunidade/pods/{id}")
     public PodResumo alterar(@PathVariable UUID id, @RequestBody @Valid PodRequest request) {
         return pods.alterar(id, request.nome());
+    }
+
+    /** Exclui o pod, vazio ou com alunos e publicações (os posts do grupo são apagados em definitivo); 204, 404 se não existe. */
+    @PreAuthorize("hasAuthority('PERM_COMUNIDADE_MODERAR')")
+    @DeleteMapping("/comunidade/pods/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable UUID id) {
+        pods.excluir(id);
+        return ResponseEntity.noContent().build();
     }
 
     /** {@code podId} nulo tira o aluno do pod; 204. */

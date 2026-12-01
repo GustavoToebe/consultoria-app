@@ -175,7 +175,7 @@ const POSTS: PostDoMural[] = [
   { ...POST, id: 'm3', texto: 'Aviso fictício: novos vídeos de técnica na aba Vídeos.', criadoEm: '2026-10-17T09:00:00-03:00' },
   { ...POST, id: 'm4', texto: 'Aviso fictício: lembrete de enviar a atualização até domingo.', criadoEm: '2026-10-16T09:00:00-03:00', totalComentarios: 4 },
 ];
-const PODS: PodResumo[] = [{ id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: false, criadoEm: '2026-10-10T12:00:00-03:00' }];
+const PODS: PodResumo[] = [{ id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: false, publicacoes: 0, criadoEm: '2026-10-10T12:00:00-03:00' }];
 const pagina = (content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
 
 async function abrirComunidade(page: Page, aba: 'videos' | 'mural', aulas = AULAS_CHEIAS) {

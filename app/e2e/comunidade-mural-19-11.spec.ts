@@ -30,7 +30,7 @@ const ENQUETE_NOVA: PostDoMural = {
   enquete: { ...ENQUETE.enquete!, encerraEm: null, participantes: 0, opcoes: ENQUETE.enquete!.opcoes.map((o) => ({ ...o, votos: 0 })) },
 };
 const CONVERSA: PostDoMural = { ...BASE, id: 'm4', autorId: 'u2', autorNome: 'Aluno Fictício', autorEhAluno: true, texto: 'Treino de teste concluído.', totalComentarios: 2 };
-const POD: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: false, criadoEm: '2026-11-10T12:00:00-03:00' };
+const POD: PodResumo = { id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h', membros: 5, temMenor: false, publicacoes: 0, criadoEm: '2026-11-10T12:00:00-03:00' };
 const POD_2: PodResumo = { ...POD, id: 'd0000000-0000-4000-8000-0000000000b2', nome: 'Turma da noite', membros: 3 };
 
 const pagina = (...content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });

@@ -176,7 +176,8 @@ class PodsIntegrationTest extends AbstractIntegrationTest {
                 assertThat(p.get("membros").asInt()).isEqualTo(1);
             }
             assertThat(p.get("temMenor").asBoolean()).isFalse();
-            assertThat(p.propertyNames()).containsExactlyInAnyOrder("id", "nome", "membros", "temMenor", "criadoEm");
+            assertThat(p.propertyNames()).containsExactlyInAnyOrder("id", "nome", "membros", "temMenor", "publicacoes", "criadoEm");
+            assertThat(p.get("publicacoes").asInt()).isZero();
         }
 
         String nome = lista.get(0).get("nome").asString();
@@ -728,5 +729,165 @@ class PodsIntegrationTest extends AbstractIntegrationTest {
         // SET NULL só na coluna do pod: a consultoria do aluno continua intacta.
         assertThat(podDoBanco(alunoA)).isNull();
         assertThat(contar("select count(*) from aluno where id = ? and consultoria_id is not null", alunoA)).isEqualTo(1);
+    }
+
+    // ---- excluir pod ----
+
+    private static final List<String> FILHOS_DO_POST = List.of("comunidade_mural_comentario", "comunidade_mural_reacao",
+            "comunidade_mural_denuncia", "comunidade_mural_foto", "comunidade_enquete_opcao", "comunidade_enquete_voto", "comunidade_capa");
+
+    /** Quantas linhas de cada tabela filha apontam para algum dos posts. */
+    private Map<String, Integer> filhosDosPosts(List<String> postIds) {
+        Map<String, Integer> soma = new LinkedHashMap<>();
+        for (String tabela : FILHOS_DO_POST) {
+            int total = 0;
+            for (String id : postIds) {
+                total += contar("select count(*) from " + tabela + " where post_id = ?::uuid", id);
+            }
+            soma.put(tabela, total);
+        }
+        return soma;
+    }
+
+    private JsonNode resumoDoPod(String pod) throws Exception {
+        return api.get("/comunidade/pods", admin, 200).valueStream().filter(p -> p.get("id").asString().equals(pod))
+                .findFirst().orElse(null);
+    }
+
+    @Test
+    void excluirPodVazioDa204AuditaComResumoFixoEDepoisDa404() throws Exception {
+        String nome = "Vazio Fictício " + UUID.randomUUID().toString().substring(0, 8);
+        String pod = criarPod(nome);
+        api.delete("/comunidade/pods/" + pod, admin, 204);
+
+        assertThat(resumoDoPod(pod)).isNull();
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", pod)).isZero();
+        assertThat(contar("select count(*) from auditoria where acao = 'POD_EXCLUIDO' and entidade_id = ?::uuid", pod)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select resumo from auditoria where acao = 'POD_EXCLUIDO' and entidade_id = ?::uuid",
+                String.class, pod)).isEqualTo("Excluiu um pod da comunidade.");
+        assertThat(contar("select count(*) from auditoria where consultoria_id = ? and resumo like ?", consultoria(), "%" + nome + "%"))
+                .isZero();
+        api.delete("/comunidade/pods/" + pod, admin, 404);
+        // Os outros pods e seus alunos ficam como estavam.
+        assertThat(podDoBanco(alunoA)).isEqualTo(UUID.fromString(podX));
+    }
+
+    @Test
+    void excluirPodComAlunosEPostsApagaTudoDoGrupoEPreservaOResto() throws Exception {
+        jdbc.update("update aluno set data_nascimento = ? where id = ?", LocalDate.now(Fuso.BRASILIA).minusYears(25), alunoA);
+        api.put("/comunidade/configuracao", admin, Map.of("alunosPublicam", true, "alunosAnexamFotos", true), 200);
+        List<String> doPod = new ArrayList<>();
+
+        // Post com foto, comentário, reação e denúncia.
+        String foto = enviarFoto(loginA);
+        Map<String, Object> comFoto = post("Texto fictício com foto", podX);
+        comFoto.put("fotoIds", List.of(foto));
+        String postFoto = api.post(ALUNO, loginA, comFoto, 200).get("id").asString();
+        doPod.add(postFoto);
+        api.post(ALUNO + "/" + postFoto + "/comentarios", loginB, Map.of("texto", "Oi pod"), 200);
+        api.put(ALUNO + "/" + postFoto + "/reacoes/CURTIR", loginB, Map.of(), 204);
+        api.post(ALUNO + "/" + postFoto + "/denuncias", loginB, Map.of("motivo", "SPAM"), 204);
+
+        // Enquete com voto.
+        Map<String, Object> corpoEnquete = new LinkedHashMap<>();
+        corpoEnquete.put("tipo", "ENQUETE");
+        corpoEnquete.put("texto", "Qual horário prefere?");
+        corpoEnquete.put("opcoes", List.of("Manhã", "Noite"));
+        corpoEnquete.put("podId", podX);
+        JsonNode enquete = api.post(EQUIPE, admin, corpoEnquete, 200);
+        String postEnquete = enquete.get("id").asString();
+        doPod.add(postEnquete);
+        api.put(ALUNO + "/" + postEnquete + "/votos", loginA,
+                Map.of("opcaoIds", List.of(enquete.get("enquete").get("opcoes").get(0).get("id").asString())), 200);
+
+        // Vídeo com capa.
+        String capa = enviarCapa();
+        Map<String, Object> video = new LinkedHashMap<>();
+        video.put("tipo", "VIDEO");
+        video.put("texto", "Vídeo fictício do pod");
+        video.put("videoUrl", "https://exemplo.test/v");
+        video.put("capaId", capa);
+        video.put("podId", podX);
+        doPod.add(api.post(EQUIPE, admin, video, 200).get("id").asString());
+
+        // Post oculto pela moderação também conta e também some.
+        String oculto = postDoAluno(loginB, "Texto fictício a ocultar", podX);
+        api.delete(EQUIPE + "/" + oculto, admin, 204);
+        doPod.add(oculto);
+
+        // O que não é do grupo: um post do mural geral e um do outro pod.
+        String geral = postDoAluno(loginD, "Texto fictício geral", null);
+        String doOutroPod = postDoAluno(loginC, "Texto fictício do outro pod", podY);
+
+        // Fixture de verdade: cada tabela filha tem linha antes de excluir, e a lista traz a contagem de publicações.
+        assertThat(filhosDosPosts(doPod)).allSatisfy((tabela, total) -> assertThat(total).as(tabela).isPositive());
+        assertThat(contar("select count(*) from comunidade_mural_foto where id = ?::uuid", foto)).isEqualTo(1);
+        assertThat(contar("select count(*) from comunidade_capa where id = ?::uuid", capa)).isEqualTo(1);
+        assertThat(resumoDoPod(podX).get("publicacoes").asInt()).isEqualTo(4);
+        assertThat(resumoDoPod(podX).get("membros").asInt()).isEqualTo(2);
+        assertThat(resumoDoPod(podY).get("publicacoes").asInt()).isEqualTo(1);
+
+        api.delete("/comunidade/pods/" + podX, admin, 204);
+
+        // Pod, posts e anexos sumiram do banco; os alunos voltaram a "sem pod".
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", podX)).isZero();
+        for (String id : doPod) {
+            assertThat(contar("select count(*) from comunidade_mural_post where id = ?::uuid", id)).isZero();
+        }
+        assertThat(contar("select count(*) from comunidade_mural_post where pod_id = ?::uuid", podX)).isZero();
+        assertThat(filhosDosPosts(doPod)).allSatisfy((tabela, total) -> assertThat(total).as(tabela).isZero());
+        assertThat(contar("select count(*) from comunidade_mural_foto where id = ?::uuid", foto)).isZero();
+        assertThat(contar("select count(*) from comunidade_capa where id = ?::uuid", capa)).isZero();
+        assertThat(podDoBanco(alunoA)).isNull();
+        assertThat(podDoBanco(alunoB)).isNull();
+        assertThat(contar("select count(*) from aluno where id in (?, ?) and consultoria_id is not null", alunoA, alunoB)).isEqualTo(2);
+        assertThat(podDoBanco(alunoC)).isEqualTo(UUID.fromString(podY));
+
+        // Nada do grupo vaza para o mural geral nem para a fila de denúncias; o que não era do grupo continua.
+        assertThat(ids(api.get(ALUNO, loginD, 200))).containsExactly(geral);
+        assertThat(ids(api.get(EQUIPE, admin, 200))).containsExactly(geral);
+        assertThat(ids(api.get(EQUIPE + "?denunciados=true", admin, 200))).doesNotContainAnyElementsOf(doPod);
+        assertThat(ids(api.get(ALUNO + "?podId=" + podY, loginC, 200))).containsExactly(doOutroPod);
+        api.get(ALUNO + "?podId=" + podX, loginA, 404);
+        api.get(EQUIPE + "?podId=" + podX, admin, 404);
+        assertThat(api.get("/aluno/comunidade/configuracao", loginA, 200).get("pod").isNull()).isTrue();
+        assertThat(resumoDoPod(podX)).isNull();
+        assertThat(resumoDoPod(podY).get("publicacoes").asInt()).isEqualTo(1);
+
+        assertThat(contar("select count(*) from auditoria where acao = 'POD_EXCLUIDO' and entidade_id = ?::uuid", podX)).isEqualTo(1);
+    }
+
+    @Test
+    void excluirPodInexistenteOuDeOutraConsultoriaDa404IgualENaoApagaNadaDela() throws Exception {
+        JsonNode outroAdmin = api.novoTreinador();
+        String podDeOutra = api.post("/comunidade/pods", outroAdmin,
+                Map.of("nome", "Pod de outra " + UUID.randomUUID().toString().substring(0, 8)), 200).get("id").asString();
+        String postDeOutra = api.post(EQUIPE, outroAdmin, post("Aviso fictício da outra consultoria", podDeOutra), 200)
+                .get("id").asString();
+        String postDoPodX = postDoAluno(loginA, "Texto fictício do pod", podX);
+
+        mesmoErro(api.delete("/comunidade/pods/" + podDeOutra, admin, 404), api.delete("/comunidade/pods/" + UUID.randomUUID(), admin, 404));
+        api.delete("/comunidade/pods/" + podX, outroAdmin, 404);
+
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", podDeOutra)).isEqualTo(1);
+        assertThat(contar("select count(*) from comunidade_mural_post where id = ?::uuid", postDeOutra)).isEqualTo(1);
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", podX)).isEqualTo(1);
+        assertThat(contar("select count(*) from comunidade_mural_post where id = ?::uuid", postDoPodX)).isEqualTo(1);
+        assertThat(podDoBanco(alunoA)).isEqualTo(UUID.fromString(podX));
+        assertThat(contar("select count(*) from auditoria where acao = 'POD_EXCLUIDO' and entidade_id in (?::uuid, ?::uuid)",
+                podDeOutra, podX)).isZero();
+    }
+
+    @Test
+    void excluirPodExigeComunidadeModerar() throws Exception {
+        JsonNode semPermissao = membro(Set.of("TREINO_LER"));
+        api.delete("/comunidade/pods/" + podX, semPermissao, 403);
+        api.delete("/comunidade/pods/" + podX, loginA, 403);
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", podX)).isEqualTo(1);
+        assertThat(podDoBanco(alunoA)).isEqualTo(UUID.fromString(podX));
+
+        JsonNode moderador = membro(Set.of("TREINO_LER", "COMUNIDADE_MODERAR"));
+        api.delete("/comunidade/pods/" + podX, moderador, 204);
+        assertThat(contar("select count(*) from comunidade_pod where id = ?::uuid", podX)).isZero();
     }
 }

@@ -111,8 +111,9 @@ public final class ComunidadeDtos {
     /**
      * Pod (V082): grupo pequeno com mural próprio. {@code membros} é a contagem; {@code temMenor} só diz se algum membro nasceu
      * depois de 18 anos atrás (sem nome nem idade; quem não tem data de nascimento não conta). Nunca lista de membros.
+     * {@code publicacoes} é quantos posts o grupo tem (inclusive ocultos), todos apagados junto se o grupo for excluído.
      */
-    public record PodResumo(UUID id, String nome, long membros, boolean temMenor, Instant criadoEm) {}
+    public record PodResumo(UUID id, String nome, long membros, boolean temMenor, long publicacoes, Instant criadoEm) {}
 
     /** Corpo do {@code POST}/{@code PUT /comunidade/pods}; 2 a 40 caracteres depois do strip (o serviço confere). */
     public record PodRequest(@NotNull @Size(max = 200) String nome) {}

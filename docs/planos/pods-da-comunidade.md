@@ -86,3 +86,12 @@ Aluno criar pod, pod com a equipe como membro, convite por código, mensagem dir
 
 ## O que ficou para trás
 - Não conferido: `FotosDoMuralService` (se a foto olha o post), chamadores de `criarOpcoes` e `ligarAoPost`, corpo dos controllers, componentes de tela, testes existentes da comunidade.
+
+## Excluir grupo (30/11/2026, lote da Comunidade; branch `excluir-pod-comunidade`)
+Decisão do Gustavo: o treinador pode excluir **qualquer** grupo (vazio ou com alunos e publicações), sem migration.
+- API: `DELETE /comunidade/pods/{id}` (`COMUNIDADE_MODERAR`, 204; 404 igual para inexistente e de outra consultoria). `PodsService.excluir` trava o pod, apaga os posts dele e depois o pod. Os alunos saem do grupo pela FK `ON DELETE SET NULL (pod_id)` (V082). Os posts saem **antes** do pod porque `fk_comunidade_mural_post_pod` é `NO ACTION` de propósito (nunca vazar post privado para o mural geral). Comentário, reação, foto, denúncia, enquete, voto e capa vão em cascata; foto e capa do mural são `bytea` no banco, então **não há objeto no R2 nem fila `foto_remocao`** (o pedido original previa R2; o código não usa). `PodResumo` ganhou `publicacoes` (todos os posts do grupo, inclusive ocultos).
+- Auditoria `POD_EXCLUIDO` com resumo fixo "Excluiu um pod da comunidade." (nunca o nome); espelhos em `acoesAuditoria.ts` e `categoriasDeAuditoria.ts` (Configurações).
+- App: Trash2 em cada grupo da seção Grupos; painel de perigo dentro da Folha ("Excluir o grupo?"); com publicações, digitar o nome habilita o botão; 404 vale como já excluído; a tela da Comunidade recarrega grupos, mural e a fila de denunciadas e volta para "Geral" se o grupo aberto era o excluído.
+- Testes: `PodsIntegrationTest`, `excluirGrupo.test.ts`, `acoesAuditoria.test.ts`, e2e `pods-da-comunidade.spec.ts`.
+- Aberto: link ou notificação para post apagado (ver relatório do lote); `PodResumo.publicacoes` novo: app antigo ignora o campo.
+
