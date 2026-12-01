@@ -8,6 +8,7 @@ import { destinoDoErro } from '../../dominio/liberacaoDePlano';
 import { detalheDoModelo } from '../../dominio/modelos';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
+import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 
@@ -23,6 +24,27 @@ interface Estado<C> {
   /** Cada alteração soma 1; `salvoEm` é a revisão que o servidor já tem. */
   revisao: number;
   salvoEm: number;
+  /** O que o servidor tem (lido ou o último salvamento): desfazer até ele deixa a tela sem alteração pendente. */
+  salvo: Salvo<C>;
+  /** Desfazer e refazer do conteúdo (`dominio/historicoDoEditor`), só em memória. */
+  historico: Historico<C>;
+}
+
+interface Salvo<C> {
+  titulo: string;
+  inicio: string;
+  fim: string;
+  conteudo: C;
+}
+
+/** A tela difere do que o servidor tem? (o conteúdo é imutável: comparar a referência basta) */
+const difereDoSalvo = <C,>(e: Estado<C>) =>
+  e.conteudo !== e.salvo.conteudo || e.titulo !== e.salvo.titulo || e.inicio !== e.salvo.inicio || e.fim !== e.salvo.fim;
+
+/** Nome e chave de uma alteração para o "Desfazer: <rótulo>"; sem chave, cada alteração é uma entrada. */
+export interface OpcoesDaAlteracao {
+  rotulo?: string;
+  chave?: string;
 }
 
 export type ResultadoPublicacao =
@@ -53,7 +75,14 @@ function problemas(erro: ErroApi): Problema[] {
  * → "recarregar") e publica com erros/avisos do validador da API. Com alteração pendente, sair da tela passa pela
  * `GuardaDeSaida` ("Sair sem salvar?"). O publicado nunca muda: publicar cria a versão seguinte.
  */
-export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, normalizar: (c: unknown) => C, modelo = false) {
+export function usePlanoEditor<C>(
+  tipo: TipoPlano,
+  id: string | undefined,
+  normalizar: (c: unknown) => C,
+  modelo = false,
+  /** Dá nome à alteração pelo antes e depois (`dominio/rotuloDaMudanca` no treino); sem ela, "Alteração". */
+  rotular?: (antes: C, depois: C) => OpcoesDaAlteracao | null,
+) {
   const [estado, setEstado] = useState<Estado<C> | null>(null);
   const [erroCarga, setErroCarga] = useState<unknown>(null);
   const [rodada, setRodada] = useState(0);
@@ -70,24 +99,18 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
   /** Texto da última falha ao salvar, lido logo depois de `await salvar()` (o estado ainda não chegou). */
   const falhaAoSalvar = useRef<string | null>(null);
   const normalizarAtual = useRef(normalizar);
+  const rotularAtual = useRef(rotular);
 
   useEffect(() => {
     atual.current = estado;
     normalizarAtual.current = normalizar;
+    rotularAtual.current = rotular;
   });
 
   const aplicarDetalhe = useCallback((d: PlanoDetalhe<unknown>) => {
     versao.current = d.plano.versao;
-    setEstado({
-      plano: d.plano,
-      versoes: d.versoes,
-      titulo: d.plano.titulo,
-      inicio: dataParaTela(d.plano.inicio),
-      fim: dataParaTela(d.plano.fim),
-      conteudo: normalizarAtual.current(d.rascunho),
-      revisao: 0,
-      salvoEm: 0,
-    });
+    const salvo = { titulo: d.plano.titulo, inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim), conteudo: normalizarAtual.current(d.rascunho) };
+    setEstado({ plano: d.plano, versoes: d.versoes, ...salvo, revisao: 0, salvoEm: 0, salvo, historico: historicoVazio<C>() });
   }, []);
 
   useEffect(() => {
@@ -117,13 +140,14 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
       }
       const e = atual.current;
       if (!e || !id) return Promise.resolve(false);
-      if (e.revisao === e.salvoEm) return Promise.resolve(true);
+      if (e.revisao === e.salvoEm || !difereDoSalvo(e)) return Promise.resolve(true);
       const { inicio, fim } = datasDoPlano(e);
       if (inicio === undefined || fim === undefined || !e.titulo.trim()) {
         falhaAoSalvar.current = null;
         return Promise.resolve(false);
       }
       const enviada = e.revisao;
+      const enviado: Salvo<C> = { titulo: e.titulo, inicio: e.inicio, fim: e.fim, conteudo: e.conteudo };
       setSalvando(true);
       const envio = (modelo ? salvarConteudoReceita(id, { nome: e.titulo.trim(), conteudo: e.conteudo, versao: versao.current }).then(detalheDoModelo) : salvarRascunho<C>(tipo, id, {
         titulo: e.titulo.trim(),
@@ -140,7 +164,11 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
           setSalvoAs(new Date());
           // Em pasta o servidor ignora o período enviado e usa o da pasta: a tela passa a mostrar o que ele guardou.
           const daPasta = d.plano.pastaId ? { inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim) } : {};
-          setEstado((s) => (s ? { ...s, ...daPasta, plano: d.plano, versoes: d.versoes, salvoEm: Math.max(s.salvoEm, enviada) } : s));
+          setEstado((s) => (s ? {
+            ...s, ...daPasta, plano: d.plano, versoes: d.versoes, salvoEm: Math.max(s.salvoEm, enviada),
+            // O que acabou de ir é o que o servidor tem (e, se nada mudou no meio, a tela também: o selo volta a "Salvo").
+            salvo: { ...enviado, ...daPasta },
+          } : s));
           if (atual.current) atual.current = { ...atual.current, salvoEm: enviada };
           return true;
         },
@@ -160,15 +188,41 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
     return tentar();
   }, [tipo, id, modelo]);
 
-  // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes.
-  const pendente = !!estado && estado.revisao !== estado.salvoEm;
-  useGuardaDeSaida(pendente);
+  // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
+  // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
+  const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
+  useGuardaDeSaida(pendente, salvar);
 
   const alterar = useCallback((mudanca: (e: Estado<C>) => Partial<Estado<C>>) => {
     setEstado((e) => (e ? { ...e, ...mudanca(e), revisao: e.revisao + 1 } : e));
   }, []);
 
-  const alterarConteudo = useCallback((mudanca: (c: C) => C) => alterar((e) => ({ conteudo: mudanca(e.conteudo) })), [alterar]);
+  /** Muda o conteúdo e guarda o de antes para o "Desfazer". Mudança que devolve o mesmo conteúdo não conta. */
+  const alterarConteudo = useCallback((mudanca: (c: C) => C, opcoes?: OpcoesDaAlteracao) => {
+    setEstado((e) => {
+      if (!e) return e;
+      const conteudo = mudanca(e.conteudo);
+      if (conteudo === e.conteudo) return e;
+      const nome = opcoes?.rotulo ? opcoes : (rotularAtual.current?.(e.conteudo, conteudo) ?? { rotulo: 'Alteração', chave: 'alteracao' });
+      return { ...e, conteudo, revisao: e.revisao + 1, historico: registrar(e.historico, e.conteudo, nome.rotulo ?? 'Alteração', Date.now(), nome.chave) };
+    });
+  }, []);
+
+  /** Volta a última alteração do conteúdo. Com `seFor`, só se ela ainda é essa (o "Desfazer" do aviso de uma receita). */
+  const desfazer = useCallback((seFor?: string) => {
+    setEstado((e) => {
+      if (!e || (seFor !== undefined && rotuloDoDesfazer(e.historico) !== seFor)) return e;
+      const r = desfazerNoHistorico(e.historico, e.conteudo);
+      return r ? { ...e, conteudo: r.conteudo, historico: r.historico, revisao: e.revisao + 1 } : e;
+    });
+  }, []);
+
+  const refazer = useCallback(() => {
+    setEstado((e) => {
+      const r = e ? refazerNoHistorico(e.historico, e.conteudo) : null;
+      return e && r ? { ...e, conteudo: r.conteudo, historico: r.historico, revisao: e.revisao + 1 } : e;
+    });
+  }, []);
 
   const validar = useCallback(async () => {
     if (modelo || !id || !(await salvar())) return null;
@@ -208,7 +262,7 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
   else if (salvando) situacao = 'salvando';
   else if (estado && (datasDoPlano(estado).inicio === undefined || datasDoPlano(estado).fim === undefined)) {
     situacao = 'dataInvalida';
-  } else if (estado && estado.revisao !== estado.salvoEm) situacao = 'pendente';
+  } else if (pendente) situacao = 'pendente';
 
   return {
     estado,
@@ -222,6 +276,11 @@ export function usePlanoEditor<C>(tipo: TipoPlano, id: string | undefined, norma
     pendente,
     alterar,
     alterarConteudo,
+    /** Desfazer e refazer do conteúdo (Ctrl+Z, Ctrl+Shift+Z e o botão "Desfazer: <rótulo>"). */
+    desfazer,
+    refazer,
+    rotuloDoDesfazer: estado ? rotuloDoDesfazer(estado.historico) : null,
+    rotuloDoRefazer: estado ? rotuloDoRefazer(estado.historico) : null,
     salvar,
     validar,
     publicar,

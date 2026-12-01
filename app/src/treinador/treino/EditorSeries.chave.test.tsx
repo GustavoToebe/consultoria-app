@@ -5,7 +5,7 @@ import { EditorSeries } from './EditorSeries';
 
 /**
  * Blindagem do + e − dos blocos do Cluster (S10): a série aberta não pode remontar quando o grupo dela muda de primeira
- * série. Caso real: Série 1 com 4×5 e Série 2 com 5×5, a 2ª aberta em "Blocos diferentes"; "Remover um bloco" deixa as
+ * série (desde 01/12, R1128-C03, o bloco aberto nem junta com o vizinho: `dominio/blocoAberto`). Caso real: Série 1 com 4×5 e Série 2 com 5×5, a 2ª aberta em "Blocos diferentes"; "Remover um bloco" deixa as
  * duas iguais, elas viram um grupo só e a primeira série do grupo passa a ser a 1ª. Com a chave do editor pela primeira
  * série do grupo (`g.series[0].uid`), o editor remontava: o campo dos blocos nascia de novo em "Blocos iguais" e os campos
  * B1…B4 sumiam. Vermelho conferido com essa chave antiga; verde com a chave pela série aberta. Pai de verdade, peças reais
@@ -78,23 +78,23 @@ function montar(inicial: Serie[]) {
 }
 
 describe('EditorSeries: a série aberta não remonta quando o grupo dela muda (S10)', () => {
-  it('"Remover um bloco" que junta a série aberta ao grupo de cima mantém "Blocos diferentes" e os campos', () => {
+  it('"Remover um bloco" que deixa a série aberta igual à de cima mantém "Blocos diferentes" e os campos, sem juntar', () => {
     const t = montar([serie('s1', cluster([5, 5, 5, 5])), serie('s2', cluster([5, 5, 5, 5, 5]))]);
     t.tocar('Série 2 · WS');
     t.tocar('Distribuição dos blocos: Blocos diferentes');
     expect(t.blocos()).toEqual(['5', '5', '5', '5', '5']);
     t.tocar('Remover um bloco');
-    // As duas séries ficaram iguais e viraram um grupo só (a 1ª é a primeira dele).
+    // As duas séries ficaram iguais, mas o bloco aberto fica congelado (R1128-C03): não junta com o de cima.
     expect(t.series().map((s) => s.tecnica?.blocos)).toEqual([[5, 5, 5, 5], [5, 5, 5, 5]]);
     expect(t.comNome('Série 1 · WS')).toBeDefined();
-    expect(t.comNome('Série 2 · WS')).toBeUndefined();
+    expect(t.comNome('Série 2 · WS')).toBeDefined();
     // O editor é o mesmo: o modo e os campos ficam; o resumo acompanha.
     expect(t.comNome('Distribuição dos blocos: Blocos diferentes').props.accessibilityState.selected).toBe(true);
     expect(t.blocos()).toEqual(['5', '5', '5', '5']);
     expect(t.textos()).toContain('4 blocos · 20 reps por série');
-    // E continua o mesmo na mudança seguinte (o uid guardado é o da série aberta, não o da 1ª do grupo).
+    // A mudança seguinte vale só para a série aberta (antes, o grupo juntado levava a de cima junto).
     t.tocar('Adicionar um bloco');
-    expect(t.series().map((s) => s.tecnica?.blocos)).toEqual([[5, 5, 5, 5, 5], [5, 5, 5, 5, 5]]);
+    expect(t.series().map((s) => s.tecnica?.blocos)).toEqual([[5, 5, 5, 5], [5, 5, 5, 5, 5]]);
     expect(t.comNome('Distribuição dos blocos: Blocos diferentes').props.accessibilityState.selected).toBe(true);
     expect(t.blocos()).toEqual(['5', '5', '5', '5', '5']);
   });

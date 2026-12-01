@@ -8,10 +8,12 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 import { linhaDaSerie } from './linhaDaSerie';
 
 /**
- * R1128-C03 (reuniões de 28/11 e 30/11): no editor de séries, depois de "Sair sem salvar" e voltar, uma série some ou outra
- * toma o lugar dela. Reprodução só de investigação (01/12): mexe nas séries, sai pela guarda ("Sair sem salvar"), volta ao
- * editor e confere que as séries são as do rascunho salvo (o que a API falsa devolve), no modelo de dia e no treino do aluno.
- * Só dados fictícios.
+ * R1128-C03 (reuniões de 28/11 e 30/11): no editor de séries uma série "sumia" ou outra "tomava o lugar dela". A causa (01/12)
+ * era trocar o tipo de um bloco para o do vizinho: as séries ficavam iguais, o agrupamento as juntava e a troca de volta
+ * reescrevia as do vizinho; "sair sem salvar e entrar de novo" era o contorno. Agora o bloco aberto fica congelado
+ * (`dominio/blocoAberto`). Aqui: a troca e a volta; sair pela guarda (as três opções) e voltar ao editor (pelo menu, pelo
+ * voltar e avançar do navegador, pela lista do Planejamento, com a leitura lenta), no modelo de dia e no treino do aluno; e
+ * o "Desfazer: <rótulo>" com Ctrl+Z. Só dados fictícios.
  */
 
 const MODELO_ID = 'd0000000-0000-4000-8000-0000000c0301';
@@ -65,15 +67,18 @@ async function abrirBloco(page: Page, n: number) {
   await expect(page.getByRole('region', { name: new RegExp(`^Editando série ${n}(,|$)`) })).toBeVisible();
 }
 
+/** A pergunta da guarda ("Sair sem salvar?"), com "Salvar e sair", "Sair sem salvar" e "Continuar editando". */
+const pergunta = (page: Page) => page.getByRole('alertdialog', { name: 'Sair sem salvar?' });
+
 /** Sai pela guarda (menu lateral) e confirma o "Sair sem salvar". */
 async function sairSemSalvarPeloMenu(page: Page, item: string, destino: RegExp) {
   await page.getByRole('link', { name: item, exact: true }).click();
-  await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-  await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
+  await expect(pergunta(page)).toBeVisible();
+  await pergunta(page).getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
   await expect(page).toHaveURL(destino);
 }
 
-async function abrirModelo(page: Page, opcoes: { atrasarLeitura?: () => Promise<void> } = {}) {
+async function abrirModelo(page: Page, opcoes: { atrasarLeitura?: () => Promise<void>; comecarEm?: string } = {}) {
   await page.setViewportSize(PC);
   const salvo = modeloSalvo();
   const api = await simularApi(page, {
@@ -83,9 +88,14 @@ async function abrirModelo(page: Page, opcoes: { atrasarLeitura?: () => Promise<
     'GET /exercicios': { corpo: [] },
     'GET /pastas-modelos': { corpo: [] },
     'GET /receitas': { corpo: [{ ...salvo, id: 'r0000000-0000-4000-8000-0000000c0301', tipo: 'METODOLOGIA', nome: 'Metodologia de teste', conteudo: CONFIGURACAO_PADRAO }, salvo] },
-    // O rascunho salvo nunca muda neste teste (ninguém salva): cada leitura devolve uma cópia nova dele.
+    // Ninguém salva fora do teste do "Salvar e sair": cada leitura devolve uma cópia nova do rascunho salvo.
     [`GET /receitas/${MODELO_ID}`]: async (_p, route) => { await opcoes.atrasarLeitura?.(); return json(route, modeloSalvo()); },
+    [`PUT /receitas/${MODELO_ID}/conteudo`]: (p, route) => json(route, { ...modeloSalvo(), ...(p.corpo as object), versao: 2 }),
   });
+  if (opcoes.comecarEm) {
+    await page.goto(opcoes.comecarEm);
+    await expect(page.getByRole('link', { name: 'Biblioteca', exact: true })).toBeVisible();
+  }
   await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
@@ -93,12 +103,12 @@ async function abrirModelo(page: Page, opcoes: { atrasarLeitura?: () => Promise<
 }
 
 const ORIGINAL_DO_SUPINO = ['Série 1 · Aquecimento', 'Série 2 · FS', 'Série 3 · WS'];
+const DEPOIS_DE_FS_PARA_WS = ['Série 1 · Aquecimento', 'Série 2 · WS', 'Série 3 · WS'];
 
 /**
- * O defeito visto na hora (A-03): trocar o tipo de um bloco para o do vizinho, com os valores que o tipo traz, deixa as
- * duas séries iguais e seguidas; o `agrupar` as junta num bloco só (a linha some e a outra "toma o lugar"). Trocar de volta
- * vale para o bloco juntado inteiro: a WS que já existia vira FS e some de vez. Sem desfazer, o único jeito de voltar é
- * sair sem salvar e entrar de novo.
+ * O defeito visto na hora (A-03): trocar o tipo de um bloco para o do vizinho, com os valores que o tipo traz, deixava as
+ * duas séries iguais e seguidas; o agrupamento as juntava (a linha sumia e a outra "tomava o lugar") e a troca de volta valia
+ * para o bloco juntado inteiro (a WS que já existia virava FS). Com o bloco aberto congelado, nada disso acontece.
  */
 async function trocarEDesfazerOTipo(page: Page) {
   await abrirBloco(page, 2);
@@ -111,57 +121,93 @@ async function trocarEDesfazerOTipo(page: Page) {
   return { juntou, voltou };
 }
 
-test.describe('R1128-C03: séries depois de "Sair sem salvar" (modelo de dia)', () => {
+test.describe('R1128-C03: séries do modelo de dia', () => {
   test('mapa: os nomes dos blocos do rascunho salvo', async ({ page }) => {
     const api = await abrirModelo(page);
-    console.log('[C03] blocos ao abrir:', JSON.stringify(await blocos(page)));
     expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test('REPRODUZ: trocar o tipo (FS → WS) e voltar (WS → FS) some com a WS e junta as linhas', async ({ page }) => {
+  test('REPRODUZ (corrigido): trocar o tipo (FS → WS) e voltar (WS → FS) não junta nem some com a WS', async ({ page }) => {
     const api = await abrirModelo(page);
     const { juntou, voltou } = await trocarEDesfazerOTipo(page);
     expect(escritas(api.pedidos)).toEqual([]);
-    // Esperado pelo treinador: a série trocada continua sendo a Série 2 e, ao trocar de volta, tudo como antes.
-    expect.soft(juntou, 'FS → WS: a Série 2 não pode sumir nem a WS tomar o lugar dela').toEqual(['Série 1 · Aquecimento', 'Série 2 · WS', 'Série 3 · WS']);
+    expect(juntou, 'FS → WS: a Série 2 não some nem a WS toma o lugar dela').toEqual(DEPOIS_DE_FS_PARA_WS);
     expect(voltou, 'FS → WS → FS devolve as séries de antes').toEqual(ORIGINAL_DO_SUPINO);
+  });
+
+  test('fechado o bloco, vale de novo o agrupamento (séries iguais e seguidas formam um grupo)', async ({ page }) => {
+    await abrirModelo(page);
+    await abrirBloco(page, 2);
+    await escolher(page, 'Tipo da série', 'WS');
+    expect(await blocos(page)).toEqual(DEPOIS_DE_FS_PARA_WS);
+    await page.getByRole('button', { name: 'Fechar edição da série 2', exact: true }).click();
+    expect(await blocos(page)).toEqual(['Série 1 · Aquecimento', 'Série 2 · WS']);
+  });
+
+  test('"Desfazer: <rótulo>" ao lado do selo, "Refazer" e Ctrl+Z; desfazer tudo tira o "não salvo"', async ({ page }) => {
+    await abrirModelo(page);
+    await abrirBloco(page, 2);
+    await escolher(page, 'Tipo da série', 'WS');
+    await expect(page.getByText('Alterações não salvas').first()).toBeVisible();
+    const desfazer = page.getByRole('button', { name: 'Desfazer: Tipo da série trocado', exact: true });
+    await expect(desfazer).toBeVisible();
+    await desfazer.click();
+    expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
+    await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Refazer: Tipo da série trocado', exact: true }).click();
+    expect(await blocos(page)).toEqual(DEPOIS_DE_FS_PARA_WS);
+    // Ctrl+Z com o foco fora de campo de texto (dentro de um campo, o atalho é do campo).
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Control+z');
+    expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
+    await page.keyboard.press('Control+Shift+z');
+    expect(await blocos(page)).toEqual(DEPOIS_DE_FS_PARA_WS);
+  });
+
+  test('sair pela guarda: "Continuar editando" fica na tela; "Salvar e sair" salva e sai', async ({ page }) => {
+    const api = await abrirModelo(page);
+    await abrirBloco(page, 2);
+    await escolher(page, 'Tipo da série', 'WS');
+    await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
+    await expect(pergunta(page).getByRole('button', { name: 'Salvar e sair', exact: true })).toBeVisible();
+    await pergunta(page).getByRole('button', { name: 'Continuar editando', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/modelo/${MODELO_ID}`));
+    expect(await blocos(page)).toEqual(DEPOIS_DE_FS_PARA_WS);
+    await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
+    await pergunta(page).getByRole('button', { name: 'Salvar e sair', exact: true }).click();
+    await expect(page).toHaveURL(/\/treinador\/biblioteca/);
+    expect(escritas(api.pedidos)).toEqual([`PUT /receitas/${MODELO_ID}/conteudo`]);
   });
 
   test('trocar o tipo (FS → WS), sair pelo menu e voltar pelo voltar do navegador', async ({ page }) => {
     const api = await abrirModelo(page);
     await abrirBloco(page, 2);
     await escolher(page, 'Tipo da série', 'WS');
-    console.log('[C03] depois de trocar o tipo:', JSON.stringify(await blocos(page)));
     await sairSemSalvarPeloMenu(page, 'Biblioteca', /\/treinador\/biblioteca/);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/modelo/${MODELO_ID}`));
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
     console.log('[C03] leituras do modelo:', leituras(api.pedidos, `/receitas/${MODELO_ID}`), 'escritas:', JSON.stringify(escritas(api.pedidos)));
-    console.log('[C03] ao voltar:', JSON.stringify(await blocos(page)));
     expect(escritas(api.pedidos)).toEqual([]);
     expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
   });
 
   test('remover a série 1 e somar uma nova, sair pelo voltar do navegador e voltar com o avançar', async ({ page }) => {
-    const api = await abrirModelo(page);
-    // Uma página antes do editor, para o voltar do navegador ter para onde ir.
-    await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
-    await expect(page).toHaveURL(/\/treinador\/biblioteca/);
-    await page.goBack();
-    await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
+    // A Biblioteca antes do editor no histórico, para o voltar do navegador ter para onde ir.
+    const api = await abrirModelo(page, { comecarEm: '/treinador/biblioteca' });
     await abrirBloco(page, 1);
     await page.getByRole('button', { name: 'Remover série 1', exact: true }).click();
     await page.getByRole('button', { name: 'Nova série', exact: true }).first().click();
     console.log('[C03] depois de remover e somar:', JSON.stringify(await blocos(page)));
     await page.goBack();
-    await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-    await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
+    await expect(pergunta(page)).toBeVisible();
+    await pergunta(page).getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/biblioteca/);
     await page.goForward();
     await expect(page).toHaveURL(new RegExp(`/modelo/${MODELO_ID}`));
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
-    console.log('[C03] ao voltar (avançar):', JSON.stringify(await blocos(page)), 'escritas:', JSON.stringify(escritas(api.pedidos)));
+    expect(escritas(api.pedidos)).toEqual([]);
     expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
   });
 
@@ -171,20 +217,16 @@ test.describe('R1128-C03: séries depois de "Sair sem salvar" (modelo de dia)', 
     // Digita sem sair do campo: a guarda pergunta com o foco ainda nele.
     const reps = page.getByRole('textbox', { name: /^Reps mín/ }).first();
     if (await reps.count()) await reps.fill('5');
-    console.log('[C03] digitado sem sair do campo:', JSON.stringify(await blocos(page)));
     await page.getByRole('link', { name: 'Planejamento', exact: true }).first().click();
-    await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-    await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
+    await expect(pergunta(page)).toBeVisible();
+    await pergunta(page).getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/planejamento(\?.*)?$/);
-    // Volta pela lista (Dias de treino › o modelo), como o Bruce; sem achar a linha (coleção fechada), pelo voltar do navegador.
-    const chip = page.getByRole('button', { name: /^Dias de treino/ }).or(page.getByRole('radio', { name: /^Dias de treino/ })).or(page.getByRole('tab', { name: /^Dias de treino/ }));
-    if (await chip.count()) await chip.first().click();
-    const linha = page.getByText('Dia fictício', { exact: true }).first();
-    const pelaLista = await linha.isVisible({ timeout: 5000 }).catch(() => false);
-    if (pelaLista) await linha.click(); else await page.goBack();
+    // Volta pela lista, como o Bruce: o chip "Dias de treino" e o "Editar" da linha do modelo (o nome não é link).
+    await page.getByText('Dias de treino', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/modelo/${MODELO_ID}`));
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
-    console.log('[C03] ao voltar', pelaLista ? 'pela lista:' : 'pelo voltar do navegador:', JSON.stringify(await blocos(page)), 'escritas:', JSON.stringify(escritas(api.pedidos)));
+    expect(escritas(api.pedidos)).toEqual([]);
     expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
   });
 
@@ -193,23 +235,21 @@ test.describe('R1128-C03: séries depois de "Sair sem salvar" (modelo de dia)', 
     const api = await abrirModelo(page, { atrasarLeitura: () => (lenta ? new Promise((r) => setTimeout(r, 1500)) : Promise.resolve()) });
     await abrirBloco(page, 2);
     await escolher(page, 'Tipo da série', 'Aquecimento');
-    console.log('[C03] depois de FS → Aquecimento:', JSON.stringify(await blocos(page)));
     lenta = true;
     await sairSemSalvarPeloMenu(page, 'Biblioteca', /\/treinador\/biblioteca/);
     await page.goBack();
     // Antes de a leitura chegar, o editor não pode mostrar as séries editadas.
     await page.waitForTimeout(300);
     const cedo = await blocos(page);
-    console.log('[C03] antes de a leitura chegar:', JSON.stringify(cedo));
-    expect(cedo === null || cedo.length === 0 || JSON.stringify(cedo) === JSON.stringify(ORIGINAL_DO_SUPINO)).toBe(true);
+    expect(cedo.length === 0 || JSON.stringify(cedo) === JSON.stringify(ORIGINAL_DO_SUPINO)).toBe(true);
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
-    console.log('[C03] depois da leitura:', JSON.stringify(await blocos(page)), 'escritas:', JSON.stringify(escritas(api.pedidos)));
+    expect(escritas(api.pedidos)).toEqual([]);
     expect(await blocos(page)).toEqual(ORIGINAL_DO_SUPINO);
   });
 });
 
-test.describe('R1128-C03: séries depois de "Sair sem salvar" (treino do aluno)', () => {
-  test('REPRODUZ no treino do aluno: FS → WS → FS some com a WS; sair sem salvar e voltar devolve o rascunho', async ({ page }) => {
+test.describe('R1128-C03: séries do treino do aluno', () => {
+  test('REPRODUZ (corrigido): FS → WS → FS mantém as séries; o desfazer fica na barra; sair sem salvar e voltar devolve o rascunho', async ({ page }) => {
     await page.setViewportSize(PC);
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR', 'BIBLIOTECA_LER'] })),
@@ -224,14 +264,15 @@ test.describe('R1128-C03: séries depois de "Sair sem salvar" (treino do aluno)'
     await expect(page.getByRole('button', { name: 'Salvar rascunho', exact: true }).first()).toBeVisible();
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
     const original = await blocos(page);
-    console.log('[C03] aluno ao abrir:', JSON.stringify(original));
-    const { voltou } = await trocarEDesfazerOTipo(page);
-    expect.soft(voltou, 'aluno: FS → WS → FS devolve as séries de antes').toEqual(ORIGINAL_DO_SUPINO);
+    const { juntou, voltou } = await trocarEDesfazerOTipo(page);
+    expect(juntou).toEqual(DEPOIS_DE_FS_PARA_WS);
+    expect(voltou, 'aluno: FS → WS → FS devolve as séries de antes').toEqual(ORIGINAL_DO_SUPINO);
+    await expect(page.getByRole('button', { name: 'Desfazer: Tipo da série trocado', exact: true })).toBeVisible();
     await sairSemSalvarPeloMenu(page, 'Biblioteca', /\/treinador\/biblioteca/);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/treinos/${PLANO_ID}`));
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
-    console.log('[C03] aluno ao voltar:', JSON.stringify(await blocos(page)), 'escritas:', JSON.stringify(escritas(api.pedidos)));
+    expect(escritas(api.pedidos)).toEqual([]);
     expect(await blocos(page)).toEqual(original);
   });
 });

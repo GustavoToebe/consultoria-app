@@ -16,6 +16,7 @@ import { Cartao } from '../../ui/Cartao';
 import { AplicarAoAluno } from '../planejamento/AplicarAoAluno';
 import { usoDoModelo } from '../planejamento/modelos';
 import { BarraDoEditor } from './BarraDoEditor';
+import { BotaoDesfazer, desfazerDoEditor, type AcaoDeDesfazer } from './BotaoDesfazer';
 import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
 import type { usePlanoEditor } from './usePlanoEditor';
 
@@ -36,6 +37,8 @@ interface PropsDaBarra {
    * dela): a cópia do que está na tela na hora do toque, salvo ou não. Sem ela, nada (mobilidade, metodologia, pacote).
    */
   previa?: () => PreviaDoPlano;
+  /** O desfazer do editor (séries, semana e dia de treino): "Desfazer: <rótulo>" ao lado do selo. */
+  desfazer?: AcaoDeDesfazer;
 }
 
 /**
@@ -43,7 +46,7 @@ interface PropsDaBarra {
  * selo de estado e "Salvar modelo" sempre no mesmo lugar (antes ficava no topo em uns, no fim da página em outros e
  * dentro do cartão da metodologia). "Aplicar ao aluno" (secundário) só para o que se aplica e depois de salvo.
  */
-export function BarraDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, desabilitado, motivo, aoSalvar, aoRecarregar, receita, previa }: PropsDaBarra) {
+export function BarraDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, desabilitado, motivo, aoSalvar, aoRecarregar, receita, previa, desfazer }: PropsDaBarra) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const [aplicando, setAplicando] = useState(false);
@@ -55,7 +58,8 @@ export function BarraDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, des
   const curto = !!previa && width < LARGURA_MENU_LATERAL;
   return (
     <>
-      <BarraDoEditor selo={seloDoEditor(situacao, salvoAs, null)} erro={situacao === 'erro' ? mensagemDeErro : null}>
+      <BarraDoEditor selo={seloDoEditor(situacao, salvoAs, null)} erro={situacao === 'erro' ? mensagemDeErro : null}
+        aoLadoDoSelo={desfazer ? <BotaoDesfazer desfazer={desfazer} /> : null}>
         {previa ? <BotaoVerComoAluno previa={previa} /> : null}
         {aplicavel ? (
           <Botao rotulo={curto ? 'Aplicar' : 'Aplicar ao aluno'} rotuloAcessivel="Aplicar ao aluno" tipo="secundario" Icone={UserPlus} desabilitado={pendente} motivo="Salve o modelo antes."
@@ -76,14 +80,18 @@ export function BarraDoModelo({ situacao, salvoAs, mensagemDeErro, salvando, des
   );
 }
 
-/** Barra de modelo para os editores de treino e dieta (que usam o `usePlanoEditor`); `previa` como na `BarraDoModelo`. */
-export function BarraDoModeloDoEditor<C>({ editor, receita, previa }: { editor: ReturnType<typeof usePlanoEditor<C>>; receita?: Receita | null; previa?: () => PreviaDoPlano }) {
+/**
+ * Barra de modelo para os editores de treino e dieta (que usam o `usePlanoEditor`); `previa` como na `BarraDoModelo`.
+ * `comDesfazer`: o botão "Desfazer: <rótulo>" do histórico do editor (o treino passa; a dieta tem o desfazer dela).
+ */
+export function BarraDoModeloDoEditor<C>({ editor, receita, previa, comDesfazer = false }: { editor: ReturnType<typeof usePlanoEditor<C>>; receita?: Receita | null; previa?: () => PreviaDoPlano; comDesfazer?: boolean }) {
   const { avisar } = useAviso();
   const e = editor.estado;
   if (!e) return null;
   return (
     <BarraDoModelo situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} salvando={false}
       desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar} receita={receita} previa={previa}
+      desfazer={comDesfazer ? desfazerDoEditor(editor) : undefined}
       aoSalvar={() => void editor.salvar().then((ok) => avisar(ok ? 'Modelo salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o modelo.'), ok ? 'sucesso' : 'perigo'))} />
   );
 }
