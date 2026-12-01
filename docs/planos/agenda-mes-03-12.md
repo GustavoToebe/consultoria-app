@@ -55,4 +55,5 @@ Fonte: auditoria de 01/12/2026 na worktree (base 20fc691b, sem commit). Vale enq
 **Testes de regressão (novos):**
 - `app/src/dominio/agendaFuso.test.ts` (jest, ambiente `ambienteComFuso.apoioTeste.js`, que troca o `TZ` do processo de verdade; guarda confere que o aparelho não está em -3 h): compromisso das 05:00 de Brasília em UTC, Tóquio e Nova York: grade (minuto 300), dia, texto "05:00 – 06:00" da agenda, evento com horário e dia inteiro, aba do aluno e aviso "Novo compromisso: 10/12 às 05:00". 15 ✅.
 - `app/e2e/agenda-fuso-03-12.spec.ts` (Playwright com `timezoneId: 'UTC'`): Início do treinador (só pelo nome acessível "das 5h às 6h", para valer com o cartão do mês da T-002), agenda completa (dia) em 1280 e 390, Início do aluno (aviso e "Seus compromissos"); "08:00" não aparece. 5 ✅.
-- API sem teste novo: `AgendaFusoTest` (JVM em Tóquio) e `AgendaPresencialIntegrationTest.horarioDeBrasiliaPertoDaMeiaNoiteEConflitoDoResponsavel` já cobrem.
+- API sem teste novo: `AgendaFusoTest` (JVM em Tóquio) rodado nesta auditoria pela fila, 3 ✅; `AgendaPresencialIntegrationTest.horarioDeBrasiliaPertoDaMeiaNoiteEConflitoDoResponsavel` e `AvisosDeCompromissoIntegrationTest` já cobrem a ida e volta pelo banco, mas não foram rodados aqui.
+- Não conferido: aparelho Android/iOS real e os dados de produção (a confirmação acima).
