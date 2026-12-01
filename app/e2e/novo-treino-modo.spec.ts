@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { abrirPasta, novoNaPasta, PLANO_NOVO_ID, radioDoModo } from './modo-simples.dados';
+
+/**
+ * "Novo treino" com a escolha do modo do editor (`docs/planos/modo-simples-do-editor.md`, D5, D6 e D16): sem preferência,
+ * "Simples (recomendado)" marcado e o interruptor desligado; "Usar este modo nos próximos treinos" grava a preferência no
+ * aparelho e o editor abre com `?modo=`; dieta e mobilidade não têm a seção; "Aparência e preferências" tem a linha "Modo
+ * do editor de treino" e o "Restaurar padrão" a volta a "Escolher a cada treino novo". Só dados fictícios.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const preferencias = (page: Page) => page.evaluate((u) => localStorage.getItem(`treinos:${u}:preferencias`) ?? '', TREINADOR.id);
+
+for (const largura of [390, 1280]) {
+  test(`sem preferência: Simples recomendado; Avançado com o interruptor grava e o próximo já abre no Avançado (${largura}px)`, async ({ page }) => {
+    const { api, pasta } = await abrirPasta(page, largura);
+    const folha = await novoNaPasta(page, pasta);
+    const montar = folha.getByRole('radiogroup', { name: 'Como você quer montar' });
+    await expect(montar.getByRole('radio', { name: 'Simples (recomendado)', exact: true })).toBeChecked();
+    await expect(montar.getByRole('radio', { name: 'Avançado', exact: true })).not.toBeChecked();
+    await expect(folha.getByText('Uma linha por exercício: séries, repetições e descanso. Dá para trocar no topo do editor.', { exact: true })).toBeVisible();
+    const lembrar = folha.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ });
+    await expect(lembrar).not.toBeChecked();
+
+    await montar.getByRole('radio', { name: 'Avançado', exact: true }).click();
+    await expect(folha.getByText('A tabela de séries completa: tipos, técnicas, carga em % e aquecimento.', { exact: true })).toBeVisible();
+    await lembrar.click();
+    await expect(lembrar).toBeChecked();
+    await folha.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}\\?modo=avancado`));
+    await expect.poll(() => preferencias(page)).toContain('"modoDoEditor":"AVANCADO"');
+    await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+
+    // O próximo "Novo treino" já vem no Avançado, sem o "(recomendado)" e com o interruptor ligado.
+    const segunda = await abrirPasta(page, largura);
+    const outra = await novoNaPasta(page, segunda.pasta);
+    const montar2 = outra.getByRole('radiogroup', { name: 'Como você quer montar' });
+    await expect(montar2.getByRole('radio', { name: 'Avançado', exact: true })).toBeChecked();
+    await expect(montar2.getByRole('radio', { name: 'Simples', exact: true })).not.toBeChecked();
+    await expect(montar2.getByRole('radio', { name: 'Simples (recomendado)', exact: true })).toHaveCount(0);
+    await expect(outra.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ })).toBeChecked();
+    expect(api.errosDaPagina).toEqual([]);
+    expect(segunda.api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('sem o interruptor: abre no Simples pela URL e a preferência continua nula', async ({ page }) => {
+  const { api, pasta } = await abrirPasta(page, 1280);
+  const folha = await novoNaPasta(page, pasta);
+  await folha.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}\\?modo=simples`));
+  await expect(radioDoModo(page, 'Simples')).toBeChecked();
+  expect(await preferencias(page)).not.toMatch(/"modoDoEditor":"(SIMPLES|AVANCADO)"/);
+  const post = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/planos-treino'));
+  expect(post?.corpo).not.toHaveProperty('modo');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+for (const largura of [390, 1280]) {
+  test(`nova dieta e nova mobilidade não perguntam o modo (${largura}px)`, async ({ page }) => {
+    const { api, pasta } = await abrirPasta(page, largura);
+    for (const [aba, botao] of [[/^Dieta/, 'Nova dieta'], [/^Mobilidade/, 'Nova mobilidade']] as const) {
+      const folha = await novoNaPasta(page, pasta, botao, aba);
+      await expect(folha.getByRole('button', { name: 'Criar e abrir', exact: true })).toBeVisible();
+      await expect(folha.getByRole('radiogroup', { name: 'Como você quer montar' })).toHaveCount(0);
+      await expect(folha.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ })).toHaveCount(0);
+      await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await expect(folha).toHaveCount(0);
+    }
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('Aparência e preferências: "Modo do editor de treino" e o Restaurar padrão volta a "Escolher a cada treino novo"', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript((u) => {
+    if (localStorage.getItem(`treinos:${u}:preferencias`) === null) localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify({ tema: 'CLARO', modoDoEditor: 'AVANCADO' }));
+  }, TREINADOR.id);
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+  });
+  await page.goto('/treinador/ajustes', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
+  await expect(page.getByText('Modo do editor de treino', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Como o editor abre os treinos neste aparelho. O treino é o mesmo nos dois modos.', { exact: true })).toBeVisible();
+  const grupo = page.getByRole('radiogroup', { name: 'Modo do editor de treino' });
+  await expect(grupo.getByRole('radio')).toHaveCount(3);
+  await expect(grupo.getByRole('radio', { name: 'Avançado', exact: true })).toBeChecked();
+
+  await grupo.getByRole('radio', { name: 'Simples', exact: true }).click();
+  await expect.poll(() => preferencias(page)).toContain('"modoDoEditor":"SIMPLES"');
+
+  await page.getByRole('button', { name: 'Restaurar padrão' }).click();
+  await page.getByRole('alertdialog', { name: 'Restaurar as preferências?' }).getByRole('button', { name: 'Restaurar', exact: true }).click();
+  await expect(grupo.getByRole('radio', { name: 'Escolher a cada treino novo', exact: true })).toBeChecked();
+  await expect.poll(() => preferencias(page)).not.toMatch(/"modoDoEditor":"(SIMPLES|AVANCADO)"/);
+  expect(errosDaPagina).toEqual([]);
+});

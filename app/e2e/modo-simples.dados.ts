@@ -1,0 +1,228 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+import type { AlunoDetalhe, ConteudoTreino, Exercicio, ExercicioPlano, PastaResumo, PlanoDetalhe, Receita } from '../src/api/tipos';
+import { carga, exercicio, rir, serie, sessao as sessaoDoPlano, tecnica } from '../src/dominio/exemplosDeTreino.apoioTeste';
+import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
+import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+
+/**
+ * Dados e aberturas dos e2e e das capturas do modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`):
+ * um modelo de semana com o `?modo=` e a preferência escolhidos pelo teste, a biblioteca, e a pasta do aluno para o
+ * "Novo treino". Toda série tem descanso (sem ele o selo "Falta o descanso" ganha do "Avançado"). Só dados fictícios.
+ */
+export const ID_MODELO = 'm0000000-0000-4000-8000-0000000005a1';
+export const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
+export const PASTA_ID = 'b0000000-0000-4000-8000-0000000005a1';
+export const PLANO_NOVO_ID = 'p0000000-0000-4000-8000-0000000005a1';
+
+const id = (n: number) => `e${String(n).padStart(7, '0')}-0000-4000-8000-0000000005a1`;
+const daBiblioteca = (n: number, nome: string, grupoMuscular: string | null, modalidade: Exercicio['modalidade']): Exercicio => ({
+  id: id(n), nome, grupoMuscular, equipamento: null, modalidade, videoUrl: null, observacoes: null, origem: 'MANUAL', imagens: [], imagemPropriaEm: null,
+});
+export const BIBLIOTECA: Exercicio[] = [
+  daBiblioteca(1, 'Supino reto', 'Peito', 'LIVRE'),
+  daBiblioteca(2, 'Crucifixo', 'Peito', 'MAQUINA'),
+  daBiblioteca(3, 'Supino inclinado', 'Peito', 'LIVRE'),
+  daBiblioteca(4, 'Desenvolvimento', 'Ombros', 'LIVRE'),
+  daBiblioteca(5, 'Paralelas', 'Tríceps', 'PESO_CORPORAL'),
+  daBiblioteca(6, 'Bike', null, 'CARDIO'),
+  daBiblioteca(7, 'Esteira', null, 'CARDIO'),
+];
+const ligado = (n: number) => ({ exercicioId: BIBLIOTECA[n - 1].id, nome: BIBLIOTECA[n - 1].nome, modalidade: BIBLIOTECA[n - 1].modalidade as string });
+
+const ws = (uid: string, min: number, max: number, descanso: number) => serie(uid, { repsMin: min, repsMax: max, esforco: rir(1), descansoSegundos: descanso });
+
+/** Supino reto 4 × 10 a 12, 90 s: o exercício das capturas lado a lado (simples). */
+export const supinoSimples = (): ExercicioPlano => exercicio('supino', { ...ligado(1), series: [1, 2, 3, 4].map((n) => ws(`supino-${n}`, 10, 12, 90)) });
+export const crucifixoSimples = (): ExercicioPlano => exercicio('crucifixo', { ...ligado(2), series: [1, 2, 3].map((n) => ws(`crucifixo-${n}`, 12, 15, 60)) });
+/** 2 séries de aquecimento, FS em %, WS e Back off em %: avançado ("2 séries de aquecimento, FS, Back off"). */
+export const inclinadoAvancado = (): ExercicioPlano => exercicio('inclinado', {
+  ...ligado(3), series: [
+    serie('inclinado-1', { tipo: 'WARM_UP', repsMin: 15, repsMax: 15, carga: null, descansoSegundos: 60 }),
+    serie('inclinado-2', { tipo: 'WARM_UP', repsMin: 12, repsMax: 12, carga: null, descansoSegundos: 60 }),
+    serie('inclinado-3', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', 70), descansoSegundos: 90 }),
+    ws('inclinado-4', 8, 10, 120),
+    serie('inclinado-5', { tipo: 'BACK_OFF', repsMin: 10, repsMax: 12, carga: carga('PERCENTUAL_WS', 85), descansoSegundos: 90 }),
+  ],
+});
+/** Duas WS iguais com descanso 90 e 120: um bloco só, com o descanso "1 min 30 s, 2 min" (avançado no simples). */
+export const desenvolvimentoDescansos = (): ExercicioPlano => exercicio('desenvolvimento', {
+  ...ligado(4), series: [ws('desenvolvimento-1', 10, 12, 90), ws('desenvolvimento-2', 10, 12, 120)],
+});
+/** Rest-pause na última WS: avançado ("Rest pause"). */
+export const paralelasRestPause = (): ExercicioPlano => exercicio('paralelas', {
+  ...ligado(5), unidade: 'nenhuma', series: [
+    serie('paralelas-1', { repsMin: 8, repsMax: 12, carga: null, esforco: rir(1), descansoSegundos: 90 }),
+    serie('paralelas-2', { repsMin: 8, repsMax: 12, carga: null, esforco: rir(1), tecnica: tecnica('REST_PAUSE', { pausas: 1, pausaSegundos: 20 }), descansoSegundos: 90 }),
+  ],
+});
+/** Cardio só com a duração (zona nula): simples. */
+export const bikeSoDuracao = (): ExercicioPlano => exercicio('bike', {
+  ...ligado(6), progressao: false, unidade: 'nenhuma',
+  series: [serie('bike-1', { tipo: null, repsMin: null, repsMax: null, carga: null, cardio: { duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null } })],
+});
+/** Cardio com zona: avançado. */
+export const esteiraComZona = (): ExercicioPlano => exercicio('esteira', {
+  ...ligado(7), progressao: false, unidade: 'nenhuma',
+  series: [serie('esteira-1', { tipo: null, repsMin: null, repsMax: null, carga: null, cardio: { duracaoMin: 25, distanciaKm: null, ritmo: null, zona: 2, intervalos: null } })],
+});
+
+const metodologia = { id: 'r0000000-0000-4000-8000-0000000005a1', nome: 'Metodologia fictícia', configuracao: CONFIGURACAO_PADRAO };
+
+export function conteudo(...sessoes: ConteudoTreino['sessoes']): ConteudoTreino {
+  return { metodologia, objetivo: null, orientacoes: null, sessoes };
+}
+export const dia = (uid: string, nome: string, diaSemana: number, exercicios: ExercicioPlano[]) => sessaoDoPlano(uid, exercicios, [], { nome, diaSemana });
+
+/** Segunda com o supino simples, o crucifixo simples, o inclinado avançado e o desenvolvimento com dois descansos; quarta vazia. */
+export const semanaDasCapturas = () => conteudo(
+  dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples(), inclinadoAvancado(), desenvolvimentoDescansos()]),
+  dia('qua', 'Costas', 3, []),
+);
+
+export type Tema = 'CLARO' | 'ESCURO';
+
+export interface Abertura {
+  largura: number;
+  conteudo: ConteudoTreino;
+  /** `?modo=` da URL; sem ele, vale a preferência (nula = Avançado). */
+  modo?: 'simples' | 'avancado';
+  tema?: Tema;
+  /** Outras preferências do aparelho (`modoDoEditor`, `corDasSeries`…). */
+  preferencias?: Record<string, unknown>;
+  /** Modelos de "Dia de treino" para o "Ou comece de um dia pronto". */
+  dias?: Receita[];
+  altura?: number;
+}
+
+/** Abre o modelo de semana; `salvos()` devolve o conteúdo de cada PUT, na ordem. */
+export async function abrirModelo(page: Page, a: Abertura) {
+  await page.setViewportSize({ width: a.largura, height: a.altura ?? (a.largura < 768 ? 844 : 1000) });
+  const prefs = { tema: a.tema ?? 'CLARO', ...a.preferencias };
+  await page.addInitScript(([u, p]) => localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify(p)), [TREINADOR.id, prefs] as const);
+  let atual: Receita = { id: ID_MODELO, tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: a.conteudo };
+  const salvos: ConteudoTreino[] = [];
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'] })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /pastas-modelos': { corpo: [] },
+    'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /receitas': (p, route) => json(route, p.busca.get('tipo') === 'SESSAO_TREINO' ? (a.dias ?? []) : []),
+    [`GET /receitas/${ID_MODELO}`]: (_p, route) => json(route, atual),
+    [`PUT /receitas/${ID_MODELO}/conteudo`]: (p, route) => {
+      const corpo = p.corpo as Receita;
+      salvos.push(corpo.conteudo as ConteudoTreino);
+      atual = { ...atual, ...corpo, versao: atual.versao + 1 };
+      return json(route, atual);
+    },
+  });
+  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}${a.modo ? `?modo=${a.modo}` : ''}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true }).first()).toBeVisible();
+  await expect(segmentoDoModo(page)).toBeVisible();
+  return { api, salvos };
+}
+
+export const segmentoDoModo = (page: Page) => page.getByRole('radiogroup', { name: 'Modo do editor', exact: true });
+export const radioDoModo = (page: Page, modo: 'Simples' | 'Avançado') => segmentoDoModo(page).getByRole('radio', { name: modo, exact: true });
+export const painelDeVoltar = (page: Page) => page.getByRole('alertdialog', { name: 'Mudar para o modo Simples?' });
+export const naoSalvo = (page: Page) => page.getByText('Alterações não salvas', { exact: true });
+
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Lista + inspetor (o editor largo) ou cartões empilhados: decide pelo que está na tela, não pela janela. */
+export const duasColunas = async (page: Page) => (await page.getByRole('group', { name: 'Exercícios da sessão' }).count()) > 0;
+
+/** Escolhe o exercício: o item da lista (duas colunas) ou o "Editar X" do cartão empilhado (se ainda fechado). */
+export async function abrirExercicio(page: Page, nome: string) {
+  const naLista = page.getByRole('button', { name: new RegExp(`^Exercício \\d+ de \\d+: ${esc(nome)}`) });
+  if (await duasColunas(page)) { await naLista.first().click(); return; }
+  const editar = page.getByRole('button', { name: `Editar ${nome}`, exact: true });
+  if (await editar.count()) await editar.click();
+}
+
+/** O topo do cartão do exercício (inspetor ou cartão empilhado), pelo `nativeID` `exercicio-<uid>` (`idDoExercicio`). */
+export const topoDo = (page: Page, uid: string): Locator => page.locator(`[id="exercicio-${uid}"]`);
+
+export const linhaSimples = (page: Page, nome: string) => page.getByRole('group', { name: new RegExp(`^Séries de ${esc(nome)}: `) });
+export const controle = (page: Page, campo: string) => page.getByRole('button', { name: new RegExp(`^${esc(campo)}: .*\\. Escolher\\.$`) });
+
+/** Abre um controle da linha simples ("Séries de Supino reto") e escolhe a opção da lista. */
+export async function escolherNaLinha(page: Page, campo: string, opcao: string) {
+  await controle(page, campo).click();
+  await page.getByRole('option', { name: opcao, exact: true }).click();
+  await expect(page.getByRole('option')).toHaveCount(0);
+}
+
+/** Abre um controle da linha simples e digita no "Digite ou escolha" (Enter escolhe a opção do que foi digitado). */
+export async function digitarNaLinha(page: Page, campo: string, texto: string) {
+  await controle(page, campo).click();
+  await page.getByRole('textbox', { name: 'Digite ou escolha', exact: true }).fill(texto);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Digite ou escolha', exact: true })).toHaveCount(0);
+}
+
+export const semRolagemHorizontal = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+// ---- Pasta do aluno ("Novo treino") ----
+
+const FICHA: AlunoDetalhe = {
+  id: ALUNO_ID, nome: ALUNO.nome, email: ALUNO.email, telefone: null, objetivo: null,
+  ativo: true, temAcesso: true, conviteExpiraEm: null, versao: 1, diasAtualizacao: 15, anonimizado: false,
+  emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false,
+};
+const PASTA: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Plano fictício', inicio: '2026-11-02', fim: '2026-11-29', concluidaEm: null };
+
+const PLANO_CRIADO: PlanoDetalhe<ConteudoTreino> = {
+  plano: {
+    id: PLANO_NOVO_ID, alunoId: ALUNO_ID, pastaId: PASTA_ID, titulo: 'Plano fictício', inicio: '2026-11-02', fim: '2026-11-29', ativo: false,
+    versaoPublicada: 0, publicadoEm: null, rascunhoAlteradoDepoisDePublicar: false, versao: 1,
+  },
+  rascunho: { objetivo: null, orientacoes: null, sessoes: [] },
+  versoes: [],
+};
+
+/**
+ * Ficha do aluno com uma pasta sem planos. `preferencias` só é gravada se o aparelho ainda não tiver nenhuma (como o
+ * `primeirosPassos` do `sessao()`): voltar à ficha não apaga o que a tela gravou.
+ */
+export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLARO', preferencias: Record<string, unknown> = {}) {
+  await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
+  await page.addInitScript(([u, p]) => {
+    try {
+      const chave = `treinos:${u}:preferencias`;
+      if (localStorage.getItem(chave) === null) localStorage.setItem(chave, JSON.stringify(p));
+    } catch { /* quadro sem armazenamento */ }
+  }, [TREINADOR.id, { tema, ...preferencias }] as const);
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /receitas': { corpo: [] },
+    'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /alimentos': { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [PASTA] },
+    [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+    [`POST /alunos/${ALUNO_ID}/planos-treino`]: { corpo: PLANO_CRIADO },
+    [`GET /planos-treino/${PLANO_NOVO_ID}`]: { corpo: PLANO_CRIADO },
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Pasta Plano fictício, aberta/ }).click();
+  const pasta = page.getByRole('dialog', { name: 'Pasta de 02/11 a 29/11' });
+  await expect(pasta).toBeVisible();
+  return { api, pasta };
+}
+
+/** "Novo treino" (ou outro "Nova …") da pasta aberta; devolve a folha. */
+export async function novoNaPasta(page: Page, pasta: Locator, botao = 'Novo treino', aba?: RegExp) {
+  if (aba) await pasta.getByRole('tab', { name: aba }).click();
+  await pasta.getByRole('button', { name: botao, exact: true }).first().click();
+  const titulo = botao === 'Novo treino' ? /^Novo treino na pasta/ : botao === 'Nova dieta' ? /^Nova dieta na pasta/ : /^Nova mobilidade na pasta/;
+  const folha = page.getByRole('dialog', { name: titulo });
+  await expect(folha).toBeVisible();
+  return folha;
+}
