@@ -2,7 +2,8 @@ import type { LembreteDaCobranca } from '../api/financeiroTipos';
 import {
   ajustarDias, botaoDoWhatsApp, linkDoWhatsApp, MOTIVO_ALUNO_INATIVO, MOTIVO_SEM_TELEFONE, numeroDoWhatsApp, pontosDaLinhaDoTempo,
   resumoDosLembretes, rotuloDoTipo, situacaoDoLembrete, STATUS_DESLIGADOS, STATUS_LIGADOS, STATUS_LIGADOS_SEM_EMAIL, statusDosLembretes,
-  textoDaLinhaDoTempo, textoDosDias,
+  textoDaLinhaDoTempo, textoDosDias, atrasoParaTela, corpoDoAtraso, FAIXA_DA_PAUSA_AUTOMATICA, FAIXA_DO_AVISO_DE_ATRASO, lerDiasDoAtraso,
+  resumoDoAtraso,
 } from './lembretesDeCobranca';
 
 const lembrete = (parcial: Partial<LembreteDaCobranca>): LembreteDaCobranca => ({
@@ -106,5 +107,40 @@ describe('WhatsApp', () => {
     expect(botaoDoWhatsApp(sem('ALUNO_ANONIMIZADO'))).toBeNull();
     expect(botaoDoWhatsApp(sem(null))).toBeNull();
     expect(MOTIVO_ALUNO_INATIVO).toMatch(/inativo/);
+  });
+});
+
+describe('cartão Atraso (aviso e pausa automática)', () => {
+  const salvo = { atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10 };
+
+  it('lê os dias dentro da faixa e diz o erro fora dela', () => {
+    expect(lerDiasDoAtraso(' 7 ', FAIXA_DO_AVISO_DE_ATRASO)).toEqual({ dias: 7 });
+    expect(lerDiasDoAtraso('1', FAIXA_DO_AVISO_DE_ATRASO)).toEqual({ dias: 1 });
+    expect(lerDiasDoAtraso('60', FAIXA_DA_PAUSA_AUTOMATICA)).toEqual({ dias: 60 });
+    expect(lerDiasDoAtraso('0', FAIXA_DO_AVISO_DE_ATRASO)).toEqual({ erro: 'Use de 1 a 60 dias.' });
+    expect(lerDiasDoAtraso('2', FAIXA_DA_PAUSA_AUTOMATICA)).toEqual({ erro: 'Use de 3 a 60 dias.' });
+    expect(lerDiasDoAtraso('61', FAIXA_DA_PAUSA_AUTOMATICA)).toEqual({ erro: 'Use de 3 a 60 dias.' });
+    expect(lerDiasDoAtraso('2,5', FAIXA_DO_AVISO_DE_ATRASO)).toEqual({ erro: 'Use de 1 a 60 dias.' });
+    expect(lerDiasDoAtraso('', FAIXA_DA_PAUSA_AUTOMATICA)).toEqual({ erro: 'Informe de 3 a 60 dias.' });
+  });
+
+  it('o corpo leva sempre os quatro campos; ligado com dias inválidos dá erro no campo', () => {
+    expect(corpoDoAtraso(atrasoParaTela(salvo), salvo)).toEqual({ corpo: salvo, erros: {} });
+    const tela = { avisoLigado: true, avisoDias: '0', pausaLigada: true, pausaDias: '15' };
+    expect(corpoDoAtraso(tela, salvo)).toEqual({
+      corpo: { atrasoAvisoLigado: true, atrasoAvisoDias: 3, pausaAutomaticaLigada: true, pausaAutomaticaDias: 15 },
+      erros: { atrasoAvisoDias: 'Use de 1 a 60 dias.' },
+    });
+  });
+
+  it('desligado, o número que não se lê não trava: vai o salvo', () => {
+    const tela = { avisoLigado: false, avisoDias: '', pausaLigada: false, pausaDias: '99' };
+    expect(corpoDoAtraso(tela, salvo)).toEqual({ corpo: salvo, erros: {} });
+  });
+
+  it('resumo do cartão', () => {
+    expect(resumoDoAtraso(salvo)).toBe('Aviso de atraso desligado; pausa automática desligada.');
+    expect(resumoDoAtraso({ atrasoAvisoLigado: true, atrasoAvisoDias: 1, pausaAutomaticaLigada: true, pausaAutomaticaDias: 10 }))
+      .toBe('Aviso com 1 dia de atraso; pausa automática com 10 dias.');
   });
 });

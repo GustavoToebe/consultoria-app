@@ -111,7 +111,7 @@ const TELAS: Tela[] = [
       'GET /agenda/agendas': { corpo: [] },
       'GET /agenda/compromissos': { corpo: [] },
       'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
-      'GET /financeiro/inadimplentes': { corpo: { itens: [], total: 4, valorTotalCentavos: 124_000, pagina: 0 } },
+      'GET /financeiro/inadimplentes/por-aluno': { corpo: { itens: [], total: 4, cobrancas: 4, valorTotalCentavos: 124_000, pagina: 0 } },
       'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },
     }),
     pronto: async (page) => {

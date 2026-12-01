@@ -70,7 +70,7 @@ export default function FinanceiroDoTreinador() {
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={ABAS} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
       <View style={{ gap: espaco(2) }}>
-        {aba === 'visao' ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} podeAlterar={podeAlterar} /> : null}
+        {aba === 'visao' ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} /> : null}
         {aba === 'cobrancas' ? <AbaCobrancas podeAlterar={podeAlterar} /> : null}
         {aba === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
         {aba === 'lancamentos' ? <AbaLancamentos podeAlterar={podeAlterar} resultado={painelDoMes} /> : null}

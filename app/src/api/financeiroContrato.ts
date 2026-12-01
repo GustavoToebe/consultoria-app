@@ -97,12 +97,6 @@ export interface PagamentoDoSaldoResponse {
   contratacao: ContratacaoResponse;
 }
 
-/** `GET /financeiro/alunos-em-atraso?meus=` (D8): alunos com ao menos uma ABERTA vencida; `truncado` acima do teto. */
-export interface AlunosEmAtraso {
-  alunoIds: string[];
-  truncado: boolean;
-}
-
 const seg = (valor: string) => encodeURIComponent(valor);
 
 /** O mesmo `POST /alunos/{id}/contratacoes` do recorrente, com o corpo do contrato fechado. */
@@ -114,6 +108,3 @@ export const previaDoContrato = (corpo: PreviaDoContratoRequest) =>
 
 export const registrarPagamentoDoSaldo = (contratacaoId: string, corpo: PagamentoDoSaldoRequest) =>
   requisicao<PagamentoDoSaldoResponse>(`/contratacoes/${seg(contratacaoId)}/pagamentos-do-saldo`, { metodo: 'POST', corpo });
-
-export const alunosEmAtraso = (meus: boolean) =>
-  requisicao<AlunosEmAtraso>(`/financeiro/alunos-em-atraso${meus ? '?meus=true' : ''}`);

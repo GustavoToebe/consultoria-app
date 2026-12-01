@@ -20,7 +20,8 @@ import {
  * Fase 2 (Pausar acesso do aluno por atraso, refeita em 26/11 sobre o "Desativar acesso": motivo `ATRASO`): tela exclusiva
  * do aluno pausado com cobranças em aberto e revalidação em "Verificar meu acesso"; no treinador, o selo "Acesso pausado"
  * (âmbar) com as mesmas palavras na lista, no cabeçalho e no cartão Acesso ao app, "Reativar acesso" na Situação e o ⋯
- * "Ações do acesso" com "Pausar acesso até quitar" (desabilitado sem cobrança vencida) e "Desativar acesso"; e
+ * "Ações do acesso" com "Pausar acesso até quitar" (desabilitado sem cobrança vencida nas cobranças do aluno) e "Desativar
+ * acesso"; desde 30/11, "Nunca pausar automaticamente este aluno" e o desfazer no mesmo ⋯ (`docs/planos/inadimplencia.md`); e
  * pausar/reativar na DetalheDaCobranca vencida. Só dados fictícios.
  */
 
@@ -97,7 +98,9 @@ const desenhoDe = (botao: Locator) => botao.evaluate((el) => {
 async function rotasDoTreinador(page: Page, aluno: () => AlunoDetalhe, permissoes: string[] = [...PERMISSOES_TREINADOR, ...PERMISSOES_FINANCEIRO]): Promise<RespostasApi> {
   const resumoLista = (): AlunoResumo => {
     const a = aluno();
-    return { id: a.id, nome: a.nome, ativo: a.ativo, temAcesso: a.temAcesso, acessoDesativadoMotivo: a.acessoDesativadoMotivo, planoAtivo: null, ultimoRegistro: null, tags: [] };
+    // Como a API: `diasDeAtraso` nulo sem FINANCEIRO_LER; o pausado por atraso tem cobrança vencida (12 dias).
+    const diasDeAtraso = permissoes.includes('FINANCEIRO_LER') && a.acessoDesativadoMotivo === 'ATRASO' ? 12 : null;
+    return { id: a.id, nome: a.nome, ativo: a.ativo, temAcesso: a.temAcesso, acessoDesativadoMotivo: a.acessoDesativadoMotivo, diasDeAtraso, planoAtivo: null, ultimoRegistro: null, tags: [] };
   };
   return {
     ...(await sessao(page, TREINADOR, { pagamentosHabilitados: true, permissoes })),
@@ -179,10 +182,16 @@ for (const largura of [390, 1280]) {
       await page.setViewportSize({ width: largura, height: 900 });
       await fixarHoje(page);
 
-      let aluno: AlunoDetalhe = { ...ALUNO_DETALHE_BASE, acessoDesativadoEm: '2026-10-18T12:00:00Z', acessoDesativadoMotivo: 'ATRASO' };
+      let aluno: AlunoDetalhe = { ...ALUNO_DETALHE_BASE, acessoDesativadoEm: '2026-10-18T12:00:00Z', acessoDesativadoMotivo: 'ATRASO', pausaAutomaticaNunca: false };
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await rotasDoTreinador(page, () => aluno)),
         'GET /financeiro/alunos-em-atraso': { corpo: { alunoIds: [ALUNO_ID], truncado: false } },
+        // A cobrança vencida do "Pausar" vem das cobranças do aluno (30/11).
+        [`GET /alunos/${ALUNO_ID}/cobrancas`]: { corpo: [{ ...COBRANCA_ATRASADA, alunoId: ALUNO_ID, alunoNome: 'Carlos Atrasado' }] },
+        [`PUT /alunos/${ALUNO_ID}/pausa-automatica`]: (p, route) => {
+          aluno = { ...aluno, pausaAutomaticaNunca: (p.corpo as { nunca: boolean }).nunca };
+          return json(route, aluno);
+        },
         [`POST /alunos/${ALUNO_ID}/pausar-acesso`]: (_p, route) => {
           aluno = { ...aluno, acessoDesativadoEm: '2026-10-19T13:00:00Z', acessoDesativadoMotivo: 'ATRASO' };
           return json(route, aluno);
@@ -193,11 +202,11 @@ for (const largura of [390, 1280]) {
         },
       });
 
-      // 1. Lista de alunos: o selo âmbar "Acesso pausado" ao lado de "Cobrança vencida".
+      // 1. Lista de alunos: o selo âmbar "Acesso pausado" ao lado de "Atraso de 12 dias" (`diasDeAtraso` do GET /alunos).
       await page.goto('/treinador/alunos');
       await expect(page.getByText('Carlos Atrasado')).toBeVisible();
       await expect(page.getByText('Acesso pausado', { exact: true })).toBeVisible();
-      await expect(page.getByText('Cobrança vencida', { exact: true })).toBeVisible();
+      await expect(page.getByText('Atraso de 12 dias', { exact: true })).toBeVisible();
 
       // 2. Ficha: as mesmas palavras no cabeçalho e no cartão, com a data só na nota do cartão.
       await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
@@ -250,6 +259,21 @@ for (const largura of [390, 1280]) {
       await expect(acesso.getByLabel('Situação: Acesso pausado', { exact: true })).toBeVisible();
       await expect(acesso.getByText(/^Pausado em 19\/10/)).toBeVisible();
 
+      // 5. "Nunca pausar automaticamente este aluno" no ⋯ (sem painel): a ficha ganha a linha e o item troca para o desfazer.
+      await expect(acesso.getByText('Nunca pausa automaticamente', { exact: true })).toHaveCount(0);
+      await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+      await menu.getByRole('button', { name: /^Nunca pausar automaticamente este aluno/ }).click();
+      await expect(page.getByText('Este aluno não será pausado automaticamente.')).toBeVisible();
+      await expect(acesso.getByLabel('Pausa automática: Nunca pausa automaticamente', { exact: true })).toBeVisible();
+      await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+      await expect(menu.getByRole('button', { name: /^Nunca pausar automaticamente/ })).toHaveCount(0);
+      await menu.getByRole('button', { name: /^Voltar a pausar automaticamente/ }).click();
+      await expect(page.getByText('O aluno voltou a seguir a pausa automática.')).toBeVisible();
+      await expect(acesso.getByText('Nunca pausa automaticamente', { exact: true })).toHaveCount(0);
+      expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/alunos/${ALUNO_ID}/pausa-automatica`).map((p) => p.corpo)).toEqual([
+        { nunca: true }, { nunca: false }]);
+      if (largura === 1280) await capturar(page, 'acesso-nunca-pausar-1280');
+
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/alunos/')).map((p) => p.caminho)).toEqual([
         `/alunos/${ALUNO_ID}/reativar-acesso`, `/alunos/${ALUNO_ID}/pausar-acesso`]);
       await semRolagemLateral(page);
@@ -258,14 +282,15 @@ for (const largura of [390, 1280]) {
     });
 
     test('Treinador: sem cobrança vencida o "Pausar" fica apagado com o motivo; sem saber, a API responde e o erro aparece; MANUAL e permissões', async ({ page }) => {
+      // A cobrança vencida vem de `GET /alunos/{id}/cobrancas` (30/11; a rota de alunos em atraso saiu).
       await page.setViewportSize({ width: largura, height: 900 });
       let aluno: AlunoDetalhe = { ...ALUNO_DETALHE_BASE };
       let atrasoDisponivel = true;
       let financeiroForaDoAr = false;
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await rotasDoTreinador(page, () => aluno)),
-        'GET /financeiro/alunos-em-atraso': (_p, route) => (atrasoDisponivel
-          ? json(route, { alunoIds: [], truncado: false })
+        [`GET /alunos/${ALUNO_ID}/cobrancas`]: (_p, route) => (atrasoDisponivel
+          ? json(route, [])
           : json(route, erroApi(503, 'Financeiro indisponível.', 'FINANCEIRO_INDISPONIVEL').corpo, 503)),
         [`POST /alunos/${ALUNO_ID}/pausar-acesso`]: (_p, route) => (financeiroForaDoAr
           ? json(route, erroApi(503, 'Financeiro indisponível.', 'FINANCEIRO_INDISPONIVEL').corpo, 503)
@@ -290,7 +315,7 @@ for (const largura of [390, 1280]) {
       // A folha entra no histórico: espera ela fechar antes de recarregar.
       await expect(menu).toHaveCount(0);
 
-      // Sem saber (a lista de atraso falhou): habilitado, e o 409 da API vira texto claro no cartão.
+      // Sem saber (as cobranças do aluno falharam): habilitado, e o 409 da API vira texto claro no cartão.
       atrasoDisponivel = false;
       await page.reload();
       await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
@@ -321,7 +346,7 @@ for (const largura of [390, 1280]) {
 
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/alunos/')).map((p) => p.caminho)).toEqual([
         `/alunos/${ALUNO_ID}/pausar-acesso`, `/alunos/${ALUNO_ID}/pausar-acesso`, `/alunos/${ALUNO_ID}/acesso/reativar`]);
-      // A lista de atraso falhou de propósito (503): ela é tratada; nada mais ficou sem resposta.
+      // As cobranças do aluno falharam de propósito (503): é tratado; nada mais ficou sem resposta.
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -348,8 +373,9 @@ for (const largura of [390, 1280]) {
       // Só o "Reativar acesso" da equipe (ALUNO_CONVITE); nada de pausar, e sem ⋯ (desativar já é o estado).
       await expect(acesso.getByRole('button', { name: 'Reativar acesso' })).toBeVisible();
       await expect(acesso.getByRole('button', { name: 'Ações do acesso', exact: true })).toHaveCount(0);
-      // Sem a permissão, a lista de atraso nem é pedida.
+      // Sem a permissão, nem a lista de atraso nem as cobranças do aluno são pedidas (e o "Nunca pausar" não existe: sem ⋯).
       expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
+      expect(pedidos.some((p) => p.caminho === `/alunos/${ALUNO_ID}/cobrancas`)).toBe(false);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -413,6 +439,89 @@ for (const largura of [390, 1280]) {
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/pausar-acesso`)).toBe(true);
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/reativar-acesso`)).toBe(true);
       await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+/**
+ * Contato da tela de acesso pausado (30/11, `docs/planos/inadimplencia.md`, item B): "Falar com meu treinador" abre o WhatsApp
+ * da consultoria com a mensagem pronta; sem WhatsApp, o e-mail de contato (`emailDaConsultoria` do `GET /eu`) como `mailto:`
+ * com "Copiar e-mail"; sem nenhum dos dois, a tela não oferece contato. Só dados fictícios.
+ */
+async function abrirPausadoComContato(page: Page, largura: number, contato: { whatsappDaConsultoria?: string; emailDaConsultoria?: string | null }) {
+  await page.setViewportSize({ width: largura, height: 900 });
+  await fixarHoje(page);
+  const baseSessao = await sessaoDeAluno(page);
+  const { whatsappDaConsultoria: _semNumero, emailDaConsultoria: _semEmail, ...euBase } =
+    (baseSessao['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
+  const api = await simularApi(page, {
+    ...baseSessao,
+    'GET /eu': { corpo: { ...euBase, ...contato, pagamentosHabilitados: true, aluno: { id: ALUNO_ID, nome: ALUNO.nome, acessoDesativadoMotivo: 'ATRASO' } } },
+    'GET /aluno/financeiro': { corpo: FINANCEIRO_PAUSADO },
+    'GET /aluno/financeiro/lembretes': { corpo: { desativado: false } },
+    'GET /aluno/foto-perfil': { status: 404, corpo: { status: 404, message: 'Sem foto.', codigo: 'NAO_ENCONTRADO' } },
+  });
+  await page.goto('/aluno');
+  await expect(page.getByRole('heading', { name: 'Seu acesso está pausado. Quite aqui.', level: 1 })).toBeVisible();
+  await expect(page.getByText('Cobranças em aberto')).toBeVisible();
+  return api;
+}
+
+for (const largura of [390, 1280]) {
+  test.describe(`${largura}px: contato na tela de acesso pausado`, () => {
+    test('com WhatsApp: "Falar com meu treinador" abre o wa.me fora do app com a mensagem pronta', async ({ page, context }) => {
+      await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp</title>' }));
+      const { naoTratadas, errosDaPagina } = await abrirPausadoComContato(page, largura, { whatsappDaConsultoria: '45999998888', emailDaConsultoria: 'contato@exemplo.test' });
+      const falar = page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' });
+      await expect(falar).toBeVisible();
+      await expect(falar).toContainText('Falar com meu treinador');
+      // Com WhatsApp, o e-mail não aparece.
+      await expect(page.getByRole('link', { name: /^Escrever para/ })).toHaveCount(0);
+      if (largura === 390) await capturar(page, 'acesso-pausado-contato-whatsapp-390');
+      const [popup] = await Promise.all([page.waitForEvent('popup'), falar.click()]);
+      await popup.waitForLoadState();
+      const url = new URL(popup.url());
+      expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
+      expect(url.searchParams.get('text')).toBe('Oi, meu acesso está pausado por atraso e quero regularizar');
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('sem WhatsApp, com e-mail: o e-mail como mailto: e "Copiar e-mail" avisa', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      // O clique no `mailto:` é registrado e não sai da página (o navegador sem interface não tem programa de e-mail).
+      await page.addInitScript(() => {
+        const w = window as unknown as { mailtos: string[] };
+        w.mailtos = [];
+        const clicar = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+          if (this.href.startsWith('mailto:')) w.mailtos.push(this.href);
+          else clicar.call(this);
+        };
+      });
+      const { naoTratadas, errosDaPagina } = await abrirPausadoComContato(page, largura, { emailDaConsultoria: 'contato@exemplo.test' });
+      await expect(page.getByRole('button', { name: /^Falar com meu treinador/ })).toHaveCount(0);
+      await expect(page.getByText('E-mail do seu treinador')).toBeVisible();
+      if (largura === 390) await capturar(page, 'acesso-pausado-contato-email-390');
+      await page.getByRole('link', { name: 'Escrever para contato@exemplo.test' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { mailtos: string[] }).mailtos)).toEqual(['mailto:contato@exemplo.test']);
+      await page.getByRole('button', { name: 'Copiar e-mail do seu treinador' }).click();
+      await expect(page.getByText('E-mail copiado.')).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('contato@exemplo.test');
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('sem WhatsApp nem e-mail: a tela não oferece contato', async ({ page }) => {
+      const { naoTratadas, errosDaPagina } = await abrirPausadoComContato(page, largura, { emailDaConsultoria: null });
+      await expect(page.getByRole('button', { name: 'Verificar meu acesso' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Falar com meu treinador/ })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: /^Escrever para/ })).toHaveCount(0);
+      await expect(page.getByText('E-mail do seu treinador')).toHaveCount(0);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

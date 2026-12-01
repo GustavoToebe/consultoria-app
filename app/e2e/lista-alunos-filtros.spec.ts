@@ -323,3 +323,93 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     });
   });
 }
+
+/**
+ * Em atraso e ordem por atraso (`docs/planos/inadimplencia.md`, item 2): filtro e ordem do servidor (`GET /alunos?emAtraso=true
+ * &ordem=ATRASO`), só para quem tem FINANCEIRO_LER com o financeiro ligado; o selo vem de `diasDeAtraso` e a rota antiga
+ * `GET /financeiro/alunos-em-atraso` não é mais pedida.
+ */
+async function abrirComFinanceiro(page: Page, permissoes: string[]) {
+  return simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes, perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true }, pagamentosHabilitados: true })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: PAINEL },
+    'GET /alunos': (pedido, route) => {
+      // Como a API: `diasDeAtraso` nulo sem FINANCEIRO_LER.
+      const dias = (n: number) => (permissoes.includes('FINANCEIRO_LER') ? n : null);
+      const itens = pedido.busca.get('emAtraso') === 'true'
+        ? [aluno(2, 'Bruno Exemplo', { diasDeAtraso: dias(12) }), aluno(1, 'Ana Fictícia', { diasDeAtraso: dias(3) })]
+        : [aluno(1, 'Ana Fictícia', { diasDeAtraso: dias(3) }), aluno(2, 'Bruno Exemplo', { diasDeAtraso: dias(12) }), aluno(3, 'Carla Em Dia')];
+      return json(route, { itens, total: itens.length });
+    },
+    'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
+  });
+}
+
+for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
+  test.describe(`${largura} px, em atraso`, () => {
+    test.use({ viewport: { width: largura, height: altura } });
+
+    test('com FINANCEIRO_LER: "Em atraso" e "Mais dias de atraso" vão ao endereço e ao pedido, viram chips e saem no ✕', async ({ page }) => {
+      const { naoTratadas, errosDaPagina, pedidos } = await abrirComFinanceiro(page, [...TODAS, 'FINANCEIRO_LER']);
+      await page.goto('/treinador/alunos');
+      await expect(page.getByRole('link', { name: /^Abrir Bruno Exemplo\. Atraso de 12 dias\./ })).toBeVisible();
+      await expect(page.getByRole('link', { name: /^Abrir Carla Em Dia/ }).getByText(/^Atraso de/)).toHaveCount(0);
+      expect(filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
+
+      await botaoFiltros(page).click();
+      const painel = painelDeFiltros(page);
+      await opcao(painel, 'Cobrança', 'Em atraso').click();
+      await opcao(painel, 'Ordem', 'Mais dias de atraso').click();
+      await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+      await expect(painel).toHaveCount(0);
+
+      await expect.poll(() => busca(page).get('emAtraso')).toBe('true');
+      await expect.poll(() => busca(page).get('ordem')).toBe('ATRASO');
+      await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false'], ['emAtraso', 'true'], ['ordem', 'ATRASO']]);
+      // A ordem é a do servidor (mais dias primeiro), num grupo só.
+      const nomes = page.getByRole('link', { name: /^Abrir (Ana Fictícia|Bruno Exemplo|Carla Em Dia)/ });
+      await expect(nomes).toHaveCount(2);
+      await expect(nomes.first()).toHaveAttribute('aria-label', /^Abrir Bruno Exemplo/);
+      await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, 2 ligados');
+      const filtrado = page.getByRole('group', { name: 'Filtros aplicados' });
+      await expect(filtrado.getByRole('button', { name: 'Tirar filtro: Ordem: Mais dias de atraso' })).toBeVisible();
+
+      await filtrado.getByRole('button', { name: 'Tirar filtro: Cobrança: Em atraso' }).click();
+      await expect.poll(() => busca(page).get('emAtraso')).toBeNull();
+      await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false'], ['ordem', 'ATRASO']]);
+      await filtrado.getByRole('button', { name: 'Tirar filtro: Ordem: Mais dias de atraso' }).click();
+      await expect.poll(() => busca(page).get('ordem')).toBeNull();
+      await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
+
+      expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('"Meus" continua valendo junto do "Em atraso" (o endereço já abre filtrado)', async ({ page }) => {
+      const { errosDaPagina, pedidos } = await abrirComFinanceiro(page, [...TODAS, 'FINANCEIRO_LER']);
+      await page.goto('/treinador/alunos?meus=true&emAtraso=true');
+      await expect(page.getByRole('link', { name: /^Abrir Bruno Exemplo/ })).toBeVisible();
+      await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'true'], ['emAtraso', 'true']]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('sem FINANCEIRO_LER: emAtraso e ordem do endereço são tirados antes da API e o painel não os oferece', async ({ page }) => {
+      const { naoTratadas, errosDaPagina, pedidos } = await abrirComFinanceiro(page, TODAS);
+      await page.goto('/treinador/alunos?emAtraso=true&ordem=ATRASO');
+      await expect(page.getByRole('link', { name: /^Abrir Ana Fictícia/ })).toBeVisible();
+      await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
+      await expect(page.getByText(/^Atraso de/)).toHaveCount(0);
+      await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, nenhum ligado');
+      await botaoFiltros(page).click();
+      const painel = painelDeFiltros(page);
+      await expect(painel.getByRole('radiogroup', { name: 'Último registro' })).toBeVisible();
+      await expect(painel.getByRole('radiogroup', { name: 'Cobrança' })).toHaveCount(0);
+      await expect(painel.getByRole('radiogroup', { name: 'Ordem' })).toHaveCount(0);
+      expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  });
+}

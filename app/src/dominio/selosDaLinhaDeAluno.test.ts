@@ -1,37 +1,43 @@
 import type { TagDeAluno } from '../api/tipos';
 import {
-  alvoDoMaisTags, dicaDoMaisTags, lugarDaListaDeTags, rotuloDoMaisTags, selosDeExcecaoDoAluno, tagsEscondidasDaLinha, TEXTO_DA_COBRANCA_VENCIDA,
+  alvoDoMaisTags, dicaDoMaisTags, lugarDaListaDeTags, rotuloDoMaisTags, selosDeExcecaoDoAluno, tagsEscondidasDaLinha, textoDoAtraso,
 } from './selosDaLinhaDeAluno';
 
 const tag = (n: number, nome = `Tag ${n}`): TagDeAluno => ({ id: `t0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, nome, cor: '#2B6CD0' });
 const varias = (n: number) => Array.from({ length: n }, (_, i) => tag(i + 1));
 
 describe('selosDeExcecaoDoAluno', () => {
-  it('o atraso diz o que venceu: "Cobrança vencida", nunca "Vencida" sozinho, e vem primeiro', () => {
-    const selos = selosDeExcecaoDoAluno({ ativo: false, temAcesso: false, emAtraso: true });
-    expect(selos).toEqual([{ texto: 'Cobrança vencida', tipo: 'perigo' }, { texto: 'Inativo', tipo: 'neutro' }]);
-    expect(TEXTO_DA_COBRANCA_VENCIDA).toBe('Cobrança vencida');
+  it('o atraso diz quantos dias (de `diasDeAtraso`), no singular e no plural, e vem primeiro', () => {
+    const selos = selosDeExcecaoDoAluno({ ativo: false, temAcesso: false, diasDeAtraso: 12 });
+    expect(selos).toEqual([{ texto: 'Atraso de 12 dias', tipo: 'perigo' }, { texto: 'Inativo', tipo: 'neutro' }]);
+    expect(textoDoAtraso(1)).toBe('Atraso de 1 dia');
+  });
+
+  it('sem atraso (nulo, ausente ou 0) não tem selo de atraso', () => {
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, diasDeAtraso: null })).toEqual([]);
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true })).toEqual([]);
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, diasDeAtraso: 0 })).toEqual([]);
   });
 
   it('"Sem acesso" só para quem está ativo; aluno em dia e com acesso não tem selo', () => {
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: false, emAtraso: false })).toEqual([{ texto: 'Sem acesso', tipo: 'neutro' }]);
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, emAtraso: false })).toEqual([]);
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: false, diasDeAtraso: null })).toEqual([{ texto: 'Sem acesso', tipo: 'neutro' }]);
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, diasDeAtraso: null })).toEqual([]);
   });
 
-  it('"Acesso pausado" âmbar e "Acesso desativado" neutro com ● só para aluno ativo, preservando "Cobrança vencida"', () => {
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, emAtraso: true, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
-      { texto: 'Cobrança vencida', tipo: 'perigo' },
+  it('"Acesso pausado" âmbar e "Acesso desativado" neutro com ● só para aluno ativo, preservando o atraso', () => {
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, diasDeAtraso: 3, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
+      { texto: 'Atraso de 3 dias', tipo: 'perigo' },
       { texto: 'Acesso pausado', tipo: 'atencao' },
     ]);
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, emAtraso: false, acessoDesativadoMotivo: 'MANUAL' })).toEqual([
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: true, diasDeAtraso: null, acessoDesativadoMotivo: 'MANUAL' })).toEqual([
       { texto: 'Acesso desativado', tipo: 'neutro', ponto: true },
     ]);
     // Pausado sem conta: o selo do acesso no lugar do "Sem acesso" (um selo de acesso por linha).
-    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: false, emAtraso: true, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
-      { texto: 'Cobrança vencida', tipo: 'perigo' },
+    expect(selosDeExcecaoDoAluno({ ativo: true, temAcesso: false, diasDeAtraso: 1, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
+      { texto: 'Atraso de 1 dia', tipo: 'perigo' },
       { texto: 'Acesso pausado', tipo: 'atencao' },
     ]);
-    expect(selosDeExcecaoDoAluno({ ativo: false, temAcesso: true, emAtraso: false, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
+    expect(selosDeExcecaoDoAluno({ ativo: false, temAcesso: true, diasDeAtraso: null, acessoDesativadoMotivo: 'ATRASO' })).toEqual([
       { texto: 'Inativo', tipo: 'neutro' },
     ]);
   });

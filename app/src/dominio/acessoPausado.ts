@@ -1,5 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
+import { centavosParaTela } from './formatos';
+
 /** Código que a API devolve (403) em qualquer rota do aluno fora da whitelist quando o acesso está pausado por atraso. */
 export const CODIGO_ACESSO_PAUSADO = 'ACESSO_PAUSADO_POR_ATRASO';
 
@@ -20,4 +22,14 @@ export function ordenarCobrancasParaRegularizacao<T extends { vencida: boolean; 
     if (a.vencida !== b.vencida) return a.vencida ? -1 : 1;
     return a.vencimento.localeCompare(b.vencimento);
   });
+}
+
+/**
+ * Aviso prévio da pausa automática (`avisoDePausa` do `GET /aluno/financeiro`, 3 dias antes): o mesmo texto no item de "Suas
+ * pendências" e no topo do "Meu plano". Só informa (regra das lojas: nada de "pague", link nem "fale com o treinador"), então
+ * vale igual no celular com a chave de pagamento desligada. `diasRestantes` 0 (ou menos, se a rotina ainda não rodou) = "hoje".
+ */
+export function textoDoAvisoDePausa(aviso: { diasRestantes: number; valorCentavos: number }): string {
+  const quando = aviso.diasRestantes <= 0 ? 'hoje' : `em ${aviso.diasRestantes} ${aviso.diasRestantes === 1 ? 'dia' : 'dias'}`;
+  return `Seu acesso será pausado ${quando} se a mensalidade de ${centavosParaTela(aviso.valorCentavos)} não for paga`;
 }

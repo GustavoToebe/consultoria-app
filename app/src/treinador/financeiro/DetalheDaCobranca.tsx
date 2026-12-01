@@ -10,6 +10,7 @@ import {
   manterCobrancaPaga, pausarAcessoDoAluno, reativarAcessoPausadoDoAluno, registrarPagamentoManual,
 } from '../../api/rotas';
 import type { AlunoDetalhe } from '../../api/tipos';
+import { ajusteNaFolha } from '../../dominio/ajusteDeCobranca';
 import {
   cpfMascarado, ehPagamentoOnline, emissaoDaCobranca, FORMAS_MANUAIS, hojeEmBrasilia, LIMITES, podeCancelarCobranca, podeCopiarLink, podeDesfazerBaixa,
   podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, referenciaDaCobranca, ROTULO_ONLINE, rotuloDaForma,
@@ -50,6 +51,8 @@ import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
+import { FolhaDarDesconto } from './FolhaDarDesconto';
+import { FolhaMudarVencimento } from './FolhaMudarVencimento';
 import { FolhaRenegociar } from './FolhaRenegociar';
 
 type Modo = 'detalhe' | 'baixa';
@@ -231,8 +234,8 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
   const [linkParaCopiarAMao, setLinkParaCopiarAMao] = useState<string | null>(null);
   /** O mesmo para o id da cobrança. */
   const [idParaCopiarAMao, setIdParaCopiarAMao] = useState(false);
-  /** "Renegociar" abre o passo a passo; "Cancelar" volta ao detalhe. */
-  const [renegociando, setRenegociando] = useState(false);
+  /** "Renegociar", "Mudar vencimento" e "Dar desconto" abrem a folha própria; "Cancelar" nela volta ao detalhe. */
+  const [porCima, setPorCima] = useState<'renegociar' | 'vencimento' | 'desconto' | null>(null);
   const [motivoLocal, setMotivoLocal] = useState<AlunoDetalhe['acessoDesativadoMotivo'] | undefined>(undefined);
   const [confirmarAcesso, setConfirmarAcesso] = useState<'pausar' | 'reativar' | null>(null);
   const [alterandoAcesso, setAlterandoAcesso] = useState(false);
@@ -371,8 +374,14 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
 
   const perguntar = (p: Exclude<Pergunta, null>) => { setMotivo(''); setErro(null); setUltimaPergunta(p); setPergunta(p); };
 
-  const renegociar = <FolhaRenegociar cobrancas={[cobranca]} aoFechar={aoFechar} aoCancelar={() => setRenegociando(false)} aoMudar={aoMudar} />;
-  if (renegociando && !casca.renegociarPorCima) return renegociar;
+  const voltarAoDetalhe = () => setPorCima(null);
+  const folhaPorCima = porCima === 'renegociar' ? <FolhaRenegociar cobrancas={[cobranca]} aoFechar={aoFechar} aoCancelar={voltarAoDetalhe} aoMudar={aoMudar} />
+    : porCima === 'vencimento' ? <FolhaMudarVencimento cobranca={cobranca} aoCancelar={voltarAoDetalhe} aoFechar={aoFechar} aoMudar={aoMudar} />
+    : porCima === 'desconto' ? <FolhaDarDesconto cobranca={cobranca} aoCancelar={voltarAoDetalhe} aoFechar={aoFechar} aoMudar={aoMudar} />
+    : null;
+  // Na folha, a ação troca o conteúdo (sem folha sobre folha); no painel, abre por cima e o painel fica.
+  if (folhaPorCima && !casca.renegociarPorCima) return folhaPorCima;
+  const ajuste = modo === 'detalhe' ? ajusteNaFolha(cobranca, podeAlterar) : null;
 
   const doTipo = seloDoTipoDaCobranca(cobranca.tipo, cobranca.contratacaoId);
   // A mensalidade pelo mês; a saída e a avulsa pelo tipo (a origem diz o resto, logo abaixo do nome).
@@ -398,7 +407,7 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
       podeManterPaga(cobranca) && { chave: 'manterPaga', rotulo: 'Manter como paga', tipo: 'secundario', aoTocar: () => perguntar('manterPaga') },
       podeDesfazerAcordo(cobranca) && { chave: 'desfazerAcordo', rotulo: 'Desfazer acordo', tipo: 'secundario', aoTocar: () => perguntar('desfazerAcordo') },
       podeRenegociar(cobranca) && {
-        chave: 'renegociar', rotulo: 'Renegociar', tipo: 'secundario', aoTocar: () => setRenegociando(true),
+        chave: 'renegociar', rotulo: 'Renegociar', tipo: 'secundario', aoTocar: () => setPorCima('renegociar'),
         desabilitado: !!motivoDeRenegociarDesabilitado(cobranca), motivo: motivoDeRenegociarDesabilitado(cobranca) ?? undefined,
       },
     ],
@@ -440,6 +449,8 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
           </View>
           <View style={estilos.valor}>
             <Texto variante="destaque" numerico accessibilityLabel={`Valor: ${centavosParaTela(cobranca.valorCentavos)}`}>{centavosParaTela(cobranca.valorCentavos)}</Texto>
+            {/* Depois de um desconto, o valor atual fica em destaque e o original logo abaixo, em texto secundário. */}
+            {cobranca.valorOriginalCentavos ? <Texto variante="suave" numerico>{`Valor original ${centavosParaTela(cobranca.valorOriginalCentavos)}`}</Texto> : null}
             {/* A cor acompanha o selo (texto, nunca só a cor); a data exata fica nas Datas. */}
             {prazo ? <Texto cor={corDoPrazo[prazo.tom]} style={prazo.tom === 'suave' ? null : estilos.forte}>{prazo.texto}</Texto> : null}
           </View>
@@ -447,6 +458,8 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
             <>
               <Grupo titulo="Datas">
                 <DatasDaCobranca cobranca={cobranca} />
+                {/* Fora da grade das quatro datas (o arranjo de 4 ou 2 por linha é medido para quatro). */}
+                {cobranca.vencimentoOriginal ? <Texto variante="suave" numerico>{`Vencimento original ${dataParaTela(cobranca.vencimentoOriginal)}`}</Texto> : null}
               </Grupo>
               {cobrar ? (
                 <Grupo titulo="Cobrar o aluno">
@@ -495,6 +508,18 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
                       {temHistorico ? <HistoricoDosLembretes lembretes={lembretes} /> : null}
                     </View>
                   ) : null}
+                </Grupo>
+              ) : null}
+              {ajuste ? (
+                // Grupo próprio, não no rodapé: cinco ações não cabem numa fila da folha, e o motivo (quando não pode) fica
+                // escrito uma vez, ao lado dos botões (P5). "Dar desconto" indisponível nem aparece (contrato fechado, acordo, Kiwify).
+                <Grupo titulo="Ajustar a cobrança">
+                  <View style={estilos.linhaComLink}>
+                    <Botao rotulo="Mudar vencimento" tipo="secundario" aoTocar={() => setPorCima('vencimento')} desabilitado={!ajuste.vencimentoPermitido}
+                      rotuloAcessivel={ajuste.vencimentoPermitido ? undefined : `Mudar vencimento: indisponível. ${ajuste.motivo}`} />
+                    {ajuste.mostraDesconto ? <Botao rotulo="Dar desconto" tipo="secundario" aoTocar={() => setPorCima('desconto')} /> : null}
+                    {ajuste.motivo ? <Texto variante="suave" style={estilos.encolher}>{ajuste.motivo}</Texto> : null}
+                  </View>
                 </Grupo>
               ) : null}
               {emAberto && cobranca.vencida && podeAlterar && motivoDoAcesso !== 'MANUAL' ? (
@@ -594,7 +619,7 @@ function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAces
           aoCancelar={() => setConfirmarAcesso(null)}
         />
       </Casca>
-      {renegociando ? renegociar : null}
+      {folhaPorCima}
     </>
   );
 }

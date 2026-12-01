@@ -1,9 +1,10 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { Lock, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { aniversariantesDosAlunos, configuracaoInscricao } from '../../api/rotas';
+import { aniversariantesDosAlunos, configuracaoInscricao, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
+import type { PendenciaDeCobranca } from '../../api/financeiroTipos';
 import type { ContagensInscricoes } from '../../api/inscricoesTipos';
 import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../../api/tipos';
@@ -11,6 +12,10 @@ import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agen
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
+import { botaoDoWhatsApp } from '../../dominio/lembretesDeCobranca';
+import {
+  fichaDaCobranca, pendenciaMaisAtrasada, TEXTO_COBRANCA_JA_RESOLVIDA, TEXTO_FALHA_LEMBRETES, TEXTO_FALHA_WHATSAPP,
+} from '../../dominio/pendenciasDeCobranca';
 import {
   blocosParaEditar,
   blocosPermitidos,
@@ -89,6 +94,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, Vazio } from '../../ui/Estados';
+import { useAviso } from '../../ui/Aviso';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
@@ -200,6 +206,35 @@ export default function InicioTreinador() {
   const { width: larguraDaJanela } = useWindowDimensions();
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
+  // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
+  // Falha ou 503 escondem só estas pendências; o resto do Início segue.
+  const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus));
+  const recarregarCobrancas = carregarCobrancas.recarregar;
+  const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
+  const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;
+  const { avisar } = useAviso();
+  const [abrindoWhatsApp, setAbrindoWhatsApp] = useState(false);
+  // A mensagem pronta só é buscada no toque. Abre fora do app, sem token; nada é registrado como enviado.
+  const cobrarPeloWhatsApp = async (p: PendenciaDeCobranca) => {
+    if (abrindoWhatsApp) return;
+    setAbrindoWhatsApp(true);
+    try {
+      const botao = botaoDoWhatsApp(await lembretesDaCobranca(p.cobrancaId));
+      if (!botao) {
+        avisar(TEXTO_COBRANCA_JA_RESOLVIDA, 'atencao');
+        recarregarCobrancas();
+      } else if (!botao.link) {
+        avisar(botao.motivo ?? TEXTO_FALHA_LEMBRETES, 'atencao');
+      } else {
+        await Linking.openURL(botao.link).catch(() => avisar(TEXTO_FALHA_WHATSAPP, 'perigo'));
+      }
+    } catch {
+      avisar(TEXTO_FALHA_LEMBRETES, 'perigo');
+    } finally {
+      setAbrindoWhatsApp(false);
+    }
+  };
 
   // Ao voltar para a tela (não na primeira vez), recarrega tudo e relê o aparelho: cadastrou o aluno ou ligou o link e voltou.
   const consultasAtuais = useRef(consultas);
@@ -214,8 +249,9 @@ export default function InicioTreinador() {
     recarregarConfig();
     recarregarAniversarios();
     recarregarAgenda();
+    recarregarCobrancas();
     releer();
-  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, releer]);
+  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, releer]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -249,7 +285,9 @@ export default function InicioTreinador() {
   const [aviso, setAviso] = useState<string | null>(null);
 
   // ---- Próximo passo (as mesmas pendências e permissões do Início antigo, no escopo padrão) ----
-  const irPara = (destino: DestinoDoInicio) => {
+  const irPara = (destino: DestinoDoInicio, cobranca?: PendenciaDeCobranca) => {
+    if (destino === 'COBRAR_WHATSAPP' && cobranca) return void cobrarPeloWhatsApp(cobranca);
+    if (destino === 'COBRANCA_ATRASADA' && cobranca) return router.push(fichaDaCobranca(cobranca) as Href);
     if (destino === 'TROCAS') return setFolhaAberta({ id: 'trocas', meus: padraoMeus });
     // Convite é por aluno (ficha › Acesso ao app): a lista já filtrada por "Sem acesso" é onde o treinador convida (sem convite em lote).
     if (destino === 'SEM_ACESSO') return router.push(listaDeAlunos(padraoMeus, 'acesso=SEM') as Href);
@@ -280,6 +318,7 @@ export default function InicioTreinador() {
       semRegistro: lido && pode('REGISTRO_LER') ? padrao.alunosSemRegistroTotal ?? null : null,
       diasSemRegistro: dias,
       trocas: trocas?.total ?? null,
+      cobranca: pendenciaMaisAtrasada(itensDeCobranca),
     }, {
       atualizacoes: estadoDaFonte(verPainel && verAtualizacoes, sitPadrao, lido && ehNumero(padrao.atualizacoesParaRevisar) && ehNumero(padrao.atualizacoesAtrasadas)),
       interessados: estadoDaFonte(verInteressados, fonte<ContagensInscricoes>(interessadosPadrao).situacao,
@@ -287,14 +326,23 @@ export default function InicioTreinador() {
       planosTerminando: estadoDaFonte(verPainel && pode('TREINO_LER'), sitPadrao, lido && Array.isArray(padrao.planosTerminando)),
       semRegistro: estadoDaFonte(verPainel && pode('REGISTRO_LER'), sitPadrao, lido && ehNumero(padrao.alunosSemRegistroTotal)),
       trocas: estadoDaFonte(verTrocas, fonteTrocas.situacao, !!trocas && ehNumero(trocas.total)),
+      // Sem permissão ou com o Financeiro desligado (503) a fonte não entra: não tira o "Tudo em dia" de quem não cobra.
+      ...(verCobrancas && fonteCobrancas.situacao !== 'desligada'
+        ? { cobrancas: estadoDaFonte(true, fonteCobrancas.situacao, !!itensDeCobranca) } : {}),
     });
     if (r.tipo === 'pendencia') {
       const p = r.passo;
       // Atraso em `perigo`, como o indicador: os retornos só são atraso quando os atrasados vêm antes dos de hoje.
-      const atraso = p.destino === 'ATRASADAS' || (p.destino === 'RETORNOS' && !!interessados?.retornosAtrasados);
-      proximo = { texto: p.texto, acao: { rotulo: p.acao, aoTocar: () => irPara(p.destino) }, atraso, aviso: r.aviso };
+      const atraso = p.destino === 'ATRASADAS' || p.destino === 'COBRAR_WHATSAPP' || p.destino === 'COBRANCA_ATRASADA'
+        || (p.destino === 'RETORNOS' && !!interessados?.retornosAtrasados);
+      const carregando = p.destino === 'COBRAR_WHATSAPP' && abrindoWhatsApp;
+      proximo = { texto: p.texto, acao: { rotulo: p.acao, aoTocar: () => irPara(p.destino, p.cobranca), carregando }, atraso, aviso: r.aviso };
     } else if (r.tipo !== 'carregando') {
-      proximo = { texto: r.texto, acao: r.tipo === 'parcial' && r.tentarDeNovo ? { rotulo: 'Tentar de novo', aoTocar: () => recarregar(consultas) } : null };
+      const tentarDeNovo = () => {
+        recarregar(consultas);
+        recarregarCobrancas();
+      };
+      proximo = { texto: r.texto, acao: r.tipo === 'parcial' && r.tentarDeNovo ? { rotulo: 'Tentar de novo', aoTocar: tentarDeNovo } : null };
     }
   }
 

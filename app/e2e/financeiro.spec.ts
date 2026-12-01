@@ -2,7 +2,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import type { CobrancaResponse, ContratacaoResponse, Inadimplente, PlanoResponse, PreviaDoEncerramento } from '../src/api/financeiroTipos';
 import type { AlunoDetalhe } from '../src/api/tipos';
-import { TEXTO_COMBINE_COM_O_TREINADOR, TEXTO_NADA_E_BAIXADO } from '../src/dominio/financeiro';
+import { NOTA_VENCEU_NO_PERIODO, TEXTO_COMBINE_COM_O_TREINADOR, TEXTO_NADA_E_BAIXADO } from '../src/dominio/financeiro';
+import { TEXTO_COBRANCA_MUDOU, TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
+import { MOTIVO_SEM_TELEFONE } from '../src/dominio/lembretesDeCobranca';
 import { ROTULO_GERAR_MESES_ANTERIORES } from '../src/dominio/contratarNoPassado';
 import { TEXTO_GENERICO_DO_INATIVAR } from '../src/dominio/saidaDoPlano';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -40,8 +42,8 @@ test('visão geral com dados: cartões, líquido indisponível, resultado do mê
   const estado = estadoFinanceiro({
     inadimplentes: [
       INADIMPLENTE,
-      { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', vencimento: '2026-09-05', diasDeAtraso: 44 },
-      { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a3', alunoId: 'a0000000-0000-4000-8000-0000000000b3', alunoNome: 'Aluno Ficticio Tres', vencimento: '2026-04-05', diasDeAtraso: 197 },
+      { ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', maiorAtrasoDias: 44 },
+      { ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a3', alunoId: 'a0000000-0000-4000-8000-0000000000b3', alunoNome: 'Aluno Ficticio Tres', maiorAtrasoDias: 197 },
     ],
     cobrancas: [{ ...COBRANCA_ATRASADA }],
   });
@@ -55,13 +57,17 @@ test('visão geral com dados: cartões, líquido indisponível, resultado do mê
   await expect(page.getByText('Alunos pagantes')).toBeVisible();
   await expect(page.getByText('Receita recorrente mensal')).toBeVisible();
 
-  // Previsto, atrasado e inadimplência dizem que só contam as cobranças já geradas.
+  // Previsto e inadimplência dizem que só contam as cobranças já geradas.
   await expect(page.getByText('considera as cobranças já geradas').first()).toBeVisible();
-  // Resumo compacto da inadimplência: percentual, quanto venceu e quantas cobranças, do mesmo conjunto (o do período).
+  // D1 (30/11): "Vencidas" é o número único (todas, de qualquer data, o mesmo do Início); o recorte do período se chama
+  // "Venceu neste período" e fica ao lado do percentual da inadimplência, com a nota que separa os dois.
+  await expect(page.getByLabel(/^Vencidas: R\$\s300,00\. 2 cobranças · de qualquer data$/)).toBeVisible();
+  await expect(page.getByText('Em atraso', { exact: true })).toHaveCount(0);
   await expect(page.getByText('12,5%', { exact: true })).toBeVisible();
-  await expect(page.getByText('R$ 300,00 de R$ 2.400,00 · 2 cobranças', { exact: true })).toBeVisible();
-  // A lista não tem filtro de período: com outro conjunto, a frase diz que a base é outra, sem repetir valor nem contagem.
-  await expect(page.getByText('A lista abaixo traz todas as vencidas em aberto, de qualquer data, não só as do período.')).toBeVisible();
+  await expect(page.getByText('Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças', { exact: true })).toBeVisible();
+  await expect(page.getByText(NOTA_VENCEU_NO_PERIODO, { exact: true })).toBeVisible();
+  // A lista é por aluno e de qualquer data, num cartão próprio (a base é outra: não se mistura ao resumo do período).
+  await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
   await expect(page.getByText('Aluno Ficticio Tres')).toBeVisible();
 
   // Líquido: indisponível, com o bruto; nada de desconto inventado.
@@ -75,21 +81,21 @@ test('visão geral com dados: cartões, líquido indisponível, resultado do mê
 
   // Inadimplentes: quem, quanto e há quantos dias. O treinador nunca paga: o "Pagar" é do aluno, na web.
   await expect(page.getByText('Aluna Atrasada')).toBeVisible();
-  await expect(page.getByText('14 dias de atraso')).toBeVisible();
+  await expect(page.getByText('14 dias', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Pagar/ })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 
-test('inadimplência com a lista igual ao período: o resumo basta, sem a frase de base diferente', async ({ page }) => {
+test('inadimplência com a lista igual ao período: o resumo e a lista, sem a frase antiga de base diferente', async ({ page }) => {
   await fixarHoje(page);
   // As duas vencidas da lista são as mesmas duas do painel (R$ 300,00).
   const estado = estadoFinanceiro({ inadimplentes: [
     INADIMPLENTE,
-    { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', vencimento: '2026-09-05', diasDeAtraso: 44 },
+    { ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', maiorAtrasoDias: 44 },
   ] });
   await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro');
-  await expect(page.getByText('R$ 300,00 de R$ 2.400,00 · 2 cobranças', { exact: true })).toBeVisible();
+  await expect(page.getByText('Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças', { exact: true })).toBeVisible();
   await expect(page.getByText('Aluno Ficticio Dois')).toBeVisible();
   await expect(page.getByText(/não só as do período/)).toHaveCount(0);
 });
@@ -101,7 +107,11 @@ test('visão geral vazia: soma sem registro é R$ 0,00, só o que não tem base 
   await page.goto('/treinador/financeiro');
 
   await expect(page.getByRole('heading', { name: 'Recebido no período' })).toBeVisible();
-  await expect(page.getByText('Nenhuma cobrança vencida em aberto.')).toBeVisible();
+  await expect(page.getByText(TEXTO_SEM_INADIMPLENTES)).toBeVisible();
+  // Sem ninguém devendo, a lista não mostra totais zerados nem a ordem: o vazio já diz tudo.
+  await expect(page.getByRole('radiogroup', { name: 'Ordenar por' })).toHaveCount(0);
+  // Nada venceu no período: o percentual fica "—" e o "Venceu neste período" não aparece sem base.
+  await expect(page.getByText(/^Venceu neste período:/)).toHaveCount(0);
   // Gustavo, 13/11: a soma vazia (null da API com a consulta feita) é zero; a média sem pagantes não tem base.
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toBeVisible();
   await expect(page.getByLabel('Recebido das cobranças: R$ 0,00')).toBeVisible();
@@ -125,8 +135,9 @@ test('filtro "Meus": o painel e os inadimplentes são buscados com meus=true', a
   await expect(page.getByText(/só os seus alunos/)).toBeVisible();
   const painel = pedidos.filter((p) => p.caminho === '/financeiro/painel');
   expect(painel.at(-1)?.busca.get('meus')).toBe('true');
-  const atrasados = pedidos.filter((p) => p.caminho === '/financeiro/inadimplentes');
+  const atrasados = pedidos.filter((p) => p.caminho === '/financeiro/inadimplentes/por-aluno');
   expect(atrasados.at(-1)?.busca.get('meus')).toBe('true');
+  expect(atrasados.at(-1)?.busca.get('pagina')).toBe('0');
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -307,7 +318,7 @@ test('zero, "—" e nenhum registro continuam distintos na visão geral', async 
   await page.goto('/treinador/financeiro');
 
   await expect(page.getByText('0%', { exact: true })).toBeVisible();
-  await expect(page.getByText('R$ 0,00 de R$ 500,00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Venceu neste período: R$ 0,00 de R$ 500,00', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toBeVisible();
   await expect(page.getByLabel('Entradas avulsas: R$ 0,00')).toBeVisible();
   await expect(page.getByLabel('Saídas avulsas: —')).toBeVisible();
@@ -315,7 +326,7 @@ test('zero, "—" e nenhum registro continuam distintos na visão geral', async 
   await expect(page.getByLabel('Entradas avulsas: R$ 0,00').getByText('Sem dados')).toHaveCount(0);
   await expect(page.getByLabel('Saídas avulsas: —').getByText('Sem dados', { exact: true })).toBeVisible();
   await expect(page.getByText('Nenhum pagamento recebido no período.')).toHaveCount(2);
-  await expect(page.getByText('Nenhuma cobrança vencida em aberto.')).toBeVisible();
+  await expect(page.getByText(TEXTO_SEM_INADIMPLENTES)).toBeVisible();
   await expect(page.getByText('Nenhuma contratação nova ou encerrada no período.')).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
@@ -405,47 +416,141 @@ test('lançamento existente não oferece "continuar incluindo": só Salvar e Exc
   expect(errosDaPagina).toEqual([]);
 });
 
-test('inadimplentes contam cobranças: o mesmo aluno com duas vencidas aparece em duas linhas, cada uma abre a própria cobrança', async ({ page }) => {
+// Inadimplentes por aluno (30/11, passo 2 de `docs/planos/inadimplencia.md`): um aluno por linha, com o total, quantas
+// cobranças em aberto, o maior atraso e o último lembrete; as ações agem sobre a cobrança mais antiga dele.
+const SEGUNDA_ID = 'c0000000-0000-4000-8000-0000000000a9';
+const ALUNA_COM_DUAS: Inadimplente = { ...INADIMPLENTE, cobrancaMaisAntigaId: SEGUNDA_ID, totalCentavos: 30_000, cobrancasEmAberto: 2, maiorAtrasoDias: 44 };
+const COBRANCA_MAIS_ANTIGA: CobrancaResponse = { ...COBRANCA_ATRASADA, id: SEGUNDA_ID, competencia: '2026-09-05', vencimento: '2026-09-05', diasDeAtraso: 44 };
+const pedidosDaLista = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/financeiro/inadimplentes/por-aluno');
+
+test('inadimplentes por aluno: duas vencidas são uma linha, e "Registrar pagamento" busca a versão e dá a baixa na mais antiga', async ({ page }) => {
   await fixarHoje(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const segunda: Inadimplente = { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a9', valorCentavos: 15_000, vencimento: '2026-09-05', diasDeAtraso: 44 };
-  const estado = estadoFinanceiro({
-    inadimplentes: [segunda, INADIMPLENTE],
-    cobrancas: [{ ...COBRANCA_ATRASADA, id: segunda.cobrancaId, competencia: '2026-09-05', vencimento: '2026-09-05', diasDeAtraso: 44 }, { ...COBRANCA_ATRASADA }],
-  });
-  const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
-  await page.goto('/treinador/financeiro');
-
-  await expect(page.getByRole('button', { name: /^Registrar pagamento de Aluna Atrasada/ })).toHaveCount(2);
-  await page.getByRole('button', { name: 'Registrar pagamento de Aluna Atrasada, vencida em 05/09/2026' }).click();
-  const folha = page.getByRole('dialog');
-  await folha.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
-  await expect(page.getByText('Pagamento registrado.')).toBeVisible();
-  expect(estado.cobrancas.find((c) => c.id === segunda.cobrancaId)?.situacao).toBe('PAGA');
-  expect(estado.cobrancas.find((c) => c.id === INADIMPLENTE.cobrancaId)?.situacao).toBe('ABERTA');
-  await expect(page.getByRole('button', { name: /^Registrar pagamento de Aluna Atrasada/ })).toHaveCount(1);
-
-  await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.getByRole('button', { name: 'Abrir cobrança vencida de Aluna Atrasada, 05/10/2026' })).toBeVisible();
-  expect(errosDaPagina).toEqual([]);
-});
-
-test('baixa pela lista de inadimplentes: busca a versão da cobrança, envia só data, forma e versão e tira o aluno da lista', async ({ page }) => {
-  await fixarHoje(page);
-  const estado = estadoFinanceiro({ inadimplentes: [INADIMPLENTE], cobrancas: [{ ...COBRANCA_ATRASADA }] });
+  const estado = estadoFinanceiro({ inadimplentes: [ALUNA_COM_DUAS], cobrancas: [{ ...COBRANCA_MAIS_ANTIGA }, { ...COBRANCA_ATRASADA }] });
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro');
 
-  await page.getByRole('button', { name: 'Registrar pagamento de Aluna Atrasada, vencida em 05/10/2026' }).click();
+  const tabela = page.getByRole('table', { name: 'Alunos com cobrança vencida' });
+  await expect(tabela.getByRole('row')).toHaveCount(2);
+  await expect(tabela.getByText('2 cobranças em aberto', { exact: true })).toBeVisible();
+  await expect(tabela.getByText('R$ 300,00', { exact: true })).toBeVisible();
+  await expect(tabela.getByText('Nenhum enviado', { exact: true })).toBeVisible();
+  // Totais de todas as páginas no topo: alunos, cobranças vencidas e valor devido.
+  await expect(page.getByLabel('Alunos: 1')).toBeVisible();
+  await expect(page.getByLabel(/^Valor devido: R\$\s300,00$/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mais ações de cobrança de Aluna Atrasada' }).click();
+  const menu = page.getByRole('dialog');
+  await expect(menu.getByRole('button', { name: /^Renegociar/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Abrir ficha/ })).toBeVisible();
+  // No PC o WhatsApp fica à vista na linha, não no menu.
+  await expect(menu.getByRole('button', { name: /WhatsApp/ })).toHaveCount(0);
+  await menu.getByRole('button', { name: /^Registrar pagamento/ }).click();
+
   const folha = page.getByRole('dialog');
   await expect(folha.getByRole('heading', { name: 'Registrar pagamento' })).toBeVisible();
-  await expect(folha.getByText('R$ 150,00')).toBeVisible();
+  const painelAntes = pedidos.filter((p) => p.caminho === '/financeiro/painel').length;
   await folha.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
-
   await expect(page.getByText('Pagamento registrado.')).toBeVisible();
+  expect(pedidos.some((p) => p.metodo === 'GET' && p.caminho === `/alunos/${INADIMPLENTE.alunoId}/cobrancas`)).toBe(true);
   const baixa = pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/baixa-manual'));
+  expect(baixa?.caminho).toBe(`/cobrancas/${SEGUNDA_ID}/baixa-manual`);
   expect(baixa?.corpo).toEqual({ data: '2026-10-19', forma: 'PIX_DIRETO', observacao: null, versao: 0 });
-  await expect(page.getByText('Nenhuma cobrança vencida em aberto.')).toBeVisible();
+  expect(estado.cobrancas.find((c) => c.id === SEGUNDA_ID)?.situacao).toBe('PAGA');
+  expect(estado.cobrancas.find((c) => c.id === INADIMPLENTE.cobrancaMaisAntigaId)?.situacao).toBe('ABERTA');
+  // A lista e o painel são buscados de novo depois da baixa (o falso tira o aluno da lista).
+  await expect(page.getByText(TEXTO_SEM_INADIMPLENTES)).toBeVisible();
+  await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/painel').length).toBeGreaterThan(painelAntes);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('inadimplentes por aluno: a ordem "Maior valor" vai à API com a página 0, e a cobrança que mudou recarrega a lista', async ({ page }) => {
+  await fixarHoje(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // A cobrança mais antiga já não está na lista do aluno (paga em outra aba, por exemplo).
+  const estado = estadoFinanceiro({ inadimplentes: [ALUNA_COM_DUAS], cobrancas: [{ ...COBRANCA_ATRASADA }] });
+  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+  await page.goto('/treinador/financeiro');
+
+  await expect(opcao(page, 'Ordenar por', 'Mais dias de atraso')).toBeChecked();
+  expect(pedidosDaLista(pedidos).at(-1)?.busca.get('ordem') ?? 'DIAS').toBe('DIAS');
+  await opcao(page, 'Ordenar por', 'Maior valor').click();
+  await expect.poll(() => pedidosDaLista(pedidos).at(-1)?.busca.get('ordem')).toBe('VALOR');
+  expect(pedidosDaLista(pedidos).at(-1)?.busca.get('pagina')).toBe('0');
+
+  const antes = pedidosDaLista(pedidos).length;
+  await page.getByRole('button', { name: 'Mais ações de cobrança de Aluna Atrasada' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Renegociar/ }).click();
+  await expect(page.getByText(TEXTO_COBRANCA_MUDOU)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => pedidosDaLista(pedidos).length).toBeGreaterThan(antes);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('inadimplentes por aluno no celular: cada aluno é um item que abre as quatro ações; o WhatsApp abre a mensagem fora do app', async ({ page, context }) => {
+  await fixarHoje(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp</title>' }));
+  const estado = estadoFinanceiro({
+    inadimplentes: [{ ...ALUNA_COM_DUAS, ultimoLembreteEm: '2026-10-12T15:00:00Z' }],
+    cobrancas: [{ ...COBRANCA_MAIS_ANTIGA }, { ...COBRANCA_ATRASADA }],
+    lembretesDasCobrancas: { [SEGUNDA_ID]: { itens: [], whatsapp: { telefone: '(45) 99999-8888', mensagem: 'Olá, Aluna.' }, motivoSemWhatsapp: null, alunoDesligou: false, paraResponsavel: false } },
+  });
+  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+  await page.goto('/treinador/financeiro');
+
+  const item = page.getByRole('button', { name: 'Aluna Atrasada: R$ 300,00, 2 cobranças em aberto, atraso de 44 dias, último lembrete em 12/10. Abrir ações de cobrança' });
+  await expect(item).toBeVisible();
+  await expect(item.getByText('2 cobranças em aberto · Último lembrete em 12/10', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Alunos com cobrança vencida' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await item.click();
+  const menu = page.getByRole('dialog');
+  for (const acao of ['Cobrar pelo WhatsApp', 'Registrar pagamento', 'Renegociar', 'Abrir ficha']) {
+    await expect(menu.getByRole('button', { name: new RegExp(`^${acao}`) })).toBeVisible();
+  }
+  const [popup] = await Promise.all([page.waitForEvent('popup'), menu.getByRole('button', { name: /^Cobrar pelo WhatsApp/ }).click()]);
+  await popup.waitForLoadState();
+  const url = new URL(popup.url());
+  expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
+  expect(url.searchParams.get('text')).toBe('Olá, Aluna.');
+  expect(pedidos.some((p) => p.caminho === `/cobrancas/${SEGUNDA_ID}/lembretes`)).toBe(true);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('inadimplentes por aluno: erro da lista com "Tentar de novo"; sem telefone, o WhatsApp avisa o motivo e oferece "Adicionar telefone"', async ({ page }) => {
+  await fixarHoje(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const estado = estadoFinanceiro({
+    inadimplentes: [INADIMPLENTE],
+    cobrancas: [{ ...COBRANCA_ATRASADA }],
+    lembretesDasCobrancas: { [INADIMPLENTE.cobrancaMaisAntigaId]: { itens: [], whatsapp: { telefone: null, mensagem: 'Olá.' }, motivoSemWhatsapp: null, alunoDesligou: false, paraResponsavel: false } },
+  });
+  const rotas = rotasDoFinanceiro(estado);
+  let falhar = true;
+  const listar = rotas['GET /financeiro/inadimplentes/por-aluno'];
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessaoComFinanceiro(page)),
+    ...rotas,
+    'GET /financeiro/inadimplentes/por-aluno': (p, route) => {
+      if (!falhar && typeof listar === 'function') return listar(p, route);
+      const erro = erroApi(500, 'Erro inesperado.', 'ERRO_INESPERADO');
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify(erro.corpo) });
+    },
+  });
+  await page.goto('/treinador/financeiro');
+
+  await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
+  const tentar = page.getByRole('button', { name: 'Tentar de novo' });
+  await expect(tentar).toHaveCount(1);
+  falhar = false;
+  await tentar.click();
+  await expect(page.getByRole('table', { name: 'Alunos com cobrança vencida' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cobrar Aluna Atrasada pelo WhatsApp: abrir WhatsApp com a mensagem' }).click();
+  await expect(page.getByText(MOTIVO_SEM_TELEFONE)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Adicionar telefone' })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -1925,7 +2030,7 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
   const painel = {
     ...PAINEL_COM_DADOS,
     cartoes: {
-      recebidoCentavos: 10_000_000, aReceberCentavos: 1_000_000, emAtraso: { valorCentavos: 10_000_000, cobrancas: 40 },
+      recebidoCentavos: 10_000_000, aReceberCentavos: 1_000_000, vencidas: { valorCentavos: 10_000_000, cobrancas: 40 }, venceuNoPeriodo: { valorCentavos: 10_000_000, cobrancas: 40 },
       receitaRecorrenteMensalCentavos: 1_000_000, alunosPagantes: 120, valorMedioPorAlunoCentavos: 83_333,
     },
     resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 10_000_000, entradasAvulsasCentavos: 1_000_000, saidasAvulsasCentavos: 10_000_000, resultadoCentavos: 1_000_000 },
@@ -1934,7 +2039,7 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
   await page.goto('/treinador/financeiro');
   await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   const pecas: [string, string][] = [
-    ['Recebido no período', 'R$ 100.000,00'], ['A receber', 'R$ 10.000,00'], ['Em atraso', 'R$ 100.000,00'], ['Receita recorrente mensal', 'R$ 10.000,00'],
+    ['Recebido no período', 'R$ 100.000,00'], ['A receber', 'R$ 10.000,00'], ['Vencidas', 'R$ 100.000,00'], ['Receita recorrente mensal', 'R$ 10.000,00'],
     ['Recebido das cobranças', 'R$ 100.000,00'], ['Entradas avulsas', 'R$ 10.000,00'], ['Saídas avulsas', 'R$ 100.000,00'], ['Resultado', 'R$ 10.000,00'],
   ];
   for (const largura of [390, 1280]) {

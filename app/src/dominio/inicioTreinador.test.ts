@@ -44,6 +44,25 @@ describe('proximoPassoDoInicio', () => {
     expect(resumoDoInicio({ ...nada, trocas: null }, { ...todas, trocas: 'falhou' }).tipo).toBe('parcial');
     expect(resumoDoInicio({ ...nada, trocas: 0 }, { ...todas, trocas: 'consultada' }).tipo).toBe('emDia');
   });
+  it('pendência de cobrança: depois dos retornos atrasados, antes dos interessados novos; leva a cobrança para a ação', () => {
+    const cobranca = { tipo: 'SEM_PAGAMENTO_APOS_LEMBRETE', alunoId: 'a1', alunoNome: 'Ana Fictícia', cobrancaId: 'c1', diasDeAtraso: 9, ultimoLembreteEm: null } as const;
+    expect(proximoPassoDoInicio({ ...nada, retornosAtrasados: 1, cobranca })?.destino).toBe('RETORNOS');
+    expect(proximoPassoDoInicio({ ...nada, atrasadas: 1, cobranca })?.destino).toBe('ATRASADAS');
+    expect(proximoPassoDoInicio({ ...nada, interessadosNovos: 3, cobranca })).toEqual({
+      texto: 'Cobrar Ana pelo WhatsApp (venceu há 9 dias).', acao: 'Abrir WhatsApp', destino: 'COBRAR_WHATSAPP', cobranca,
+    });
+    const atraso = { ...cobranca, tipo: 'ATRASO' as const };
+    expect(proximoPassoDoInicio({ ...nada, cobranca: atraso })).toMatchObject({ texto: 'Ana está com o pagamento atrasado há 9 dias.', acao: 'Ver ficha', destino: 'COBRANCA_ATRASADA' });
+    expect(proximoPassoDoInicio({ ...nada, cobranca: null })).toBeNull();
+  });
+  it('fonte das cobranças: só conta quando existe; falha dá parcial, ausente não tira o "em dia"', () => {
+    const todas: FontesDoResumo = { atualizacoes: 'consultada', interessados: 'consultada', planosTerminando: 'consultada', semRegistro: 'consultada' };
+    expect(resumoDoInicio(nada, todas).tipo).toBe('emDia');
+    expect(resumoDoInicio(nada, { ...todas, cobrancas: undefined }).tipo).toBe('emDia');
+    expect(resumoDoInicio(nada, { ...todas, cobrancas: 'consultada' }).tipo).toBe('emDia');
+    expect(resumoDoInicio(nada, { ...todas, cobrancas: 'falhou' })).toMatchObject({ tipo: 'parcial', tentarDeNovo: true });
+    expect(resumoDoInicio(nada, { ...todas, cobrancas: 'carregando' }).tipo).toBe('carregando');
+  });
   it('sem permissão (nulo) ou tudo zerado = nulo', () => {
     expect(proximoPassoDoInicio(nada)).toBeNull();
     expect(proximoPassoDoInicio({ ...nada, paraRevisar: null, atrasadas: null, interessadosNovos: null })).toBeNull();

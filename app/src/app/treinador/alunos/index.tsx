@@ -8,7 +8,6 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../../api/equipeTipos';
 import { idsDoFiltro } from '../../../api/convitesEmLote';
-import { alunosEmAtraso } from '../../../api/financeiroContrato';
 import { listarAlunos, responsaveisEquipe } from '../../../api/rotas';
 import { listarTagsDeAlunos } from '../../../api/tagsDeAlunos';
 import type { AlunoResumo } from '../../../api/tipos';
@@ -17,7 +16,7 @@ import { SEM_DADO } from '../../../dominio/formatos';
 import { agruparAlunos, colunasDaLista, metadadosDaLinha, primeiroNome, ultimoRegistroDaLinha, vazioDaLista, type TomDoGrupo } from '../../../dominio/gruposDeAlunos';
 import { LIMITE_LOTE, textoDaSelecao } from '../../../dominio/loteDeAlunos';
 import {
-  chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, MEUS, paraEndereco, pedidoDaApi, permissoesDosFiltros, SEM_FILTROS,
+  chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, paraEndereco, pedidoDaApi, permissoesDosFiltros, SEM_FILTROS,
   CHAVES_DO_ENDERECO, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
 } from '../../../dominio/filtrosDeAlunos';
 import { motivoVisivel } from '../../../dominio/acessoAoApp';
@@ -96,18 +95,12 @@ export default function Alunos() {
   // Filtros no endereço (`dominio/filtrosDeAlunos`): o Início abre a lista já filtrada e o voltar sai da tela.
   // Quem não tem acesso total começa nos próprios alunos, como antes; filtro sem a permissão é ignorado.
   const comecaEmMeus = !perfilEquipe?.acessoTotal;
-  const permissoes = permissoesDosFiltros(pode);
+  // "Em atraso" e a ordem por atraso só com `FINANCEIRO_LER` e o financeiro ligado (sem a permissão a API dá 403).
+  const permissoes = permissoesDosFiltros(pode, !!pagamentosHabilitados);
   const visiveis = filtrosVisiveis(permissoes);
   const parametros = useLocalSearchParams<Record<keyof ParametrosDoEndereco, string | string[]>>();
   const filtros = semOQueNaoPode(lerDoEndereco(parametros, comecaEmMeus), permissoes);
   const chaveFiltros = chaveDosFiltros(filtros);
-  // Atraso (D8 do contrato fechado): a pílula "Cobrança vencida" ao lado de quem tem cobrança aberta vencida, no escopo do filtro
-  // Meus/Todos atual. Só com o financeiro ligado e as permissões; 403/503 ou falha de rede somem sem erro.
-  // shortcut: a rota devolve até 2000 ids (`truncado`); acima disso alguns alunos ficam sem a pílula; paginar pela lista se a consultoria passar disso.
-  const veAtraso = !!pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER');
-  const soMeus = filtros.responsaveis.length === 1 && filtros.responsaveis[0] === MEUS;
-  const emAtraso = useCarregar(veAtraso ? `alunos-em-atraso|${soMeus}` : null, () => alunosEmAtraso(soMeus).catch(() => null)).dados;
-  const idsEmAtraso = new Set(emAtraso?.alunoIds ?? []);
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(0);
   const termo = useAtrasado(busca.trim(), 300);
@@ -160,8 +153,9 @@ export default function Alunos() {
   };
   const semAcessoAoApp = filtros.acesso.length === 1 && filtros.acesso[0] === 'SEM';
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / TAMANHO_PAGINA)) : 1;
-  // Grupos da página que veio (D1): Para revisar, Atrasados, Em dia e Sem pasta com período; grupo vazio não aparece.
-  const grupos = agruparAlunos(dados?.itens ?? [], veAtualizacao);
+  // Grupos da página que veio (D1): Para revisar, Atrasados, Em dia e Sem pasta com período; grupo vazio não aparece. Na ordem
+  // por atraso, um grupo só: agrupar pela atualização embaralharia a ordem que o servidor mandou.
+  const grupos = agruparAlunos(dados?.itens ?? [], veAtualizacao && filtros.ordem !== 'ATRASO');
   // Sem ver atualizações a API manda `atualizacao` nula (coluna "—" em toda linha); sem REGISTRO_LER, "Último registro" não existe (N2).
   const colunas = colunasDaLista(COLUNAS, { atualizacao: veAtualizacao, registro: veRegistro });
   // A entrada em cascata segue a ordem da tela, de um grupo para o outro.
@@ -183,7 +177,7 @@ export default function Alunos() {
       <ListaDeLinhas emColunas>
         {g.itens.map((a, i) => (
           <EntradaEmCascata key={a.id} indice={inicios[gi] + i} animar={animar}>
-            <LinhaAluno aluno={a} colunas={colunas} responsavel={nomeDoResponsavel(a.responsavelId)} podeEditar={podeEditar} veRegistro={veRegistro} veFinanceiro={pode('FINANCEIRO_LER')} emAtraso={idsEmAtraso.has(a.id)}
+            <LinhaAluno aluno={a} colunas={colunas} responsavel={nomeDoResponsavel(a.responsavelId)} podeEditar={podeEditar} veRegistro={veRegistro} veFinanceiro={pode('FINANCEIRO_LER')}
               selecionando={selecionando} marcado={marcados.has(a.id)} aoMarcar={() => alternar(a.id)} />
           </EntradaEmCascata>
         ))}
@@ -308,27 +302,25 @@ interface PropsDaLinhaAluno {
   veRegistro: boolean;
   /** `FINANCEIRO_LER`: sem ele o `ATRASO` aparece como "Acesso desativado" (`dominio/acessoAoApp.motivoVisivel`). */
   veFinanceiro: boolean;
-  /** Tem cobrança aberta vencida (`GET /financeiro/alunos-em-atraso`): a pílula "Cobrança vencida" (a mesma da folha da cobrança). */
-  emAtraso: boolean;
   selecionando: boolean;
   marcado: boolean;
   aoMarcar: () => void;
 }
 
 /**
- * Uma linha da lista (D2 e D3): no PC, colunas Aluno (iniciais, nome e só os selos de exceção, "Cobrança vencida", "Inativo" e "Sem
+ * Uma linha da lista (D2 e D3): no PC, colunas Aluno (iniciais, nome e só os selos de exceção, "Atraso de N dias", "Inativo" e "Sem
  * acesso"), Atualização, Plano em uso, Último registro e Responsável; no celular, o aluno em cima e uma linha com o plano
  * e o último registro, mais o selo da atualização. A linha é o link para a ficha e o lápis (editar cadastro) fica antes
  * da seta, fora do link. No PC a linha é linha de tabela (divisória e realce, sem caixa). No Selecionar a linha inteira
  * vira a caixa de marcar (sem link, sem lápis).
  */
-function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, emAtraso, selecionando, marcado, aoMarcar }: PropsDaLinhaAluno) {
+function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar }: PropsDaLinhaAluno) {
   const atualizacao = aluno.atualizacao ? statusAtualizacaoTreinador(aluno.atualizacao) : null;
   const ultimo = ultimoRegistroDaLinha(aluno.ultimoRegistro);
   const plano = aluno.planoAtivo?.titulo ?? null;
   const tags = aluno.tags ?? [];
-  // A pílula do atraso diz o que venceu ("Cobrança vencida": a rota é a das cobranças) e usa o `perigo` da cobrança vencida, sem cor nova.
-  const excecoes = selosDeExcecaoDoAluno({ ativo: aluno.ativo, temAcesso: aluno.temAcesso, emAtraso, acessoDesativadoMotivo: motivoVisivel(aluno.acessoDesativadoMotivo, veFinanceiro) });
+  // A pílula do atraso diz quantos dias (`diasDeAtraso` do `GET /alunos`, nulo sem FINANCEIRO_LER) e usa o `perigo` da cobrança vencida, sem cor nova.
+  const excecoes = selosDeExcecaoDoAluno({ ativo: aluno.ativo, temAcesso: aluno.temAcesso, diasDeAtraso: aluno.diasDeAtraso, acessoDesativadoMotivo: motivoVisivel(aluno.acessoDesativadoMotivo, veFinanceiro) });
   // O "+N" das tags é um botão próprio (abre a lista das outras), irmão do link da linha; no Selecionar fica só o texto.
   const maisTags = useMaisTagsDaLinha(tags, aluno.nome);
   const seloDaAtualizacao: SeloDaLinha | null = atualizacao
@@ -355,7 +347,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
   };
   // Celular: o que as colunas mostram vira uma linha de metadados e o selo da atualização embaixo do nome.
   const metadados = metadadosDaLinha(plano, aluno.ultimoRegistro, veRegistro);
-  // A pílula "Cobrança vencida" já vai na célula do aluno com as outras exceções (também empilhada); aqui só a da atualização.
+  // A pílula do atraso já vai na célula do aluno com as outras exceções (também empilhada); aqui só a da atualização.
   const selos = seloDaAtualizacao ? [seloDaAtualizacao] : [];
   const comColunas = { definicao: colunas, celulas };
   if (selecionando) {

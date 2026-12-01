@@ -3,8 +3,8 @@ import { StyleSheet } from 'react-native';
 import type { ResponsavelEquipe } from '../api/equipeTipos';
 import type { TagDaConsultoria } from '../api/tipos';
 import {
-  ACESSOS, FASES, opcoesDeResponsavel, PLANOS, REGISTROS, SITUACOES,
-  type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type PlanoDoFiltro, type RegistroDoFiltro,
+  ACESSOS, FASES, opcoesDeResponsavel, ORDENS, PLANOS, REGISTROS, SITUACOES,
+  type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type OrdemDosAlunos, type PlanoDoFiltro, type RegistroDoFiltro,
 } from '../dominio/filtrosDeAlunos';
 import { GrupoDoPainel } from '../ui/BarraDeFiltros';
 import { ChipsMultiplos } from '../ui/ChipsDeFiltro';
@@ -31,7 +31,7 @@ type Unico<T extends string> = T | typeof TODOS;
 
 /**
  * Seletores do painel "Filtros de alunos", em grupos (painel lateral de `docs/design-e-front.md` 4.6): Identificação (responsável,
- * acesso, tags), Situação (situação, atualização, pasta) e Outros (plano em uso, último registro), pela regra única dos
+ * acesso, tags), Situação (situação, atualização, pasta, cobrança em atraso) e Outros (plano em uso, último registro, ordem), pela regra única dos
  * filtros (28/11): várias opções fixas em `ChipsMultiplos` (nada marcado = todos), uma em `UmaOpcao` (segmento ou chips);
  * responsável e tags, que vêm do cadastro e podem ser muitos, seguem na `SelecaoMultiplaSuspensa` com busca. Cada mudança devolve o rascunho inteiro; o
  * endereço só muda no "Aplicar filtros". Grupo sem filtro permitido some.
@@ -67,8 +67,12 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
           <UmaOpcao<'TODAS' | 'A_RENOVAR'> rotulo="Pasta" opcoes={[{ valor: 'TODAS', rotulo: 'Todas' }, { valor: 'A_RENOVAR', rotulo: 'A renovar em 7 dias' }]}
             valor={filtros.pastaARenovar ? 'A_RENOVAR' : 'TODAS'} aoMudar={(v) => aoMudar({ ...filtros, pastaARenovar: v === 'A_RENOVAR' })} />
         ) : null}
+        {mostra('emAtraso') ? (
+          <UmaOpcao<'TODAS' | 'EM_ATRASO'> rotulo="Cobrança" opcoes={[{ valor: 'TODAS', rotulo: 'Todas' }, { valor: 'EM_ATRASO', rotulo: 'Em atraso' }]}
+            valor={filtros.emAtraso ? 'EM_ATRASO' : 'TODAS'} aoMudar={(v) => aoMudar({ ...filtros, emAtraso: v === 'EM_ATRASO' })} />
+        ) : null}
       </GrupoDoPainel>
-      {mostra('plano') || mostra('registro') ? (
+      {mostra('plano') || mostra('registro') || mostra('ordem') ? (
         <GrupoDoPainel titulo="Outros">
           {mostra('plano') ? (
             <UmaOpcao<Unico<PlanoDoFiltro>> rotulo="Plano em uso" opcoes={[{ valor: TODOS, rotulo: 'Todos' }, ...PLANOS]} valor={unico(filtros.plano)}
@@ -77,6 +81,9 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
           {mostra('registro') ? (
             <UmaOpcao<Unico<RegistroDoFiltro>> rotulo="Último registro" opcoes={[{ valor: TODOS, rotulo: 'Qualquer' }, ...REGISTROS]} valor={unico(filtros.registro)}
               aoMudar={(v) => aoMudar({ ...filtros, registro: deUnico(v) })} />
+          ) : null}
+          {mostra('ordem') ? (
+            <UmaOpcao<OrdemDosAlunos> rotulo="Ordem" opcoes={ORDENS} todos="NOME" valor={filtros.ordem} aoMudar={(ordem) => aoMudar({ ...filtros, ordem })} />
           ) : null}
         </GrupoDoPainel>
       ) : null}

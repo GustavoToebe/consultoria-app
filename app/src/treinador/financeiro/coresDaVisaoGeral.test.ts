@@ -12,7 +12,8 @@ const VARIANTES: [string, Cores][] = Object.values(PALETAS).flatMap((p) => [
 describe('Financeiro sem azul nem roxo (25/11)', () => {
   it('os seis números da Visão geral só têm cor de situação: verde, âmbar, vermelho; o resto é neutro', () => {
     const cartoes = cartoesDoPainel({
-      recebidoCentavos: 120000, aReceberCentavos: 50000, emAtraso: { valorCentavos: 10000, cobrancas: 1 },
+      recebidoCentavos: 120000, aReceberCentavos: 50000, vencidas: { valorCentavos: 10000, cobrancas: 1 },
+      venceuNoPeriodo: { valorCentavos: 10000, cobrancas: 1 },
       receitaRecorrenteMensalCentavos: 90000, alunosPagantes: 3, valorMedioPorAlunoCentavos: 30000,
     });
     const funcoes = cartoes.map((c) => c.enfase);

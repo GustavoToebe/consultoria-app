@@ -6,17 +6,20 @@ import { estadoFinanceiro, INADIMPLENTE, rotasDoFinanceiro, sessaoComFinanceiro 
 
 /**
  * Visão geral do Financeiro, financeiro (19/11): os seis indicadores em colunas iguais (6, 3 + 3, 2 ou 1; nunca 5 + 1) com
- * a mesma altura na linha, os quatro do Resultado do mês (4, 2 + 2 ou 1), a tabela de inadimplência com as colunas
- * distribuídas (cabeçalho com as mesmas larguras das linhas, 24 px entre colunas, valor à direita, linhas de duas alturas
- * alinhadas pelo topo) e o mês em MM/AAAA na fonte numérica. Relógio em 19/10/2026, só dados fictícios.
+ * a mesma altura na linha, os quatro do Resultado do mês (4, 2 + 2 ou 1), a tabela dos alunos com cobrança vencida (um por
+ * linha, 30/11) com as colunas distribuídas (cabeçalho com as mesmas larguras das linhas, 24 px entre colunas, total à
+ * direita, ações coladas à direita) e o mês em MM/AAAA na fonte numérica. Relógio em 19/10/2026, só dados fictícios.
  */
 
-const INDICADORES = ['Recebido no período', 'A receber', 'Em atraso', 'Receita recorrente mensal', 'Alunos pagantes', 'Valor médio por aluno'];
+const INDICADORES = ['Recebido no período', 'A receber', 'Vencidas', 'Receita recorrente mensal', 'Alunos pagantes', 'Valor médio por aluno'];
 const PARCELAS = ['Recebido das cobranças', 'Entradas avulsas', 'Saídas avulsas', 'Resultado'];
 const INADIMPLENTES = [
   INADIMPLENTE,
-  { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', vencimento: '2026-09-05', diasDeAtraso: 44 },
-  { ...INADIMPLENTE, cobrancaId: 'c0000000-0000-4000-8000-0000000000a3', alunoId: 'a0000000-0000-4000-8000-0000000000b3', alunoNome: 'Aluno Ficticio Tres', vencimento: '2026-04-05', diasDeAtraso: 197 },
+  { ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', maiorAtrasoDias: 44 },
+  {
+    ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a3', alunoId: 'a0000000-0000-4000-8000-0000000000b3', alunoNome: 'Aluno Ficticio Tres',
+    totalCentavos: 45_000, cobrancasEmAberto: 3, maiorAtrasoDias: 197, ultimoLembreteEm: '2026-10-12T15:00:00Z',
+  },
 ];
 
 async function abrir(page: Page, largura: number, preferencias: Record<string, unknown> = {}) {
@@ -93,14 +96,15 @@ test('cartão de indicador pintado: recebido com fundo na cor e borda fina, alun
 });
 
 for (const largura of [1280, 1920]) {
-  test(`inadimplência em ${largura}: colunas distribuídas, cabeçalho igual às linhas, 24 px entre colunas, valor à direita e topo alinhado`, async ({ page }) => {
+  test(`alunos com cobrança vencida em ${largura}: colunas distribuídas, cabeçalho igual às linhas, 24 px entre colunas, total à direita e ações à direita`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura);
-    const tabela = page.getByRole('table', { name: 'Cobranças vencidas em aberto' });
+    const tabela = page.getByRole('table', { name: 'Alunos com cobrança vencida' });
     await expect(tabela).toBeVisible();
     const linhas = tabela.getByRole('row');
     await expect(linhas).toHaveCount(INADIMPLENTES.length + 1);
     await assentado(async () => {
     const cabecalho = await Promise.all((await tabela.getByRole('columnheader').all()).map(caixa));
+    expect(cabecalho).toHaveLength(5);
     for (let r = 1; r <= INADIMPLENTES.length; r++) {
       const celulas = await Promise.all((await linhas.nth(r).getByRole('cell').all()).map(caixa));
       expect(celulas).toHaveLength(cabecalho.length);
@@ -116,21 +120,23 @@ for (const largura of [1280, 1920]) {
     const t = await caixa(tabela);
     expect(t.x + t.width - (cabecalho[4].x + cabecalho[4].width)).toBeLessThan(24);
 
-    // Valor alinhado à direita, no cabeçalho e na linha.
+    // Total devido alinhado à direita, no cabeçalho e na linha.
     const linha = linhas.nth(3);
-    const valor = await caixa(linha.getByText('R$ 150,00', { exact: true }));
-    const tituloValor = await caixa(tabela.getByRole('columnheader').nth(1).getByText('Valor', { exact: true }));
+    const valor = await caixa(linha.getByText('R$ 450,00', { exact: true }));
+    const tituloValor = await caixa(tabela.getByRole('columnheader').nth(1).getByText('Total devido', { exact: true }));
     expect(Math.abs(valor.x + valor.width - (cabecalho[1].x + cabecalho[1].width))).toBeLessThan(1.5);
     expect(Math.abs(tituloValor.x + tituloValor.width - (cabecalho[1].x + cabecalho[1].width))).toBeLessThan(1.5);
-    // Topo do texto igual em toda a linha, também quando o atraso quebra em duas.
-    const nome = await caixa(linha.getByText('Aluno Ficticio Tres', { exact: true }));
-    const atraso = await caixa(linha.getByText('197 dias de atraso', { exact: true }));
-    expect(Math.abs(nome.y - valor.y)).toBeLessThan(2);
-    expect(Math.abs(atraso.y - valor.y)).toBeLessThan(2);
-    // O botão fica centrado na primeira linha do nome, não 11 px abaixo dela.
-    const botao = await caixa(linha.getByRole('button', { name: /^Registrar pagamento de Aluno Ficticio Tres/ }));
-    expect(Math.abs(botao.y + botao.height / 2 - (nome.y + 11))).toBeLessThan(3);
     });
+    // Cada linha diz quantas cobranças, o maior atraso e o último lembrete; o nome é link para a ficha.
+    const tres = linhas.nth(3);
+    await expect(tres.getByText('3 cobranças em aberto', { exact: true })).toBeVisible();
+    await expect(tres.getByText('197 dias', { exact: true })).toBeVisible();
+    await expect(tres.getByText('12/10', { exact: true })).toBeVisible();
+    await expect(linhas.nth(1).getByText('Nenhum enviado', { exact: true })).toBeVisible();
+    await expect(tres.getByRole('link', { name: 'Aluno Ficticio Tres' })).toHaveAttribute('href', /\/treinador\/alunos\/a0000000-0000-4000-8000-0000000000b3/);
+    await expect(tres.getByRole('button', { name: 'Cobrar Aluno Ficticio Tres pelo WhatsApp: abrir WhatsApp com a mensagem' })).toBeVisible();
+    await expect(tres.getByRole('button', { name: 'Mais ações de cobrança de Aluno Ficticio Tres' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
 }

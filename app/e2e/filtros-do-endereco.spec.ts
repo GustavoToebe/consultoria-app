@@ -170,30 +170,38 @@ async function abrirFinanceiro(page: Page, caminho: string) {
   return api;
 }
 
-test('Financeiro ?situacao=VENCIDA com meus=true: só as vencidas, "Vencidas" e "Meus" marcados', async ({ page }) => {
+test('Financeiro ?situacao=VENCIDA com meus=true: o atalho "Inadimplentes" (lista por aluno, com o "Meus"); "Pagas" volta à tabela', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, naoTratadas, errosDaPagina } = await abrirFinanceiro(page, '/treinador/financeiro?aba=cobrancas&situacao=VENCIDA&meus=true');
-  await expect(page.getByText('Aluna Atrasada', { exact: true })).toBeVisible();
-  await expect(page.getByText('Aluno Vencendo', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Aluna Paga', { exact: true })).toHaveCount(0);
-  // Os filtros do endereço aparecem como chips no "Filtrando:" e marcados no painel de filtros.
+  // Atalhos (30/11): só Vencidas é o "Inadimplentes", que troca a tabela pela lista por aluno (`InadimplentesPorAluno`).
+  const atalhos = page.getByRole('radiogroup', { name: 'Atalhos de cobranças' });
+  await expect(atalhos.getByRole('radio', { name: 'Inadimplentes' })).toBeChecked();
+  await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/inadimplentes/por-aluno').at(-1)?.busca.get('meus')).toBe('true');
+  await expect(page.getByRole('table', { name: 'Cobranças' })).toHaveCount(0);
+  expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas')).toEqual([]);
+  // Os filtros do endereço aparecem como chips no "Filtrando:"; no painel, só o responsável (o resto não se aplica à lista por aluno).
   await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Vencidas' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tirar filtro: Responsável: Meus' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Buscar' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Filtros, / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
-  await expect(painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Vencidas', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(opcao(painel, 'Responsável', 'Meus')).toHaveAttribute('aria-checked', 'true');
-  const ultimo = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
-  expect(ultimo?.busca.getAll('situacao')).toEqual(['VENCIDA']);
-  expect(ultimo?.busca.get('meus')).toBe('true');
+  await expect(painel.getByRole('group', { name: 'Situação' })).toHaveCount(0);
+  await expect(painel.getByText('Mês de vencimento')).toHaveCount(0);
+  await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(painel).toHaveCount(0);
+  // Fechar a Folha volta a entrada dela no histórico (assíncrono): o atalho espera, senão o endereço novo se perde.
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
-  // A situação vinda do endereço se troca pela própria escolha da tela (várias de uma vez: Vencidas e Pagas).
-  await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Pagas', exact: true }).click();
-  await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+  // Outro atalho troca a situação vinda do endereço e mantém o "Meus": a tabela volta.
+  await atalhos.getByRole('radio', { name: 'Pagas' }).click();
   await expect(page.getByText('Aluna Paga', { exact: true })).toBeVisible();
-  await expect(page.getByText('Aluna Atrasada', { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/situacao=VENCIDA%2CPAGA|situacao=VENCIDA,PAGA/);
-  expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1)?.busca.getAll('situacao')).toEqual(['VENCIDA', 'PAGA']);
+  await expect(page.getByText('Aluna Atrasada', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/situacao=PAGA/);
+  await expect(page).toHaveURL(/meus=true/);
+  const ultimo = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
+  expect(ultimo?.busca.getAll('situacao')).toEqual(['PAGA']);
+  expect(ultimo?.busca.get('meus')).toBe('true');
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

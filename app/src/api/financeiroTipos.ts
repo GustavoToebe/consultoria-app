@@ -287,6 +287,46 @@ export interface CobrancaResponse {
   acordoId?: string | null;
   /** `KIWIFY` = mensalidade cobrada pela Kiwify (D18); nulo ou ausente = não. */
   cobrancaAutomatica?: CobrancaAutomatica | null;
+  /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. Opcionais só no tipo (fixtures antigas). */
+  valorOriginalCentavos?: number | null;
+  vencimentoOriginal?: string | null;
+  /** Se a equipe pode mudar o vencimento e dar desconto, cada um com o seu motivo (Kiwify, pagamento em andamento, contrato fechado, acordo). */
+  ajuste?: AjusteDaCobranca;
+}
+
+export interface AjusteDaCobranca {
+  /** "Mudar vencimento"; `motivo` escreve por que não. */
+  permitido: boolean;
+  motivo: string | null;
+  /** "Dar desconto"; falso também na parcela de contrato fechado ou de acordo (só o vencimento muda). */
+  descontoPermitido: boolean;
+  descontoMotivo: string | null;
+}
+
+/** `POST /cobrancas/{id}/vencimento`. `vencimento` AAAA-MM-DD, de hoje até 1 ano; `motivo` opcional (até 300, nunca ao aluno). */
+export interface MudarVencimentoRequest {
+  vencimento: string;
+  motivo?: string;
+  versao: number;
+}
+
+/** Exatamente um dos dois: `valorCentavos` (inteiro) ou `percentual` (0,01 a 100, 2 casas). */
+export interface DescontoRequest {
+  valorCentavos?: number;
+  percentual?: number;
+}
+
+/** `POST /cobrancas/{id}/desconto`: o corpo da prévia mais `motivo` e `versao`. */
+export interface DarDescontoRequest extends DescontoRequest {
+  motivo?: string;
+  versao: number;
+}
+
+/** `POST /cobrancas/{id}/desconto/previa`: só leitura; o app nunca calcula o valor final. */
+export interface PreviaDoDesconto {
+  valorAtualCentavos: number;
+  descontoCentavos: number;
+  valorFinalCentavos: number;
 }
 
 /** `POST /cobrancas/baixa-em-lote`: o mesmo registro manual de cada cobrança, sem valor (o servidor decide), 1 a 100 itens. */
@@ -409,7 +449,11 @@ export interface ValorEQuantidade {
 export interface CartoesDoPainel {
   recebidoCentavos: number | null;
   aReceberCentavos: number | null;
-  emAtraso: ValorEQuantidade;
+  /** Todas as vencidas (ABERTA com vencimento antes de hoje), sem recorte de período: o mesmo número do cartão "Vencidas" do Início. */
+  vencidas: ValorEQuantidade;
+  /** Só as que venceram dentro do período do painel (o antigo `emAtraso`). Na tela: "Venceu neste período". */
+  venceuNoPeriodo: ValorEQuantidade;
+  // A API ainda manda `emAtraso` (deprecado, só para o app antigo): este app não o lê.
   receitaRecorrenteMensalCentavos: number | null;
   alunosPagantes: number | null;
   valorMedioPorAlunoCentavos: number | null;
@@ -524,20 +568,46 @@ export interface Painel {
   historicoFinanceiroParcial?: boolean;
 }
 
+/** Um aluno com cobrança vencida (agrupado: o total devido, quantas estão em aberto e o maior atraso). */
 export interface Inadimplente {
-  cobrancaId: string;
   alunoId: string;
   alunoNome: string | null;
-  valorCentavos: number;
-  vencimento: string;
-  diasDeAtraso: number;
+  totalCentavos: number;
+  cobrancasEmAberto: number;
+  maiorAtrasoDias: number;
+  /** A cobrança vencida mais antiga: é nela que Registrar pagamento, Renegociar e o WhatsApp agem. */
+  cobrancaMaisAntigaId: string;
+  /** Quando saiu o último lembrete por e-mail dessa cobrança; nulo = nenhum enviado. */
+  ultimoLembreteEm: string | null;
 }
+
+export type OrdemDosInadimplentes = 'DIAS' | 'VALOR';
 
 export interface PaginaInadimplentes {
   itens: Inadimplente[];
+  /** Quantidade de ALUNOS inadimplentes. */
   total: number;
+  /** Quantidade de COBRANÇAS vencidas (o cartão "Vencidas" do Início usa esta com `valorTotalCentavos`). */
+  cobrancas: number;
   valorTotalCentavos: number | null;
   pagina: number;
+}
+
+export type TipoDePendenciaDeCobranca = 'ATRASO' | 'SEM_PAGAMENTO_APOS_LEMBRETE';
+
+/** `GET /financeiro/pendencias-de-cobranca`: um item por aluno, mais atrasados primeiro (até 50). */
+export interface PendenciaDeCobranca {
+  tipo: TipoDePendenciaDeCobranca;
+  alunoId: string;
+  alunoNome: string | null;
+  cobrancaId: string;
+  diasDeAtraso: number;
+  ultimoLembreteEm: string | null;
+}
+
+export interface PendenciasDeCobranca {
+  itens: PendenciaDeCobranca[];
+  total: number;
 }
 
 // ---- Aluno ----
@@ -594,6 +664,15 @@ export interface FinanceiroDoAluno {
   pagamentoOnline: boolean;
   /** As formas que o treinador ligou e que se aplicam às cobranças do aluno (`MANUAL` só informa). */
   formasDePagamento: FormaDeRecebimento[];
+  /** Aviso prévio da pausa automática (3 dias antes); nulo = nada a avisar. */
+  avisoDePausa?: AvisoDePausa | null;
+}
+
+export interface AvisoDePausa {
+  /** Data (AAAA-MM-DD) em que o acesso será pausado se a cobrança não for paga. */
+  pausaEm: string;
+  diasRestantes: number;
+  valorCentavos: number;
 }
 
 /** `POST /aluno/financeiro/cobrancas/{id}/pix`: o BR Code copia e cola, montado pelo servidor (só cobrança ABERTA do próprio aluno). */
@@ -751,6 +830,14 @@ export interface Lembretes {
   diasDepois: number;
   versao: number | null;
   emailDisponivel: boolean;
+  /** Avisa o treinador (pendência no Início) quando uma cobrança passa de `atrasoAvisoDias` dias vencida. Desligado por padrão. */
+  atrasoAvisoLigado: boolean;
+  /** De 1 a 60 (padrão 3). */
+  atrasoAvisoDias: number;
+  /** Pausa o acesso do aluno depois de `pausaAutomaticaDias` dias de atraso. Desligada por padrão. */
+  pausaAutomaticaLigada: boolean;
+  /** De 3 a 60 (padrão 10). */
+  pausaAutomaticaDias: number;
 }
 
 /** `diasAntes` de 0 a 15 e `diasDepois` de 0 a 30 (0 = aquele lembrete não sai). `versao` nula só ao criar. */
@@ -760,6 +847,10 @@ export interface LembretesRequest {
   noDia: boolean;
   diasDepois: number;
   versao: number | null;
+  atrasoAvisoLigado: boolean;
+  atrasoAvisoDias: number;
+  pausaAutomaticaLigada: boolean;
+  pausaAutomaticaDias: number;
 }
 
 export type TipoDeLembrete = 'ANTES' | 'NO_DIA' | 'DEPOIS';

@@ -10,7 +10,7 @@ import { Texto } from '../../ui/Texto';
 export interface ProximoPassoDaTela {
   texto: string;
   /** Botão (o único primário do Início); `null` quando está tudo em dia. */
-  acao: { rotulo: string; aoTocar: () => void } | null;
+  acao: { rotulo: string; aoTocar: () => void; carregando?: boolean } | null;
   /** A pendência é um atraso: a pintura acende em `perigo`, o mesmo do indicador "Atrasadas" (guia de 11/11, pág. 16). */
   atraso?: boolean;
   /** Linha pequena sob o texto ("Não foi possível conferir tudo."): a verificação foi parcial (D9). */
@@ -44,7 +44,7 @@ export function ProximoPasso({ passo }: { passo: ProximoPassoDaTela }) {
         <Texto variante="bloco">{passo.texto}</Texto>
         {passo.aviso ? <Texto variante="pequeno">{passo.aviso}</Texto> : null}
       </View>
-      {passo.acao ? <Botao tipo="primario" rotulo={passo.acao.rotulo} aoTocar={passo.acao.aoTocar} style={estilos.botao} /> : null}
+      {passo.acao ? <Botao tipo="primario" rotulo={passo.acao.rotulo} aoTocar={passo.acao.aoTocar} carregando={passo.acao.carregando} style={estilos.botao} /> : null}
       {/* A barrinha na cor da situação (26/11): a mesma peça das séries, só a faixa, sem a borda (a do bloco já está ali). */}
       {cor ? <CamadaDaSerie pintura={{ pintada: null, faixa: cor, borda: cores.divisor, larguraDaBorda: bordas.bloco }} ativa={false} raio={16 - bordas.bloco} semBorda testID="proximo-passo" /> : null}
     </View>

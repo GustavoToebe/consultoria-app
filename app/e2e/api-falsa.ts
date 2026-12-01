@@ -99,6 +99,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /atualizacoes/contagens': { corpo: { PARA_REVISAR: 0, ATRASADAS: 0, AVISARAM_ATRASO: 0, PROXIMAS: 0 } },
     // Alertas de troca (Início e ficha): nenhuma troca nos testes que não conferem isso.
     'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
+    // Pendências de cobrança do Início (com Financeiro): nenhuma nos testes que não conferem isso.
+    'GET /financeiro/pendencias-de-cobranca': { corpo: { itens: [], total: 0 } },
     'GET /alunos/{id}/trocas-de-exercicio': { corpo: { de: '2026-10-13', ate: '2026-10-19', trocas: [] } },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },

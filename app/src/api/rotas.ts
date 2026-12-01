@@ -30,6 +30,12 @@ import type {
   PreviaDoEncerramento,
   ResumoDaSaidaDoAluno,
   PaginaInadimplentes,
+  OrdemDosInadimplentes,
+  PendenciasDeCobranca,
+  MudarVencimentoRequest,
+  DescontoRequest,
+  DarDescontoRequest,
+  PreviaDoDesconto,
   PaginaLancamentos,
   CobrancaResponse,
   PlanoRequest,
@@ -1439,8 +1445,22 @@ export const painelFinanceiro = (filtro: { de: string; ate: string; meus: boolea
 /** Renovações próximas e projeção anual: da consultoria inteira ou, com `meus`, só dos alunos do responsável (a rota não filtra por período). */
 export const visaoGeralDoFinanceiro = ({ meus }: { meus: boolean }) =>
   requisicao<VisaoGeralDoFinanceiro>(`/financeiro/visao-geral${consultaFinanceiro({ meus: meus ? true : undefined })}`);
-export const listarInadimplentes = (filtro: { meus: boolean; pagina?: number }) =>
-  requisicao<PaginaInadimplentes>(`/financeiro/inadimplentes${consultaFinanceiro({ meus: filtro.meus ? true : undefined, pagina: filtro.pagina ?? 0 })}`);
+export const listarInadimplentes = (filtro: { meus: boolean; pagina?: number; ordem?: OrdemDosInadimplentes }) =>
+  requisicao<PaginaInadimplentes>(
+    `/financeiro/inadimplentes/por-aluno${consultaFinanceiro({ meus: filtro.meus ? true : undefined, pagina: filtro.pagina ?? 0, ordem: filtro.ordem })}`,
+  );
+/** Pendências do Início: atraso acima do limite configurado e vencida sem pagamento depois do último lembrete. */
+export const pendenciasDeCobranca = (meus: boolean) =>
+  requisicao<PendenciasDeCobranca>(`/financeiro/pendencias-de-cobranca${consultaFinanceiro({ meus: meus ? true : undefined })}`);
+export const mudarVencimento = (id: string, corpo: MudarVencimentoRequest) =>
+  requisicao<CobrancaResponse>(`/cobrancas/${seg(id)}/vencimento`, { metodo: 'POST', corpo });
+export const previaDoDesconto = (id: string, corpo: DescontoRequest) =>
+  requisicao<PreviaDoDesconto>(`/cobrancas/${seg(id)}/desconto/previa`, { metodo: 'POST', corpo });
+export const darDesconto = (id: string, corpo: DarDescontoRequest) =>
+  requisicao<CobrancaResponse>(`/cobrancas/${seg(id)}/desconto`, { metodo: 'POST', corpo });
+/** "Nunca pausar automaticamente este aluno" (`FINANCEIRO_ALTERAR`). */
+export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
+  requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/pausa-automatica`, { metodo: 'PUT', corpo: { nunca } });
 /** CSV como texto (cobranças e lançamentos do período). 422 se passar de 5.000 linhas. */
 export const exportarFinanceiro = (de: string, ate: string) =>
   requisicao<string>(`/financeiro/exportacao${consultaFinanceiro({ de, ate })}`, { aceita: 'text/csv' });

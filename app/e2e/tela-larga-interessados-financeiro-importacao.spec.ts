@@ -139,7 +139,7 @@ async function abrirFinanceiro(page: Page, largura: number, aba: string, planos 
 test('Financeiro › Visão geral em 3440 px: renovações, próximos, líquido e resultado do mês numa coluna de apoio ao lado da inadimplência', async ({ page }) => {
   const { errosDaPagina } = await abrirFinanceiro(page, 3440, 'visao');
   await expect(page.getByTestId('visao-com-coluna-de-apoio')).toBeVisible();
-  const tabela = await caixa(page.getByRole('table', { name: 'Cobranças vencidas em aberto' }));
+  const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
   expect(tabela.width).toBeLessThanOrEqual(1800);
   const renovacoes = await caixa(titulo(page, 'Renovações próximas'));
   const proximos = await caixa(titulo(page, 'Próximos recebimentos'));
@@ -160,7 +160,7 @@ for (const [largura, modo] of [[2560, 'AUTOMATICA'], [3440, 'LIMITADA']] as cons
     const { errosDaPagina } = await abrirFinanceiro(page, largura, 'visao', 8, modo);
     await expect(titulo(page, 'Renovações próximas')).toBeVisible();
     await expect(page.getByTestId('visao-com-coluna-de-apoio')).toHaveCount(0);
-    const tabela = await caixa(page.getByRole('table', { name: 'Cobranças vencidas em aberto' }));
+    const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
     expect((await caixa(titulo(page, 'Renovações próximas'))).y).toBeGreaterThan(tabela.y + tabela.height);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);

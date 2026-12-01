@@ -102,6 +102,7 @@ interface ValorSessao {
   importacaoPorImagemHabilitada: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos; nulo = sem "Falar com o treinador". */
   whatsappDaConsultoria: string | null;
+  emailDaConsultoria: string | null;
   /** Só do aluno: links das redes preenchidas da consultoria; nulo = nenhuma (a fileira não aparece). */
   redesSociaisDaConsultoria: EuResponse['redesSociaisDaConsultoria'] | null;
   /** Só do aluno: acesso pausado manualmente por atraso; verdadeiro = mostra apenas a tela de regularização. */
@@ -507,6 +508,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       cardioIntervaladoHabilitado:perfil?.cardioIntervaladoHabilitado===true,
       importacaoPorImagemHabilitada:perfil?.importacaoPorImagemHabilitada===true,
       whatsappDaConsultoria:perfil?.whatsappDaConsultoria??null,
+      emailDaConsultoria: perfil?.emailDaConsultoria ?? null,
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,

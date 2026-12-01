@@ -94,6 +94,8 @@ export interface EuResponse {
   importacaoPorImagemHabilitada?: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos (DDD + número, sem 55); ausente = sem número, sem "Falar com o treinador". */
   whatsappDaConsultoria?: string;
+  /** Só do aluno: e-mail de contato da consultoria, para quando não há WhatsApp (ex.: tela de acesso pausado). Nulo ou ausente = sem e-mail. */
+  emailDaConsultoria?: string | null;
   /** Só do aluno: links das redes da consultoria que estão preenchidas (a API só manda as preenchidas); ausente = nenhuma. */
   redesSociaisDaConsultoria?: Partial<Record<RedeDaConsultoria, string>>;
   usuario: UsuarioResumo;
@@ -303,6 +305,8 @@ export interface AlunoResumo {
   temAcesso: boolean;
   /** Acesso desativado pela equipe (`MANUAL`) ou pausado por atraso (`ATRASO`); nulo = acesso normal. */
   acessoDesativadoMotivo?: 'MANUAL' | 'ATRASO' | null;
+  /** Maior atraso (em dias) entre as cobranças vencidas; nulo sem atraso ou sem `FINANCEIRO_LER`. */
+  diasDeAtraso?: number | null;
   planoAtivo: { id: string; titulo: string } | null;
   ultimoRegistro: string | null;
   responsavelId?: string | null;
@@ -422,6 +426,8 @@ export interface AlunoDetalhe {
   acessoDesativadoEm?: string | null;
   /** `MANUAL` = a equipe desativou (o aluno não entra); `ATRASO` = pausado até quitar (entra e vê só as cobranças). Nulo com o acesso normal. */
   acessoDesativadoMotivo?: 'MANUAL' | 'ATRASO' | null;
+  /** `true` = nunca pausar este aluno automaticamente por atraso. Só com `FINANCEIRO_LER`; ausente = falso. */
+  pausaAutomaticaNunca?: boolean;
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;

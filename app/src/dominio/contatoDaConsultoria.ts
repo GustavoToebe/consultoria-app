@@ -37,10 +37,37 @@ export function problemasDoContato(c: ContatoDaConsultoria): Record<string, stri
 }
 
 /**
- * "Falar com o treinador" (C3): `https://wa.me/55<número>`, aberto fora do app, sem token e sem texto pronto. O número vem
- * do `GET /eu` do aluno (`whatsappDaConsultoria`, só dígitos). `null` = a consultoria não tem número: o botão não aparece.
+ * "Falar com o treinador" (C3): `https://wa.me/55<número>`, aberto fora do app, sem token. O número vem do `GET /eu` do aluno
+ * (`whatsappDaConsultoria`, só dígitos). `null` = a consultoria não tem número: o botão não aparece. Sem `mensagem` (o caso
+ * da Conta) não há texto pronto; com ela, vai no `?text=` (a tela de acesso pausado).
  */
-export function linkParaFalarComOTreinador(whatsappDaConsultoria: string | null | undefined): string | null {
+export function linkParaFalarComOTreinador(whatsappDaConsultoria: string | null | undefined, mensagem?: string): string | null {
   const numero = numeroDoWhatsApp(whatsappDaConsultoria);
-  return numero ? `https://wa.me/${numero}` : null;
+  if (!numero) return null;
+  const texto = mensagem?.trim();
+  return texto ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : `https://wa.me/${numero}`;
+}
+
+/** Texto pronto do "Falar com meu treinador" da tela de acesso pausado (exato, pedido do Gustavo em 30/11). */
+export const MENSAGEM_DO_ACESSO_PAUSADO = 'Oi, meu acesso está pausado por atraso e quero regularizar';
+
+/** Endereço simples, sem nada que mude o `mailto:` (`?`, `&`, `#`, espaço, vírgula para outro destinatário). */
+const ENDERECO_SIMPLES = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+
+/**
+ * Contato da tela de acesso pausado: o WhatsApp da consultoria com a mensagem pronta; sem número válido, o e-mail de contato
+ * (`emailDaConsultoria` do `GET /eu`) como `mailto:`; sem nenhum dos dois, `null` (a tela só não oferece contato).
+ */
+export type ContatoDoAcessoPausado =
+  | { tipo: 'whatsapp'; link: string }
+  | { tipo: 'email'; email: string; link: string };
+
+export function contatoDoAcessoPausado(
+  whatsappDaConsultoria: string | null | undefined,
+  emailDaConsultoria: string | null | undefined,
+): ContatoDoAcessoPausado | null {
+  const whatsapp = linkParaFalarComOTreinador(whatsappDaConsultoria, MENSAGEM_DO_ACESSO_PAUSADO);
+  if (whatsapp) return { tipo: 'whatsapp', link: whatsapp };
+  const email = emailDaConsultoria?.trim();
+  return email && ENDERECO_SIMPLES.test(email) ? { tipo: 'email', email, link: `mailto:${email}` } : null;
 }

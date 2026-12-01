@@ -3,7 +3,7 @@ import { hojeEmBrasilia } from './financeiro';
 import { dataParaTela } from './formatos';
 
 /**
- * Lembretes de cobrança: a configuração do Financeiro (dias antes, no dia, dias depois; mesmos limites da API), os textos
+ * Lembretes de cobrança: a configuração do Financeiro (dias antes, no dia, dias depois e o cartão Atraso; mesmos limites da API), os textos
  * da lista na folha da cobrança e o link do WhatsApp que o treinador abre à mão. O texto da mensagem vem pronto da API
  * (`whatsapp.mensagem`, o mesmo do e-mail): aqui só se monta o endereço `wa.me`. Nada daqui é guardado no aparelho.
  */
@@ -69,6 +69,63 @@ export function resumoDosLembretes(l: Pick<Lembretes, 'ligado' | 'diasAntes' | '
   if (partes.length === 0) return 'Nenhum lembrete escolhido';
   const texto = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
   return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/**
+ * Cartão "Atraso" da aba Lembretes (30/11, `docs/planos/inadimplencia.md`): o aviso ao treinador (pendência no Início) e a
+ * pausa automática do acesso, cada um com interruptor e dias, nas faixas da API (422 `fieldErrors` fora delas).
+ */
+export interface FaixaDeDias { minimo: number; maximo: number }
+export const FAIXA_DO_AVISO_DE_ATRASO: FaixaDeDias = { minimo: 1, maximo: 60 };
+export const FAIXA_DA_PAUSA_AUTOMATICA: FaixaDeDias = { minimo: 3, maximo: 60 };
+
+type CamposDoAtraso = Pick<Lembretes, 'atrasoAvisoLigado' | 'atrasoAvisoDias' | 'pausaAutomaticaLigada' | 'pausaAutomaticaDias'>;
+
+/** O cartão como está na tela: os dias ficam em texto (o que foi digitado), lidos só ao salvar. */
+export interface AtrasoNaTela { avisoLigado: boolean; avisoDias: string; pausaLigada: boolean; pausaDias: string }
+
+export const atrasoParaTela = (c: CamposDoAtraso): AtrasoNaTela => ({
+  avisoLigado: c.atrasoAvisoLigado, avisoDias: String(c.atrasoAvisoDias), pausaLigada: c.pausaAutomaticaLigada, pausaDias: String(c.pausaAutomaticaDias),
+});
+
+/** Dias digitados: inteiro dentro da faixa, senão a mensagem do campo. */
+export function lerDiasDoAtraso(texto: string, faixa: FaixaDeDias): { dias: number } | { erro: string } {
+  const t = texto.trim();
+  if (!t) return { erro: `Informe de ${faixa.minimo} a ${faixa.maximo} dias.` };
+  const n = /^\d{1,3}$/.test(t) ? Number(t) : NaN;
+  return n >= faixa.minimo && n <= faixa.maximo ? { dias: n } : { erro: `Use de ${faixa.minimo} a ${faixa.maximo} dias.` };
+}
+
+/**
+ * Os quatro campos do `PUT` (a API os exige sempre) e os erros por campo. Desligado, o número digitado não vale nada: se
+ * ele não se lê, vai o salvo (o campo está apagado e a API ainda confere a faixa).
+ */
+export function corpoDoAtraso(tela: AtrasoNaTela, salvo: CamposDoAtraso): {
+  corpo: CamposDoAtraso; erros: { atrasoAvisoDias?: string; pausaAutomaticaDias?: string };
+} {
+  const erros: { atrasoAvisoDias?: string; pausaAutomaticaDias?: string } = {};
+  const ler = (ligado: boolean, texto: string, faixa: FaixaDeDias, padrao: number, campo: keyof typeof erros): number => {
+    const lido = lerDiasDoAtraso(texto, faixa);
+    if ('dias' in lido) return lido.dias;
+    if (ligado) erros[campo] = lido.erro;
+    return padrao;
+  };
+  return {
+    corpo: {
+      atrasoAvisoLigado: tela.avisoLigado,
+      atrasoAvisoDias: ler(tela.avisoLigado, tela.avisoDias, FAIXA_DO_AVISO_DE_ATRASO, salvo.atrasoAvisoDias, 'atrasoAvisoDias'),
+      pausaAutomaticaLigada: tela.pausaLigada,
+      pausaAutomaticaDias: ler(tela.pausaLigada, tela.pausaDias, FAIXA_DA_PAUSA_AUTOMATICA, salvo.pausaAutomaticaDias, 'pausaAutomaticaDias'),
+    },
+    erros,
+  };
+}
+
+/** A linha sob o título do cartão: "Aviso com 3 dias de atraso; pausa automática desligada." */
+export function resumoDoAtraso(c: CamposDoAtraso): string {
+  const aviso = c.atrasoAvisoLigado ? `Aviso com ${dias(c.atrasoAvisoDias)} de atraso` : 'Aviso de atraso desligado';
+  const pausa = c.pausaAutomaticaLigada ? `pausa automática com ${dias(c.pausaAutomaticaDias)}` : 'pausa automática desligada';
+  return `${aviso}; ${pausa}.`;
 }
 
 const ROTULO_DO_TIPO: Record<TipoDeLembrete, string> = {

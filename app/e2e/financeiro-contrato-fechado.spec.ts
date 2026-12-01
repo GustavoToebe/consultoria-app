@@ -250,28 +250,30 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`lista de alunos em ${sufixo}: a pílula "Cobrança vencida" ao lado de quem está em atraso`, async ({ page }) => {
+  test(`lista de alunos em ${sufixo}: a pílula "Atraso de N dias" ao lado de quem está em atraso (diasDeAtraso do GET /alunos)`, async ({ page }) => {
     const alunos: AlunoResumo[] = [
-      { id: ALUNO_FINANCEIRO_ID, nome: ALUNO.nome, ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null },
+      { id: ALUNO_FINANCEIRO_ID, nome: ALUNO.nome, ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null, diasDeAtraso: 5 },
       { id: 'a0000000-0000-4000-8000-0000000000e2', nome: 'Bruno Exemplo da Silva', ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null },
     ];
-    const estado = estadoFinanceiro({ alunos, alunosEmAtraso: { alunoIds: [ALUNO_FINANCEIRO_ID], truncado: false } });
-    const { errosDaPagina } = await abrir(page, largura, tema, estado, '/treinador/alunos');
-    const comAtraso = page.getByRole('link', { name: new RegExp(`^Abrir ${ALUNO.nome}\\. Cobrança vencida`) });
+    const estado = estadoFinanceiro({ alunos });
+    const { errosDaPagina, pedidos } = await abrir(page, largura, tema, estado, '/treinador/alunos');
+    const comAtraso = page.getByRole('link', { name: new RegExp(`^Abrir ${ALUNO.nome}\\. Atraso de 5 dias`) });
     await expect(comAtraso).toBeVisible();
-    await expect(comAtraso.getByText('Cobrança vencida', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Abrir Bruno Exemplo/ }).getByText('Cobrança vencida', { exact: true })).toHaveCount(0);
+    await expect(comAtraso.getByText('Atraso de 5 dias', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Abrir Bruno Exemplo/ }).getByText(/^Atraso de/)).toHaveCount(0);
+    // O cruzamento no cliente saiu: nenhum pedido à rota antiga.
+    expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
     await page.screenshot({ path: captura(`lista-de-alunos-${sufixo}`), fullPage: true });
     expect(errosDaPagina).toEqual([]);
   });
 }
 
 for (const largura of [390, 1280]) {
-  test(`saldo zerado em ${largura}: o botão fica desabilitado com o motivo; financeiro desligado tira a pílula da lista sem erro`, async ({ page }) => {
+  test(`saldo zerado em ${largura}: o botão fica desabilitado com o motivo; sem diasDeAtraso a lista não tem pílula`, async ({ page }) => {
     const quitado = [cobranca('c0000000-0000-4000-8000-0000000000f1', { tipo: 'AVULSA', descricao: 'Entrada', vencimento: '2026-08-24', valorCentavos: 200_000, ...paga('2026-08-24') })];
     const estado = estadoFinanceiro({
       planos: [{ ...PLANO }], contratacoes: [{ ...CONTRATACAO }], cobrancas: quitado,
-      contratos: { [CONTRATACAO.id]: { modo: 'SALDO_ABERTO', valorTotalCentavos: 200_000 } }, alunosEmAtraso: null,
+      contratos: { [CONTRATACAO.id]: { modo: 'SALDO_ABERTO', valorTotalCentavos: 200_000 } },
       alunos: [{ id: ALUNO_FINANCEIRO_ID, nome: ALUNO.nome, ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null }],
     });
     const { errosDaPagina } = await abrir(page, largura, 'ESCURO', estado);
@@ -284,8 +286,7 @@ for (const largura of [390, 1280]) {
 
     await page.goto('/treinador/alunos');
     await expect(page.getByRole('link', { name: new RegExp(`^Abrir ${ALUNO.nome}`) })).toBeVisible();
-    await expect(page.getByText('Cobrança vencida', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('O financeiro está desligado.')).toHaveCount(0);
+    await expect(page.getByText(/^Atraso de/)).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }

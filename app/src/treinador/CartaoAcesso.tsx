@@ -3,11 +3,16 @@ import { Copy, Ellipsis } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { alunosEmAtraso } from '../api/financeiroContrato';
-import { definirAcessoDoAluno, desativarAcessoDoAluno, gerarConvite, pausarAcessoDoAluno, reativarAcessoDoAluno, reativarAcessoPausadoDoAluno } from '../api/rotas';
+import {
+  definirAcessoDoAluno, definirPausaAutomatica, desativarAcessoDoAluno, gerarConvite, listarCobrancasDoAluno, pausarAcessoDoAluno, reativarAcessoDoAluno,
+  reativarAcessoPausadoDoAluno,
+} from '../api/rotas';
 import type { AlunoDetalhe, ConviteGerado } from '../api/tipos';
 import { seloDoAcesso } from '../dominio/cadastroDoAluno';
-import { acoesDoAcesso, ehFinanceiroIndisponivel, MENSAGEM_FINANCEIRO_INDISPONIVEL, motivoDoAcesso, notaDoAcessoDesativado, textoDoEmailAlterado, traduzirErroDoAcesso, ultimoLoginNaLinha } from '../dominio/acessoAoApp';
+import {
+  acoesDoAcesso, ehFinanceiroIndisponivel, MENSAGEM_FINANCEIRO_INDISPONIVEL, motivoDoAcesso, notaDoAcessoDesativado, TEXTO_NUNCA_PAUSA, textoDoEmailAlterado,
+  textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
+} from '../dominio/acessoAoApp';
 import { dataHoraParaTela } from '../dominio/formatos';
 import { gerarSenhaProvisoria } from '../dominio/senhaProvisoria';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -43,7 +48,9 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * pausado" âmbar), com a data na nota e "Reativar acesso" na Situação; o ⋯ "Ações do acesso" no cabeçalho traz "Pausar
  * acesso até quitar" (`FINANCEIRO_ALTERAR`, desabilitado sem cobrança vencida) e "Desativar acesso" (perigo, com painel).
  * Quem vê o quê: `dominio/acessoAoApp.acoesDoAcesso`. Desativado, saem "Alterar e-mail" e a senha (a API os recusa);
- * pausado, ficam (o aluno continua entrando).
+ * pausado, ficam (o aluno continua entrando). Desde 30/11 (`docs/planos/inadimplencia.md`): no ⋯, "Nunca pausar
+ * automaticamente este aluno" e o desfazer (`FINANCEIRO_ALTERAR`, `PUT /alunos/{id}/pausa-automatica`), e a linha "Pausa
+ * automática: Nunca pausa automaticamente" quando a exceção vale; a cobrança vencida do "Pausar" vem das cobranças do aluno.
  */
 export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void }) {
   const { avisar } = useAviso();
@@ -58,6 +65,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   const [menu, setMenu] = useState(false);
   const [mudando, setMudando] = useState<'desativar' | 'reativar' | 'pausar' | null>(null);
   const [definindo, setDefinindo] = useState(false);
+  const [mudandoPausa, setMudandoPausa] = useState(false);
   const [definido, setDefinido] = useState<{ email: string; senha: string } | null>(null);
 
   const gerar = () => {
@@ -90,14 +98,13 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
     setDefinindo(true);
   };
 
-  // A cobrança vencida (o mesmo dado da pílula da lista de alunos) só para quem pode pausar; 403/503 ou falha somem: o
+  // A cobrança vencida (alguma `vencida` nas cobranças do aluno) só para quem pode pausar; 403/503 ou falha somem: o
   // item fica habilitado e a API decide (409 `SEM_COBRANCA_VENCIDA`).
-  // shortcut: a rota devolve até 2000 ids (`truncado`); fora da lista truncada o item fica habilitado; trocar por um campo da ficha se passar disso.
   const podeFinanceiro = pode('FINANCEIRO_ALTERAR');
   const pausarVisivel = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER');
   const consultaAtraso = podeFinanceiro && pausarVisivel && aluno.ativo && !aluno.anonimizado && aluno.temAcesso && !aluno.acessoDesativadoMotivo;
-  const atraso = useCarregar(consultaAtraso ? 'alunos-em-atraso|false' : null, () => alunosEmAtraso(false).catch(() => null)).dados;
-  const emAtraso = !atraso ? null : atraso.alunoIds.includes(aluno.id) ? true : atraso.truncado ? null : false;
+  const cobrancas = useCarregar(consultaAtraso ? `cobrancas-do-aluno:${aluno.id}` : null, () => listarCobrancasDoAluno(aluno.id).catch(() => null)).dados;
+  const emAtraso = cobrancas ? cobrancas.some((c) => c.vencida) : null;
   const motivo = motivoDoAcesso(aluno);
   const acoes = acoesDoAcesso(aluno, { convite: pode('ALUNO_CONVITE'), financeiro: podeFinanceiro, pausarVisivel }, emAtraso);
 
@@ -132,6 +139,23 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
     );
   };
 
+  // A exceção à pausa automática: sem painel (não tira nada do aluno), aviso padrão de sucesso ou erro.
+  const alternarPausaAutomatica = (nunca: boolean) => {
+    if (mudandoPausa) return;
+    setMudandoPausa(true);
+    definirPausaAutomatica(aluno.id, !nunca).then(
+      (novo) => {
+        setMudandoPausa(false);
+        aoAlterar(novo);
+        avisar(textosDaPausaAutomatica(nunca).sucesso, 'sucesso');
+      },
+      (e: unknown) => {
+        setMudandoPausa(false);
+        avisar(traduzirErroDoAcesso(e).mensagem ?? 'Algo deu errado. Tente de novo.', 'perigo');
+      },
+    );
+  };
+
   const selo = seloDoAcesso(aluno);
   // Inativo ou anonimizado: o acesso não muda daqui (reativar primeiro).
   const podeAgir = aluno.ativo && !aluno.anonimizado;
@@ -140,7 +164,8 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   // Desativado pela equipe só cabe reativar (a API recusa senha, e-mail e convite); pausado por atraso, a conta segue.
   const naConta = comAcoes && aluno.temAcesso && motivo !== 'MANUAL';
   const notaDoMotivo = motivo && podeAgir ? notaDoAcessoDesativado(motivo, aluno.acessoDesativadoEm) : undefined;
-  const comMenu = !definindo && (!!acoes.pausar || acoes.desativar);
+  const pausaAutomatica = acoes.pausaAutomatica;
+  const comMenu = !definindo && (!!acoes.pausar || acoes.desativar || !!pausaAutomatica);
   const validoAte = convite?.expiraEm ?? aluno.conviteExpiraEm ?? null;
   const conviteAnterior = !convite && !!aluno.conviteExpiraEm;
   const rotuloDaSenha = aluno.temAcesso ? (aluno.aguardandoPrimeiroAcesso ? 'Definir outra senha' : 'Definir nova senha') : 'Definir e-mail e senha';
@@ -182,6 +207,8 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
                 </>
               ) : undefined} />
             <LinhaDeDado rotulo={ultimo.rotulo} valor={ultimo.texto} numerico dica={ultimo.exata ?? undefined} />
+            {/* A exceção à pausa automática por atraso (o campo só vem a quem vê o financeiro); o desfazer fica no ⋯. */}
+            {aluno.pausaAutomaticaNunca ? <LinhaDeDado rotulo="Pausa automática" valor={TEXTO_NUNCA_PAUSA} /> : null}
             {/* Os pontos são só desenho: o leitor de tela ouve se a senha é a do aluno ou a provisória. */}
             <LinhaDeDado rotulo="Senha" valor={aluno.temAcesso ? (aluno.aguardandoPrimeiroAcesso ? 'provisória' : 'definida') : null}
               conteudo={<Texto aria-hidden>••••••</Texto>}
@@ -238,6 +265,11 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
             detalhe: acoes.pausar.motivo ?? 'O aluno entra e vê só as cobranças em aberto até quitar as vencidas.',
             desabilitado: !!acoes.pausar.motivo,
             aoTocar: () => { setErro(null); setConfirmarPausar(true); },
+          },
+          !!pausaAutomatica && {
+            ...textosDaPausaAutomatica(pausaAutomatica.nunca),
+            desabilitado: mudandoPausa,
+            aoTocar: () => alternarPausaAutomatica(pausaAutomatica.nunca),
           },
           acoes.desativar && {
             rotulo: 'Desativar acesso',

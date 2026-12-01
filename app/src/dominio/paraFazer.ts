@@ -1,8 +1,9 @@
 import type { AvisoDeCompromisso, TipoAvisoCompromisso } from '../api/agendaTipos';
 import type { ContratoDoAlunoResumo } from '../api/contratos';
-import type { CobrancaDoAluno } from '../api/financeiroTipos';
+import type { AvisoDePausa, CobrancaDoAluno } from '../api/financeiroTipos';
 import type { Atualizacao } from '../api/tipos';
 import type { TipoSelo } from '../ui/Selo';
+import { textoDoAvisoDePausa } from './acessoPausado';
 import { dataEmBrasilia, horaEmBrasilia } from './agendaPresencial';
 import { DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou } from './atualizacao';
 import { dataSemAnoCorrente } from './datasRelativas';
@@ -94,6 +95,21 @@ export function itemDoPagamento(
     return { titulo, detalhe: `${valor}${mais}, venceu em ${quando}. Fale com o seu treinador.`, selo: seloDeVencida(primeira.vencimento, hoje), responder: false };
   }
   return { titulo, detalhe: `${valor}${mais}, vence em ${quando}.`, selo: { texto: `Vence ${quando}`, tipo: 'atencao' }, responder: false };
+}
+
+/**
+ * Aviso prévio da pausa automática em "Suas pendências" (`avisoDePausa` do `GET /aluno/financeiro`): leva à Conta, como o
+ * "Pagamento em aberto", e vem antes dele (é o mais urgente). Selo âmbar com a data: avisa, ainda não bloqueou. O texto só
+ * informa (`textoDoAvisoDePausa`), igual em qualquer plataforma. Sem aviso, `null`.
+ */
+export function itemDoAvisoDePausa(aviso: AvisoDePausa | null | undefined): ItemParaFazer | null {
+  if (!aviso) return null;
+  return {
+    titulo: 'Pausa do acesso',
+    detalhe: textoDoAvisoDePausa(aviso),
+    selo: { texto: aviso.diasRestantes <= 0 ? 'Pausa hoje' : `Pausa em ${dataCurta(aviso.pausaEm)}`, tipo: 'atencao' },
+    responder: false,
+  };
 }
 
 // ---- Avisos de compromisso (D12) ----

@@ -51,7 +51,8 @@ const itemDaAgenda = (page: Page) => page.getByRole('button', { name: /^Abrir co
 const quePodeFalhar = (falhar: () => boolean, corpo: unknown): Resposta => (_p, route) => route.fulfill(falhar()
   ? { status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Falha.').corpo) }
   : { contentType: 'application/json', body: JSON.stringify(corpo) });
-const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 4, valorTotalCentavos: 124_000, pagina: 0 };
+// 3 alunos com 4 cobranças vencidas: o cartão conta cobranças (`cobrancas`), não alunos (`total`).
+const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 3, cobrancas: 4, valorTotalCentavos: 124_000, pagina: 0 };
 const CONTAGENS = { porSituacao: { NOVA: 4, EM_CONTATO: 4, EM_NEGOCIACAO: 2 }, abertas: 10, todas: 10, retornosAtrasados: 1, retornosHoje: 1 };
 
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'REGISTRO_LER', 'TREINO_LER', 'AGENDA_LER', 'FINANCEIRO_LER', 'MODELO_ALTERAR'];
@@ -87,7 +88,7 @@ async function abrir(page: Page, c: Cenario = {}) {
     'GET /agenda/agendas': { corpo: [] },
     'GET /agenda/compromissos': { corpo: COMPROMISSOS },
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
-    'GET /financeiro/inadimplentes': { corpo: INADIMPLENTES },
+    'GET /financeiro/inadimplentes/por-aluno': { corpo: INADIMPLENTES },
     'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },
     ...c.extra,
   });
@@ -814,7 +815,7 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
         proximosRecebimentos: { fonte: 'VENCIMENTO', em7Dias: { valorCentavos: 1_000_000, cobrancas: 12 }, em30Dias: { valorCentavos: 10_000_000, cobrancas: 40 } },
         resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 10_000_000 },
       } },
-      'GET /financeiro/inadimplentes': { corpo: { itens: [], total: 40, valorTotalCentavos: 10_000_000, pagina: 0 } },
+      'GET /financeiro/inadimplentes/por-aluno': { corpo: { itens: [], total: 30, cobrancas: 40, valorTotalCentavos: 10_000_000, pagina: 0 } },
     },
   });
   for (const largura of [390, 1280]) {

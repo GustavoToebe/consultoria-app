@@ -65,8 +65,11 @@ for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
     await expect(page.getByRole('heading', { name: 'Próximos envios' })).toHaveCount(0);
 
     if (esperado === 'empilhado') {
-      // Como antes: configuração, prévia e "Quem recebe", um embaixo do outro, alinhados à esquerda.
+      // Configuração, Atraso, prévia e "Quem recebe", um embaixo do outro, alinhados à esquerda.
       await expect.poll(async () => (await caixa(previa)).y > (await caixa(config)).y + 200).toBe(true);
+      const atraso = page.getByRole('heading', { name: 'Atraso', exact: true });
+      expect((await caixa(atraso)).y).toBeGreaterThan((await caixa(config)).y);
+      expect((await caixa(previa)).y).toBeGreaterThan((await caixa(atraso)).y);
       expect((await caixa(quem)).y).toBeGreaterThan((await caixa(previa)).y);
       expect(Math.abs((await caixa(previa)).x - (await caixa(config)).x)).toBeLessThan(2);
       await expect(escolha).toHaveCount(1);
@@ -75,8 +78,12 @@ for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
       const cfg = await caixa(cartaoDe(page, 'Lembretes de cobrança'));
       const prv = await caixa(cartaoDe(page, 'Prévia do e-mail'));
       const qr = await caixa(cartaoDe(page, 'Quem recebe e por onde'));
-      // Coluna 1 de 480 só com a configuração; "Quem recebe" na coluna 2, embaixo da prévia, na mesma borda.
+      const atr = await caixa(cartaoDe(page, 'Atraso'));
+      // Coluna 1 de 480 com a configuração e, embaixo, o cartão Atraso (30/11); "Quem recebe" na coluna 2, embaixo da prévia.
       expect(Math.abs(cfg.width - 480)).toBeLessThan(2);
+      expect(Math.abs(atr.width - 480)).toBeLessThan(2);
+      expect(Math.abs(atr.x - cfg.x)).toBeLessThan(2);
+      expect(atr.y).toBeGreaterThanOrEqual(cfg.y + cfg.height);
       expect(prv.x).toBeGreaterThan(cfg.x + cfg.width);
       expect(Math.abs(qr.x - prv.x)).toBeLessThan(2);
       expect(Math.abs(qr.width - prv.width)).toBeLessThan(2);
@@ -85,8 +92,8 @@ for (const { largura, altura, recolhido, esperado } of ARRANJOS) {
       const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
       expect(Math.abs(cfg.x - linha.x)).toBeLessThan(2);
       expect(Math.abs(linha.x + linha.width - (prv.x + prv.width))).toBeLessThan(2);
-      // Mesma altura: a configuração termina na base de "Quem recebe".
-      expect(Math.abs(cfg.y + cfg.height - (qr.y + qr.height))).toBeLessThan(2);
+      // Mesma altura: o cartão Atraso (o último da coluna 1) termina na base de "Quem recebe".
+      expect(Math.abs(atr.y + atr.height - (qr.y + qr.height))).toBeLessThan(2);
       if (esperado === 'segmento') {
         await expect(escolha).toHaveCount(1);
         await expect(page.getByTestId('previa-do-email')).toHaveCount(1);
@@ -181,6 +188,8 @@ test('linha do tempo: cada ponto liga e desliga o envio; rodapé com Cancelar e 
   await expect(page.getByText('Lembretes salvos.')).toBeVisible();
   const put = pedidos.find((p) => p.metodo === 'PUT');
   expect(put?.corpo).toMatchObject({ ligado: true, diasAntes: 3, noDia: true, diasDepois: 10, versao: 0 });
+  // A API exige os quatro campos do cartão Atraso em todo PUT: vão os salvos (padrão).
+  expect(put?.corpo).toMatchObject({ atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10 });
   await expect(rodape(page)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
@@ -200,7 +209,11 @@ test('desligados: controles no cinza do desabilitado, com a frase; a prévia con
 test('sem FINANCEIRO_ALTERAR: leitura com o motivo, sem interruptor nem rodapé', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, ligados(), {}, ['FINANCEIRO_LER']);
-  await expect(page.getByText('Para mudar os lembretes, peça a quem administra o financeiro.')).toBeVisible();
+  // A frase aparece no cartão de lembretes e no Atraso; os controles do Atraso ficam apagados.
+  await expect(page.getByText('Para mudar os lembretes, peça a quem administra o financeiro.')).toHaveCount(2);
+  await expect(page.getByRole('switch', { name: 'Avisar-me quando um aluno atrasar' })).toBeDisabled();
+  await expect(page.getByRole('switch', { name: 'Pausar o acesso automaticamente por atraso' })).toBeDisabled();
+  await expect(page.getByLabel('Dias de atraso para pausar', { exact: true })).not.toBeEditable();
   await expect(page.getByRole('switch', { name: 'Mandar lembretes por e-mail' })).toHaveCount(0);
   await expect(ponto(page, 'Lembrete 3 dias antes: ligado')).toBeDisabled();
   await expect(diasAntes(page)).toBeDisabled();
@@ -269,7 +282,10 @@ test('ligar pela tela: o interruptor parte do desligado, escolher os dias e Salv
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Lembretes salvos.')).toBeVisible();
   const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/lembretes');
-  expect(put?.corpo).toEqual({ ligado: true, diasAntes: 5, noDia: true, diasDepois: 10, versao: null });
+  expect(put?.corpo).toEqual({
+    ligado: true, diasAntes: 5, noDia: true, diasDepois: 10, versao: null,
+    atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10,
+  });
   await expect(rodape(page)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });

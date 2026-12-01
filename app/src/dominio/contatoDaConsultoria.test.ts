@@ -1,4 +1,4 @@
-import { linkParaFalarComOTreinador, problemasDoContato } from './contatoDaConsultoria';
+import { contatoDoAcessoPausado, linkParaFalarComOTreinador, MENSAGEM_DO_ACESSO_PAUSADO, problemasDoContato } from './contatoDaConsultoria';
 
 const vazio = { whatsapp: '', emailRemetenteNome: '', emailResponderPara: '' };
 
@@ -41,7 +41,7 @@ describe('problemasDoContato', () => {
 });
 
 describe('linkParaFalarComOTreinador', () => {
-  it('monta o wa.me com o 55, sem texto', () => {
+  it('monta o wa.me com o 55, sem texto quando não há mensagem', () => {
     expect(linkParaFalarComOTreinador('45999998888')).toBe('https://wa.me/5545999998888');
     expect(linkParaFalarComOTreinador('4533334444')).toBe('https://wa.me/554533334444');
   });
@@ -51,5 +51,41 @@ describe('linkParaFalarComOTreinador', () => {
     expect(linkParaFalarComOTreinador(undefined)).toBeNull();
     expect(linkParaFalarComOTreinador('')).toBeNull();
     expect(linkParaFalarComOTreinador('123')).toBeNull();
+    expect(linkParaFalarComOTreinador('123', MENSAGEM_DO_ACESSO_PAUSADO)).toBeNull();
+  });
+
+  it('com mensagem, leva o texto codificado no ?text=; mensagem vazia é o link de sempre', () => {
+    const link = linkParaFalarComOTreinador('45999998888', MENSAGEM_DO_ACESSO_PAUSADO)!;
+    const url = new URL(link);
+    expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
+    expect(url.searchParams.get('text')).toBe('Oi, meu acesso está pausado por atraso e quero regularizar');
+    expect(link).not.toMatch(/ /);
+    expect(linkParaFalarComOTreinador('45999998888', '')).toBe('https://wa.me/5545999998888');
+    expect(linkParaFalarComOTreinador('45999998888', '   ')).toBe('https://wa.me/5545999998888');
+  });
+});
+
+describe('contatoDoAcessoPausado', () => {
+  it('o WhatsApp vem primeiro, com a mensagem pronta', () => {
+    expect(contatoDoAcessoPausado('45999998888', 'contato@exemplo.com.br')).toEqual({
+      tipo: 'whatsapp', link: `https://wa.me/5545999998888?text=${encodeURIComponent(MENSAGEM_DO_ACESSO_PAUSADO)}`,
+    });
+  });
+
+  it('sem WhatsApp, o e-mail como mailto:', () => {
+    expect(contatoDoAcessoPausado(null, ' contato@exemplo.com.br ')).toEqual({ tipo: 'email', email: 'contato@exemplo.com.br', link: 'mailto:contato@exemplo.com.br' });
+    expect(contatoDoAcessoPausado('123', 'contato@exemplo.com.br')?.tipo).toBe('email');
+  });
+
+  it('e-mail que mudaria o mailto: (outro destinatário, cópia, assunto) não vira link', () => {
+    for (const email of ['a@b.com?cc=x@y.com', 'a@b.com,c@d.com', 'a b@c.com', 'a@b.com#x', 'a@b.com&body=x', 'sem-arroba']) {
+      expect(contatoDoAcessoPausado(undefined, email)).toBeNull();
+    }
+  });
+
+  it('sem nenhum dos dois, nada', () => {
+    expect(contatoDoAcessoPausado(undefined, undefined)).toBeNull();
+    expect(contatoDoAcessoPausado(null, null)).toBeNull();
+    expect(contatoDoAcessoPausado('', '  ')).toBeNull();
   });
 });

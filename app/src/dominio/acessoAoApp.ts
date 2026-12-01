@@ -74,9 +74,12 @@ export const MOTIVO_SEM_COBRANCA_VENCIDA = 'Sem cobrança vencida';
  * O que o cartão oferece (26/11). Duas permissões independentes: `convite` (`ALUNO_CONVITE`: desativar e o "Reativar" do
  * MANUAL, pela `/acesso/reativar`) e `financeiro` (`FINANCEIRO_ALTERAR`: pausar e o "Reativar" do ATRASO, pela
  * `/reativar-acesso`). `pausarVisivel` também pede o financeiro ligado (é de lá que vem a cobrança vencida). `emAtraso`:
- * `true`/`false` de `GET /financeiro/alunos-em-atraso`; `null` = não se sabe (carregando, falhou ou a lista veio truncada),
- * e o item fica habilitado: a API decide com o 409 `SEM_COBRANCA_VENCIDA`. Inativo ou anonimizado: nada (reativar primeiro).
- * Sem conta não há o que pausar nem desativar (a API recusa desativar com `ALUNO_SEM_ACESSO`).
+ * `true`/`false` pelas cobranças do aluno (`GET /alunos/{id}/cobrancas`, alguma `vencida`; 30/11, a rota de alunos em atraso
+ * saiu); `null` = não se sabe (carregando ou falhou), e o item fica habilitado: a API decide com o 409
+ * `SEM_COBRANCA_VENCIDA`. Inativo ou anonimizado: nada (reativar primeiro). Sem conta não há o que pausar nem desativar (a
+ * API recusa desativar com `ALUNO_SEM_ACESSO`). `pausaAutomatica` (30/11, `docs/planos/inadimplencia.md`): o "Nunca pausar
+ * automaticamente este aluno" e o desfazer, com `FINANCEIRO_ALTERAR`, o financeiro à vista e `pausaAutomaticaNunca` vindo
+ * na ficha (a API só o manda com `FINANCEIRO_LER`); o desativado pela equipe não tem (só a reativação o libera).
  */
 export interface AcoesDoAcesso {
   /** Rota do "Reativar acesso" da Situação: `pausa` (`/reativar-acesso`), `desativacao` (`/acesso/reativar`) ou sem botão. */
@@ -85,19 +88,37 @@ export interface AcoesDoAcesso {
   pausar: { motivo: string | null } | null;
   /** "Desativar acesso" no ⋯ (em ATRASO também: troca para MANUAL). */
   desativar: boolean;
+  /** Item do ⋯ da exceção à pausa automática: `nunca` é o valor atual (o item troca para o contrário); `null` não aparece. */
+  pausaAutomatica: { nunca: boolean } | null;
 }
 
 export function acoesDoAcesso(
-  aluno: Pick<AlunoDetalhe, 'ativo' | 'anonimizado' | 'temAcesso' | 'acessoDesativadoMotivo'>,
+  aluno: Pick<AlunoDetalhe, 'ativo' | 'anonimizado' | 'temAcesso' | 'acessoDesativadoMotivo' | 'pausaAutomaticaNunca'>,
   pode: { convite: boolean; financeiro: boolean; pausarVisivel: boolean },
   emAtraso: boolean | null,
 ): AcoesDoAcesso {
-  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false };
+  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false, pausaAutomatica: null };
   const motivo = motivoDoAcesso(aluno);
   const reativar = motivo === 'MANUAL' && pode.convite ? 'desativacao' : motivo === 'ATRASO' && pode.financeiro ? 'pausa' : null;
   const pausar = !motivo && aluno.temAcesso && pode.financeiro && pode.pausarVisivel
     ? { motivo: emAtraso === false ? MOTIVO_SEM_COBRANCA_VENCIDA : null } : null;
-  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL' };
+  const pausaAutomatica = aluno.pausaAutomaticaNunca !== undefined && aluno.temAcesso && motivo !== 'MANUAL' && pode.financeiro && pode.pausarVisivel
+    ? { nunca: aluno.pausaAutomaticaNunca } : null;
+  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL', pausaAutomatica };
+}
+
+/** A nota da ficha quando o aluno tem a exceção (o `pausaAutomaticaNunca` só vem a quem vê o financeiro). */
+export const TEXTO_NUNCA_PAUSA = 'Nunca pausa automaticamente';
+
+/** O item do ⋯ e o aviso de sucesso da exceção à pausa automática; `nunca` é o valor atual. */
+export function textosDaPausaAutomatica(nunca: boolean): { rotulo: string; detalhe: string; sucesso: string } {
+  return nunca
+    ? { rotulo: 'Voltar a pausar automaticamente', detalhe: 'O aluno volta a seguir a pausa automática da consultoria.', sucesso: 'O aluno voltou a seguir a pausa automática.' }
+    : {
+      rotulo: 'Nunca pausar automaticamente este aluno',
+      detalhe: 'Mesmo com a pausa automática ligada, o atraso não pausa o acesso dele.',
+      sucesso: 'Este aluno não será pausado automaticamente.',
+    };
 }
 
 /** Aviso depois de trocar o e-mail de acesso: `emailEnviado` é o da API (aviso entregue ao provedor para o e-mail novo). */

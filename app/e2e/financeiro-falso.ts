@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 
 import type { AlunoDetalhe, AlunoResumo, ResultadoLote } from '../src/api/tipos';
 import type {
-  CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
+  AjusteDaCobranca, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
   FormasDeRecebimento, FormasDeRecebimentoRequest, Inadimplente, JurosDoParcelamento, EncerrarContratacaoRequest, LancamentoResponse, Lembretes,
   LembretesDaCobranca, Painel, PlanoResponse, PreviaDoEncerramento, RecebimentoOnline, ResumoDaSaidaDoAluno, ResumoDoContrato, TipoDeChavePix, VisaoGeralDoFinanceiro,
 } from '../src/api/financeiroTipos';
@@ -10,7 +10,7 @@ import type { PreviaDeGeracao } from '../src/api/financeiroF1';
 import type { ResponsavelFinanceiro, ResponsavelFinanceiroRequest } from '../src/api/financeiroResponsavel';
 import type { PreviaDaRenegociacao, PreviaDaRenegociacaoRequest, RenegociacaoResponse, RenegociarRequest } from '../src/api/financeiroRenegociar';
 import type {
-  AlunosEmAtraso, ContratarContratoRequest, ModoFechado, PagamentoDoSaldoRequest, PagamentoDoSaldoResponse, PreviaDoContrato, PreviaDoContratoRequest,
+  ContratarContratoRequest, ModoFechado, PagamentoDoSaldoRequest, PagamentoDoSaldoResponse, PreviaDoContrato, PreviaDoContratoRequest,
 } from '../src/api/financeiroContrato';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 
@@ -84,7 +84,7 @@ export const PAINEL_VAZIO: Painel = {
   periodo: { de: '2026-05-01', ate: '2026-10-31' },
   somenteMeus: false,
   cartoes: {
-    recebidoCentavos: 0, aReceberCentavos: 0, emAtraso: { valorCentavos: 0, cobrancas: 0 }, receitaRecorrenteMensalCentavos: 0,
+    recebidoCentavos: 0, aReceberCentavos: 0, vencidas: { valorCentavos: 0, cobrancas: 0 }, venceuNoPeriodo: { valorCentavos: 0, cobrancas: 0 }, receitaRecorrenteMensalCentavos: 0,
     alunosPagantes: 0, valorMedioPorAlunoCentavos: null,
   },
   serie: [],
@@ -103,7 +103,7 @@ export const PAINEL_VAZIO: Painel = {
 export const PAINEL_COM_DADOS: Painel = {
   ...PAINEL_VAZIO,
   cartoes: {
-    recebidoCentavos: 120_000, aReceberCentavos: 45_000, emAtraso: { valorCentavos: 30_000, cobrancas: 2 },
+    recebidoCentavos: 120_000, aReceberCentavos: 45_000, vencidas: { valorCentavos: 30_000, cobrancas: 2 }, venceuNoPeriodo: { valorCentavos: 30_000, cobrancas: 2 },
     receitaRecorrenteMensalCentavos: 90_000, alunosPagantes: 6, valorMedioPorAlunoCentavos: 15_000,
   },
   serie: [
@@ -123,15 +123,16 @@ export const PAINEL_COM_DADOS: Painel = {
 };
 
 export const INADIMPLENTE: Inadimplente = {
-  cobrancaId: 'c0000000-0000-4000-8000-0000000000aa', alunoId: 'a0000000-0000-4000-8000-0000000000bb', alunoNome: 'Aluna Atrasada',
-  valorCentavos: 15_000, vencimento: '2026-10-05', diasDeAtraso: 14,
+  alunoId: 'a0000000-0000-4000-8000-0000000000bb', alunoNome: 'Aluna Atrasada',
+  totalCentavos: 15_000, cobrancasEmAberto: 1, maiorAtrasoDias: 14,
+  cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000aa', ultimoLembreteEm: null,
 };
 
 /** A cobrança do `INADIMPLENTE`, como a ficha e a lista de cobranças a devolvem (versão 0, vencida há 14 dias). */
 export const COBRANCA_ATRASADA: CobrancaResponse = {
-  id: INADIMPLENTE.cobrancaId, contratacaoId: 'e0000000-0000-4000-8000-0000000000cc', alunoId: INADIMPLENTE.alunoId, alunoNome: INADIMPLENTE.alunoNome,
-  planoNome: 'Consultoria mensal', competencia: '2026-10-05', vencimento: INADIMPLENTE.vencimento, valorCentavos: INADIMPLENTE.valorCentavos,
-  situacao: 'ABERTA', vencida: true, diasDeAtraso: INADIMPLENTE.diasDeAtraso, forma: null, provedor: null, pagoEm: null, baixaPor: null,
+  id: INADIMPLENTE.cobrancaMaisAntigaId, contratacaoId: 'e0000000-0000-4000-8000-0000000000cc', alunoId: INADIMPLENTE.alunoId, alunoNome: INADIMPLENTE.alunoNome,
+  planoNome: 'Consultoria mensal', competencia: '2026-10-05', vencimento: '2026-10-05', valorCentavos: INADIMPLENTE.totalCentavos,
+  situacao: 'ABERTA', vencida: true, diasDeAtraso: INADIMPLENTE.maiorAtrasoDias, forma: null, provedor: null, pagoEm: null, baixaPor: null,
   baixaPorNome: null, observacao: null, motivo: null, versao: 0, tipo: 'MENSALIDADE', descricao: null,
 };
 
@@ -237,15 +238,16 @@ export interface EstadoFinanceiro {
   pagamentosDoSaldoFeitos: Record<string, { assinatura: string; resposta: PagamentoDoSaldoResponse }>;
   /** Verdadeiro: o próximo pagamento do saldo responde 409 `PEDIDO_JA_USADO` uma vez (o pedido já existia com outros dados). */
   pedidoDoSaldoJaUsado: boolean;
-  /** O que `GET /financeiro/alunos-em-atraso` devolve; nulo = 503 `FINANCEIRO_INDISPONIVEL` (a pílula some sem erro). */
-  alunosEmAtraso: AlunosEmAtraso | null;
 }
 
 const SEM_ABERTAS = { quantidade: 0, valorCentavos: 0 };
 export const RESUMO_DA_SAIDA_VAZIO: ResumoDaSaidaDoAluno = { aCancelar: SEM_ABERTAS, emAberto: SEM_ABERTAS, minimoAte: null, mesesQueFaltam: 0, contratoFechadoVigente: null };
 
 /** Os lembretes como a API devolve numa consultoria que nunca os configurou. */
-export const LEMBRETES_PADRAO: Lembretes = { ligado: false, diasAntes: 3, noDia: true, diasDepois: 3, versao: null, emailDisponivel: true };
+export const LEMBRETES_PADRAO: Lembretes = {
+  ligado: false, diasAntes: 3, noDia: true, diasDepois: 3, versao: null, emailDisponivel: true,
+  atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10,
+};
 
 /** As formas como a API devolve numa consultoria que nunca as gravou: InfinitePay e Manual ligados, sem Pix. */
 export const FORMAS_PADRAO: FormasDeRecebimento = { infinitePay: true, linkProprio: false, pix: false, manual: true, pixConfig: null, versao: null };
@@ -329,7 +331,7 @@ export function estadoFinanceiro(parcial: Partial<EstadoFinanceiro> = {}): Estad
     previaDeGeracao: { quantidade: 0, totalCentavos: 0, primeiraCompetencia: null, ultimaCompetencia: null }, falhasDaPrevia: 0, atrasoDaPreviaMs: 0,
     previasRecebidas: [], apagarPixRecebidos: [], previasDaRenegociacao: [], renegociacoesRecebidas: [], renegociacoesFeitas: {},
     recusaDaRenegociacao: null, acordosDesfeitos: [], contratos: {}, previasDoContrato: [], atrasoDaPreviaDoContratoMs: 0, pagamentosDoSaldo: [],
-    pagamentosDoSaldoFeitos: {}, pedidoDoSaldoJaUsado: false, alunosEmAtraso: { alunoIds: [], truncado: false }, ...parcial,
+    pagamentosDoSaldoFeitos: {}, pedidoDoSaldoJaUsado: false, ...parcial,
   };
 }
 
@@ -873,10 +875,11 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       const cabecalho = 'registro;data;descricao;aluno;situacao;forma;pago_em;tipo;categoria;valor;historico_financeiro_parcial';
       return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: [cabecalho, ...linhas].join('\n') });
     },
-    'GET /financeiro/inadimplentes': (_p, route) => json(route, {
+    'GET /financeiro/inadimplentes/por-aluno': (_p, route) => json(route, {
       itens: estado.inadimplentes,
       total: estado.inadimplentes.length,
-      valorTotalCentavos: estado.inadimplentes.length ? estado.inadimplentes.reduce((s, i) => s + i.valorCentavos, 0) : 0,
+      cobrancas: estado.inadimplentes.length,
+      valorTotalCentavos: estado.inadimplentes.length ? estado.inadimplentes.reduce((s, i) => s + i.totalCentavos, 0) : 0,
       pagina: 0,
     }),
     'GET /financeiro/painel': (p, route) => json(route, { ...estado.painel, somenteMeus: p.busca.get('meus') === 'true' }),
@@ -950,9 +953,6 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       estado.pagamentosDoSaldoFeitos[c.pedidoId] = { assinatura, resposta };
       return json(route, resposta, 201);
     },
-    'GET /financeiro/alunos-em-atraso': (_p, route) => (estado.alunosEmAtraso
-      ? json(route, estado.alunosEmAtraso)
-      : json(route, erroApi(503, 'O financeiro está desligado.', 'FINANCEIRO_INDISPONIVEL').corpo, 503)),
     // Só leitura, como a API: o falso não conta mensalidade nenhuma, devolve a prévia que o teste montou.
     'POST /contratacoes/previa-de-geracao': async (p, route) => {
       estado.previasRecebidas.push(p.corpo);
@@ -999,7 +999,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       const cobranca = estado.cobrancas.find((x) => x.id === id);
       if (!cobranca) return json(route, erroApi(404, 'Cobrança não encontrada.', 'NAO_ENCONTRADO').corpo, 404);
       if (cobranca.versao !== c.versao) return conflito(route);
-      estado.inadimplentes = estado.inadimplentes.filter((i) => i.cobrancaId !== id);
+      estado.inadimplentes = estado.inadimplentes.filter((i) => i.cobrancaMaisAntigaId !== id);
       Object.assign(cobranca, {
         situacao: 'PAGA', forma: c.forma, provedor: 'MANUAL', pagoEm: c.data, baixaPorNome: TREINADOR.nome, observacao: c.observacao ?? null,
         vencida: false, diasDeAtraso: null, versao: cobranca.versao + 1,
@@ -1021,7 +1021,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
         if (cobranca.situacao === 'PAGA') return { cobrancaId, ok: true, codigo: null };
         if (cobranca.situacao !== 'ABERTA') return { cobrancaId, ok: false, codigo: 'COBRANCA_NAO_ABERTA' };
         if (cobranca.versao !== versao) return { cobrancaId, ok: false, codigo: 'CONFLITO_EDICAO' };
-        estado.inadimplentes = estado.inadimplentes.filter((i) => i.cobrancaId !== cobrancaId);
+        estado.inadimplentes = estado.inadimplentes.filter((i) => i.cobrancaMaisAntigaId !== cobrancaId);
         Object.assign(cobranca, {
           situacao: 'PAGA', forma: c.forma, provedor: 'MANUAL', pagoEm: c.data, baixaPorNome: TREINADOR.nome, observacao: c.observacao ?? null,
           vencida: false, diasDeAtraso: null, versao: cobranca.versao + 1,
@@ -1050,7 +1050,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       if ('erro' in r) return respostaDeErro(route, r.erro);
       const acordoId = idFalso('f');
       for (const o of r.originais) Object.assign(o, { situacao: 'RENEGOCIADA', acordoId, motivo: c.motivo.trim(), vencida: false, diasDeAtraso: null, versao: o.versao + 1 });
-      estado.inadimplentes = estado.inadimplentes.filter((i) => !r.originais.some((o) => o.id === i.cobrancaId));
+      estado.inadimplentes = estado.inadimplentes.filter((i) => !r.originais.some((o) => o.id === i.cobrancaMaisAntigaId));
       const modelo = r.originais[0];
       for (const parcela of r.previa.parcelas) {
         const vencida = parcela.vencimento < HOJE;
@@ -1259,6 +1259,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       estado.lembretes = {
         ligado: c.ligado, diasAntes: c.diasAntes, noDia: c.noDia, diasDepois: c.diasDepois,
         versao: estado.lembretes.versao === null ? 0 : estado.lembretes.versao + 1, emailDisponivel: estado.lembretes.emailDisponivel,
+        atrasoAvisoLigado: c.atrasoAvisoLigado, atrasoAvisoDias: c.atrasoAvisoDias, pausaAutomaticaLigada: c.pausaAutomaticaLigada, pausaAutomaticaDias: c.pausaAutomaticaDias,
       };
       return json(route, estado.lembretes);
     },
@@ -1335,6 +1336,104 @@ export function rotasDoResponsavel(estado: EstadoDoResponsavel): RespostasApi {
       if (versao !== null && Number(versao) !== estado.responsavel.versao && estado.responsavel.versao !== null) return conflito(route);
       estado.responsavel = { ...SEM_RESPONSAVEL };
       return route.fulfill({ status: 204 });
+    },
+  };
+}
+
+/**
+ * Ajustes de cobrança (item 5 de `docs/planos/inadimplencia.md`): mudar vencimento, prévia do desconto e dar desconto sobre
+ * as cobranças do `EstadoFinanceiro`, à parte dele (o falso faz o papel do servidor: 404, não aberta, `ajuste.permitido`,
+ * `versao`, faixas da data e do percentual, valor final de pelo menos 1 centavo). O motivo recebido fica só em `recebidos`:
+ * nunca vai para a cobrança, como no servidor. Só dados fictícios.
+ */
+export type RotaDoAjuste = 'vencimento' | 'previa' | 'desconto';
+
+export interface EstadoDoAjuste {
+  /** Os corpos recebidos, na ordem (inclusive os recusados). */
+  recebidos: { rota: RotaDoAjuste; cobrancaId: string; corpo: Record<string, unknown> }[];
+  /** Preenchida: a próxima chamada daquela rota responde este erro (uma vez). */
+  recusa: { rota: RotaDoAjuste; status: number; codigo: string; mensagem: string; fieldErrors?: { field: string; message: string }[] } | null;
+  /** Espera de cada prévia, na ordem dos pedidos (o que sobrar responde na hora): resposta fora de ordem. */
+  atrasosDaPrevia: number[];
+  /** Quantas prévias já responderam (o teste espera a atrasada chegar antes de conferir que foi ignorada). */
+  previasRespondidas: number;
+}
+
+export const AJUSTE_PERMITIDO: AjusteDaCobranca = { permitido: true, motivo: null, descontoPermitido: true, descontoMotivo: null };
+
+export const estadoDoAjuste = (parcial: Partial<EstadoDoAjuste> = {}): EstadoDoAjuste =>
+  ({ recebidos: [], recusa: null, atrasosDaPrevia: [], previasRespondidas: 0, ...parcial });
+
+export function rotasDoAjusteDeCobranca(estado: EstadoFinanceiro, ajuste: EstadoDoAjuste): RespostasApi {
+  const invalido = (route: Route, message: string, field?: string) =>
+    respostaDeErro(route, { status: 422, codigo: 'AJUSTE_INVALIDO', mensagem: message, fieldErrors: field ? [{ field, message }] : [] });
+  /** Recusa forçada, 404, não aberta, ajuste indisponível e versão, nessa ordem; devolve a cobrança se passou. */
+  const conferir = (p: PedidoFalso, route: Route, rota: RotaDoAjuste): CobrancaResponse | Promise<void> => {
+    const id = p.caminho.split('/')[2];
+    const corpo = (p.corpo ?? {}) as Record<string, unknown>;
+    ajuste.recebidos.push({ rota, cobrancaId: id, corpo });
+    const r = ajuste.recusa;
+    if (r && r.rota === rota) {
+      ajuste.recusa = null;
+      return respostaDeErro(route, r);
+    }
+    const cobranca = estado.cobrancas.find((x) => x.id === id);
+    if (!cobranca) return json(route, erroApi(404, 'Cobrança não encontrada.', 'NAO_ENCONTRADO').corpo, 404);
+    if (cobranca.situacao !== 'ABERTA') return json(route, erroApi(409, 'A cobrança não está em aberto.', 'COBRANCA_NAO_ABERTA').corpo, 409);
+    // Cada ação com o seu `permitido`: o desconto (prévia e confirmar) olha `descontoPermitido`.
+    const a = cobranca.ajuste;
+    const [pode, motivo] = rota === 'vencimento' ? [a?.permitido, a?.motivo] : [a?.descontoPermitido, a?.descontoMotivo];
+    if (a && !pode) return json(route, erroApi(409, motivo ?? 'Ajuste indisponível.', 'AJUSTE_INDISPONIVEL').corpo, 409);
+    if (rota !== 'previa' && corpo.versao !== cobranca.versao) return conflito(route);
+    return cobranca;
+  };
+  /** Exatamente um dos dois; o percentual com 2 casas (0,01 a 100), arredondado como o servidor (meio para cima). */
+  const contaDoDesconto = (cobranca: CobrancaResponse, corpo: Record<string, unknown>, route: Route) => {
+    const { valorCentavos, percentual } = corpo as { valorCentavos?: number; percentual?: number };
+    if ((valorCentavos === undefined) === (percentual === undefined)) return invalido(route, 'Informe o valor ou o percentual do desconto.');
+    // Tolerância: 33.33 * 100 dá 3332.9999999999995 em ponto flutuante e não pode virar 422.
+    if (percentual !== undefined && (percentual < 0.01 || percentual > 100 || Math.abs(percentual * 100 - Math.round(percentual * 100)) > 1e-9)) {
+      return invalido(route, 'O percentual vai de 0,01 a 100, com até 2 casas.', 'percentual');
+    }
+    if (valorCentavos !== undefined && (!Number.isInteger(valorCentavos) || valorCentavos < 1)) return invalido(route, 'Informe o valor do desconto.', 'valorCentavos');
+    const descontoCentavos = valorCentavos ?? Math.round((cobranca.valorCentavos * Math.round((percentual ?? 0) * 100)) / 10_000);
+    const valorFinalCentavos = cobranca.valorCentavos - descontoCentavos;
+    if (valorFinalCentavos < 1) return invalido(route, 'O valor final precisa ser de pelo menos R$ 0,01.', valorCentavos !== undefined ? 'valorCentavos' : 'percentual');
+    return { valorAtualCentavos: cobranca.valorCentavos, descontoCentavos, valorFinalCentavos };
+  };
+  return {
+    'POST /cobrancas/{id}/vencimento': (p, route) => {
+      const cobranca = conferir(p, route, 'vencimento');
+      if (cobranca instanceof Promise) return cobranca;
+      const { vencimento } = p.corpo as { vencimento: string };
+      if (!vencimento || vencimento < HOJE) return invalido(route, 'A nova data não pode ser antes de hoje.', 'vencimento');
+      if (vencimento === cobranca.vencimento) return invalido(route, 'A nova data é igual ao vencimento atual.', 'vencimento');
+      if (vencimento > somarMesesNoFalso(HOJE, 12)) return invalido(route, 'A nova data pode ir até um ano à frente.', 'vencimento');
+      // A data nova é de hoje em diante: a cobrança deixa de estar vencida.
+      Object.assign(cobranca, {
+        vencimentoOriginal: cobranca.vencimentoOriginal ?? cobranca.vencimento, vencimento, vencida: false, diasDeAtraso: null, versao: cobranca.versao + 1,
+      });
+      estado.inadimplentes = estado.inadimplentes.filter((i) => i.cobrancaMaisAntigaId !== cobranca.id);
+      return json(route, cobranca);
+    },
+    'POST /cobrancas/{id}/desconto/previa': async (p, route) => {
+      const espera = ajuste.atrasosDaPrevia.shift() ?? 0;
+      const cobranca = conferir(p, route, 'previa');
+      if (cobranca instanceof Promise) return cobranca;
+      if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+      const conta = contaDoDesconto(cobranca, p.corpo as Record<string, unknown>, route);
+      await (conta instanceof Promise ? conta : json(route, conta));
+      ajuste.previasRespondidas += 1;
+    },
+    'POST /cobrancas/{id}/desconto': (p, route) => {
+      const cobranca = conferir(p, route, 'desconto');
+      if (cobranca instanceof Promise) return cobranca;
+      const conta = contaDoDesconto(cobranca, p.corpo as Record<string, unknown>, route);
+      if (conta instanceof Promise) return conta;
+      Object.assign(cobranca, {
+        valorOriginalCentavos: cobranca.valorOriginalCentavos ?? cobranca.valorCentavos, valorCentavos: conta.valorFinalCentavos, versao: cobranca.versao + 1,
+      });
+      return json(route, cobranca);
     },
   };
 }

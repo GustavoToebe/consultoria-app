@@ -440,7 +440,7 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
   // 6. Financeiro › Visão geral (6 indicadores na mesma linha, tabela <= 1800 px)
   await page.goto('/treinador/financeiro');
   await assentado(async () => {
-    const tabelaInadimplencia = await caixa(page.getByRole('table', { name: 'Cobranças vencidas em aberto' }));
+    const tabelaInadimplencia = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
     expect(tabelaInadimplencia.width).toBeLessThanOrEqual(1800);
   });
 
