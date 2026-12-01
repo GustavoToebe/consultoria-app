@@ -12,7 +12,8 @@ import { tituloDaRefeicao } from './CartaoRefeicao';
 /**
  * "Por refeição" do Total do dia (25/11): uma linha por refeição, na ordem do dia, com o nome, as kcal da opção A e uma
  * barra do quanto ela pesa no dia, em neutro forte (`texto`, como as barras da água; não é situação, não se pinta). Tocar
- * escolhe a refeição no editor (`aoEscolher`). Sem total do dia (item sem kcal) a barra fica vazia; com uma refeição só a
+ * escolhe a refeição no editor (`aoEscolher`). Refeição que soma só os itens com kcal: "N kcal (parcial)". Sem total do dia
+ * completo (algum item sem kcal) a barra fica vazia, sem base para a fração; com uma refeição só a
  * seção não aparece (uma barra cheia não diz nada).
  */
 export function PorRefeicao({ refeicoes, aoEscolher }: { refeicoes: Refeicao[]; aoEscolher: (uid: string) => void }) {
@@ -24,9 +25,9 @@ export function PorRefeicao({ refeicoes, aoEscolher }: { refeicoes: Refeicao[]; 
       <Texto variante="rotulo" nivel={3}>Por refeição</Texto>
       <View role="list" style={estilos.lista}>
         {refeicoes.map((r, i) => {
-          const { kcal, fracao } = linhas[i];
+          const { kcal, fracao, parcial } = linhas[i];
           const nome = tituloDaRefeicao(r, i);
-          const kcalTexto = kcal === null ? kcalNaTela(kcal) : `${kcalNaTela(kcal)} kcal`;
+          const kcalTexto = kcal === null ? kcalNaTela(kcal) : `${kcalNaTela(kcal)} kcal${parcial ? ' (parcial)' : ''}`;
           const parte = fracao === null ? '' : `, ${Math.round(fracao * 100)}% do dia`;
           return (
             <View key={r.uid} role="listitem">

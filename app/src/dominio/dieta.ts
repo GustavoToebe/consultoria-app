@@ -22,6 +22,8 @@ export type Totais = Record<Macro, number | null>;
 export interface TotaisComFibra extends Totais {
   fibra: number | null;
   fibraCompleta: boolean;
+  /** Kcal e macros: `true` quando só uma parte dos itens tem o valor (a soma é "a partir de"); `null` continua "—". */
+  parcial: Record<Macro, boolean>;
 }
 
 /** Faixa da fibra aceita pelo servidor (`BibliotecaService.exigirFibraNaFaixa`): 0 a 99999, até 2 casas. */
@@ -90,23 +92,34 @@ export function trocarAlimentoNasRefeicoes(refeicoes: Refeicao[], uid: string, a
   }));
 }
 
-/** Soma os valores sem arredondar (arredonda só na tela). Algum item sem valor → aquele total fica `null`. */
+/**
+ * Soma os valores sem arredondar (arredonda só na tela). Kcal e macros seguem a regra da fibra (hotfix de 01/12): somam só os
+ * itens que têm o valor; `parcial[m]` diz que algum item ficou de fora daquela soma (a tela marca "(parcial)"). Nunca vira
+ * zero por ausência: sem nenhum item com o valor o total fica `null` ("—"); opção sem item soma zero, como sempre.
+ */
 export function somar(itens: ItemDieta[]): TotaisComFibra {
-  const totais: Totais = { kcal: 0, proteina: 0, carboidrato: 0, gordura: 0 };
+  const totais: Totais = itens.length ? { kcal: null, proteina: null, carboidrato: null, gordura: null } : { kcal: 0, proteina: 0, carboidrato: 0, gordura: 0 };
+  const faltou: Record<Macro, boolean> = { kcal: false, proteina: false, carboidrato: false, gordura: false };
   let fibra: number | null = null;
   let semFibra = false;
   for (const item of itens) {
     for (const m of MACROS) {
-      const atual = totais[m];
       const valor = item[m];
-      totais[m] = atual === null || valor === null || valor === undefined ? null : atual + valor;
+      if (valor === null || valor === undefined) faltou[m] = true;
+      else totais[m] = (totais[m] ?? 0) + valor;
     }
-    // Fibra é o oposto dos macros: item sem fibra não anula o total, só o marca como parcial.
     if (item.fibra === null || item.fibra === undefined) semFibra = true;
     else fibra = (fibra ?? 0) + item.fibra;
   }
-  return { ...totais, fibra, fibraCompleta: fibra !== null && !semFibra };
+  const parcial = { kcal: faltou.kcal && totais.kcal !== null, proteina: faltou.proteina && totais.proteina !== null, carboidrato: faltou.carboidrato && totais.carboidrato !== null, gordura: faltou.gordura && totais.gordura !== null };
+  return { ...totais, fibra, fibraCompleta: fibra !== null && !semFibra, parcial };
 }
+
+/** Algum dos quatro valores (kcal, P, C, G) é soma de só uma parte dos itens. */
+export const algumValorParcial = (t: { parcial?: Partial<Record<Macro, boolean>> }): boolean => MACROS.some((m) => t.parcial?.[m]);
+
+/** A kcal só quando a soma é completa: listas e resumos que mostram um número sozinho, sem espaço para o "(parcial)". */
+export const kcalSeCompleta = (t: { kcal: number | null; parcial?: Partial<Record<Macro, boolean>> }): number | null => (t.parcial?.kcal ? null : t.kcal);
 
 /**
  * Total do dia = primeira opção de cada refeição (nunca somar alternativas como se todas fossem consumidas), por variação:
@@ -129,15 +142,17 @@ export function algumItemComFibra(c: Pick<ConteudoDieta, 'refeicoes' | 'variacoe
 }
 
 /** Uma linha do "Por refeição" do Total do dia: a kcal da opção A e a fração do dia (0 a 1); `null` = sem valor ou sem base. */
-export interface KcalDaRefeicao { uid: string; kcal: number | null; fracao: number | null }
+export interface KcalDaRefeicao { uid: string; kcal: number | null; fracao: number | null; parcial: boolean }
 
 /**
  * Kcal de cada refeição na ordem do dia, só a opção A (como o total). A fração é sobre o total do dia; sem total (algum
  * item sem kcal, que o deixa "—") ou com total 0, nenhuma refeição tem fração: a barra fica vazia, nunca inventada.
  */
 export function kcalPorRefeicao(refeicoes: Refeicao[]): KcalDaRefeicao[] {
-  const linhas = refeicoes.map((r) => ({ uid: r.uid, kcal: somar(r.opcoes[0]?.itens ?? []).kcal }));
-  const total = totalDoDia(refeicoes).kcal;
+  const linhas = refeicoes.map((r) => { const s = somar(r.opcoes[0]?.itens ?? []); return { uid: r.uid, kcal: s.kcal, parcial: s.parcial.kcal }; });
+  const dia = totalDoDia(refeicoes);
+  // Total parcial = base desconhecida: sem barra (a fração sobre uma parte do dia mostraria uma refeição como o dia todo).
+  const total = dia.parcial.kcal ? null : dia.kcal;
   return linhas.map((l) => ({ ...l, fracao: total && l.kcal !== null ? l.kcal / total : null }));
 }
 

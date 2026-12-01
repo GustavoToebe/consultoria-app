@@ -1,6 +1,6 @@
 import type { ConteudoDieta, ExercicioPlano } from '../api/tipos';
 import { contagem } from './contagens';
-import { somar } from './dieta';
+import { kcalSeCompleta, somar } from './dieta';
 import { numeroParaTela, SEM_DADO } from './formatos';
 import { refeicoesDoDia, variacaoDoDia } from './variacoesDaDieta';
 
@@ -86,7 +86,7 @@ export function dietaDeHoje(entrada: { conteudo: ConteudoDieta | null | undefine
   if (doDia.length === 0) return { tipo: conteudo.variacoes.length ? 'sem-refeicoes-hoje' : 'sem-dieta' };
   const refeicoes = doDia.map((r) => {
     const itens = r.opcoes[0]?.itens ?? [];
-    return { uid: r.uid, nome: r.nome.trim() || SEM_DADO, horario: r.horario?.trim() || null, kcal: itens.length ? kcalDe(somar(itens).kcal) : null };
+    return { uid: r.uid, nome: r.nome.trim() || SEM_DADO, horario: r.horario?.trim() || null, kcal: itens.length ? kcalDe(kcalSeCompleta(somar(itens))) : null };
   });
   const itensDoDia = doDia.flatMap((r) => r.opcoes[0]?.itens ?? []);
   const variacao = conteudo.variacoes.length ? (variacaoDoDia(conteudo, dia)?.rotulo.trim() || 'Variação sem nome') : null;
@@ -94,7 +94,7 @@ export function dietaDeHoje(entrada: { conteudo: ConteudoDieta | null | undefine
     tipo: 'ok',
     refeicoes,
     proxima: proximaRefeicao(refeicoes, agora),
-    total: itensDoDia.length ? kcalDe(somar(itensDoDia).kcal) : null,
+    total: itensDoDia.length ? kcalDe(kcalSeCompleta(somar(itensDoDia))) : null,
     variacao,
   };
 }

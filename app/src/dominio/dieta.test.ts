@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, algumItemComFibra, algumValorParcial, kcalSeCompleta, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -73,6 +73,39 @@ describe('dieta', () => {
 
   it('item sem valor deixa aquele total vazio', () => {
     expect(somar([{ ...novoItem(), kcal: null }]).kcal).toBeNull();
+  });
+
+  describe('total parcial (hotfix de 01/12: a mesma regra da fibra)', () => {
+    const com = (kcal: number | null, proteina: number | null) => ({ ...novoItem(), kcal, proteina, carboidrato: kcal === null ? null : 1, gordura: kcal === null ? null : 1 });
+    it('todos com valor: soma e não é parcial', () => {
+      const t = somar([com(100, 10), com(50, 5)]);
+      expect(t).toMatchObject({ kcal: 150, proteina: 15 });
+      expect(algumValorParcial(t)).toBe(false);
+      expect(kcalSeCompleta(t)).toBe(150);
+    });
+    it('parte com valor: soma só o que tem e marca parcial; nunca zera', () => {
+      const t = somar([com(100, 10), com(null, null), com(50, 5)]);
+      expect(t).toMatchObject({ kcal: 150, proteina: 15, carboidrato: 2, gordura: 2 });
+      expect(t.parcial).toEqual({ kcal: true, proteina: true, carboidrato: true, gordura: true });
+      expect(algumValorParcial(t)).toBe(true);
+      expect(kcalSeCompleta(t)).toBeNull(); // listas de um número só seguem estritas
+    });
+    it('só um macro faltando: só ele é parcial', () => {
+      const t = somar([com(100, 10), com(50, null)]);
+      expect(t.parcial).toEqual({ kcal: false, proteina: true, carboidrato: false, gordura: false });
+    });
+    it('nenhum com valor: "—" (nulo), sem parcial; opção vazia soma zero', () => {
+      const t = somar([com(null, null), com(null, null)]);
+      expect(t).toMatchObject({ kcal: null, proteina: null, carboidrato: null, gordura: null });
+      expect(algumValorParcial(t)).toBe(false);
+      expect(somar([])).toMatchObject({ kcal: 0, proteina: 0 });
+    });
+    it('Por refeição: a refeição com parte dos valores mostra a soma e a fração; só sem valor fica "—"', () => {
+      const r = (uid: string, itens: ReturnType<typeof com>[]) => ({ uid, nome: uid, horario: null, observacao: null, modoDePreparo: null, opcoes: [{ uid: `o${uid}`, rotulo: 'A', itens }] }) as unknown as Refeicao;
+      const linhas = kcalPorRefeicao([r('a', [com(300, 1), com(null, null)]), r('b', [com(100, 1)]), r('c', [com(null, null)])]);
+      expect(linhas.map((l) => [l.kcal, l.parcial])).toEqual([[300, true], [100, false], [null, false]]);
+      expect(linhas.every((l) => l.fracao === null)).toBe(true); // total do dia parcial: sem barra
+    });
   });
 });
 
@@ -227,17 +260,17 @@ describe('kcal por refeição (Total do dia, 25/11)', () => {
 
   it('só a opção A, na ordem do dia, com a fração do total', () => {
     const linhas = kcalPorRefeicao([refeicao('cafe', [comKcal('p', 100)], [comKcal('x', 900)]), refeicao('almoco', [comKcal('a', 200), comKcal('f', 100)])]);
-    expect(linhas).toEqual([{ uid: 'cafe', kcal: 100, fracao: 0.25 }, { uid: 'almoco', kcal: 300, fracao: 0.75 }]);
+    expect(linhas).toEqual([{ uid: 'cafe', kcal: 100, fracao: 0.25, parcial: false }, { uid: 'almoco', kcal: 300, fracao: 0.75, parcial: false }]);
   });
 
-  it('item sem kcal: a refeição fica "—" e o dia sem total, então nenhuma barra', () => {
+  it('item sem kcal: a refeição só dele fica "—"; o total do dia é parcial, então nenhuma barra', () => {
     expect(kcalPorRefeicao([refeicao('cafe', [comKcal('p', 100)]), refeicao('almoco', [comKcal('m', null)])]))
-      .toEqual([{ uid: 'cafe', kcal: 100, fracao: null }, { uid: 'almoco', kcal: null, fracao: null }]);
+      .toEqual([{ uid: 'cafe', kcal: 100, fracao: null, parcial: false }, { uid: 'almoco', kcal: null, fracao: null, parcial: false }]);
   });
 
   it('total 0 e refeição sem opção: sem fração', () => {
     expect(kcalPorRefeicao([refeicao('cafe', [comKcal('p', 0)]), { ...refeicao('vazia', []), opcoes: [] }]))
-      .toEqual([{ uid: 'cafe', kcal: 0, fracao: null }, { uid: 'vazia', kcal: 0, fracao: null }]);
+      .toEqual([{ uid: 'cafe', kcal: 0, fracao: null, parcial: false }, { uid: 'vazia', kcal: 0, fracao: null, parcial: false }]);
   });
 });
 

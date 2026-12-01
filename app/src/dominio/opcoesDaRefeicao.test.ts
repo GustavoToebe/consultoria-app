@@ -9,7 +9,8 @@ const opcao = (uid: string, rotulo: string, itens: ItemDieta[]): OpcaoRefeicao =
 describe('aba da opção', () => {
   it('mostra a kcal da opção, "— kcal" quando falta valor e "vazia" sem item (nunca "0 kcal")', () => {
     expect(kcalDaAba(opcao('a', 'A', [item('i1', 60.4), item('i2', 37.7)]))).toBe('98 kcal');
-    expect(kcalDaAba(opcao('b', 'B', [item('i3', 50), item('i4', null)]))).toBe('— kcal');
+    expect(kcalDaAba(opcao('b', 'B', [item('i3', 50), item('i4', null)]))).toBe('50 kcal (parcial)');
+    expect(kcalDaAba(opcao('d', 'D', [item('i5', null)]))).toBe('— kcal');
     expect(kcalDaAba(opcao('c', 'C', []))).toBe('vazia');
     expect(totaisDaOpcao(opcao('c', 'C', []))).toBeNull();
   });

@@ -73,10 +73,10 @@ export function contagemDaRefeicao(r: Refeicao): string {
   return `${nItens} ${nItens === 1 ? 'item' : 'itens'}${r.opcoes.length > 1 ? ` · ${r.opcoes.length} opções` : ''}`;
 }
 
-/** "540 kcal · 3 itens · 2 opções" (lista do inspetor, que é estreita): o total e os itens são os da opção A ("—" sem valor). */
+/** "540 kcal · 3 itens · 2 opções" (lista do inspetor, que é estreita): o total e os itens são os da opção A ("—" sem valor, "(parcial)" com só parte). */
 export function resumoDaRefeicao(r: Refeicao): string {
   const totalA = somar(r.opcoes[0]?.itens ?? []);
-  return `${totalA.kcal === null ? '—' : numeroParaTela(totalA.kcal, 0)} kcal · ${contagemDaRefeicao(r)}`;
+  return `${totalA.kcal === null ? '—' : numeroParaTela(totalA.kcal, 0)} kcal${totalA.parcial.kcal ? ' (parcial)' : ''} · ${contagemDaRefeicao(r)}`;
 }
 
 /** Barra lateral do cartão na cor da refeição (C63), a mesma largura da dieta do aluno; o resto do cartão fica neutro (Dose de cor). */

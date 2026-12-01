@@ -1,4 +1,6 @@
-import { fibraParcial, textoDaFibra, valoresPorExtenso } from './ValoresDaDieta';
+import { somar } from '../dominio/dieta';
+import type { ItemDieta } from '../api/tipos';
+import { fibraParcial, kcalComParcial, textoDaFibra, valoresPorExtenso } from './ValoresDaDieta';
 
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({}) }));
 jest.mock('./Texto', () => ({ Texto: () => null }));
@@ -27,5 +29,40 @@ describe('valoresPorExtenso com fibra', () => {
   it('lê a fibra depois dos macros; sem valor, "sem dado" (editor e aluno)', () => {
     expect(valoresPorExtenso({ ...macros, fibra: 1.5, fibraCompleta: false })).toBe('100 kcal, proteína 1,0 g, carboidrato 2,0 g, gordura 3,0 g, fibra 1,5 g, parcial');
     expect(valoresPorExtenso({ ...macros, fibra: null })).toBe('100 kcal, proteína 1,0 g, carboidrato 2,0 g, gordura 3,0 g, fibra sem dado');
+  });
+});
+
+/** Kcal e macros parciais (hotfix 01/12): a regra da fibra, um "(parcial)" depois da kcal e "parcial" no leitor em cada valor. */
+describe('kcal e macros parciais', () => {
+  let n = 0;
+  const item = (v: Partial<ItemDieta>): ItemDieta => ({ uid: `i${++n}`, alimentoId: null, nome: 'Item', quantidade: 1, unidade: 'g', kcal: null, proteina: null, carboidrato: null, gordura: null, manual: true, ...v });
+  const cheio = item({ kcal: 100, proteina: 10, carboidrato: 5, gordura: 2 });
+
+  it('todos com valor: soma inteira, sem parcial', () => {
+    const t = somar([cheio, item({ kcal: 50, proteina: 1, carboidrato: 1, gordura: 1 })]);
+    expect(kcalComParcial(t)).toBe('150 kcal');
+    expect(valoresPorExtenso(t)).toBe('150 kcal, proteína 11,0 g, carboidrato 6,0 g, gordura 3,0 g, fibra sem dado');
+  });
+
+  it('parte com valor: soma do que tem e "parcial"', () => {
+    const t = somar([cheio, item({})]);
+    expect(kcalComParcial(t)).toBe('100 kcal (parcial)');
+    expect(valoresPorExtenso(t)).toBe('100 kcal, parcial, proteína 10,0 g, parcial, carboidrato 5,0 g, parcial, gordura 2,0 g, parcial, fibra sem dado');
+  });
+
+  it('só um macro faltando: "(parcial)" depois da kcal, o leitor diz qual', () => {
+    const t = somar([cheio, item({ kcal: 20, proteina: 1, carboidrato: 1 })]);
+    expect(kcalComParcial(t)).toBe('120 kcal (parcial)');
+    expect(valoresPorExtenso(t)).toBe('120 kcal, proteína 11,0 g, carboidrato 6,0 g, gordura 2,0 g, parcial, fibra sem dado');
+  });
+
+  it('nenhum com valor: "—", nunca zero nem parcial', () => {
+    const t = somar([item({}), item({})]);
+    expect(kcalComParcial(t)).toBe('— kcal');
+    expect(valoresPorExtenso(t)).toBe('kcal sem dado, proteína sem dado, carboidrato sem dado, gordura sem dado, fibra sem dado');
+  });
+
+  it('item sozinho nunca é parcial', () => {
+    expect(kcalComParcial(somar([item({})]))).toBe('— kcal');
   });
 });

@@ -6,7 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import type { ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
 import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arranjoPrincipalComApoio';
 import { corDaRefeicao } from '../dominio/corDaSerie';
-import { algumItemComFibra, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
+import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
@@ -30,7 +30,7 @@ import { NoPlano } from '../ui/NoPlano';
 import { Texto } from '../ui/Texto';
 import { NumeroAnimado } from '../ui/NumeroAnimado';
 import { useFaixaDaTela } from '../ui/Tela';
-import { AJUDA_DA_FIBRA_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
+import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
 import { DietaComApoio } from './dieta/DietaComApoio';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
@@ -354,14 +354,14 @@ function VariacaoDoDia({ variacoes, mostrada, deHoje, aoEscolher }: {
 /**
  * Total do dia: kcal em destaque na cor do texto e, por macro, a marca de cor da peça única (`ui/ValoresDaDieta`, a mesma do
  * editor) com o valor e o nome por extenso ("—" sem valor). A fibra vem depois, com a marca dela e o texto neutro, "Fibra —"
- * sem valor (Gustavo, 25/11), com "(parcial)" e a ajuda quando algum item não a tem; sem nenhum item com fibra na dieta
+ * sem valor (Gustavo, 25/11), com "(parcial)" e a ajuda quando algum item não a tem (a kcal e os macros também, 01/12); sem nenhum item com fibra na dieta
  * (`comFibra` falso, 28/11), a fibra não aparece.
  */
 function TotalDoDia({ totais, comFibra }: { totais: TotaisComFibra; comFibra: boolean }) {
   const parcial = comFibra && fibraParcial(totais);
   return (
     <View style={estilos.totalDoDia}>
-      <NumeroAnimado valor={totais.kcal} variante="destaque" sufixo=" kcal" />
+      <NumeroAnimado valor={totais.kcal} variante="destaque" sufixo={` kcal${totais.parcial.kcal ? ' (parcial)' : ''}`} />
       <View style={estilos.macros}>
         {MACROS.map((m) => (
           <View key={m.chave} style={estilos.macro}>
@@ -369,7 +369,7 @@ function TotalDoDia({ totais, comFibra }: { totais: TotaisComFibra; comFibra: bo
             {totais[m.chave] === null ? (
               <Texto numerico>{`${m.nome} —`}</Texto>
             ) : (
-              <NumeroAnimado valor={totais[m.chave]} casas={1} sufixo={` g de ${m.nome.toLowerCase()}`} />
+              <NumeroAnimado valor={totais[m.chave]} casas={1} sufixo={` g de ${m.nome.toLowerCase()}${totais.parcial[m.chave] ? ' (parcial)' : ''}`} />
             )}
           </View>
         ))}
@@ -384,6 +384,7 @@ function TotalDoDia({ totais, comFibra }: { totais: TotaisComFibra; comFibra: bo
           </View>
         ) : null}
       </View>
+      {algumValorParcial(totais) ? <Texto variante="pequeno">{AJUDA_DO_TOTAL_PARCIAL}</Texto> : null}
       {parcial ? <Texto variante="pequeno">{AJUDA_DA_FIBRA_PARCIAL}</Texto> : null}
     </View>
   );

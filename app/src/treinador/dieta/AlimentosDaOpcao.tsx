@@ -181,7 +181,7 @@ function CabecalhoDosItens({ larguras }: { larguras: LargurasDasColunas }) {
 
 /**
  * O total da opção na tabela: o rótulo na coluna do nome e cada número embaixo da coluna dele, com o mesmo recuo do
- * cabeçalho. A fibra parcial leva "parcial" embaixo do número (como na comparação).
+ * cabeçalho. Valor parcial (fibra, kcal ou macro com algum item sem ele) leva "parcial" embaixo do número (como na comparação).
  */
 function TotalNaTabela({ rotulo, totais, larguras }: { rotulo: string; totais: ValoresComFibra & TotaisComFibra; larguras: LargurasDasColunas }) {
   const { cores } = useTema();
@@ -191,7 +191,7 @@ function TotalNaTabela({ rotulo, totais, larguras }: { rotulo: string; totais: V
         <View key={c.chave} style={[estiloDaColuna(c, larguras), c.valor ? estilos.aDireita : null]}>
           {c.chave === 'nome' ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
           {c.valor ? <Texto numerico cor={cores.texto} style={[estilos.textoADireita, estilos.numeroDoTotal]}>{valorNaTela(c.valor, totais[c.valor])}</Texto> : null}
-          {c.valor === 'fibra' && fibraParcial(totais) ? <Texto variante="pequeno" style={estilos.textoADireita}>parcial</Texto> : null}
+          {c.valor && (c.valor === 'fibra' ? fibraParcial(totais) : totais.parcial[c.valor]) ? <Texto variante="pequeno" style={estilos.textoADireita}>parcial</Texto> : null}
         </View>
       ))}
       <View style={{ width: FIM_DA_LINHA }} />

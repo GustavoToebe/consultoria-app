@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { Totais } from '../dominio/dieta';
+import { algumValorParcial, type Macro, type Totais } from '../dominio/dieta';
 import { numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
@@ -40,9 +40,15 @@ export const macroPorExtenso = (nome: string, v: number | null) => `${nome} ${v 
  * Valores com a fibra (V089), quando quem chama a conhece (`somar`, `totalDoDia`, o alimento). A fibra fica fora de
  * `MACROS`, da kcal e da legenda; tem só a marca própria (`FIBRA`). Ausente (`undefined`) = não se fala dela; nula = "—".
  */
-export type ValoresComFibra = Totais & { fibra?: number | null; fibraCompleta?: boolean };
+export type ValoresComFibra = Totais & { fibra?: number | null; fibraCompleta?: boolean; parcial?: Partial<Record<Macro, boolean>> };
 /** Ajuda do total parcial, uma vez por total do dia (o "(parcial)" vai junto de cada número). */
 export const AJUDA_DA_FIBRA_PARCIAL = 'Há itens sem fibra informada.';
+/** Ajuda da kcal e dos macros parciais (hotfix de 01/12, a mesma regra da fibra), uma vez por total. */
+export const AJUDA_DO_TOTAL_PARCIAL = 'Há itens sem valor informado.';
+/** ", parcial" para o leitor depois de um valor que soma só uma parte dos itens. */
+const parcialPorExtenso = (t: ValoresComFibra, m: Macro) => (t.parcial?.[m] ? ', parcial' : '');
+/** "233 kcal" ou "233 kcal (parcial)": nas linhas compactas, um "(parcial)" só, depois da kcal, se algum dos quatro é parcial. */
+export const kcalComParcial = (t: ValoresComFibra) => `${kcalNaTela(t.kcal)} kcal${t.kcal !== null && algumValorParcial(t) ? ' (parcial)' : ''}`;
 /** Soma de só uma parte dos itens: há fibra somada e algum item sem ela. Nunca com "—". */
 export const fibraParcial = (t: ValoresComFibra) => t.fibra != null && t.fibraCompleta === false;
 /** "Fibra 2,8 g", "Fibra 12,0 g (parcial)" ou "Fibra —"; `null` quando os valores não trazem a fibra. */
@@ -54,9 +60,13 @@ export function textoDaFibra(t: ValoresComFibra): string | null {
 const fibraPorExtenso = (t: ValoresComFibra) =>
   (t.fibra === undefined ? [] : [`${macroPorExtenso('fibra', t.fibra)}${fibraParcial(t) ? ', parcial' : ''}`]);
 
-/** A linha inteira para o leitor de tela, na ordem da tela: "233 kcal, proteína 10,2 g, carboidrato 34,8 g, gordura sem dado". */
+/**
+ * A linha inteira para o leitor de tela, na ordem da tela: "233 kcal, parcial, proteína 10,2 g, carboidrato 34,8 g, gordura
+ * sem dado" (", parcial" depois de cada valor que soma só uma parte dos itens).
+ */
 export const valoresPorExtenso = (t: ValoresComFibra) =>
-  [t.kcal === null ? 'kcal sem dado' : `${kcalNaTela(t.kcal)} kcal`, ...MACROS.map((m) => macroPorExtenso(m.nome.toLowerCase(), t[m.chave])), ...fibraPorExtenso(t)].join(', ');
+  [t.kcal === null ? 'kcal sem dado' : `${kcalNaTela(t.kcal)} kcal${parcialPorExtenso(t, 'kcal')}`,
+    ...MACROS.map((m) => `${macroPorExtenso(m.nome.toLowerCase(), t[m.chave])}${parcialPorExtenso(t, m.chave)}`), ...fibraPorExtenso(t)].join(', ');
 
 /**
  * Um total (subtotal da refeição, total da opção) numa frase só para o leitor de tela, "Total da opção A: 233 kcal,
@@ -79,7 +89,8 @@ export function MarcaDoMacro({ cor }: { cor: CorDoMacro }) {
  * A letra é só visual: o leitor de tela ouve o nome inteiro, num texto que não aparece (`aria-label` num texto solto não
  * é lido de forma confiável na web). A fibra, quando os valores a trazem, vem depois dos macros com a marca dela e o
  * texto neutro e sem negrito (é dado de apoio; "Fibra 12,0 g (parcial)" anda inteiro, como o macro); sem valor, "Fibra —",
- * no editor e na dieta do aluno (Gustavo, 25/11: antes o aluno não a via quando faltava).
+ * no editor e na dieta do aluno (Gustavo, 25/11: antes o aluno não a via quando faltava). Kcal ou macro que soma só os
+ * itens com valor: um "(parcial)" depois da kcal (não um por número, para não poluir); o leitor ouve "parcial" em cada um.
  */
 export function ValoresDaDieta({ totais: t, forte = false, inicio = false }: {
   totais: ValoresComFibra; forte?: boolean; inicio?: boolean;
@@ -90,13 +101,13 @@ export function ValoresDaDieta({ totais: t, forte = false, inicio = false }: {
   const fibra = textoDaFibra(t);
   return (
     <View style={[estilos.valores, lado]}>
-      <Texto variante={variante} numerico style={estilo}>{`${kcalNaTela(t.kcal)} kcal`}</Texto>
+      <Texto variante={variante} numerico style={estilo}>{kcalComParcial(t)}</Texto>
       <View style={[estilos.macros, lado]}>
         {MACROS.map((m) => (
           <View key={m.chave} style={estilos.macro}>
             <MarcaDoMacro cor={m.cor} />
             <Texto variante={variante} numerico style={estilo} numberOfLines={1} aria-hidden>{`${m.curto} ${gramasNaTela(t[m.chave])}`}</Texto>
-            <Texto style={estilos.soParaLeitor}>{macroPorExtenso(m.nome, t[m.chave])}</Texto>
+            <Texto style={estilos.soParaLeitor}>{`${macroPorExtenso(m.nome, t[m.chave])}${parcialPorExtenso(t, m.chave)}`}</Texto>
           </View>
         ))}
       </View>

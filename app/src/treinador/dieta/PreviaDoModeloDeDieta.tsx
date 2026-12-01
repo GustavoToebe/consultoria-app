@@ -16,8 +16,8 @@ import { kcalNaTela, TotalParaLeitor, ValoresDaDieta } from '../../ui/ValoresDaD
 /**
  * A prévia do modelo escolhido na folha "Modelo de dieta" (01/12, no lugar da `PreviaDaSemana`): nome, descrição, origem e
  * objetivo; com variações por dia, chips para ver uma variação de cada vez (cada uma é um dia, nunca somadas); o total do
- * dia (opção A de cada refeição, como o editor) com kcal e macros, e o aviso dos itens sem valor (o total fica "—", nunca
- * 0); e as refeições com os itens da opção A (nome e quantidade). Só leitura: nada vai ao plano.
+ * dia (opção A de cada refeição, como o editor) com kcal e macros, e o aviso dos itens sem valor (o total soma só os que
+ * têm e diz "(parcial)"; nenhum com valor fica "—", nunca 0); e as refeições com os itens da opção A (nome e quantidade). Só leitura: nada vai ao plano.
  */
 export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
   const { cores } = useTema();
@@ -59,7 +59,7 @@ export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
             {semValor ? (
               <View style={estilos.aviso}>
                 <Info size={16} color={cores.textoSuave} aria-hidden />
-                <Texto variante="pequeno" style={estilos.textoDoAviso}>{`${textoItensSemValor(semValor)}: o total fica sem valor.`}</Texto>
+                <Texto variante="pequeno" style={estilos.textoDoAviso}>{`${textoItensSemValor(semValor)}: o total soma só os itens com valor.`}</Texto>
               </View>
             ) : null}
             {comOpcoes ? <Texto variante="pequeno">{descricaoDoTotalDoDia(secao.refeicoes)}</Texto> : null}
@@ -79,14 +79,15 @@ export function PreviaDoModeloDeDieta({ modelo: r }: { modelo: Receita }) {
 function RefeicaoDaPrevia({ refeicao: x, posicao }: { refeicao: Refeicao; posicao: number }) {
   const { cores } = useTema();
   const itens = x.opcoes[0]?.itens ?? [];
-  const kcal = somar(itens).kcal;
+  const { kcal, parcial } = somar(itens);
+  const kcalTexto = `${kcalNaTela(kcal)} kcal${parcial.kcal ? ' (parcial)' : ''}`;
   const nome = [x.horario, x.nome.trim() || `Refeição ${posicao}`].filter(Boolean).join(' · ');
   const outras = x.opcoes.length - 1;
   return (
-    <View role="listitem" aria-label={`${nome}, ${kcal === null ? 'kcal sem dado' : `${kcalNaTela(kcal)} kcal`}`} style={[estilos.refeicao, { borderTopColor: cores.divisor }]}>
+    <View role="listitem" aria-label={`${nome}, ${kcal === null ? 'kcal sem dado' : kcalTexto}`} style={[estilos.refeicao, { borderTopColor: cores.divisor }]}>
       <View style={estilos.linha} aria-hidden>
         <Texto style={estilos.nome}>{nome}</Texto>
-        <Texto variante="pequeno" numerico>{`${kcalNaTela(kcal)} kcal`}</Texto>
+        <Texto variante="pequeno" numerico>{kcalTexto}</Texto>
       </View>
       {itens.length ? itens.map((i) => {
         const semValor = MACROS.some((m) => i[m] === null || i[m] === undefined);

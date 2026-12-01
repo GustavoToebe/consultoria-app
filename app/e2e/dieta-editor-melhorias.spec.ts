@@ -176,13 +176,14 @@ for (const largura of [390, 1280]) {
 
     await abrirRefeicao(page, largura, '07:00 · Café da manhã');
     const cafe2 = cartao(page, 'cafe2');
-    // Banana em "un" trocada por arroz (base em g, sem gramas por unidade): o valor fica "—" e o aviso diz o que falta.
+    // Banana em "un" trocada por arroz (base em g, sem gramas por unidade): o valor do item fica "—", o aviso diz o que falta
+    // e o subtotal soma só os itens com valor, com "(parcial)" (hotfix de 01/12).
     // A banana é o 3º item, recolhido (30/11): o "Trocar alimento" só existe na linha aberta.
     await cafe2.getByRole('button', { name: /^Banana fictícia, (quantidade|falta a quantidade)/ }).click();
     await cafe2.getByRole('button', { name: 'Trocar alimento: Banana fictícia' }).click();
     await page.getByRole('button', { name: 'Escolher Arroz fictício' }).click();
     await expect(cafe2.getByText('Informe gramas por unidade no alimento')).toBeVisible();
-    await expect(cafe2.getByRole('group', { name: 'Subtotal da refeição' }).getByText('— kcal', { exact: true })).toBeVisible();
+    await expect(cafe2.getByRole('group', { name: 'Subtotal da refeição' }).getByText(/^\d+ kcal \(parcial\)$/)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`variacao-sem-conversao-${largura}.png`), fullPage: true });
 
     const salvo = await salvarERetornar(page, pedidos);

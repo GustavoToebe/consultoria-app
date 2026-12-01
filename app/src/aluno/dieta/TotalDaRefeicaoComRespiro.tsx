@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { FIBRA, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro, textoDaFibra, TotalParaLeitor, type CorDoMacro, type ValoresComFibra } from '../../ui/ValoresDaDieta';
+import { FIBRA, gramasNaTela, kcalComParcial, MACROS, MarcaDoMacro, textoDaFibra, TotalParaLeitor, type CorDoMacro, type ValoresComFibra } from '../../ui/ValoresDaDieta';
 
 /**
  * Total da refeição na aba Dieta do aluno com a coluna de apoio ao lado (web, `docs/planos/orientacoes-de-design-26-11.md`
@@ -25,7 +25,7 @@ export function TotalDaRefeicaoComRespiro({ rotulo, totais }: { rotulo: string; 
       <TotalParaLeitor rotulo={rotulo} totais={totais} />
       <View style={estilos.linha} aria-hidden>
         <Texto numerico style={estilos.forte} cor={cores.texto}>{rotulo}</Texto>
-        <Texto numerico style={estilos.kcal} cor={cores.texto}>{`${kcalNaTela(totais.kcal)} kcal`}</Texto>
+        <Texto numerico style={estilos.kcal} cor={cores.texto}>{kcalComParcial(totais)}</Texto>
       </View>
       <View style={estilos.macros} aria-hidden>
         {valores.map((v, i) => (

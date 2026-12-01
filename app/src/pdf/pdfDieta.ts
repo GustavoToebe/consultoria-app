@@ -1,7 +1,7 @@
 import type { ConteudoDieta, ItemDieta, Marca, Refeicao, RegistroPeso, Suplemento } from '../api/tipos';
 import { NOMES_DOS_DIAS } from '../dominio/calendario';
 import { secoesDaDieta, soAVariacao } from '../dominio/variacoesDaDieta';
-import { modoDePreparoParaMostrar, nomeDaOpcao, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
+import { algumValorParcial, modoDePreparoParaMostrar, nomeDaOpcao, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { DIAS_DO_PERIODO, NOTA_DA_LISTA, NOTA_DA_PREVIA, type LinhaDaLista, type PeriodoDaLista } from '../dominio/listaDeCompras';
 import { cabecalhoDaTabela, corpoDaTabela } from './pdfListaDeCompras';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
@@ -50,8 +50,13 @@ const fibraParcial = (t: TotaisComFibra) => t.fibra !== null && !t.fibraCompleta
 /** Fibra (V089): neutra, fora da kcal; "—" sem valor, nunca zero. */
 const fibra = (t: TotaisComFibra) => `${g(t.fibra)}${fibraParcial(t) ? ' (parcial)' : ''}`;
 
+/** Kcal e macros que somam só os itens com valor (01/12, a regra da fibra): "(parcial)" depois do número, como na tela. */
+const p = (t: TotaisComFibra, m: keyof TotaisComFibra['parcial']) => (t.parcial[m] ? ' (parcial)' : '');
+const kcalT = (t: TotaisComFibra) => `${kcal(t.kcal)}${p(t, 'kcal')}`;
+const gT = (t: TotaisComFibra, m: 'proteina' | 'carboidrato' | 'gordura') => `${g(t[m])}${p(t, m)}`;
+
 export function textoTotaisPdf(t: TotaisComFibra): string {
-  return `${kcal(t.kcal)} · P: ${g(t.proteina)} · C: ${g(t.carboidrato)} · G: ${g(t.gordura)} · Fibra: ${fibra(t)}`;
+  return `${kcalT(t)} · P: ${gT(t, 'proteina')} · C: ${gT(t, 'carboidrato')} · G: ${gT(t, 'gordura')} · Fibra: ${fibra(t)}`;
 }
 
 /** "seg, qua, sex" para os dias da variação (1 = segunda ... 7 = domingo), em ordem; sem dia válido, "—". */
@@ -183,11 +188,11 @@ export function documentoDieta(d: DadosPdfDieta): Documento {
   const sec = (t: string) => `<h2 class="sec" style="color:${corTexto}">${esc(t)}</h2>`;
   const comVariacoes = c.variacoes.length > 0;
   const tabelaDoTotal = (t: TotaisComFibra) => `<table class="macros"><tbody>
-<tr><td>Calorias Totais</td><td style="color:${textoNoCinza}">${esc(kcal(t.kcal))}</td></tr>
-<tr><td>Proteína</td><td style="color:${textoNoCinza}">${esc(g(t.proteina))}</td></tr>
-<tr><td>Carboidrato</td><td style="color:${textoNoCinza}">${esc(g(t.carboidrato))}</td></tr>
-<tr><td>Gordura</td><td style="color:${textoNoCinza}">${esc(g(t.gordura))}</td></tr>
-<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr></tbody></table>${fibraParcial(t) ? `<div class="pequeno">${esc('Fibra parcial: há itens sem fibra informada.')}</div>` : ''}`;
+<tr><td>Calorias Totais</td><td style="color:${textoNoCinza}">${esc(kcalT(t))}</td></tr>
+<tr><td>Proteína</td><td style="color:${textoNoCinza}">${esc(gT(t, 'proteina'))}</td></tr>
+<tr><td>Carboidrato</td><td style="color:${textoNoCinza}">${esc(gT(t, 'carboidrato'))}</td></tr>
+<tr><td>Gordura</td><td style="color:${textoNoCinza}">${esc(gT(t, 'gordura'))}</td></tr>
+<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr></tbody></table>${algumValorParcial(t) ? `<div class="pequeno">${esc('Valores parciais: há itens sem valor informado.')}</div>` : ''}${fibraParcial(t) ? `<div class="pequeno">${esc('Fibra parcial: há itens sem fibra informada.')}</div>` : ''}`;
   // Nome do aluno e data de emissão ficam no cabeçalho comum (`cabecalhoDoPdf`), sem repetir aqui.
   const identificacao = [
     ['Objetivo', c.objetivo],

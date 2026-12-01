@@ -1,5 +1,5 @@
 import type { OpcaoRefeicao } from '../api/tipos';
-import { ehRotuloPadrao, nomeDaOpcao, somar, type TotaisComFibra } from './dieta';
+import { algumValorParcial, ehRotuloPadrao, nomeDaOpcao, somar, type TotaisComFibra } from './dieta';
 import { numeroParaTela, SEM_DADO } from './formatos';
 
 /**
@@ -25,11 +25,11 @@ export const letraDoMarcador = (rotulo: string) => (ehRotuloPadrao(rotulo)
 /** Totais da opção; `null` sem item (opção vazia nunca vira "0 kcal": `somar([])` daria zero). */
 export const totaisDaOpcao = (o: OpcaoRefeicao): TotaisComFibra | null => (o.itens.length ? somar(o.itens) : null);
 
-/** O que vem depois de "Opção A ·" na aba: "98 kcal", "— kcal" quando algum item não tem valor, "vazia" sem item. */
+/** O que vem depois de "Opção A ·" na aba: "98 kcal", "98 kcal (parcial)" quando falta valor em algum item, "— kcal" sem nenhum valor, "vazia" sem item. */
 export function kcalDaAba(o: OpcaoRefeicao): string {
   const t = totaisDaOpcao(o);
   if (!t) return 'vazia';
-  return `${t.kcal === null ? SEM_DADO : numeroParaTela(t.kcal, 0)} kcal`;
+  return `${t.kcal === null ? SEM_DADO : numeroParaTela(t.kcal, 0)} kcal${t.kcal !== null && algumValorParcial(t) ? ' (parcial)' : ''}`;
 }
 
 /** Nome acessível da aba: "Opção A, 98 kcal, conta no total do dia, com problema a corrigir". */

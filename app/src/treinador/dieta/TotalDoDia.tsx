@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Refeicao } from '../../api/tipos';
-import { descricaoDoTotalDoDia, type ItemSemValor, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
+import { algumValorParcial, descricaoDoTotalDoDia, type ItemSemValor, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, PALETA_DA_FIBRA } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -10,14 +10,15 @@ import { Alerta } from '../../ui/Estados';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
-import { AJUDA_DA_FIBRA_PARCIAL, type CorDoMacro, fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro } from '../../ui/ValoresDaDieta';
+import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, type CorDoMacro, fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro } from '../../ui/ValoresDaDieta';
 import { PorRefeicao } from './PorRefeicao';
 
 /**
  * "Total do dia" (opção A de cada refeição) no formato do "Resumo da sessão" do treino (30/11): ladrilhos pequenos com o
  * número grande, Kcal neutra e P, C, G e Fibra pintados na cor do macro (`ui/superficiePintada`, a mesma do resumo; o
  * número segue neutro), e o "Por refeição" com as barras ao lado (faixa cheia, PC) ou embaixo (coluna fixa e celular).
- * "—" sem unidade quando falta valor (nunca zero). Item que deixa o total incompleto: aviso âmbar com "Mostrar o primeiro".
+ * "—" sem unidade quando nenhum item tem o valor (nunca zero); com só parte dos itens, a soma deles e "parcial" sob o
+ * ladrilho, como a fibra (01/12). Item sem valor: aviso âmbar com "Mostrar o primeiro".
  * Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título). A água saiu daqui: é configuração do plano.
  */
 export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
@@ -26,23 +27,27 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
   const { rolarAte } = useRolagem();
   const t = totalDoDia(refeicoes);
   const parcial = fibraParcial(t);
+  // Kcal e macros (hotfix de 01/12): a mesma legenda "parcial" da fibra sob cada ladrilho que soma só os itens com valor.
+  const nota = (m: keyof typeof t.parcial) => (t.parcial[m] ? 'parcial' : undefined);
+  const lido = (m: keyof typeof t.parcial) => (t.parcial[m] ? ', parcial' : '');
   const primeiro = semValor[0];
   return (
     <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)}>
       <View style={estilos.faixa}>
         <View style={estilos.totais}>
           <View style={estilos.ladrilhos} role="list">
-            <Ladrilho rotulo="Kcal" valor={t.kcal} unidade="kcal" acessivel={`Calorias: ${t.kcal === null ? kcalNaTela(t.kcal) : `${kcalNaTela(t.kcal)} kcal`}`} principal />
+            <Ladrilho rotulo="Kcal" valor={t.kcal} unidade="kcal" nota={nota('kcal')} acessivel={`Calorias: ${t.kcal === null ? kcalNaTela(t.kcal) : `${kcalNaTela(t.kcal)} kcal`}${lido('kcal')}`} principal />
             {/* P, C, G e Fibra numa linha só, também na coluna de 400 px (a Kcal fica na linha de cima). */}
             <View style={estilos.macros}>
               {MACROS.map((m) => (
-                <Ladrilho key={m.chave} rotulo={m.curto} valor={t[m.chave]} unidade="g" cor={m.cor} acessivel={`${m.nome}: ${gramasNaTela(t[m.chave])}`} />
+                <Ladrilho key={m.chave} rotulo={m.curto} valor={t[m.chave]} unidade="g" cor={m.cor} nota={nota(m.chave)} acessivel={`${m.nome}: ${gramasNaTela(t[m.chave])}${lido(m.chave)}`} />
               ))}
               {/* Fibra (V089): não entra na kcal; "(parcial)" quando algum item não tem a fibra. */}
               <Ladrilho rotulo="Fibra" valor={t.fibra} unidade="g" cor="FIBRA" nota={parcial ? 'parcial' : undefined}
                 acessivel={`Fibra: ${gramasNaTela(t.fibra)}${parcial ? ', parcial' : ''}`} />
             </View>
           </View>
+          {algumValorParcial(t) ? <Texto variante="pequeno" cor="suave">{`Valores parciais: ${AJUDA_DO_TOTAL_PARCIAL.toLowerCase()}`}</Texto> : null}
           {parcial ? <Texto variante="pequeno" cor="suave">{`Fibra parcial: ${AJUDA_DA_FIBRA_PARCIAL.toLowerCase()}`}</Texto> : null}
         </View>
         {/* Com uma refeição só o "Por refeição" não aparece (uma barra cheia não diz nada): sem a caixa, os totais ficam com a linha. */}

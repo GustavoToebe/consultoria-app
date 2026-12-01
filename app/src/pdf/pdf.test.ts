@@ -447,6 +447,29 @@ describe('PDF da dieta', () => {
     expect(corpo).toMatch(/<td>Calorias Totais<\/td><td[^>]*>288 kcal<\/td>/); // a fibra não entra na kcal
   });
 
+  it('kcal e macros parciais (hotfix 01/12): somam só os itens com valor, "(parcial)" e a nota; sem nenhum, "—"', () => {
+    const parcial = normalizarDieta({
+      refeicoes: [
+        { nome: 'Almoço', opcoes: [{ rotulo: 'A', itens: [
+          { nome: 'Arroz', quantidade: 100, unidade: 'g', kcal: 128, proteina: 2.5, carboidrato: 28.1, gordura: 0.2 },
+          { nome: 'Legumes (fictício)', quantidade: 100, unidade: 'g', kcal: null, proteina: null, carboidrato: null, gordura: null },
+        ] }] },
+        { nome: 'Lanche', opcoes: [{ rotulo: 'A', itens: [
+          { nome: 'Frutas (fictício)', quantidade: 1, unidade: 'un', kcal: null, proteina: null, carboidrato: null, gordura: null },
+        ] }] },
+      ],
+    });
+    const corpo = documentoDieta({ ...base, versao: 1, conteudo: parcial, pesos: [] }).corpo;
+    expect(corpo).toContain('Total: 128 kcal (parcial) · P: 2,5 g (parcial) · C: 28,1 g (parcial) · G: 0,2 g (parcial) · Fibra: —');
+    expect(corpo).toContain('Total: — · P: — · C: — · G: — · Fibra: —');
+    expect(corpo).toMatch(/<td>Calorias Totais<\/td><td[^>]*>128 kcal \(parcial\)<\/td>/);
+    expect(corpo).toMatch(/<td>Proteína<\/td><td[^>]*>2,5 g \(parcial\)<\/td>/);
+    expect(corpo).toContain('Valores parciais: há itens sem valor informado.');
+    // Item sozinho nunca é parcial: o sem valor fica "—".
+    expect(corpo).toContain('| — · P: — · C: — · G: — · Fibra: —</span>');
+    expect(html).not.toContain('Valores parciais');
+  });
+
   it('não mostra profissional nem "Elaborado por" na capa', () => {
     expect(html).not.toContain('Profissional');
     expect(html).not.toContain('Elaborado por');

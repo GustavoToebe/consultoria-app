@@ -99,7 +99,7 @@ export function ComparacaoDasOpcoes({ opcoes, aberta, aoAbrir, colunas, reordena
                 return (
                   <View key={c.chave} style={[coluna(ci), estilos.aoFim]}>
                     <Texto numerico cor={cores.texto} style={[estilos.valor, estilos.aDireita]}>{c.chave === 'kcal' ? kcalNaTela(v) : gramasSemUnidade(v)}</Texto>
-                    {c.chave === 'fibra' && t && fibraParcial(t) ? <Texto variante="pequeno" style={estilos.aDireita}>parcial</Texto> : null}
+                    {t && (c.chave === 'fibra' ? fibraParcial(t) : t.parcial[c.chave]) ? <Texto variante="pequeno" style={estilos.aDireita}>parcial</Texto> : null}
                   </View>
                 );
               })}

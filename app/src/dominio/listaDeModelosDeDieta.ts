@@ -1,6 +1,6 @@
 import type { Receita } from '../api/tipos';
 import { filtrarModelos } from './colecoes';
-import { normalizarDieta, totalDoDia } from './dieta';
+import { kcalSeCompleta, normalizarDieta, totalDoDia } from './dieta';
 import { numeroParaTela, plural, SEM_DADO } from './formatos';
 import { secoesDaDieta } from './variacoesDaDieta';
 
@@ -96,7 +96,7 @@ export function resumoDoModelo(conteudo: unknown): string {
   const c = normalizarDieta(conteudo);
   const secoes = secoesDaDieta(c);
   if (secoes.every((s) => s.refeicoes.length === 0)) return 'Sem refeições';
-  const totais = secoes.map((s) => totalDoDia(s.refeicoes).kcal);
+  const totais = secoes.map((s) => kcalSeCompleta(totalDoDia(s.refeicoes)));
   const conhecidos = totais.filter((t): t is number => t !== null);
   const min = Math.min(...conhecidos);
   const max = Math.max(...conhecidos);

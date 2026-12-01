@@ -131,8 +131,10 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await expect(previa.getByText('706 kcal', { exact: true })).toBeVisible();
       await expect(previa.getByRole('list', { name: 'Refeições do modelo' }).getByRole('listitem')).toHaveCount(3);
 
-      // Item sem kcal: total "—" com o aviso; a opção B não entra no total.
+      // Item sem kcal: o total soma só os itens com kcal, com "(parcial)" (hotfix de 01/12), e o aviso; a ceia, só com ele,
+      // fica "— kcal"; a opção B não entra no total.
       await opcao(page, 'Hipertrofia da casa').click();
+      await expect(previa.getByText('1036 kcal (parcial)', { exact: true })).toBeVisible();
       await expect(previa.getByText('— kcal', { exact: true }).first()).toBeVisible();
       await expect(previa.getByText(/^1 item da opção A sem kcal/)).toBeVisible();
       await expect(previa.getByText('Mostrando a opção A; mais 1 opção no modelo.', { exact: true })).toBeVisible();
