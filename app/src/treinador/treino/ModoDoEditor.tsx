@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { consultoria } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino } from '../../api/tipos';
 import { rotuloDaSessao } from '../../dominio/editorTreino';
 import { avancadosDoPlano, type ExercicioAvancado } from '../../dominio/modoSimples';
-import type { ModoDoEditor } from '../../dominio/preferencias';
+import { modoDoEditorEfetivo, type ModoDoEditor } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -14,16 +15,22 @@ import { Escolha } from '../../ui/Escolha';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 
 /**
- * Modo do editor de treino (`docs/planos/modo-simples-do-editor.md`, D6 e D16): só a forma de ver, nada vai ao treino.
- * Vale a URL (`?modo=simples|avancado`, mantida para recarregar no mesmo modo), depois a preferência guardada no aparelho,
- * depois o Avançado (o editor de sempre). Trocar não grava preferência, não altera o conteúdo nem entra no Desfazer.
+ * Modo do editor de treino (`docs/planos/modo-simples-padrao-e-conta.md`): só a forma de ver, nada vai ao treino. Regra em
+ * `modoDoEditorEfetivo`: a URL (`?modo=simples|avancado`, mantida para recarregar no mesmo modo), depois a preferência da
+ * conta (a cópia local, que a sincronização mantém), depois o padrão da consultoria (`GET /consultoria`, buscado só quando
+ * nem a URL nem a conta decidem), depois o Avançado. Enquanto o padrão carrega, ou se falhar, fica o Avançado: nunca mostra
+ * o Simples antes de saber. Trocar não grava preferência, não altera o conteúdo nem entra no Desfazer.
  */
 export function useModoDoEditor(): { modo: ModoDoEditor; mudar: (m: ModoDoEditor) => void } {
-  const { modo: daUrl } = useLocalSearchParams<{ modo?: string }>();
-  const { preferencias } = useTema();
-  const modo: ModoDoEditor = daUrl === 'simples' ? 'SIMPLES' : daUrl === 'avancado' ? 'AVANCADO' : preferencias.modoDoEditor ?? 'AVANCADO';
+  const { modo: url } = useLocalSearchParams<{ modo?: string }>();
+  const { preferencias, preferenciasLidas } = useTema();
+  const decidido = url === 'simples' || url === 'avancado' || preferencias.modoDoEditor !== null;
+  // Antes de ler a cópia local, o nulo é o padrão e não "segue a consultoria": não busca, para não mostrar o padrão errado.
+  const padrao = useCarregar(decidido || !preferenciasLidas ? null : 'consultoria:modo-do-editor', () => consultoria().then((c) => c.modoDoEditor ?? null)).dados;
+  const modo = modoDoEditorEfetivo({ url, conta: preferencias.modoDoEditor, consultoria: padrao });
   return { modo, mudar: (m) => router.setParams({ modo: m === 'SIMPLES' ? 'simples' : 'avancado' }) };
 }
 

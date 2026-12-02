@@ -5,10 +5,12 @@ import {
   coresComBordasReforcadas,
   coresComContraste,
   contornoDoCartao,
+  ehModoDoEditor,
   escalar,
   espessurasDasBordas,
   fatorDoGrafico,
   fatorDoTexto,
+  modoDoEditorEfetivo,
   normalizarPreferencias,
   PREFERENCIAS_PADRAO,
 } from './preferencias';
@@ -75,6 +77,31 @@ describe('preferências pessoais', () => {
     expect(normalizarPreferencias({ modoDoEditor: 'SIMPLES' }).modoDoEditor).toBe('SIMPLES');
     expect(normalizarPreferencias(JSON.stringify({ modoDoEditor: 'AVANCADO' })).modoDoEditor).toBe('AVANCADO');
     for (const v of ['simples', 'BASICO', 1, null, true, undefined]) expect(normalizarPreferencias({ modoDoEditor: v }).modoDoEditor).toBeNull();
+  });
+
+  describe('modoDoEditorEfetivo: URL > conta > padrão da consultoria > Avançado', () => {
+    it('cada nível vence os de baixo', () => {
+      expect(modoDoEditorEfetivo({ url: 'avancado', conta: 'SIMPLES', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ url: 'simples', conta: 'AVANCADO', consultoria: 'AVANCADO' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: 'AVANCADO', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ conta: 'SIMPLES', consultoria: 'AVANCADO' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: 'AVANCADO' })).toBe('AVANCADO');
+      // API sem o padrão (ainda não carregou, falhou ou é antiga): Avançado.
+      expect(modoDoEditorEfetivo({})).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: null })).toBe('AVANCADO');
+    });
+
+    it('valor inválido num nível passa ao seguinte', () => {
+      for (const url of ['SIMPLES', 'Simples', 'basico', '', null, undefined]) {
+        expect(modoDoEditorEfetivo({ url, conta: null, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+        expect(modoDoEditorEfetivo({ url, conta: 'AVANCADO', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      }
+      for (const conta of ['simples', 'BASICO', '', null, undefined]) expect(modoDoEditorEfetivo({ conta, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+      for (const consultoria of ['simples', 'FUTURO', '', null, undefined]) expect(modoDoEditorEfetivo({ conta: null, consultoria })).toBe('AVANCADO');
+      expect(ehModoDoEditor('SIMPLES')).toBe(true);
+      for (const v of ['simples', 1, null, undefined, {}]) expect(ehModoDoEditor(v)).toBe(false);
+    });
   });
 
   it('logo na comparação: valor inválido volta ligada', () => {

@@ -496,6 +496,10 @@ export const confirmarCadastroTreinador = (dados: { codigo: string; senha: strin
 
 export const eu = () => requisicao<EuResponse>('/eu');
 
+/** Modo do editor de treino da conta (só treinador): nulo volta a seguir o padrão da consultoria. A resposta é o gravado. */
+export const alterarModoDoEditorDaConta = (modoDoEditor: import('../dominio/preferencias').ModoDoEditor | null) =>
+  requisicao<{ modoDoEditor: import('../dominio/preferencias').ModoDoEditor | null }>('/eu/modo-do-editor', { metodo: 'PUT', corpo: { modoDoEditor } });
+
 export const termos = () => requisicao<TermosVigentes>('/termos');
 
 /** Página pública de Privacidade e de Termos de uso (sem login); o texto é sempre o da API. */
@@ -783,6 +787,8 @@ export const alterarMarca = (dados: {
   mostrarViaOvertraining?: boolean;
   /** O aluno pode trocar por qualquer exercício da biblioteca. Ausente mantém o gravado. */
   alunoTrocaLivre?: boolean;
+  /** Modo padrão do editor de treino. Ausente ou nulo mantém o gravado. */
+  modoDoEditor?: import('../dominio/preferencias').ModoDoEditor;
 }) => requisicao<ConsultoriaResponse>('/consultoria/marca', { metodo: 'PUT', corpo: dados });
 
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */

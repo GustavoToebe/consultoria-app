@@ -5,14 +5,17 @@ import type { ModoDoEditor } from '../../dominio/preferencias';
 import { resumoDoAvisoDeVoltar, SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
 
 /**
- * Modo do editor (docs/planos/modo-simples-do-editor.md, D16): URL > preferência > Avançado; o segmentado troca direto,
- * menos do Avançado para o Simples com exercício avançado, que pergunta antes e lista o porquê.
+ * Modo do editor (docs/planos/modo-simples-padrao-e-conta.md): URL > preferência da conta > padrão da consultoria > Avançado;
+ * o segmentado troca direto, menos do Avançado para o Simples com exercício avançado, que pergunta antes e lista o porquê.
  */
 const mockParams: { modo?: string } = {};
 const mockPreferencias: { modoDoEditor: ModoDoEditor | null } = { modoDoEditor: null };
+const mockTema = { preferenciasLidas: true };
 const mockSetParams = jest.fn();
+const mockConsultoria = jest.fn();
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { setParams: (p: unknown) => mockSetParams(p) } }));
-jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').ESCURO, preferencias: mockPreferencias }) }));
+jest.mock('../../api/rotas', () => ({ consultoria: () => mockConsultoria() }));
+jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').ESCURO, preferencias: mockPreferencias, preferenciasLidas: mockTema.preferenciasLidas }) }));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
@@ -39,12 +42,58 @@ function lerModo() {
 }
 
 describe('useModoDoEditor', () => {
+  beforeEach(() => { mockConsultoria.mockReset(); mockConsultoria.mockResolvedValue({ modoDoEditor: 'AVANCADO' }); });
   afterEach(() => { delete mockParams.modo; mockPreferencias.modoDoEditor = null; mockSetParams.mockClear(); });
 
-  it('sem URL nem preferência fica no Avançado (o editor de hoje)', () => expect(lerModo().modo).toBe('AVANCADO'));
-  it('a preferência vale sem a URL', () => { mockPreferencias.modoDoEditor = 'SIMPLES'; expect(lerModo().modo).toBe('SIMPLES'); });
+  /** Monta e espera o `GET /consultoria` responder; `lidos` guarda o modo de cada render, na ordem. */
+  async function lerAteCarregar() {
+    const lidos: ModoDoEditor[] = [];
+    await Renderer.act(async () => { Renderer.create(<ModoLido aoLer={(m) => { lidos.push(m.modo); }} />); });
+    return lidos;
+  }
+
+  it('sem URL nem preferência e a consultoria sem padrão (API antiga) fica no Avançado', async () => {
+    mockConsultoria.mockResolvedValue({});
+    expect((await lerAteCarregar()).at(-1)).toBe('AVANCADO');
+  });
+  it('a preferência vale sem a URL, e aí nem busca o padrão da consultoria', () => {
+    mockPreferencias.modoDoEditor = 'SIMPLES';
+    expect(lerModo().modo).toBe('SIMPLES');
+    expect(mockConsultoria).not.toHaveBeenCalled();
+  });
   it('a URL vence a preferência', () => { mockPreferencias.modoDoEditor = 'SIMPLES'; mockParams.modo = 'avancado'; expect(lerModo().modo).toBe('AVANCADO'); });
-  it('mudar vai à URL', () => { lerModo().mudar('SIMPLES'); expect(mockSetParams).toHaveBeenCalledWith({ modo: 'simples' }); });
+  it('a preferência da conta vence o padrão da consultoria', () => {
+    mockPreferencias.modoDoEditor = 'AVANCADO';
+    mockConsultoria.mockResolvedValue({ modoDoEditor: 'SIMPLES' });
+    expect(lerModo().modo).toBe('AVANCADO');
+  });
+  it('sem preferência (segue a consultoria): o padrão Simples da consultoria vale', async () => {
+    mockConsultoria.mockResolvedValue({ modoDoEditor: 'SIMPLES' });
+    expect((await lerAteCarregar()).at(-1)).toBe('SIMPLES');
+  });
+  // Decisão (02/12): enquanto o padrão da consultoria não chega, o editor abre no Avançado (mostra tudo) e troca uma vez
+  // para o Simples quando o padrão chega; nunca mostra o Simples antes de saber, que esconderia recursos à toa.
+  it('enquanto a consultoria carrega fica no Avançado e só depois vai ao Simples; com erro, fica no Avançado', async () => {
+    mockConsultoria.mockResolvedValue({ modoDoEditor: 'SIMPLES' });
+    const lidos = await lerAteCarregar();
+    expect(lidos[0]).toBe('AVANCADO');
+    expect(lidos.at(-1)).toBe('SIMPLES');
+    expect(lidos.indexOf('SIMPLES')).toBe(lidos.lastIndexOf('AVANCADO') + 1);
+
+    mockConsultoria.mockRejectedValue(new Error('sem conexão'));
+    expect(new Set(await lerAteCarregar())).toEqual(new Set(['AVANCADO']));
+  });
+  it('antes de ler as preferências do aparelho fica no Avançado e nem busca o padrão da consultoria', async () => {
+    mockTema.preferenciasLidas = false;
+    mockConsultoria.mockResolvedValue({ modoDoEditor: 'SIMPLES' });
+    try {
+      expect(new Set(await lerAteCarregar())).toEqual(new Set(['AVANCADO']));
+      expect(mockConsultoria).not.toHaveBeenCalled();
+    } finally {
+      mockTema.preferenciasLidas = true;
+    }
+  });
+  it('mudar vai à URL', () => { mockParams.modo = 'avancado'; lerModo().mudar('SIMPLES'); expect(mockSetParams).toHaveBeenCalledWith({ modo: 'simples' }); });
 });
 
 describe('SegmentoDoModo', () => {
