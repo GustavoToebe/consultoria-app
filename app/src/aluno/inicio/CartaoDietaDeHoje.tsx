@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Utensils } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Selo } from '../../ui/Selo';
+import { SeloComDica } from '../../ui/SeloComDica';
 import { Texto } from '../../ui/Texto';
 import { SecaoDoInicio } from '../SecaoDoInicio';
 
@@ -20,7 +22,13 @@ import { SecaoDoInicio } from '../SecaoDoInicio';
 export function CartaoDietaDeHoje({ estado, aoTentarDeNovo }: { estado: DietaDeHoje; aoTentarDeNovo: () => void }) {
   const { cores, preferencias } = useTema();
   const moldura = { backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) };
-  const total = estado.tipo === 'ok' && estado.total ? <Texto variante="suave" numerico accessibilityLabel={`Total do dia: ${estado.total}`}>{estado.total}</Texto> : null;
+  const [dicaAberta, setDicaAberta] = useState(false);
+  const total = estado.tipo === 'ok' && estado.total ? (
+    <View style={[estilos.totalComSelo, dicaAberta && estilos.porCima]}>
+      <Texto variante="suave" numerico accessibilityLabel={`Total do dia: ${estado.total}${estado.totalSemKcal ? ', soma parcial' : ''}`}>{estado.total}</Texto>
+      {estado.totalSemKcal ? <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={estado.totalSemKcal} aoMudar={setDicaAberta} /> : null}
+    </View>
+  ) : null;
   const ver = <Botao rotulo="Ver dieta →" rotuloAcessivel="Ver dieta" tipo="secundario" aoTocar={() => router.navigate('/aluno/dieta')} />;
 
   let corpo;
@@ -63,6 +71,7 @@ export function CartaoDietaDeHoje({ estado, aoTentarDeNovo }: { estado: DietaDeH
                   {proxima ? <Selo texto="Próxima" /> : null}
                 </View>
                 <Texto numerico variante="suave" style={estilos.kcal}>{r.kcal ?? '—'}</Texto>
+                {r.semKcal ? <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={r.semKcal} /> : null}
               </View>
             );
           })}
@@ -87,5 +96,7 @@ const estilos = StyleSheet.create({
   nome: { flexShrink: 1 },
   nomeDaProxima: { fontFamily: fontes.semi },
   kcal: { flexShrink: 0, textAlign: 'right' },
+  totalComSelo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  porCima: { zIndex: 10 },
   rodape: { flexDirection: 'row', marginTop: espaco(0.5) },
 });

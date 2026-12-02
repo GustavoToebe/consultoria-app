@@ -23,9 +23,11 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * e a dica é a descrição (`aria-describedby` na web, `accessibilityHint` no celular); o balão fica fora da leitura. Abre
  * para cima do selo (quem o usa fica no fim de uma lista: para baixo, o que vem depois na página pintaria por cima);
  * `aoMudar` deixa quem desenha a linha subir de camada enquanto ele está aberto. Alvo de 44 px, sem animação.
+ * `semBalao`: dentro de uma lista com rolagem o balão seria cortado pela borda dela; o selo só alterna (toque, clique, Enter/Espaço)
+ * e avisa por `aoMudar`, e quem o usa mostra a `dica` em linha, sem abrir com o mouse em cima nem com o foco.
  * shortcut: copia o comportamento do `DicaDeTexto` (que só desenha o ⓘ); juntar os dois quando o `DicaDeTexto` aceitar outro gatilho.
  */
-export function SeloComDica({ texto, rotulo, dica, aoMudar }: { texto: string; rotulo: string; dica: string; aoMudar?: (aberto: boolean) => void }) {
+export function SeloComDica({ texto, rotulo, dica, aoMudar, semBalao }: { texto: string; rotulo: string; dica: string; aoMudar?: (aberto: boolean) => void; semBalao?: boolean }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';
@@ -65,7 +67,7 @@ export function SeloComDica({ texto, rotulo, dica, aoMudar }: { texto: string; r
 
   const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
   const esquerda = ancora ? lugarDaListaDeTags(ancora, { largura, altura: 0 }, { largura: width, altura: height }, FOLGA).esquerda - ancora.x : 0;
-  const doMouse = web ? {
+  const doMouse = web && !semBalao ? {
     onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && !aberto) abrir('mouse'); },
     onPointerLeave: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && pelo === 'mouse') fechar(); },
   } : null;
@@ -81,7 +83,7 @@ export function SeloComDica({ texto, rotulo, dica, aoMudar }: { texto: string; r
         aria-expanded={aberto}
         accessibilityState={{ expanded: aberto }}
         onPress={() => (pelo === 'mouse' ? setPelo('outro') : aberto ? fechar() : abrir('outro'))}
-        onFocus={() => { if (!aberto && elementoDaWeb(botao.current)?.matches(':focus-visible')) abrir('outro'); }}
+        onFocus={() => { if (!semBalao && !aberto && elementoDaWeb(botao.current)?.matches(':focus-visible')) abrir('outro'); }}
         onBlur={() => { if (pelo === 'outro') fechar(); }}
         style={estilos.alvo}>
         {(estado) => (
@@ -92,7 +94,7 @@ export function SeloComDica({ texto, rotulo, dica, aoMudar }: { texto: string; r
         )}
       </Pressable>
       {web ? <View id={id} style={estilos.oculto}><Texto>{dica}</Texto></View> : null}
-      {aberto ? (
+      {aberto && !semBalao ? (
         <View testID="balao-do-selo" aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
           style={[estilos.balao, { left: esquerda, width: largura, backgroundColor: cores.superficie, borderColor: cores.borda, borderWidth: bordas.bloco }]}>
           <Texto>{dica}</Texto>

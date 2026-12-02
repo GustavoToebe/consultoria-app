@@ -18,9 +18,9 @@ const Renderer = require('react-test-renderer') as typeof import('react-test-ren
 
 const DICA = 'Queijo e Banana sem fibra.';
 
-function montar(aoMudar?: (aberto: boolean) => void): ReactTestRenderer {
+function montar(aoMudar?: (aberto: boolean) => void, semBalao?: boolean): ReactTestRenderer {
   let raiz!: ReactTestRenderer;
-  Renderer.act(() => { raiz = Renderer.create(<SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={DICA} aoMudar={aoMudar} />); });
+  Renderer.act(() => { raiz = Renderer.create(<SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={DICA} aoMudar={aoMudar} semBalao={semBalao} />); });
   return raiz;
 }
 const botao = (raiz: ReactTestRenderer): ReactTestInstance => raiz.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button')[0];
@@ -44,6 +44,18 @@ describe('SeloComDica', () => {
     expect(aoMudar).toHaveBeenLastCalledWith(true);
     Renderer.act(() => botao(raiz).props.onPress());
     expect(balaoAberto(raiz)).toBe(false);
+    expect(aoMudar).toHaveBeenLastCalledWith(false);
+  });
+
+  it('sem balão (lista com rolagem): o toque só alterna e avisa quem mostra a dica em linha', () => {
+    const aoMudar = jest.fn();
+    const raiz = montar(aoMudar, true);
+    Renderer.act(() => botao(raiz).props.onPress());
+    expect(balaoAberto(raiz)).toBe(false);
+    expect(botao(raiz).props['aria-expanded']).toBe(true);
+    expect(aoMudar).toHaveBeenLastCalledWith(true);
+    Renderer.act(() => botao(raiz).props.onPress());
+    expect(botao(raiz).props['aria-expanded']).toBe(false);
     expect(aoMudar).toHaveBeenLastCalledWith(false);
   });
 });

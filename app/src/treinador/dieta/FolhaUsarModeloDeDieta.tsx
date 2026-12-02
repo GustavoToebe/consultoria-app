@@ -21,6 +21,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { usePassoNoHistorico } from '../../ui/historicoDasFolhas';
 import { sobre } from '../../ui/sobre';
+import { SeloComDica } from '../../ui/SeloComDica';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { rotuloSalvarComo } from '../planejamento/modelos';
@@ -225,15 +226,28 @@ function LinhaDoModelo({ modelo: r, escolhido, guardar, aoTocar }: {
 }) {
   const { cores, marcaPeca } = useTema();
   const resumo = useMemo(() => resumoDoModelo(r.conteudo), [r.conteudo]);
+  const [dicaAberta, setDicaAberta] = useState(false);
+  // O selo "parcial" fica ao lado da opção (não dentro: um botão dentro da opção confundiria o leitor de tela). A lista rola e
+  // cortaria um balão: o selo alterna e os itens sem kcal aparecem em linha, logo abaixo da opção.
   return (
-    <Pressable ref={guardar} nativeID={`modelo-dieta-${r.id}`} role="option" aria-selected={escolhido} focusable={escolhido}
-      accessibilityLabel={`${r.nome}: ${resumo}`}
-      onPress={aoTocar}
-      style={(estado) => [estilos.opcao, escolhido ? { backgroundColor: cores.superficie3 } : sobre(estado) ? { backgroundColor: cores.superficie2 } : null]}>
-      {escolhido ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
-      <Texto style={estilos.nome}>{r.nome}</Texto>
-      <Texto variante="pequeno" numerico aria-hidden>{resumo}</Texto>
-    </Pressable>
+    <View>
+      <View style={estilos.envolveOpcao}>
+      <Pressable ref={guardar} nativeID={`modelo-dieta-${r.id}`} role="option" aria-selected={escolhido} focusable={escolhido}
+        accessibilityLabel={`${r.nome}: ${resumo.texto}${resumo.semKcal ? ', soma parcial' : ''}`}
+        onPress={aoTocar}
+        style={(estado) => [estilos.opcao, escolhido ? { backgroundColor: cores.superficie3 } : sobre(estado) ? { backgroundColor: cores.superficie2 } : null]}>
+        {escolhido ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
+        <Texto style={estilos.nome}>{r.nome}</Texto>
+        <Texto variante="pequeno" numerico aria-hidden>{resumo.texto}</Texto>
+      </Pressable>
+      {resumo.semKcal ? (
+        <View style={estilos.seloDaOpcao}>
+          <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={resumo.semKcal} aoMudar={setDicaAberta} semBalao />
+        </View>
+      ) : null}
+      </View>
+      {resumo.semKcal && dicaAberta ? <Texto variante="pequeno" testID="itens-sem-valor" style={estilos.itensSemValor}>{resumo.semKcal}</Texto> : null}
+    </View>
   );
 }
 
@@ -249,6 +263,10 @@ const estilos = StyleSheet.create({
   rolagemDaLista: { padding: 2 },
   rolagemDaPrevia: { paddingRight: espaco(1), paddingBottom: espaco(1) },
   lista: { gap: espaco(0.5) },
+  envolveOpcao: { position: 'relative' },
+  itensSemValor: { paddingLeft: espaco(2), paddingRight: espaco(1.5), paddingBottom: espaco(1) },
+  // No canto de baixo da opção, à direita: o resumo é curto e não chega lá.
+  seloDaOpcao: { position: 'absolute', right: espaco(1), bottom: 0 },
   opcao: { position: 'relative', gap: espaco(0.5), paddingVertical: espaco(1.25), paddingLeft: espaco(2), paddingRight: espaco(1.5), borderRadius: 8, minHeight: 44 },
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   nome: { fontFamily: fontes.semi },

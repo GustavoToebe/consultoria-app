@@ -64,12 +64,15 @@ test('chips só com os objetivos presentes; modelo sem objetivo só no "Todos"',
   expect(modelosDaLista(TODOS, { aba: 'CONSULTORIA', busca: '', filtro: 'EMAGRECIMENTO' }).map((r) => r.id)).toEqual(['c1', 'c2']);
 });
 
-test('resumo: kcal da opção A, faixa por variação e "—" quando falta kcal, nunca 0', () => {
-  expect(resumoDoModelo(conteudo({ refeicoes: [refeicao('a', item('1', 300.4), item('2', 1520)), refeicao('b')] }))).toBe('1820 kcal · 2 refeições');
+test('resumo: kcal da opção A, faixa por variação, soma parcial dos itens com kcal e "—" só sem nenhum valor, nunca 0', () => {
+  const texto = (c: unknown) => resumoDoModelo(c).texto;
+  expect(resumoDoModelo(conteudo({ refeicoes: [refeicao('a', item('1', 300.4), item('2', 1520)), refeicao('b')] }))).toEqual({ texto: '1820 kcal · 2 refeições', semKcal: null });
   // A opção B não entra na soma.
   const comOpcoes: Refeicao = { ...refeicao('a', item('1', 400)), opcoes: [{ uid: 'oa', rotulo: 'A', itens: [item('1', 400)] }, { uid: 'ob', rotulo: 'B', itens: [item('2', 9000)] }] };
-  expect(resumoDoModelo(conteudo({ refeicoes: [comOpcoes] }))).toBe('400 kcal · 1 refeição');
-  expect(resumoDoModelo(conteudo({ refeicoes: [refeicao('a', item('1', 300), item('2', null))] }))).toBe('— kcal · 1 refeição');
+  expect(texto(conteudo({ refeicoes: [comOpcoes] }))).toBe('400 kcal · 1 refeição');
+  // Item sem kcal: a soma é a dos que têm, marcada como parcial com os nomes de quem ficou de fora (nunca "—" com algum valor).
+  expect(resumoDoModelo(conteudo({ refeicoes: [refeicao('a', item('1', 300), item('2', null))] }))).toEqual({ texto: '300 kcal · 1 refeição', semKcal: 'Item 2 sem kcal.' });
+  expect(texto(conteudo({ refeicoes: [refeicao('a', item('1', null), item('2', null))] }))).toBe('— kcal · 1 refeição');
   const variacoes = (k1: number | null, k2: number) => conteudo({
     refeicoes: [],
     variacoes: [
@@ -77,9 +80,9 @@ test('resumo: kcal da opção A, faixa por variação e "—" quando falta kcal,
       { uid: 'v2', rotulo: 'Descanso', dias: [2, 4], refeicoes: [refeicao('b', item('2', k2))] },
     ],
   });
-  expect(resumoDoModelo(variacoes(2100, 1650))).toBe('1650 a 2100 kcal · 2 variações');
-  expect(resumoDoModelo(variacoes(1800, 1800))).toBe('1800 kcal · 2 variações');
-  expect(resumoDoModelo(variacoes(null, 1800))).toBe('— kcal · 2 variações');
-  expect(resumoDoModelo(conteudo({ refeicoes: [] }))).toBe('Sem refeições');
-  expect(resumoDoModelo(null)).toBe('Sem refeições');
+  expect(texto(variacoes(2100, 1650))).toBe('1650 a 2100 kcal · 2 variações');
+  expect(texto(variacoes(1800, 1800))).toBe('1800 kcal · 2 variações');
+  expect(texto(variacoes(null, 1800))).toBe('— kcal · 2 variações');
+  expect(texto(conteudo({ refeicoes: [] }))).toBe('Sem refeições');
+  expect(texto(null)).toBe('Sem refeições');
 });

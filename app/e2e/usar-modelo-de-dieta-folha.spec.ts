@@ -104,7 +104,16 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await expect(opcao(page, 'Emagrecimento 1800 kcal')).toHaveAttribute('aria-selected', 'true');
       await expect(opcao(page, 'Emagrecimento 1800 kcal').getByText('1036 kcal · 4 refeições', { exact: true })).toBeVisible();
       await expect(opcao(page, 'Manutenção 2200 kcal').getByText('706 a 1156 kcal · 2 variações', { exact: true })).toBeVisible();
-      await expect(opcao(page, 'Hipertrofia da casa').getByText('— kcal · 5 refeições', { exact: true })).toBeVisible();
+      // A ceia só tem um item sem kcal: a soma é a dos outros (1036) com o selo "parcial" ao lado da opção, nunca "—" (03/12).
+      await expect(opcao(page, 'Hipertrofia da casa').getByText('1036 kcal · 5 refeições', { exact: true })).toBeVisible();
+      const selo = f.getByRole('button', { name: 'Parcial: itens sem valor', exact: true });
+      await expect(selo).toHaveCount(1);
+      const itens = f.getByTestId('itens-sem-valor');
+      await selo.click(); // a lista rola: o selo mostra os itens sem kcal em linha, sem balão
+      await expect(itens).toHaveText('Pasta de amendoim fictícia sem kcal.');
+      await page.keyboard.press('Escape');
+      await expect(itens).toHaveCount(0);
+      await expect(f).toBeVisible(); // o Esc do selo não fecha a folha
       await expect(f.getByRole('listbox', { name: 'Modelos de dieta' }).getByRole('button', { name: /Usar este modelo/ })).toHaveCount(0);
       // Prévia: nome, origem e objetivo, total do dia com macros e as refeições com os itens.
       const previa = f.getByRole('region', { name: 'Prévia do modelo' });

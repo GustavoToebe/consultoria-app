@@ -1,6 +1,6 @@
 import type { Receita } from '../api/tipos';
 import { filtrarModelos } from './colecoes';
-import { kcalSeCompleta, normalizarDieta, totalDoDia } from './dieta';
+import { normalizarDieta, textoDosItensSemKcal, totalDoDia } from './dieta';
 import { numeroParaTela, plural, SEM_DADO } from './formatos';
 import { secoesDaDieta } from './variacoesDaDieta';
 
@@ -89,21 +89,25 @@ const kcal = (v: number) => `${numeroParaTela(v, 0)} kcal`;
 /**
  * A linha do modelo na lista: a kcal do dia (só a opção A de cada refeição, como o total do editor) e o tamanho. Sem
  * variação: "1820 kcal · 4 refeições". Com variações, uma kcal por variação, nunca somadas: a faixa ("1650 a 2100 kcal
- * · 2 variações", ou uma kcal só se todas dão o mesmo). Algum item sem kcal deixa o total desconhecido: "— kcal", nunca
- * 0 nem uma faixa parcial (a prévia diz quais itens faltam).
+ * · 2 variações", ou uma kcal só se todas dão o mesmo). Item sem kcal não zera nada: a soma é a dos itens que têm e
+ * `semKcal` diz quais ficaram de fora (a tela põe o selo "parcial"); "— kcal" só quando uma variação não tem item
+ * com kcal nenhum, nunca 0.
  */
-export function resumoDoModelo(conteudo: unknown): string {
+export function resumoDoModelo(conteudo: unknown): { texto: string; semKcal: string | null } {
   const c = normalizarDieta(conteudo);
   const secoes = secoesDaDieta(c);
-  if (secoes.every((s) => s.refeicoes.length === 0)) return 'Sem refeições';
-  const totais = secoes.map((s) => kcalSeCompleta(totalDoDia(s.refeicoes)));
+  if (secoes.every((s) => s.refeicoes.length === 0)) return { texto: 'Sem refeições', semKcal: null };
+  const somas = secoes.map((s) => totalDoDia(s.refeicoes));
+  const totais = somas.map((t) => t.kcal);
   const conhecidos = totais.filter((t): t is number => t !== null);
   const min = Math.min(...conhecidos);
   const max = Math.max(...conhecidos);
   const valor = conhecidos.length < totais.length ? `${SEM_DADO} kcal`
     : Math.round(min) === Math.round(max) ? kcal(min) : `${numeroParaTela(min, 0)} a ${kcal(max)}`;
   const tamanho = c.variacoes.length ? plural(c.variacoes.length, 'variação', 'variações') : plural(c.refeicoes.length, 'refeição', 'refeições');
-  return `${valor} · ${tamanho}`;
+  const parcial = somas.some((t) => t.kcal !== null && t.parcial.kcal);
+  const semKcal = parcial ? textoDosItensSemKcal(secoes.flatMap((s) => s.refeicoes.flatMap((r) => r.opcoes[0]?.itens ?? []))) : null;
+  return { texto: `${valor} · ${tamanho}`, semKcal };
 }
 
 /** "Padrão do app" ou "Da consultoria", como as abas. */
