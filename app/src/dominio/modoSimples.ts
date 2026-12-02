@@ -1,7 +1,7 @@
 import type { Cardio, Configuracao, ConteudoTreino, ExercicioPlano, Serie, Sessao } from '../api/tipos';
 import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie, sessaoComUidsNovos } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from './metodologia';
-import { mensagemDaCargaFixa, VALOR_KG_MAXIMO } from './validacaoDeSerie';
+import { mensagemDaCargaFixa, RIR_MAXIMO, VALOR_KG_MAXIMO } from './validacaoDeSerie';
 
 /**
  * Modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`): uma linha "4 × 8 a 10, 90 s" por exercício
@@ -51,6 +51,8 @@ export interface LinhaSimples {
   descansoSegundos: number | null;
   /** Só força: carga fixa em kg para todas as séries; nulo = não mexe (ou volta à padrão da metodologia se era fixa). */
   cargaKg: number | null;
+  /** Só força: RIR igual em todas as séries (0 = até a falha); nulo = nenhuma série tem RIR. Gravar muda todas; nulo tira de todas. */
+  rir: number | null;
   /** Só cardio. */
   duracaoMin: number | null;
 }
@@ -113,9 +115,10 @@ function motivosDaForca(series: Serie[], config: Configuracao | null | undefined
     if (valoresUnicos(daBase.map(chaveDeReps)) > 1) motivos.push('Repetições diferentes por série');
     if (valoresUnicos(daBase.map(chaveDoDescanso)) > 1) motivos.push('Descanso diferente por série');
   }
-  // D3 (02/12): RIR, RPE e observação da série não aparecem na linha; qualquer um preenchido (mesmo igual em todas as séries)
-  // é Avançado, para o Simples nunca esconder dado da série.
-  if (series.some(temRir)) motivos.push('RIR');
+  // D19 (02/12, revista): o Simples nunca esconde dado da série. O RIR igual em todas as séries aparece na linha (como a carga
+  // fixa), então é simples; RIR diferente entre elas (uma com e outra sem também conta), RPE e observação não aparecem: Avançado.
+  const comRir = series.filter(temRir);
+  if (comRir.length > 0 && (comRir.length < series.length || valoresUnicos(comRir.map((x) => String(x.esforco?.rir))) > 1)) motivos.push('RIR diferente por série');
   if (series.some(temRpe)) motivos.push('RPE');
   if (series.some(temObservacao)) motivos.push('Observação da série');
   return motivos;
@@ -123,8 +126,8 @@ function motivosDaForca(series: Serie[], config: Configuracao | null | undefined
 
 /**
  * Por que o exercício não cabe na linha simples (D2 a D4 e D19 do plano); vazio = simples. Série de trabalho do mesmo tipo e
- * iguais entre si, sem técnica, sem % e sem RIR, RPE nem observação da série (a linha não os mostra: o Simples nunca esconde
- * dado da série) e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
+ * iguais entre si (inclusive o RIR, que a linha mostra), sem técnica, sem %, sem RPE nem observação da série (a linha não
+ * os mostra: o Simples nunca esconde dado da série) e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
  * observação, alternativas, progressão e vídeo são do cartão e nunca tornam o exercício avançado.
  */
 export function motivosAvancados(ex: ExercicioPlano, config: Configuracao | null | undefined): string[] {
@@ -144,6 +147,7 @@ export function linhaSimples(ex: ExercicioPlano, config: Configuracao | null | u
     repsTexto: !cardio && primeira ? textoDeReps(primeira) : '',
     descansoSegundos: primeira?.descansoSegundos ?? null,
     cargaKg: !cardio && primeira?.carga?.modo === 'CARGA_FIXA' ? (primeira.carga.valorKg ?? null) : null,
+    rir: !cardio ? (primeira?.esforco?.rir ?? null) : null,
     duracaoMin: cardio ? (primeira?.cardio?.duracaoMin ?? null) : null,
   };
 }
@@ -180,6 +184,12 @@ function comCargaFixa(s: Serie, kg: number | null, config: Configuracao | null |
   return s;
 }
 
+/** Grava o mesmo RIR em todas as séries (esforço só com RIR); nulo tira o RIR. Série com RPE nunca chega aqui (é Avançado). */
+function comRir(s: Serie, rir: number | null): Serie {
+  if ((s.esforco?.rir ?? null) === rir) return s;
+  return { ...s, esforco: rir == null ? null : { rir, rpe: null } };
+}
+
 const inteiroEntre = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
 
 /**
@@ -205,6 +215,8 @@ export function aplicarLinhaSimples(
   }
   const kg = cardio ? null : linha.cargaKg;
   if (kg != null && (!Number.isFinite(kg) || kg <= 0 || kg > VALOR_KG_MAXIMO || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6)) return { erro: mensagemDaCargaFixa() };
+  const rirDaLinha = cardio ? null : linha.rir;
+  if (rirDaLinha != null && !inteiroEntre(rirDaLinha, 0, RIR_MAXIMO)) return { erro: `RIR entre 0 (falha) e ${RIR_MAXIMO}.` };
   const duracao = cardio ? linha.duracaoMin : null;
   if (duracao != null && !inteiroEntre(duracao, 1, DURACAO_MAXIMA_MIN)) return { erro: `Duração de 1 a ${DURACAO_MAXIMA_MIN} minutos.` };
 
@@ -213,7 +225,7 @@ export function aplicarLinhaSimples(
     if ((s.descansoSegundos ?? null) !== descanso) s = { ...s, descansoSegundos: descanso };
     if (cardio) return (s.cardio?.duracaoMin ?? null) === duracao ? s : { ...s, cardio: { ...(s.cardio ?? {}), duracaoMin: duracao } };
     if (reps) s = comReps(s, reps);
-    return comCargaFixa(s, kg, config);
+    return comRir(comCargaFixa(s, kg, config), rirDaLinha);
   });
   return { exercicio: { ...ex, series } };
 }
