@@ -234,7 +234,24 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::getEmailResponderPara).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
-                contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null));
+                contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
+                usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null);
+    }
+
+    /**
+     * {@code PUT /eu/modo-do-editor}: a preferência da conta do próprio treinador, por inteiro ({@code null} limpa e ele volta a
+     * seguir o padrão da consultoria). Idempotente e sem auditoria (preferência pessoal, sem dado sensível).
+     */
+    @Transactional
+    public br.com.treinos.api.consultoria.Consultoria.ModoDoEditor alterarModoDoEditor(UUID usuarioId,
+            br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modo) {
+        Usuario usuario = usuarios.buscarParaAlterar(usuarioId)
+                .filter(u -> u.getPapel() == Papel.TREINADOR && u.getConsultoriaId().equals(br.com.treinos.api.tenant.TenantContext.get()))
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
+        if (usuario.getModoDoEditor() != modo) {
+            usuario.alterarModoDoEditor(modo);
+        }
+        return modo;
     }
 
     /**

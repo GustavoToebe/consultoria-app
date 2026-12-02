@@ -36,8 +36,7 @@ public class CriacaoDeConta {
         if (usuarios.existeEmail(email)) {
             throw emailEmUso();
         }
-        Consultoria consultoria = consultorias.save(new Consultoria(nomeConsultoria.trim(),
-                slugUnico(nomeConsultoria)));
+        Consultoria consultoria = consultorias.save(nova(nomeConsultoria.trim(), slugUnico(nomeConsultoria)));
         try {
             return usuarios.saveAndFlush(Usuario.treinador(consultoria.getId(), email, nome.trim(),
                     passwordEncoder.encode(senha)));
@@ -52,7 +51,14 @@ public class CriacaoDeConta {
      * transação de quem chama. O gatilho do banco cria os perfis padrão, inclusive o Administrador.
      */
     public Consultoria criarConsultoria(String nome, String slug) {
-        return consultorias.saveAndFlush(new Consultoria(nome.trim(), slug));
+        return consultorias.saveAndFlush(nova(nome.trim(), slug));
+    }
+
+    /** Consultoria nova nasce com o editor de treino no modo Simples (P1); as que já existiam ficaram Avançado pela V134. */
+    private static Consultoria nova(String nome, String slug) {
+        Consultoria consultoria = new Consultoria(nome, slug);
+        consultoria.definirModoDoEditor(Consultoria.ModoDoEditor.SIMPLES);
+        return consultoria;
     }
 
     private String slugUnico(String nome) {

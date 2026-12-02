@@ -110,4 +110,26 @@ public class EuController {
                                                                 @RequestBody @Valid PushDtos.PreferenciasDePush corpo) {
         return new PushDtos.PreferenciasDePush(push.alterarPreferenciaDeAtencao(eu.usuarioId(), corpo.atencao()));
     }
+
+    /**
+     * Modo do editor de treino da conta do próprio treinador (V134). Por inteiro: {@code "SIMPLES"} ou {@code "AVANCADO"} grava,
+     * {@code null} (ou ausente) limpa; o resto é 422 {@code MODO_DO_EDITOR_INVALIDO} no campo, sem repetir o valor.
+     * {@code JsonNode} para recusar número, booleano e objeto com 422 e não 400.
+     */
+    public record ModoDoEditorDaConta(tools.jackson.databind.JsonNode modoDoEditor) { }
+
+    /** Resposta sempre com a chave, inclusive {@code null} depois de limpar. */
+    public record ModoDoEditorGravado(br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modoDoEditor) { }
+
+    @PreAuthorize("hasRole('TREINADOR')")
+    @PutMapping("/modo-do-editor")
+    public ModoDoEditorGravado alterarModoDoEditor(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                   @RequestBody ModoDoEditorDaConta corpo) {
+        var valor = corpo.modoDoEditor();
+        var modo = valor == null || valor.isNull() ? null
+                : br.com.treinos.api.consultoria.Consultoria.ModoDoEditor.doJson(valor).orElseThrow(() -> new br.com.treinos.api.web.ValidacaoException(
+                        "Confira o modo do editor de treino.", "MODO_DO_EDITOR_INVALIDO",
+                        java.util.List.of(new br.com.plataforma.comum.web.ApiError.FieldError("modoDoEditor", "Escolha Simples ou Avançado."))));
+        return new ModoDoEditorGravado(authService.alterarModoDoEditor(eu.usuarioId(), modo));
+    }
 }
