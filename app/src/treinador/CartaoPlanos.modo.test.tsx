@@ -2,15 +2,17 @@
 import type { ReactNode } from 'react';
 
 import type { PastaResumo, TipoPlano } from '../api/tipos';
-import { criarPlano, listarPlanos, listarReceitas } from '../api/rotas';
+import { consultoria, criarPlano, listarPlanos, listarReceitas } from '../api/rotas';
 import { router } from 'expo-router';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import { GuardaDeSaida } from '../ui/GuardaDeSaida';
 import { CartaoPlanos } from './CartaoPlanos';
 
 /**
- * "Novo treino" pergunta o modo do editor (plano modo-simples, D5/D6/D16): nunca escolheu = Simples recomendado; o
- * interruptor ligado grava a preferência; o modo vai na URL do editor. Dieta e mobilidade não têm a pergunta.
+ * "Novo treino" pergunta o modo do editor (plano modo-simples, D5/D6/D16, e P2 de `modo-simples-padrao-e-conta.md`): pré-marca
+ * o modo em que o editor abriria (preferência da conta, senão o padrão da consultoria, senão o Avançado); o selo "Recomendado"
+ * do Simples só com o padrão da consultoria Simples; o interruptor ligado grava a preferência; o modo vai na URL do editor.
+ * Dieta e mobilidade não têm a pergunta.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('expo-router', () => ({
@@ -22,6 +24,7 @@ jest.mock('../api/rotas', () => ({
   listarPlanos: jest.fn(),
   listarReceitas: jest.fn(() => Promise.resolve([])),
   criarPlano: jest.fn(),
+  consultoria: jest.fn(() => (mockPadrao.falha ? Promise.reject(new Error('fora do ar')) : Promise.resolve({ modoDoEditor: mockPadrao.modo }))),
   replicarPlano: jest.fn(),
   excluirPlano: jest.fn(),
   versaoPlano: jest.fn(),
@@ -29,6 +32,7 @@ jest.mock('../api/rotas', () => ({
 jest.mock('../sessao/SessaoProvider', () => ({
   useSessao: () => ({ pode: () => true, temFuncionalidade: () => true, usuario: { id: 'u1', papel: 'TREINADOR', nome: 'Treinador' } }),
 }));
+const mockPadrao: { modo: ModoDoEditor | undefined; falha: boolean } = { modo: 'SIMPLES', falha: false };
 const mockTema: { modoDoEditor: ModoDoEditor | null; escolher: jest.Mock } = { modoDoEditor: null, escolher: jest.fn() };
 jest.mock('../tema/TemaProvider', () => ({
   useTema: () => ({
@@ -130,12 +134,15 @@ beforeAll(() => {
 beforeEach(() => {
   mockTema.modoDoEditor = null;
   mockTema.escolher.mockClear();
+  mockPadrao.modo = 'SIMPLES';
+  mockPadrao.falha = false;
   (router.push as jest.Mock).mockClear();
+  (consultoria as jest.Mock).mockClear();
   (criarPlano as jest.Mock).mockResolvedValue({ plano: { id: 'plano-novo' } });
 });
 
 describe('modo do editor no "Novo treino"', () => {
-  it('nunca escolheu: cartão Simples marcado com o selo "Recomendado", interruptor desligado, não grava e abre no simples', async () => {
+  it('nunca escolheu e padrão da consultoria Simples: cartão Simples marcado com o selo "Recomendado", interruptor desligado, não grava e abre no simples', async () => {
     const raiz = await abrirNovo('treino');
     const grupo = raiz.root.findAll((n) => n.props.role === 'radiogroup' && n.props['aria-label'] === 'Como você quer montar');
     expect(grupo.length).toBeGreaterThan(0);
@@ -180,8 +187,9 @@ describe('modo do editor no "Novo treino"', () => {
     expect(await teclar('Avançado', 'Tab')).not.toHaveBeenCalled();
   });
 
-  it('com preferência guardada: abre nela, sem o selo "Recomendado", e o interruptor já vem ligado', async () => {
+  it('com preferência guardada: abre nela, sem o selo "Recomendado" (padrão Avançado), e o interruptor já vem ligado', async () => {
     mockTema.modoDoEditor = 'AVANCADO';
+    mockPadrao.modo = 'AVANCADO';
     const raiz = await abrirNovo('treino');
     expect(textos(raiz)).not.toContain('Recomendado');
     expect(radio(raiz, 'Simples, recomendado')).toBeUndefined();
@@ -195,6 +203,28 @@ describe('modo do editor no "Novo treino"', () => {
     expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
   });
 
+  it.each<[string, Partial<typeof mockPadrao>]>([
+    ['padrão Avançado', { modo: 'AVANCADO' }],
+    ['API sem o padrão', { modo: undefined }],
+    ['padrão que falhou ao carregar', { falha: true }],
+  ])('nunca escolheu e %s: Avançado marcado, sem o selo', async (_nome, padrao) => {
+    Object.assign(mockPadrao, padrao);
+    const raiz = await abrirNovo('treino');
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(radio(raiz, 'Simples. Uma linha por exercício')?.props.accessibilityState).toEqual({ checked: false });
+    expect(textos(raiz)).not.toContain('Recomendado');
+    await tocar(raiz, 'Criar e abrir');
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=avancado');
+  });
+
+  it('a preferência da conta vence o padrão, e o selo segue só o padrão da consultoria', async () => {
+    mockTema.modoDoEditor = 'AVANCADO';
+    const raiz = await abrirNovo('treino');
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(radio(raiz, 'Simples, recomendado')?.props.accessibilityState).toEqual({ checked: false });
+    expect(textos(raiz)).toContain('Recomendado');
+  });
+
   it.each<TipoPlano>(['dieta', 'mobilidade'])('%s: sem a pergunta e abre na rota de sempre', async (tipo) => {
     const raiz = await abrirNovo(tipo);
     expect(raiz.root.findAll((n) => n.props['aria-label'] === 'Como você quer montar')).toHaveLength(0);
@@ -203,5 +233,6 @@ describe('modo do editor no "Novo treino"', () => {
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`/treinador/${tipo === 'dieta' ? 'dietas' : 'mobilidades'}/plano-novo`);
+    expect(consultoria).not.toHaveBeenCalled();
   });
 });

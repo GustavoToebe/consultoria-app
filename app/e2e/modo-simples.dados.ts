@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, ConteudoTreino, Exercicio, ExercicioPlano, PastaResumo, PlanoDetalhe, Receita } from '../src/api/tipos';
+import type { AlunoDetalhe, ConteudoTreino, EuResponse, Exercicio, ExercicioPlano, PastaResumo, PlanoDetalhe, Receita } from '../src/api/tipos';
+import type { ModoDoEditor } from '../src/dominio/preferencias';
 import { carga, exercicio, rir, serie, sessao as sessaoDoPlano, tecnica } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
-import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ALUNO, CONSULTORIA, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
  * Dados e aberturas dos e2e e das capturas do modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`):
@@ -92,6 +93,39 @@ export const semanaDasCapturas = () => conteudo(
 
 export type Tema = 'CLARO' | 'ESCURO' | 'AREIA';
 
+/**
+ * O modo do editor na conta (`docs/planos/modo-simples-padrao-e-conta.md`), guardado por página: o `PUT /eu/modo-do-editor`
+ * grava e o `GET /eu` devolve o gravado (a API omite o nulo). Abrir de novo na mesma página mantém o que a tela gravou, como o
+ * aparelho; `envios` lista o corpo de cada PUT aceito, na ordem; `foraDoAr` faz o PUT responder 503 sem gravar.
+ */
+const CONTAS = new WeakMap<Page, { modo: ModoDoEditor | null; envios: (ModoDoEditor | null)[]; foraDoAr?: boolean }>();
+export const contaDoModo = (page: Page) => CONTAS.get(page);
+/** Começa a conta da página com `modo` (antes de abrir; depois, a abertura não a troca). */
+export function iniciarContaDoModo(page: Page, modo: ModoDoEditor | null) {
+  if (!CONTAS.has(page)) CONTAS.set(page, { modo, envios: [] });
+}
+
+/** Troca o `GET /eu` de `rotas` pelo da conta da página e acrescenta o `PUT /eu/modo-do-editor`; `inicial` só na primeira abertura. */
+export function comContaDoModo(page: Page, rotas: RespostasApi, inicial: ModoDoEditor | null): RespostasApi {
+  iniciarContaDoModo(page, inicial);
+  const conta = CONTAS.get(page)!;
+  const eu = (rotas['GET /eu'] as { corpo: EuResponse }).corpo;
+  return {
+    ...rotas,
+    'GET /eu': (_p, route) => json(route, { ...eu, ...(conta.modo ? { modoDoEditor: conta.modo } : {}) }),
+    'PUT /eu/modo-do-editor': (p, route) => {
+      if (conta.foraDoAr) return json(route, erroApi(503, 'Fora do ar.').corpo, 503);
+      conta.modo = (p.corpo as { modoDoEditor: ModoDoEditor | null }).modoDoEditor ?? null;
+      conta.envios.push(conta.modo);
+      return json(route, { modoDoEditor: conta.modo });
+    },
+  };
+}
+
+/** `GET /consultoria` com o padrão do editor da consultoria; sem ele, a resposta de sempre (sem o campo = Avançado). */
+export const consultoriaComPadrao = (padrao?: ModoDoEditor): RespostasApi =>
+  padrao ? { 'GET /consultoria': { corpo: { ...CONSULTORIA, modoDoEditor: padrao } } } : {};
+
 export interface Abertura {
   largura: number;
   conteudo: ConteudoTreino;
@@ -103,6 +137,8 @@ export interface Abertura {
   /** Modelos de "Dia de treino" para o "Ou comece de um dia pronto". */
   dias?: Receita[];
   altura?: number;
+  /** Padrão do editor da consultoria (`GET /consultoria`); sem ele, a API sem o campo (Avançado). */
+  padrao?: ModoDoEditor;
 }
 
 /** Abre o modelo de semana; `salvos()` devolve o conteúdo de cada PUT, na ordem. */
@@ -112,8 +148,12 @@ export async function abrirModelo(page: Page, a: Abertura) {
   await page.addInitScript(([u, p]) => localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify(p)), [TREINADOR.id, prefs] as const);
   let atual: Receita = { id: ID_MODELO, tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: a.conteudo };
   const salvos: ConteudoTreino[] = [];
+  // A conta já tem o modo do aparelho: abrir não sobe nada.
+  const conta = comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'] }),
+    (a.preferencias?.modoDoEditor as ModoDoEditor | undefined) ?? null);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'] })),
+    ...conta,
+    ...consultoriaComPadrao(a.padrao),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /pastas-modelos': { corpo: [] },
     'GET /exercicios': { corpo: BIBLIOTECA },
@@ -201,7 +241,7 @@ const PLANO_CRIADO: PlanoDetalhe<ConteudoTreino> = {
  * Ficha do aluno com uma pasta sem planos. `preferencias` só é gravada se o aparelho ainda não tiver nenhuma (como o
  * `primeirosPassos` do `sessao()`): voltar à ficha não apaga o que a tela gravou.
  */
-export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLARO', preferencias: Record<string, unknown> = {}) {
+export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLARO', preferencias: Record<string, unknown> = {}, padrao?: ModoDoEditor) {
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
   await page.addInitScript(([u, p]) => {
     try {
@@ -209,8 +249,11 @@ export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLAR
       if (localStorage.getItem(chave) === null) localStorage.setItem(chave, JSON.stringify(p));
     } catch { /* quadro sem armazenamento */ }
   }, [TREINADOR.id, { tema, ...preferencias }] as const);
+  const conta = comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] }),
+    (preferencias.modoDoEditor as ModoDoEditor | undefined) ?? null);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    ...conta,
+    ...consultoriaComPadrao(padrao),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /receitas': { corpo: [] },
@@ -240,4 +283,41 @@ export async function novoNaPasta(page: Page, pasta: Locator, botao = 'Novo trei
   const folha = page.getByRole('dialog', { name: titulo });
   await expect(folha).toBeVisible();
   return folha;
+}
+
+// ---- Aparência e preferências e Configurações (modo do editor na conta e padrão da consultoria) ----
+
+/** Aparência e preferências do treinador com a conta simulada (`local` também na conta) e o padrão da consultoria. */
+export async function abrirAjustes(page: Page, largura: number, local: ModoDoEditor | null, padrao: ModoDoEditor, tema: Tema = 'CLARO') {
+  await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
+  await page.addInitScript(([u, p]) => {
+    const chave = `treinos:${u}:preferencias`;
+    if (localStorage.getItem(chave) === null) localStorage.setItem(chave, JSON.stringify(p));
+  }, [TREINADOR.id, { tema, modoDoEditor: local }] as const);
+  const api = await simularApi(page, {
+    ...comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR }), local),
+    ...consultoriaComPadrao(padrao),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+  });
+  await page.goto('/treinador/ajustes', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
+  return api;
+}
+
+/** Configurações do treinador com ou sem `MARCA_ALTERAR` e administrador; `rotas` por cima (o `GET /consultoria` da tela). */
+export async function abrirConfiguracoes(page: Page, largura: number, opcoes: { marcaAlterar: boolean; administrador: boolean; rotas?: RespostasApi; tema?: Tema }, caminho: string) {
+  await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
+  await page.addInitScript(([u, t]) => localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, opcoes.tema ?? 'CLARO'] as const);
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, {
+      permissoes: [...PERMISSOES_TREINADOR, ...(opcoes.marcaAlterar ? ['MARCA_ALTERAR'] : [])],
+      perfil: { id: 'p1', nome: opcoes.administrador ? 'Administrador' : 'Treinador', acessoTotal: opcoes.administrador },
+    })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    ...opcoes.rotas,
+  });
+  await page.goto(caminho, { waitUntil: 'domcontentloaded' });
+  return api;
 }

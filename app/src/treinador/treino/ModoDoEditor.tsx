@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { consultoria } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino } from '../../api/tipos';
 import { rotuloDaSessao } from '../../dominio/editorTreino';
 import { avancadosDoPlano, type ExercicioAvancado } from '../../dominio/modoSimples';
@@ -15,7 +14,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { usePadraoDoEditor } from '../../ui/usePadraoDoEditor';
 
 /**
  * Modo do editor de treino (`docs/planos/modo-simples-padrao-e-conta.md`): só a forma de ver, nada vai ao treino. Regra em
@@ -29,7 +28,7 @@ export function useModoDoEditor(): { modo: ModoDoEditor; mudar: (m: ModoDoEditor
   const { preferencias, preferenciasLidas } = useTema();
   const decidido = url === 'simples' || url === 'avancado' || preferencias.modoDoEditor !== null;
   // Antes de ler a cópia local, o nulo é o padrão e não "segue a consultoria": não busca, para não mostrar o padrão errado.
-  const padrao = useCarregar(decidido || !preferenciasLidas ? null : 'consultoria:modo-do-editor', () => consultoria().then((c) => c.modoDoEditor ?? null)).dados;
+  const padrao = usePadraoDoEditor(!decidido && preferenciasLidas);
   const modo = modoDoEditorEfetivo({ url, conta: preferencias.modoDoEditor, consultoria: padrao });
   return { modo, mudar: (m) => router.setParams({ modo: m === 'SIMPLES' ? 'simples' : 'avancado' }) };
 }

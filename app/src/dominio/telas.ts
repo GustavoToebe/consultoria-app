@@ -183,6 +183,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Telas só de Configurações (27/11): a guarda delas é a da Marca (`rotasDasConfiguracoes`), mas o nome é o delas.
   ['/treinador/configuracoes/contato', 'Contato'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
+  ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
   // Itens que abrem só uma parte de uma tela do menu principal (28/11): o nome é o do item, que é o h1 à direita.
   ['/treinador/configuracoes/equipe-membros', 'Membros e convites'],
   ['/treinador/configuracoes/equipe-perfis', 'Perfis e permissões'],
@@ -259,6 +260,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   // Telas só de Configurações: no celular não há rota inteira para onde ir; a seta volta à lista de Configurações.
   ['/treinador/configuracoes/contato', '/treinador/configuracoes'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', '/treinador/configuracoes'],
+  ['/treinador/configuracoes/editor-de-treino', '/treinador/configuracoes'],
   ['/treinador/meus-dados', '/treinador/perfil'],
   ['/treinador/seguranca', '/treinador/perfil'],
   ['/treinador/ajustes', '/treinador/perfil'],

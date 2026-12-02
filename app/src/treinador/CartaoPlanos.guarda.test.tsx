@@ -24,6 +24,8 @@ jest.mock('../api/rotas', () => ({
   listarPlanos: jest.fn(),
   listarReceitas: jest.fn(() => Promise.resolve([])),
   criarPlano: jest.fn(),
+  // Padrão do editor da consultoria (o "Novo treino" pré-marca por ele): Simples.
+  consultoria: jest.fn(() => Promise.resolve({ modoDoEditor: 'SIMPLES' })),
   replicarPlano: jest.fn(),
   excluirPlano: jest.fn(),
   versaoPlano: jest.fn(),

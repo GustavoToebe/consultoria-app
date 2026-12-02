@@ -13,7 +13,7 @@ import { dataParaTela, hojeIso } from '../dominio/formatos';
 import { rotuloDoNovoPlano, tituloDaFolhaDaPasta, vazioDoTipo } from '../dominio/folhaDaPasta';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { proximoPeriodo } from '../dominio/periodo';
-import type { ModoDoEditor } from '../dominio/preferencias';
+import { modoDoEditorEfetivo, type ModoDoEditor } from '../dominio/preferencias';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
@@ -42,6 +42,7 @@ import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
 import { mensagemPlanoCopiado, rotuloAbrirFicha, rotuloEditarPlano } from '../dominio/planoDoAluno';
 import { useAvisoDoPlano } from '../ui/useAvisoDoPlano';
 import { useCarregar } from '../ui/useCarregar';
+import { usePadraoDoEditor } from '../ui/usePadraoDoEditor';
 import { CopiarParaAluno } from './CopiarParaAluno';
 import { FolhaDeAcoes, type AcaoDoMenu } from './FolhaDeAcoes';
 import type { CargaDosPlanos } from './usePlanosDaPasta';
@@ -232,16 +233,23 @@ function FolhaNovoPlano({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const avisarDoPlano = useAvisoDoPlano(aoNavegar);
-  // Só o treino escolhe o modo do editor (plano modo-simples, D5/D6): nunca escolheu = Simples recomendado e marcado.
+  // Só o treino escolhe o modo do editor (P2 de `docs/planos/modo-simples-padrao-e-conta.md`): pré-marca o modo em que o
+  // editor abriria (a preferência da conta, senão o padrão da consultoria, senão o Avançado) e o selo "Recomendado" do
+  // Simples só aparece quando o padrão da consultoria é o Simples. `modo` nulo = a pessoa ainda não mexeu.
   const { preferencias, escolherPreferencia } = useTema();
   const escolhido = preferencias.modoDoEditor;
-  const [modo, setModo] = useState<ModoDoEditor>(escolhido ?? 'SIMPLES');
+  const padrao = usePadraoDoEditor(tipo === 'treino');
+  const [modo, setModo] = useState<ModoDoEditor | null>(null);
   const [lembrar, setLembrar] = useState(escolhido != null);
+  // Sem preferência na conta, espera o padrão (esqueleto) em vez de marcar o Avançado e trocar em seguida.
+  const modoPendente = tipo === 'treino' && modo === null && escolhido === null && padrao === undefined;
+  const modoMarcado = modo ?? modoDoEditorEfetivo({ conta: escolhido, consultoria: padrao });
 
   const valido =
     titulo.trim() !== '' &&
     (origem !== 'receita' || receitaId) &&
-    (origem !== 'copia' || copiaId);
+    (origem !== 'copia' || copiaId) &&
+    !modoPendente;
 
   const criar = () => {
     if (!valido) return;
@@ -257,8 +265,8 @@ function FolhaNovoPlano({
     }).then(
       (d) => {
         // A preferência só muda com o plano criado; desligado, fica como estava. O modo vai na URL do editor (D16).
-        if (tipo === 'treino' && lembrar) escolherPreferencia({ modoDoEditor: modo });
-        const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${modo === 'SIMPLES' ? 'simples' : 'avancado'}` as const : rotaDoEditor(tipo, d.plano.id);
+        if (tipo === 'treino' && lembrar) escolherPreferencia({ modoDoEditor: modoMarcado });
+        const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${modoMarcado === 'SIMPLES' ? 'simples' : 'avancado'}` as const : rotaDoEditor(tipo, d.plano.id);
         aoFechar();
         abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(destino); });
       },
@@ -287,7 +295,7 @@ function FolhaNovoPlano({
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo="Criar e abrir" aoTocar={criar} carregando={salvando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : origem === 'receita' ? 'Escolha o modelo.' : 'Escolha o plano a copiar.'} />
+          <Botao rotulo="Criar e abrir" aoTocar={criar} carregando={salvando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : origem === 'receita' && !receitaId ? 'Escolha o modelo.' : origem === 'copia' && !copiaId ? 'Escolha o plano a copiar.' : 'Carregando o modo do editor.'} />
         </>
       }>
       <Campo rotulo="Título" valor={titulo} aoMudar={setTitulo} maxLength={120} placeholder="Ex.: Plano 16.2" />
@@ -317,7 +325,9 @@ function FolhaNovoPlano({
       ) : null}
       {tipo === 'treino' ? (
         <>
-          <EscolhaDoModo valor={modo} aoMudar={setModo} recomendarSimples={escolhido == null} />
+          {modoPendente ? <Esqueleto texto="Carregando o modo do editor" cartoes={1} /> : (
+            <EscolhaDoModo valor={modoMarcado} aoMudar={setModo} recomendarSimples={padrao === 'SIMPLES'} />
+          )}
           <Interruptor rotulo="Usar este modo nos próximos treinos" valor={lembrar} aoMudar={setLembrar} ajuda="Dá para mudar em Aparência e preferências." />
         </>
       ) : null}

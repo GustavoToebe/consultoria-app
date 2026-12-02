@@ -213,6 +213,7 @@ const TELAS: TelaDaVarredura[] = [
   // Telas só de Configurações (27/11): herdam o "Saiba mais" da Marca.
   { caminho: '/treinador/configuracoes/contato', titulo: 'Contato', secao: 'consultoria' },
   { caminho: '/treinador/configuracoes/padroes-do-acompanhamento', titulo: 'Padrões do acompanhamento', secao: 'consultoria' },
+  { caminho: '/treinador/configuracoes/editor-de-treino', titulo: 'Editor de treino', secao: 'consultoria' },
   { caminho: '/treinador/configuracoes/seguranca', titulo: 'Segurança', secao: null },
   { caminho: '/treinador/configuracoes/termos', titulo: 'Termos e privacidade', secao: 'privacidade' },
   { caminho: '/treinador/configuracoes/regras-de-atencao', titulo: 'Regras de atenção', secao: 'regras-de-atencao' },

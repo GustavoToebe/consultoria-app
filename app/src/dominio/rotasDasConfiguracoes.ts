@@ -18,6 +18,8 @@ export const ROTA_INTEIRA_DO_ITEM = {
   // de quem herdam a guarda (gravam o mesmo `PUT /consultoria/marca`) e o "Saiba mais"; no celular abrem no próprio endereço.
   contato: '/treinador/marca',
   'padroes-do-acompanhamento': '/treinador/marca',
+  // Editor de treino (02/12): o padrão do modo do editor, gravado no mesmo `PUT /consultoria/marca`; a mesma herança.
+  'editor-de-treino': '/treinador/marca',
   'whatsapp-oficial': '/treinador/whatsapp',
   'documentos-pdf': '/treinador/documentos',
   'tags-dos-alunos': '/treinador/alunos/tags',
