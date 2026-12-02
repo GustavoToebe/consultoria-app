@@ -1,6 +1,6 @@
 # Agenda do Início mostra o mês (lote-03-12)
 
-Situação: Em andamento · Onde: branch `agenda-mes-03-12` (worktree `consultoria-app-agenda-mes`, saída da `origin/main` 20fc691b, já com o lote-01-12) · Atualizado: 01/12/2026
+Situação: Pronto para subir junto do PR da soma parcial (ver `soma-parcial-lista-e-inicio-03-12.md`) · Onde: branch `agenda-mes-03-12` (worktree `consultoria-app-agenda-mes`, saída da `origin/main` 20fc691b, rebaseada em 03/12 na `origin/main` 1ed1b0d3 sem conflitos) · Atualizado: 01/12/2026
 
 Fonte: pedido do Gustavo em 01/12/2026 (conversa, "LOTE-03-12"). Validade: vale enquanto `dominio/agendaDoInicio.ts`, `treinador/painel/CartaoAgendaDoInicio.tsx` e `useAgendaDoInicio.ts` não mudarem; confira o commit da base. **Nada sobe sem o ok do Gustavo.**
 
