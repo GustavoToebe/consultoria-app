@@ -10,7 +10,7 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
 
 /**
  * Capturas do cartão Agenda do Início mostrando o mês (`docs/planos/agenda-mes-03-12.md`): o mês com vários dias, hoje vazio,
- * a virada para o mês seguinte nos 7 últimos dias e a lista rolada, em 390, 1280 e 1920 (só o mês cheio), claro e escuro.
+ * a virada para o mês seguinte nos 7 últimos dias e a lista rolada, em 390 e 1366, claro e escuro.
  * Só roda com `CAPTURAS_PASTA` (a pasta das PNGs); sem ela, pula. Relógio ao meio-dia de Brasília do dia de cada cenário.
  * Só dados fictícios.
  */
@@ -115,7 +115,7 @@ async function salvar(page: Page, nome: string) {
 test.describe('capturas: Agenda do Início mostrando o mês', () => {
   test.skip(!PASTA, 'Só com CAPTURAS_PASTA.');
 
-  for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080]] as const) {
+  for (const [largura, altura] of [[390, 844], [1366, 768]] as const) {
     for (const tema of ['CLARO', 'ESCURO'] as const) {
       const sufixo = `${largura}-${tema.toLowerCase()}`;
 
@@ -128,7 +128,6 @@ test.describe('capturas: Agenda do Início mostrando o mês', () => {
         await salvar(page, `mes-${sufixo}`);
       });
 
-      if (largura === 1920) continue;
 
       test(`hoje vazio (${sufixo})`, async ({ page }) => {
         await page.setViewportSize({ width: largura, height: altura });
