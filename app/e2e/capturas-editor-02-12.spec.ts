@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { linhaDaSerie } from './linhaDaSerie';
 import {
-  abrirExercicio, abrirModelo, conteudo, crucifixoComRir, dia, linhaSimples, painelDeVoltar, radioDoModo, semanaDasCapturas, supinoSimples, type Tema,
+  abrirExercicio, abrirModelo, linhaSimples, semanaDasCapturas, type Tema,
 } from './modo-simples.dados';
 
 /**
@@ -46,29 +46,4 @@ for (const largura of [1366, 390]) {
       await page.screenshot({ path: path.join(PASTA ?? '', `editor-${modo}-${largura}-areia.png`) });
     });
   }
-}
-
-/** D19 (02/12): o Crucifixo tem RIR 2 igual nas três séries e aparece como Avançado no Simples; o Supino segue simples. */
-for (const largura of [1366, 390]) {
-  for (const tema of ['claro', 'escuro', 'areia'] as const) {
-    test(`captura rir-avancado-${largura}-${tema}`, async ({ page }) => {
-      test.skip(!PASTA, 'sem CAPTURAS_PASTA');
-      await abrirModelo(page, { largura, altura: largura < 768 ? 844 : 900, modo: 'simples', tema: TEMA[tema], conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoComRir()])) });
-      await abrirExercicio(page, 'Crucifixo');
-      await expect(page.getByText(/^Este exercício usa: RIR\./)).toBeVisible();
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(PASTA ?? '', `rir-avancado-${largura}-${tema}.png`) });
-    });
-  }
-}
-
-for (const tema of ['claro', 'escuro'] as const) {
-  test(`captura rir-aviso-1366-${tema}`, async ({ page }) => {
-    test.skip(!PASTA, 'sem CAPTURAS_PASTA');
-    await abrirModelo(page, { largura: 1366, altura: 900, modo: 'avancado', tema: TEMA[tema], conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoComRir()])) });
-    await radioDoModo(page, 'Simples').click();
-    await expect(painelDeVoltar(page)).toBeVisible();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(PASTA ?? '', `rir-aviso-1366-${tema}.png`) });
-  });
 }

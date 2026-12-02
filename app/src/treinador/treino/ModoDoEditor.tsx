@@ -32,7 +32,7 @@ const OPCOES: { valor: ModoDoEditor; rotulo: string }[] = [
   { valor: 'AVANCADO', rotulo: 'Avançado' },
 ];
 
-const SOBRE_OS_MODOS = 'Simples: uma linha por exercício, com séries, repetições e descanso. Avançado: a tabela de séries completa (aquecimento, técnicas, carga em %, RIR, RPE e observação da série). O exercício que usa algum desses recursos aparece com o selo “Avançado” no Simples, só para ver. O treino é o mesmo nos dois e o aluno vê igual.';
+export const SOBRE_OS_MODOS = 'Simples: uma linha por exercício, com séries, repetições e descanso; a carga e o RIR, quando iguais em todas as séries, aparecem na mesma linha. Avançado: a tabela de séries completa (aquecimento, técnicas, carga em %, RPE, observação da série e RIR diferente entre as séries). O exercício que usa algum desses recursos aparece com o selo “Avançado” no Simples, só para ver. O treino é o mesmo nos dois e o aluno vê igual.';
 
 /** Painel do aviso no PC (02/12): cabe o nome e os recursos na mesma linha. No celular a folha ocupa a tela. */
 const LARGURA_DO_AVISO = 680;

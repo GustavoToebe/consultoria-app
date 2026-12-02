@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { exercicio, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
+import { exercicio, rir, rpe, serie, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import type { ModoDoEditor } from '../../dominio/preferencias';
 import { resumoDoAvisoDeVoltar, SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
@@ -124,6 +124,23 @@ describe('SegmentoDoModo', () => {
   it('resumo no singular e no plural', () => {
     expect(resumoDoAvisoDeVoltar(1)).toBe('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.');
     expect(resumoDoAvisoDeVoltar(17)).toBe('17 exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.');
+  });
+
+  it('RIR igual em todas as séries troca direto; RIR diferente e RPE listam o porquê (D19 revista)', () => {
+    const igual = exercicio('i', { nome: 'Crucifixo', series: [serie('i1', { esforco: rir(0) }), serie('i2', { esforco: rir(0) })] });
+    const direto = montar('AVANCADO', [igual]);
+    direto.escolher('SIMPLES');
+    expect(direto.aoMudar).toHaveBeenCalledWith('SIMPLES');
+
+    const diferente = exercicio('d', { nome: 'Remada', series: [serie('d1', { esforco: rir(2) }), serie('d2', { esforco: rir(0) })] });
+    const comRpe = exercicio('r', { nome: 'Puxada', series: [serie('r1', { esforco: rpe(8) })] });
+    const { raiz, aoMudar, escolher } = montar('AVANCADO', [igual, diferente, comRpe]);
+    escolher('SIMPLES');
+    expect(aoMudar).not.toHaveBeenCalled();
+    const lidos = textos(raiz);
+    expect(lidos).toContain('RIR diferente por série');
+    expect(lidos).toContain('RPE');
+    expect(lidos).not.toContain('Crucifixo');
   });
 
   it('do Simples para o Avançado troca direto', () => {

@@ -50,6 +50,10 @@ jest.mock('./SimplesCargaOpcional', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   SimplesCargaOpcional: () => require('react').createElement(require('react-native').View, { accessibilityLabel: 'folha Carga (opcional)' }),
 }));
+jest.mock('./SimplesRirOpcional', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  SimplesRirOpcional: () => require('react').createElement(require('react-native').View, { accessibilityLabel: 'folha RIR (opcional)' }),
+}));
 jest.mock('./EditorDoCardio', () => ({ EditorDoCardio: () => null }));
 jest.mock('./AlternativasDoExercicio', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -282,6 +286,20 @@ describe('CartaoExercicio: modo Simples', () => {
     tocar(a, `Mais ações de ${simples.nome}`);
     tocar(a, /^Carga \(opcional\)/);
     expect(rotulos(a)).toContain('folha Carga (opcional)');
+    tocar(a, `Mais ações de ${simples.nome}`);
+    tocar(a, /^RIR \(opcional\)/);
+    expect(rotulos(a)).toContain('folha RIR (opcional)');
+  });
+
+  it('"RIR (opcional)" também no exercício sem carga (é esforço); nunca no cardio', () => {
+    const semCarga = montar({ ...simples, unidade: 'nenhuma' }, { simples: true, total: 2 });
+    tocar(semCarga, `Mais ações de ${simples.nome}`);
+    expect(rotulos(semCarga).some((r) => r.startsWith('Carga (opcional)'))).toBe(false);
+    expect(rotulos(semCarga).some((r) => r.startsWith('RIR (opcional)'))).toBe(true);
+    const bike = exercicio('b', { nome: 'Bike', modalidade: 'CARDIO', series: [serie('b1', { tipo: null, cardio: { duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null } })] });
+    const cardio = montar(bike, { simples: true, total: 2 });
+    tocar(cardio, 'Mais ações de Bike');
+    expect(rotulos(cardio).some((r) => r.startsWith('RIR (opcional)'))).toBe(false);
   });
 
   it('exercício avançado: selo, os motivos, "Editar no Avançado" e a tabela só para ver', () => {
@@ -296,6 +314,7 @@ describe('CartaoExercicio: modo Simples', () => {
     // A carga opcional é só do exercício simples.
     tocar(a, `Mais ações de ${simples.nome}`);
     expect(rotulos(a).some((r) => r.startsWith('Carga (opcional)'))).toBe(false);
+    expect(rotulos(a).some((r) => r.startsWith('RIR (opcional)'))).toBe(false);
   });
 
   it('cardio avançado (com distância): sem tabela nem linha, só os motivos e o botão', () => {

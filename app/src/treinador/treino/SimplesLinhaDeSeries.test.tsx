@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ExercicioPlano, Serie } from '../../api/tipos';
-import { exercicio, serie } from '../../dominio/exemplosDeTreino.apoioTeste';
+import { exercicio, rir, serie } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { aplicarLinhaSimples } from '../../dominio/modoSimples';
 import { MENSAGEM_DE_REPS_INVALIDAS, opcaoDeReps, SimplesLinhaDeSeries } from './SimplesLinhaDeSeries';
@@ -30,6 +30,13 @@ jest.mock('../../ui/Selo', () => ({
 }));
 jest.mock('../../ui/EscolhaSuspensa', () => ({
   EscolhaSuspensa: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `escolha ${p.rotulo}`, escolha: p }),
+}));
+// O texto do RIR vem da folha "RIR (opcional)": as peças dela (lista, folha, botão) ficam de fora.
+jest.mock('./CargaERirDaSerie', () => ({ EscolhaDoRir: () => null }));
+jest.mock('../../ui/Folha', () => ({ LARGURA_FOLHA: 600, Folha: () => null }));
+jest.mock('../../ui/Botao', () => ({ Botao: () => null }));
+jest.mock('../../ui/DicaDeTexto', () => ({
+  DicaDeTexto: ({ rotulo, texto }: { rotulo: string; texto: string }) => require('react').createElement(require('react-native').View, { testID: `dica ${rotulo}`, texto }),
 }));
 jest.mock('../../ui/Campos', () => ({
   CampoNumerico: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}`, campo: p }),
@@ -123,6 +130,47 @@ describe('SimplesLinhaDeSeries: força', () => {
     Renderer.act(() => raiz.root.findAll((n) => typeof n.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
     expect(textos(raiz)).toContain('Carga: —');
     expect(textos(raiz)).not.toContain('Reps');
+  });
+});
+
+describe('SimplesLinhaDeSeries: RIR (D19 revista)', () => {
+  const comRir = (valor: number) => ({ ...supino, series: supino.series.map((s) => ({ ...s, esforco: rir(valor) })) });
+  const largura = (raiz: Raiz, width: number) => Renderer.act(() => raiz.root.findAll((n) => typeof n.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width } } }));
+
+  it('RIR 0 aparece como "0 (Falha)" na linha, no nome do grupo e com o ⓘ; os outros, o número', () => {
+    const { raiz } = montar(comRir(0));
+    largura(raiz, 900);
+    expect(textos(raiz)).toEqual(expect.arrayContaining(['RIR', '0 (Falha)']));
+    expect(raiz.root.findByProps({ testID: 'linha-simples' }).props['aria-label']).toBe('Séries de Supino: 2 séries de WS, 8 a 10 repetições, descanso 90 s, RIR 0 (Falha)');
+    expect(raiz.root.findByProps({ testID: 'dica Sobre o RIR' }).props.texto).toMatch(/^RIR é quantas repetições/);
+    expect(textos(montar(comRir(2)).raiz)).toContain('2');
+  });
+
+  it('sem RIR, nada de RIR (nem a coluna, nem o ⓘ)', () => {
+    const { raiz } = montar(supino);
+    largura(raiz, 900);
+    expect(textos(raiz).some((t) => t.includes('RIR'))).toBe(false);
+    expect(raiz.root.findAll((n) => n.props.testID === 'dica Sobre o RIR')).toHaveLength(0);
+  });
+
+  it('mudar a linha mantém o RIR em todas as séries (a nova também)', () => {
+    const { raiz, mudancas } = montar(comRir(1));
+    Renderer.act(() => escolha(raiz, 'Séries').aoMudar(3));
+    expect(mudancas[0].series.map((s: Serie) => s.esforco?.rir)).toEqual([1, 1, 1]);
+  });
+
+  it('com o RIR a linha só fica em colunas onde tudo cabe; abaixo disso, empilha com "RIR: …"', () => {
+    const r = montar(comRir(0));
+    largura(r.raiz, 560);
+    expect(textos(r.raiz)).toContain('RIR: 0 (Falha)');
+    expect(textos(r.raiz)).not.toContain('Reps');
+    // Sem RIR, 560 continua em colunas, como antes.
+    const s = montar(supino);
+    largura(s.raiz, 560);
+    expect(textos(s.raiz)).toContain('Reps');
+    largura(r.raiz, 760);
+    expect(textos(r.raiz)).toContain('Reps');
+    expect(textos(r.raiz)).toContain('0 (Falha)');
   });
 });
 

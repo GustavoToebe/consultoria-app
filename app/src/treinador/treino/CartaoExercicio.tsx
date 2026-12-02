@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink, Weight } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, Gauge, NotebookTabs, Save, Trash2, Unlink, Weight } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -38,6 +38,7 @@ import { EditorSeries } from './EditorSeries';
 import { estadoDoExercicio } from './estadoDoExercicio';
 import { SimplesCargaOpcional } from './SimplesCargaOpcional';
 import { SimplesLinhaDeSeries } from './SimplesLinhaDeSeries';
+import { SimplesRirOpcional } from './SimplesRirOpcional';
 
 export interface PropsDoCartaoExercicio {
   exercicio: ExercicioPlano;
@@ -115,8 +116,11 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const cfg = p.config ?? CONFIGURACAO_PADRAO;
   const motivos = useMemo(() => (p.simples ? motivosAvancados(e, cfg) : []), [p.simples, e, cfg]);
   const avancado = motivos.length > 0;
+  // Com a linha do Simples o cartão não recorta: o balão do ⓘ do RIR, no fim do cartão, passaria da borda (`cantosDoTopo`).
+  const linhaSimplesNoCartao = !!p.simples && !avancado;
   const semCarga = e.unidade === 'nenhuma';
   const [editandoCarga, setEditandoCarga] = useState(false);
+  const [editandoRir, setEditandoRir] = useState(false);
   const comErro = p.comProblema || estado.tipo === 'perigo';
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
@@ -138,6 +142,9 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     ...(aoMoverParaSessao ? [{ rotulo: 'Mover para outra sessão…', detalhe: `Leva ${nomeDoExercicio} para outro dia do plano.`, Icone: CalendarDays, aoTocar: () => setEscolhendoSessao(true) }] : []),
     ...(p.simples && !avancado && !cardio && !semCarga
       ? [{ rotulo: 'Carga (opcional)', detalhe: `Uma carga para todas as séries de ${nomeDoExercicio}.`, Icone: Weight, aoTocar: () => setEditandoCarga(true) }] : []),
+    // O RIR é esforço, não carga: vale também no exercício sem carga (como a linha "RIR" do Avançado).
+    ...(p.simples && !avancado && !cardio
+      ? [{ rotulo: 'RIR (opcional)', detalhe: `O mesmo RIR para todas as séries de ${nomeDoExercicio}.`, Icone: Gauge, aoTocar: () => setEditandoRir(true) }] : []),
   ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);
   // Fechada, a seção diz também o que falta ("Agachamento livre · sem vídeo · sem cadência", 27/11).
@@ -252,6 +259,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     <AlvoDeRolagem chave={e.uid}
       style={[
         estilos.cartao,
+        linhaSimplesNoCartao ? null : estilos.recorte,
         // Reunião de 29/10: o exercício é o bloco principal (cartão branco) e os grupos de séries ficam dentro dele, em
         // cartão com contorno e faixas próprios (`EditorDoGrupoDeSeries`); aberto, o topo vira faixa para marcar onde o
         // exercício começa.
@@ -262,7 +270,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         p.aberto ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null,
       ]}>
       {/* A faixa do exercício é mais forte que as de dentro dele (`faixaForte`), aberto ou fechado. */}
-      <View nativeID={idDoExercicio(e.uid)} style={[estilos.topo, p.alca ? estilos.topoComAlca : null, { backgroundColor: cores.faixaForte }, p.aberto && { borderBottomWidth: LINHA_DA_FAIXA, borderBottomColor: cores.bordaCampo }]}>
+      <View nativeID={idDoExercicio(e.uid)} style={[estilos.topo, p.alca ? estilos.topoComAlca : null, { backgroundColor: cores.faixaForte }, linhaSimplesNoCartao ? cantosDoTopo(p.aberto, bordas.bloco) : null,
+        p.aberto && { borderBottomWidth: LINHA_DA_FAIXA, borderBottomColor: cores.bordaCampo }]}>
         {p.alca}
         {p.demonstracao ? (
           <DemonstracaoDoExercicio exercicioId={e.exercicioId} nome={e.nome} imagens={p.demonstracao.imagens}
@@ -307,6 +316,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       </View>
       {menu ? <FolhaDeAcoes titulo={e.nome || 'Exercício sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
       {editandoCarga ? <SimplesCargaOpcional exercicio={e} config={cfg} aoMudar={p.aoMudar} aoFechar={() => setEditandoCarga(false)} /> : null}
+      {editandoRir ? <SimplesRirOpcional exercicio={e} config={cfg} aoMudar={p.aoMudar} aoFechar={() => setEditandoRir(false)} /> : null}
       {/* Lista própria, não `FolhaDeAcoes`: a chave lá é o rótulo, e duas sessões podem ter o mesmo nome. */}
       {escolhendoSessao && aoMoverParaSessao ? (
         <Folha visivel titulo={`Mover ${nomeDoExercicio} para…`} aoFechar={() => setEscolhendoSessao(false)}>
@@ -333,8 +343,23 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
  */
 const FAIXA_DO_PAINEL = 6;
 
+/**
+ * Com a linha do Simples o cartão não recorta (02/12): o balão do ⓘ do RIR, perto do fim do cartão, passaria da borda e seria
+ * cortado. O fundo da faixa do topo arredonda sozinho, por dentro da borda: em cima sempre, embaixo só fechado (aberto, o
+ * corpo vem depois). Aberto, a borda da esquerda é a faixa do painel. No Avançado o cartão continua recortando: a linha das
+ * ações das séries ("Usar receita" e "Salvar como receita") ainda passa da largura em 390 e só o recorte a esconde.
+ */
+function cantosDoTopo(aberto: boolean, borda: number) {
+  const dentro = RAIO - borda;
+  return {
+    borderTopLeftRadius: RAIO - (aberto ? FAIXA_DO_PAINEL : borda), borderTopRightRadius: dentro,
+    ...(aberto ? null : { borderBottomLeftRadius: dentro, borderBottomRightRadius: dentro }),
+  };
+}
+
 const estilos = StyleSheet.create({
-  cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO, overflow: 'hidden' },
+  cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO },
+  recorte: { overflow: 'hidden' },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.25) },
   // Com a alça, o recuo da esquerda fica com ela (a alça já tem a largura do vão).
   topoComAlca: { paddingLeft: espaco(0.5) },

@@ -30,15 +30,20 @@ export const BIBLIOTECA: Exercicio[] = [
 ];
 const ligado = (n: number) => ({ exercicioId: BIBLIOTECA[n - 1].id, nome: BIBLIOTECA[n - 1].nome, modalidade: BIBLIOTECA[n - 1].modalidade as string });
 
-/** Série de trabalho SEM RIR: com RIR, RPE ou observação da série o exercício é Avançado (D19), e o Simples não esconde dado. */
+/** Série de trabalho SEM RIR: o RIR igual em todas aparece na linha; RIR diferente, RPE ou observação da série é Avançado (D19 revista). */
 const ws = (uid: string, min: number, max: number, descanso: number) => serie(uid, { repsMin: min, repsMax: max, descansoSegundos: descanso });
 
 /** Supino reto 4 × 10 a 12, 90 s: o exercício das capturas lado a lado (simples). */
 export const supinoSimples = (): ExercicioPlano => exercicio('supino', { ...ligado(1), series: [1, 2, 3, 4].map((n) => ws(`supino-${n}`, 10, 12, 90)) });
 export const crucifixoSimples = (): ExercicioPlano => exercicio('crucifixo', { ...ligado(2), series: [1, 2, 3].map((n) => ws(`crucifixo-${n}`, 12, 15, 60)) });
-/** Crucifixo 3 × 12 a 15, 60 s, com RIR 2 igual nas três séries: só por causa do RIR já é Avançado (D19). */
-export const crucifixoComRir = (): ExercicioPlano => exercicio('crucifixo-rir', {
-  ...ligado(2), series: [1, 2, 3].map((n) => serie(`crucifixo-rir-${n}`, { repsMin: 12, repsMax: 15, esforco: rir(2), descansoSegundos: 60 })),
+/** Crucifixo 3 × 12 a 15, 60 s, com RIR 0 igual nas três séries: simples, com "0 (Falha)" na linha (D19 revista, 02/12). */
+export const crucifixoRirIgual = (): ExercicioPlano => exercicio('crucifixo-rir', {
+  ...ligado(2), series: [1, 2, 3].map((n) => serie(`crucifixo-rir-${n}`, { repsMin: 12, repsMax: 15, esforco: rir(0), descansoSegundos: 60 })),
+});
+/** "Crucifixo na polia" 3 × 12 a 15, 60 s, com RIR 2, 1 e 0: RIR diferente entre as séries é Avançado (D19 revista). */
+export const crucifixoRirDiferente = (): ExercicioPlano => exercicio('crucifixo-polia', {
+  ...ligado(2), nome: 'Crucifixo na polia',
+  series: [2, 1, 0].map((r, i) => serie(`crucifixo-polia-${i + 1}`, { repsMin: 12, repsMax: 15, esforco: rir(r), descansoSegundos: 60 })),
 });
 /** 2 séries de aquecimento, FS em %, WS e Back off em %: avançado ("2 séries de aquecimento, FS, Back off"). */
 export const inclinadoAvancado = (): ExercicioPlano => exercicio('inclinado', {

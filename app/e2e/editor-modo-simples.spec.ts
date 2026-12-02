@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 
 import { linhaDaSerie } from './linhaDaSerie';
 import {
-  abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, crucifixoComRir, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
+  abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, crucifixoRirDiferente, crucifixoRirIgual, crucifixoSimples, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
   esteiraComZona, inclinadoAvancado, linhaDoAviso, linhaSimples, naoSalvo, painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supinoSimples, topoDo,
 } from './modo-simples.dados';
 
 /**
  * Modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`, D1 a D16): criar no Simples (uma linha por
  * exercício, herança do de cima), alternar sem mudar o conteúdo, voltar ao Simples com exercício avançado (painel, selo,
- * tabela só para ver, "Editar no Avançado"), treino colado com tipos avançados, "Ver como o aluno" igual nos dois modos,
+ * tabela só para ver, "Editar no Avançado"), o RIR igual na linha e o diferente no Avançado (D19 revista), "RIR (opcional)" pelo ⋯, treino colado com tipos avançados, "Ver como o aluno" igual nos dois modos,
  * repetição inválida, carga opcional, cardio só com duração, descanso com vários valores no Avançado e a linha empilhada em
  * 390. Modelo de semana com a API simulada; só dados fictícios.
  */
@@ -160,39 +160,43 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('RIR igual em todas as séries é Avançado: painel, selo e só leitura; o sem RIR segue editável (D19)', async ({ page }) => {
-  const { api, salvos } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoComRir()])) });
+test('RIR igual em todas as séries é simples, editável e com o RIR na linha; RIR diferente é Avançado (D19 revista)', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoRirIgual(), crucifixoRirDiferente()])) });
   await radioDoModo(page, 'Simples').click();
   const painel = painelDeVoltar(page);
+  // Só o de RIR diferente vai para o aviso; o de RIR igual troca junto, sem perguntar.
   await expect(painel.getByText('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.', { exact: true })).toBeVisible();
-  await expect(linhaDoAviso(painel, 'Crucifixo').getByText('RIR', { exact: true })).toBeVisible();
-  await expect(painel.getByText(/Supino reto/)).toHaveCount(0);
+  await expect(linhaDoAviso(painel, 'Crucifixo na polia').getByText('RIR diferente por série', { exact: true })).toBeVisible();
+  await expect(painel.getByText('Crucifixo', { exact: true })).toHaveCount(0);
   await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
   await abrirExercicio(page, 'Crucifixo');
-  await expect(topoDo(page, 'crucifixo-rir').getByText('Avançado', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Este exercício usa: RIR\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
-  await expect(linhaSimples(page, 'Crucifixo')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Editar no Avançado: Crucifixo', exact: true })).toBeVisible();
-  // O exercício sem RIR continua editável na linha.
-  await abrirExercicio(page, 'Supino reto');
-  await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
-  // De 4 para 5 séries a nova não leva RIR nem observação.
-  await escolherNaLinha(page, 'Séries de Supino reto', '5');
+  const linha = linhaSimples(page, 'Crucifixo');
+  await expect(linha).toHaveAccessibleName(/^Séries de Crucifixo: 3 séries de WS, 12 a 15 repetições, descanso 60 s, RIR 0 \(Falha\)$/);
+  await expect(linha.getByText('0 (Falha)', { exact: true })).toBeVisible();
+  await expect(topoDo(page, 'crucifixo-rir').getByText('Avançado', { exact: true })).toHaveCount(0);
+  // De 3 para 4 séries a nova leva o mesmo RIR.
+  await escolherNaLinha(page, 'Séries de Crucifixo', '4');
+
+  await abrirExercicio(page, 'Crucifixo na polia');
+  await expect(topoDo(page, 'crucifixo-polia').getByText('Avançado', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Este exercício usa: RIR diferente por série\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
+  await expect(linhaSimples(page, 'Crucifixo na polia')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar no Avançado: Crucifixo na polia', exact: true })).toBeVisible();
+
   await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
   await expect.poll(() => salvos.length).toBe(1);
   const [peito] = salvos[0].sessoes;
-  const supino = peito.exercicios.find((e) => e.nome === 'Supino reto');
-  expect(supino?.series).toHaveLength(5);
-  for (const s of supino?.series ?? []) expect(s).toMatchObject({ esforco: null, alvoExtra: null });
-  // O RIR do Crucifixo segue gravado, intacto.
-  for (const s of peito.exercicios.find((e) => e.nome === 'Crucifixo')?.series ?? []) expect(s).toMatchObject({ esforco: { rir: 2 } });
+  expect(peito.exercicios.find((e) => e.nome === 'Crucifixo')?.series.map((s) => s.esforco)).toEqual(Array(4).fill({ rir: 0, rpe: null }));
+  // O de RIR diferente segue gravado, intacto.
+  expect(peito.exercicios.find((e) => e.nome === 'Crucifixo na polia')?.series.map((s) => s.esforco?.rir)).toEqual([2, 1, 0]);
+  expect(peito.exercicios.find((e) => e.nome === 'Supino reto')?.series.every((s) => s.esforco === null)).toBe(true);
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('treino colado abre no modo preferido: com a metodologia padrão a WS já vem com RIR 0, então tudo o que foi colado é Avançado (D19)', async ({ page }) => {
+test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é simples, com "0 (Falha)" na linha; a com aquecimento e Back off é Avançado', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(), preferencias: { modoDoEditor: 'SIMPLES' } });
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
   await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
@@ -211,22 +215,139 @@ test('treino colado abre no modo preferido: com a metodologia padrão a WS já v
   await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toHaveCount(0);
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
-  // O importador usa o RIR 0 que a metodologia padrão dá à WS; com RIR a linha não mostraria o dado, então é Avançado (D19).
+  // O importador usa o RIR 0 que a metodologia padrão dá à WS: igual nas três séries, a linha o mostra (D19 revista).
   await abrirExercicio(page, 'Puxada fictícia');
-  await expect(page.getByText(/^Este exercício usa: RIR\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
-  await expect(linhaSimples(page, 'Puxada fictícia')).toHaveCount(0);
+  const puxada = linhaSimples(page, 'Puxada fictícia');
+  await expect(puxada).toHaveAccessibleName(/^Séries de Puxada fictícia: 3 séries de WS, 8 a 12 repetições, .*, RIR 0 \(Falha\)$/);
+  await expect(puxada.getByText('0 (Falha)', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Este exercício usa:/)).toHaveCount(0);
 
   await abrirExercicio(page, 'Remada fictícia na polia');
-  await expect(page.getByText(/^Este exercício usa: 1 série de aquecimento · FS · Back off · RIR\./)).toBeVisible();
+  await expect(page.getByText(/^Este exercício usa: 1 série de aquecimento · FS · Back off · RIR diferente por série\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar no Avançado: Remada fictícia na polia', exact: true })).toBeVisible();
   await expect(linhaSimples(page, 'Remada fictícia na polia')).toHaveCount(0);
   // D7: o selo "Avançado" no exercício (o de situação, se houver, vem antes; aqui não há pendência).
   await expect(page.getByRole('button', { name: 'Excluir exercício: Remada fictícia na polia' })).toBeVisible();
   await expect(page.locator(`[id^="exercicio-"]`).filter({ hasText: 'Remada fictícia na polia' }).getByText('Avançado', { exact: true })).toBeVisible();
-  // E na lista da esquerda (duas colunas).
+  // E na lista da esquerda (duas colunas): só a Remada.
   await expect(page.getByRole('button', { name: /^Exercício 1 de 2: Remada fictícia na polia/ })).toContainText('Avançado');
+  await expect(page.getByRole('button', { name: /^Exercício 2 de 2: Puxada fictícia/ })).not.toContainText('Avançado');
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
+});
+
+test('RIR opcional pelo ⋯: o mesmo RIR em todas as séries, a série nova o leva, e tirar limpa todas', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [crucifixoSimples()])) });
+  await abrirExercicio(page, 'Crucifixo');
+  const linha = linhaSimples(page, 'Crucifixo');
+  await expect(linha).toHaveAccessibleName(/descanso 60 s$/);
+  await expect(linha.getByText(/RIR/)).toHaveCount(0);
+  const abrirFolha = async () => {
+    await page.getByRole('button', { name: 'Mais ações de Crucifixo', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Crucifixo' }).getByRole('button', { name: /^RIR \(opcional\)/ }).click();
+    const folha = page.getByRole('dialog', { name: 'RIR (opcional)' });
+    await expect(folha).toBeVisible();
+    return folha;
+  };
+  let folha = await abrirFolha();
+  await expect(folha.getByText('Vale para as 3 séries. “—” tira o RIR de todas.', { exact: true })).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Tirar o RIR de todas as séries', exact: true })).toHaveCount(0);
+  await controle(page, 'RIR de Crucifixo').click();
+  await page.getByRole('option', { name: '2', exact: true }).click();
+  await folha.getByRole('button', { name: 'Aplicar RIR', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(linha).toHaveAccessibleName(/, RIR 2$/);
+  // De 3 para 4: a série nova leva o RIR.
+  await escolherNaLinha(page, 'Séries de Crucifixo', '4');
+  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await expect.poll(() => salvos.length).toBe(1);
+  expect(salvos[0].sessoes[0].exercicios[0].series.map((s) => s.esforco)).toEqual(Array(4).fill({ rir: 2, rpe: null }));
+
+  folha = await abrirFolha();
+  await folha.getByRole('button', { name: 'Tirar o RIR de todas as séries', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(linha).toHaveAccessibleName(/descanso 60 s$/);
+  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await expect.poll(() => salvos.length).toBe(2);
+  const series = salvos[1].sessoes[0].exercicios[0].series;
+  expect(series).toHaveLength(4);
+  for (const s of series) expect(s).toMatchObject({ esforco: null, repsMin: 12, repsMax: 15, descansoSegundos: 60 });
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+/** Mede a caixa de um elemento e se algum texto dentro dele está cortado (largura do texto maior que a da caixa). */
+async function cortados(alvo: import('@playwright/test').Locator) {
+  return alvo.evaluate((raiz) => [...raiz.querySelectorAll('*')]
+    .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+    .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+}
+
+test('largura do RIR: 1280 numa linha só, sem corte e da mesma altura; 390 empilha, sem rolagem e sem corte, com e sem RIR', async ({ page }) => {
+  // O mais apertado: carga fixa de 20 kg e "0 (Falha)" na mesma linha.
+  const comCarga = { ...crucifixoRirIgual(), uid: 'crucifixo-carga', nome: 'Crucifixo com carga' };
+  comCarga.series = comCarga.series.map((s, i) => ({ ...s, uid: `crucifixo-carga-${i}`, carga: { modo: 'CARGA_FIXA' as const, percentualMin: null, percentualMax: null, valorKg: 20 } }));
+  const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoRirIgual(), comCarga])) });
+  await abrirExercicio(page, 'Supino reto');
+  const semRir = (await linhaSimples(page, 'Supino reto').boundingBox())!;
+  await abrirExercicio(page, 'Crucifixo com carga');
+  const pesada = linhaSimples(page, 'Crucifixo com carga');
+  await expect(pesada.getByText('20 kg', { exact: true })).toBeVisible();
+  await expect(pesada.getByText('0 (Falha)', { exact: true })).toBeVisible();
+  expect(Math.abs((await pesada.boundingBox())!.height - semRir.height)).toBeLessThanOrEqual(1);
+  expect(await cortados(pesada)).toEqual([]);
+  await abrirExercicio(page, 'Crucifixo');
+  const linha = linhaSimples(page, 'Crucifixo');
+  await expect(linha.getByText('0 (Falha)', { exact: true })).toBeVisible();
+  const caixa = (await linha.boundingBox())!;
+  // Uma linha só: a mesma altura da linha sem RIR, e o RIR, o ⓘ e os três controles na mesma faixa vertical.
+  expect(Math.abs(caixa.height - semRir.height)).toBeLessThanOrEqual(1);
+  for (const alvo of [linha.getByText('0 (Falha)', { exact: true }), linha.getByRole('button', { name: 'Sobre o RIR', exact: true }),
+    controle(page, 'Séries de Crucifixo'), controle(page, 'Repetições de Crucifixo'), controle(page, 'Descanso de Crucifixo')]) {
+    const b = (await alvo.boundingBox())!;
+    expect(b.y).toBeGreaterThanOrEqual(caixa.y - 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
+  }
+  expect(await cortados(linha)).toEqual([]);
+  // O ⓘ abre o balão com a frase, inteiro na janela.
+  await linha.getByRole('button', { name: 'Sobre o RIR', exact: true }).click();
+  const balao = page.getByText(/^RIR é quantas repetições você ainda conseguiria fazer/).last();
+  await expect(balao).toBeVisible();
+  const b = (await balao.boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(1280);
+  await page.keyboard.press('Escape');
+  await semRolagemHorizontal(page);
+
+  // 390: empilha (sem o cabeçalho), "RIR: 0 (Falha)" no topo com o ⓘ, que não cobre a grade.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirExercicio(page, 'Crucifixo');
+  await expect(page.getByText('Reps', { exact: true })).toHaveCount(0);
+  const empilhada = linhaSimples(page, 'Crucifixo');
+  await empilhada.scrollIntoViewIfNeeded();
+  await expect(empilhada.getByText('RIR: 0 (Falha)', { exact: true })).toBeVisible();
+  const dica = (await empilhada.getByRole('button', { name: 'Sobre o RIR', exact: true }).boundingBox())!;
+  const series = (await controle(page, 'Séries de Crucifixo').boundingBox())!;
+  expect(dica.x).toBeGreaterThanOrEqual(0);
+  expect(dica.x + dica.width).toBeLessThanOrEqual(390);
+  expect(dica.height).toBeGreaterThanOrEqual(44);
+  expect(dica.y + dica.height).toBeLessThanOrEqual(series.y + 1);
+  for (const campo of ['Séries de Crucifixo', 'Repetições de Crucifixo', 'Descanso de Crucifixo']) {
+    const c = (await controle(page, campo).boundingBox())!;
+    expect(c.x + c.width).toBeLessThanOrEqual(390);
+  }
+  expect(await cortados(empilhada)).toEqual([]);
+  await semRolagemHorizontal(page);
+  // Sem RIR, nada de RIR na linha empilhada.
+  await abrirExercicio(page, 'Supino reto');
+  const supino = linhaSimples(page, 'Supino reto');
+  await supino.scrollIntoViewIfNeeded();
+  await expect(supino.getByText('Carga: —', { exact: true })).toBeVisible();
+  await expect(supino.getByText(/RIR/)).toHaveCount(0);
+  expect(await cortados(supino)).toEqual([]);
+  await semRolagemHorizontal(page);
+  expect(api.errosDaPagina).toEqual([]);
 });
 
 test('"Ver como o aluno" mostra o mesmo no Simples e no Avançado', async ({ page }) => {
