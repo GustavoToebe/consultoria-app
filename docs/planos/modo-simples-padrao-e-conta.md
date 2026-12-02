@@ -1,6 +1,6 @@
 # Modo do editor: padrão da consultoria e preferência na conta
 
-Situação: **Plano revisado em 02/12, sem código** (aguarda o ok do Gustavo para começar) · Onde: branch `modo-simples-do-editor` (continuação de `modo-simples-do-editor.md`; sem push) · Atualizado: 02/12/2026
+Situação: **Implementado em 02/12, só local** (API `3dd2a578`, regra e sincronização `c1545850`, telas `af93db68`; sem push; aguarda o ok escrito do Gustavo para o PR) · Onde: branch `modo-simples-do-editor` (continuação de `modo-simples-do-editor.md`; sem push) · Atualizado: 02/12/2026
 
 Origem: revisão do Gustavo sobre o relatório do Simples × Avançado (02/12), itens 3.1 e 3.2, e as decisões P1 a P6 e os pontos 3.1 a 3.3 da segunda revisão do mesmo dia. Base: `origin/main` `1ed1b0d3` (última migration no main: V131).
 
@@ -100,11 +100,11 @@ Regra de ordem, no app (módulo novo `app/src/offline/modoDoEditorDaConta.ts`, f
 - Nada nativo muda: entrega por OTA.
 - Dado: sem tabela nova, sem dado sensível; adicionar coluna com `DEFAULT` constante é leve.
 
-## Passos (ondas, quando aprovado)
-1. **API** (`executor`): migration provisória, `Consultoria`/`Usuario`, DTOs, `MarcaService`, `EuController`, `CriacaoDeConta`, auditoria e espelho `acoesAuditoria.ts`, contagens de migration. Testes: os do 3.1, `ModoDoEditorDaContaIntegrationTest` (nulo, troca, `null` limpa, inválido 422, aluno 403, só o próprio usuário), `ArquiteturaTest`/`ChavesPadrao…` se tocados. `mvn verify`.
-2. **Regra pura e sincronização** (`executor`): `modoDoEditorEfetivo` + `modoDoEditorDaConta` com os testes do 3.2.
-3. **Telas** (`executor-front`): cartão "Editor de treino" (3.3), Aparência e preferências (P5), Novo treino (P2), `useModoDoEditor`. Capturas em 1366 e 390, claro, escuro e Areia.
-4. **Integração**: tsc, lint, jest, e2e das telas (`editor-modo-simples`, `novo-treino-modo`, `aparencia-e-preferencias`, `configuracoes-*`) e a suíte inteira (toca `TemaProvider`/preferências e o hub), no máximo 2 builds ao mesmo tempo.
+## Passos (ondas) — estado em 02/12
+1. ✅ `3dd2a578` **API** (`executor`): migration provisória, `Consultoria`/`Usuario`, DTOs, `MarcaService`, `EuController`, `CriacaoDeConta`, auditoria e espelho `acoesAuditoria.ts`, contagens de migration. Testes: os do 3.1, `ModoDoEditorDaContaIntegrationTest` (nulo, troca, `null` limpa, inválido 422, aluno 403, só o próprio usuário), `ArquiteturaTest`/`ChavesPadrao…` se tocados. `mvn verify`.
+2. ✅ `c1545850` **Regra pura e sincronização** (`executor`): `modoDoEditorEfetivo` + `modoDoEditorDaConta` com os testes do 3.2.
+3. ✅ `af93db68` **Telas** (`executor-front`; montagem em `TemaProvider`/`SessaoProvider`; capturas `padrao-*` em `capturas/modo-simples-01-12`): cartão "Editor de treino" (3.3), Aparência e preferências (P5), Novo treino (P2), `useModoDoEditor`. Capturas em 1366 e 390, claro, escuro e Areia.
+4. ✅ **Integração** (árvore final: tsc, lint, jest 674 suítes/17.248 testes, `mvn verify` 4.326 testes; e2e completa 4.773 passed e 5 falhas fora da frente: 4 de dieta já falham em `origin/main`, 1 de inscrição intermitente): tsc, lint, jest, e2e das telas (`editor-modo-simples`, `novo-treino-modo`, `aparencia-e-preferencias`, `configuracoes-*`) e a suíte inteira (toca `TemaProvider`/preferências e o hub), no máximo 2 builds ao mesmo tempo.
 
 ## Fora do escopo (continua para depois)
 - Selo e filtro Simples/Avançado nas listas de Semanas de treino e Dias de treino.
@@ -113,5 +113,7 @@ Regra de ordem, no app (módulo novo `app/src/offline/modoDoEditorDaConta.ts`, f
 - Arrastar a aba da sessão e "Mover para…" (D8 do plano principal).
 
 ## Pendências
-- Ok do Gustavo para implementar, incluindo o lugar do 3.3.
-- Confirmar com a gusta-ec a ordem das migrations (V132 e V133 da frente de lesões e alergias) antes de fixar o número.
+- ~~Ok do Gustavo para implementar~~ (dado em 02/12).
+- Cartão "Editor de treino" herda o "Saiba mais" da Marca (o plano dizia só o texto do ⓘ): decidir se corta o link.
+- Demonstração local (`SeedDemo`) nasce Simples; se quiser Avançado, uma chamada a `definirModoDoEditor(AVANCADO)`.
+- Confirmar com a gusta-ec a ordem das migrations (V132 e V133 da frente de lesões e alergias) antes de fixar o número (V134 provisória; o teste de migrations passa de 129 para 130 e depois para 132).
