@@ -30,8 +30,8 @@ FROM eclipse-temurin:25-jre-alpine
 # Pacotes do Alpine atualizados na construção: correção publicada depois da imagem base (ex.: libexpat, 19/10) não
 # espera a próxima tag da imagem para passar no Trivy. O cache de camadas da CI (type=gha) reaproveita esta linha
 # enquanto o texto dela não muda: o mínimo explícito do libexpat (CVE-2026-117610 e CVE-2026-118370, 03/11) força a
-# camada nova. Na próxima correção do Alpine, subir o mínimo aqui.
-RUN apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0'
+# camada nova; o mesmo vale para o openssl 3.5.10-r0 (CVE-2026-107494 e CVE-2026-124709, QUIC, 02/12). Na próxima correção do Alpine, subir o mínimo aqui.
+RUN apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'openssl>=3.5.10-r0'
 RUN addgroup -S treinos && adduser -S treinos -G treinos
 WORKDIR /app
 COPY --from=build /src/target/treinos-api-*.jar app.jar
