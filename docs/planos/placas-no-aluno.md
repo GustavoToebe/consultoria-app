@@ -1,6 +1,6 @@
 # Máquinas sem peso e troca de exercício (placas no aluno)
 
-Situação: Em andamento · Onde: branch `placas-no-aluno` (worktree `consultoria-app-placas`, saída do `origin/main` em `20fc691b`; PR próprio, sem merge) · Atualizado: 01/12/2026
+Situação: Entregue (falta ver no aparelho) · Onde: branch `placas-no-aluno` (worktree `consultoria-app-placas`, saída do `origin/main` em `20fc691b`; PR próprio, sem merge) · Atualizado: 02/12/2026
 
 ## Objetivo
 (a) O aluno registra a carga em **placas** quando a máquina não tem o peso escrito; a carga segue em kg para fila, API, banco, volume e progresso.
@@ -51,7 +51,7 @@ Situação: Em andamento · Onde: branch `placas-no-aluno` (worktree `consultori
 - [x] 5. App aluno: linha da série, "Anterior", dica, histórico e troca por outro exercício (B1 e B2; jest verde; visto nas capturas do e2e)
 - [x] 6. e2e do aluno (`placas-aluno`, `troca-livre`) e do treinador (`placas-treinador`), capturas antes/depois (aluno 360 e 390 px, treinador 1366 px, claro e escuro): 45 casos novos verdes
 - [x] 6b. Sem − e + na carga da série (D17): `carga-sem-botoes.spec.ts` (8 casos, 360 e 390 px, claro e escuro; contra o build antigo falha por corte de "102,5" e pelos botões); capturas antes/depois em `C:\Users\gusta\AppData\Local\Temp\e2e-sem-botoes\capturas\`; texto da Ajuda do aluno e guias regenerados
-- [ ] 7. Bateria completa uma vez (tsc ✅, lint ✅ 0 erros, jest ✅ 17.111, `mvn verify` ✅ 4.317 / JaCoCo 92,6%; e2e completa em andamento), revisão independente feita (1 bloqueio e 8 correções aplicadas), AGENTS.md ✅; falta o ok do Gustavo para push, PR e CI
+- [x] 7. Bateria completa, PR #130 e subida (02/12): tsc ✅, lint ✅, jest ✅ 17.137, `mvn verify` ✅ 4.317 (129 migrations), e2e completa ✅ (só intermitências) e focadas pós-rebase ✅ 115; CI do PR verde após atualizar `cross-spawn`/`ws` no lock (`9432f23d`); main `9432f23d` e `e6577925` (openssl 3.5.10-r0 no Dockerfile, Trivy da imagem); deploy: API e web `e65779256411` saudáveis na VPS, `/api/aluno/placas` responde 401; OTA `preview` (grupo `4c09327c`) e `production` (grupo `74804799`), runtime `6d0f4ab7`, igual à do último `apk-alunos` (01/12); os APKs de `preview` existentes têm outra runtime, então a atualização de preview não chega a eles
 
 ## Fora do escopo
 - Lista de exercícios da biblioteca no pacote offline (busca da troca livre só online, D12).
