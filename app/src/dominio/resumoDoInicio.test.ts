@@ -63,11 +63,14 @@ describe('dietaDeHoje', () => {
     expect(dietaDeHoje({ conteudo: null, erro: false, dia: 1, agora: '12:00' })).toEqual({ tipo: 'sem-dieta' });
   });
 
-  it('kcal da opção A por refeição, o total do dia e a próxima; opção vazia não vira "0 kcal"; item sem kcal deixa "—"', () => {
+  it('kcal da opção A por refeição, o total do dia e a próxima; opção vazia não vira "0 kcal"; item sem kcal deixa a soma parcial, "—" só sem nenhum valor', () => {
     const r = dietaDeHoje({ conteudo: dieta([refeicao('a', '07:00', [200, 150]), refeicao('b', '12:00', []), refeicao('c', '19:00', [300, null])]), erro: false, dia: 1, agora: '10:00' });
-    expect(r).toMatchObject({ tipo: 'ok', proxima: 'b', total: '— kcal', variacao: null });
+    expect(r).toMatchObject({ tipo: 'ok', proxima: 'b', total: '650 kcal', totalSemKcal: 'Item fictício sem kcal.', variacao: null });
     if (r.tipo !== 'ok') throw new Error();
-    expect(r.refeicoes.map((x) => x.kcal)).toEqual(['350 kcal', null, '— kcal']);
+    expect(r.refeicoes.map((x) => x.kcal)).toEqual(['350 kcal', null, '300 kcal']);
+    expect(r.refeicoes.map((x) => x.semKcal)).toEqual([null, null, 'Item fictício sem kcal.']);
+    const semNenhum = dietaDeHoje({ conteudo: dieta([refeicao('a', null, [null, null])]), erro: false, dia: 1, agora: '10:00' });
+    expect(semNenhum).toMatchObject({ total: '— kcal', totalSemKcal: null });
     expect(dietaDeHoje({ conteudo: dieta([refeicao('a', null, [200])]), erro: false, dia: 1, agora: '10:00' })).toMatchObject({ total: '200 kcal', proxima: null });
   });
 

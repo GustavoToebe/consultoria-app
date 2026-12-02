@@ -118,9 +118,6 @@ export function somar(itens: ItemDieta[]): TotaisComFibra {
 /** Algum dos quatro valores (kcal, P, C, G) é soma de só uma parte dos itens. */
 export const algumValorParcial = (t: { parcial?: Partial<Record<Macro, boolean>> }): boolean => MACROS.some((m) => t.parcial?.[m]);
 
-/** A kcal só quando a soma é completa: listas e resumos que mostram um número sozinho, sem espaço para o "(parcial)". */
-export const kcalSeCompleta = (t: { kcal: number | null; parcial?: Partial<Record<Macro, boolean>> }): number | null => (t.parcial?.kcal ? null : t.kcal);
-
 /**
  * Total do dia = primeira opção de cada refeição (nunca somar alternativas como se todas fossem consumidas), por variação:
  * recebe as refeições do dia (`refeicoesDoDia`). shortcut: ainda aceita o conteúdo (soma só a raiz, que com variações é
@@ -218,10 +215,10 @@ export interface ItensSemValores { nomes: string[]; campos: CampoDoValor[] }
  * Quais itens da opção estão sem valor, por campo: os que não têm o mesmo conjunto de valores ficam juntos, na ordem do
  * primeiro deles ("Queijo e Banana" sem fibra; "Frutas" sem kcal, P, C, G e fibra). Todos com valor = lista vazia.
  */
-export function itensSemValorPorCampo(itens: ItemDieta[]): ItensSemValores[] {
+export function itensSemValorPorCampo(itens: ItemDieta[], considerar: CampoDoValor[] = CAMPOS_DO_VALOR): ItensSemValores[] {
   const grupos = new Map<string, ItensSemValores>();
   itens.forEach((item, i) => {
-    const campos = CAMPOS_DO_VALOR.filter((c) => item[c] === null || item[c] === undefined);
+    const campos = considerar.filter((c) => item[c] === null || item[c] === undefined);
     if (!campos.length) return;
     const nome = item.nome.trim() || `Item ${i + 1}`;
     const grupo = grupos.get(campos.join());
@@ -237,6 +234,9 @@ const emLista = (partes: string[]) => (partes.length < 2 ? partes.join('') : `${
 /** A explicação do "parcial": "Queijo e Banana sem fibra. Frutas sem kcal, proteína, carboidrato, gordura e fibra." */
 export const textoDosItensSemValor = (grupos: ItensSemValores[]) =>
   grupos.map((g) => `${emLista(g.nomes)} sem ${emLista(g.campos.map((c) => NOME_DO_CAMPO[c]))}.`).join(' ');
+
+/** Os itens sem kcal, para o selo "parcial" das listas que mostram só a kcal ("Arroz e Feijão sem kcal."). */
+export const textoDosItensSemKcal = (itens: ItemDieta[]) => textoDosItensSemValor(itensSemValorPorCampo(itens, ['kcal']));
 
 const LETRAS = 'ABCDEF';
 
