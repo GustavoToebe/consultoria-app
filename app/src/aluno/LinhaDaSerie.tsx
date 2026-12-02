@@ -32,8 +32,8 @@ import { selosDaSerie, textosDaSerie } from './serieDoAluno';
 
 /**
  * Uma série na tela do exercício (redesenho de 25/11): cabeçalho com "Série N", o selo do tipo na cor dele e a meta à
- * direita; embaixo, `[kg] [reps] [✓]`, todos com 52 px. Sem − e + na carga (D17, 01/12): o aluno digita, e a caixa do peso fica
- * com o espaço todo para a sugestão caber inteira ("102,5"). A carga sugerida fica apagada dentro do campo, com a
+ * direita; embaixo, `[kg] [reps] [✓]`, todos com 52 px. Sem − e + na carga (D17, 01/12): o aluno digita. Carga e reps têm a
+ * mesma largura e a unidade fica logo depois do número ("102,5 kg", "12 placas"; 02/12). A carga sugerida fica apagada dentro do campo, com a
  * legenda "sugerido", e só vira valor com o ✓ (`dominio/marcarSerie`). Antes do ✓ o digitado vai para o rascunho do
  * aparelho (`salvarRascunho`); com registro (feita ou desmarcada), cada mudança regrava o registro, como sempre.
  * O cartão fica pintado na cor do tipo, com a faixa reta à esquerda (`CartaoDaSerie`, 25/11): a ativa (a primeira não
@@ -243,6 +243,7 @@ export function LinhaDaSerie({
                   aoValidade={(v) => setCargaInvalida(!v)}
                   placeholder={valores.cargaEhSugestao ? numeroDaCarga(calculada.sugestao, unidade) : undefined}
                   ajuda={valores.cargaEhSugestao ? 'sugerido' : undefined}
+                  sufixoColado
                 />
               </View>
             )}
@@ -296,5 +297,6 @@ const estilos = StyleSheet.create({
   linhaDosCampos: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   peso: { flex: 1, minWidth: 0 },
   semPeso: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center' },
-  reps: { width: 64 },
+  // Carga e reps dividem o espaço por igual (pedido de 02/12); o ✓ fica com os 52 px dele.
+  reps: { flex: 1, minWidth: 0 },
 });

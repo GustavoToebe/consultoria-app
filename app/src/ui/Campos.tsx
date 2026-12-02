@@ -1,6 +1,6 @@
 import { Switch } from '../components/ui/switch';
 import { useRef, useState, type Ref } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type RegraDeData, erroDaData } from '../dominio/datasValidas';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from '../dominio/formatos';
@@ -216,6 +216,7 @@ export function CampoNumericoGrande({
   aoValidade,
   mascara,
   ref,
+  sufixoColado,
 }: {
   rotulo: string;
   valor: number | null;
@@ -224,6 +225,11 @@ export function CampoNumericoGrande({
   ref?: Ref<TextInput>;
   inteiro?: boolean;
   sufixo?: string;
+  /**
+   * A unidade logo depois do número ("102,5 kg", "12 placas"), também na sugestão apagada, em vez de presa no canto
+   * direito da caixa; tocar em qualquer ponto da caixa abre o teclado. Sem ela, o de sempre.
+   */
+  sufixoColado?: boolean;
   /** Sem o rótulo em cima (a unidade dentro da caixa já diz o que é; o leitor de tela lê `rotuloAcessivel`). */
   rotuloOculto?: boolean;
   /** Avisa a cada digitação se o texto é número (ou vazio): quem grava trava o ✓ enquanto não for. */
@@ -243,27 +249,53 @@ export function CampoNumericoGrande({
   const { texto, lido, mudar } = useNumeroDigitado(valor, aoMudar, inteiro, aoValidade, mascara);
   const corBorda = lido === undefined ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
   const destaqueBorda = foco || lido === undefined ? 1 : 0;
+  const interno = useRef<TextInput | null>(null);
+  const tamanho = escalar(destaque ? 28 : 22, fatorTexto);
+  const caixa = [estilos.caixa, destaque && estilos.caixaDestaque, { backgroundColor: cores.campo, borderColor: corBorda, borderWidth: 1 + destaqueBorda, paddingHorizontal: espaco(1.5) - destaqueBorda }];
+  const campo = (
+    <TextInput
+      ref={sufixoColado ? (el) => {
+        // O toque na caixa leva o foco ao campo; o ref de quem usa continua recebendo a caixa de texto.
+        interno.current = el;
+        if (typeof ref === 'function') ref(el);
+        else if (ref) ref.current = el;
+      } : ref}
+      accessibilityLabel={rotuloAcessivel ?? rotulo}
+      aria-invalid={lido === undefined}
+      value={texto}
+      onChangeText={mudar}
+      onFocus={() => setFoco(true)}
+      onBlur={() => setFoco(false)}
+      placeholder={placeholder ?? "—"}
+      placeholderTextColor={cores.textoSuave}
+      keyboardType={inteiro ? 'number-pad' : 'decimal-pad'}
+      inputMode={inteiro ? 'numeric' : 'decimal'}
+      selectTextOnFocus
+      style={[sufixoColado ? estilos.numeroColado : estilos.numero, destaque && estilos.numeroDestaque, semContornoNaWeb, { color: cores.texto, fontSize: tamanho }]}
+    />
+  );
+  const unidade = sufixo ? <Texto variante="suave" style={estilos.sufixo}>{sufixo}</Texto> : null;
   return (
     <View style={estilos.grande}>
       {rotuloOculto ? null : <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>}
-      <View style={[estilos.caixa, destaque && estilos.caixaDestaque, { backgroundColor: cores.campo, borderColor: corBorda, borderWidth: 1 + destaqueBorda, paddingHorizontal: espaco(1.5) - destaqueBorda }]}>
-        <TextInput
-          ref={ref}
-          accessibilityLabel={rotuloAcessivel ?? rotulo}
-          aria-invalid={lido === undefined}
-          value={texto}
-          onChangeText={mudar}
-          onFocus={() => setFoco(true)}
-          onBlur={() => setFoco(false)}
-          placeholder={placeholder ?? "—"}
-          placeholderTextColor={cores.textoSuave}
-          keyboardType={inteiro ? 'number-pad' : 'decimal-pad'}
-          inputMode={inteiro ? 'numeric' : 'decimal'}
-          selectTextOnFocus
-          style={[estilos.numero, destaque && estilos.numeroDestaque, semContornoNaWeb, { color: cores.texto, fontSize: escalar(destaque ? 28 : 22, fatorTexto) }]}
-        />
-        {sufixo ? <Texto variante="suave" style={estilos.sufixo}>{sufixo}</Texto> : null}
-      </View>
+      {sufixoColado ? (
+        // A caixa de texto vai por cima do número invisível, que dá a largura: a unidade fica logo depois do que se lê.
+        <Pressable accessible={false} tabIndex={-1} onPress={() => interno.current?.focus()} style={caixa}>
+          <View style={estilos.colado}>
+            <Text aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden numberOfLines={1}
+              style={[estilos.medida, destaque && estilos.numeroDestaque, { fontSize: tamanho }]}>
+              {texto || (placeholder ?? '—')}
+            </Text>
+            {campo}
+          </View>
+          {unidade}
+        </Pressable>
+      ) : (
+        <View style={caixa}>
+          {campo}
+          {unidade}
+        </View>
+      )}
       {lido === undefined ? (
         <Texto variante="pequeno" cor={cores.perigo}>{inteiro ? 'Só números inteiros.' : 'Número inválido.'}</Texto>
       ) : ajuda ? (
@@ -317,5 +349,9 @@ const estilos = StyleSheet.create({
   caixaDestaque: { minHeight: 64, alignSelf: 'stretch', minWidth: 0, maxWidth: 320 },
   numero: { flex: 1, width: 0, minWidth: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1) },
   numeroDestaque: { fontSize: 28 },
+  colado: { flexShrink: 1, minWidth: 0 },
+  // A medida tem a fonte do número e 2 px a mais para o cursor; fica invisível embaixo da caixa de texto.
+  medida: { fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1), paddingRight: 2, opacity: 0 },
+  numeroColado: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, padding: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'] },
   sufixo: { fontFamily: fontes.semi, marginLeft: espaco(0.5) },
 });

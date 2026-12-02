@@ -10,7 +10,9 @@ import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizonta
 /**
  * Linha da série sem − e + na carga (D17 de `docs/planos/placas-no-aluno.md`, pedido dos alunos de 01/12): a caixa do peso
  * fica com o espaço todo e mostra a sugestão inteira ("102,5 kg", "12 placas") em 360 e 390 px, nos dois temas; o aluno
- * digita. O bloco "Carga de trabalho de hoje" segue com os botões dele. Só dados fictícios; relógio em 19/10/2026.
+ * digita. O bloco "Carga de trabalho de hoje" segue com os botões dele. Desde 02/12 a caixa da carga tem a largura da de
+ * reps (±1 px) e a unidade vem logo depois do número; a 360 px as medidas vão às anotações (`medida-360`).
+ * Só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (`E2E_FASE` dá o prefixo, `depois` por padrão).
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -44,18 +46,48 @@ const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repet
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 
 /**
- * O texto da caixa (o digitado, senão a sugestão apagada) cabe inteiro na largura útil do campo, e a unidade ao lado ("kg",
- * "placas") também, sem a caixa crescer (quebra de linha) além dos 52 px.
+ * Medidas da caixa de carga/placas com a unidade colada (`sufixoColado`, 02/12): o campo fica por cima do número invisível
+ * que dá a largura, e a unidade vem logo depois. `texto` é a largura do número (o digitado, senão a sugestão apagada) na
+ * fonte do campo; `conjunto`, do começo do número ao fim da unidade; `util`, a largura de dentro da caixa.
  */
-const cabeInteiro = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => {
-  const cs = getComputedStyle(el);
-  const ctx = document.createElement('canvas').getContext('2d')!;
-  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const util = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const caixa = el.parentElement!;
-  const unidadeInteira = [...caixa.children].every((c) => c === el || c.scrollWidth <= c.clientWidth + 1);
-  return ctx.measureText(el.value || el.placeholder).width <= util && unidadeInteira && caixa.getBoundingClientRect().height <= 56;
+const medir = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => {
+  const colado = el.parentElement!;
+  const caixa = colado.parentElement!;
+  const medida = colado.firstElementChild as HTMLElement;
+  const unidade = [...caixa.children].find((c) => c !== colado) as HTMLElement;
+  const cc = getComputedStyle(caixa);
+  const rc = caixa.getBoundingClientRect();
+  const rn = colado.getBoundingClientRect();
+  const ru = unidade.getBoundingClientRect();
+  // A medida tem a mesma fonte do campo (com os algarismos de largura fixa, que o canvas não aplica) e 2 px do cursor.
+  const texto = medida.getBoundingClientRect().width - 2;
+  const dentroDir = rc.right - parseFloat(cc.borderRightWidth) - parseFloat(cc.paddingRight);
+  const dentroEsq = rc.left + parseFloat(cc.borderLeftWidth) + parseFloat(cc.paddingLeft);
+  return {
+    escrito: `${el.value || el.placeholder} ${unidade.textContent}`,
+    caixa: Math.round(rc.width * 10) / 10,
+    util: Math.round((dentroDir - dentroEsq) * 10) / 10,
+    texto: Math.round(texto * 10) / 10,
+    conjunto: Math.round((ru.right - rn.left) * 10) / 10,
+    // Do fim do número ao começo da unidade: a unidade vem logo depois (4 px de margem e 2 do cursor).
+    folga: Math.round((ru.left - (rn.left + texto)) * 10) / 10,
+    cabe: medida.textContent === (el.value || el.placeholder) && texto <= el.clientWidth + 0.5 && el.scrollWidth <= el.clientWidth + 1 && medida.scrollWidth <= medida.clientWidth + 1
+      && unidade.scrollWidth <= unidade.clientWidth + 1 && ru.right <= dentroDir + 0.5 && rn.left >= dentroEsq - 0.5 && rc.height <= 56,
+  };
 });
+/** Largura da caixa de reps (o campo de reps não tem a unidade colada: a caixa é o pai direto). */
+const largura = (campo: Locator) => campo.evaluate((el: HTMLElement) => Math.round(el.parentElement!.getBoundingClientRect().width * 10) / 10);
+
+/** Número e unidade inteiros, sem quebra, a unidade logo depois do número, e a caixa da carga com a largura da de reps (±1 px). */
+async function conferirCaixa(page: Page, campo: Locator, n: number, nome: string) {
+  const m = await medir(campo);
+  const larguraDasReps = await largura(reps(page, n));
+  if (page.viewportSize()!.width === 360) test.info().annotations.push({ type: 'medida-360', description: `série ${n}: ${JSON.stringify({ ...m, reps: larguraDasReps })}` });
+  expect(m.cabe, `${nome}: "${m.escrito}" cortado (${JSON.stringify(m)})`).toBe(true);
+  expect(m.folga, `${nome}: unidade longe do número (${JSON.stringify(m)})`).toBeGreaterThanOrEqual(0);
+  expect(m.folga, `${nome}: unidade longe do número (${JSON.stringify(m)})`).toBeLessThanOrEqual(8);
+  expect(Math.abs(m.caixa - (larguraDasReps ?? 0)), `${nome}: carga ${m.caixa} px × reps ${larguraDasReps} px`).toBeLessThanOrEqual(1);
+}
 
 /** Captura das séries (do primeiro ao último cartão): a tela rola por dentro, então a janela cresce para caber tudo. */
 async function capturar(page: Page, nome: string) {
@@ -84,12 +116,15 @@ for (const largura of [360, 390]) {
       await capturar(page, `kg-${sufixo}`);
       for (const [n, sugerida] of [[1, '65'], [2, '95'], [3, '130'], [4, '102,5']] as const) {
         await expect(carga(page, n)).toHaveAttribute('placeholder', sugerida);
-        expect(await cabeInteiro(carga(page, n)), `série ${n}: "${sugerida}" cortado`).toBe(true);
+        await conferirCaixa(page, carga(page, n), n, `série ${n}`);
       }
       await expect(page.getByTestId('serie-leg-bo').getByText('sugerido', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
+      // Tocar na unidade (fora da caixa de texto, que só tem a largura do número) abre o campo.
+      await page.getByTestId('serie-leg-aq').getByText('kg', { exact: true }).click();
+      await expect(carga(page, 1)).toBeFocused();
       await carga(page, 4).fill('112,5');
-      expect(await cabeInteiro(carga(page, 4))).toBe(true);
+      await conferirCaixa(page, carga(page, 4), 4, 'série 4 digitada');
       await reps(page, 4).fill('9');
       await marcar(page, 4).click();
       await expect.poll(() => ultimoDaSerie(api.pedidos, 'leg-bo')).toMatchObject({ carga: 112.5, repeticoes: 9, concluida: true });
@@ -107,7 +142,7 @@ for (const largura of [360, 390]) {
       await expect(placas(page, 3)).toHaveAttribute('placeholder', '12');
       await expect(page.getByTestId('serie-leg-ws').getByText('placas', { exact: true })).toBeVisible();
       await capturar(page, `placas-${sufixo}`);
-      for (const n of [1, 2, 3, 4]) expect(await cabeInteiro(placas(page, n)), `série ${n}`).toBe(true);
+      for (const n of [1, 2, 3, 4]) await conferirCaixa(page, placas(page, n), n, `série ${n}`);
       await expect(page.getByRole('button', { name: /placa na série/ })).toHaveCount(0);
       await placas(page, 3).fill('13');
       await reps(page, 3).fill('7');

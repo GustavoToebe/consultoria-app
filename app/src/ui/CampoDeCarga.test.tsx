@@ -22,7 +22,7 @@ function montar(
   valorKg: number | null,
   aoMudarKg: (kg: number | null) => void,
   rotulo = 'Peso da série 2',
-  extra: { rotuloAcessivel?: string; aoValidade?: (ok: boolean) => void } = {},
+  extra: { rotuloAcessivel?: string; aoValidade?: (ok: boolean) => void; sufixoColado?: boolean; placeholder?: string } = {},
 ) {
   const elemento = (v: number | null) => (
     <ContextoDaUnidadeDeCarga.Provider value={unidade}>
@@ -42,6 +42,8 @@ function montar(
     invalido: () => campo().props['aria-invalid'] as boolean,
     aviso: () => raiz.root.findAll((x) => x.props.children === 'Número inválido.').length > 0,
     recebe: (v: number | null) => Renderer.act(() => raiz.update(elemento(v))),
+    /** O número invisível que dá a largura quando a unidade vem colada (escondido do leitor de tela). */
+    medida: () => raiz.root.findAll((x) => typeof x.type === 'string' && x.props['aria-hidden'] === true && typeof x.props.children === 'string').map((x) => x.props.children as string),
   };
 }
 
@@ -89,6 +91,19 @@ describe('CampoDeCarga', () => {
     // Sem rótulo acessível próprio, o rótulo visível puro; com ele, ", em quilos" como os campos de série já diziam.
     expect(montar('kg', null, jest.fn(), 'Carga de trabalho do dia').rotulo()).toBe('Carga de trabalho do dia');
     expect(montar('kg', null, jest.fn(), 'Peso', { rotuloAcessivel: 'Peso da série 2' }).rotulo()).toBe('Peso da série 2, em quilos');
+  });
+
+  it('com a unidade colada, a medida acompanha a sugestão e o digitado, e o campo segue o mesmo (rótulo e valor)', () => {
+    const aoMudarKg = jest.fn();
+    const c = montar('kg', null, aoMudarKg, 'Carga', { rotuloAcessivel: 'Carga da série 4', sufixoColado: true, placeholder: '102,5' });
+    expect(c.medida()).toEqual(['102,5']);
+    expect(c.rotulo()).toBe('Carga da série 4, em quilos');
+    c.digitar('112,5');
+    expect(aoMudarKg).toHaveBeenLastCalledWith(112.5);
+    c.recebe(112.5);
+    expect(c.medida()).toEqual(['112,5']);
+    // Sem a opção (os outros usos do campo), nada de medida: a unidade continua no canto da caixa.
+    expect(montar('kg', 60, jest.fn(), 'Carga', { placeholder: '102,5' }).medida()).toEqual([]);
   });
 
   it.each<UnidadeDeCarga>(['kg', 'lb'])('em %s, texto que não é número fica no campo, avisa e trava o ✓', (unidade) => {

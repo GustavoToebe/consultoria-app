@@ -2,8 +2,8 @@ import { CampoNumericoGrande } from '../ui/Campos';
 
 /**
  * Campo de placas da série em placas (máquina sem o peso escrito, `docs/planos/placas-no-aluno.md`): inteiro, com "placas"
- * dentro da caixa, como o "kg" do campo de carga. Sem − e + (D17, 01/12): o aluno digita. A sugestão aparece apagada no
- * campo vazio.
+ * logo depois do número ("12 placas"), como o "kg" do campo de carga na linha da série. Sem − e + (D17, 01/12): o aluno
+ * digita. A sugestão aparece apagada no campo vazio.
  */
 export function CampoDePlacas({ numero, valor, sugestao, aoMudar, aoValidade, ajuda }: {
   numero: number;
@@ -21,6 +21,7 @@ export function CampoDePlacas({ numero, valor, sugestao, aoMudar, aoValidade, aj
       rotuloAcessivel={`Placas da série ${numero}`}
       inteiro
       sufixo={(valor ?? sugestao) === 1 ? 'placa' : 'placas'}
+      sufixoColado
       valor={valor}
       aoMudar={aoMudar}
       aoValidade={aoValidade}
