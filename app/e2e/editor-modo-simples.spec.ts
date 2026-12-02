@@ -322,8 +322,9 @@ test('largura do RIR: 1280 numa linha só, sem corte e da mesma altura; 390 empi
 
   // 390: empilha (sem o cabeçalho), "RIR: 0 (Falha)" no topo com o ⓘ, que não cobre a grade.
   await page.setViewportSize({ width: 390, height: 844 });
-  await abrirExercicio(page, 'Crucifixo');
+  // Espera o editor empilhar antes de escolher: logo depois do resize a lista larga ainda está na tela (`duasColunas`).
   await expect(page.getByText('Reps', { exact: true })).toHaveCount(0);
+  await abrirExercicio(page, 'Crucifixo');
   const empilhada = linhaSimples(page, 'Crucifixo');
   await empilhada.scrollIntoViewIfNeeded();
   await expect(empilhada.getByText('RIR: 0 (Falha)', { exact: true })).toBeVisible();
