@@ -39,7 +39,7 @@ export function proximoPeriodo(p: { inicio: string | null; fim: string | null })
 }
 
 /**
- * "Renovar pasta": o que o app manda a `POST /pastas/{id}/replicar` sem abrir formulário. O período segue o de
+ * "Renovar para o próximo ciclo": o que o app manda a `POST /pastas/{id}/replicar` sem abrir formulário. O período segue o de
  * `proximoPeriodo`; pasta sem fim usa o ciclo do aluno a partir de hoje (como a pasta nova). O título leva "(renovada)"
  * para não repetir o da origem na lista. `texto` é o período como aparece na confirmação.
  */

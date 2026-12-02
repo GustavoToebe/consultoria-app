@@ -12,6 +12,7 @@ import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
 import { NivelDoAluno } from '../../aluno/NivelDoAluno';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
+import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
 import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
@@ -33,12 +34,13 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { duasColunasCom } from '../../dominio/grade';
 import { linhasDoInicio, MINIMO_DA_COLUNA_DO_INICIO, type PecaDoInicio } from '../../dominio/arranjoDoInicio';
 import {
-  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, LARGURA_DO_MAPA_CHEIO, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
+  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, larguraDaFaixaDaAtualizacao, LARGURA_DO_MAPA_CHEIO, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
   type ArranjoDoInicioLargo, type BlocoDoInicioLargo,
 } from '../../dominio/arranjoDoInicioLargo';
 import { VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
 import { horaEmBrasilia } from '../../dominio/agendaPresencial';
 import { dietaDeHoje } from '../../dominio/resumoDoInicio';
+import { proximaAtualizacao } from '../../dominio/proximaAtualizacao';
 import { ColunasMedidas } from '../../aluno/inicio/ColunasMedidas';
 import { espaco, LARGURA_FAIXA_NORMAL } from '../../tema/tokens';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
@@ -53,11 +55,13 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
  * a mobilidade ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
-  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe } = useAluno();
+  const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao } = useAluno();
   const { usuario, retornoHabilitado } = useSessao();
   const dieta = useDietaDoAluno();
   const vitrine = useVitrineDoAluno().dados;
   const hoje = hojeIso();
+  // Data da próxima atualização (lida da cópia do aparelho): no celular, acima do corpo; no computador, na largura de uma coluna.
+  const proxima = proximaAtualizacao(atualizacao, hoje);
   const treino = pacote?.pacote.treino ?? null;
   const conteudo = treino ? normalizarTreino(treino.conteudo) : null;
   const nome = pacote?.pacote.aluno.nome ?? usuario?.nome ?? null;
@@ -150,6 +154,7 @@ export default function InicioAluno() {
           });
           return (
             <View style={estilos.blocos}>
+              {proxima ? <ProximaAtualizacao proxima={proxima} larguraMaxima={larguraDaFaixaDaAtualizacao(arranjo, largura)} /> : null}
               {arranjo === 'duas' ? (
                 <PrincipalComApoio
                   testID="inicio-principal"
@@ -174,6 +179,7 @@ export default function InicioAluno() {
         // Celular e tablet (24/11): o Hoje também primeiro, em uma ou duas colunas (`linhasDoInicio`).
         comum={(duasColunas) => (
           <View style={estilos.pilha}>
+            {proxima ? <ProximaAtualizacao proxima={proxima} /> : null}
             {linhasDoInicio({ retorno: retornoHabilitado, duasColunas }).map((linha, i) => (linha.length === 1 ? (
               <View key={i} style={estilos.pilha}>{pecas(linha[0])}</View>
             ) : (

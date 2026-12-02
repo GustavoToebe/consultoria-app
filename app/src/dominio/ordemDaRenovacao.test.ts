@@ -8,7 +8,7 @@ describe('ordem sugerida para renovar o ciclo', () => {
       'Revisar os rascunhos.',
       'Publicar cada plano.',
       'Dar o retorno ao aluno.',
-      'Finalizar a pasta anterior.',
+      'Finalizar a pasta anterior, se não marcou isso ao renovar.',
     ]);
   });
 

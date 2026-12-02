@@ -1,5 +1,5 @@
 import type { FaixaDeLargura } from '../tema/tokens';
-import { AREA_MINIMA_LADO_A_LADO } from './arranjoPrincipalComApoio';
+import { AREA_MINIMA_LADO_A_LADO, LARGURA_DO_APOIO, VAO_DA_PRINCIPAL } from './arranjoPrincipalComApoio';
 import type { RegraDaPeca } from './colunasMedidas';
 
 /**
@@ -67,4 +67,14 @@ export function fileiraDaVitrine(largura: number, itens: number, vao: number): {
   const quantos = Math.max(1, Math.min(itens, Math.floor((largura + vao) / (CELULA_DA_VITRINE + vao))));
   const celula = Math.min(CELULA_MAXIMA_DA_VITRINE, (largura - vao * (quantos - 1)) / quantos);
   return { quantos, celula };
+}
+
+/**
+ * Largura da faixa "Sua próxima atualização" no computador (02/12): a da coluna principal na `duas` e a de uma coluna na
+ * `colunas`, nunca a linha toda (espaço extra vira colunas, nunca elemento esticado). Na `colunas` com poucos blocos o
+ * Início cai para duas colunas e a faixa fica um pouco mais estreita que a do Hoje: aceito.
+ */
+export function larguraDaFaixaDaAtualizacao(arranjo: Exclude<ArranjoDoInicioLargo, 'comum'>, largura: number): number {
+  if (arranjo === 'duas') return Math.max(0, largura - LARGURA_DO_APOIO - VAO_DA_PRINCIPAL);
+  return Math.max(0, Math.floor((largura - (COLUNAS_DO_INICIO_LARGO - 1) * VAO_DA_PRINCIPAL) / COLUNAS_DO_INICIO_LARGO));
 }

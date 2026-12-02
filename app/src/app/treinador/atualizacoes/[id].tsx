@@ -9,7 +9,7 @@ import { ErroApi } from '../../../api/cliente';
 import { atualizacaoDoAluno, baixarFotoDoTreinador, detalheAtualizacao, listarAtualizacoes, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { arranjoPrincipalComApoio, TOPO_DO_APOIO } from '../../../dominio/arranjoPrincipalComApoio';
-import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
+import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { dataParaTela } from '../../../dominio/formatos';
 import { abaDaRevisao, apoioDaRevisao, tetoDaRevisao, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
@@ -65,6 +65,7 @@ function RevisaoDaAtualizacao() {
   const {largura,aoMedir}=useFaixaDeLargura();
   const data=a?.dataAtualizacao?dataSemAnoCorrente(a.dataAtualizacao):'';
   const titulo=a?`${a.nomeAluno??'Aluno'} · Atualização${data?` ${data}`:''}`:'Atualização';
+  const explicacao=a?explicacaoDaRevisao(a,pode('ATUALIZACAO_RESPONDER')):null;
   return <View onLayout={aoMedir} style={[estilos.composicao,{maxWidth:tetoDaRevisao(faixa)}]}>
     <Cabecalho titulo={titulo}
       descricao="O que o aluno enviou ao fim do período: leia as respostas e as fotos, compare com o que está prescrito, responda com feedback e siga para a próxima da fila."
@@ -73,6 +74,7 @@ function RevisaoDaAtualizacao() {
         {rotulo:a?.nomeAluno??'Aluno',href:a?`/treinador/alunos/${a.alunoId}`:undefined},
         {rotulo:`Atualização ${data}`},
       ]} />
+    {explicacao?<Texto variante="suave">{explicacao}</Texto>:null}
     {detalhe.erro?<MensagemErro texto={textoDoErro(detalhe.erro)} erro={detalhe.erro} tentarDeNovo={detalhe.recarregar} />:null}
     {detalhe.carregando&&!a?<Esqueleto />:null}
     {a?.modelo&&largura>0

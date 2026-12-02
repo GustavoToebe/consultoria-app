@@ -253,6 +253,68 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    // Pedido de 01/12 (D2): as duas ações do ⋯ trazem "Finalizar a pasta atual" marcado; desmarcar manda `false`.
+    const NOVA: PastaResumo = { ...PASTA, id: 'f0000000-0000-4000-8000-000000000018', titulo: 'Plano 18', inicio: '2026-12-01', fim: '2026-12-15' };
+    const replicar = { [`POST /pastas/${PASTA_ID}/replicar`]: { corpo: NOVA } };
+    const abrirAcao = async (page: Page, acao: string) => {
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      await page.getByRole('dialog', { name: TITULO }).getByRole('button', { name: `Mais ações ${DA_PASTA}` }).click();
+      await page.getByRole('dialog', { name: TITULO }).getByRole('button').filter({ hasText: acao }).click();
+    };
+    for (const finalizar of [true, false]) {
+      test(`copiar para outro período: "Finalizar a pasta atual" marcado por padrão${finalizar ? '' : ', desmarcado'} (finalizarOrigem ${finalizar})`, async ({ page }) => {
+        const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }], extras: replicar });
+        await abrirAcao(page, 'Copiar para outro período');
+        const folha = page.getByRole('dialog', { name: 'Copiar para outro período' });
+        await expect(folha.getByText(/cópia dos treinos, das dietas e da mobilidade publicados/)).toBeVisible();
+        const caixa = folha.getByRole('checkbox', { name: 'Finalizar a pasta atual' });
+        await expect(caixa).toBeChecked();
+        await expect(folha.getByText('A pasta atual passa a constar como concluída. O aluno só passa a ver os planos novos quando você publicar.')).toBeVisible();
+        if (!finalizar) {
+          await caixa.click();
+          await expect(caixa).not.toBeChecked();
+        }
+        await folha.getByLabel('Título').fill('Plano 18');
+        await folha.getByRole('button', { name: 'Salvar' }).click();
+        await expect(page.getByText(finalizar ? 'Pasta copiada e a anterior finalizada. Os planos vieram como rascunho.' : 'Pasta replicada com os treinos, dietas e mobilidades.')).toBeVisible();
+        const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
+        expect(post?.corpo).toMatchObject({ titulo: 'Plano 18', inicio: '2026-12-01', fim: '2026-12-15', finalizarOrigem: finalizar });
+        expect(errosDaPagina).toEqual([]);
+      });
+
+      test(`renovar para o próximo ciclo: "Finalizar a pasta atual" marcado por padrão${finalizar ? '' : ', desmarcado'} (finalizarOrigem ${finalizar})`, async ({ page }) => {
+        const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }], extras: replicar });
+        await abrirAcao(page, 'Renovar para o próximo ciclo');
+        const painel = page.getByRole('alertdialog');
+        await expect(painel.getByText(/treinos, dietas e mobilidades/)).toBeVisible();
+        const caixa = painel.getByRole('checkbox', { name: 'Finalizar a pasta atual' });
+        await expect(caixa).toBeChecked();
+        if (!finalizar) {
+          await caixa.click();
+          await expect(caixa).not.toBeChecked();
+        }
+        await painel.getByRole('button', { name: 'Renovar para o próximo ciclo' }).click();
+        await expect(page.getByText(finalizar ? 'Pasta renovada e a anterior finalizada. Os planos vieram como rascunho.' : 'Pasta renovada. Os planos vieram como rascunho.')).toBeVisible();
+        const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
+        expect(post?.corpo).toMatchObject({ inicio: '2026-12-01', fim: '2026-12-15', finalizarOrigem: finalizar });
+        expect(errosDaPagina).toEqual([]);
+      });
+    }
+
+    test('pasta já finalizada: as duas ações não oferecem "Finalizar a pasta atual" nem mandam o campo', async ({ page }) => {
+      const concluida: PastaResumo = { ...PASTA, concluidaEm: '2026-11-26T12:00:00Z' };
+      const { pedidos, errosDaPagina } = await abrir(page, { pasta: concluida, enviada: false, planos: [{ tipo: 'treino', plano: TREINO }], extras: replicar });
+      await abrirAcao(page, 'Renovar para o próximo ciclo');
+      const painel = page.getByRole('alertdialog');
+      await expect(painel.getByRole('button', { name: 'Renovar para o próximo ciclo' })).toBeVisible();
+      await expect(painel.getByRole('checkbox')).toHaveCount(0);
+      await painel.getByRole('button', { name: 'Renovar para o próximo ciclo' }).click();
+      await expect(page.getByText('Pasta renovada. Os planos vieram como rascunho.')).toBeVisible();
+      const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/replicar`);
+      expect(post?.corpo).not.toHaveProperty('finalizarOrigem');
+      expect(errosDaPagina).toEqual([]);
+    });
+
     for (const tema of ['CLARO', 'ESCURO'] as const) {
       test(`capturas: vigente com rascunho, vencida e sem alterações (${tema})`, async ({ page }) => {
         const sufixo = `${tema.toLowerCase()}-${largura}`;

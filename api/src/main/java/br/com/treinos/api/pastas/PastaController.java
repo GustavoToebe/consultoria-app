@@ -10,6 +10,7 @@ import br.com.treinos.api.pastas.PastaDtos.PastaVigenteResposta;
 import br.com.treinos.api.pastas.PastaDtos.PesoSugeridoDaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PublicarPastaRequest;
 import br.com.treinos.api.pastas.PastaDtos.PublicarPastaResposta;
+import br.com.treinos.api.pastas.PastaDtos.ReplicarPastaRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -64,7 +65,7 @@ public class PastaController {
 
     @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR')")
     @PostMapping("/pastas/{id}/replicar")
-    public PastaResumo replicar(@PathVariable UUID id, @RequestBody @Valid PastaRequest request) {
+    public PastaResumo replicar(@PathVariable UUID id, @RequestBody @Valid ReplicarPastaRequest request) {
         return pastas.replicar(id, request);
     }
 

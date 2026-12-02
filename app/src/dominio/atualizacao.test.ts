@@ -1,5 +1,5 @@
 import type { Atualizacao } from '../api/tipos';
-import { atrasoEmTexto, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from './atualizacao';
+import { atrasoEmTexto, EXPLICACAO_DA_REVISAO, explicacaoDaRevisao, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from './atualizacao';
 
 describe('datas da atualização iguais às do servidor', () => {
   it.each([['2026-10-05','NENHUMA',4,0],['2026-10-06','AVISO',3,0],['2026-10-07','AVISO',2,0],
@@ -190,5 +190,17 @@ describe('fraseDeTreinosNoPeriodo (N17)', () => {
     expect(fraseDeTreinosNoPeriodo(null, null)).toBe('Treinos registrados no período: —');
     expect(fraseDeTreinosNoPeriodo(undefined, undefined)).toBe('Treinos registrados no período: —');
     expect(fraseDeTreinosNoPeriodo(3, undefined)).toBe('3 treinos registrados no período');
+  });
+});
+
+describe('linha que explica a revisão', () => {
+  const enviada = { enviadaEm: '2026-10-09T10:00:00Z', feedback: null };
+  it('aparece enquanto a atualização enviada espera o feedback de quem pode responder', () => {
+    expect(explicacaoDaRevisao(enviada, true)).toBe(EXPLICACAO_DA_REVISAO);
+  });
+  it('some sem permissão, sem envio ou com feedback já dado', () => {
+    expect(explicacaoDaRevisao(enviada, false)).toBeNull();
+    expect(explicacaoDaRevisao({ ...enviada, enviadaEm: null }, true)).toBeNull();
+    expect(explicacaoDaRevisao({ ...enviada, feedback: { texto: 'ok', em: '2026-10-10T10:00:00Z', editadoEm: null, naoLido: true } }, true)).toBeNull();
   });
 });

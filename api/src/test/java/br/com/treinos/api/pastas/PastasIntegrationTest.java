@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +24,8 @@ class PastasIntegrationTest extends AbstractIntegrationTest {
     private MockMvc mvc;
     @Autowired
     private JsonMapper json;
+    @Autowired
+    private JdbcTemplate banco;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -126,6 +129,8 @@ class PastasIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(nova.get("id").asString()).isNotEqualTo(pasta);
         assertThat(api.get("/alunos/" + aluno + "/pastas", treinador, 200)).hasSize(2);
+        // Sem `finalizarOrigem`, a origem continua aberta.
+        assertThat(concluidaEm(pasta)).isNull();
         JsonNode treinos = api.get("/alunos/" + aluno + "/planos-treino", treinador, 200);
         assertThat(treinos).hasSize(2);
         boolean copiouTreino = false;
@@ -218,5 +223,80 @@ class PastasIntegrationTest extends AbstractIntegrationTest {
         // Pasta do aluno A não aceita plano do aluno B da mesma consultoria.
         UUID outroAluno = api.criarAluno(treinador, "Segundo Aluno");
         api.post("/alunos/" + outroAluno + "/planos-treino", treinador, Map.of("titulo", "T", "pastaId", pasta), 404);
+    }
+
+    @Test
+    void replicarComFinalizarOrigemConcluiAOrigemNoMesmoPassoComPlanosEmRascunho() throws Exception {
+        String pasta = novaPasta("Plano 30", "2026-10-05", "2026-10-20").get("id").asString();
+        api.post("/alunos/" + aluno + "/planos-treino", treinador, Map.of("titulo", "Treino 30", "pastaId", pasta), 200);
+
+        JsonNode nova = api.post("/pastas/" + pasta + "/replicar", treinador,
+                Map.of("titulo", "Plano 31", "inicio", "2026-10-21", "fim", "2026-11-05", "finalizarOrigem", true), 200);
+
+        // A resposta é a pasta NOVA, aberta; a origem fica concluída e os planos copiados vêm como rascunho.
+        assertThat(nova.get("id").asString()).isNotEqualTo(pasta);
+        assertThat(nova.get("concluidaEm").isNull()).isTrue();
+        assertThat(concluidaEm(pasta)).isNotNull();
+        JsonNode treinos = api.get("/alunos/" + aluno + "/planos-treino", treinador, 200);
+        assertThat(treinos).anyMatch(t -> nova.get("id").asString().equals(t.path("pastaId").asString(null))
+                && t.get("versaoPublicada").asInt() == 0);
+        assertThat(contar("PASTA_FINALIZADA")).isEqualTo(1);
+        assertThat(contar("PASTA_REPLICADA")).isEqualTo(1);
+        // Sem peso: finalizar pelo replicar nunca grava registro de peso.
+        assertThat(api.get("/alunos/" + aluno + "/pesos", treinador, 200)).isEmpty();
+    }
+
+    @Test
+    void replicarComFinalizarOrigemDeOrigemJaConcluidaNaoFalhaNemMudaAData() throws Exception {
+        String pasta = novaPasta("Plano 32", "2026-10-05", "2026-10-20").get("id").asString();
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        Object antes = concluidaEm(pasta);
+
+        api.post("/pastas/" + pasta + "/replicar", treinador,
+                Map.of("titulo", "Plano 33", "inicio", "2026-10-21", "fim", "2026-11-05", "finalizarOrigem", true), 200);
+
+        assertThat(concluidaEm(pasta)).isEqualTo(antes);
+        assertThat(contar("PASTA_FINALIZADA")).isEqualTo(1);
+        assertThat(api.get("/alunos/" + aluno + "/pastas", treinador, 200)).hasSize(2);
+    }
+
+    @Test
+    void replicarComFinalizarOrigemRecusadoNaoFinalizaNada() throws Exception {
+        String pasta = novaPasta("Plano 34", "2026-10-05", "2026-10-20").get("id").asString();
+        api.post("/alunos/" + aluno + "/planos-treino", treinador, Map.of("titulo", "Treino", "pastaId", pasta), 200);
+        api.post("/alunos/" + aluno + "/planos-dieta", treinador, Map.of("titulo", "Dieta", "pastaId", pasta), 200);
+        Map<String, Object> corpo = Map.of("titulo", "Plano 35", "inicio", "2026-10-21", "fim", "2026-11-05", "finalizarOrigem", true);
+
+        // Outra consultoria: 404 e a origem segue aberta.
+        api.post("/pastas/" + pasta + "/replicar", api.novoTreinador(), corpo, 404);
+        assertThat(concluidaEm(pasta)).isNull();
+
+        // Sem o DIETA_ALTERAR de um tipo presente: 403, nenhuma pasta nova e a origem segue aberta.
+        comPermissoes("ALUNO_LER", "PASTA_ALTERAR", "TREINO_LER", "DIETA_LER", "TREINO_ALTERAR");
+        api.post("/pastas/" + pasta + "/replicar", treinador, corpo, 403);
+        assertThat(concluidaEm(pasta)).isNull();
+        assertThat(banco.queryForObject("select count(*) from pasta_plano where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
+        assertThat(contar("PASTA_FINALIZADA")).isZero();
+    }
+
+    private Object concluidaEm(String pasta) {
+        return banco.queryForObject("select concluida_em from pasta_plano where id = ?::uuid", Object.class, pasta);
+    }
+
+    private int contar(String acao) {
+        return banco.queryForObject("select count(*) from auditoria where acao = ? and consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", Integer.class, acao,
+                treinador.path("usuario").path("id").asString());
+    }
+
+    private void comPermissoes(String... codigos) {
+        String usuario = treinador.path("usuario").path("id").asString();
+        banco.update("update usuario u set perfil_id = p.id from perfil p where u.id = ?::uuid "
+                + "and p.consultoria_id = u.consultoria_id and p.nome = 'Assistente'", usuario);
+        banco.update("delete from perfil_permissao where perfil_id = (select perfil_id from usuario where id = ?::uuid)", usuario);
+        for (String codigo : codigos) {
+            banco.update("insert into perfil_permissao(perfil_id, codigo) select perfil_id, ? from usuario where id = ?::uuid",
+                    codigo, usuario);
+        }
     }
 }

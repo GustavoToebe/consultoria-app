@@ -52,6 +52,8 @@ import { IconeBotao } from '../ui/IconeBotao';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Selo } from '../ui/Selo';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
+import { CaixaSelecao } from '../ui/CaixaSelecao';
+import { AJUDA_FINALIZAR_ORIGEM, avisoDaCopia, corpoDaCopia, FINALIZAR_ORIGEM_INICIAL, podeOferecerFinalizar, ROTULO_FINALIZAR_ORIGEM } from '../dominio/finalizarAoCopiar';
 import { AplicarAoAluno } from './planejamento/AplicarAoAluno';
 import { FolhaReceitas } from './FolhaReceitas';
 import { FolhaSalvarReceita } from './FolhaSalvarReceita';
@@ -100,20 +102,28 @@ export function useRenovarPasta(diasAtualizacao: number | null, aoRenovar: () =>
   const { avisar } = useAviso();
   const [renovar, setRenovar] = useState<PastaResumo | null>(null);
   const [renovando, setRenovando] = useState(false);
+  const [finalizarOrigem, setFinalizarOrigem] = useState(FINALIZAR_ORIGEM_INICIAL);
   const dados = renovar ? dadosDaRenovacao(renovar, hojeIso(), diasAtualizacao) : null;
+  // O hook vive entre as aberturas: cada pedido volta a opção para o padrão (marcada).
+  const pedir = (pasta: PastaResumo | null) => { setFinalizarOrigem(FINALIZAR_ORIGEM_INICIAL); setRenovar(pasta); };
   const painel = (
-    <PainelConfirmacao visivel={!!renovar} titulo={`Renovar a pasta “${renovar?.titulo ?? ''}”?`}
-      mensagem={dados?.erro ? `${dados.erro}. Para escolher as datas, use “Copiar para outro período” na pasta.` : dados ? `Cria a pasta “${dados.titulo}” para ${dados.texto}, com cópia em rascunho dos treinos, dietas e mobilidades. A pasta atual continua como está; para escolher o título ou as datas, use “Copiar para outro período” na pasta.` : ''}
-      rotuloConfirmar="Renovar pasta" carregando={renovando} desabilitado={!!dados?.erro} motivo={dados?.erro ?? undefined} aoCancelar={() => setRenovar(null)} aoConfirmar={() => {
+    <PainelConfirmacao visivel={!!renovar} titulo={`Renovar “${renovar?.titulo ?? ''}” para o próximo ciclo?`}
+      mensagem={dados?.erro ? `${dados.erro}. Para escolher as datas, use “Copiar para outro período” na pasta.` : dados ? `Cria a pasta “${dados.titulo}” para ${dados.texto}, com cópia em rascunho dos treinos, dietas e mobilidades. Para escolher o título ou as datas, use “Copiar para outro período” na pasta.` : ''}
+      rotuloConfirmar="Renovar para o próximo ciclo" carregando={renovando} desabilitado={!!dados?.erro} motivo={dados?.erro ?? undefined} aoCancelar={() => setRenovar(null)} aoConfirmar={() => {
         if (!renovar || !dados) return;
         setRenovando(true);
-        replicarPasta(renovar.id, { titulo: dados.titulo, inicio: dados.inicio, fim: dados.fim }).then(
-          () => { setRenovando(false); setRenovar(null); avisar('Pasta renovada. Os planos vieram como rascunho.', 'sucesso'); aoRenovar(); },
+        const corpo = corpoDaCopia({ titulo: dados.titulo, inicio: dados.inicio, fim: dados.fim }, renovar, finalizarOrigem);
+        replicarPasta(renovar.id, corpo).then(
+          () => { setRenovando(false); setRenovar(null); avisar(avisoDaCopia('renovar', !!corpo.finalizarOrigem), 'sucesso'); aoRenovar(); },
           (e: unknown) => { setRenovando(false); setRenovar(null); avisar(textoDoErro(e), 'perigo'); },
         );
-      }} />
+      }}>
+      {renovar && !dados?.erro && podeOferecerFinalizar(renovar) ? (
+        <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={AJUDA_FINALIZAR_ORIGEM} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
+      ) : null}
+    </PainelConfirmacao>
   );
-  return { pedir: setRenovar, painel };
+  return { pedir, painel };
 }
 
 /**
@@ -353,8 +363,8 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
       ) : null}
       {menuPasta ? <FolhaDeAcoes titulo={tituloDaFolhaDaPasta(menuPasta, hoje)} aoFechar={() => setMenuPasta(null)} acoes={[
         pode('PASTA_ALTERAR') ? { rotulo: 'Editar pasta', detalhe: 'Título e período.', Icone: Pencil, aoTocar: () => setModo({ tipo: 'editar', pasta: menuPasta }) } : null,
-        pode('PASTA_ALTERAR') ? { rotulo: 'Copiar para outro período', detalhe: 'Você escolhe as datas; os planos vêm como rascunho.', Icone: Copy, aoTocar: () => setModo({ tipo: 'replicar', pasta: menuPasta }) } : null,
-        pode('PASTA_ALTERAR') ? { rotulo: 'Renovar para o próximo ciclo', detalhe: 'Pasta nova com os planos em rascunho.', Icone: Copy, aoTocar: () => renovacao.pedir(menuPasta) } : null,
+        pode('PASTA_ALTERAR') ? { rotulo: 'Copiar para outro período', detalhe: 'Você escolhe o título e as datas; os planos vêm como rascunho.', Icone: Copy, aoTocar: () => setModo({ tipo: 'replicar', pasta: menuPasta }) } : null,
+        pode('PASTA_ALTERAR') ? { rotulo: 'Renovar para o próximo ciclo', detalhe: 'Próximo período com as datas automáticas; os planos vêm como rascunho.', Icone: Copy, aoTocar: () => renovacao.pedir(menuPasta) } : null,
         podeSalvarPastaComoModelo(pode) ? { rotulo: 'Salvar como pacote', detalhe: 'Para usar com outros alunos.', Icone: BookmarkPlus, aoTocar: () => setSalvarModelo(menuPasta) } : null,
         pode('PASTA_ALTERAR') && pode('ALUNO_LER') ? {
           rotulo: 'Copiar pasta para outro aluno',
@@ -461,6 +471,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
   const [inicio, setInicio] = useState(sugestao ? sugestao.inicio : origem && modo.tipo === 'editar' ? dataParaTela(origem.inicio) : '');
   const [fim, setFim] = useState(sugestao ? sugestao.fim : origem && modo.tipo === 'editar' ? dataParaTela(origem.fim) : '');
   const [copiarDe, setCopiarDe] = useState<string | null>(null);
+  const [finalizarOrigem, setFinalizarOrigem] = useState(FINALIZAR_ORIGEM_INICIAL);
   // Pasta nova ou réplica: o fim acompanha o início pela duração sugerida até o treinador mexer no fim (reunião de 29/10).
   // Pasta salva abre com as datas gravadas e nada é recalculado.
   const [duracao, setDuracao] = useState<number | null>(sugestao ? diasDoPeriodo(sugestao.inicio, sugestao.fim) : null);
@@ -512,12 +523,14 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
     setSalvando(true);
     setErro(null);
     const copiando = modo.tipo === 'nova' ? copiarDe : null;
+    // Só o "Copiar para outro período" oferece finalizar a origem; o "Copiar de" da pasta nova nunca manda o campo.
+    const replica = modo.tipo === 'replicar' ? corpoDaCopia(dados, modo.pasta, finalizarOrigem) : null;
     const chamada = copiando
       ? replicarPasta(copiando, dados)
-      : modo.tipo === 'nova' ? criarPasta(alunoId, dados) : modo.tipo === 'editar' ? atualizarPasta(modo.pasta.id, dados) : replicarPasta(modo.pasta.id, dados);
+      : modo.tipo === 'nova' ? criarPasta(alunoId, dados) : modo.tipo === 'editar' ? atualizarPasta(modo.pasta.id, dados) : replicarPasta(modo.pasta.id, replica ?? dados);
     chamada.then(
       () => {
-        avisar(copiando || modo.tipo === 'replicar' ? 'Pasta replicada com os treinos e dietas.' : 'Pasta salva.', 'sucesso');
+        avisar(copiando || replica ? avisoDaCopia('copiar', !!replica?.finalizarOrigem) : 'Pasta salva.', 'sucesso');
         aoSalvar();
       },
       (e: unknown) => {
@@ -527,7 +540,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
     );
   };
 
-  const titulos = { nova: 'Nova pasta', editar: 'Editar pasta', replicar: 'Replicar pasta para o próximo ciclo' };
+  const titulos = { nova: 'Nova pasta', editar: 'Editar pasta', replicar: 'Copiar para outro período' };
   return (
     <Folha
       visivel
@@ -541,7 +554,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
       }>
       {modo.tipo === 'replicar' ? (
         <Texto variante="suave">
-          Cria uma pasta nova com cópia dos treinos e das dietas publicados de “{modo.pasta.titulo}”, como rascunhos.
+          Cria uma pasta nova com cópia dos treinos, das dietas e da mobilidade publicados de “{modo.pasta.titulo}”, como rascunhos.
         </Texto>
       ) : null}
       {modo.tipo === 'nova' && diasAtualizacao ? (
@@ -567,7 +580,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
             ]}
           />
           {copiarDe ? (
-            <Texto variante="suave">Copia os treinos e as dietas publicados dessa pasta, como rascunhos.</Texto>
+            <Texto variante="suave">Copia os treinos, as dietas e a mobilidade publicados dessa pasta, como rascunhos.</Texto>
           ) : null}
         </>
       ) : null}
@@ -582,6 +595,9 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
           <Texto variante="suave">Fim ajustado à mão.</Texto>
           <Botao rotulo={`${copiarDe ? 'Usar a duração do período' : 'Usar a duração do ciclo'} (${duracao} ${duracao === 1 ? 'dia' : 'dias'})`} tipo="fantasma" aoTocar={usarDuracao} />
         </View>
+      ) : null}
+      {modo.tipo === 'replicar' && podeOferecerFinalizar(modo.pasta) ? (
+        <CaixaSelecao rotulo={ROTULO_FINALIZAR_ORIGEM} ajuda={AJUDA_FINALIZAR_ORIGEM} marcado={finalizarOrigem} aoMudar={setFinalizarOrigem} />
       ) : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
     </Folha>

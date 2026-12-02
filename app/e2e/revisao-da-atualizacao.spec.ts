@@ -135,6 +135,8 @@ for (const largura of [390, 1280, 1920, 3440]) {
     const tema = escuro ? 'escuro' : 'claro';
     test(`revisão: resumo com o que mudou, feedback, prescrito e respostas (${largura}px, ${tema})`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, largura === 1280 ? 720 : 900, { escuro });
+      // Linha do topo: o efeito do feedback (D7 de 02/12).
+      await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toBeVisible();
       // "O que mudou": só fatos, anterior → atual, desde a atualização anterior.
       const mudou = page.getByRole('list').filter({ has: page.getByText('Sono', { exact: true }) });
       await expect(page.getByText('desde a atualização de 23/10', { exact: true })).toBeVisible();
@@ -249,6 +251,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Aguardando envio', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/^O que mudou/)).toHaveCount(0);
+    await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toHaveCount(0);
     await capturar(page, `revisao-${largura}-aguardando`);
 
     const revisada: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', feedback: { texto: 'Ótima semana, siga assim.', em: '2026-11-21T10:00:00Z', editadoEm: null, naoLido: true } };
@@ -257,6 +260,7 @@ for (const largura of [390, 1280]) {
     await page.reload();
     await expect(page.getByText('Ótima semana, siga assim.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Editar feedback' })).toBeVisible();
+    await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toHaveCount(0);
     await expect(page.getByText('Revisada', { exact: true }).first()).toBeVisible();
     await capturar(page, `revisao-${largura}-revisada`);
   });

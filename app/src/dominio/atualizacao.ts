@@ -57,6 +57,10 @@ export function statusAtualizacao(a: Atualizacao, hoje: string = hojeIso()) {
   if (a.fase === 'ABERTA') return { texto: `Responda sua atualização até ${data}`, tipo: 'atencao' as const };
   return { texto: `Sua atualização é em ${a.diasParaData} dias (${data})`, tipo: 'neutro' as const };
 }
+/** Linha do topo da revisão: o que o feedback faz. Só enquanto a atualização enviada espera a resposta (D7, 02/12). */
+export const EXPLICACAO_DA_REVISAO = "O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.";
+export const explicacaoDaRevisao = (a: Pick<Atualizacao, 'enviadaEm' | 'feedback'>, podeResponder: boolean) =>
+  podeResponder && a.enviadaEm && !a.feedback ? EXPLICACAO_DA_REVISAO : null;
 export const temAcaoAtualizacao = (a: Atualizacao) => a.fase === 'ABERTA' || a.fase === 'ATRASADA' || !!a.feedback?.naoLido;
 /** Atualização de uma pasta: a vigente (pode ainda não ter linha gravada) ou a do histórico; null se nunca houve. */
 export function atualizacaoDaPasta(pastaId: string, atual: Atualizacao | null | undefined, historico: readonly Atualizacao[]) {
