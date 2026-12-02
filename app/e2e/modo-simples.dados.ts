@@ -124,7 +124,12 @@ export async function abrirModelo(page: Page, a: Abertura) {
 
 export const segmentoDoModo = (page: Page) => page.getByRole('radiogroup', { name: 'Modo do editor', exact: true });
 export const radioDoModo = (page: Page, modo: 'Simples' | 'Avançado') => segmentoDoModo(page).getByRole('radio', { name: modo, exact: true });
-export const painelDeVoltar = (page: Page) => page.getByRole('alertdialog', { name: 'Mudar para o modo Simples?' });
+/** O aviso de voltar ao Simples é uma `Folha` (02/12): diálogo com o nome do título. */
+export const painelDeVoltar = (page: Page) => page.getByRole('dialog', { name: 'Mudar para o modo Simples?' });
+/** A linha do exercício no aviso de voltar (nome e recursos, " · "). */
+export const linhaDoAviso = (painel: Locator, nome: string) => painel.getByRole('listitem').filter({ has: painel.page().getByText(nome, { exact: true }) });
+/** Cartão do modo no "Novo treino": o nome acessível começa com "Simples" (", recomendado" sem preferência) ou "Avançado". */
+export const cartaoDoModo = (folha: Locator, modo: 'Simples' | 'Avançado') => folha.getByRole('radiogroup', { name: 'Como você quer montar' }).getByRole('radio', { name: new RegExp(`^${modo}[,.]`) });
 export const naoSalvo = (page: Page) => page.getByText('Alterações não salvas', { exact: true });
 
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

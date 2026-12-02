@@ -1,16 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Configuracao, ConteudoTreino } from '../../api/tipos';
 import { rotuloDaSessao } from '../../dominio/editorTreino';
-import { avancadosDoPlano, textoDoAvisoDeVoltar, type ExercicioAvancado } from '../../dominio/modoSimples';
+import { avancadosDoPlano, type ExercicioAvancado } from '../../dominio/modoSimples';
 import type { ModoDoEditor } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
-import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { Folha } from '../../ui/Folha';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Texto } from '../../ui/Texto';
 
 /**
@@ -32,13 +34,21 @@ const OPCOES: { valor: ModoDoEditor; rotulo: string }[] = [
 
 const SOBRE_OS_MODOS = 'Simples: uma linha por exercício, com séries, repetições e descanso. Avançado: a tabela de séries completa (aquecimento, técnicas, carga em %). O treino é o mesmo nos dois e o aluno vê igual.';
 
-/** Linhas do aviso de voltar antes do "e mais N exercícios": o painel não vira uma lista que rola. */
-const LINHAS_NO_AVISO = 6;
+/** Painel do aviso no PC (02/12): cabe o nome e os recursos na mesma linha. No celular a folha ocupa a tela. */
+const LARGURA_DO_AVISO = 680;
+
+/** "3 exercícios usam recursos do Avançado. Eles continuam…": a frase do topo do aviso, no singular com um só. */
+export function resumoDoAvisoDeVoltar(n: number): string {
+  return n === 1
+    ? '1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.'
+    : `${n} exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.`;
+}
 
 /**
  * Segmentado Simples · Avançado (D14: o `Escolha compacta` de seleção neutra, como Faixa · Exata · AMRAP) com o ⓘ ao lado.
  * Do Avançado para o Simples com exercícios que o Simples não edita, o painel lista quais e por quê antes de trocar; sem
- * nenhum, e do Simples para o Avançado, troca direto. A conta (`avancadosDoPlano`) só roda no clique.
+ * nenhum, e do Simples para o Avançado, troca direto. A conta (`avancadosDoPlano`) só roda no clique. O aviso é uma `Folha`
+ * (02/12): lista inteira rolando no corpo, título e botões fixos; fechar (X, Esc, fora) é o mesmo que continuar no Avançado.
  */
 export function SegmentoDoModo({ modo, aoMudar, conteudo, config }: {
   modo: ModoDoEditor;
@@ -61,38 +71,56 @@ export function SegmentoDoModo({ modo, aoMudar, conteudo, config }: {
       <Escolha descricao="Modo do editor" compacta opcoes={OPCOES} valor={modo} aoMudar={escolher} />
       <DicaDeTexto rotulo="Sobre os modos" texto={SOBRE_OS_MODOS} aoMudar={setDicaAberta} />
       {pendentes ? (
-        <PainelConfirmacao
+        <Folha
           visivel
           titulo="Mudar para o modo Simples?"
-          mensagem="Estes exercícios usam recursos que o Simples não mostra. Eles continuam no treino, iguais, e aparecem com o selo “Avançado” só para ver. Para editar, volte ao Avançado."
-          rotuloConfirmar="Mudar para o Simples"
-          rotuloCancelar="Continuar no Avançado"
-          aoCancelar={() => setPendentes(null)}
-          aoConfirmar={() => { setPendentes(null); aoMudar('SIMPLES'); }}>
+          largura={LARGURA_DO_AVISO}
+          telaCheiaNoCelular
+          aoFechar={() => setPendentes(null)}
+          rodape={
+            <>
+              <Botao rotulo="Continuar no Avançado" tipo="secundario" aoTocar={() => setPendentes(null)} />
+              {/* A Folha ocupa uma entrada do histórico (web): o `?modo=` só é gravado depois que ela a devolve, senão o
+                  fechar voltaria para a URL antiga. */}
+              <Botao rotulo="Mudar para o Simples" aoTocar={() => { setPendentes(null); depoisDeFecharAsFolhas(() => aoMudar('SIMPLES')); }} />
+            </>
+          }>
+          <Texto>{resumoDoAvisoDeVoltar(pendentes.length)}</Texto>
           <ListaDoAviso lista={pendentes} conteudo={conteudo} />
-        </PainelConfirmacao>
+        </Folha>
       ) : null}
     </View>
   );
 }
 
-/** Os exercícios avançados agrupados pela sessão (na ordem do plano), até `LINHAS_NO_AVISO` linhas e o resto contado. */
+/**
+ * Todos os exercícios avançados, agrupados pela sessão (na ordem do plano), num cartão com divisórias finas por sessão: o
+ * nome à esquerda e os recursos em texto suave à direita (no celular, embaixo do nome), separados por " · " como no "Este
+ * exercício usa" do editor. Com uma sessão só, sem o rótulo dela.
+ */
 function ListaDoAviso({ lista, conteudo }: { lista: ExercicioAvancado[]; conteudo: Pick<ConteudoTreino, 'sessoes'> }) {
   const { cores } = useTema();
-  const mostrados = lista.slice(0, LINHAS_NO_AVISO);
-  const resto = lista.length - mostrados.length;
+  const emLinha = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
+  const comRotulo = conteudo.sessoes.length > 1;
   const grupos = conteudo.sessoes
-    .map((s, i) => ({ uid: s.uid, rotulo: rotuloDaSessao(s, i), linhas: textoDoAvisoDeVoltar(mostrados.filter((e) => e.sessaoUid === s.uid)) }))
-    .filter((g) => g.linhas.length > 0);
+    .map((s, i) => ({ uid: s.uid, rotulo: rotuloDaSessao(s, i), exercicios: lista.filter((e) => e.sessaoUid === s.uid) }))
+    .filter((g) => g.exercicios.length > 0);
   return (
-    <View style={estilos.lista}>
+    <View style={estilos.grupos}>
       {grupos.map((g) => (
         <View key={g.uid} style={estilos.grupo}>
-          {conteudo.sessoes.length > 1 ? <Texto variante="rotulo" cor={cores.texto}>{g.rotulo}</Texto> : null}
-          {g.linhas.map((l, i) => <Texto key={i} variante="suave">{`• ${l}`}</Texto>)}
+          {comRotulo ? <Texto variante="rotulo" cor={cores.texto}>{g.rotulo}</Texto> : null}
+          <View role="list" aria-label={comRotulo ? g.rotulo : 'Exercícios com recursos do Avançado'} style={[estilos.cartao, { borderColor: cores.borda }]}>
+            {g.exercicios.map((e, i) => (
+              <View key={e.exercicioUid} role="listitem"
+                style={[estilos.item, emLinha ? estilos.itemEmLinha : null, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.divisor } : null]}>
+                <Texto style={estilos.nome}>{e.nome.trim() || 'Exercício sem nome'}</Texto>
+                <Texto variante="pequeno" style={emLinha ? estilos.recursosEmLinha : null}>{e.motivos.join(' · ')}</Texto>
+              </View>
+            ))}
+          </View>
         </View>
       ))}
-      {resto > 0 ? <Texto variante="suave">{`e mais ${resto} ${resto === 1 ? 'exercício' : 'exercícios'}`}</Texto> : null}
     </View>
   );
 }
@@ -100,6 +128,12 @@ function ListaDoAviso({ lista, conteudo }: { lista: ExercicioAvancado[]; conteud
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), alignSelf: 'flex-start' },
   porCima: { zIndex: 10 },
-  lista: { gap: espaco(1.5) },
-  grupo: { gap: espaco(0.5) },
+  grupos: { gap: espaco(2) },
+  grupo: { gap: espaco(0.75) },
+  cartao: { borderWidth: 1, borderRadius: RAIO },
+  item: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1), gap: 2 },
+  // No PC o nome e os recursos dividem a linha; recurso longo quebra à direita, nunca corta.
+  itemEmLinha: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: espaco(2) },
+  nome: { flexShrink: 1 },
+  recursosEmLinha: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
 });

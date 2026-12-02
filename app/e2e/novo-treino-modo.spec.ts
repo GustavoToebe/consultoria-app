@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
-import { abrirPasta, novoNaPasta, PLANO_NOVO_ID, radioDoModo } from './modo-simples.dados';
+import { abrirPasta, cartaoDoModo, novoNaPasta, PLANO_NOVO_ID, radioDoModo } from './modo-simples.dados';
 
 /**
  * "Novo treino" com a escolha do modo do editor (`docs/planos/modo-simples-do-editor.md`, D5, D6 e D16): sem preferência,
- * "Simples (recomendado)" marcado e o interruptor desligado; "Usar este modo nos próximos treinos" grava a preferência no
+ * o cartão "Simples" com o selo "Recomendado" marcado e o interruptor desligado; "Usar este modo nos próximos treinos" grava a preferência no
  * aparelho e o editor abre com `?modo=`; dieta e mobilidade não têm a seção; "Aparência e preferências" tem a linha "Modo
  * do editor de treino" e o "Restaurar padrão" a volta a "Escolher a cada treino novo". Só dados fictícios.
  */
@@ -17,15 +17,29 @@ for (const largura of [390, 1280]) {
   test(`sem preferência: Simples recomendado; Avançado com o interruptor grava e o próximo já abre no Avançado (${largura}px)`, async ({ page }) => {
     const { api, pasta } = await abrirPasta(page, largura);
     const folha = await novoNaPasta(page, pasta);
-    const montar = folha.getByRole('radiogroup', { name: 'Como você quer montar' });
-    await expect(montar.getByRole('radio', { name: 'Simples (recomendado)', exact: true })).toBeChecked();
-    await expect(montar.getByRole('radio', { name: 'Avançado', exact: true })).not.toBeChecked();
-    await expect(folha.getByText('Uma linha por exercício: séries, repetições e descanso. Dá para trocar no topo do editor.', { exact: true })).toBeVisible();
+    const simples = cartaoDoModo(folha, 'Simples');
+    const avancado = cartaoDoModo(folha, 'Avançado');
+    await expect(simples).toBeChecked();
+    await expect(simples).toHaveAccessibleName(/^Simples, recomendado\. Uma linha por exercício: séries, repetições e descanso/);
+    await expect(simples.getByText('Recomendado', { exact: true })).toBeVisible();
+    await expect(avancado).not.toBeChecked();
+    await expect(folha.getByText('Tabela completa: aquecimento, feeder, back off, técnicas e % de carga', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Dá para abrir um treino simples no avançado depois, sem perder nada.', { exact: true })).toBeVisible();
     const lembrar = folha.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ });
     await expect(lembrar).not.toBeChecked();
 
-    await montar.getByRole('radio', { name: 'Avançado', exact: true }).click();
-    await expect(folha.getByText('A tabela de séries completa: tipos, técnicas, carga em % e aquecimento.', { exact: true })).toBeVisible();
+    // Teclado: só o marcado no Tab; seta para a direita marca o Avançado, para a esquerda volta.
+    await expect(simples).toHaveAttribute('tabindex', '0');
+    await expect(avancado).toHaveAttribute('tabindex', '-1');
+    await simples.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(avancado).toBeChecked();
+    await expect(avancado).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(simples).toBeChecked();
+
+    await avancado.click();
+    await expect(avancado).toBeChecked();
     await lembrar.click();
     await expect(lembrar).toBeChecked();
     await folha.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
@@ -34,13 +48,13 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => preferencias(page)).toContain('"modoDoEditor":"AVANCADO"');
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
 
-    // O próximo "Novo treino" já vem no Avançado, sem o "(recomendado)" e com o interruptor ligado.
+    // O próximo "Novo treino" já vem no Avançado, sem o selo "Recomendado" e com o interruptor ligado.
     const segunda = await abrirPasta(page, largura);
     const outra = await novoNaPasta(page, segunda.pasta);
-    const montar2 = outra.getByRole('radiogroup', { name: 'Como você quer montar' });
-    await expect(montar2.getByRole('radio', { name: 'Avançado', exact: true })).toBeChecked();
-    await expect(montar2.getByRole('radio', { name: 'Simples', exact: true })).not.toBeChecked();
-    await expect(montar2.getByRole('radio', { name: 'Simples (recomendado)', exact: true })).toHaveCount(0);
+    await expect(cartaoDoModo(outra, 'Avançado')).toBeChecked();
+    await expect(cartaoDoModo(outra, 'Simples')).not.toBeChecked();
+    await expect(cartaoDoModo(outra, 'Simples')).toHaveAccessibleName(/^Simples\. /);
+    await expect(outra.getByText('Recomendado', { exact: true })).toHaveCount(0);
     await expect(outra.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ })).toBeChecked();
     expect(api.errosDaPagina).toEqual([]);
     expect(segunda.api.errosDaPagina).toEqual([]);

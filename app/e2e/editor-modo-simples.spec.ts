@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { linhaDaSerie } from './linhaDaSerie';
 import {
   abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
-  esteiraComZona, inclinadoAvancado, linhaSimples, naoSalvo, painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supinoSimples, topoDo,
+  esteiraComZona, inclinadoAvancado, linhaDoAviso, linhaSimples, naoSalvo, painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supinoSimples, topoDo,
 } from './modo-simples.dados';
 
 /**
@@ -110,16 +110,26 @@ for (const largura of [1280, 390]) {
     await radioDoModo(page, 'Simples').click();
     const painel = painelDeVoltar(page);
     await expect(painel).toBeVisible();
-    await expect(painel.getByText('• Supino inclinado: 2 séries de aquecimento, FS, Back off', { exact: true })).toBeVisible();
-    await expect(painel.getByText('• Paralelas: Rest pause', { exact: true })).toBeVisible();
-    await expect(painel.getByText('• Esteira: Cardio com distância, ritmo ou intervalos', { exact: true })).toBeVisible();
+    await expect(painel.getByText('3 exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.', { exact: true })).toBeVisible();
+    await expect(painel.getByRole('listitem')).toHaveCount(3);
+    await expect(linhaDoAviso(painel, 'Supino inclinado').getByText('2 séries de aquecimento · FS · Back off', { exact: true })).toBeVisible();
+    await expect(linhaDoAviso(painel, 'Paralelas').getByText('Rest pause', { exact: true })).toBeVisible();
+    await expect(linhaDoAviso(painel, 'Esteira').getByText('Cardio com distância, ritmo ou intervalos', { exact: true })).toBeVisible();
     await expect(painel.getByText(/Supino reto/)).toHaveCount(0);
+    await expect(painel.getByText(/^e mais/)).toHaveCount(0);
+    await semRolagemHorizontal(page);
 
     // "Continuar no Avançado" fica onde estava.
     await painel.getByRole('button', { name: 'Continuar no Avançado', exact: true }).click();
     await expect(painel).toHaveCount(0);
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
     expect(page.url()).not.toContain('modo=simples');
+    // Esc também é "continuar no Avançado".
+    await radioDoModo(page, 'Simples').click();
+    await expect(painel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(painel).toHaveCount(0);
+    await expect(radioDoModo(page, 'Avançado')).toBeChecked();
 
     await radioDoModo(page, 'Simples').click();
     await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();

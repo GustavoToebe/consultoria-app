@@ -2,7 +2,7 @@
 import { exercicio, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import type { ModoDoEditor } from '../../dominio/preferencias';
-import { SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
+import { resumoDoAvisoDeVoltar, SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
 
 /**
  * Modo do editor (docs/planos/modo-simples-do-editor.md, D16): URL > preferência > Avançado; o segmentado troca direto,
@@ -18,7 +18,11 @@ jest.mock('../../ui/Texto', () => ({
 }));
 jest.mock('../../ui/DicaDeTexto', () => ({ DicaDeTexto: () => null }));
 jest.mock('../../ui/Escolha', () => ({ Escolha: (p: object) => require('react').createElement('Escolha', p) }));
-jest.mock('../../ui/PainelConfirmacao', () => ({ PainelConfirmacao: (p: object) => require('react').createElement('Painel', p) }));
+// A folha vira um nó "Painel" com as props (título, largura, rodapé); o rodapé é renderizado para achar os botões.
+jest.mock('../../ui/Folha', () => ({
+  Folha: ({ children, rodape, ...p }: { children?: unknown; rodape?: unknown }) => require('react').createElement('Painel', p, children, rodape),
+}));
+jest.mock('../../ui/Botao', () => ({ Botao: (p: object) => require('react').createElement('Botao', p) }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 type Raiz = import('react-test-renderer').ReactTestRenderer;
@@ -62,16 +66,64 @@ describe('SegmentoDoModo', () => {
     expect(painel()).toBeUndefined();
   });
 
-  it('com exercício avançado pergunta antes, com até 6 linhas e o resto contado', () => {
+  const textos = (raiz: Raiz) => raiz.root.findAllByType(require('react-native').Text).map((t) => String(t.props.children));
+  const botao = (raiz: Raiz, rotulo: string) => raiz.root.findAllByType('Botao' as never).find((b) => b.props.rotulo === rotulo);
+
+  it('com exercício avançado pergunta antes: todos listados, sem "e mais", com os recursos e o resumo no plural', () => {
     const { raiz, aoMudar, escolher, painel } = montar('AVANCADO', [simples, ...Array.from({ length: 8 }, (_, i) => emGrupo(i))]);
     escolher('SIMPLES');
     expect(aoMudar).not.toHaveBeenCalled();
-    expect(painel().props.rotuloConfirmar).toBe('Mudar para o Simples');
-    const textos = raiz.root.findAllByType(require('react-native').Text).map((t) => String(t.props.children));
-    expect(textos.filter((t) => t.startsWith('• '))).toHaveLength(6);
-    expect(textos).toContain('e mais 2 exercícios');
-    Renderer.act(() => painel().props.aoConfirmar());
+    expect(painel().props.titulo).toBe('Mudar para o modo Simples?');
+    expect(painel().props.largura).toBeGreaterThanOrEqual(640);
+    expect(painel().props.largura).toBeLessThanOrEqual(720);
+    expect(painel().props.telaCheiaNoCelular).toBe(true);
+    const lidos = textos(raiz);
+    expect(lidos).toContain(resumoDoAvisoDeVoltar(8));
+    for (let i = 0; i < 8; i++) expect(lidos).toContain(`Remada ${i}`);
+    expect(lidos).not.toContain('Supino');
+    expect(lidos.some((t) => t.startsWith('e mais'))).toBe(false);
+    expect(raiz.root.findAll((n) => n.props.role === 'listitem' && typeof n.type === 'string')).toHaveLength(8);
+    Renderer.act(() => botao(raiz, 'Mudar para o Simples')?.props.aoTocar());
     expect(aoMudar).toHaveBeenCalledWith('SIMPLES');
+    expect(painel()).toBeUndefined();
+  });
+
+  it('"Continuar no Avançado" e fechar (X, Esc, fora) não trocam', () => {
+    const { raiz, aoMudar, escolher, painel } = montar('AVANCADO', [emGrupo(1)]);
+    escolher('SIMPLES');
+    expect(botao(raiz, 'Continuar no Avançado')?.props.tipo).toBe('secundario');
+    Renderer.act(() => botao(raiz, 'Continuar no Avançado')?.props.aoTocar());
+    expect(painel()).toBeUndefined();
+    escolher('SIMPLES');
+    Renderer.act(() => painel().props.aoFechar());
+    expect(painel()).toBeUndefined();
+    expect(aoMudar).not.toHaveBeenCalled();
+  });
+
+  it('agrupa por sessão com o rótulo dela; com uma sessão só, sem rótulo', () => {
+    const aoMudar = jest.fn();
+    let raiz!: Raiz;
+    const sessoes = [
+      { ...sessao('s1', [emGrupo(1)]), nome: 'Peito', diaSemana: 1 },
+      { ...sessao('s2', [simples]), nome: 'Ombro', diaSemana: 2 },
+      { ...sessao('s3', [emGrupo(2), emGrupo(3)]), nome: 'Costas', diaSemana: 3 },
+    ];
+    Renderer.act(() => { raiz = Renderer.create(<SegmentoDoModo modo="AVANCADO" aoMudar={aoMudar} conteudo={{ sessoes }} config={CONFIGURACAO_PADRAO} />); });
+    Renderer.act(() => { raiz.root.findByType('Escolha' as never).props.aoMudar('SIMPLES'); });
+    const listas = raiz.root.findAll((n) => n.props.role === 'list' && typeof n.type === 'string').map((n) => n.props['aria-label']);
+    expect(listas).toEqual(['Seg · Peito', 'Qua · Costas']);
+    expect(textos(raiz)).toContain(resumoDoAvisoDeVoltar(3));
+
+    const uma = montar('AVANCADO', [emGrupo(1)]);
+    uma.escolher('SIMPLES');
+    const rotulos = uma.raiz.root.findAll((n) => n.props.role === 'list' && typeof n.type === 'string').map((n) => n.props['aria-label']);
+    expect(rotulos).toEqual(['Exercícios com recursos do Avançado']);
+    expect(textos(uma.raiz)).toContain(resumoDoAvisoDeVoltar(1));
+  });
+
+  it('resumo no singular e no plural', () => {
+    expect(resumoDoAvisoDeVoltar(1)).toBe('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.');
+    expect(resumoDoAvisoDeVoltar(17)).toBe('17 exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.');
   });
 
   it('do Simples para o Avançado troca direto', () => {

@@ -63,7 +63,9 @@ jest.mock('../ui/Campos', () => ({
 }));
 jest.mock('../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../ui/Estados', () => ({ MensagemErro: () => null, Vazio: () => null }));
-jest.mock('../ui/Selo', () => ({ Selo: () => null }));
+jest.mock('../ui/Selo', () => ({
+  Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
+}));
 jest.mock('../ui/EntradaEmCascata', () => ({ EntradaEmCascata: ({ children }: { children?: unknown }) => children, usePrimeiraLista: () => false }));
 jest.mock('../ui/FolhaPdfDieta', () => ({ FolhaPdfDieta: () => null }));
 jest.mock('./CopiarParaAluno', () => ({ CopiarParaAluno: () => null }));
@@ -92,6 +94,13 @@ const PASTA: PastaResumo = {
 function achar(raiz: Raiz, rotulo: string) {
   return raiz.root.findAll((n) => n.props.accessibilityLabel === rotulo && typeof n.props.onPress === 'function').at(-1);
 }
+
+/** O cartão do modo cujo nome acessível começa com `inicio` ("Simples", "Avançado"). */
+function radio(raiz: Raiz, inicio: string) {
+  return raiz.root.findAll((n) => n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel).startsWith(inicio)).at(-1);
+}
+
+const textos = (raiz: Raiz) => raiz.root.findAllByType(require('react-native').Text).map((t) => String(t.props.children));
 
 async function tocar(raiz: Raiz, rotulo: string) {
   const alvo = achar(raiz, rotulo);
@@ -126,31 +135,60 @@ beforeEach(() => {
 });
 
 describe('modo do editor no "Novo treino"', () => {
-  it('nunca escolheu: Simples recomendado e marcado, interruptor desligado, não grava e abre no simples', async () => {
+  it('nunca escolheu: cartão Simples marcado com o selo "Recomendado", interruptor desligado, não grava e abre no simples', async () => {
     const raiz = await abrirNovo('treino');
-    expect(achar(raiz, 'Simples (recomendado)')?.props.accessibilityState).toEqual({ checked: true });
+    const grupo = raiz.root.findAll((n) => n.props.role === 'radiogroup' && n.props['aria-label'] === 'Como você quer montar');
+    expect(grupo.length).toBeGreaterThan(0);
+    expect(radio(raiz, 'Simples, recomendado. Uma linha por exercício')?.props.accessibilityState).toEqual({ checked: true });
+    expect(radio(raiz, 'Avançado. Tabela completa')?.props.accessibilityState).toEqual({ checked: false });
+    expect(textos(raiz)).toContain('Recomendado');
+    expect(textos(raiz)).toContain('Dá para abrir um treino simples no avançado depois, sem perder nada.');
     expect(achar(raiz, 'Usar este modo nos próximos treinos')?.props.accessibilityState).toEqual({ checked: false });
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
   });
 
-  it('interruptor ligado grava o modo escolhido e abre nele', async () => {
+  it('interruptor ligado grava o modo escolhido (cartão tocado) e abre nele', async () => {
     const raiz = await abrirNovo('treino');
-    await tocar(raiz, 'Avançado');
+    await Renderer.act(async () => { (radio(raiz, 'Avançado')?.props.onPress as () => void)(); });
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
     await tocar(raiz, 'Usar este modo nos próximos treinos');
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).toHaveBeenCalledWith({ modoDoEditor: 'AVANCADO' });
     expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=avancado');
   });
 
-  it('com preferência guardada: abre nela, sem "(recomendado)", e o interruptor já vem ligado', async () => {
+  it('teclado: setas trocam o cartão marcado, só o marcado fica no Tab, Espaço não desmarca', async () => {
+    const raiz = await abrirNovo('treino');
+    const teclar = async (inicio: string, key: string) => {
+      const preventDefault = jest.fn();
+      await Renderer.act(async () => { (radio(raiz, inicio)?.props.onKeyDown as (e: object) => void)({ key, preventDefault }); });
+      return preventDefault;
+    };
+    expect(radio(raiz, 'Simples')?.props.tabIndex).toBe(0);
+    expect(radio(raiz, 'Avançado')?.props.tabIndex).toBe(-1);
+    expect(await teclar('Simples', 'ArrowRight')).toHaveBeenCalled();
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(radio(raiz, 'Avançado')?.props.tabIndex).toBe(0);
+    await teclar('Avançado', 'ArrowDown');
+    expect(radio(raiz, 'Simples')?.props.accessibilityState).toEqual({ checked: true });
+    await teclar('Simples', 'ArrowLeft');
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    await teclar('Avançado', ' ');
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(await teclar('Avançado', 'Tab')).not.toHaveBeenCalled();
+  });
+
+  it('com preferência guardada: abre nela, sem o selo "Recomendado", e o interruptor já vem ligado', async () => {
     mockTema.modoDoEditor = 'AVANCADO';
     const raiz = await abrirNovo('treino');
-    expect(achar(raiz, 'Simples (recomendado)')).toBeUndefined();
-    expect(achar(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
+    expect(textos(raiz)).not.toContain('Recomendado');
+    expect(radio(raiz, 'Simples, recomendado')).toBeUndefined();
+    expect(radio(raiz, 'Simples. Uma linha por exercício')?.props.accessibilityState).toEqual({ checked: false });
+    expect(radio(raiz, 'Avançado')?.props.accessibilityState).toEqual({ checked: true });
     expect(achar(raiz, 'Usar este modo nos próximos treinos')?.props.accessibilityState).toEqual({ checked: true });
-    await tocar(raiz, 'Simples');
+    await Renderer.act(async () => { (radio(raiz, 'Simples')?.props.onPress as () => void)(); });
     await tocar(raiz, 'Usar este modo nos próximos treinos');
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
@@ -159,7 +197,8 @@ describe('modo do editor no "Novo treino"', () => {
 
   it.each<TipoPlano>(['dieta', 'mobilidade'])('%s: sem a pergunta e abre na rota de sempre', async (tipo) => {
     const raiz = await abrirNovo(tipo);
-    expect(raiz.root.findAll((n) => n.props.accessibilityLabel === 'escolha:Como você quer montar')).toHaveLength(0);
+    expect(raiz.root.findAll((n) => n.props['aria-label'] === 'Como você quer montar')).toHaveLength(0);
+    expect(radio(raiz, 'Simples')).toBeUndefined();
     expect(achar(raiz, 'Usar este modo nos próximos treinos')).toBeUndefined();
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
