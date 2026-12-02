@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { linhaDaSerie } from './linhaDaSerie';
 import {
-  abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
+  abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, crucifixoComRir, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
   esteiraComZona, inclinadoAvancado, linhaDoAviso, linhaSimples, naoSalvo, painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supinoSimples, topoDo,
 } from './modo-simples.dados';
 
@@ -64,7 +64,8 @@ for (const largura of [1280, 390]) {
     expect(peito.exercicios.map((e) => e.nome)).toEqual(['Supino reto', 'Crucifixo']);
     for (const e of peito.exercicios) {
       expect(e.series).toHaveLength(4);
-      for (const s of e.series) expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 10, repsMax: 12, descansoSegundos: 90 });
+      // Nasce sem RIR nem observação (a metodologia padrão daria RIR 0 à WS): o exercício criado no Simples é simples (D19).
+      for (const s of e.series) expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 10, repsMax: 12, descansoSegundos: 90, esforco: null, alvoExtra: null });
       expect(new Set(e.series.map((s) => s.uid)).size).toBe(4);
     }
 
@@ -159,7 +160,39 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('treino colado abre no modo preferido: o só de trabalho editável e o com aquecimento, FS, Back off e % como Avançado', async ({ page }) => {
+test('RIR igual em todas as séries é Avançado: painel, selo e só leitura; o sem RIR segue editável (D19)', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoComRir()])) });
+  await radioDoModo(page, 'Simples').click();
+  const painel = painelDeVoltar(page);
+  await expect(painel.getByText('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.', { exact: true })).toBeVisible();
+  await expect(linhaDoAviso(painel, 'Crucifixo').getByText('RIR', { exact: true })).toBeVisible();
+  await expect(painel.getByText(/Supino reto/)).toHaveCount(0);
+  await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
+  await expect(radioDoModo(page, 'Simples')).toBeChecked();
+
+  await abrirExercicio(page, 'Crucifixo');
+  await expect(topoDo(page, 'crucifixo-rir').getByText('Avançado', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Este exercício usa: RIR\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
+  await expect(linhaSimples(page, 'Crucifixo')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar no Avançado: Crucifixo', exact: true })).toBeVisible();
+  // O exercício sem RIR continua editável na linha.
+  await abrirExercicio(page, 'Supino reto');
+  await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
+  // De 4 para 5 séries a nova não leva RIR nem observação.
+  await escolherNaLinha(page, 'Séries de Supino reto', '5');
+  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await expect.poll(() => salvos.length).toBe(1);
+  const [peito] = salvos[0].sessoes;
+  const supino = peito.exercicios.find((e) => e.nome === 'Supino reto');
+  expect(supino?.series).toHaveLength(5);
+  for (const s of supino?.series ?? []) expect(s).toMatchObject({ esforco: null, alvoExtra: null });
+  // O RIR do Crucifixo segue gravado, intacto.
+  for (const s of peito.exercicios.find((e) => e.nome === 'Crucifixo')?.series ?? []) expect(s).toMatchObject({ esforco: { rir: 2 } });
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('treino colado abre no modo preferido: com a metodologia padrão a WS já vem com RIR 0, então tudo o que foi colado é Avançado (D19)', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(), preferencias: { modoDoEditor: 'SIMPLES' } });
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
   await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
@@ -178,12 +211,13 @@ test('treino colado abre no modo preferido: o só de trabalho editável e o com 
   await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toHaveCount(0);
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
+  // O importador usa o RIR 0 que a metodologia padrão dá à WS; com RIR a linha não mostraria o dado, então é Avançado (D19).
   await abrirExercicio(page, 'Puxada fictícia');
-  await expect(linhaSimples(page, 'Puxada fictícia')).toHaveAccessibleName(/^Séries de Puxada fictícia: 3 séries de WS, 8 a 12 repetições, sem descanso$/);
-  await expect(controle(page, 'Séries de Puxada fictícia')).toBeEnabled();
+  await expect(page.getByText(/^Este exercício usa: RIR\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
+  await expect(linhaSimples(page, 'Puxada fictícia')).toHaveCount(0);
 
   await abrirExercicio(page, 'Remada fictícia na polia');
-  await expect(page.getByText(/^Este exercício usa: 1 série de aquecimento · FS · Back off\./)).toBeVisible();
+  await expect(page.getByText(/^Este exercício usa: 1 série de aquecimento · FS · Back off · RIR\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar no Avançado: Remada fictícia na polia', exact: true })).toBeVisible();
   await expect(linhaSimples(page, 'Remada fictícia na polia')).toHaveCount(0);
   // D7: o selo "Avançado" no exercício (o de situação, se houver, vem antes; aqui não há pendência).

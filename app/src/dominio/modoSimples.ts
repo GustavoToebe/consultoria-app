@@ -66,8 +66,9 @@ function chaveDaCarga(s: Serie): string {
 }
 
 const chaveDeReps = (s: Serie): string => (s.amrap ? 'A' : `${s.repsMin ?? ''}-${s.repsMax ?? ''}`);
-const chaveDoEsforco = (s: Serie): string => `${s.esforco?.rir ?? ''}/${s.esforco?.rpe ?? ''}`;
-const chaveDaObservacao = (s: Serie): string => s.alvoExtra?.trim() ?? '';
+const temRir = (s: Serie): boolean => s.esforco?.rir != null;
+const temRpe = (s: Serie): boolean => s.esforco?.rpe != null;
+const temObservacao = (s: Serie): boolean => !!s.alvoExtra?.trim();
 const chaveDoDescanso = (s: Serie): string => String(s.descansoSegundos ?? '');
 
 /** Cardio só com a duração: sem distância, ritmo, zona, intervalos, intervalado, protocolo, aquecimento nem recuperação. */
@@ -82,7 +83,8 @@ function motivosDoCardio(series: Serie[]): string[] {
   const motivos: string[] = [];
   if (valoresUnicos(series.map((s) => String(s.cardio?.duracaoMin ?? ''))) > 1) motivos.push('Duração diferente por série');
   if (valoresUnicos(series.map(chaveDoDescanso)) > 1) motivos.push('Descanso diferente por série');
-  if (valoresUnicos(series.map(chaveDaObservacao)) > 1) motivos.push('Observação diferente por série');
+  // D3 (02/12): a linha não mostra a observação da série, então qualquer uma já é Avançado (o Simples nunca esconde dado).
+  if (series.some(temObservacao)) motivos.push('Observação da série');
   return motivos;
 }
 
@@ -110,15 +112,19 @@ function motivosDaForca(series: Serie[], config: Configuracao | null | undefined
     else if (valoresUnicos(daBase.map(chaveDaCarga)) > 1) motivos.push('Carga diferente por série');
     if (valoresUnicos(daBase.map(chaveDeReps)) > 1) motivos.push('Repetições diferentes por série');
     if (valoresUnicos(daBase.map(chaveDoDescanso)) > 1) motivos.push('Descanso diferente por série');
-    if (valoresUnicos(daBase.map(chaveDoEsforco)) > 1) motivos.push(daBase.some((s) => s.esforco?.rpe != null) ? 'Esforço por série' : 'RIR por série');
-    if (valoresUnicos(daBase.map(chaveDaObservacao)) > 1) motivos.push('Observação diferente por série');
   }
+  // D3 (02/12): RIR, RPE e observação da série não aparecem na linha; qualquer um preenchido (mesmo igual em todas as séries)
+  // é Avançado, para o Simples nunca esconder dado da série.
+  if (series.some(temRir)) motivos.push('RIR');
+  if (series.some(temRpe)) motivos.push('RPE');
+  if (series.some(temObservacao)) motivos.push('Observação da série');
   return motivos;
 }
 
 /**
- * Por que o exercício não cabe na linha simples (D2 a D4 do plano); vazio = simples. Série de trabalho do mesmo tipo e
- * iguais entre si, sem técnica nem % e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
+ * Por que o exercício não cabe na linha simples (D2 a D4 e D19 do plano); vazio = simples. Série de trabalho do mesmo tipo e
+ * iguais entre si, sem técnica, sem % e sem RIR, RPE nem observação da série (a linha não os mostra: o Simples nunca esconde
+ * dado da série) e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
  * observação, alternativas, progressão e vídeo são do cartão e nunca tornam o exercício avançado.
  */
 export function motivosAvancados(ex: ExercicioPlano, config: Configuracao | null | undefined): string[] {
@@ -142,10 +148,19 @@ export function linhaSimples(ex: ExercicioPlano, config: Configuracao | null | u
   };
 }
 
+/**
+ * O exercício que o editor cria no Simples nasce sem RIR, RPE nem observação de série: a metodologia padrão dá RIR 0 à
+ * WS, e com ele o exercício já nasceria Avançado (D19). Só vale para o que nasce no Simples; o que já existe nunca é limpo.
+ */
+export function paraOSimples(ex: ExercicioPlano): ExercicioPlano {
+  if (!ex.series.some((s) => s.esforco != null || s.alvoExtra != null)) return ex;
+  return { ...ex, series: ex.series.map((s) => ({ ...s, esforco: null, alvoExtra: null })) };
+}
+
 /** Muda a quantidade sem perder os uids: mantém as primeiras, soma clones da última (ou a série nova) ou tira do fim. */
 function comQuantidade(ex: ExercicioPlano, n: number, config: Configuracao | null | undefined): Serie[] {
   if (n <= ex.series.length) return ex.series.slice(0, n);
-  let series = ex.series.length ? ex.series : [novaSerie(config, undefined, ex.modalidade)];
+  let series = ex.series.length ? ex.series : [{ ...novaSerie(config, undefined, ex.modalidade), esforco: null }];
   while (series.length < n) series = duplicarSerie(series, series.length - 1);
   return series;
 }
@@ -205,18 +220,18 @@ export function aplicarLinhaSimples(
 
 /**
  * O exercício novo herda do de cima (só no simples, D9): quantidade, repetições e descanso (no cardio, a duração). Carga
- * volta à padrão da metodologia e a observação da série fica vazia; tipo e esforço são os do de cima (iguais entre as
- * séries, pois ele é simples). De cima avançado, vazio ou de outra natureza, o novo fica como está. Não toca no de cima.
+ * volta à padrão da metodologia; o de cima é simples, então não tem RIR, RPE nem observação de série para clonar. De cima
+ * avançado, vazio ou de outra natureza, o novo só nasce sem RIR e sem observação (D19). Não toca no de cima.
  */
 export function herdarDoDeCima(deCima: ExercicioPlano | null, novo: ExercicioPlano, config: Configuracao | null | undefined): ExercicioPlano {
-  if (!deCima || deCima.series.length === 0 || motivosAvancados(deCima, config).length) return novo;
+  if (!deCima || deCima.series.length === 0 || motivosAvancados(deCima, config).length) return paraOSimples(novo);
   const cardio = deCima.modalidade === 'CARDIO';
-  if (cardio !== (novo.modalidade === 'CARDIO')) return novo;
+  if (cardio !== (novo.modalidade === 'CARDIO')) return paraOSimples(novo);
   const series = deCima.series.map((s) => {
     const clone: Serie = { ...duplicarSerie([s], 0)[1], alvoExtra: null };
     return cardio ? clone : { ...clone, carga: novaSerie(config, clone.tipo ?? undefined, novo.modalidade).carga };
   });
-  return { ...novo, series };
+  return paraOSimples({ ...novo, series });
 }
 
 export interface ExercicioAvancado {

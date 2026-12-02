@@ -10,6 +10,7 @@ import {
   linhaSimples,
   motivosAvancados,
   OPCOES_DE_REPS,
+  paraOSimples,
   sessaoPreenchidaCom,
   textoDeReps,
   textoDoAvisoDeVoltar,
@@ -87,9 +88,26 @@ describe('motivosAvancados e linhaSimples', () => {
     expect(motivosAvancados(ex, CONFIG)).toEqual([]);
   });
 
-  it('esforço igual entre as séries é simples; carga fixa igual vira cargaKg', () => {
-    const ex = supino(iguais(3, { esforco: rir(1), carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }));
+  it('carga fixa igual vira cargaKg e continua simples (a linha mostra o valor)', () => {
+    const ex = supino(iguais(3, { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }));
     expect(linhaSimples(ex, CONFIG)).toMatchObject({ quantidade: 3, cargaKg: 40 });
+  });
+
+  it('RIR, RPE ou observação da série em qualquer série é Avançado, mesmo igual em todas (o Simples não esconde dado)', () => {
+    expect(motivosAvancados(supino(iguais(4, { esforco: rir(1) })), CONFIG)).toEqual(['RIR']);
+    expect(motivosAvancados(supino(iguais(4, { esforco: rir(0) })), CONFIG)).toEqual(['RIR']);
+    expect(motivosAvancados(supino(iguais(4, { esforco: rpe(8) })), CONFIG)).toEqual(['RPE']);
+    expect(motivosAvancados(supino(iguais(4, { alvoExtra: 'devagar' })), CONFIG)).toEqual(['Observação da série']);
+    expect(linhaSimples(supino(iguais(4, { esforco: rir(1) })), CONFIG)).toBeNull();
+    // Só em uma série também conta; observação em branco não conta.
+    const uma = iguais(3);
+    uma[2] = { ...uma[2], esforco: rir(2) };
+    expect(motivosAvancados(supino(uma), CONFIG)).toEqual(['RIR']);
+    expect(motivosAvancados(supino(iguais(3, { alvoExtra: '   ' })), CONFIG)).toEqual([]);
+    // RIR e observação juntos, na ordem RIR, RPE, observação.
+    const juntos = iguais(2, { esforco: rir(1), alvoExtra: 'nota' });
+    juntos[1] = { ...juntos[1], esforco: rpe(8) };
+    expect(motivosAvancados(supino(juntos), CONFIG)).toEqual(['RIR', 'RPE', 'Observação da série']);
   });
 
   it('aquecimento antes da WS: avançado, com o motivo no singular e no plural', () => {
@@ -110,7 +128,7 @@ describe('motivosAvancados e linhaSimples', () => {
     expect(motivosAvancados(ex, CONFIG)).toEqual(['Rest pause']);
   });
 
-  it('carga em %, carga diferente, reps, descanso e esforço diferentes', () => {
+  it('carga em %, carga diferente, reps e descanso diferentes', () => {
     expect(motivosAvancados(supino(iguais(3, { carga: carga('PERCENTUAL_WS', 80, 85) })), CONFIG)).toEqual(['Carga em %']);
     const outras = iguais(3);
     outras[1] = { ...outras[1], carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 30 } };
@@ -121,17 +139,9 @@ describe('motivosAvancados e linhaSimples', () => {
     const desc = iguais(3);
     desc[0] = { ...desc[0], descansoSegundos: 60 };
     expect(motivosAvancados(supino(desc), CONFIG)).toEqual(['Descanso diferente por série']);
-    const esf = iguais(3, { esforco: rir(1) });
-    esf[1] = { ...esf[1], esforco: rir(0) };
-    expect(motivosAvancados(supino(esf), CONFIG)).toEqual(['RIR por série']);
-    esf[2] = { ...esf[2], esforco: rpe(8) };
-    expect(motivosAvancados(supino(esf), CONFIG)).toEqual(['Esforço por série']);
   });
 
-  it('observação da série diferente e exercício em grupo', () => {
-    const obs = iguais(3);
-    obs[1] = { ...obs[1], alvoExtra: 'até a falha' };
-    expect(motivosAvancados(supino(obs), CONFIG)).toEqual(['Observação diferente por série']);
+  it('exercício em grupo', () => {
     expect(motivosAvancados(supino(iguais(3), { grupoUid: 'g1' }), CONFIG)).toEqual(['Em grupo (superset, circuito…)']);
   });
 
@@ -178,7 +188,7 @@ describe('cardio', () => {
 
 describe('aplicarLinhaSimples', () => {
   it('ida e volta sem mudar nada: séries idênticas e mesmos uids', () => {
-    for (const ex of [supino(), supino([]), supino(iguais(2, { esforco: rir(1) }))]) {
+    for (const ex of [supino(), supino([]), supino(iguais(2, { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }))]) {
       const novo = aplicar(ex, esperarLinha(ex));
       expect(novo).toEqual(ex);
       expect(novo.series.map((s) => s.uid)).toEqual(ex.series.map((s) => s.uid));
@@ -202,7 +212,18 @@ describe('aplicarLinhaSimples', () => {
     expect(r.series).toHaveLength(3);
     expect(r.series.every((s) => s.tipo === 'WORKING' && s.repsMin === 10 && s.repsMax === 12 && s.descansoSegundos === 60)).toBe(true);
     expect(r.series[0].carga).toEqual(novaSerie(CONFIG).carga);
-    expect(r.series[0].esforco).toEqual(novaSerie(CONFIG).esforco);
+    // A metodologia padrão dá RIR 0 à WS; no Simples a série nasce sem ele, senão o exercício já nasceria Avançado.
+    expect(novaSerie(CONFIG).esforco).not.toBeNull();
+    expect(r.series.every((s) => s.esforco === null)).toBe(true);
+    expect(motivosAvancados(r, CONFIG)).toEqual([]);
+  });
+
+  it('de 3 para 4 séries a nova clona os outros campos e não tem RIR nem observação para clonar', () => {
+    const ex = supino(iguais(3, { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }));
+    const quatro = aplicar(ex, { ...esperarLinha(ex), quantidade: 4 });
+    expect(quatro.series).toHaveLength(4);
+    expect(quatro.series[3]).toMatchObject({ tipo: 'WORKING', repsMin: 8, repsMax: 10, descansoSegundos: 90, esforco: null, alvoExtra: null, carga: { modo: 'CARGA_FIXA', valorKg: 40 } });
+    expect(motivosAvancados(quatro, CONFIG)).toEqual([]);
   });
 
   it('reps, AMRAP e descanso valem para todas; "Nenhum" volta a nulo; repetições em branco não mudam', () => {
@@ -243,10 +264,12 @@ describe('aplicarLinhaSimples', () => {
     expect(problemasDaSerie(fixa.series[0], false)).toEqual({});
   });
 
-  it('nunca mexe em tipo, esforço, observação da série nem técnica', () => {
-    const ex = supino(iguais(2, { esforco: rir(1), alvoExtra: 'devagar' }));
+  it('nunca mexe em tipo nem técnica; o que tem RIR ou observação nem passa pela linha (é Avançado)', () => {
+    const ex = supino(iguais(2));
     const novo = aplicar(ex, { ...esperarLinha(ex), quantidade: 4, repsTexto: '6 a 8', descansoSegundos: 120, cargaKg: 50 });
-    for (const s of novo.series) expect(s).toMatchObject({ tipo: 'WORKING', esforco: { rir: 1 }, alvoExtra: 'devagar', tecnica: null });
+    for (const s of novo.series) expect(s).toMatchObject({ tipo: 'WORKING', esforco: null, alvoExtra: null, tecnica: null });
+    const comRir = supino(iguais(2, { esforco: rir(1) }));
+    expect('erro' in aplicarLinhaSimples(comRir, { natureza: 'FORCA', quantidade: 4, repsTexto: '8', descansoSegundos: null, cargaKg: null, duracaoMin: null }, CONFIG)).toBe(true);
   });
 
   it('exercício avançado não é alterado pela linha', () => {
@@ -258,8 +281,8 @@ describe('aplicarLinhaSimples', () => {
 describe('herdarDoDeCima', () => {
   const novo = () => exercicio('novo', { nome: 'Crucifixo', series: [novaSerie(CONFIG)] });
 
-  it('herda quantidade, repetições e descanso do de cima simples, sem carga nem observação e sem tocá-lo', () => {
-    const deCima = supino(iguais(4, { esforco: rir(1), alvoExtra: 'nota', carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }));
+  it('herda quantidade, repetições e descanso do de cima simples, com a carga padrão e sem RIR nem observação, sem tocá-lo', () => {
+    const deCima = supino(iguais(4, { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 40 } }));
     const antes = JSON.parse(JSON.stringify(deCima));
     const r = herdarDoDeCima(deCima, novo(), CONFIG);
     expect(deCima).toEqual(antes);
@@ -267,21 +290,25 @@ describe('herdarDoDeCima', () => {
     expect(r.nome).toBe('Crucifixo');
     expect(r.series).toHaveLength(4);
     for (const s of r.series) {
-      expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 8, repsMax: 10, descansoSegundos: 90, alvoExtra: null, esforco: { rir: 1 } });
+      expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 8, repsMax: 10, descansoSegundos: 90, alvoExtra: null, esforco: null });
       expect(s.carga).toEqual(novaSerie(CONFIG).carga);
     }
     expect(r.series.some((s) => deCima.series.some((o) => o.uid === s.uid))).toBe(false);
     expect(new Set(r.series.map((s) => s.uid)).size).toBe(4);
   });
 
-  it('de cima avançado, sem séries, nulo ou de outra natureza: o novo fica como está', () => {
+  it('de cima avançado, sem séries, nulo ou de outra natureza: o novo só nasce sem RIR nem observação', () => {
     const n = novo();
-    expect(herdarDoDeCima(null, n, CONFIG)).toBe(n);
-    expect(herdarDoDeCima(supino([]), n, CONFIG)).toBe(n);
-    expect(herdarDoDeCima(supino([serie('a', { tipo: 'WARM_UP' }), ...iguais(2)]), n, CONFIG)).toBe(n);
-    expect(herdarDoDeCima(supino(iguais(2), { grupoUid: 'g' }), n, CONFIG)).toBe(n);
+    const semRir = paraOSimples(n);
+    expect(n.series[0].esforco).not.toBeNull();
+    expect(herdarDoDeCima(null, n, CONFIG)).toEqual(semRir);
+    expect(herdarDoDeCima(supino([]), n, CONFIG)).toEqual(semRir);
+    expect(herdarDoDeCima(supino([serie('a', { tipo: 'WARM_UP' }), ...iguais(2)]), n, CONFIG)).toEqual(semRir);
+    expect(herdarDoDeCima(supino(iguais(2, { esforco: rir(1) })), n, CONFIG)).toEqual(semRir);
+    expect(herdarDoDeCima(supino(iguais(2), { grupoUid: 'g' }), n, CONFIG)).toEqual(semRir);
     const cardio = exercicio('c', { modalidade: 'CARDIO', series: [{ ...novaSerieDeCardio(), cardio: { duracaoMin: 20 } }] });
-    expect(herdarDoDeCima(cardio, n, CONFIG)).toBe(n);
+    expect(herdarDoDeCima(cardio, n, CONFIG)).toEqual(semRir);
+    expect(motivosAvancados(herdarDoDeCima(null, n, CONFIG), CONFIG)).toEqual([]);
     expect(herdarDoDeCima(supino(), exercicio('c2', { modalidade: 'CARDIO', series: [novaSerieDeCardio()] }), CONFIG).series).toHaveLength(1);
   });
 

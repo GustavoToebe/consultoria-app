@@ -30,11 +30,16 @@ export const BIBLIOTECA: Exercicio[] = [
 ];
 const ligado = (n: number) => ({ exercicioId: BIBLIOTECA[n - 1].id, nome: BIBLIOTECA[n - 1].nome, modalidade: BIBLIOTECA[n - 1].modalidade as string });
 
-const ws = (uid: string, min: number, max: number, descanso: number) => serie(uid, { repsMin: min, repsMax: max, esforco: rir(1), descansoSegundos: descanso });
+/** Série de trabalho SEM RIR: com RIR, RPE ou observação da série o exercício é Avançado (D19), e o Simples não esconde dado. */
+const ws = (uid: string, min: number, max: number, descanso: number) => serie(uid, { repsMin: min, repsMax: max, descansoSegundos: descanso });
 
 /** Supino reto 4 × 10 a 12, 90 s: o exercício das capturas lado a lado (simples). */
 export const supinoSimples = (): ExercicioPlano => exercicio('supino', { ...ligado(1), series: [1, 2, 3, 4].map((n) => ws(`supino-${n}`, 10, 12, 90)) });
 export const crucifixoSimples = (): ExercicioPlano => exercicio('crucifixo', { ...ligado(2), series: [1, 2, 3].map((n) => ws(`crucifixo-${n}`, 12, 15, 60)) });
+/** Crucifixo 3 × 12 a 15, 60 s, com RIR 2 igual nas três séries: só por causa do RIR já é Avançado (D19). */
+export const crucifixoComRir = (): ExercicioPlano => exercicio('crucifixo-rir', {
+  ...ligado(2), series: [1, 2, 3].map((n) => serie(`crucifixo-rir-${n}`, { repsMin: 12, repsMax: 15, esforco: rir(2), descansoSegundos: 60 })),
+});
 /** 2 séries de aquecimento, FS em %, WS e Back off em %: avançado ("2 séries de aquecimento, FS, Back off"). */
 export const inclinadoAvancado = (): ExercicioPlano => exercicio('inclinado', {
   ...ligado(3), series: [
@@ -52,8 +57,8 @@ export const desenvolvimentoDescansos = (): ExercicioPlano => exercicio('desenvo
 /** Rest-pause na última WS: avançado ("Rest pause"). */
 export const paralelasRestPause = (): ExercicioPlano => exercicio('paralelas', {
   ...ligado(5), unidade: 'nenhuma', series: [
-    serie('paralelas-1', { repsMin: 8, repsMax: 12, carga: null, esforco: rir(1), descansoSegundos: 90 }),
-    serie('paralelas-2', { repsMin: 8, repsMax: 12, carga: null, esforco: rir(1), tecnica: tecnica('REST_PAUSE', { pausas: 1, pausaSegundos: 20 }), descansoSegundos: 90 }),
+    serie('paralelas-1', { repsMin: 8, repsMax: 12, carga: null, descansoSegundos: 90 }),
+    serie('paralelas-2', { repsMin: 8, repsMax: 12, carga: null, tecnica: tecnica('REST_PAUSE', { pausas: 1, pausaSegundos: 20 }), descansoSegundos: 90 }),
   ],
 });
 /** Cardio só com a duração (zona nula): simples. */
@@ -80,7 +85,7 @@ export const semanaDasCapturas = () => conteudo(
   dia('qua', 'Costas', 3, []),
 );
 
-export type Tema = 'CLARO' | 'ESCURO';
+export type Tema = 'CLARO' | 'ESCURO' | 'AREIA';
 
 export interface Abertura {
   largura: number;
