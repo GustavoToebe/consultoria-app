@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, algumValorParcial, kcalSeCompleta, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, kcalSeCompleta, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -260,17 +260,82 @@ describe('kcal por refeição (Total do dia, 25/11)', () => {
 
   it('só a opção A, na ordem do dia, com a fração do total', () => {
     const linhas = kcalPorRefeicao([refeicao('cafe', [comKcal('p', 100)], [comKcal('x', 900)]), refeicao('almoco', [comKcal('a', 200), comKcal('f', 100)])]);
-    expect(linhas).toEqual([{ uid: 'cafe', kcal: 100, fracao: 0.25, parcial: false }, { uid: 'almoco', kcal: 300, fracao: 0.75, parcial: false }]);
+    expect(linhas).toMatchObject([{ uid: 'cafe', kcal: 100, fracao: 0.25, percentual: 25, parcial: false }, { uid: 'almoco', kcal: 300, fracao: 0.75, percentual: 75, parcial: false }]);
   });
 
   it('item sem kcal: a refeição só dele fica "—"; o total do dia é parcial, então nenhuma barra', () => {
     expect(kcalPorRefeicao([refeicao('cafe', [comKcal('p', 100)]), refeicao('almoco', [comKcal('m', null)])]))
-      .toEqual([{ uid: 'cafe', kcal: 100, fracao: null, parcial: false }, { uid: 'almoco', kcal: null, fracao: null, parcial: false }]);
+      .toMatchObject([{ uid: 'cafe', kcal: 100, fracao: null, percentual: null, parcial: false }, { uid: 'almoco', kcal: null, fracao: null, percentual: null, parcial: false }]);
   });
 
   it('total 0 e refeição sem opção: sem fração', () => {
     expect(kcalPorRefeicao([refeicao('cafe', [comKcal('p', 0)]), { ...refeicao('vazia', []), opcoes: [] }]))
-      .toEqual([{ uid: 'cafe', kcal: 0, fracao: null, parcial: false }, { uid: 'vazia', kcal: 0, fracao: null, parcial: false }]);
+      .toMatchObject([{ uid: 'cafe', kcal: 0, fracao: null, percentual: null, parcial: false }, { uid: 'vazia', kcal: 0, fracao: null, percentual: null, parcial: false }]);
+  });
+
+  it('cada refeição traz os macros da opção A e a divisão das calorias (as partes da barra)', () => {
+    const ovo: ItemDieta = { ...novoItem(), uid: 'o', nome: 'Ovo', kcal: 160, proteina: 10, carboidrato: 10, gordura: 8 };
+    const [cafe] = kcalPorRefeicao([refeicao('cafe', [ovo]), refeicao('almoco', [comKcal('a', 340)])]);
+    expect(cafe).toMatchObject({ kcal: 160, proteina: 10, carboidrato: 10, gordura: 8, percentual: 32 });
+    // 40 + 40 + 72 = 152 kcal dos macros.
+    expect(cafe.divisao?.proteina).toBeCloseTo(40 / 152);
+    expect(cafe.divisao?.gordura).toBeCloseTo(72 / 152);
+    expect(cafe.divisao?.parcial).toBe(false);
+  });
+});
+
+describe('divisão das calorias (P e C × 4, G × 9)', () => {
+  const total = (p: number | null, c: number | null, g: number | null, parcial: Partial<Record<'proteina' | 'carboidrato' | 'gordura', boolean>> = {}) =>
+    ({ proteina: p, carboidrato: c, gordura: g, parcial: { kcal: false, proteina: false, carboidrato: false, gordura: false, ...parcial } });
+
+  it('todos com valor: as partes somam 1 e não é parcial', () => {
+    const d = divisaoDasCalorias(total(24, 47.1, 17.3))!;
+    expect(d.proteina + d.carboidrato + d.gordura).toBeCloseTo(1);
+    expect(percentuaisInteiros(d)).toEqual({ proteina: 22, carboidrato: 43, gordura: 35 });
+    expect(d.parcial).toBe(false);
+  });
+
+  it('parte dos itens sem um macro, ou um macro sem nenhum valor: parcial', () => {
+    expect(divisaoDasCalorias(total(10, 10, 5, { gordura: true }))?.parcial).toBe(true);
+    const semGordura = divisaoDasCalorias(total(10, 30, null))!;
+    expect(semGordura).toMatchObject({ proteina: 0.25, carboidrato: 0.75, gordura: 0, parcial: true });
+  });
+
+  it('nenhum macro com valor, ou todos 0: sem divisão', () => {
+    expect(divisaoDasCalorias(total(null, null, null))).toBeNull();
+    expect(divisaoDasCalorias(total(0, 0, 0))).toBeNull();
+  });
+
+  it('percentuais inteiros sempre somam 100 (maior resto)', () => {
+    expect(percentuaisInteiros({ proteina: 1 / 3, carboidrato: 1 / 3, gordura: 1 / 3 })).toEqual({ proteina: 34, carboidrato: 33, gordura: 33 });
+    expect(percentuaisInteiros({ proteina: 0.29, carboidrato: 0.355, gordura: 0.355 })).toEqual({ proteina: 29, carboidrato: 36, gordura: 35 });
+    expect(percentuaisInteiros({ proteina: 0, carboidrato: 1, gordura: 0 })).toEqual({ proteina: 0, carboidrato: 100, gordura: 0 });
+  });
+});
+
+describe('itens sem valor por campo (o "parcial" do Total da opção)', () => {
+  const it_ = (nome: string, v: [number | null, number | null, number | null, number | null], fibra: number | null): ItemDieta =>
+    ({ ...novoItem(), uid: nome, nome, kcal: v[0], proteina: v[1], carboidrato: v[2], gordura: v[3], fibra });
+
+  it('todos com valor: nada', () => {
+    expect(itensSemValorPorCampo([it_('Arroz', [130, 2.5, 28, 0.2], 1.6)])).toEqual([]);
+    expect(textoDosItensSemValor([])).toBe('');
+  });
+
+  it('parte: os itens sem o mesmo conjunto de valores ficam juntos, na ordem, e o texto diz quais', () => {
+    const grupos = itensSemValorPorCampo([
+      it_('Queijo', [100, 7, 1, 8], null), it_('Frutas', [null, null, null, null], null), it_('Arroz', [130, 2.5, 28, 0.2], 1.6), it_('Banana', [90, 1, 23, 0.3], null),
+    ]);
+    expect(grupos).toEqual([
+      { nomes: ['Queijo', 'Banana'], campos: ['fibra'] },
+      { nomes: ['Frutas'], campos: ['kcal', 'proteina', 'carboidrato', 'gordura', 'fibra'] },
+    ]);
+    expect(textoDosItensSemValor(grupos)).toBe('Queijo e Banana sem fibra. Frutas sem kcal, proteína, carboidrato, gordura e fibra.');
+  });
+
+  it('nenhum com valor e item sem nome ("Item N")', () => {
+    const grupos = itensSemValorPorCampo([it_('', [null, null, null, null], null), it_('Legumes', [null, null, null, null], null), it_('Chá', [null, null, null, null], null)]);
+    expect(textoDosItensSemValor(grupos)).toBe('Item 1, Legumes e Chá sem kcal, proteína, carboidrato, gordura e fibra.');
   });
 });
 

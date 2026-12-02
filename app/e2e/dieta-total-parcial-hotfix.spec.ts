@@ -119,10 +119,12 @@ for (const largura of [1366, 390]) {
         await expect(page.getByRole('listitem', { name: 'Fibra: 5,4 g, parcial', exact: true })).toBeVisible();
         await expect(page.getByText('Valores parciais: há itens sem valor informado.', { exact: true })).toBeVisible();
 
-        // "Por refeição": "N kcal (parcial)"; a refeição só com itens sem valor fica "—" (sem barra: o dia é parcial).
-        await expect(page.getByRole('button', { name: 'Ir para 07:00 · Café da manhã: 271 kcal (parcial)', exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Ir para 12:30 · Almoço: 383 kcal (parcial)', exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Ir para 16:00 · Lanche: sem kcal', exact: true })).toBeVisible();
+        // "Por refeição": "N kcal (parcial)"; a refeição só com itens sem valor fica "—"; o dia é parcial: sem % e sem barra (01/12).
+        await expect(page.getByRole('button', { name: '07:00 · Café da manhã, 271 kcal, parcial, proteína 18 g, carboidrato 23 g, gordura 12 g', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: '12:30 · Almoço, 383 kcal, parcial, proteína 42 g, carboidrato 42 g, gordura 3 g', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: '16:00 · Lanche, sem kcal, proteína sem dado, carboidrato sem dado, gordura sem dado', exact: true })).toBeVisible();
+        await expect(page.getByText('271 kcal (parcial)', { exact: true }).first()).toBeVisible();
+        for (const trilho of await page.getByTestId('barra-da-refeicao').all()) expect(await trilho.evaluate((e) => e.children.length)).toBe(0);
 
         // O aviso âmbar continua, com "Mostrar o primeiro".
         await expect(page.getByText('3 itens da opção A sem kcal, proteína, carboidrato ou gordura', { exact: true })).toBeVisible();

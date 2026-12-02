@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
-import { novoItem, opcaoNaFrase, recalcularItem, somar, type TotaisComFibra } from '../../dominio/dieta';
+import { algumValorParcial, divisaoDasCalorias, type DivisaoDasCalorias, itensSemValorPorCampo, novoItem, opcaoNaFrase, percentuaisInteiros, recalcularItem, somar, textoDosItensSemValor, type TotaisComFibra } from '../../dominio/dieta';
+import { SEM_DADO } from '../../dominio/formatos';
+import { gramasSemUnidade } from '../../dominio/opcoesDaRefeicao';
 import { remover, substituir } from '../../dominio/editorTreino';
 import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
@@ -13,8 +15,9 @@ import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { fibraParcial, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../../ui/ValoresDaDieta';
-import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
+import { SeloComDica } from '../../ui/SeloComDica';
+import { fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro, TotalParaLeitor } from '../../ui/ValoresDaDieta';
+import { type ChaveDoValor, COLUNAS, COLUNAS_DE_VALOR, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA } from './colunasDoAlimento';
 import { AlcaDesativada, estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
@@ -148,15 +151,8 @@ export function AlimentosDaOpcao({
       <LinhaDeAcoes>
         <Botao rotulo="Item manual" rotuloAcessivel={`Item manual${naOpcao}`} tipo="secundario" Icone={PencilLine} aoTocar={() => aoMudarItens((lista) => [...lista, novoItem()])} />
       </LinhaDeAcoes>
-      {/* Total separado dos itens por um fio suave. Na tabela, cada número embaixo da coluna dele; empilhado, o nome à
-          esquerda e os números à direita (guia pág. 10). O leitor ouve uma frase só. Opção vazia não tem total (seria "0 kcal"). */}
-      {itens.length === 0 ? null : <View role="group" aria-label={rotuloDoTotal} style={[estilos.total, { borderTopColor: cores.divisor }]}>
-        <TotalParaLeitor rotulo={rotuloDoTotal} totais={totais} />
-        {modo === 'tabela' ? <TotalNaTabela rotulo={rotuloDoTotal} totais={totais} larguras={larguras} /> : <>
-          <Texto variante="rotulo" cor={cores.texto} aria-hidden>{rotuloDoTotal}</Texto>
-          <View style={estilos.cresce} aria-hidden><ValoresDaDieta totais={totais} forte /></View>
-        </>}
-      </View>}
+      {/* Opção vazia não tem total (seria "0 kcal"). */}
+      {itens.length === 0 ? null : <TotalDaOpcao rotulo={rotuloDoTotal} itens={itens} totais={totais} modo={modo} larguras={larguras} />}
     </View>
   );
 }
@@ -179,22 +175,100 @@ function CabecalhoDosItens({ larguras }: { larguras: LargurasDasColunas }) {
   );
 }
 
+/** O número de um valor do total com a unidade junto: "437 kcal", "24,0 g"; "—" sem valor, sem unidade. */
+const comUnidade = (chave: ChaveDoValor, v: number | null) => (v === null ? SEM_DADO : chave === 'kcal' ? `${kcalNaTela(v)} kcal` : gramasNaTela(v));
+/** O rótulo de cada valor no total: "Kcal", "P", "C", "G" e "Fibra" (a marca vem de `macroDa`). */
+const rotuloDoValor = (chave: ChaveDoValor) => (chave === 'kcal' ? 'Kcal' : MACROS.find((m) => m.chave === chave)?.curto ?? 'Fibra');
+
 /**
- * O total da opção na tabela: o rótulo na coluna do nome e cada número embaixo da coluna dele, com o mesmo recuo do
- * cabeçalho. Valor parcial (fibra, kcal ou macro com algum item sem ele) leva "parcial" embaixo do número (como na comparação).
+ * O total da opção (01/12): faixa em `superficie3` com o fio `borda` em cima (o rodapé da tabela), para ler como um total
+ * e não como mais um alimento. Na tabela (PC), o rótulo na coluna do nome e, embaixo de cada coluna, o rótulo
+ * com a marca ("● P") sobre o número com a unidade ("24,0 g"), à direita como os números das linhas; empilhado (celular),
+ * o rótulo em cima e os valores em grade de duas colunas ("● P 24,0 g"). Embaixo, a divisão das calorias ("● P 22%  ● C
+ * 43%  ● G 35%"; sem macros, não aparece). Valor que soma só uma parte dos itens: o selo "parcial" ao lado do rótulo, que
+ * diz no balão quais itens estão sem qual valor. O leitor ouve o total e a divisão numa frase cada; o selo é o único controle.
  */
-function TotalNaTabela({ rotulo, totais, larguras }: { rotulo: string; totais: ValoresComFibra & TotaisComFibra; larguras: LargurasDasColunas }) {
+function TotalDaOpcao({ rotulo, itens, totais, modo, larguras }: {
+  rotulo: string; itens: ItemDieta[]; totais: TotaisComFibra; modo: ModoDoItem; larguras: LargurasDasColunas;
+}) {
   const { cores } = useTema();
+  const [dicaAberta, setDicaAberta] = useState(false);
+  const parcial = algumValorParcial(totais) || fibraParcial(totais);
+  const divisao = divisaoDasCalorias(totais);
+  const cabeca = (
+    <View style={estilos.cabecaDoTotal}>
+      <Texto variante="rotulo" cor={cores.texto} aria-hidden>{rotulo}</Texto>
+      {parcial ? (
+        <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={textoDosItensSemValor(itensSemValorPorCampo(itens))} aoMudar={setDicaAberta} />
+      ) : null}
+    </View>
+  );
+  const tabela = modo === 'tabela';
   return (
-    <View aria-hidden style={[estilos.linhaDaTabela, estilos.cabecalhoDosItens, estilos.cresce]}>
-      {COLUNAS.map((c) => (
-        <View key={c.chave} style={[estiloDaColuna(c, larguras), c.valor ? estilos.aDireita : null]}>
-          {c.chave === 'nome' ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
-          {c.valor ? <Texto numerico cor={cores.texto} style={[estilos.textoADireita, estilos.numeroDoTotal]}>{valorNaTela(c.valor, totais[c.valor])}</Texto> : null}
-          {c.valor && (c.valor === 'fibra' ? fibraParcial(totais) : totais.parcial[c.valor]) ? <Texto variante="pequeno" style={estilos.textoADireita}>parcial</Texto> : null}
+    <View role="group" aria-label={rotulo} style={[estilos.total, tabela ? estilos.totalNaTabela : null, { backgroundColor: cores.superficie3, borderTopColor: cores.borda }]}>
+      <TotalParaLeitor rotulo={rotulo} totais={totais} />
+      {tabela ? (
+        <View style={[estilos.linhaDaTabela, estilos.linhaDoTotal]}>
+          {COLUNAS.map((c) => (c.chave === 'nome'
+            // Com o balão aberto, a célula do rótulo sobe de camada: as células depois dela pintariam por cima (web).
+            ? <View key={c.chave} style={[estiloDaColuna(c, larguras), dicaAberta ? estilos.porCima : null]}>{cabeca}</View>
+            : c.valor ? <ValorNaColuna key={c.chave} chave={c.valor} valor={totais[c.valor]} estilo={estiloDaColuna(c, larguras)} />
+              : <View key={c.chave} style={estiloDaColuna(c, larguras)} />))}
+          <View style={{ width: FIM_DA_LINHA }} />
+        </View>
+      ) : (
+        <>
+          {cabeca}
+          <View style={estilos.gradeDoTotal} aria-hidden>
+            {COLUNAS_DE_VALOR.map((c) => (c.valor ? (
+              <View key={c.chave} style={estilos.valorNaGrade}>
+                {c.valor === 'kcal' ? null : <MarcaDoMacro cor={macroDa(c.valor)?.cor ?? 'FIBRA'} />}
+                <Texto numerico cor={cores.texto} style={estilos.numeroDoTotal}>
+                  {c.valor === 'kcal' ? comUnidade('kcal', totais.kcal) : `${rotuloDoValor(c.valor)} ${comUnidade(c.valor, totais[c.valor])}`}
+                </Texto>
+              </View>
+            ) : null))}
+          </View>
+        </>
+      )}
+      {divisao ? <DivisaoDasKcal divisao={divisao} recuo={tabela ? larguras.alca + larguras.numero + 2 * VAO_DA_TABELA : 0} /> : null}
+    </View>
+  );
+}
+
+/** Um valor na coluna da tabela: o rótulo com a marca em cima e o número com a unidade embaixo, à direita. */
+function ValorNaColuna({ chave, valor, estilo }: { chave: ChaveDoValor; valor: number | null; estilo: ReturnType<typeof estiloDaColuna> }) {
+  const { cores } = useTema();
+  const macro = macroDa(chave);
+  return (
+    <View aria-hidden style={[estilo, estilos.aDireita, estilos.valorNaColuna]}>
+      <View style={estilos.rotuloDoValor}>
+        {macro ? <MarcaDoMacro cor={macro.cor} /> : null}
+        <Texto variante="pequeno" cor="suave" numberOfLines={1}>{rotuloDoValor(chave)}</Texto>
+      </View>
+      {/* Sem quebra: "1250 kcal" passa para a esquerda (a coluna da quantidade fica vazia no total). */}
+      <View style={estilos.numeroEUnidade}>
+        <Texto numerico cor={cores.texto} style={estilos.numeroDoTotal}>{valor === null ? SEM_DADO : chave === 'kcal' ? kcalNaTela(valor) : gramasSemUnidade(valor)}</Texto>
+        {valor === null ? null : <Texto variante="pequeno" cor="suave">{chave === 'kcal' ? 'kcal' : 'g'}</Texto>}
+      </View>
+    </View>
+  );
+}
+
+/** "Divisão das kcal ● P 22%  ● C 43%  ● G 35%" (e "parcial"); o leitor ouve "proteína 22%, …". */
+function DivisaoDasKcal({ divisao, recuo }: { divisao: DivisaoDasCalorias; recuo: number }) {
+  const p = percentuaisInteiros(divisao);
+  return (
+    <View style={[estilos.divisao, { paddingLeft: recuo }]}>
+      <Texto style={estilos.soParaLeitor}>{`Divisão das kcal: ${MACROS.map((m) => `${m.nome.toLowerCase()} ${p[m.chave]}%`).join(', ')}${divisao.parcial ? ', parcial' : ''}`}</Texto>
+      <Texto variante="pequeno" cor="suave" aria-hidden>Divisão das kcal</Texto>
+      {MACROS.map((m) => (
+        <View key={m.chave} style={estilos.rotuloDoValor} aria-hidden>
+          <MarcaDoMacro cor={m.cor} />
+          <Texto variante="pequeno" numerico>{`${m.curto} ${p[m.chave]}%`}</Texto>
         </View>
       ))}
-      <View style={{ width: FIM_DA_LINHA }} />
+      {divisao.parcial ? <Texto variante="pequeno" cor="suave" aria-hidden>(parcial)</Texto> : null}
     </View>
   );
 }
@@ -212,8 +286,22 @@ const estilos = StyleSheet.create({
   tituloDaColuna: { flexShrink: 1, textAlign: 'left' },
   aDireita: { alignItems: 'flex-end', justifyContent: 'flex-end' },
   textoADireita: { textAlign: 'right' },
-  numeroDoTotal: { fontFamily: fontes.monoSemi },
+  numeroDoTotal: { fontFamily: fontes.monoSemi, fontSize: 14, lineHeight: 20 },
   forte: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21 },
-  total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5), borderTopWidth: 1, paddingTop: espaco(1) },
+  // A faixa do total, como o rodapé de uma tabela: o fio de cima (`borda`) a separa das linhas também no Claro, onde a
+  // `superficie3` fica a ~1,03:1 do poço das linhas (4.3); cantos de baixo no raio das linhas (12). Na tabela, o recuo delas.
+  total: { borderTopWidth: 1, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, paddingHorizontal: espaco(1.5), paddingVertical: espaco(1), gap: espaco(1) },
+  totalNaTabela: { paddingHorizontal: RECUO_DA_FAIXA + CONTORNO_DA_FAIXA, gap: espaco(0.5) },
+  linhaDoTotal: { alignItems: 'flex-start' },
+  porCima: { zIndex: 1 },
+  cabecaDoTotal: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), minHeight: ALVO_TOQUE },
+  valorNaColuna: { gap: 2, paddingTop: espaco(0.5) },
+  rotuloDoValor: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  numeroEUnidade: { flexDirection: 'row', alignItems: 'baseline', gap: 3, flexShrink: 0 },
+  // Duas colunas no celular: Kcal | P, C | G, Fibra.
+  gradeDoTotal: { flexDirection: 'row', flexWrap: 'wrap', rowGap: espaco(0.75) },
+  valorNaGrade: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingRight: espaco(1) },
+  divisao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: 2 },
+  soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   novo: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingHorizontal: espaco(1.5) },
 });

@@ -141,20 +141,102 @@ export function algumItemComFibra(c: Pick<ConteudoDieta, 'refeicoes' | 'variacoe
     .some((rs) => rs.some((r) => r.opcoes.some((o) => o.itens.some((i) => i.fibra !== null && i.fibra !== undefined))));
 }
 
-/** Uma linha do "Por refeição" do Total do dia: a kcal da opção A e a fração do dia (0 a 1); `null` = sem valor ou sem base. */
-export interface KcalDaRefeicao { uid: string; kcal: number | null; fracao: number | null; parcial: boolean }
+/** Kcal por grama de proteína, carboidrato e gordura (4, 4 e 9: a mesma conta da kcal do alimento, `kcalDosMacros`). */
+const KCAL_POR_GRAMA = { proteina: 4, carboidrato: 4, gordura: 9 } as const;
+export type MacroDaKcal = keyof typeof KCAL_POR_GRAMA;
+const MACROS_DA_KCAL: MacroDaKcal[] = ['proteina', 'carboidrato', 'gordura'];
 
 /**
- * Kcal de cada refeição na ordem do dia, só a opção A (como o total). A fração é sobre o total do dia; sem total (algum
- * item sem kcal, que o deixa "—") ou com total 0, nenhuma refeição tem fração: a barra fica vazia, nunca inventada.
+ * Parte de cada macro nas kcal que os três somam (0 a 1; P e C × 4, G × 9). `parcial` quando algum item não tem P, C ou G
+ * (a soma de um deles é parcial ou "—"): a divisão é só dos valores informados.
+ */
+export type DivisaoDasCalorias = Record<MacroDaKcal, number> & { parcial: boolean };
+
+/**
+ * Divisão das calorias de um total (a opção, a refeição): o "P 22% · C 43% · G 35%" do Total da opção e as partes da barra
+ * do "Por refeição". Sem nenhum macro com valor (ou todos 0), `null`: não se mostra divisão nenhuma.
+ */
+export function divisaoDasCalorias(t: Pick<TotaisComFibra, MacroDaKcal | 'parcial'>): DivisaoDasCalorias | null {
+  const kcal = MACROS_DA_KCAL.map((m) => (t[m] ?? 0) * KCAL_POR_GRAMA[m]);
+  const soma = kcal[0] + kcal[1] + kcal[2];
+  if (!(soma > 0)) return null;
+  return {
+    proteina: kcal[0] / soma, carboidrato: kcal[1] / soma, gordura: kcal[2] / soma,
+    parcial: MACROS_DA_KCAL.some((m) => t[m] === null || t.parcial[m]),
+  };
+}
+
+/** As partes em % inteiros que somam sempre 100 (maior resto): "P 22% · C 43% · G 35%", nunca 99% nem 101%. */
+export function percentuaisInteiros(d: Record<MacroDaKcal, number>): Record<MacroDaKcal, number> {
+  const brutos = MACROS_DA_KCAL.map((m) => d[m] * 100);
+  const inteiros = brutos.map((b) => Math.floor(b + 1e-9));
+  let falta = 100 - inteiros.reduce((a, b) => a + b, 0);
+  for (const i of [0, 1, 2].sort((a, b) => (brutos[b] - inteiros[b]) - (brutos[a] - inteiros[a]))) {
+    if (falta <= 0) break;
+    inteiros[i] += 1;
+    falta -= 1;
+  }
+  return { proteina: inteiros[0], carboidrato: inteiros[1], gordura: inteiros[2] };
+}
+
+/**
+ * Uma linha do "Por refeição" do Total do dia: a kcal e os macros da opção A, a fração do dia (0 a 1) e o % inteiro dela, e
+ * a divisão das calorias (as cores da barra). `null` = sem valor ou sem base.
+ */
+export interface KcalDaRefeicao extends Record<MacroDaKcal, number | null> {
+  uid: string; kcal: number | null; fracao: number | null; percentual: number | null; parcial: boolean; divisao: DivisaoDasCalorias | null;
+}
+
+/**
+ * Kcal de cada refeição na ordem do dia, só a opção A (como o total). A fração e o % são sobre o total do dia; sem total
+ * conhecido (algum item sem kcal, que o deixa parcial, ou total 0), nenhuma refeição tem fração nem %: sem barra, nunca
+ * inventada. A divisão é da própria refeição (as cores dentro da barra), com o que os itens têm.
  */
 export function kcalPorRefeicao(refeicoes: Refeicao[]): KcalDaRefeicao[] {
-  const linhas = refeicoes.map((r) => { const s = somar(r.opcoes[0]?.itens ?? []); return { uid: r.uid, kcal: s.kcal, parcial: s.parcial.kcal }; });
+  const linhas = refeicoes.map((r) => {
+    const s = somar(r.opcoes[0]?.itens ?? []);
+    return { uid: r.uid, kcal: s.kcal, parcial: s.parcial.kcal, proteina: s.proteina, carboidrato: s.carboidrato, gordura: s.gordura, divisao: divisaoDasCalorias(s) };
+  });
   const dia = totalDoDia(refeicoes);
   // Total parcial = base desconhecida: sem barra (a fração sobre uma parte do dia mostraria uma refeição como o dia todo).
   const total = dia.parcial.kcal ? null : dia.kcal;
-  return linhas.map((l) => ({ ...l, fracao: total && l.kcal !== null ? l.kcal / total : null }));
+  return linhas.map((l) => {
+    const fracao = total && l.kcal !== null ? l.kcal / total : null;
+    return { ...l, fracao, percentual: fracao === null ? null : Math.round(fracao * 100) };
+  });
 }
+
+/** Os valores que um item pode não ter: kcal, P, C, G e a fibra. */
+export type CampoDoValor = Macro | 'fibra';
+const CAMPOS_DO_VALOR: CampoDoValor[] = [...MACROS, 'fibra'];
+const NOME_DO_CAMPO: Record<CampoDoValor, string> = { kcal: 'kcal', proteina: 'proteína', carboidrato: 'carboidrato', gordura: 'gordura', fibra: 'fibra' };
+
+/** Itens que não têm os mesmos valores (os nomes na ordem da opção; sem nome, "Item N"). */
+export interface ItensSemValores { nomes: string[]; campos: CampoDoValor[] }
+
+/**
+ * Quais itens da opção estão sem valor, por campo: os que não têm o mesmo conjunto de valores ficam juntos, na ordem do
+ * primeiro deles ("Queijo e Banana" sem fibra; "Frutas" sem kcal, P, C, G e fibra). Todos com valor = lista vazia.
+ */
+export function itensSemValorPorCampo(itens: ItemDieta[]): ItensSemValores[] {
+  const grupos = new Map<string, ItensSemValores>();
+  itens.forEach((item, i) => {
+    const campos = CAMPOS_DO_VALOR.filter((c) => item[c] === null || item[c] === undefined);
+    if (!campos.length) return;
+    const nome = item.nome.trim() || `Item ${i + 1}`;
+    const grupo = grupos.get(campos.join());
+    if (grupo) grupo.nomes.push(nome);
+    else grupos.set(campos.join(), { nomes: [nome], campos });
+  });
+  return [...grupos.values()];
+}
+
+/** "A", "A e B", "A, B e C". */
+const emLista = (partes: string[]) => (partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`);
+
+/** A explicação do "parcial": "Queijo e Banana sem fibra. Frutas sem kcal, proteína, carboidrato, gordura e fibra." */
+export const textoDosItensSemValor = (grupos: ItensSemValores[]) =>
+  grupos.map((g) => `${emLista(g.nomes)} sem ${emLista(g.campos.map((c) => NOME_DO_CAMPO[c]))}.`).join(' ');
 
 const LETRAS = 'ABCDEF';
 

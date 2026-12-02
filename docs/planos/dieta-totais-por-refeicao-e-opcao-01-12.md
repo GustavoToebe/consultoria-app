@@ -20,4 +20,9 @@ Pedido do Gustavo (01/12), logo depois do hotfix do total parcial (PR #128, main
 - T-001 regras puras em `dominio/dieta.ts` + jest. T-002 telas e e2e. T-003 docs (`design-e-front.md`, `AGENTS.md` se citar) e relatório.
 
 ## Evidência
-(preencher na entrega)
+- T-001 regras puras em `dominio/dieta.ts` (`divisaoDasCalorias`, `percentuaisInteiros`, `kcalPorRefeicao` com percentual e macros, `itensSemValorPorCampo`, `textoDosItensSemValor`) com jest.
+- T-002 `treinador/dieta/PorRefeicao`, `AlimentosDaOpcao.TotalDaOpcao`, `ui/SeloComDica` (copia o comportamento do `DicaDeTexto`, com `shortcut:`: o certo é o `DicaDeTexto` aceitar outro gatilho e virar uma peça só). `ComparacaoDasOpcoes` e `TotalDoDia` não mudaram (o toque na refeição já existia por `aoAbrirRefeicao`/`rolarAte`).
+- Decisões visuais: o selo "parcial" é neutro (fibra faltando é comum, âmbar encheria a tela); os macros ficam ao lado da barra para a linha manter a altura e o "Por refeição" terminar junto dos ladrilhos em 1366.
+- Verificação: tsc, lint, jest (122 suítes / 6.845 testes em src/ui, dominio/dieta, treinador/dieta, pdf, aluno), e2e pela fila (260 passaram, 2 pulados; os 2 que falharam foram corrigidos e rerodados: `dieta-correcoes-30-11` e `fibra-do-alimento`; novo `dieta-totais-por-refeicao-01-12`). Capturas em `Documents\capturas\dieta-totais-01-12\antes` e `...\depois`.
+- Não conferido: Areia e contraste alto, aparelho nativo (toque no selo), leitor de tela.
+- Fora desta frente: tela do aluno e PDF (não mudam); lista de modelos e resumo do Início do aluno seguem estritos (decidir com o Gustavo).

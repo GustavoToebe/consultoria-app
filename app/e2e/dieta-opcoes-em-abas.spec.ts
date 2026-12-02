@@ -185,7 +185,8 @@ for (const largura of [1280, 390, 1920]) {
       // o "Trocar alimento" no formulário da linha aberta (o arroz, a primeira), abaixo dela.
       await aba(page, 'A').click();
       const titulo = (await almoco.getByTestId('cabecalho-dos-alimentos').getByText('Kcal', { exact: true }).boundingBox())!;
-      const total = (await almoco.getByRole('group', { name: 'Total da opção A' }).getByText('383', { exact: true }).boundingBox())!;
+      // O total (01/12) leva a unidade junto do número ("383 kcal"): é ela que termina na borda da coluna.
+      const total = (await almoco.getByRole('group', { name: 'Total da opção A' }).getByText('kcal', { exact: true }).boundingBox())!;
       expect(Math.abs(total.x + total.width - (titulo.x + titulo.width))).toBeLessThan(2);
       const kcalDoFrango = (await linhaDo(almoco, FRANGO.nome).getByText('191', { exact: true }).boundingBox())!;
       expect(Math.abs(kcalDoFrango.x + kcalDoFrango.width - (titulo.x + titulo.width))).toBeLessThan(2);

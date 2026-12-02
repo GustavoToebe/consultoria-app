@@ -195,3 +195,31 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
     expect(comRotulo(a, 'campo Observação (opcional)')[0].props.campo.erro).toBe('Passou do limite: use até 300 caracteres.');
   });
 });
+
+describe('AlimentosDaOpcao: total da opção (01/12)', () => {
+  const textos = (a: Arvore) => a.root.findAll((n) => typeof n.type === 'string' && typeof n.props.children === 'string').map((n) => n.props.children as string);
+
+  it('todos com valor: sem selo, com a divisão das calorias para o leitor e na tela', () => {
+    const a = montar({ inicial: { uid: 'a', rotulo: 'A', itens: [item('arroz', 'Arroz fictício', { fibra: 1.6 })] } });
+    expect(comRotulo(a, 'Parcial: itens sem valor')).toHaveLength(0);
+    // 3,8 × 4 = 15,2; 42,2 × 4 = 168,8; 0,3 × 9 = 2,7 → 8%, 90%, 2% (somam 100).
+    expect(textos(a)).toContain('Divisão das kcal: proteína 8%, carboidrato 90%, gordura 2%');
+  });
+
+  it('parte dos itens sem valor: o selo "parcial" diz quais itens estão sem qual valor', () => {
+    const a = montar({ inicial: { uid: 'a', rotulo: 'A', itens: [
+      item('arroz', 'Arroz fictício', { fibra: 1.6 }), item('queijo', 'Queijo fictício'), item('fruta', 'Frutas fictícias', { kcal: null, proteina: null, carboidrato: null, gordura: null }),
+    ] } });
+    const selo = comRotulo(a, 'Parcial: itens sem valor');
+    expect(selo).toHaveLength(1);
+    // No celular a dica é a descrição do selo (`accessibilityHint`); na web, `aria-describedby`.
+    expect(selo[0].props.accessibilityHint).toBe('Queijo fictício sem fibra. Frutas fictícias sem kcal, proteína, carboidrato, gordura e fibra.');
+    expect(textos(a)).toContain('Divisão das kcal: proteína 8%, carboidrato 90%, gordura 2%, parcial');
+  });
+
+  it('nenhum item com macros: sem divisão das calorias', () => {
+    const a = montar({ inicial: { uid: 'a', rotulo: 'A', itens: [item('fruta', 'Frutas fictícias', { kcal: null, proteina: null, carboidrato: null, gordura: null })] } });
+    expect(textos(a).some((t) => t.startsWith('Divisão das kcal'))).toBe(false);
+    expect(textos(a)).toContain('Total da opção A: kcal sem dado, proteína sem dado, carboidrato sem dado, gordura sem dado, fibra sem dado');
+  });
+});
