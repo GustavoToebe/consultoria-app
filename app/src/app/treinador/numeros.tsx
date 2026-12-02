@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { numerosDaConsultoria } from '../../api/rotas';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { nomeDoMes } from '../../dominio/agendaCalendario';
 import { percentualParaTela } from '../../dominio/financeiro';
 import { SEM_DADO } from '../../dominio/formatos';
 import { situacaoDoLimite } from '../../dominio/limiteDeAlunos';
@@ -74,24 +75,28 @@ export default function NumerosDoTreinador() {
   // A API manda nulo no mês sem atualização contável e a quem não pode vê-las: o cartão diz qual dos dois (01/12).
   const { pode } = useSessao();
   const motivoDoMes = atual ? motivoSemAtualizacoes(atual, pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER')) : undefined;
+  // O mês por extenso nos títulos (02/12): o cartão conta só o mês atual, e a "Equipe hoje" soma também os anteriores.
+  const nomeDoMesAtual = atual ? nomeDoMes(Number(atual.mes.slice(5, 7))) : '';
+  const noMes = nomeDoMesAtual ? `em ${nomeDoMesAtual}` : 'no mês atual';
 
-  return <Tela bordas={['top']} folga={width >= LARGURA_MENU_LATERAL ? espaco(3.5) : undefined}>
+  return <Tela largura={LARGURA_DA_TELA} bordas={['top']} folga={width >= LARGURA_MENU_LATERAL ? espaco(3.5) : undefined}>
     <Cabecalho titulo="Números" mostrarMarca="celular"
       descricao={equipe ? 'Contagens da consultoria nos últimos 6 meses e da equipe hoje.' : 'Contagens da consultoria nos últimos 6 meses.'} />
     {numeros.erro ? <MensagemErro texto={textoDoErro(numeros.erro)} erro={numeros.erro} tentarDeNovo={recarregar} /> : null}
     {numeros.carregando && !meses ? <Esqueleto /> : null}
     {meses && meses.length === 0 ? <Vazio titulo="Sem números ainda" texto="Quando houver alunos e atualizações, as contagens aparecem aqui." /> : null}
     {/* Quatro por linha, 2 + 2 ou 1 (a mesma grade da Visão geral do Financeiro); "Para revisar" só existe com a equipe. */}
-    {/* Regra de largura (30/11): sem teto próprio, os indicadores e as colunas vão até a borda da área (a `Tela` já põe os
-        1800 da preferência Limitada); as bordas direitas coincidem porque os dois blocos têm a largura toda. */}
+    {/* Largura (02/12): a tela para em `LARGURA_DA_TELA`, centralizada, em qualquer preferência; dentro dela indicadores e
+        colunas vão até a borda, e as bordas direitas coincidem porque os dois blocos têm a largura toda. */}
     {temMeses ? <GradeDeIndicadores minimo={211}>
       <CartaoDeIndicador rotulo="Alunos ativos hoje" valor={contagemParaTela(atual?.alunosAtivos)} estado={estadoDe(atual?.alunosAtivos)} />
-      <CartaoDeIndicador rotulo="No prazo no mês atual" valor={percentualParaTela(percentual)} tom="sucesso"
+      <CartaoDeIndicador rotulo={`No prazo ${noMes}`} valor={percentualParaTela(percentual)} tom="sucesso"
         estado={percentual === null ? 'indisponivel' : percentual === 0 ? 'zero' : 'valor'}
         motivo={motivoDoMes}
         detalhe={atual ? baseDoPercentualNoPrazo(atual) : null} />
-      <CartaoDeIndicador rotulo="Atrasadas" valor={contagemParaTela(atual?.atualizacoesAtrasadas)} tom="perigo"
-        estado={estadoDe(atual?.atualizacoesAtrasadas)} motivo={motivoDoMes} detalhe="No mês atual" />
+      <CartaoDeIndicador rotulo={`Atrasadas ${noMes}`} valor={contagemParaTela(atual?.atualizacoesAtrasadas)} tom="perigo"
+        estado={estadoDe(atual?.atualizacoesAtrasadas)} motivo={motivoDoMes}
+        detalhe={nomeDoMesAtual ? `Só as com prazo em ${nomeDoMesAtual}` : 'Só as com prazo neste mês'} />
       {equipe ? <CartaoDeIndicador rotulo="Para revisar" valor={contagemParaTela(paraRevisar)} tom="atencao"
         estado={estadoDe(paraRevisar)} detalhe="Hoje, somando a equipe" /> : null}
     </GradeDeIndicadores> : null}
@@ -144,6 +149,11 @@ export default function NumerosDoTreinador() {
 }
 
 /**
+ * Teto da tela (Gustavo, 02/12): em 2560 os números ficavam pequenos no meio de muito espaço vazio. Abaixo de 1800 a
+ * `Tela` mantém o teto também na preferência Automática; com menos de ~1440 de área nada muda.
+ */
+const LARGURA_DA_TELA = 1440;
+/**
  * Abaixo desta largura (da própria tabela, no texto padrão) as linhas de "Mês a mês" viram cartões. Com 480,
  * "Atualizações" e "Atrasadas" ainda não se encostam no cabeçalho.
  */
@@ -158,7 +168,7 @@ const VAO = 24;
  * Abaixo desta largura a tabela da equipe vira cartões: o nome e o limite nos mínimos, "Atrasadas" e "Para revisar" com
  * 100, os três vãos e os 24 de recuo da linha. Lado a lado com "Mês a mês" precisa de um contêiner de uns 1245 px
  * (480 + 656, os recuos e bordas dos dois cartões e o vão; janela de uns 1550 com o menu aberto): 1920 e 1600 ficam em
- * duas colunas, 1440 e 1280 empilham.
+ * duas colunas (também com o teto de `LARGURA_DA_TELA`), 1440 e 1280 empilham.
  */
 const LARGURA_DA_EQUIPE = MINIMO_DO_NOME + MINIMO_DO_LIMITE + 2 * 100 + 3 * VAO + 24;
 /** Sem a equipe, a coluna da direita só tem "Como contamos": o mínimo de uma coluna de texto legível. */

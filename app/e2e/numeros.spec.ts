@@ -81,15 +81,16 @@ async function semRolagemHorizontal(page: Page, rotulos = [MESES, EQUIPE]) {
 
 /** Topo (y) de cada cartão de indicador, pelo rótulo acessível "rótulo: valor". */
 const topos = async (page: Page, rotulos: RegExp[]) => Promise.all(rotulos.map(async (r) => (await page.getByLabel(r).first().boundingBox())!.y));
-const INDICADORES = [/^Alunos ativos hoje: /, /^No prazo no mês atual: /, /^Atrasadas: /, /^Para revisar: /];
+// O mês atual do fixture é 11/2026: os títulos dizem "em novembro" (calculado do `mes` da API, não do relógio).
+const INDICADORES = [/^Alunos ativos hoje: /, /^No prazo em novembro: /, /^Atrasadas em novembro: /, /^Para revisar: /];
 
 // números (19/11): o que mudou na tela, numa largura de PC comum.
 test('indicadores, mês em MM/AAAA, "Sem responsável" alinhado e "Como contamos" fechado até abrir', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900);
   // Mês atual (11/2026): 35 ativos, 25 no prazo de 30, 5 atrasadas; para revisar 5 + 1 + 0 + 1.
   await expect(page.getByLabel('Alunos ativos hoje: 35')).toBeVisible();
-  await expect(page.getByLabel('No prazo no mês atual: 83,3%. 25 de 30 atualizações')).toBeVisible();
-  await expect(page.getByLabel('Atrasadas: 5. No mês atual')).toBeVisible();
+  await expect(page.getByLabel('No prazo em novembro: 83,3%. 25 de 30 atualizações')).toBeVisible();
+  await expect(page.getByLabel('Atrasadas em novembro: 5. Só as com prazo em novembro')).toBeVisible();
   await expect(page.getByLabel('Para revisar: 7. Hoje, somando a equipe')).toBeVisible();
   // 4 por linha em 1280.
   const y = await topos(page, INDICADORES);
@@ -121,8 +122,8 @@ test('indicadores sem dado e com zero: "—" com o motivo, zero sem tom, e sem a
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, { numeros: { ...SEM_EQUIPE, meses } });
   await expect(page.getByLabel('Alunos ativos hoje: —', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Alunos ativos hoje: —', { exact: true }).getByText('Sem dados')).toBeVisible();
-  await expect(page.getByLabel('No prazo no mês atual: —. Nenhuma atualização no mês')).toBeVisible();
-  await expect(page.getByLabel('Atrasadas: 0. No mês atual')).toBeVisible();
+  await expect(page.getByLabel('No prazo em novembro: —. Nenhuma atualização no mês')).toBeVisible();
+  await expect(page.getByLabel('Atrasadas em novembro: 0. Só as com prazo em novembro')).toBeVisible();
   await expect(page.getByLabel(/^Para revisar: /)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('numeros-1280-sem-dado.png') });
   expect(naoTratadas).toEqual([]);
@@ -134,8 +135,8 @@ test('indicadores sem dado e com zero: "—" com o motivo, zero sem tom, e sem a
 test('mês atual sem atualização contável: "—" com o motivo; sem a permissão, o motivo é a permissão', async ({ page }) => {
   const meses = NUMEROS.meses.map((m) => (m.parcial ? { ...m, atualizacoesNoPrazo: null, atualizacoesAtrasadas: null } : m));
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, { numeros: { ...SEM_EQUIPE, meses } });
-  await expect(page.getByLabel('No prazo no mês atual: —. Nenhuma atualização enviada ou vencida até hoje', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Atrasadas: —. Nenhuma atualização enviada ou vencida até hoje. No mês atual', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('No prazo em novembro: —. Nenhuma atualização enviada ou vencida até hoje', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Atrasadas em novembro: —. Nenhuma atualização enviada ou vencida até hoje. Só as com prazo em novembro', { exact: true })).toBeVisible();
   await expect(page.getByText(/sem dado no mês, não é zero/)).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('numeros-1280-mes-sem-atualizacao.png') });
   expect(naoTratadas).toEqual([]);
@@ -145,23 +146,27 @@ test('mês atual sem atualização contável: "—" com o motivo; sem a permiss�
 test('sem ATUALIZACAO_LER: os cartões de atualização dizem que falta a permissão', async ({ page }) => {
   const meses = NUMEROS.meses.map((m) => ({ ...m, atualizacoesNoPrazo: null, atualizacoesAtrasadas: null }));
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, { numeros: { ...SEM_EQUIPE, meses }, veAtualizacoes: false });
-  await expect(page.getByLabel('No prazo no mês atual: —. Sem permissão para ver atualizações', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Atrasadas: —. Sem permissão para ver atualizações. No mês atual', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('No prazo em novembro: —. Sem permissão para ver atualizações', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Atrasadas em novembro: —. Sem permissão para ver atualizações. Só as com prazo em novembro', { exact: true })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
 
-// 01/12, regra de largura (30/11): sem o teto de 1800 da tela, as colunas e os indicadores vão até a borda da área.
+// 02/12: a tela para em 1440 px, centralizada na área (sem o menu aberto, de 240), em qualquer preferência.
 for (const tema of ['CLARO', 'ESCURO'] as const) {
-  test(`2560 px (${tema}): sem teto próprio, a equipe e os indicadores terminam na borda da área`, async ({ page }) => {
+  test(`2560 px (${tema}): o conteúdo para em 1440 px, centralizado`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, 2560, 1440, { tema });
     const meses = await caixa(page, MESES);
     const equipe = await caixa(page, EQUIPE);
     expect(equipe.x).toBeGreaterThan(meses.x + meses.width);
-    // Recuo da tela (28) e do cartão (20 + borda): a tabela da equipe passa de 2480; com o teto antigo parava antes de 2100.
-    expect(equipe.x + equipe.width).toBeGreaterThan(2480);
+    const esquerda = (await page.getByLabel(/^Alunos ativos hoje: /).boundingBox())!.x;
     const indicador = (await page.getByLabel(/^Para revisar: /).boundingBox())!;
-    expect(indicador.x + indicador.width).toBeGreaterThan(2500);
+    const direita = indicador.x + indicador.width;
+    expect(direita - esquerda).toBeLessThanOrEqual(1440);
+    expect(direita - esquerda).toBeGreaterThan(1400);
+    // Folga de até 20: a direita inclui a faixa da barra de rolagem que o `RolagemComTopo` reserva (`scrollbar-gutter`).
+    expect(Math.abs((esquerda - 240) - (2560 - direita))).toBeLessThan(20);
+    expect(equipe.x + equipe.width).toBeLessThanOrEqual(direita);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: test.info().outputPath(`numeros-2560-${tema.toLowerCase()}.png`) });
     expect(naoTratadas).toEqual([]);
