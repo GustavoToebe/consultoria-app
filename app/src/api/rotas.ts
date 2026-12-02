@@ -1147,7 +1147,8 @@ export const criarPasta = (alunoId: string, dados: DadosPasta) =>
 export const atualizarPasta = (id: string, dados: DadosPasta) =>
   requisicao<PastaResumo>(`/pastas/${seg(id)}`, { metodo: 'PUT', corpo: dados });
 
-export const replicarPasta = (id: string, dados: DadosPasta) =>
+/** `finalizarOrigem`: conclui a pasta de origem no mesmo passo (sem peso); omitido = não finaliza. */
+export const replicarPasta = (id: string, dados: DadosPasta & { finalizarOrigem?: boolean }) =>
   requisicao<PastaResumo>(`/pastas/${seg(id)}/replicar`, { metodo: 'POST', corpo: dados });
 
 export const finalizarPasta = (id: string, dados: import('./tipos').FinalizarPastaRequest) =>

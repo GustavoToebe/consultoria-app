@@ -6,6 +6,7 @@ import { pastasDoAluno } from '../api/rotas';
 import type { PastaDoAluno } from '../api/tipos';
 import { hojeIso } from '../dominio/formatos';
 import { periodoCurto } from '../dominio/periodoCurto';
+import { planoApagado } from '../dominio/planoConcluido';
 import { useAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
@@ -105,7 +106,7 @@ export function SeletorPlano({ rotulo, soComVarios }: { rotulo: string | null; /
                   },
                 ]}>
                 <View style={estilos.textos}>
-                  <Texto numerico style={estilos.titulo}>{p.titulo}</Texto>
+                  <Texto numerico cor={planoApagado(p) ? 'suave' : undefined} style={[estilos.titulo, planoApagado(p) ? estilos.tituloConcluido : null]}>{p.titulo}</Texto>
                   {periodoDa(p) ? <Texto numerico variante="suave">{periodoDa(p)}</Texto> : null}
                   <Texto variante="pequeno">
                     {[p.temTreino ? 'Treino' : null, p.temDieta ? 'Dieta' : null, p.temMobilidade ? 'Mobilidade' : null].filter(Boolean).join(' · ')}
@@ -150,4 +151,5 @@ const estilos = StyleSheet.create({
   },
   lado: { alignItems: 'flex-end', gap: espaco(0.75) },
   titulo: { fontFamily: fontes.negrito, fontSize: 17, lineHeight: 23 },
+  tituloConcluido: { fontFamily: fontes.normal },
 });

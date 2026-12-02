@@ -10,7 +10,7 @@ export const PASSOS_DA_RENOVACAO: readonly string[] = [
   'Revisar os rascunhos.',
   'Publicar cada plano.',
   'Dar o retorno ao aluno.',
-  'Finalizar a pasta anterior.',
+  'Finalizar a pasta anterior, se não marcou isso ao renovar.',
 ];
 
 export const NOTAS_DA_RENOVACAO: readonly string[] = [

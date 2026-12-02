@@ -112,7 +112,7 @@ for (const largura of [390, 1280]) {
     const ajuda = pasta.getByRole('button', { name: 'Sobre esta tela' });
     await ajuda.click();
     const balao = pasta.getByRole('dialog', { name: 'Sobre esta tela' });
-    await expect(balao.getByText(/6\. Finalizar a pasta anterior\./)).toBeVisible();
+    await expect(balao.getByText(/6\. Finalizar a pasta anterior, se não marcou isso ao renovar\./)).toBeVisible();
     await expect(balao.getByText(/Finalizar não publica nada\./)).toBeVisible();
     await expect(balao.getByText(/Publicar não abre um ciclo novo: para um novo período, renove a pasta\./)).toBeVisible();
     await page.keyboard.press('Escape');

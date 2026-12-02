@@ -1,5 +1,5 @@
 import {
-  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, fileiraDaVitrine, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
+  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, fileiraDaVitrine, larguraDaFaixaDaAtualizacao, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
 } from './arranjoDoInicioLargo';
 import { colunasMedidas } from './colunasMedidas';
 
@@ -39,5 +39,19 @@ describe('arranjoDoInicioLargo', () => {
     expect(fileiraDaVitrine(200, 3, 16)).toEqual({ quantos: 1, celula: 200 });
     expect(fileiraDaVitrine(0, 3, 16).quantos).toBe(1);
     expect(fileiraDaVitrine(800, 0, 16).quantos).toBe(0);
+  });
+});
+
+describe('larguraDaFaixaDaAtualizacao (faixa "Sua próxima atualização" no computador)', () => {
+  it('duas colunas: a da principal (a área menos o apoio de 380 e o vão de 32)', () => {
+    expect(larguraDaFaixaDaAtualizacao('duas', 1078)).toBe(666);
+    expect(larguraDaFaixaDaAtualizacao('duas', 1000)).toBe(588);
+  });
+  it('colunas: a de uma das três, sem esticar na linha toda', () => {
+    expect(larguraDaFaixaDaAtualizacao('colunas', 2000)).toBe(645);
+    expect(larguraDaFaixaDaAtualizacao('colunas', 3440)).toBe(1125);
+  });
+  it('área ainda não medida: zero, nunca negativo', () => {
+    expect(larguraDaFaixaDaAtualizacao('duas', 100)).toBe(0);
   });
 });

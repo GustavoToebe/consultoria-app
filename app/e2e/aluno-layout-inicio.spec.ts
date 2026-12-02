@@ -179,7 +179,10 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     // Semana e nível na pilha da principal, abaixo da Dieta: o apoio fica com pendências e Água e cabe na janela.
     for (const c of [sem, niv]) { expect(dentro(c, princ)).toBe(true); expect(c.y).toBeGreaterThan(d.y); }
     expect(niv.y).toBeGreaterThan(fim(sem));
-    expect(fim(ap)).toBeLessThanOrEqual(altura);
+    // O banner "Sua próxima atualização" (02/12) fica acima do corpo e empurra o apoio pela altura dele; o apoio é fixo ao
+    // rolar e tem rolagem própria, então só o que o banner ocupa pode passar da janela.
+    const banner = await caixa(page.getByRole('link', { name: /^(Sua próxima atualização|Atualização marcada para)/ }));
+    expect(fim(ap)).toBeLessThanOrEqual(altura + banner.height);
     const direita = Math.max(m.x + m.width, v.x + v.width);
     expect(Math.abs(ap.x + ap.width - direita)).toBeLessThan(2);
     expect(m.y).toBeGreaterThan(Math.max(fim(princ), fim(ap)) - 1);

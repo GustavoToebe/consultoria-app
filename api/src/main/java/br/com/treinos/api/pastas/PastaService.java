@@ -19,6 +19,7 @@ import br.com.treinos.api.pastas.PastaDtos.PlanoPuladoNaCopia;
 import br.com.treinos.api.pastas.PastaDtos.PlanoPublicadoNaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PlanoPuladoNaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PublicarPastaResposta;
+import br.com.treinos.api.pastas.PastaDtos.ReplicarPastaRequest;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.liberacao.LiberacaoDePlano;
 import br.com.treinos.api.planos.dto.PlanoDtos.PublicarRequest;
@@ -157,10 +158,14 @@ public class PastaService {
         return resumo;
     }
 
-    /** Nova pasta com cópia dos treinos, dietas e mobilidades da origem; plano com título próprio mantém o título. */
+    /**
+     * Nova pasta com cópia dos treinos, dietas e mobilidades da origem; plano com título próprio mantém o título. Com
+     * {@code finalizarOrigem}, conclui a origem depois da cópia, na mesma transação (falhou a cópia, nada é finalizado),
+     * sem peso, e grava também {@code PASTA_FINALIZADA}; origem já concluída fica como está, sem erro.
+     */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PASTA_REPLICADA",entidade="PASTA",resumo="Replicou uma pasta de plano.")
-    public PastaResumo replicar(UUID id, PastaRequest r) {
+    public PastaResumo replicar(UUID id, ReplicarPastaRequest r) {
         exigirPeriodo(r.inicio(), r.fim());
         PastaPlano origem = buscar(id);
         exigirAlunoParaGravar(origem.getAlunoId());
@@ -183,7 +188,17 @@ public class PastaService {
             servicoMobilidade.replicar(p.getId(),
                     new ReplicarRequest(tituloDaCopia(p, origem, nova), r.inicio(), r.fim(), nova.getId()));
         }
+        if (Boolean.TRUE.equals(r.finalizarOrigem()) && origem.getConcluidaEm() == null) {
+            concluir(origem);
+            auditoria.registrarEvento("PASTA_FINALIZADA", "PASTA", origem.getId(), "Finalizou uma pasta de plano.");
+        }
         return PastaResumo.de(nova);
+    }
+
+    /** Dá a pasta como concluída agora (o "Finalizar" e o replicar com {@code finalizarOrigem}). */
+    private PastaPlano concluir(PastaPlano pasta) {
+        pasta.concluir(Instant.now());
+        return pastas.saveAndFlush(pasta);
     }
 
     /**
@@ -205,8 +220,7 @@ public class PastaService {
             LocalDate data = r.data() != null ? r.data() : LocalDate.now(Fuso.BRASILIA);
             pesos.registrar(pasta.getAlunoId(), new PesoRequest(data, r.pesoKg(), r.observacao()), usuarioId);
         }
-        pasta.concluir(Instant.now());
-        return resumo(pastas.saveAndFlush(pasta));
+        return resumo(concluir(pasta));
     }
 
     @Transactional
@@ -377,7 +391,7 @@ public class PastaService {
         br.com.treinos.api.alunos.AlunoService.exigirNaoAnonimizado(
                 alunos.findById(r.alunoId()).filter(br.com.treinos.api.alunos.AlunosDoEscopo::alcanca).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
         if (origem.getAlunoId().equals(r.alunoId())) {
-            throw new BadRequestException("Escolha outro aluno: para o mesmo aluno, use Renovar pasta.");
+            throw new BadRequestException("Escolha outro aluno: para o mesmo aluno, use \"Renovar para o próximo ciclo\".");
         }
         exigirPeriodo(r.inicio(), r.fim());
         List<Alvo> alvos = planosDaPasta(id);

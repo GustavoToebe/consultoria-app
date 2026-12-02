@@ -23,6 +23,14 @@ public final class PastaDtos {
     }
 
     /**
+     * Replicar a pasta (Renovar e Copiar para outro período). {@code finalizarOrigem}: conclui a pasta de origem no mesmo
+     * passo, sem registrar peso; ausente ou nulo = não finaliza. Origem já concluída fica como está.
+     */
+    public record ReplicarPastaRequest(@NotBlank @Size(max = 120) String titulo, LocalDate inicio, LocalDate fim,
+                                       Boolean finalizarOrigem) {
+    }
+
+    /**
      * {@code liberarEm}: o dia em que o aluno passa a ver o plano novo desta pasta (o menor entre os planos agendados dela);
      * nulo = nada agendado (o selo "Agendado para dd/mm"). Só o {@code PastaService} o preenche (listar, vigente e as respostas
      * dele); {@link #de(PastaPlano)} deixa nulo.

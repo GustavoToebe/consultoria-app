@@ -135,12 +135,15 @@ for (const largura of [390, 1280]) {
     await expect(lista.getByRole('radio', { name: /Plano 17/ })).toHaveCount(0);
     await lista.getByRole('radio', { name: /Plano 16/ }).click();
     await expect(page.getByRole('dialog', { name: 'Copiar de' })).toHaveCount(0);
-    await expect(folha.getByText('Copia os treinos e as dietas publicados dessa pasta, como rascunhos.')).toBeVisible();
+    await expect(folha.getByText('Copia os treinos, as dietas e a mobilidade publicados dessa pasta, como rascunhos.')).toBeVisible();
+    await expect(folha.getByRole('checkbox', { name: 'Finalizar a pasta atual' })).toHaveCount(0);
     await folha.getByLabel('Título').fill('Plano 18');
     await folha.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/pastas/p1/replicar');
     expect(post?.corpo).toMatchObject({ titulo: 'Plano 18', inicio: '2026-10-16', fim: '2026-10-30' });
+    // O "Copiar de" da pasta nova não oferece "Finalizar a pasta atual" nem manda o campo.
+    expect(post?.corpo).not.toHaveProperty('finalizarOrigem');
     expect(errosDaPagina).toEqual([]);
   });
 }

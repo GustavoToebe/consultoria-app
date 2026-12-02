@@ -105,7 +105,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const acao = passo.acao === 'revisar' && a && pode('ATUALIZACAO_LER')
     ? <Botao rotulo="Revisar atualização" aoTocar={() => confirmar(() => router.push(caminhoAtualizacaoTreinador(a)))} />
     : passo.acao === 'renovar' && pasta && pode('PASTA_ALTERAR')
-      ? <Botao rotulo="Renovar pasta" aoTocar={() => aoRenovar(pasta)} />
+      ? <Botao rotulo="Renovar para o próximo ciclo" aoTocar={() => aoRenovar(pasta)} />
       // Sem `ALUNO_CONVITE` o bloco do acesso não tem ação: a frase fica, o atalho não.
       : passo.acao === 'acesso' && abas.includes('ficha') && pode('ALUNO_CONVITE')
         ? <Botao rotulo="Abrir acesso ao app" aoTocar={aoAbrirAcesso} />
