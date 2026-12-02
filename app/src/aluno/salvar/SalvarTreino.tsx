@@ -10,6 +10,7 @@ import {
 } from '../../dominio/conclusaoDoTreino';
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
 import { dataParaTela, hojeIso } from '../../dominio/formatos';
+import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
 import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
 import {
@@ -73,7 +74,7 @@ interface Props {
   registroDe: (serieUid: string) => RegistroLocal | undefined;
   /** O exercício como vale no dia (a alternativa, se trocado). */
   diaDe: (e: ExercicioPlano) => ExercicioPlano;
-  rascunhoDe: (e: ExercicioPlano, serieUid: string) => Pick<RascunhoDaSerie, 'carga' | 'repeticoes'> | null;
+  rascunhoDe: (e: ExercicioPlano, serieUid: string) => Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
 }
 
 /** Pergunta aberta antes de gravar (uma de cada vez) ou a confirmação do descarte. */
@@ -201,11 +202,16 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     setSalvando(true);
     try {
       for (const p of marcar) {
-        const d = semCargaNaSerieIlegivel(p.serie, { carga: p.carga, repeticoes: p.repeticoes, concluida: true });
+        const { emPlacas, pesoDaPlacaKg } = aluno.placasDoExercicio(p.exercicio.exercicioId);
+        const registro = registroDe(p.serie.uid);
+        const placas = registro ? registro.placas : rascunhoDe(p.exercicio, p.serie.uid)?.placas;
+        const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas, pesoDaPlacaKg);
+        const d = semCargaNaSerieIlegivel(p.serie, { ...gravar, repeticoes: p.repeticoes, concluida: true });
         await aluno.registrar({
           planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: p.exercicio.uid, serieUid: p.serie.uid,
           exercicioId: p.exercicio.exercicioId, trabalho: ehSerieDeTrabalho(p.serie), data, carga: d.carga, repeticoes: d.repeticoes,
           concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
+          placas: d.carga != null ? d.placas : null, pesoDaPlacaKg: d.carga != null ? d.pesoDaPlacaKg : null,
         });
       }
       // Com séries marcadas agora, o resultado sugerido continua o que o aluno escolheu na tela.

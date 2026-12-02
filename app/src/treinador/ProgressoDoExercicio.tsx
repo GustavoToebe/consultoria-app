@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { progressoAluno, progressoDoAluno } from '../api/rotas';
-import type { NotaDoExercicioParaTreinador } from '../api/tipos';
+import type { NotaDoExercicioParaTreinador, PlacasDoExercicio, SerieFeita } from '../api/tipos';
 import { dataCurta, dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { linhaDoMarcador, marcadoresDoExercicio, type MarcadorDeNota } from '../dominio/treinoConcluidoMarcadoresDeNota';
@@ -22,6 +22,9 @@ import { larguraDaData } from '../ui/larguraDaData';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useSessao } from '../sessao/SessaoProvider';
+import { FolhaPesoDaPlaca } from './FolhaPesoDaPlaca';
+import { mostraPesoDaPlaca, NOTA_EM_PLACAS, pesosDasPlacas, temRegistroEmPlacas, textoDaCargaNoProgresso, textoDoPesoDaPlacaAtual } from './placasNaFicha';
 
 /** Datas mostradas antes de "Ver todos os registros". */
 const DATAS_RECENTES = 5;
@@ -36,13 +39,22 @@ const DATAS_RECENTES = 5;
  * com o texto inteiro embaixo da linha; sem `ALUNO_SENSIVEL_LER`, só o selo e "Sem permissão para ver o texto".
  * shortcut: o ponto em si não muda de desenho (o `ui/GraficoLinha` não tem marcador por ponto); quando ganhar, marcar aqui.
  */
-export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTirar, notas }: {
+export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTirar, notas, seriesPorData, placas, aoMudarPlacas }: {
   /** Treinador: o aluno da ficha. Ausente = o próprio aluno logado (app do aluno). */
   alunoId?: string; exercicioId: string; nome: string; grupo: string; aoTirar: () => void;
   /** Notas do aluno (rota do treinador), já do cartão inteiro; ausente = sem marcadores (app do aluno, ou ainda chegando). */
   notas?: readonly NotaDoExercicioParaTreinador[];
+  /** Treinador: as séries de trabalho do exercício por data (do histórico do cartão), para as placas de cada registro. */
+  seriesPorData?: ReadonlyMap<string, SerieFeita[]>;
+  /** Treinador: a escolha kg ⇄ placas e o peso da placa deste exercício do aluno; ausente = desconhecida. */
+  placas?: PlacasDoExercicio;
+  aoMudarPlacas?: (p: PlacasDoExercicio) => void;
 }) {
   const { cores, preferencias, fatorTexto } = useTema();
+  const { pode } = useSessao();
+  const [ajustando, setAjustando] = useState(false);
+  const emPlacas = !!alunoId && (placas?.emPlacas || (seriesPorData ? temRegistroEmPlacas(seriesPorData) : false));
+  const linhaDoPeso = alunoId && mostraPesoDaPlaca(placas) ? placas : null;
   // Cada um na unidade dele: o aluno na do aluno, o treinador na do treinador.
   const unidade = useUnidadeDeCarga();
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
@@ -67,10 +79,19 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
         </View>
         <IconeBotao Icone={X} rotulo={`Tirar ${nome} do progresso`} aoTocar={aoTirar} />
       </View>
+      {linhaDoPeso ? (
+        <View style={estilos.peso}>
+          <Texto numerico style={estilos.forte}>{textoDoPesoDaPlacaAtual(linhaDoPeso)}</Texto>
+          {pode('ALUNO_ALTERAR') ? (
+            <Botao rotulo="Ajustar peso da placa" tipo="secundario" tamanho="pequeno" rotuloAcessivel={`Ajustar peso da placa: ${nome}`} aoTocar={() => setAjustando(true)} />
+          ) : null}
+        </View>
+      ) : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {carregando && !dados && !erro ? <Esqueleto /> : null}
       {dados && !resumo ? <Texto variante="suave">Sem registros com carga.</Texto> : null}
       {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
+      {emPlacas && resumo ? <Texto variante="pequeno">{NOTA_EM_PLACAS}</Texto> : null}
       {preferencias.graficos && pontos.length >= 2 ? (
         <GraficoLinha
           pontos={pontos.map((p) => ({ rotulo: dataCurta(p.data), valor: kgParaTela(p.carga, unidade) ?? p.carga, data: p.data }))}
@@ -85,19 +106,25 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
         <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
           <View style={[estilos.linha, { backgroundColor: cores.superficie3 }]}>
             <Texto variante="secao" style={colData}>Data</Texto>
-            <Texto variante="secao" style={estilos.colNumero}>Carga</Texto>
-            <Texto variante="secao" style={estilos.colNumero}>Reps</Texto>
+            <Texto variante="secao" style={estilos.colCarga}>Carga</Texto>
+            <Texto variante="secao" style={estilos.colReps}>Reps</Texto>
           </View>
           {linhas.map((p) => {
             const m = marcadores.get(p.data);
+            const doDia = alunoId ? seriesPorData?.get(p.data) : undefined;
+            const pesos = doDia ? pesosDasPlacas(doDia) : null;
             return (
               <View key={p.data} style={[estilos.linhaDeDados, { borderColor: cores.borda }]}>
                 <View style={estilos.linha}>
                   <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(p.data)}</Texto>
-                  <Texto numerico style={[estilos.colNumero, estilos.carga]}>
-                    {p.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(p.maiorCargaTrabalho, unidade)}
-                  </Texto>
-                  <Texto numerico style={estilos.colNumero}>{p.repeticoes ?? SEM_DADO}</Texto>
+                  <View style={estilos.colCarga}>
+                    <Texto numerico style={[estilos.textoDireita, estilos.carga]}>
+                      {alunoId ? textoDaCargaNoProgresso(p, doDia, unidade) : p.maiorCargaTrabalho === null ? SEM_DADO : textoDaCarga(p.maiorCargaTrabalho, unidade)}
+                    </Texto>
+                    {/* O peso da placa daquele registro, sob a própria carga (mudar o peso depois não reescreve o passado, D3). */}
+                    {pesos ? <Texto numerico variante="pequeno" style={estilos.textoDireita}>{pesos}</Texto> : null}
+                  </View>
+                  <Texto numerico style={estilos.colReps}>{p.repeticoes ?? SEM_DADO}</Texto>
                 </View>
                 {m ? <NotaDaData marcador={m} /> : null}
               </View>
@@ -107,6 +134,10 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
       ) : null}
       {dados && dados.length > DATAS_RECENTES ? (
         <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${dados.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
+      ) : null}
+      {ajustando && alunoId && linhaDoPeso ? (
+        <FolhaPesoDaPlaca alunoId={alunoId} exercicioId={exercicioId} nome={nome} atual={linhaDoPeso} aoFechar={() => setAjustando(false)}
+          aoSalvar={(p) => { setAjustando(false); aoMudarPlacas?.(p); }} />
       ) : null}
     </View>
   );
@@ -134,9 +165,13 @@ const estilos = StyleSheet.create({
   tabela: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
   linha: { flexDirection: 'row', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
   linhaDeDados: { borderTopWidth: StyleSheet.hairlineWidth },
-  colNumero: { flex: 1, minWidth: 0, textAlign: 'right' },
+  // A carga em placas ("6 placas (≈ 30 kg, estimado)") é mais larga que a de kg: ganha mais espaço que as repetições.
+  colCarga: { flex: 2.4, minWidth: 0, alignItems: 'flex-end', gap: 2 },
+  colReps: { flex: 0.8, minWidth: 0, textAlign: 'right' },
+  textoDireita: { textAlign: 'right' },
   forte: { fontFamily: fontes.semi },
   carga: { fontFamily: fontes.negrito },
+  peso: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5) },
   nota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
   textoDaNota: { flex: 1, minWidth: 160, gap: 2 },
 });

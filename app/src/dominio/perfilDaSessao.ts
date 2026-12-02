@@ -35,6 +35,8 @@ export interface PerfilDaSessao {
   redesSociaisDaConsultoria?: EuResponse['redesSociaisDaConsultoria'];
   /** Só do aluno: o que entra nos totais de volume e séries; ausente = TODAS. */
   totaisContam?: EuResponse['totaisContam'];
+  /** Só do aluno: pode trocar o exercício do dia por qualquer um da biblioteca; ausente = ligada. */
+  alunoTrocaLivre?: boolean;
   /** Só do aluno: pausado por atraso (`eu.aluno.acessoDesativadoMotivo === 'ATRASO'` ou o 403 `ACESSO_PAUSADO_POR_ATRASO`); salvo no aparelho para bloquear também offline. */
   acessoPausado?: boolean;
   /** Só do aluno: contrato pendente com o prazo vencido (`eu.aluno.contratoPendenteVencido`); salvo no aparelho para travar também offline. */
@@ -74,6 +76,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     emailDaConsultoria: eu.emailDaConsultoria,
     redesSociaisDaConsultoria: eu.redesSociaisDaConsultoria,
     totaisContam: eu.totaisContam,
+    alunoTrocaLivre: eu.alunoTrocaLivre,
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     termosPendentes: eu.termosPendentes,

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { execucoesDoAluno, historicoAluno, notasDeExercicioDoAlunoParaTreinador } from '../api/rotas';
+import { execucoesDoAluno, historicoAluno, notasDeExercicioDoAlunoParaTreinador, placasDoAlunoParaTreinador } from '../api/rotas';
+import type { PlacasDoExercicio } from '../api/tipos';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
 import { PERIODO_DO_PROGRESSO, rotuloDosExerciciosDoProgresso } from '../dominio/historicoDoAluno';
@@ -28,6 +29,7 @@ import { Folha } from '../ui/Folha';
 import { SelecaoMultipla } from '../ui/SelecaoMultipla';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { seriesDeTrabalhoPorData } from './placasNaFicha';
 import { ProgressoDoExercicio } from './ProgressoDoExercicio';
 import { normalizar } from './treino/FolhaBiblioteca';
 
@@ -58,6 +60,10 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   // Marcadores de nota (D5), só para o treinador: uma busca para o cartão inteiro. Falhar não mexe no gráfico nem na tabela.
   // shortcut: notas só do último ano (o limite da rota), como a lista de exercícios; ponto mais antigo fica sem marcador.
   const notas = useCarregar(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
+  // Placas por exercício (D6), só para o treinador: uma busca para o cartão; falhar só esconde a linha do peso da placa.
+  const placas = useCarregar(alunoId ? `placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
+  const mudarPlacas = (p: PlacasDoExercicio) =>
+    placas.definir([...(placas.dados ?? []).filter((x) => x.exercicioId !== p.exercicioId), p], `placas:${alunoId}`);
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
@@ -105,7 +111,9 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
 
   const bloco = (o: (typeof mostrados)[number]) => (
     <ProgressoDoExercicio key={o.valor} alunoId={alunoId} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)}
-      notas={notas.dados?.notas} />
+      notas={notas.dados?.notas}
+      seriesPorData={alunoId ? seriesDeTrabalhoPorData(dias, o.valor) : undefined}
+      placas={placas.dados?.find((p) => p.exercicioId === o.valor)} aoMudarPlacas={mudarPlacas} />
   );
   return (
     <>

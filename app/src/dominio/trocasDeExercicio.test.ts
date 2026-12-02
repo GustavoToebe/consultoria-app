@@ -17,8 +17,8 @@ describe('trocas de exercício', () => {
   });
 
   it('texto e metadados: só nomes; nome ausente vira "—"; sessão e séries opcionais', () => {
-    expect(textoDaTroca(troca())).toBe('Supino reto trocado por Supino com halteres');
-    expect(textoDaTroca(troca({ principal: { exercicioId: 'e1', nome: '  ' } }))).toBe('— trocado por Supino com halteres');
+    expect(textoDaTroca(troca())).toBe('Trocou Supino reto por Supino com halteres (só hoje)');
+    expect(textoDaTroca(troca({ principal: { exercicioId: 'e1', nome: '  ' } }))).toBe('Trocou — por Supino com halteres (só hoje)');
     expect(metadadosDaTroca(troca(), '2026-10-19')).toBe('Treino A · ontem · 3 séries');
     expect(metadadosDaTroca(troca({ sessao: null, series: 1 }), '2026-10-19')).toBe('ontem · 1 série');
   });
@@ -31,8 +31,8 @@ describe('trocas de exercício', () => {
 
   it('rótulos acessíveis começam pelo texto do botão e dizem qual troca', () => {
     const r = rotulosDoVisto(troca(), '2026-10-19');
-    expect(r.marcar).toBe('Marcar como visto: Supino reto trocado por Supino com halteres, ontem');
-    expect(r.desfazer).toMatch(/^Desfazer o visto: Supino reto/);
+    expect(r.marcar).toBe('Marcar como visto: Trocou Supino reto por Supino com halteres (só hoje), ontem');
+    expect(r.desfazer).toMatch(/^Desfazer o visto: Trocou Supino reto/);
   });
 
   it('descrição conta as que faltam ver', () => {

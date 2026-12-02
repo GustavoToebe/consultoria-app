@@ -2,6 +2,7 @@ import type { ExercicioPlano } from '../api/tipos';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia, type RegistroDoDia } from './exercicioDoDia';
 import { exercicio, serie } from './exemplosDeTreino.apoioTeste';
 import { recordesDoExercicio } from './recordesPessoais';
+import { NOME_DA_TROCA_DESCONHECIDA } from './trocaLivre';
 import { ultimaVez } from './seriesAnteriores';
 
 const DATA = '2026-11-16';
@@ -68,8 +69,36 @@ describe('exercicioDoDia', () => {
     expect(exercicioDoDia(principal, ctx(fora, 'hack')).exercicioId).toBe('hack');
   });
 
-  it('série concluída com id que não é do principal nem de alternativa é ignorada', () => {
-    expect(exercicioDoDia(principal, ctx([reg({ exercicioId: 'supino' })]))).toBe(principal);
+  it('série concluída com id desconhecido (troca livre feita em outro aparelho) fixa o dia com o nome genérico: o dia não se divide', () => {
+    const dia = exercicioDoDia(principal, ctx([reg({ exercicioId: 'supino' })]));
+    expect(dia).toMatchObject({ uid: 'e1', exercicioId: 'supino', nome: NOME_DA_TROCA_DESCONHECIDA, videoUrl: null, equipamento: null });
+  });
+});
+
+describe('troca livre (D9 a D13): o escolhido na busca vale como alternativa sem vídeo', () => {
+  const nomesDaTrocaLivre = { remada: 'Remada fictícia' };
+  const semAlternativas = exercicio('e1', { exercicioId: 'agacha', nome: 'Agachamento', videoUrl: 'https://exemplo.com/agacha', series: [serie('s1')] });
+
+  it('escolhido (ainda sem série) troca id e nome, sem vídeo e sem equipamento, mesmo sem alternativas no plano', () => {
+    const dia = exercicioDoDia(semAlternativas, { ...ctx([], 'remada'), nomesDaTrocaLivre });
+    expect(dia).toMatchObject({ uid: 'e1', exercicioId: 'remada', nome: 'Remada fictícia', videoUrl: null, equipamento: null });
+    expect(dia.series).toBe(semAlternativas.series);
+    expect(chaveDaBaseDoDia(semAlternativas, dia, DATA)).toBeNull();
+  });
+
+  it('série marcada com o escolhido fixa o dia pelo nome guardado; sem o nome, o genérico', () => {
+    expect(exercicioDoDia(semAlternativas, { ...ctx([reg({ exercicioId: 'remada' })]), nomesDaTrocaLivre }).nome).toBe('Remada fictícia');
+    expect(exercicioDoDia(semAlternativas, ctx([reg({ exercicioId: 'remada' })])).nome).toBe(NOME_DA_TROCA_DESCONHECIDA);
+  });
+
+  it('escolhido sem nome guardado é ignorado (só série marcada fixa um id desconhecido)', () => {
+    expect(exercicioDoDia(semAlternativas, ctx([], 'remada'))).toBe(semAlternativas);
+  });
+
+  it('podeTrocarNoDia: sem alternativa só com a troca livre, e sempre antes da primeira série marcada', () => {
+    expect(podeTrocarNoDia(semAlternativas, ctx(), false)).toBe(false);
+    expect(podeTrocarNoDia(semAlternativas, ctx(), true)).toBe(true);
+    expect(podeTrocarNoDia(semAlternativas, ctx([reg({ exercicioId: 'remada' })]), true)).toBe(false);
   });
 });
 

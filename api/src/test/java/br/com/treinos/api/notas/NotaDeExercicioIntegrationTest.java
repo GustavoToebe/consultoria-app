@@ -212,6 +212,46 @@ class NotaDeExercicioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void notaDoExercicioDaTrocaLivreValeComAOpcaoLigadaJuntoComASerieEmPlacasERecusadaDesligadaOuDeOutraConsultoria()
+            throws Exception {
+        UUID trocado = api.criarExercicio(treinador, "Trocado fictício " + UUID.randomUUID());
+        UUID deOutra = api.criarExercicio(api.novoTreinador(), "De outra consultoria fictício");
+        Map<String, Object> serie = new LinkedHashMap<>();
+        serie.put("id", UUID.randomUUID().toString());
+        serie.put("planoVersaoId", versaoId);
+        serie.put("sessaoUid", treino.sessaoUid().toString());
+        serie.put("exercicioUid", treino.exercicioUid().toString());
+        serie.put("serieUid", treino.wsUid().toString());
+        serie.put("exercicioId", trocado.toString());
+        serie.put("data", hoje.toString());
+        serie.put("carga", "30");
+        serie.put("placas", 6);
+        serie.put("pesoDaPlacaKg", "5");
+        serie.put("repeticoes", 8);
+        serie.put("concluida", true);
+        serie.put("alteradoNoAparelhoEm", Instant.now().toString());
+        assertThat(situacoes(api.post("/aluno/execucoes/lote", aluno, Map.of("registros", List.of(serie)), 200)))
+                .containsExactly("ACEITO");
+
+        Map<String, Object> comTroca = nota(UUID.randomUUID(), hoje, TEXTO, Instant.now());
+        comTroca.put("exercicioId", trocado.toString());
+        Map<String, Object> outraConsultoria = nota(UUID.randomUUID(), hoje.minusDays(1), TEXTO, Instant.now());
+        outraConsultoria.put("exercicioId", deOutra.toString());
+        JsonNode resposta = enviar(List.of(comTroca, outraConsultoria));
+        assertThat(situacoes(resposta)).containsExactly("ACEITO", "RECUSADO");
+        assertThat(resposta.get("resultados").get(1).get("motivo").asString())
+                .isEqualTo("Exercício da biblioteca não confere com o do treino.");
+        assertThat(jdbc.queryForObject("select exercicio_id from nota_de_exercicio where aluno_id = ?", UUID.class, alunoId))
+                .isEqualTo(trocado);
+
+        jdbc.update("update consultoria set aluno_troca_livre = false where id = ?", consultoriaDoTreinador());
+        Map<String, Object> desligada = nota(UUID.randomUUID(), hoje.minusDays(2), TEXTO, Instant.now());
+        desligada.put("exercicioId", trocado.toString());
+        assertThat(situacoes(enviar(List.of(desligada)))).containsExactly("RECUSADO");
+        assertThat(contar(alunoId)).isEqualTo(1);
+    }
+
+    @Test
     void outroAlunoNaoGravaNaVersaoAlheiaNemUsaOIdDeOutroENaoLeANotaDeOutro() throws Exception {
         UUID outroId = api.criarAluno(treinador, "Outro Aluno Fictício");
         var treinoDoOutro = ApiDeTeste.treino();

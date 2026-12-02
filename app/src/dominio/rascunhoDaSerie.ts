@@ -1,5 +1,5 @@
 /**
- * Rascunho local da série: o que o aluno digitou (carga e repetições) ANTES de marcar o ✓. Vive só no aparelho, num
+ * Rascunho local da série: o que o aluno digitou (carga, repetições e, em placas, as placas) ANTES de marcar o ✓. Vive só no aparelho, num
  * documento próprio do repositório local (`rascunhosDeSerie`), fora da fila de envio: nunca vira registro no servidor.
  * Só o ✓ cria o registro idempotente de sempre (`RepositorioLocal.registrar`), e é nesse momento que o rascunho da série
  * sai. O repositório já é separado por aluno (um banco ou prefixo por usuário), então o aluno não entra na chave.
@@ -10,6 +10,8 @@
 export interface RascunhoDaSerie {
   carga: number | null;
   repeticoes: number | null;
+  /** Em placas (`dominio/cargaEmPlacas`): as placas digitadas; a `carga` ao lado é a conta em kg (nula se fora da faixa). */
+  placas?: number | null;
   /** Dia (AAAA-MM-DD) da última digitação: o rascunho sai no dia seguinte (`podarRascunhos`). */
   dia: string;
 }
@@ -17,8 +19,8 @@ export interface RascunhoDaSerie {
 /** Por `chaveDoRascunhoDaSerie`. */
 export type RascunhosDeSerie = Record<string, RascunhoDaSerie>;
 
-/** Quais valores mudaram; ausente = não mexeu. Os dois nulos apagam o rascunho. */
-export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null };
+/** Quais valores mudaram; ausente = não mexeu. Tudo nulo apaga o rascunho. */
+export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null; placas?: number | null };
 
 /** Onde a série vive: versão do plano, exercício (do plano e o do dia, se trocado), série e a data do treino. */
 export interface ReferenciaDaSerie {
@@ -45,7 +47,9 @@ export function aplicarRascunho(mapa: RascunhosDeSerie, chave: string, mudanca: 
   if (!mudanca) return resto;
   const carga = 'carga' in mudanca ? (mudanca.carga ?? null) : (antes?.carga ?? null);
   const repeticoes = 'repeticoes' in mudanca ? (mudanca.repeticoes ?? null) : (antes?.repeticoes ?? null);
-  return carga === null && repeticoes === null ? resto : { ...resto, [chave]: { carga, repeticoes, dia: hoje } };
+  const placas = 'placas' in mudanca ? (mudanca.placas ?? null) : (antes?.placas ?? null);
+  if (carga === null && repeticoes === null && placas === null) return resto;
+  return { ...resto, [chave]: { carga, repeticoes, ...(placas !== null && { placas }), dia: hoje } };
 }
 
 /**
@@ -59,15 +63,17 @@ export function podarRascunhos(mapa: unknown, hoje: string): RascunhosDeSerie {
   for (const [chave, r] of Object.entries(mapa as Record<string, Partial<RascunhoDaSerie> | null>)) {
     const carga = numeroOuNulo(r?.carga);
     const repeticoes = numeroOuNulo(r?.repeticoes);
-    if (carga === undefined || repeticoes === undefined || (carga === null && repeticoes === null)) continue;
+    // Placas ilegíveis (ou de antes das placas, ausentes) só saem do rascunho; carga e repetições ficam.
+    const placas = r?.placas == null ? null : (numeroOuNulo(r.placas) ?? null);
+    if (carga === undefined || repeticoes === undefined || (carga === null && repeticoes === null && placas === null)) continue;
     if (typeof r?.dia !== 'string' || r.dia < hoje) continue;
-    saida[chave] = { carga, repeticoes, dia: r.dia };
+    saida[chave] = { carga, repeticoes, ...(placas !== null && { placas }), dia: r.dia };
   }
   return saida;
 }
 
 /** O que a tela põe nos campos da série ainda não marcada; `null` = nada digitado. */
-export function rascunhoDaSerie(mapa: RascunhosDeSerie, ref: ReferenciaDaSerie): Pick<RascunhoDaSerie, 'carga' | 'repeticoes'> | null {
+export function rascunhoDaSerie(mapa: RascunhosDeSerie, ref: ReferenciaDaSerie): Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null {
   const r = mapa[chaveDoRascunhoDaSerie(ref)];
-  return r ? { carga: r.carga, repeticoes: r.repeticoes } : null;
+  return r ? { carga: r.carga, repeticoes: r.repeticoes, ...(r.placas != null && { placas: r.placas }) } : null;
 }

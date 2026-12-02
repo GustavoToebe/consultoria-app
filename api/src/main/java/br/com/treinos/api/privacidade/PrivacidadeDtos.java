@@ -76,7 +76,9 @@ public final class PrivacidadeDtos {
                              /** Notas do aluno nos exercícios (V199): com {@code REGISTRO_LER}; o texto só sai com {@code ALUNO_SENSIVEL_LER}. */
                              Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.NotaDoAluno> notasDeExercicio,
                              /** Avisos "Nota no treino" dentro do app (V199): só as datas; com {@code REGISTRO_LER}. */
-                             Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.AvisoDaNotaExportado> avisosDeNotaNoTreino) { }
+                             Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.AvisoDaNotaExportado> avisosDeNotaNoTreino,
+                             /** Escolha kg ⇄ placas e peso da placa por exercício (V131): só ids, booleano, peso e data; com {@code REGISTRO_LER}. */
+                             Secao<br.com.treinos.api.placas.PlacasDtos.Placas> placasDosExercicios) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

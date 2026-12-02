@@ -242,6 +242,8 @@ class ArquiteturaTest {
                                 "AlunoFinanceiroController",
                                 // Demonstração dos exercícios do plano do próprio aluno (hasRole ALUNO, sempre o da sessão); a da equipe declara PERM_BIBLIOTECA_LER.
                                 "AlunoExercicioController",
+                                // Placas do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê com PERM_REGISTRO_LER e ajusta com PERM_ALUNO_ALTERAR.
+                                "AlunoPlacasController",
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",

@@ -123,7 +123,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
   });
 }
 
-test('stepper: passo de 0,5 kg por toque, repete ao segurar, e o digitado sem ✓ sobrevive a recarregar (390 px)', async ({ page }) => {
+test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarregar (390 px)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errosDaPagina, enviados } = await abrir(page, 'ESCURO', false);
   await page.goto(EXERCICIO);
@@ -133,25 +133,12 @@ test('stepper: passo de 0,5 kg por toque, repete ao segurar, e o digitado sem �
   await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toBeVisible();
   // (D) Sem sugestão: ✓ tracejado e desabilitado, campos vazios com "—".
   await capturar(page, 'D-sem-historico-390-escuro');
-  const mais = page.getByRole('button', { name: 'Aumentar 0,5 kg em carga da série 1', exact: true });
-  await mais.click();
-  await expect(carga(page, 1)).toHaveValue('0,5'); // vazio e sem sugestão: parte do 0
-  await mais.click();
-  await page.getByRole('button', { name: 'Diminuir 0,5 kg em carga da série 1', exact: true }).click();
+  // D17 (01/12): a linha da série não tem −/+; o aluno digita a carga.
+  await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
+  await carga(page, 1).fill('0,5');
   await expect(carga(page, 1)).toHaveValue('0,5');
   await expect(page.getByText('Digite as repetições para marcar a série.', { exact: true })).toBeVisible();
   await expect(marcar(page, 1)).toBeDisabled();
-  // Segurar: espera 400 ms e repete a cada 100 ms (relógio real; ao menos três passos em ~900 ms).
-  await mais.hover();
-  await page.mouse.down();
-  await page.waitForTimeout(900);
-  await page.mouse.up();
-  await expect.poll(async () => Number((await carga(page, 1).inputValue()).replace(',', '.'))).toBeGreaterThanOrEqual(2);
-  // Teclado: Enter soma um passo.
-  const antes = Number((await carga(page, 1).inputValue()).replace(',', '.'));
-  await mais.focus();
-  await page.keyboard.press('Enter');
-  await expect.poll(async () => Number((await carga(page, 1).inputValue()).replace(',', '.'))).toBe(antes + 0.5);
   // Rascunho: o digitado sem ✓ volta depois de recarregar a página, e nada foi enviado.
   await carga(page, 2).fill('85');
   await reps(page, 2).fill('7');

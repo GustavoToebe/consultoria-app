@@ -191,6 +191,47 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     expect(enviados[2]).toMatchObject({ serieUid: 's3', exercicioId: null });
   });
 
+  it('série em placas: persiste ao reabrir, vai no envio e volta a kg ao regravar sem placas', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('p1', { carga: 30, placas: 6, pesoDaPlacaKg: 5 }));
+    // Placas sem peso contam o padrão (5 kg); série com etapas ou sem exercício da biblioteca não guarda placas (D7).
+    await repo.registrar(serie('p2', { carga: 15, placas: 3 }));
+    await repo.registrar(serie('p3', { placas: 4, pesoDaPlacaKg: 5, etapas: [] }));
+    await repo.registrar(serie('p4', { placas: 4, pesoDaPlacaKg: 5, exercicioId: null }));
+    // Carga que não bate com placas × peso (o servidor recusaria): grava em kg.
+    await repo.registrar(serie('p5', { carga: 25, placas: 6, pesoDaPlacaKg: 5 }));
+    await repo.fechar();
+    const reaberto = aparelho('u1');
+    const porSerie = Object.fromEntries((await reaberto.listar()).map((r) => [r.serieUid, [r.carga, r.placas, r.pesoDaPlacaKg]]));
+    expect(porSerie).toEqual({ p1: [30, 6, 5], p2: [15, 3, 5], p3: [20, null, null], p4: [20, null, null], p5: [25, null, null] });
+    const enviados: RegistroEnvio[] = [];
+    const sync = sincronizadorDe(reaberto, async (r) => {
+      enviados.push(...r);
+      return aceitaTudo(r);
+    });
+    await sync.sincronizar();
+    expect(enviados.find((r) => r.serieUid === 'p1')).toMatchObject({ carga: 30, placas: 6, pesoDaPlacaKg: 5 });
+    // Voltou a kg: a mesma linha (mesmo id), sem placas, e vai de novo.
+    await reaberto.registrar(serie('p1', { carga: 32.5 }));
+    const p1 = (await reaberto.listar()).filter((r) => r.serieUid === 'p1');
+    expect(p1).toHaveLength(1);
+    expect(p1[0]).toMatchObject({ id: enviados.find((r) => r.serieUid === 'p1')?.id, carga: 32.5, placas: null, pesoDaPlacaKg: null });
+    await sync.sincronizar();
+    expect(enviados.at(-1)).toMatchObject({ serieUid: 'p1', carga: 32.5, placas: null, pesoDaPlacaKg: null });
+  });
+
+  it('escolha de placas por exercício: guardada por aluno, sai ao sair da conta', async () => {
+    const ana = aparelho('u1');
+    const salvas = { porExercicio: { x1: { emPlacas: true, pesoDaPlacaKg: 7.5, alteradoEm: '2026-10-07T12:00:00.000Z' } }, pendentes: [{ exercicioId: 'x1', emPlacas: true, alteradoEm: '2026-10-07T12:00:00.000Z' }] };
+    expect(await ana.lerPlacas()).toBeNull();
+    await ana.salvarPlacas(salvas);
+    await ana.fechar();
+    expect(await aparelho('u1').lerPlacas()).toEqual(salvas);
+    expect(await aparelho('u2').lerPlacas()).toBeNull();
+    await aparelho('u1').apagarTudo();
+    expect(await aparelho('u1').lerPlacas()).toBeNull();
+  });
+
   it('rascunho da atualização persiste por pasta, fica isolado e some ao enviar ou sair', async () => {
     const repo = aparelho('u1');
     const salvo = {questionarioVersaoId:'v-uuid-1',respostas:{peso:80.5,sono:7,dor:false,extras:['a','b']}};
@@ -1222,7 +1263,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(6);
+    expect(VERSAO_ESQUEMA).toBe(7);
   });
 
   it('esquema 2 → 3: o banco antigo ganha as colunas das etapas e a série da fila continua, sem detalhe', async () => {
@@ -1247,10 +1288,13 @@ describe('mobilidade no SQLite do celular', () => {
     `);
     const repo = new RepositorioSqlite(fabrica, 'u3', novoId, agora);
     const [r] = await repo.pendentes();
-    expect(r).toMatchObject({ id: 'r-v2', etapas: null, referenciaCarga: null, referenciaOrigem: null });
+    expect(r).toMatchObject({ id: 'r-v2', etapas: null, referenciaCarga: null, referenciaOrigem: null, placas: null, pesoDaPlacaKg: null });
     const etapas: EtapaRegistrada[] = [{ posicao: 1, repeticoes: 5, carga: 20, situacao: 'FEITA' }];
     await repo.registrar(serie('y', { etapas, referenciaCarga: 20, referenciaOrigem: 'WS_ANTERIOR', concluida: false }));
     expect((await repo.listar()).find((x) => x.serieUid === 'y')?.etapas).toEqual(etapas);
+    // Esquema 7: as colunas das placas entram pelo mesmo `alter table` e a série antiga ganha as placas ao ser regravada.
+    await repo.registrar(serie('x', { carga: 30, placas: 6, pesoDaPlacaKg: 5 }));
+    expect((await repo.listar()).find((x) => x.id === 'r-v2')).toMatchObject({ carga: 30, placas: 6, pesoDaPlacaKg: 5 });
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 });

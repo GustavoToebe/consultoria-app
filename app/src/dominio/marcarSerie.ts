@@ -1,3 +1,4 @@
+import { cargaDasPlacas, pesoEfetivoDaPlaca } from './cargaEmPlacas';
 import { ajustarCarga } from './cargas';
 import type { GravacaoDaSerie } from './painelDoCheck';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
@@ -63,6 +64,31 @@ export function marcarSerie(e: EntradaDaMarcacao): GravacaoDaSerie | null {
   if (!checkHabilitado(e)) return null;
   const v = valoresDaSerie(e);
   return { carga: v.carga, repeticoes: v.repeticoes, concluida: true };
+}
+
+/** A gravação com as placas: `carga` em kg e, em placas, as placas e o peso da placa daquele registro (as duas juntas). */
+export type GravacaoComPlacas<T> = Omit<T, 'carga'> & { carga: number | null; placas: number | null; pesoDaPlacaKg: number | null };
+
+/**
+ * Em placas, a "carga" da marcação (o digitado ou a sugestão de `marcarSerie`) é o número de placas: grava `carga =
+ * placas × peso` (kg, 2 casas) com as placas e o peso efetivo da placa (D1 e D3 de `docs/planos/placas-no-aluno.md`).
+ * Sem placas, ou fora da faixa (`erroDasPlacas`), carga e placas ficam nulas: o servidor recusa placas que não fecham com a carga.
+ */
+export function comPlacas<T extends { carga: number | null }>(g: T, pesoDaPlacaKg: number | null | undefined): GravacaoComPlacas<T> {
+  const carga = g.carga == null ? null : cargaDasPlacas(g.carga, pesoDaPlacaKg);
+  return carga == null
+    ? { ...g, carga: null, placas: null, pesoDaPlacaKg: null }
+    : { ...g, carga, placas: g.carga, pesoDaPlacaKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) };
+}
+
+/**
+ * A série preenchida e não marcada que o "Salvar treino" marca: com o exercício em placas, as placas digitadas (do registro
+ * desmarcado ou do rascunho) com o peso da placa de agora; em kg, sem placas digitadas ou com elas fora da faixa, a carga
+ * em kg de sempre e placas nulas.
+ */
+export function gravacaoDaPreenchida(carga: number | null, placasDigitadas: number | null | undefined, emPlacas: boolean, pesoDaPlacaKg: number | null): GravacaoComPlacas<{ carga: number | null }> {
+  const emPlacasValidas = emPlacas && placasDigitadas != null ? comPlacas({ carga: placasDigitadas }, pesoDaPlacaKg) : null;
+  return emPlacasValidas?.carga != null ? emPlacasValidas : { carga, placas: null, pesoDaPlacaKg: null };
 }
 
 /** Segurar − ou +: espera antes de repetir e o intervalo entre as repetições (o timer é da tela; a conta é daqui). */

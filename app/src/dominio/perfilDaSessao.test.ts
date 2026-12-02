@@ -43,6 +43,13 @@ describe('perfilDoEu', () => {
     expect(perfilDoEu(EU).redesSociaisDaConsultoria).toBeUndefined();
   });
 
+  it('guarda a troca livre do aluno (alunoTrocaLivre); ausente fica ausente (a sessão a lê como ligada)', () => {
+    expect(perfilDoEu({ ...EU, alunoTrocaLivre: false }).alunoTrocaLivre).toBe(false);
+    expect(perfilDoEu({ ...EU, alunoTrocaLivre: true }).alunoTrocaLivre).toBe(true);
+    expect(perfilDoEu(EU).alunoTrocaLivre).toBeUndefined();
+    expect(perfilAtualizado(perfilDoEu(EU), perfilDoEu({ ...EU, alunoTrocaLivre: false }))?.alunoTrocaLivre).toBe(false);
+  });
+
   it('acessoPausado vem só do motivo ATRASO do aluno (26/11: o acessoPausado da raiz saiu do /eu)', () => {
     expect(perfilDoEu(EU).acessoPausado).toBe(false);
     expect(perfilDoEu({ ...EU, aluno: { id: 'a1', nome: 'Aluno', acessoDesativadoMotivo: 'ATRASO' } }).acessoPausado).toBe(true);

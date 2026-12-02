@@ -1,4 +1,5 @@
 import type { AnteriorDoExercicio, AnterioresDoPacote, EtapaRegistrada, ExercicioPlano, SerieAnterior } from '../api/tipos';
+import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { dataCurta } from './formatos';
 import { TEXTO_FEITO_SEM_CARGA } from './relatorio';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -27,6 +28,12 @@ export function posicoesNoTipo(e: Pick<ExercicioPlano, 'modalidade' | 'series'>)
   });
 }
 
+/**
+ * A série anterior com as placas, quando foi feita em placas ("6 placas × 8"). Só a montada pelos registros conhecidos
+ * (aparelho e servidor) as traz: a `SerieAnterior` do pacote não tem os campos e fica em kg.
+ */
+export type SerieAnteriorComPlacas = SerieAnterior & { placas?: number | null; pesoDaPlacaKg?: number | null };
+
 /** O pedaço do registro (aparelho ou servidor) que a regra usa. */
 export interface RegistroParaAnterior {
   planoVersaoId: string;
@@ -38,6 +45,8 @@ export interface RegistroParaAnterior {
   repeticoes: number | null;
   concluida: boolean;
   etapas: EtapaRegistrada[] | null;
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
 }
 
 export interface EntradaDaUltimaVez {
@@ -70,17 +79,17 @@ export function ultimaVez(entrada: EntradaDaUltimaVez): AnteriorDoExercicio | nu
   const ex = entrada.exerciciosDaVersao[indice(linha)];
   if (!ex) return pacote;
   const posicoes = posicoesNoTipo(ex);
-  const series: SerieAnterior[] = [];
+  const series: SerieAnteriorComPlacas[] = [];
   ex.series.forEach((s, i) => {
     const r = doDia.find((x) => x.exercicioUid === linha && x.serieUid === s.uid);
     const p = posicoes[i];
-    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas });
+    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas, ...(foiEmPlacas(r) && { placas: r.placas, pesoDaPlacaKg: r.pesoDaPlacaKg }) });
   });
   return series.length ? { data: ultimaData, series } : pacote;
 }
 
 /** A mesma série da última vez (tipo e ordem dentro dele), ou `null`. */
-export function anteriorDaSerie(ultima: AnteriorDoExercicio | null, exercicio: ExercicioPlano, indice: number): SerieAnterior | null {
+export function anteriorDaSerie(ultima: AnteriorDoExercicio | null, exercicio: ExercicioPlano, indice: number): SerieAnteriorComPlacas | null {
   if (!ultima) return null;
   const p = posicoesNoTipo(exercicio)[indice];
   if (!p) return null;
@@ -90,12 +99,12 @@ export function anteriorDaSerie(ultima: AnteriorDoExercicio | null, exercicio: E
 const repsDaEtapa = (e: EtapaRegistrada) => (e.repeticoes == null ? '—' : String(e.repeticoes));
 
 /**
- * "60 kg × 8", "15 reps", "40 kg × 4+4+2", "4+4+2 (carga variável)". A série anterior é sempre uma série FEITA (servidor
+ * "60 kg × 8", "6 placas × 8", "15 reps", "40 kg × 4+4+2", "4+4+2 (carga variável)". A série anterior é sempre uma série FEITA (servidor
  * e aparelho só trazem as concluídas): o que o aluno não informou é dito por extenso (D4, 02/11), "feito, sem carga",
  * "60 kg × sem repetições" e "feito" no exercício sem carga. "—" fica para a série que não casou com nenhuma e para a
  * série por etapas sem etapa feita.
  */
-export function textoDoAnterior(s: SerieAnterior | null, semCarga: boolean, unidade: UnidadeDeCarga = 'kg'): string {
+export function textoDoAnterior(s: SerieAnteriorComPlacas | null, semCarga: boolean, unidade: UnidadeDeCarga = 'kg'): string {
   if (!s) return '—';
   if (s.etapas) {
     const feitas = [...s.etapas].sort((a, b) => a.posicao - b.posicao).filter((e) => e.situacao === 'FEITA');
@@ -111,7 +120,7 @@ export function textoDoAnterior(s: SerieAnterior | null, semCarga: boolean, unid
     if (s.repeticoes != null) return `${s.repeticoes} reps`;
     return semCarga ? 'feito' : TEXTO_FEITO_SEM_CARGA;
   }
-  return `${textoDaCarga(s.carga, unidade)} × ${s.repeticoes ?? 'sem repetições'}`;
+  return `${foiEmPlacas(s) ? textoDasPlacas(s.placas as number) : textoDaCarga(s.carga, unidade)} × ${s.repeticoes ?? 'sem repetições'}`;
 }
 
 /** Linha de cima das séries: "Último registro: o que você fez em 23/10." */

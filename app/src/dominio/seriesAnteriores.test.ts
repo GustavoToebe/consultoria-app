@@ -123,3 +123,12 @@ describe('coluna "Anterior" (Engajamento 0.3, espelho de SeriesAnterioresTest)',
     expect(textoDoAnterior({ ...base, carga: null, repeticoes: null, etapas: [etapa(1, null, null, 'NAO_REALIZADA')] }, false)).toBe('—');
   });
 });
+
+describe('"Anterior" em placas', () => {
+  it('a série feita em placas no aparelho mostra "6 placas × 8"; a do pacote (sem placas) continua em kg', () => {
+    const u = ultimaVez(entrada({ registros: [reg('w1', '2026-10-26', 30, 8, { placas: 6, pesoDaPlacaKg: 5 }), reg('w2', '2026-10-26', 62.5, 6)] }));
+    expect(textoDoAnterior(anteriorDaSerie(u, supino, 1), false)).toBe('6 placas × 8');
+    expect(anteriorDaSerie(u, supino, 1)).toMatchObject({ placas: 6, pesoDaPlacaKg: 5 });
+    expect(textoDoAnterior(anteriorDaSerie(u, supino, 2), false)).toBe('62,5 kg × 6');
+  });
+});

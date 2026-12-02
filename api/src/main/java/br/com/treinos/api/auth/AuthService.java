@@ -233,7 +233,8 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::getEmailResponderPara).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
-                contato.map(c -> c.getTotaisContam().name()).orElse(null));
+                contato.map(c -> c.getTotaisContam().name()).orElse(null),
+                contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null));
     }
 
     /**

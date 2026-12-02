@@ -510,6 +510,6 @@ describe('esquema do SQLite', () => {
     expect(await repo.registrarNota(nota('e1'))).not.toBeNull();
     expect((await repo.adicionarMidia(midia())).estado).toBe('aguardando');
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(6);
+    expect(VERSAO_ESQUEMA).toBe(7);
   });
 });

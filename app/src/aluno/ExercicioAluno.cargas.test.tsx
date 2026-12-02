@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { Configuracao, ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
 import { AVISO_SEM_CARGA } from '../dominio/avisoDaSerie';
+import { exercicioDoDia } from '../dominio/exercicioDoDia';
 import { carga, exercicio as exercicioDeTeste, serie as serieDeTeste } from '../dominio/exemplosDeTreino.apoioTeste';
 import { telaParaKg, type UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import type { RegistroLocal } from '../offline/repositorioLocal';
@@ -20,6 +21,26 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
  * sem kg digitado, grava a sugestão (`dominio/marcarSerie`). O digitado antes do ✓ vai para o rascunho (`rascunhos`).
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+// O segmento "kg | Placas" usa uma biblioteca que o Jest não transforma; aqui cada opção é um botão.
+jest.mock('../ui/Escolha', () => ({
+  Escolha: ({ opcoes, aoMudar }: { opcoes: { valor: string; rotulo: string }[]; aoMudar: (v: string) => void }) =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    opcoes.map((o) => require('react').createElement(require('react-native').Pressable, { key: o.valor, accessibilityLabel: `Modo ${o.rotulo}`, onPress: () => aoMudar(o.valor) })),
+}));
+// kg ⇄ placas do exercício (o `AlunoProvider` real lê o aparelho): kg por padrão; os testes de placas trocam `mockPlacas`.
+let mockPlacas: { emPlacas: boolean; pesoDaPlacaKg: number | null } = { emPlacas: false, pesoDaPlacaKg: null };
+const mockDefinir = jest.fn((m: { emPlacas?: boolean; pesoDaPlacaKg?: number }) => {
+  mockPlacas = { emPlacas: m.emPlacas ?? mockPlacas.emPlacas, pesoDaPlacaKg: m.pesoDaPlacaKg ?? mockPlacas.pesoDaPlacaKg };
+  return Promise.resolve({ ok: true as const });
+});
+// Com que `exercicioId` a tela pede o kg ⇄ placas (troca do dia: o do exercício feito, nunca o do plano).
+const mockIdsDasPlacas: (string | null)[] = [];
+jest.mock('../offline/AlunoProvider', () => ({
+  usePlacasDoExercicio: (id: string | null) => {
+    mockIdsDasPlacas.push(id);
+    return { ...mockPlacas, definir: mockDefinir };
+  },
+}));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
@@ -78,7 +99,7 @@ interface Controle {
   adiar: boolean;
   fila: (() => void)[];
   /** O rascunho do aparelho (o digitado antes do ✓): sobrevive a desmontar a tela, como no `AlunoProvider`. */
-  rascunhos: Map<string, { carga: number | null; repeticoes: number | null }>;
+  rascunhos: Map<string, { carga: number | null; repeticoes: number | null; placas?: number | null }>;
 }
 
 function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia, unidade = 'kg', arredondamentoKg = CONFIG.arredondamentoKg }: { metodologia?: Configuracao; unidade?: UnidadeDeCarga; arredondamentoKg?: number; exercicio: ExercicioPlano; baseInicial: number | null; ultima: UltimaCarga | null; controle: Controle; ponte: (p: { base: number | null; mudarVisivel: (visivel: boolean) => void }) => void }) {
@@ -126,6 +147,8 @@ function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia,
           etapas: null,
           referenciaCarga: null,
           referenciaOrigem: null,
+          placas: dados.placas ?? null,
+          pesoDaPlacaKg: dados.pesoDaPlacaKg ?? null,
           alteradoEm: '2026-10-30T12:00:00.000Z',
           situacao: 'LOCAL',
           motivo: null,
@@ -199,7 +222,7 @@ async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40
     /** O aviso do N6 está na tela? */
     avisoSemCarga: () => JSON.stringify(arvore.toJSON()).includes(AVISO_SEM_CARGA),
     caixaDaBase: () => arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith('Carga de trabalho de hoje') && typeof x.props.onChangeText === 'function')[0]!.props.value as string,
-    /** Toca um botão −/+ pelo rótulo acessível ("Aumentar 5 lb em carga de trabalho", "Diminuir 5 lb em carga da série 1"). */
+    /** Toca um botão −/+ da carga de trabalho pelo rótulo acessível ("Aumentar 5 lb em carga de trabalho"); a linha da série não tem −/+ (D17). */
     tocarPasso: (rotulo: string) => Renderer.act(async () => achar(rotulo, 'onPress').props.onPress()),
     tocar: (rotulo: string) => Renderer.act(async () => achar(rotulo, 'onPress').props.onPress()),
     linhaMinimizada,
@@ -239,7 +262,8 @@ describe('B1 · o Back off acompanha a WS? (cartão real, estado por estado)', (
     expect(t.peso(1)).toBe('42');
     expect([t.sugestao(2), t.sugestao(3)]).toEqual(['32', '32']); // continua na base: a WS ainda não foi registrada
     expect(t.controle.gravacoes).toEqual([]); // digitar sem ✓ não grava registro, só o rascunho
-    expect(t.controle.rascunhos.get('w')).toEqual({ carga: 42, repeticoes: null });
+    // Digitar em kg tira as placas do rascunho (as de antes de voltar a kg não valem mais).
+    expect(t.controle.rascunhos.get('w')).toEqual({ carga: 42, repeticoes: null, placas: null });
   });
 
   it('(2) primeiro registro (✓ da WS com 42): o Back off passa a sair da WS registrada (80% de 42 = 33,6 → 33,5)', async () => {
@@ -424,26 +448,37 @@ describe('B1 · o Back off acompanha a WS? (cartão real, estado por estado)', (
   });
 });
 
-describe('segurar − ou + repete (ATRASO 400 ms, depois um passo a cada 100 ms) e grava uma vez ao soltar', () => {
-  it('toque comum soma um passo; segurar 700 ms soma 1 + 4 e só grava no fim', async () => {
+describe('sem − e + na linha da série (D17, 01/12): o aluno digita; o −/+ fica só na carga de trabalho', () => {
+  /** Botões de passo da tela pelo nome ("Aumentar 0,5 kg em carga da série 1", "Aumentar 1 placa na série 1"). */
+  const passos = (t: { arvore: Arvore }, nome: RegExp) =>
+    t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && nome.test(x.props.accessibilityLabel) && typeof x.props.onPress === 'function');
+
+  it('nenhuma série tem −/+ (aquecimento, feeder, WS, back off); a carga de trabalho mantém os dela', async () => {
+    const t = await montar(treino(nenhuma('a'), emPercentual('f'), ws('w'), backOff('b1')));
+    expect(passos(t, /em carga da série|placa na série/)).toHaveLength(0);
+    expect(passos(t, /^(Aumentar|Diminuir) 0,5 kg em carga de trabalho$/)).toHaveLength(2);
+  });
+
+  it('carga de trabalho: toque comum soma um passo; segurar 700 ms soma 1 + 4 e só grava no fim', async () => {
     jest.useFakeTimers();
     try {
       const t = await montar(treino(ws('w')), 40);
-      const mais = () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Aumentar 0,5 kg em carga da série 1' && typeof x.props.onPressIn === 'function')[0]!;
+      const mais = () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Aumentar 0,5 kg em carga de trabalho' && typeof x.props.onPressIn === 'function')[0]!;
       await Renderer.act(async () => mais().props.onPressIn());
       await Renderer.act(async () => mais().props.onPressOut());
       await Renderer.act(async () => mais().props.onPress());
-      expect(t.peso(1)).toBe('40,5'); // vazio: parte da sugestão (40)
+      expect(t.caixaDaBase()).toBe('40,5');
+      expect(t.controle.base()).toBe(40.5);
       await Renderer.act(async () => mais().props.onPressIn());
       await Renderer.act(async () => { jest.advanceTimersByTime(700); });
-      expect(t.peso(1)).toBe('43'); // 40,5 + 0,5 × (1 + 4)
-      expect(t.controle.rascunhos.get('w')?.carga).toBe(40.5); // nada gravado durante o segurar
+      expect(t.caixaDaBase()).toBe('43'); // 40,5 + 0,5 × (1 + 4)
+      expect(t.controle.base()).toBe(40.5); // nada gravado durante o segurar
       await Renderer.act(async () => mais().props.onPressOut());
       await Renderer.act(async () => mais().props.onPress());
-      expect(t.controle.rascunhos.get('w')?.carga).toBe(43);
+      expect(t.controle.base()).toBe(43);
       // Teclado e leitor de tela: só o onPress (sem onPressIn) soma um passo.
       await Renderer.act(async () => mais().props.onPress());
-      expect(t.peso(1)).toBe('43,5');
+      expect(t.caixaDaBase()).toBe('43,5');
     } finally {
       jest.useRealTimers();
     }
@@ -559,7 +594,7 @@ describe('B1 · gravação ASSÍNCRONA (como no app): o que a caixa mostra entre
   });
 });
 
-describe('libras · os botões −/+ andam em libras sobre o número da tela (decisão do Gustavo, 04/11)', () => {
+describe('libras · os botões −/+ da carga de trabalho andam em libras sobre o número da tela (decisão do Gustavo, 04/11)', () => {
   it('em kg: o passo é o arredondamentoKg, no rótulo e na conta (nada mudou)', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')), 100, null, undefined, { arredondamentoKg: 2.5 });
     await t.tocarPasso('Aumentar 2,5 kg em carga de trabalho');
@@ -567,8 +602,7 @@ describe('libras · os botões −/+ andam em libras sobre o número da tela (de
     await t.tocarPasso('Diminuir 2,5 kg em carga de trabalho');
     await t.tocarPasso('Diminuir 2,5 kg em carga de trabalho');
     expect(t.caixaDaBase()).toBe('97,5');
-    await t.tocarPasso('Aumentar 2,5 kg em carga da série 1');
-    expect(t.peso(1)).toBe('100'); // sem digitar, parte da sugestão da WS (a base, 97,5) + 2,5
+    expect(t.sugestao(1)).toBe('97,5'); // a WS sugere a base
   });
 
   it('em lb com passo de 2,5 kg: o rótulo diz 5 lb e 100 lb + 5 lb = 105 lb na tela, sem 105,5', async () => {
@@ -582,12 +616,10 @@ describe('libras · os botões −/+ andam em libras sobre o número da tela (de
     expect(t.caixaDaBase()).toBe('95');
   });
 
-  it('em lb, o −/+ da série parte do número da tela (a sugestão, se o campo está vazio) e grava kg só ao marcar', async () => {
+  it('em lb, a série recebe o número digitado em libras e grava kg só ao marcar', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')), telaParaKg(100, 'lb'), null, undefined, { unidade: 'lb', arredondamentoKg: 2.5 });
     expect(t.peso(1, 'libras')).toBe('');
-    await t.tocarPasso('Aumentar 5 lb em carga da série 1');
-    expect(t.peso(1, 'libras')).toBe('105');
-    await t.tocarPasso('Aumentar 5 lb em carga da série 1');
+    await Renderer.act(async () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga da série 1, em libras' && typeof x.props.onChangeText === 'function')[0]!.props.onChangeText('110'));
     expect(t.peso(1, 'libras')).toBe('110');
     expect(t.controle.gravacoes).toEqual([]);
     await t.digitarReps(1, '5');
@@ -778,5 +810,92 @@ describe('carga de trabalho de hoje minimizada com registro anterior (pedido de 
 
     const lb = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true, unidade: 'lb' });
     expect(lb.linhaMinimizada()!.props.accessibilityLabel).toBe('Carga de trabalho de hoje, 154,3 libras, igual a 23 de outubro, expandir para alterar');
+  });
+});
+
+describe('Placas (máquina sem o peso escrito): o ✓ grava placas × peso em kg com as placas e o peso da placa', () => {
+  beforeEach(() => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: 5 };
+    mockDefinir.mockClear();
+  });
+  afterEach(() => {
+    mockPlacas = { emPlacas: false, pesoDaPlacaKg: null };
+  });
+  const texto = (t: { arvore: Arvore }) => JSON.stringify(t.arvore.toJSON());
+  const campoDasPlacas = (t: { arvore: Arvore }, n: number) =>
+    t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+
+  it('a sugestão em kg vira placas apagadas no campo; o ✓ grava a carga em kg, as placas e o peso da placa', async () => {
+    const t = await montar(treino(ws('w')));
+    expect(campoDasPlacas(t, 1).props.placeholder).toBe('8'); // base 40 kg ÷ placa de 5 kg
+    await t.digitarReps(1, '6');
+    await t.marcar(1);
+    expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 40, placas: 8, pesoDaPlacaKg: 5, repeticoes: 6, concluida: true });
+    expect(texto(t)).toContain('8 placas × 6');
+  });
+
+  it('placas digitadas vão para o rascunho com a conta em kg; fora da faixa, o erro aparece e o ✓ trava', async () => {
+    const t = await montar(treino(ws('w')));
+    await Renderer.act(async () => campoDasPlacas(t, 1).props.onChangeText('7'));
+    expect(t.controle.rascunhos.get('w')).toMatchObject({ placas: 7, carga: 35 });
+    await Renderer.act(async () => campoDasPlacas(t, 1).props.onChangeText('60'));
+    await t.digitarReps(1, '6');
+    expect(texto(t)).toContain('Use de 1 a 50 placas.');
+    expect(t.habilitado(1)).toBe(false);
+  });
+
+  it('desmarcar mantém as placas digitadas', async () => {
+    const t = await montar(treino(ws('w')));
+    await Renderer.act(async () => campoDasPlacas(t, 1).props.onChangeText('9'));
+    expect(t.controle.rascunhos.get('w')).toMatchObject({ placas: 9, carga: 45 });
+    await t.digitarReps(1, '5');
+    await t.marcar(1);
+    await t.marcar(1);
+    expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 45, placas: 9, pesoDaPlacaKg: 5, concluida: false });
+  });
+
+  it('editar a série feita em placas: apagar e digitar de novo continua em placas, com o peso do registro', async () => {
+    const t = await montar(treino(ws('w')));
+    await t.digitarReps(1, '6');
+    await t.marcar(1);
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: 10 }; // o peso mudou depois do registro: a edição mantém o dele (5 kg)
+    await t.tocar('Editar série 1');
+    await Renderer.act(async () => campoDasPlacas(t, 1).props.onChangeText(''));
+    expect(campoDasPlacas(t, 1)).toBeDefined();
+    await Renderer.act(async () => campoDasPlacas(t, 1).props.onChangeText('7'));
+    expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 35, placas: 7, pesoDaPlacaKg: 5, concluida: true });
+  });
+
+  it('sem peso informado: aviso da primeira vez com "Informar peso da placa"; a conta usa 5 kg', async () => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: null };
+    const t = await montar(treino(ws('w')));
+    expect(texto(t)).toContain('O progresso compara a mesma máquina.');
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Informar o peso da placa de Remada').length).toBeGreaterThan(0);
+    await t.digitarReps(1, '6');
+    await t.marcar(1);
+    expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 40, placas: 8, pesoDaPlacaKg: 5 });
+  });
+
+  it('trocar para kg pede a mudança; a série já feita em placas continua mostrando as placas', async () => {
+    const t = await montar(treino(ws('w'), ws('w2')));
+    await t.digitarReps(1, '6');
+    await t.marcar(1);
+    await t.tocar('Modo kg');
+    expect(mockDefinir).toHaveBeenCalledWith({ emPlacas: false });
+    mockPlacas = { emPlacas: false, pesoDaPlacaKg: 5 };
+    await t.remontar();
+    expect(texto(t)).toContain('8 placas × 6');
+    expect(t.peso(2)).toBe(''); // a série 2, ainda não feita, volta ao campo em kg
+  });
+});
+
+describe('troca do dia (D9): o exercício feito manda', () => {
+  it('trocado pela busca, o kg ⇄ placas segue o exercício escolhido, não o do plano', async () => {
+    const plano = treino(ws('w'));
+    const doDia = exercicioDoDia(plano, { versaoId: 'v1', data: DATA, registros: [], escolhida: 'hack', nomesDaTrocaLivre: { hack: 'Hack fictício' } });
+    mockIdsDasPlacas.length = 0;
+    await montar(doDia, null);
+    expect(mockIdsDasPlacas.at(-1)).toBe('hack');
+    expect(mockIdsDasPlacas).not.toContain('x');
   });
 });

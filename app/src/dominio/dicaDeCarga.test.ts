@@ -49,3 +49,11 @@ describe('dica de carga (D1)', () => {
     expect(partesDaDica('Registre a carga da série de referência (Top set) para ver o peso sugerido.').destaque).toBeNull();
   });
 });
+
+describe('última carga em placas', () => {
+  it('diz "6 placas × 8" quando o registro foi em placas; sem o peso, kg', () => {
+    expect(textoDaUltimaCarga({ carga: 30, repeticoes: 8, placas: 6, pesoDaPlacaKg: 5 })).toBe('6 placas × 8');
+    expect(textoDaUltimaCarga({ carga: 5, repeticoes: 8, placas: 1, pesoDaPlacaKg: 5 })).toBe('1 placa × 8');
+    expect(textoDaUltimaCarga({ carga: 30, repeticoes: 8, placas: 6, pesoDaPlacaKg: null })).toBe('30 kg × 8');
+  });
+});

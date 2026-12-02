@@ -208,7 +208,8 @@ class TrocaDeExercicioIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void serieComExercicioQueNaoEAlternativaDaVersaoERecusada() throws Exception {
-        // Aleatório, da biblioteca mas fora das alternativas do plano: nenhum vira o exercício da série.
+        // Com a troca livre desligada (V131), aleatório ou da biblioteca fora das alternativas: nenhum vira o exercício da série.
+        desligarTrocaLivre();
         for (UUID intruso : List.of(UUID.randomUUID(), foraDoPlanoId)) {
             UUID id = UUID.randomUUID();
             Map<String, Object> r = registro(id, wsUid, "40", 8, Instant.now());
@@ -224,6 +225,8 @@ class TrocaDeExercicioIntegrationTest extends AbstractIntegrationTest {
     @Test
     void alternativaDeUmaVersaoNaoValeNaVersaoSeguinteSemEla() throws Exception {
         // Republica sem alternativas: o registro novo da versão nova com a antiga alternativa é recusado, e o da antiga segue valendo.
+        // Sem a troca livre (V131), que aceitaria a antiga alternativa por ser da biblioteca.
+        desligarTrocaLivre();
         String planoId = publicada.get("plano").get("id").asString();
         JsonNode salvo = api.put("/planos-treino/" + planoId + "/rascunho", treinador,
                 ApiDeTeste.rascunho("Plano de teste", conteudo(List.of()), publicada.get("plano").get("versao").asLong()), 200);
@@ -295,6 +298,11 @@ class TrocaDeExercicioIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ---- Apoio ----
+
+    private void desligarTrocaLivre() {
+        jdbc.update("update consultoria set aluno_troca_livre = false where id = (select consultoria_id from aluno where id = ?)",
+                alunoId);
+    }
 
     private ConteudoTreino conteudo(List<Alternativa> alternativas) {
         List<Serie> series = List.of(

@@ -4,9 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, Serie } from '../api/tipos';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
+import { cargaDasPlacas, erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
 import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, type SerieCalculada } from '../dominio/cargas';
-import { checkHabilitado, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
+import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
 import type { MudancaDoRascunho, RascunhoDaSerie } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
@@ -17,11 +18,12 @@ import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente }
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
-import { StepperDeCarga } from '../ui/AjusteDeCarga';
 import { Botao } from '../ui/Botao';
+import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { CampoNumericoGrande } from '../ui/Campos';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { CampoDePlacas } from './CampoDePlacas';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
 import { MarcarSerie } from './MarcarSerie';
@@ -30,12 +32,16 @@ import { selosDaSerie, textosDaSerie } from './serieDoAluno';
 
 /**
  * Uma série na tela do exercício (redesenho de 25/11): cabeçalho com "Série N", o selo do tipo na cor dele e a meta à
- * direita; embaixo, `[− | kg | +] [reps] [✓]`, todos com 52 px. A carga sugerida fica apagada dentro do campo, com a
+ * direita; embaixo, `[kg] [reps] [✓]`, todos com 52 px. Sem − e + na carga (D17, 01/12): o aluno digita, e a caixa do peso fica
+ * com o espaço todo para a sugestão caber inteira ("102,5"). A carga sugerida fica apagada dentro do campo, com a
  * legenda "sugerido", e só vira valor com o ✓ (`dominio/marcarSerie`). Antes do ✓ o digitado vai para o rascunho do
  * aparelho (`salvarRascunho`); com registro (feita ou desmarcada), cada mudança regrava o registro, como sempre.
  * O cartão fica pintado na cor do tipo, com a faixa reta à esquerda (`CartaoDaSerie`, 25/11): a ativa (a primeira não
  * feita) ganha a borda de ação por cima, a pendente fica mais apagada e a feita continua na cor do tipo, com "90 kg × 7",
  * "Editar", o selo "Feita" e o ✓ verde.
+ * Em placas (máquina sem o peso escrito, `docs/planos/placas-no-aluno.md`): o campo é de placas (`CampoDePlacas`) e o ✓
+ * grava `carga = placas × peso` com as placas e o peso da placa. A série feita mostra o que foi ("6 placas × 8") e, ao
+ * editar, continua no modo e com o peso do próprio registro; a ainda não feita segue o modo do exercício e o peso de agora.
  */
 export function LinhaDaSerie({
   calculada,
@@ -46,7 +52,6 @@ export function LinhaDaSerie({
   metodologia,
   seriesDoExercicio,
   descansoNaSerie,
-  passo,
   ativa,
   registro,
   rascunho,
@@ -58,6 +63,8 @@ export function LinhaDaSerie({
   recordes,
   anterior,
   arredondamentoKg,
+  emPlacas,
+  pesoDaPlacaKg,
 }: {
   calculada: SerieCalculada;
   indice: number;
@@ -68,13 +75,11 @@ export function LinhaDaSerie({
   metodologia?: Configuracao;
   seriesDoExercicio: readonly Serie[];
   descansoNaSerie: boolean;
-  /** Passo do −/+ (`passoDaCarga`); `null` = sem botões. */
-  passo: number | null;
   /** A primeira série não feita: borda na cor de ação. */
   ativa: boolean;
   registro: RegistroLocal | undefined;
   /** O digitado antes do ✓ (só vale sem registro). */
-  rascunho: Pick<RascunhoDaSerie, 'carga' | 'repeticoes'> | null;
+  rascunho: Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
   salvarRascunho: (mudanca: MudancaDoRascunho | null) => void;
   repetir: ReturnType<typeof repeticaoDaAnterior>;
   aoRegistrar: (d: DadosSerie) => void;
@@ -84,27 +89,43 @@ export function LinhaDaSerie({
   /** O que foi feito nesta série da última vez ("60 kg × 8" ou "—"); nulo = sem a linha (chave do retorno desligada). */
   anterior: string | null;
   arredondamentoKg: number;
+  /** O exercício está em placas (e pode: `podeRegistrarEmPlacas`); vale para a série ainda não feita. */
+  emPlacas: boolean;
+  /** Peso da placa de agora (nulo = nunca informado, conta 5 kg). */
+  pesoDaPlacaKg: number | null;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const [cargaInvalida, setCargaInvalida] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
-  const invalido = cargaInvalida || repsInvalidas;
-  const [editando, setEditando] = useState(false);
+  // Editar guarda o modo e o peso do registro: apagar as placas no meio da edição não pode virar o campo para kg.
+  const [edicao, setEdicao] = useState<{ emPlacas: boolean; pesoKg: number } | null>(null);
+  const editando = edicao !== null;
   // Série com registro: o número digitado só volta gravado depois (B1, 30/10); até lá a caixa mostra o digitado.
   const [pendenteDaCarga, setPendenteDaCarga] = useState<ValorPendente<number | null | undefined> | undefined>(undefined);
   const [pendenteDasReps, setPendenteDasReps] = useState<ValorPendente<number | null | undefined> | undefined>(undefined);
+  const [pendenteDasPlacas, setPendenteDasPlacas] = useState<ValorPendente<number | null | undefined> | undefined>(undefined);
   const cargaAcompanhada = acompanharPendente(pendenteDaCarga, registro?.carga);
   const repsAcompanhadas = acompanharPendente(pendenteDasReps, registro?.repeticoes);
+  const placasAcompanhadas = acompanharPendente(pendenteDasPlacas, registro?.placas);
   if (cargaAcompanhada !== pendenteDaCarga) setPendenteDaCarga(cargaAcompanhada);
   if (repsAcompanhadas !== pendenteDasReps) setPendenteDasReps(repsAcompanhadas);
+  if (placasAcompanhadas !== pendenteDasPlacas) setPendenteDasPlacas(placasAcompanhadas);
 
   const semCampoDePeso = semCarga || cargaIlegivel;
   const carga = semCampoDePeso ? null : registro ? (valorExibido(cargaAcompanhada, registro.carga) ?? null) : (rascunho?.carga ?? null);
   const reps = registro ? (valorExibido(repsAcompanhadas, registro.repeticoes) ?? null) : (rascunho?.repeticoes ?? null);
   const feita = !!registro?.concluida;
+  // Feita: o modo e o peso do registro (mudar o peso não reescreve o passado). Não feita: o modo do exercício e o peso de agora.
+  const registroEmPlacas = !!registro && foiEmPlacas(registro);
+  const pesoDoRegistro = registroEmPlacas ? (registro.pesoDaPlacaKg as number) : pesoEfetivoDaPlaca(pesoDaPlacaKg);
+  const emPlacasNaLinha = !semCampoDePeso && (feita ? (edicao ? edicao.emPlacas : registroEmPlacas) : emPlacas);
+  const pesoDaLinha = feita ? (edicao ? edicao.pesoKg : pesoDoRegistro) : pesoEfetivoDaPlaca(pesoDaPlacaKg);
+  const placas = registro ? (valorExibido(placasAcompanhadas, registro.placas) ?? null) : (rascunho?.placas ?? null);
+  const sugestaoDePlacas = emPlacasNaLinha ? placasDaSugestao(calculada.sugestao, pesoDaLinha) : null;
+  const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
   // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada já mostra os campos de novo).
-  if (editando && !feita) setEditando(false);
+  if (editando && !feita) setEdicao(null);
   const s = calculada.serie;
   const numero = indice + 1;
   const textos = textosDaSerie(s, { tipoTrabalho, semCarga, metodologia, descansoPorSerie: descansoNaSerie, unidade });
@@ -112,12 +133,28 @@ export function LinhaDaSerie({
   const meta = metaDaLinhaDaSerie(s);
   const pausa = s.tecnica?.pausaSegundos != null && s.tecnica.pausaSegundos > 0 ? s.tecnica.pausaSegundos : null;
 
-  const entrada: EntradaDaMarcacao = { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, invalido };
+  const invalido = cargaInvalida || repsInvalidas || erroDasPlacasNaLinha !== null;
+  // Em placas a regra do ✓ é a mesma, com as placas no lugar dos kg (`comPlacas` faz a conta ao gravar).
+  const entrada: EntradaDaMarcacao = emPlacasNaLinha
+    ? { feita, carga: placas, repeticoes: reps, sugestaoKg: sugestaoDePlacas, sugestaoReps: calculada.sugestaoReps, semCampoDePeso: false, invalido }
+    : { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, invalido };
   const valores = valoresDaSerie(entrada);
   const pronta = checkHabilitado(entrada);
-  const motivo = feita || pronta || invalido ? null : !semCampoDePeso && valores.carga === null ? 'digite a carga' : 'digite as repetições';
+  const motivo = feita || pronta || invalido ? null : !semCampoDePeso && valores.carga === null ? (emPlacasNaLinha ? 'digite as placas' : 'digite a carga') : 'digite as repetições';
+  const cargaKg = emPlacasNaLinha ? (placas == null ? null : cargaDasPlacas(placas, pesoDaLinha)) : carga;
 
   const mudar = (parcial: MudancaDoRascunho) => {
+    if (emPlacasNaLinha) {
+      // Só as repetições passam por aqui em placas: vão junto as placas que valem (as fora da faixa ficam só na caixa).
+      if (registro) {
+        if ('repeticoes' in parcial) setPendenteDasReps(digitarPendente(repsAcompanhadas, parcial.repeticoes ?? null, registro.repeticoes));
+        const placasQueValem = erroDasPlacasNaLinha ? (registro.placas ?? null) : placas;
+        aoRegistrar(comPlacas({ carga: placasQueValem, repeticoes: reps, concluida: feita, ...parcial }, pesoDaLinha));
+      } else {
+        salvarRascunho(parcial);
+      }
+      return;
+    }
     if (registro) {
       if ('carga' in parcial) setPendenteDaCarga(digitarPendente(cargaAcompanhada, parcial.carga ?? null, registro.carga));
       if ('repeticoes' in parcial) setPendenteDasReps(digitarPendente(repsAcompanhadas, parcial.repeticoes ?? null, registro.repeticoes));
@@ -127,17 +164,27 @@ export function LinhaDaSerie({
       salvarRascunho(parcial);
     }
   };
+  const mudarPlacas = (v: number | null) => {
+    const kg = v == null ? null : cargaDasPlacas(v, pesoDaLinha);
+    if (!registro) return salvarRascunho({ placas: v, carga: kg });
+    setPendenteDasPlacas(digitarPendente(placasAcompanhadas, v, registro.placas));
+    // Fora da faixa fica só na caixa, com o erro: gravar mandaria placas que não fecham com a carga.
+    if (v != null && kg == null) return;
+    aoRegistrar(comPlacas({ carga: v, repeticoes: reps, concluida: feita }, pesoDaLinha));
+  };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    if (gravar) aoRegistrar(gravar);
+    if (gravar) aoRegistrar(emPlacasNaLinha ? comPlacas(gravar, pesoDaLinha) : gravar);
   };
 
   const avisoDasReps = avisoDeRepeticoes(s, reps, metodologia, arredondamentoKg, unidade);
-  const semCargaNaSerie = avisoDeSerieSemCarga({ feita, carga, semCampoDePeso, ehTrabalho: ehSerieDeTrabalho(s) || papelDe(metodologia, s.tipo) === 'TRABALHO' });
+  const semCargaNaSerie = avisoDeSerieSemCarga({ feita, carga: cargaKg, semCampoDePeso, ehTrabalho: ehSerieDeTrabalho(s) || papelDe(metodologia, s.tipo) === 'TRABALHO' });
   // N15: a carga digitada só conta para as seguintes com o ✓; o aviso só aparece enquanto há carga digitada e sem registro.
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);
   const resumida = feita && !editando;
-  const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${carga != null ? textoDaCarga(carga, unidade) : '—'} × ${reps ?? '—'}`;
+  const textoDaCargaFeita = registroEmPlacas ? textoDasPlacas(registro.placas as number) : carga != null ? textoDaCarga(carga, unidade) : '—';
+  const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
+  const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
 
   const cabecalho = (
     <View style={estilos.cabecalho}>
@@ -154,7 +201,7 @@ export function LinhaDaSerie({
       {resumida ? (
         <View style={estilos.linhaFeita}>
           <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
-          <Botao rotulo="Editar" rotuloAcessivel={`Editar série ${numero}`} tipo="secundario" tamanho="pequeno" aoTocar={() => setEditando(true)} />
+          <Botao rotulo="Editar" rotuloAcessivel={`Editar série ${numero}`} tipo="secundario" tamanho="pequeno" aoTocar={() => setEdicao({ emPlacas: registroEmPlacas, pesoKg: pesoDoRegistro })} />
           <MarcarSerie estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
         </View>
       ) : (
@@ -174,16 +221,25 @@ export function LinhaDaSerie({
               <View style={estilos.semPeso}>
                 <Texto variante="pequeno">{cargaIlegivel ? 'Carga: atualize o app para ver' : 'Sem carga'}</Texto>
               </View>
+            ) : emPlacasNaLinha ? (
+              <View style={estilos.peso}>
+                <CampoDePlacas
+                  numero={numero}
+                  valor={placas}
+                  sugestao={sugestaoDePlacas}
+                  aoMudar={mudarPlacas}
+                  aoValidade={(v) => setCargaInvalida(!v)}
+                  ajuda={valores.cargaEhSugestao ? 'sugerido' : undefined}
+                />
+              </View>
             ) : (
               <View style={estilos.peso}>
-                <StepperDeCarga
-                  estreito
+                <CampoDeCarga
+                  rotulo={`Carga da série ${numero}`}
+                  rotuloOculto
+                  rotuloAcessivel={`Carga da série ${numero}`}
                   valorKg={carga}
-                  sugestaoKg={calculada.sugestao}
-                  passo={passo}
-                  rotulo={`carga da série ${numero}`}
-                  rotuloDoCampo={`Carga da série ${numero}`}
-                  aoMudarKg={(v) => mudar({ carga: v })}
+                  aoMudarKg={(v) => mudar({ carga: v, placas: null })}
                   aoValidade={(v) => setCargaInvalida(!v)}
                   placeholder={valores.cargaEhSugestao ? numeroDaCarga(calculada.sugestao, unidade) : undefined}
                   ajuda={valores.cargaEhSugestao ? 'sugerido' : undefined}
@@ -206,12 +262,12 @@ export function LinhaDaSerie({
             <MarcarSerie estado={feita ? 'FEITA' : pronta ? 'PRONTA' : 'INCOMPLETA'} numero={numero} ultimaDoExercicio={ultimaDoExercicio} motivo={motivo} aoTocar={marcar} />
           </View>
           {anterior != null ? <LinhaDoUltimoRegistro texto={anterior} numero={numero} /> : null}
-          {ativa && motivo ? <Texto variante="pequeno">{motivo === 'digite a carga' ? 'Digite a carga para marcar a série.' : 'Digite as repetições para marcar a série.'}</Texto> : null}
-          {invalido ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoNumeroInvalido(cargaInvalida, repsInvalidas)}</Texto> : null}
+          {ativa && motivo ? <Texto variante="pequeno">{FRASE_DO_MOTIVO[motivo]}</Texto> : null}
+          {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
           {avisoDoMarcar ? <Texto numerico variante="pequeno">As séries seguintes só usam este peso depois que você marcar a série como feita.</Texto> : null}
           {repetir && !feita ? (
             <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" Icone={Repeat}
-              aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, concluida: true })} />
+              aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, concluida: true })} />
           ) : null}
         </>
       )}
@@ -221,6 +277,12 @@ export function LinhaDaSerie({
     </CartaoDaSerie>
   );
 }
+
+const FRASE_DO_MOTIVO = {
+  'digite a carga': 'Digite a carga para marcar a série.',
+  'digite as placas': 'Digite as placas para marcar a série.',
+  'digite as repetições': 'Digite as repetições para marcar a série.',
+} as const;
 
 const estilos = StyleSheet.create({
   cabecalho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },

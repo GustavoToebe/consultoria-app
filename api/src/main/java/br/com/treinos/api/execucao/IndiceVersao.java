@@ -7,8 +7,10 @@ import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -45,6 +47,9 @@ public final class IndiceVersao {
     private final Map<UUID, String> nomesExercicio = new HashMap<>();
     /** Alternativas de cada exercício do plano (por uid), pelo id da biblioteca: a troca "só hoje" do aluno. */
     private final Map<UUID, Map<UUID, ConteudoTreino.Alternativa>> alternativas = new HashMap<>();
+    /** Id da biblioteca de cada exercício do plano (por uid; nulo = exercício livre) e os de cardio: a troca livre. */
+    private final Map<UUID, UUID> idsDoPlano = new HashMap<>();
+    private final Set<UUID> cardios = new HashSet<>();
 
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
         this.alunoId = alunoId;
@@ -58,6 +63,10 @@ public final class IndiceVersao {
             for (ExercicioPlano e : s.exerciciosOuVazio()) {
                 if (e.uid() != null) {
                     nomesExercicio.put(e.uid(), e.nome());
+                    idsDoPlano.put(e.uid(), e.exercicioId());
+                    if (e.deCardio()) {
+                        cardios.add(e.uid());
+                    }
                     Map<UUID, ConteudoTreino.Alternativa> doExercicio = new HashMap<>();
                     e.alternativas().stream().filter(a -> a.exercicioId() != null)
                             .forEach(a -> doExercicio.putIfAbsent(a.exercicioId(), a));
@@ -140,6 +149,20 @@ public final class IndiceVersao {
     /** O exercício da biblioteca é alternativa válida deste exercício do plano, nesta versão. */
     public boolean temAlternativa(UUID exercicioUid, UUID exercicioId) {
         return alternativas.getOrDefault(exercicioUid, Map.of()).containsKey(exercicioId);
+    }
+
+    /**
+     * Exercício da biblioteca que não é o do plano nem alternativa dele nesta versão: só vale pela troca livre
+     * ({@code SincronizacaoService}, V131).
+     */
+    public boolean foraDaVersao(UUID exercicioUid, UUID exercicioId) {
+        return exercicioId != null && !exercicioId.equals(idsDoPlano.get(exercicioUid))
+                && !temAlternativa(exercicioUid, exercicioId);
+    }
+
+    /** O exercício do plano é de cardio (a troca livre só aceita cardio por cardio, como as alternativas). */
+    public boolean deCardio(UUID exercicioUid) {
+        return cardios.contains(exercicioUid);
     }
 
     /** Nome do exercício que o aluno fez: o da alternativa quando trocou ({@code exercicioId} dela), senão o do plano. */

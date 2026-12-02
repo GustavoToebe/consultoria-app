@@ -19,7 +19,15 @@ describe('execuções do servidor', () => {
   it('vira registro já enviado, com o id do servidor e a hora no começo do dia', () => {
     const [r] = registrosDoServidor([dia('2026-10-19', 's1')]);
     expect(r).toMatchObject({ id: 'srv-s1-2026-10-19', planoVersaoId: 'v1', sessaoUid: 'seg', exercicioUid: 'e1', serieUid: 's1',
-      exercicioId: 'x1', trabalho: true, carga: 40, repeticoes: 8, concluida: true, situacao: 'ENVIADO', alteradoEm: '2026-10-19T00:00:00.000Z' });
+      exercicioId: 'x1', trabalho: true, carga: 40, repeticoes: 8, concluida: true, situacao: 'ENVIADO', alteradoEm: '2026-10-19T00:00:00.000Z',
+      placas: null, pesoDaPlacaKg: null });
+  });
+
+  it('série feita em placas no servidor chega com as placas e o peso daquele registro, e a fusão as mantém', () => {
+    const emPlacas = dia('2026-10-19', 's2');
+    Object.assign(emPlacas.sessoes[0].exercicios[0].series[0], { carga: 30, placas: 6, pesoDaPlacaKg: 5 });
+    const [r] = fundirComServidor([local], registrosDoServidor([emPlacas]));
+    expect(r).toMatchObject({ serieUid: 's2', carga: 30, placas: 6, pesoDaPlacaKg: 5 });
   });
 
   it('o do aparelho ganha na mesma série e dia; do servidor só entra o que falta, sem duplicar', () => {

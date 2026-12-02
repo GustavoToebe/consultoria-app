@@ -30,6 +30,10 @@ class ExecucaoUpsert {
     record Chave(UUID alunoId, UUID planoVersaoId, UUID serieUid, LocalDate data) {
     }
 
+    /** Registro já no banco: a chave (para recusar colisão de id) e o exercício gravado (reenvio de troca já aceita). */
+    record Gravado(Chave chave, UUID exercicioId) {
+    }
+
     /**
      * @param etapasJson etapas já conferidas e em ordem de posição, em JSON; nulo = série registrada inteira
      */
@@ -37,14 +41,16 @@ class ExecucaoUpsert {
                  UUID serieUid, UUID exercicioId, boolean serieTrabalho, LocalDate data, BigDecimal carga,
                  String unidade, Integer repeticoes, boolean concluida, String observacao,
                  Instant alteradoNoAparelhoEm, boolean contaNoProgresso, String etapasJson,
-                 BigDecimal referenciaCarga, String referenciaOrigem) {
+                 BigDecimal referenciaCarga, String referenciaOrigem, Integer placas, BigDecimal pesoDaPlacaKg) {
     }
 
+    // Placas e peso entram também no update: editar de kg para placas (ou o inverso) não pode deixar valor velho.
     private static final String SQL = """
             insert into execucao_serie (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid,
               serie_uid, exercicio_id, serie_trabalho, data, carga, unidade, repeticoes, concluida, observacao,
-              alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?)
+              alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem, placas,
+              peso_da_placa_kg)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, serie_uid, data) do update set
               exercicio_id = excluded.exercicio_id,
               carga = excluded.carga,
@@ -57,6 +63,8 @@ class ExecucaoUpsert {
               etapas = excluded.etapas,
               referencia_carga = excluded.referencia_carga,
               referencia_origem = excluded.referencia_origem,
+              placas = excluded.placas,
+              peso_da_placa_kg = excluded.peso_da_placa_kg,
               recebido_em = now()
             where excluded.alterado_no_aparelho_em > execucao_serie.alterado_no_aparelho_em
               and execucao_serie.consultoria_id = excluded.consultoria_id
@@ -75,25 +83,26 @@ class ExecucaoUpsert {
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.exercicioUid(),
                 l.serieUid(), l.exercicioId(), l.serieTrabalho(), l.data(), l.carga(), l.unidade(), l.repeticoes(),
                 l.concluida(), l.observacao(), Timestamp.from(l.alteradoNoAparelhoEm()), l.contaNoProgresso(),
-                l.etapasJson(), l.referenciaCarga(), l.referenciaOrigem());
+                l.etapasJson(), l.referenciaCarga(), l.referenciaOrigem(), l.placas(), l.pesoDaPlacaKg());
         return !gravados.isEmpty();
     }
 
     /**
      * Ids do lote que já existem no banco, com a chave de cada um (em qualquer consultoria: um id gerado no aparelho
-     * que colide com registro de outro aluno precisa ser recusado, não sobrescrito). Só devolve a chave para comparar.
+     * que colide com registro de outro aluno precisa ser recusado, não sobrescrito). Só devolve a chave e o exercício gravado,
+     * para comparar.
      */
-    Map<UUID, Chave> existentes(Collection<UUID> ids) {
-        Map<UUID, Chave> mapa = new HashMap<>();
+    Map<UUID, Gravado> existentes(Collection<UUID> ids) {
+        Map<UUID, Gravado> mapa = new HashMap<>();
         if (ids.isEmpty()) {
             return mapa;
         }
-        jdbc.query("select id, aluno_id, plano_versao_id, serie_uid, data from execucao_serie where id = any(?)",
+        jdbc.query("select id, aluno_id, plano_versao_id, serie_uid, data, exercicio_id from execucao_serie where id = any(?)",
                 ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", ids.toArray())),
                 rs -> {
-                    mapa.put(rs.getObject(1, UUID.class), new Chave(rs.getObject(2, UUID.class),
+                    mapa.put(rs.getObject(1, UUID.class), new Gravado(new Chave(rs.getObject(2, UUID.class),
                             rs.getObject(3, UUID.class), rs.getObject(4, UUID.class),
-                            rs.getObject(5, LocalDate.class)));
+                            rs.getObject(5, LocalDate.class)), rs.getObject(6, UUID.class)));
                 });
         return mapa;
     }

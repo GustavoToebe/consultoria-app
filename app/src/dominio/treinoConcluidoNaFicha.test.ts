@@ -1,8 +1,8 @@
-import type { DiaDeTreino, NotaDoExercicioParaTreinador, SessaoConcluidaDoServidor } from '../api/tipos';
+import type { DiaDeTreino, NotaDoExercicioParaTreinador, SessaoConcluidaDoServidor, TrocaDeExercicio } from '../api/tipos';
 import { esforcoEDuracao } from './treinoConcluidoEvolucao';
 import {
   deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, metadadosDaLinha, nomeRegistrado, rotuloDaFoto, separarMidias,
-  SEM_PERMISSAO_PARA_O_TEXTO, textoDasMidias, textoDaRegraNotaNoTreino, textoDoEsforco, textoDoInicio, tituloDoTreino,
+  SEM_PERMISSAO_PARA_O_TEXTO, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
 } from './treinoConcluidoNaFicha';
 
 // Dados fictícios.
@@ -78,6 +78,23 @@ describe('exercícios com nota', () => {
 
   it('sem execuções no dia, só as notas', () => {
     expect(exerciciosDoTreino([], sessao(), [nota({})]).map((e) => e.nome)).toEqual(['Supino']);
+  });
+
+  it('a troca "só hoje" deste treino vira a frase no nome; de outro dia ou outra versão, não', () => {
+    const troca = (parcial: Partial<TrocaDeExercicio>): TrocaDeExercicio => ({
+      data: '2026-11-29', planoVersaoId: 'v1', sessaoUid: 'sa', sessao: 'Treino A', exercicioUid: 'e2',
+      principal: { exercicioId: 'x0', nome: 'Leg press' }, alternativa: { exercicioId: 'x2', nome: 'Hack' }, series: 1, vistoEm: null, ...parcial,
+    });
+    const lista = exerciciosDoTreino(DIAS, sessao(), [], [troca({}), troca({ exercicioUid: 'e1', data: '2026-11-28' }), troca({ exercicioUid: 'e1', planoVersaoId: 'v0' })]);
+    expect(lista.map((e) => e.nome)).toEqual(['Supino', 'Trocou Leg press por Hack (só hoje)']);
+  });
+});
+
+describe('série no resumo do treinador', () => {
+  it('em placas: as placas e o kg estimado; sem placas ou com etapas, o texto de sempre', () => {
+    expect(textoDaSerieFeita({ ...serie, carga: 30, placas: 6, pesoDaPlacaKg: 5 }, 'kg')).toBe('WS 6 placas (≈ 30 kg, estimado) × 10');
+    expect(textoDaSerieFeita({ ...serie, carga: 30, placas: 6, pesoDaPlacaKg: 5, repeticoes: null }, 'kg')).toBe('WS 6 placas (≈ 30 kg, estimado) × sem repetições');
+    expect(textoDaSerieFeita(serie, 'kg')).toBe('WS 60 kg × 10');
   });
 });
 

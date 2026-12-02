@@ -3,6 +3,8 @@ package br.com.treinos.api.recordes;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.execucao.ExecucaoSerie;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository.MelhorRepeticao;
@@ -52,11 +54,14 @@ public class RecordesDaSemanaService {
     private final ExecucaoSerieRepository execucoes;
     private final IndicesDeVersao indices;
     private final AlunoRepository alunos;
+    private final ExercicioRepository biblioteca;
 
-    public RecordesDaSemanaService(ExecucaoSerieRepository execucoes, IndicesDeVersao indices, AlunoRepository alunos) {
+    public RecordesDaSemanaService(ExecucaoSerieRepository execucoes, IndicesDeVersao indices, AlunoRepository alunos,
+                                 ExercicioRepository biblioteca) {
         this.execucoes = execucoes;
         this.indices = indices;
         this.alunos = alunos;
+        this.biblioteca = biblioteca;
     }
 
     /** Alunos ativos da consultoria; com {@code responsavelId}, só os dele ("Meus alunos"), como o painel. */
@@ -116,6 +121,10 @@ public class RecordesDaSemanaService {
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(IndiceVersao.LocalSerie::ordem).orElse(0);
             noPeriodo.computeIfAbsent(chave(e.getAlunoId(), e.getExercicioId()), k -> new ArrayList<>()).add(new RecordesDaSemana.SerieDoPeriodo<>(e.getData(), ordem, marca, e));
         }
+        // Troca livre (V131): o exercício feito pode não estar na versão; o nome vem da biblioteca, numa consulta só.
+        Map<UUID, String> nomesDaBiblioteca = biblioteca.findByIdIn(noPeriodo.values().stream().flatMap(List::stream)
+                .map(x -> x.origem().getExercicioId()).filter(java.util.Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
         List<SerieComRecorde> resultado = new ArrayList<>();
         noPeriodo.forEach((chave, series) -> {
             Melhores base = marcasAntes.containsKey(chave) ? RecordesPessoais.melhores(marcasAntes.get(chave)) : null;
@@ -123,7 +132,9 @@ public class RecordesDaSemanaService {
                 ExecucaoSerie e = r.origem();
                 IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
                 resultado.add(new SerieComRecorde(e.getAlunoId(), porId.get(e.getAlunoId()).getNome(), r.data(), e.getExercicioId(),
-                        indice == null ? "Exercício" : indice.nomeExercicio(e.getExercicioUid(), e.getExercicioId()), r.recordes()));
+                        indice == null ? "Exercício" : indice.foraDaVersao(e.getExercicioUid(), e.getExercicioId())
+                                ? nomesDaBiblioteca.getOrDefault(e.getExercicioId(), indice.nomeExercicio(e.getExercicioUid()))
+                                : indice.nomeExercicio(e.getExercicioUid(), e.getExercicioId()), r.recordes()));
             }
         });
         resultado.sort(Comparator.comparing(SerieComRecorde::data).reversed()

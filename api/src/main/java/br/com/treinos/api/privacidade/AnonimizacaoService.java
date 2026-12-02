@@ -71,6 +71,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.contratos.ContratoService contratos;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
+    private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -88,7 +89,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
                                br.com.treinos.api.contratos.ContratoService contratos,
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
-                               br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes) {
+                               br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
+                               br.com.treinos.api.placas.PlacasDoExercicioService placas) {
+        this.placas = placas;
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
@@ -207,6 +210,8 @@ public class AnonimizacaoService {
         avisosPeloWhatsApp.cancelarPendentesDoAluno(consultoriaId, alunoId, "ALUNO_ANONIMIZADO");
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
+        // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
+        placas.apagarDoAluno(consultoriaId, alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).

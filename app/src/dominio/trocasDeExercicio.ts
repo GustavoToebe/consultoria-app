@@ -1,4 +1,5 @@
 import type { ChaveDaTroca, ExercicioDaTroca, TrocaDeExercicio, TrocasDeExercicio } from '../api/tipos';
+import { textoDaTrocaSoHoje } from './cargaEmPlacas';
 import { dataRelativa } from './datasRelativas';
 import { SEM_DADO } from './formatos';
 
@@ -21,9 +22,9 @@ export function idDaTroca(t: Pick<TrocaDeExercicio, 'data' | 'planoVersaoId' | '
 
 const nome = (e: ExercicioDaTroca) => e.nome?.trim() || SEM_DADO;
 
-/** "Supino reto trocado por Supino com halteres". */
+/** "Trocou Supino reto por Supino com halteres (só hoje)": a troca por alternativa e a troca livre têm o mesmo texto. */
 export const textoDaTroca = (t: Pick<TrocaDeExercicio, 'principal' | 'alternativa'>): string =>
-  `${nome(t.principal)} trocado por ${nome(t.alternativa)}`;
+  textoDaTrocaSoHoje(nome(t.principal), nome(t.alternativa));
 
 /** Linha de apoio: sessão, quando e quantas séries foram feitas na alternativa ("Treino A · ontem · 3 séries"). */
 export function metadadosDaTroca(t: Pick<TrocaDeExercicio, 'sessao' | 'data' | 'series'>, hoje: string): string {

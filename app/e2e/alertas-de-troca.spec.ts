@@ -100,24 +100,24 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Trocas para ver' });
     await expect(folha.getByText('1 troca.')).toBeVisible();
     await page.screenshot({ path: captura(`folha-trocas-${largura}.png`) });
-    await folha.getByRole('link', { name: /^Aluno Teste, Supino reto trocado por Supino com halteres, Treino A · ontem · 3 séries/ }).click();
+    await folha.getByRole('link', { name: /^Aluno Teste, Trocou Supino reto por Supino com halteres \(só hoje\), Treino A · ontem · 3 séries/ }).click();
 
     // A ficha abre na Acompanhamento e o `secao` sai do endereço depois de levar até o cartão.
     await expect(page.getByRole('heading', { name: 'Trocas de exercício' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=acompanhamento$`));
     await expect(page.getByText('Últimos 7 dias · 1 para ver')).toBeVisible();
     await expect(page.getByText('Para ver', { exact: true })).toBeVisible();
-    await expect(page.getByText('Agachamento livre trocado por Leg press 45°')).toBeVisible();
+    await expect(page.getByText('Trocou Agachamento livre por Leg press 45° (só hoje)')).toBeVisible();
     await expect(page.getByText('Treino B · 16/10 · 4 séries').or(page.getByText(/Treino B · .* · 4 séries/))).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Trocas de exercício' })).toBeInViewport();
     await page.screenshot({ path: captura(`ficha-trocas-${largura}.png`), fullPage: true });
 
-    await page.getByRole('button', { name: 'Marcar como visto: Supino reto trocado por Supino com halteres, ontem' }).click();
-    const desfazer = page.getByRole('button', { name: 'Desfazer o visto: Supino reto trocado por Supino com halteres, ontem' });
+    await page.getByRole('button', { name: 'Marcar como visto: Trocou Supino reto por Supino com halteres (só hoje), ontem' }).click();
+    const desfazer = page.getByRole('button', { name: 'Desfazer o visto: Trocou Supino reto por Supino com halteres (só hoje), ontem' });
     await expect(desfazer).toBeVisible();
     await expect(page.getByText('Últimos 7 dias · todas vistas')).toBeVisible();
     await desfazer.click();
-    await expect(page.getByRole('button', { name: 'Marcar como visto: Supino reto trocado por Supino com halteres, ontem' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Marcar como visto: Trocou Supino reto por Supino com halteres (só hoje), ontem' })).toBeVisible();
     // DELETE com corpo: o cliente manda a mesma chave nos dois.
     expect(api.vistos).toEqual([{ metodo: 'PUT', corpo: CHAVE_SUPINO }, { metodo: 'DELETE', corpo: CHAVE_SUPINO }]);
     expect(await semRolagemLateral(page)).toBe(true);
@@ -142,9 +142,9 @@ for (const largura of [390, 1280]) {
 test('a API recusa o visto: aviso com o motivo e a troca continua "Para ver"', async ({ page }) => {
   const api = await treinador(page, { put: erroApi(404, 'Essa troca não existe mais.', 'NAO_ENCONTRADO') });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=acompanhamento`);
-  await page.getByRole('button', { name: /^Marcar como visto: Supino reto/ }).click();
+  await page.getByRole('button', { name: /^Marcar como visto: Trocou Supino reto/ }).click();
   await expect(page.getByText('Essa troca não existe mais.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Marcar como visto: Supino reto/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Marcar como visto: Trocou Supino reto/ })).toBeVisible();
   await expect(page.getByText('Para ver', { exact: true })).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -176,7 +176,7 @@ test('falha ao carregar: "Tentar de novo" busca outra vez', async ({ page }) => 
   await tentar.scrollIntoViewIfNeeded();
   await page.screenshot({ path: captura('ficha-trocas-erro-390.png') });
   await tentar.click();
-  await expect(page.getByText('Supino reto trocado por Supino com halteres')).toBeVisible();
+  await expect(page.getByText('Trocou Supino reto por Supino com halteres (só hoje)')).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });
 

@@ -62,3 +62,18 @@ describe('rascunhoDaSerie', () => {
     expect(rascunhoDaSerie(mapa, { ...ref, serieUid: 's9' })).toBeNull();
   });
 });
+
+describe('rascunho em placas', () => {
+  it('guarda as placas com a conta em kg; voltar a kg (placas nulas) tira as placas; tudo nulo apaga', () => {
+    let mapa = aplicarRascunho({}, 'k', { placas: 6, carga: 30 }, '2026-12-01');
+    expect(mapa.k).toEqual({ carga: 30, repeticoes: null, placas: 6, dia: '2026-12-01' });
+    mapa = aplicarRascunho(mapa, 'k', { carga: 40, placas: null }, '2026-12-01');
+    expect(mapa.k).toEqual({ carga: 40, repeticoes: null, dia: '2026-12-01' });
+    expect(aplicarRascunho({}, 'k', { placas: 60, carga: null }, '2026-12-01').k).toEqual({ carga: null, repeticoes: null, placas: 60, dia: '2026-12-01' });
+    expect(aplicarRascunho(mapa, 'k', { carga: null, placas: null }, '2026-12-01')).toEqual({});
+  });
+  it('a leitura do aparelho mantém as placas e descarta as ilegíveis', () => {
+    expect(podarRascunhos({ a: { carga: 30, repeticoes: 8, placas: 6, dia: '2026-12-01' }, b: { carga: 30, repeticoes: null, placas: 'x', dia: '2026-12-01' } }, '2026-12-01'))
+      .toEqual({ a: { carga: 30, repeticoes: 8, placas: 6, dia: '2026-12-01' }, b: { carga: 30, repeticoes: null, dia: '2026-12-01' } });
+  });
+});

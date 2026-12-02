@@ -1,4 +1,5 @@
 import type { ExercicioPlano } from '../api/tipos';
+import { NOME_DA_TROCA_DESCONHECIDA } from './trocaLivre';
 
 /**
  * "Trocar só hoje" (Lote B, plano `docs/planos/trocar-exercicio.md`, opção A: a troca mora na própria série).
@@ -30,6 +31,11 @@ export interface ContextoDoDia {
   registros: readonly RegistroDoDia[];
   /** Alternativa que o aluno escolheu e ainda não tem série marcada; só vale sem série concluída no dia. */
   escolhida?: string | null;
+  /**
+   * Troca livre (`dominio/trocaLivre`): nomes guardados no aparelho dos exercícios escolhidos na busca, por `exercicioId`.
+   * Valem como mais alternativas (sem vídeo).
+   */
+  nomesDaTrocaLivre?: Readonly<Record<string, string>>;
 }
 
 /** Séries marcadas hoje neste exercício do plano (qualquer `exercicioId`): são elas que fixam o exercício do dia. */
@@ -39,18 +45,23 @@ function concluidasDoDia(principal: Pick<ExercicioPlano, 'uid'>, ctx: ContextoDo
 
 /**
  * O exercício que vale na data: o principal, ou ele com os dados da alternativa. Série concluída decide (a primeira
- * que cita uma alternativa da lista; só com séries do principal, vale o principal); sem série concluída, vale `escolhida`.
- * Id que não é do principal nem de uma alternativa da lista é ignorado.
+ * com outro `exercicioId` que não o do principal; só com séries do principal, vale o principal); sem série concluída,
+ * vale `escolhida`, se for uma alternativa da lista ou da troca livre. A série com um id que o aparelho não conhece
+ * (troca livre feita em outro aparelho) também fixa o dia, com o nome `NOME_DA_TROCA_DESCONHECIDA`: senão as próximas
+ * séries iriam para o principal e o dia ficaria dividido em dois exercícios.
  */
 export function exercicioDoDia(principal: ExercicioPlano, ctx: ContextoDoDia): ExercicioPlano {
   const alternativas = principal.alternativas ?? [];
-  if (!alternativas.length) return principal;
+  const nomes = ctx.nomesDaTrocaLivre ?? {};
   const feitas = concluidasDoDia(principal, ctx);
   const id = feitas.length
-    ? feitas.find((r) => r.exercicioId != null && alternativas.some((a) => a.exercicioId === r.exercicioId))?.exercicioId
+    ? feitas.find((r) => r.exercicioId != null && r.exercicioId !== principal.exercicioId)?.exercicioId
     : ctx.escolhida;
-  const alternativa = alternativas.find((a) => a.exercicioId === id);
-  if (!alternativa || alternativa.exercicioId === principal.exercicioId) return principal;
+  if (!id || id === principal.exercicioId) return principal;
+  const alternativa = alternativas.find((a) => a.exercicioId === id)
+    ?? (nomes[id] ? { exercicioId: id, nome: nomes[id], videoUrl: null } : null)
+    ?? (feitas.length ? { exercicioId: id, nome: NOME_DA_TROCA_DESCONHECIDA, videoUrl: null } : null);
+  if (!alternativa) return principal;
   // O equipamento é o do exercício principal (copiado da biblioteca na publicação): não vale para a alternativa.
   return { ...principal, exercicioId: alternativa.exercicioId, nome: alternativa.nome, videoUrl: alternativa.videoUrl ?? null, equipamento: null };
 }
@@ -69,7 +80,10 @@ export function chaveDaBaseDoDia(principal: Pick<ExercicioPlano, 'exercicioId'>,
   return foiTrocado(principal, doDia) ? null : `${doDia.uid}|${data}`;
 }
 
-/** Trocar (ou desfazer a troca) só antes de marcar a primeira série do exercício no dia, e só com alternativa. */
-export function podeTrocarNoDia(principal: ExercicioPlano, ctx: ContextoDoDia): boolean {
-  return (principal.alternativas?.length ?? 0) > 0 && concluidasDoDia(principal, ctx).length === 0;
+/**
+ * Trocar (ou desfazer a troca) só antes de marcar a primeira série do exercício no dia, e só com alternativa ou com a
+ * troca livre (`trocaLivre`: `podeTrocarPorQualquerExercicio`).
+ */
+export function podeTrocarNoDia(principal: ExercicioPlano, ctx: ContextoDoDia, trocaLivre = false): boolean {
+  return ((principal.alternativas?.length ?? 0) > 0 || trocaLivre) && concluidasDoDia(principal, ctx).length === 0;
 }

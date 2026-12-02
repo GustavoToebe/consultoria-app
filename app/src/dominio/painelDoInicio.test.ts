@@ -525,10 +525,10 @@ describe('Treinos', () => {
     const f = folhaTrocas(trocas(57), { meus: true, hoje: '2026-10-31' });
     expect(f).toMatchObject({ id: 'trocas', titulo: 'Trocas para ver', escopo: 'Só os meus alunos', total: 57, resumo: 'Mostrando 1 de 57 trocas.' });
     expect(f.itens[0]).toMatchObject({
-      nome: 'Aluno Um', descricao: 'Supino reto trocado por Supino com halteres', detalhes: ['Treino A · ontem · 3 séries'],
+      nome: 'Aluno Um', descricao: 'Trocou Supino reto por Supino com halteres (só hoje)', detalhes: ['Treino A · ontem · 3 séries'],
       href: '/treinador/alunos/a1?aba=acompanhamento&secao=trocas',
     });
-    expect(f.itens[0].falado).toMatch(/^Aluno Um, Supino reto trocado por Supino com halteres, .*Abrir a ficha$/);
+    expect(f.itens[0].falado).toMatch(/^Aluno Um, Trocou Supino reto por Supino com halteres \(só hoje\), .*Abrir a ficha$/);
     // A mesma troca em duas versões do plano não repete a chave.
     const duas = folhaTrocas({ total: 2, trocas: [trocaPendente('a1', 'Aluno Um'), trocaPendente('a1', 'Aluno Um', { planoVersaoId: 'v2' })] }, { meus: false, hoje: '2026-10-31' });
     expect(new Set(duas.itens.map((i) => i.chave)).size).toBe(2);

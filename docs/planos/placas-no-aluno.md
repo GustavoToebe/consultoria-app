@@ -1,0 +1,70 @@
+# Máquinas sem peso e troca de exercício (placas no aluno)
+
+Situação: Em andamento · Onde: branch `placas-no-aluno` (worktree `consultoria-app-placas`, saída do `origin/main` em `20fc691b`; PR próprio, sem merge) · Atualizado: 01/12/2026
+
+## Objetivo
+(a) O aluno registra a carga em **placas** quando a máquina não tem o peso escrito; a carga segue em kg para fila, API, banco, volume e progresso.
+(b) O aluno **troca o exercício só hoje** por qualquer um da biblioteca da consultoria quando a academia não tem a máquina do plano; carga e séries ficam no exercício escolhido e o treinador vê "Trocou X por Y (só hoje)".
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| D1 | Carga | `carga` (kg) = `placas × peso da placa` em 2 casas; fila, API, banco, volume e progresso só veem kg | Gustavo (pedido de 01/12) |
+| D2 | Limites | placas inteiras de 1 a 50; peso da placa de 0,5 a 50 kg (2 casas); padrão 5 kg; **produto até 2000 kg** (o teto da carga: 50 × 50 daria 2500; mesma regra no app e na API) | Gustavo + sessão (teto) |
+| D3 | O que a série guarda | `execucao_serie.placas` e `.peso_da_placa_kg` (as duas ou nenhuma): o peso daquele registro. Mudar o peso não reescreve o passado | Gustavo |
+| D4 | Servidor não consulta o peso atual ao sincronizar | O aparelho manda `placas` e `pesoDaPlacaKg` com a série; o servidor só confere `carga == placas × peso` (2 casas), os limites e recusa série com etapas ou sem exercício. Registro offline feito com o peso antigo mantém o peso antigo | sessão |
+| D5 | Escolha kg ⇄ placas e peso | Por aluno e exercício, no servidor (`placas_do_exercicio`), vale em todos os aparelhos. `peso_da_placa_kg` nulo = nunca informado (o app conta 5 kg e mostra o aviso da primeira vez). Mudança do aluno: o `alteradoEm` mais novo vence | sessão |
+| D6 | Quem ajusta o peso | Aluno (tela do exercício) e treinador (ficha: progresso ou histórico do exercício, nunca o editor do plano). Treinador: `ALUNO_ALTERAR` (permissão já existente) e lê com `REGISTRO_LER`; auditoria `PESO_DA_PLACA_ALTERADO` (resumo fixo, sem valor). Aluno anonimizado: 409 `ALUNO_ANONIMIZADO`; outra consultoria: 404 | sessão |
+| D7 | Exercício livre (sem `exercicioId`) e série com etapas | Sem opção de placas (não dá para lembrar a escolha; a carga das etapas é calculada pelo servidor) | sessão |
+| D8 | Texto | Aluno: "6 placas". Treinador: "6 placas (≈ 30 kg, estimado)" no histórico, progresso e resumo do treino; o histórico mostra o peso usado em cada registro ("placa de 5 kg"). Aviso da primeira vez: "Sem peso informado, cada placa conta como 5 kg. O progresso compara a mesma máquina." (na tela, nunca alert/confirm) | Gustavo |
+| D9 | Opção da consultoria | `consultoria.aluno_troca_livre` (V131, padrão ligada); `PUT /consultoria/marca` (parcial: ausente mantém); `GET /eu` do aluno traz `alunoTrocaLivre`; o interruptor mora em Marca › Metodologia (as preferências de treino, `treinador/marca/CartaoMetodologia`) | Gustavo |
+| D10 | Troca livre na sincronização | `exercicioId` da série vale se for alternativa da versão **ou**, com a opção ligada, exercício **ativo** da biblioteca da MESMA consultoria, do mesmo tipo do exercício do plano (cardio só por cardio). Consulta em lote (até 300 registros), nunca uma por registro. Opção desligada ou exercício de outra consultoria: `RECUSADO` | sessão |
+| D11 | Série feita offline com a opção ligada e sincronizada depois de o treinador a desligar | Vira `RECUSADO` (aceito: a opção vale na hora de sincronizar, como pede o Gustavo; o app mostra o motivo no registro "Não enviado") | sessão (a confirmar no relatório) |
+| D12 | Busca da troca livre | **Só online** (`GET /aluno/exercicios/busca?q=&paraExercicioId=`; sem lista no pacote offline: shortcut registrado). Offline o botão mostra "Para buscar outro exercício, conecte à internet." A troca já escolhida e as séries registradas funcionam offline como a troca por alternativa | sessão |
+| D13 | Trava | Série já marcada prende a troca, como hoje no "Trocar só hoje" (a folha diz como destravar) | Gustavo |
+| D14 | Migration | Só a V131 (SQL). Sobe o total de 128 para 129 (`FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`) | Gustavo |
+| D15 | Limite aceito do último-vence (revisão independente, item 5) | O "mais novo vence" da escolha kg ⇄ placas e do peso vale por LINHA (aluno+exercício), não por campo: se o aluno liga as placas offline às 10:00, o treinador ajusta o peso às 10:05 e o aparelho envia às 10:10, o PUT inteiro do aparelho é ignorado e ele volta a ver o estado do servidor. O registro de série não depende disso (leva o próprio peso, D4). Trocar para campo-a-campo (`peso_alterado_em`) se aparecer reclamação | sessão (a confirmar no relatório) |
+| D16 | Reenvio de registro já aceito (revisão, item 3) | Reenvio idêntico de uma série que o servidor já gravou NÃO vira `RECUSADO` se o treinador desligou a opção ou arquivou o exercício depois (idempotência vale mais que a regra da hora; D11 só vale para o primeiro envio) | sessão |
+| D17 | Sem − e + na carga da série (pedido a mais, 01/12) | A linha da série do aluno (`LinhaDaSerie`) não tem mais os botões − e + da carga em nenhum tipo de série nem no modo placas: a caixa do peso fica com o espaço todo e mostra o valor inteiro, inclusive o sugerido ("102,5 kg", "12 placas"); o aluno digita. O bloco "Carga de trabalho de hoje" mantém os dele. Editor do treinador não muda | Gustavo (pedido dos alunos da Retroflex) |
+
+## Contratos (fixados na Onda 0)
+- API do aluno: `GET /aluno/placas` → `PlacasDoExercicio[]`; `PUT /aluno/placas/{exercicioId} {emPlacas?, pesoDaPlacaKg?, alteradoNoAparelhoEm}` → `PlacasDoExercicio` (anterior ao gravado = ignorado, devolve o gravado; exercício de outra consultoria = 404); `GET /aluno/exercicios/busca?q=&paraExercicioId=` → `ExercicioParaTroca[]` (até 30; 403 `TROCA_LIVRE_DESLIGADA`).
+- API do treinador: `GET /alunos/{id}/placas` (`REGISTRO_LER`); `PUT /alunos/{id}/placas/{exercicioId} {pesoDaPlacaKg}` (`ALUNO_ALTERAR`, auditoria).
+- `RegistroExecucao` (POST `/aluno/execucoes/lote`) ganha `placas` (inteiro) e `pesoDaPlacaKg` (decimal), opcionais e sempre juntos. `SerieFeita` e `UltimaCarga` devolvem `placas` e `pesoDaPlacaKg`.
+- Tipos e rotas do app: `app/src/api/tipos.ts` e `rotas.ts` (já gravados); regras puras: `app/src/dominio/cargaEmPlacas.ts` (espelho Java: `execucao/RegrasDePlacas.java`).
+
+## Donos de arquivo (1 dono por arquivo por onda)
+- **Onda 0 (sessão principal, feita):** V131, `Consultoria.java`, totais de migrations, `tipos.ts`, `rotas.ts`, `dominio/cargaEmPlacas.ts(+test)`, este plano.
+- **Onda A:** API-1 (`execucao/*` exceto `TrocasDeExercicioService`); API-2 (placas por exercício, busca, opção da consultoria, `TrocasDeExercicioService`, exportação); APP-offline (`offline/*`, perfil/sessão do aluno); APP-treinador (ficha: progresso, treinos concluídos, trocas, folha do peso da placa, interruptor).
+- **Onda B:** front do aluno (linha da série, painel "Fez com…", dica, histórico, "Trocar por outro exercício").
+- **Onda C:** e2e, `e2e/api-falsa.ts`, capturas, integração, bateria completa, PR.
+- Fora do escopo e proibido: editor de treino do treinador (`app/src/treinador/treino/*`, modo simples), `dominio/preferencias.ts`, `ui/PreferenciasDoApp.tsx`.
+
+## Passos
+- [x] 0. Plano, V131, contrato (`tipos.ts`, `rotas.ts`), regras puras com jest — commit: — (sem commit ainda)
+- [x] 1. API: registro em placas na sincronização e leituras (API-1; 49 testes de execucao ✅, mvn -o -Dtest) — commit: —
+- [x] 2. API: placas por exercício (aluno e treinador), auditoria, busca, opção da consultoria, nome da troca livre (API-2; mais placas na coluna "Anterior" e nome da troca livre nos recordes da semana, feitos na integração) — commit: —
+- [x] 3. App offline: registro local e envio com placas, preferência por exercício, `alunoTrocaLivre` (APP-offline)
+- [x] 4. App treinador: placas no progresso, histórico, resumo; ajuste do peso; interruptor; "Trocou X por Y (só hoje)" (APP-treinador)
+- [x] 5. App aluno: linha da série, "Anterior", dica, histórico e troca por outro exercício (B1 e B2; jest verde; visto nas capturas do e2e)
+- [x] 6. e2e do aluno (`placas-aluno`, `troca-livre`) e do treinador (`placas-treinador`), capturas antes/depois (aluno 360 e 390 px, treinador 1366 px, claro e escuro): 45 casos novos verdes
+- [x] 6b. Sem − e + na carga da série (D17): `carga-sem-botoes.spec.ts` (8 casos, 360 e 390 px, claro e escuro; contra o build antigo falha por corte de "102,5" e pelos botões); capturas antes/depois em `C:\Users\gusta\AppData\Local\Temp\e2e-sem-botoes\capturas\`; texto da Ajuda do aluno e guias regenerados
+- [ ] 7. Bateria completa uma vez (tsc ✅, lint ✅ 0 erros, jest ✅ 17.111, `mvn verify` ✅ 4.317 / JaCoCo 92,6%; e2e completa em andamento), revisão independente feita (1 bloqueio e 8 correções aplicadas), AGENTS.md ✅; falta o ok do Gustavo para push, PR e CI
+
+## Fora do escopo
+- Lista de exercícios da biblioteca no pacote offline (busca da troca livre só online, D12).
+- Imagem do exercício escolhido na troca livre (a rota de imagem do aluno só serve exercício do plano).
+- Placas em série com etapas ou em exercício livre.
+- Nada sobe sem o ok escrito do Gustavo: servidor pelo deploy normal; app por OTA (nada nativo).
+
+## O que ficou para trás
+- Escolha kg ⇄ placas mostrada em todo exercício com id e sem etapas, inclusive de peso livre (decisão de produto: restringir a máquinas?).
+- Bloco "Carga de trabalho de hoje" (séries em % da WS) segue em kg com o exercício em placas.
+- Escolha da troca por outro exercício antes do primeiro ✓ só existe na tela (como a da alternativa); nomes escolhidos não são apagados no "Sair" (não são dado sensível, chave por usuário).
+- Nota do exercício reenviada depois de o treinador desligar a opção volta `RECUSADO`; o nome do exercício na nota (push e leitura do treinador) é o do plano.
+- Mudança da opção `alunoTrocaLivre` não é auditada (nit da revisão; `totaisContam` é).
+- Último-vence da preferência por linha, não por campo (D15). Fila de preferências sem espera entre tentativas em 409/5xx.
+- Aviso "Hoje: X no lugar de Y." cobre a opção escolhida se a folha de troca é reaberta logo depois (`TrocarSoHoje.tsx`, visto na captura `depois-aluno-troca-offline-390`). Possível corte do "120" na caixa de kg a 360 px (componente antigo, não confirmado).
+- "Anterior" e recordes: o nome do exercício trocado nos recordes da semana vem da biblioteca; nota "Só hoje" não aparece no cartão da lista do dia.
+- Intermitência vista sob carga: `aluno-layout-exercicio.spec.ts:255` (1280 × 720).
+- Banco local que já aplicou a V131 antes das correções precisa de reset ou `repair` (checksum).

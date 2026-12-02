@@ -27,6 +27,7 @@ import { CamposDaTecnica, ErroDoCampo } from '../treino/CamposDaPrescricao';
 import { subProblemas } from '../treino/opcoesDoEditor';
 import { CartaoDoTipo } from './CartaoDoTipo';
 import { LINHAS_VISIVEIS, listaDeProblemas, problemasDoItem, type LinhaDeProblema } from './problemasDaTela';
+import { TrocaLivreDoAluno } from './TrocaLivreDoAluno';
 
 const ARREDONDAMENTOS = [0.25, 0.5, 1, 2.5].map((valor) => ({ valor, rotulo: `${String(valor).replace('.', ',')} kg` }));
 const LIMITE_EXPLICACAO = 500;
@@ -177,6 +178,8 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
         <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
       </Cartao>
     </AlvoDeRolagem>
+    {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". */}
+    <TrocaLivreDoAluno />
     {catalogoAberto ? <FolhaDoCatalogo visivel titulo={folha === 'tipos' ? 'Tipos do catálogo' : folha === 'tecnicas' ? 'Técnicas do catálogo' : 'Combinações do catálogo'}
       itens={catalogoAberto} nota={folha === 'tecnicas' ? 'AMRAP, cadência e isometria já são campos da série e do exercício' : undefined}
       aoFechar={() => setFolha(null)} aoAdicionar={adicionarDoCatalogo} /> : null}

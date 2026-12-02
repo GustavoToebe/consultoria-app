@@ -93,10 +93,14 @@ public class HistoricoService {
         List<ExecucaoSerie> lista = execucoes.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, inicio, fim);
         // Biblioteca filtrada pela consultoria da sessão (@TenantId).
         Map<UUID, String> grupos = new HashMap<>();
+        Map<UUID, String> nomes = new HashMap<>();
         biblioteca.findAllById(lista.stream().map(ExecucaoSerie::getExercicioId).filter(java.util.Objects::nonNull).distinct().toList())
-                .forEach(e -> { if (e.getGrupoMuscular() != null) grupos.put(e.getId(), e.getGrupoMuscular()); });
+                .forEach(e -> {
+                    nomes.put(e.getId(), e.getNome());
+                    if (e.getGrupoMuscular() != null) grupos.put(e.getId(), e.getGrupoMuscular());
+                });
         return agrupar(lista, indices.carregar(lista.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList()), grupos,
-                comObservacao, this::lerEtapas);
+                nomes, comObservacao, this::lerEtapas);
     }
 
     @Transactional(readOnly = true)
@@ -146,14 +150,17 @@ public class HistoricoService {
             }
             UltimaCarga atual = mapa.get(e.getExercicioId());
             if (atual == null || prevaleceNoMesmoDia(e, atual)) {
-                mapa.put(e.getExercicioId(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData()));
+                mapa.put(e.getExercicioId(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
+                        e.getPlacas(), e.getPesoDaPlacaKg()));
             }
         }
         return mapa;
     }
 
+    /** {@code nomes}: nomes da biblioteca, para a troca livre (exercício fora da versão, que o índice não conhece). */
     static List<DiaDeTreino> agrupar(List<ExecucaoSerie> lista, Map<UUID, IndiceVersao> indices, Map<UUID, String> grupos,
-                                     boolean comObservacao, Function<String, List<EtapaRegistrada>> lerEtapas) {
+                                     Map<UUID, String> nomes, boolean comObservacao,
+                                     Function<String, List<EtapaRegistrada>> lerEtapas) {
         Map<LocalDate, Map<UUID, List<ExecucaoSerie>>> porDia = new LinkedHashMap<>();
         for (ExecucaoSerie e : lista) {
             porDia.computeIfAbsent(e.getData(), d -> new LinkedHashMap<>())
@@ -175,12 +182,12 @@ public class HistoricoService {
                             .add(new SerieFeita(e.getId(), e.getSerieUid(), tipo, e.isSerieTrabalho(), e.getCarga(),
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
                                     lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
-                                    indice == null ? null : indice.papel(e.getSerieUid())));
+                                    indice == null ? null : indice.papel(e.getSerieUid()), e.getPlacas(),
+                                    e.getPesoDaPlacaKg()));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,
-                        exercicioIds.get(exercicioUid),
-                        indice == null ? "Exercício" : indice.nomeExercicio(exercicioUid, exercicioIds.get(exercicioUid)),
+                        exercicioIds.get(exercicioUid), nomeFeito(indice, exercicioUid, exercicioIds.get(exercicioUid), nomes),
                         grupos.get(exercicioIds.get(exercicioUid)), feitas2)));
                 feitas.add(new SessaoFeita(sessaoUid, indice == null ? "Sessão" : indice.nomeSessao(sessaoUid),
                         series.get(0).getPlanoVersaoId(), exercicios));
@@ -188,6 +195,15 @@ public class HistoricoService {
             dias.add(new DiaDeTreino(data, feitas));
         });
         return dias;
+    }
+
+    private static String nomeFeito(IndiceVersao indice, UUID exercicioUid, UUID exercicioId, Map<UUID, String> nomes) {
+        if (indice == null) {
+            return nomes.getOrDefault(exercicioId, "Exercício");
+        }
+        return indice.foraDaVersao(exercicioUid, exercicioId)
+                ? nomes.getOrDefault(exercicioId, indice.nomeExercicio(exercicioUid))
+                : indice.nomeExercicio(exercicioUid, exercicioId);
     }
 
     /** Etapas gravadas pelo upsert (já conferidas e em ordem); nulo = série registrada inteira. */

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { progressoAluno } from '../api/rotas';
 import type { AnteriorDoExercicio, ExercicioPlano, UltimaCarga } from '../api/tipos';
+import { foiEmPlacas, textoDoPesoDaPlaca, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
@@ -81,6 +82,9 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
   // O pacote só traz os recordes com "Concluir treino" ligado; a seção some sem ele (como a medalha das séries).
   const recordes = retornoHabilitado ? pacote?.pacote.recordes : undefined;
   const exercicioId = e.exercicioId;
+  // Em placas, o peso da placa usado em cada registro ("placa de 5 kg"), sem repetir: a carga em kg depende dele.
+  const anteriores = ultimaVez ? e.series.map((_, i) => anteriorDaSerie(ultimaVez, e, i)) : [];
+  const pesos = [...new Set(anteriores.flatMap((s) => (s && foiEmPlacas(s) ? [s.pesoDaPlacaKg as number] : [])))];
 
   return (
     <>
@@ -91,17 +95,19 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
             {e.series.map((s, i) => (
               <View key={s.uid} style={[estilos.linha, i > 0 && estilos.linhaDeDados, { borderColor: cores.borda }]}>
                 <Texto numerico variante="suave" style={estilos.flex}>Série {i + 1}</Texto>
-                <Texto numerico style={estilos.forte}>{textoDoAnterior(anteriorDaSerie(ultimaVez, e, i), semCarga, unidade)}</Texto>
+                <Texto numerico style={estilos.forte}>{textoDoAnterior(anteriores[i] ?? null, semCarga, unidade)}</Texto>
               </View>
             ))}
           </View>
         ) : ultima ? (
           <Texto numerico>
-            Carga de trabalho: {textoDaCarga(ultima.carga, unidade)} × {ultima.repeticoes ?? SEM_DADO} em {dataParaTela(ultima.data)}
+            Carga de trabalho: {textoDoRegistro(ultima, unidade, 'aluno')} × {ultima.repeticoes ?? SEM_DADO} em {dataParaTela(ultima.data)}
+            {foiEmPlacas(ultima) ? ` (${textoDoPesoDaPlaca(ultima.pesoDaPlacaKg as number, 'kg')})` : ''}
           </Texto>
         ) : (
           <Texto variante="suave">Sem registro anterior deste exercício.</Texto>
         )}
+        {pesos.length ? <Texto numerico variante="pequeno">Em placas: {pesos.map((p) => textoDoPesoDaPlaca(p, 'kg')).join(', ')}.</Texto> : null}
       </View>
       {recordes && exercicioId ? (
         <View style={estilos.secao}>
@@ -124,11 +130,14 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
 /** A carga por data (com internet, da API). `rotulo` falso quando quem monta já pôs o título (a coluna da web larga). */
 export function PorDataDoHistorico({ exercicio: e, rotulo = true }: { exercicio: ExercicioPlano; rotulo?: boolean }) {
   const { cores } = useTema();
-  const { online } = useAluno();
+  const { online, placasDoExercicio } = useAluno();
+  const emPlacas = placasDoExercicio(e.exercicioId).emPlacas;
   if (!e.exercicioId) return null;
   return (
     <View style={estilos.secao}>
       {rotulo ? <Texto variante="rotulo" cor={cores.texto}>Por data</Texto> : null}
+      {/* A carga por data vem em kg; em placas, ela é a conta com o peso da placa. */}
+      {emPlacas ? <Texto variante="pequeno">Em placas, os kg são estimados pelo peso da placa.</Texto> : null}
       {online ? <PorData exercicioId={e.exercicioId} nome={e.nome} /> : (
         <Texto variante="suave">Sem conexão. A carga por data aparece quando você estiver conectado à internet.</Texto>
       )}

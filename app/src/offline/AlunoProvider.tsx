@@ -22,8 +22,10 @@ import {
   registrosMobilidadeDoAluno,
   enviarSessoesConcluidas,
   sessoesConcluidasDoAluno,
+  guardarPlacasDoAluno,
+  placasDoAluno,
 } from '../api/rotas';
-import type { AguaRegistrada, Atualizacao, ConteudoMobilidadeApi, DemonstracaoDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, VersaoDetalhe } from '../api/tipos';
+import type { AguaRegistrada, Atualizacao, ConteudoMobilidadeApi, DemonstracaoDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, VersaoDetalhe } from '../api/tipos';
 import { fundirAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
@@ -48,6 +50,8 @@ import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
 import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, type DadosAgua, type DadosMobilidade, type DadosRegistro, type PacoteSalvo, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
+import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
+import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
 import { ESPERAS_MS, Sincronizador } from './sincronizacao';
 
 /** Plano que o aluno escolheu só para consultar (não é o vigente). */
@@ -103,6 +107,8 @@ export interface DadosDaNota {
 }
 
 export type ResultadoDaNota = { ok: true } | { ok: false; problema: string };
+/** `definirPlacas`: `ok: false` só com peso da placa inválido (nada é gravado) ou sem exercício da biblioteca. */
+export type ResultadoDasPlacas = ResultadoDaNota;
 export type ResultadoDaMidia = { ok: true; midia: MidiaPendente } | { ok: false; problema: string };
 export type ResultadoDoDescarte = { ok: true; series: number; notas: number } | { ok: false; motivo: string };
 
@@ -284,7 +290,17 @@ interface ValorAluno {
   envio: EstadoEnvio;
   mensagemEnvio: string | null;
   online: boolean;
+  /** Grava a série no aparelho e põe na fila. Em placas: `placas` e `pesoDaPlacaKg` (a `carga` segue em kg); sem `placas`, as duas ficam nulas. */
   registrar: (dados: DadosRegistro) => Promise<void>;
+  /** Escolha kg ⇄ placas e peso da placa por exercício da biblioteca (do servidor, guardada no aparelho; vale offline). */
+  placasPorExercicio: PlacasSalvas['porExercicio'];
+  /** Sem preferência (ou sem `exercicioId`): `{ emPlacas: false, pesoDaPlacaKg: null }`. */
+  placasDoExercicio: (exercicioId: string | null | undefined) => { emPlacas: boolean; pesoDaPlacaKg: number | null };
+  /**
+   * Muda a escolha na hora (otimista) e no aparelho; envia ao servidor e, sem conexão ou com erro, reenvia na próxima
+   * sincronização. Peso inválido (`erroDoPesoDaPlaca`) não grava nada e volta `ok: false`.
+   */
+  definirPlacas: (exercicioId: string, mudanca: MudancaDePlacas) => Promise<ResultadoDasPlacas>;
   salvarCargaDeTrabalho: (exercicioUid: string, data: string, carga: number | null) => Promise<void>;
   sincronizarAgora: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
@@ -422,6 +438,75 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     setRascunhos((antes) => aplicarRascunho(antes, chave, mudanca, hoje));
     repositorio.salvarRascunhoDeSerie(chave, mudanca, hoje).catch(() => undefined);
   }, [repositorio]);
+
+  // Placas por exercício (D5): o ref é a fonte da verdade (chamadas seguidas não partem de um estado velho) e o estado
+  // acompanha. Toda mudança espera a leitura do aparelho, para não pisar no que estava guardado.
+  // shortcut: as mudanças ainda não enviadas saem na sessão recusada (não entram na fila retida); reter se o aluno perder a escolha com frequência.
+  const [placas, setPlacas] = useState<PlacasSalvas>(SEM_PLACAS);
+  const placasRef = useRef<PlacasSalvas>(SEM_PLACAS);
+  const placasLidas = useRef<Promise<void>>(Promise.resolve());
+  const trocarPlacas = useCallback((novas: PlacasSalvas) => {
+    if (novas === placasRef.current) return;
+    placasRef.current = novas;
+    setPlacas(novas);
+    repositorio.salvarPlacas(novas).catch(() => undefined);
+  }, [repositorio]);
+  useEffect(() => {
+    placasLidas.current = repositorio.lerPlacas().then(lerPlacasSalvas, () => SEM_PLACAS).then((lidas) => {
+      placasRef.current = lidas;
+      setPlacas(lidas);
+    });
+  }, [repositorio]);
+  // Um envio por vez; mudança feita durante o envio pede outra volta. Sem conexão para; erro passageiro deixa o pendente na fila.
+  const enviandoPlacas = useRef(false);
+  const placasDeNovo = useRef(false);
+  const enviarPlacas = useCallback(async () => {
+    if (enviandoPlacas.current) {
+      placasDeNovo.current = true;
+      return;
+    }
+    enviandoPlacas.current = true;
+    try {
+      await placasLidas.current;
+      do {
+        placasDeNovo.current = false;
+        for (const p of placasRef.current.pendentes) {
+          let resposta: PlacasDoExercicio | null = null;
+          try {
+            resposta = await guardarPlacasDoAluno(p.exercicioId, corpoDoPendente(p));
+          } catch (erro) {
+            // Sem conexão: os outros também falhariam. Outro erro passageiro (409, 5xx): este fica e o próximo segue.
+            if (!(erro instanceof ErroApi) || erro.semConexao) return;
+            if (!RECUSAS_DEFINITIVAS.includes(erro.status)) continue;
+          }
+          trocarPlacas(aposEnvio(placasRef.current, p, resposta));
+        }
+      } while (placasDeNovo.current);
+    } finally {
+      enviandoPlacas.current = false;
+    }
+  }, [trocarPlacas]);
+  // Manda o que ficou e lê o do servidor (o mais novo vence). Sem conexão ou erro, fica com o do aparelho.
+  const baixarPlacas = useCallback(async () => {
+    await enviarPlacas();
+    try {
+      const doServidor = await placasDoAluno();
+      await placasLidas.current;
+      trocarPlacas(fundirDoServidor(placasRef.current, doServidor));
+    } catch {
+      // Fica como está.
+    }
+  }, [enviarPlacas, trocarPlacas]);
+  const definirPlacas = useCallback(async (exercicioId: string, mudanca: MudancaDePlacas): Promise<ResultadoDasPlacas> => {
+    if (!exercicioId) return { ok: false, problema: 'Exercício sem cadastro na biblioteca.' };
+    const problema = mudanca.pesoDaPlacaKg === undefined ? null : erroDoPesoDaPlaca(mudanca.pesoDaPlacaKg);
+    if (problema) return { ok: false, problema };
+    await placasLidas.current;
+    trocarPlacas(definirNoAparelho(placasRef.current, exercicioId, mudanca, new Date()));
+    void enviarPlacas();
+    return { ok: true };
+  }, [trocarPlacas, enviarPlacas]);
+
   const [envio, setEnvio] = useState<EstadoEnvio>('ocioso');
   const [mensagemEnvio, setMensagemEnvio] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -576,6 +661,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     // As conclusões não dependem do pacote: começam juntas (o mapa do Início espera por elas) e nunca falham para fora.
     const conclusoes = baixarSessoesConcluidas();
     const ultimas = baixarUltimasNotas();
+    const doServidor = baixarPlacas();
     try {
       const novo = await painelAluno();
       await repositorio.salvarPacote(novo);
@@ -600,7 +686,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     }
     await conclusoes;
     await ultimas;
-  }, [repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarSessoesConcluidas, baixarUltimasNotas, carregarSemanaDoServidor, recarregarPerfil]);
+    await doServidor;
+  }, [repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -608,6 +695,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       espera.current = null;
     }
     setEnvio('enviando');
+    // As mudanças de placas têm fila própria e nunca seguram as séries.
+    void enviarPlacas();
     const r = await sincronizador.sincronizar();
     await recarregarRegistros();
     if (r.tipo === 'ok' || r.tipo === 'emAndamento') {
@@ -637,7 +726,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setEnvio('erro');
       setMensagemEnvio(r.mensagem);
     }
-  }, [sincronizador, repositorio, recarregarRegistros, baixarPacote, enviarMidias]);
+  }, [sincronizador, repositorio, recarregarRegistros, baixarPacote, enviarMidias, enviarPlacas]);
 
   // Liga/desliga a chave. Na abertura quem baixa as conclusões é o `baixarPacote`; aqui só quando a chave vira `true`
   // depois (o /eu chegou com a sessão já aberta offline, ou voltou a ligar): baixa as conclusões do servidor e retoma o
@@ -1075,11 +1164,14 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       mensagemEnvio,
       online,
       registrar,
+      placasPorExercicio: placas.porExercicio,
+      placasDoExercicio: (exercicioId) => placasDe(placas.porExercicio, exercicioId),
+      definirPlacas,
       salvarCargaDeTrabalho,
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
@@ -1088,4 +1180,13 @@ export function useAluno(): ValorAluno {
   const valor = useContext(Contexto);
   if (!valor) throw new Error('useAluno fora do AlunoProvider');
   return valor;
+}
+
+/** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */
+export function usePlacasDoExercicio(exercicioId: string | null | undefined) {
+  const { placasDoExercicio, definirPlacas } = useAluno();
+  return {
+    ...placasDoExercicio(exercicioId),
+    definir: (mudanca: MudancaDePlacas): Promise<ResultadoDasPlacas> => definirPlacas(exercicioId ?? '', mudanca),
+  };
 }

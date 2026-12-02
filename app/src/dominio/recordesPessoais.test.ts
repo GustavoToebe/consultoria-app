@@ -189,3 +189,12 @@ describe('textos', () => {
     expect(textoDaContagem(3)).toBe('3 recordes pessoais');
   });
 });
+
+describe('recordes em placas', () => {
+  it('a conta é em kg; o texto mostra as placas da série (o volume continua em kg)', () => {
+    const marca = marcaDoRegistro({ concluida: true, etapas: null, carga: 35, repeticoes: 8, placas: 7, pesoDaPlacaKg: 5 });
+    expect(marca).toEqual({ carga: 35, repeticoes: 8, placas: 7, pesoDaPlacaKg: 5 });
+    const lista = recordes({ maiorCarga: 30, maiorVolume: 240, repeticoesPorCarga: [{ carga: 30, repeticoes: 8 }] }, marca!);
+    expect(lista.map((r) => textoDoRecorde(r))).toEqual(['Maior carga · 7 placas', 'Maior volume · 280 kg']);
+  });
+});

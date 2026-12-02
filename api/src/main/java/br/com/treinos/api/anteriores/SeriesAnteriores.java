@@ -30,7 +30,8 @@ public final class SeriesAnteriores {
     }
 
     /** Uma série da última vez: o que foi registrado e onde ela fica no exercício. */
-    public record SerieAnterior(String tipo, int ordem, BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas) {
+    public record SerieAnterior(String tipo, int ordem, BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas,
+                                Integer placas, BigDecimal pesoDaPlacaKg) {
     }
 
     /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -43,7 +44,8 @@ public final class SeriesAnteriores {
      * @param ordemNoPlano posição da série na versão (decide a linha do exercício e a ordem das séries)
      */
     public record Feita(UUID exercicioId, LocalDate data, UUID exercicioUid, int ordemNoPlano, String tipo, int ordemNoTipo,
-                        BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas) {
+                        BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas,
+                        Integer placas, BigDecimal pesoDaPlacaKg) {
     }
 
     /** A última vez de cada exercício; série sem tipo (cardio) não entra. */
@@ -61,7 +63,8 @@ public final class SeriesAnteriores {
                     .sorted(Comparator.comparingInt(Feita::ordemNoPlano)).toList();
             UUID linha = doDia.get(0).exercicioUid();
             List<SerieAnterior> series = doDia.stream().filter(f -> f.exercicioUid().equals(linha))
-                    .map(f -> new SerieAnterior(f.tipo(), f.ordemNoTipo(), f.carga(), f.repeticoes(), f.etapas())).toList();
+                    .map(f -> new SerieAnterior(f.tipo(), f.ordemNoTipo(), f.carga(), f.repeticoes(), f.etapas(),
+                            f.placas(), f.pesoDaPlacaKg())).toList();
             resultado.put(exercicioId, new AnteriorDoExercicio(ultima, series));
         });
         return resultado;

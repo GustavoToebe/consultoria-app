@@ -87,6 +87,12 @@ public class ExecucaoSerie {
     @Column(name = "referencia_origem")
     private String referenciaOrigem;
 
+    /** Registro em placas (V131): quantas e o peso de cada uma naquele registro; as duas nulas = em kg. */
+    private Short placas;
+
+    @Column(name = "peso_da_placa_kg")
+    private BigDecimal pesoDaPlacaKg;
+
     protected ExecucaoSerie() {
     }
 
@@ -172,5 +178,13 @@ public class ExecucaoSerie {
 
     public String getReferenciaOrigem() {
         return referenciaOrigem;
+    }
+
+    public Integer getPlacas() {
+        return placas == null ? null : placas.intValue();
+    }
+
+    public BigDecimal getPesoDaPlacaKg() {
+        return pesoDaPlacaKg;
     }
 }

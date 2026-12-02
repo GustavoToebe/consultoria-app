@@ -27,13 +27,25 @@ public final class ExecucaoDtos {
 
     /**
      * Um registro feito no aparelho. Sem Bean Validation por campo de propósito: registro ruim vira {@code RECUSADO}
-     * com motivo, sem derrubar o lote inteiro.
+     * com motivo, sem derrubar o lote inteiro. {@code placas} e {@code pesoDaPlacaKg} (V131): juntos ou nenhum; com eles
+     * a {@code carga} é obrigatória e vale {@code placas × peso} (o servidor só confere, {@link
+     * br.com.treinos.api.execucao.RegrasDePlacas}).
      */
     public record RegistroExecucao(UUID id, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
                                    LocalDate data, BigDecimal carga, Integer repeticoes, Boolean concluida,
                                    String observacao, Instant alteradoNoAparelhoEm,
                                    List<EtapaRegistrada> etapas, BigDecimal referenciaCarga, String referenciaOrigem,
-                                   UUID exercicioId) {
+                                   UUID exercicioId, Integer placas, BigDecimal pesoDaPlacaKg) {
+
+        /** Registro em kg (sem placas). */
+        public RegistroExecucao(UUID id, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
+                                LocalDate data, BigDecimal carga, Integer repeticoes, Boolean concluida,
+                                String observacao, Instant alteradoNoAparelhoEm,
+                                List<EtapaRegistrada> etapas, BigDecimal referenciaCarga, String referenciaOrigem,
+                                UUID exercicioId) {
+            this(id, planoVersaoId, sessaoUid, exercicioUid, serieUid, data, carga, repeticoes, concluida, observacao,
+                    alteradoNoAparelhoEm, etapas, referenciaCarga, referenciaOrigem, exercicioId, null, null);
+        }
 
         /**
          * Registro do exercício do plano (sem troca). {@code exercicioId} nulo = o exercício do plano; com valor, é a troca
@@ -84,10 +96,12 @@ public final class ExecucaoDtos {
      * com cargas diferentes). {@code referenciaCarga}/{@code referenciaOrigem}: a referência congelada pelo aparelho.
      * {@code papel}: o papel do tipo da série na metodologia da versão executada ({@code AQUECIMENTO}, {@code PREPARACAO},
      * {@code TRABALHO}, {@code POS_TRABALHO}, {@code OUTRO}); nulo no cardio ou quando o código não existe nela.
+     * {@code placas}/{@code pesoDaPlacaKg}: registro em placas com o peso usado naquele dia; nulos = em kg.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
-                             BigDecimal referenciaCarga, String referenciaOrigem, String papel) {
+                             BigDecimal referenciaCarga, String referenciaOrigem, String papel, Integer placas,
+                             BigDecimal pesoDaPlacaKg) {
     }
 
     /** {@code grupoMuscular} vem da biblioteca da consultoria; nulo quando o exercício não está nela. */
@@ -159,7 +173,9 @@ public final class ExecucaoDtos {
 
     // ---- Pacote do aluno (offline) ----
 
-    public record UltimaCarga(BigDecimal carga, Integer repeticoes, LocalDate data) {
+    /** {@code placas}/{@code pesoDaPlacaKg}: a série escolhida foi registrada em placas; nulos = em kg. */
+    public record UltimaCarga(BigDecimal carga, Integer repeticoes, LocalDate data, Integer placas,
+                              BigDecimal pesoDaPlacaKg) {
     }
 
     public record TreinoAtual(UUID planoId, UUID versaoId, int numero, String titulo, LocalDate inicio, LocalDate fim,

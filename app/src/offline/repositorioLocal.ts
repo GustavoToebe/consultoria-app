@@ -3,8 +3,10 @@ import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
+import type { PlacasSalvas } from './placasDoAluno';
 
 /**
  * Dados do aluno no aparelho, separados por usuário: trocar de conta não mistura nada.
@@ -42,6 +44,12 @@ export interface RegistroLocal {
   /** Referência da carga congelada na primeira etapa registrada (não muda depois). */
   referenciaCarga: number | null;
   referenciaOrigem: OrigemDaReferencia | null;
+  /**
+   * Série feita em placas (`dominio/cargaEmPlacas`): quantas e o peso da placa NAQUELE registro; `carga` continua em kg
+   * (placas × peso). As duas ou nenhuma (`registroComPlacas`); ausentes (registro antigo, quem não as conhece) = em kg.
+   */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
   /** Instante da última mudança no aparelho (ISO); é o que decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;
@@ -49,6 +57,16 @@ export interface RegistroLocal {
 }
 
 export type DadosRegistro = Omit<RegistroLocal, 'id' | 'alteradoEm' | 'situacao' | 'motivo'>;
+
+/**
+ * Placas só valem juntas e onde o servidor as aceita (série sem etapas, exercício com id: D3 e D7 do plano das placas);
+ * sem placas as duas ficam nulas (volta a kg), e placas sem peso contam o padrão (5 kg). A carga não é recalculada: é da tela;
+ * se ela não bate com placas × peso (o servidor recusaria), grava em kg.
+ */
+export function registroComPlacas<T extends DadosRegistro>(dados: T): T & { placas: number | null; pesoDaPlacaKg: number | null } {
+  const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dados.carga;
+  return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null };
+}
 
 /**
  * Item da mobilidade marcado (ou desmarcado) no aparelho. Entra na mesma fila de envio das séries (mesmo repositório,
@@ -304,6 +322,12 @@ export interface RepositorioLocal {
   /** Cache de `GET /aluno/notas-de-exercicio/ultimas` (a última nota de cada exercício da biblioteca) para o "Última vez" offline. */
   lerUltimasNotas(): Promise<UltimaNota[]>;
   salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void>;
+  /**
+   * Escolha kg ⇄ placas e peso da placa por exercício (`placasDoAluno.ts`): o último estado e as mudanças ainda não enviadas.
+   * Documento próprio; sai no "Sair" e na sessão recusada (não entra na fila retida). Quem lê passa por `lerPlacasSalvas`.
+   */
+  lerPlacas(): Promise<unknown>;
+  salvarPlacas(placas: PlacasSalvas): Promise<void>;
   /** Fila de mídia (D6): fotos e vídeo do treino, enviados só depois de o servidor aceitar a sessão concluída. */
   listarMidias(): Promise<MidiaPendente[]>;
   adicionarMidia(dados: DadosMidia): Promise<MidiaPendente>;
@@ -560,7 +584,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const i = lista.findIndex((r) => chaveDoRegistro(r) === chave);
       const anterior = i >= 0 ? lista[i] : null;
       const registro: RegistroLocal = {
-        ...dados,
+        ...registroComPlacas(dados),
         id: anterior?.id ?? this.novoId(),
         alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
         situacao: 'LOCAL',
@@ -908,6 +932,14 @@ export class RepositorioChaveValor implements RepositorioLocal {
     return this.emFila(() => this.gravarJson('ultimasNotas', ultimas));
   }
 
+  lerPlacas(): Promise<unknown> {
+    return this.emFila(() => this.lerJson<unknown>('placasDoAluno', null));
+  }
+
+  salvarPlacas(placas: PlacasSalvas): Promise<void> {
+    return this.emFila(() => this.gravarJson('placasDoAluno', placas));
+  }
+
   // ---- Fila de mídia do treino (só no aparelho; o envio espera a sessão concluída ser aceita) ----
 
   listarMidias(): Promise<MidiaPendente[]> {
@@ -1155,6 +1187,9 @@ export function paraEnvio(r: RegistroLocal): RegistroEnvio {
     etapas: r.etapas ?? null,
     referenciaCarga: r.referenciaCarga ?? null,
     referenciaOrigem: r.referenciaOrigem ?? null,
+    // `?? null`: registro guardado antes das placas (web) não tem os campos.
+    placas: r.placas ?? null,
+    pesoDaPlacaKg: r.pesoDaPlacaKg ?? null,
   };
 }
 

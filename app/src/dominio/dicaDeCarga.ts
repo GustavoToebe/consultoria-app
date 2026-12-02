@@ -1,4 +1,5 @@
 import type { EtapaRegistrada } from '../api/tipos';
+import { textoDoRegistro } from './cargaEmPlacas';
 import { textoDoAnterior } from './seriesAnteriores';
 import { textoDaCarga, textoDoPasso, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -16,6 +17,9 @@ export interface UltimaVezDaSerie {
   repeticoes: number | null;
   /** Série registrada por etapa (Cluster, Rest-pause); nulo = série inteira. */
   etapas?: EtapaRegistrada[] | null;
+  /** Em placas: o texto diz "6 placas" (a carga continua kg por dentro). */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
 }
 
 export interface EntradaDaDica {
@@ -35,7 +39,7 @@ export interface EntradaDaDica {
   passoKg?: number | null;
 }
 
-/** "60 kg × 7", "60 kg", "7 reps"; `null` quando a última vez não tem carga nem repetições. */
+/** "60 kg × 7", "6 placas × 7", "60 kg", "7 reps"; `null` quando a última vez não tem carga nem repetições. */
 export function textoDaUltimaCarga(ultima: UltimaVezDaSerie | null, unidade: UnidadeDeCarga = 'kg'): string | null {
   if (!ultima) return null;
   if (ultima.etapas) {
@@ -43,7 +47,7 @@ export function textoDaUltimaCarga(ultima: UltimaVezDaSerie | null, unidade: Uni
     return t === '—' ? null : t;
   }
   const partes: string[] = [];
-  if (ultima.carga != null) partes.push(textoDaCarga(ultima.carga, unidade));
+  if (ultima.carga != null) partes.push(textoDoRegistro(ultima, unidade, 'aluno'));
   if (ultima.repeticoes != null) partes.push(ultima.carga != null ? `× ${ultima.repeticoes}` : `${ultima.repeticoes} ${ultima.repeticoes === 1 ? 'rep' : 'reps'}`);
   return partes.length ? partes.join(' ') : null;
 }

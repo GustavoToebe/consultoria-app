@@ -11,7 +11,8 @@ import {
   tituloDaSemana,
   treinosDaSemana,
 } from '../dominio/historicoDoAluno';
-import { partesDaDivisao, textoDoVolume, textoSerie, volumeDoExercicio } from '../dominio/relatorio';
+import { partesDaDivisao, textoDoVolume, volumeDoExercicio } from '../dominio/relatorio';
+import { textoDaSerieFeita } from '../dominio/treinoConcluidoNaFicha';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
@@ -136,7 +137,7 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
         return (
           <View key={e.exercicioUid} style={[estilos.exercicio, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.borda } : null]}>
             <Texto numerico style={estilos.nomeDoExercicio}>{e.nome}</Texto>
-            <Texto numerico variante="suave">{e.series.map((s) => textoSerie(s, unidade)).join(' · ')}</Texto>
+            <Texto numerico variante="suave">{e.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto>
             {volume ? <Texto numerico variante="pequeno">{volume}</Texto> : null}
           </View>
         );

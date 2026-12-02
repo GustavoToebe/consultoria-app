@@ -112,7 +112,7 @@ export function progressoDosExercicios(
 }
 
 /** O pedaço do registro que a conta da WS usa. */
-export type RegistroDaWs = Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes'>;
+export type RegistroDaWs = Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg'>;
 
 /** A melhor série de trabalho (WS) feita hoje: maior carga e, no empate, mais repetições. Sem carga e repetições, nada. */
 export function melhorWsDeHoje(e: Pick<ExercicioPlano, 'series'>, registroDe: (serieUid: string) => RegistroDaWs | undefined): Marca | null {
@@ -145,8 +145,8 @@ export function recordeDaWs(hoje: Marca | null, anterior: UltimaCarga | null): R
   return null;
 }
 
-/** "Recorde na WS" e "92,5 kg × 7 (antes: 90 kg × 7 em 18/11)". */
+/** "Recorde na WS" e "92,5 kg × 7 (antes: 90 kg × 7 em 18/11)"; em placas, "7 placas × 8 (antes: 6 placas × 8 em 18/11)". */
 export function textoDoRecordeDaWs(r: RecordeDaWs, tipoTrabalho: string, unidade: UnidadeDeCarga = 'kg'): { titulo: string; detalhe: string } {
-  const hoje = textoDaUltimaCarga({ carga: r.hoje.carga, repeticoes: r.hoje.repeticoes }, unidade);
+  const hoje = textoDaUltimaCarga(r.hoje, unidade);
   return { titulo: `Recorde na ${tipoTrabalho}`, detalhe: `${hoje} (antes: ${textoDaUltimaCarga(r.anterior, unidade)} em ${dataCurta(r.anterior.data)})` };
 }

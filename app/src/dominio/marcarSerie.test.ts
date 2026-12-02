@@ -1,4 +1,4 @@
-import { ajustarCargaVezes, ATRASO_DO_REPEAT_MS, checkHabilitado, INTERVALO_DO_REPEAT_MS, marcarSerie, repeticoesAoSegurar, valoresDaSerie, type EntradaDaMarcacao } from './marcarSerie';
+import { ajustarCargaVezes, ATRASO_DO_REPEAT_MS, checkHabilitado, comPlacas, gravacaoDaPreenchida, INTERVALO_DO_REPEAT_MS, marcarSerie, repeticoesAoSegurar, valoresDaSerie, type EntradaDaMarcacao } from './marcarSerie';
 
 const base: EntradaDaMarcacao = { feita: false, carga: null, repeticoes: null, sugestaoKg: null, sugestaoReps: null, semCampoDePeso: false };
 const com = (extra: Partial<EntradaDaMarcacao>): EntradaDaMarcacao => ({ ...base, ...extra });
@@ -57,5 +57,36 @@ describe('segurar − ou +', () => {
   it('em libra anda o passo da tela e devolve kg', () => {
     // 100 lb + 2 passos de 5 lb (o passo da tela de 2,5 kg) = 110 lb = 49,9 kg
     expect(ajustarCargaVezes(45.36, null, 2.5, 1, 2, 'lb')).toBeCloseTo(49.9, 1);
+  });
+});
+
+describe('comPlacas: o que a série grava em placas', () => {
+  it('a "carga" da marcação são as placas: grava kg (placas × peso), as placas e o peso da placa', () => {
+    expect(comPlacas({ carga: 6, repeticoes: 8, concluida: true }, 7.5)).toEqual({ carga: 45, placas: 6, pesoDaPlacaKg: 7.5, repeticoes: 8, concluida: true });
+  });
+  it('sem peso informado conta 5 kg', () => {
+    expect(comPlacas({ carga: 6, repeticoes: 8, concluida: true }, null)).toMatchObject({ carga: 30, placas: 6, pesoDaPlacaKg: 5 });
+  });
+  it('sem placas, fora da faixa ou acima de 2000 kg: carga e placas nulas (o servidor recusaria)', () => {
+    expect(comPlacas({ carga: null, repeticoes: 8, concluida: true }, 5)).toMatchObject({ carga: null, placas: null, pesoDaPlacaKg: null });
+    expect(comPlacas({ carga: 51, repeticoes: 8, concluida: true }, 5)).toMatchObject({ carga: null, placas: null, pesoDaPlacaKg: null });
+    expect(comPlacas({ carga: 45, repeticoes: 8, concluida: true }, 50)).toMatchObject({ carga: null, placas: null });
+  });
+  it('desmarcar (o que `marcarSerie` devolve com a série feita) mantém as placas e a carga', () => {
+    const desmarcar = marcarSerie({ feita: true, carga: 6, repeticoes: 8, sugestaoKg: null, sugestaoReps: null, semCampoDePeso: false });
+    expect(comPlacas(desmarcar!, 5)).toEqual({ carga: 30, placas: 6, pesoDaPlacaKg: 5, repeticoes: 8, concluida: false });
+  });
+});
+
+describe('gravacaoDaPreenchida ("Salvar treino" marca as preenchidas)', () => {
+  it('em placas, as placas digitadas (rascunho ou registro desmarcado) com o peso de agora', () => {
+    expect(gravacaoDaPreenchida(30, 6, true, 7.5)).toEqual({ carga: 45, placas: 6, pesoDaPlacaKg: 7.5 });
+  });
+  it('em kg, ou sem placas digitadas: a carga em kg e placas nulas', () => {
+    expect(gravacaoDaPreenchida(30, 6, false, 5)).toEqual({ carga: 30, placas: null, pesoDaPlacaKg: null });
+    expect(gravacaoDaPreenchida(40, null, true, 5)).toEqual({ carga: 40, placas: null, pesoDaPlacaKg: null });
+  });
+  it('placas fora da faixa caem para a carga em kg (nunca placas que não fecham com a carga)', () => {
+    expect(gravacaoDaPreenchida(30, 51, true, 5)).toEqual({ carga: 30, placas: null, pesoDaPlacaKg: null });
   });
 });

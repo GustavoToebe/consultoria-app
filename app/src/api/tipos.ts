@@ -103,6 +103,8 @@ export interface EuResponse {
   redesSociaisDaConsultoria?: Partial<Record<RedeDaConsultoria, string>>;
   /** Só do aluno, sempre presente na API: o que entra nos totais de volume e séries. Ausente = perfil antigo salvo no aparelho (vale TODAS). */
   totaisContam?: TotaisContam;
+  /** Só do aluno: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131). Ausente = ligada (padrão). */
+  alunoTrocaLivre?: boolean;
   usuario: UsuarioResumo;
   marca: Marca;
   /**
@@ -231,6 +233,8 @@ export interface ConsultoriaResponse {
   versao: number;
   /** Totais de volume e séries: TODAS (padrão) ou SO_TRABALHO; PUT /consultoria/marca: ausente mantém, null volta a TODAS. */
   totaisContam?: TotaisContam;
+  /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (padrão ligada); PUT /consultoria/marca: ausente mantém. */
+  alunoTrocaLivre?: boolean;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
   diasAtualizacaoPadrao: number | null;
   /** Meta do peso padrão dos alunos (nasce `REDUZIR`). */
@@ -1382,6 +1386,9 @@ export interface SerieFeita {
   etapas?: EtapaRegistrada[] | null;
   referenciaCarga?: number | null;
   referenciaOrigem?: OrigemDaReferencia | null;
+  /** Registro em placas: quantas e o peso que cada uma tinha NAQUELE registro; a `carga` em kg é placas × peso. Nulos = em kg. */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
 }
 
 export interface DiaDeTreino {
@@ -1442,6 +1449,29 @@ export interface UltimaCarga {
   carga: number | null;
   repeticoes: number | null;
   data: string;
+  /** Em placas: o que foi feito ("6 placas") e o peso da placa daquele registro; nulos = em kg. */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
+}
+
+/**
+ * Escolha kg ⇄ placas e peso da placa de um exercício do aluno (`GET /aluno/placas`, `GET /alunos/{id}/placas`). Vale em todos os
+ * aparelhos do aluno. `pesoDaPlacaKg` nulo = ninguém informou (a conta usa 5 kg e o app avisa). `alteradoEm`: o mais novo vence.
+ */
+export interface PlacasDoExercicio {
+  exercicioId: string;
+  emPlacas: boolean;
+  pesoDaPlacaKg: number | null;
+  alteradoEm: string;
+}
+
+/** Exercício da biblioteca da consultoria na busca da troca livre do aluno (`GET /aluno/exercicios/busca`). */
+export interface ExercicioParaTroca {
+  id: string;
+  nome: string;
+  grupoMuscular: string | null;
+  /** Mesma modalidade do exercício que ele substitui (cardio só por cardio): a API só devolve os compatíveis. */
+  modalidade: string | null;
 }
 
 /** Pasta do aluno com plano publicado. `concluidaEm` nulo = ativa; `atual` = a do plano vigente (o do pacote offline). */
@@ -1511,6 +1541,9 @@ export interface SerieAnterior {
   repeticoes: number | null;
   /** Etapas (Cluster, Rest-pause); nulo = série registrada inteira. */
   etapas: EtapaRegistrada[] | null;
+  /** Em placas: o que foi feito e o peso da placa daquele registro; nulos/ausentes = em kg. */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
 }
 
 /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -1594,6 +1627,9 @@ export interface RegistroEnvio {
   etapas: EtapaRegistrada[] | null;
   referenciaCarga: number | null;
   referenciaOrigem: OrigemDaReferencia | null;
+  /** Em placas: quantas e o peso da placa deste registro (sempre juntos); `carga` = placas × peso. Nulos = em kg. */
+  placas?: number | null;
+  pesoDaPlacaKg?: number | null;
 }
 
 /** Item da mobilidade marcado (ou desmarcado) no aparelho; o `id` nasce no aparelho e torna o reenvio idempotente. */

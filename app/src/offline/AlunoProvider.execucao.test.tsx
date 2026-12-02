@@ -1,6 +1,7 @@
 import type { ReactTestRenderer } from 'react-test-renderer';
 
-import type { LoteResponse, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse, UltimasNotasResponse } from '../api/tipos';
+import { ErroApi } from '../api/cliente';
+import type { LoteResponse, PlacasDoExercicio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse, UltimasNotasResponse } from '../api/tipos';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { AlunoProvider, useAluno } from './AlunoProvider';
@@ -31,7 +32,11 @@ const mockEnviarNotas = jest.fn<Promise<LoteResponse>, [RegistroNotaEnvio[]]>();
 const mockEnviarRegistros = jest.fn<Promise<LoteResponse>, [{ id: string; concluida: boolean; etapas: unknown }[]]>();
 const mockConclusoesDoServidor = jest.fn<Promise<SessoesConcluidasResponse>, [string, string]>();
 const mockUltimasNotas = jest.fn<Promise<UltimasNotasResponse>, []>();
+const mockPlacasDoServidor = jest.fn<Promise<PlacasDoExercicio[]>, []>();
+const mockGuardarPlacas = jest.fn<Promise<PlacasDoExercicio>, [string, { emPlacas?: boolean; pesoDaPlacaKg?: number; alteradoNoAparelhoEm: string }]>();
 jest.mock('../api/rotas', () => ({
+  placasDoAluno: () => mockPlacasDoServidor(),
+  guardarPlacasDoAluno: (id: string, corpo: { alteradoNoAparelhoEm: string }) => mockGuardarPlacas(id, corpo),
   enviarRegistros: (r: { id: string; concluida: boolean; etapas: unknown }[]) => mockEnviarRegistros(r),
   enviarRegistrosMobilidade: (r: { id: string }[]) => mockAceitaTudo(r),
   enviarSessoesConcluidas: (r: RegistroSessaoConcluidaEnvio[]) => mockEnviarConclusoes(r),
@@ -138,6 +143,9 @@ beforeEach(() => {
   mockEnviarRegistros.mockReset().mockImplementation(mockAceitaTudo);
   mockConclusoesDoServidor.mockReset().mockResolvedValue({ sessoes: [], totalConcluidos: 0 });
   mockUltimasNotas.mockReset().mockResolvedValue({ ultimas: [] });
+  mockPlacasDoServidor.mockReset().mockResolvedValue([]);
+  // Eco do servidor: grava o que veio, com o instante do aparelho.
+  mockGuardarPlacas.mockReset().mockImplementation(async (exercicioId, c) => ({ exercicioId, emPlacas: c.emPlacas ?? false, pesoDaPlacaKg: c.pesoDaPlacaKg ?? null, alteradoEm: c.alteradoNoAparelhoEm }));
   mockEnviarMidia.mockReset().mockResolvedValue(undefined);
   apagarMidiaLocal.mockClear();
   mockRepositorio = new RepositorioChaveValor(emMemoria(), 'u1', () => `id-${++ids}`);
@@ -174,6 +182,71 @@ describe('início explícito do treino (D1)', () => {
     expect(await agir(() => ultimo.iniciarTreino(chave))).toBeNull();
     expect(ultimo.inicioDoTreino('v1', 's1', HOJE)).toBeNull();
     expect(await mockRepositorio.lerIniciosDoTreino()).toEqual({});
+  });
+});
+
+describe('placas por exercício (D5 das placas)', () => {
+  const semConexao = () => new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão.');
+
+  it('registra a série com placas e o peso daquele registro', async () => {
+    await montar();
+    await agir(() => ultimo.registrar(serie('a', { carga: 30, placas: 6, pesoDaPlacaKg: 5 })));
+    expect(ultimo.registroDe('v1', 'a', HOJE)).toMatchObject({ carga: 30, placas: 6, pesoDaPlacaKg: 5 });
+  });
+
+  it('sem conexão: muda na hora, guarda no aparelho e reenvia na próxima sincronização', async () => {
+    mockGuardarPlacas.mockRejectedValue(semConexao());
+    await montar();
+    expect(await agir(() => ultimo.definirPlacas('x1', { emPlacas: true }))).toEqual({ ok: true });
+    await agir(() => ultimo.definirPlacas('x1', { pesoDaPlacaKg: 7.5 }));
+    expect(ultimo.placasDoExercicio('x1')).toEqual({ emPlacas: true, pesoDaPlacaKg: 7.5 });
+    expect(await mockRepositorio.lerPlacas()).toMatchObject({ pendentes: [{ exercicioId: 'x1', emPlacas: true, pesoDaPlacaKg: 7.5 }] });
+    mockGuardarPlacas.mockReset().mockImplementation(async (exercicioId, c) => ({ exercicioId, emPlacas: !!c.emPlacas, pesoDaPlacaKg: c.pesoDaPlacaKg ?? null, alteradoEm: c.alteradoNoAparelhoEm }));
+    await agir(() => ultimo.sincronizarAgora());
+    expect(mockGuardarPlacas).toHaveBeenCalledWith('x1', expect.objectContaining({ emPlacas: true, pesoDaPlacaKg: 7.5 }));
+    expect(await mockRepositorio.lerPlacas()).toMatchObject({ pendentes: [] });
+    expect(ultimo.placasDoExercicio('x1')).toEqual({ emPlacas: true, pesoDaPlacaKg: 7.5 });
+  });
+
+  it('recusa definitiva (422) tira o pendente sem travar os outros; peso inválido não grava nada', async () => {
+    mockGuardarPlacas.mockImplementation(async (exercicioId, c) => {
+      if (exercicioId === 'x1') throw new ErroApi(422, 'PLACAS_INVALIDAS', 'Inválido.');
+      return { exercicioId, emPlacas: !!c.emPlacas, pesoDaPlacaKg: null, alteradoEm: c.alteradoNoAparelhoEm };
+    });
+    await montar();
+    await agir(() => ultimo.definirPlacas('x1', { emPlacas: true }));
+    await agir(() => ultimo.definirPlacas('x2', { emPlacas: true }));
+    expect(await mockRepositorio.lerPlacas()).toMatchObject({ pendentes: [] });
+    expect(mockGuardarPlacas).toHaveBeenCalledWith('x2', expect.anything());
+    const r = await agir(() => ultimo.definirPlacas('x3', { pesoDaPlacaKg: 0.1 }));
+    expect(r.ok).toBe(false);
+    expect(ultimo.placasDoExercicio('x3')).toEqual({ emPlacas: false, pesoDaPlacaKg: null });
+  });
+
+  it('erro passageiro (5xx, 409) deixa o pendente na fila e não segura os outros exercícios', async () => {
+    mockGuardarPlacas.mockImplementation(async (exercicioId, c) => {
+      if (exercicioId === 'x1') throw new ErroApi(503, null, 'Indisponível.');
+      if (exercicioId === 'x2') throw new ErroApi(409, 'CONFLITO', 'Conflito.');
+      return { exercicioId, emPlacas: !!c.emPlacas, pesoDaPlacaKg: null, alteradoEm: c.alteradoNoAparelhoEm };
+    });
+    mockGuardarPlacas.mockRejectedValueOnce(semConexao());
+    await montar();
+    // O primeiro envio cai sem conexão (para tudo); depois, um por um.
+    await agir(() => ultimo.definirPlacas('x1', { emPlacas: true }));
+    expect(mockGuardarPlacas).toHaveBeenCalledTimes(1);
+    await agir(() => ultimo.definirPlacas('x2', { emPlacas: true }));
+    await agir(() => ultimo.definirPlacas('x3', { emPlacas: true }));
+    expect(mockGuardarPlacas).toHaveBeenCalledWith('x3', expect.anything());
+    expect(await mockRepositorio.lerPlacas()).toMatchObject({ pendentes: [{ exercicioId: 'x1' }, { exercicioId: 'x2' }] });
+    expect(ultimo.placasDoExercicio('x1')).toEqual({ emPlacas: true, pesoDaPlacaKg: null });
+  });
+
+  it('o do servidor chega na abertura e vale offline depois (guardado no aparelho)', async () => {
+    mockPlacasDoServidor.mockResolvedValue([{ exercicioId: 'x1', emPlacas: true, pesoDaPlacaKg: 10, alteradoEm: '2026-12-01T10:00:00.000Z' }]);
+    await montar();
+    expect(ultimo.placasDoExercicio('x1')).toEqual({ emPlacas: true, pesoDaPlacaKg: 10 });
+    expect(ultimo.placasDoExercicio(null)).toEqual({ emPlacas: false, pesoDaPlacaKg: null });
+    expect(await mockRepositorio.lerPlacas()).toMatchObject({ porExercicio: { x1: { emPlacas: true, pesoDaPlacaKg: 10 } } });
   });
 });
 

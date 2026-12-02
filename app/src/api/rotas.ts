@@ -781,6 +781,8 @@ export const alterarMarca = (dados: {
   redesSociais?: Partial<Record<import('./tipos').RedeDaConsultoria, string>>;
   /** "via Overtraining" nos cartões do aluno (D8). Ausente mantém o gravado (`MarcaService`: só grava quando vem não nulo). */
   mostrarViaOvertraining?: boolean;
+  /** O aluno pode trocar por qualquer exercício da biblioteca. Ausente mantém o gravado. */
+  alunoTrocaLivre?: boolean;
 }) => requisicao<ConsultoriaResponse>('/consultoria/marca', { metodo: 'PUT', corpo: dados });
 
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */
@@ -985,6 +987,22 @@ export const baixarImagemDoExercicio = (id: string) =>
   requisicao<Blob>(`/exercicios/${seg(id)}/imagem`, { binario: true, limiteMs: 30000 });
 /** Aluno: o que há para mostrar dos exercícios dos planos dele. */
 export const demonstracoesDoAluno = () => requisicao<DemonstracaoDoAluno[]>('/aluno/exercicios/demonstracoes');
+/** Aluno: busca na biblioteca da consultoria para "Trocar por outro exercício". 403 `TROCA_LIVRE_DESLIGADA` com a opção desligada; só ativos e compatíveis com `paraExercicioId`. */
+export const buscarExerciciosParaTroca = (q: string, paraExercicioId: string) =>
+  requisicao<import('./tipos').ExercicioParaTroca[]>(`/aluno/exercicios/busca?q=${encodeURIComponent(q)}&paraExercicioId=${seg(paraExercicioId)}`);
+/** Aluno: a escolha kg ⇄ placas e o peso da placa dos exercícios dele. */
+export const placasDoAluno = () => requisicao<import('./tipos').PlacasDoExercicio[]>('/aluno/placas');
+/** Aluno: `emPlacas` e `pesoDaPlacaKg` ausentes mantêm; `alteradoNoAparelhoEm` mais antigo que o gravado é ignorado (devolve o gravado). */
+export const guardarPlacasDoAluno = (
+  exercicioId: string,
+  corpo: { emPlacas?: boolean; pesoDaPlacaKg?: number; alteradoNoAparelhoEm: string },
+) => requisicao<import('./tipos').PlacasDoExercicio>(`/aluno/placas/${seg(exercicioId)}`, { metodo: 'PUT', corpo });
+/** Treinador (`REGISTRO_LER`): a escolha e o peso da placa dos exercícios do aluno. */
+export const placasDoAlunoParaTreinador = (alunoId: string) =>
+  requisicao<import('./tipos').PlacasDoExercicio[]>(`/alunos/${seg(alunoId)}/placas`);
+/** Treinador (`ALUNO_ALTERAR`): ajusta o peso da placa; vale dali para a frente, com auditoria `PESO_DA_PLACA_ALTERADO`. */
+export const ajustarPesoDaPlacaDoAluno = (alunoId: string, exercicioId: string, pesoDaPlacaKg: number) =>
+  requisicao<import('./tipos').PlacasDoExercicio>(`/alunos/${seg(alunoId)}/placas/${seg(exercicioId)}`, { metodo: 'PUT', corpo: { pesoDaPlacaKg } });
 /** Aluno: 404 se o exercício não está num plano publicado dele ou não tem imagem própria. */
 export const baixarImagemDoExercicioDoAluno = (id: string) =>
   requisicao<Blob>(`/aluno/exercicios/${seg(id)}/imagem`, { binario: true, limiteMs: 30000 });

@@ -1,4 +1,5 @@
 import type { Serie } from '../api/tipos';
+import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /** Mesma prescrição: tipo, repetições, AMRAP, carga, esforço, técnica, cardio e alvo extra iguais (o % de cada série de preparação muda). */
@@ -38,30 +39,36 @@ function canonico(valor: unknown): string {
 export interface Repeticao {
   carga: number | null;
   repeticoes: number | null;
-  /** "Repetir 40 kg × 6", "Repetir 12 reps". */
+  /** Em placas: as placas e o peso da placa da série anterior (nulos = em kg). */
+  placas: number | null;
+  pesoDaPlacaKg: number | null;
+  /** "Repetir 40 kg × 6", "Repetir 6 placas × 6", "Repetir 12 reps". */
   rotulo: string;
 }
 
 /**
  * "Repetir a série anterior" só entre séries com a mesma prescrição e com algo registrado na anterior: copiar o
  * aquecimento para uma série de trabalho (bug da revisão de 19/10) marcava feita uma carga que não era a do plano.
- * O rótulo mostra os valores, para o aluno ver o que vai gravar.
+ * O rótulo mostra os valores, para o aluno ver o que vai gravar. As placas (e o peso da placa) da anterior só vêm junto
+ * com o exercício em placas (`emPlacas`); com ele em kg, repete a carga em kg.
  */
 export function repeticaoDaAnterior(
   anterior: Serie | undefined,
   atual: Serie,
-  registroAnterior: { carga: number | null; repeticoes: number | null } | undefined,
+  registroAnterior: { carga: number | null; repeticoes: number | null; placas?: number | null; pesoDaPlacaKg?: number | null } | undefined,
   semCarga: boolean,
   unidade: UnidadeDeCarga = 'kg',
+  emPlacas = false,
 ): Repeticao | null {
   if (!anterior || !registroAnterior || !mesmaPrescricao(anterior, atual)) return null;
   const carga = semCarga ? null : registroAnterior.carga;
   const repeticoes = registroAnterior.repeticoes;
   if (carga === null && repeticoes === null) return null;
+  const placas = carga !== null && emPlacas && foiEmPlacas(registroAnterior) ? registroAnterior.placas as number : null;
   const partes: string[] = [];
-  if (carga !== null) partes.push(textoDaCarga(carga, unidade));
+  if (carga !== null) partes.push(placas !== null ? textoDasPlacas(placas) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
-  return { carga, repeticoes, rotulo: `Repetir ${partes.join(' ')}` };
+  return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, rotulo: `Repetir ${partes.join(' ')}` };
 }
 
 /** Carga `NENHUMA` sem parâmetros é o mesmo que não ter carga. */

@@ -109,6 +109,8 @@ interface ValorSessao {
   redesSociaisDaConsultoria: EuResponse['redesSociaisDaConsultoria'] | null;
   /** Só do aluno: o que entra nos totais de volume e séries; nulo = ainda sem perfil novo (vale TODAS). */
   totaisContam: EuResponse['totaisContam'] | null;
+  /** Só do aluno: "Trocar por outro exercício" da biblioteca liberado pela consultoria; ausente ou sem perfil = ligada (padrão). */
+  alunoTrocaLivre: boolean;
   /** Só do aluno: acesso pausado manualmente por atraso; verdadeiro = mostra apenas a tela de regularização. */
   acessoPausado: boolean;
   /** Só do aluno: contrato pendente com o prazo vencido (D3/D5) e a chave dos contratos ligada; verdadeiro = só a tela de assinar. */
@@ -525,6 +527,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       emailDaConsultoria: perfil?.emailDaConsultoria ?? null,
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,
       totaisContam:perfil?.totaisContam??null,
+      alunoTrocaLivre:perfil?.alunoTrocaLivre!==false,
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       recarregarPerfil,

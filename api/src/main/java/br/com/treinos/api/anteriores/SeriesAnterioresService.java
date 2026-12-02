@@ -71,7 +71,7 @@ public class SeriesAnterioresService {
             }
             indice.serie(e.getSerieUid()).ifPresent(local -> feitas.add(new Feita(e.getExercicioId(), e.getData(),
                     e.getExercicioUid(), local.ordem(), local.codigo(), local.ordemNoTipo(), e.getCarga(), e.getRepeticoes(),
-                    lerEtapas(e.getEtapas()))));
+                    lerEtapas(e.getEtapas()), e.getPlacas(), e.getPesoDaPlacaKg())));
         }
         return new AnterioresDoPacote(ate, SeriesAnteriores.escolher(feitas));
     }

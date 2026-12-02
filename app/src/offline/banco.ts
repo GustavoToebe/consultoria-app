@@ -36,8 +36,9 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 5: tabela `agua_do_dia` (água marcada no dia, na mesma fila de envio; um registro por dia).
  * 6: colunas `nome`, `inicio_em` e `esforco` em `sessao_concluida`; tabelas `nota_de_exercicio` (nota por exercício e dia, na
  *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
+ * 7: colunas `placas` e `peso_da_placa_kg` em `registro` (série feita em placas, docs/planos/placas-no-aluno.md).
  */
-export const VERSAO_ESQUEMA = 6;
+export const VERSAO_ESQUEMA = 7;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -72,6 +73,8 @@ const ESQUEMA = `
     etapas text,
     referencia_carga real,
     referencia_origem text,
+    placas integer,
+    peso_da_placa_kg real,
     unique (plano_versao_id, serie_uid, data)
   );
   create index if not exists ix_registro_situacao on registro (situacao, alterado_em);
@@ -161,6 +164,8 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'registro', coluna: 'etapas', tipo: 'text' },
   { tabela: 'registro', coluna: 'referencia_carga', tipo: 'real' },
   { tabela: 'registro', coluna: 'referencia_origem', tipo: 'text' },
+  { tabela: 'registro', coluna: 'placas', tipo: 'integer' },
+  { tabela: 'registro', coluna: 'peso_da_placa_kg', tipo: 'real' },
   { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },

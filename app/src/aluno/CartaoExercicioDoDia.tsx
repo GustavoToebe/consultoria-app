@@ -7,6 +7,7 @@ import { resumoTecnicasEDescanso, textoCardio } from '../dominio/agrupamento';
 import { usaCargaDeTrabalho } from '../dominio/cargas';
 import { MODALIDADES } from '../dominio/modalidades';
 import { contaEmBlocos, quantasSeries } from '../dominio/telaDoExercicio';
+import { textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -65,7 +66,7 @@ export function CartaoExercicioDoDia({
   const carga = usaCargaDeTrabalho(e)
     ? cargaDoDia !== null
       ? { rotulo: `Carga de trabalho (${tipoTrabalho}) hoje`, valor: textoDaCarga(cargaDoDia, unidade) }
-      : { rotulo: 'Última carga', valor: ultima?.carga != null ? textoDaCarga(ultima.carga, unidade) : '—' }
+      : { rotulo: 'Última carga', valor: ultima?.carga != null ? textoDoRegistro(ultima, unidade, 'aluno') : '—' }
     : null;
 
   return (

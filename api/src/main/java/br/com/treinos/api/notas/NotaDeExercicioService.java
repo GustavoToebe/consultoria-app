@@ -3,6 +3,7 @@ package br.com.treinos.api.notas;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.execucao.SincronizacaoService;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
@@ -28,6 +29,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,10 +61,13 @@ public class NotaDeExercicioService {
     private final AlunoRepository alunos;
     private final br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository avisos;
     private final br.com.treinos.api.atencao.NotaNoTreinoAtencao notaNoTreino;
+    private final SincronizacaoService sincronizacao;
 
     public NotaDeExercicioService(NotaDeExercicioUpsert upsert, NotaDeExercicioRepository notas, ExerciciosDaVersao versoes,
                                   AlunoRepository alunos, br.com.treinos.api.atencao.NotaNoTreinoAtencao notaNoTreino,
-                                  br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository avisos) {
+                                  br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository avisos,
+                                  SincronizacaoService sincronizacao) {
+        this.sincronizacao = sincronizacao;
         this.avisos = avisos;
         this.notaNoTreino = notaNoTreino;
         this.upsert = upsert;
@@ -77,13 +82,14 @@ public class NotaDeExercicioService {
                 .map(RegistroNota::planoVersaoId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, NotaDeExercicioUpsert.Chave> existentes = upsert.existentes(lote.stream()
                 .map(RegistroNota::id).filter(Objects::nonNull).distinct().toList());
+        Map<UUID, Boolean> trocaLivre = trocaLivre(consultoriaId, lote, indices);
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
         List<ResultadoRegistro> resultados = new ArrayList<>();
         // Nomes dos exercícios das notas que nasceram com texto e geraram aviso no app (o push sai depois do commit).
         List<String> pushes = new ArrayList<>();
         for (RegistroNota r : lote) {
-            String motivo = motivoParaRecusar(r, alunoId, indices, existentes, hoje, limiteFuturo);
+            String motivo = motivoParaRecusar(r, alunoId, indices, existentes, trocaLivre, hoje, limiteFuturo);
             if (motivo != null) {
                 resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
                 continue;
@@ -102,6 +108,23 @@ public class NotaDeExercicioService {
         }
         enviarPushDepoisDoCommit(consultoriaId, alunoId, pushes);
         return new LoteResponse(resultados);
+    }
+
+    /**
+     * Nota do exercício trocado pela troca livre (D10 de {@code docs/planos/placas-no-aluno.md}): os {@code exercicioId} fora do
+     * plano e das alternativas vão numa consulta só, pela mesma regra da sincronização das séries.
+     */
+    private Map<UUID, Boolean> trocaLivre(UUID consultoriaId, List<RegistroNota> lote,
+                                          Map<UUID, ExerciciosDaVersao.Versao> indices) {
+        Set<UUID> ids = new HashSet<>();
+        for (RegistroNota r : lote) {
+            ExerciciosDaVersao.Versao v = r.planoVersaoId() == null ? null : indices.get(r.planoVersaoId());
+            ExerciciosDaVersao.Exercicio e = v == null ? null : v.exercicios().get(r.exercicioUid());
+            if (e != null && !e.aceita(r.exercicioId())) {
+                ids.add(r.exercicioId());
+            }
+        }
+        return sincronizacao.exerciciosDaTrocaLivre(consultoriaId, ids);
     }
 
     /**
@@ -242,8 +265,8 @@ public class NotaDeExercicioService {
     }
 
     private static String motivoParaRecusar(RegistroNota r, UUID alunoId, Map<UUID, ExerciciosDaVersao.Versao> indices,
-                                            Map<UUID, NotaDeExercicioUpsert.Chave> existentes, LocalDate hoje,
-                                            Instant limiteFuturo) {
+                                            Map<UUID, NotaDeExercicioUpsert.Chave> existentes,
+                                            Map<UUID, Boolean> trocaLivre, LocalDate hoje, Instant limiteFuturo) {
         if (r.id() == null || r.planoVersaoId() == null || r.sessaoUid() == null || r.exercicioUid() == null
                 || r.data() == null || r.alteradoNoAparelhoEm() == null) {
             return "Registro incompleto.";
@@ -256,7 +279,8 @@ public class NotaDeExercicioService {
         if (exercicio == null || !r.sessaoUid().equals(exercicio.sessaoUid())) {
             return "Exercício não existe nesta versão do treino.";
         }
-        if (!exercicio.aceita(r.exercicioId())) {
+        if (!exercicio.aceita(r.exercicioId())
+                && (trocaLivre == null || !Objects.equals(trocaLivre.get(r.exercicioId()), exercicio.cardio()))) {
             return "Exercício da biblioteca não confere com o do treino.";
         }
         if (r.texto() != null) {

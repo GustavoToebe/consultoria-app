@@ -5,10 +5,12 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDo
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
+import type { PlacasSalvas } from './placasDoAluno';
 import {
   filaRetidaVenceu,
   limiteGuardados,
   proximoInstante,
+  registroComPlacas,
   type DadosAgua,
   type DadosMidia,
   type DadosNota,
@@ -49,11 +51,13 @@ interface LinhaRegistro {
   etapas: string | null;
   referencia_carga: number | null;
   referencia_origem: string | null;
+  placas: number | null;
+  peso_da_placa_kg: number | null;
 }
 
 const COLUNAS =
   'id, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, exercicio_id, trabalho, data, carga, repeticoes, ' +
-  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem';
+  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem, placas, peso_da_placa_kg';
 
 /** Etapas guardadas como JSON numa coluna de texto; texto ilegível vira nulo (o registro continua, sem detalhe). */
 function lerEtapas(texto: string | null): EtapaRegistrada[] | null {
@@ -85,6 +89,8 @@ const paraRegistro = (l: LinhaRegistro): RegistroLocal => ({
   etapas: lerEtapas(l.etapas),
   referenciaCarga: l.referencia_carga,
   referenciaOrigem: (l.referencia_origem as OrigemDaReferencia | null) ?? null,
+  placas: l.placas,
+  pesoDaPlacaKg: l.peso_da_placa_kg,
 });
 
 interface LinhaMobilidade {
@@ -249,9 +255,11 @@ const paraLinha = (r: RegistroLocal): ValorSql[] => [
   r.etapas ? JSON.stringify(r.etapas) : null,
   r.referenciaCarga ?? null,
   r.referenciaOrigem ?? null,
+  r.placas ?? null,
+  r.pesoDaPlacaKg ?? null,
 ];
 
-const INSERIR_REGISTRO = `insert into registro (${COLUNAS}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+const INSERIR_REGISTRO = `insert into registro (${COLUNAS}) values (${COLUNAS.split(',').map(() => '?').join(', ')})`;
 
 /**
  * Repositório do aluno no celular: um banco SQLite por usuário (`treinos-<usuarioId>.db`). Cada operação roda numa
@@ -481,7 +489,7 @@ export class RepositorioSqlite implements RepositorioLocal {
           [dados.planoVersaoId, dados.serieUid, dados.data],
         );
         const registro: RegistroLocal = {
-          ...dados,
+          ...registroComPlacas(dados),
           id: anterior?.id ?? this.novoId(),
           alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
           situacao: 'LOCAL',
@@ -491,7 +499,7 @@ export class RepositorioSqlite implements RepositorioLocal {
           await t.rodar(
             'update registro set sessao_uid = ?, exercicio_uid = ?, exercicio_id = ?, trabalho = ?, carga = ?, ' +
               "repeticoes = ?, concluida = ?, observacao = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null, " +
-              'etapas = ?, referencia_carga = ?, referencia_origem = ? where id = ?',
+              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ? where id = ?',
             [
               registro.sessaoUid,
               registro.exercicioUid,
@@ -505,6 +513,8 @@ export class RepositorioSqlite implements RepositorioLocal {
               registro.etapas ? JSON.stringify(registro.etapas) : null,
               registro.referenciaCarga ?? null,
               registro.referenciaOrigem ?? null,
+              registro.placas ?? null,
+              registro.pesoDaPlacaKg ?? null,
               registro.id,
             ],
           );
@@ -927,6 +937,15 @@ export class RepositorioSqlite implements RepositorioLocal {
 
   salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void> {
     return this.emFila(undefined, (b) => this.gravarDocumento(b, 'ultimasNotas', ultimas));
+  }
+
+  // Mesma tabela kv: sai com o resto no "Sair" e na sessão recusada.
+  lerPlacas(): Promise<unknown> {
+    return this.emFila(null, (b) => this.lerDocumento<unknown>(b, 'placasDoAluno'));
+  }
+
+  salvarPlacas(placas: PlacasSalvas): Promise<void> {
+    return this.emFila(undefined, (b) => this.gravarDocumento(b, 'placasDoAluno', placas));
   }
 
   // ---- Fila de mídia do treino (tabela própria; o envio espera a sessão concluída ser aceita) ----

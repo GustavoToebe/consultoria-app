@@ -121,6 +121,14 @@ public class Consultoria {
     @Column(name = "totais_contam", nullable = false)
     private TotaisContam totaisContam = TotaisContam.TODAS;
 
+    /**
+     * O aluno pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131, "Trocar por outro
+     * exercício"); desligada, só pelas alternativas do plano. Padrão Java igual ao do banco (ligada): o Hibernate grava todas
+     * as colunas.
+     */
+    @Column(name = "aluno_troca_livre", nullable = false)
+    private boolean alunoTrocaLivre = true;
+
     /** Contato (V076), tudo opcional: WhatsApp já em {@code Formatos.telefone}; nome e responder-para só para o e-mail da consultoria. */
     @Column(name = "whatsapp")
     private String whatsapp;
@@ -334,6 +342,14 @@ public class Consultoria {
 
     public void definirTotaisContam(TotaisContam totaisContam) {
         this.totaisContam = totaisContam;
+    }
+
+    public boolean isAlunoTrocaLivre() {
+        return alunoTrocaLivre;
+    }
+
+    public void definirAlunoTrocaLivre(boolean alunoTrocaLivre) {
+        this.alunoTrocaLivre = alunoTrocaLivre;
     }
 
     public String getLogoTipo() {

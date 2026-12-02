@@ -4,6 +4,8 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ChaveDaTroca;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ExercicioDaTroca;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.TrocaDeExercicio;
@@ -57,9 +59,11 @@ public class TrocasDeExercicioService {
     private final IndicesDeVersao indices;
     private final AlunoRepository alunos;
     private final TrocaExercicioVistoRepository vistos;
+    private final ExercicioRepository exercicios;
 
     public TrocasDeExercicioService(ExecucaoSerieRepository execucoes, IndicesDeVersao indices, AlunoRepository alunos,
-                                    TrocaExercicioVistoRepository vistos) {
+                                    TrocaExercicioVistoRepository vistos, ExercicioRepository exercicios) {
+        this.exercicios = exercicios;
         this.execucoes = execucoes;
         this.indices = indices;
         this.alunos = alunos;
@@ -153,6 +157,10 @@ public class TrocasDeExercicioService {
             feitas.addAll(execucoes.findByAlunoIdInAndConcluidaTrueAndExercicioIdIsNotNullAndDataBetweenOrderByDataDescIdAsc(lote, inicio, fim));
         }
         Map<UUID, IndiceVersao> porVersao = indices.carregar(feitas.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
+        // Troca livre (V131): o exercício escolhido não está na versão; o nome vem da biblioteca (uma consulta, arquivado incluso).
+        Map<UUID, String> daBiblioteca = feitas.isEmpty() ? Map.of() : exercicios.findByIdIn(
+                feitas.stream().map(ExecucaoSerie::getExercicioId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
         Map<String, TrocaLida> trocas = new LinkedHashMap<>();
         for (ExecucaoSerie e : feitas) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
@@ -165,10 +173,17 @@ public class TrocasDeExercicioService {
             trocas.put(chave, new TrocaLida(e.getAlunoId(), new TrocaDeExercicio(e.getData(), e.getPlanoVersaoId(), e.getSessaoUid(),
                     indice.nomeSessao(e.getSessaoUid()), e.getExercicioUid(),
                     new ExercicioDaTroca(local.exercicioId(), indice.nomeExercicio(e.getExercicioUid())),
-                    new ExercicioDaTroca(e.getExercicioId(), indice.nomeExercicio(e.getExercicioUid(), e.getExercicioId())),
+                    new ExercicioDaTroca(e.getExercicioId(), nomeDaAlternativa(indice, e, daBiblioteca)),
                     atual == null ? 1 : atual.troca().series() + 1, null)));
         }
         return List.copyOf(trocas.values());
+    }
+
+    /** O da alternativa na versão; troca livre, o da biblioteca; sem nenhum dos dois, o de sempre do índice. */
+    private static String nomeDaAlternativa(IndiceVersao indice, ExecucaoSerie e, Map<UUID, String> daBiblioteca) {
+        String daVersao = indice.nomeExercicio(e.getExercicioUid(), e.getExercicioId());
+        return indice.temAlternativa(e.getExercicioUid(), e.getExercicioId()) ? daVersao
+                : daBiblioteca.getOrDefault(e.getExercicioId(), daVersao);
     }
 
     /** Quando cada troca foi vista no período, pela mesma chave de {@link #ler}. */

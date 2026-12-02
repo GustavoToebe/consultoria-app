@@ -47,7 +47,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o aluno: as redes sociais da consultoria que estão preenchidas (links https por chave); some se nenhuma. */
                          java.util.Map<String, String> redesSociaisDaConsultoria,
                          /* Só para o aluno, sempre presente: o que entra nos totais de volume e séries do treino ({@code TODAS} ou {@code SO_TRABALHO}); o app guarda com o perfil e usa offline. */
-                         String totaisContam) {
+                         String totaisContam,
+                         /* Só para o aluno, sempre presente: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131); o app guarda com o perfil. */
+                         Boolean alunoTrocaLivre) {
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

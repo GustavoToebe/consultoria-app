@@ -24,9 +24,9 @@ import java.util.stream.Collectors;
 class ExerciciosDaVersao {
 
     /** Um exercício do plano; {@code nomeDaAlternativa} é pelo id da biblioteca de cada alternativa. */
-    record Exercicio(UUID sessaoUid, UUID exercicioId, String nome, Map<UUID, String> nomeDaAlternativa) {
+    record Exercicio(UUID sessaoUid, UUID exercicioId, String nome, Map<UUID, String> nomeDaAlternativa, boolean cardio) {
 
-        /** {@code null} (exercício livre) vale; senão tem de ser o do plano ou o de uma alternativa dele. */
+        /** {@code null} (exercício livre) vale; senão o do plano ou o de uma alternativa dele (fora disso, só a troca livre). */
         boolean aceita(UUID idDaBiblioteca) {
             return idDaBiblioteca == null || idDaBiblioteca.equals(exercicioId) || nomeDaAlternativa.containsKey(idDaBiblioteca);
         }
@@ -74,7 +74,7 @@ class ExerciciosDaVersao {
                             alternativas.putIfAbsent(a.exercicioId(), a.nome());
                         }
                     }
-                    exercicios.put(e.uid(), new Exercicio(s.uid(), e.exercicioId(), e.nome(), alternativas));
+                    exercicios.put(e.uid(), new Exercicio(s.uid(), e.exercicioId(), e.nome(), alternativas, e.deCardio()));
                 }
             }
             mapa.put(v.getId(), new Versao(alunoDoPlano.get(v.getPlanoId()), exercicios));

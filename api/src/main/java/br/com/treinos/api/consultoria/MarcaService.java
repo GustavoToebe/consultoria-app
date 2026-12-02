@@ -62,11 +62,13 @@ public class MarcaService {
              * NOT NULL: limpar = padrão), {@code "TODAS"} ou {@code "SO_TRABALHO"} grava; o resto é 422 {@code MARCA_INVALIDA} no
              * campo, sem repetir o valor. {@code JsonNode} pelo mesmo motivo de {@code diasAtualizacaoPadrao}.
              */
-            JsonNode totaisContam) {
+            JsonNode totaisContam,
+            /** Troca livre do aluno (V131): ausente (ou nulo) mantém o gravado; o padrão de quem nunca mexeu é {@code true}. */
+            Boolean alunoTrocaLivre) {
 
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null);
+            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -101,7 +103,9 @@ public class MarcaService {
             /** "via Overtraining" (V199, padrão {@code true}); o mesmo valor vai em {@code marca.mostrarViaOvertraining}. */
             boolean mostrarViaOvertraining,
             /** Totais de volume e séries (V125): {@code TODAS} ou {@code SO_TRABALHO}; o aluno recebe o mesmo em {@code GET /eu}. */
-            Consultoria.TotaisContam totaisContam) {
+            Consultoria.TotaisContam totaisContam,
+            /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (V131, padrão {@code true}); o aluno recebe em {@code GET /eu}. */
+            boolean alunoTrocaLivre) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -173,6 +177,9 @@ public class MarcaService {
         }
         if (r.mostrarViaOvertraining() != null) {
             c.definirMostrarViaOvertraining(r.mostrarViaOvertraining());
+        }
+        if (r.alunoTrocaLivre() != null) {
+            c.definirAlunoTrocaLivre(r.alunoTrocaLivre());
         }
         if (totais != c.getTotaisContam()) {
             c.definirTotaisContam(totais);
@@ -378,7 +385,7 @@ public class MarcaService {
     private ConsultoriaResponse resposta(Consultoria c) {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
-                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam());
+                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

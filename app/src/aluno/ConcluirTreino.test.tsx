@@ -11,6 +11,8 @@ jest.mock('lucide-react-native', () =>
   new Proxy({}, { get: (_alvo, nome) => (nome === '__esModule' ? true : (props: object) => require('react').createElement('Icone', { nome, ...props })) }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('./primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+// Os nomes da troca livre (`useSessaoDoDia` → `nomesDaTrocaLivre`) ficam no AsyncStorage, que não existe no Jest.
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 jest.mock('../ui/PainelConfirmacao', () => ({ PainelConfirmacao: () => null }));

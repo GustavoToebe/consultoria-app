@@ -1,6 +1,10 @@
 import type { Page, Route } from '@playwright/test';
 
-import type { EuResponse, Exercicio, LoginResponse, Marca, PesoSugeridoDaPasta, PlanoPuladoNaCopia, PlanoResumo, TipoPlano, UsuarioResumo } from '../src/api/tipos';
+import type {
+  AnteriorDoExercicio, ConsultoriaResponse, DiaDeTreino, EuResponse, Exercicio, ExercicioParaTroca, LoginResponse, Marca, PainelAluno,
+  PesoSugeridoDaPasta, PlacasDoExercicio, PlanoPuladoNaCopia, PlanoResumo, RegistroEnvio, TipoPlano, TreinoAtual, TrocaDeExercicio,
+  UltimaCarga, UsuarioResumo,
+} from '../src/api/tipos';
 
 /**
  * API falsa dos testes de tela (`page.route` em `/api/**`, a mesma origem da web servida). As respostas vão por
@@ -29,6 +33,9 @@ export const MARCA: Marca = {
   temaPadrao: 'CLARO',
   logoUrl: null,
 };
+
+/** `GET /consultoria` padrão (a opção da troca livre ligada, como a V131); `rotasDaConsultoria` grava o PUT. */
+export const CONSULTORIA: ConsultoriaResponse = { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', alunoTrocaLivre: true };
 
 export const TREINADOR: UsuarioResumo = {
   id: 'u0000000-0000-4000-8000-000000000001',
@@ -137,6 +144,11 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     },
     // Categorias da vitrine: nenhuma nos testes que não conferem isso (o `e2e/vitrine-categorias.spec.ts` troca).
     'GET /vitrine/categorias': { corpo: [] },
+    // A Metodologia mostra a troca livre da consultoria (lê o `GET /consultoria`); o teste que grava usa `rotasDaConsultoria`.
+    'GET /consultoria': { corpo: CONSULTORIA },
+    // Placas por exercício (V131): nenhuma escolha nos testes que não conferem isso (`rotasDePlacasETrocaLivre` troca).
+    'GET /aluno/placas': { corpo: [] },
+    'GET /alunos/{id}/placas': { corpo: [] },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);
@@ -214,7 +226,7 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     contratosHabilitados: false,
     ...(usuario.papel === 'TREINADOR'
       ? { perfil: { id: 'p1', nome: 'Treinador', acessoTotal: false }, permissoes: PERMISSOES_TREINADOR }
-      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome } }),
+      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome }, alunoTrocaLivre: true }),
     ...extra,
   };
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
@@ -382,8 +394,9 @@ export function rotasDaPasta(p: PastaFalsa): RespostasApi {
  * `tamanho`, e `grupos` e `modalidades` de toda a lista (sem filtro nenhum, `modalidades` na ordem da tela). Guarda cada
  * consulta recebida em `consultas`, para o teste conferir o que a tela pediu.
  */
+const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+
 export function paginaDeExerciciosFalsa(todos: Exercicio[], consultas: string[] = []): Resposta {
-  const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
   const ordemDasModalidades = ['LIVRE', 'MAQUINA', 'ELASTICO', 'PESO_CORPORAL', 'CARDIO', 'OUTRO'];
   const confere = (pedido: string | null, tem: boolean) => pedido === null || (pedido === 'true') === tem;
   return (pedido, route) => {
@@ -402,4 +415,325 @@ export function paginaDeExerciciosFalsa(todos: Exercicio[], consultas: string[] 
     const existentes = ordemDasModalidades.filter((m) => todos.some((e) => e.modalidade === m));
     return json(route, { itens: casaram.slice(pagina * tamanho, (pagina + 1) * tamanho), total: casaram.length, grupos, modalidades: existentes });
   };
+}
+
+/** O que a consultoria simulada responde em `GET /consultoria` e grava em `PUT /consultoria/marca`. Mutável. */
+export interface ConsultoriaFalsa {
+  consultoria: ConsultoriaResponse;
+  /** "Outra aba salvou" antes do primeiro PUT: a versão sobe e esse PUT dá 409 `CONFLITO_EDICAO` (uma vez). */
+  outraAbaSalvou?: boolean;
+}
+
+/**
+ * `GET /consultoria` e `PUT /consultoria/marca` como a API (PUT parcial, revisão de 30/11): `versao` diferente da gravada =
+ * 409 `CONFLITO_EDICAO` sem gravar; campo ausente mantém, `null` limpa (o `alunoTrocaLivre`, coluna NOT NULL, ignora o `null`);
+ * campos da marca vão para `marca`. Cada PUT aceito sobe a versão.
+ */
+export function rotasDaConsultoria(c: ConsultoriaFalsa): RespostasApi {
+  const camposDaMarca = new Set(['nome', 'corPrimaria', 'fonteTitulo', 'temaPadrao', 'logoUrl', 'temaPdf', 'opcoesPdf', 'mostrarViaOvertraining']);
+  return {
+    'GET /consultoria': (_p, route) => json(route, c.consultoria),
+    'PUT /consultoria/marca': (pedido, route) => {
+      if (c.outraAbaSalvou) {
+        c.outraAbaSalvou = false;
+        c.consultoria = { ...c.consultoria, versao: c.consultoria.versao + 1 };
+      }
+      const corpo = (pedido.corpo ?? {}) as Record<string, unknown>;
+      if (corpo.versao !== c.consultoria.versao) {
+        const e = erroApi(409, 'Outra pessoa alterou os dados da consultoria. Recarregue.', 'CONFLITO_EDICAO');
+        return json(route, e.corpo, e.status);
+      }
+      const marca: Record<string, unknown> = { ...c.consultoria.marca };
+      const resto: Record<string, unknown> = { ...c.consultoria };
+      for (const [campo, valor] of Object.entries(corpo)) {
+        if (campo === 'versao' || (campo === 'alunoTrocaLivre' && valor === null)) continue;
+        (camposDaMarca.has(campo) ? marca : resto)[campo] = valor;
+      }
+      c.consultoria = { ...(resto as unknown as ConsultoriaResponse), marca: marca as unknown as Marca, versao: c.consultoria.versao + 1 };
+      return json(route, c.consultoria);
+    },
+  };
+}
+
+/** Exercício da biblioteca simulada (inclui os do plano). `ativo` ausente = ativo. */
+export interface ExercicioDaBibliotecaFalsa extends ExercicioParaTroca {
+  ativo?: boolean;
+}
+
+/** Estado da frente "placas no aluno" (`docs/planos/placas-no-aluno.md`) para {@link rotasDePlacasETrocaLivre}. Mutável. */
+export interface PlacasETrocaFalsas {
+  /** O aluno das rotas do treinador (`/alunos/{id}/...`); outro id = 404. */
+  alunoId: string;
+  biblioteca: ExercicioDaBibliotecaFalsa[];
+  /** A opção da consultoria (D9): vale na busca e na sincronização (D10, D11). */
+  trocaLivre: boolean;
+  placas: PlacasDoExercicio[];
+  /** O histórico: o que `/aluno/execucoes`, `/alunos/{id}/execucoes`, o painel e as trocas leem; o lote aceito entra aqui. */
+  dias: DiaDeTreino[];
+  /** A versão que o aluno executa (valida a série e o `exercicioId` do lote; dá o nome das trocas). Sem ela, o lote recusa tudo. */
+  treino?: TreinoAtual | null;
+  /** Base do `GET /aluno/painel`; com ela a rota entra, com `ultimasCargas` (e `anteriores`, se a base os tiver) refeitos do histórico. */
+  painel?: PainelAluno;
+  /** Erro do próximo `PUT /alunos/{id}/placas/{exercicioId}` (uma vez), para a folha do treinador mostrar. */
+  erroNoPesoDoTreinador?: { status: number; codigo: string; mensagem: string; campo?: string } | null;
+  /** "Hoje" de Brasília (padrão 19/10/2026, o do `fixarHoje`). */
+  hoje?: string;
+}
+
+const pesoDaPlacaValido = (p: unknown): p is number =>
+  typeof p === 'number' && p >= 0.5 && p <= 50 && Math.abs(p * 100 - Math.round(p * 100)) < 1e-9;
+const TECNICAS_COM_ETAPAS = new Set(['CLUSTER', 'REST_PAUSE']);
+const somarDiasIso = (data: string, dias: number) => new Date(Date.parse(`${data}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Rotas da frente "placas no aluno" como a API (Onda A, `PlacasDoExercicioService`, `TrocaLivreService`, `SincronizacaoService`),
+ * sem importar as regras do app (o falso tem de poder discordar dele):
+ * - `GET/PUT /aluno/placas[/{exercicioId}]` e `GET/PUT /alunos/{id}/placas[/{exercicioId}]`, um estado só: o aluno manda
+ *   `alteradoNoAparelhoEm` (o mais novo vence; ausente mantém o campo; mais antigo devolve o gravado), o treinador só o peso.
+ *   Peso fora de 0,5 a 50 kg ou com 3 casas = 422 `PLACAS_INVALIDAS` no campo `pesoDaPlacaKg`; exercício fora da biblioteca = 404.
+ * - `GET /aluno/exercicios/busca?q=&paraExercicioId=`: 403 `TROCA_LIVRE_DESLIGADA` com a opção desligada; ativos, sem o próprio,
+ *   cardio só por cardio, trecho do nome sem acento, em ordem de nome, até 30.
+ * - `POST /aluno/execucoes/lote`: placas e peso juntos, limites, `carga == placas × peso` em 2 casas, nunca em série com etapas
+ *   nem em exercício livre; `exercicioId` vale se for o do plano, uma alternativa da versão ou, com a opção ligada, um ativo da
+ *   biblioteca do mesmo tipo; idempotente por `id` e pela chave (versão, série, data), o `alteradoNoAparelhoEm` mais novo vence.
+ * - Leituras do histórico (`GET /aluno/execucoes`, `GET /alunos/{id}/execucoes`, o painel) e `GET /alunos/{id}/trocas-de-exercicio`
+ *   (últimos 7 dias; a troca livre com o nome do exercício escolhido, lido da biblioteca).
+ */
+export function rotasDePlacasETrocaLivre(f: PlacasETrocaFalsas): RespostasApi {
+  const hoje = f.hoje ?? '2026-10-19';
+  const chaveDoId = new Map<string, string>();
+  const ultimoDaChave = new Map<string, string>();
+  const erro = (route: Route, status: number, mensagem: string, codigo: string | null = null, campo?: string, doCampo?: string) => {
+    const e = erroApi(status, mensagem, codigo, campo ? [{ field: campo, message: doCampo ?? mensagem }] : []);
+    return json(route, e.corpo, e.status);
+  };
+  const semAluno = (route: Route) => erro(route, 404, 'Aluno não encontrado.', 'NAO_ENCONTRADO');
+  const semExercicio = (route: Route) => erro(route, 404, 'Exercício não encontrado.', 'NAO_ENCONTRADO');
+  const pesoInvalido = (route: Route) =>
+    erro(route, 422, 'Confira as placas do exercício.', 'PLACAS_INVALIDAS', 'pesoDaPlacaKg', 'O peso da placa vai de 0,5 a 50 kg, com até 2 casas.');
+  const naBiblioteca = (id: string | null | undefined) => f.biblioteca.find((e) => e.id === id);
+  const linhaDasPlacas = (exercicioId: string, quando: string) => {
+    let linha = f.placas.find((p) => p.exercicioId === exercicioId);
+    if (!linha) {
+      linha = { exercicioId, emPlacas: false, pesoDaPlacaKg: null, alteradoEm: quando };
+      f.placas.push(linha);
+    }
+    return linha;
+  };
+  const doAluno = (pedido: PedidoFalso) => pedido.caminho.split('/')[2] === f.alunoId;
+  const emOrdem = () => [...f.dias].sort((a, b) => a.data.localeCompare(b.data));
+  const noPeriodo = (pedido: PedidoFalso) => {
+    const de = pedido.busca.get('de') ?? '0000-01-01';
+    const ate = pedido.busca.get('ate') ?? '9999-12-31';
+    return emOrdem().filter((d) => d.data >= de && d.data <= ate);
+  };
+  const exercicioDoPlano = (exercicioUid: string) =>
+    f.treino?.conteudo.sessoes.flatMap((s) => s.exercicios.map((e) => ({ sessao: s, e }))).find((x) => x.e.uid === exercicioUid);
+  const tipoDaMetodologia = (codigo: string | null) => f.treino?.conteudo.metodologia?.configuracao.tipos.find((t) => t.codigo === codigo);
+  const trabalhoDoTipo = (tipo: string | null) => {
+    const doTipo = tipoDaMetodologia(tipo);
+    return doTipo ? doTipo.papel === 'TRABALHO' : tipo === 'WORKING';
+  };
+  // O histórico mostra o nome do tipo na metodologia ("WS"), como `IndiceVersao.nomeDoTipo`; os anteriores levam o código.
+  const nomeDoTipo = (codigo: string | null) => tipoDaMetodologia(codigo)?.nome?.trim() || (codigo ?? 'WORKING');
+  const codigoDaSerie = (exercicioUid: string, serieUid: string, senao: string) =>
+    exercicioDoPlano(exercicioUid)?.e.series.find((x) => x.uid === serieUid)?.tipo ?? senao;
+
+  const motivoDoRegistro = (r: RegistroEnvio): string | null => {
+    if (!r.id || !r.planoVersaoId || !r.sessaoUid || !r.exercicioUid || !r.serieUid || !r.data || !r.alteradoNoAparelhoEm) return 'Registro incompleto.';
+    if (!f.treino || r.planoVersaoId !== f.treino.versaoId) return 'Plano não encontrado para este aluno.';
+    const doPlano = exercicioDoPlano(r.exercicioUid);
+    const serie = doPlano?.e.series.find((s) => s.uid === r.serieUid);
+    if (!doPlano || !serie || doPlano.sessao.uid !== r.sessaoUid) return 'Série não existe nesta versão do plano.';
+    const principal = doPlano.e.exercicioId;
+    const foraDaVersao = !!r.exercicioId && r.exercicioId !== principal && !(doPlano.e.alternativas ?? []).some((a) => a.exercicioId === r.exercicioId);
+    if (foraDaVersao) {
+      if (!f.trocaLivre) return 'O exercício não é uma alternativa deste exercício nesta versão do plano.';
+      const escolhido = naBiblioteca(r.exercicioId);
+      if (!escolhido || escolhido.ativo === false || (escolhido.modalidade === 'CARDIO') !== (doPlano.e.modalidade === 'CARDIO')) {
+        return 'O exercício escolhido não está disponível para esta troca.';
+      }
+    }
+    if ((r.placas == null) !== (r.pesoDaPlacaKg == null)) return 'Placas e peso da placa vão sempre juntos.';
+    if (r.placas != null && r.pesoDaPlacaKg != null) {
+      if (serie.tecnica && TECNICAS_COM_ETAPAS.has(serie.tecnica.tipo)) return 'Série com etapas não é registrada em placas.';
+      if (!r.exercicioId && !principal) return 'Exercício livre não é registrado em placas.';
+      if (!Number.isInteger(r.placas) || r.placas < 1 || r.placas > 50 || !pesoDaPlacaValido(r.pesoDaPlacaKg) || r.placas * r.pesoDaPlacaKg > 2000) {
+        return 'Placas de 1 a 50 e placa de 0,5 a 50 kg, com carga até 2000 kg.';
+      }
+      if (r.carga !== Math.round(r.placas * r.pesoDaPlacaKg * 100) / 100) return 'A carga não confere com as placas.';
+    }
+    const doId = chaveDoId.get(r.id);
+    if (doId && doId !== `${r.planoVersaoId}|${r.serieUid}|${r.data}`) return 'Identificador já usado por outro registro.';
+    return null;
+  };
+
+  /** Grava a série aceita no histórico (desfazer a troca leva a série de volta ao exercício do plano). */
+  const gravar = (r: RegistroEnvio) => {
+    const doPlano = exercicioDoPlano(r.exercicioUid)!;
+    const serie = doPlano.e.series.find((s) => s.uid === r.serieUid)!;
+    const exercicioId = r.exercicioId ?? doPlano.e.exercicioId;
+    const daBiblioteca = naBiblioteca(exercicioId);
+    const alternativa = doPlano.e.alternativas?.find((a) => a.exercicioId === exercicioId);
+    let dia = f.dias.find((d) => d.data === r.data);
+    if (!dia) f.dias.push(dia = { data: r.data, sessoes: [] });
+    let sessao = dia.sessoes.find((s) => s.sessaoUid === r.sessaoUid && s.planoVersaoId === r.planoVersaoId);
+    if (!sessao) dia.sessoes.push(sessao = { sessaoUid: r.sessaoUid, sessao: doPlano.sessao.nome, planoVersaoId: r.planoVersaoId, exercicios: [] });
+    for (const e of sessao.exercicios) e.series = e.series.filter((s) => s.serieUid !== r.serieUid);
+    sessao.exercicios = sessao.exercicios.filter((e) => e.series.length > 0);
+    let exercicio = sessao.exercicios.find((e) => e.exercicioUid === r.exercicioUid && e.exercicioId === exercicioId);
+    if (!exercicio) {
+      sessao.exercicios.push(exercicio = {
+        exercicioUid: r.exercicioUid, exercicioId, nome: alternativa?.nome ?? daBiblioteca?.nome ?? doPlano.e.nome,
+        grupoMuscular: daBiblioteca?.grupoMuscular ?? null, series: [],
+      });
+    }
+    exercicio.series.push({
+      id: r.id, serieUid: r.serieUid, tipo: nomeDoTipo(serie.tipo), trabalho: trabalhoDoTipo(serie.tipo), carga: r.carga, unidade: 'kg',
+      repeticoes: r.repeticoes, concluida: r.concluida, observacao: r.observacao, etapas: r.etapas,
+      referenciaCarga: r.referenciaCarga, referenciaOrigem: r.referenciaOrigem, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null,
+    });
+    // Na ordem do plano, como a API: série regravada ou troca desfeita não vão para o fim.
+    const posicaoDaSerie = (uid: string) => doPlano.e.series.findIndex((x) => x.uid === uid);
+    exercicio.series.sort((a, b) => posicaoDaSerie(a.serieUid) - posicaoDaSerie(b.serieUid));
+    const posicaoDoExercicio = (uid: string) => doPlano.sessao.exercicios.findIndex((x) => x.uid === uid);
+    sessao.exercicios.sort((a, b) => posicaoDoExercicio(a.exercicioUid) - posicaoDoExercicio(b.exercicioUid));
+  };
+
+  /** Exercícios da biblioteca no histórico, do dia mais antigo ao mais novo (antes de `ate`, se vier). */
+  const exerciciosNoHistorico = (ate?: string) =>
+    emOrdem().filter((d) => !ate || d.data < ate)
+      .flatMap((d) => d.sessoes.flatMap((s) => s.exercicios.filter((e) => e.exercicioId).map((e) => ({ data: d.data, id: e.exercicioId!, exercicioUid: e.exercicioUid, series: e.series }))));
+  const ultimasCargas = (): Record<string, UltimaCarga> => {
+    const ultimas: Record<string, UltimaCarga> = {};
+    for (const { data, id, series } of exerciciosNoHistorico()) {
+      for (const s of series) {
+        if (!s.trabalho || !s.concluida || s.carga === null) continue;
+        const atual = ultimas[id];
+        if (atual && atual.data === data && (atual.carga ?? 0) >= s.carga) continue;
+        ultimas[id] = { carga: s.carga, repeticoes: s.repeticoes, data, placas: s.placas ?? null, pesoDaPlacaKg: s.pesoDaPlacaKg ?? null };
+      }
+    }
+    return ultimas;
+  };
+  const anteriores = (ate: string): Record<string, AnteriorDoExercicio> => {
+    const porExercicio: Record<string, AnteriorDoExercicio> = {};
+    for (const { data, id, exercicioUid, series } of exerciciosNoHistorico(ate)) {
+      const feitas = series.filter((s) => s.concluida);
+      if (!feitas.length) continue;
+      const ordem = new Map<string, number>();
+      porExercicio[id] = {
+        data,
+        series: feitas.map((s) => {
+          const tipo = codigoDaSerie(exercicioUid, s.serieUid, s.tipo);
+          ordem.set(tipo, (ordem.get(tipo) ?? 0) + 1);
+          return { tipo, ordem: ordem.get(tipo)!, carga: s.carga, repeticoes: s.repeticoes, etapas: s.etapas ?? null, placas: s.placas ?? null, pesoDaPlacaKg: s.pesoDaPlacaKg ?? null };
+        }),
+      };
+    }
+    return porExercicio;
+  };
+  const trocas = (): TrocaDeExercicio[] => {
+    const de = somarDiasIso(hoje, -6);
+    const lista: TrocaDeExercicio[] = [];
+    for (const d of f.dias) {
+      if (d.data < de || d.data > hoje) continue;
+      for (const s of d.sessoes) for (const e of s.exercicios) {
+        const doPlano = s.planoVersaoId === f.treino?.versaoId ? exercicioDoPlano(e.exercicioUid) : undefined;
+        if (!doPlano?.e.exercicioId || !e.exercicioId || e.exercicioId === doPlano.e.exercicioId) continue;
+        const nome = doPlano.e.alternativas?.find((a) => a.exercicioId === e.exercicioId)?.nome ?? naBiblioteca(e.exercicioId)?.nome ?? e.nome;
+        lista.push({
+          data: d.data, planoVersaoId: s.planoVersaoId, sessaoUid: s.sessaoUid, sessao: s.sessao, exercicioUid: e.exercicioUid,
+          principal: { exercicioId: doPlano.e.exercicioId, nome: doPlano.e.nome }, alternativa: { exercicioId: e.exercicioId, nome },
+          series: e.series.filter((x) => x.concluida).length, vistoEm: null,
+        });
+      }
+    }
+    return lista.sort((a, b) => b.data.localeCompare(a.data));
+  };
+
+  const rotas: RespostasApi = {
+    'GET /aluno/placas': (_p, route) => json(route, f.placas),
+    'PUT /aluno/placas/{exercicioId}': (pedido, route) => {
+      const corpo = (pedido.corpo ?? {}) as { emPlacas?: boolean | null; pesoDaPlacaKg?: number | null; alteradoNoAparelhoEm?: string };
+      const quando = corpo.alteradoNoAparelhoEm;
+      if (!quando || Number.isNaN(Date.parse(quando))) {
+        return erro(route, 422, 'Confira as placas do exercício.', 'PLACAS_INVALIDAS', 'alteradoNoAparelhoEm', 'Informe quando a mudança foi feita no aparelho.');
+      }
+      if (corpo.pesoDaPlacaKg != null && !pesoDaPlacaValido(corpo.pesoDaPlacaKg)) return pesoInvalido(route);
+      const exercicioId = pedido.caminho.split('/')[3];
+      if (!naBiblioteca(exercicioId)) return semExercicio(route);
+      const linha = linhaDasPlacas(exercicioId, quando);
+      if (Date.parse(quando) >= Date.parse(linha.alteradoEm)) {
+        if (corpo.emPlacas != null) linha.emPlacas = corpo.emPlacas;
+        if (corpo.pesoDaPlacaKg != null) linha.pesoDaPlacaKg = corpo.pesoDaPlacaKg;
+        linha.alteradoEm = quando;
+      }
+      return json(route, linha);
+    },
+    'GET /alunos/{id}/placas': (pedido, route) => (doAluno(pedido) ? json(route, f.placas) : semAluno(route)),
+    'PUT /alunos/{id}/placas/{exercicioId}': (pedido, route) => {
+      if (!doAluno(pedido)) return semAluno(route);
+      const forcado = f.erroNoPesoDoTreinador;
+      if (forcado) {
+        f.erroNoPesoDoTreinador = null;
+        return erro(route, forcado.status, forcado.mensagem, forcado.codigo, forcado.campo);
+      }
+      const peso = (pedido.corpo as { pesoDaPlacaKg?: unknown } | null)?.pesoDaPlacaKg;
+      if (!pesoDaPlacaValido(peso)) return pesoInvalido(route);
+      const exercicioId = pedido.caminho.split('/')[4];
+      if (!naBiblioteca(exercicioId)) return semExercicio(route);
+      const agora = `${hoje}T15:00:00.000Z`;
+      const linha = linhaDasPlacas(exercicioId, agora);
+      if (linha.pesoDaPlacaKg !== peso) {
+        linha.pesoDaPlacaKg = peso;
+        linha.alteradoEm = agora;
+      }
+      return json(route, linha);
+    },
+    'GET /aluno/exercicios/busca': (pedido, route) => {
+      if (!f.trocaLivre) return erro(route, 403, 'Sua consultoria não libera a troca por outro exercício.', 'TROCA_LIVRE_DESLIGADA');
+      const para = naBiblioteca(pedido.busca.get('paraExercicioId'));
+      if (!para) return semExercicio(route);
+      const termo = semAcento(pedido.busca.get('q') ?? '').trim().slice(0, 60);
+      const achados = f.biblioteca
+        .filter((e) => e.ativo !== false && e.id !== para.id && (e.modalidade === 'CARDIO') === (para.modalidade === 'CARDIO')
+          && (!termo || semAcento(e.nome).includes(termo)))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .slice(0, 30)
+        .map(({ id, nome, grupoMuscular, modalidade }): ExercicioParaTroca => ({ id, nome, grupoMuscular, modalidade }));
+      return json(route, achados);
+    },
+    'POST /aluno/execucoes/lote': (pedido, route) => {
+      const registros = ((pedido.corpo ?? {}) as { registros?: RegistroEnvio[] }).registros ?? [];
+      const resultados = registros.map((r) => {
+        const motivo = motivoDoRegistro(r);
+        if (motivo) return { id: r.id, situacao: 'RECUSADO', motivo };
+        const chave = `${r.planoVersaoId}|${r.serieUid}|${r.data}`;
+        const ultimo = ultimoDaChave.get(chave);
+        if (ultimo && Date.parse(ultimo) > Date.parse(r.alteradoNoAparelhoEm)) return { id: r.id, situacao: 'IGNORADO_ANTIGO', motivo: null };
+        chaveDoId.set(r.id, chave);
+        ultimoDaChave.set(chave, r.alteradoNoAparelhoEm);
+        gravar(r);
+        return { id: r.id, situacao: 'ACEITO', motivo: null };
+      });
+      return json(route, { resultados });
+    },
+    'GET /aluno/execucoes': (pedido, route) => json(route, noPeriodo(pedido)),
+    'GET /alunos/{id}/execucoes': (pedido, route) => (doAluno(pedido) ? json(route, noPeriodo(pedido)) : semAluno(route)),
+    'GET /alunos/{id}/trocas-de-exercicio': (pedido, route) =>
+      (doAluno(pedido) ? json(route, { de: somarDiasIso(hoje, -6), ate: hoje, trocas: trocas() }) : semAluno(route)),
+  };
+  if (f.painel) {
+    const base = f.painel;
+    rotas['GET /aluno/painel'] = (_p, route) => {
+      const painel: PainelAluno = {
+        ...base,
+        ultimasCargas: { ...base.ultimasCargas, ...ultimasCargas() },
+        ...(base.anteriores ? { anteriores: { ate: base.anteriores.ate, exercicios: { ...base.anteriores.exercicios, ...anteriores(base.anteriores.ate) } } } : {}),
+      };
+      return json(route, painel);
+    };
+  }
+  return rotas;
 }

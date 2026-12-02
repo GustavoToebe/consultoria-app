@@ -23,7 +23,7 @@ class SeriesAnterioresTest {
     private static final LocalDate DIA_2 = LocalDate.of(2026, 10, 23);
 
     private static Feita feita(LocalDate data, UUID linha, int ordemNoPlano, String tipo, int ordemNoTipo, String carga, Integer reps) {
-        return new Feita(SUPINO, data, linha, ordemNoPlano, tipo, ordemNoTipo, carga == null ? null : new BigDecimal(carga), reps, null);
+        return new Feita(SUPINO, data, linha, ordemNoPlano, tipo, ordemNoTipo, carga == null ? null : new BigDecimal(carga), reps, null, null, null);
     }
 
     @Test
@@ -58,7 +58,7 @@ class SeriesAnterioresTest {
         List<EtapaRegistrada> etapas = List.of(new EtapaRegistrada(1, 4, new BigDecimal("40"), "FEITA"),
                 new EtapaRegistrada(2, 2, new BigDecimal("40"), "FEITA"));
         Map<UUID, AnteriorDoExercicio> r = SeriesAnteriores.escolher(List.of(
-                new Feita(SUPINO, DIA_2, LINHA_A, 1, "WORKING", 1, new BigDecimal("40"), 6, etapas),
+                new Feita(SUPINO, DIA_2, LINHA_A, 1, "WORKING", 1, new BigDecimal("40"), 6, etapas, null, null),
                 feita(DIA_2, LINHA_A, 2, "BACK_OFF", 1, null, 15)));
         assertThat(r.get(SUPINO).series().get(0).etapas()).hasSize(2);
         assertThat(r.get(SUPINO).series().get(1).carga()).isNull();

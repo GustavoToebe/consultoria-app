@@ -31,6 +31,8 @@ export function registrosDoServidor(dias: readonly DiaDeTreino[]): RegistroLocal
             etapas: s.etapas ?? null,
             referenciaCarga: s.referenciaCarga ?? null,
             referenciaOrigem: s.referenciaOrigem ?? null,
+            placas: s.placas ?? null,
+            pesoDaPlacaKg: s.pesoDaPlacaKg ?? null,
             alteradoEm: `${dia.data}T00:00:00.000Z`,
             situacao: 'ENVIADO',
             motivo: null,

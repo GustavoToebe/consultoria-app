@@ -1,5 +1,9 @@
-import type { DiaDeTreino, MidiaDaSessao, NotaDoExercicioParaTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../api/tipos';
+import type { DiaDeTreino, MidiaDaSessao, NotaDoExercicioParaTreinador, SerieFeita, SessaoConcluidaDoServidor, TrocaDeExercicio } from '../api/tipos';
 import { dataEmBrasilia, horaEmBrasilia } from './agendaPresencial';
+import { foiEmPlacas, textoDoRegistro } from './cargaEmPlacas';
+import { textoSerie } from './relatorio';
+import { textoDaTroca } from './trocasDeExercicio';
+import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { resumoDaConclusao, textoDaDuracao } from './conclusaoNaTela';
 import { dataCurta } from './formatos';
 
@@ -101,7 +105,11 @@ export function exerciciosDoTreino(
   dias: readonly DiaDeTreino[],
   s: Pick<SessaoConcluidaDoServidor, 'planoVersaoId' | 'sessaoUid' | 'data'>,
   notas: readonly NotaDoExercicioParaTreinador[],
+  trocas: readonly TrocaDeExercicio[] = [],
 ): ExercicioDoTreino[] {
+  // A troca "só hoje" deste treino vira o nome do exercício: "Trocou Leg press por Hack (só hoje)".
+  const trocaDe = (uid: string) => trocas.find((t) => t.data === s.data && t.planoVersaoId === s.planoVersaoId && t.sessaoUid === s.sessaoUid && t.exercicioUid === uid);
+  const nomeDe = (e: { exercicioUid: string; nome: string }) => { const t = trocaDe(e.exercicioUid); return t ? textoDaTroca(t) : e.nome; };
   const daSessao = notasDaSessao(notas, s);
   const notaDe = (uid: string): NotaNaLinha | null => {
     const doExercicio = daSessao.filter((n) => n.exercicioUid === uid);
@@ -110,7 +118,7 @@ export function exerciciosDoTreino(
     return { texto: textos.length ? textos.join('\n') : null };
   };
   const sessao = dias.find((d) => d.data === s.data)?.sessoes.find((x) => x.planoVersaoId === s.planoVersaoId && x.sessaoUid === s.sessaoUid);
-  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, nome: e.nome, series: e.series, nota: notaDe(e.exercicioUid) }));
+  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, nome: nomeDe(e), series: e.series, nota: notaDe(e.exercicioUid) }));
   const vistos = new Set(registrados.map((e) => e.chave));
   const soComNota: ExercicioDoTreino[] = [];
   for (const n of daSessao) {
@@ -119,6 +127,15 @@ export function exerciciosDoTreino(
     soComNota.push({ chave: n.exercicioUid, nome: n.exercicioNome?.trim() || 'Exercício', series: [], nota: notaDe(n.exercicioUid) });
   }
   return [...registrados, ...soComNota];
+}
+
+/**
+ * A série no resumo do treinador: em placas, "WS 6 placas (≈ 30 kg, estimado) × 10" (D8); o resto, o texto de sempre
+ * (`textoSerie`, que também cobre as etapas: série com etapas nunca é em placas, D7).
+ */
+export function textoDaSerieFeita(s: SerieFeita, unidade: UnidadeDeCarga): string {
+  if (s.etapas || !foiEmPlacas(s)) return textoSerie(s, unidade);
+  return `${s.tipo?.trim() || 'Série'} ${textoDoRegistro(s, unidade, 'treinador')} × ${s.repeticoes ?? (s.concluida ? 'sem repetições' : '—')}`;
 }
 
 /** "0:12" (o vídeo tem até 30 s; até 59:59 por garantia). */

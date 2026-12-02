@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { execucoesDoAluno, marcarNotasVistas, midiasDaSessaoParaTreinador, notasDeExercicioDoAlunoParaTreinador } from '../../api/rotas';
+import { execucoesDoAluno, marcarNotasVistas, midiasDaSessaoParaTreinador, notasDeExercicioDoAlunoParaTreinador, trocasDeExercicioDoAluno } from '../../api/rotas';
 import type { SessaoConcluidaDoServidor } from '../../api/tipos';
 import { ROTULO_DO_RESULTADO } from '../../dominio/conclusaoNaTela';
 import { dataParaTela } from '../../dominio/formatos';
-import { textoSerie } from '../../dominio/relatorio';
 import {
   deveMarcarNotasVistas, exerciciosDoTreino, nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, ROTULO_DO_COMENTARIO, SELO_COM_NOTA,
-  SEM_PERMISSAO_PARA_O_TEXTO, textoDaDuracaoDoTreino, textoDaRegraNotaNoTreino, textoDoEsforco, textoDoInicio, tituloDoTreino,
+  SEM_PERMISSAO_PARA_O_TEXTO, textoDaDuracaoDoTreino, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
   type ExercicioDoTreino,
 } from '../../dominio/treinoConcluidoNaFicha';
+import { pesosDasPlacas } from '../placasNaFicha';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
@@ -57,6 +57,9 @@ function CorpoDoTreino({ alunoId, sessao }: { alunoId: string; sessao: SessaoCon
   // Restrito: as notas (e as mídias, que dariam 403) nem são buscadas.
   const notas = useCarregar(restrito ? null : `notas-treino:${alunoId}:${sessao.data}`, () => notasDeExercicioDoAlunoParaTreinador(alunoId, sessao.data, sessao.data));
   const sessaoId = sessao.id;
+  // A troca "só hoje" no nome do exercício. Falhar (403 sem REGISTRO_LER, rede) só deixa o nome simples.
+  // shortcut: a rota sem `de`/`ate` cobre os últimos 7 dias; treino mais antigo sai sem a frase da troca. Trocar quando `rotas.trocasDeExercicioDoAluno` aceitar o período.
+  const trocas = useCarregar(`trocas-treino:${alunoId}`, () => trocasDeExercicioDoAluno(alunoId));
   const midias = useCarregar(!restrito && sessaoId && (sessao.midias ?? 0) > 0 ? `midias-treino:${alunoId}:${sessaoId}` : null, () => midiasDaSessaoParaTreinador(alunoId, sessaoId!));
   // "Visto" das notas depois que elas chegaram à tela: PUT próprio, idempotente, sem estado (falha ou rota ausente não mudam nada).
   const notasNaTela = notas.dados !== undefined;
@@ -72,7 +75,8 @@ function CorpoDoTreino({ alunoId, sessao }: { alunoId: string; sessao: SessaoCon
   const esforco = textoDoEsforco(sessao.esforco);
   // Erro nas notas não segura os exercícios: aparecem sem as notas, com o erro e o "Tentar de novo" acima.
   const notasProntas = restrito || notas.dados !== undefined || notas.erro !== undefined;
-  const exercicios = exec.dados && notasProntas ? exerciciosDoTreino(exec.dados, sessao, notas.dados?.notas ?? []) : null;
+  const trocasProntas = trocas.dados !== undefined || trocas.erro !== undefined;
+  const exercicios = exec.dados && notasProntas && trocasProntas ? exerciciosDoTreino(exec.dados, sessao, notas.dados?.notas ?? [], trocas.dados?.trocas ?? []) : null;
   const erroDasNotas = notas.erro && !semNotas(notas.erro) ? notas.erro : undefined;
   const regra = sessao.comNota ? textoDaRegraNotaNoTreino(notas.dados?.regraNotaNoTreino) : null;
   // O link só para quem abre a tela das regras (mesma guarda da rota: `dominio/permissoes`).
@@ -126,10 +130,12 @@ function ExercicioComNota({ exercicio }: { exercicio: ExercicioDoTreino }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const { nota } = exercicio;
+  const pesos = pesosDasPlacas(exercicio.series);
   return (
     <View style={[estilos.exercicio, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <Texto numerico style={estilos.nome}>{exercicio.nome}</Texto>
-      {exercicio.series.length ? <Texto numerico variante="suave">{exercicio.series.map((s) => textoSerie(s, unidade)).join(' · ')}</Texto> : null}
+      {exercicio.series.length ? <Texto numerico variante="suave">{exercicio.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto> : null}
+      {pesos ? <Texto numerico variante="pequeno">Em placas: {pesos}</Texto> : null}
       {nota ? (
         nota.texto ? (
           <View style={estilos.nota}>

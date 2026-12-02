@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { PainelAluno } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
-import { json, simularApi } from './api-falsa';
+import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
  * "Trocar só hoje" (plano `docs/planos/trocar-exercicio.md`, passo 3b): o aluno escolhe uma alternativa que o treinador
@@ -12,7 +12,7 @@ import { json, simularApi } from './api-falsa';
 const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 const LISTA = '/aluno/sessao/sx?data=2026-10-19';
 
-async function abrir(page: Page, comAlternativa = true) {
+async function abrir(page: Page, comAlternativa = true, trocaLivre = true) {
   await fixarHoje(page);
   const sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 1)];
   sessoes[0]!.exercicios[0] = {
@@ -25,6 +25,8 @@ async function abrir(page: Page, comAlternativa = true) {
   const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
   return simularApi(page, {
     ...base,
+    // A troca livre (placas-no-aluno, D9) também abre o "Trocar"; o caso sem alternativa a desliga.
+    ...(trocaLivre ? {} : await sessao(page, ALUNO, { alunoTrocaLivre: false })),
     'GET /aluno/painel': {
       corpo: {
         ...painel,
@@ -112,9 +114,9 @@ test('voltar ao do plano desfaz a troca antes de marcar série', async ({ page }
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('sem alternativa no plano, o botão de trocar não aparece', async ({ page }) => {
+test('sem alternativa no plano e sem a troca livre, o botão de trocar não aparece', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  const api = await abrir(page, false);
+  const api = await abrir(page, false, false);
   await page.goto(EXERCICIO);
   await expect(page.getByRole('heading', { level: 1, name: 'Supino de teste' })).toBeVisible();
   await expect(botaoTrocar(page)).toHaveCount(0);

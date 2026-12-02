@@ -131,6 +131,13 @@ describe('Sair do aluno', () => {
   });
 });
 
+describe('opção da consultoria: troca livre do aluno', () => {
+  it('alunoTrocaLivre vem do /eu; ausente vale ligada', async () => {
+    expect((await montar({}))().alunoTrocaLivre).toBe(true);
+    expect((await montar({ alunoTrocaLivre: false }))().alunoTrocaLivre).toBe(false);
+  });
+});
+
 describe('trocar a própria senha', () => {
   it('a API apaga os tokens: com o aviso ligado, registra o token deste aparelho de novo', async () => {
     await ligarAviso(true);

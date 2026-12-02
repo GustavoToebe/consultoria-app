@@ -9,6 +9,9 @@ import { ExercicioAluno } from './ExercicioAluno';
  * as chamadas que sairiam para a gravação, a carga do dia e o cronômetro. Mesmo harness de mocks do `ExercicioAluno.cargas.test.tsx`.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
+// O `AlunoProvider` real lê o aparelho; aqui o exercício fica em kg.
+jest.mock('../offline/AlunoProvider', () => ({ usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));

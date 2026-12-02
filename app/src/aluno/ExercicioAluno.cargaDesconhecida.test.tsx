@@ -12,6 +12,9 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
  * branco. Mesmo harness do `ExercicioAluno.cargas.test.tsx`, sem refatorar a tela.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
+// O `AlunoProvider` real lê o aparelho; aqui o exercício fica em kg.
+jest.mock('../offline/AlunoProvider', () => ({ usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));

@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import type { ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
+import { podeTrocarPorQualquerExercicio } from '../dominio/cargaEmPlacas';
 import { ehSerieDeTrabalho, melhorUltimaCarga } from '../dominio/cargas';
 import { configDoTreino } from '../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
@@ -18,6 +19,7 @@ import { useAluno } from '../offline/AlunoProvider';
 import { useSessao } from '../sessao/SessaoProvider';
 import { descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
+import { useNomesDaTrocaLivre } from './nomesDaTrocaLivre';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,7 +29,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | undefined) {
   const aluno = useAluno();
-  const { retornoHabilitado } = useSessao();
+  const { retornoHabilitado, alunoTrocaLivre } = useSessao();
   const { avisar } = useAviso();
   const hoje = hojeIso();
   const data = dataDaRota && ISO.test(dataDaRota) && podeRegistrarEm(dataDaRota, hoje) ? dataDaRota : hoje;
@@ -64,11 +66,14 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     const principal = principalDe(e);
     return principal ? chaveDaBaseDoDia(principal, e, data) : `${e.uid}|${data}`;
   };
-  const contextoDoDia = (escolhida?: string | null) => ({ versaoId: treino?.versaoId ?? '', data, registros: aluno.registros, escolhida });
-  /** O exercício que vale hoje (com a alternativa no lugar do principal, se for o caso). `escolhida`: troca ainda sem série marcada. */
+  // Troca livre (D9): os nomes escolhidos na busca ficam no aparelho; a série só leva o `exercicioId`.
+  const { nomes: nomesDaTrocaLivre } = useNomesDaTrocaLivre();
+  const contextoDoDia = (escolhida?: string | null) => ({ versaoId: treino?.versaoId ?? '', data, registros: aluno.registros, escolhida, nomesDaTrocaLivre });
+  /** O exercício que vale hoje (com a alternativa ou o da troca livre no lugar do principal). `escolhida`: troca ainda sem série marcada. */
   const diaDe = (principal: ExercicioPlano, escolhida?: string | null) => (treino ? exercicioDoDia(principal, contextoDoDia(escolhida)) : principal);
-  /** Dá para trocar (ou desfazer) agora: tem alternativa e nenhuma série do exercício foi marcada hoje. */
-  const podeTrocar = (principal: ExercicioPlano) => !!treino && podeTrocarNoDia(principal, contextoDoDia());
+  /** Dá para trocar (ou desfazer) agora: tem alternativa ou a troca livre ligada, e nenhuma série do exercício foi marcada hoje. */
+  const podeTrocar = (principal: ExercicioPlano) =>
+    !!treino && podeTrocarNoDia(principal, contextoDoDia(), podeTrocarPorQualquerExercicio({ opcaoDaConsultoria: alunoTrocaLivre, exercicioId: principal.exercicioId }));
   // A base do dia é por exercício do plano e data: no dia trocado ela não vale (a do principal não é da alternativa) e
   // não se grava; a sugestão parte da última carga da alternativa (`ultimaCarga` por `exercicioId`) ou fica sem base.
   const cargaDoDia = (e: ExercicioPlano) => {
@@ -86,7 +91,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let ultima: UltimaCarga | null = doServidor && doServidor.data < data ? doServidor : null;
     for (const r of aluno.registros) {
       if (r.exercicioId === exercicioId && r.trabalho && r.carga != null && r.data < data) {
-        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data });
+        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null });
       }
     }
     return ultima;
@@ -123,8 +128,10 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     // Série de forma de carga que o app não lê: o ✓ e as repetições valem, a carga nunca (garantia única da regra, mesmo
     // que a tela deixasse passar um número).
     const d = semCargaNaSerieIlegivel(e.series.find((s) => s.uid === serieUid) ?? { carga: null }, dadosDaTela);
+    // Placas só com carga (placas × peso): sem carga o servidor recusaria as placas, e a série volta a ficar sem nada.
+    const placas = d.carga != null && d.placas != null ? { placas: d.placas, pesoDaPlacaKg: d.pesoDaPlacaKg ?? null } : { placas: null, pesoDaPlacaKg: null };
     const novos = d.concluida
-      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true })[serieUid] ?? []
+      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas })[serieUid] ?? []
       : [];
     const serie = e.series.find((s) => s.uid === serieUid);
     // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.
@@ -148,6 +155,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
       etapas: d.etapas ?? null,
       referenciaCarga: d.referenciaCarga ?? null,
       referenciaOrigem: d.referenciaOrigem ?? null,
+      ...placas,
     }).then(() => { if (descanso) aluno.iniciarDescanso(descanso, undefined, { reserva }); }).catch(erro => avisar(textoDoErro(erro), 'perigo'));
     return novos;
   };

@@ -34,11 +34,21 @@ describe('repetir a série anterior', () => {
   });
 
   it('mostra os valores no rótulo e some sem nada registrado', () => {
-    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false)).toEqual({ carga: 40, repeticoes: 6, rotulo: 'Repetir 40 kg × 6' });
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false)).toEqual({ carga: 40, repeticoes: 6, placas: null, pesoDaPlacaKg: null, rotulo: 'Repetir 40 kg × 6' });
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 42.5, repeticoes: null }, false)?.rotulo).toBe('Repetir 42,5 kg');
-    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 12 }, true)).toEqual({ carga: null, repeticoes: 12, rotulo: 'Repetir 12 reps' });
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 12 }, true)).toEqual({ carga: null, repeticoes: 12, placas: null, pesoDaPlacaKg: null, rotulo: 'Repetir 12 reps' });
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: null, repeticoes: null }, false)).toBeNull();
     expect(repeticaoDaAnterior(fs(85), ws, { carga: 40, repeticoes: 3 }, false)).toBeNull();
     expect(repeticaoDaAnterior(undefined, ws, { carga: 40, repeticoes: 3 }, false)).toBeNull();
+  });
+
+  it('em placas repete as placas e o peso da anterior; com o exercício em kg, só os kg', () => {
+    const anterior = { carga: 37.5, repeticoes: 8, placas: 5, pesoDaPlacaKg: 7.5 };
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, anterior, false, 'kg', true))
+      .toEqual({ carga: 37.5, repeticoes: 8, placas: 5, pesoDaPlacaKg: 7.5, rotulo: 'Repetir 5 placas × 8' });
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, anterior, false, 'kg', false))
+      .toEqual({ carga: 37.5, repeticoes: 8, placas: null, pesoDaPlacaKg: null, rotulo: 'Repetir 37,5 kg × 8' });
+    // Anterior em kg com o exercício já em placas: repete os kg (a série guarda o que foi).
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false, 'kg', true)?.placas).toBeNull();
   });
 });
