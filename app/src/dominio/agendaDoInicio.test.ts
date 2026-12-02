@@ -175,11 +175,12 @@ describe('montarAgendaDoInicio', () => {
     ]);
   });
 
-  it('os dias pedidos à API: de hoje ao fim da janela, no máximo 31', () => {
+  it('os dias pedidos à API: de hoje ao fim da janela (até 37, dentro dos 38 da API)', () => {
     expect(diasDosAniversariosDaAgenda('2026-12-10')).toBe(21);
     expect(diasDosAniversariosDaAgenda('2026-12-01')).toBe(30);
     expect(diasDosAniversariosDaAgenda('2026-12-31')).toBe(31); // a janela vai a 31/01: 31 dias
-    expect(diasDosAniversariosDaAgenda('2026-12-25')).toBe(31); // 37 dias de janela, a API para em 31
+    expect(diasDosAniversariosDaAgenda('2026-12-25')).toBe(37); // a maior janela (25/12 a 31/01), ainda dentro dos 38 da API
+    expect(diasDosAniversariosDaAgenda('2026-11-24')).toBe(37); // mês de 30 dias: 24/11 a 31/12
     expect(diasDosAniversariosDaAgenda('2026-02-01')).toBe(27); // fevereiro de 2026 tem 28 dias
     expect(diasDosAniversariosDaAgenda('2026-12-24')).toBe(7); // ainda fora da virada: só até 31/12
   });

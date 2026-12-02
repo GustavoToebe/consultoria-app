@@ -19,8 +19,8 @@ import { textoDoIntervalo } from './horarioDaAgenda';
 
 /** Nos 7 últimos dias do mês (do último − 6 ao último, inclusive), a janela segue até o fim do mês seguinte (D3). */
 export const DIAS_DA_VIRADA_DO_MES = 7;
-/** O maior `dias` que `GET /alunos/aniversariantes` aceita (0 a 31; `AniversariantesService.DIAS_MAXIMOS`). */
-export const MAXIMO_DE_DIAS_DOS_ANIVERSARIOS = 31;
+/** O maior `dias` que `GET /alunos/aniversariantes` aceita (0 a 38; `AniversariantesService.DIAS_MAXIMOS`). */
+export const MAXIMO_DE_DIAS_DOS_ANIVERSARIOS = 38;
 /** Chave da agenda fixa dos aniversários em `agendasOcultas` (a mesma preferência da tela Agenda). */
 export const AGENDA_ANIVERSARIOS = 'aniversarios';
 /** A cor da agenda dos aniversários é a do bloco unificado (`dominio/agendaItem`). */
@@ -42,8 +42,8 @@ export function periodoDaAgendaDoInicio(hoje: string): { de: string; ate: string
 }
 
 /**
- * Os `dias` que o cartão pede em `GET /alunos/aniversariantes`: de hoje até o fim da janela, no máximo 31. Nos 7 últimos dias do
- * mês a janela chega a 38 dias; o aniversário depois do 31º dia ainda não entra (a API para em 31).
+ * Os `dias` que o cartão pede em `GET /alunos/aniversariantes`: de hoje até o fim da janela (no máximo 37, nos 7 últimos dias do
+ * mês; a API aceita até 38), então todo aniversário da janela entra.
  */
 export function diasDosAniversariosDaAgenda(hoje: string): number {
   const [a, m, d] = partes(hoje);

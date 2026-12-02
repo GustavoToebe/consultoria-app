@@ -12,7 +12,7 @@ O treinador vê no Início quem faz aniversário nos próximos dias, para lembra
 | --- | --- | --- | --- |
 | D1 | O que aparece | nome e dia/mês; nunca a idade nem o ano | Gustavo, 17/11 |
 | D2 | Quem vê | só com a permissão `ALUNO_LER`; fonte `aluno.data_nascimento` (V070) | Gustavo, 17/11 |
-| D3 | Janela | N = 0, 3, 7 ou 15 dias; preferência do aparelho, como `diasSemRegistro` em `dominio/configuracoes.ts` | Gustavo, 17/11. **03/12: a API aceita qualquer N de 0 a 31** (o cartão Agenda do Início pede até o fim do mês; `aniversarios-ate-31-dias-03-12.md`); o bloco Aniversários segue oferecendo 0, 3, 7 e 15 |
+| D3 | Janela | N = 0, 3, 7 ou 15 dias; preferência do aparelho, como `diasSemRegistro` em `dominio/configuracoes.ts` | Gustavo, 17/11. **03/12: a API aceita qualquer N de 0 a 38** (o cartão Agenda do Início pede até o fim do mês; `aniversarios-ate-o-fim-do-mes-03-12.md`); o bloco Aniversários segue oferecendo 0, 3, 7 e 15 |
 | D4 | Configuração | ~~item no hub de Configurações leva a essa escolha~~ · o item saiu em 26/11 (T-308 de [ajustes-de-26-11.md](ajustes-de-26-11.md)); a opção segue no bloco do Início | Gustavo, 17/11; item removido na sessão de 26/11 |
 | D5 | Sem envio ao aluno | nada de mensagem, e-mail ou WhatsApp | Gustavo, 17/11 |
 | D6 | LGPD | a data de nascimento nunca vai a log nem a auditoria | Gustavo, 17/11 |

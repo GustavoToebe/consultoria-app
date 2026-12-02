@@ -20,8 +20,8 @@ import java.util.UUID;
 @Service
 public class AniversariantesService {
 
-    /** Maior janela aceita, em dias a partir de hoje (0 = só hoje): o cartão Agenda do Início pede até o fim do mês. */
-    static final int DIAS_MAXIMOS = 31;
+    /** Maior janela aceita, em dias a partir de hoje (0 = só hoje): o cartão Agenda do Início pede até o fim da janela dele (37 dias no máximo, nos 7 últimos dias do mês). */
+    static final int DIAS_MAXIMOS = 38;
 
     /** Uma linha da resposta: sem ano, sem idade. {@code diasAte} = 0 é hoje. */
     public record Aniversariante(UUID alunoId, String nome, int dia, int mes, int diasAte) {
@@ -39,7 +39,7 @@ public class AniversariantesService {
         this.alunos = alunos;
     }
 
-    /** Alunos ativos e não anonimizados; com {@code responsavelId}, só os dele ("Meus alunos"). Janela fora de 0 a 31 dias = 400. */
+    /** Alunos ativos e não anonimizados; com {@code responsavelId}, só os dele ("Meus alunos"). Janela fora de 0 a 38 dias = 400. */
     @Transactional(readOnly = true)
     public List<Aniversariante> proximos(int dias, UUID responsavelId) {
         if (dias < 0 || dias > DIAS_MAXIMOS) {

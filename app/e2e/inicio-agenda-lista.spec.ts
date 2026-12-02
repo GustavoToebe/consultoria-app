@@ -134,7 +134,7 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       expect([c.busca.get('de'), c.busca.get('ate'), c.busca.get('responsavel')]).toEqual(['2026-10-19', '2026-10-31', TREINADOR.id]);
       const e = pedidos.find((p) => p.caminho === '/agenda/eventos')!;
       expect([e.busca.get('de'), e.busca.get('ate')]).toEqual(['2026-10-19', '2026-10-31']);
-      // Os aniversários vêm até o fim da janela (19 a 31/10 = 12 dias; a API aceita 0 a 31).
+      // Os aniversários vêm até o fim da janela (19 a 31/10 = 12 dias; a API aceita 0 a 38).
       expect(pedidos.find((p) => p.caminho === '/alunos/aniversariantes' && p.busca.get('dias') === '12')).toBeTruthy();
       await hoje(page).scrollIntoViewIfNeeded();
       await capturar(page, `inicio-agenda-${largura}-${tema.toLowerCase()}`);

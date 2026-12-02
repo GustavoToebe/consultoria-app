@@ -24,7 +24,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Aniversariantes do Início (plano {@code docs/planos/aniversarios.md}): só com {@code ALUNO_LER}, janela de 0 a 31 dias, aluno ativo
+ * Aniversariantes do Início (plano {@code docs/planos/aniversarios.md}): só com {@code ALUNO_LER}, janela de 0 a 38 dias, aluno ativo
  * da consultoria, resposta sem ano nem idade. Cada teste cria a própria consultoria; só dados fictícios. A virada de ano e o 29/02
  * ficam no {@link AniversariantesRegraTest}, porque dependem do dia de hoje.
  */
@@ -79,19 +79,19 @@ class AniversariantesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(ROTA + "?dias=7", treinador, 200).get(3).path("diasAte").asInt()).isEqualTo(7);
     }
 
-    /** O cartão Agenda pede até o fim do mês: qualquer valor de 0 a 31 vale e 32 já é recusado (400 {@code DIAS_INVALIDOS}). */
+    /** O cartão Agenda pede até o fim da janela (37 dias no máximo): qualquer valor de 0 a 38 vale e 39 é recusado (400 {@code DIAS_INVALIDOS}). */
     @Test
-    void aceitaQualquerJanelaDe0A31DiasERecusa32() throws Exception {
-        for (int d : new int[] {0, 16, 20, 30, 31, 32}) {
+    void aceitaQualquerJanelaDe0A38DiasERecusa39() throws Exception {
+        for (int d : new int[] {0, 16, 20, 30, 31, 37, 38, 39}) {
             criar(treinador, "Aluno " + d, d);
         }
         assertThat(nomes(treinador, "?dias=1")).containsExactly("Aluno 0");
         assertThat(nomes(treinador, "?dias=20")).containsExactly("Aluno 0", "Aluno 16", "Aluno 20");
-        assertThat(nomes(treinador, "?dias=30")).containsExactly("Aluno 0", "Aluno 16", "Aluno 20", "Aluno 30");
         assertThat(nomes(treinador, "?dias=31")).containsExactly("Aluno 0", "Aluno 16", "Aluno 20", "Aluno 30", "Aluno 31");
-        assertThat(api.get(ROTA + "?dias=31", treinador, 200).get(4).path("diasAte").asInt()).isEqualTo(31);
+        assertThat(nomes(treinador, "?dias=38")).containsExactly("Aluno 0", "Aluno 16", "Aluno 20", "Aluno 30", "Aluno 31", "Aluno 37", "Aluno 38");
+        assertThat(api.get(ROTA + "?dias=38", treinador, 200).get(6).path("diasAte").asInt()).isEqualTo(38);
 
-        JsonNode erro = api.get(ROTA + "?dias=32", treinador, 400);
+        JsonNode erro = api.get(ROTA + "?dias=39", treinador, 400);
         assertThat(erro.path("codigo").asString()).isEqualTo("DIAS_INVALIDOS");
     }
 
@@ -156,7 +156,7 @@ class AniversariantesIntegrationTest extends AbstractIntegrationTest {
         api.get(ROTA + "?dias=7", api.convidarEEntrar(treinador, comAcesso), 403);
         api.get(ROTA + "?dias=7", membro(Set.of("ALUNO_LER")), 200);
 
-        for (String ruim : new String[] {"?dias=-1", "?dias=-3", "?dias=32", "?dias=100", "?dias=abc", "?dias=1.5", "", "?dias="}) {
+        for (String ruim : new String[] {"?dias=-1", "?dias=-3", "?dias=39", "?dias=100", "?dias=abc", "?dias=1.5", "", "?dias="}) {
             api.get(ROTA + ruim, treinador, 400);
         }
     }
