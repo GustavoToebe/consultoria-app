@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Aniversariantes dos próximos 0, 3, 7 ou 15 dias, só nome, dia e mês (plano {@code docs/planos/aniversarios.md}). */
+/** Aniversariantes dos próximos 0 a 31 dias, só nome, dia e mês (plano {@code docs/planos/aniversarios.md}). */
 @RestController
 public class AniversariantesController {
 
@@ -20,7 +20,7 @@ public class AniversariantesController {
         this.aniversariantes = aniversariantes;
     }
 
-    /** {@code dias} obrigatório (0, 3, 7 ou 15, senão 400); {@code meus=true} só os alunos do responsável autenticado. */
+    /** {@code dias} obrigatório (de 0 a 31, senão 400); {@code meus=true} só os alunos do responsável autenticado. */
     @PreAuthorize("hasAuthority('PERM_ALUNO_LER')")
     @GetMapping("/alunos/aniversariantes")
     public List<Aniversariante> listar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam int dias,

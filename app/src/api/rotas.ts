@@ -912,7 +912,7 @@ export const recordesDaSemanaDoAluno = (id: string) => requisicao<RecordesDaSema
 /** Trocas "só hoje" do aluno nos últimos 7 dias, com o `vistoEm` (`REGISTRO_LER`). */
 export const trocasDeExercicioDoAluno = (id: string) => requisicao<TrocasDeExercicio>(`/alunos/${seg(id)}/trocas-de-exercicio`);
 
-/** Aniversariantes dos próximos `dias` (0, 3, 7 ou 15), só nome, dia e mês (`ALUNO_LER`; `meus` = só os alunos do usuário). */
+/** Aniversariantes dos próximos `dias` (0 a 31), só nome, dia e mês (`ALUNO_LER`; `meus` = só os alunos do usuário). */
 export const aniversariantesDosAlunos = (dias: number, meus: boolean) =>
   requisicao<AniversarianteDoAluno[]>(`/alunos/aniversariantes?dias=${dias}${meus ? '&meus=true' : ''}`);
 

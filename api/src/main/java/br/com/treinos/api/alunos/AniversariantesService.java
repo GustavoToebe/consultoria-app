@@ -10,7 +10,6 @@ import java.time.MonthDay;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -21,8 +20,8 @@ import java.util.UUID;
 @Service
 public class AniversariantesService {
 
-    /** Janelas aceitas (D3): 0 = só hoje. */
-    static final Set<Integer> JANELAS = Set.of(0, 3, 7, 15);
+    /** Maior janela aceita, em dias a partir de hoje (0 = só hoje): o cartão Agenda do Início pede até o fim do mês. */
+    static final int DIAS_MAXIMOS = 31;
 
     /** Uma linha da resposta: sem ano, sem idade. {@code diasAte} = 0 é hoje. */
     public record Aniversariante(UUID alunoId, String nome, int dia, int mes, int diasAte) {
@@ -40,11 +39,11 @@ public class AniversariantesService {
         this.alunos = alunos;
     }
 
-    /** Alunos ativos e não anonimizados; com {@code responsavelId}, só os dele ("Meus alunos"). Janela fora de 0/3/7/15 = 400. */
+    /** Alunos ativos e não anonimizados; com {@code responsavelId}, só os dele ("Meus alunos"). Janela fora de 0 a 31 dias = 400. */
     @Transactional(readOnly = true)
     public List<Aniversariante> proximos(int dias, UUID responsavelId) {
-        if (!JANELAS.contains(dias)) {
-            throw new BadRequestException("Escolha 0, 3, 7 ou 15 dias.", "DIAS_INVALIDOS");
+        if (dias < 0 || dias > DIAS_MAXIMOS) {
+            throw new BadRequestException("Escolha de 0 a " + DIAS_MAXIMOS + " dias.", "DIAS_INVALIDOS");
         }
         return proximos(alunos.nascimentosSemAnoDoEscopo(responsavelId), dias, LocalDate.now(Fuso.BRASILIA));
     }

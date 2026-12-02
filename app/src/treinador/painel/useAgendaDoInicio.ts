@@ -4,13 +4,10 @@ import type { AgendaPessoal } from '../../api/agendaTipos';
 import { aniversariantesDosAlunos, listarAgendasPessoais, listarCompromissos, listarEventos } from '../../api/rotas';
 import { AGENDA_COMPROMISSOS, agendasParaBuscar } from '../../dominio/agendaCalendario';
 import {
-  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, type FonteDaAgendaDoInicio, montarAgendaDoInicio,
+  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, diasDosAniversariosDaAgenda, type FonteDaAgendaDoInicio, montarAgendaDoInicio,
   ocultasDoInicio, periodoDaAgendaDoInicio,
 } from '../../dominio/agendaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
-
-/** O maior `dias` de `GET /alunos/aniversariantes` (só aceita 0, 3, 7 ou 15); a regra corta no fim da janela (`ALCANCE_DOS_ANIVERSARIOS`). */
-const DIAS_DOS_ANIVERSARIANTES = 15;
 
 type Situacao = 'fora' | 'carregando' | 'falhou' | 'pronta';
 
@@ -57,8 +54,9 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const chaveE = o.ligada && escolha && !escolha.semEventos ? `inicio:agenda:e:${de}:${ate}:${idsDasAgendas}` : null;
   const eventos = useCarregar(chaveE, () => listarEventos({ de, ate, agendas: escolha?.ids ?? [] }));
 
-  const chaveA = o.ligada && o.verAniversarios && !ocultas.includes(AGENDA_ANIVERSARIOS) ? `inicio:agenda:a:${o.meus}` : null;
-  const aniversarios = useCarregar(chaveA, () => aniversariantesDosAlunos(DIAS_DOS_ANIVERSARIANTES, o.meus));
+  const diasA = diasDosAniversariosDaAgenda(o.hoje);
+  const chaveA = o.ligada && o.verAniversarios && !ocultas.includes(AGENDA_ANIVERSARIOS) ? `inicio:agenda:a:${o.meus}:${diasA}` : null;
+  const aniversarios = useCarregar(chaveA, () => aniversariantesDosAlunos(diasA, o.meus));
 
   const sitC: Situacao = o.ligada && semResponsavel ? 'falhou' : situacaoDe(chaveC, compromissos);
   // Sem a lista de agendas não dá para saber quais eventos pedir: a falha dela é a falha dos eventos.

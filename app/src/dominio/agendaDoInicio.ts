@@ -19,11 +19,8 @@ import { textoDoIntervalo } from './horarioDaAgenda';
 
 /** Nos 7 últimos dias do mês (do último − 6 ao último, inclusive), a janela segue até o fim do mês seguinte (D3). */
 export const DIAS_DA_VIRADA_DO_MES = 7;
-/**
- * shortcut: `GET /alunos/aniversariantes` só aceita até 15 dias (hoje + 14); depois disso o aniversário só entra quando
- * chega nos 15 dias. Trocar quando a API aceitar o período da janela (decisão do Gustavo, muda o contrato).
- */
-export const ALCANCE_DOS_ANIVERSARIOS = 14;
+/** O maior `dias` que `GET /alunos/aniversariantes` aceita (0 a 31; `AniversariantesService.DIAS_MAXIMOS`). */
+export const MAXIMO_DE_DIAS_DOS_ANIVERSARIOS = 31;
 /** Chave da agenda fixa dos aniversários em `agendasOcultas` (a mesma preferência da tela Agenda). */
 export const AGENDA_ANIVERSARIOS = 'aniversarios';
 /** A cor da agenda dos aniversários é a do bloco unificado (`dominio/agendaItem`). */
@@ -42,6 +39,17 @@ export function periodoDaAgendaDoInicio(hoje: string): { de: string; ate: string
   const vira = d > ultimoDiaDoMes(a, m) - DIAS_DA_VIRADA_DO_MES;
   const [ano, mes] = !vira ? [a, m] : m === 12 ? [a + 1, 1] : [a, m + 1];
   return { de: hoje, ate: `${ano}-${doisDigitos(mes)}-${doisDigitos(ultimoDiaDoMes(ano, mes))}` };
+}
+
+/**
+ * Os `dias` que o cartão pede em `GET /alunos/aniversariantes`: de hoje até o fim da janela, no máximo 31. Nos 7 últimos dias do
+ * mês a janela chega a 38 dias; o aniversário depois do 31º dia ainda não entra (a API para em 31).
+ */
+export function diasDosAniversariosDaAgenda(hoje: string): number {
+  const [a, m, d] = partes(hoje);
+  const [fa, fm, fd] = partes(periodoDaAgendaDoInicio(hoje).ate);
+  const ate = Math.round((Date.UTC(fa, fm - 1, fd) - Date.UTC(a, m - 1, d)) / 86_400_000);
+  return Math.min(MAXIMO_DE_DIAS_DOS_ANIVERSARIOS, ate);
 }
 
 /** "31 de dezembro": o fim da janela, no vazio e no nome acessível do "Ver agenda completa". */
@@ -158,7 +166,7 @@ export interface FontesDaAgendaDoInicio {
   hoje: string;
   compromissos?: readonly Compromisso[] | null;
   eventos?: readonly OcorrenciaDeEvento[] | null;
-  /** A lista de `GET /alunos/aniversariantes?dias=15`: a janela é refeita aqui ({@link ALCANCE_DOS_ANIVERSARIOS}). */
+  /** A lista de `GET /alunos/aniversariantes?dias=` ({@link diasDosAniversariosDaAgenda}): a janela é refeita aqui. */
   aniversariantes?: readonly AniversarianteDaAgenda[] | null;
   /** As pessoais (dão a cor do evento). */
   agendas?: readonly Pick<AgendaPessoal, 'id' | 'cor'>[] | null;
@@ -182,7 +190,7 @@ export function montarAgendaDoInicio(f: FontesDaAgendaDoInicio): AgendaDoInicio 
     ...(f.compromissos ?? []).map(itemDeCompromisso),
     ...(f.eventos ?? []).map((o) => itemDeEvento(o, f.agendas ?? [])),
   ].filter((i) => !i.cancelado && !ocultas.has(i.agendaId) && i.dataFim >= hoje && i.data <= ate);
-  const aniversarios: ItemDaAgendaDoInicio[] = ocultas.has(AGENDA_ANIVERSARIOS) ? [] : aniversariantesDosProximosDias(f.aniversariantes ?? [], hoje, ALCANCE_DOS_ANIVERSARIOS)
+  const aniversarios: ItemDaAgendaDoInicio[] = ocultas.has(AGENDA_ANIVERSARIOS) ? [] : aniversariantesDosProximosDias(f.aniversariantes ?? [], hoje, diasDosAniversariosDaAgenda(hoje))
     .map((a): ItemDaAgendaDoInicio => ({
       tipo: 'aniversario', aluno: a, chave: `aniversario:${a.alunoId}`, data: somarDias(hoje, a.diasAte), titulo: a.nome, horario: null,
       cor: COR_DOS_ANIVERSARIOS,

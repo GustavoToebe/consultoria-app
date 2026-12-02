@@ -1,6 +1,6 @@
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../api/agendaTipos';
 import {
-  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, COR_DOS_ANIVERSARIOS, fraseDaAgendaVazia, montarAgendaDoInicio,
+  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, COR_DOS_ANIVERSARIOS, diasDosAniversariosDaAgenda, fraseDaAgendaVazia, montarAgendaDoInicio,
   ocultasDoInicio, periodoDaAgendaDoInicio, textoDoFimDaAgenda, tituloDoCompromisso, type AniversarianteDaAgenda,
 } from './agendaDoInicio';
 import { instanteDeBrasilia } from './agendaPresencial';
@@ -159,7 +159,7 @@ describe('montarAgendaDoInicio', () => {
     expect(r.meses[1].dias[0].itens.map((i) => i.horario ?? i.titulo)).toEqual(['Zeca', '08:00 – 09:00', '12:00 – 13:00', '15:00 – 16:00']);
   });
 
-  it('aniversário: sem horário, cor própria; só até hoje + 14 (a API vai a 15 dias), mesmo com a janela maior', () => {
+  it('aniversário: sem horário, cor própria; entra até o fim da janela (o mês), não só os 15 primeiros dias', () => {
     const r = montarAgendaDoInicio({
       hoje: '2026-12-10',
       compromissos: [compromisso('c', '2026-12-30', '10:00', '11:00')],
@@ -169,8 +169,19 @@ describe('montarAgendaDoInicio', () => {
     expect(itens.map((i) => [i.titulo, i.data, i.horario, i.cor, i.tipo])).toEqual([
       ['Ana', '2026-12-10', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
       ['Última', '2026-12-24', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
+      ['Fora', '2026-12-25', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
+      ['Longe', '2026-12-30', null, COR_DOS_ANIVERSARIOS, 'aniversario'],
       ['Maria', '2026-12-30', '10:00 – 11:00', 'INDIGO', 'calendario'],
     ]);
+  });
+
+  it('os dias pedidos à API: de hoje ao fim da janela, no máximo 31', () => {
+    expect(diasDosAniversariosDaAgenda('2026-12-10')).toBe(21);
+    expect(diasDosAniversariosDaAgenda('2026-12-01')).toBe(30);
+    expect(diasDosAniversariosDaAgenda('2026-12-31')).toBe(31); // a janela vai a 31/01: 31 dias
+    expect(diasDosAniversariosDaAgenda('2026-12-25')).toBe(31); // 37 dias de janela, a API para em 31
+    expect(diasDosAniversariosDaAgenda('2026-02-01')).toBe(27); // fevereiro de 2026 tem 28 dias
+    expect(diasDosAniversariosDaAgenda('2026-12-24')).toBe(7); // ainda fora da virada: só até 31/12
   });
 
   it('aniversário depois do fim da janela não entra (dia 3 com a janela até o dia 31)', () => {
