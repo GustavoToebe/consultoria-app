@@ -452,15 +452,35 @@ public class BibliotecaService {
             if (!existentes.add(chaveDoNome(c.getNome()))) {
                 continue;
             }
-            var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
-                    c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
-            alimentos.save(new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
-                    c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
-                    c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
-                    Exercicio.Origem.CATALOGO));
+            alimentos.save(copia(c));
             importados++;
         }
         return new ImportacaoResultado(importados, pedidos.size() - importados);
+    }
+
+    /**
+     * O alimento ativo da biblioteca com o nome deste item do catálogo ou, sem ele, a cópia do item (a mesma do
+     * "Importar do catálogo"). Nulo se o id não é do catálogo. Quem chama confere {@code BIBLIOTECA_ALTERAR}.
+     */
+    @Transactional
+    public Alimento alimentoDoCatalogo(UUID catalogoId) {
+        CatalogoAlimento c = catalogoAlimentos.findById(catalogoId).orElse(null);
+        if (c == null) {
+            return null;
+        }
+        String chave = chaveDoNome(c.getNome());
+        return alimentos.buscarAtivos(Buscas.padrao(c.getNome())).stream()
+                .filter(a -> chaveDoNome(a.getNome()).equals(chave)).findFirst()
+                .orElseGet(() -> alimentos.save(copia(c)));
+    }
+
+    private static Alimento copia(CatalogoAlimento c) {
+        var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
+                c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
+        return new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
+                c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
+                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
+                Exercicio.Origem.CATALOGO);
     }
 
     private Alimento.Valores valores(AlimentoRequest r, Alimento.Tipo tipo, Alimento atual, boolean kcalDoCorpo) {

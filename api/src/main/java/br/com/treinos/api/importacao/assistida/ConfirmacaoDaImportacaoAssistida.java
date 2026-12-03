@@ -10,9 +10,13 @@ import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoRequest;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.biblioteca.Alimento;
+import br.com.treinos.api.biblioteca.AlimentoRepository;
+import br.com.treinos.api.biblioteca.BibliotecaService;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.PlanoDieta;
 import br.com.treinos.api.dieta.PlanoDietaRepository;
+import br.com.treinos.api.receitas.DietasPadrao;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.RegistroPeso;
 import br.com.treinos.api.execucao.RegistroPesoRepository;
@@ -101,6 +105,8 @@ public class ConfirmacaoDaImportacaoAssistida {
     private final Auditoria auditoria;
     private final ImportacaoRepository historico;
     private final TransactionTemplate transacao;
+    private final AlimentoRepository alimentos;
+    private final BibliotecaService biblioteca;
 
     public ConfirmacaoDaImportacaoAssistida(ImportacaoSessaoRepository sessoes, ImportacaoArquivoRepository arquivos,
                                             JsonMapper json, AlunoService alunoService,
@@ -108,7 +114,8 @@ public class ConfirmacaoDaImportacaoAssistida {
                                             RegistroPesoRepository pesos, PastaRepository pastas,
                                             PlanoTreinoRepository treinos, PlanoDietaRepository dietas,
                                             ReceitaService receitas, Auditoria auditoria,
-                                            ImportacaoRepository historico, PlatformTransactionManager transacoes) {
+                                            ImportacaoRepository historico, PlatformTransactionManager transacoes,
+                                            AlimentoRepository alimentos, BibliotecaService biblioteca) {
         this.sessoes = sessoes;
         this.arquivos = arquivos;
         this.json = json;
@@ -123,6 +130,8 @@ public class ConfirmacaoDaImportacaoAssistida {
         this.auditoria = auditoria;
         this.historico = historico;
         this.transacao = new TransactionTemplate(transacoes);
+        this.alimentos = alimentos;
+        this.biblioteca = biblioteca;
     }
 
     /** O que uma gravação de grupo produziu; somado no fim para a resposta. {@code aluno} nulo no modelo. */
@@ -391,10 +400,53 @@ public class ConfirmacaoDaImportacaoAssistida {
         }
         if (g.dieta() != null) {
             // Modelo nunca leva medicação nem ergogênicos (dado sensível do aluno).
-            receitas.salvarConteudo(Receita.Tipo.PLANO_DIETA, nome, null, g.dieta().semErgogenicos());
+            receitas.salvarConteudo(Receita.Tipo.PLANO_DIETA, nome, null, comAlimentosDaBiblioteca(g.dieta().semErgogenicos()));
             dieta = 1;
         }
         return new Gravado(0, 0, 0, 0, treino + dieta, 0, 0, true, null);
+    }
+
+    /**
+     * Cada item com {@code alimentoId} confere com a biblioteca desta consultoria ({@code @TenantId}): achado, sai com o
+     * nome do alimento, {@code manual = false} e kcal, macros e fibra na quantidade (a conta de {@code recalcularItem});
+     * id do catálogo (sugestão do TACO) vira o alimento da biblioteca de mesmo nome ou a cópia dele, só com
+     * {@code BIBLIOTECA_ALTERAR}; o resto (id que veio do cliente e não é desta consultoria) volta a item digitado.
+     */
+    ConteudoDieta comAlimentosDaBiblioteca(ConteudoDieta dieta) {
+        Set<UUID> ids = new java.util.HashSet<>();
+        dieta.todasAsRefeicoes().forEach(r -> r.opcoesOuVazio().forEach(o -> o.itensOuVazio().forEach(i -> {
+            if (i.alimentoId() != null) ids.add(i.alimentoId());
+        })));
+        if (ids.isEmpty()) {
+            return dieta;
+        }
+        Map<UUID, Alimento> porId = new java.util.HashMap<>();
+        alimentos.findAllById(ids).forEach(a -> porId.put(a.getId(), a));
+        if (AcessoAtual.pode("BIBLIOTECA_ALTERAR")) {
+            for (UUID id : ids) {
+                if (!porId.containsKey(id)) {
+                    Alimento copiado = biblioteca.alimentoDoCatalogo(id);
+                    if (copiado != null) porId.put(id, copiado);
+                }
+            }
+        }
+        return dieta.comItens(it -> {
+            if (it.alimentoId() == null) {
+                return it;
+            }
+            Alimento a = porId.get(it.alimentoId());
+            if (a == null) {
+                return new ConteudoDieta.Item(it.uid(), null, it.nome(), it.quantidade(), it.unidade(), it.kcal(),
+                        it.proteina(), it.carboidrato(), it.gordura(), true, it.fatorCorrecao(), it.fatorCoccao(),
+                        it.grupo(), it.fibra(), it.observacao());
+            }
+            DietasPadrao.Nutrientes n = DietasPadrao.Nutrientes.de(a);
+            return new ConteudoDieta.Item(it.uid(), a.getId(), a.getNome(), it.quantidade(), it.unidade(),
+                    DietasPadrao.valorNaQuantidade(a.getKcal(), n, it), DietasPadrao.valorNaQuantidade(a.getProteina(), n, it),
+                    DietasPadrao.valorNaQuantidade(a.getCarboidrato(), n, it),
+                    DietasPadrao.valorNaQuantidade(a.getGordura(), n, it), false, null, null, it.grupo(),
+                    DietasPadrao.valorNaQuantidade(a.getFibra(), n, it), it.observacao());
+        });
     }
 
     private Gravado gravarAluno(GrupoImportavel g, UUID usuarioId, Set<String> nomesCriados) {
@@ -493,7 +545,8 @@ public class ConfirmacaoDaImportacaoAssistida {
             }
             if (g.dieta() != null) {
                 // Sem ERGOGENICO_ALTERAR a dieta entra sem a medicação e os ergogênicos; não há o que preservar num plano novo.
-                ConteudoDieta conteudoDaDieta = AcessoAtual.pode("ERGOGENICO_ALTERAR") ? g.dieta() : g.dieta().semErgogenicos();
+                ConteudoDieta conteudoDaDieta = comAlimentosDaBiblioteca(
+                        AcessoAtual.pode("ERGOGENICO_ALTERAR") ? g.dieta() : g.dieta().semErgogenicos());
                 PlanoDieta d = new PlanoDieta(alunoId, titulo("Dieta de ", nome), null, null,
                         json.writeValueAsString(conteudoDaDieta));
                 d.definirPasta(pasta.getId());

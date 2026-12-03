@@ -2,11 +2,14 @@ package br.com.treinos.api.importacao.assistida.ia;
 
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
+import br.com.treinos.api.biblioteca.CatalogoAlimento;
+import br.com.treinos.api.biblioteca.CatalogoAlimentoRepository;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
 import br.com.treinos.api.importacao.assistida.PistaDeIdentidade;
+import br.com.treinos.api.importacao.completa.CasamentoDeNomes;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.web.Buscas;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,15 +70,18 @@ public class InterpretadorPorRegras implements InterpretadorIa {
 
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
+    private final CatalogoAlimentoRepository catalogo;
 
     @Autowired
-    public InterpretadorPorRegras(ExercicioRepository exercicios, AlimentoRepository alimentos) {
+    public InterpretadorPorRegras(ExercicioRepository exercicios, AlimentoRepository alimentos,
+                                  CatalogoAlimentoRepository catalogo) {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
+        this.catalogo = catalogo;
     }
 
     public InterpretadorPorRegras() {
-        this(null, null);
+        this(null, null, null);
     }
 
     /** Nomes dos exercícios ativos da biblioteca (para a IA preferir o nome que já existe). Vazio sem repositório. */
@@ -85,7 +91,14 @@ public class InterpretadorPorRegras implements InterpretadorIa {
 
     /** Nomes dos alimentos ativos da biblioteca (para a IA preferir o nome que já existe). Vazio sem repositório. */
     public List<String> nomesDeAlimentos() {
-        return alimentos == null ? List.of() : alimentos.buscarAtivos("%").stream().map(Alimento::getNome).toList();
+        return alimentos == null ? List.of() : alimentosDaBiblioteca().stream().map(Alimento::getNome).toList();
+    }
+
+    /** Alimentos e suplementos ativos: o item da dieta pode ser um suplemento (o Whey Protein de toda consultoria). */
+    private List<Alimento> alimentosDaBiblioteca() {
+        List<Alimento> todos = new ArrayList<>(alimentos.buscarAtivos("%"));
+        todos.addAll(alimentos.buscarAtivosDoTipo("%", Alimento.Tipo.SUPLEMENTO));
+        return todos;
     }
 
     @Override
@@ -114,7 +127,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
         List<ResultadoInterpretacao.PropostaDuvida> duvidas = new ArrayList<>();
         // Gera dúvidas para termos com abreviações não resolvidas
         verificarDuvidasExercicios(treino, contexto, duvidas);
-        verificarDuvidasAlimentos(dieta, contexto, duvidas);
+        dieta = ligarAlimentos(dieta, contexto, duvidas);
 
         ResultadoInterpretacao.PropostaGrupo grupo = new ResultadoInterpretacao.PropostaGrupo(
                 contexto.nomeArquivo(),
@@ -139,11 +152,15 @@ public class InterpretadorPorRegras implements InterpretadorIa {
      */
     public ResultadoInterpretacao comDuvidasDaBiblioteca(ResultadoInterpretacao resultado, ContextoIa contexto) {
         List<ResultadoInterpretacao.PropostaDuvida> duvidas = new ArrayList<>();
+        List<ResultadoInterpretacao.PropostaGrupo> grupos = new ArrayList<>();
         for (ResultadoInterpretacao.PropostaGrupo g : resultado.grupos()) {
             verificarDuvidasExercicios(g.treino(), contexto, duvidas);
-            verificarDuvidasAlimentos(g.dieta(), contexto, duvidas);
+            ConteudoDieta dieta = ligarAlimentos(g.dieta(), contexto, duvidas);
+            grupos.add(java.util.Objects.equals(dieta, g.dieta()) ? g : new ResultadoInterpretacao.PropostaGrupo(g.identificadorOrigem(),
+                    g.nomeAluno(), g.email(), g.telefone(), g.objetivo(), g.observacoes(), g.pesos(), g.treino(), dieta,
+                    g.avisos(), g.origemDoNome()));
         }
-        return new ResultadoInterpretacao(resultado.grupos(), List.copyOf(duvidas), resultado.uso());
+        return new ResultadoInterpretacao(List.copyOf(grupos), List.copyOf(duvidas), resultado.uso());
     }
 
     private String extrairTextoCompleto(List<BlocoTexto> blocos) {
@@ -426,48 +443,107 @@ public class InterpretadorPorRegras implements InterpretadorIa {
         }
     }
 
-    private void verificarDuvidasAlimentos(ConteudoDieta dieta, ContextoIa contexto,
-                                          List<ResultadoInterpretacao.PropostaDuvida> duvidas) {
-        if (dieta == null || dieta.refeicoes() == null) return;
-        List<Alimento> ativos = alimentos != null ? alimentos.buscarAtivos("%") : null;
+    /**
+     * Liga à biblioteca o item cujo nome, depois de normalizado ({@link #chaveCompleta}, ou o apelido da consultoria),
+     * é o de um alimento ou suplemento ativo: o item sai com o {@code alimentoId}, o nome da biblioteca e
+     * {@code manual = false} (os valores a confirmação põe). O resto vira dúvida: se só o nome sem o parêntese bate
+     * ("Whey Protein (pó)"), esse alimento é a única sugestão (o parêntese pode mudar o alimento: "Leite (desnatado)"
+     * não liga sozinho a "Leite"); senão, sugestões da biblioteca ou, sem nenhuma, do catálogo. "whey" sozinho e nome
+     * com menos de 3 letras são sempre dúvida. Devolve a dieta ligada.
+     */
+    private ConteudoDieta ligarAlimentos(ConteudoDieta dieta, ContextoIa contexto,
+                                         List<ResultadoInterpretacao.PropostaDuvida> duvidas) {
+        if (dieta == null || alimentos == null) return dieta;
+        List<Alimento> ativos = alimentosDaBiblioteca();
+        Map<String, Alimento> porChave = new LinkedHashMap<>();
+        Map<String, Alimento> semParenteses = new LinkedHashMap<>();
+        for (Alimento a : ativos) {
+            porChave.putIfAbsent(chaveCompleta(a.getNome()), a);
+            semParenteses.putIfAbsent(chaveDoAlimento(a.getNome()), a);
+        }
         Map<String, List<String>> ocorrenciasPorTermo = new LinkedHashMap<>();
         Map<String, String> originalPorChave = new LinkedHashMap<>();
         Map<String, String> trechoPorChave = new LinkedHashMap<>();
 
-        for (ConteudoDieta.Refeicao r : dieta.refeicoes()) {
+        for (ConteudoDieta.Refeicao r : dieta.todasAsRefeicoes()) {
             if (r.opcoes() == null) continue;
             for (ConteudoDieta.Opcao op : r.opcoes()) {
                 if (op.itens() == null) continue;
                 for (ConteudoDieta.Item item : op.itens()) {
                     String nome = item.nome();
-                    if (nome == null || nome.isBlank() || item.uid() == null) continue;
+                    if (nome == null || nome.isBlank() || item.uid() == null || item.alimentoId() != null) continue;
+                    if (!ambiguo(nome) && doAlimento(nome, contexto, porChave) != null) continue;
                     String chave = Buscas.semAcento(nome);
-                    boolean ambiguo = nome.length() < 3 || nome.equalsIgnoreCase("whey");
-                    boolean semMatchExato = ativos != null && ativos.stream().noneMatch(a -> Buscas.semAcento(a.getNome()).equals(chave));
-                    if (ambiguo || semMatchExato) {
-                        ocorrenciasPorTermo.computeIfAbsent(chave, k -> new ArrayList<>()).add(item.uid().toString());
-                        originalPorChave.putIfAbsent(chave, nome);
-                        trechoPorChave.putIfAbsent(chave, "Na refeição '" + r.nome() + "': " + item.quantidade() + item.unidade() + " " + nome);
-                    }
+                    ocorrenciasPorTermo.computeIfAbsent(chave, k -> new ArrayList<>()).add(item.uid().toString());
+                    originalPorChave.putIfAbsent(chave, nome);
+                    trechoPorChave.putIfAbsent(chave, "Na refeição '" + r.nome() + "': " + item.quantidade() + item.unidade() + " " + nome);
                 }
             }
         }
 
+        List<CatalogoAlimento> doCatalogo = null;
         for (Map.Entry<String, List<String>> entry : ocorrenciasPorTermo.entrySet()) {
-            String chave = entry.getKey();
-            List<ResultadoInterpretacao.PropostaSugestao> sugestoes = ativos == null
-                    ? List.of()
-                    : sugerirAlimentos(chave, ativos);
+            String original = originalPorChave.get(entry.getKey());
+            Alimento quase = ambiguo(original) ? null : semParenteses.get(chaveDoAlimento(original));
+            List<ResultadoInterpretacao.PropostaSugestao> sugestoes = quase != null
+                    ? List.of(new ResultadoInterpretacao.PropostaSugestao(quase.getNome(), quase.getId(), null))
+                    : sugerirAlimentos(original, ativos);
+            if (sugestoes.isEmpty() && catalogo != null) {
+                if (doCatalogo == null) doCatalogo = catalogo.findAll();
+                sugestoes = sugerirDoCatalogo(original, doCatalogo);
+            }
             duvidas.add(new ResultadoInterpretacao.PropostaDuvida(
                     "ALIMENTO_NAO_RECONHECIDO",
-                    originalPorChave.get(chave),
-                    trechoPorChave.get(chave),
+                    original,
+                    trechoPorChave.get(entry.getKey()),
                     contexto.nomeArquivo(),
                     sugestoes,
                     List.copyOf(entry.getValue())
             ));
         }
+
+        return dieta.comItens(it -> {
+            if (it.alimentoId() != null || it.nome() == null || it.nome().isBlank() || ambiguo(it.nome())) return it;
+            Alimento a = doAlimento(it.nome(), contexto, porChave);
+            return a == null ? it : new ConteudoDieta.Item(it.uid(), a.getId(), a.getNome(), it.quantidade(), it.unidade(),
+                    it.kcal(), it.proteina(), it.carboidrato(), it.gordura(), false, it.fatorCorrecao(), it.fatorCoccao(),
+                    it.grupo(), it.fibra(), it.observacao());
+        });
     }
+
+    private static boolean ambiguo(String nome) {
+        return nome.strip().length() < 3 || nome.strip().equalsIgnoreCase("whey");
+    }
+
+    /** O alimento de nome igual depois de normalizar: o nome do documento ou o que o apelido da consultoria manda usar. */
+    private static Alimento doAlimento(String nome, ContextoIa contexto, Map<String, Alimento> porChave) {
+        Alimento a = porChave.get(chaveCompleta(nome));
+        String apelido = contexto.apelidosConhecidos().get(nome.strip().toLowerCase(Locale.ROOT));
+        return a != null || apelido == null ? a : porChave.get(chaveCompleta(apelido));
+    }
+
+    /**
+     * Chave do nome inteiro para ligar sozinho: a de {@link CasamentoDeNomes#chave} (sem acento, caixa, pontuação,
+     * artigos e plural), com as palavras em ordem ("Queijo, ricota" = "ricota queijo"; "Aveia em flocos" = "Aveia, flocos").
+     */
+    static String chaveCompleta(String nome) {
+        return emOrdem(CasamentoDeNomes.chave(nome == null ? "" : nome));
+    }
+
+    /** A {@link #chaveCompleta} sem o que está entre parênteses ("Whey Protein (pó)" = "Whey Protein"): só para sugerir. */
+    static String chaveDoAlimento(String nome) {
+        String semParenteses = PARENTESES.matcher(nome == null ? "" : nome).replaceAll(" ");
+        String chave = CasamentoDeNomes.chave(semParenteses);
+        return chave.isEmpty() ? chaveCompleta(nome) : emOrdem(chave);
+    }
+
+    private static String emOrdem(String chave) {
+        String[] palavras = chave.split(" ");
+        java.util.Arrays.sort(palavras);
+        return String.join(" ", palavras);
+    }
+
+    private static final Pattern PARENTESES = Pattern.compile("\\([^)]*(?:\\)|$)");
 
     private static List<ResultadoInterpretacao.PropostaSugestao> sugerirExercicios(String chave, List<Exercicio> ativos) {
         String[] tokens = tokens(chave);
@@ -478,13 +554,47 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                 .toList();
     }
 
-    private static List<ResultadoInterpretacao.PropostaSugestao> sugerirAlimentos(String chave, List<Alimento> ativos) {
+    /**
+     * Até 5 da biblioteca que têm alguma palavra do termo (o mesmo "contém" do exercício, sobre as chaves normalizadas),
+     * primeiro os que têm mais palavras em comum.
+     */
+    private static List<ResultadoInterpretacao.PropostaSugestao> sugerirAlimentos(String termo, List<Alimento> ativos) {
+        String chave = chaveDoAlimento(termo);
         String[] tokens = tokens(chave);
         return ativos.stream()
-                .filter(a -> casaComTokens(Buscas.semAcento(a.getNome()), chave, tokens))
+                .filter(a -> casaComTokens(chaveDoAlimento(a.getNome()), chave, tokens))
+                .sorted(java.util.Comparator.comparingInt(
+                        (Alimento a) -> -emComum(chaveDoAlimento(a.getNome()), tokens)))
                 .limit(5)
                 .map(a -> new ResultadoInterpretacao.PropostaSugestao(a.getNome(), a.getId(), null))
                 .toList();
+    }
+
+    /**
+     * Até 5 do catálogo (TACO) com todas as palavras do termo, os de nome mais curto primeiro: "Ricota" sugere
+     * "Queijo, ricota". Mais estrito que o da biblioteca, senão quase todo termo ganharia sugestão entre centenas de
+     * itens. O {@code referenciaId} é o do catálogo: a confirmação copia o item para a biblioteca.
+     */
+    private static List<ResultadoInterpretacao.PropostaSugestao> sugerirDoCatalogo(String termo, List<CatalogoAlimento> itens) {
+        String[] tokens = tokens(chaveDoAlimento(termo));
+        if (tokens.length == 0) return List.of();
+        return itens.stream()
+                .filter(c -> emComum(chaveDoAlimento(c.getNome()), tokens) == tokens.length)
+                .sorted(java.util.Comparator.comparingInt((CatalogoAlimento c) -> c.getNome().length())
+                        .thenComparing(CatalogoAlimento::getNome))
+                .limit(5)
+                .map(c -> new ResultadoInterpretacao.PropostaSugestao(c.getNome(), c.getId(), null))
+                .toList();
+    }
+
+    /** Quantas palavras do termo são palavras inteiras da chave do candidato. */
+    private static int emComum(String chaveDoCandidato, String[] tokens) {
+        java.util.Set<String> palavras = new java.util.HashSet<>(java.util.Arrays.asList(chaveDoCandidato.split(" ")));
+        int n = 0;
+        for (String t : tokens) {
+            if (palavras.contains(t)) n++;
+        }
+        return n;
     }
 
     private static String[] tokens(String chave) {
