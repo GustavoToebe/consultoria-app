@@ -13,6 +13,8 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -42,6 +44,7 @@ public class OvertrainingPayService {
     public static final long VALOR_COBRANCA_TESTE_CENTAVOS = 500L;
     static final Duration VALIDADE_TOKEN_ANTERIOR = Duration.ofHours(24);
     private static final String CAMINHO_WEBHOOK = "/publico/pagamentos/asaas/";
+    private static final Logger log = LoggerFactory.getLogger(OvertrainingPayService.class);
 
     private final SubcontaAsaasRepository subcontas;
     private final FormasDeRecebimentoRepository formas;
@@ -93,19 +96,37 @@ public class OvertrainingPayService {
         if (criando) {
             return criarSubconta(consultoriaId, dados);
         }
-        return atualizarSubconta(consultoriaId, snapshot.get(), dados, Boolean.TRUE.equals(r.rotacionarWebhook()));
+        // Webhook ou status falhou depois da criação: grava os dados e termina a configuração, sem criar outra subconta.
+        boolean pendente = snapshot.get().getSituacao() == SubcontaAsaas.Situacao.NAO_CONFIGURADA;
+        OvertrainingPayResposta atualizada = atualizarSubconta(consultoriaId, snapshot.get(), dados,
+                !pendente && Boolean.TRUE.equals(r.rotacionarWebhook()));
+        return pendente ? sincronizarStatus() : atualizada;
     }
 
-    /** Consulta status/documentos no Asaas fora de transação e avança KYC quando aprovado. */
+    /**
+     * Consulta status/documentos no Asaas fora de transação e avança KYC quando aprovado. Com a configuração pendente
+     * ({@code NAO_CONFIGURADA} gravada logo depois de criar a subconta), configura antes o webhook com o token já gravado.
+     */
     public OvertrainingPayResposta sincronizarStatus() {
         UUID consultoriaId = consultoriaAtual();
-        SubcontaSnapshot snap = leitura.execute(st -> {
+        StatusSnapshot snap = leitura.execute(st -> {
             SubcontaAsaas s = subcontas.daConsultoria()
                     .orElseThrow(() -> new NaoEncontradoException("Overtraining Pay não configurado."));
-            return new SubcontaSnapshot(s.getId(), s.getApiKeyCifrada(), s.getDocumentoCifrado(),
-                    s.getWalletId(), s.getNomeTitular(), s.getEmailFinanceiro(), s.getSituacao());
+            return new StatusSnapshot(s.getApiKeyCifrada(), s.getSituacao(), s.getTokenCaminho(),
+                    s.getTokenWebhookCifrado());
         });
         String apiKey = cifra.decifrar(consultoriaId, snap.apiKeyCifrada());
+        if (snap.situacao() == SubcontaAsaas.Situacao.NAO_CONFIGURADA) {
+            asaasCliente.configurarWebhook(apiKey, urlDoWebhook(snap.tokenCaminho()),
+                    cifra.decifrar(consultoriaId, snap.tokenWebhookCifrado()));
+            // Webhook feito: tira a marca já, para uma falha no status não fazer a próxima tentativa criar outro webhook.
+            escrita.executeWithoutResult(st -> subcontas.daConsultoria()
+                    .filter(s -> s.getSituacao() == SubcontaAsaas.Situacao.NAO_CONFIGURADA)
+                    .ifPresent(s -> {
+                        s.atualizarStatusKyc(SubcontaAsaas.Situacao.DOCUMENTOS_PENDENTES, null, Instant.now());
+                        subcontas.saveAndFlush(s);
+                    }));
+        }
         AsaasCliente.StatusContaAsaas statusAsaas = asaasCliente.consultarStatusConta(apiKey);
 
         return escrita.execute(st -> {
@@ -241,24 +262,22 @@ public class OvertrainingPayService {
 
     // ---- helpers privados ----
 
+    private String urlDoWebhook(String tokenCaminho) {
+        return asaasProperties.urlPublicaEfetiva(infinitePayProperties) + CAMINHO_WEBHOOK + tokenCaminho;
+    }
+
     private OvertrainingPayResposta criarSubconta(UUID consultoriaId, DadosValidados d) {
         String tokenCaminho = novoToken();
         String tokenWebhook = novoToken();
-        String urlWebhook = asaasProperties.urlPublicaEfetiva(infinitePayProperties) + CAMINHO_WEBHOOK + tokenCaminho;
 
         AsaasCliente.SubcontaCriada criada = asaasCliente.criarSubconta(new AsaasCliente.DadosCriacaoSubconta(
                 d.nomeTitular(), d.emailFinanceiro(), d.documentoLimpo(), d.telefoneLimpo(),
                 d.rendaMensalCentavos(), d.cep(), d.endereco(), d.numeroEndereco(), d.bairro(),
                 d.tipoEmpresa(), d.dataNascimento()));
-        asaasCliente.configurarWebhook(criada.apiKey(), urlWebhook, tokenWebhook);
-        AsaasCliente.StatusContaAsaas statusInicial = asaasCliente.consultarStatusConta(criada.apiKey());
 
-        SubcontaAsaas.Situacao situacaoInicial = statusInicial.aprovada()
-                ? SubcontaAsaas.Situacao.PRONTA_PARA_TESTE
-                : statusInicial.rejeitada() ? SubcontaAsaas.Situacao.REJEITADA
-                : SubcontaAsaas.Situacao.DOCUMENTOS_PENDENTES;
-
-        return escrita.execute(st -> {
+        // A apiKey só vem nesta resposta: grava já, com a configuração pendente (NAO_CONFIGURADA), e só depois chama o
+        // webhook e o status. Se eles falharem, o próximo salvar ou sincronizar termina a configuração desta mesma conta.
+        escrita.executeWithoutResult(st -> {
             Instant agora = Instant.now();
             SubcontaAsaas entidade = new SubcontaAsaas(
                     criada.contaId(), criada.walletId(),
@@ -274,17 +293,19 @@ public class OvertrainingPayService {
                     d.bancoCodigo(), d.bancoNome(),
                     mascararAgencia(d.agencia()), mascararConta(d.conta()),
                     d.tipoConta(), d.repasseAutomatico() == null || d.repasseAutomatico(),
-                    situacaoInicial, statusInicial.onboardingUrl(), agora);
+                    SubcontaAsaas.Situacao.NAO_CONFIGURADA, null, agora);
             SubcontaAsaas gravada;
             try {
                 gravada = subcontas.saveAndFlush(entidade);
             } catch (DataIntegrityViolationException e) {
+                // A subconta criada agora fica sem a apiKey: o id (não é segredo) é o que o suporte usa para achá-la.
+                log.warn("Subconta Asaas criada e não gravada (outra criação ganhou): contaId={}", criada.contaId());
                 throw conflito();
             }
             auditoria.registrarEvento("OVERTRAINING_PAY_CONFIGURADO", "OVERTRAINING_PAY", gravada.getId(),
                     "Configurou o Overtraining Pay.");
-            return montarResposta(Optional.of(gravada));
         });
+        return sincronizarStatus();
     }
 
     private OvertrainingPayResposta atualizarSubconta(UUID consultoriaId, SubcontaAsaas snapshot, DadosValidados d,
@@ -292,8 +313,7 @@ public class OvertrainingPayService {
         String novoTokenWebhook = null;
         if (rotacionarWebhook && snapshot.getApiKeyCifrada() != null) {
             novoTokenWebhook = novoToken();
-            String urlWebhook = asaasProperties.urlPublicaEfetiva(infinitePayProperties)
-                    + CAMINHO_WEBHOOK + snapshot.getTokenCaminho();
+            String urlWebhook = urlDoWebhook(snapshot.getTokenCaminho());
             String apiKey = cifra.decifrar(consultoriaId, snapshot.getApiKeyCifrada());
             asaasCliente.configurarWebhook(apiKey, urlWebhook, novoTokenWebhook);
         }
@@ -339,8 +359,11 @@ public class OvertrainingPayService {
                 || s.getSituacao() == SubcontaAsaas.Situacao.ATIVA;
         boolean homologada = s.getSituacao() == SubcontaAsaas.Situacao.ATIVA;
         long liquidadas = cobrancas.countByProvedorAndSituacao(ProvedorAsaas.CODIGO, CobrancaAluno.Situacao.PAGA);
+        // Configuração pendente com a linha gravada: para a tela é a etapa de documentos (o "Sincronizar" a termina).
+        SubcontaAsaas.Situacao situacao = s.getSituacao() == SubcontaAsaas.Situacao.NAO_CONFIGURADA
+                ? SubcontaAsaas.Situacao.DOCUMENTOS_PENDENTES : s.getSituacao();
         return new OvertrainingPayResposta(
-                s.getSituacao().name(),
+                situacao.name(),
                 new Etapas(true, docsAprovados, homologada, homologada),
                 s.getTipoPessoa().name(), s.getDocumentoMascarado(), s.getNomeTitular(), s.getEmailFinanceiro(),
                 s.getTelefoneMascarado(), s.getCep(), s.getEnderecoResumo(), s.getRendaMensalCentavos(),
@@ -379,6 +402,10 @@ public class OvertrainingPayService {
 
     private record SubcontaSnapshot(UUID id, String apiKeyCifrada, String documentoCifrado, String walletId,
                                     String nomeTitular, String emailFinanceiro, SubcontaAsaas.Situacao situacao) {
+    }
+
+    private record StatusSnapshot(String apiKeyCifrada, SubcontaAsaas.Situacao situacao, String tokenCaminho,
+                                  String tokenWebhookCifrado) {
     }
 
     private record TesteSnapshot(String apiKeyCifrada, SubcontaAsaas.SituacaoCobrancaTeste situacao,

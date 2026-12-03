@@ -83,6 +83,8 @@ public final class AsaasFalsa implements AutoCloseable {
     private volatile String onboardingUrl = "https://sandbox.asaas.com/onboarding/doc-teste";
     private volatile String hostDaFatura = "sandbox.asaas.com";
     private final AtomicInteger exclusoesQueFalham = new AtomicInteger();
+    private final AtomicInteger webhooksQueFalham = new AtomicInteger();
+    private final AtomicInteger statusQueFalham = new AtomicInteger();
     private volatile java.util.function.Consumer<String> aoCriarPagamento;
 
     public AsaasFalsa() {
@@ -114,6 +116,8 @@ public final class AsaasFalsa implements AutoCloseable {
         onboardingUrl = "https://sandbox.asaas.com/onboarding/doc-teste";
         hostDaFatura = "sandbox.asaas.com";
         exclusoesQueFalham.set(0);
+        webhooksQueFalham.set(0);
+        statusQueFalham.set(0);
         aoCriarPagamento = null;
     }
 
@@ -126,6 +130,18 @@ public final class AsaasFalsa implements AutoCloseable {
     /** As próximas {@code n} exclusões ({@code DELETE /payments/{id}}) respondem 503, como um Asaas fora do ar. */
     public AsaasFalsa falharProximasExclusoes(int n) {
         exclusoesQueFalham.set(n);
+        return this;
+    }
+
+    /** As próximas {@code n} configurações de webhook ({@code POST /webhooks}) respondem 503. */
+    public AsaasFalsa falharProximosWebhooks(int n) {
+        webhooksQueFalham.set(n);
+        return this;
+    }
+
+    /** As próximas {@code n} consultas de {@code GET /myAccount/status} respondem 503. */
+    public AsaasFalsa falharProximosStatus(int n) {
+        statusQueFalham.set(n);
         return this;
     }
 
@@ -317,6 +333,10 @@ public final class AsaasFalsa implements AutoCloseable {
     }
 
     private void tratarStatus(HttpExchange troca) throws IOException {
+        if (statusQueFalham.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            responder(troca, 503, "{\"errors\":[{\"description\":\"indisponivel\"}]}");
+            return;
+        }
         ObjectNode resp = json.createObjectNode();
         resp.put("general", statusGeneral);
         resp.put("commercialInfo", statusGeneral);
@@ -338,6 +358,10 @@ public final class AsaasFalsa implements AutoCloseable {
     }
 
     private void tratarWebhook(HttpExchange troca, JsonNode corpo, List<String> problemas) throws IOException {
+        if (webhooksQueFalham.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            responder(troca, 503, "{\"errors\":[{\"description\":\"indisponivel\"}]}");
+            return;
+        }
         if (corpo == null || !corpo.isObject()) {
             problemas.add("corpo ausente em POST /webhooks");
         } else {

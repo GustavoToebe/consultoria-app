@@ -49,6 +49,12 @@ jobs:
         run: |
           bash .github/scripts/partes-mudadas.test.sh
           bash .github/scripts/arvore-ja-testada.test.sh
+          bash .github/scripts/migrations-em-ordem.test.sh
+      - name: Migrations novas com número acima da maior da main (só no pull request)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+        run: bash .github/scripts/migrations-em-ordem.sh "$BASE_PR"
       - id: p
         name: O que mudou (api/, app/) desde a base
         env:
@@ -84,7 +90,7 @@ jobs:
       contents: read
       packages: read
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40 # a suíte leva de 23 a 28 min e passou de 30 em 03/12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
@@ -194,7 +200,8 @@ jobs:
           echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
           # O rollback.sh recusa voltar quando este rótulo muda: última migration do app mais a versão da plataforma
           # (as tabelas do módulo auth vivem no schema `plataforma`, com histórico próprio, fora de db/migration).
-          migracao="$(ls api/src/main/resources/db/migration | grep -E '^V[0-9]+__' | sort -V | tail -1 || true)"
+          # As duas pastas (SQL e Java); a maior pelo número da versão.
+          migracao="$(ls api/src/main/resources/db/migration api/src/main/java/db/migration | grep -E '^V[0-9]+__' | sort -t_ -k1.2,1n | tail -1 || true)"
           plataforma="$(sed -n '/<parent>/,/<\/parent>/p' api/pom.xml | sed -n 's|.*<version>\(.*\)</version>.*|\1|p' | head -1)"
           echo "migracao=${migracao}+plataforma-${plataforma}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
