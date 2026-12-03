@@ -203,7 +203,7 @@ export default function SessaoAluno() {
     cartao: (
       <CartaoExercicioDoDia exercicio={pendente} posicao={posicaoDoPendente}
         contagem={contagemDoExercicio(pendente, dia.estaFeita, dia.config.metodologia)}
-        cargaDoDia={dia.cargaDoDia(pendente)} ultima={dia.ultimaCarga(pendente.exercicioId)}
+        cargaDoDia={dia.cargaDoDia(pendente)} placas={dia.placasDoCartao(pendente)} ultima={dia.ultimaCarga(pendente.exercicioId)}
         tipoTrabalho={dia.config.tipoTrabalho} metodologia={dia.config.metodologia}
         descansoNaSerie={!grupoDoPendente || grupoDoPendente.descansoPorSerie}
         href={caminhoDaSessao(sessao.uid, data, pendente.uid)} aoAbrir={() => abrir(pendente.uid)} />
@@ -221,6 +221,7 @@ export default function SessaoAluno() {
         tipoTrabalho={dia.config.tipoTrabalho}
         contagemDe={(e) => contagemDoExercicio(e, dia.estaFeita, dia.config.metodologia)}
         cargaDoDia={dia.cargaDoDia}
+        placasDe={dia.placasDoCartao}
         ultimaCarga={(e) => dia.ultimaCarga(e.exercicioId)}
         href={(e) => caminhoDaSessao(sessao.uid, data, e.uid)}
         aoAbrir={(e) => abrir(e.uid)}

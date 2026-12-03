@@ -16,7 +16,8 @@ import {
  * kg | Placas só aparece no exercício de máquina (`modalidade = MAQUINA`); barra, halter e peso do corpo ficam em kg mesmo
  * com `em_placas` guardado. Na máquina em placas, o bloco da carga de trabalho mostra e recebe placas, mas a base continua em
  * kg e só muda quando o aluno digita ou toca − / +: 62,5 kg aparecem como 13 placas e continuam 62,5 kg ao abrir, focar,
- * minimizar, recarregar e sair. API simulada, só dados fictícios; relógio em 19/10/2026; arredondamento de 2,5 kg.
+ * minimizar, recarregar e sair. Na lista do dia (D22) o cartão da máquina em placas diz a carga de trabalho em placas (só
+ * leitura da base). API simulada, só dados fictícios; relógio em 19/10/2026; arredondamento de 2,5 kg.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (prefixo em `E2E_FASE`, padrão `depois`).
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -76,11 +77,45 @@ const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repet
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 const ultimoRegistro = (page: Page) => page.getByText(/^Último registro: /);
 
-/** Guarda a base do dia no aparelho (só na primeira carga da página: recarregar não a repõe). */
-async function baseGravada(page: Page, kg: number) {
+/** Guarda as bases do dia no aparelho, por uid do exercício (só na primeira carga da página: recarregar não as repõe). */
+async function basesGravadas(page: Page, bases: Record<string, number>) {
+  const valor = Object.fromEntries(Object.entries(bases).map(([uid, kg]) => [`${uid}|${DATA}`, kg]));
   await page.addInitScript(([k, v]) => {
     if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-  }, [CHAVE_DAS_CARGAS, JSON.stringify({ [CHAVE_DA_BASE]: kg })] as const);
+  }, [CHAVE_DAS_CARGAS, JSON.stringify(valor)] as const);
+}
+const baseGravada = (page: Page, kg: number) => basesGravadas(page, { 'ex-leg': kg });
+
+/**
+ * O rodapé de carga dos cartões do exercício na lista do dia ("Carga de trabalho (WS) hoje: …" ou "Última carga: …"). Na
+ * web larga o primeiro exercício por fazer aparece também na 3ª coluna, com o mesmo cartão: vêm todos.
+ */
+const cargaNosCartoes = (page: Page, nome: string) => page.getByRole('link', { name: new RegExp(`^Abrir ${nome}, `) })
+  .getByText(/^(Carga de trabalho \(WS\) hoje|Última carga): /)
+  .allTextContents()
+  .then((t) => t.map((s) => s.replace(/\s+/g, ' ')));
+async function conferirCartao(page: Page, nome: string, esperado: string, quantos = 1) {
+  await expect.poll(() => cargaNosCartoes(page, nome), { message: `cartão de ${nome}` }).toEqual(Array<string>(quantos).fill(esperado));
+}
+/** O valor do rodapé do cartão ("12 placas") numa linha só e dentro do cartão, sem corte. */
+async function conferirValorDoCartao(page: Page, nome: string, valor: string) {
+  const medir = () => page.getByRole('link', { name: new RegExp(`^Abrir ${nome}, `) }).evaluateAll((cartoes, alvo) => cartoes.map((c) => {
+    const normal = (n: Element) => n.textContent?.replace(/\s+/g, ' ');
+    const folha = [...c.querySelectorAll<HTMLElement>('*')].filter((n) => normal(n) === alvo).at(-1);
+    const rc = c.getBoundingClientRect();
+    const rf = folha?.getBoundingClientRect();
+    return {
+      achou: !!folha,
+      linhas: folha ? folha.getClientRects().length : 0,
+      dentro: !!rf && rf.right <= rc.right + 0.5 && rf.left >= rc.left - 0.5,
+      semCorte: !!folha && folha.scrollWidth <= folha.clientWidth + 1,
+    };
+  }), valor);
+  const certo = { achou: true, linhas: 1, dentro: true, semCorte: true };
+  // Espera o cartão assentar (a entrada da lista ainda pode estar sem caixa no primeiro quadro).
+  await expect.poll(async () => { const m = await medir(); return m.length > 0 && m.every((x) => JSON.stringify(x) === JSON.stringify(certo)); },
+    { message: `cartão de ${nome} "${valor}"` }).toBe(true);
+  console.log(`[medida] cartão de ${nome} "${valor}" (${page.viewportSize()?.width} px): ${JSON.stringify(await medir())}`);
 }
 /** Conta cada gravação da base do dia no aparelho (sobrevive ao recarregar), para provar que nada gravou sem o aluno mexer. */
 async function espiarBase(page: Page) {
@@ -180,6 +215,8 @@ for (const largura of [360, 390, 1366]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
     const sufixo = `${largura}-${tema.toLowerCase()}`;
     test(`telas: máquina em placas (minimizada e aberta), em kg com o seletor, peso livre sem seletor e a lista (${sufixo})`, async ({ page }) => {
+      // Supino e halteres com base do dia e "em placas" guardado: o cartão deles fica em kg (D20/D22).
+      await basesGravadas(page, { 'ex-sup': 40, 'ex-hal': 20 });
       const api = await abrir(page, { largura, tema, estado: { placas: tudoEmPlacas(), dias: historico(60, { placas: 12, peso: 5 }) } });
       await page.goto(exercicio('ex-leg'));
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
@@ -198,7 +235,21 @@ for (const largura of [360, 390, 1366]) {
       await semRolagemHorizontal(page);
       await capturar(page, `maquina-placas-bloco-aberto-${sufixo}`);
 
+      // A lista do dia (D22): a base digitada (12 placas = 60 kg) aparece em placas no cartão da máquina (a 3ª coluna só abre
+      // a partir de 1920 px: caso à parte). Peso livre e halter, em kg.
+      await page.goto(LISTA_DO_DIA);
+      await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 12 placas');
+      await conferirCartao(page, 'Supino reto', 'Carga de trabalho (WS) hoje: 40 kg');
+      await conferirCartao(page, 'Supino com halteres', 'Carga de trabalho (WS) hoje: 20 kg');
+      await conferirValorDoCartao(page, 'Leg press', '12 placas');
+      await semRolagemHorizontal(page);
+      await capturar(page, `lista-maquina-placas-${sufixo}`);
+
+      await page.goto(exercicio('ex-leg'));
+      await expect(minimizada(page)).toHaveAccessibleName(/^Carga de trabalho de hoje, 12 placas, /);
       await modo(page).getByRole('radio', { name: 'kg' }).click();
+      await expect(minimizada(page)).toHaveAccessibleName(/^Carga de trabalho de hoje, 60 quilos, /);
+      await minimizada(page).click();
       await expect(baseEmKg(page)).toBeVisible();
       await expect(carga(page, 1)).toBeVisible();
       await semRolagemHorizontal(page);
@@ -211,12 +262,12 @@ for (const largura of [360, 390, 1366]) {
       await semRolagemHorizontal(page);
       await capturar(page, `peso-livre-sem-seletor-${sufixo}`);
 
+      // O Leg press voltou a kg: o cartão volta a dizer a base em kg.
       await page.goto(LISTA_DO_DIA);
-      // Lacuna conhecida (relatada): o cartão da lista do dia mostra a base em kg mesmo com o exercício em placas, porque a
-      // lista (`ExerciciosDoDia` e as rotas) não recebe a escolha de placas. Aqui o Leg press já voltou a kg.
-      await expect(page.getByText(/^Carga de trabalho \(WS\) hoje: 60 kg$/)).toBeVisible();
+      await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 60 kg');
+      await conferirCartao(page, 'Supino reto', 'Carga de trabalho (WS) hoje: 40 kg');
       await semRolagemHorizontal(page);
-      await capturar(page, `lista-do-dia-${sufixo}`);
+      await capturar(page, `lista-maquina-kg-${sufixo}`);
       expect(api.errosDaPagina).toEqual([]);
     });
   }
@@ -443,3 +494,75 @@ test('(d) máquina em kg: o bloco em kg, − e + de 2,5 kg', async ({ page }) =>
   await expect(carga(page, 3)).toHaveAttribute('placeholder', '52,5');
   expect(api.errosDaPagina).toEqual([]);
 });
+
+// ---- (e) Lista do dia (D22): a carga de trabalho do cartão em placas na máquina em placas, só leitura da base ----
+
+test('(e) lista do dia: base de 60 kg na máquina em placas = 12 placas (não 60 kg); peso livre e halter "em placas" em kg', async ({ page }) => {
+  await basesGravadas(page, { 'ex-leg': 60, 'ex-sup': 40, 'ex-hal': 20 });
+  const api = await abrir(page, { estado: { placas: tudoEmPlacas(), dias: historico(60) } });
+  await page.goto(LISTA_DO_DIA);
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 12 placas');
+  await conferirCartao(page, 'Supino reto', 'Carga de trabalho (WS) hoje: 40 kg');
+  await conferirCartao(page, 'Supino com halteres', 'Carga de trabalho (WS) hoje: 20 kg');
+  await expect(page.getByText(/^Carga de trabalho \(WS\) hoje: 60 kg$/)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('(e) lista do dia: base de 62,5 kg = 13 placas; abrir e recarregar a lista não gravam nada e a base segue 62,5 kg', async ({ page }) => {
+  await espiarBase(page);
+  await baseGravada(page, 62.5);
+  const api = await abrir(page, { estado: { placas: [escolha(LEG, true)], dias: historico(60, { placas: 12, peso: 5 }) } });
+  await page.goto(LISTA_DO_DIA);
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 13 placas');
+  await page.reload();
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 13 placas');
+  expect(await gravacoesDaBase(page)).toBe(1); // só a do `baseGravada`, antes de o app abrir
+  expect(await baseNoAparelho(page)).toBe(62.5);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('(e) lista do dia: máquina em kg mostra a base em kg (60 kg)', async ({ page }) => {
+  await baseGravada(page, 60);
+  const api = await abrir(page, { estado: { placas: [escolha(LEG, false)], dias: historico(60, { placas: 12, peso: 5 }) } });
+  await page.goto(LISTA_DO_DIA);
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 60 kg');
+  await expect(page.getByText(/placas?$/)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('(e) 1920 px: o cartão da 3ª coluna segue a regra (lista: Primeiro exercício em placas; exercício: o próximo, peso livre, em kg)', async ({ page }) => {
+  await basesGravadas(page, { 'ex-leg': 60, 'ex-sup': 40 });
+  const api = await abrir(page, { largura: 1920, estado: { placas: tudoEmPlacas(), dias: historico(60) } });
+  await page.goto(LISTA_DO_DIA);
+  const coluna = page.getByRole('complementary', { name: 'Próximo exercício e histórico' });
+  await expect(coluna).toBeVisible();
+  // O Leg press aparece na lista e no "Primeiro exercício" da 3ª coluna, os dois em placas.
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 12 placas', 2);
+  await expect(coluna.getByText(/^Carga de trabalho \(WS\) hoje: 12 placas$/)).toBeVisible();
+  await capturar(page, 'lista-terceira-coluna-1920-claro');
+  await page.goto(exercicio('ex-leg'));
+  await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
+  await conferirCartao(page, 'Supino reto', 'Carga de trabalho (WS) hoje: 40 kg');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('(e) aba Treino no computador (1366 px): a lista da divisão escolhida segue a regra (12 placas; peso livre em kg)', async ({ page }) => {
+  await basesGravadas(page, { 'ex-leg': 60, 'ex-sup': 40 });
+  const api = await abrir(page, { largura: 1366, estado: { placas: tudoEmPlacas(), dias: historico(60) } });
+  await page.goto('/aluno/treino?divisao=sa');
+  await conferirCartao(page, 'Leg press', 'Carga de trabalho (WS) hoje: 12 placas');
+  await conferirCartao(page, 'Supino reto', 'Carga de trabalho (WS) hoje: 40 kg');
+  await capturar(page, 'aba-treino-maquina-placas-1366-claro');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+for (const emPlacasNoRegistro of [true, false]) {
+  const ultima = emPlacasNoRegistro ? '12 placas' : '60 kg';
+  test(`(e) lista do dia sem base: "Última carga: ${ultima}" como antes (o registro dito como foi feito)`, async ({ page }) => {
+    const api = await abrir(page, { estado: { placas: tudoEmPlacas(), dias: historico(60, emPlacasNoRegistro ? { placas: 12, peso: 5 } : undefined) } });
+    await page.goto(LISTA_DO_DIA);
+    await conferirCartao(page, 'Leg press', `Última carga: ${ultima}`);
+    await conferirCartao(page, 'Supino reto', 'Última carga: 40 kg');
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}

@@ -28,6 +28,7 @@ export function ExerciciosDoDia({
   tipoTrabalho,
   contagemDe,
   cargaDoDia,
+  placasDe,
   ultimaCarga,
   href,
   aoAbrir,
@@ -41,6 +42,8 @@ export function ExerciciosDoDia({
   /** "N/M séries" do exercício (`contagemDoExercicio`); na prévia, tudo por fazer. */
   contagemDe: (e: ExercicioPlano) => { total: number; feitas: number };
   cargaDoDia: (e: ExercicioPlano) => number | null;
+  /** Em placas (D22): o peso da placa dos exercícios em placas. A prévia do treinador não passa (fica em kg). */
+  placasDe?: (e: ExercicioPlano) => { pesoKg: number } | null;
   ultimaCarga: (e: ExercicioPlano) => UltimaCarga | null;
   /** Destino do exercício (na web vira `<a href>`); sem ele o cartão só chama `aoAbrir`. */
   href?: (e: ExercicioPlano) => Href;
@@ -63,6 +66,7 @@ export function ExerciciosDoDia({
             posicao={i}
             contagem={contagemDe(e)}
             cargaDoDia={cargaDoDia(e)}
+            placas={placasDe?.(e) ?? null}
             ultima={ultimaCarga(e)}
             tipoTrabalho={tipoTrabalho}
             metodologia={metodologia}

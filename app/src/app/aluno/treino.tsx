@@ -273,6 +273,7 @@ function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessa
       tipoTrabalho={dia.config.tipoTrabalho}
       contagemDe={(e) => contagemDoExercicio(e, dia.estaFeita, dia.config.metodologia)}
       cargaDoDia={dia.cargaDoDia}
+      placasDe={dia.placasDoCartao}
       ultimaCarga={(e) => dia.ultimaCarga(e.exercicioId)}
       href={(e) => caminhoDaSessao(sessao.uid, data, e.uid)}
       aoAbrir={(e) => abrir(e.uid)}

@@ -4,7 +4,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
-import { pesoEfetivoDaPlaca, podeRegistrarEmPlacas } from '../dominio/cargaEmPlacas';
+import { pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { contagemDoExercicio } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
@@ -31,6 +31,7 @@ import { useAreaDaTela } from '../ui/useAreaDaTela';
 import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
 import { Texto } from '../ui/Texto';
 import { BlocoDaCargaDeTrabalho } from './BlocoDaCargaDeTrabalho';
+import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
@@ -205,9 +206,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
   // Placas (D5, D7 e D20): exercício de máquina da biblioteca, com peso e com alguma série sem etapas e de carga legível.
   // Fora da máquina a escolha lembrada (`em_placas`) é ignorada: tudo em kg, sem apagar a escolha.
-  const placasDisponiveis = !!p.placas && !cardio && podeRegistrarEmPlacas({
-    exercicioId: e.exercicioId, modalidade: e.modalidade, comEtapas: e.series.every((s) => !!etapasDaSerie(s) || cargaIlegivel(s)), semCarga,
-  });
+  const placasDisponiveis = !!p.placas && exercicioPodeEmPlacas(e);
   const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
   const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
   const escolhaDePlacas = placasDisponiveis && p.placas

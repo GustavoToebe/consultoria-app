@@ -4,7 +4,8 @@ import type { Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import type { ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
-import { podeTrocarPorQualquerExercicio } from '../dominio/cargaEmPlacas';
+import { pesoEfetivoDaPlaca, podeTrocarPorQualquerExercicio } from '../dominio/cargaEmPlacas';
+import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { ehSerieDeTrabalho, melhorUltimaCarga } from '../dominio/cargas';
 import { configDoTreino } from '../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
@@ -79,6 +80,12 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const cargaDoDia = (e: ExercicioPlano) => {
     const chave = chaveDaBase(e);
     return chave ? aluno.cargasDeTrabalho[chave] ?? null : null;
+  };
+  /** O cartão da lista do dia mostra a carga em placas (D22): o exercício do dia aceita placas e o aluno o escolheu em placas. */
+  const placasDoCartao = (e: ExercicioPlano): { pesoKg: number } | null => {
+    if (!exercicioPodeEmPlacas(e)) return null;
+    const escolha = aluno.placasDoExercicio(e.exercicioId);
+    return escolha.emPlacas ? { pesoKg: pesoEfetivoDaPlaca(escolha.pesoDaPlacaKg) } : null;
   };
   /** A divisão tem alguma série feita nesta data (o ✓ do chip em "Outras datas"). */
   const treinouEm = (d: string) =>
@@ -185,6 +192,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     feitas,
     estaFeita,
     cargaDoDia,
+    placasDoCartao,
     treinouEm,
     ultimaCarga,
     registrar,
