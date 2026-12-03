@@ -72,11 +72,10 @@ for (const [largura, tema] of [...variantes([1280], ['claro', 'escuro']), [390, 
     test.skip(!PASTA, 'sem CAPTURAS_PASTA');
     // Alta o bastante para o selo, o texto e a tabela só para ver caberem juntos (no celular, centrada na tabela).
     await abrirModelo(page, { largura, altura: largura < 768 ? 844 : 1400, modo: 'simples', tema: TEMA[tema], conteudo: semanaDasCapturas() });
-    await abrirExercicio(page, 'Supino inclinado');
-    await expect(page.getByText(/^Este exercício usa: /)).toBeVisible();
-    const tabela = page.getByRole('list', { name: 'Blocos do exercício' });
-    await expect(tabela).toBeVisible();
-    await capturar(page, `avancado-no-simples-${largura}-${tema}`, largura < 768 ? tabela : undefined);
+    // Lista única (03/12): o exercício avançado é uma linha "Avançado" com o resumo e o "Editar no Avançado".
+    const editar = page.getByRole('button', { name: /^Editar no Avançado: Supino inclinado/ });
+    await expect(editar).toBeVisible();
+    await capturar(page, `avancado-no-simples-${largura}-${tema}`, largura < 768 ? editar : undefined);
   });
 }
 

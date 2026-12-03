@@ -1,13 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, ConteudoTreino, EuResponse, Exercicio, ExercicioPlano, PastaResumo, PlanoDetalhe, Receita } from '../src/api/tipos';
+import type { AlunoDetalhe, ConteudoTreino, EuResponse, Exercicio, ExercicioPlano, Grupo, PastaResumo, PlanoDetalhe, Receita } from '../src/api/tipos';
 import type { ModoDoEditor } from '../src/dominio/preferencias';
-import { carga, exercicio, rir, serie, sessao as sessaoDoPlano, tecnica } from '../src/dominio/exemplosDeTreino.apoioTeste';
+import { carga, exercicio, grupo, rir, serie, sessao as sessaoDoPlano, tecnica } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, CONSULTORIA, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
- * Dados e aberturas dos e2e e das capturas do modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`):
+ * Dados e aberturas dos e2e e das capturas do modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md` e
+ * `modo-simples-lista-unica.md`):
  * um modelo de semana com o `?modo=` e a preferência escolhidos pelo teste, a biblioteca, e a pasta do aluno para o
  * "Novo treino". Toda série tem descanso (sem ele o selo "Falta o descanso" ganha do "Avançado"). Só dados fictícios.
  */
@@ -83,7 +84,17 @@ const metodologia = { id: 'r0000000-0000-4000-8000-0000000005a1', nome: 'Metodol
 export function conteudo(...sessoes: ConteudoTreino['sessoes']): ConteudoTreino {
   return { metodologia, objetivo: null, orientacoes: null, sessoes };
 }
-export const dia = (uid: string, nome: string, diaSemana: number, exercicios: ExercicioPlano[]) => sessaoDoPlano(uid, exercicios, [], { nome, diaSemana });
+export const dia = (uid: string, nome: string, diaSemana: number, exercicios: ExercicioPlano[], grupos: Grupo[] = []) => sessaoDoPlano(uid, exercicios, grupos, { nome, diaSemana });
+
+/** Superset criado no Avançado (`ss`): Supino inclinado e Desenvolvimento, simples por série, mas em grupo (linha "Avançado · Superset"). */
+export const GRUPO_DO_SUPERSET = 'ss';
+export const supersetDoAvancado = (): { exercicios: ExercicioPlano[]; grupo: Grupo } => ({
+  exercicios: [
+    exercicio('ss-inclinado', { ...ligado(3), grupoUid: GRUPO_DO_SUPERSET, series: [1, 2, 3].map((n) => ws(`ss-inclinado-${n}`, 8, 10, 90)) }),
+    exercicio('ss-desenvolvimento', { ...ligado(4), grupoUid: GRUPO_DO_SUPERSET, series: [1, 2, 3].map((n) => ws(`ss-desenvolvimento-${n}`, 8, 10, 90)) }),
+  ],
+  grupo: grupo(GRUPO_DO_SUPERSET, 'SUPERSET'),
+});
 
 /** Segunda com o supino simples, o crucifixo simples, o inclinado avançado e o desenvolvimento com dois descansos; quarta vazia. */
 export const semanaDasCapturas = () => conteudo(
@@ -184,10 +195,10 @@ export const naoSalvo = (page: Page) => page.getByText('Alterações não salvas
 
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Lista + inspetor (o editor largo) ou cartões empilhados: decide pelo que está na tela, não pela janela. */
+/** Avançado: lista + inspetor (o editor largo) ou cartões empilhados; decide pelo que está na tela, não pela janela. */
 export const duasColunas = async (page: Page) => (await page.getByRole('group', { name: 'Exercícios da sessão' }).count()) > 0;
 
-/** Escolhe o exercício: o item da lista (duas colunas) ou o "Editar X" do cartão empilhado (se ainda fechado). */
+/** Avançado: escolhe o exercício (item da lista em duas colunas ou "Editar X" do cartão empilhado). No Simples não faz nada (não há o que abrir). */
 export async function abrirExercicio(page: Page, nome: string) {
   const naLista = page.getByRole('button', { name: new RegExp(`^Exercício \\d+ de \\d+: ${esc(nome)}`) });
   if (await duasColunas(page)) { await naLista.first().click(); return; }
@@ -195,25 +206,59 @@ export async function abrirExercicio(page: Page, nome: string) {
   if (await editar.count()) await editar.click();
 }
 
-/** O topo do cartão do exercício (inspetor ou cartão empilhado), pelo `nativeID` `exercicio-<uid>` (`idDoExercicio`). */
+/** O exercício pelo `nativeID` `exercicio-<uid>` (`idDoExercicio`): a linha no Simples, o cartão/inspetor no Avançado. */
 export const topoDo = (page: Page, uid: string): Locator => page.locator(`[id="exercicio-${uid}"]`);
 
-export const linhaSimples = (page: Page, nome: string) => page.getByRole('group', { name: new RegExp(`^Séries de ${esc(nome)}: `) });
-export const controle = (page: Page, campo: string) => page.getByRole('button', { name: new RegExp(`^${esc(campo)}: .*\\. Escolher\\.$`) });
+// ---- Lista única do Simples (`docs/planos/modo-simples-lista-unica.md`) ----
 
-/** Abre um controle da linha simples ("Séries de Supino reto") e escolhe a opção da lista. */
-export async function escolherNaLinha(page: Page, campo: string, opcao: string) {
-  await controle(page, campo).click();
+/** A linha do exercício no Simples ("Exercício 2: Crucifixo"); o `$` não deixa "Crucifixo" casar com "Crucifixo na polia". */
+export const linhaSimples = (page: Page, nome: string) => page.getByRole('group', { name: new RegExp(`^Exercício \\d+: ${esc(nome)}$`) });
+
+export type CampoDaLinha = 'Séries' | 'Repetições' | 'Descanso' | 'Duração';
+/** Campo da linha com o rótulo dentro: o nome acessível é "Séries: 4. Escolher." (o exercício está no grupo da linha). */
+export const controle = (linha: Locator, campo: CampoDaLinha) => linha.getByRole('button', { name: new RegExp(`^${campo}: .*\\. Escolher\\.$`) });
+
+/** Abre um campo da linha e escolhe a opção da lista. */
+export async function escolherNaLinha(linha: Locator, campo: CampoDaLinha, opcao: string) {
+  const page = linha.page();
+  await controle(linha, campo).click();
   await page.getByRole('option', { name: opcao, exact: true }).click();
   await expect(page.getByRole('option')).toHaveCount(0);
 }
 
-/** Abre um controle da linha simples e digita no "Digite ou escolha" (Enter escolhe a opção do que foi digitado). */
-export async function digitarNaLinha(page: Page, campo: string, texto: string) {
-  await controle(page, campo).click();
+/** Abre um campo da linha e digita no "Digite ou escolha" (Enter escolhe a opção do que foi digitado). */
+export async function digitarNaLinha(linha: Locator, campo: CampoDaLinha, texto: string) {
+  const page = linha.page();
+  await controle(linha, campo).click();
   await page.getByRole('textbox', { name: 'Digite ou escolha', exact: true }).fill(texto);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Digite ou escolha', exact: true })).toHaveCount(0);
+}
+
+/** Abre o ⋯ da linha e devolve a folha de ações (título = nome do exercício). */
+export async function menuDaLinha(page: Page, nome: string) {
+  await page.getByRole('button', { name: `Mais ações de ${nome}`, exact: true }).click();
+  const folha = page.getByRole('dialog', { name: nome, exact: true });
+  await expect(folha).toBeVisible();
+  return folha;
+}
+
+/** Item do ⋯ pelo começo do nome (o `ItemDeLista` junta o detalhe: "Mover para cima, Subir X uma posição."). */
+export const acaoDoMenu = (folha: Locator, rotulo: string) => folha.getByRole('button', { name: new RegExp(`^${esc(rotulo)}`) });
+
+/** Os nomes das linhas do Simples, na ordem da tela. */
+export const ordemDaLista = (page: Page) =>
+  page.getByTestId('linha-do-simples').evaluateAll((ls) => ls.map((l) => (l.getAttribute('aria-label') ?? '').replace(/^Exercício \d+: /, '')));
+
+/** Escolhe da biblioteca aberta e adiciona: "Escolher exercício" marca e pede "Adicionar exercício"; "Escolher cardio" adiciona no toque. */
+export async function escolherDaBiblioteca(page: Page, nome: string) {
+  const folha = page.getByRole('dialog', { name: /^Escolher (exercício|cardio)$/ });
+  await expect(folha).toBeVisible();
+  const adicionar = folha.getByRole('button', { name: 'Adicionar exercício', exact: true });
+  const multiplo = (await adicionar.count()) > 0;
+  await folha.getByRole('option', { name: new RegExp(`^${esc(nome)},`) }).click();
+  if (multiplo) await adicionar.click();
+  await expect(folha).toHaveCount(0);
 }
 
 export const semRolagemHorizontal = async (page: Page) =>

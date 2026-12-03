@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 
 import {
-  abrirExercicio, abrirModelo, conteudo, crucifixoRirDiferente, crucifixoRirIgual, dia, linhaSimples, supinoSimples, topoDo, type Tema,
+  abrirExercicio, abrirModelo, conteudo, crucifixoRirDiferente, crucifixoRirIgual, dia, linhaSimples, supinoSimples, type Tema,
 } from './modo-simples.dados';
 
 /**
@@ -31,7 +31,7 @@ for (const largura of [1366, 390]) {
       await abrir(page);
       await abrirExercicio(page, 'Crucifixo');
       const linha = linhaSimples(page, 'Crucifixo');
-      await expect(linha.getByText(largura < 768 ? 'RIR: 0 (Falha)' : '0 (Falha)', { exact: true })).toBeVisible();
+      await expect(linha.getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
       await linha.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await capturar(page, `rir-linha-${largura}-${tema}`);
     });
@@ -49,9 +49,7 @@ for (const largura of [1366, 390]) {
       test.skip(!PASTA, 'sem CAPTURAS_PASTA');
       await abrir(page);
       await abrirExercicio(page, 'Crucifixo na polia');
-      await expect(topoDo(page, 'crucifixo-polia').getByText('Avançado', { exact: true })).toBeVisible();
-      await expect(page.getByText(/^Este exercício usa: RIR diferente por série\./)).toBeVisible();
-      // O selo no topo e, embaixo, o porquê e a tabela só para ver.
+      // Lista única (03/12): a linha "Avançado" traz o resumo e o "Editar no Avançado".
       await page.getByRole('button', { name: 'Editar no Avançado: Crucifixo na polia', exact: true }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await capturar(page, `rir-diferente-${largura}-${tema}`);
     });

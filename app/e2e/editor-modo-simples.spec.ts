@@ -1,26 +1,70 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import type { ExercicioPlano } from '../src/api/tipos';
+import { carga as cargaDe, exercicio, rir, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { linhaDaSerie } from './linhaDaSerie';
 import {
-  abrirExercicio, abrirModelo, bikeSoDuracao, controle, conteudo, crucifixoRirDiferente, crucifixoRirIgual, crucifixoSimples, desenvolvimentoDescansos, dia, digitarNaLinha, duasColunas, escolherNaLinha,
-  esteiraComZona, inclinadoAvancado, linhaDoAviso, linhaSimples, naoSalvo, painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supinoSimples, topoDo,
+  abrirExercicio, abrirModelo, acaoDoMenu, bikeSoDuracao, controle, conteudo, crucifixoRirDiferente, crucifixoRirIgual, crucifixoSimples, desenvolvimentoDescansos, dia,
+  digitarNaLinha, escolherDaBiblioteca, escolherNaLinha, esteiraComZona, GRUPO_DO_SUPERSET, inclinadoAvancado, linhaDoAviso, linhaSimples, menuDaLinha, naoSalvo, ordemDaLista,
+  painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supersetDoAvancado, supinoSimples,
 } from './modo-simples.dados';
 
 /**
- * Modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`, D1 a D16): criar no Simples (uma linha por
- * exercício, herança do de cima), alternar sem mudar o conteúdo, voltar ao Simples com exercício avançado (painel, selo,
- * tabela só para ver, "Editar no Avançado"), o RIR igual na linha e o diferente no Avançado (D19 revista), "RIR (opcional)" pelo ⋯, treino colado com tipos avançados, "Ver como o aluno" igual nos dois modos,
- * repetição inválida, carga opcional, cardio só com duração, descanso com vários valores no Avançado e a linha empilhada em
- * 390. Modelo de semana com a API simulada; só dados fictícios.
+ * Modo Simples do editor de treino como lista única (`docs/planos/modo-simples-lista-unica.md`, antes
+ * `modo-simples-do-editor.md`): uma linha por exercício com Séries, Repetições e Descanso (cardio: Duração) com o rótulo
+ * dentro, o ⋯ (Observação, Carga e RIR opcionais, Mover, Excluir), a linha "Avançado" (e "Avançado · Superset", sem alça)
+ * com "Editar no Avançado", o exercício novo que herda do de cima do mesmo tipo (ou nasce 3 × 10 a 12 × 60 s / 20 min de
+ * cardio), alternar de modo sem mudar o conteúdo, pendência, resumo e prévia, em 390, 1280 e 1440. Modelo de semana com a
+ * API simulada; só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const SALVAR = 'Salvar modelo';
-/** O `MENSAGEM_DE_REPS_INVALIDAS` de `SimplesLinhaDeSeries.tsx` (não importado: o arquivo traz o React Native). */
+/** O `MENSAGEM_DE_REPS_INVALIDAS` de `CamposDaLinhaSimples.tsx` (não importado: o arquivo traz o React Native). */
 const MENSAGEM_DE_REPS_INVALIDAS = 'Use um número (12), uma faixa (8 a 12) ou AMRAP.';
+/** A frase da `ListaSimples` quando a linha cairia no meio de um grupo. */
+const ORDEM_RECUSADA = 'Exercícios em grupo ficam juntos: a ordem não mudou.';
+
+const salvar = (page: Page) => page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+const adicionarExercicio = (page: Page) => page.getByRole('button', { name: 'Adicionar exercício', exact: true }).first().click();
+const adicionarCardio = (page: Page) => page.getByRole('button', { name: 'Adicionar cardio', exact: true }).first().click();
+
+/** Os três campos de força da linha, pelos nomes acessíveis ("Séries: 3. Escolher."). */
+async function esperarForca(linha: Locator, series: string, reps: string, descanso: string) {
+  await expect(controle(linha, 'Séries')).toHaveAccessibleName(`Séries: ${series}. Escolher.`);
+  await expect(controle(linha, 'Repetições')).toHaveAccessibleName(`Repetições: ${reps}. Escolher.`);
+  await expect(controle(linha, 'Descanso')).toHaveAccessibleName(`Descanso: ${descanso}. Escolher.`);
+}
+
+/** Mede se algum texto dentro do alvo está cortado (largura do texto maior que a da caixa). */
+async function cortados(alvo: Locator) {
+  return alvo.evaluate((raiz) => [...raiz.querySelectorAll('*')]
+    .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+    .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+}
+
+/** Segura a alça e leva o ponteiro, em passos, até 4 px abaixo do topo do `alvo` (o mesmo de `arrastar.spec.ts`). */
+async function arrastar(page: Page, alca: Locator, alvo: Locator) {
+  await alca.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const de = (await alca.boundingBox())!;
+  const y = (await alvo.boundingBox())!.y + 4;
+  const x = de.x + de.width / 2;
+  const y0 = de.y + de.height / 2;
+  await page.mouse.move(x, y0);
+  await page.mouse.down();
+  for (let k = 1; k <= 10; k += 1) await page.mouse.move(x, y0 + ((y - y0) * k) / 10);
+  await page.mouse.up();
+}
+
+/** O superset do Avançado com nomes próprios (não colidem com os da biblioteca nas outras linhas). */
+function superset() {
+  const { exercicios: [a, b], grupo } = supersetDoAvancado();
+  return { exercicios: [{ ...a, nome: 'Remada curvada' }, { ...b, nome: 'Puxada alta' }], grupo };
+}
 
 for (const largura of [1280, 390]) {
-  test(`criar no simples: dia vazio, herança do de cima e o PUT com 4 séries WS 10 a 12 e 90 s (${largura}px)`, async ({ page }) => {
+  test(`criar no simples: dia vazio, nasce 3 × 10 a 12 × 60 s, edição na linha e herança do de cima do mesmo tipo (${largura}px)`, async ({ page }) => {
     const { api, salvos } = await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [])) });
     await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
@@ -35,58 +79,75 @@ for (const largura of [1280, 390]) {
     const busca = page.getByRole('textbox', { name: 'Buscar exercício', exact: true });
     await busca.fill('supino');
     await busca.press('Enter');
-    const folha = page.getByRole('dialog', { name: 'Escolher exercício' });
-    await expect(folha.getByRole('textbox', { name: 'Buscar na biblioteca' })).toHaveValue('supino');
-    await folha.getByRole('option', { name: /^Supino reto,/ }).click();
-    await folha.getByRole('button', { name: 'Adicionar exercício', exact: true }).click();
-    await expect(folha).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Escolher exercício' }).getByRole('textbox', { name: 'Buscar na biblioteca' })).toHaveValue('supino');
+    await escolherDaBiblioteca(page, 'Supino reto');
 
-    await abrirExercicio(page, 'Supino reto');
-    await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
-    await escolherNaLinha(page, 'Séries de Supino reto', '4');
-    await escolherNaLinha(page, 'Repetições de Supino reto', '10 a 12');
-    // Descanso digitado do jeito tolerante ("1 min 30"): a linha mostra o texto curto de 90 s.
-    await digitarNaLinha(page, 'Descanso de Supino reto', '1 min 30');
-    await expect(linhaSimples(page, 'Supino reto')).toHaveAccessibleName(/^Séries de Supino reto: 4 séries de WS, 10 a 12 repetições, descanso 90 s/);
+    // Primeiro da sessão: nasce com 3 × 10 a 12 × 60 s, sem pendência.
+    const supino = linhaSimples(page, 'Supino reto');
+    await expect(supino).toBeVisible();
+    await esperarForca(supino, '3', '10 a 12', '60 s');
+    await expect(supino.getByTestId('campo-invalido')).toHaveCount(0);
+    await escolherNaLinha(supino, 'Séries', '4');
+    await escolherNaLinha(supino, 'Repetições', '8 a 10');
+    // Descanso digitado do jeito tolerante ("1 min 30"): o campo mostra o texto curto de 90 s.
+    await digitarNaLinha(supino, 'Descanso', '1 min 30');
+    await esperarForca(supino, '4', '8 a 10', '90 s');
     await expect(naoSalvo(page).first()).toBeVisible();
 
-    // O segundo nasce com as séries, as repetições e o descanso do de cima (D9).
-    await page.getByRole('button', { name: 'Adicionar exercício', exact: true }).first().click();
-    await folha.getByRole('option', { name: /^Crucifixo,/ }).click();
-    await folha.getByRole('button', { name: 'Adicionar exercício', exact: true }).click();
-    await abrirExercicio(page, 'Crucifixo');
-    await expect(linhaSimples(page, 'Crucifixo')).toHaveAccessibleName(/^Séries de Crucifixo: 4 séries de WS, 10 a 12 repetições, descanso 90 s/);
+    // O segundo herda séries, repetições e descanso do de cima.
+    await adicionarExercicio(page);
+    await escolherDaBiblioteca(page, 'Crucifixo');
+    await esperarForca(linhaSimples(page, 'Crucifixo'), '4', '8 a 10', '90 s');
+    // Cardio sem cardio acima: 1 bloco contínuo de 20 min, só a Duração.
+    await adicionarCardio(page);
+    await escolherDaBiblioteca(page, 'Bike');
+    const bike = linhaSimples(page, 'Bike');
+    await expect(controle(bike, 'Duração')).toHaveAccessibleName('Duração: 20 min. Escolher.');
+    await expect(controle(bike, 'Séries')).toHaveCount(0);
+    await expect(bike.getByText('Cardio', { exact: true })).toBeVisible();
+    // Força depois do cardio: herda do de força mais próximo (pula o cardio).
+    await adicionarExercicio(page);
+    await escolherDaBiblioteca(page, 'Desenvolvimento');
+    await esperarForca(linhaSimples(page, 'Desenvolvimento'), '4', '8 a 10', '90 s');
+    expect(await ordemDaLista(page)).toEqual(['Supino reto', 'Crucifixo', 'Bike', 'Desenvolvimento']);
     await semRolagemHorizontal(page);
 
-    await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+    await salvar(page);
     await expect.poll(() => salvos.length).toBe(1);
     const [peito] = salvos[0].sessoes;
-    expect(peito.exercicios.map((e) => e.nome)).toEqual(['Supino reto', 'Crucifixo']);
-    for (const e of peito.exercicios) {
+    expect(peito.exercicios.map((e) => e.nome)).toEqual(['Supino reto', 'Crucifixo', 'Bike', 'Desenvolvimento']);
+    for (const e of peito.exercicios.filter((x) => x.modalidade !== 'CARDIO')) {
       expect(e.series).toHaveLength(4);
       // Nasce sem RIR nem observação (a metodologia padrão daria RIR 0 à WS): o exercício criado no Simples é simples (D19).
-      for (const s of e.series) expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 10, repsMax: 12, descansoSegundos: 90, esforco: null, alvoExtra: null });
+      for (const s of e.series) expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 8, repsMax: 10, descansoSegundos: 90, esforco: null, alvoExtra: null });
       expect(new Set(e.series.map((s) => s.uid)).size).toBe(4);
     }
+    const [blocoDaBike] = peito.exercicios[2].series;
+    expect(peito.exercicios[2].series).toHaveLength(1);
+    expect(blocoDaBike.cardio).toMatchObject({ duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null });
 
     // No Avançado é um bloco só de 4 séries, com o mesmo descanso.
     await radioDoModo(page, 'Avançado').click();
     await expect(page).toHaveURL(/modo=avancado/);
     await abrirExercicio(page, 'Supino reto');
-    await expect(linhaDaSerie(page, /^Série 1 · WS.*, 4 séries, repetições 10 a 12.*, descanso 1 min 30 s/)).toBeVisible();
+    await expect(linhaDaSerie(page, /^Série 1 · WS.*, 4 séries, repetições 8 a 10.*, descanso 1 min 30 s/)).toBeVisible();
     await expect(linhaDaSerie(page, /^Série 2/)).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`alternar Avançado → Simples → Avançado não muda o conteúdo nem marca alteração (${largura}px)`, async ({ page }) => {
-    const { api, salvos } = await abrirModelo(page, { largura, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), inclinadoAvancado(), paralelasRestPause()])) });
+  test(`alternar Avançado → Simples → Avançado não muda o conteúdo nem marca alteração, com o superset (${largura}px)`, async ({ page }) => {
+    const ss = superset();
+    const { api, salvos } = await abrirModelo(page, {
+      largura, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), inclinadoAvancado(), paralelasRestPause(), ...ss.exercicios], [ss.grupo])),
+    });
     // Preferência nula e sem `?modo=`: o editor de sempre (D6).
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
     await radioDoModo(page, 'Simples').click();
     await painelDeVoltar(page).getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
     await expect(radioDoModo(page, 'Simples')).toBeChecked();
     await expect(page).toHaveURL(/modo=simples/);
+    expect(await ordemDaLista(page)).toEqual(['Supino reto', 'Supino inclinado', 'Paralelas', 'Remada curvada', 'Puxada alta']);
     await expect(naoSalvo(page)).toHaveCount(0);
     await radioDoModo(page, 'Avançado').click();
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
@@ -95,7 +156,7 @@ for (const largura of [1280, 390]) {
     // O conteúdo é o gravado: nada a salvar (o Salvar não manda PUT quando o rascunho é igual ao salvo).
     await expect(naoSalvo(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Desfazer: / })).toHaveCount(0);
-    await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+    await salvar(page);
     await page.waitForTimeout(600);
     expect(salvos).toHaveLength(0);
     // E o avançado continua com o aquecimento, o Back off e o rest-pause.
@@ -106,7 +167,7 @@ for (const largura of [1280, 390]) {
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`voltar ao simples com exercício avançado: painel, selo, tabela só para ver e "Editar no Avançado" (${largura}px)`, async ({ page }) => {
+  test(`voltar ao simples com exercício avançado: aviso, linha "Avançado" com o resumo e "Editar no Avançado" (${largura}px)`, async ({ page }) => {
     const { api } = await abrirModelo(page, { largura, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), inclinadoAvancado(), paralelasRestPause(), esteiraComZona()])) });
     await radioDoModo(page, 'Simples').click();
     const painel = painelDeVoltar(page);
@@ -135,30 +196,205 @@ for (const largura of [1280, 390]) {
     await radioDoModo(page, 'Simples').click();
     await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
     await expect(radioDoModo(page, 'Simples')).toBeChecked();
-    if (await duasColunas(page)) {
-      await expect(page.getByRole('button', { name: /^Exercício 2 de 4: Supino inclinado/ })).toContainText('Avançado');
-    }
-    await abrirExercicio(page, 'Supino inclinado');
-    await expect(topoDo(page, 'inclinado').getByText('Avançado', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Este exercício usa: 2 séries de aquecimento · FS · Back off\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
-    // A tabela de sempre, só para ver: itens de lista, sem abrir, sem "+ Nova série" nem receita.
-    const blocos = page.getByRole('list', { name: 'Blocos do exercício' });
-    await expect(blocos.getByRole('listitem').first()).toBeVisible();
-    await expect(page.getByTestId('nova-serie')).toHaveCount(0);
+    // Lista única: sem painel do exercício nem tabela de séries; o avançado é uma linha com o selo e o resumo.
+    await expect(page.getByRole('list', { name: 'Blocos do exercício' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nova série', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Usar receita de séries', exact: true })).toHaveCount(0);
-    await expect(linhaSimples(page, 'Supino inclinado')).toHaveCount(0);
+    for (const nome of ['Supino inclinado', 'Paralelas', 'Esteira']) {
+      const linha = linhaSimples(page, nome);
+      await expect(linha.getByText('Avançado', { exact: true })).toBeVisible();
+      await expect(linha.getByRole('button', { name: `Editar no Avançado: ${nome}`, exact: true })).toBeVisible();
+      await expect(linha.getByRole('button', { name: /^(Séries|Repetições|Descanso|Duração): / })).toHaveCount(0);
+    }
+    await expect(linhaSimples(page, 'Supino inclinado').getByText(/Aquec/)).toBeVisible();
+    await expect(linhaSimples(page, 'Supino reto').getByText('Avançado', { exact: true })).toHaveCount(0);
+    await esperarForca(linhaSimples(page, 'Supino reto'), '4', '10 a 12', '90 s');
     await semRolagemHorizontal(page);
 
     await page.getByRole('button', { name: 'Editar no Avançado: Supino inclinado', exact: true }).click();
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
     await expect(page.getByRole('button', { name: 'Nova série', exact: true })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Blocos do exercício' })).toHaveCount(0);
     await expect(naoSalvo(page)).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });
 }
+
+test('superset do Avançado no Simples: linha "Avançado · Superset" sem alça, linhas juntas; arrastar, mover, adicionar e excluir nunca desmontam o grupo', async ({ page }) => {
+  const ss = superset();
+  const { api, salvos } = await abrirModelo(page, {
+    largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), ...ss.exercicios, crucifixoSimples()], [ss.grupo])),
+  });
+  expect(await ordemDaLista(page)).toEqual(['Supino reto', 'Remada curvada', 'Puxada alta', 'Crucifixo']);
+  for (const nome of ['Remada curvada', 'Puxada alta']) {
+    const linha = linhaSimples(page, nome);
+    await expect(linha.getByText('Avançado · Superset', { exact: true })).toBeVisible();
+    await expect(linha.getByTestId('alca-de-arraste')).toHaveCount(0);
+    await expect(linha.getByRole('button', { name: `Editar no Avançado: ${nome}`, exact: true })).toBeVisible();
+    await expect(linha.getByRole('button', { name: /^Séries: / })).toHaveCount(0);
+  }
+  for (const nome of ['Supino reto', 'Crucifixo']) await expect(linhaSimples(page, nome).getByTestId('alca-de-arraste')).toHaveCount(1);
+
+  // O ⋯ da linha do grupo não move, não leva a outra sessão nem exclui (isso é do Avançado).
+  const menuDoGrupo = await menuDaLinha(page, 'Remada curvada');
+  await expect(acaoDoMenu(menuDoGrupo, 'Observação para o aluno')).toBeVisible();
+  for (const rotulo of ['Mover para cima', 'Mover para baixo', 'Mover para outra sessão', 'Excluir exercício']) await expect(acaoDoMenu(menuDoGrupo, rotulo)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menuDoGrupo).toHaveCount(0);
+
+  // Soltar o Crucifixo entre a Remada e a Puxada é recusado: a ordem não muda.
+  await arrastar(page, linhaSimples(page, 'Crucifixo').getByTestId('alca-de-arraste'), linhaSimples(page, 'Puxada alta'));
+  await expect(page.getByText(ORDEM_RECUSADA, { exact: true }).first()).toBeVisible();
+  expect(await ordemDaLista(page)).toEqual(['Supino reto', 'Remada curvada', 'Puxada alta', 'Crucifixo']);
+  await expect(naoSalvo(page)).toHaveCount(0);
+
+  // Mover pelo ⋯: a linha solta passa por cima do grupo inteiro.
+  await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'Mover para cima').click();
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Supino reto', 'Crucifixo', 'Remada curvada', 'Puxada alta']);
+  await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Mover para baixo').click();
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Crucifixo', 'Supino reto', 'Remada curvada', 'Puxada alta']);
+  await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Mover para baixo').click();
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto']);
+
+  // Excluir outra linha e desfazer: o grupo fica.
+  await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'Excluir exercício').click();
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Remada curvada', 'Puxada alta', 'Supino reto']);
+  await page.getByRole('button', { name: /^Desfazer: / }).first().click();
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto']);
+
+  // Adicionar vai para o fim, sem tocar no grupo.
+  await adicionarExercicio(page);
+  await escolherDaBiblioteca(page, 'Supino inclinado');
+  await expect.poll(() => ordemDaLista(page)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto', 'Supino inclinado']);
+  for (const nome of ['Remada curvada', 'Puxada alta']) await expect(linhaSimples(page, nome).getByText('Avançado · Superset', { exact: true })).toBeVisible();
+
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const [peito] = salvos[0].sessoes;
+  expect(peito.exercicios.map((e) => e.nome)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto', 'Supino inclinado']);
+  expect(peito.exercicios.map((e) => e.grupoUid ?? null)).toEqual([null, GRUPO_DO_SUPERSET, GRUPO_DO_SUPERSET, null, null]);
+  expect(peito.grupos).toEqual([expect.objectContaining({ uid: GRUPO_DO_SUPERSET, tecnica: 'SUPERSET' })]);
+
+  // Ida e volta ao Avançado: o grupo e a ordem ficam.
+  await radioDoModo(page, 'Avançado').click();
+  await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+  await radioDoModo(page, 'Simples').click();
+  await painelDeVoltar(page).getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
+  await expect(radioDoModo(page, 'Simples')).toBeChecked();
+  expect(await ordemDaLista(page)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto', 'Supino inclinado']);
+  await expect(naoSalvo(page)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('exercício novo herda do de cima do mesmo tipo só séries, repetições e descanso (sem carga, RIR nem observação), pulando o grupo e o cardio', async ({ page }) => {
+  const ss = superset();
+  // Base com tudo o que NÃO deve passar: RIR 2, carga fixa de 20 kg e observação.
+  const base: ExercicioPlano = exercicio('base', {
+    exercicioId: null, nome: 'Crucifixo com tudo', observacao: 'Desça devagar.',
+    series: [1, 2, 3].map((n) => serie(`base-${n}`, { repsMin: 12, repsMax: 15, descansoSegundos: 60, esforco: rir(2), carga: { ...cargaDe('CARGA_FIXA'), valorKg: 20 } })),
+  });
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [base, ...ss.exercicios], [ss.grupo])) });
+  const daBase = linhaSimples(page, 'Crucifixo com tudo');
+  await expect(daBase.getByText('Carga 20 kg', { exact: true })).toBeVisible();
+  await expect(daBase.getByText('RIR 2', { exact: true })).toBeVisible();
+
+  // Depois do superset (avançado, não serve de base): herda do "Crucifixo com tudo".
+  await adicionarExercicio(page);
+  await escolherDaBiblioteca(page, 'Supino reto');
+  const supino = linhaSimples(page, 'Supino reto');
+  await esperarForca(supino, '3', '12 a 15', '60 s');
+  await expect(supino.getByText(/Carga|RIR|Desça devagar/)).toHaveCount(0);
+  // Cardio: o primeiro nasce com 20 min; o seguinte herda a duração do cardio de cima.
+  await adicionarCardio(page);
+  await escolherDaBiblioteca(page, 'Bike');
+  const bike = linhaSimples(page, 'Bike');
+  await expect(controle(bike, 'Duração')).toHaveAccessibleName('Duração: 20 min. Escolher.');
+  await escolherNaLinha(bike, 'Duração', '30 min');
+  await adicionarCardio(page);
+  await escolherDaBiblioteca(page, 'Esteira');
+  await expect(controle(linhaSimples(page, 'Esteira'), 'Duração')).toHaveAccessibleName('Duração: 30 min. Escolher.');
+  // Força depois de dois cardios: herda do Supino (o de força mais próximo).
+  await escolherNaLinha(supino, 'Séries', '4');
+  await adicionarExercicio(page);
+  await escolherDaBiblioteca(page, 'Desenvolvimento');
+  await esperarForca(linhaSimples(page, 'Desenvolvimento'), '4', '12 a 15', '60 s');
+
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const porNome = new Map(salvos[0].sessoes[0].exercicios.map((e) => [e.nome, e]));
+  for (const [nome, n] of [['Supino reto', 4], ['Desenvolvimento', 4]] as const) {
+    const e = porNome.get(nome)!;
+    expect(e.observacao ?? null).toBeNull();
+    expect(e.series).toHaveLength(n);
+    for (const s of e.series) {
+      expect(s).toMatchObject({ repsMin: 12, repsMax: 15, descansoSegundos: 60, esforco: null, alvoExtra: null });
+      expect(s.carga?.modo).not.toBe('CARGA_FIXA');
+    }
+  }
+  expect(porNome.get('Bike')!.series.map((s) => s.cardio?.duracaoMin)).toEqual([30]);
+  expect(porNome.get('Esteira')!.series.map((s) => s.cardio?.duracaoMin)).toEqual([30]);
+  // A base não muda.
+  expect(porNome.get('Crucifixo com tudo')!.series.map((s) => s.esforco)).toEqual(Array(3).fill({ rir: 2, rpe: null }));
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('sem um do mesmo tipo acima (só o superset): força nasce 3 × 10 a 12 × 60 s e cardio 1 bloco contínuo de 20 min (390px)', async ({ page }) => {
+  const ss = superset();
+  const { api, salvos } = await abrirModelo(page, { largura: 390, modo: 'simples', conteudo: conteudo(dia('seg', 'Costas', 1, ss.exercicios, [ss.grupo])) });
+  await adicionarCardio(page);
+  await escolherDaBiblioteca(page, 'Esteira');
+  const esteira = linhaSimples(page, 'Esteira');
+  await expect(controle(esteira, 'Duração')).toHaveAccessibleName('Duração: 20 min. Escolher.');
+  await expect(esteira.getByText('Avançado', { exact: true })).toHaveCount(0);
+  await adicionarExercicio(page);
+  await escolherDaBiblioteca(page, 'Supino reto');
+  const supino = linhaSimples(page, 'Supino reto');
+  await esperarForca(supino, '3', '10 a 12', '60 s');
+  await expect(supino.getByTestId('campo-invalido')).toHaveCount(0);
+  await semRolagemHorizontal(page);
+
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const porNome = new Map(salvos[0].sessoes[0].exercicios.map((e) => [e.nome, e]));
+  const blocos = porNome.get('Esteira')!.series;
+  expect(blocos).toHaveLength(1);
+  expect(blocos[0].cardio).toMatchObject({ duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null });
+  const series = porNome.get('Supino reto')!.series;
+  expect(series).toHaveLength(3);
+  for (const s of series) expect(s).toMatchObject({ tipo: 'WORKING', repsMin: 10, repsMax: 12, descansoSegundos: 60, esforco: null });
+  expect(salvos[0].sessoes[0].exercicios.filter((e) => e.grupoUid === GRUPO_DO_SUPERSET).map((e) => e.nome)).toEqual(['Remada curvada', 'Puxada alta']);
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('Observação pelo ⋯ abre a folha e aparece na linha; a lista de repetições traz os atalhos e o AMRAP; Desfazer volta o campo', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
+  const linha = linhaSimples(page, 'Supino reto');
+  await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Observação para o aluno').click();
+  const folha = page.getByRole('dialog', { name: 'Observação para o aluno' });
+  await expect(folha).toBeVisible();
+  await folha.getByRole('textbox', { name: 'Observação para o aluno' }).fill('Desça em 3 segundos.');
+  await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(linha.getByText(/“Desça em 3 segundos\.”/)).toBeVisible();
+
+  await controle(linha, 'Repetições').click();
+  for (const opcao of ['6 a 8', '8 a 10', '10 a 12', '12 a 15', 'AMRAP']) await expect(page.getByRole('option', { name: opcao, exact: true })).toBeVisible();
+  await page.getByRole('option', { name: 'AMRAP', exact: true }).click();
+  await expect(controle(linha, 'Repetições')).toHaveAccessibleName('Repetições: AMRAP. Escolher.');
+  await page.getByRole('button', { name: /^Desfazer: / }).first().click();
+  await expect(controle(linha, 'Repetições')).toHaveAccessibleName('Repetições: 10 a 12. Escolher.');
+  await escolherNaLinha(linha, 'Repetições', 'AMRAP');
+
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const [e] = salvos[0].sessoes[0].exercicios;
+  expect(e.observacao).toBe('Desça em 3 segundos.');
+  for (const s of e.series) expect(s.amrap).toBe(true);
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
 
 test('RIR igual em todas as séries é simples, editável e com o RIR na linha; RIR diferente é Avançado (D19 revista)', async ({ page }) => {
   const { api, salvos } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoRirIgual(), crucifixoRirDiferente()])) });
@@ -171,21 +407,19 @@ test('RIR igual em todas as séries é simples, editável e com o RIR na linha; 
   await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
-  await abrirExercicio(page, 'Crucifixo');
   const linha = linhaSimples(page, 'Crucifixo');
-  await expect(linha).toHaveAccessibleName(/^Séries de Crucifixo: 3 séries de WS, 12 a 15 repetições, descanso 60 s, RIR 0 \(Falha\)$/);
-  await expect(linha.getByText('0 (Falha)', { exact: true })).toBeVisible();
-  await expect(topoDo(page, 'crucifixo-rir').getByText('Avançado', { exact: true })).toHaveCount(0);
+  await esperarForca(linha, '3', '12 a 15', '60 s');
+  await expect(linha.getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
+  await expect(linha.getByText('Avançado', { exact: true })).toHaveCount(0);
   // De 3 para 4 séries a nova leva o mesmo RIR.
-  await escolherNaLinha(page, 'Séries de Crucifixo', '4');
+  await escolherNaLinha(linha, 'Séries', '4');
 
-  await abrirExercicio(page, 'Crucifixo na polia');
-  await expect(topoDo(page, 'crucifixo-polia').getByText('Avançado', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Este exercício usa: RIR diferente por série\. No modo Simples ele fica só para ver\.$/)).toBeVisible();
-  await expect(linhaSimples(page, 'Crucifixo na polia')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Editar no Avançado: Crucifixo na polia', exact: true })).toBeVisible();
+  const polia = linhaSimples(page, 'Crucifixo na polia');
+  await expect(polia.getByText('Avançado', { exact: true })).toBeVisible();
+  await expect(polia.getByRole('button', { name: /^Séries: / })).toHaveCount(0);
+  await expect(polia.getByRole('button', { name: 'Editar no Avançado: Crucifixo na polia', exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await salvar(page);
   await expect.poll(() => salvos.length).toBe(1);
   const [peito] = salvos[0].sessoes;
   expect(peito.exercicios.find((e) => e.nome === 'Crucifixo')?.series.map((s) => s.esforco)).toEqual(Array(4).fill({ rir: 0, rpe: null }));
@@ -196,7 +430,7 @@ test('RIR igual em todas as séries é simples, editável e com o RIR na linha; 
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é simples, com "0 (Falha)" na linha; a com aquecimento e Back off é Avançado', async ({ page }) => {
+test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é simples, com "RIR 0 (Falha)" na linha; a com aquecimento e Back off é Avançado', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(), preferencias: { modoDoEditor: 'SIMPLES' } });
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
   await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
@@ -216,35 +450,27 @@ test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é s
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
 
   // O importador usa o RIR 0 que a metodologia padrão dá à WS: igual nas três séries, a linha o mostra (D19 revista).
-  await abrirExercicio(page, 'Puxada fictícia');
   const puxada = linhaSimples(page, 'Puxada fictícia');
-  await expect(puxada).toHaveAccessibleName(/^Séries de Puxada fictícia: 3 séries de WS, 8 a 12 repetições, .*, RIR 0 \(Falha\)$/);
-  await expect(puxada.getByText('0 (Falha)', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Este exercício usa:/)).toHaveCount(0);
+  await expect(controle(puxada, 'Séries')).toHaveAccessibleName('Séries: 3. Escolher.');
+  await expect(controle(puxada, 'Repetições')).toHaveAccessibleName('Repetições: 8 a 12. Escolher.');
+  await expect(puxada.getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
+  await expect(puxada.getByText('Avançado', { exact: true })).toHaveCount(0);
 
-  await abrirExercicio(page, 'Remada fictícia na polia');
-  await expect(page.getByText(/^Este exercício usa: 1 série de aquecimento · FS · Back off · RIR diferente por série\./)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Editar no Avançado: Remada fictícia na polia', exact: true })).toBeVisible();
-  await expect(linhaSimples(page, 'Remada fictícia na polia')).toHaveCount(0);
-  // D7: o selo "Avançado" no exercício (o de situação, se houver, vem antes; aqui não há pendência).
-  await expect(page.getByRole('button', { name: 'Excluir exercício: Remada fictícia na polia' })).toBeVisible();
-  await expect(page.locator(`[id^="exercicio-"]`).filter({ hasText: 'Remada fictícia na polia' }).getByText('Avançado', { exact: true })).toBeVisible();
-  // E na lista da esquerda (duas colunas): só a Remada.
-  await expect(page.getByRole('button', { name: /^Exercício 1 de 2: Remada fictícia na polia/ })).toContainText('Avançado');
-  await expect(page.getByRole('button', { name: /^Exercício 2 de 2: Puxada fictícia/ })).not.toContainText('Avançado');
+  const remada = linhaSimples(page, 'Remada fictícia na polia');
+  await expect(remada.getByText('Avançado', { exact: true })).toBeVisible();
+  await expect(remada.getByRole('button', { name: 'Editar no Avançado: Remada fictícia na polia', exact: true })).toBeVisible();
+  await expect(remada.getByRole('button', { name: /^Séries: / })).toHaveCount(0);
+  expect(await ordemDaLista(page)).toEqual(['Remada fictícia na polia', 'Puxada fictícia']);
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });
 
 test('RIR opcional pelo ⋯: o mesmo RIR em todas as séries, a série nova o leva, e tirar limpa todas', async ({ page }) => {
   const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [crucifixoSimples()])) });
-  await abrirExercicio(page, 'Crucifixo');
   const linha = linhaSimples(page, 'Crucifixo');
-  await expect(linha).toHaveAccessibleName(/descanso 60 s$/);
   await expect(linha.getByText(/RIR/)).toHaveCount(0);
   const abrirFolha = async () => {
-    await page.getByRole('button', { name: 'Mais ações de Crucifixo', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Crucifixo' }).getByRole('button', { name: /^RIR \(opcional\)/ }).click();
+    await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'RIR (opcional)').click();
     const folha = page.getByRole('dialog', { name: 'RIR (opcional)' });
     await expect(folha).toBeVisible();
     return folha;
@@ -252,22 +478,22 @@ test('RIR opcional pelo ⋯: o mesmo RIR em todas as séries, a série nova o le
   let folha = await abrirFolha();
   await expect(folha.getByText('Vale para as 3 séries. “—” tira o RIR de todas.', { exact: true })).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Tirar o RIR de todas as séries', exact: true })).toHaveCount(0);
-  await controle(page, 'RIR de Crucifixo').click();
+  await folha.getByRole('button', { name: /^RIR de Crucifixo: .*\. Escolher\.$/ }).click();
   await page.getByRole('option', { name: '2', exact: true }).click();
   await folha.getByRole('button', { name: 'Aplicar RIR', exact: true }).click();
   await expect(folha).toHaveCount(0);
-  await expect(linha).toHaveAccessibleName(/, RIR 2$/);
+  await expect(linha.getByText('RIR 2', { exact: true })).toBeVisible();
   // De 3 para 4: a série nova leva o RIR.
-  await escolherNaLinha(page, 'Séries de Crucifixo', '4');
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await escolherNaLinha(linha, 'Séries', '4');
+  await salvar(page);
   await expect.poll(() => salvos.length).toBe(1);
   expect(salvos[0].sessoes[0].exercicios[0].series.map((s) => s.esforco)).toEqual(Array(4).fill({ rir: 2, rpe: null }));
 
   folha = await abrirFolha();
   await folha.getByRole('button', { name: 'Tirar o RIR de todas as séries', exact: true }).click();
   await expect(folha).toHaveCount(0);
-  await expect(linha).toHaveAccessibleName(/descanso 60 s$/);
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await expect(linha.getByText(/RIR/)).toHaveCount(0);
+  await salvar(page);
   await expect.poll(() => salvos.length).toBe(2);
   const series = salvos[1].sessoes[0].exercicios[0].series;
   expect(series).toHaveLength(4);
@@ -276,42 +502,43 @@ test('RIR opcional pelo ⋯: o mesmo RIR em todas as séries, a série nova o le
   expect(api.naoTratadas).toEqual([]);
 });
 
-/** Mede a caixa de um elemento e se algum texto dentro dele está cortado (largura do texto maior que a da caixa). */
-async function cortados(alvo: import('@playwright/test').Locator) {
-  return alvo.evaluate((raiz) => [...raiz.querySelectorAll('*')]
-    .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
-    .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
-}
+test('carga opcional pelo ⋯: 20 kg vira CARGA_FIXA em todas as séries e aparece na linha', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
+  await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Carga (opcional)').click();
+  const folha = page.getByRole('dialog', { name: 'Carga (opcional)' });
+  await expect(folha.getByText('Vale para as 4 séries. Vazio: a carga fica como está.', { exact: true })).toBeVisible();
+  await folha.getByRole('textbox', { name: 'Carga' }).fill('20');
+  await folha.getByRole('button', { name: 'Aplicar carga', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(linhaSimples(page, 'Supino reto').getByText('Carga 20 kg', { exact: true })).toBeVisible();
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const series = salvos[0].sessoes[0].exercicios[0].series;
+  expect(series).toHaveLength(4);
+  for (const s of series) expect(s.carga).toMatchObject({ modo: 'CARGA_FIXA', valorKg: 20 });
+  for (const s of series) expect(s).toMatchObject({ repsMin: 10, repsMax: 12, descansoSegundos: 90 });
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
 
-test('largura do RIR: 1280 numa linha só, sem corte e da mesma altura; 390 empilha, sem rolagem e sem corte, com e sem RIR', async ({ page }) => {
-  // O mais apertado: carga fixa de 20 kg e "0 (Falha)" na mesma linha.
+test('largura: 1280 com carga e RIR na linha sem corte e o ⓘ inteiro na janela; 390 empilha sem rolagem e sem corte', async ({ page }) => {
+  // O mais apertado: carga fixa de 20 kg e "RIR 0 (Falha)" na mesma linha.
   const comCarga = { ...crucifixoRirIgual(), uid: 'crucifixo-carga', nome: 'Crucifixo com carga' };
   comCarga.series = comCarga.series.map((s, i) => ({ ...s, uid: `crucifixo-carga-${i}`, carga: { modo: 'CARGA_FIXA' as const, percentualMin: null, percentualMax: null, valorKg: 20 } }));
   const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoRirIgual(), comCarga])) });
-  await abrirExercicio(page, 'Supino reto');
-  const semRir = (await linhaSimples(page, 'Supino reto').boundingBox())!;
-  await abrirExercicio(page, 'Crucifixo com carga');
   const pesada = linhaSimples(page, 'Crucifixo com carga');
-  await expect(pesada.getByText('20 kg', { exact: true })).toBeVisible();
-  await expect(pesada.getByText('0 (Falha)', { exact: true })).toBeVisible();
-  expect(Math.abs((await pesada.boundingBox())!.height - semRir.height)).toBeLessThanOrEqual(1);
+  await expect(pesada.getByText('Carga 20 kg', { exact: true })).toBeVisible();
+  await expect(pesada.getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
   expect(await cortados(pesada)).toEqual([]);
-  await abrirExercicio(page, 'Crucifixo');
-  const linha = linhaSimples(page, 'Crucifixo');
-  await expect(linha.getByText('0 (Falha)', { exact: true })).toBeVisible();
-  const caixa = (await linha.boundingBox())!;
-  // Uma linha só: a mesma altura da linha sem RIR, e o RIR, o ⓘ e os três controles na mesma faixa vertical.
-  expect(Math.abs(caixa.height - semRir.height)).toBeLessThanOrEqual(1);
-  for (const alvo of [linha.getByText('0 (Falha)', { exact: true }), linha.getByRole('button', { name: 'Sobre o RIR', exact: true }),
-    controle(page, 'Séries de Crucifixo'), controle(page, 'Repetições de Crucifixo'), controle(page, 'Descanso de Crucifixo')]) {
-    const b = (await alvo.boundingBox())!;
-    expect(b.y).toBeGreaterThanOrEqual(caixa.y - 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 1);
+  // Na linha do PC: os três campos ao lado do nome, dentro da linha.
+  const caixa = (await pesada.boundingBox())!;
+  for (const campo of ['Séries', 'Repetições', 'Descanso'] as const) {
+    const b = (await controle(pesada, campo).boundingBox())!;
     expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 1);
   }
-  expect(await cortados(linha)).toEqual([]);
   // O ⓘ abre o balão com a frase, inteiro na janela.
-  await linha.getByRole('button', { name: 'Sobre o RIR', exact: true }).click();
+  await pesada.getByRole('button', { name: 'Sobre o RIR', exact: true }).click();
   const balao = page.getByText(/^RIR é quantas repetições você ainda conseguiria fazer/).last();
   await expect(balao).toBeVisible();
   const b = (await balao.boundingBox())!;
@@ -320,33 +547,28 @@ test('largura do RIR: 1280 numa linha só, sem corte e da mesma altura; 390 empi
   await page.keyboard.press('Escape');
   await semRolagemHorizontal(page);
 
-  // 390: empilha (sem o cabeçalho), "RIR: 0 (Falha)" no topo com o ⓘ, que não cobre a grade.
+  // 390: empilha (nome em cima, campos embaixo), sem rolagem horizontal, alvos de 44 e nada cortado.
   await page.setViewportSize({ width: 390, height: 844 });
-  // Espera o editor empilhar antes de escolher: logo depois do resize a lista larga ainda está na tela (`duasColunas`).
-  await expect(page.getByText('Reps', { exact: true })).toHaveCount(0);
-  await abrirExercicio(page, 'Crucifixo');
-  const empilhada = linhaSimples(page, 'Crucifixo');
-  await empilhada.scrollIntoViewIfNeeded();
-  await expect(empilhada.getByText('RIR: 0 (Falha)', { exact: true })).toBeVisible();
-  const dica = (await empilhada.getByRole('button', { name: 'Sobre o RIR', exact: true }).boundingBox())!;
-  const series = (await controle(page, 'Séries de Crucifixo').boundingBox())!;
-  expect(dica.x).toBeGreaterThanOrEqual(0);
-  expect(dica.x + dica.width).toBeLessThanOrEqual(390);
-  expect(dica.height).toBeGreaterThanOrEqual(44);
-  expect(dica.y + dica.height).toBeLessThanOrEqual(series.y + 1);
-  for (const campo of ['Séries de Crucifixo', 'Repetições de Crucifixo', 'Descanso de Crucifixo']) {
-    const c = (await controle(page, campo).boundingBox())!;
-    expect(c.x + c.width).toBeLessThanOrEqual(390);
+  for (const nome of ['Supino reto', 'Crucifixo', 'Crucifixo com carga']) {
+    const linha = linhaSimples(page, nome);
+    await linha.scrollIntoViewIfNeeded();
+    const nomeDaLinha = (await linha.getByText(nome, { exact: true }).first().boundingBox())!;
+    for (const campo of ['Séries', 'Repetições', 'Descanso'] as const) {
+      const botao = controle(linha, campo);
+      await botao.scrollIntoViewIfNeeded();
+      await expect(botao).toBeVisible();
+      const c = (await botao.boundingBox())!;
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.width).toBeLessThanOrEqual(390);
+      expect(c.height).toBeGreaterThanOrEqual(44);
+      expect(c.y).toBeGreaterThanOrEqual(nomeDaLinha.y + nomeDaLinha.height - 1);
+      expect(await cortados(botao), `${nome} · ${campo} cortado`).toEqual([]);
+    }
+    expect(await cortados(linha), `${nome} cortado`).toEqual([]);
   }
-  expect(await cortados(empilhada)).toEqual([]);
-  await semRolagemHorizontal(page);
-  // Sem RIR, nada de RIR na linha empilhada.
-  await abrirExercicio(page, 'Supino reto');
-  const supino = linhaSimples(page, 'Supino reto');
-  await supino.scrollIntoViewIfNeeded();
-  await expect(supino.getByText('Carga: —', { exact: true })).toBeVisible();
-  await expect(supino.getByText(/RIR/)).toHaveCount(0);
-  expect(await cortados(supino)).toEqual([]);
+  await expect(controle(linhaSimples(page, 'Supino reto'), 'Descanso')).toHaveAccessibleName('Descanso: 90 s. Escolher.');
+  await expect(linhaSimples(page, 'Crucifixo').getByText('RIR 0 (Falha)', { exact: true })).toBeVisible();
+  await expect(linhaSimples(page, 'Supino reto').getByText(/RIR|Carga/)).toHaveCount(0);
   await semRolagemHorizontal(page);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -377,64 +599,86 @@ test('"Ver como o aluno" mostra o mesmo no Simples e no Avançado', async ({ pag
 
 test('repetição inválida mostra a regra e não altera nada', async ({ page }) => {
   const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
-  await abrirExercicio(page, 'Supino reto');
-  await controle(page, 'Repetições de Supino reto').click();
+  const linha = linhaSimples(page, 'Supino reto');
+  await controle(linha, 'Repetições').click();
   await page.getByRole('textbox', { name: 'Digite ou escolha', exact: true }).fill('abc');
   await expect(page.getByText(MENSAGEM_DE_REPS_INVALIDAS, { exact: true })).toBeVisible();
   await expect(page.getByRole('option')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('textbox', { name: 'Digite ou escolha', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Repetições de Supino reto: 10 a 12. Escolher.', exact: true })).toBeVisible();
+  await expect(controle(linha, 'Repetições')).toHaveAccessibleName('Repetições: 10 a 12. Escolher.');
   await expect(naoSalvo(page)).toHaveCount(0);
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+  await salvar(page);
   await page.waitForTimeout(500);
   expect(salvos).toHaveLength(0);
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('carga opcional pelo ⋯: 20 kg vira CARGA_FIXA em todas as séries', async ({ page }) => {
-  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
-  await abrirExercicio(page, 'Supino reto');
-  await page.getByRole('button', { name: 'Mais ações de Supino reto', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Supino reto' }).getByRole('button', { name: /^Carga \(opcional\)/ }).click();
-  const folha = page.getByRole('dialog', { name: 'Carga (opcional)' });
-  await expect(folha.getByText('Vale para as 4 séries. Vazio: a carga fica como está.', { exact: true })).toBeVisible();
-  await folha.getByRole('textbox', { name: 'Carga' }).fill('20');
-  await folha.getByRole('button', { name: 'Aplicar carga', exact: true }).click();
-  await expect(folha).toHaveCount(0);
-  await expect(linhaSimples(page, 'Supino reto')).toHaveAccessibleName(/carga 20 kg$/);
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
+test('cardio no simples: só a Duração; com zona fica Avançado', async ({ page }) => {
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Cardio', 1, [bikeSoDuracao(), esteiraComZona()])) });
+  const bike = linhaSimples(page, 'Bike');
+  await expect(controle(bike, 'Duração')).toHaveAccessibleName('Duração: 20 min. Escolher.');
+  await expect(controle(bike, 'Séries')).toHaveCount(0);
+  await expect(controle(bike, 'Descanso')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /Distância/ })).toHaveCount(0);
+  await digitarNaLinha(bike, 'Duração', '35');
+  await expect(controle(bike, 'Duração')).toHaveAccessibleName('Duração: 35 min. Escolher.');
+
+  const esteira = linhaSimples(page, 'Esteira');
+  await expect(esteira.getByText('Avançado', { exact: true })).toBeVisible();
+  await expect(esteira.getByRole('button', { name: 'Editar no Avançado: Esteira', exact: true })).toBeVisible();
+  await expect(controle(esteira, 'Duração')).toHaveCount(0);
+
+  await salvar(page);
   await expect.poll(() => salvos.length).toBe(1);
-  const series = salvos[0].sessoes[0].exercicios[0].series;
-  expect(series).toHaveLength(4);
-  for (const s of series) expect(s.carga).toMatchObject({ modo: 'CARGA_FIXA', valorKg: 20 });
-  for (const s of series) expect(s).toMatchObject({ repsMin: 10, repsMax: 12, descansoSegundos: 90 });
+  const [b, e] = salvos[0].sessoes[0].exercicios;
+  expect(b.series.map((s) => s.cardio?.duracaoMin)).toEqual([35]);
+  expect(e.series[0].cardio).toMatchObject({ duracaoMin: 25, zona: 2 });
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('cardio no simples: só a Duração; com zona fica Avançado', async ({ page }) => {
-  const { api, salvos } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Cardio', 1, [bikeSoDuracao(), esteiraComZona()])) });
-  await abrirExercicio(page, 'Bike');
-  const duracao = page.getByRole('textbox', { name: 'Duração de Bike', exact: true });
-  await expect(duracao).toHaveValue('20');
-  await expect(controle(page, 'Séries de Bike')).toHaveCount(0);
-  await expect(controle(page, 'Descanso de Bike')).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: /Distância/ })).toHaveCount(0);
-  await duracao.fill('30');
-  await expect(page.getByRole('group', { name: 'Prescrição de Bike: duração 30 min', exact: true })).toBeVisible();
+test('pendência no Simples: "Ir à primeira pendência" leva o foco ao campo da linha; o resumo da faixa só traz as séries por grupo (1280)', async ({ page }) => {
+  // Exercício sem séries (o treinador apagou): a pendência "Sem séries" que o exercício novo do Simples nunca tem.
+  const semSeries: ExercicioPlano = exercicio('sem-series', { exercicioId: null, nome: 'Rosca fictícia', series: [] });
+  const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Braço', 1, [supinoSimples(), semSeries])) });
+  const linha = linhaSimples(page, 'Rosca fictícia');
+  await expect(linha.getByTestId('campo-invalido')).toHaveCount(1);
+  await page.getByRole('button', { name: /Ir à primeira pendência$/ }).first().click();
+  await expect(controle(linha, 'Séries')).toBeFocused();
+  // Abaixo de 1440 o resumo é a faixa do cartão da sessão, sem "Séries por tipo".
+  await expect(page.getByTestId('coluna-direita-simples')).toHaveCount(0);
+  await expect(page.getByText('Séries por grupo', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Séries por tipo e por grupo', { exact: true })).toHaveCount(0);
+  // Escolher as séries tira a pendência.
+  await escolherNaLinha(linha, 'Séries', '3');
+  await expect(linha.getByTestId('campo-invalido')).toHaveCount(0);
+  await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
 
-  await abrirExercicio(page, 'Esteira');
-  await expect(page.getByText(/^Este exercício usa: Cardio com distância, ritmo ou intervalos\./)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Editar no Avançado: Esteira', exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Duração de Esteira', exact: true })).toHaveCount(0);
-
-  await page.getByRole('button', { name: SALVAR, exact: true }).first().click();
-  await expect.poll(() => salvos.length).toBe(1);
-  const [bike, esteira] = salvos[0].sessoes[0].exercicios;
-  expect(bike.series.map((s) => s.cardio?.duracaoMin)).toEqual([30]);
-  expect(esteira.series[0].cardio).toMatchObject({ duracaoMin: 25, zona: 2 });
+test('1440: coluna da direita com o Resumo da sessão e a "Prévia para o aluno" do exercício escolhido', async ({ page }) => {
+  const { api } = await abrirModelo(page, { largura: 1440, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples(), bikeSoDuracao()])) });
+  const coluna = page.getByTestId('coluna-direita-simples');
+  await expect(coluna).toBeVisible();
+  await expect(coluna.getByText('Resumo da sessão', { exact: true })).toBeVisible();
+  // Sem "Séries por tipo" no Simples: só as séries de trabalho por grupo (Supino 4 + Crucifixo 3).
+  await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toBeVisible();
+  await expect(coluna.getByLabel('Peito: 7', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
+  await expect(coluna.getByText('Prévia para o aluno', { exact: true })).toBeVisible();
+  // Sem escolha, a prévia é a do primeiro; tocar no nome escolhe a linha e a prévia segue.
+  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Supino reto', exact: true })).toContainText('Série 1 de 4');
+  const crucifixo = linhaSimples(page, 'Crucifixo');
+  const botaoDoNome = crucifixo.getByRole('button', { name: /^Crucifixo/ });
+  await botaoDoNome.click();
+  await expect(botaoDoNome).toHaveAttribute('aria-current', 'true');
+  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Crucifixo', exact: true })).toContainText('Série 1 de 3');
+  await linhaSimples(page, 'Bike').getByRole('button', { name: /^Bike/ }).click();
+  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Bike', exact: true })).toContainText('Bloco 1 de 1');
+  await semRolagemHorizontal(page);
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });
@@ -477,33 +721,5 @@ test('descanso "1 min 30 s, 2 min" no Avançado (1280): no máximo 2 linhas e ca
   expect(medida.altura).toBeGreaterThan(1.5 * medida.linha);
   expect(medida.altura).toBeLessThanOrEqual(2 * medida.linha + 1);
   expect(medida.linhas).toEqual([1, 1]);
-  expect(api.errosDaPagina).toEqual([]);
-});
-
-test('390 px: a linha simples empilha, sem rolagem horizontal e sem nada cortado', async ({ page }) => {
-  const { api } = await abrirModelo(page, { largura: 390, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
-  await abrirExercicio(page, 'Supino reto');
-  const linha = linhaSimples(page, 'Supino reto');
-  await expect(linha).toBeVisible();
-  // Empilhada: o cabeçalho de colunas (Séries · Tipo · Carga · Reps · Descanso) sai e o selo e a carga ficam em cima.
-  await expect(page.getByText('Reps', { exact: true })).toHaveCount(0);
-  await expect(linha.getByText('Carga: —', { exact: true })).toBeVisible();
-  for (const campo of ['Séries de Supino reto', 'Repetições de Supino reto', 'Descanso de Supino reto']) {
-    const botao = controle(page, campo);
-    await botao.scrollIntoViewIfNeeded();
-    await expect(botao).toBeVisible();
-    const caixa = (await botao.boundingBox())!;
-    expect(caixa.x).toBeGreaterThanOrEqual(0);
-    expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
-    expect(caixa.height).toBeGreaterThanOrEqual(44);
-    const cortados = await botao.evaluate((b) => [...b.querySelectorAll('*')]
-      .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
-      .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
-    expect(cortados, `${campo} cortado`).toEqual([]);
-  }
-  await expect(controle(page, 'Séries de Supino reto')).toHaveAccessibleName('Séries de Supino reto: 4. Escolher.');
-  await expect(controle(page, 'Repetições de Supino reto')).toHaveAccessibleName('Repetições de Supino reto: 10 a 12. Escolher.');
-  await expect(controle(page, 'Descanso de Supino reto')).toHaveAccessibleName('Descanso de Supino reto: 90 s. Escolher.');
-  await semRolagemHorizontal(page);
   expect(api.errosDaPagina).toEqual([]);
 });
