@@ -41,7 +41,7 @@ import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { BarraDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BarraDoPlano, ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
-import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
+import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor } from '../plano/TelaDoEditor';
 import { ComColunas, useDuasColunas } from '../plano/ColunasDoEditor';
 import { usePlanoEditor } from '../../treinador/plano/usePlanoEditor';
 import { CartaoExercicio, idDoExercicio } from '../../treinador/treino/CartaoExercicio';
@@ -68,7 +68,6 @@ import { Botao } from '../../ui/Botao';
 import { cargaPendente } from './cargaDaSerie';
 import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { ContadoresDoTreino, ESPERA_DA_SELECAO, EstadoDasPendencias, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
-import { AcoesDoModeloDoEditor } from './AcoesDoModelo';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
 import { ResumoDaSessao } from './ResumoDaSessao';
@@ -180,7 +179,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [editandoNome, setEditandoNome] = useState(false);
   const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState(0);
   // Modelo na web com o menu lateral (SERIE-ABERTA 0.1): título, estado e ações numa faixa só, grudada; fora disso, a barra à parte.
-  const cabecalhoUnico = useCabecalhoUnico();
   // Simples · Avançado (docs/planos/modo-simples-do-editor.md): só a forma de ver; a URL guarda o modo, o conteúdo não muda.
   const { modo, mudar: mudarModo } = useModoDoEditor();
   const simples = modo === 'SIMPLES';
@@ -446,17 +444,15 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'treino', estado, abrirEm: unica ? 'dia' : 'semana' });
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
-        aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer /> : undefined} />
+        aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined} />
     : <Cabecalho titulo={titulo} descricao="Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
 
   return (
     <TelaDoEditor
       colunas
       tresDesde="larga"
-      cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
-      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
+      barra={modelo ? <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer /> : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>
