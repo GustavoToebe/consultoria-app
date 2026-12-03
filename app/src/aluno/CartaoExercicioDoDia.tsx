@@ -6,8 +6,8 @@ import type { Configuracao, ExercicioPlano, UltimaCarga } from '../api/tipos';
 import { resumoTecnicasEDescanso, textoCardio } from '../dominio/agrupamento';
 import { usaCargaDeTrabalho } from '../dominio/cargas';
 import { MODALIDADES } from '../dominio/modalidades';
-import { contaEmBlocos, quantasSeries } from '../dominio/telaDoExercicio';
-import { textoDoRegistro } from '../dominio/cargaEmPlacas';
+import { contaEmBlocos, placasDaBase, quantasSeries } from '../dominio/telaDoExercicio';
+import { textoDasPlacas, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -29,6 +29,7 @@ export function CartaoExercicioDoDia({
   posicao,
   contagem: { total, feitas },
   cargaDoDia,
+  placas,
   ultima,
   tipoTrabalho,
   metodologia,
@@ -41,6 +42,8 @@ export function CartaoExercicioDoDia({
   /** A contagem da D6 (`contagemDoExercicio`): a mesma do título do exercício e da faixa. */
   contagem: { total: number; feitas: number };
   cargaDoDia: number | null;
+  /** O exercício está em placas (D22): a carga de trabalho do dia aparece em placas, a base segue em kg. */
+  placas?: { pesoKg: number } | null;
   ultima: UltimaCarga | null;
   tipoTrabalho: string;
   metodologia?: Configuracao;
@@ -65,7 +68,7 @@ export function CartaoExercicioDoDia({
   const prescricaoDeCardio = cardio && e.series[0]?.cardio ? textoCardio(e.series[0].cardio) : null;
   const carga = usaCargaDeTrabalho(e)
     ? cargaDoDia !== null
-      ? { rotulo: `Carga de trabalho (${tipoTrabalho}) hoje`, valor: textoDaCarga(cargaDoDia, unidade) }
+      ? { rotulo: `Carga de trabalho (${tipoTrabalho}) hoje`, valor: placas ? textoDasPlacas(placasDaBase(cargaDoDia, placas.pesoKg) ?? 0) : textoDaCarga(cargaDoDia, unidade) }
       : { rotulo: 'Última carga', valor: ultima?.carga != null ? textoDoRegistro(ultima, unidade, 'aluno') : '—' }
     : null;
 

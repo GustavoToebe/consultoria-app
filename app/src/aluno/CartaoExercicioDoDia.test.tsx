@@ -43,3 +43,33 @@ describe('CartaoExercicioDoDia: a mesma contagem do título', () => {
     expect(r.root.findAll((n) => String(n.props.accessibilityLabel ?? '').endsWith(', 1 de 2 séries feitas')).length).toBeGreaterThan(0);
   });
 });
+
+describe('CartaoExercicioDoDia: a carga de trabalho em placas (D22)', () => {
+  const e = exercicio('ex', { series: [serie('t1', { tipo: 'WORKING' })] });
+  const desenhar = (props: { cargaDoDia: number | null; placas?: { pesoKg: number } | null }) => {
+    let r!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => {
+      r = Renderer.create(
+        <CartaoExercicioDoDia exercicio={e} posicao={0} contagem={{ total: 1, feitas: 0 }} ultima={null} tipoTrabalho="WS" metodologia={CONFIGURACAO_PADRAO} aoAbrir={() => undefined} {...props} />,
+      );
+    });
+    return textos(r);
+  };
+
+  it('em placas mostra as placas no lugar dos kg', () => {
+    const tudo = desenhar({ cargaDoDia: 60, placas: { pesoKg: 5 } });
+    expect(tudo.some((t) => t.includes('Carga de trabalho'))).toBe(true);
+    expect(tudo.some((t) => t.includes('12 placas'))).toBe(true);
+    expect(tudo.some((t) => t.includes('60'))).toBe(false);
+  });
+
+  it('62,5 kg com placa de 5 kg aparece como 13 placas (só leitura da base)', () => {
+    expect(desenhar({ cargaDoDia: 62.5, placas: { pesoKg: 5 } }).some((t) => t.includes('13 placas'))).toBe(true);
+  });
+
+  it('sem placas continua em kg', () => {
+    const tudo = desenhar({ cargaDoDia: 60 });
+    expect(tudo.some((t) => t.includes('60 kg'))).toBe(true);
+    expect(tudo.some((t) => t.includes('placa'))).toBe(false);
+  });
+});

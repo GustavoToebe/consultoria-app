@@ -267,7 +267,7 @@ export default function ExercicioDaSessao() {
   const cartaoDoProximo = proximo && doProximo ? (
     <CartaoExercicioDoDia exercicio={doProximo} posicao={posicaoDoProximo}
       contagem={contagemDoExercicio(doProximo, dia.estaFeita, dia.config.metodologia)}
-      cargaDoDia={dia.cargaDoDia(doProximo)} ultima={dia.ultimaCarga(doProximo.exercicioId)}
+      cargaDoDia={dia.cargaDoDia(doProximo)} placas={dia.placasDoCartao(doProximo)} ultima={dia.ultimaCarga(doProximo.exercicioId)}
       tipoTrabalho={dia.config.tipoTrabalho} metodologia={dia.config.metodologia}
       descansoNaSerie={!grupoDoProximo || grupoDoProximo.descansoPorSerie}
       href={caminhoDaSessao(sessao.uid, data, proximo.uid)} aoAbrir={() => ir(proximo.uid)} />
