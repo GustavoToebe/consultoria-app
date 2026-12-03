@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Modo do editor de treino na conta do treinador (V134, {@code docs/planos/modo-simples-padrao-e-conta.md}, P4): {@code GET /eu}
+ * Modo do editor de treino na conta do treinador (V137, {@code docs/planos/modo-simples-padrao-e-conta.md}, P4): {@code GET /eu}
  * sem o campo enquanto ele nunca escolheu; {@code PUT /eu/modo-do-editor} por inteiro (valor grava, {@code null} limpa), sempre o
  * próprio usuário, idempotente, sem auditoria; inválido 422 sem repetir o valor; aluno 403 e nunca recebe o campo. Só dados fictícios.
  */

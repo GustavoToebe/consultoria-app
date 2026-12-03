@@ -74,7 +74,7 @@ public class Usuario {
     @Column(name = "push_atencao", nullable = false)
     private boolean pushAtencao = true;
 
-    /** Modo do editor de treino escolhido pelo treinador (V134); nulo = nunca escolheu (segue o padrão da consultoria). Aluno fica nulo. */
+    /** Modo do editor de treino escolhido pelo treinador (V137); nulo = nunca escolheu (segue o padrão da consultoria). Aluno fica nulo. */
     @Enumerated(EnumType.STRING)
     @Column(name = "modo_do_editor")
     private br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modoDoEditor;

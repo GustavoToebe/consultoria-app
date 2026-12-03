@@ -54,7 +54,7 @@ public class CriacaoDeConta {
         return consultorias.saveAndFlush(nova(nome.trim(), slug));
     }
 
-    /** Consultoria nova nasce com o editor de treino no modo Simples (P1); as que já existiam ficaram Avançado pela V134. */
+    /** Consultoria nova nasce com o editor de treino no modo Simples (P1); as que já existiam ficaram Avançado pela V137. */
     private static Consultoria nova(String nome, String slug) {
         Consultoria consultoria = new Consultoria(nome, slug);
         consultoria.definirModoDoEditor(Consultoria.ModoDoEditor.SIMPLES);

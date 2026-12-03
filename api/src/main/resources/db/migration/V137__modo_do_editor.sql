@@ -1,4 +1,4 @@
--- Modo do editor de treino (docs/planos/modo-simples-padrao-e-conta.md, P1, P4 e P6; número provisório, renumerar no merge).
+-- Modo do editor de treino (docs/planos/modo-simples-padrao-e-conta.md, P1, P4 e P6; V137 desde o merge, antes provisória V134).
 -- Padrão da consultoria: toda consultoria que já existe fica AVANCADO pelo DEFAULT; a nova nasce SIMPLES pelo cadastro
 -- (CriacaoDeConta), não pelo banco. Preferência da conta: nula = nunca escolheu (segue o padrão da consultoria); só vale
 -- para TREINADOR. Sem backfill.

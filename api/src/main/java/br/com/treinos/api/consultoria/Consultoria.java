@@ -36,7 +36,7 @@ public class Consultoria {
     /** Totais de volume e séries: todas as séries feitas ou só as de trabalho (sem aquecimento e preparação). CHECK da V125. */
     public enum TotaisContam { TODAS, SO_TRABALHO }
 
-    /** Modo do editor de treino (V134): o padrão da consultoria e a preferência da conta do treinador ({@code usuario.modo_do_editor}). */
+    /** Modo do editor de treino (V137): o padrão da consultoria e a preferência da conta do treinador ({@code usuario.modo_do_editor}). */
     public enum ModoDoEditor {
         SIMPLES, AVANCADO;
 
@@ -143,7 +143,7 @@ public class Consultoria {
     private boolean alunoTrocaLivre = true;
 
     /**
-     * Modo padrão do editor de treino para quem nunca escolheu o próprio (V134). Padrão Java igual ao do banco (AVANCADO): o
+     * Modo padrão do editor de treino para quem nunca escolheu o próprio (V137). Padrão Java igual ao do banco (AVANCADO): o
      * Hibernate grava todas as colunas. A consultoria nova nasce SIMPLES pela {@code CriacaoDeConta}; só o PUT da marca altera.
      */
     @Enumerated(EnumType.STRING)

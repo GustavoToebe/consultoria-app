@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Modo padrão do editor de treino da consultoria (V134, {@code docs/planos/modo-simples-padrao-e-conta.md}, P1, P3 e garantia
+ * Modo padrão do editor de treino da consultoria (V137, {@code docs/planos/modo-simples-padrao-e-conta.md}, P1, P3 e garantia
  * 3.1): o banco e a entidade nascem AVANCADO, o cadastro de treinador cria SIMPLES; o PUT parcial da marca mantém o valor com o
  * campo ausente (o corpo do app instalado) ou nulo, grava e audita só quando muda, recusa o inválido com 422 sem repetir o valor;
  * outras gravações da consultoria não mexem nele; só com {@code MARCA_ALTERAR}; outra consultoria isolada. Só dados fictícios.
@@ -81,7 +81,7 @@ class ModoDoEditorDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
     void bancoEEntidadeNascemAvancadoEOCadastroCriaSimples() {
         String padraoDaColuna = banco.queryForObject("select column_default from information_schema.columns "
                 + "where table_name = 'consultoria' and column_name = 'modo_do_editor'", String.class);
-        assertThat(padraoDaColuna).as("a V134 deixa as existentes em Avançado").contains("AVANCADO");
+        assertThat(padraoDaColuna).as("a V137 deixa as existentes em Avançado").contains("AVANCADO");
 
         Consultoria semCadastro = consultorias.saveAndFlush(new Consultoria("Consultoria Fictícia Sem Cadastro", "modo-" + UUID.randomUUID()));
         assertThat(banco.queryForObject("select modo_do_editor from consultoria where id = ?", String.class, semCadastro.getId()))

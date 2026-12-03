@@ -66,7 +66,7 @@ public class MarcaService {
             /** Troca livre do aluno (V131): ausente (ou nulo) mantém o gravado; o padrão de quem nunca mexeu é {@code true}. */
             Boolean alunoTrocaLivre,
             /**
-             * Modo padrão do editor de treino (V134): ausente ou {@code null} mantém (a coluna é NOT NULL e o app instalado não
+             * Modo padrão do editor de treino (V137): ausente ou {@code null} mantém (a coluna é NOT NULL e o app instalado não
              * manda o campo), {@code "SIMPLES"} ou {@code "AVANCADO"} grava; o resto é 422 {@code MARCA_INVALIDA} no campo, sem
              * repetir o valor. {@code JsonNode} para recusar número, booleano e objeto com 422 e não 400.
              */
@@ -112,7 +112,7 @@ public class MarcaService {
             Consultoria.TotaisContam totaisContam,
             /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (V131, padrão {@code true}); o aluno recebe em {@code GET /eu}. */
             boolean alunoTrocaLivre,
-            /** Modo padrão do editor de treino (V134): {@code SIMPLES} ou {@code AVANCADO}; vale para quem nunca escolheu o próprio. */
+            /** Modo padrão do editor de treino (V137): {@code SIMPLES} ou {@code AVANCADO}; vale para quem nunca escolheu o próprio. */
             Consultoria.ModoDoEditor modoDoEditor) {
     }
 

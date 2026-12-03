@@ -38,7 +38,7 @@ Regra pura `modoDoEditorEfetivo({ url, pessoa, consultoria })` em `app/src/domin
 **Texto de P5**: a confirmação de `RestaurarPreferencias` passa a dizer, além do que já diz (preferências deste aparelho voltam ao padrão): "O modo do editor de treino volta a seguir o padrão da consultoria (Simples ou Avançado, conforme está agora)." O texto mostra o valor atual do padrão. O `PUT /eu/modo-do-editor` com `null` roda junto; se falhar offline, entra na mesma fila pendente da seção 3.2.
 
 ## Migration
-- **Número provisório V134.** A frente `restricoes-do-aluno` (lote-02) já tem V132 e V133 no worktree dela; o main termina na V131 (a V127 está livre, mas sem `outOfOrder` ela não serve). Renumerar no merge, conforme a ordem de entrada, e acertar as contagens em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`.
+- **Número V137** (era a V134 provisória; renumerada no merge de 03/12 por decisão do Gustavo, depois do rebase na `main`, que terminava na V131). A frente `restricoes-do-aluno` (lote-02) tinha V132 e V133 no worktree dela: como a CI recusa migration com número menor ou igual ao da `main`, essa frente renumera para depois da V137 quando entrar. Contagens acertadas em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` (130).
 - SQL (sem migration em Java, sem backfill, sem id da Saraiva):
   - `consultoria.modo_do_editor varchar(10) NOT NULL DEFAULT 'AVANCADO'` com `ck_consultoria_modo_do_editor` (`SIMPLES` ou `AVANCADO`). Toda consultoria existente fica Avançado.
   - `usuario.modo_do_editor varchar(10) NULL` com `ck_usuario_modo_do_editor` (nulo ou um dos dois). Nulo = nunca escolheu.
@@ -117,4 +117,4 @@ Regra de ordem, no app (módulo novo `app/src/offline/modoDoEditorDaConta.ts`, f
 - ~~Ok do Gustavo para implementar~~ (dado em 02/12).
 - Cartão "Editor de treino" herda o "Saiba mais" da Marca (o plano dizia só o texto do ⓘ): decidir se corta o link.
 - Demonstração local (`SeedDemo`) nasce Simples; se quiser Avançado, uma chamada a `definirModoDoEditor(AVANCADO)`.
-- Confirmar com a gusta-ec a ordem das migrations (V132 e V133 da frente de lesões e alergias) antes de fixar o número (V134 provisória; o teste de migrations passa de 129 para 130 e depois para 132).
+- Confirmar com a gusta-ec a ordem das migrations (V132 e V133 da frente de lesões e alergias) antes de fixar o número (V134 provisória, hoje V137; o teste de migrations passa de 129 para 130 e depois para 132).

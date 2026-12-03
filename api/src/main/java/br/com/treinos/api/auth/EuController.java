@@ -112,7 +112,7 @@ public class EuController {
     }
 
     /**
-     * Modo do editor de treino da conta do próprio treinador (V134). Por inteiro: {@code "SIMPLES"} ou {@code "AVANCADO"} grava,
+     * Modo do editor de treino da conta do próprio treinador (V137). Por inteiro: {@code "SIMPLES"} ou {@code "AVANCADO"} grava,
      * {@code null} (ou ausente) limpa; o resto é 422 {@code MODO_DO_EDITOR_INVALIDO} no campo, sem repetir o valor.
      * {@code JsonNode} para recusar número, booleano e objeto com 422 e não 400.
      */
