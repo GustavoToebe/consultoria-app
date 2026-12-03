@@ -59,15 +59,24 @@ test('item manual: P, C e G preenchidos e Kcal vazia mostram a kcal dos macros, 
   await aberto.getByRole('textbox', { name: /^C \(g\)/ }).fill('50');
   await aberto.getByRole('textbox', { name: /^G \(g\)/ }).fill('50');
   await aberto.getByRole('textbox', { name: /^Fibras \(g\)/ }).fill('50');
-  await aberto.screenshot({ path: `test-results/kcal-item-manual-${process.env.CAPTURA ?? 'depois'}.png` });
+  // `CAPTURA=antes|depois` guarda a imagem do PR.
+  if (process.env.CAPTURA) await aberto.screenshot({ path: `test-results/kcal-item-manual-${process.env.CAPTURA}.png` });
 
   const kcal = aberto.getByRole('textbox', { name: 'Kcal', exact: true });
   // 50 × 4 + 50 × 4 + 50 × 9 = 850; a fibra não entra.
   await expect(kcal).toHaveValue('850');
   await expect(page.getByRole('group', { name: 'Total da opção A' })).toContainText('Total da opção A: 850 kcal');
 
+  // Apagar com o Backspace e digitar outra: o campo não reenche 850 no meio (não vira "8509").
+  await kcal.click();
+  await kcal.press('End');
+  await kcal.press('Backspace');
+  await kcal.press('Backspace');
+  await kcal.press('Backspace');
+  await expect(kcal).toHaveValue('');
+  await kcal.pressSequentially('900');
+  await expect(kcal).toHaveValue('900');
   // A kcal digitada vale: os macros mudam e ela fica.
-  await kcal.fill('900');
   await aberto.getByRole('textbox', { name: /^P \(g\)/ }).fill('60');
   await expect(kcal).toHaveValue('900');
 

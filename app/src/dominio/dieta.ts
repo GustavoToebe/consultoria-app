@@ -81,13 +81,15 @@ const kcalDosMacrosDoItem = (i: ItemDieta) => kcalDosMacros(i.proteina ?? null, 
 /**
  * Kcal do item manual pela conta dos macros (P×4 + C×4 + G×9, `kcalDosMacros`, a mesma da Biblioteca; a fibra não entra).
  * A digitada vale; vazia, ou ainda igual à conta dos macros de `antes` (foi o app que preencheu), acompanha a conta de
- * `depois` (macros incompletos deixam vazia). Fica gravada no item: a API recusa publicar item manual sem kcal
+ * `depois` (macros incompletos deixam vazia), mas só quando a edição não foi na própria kcal: apagar o campo para digitar
+ * outra não o reenche no meio (o Backspace viraria "850" + "9"). Sem `antes` (rascunho lido), preenche a vazia. Fica gravada no item: a API recusa publicar item manual sem kcal
  * (`ValidadorDieta`) e o aluno, o PDF e os totais leem `item.kcal`. Item da biblioteca não muda (`recalcularItem`).
  */
 export function comKcalDosMacros(antes: ItemDieta | null, depois: ItemDieta): ItemDieta {
   if (!depois.manual) return depois;
   const kcal = depois.kcal ?? null;
-  const acompanha = kcal === null || (antes !== null && kcal === (antes.kcal ?? null) && kcal === kcalDosMacrosDoItem(antes));
+  const acompanha = antes === null ? kcal === null
+    : kcal === (antes.kcal ?? null) && (kcal === null || kcal === kcalDosMacrosDoItem(antes));
   const calculada = kcalDosMacrosDoItem(depois);
   return acompanha && calculada !== kcal ? { ...depois, kcal: calculada } : depois;
 }

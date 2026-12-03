@@ -82,9 +82,11 @@ describe('dieta', () => {
       expect(comKcalDosMacros(calculada, { ...calculada, gordura: null }).kcal).toBeNull();
     });
 
-    it('apagar a kcal volta para a dos macros; sem os três, continua vazia', () => {
+    it('apagar a kcal deixa vazia (o campo não reenche no meio da digitação); o próximo macro a calcula; sem os três, continua vazia', () => {
       const digitada = manual({ ...macros, kcal: 99 });
-      expect(comKcalDosMacros(digitada, { ...digitada, kcal: null }).kcal).toBe(850);
+      const apagada = comKcalDosMacros(digitada, { ...digitada, kcal: null });
+      expect(apagada.kcal).toBeNull();
+      expect(comKcalDosMacros(apagada, { ...apagada, proteina: 50 }).kcal).toBe(850);
       const semGordura = manual({ proteina: 50, carboidrato: 50 });
       expect(comKcalDosMacros(semGordura, { ...semGordura, fibra: 3 }).kcal).toBeNull();
     });
