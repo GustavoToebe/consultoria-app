@@ -121,13 +121,19 @@ function motivosDaForca(series: Serie[], config: Configuracao | null | undefined
   if (comRir.length > 0 && (comRir.length < series.length || valoresUnicos(comRir.map((x) => String(x.esforco?.rir))) > 1)) motivos.push('RIR diferente por série');
   if (series.some(temRpe)) motivos.push('RPE');
   if (series.some(temObservacao)) motivos.push('Observação da série');
+  // 3.2 (03/12): a linha não mostra a fixa sem valor e, ao gravar, a trocaria pela padrão. O Simples não muda o que o
+  // treinador não tocou: o valor se completa no Avançado.
+  if (series.some(cargaFixaSemValor)) motivos.push('Falta a carga');
   return motivos;
 }
+
+const cargaFixaSemValor = (s: Serie): boolean => s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg == null;
 
 /**
  * Por que o exercício não cabe na linha simples (D2 a D4 e D19 do plano); vazio = simples. Série de trabalho do mesmo tipo e
  * iguais entre si (inclusive o RIR, que a linha mostra), sem técnica, sem %, sem RPE nem observação da série (a linha não
- * os mostra: o Simples nunca esconde dado da série) e fora de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
+ * os mostra: o Simples nunca esconde dado da série), sem carga fixa sem valor ("Falta a carga": a linha a trocaria) e fora
+ * de grupo; exercício sem séries é simples (vazio). Cadência, isometria,
  * observação, alternativas, progressão e vídeo são do cartão e nunca tornam o exercício avançado.
  */
 export function motivosAvancados(ex: ExercicioPlano, config: Configuracao | null | undefined): string[] {
@@ -189,8 +195,9 @@ function comCargaFixa(s: Serie, kg: number | null, config: Configuracao | null |
     if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg === kg) return s;
     return { ...s, carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: kg } };
   }
-  // Carga limpa: só a fixa (com ou sem valor) volta à padrão da metodologia que cabe na linha; as outras ficam como estão.
-  if (s.carga?.modo === 'CARGA_FIXA') return { ...s, carga: cargaPadraoNoSimples(config, s.tipo, null) };
+  // Carga limpa (nulo sobre uma fixa com valor só vem de quem pede limpar: `linhaSimples` devolve o valor gravado): a fixa
+  // com valor volta à padrão da metodologia que cabe na linha. A sem valor nem chega aqui (é Avançado) e fica como está.
+  if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg != null) return { ...s, carga: cargaPadraoNoSimples(config, s.tipo, null) };
   return s;
 }
 

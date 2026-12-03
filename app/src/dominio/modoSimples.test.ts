@@ -430,12 +430,57 @@ describe('carga padrão que não cabe na linha', () => {
     }
   });
 
-  it('carga limpa tira a fixa sem valor ("Falta a carga"): volta à padrão da metodologia', () => {
-    const semValor = supino(iguais(2, { carga: fixa(null) }));
-    expect(validarExercicio(semValor, CONFIG).erros.length).toBeGreaterThan(0);
-    const r = aplicar(semValor, { ...esperarLinha(semValor), repsTexto: '6 a 8' });
-    expect(r.series.every((s) => s.carga?.modo === 'CARGA_TRABALHO')).toBe(true);
-    expect(validarExercicio(r, CONFIG).erros).toEqual([]);
+});
+
+describe('carga fixa sem valor (3.2: o Simples não muda o que o treinador não tocou)', () => {
+  const fixa = (valorKg: number | null): Carga => ({ modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg });
+  const linhaQualquer: LinhaSimples = { natureza: 'FORCA', quantidade: 3, repsTexto: '6 a 8', descansoSegundos: 120, cargaKg: null, rir: null, duracaoMin: null };
+
+  it('é Avançado com o motivo "Falta a carga" (sem linha); a validação continua pedindo o valor e paraOSimples não a toca', () => {
+    const semValor = supino(iguais(3, { carga: fixa(null) }));
+    expect(motivosAvancados(semValor, CONFIG)).toEqual(['Falta a carga']);
+    expect(linhaSimples(semValor, CONFIG)).toBeNull();
+    expect(avancadosDoPlano({ sessoes: [sessao('s', [semValor])] }, CONFIG)).toEqual([{ sessaoUid: 's', exercicioUid: 'e1', nome: 'Supino reto', motivos: ['Falta a carga'] }]);
+    expect(validarExercicio(semValor, CONFIG).erros.map((p) => p.caminho)).toContain('series[0].carga.valorKg');
+    expect(paraOSimples(semValor).series.every((s) => s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg == null)).toBe(true);
+    // Uma só sem valor já basta, mesmo com a fixa com valor nas outras.
+    const uma = iguais(3, { carga: fixa(40) });
+    uma[1] = { ...uma[1], carga: fixa(null) };
+    expect(motivosAvancados(supino(uma), CONFIG)).toEqual(['Carga diferente por série', 'Falta a carga']);
+  });
+
+  it('a linha não serve de base ao exercício novo (pula para o simples acima)', () => {
+    const semValor = exercicio('sv', { series: iguais(2, { carga: fixa(null) }) });
+    expect(deOndeHerdar([supino(iguais(4)), semValor], exercicio('n'), CONFIG)?.uid).toBe('e1');
+  });
+
+  // Escolha: chamada por engano, devolve `{erro}` como qualquer avançado (a UI não chama); a função é pura, então o
+  // exercício e a carga ficam intactos.
+  it('aplicarLinhaSimples recusa e não mexe no exercício', () => {
+    const semValor = supino(iguais(3, { carga: fixa(null) }));
+    const antes = JSON.parse(JSON.stringify(semValor));
+    for (const linha of [linhaQualquer, { ...linhaQualquer, cargaKg: 20 }]) expect('erro' in aplicarLinhaSimples(semValor, linha, CONFIG)).toBe(true);
+    expect(semValor).toEqual(antes);
+  });
+
+  it('a fixa com valor continua simples e é preservada ao mudar repetições, descanso, RIR e séries', () => {
+    const com40 = supino(iguais(3, { carga: fixa(40) }));
+    expect(motivosAvancados(com40, CONFIG)).toEqual([]);
+    const mudado = aplicar(com40, { ...esperarLinha(com40), repsTexto: '6 a 8', descansoSegundos: 120, rir: 2, quantidade: 5 });
+    expect(mudado.series).toHaveLength(5);
+    expect(mudado.series.every((s) => s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg === 40)).toBe(true);
+    expect(aplicar(mudado, { ...esperarLinha(mudado), quantidade: 2 }).series.every((s) => s.carga?.valorKg === 40)).toBe(true);
+  });
+
+  it('"Carga (opcional)" segue igual: 20 kg vira fixa em todas (sobre a de 40 também); nulo volta à padrão', () => {
+    const ex = supino(iguais(3));
+    const vinte = aplicar(ex, { ...esperarLinha(ex), cargaKg: 20 });
+    expect(vinte.series.every((s) => s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg === 20)).toBe(true);
+    const de40 = supino(iguais(2, { carga: fixa(40) }));
+    expect(aplicar(de40, { ...esperarLinha(de40), cargaKg: 20 }).series.every((s) => s.carga?.valorKg === 20)).toBe(true);
+    const limpo = aplicar(vinte, { ...esperarLinha(vinte), cargaKg: null });
+    expect(limpo.series.every((s) => s.carga?.modo === 'CARGA_TRABALHO')).toBe(true);
+    expect(validarExercicio(limpo, CONFIG).erros).toEqual([]);
   });
 });
 
