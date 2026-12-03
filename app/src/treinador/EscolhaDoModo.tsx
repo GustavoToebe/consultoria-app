@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { Check, ListChecks, Table2, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
 import { Interruptor } from '../ui/Campos';
 import { Esqueleto } from '../ui/Esqueleto';
 import { Selo } from '../ui/Selo';
+import { coresDaEdicao } from '../ui/selecao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { usePadraoDoEditor } from '../ui/usePadraoDoEditor';
@@ -15,9 +16,24 @@ import { usePadraoDoEditor } from '../ui/usePadraoDoEditor';
 /** "Novo treino" e "Nova semana de treino" no PC (02/12): os dois cartões do modo cabem lado a lado. */
 export const LARGURA_NOVO_TREINO = 680;
 
-const MODOS: { valor: ModoDoEditor; titulo: string; descricao: string; publico: string }[] = [
-  { valor: 'SIMPLES', titulo: 'Simples', descricao: 'Uma linha por exercício: séries, repetições e descanso', publico: 'Para a maioria dos alunos.' },
-  { valor: 'AVANCADO', titulo: 'Avançado', descricao: 'Tabela completa: aquecimento, feeder, back off, técnicas e % de carga', publico: 'Para periodização e atletas.' },
+/** Tópicos tirados do que cada modo faz hoje (`docs/planos/modo-simples-do-editor.md`); não prometer recurso que não existe. */
+const MODOS: { valor: ModoDoEditor; titulo: string; Icone: LucideIcon; topicos: string[] }[] = [
+  {
+    valor: 'SIMPLES', titulo: 'Simples', Icone: ListChecks,
+    topicos: [
+      'Uma linha por exercício: séries, repetições e descanso.',
+      'Carga e RIR entram na mesma linha quando são iguais em todas as séries.',
+      'Para a maioria dos alunos.',
+    ],
+  },
+  {
+    valor: 'AVANCADO', titulo: 'Avançado', Icone: Table2,
+    topicos: [
+      'Tabela completa: aquecimento, feeder, back off, técnicas e % de carga.',
+      'Cada série configurada à parte, com RPE e observação da série.',
+      'Para periodização e atletas.',
+    ],
+  },
 ];
 
 /**
@@ -59,13 +75,14 @@ export function CamposDoModo({ escolha }: { escolha: EscolhaDoModoDoTreino }) {
 }
 
 /**
- * "Como você quer montar" em dois cartões (02/12): lado a lado no PC, empilhados no celular (cada um com no mínimo 240 px).
- * Seleção neutra do `OpcaoCartao` (superfície `sobre`, contorno `bordaCampo` de 2 px e ✓); o `OpcaoCartao` não tem o canto
- * para o selo "Recomendado" nem as setas, por isso a composição local. Teclado: `radiogroup` da APG (só o escolhido no Tab,
- * setas movem foco e escolha, Espaço escolhe), como o `EscolhaEmCartoes`.
+ * "Como você quer montar" em dois cartões, no desenho da "Nova importação" (`FolhaNovaImportacao`, 02/12): ícone à esquerda,
+ * marca de rádio à direita (vazia, ou cheia com ✓ na escolhida), título e tópicos; seleção com o fundo, a borda e o halo da
+ * edição (`coresDaEdicao`). Lado a lado no PC, empilhados no celular (cada um com no mínimo 240 px). O selo "Recomendado" fica
+ * ao lado do título. Teclado: `radiogroup` da APG (só o escolhido no Tab, setas movem foco e escolha, Espaço escolhe).
  */
 function EscolhaDoModo({ valor, aoMudar, recomendarSimples }: { valor: ModoDoEditor; aoMudar: (m: ModoDoEditor) => void; recomendarSimples: boolean }) {
   const { cores } = useTema();
+  const edicao = coresDaEdicao(cores);
   const radios = useRef<({ focus: () => void } | null)[]>([]);
   const escolher = (i: number, focar: boolean) => {
     const opcao = MODOS[i];
@@ -94,24 +111,40 @@ function EscolhaDoModo({ valor, aoMudar, recomendarSimples }: { valor: ModoDoEdi
               accessibilityState={{ checked: escolhido }}
               // Na web o `accessibilityState` não vira `aria-checked`.
               aria-checked={escolhido}
-              accessibilityLabel={`${m.titulo}${recomendado ? ', recomendado' : ''}. ${m.descricao}. ${m.publico}`}
+              accessibilityLabel={`${m.titulo}${recomendado ? ', recomendado' : ''}. ${m.topicos.join(' ')}`}
               tabIndex={escolhido ? 0 : -1}
               onPress={() => escolher(i, false)}
               {...({ onKeyDown: aoTeclar(i) } as object)}
               style={(estado) => [estilos.cartaoDoModo, {
-                backgroundColor: escolhido ? cores.sobre : sobre(estado) ? cores.superficie2 : cores.superficie,
-                borderColor: escolhido ? cores.bordaCampo : cores.divisor,
+                backgroundColor: escolhido ? edicao.fundo : sobre(estado) ? cores.sobre : cores.superficie,
+                borderColor: escolhido ? edicao.borda : cores.divisor,
                 // A borda cresce 1 px para dentro: o conteúdo não pula ao escolher.
                 borderWidth: escolhido ? 2 : 1,
-                padding: espaco(1.5) - (escolhido ? 1 : 0),
+                padding: espaco(2) - (escolhido ? 1 : 0),
+                boxShadow: escolhido ? edicao.halo : undefined,
               }]}>
               <View style={estilos.topoDoModo}>
-                <Texto variante="bloco" style={estilos.tituloDoModo}>{m.titulo}</Texto>
-                {recomendado ? <Selo texto="Recomendado" /> : null}
-                {escolhido ? <Check size={20} color={cores.texto} strokeWidth={3} /> : null}
+                <View style={[estilos.icone, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
+                  <m.Icone size={20} color={cores.texto} strokeWidth={2} />
+                </View>
+                {/* Marca de rádio: a escolha não depende só da cor. */}
+                <View style={[estilos.marca, escolhido ? { backgroundColor: edicao.borda, borderColor: edicao.borda } : { borderColor: cores.bordaCampo }]}>
+                  {escolhido ? <Check size={14} color={cores.superficie} strokeWidth={3} /> : null}
+                </View>
               </View>
-              <Texto variante="suave">{m.descricao}</Texto>
-              <Texto variante="pequeno">{m.publico}</Texto>
+              <View style={estilos.tituloDoModo}>
+                <Texto variante="bloco">{m.titulo}</Texto>
+                {recomendado ? <Selo texto="Recomendado" /> : null}
+              </View>
+              <View style={estilos.topicos}>
+                {m.topicos.map((t) => (
+                  <View key={t} style={estilos.topico}>
+                    {/* Marcador em texto: acompanha a linha também com o texto Extra. */}
+                    <Texto variante="suave" aria-hidden>•</Texto>
+                    <Texto variante="suave" style={estilos.textoDoTopico}>{t}</Texto>
+                  </View>
+                ))}
+              </View>
             </Pressable>
           );
         })}
@@ -123,8 +156,13 @@ function EscolhaDoModo({ valor, aoMudar, recomendarSimples }: { valor: ModoDoEdi
 
 const estilos = StyleSheet.create({
   modo: { gap: espaco(0.75) },
-  cartoesDoModo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  cartaoDoModo: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minHeight: ALVO_TOQUE, borderRadius: RAIO, gap: 2 },
-  topoDoModo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  tituloDoModo: { flex: 1 },
+  cartoesDoModo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
+  cartaoDoModo: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minHeight: ALVO_TOQUE, borderRadius: RAIO, gap: espaco(1) },
+  topoDoModo: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  icone: { width: 36, height: 36, borderRadius: RAIO, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  marca: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tituloDoModo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  topicos: { gap: espaco(0.75) },
+  topico: { flexDirection: 'row', gap: espaco(1), alignItems: 'flex-start' },
+  textoDoTopico: { flex: 1 },
 });
