@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { totaisSemTrabalho } from '../../dominio/abasDasSessoes';
 import { textoDosTotaisDaSessao } from '../../dominio/contagemDoTreino';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { nomesCurtosDosTipos, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
@@ -28,6 +29,8 @@ interface Props {
   compacto?: boolean;
   /** Modo Simples: sem "Séries por tipo" (lá toda série é de trabalho); fica só o volume por grupo. */
   semTipos?: boolean;
+  /** Simples com a sessão toda simples (`sessaoTodaSimples`): toda série é de trabalho, então nada de "de trabalho". */
+  semTrabalho?: boolean;
 }
 
 /**
@@ -37,9 +40,9 @@ interface Props {
  * barras. Só contagens de `resumoDaSessaoPorContagem`: nada de meta, média, percentual ou cor de bom/ruim (a barra é da
  * cor de identificação, não de situação); lista vazia é "—". Sessão sem exercício não mostra nada.
  */
-export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos }: Props) {
+export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho }: Props) {
   if (resumo.exercicios === 0) return null;
-  const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} />;
+  const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} />;
   const curtos = nomesCurtosDosTipos(resumo.porTipo.map((t) => t.nome || t.codigo));
   const resumoRecolhido = semTipos
     ? resumo.porGrupoMuscular.map((g) => `${g.seriesDeTrabalho} ${g.grupo}`).join(', ')
@@ -47,7 +50,7 @@ export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, se
   return (
     <View style={estilos.resumo}>
       {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). */}
-      {compacto ? null : <Texto variante="suave" numerico>{textoDosTotaisDaSessao(resumo)}</Texto>}
+      {compacto ? null : <Texto variante="suave" numerico>{semTrabalho ? totaisSemTrabalho(resumo) : textoDosTotaisDaSessao(resumo)}</Texto>}
       {pontos.length ? <PontosParaRevisar pontos={pontos} aoAbrir={aoAbrirPonto} /> : null}
       {compacto ? (
         <SecaoRecolhivel titulo={semTipos ? 'Séries por grupo' : 'Séries por tipo e por grupo'} nivel={4} resumo={resumoRecolhido || undefined}>
@@ -77,7 +80,7 @@ function PontosParaRevisar({ pontos, aoAbrir }: { pontos: readonly PontoParaRevi
   );
 }
 
-function Detalhe({ resumo, coluna, semTipos }: { resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean }) {
+function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean }) {
   const { cores, identificacao, variante } = useTema();
   const maior = Math.max(1, ...resumo.porGrupoMuscular.map((g) => g.seriesDeTrabalho));
   return (
@@ -105,7 +108,7 @@ function Detalhe({ resumo, coluna, semTipos }: { resumo: ResumoDaSessaoPorContag
         ) : <Texto variante="suave">—</Texto>}
       </View>}
       <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
-        <Texto variante="rotulo" cor="suave">Séries de trabalho por grupo</Texto>
+        <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
         {resumo.porGrupoMuscular.length ? (
           <View style={estilos.grupos}>
             {resumo.porGrupoMuscular.map((g) => (

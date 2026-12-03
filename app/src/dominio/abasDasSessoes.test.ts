@@ -1,5 +1,6 @@
-import { diaETipoDaSessao, linhaDaSessao, partesDaSessao } from './abasDasSessoes';
-import { exercicio, sessao } from './exemplosDeTreino.apoioTeste';
+import { diaETipoDaSessao, linhaDaSessao, partesDaSessao, sessaoTodaSimples, totaisSemTrabalho } from './abasDasSessoes';
+import { exercicio, rpe, serie, sessao } from './exemplosDeTreino.apoioTeste';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 
 const exercicios = (n: number) => Array.from({ length: n }, (_, i) => exercicio(`e${i}`));
 
@@ -55,5 +56,23 @@ describe('cabeçalho da sessão', () => {
   it('sem dia fixo e com frequência', () => {
     expect(diaETipoDaSessao(sessao('s', [], [], { tipo: 'DESCANSO_ATIVO' }))).toBe('Sem dia fixo · Descanso ativo');
     expect(diaETipoDaSessao(sessao('s', [], [], { frequenciaSemanal: 3 }))).toBe('3x na semana · Treino');
+  });
+});
+
+describe('sessão toda simples (Simples, 2.4)', () => {
+  it('sem "de trabalho": "… · 7 exercícios · 7 séries", no singular também', () => {
+    const s = sessao('s', [], [], { diaSemana: 1 });
+    expect(linhaDaSessao(s, { exercicios: 7, series: 7, seriesDeTrabalho: 7 }, true)).toBe('Segunda · Treino · 7 exercícios · 7 séries');
+    expect(totaisSemTrabalho({ exercicios: 1, series: 1 })).toBe('1 exercício · 1 série');
+  });
+
+  it('toda simples só sem exercício avançado; exercício em grupo conta como avançado', () => {
+    const simples = exercicio('a', { series: [serie('a1')] });
+    expect(sessaoTodaSimples(sessao('s', [simples]), CONFIGURACAO_PADRAO)).toBe(true);
+    expect(sessaoTodaSimples(sessao('s', []), CONFIGURACAO_PADRAO)).toBe(true);
+    const comRpe = exercicio('r', { series: [serie('r1', { esforco: rpe(8) })] });
+    expect(sessaoTodaSimples(sessao('s', [simples, comRpe]), CONFIGURACAO_PADRAO)).toBe(false);
+    const emGrupo = exercicio('g', { grupoUid: 'g1', series: [serie('g1s')] });
+    expect(sessaoTodaSimples(sessao('s', [simples, emGrupo]), CONFIGURACAO_PADRAO)).toBe(false);
   });
 });

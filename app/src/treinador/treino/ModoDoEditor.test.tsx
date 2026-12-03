@@ -2,7 +2,7 @@
 import { exercicio, rir, rpe, serie, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import type { ModoDoEditor } from '../../dominio/preferencias';
-import { resumoDoAvisoDeVoltar, SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
+import { resumoDoAvisoDeVoltar, SegmentoDoModo, textoDoMotivoNoAviso, useModoDoEditor } from './ModoDoEditor';
 
 /**
  * Modo do editor (docs/planos/modo-simples-padrao-e-conta.md): URL > preferência da conta > padrão da consultoria > Avançado;
@@ -171,8 +171,11 @@ describe('SegmentoDoModo', () => {
   });
 
   it('resumo no singular e no plural', () => {
-    expect(resumoDoAvisoDeVoltar(1)).toBe('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.');
-    expect(resumoDoAvisoDeVoltar(17)).toBe('17 exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.');
+    expect(resumoDoAvisoDeVoltar(1)).toBe('1 exercício usa recursos do Avançado. Ele continua no treino como está, nada se perde; no Simples, ele aparece com “Editar no Avançado”.');
+    expect(resumoDoAvisoDeVoltar(17)).toBe('17 exercícios usam recursos do Avançado. Eles continuam no treino como estão, nada se perde; no Simples, eles aparecem com “Editar no Avançado”.');
+    // 3.2: a fixa sem valor aparece como recurso a completar, não como dado que some.
+    expect(textoDoMotivoNoAviso('Falta a carga')).toBe('Carga fixa ainda sem valor');
+    expect(textoDoMotivoNoAviso('RPE')).toBe('RPE');
   });
 
   it('RIR igual em todas as séries troca direto; RIR diferente e RPE listam o porquê (D19 revista)', () => {

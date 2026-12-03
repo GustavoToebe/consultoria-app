@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { baixarFotoDePerfilDoAluno, listarExercicios } from '../../api/rotas';
 import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano, Receita, ResultadoValidacao, Sessao } from '../../api/tipos';
 import { adicionarAlternativa, alternativasDepoisDaTroca } from '../../dominio/alternativasDoExercicio';
+import { sessaoTodaSimples } from '../../dominio/abasDasSessoes';
 import { trocarEmTodasAsSessoes } from '../../dominio/trocarEmTodasAsSessoes';
 import { uidsComProblema } from '../../dominio/caminhos';
 import {
@@ -187,6 +188,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // e o pedido de abrir a folha de um exercício ("Ir à pendência" de nome, vídeo, observação ou alternativa).
   const colunaDireitaDoSimples = useColunaDireitaDoSimples();
   const [pedidoDeFolha, setPedidoDeFolha] = useState<{ uid: string; qual: FolhaDoSimples } | null>(null);
+  // O balão do ⓘ do seletor do modo aberto: a linha que o leva sobe de camada (as abas das sessões vêm depois no DOM).
+  const [dicaDoModo, setDicaDoModo] = useState(false);
 
   const estado = editor.estado;
   if (!estado) {
@@ -431,6 +434,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
   // Neutro (25/11): o destaque da área fica só no "Adicionar exercício".
   const botaoDeColar = <Botao rotulo="Colar treino (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} />;
+  // Simples · Avançado (03/12, item 2.5): na linha "Sessões" (ou na do "Colar treino" no dia de treino), sem faixa própria.
+  const seletorDoModo = <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} aoMudarDica={setDicaDoModo} />;
 
   const titulo = modelo ? tituloDoModelo(unica ? 'SESSAO_TREINO' : 'PLANO_TREINO') : tituloDoPlanoDoAluno('treino', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
@@ -452,8 +457,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       cabecalhoGrudado={modelo}
       cabecalho={cabecalho}
       barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer />) : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
-      {/* Primeira linha do corpo (não a barra: no modelo com cabeçalho único ela é nula), à esquerda, em todo editor de treino. */}
-      <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} />
       {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
       {!modelo && estado.plano.pastaId ? (
         <LinhaDeAcoes>
@@ -476,8 +479,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
       {unica ? null : (
-        <View style={estilos.grupo}>
-          <ContadoresDoTreino {...estadoDasPendencias} acao={botaoDeColar} />
+        <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
+          <ContadoresDoTreino {...estadoDasPendencias} antes={seletorDoModo} porCima={dicaDoModo} acao={botaoDeColar} />
           <SeletorDeSessoes
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
@@ -487,7 +490,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           />
         </View>
       )}
-      {unica ? <LinhaDeAcoes>{botaoDeColar}<EstadoDasPendencias {...estadoDasPendencias} /></LinhaDeAcoes> : null}
+      {unica ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoDeColar}<EstadoDasPendencias {...estadoDasPendencias} /></LinhaDeAcoes> : null}
       {c.sessoes.length === 0 ? (
         <Vazio texto="O plano ainda não tem sessões. Adicione uma ou comece de uma semana de treino pronta."
           acao={unica ? undefined : { rotulo: 'Modelos prontos', aoTocar: () => setFolha({ tipo: 'modelos' }) }} />
@@ -562,13 +565,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         const vazia = estadoDaSessao(sessaoAtual);
         const resumo = resumoDaSessaoPorContagem(sessaoAtual, config, (e) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null));
         const pontos = pontosDaSessao(sessaoAtual, indiceSelecionado);
+        // Simples sem exercício avançado na sessão: toda série é de trabalho, o "de trabalho" sai (03/12, item 2.4).
+        const semTrabalho = simples && sessaoTodaSimples(sessaoAtual, config);
         return (
           <CartaoSessao
             key={sessaoAtual.uid}
             // Totais no cabeçalho da sessão (SERIE-ABERTA 0.4); sessão sem exercício fica só com dia e tipo, sem zeros.
             totais={resumo.exercicios > 0 ? resumo : undefined}
+            semTrabalho={semTrabalho}
             // Abaixo de 1600 px, a faixa compacta (0.5): totais e pontos à vista, o detalhe por tipo e grupo recolhido.
-            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />}
+            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} semTrabalho={semTrabalho} resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />}
             comErroNosDados={erroNosDadosDaSessao}
             sessao={sessaoAtual}
             posicao={indiceSelecionado}
@@ -624,7 +630,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
                 aoAbrirModelos={adicionar.aoAbrirModelos}
                 abrirFolha={pedidoDeFolha}
                 aoConsumirPedido={() => setPedidoDeFolha(null)}
-                resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto}
+                resumo={resumo} semTrabalho={semTrabalho} pontos={pontos} aoAbrirPonto={irAoPonto}
               />
             ) : duas ? (
               // Lista (mestre) com largura fixa à esquerda; o inspetor (detalhe) do escolhido no meio; a partir de 1600 px, o resumo fixo ao lado.
@@ -816,4 +822,5 @@ const estilos = StyleSheet.create({
   colunaResumo: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start' },
   // Partes que andam juntas ficam mais perto entre si que dos outros blocos da tela (24).
   grupo: { gap: espaco(1.5) },
+  porCima: { zIndex: 10 },
 });

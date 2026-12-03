@@ -34,6 +34,15 @@ import { SimplesRirOpcional } from './SimplesRirOpcional';
 /** A partir daqui (janela) a lista ganha a coluna da direita: resumo da sessão e prévia para o aluno (desenho de 1440). */
 export const LARGURA_DA_COLUNA_DIREITA_DO_SIMPLES = 1440;
 
+/**
+ * Largura máxima da lista (linhas, "Exercícios · N" e "Adicionar próximo exercício"), à esquerda; a coluna da direita
+ * continua presa à direita (03/12, item 2.3). Em 3440 px a linha esticada punha Séries · Repetições · Descanso a mais de
+ * 2000 px do nome. 1320 é um pouco mais que a lista em 1920 com o menu aberto (~1296): com o menu aberto, até 1920 nada
+ * muda (com o menu recolhido, em 1920 sobra ~180 px antes da coluna da direita). Para reverter,
+ * tirar o `maxWidth` de `estilos.lista`.
+ */
+export const LARGURA_MAXIMA_DA_LISTA_SIMPLES = 1320;
+
 /** O editor usa o mesmo corte para não repetir o resumo na faixa do `CartaoSessao` quando a coluna existe. */
 export function useColunaDireitaDoSimples(): boolean {
   return useWindowDimensions().width >= LARGURA_DA_COLUNA_DIREITA_DO_SIMPLES;
@@ -100,6 +109,8 @@ export interface PropsDaListaSimples {
   aoConsumirPedido?: () => void;
   /** A partir de 1440 px: a coluna da direita com o resumo (sem "Séries por tipo") e a prévia. */
   resumo?: ResumoDaSessaoPorContagem;
+  /** Sessão toda simples (`sessaoTodaSimples`): o resumo da coluna sem "de trabalho". */
+  semTrabalho?: boolean;
   pontos?: readonly PontoParaRevisar[];
   aoAbrirPonto?: (ponto: PontoParaRevisar) => void;
 }
@@ -175,9 +186,9 @@ export function ListaSimples(p: PropsDaListaSimples) {
         mensagem={(de, para) => (indiceDeDestinoValido(exercicios, de, para) === null ? 'Exercícios em grupo ficam juntos: a ordem não mudou.' : 'Ordem alterada.')}
         aoSoltar={(de, para) => {
           const destino = indiceDeDestinoValido(exercicios, de, para);
-          // Destino inválido: nada muda e o "Desfazer" do aviso não tem o que desfazer. Contra a lista atual (pode ter mudado),
-          // o mesmo vale: a mesma lista, sem alteração vazia no histórico.
-          if (destino === null || destino === de) return () => {};
+          // Destino inválido: nada muda e o aviso sai sem "Desfazer" (`null` = recusado, contrato da `ListaArrastavel`).
+          // Contra a lista atual (pode ter mudado), o mesmo vale: a mesma lista, sem alteração vazia no histórico.
+          if (destino === null || destino === de) return null;
           return p.aoMudarExercicios((atuais) => moverNoSimples(atuais, de, para));
         }}>
         {(arraste) => (
@@ -192,7 +203,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
                       grupoMuscular={q.grupoMuscular} equipamento={q.equipamento}
                       alca={podeArrastarNoSimples(e) ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}
                       aoSelecionar={() => p.aoSelecionar(e.uid)} aoMudar={q.aoMudar}
-                      aoAbrirMenu={() => setMenuUid(e.uid)} aoEditarNoAvancado={() => p.aoEditarNoAvancado(e.uid)} />
+                      aoAbrirMenu={() => setMenuUid(e.uid)} aoAbrirObservacao={() => setFolha({ uid: e.uid, qual: 'observacao' })} aoEditarNoAvancado={() => p.aoEditarNoAvancado(e.uid)} />
                   </View>
                 </ItemArrastavel>
               );
@@ -211,7 +222,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
           {lista}
           <FixoAbaixoDaBarra rola style={estilos.colunaDireita} testID="coluna-direita-simples">
             <Cartao faixa titulo="Resumo da sessão">
-              <ResumoDaSessao semTipos resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} />
+              <ResumoDaSessao semTipos semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} />
             </Cartao>
             <PreviaDoExercicioSimples exercicio={escolhido} config={p.config} />
           </FixoAbaixoDaBarra>
@@ -243,8 +254,9 @@ export function ListaSimples(p: PropsDaListaSimples) {
 }
 
 const estilos = StyleSheet.create({
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
-  lista: { minWidth: 0, gap: espaco(1) },
+  // `space-between`: com a lista no teto de largura (tela muito larga), a coluna da direita fica presa à direita.
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(2) },
+  lista: { minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_LISTA_SIMPLES, gap: espaco(1) },
   flexivel: { flex: 1 },
   linhas: { gap: espaco(1) },
   colunaDireita: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(2.5) },

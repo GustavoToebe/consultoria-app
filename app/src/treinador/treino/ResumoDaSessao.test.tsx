@@ -64,6 +64,12 @@ describe('ResumoDaSessao', () => {
     expect(textos()).toContain('Peito');
   });
 
+  it('semTrabalho (Simples, sessão toda simples): totais e o título do grupo sem "de trabalho"', () => {
+    const { textos } = montar({ semTipos: true, semTrabalho: true });
+    expect(textos()).toEqual(expect.arrayContaining(['7 exercícios · 23 séries', 'Séries por grupo', 'Peito']));
+    expect(textos().some((t) => t.includes('de trabalho'))).toBe(false);
+  });
+
   it('sessão sem exercício não mostra nada', () => {
     const { raiz } = montar({ resumo: { ...RESUMO, exercicios: 0 } });
     expect(raiz.toJSON()).toBeNull();

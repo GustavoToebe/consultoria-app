@@ -64,6 +64,12 @@ describe('CartaoSessao', () => {
     expect(t).toContain('Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho');
   });
 
+  it('semTrabalho (Simples, sessão toda simples): os totais sem o "de trabalho"', () => {
+    const t = textos(montar(FULL_BODY, { totais: { exercicios: 7, series: 7, seriesDeTrabalho: 7 }, semTrabalho: true }));
+    expect(t).toContain('Segunda · Treino · 7 exercícios · 7 séries');
+    expect(t.some((x) => x.includes('de trabalho'))).toBe(false);
+  });
+
   it('sem os totais, só dia e tipo ("Sem dia fixo" sem dia)', () => {
     expect(textos(montar())).toContain('Segunda · Treino');
     expect(textos(montar(sessao('b', [], [], { nome: 'Extra' })))).toContain('Sem dia fixo · Treino');

@@ -50,7 +50,7 @@ type Raiz = import('react-test-renderer').ReactTestRenderer;
 const supino = exercicio('ex', { nome: 'Supino reto', observacao: 'Desça devagar', series: [serie('s1', { repsMin: 8, repsMax: 10, descansoSegundos: 90 })] });
 
 function montar(e: ExercicioPlano, extra: Partial<PropsDaLinhaSimples> = {}, grupos: Grupo[] = []) {
-  const p = { aoSelecionar: jest.fn(), aoMudar: jest.fn(), aoAbrirMenu: jest.fn(), aoEditarNoAvancado: jest.fn() };
+  const p = { aoSelecionar: jest.fn(), aoMudar: jest.fn(), aoAbrirMenu: jest.fn(), aoAbrirObservacao: jest.fn(), aoEditarNoAvancado: jest.fn() };
   let raiz!: Raiz;
   Renderer.act(() => {
     raiz = Renderer.create(<LinhaDoExercicioSimples exercicio={e} posicao={0} config={CONFIGURACAO_PADRAO} grupos={grupos} selecionado={false}
@@ -62,9 +62,9 @@ function montar(e: ExercicioPlano, extra: Partial<PropsDaLinhaSimples> = {}, gru
 }
 
 describe('LinhaDoExercicioSimples', () => {
-  it('nome, subtítulo com grupo, equipamento e observação, campos e o id do "ir à pendência"', () => {
+  it('nome, subtítulo com grupo e equipamento, a observação ao lado, campos e o id do "ir à pendência"', () => {
     const { raiz, textos, raizDaLinha } = montar(supino);
-    expect(textos()).toEqual(expect.arrayContaining(['Supino reto', 'Peito · Peso livre · “Desça devagar”']));
+    expect(textos()).toEqual(expect.arrayContaining(['Supino reto', 'Peito · Peso livre', '“Desça devagar”']));
     expect(raiz.root.findAllByProps({ testID: 'escolha Repetições' }).length).toBeGreaterThan(0);
     expect(raizDaLinha().props.nativeID).toBe('exercicio-ex');
     expect(raizDaLinha().props['aria-label']).toBe('Exercício 1: Supino reto');
@@ -72,7 +72,7 @@ describe('LinhaDoExercicioSimples', () => {
 
   it('tocar no nome escolhe; escolhida, o botão diz aria-current e o contorno é o da edição', () => {
     const { raiz, aoSelecionar } = montar(supino);
-    const botao = raiz.root.find((n) => n.props.accessibilityLabel === 'Supino reto. Peito · Peso livre · “Desça devagar”' && typeof n.props.onPress === 'function');
+    const botao = raiz.root.find((n) => n.props.accessibilityLabel === 'Supino reto. Peito · Peso livre' && typeof n.props.onPress === 'function');
     Renderer.act(() => botao.props.onPress());
     expect(aoSelecionar).toHaveBeenCalled();
     const escolhida = montar(supino, { selecionado: true });
@@ -80,6 +80,38 @@ describe('LinhaDoExercicioSimples', () => {
     expect(b2.props['aria-current']).toBe('true');
     const borda = RN.StyleSheet.flatten(escolhida.raizDaLinha().props.style).borderColor;
     expect(borda).toBe(require('../../tema/tokens').ESCURO.acao);
+  });
+
+  it('2.2: a observação na linha abre a folha dela (e escolhe a linha); sem observação, "Adicionar observação"', () => {
+    const { raiz, aoAbrirObservacao, aoSelecionar } = montar(supino);
+    const obs = raiz.root.find((n) => n.props.accessibilityLabel === 'Desça devagar. Editar a observação de Supino reto' && typeof n.props.onPress === 'function');
+    Renderer.act(() => obs.props.onPress());
+    expect(aoAbrirObservacao).toHaveBeenCalled();
+    expect(aoSelecionar).toHaveBeenCalled();
+    const sem = montar({ ...supino, observacao: null });
+    expect(sem.textos()).toContain('Adicionar observação');
+    const adicionar = sem.raiz.root.find((n) => n.props.accessibilityLabel === 'Adicionar observação para Supino reto' && typeof n.props.onPress === 'function');
+    Renderer.act(() => adicionar.props.onPress());
+    expect(sem.aoAbrirObservacao).toHaveBeenCalled();
+  });
+
+  it('2.2: na linha "Avançado" a observação fica só como texto, sem "Adicionar observação"', () => {
+    const aquecimento = exercicio('w', { nome: 'Agachamento', series: [serie('w1', { tipo: 'WARM_UP' }), serie('w2')] });
+    const com = montar({ ...aquecimento, observacao: 'Joelho alinhado' });
+    expect(com.textos()).toContain('Peito · Peso livre · “Joelho alinhado”');
+    expect(com.raiz.root.findAll((n) => String(n.props.accessibilityLabel).includes('observação'))).toHaveLength(0);
+    expect(montar(aquecimento).textos()).not.toContain('Adicionar observação');
+  });
+
+  it('3.2: carga fixa sem valor é "Avançado" só por isso: o selo âmbar "Falta a carga", sem o selo "Avançado" repetido', () => {
+    const semValor = exercicio('f', { nome: 'Leg press', series: [serie('f1', { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: null } })] });
+    const { raiz, textos } = montar(semValor);
+    expect(textos()).toContain('selo Falta a carga');
+    expect(textos().some((t) => t.startsWith('selo Avançado'))).toBe(false);
+    expect(raiz.root.findAllByProps({ testID: 'botao Editar no Avançado' }).length).toBeGreaterThan(0);
+    // Com outro recurso do Avançado junto, o selo "Avançado" volta.
+    const comAquecimento = montar({ ...semValor, series: [serie('w1', { tipo: 'WARM_UP' }), ...semValor.series] });
+    expect(comAquecimento.textos().some((t) => t.startsWith('selo Avançado'))).toBe(true);
   });
 
   it('o ⋯ abre o menu e também escolhe a linha', () => {

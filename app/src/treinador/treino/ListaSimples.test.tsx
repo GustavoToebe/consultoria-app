@@ -36,7 +36,7 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 type Raiz = import('react-test-renderer').ReactTestRenderer;
 interface Acao { rotulo: string; perigo?: boolean; aoTocar: () => void }
-interface Arrastavel { aoSoltar: (de: number, para: number) => (() => void) | void; mensagem: (de: number, para: number) => string }
+interface Arrastavel { aoSoltar: (de: number, para: number) => (() => void) | null | void; mensagem: (de: number, para: number) => string }
 
 const a = exercicio('a', { nome: 'Supino', series: [serie('a1', { repsMin: 8, repsMax: 10 })] });
 const g1 = exercicio('g1', { nome: 'Rosca', grupoUid: 'G', series: [serie('g11')] });
@@ -107,11 +107,19 @@ describe('ListaSimples', () => {
     expect(temMarcador(raiz, 'folha nomeEVideo')).toBe(true);
   });
 
+  it('2.2: tocar na observação da linha abre a folha da observação daquele exercício', () => {
+    const { raiz } = montar();
+    const linha = raiz.root.findAll((n) => n.props.testID === 'linha' && typeof n.type === 'string')[3].props.props as { aoAbrirObservacao: () => void };
+    Renderer.act(() => linha.aoAbrirObservacao());
+    const folha = raiz.root.find((n) => n.props.testID === 'folha observacao' && typeof n.type === 'string');
+    expect((folha.props.props as { exercicio: ExercicioPlano }).exercicio.uid).toBe('b');
+  });
+
   it('soltar dentro do grupo não muda nada e o aviso diz isso; fora dele, reordena pelo moverNoSimples', () => {
     const { arrastavel, aoMudarExercicios } = montar();
     expect(arrastavel().mensagem(0, 1)).toBe('Exercícios em grupo ficam juntos: a ordem não mudou.');
-    const desfazer = arrastavel().aoSoltar(0, 1);
-    expect(typeof desfazer).toBe('function');
+    // `null` = recusado: a lista não oferece "Desfazer" (contrato 3.1 da `ListaArrastavel`).
+    expect(arrastavel().aoSoltar(0, 1)).toBeNull();
     expect(aoMudarExercicios).not.toHaveBeenCalled();
     expect(arrastavel().mensagem(0, 3)).toBe('Ordem alterada.');
     arrastavel().aoSoltar(0, 3);
@@ -162,13 +170,18 @@ describe('folhaDaPendencia', () => {
     expect(pendencia('series[0].repsMin')).toBeNull();
   });
 
-  it('"Falta a carga" do exercício simples com carga vai à folha da carga; sem carga, cardio, grupo ou Avançado, não', () => {
-    const semValor = exercicio('f', { nome: 'Leg press', series: [serie('f1', { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: null } })] });
-    expect(pendencia('series[0].carga.valorKg', semValor)).toBe('carga');
-    expect(pendencia('series[0].carga.valorKg', { ...semValor, unidade: 'nenhuma' })).toBeNull();
-    expect(pendencia('series[0].carga.valorKg', { ...semValor, grupoUid: 'G' })).toBeNull();
-    expect(pendencia('series[0].carga.valorKg', { ...semValor, modalidade: 'CARDIO' })).toBeNull();
-    const avancado = exercicio('w', { nome: 'Agachamento', series: [serie('w1', { tipo: 'WARM_UP' }), ...semValor.series] });
+  it('carga fixa com valor fora da faixa, no exercício simples com carga, vai à folha da carga; sem carga, cardio, grupo ou Avançado, não', () => {
+    const foraDaFaixa = exercicio('f', { nome: 'Leg press', series: [serie('f1', { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 9999 } })] });
+    expect(pendencia('series[0].carga.valorKg', foraDaFaixa)).toBe('carga');
+    expect(pendencia('series[0].carga.valorKg', { ...foraDaFaixa, unidade: 'nenhuma' })).toBeNull();
+    expect(pendencia('series[0].carga.valorKg', { ...foraDaFaixa, grupoUid: 'G' })).toBeNull();
+    expect(pendencia('series[0].carga.valorKg', { ...foraDaFaixa, modalidade: 'CARDIO' })).toBeNull();
+    const avancado = exercicio('w', { nome: 'Agachamento', series: [serie('w1', { tipo: 'WARM_UP' }), ...foraDaFaixa.series] });
     expect(pendencia('series[1].carga.valorKg', avancado)).toBeNull();
+  });
+
+  it('"Falta a carga" (fixa sem valor, 3.2) é Avançado: sem folha, o foco vai ao "Editar no Avançado" da linha', () => {
+    const semValor = exercicio('f', { nome: 'Leg press', series: [serie('f1', { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: null } })] });
+    expect(pendencia('series[0].carga.valorKg', semValor)).toBeNull();
   });
 });

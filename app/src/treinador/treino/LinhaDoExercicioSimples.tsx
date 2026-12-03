@@ -1,4 +1,4 @@
-import { Ellipsis } from 'lucide-react-native';
+import { Ellipsis, MessageSquareText } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -22,6 +22,7 @@ import { AvisoDoCampo, ErroDoCampo } from './CamposBasicos';
 import { useCamposDaLinhaSimples, type CampoDaLinha } from './CamposDaLinhaSimples';
 import { idDoExercicio } from './CartaoExercicio';
 import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { FALTA_A_CARGA } from './cargaDaSerie';
 import { estadoDoExercicio } from './estadoDoExercicio';
 import { SOBRE_O_RIR, textoDoRirDaLinha } from './SimplesRirOpcional';
 
@@ -43,12 +44,15 @@ export interface PropsDaLinhaSimples {
   aoSelecionar: () => void;
   aoMudar: (e: ExercicioPlano) => void;
   aoAbrirMenu: () => void;
+  /** Abre a folha "Observação para o aluno" (a mesma do ⋯), pelo texto da observação ou pelo "Adicionar observação". */
+  aoAbrirObservacao: () => void;
   aoEditarNoAvancado: () => void;
 }
 
 /**
  * Uma linha da lista única do Simples (`docs/planos/modo-simples-lista-unica.md`, item 1): alça, número num quadrado (cheio
- * na linha escolhida), nome com a linha "grupo muscular · equipamento · “observação”", os campos com o rótulo dentro
+ * na linha escolhida), nome com a linha "grupo muscular · equipamento" e a observação (03/12, item 2.2: o texto dela, numa
+ * linha, ou "Adicionar observação", que abrem a folha da observação; na linha "Avançado" ela fica só como texto), os campos com o rótulo dentro
  * (`useCamposDaLinhaSimples`) e o ⋯. Tocar no nome escolhe a linha (a prévia do aluno segue); os campos e o ⋯ são irmãos
  * do botão, nunca dentro dele. Cardio: selo "Cardio" e só a Duração. Exercício que o Simples não edita (tipo de série,
  * técnica, grupo…): selo "Avançado" (ou "Avançado · Superset"), o resumo das séries e "Editar no Avançado".
@@ -61,7 +65,8 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
   const cardio = e.modalidade === 'CARDIO';
   const nome = e.nome.trim() || 'Exercício sem nome';
   const rotuloDoGrupo = rotuloDoGrupoSimples(e, p.grupos, p.config);
-  const avancado = useMemo(() => !!rotuloDoGrupo || motivosAvancados(e, p.config).length > 0, [rotuloDoGrupo, e, p.config]);
+  const motivos = useMemo(() => motivosAvancados(e, p.config), [e, p.config]);
+  const avancado = !!rotuloDoGrupo || motivos.length > 0;
   const linha = useMemo(() => (avancado ? null : linhaSimples(e, p.config)), [avancado, e, p.config]);
   const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
   const { campos, erro, aviso } = useCamposDaLinhaSimples({ exercicio: e, config: p.config, empilhado: p.empilhado, aoMudar: p.aoMudar,
@@ -70,17 +75,23 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
   const [dicaAberta, setDicaAberta] = useState(false);
   const edicao = coresDaEdicao(cores);
   const comErro = p.comProblema || estado.tipo === 'perigo';
-  const subtitulo = [p.grupoMuscular, p.equipamento, e.observacao?.trim() ? `“${e.observacao.trim()}”` : null].filter(Boolean).join(' · ');
+  const observacao = e.observacao?.trim() ?? '';
+  const grupoEEquipamento = [p.grupoMuscular, p.equipamento].filter(Boolean).join(' · ');
+  // A linha "Avançado" mantém a observação só como texto (ela se edita no Avançado); a simples ganha o controle próprio.
+  const subtitulo = avancado ? [grupoEEquipamento, observacao ? `“${observacao}”` : null].filter(Boolean).join(' · ') : grupoEEquipamento;
+  // 3.2: a fixa sem valor deixa a linha "Avançado" só por isso; o selo âmbar "Falta a carga" e o "Editar no Avançado" já
+  // dizem o que fazer, então o selo "Avançado" sairia repetido.
+  const seloAvancado = avancado && !(rotuloDoGrupo === null && estado.texto === FALTA_A_CARGA && motivos.every((m) => m === FALTA_A_CARGA));
   const carga = linha && !cardio && linha.cargaKg != null && e.unidade !== 'nenhuma' ? `Carga ${textoDaCarga(linha.cargaKg, unidade)}` : null;
   const rir = linha && !cardio && linha.rir != null ? `RIR ${textoDoRirDaLinha(linha.rir)}` : null;
   // O nome acessível começa pelo texto visível (WCAG 2.5.3) e leva os selos e o subtítulo, que o rótulo esconderia.
-  const textosDosSelos = [estado.tipo !== 'sucesso' ? estado.texto : null, cardio ? 'Cardio' : null, avancado ? rotuloDoGrupo ?? 'Avançado' : null].filter(Boolean);
+  const textosDosSelos = [estado.tipo !== 'sucesso' ? estado.texto : null, cardio ? 'Cardio' : null, seloAvancado ? rotuloDoGrupo ?? 'Avançado' : null].filter(Boolean);
   const rotuloDoBotao = [nome, ...textosDosSelos].join(', ') + (subtitulo ? `. ${subtitulo}` : '');
 
   const selos = <>
     {estado.tipo !== 'sucesso' ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
     {cardio ? <Selo texto="Cardio" /> : null}
-    {avancado ? <Selo texto={rotuloDoGrupo ?? 'Avançado'} /> : null}
+    {seloAvancado ? <Selo texto={rotuloDoGrupo ?? 'Avançado'} /> : null}
   </>;
 
   const direita = avancado ? (
@@ -102,15 +113,25 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
         {p.alca ?? <View style={estilos.semAlca} />}
         <NumeroInvertido numero={p.posicao + 1} invertido={p.selecionado} emEdicao={p.selecionado} />
         <View style={[estilos.nomeBloco, dicaAberta ? estilos.porCima : null]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={rotuloDoBotao} accessibilityHint="Escolhe o exercício e mostra a prévia." accessibilityState={{ selected: p.selecionado }}
-            aria-current={p.selecionado ? 'true' : undefined} onPress={p.aoSelecionar}
-            style={(s) => [estilos.botaoDoNome, { backgroundColor: sobre(s) && !p.selecionado ? cores.sobre : 'transparent' }]}>
-            <View style={estilos.linhaDoNome}>
+          {/* Botão esticado: o do nome cobre a área do nome e da linha de baixo por trás (o clique no texto passa a ele, que tem
+              o nome acessível inteiro); o controle da observação fica por cima, irmão do botão, nunca dentro dele. */}
+          <View style={estilos.areaDoNome}>
+            <Pressable accessibilityRole="button" accessibilityLabel={rotuloDoBotao} accessibilityHint="Escolhe o exercício e mostra a prévia." accessibilityState={{ selected: p.selecionado }}
+              aria-current={p.selecionado ? 'true' : undefined} onPress={p.aoSelecionar}
+              style={(s) => [estilos.botaoDoNome, { backgroundColor: sobre(s) && !p.selecionado ? cores.sobre : 'transparent' }]} />
+            <View pointerEvents="none" aria-hidden style={estilos.linhaDoNome}>
               <Texto style={estilos.nome} numberOfLines={p.empilhado ? 2 : 1}>{nome}</Texto>
               {selos}
             </View>
-            {subtitulo ? <Texto variante="suave" numberOfLines={1}>{subtitulo}</Texto> : null}
-          </Pressable>
+            {avancado ? (subtitulo ? <View pointerEvents="none" aria-hidden><Texto variante="suave" numberOfLines={1}>{subtitulo}</Texto></View> : null) : (
+              // Sem observação, o "Adicionar observação" nunca encolhe: sem espaço (390 px), desce inteiro para a linha de baixo.
+              <View pointerEvents="box-none" style={[estilos.sublinha, observacao ? null : estilos.quebra]}>
+                {subtitulo ? <View pointerEvents="none" aria-hidden style={estilos.encolhe}><Texto variante="suave" numberOfLines={1}>{subtitulo}</Texto></View> : null}
+                <ObservacaoNaLinha nome={nome} observacao={observacao}
+                  aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAbrirObservacao(); }} />
+              </View>
+            )}
+          </View>
           {carga || rir ? (
             <View style={estilos.extras}>
               {carga ? <Texto variante="pequeno" numerico cor={cores.texto}>{carga}</Texto> : null}
@@ -155,6 +176,29 @@ export function focarCampoDaLinha(uid: string, campo?: CampoDaLinha): void {
   });
 }
 
+/**
+ * A observação na linha de baixo do nome: o texto (uma linha, com reticências) ou "Adicionar observação", discreto (13 px,
+ * texto suave, que escurece ao passar). Alvo de 24 px no mouse (WCAG 2.5.8) sem a linha crescer; no toque o `hitSlop` leva a 44.
+ * O nome acessível começa pelo texto visível (WCAG 2.5.3) e diz de qual exercício é.
+ */
+function ObservacaoNaLinha({ nome, observacao, aoTocar }: { nome: string; observacao: string; aoTocar: () => void }) {
+  const { cores } = useTema();
+  const texto = observacao ? `“${observacao}”` : 'Adicionar observação';
+  const rotulo = observacao ? `${observacao}. Editar a observação de ${nome}` : `Adicionar observação para ${nome}`;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} onPress={aoTocar} hitSlop={{ top: 10, bottom: 10 }}
+      style={(s) => [estilos.observacao, observacao ? estilos.encolhe : estilos.semEncolher, { backgroundColor: sobre(s) ? cores.sobre : 'transparent' }]}>
+      {(s) => {
+        const cor = sobre(s) ? cores.texto : cores.textoSuave;
+        return <>
+          <MessageSquareText size={14} color={cor} strokeWidth={2} aria-hidden />
+          <Texto variante="pequeno" cor={cor} numberOfLines={1} style={estilos.encolhe}>{texto}</Texto>
+        </>;
+      }}
+    </Pressable>
+  );
+}
+
 const RECUO_DO_NOME = LARGURA_DA_ALCA + espaco(1) + 28 + espaco(1);
 
 const estilos = StyleSheet.create({
@@ -163,7 +207,14 @@ const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   semAlca: { width: LARGURA_DA_ALCA, flexShrink: 0 },
   nomeBloco: { flex: 1, minWidth: 0, gap: 2 },
-  botaoDoNome: { borderRadius: 8, paddingVertical: espaco(0.5), paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5), minHeight: 44, justifyContent: 'center', gap: 2 },
+  areaDoNome: { paddingVertical: espaco(0.5), paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5), minHeight: 44, justifyContent: 'center', gap: 2 },
+  botaoDoNome: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 8 },
+  sublinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minWidth: 0 },
+  quebra: { flexWrap: 'wrap', rowGap: 2 },
+  encolhe: { flexShrink: 1, minWidth: 0 },
+  semEncolher: { flexShrink: 0 },
+  // 18 + 2 × 3 = 24 de alvo; a margem negativa devolve os 4 px para a linha de baixo ter a altura do texto suave (20).
+  observacao: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), borderRadius: 6, paddingVertical: 3, marginVertical: -2, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5) },
   linhaDoNome: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 4 },
   nome: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 22, flexShrink: 1 },
   extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5) },
