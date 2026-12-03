@@ -1,5 +1,6 @@
 import type { Alimento, ConteudoDieta, ItemDieta, OpcaoRefeicao, Refeicao, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
 import { numeroParaTela } from './formatos';
+import { kcalDosMacros } from './kcalDosMacros';
 import { moverPara } from './reordenar';
 import { novoUid } from './uid';
 
@@ -73,6 +74,24 @@ export function recalcularItem(item: ItemDieta, alimento: Alimento | undefined):
     gordura: valor(alimento.gordura),
     fibra: valor(alimento.fibra),
   };
+}
+
+const kcalDosMacrosDoItem = (i: ItemDieta) => kcalDosMacros(i.proteina ?? null, i.carboidrato ?? null, i.gordura ?? null);
+
+/**
+ * Kcal do item manual pela conta dos macros (P×4 + C×4 + G×9, `kcalDosMacros`, a mesma da Biblioteca; a fibra não entra).
+ * A digitada vale; vazia, ou ainda igual à conta dos macros de `antes` (foi o app que preencheu), acompanha a conta de
+ * `depois` (macros incompletos deixam vazia), mas só quando a edição não foi na própria kcal: apagar o campo para digitar
+ * outra não o reenche no meio (o Backspace viraria "850" + "9"). Sem `antes` (rascunho lido), preenche a vazia. Fica gravada no item: a API recusa publicar item manual sem kcal
+ * (`ValidadorDieta`) e o aluno, o PDF e os totais leem `item.kcal`. Item da biblioteca não muda (`recalcularItem`).
+ */
+export function comKcalDosMacros(antes: ItemDieta | null, depois: ItemDieta): ItemDieta {
+  if (!depois.manual) return depois;
+  const kcal = depois.kcal ?? null;
+  const acompanha = antes === null ? kcal === null
+    : kcal === (antes.kcal ?? null) && (kcal === null || kcal === kcalDosMacrosDoItem(antes));
+  const calculada = kcalDosMacrosDoItem(depois);
+  return acompanha && calculada !== kcal ? { ...depois, kcal: calculada } : depois;
 }
 
 /**
@@ -423,7 +442,8 @@ function normalizarRefeicoes(refeicoes: unknown): Refeicao[] {
     opcoes: (r.opcoes ?? []).map((o) => ({
       uid: o.uid ?? novoUid(),
       rotulo: o.rotulo ?? '',
-      itens: (o.itens ?? []).map((i) => ({
+      // Rascunho salvo antes da conta (item manual com P, C e G e kcal vazia) abre já com a kcal dos macros.
+      itens: (o.itens ?? []).map((i) => comKcalDosMacros(null, {
         uid: i.uid ?? novoUid(),
         alimentoId: i.alimentoId ?? null,
         nome: i.nome ?? '',
