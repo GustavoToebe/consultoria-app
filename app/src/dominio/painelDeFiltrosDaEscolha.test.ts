@@ -1,6 +1,5 @@
 import {
-  CHAVE_DO_PAINEL_ABERTO, gravarPainelAberto, larguraDaFolhaComPainel, larguraDaListaComPainel, lerPainelAberto, LISTA_MAXIMA,
-  LISTA_MINIMA, modoDoPainelDaEscolha, type Guarda,
+  larguraDaFolhaComPainel, larguraDaListaComPainel, LISTA_MAXIMA, LISTA_MINIMA, modoDoPainelDaEscolha,
 } from './painelDeFiltrosDaEscolha';
 
 describe('modoDoPainelDaEscolha', () => {
@@ -30,28 +29,5 @@ describe('larguras com o painel ao lado', () => {
   });
   it('nunca abaixo do mínimo da lista', () => {
     expect(larguraDaListaComPainel(800)).toBe(LISTA_MINIMA);
-  });
-});
-
-describe('lembrar o painel aberto', () => {
-  const memoria = (): Guarda & { dados: Map<string, string> } => {
-    const dados = new Map<string, string>();
-    return { dados, getItem: (k) => dados.get(k) ?? null, setItem: (k, v) => { dados.set(k, v); } };
-  };
-  it('grava e lê aberto e fechado', () => {
-    const g = memoria();
-    expect(lerPainelAberto(g)).toBe(false);
-    gravarPainelAberto(g, true);
-    expect(g.dados.get(CHAVE_DO_PAINEL_ABERTO)).toBe('1');
-    expect(lerPainelAberto(g)).toBe(true);
-    gravarPainelAberto(g, false);
-    expect(lerPainelAberto(g)).toBe(false);
-  });
-  it('sem armazenamento ou com erro, fechado e sem exceção', () => {
-    const quebrado: Guarda = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cota'); } };
-    expect(lerPainelAberto(quebrado)).toBe(false);
-    expect(() => gravarPainelAberto(quebrado, true)).not.toThrow();
-    expect(lerPainelAberto(undefined)).toBe(false);
-    expect(() => gravarPainelAberto(null, true)).not.toThrow();
   });
 });

@@ -32,24 +32,25 @@ function useEntradaDaDireita() {
   });
 }
 
-/** "Filtros" e o ✕ que fecha só o painel (a folha continua); com `aoLimpar`, o "Limpar filtros" entre os dois. */
-function Cabecalho({ aoFechar, aoLimpar }: { aoFechar: () => void; aoLimpar?: () => void }) {
+/** "Filtros" e, com `aoFechar`, o ✕ que fecha só o painel (a folha continua); com `aoLimpar`, o "Limpar filtros" antes dele. */
+function Cabecalho({ aoFechar, aoLimpar }: { aoFechar?: () => void; aoLimpar?: () => void }) {
   return (
     <View style={estilos.cabecalho}>
       <Texto variante="bloco" nivel={3} style={estilos.titulo}>Filtros</Texto>
       {aoLimpar ? <Botao rotulo="Limpar filtros" tipo="fantasma" tamanho="pequeno" aoTocar={aoLimpar} /> : null}
-      <IconeBotao Icone={X} rotulo="Fechar filtros" aoTocar={aoFechar} moldura />
+      {aoFechar ? <IconeBotao Icone={X} rotulo="Fechar filtros" aoTocar={aoFechar} moldura /> : null}
     </View>
   );
 }
 
 /**
  * Painel "Filtros" ao lado da lista (janela ≥ 1440; coluna `aoLado` da `Folha`): 400 px a 24 px da lista, a borda
- * esquerda em `divisor` e a própria rolagem, para o cabeçalho e os filtros ficarem à vista enquanto a lista rola. Região
- * nomeada ("Filtros de exercícios") que o botão "Filtros" aponta por `aria-controls`. `aoLimpar` some sem filtro ligado.
+ * esquerda em `divisor` e a própria rolagem, para o cabeçalho e os filtros ficarem à vista enquanto a lista rola. Fica
+ * sempre aberto (sem ✕ e sem o botão "Filtros" na barra, 03/12). Região nomeada ("Filtros de exercícios"). `aoLimpar` some
+ * sem filtro ligado.
  */
-export function PainelAoLado({ id, rotulo, aoFechar, aoLimpar, children }: {
-  id: string; rotulo: string; aoFechar: () => void; aoLimpar?: () => void; children: ReactNode;
+export function PainelAoLado({ id, rotulo, aoLimpar, children }: {
+  id: string; rotulo: string; aoLimpar?: () => void; children: ReactNode;
 }) {
   const { cores, bordas } = useTema();
   const entrada = useEntradaDaDireita();
@@ -57,7 +58,7 @@ export function PainelAoLado({ id, rotulo, aoFechar, aoLimpar, children }: {
     <Animated.View nativeID={id} role="region" aria-label={rotulo}
       style={[estilos.aoLado, { borderLeftWidth: bordas.bloco, borderLeftColor: cores.divisor }, entrada]}>
       <View style={[estilos.topoDoLado, { borderBottomColor: cores.divisor }]}>
-        <Cabecalho aoFechar={aoFechar} aoLimpar={aoLimpar} />
+        <Cabecalho aoLimpar={aoLimpar} />
       </View>
       <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.corpoDoLado} keyboardShouldPersistTaps="handled">
         {children}

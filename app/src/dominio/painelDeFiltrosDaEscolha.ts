@@ -1,8 +1,8 @@
 /**
  * Onde o painel "Filtros" da folha "Escolher exercício" abre (Gustavo, 28/11; item 10 do lote "Telas largas"), pela largura
  * da janela (a folha é um modal sobre a janela inteira, não a área da `Tela`):
- * - `aoLado` (≥ 1440): a folha alarga e o painel de 400 fica à direita da lista, com 24 px entre os dois; cada mudança vale
- *   na hora (sem Cancelar nem "Mostrar N").
+ * - `aoLado` (≥ 1440): a folha alarga e o painel de 400 fica sempre à direita da lista, com 24 px entre os dois (sem ✕ nem
+ *   botão "Filtros", 03/12); cada mudança vale na hora (sem Cancelar nem "Mostrar N").
  * - `porCima` (1024 a 1439): o painel entra da direita por cima da lista, dentro da mesma folha, com o rascunho e o rodapé
  *   "Limpar filtros · Cancelar · Mostrar N" (a lista não aparece).
  * - `etapa` (< 1024): a etapa da folha de sempre (`ui/EtapaDeFiltros`).
@@ -40,30 +40,6 @@ export function larguraDaListaComPainel(larguraDaJanela: number): number {
 /** Largura da folha com o painel aberto ao lado (centralizada, cresce para os dois lados). */
 export function larguraDaFolhaComPainel(larguraDaJanela: number): number {
   return larguraDaListaComPainel(larguraDaJanela) + FORA_DA_LISTA + VAO_ATE_O_PAINEL + LARGURA_DO_PAINEL_DA_ESCOLHA;
-}
-
-/** Chave do aparelho (não da pessoa: é só a forma de trabalhar neste computador). */
-export const CHAVE_DO_PAINEL_ABERTO = 'treinos:escolher-exercicio:filtros-abertos';
-
-/** Mínimo do `localStorage` que as funções usam (o do navegador ou um falso nos testes). */
-export type Guarda = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** O painel ficou aberto da última vez (só o modo `aoLado` grava e lê). Sem armazenamento ou com erro, fechado. */
-export function lerPainelAberto(guarda: Guarda | null | undefined): boolean {
-  try {
-    return guarda?.getItem(CHAVE_DO_PAINEL_ABERTO) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/** Grava aberto ou fechado; armazenamento cheio, bloqueado ou ausente não muda nada na tela. */
-export function gravarPainelAberto(guarda: Guarda | null | undefined, aberto: boolean): void {
-  try {
-    guarda?.setItem(CHAVE_DO_PAINEL_ABERTO, aberto ? '1' : '0');
-  } catch {
-    // Navegação privada ou cota cheia: o painel só não é lembrado.
-  }
 }
 
 /** Com o painel ao lado, cada mudança vale depois desta pausa (ms): marcar três grupos seguidos filtra a lista uma vez. */
