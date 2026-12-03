@@ -194,7 +194,8 @@ export function comItensComoAlvos<K>(a: Arraste<K, K>): Arraste<K, K> {
  * teclado e do leitor de tela. O destino é o vão (`dominio/reordenar.destinoDoArraste`), com a linha guia de 2 px na cor
  * de ação. Ao soltar noutro lugar chama `aoSoltar(de, para)`, que aplica a MESMA função das setas, e mostra o aviso "Ordem
  * alterada." com Desfazer. Se `aoSoltar` devolve uma função, ela é o desfazer (o conteúdo de antes, como o `BarraDesfazer`);
- * senão o Desfazer leva o item de volta (`aoSoltar(para, de)` da versão mais nova da lista, nada se ela já saiu da tela).
+ * senão o Desfazer leva o item de volta (`aoSoltar(para, de)` da versão mais nova da lista, nada se ela já saiu da tela);
+ * `null` diz que a lista recusou (nada mudou): o aviso sai sem Desfazer e a cópia volta para a origem.
  *
  * Os índices são os da ordem visível, de 0 a `total - 1`. `horizontal` (uma fileira só, as abas das opções da refeição):
  * vale só o x do ponteiro, como se ele estivesse na altura da fileira (subir ou descer um pouco não leva ao começo nem ao
@@ -202,7 +203,8 @@ export function comItensComoAlvos<K>(a: Arraste<K, K>): Arraste<K, K> {
  */
 export function useArrasteDaLista({ total, aoSoltar, eixo = 'vertical', folga = espaco(0.5), mensagem }: {
   total: number;
-  aoSoltar: (de: number, para: number) => (() => void) | void;
+  /** Função = o desfazer; nada = o Desfazer devolve o item; `null` = recusado, avisa sem Desfazer (`acaoDoSoltar`). */
+  aoSoltar: (de: number, para: number) => (() => void) | null | void;
   eixo?: 'vertical' | 'linhas' | 'horizontal';
   /** Metade do espaço entre os itens: a linha guia fica no meio dele. */
   folga?: number;
@@ -227,11 +229,19 @@ export function useArrasteDaLista({ total, aoSoltar, eixo = 'vertical', folga = 
     aoSoltar: (de, para) => {
       if (para === de || para < 0) return false;
       const texto = mensagem?.(de, para) ?? 'Ordem alterada.';
-      const desfazer = aoSoltar(de, para) ?? (() => { if (montada.current) atual.current(para, de); });
-      avisar(texto, 'neutro', { rotulo: 'Desfazer', aoTocar: desfazer });
-      return true;
+      const resultado = aoSoltar(de, para);
+      avisar(texto, 'neutro', acaoDoSoltar(resultado, () => { if (montada.current) atual.current(para, de); }));
+      return resultado !== null;
     },
   }));
+}
+
+/**
+ * O botão do aviso ao soltar. Função: ela é o Desfazer. Nada (`undefined`): o Desfazer é `voltar` (o item volta). `null`:
+ * a lista recusou o arraste e nada mudou (soltar no meio de um grupo no Simples), então o aviso vai sem Desfazer.
+ */
+export function acaoDoSoltar(resultado: (() => void) | null | void, voltar: () => void): { rotulo: string; aoTocar: () => void } | undefined {
+  return resultado === null ? undefined : { rotulo: 'Desfazer', aoTocar: resultado ?? voltar };
 }
 
 /**
