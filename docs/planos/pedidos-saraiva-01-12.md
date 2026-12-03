@@ -1,6 +1,6 @@
 # Pedidos do Saraiva de 01/12 (planos e atualização)
 
-Situação: Pronto para revisão do Gustavo (sem commit) · Onde: branch `pedidos-saraiva-01-12` (worktree `consultoria-app-saraiva-01-12`, saída do `origin/main` em `1ed1b0d3`; sem push, PR, OTA nem APK até o ok do Gustavo) · Atualizado: 02/12/2026
+Situação: Entregue em 03/12/2026 (API e web na VPS, OTA `preview` e `production`) · Onde: `main` (`ea90ea67` e o hotfix da imagem `ee626ff9`, PR #137 e #138) · Atualizado: 03/12/2026
 
 Fonte: relatório "Reunião de 01-12-2026 - quatro pedidos" (análise do código de `origin/main` de 02/12, com arquivo:linha) e as decisões do Gustavo de 02/12. Validade: vale enquanto `CartaoPastas.tsx`, `SeletorPlano.tsx`, `dominio/atualizacao.ts` e a tela de revisão não mudarem por outra frente; reconferir se a base mudar.
 
@@ -42,14 +42,14 @@ Confirmadas por leitura do código em 02/12 (`origin/main` `1ed1b0d3`); não rep
 - Consequência para o app (D5): a trava de "somente leitura" no concluído é só de tela e depende da lista de pastas; offline, sem a lista, o comportamento fica como hoje (limite aceito).
 
 ## Passos
-Nada commitado (a pedido: sem push, PR, OTA nem APK; commit local só com o ok do Gustavo). Estado: pronto no working tree da worktree.
-- [x] 1. Plano e índice (este arquivo, entrada e pendências no README) — commit: —
-- [x] 2. T-001 Copiar x Renovar + finalizar a origem (`ReplicarPastaRequest.finalizarOrigem`, `finalizarAoCopiar.ts`, `CartaoPastas`) — evidência: jest 4 casos novos; `PastasIntegrationTest` 12/12 (rodado pela T-001 com Docker no ar); e2e `folha-da-pasta` e `pasta-periodo`; capturas em `capturas/pedidos-saraiva-01-12/T-001`
-- [x] 3. T-002 Próxima atualização no Início (`dominio/proximaAtualizacao.ts`, `aluno/ProximaAtualizacao.tsx`) — evidência: jest 12 casos; e2e `proxima-atualizacao` 6/6; spec `aluno-layout-inicio` ajustado (apoio só passa da janela pela altura do banner); capturas `T-002`
-- [x] 4. T-003 Plano concluído apagado (`dominio/planoConcluido.planoApagado`, `SeletorPlano`); só leitura segue só para plano escolhido que não é o atual — evidência: jest 2 casos; e2e `plano-concluido` (refeito para a decisão de 02/12); capturas `T-003/depois/folha-*`
-- [x] 5. T-004 Linha da revisão (`explicacaoDaRevisao` em `dominio/atualizacao.ts`, `atualizacoes/[id].tsx`) — evidência: jest 2 casos; e2e `revisao-da-atualizacao` verde na rodada completa; capturas `T-004` (390 e 1280)
-- [x] 6. Verificações — `tsc` ✅, `lint` ✅ (0 erros, 10 avisos antigos), `jest` ✅ (670 suítes, 17.162 testes), e2e completa 4.935 ✅ / 9 falhas na rodada: 5 passaram isoladas (carga) e 4 (`tela-larga` › dieta 3 colunas) falham porque o rótulo "Ir para …" que o spec espera não existe em `PorRefeicao.tsx` (divergência da base, não tocada); `mvn verify` completo ❌ NÃO CONCLUÍDO: Docker Desktop fora do ar (500) → 2.588 erros "Could not initialize class" (Testcontainers) e 1 falha de tempo em `YoutubeCapaClienteTest` (rede, sem relação); compilação dos testes ✅
-- [ ] 7. Relatório ao Gustavo e decisão sobre commit e subida — entrega: —
+- [x] 1. Plano e índice (este arquivo, entrada e pendências no README) — commit: `ea90ea67`
+- [x] 2. T-001 Copiar x Renovar + finalizar a origem — commit: `ea90ea67` · jest 4 casos; `PastasIntegrationTest` 12/12 na rodada da T-001; e2e `folha-da-pasta` e `pasta-periodo`
+- [x] 3. T-002 Próxima atualização no Início (`dominio/proximaAtualizacao.ts`, `aluno/ProximaAtualizacao.tsx`, largura de uma coluna no PC, atrasada em uma linha) — commit: `ea90ea67` · jest; e2e `proxima-atualizacao` em 360, 390, 1366 e 2560 px
+- [x] 4. T-003 Plano concluído apagado (`dominio/planoConcluido.planoApagado`, `SeletorPlano`); só leitura segue só para plano escolhido que não é o atual — commit: `ea90ea67` · jest 2 casos; e2e `plano-concluido`
+- [x] 5. T-004 Linha da revisão (`explicacaoDaRevisao`) — commit: `ea90ea67` · jest 2 casos; e2e `revisao-da-atualizacao`
+- [x] 6. Verificações — `tsc` ✅, `lint` ✅ (0 erros), `jest` ✅ (670 suítes, 17.162 testes); e2e completa 4.935 ✅ com 9 falhas na rodada (5 passaram isoladas; 4 em `tela-larga` › dieta 3 colunas **falham do mesmo jeito na `main` anterior `15756c80`**, rodada limpa com `CI=1`, porta e TEMP próprios: não vêm desta frente); CI do PR #137: `testar-api` ✅ (`mvn verify` completo no Postgres 18, 24 min) e `testar-app` ✅. O `mvn verify` local ficou sem concluir (Docker atualizando no meio da execução)
+- [x] 7. Subida (03/12): `ea90ea67` na `main`; o deploy parou na `imagem-web` (Trivy: busybox, busybox-binsh e ssl_client 1.37.0-r31, CVE-2026-140044); hotfix #138 (`ee626ff9`, `apk upgrade` com os três pacotes); workflow `47012878582` ✅ (testar-api, imagem-api, imagem-web e publicar); VPS: API e web em `ee626ff9353d`, as duas `healthy`, release registrada; `https://overtraining.app/api/actuator/health` `UP` (liveness e readiness), web 200, `/api/eu` sem login 401
+- [x] 8. OTA (03/12, runtime `6d0f4ab7`, a mesma do APK instalado): `preview` grupo `27d7a4b8-eae4-491a-a5a0-795a14b26f09` e `production` grupo `da06955f-ed73-42f8-9538-d66c092408b0`; reverter: `npx eas-cli update:list --branch production` e `update:republish` do grupo anterior
 
 ## Fora do escopo
 - Fundir os botões Copiar e Renovar (decidido manter os dois).
@@ -58,8 +58,9 @@ Nada commitado (a pedido: sem push, PR, OTA nem APK; commit local só com o ok d
 - Mudar a regra que abre o questionário (véspera) ou a API da atualização.
 
 ## O que ficou para trás
-- Conflito D2 x D5 resolvido em 02/12 pelo Gustavo: ver D5 (a pasta concluída que ainda é a atual continua funcional).
 - Trava de registro na API para pasta concluída (D6): Pendências soltas no README.
-- `mvn verify` completo a repetir com o Docker no ar.
-- Banner e finalização da origem: decisões da sessão a confirmar (Pendências soltas).
-- Linha do tempo: capturas da revisão em 390 e 1280 px (o spec não usa 1366); sem capturas "antes" da revisão e da Dieta.
+- `mvn verify` completo local não concluiu (Docker atualizou no meio); a CI do PR rodou o `mvn verify` completo e passou.
+- Capturas da revisão só em 390 e 1280 px e sem "antes" (o spec não usa 1366); a Dieta também não tem "antes".
+- A faixa da atualização, em colunas com poucos blocos (Início cai para duas colunas), fica um pouco mais estreita que a do Hoje (aceito, comentado em `larguraDaFaixaDaAtualizacao`).
+- `tela-larga` › dieta 3 colunas (1920, 2560 e 3440 px): falha antiga na `main` (o clique em "Ir para 12:00 · Almoço…" estoura o tempo); ver Pendências soltas.
+- Cartão do Início e `/aluno/sessao/...` aberto direto ainda deixam registrar numa pasta escolhida só para consulta; só o app trava os controles.
