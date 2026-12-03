@@ -24,7 +24,7 @@ for (const largura of [390, 1280]) {
     await expect(simples).toHaveAccessibleName(/^Simples, recomendado\. Uma linha por exercício: séries, repetições e descanso/);
     await expect(simples.getByText('Recomendado', { exact: true })).toBeVisible();
     await expect(avancado).not.toBeChecked();
-    await expect(folha.getByText('Tabela completa: aquecimento, feeder, back off, técnicas e % de carga', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Tabela completa: aquecimento, feeder, back off, técnicas e % de carga.', { exact: true })).toBeVisible();
     await expect(folha.getByText('Dá para abrir um treino simples no avançado depois, sem perder nada.', { exact: true })).toBeVisible();
     const lembrar = folha.getByRole('switch', { name: /^Usar este modo nos próximos treinos/ });
     await expect(lembrar).not.toBeChecked();
