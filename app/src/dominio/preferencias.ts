@@ -283,6 +283,14 @@ export function escalar(valor: number, fator: number): number {
 }
 
 /**
+ * Fator dos rótulos dos eixos dos gráficos (e das margens que os abrigam): não encolhe com o texto Pequeno. O rótulo de
+ * 11 px a 0,9 daria 10 px; com o piso do Padrão ele fica em 11 e a margem continua a que cabe esse texto.
+ */
+export function fatorDoGrafico(fator: number): number {
+  return Math.max(fator, 1);
+}
+
+/**
  * Contraste alto: `borda` (contorno de linha, item e controle) passa a `bordaCampo`, `divisor` (divisórias internas,
  * linha da faixa do título, linhas de lista e tabela) sobe só até a `borda` original, para não pesar, e o texto
  * secundário fica mais forte (≥ 7:1 sobre todas as superfícies). O contorno do `Cartao` não segue o `divisor`: ver

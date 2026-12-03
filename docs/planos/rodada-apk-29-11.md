@@ -24,11 +24,12 @@ Corrigir o que o Gustavo e o Vitor viram no APK: o aviso (push) não ativa no An
 - [x] 5. Verificações em `baa7bbc0`: `tsc` ok, lint 0 erros (10 avisos antigos), jest 579 suítes/15.977 testes ok, e2e completa 4.264 passaram, 427 ignorados, 4 falhas: 3 intermitências (`financeiro-visao-geral-19-11`, `lista-alunos-filtros`, passam isoladas) e `visualizador-de-fotos` (corrigido no teste, commit `ceb010ef` local; 132/132); `aluno-barra-ao-rolar.spec.ts` 9/9. Capturas (29, 390 px) em `Documents/capturas-rodada-apk-29-11/`. Sem push, aguardando o ok do Gustavo
 
 - [x] 6. No ar e APK: PR #113 verde (`testar-app` 5 min 7 s), push fast-forward no `main` (`b64b7b57`), run `46336669021` com `publicar` ok. APK `preview` gerado no EAS (build `ccaa9cab-ac01-43f3-9ccb-4405e071b79b`, commit `b64b7b57`, 19 min 30 s): o log mostra `./google-services.json` e a tarefa `:app:processReleaseGoogleServices`. Falta testar no aparelho (push de compromisso, Pequeno, Conta pelo avatar, barra ao rolar)
+- [x] 7. Sobra R6: rótulos dos eixos de `GraficoLinha` e `GraficoBarras` com piso de 11 px no Pequeno (`fatorDoGrafico` em `dominio/preferencias.ts`; a margem do rótulo também não encolhe, para não cortar). `BarrasDoRecebido` já dava 11 (12 × 0,9) e a rosca é fixa em 12: não mudam. Teste de domínio em `preferencias.test.ts` e e2e `grafico-no-pequeno.spec.ts` (fonte 11, nenhum rótulo cortado, a 390 px); captura em `Documents/capturas-pequeno-graficos-30-11/`. Evidência e commit/PR: ver o relatório
 
 ## Fora do escopo
 - Telas com rolagem própria (MapaDeTreinos, sessão de treino): mantêm a barra fixa.
 
 ## O que ficou para trás
 - Não verificado: Android e iOS reais, TalkBack/VoiceOver, desfoque do `Vidro` no iOS com conteúdo por baixo, 1280 px renderizado com o provedor inativo.
-- Rótulos dos eixos dos gráficos ficam com 10 px no Pequeno; piso de 11 se pesar.
+- ~~Rótulos dos eixos dos gráficos ficam com 10 px no Pequeno; piso de 11 se pesar.~~ Resolvido em 30/11 (passo 7, branch `pequeno-graficos`).
 - Merge do `origin/main` (adoção do fundador) feito em `7a936631`; push, PR e publicar: ver o relatório.

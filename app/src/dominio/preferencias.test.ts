@@ -7,6 +7,7 @@ import {
   contornoDoCartao,
   escalar,
   espessurasDasBordas,
+  fatorDoGrafico,
   fatorDoTexto,
   normalizarPreferencias,
   PREFERENCIAS_PADRAO,
@@ -189,6 +190,14 @@ describe('preferências pessoais', () => {
     expect(escalar(12, fatorDoTexto('PEQUENO'))).toBe(11);
     expect(escalar(16, fatorDoTexto('PEQUENO'))).toBe(14);
     expect(Math.round(fatorDoTexto('PEQUENO') * 100)).toBe(90);
+  });
+
+  it('rótulo do eixo do gráfico: piso de 11 px (o Padrão) no Pequeno, e acompanha os tamanhos maiores', () => {
+    const fonte = (t: Parameters<typeof fatorDoTexto>[0]) => escalar(11, fatorDoGrafico(fatorDoTexto(t)));
+    expect(escalar(11, fatorDoTexto('PEQUENO'))).toBe(10); // sem o piso
+    expect(fonte('PEQUENO')).toBe(11);
+    expect([fonte('PADRAO'), fonte('MEDIO'), fonte('GRANDE'), fonte('EXTRA')]).toEqual([11, 12, 14, 15]);
+    expect(escalar(70, fatorDoGrafico(fatorDoTexto('PEQUENO')))).toBe(70); // a margem do rótulo não encolhe junto
   });
 
   it('tamanho do texto: os cinco valores salvos valem, inclusive o Pequeno; outro volta ao padrão', () => {
