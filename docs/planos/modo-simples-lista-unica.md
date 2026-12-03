@@ -1,6 +1,6 @@
 # Modo Simples como lista única (sem painel do exercício)
 
-Situação: **Plano, aguardando o ok escrito do Gustavo** (nenhum código escrito) · Onde: branch `modo-simples-do-editor` (continuação de `modo-simples-do-editor.md`; sem push, sem PR novo, sem OTA, sem APK) · Atualizado: 03/12/2026
+Situação: **Implementado e commitado localmente (03/12/2026), sem push; aguarda o teste do Gustavo** (ok escrito dado em 03/12; commits `e2367ac4`, `ef28d841`, `5bcad607`) · Onde: branch `modo-simples-do-editor` (continuação de `modo-simples-do-editor.md`; sem push, sem PR novo, sem OTA, sem APK) · Atualizado: 03/12/2026
 
 Origem: mensagem do Gustavo de 03/12 ("o Simples ficou diferente do desenho"): hoje o Simples mantém a estrutura do Avançado (lista à esquerda, exercício aberto à direita) e só troca a tabela de séries por uma linha. Quer o Simples como **lista única**, com Séries, Repetições e Descanso na própria linha. O **Avançado não muda em nada**. A referência é a tela "2 · Editor no modo simples" (o print não chegou ao Claude: o plano segue o texto do pedido; conferir o desenho antes do ok).
 
@@ -67,7 +67,26 @@ Regra pura, em `herdarDoDeCima` (e testes em `modoSimples.test.ts`), só para o 
 ## 6. Entrega (o que o Gustavo pediu)
 Tabela item | status; capturas do Simples em 1280, 1920, 3440×1440 e 390, escuro, claro e Areia (sessão com exercícios, sessão vazia, exercício avançado na lista, cardio, "…" aberto, lista de repetições aberta) e as mesmas telas do Avançado; `tsc`, lint, jest e as specs e2e do editor; e2e completa uma vez no fim.
 
-## Perguntas em aberto (preciso do seu ok)
-1. Cardio novo: 1 bloco contínuo de **20 min**? (o pedido só fixa 3 × 10 a 12 × 60 s para força).
-2. Carga e RIR (opcional): editor curto embaixo da linha (recomendado) ou folha como os outros itens do "…"?
-3. Exercício em grupo (superset…) criado no Avançado aparece no Simples como linha "Avançado" com "Editar no Avançado" (como hoje, sem arrastar o grupo inteiro). Confirma?
+## Decisões do Gustavo (03/12, ok para implementar) e o que o desenho mostrou
+- Cardio novo: 1 bloco contínuo de **20 min**, editável (campo Duração). Exercício novo de força: 3 séries × 10 a 12 × 60 s.
+- Exercício novo herda **só séries, repetições e descanso** (nunca carga, RIR nem observação), do exercício simples do **mesmo tipo** mais próximo acima (pula Avançado, linha de grupo e outro tipo); sem base, os valores iniciais acima.
+- Exercício em grupo criado no Avançado aparece como linha "Avançado · <tipo>" com "Editar no Avançado"; linhas do mesmo grupo juntas, linha de grupo sem alça e ninguém solto no meio do grupo; nenhuma ação do Simples desmonta ou reordena um grupo (teste jest exaustivo e e2e).
+- Do desenho (que é arranjo, não captura): campos com o rótulo dentro, "Adicionar próximo exercício" e "Prévia para o aluno" abaixo do Resumo da sessão (a partir de 1440 px). Onde divergiu das decisões, valeu a decisão: sessões de descanso ficam como hoje; a lista de repetições usa o rótulo do app (AMRAP).
+- Carga e RIR (opcional): o valor aparece na linha; o editor abre numa **folha** pelo ⋯, não num editor curto embaixo da linha como o Gustavo respondeu. **Desvio a decidir** (item "Pendências" abaixo).
+
+## Entrega e evidências (03/12/2026, base `53ca28c4`)
+- Código: `e2367ac4` (regra pura: `dominio/modoSimples`, `dominio/listaSimples`), `ef28d841` (UI: `ListaSimples`, `LinhaDoExercicioSimples`, `CamposDaLinhaSimples`, `AdicionarProximoNoSimples`, `PreviaDoExercicioSimples`, folhas, `EditorDeTreino`; remoção do que o Simples deixou em `CartaoExercicio`/`ListaDeExercicios` e do `SimplesLinhaDeSeries`), `5bcad607` (e2e e capturas). Os cartões do modo (`beb9cd89`) e os filtros do "Escolher exercício" (`7c1ee4a8`) seguem como commits próprios.
+- Verificações: `tsc` sem erro; `eslint` sem erro; jest `src/treinador/treino` + `src/dominio` 463 suítes / 6670 testes; e2e `editor-modo-simples` 21 de 21; e2e completa uma vez na árvore final (03/12, 37 min): 4777 passaram, 1005 puladas (capturas), 8 falharam: 2 de agenda/unidade de carga passaram isoladas (intermitência); 2 de `novo-treino-modo` eram do texto dos cartões do modo (`beb9cd89` pôs ponto final nos tópicos e a spec não acompanhou), corrigidas e passando (7 de 7); 4 de `tela-larga.spec.ts:663` (dieta, `Ir para 12:00 · Almoço`) **falham também no código anterior (`53ca28c4`)**, sem relação com o editor de treino: ficam em Pendências.
+- Avançado intocado: 60 capturas do Avançado (5 telas × 4 larguras × 3 temas), geradas no código anterior (`53ca28c4`) e no atual, são **idênticas byte a byte**.
+- Revisão independente (`revisor`): sem regressão do Avançado; achados 1.1 (pendência em outra sessão não abria a folha), 1.2 (pendências que a linha não alcançava: só do grupo, linha Avançado, carga fixa sem valor), 1.3 (exercício novo com metodologia personalizada nascia Avançado) e 1.7 (cópia inútil da lista) corrigidos, com teste.
+- Capturas (fora do repositório, pasta `capturas\`, nunca em commit): `Documents\capturas\modo-simples-03-12` (156 PNGs: Simples e Avançado, 1280, 1920, 3440×1440 e 390, escuro, claro e Areia) e `modo-simples-03-12-base-avancado` (as 60 do Avançado antes da mudança, para a comparação).
+
+## Pendências (origem: esta frente; próximo responsável: Gustavo, salvo indicação)
+1. **Carga e RIR em folha, não embaixo da linha** (respondido como "editor curto embaixo da linha"): manter a folha ou implementar o editor embutido (nova rodada de front).
+2. Arraste recusado em grupo mostra o aviso "Exercícios em grupo ficam juntos: a ordem não mudou." com um botão "Desfazer" que não faz nada: mora em `ui/ArrasteDaLista` (peça compartilhada; mexer pede a e2e completa).
+3. Ao passar do Avançado ao Simples a lista não rola até o exercício escolhido (item 4.3 do plano, só a rolagem).
+4. Editar qualquer campo da linha no Simples troca, sem aviso, uma carga fixa **sem valor** (gravada no Avançado) pela padrão ou por nenhuma.
+5. O "Aplicar" da folha de carga com o campo vazio só fecha; "Falta a carga" só sai digitando um valor ou editando outro campo da linha.
+6. Sem jest do `EditorDeTreino` (a parte do editor dos achados 1.1, 1.2a e 1.7 só tem o jest da lista e o e2e); `capturas-modo-simples-01-12` e `capturas-rir-02-12` foram ajustadas à UI nova mas só rodam com `CAPTURAS_PASTA`.
+7. `tela-larga.spec.ts:663` (dieta em 1920, 2560 e 3440 px, 4 casos) falha no código anterior a esta frente: o botão "Ir para 12:00 · Almoço: 192 kcal…" da coluna do total não é achado; causa não investigada (frente da dieta em tela larga).
+8. Do merge (já registradas em `modo-simples-do-editor.md`): renumerar a migration do modo simples para V137 (a descrição do PR ainda diz V134 provisória), PR #135 continua aberto, push só com a autorização do Gustavo; a API do 8089 está pré-rebase (reconstruí-la pede a permissão extra do arquivo de token do GitHub).
