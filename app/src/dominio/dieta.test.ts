@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -58,6 +58,50 @@ describe('dieta', () => {
   it('item manual não é recalculado', () => {
     const manual: ItemDieta = { ...novoItem(), nome: 'Outro', quantidade: 10, kcal: 99, manual: true };
     expect(recalcularItem(manual, pao).kcal).toBe(99);
+  });
+
+  describe('kcal do item manual pelos macros (comKcalDosMacros, 03/12)', () => {
+    const manual = (v: Partial<ItemDieta>): ItemDieta => ({ ...novoItem(), nome: 'Teste', quantidade: 1000, ...v });
+    const macros = { proteina: 50, carboidrato: 50, gordura: 50 };
+
+    it('P, C e G preenchidos e kcal vazia: 50 × 4 + 50 × 4 + 50 × 9 = 850; a fibra não entra', () => {
+      const antes = manual({ proteina: 50, carboidrato: 50 });
+      expect(comKcalDosMacros(antes, { ...antes, gordura: 50, fibra: 50 }).kcal).toBe(850);
+    });
+
+    it('a kcal digitada nunca é sobrescrita', () => {
+      const digitada = manual({ ...macros, kcal: 99 });
+      expect(comKcalDosMacros(digitada, { ...digitada, proteina: 60 }).kcal).toBe(99);
+      const calculada = manual({ ...macros, kcal: 850 });
+      expect(comKcalDosMacros(calculada, { ...calculada, kcal: 900 }).kcal).toBe(900);
+    });
+
+    it('a kcal que o app calculou acompanha os macros; incompletos, fica vazia', () => {
+      const calculada = manual({ ...macros, kcal: 850 });
+      expect(comKcalDosMacros(calculada, { ...calculada, proteina: 60 }).kcal).toBe(890);
+      expect(comKcalDosMacros(calculada, { ...calculada, gordura: null }).kcal).toBeNull();
+    });
+
+    it('apagar a kcal volta para a dos macros; sem os três, continua vazia', () => {
+      const digitada = manual({ ...macros, kcal: 99 });
+      expect(comKcalDosMacros(digitada, { ...digitada, kcal: null }).kcal).toBe(850);
+      const semGordura = manual({ proteina: 50, carboidrato: 50 });
+      expect(comKcalDosMacros(semGordura, { ...semGordura, fibra: 3 }).kcal).toBeNull();
+    });
+
+    it('item da biblioteca não muda', () => {
+      const daBiblioteca = { ...novoItem(pao), kcal: null, ...macros };
+      expect(comKcalDosMacros(null, daBiblioteca).kcal).toBeNull();
+    });
+
+    it('rascunho salvo com o manual sem kcal abre com a kcal dos macros; o com kcal fica como veio', () => {
+      const { refeicoes } = normalizarDieta({ refeicoes: [{ opcoes: [{ itens: [
+        { nome: 'a', manual: true, ...macros, kcal: null },
+        { nome: 'b', manual: true, ...macros, kcal: 99 },
+      ] }] }] });
+      expect(refeicoes[0].opcoes[0].itens.map((i) => i.kcal)).toEqual([850, 99]);
+      expect(totalDoDia(refeicoes).kcal).toBe(949);
+    });
   });
 
   it('total do dia soma só a primeira opção de cada refeição', () => {

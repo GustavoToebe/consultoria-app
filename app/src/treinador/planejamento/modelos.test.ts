@@ -96,8 +96,8 @@ describe('Planejamento e as funcionalidades do plano', () => {
     const variacao = (uid: string, dias: number[]) => ({ uid, rotulo: uid, dias, refeicoes });
     expect(metadadosDoModelo('PLANO_DIETA', { refeicoes: [], variacoes: [variacao('v1', [1, 2, 3, 4, 5, 6, 7])] })).toBe('1 refeição · 130 kcal');
     expect(metadadosDoModelo('PLANO_DIETA', { refeicoes: [], variacoes: [variacao('v1', [1, 2]), variacao('v2', [3, 4])] })).toBe('2 refeições');
-    // Item sem kcal: a soma dos que têm, com "(parcial)".
-    const comFalta = [{ nome: 'Almoço', opcoes: [{ rotulo: 'A', itens: [{ nome: 'Arroz', quantidade: 100, unidade: 'g', kcal: 130, proteina: 3, carboidrato: 28, gordura: 0 }, { nome: 'Feijão', quantidade: 100, unidade: 'g', kcal: null, proteina: 5, carboidrato: 14, gordura: 0 }] }] }];
+    // Item sem kcal: a soma dos que têm, com "(parcial)". Sem a gordura, a kcal do item manual não sai dos macros.
+    const comFalta = [{ nome: 'Almoço', opcoes: [{ rotulo: 'A', itens: [{ nome: 'Arroz', quantidade: 100, unidade: 'g', kcal: 130, proteina: 3, carboidrato: 28, gordura: 0 }, { nome: 'Feijão', quantidade: 100, unidade: 'g', kcal: null, proteina: 5, carboidrato: 14, gordura: null }] }] }];
     expect(metadadosDoModelo('PLANO_DIETA', { refeicoes: comFalta })).toBe('1 refeição · 130 kcal (parcial)');
     expect(metadadosDoModelo('METODOLOGIA', { tipos: [{nome:'FS'}, {nome:'WS'}] })).toBe('2 tipos de série');
     expect(metadadosDoModelo('MOBILIDADE', { orientacoes: '', secoes: [{ titulo: 'A', itens: [{ nome: 'x', prescricao: '', videoUrl: '' }] }] })).toBe('1 seção · 1 item');

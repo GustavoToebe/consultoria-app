@@ -3,7 +3,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
-import { erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { comKcalDosMacros, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -73,7 +73,8 @@ export function LinhaDoAlimento(p: Props) {
   const { item, modo, aberta, registrar } = p;
   const emTabela = modo === 'tabela';
   const nome = item.nome || 'item';
-  const mudar = (parcial: Partial<ItemDieta>) => p.aoMudar({ ...item, ...parcial });
+  // No item manual, kcal vazia (ou ainda a calculada) acompanha a conta de P, C e G; a digitada fica.
+  const mudar = (parcial: Partial<ItemDieta>) => p.aoMudar(comKcalDosMacros(item, { ...item, ...parcial }));
   // Quantidade vazia ou zero, a condição que a publicação recusa (`ValidadorDieta`). Vazia é pendência: "Falta a
   // quantidade" em âmbar com o ícone; zero ou negativa é valor errado: a mensagem no campo, em vermelho (D12).
   const semQuantidade = !(item.quantidade && item.quantidade > 0);
