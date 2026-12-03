@@ -11,8 +11,8 @@ import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { espaco, LARGURA_FAIXA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, ListaArrastavel } from '../../ui/ArrasteDaLista';
 import { Cartao } from '../../ui/Cartao';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -34,18 +34,31 @@ import { SimplesRirOpcional } from './SimplesRirOpcional';
 /** A partir daqui (janela) a lista ganha a coluna da direita: resumo da sessão e prévia para o aluno (desenho de 1440). */
 export const LARGURA_DA_COLUNA_DIREITA_DO_SIMPLES = 1440;
 
-/**
- * Largura máxima da lista (linhas, "Exercícios · N" e "Adicionar próximo exercício"), à esquerda; a coluna da direita
- * continua presa à direita (03/12, item 2.3). Em 3440 px a linha esticada punha Séries · Repetições · Descanso a mais de
- * 2000 px do nome. 1320 é um pouco mais que a lista em 1920 com o menu aberto (~1296): com o menu aberto, até 1920 nada
- * muda (com o menu recolhido, em 1920 sobra ~180 px antes da coluna da direita). Para reverter,
- * tirar o `maxWidth` de `estilos.lista`.
- */
-export const LARGURA_MAXIMA_DA_LISTA_SIMPLES = 1320;
-
 /** O editor usa o mesmo corte para não repetir o resumo na faixa do `CartaoSessao` quando a coluna existe. */
 export function useColunaDireitaDoSimples(): boolean {
   return useWindowDimensions().width >= LARGURA_DA_COLUNA_DIREITA_DO_SIMPLES;
+}
+
+/**
+ * A partir de 1600 px de janela (`LARGURA_FAIXA_LARGA`, 03/12): o nome com largura fixa (os campos ficam colados nele em
+ * todas as linhas) e a observação como campo de texto na própria linha, com a sobra. O nome vai até 420 px quando a
+ * observação ainda fica com 200; com menos lista, encolhe (o mesmo valor em todas as linhas) até 200.
+ */
+export const LARGURA_MAXIMA_DO_NOME = 420;
+export const LARGURA_MINIMA_DO_NOME = 200;
+export const LARGURA_MINIMA_DA_OBSERVACAO = 200;
+
+/**
+ * A largura do nome na linha a partir de 1600 px, ou nula (abaixo disso, ou sem lugar para nome e observação mínimos, como
+ * com texto ampliado): a linha da rodada 2, com a observação embaixo do nome abrindo a folha. Conta o que é fixo na linha:
+ * alça, número (28), campos, ⋯ (44), cinco vãos e o recuo e a borda da linha (~20). Sem a medida, o nome mínimo.
+ */
+export function larguraDoNomeNaLinha(janela: number, lista: number | null, fatorTexto = 1): number | null {
+  if (janela < LARGURA_FAIXA_LARGA) return null;
+  if (lista === null) return LARGURA_MINIMA_DO_NOME;
+  const fixo = LARGURA_DA_ALCA + 28 + larguraDosCampos(false, fatorTexto) + 44 + 5 * espaco(1) + 20;
+  const nome = Math.min(LARGURA_MAXIMA_DO_NOME, lista - fixo - LARGURA_MINIMA_DA_OBSERVACAO);
+  return nome >= LARGURA_MINIMA_DO_NOME ? nome : null;
 }
 
 /** As folhas que o ⋯ da linha abre (e que o "ir à pendência" do editor pede por `abrirFolha`). */
@@ -131,6 +144,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
   // Nome (ao menos 200, corta com reticências), alça, número, ⋯ e vãos ao lado dos três campos; menos que isso, empilha.
   const minimoEmLinha = larguraDosCampos(false, fatorTexto) + 200 + 24 + 28 + 44 + 5 * espaco(1);
   const empilhado = largura !== null ? largura < minimoEmLinha : janela < LARGURA_MENU_LATERAL;
+  const larguraDoNome = empilhado ? null : larguraDoNomeNaLinha(janela, largura, fatorTexto);
   const [menuUid, setMenuUid] = useState<string | null>(null);
   // Pedido de folha vindo do editor (pendência): abre já ao montar e, depois, comparado com o anterior durante o render.
   const [folha, setFolha] = useState<{ uid: string; qual: FolhaDoSimples | 'sessao' } | null>(p.abrirFolha ?? null);
@@ -199,7 +213,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
                 <ItemArrastavel key={e.uid} arraste={arraste} indice={i}>
                   <View role="listitem">
                     <LinhaDoExercicioSimples exercicio={e} posicao={i} config={p.config} grupos={p.sessao.grupos}
-                      selecionado={escolhido?.uid === e.uid} comProblema={q.comProblema} empilhado={empilhado}
+                      selecionado={escolhido?.uid === e.uid} comProblema={q.comProblema} empilhado={empilhado} larguraDoNome={larguraDoNome}
                       grupoMuscular={q.grupoMuscular} equipamento={q.equipamento}
                       alca={podeArrastarNoSimples(e) ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}
                       aoSelecionar={() => p.aoSelecionar(e.uid)} aoMudar={q.aoMudar}
@@ -254,9 +268,9 @@ export function ListaSimples(p: PropsDaListaSimples) {
 }
 
 const estilos = StyleSheet.create({
-  // `space-between`: com a lista no teto de largura (tela muito larga), a coluna da direita fica presa à direita.
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(2) },
-  lista: { minWidth: 0, maxWidth: LARGURA_MAXIMA_DA_LISTA_SIMPLES, gap: espaco(1) },
+  // Sem teto de largura (03/12): a lista vai até a coluna da direita.
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
+  lista: { minWidth: 0, gap: espaco(1) },
   flexivel: { flex: 1 },
   linhas: { gap: espaco(1) },
   colunaDireita: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(2.5) },

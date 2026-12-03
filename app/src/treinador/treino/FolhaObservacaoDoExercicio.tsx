@@ -10,6 +10,18 @@ import { CampoNumerico } from '../../ui/Campos';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
 
+/** O teto da observação do exercício (o `@Size(max = 1000)` do `ConteudoTreino` na API). */
+export const LIMITE_DA_OBSERVACAO = 1000;
+
+/**
+ * A observação que se grava a partir do texto digitado, a mesma na folha e no campo da linha do Simples: só espaços (ou
+ * nada) vira nula; o resto fica como está, sem aparar as pontas (a folha grava a cada tecla: aparar comeria o espaço antes
+ * da próxima palavra). O corte no limite é o mesmo do `maxLength`.
+ */
+export function observacaoDoTexto(texto: string): string | null {
+  return texto.trim() ? texto.slice(0, LIMITE_DA_OBSERVACAO) : null;
+}
+
 /**
  * "Observação para o aluno" do ⋯ da linha do Simples (os campos do `CartaoExercicio`). Na musculação traz também cadência e
  * isometria, para não sumirem do Simples (a linha não tem onde mostrá-las). Cada mudança vai direto ao plano; "Concluir" só fecha.
@@ -27,7 +39,7 @@ export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, 
       rodape={<Botao rotulo="Concluir" tipo="primario" aoTocar={aoFechar} />}>
       <View style={estilos.corpo}>
         <Texto variante="suave">{`Aparece para o aluno em ${e.nome.trim() || 'o exercício'}, abaixo do nome.`}</Texto>
-        <Campo rotulo="Observação para o aluno" valor={e.observacao ?? ''} aoMudar={(t) => mudar({ observacao: t || null })} linhas={3} maxLength={1000} />
+        <Campo rotulo="Observação para o aluno" valor={e.observacao ?? ''} aoMudar={(t) => mudar({ observacao: observacaoDoTexto(t) })} linhas={3} maxLength={LIMITE_DA_OBSERVACAO} />
         {comExecucao ? (
           <View style={estilos.execucao}>
             <View style={estilos.cadencia}>

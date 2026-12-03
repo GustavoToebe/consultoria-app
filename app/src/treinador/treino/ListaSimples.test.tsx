@@ -2,7 +2,7 @@
 import type { ExercicioPlano } from '../../api/tipos';
 import { exercicio, grupo, serie, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
-import { folhaDaPendencia, ListaSimples, type PropsDaListaSimples, type PropsDoExercicioNoSimples } from './ListaSimples';
+import { folhaDaPendencia, larguraDoNomeNaLinha, LARGURA_MAXIMA_DO_NOME, LARGURA_MINIMA_DO_NOME, ListaSimples, type PropsDaListaSimples, type PropsDoExercicioNoSimples } from './ListaSimples';
 
 /**
  * Lista única do Simples: o ⋯ na ordem pedida (linha de grupo sem nada que mova ou desmonte o grupo), o arraste que nunca
@@ -31,6 +31,7 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
   ListaArrastavel: (p: { children: (a: object) => unknown }) => { (globalThis as { listaArrastavel?: unknown }).listaArrastavel = p; return p.children({}); },
   ItemArrastavel: ({ children }: { children?: unknown }) => children,
   AlcaDeArraste: marcador('alca'),
+  LARGURA_DA_ALCA: 24,
 }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -155,6 +156,30 @@ describe('ListaSimples', () => {
     Renderer.act(() => (folha.props.props as { aoFechar: () => void }).aoFechar());
     rerender({ abrirFolha: pedido });
     expect(temMarcador(raiz, 'folha observacao')).toBe(false);
+  });
+});
+
+describe('a partir de 1600 px: nome fixo e observação na linha', () => {
+  // Fixo da linha com os campos de 400 (o falso): alça 24 + número 28 + 400 + ⋯ 44 + 5 vãos de 8 + recuo e borda 20 = 556.
+  it('larguraDoNomeNaLinha: nula abaixo de 1600; até 420 deixando 200 para a observação; nula sem lugar para os dois', () => {
+    expect(larguraDoNomeNaLinha(1599, 2000)).toBeNull();
+    expect(larguraDoNomeNaLinha(1600, null)).toBe(LARGURA_MINIMA_DO_NOME);
+    expect(larguraDoNomeNaLinha(1600, 990)).toBe(990 - 556 - 200);
+    expect(larguraDoNomeNaLinha(2560, 2000)).toBe(LARGURA_MAXIMA_DO_NOME);
+    expect(larguraDoNomeNaLinha(1600, 556 + 200 + 199)).toBeNull();
+    expect(larguraDoNomeNaLinha(1600, 556 + 200 + 200)).toBe(200);
+  });
+
+  it('a lista passa a largura do nome às linhas só a partir de 1600 px de janela', () => {
+    const janela = (width: number) => jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 1000, scale: 1, fontScale: 1 });
+    try {
+      janela(1920);
+      expect(montar().linhas().map((l) => (l as { larguraDoNome?: number | null }).larguraDoNome)).toEqual([200, 200, 200, 200]);
+      janela(1440);
+      expect(montar().linhas().every((l) => (l as { larguraDoNome?: number | null }).larguraDoNome === null)).toBe(true);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 });
 
