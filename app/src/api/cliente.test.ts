@@ -546,3 +546,40 @@ describe('cliente HTTP: renovação entre abas (Web Locks)', () => {
     expect(travas.request).not.toHaveBeenCalled();
   });
 });
+
+describe('endereço da API no nativo', () => {
+  const global_ = globalThis as unknown as { __DEV__: boolean };
+  const devOriginal = global_.__DEV__;
+
+  function apiUrl(env: string | undefined, dev: boolean): string {
+    if (env === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+    else process.env.EXPO_PUBLIC_API_URL = env;
+    global_.__DEV__ = dev;
+    let url!: string;
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Platform } = require('react-native') as typeof import('react-native');
+      jest.replaceProperty(Platform, 'OS', 'android');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      url = (require('./cliente') as Cliente).API_URL;
+    });
+    return url;
+  }
+
+  afterEach(() => {
+    global_.__DEV__ = devOriginal;
+    jest.restoreAllMocks();
+  });
+
+  it('usa a variável quando ela existe, sem a barra final', () => {
+    expect(apiUrl('https://api.teste/api/', false)).toBe('https://api.teste/api');
+  });
+
+  it('build ou OTA sem a variável vai para a produção, nunca localhost', () => {
+    expect(apiUrl(undefined, false)).toBe('https://overtraining.app/api');
+  });
+
+  it('em desenvolvimento sem a variável segue o host do Metro na porta 8088', () => {
+    expect(apiUrl(undefined, true)).toMatch(/^http:\/\/.+:8088\/api$/);
+  });
+});

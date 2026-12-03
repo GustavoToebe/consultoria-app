@@ -145,6 +145,71 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void webhookQueFalhaDepoisDeCriarGuardaASubcontaEOProximoSalvarNaoCriaOutra() throws Exception {
+        UUID consultoria = consultoriaDe(admin);
+        ASAAS.falharProximosWebhooks(1);
+
+        api.put(ROTA, admin, payloadPf(null), 503);
+
+        // A apiKey só vem na criação: a linha já está gravada, com a marca de configuração pendente.
+        Map<String, Object> linha = jdbc.queryForMap("select * from subconta_asaas where consultoria_id = ?", consultoria);
+        assertThat((String) linha.get("api_key_cifrada")).startsWith("v1:teste:");
+        assertThat(linha.get("situacao")).isEqualTo("NAO_CONFIGURADA");
+        JsonNode lida = api.get(ROTA, admin, 200);
+        assertThat(lida.get("situacao").asString()).isEqualTo("DOCUMENTOS_PENDENTES");
+
+        JsonNode salva = api.put(ROTA, admin, payloadPf(lida.get("versao").asLong()), 200);
+
+        assertThat(ASAAS.requisicoes("/accounts")).hasSize(1);
+        assertThat(ASAAS.requisicoes("/webhooks")).hasSize(2);
+        // A nova tentativa usa a apiKey e o token gravados na criação (mesma url, mesmo authToken).
+        var webhooks = ASAAS.requisicoes("/webhooks");
+        assertThat(webhooks.get(1).accessToken()).isEqualTo(webhooks.get(0).accessToken()).startsWith("$aact_fake");
+        assertThat(webhooks.get(1).corpo().path("authToken").asString())
+                .isEqualTo(webhooks.get(0).corpo().path("authToken").asString());
+        assertThat(webhooks.get(1).corpo().path("url").asString())
+                .isEqualTo(webhooks.get(0).corpo().path("url").asString())
+                .endsWith("/publico/pagamentos/asaas/" + linha.get("token_caminho"));
+        assertThat(salva.get("situacao").asString()).isEqualTo("DOCUMENTOS_PENDENTES");
+        assertThat(salva.get("onboardingUrl").asString()).contains("onboarding");
+        assertThat(jdbc.queryForObject("select situacao from subconta_asaas where consultoria_id = ?", String.class,
+                consultoria)).isEqualTo("DOCUMENTOS_PENDENTES");
+        assertThat(ASAAS.violacoes()).isEmpty();
+    }
+
+    @Test
+    void statusQueFalhaDepoisDoWebhookNaoFazANovaTentativaCriarOutroWebhook() throws Exception {
+        ASAAS.falharProximosStatus(1);
+        api.put(ROTA, admin, payloadPf(null), 503);
+
+        ASAAS.statusKyc("APPROVED", "APPROVED", null);
+        JsonNode pronta = api.post(ROTA + "/sincronizar-status", admin, Map.of(), 200);
+
+        assertThat(pronta.get("situacao").asString()).isEqualTo("PRONTA_PARA_TESTE");
+        assertThat(ASAAS.requisicoes("/accounts")).hasSize(1);
+        assertThat(ASAAS.requisicoes("/webhooks")).hasSize(1);
+    }
+
+    @Test
+    void sincronizarStatusRefazOWebhookPendente() throws Exception {
+        UUID consultoria = consultoriaDe(admin);
+        ASAAS.falharProximosWebhooks(1);
+        api.put(ROTA, admin, payloadPf(null), 503);
+
+        ASAAS.statusKyc("APPROVED", "APPROVED", null);
+        JsonNode pronta = api.post(ROTA + "/sincronizar-status", admin, Map.of(), 200);
+
+        assertThat(pronta.get("situacao").asString()).isEqualTo("PRONTA_PARA_TESTE");
+        assertThat(ASAAS.requisicoes("/accounts")).hasSize(1);
+        assertThat(ASAAS.requisicoes("/webhooks")).hasSize(2);
+        // Já configurada: sincronizar de novo não recria o webhook.
+        api.post(ROTA + "/sincronizar-status", admin, Map.of(), 200);
+        assertThat(ASAAS.requisicoes("/webhooks")).hasSize(2);
+        assertThat(jdbc.queryForObject("select count(*) from subconta_asaas where consultoria_id = ?", Integer.class,
+                consultoria)).isEqualTo(1);
+    }
+
+    @Test
     void fluxoCompletoPfCifragemMascaramentoKycTesteHomologacaoEFormasDeRecebimento() throws Exception {
         UUID consultoria = consultoriaDe(admin);
 

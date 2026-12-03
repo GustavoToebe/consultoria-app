@@ -55,6 +55,8 @@ function resolverApiUrl(): string {
     }
     return '/api';
   }
+  // Build ou OTA sem a variável (o `eas update` não lê o `eas.json`): a API de produção, nunca localhost.
+  if (!__DEV__) return 'https://overtraining.app/api';
   // Expo Go em desenvolvimento: mesmo host do Metro, porta do Caddy.
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
   return `http://${host ?? 'localhost'}:8088/api`;
