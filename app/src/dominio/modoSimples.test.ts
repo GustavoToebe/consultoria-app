@@ -1,10 +1,11 @@
-import type { ConteudoTreino, ExercicioPlano, Serie } from '../api/tipos';
+import type { Carga, ConteudoTreino, ExercicioPlano, Serie } from '../api/tipos';
 import { LIMITE_SERIES, novaSerie, novaSerieDeCardio } from './editorTreino';
 import { carga, exercicio, rir, rpe, serie, sessao, tecnica } from './exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import {
   aplicarLinhaSimples,
   avancadosDoPlano,
+  deOndeHerdar,
   herdarDoDeCima,
   lerReps,
   linhaSimples,
@@ -17,11 +18,14 @@ import {
   type LinhaSimples,
 } from './modoSimples';
 import { problemasDaSerie } from './validacaoDeSerie';
+import { validarExercicio } from './validacaoDoTreino';
 
 let mockContador = 0;
 jest.mock('./uid', () => ({ novoUid: () => `uid-${++mockContador}` }));
 
 const CONFIG = CONFIGURACAO_PADRAO;
+/** A linha do exercício de força novo sem base acima (item 3 do plano). */
+const INICIAL_FORCA: LinhaSimples = { natureza: 'FORCA', quantidade: 3, repsTexto: '10 a 12', descansoSegundos: 60, cargaKg: null, rir: null, duracaoMin: null };
 
 /** N séries de trabalho iguais: 8 a 10, 90 s. */
 const iguais = (n: number, extra: Partial<Serie> = {}): Serie[] =>
@@ -341,19 +345,56 @@ describe('herdarDoDeCima', () => {
     expect(deCima.series.every((x) => x.esforco?.rir === 1)).toBe(true);
   });
 
-  it('de cima avançado, sem séries, nulo ou de outra natureza: o novo só nasce sem RIR nem observação', () => {
+  it('nunca herda carga, RIR nem observação (do exercício ou da série): só séries, repetições e descanso', () => {
+    const deCima = supino(iguais(3, { esforco: rir(2), carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 60 }, repsMin: 6, repsMax: 8, descansoSegundos: 120 }), {
+      observacao: 'Cotovelos fechados',
+    });
+    expect(motivosAvancados(deCima, CONFIG)).toEqual([]);
+    const r = herdarDoDeCima(deCima, novo(), CONFIG);
+    expect(r.observacao).toBeNull();
+    expect(r.series).toHaveLength(3);
+    for (const s of r.series) {
+      expect(s).toMatchObject({ repsMin: 6, repsMax: 8, descansoSegundos: 120, esforco: null, alvoExtra: null });
+      expect(s.carga).toEqual(novaSerie(CONFIG).carga);
+    }
+    expect(linhaSimples(r, CONFIG)).toMatchObject({ cargaKg: null, rir: null });
+  });
+
+  const semPendencia = (ex: ExercicioPlano) => {
+    expect(ex.series.length).toBeGreaterThan(0);
+    expect(motivosAvancados(ex, CONFIG)).toEqual([]);
+    expect(validarExercicio(ex, CONFIG).erros).toEqual([]);
+  };
+
+  it('força sem base (nulo, vazio, avançado, grupo, cardio): 3 séries de trabalho, 10 a 12, 60 s, sem RIR, sem pendência', () => {
     const n = novo();
-    const semRir = paraOSimples(n);
     expect(n.series[0].esforco).not.toBeNull();
-    expect(herdarDoDeCima(null, n, CONFIG)).toEqual(semRir);
-    expect(herdarDoDeCima(supino([]), n, CONFIG)).toEqual(semRir);
-    expect(herdarDoDeCima(supino([serie('a', { tipo: 'WARM_UP' }), ...iguais(2)]), n, CONFIG)).toEqual(semRir);
-    expect(herdarDoDeCima(supino(iguais(2, { esforco: rpe(8) })), n, CONFIG)).toEqual(semRir);
-    expect(herdarDoDeCima(supino(iguais(2), { grupoUid: 'g' }), n, CONFIG)).toEqual(semRir);
-    const cardio = exercicio('c', { modalidade: 'CARDIO', series: [{ ...novaSerieDeCardio(), cardio: { duracaoMin: 20 } }] });
-    expect(herdarDoDeCima(cardio, n, CONFIG)).toEqual(semRir);
-    expect(motivosAvancados(herdarDoDeCima(null, n, CONFIG), CONFIG)).toEqual([]);
-    expect(herdarDoDeCima(supino(), exercicio('c2', { modalidade: 'CARDIO', series: [novaSerieDeCardio()] }), CONFIG).series).toHaveLength(1);
+    const cardio = exercicio('c', { modalidade: 'CARDIO', series: [{ ...novaSerieDeCardio(), cardio: { duracaoMin: 30 } }] });
+    const bases = [null, supino([]), supino([serie('a', { tipo: 'WARM_UP' }), ...iguais(2)]), supino(iguais(2, { esforco: rpe(8) })), supino(iguais(2), { grupoUid: 'g' }), cardio];
+    for (const base of bases) {
+      const r = herdarDoDeCima(base, n, CONFIG);
+      expect(r.uid).toBe('novo');
+      expect(linhaSimples(r, CONFIG)).toEqual(INICIAL_FORCA);
+      expect(r.series.every((s) => s.tipo === 'WORKING' && s.esforco === null && s.alvoExtra === null)).toBe(true);
+      semPendencia(r);
+    }
+  });
+
+  it('cardio sem base (nulo, avançado ou força acima): 1 bloco contínuo de 20 min, sem pendência', () => {
+    const n = exercicio('c2', { nome: 'Esteira', modalidade: 'CARDIO', series: [] });
+    const intervalado = exercicio('c', { modalidade: 'CARDIO', series: [{ ...novaSerieDeCardio(), cardio: { duracaoMin: 20, modo: 'INTERVALADO' } }] });
+    for (const base of [null, supino(), intervalado]) {
+      const r = herdarDoDeCima(base, n, CONFIG);
+      expect(r.series).toHaveLength(1);
+      expect(r.series[0].cardio).toEqual({ duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null });
+      expect(linhaSimples(r, CONFIG)).toMatchObject({ natureza: 'CARDIO', quantidade: 1, duracaoMin: 20 });
+      semPendencia(r);
+    }
+  });
+
+  it('paraOSimples continua tirando RIR e observação da série', () => {
+    const n = novo();
+    expect(paraOSimples(n).series[0].esforco).toBeNull();
   });
 
   it('cardio herda de cardio simples (quantidade e duração)', () => {
@@ -361,6 +402,73 @@ describe('herdarDoDeCima', () => {
     const r = herdarDoDeCima(deCima, exercicio('c2', { modalidade: 'CARDIO', series: [novaSerieDeCardio()] }), CONFIG);
     expect(r.series.map((s) => s.cardio?.duracaoMin)).toEqual([20, 20]);
     expect(r.series.map((s) => s.uid)).not.toContain('x');
+  });
+});
+
+describe('carga padrão que não cabe na linha', () => {
+  const fixa = (valorKg: number | null): Carga => ({ modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg });
+  // Metodologia personalizada: a WS nasce em % da WS ou em carga fixa sem valor.
+  const comCargaDaWs = (cargaPadrao: Carga) => ({ ...CONFIG, tipos: CONFIG.tipos.map((t) => (t.codigo === 'WORKING' ? { ...t, cargaPadrao } : t)) });
+  const configs = [comCargaDaWs({ modo: 'PERCENTUAL_WS', percentualMin: 70, percentualMax: 80 }), comCargaDaWs(fixa(null))];
+  const semCargaNemPendencia = (ex: ExercicioPlano, config: typeof CONFIG) => {
+    expect(ex.series.length).toBeGreaterThan(0);
+    expect(motivosAvancados(ex, config)).toEqual([]);
+    expect(validarExercicio(ex, config).erros).toEqual([]);
+    expect(ex.series.every((s) => s.carga === null)).toBe(true);
+  };
+
+  it('o exercício novo nasce sem carga (sem base e herdando) e limpar a fixa não o deixa Avançado nem "Falta a carga"', () => {
+    for (const config of configs) {
+      expect(novaSerie(config).carga).not.toBeNull();
+      const novo = exercicio('n', { nome: 'Crucifixo', series: [novaSerie(config)] });
+      semCargaNemPendencia(herdarDoDeCima(null, novo, config), config);
+      semCargaNemPendencia(herdarDoDeCima(supino(iguais(3)), novo, config), config);
+      const com40 = supino(iguais(2, { carga: fixa(40) }));
+      const limpo = aplicarLinhaSimples(com40, { ...linhaSimples(com40, config)!, cargaKg: null }, config);
+      if ('erro' in limpo) throw new Error(limpo.erro);
+      semCargaNemPendencia(limpo.exercicio, config);
+    }
+  });
+
+  it('carga limpa tira a fixa sem valor ("Falta a carga"): volta à padrão da metodologia', () => {
+    const semValor = supino(iguais(2, { carga: fixa(null) }));
+    expect(validarExercicio(semValor, CONFIG).erros.length).toBeGreaterThan(0);
+    const r = aplicar(semValor, { ...esperarLinha(semValor), repsTexto: '6 a 8' });
+    expect(r.series.every((s) => s.carga?.modo === 'CARGA_TRABALHO')).toBe(true);
+    expect(validarExercicio(r, CONFIG).erros).toEqual([]);
+  });
+});
+
+describe('deOndeHerdar', () => {
+  const forca = (uid: string, n: number, extra: Partial<ExercicioPlano> = {}) => exercicio(uid, { nome: uid, series: iguais(n), ...extra });
+  const cardio = (uid: string, min: number) => exercicio(uid, { modalidade: 'CARDIO', series: [{ ...novaSerieDeCardio(), uid: `${uid}-1`, cardio: { duracaoMin: min } }] });
+  const novoForca = exercicio('nf', { nome: 'Crucifixo' });
+  const novoCardio = exercicio('nc', { modalidade: 'CARDIO' });
+
+  it('procura para cima o simples do mesmo tipo, pulando avançados, grupos e o outro tipo', () => {
+    const avancado = exercicio('av', { series: [serie('w', { tipo: 'WARM_UP' }), ...iguais(2)] });
+    const acima = [forca('f1', 2), cardio('c1', 25), forca('g1', 4, { grupoUid: 'g' }), forca('g2', 4, { grupoUid: 'g' }), avancado, cardio('c2', 15)];
+    const antes = JSON.parse(JSON.stringify(acima));
+    expect(deOndeHerdar(acima, novoForca, CONFIG)?.uid).toBe('f1');
+    expect(deOndeHerdar(acima, novoCardio, CONFIG)?.uid).toBe('c2');
+    expect(deOndeHerdar(acima.slice(0, 5), novoCardio, CONFIG)?.uid).toBe('c1');
+    // Nada muda na lista nem no grupo.
+    expect(acima).toEqual(antes);
+  });
+
+  it('sem um do mesmo tipo acima: nulo, e o novo nasce com os valores iniciais', () => {
+    expect(deOndeHerdar([], novoForca, CONFIG)).toBeNull();
+    expect(deOndeHerdar([cardio('c1', 25), forca('g1', 4, { grupoUid: 'g' })], novoForca, CONFIG)).toBeNull();
+    expect(deOndeHerdar([forca('f1', 3)], novoCardio, CONFIG)).toBeNull();
+    expect(linhaSimples(herdarDoDeCima(deOndeHerdar([cardio('c1', 25)], novoForca, CONFIG), novoForca, CONFIG), CONFIG)).toEqual(INICIAL_FORCA);
+  });
+
+  it('cardio herda a duração do cardio simples acima, nunca de força', () => {
+    const acima = [cardio('c1', 35), forca('f1', 3)];
+    const r = herdarDoDeCima(deOndeHerdar(acima, novoCardio, CONFIG), novoCardio, CONFIG);
+    expect(r.series.map((s) => s.cardio?.duracaoMin)).toEqual([35]);
+    const f = herdarDoDeCima(deOndeHerdar(acima, novoForca, CONFIG), novoForca, CONFIG);
+    expect(linhaSimples(f, CONFIG)).toMatchObject({ quantidade: 3, repsTexto: '8 a 10', descansoSegundos: 90 });
   });
 });
 

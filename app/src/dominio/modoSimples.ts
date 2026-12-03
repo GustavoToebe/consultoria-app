@@ -1,4 +1,4 @@
-import type { Cardio, Configuracao, ConteudoTreino, ExercicioPlano, Serie, Sessao } from '../api/tipos';
+import type { Cardio, Carga, Configuracao, ConteudoTreino, ExercicioPlano, Serie, Sessao } from '../api/tipos';
 import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie, sessaoComUidsNovos } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from './metodologia';
 import { mensagemDaCargaFixa, RIR_MAXIMO, VALOR_KG_MAXIMO } from './validacaoDeSerie';
@@ -161,10 +161,20 @@ export function paraOSimples(ex: ExercicioPlano): ExercicioPlano {
   return { ...ex, series: ex.series.map((s) => ({ ...s, esforco: null, alvoExtra: null })) };
 }
 
+/**
+ * A carga padrão da metodologia para o tipo, se couber na linha; senão sem carga (nula). Em % ou fixa sem valor, a série
+ * do Simples nasceria "Avançado" ou "Falta a carga" (metodologia personalizada).
+ */
+function cargaPadraoNoSimples(config: Configuracao | null | undefined, tipo: string | null | undefined, modalidade: string | null | undefined): Carga | null {
+  const c = novaSerie(config, tipo ?? undefined, modalidade ?? null).carga;
+  return c?.modo === 'PERCENTUAL_WS' || (c?.modo === 'CARGA_FIXA' && c.valorKg == null) ? null : c;
+}
+
 /** Muda a quantidade sem perder os uids: mantém as primeiras, soma clones da última (ou a série nova) ou tira do fim. */
 function comQuantidade(ex: ExercicioPlano, n: number, config: Configuracao | null | undefined): Serie[] {
   if (n <= ex.series.length) return ex.series.slice(0, n);
-  let series = ex.series.length ? ex.series : [{ ...novaSerie(config, undefined, ex.modalidade), esforco: null }];
+  let series = ex.series.length ? ex.series
+    : [{ ...novaSerie(config, undefined, ex.modalidade), esforco: null, carga: cargaPadraoNoSimples(config, undefined, ex.modalidade) }];
   while (series.length < n) series = duplicarSerie(series, series.length - 1);
   return series;
 }
@@ -179,8 +189,8 @@ function comCargaFixa(s: Serie, kg: number | null, config: Configuracao | null |
     if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg === kg) return s;
     return { ...s, carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: kg } };
   }
-  // Carga limpa: só a fixa com valor volta à padrão da metodologia (a de trabalho, da WS, e as outras ficam como estão).
-  if (s.carga?.modo === 'CARGA_FIXA' && s.carga.valorKg != null) return { ...s, carga: novaSerie(config, s.tipo ?? undefined).carga };
+  // Carga limpa: só a fixa (com ou sem valor) volta à padrão da metodologia que cabe na linha; as outras ficam como estão.
+  if (s.carga?.modo === 'CARGA_FIXA') return { ...s, carga: cargaPadraoNoSimples(config, s.tipo, null) };
   return s;
 }
 
@@ -230,18 +240,38 @@ export function aplicarLinhaSimples(
   return { exercicio: { ...ex, series } };
 }
 
+/** Valores do exercício novo no Simples sem um do mesmo tipo acima (item 3 de `modo-simples-lista-unica.md`). */
+const INICIAL_DA_FORCA: LinhaSimples = { natureza: 'FORCA', quantidade: 3, repsTexto: '10 a 12', descansoSegundos: 60, cargaKg: null, rir: null, duracaoMin: null };
+const INICIAL_DO_CARDIO: LinhaSimples = { natureza: 'CARDIO', quantidade: 1, repsTexto: '', descansoSegundos: null, cargaKg: null, rir: null, duracaoMin: 20 };
+
+/** Serve de base ao novo: simples (linha de grupo é avançada), com séries e do mesmo tipo (força só de força, cardio só de cardio). */
+function serveDeBase(ex: ExercicioPlano, novo: ExercicioPlano, config: Configuracao | null | undefined): boolean {
+  return ex.series.length > 0 && (ex.modalidade === 'CARDIO') === (novo.modalidade === 'CARDIO') && motivosAvancados(ex, config).length === 0;
+}
+
 /**
- * O exercício novo herda do de cima (só no simples, D9): quantidade, repetições e descanso (no cardio, a duração). Carga
- * volta à padrão da metodologia; o de cima é simples, então não tem RIR, RPE nem observação de série para clonar. De cima
- * avançado, vazio ou de outra natureza, o novo só nasce sem RIR e sem observação (D19). Não toca no de cima.
+ * De onde o novo herda no Simples: o exercício simples do mesmo tipo mais próximo acima do ponto de inserção (`acima` = a
+ * sessão até ali, na ordem), pulando avançados, linhas de grupo e os do outro tipo; nulo = nenhum (valores iniciais).
+ */
+export function deOndeHerdar(acima: readonly ExercicioPlano[], novo: ExercicioPlano, config: Configuracao | null | undefined): ExercicioPlano | null {
+  return acima.findLast((e) => serveDeBase(e, novo, config)) ?? null;
+}
+
+/**
+ * O exercício novo criado no Simples (só nele, D9; o Avançado cria sem séries): herda do `deCima` (use `deOndeHerdar`) só a
+ * quantidade, as repetições e o descanso (no cardio, quantidade, duração e descanso). Carga volta à padrão da metodologia
+ * (sem carga quando ela não cabe na linha) e RIR, RPE e observação nunca vêm. Sem base (nulo, avançado, vazio ou do outro tipo): força com 3 séries de trabalho de
+ * 10 a 12 e 60 s, sem RIR; cardio com 1 bloco contínuo de 20 min. Nunca nasce "Sem séries"/"Sem prescrição". Não toca no de cima.
  */
 export function herdarDoDeCima(deCima: ExercicioPlano | null, novo: ExercicioPlano, config: Configuracao | null | undefined): ExercicioPlano {
-  if (!deCima || deCima.series.length === 0 || motivosAvancados(deCima, config).length) return paraOSimples(novo);
+  if (!deCima || !serveDeBase(deCima, novo, config)) {
+    const inicial = aplicarLinhaSimples({ ...novo, series: [] }, novo.modalidade === 'CARDIO' ? INICIAL_DO_CARDIO : INICIAL_DA_FORCA, config);
+    return 'erro' in inicial ? paraOSimples(novo) : inicial.exercicio;
+  }
   const cardio = deCima.modalidade === 'CARDIO';
-  if (cardio !== (novo.modalidade === 'CARDIO')) return paraOSimples(novo);
   const series = deCima.series.map((s) => {
     const clone: Serie = { ...duplicarSerie([s], 0)[1], alvoExtra: null };
-    return cardio ? clone : { ...clone, carga: novaSerie(config, clone.tipo ?? undefined, novo.modalidade).carga };
+    return cardio ? clone : { ...clone, carga: cargaPadraoNoSimples(config, clone.tipo, novo.modalidade) };
   });
   return paraOSimples({ ...novo, series });
 }
