@@ -3,6 +3,7 @@
  */
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
+import type { ModoDoEditor } from '../dominio/preferencias';
 
 export type Papel ='TREINADOR' | 'ALUNO';
 export type Fonte = 'PADRAO' | 'METAL' | 'ESPORTIVA' | 'CONDENSADA';
@@ -105,6 +106,8 @@ export interface EuResponse {
   totaisContam?: TotaisContam;
   /** Só do aluno: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131). Ausente = ligada (padrão). */
   alunoTrocaLivre?: boolean;
+  /** Só do treinador: modo do editor de treino da conta. A API omite a chave quando é nula: ausente = segue o padrão da consultoria. */
+  modoDoEditor?: ModoDoEditor | null;
   usuario: UsuarioResumo;
   marca: Marca;
   /**
@@ -235,6 +238,8 @@ export interface ConsultoriaResponse {
   totaisContam?: TotaisContam;
   /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (padrão ligada); PUT /consultoria/marca: ausente mantém. */
   alunoTrocaLivre?: boolean;
+  /** Modo padrão do editor de treino para quem não escolheu o próprio; PUT /consultoria/marca: ausente ou nulo mantém. A API sempre manda; ausente (API antiga) = Avançado. */
+  modoDoEditor?: ModoDoEditor;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
   diasAtualizacaoPadrao: number | null;
   /** Meta do peso padrão dos alunos (nasce `REDUZIR`). */

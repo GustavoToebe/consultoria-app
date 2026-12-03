@@ -222,23 +222,15 @@ async function abrirAdicionar(page: Page) {
 }
 
 for (const largura of [1440, 1920]) {
-  test(`em ${largura} px o painel fica ao lado da lista: alarga a folha, filtra na hora, foco em "Buscar grupo" e Esc em dois passos`, async ({ page }) => {
+  test(`em ${largura} px o painel fica sempre aberto ao lado da lista: sem ✕ nem botão "Filtros", alarga a folha, filtra na hora e Esc fecha a folha`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirEditor(page, largura, 'ESCURO', MUITOS);
     const folha = await abrirAdicionar(page);
-    const antes = await caixa(folha);
-    const botao = folha.getByRole('button', { name: /^Filtros, / });
-    await expect(botao).toHaveAttribute('aria-expanded', 'false');
-    await expect(botao).not.toHaveAttribute('aria-controls', /.+/);
-
-    await botao.click();
+    // O painel já está à vista ao abrir, sem botão que o alterne e sem ✕; o foco continua na busca da lista.
     const regiao = regiaoDe(page);
     await expect(regiao).toBeVisible();
-    // O botão fica pressionado e aponta o painel; o foco vai à busca dos grupos.
-    await expect(botao).toHaveAttribute('aria-expanded', 'true');
-    const id = await regiao.getAttribute('id');
-    expect(id).toBeTruthy();
-    await expect(botao).toHaveAttribute('aria-controls', id!);
-    await expect(regiao.getByRole('textbox', { name: 'Buscar grupo' })).toBeFocused();
+    await expect(folha.getByRole('button', { name: /^Filtros, / })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Fechar filtros' })).toHaveCount(0);
+    await expect(folha.getByRole('textbox', { name: 'Buscar na biblioteca' })).toBeFocused();
     // Uma folha só, sem rodapé de rascunho: sem "Cancelar" no painel e sem "Mostrar N".
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(regiao.getByRole('button', { name: 'Cancelar' })).toHaveCount(0);
@@ -254,7 +246,7 @@ for (const largura of [1440, 1920]) {
     // Até 960, mais a reserva da faixa da barra de rolagem (15) e das bordas, que somam à lista quando a barra é sobreposta
     // (o Chromium do teste a esconde).
     expect(lista.width).toBeLessThanOrEqual(960 + 20);
-    expect(depois.width).toBeGreaterThan(antes.width + 380);
+    expect(depois.width).toBeGreaterThan(800 + 380);
     expect(Math.abs(depois.x - (largura - depois.x - depois.width))).toBeLessThan(3);
     expect(depois.x).toBeGreaterThanOrEqual(15);
 
@@ -277,7 +269,6 @@ for (const largura of [1440, 1920]) {
     await regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
     await expect(folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito' })).toBeVisible();
     await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
-    await expect(botao).toHaveAccessibleName('Filtros, 1 ligado');
     await regiao.getByRole('radiogroup', { name: 'Imagem' }).getByRole('radio', { name: 'Com' }).click();
     await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(1);
     // O ✕ do chip do grupo tira na hora e o painel acompanha.
@@ -285,18 +276,12 @@ for (const largura of [1440, 1920]) {
     await expect(regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' })).toHaveAttribute('aria-checked', 'false');
     // "Limpar filtros" do cabeçalho tira todos na hora.
     await regiao.getByRole('button', { name: 'Limpar filtros' }).click();
-    await expect(botao).toHaveAccessibleName('Filtros, nenhum ligado');
+    await expect(folha.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(0);
     await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(MUITOS.length);
     await captura(page, `escolher-exercicio-filtros-ao-lado-${largura}-escuro`);
 
-    // O primeiro Esc fecha só o painel e devolve o foco ao botão; o segundo fecha a folha.
+    // Sem ✕ para o painel: o Esc fecha a folha de uma vez.
     await regiao.getByRole('checkbox', { name: 'Costas, 1 exercício' }).focus();
-    await page.keyboard.press('Escape');
-    await expect(regiao).toHaveCount(0);
-    await expect(folha).toBeVisible();
-    await expect(botao).toBeFocused();
-    await expect(botao).toHaveAttribute('aria-expanded', 'false');
-    expect((await caixa(folha)).width).toBeLessThan(depois.width - 380);
     await page.keyboard.press('Escape');
     await expect(folha).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
@@ -304,36 +289,20 @@ for (const largura of [1440, 1920]) {
   });
 }
 
-test('em 1440 o painel aberto é lembrado neste aparelho: a folha seguinte já abre com ele, sem tirar o foco da busca', async ({ page }) => {
+test('em 1440 toda abertura da folha já traz o painel, sem gravar nada no aparelho', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirEditor(page, 1440, 'ESCURO', MUITOS);
   let folha = await abrirAdicionar(page);
-  await folha.getByRole('button', { name: /^Filtros, / }).click();
   await expect(regiaoDe(page)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('treinos:escolher-exercicio:filtros-abertos'))).toBe('1');
-  // Fechar a folha (Cancelar do rodapé) não esquece o painel.
+  await regiaoDe(page).getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
+  await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
   await folha.getByRole('button', { name: 'Cancelar' }).click();
   await expect(folha).toHaveCount(0);
+  // A folha seguinte abre sem busca nem filtro, de novo com o painel à vista e o foco na busca da lista.
   folha = await abrirAdicionar(page);
   await expect(regiaoDe(page)).toBeVisible();
+  await expect(folha.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(0);
   await expect(folha.getByRole('textbox', { name: 'Buscar na biblioteca' })).toBeFocused();
-  // Sair da folha pelo Esc em dois passos também não esquece: o primeiro Esc é caminho para sair, não a escolha de fechar.
-  await page.keyboard.press('Escape');
-  await expect(regiaoDe(page)).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(folha).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('treinos:escolher-exercicio:filtros-abertos'))).toBe('1');
-  folha = await abrirAdicionar(page);
-  await expect(regiaoDe(page)).toBeVisible();
-  // Tocar de novo no botão fecha o painel, e isso também é lembrado.
-  const botao = folha.getByRole('button', { name: /^Filtros, / });
-  await expect(botao).toHaveAttribute('aria-expanded', 'true');
-  await botao.click();
-  await expect(regiaoDe(page)).toHaveCount(0);
-  await expect(botao).toBeFocused();
-  await folha.getByRole('button', { name: 'Cancelar' }).click();
-  folha = await abrirAdicionar(page);
-  await expect(regiaoDe(page)).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: /^Filtros, / })).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('treinos:escolher-exercicio:filtros-abertos'))).toBeNull();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -368,22 +337,23 @@ test('em 1280 o painel entra por cima da lista dentro da mesma folha, com o rasc
   expect(errosDaPagina).toEqual([]);
 });
 
-test('ao cruzar 1440 com o painel aberto ele continua aberto, com o mesmo filtro', async ({ page }) => {
+test('ao cruzar 1440 o filtro continua valendo: por cima o painel começa fechado, ao lado volta aberto', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirEditor(page, 1440, 'ESCURO', MUITOS);
   const folha = await abrirAdicionar(page);
-  await folha.getByRole('button', { name: /^Filtros, / }).click();
   const regiao = regiaoDe(page);
   await regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
   await expect(folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito' })).toBeVisible();
-  // Para 1280: por cima, com o rascunho igual ao aplicado.
+  // Para 1280: a lista volta à vista, filtrada, e o painel por cima só abre pelo botão "Filtros".
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(regiao).toBeVisible();
-  await expect(folha.getByRole('listbox')).toHaveCount(0);
+  await expect(regiao).toHaveCount(0);
+  await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  const botao = folha.getByRole('button', { name: /^Filtros, / });
+  await botao.click();
   await expect(regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' })).toHaveAttribute('aria-checked', 'true');
-  await expect(folha.getByRole('button', { name: 'Mostrar 2 exercícios' })).toBeVisible();
-  // De volta a 1440: ao lado, com a lista filtrada.
+  // De volta a 1440: ao lado, aberto, com a lista filtrada e sem o botão.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(regiao).toBeVisible();
+  await expect(folha.getByRole('button', { name: /^Filtros, / })).toHaveCount(0);
   await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -396,7 +366,6 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       test.skip(!BASE, 'só com E2E_CAPTURAS');
       await abrirEditor(page, largura, tema, MUITOS);
       const folha = await abrirAdicionar(page);
-      await folha.getByRole('button', { name: /^Filtros, / }).click();
       await regiaoDe(page).getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
       await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
       await captura(page, `escolher-exercicio-filtros-ao-lado-${largura}-${tema.toLowerCase()}-peito`);

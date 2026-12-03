@@ -74,6 +74,11 @@ public class Usuario {
     @Column(name = "push_atencao", nullable = false)
     private boolean pushAtencao = true;
 
+    /** Modo do editor de treino escolhido pelo treinador (V137); nulo = nunca escolheu (segue o padrão da consultoria). Aluno fica nulo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "modo_do_editor")
+    private br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modoDoEditor;
+
     @Column(name = "criado_em", insertable = false, updatable = false)
     private Instant criadoEm;
 
@@ -176,6 +181,14 @@ public class Usuario {
 
     public void alterarPushAtencao(boolean ligado) {
         this.pushAtencao = ligado;
+    }
+
+    public br.com.treinos.api.consultoria.Consultoria.ModoDoEditor getModoDoEditor() {
+        return modoDoEditor;
+    }
+
+    public void alterarModoDoEditor(br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modo) {
+        this.modoDoEditor = modo;
     }
 
     /** Toda troca de senha (a própria, pelo link do e-mail ou no primeiro acesso) desliga a senha provisória. */

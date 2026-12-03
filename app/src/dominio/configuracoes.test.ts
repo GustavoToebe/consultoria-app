@@ -100,8 +100,8 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('apelidos', CARTOES_DE_CONFIGURACAO))).toEqual(['dicionario-da-importacao']);
   });
 
-  it('Marca, Contato e Padrões do acompanhamento são só do administrador: precisam da guarda da Marca e de MARCA_ALTERAR', () => {
-    for (const id of ['marca', 'contato', 'padroes-do-acompanhamento']) {
+  it('Marca, Contato, Padrões do acompanhamento e Editor de treino são só do administrador: precisam da guarda da Marca e de MARCA_ALTERAR', () => {
+    for (const id of ['marca', 'contato', 'padroes-do-acompanhamento', 'editor-de-treino']) {
       expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'])))).not.toContain(id);
       expect(ids(cartoesVisiveis(com([], { administrador: true })))).not.toContain(id);
       expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'], { administrador: true })))).toContain(id);
@@ -110,6 +110,10 @@ describe('cartoesVisiveis', () => {
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'contato')).toMatchObject({ grupo: 'Consultoria', href: '/treinador/configuracoes/contato' });
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'padroes-do-acompanhamento'))
       .toMatchObject({ grupo: 'Alunos e atendimento', href: '/treinador/configuracoes/padroes-do-acompanhamento' });
+    expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'editor-de-treino'))
+      .toMatchObject({ grupo: 'Consultoria', titulo: 'Editor de treino', href: '/treinador/configuracoes/editor-de-treino', permissao: 'MARCA_ALTERAR' });
+    expect(rotaInteiraDoCaminho('/treinador/configuracoes/editor-de-treino')).toBe('/treinador/marca');
+    expect(ids(buscarCartoes('modo simples', CARTOES_DE_CONFIGURACAO))).toEqual(['editor-de-treino']);
   });
 
   it('trava "Só os próprios alunos": Auditoria e as três de Importação somem (a API as fecha)', () => {
@@ -275,7 +279,7 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
   it('cada item embutido é um cartão do catálogo; o href leva à rota inteira (com o `?aba=` do item) ou, na tela só de Configurações, ao próprio endereço', () => {
     for (const [id, rota] of Object.entries(ROTA_INTEIRA_DO_ITEM)) {
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
-      const propria = ['contato', 'padroes-do-acompanhamento'].includes(id);
+      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });

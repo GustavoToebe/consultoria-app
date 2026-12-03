@@ -21,6 +21,8 @@ const COLECOES: PastaModelo[] = [
 ];
 const [HIPERTROFIA] = COLECOES;
 const ID_NOVO = 'r0000000-0000-4000-8000-000000000099';
+/** O editor do modelo abre com o `?modo=` escolhido na folha (semana e dia de treino). */
+const URL_DO_NOVO = new RegExp(`/treinador/planejamento/modelo/${ID_NOVO}([?]|$)`);
 const MODELOS: Receita[] = [
   { id: 'r0000000-0000-4000-8000-000000000001', tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana de hipertrofia', descricao: null, conteudo: null, ordem: 1, pastaId: HIPERTROFIA.id, versao: 1 },
 ];
@@ -94,8 +96,30 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(folha.getByText('Informe o nome do modelo.', { exact: true })).toHaveCount(0);
       expect(r.naoTratadas).toEqual([]);
       await campoNome(page).press('Enter');
-      await page.waitForURL(`**/treinador/planejamento/modelo/${ID_NOVO}`);
+      await page.waitForURL(URL_DO_NOVO);
       expect(posts(r, '/receitas')).toEqual([expect.objectContaining({ tipo: 'PLANO_TREINO', nome: 'Semana fictícia nova', descricao: null, pastaId: null })]);
+      expect(r.errosDaPagina).toEqual([]);
+    });
+
+    test('semana de treino pergunta o modo do editor e o leva na URL; a dieta não pergunta', async ({ page }) => {
+      const r = await abrir(page);
+      await abrirFolhaNova(page);
+      const folha = folhaNova(page);
+      const modos = folha.getByRole('radiogroup', { name: 'Como você quer montar', exact: true });
+      await expect(modos).toBeVisible();
+      // Sem preferência na conta nem padrão da consultoria, o editor abriria no Avançado: é o que vem marcado.
+      await expect(modos.getByRole('radio', { name: /^Avançado\./ })).toHaveAttribute('aria-checked', 'true');
+      await modos.getByRole('radio', { name: /^Simples/ }).click();
+      await expect(modos.getByRole('radio', { name: /^Simples/ })).toHaveAttribute('aria-checked', 'true');
+      await campoNome(page).fill('Semana no modo simples');
+      await folha.getByRole('button', { name: 'Criar e editar', exact: true }).click();
+      await page.waitForURL(/\/treinador\/planejamento\/modelo\/[^?]+\?modo=simples/);
+      expect(posts(r, '/receitas')).toEqual([expect.objectContaining({ tipo: 'PLANO_TREINO', nome: 'Semana no modo simples' })]);
+      await page.goto('/treinador/planejamento?aba=dieta');
+      await page.getByRole('button', { name: 'Novo modelo de dieta', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Novo modelo de dieta' }).getByRole('textbox', { name: 'Nome do modelo', exact: true })).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Como você quer montar' })).toHaveCount(0);
+      expect(r.naoTratadas).toEqual([]);
       expect(r.errosDaPagina).toEqual([]);
     });
 
@@ -155,7 +179,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       expect(posts(r, '/pastas-modelos')).toEqual([{ nome: 'Força' }]);
       await campoNome(page).fill('Semana de força');
       await folhaNova(page).getByRole('button', { name: 'Criar e editar', exact: true }).click();
-      await page.waitForURL(`**/treinador/planejamento/modelo/${ID_NOVO}`);
+      await page.waitForURL(URL_DO_NOVO);
       expect(posts(r, '/receitas')).toEqual([expect.objectContaining({ nome: 'Semana de força', pastaId: 'p0000000-0000-4000-8000-000000000092' })]);
       expect(r.errosDaPagina).toEqual([]);
     });
@@ -191,7 +215,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(campoNome(page)).toBeFocused();
       await campoNome(page).fill('Semana de hipertrofia 2');
       await campoNome(page).press('Enter');
-      await page.waitForURL(`**/treinador/planejamento/modelo/${ID_NOVO}`);
+      await page.waitForURL(URL_DO_NOVO);
       expect(posts(r, '/receitas')).toEqual([expect.objectContaining({ nome: 'Semana de hipertrofia 2', pastaId: HIPERTROFIA.id })]);
       expect(r.errosDaPagina).toEqual([]);
     });

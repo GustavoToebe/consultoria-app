@@ -1,6 +1,7 @@
 import { Uniwind } from 'uniwind';
 import { variaveisDoTema } from './variaveis';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -15,6 +16,7 @@ import {
   PREFERENCIAS_PADRAO,
   type Preferencias,
 } from '../dominio/preferencias';
+import { criarModoDoEditorDaConta, efeitosDoAparelho } from '../offline/modoDoEditorDaConta';
 import { useSessao } from '../sessao/SessaoProvider';
 import { definirVibracaoLigada } from '../ui/vibrar';
 import { criarArmazemDePreferencias } from './armazemDePreferencias';
@@ -120,7 +122,43 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     () => (usuarioId ? (armazem?.lidas() ?? true) : true),
     () => false,
   );
-  const gravar = useCallback((parcial: Partial<Preferencias>) => armazem?.escolher(parcial), [armazem]);
+  // Modo do editor na conta (só treinador; `docs/planos/modo-simples-padrao-e-conta.md`, 3.2): a cópia local é a das
+  // preferências; o servidor só entra por `aplicarLocal`, direto no armazém (pelo `gravar` viraria escolha e PUT de volta).
+  const papel = sessao.usuario?.papel;
+  const sync = useMemo(
+    () =>
+      usuarioId && papel === 'TREINADOR'
+        ? criarModoDoEditorDaConta(efeitosDoAparelho(usuarioId, {
+            modoLocal: () => armazem.obter().modoDoEditor,
+            aplicarLocal: (modoDoEditor) => armazem.escolher({ modoDoEditor }),
+          }))
+        : null,
+    [usuarioId, papel, armazem],
+  );
+  const gravar = useCallback(
+    (parcial: Partial<Preferencias>) => {
+      // Sem mudança, nada a enviar: a pendência sempre é igual ao local (o "Restaurar" de quem já segue o padrão não faz PUT).
+      const mudouOModo = 'modoDoEditor' in parcial && (parcial.modoDoEditor ?? null) !== armazem.obter().modoDoEditor;
+      armazem.escolher(parcial);
+      if (sync && mudouOModo) void sync.escolher(parcial.modoDoEditor ?? null);
+    },
+    [armazem, sync],
+  );
+  // Ao entrar e a cada `/eu` novo, com a sessão confirmada no servidor (offline o perfil salvo é velho) e a cópia local já
+  // lida: a pendência sai antes, e só sem ela o valor do servidor entra.
+  const modoDaConta = sessao.modoDoEditorDaConta;
+  const offline = sessao.offline;
+  useEffect(() => {
+    if (sync && preferenciasLidas && !offline) void sync.sincronizar(modoDaConta);
+  }, [sync, preferenciasLidas, offline, modoDaConta]);
+  // Rede de volta: só reenvia a pendência (nunca aplica o servidor aqui; o `/eu` novo chega pela sessão). Aberta offline,
+  // quem tenta é a renovação da sessão, que traz o `/eu` e cai no efeito de cima.
+  useEffect(() => {
+    if (!sync || offline) return;
+    return NetInfo.addEventListener((estado) => {
+      if (estado.isConnected) void sync.enviarPendente();
+    });
+  }, [sync, offline]);
 
   const valor = useMemo<ValorTema>(() => {
     const doAparelho: Tema = esquemaDoAparelho === 'light' ? 'CLARO' : 'ESCURO';

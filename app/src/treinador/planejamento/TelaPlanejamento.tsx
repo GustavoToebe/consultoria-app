@@ -202,13 +202,13 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
     </Folha> : null}
     {formulario ? <FolhaNovoModelo key={'id' in formulario ? formulario.id : 'novo'} receita={'id' in formulario ? formulario : null}
       pastaInicial={'id' in formulario ? null : formulario.pastaId} tipo={tipo} colecoes={colecoes.dados ?? []} aoCriarColecao={colecoes.recarregar}
-      aoFechar={fecharFormulario} aoSalvar={async (nome, descricao, pastaId) => {
+      aoFechar={fecharFormulario} aoSalvar={async (nome, descricao, pastaId, modo) => {
       if (!('id' in formulario)) {
         const novo = await criarReceita({ tipo, nome, descricao, pastaId, conteudo: conteudoInicial(tipo, CONFIGURACAO_PADRAO) });
         const colar = colarAoCriar && (tipo === 'PLANO_TREINO' || tipo === 'SESSAO_TREINO');
         secoes.abrir(chaveDaColecao(tipo, pastaId));
         fecharFormulario(); modelos.recarregar();
-        router.push(colar ? { pathname: '/treinador/planejamento/modelo/[id]', params: { id: novo.id, colar: '1' } } : `/treinador/planejamento/modelo/${novo.id}`);
+        router.push({ pathname: '/treinador/planejamento/modelo/[id]', params: { id: novo.id, ...(colar ? { colar: '1' } : {}), ...(modo ? { modo } : {}) } });
       } else { await alterarReceita(formulario.id, { ...formulario, nome, descricao, pastaId }); secoes.abrir(chaveDaColecao(formulario.tipo, pastaId)); fecharFormulario(); modelos.recarregar(); }
     }} /> : null}
     {organizar ? <FolhaColecoes colecoes={colecoes.dados} erroDasColecoes={colecoes.erro} modelos={modelos.erro ? undefined : modelos.dados} inicialId={organizar.editarId}

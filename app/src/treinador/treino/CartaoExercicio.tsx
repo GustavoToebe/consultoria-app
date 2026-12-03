@@ -100,6 +100,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const mudar = (parcial: Partial<ExercicioPlano>) => p.aoMudar({ ...e, ...parcial });
   // Estado do exercício na faixa, pela mesma validação da publicação, ao vivo (protótipo de 30/10).
   const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
+  const semCarga = e.unidade === 'nenhuma';
   const comErro = p.comProblema || estado.tipo === 'perigo';
   // "Nome de exibição e instruções" nasce fechado, mesmo com conteúdo (18/11; o botão diz o que há dentro). Abre sozinho
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
@@ -213,7 +214,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     {cardio
       ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoMudar={(series) => mudar({ series })}
         blocoAbertoUid={p.grupoAbertoUid} aoAbrirBloco={p.aoAbrirGrupo} />
-      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={e.unidade === 'nenhuma'}
+      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={semCarga}
         aoUsarReceita={p.aoUsarReceita}
         descansoPorSerie={p.descansoPorSerie !== false} aoMudar={(series) => mudar({ series })}
         grupoAbertoUid={p.grupoAbertoUid} aoAbrirGrupo={p.aoAbrirGrupo} />}
@@ -223,6 +224,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     <AlvoDeRolagem chave={e.uid}
       style={[
         estilos.cartao,
+        estilos.recorte,
         // Reunião de 29/10: o exercício é o bloco principal (cartão branco) e os grupos de séries ficam dentro dele, em
         // cartão com contorno e faixas próprios (`EditorDoGrupoDeSeries`); aberto, o topo vira faixa para marcar onde o
         // exercício começa.
@@ -233,7 +235,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         p.aberto ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null,
       ]}>
       {/* A faixa do exercício é mais forte que as de dentro dele (`faixaForte`), aberto ou fechado. */}
-      <View nativeID={idDoExercicio(e.uid)} style={[estilos.topo, p.alca ? estilos.topoComAlca : null, { backgroundColor: cores.faixaForte }, p.aberto && { borderBottomWidth: LINHA_DA_FAIXA, borderBottomColor: cores.bordaCampo }]}>
+      <View nativeID={idDoExercicio(e.uid)} style={[estilos.topo, p.alca ? estilos.topoComAlca : null, { backgroundColor: cores.faixaForte },
+        p.aberto && { borderBottomWidth: LINHA_DA_FAIXA, borderBottomColor: cores.bordaCampo }]}>
         {p.alca}
         {p.demonstracao ? (
           <DemonstracaoDoExercicio exercicioId={e.exercicioId} nome={e.nome} imagens={p.demonstracao.imagens}
@@ -251,7 +254,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           <Texto variante="pequeno" numerico>{[...new Set([`Exercício ${p.posicao + 1} de ${p.total}`, p.grupoMuscular, e.modalidade ? MODALIDADES[e.modalidade] : null])].filter(Boolean).join(' · ')}</Texto>
           <View style={estilos.linhaDoNome}>
             <Texto variante="bloco" style={estilos.nome}>{e.nome || 'sem nome'}</Texto>
-            {estado.tipo === 'sucesso' ? null : <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} />}
+            {estado.tipo !== 'sucesso' ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
           </View>
           {/* Fechado, o resumo e os atributos; aberto, eles estão nos próprios campos logo abaixo. "Fora da biblioteca" não
               tem campo: fica também aberto. */}
@@ -303,7 +306,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
 const FAIXA_DO_PAINEL = 6;
 
 const estilos = StyleSheet.create({
-  cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO, overflow: 'hidden' },
+  cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO },
+  recorte: { overflow: 'hidden' },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.25) },
   // Com a alça, o recuo da esquerda fica com ela (a alça já tem a largura do vão).
   topoComAlca: { paddingLeft: espaco(0.5) },

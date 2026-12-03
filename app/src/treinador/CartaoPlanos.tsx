@@ -41,6 +41,7 @@ import { mensagemPlanoCopiado, rotuloAbrirFicha, rotuloEditarPlano } from '../do
 import { useAvisoDoPlano } from '../ui/useAvisoDoPlano';
 import { useCarregar } from '../ui/useCarregar';
 import { CopiarParaAluno } from './CopiarParaAluno';
+import { CamposDoModo, LARGURA_NOVO_TREINO, useEscolhaDoModo } from './EscolhaDoModo';
 import { FolhaDeAcoes, type AcaoDoMenu } from './FolhaDeAcoes';
 import type { CargaDosPlanos } from './usePlanosDaPasta';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
@@ -230,11 +231,14 @@ function FolhaNovoPlano({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const avisarDoPlano = useAvisoDoPlano(aoNavegar);
+  // Só o treino escolhe o modo do editor (P2 de `docs/planos/modo-simples-padrao-e-conta.md`).
+  const escolhaDoModo = useEscolhaDoModo(tipo === 'treino');
 
   const valido =
     titulo.trim() !== '' &&
     (origem !== 'receita' || receitaId) &&
-    (origem !== 'copia' || copiaId);
+    (origem !== 'copia' || copiaId) &&
+    !escolhaDoModo.pendente;
 
   const criar = () => {
     if (!valido) return;
@@ -249,8 +253,10 @@ function FolhaNovoPlano({
       copiarDoPlanoId: origem === 'copia' ? (copiaId ?? undefined) : undefined,
     }).then(
       (d) => {
+        // A preferência só muda com o plano criado; desligado, fica como estava. O modo vai na URL do editor (D16).
+        const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${escolhaDoModo.aoCriar()}` as const : rotaDoEditor(tipo, d.plano.id);
         aoFechar();
-        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(rotaDoEditor(tipo, d.plano.id)); });
+        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(destino); });
       },
       (e: unknown) => {
         setSalvando(false);
@@ -271,11 +277,13 @@ function FolhaNovoPlano({
     <Folha
       visivel
       titulo={`${NOMES[tipo].novo} na ${tituloDaFolhaDaPasta(pasta).replace(/^Pasta/, 'pasta')}`}
+      // O treino tem os dois cartões do modo lado a lado; dieta e mobilidade ficam na folha pequena de sempre.
+      largura={tipo === 'treino' ? LARGURA_NOVO_TREINO : undefined}
       aoFechar={aoFechar}
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo="Criar e abrir" aoTocar={criar} carregando={salvando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : origem === 'receita' ? 'Escolha o modelo.' : 'Escolha o plano a copiar.'} />
+          <Botao rotulo="Criar e abrir" aoTocar={criar} carregando={salvando} desabilitado={!valido} motivo={titulo.trim() === '' ? 'Informe o título.' : origem === 'receita' && !receitaId ? 'Escolha o modelo.' : origem === 'copia' && !copiaId ? 'Escolha o plano a copiar.' : 'Carregando o modo do editor.'} />
         </>
       }>
       <Campo rotulo="Título" valor={titulo} aoMudar={setTitulo} maxLength={120} placeholder="Ex.: Plano 16.2" />
@@ -303,6 +311,7 @@ function FolhaNovoPlano({
           aoMudar={setCopiaId}
         />
       ) : null}
+      {tipo === 'treino' ? <CamposDoModo escolha={escolhaDoModo} /> : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
     </Folha>
   );

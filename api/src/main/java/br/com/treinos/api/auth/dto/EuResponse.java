@@ -49,7 +49,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o aluno, sempre presente: o que entra nos totais de volume e séries do treino ({@code TODAS} ou {@code SO_TRABALHO}); o app guarda com o perfil e usa offline. */
                          String totaisContam,
                          /* Só para o aluno, sempre presente: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131); o app guarda com o perfil. */
-                         Boolean alunoTrocaLivre) {
+                         Boolean alunoTrocaLivre,
+                         /* Só para o treinador: o modo do editor de treino que ele escolheu ({@code SIMPLES} ou {@code AVANCADO}, V137); some quando nunca escolheu (segue o padrão de {@code GET /consultoria}). */
+                         String modoDoEditor) {
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { textoAcessivelDoBloco, textoDaVariacao, type ResumoDoBloco } from '../../dominio/editorDeTreino';
 import { TEXTO_FALTA_DESCANSO } from '../../dominio/pontosParaRevisar';
 import { useTema } from '../../tema/TemaProvider';
+import { escalar } from '../../dominio/preferencias';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Selo } from '../../ui/Selo';
@@ -60,6 +61,17 @@ const CHEVRON = 20;
 const ESPACO_DA_ALCA = espaco(0.25);
 /** Vão em volta do ⋯ da linha (fora do botão da linha, dentro do bloco tingido). */
 const ESPACO_DO_MENU = espaco(0.5);
+/**
+ * Base da coluna Descanso (D12 do modo simples, 01/12): "1 min 30 s," medido em Geist com os números em Geist Mono a 15 px
+ * dá 74,6 px; 80 é o múltiplo de 8 acima. Escala com o tamanho do texto da pessoa (o valor não quebra por dentro).
+ */
+const BASE_DO_DESCANSO = 80;
+
+/**
+ * "1 min 30 s, 2 min" quebra só entre os valores: espaço não separável dentro de cada um (o texto de `resumoDoBloco` e o
+ * nome acessível não mudam).
+ */
+export const descansoSemQuebra = (texto: string) => texto.split(', ').map((v) => v.replace(/ /g, '\u00a0')).join(', ');
 
 /**
  * Tabela dos blocos do exercício (guia premium pág. 9 e 17): Série, Tipo, Carga, Reps e Descanso, uma linha por bloco de
@@ -78,7 +90,7 @@ const ESPACO_DO_MENU = espaco(0.5);
  * 27/11: "6 séries · cluster" embaixo do número (a técnica sai do nome por extenso do Tipo), "5 × 5 (25)" na Reps (vem
  * pronto de `resumoDoBloco`) e as colunas pelo modo do exercício (`colunasDasSeries`: sem carga, sem a coluna Carga).
  */
-export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado = false, semCarga = false, detalhe, aoSoltar, aoMover }: {
+export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado = false, semCarga = false, detalhe, aoSoltar, aoMover, somenteLeitura = false }: {
   linhas: LinhaDoBloco[];
   /** O bloco aberto; nulo = todos fechados. */
   ativa: string | null;
@@ -101,15 +113,21 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   aoSoltar?: (de: number, para: number) => (() => void) | void;
   /** "Mover para cima/baixo" do ⋯ de cada linha: a alternativa sem arrastar (WCAG 2.5.7) e o caminho do teclado. */
   aoMover?: (indice: number, delta: -1 | 1) => void;
+  /**
+   * Só para ver (o exercício avançado no modo Simples): cada linha é item de lista (`listitem` com o mesmo nome acessível),
+   * fora do Tab, sem chevron, alça, ⋯, hover nem "+ Nova série"; o cabeçalho fica sem a coluna do chevron.
+   */
+  somenteLeitura?: boolean;
 }) {
-  const { cores, variante, bordas } = useTema();
+  const { cores, variante, bordas, fatorTexto } = useTema();
+  const descanso = { flexBasis: escalar(BASE_DO_DESCANSO, fatorTexto), minWidth: escalar(BASE_DO_DESCANSO, fatorTexto) };
   const comCarga = colunasDasSeries({ semCarga }).includes('carga');
   // Com alguma série colorida, todas as linhas e o cabeçalho ganham o recuo da faixa (as colunas continuam alinhadas).
   const recuo = linhas.some((l) => l.cor) ? LARGURA_DA_FAIXA_DA_SERIE : 0;
   // Só a linha anda (o editor aberto embaixo dela fica); as setas ficam no ⋯ da linha, fora do botão dela.
   const arraste = useArrasteDaLista({ total: aoSoltar ? linhas.length : 0, aoSoltar: aoSoltar ?? (() => undefined), folga: espaco(0.25) });
-  const comAlca = !!aoSoltar && linhas.length > 1;
-  const comMenu = !!aoMover && linhas.length > 1;
+  const comAlca = !somenteLeitura && !!aoSoltar && linhas.length > 1;
+  const comMenu = !somenteLeitura && !!aoMover && linhas.length > 1;
   const [menuDe, setMenuDe] = useState<number | null>(null);
   const acoesDoMenu = menuDe !== null && aoMover && menuDe < linhas.length
     ? acoesDeMover({ nome: `série ${menuDe + 1}`, posicao: menuDe, total: linhas.length, aoMover: (d) => aoMover(menuDe, d) })
@@ -146,7 +164,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
     const corDaCarga = l.cargaFalta ? { color: cores.atencao } : null;
     const ambar = { color: cores.atencao };
     const Seta = sel ? ChevronUp : ChevronDown;
-    const chevron = <View style={estilos.chevron} aria-hidden><Seta size={18} color={sel ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>;
+    const chevron = somenteLeitura ? null : <View style={estilos.chevron} aria-hidden><Seta size={18} color={sel ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>;
     const numero = (
       <View style={estilos.titulo}>
         {l.problema ? <Icone size={16} color={cores[l.problema]} strokeWidth={2.5} aria-hidden /> : null}
@@ -177,8 +195,8 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
           {comCarga ? <Texto numerico style={[estilos.carga, corDaCarga]}>{l.carga}</Texto> : null}
           <Texto numerico style={estilos.reps}>{l.resumo.repeticoes}</Texto>
           {l.resumo.semDescanso
-            ? <Texto style={[estilos.descanso, estilos.semi, ambar]}>{`● ${TEXTO_FALTA_DESCANSO}`}</Texto>
-            : <Texto numerico style={estilos.descanso}>{l.resumo.descanso}</Texto>}
+            ? <Texto style={[estilos.descanso, descanso, estilos.semi, ambar]}>{`● ${TEXTO_FALTA_DESCANSO}`}</Texto>
+            : <Texto numerico style={[estilos.descanso, descanso]}>{descansoSemQuebra(l.resumo.descanso)}</Texto>}
           {chevron}
         </View>
       );
@@ -189,7 +207,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
           <View style={estilos.titulo}>{numero}{tipo}</View>
           {detalhes}
           <Texto variante="pequeno" numerico>
-            {[series, comCarga && !l.cargaFalta && l.carga !== '—' ? l.carga : null, l.resumo.repeticoes, l.resumo.semDescanso ? null : `descanso ${l.resumo.descanso}`].filter(Boolean).join(' · ')}
+            {[series, comCarga && !l.cargaFalta && l.carga !== '—' ? l.carga : null, l.resumo.repeticoes, l.resumo.semDescanso ? null : `descanso ${descansoSemQuebra(l.resumo.descanso)}`].filter(Boolean).join(' · ')}
           </Texto>
           {comCarga && l.cargaFalta ? <Texto variante="pequeno" style={[estilos.semi, corDaCarga]}>{l.carga}</Texto> : null}
           {l.resumo.semDescanso ? <Texto variante="pequeno" style={[estilos.semi, ambar]}>{`● ${TEXTO_FALTA_DESCANSO}`}</Texto> : null}
@@ -210,6 +228,14 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
     // reta; a aberta (Gustavo, 28/11) fica com o mesmo fundo na cor do tipo e a borda de ação (`ATIVA`, a da série da vez
     // no aluno). A camada recorta a faixa; o item não tem `overflow: hidden`, que cortaria o anel de foco da linha.
     const p = pinturaDaSerie(l.cor ?? null, sel ? 'ATIVA' : 'CHEIA', cores, variante, bordas.item);
+    if (somenteLeitura) {
+      return (
+        <View key={l.valor} role="listitem" aria-label={rotuloDe(l)} style={[estilos.item, { paddingLeft: recuo }, fundoDaSerie(p, cores.superficie)]}>
+          <View style={estilos.caixa}>{conteudo(l, false)}</View>
+          <CamadaDaSerie pintura={p} ativa={false} raio={RAIO_DA_LINHA} testID={`bloco-${i + 1}`} />
+        </View>
+      );
+    }
     return (
       <View key={l.valor} testID={sel ? 'bloco-aberto' : undefined}
         style={[estilos.item, { paddingLeft: recuo }, sel ? estilos.bloco : null, fundoDaSerie(p, cores.superficie)]}>
@@ -229,7 +255,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
     );
   };
 
-  const linhaNova = nova ? (
+  const linhaNova = nova && !somenteLeitura ? (
     <Pressable accessibilityRole="button" accessibilityLabel={nova.rotulo} onPress={nova.aoTocar} testID="nova-serie"
       style={(st) => [estilos.nova, { borderColor: cores.bordaCampo, backgroundColor: comMouse(st) ? cores.superficie2 : 'transparent' }]}>
       <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
@@ -240,7 +266,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   if (empilhado) {
     return (
       <View style={estilos.tabela}>
-        <View style={estilos.lista} role="group" aria-label="Blocos do exercício">{linhas.map(linha)}{linhaNova}</View>
+        <View style={estilos.lista} role={somenteLeitura ? 'list' : 'group'} aria-label="Blocos do exercício">{linhas.map(linha)}{linhaNova}</View>
         {depois ? <View style={estilos.depois}>{depois}</View> : null}
         {acoesDoMenu.length ? <FolhaDeAcoes titulo={`Série ${(menuDe ?? 0) + 1}`} aoFechar={() => setMenuDe(null)} acoes={acoesDoMenu} /> : null}
       </View>
@@ -255,10 +281,10 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
         <Texto variante="rotulo" style={estilos.tipo} testID="cabecalho-tipo">Tipo</Texto>
         {comCarga ? <Texto variante="rotulo" style={estilos.carga} testID="cabecalho-carga">Carga</Texto> : null}
         <Texto variante="rotulo" style={estilos.reps} testID="cabecalho-reps">Reps</Texto>
-        <Texto variante="rotulo" style={estilos.descanso} testID="cabecalho-descanso">Descanso</Texto>
-        <View style={estilos.chevron} testID="cabecalho-chevron" />
+        <Texto variante="rotulo" style={[estilos.descanso, descanso]} testID="cabecalho-descanso">Descanso</Texto>
+        {somenteLeitura ? null : <View style={estilos.chevron} testID="cabecalho-chevron" />}
       </View>
-      <View style={estilos.lista} role="group" aria-label="Blocos do exercício">{linhas.map(linha)}{linhaNova}</View>
+      <View style={estilos.lista} role={somenteLeitura ? 'list' : 'group'} aria-label="Blocos do exercício">{linhas.map(linha)}{linhaNova}</View>
       {depois ? <View style={estilos.depois}>{depois}</View> : null}
       {acoesDoMenu.length ? <FolhaDeAcoes titulo={`Série ${(menuDe ?? 0) + 1}`} aoFechar={() => setMenuDe(null)} acoes={acoesDoMenu} /> : null}
     </View>
@@ -296,7 +322,8 @@ const estilos = StyleSheet.create({
   tipo: { flexGrow: 3, flexShrink: 1, flexBasis: 150, minWidth: 140, maxWidth: MAXIMA.tipo },
   carga: { flexGrow: 3, flexShrink: 1, flexBasis: 120, minWidth: 96, maxWidth: MAXIMA.carga },
   reps: { flexGrow: 1, flexShrink: 0, flexBasis: 80, maxWidth: MAXIMA.reps },
-  descanso: { flexGrow: 1, flexShrink: 0, flexBasis: 72, maxWidth: MAXIMA.descanso },
+  // A base e o mínimo vêm do `BASE_DO_DESCANSO` (escala com o texto), no próprio componente.
+  descanso: { flexGrow: 1, flexShrink: 0, maxWidth: MAXIMA.descanso },
   chevron: { width: CHEVRON, flexShrink: 0, alignItems: 'center', marginLeft: 'auto' },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexWrap: 'wrap' },
   forte: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21, flexShrink: 1 },

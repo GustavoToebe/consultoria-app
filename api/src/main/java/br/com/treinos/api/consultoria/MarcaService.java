@@ -64,11 +64,17 @@ public class MarcaService {
              */
             JsonNode totaisContam,
             /** Troca livre do aluno (V131): ausente (ou nulo) mantém o gravado; o padrão de quem nunca mexeu é {@code true}. */
-            Boolean alunoTrocaLivre) {
+            Boolean alunoTrocaLivre,
+            /**
+             * Modo padrão do editor de treino (V137): ausente ou {@code null} mantém (a coluna é NOT NULL e o app instalado não
+             * manda o campo), {@code "SIMPLES"} ou {@code "AVANCADO"} grava; o resto é 422 {@code MARCA_INVALIDA} no campo, sem
+             * repetir o valor. {@code JsonNode} para recusar número, booleano e objeto com 422 e não 400.
+             */
+            JsonNode modoDoEditor) {
 
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null, null);
+            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -105,7 +111,9 @@ public class MarcaService {
             /** Totais de volume e séries (V125): {@code TODAS} ou {@code SO_TRABALHO}; o aluno recebe o mesmo em {@code GET /eu}. */
             Consultoria.TotaisContam totaisContam,
             /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (V131, padrão {@code true}); o aluno recebe em {@code GET /eu}. */
-            boolean alunoTrocaLivre) {
+            boolean alunoTrocaLivre,
+            /** Modo padrão do editor de treino (V137): {@code SIMPLES} ou {@code AVANCADO}; vale para quem nunca escolheu o próprio. */
+            Consultoria.ModoDoEditor modoDoEditor) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -157,6 +165,7 @@ public class MarcaService {
         exigirMesmaVersao(c, r.versao());
         Integer dias = diasDoPadrao(c, r.diasAtualizacaoPadrao());
         Consultoria.TotaisContam totais = totaisDoPedido(c, r.totaisContam());
+        Consultoria.ModoDoEditor modo = modoDoPedido(c, r.modoDoEditor());
         conferirContato(c, r);
         c.alterarMarca(r.nome().trim(), r.corPrimaria().toUpperCase(java.util.Locale.ROOT),
                 r.fonteTitulo(), r.temaPadrao(), dias);
@@ -186,8 +195,22 @@ public class MarcaService {
             auditoria.registrarEvento("TOTAIS_DO_TREINO_ALTERADOS", "CONSULTORIA", c.getId(),
                     "Alterou o que entra nos totais de volume e séries do treino.");
         }
+        if (modo != c.getModoDoEditor()) {
+            c.definirModoDoEditor(modo);
+            auditoria.registrarEvento("CONSULTORIA_MODO_DO_EDITOR_ALTERADO", "CONSULTORIA", c.getId(),
+                    "Alterou o modo padrão do editor de treino da consultoria.");
+        }
         consultorias.saveAndFlush(c);
         return resposta(c);
+    }
+
+    /** Ausente e JSON {@code null} mantêm (garantia 3.1: o app instalado não manda o campo); um dos dois nomes exatos grava; o resto é 422 sem repetir o valor. */
+    private static Consultoria.ModoDoEditor modoDoPedido(Consultoria c, JsonNode valor) {
+        if (valor == null || valor.isNull()) {
+            return c.getModoDoEditor();
+        }
+        return Consultoria.ModoDoEditor.doJson(valor).orElseThrow(() -> new ValidacaoException("Confira o modo padrão do editor de treino.",
+                "MARCA_INVALIDA", java.util.List.of(new ApiError.FieldError("modoDoEditor", "Escolha Simples ou Avançado."))));
     }
 
     /** Ausente mantém, JSON {@code null} volta a {@code TODAS}, um dos dois nomes exatos grava; o resto é 422 sem repetir o valor. */
@@ -385,7 +408,7 @@ public class MarcaService {
     private ConsultoriaResponse resposta(Consultoria c) {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
-                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre());
+                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre(), c.getModoDoEditor());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

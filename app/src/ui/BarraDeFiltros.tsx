@@ -52,9 +52,10 @@ interface Props<T> {
    * A barra mora dentro de uma folha (escolher exercícios): os filtros são uma etapa dessa folha (`ui/EtapaDeFiltros`), sem
    * painel empilhado por cima. O botão só chama `abrir`; o rascunho e o rodapé são da etapa. Com `aberto` (o painel da
    * folha "Escolher exercício", que fica à vista junto da lista), o botão fica pressionado (`aria-expanded`) e aponta o
-   * painel por `controla` (o `nativeID` dele, em `aria-controls`); tocar de novo fecha, se `abrir` alternar.
+   * painel por `controla` (o `nativeID` dele, em `aria-controls`); tocar de novo fecha, se `abrir` alternar. Com `fixo`, o
+   * painel está sempre à vista (o da folha com espaço ao lado) e o botão "Filtros" não aparece.
    */
-  naFolha?: { abrir: () => void; aberto?: boolean; controla?: string };
+  naFolha?: { abrir: () => void; aberto?: boolean; controla?: string; fixo?: boolean };
   /**
    * Na mesma linha do botão "Filtros": `antes` à esquerda, ocupando o que sobra (a barra do calendário da Agenda), e `depois`
    * logo depois dele (o segmento da visão). As etiquetas "Filtrando" continuam embaixo da linha inteira.
@@ -228,7 +229,7 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
               autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" enterKeyHint="search" {...busca.campo} />
           </View>
         ) : null}
-        <Pressable
+        {naFolha?.fixo ? null : <Pressable
           accessibilityRole="button"
           accessibilityLabel={rotuloDoBotaoDeFiltros(quantos)}
           accessibilityState={{ expanded: aberto }}
@@ -245,7 +246,7 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
               <Texto variante="pequeno" numerico cor={cores.texto} style={estilos.numero}>{String(quantos)}</Texto>
             </View>
           ) : null}
-        </Pressable>
+        </Pressable>}
         {depois}
         {unica ? etiquetas : null}
         {unica ? fim : null}

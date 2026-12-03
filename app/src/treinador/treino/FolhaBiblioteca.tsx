@@ -12,7 +12,7 @@ import {
 } from '../../dominio/exerciciosDaBiblioteca';
 import { selecaoDepoisDoGrupo } from '../../dominio/filtrosDosCartoes';
 import {
-  ESPERA_DA_APLICACAO_AO_VIVO, gravarPainelAberto, larguraDaFolhaComPainel, lerPainelAberto, modoDoPainelDaEscolha, type Guarda,
+  ESPERA_DA_APLICACAO_AO_VIVO, larguraDaFolhaComPainel, modoDoPainelDaEscolha,
 } from '../../dominio/painelDeFiltrosDaEscolha';
 import { comContagemDasModalidades } from '../../dominio/painelDeExercicios';
 import { useTema } from '../../tema/TemaProvider';
@@ -49,16 +49,6 @@ const ponteiroAndou = (e: object) => ('movementX' in e && !!e.movementX) || ('mo
 
 type Linha ={ tipo: 'exercicio'; exercicio: Exercicio } | { tipo: 'manual'; nome: string; texto: string; rotulo: string };
 
-/** O `localStorage` do navegador, onde o painel aberto é lembrado; fora da web (ou se o navegador o bloqueia), nenhum. */
-function guardaDoAparelho(): Guarda | null {
-  if (Platform.OS !== 'web') return null;
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Escolher o exercício da biblioteca da consultoria (`docs/design-e-front.md`; a mesma linha, legenda e painel de filtros da
  * Biblioteca › Exercícios). Também dá para usar só o nome digitado, sem ligar à biblioteca: quando a busca não acha nenhum
@@ -70,11 +60,11 @@ function guardaDoAparelho(): Guarda | null {
  * o "Tipo de cardio" no lugar do grupo muscular (que o cardio não tem, D13 de docs/planos/cardio-e-hiit.md) e a linha
  * "● Cardio · Escada". Os filtros (grupo muscular ou tipo de cardio em vários, modalidade, vídeo
  * e imagem) nunca abrem outro modal (item 10 de 28/11, `dominio/painelDeFiltrosDaEscolha`): com a janela de 1440 ou mais, o
- * painel fica ao lado da lista, a folha alarga e cada mudança vale na hora (o aberto é lembrado no aparelho); de 1024 a 1439
+ * painel fica sempre aberto ao lado da lista (sem X nem botão "Filtros"), a folha alarga e cada mudança vale na hora; de 1024 a 1439
  * ele entra por cima da lista na mesma folha, com o rascunho e o rodapé; abaixo, é a etapa da folha (`ui/EtapaDeFiltros`).
- * Com o painel aberto, X, Esc, fundo e voltar fecham só ele e voltam à lista com a busca e as marcações (aplicar outros
- * filtros tira só o que não passa neles, com aviso: `selecaoDepoisDoGrupo`). Trocar exercício e Adicionar alternativa usam
- * esta mesma folha.
+ * Por cima e na etapa, com o painel aberto, X, Esc, fundo e voltar fecham só ele e voltam à lista com a busca e as marcações
+ * (aplicar outros filtros tira só o que não passa neles, com aviso: `selecaoDepoisDoGrupo`); ao lado, Esc e fundo fecham a
+ * folha. Trocar exercício e Adicionar alternativa usam esta mesma folha.
  *
  * `atual` (trocar): a folha abre filtrada pelo grupo dele (no cardio, pelo tipo; um chip que se tira) e com a linha dele
  * marcada "Atual".
@@ -90,6 +80,7 @@ export function FolhaBiblioteca({
   cardio = false,
   alternativaDe,
   atual,
+  buscaInicial,
   aoEscolher,
   aoFechar,
 }: {
@@ -98,12 +89,14 @@ export function FolhaBiblioteca({
   cardio?: boolean;
   alternativaDe?: ExercicioPlano;
   atual?: ExercicioPlano;
+  /** A busca já preenchida ao abrir (Enter na busca da sessão vazia do modo Simples); sem ela, abre sem busca. */
+  buscaInicial?: string;
   aoEscolher: (escolhidos: (Exercicio | { nome: string })[]) => void;
   aoFechar: () => void;
 }) {
   const { cores } = useTema();
   const prefixo = useId();
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(() => (visivel && buscaInicial) || '');
   // Nulo = os filtros de quando a folha abriu (na troca, o grupo do atual, que só se sabe com a biblioteca carregada).
   const [escolhidos, setEscolhidos] = useState<FiltrosDeExercicios | null>(null);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
@@ -141,8 +134,8 @@ export function FolhaBiblioteca({
     const espera = setTimeout(() => { aplicarAgora.current(pendente); setPendente(null); }, ESPERA_DA_APLICACAO_AO_VIVO);
     return () => clearTimeout(espera);
   }, [pendente]);
-  // Ao lado, o painel lembrado aberto neste aparelho já reaparece aberto, sem tirar o foco da busca da lista.
-  const [abertaNoInicio] = useState(() => visivel && modo === 'aoLado' && lerPainelAberto(guardaDoAparelho()));
+  // Ao lado, o painel está sempre aberto (já nasce aberto, sem tirar o foco da busca da lista).
+  const [abertaNoInicio] = useState(() => visivel && modo === 'aoLado');
   const etapa = useEtapaDeFiltros({
     valor: filtros, limpo: SEM_FILTROS_DE_EXERCICIOS, aoAplicar: aplicarFiltros, rotuloDoAplicar: (f) => rotuloDoMostrar(passam(f).length, cardio), abertaNoInicio,
   });
@@ -151,26 +144,19 @@ export function FolhaBiblioteca({
   if (visivel !== estavaVisivel) {
     setEstavaVisivel(visivel);
     if (!visivel) { setMarcados(new Set()); setAvisoDoGrupo(null); setBusca(''); setEscolhidos(null); setDestaque(null); setPendente(null); etapa.reiniciar(); }
-    else if (modo === 'aoLado' && lerPainelAberto(guardaDoAparelho())) etapa.abrirSemFoco();
+    else {
+      if (buscaInicial) setBusca(buscaInicial);
+      if (modo === 'aoLado') etapa.abrirSemFoco();
+    }
   }
-  // Ao cruzar 1440 ou 1024 com o painel aberto, ele continua aberto com o mesmo valor: o que estava pendente ao lado vira o
-  // rascunho; o rascunho de cima vira o pendente ao lado (e vale na lista).
+  // Ao cruzar 1440 ou 1024: o que estava pendente ao lado vale na lista e o painel por cima ou da etapa começa fechado (a
+  // lista volta à vista); indo para o lado, o painel abre com o que estava no rascunho (ou com o aplicado, se estava fechado).
   const [modoAnterior, setModoAnterior] = useState(modo);
   if (modo !== modoAnterior) {
     setModoAnterior(modo);
-    if (etapa.aberta && modoAnterior === 'aoLado') { const f = pendente ?? filtros; aplicarJa(f); etapa.mudar(f); }
-    else if (etapa.aberta && modo === 'aoLado') setPendente(etapa.rascunho);
+    if (modoAnterior === 'aoLado') { aplicarJa(pendente ?? filtros); etapa.fechar(); }
+    else if (modo === 'aoLado') { if (etapa.aberta) setPendente(etapa.rascunho); else etapa.abrirSemFoco(); }
   }
-  const guarda = guardaDoAparelho();
-  const abrirPainel = () => { if (modo === 'aoLado') gravarPainelAberto(guarda, true); etapa.abrir(); };
-  // Fechar o painel ao lado vale o que ainda estava na pausa; por cima e na etapa, descarta o rascunho (o Cancelar). Só a
-  // escolha de fechar (o botão "Filtros" e o ✕ do painel) é lembrada: o Esc, o X e o fundo da folha são o caminho para sair
-  // dela (o segundo Esc fecha a folha), e quem trabalha com o painel aberto o encontra aberto na próxima vez.
-  const fecharPainel = (lembrar = false) => {
-    if (modo === 'aoLado') { if (pendente) aplicarJa(pendente); if (lembrar) gravarPainelAberto(guarda, false); }
-    etapa.fechar();
-  };
-  const fecharPainelDeVez = () => fecharPainel(true);
   const filtrosDoPainel = pendente ?? filtros;
   const chips = chipsDosExercicios(filtros, grupos);
   const assunto = cardio ? 'cardio' : 'exercícios';
@@ -257,7 +243,7 @@ export function FolhaBiblioteca({
   );
   const idDoPainel = `${prefixo}-filtros`;
   const rotuloDoPainel = `Filtros de ${assunto}`;
-  const aoLado = modo === 'aoLado' && etapa.aberta;
+  const aoLado = modo === 'aoLado';
   const porCima = modo === 'porCima' && etapa.aberta;
   const naEtapa = modo === 'etapa' && etapa.aberta;
   // Por cima e na etapa a lista sai de vista (o rascunho e o rodapé "Mostrar N" mandam); ao lado ela fica e filtra na hora.
@@ -282,11 +268,11 @@ export function FolhaBiblioteca({
       // Na etapa (janela < 1024) a folha vira "Filtros de exercícios", como sempre; por cima e ao lado, continua a de escolher.
       titulo={naEtapa ? rotuloDoPainel : alternativaDe ? 'Escolher alternativa' : cardio ? 'Escolher cardio' : 'Escolher exercício'}
       // Com o painel aberto, o X, o Esc, o fundo e o voltar fecham só o painel (o segundo Esc fecha a folha).
-      aoFechar={etapa.aberta ? () => fecharPainel() : aoFechar}
+      aoFechar={etapa.aberta && !aoLado ? etapa.fechar : aoFechar}
       largura={aoLado ? larguraDaFolhaComPainel(janela) : LARGURA_FOLHA_LARGA}
-      faixa={porCima ? <CabecalhoPorCima aoFechar={fecharPainelDeVez} /> : undefined}
+      faixa={porCima ? <CabecalhoPorCima aoFechar={etapa.fechar} /> : undefined}
       aoLado={aoLado ? (
-        <PainelAoLado id={idDoPainel} rotulo={rotuloDoPainel} aoFechar={fecharPainelDeVez} aoLimpar={limparDoLado}>
+        <PainelAoLado id={idDoPainel} rotulo={rotuloDoPainel} aoLimpar={limparDoLado}>
           {etapa.corpo(<View key={versaoDoPainel}>{seletores(filtrosDoPainel, setPendente)}</View>)}
         </PainelAoLado>
       ) : undefined}
@@ -304,7 +290,7 @@ export function FolhaBiblioteca({
         <BarraDeFiltros valor={filtros} limpo={SEM_FILTROS_DE_EXERCICIOS} aoAplicar={aplicarJa} chips={chips}
           aoTirar={(chave) => aplicarJa(semOFiltro(filtrosDoPainel, chave))} seletores={() => null}
           painelLateral={{ titulo: rotuloDoPainel }}
-          naFolha={{ abrir: etapa.aberta ? fecharPainelDeVez : abrirPainel, aberto: etapa.aberta, controla: idDoPainel }}
+          naFolha={{ abrir: etapa.aberta ? etapa.fechar : etapa.abrir, aberto: etapa.aberta, controla: idDoPainel, fixo: aoLado }}
           busca={{
             rotulo: 'Buscar na biblioteca', valor: busca, aoMudar: setBusca, placeholder: cardio ? 'Ex.: Esteira, bicicleta' : 'Nome, grupo ou equipamento',
             campo: {

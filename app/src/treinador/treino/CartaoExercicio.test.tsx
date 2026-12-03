@@ -36,7 +36,12 @@ jest.mock('../FolhaDeAcoes', () => {
   return { FolhaDeAcoes: ({ acoes }: { acoes: { rotulo: string; detalhe?: string; aoTocar: () => void }[] }) =>
     acoes.map((a) => <Pressable key={a.rotulo} accessibilityLabel={`${a.rotulo}, ${a.detalhe}`} onPress={a.aoTocar} />) };
 });
-jest.mock('./EditorSeries', () => ({ EditorSeries: () => null, BotaoDeMover: () => null }));
+// As séries viram um marcador com o que interessa ao cartão (editável ou somente leitura).
+jest.mock('./EditorSeries', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  EditorSeries: ({ somenteLeitura }: { somenteLeitura?: boolean }) => require('react').createElement(require('react-native').View, { accessibilityLabel: somenteLeitura ? 'tabela somente leitura' : 'tabela editavel' }),
+  BotaoDeMover: () => null,
+}));
 jest.mock('./EditorDoCardio', () => ({ EditorDoCardio: () => null }));
 jest.mock('./AlternativasDoExercicio', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -238,5 +243,16 @@ describe('CartaoExercicio: "Mover para outra sessão…" no ⋯ (R1128-C11)', ()
   it('sem destinos (uma sessão só) a ação não existe e, sozinho, o exercício nem tem ⋯', () => {
     const a = montar(base, { destinos: [], aoMoverParaSessao: () => undefined });
     expect(a.root.findAll((n) => n.props.accessibilityLabel === `Mais ações de ${base.nome}`)).toHaveLength(0);
+  });
+});
+
+describe('CartaoExercicio: séries', () => {
+  const rotulos = (a: Arvore) => a.root.findAll((n) => typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel as string);
+  const comAquecimento = exercicio('ex', { nome: 'Supino de teste', modalidade: 'LIVRE', series: [serie('a1', { tipo: 'WARM_UP', descansoSegundos: 60 }), serie('s1', { descansoSegundos: 90 })] });
+
+  it('tabela editável e as receitas no cabeçalho das séries', () => {
+    const a = montar(comAquecimento, { total: 2 });
+    expect(rotulos(a)).toContain('tabela editavel');
+    expect(rotulos(a)).toContain('Usar receita de séries');
   });
 });

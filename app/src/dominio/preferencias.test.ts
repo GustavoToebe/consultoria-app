@@ -5,10 +5,12 @@ import {
   coresComBordasReforcadas,
   coresComContraste,
   contornoDoCartao,
+  ehModoDoEditor,
   escalar,
   espessurasDasBordas,
   fatorDoGrafico,
   fatorDoTexto,
+  modoDoEditorEfetivo,
   normalizarPreferencias,
   PREFERENCIAS_PADRAO,
 } from './preferencias';
@@ -22,7 +24,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', movimento: 'REDUZIDO', vibracao: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -68,6 +70,38 @@ describe('preferências pessoais', () => {
     expect(normalizarPreferencias({ previaNoEditor: 'SEMPRE_ABERTA' }).previaNoEditor).toBe('SEMPRE_ABERTA');
     expect(normalizarPreferencias(JSON.stringify({ previaNoEditor: 'SEMPRE_MINIMIZADA' })).previaNoEditor).toBe('SEMPRE_MINIMIZADA');
     for (const v of ['ABERTA', 'sempre_aberta', 1, null, true, undefined]) expect(normalizarPreferencias({ previaNoEditor: v }).previaNoEditor).toBe('AUTOMATICA');
+  });
+
+  it('modo do editor: nulo (nunca escolheu) por padrão; só SIMPLES e AVANCADO valem e o resto volta a nulo', () => {
+    expect(PREFERENCIAS_PADRAO.modoDoEditor).toBeNull();
+    expect(normalizarPreferencias({ modoDoEditor: 'SIMPLES' }).modoDoEditor).toBe('SIMPLES');
+    expect(normalizarPreferencias(JSON.stringify({ modoDoEditor: 'AVANCADO' })).modoDoEditor).toBe('AVANCADO');
+    for (const v of ['simples', 'BASICO', 1, null, true, undefined]) expect(normalizarPreferencias({ modoDoEditor: v }).modoDoEditor).toBeNull();
+  });
+
+  describe('modoDoEditorEfetivo: URL > conta > padrão da consultoria > Avançado', () => {
+    it('cada nível vence os de baixo', () => {
+      expect(modoDoEditorEfetivo({ url: 'avancado', conta: 'SIMPLES', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ url: 'simples', conta: 'AVANCADO', consultoria: 'AVANCADO' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: 'AVANCADO', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ conta: 'SIMPLES', consultoria: 'AVANCADO' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: 'AVANCADO' })).toBe('AVANCADO');
+      // API sem o padrão (ainda não carregou, falhou ou é antiga): Avançado.
+      expect(modoDoEditorEfetivo({})).toBe('AVANCADO');
+      expect(modoDoEditorEfetivo({ conta: null, consultoria: null })).toBe('AVANCADO');
+    });
+
+    it('valor inválido num nível passa ao seguinte', () => {
+      for (const url of ['SIMPLES', 'Simples', 'basico', '', null, undefined]) {
+        expect(modoDoEditorEfetivo({ url, conta: null, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+        expect(modoDoEditorEfetivo({ url, conta: 'AVANCADO', consultoria: 'SIMPLES' })).toBe('AVANCADO');
+      }
+      for (const conta of ['simples', 'BASICO', '', null, undefined]) expect(modoDoEditorEfetivo({ conta, consultoria: 'SIMPLES' })).toBe('SIMPLES');
+      for (const consultoria of ['simples', 'FUTURO', '', null, undefined]) expect(modoDoEditorEfetivo({ conta: null, consultoria })).toBe('AVANCADO');
+      expect(ehModoDoEditor('SIMPLES')).toBe(true);
+      for (const v of ['simples', 1, null, undefined, {}]) expect(ehModoDoEditor(v)).toBe(false);
+    });
   });
 
   it('logo na comparação: valor inválido volta ligada', () => {

@@ -25,6 +25,9 @@ describe('artigoDaTela', () => {
 
   it('a subtela herda o artigo; prefixo sem barra não casa', () => {
     expect(artigoDaTela('/treinador/importacao/nova')).toBe('/treinador/ajuda?secao=importacao');
+    // O cartão "Editor de treino" não tem seção na Ajuda: nada de herdar o link da Marca.
+    expect(artigoDaTela('/treinador/configuracoes/editor-de-treino')).toBeNull();
+    expect(artigoDaTela('/treinador/configuracoes/contato')).toBe('/treinador/ajuda?secao=consultoria');
     expect(artigoDaTela('/treinador/equipes')).toBeNull();
   });
 

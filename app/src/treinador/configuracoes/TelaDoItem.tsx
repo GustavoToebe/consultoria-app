@@ -24,6 +24,7 @@ import { TelaDosTermos } from '../../ui/TelaDosTermos';
 import { useCartoesDoPerfil, useDuasColunas } from './comum';
 import { TelaAjustes } from './telas/TelaAjustes';
 import { TelaContato } from './telas/TelaContato';
+import { TelaEditorDeTreino } from './telas/TelaEditorDeTreino';
 import { TelaMarca } from './telas/TelaMarca';
 import { TelaMeusDados } from './telas/TelaMeusDados';
 import { TelaMinhaConta } from './telas/TelaMinhaConta';
@@ -44,6 +45,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
   marca: () => <TelaMarca />,
   contato: () => <TelaContato />,
   'padroes-do-acompanhamento': () => <TelaPadroesDoAcompanhamento />,
+  'editor-de-treino': () => <TelaEditorDeTreino />,
   'whatsapp-oficial': () => <TelaWhatsApp />,
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
@@ -71,7 +73,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
 /**
  * `/treinador/configuracoes/<item>`: a tela do item na coluna da direita (a guarda já conferiu a rota inteira dele). Abaixo
  * de 1024 px de janela não há coluna: vai para a rota inteira, com a seta e o voltar de sempre; a tela que só existe em
- * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento) abre aqui mesmo. Item que o perfil não vê
+ * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento, Editor de treino) abre aqui mesmo. Item que o perfil não vê
  * (sem a permissão extra, fora do plano ou com a chave desligada) mostra o vazio, sem a tela.
  */
 export function TelaDoItem() {

@@ -19,6 +19,8 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/biblioteca': 'biblioteca',
   '/treinador/comunidade': 'comunidade',
   '/treinador/configuracoes': 'consultoria',
+  // Editor de treino (02/12): o modo do editor não está na Ajuda; sem seção própria, nada de link (e não o da Marca).
+  '/treinador/configuracoes/editor-de-treino': null,
   '/treinador/contratos': 'contratos',
   '/treinador/dietas': 'planos',
   '/treinador/equipe': 'consultoria#equipe',
@@ -59,7 +61,8 @@ const SEM_SUBTELAS = new Set(['/treinador']);
 /** Endereço do artigo da tela na Ajuda da área (`/treinador/ajuda?secao=biblioteca`, `&topico=` quando há), ou `null` sem artigo. */
 export function artigoDaTela(caminhoPedido: string): string | null {
   // Item aberto dentro de Configurações tem o artigo da tela inteira dele (Segurança continua sem, Termos vai à privacidade).
-  const caminho = rotaInteiraDoCaminho(caminhoPedido) ?? caminhoPedido;
+  // Entrada própria do caminho embutido (`null` corta o link) vale mais que a herança da rota inteira.
+  const caminho = Object.hasOwn(SECAO_DA_TELA, caminhoPedido) ? caminhoPedido : (rotaInteiraDoCaminho(caminhoPedido) ?? caminhoPedido);
   const area = caminho.startsWith('/aluno') ? 'aluno' : caminho.startsWith('/treinador') ? 'treinador' : null;
   if (!area) return null;
   const chave = Object.keys(SECAO_DA_TELA)

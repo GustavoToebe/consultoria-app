@@ -1,7 +1,8 @@
-import type { Sessao } from '../api/tipos';
+import type { Configuracao, Sessao } from '../api/tipos';
 import { textoDosTotaisDaSessao } from './contagemDoTreino';
 import { DIAS_CURTOS, DIAS_SEMANA, rotuloDaSessao } from './editorTreino';
 import type { ResumoDaSessaoPorContagem } from './inspetorDoTreino';
+import { motivosAvancados } from './modoSimples';
 import { rotuloDoDia, rotuloDoTipo } from './semana';
 
 /**
@@ -43,7 +44,25 @@ export function diaETipoDaSessao(s: Sessao): string {
   return `${rotuloDoDia(s)} · ${rotuloDoTipo(s)}`;
 }
 
-/** Linha do cabeçalho da sessão: "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho". */
-export function linhaDaSessao(s: Sessao, r: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>): string {
-  return `${diaETipoDaSessao(s)} · ${textoDosTotaisDaSessao(r)}`;
+/**
+ * Linha do cabeçalho da sessão: "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho". `semTrabalho` (Simples
+ * com a sessão toda simples, `sessaoTodaSimples`): "… · 7 exercícios · 7 séries", sem o "de trabalho" que repetiria o total.
+ */
+export function linhaDaSessao(s: Sessao, r: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>, semTrabalho = false): string {
+  return `${diaETipoDaSessao(s)} · ${semTrabalho ? totaisSemTrabalho(r) : textoDosTotaisDaSessao(r)}`;
+}
+
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** "7 exercícios · 7 séries": os totais da sessão sem o "N de trabalho". */
+export function totaisSemTrabalho(r: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series'>): string {
+  return `${contar(r.exercicios, 'exercício', 'exercícios')} · ${contar(r.series, 'série', 'séries')}`;
+}
+
+/**
+ * Modo Simples (03/12, item 2.4): a sessão não tem nenhum exercício avançado (`motivosAvancados`, em que o grupo conta)?
+ * Então toda série é de trabalho e o "de trabalho" sai da faixa e do resumo. Sessão vazia também é "toda simples".
+ */
+export function sessaoTodaSimples(s: Pick<Sessao, 'exercicios'>, config: Configuracao | null | undefined): boolean {
+  return s.exercicios.every((e) => motivosAvancados(e, config).length === 0);
 }

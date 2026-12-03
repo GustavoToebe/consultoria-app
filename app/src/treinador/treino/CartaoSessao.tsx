@@ -53,6 +53,8 @@ interface Props {
    * Sem eles, só o dia e o tipo. O editor passa o `resumoDaSessaoPorContagem` que já calcula.
    */
   totais?: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>;
+  /** Simples com a sessão toda simples (`sessaoTodaSimples`): os totais sem o "N de trabalho". */
+  semTrabalho?: boolean;
   /** Conteúdo logo abaixo da faixa (a faixa compacta do resumo abaixo de 1600 px); os totais já estão no cabeçalho. */
   resumo?: ReactNode;
   /** Há erro num campo da própria sessão (nome, tipo...): "Editar sessão" fica aberto para o campo estar à vista. */
@@ -93,7 +95,7 @@ export function CartaoSessao(p: Props) {
   const cabecalho = (
         <CabecalhoDeGrupo
           titulo={titulo}
-          resumo={p.totais ? linhaDaSessao(s, p.totais) : diaETipoDaSessao(s)}
+          resumo={p.totais ? linhaDaSessao(s, p.totais, p.semTrabalho) : diaETipoDaSessao(s)}
           selo={p.comProblema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
           // Com os botões de texto, no celular as ações descem para a linha de baixo em vez de apertar o título.
           acoesJuntas={largo}

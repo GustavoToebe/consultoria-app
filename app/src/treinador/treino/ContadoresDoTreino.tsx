@@ -88,20 +88,25 @@ export function EstadoDasPendencias({ conteudo, erros, modelo, aoIrAPendencia, a
 
 /**
  * Cabeçalho das Sessões do editor (proposta de 27/11): "Sessões" e, na mesma linha, os totais do plano ("7 sessões · 27
- * exercícios · 81 séries"); os da sessão aberta moram no cabeçalho dela. À direita, o selo das pendências (a mesma
- * validação da publicação, ao vivo) e depois a ação ("Colar treino").
+ * exercícios · 81 séries"); os da sessão aberta moram no cabeçalho dela. À direita, o seletor Simples · Avançado (`antes`,
+ * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Colar treino").
  */
-export function ContadoresDoTreino({ acao, ...estado }: PropsDoEstado & {
+export function ContadoresDoTreino({ acao, antes, porCima, ...estado }: PropsDoEstado & {
   /** Ação do cabeçalho, depois do selo ("Colar treino (Docs / PDF)"). */
   acao?: ReactNode;
+  /** Antes do selo: o seletor do modo do editor (`SegmentoDoModo`). */
+  antes?: ReactNode;
+  /** Um balão (o ⓘ do `antes`) está aberto: a linha sobe de camada para as abas das sessões não o cobrirem (web). */
+  porCima?: boolean;
 }) {
   return (
-    <View style={estilos.cabecalho}>
+    <View style={[estilos.cabecalho, porCima ? estilos.porCima : null]}>
       <View style={estilos.titulo}>
         <Texto variante="bloco" nivel={2}>Sessões</Texto>
         <Texto variante="suave" numerico style={estilos.contagem}>{textoDosTotaisDoPlano(contarPlano(estado.conteudo))}</Texto>
       </View>
-      <View style={estilos.direita}>
+      <View style={[estilos.direita, porCima ? estilos.porCima : null]}>
+        {antes}
         <EstadoDasPendencias {...estado} />
         {acao}
       </View>
@@ -115,6 +120,7 @@ const estilos = StyleSheet.create({
   titulo: { flexGrow: 1, flexShrink: 1, flexBasis: 280, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5), rowGap: espaco(0.25) },
   direita: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%' },
   contagem: { flexShrink: 1 },
+  porCima: { zIndex: 10 },
   // A altura do "Colar treino" ao lado; o selo clicável tem o alvo de 44.
   estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, maxWidth: '100%' },
   clicavel: { paddingHorizontal: espaco(1), borderRadius: RAIO },

@@ -290,6 +290,7 @@ describe('nome da tela atual', () => {
   it('Contato e Padrões do acompanhamento têm o próprio nome, não o da Marca de quem herdam a guarda', () => {
     expect(nomeDaTela('/treinador/configuracoes/contato')).toBe('Contato');
     expect(nomeDaTela('/treinador/configuracoes/padroes-do-acompanhamento')).toBe('Padrões do acompanhamento');
+    expect(nomeDaTela('/treinador/configuracoes/editor-de-treino')).toBe('Editor de treino');
     expect(nomeDaTela('/treinador/configuracoes/marca')).toBe('Marca');
     expect(tituloDaPagina('/treinador/configuracoes/contato', 'Consultoria Fictícia')).toBe('Contato · Consultoria Fictícia');
   });
@@ -335,6 +336,7 @@ describe('voltar e item aceso fora da barra inferior', () => {
     // Telas só de Configurações (27/11): a seta do celular volta à lista de Configurações; no PC não há seta.
     expect(voltarAutomatico('/treinador/configuracoes/contato', true)).toBe('/treinador/configuracoes');
     expect(voltarAutomatico('/treinador/configuracoes/padroes-do-acompanhamento', true)).toBe('/treinador/configuracoes');
+    expect(voltarAutomatico('/treinador/configuracoes/editor-de-treino', true)).toBe('/treinador/configuracoes');
     expect(voltarAutomatico('/treinador/configuracoes/contato', false)).toBeUndefined();
     expect(voltarAutomatico('/treinador/configuracoes/marca', true)).toBeUndefined();
   });

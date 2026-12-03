@@ -62,6 +62,13 @@ describe('ContadoresDoTreino', () => {
     const t = textos(montar());
     expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Colar treino (Docs / PDF)'));
   });
+
+  it('o seletor do modo (`antes`, 03/12) entra na mesma linha, antes do selo e da ação', () => {
+    const t = textos(montar({ antes: <RN.Text>Simples · Avançado</RN.Text> }));
+    expect(t.indexOf('Simples · Avançado')).toBeGreaterThan(-1);
+    expect(t.indexOf('Simples · Avançado')).toBeLessThan(t.indexOf('Sem pendências'));
+    expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Colar treino (Docs / PDF)'));
+  });
 });
 
 describe('EstadoDasPendencias', () => {

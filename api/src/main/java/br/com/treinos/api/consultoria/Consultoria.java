@@ -36,6 +36,19 @@ public class Consultoria {
     /** Totais de volume e séries: todas as séries feitas ou só as de trabalho (sem aquecimento e preparação). CHECK da V125. */
     public enum TotaisContam { TODAS, SO_TRABALHO }
 
+    /** Modo do editor de treino (V137): o padrão da consultoria e a preferência da conta do treinador ({@code usuario.modo_do_editor}). */
+    public enum ModoDoEditor {
+        SIMPLES, AVANCADO;
+
+        /** Só o nome exato; texto diferente, número, booleano ou objeto dá vazio, e quem chama responde 422 sem repetir o valor. */
+        public static java.util.Optional<ModoDoEditor> doJson(tools.jackson.databind.JsonNode valor) {
+            if (valor == null || !valor.isString()) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Arrays.stream(values()).filter(m -> m.name().equals(valor.asString())).findFirst();
+        }
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -128,6 +141,14 @@ public class Consultoria {
      */
     @Column(name = "aluno_troca_livre", nullable = false)
     private boolean alunoTrocaLivre = true;
+
+    /**
+     * Modo padrão do editor de treino para quem nunca escolheu o próprio (V137). Padrão Java igual ao do banco (AVANCADO): o
+     * Hibernate grava todas as colunas. A consultoria nova nasce SIMPLES pela {@code CriacaoDeConta}; só o PUT da marca altera.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "modo_do_editor", nullable = false)
+    private ModoDoEditor modoDoEditor = ModoDoEditor.AVANCADO;
 
     /** Contato (V076), tudo opcional: WhatsApp já em {@code Formatos.telefone}; nome e responder-para só para o e-mail da consultoria. */
     @Column(name = "whatsapp")
@@ -346,6 +367,14 @@ public class Consultoria {
 
     public boolean isAlunoTrocaLivre() {
         return alunoTrocaLivre;
+    }
+
+    public ModoDoEditor getModoDoEditor() {
+        return modoDoEditor;
+    }
+
+    public void definirModoDoEditor(ModoDoEditor modoDoEditor) {
+        this.modoDoEditor = java.util.Objects.requireNonNull(modoDoEditor);
     }
 
     public void definirAlunoTrocaLivre(boolean alunoTrocaLivre) {

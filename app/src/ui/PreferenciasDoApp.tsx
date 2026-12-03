@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native
 import { colunasDasSecoes, LARGURA_UTIL_DA_LINHA } from '../dominio/arranjoDasPreferencias';
 import { colunasPorCelula } from '../dominio/colunasPorCelula';
 import { pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
-import type { Preferencias, TamanhoTexto } from '../dominio/preferencias';
+import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -21,6 +21,7 @@ import { PainelConfirmacao } from './PainelConfirmacao';
 import { SeloEditando } from './SeloEditando';
 import { useFaixaDaTela } from './Tela';
 import { Texto } from './Texto';
+import { usePadraoDoEditor } from './usePadraoDoEditor';
 
 const TAMANHOS: { valor: TamanhoTexto; rotulo: string }[] = [
   { valor: 'PEQUENO', rotulo: 'Pequeno' },
@@ -39,6 +40,10 @@ const LARGURA_DA_PREVIA = 400;
 const ESTAVEL_MS = 150;
 
 const VARIACOES_DE_TOM = CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== 'ESCURO' && c !== 'CLARO');
+
+const NOME_DO_MODO: Record<ModoDoEditor, string> = { SIMPLES: 'Simples', AVANCADO: 'Avançado' };
+/** "(Simples)" com o padrão da consultoria lido agora; vazio enquanto carrega ou se falhou (nunca um valor que não se sabe). */
+const padraoEntreParenteses = (padrao: ModoDoEditor | null | undefined) => (padrao ? ` (${NOME_DO_MODO[padrao]})` : '');
 
 interface Secao {
   chave: string;
@@ -76,6 +81,8 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   const aluno = sessao.usuario?.papel === 'ALUNO';
   // Aluno e treinador escolhem, cada um a sua, só com a chave da plataforma ligada; desligada, o app segue em kg e a escolha nem aparece.
   const escolheUnidade = sessao.unidadeDeCargaHabilitada;
+  // Só o treinador tem editor de treino: o aluno nem busca o padrão da consultoria.
+  const padraoDoEditor = usePadraoDoEditor(!aluno);
   const idDasVariacoes = useId();
   const [medidas, setMedidas] = useState<Readonly<Record<string, MedidaDaPeca>>>({});
   const [pesosFixos, setPesosFixos] = useState<{ assinatura: string; pesos: Record<string, number> } | null>(null);
@@ -202,6 +209,19 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
               valor={preferencias.previaNoEditor} aoMudar={(previaNoEditor) => mudar({ previaNoEditor })} />
           </LinhaDeConfiguracao></Util>
         ),
+        // Grava na conta (vale em todos os aparelhos); nulo = segue o padrão da consultoria, mostrado como está agora (P5).
+        aluno ? null : (
+          <Util key="modo-do-editor"><LinhaDeConfiguracao nome="Modo do editor de treino"
+            descricao="Como o editor abre os treinos, na sua conta e em todos os aparelhos. O treino é o mesmo nos dois modos.">
+            <Escolha descricao="Modo do editor de treino"
+              opcoes={[
+                { valor: null, rotulo: `Usar o padrão da consultoria${padraoEntreParenteses(padraoDoEditor)}` },
+                { valor: 'SIMPLES', rotulo: 'Simples' },
+                { valor: 'AVANCADO', rotulo: 'Avançado' },
+              ]}
+              valor={preferencias.modoDoEditor} aoMudar={(modoDoEditor) => mudar({ modoDoEditor })} />
+          </LinhaDeConfiguracao></Util>
+        ),
         escolheUnidade ? (
           <Util key="unidade"><LinhaDeConfiguracao nome="Unidade da carga" descricao={aluno
             ? 'Como você vê e digita o peso. O registro fica em kg; trocar não muda o que já foi registrado.'
@@ -290,13 +310,16 @@ export function RestaurarPreferencias() {
   const [confirmando, setConfirmando] = useState(false);
   const aluno = sessao.usuario?.papel === 'ALUNO';
   const lembretes = aluno || (Platform.OS !== 'web' && sessao.pode('AGENDA_LER'));
+  // P5: o treinador volta a seguir o padrão da consultoria (também na conta); o valor atual é lido ao abrir a confirmação.
+  const padraoDoEditor = usePadraoDoEditor(confirmando && !aluno);
+  const doEditor = aluno ? '' : ` O modo do editor de treino volta a seguir o padrão da consultoria${padraoEntreParenteses(padraoDoEditor)}, na sua conta e em todos os aparelhos.`;
   return (
     <>
       <Botao rotulo="Restaurar padrão" tipo="secundario" aoTocar={() => setConfirmando(true)} />
       <PainelConfirmacao
         visivel={confirmando}
         titulo="Restaurar as preferências?"
-        mensagem={`Volta todas as preferências deste aparelho ao padrão${sessao.unidadeDeCargaHabilitada ? '; a carga volta a kg' : ''}${lembretes ? '; os lembretes de compromisso ficam desligados' : ''}.`}
+        mensagem={`Volta todas as preferências deste aparelho ao padrão${sessao.unidadeDeCargaHabilitada ? '; a carga volta a kg' : ''}${lembretes ? '; os lembretes de compromisso ficam desligados' : ''}.${doEditor}`}
         rotuloConfirmar="Restaurar"
         aoConfirmar={() => {
           restaurarPadrao();
