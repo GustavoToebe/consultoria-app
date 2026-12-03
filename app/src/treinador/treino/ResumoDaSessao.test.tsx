@@ -68,4 +68,14 @@ describe('ResumoDaSessao', () => {
     const { raiz } = montar({ resumo: { ...RESUMO, exercicios: 0 } });
     expect(raiz.toJSON()).toBeNull();
   });
+
+  it('semTipos (modo Simples): sem "Séries por tipo", nem na coluna nem na faixa; o recolhido resume por grupo', () => {
+    const coluna = montar({ semTipos: true });
+    expect(coluna.textos()).toEqual(expect.arrayContaining(['Séries de trabalho por grupo', 'Peito']));
+    expect(coluna.textos()).not.toContain('Séries por tipo');
+    expect(coluna.textos()).not.toContain('Aquecimento');
+    const faixa = montar({ semTipos: true, compacto: true });
+    expect(faixa.textos()).toEqual(expect.arrayContaining(['Séries por grupo', '3 Peito, 2 Quadríceps']));
+    expect(faixa.textos()).not.toContain('Séries por tipo e por grupo');
+  });
 });

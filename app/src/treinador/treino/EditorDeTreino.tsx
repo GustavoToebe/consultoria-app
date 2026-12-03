@@ -74,7 +74,11 @@ import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
 import { SimplesSessaoVazia } from './SimplesSessaoVazia';
 import { SegmentoDoModo, useModoDoEditor } from './ModoDoEditor';
-import { herdarDoDeCima } from '../../dominio/modoSimples';
+import { folhaDaPendencia, ListaSimples, useColunaDireitaDoSimples, type FolhaDoSimples } from './ListaSimples';
+import { campoDoProblema } from './CamposDaLinhaSimples';
+import { focarCampoDaLinha } from './LinhaDoExercicioSimples';
+import { deOndeHerdar, herdarDoDeCima } from '../../dominio/modoSimples';
+import { linhaDaPendencia } from '../../dominio/listaSimples';
 import { EscolhaDoExercicio } from './EscolhaDoExercicio';
 import { FolhasDoTreino, type FolhaDoTreino } from './FolhasDoTreino';
 import { ID_DO_INSPETOR, InspetorDoExercicio, type PropsDoInspetor } from './InspetorDoExercicio';
@@ -164,7 +168,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [selecionadaUid, setSelecionadaUid] = useState<string | null>(null);
   // Miniatura da demonstração: vem da biblioteca, pelo vínculo `exercicioId`. Sem permissão ou sem internet, fica sem miniatura.
   const biblioteca = useCarregar('biblioteca-exercicios', () => listarExercicios());
-  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
 
   const conteudoDaTela = editor.estado?.conteudo ?? null;
   // A validação local roda sempre para o estado das pendências ("Sem pendências" certo antes do 1º salvar); as marcas
@@ -179,6 +183,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // Simples · Avançado (docs/planos/modo-simples-do-editor.md): só a forma de ver; a URL guarda o modo, o conteúdo não muda.
   const { modo, mudar: mudarModo } = useModoDoEditor();
   const simples = modo === 'SIMPLES';
+  // Lista única do Simples (docs/planos/modo-simples-lista-unica.md): coluna da direita (resumo e prévia) a partir de 1440 px,
+  // e o pedido de abrir a folha de um exercício ("Ir à pendência" de nome, vídeo, observação ou alternativa).
+  const colunaDireitaDoSimples = useColunaDireitaDoSimples();
+  const [pedidoDeFolha, setPedidoDeFolha] = useState<{ uid: string; qual: FolhaDoSimples } | null>(null);
 
   const estado = editor.estado;
   if (!estado) {
@@ -244,6 +252,20 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const irAoPrimeiro = (uids: string[], caminho?: string) => {
     const sessao = c.sessoes.find((x) => uids.includes(x.uid) || x.exercicios.some((e) => uids.includes(e.uid)) || (x.grupos ?? []).some((g) => uids.includes(g.uid)));
     if (sessao) setSelecionadaUid(sessao.uid);
+    if (simples) {
+      // Lista única: sem painel nem abas de série. Pendência só do grupo (tipo, voltas, descanso), que o Simples não mostra,
+      // vai ao primeiro membro dele. Campo de folha abre a folha; o resto é da linha e leva o foco (na linha "Avançado", ao
+      // "Editar no Avançado"). Em outra sessão a lista remonta e abre a folha ao montar (`abrirFolha`).
+      const uid = sessao ? linhaDaPendencia(sessao.exercicios, uids) : null;
+      const doSimples = sessao?.exercicios.find((e) => e.uid === uid);
+      if (!doSimples) return;
+      escolherExercicio(doSimples.uid);
+      const relativo = (caminho ?? '').replace(/^sessoes\[\d+\]\.exercicios\[\d+\]\./, '');
+      const folhaDoCampo = folhaDaPendencia(relativo, doSimples, config);
+      if (folhaDoCampo) setPedidoDeFolha({ uid: doSimples.uid, qual: folhaDoCampo });
+      else if (Platform.OS === 'web') setTimeout(() => focarCampoDaLinha(doSimples.uid, campoDoProblema(relativo.replace(/^series\[\d+\]\./, '')) ?? undefined), ESPERA_DA_SELECAO);
+      return;
+    }
     const exercicio = sessao?.exercicios.find((e) => uids.includes(e.uid));
     if (!exercicio) {
       // Problema só do grupo de exercícios (tipo, voltas, descanso do grupo): abre a edição dele.
@@ -270,6 +292,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const irAoPonto = (p: PontoParaRevisar) => {
     irAoPrimeiro([p.exercicioUid], p.caminho);
     if (Platform.OS !== 'web') return;
+    // Simples: o descanso está na própria linha (`focarCampoDaLinha` procura só dentro dela).
+    if (simples) { setTimeout(() => focarCampoDaLinha(p.exercicioUid, 'descanso'), ESPERA_DA_SELECAO); return; }
     setTimeout(() => {
       const sessao = `[id="${idDaSessao(p.sessaoUid)}"]`;
       const campo = document.querySelector<HTMLElement>(`${sessao} [data-testid="bloco-aberto"] [aria-label^="Descanso:"]`)
@@ -402,8 +426,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       const sessoes = c.sessoes.filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
       setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
     },
-    simples,
-    aoMudarParaAvancado: () => editarNoAvancado(e.uid),
   });
 
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
@@ -450,7 +472,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       )}
       {modelo ? <NomeDoModeloDeTreino editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       <View nativeID={ID_DA_CONFIGURACAO}>
-        <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo}
+        <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
       {unica ? null : (
@@ -475,7 +497,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         const escolhido = grupoEscolhido ? null : escolhidoEm(duas);
         let noInspetor: PropsDoInspetor | null = null;
         let grupoNoInspetor: ReactNode = null;
-        const itens = blocos.map((g, bi) => {
+        // Simples: a `ListaSimples` monta as linhas; sem cartões nem inspetor (e sem o realce de grupo do Avançado).
+        const itens = simples ? [] : blocos.map((g, bi) => {
           const descansoPorSerie = !(g.grupo && descansoSoDoGrupo(g.grupo));
           // Uma coluna: o cartão de hoje, com o corpo aberto só no escolhido. Duas: o item da lista, e o escolhido vai ao inspetor.
           const cartoes = g.exercicios.map((e, i) => {
@@ -488,7 +511,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             }
             if (e.uid === escolhido) noInspetor = propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie);
             return <ItemArrastavel key={e.uid} arraste={arraste} indice={ei}>
-              <ItemDaListaDeExercicios exercicio={e} posicao={ei} total={sessaoAtual.exercicios.length} config={config} alca={alca} descansoPorSerie={descansoPorSerie} simples={simples}
+              <ItemDaListaDeExercicios exercicio={e} posicao={ei} total={sessaoAtual.exercicios.length} config={config} alca={alca} descansoPorSerie={descansoPorSerie}
                 escolhido={e.uid === escolhido} comProblema={comErro.has(e.uid)} aoEscolher={() => { escolherExercicio(e.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
             </ItemArrastavel>;
           });
@@ -545,7 +568,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             // Totais no cabeçalho da sessão (SERIE-ABERTA 0.4); sessão sem exercício fica só com dia e tipo, sem zeros.
             totais={resumo.exercicios > 0 ? resumo : undefined}
             // Abaixo de 1600 px, a faixa compacta (0.5): totais e pontos à vista, o detalhe por tipo e grupo recolhido.
-            resumo={tres ? undefined : <ResumoDaSessao compacto resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />}
+            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />}
             comErroNosDados={erroNosDadosDaSessao}
             sessao={sessaoAtual}
             posicao={indiceSelecionado}
@@ -561,7 +584,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             }}
             aoSalvarModelo={() => setFolha({ tipo: 'salvarSessao', indice: indiceSelecionado })}
             {...adicionar}
-            adicionarNoFim={!duas}>
+            adicionarNoFim={!duas && !simples}>
             {vazia === 'vazia' && simples ? (
               // Simples: a busca à vista e os atalhos de dia pronto e cópia; o descanso segue a frase da `SessaoVazia`.
               <SimplesSessaoVazia
@@ -574,6 +597,35 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             ) : vazia !== 'preenchida' ? (
               // Sem exercício: o convite (ou a frase do descanso) no lugar da lista e do editor vazios.
               <SessaoVazia estado={vazia} aoNovoExercicio={adicionar.aoNovoExercicio} aoNovoCardio={adicionar.aoNovoCardio} aoAbrirModelos={adicionar.aoAbrirModelos} />
+            ) : simples ? (
+              <ListaSimples
+                sessao={sessaoAtual}
+                config={config}
+                propsDe={(e, ei) => {
+                  const q = propsDoExercicio(sessaoAtual, e, ei, !!e.grupoUid, true);
+                  return {
+                    aoMudar: q.aoMudar, aoMover: q.aoMover, aoRemover: q.aoRemover, destinos: q.destinos, aoMoverParaSessao: q.aoMoverParaSessao,
+                    aoEscolherDaBiblioteca: q.aoEscolherDaBiblioteca, aoAdicionarAlternativa: q.aoAdicionarAlternativa, aoTrocarEmTodas: q.aoTrocarEmTodas,
+                    erros: q.erros, comProblema: q.comProblema, grupoMuscular: q.grupoMuscular,
+                    equipamento: e.exercicioId ? demonstracoes.get(e.exercicioId)?.equipamento ?? null : null,
+                  };
+                }}
+                selecionadoUid={grupoEscolhido ? null : escolhidoEm(true)}
+                aoSelecionar={escolherExercicio}
+                // Como `mudarExercicios`, mas lista igual (arraste que já não vale) não grava alteração vazia no histórico.
+                aoMudarExercicios={(fn) => editor.alterarConteudo((a) => {
+                  const s = a.sessoes[indiceSelecionado];
+                  const novos = fn(s.exercicios);
+                  return novos === s.exercicios ? a : { ...a, sessoes: substituir(a.sessoes, indiceSelecionado, { ...s, exercicios: novos }) };
+                })}
+                aoEditarNoAvancado={editarNoAvancado}
+                aoNovoExercicio={adicionar.aoNovoExercicio}
+                aoNovoCardio={adicionar.aoNovoCardio}
+                aoAbrirModelos={adicionar.aoAbrirModelos}
+                abrirFolha={pedidoDeFolha}
+                aoConsumirPedido={() => setPedidoDeFolha(null)}
+                resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto}
+              />
             ) : duas ? (
               // Lista (mestre) com largura fixa à esquerda; o inspetor (detalhe) do escolhido no meio; a partir de 1600 px, o resumo fixo ao lado.
               <View style={estilos.colunas}>
@@ -651,7 +703,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             mudarExercicios(si, (lista) => {
               if (!simples) return [...lista, ...novos];
               const herdados: ExercicioPlano[] = [];
-              for (const n of novos) herdados.push(herdarDoDeCima(herdados.at(-1) ?? lista.at(-1) ?? null, n, config));
+              for (const n of novos) herdados.push(herdarDoDeCima(deOndeHerdar([...lista, ...herdados], n, config), n, config));
               return [...lista, ...herdados];
             });
             return;

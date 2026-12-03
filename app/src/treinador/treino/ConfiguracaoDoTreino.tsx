@@ -22,11 +22,16 @@ const DICA_DA_METODOLOGIA = 'Orienta as novas séries; as que já existem contin
  * em qualquer largura (o exercício não a repete). Aberta (27/11): o seletor da metodologia com a dica ao lado e, a partir
  * de 900 px do bloco, Objetivo (40%) e Orientações gerais (60%) lado a lado, campos que crescem com o texto.
  */
-export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, aoTrocarMetodologia }: {
+export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, simples = false, aoTrocarMetodologia }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
   modelo: boolean;
   /** Abre na montagem (o editor remonta por `key` para abrir no "Ir à primeira pendência" de um campo daqui). */
   aberta?: boolean;
+  /**
+   * Modo Simples (`docs/planos/modo-simples-lista-unica.md`): sem a Metodologia (o Simples só grava séries de trabalho),
+   * só Objetivo e Orientações gerais, e sempre recolhido; abre só pelo `aberta` (a pendência de um campo daqui).
+   */
+  simples?: boolean;
   aoTrocarMetodologia: () => void;
 }) {
   const [largura, setLargura] = useState(0);
@@ -38,9 +43,9 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, aoTrocarM
     <ConfiguracaoDoPlano
       editor={editor}
       modelo={modelo}
-      recolhido={!aberta && c.sessoes.length > 0 && estado.titulo.trim() !== ''}
-      resumo={resumoDaConfiguracao(c)}>
-      <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />
+      recolhido={simples ? !aberta : !aberta && c.sessoes.length > 0 && estado.titulo.trim() !== ''}
+      resumo={resumoDaConfiguracao(c, simples)}>
+      {simples ? null : <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />}
       <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
         <View style={ladoALado ? estilos.objetivo : null}>
           <CampoQueCresce
@@ -101,9 +106,11 @@ function SeletorDeMetodologia({ nome, aoTocar }: { nome: string | null; aoTocar:
   );
 }
 
-/** Resumo na faixa, à vista também recolhida (10/11): "Objetivo: hipertrofia · Metodologia: Padrão". */
-export function resumoDaConfiguracao(c: Pick<ConteudoTreino, 'objetivo' | 'metodologia'>): string {
-  return [c.objetivo ? `Objetivo: ${c.objetivo}` : 'Sem objetivo', c.metodologia ? `Metodologia: ${c.metodologia.nome}` : 'Sem metodologia'].join(' · ');
+/** Resumo na faixa, à vista também recolhida (10/11): "Objetivo: hipertrofia · Metodologia: Padrão"; no Simples, só o objetivo. */
+export function resumoDaConfiguracao(c: Pick<ConteudoTreino, 'objetivo' | 'metodologia'>, simples = false): string {
+  const objetivo = c.objetivo ? `Objetivo: ${c.objetivo}` : 'Sem objetivo';
+  if (simples) return objetivo;
+  return [objetivo, c.metodologia ? `Metodologia: ${c.metodologia.nome}` : 'Sem metodologia'].join(' · ');
 }
 
 const estilos = StyleSheet.create({
