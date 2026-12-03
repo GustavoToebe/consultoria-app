@@ -16,7 +16,7 @@ const PASTA = process.env.CAPTURAS_PASTA;
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const TEMAS: [string, Tema][] = [['escuro', 'ESCURO'], ['claro', 'CLARO'], ['areia', 'AREIA']];
-const LARGURAS: [number, number][] = [[1280, 1000], [1920, 1080], [3440, 1440], [390, 844]];
+const LARGURAS: [number, number][] = [[1280, 1000], [1920, 1080], [3440, 1440], [390, 2300]];
 
 async function capturar(page: Page, nome: string, alvo?: Locator) {
   if (alvo) await alvo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -33,6 +33,7 @@ const TELAS = [
   { tela: 'avancado-na-lista', conteudo: () => seg(supinoSimples(), inclinadoAvancado()), nos: ['simples', 'avancado'] },
   { tela: 'grupo-na-lista', conteudo: comGrupo, nos: ['simples', 'avancado'] },
   { tela: 'cardio', conteudo: () => seg(supinoSimples(), bikeSoDuracao()), nos: ['simples', 'avancado'] },
+  { tela: 'observacao-na-linha', conteudo: () => seg({ ...supinoSimples(), observacao: 'Desça em 3 segundos.' }, crucifixoSimples()), nos: ['simples'] },
   { tela: 'menu', conteudo: () => seg(supinoSimples(), crucifixoSimples()), nos: ['simples'] },
   { tela: 'observacao', conteudo: () => seg(supinoSimples(), crucifixoSimples()), nos: ['simples'] },
   { tela: 'repeticoes', conteudo: () => seg(supinoSimples(), crucifixoSimples()), nos: ['simples'] },
@@ -44,7 +45,9 @@ for (const [largura, altura] of LARGURAS) {
       for (const modo of t.nos) {
         test(`captura ${modo}-${t.tela}-${largura}-${nomeDoTema}`, async ({ page }) => {
           test.skip(!PASTA, 'sem CAPTURAS_PASTA');
-          await abrirModelo(page, { largura, altura, modo, tema, conteudo: t.conteudo() });
+          // Em 390 a página toda cabe numa janela alta; as folhas ficam na janela de celular (a folha nasce no rodapé).
+          const alturaDaJanela = largura === 390 && ['menu', 'observacao', 'repeticoes'].includes(t.tela) ? 844 : altura;
+          await abrirModelo(page, { largura, altura: alturaDaJanela, modo, tema, conteudo: t.conteudo() });
           if ('aba' in t) await page.getByRole('tab', { name: t.aba }).click();
           if (t.tela === 'menu') {
             await menuDaLinha(page, 'Supino reto');

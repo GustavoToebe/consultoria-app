@@ -6,7 +6,7 @@ import { linhaDaSerie } from './linhaDaSerie';
 import {
   abrirExercicio, abrirModelo, acaoDoMenu, bikeSoDuracao, controle, conteudo, crucifixoRirDiferente, crucifixoRirIgual, crucifixoSimples, desenvolvimentoDescansos, dia,
   digitarNaLinha, escolherDaBiblioteca, escolherNaLinha, esteiraComZona, GRUPO_DO_SUPERSET, inclinadoAvancado, linhaDoAviso, linhaSimples, menuDaLinha, naoSalvo, ordemDaLista,
-  painelDeVoltar, paralelasRestPause, radioDoModo, semRolagemHorizontal, supersetDoAvancado, supinoSimples,
+  painelDeVoltar, paralelasRestPause, radioDoModo, segmentoDoModo, semRolagemHorizontal, supersetDoAvancado, supinoSimples,
 } from './modo-simples.dados';
 
 /**
@@ -24,6 +24,8 @@ const SALVAR = 'Salvar modelo';
 const MENSAGEM_DE_REPS_INVALIDAS = 'Use um número (12), uma faixa (8 a 12) ou AMRAP.';
 /** A frase da `ListaSimples` quando a linha cairia no meio de um grupo. */
 const ORDEM_RECUSADA = 'Exercícios em grupo ficam juntos: a ordem não mudou.';
+/** O `resumoDoAvisoDeVoltar(1)` de `ModoDoEditor.tsx` (não importado: o arquivo traz o React Native). */
+const UM_AVANCADO = '1 exercício usa recursos do Avançado. Ele continua no treino como está, nada se perde; no Simples, ele aparece com “Editar no Avançado”.';
 
 const salvar = (page: Page) => page.getByRole('button', { name: SALVAR, exact: true }).first().click();
 const adicionarExercicio = (page: Page) => page.getByRole('button', { name: 'Adicionar exercício', exact: true }).first().click();
@@ -172,7 +174,7 @@ for (const largura of [1280, 390]) {
     await radioDoModo(page, 'Simples').click();
     const painel = painelDeVoltar(page);
     await expect(painel).toBeVisible();
-    await expect(painel.getByText('3 exercícios usam recursos do Avançado. Eles continuam no treino, iguais, com o selo Avançado; para editar, volte ao Avançado.', { exact: true })).toBeVisible();
+    await expect(painel.getByText('3 exercícios usam recursos do Avançado. Eles continuam no treino como estão, nada se perde; no Simples, eles aparecem com “Editar no Avançado”.', { exact: true })).toBeVisible();
     await expect(painel.getByRole('listitem')).toHaveCount(3);
     await expect(linhaDoAviso(painel, 'Supino inclinado').getByText('2 séries de aquecimento · FS · Back off', { exact: true })).toBeVisible();
     await expect(linhaDoAviso(painel, 'Paralelas').getByText('Rest pause', { exact: true })).toBeVisible();
@@ -246,6 +248,11 @@ test('superset do Avançado no Simples: linha "Avançado · Superset" sem alça,
   await expect(page.getByText(ORDEM_RECUSADA, { exact: true }).first()).toBeVisible();
   expect(await ordemDaLista(page)).toEqual(['Supino reto', 'Remada curvada', 'Puxada alta', 'Crucifixo']);
   await expect(naoSalvo(page)).toHaveCount(0);
+  // 3.1: o aviso do recusado vem sem "Desfazer" (não há o que desfazer); 1.7: nem passo no histórico do editor.
+  const avisoRecusado = page.getByRole('alert').filter({ hasText: ORDEM_RECUSADA });
+  await expect(avisoRecusado).toBeVisible();
+  await expect(avisoRecusado.getByRole('button', { name: 'Desfazer', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Desfazer: / })).toHaveCount(0);
 
   // Mover pelo ⋯: a linha solta passa por cima do grupo inteiro.
   await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'Mover para cima').click();
@@ -401,7 +408,7 @@ test('RIR igual em todas as séries é simples, editável e com o RIR na linha; 
   await radioDoModo(page, 'Simples').click();
   const painel = painelDeVoltar(page);
   // Só o de RIR diferente vai para o aviso; o de RIR igual troca junto, sem perguntar.
-  await expect(painel.getByText('1 exercício usa recursos do Avançado. Ele continua no treino, igual, com o selo Avançado; para editar, volte ao Avançado.', { exact: true })).toBeVisible();
+  await expect(painel.getByText(UM_AVANCADO, { exact: true })).toBeVisible();
   await expect(linhaDoAviso(painel, 'Crucifixo na polia').getByText('RIR diferente por série', { exact: true })).toBeVisible();
   await expect(painel.getByText('Crucifixo', { exact: true })).toHaveCount(0);
   await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
@@ -664,8 +671,9 @@ test('1440: coluna da direita com o Resumo da sessão e a "Prévia para o aluno"
   const coluna = page.getByTestId('coluna-direita-simples');
   await expect(coluna).toBeVisible();
   await expect(coluna.getByText('Resumo da sessão', { exact: true })).toBeVisible();
-  // Sem "Séries por tipo" no Simples: só as séries de trabalho por grupo (Supino 4 + Crucifixo 3).
-  await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toBeVisible();
+  // Sem "Séries por tipo" no Simples e, com a sessão toda simples, sem "de trabalho" (2.4): as séries por grupo (Supino 4 + Crucifixo 3).
+  await expect(coluna.getByText('Séries por grupo', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toHaveCount(0);
   await expect(coluna.getByLabel('Peito: 7', { exact: true })).toBeVisible();
   await expect(coluna.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
   await expect(coluna.getByText('Prévia para o aluno', { exact: true })).toBeVisible();
@@ -673,10 +681,11 @@ test('1440: coluna da direita com o Resumo da sessão e a "Prévia para o aluno"
   await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Supino reto', exact: true })).toContainText('Série 1 de 4');
   const crucifixo = linhaSimples(page, 'Crucifixo');
   const botaoDoNome = crucifixo.getByRole('button', { name: /^Crucifixo/ });
-  await botaoDoNome.click();
+  // No canto de cima (sobre o nome, que deixa o clique passar): o meio do botão esticado fica sob o "Adicionar observação" (2.2).
+  await botaoDoNome.click({ position: { x: 8, y: 8 } });
   await expect(botaoDoNome).toHaveAttribute('aria-current', 'true');
   await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Crucifixo', exact: true })).toContainText('Série 1 de 3');
-  await linhaSimples(page, 'Bike').getByRole('button', { name: /^Bike/ }).click();
+  await linhaSimples(page, 'Bike').getByRole('button', { name: /^Bike/ }).click({ position: { x: 8, y: 8 } });
   await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Bike', exact: true })).toContainText('Bloco 1 de 1');
   await semRolagemHorizontal(page);
   expect(api.errosDaPagina).toEqual([]);
@@ -722,4 +731,201 @@ test('descanso "1 min 30 s, 2 min" no Avançado (1280): no máximo 2 linhas e ca
   expect(medida.altura).toBeLessThanOrEqual(2 * medida.linha + 1);
   expect(medida.linhas).toEqual([1, 1]);
   expect(api.errosDaPagina).toEqual([]);
+});
+
+// ---- Rodada 2 (03/12): o que o `EditorDeTreino` faz no Simples (sem jest viável do editor, a cobertura é por aqui) ----
+
+const irAPrimeiraPendencia = (page: Page) => page.getByRole('button', { name: /Ir à primeira pendência$/ }).first().click();
+const botaoDoNome = (linha: Locator, nome: string) => linha.getByRole('button', { name: new RegExp(`^${nome}`) });
+
+test('1.1: pendência de nome em outra sessão: estando na Segunda, "Ir à primeira pendência" abre a Quarta e a folha "Nome de exibição e vídeo" com o erro', async ({ page }) => {
+  const semNome = exercicio('sem-nome', { exercicioId: null, nome: '', series: [1, 2, 3].map((n) => serie(`sem-nome-${n}`, { repsMin: 10, repsMax: 12, descansoSegundos: 60 })) });
+  const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()]), dia('qua', 'Costas', 3, [semNome])) });
+  await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
+  await expect(linhaSimples(page, 'Exercício sem nome')).toHaveCount(0);
+  await irAPrimeiraPendencia(page);
+  await expect(linhaSimples(page, 'Exercício sem nome')).toBeVisible();
+  await expect(linhaSimples(page, 'Supino reto')).toHaveCount(0);
+  const folha = page.getByRole('dialog', { name: 'Nome de exibição e vídeo' });
+  await expect(folha).toBeVisible();
+  await expect(folha.getByText('Exercício sem nome.', { exact: true })).toBeVisible();
+  await folha.getByRole('textbox', { name: 'Nome de exibição' }).fill('Remada fictícia');
+  await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(linhaSimples(page, 'Remada fictícia')).toBeVisible();
+  await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('1.2a: pendência só do grupo (descanso do superset inválido): a linha do primeiro membro fica escolhida e o foco vai ao "Editar no Avançado" dele', async ({ page }) => {
+  const ss = superset();
+  // Só o grupo tem erro (descanso depois do grupo fora da faixa); os membros e o supino são válidos.
+  const { api } = await abrirModelo(page, {
+    largura: 1280, modo: 'simples', conteudo: conteudo(dia('seg', 'Costas', 1, [supinoSimples(), ...ss.exercicios], [{ ...ss.grupo, descansoAposSegundos: 99999 }])),
+  });
+  const remada = linhaSimples(page, 'Remada curvada');
+  // Sem escolha, a primeira linha (Supino) fica escolhida: a Remada, segunda, ainda não.
+  await expect(botaoDoNome(remada, 'Remada curvada')).not.toHaveAttribute('aria-current', 'true');
+  await irAPrimeiraPendencia(page);
+  await expect(remada.getByRole('button', { name: 'Editar no Avançado: Remada curvada', exact: true })).toBeFocused();
+  await expect(botaoDoNome(remada, 'Remada curvada')).toHaveAttribute('aria-current', 'true');
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('1.2b e 3.2: carga fixa sem valor é linha "Avançado" com "Falta a carga"; a pendência foca o "Editar no Avançado"; sem Carga/RIR no ⋯; editar outra linha não a toca', async ({ page }) => {
+  const semCarga = exercicio('sem-carga', {
+    exercicioId: null, nome: 'Crucifixo sem carga',
+    series: [1, 2, 3].map((n) => serie(`sem-carga-${n}`, { repsMin: 12, repsMax: 15, descansoSegundos: 60, carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: null } })),
+  });
+  const { api, salvos } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), semCarga])) });
+  // O aviso de voltar ao Simples o lista como recurso ("Carga fixa ainda sem valor"), não como erro.
+  await radioDoModo(page, 'Simples').click();
+  const painel = painelDeVoltar(page);
+  await expect(painel.getByText(UM_AVANCADO, { exact: true })).toBeVisible();
+  await expect(linhaDoAviso(painel, 'Crucifixo sem carga').getByText('Carga fixa ainda sem valor', { exact: true })).toBeVisible();
+  await painel.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
+  await expect(radioDoModo(page, 'Simples')).toBeChecked();
+
+  const linha = linhaSimples(page, 'Crucifixo sem carga');
+  await expect(linha.getByText('Falta a carga', { exact: true })).toBeVisible();
+  // Só por isso é "Avançado": o selo "Avançado" sairia repetido com o "Falta a carga".
+  await expect(linha.getByText('Avançado', { exact: true })).toHaveCount(0);
+  await expect(linha.getByRole('button', { name: /^(Séries|Repetições|Descanso): / })).toHaveCount(0);
+  const editar = linha.getByRole('button', { name: 'Editar no Avançado: Crucifixo sem carga', exact: true });
+  await expect(editar).toBeVisible();
+
+  // A pendência (a carga obrigatória) está numa linha sem campo: o foco vai ao "Editar no Avançado".
+  await irAPrimeiraPendencia(page);
+  await expect(editar).toBeFocused();
+  await expect(botaoDoNome(linha, 'Crucifixo sem carga')).toHaveAttribute('aria-current', 'true');
+
+  const menu = await menuDaLinha(page, 'Crucifixo sem carga');
+  await expect(acaoDoMenu(menu, 'Observação para o aluno')).toBeVisible();
+  await expect(acaoDoMenu(menu, 'Carga (opcional)')).toHaveCount(0);
+  await expect(acaoDoMenu(menu, 'RIR (opcional)')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Editar outra linha e gravar: a carga fixa sem valor segue como estava.
+  await escolherNaLinha(linhaSimples(page, 'Supino reto'), 'Séries', '3');
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const gravado = salvos[0].sessoes[0].exercicios.find((e) => e.nome === 'Crucifixo sem carga')!;
+  // `serieNormalizada` omite o `valorKg` nulo ao gravar (ausente = nulo): compara pelo valor, não pela chave.
+  const semValor = (x: ExercicioPlano) => x.series.map(({ carga: c, ...resto }) => ({ ...resto, carga: c && { ...c, valorKg: c.valorKg ?? null } }));
+  expect(semValor(gravado)).toMatchObject(semValor(semCarga));
+  expect(salvos[0].sessoes[0].exercicios.find((e) => e.nome === 'Supino reto')!.series).toHaveLength(3);
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+for (const largura of [1280, 390]) {
+  test(`2.2: observação na própria linha: "Adicionar observação" abre a folha, o texto aparece na linha e tocar nele reabre (${largura}px)`, async ({ page }) => {
+    const { api, salvos } = await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()])) });
+    const linha = linhaSimples(page, 'Crucifixo');
+    await expect(botaoDoNome(linha, 'Crucifixo')).not.toHaveAttribute('aria-current', 'true');
+    await linha.getByRole('button', { name: 'Adicionar observação para Crucifixo', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Observação para o aluno' });
+    await expect(folha).toBeVisible();
+    await folha.getByRole('textbox', { name: 'Observação para o aluno' }).fill('Desça em 3 segundos');
+    await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+
+    const naLinha = linha.getByRole('button', { name: 'Desça em 3 segundos. Editar a observação de Crucifixo', exact: true });
+    await expect(naLinha).toBeVisible();
+    await expect(naLinha).toContainText('“Desça em 3 segundos”');
+    await expect(linha.getByRole('button', { name: /^Adicionar observação/ })).toHaveCount(0);
+    // Tocar na observação escolhe a linha; o botão do nome não leva a observação no nome acessível (2.2).
+    await expect(botaoDoNome(linha, 'Crucifixo')).toHaveAttribute('aria-current', 'true');
+    await expect(botaoDoNome(linha, 'Crucifixo')).not.toHaveAccessibleName(/Desça/);
+
+    await naLinha.click();
+    await expect(folha).toBeVisible();
+    await expect(folha.getByRole('textbox', { name: 'Observação para o aluno' })).toHaveValue('Desça em 3 segundos');
+    await folha.getByRole('button', { name: 'Concluir', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+    await semRolagemHorizontal(page);
+
+    await salvar(page);
+    await expect.poll(() => salvos.length).toBe(1);
+    expect(salvos[0].sessoes[0].exercicios.map((e) => e.observacao ?? null)).toEqual([null, 'Desça em 3 segundos']);
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+}
+
+test('2.4: sessão toda simples sem "de trabalho" na faixa e no resumo; com avançado na sessão, e no modo Avançado, com (1440)', async ({ page }) => {
+  // Segunda: 4 + 3 séries, toda simples. Quarta: Desenvolvimento com dois descansos (Avançado, 2 WS) e o Crucifixo de RIR igual (3).
+  const { api } = await abrirModelo(page, {
+    largura: 1440, modo: 'simples',
+    conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()]), dia('qua', 'Ombros', 3, [desenvolvimentoDescansos(), crucifixoRirIgual()])),
+  });
+  const coluna = page.getByTestId('coluna-direita-simples');
+  await expect(page.getByText(/^Segunda · .+ · 2 exercícios · 7 séries$/)).toBeVisible();
+  await expect(page.getByText(/^Segunda · .+ · 7 de trabalho$/)).toHaveCount(0);
+  await expect(coluna.getByText('2 exercícios · 7 séries', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries por grupo', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toHaveCount(0);
+
+  // Com um avançado na sessão, os textos do Avançado.
+  await page.getByRole('tab', { name: /Ombros/ }).click();
+  await expect(page.getByText(/^Quarta · .+ · 2 exercícios · 5 séries · 5 de trabalho$/)).toBeVisible();
+  await expect(coluna.getByText('2 exercícios · 5 séries · 5 de trabalho', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toBeVisible();
+  await expect(coluna.getByText('Séries por grupo', { exact: true })).toHaveCount(0);
+
+  // No Avançado, a sessão toda simples também diz "de trabalho".
+  await radioDoModo(page, 'Avançado').click();
+  await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+  await page.getByRole('tab', { name: /Peito/ }).click();
+  await expect(page.getByText(/^Segunda · .+ · 2 exercícios · 7 séries · 7 de trabalho$/)).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+/** O menor bloco que tem o seletor do modo e o `junto` (o título "Sessões" ou o "Colar treino"): o pai comum mais fundo. */
+const linhaDoSeletor = (page: Page, junto: Locator) => page.locator('div').filter({ has: junto }).filter({ has: segmentoDoModo(page) }).last();
+const COLAR = 'Colar treino (Docs / PDF)';
+
+for (const largura of [1280, 390]) {
+  test(`2.5: o seletor Simples · Avançado mora na linha "Sessões" (com o selo e o "Colar treino") nos dois modos e troca o modo (${largura}px)`, async ({ page }) => {
+    const { api } = await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
+    const conferir = async () => {
+      const linha = linhaDoSeletor(page, page.getByRole('heading', { name: 'Sessões', level: 2, exact: true }));
+      await expect(linha.getByRole('button', { name: COLAR, exact: true })).toBeVisible();
+      await expect(linha.getByText('Sem pendências', { exact: true })).toBeVisible();
+      // A linha não leva as abas das sessões (o seletor não ganhou faixa própria acima delas).
+      await expect(linha.getByRole('tablist')).toHaveCount(0);
+      await expect(segmentoDoModo(page)).toBeVisible();
+    };
+    await expect(radioDoModo(page, 'Simples')).toBeChecked();
+    await conferir();
+    await radioDoModo(page, 'Avançado').click();
+    await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+    await expect(page).toHaveURL(/modo=avancado/);
+    await conferir();
+    await radioDoModo(page, 'Simples').click();
+    await expect(radioDoModo(page, 'Simples')).toBeChecked();
+    await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
+    await semRolagemHorizontal(page);
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+}
+
+test('2.5: no dia de treino único (sem a linha "Sessões"), o seletor fica na linha do "Colar treino" e troca o modo', async ({ page }) => {
+  const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', tipo: 'SESSAO_TREINO', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
+  await expect(page.getByRole('heading', { name: 'Sessões', level: 2, exact: true })).toHaveCount(0);
+  const linha = linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true }));
+  await expect(linha.getByText('Sem pendências', { exact: true })).toBeVisible();
+  await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
+  await radioDoModo(page, 'Avançado').click();
+  await expect(radioDoModo(page, 'Avançado')).toBeChecked();
+  await expect(linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true })).getByText('Sem pendências', { exact: true })).toBeVisible();
+  await radioDoModo(page, 'Simples').click();
+  await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
 });

@@ -150,6 +150,8 @@ export interface Abertura {
   altura?: number;
   /** Padrão do editor da consultoria (`GET /consultoria`); sem ele, a API sem o campo (Avançado). */
   padrao?: ModoDoEditor;
+  /** `SESSAO_TREINO` abre o "Dia de treino" (uma sessão só, sem a linha "Sessões"); sem ele, a semana. */
+  tipo?: 'PLANO_TREINO' | 'SESSAO_TREINO';
 }
 
 /** Abre o modelo de semana; `salvos()` devolve o conteúdo de cada PUT, na ordem. */
@@ -157,7 +159,7 @@ export async function abrirModelo(page: Page, a: Abertura) {
   await page.setViewportSize({ width: a.largura, height: a.altura ?? (a.largura < 768 ? 844 : 1000) });
   const prefs = { tema: a.tema ?? 'CLARO', ...a.preferencias };
   await page.addInitScript(([u, p]) => localStorage.setItem(`treinos:${u}:preferencias`, JSON.stringify(p)), [TREINADOR.id, prefs] as const);
-  let atual: Receita = { id: ID_MODELO, tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: a.conteudo };
+  let atual: Receita = { id: ID_MODELO, tipo: a.tipo ?? 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: a.conteudo };
   const salvos: ConteudoTreino[] = [];
   // A conta já tem o modo do aparelho: abrir não sobe nada.
   const conta = comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'] }),
