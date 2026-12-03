@@ -272,7 +272,20 @@ function acharNaBiblioteca(nome: string, indice: Entrada[], cardio: boolean): Ex
 // ---- Títulos de divisão e linhas que não são exercício ----
 
 const DIA_DA_SEMANA = /^(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?(?:\s*[-:(].*)?$/;
+/** Nome de divisão que vem depois do código ("A1 - Upper", "B - Peito e Tríceps"). */
+const DIVISAO_PRINCIPAL = String.raw`(?:upper|lower)(?:\s+body)?|push|pull|legs|full\s*body|(?:membros\s+)?(?:superiores?|inferiores?)|posteriores?(?:\s+de\s+coxas?)?|anteriores?|peito(?:ral)?|costas|dorsais?|ombros?|bracos?|pernas?|quadriceps`;
+/** Grupos que também são nome de exercício ("A2 - Abdominal" num bi-set): só valem ao lado de um nome principal. */
+const DIVISAO_SECUNDARIA = String.raw`biceps|triceps|gluteos?|panturrilhas?|abdomen|abdominais|abdominal|core|trapezio`;
+const PALAVRA_DE_DIVISAO = `(?:${DIVISAO_PRINCIPAL}|${DIVISAO_SECUNDARIA})`;
+/**
+ * Código + separador + só nomes de divisão ("A1 - Upper", "C1: Push"). O mesmo código marca bi-set na frente do exercício
+ * ("A1 - Supino reto"): qualquer palavra fora da lista, número ou série deixa a linha como exercício.
+ */
+const CODIGO_E_DIVISAO = new RegExp(
+  String.raw`^[a-z]\d{0,2}\s*[-:.)]\s*(?=.*\b(?:${DIVISAO_PRINCIPAL})\b)${PALAVRA_DE_DIVISAO}(?:(?:\s*[,/+&-]\s*|\s+(?:e\s+)?)${PALAVRA_DE_DIVISAO})*(?:\s+day)?$`,
+);
 const TITULOS = [
+  CODIGO_E_DIVISAO,
   /^(?:treino|sessao|divisao)\b.*$/,
   /^dia(?:\s*\d{1,2}|\s+[a-z])\b.*$/,
   /^day\s*\d{1,2}\b.*$/,

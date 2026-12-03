@@ -188,6 +188,9 @@ describe('divisões', () => {
     ['Treino A', 'Treino A'], ['Dia 1', 'Dia 1'], ['Sessão B', 'Sessão B'], ['Divisão C', 'Divisão C'], ['Segunda', 'Segunda'],
     ['Terça-feira - Peito', 'Terça-feira - Peito'], ['Upper', 'Upper'], ['Lower', 'Lower'], ['Push', 'Push'], ['Pull', 'Pull'],
     ['Legs', 'Legs'], ['Inferiores', 'Inferiores'], ['Superiores', 'Superiores'], ['PUSH DAY', 'PUSH DAY'],
+    ['A1 - Upper', 'A1 - Upper'], ['B2 - Lower', 'B2 - Lower'], ['A - Superiores', 'A - Superiores'], ['C1: Push', 'C1: Push'],
+    ['Treino A1 - Upper', 'Treino A1 - Upper'], ['A1 – Upper', 'A1 - Upper'], ['B - Peito e Tríceps', 'B - Peito e Tríceps'],
+    ['C) Membros inferiores', 'C) Membros inferiores'], ['A2 - Lower body', 'A2 - Lower body'],
   ])('título "%s" abre uma divisão', (titulo, nome) => {
     const l = ler(`${titulo}\nAgachamento livre\n3x8 - WS`);
     expect(l.sessoes.map((s) => s.nome)).toEqual([nome]);
@@ -205,6 +208,59 @@ describe('divisões', () => {
     expect(l.sessoes).toHaveLength(1);
     expect(l.sessoes[0].exercicios.map((e) => e.nome)).toEqual(['Push-up', 'Leg press', 'Pulldown corda']);
   });
+});
+
+describe('divisões com código ("A1 - Upper") e bi-set ("A1 - Supino")', () => {
+  // Critério: código (letra + até 2 dígitos) + separador + SÓ nomes de divisão (upper, lower, push, pull, legs, full body,
+  // superiores, inferiores, peito, costas...) é divisão. Qualquer outra palavra, número ou série deixa a linha como exercício
+  // (o mesmo código marca bi-set). Grupo que também é nome de exercício (abdominal, panturrilha, bíceps...) só vale ao lado
+  // de um nome principal ("B - Peito e Tríceps"); sozinho ("A2 - Abdominal") é exercício. Na dúvida, exercício.
+  const QUATRO_DIAS = `A1 - Upper
+Supino inclinado máquina 3x8 a 10
+Puxada frontal aberta 3x10
+Desenvolvimento máquina 3x10
+Rosca direta barra W 3x12
+
+A2 - Lower
+Agachamento livre 4x6 a 8
+Leg press 3x10
+Cadeira extensora 3x12
+
+B1 - Upper
+Supino reto 4x6 a 8
+Remada baixa 3x10
+Elevação lateral na polia 3x15
+
+B2 - Lower
+Stiff 3x8
+Cadeira flexora 3x12
+Panturrilha em pé 4x15
+Afundo 3x10`;
+
+  test('4 dias A1/A2/B1/B2 viram 4 divisões com os nomes certos, sem título virando exercício', () => {
+    const l = ler(QUATRO_DIAS);
+    expect(l.sessoes.map((s) => s.nome)).toEqual(['A1 - Upper', 'A2 - Lower', 'B1 - Upper', 'B2 - Lower']);
+    expect(l.sessoes.map((s) => s.exercicios.length)).toEqual([4, 3, 3, 4]);
+    expect(l.resumo).toMatchObject({ divisoes: 4, exercicios: 14, semSeries: 0 });
+    const nomes = l.sessoes.flatMap((s) => s.exercicios.map((e) => e.nome));
+    expect(nomes.some((n) => /^[AB][12] - (Upper|Lower)$/.test(n))).toBe(false);
+  });
+
+  test('bi-set A1/A2 continua exercício: na mesma linha e com a série na linha de baixo', () => {
+    const l = ler('Treino A\nA1 - Supino reto 4x10\nA2) Remada curvada 4x10\nA1 - Supino reto\n3x8\nA2 - Abdominal\n3x15');
+    expect(l.sessoes.map((s) => s.nome)).toEqual(['Treino A']);
+    expect(l.sessoes[0].exercicios.map((e) => e.nome)).toEqual(['A1 - Supino reto', 'A2) Remada curvada', 'A1 - Supino reto', 'A2 - Abdominal']);
+    expect(l.resumo).toMatchObject({ exercicios: 4, semSeries: 0 });
+  });
+
+  test.each(['A2 - Push press', 'B1 - Pullover', 'A2 - Leg press', 'A1 - Push-up', 'A1 - Pull down', 'A1 - Upper 80kg', 'A2 - Panturrilha'])(
+    '"%s" com a série embaixo é exercício, não divisão',
+    (linha) => {
+      const l = ler(`${linha}\n3x10`);
+      expect(l.sessoes.map((s) => s.nome)).toEqual(['Treino A']);
+      expect(l.sessoes[0].exercicios.map((e) => e.nome)).toEqual([linha]);
+    },
+  );
 });
 
 describe('vínculo com a biblioteca', () => {
