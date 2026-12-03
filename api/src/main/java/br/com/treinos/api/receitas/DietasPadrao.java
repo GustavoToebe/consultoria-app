@@ -76,6 +76,12 @@ public final class DietasPadrao {
                           BigDecimal carboidrato, BigDecimal gordura, BigDecimal gramasPorUnidade) {
             this(id, baseQuantidade, baseUnidade, kcal, proteina, carboidrato, gordura, null, gramasPorUnidade);
         }
+
+        /** Os números do alimento da biblioteca. */
+        public static Nutrientes de(br.com.treinos.api.biblioteca.Alimento a) {
+            return new Nutrientes(a.getId(), a.getBaseQuantidade(), a.getBaseUnidade(), a.getKcal(), a.getProteina(),
+                    a.getCarboidrato(), a.getGordura(), a.getFibra(), a.getGramasPorUnidade());
+        }
     }
 
     /**

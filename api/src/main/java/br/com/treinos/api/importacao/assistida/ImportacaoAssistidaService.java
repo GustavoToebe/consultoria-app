@@ -951,7 +951,9 @@ public class ImportacaoAssistidaService {
     private List<GrupoImportavel> reconstruirGrupos(List<GrupoImportavel> grupos, List<DecisaoImportacao> decisoes,
                                                     String termoLegadoDe, String termoLegadoPara) {
         Map<String, DecisaoImportacao> ativasPorOcorrencia = new HashMap<>();
+        Set<String> decididas = new HashSet<>();
         for (DecisaoImportacao d : decisoes) {
+            decididas.addAll(d.ocorrenciaIds());
             if (!d.ativa()) {
                 continue;
             }
@@ -968,7 +970,7 @@ public class ImportacaoAssistidaService {
             if (g.ocorrencias() != null && !g.ocorrencias().isEmpty()) {
                 saida.add(g.comTreinoEDieta(
                         reconstruirTreino(g.treino(), g.ocorrencias(), ativasPorOcorrencia),
-                        reconstruirDieta(g.dieta(), g.ocorrencias(), ativasPorOcorrencia)));
+                        reconstruirDieta(g.dieta(), g.ocorrencias(), ativasPorOcorrencia, decididas)));
             } else if (termoLegadoDe != null && termoLegadoPara != null) {
                 saida.add(g.comTreinoEDieta(
                         substituirTermoNoTreino(g.treino(), termoLegadoDe, termoLegadoPara),
@@ -1013,15 +1015,16 @@ public class ImportacaoAssistidaService {
         return alterou ? new ConteudoTreino(treino.objetivo(), treino.orientacoes(), novasSessoes, treino.metodologia()) : treino;
     }
 
+    /** Item que nenhuma decisão tocou fica como veio da leitura (o ligado sozinho à biblioteca continua ligado). */
     private static ConteudoDieta reconstruirDieta(ConteudoDieta dieta, Map<UUID, OcorrenciaOrigem> origens,
-                                                  Map<String, DecisaoImportacao> ativas) {
+                                                  Map<String, DecisaoImportacao> ativas, Set<String> decididas) {
         if (dieta == null) {
             return null;
         }
         java.util.concurrent.atomic.AtomicBoolean alterou = new java.util.concurrent.atomic.AtomicBoolean();
         ConteudoDieta nova = dieta.comItens(it -> {
             OcorrenciaOrigem orig = it.uid() != null ? origens.get(it.uid()) : null;
-            if (orig == null) {
+            if (orig == null || !decididas.contains(it.uid().toString())) {
                 return it;
             }
             DecisaoImportacao dec = ativas.get(it.uid().toString());
@@ -1031,8 +1034,9 @@ public class ImportacaoAssistidaService {
                 return it;
             }
             alterou.set(true);
+            // Ligado = da biblioteca (sem isso o editor mostra "Item manual"); os valores a confirmação põe.
             return new ConteudoDieta.Item(it.uid(), novoAlimentoId, novoNome, it.quantidade(), it.unidade(),
-                    it.kcal(), it.proteina(), it.carboidrato(), it.gordura(), it.manual(),
+                    it.kcal(), it.proteina(), it.carboidrato(), it.gordura(), novoAlimentoId == null,
                     it.fatorCorrecao(), it.fatorCoccao(), it.grupo(), it.fibra(), it.observacao());
         });
         return alterou.get() ? nova : dieta;

@@ -356,6 +356,53 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void alimentosDaDietaEntramLigadosABibliotecaComValores() throws Exception {
+        JsonNode outro = api.novoTreinador();
+        String deFora = api.post("/alimentos", outro, Map.of("nome", "Alimento de fora fictício", "baseQuantidade", 100,
+                "baseUnidade", "g", "proteina", 1, "carboidrato", 10, "gordura", 0), 200).path("id").asString();
+        String sessao = sessaoProcessada(admin, "Aluno: " + nomeUnico()
+                + "\nCafé da Manhã\n40g Ricota\n20g Whey Protein (pó)\n30g Xyzqk Wplm\n");
+        JsonNode det = detalhe(admin, sessao);
+
+        JsonNode itens = det.path("grupos").get(0).path("dieta").path("refeicoes").get(0).path("opcoes").get(0).path("itens");
+        assertThat(itens.get(1).path("alimentoId").asString()).as("Whey Protein (pó) liga ao suplemento padrão").isNotBlank();
+        Map<String, JsonNode> duvidas = new java.util.HashMap<>();
+        det.path("duvidas").forEach(d -> duvidas.put(d.path("termoOriginal").asString(), d));
+        assertThat(duvidas).containsOnlyKeys("Ricota", "Xyzqk Wplm");
+        assertThat(duvidas.get("Xyzqk Wplm").path("sugestoes")).isEmpty();
+        JsonNode sugestao = duvidas.get("Ricota").path("sugestoes").get(0);
+        assertThat(sugestao.path("termo").asString()).isEqualTo("Queijo, ricota");
+
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", duvidas.get("Ricota").path("id").asString(),
+                "respostaEscolhida", "Queijo, ricota", "salvarNoDicionario", false, "tipo", "ALIMENTO_NAO_RECONHECIDO",
+                "termoOriginal", "Ricota", "referenciaId", sugestao.path("referenciaId").asString()), 200);
+        // Id de alimento de outra consultoria vindo do cliente: não liga.
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", duvidas.get("Xyzqk Wplm").path("id").asString(),
+                "respostaEscolhida", "Alimento de fora fictício", "salvarNoDicionario", false, "tipo", "ALIMENTO_NAO_RECONHECIDO",
+                "termoOriginal", "Xyzqk Wplm", "referenciaId", deFora), 200);
+
+        JsonNode r = confirmar(admin, sessao, 200);
+        String dietaId = r.path("alunos").get(0).path("dietaId").asString();
+        JsonNode gravados = json.readTree(banco.queryForObject("select rascunho::text from plano_dieta where id = ?::uuid",
+                String.class, dietaId)).path("refeicoes").get(0).path("opcoes").get(0).path("itens");
+        UUID consultoria = banco.queryForObject("select consultoria_id from plano_dieta where id = ?::uuid", UUID.class, dietaId);
+
+        JsonNode ricota = gravados.get(0);
+        assertThat(ricota.path("manual").asBoolean()).isFalse();
+        assertThat(ricota.path("nome").asString()).isEqualTo("Queijo, ricota");
+        assertThat(ricota.path("kcal").decimalValue()).isEqualByComparingTo("55.892");
+        assertThat(banco.queryForObject("select count(*) from alimento where id = ?::uuid and consultoria_id = ?", Long.class,
+                ricota.path("alimentoId").asString(), consultoria)).as("copiado do catálogo para esta biblioteca").isEqualTo(1);
+        JsonNode whey = gravados.get(1);
+        assertThat(whey.path("manual").asBoolean()).isFalse();
+        assertThat(whey.path("nome").asString()).isEqualTo("Whey Protein");
+        assertThat(whey.path("kcal").decimalValue()).isEqualByComparingTo("82.667");
+        JsonNode xyz = gravados.get(2);
+        assertThat(xyz.path("alimentoId").isNull() || xyz.path("alimentoId").isMissingNode()).isTrue();
+        assertThat(xyz.path("manual").asBoolean()).isTrue();
+    }
+
+    @Test
     void responderABERevogarDecisaoReconstroiDoValorExtraido() throws Exception {
         String sessao = sessaoProcessada(admin,
                 "Aluno: " + nomeUnico() + "\nTreino A\n1. Supino inclinado halteres 4x10\n");

@@ -99,7 +99,9 @@ class ConfirmacaoDaImportacaoAssistidaTest {
         confirmacao = new ConfirmacaoDaImportacaoAssistida(sessoes, mock(ImportacaoArquivoRepository.class), json,
                 alunoService, alunos, mock(ConsultoriaRepository.class), mock(RegistroPesoRepository.class),
                 mock(PastaRepository.class), mock(PlanoTreinoRepository.class), mock(PlanoDietaRepository.class),
-                mock(ReceitaService.class), mock(Auditoria.class), mock(ImportacaoRepository.class), transacoes);
+                mock(ReceitaService.class), mock(Auditoria.class), mock(ImportacaoRepository.class), transacoes,
+                mock(br.com.treinos.api.biblioteca.AlimentoRepository.class),
+                mock(br.com.treinos.api.biblioteca.BibliotecaService.class));
     }
 
     @AfterEach

@@ -53,7 +53,7 @@ public class DietasPadraoService {
                 continue;
             }
             Alimento novo = alimentos.save(copiar(achados.get(0)));
-            nutrientes.put(busca, nutrientesDe(novo));
+            nutrientes.put(busca, DietasPadrao.Nutrientes.de(novo));
         }
         Set<String> existentes = new HashSet<>();
         int ordem = 0;
@@ -81,17 +81,11 @@ public class DietasPadraoService {
             String busca = Buscas.semAcento(alimento.getNome());
             Boolean jaAtivo = ativo.get(busca);
             if (jaAtivo == null || (!jaAtivo && alimento.isAtivo())) {
-                nutrientes.put(busca, nutrientesDe(alimento));
+                nutrientes.put(busca, DietasPadrao.Nutrientes.de(alimento));
                 ativo.put(busca, alimento.isAtivo());
             }
         }
         return nutrientes;
-    }
-
-    private static DietasPadrao.Nutrientes nutrientesDe(Alimento alimento) {
-        return new DietasPadrao.Nutrientes(alimento.getId(), alimento.getBaseQuantidade(), alimento.getBaseUnidade(),
-                alimento.getKcal(), alimento.getProteina(), alimento.getCarboidrato(), alimento.getGordura(),
-                alimento.getFibra(), alimento.getGramasPorUnidade());
     }
 
     /** Sem {@code FatoresDeRendimento.completar}: o que o catálogo não tem continua nulo. */
