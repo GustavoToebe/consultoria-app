@@ -666,7 +666,7 @@ test('pendência no Simples: "Ir à primeira pendência" leva o foco ao campo da
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('1440: coluna da direita com o Resumo da sessão e a "Prévia para o aluno" do exercício escolhido', async ({ page }) => {
+test('1440: coluna da direita só com o Resumo da sessão (sem "Prévia para o aluno"; o "Ver como o aluno" fica no topo)', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1440, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples(), bikeSoDuracao()])) });
   const coluna = page.getByTestId('coluna-direita-simples');
   await expect(coluna).toBeVisible();
@@ -676,17 +676,17 @@ test('1440: coluna da direita com o Resumo da sessão e a "Prévia para o aluno"
   await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toHaveCount(0);
   await expect(coluna.getByLabel('Peito: 7', { exact: true })).toBeVisible();
   await expect(coluna.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
-  await expect(coluna.getByText('Prévia para o aluno', { exact: true })).toBeVisible();
-  // Sem escolha, a prévia é a do primeiro; tocar no nome escolhe a linha e a prévia segue.
-  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Supino reto', exact: true })).toContainText('Série 1 de 4');
+  // Nada de prévia por exercício na coluna (nem o "Descanso de X s depois da série"): quem quer ver como o aluno usa o botão do topo.
+  await expect(page.getByText('Prévia para o aluno')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /^Prévia para o aluno/ })).toHaveCount(0);
+  await expect(page.getByText(/depois da série$/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Ver como o aluno/ }).first()).toBeVisible();
+  // Tocar no nome ainda escolhe a linha (destaque e "Editar no Avançado"), só não há mais prévia para seguir.
   const crucifixo = linhaSimples(page, 'Crucifixo');
   const botaoDoNome = crucifixo.getByRole('button', { name: /^Crucifixo/ });
   // No canto de cima (sobre o nome, que deixa o clique passar): o meio do botão esticado fica sob o "Adicionar observação" (2.2).
   await botaoDoNome.click({ position: { x: 8, y: 8 } });
   await expect(botaoDoNome).toHaveAttribute('aria-current', 'true');
-  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Crucifixo', exact: true })).toContainText('Série 1 de 3');
-  await linhaSimples(page, 'Bike').getByRole('button', { name: /^Bike/ }).click({ position: { x: 8, y: 8 } });
-  await expect(coluna.getByRole('group', { name: 'Prévia para o aluno: Bike', exact: true })).toContainText('Bloco 1 de 1');
   await semRolagemHorizontal(page);
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);

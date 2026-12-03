@@ -212,12 +212,11 @@ test.describe('PC (1280)', () => {
     // Salvamento separado da validação: renomeado sem salvar, o selo diz e "Aplicar ao aluno" pede para salvar antes.
     await expect(page.getByText('Alterações não salvas', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
-    // Cabeçalho único (a partir de 768 px): o motivo vai na dica do botão e na descrição acessível, não escrito embaixo.
+    // O cabeçalho rola e a barra fina fica fixa (03/12): o motivo fica escrito sob o botão, como no celular, sem dica.
     const aplicar = page.getByRole('button', { name: /^Aplicar ao aluno/ });
     await expect(aplicar).toBeDisabled();
-    await expect(aplicar).toHaveAccessibleDescription('Salve o modelo antes.');
-    await aplicar.hover();
-    await expect(page.getByTestId('dica-do-botao')).toHaveText('Salve o modelo antes.');
+    await expect(page.getByText('Salve o modelo antes.', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('dica-do-botao')).toHaveCount(0);
     expect(await semRolagemLateral(page)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
   });

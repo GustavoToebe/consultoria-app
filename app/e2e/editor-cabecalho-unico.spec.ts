@@ -7,11 +7,12 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
 import { BIBLIOTECA, conteudoDoPlano } from './editor-inspetor.dados';
 
 /**
- * Cabeçalho único do "Montar treino" do modelo (27/11, `SERIE-ABERTA.md` 0.1): à esquerda voltar, trilha, título com o
- * lápis "Editar nome" ao lado (antes do ⓘ) e o subtítulo do modelo; à direita, na mesma faixa, "Alterações não salvas"
- * (âmbar), "Aplicar ao aluno" (secundário) e "Salvar modelo" (primário). A faixa gruda no topo ao rolar e o motivo de
- * "Aplicar ao aluno" desabilitado vira dica (mouse e teclado, Esc fecha). No celular (390) fica como antes: barra à parte e
- * o motivo escrito sob o botão. Só dados fictícios. Capturas em `E2E_CAPTURAS` (padrão: a pasta do teste).
+ * Cabeçalho e barra do "Montar treino" do modelo (`SERIE-ABERTA.md` 0.1; 03/12: o cabeçalho deixou de grudar). O cabeçalho
+ * (voltar, trilha, título com o lápis "Editar nome" ao lado, antes do ⓘ, e o subtítulo do modelo) rola com a página; só a
+ * barra fina de ações fica fixa no topo: "Alterações não salvas" (âmbar), "Aplicar ao aluno" (secundário) e "Salvar modelo"
+ * (primário), que nunca saem da tela. O motivo de "Aplicar ao aluno" desabilitado fica escrito sob o botão, como no celular
+ * (a dica de botão desabilitado segue nos editores que mantêm a faixa única, a mobilidade). Só dados fictícios. Capturas em
+ * `E2E_CAPTURAS` (padrão: a pasta do teste).
  */
 
 const capturas = process.env.E2E_CAPTURAS;
@@ -56,14 +57,12 @@ const rolagemDaFaixa = (page: Page) => faixa(page).evaluate((el) => {
   while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
   return r?.scrollTop ?? 0;
 });
-/** `atencao` dos temas (tokens): âmbar claro no escuro e âmbar escuro no claro. */
-const AMBAR = { ESCURO: 'rgb(241, 201, 107)', CLARO: 'rgb(128, 77, 0)' } as const;
 
 for (const largura of [1280, 1920]) {
   for (const tema of ['ESCURO', 'CLARO'] as const) {
     const sufixo = `${largura}-${tema.toLowerCase()}`;
 
-    test(`faixa única: lápis, subtítulo, selo âmbar e botões à direita; gruda ao rolar (${sufixo})`, async ({ page }, testInfo) => {
+    test(`cabeçalho rola e a barra fina fica fixa: lápis antes do ⓘ, selo e botões na barra (${sufixo})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: largura, height: 1000 });
       const api = await abrirModelo(page, tema);
       const saida = testInfo.outputPath();
@@ -71,10 +70,12 @@ for (const largura of [1280, 1920]) {
       const lapis = page.getByRole('button', { name: 'Editar nome', exact: true });
       const info = page.getByRole('button', { name: 'Sobre esta tela', exact: true });
 
-      // Tudo dentro da faixa grudada: título, lápis, ⓘ, subtítulo e as ações (sem barra à parte).
-      for (const alvo of [titulo, lapis, info, salvar(page), aplicar(page)]) await expect(faixa(page).locator(alvo)).toHaveCount(1);
-      await expect(faixa(page).getByText(SUBTITULO_DO_MODELO, { exact: true })).toBeVisible();
-      await expect(page.getByRole('toolbar', { name: 'Ações do editor' })).toHaveCount(0);
+      // O cabeçalho (título, lápis, ⓘ e subtítulo) fica fora da barra; a barra só tem as ações.
+      for (const alvo of [titulo, lapis, info]) await expect(faixa(page).locator(alvo)).toHaveCount(0);
+      await expect(faixa(page).getByText(SUBTITULO_DO_MODELO, { exact: true })).toHaveCount(0);
+      await expect(page.getByText(SUBTITULO_DO_MODELO, { exact: true })).toBeVisible();
+      for (const alvo of [salvar(page), aplicar(page)]) await expect(faixa(page).locator(alvo)).toHaveCount(1);
+      await expect(page.getByRole('toolbar', { name: 'Ações do editor' })).toHaveCount(1);
 
       // Lápis logo depois do título e antes do ⓘ, na mesma linha.
       const [t, l, i] = [await titulo.boundingBox(), await lapis.boundingBox(), await info.boundingBox()];
@@ -82,74 +83,46 @@ for (const largura of [1280, 1920]) {
       expect(i!.x).toBeGreaterThan(l!.x + l!.width - 2);
       expect(Math.abs(l!.y - i!.y)).toBeLessThan(4);
 
-      // Botões à direita do título, na mesma faixa; "Salvar modelo" na ponta.
+      // Na barra, "Aplicar ao aluno" antes de "Salvar modelo", que fica na ponta.
       const [a, s, f] = [await aplicar(page).boundingBox(), await salvar(page).boundingBox(), await faixa(page).boundingBox()];
-      expect(a!.x).toBeGreaterThan(i!.x + i!.width);
       expect(s!.x).toBeGreaterThan(a!.x + a!.width - 2);
       expect(s!.x + s!.width).toBeGreaterThan(f!.x + f!.width - 64);
       await capturar(page, `cabecalho-salvo-${sufixo}.png`, saida);
 
-      // Não salvo: texto e lápis em âmbar (sem pílula) e "Aplicar ao aluno" desabilitado.
+      // Não salvo: selo neutro (D12, o da barra de todos os editores) na barra e "Aplicar ao aluno" desabilitado.
       await deixarSemSalvar(page);
       const naoSalvo = faixa(page).getByText('Alterações não salvas', { exact: true });
       await expect(naoSalvo).toBeVisible();
-      await expect(naoSalvo).toHaveCSS('color', AMBAR[tema]);
       await expect(aplicar(page)).toBeDisabled();
       const [n, a2] = [await naoSalvo.boundingBox(), await aplicar(page).boundingBox()];
       expect(n!.x + n!.width).toBeLessThan(a2!.x + 1);
       await capturar(page, `cabecalho-nao-salvo-${sufixo}.png`, saida);
 
-      // Ao rolar a faixa fica no topo, com o título à vista.
+      // Ao rolar o cabeçalho sai da tela e a barra fica no topo, com o estado e o Salvar à vista.
       await page.mouse.move(largura / 2, 700);
       await page.mouse.wheel(0, 1200);
       await expect.poll(() => rolagemDaFaixa(page)).toBeGreaterThan(200);
       const presa = (await faixa(page).boundingBox())!;
       expect(presa.y).toBeLessThan(4);
-      const tituloPreso = (await titulo.boundingBox())!;
-      expect(tituloPreso.y).toBeGreaterThanOrEqual(presa.y);
-      expect(tituloPreso.y + tituloPreso.height).toBeLessThanOrEqual(presa.y + presa.height + 1);
+      expect(presa.height).toBeLessThan(100);
+      await expect(titulo).not.toBeInViewport();
       await expect(salvar(page)).toBeInViewport();
-      await capturar(page, `cabecalho-grudado-${sufixo}.png`, saida);
+      await expect(naoSalvo).toBeInViewport();
+      await capturar(page, `barra-fixa-${sufixo}.png`, saida);
 
       expect(await semRolagemLateral(page)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
   }
 
-  test(`motivo de "Aplicar ao aluno" na dica: mouse, teclado e Esc (${largura})`, async ({ page }, testInfo) => {
+  test(`motivo de "Aplicar ao aluno": escrito sob o botão, sem dica (${largura})`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     const api = await abrirModelo(page, 'ESCURO');
-    const saida = testInfo.outputPath();
     await deixarSemSalvar(page);
-    // O motivo não fica escrito sob o botão (quebraria a faixa): só na dica e na descrição acessível.
+    await expect(aplicar(page)).toBeDisabled();
+    await expect(page.getByText('Salve o modelo antes.', { exact: true })).toBeVisible();
+    await aplicar(page).hover({ force: true });
     await expect(dica(page)).toHaveCount(0);
-
-    // Mouse em cima: a dica abre abaixo do botão; sair fecha.
-    await aplicar(page).hover();
-    await expect(dica(page)).toBeVisible();
-    await expect(dica(page)).toHaveText('Salve o modelo antes.');
-    const [b, d] = [await aplicar(page).boundingBox(), await dica(page).boundingBox()];
-    expect(d!.y).toBeGreaterThanOrEqual(b!.y + b!.height - 1);
-    await capturar(page, `dica-mouse-${largura}.png`, saida);
-    await page.mouse.move(10, 900);
-    await expect(dica(page)).toHaveCount(0);
-
-    // Teclado: do lápis, o Tab chega ao "Aplicar ao aluno" (o desabilitado continua no Tab, pelo envoltório).
-    await page.getByRole('button', { name: 'Editar nome', exact: true }).focus();
-    let chegou = false;
-    for (let k = 0; k < 6 && !chegou; k++) {
-      await page.keyboard.press('Tab');
-      chegou = await aplicar(page).evaluate((el) => el === document.activeElement);
-    }
-    expect(chegou).toBe(true);
-    await expect(aplicar(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(dica(page)).toBeVisible();
-    await capturar(page, `dica-foco-${largura}.png`, saida);
-
-    // Esc fecha a dica sem tirar o foco (WCAG 1.4.13).
-    await page.keyboard.press('Escape');
-    await expect(dica(page)).toHaveCount(0);
-    await expect(aplicar(page)).toBeFocused();
     expect(api.errosDaPagina).toEqual([]);
   });
 }
