@@ -46,6 +46,13 @@ public class SecurityConfig {
 
     private static final String[] ROTAS_PUBLICAS = {"/publico/**", "/actuator/health", "/error"};
 
+    /** As mesmas rotas do {@code permitAll} abaixo: nelas o {@link JwtAuthenticationFilter} não autentica pelo Bearer. */
+    static boolean rotaPublica(HttpServletRequest request) {
+        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        return caminho.startsWith("/publico/") || "/actuator/health".equals(caminho) || "/error".equals(caminho)
+                || ("POST".equals(request.getMethod()) && List.of(ROTAS_PUBLICAS_POST).contains(caminho));
+    }
+
     /**
      * O filtro JWT é um {@code @Component}: sem isto o Spring Boot também o registraria como filtro de servlet global, e
      * ele rodaria em {@code /integracao/**} (cadeia só de HMAC, sem ele) depois da autorização, trocando a autenticação e
