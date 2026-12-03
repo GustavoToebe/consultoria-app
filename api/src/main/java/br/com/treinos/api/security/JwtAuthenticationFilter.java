@@ -26,6 +26,10 @@ import br.com.treinos.api.equipe.PermissoesDoUsuario;
  * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais e preenche o {@link TenantContext} com a
  * consultoria <b>do banco</b> (nunca do token nem do corpo). Token inválido não autentica: a rota protegida responde
  * 401. O contexto é limpo no {@code finally}, mesmo com exceção.
+ * <p>
+ * Rota pública ({@link SecurityConfig#rotaPublica}) ignora o Bearer: aceitar convite, entrar ou se cadastrar num navegador
+ * que guarda a sessão de outra conta (ou de outra consultoria) não pode agir nem ser auditado em nome dela. A sessão antiga
+ * não é revogada (é de outra pessoa ou de outro acesso da mesma); o app troca os tokens pelos da resposta.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -48,7 +52,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         try {
-            autenticar(request.getHeader(HttpHeaders.AUTHORIZATION));
+            if (!SecurityConfig.rotaPublica(request)) {
+                autenticar(request.getHeader(HttpHeaders.AUTHORIZATION));
+            }
             chain.doFilter(request, response);
         } finally {
             TenantContext.clear();
