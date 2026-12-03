@@ -444,18 +444,22 @@ public class InterpretadorPorRegras implements InterpretadorIa {
     }
 
     /**
-     * Liga à biblioteca o item cujo nome, depois de normalizado ({@link #chaveDoAlimento}, ou o apelido da consultoria),
+     * Liga à biblioteca o item cujo nome, depois de normalizado ({@link #chaveCompleta}, ou o apelido da consultoria),
      * é o de um alimento ou suplemento ativo: o item sai com o {@code alimentoId}, o nome da biblioteca e
-     * {@code manual = false} (os valores a confirmação põe). O resto vira dúvida, com sugestões da biblioteca ou, sem
-     * nenhuma, do catálogo. "whey" sozinho e nome com menos de 3 letras são sempre dúvida. Devolve a dieta ligada.
+     * {@code manual = false} (os valores a confirmação põe). O resto vira dúvida: se só o nome sem o parêntese bate
+     * ("Whey Protein (pó)"), esse alimento é a única sugestão (o parêntese pode mudar o alimento: "Leite (desnatado)"
+     * não liga sozinho a "Leite"); senão, sugestões da biblioteca ou, sem nenhuma, do catálogo. "whey" sozinho e nome
+     * com menos de 3 letras são sempre dúvida. Devolve a dieta ligada.
      */
     private ConteudoDieta ligarAlimentos(ConteudoDieta dieta, ContextoIa contexto,
                                          List<ResultadoInterpretacao.PropostaDuvida> duvidas) {
         if (dieta == null || alimentos == null) return dieta;
         List<Alimento> ativos = alimentosDaBiblioteca();
         Map<String, Alimento> porChave = new LinkedHashMap<>();
+        Map<String, Alimento> semParenteses = new LinkedHashMap<>();
         for (Alimento a : ativos) {
-            porChave.putIfAbsent(chaveDoAlimento(a.getNome()), a);
+            porChave.putIfAbsent(chaveCompleta(a.getNome()), a);
+            semParenteses.putIfAbsent(chaveDoAlimento(a.getNome()), a);
         }
         Map<String, List<String>> ocorrenciasPorTermo = new LinkedHashMap<>();
         Map<String, String> originalPorChave = new LinkedHashMap<>();
@@ -480,7 +484,10 @@ public class InterpretadorPorRegras implements InterpretadorIa {
         List<CatalogoAlimento> doCatalogo = null;
         for (Map.Entry<String, List<String>> entry : ocorrenciasPorTermo.entrySet()) {
             String original = originalPorChave.get(entry.getKey());
-            List<ResultadoInterpretacao.PropostaSugestao> sugestoes = sugerirAlimentos(original, ativos);
+            Alimento quase = ambiguo(original) ? null : semParenteses.get(chaveDoAlimento(original));
+            List<ResultadoInterpretacao.PropostaSugestao> sugestoes = quase != null
+                    ? List.of(new ResultadoInterpretacao.PropostaSugestao(quase.getNome(), quase.getId(), null))
+                    : sugerirAlimentos(original, ativos);
             if (sugestoes.isEmpty() && catalogo != null) {
                 if (doCatalogo == null) doCatalogo = catalogo.findAll();
                 sugestoes = sugerirDoCatalogo(original, doCatalogo);
@@ -510,22 +517,27 @@ public class InterpretadorPorRegras implements InterpretadorIa {
 
     /** O alimento de nome igual depois de normalizar: o nome do documento ou o que o apelido da consultoria manda usar. */
     private static Alimento doAlimento(String nome, ContextoIa contexto, Map<String, Alimento> porChave) {
-        Alimento a = porChave.get(chaveDoAlimento(nome));
+        Alimento a = porChave.get(chaveCompleta(nome));
         String apelido = contexto.apelidosConhecidos().get(nome.strip().toLowerCase(Locale.ROOT));
-        return a != null || apelido == null ? a : porChave.get(chaveDoAlimento(apelido));
+        return a != null || apelido == null ? a : porChave.get(chaveCompleta(apelido));
     }
 
     /**
-     * Chave do nome do alimento: sem o que está entre parênteses ("Whey Protein (pó)" = "Whey Protein"), e então a de
-     * {@link CasamentoDeNomes#chave} (sem acento, caixa, pontuação, artigos e plural), com as palavras em ordem
-     * ("Queijo, ricota" = "ricota queijo").
+     * Chave do nome inteiro para ligar sozinho: a de {@link CasamentoDeNomes#chave} (sem acento, caixa, pontuação,
+     * artigos e plural), com as palavras em ordem ("Queijo, ricota" = "ricota queijo"; "Aveia em flocos" = "Aveia, flocos").
      */
+    static String chaveCompleta(String nome) {
+        return emOrdem(CasamentoDeNomes.chave(nome == null ? "" : nome));
+    }
+
+    /** A {@link #chaveCompleta} sem o que está entre parênteses ("Whey Protein (pó)" = "Whey Protein"): só para sugerir. */
     static String chaveDoAlimento(String nome) {
         String semParenteses = PARENTESES.matcher(nome == null ? "" : nome).replaceAll(" ");
         String chave = CasamentoDeNomes.chave(semParenteses);
-        if (chave.isEmpty()) {
-            chave = CasamentoDeNomes.chave(nome == null ? "" : nome);
-        }
+        return chave.isEmpty() ? chaveCompleta(nome) : emOrdem(chave);
+    }
+
+    private static String emOrdem(String chave) {
         String[] palavras = chave.split(" ");
         java.util.Arrays.sort(palavras);
         return String.join(" ", palavras);

@@ -364,15 +364,19 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
                 + "\nCafé da Manhã\n40g Ricota\n20g Whey Protein (pó)\n30g Xyzqk Wplm\n");
         JsonNode det = detalhe(admin, sessao);
 
-        JsonNode itens = det.path("grupos").get(0).path("dieta").path("refeicoes").get(0).path("opcoes").get(0).path("itens");
-        assertThat(itens.get(1).path("alimentoId").asString()).as("Whey Protein (pó) liga ao suplemento padrão").isNotBlank();
         Map<String, JsonNode> duvidas = new java.util.HashMap<>();
         det.path("duvidas").forEach(d -> duvidas.put(d.path("termoOriginal").asString(), d));
-        assertThat(duvidas).containsOnlyKeys("Ricota", "Xyzqk Wplm");
+        assertThat(duvidas).containsOnlyKeys("Ricota", "Whey Protein (pó)", "Xyzqk Wplm");
+        JsonNode doWhey = duvidas.get("Whey Protein (pó)").path("sugestoes");
+        assertThat(doWhey).hasSize(1);
+        assertThat(doWhey.get(0).path("termo").asString()).as("o suplemento padrão, única sugestão").isEqualTo("Whey Protein");
         assertThat(duvidas.get("Xyzqk Wplm").path("sugestoes")).isEmpty();
         JsonNode sugestao = duvidas.get("Ricota").path("sugestoes").get(0);
         assertThat(sugestao.path("termo").asString()).isEqualTo("Queijo, ricota");
 
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", duvidas.get("Whey Protein (pó)").path("id").asString(),
+                "respostaEscolhida", "Whey Protein", "salvarNoDicionario", false, "tipo", "ALIMENTO_NAO_RECONHECIDO",
+                "termoOriginal", "Whey Protein (pó)", "referenciaId", doWhey.get(0).path("referenciaId").asString()), 200);
         api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", duvidas.get("Ricota").path("id").asString(),
                 "respostaEscolhida", "Queijo, ricota", "salvarNoDicionario", false, "tipo", "ALIMENTO_NAO_RECONHECIDO",
                 "termoOriginal", "Ricota", "referenciaId", sugestao.path("referenciaId").asString()), 200);

@@ -43,6 +43,7 @@ class AlimentosDaImportacaoTest {
     private final Alimento iogurteDesnatado = alimento("Iogurte, natural, desnatado", "100", "41.49", Alimento.Tipo.ALIMENTO);
     private final Alimento iogurte = alimento("Iogurte, natural", "100", "51.49", Alimento.Tipo.ALIMENTO);
     private final Alimento minas = alimento("Queijo, minas, frescal", "100", "264", Alimento.Tipo.ALIMENTO);
+    private final Alimento leite = alimento("Leite", "100", "61", Alimento.Tipo.ALIMENTO);
     private final CatalogoAlimento ricota = doCatalogo("Queijo, ricota");
 
     @AfterEach
@@ -52,7 +53,7 @@ class AlimentosDaImportacaoTest {
 
     @Test
     void ligaONomeIgualDepoisDeNormalizarESugereOResto() {
-        when(alimentos.buscarAtivos("%")).thenReturn(List.of(aveia, iogurte, iogurteDesnatado, minas));
+        when(alimentos.buscarAtivos("%")).thenReturn(List.of(aveia, iogurte, iogurteDesnatado, minas, leite));
         when(alimentos.buscarAtivosDoTipo("%", Alimento.Tipo.SUPLEMENTO)).thenReturn(List.of(whey));
         List<CatalogoAlimento> doTaco = List.of(doCatalogo("Queijo, minas, frescal"), ricota,
                 doCatalogo("Iogurte, sabor morango"));
@@ -66,21 +67,30 @@ class AlimentosDaImportacaoTest {
                 50g Aveia em flocos
                 10g Whey
                 30g Xyzqk Wplm
+                200ml Leite (desnatado)
                 """);
 
         List<ConteudoDieta.Item> itens = r.grupos().getFirst().dieta().refeicoes().getFirst().opcoes().getFirst().itens();
-        ConteudoDieta.Item itemWhey = itens.get(1);
-        assertThat(itemWhey.alimentoId()).isEqualTo(whey.getId());
-        assertThat(itemWhey.nome()).isEqualTo("Whey Protein");
-        assertThat(itemWhey.manual()).isFalse();
+        // Nome inteiro igual depois de normalizar ("em", vírgula, ordem): liga sozinho, com o nome da biblioteca.
         assertThat(itens.get(3).alimentoId()).isEqualTo(aveia.getId());
+        assertThat(itens.get(3).nome()).isEqualTo("Aveia em flocos");
+        assertThat(itens.get(3).manual()).isFalse();
+        // O parêntese pode mudar o alimento: não liga sozinho.
+        assertThat(itens.get(1).alimentoId()).isNull();
+        assertThat(itens.get(6).alimentoId()).as("Leite (desnatado) não vira o Leite genérico").isNull();
         assertThat(itens.get(0).alimentoId()).isNull();
         assertThat(itens.get(0).manual()).isTrue();
         assertThat(itens.get(4).alimentoId()).as("\"whey\" sozinho continua dúvida").isNull();
 
         Map<String, ResultadoInterpretacao.PropostaDuvida> porTermo = new java.util.HashMap<>();
         r.duvidas().forEach(d -> porTermo.put(d.termoOriginal(), d));
-        assertThat(porTermo).containsOnlyKeys("Ricota", "Iogurte zero lactose (ou pense zero)", "Whey", "Xyzqk Wplm");
+        assertThat(porTermo).containsOnlyKeys("Ricota", "Whey Protein (pó)", "Iogurte zero lactose (ou pense zero)",
+                "Whey", "Xyzqk Wplm", "Leite (desnatado)");
+        // Só o nome sem o parêntese bate: esse alimento é a única sugestão ("Usar" ou "Aceitar todas" num toque).
+        assertThat(porTermo.get("Whey Protein (pó)").sugestoes())
+                .extracting(ResultadoInterpretacao.PropostaSugestao::referenciaId).containsExactly(whey.getId());
+        assertThat(porTermo.get("Leite (desnatado)").sugestoes())
+                .extracting(ResultadoInterpretacao.PropostaSugestao::referenciaId).containsExactly(leite.getId());
 
         // Ricota não está na biblioteca: a sugestão vem do catálogo, só a que tem todas as palavras.
         assertThat(porTermo.get("Ricota").sugestoes()).extracting(ResultadoInterpretacao.PropostaSugestao::termo,

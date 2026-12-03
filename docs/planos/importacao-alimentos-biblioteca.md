@@ -25,7 +25,7 @@ Iogurte zero lactose vieram como "Alimento não reconhecido" e, na dieta, só da
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | 1 | Casamento | o mesmo motor (contém palavra), com chave melhor: sem o que está entre parênteses, sem pontuação, artigos e plural (`CasamentoDeNomes.chave`), ordem das palavras livre | Claude (tarefa: não trocar o motor) |
-| 2 | Nome igual depois de normalizar | liga sozinho ao alimento da biblioteca (ALIMENTO ou SUPLEMENTO); "whey" sozinho continua dúvida | Claude |
+| 2 | Nome igual depois de normalizar | o nome inteiro igual liga sozinho ao alimento da biblioteca (ALIMENTO ou SUPLEMENTO); igual só sem o parêntese ("Whey Protein (pó)") vira dúvida com esse alimento como única sugestão, porque o parêntese pode mudar o alimento ("Leite (desnatado)" ≠ "Leite"); "whey" sozinho continua dúvida | Claude, com a revisão do advisor |
 | 3 | Catálogo | só sugere, quando a biblioteca não tem candidato, e só nome que contém todas as palavras do termo; no "Usar", a confirmação copia o item para a biblioteca (como "Importar do catálogo"), só com `BIBLIOTECA_ALTERAR` | Claude |
 | 4 | Confirmação | um passo só valida cada `alimentoId` contra a biblioteca da consultoria, põe nome, `manual = false` e os valores na quantidade (`DietasPadrao.valorNaQuantidade`); id de fora vira item digitado | Claude |
 
@@ -36,7 +36,7 @@ Iogurte zero lactose vieram como "Alimento não reconhecido" e, na dieta, só da
 - [x] 3. Testes: `AlimentosDaImportacaoTest` (Ricota, Whey Protein (pó), Iogurte zero lactose, "whey" sozinho, termo
   sem sugestão, apelido, confirmação com e sem `BIBLIOTECA_ALTERAR`) e
   `ImportacaoAssistidaIntegrationTest.alimentosDaDietaEntramLigadosABibliotecaComValores` (TACO real, id de outra
-  consultoria descartado). `mvn verify` local em 03/12: 4338 testes, 0 falhas — commit: este PR
+  consultoria descartado). `mvn verify` local em 03/12 — commit: este PR
 
 ## Fora do escopo
 - Dietas já importadas continuam com itens digitados (a correção vale para importações novas).
