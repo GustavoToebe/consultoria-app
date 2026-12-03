@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Configuracao, ExercicioPlano, Sessao } from '../../api/tipos';
+import { exercicioEhDeMaquina } from '../../dominio/cargaEmPlacas';
 import { ehSerieDeTrabalho } from '../../dominio/cargas';
 import {
   contagemDeSeries, duracaoDoTreino, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
@@ -205,7 +206,8 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         const { emPlacas, pesoDaPlacaKg } = aluno.placasDoExercicio(p.exercicio.exercicioId);
         const registro = registroDe(p.serie.uid);
         const placas = registro ? registro.placas : rascunhoDe(p.exercicio, p.serie.uid)?.placas;
-        const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas, pesoDaPlacaKg);
+        // Fora da máquina (D20) a escolha guardada não vale: grava kg como antes.
+        const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas && exercicioEhDeMaquina(p.exercicio.modalidade), pesoDaPlacaKg);
         const d = semCargaNaSerieIlegivel(p.serie, { ...gravar, repeticoes: p.repeticoes, concluida: true });
         await aluno.registrar({
           planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: p.exercicio.uid, serieUid: p.serie.uid,

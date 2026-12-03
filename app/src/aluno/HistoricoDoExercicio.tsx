@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { progressoAluno } from '../api/rotas';
 import type { AnteriorDoExercicio, ExercicioPlano, UltimaCarga } from '../api/tipos';
-import { foiEmPlacas, textoDoPesoDaPlaca, textoDoRegistro } from '../dominio/cargaEmPlacas';
+import { exercicioEhDeMaquina, foiEmPlacas, textoDoPesoDaPlaca, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
@@ -131,7 +131,8 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
 export function PorDataDoHistorico({ exercicio: e, rotulo = true }: { exercicio: ExercicioPlano; rotulo?: boolean }) {
   const { cores } = useTema();
   const { online, placasDoExercicio } = useAluno();
-  const emPlacas = placasDoExercicio(e.exercicioId).emPlacas;
+  // Só a máquina fica em placas (D20): fora dela a escolha guardada não vale.
+  const emPlacas = exercicioEhDeMaquina(e.modalidade) && placasDoExercicio(e.exercicioId).emPlacas;
   if (!e.exercicioId) return null;
   return (
     <View style={estilos.secao}>

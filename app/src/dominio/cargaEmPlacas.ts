@@ -111,9 +111,18 @@ export function numeroDoRegistro(r: CargaDoRegistro): string {
   return foiEmPlacas(r) ? String(r.placas) : numeroParaTela(r.carga);
 }
 
-/** A série pode ser registrada em placas: exercício do catálogo (para lembrar a escolha) e série sem etapas (a carga das etapas é calculada). */
-export function podeRegistrarEmPlacas(e: { exercicioId: string | null | undefined; comEtapas: boolean; semCarga: boolean }): boolean {
-  return !!e.exercicioId && !e.comEtapas && !e.semCarga;
+/**
+ * Placas só valem em exercício de máquina (D20): é o `modalidade` que o exercício da biblioteca já tem e o plano leva ao
+ * aluno. Barra, halter, peso do corpo, elástico etc. ficam só em kg. No dia trocado a modalidade é a do principal.
+ */
+export const exercicioEhDeMaquina = (modalidade: string | null | undefined): boolean => modalidade === 'MAQUINA';
+
+/**
+ * A série pode ser registrada em placas: exercício de máquina do catálogo (para lembrar a escolha) e série sem etapas (a
+ * carga das etapas é calculada). Fora da máquina a escolha lembrada é ignorada: vale kg.
+ */
+export function podeRegistrarEmPlacas(e: { exercicioId: string | null | undefined; modalidade: string | null | undefined; comEtapas: boolean; semCarga: boolean }): boolean {
+  return !!e.exercicioId && exercicioEhDeMaquina(e.modalidade) && !e.comEtapas && !e.semCarga;
 }
 
 /**

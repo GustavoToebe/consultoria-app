@@ -8,6 +8,7 @@ import {
   pesoDaPlacaNaoInformado,
   pesoEfetivoDaPlaca,
   placasDaSugestao,
+  exercicioEhDeMaquina,
   podeRegistrarEmPlacas,
   podeTrocarPorQualquerExercicio,
   textoDaTrocaSoHoje,
@@ -111,11 +112,20 @@ describe('textos', () => {
 });
 
 describe('quando vale', () => {
-  it('placas só em exercício do catálogo, sem etapas e com campo de peso', () => {
-    expect(podeRegistrarEmPlacas({ exercicioId: 'x', comEtapas: false, semCarga: false })).toBe(true);
-    expect(podeRegistrarEmPlacas({ exercicioId: null, comEtapas: false, semCarga: false })).toBe(false);
-    expect(podeRegistrarEmPlacas({ exercicioId: 'x', comEtapas: true, semCarga: false })).toBe(false);
-    expect(podeRegistrarEmPlacas({ exercicioId: 'x', comEtapas: false, semCarga: true })).toBe(false);
+  it('placas só em exercício de máquina do catálogo, sem etapas e com campo de peso', () => {
+    const base = { exercicioId: 'x', modalidade: 'MAQUINA', comEtapas: false, semCarga: false };
+    expect(podeRegistrarEmPlacas(base)).toBe(true);
+    expect(podeRegistrarEmPlacas({ ...base, exercicioId: null })).toBe(false);
+    expect(podeRegistrarEmPlacas({ ...base, comEtapas: true })).toBe(false);
+    expect(podeRegistrarEmPlacas({ ...base, semCarga: true })).toBe(false);
+  });
+
+  it('fora da máquina é só kg (D20): peso livre, peso corporal, elástico, cardio, outro e sem modalidade', () => {
+    for (const modalidade of ['LIVRE', 'PESO_CORPORAL', 'ELASTICO', 'CARDIO', 'OUTRO', null, undefined, '']) {
+      expect(exercicioEhDeMaquina(modalidade)).toBe(false);
+      expect(podeRegistrarEmPlacas({ exercicioId: 'x', modalidade, comEtapas: false, semCarga: false })).toBe(false);
+    }
+    expect(exercicioEhDeMaquina('MAQUINA')).toBe(true);
   });
 
   it('trocar por qualquer exercício depende da opção da consultoria', () => {

@@ -1,5 +1,6 @@
 import type { ExercicioPlano, Serie, Sessao, UltimaCarga } from '../api/tipos';
 import {
+  ajustarPlacasVezes, placasDaBase,
   cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, melhorWsDeHoje, metaDaLinhaDaSerie, metaDaWsDoExercicio, progressoDosExercicios,
   quantasSeries, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs, textoDoUltimoRegistro, topoDoExercicio, type RegistroDaWs,
 } from './telaDoExercicio';
@@ -23,6 +24,32 @@ describe('último registro', () => {
   });
   it('na unidade do aluno', () => {
     expect(textoDoUltimoRegistro(ultima(45.36, 7), 'lb')).toBe('Último registro: 100 lb × 7 em 18/11');
+  });
+  it('registro feito em placas diz as placas; o feito em kg, kg', () => {
+    expect(textoDoUltimoRegistro({ ...ultima(60, 8, '2026-11-23'), placas: 12, pesoDaPlacaKg: 5 })).toBe('Último registro: 12 placas × 8 em 23/11');
+    expect(textoDoUltimoRegistro({ ...ultima(5, null, '2026-11-23'), placas: 1, pesoDaPlacaKg: 5 })).toBe('Último registro: 1 placa em 23/11');
+    expect(textoDoUltimoRegistro({ ...ultima(60, 8, '2026-11-23'), placas: null, pesoDaPlacaKg: null })).toBe('Último registro: 60 kg × 8 em 23/11');
+  });
+});
+
+describe('carga de trabalho em placas (D21)', () => {
+  it('placas mostradas = kg da base arredondado ao peso da placa', () => {
+    expect(placasDaBase(60, 5)).toBe(12);
+    expect(placasDaBase(62.5, 5)).toBe(13);
+    expect(placasDaBase(60, 7.5)).toBe(8);
+    expect(placasDaBase(null, 5)).toBeNull();
+    expect(placasDaBase(2, 5)).toBe(1); // nunca "0 placas"
+  });
+  it('− e + andam 1 placa e devolvem kg; vazio parte da sugestão (sem ela, de 0); de 1 ao máximo', () => {
+    expect(ajustarPlacasVezes(60, null, 5, 1, 1)).toBe(65);
+    expect(ajustarPlacasVezes(60, null, 5, -1, 3)).toBe(45);
+    expect(ajustarPlacasVezes(62.5, null, 5, 1, 1)).toBe(70); // 13 placas na tela → 14
+    expect(ajustarPlacasVezes(null, 57.5, 5, 1, 1)).toBe(65); // sugestão 12 → 13
+    expect(ajustarPlacasVezes(null, null, 5, 1, 1)).toBe(5);
+    expect(ajustarPlacasVezes(5, null, 5, -1, 1)).toBe(5); // nunca abaixo de 1 placa
+    expect(ajustarPlacasVezes(250, null, 5, 1, 5)).toBe(250); // 50 placas é o teto
+    expect(ajustarPlacasVezes(2000, null, 50, 1, 1)).toBe(2000); // 40 × 50 kg = 2000 kg
+    expect(ajustarPlacasVezes(15, null, 7.5, 1, 1)).toBe(22.5);
   });
 });
 

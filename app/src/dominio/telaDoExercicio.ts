@@ -1,5 +1,6 @@
 import type { ExercicioPlano, Serie, Sessao, UltimaCarga } from '../api/tipos';
 import { textoCardio, textoDasRepeticoes, textoEsforco } from './agrupamento';
+import { maximoDePlacas, PLACAS_MIN, placasDaSugestao } from './cargaEmPlacas';
 import { ehSerieDeTrabalho } from './cargas';
 import { textoDaUltimaCarga } from './dicaDeCarga';
 import { dataCurta } from './formatos';
@@ -15,10 +16,32 @@ import type { UnidadeDeCarga } from './unidadeDeCarga';
 
 export const SEM_REGISTRO_ANTERIOR = 'Sem registro anterior';
 
-/** "Último registro: 90 kg × 7 em 18/11" ou "Sem registro anterior" (sem carga na última vez também não há o que dizer). */
+/**
+ * "Último registro: 90 kg × 7 em 18/11" ou "Sem registro anterior" (sem carga na última vez também não há o que dizer). O
+ * registro feito em placas diz "12 placas × 8" (`textoDoRegistro`), o feito em kg diz kg, qualquer que seja o modo de hoje.
+ */
 export function textoDoUltimoRegistro(ultima: UltimaCarga | null, unidade: UnidadeDeCarga = 'kg'): string {
   const texto = ultima?.carga != null ? textoDaUltimaCarga(ultima, unidade) : null;
   return texto && ultima ? `Último registro: ${texto} em ${dataCurta(ultima.data)}` : SEM_REGISTRO_ANTERIOR;
+}
+
+/**
+ * Placas que a carga de trabalho em kg mostra no bloco em placas (D21): o kg arredondado ao peso da placa (62,5 kg com placa
+ * de 5 kg aparece como 13). A base continua guardada em kg; ao digitar, ela vira exatamente `placas × peso`.
+ */
+export function placasDaBase(kg: number | null, pesoDaPlacaKg: number): number | null {
+  // Nunca "0 placas": base menor que meia placa (registro antigo em kg) aparece como 1.
+  return kg == null ? null : Math.max(PLACAS_MIN, Math.round(kg / pesoDaPlacaKg));
+}
+
+/**
+ * − e + da carga de trabalho em placas: `vezes` placas de uma vez (segurar repete), vazio parte da sugestão em placas (sem
+ * ela, de 0), entre 1 placa e o máximo que cabe nos 2000 kg. Devolve kg (`placas × peso`), que é o que a base guarda.
+ */
+export function ajustarPlacasVezes(atualKg: number | null, sugestaoKg: number | null, pesoDaPlacaKg: number, sentido: 1 | -1, vezes: number): number {
+  const inicio = placasDaBase(atualKg, pesoDaPlacaKg) ?? placasDaSugestao(sugestaoKg, pesoDaPlacaKg) ?? 0;
+  const placas = Math.min(maximoDePlacas(pesoDaPlacaKg), Math.max(PLACAS_MIN, inicio + sentido * Math.max(1, vezes)));
+  return Math.round(placas * pesoDaPlacaKg * 100) / 100;
 }
 
 const repsDaMeta = (s: Pick<Serie, 'repsMin' | 'repsMax' | 'amrap'>): string | null => {

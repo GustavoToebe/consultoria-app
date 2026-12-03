@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { UltimaCarga } from '../api/tipos';
 import { nomeDoMes } from '../dominio/agendaCalendario';
 import { dataCurta } from '../dominio/formatos';
-import { textoDoUltimoRegistro } from '../dominio/telaDoExercicio';
+import { textoDasPlacas } from '../dominio/cargaEmPlacas';
+import { placasDaBase, textoDoUltimoRegistro } from '../dominio/telaDoExercicio';
 import { nomeDaUnidade, numeroDaCarga, textoDaCarga, textoDoPasso } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE, type ChaveDeIdentificacao } from '../tema/tokens';
@@ -26,8 +27,12 @@ import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
  * direita, "igual a 23/11" ou "alterado hoje" com a seta): é um botão com `aria-expanded` que abre o − / kg / +, e fica
  * aberta até o aluno minimizar ou sair do exercício (o estado é desta montagem: um exercício, uma sessão). Sem registro
  * anterior, aberta como sempre. Sem animação, então "Reduzir animações" já vale.
+ *
+ * Com o exercício em placas (D21) o bloco mostra e recebe placas ("12 placas", − e + de 1 placa), mas a base continua em kg:
+ * as placas mostradas são só a leitura dela (62,5 kg com placa de 5 kg aparece como 13) e nada é gravado sem o aluno digitar
+ * ou tocar − / +. O "Último registro" diz como aquele registro foi feito (placas ou kg).
  */
-export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg }: {
+export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas }: {
   tipoTrabalho: string;
   corDoTipo: ChaveDeIdentificacao | null;
   /** O que a pessoa digitou (ou `null`). */
@@ -37,6 +42,8 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
   /** Passo da progressão quando as sugestões de hoje já sobem (`SUBIR_CARGA`); `null` sem progressão. */
   progressaoKg: number | null;
   aoMudarKg: (kg: number | null) => void;
+  /** O exercício está em placas: o peso de cada placa (o da escolha do exercício, `pesoEfetivoDaPlaca`). */
+  placas?: { pesoKg: number } | null;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -51,7 +58,8 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
     const alterado = valorKg != null && valorKg !== base;
     const [, mes, dia] = ultima.data.slice(0, 10).split('-').map(Number);
     const comparacao = alterado ? 'alterado hoje' : `igual a ${dataCurta(ultima.data)}`;
-    const falado = `Carga de trabalho de hoje, ${numeroDaCarga(vale, unidade)} ${nomeDaUnidade(unidade)}, ${alterado ? 'alterado hoje' : `igual a ${dia} de ${nomeDoMes(mes!)}`}, expandir para alterar`;
+    const emPlacas = placas ? textoDasPlacas(placasDaBase(vale, placas.pesoKg) ?? 0) : null;
+    const falado = `Carga de trabalho de hoje, ${emPlacas ?? `${numeroDaCarga(vale, unidade)} ${nomeDaUnidade(unidade)}`}, ${alterado ? 'alterado hoje' : `igual a ${dia} de ${nomeDoMes(mes!)}`}, expandir para alterar`;
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={falado} aria-expanded={false} accessibilityState={{ expanded: false }}
         onPress={() => abrir(true)}
@@ -59,7 +67,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
         {/* Numa linha quando cabe; em 390 px o selo e a comparação descem juntos (o valor nunca se separa do "kg"). */}
         <View style={estilos.resumo} aria-hidden>
           <Texto style={estilos.textoDoTitulo} numberOfLines={2}>
-            Carga de trabalho de hoje · <Texto numerico style={estilos.valor}>{textoDaCarga(vale, unidade).replace(' ', '\u00A0')}</Texto>
+            Carga de trabalho de hoje · <Texto numerico style={estilos.valor}>{(emPlacas ?? textoDaCarga(vale, unidade)).replace(' ', '\u00A0')}</Texto>
           </Texto>
           <View style={estilos.comparacao}>
             {selo}
@@ -96,6 +104,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
           rotuloDoCampo="Carga de trabalho de hoje"
           aoMudarKg={aoMudarKg}
           placeholder={valorKg == null && base != null ? numeroDaCarga(base, unidade) : undefined}
+          placas={placas ?? undefined}
         />
       </View>
       <Texto numerico variante="pequeno">{textoDoUltimoRegistro(ultima, unidade)}</Texto>
@@ -106,7 +115,10 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
           </Texto>
           <Texto>{`Depois que você registrar a ${tipoTrabalho} nesta sessão (marcando a série como feita), as séries em "% da ${tipoTrabalho}" passam a sair dela.`}</Texto>
           {progressaoKg != null ? (
-            <Texto>{`As sugestões de hoje já incluem a progressão da metodologia (+${textoDoPasso(progressaoKg, unidade)}). Use − e + ou digite outra carga se quiser fixar a base do dia.`}</Texto>
+            <Texto>{`As sugestões de hoje já incluem a progressão da metodologia (+${textoDoPasso(progressaoKg, unidade)}). Use − e + ou digite ${placas ? 'outro número de placas' : 'outra carga'} se quiser fixar a base do dia.`}</Texto>
+          ) : null}
+          {placas ? (
+            <Texto>{`Em placas, a base do dia é o número de placas × o peso da placa (${textoDaCarga(placas.pesoKg, unidade)}). − e + andam 1 placa.`}</Texto>
           ) : null}
         </View>
       </Folha>

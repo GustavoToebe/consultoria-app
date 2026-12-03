@@ -889,6 +889,97 @@ describe('Placas (máquina sem o peso escrito): o ✓ grava placas × peso em kg
   });
 });
 
+describe('Placas só em máquina (D20) e carga de trabalho em placas (D21)', () => {
+  beforeEach(() => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: 5 };
+  });
+  afterEach(() => {
+    mockPlacas = { emPlacas: false, pesoDaPlacaKg: null };
+  });
+  const ROTULO_DA_BASE = 'Carga de trabalho de hoje, em placas';
+  const campoDaBase = (t: { arvore: Arvore }) =>
+    t.arvore.root.findAll((x) => x.props.accessibilityLabel === ROTULO_DA_BASE && typeof x.props.onChangeText === 'function')[0]!;
+  const campoDasPlacas = (t: { arvore: Arvore }, n: number) =>
+    t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+  const ULTIMA_62: UltimaCarga = { carga: 62.5, repeticoes: 6, data: '2026-10-23' };
+  const texto = (t: { arvore: Arvore }) => JSON.stringify(t.arvore.toJSON());
+
+  it('fora da máquina a escolha guardada em placas não vale: sem seletor, tudo em kg', async () => {
+    const t = await montar(exercicioDeTeste('ex', { exercicioId: 'x', nome: 'Supino', modalidade: 'LIVRE', series: [ws('w'), backOff('b')] }), 40);
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Modo Placas').length).toBe(0);
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em quilos' && typeof x.props.onChangeText === 'function').length).toBeGreaterThan(0);
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === ROTULO_DA_BASE).length).toBe(0);
+    expect(t.sugestao(1)).toBe('40');
+    await t.digitarReps(1, '6');
+    await t.marcar(1);
+    const dados = t.controle.gravacoes.at(-1)?.dados;
+    expect(dados?.carga).toBe(40);
+    expect(dados?.placas ?? null).toBeNull();
+  });
+
+  it('base gravada em 62,5 kg aparece como 13 placas e nada grava sem o aluno mexer (foco, blur, remontar)', async () => {
+    const t = await montar(treino(ws('w'), backOff('b')), 62.5);
+    expect(campoDaBase(t).props.value).toBe('13');
+    await Renderer.act(async () => {
+      campoDaBase(t).props.onFocus?.();
+      campoDaBase(t).props.onBlur?.();
+    });
+    await t.remontar();
+    expect(campoDaBase(t).props.value).toBe('13');
+    expect(t.controle.base()).toBe(62.5);
+    // As séries em % saem dos 62,5 kg: back off de 80% = 50 kg = 10 placas.
+    expect(campoDasPlacas(t, 2).props.placeholder).toBe('10');
+    expect(t.controle.gravacoes).toHaveLength(0);
+    expect(t.controle.rascunhos.size).toBe(0);
+  });
+
+  it('base só do último registro (62,5 kg): minimizada diz "13 placas", o campo mostra 13 apagado e nada grava', async () => {
+    const t = await montar(treino(ws('w'), backOff('b')), null, ULTIMA_62, undefined, { minimizada: true });
+    expect(t.linhaMinimizada()?.props.accessibilityLabel).toBe('Carga de trabalho de hoje, 13 placas, igual a 23 de outubro, expandir para alterar');
+    await t.expandirBase();
+    expect(campoDaBase(t).props.value).toBe('');
+    expect(campoDaBase(t).props.placeholder).toBe('13');
+    await Renderer.act(async () => {
+      campoDaBase(t).props.onFocus?.();
+      campoDaBase(t).props.onBlur?.();
+    });
+    await t.remontar();
+    expect(t.controle.base()).toBeNull();
+    expect(campoDasPlacas(t, 2).props.placeholder).toBe('10');
+    expect(t.controle.gravacoes).toHaveLength(0);
+  });
+
+  it('− e + partem das placas mostradas (13 → 14 = 70 kg; 13 → 12 = 60 kg) e falam em placa', async () => {
+    const mais = await montar(treino(ws('w')), 62.5);
+    await mais.tocarPasso('Aumentar 1 placa em carga de trabalho');
+    expect(mais.controle.base()).toBe(70);
+    expect(campoDaBase(mais).props.value).toBe('14');
+    const menos = await montar(treino(ws('w')), 62.5);
+    await menos.tocarPasso('Diminuir 1 placa em carga de trabalho');
+    expect(menos.controle.base()).toBe(60);
+  });
+
+  it('digitar 13 grava 65 kg (entrada do aluno); fora de 1 a 50 fica só na caixa com o erro', async () => {
+    const t = await montar(treino(ws('w')), 62.5);
+    await Renderer.act(async () => campoDaBase(t).props.onChangeText('13'));
+    expect(t.controle.base()).toBe(65);
+    await Renderer.act(async () => campoDaBase(t).props.onChangeText('51'));
+    expect(texto(t)).toContain('Use de 1 a 50 placas.');
+    expect(t.controle.base()).toBe(65);
+    await Renderer.act(async () => campoDaBase(t).props.onChangeText('12'));
+    expect(t.controle.base()).toBe(60);
+    expect(texto(t)).not.toContain('Use de 1 a 50 placas.');
+  });
+
+  it('com o peso da placa em 7,5 kg: 60 kg são 8 placas e + vai a 67,5 kg', async () => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: 7.5 };
+    const t = await montar(treino(ws('w')), 60);
+    expect(campoDaBase(t).props.value).toBe('8');
+    await t.tocarPasso('Aumentar 1 placa em carga de trabalho');
+    expect(t.controle.base()).toBe(67.5);
+  });
+});
+
 describe('troca do dia (D9): o exercício feito manda', () => {
   it('trocado pela busca, o kg ⇄ placas segue o exercício escolhido, não o do plano', async () => {
     const plano = treino(ws('w'));

@@ -4,7 +4,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
-import { podeRegistrarEmPlacas } from '../dominio/cargaEmPlacas';
+import { pesoEfetivoDaPlaca, podeRegistrarEmPlacas } from '../dominio/cargaEmPlacas';
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { contagemDoExercicio } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
@@ -203,9 +203,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const cardio = ehExercicioDeCardio(e);
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
-  // Placas (D5 e D7): exercício da biblioteca, com peso e com alguma série sem etapas e de carga legível.
+  // Placas (D5, D7 e D20): exercício de máquina da biblioteca, com peso e com alguma série sem etapas e de carga legível.
+  // Fora da máquina a escolha lembrada (`em_placas`) é ignorada: tudo em kg, sem apagar a escolha.
   const placasDisponiveis = !!p.placas && !cardio && podeRegistrarEmPlacas({
-    exercicioId: e.exercicioId, comEtapas: e.series.every((s) => !!etapasDaSerie(s) || cargaIlegivel(s)), semCarga,
+    exercicioId: e.exercicioId, modalidade: e.modalidade, comEtapas: e.series.every((s) => !!etapasDaSerie(s) || cargaIlegivel(s)), semCarga,
   });
   const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
   const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
@@ -258,6 +259,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       ultima={p.ultima}
       progressaoKg={progressaoDeHoje ? p.config.arredondamentoKg : null}
       aoMudarKg={mudarBase}
+      placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) } : null}
     />
   ) : null;
   const tituloDasSeries = (historico: ReactNode) => (
