@@ -90,6 +90,10 @@ Tabela item | status; capturas do Simples em 1280, 1920, 3440×1440 e 390, escur
 - Intermitentes registradas (passam isoladas): `agenda-calendario.spec.ts:1160` ("aviso de cruzamento (1280 px) › quantidade 0 não mostra aviso") e `unidade-de-carga.spec.ts:85` ("aluno em libras: digita 100 lb…", 390 px; a linha 141 espera "45,35 kg × 8").
 - E2e completa da rodada final (03/12, 42,9 min, árvore em `22734638`): 4786 passaram, 1071 puladas (capturas), 8 falharam. 4 são o `tela-larga.spec.ts:663` já explicado; as outras 4 passaram isoladas: `planejamento-paginacao.spec.ts:18` (1280 e 390 px) e `pontos-de-atencao.spec.ts:181` (passaram na reexecução, 25 de 26 no lote) e `unidade-de-carga.spec.ts:85` (falhou de novo quando rodou junto das outras, passou sozinha aqui e no código anterior `06104666`). Intermitências sob carga, a registrar com spec e linha; nenhuma toca o editor de treino. A de agenda (`agenda-calendario.spec.ts:1160`) passou desta vez.
 
+## Rodada 4 (03/12/2026, depois do merge do #135): sem "Prévia para o aluno" na coluna direita
+- Pedido do Gustavo (relatado pela sessão de coordenação): "Pode arrancar essa 'Prévia para o aluno' pq já tem o 'ver como aluno'". Volta a valer a D10 de `modo-simples-do-editor.md`: a coluna direita do Simples (a partir de 1440 px) fica só com o "Resumo da sessão", e o "Ver como o aluno" do topo é a única prévia.
+- Removidos: `PreviaDoExercicioSimples.tsx` (com o texto "Descanso de X s depois da série") e o teste dele, o uso em `ListaSimples.tsx` e o mock do jest. O e2e do 1440 (`editor-modo-simples.spec.ts`) agora confere a ausência da prévia e que o botão do topo continua. O Avançado não tinha esse painel (a prévia da série dele, `previaNoEditor`, é outra coisa e não mudou).
+
 ## Pendências (origem: esta frente; próximo responsável: Gustavo, salvo indicação)
 1. Ao passar do Avançado ao Simples a lista não rola até o exercício escolhido (item 4.3 do plano, só a rolagem; "fica para depois").
 2. Cardio conta nas "séries" do Resumo mas não entra nas barras; decidir se entra.

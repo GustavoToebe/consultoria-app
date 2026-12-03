@@ -26,7 +26,6 @@ import { FolhaAlternativasDoExercicio } from './FolhaAlternativasDoExercicio';
 import { FolhaNomeEVideo } from './FolhaNomeEVideo';
 import { FolhaObservacaoDoExercicio } from './FolhaObservacaoDoExercicio';
 import { LinhaDoExercicioSimples } from './LinhaDoExercicioSimples';
-import { PreviaDoExercicioSimples } from './PreviaDoExercicioSimples';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SimplesCargaOpcional } from './SimplesCargaOpcional';
 import { SimplesRirOpcional } from './SimplesRirOpcional';
@@ -131,7 +130,7 @@ export interface PropsDaListaSimples {
 /**
  * A lista única do modo Simples (`docs/planos/modo-simples-lista-unica.md`): "Exercícios · N", uma `LinhaDoExercicioSimples`
  * por exercício (arrastável, menos as de grupo, que nunca se desmontam nem recebem linha no meio: `moverNoSimples`), o
- * bloco "Adicionar próximo exercício" e, a partir de 1440 px, a coluna fixa da direita (resumo e prévia do escolhido).
+ * bloco "Adicionar próximo exercício" e, a partir de 1440 px, a coluna fixa da direita (só o Resumo da sessão; a prévia do aluno é o "Ver como o aluno" do topo).
  * Dona do ⋯ e das folhas de cada linha; o exercício da folha é relido da sessão a cada render (Desfazer e outra aba valem).
  * A largura medida decide o empilhado (390 px: nome em cima, campos numa grade de 2); antes da medida vale a da janela.
  */
@@ -238,7 +237,6 @@ export function ListaSimples(p: PropsDaListaSimples) {
             <Cartao faixa titulo="Resumo da sessão">
               <ResumoDaSessao semTipos semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} />
             </Cartao>
-            <PreviaDoExercicioSimples exercicio={escolhido} config={p.config} />
           </FixoAbaixoDaBarra>
         </View>
       ) : lista}

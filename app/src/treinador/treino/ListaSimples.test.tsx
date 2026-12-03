@@ -14,7 +14,6 @@ jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('
 jest.mock('./LinhaDoExercicioSimples', () => ({ LinhaDoExercicioSimples: marcador('linha') }));
 jest.mock('./CamposDaLinhaSimples', () => ({ larguraDosCampos: () => 400 }));
 jest.mock('./AdicionarProximoNoSimples', () => ({ AdicionarProximoNoSimples: marcador('adicionar') }));
-jest.mock('./PreviaDoExercicioSimples', () => ({ PreviaDoExercicioSimples: marcador('previa') }));
 jest.mock('./ResumoDaSessao', () => ({ ResumoDaSessao: marcador('resumo') }));
 jest.mock('./FolhaNomeEVideo', () => ({ FolhaNomeEVideo: marcador('folha nomeEVideo') }));
 jest.mock('./FolhaObservacaoDoExercicio', () => ({ FolhaObservacaoDoExercicio: marcador('folha observacao') }));
