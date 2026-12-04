@@ -1,0 +1,50 @@
+{
+  "versaoContrato": 1,
+  "tenantId": "0b9c1f6e-7d2a-4c1e-9a55-3f0d2e8b7a11",
+  "contratacaoId": "5e2f4a90-1c3b-4d7e-8f60-9a1b2c3d4e5f",
+  "consumo": {
+    "planoNome": "Plano Fictício",
+    "versaoDireitos": 3,
+    "direitosConfirmadosEm": "2026-12-04T12:00:00Z",
+    "consultadoEm": "2026-12-04T12:05:00Z",
+    "itens": [
+      {
+        "codigo": "alunos_ativos",
+        "nome": "Alunos ativos",
+        "usado": 2,
+        "reservado": 0,
+        "limite": 5,
+        "disponivel": 3,
+        "estado": "DISPONIVEL",
+        "unidade": "unidade",
+        "pendentes": 0,
+        "competencia": null
+      },
+      {
+        "codigo": "membros_equipe",
+        "nome": "Membros da equipe",
+        "usado": 1,
+        "reservado": 0,
+        "limite": 1,
+        "disponivel": 0,
+        "estado": "ATINGIDO",
+        "unidade": "unidade",
+        "pendentes": 0,
+        "competencia": null
+      },
+      {
+        "codigo": "armazenamento_mb",
+        "nome": "Fotos de atualização e anamnese (parcial)",
+        "usado": 4000,
+        "reservado": 0,
+        "limite": null,
+        "disponivel": null,
+        "estado": "SEM_LIMITE_CONFIGURADO",
+        "unidade": "bytes",
+        "pendentes": 0,
+        "competencia": null
+      }
+    ]
+  },
+  "funcionalidades": ["PDF", "MOBILIDADE"]
+}

@@ -12,7 +12,7 @@ dados de demonstração.
 | `HmacAssinatura` | Assinatura HMAC-SHA256 do contrato 2.3 (`MÉTODO\nCAMINHO(+query)\nTIMESTAMP\nNONCE\nSHA256(corpo)`). Testada com os dois vetores da 2.5. Biblioteca própria e pequena: o `servirea-comum` exige token do GitHub Packages no build do Docker. |
 | `ChavesDeIntegracao` | Lê as chaves uma vez, na subida; configuração errada derruba a API com mensagem clara. Segredo Base64 de no mínimo 32 bytes, no máximo duas chaves de entrada (troca sem parada). Chave com **três campos** (`id:segredo:PRODUTO`) é recusada: no Saraiva o escopo é da Central. |
 | `IntegracaoSecurityConfig` / `IntegracaoFiltro` | Cadeia própria para `/integracao/**`: sem JWT, sem cookie, sem CSRF, sem sessão. Confere chave, janela de ±300 s, formato, corpo (máx. 1 MiB) e assinatura; só então grava o nonce (tabela `integracao_nonce`, única por chave+nonce). Erros: `401` com `CHAVE_DESCONHECIDA`, `TIMESTAMP_FORA_DA_JANELA`, `ASSINATURA_INVALIDA`, `NONCE_INVALIDO`, `NONCE_REPETIDO`; `503 INTEGRACAO_NAO_CONFIGURADA` se desligada. A autoridade `PERM_INTEGRACAO` só existe para quem passou pelo HMAC; nenhum usuário a tem. |
-| `IntegracaoController` | `GET /integracao/v1/saude`, `GET /recursos`, `POST /instancias` (provisionamento), `GET /instancias/{tenantId}`, `PUT /instancias/{tenantId}/direitos`, e `POST /instancias/{tenantId}/convite-administrador` (contrato v1, seção 5.6, obrigatória para todo aplicativo). |
+| `IntegracaoController` | `GET /integracao/v1/saude`, `GET /recursos`, `POST /instancias` (provisionamento), `GET /instancias/{tenantId}`, `GET /instancias/{tenantId}/consumo` (seção 5.2 deste documento), `PUT /instancias/{tenantId}/direitos`, e `POST /instancias/{tenantId}/convite-administrador` (contrato v1, seção 5.6, obrigatória para todo aplicativo). |
 | `ProvisionamentoService` | Provisionamento idempotente (seção 3). |
 | `DireitosService` | Webhook e sincronização: só versão **maior** altera o snapshot; reenvio idempotente da mesma versão renova `confirmado_em`; versão inferior é ignorada sem alterar o banco. |
 | `SincronizacaoDireitosService` | `GET /integracao/v1/produtos/{produto}/direitos` na subida (em outra thread), a cada 8 h e a cada 30 min enquanto a última rodada falhou. Nunca lança. |
@@ -137,6 +137,53 @@ novo; nada é apagado nem desativado quando o plano cai.
 - Importação de alunos em lote não existe; o lote só desativa. Convites criados pelo provisionamento da Central contam em `membros_equipe`.
 - Testes: `PlanoAplicadoIntegrationTest` (chave ligada) e `PlanoDesligadoIntegrationTest`.
 
+## 5.2. Consumo da instância (`GET /integracao/v1/instancias/{tenantId}/consumo`)
+
+Tela "Consumo da instância" da Central (`central-api-back/docs/consumo-instancias.md`; mesmo formato do Servirea). Mesma
+autenticação das outras rotas (HMAC, nonce e `PERM_INTEGRACAO`), sem parâmetros além do `tenantId` (id da consultoria). Só
+contagens, nada de dado pessoal; não altera nada. Uma leitura só (`REPEATABLE_READ`), com a consultoria do caminho no
+`TenantContext` antes de abrir a sessão; as contagens nativas filtram `consultoria_id` explicitamente.
+
+```json
+{
+  "versaoContrato": 1,
+  "tenantId": "<id da consultoria>",
+  "contratacaoId": "<contratacao_id de direitos_locais>",
+  "consumo": {
+    "planoNome": "Plano Fictício", "versaoDireitos": 3,
+    "direitosConfirmadosEm": "2026-12-04T12:00:00Z", "consultadoEm": "2026-12-04T12:05:00Z",
+    "itens": [
+      {"codigo": "alunos_ativos", "nome": "Alunos ativos", "usado": 2, "reservado": 0, "limite": 5, "disponivel": 3,
+       "estado": "DISPONIVEL", "unidade": "unidade", "pendentes": 0, "competencia": null},
+      {"codigo": "membros_equipe", "nome": "Membros da equipe", "usado": 1, "reservado": 0, "limite": 1, "disponivel": 0,
+       "estado": "ATINGIDO", "unidade": "unidade", "pendentes": 0, "competencia": null},
+      {"codigo": "armazenamento_mb", "nome": "Fotos de atualização e anamnese (parcial)", "usado": 4000, "reservado": 0,
+       "limite": null, "disponivel": null, "estado": "SEM_LIMITE_CONFIGURADO", "unidade": "bytes", "pendentes": 0,
+       "competencia": null}
+    ]
+  },
+  "funcionalidades": ["PDF", "MOBILIDADE"]
+}
+```
+
+> **Armazenamento é parcial (★ 04/12/2026):** `armazenamento_mb` soma só as fotos de atualização e de anamnese ligadas e não removidas. Não entram vídeos/mídia de treino concluído (`sessao_midia`), foto de perfil, uploads ainda sem pergunta nem fotos removidas na fila de limpeza. Por isso o nome diz "(parcial)" e o item não serve para medição nem faturamento. Completar a soma é decisão do Gustavo.
+
+- Exemplo completo (o mesmo que a Central usa no teste dela): `api/src/test/resources/integracao/consumo-exemplo.json`.
+- `usado`, `reservado` e `pendentes` são sempre números (`reservado` e `pendentes` são 0: não há reserva nem foto sem
+  tamanho); `limite` e `disponivel` podem ser nulos (limite ausente = `SEM_LIMITE_CONFIGURADO`, nunca zero).
+  `disponivel = max(0, limite - usado)`; `estado` pela regra do Servirea (`conta/EstadoDoConsumo`: `EXCEDIDO`, `ATINGIDO`,
+  `ATENCAO` a partir de 80% arredondado para cima, `DISPONIVEL`). `competencia` é nula (nenhum item é mensal).
+- `alunos_ativos` e `membros_equipe`: as mesmas contagens do `GET /instancias/{tenantId}` (`IntegracaoRepositorio`) contra os
+  limites de `direitos_locais`.
+- `armazenamento_mb` (código que a Central já usa; valor em **bytes**, a tela converte para MB): soma do `tamanho` das fotos de
+  atualização e de anamnese ligadas a uma resposta e não removidas (`atualizacao_foto`, todas gravam o tamanho desde a V007).
+  Sem limite no plano: o app não barra armazenamento. Não entram a mídia do treino concluído (`sessao_midia`) nem as imagens
+  guardadas no banco (perfil, mural, vitrine, exercício).
+- `funcionalidades`: as de `direitos_locais` em maiúsculas, só as do catálogo (`RecursosDoApp`), sem repetição.
+- Erros: `404 INSTANCIA_NAO_ENCONTRADA` (consultoria desconhecida ou sem linha em `direitos_locais`); os `401` do filtro HMAC;
+  `503 INTEGRACAO_NAO_CONFIGURADA` com a integração desligada.
+- Testes: `IntegracaoCentralIntegrationTest` (`consumo*`: JSON igual ao exemplo, outra consultoria não vaza, 404 e 401).
+
 ## 6. Produção na VPS (Fase 6)
 
 O consultoria-app roda em `https://overtraining.app` (API em `/api`) a partir de imagens do GHCR; o compose, o proxy
@@ -153,13 +200,13 @@ e o `atualizar.sh` estão em `central-api-back/deploy` (`apps/consultoria/`, `pr
 
 ## 7. Fora de escopo (não feito)
 
-- Código de suporte (`/suporte`), endpoint de consumo para a Central (`/consumo`) e relatório de erros (`/erros`).
+- Código de suporte (`/suporte`) e relatório de erros (`/erros`).
 - Aplicar limites e funcionalidades está feito, mas **desligado** (seção 5.1): só vale com `TREINOS_PLANO_APLICAR=true`, depois de
   cadastrar os recursos acima no produto `TREINOS` da Central.
 
 ## 8. Testes
 
 `HmacAssinaturaTest` (vetores do contrato), `ChavesDeIntegracaoTest`, `AcessoPorDireitosTest` e
-`IntegracaoCentralIntegrationTest` (filtro, provisionamento, replay, adoção, direitos, bloqueio, sincronização e Minha conta
+`IntegracaoCentralIntegrationTest` (filtro, provisionamento, replay, adoção, direitos, consumo, bloqueio, sincronização e Minha conta
 contra uma Central de mentira que confere a assinatura). `ArquiteturaTest` e `FlywayMigrationIntegrationTest` foram
 atualizados (`IntegracaoRepositorio` com SQL nativo; 26 migrations).

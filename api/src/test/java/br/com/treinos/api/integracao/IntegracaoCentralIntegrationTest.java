@@ -546,6 +546,85 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(404);
     }
 
+    // ---- consumo ----
+
+    /** Consultoria com alunos, direitos e fotos (uma pasta só); devolve o id. Tamanhos fictícios, em bytes. */
+    private UUID consultoriaComConsumo(int alunos, Map<String, Long> limites, List<String> funcionalidades,
+                                       int... fotosLigadas) throws Exception {
+        JsonNode login = api.novoTreinador();
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+        UUID aluno = null;
+        for (int i = 0; i < alunos; i++) {
+            aluno = api.criarAluno(login, "Aluno Fictício Consumo " + i);
+        }
+        UUID pasta = UUID.randomUUID();
+        jdbc.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício',?,?)",
+                pasta, consultoria, aluno, java.time.LocalDate.of(2026, 11, 1), java.time.LocalDate.of(2026, 11, 28));
+        for (int tamanho : fotosLigadas) {
+            jdbc.update("insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,pergunta_id,tamanho) values (?,?,?,?,'fotos',?)",
+                    UUID.randomUUID(), consultoria, aluno, pasta, tamanho);
+        }
+        // Pendente (sem pergunta) e removida não contam.
+        jdbc.update("insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,tamanho) values (?,?,?,?,7000)",
+                UUID.randomUUID(), consultoria, aluno, pasta);
+        jdbc.update("insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,pergunta_id,tamanho,removida_em) "
+                + "values (?,?,?,?,'fotos',9000,now())", UUID.randomUUID(), consultoria, aluno, pasta);
+        contas.gravarDireitos(new DireitosLocais(consultoria, UUID.randomUUID(), 3, "ATIVA", true, null, null, "ficticio",
+                "Plano Fictício", limites, funcionalidades, Instant.now().truncatedTo(ChronoUnit.MILLIS)));
+        return consultoria;
+    }
+
+    @Test
+    void consumoDevolveOFormatoExatoDoExemploSemVazarOutraConsultoria() throws Exception {
+        UUID a = consultoriaComConsumo(2, Map.of("alunos_ativos", 5L, "membros_equipe", 1L),
+                List.of("pdf", "MOBILIDADE", "CHECKIN", "fora-do-formato", "PDF"), 1500, 2500);
+        // Outra consultoria com números diferentes: nada dela pode aparecer no consumo da primeira.
+        UUID b = consultoriaComConsumo(3, Map.of("alunos_ativos", 100L), List.of("EQUIPE"), 123456);
+
+        JsonNode exemplo = json.readTree(getClass().getResourceAsStream("/integracao/consumo-exemplo.json"));
+        JsonNode resposta = central("GET", "/integracao/v1/instancias/" + a + "/consumo", null, null, 200);
+        DireitosLocais d = contas.direitos(a).orElseThrow();
+        assertThat(resposta.path("tenantId").asString()).isEqualTo(a.toString());
+        assertThat(resposta.path("contratacaoId").asString()).isEqualTo(d.contratacaoId().toString());
+        assertThat(Instant.parse(resposta.path("consumo").path("direitosConfirmadosEm").asString())).isEqualTo(d.confirmadoEm());
+        assertThat(resposta.path("consumo").path("consultadoEm").isString()).isTrue();
+        // Fora ids e horários, a resposta é o exemplo que a Central usa no teste dela (mesmas chaves, nulos inclusive).
+        var normalizada = (tools.jackson.databind.node.ObjectNode) resposta.deepCopy();
+        normalizada.put("tenantId", exemplo.path("tenantId").asString());
+        normalizada.put("contratacaoId", exemplo.path("contratacaoId").asString());
+        ((tools.jackson.databind.node.ObjectNode) normalizada.path("consumo"))
+                .put("direitosConfirmadosEm", exemplo.path("consumo").path("direitosConfirmadosEm").asString())
+                .put("consultadoEm", exemplo.path("consumo").path("consultadoEm").asString());
+        assertThat(normalizada).isEqualTo(exemplo);
+
+        JsonNode deB = central("GET", "/integracao/v1/instancias/" + b + "/consumo", null, null, 200);
+        assertThat(deB.path("consumo").path("itens").get(0).path("usado").asLong()).isEqualTo(3);
+        assertThat(deB.path("consumo").path("itens").get(2).path("usado").asLong()).isEqualTo(123456);
+        assertThat(deB.path("funcionalidades").toString()).isEqualTo("[\"EQUIPE\"]");
+    }
+
+    @Test
+    void consumoDeInstanciaDesconhecidaDa404ESemAssinaturaDa401() throws Exception {
+        assertCodigo(central("GET", "/integracao/v1/instancias/" + UUID.randomUUID() + "/consumo", null, null),
+                404, "INSTANCIA_NAO_ENCONTRADA");
+        // Consultoria que existe, mas sem linha de direitos (não veio da Central): também 404.
+        JsonNode login = api.novoTreinador();
+        UUID semDireitos = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+        assertCodigo(central("GET", "/integracao/v1/instancias/" + semDireitos + "/consumo", null, null),
+                404, "INSTANCIA_NAO_ENCONTRADA");
+
+        String caminho = "/integracao/v1/instancias/" + semDireitos + "/consumo";
+        String ts = agora();
+        String nonce = UUID.randomUUID().toString();
+        String assinatura = HmacAssinatura.assinar(BYTES_A, "GET", caminho, ts, nonce, new byte[0]);
+        assertThat(executar("GET", caminho, new byte[0], null, ts, nonce, assinatura, null).getResponse().getStatus())
+                .isEqualTo(401);
+        assertCodigo(executar("GET", caminho, new byte[0], "entrada-a", ts, nonce, "v1=" + "0".repeat(64), null),
+                401, "ASSINATURA_INVALIDA");
+    }
+
     // ---- direitos ----
 
     @Test
