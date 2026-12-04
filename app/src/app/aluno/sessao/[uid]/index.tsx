@@ -11,7 +11,7 @@ import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
 import { ConcluirTreino } from '../../../../aluno/ConcluirTreino';
 import { DatasDaDivisao } from '../../../../aluno/DatasDaDivisao';
 import { ExerciciosDoDia } from '../../../../aluno/ExerciciosDoDia';
-import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } from '../../../../aluno/exercicio/colunasDoExercicio';
+import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM, TOPO_DA_COLUNA_DO_EXERCICIO } from '../../../../aluno/exercicio/colunasDoExercicio';
 import { ResumoAoVivo } from '../../../../aluno/ResumoAoVivo';
 import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
 import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
@@ -175,8 +175,12 @@ export default function SessaoAluno() {
         </Cartao>
       ) : null}
       {datas.length > 1 ? (
-        <Cartao titulo="Outras datas">
-          <Texto variante="suave">Para registrar este treino em outro dia do período, escolha a data.</Texto>
+        // Rótulo de seção leve, sem a faixa do título do cartão: é apoio, não compete com o começar (limpeza de 04/12).
+        <Cartao>
+          <View style={estilos.rotuloDasDatas}>
+            <Texto variante="secao" nivel={2}>Outras datas</Texto>
+            <Texto variante="suave">Registrar em outro dia</Texto>
+          </View>
           <DatasDaDivisao
             sessao={sessao}
             datas={datas}
@@ -281,10 +285,12 @@ function ArranjoDoDia({ lateral, exercicios, proximo, alturaForaDaRolagem }: {
   if (!temColunasDoAluno(area.faixa)) return <View style={estilos.pilha}>{lateral(false)}{exercicios(false)}</View>;
   const c = proximo ? colunasDoExercicio(area.largura || null, area.faixa, { proximo: true, historico: !!proximo.historico }) : null;
   // A peça de dentro existe sempre (sem apoio ela não desenha nada): abrir ou fechar a 3ª coluna não remonta a lista.
+  // O topo desta rota fica fora da rolagem (como no Exercício): com o grude padrão de 80, um apoio mais baixo que a lista
+  // nascia 64 px abaixo dela (visto em 1920 depois que as Outras datas encolheram, 04/12).
   return (
-    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraDoApoio={c?.apoio} alturaForaDaRolagem={alturaForaDaRolagem}
+    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraDoApoio={c?.apoio} alturaForaDaRolagem={alturaForaDaRolagem} topoDoApoio={TOPO_DA_COLUNA_DO_EXERCICIO}
       apoio={lateral(true)} principal={
-        <PrincipalComApoio larguraDoApoio={c?.extras} rotuloDoApoio="Próximo exercício e histórico" idDoApoio="coluna-do-proximo" alturaForaDaRolagem={alturaForaDaRolagem}
+        <PrincipalComApoio larguraDoApoio={c?.extras} rotuloDoApoio="Próximo exercício e histórico" idDoApoio="coluna-do-proximo" alturaForaDaRolagem={alturaForaDaRolagem} topoDoApoio={TOPO_DA_COLUNA_DO_EXERCICIO}
           principal={exercicios(true)} apoio={proximo && c && c.colunasDosExtras > 0 ? <ColunaDoProximo {...proximo} emDuas={c.colunasDosExtras === 2} /> : null} />
       } />
   );
@@ -298,6 +304,7 @@ const estilos = StyleSheet.create({
   // O principal e o "Treinar de novo" são um grupo: vão menor que o da pilha.
   acoes: { gap: espaco(1) },
   recordes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  rotuloDasDatas: { gap: 2 },
   linhaResumo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   ctaTreino: {
     minHeight: ALVO_TOQUE + 4,
