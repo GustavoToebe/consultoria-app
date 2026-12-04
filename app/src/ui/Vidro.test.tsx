@@ -5,7 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { fundoDoVidro, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
 import { useReduzirTransparencia } from './useReduzirTransparencia';
-import { Vidro, vidroComBlur } from './Vidro';
+import { AlvoDoVidro, Vidro, vidroComBlur } from './Vidro';
 
 // expo-blur é módulo nativo: no Jest, o BlurView vira um View marcado.
 jest.mock('expo-blur', () => {
@@ -13,7 +13,7 @@ jest.mock('expo-blur', () => {
   const { View: V } = require('react-native') as typeof import('react-native');
   return {
     BlurView: (props: object) => createElement(V, { ...props, testID: 'blur' }),
-    BlurTargetView: V,
+    BlurTargetView: (props: object) => createElement(V, { ...props, testID: 'alvo-do-vidro' }),
   };
 });
 const mockContraste = { valor: 'PADRAO' };
@@ -85,5 +85,20 @@ describe('Vidro', () => {
     const blur = raiz.root.findAllByProps({ testID: 'blur' })[0];
     expect(blur.props.blurTarget).toBe(alvo);
     expect(blur.props.blurMethod).toBe('dimezisBlurViewSdk31Plus');
+  });
+});
+
+describe('AlvoDoVidro', () => {
+  // Bug de 04/12: no Android o `BlurTargetView` guarda os filhos num `FrameLayout` comum, que ignora o `zIndex` e o overflow
+  // do React Native; o balão do ⓘ do topo do exercício abria por trás do conteúdo. Um `View` de verdade (sem achatar) entre
+  // o alvo e os filhos devolve o empilhamento do RN.
+  it('os filhos ficam num View que o Fabric não achata, para o zIndex valer dentro do alvo', () => {
+    const alvo = createRef<View>();
+    let raiz!: ReactTestRenderer;
+    act(() => { raiz = create(<AlvoDoVidro ref={alvo} style={{ flex: 1 }}><View testID="filho" /></AlvoDoVidro>); });
+    const dono = raiz.root.findAllByType(View).find((v) => v.props.testID === 'alvo-do-vidro')!;
+    const internos = dono.findAllByType(View).filter((v) => v !== dono && v.props.collapsable === false);
+    expect(internos).toHaveLength(1);
+    expect(internos[0]!.findAllByProps({ testID: 'filho' }).length).toBeGreaterThan(0);
   });
 });
