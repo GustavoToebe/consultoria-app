@@ -1,6 +1,6 @@
 # Limpeza do app do aluno (04/12)
 
-Situação: Em revisão (PR aberto pela sessão principal: #a preencher) · Onde: branch `feat/aluno-limpeza` · Atualizado: 04/12/2026
+Situação: Em revisão (PR aberto pela sessão principal: #149) · Onde: branch `feat/aluno-limpeza` · Atualizado: 04/12/2026
 
 ## Objetivo
 Tirar do app do aluno o que sobra e confunde: textos repetidos, cartões pintados e balões, sem mudar regra, API nem dado. Seis partes do Histórico, do treino e da Conta, mais a Mobilidade (com plano próprio).
@@ -25,7 +25,7 @@ Tirar do app do aluno o que sobra e confunde: textos repetidos, cartões pintado
 - [x] Mobilidade: datas da mobilidade e da água no padrão das Outras datas (`aluno/DatasDaMobilidade`) e ✓ do item na regra de 11/11 (neutro no já feito, verde só no recém-marcado; D9 daquele plano) — plano próprio em [mobilidade-aluno-redesenho.md](mobilidade-aluno-redesenho.md) (branch `feat/mobilidade-aluno-redesenho`, commits 326713ce, 75739fb1, integrada aqui)
 - [x] 7. Integração das branches `feat/aluno-limpeza-{fisica,peso,datas,registros,conta}` e da mobilidade em `feat/aluno-limpeza`, com merge da `origin/main` — commit 18522e4f
 - [x] 8. Verificações no `feat/aluno-limpeza` já com a `origin/main` e o ✓ da Mobilidade (04/12): `tsc --noEmit` sem erro; `eslint` sem erro (12 avisos antigos em specs e testes que esta frente não tocou); jest 698 suítes e 17.531 testes; e2e das specs da área mais Mobilidade, Água, Dieta, Redes sociais e Comunidade, 521 testes: 450 passaram, 69 pulados (capturas só com pasta definida), 2 falharam na primeira rodada: `agua-do-aluno` esperava a frase "1 aguardando envio.", que a Conta nova não tem mais (spec ajustado para o selo "salvo no aparelho", passa) e `cores-historico-dieta` (escuro, 390), intermitente, que passou sozinha. Capturas locais em `capturas/aluno-limpeza` (fora do git) e 13 escolhidas em `app/e2e-capturas/aluno-limpeza`
-- [ ] 9. PR — #a preencher
+- [ ] 9. PR — #149
 
 ## Fora do escopo
 - "Meta: X kg · faltam Y kg" no peso: o app só guarda a direção da meta (`MetaDoPeso` = `REDUZIR`/`AUMENTAR`/`SEM_META`); precisa de um alvo em kg salvo em algum lugar (API, migration). Decisão de produto do Gustavo (em Pendências soltas).
