@@ -72,7 +72,7 @@ import { useCarregar } from '../../ui/useCarregar';
 /**
  * Histórico: o que ainda está só no aparelho, os treinos registrados no período escolhido (a pasta em uso, a anterior ou
  * os últimos 30 dias; Frente G, D15), o progresso por exercício, o peso (lista e gráfico) e a avaliação física. Cada
- * cartão diz na faixa o período que mostra. O período dos Registros fica no painel "Filtros de registros" (`ui/BarraDeFiltros`):
+ * cartão diz o período que mostra (os Registros, na barra das abas desde 04/12). O período dos Registros fica no painel "Filtros de registros" (`ui/BarraDeFiltros`):
  * é obrigatório (D5 de `docs/planos/filtros-laterais.md`), então o padrão não conta nem vira etiqueta e "Limpar filtros"
  * volta a ele. Estado local da tela, como antes.
  *
@@ -176,6 +176,7 @@ export default function HistoricoAluno() {
       {falhas.length ? <Botao rotulo="Tentar enviar de novo" tipo="secundario" cheio aoTocar={() => void tentarDeNovo()} /> : null}
     </Cartao>
   ) : null;
+  const chipsDoFiltro = chipsDoPeriodoDoHistorico(periodo, opcoesDoPeriodo);
   const cartaoDeRegistros = (
     <Cartao
       titulo="Registros e cargas"
@@ -184,8 +185,9 @@ export default function HistoricoAluno() {
       <BarraDosRegistros visao={visao} aoMudar={setVisao} periodo={rotuloDoPeriodo(periodo, de, ate)}
         filtros={(pilula) => (opcoesDoPeriodo.length > 1 ? (
           <BarraDeFiltros<PeriodoDoHistorico | null> valor={escolhido} limpo={null} aoAplicar={setEscolhido}
-            chips={chipsDoPeriodoDoHistorico(periodo, opcoesDoPeriodo)} aoTirar={() => setEscolhido(null)}
-            painelLateral={{ titulo: 'Filtros de registros' }} antes={pilula} arranjo="linhaUnica"
+            chips={chipsDoFiltro} aoTirar={() => setEscolhido(null)}
+            // Sem filtro, pílula e "Filtros" numa linha; com ele, as etiquetas descem inteiras (na linha única elas vazam em 390).
+            painelLateral={{ titulo: 'Filtros de registros' }} antes={pilula} arranjo={chipsDoFiltro.length ? undefined : 'linhaUnica'}
             seletores={(f, mudar) => (
               <GrupoDoPainel titulo="Datas" primeiro>
                 <Escolha rotulo="Período" opcoes={opcoesDoPeriodo} valor={periodoValido(f, pasta, anterior)} aoMudar={mudar} />
@@ -212,7 +214,7 @@ export default function HistoricoAluno() {
         <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />}
           pecas={semanasDoHistorico(historico.dados, { de, ate }, hoje).map((s) => ({
             chave: s.inicio, peso: pesoDaSemana(s),
-            conteudo: <RegistrosPorSemana dias={s.dias} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />,
+            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />,
           }))} />
       ) : null}
     </Cartao>

@@ -44,6 +44,6 @@ const estilos = StyleSheet.create({
   // As abas rolam por dentro: precisam de uma largura de partida para não sumir na linha que quebra.
   abas: { flexGrow: 1, flexBasis: 180, minWidth: 180 },
   resto: { flexShrink: 1, maxWidth: '100%', justifyContent: 'center', minHeight: 46 },
-  pilula: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: espaco(1.25), maxWidth: '100%' },
+  pilula: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 999, paddingVertical: 3, paddingHorizontal: espaco(1.25), maxWidth: '100%' },
   textoDaPilula: { fontFamily: fontes.semi, flexShrink: 1 },
 });

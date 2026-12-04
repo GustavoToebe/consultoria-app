@@ -23,6 +23,8 @@ type SessaoDoDia = DiaDeTreino['sessoes'][number];
 
 interface Props {
   dias: DiaDeTreino[];
+  /** Todos os dias do período, quando `dias` é só uma semana (as colunas do PC): decide se o único treino nasce aberto. */
+  doPeriodo?: DiaDeTreino[];
   /** Nome da divisão da sessão (o mesmo das "Cargas por divisão"), para a mesma letra e a mesma cor. */
   nomeDaSessao: (s: SessaoDoDia) => string;
   letras: ReadonlyMap<string, string>;
@@ -38,12 +40,13 @@ interface Props {
  * texto curto ("WS 3 × 10 · 40 kg"). Sem a grade dos dias nem o "Fora do período": a linha já diz o dia. A cor da divisão
  * (D13) fica na barra da esquerda. A ficha do treinador continua com a `treinador/HistoricoPorSemana`.
  */
-export function RegistrosPorSemana({ dias, nomeDaSessao, letras, periodo, hoje }: Props) {
+export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, periodo, hoje }: Props) {
   const semanas = semanasDoHistorico(dias, periodo, hoje);
   const animar = usePrimeiraLista(semanas.length > 0, semanas.map((s) => s.inicio).join('|'));
-  const treinos = semanas.flatMap((s) => s.dias.flatMap((d) => d.sessoes.map((x) => ({ chave: `${d.data}:${x.planoVersaoId}:${x.sessaoUid}`, data: d.data, sessao: x }))));
-  // Nascem fechadas; um treino só nasce aberto (`docs/design-e-front.md` 4.8).
-  const secoes = useSecoesAbertas(treinos.map((t) => t.chave));
+  const treinos = semanas.flatMap(treinosDaSemanaComChave);
+  // Nascem fechadas; um treino só no período inteiro nasce aberto (`docs/design-e-front.md` 4.8). Nas colunas cada semana é
+  // uma peça: a conta usa o período todo, senão toda semana com um treino nasceria aberta só no PC.
+  const secoes = useSecoesAbertas(semanasDoHistorico(doPeriodo ?? dias, periodo, hoje).flatMap(treinosDaSemanaComChave).map((t) => t.chave));
   return (
     <View style={estilos.lista}>
       {semanas.map((semana, i) => (
@@ -63,6 +66,9 @@ export function RegistrosPorSemana({ dias, nomeDaSessao, letras, periodo, hoje }
     </View>
   );
 }
+
+const treinosDaSemanaComChave = (s: { dias: DiaDeTreino[] }) =>
+  s.dias.flatMap((d) => d.sessoes.map((x) => ({ chave: `${d.data}:${x.planoVersaoId}:${x.sessaoUid}`, data: d.data, sessao: x })));
 
 function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar }: {
   data: string; sessao: SessaoDoDia; nome: string; letra: string | null; aberta: boolean; aoAlternar: () => void;
