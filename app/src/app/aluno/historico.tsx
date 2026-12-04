@@ -26,7 +26,6 @@ import { chipsDoPeriodoDoHistorico } from '../../dominio/filtrosDosCartoes';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import {
   DIAS_DO_HISTORICO,
-  fraseDoHistorico,
   intervaloDoPeriodo,
   letrasDasDivisoes,
   opcoesDePeriodo,
@@ -47,8 +46,7 @@ import { CargasPorDivisao } from '../../treinador/CargasPorDivisao';
 import { CartaoAvaliacaoFisica } from '../../treinador/CartaoAvaliacaoFisica';
 import { CartaoPeso } from '../../treinador/CartaoPeso';
 import { CartaoProgresso } from '../../treinador/CartaoProgresso';
-import { VISOES, type VisaoRegistros } from '../../treinador/CartaoRegistros';
-import { HistoricoPorSemana } from '../../treinador/HistoricoPorSemana';
+import { type VisaoRegistros } from '../../treinador/CartaoRegistros';
 import { Escolha } from '../../ui/Escolha';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
@@ -64,7 +62,9 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
+import { BarraDosRegistros } from '../../aluno/historico/BarraDosRegistros';
 import { ColunasDoHistorico } from '../../aluno/historico/ColunasDoHistorico';
+import { RegistrosPorSemana } from '../../aluno/historico/RegistrosPorSemana';
 import { CorpoDoHistorico } from '../../aluno/historico/CorpoDoHistorico';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../ui/useCarregar';
@@ -72,7 +72,7 @@ import { useCarregar } from '../../ui/useCarregar';
 /**
  * Histórico: o que ainda está só no aparelho, os treinos registrados no período escolhido (a pasta em uso, a anterior ou
  * os últimos 30 dias; Frente G, D15), o progresso por exercício, o peso (lista e gráfico) e a avaliação física. Cada
- * cartão diz na faixa o período que mostra. O período dos Registros fica no painel "Filtros de registros" (`ui/BarraDeFiltros`):
+ * cartão diz o período que mostra (os Registros, na barra das abas desde 04/12). O período dos Registros fica no painel "Filtros de registros" (`ui/BarraDeFiltros`):
  * é obrigatório (D5 de `docs/planos/filtros-laterais.md`), então o padrão não conta nem vira etiqueta e "Limpar filtros"
  * volta a ele. Estado local da tela, como antes.
  *
@@ -176,23 +176,24 @@ export default function HistoricoAluno() {
       {falhas.length ? <Botao rotulo="Tentar enviar de novo" tipo="secundario" cheio aoTocar={() => void tentarDeNovo()} /> : null}
     </Cartao>
   ) : null;
+  const chipsDoFiltro = chipsDoPeriodoDoHistorico(periodo, opcoesDoPeriodo);
   const cartaoDeRegistros = (
     <Cartao
       titulo="Registros e cargas"
-      periodo={rotuloDoPeriodo(periodo, de, ate)}
       acoes={divisoes.length ? <NoPlano funcionalidade="PDF"><Botao rotulo="PDF" tipo="secundario" Icone={FileDown} carregando={gerando} aoTocar={pdf} /></NoPlano> : null}>
-      {opcoesDoPeriodo.length > 1 ? (
-        <BarraDeFiltros<PeriodoDoHistorico | null> valor={escolhido} limpo={null} aoAplicar={setEscolhido}
-          chips={chipsDoPeriodoDoHistorico(periodo, opcoesDoPeriodo)} aoTirar={() => setEscolhido(null)}
-          painelLateral={{ titulo: 'Filtros de registros' }}
-          seletores={(f, mudar) => (
-            <GrupoDoPainel titulo="Datas" primeiro>
-              <Escolha rotulo="Período" opcoes={opcoesDoPeriodo} valor={periodoValido(f, pasta, anterior)} aoMudar={mudar} />
-            </GrupoDoPainel>
-          )} />
-      ) : null}
-      <Abas abas={VISOES} ativa={visao} aoMudar={setVisao} />
-      {historico.dados && historico.dados.length ? <Texto numerico variante="pequeno">{fraseDoHistorico(visao, de, ate)}</Texto> : null}
+      {/* Abas, período e "Filtros" numa barra só (04/12; `aluno/historico/BarraDosRegistros`). */}
+      <BarraDosRegistros visao={visao} aoMudar={setVisao} periodo={rotuloDoPeriodo(periodo, de, ate)}
+        filtros={(pilula) => (opcoesDoPeriodo.length > 1 ? (
+          <BarraDeFiltros<PeriodoDoHistorico | null> valor={escolhido} limpo={null} aoAplicar={setEscolhido}
+            chips={chipsDoFiltro} aoTirar={() => setEscolhido(null)}
+            // Sem filtro, pílula e "Filtros" numa linha; com ele, as etiquetas descem inteiras (na linha única elas vazam em 390).
+            painelLateral={{ titulo: 'Filtros de registros' }} antes={pilula} arranjo={chipsDoFiltro.length ? undefined : 'linhaUnica'}
+            seletores={(f, mudar) => (
+              <GrupoDoPainel titulo="Datas" primeiro>
+                <Escolha rotulo="Período" opcoes={opcoesDoPeriodo} valor={periodoValido(f, pasta, anterior)} aoMudar={mudar} />
+              </GrupoDoPainel>
+            )} />
+        ) : null)} />
       {semConexao ? <Texto variante="suave">Sem conexão: o histórico do servidor aparece quando voltar a internet.</Texto> : null}
       {historico.erro && !semConexao ? <MensagemErro texto={textoDoErro(historico.erro)} erro={historico.erro} tentarDeNovo={historico.recarregar} /> : null}
       {!historico.dados && historico.carregando ? <Esqueleto /> : null}
@@ -210,10 +211,10 @@ export default function HistoricoAluno() {
           pecas={divisoes.map((d) => ({ chave: d.chave, peso: pesoDaDivisao(d), conteudo: <CargasPorDivisao divisoes={[d]} letras={letras} nascemAbertas /> }))} />
       ) : null}
       {historico.dados && visao === 'dia' ? (
-        <ColunasDoHistorico umaColuna={<HistoricoPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />}
+        <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />}
           pecas={semanasDoHistorico(historico.dados, { de, ate }, hoje).map((s) => ({
             chave: s.inicio, peso: pesoDaSemana(s),
-            conteudo: <HistoricoPorSemana dias={s.dias} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />,
+            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />,
           }))} />
       ) : null}
     </Cartao>

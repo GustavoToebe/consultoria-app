@@ -131,7 +131,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByLabel('Cargas de Supino de teste', { exact: true }).getByText('132,3 lb', { exact: true })).toBeVisible();
     await expect(page.getByText(/ kg/)).toHaveCount(0);
     await page.getByText('Por dia', { exact: true }).click();
-    await expect(page.getByText(/WS 100 lb × 8/)).toBeVisible();
+    // Um treino só no "Por dia": a linha nasce aberta, com as séries em texto curto (04/12: "WS 1 × 8 · 100 lb").
+    await expect(page.getByText(/^WS \d+ × 8 · 100 lb$/)).toBeVisible();
     await semEstourar(page);
 
     // Voltar a kg: a mesma série mostra 45,35 kg e nada foi reenviado em outra unidade.

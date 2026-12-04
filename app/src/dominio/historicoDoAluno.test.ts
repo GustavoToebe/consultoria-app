@@ -1,11 +1,11 @@
-import type { DiaDeTreino } from '../api/tipos';
+import type { DiaDeTreino, SerieFeita } from '../api/tipos';
 import { hojeEmBrasilia } from './financeiro';
 import {
   corDaLetra,
-  fraseDoHistorico,
   intervaloDoPeriodo,
   letraDaDivisaoNoHistorico,
   letrasDasDivisoes,
+  linhaDoTreino,
   opcoesDePeriodo,
   partesDaData,
   pastaAnterior,
@@ -14,6 +14,7 @@ import {
   rotuloDosExerciciosDoProgresso,
   rotuloDoPeriodo,
   semanasDoHistorico,
+  seriesDoRegistro,
   tituloDaSemana,
   treinosDaSemana,
 } from './historicoDoAluno';
@@ -54,13 +55,6 @@ describe('período do histórico', () => {
     expect(intervaloDoPeriodo('ULTIMOS_30', '2026-11-03', atual, null)).toEqual({ de: '2026-10-05', ate: '2026-11-03' });
     expect(rotuloDoPeriodo('PASTA_ATUAL', '2026-10-01', '2026-10-31')).toBe('Pasta em uso: 01/10 a 31/10');
     expect(rotuloDoPeriodo('ULTIMOS_30', '2026-10-05', '2026-11-03')).toBe('Últimos 30 dias: 05/10 a 03/11');
-  });
-
-  test('frase do que está mostrando, por visão', () => {
-    expect(fraseDoHistorico('divisao', '2026-10-01', '2026-10-31')).toBe(
-      'Mostrando a carga de trabalho de cada exercício por divisão, de 01/10 a 31/10. Carga e reps contam só as séries de trabalho.',
-    );
-    expect(fraseDoHistorico('dia', '2026-10-01', '2026-10-31')).toContain('agrupados por semana');
   });
 
   test('desde o primeiro registro', () => {
@@ -134,6 +128,60 @@ describe('semana → dia', () => {
   test('partes da data', () => {
     expect(partesDaData('2026-10-07')).toEqual({ sigla: 'QUA', dia: '07', mes: 'out', nomeDoDia: 'quarta' });
     expect(partesDaData('2026-10-11').sigla).toBe('DOM');
+  });
+});
+
+describe('linha do treino no "Por dia" do aluno', () => {
+  test('data curta, a divisão com a letra do histórico e os exercícios', () => {
+    // 2026-12-04 é sexta.
+    expect(linhaDoTreino('2026-12-04', 'Treino A - Upper', 'A', 1)).toEqual({
+      data: 'Sex 04/12', divisao: 'Treino A · Upper', resumo: '1 exercício', nome: 'sexta, 04/12/2026, Treino A · Upper, 1 exercício',
+    });
+    expect(linhaDoTreino('2026-12-05', 'Treino B', 'B', 2).data).toBe('Sáb 05/12');
+    expect(linhaDoTreino('2026-12-06', 'Treino B', 'B', 2).resumo).toBe('2 exercícios');
+    expect(linhaDoTreino('2026-12-06', 'Treino B', 'B', 2).divisao).toBe('Treino B');
+    expect(linhaDoTreino('2026-12-08', 'Treino B', 'B', 0).data).toBe('Ter 08/12');
+  });
+
+  test('a letra que vale é a do histórico (A2), e o nome sem letra ganha a dela', () => {
+    expect(linhaDoTreino('2026-12-04', 'Treino A - Pernas', 'A2', 1).divisao).toBe('Treino A2 · Pernas');
+    expect(linhaDoTreino('2026-12-04', 'A - Peito', 'A', 1).divisao).toBe('Treino A · Peito');
+    expect(linhaDoTreino('2026-12-04', 'Divisão C: Ombros', 'C', 1).divisao).toBe('Treino C · Ombros');
+    expect(linhaDoTreino('2026-12-04', 'Peito e tríceps', 'B', 1).divisao).toBe('Treino B · Peito e tríceps');
+    // "Treino Abdômen" não diz letra: o nome fica inteiro.
+    expect(linhaDoTreino('2026-12-04', 'Treino Abdômen', 'C', 1).divisao).toBe('Treino C · Treino Abdômen');
+    // Sem letra (nome que o histórico não conhece), só o nome.
+    expect(linhaDoTreino('2026-12-04', 'Peito e tríceps', null, 1).divisao).toBe('Peito e tríceps');
+  });
+
+  test('o dia do plano no nome sai: a data de verdade já está na linha', () => {
+    expect(linhaDoTreino('2026-12-04', 'Segunda - Treino A - Peito', 'A', 1).divisao).toBe('Treino A · Peito');
+  });
+});
+
+describe('séries do registro em texto curto', () => {
+  const s = (extra: Partial<SerieFeita> = {}): SerieFeita => ({
+    id: 'x', serieUid: 's', tipo: 'WS', trabalho: true, carga: 40, unidade: 'kg', repeticoes: 10, concluida: true, observacao: null, ...extra,
+  });
+  const vazia = s({ tipo: 'Aquecimento', trabalho: false, carga: null, repeticoes: null, concluida: false });
+
+  test('séries iguais seguidas viram "3 × 10 · 40 kg"; a série sem dado nenhum não aparece', () => {
+    expect(seriesDoRegistro([vazia, s(), s(), s()], 'kg')).toEqual(['WS 3 × 10 · 40 kg']);
+    expect(seriesDoRegistro([s({ carga: 22.5, repeticoes: 12 }), s({ carga: 22.5, repeticoes: 12 }), s({ carga: 20 })], 'kg')).toEqual(['WS 2 × 12 · 22,5 kg', 'WS 1 × 10 · 20 kg']);
+    // Mesmo número, tipos diferentes: grupos separados, na ordem feita.
+    expect(seriesDoRegistro([s({ tipo: 'Aquecimento', carga: 20, repeticoes: 15 }), s(), s()], 'kg')).toEqual(['Aquecimento 1 × 15 · 20 kg', 'WS 2 × 10 · 40 kg']);
+    expect(seriesDoRegistro([s(), s()], 'lb')).toEqual(['WS 2 × 10 · 88,2 lb']);
+  });
+
+  test('o que não é carga e repetições continua no texto de sempre (D4)', () => {
+    expect(seriesDoRegistro([s({ carga: null, repeticoes: null })], 'kg')).toEqual(['WS feito, sem carga']);
+    expect(seriesDoRegistro([s({ carga: 40, repeticoes: null })], 'kg')).toEqual(['WS 40 kg × sem repetições']);
+    expect(seriesDoRegistro([s({ unidade: 'nenhuma', carga: null, repeticoes: 15 })], 'kg')).toEqual(['WS 15']);
+  });
+
+  test('sem nada registrado, lista vazia (a tela diz "—")', () => {
+    expect(seriesDoRegistro([vazia], 'kg')).toEqual([]);
+    expect(seriesDoRegistro([], 'kg')).toEqual([]);
   });
 });
 

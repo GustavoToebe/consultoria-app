@@ -1,7 +1,10 @@
-import type { DiaDeTreino } from '../api/tipos';
+import type { DiaDeTreino, SerieFeita } from '../api/tipos';
+import { foiEmPlacas } from './cargaEmPlacas';
 import { corDaDivisao } from './corDaSerie';
 import { dataParaTela, diaDaSemanaIso, somarDias } from './formatos';
 import { partesDaDivisao } from './relatorio';
+import { textoDaSerieFeita } from './treinoConcluidoNaFicha';
+import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
 
 /**
@@ -68,14 +71,6 @@ const ddmm = (iso: string) => dataParaTela(iso).slice(0, 5);
 export function rotuloDoPeriodo(periodo: PeriodoDoHistorico, de: string, ate: string): string {
   const nome = periodo === 'PASTA_ATUAL' ? 'Pasta em uso' : periodo === 'PASTA_ANTERIOR' ? 'Pasta anterior' : `Últimos ${DIAS_DO_HISTORICO} dias`;
   return `${nome}: ${ddmm(de)} a ${ddmm(ate)}`;
-}
-
-/** A frase do que "Registros e cargas" mostra, conforme a visão. */
-export function fraseDoHistorico(visao: 'divisao' | 'dia', de: string, ate: string): string {
-  const periodo = `de ${ddmm(de)} a ${ddmm(ate)}`;
-  return visao === 'dia'
-    ? `Mostrando os dias com treino ${periodo}, do mais recente ao mais antigo, agrupados por semana.`
-    : `Mostrando a carga de trabalho de cada exercício por divisão, ${periodo}. Carga e reps contam só as séries de trabalho.`;
 }
 
 /** Os períodos fixos dos outros cartões do Histórico (o que cada busca realmente traz). */
@@ -167,6 +162,54 @@ export function tituloDaSemana(s: Pick<SemanaDoHistorico, 'inicio' | 'fim'>): st
 export function treinosDaSemana(s: Pick<SemanaDoHistorico, 'dias'>): string {
   const n = s.dias.reduce((total, d) => total + d.sessoes.length, 0);
   return n === 1 ? '1 treino' : `${n} treinos`;
+}
+
+/* ---------------- "Por dia" do aluno: uma linha por treino (04/12) ---------------- */
+
+/** "Treino A - ", "Divisão C: ", "A - " no começo do nome (a letra que o nome diz, trocada pela do histórico). */
+const LETRA_NO_NOME = /^(?:(?:treino|divis[aã]o)\s+)?[a-z]\d*\s*(?:[-–—·:|]\s*|$)/i;
+
+export interface LinhaDoTreino {
+  /** "Sex 04/12". */
+  data: string;
+  /** "Treino A · Upper": a letra do histórico (D13) e o resto do nome; o dia do plano no nome sai. */
+  divisao: string;
+  /** "1 exercício". */
+  resumo: string;
+  /** Nome lido: "sexta, 04/12/2026, Treino A · Upper, 1 exercício". */
+  nome: string;
+}
+
+/** A linha que abre os exercícios de um treino no "Por dia" do aluno: "Sex 04/12 · Treino A · Upper · 1 exercício". */
+export function linhaDoTreino(iso: string, nomeDaDivisao: string, letra: string | null, exercicios: number): LinhaDoTreino {
+  const { nomeDoDia } = partesDaData(iso);
+  const data = `${nomeDoDia.charAt(0).toUpperCase()}${nomeDoDia.slice(1, 3)} ${ddmm(iso)}`;
+  const titulo = partesDaDivisao(nomeDaDivisao).titulo;
+  const resto = letra ? titulo.replace(LETRA_NO_NOME, '') : titulo;
+  const divisao = letra ? [`Treino ${letra}`, resto].filter(Boolean).join(' · ') : titulo;
+  const resumo = `${exercicios} ${exercicios === 1 ? 'exercício' : 'exercícios'}`;
+  return { data, divisao, resumo, nome: `${nomeDoDia}, ${dataParaTela(iso)}, ${divisao}, ${resumo}` };
+}
+
+/** Série que só existe no plano: nada marcado, sem carga nem repetição ("Aquecimento —" não aparece). */
+const semDado = (s: SerieFeita) => !s.concluida && s.carga == null && s.repeticoes == null && !s.etapas?.length;
+/** Série que cabe no "3 × 10 · 40 kg": carga e repetições em kg (etapas, placas e sem carga ficam no texto de sempre). */
+const simples = (s: SerieFeita) => !s.etapas && !foiEmPlacas(s) && s.unidade !== 'nenhuma' && s.carga != null && s.repeticoes != null;
+
+/**
+ * As séries de um exercício no "Por dia" do aluno, uma linha por grupo: séries iguais seguidas (tipo, carga e repetições)
+ * viram "WS 3 × 10 · 40 kg"; o resto sai como sempre (`textoDaSerieFeita`: etapas, placas, "feito, sem carga"). Só conta o
+ * que veio da API; a série sem dado nenhum não aparece.
+ */
+export function seriesDoRegistro(series: readonly SerieFeita[], unidade: UnidadeDeCarga): string[] {
+  const grupos: { s: SerieFeita; n: number }[] = [];
+  for (const s of series.filter((x) => !semDado(x))) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && simples(s) && simples(ultimo.s) && ultimo.s.tipo === s.tipo && ultimo.s.carga === s.carga && ultimo.s.repeticoes === s.repeticoes) ultimo.n++;
+    else grupos.push({ s, n: 1 });
+  }
+  return grupos.map(({ s, n }) =>
+    simples(s) ? `${s.tipo?.trim() || 'Série'} ${n} × ${s.repeticoes} · ${textoDaCarga(s.carga, unidade)}` : textoDaSerieFeita(s, unidade));
 }
 
 /* ---------------- letra e cor da divisão (D13) ---------------- */
