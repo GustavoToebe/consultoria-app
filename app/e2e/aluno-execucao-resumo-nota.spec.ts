@@ -160,6 +160,51 @@ for (const largura of [390, 1280]) {
   }
 }
 
+/**
+ * Bug de 04/12 (Android): o balão do ⓘ do volume abria POR TRÁS do título do exercício. O `toBeVisible` não pega isso (o
+ * elemento existe e tem caixa): aqui o balão é conferido por oclusão, pelo elemento que está no topo em cada ponto dele,
+ * inclusive sobre o título e o conteúdo logo abaixo do topo. Fecha com toque fora e com o Esc.
+ */
+for (const largura of [390, 1280]) {
+  for (const tema of ['ESCURO', 'CLARO'] as const) {
+    test(`ⓘ do volume no exercício: balão legível por cima de tudo (${largura} px, ${tema.toLowerCase()})`, async ({ page }) => {
+      const api = await abrir(page, largura, tema);
+      await page.goto('/aluno/sessao/sx/sxe1?data=2026-10-19');
+      await expect(page.getByRole('heading', { name: 'Supino de teste', level: 1 })).toBeVisible();
+      await capturar(page, 'info-antes', largura, tema);
+
+      await page.getByRole('button', { name: 'Como o volume é contado', exact: true }).click();
+      const balao = page.getByText('Volume = carga × repetições das séries feitas. Exercícios sem carga não entram.').last();
+      await expect(balao).toBeVisible();
+      const caixa = (await balao.boundingBox())!;
+      const titulo = (await page.getByRole('heading', { name: 'Supino de teste', level: 1 }).boundingBox())!;
+      // O balão desce sobre a região do conteúdo: o teste só vale se ele realmente cobre a área do título.
+      expect(caixa.y + caixa.height).toBeGreaterThan(titulo.y);
+
+      // Pontos do texto do balão: o que está no topo de cada um tem de ser o próprio balão, nunca o conteúdo de baixo.
+      const cobertos = await balao.evaluate((no) => {
+        const r = no.getBoundingClientRect();
+        const pontos = [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.5, 0.2], [0.5, 0.8]];
+        return pontos.filter(([fx, fy]) => {
+          const topo = document.elementFromPoint(r.left + r.width * fx!, r.top + r.height * fy!);
+          return !topo || !no.contains(topo);
+        }).length;
+      });
+      expect(cobertos).toBe(0);
+      await capturar(page, 'info-depois', largura, tema);
+
+      // Toque fora fecha (no celular e no PC); Esc também.
+      await page.mouse.click(5, 400);
+      await expect(balao).toBeHidden();
+      await page.getByRole('button', { name: 'Como o volume é contado', exact: true }).click();
+      await expect(balao).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(balao).toBeHidden();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
 test('"Continuar" não reinicia a duração', async ({ page }) => {
   await abrir(page, 390);
   await page.goto(LISTA);

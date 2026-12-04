@@ -1,5 +1,5 @@
 import { BlurTargetView, BlurView } from 'expo-blur';
-import type { ReactNode, Ref, RefObject } from 'react';
+import type { ComponentProps, ReactNode, Ref, RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
@@ -57,10 +57,21 @@ export function Vidro({ estilo, children, intensidade = 50, alvo, ref, ...resto 
   );
 }
 
-/** O conteúdo que passa por baixo de um vidro no Android (ref para o `alvo`); nas outras plataformas é um `View`. */
-export const AlvoDoVidro = BlurTargetView;
+/**
+ * O conteúdo que passa por baixo de um vidro no Android (ref para o `alvo`); nas outras plataformas é um `View`. No Android
+ * o `BlurTargetView` guarda os filhos num `FrameLayout` comum, que ignora o `zIndex` e o overflow do React Native (o balão do
+ * ⓘ do topo abria por trás do conteúdo): o `View` de dentro, sem achatar, devolve o empilhamento do RN.
+ */
+export function AlvoDoVidro({ children, ...resto }: ComponentProps<typeof BlurTargetView>) {
+  return (
+    <BlurTargetView {...resto}>
+      <View collapsable={false} style={estilos.dentro}>{children}</View>
+    </BlurTargetView>
+  );
+}
 
 const estilos = StyleSheet.create({
   // As camadas do blur seguem o raio da peça.
   recorte: { overflow: 'hidden' },
+  dentro: { flex: 1 },
 });
