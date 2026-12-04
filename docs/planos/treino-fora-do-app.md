@@ -28,7 +28,7 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 - [x] 2. Camada do Android (`aluno/treinoForaDoApp`): canais, categorias, apresentação e cancelamento, tratador único, permissão — commit 51af091b
 - [x] 3. Integração: a tela do exercício publica a série em foco, o provedor sincroniza, ouve o toque e mostra/oculta a barra — commit 51af091b
 - [x] 4. Preferências › Treino (aluno) + e2e + aviso de permissão — commit 51af091b
-- [ ] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 aberto (commit 51af091b); achados da revisão independente corrigidos (D12 a D14, commit seguinte a f2f45a6d); falta a CI verde
+- [x] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 (commits 51af091b e 4b8b452a, achados da revisão independente corrigidos: D12 a D14); CI `testar-app` verde em 04/12. Falta conferir no aparelho Android real e a decisão do Gustavo sobre a vibração legada (MEDIA x FRACA)
 - [ ] 6. Etapa 2 (APK novo): `setUsesChronometer`/`setChronometerCountDown`, Live Updates no Android 16+, preferência "Contagem regressiva ao vivo" — PR separado, não gerar APK sem o ok
 
 ## Fora do escopo
