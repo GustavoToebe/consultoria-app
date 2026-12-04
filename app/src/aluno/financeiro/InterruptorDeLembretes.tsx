@@ -3,11 +3,14 @@ import { useRef } from 'react';
 import { lembretesDoAluno, definirLembretesDoAluno } from '../../api/rotas';
 import { ErroApi } from '../../api/cliente';
 import { useAviso } from '../../ui/Aviso';
-import { Interruptor } from '../../ui/Campos';
+import { Switch } from '../../components/ui/switch';
+import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { useCarregar } from '../../ui/useCarregar';
 import { useSessao } from '../../sessao/SessaoProvider';
+
+const ROTULO = 'Receber lembretes de pagamento por e-mail';
 
 /**
  * "Receber lembretes de pagamento por e-mail" no cartão "Meu plano": o aluno desliga (e liga de novo) os lembretes só
@@ -42,12 +45,10 @@ export function InterruptorDeLembretes() {
         ocupado.current = false;
       });
   };
+  // Linha de configuração (a de Aparência e preferências): nome em peso normal, o interruptor à direita, sem texto de apoio.
   return (
-    <Interruptor
-      rotulo="Receber lembretes de pagamento por e-mail"
-      valor={dados.receber}
-      aoMudar={mudar}
-      ajuda="Vale só para você e dá para mudar quando quiser."
-    />
+    <LinhaDeConfiguracao nome={ROTULO} forma="interruptor">
+      <Switch checked={dados.receber} onCheckedChange={mudar} accessibilityLabel={ROTULO} />
+    </LinhaDeConfiguracao>
   );
 }

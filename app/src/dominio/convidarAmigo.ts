@@ -6,9 +6,8 @@ import { ErroApi } from '@plataforma/web';
  */
 
 export const TITULO_DO_CONVITE = 'Convidar um amigo';
-export const DESCRICAO_DO_CONVITE = 'Mande o seu link de inscrição para quem também quer treinar.';
-export const PRIVACIDADE_DO_CONVITE =
-  'Quando alguém se inscrever pelo seu link, o seu treinador vê que foi você. Você não vê quem se inscreveu.';
+export const DESCRICAO_DO_CONVITE = 'Mande seu link para quem quer treinar também.';
+export const PRIVACIDADE_DO_CONVITE = 'Seu treinador vê que a indicação foi sua; você não vê quem se inscreveu.';
 
 export type SituacaoDoConvite = 'oculto' | 'carregando' | 'erro' | 'pronto';
 

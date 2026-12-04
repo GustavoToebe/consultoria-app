@@ -321,14 +321,14 @@ test('503 RETORNO_INDISPONIVEL no envio: volta ao estado de chave desligada, sem
   await expect(page.getByText(/Falha ao enviar|aguardando envio/)).toHaveCount(0);
   const aposOErro = leituras();
 
-  // Pela navegação do app (sem recarregar a página, que reabriria a sessão): Conta e "Sincronizar agora".
+  // Pela navegação do app (sem recarregar a página, que reabriria a sessão): na Conta, "Sincronizado" e, sem nada para
+  // enviar, nem "Sincronizar agora" (04/12: o botão só aparece com pendência ou falha).
   await page.getByRole('link', { name: 'Conta', exact: true }).click();
-  await expect(page.getByText('Tudo o que você registrou já está com o seu treinador.')).toBeVisible();
+  await expect(page.getByTestId('secao-app').getByText('Sincronizado', { exact: true })).toBeVisible();
   await expect(page.getByText(/Conclusão do treino,/)).toHaveCount(0);
   await expect(page.getByText(/Falha ao enviar|aguardando envio|com falha/)).toHaveCount(0);
   await expect(page.getByText('Tentar de novo')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sincronizar agora' }).click();
-  await expect(page.getByRole('button', { name: 'Sincronizar agora' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Sincronizar agora' })).toHaveCount(0);
   // Sem segunda chamada: nem o envio nem a leitura das conclusões do servidor.
   expect(posts()).toHaveLength(1);
   expect(leituras()).toBe(aposOErro);

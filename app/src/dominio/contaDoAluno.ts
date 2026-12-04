@@ -1,9 +1,8 @@
 import type { ContratoDoAlunoResumo } from '../api/contratos';
-import type { PeriodoDoPlano, SituacaoDaContratacao } from '../api/financeiroTipos';
+import type { SituacaoDaContratacao } from '../api/financeiroTipos';
 import { dataEmBrasilia } from './agendaPresencial';
 import { apelidoParaEnviar } from './comunidade';
 import { linkParaFalarComOTreinador } from './contatoDaConsultoria';
-import { rotuloDaPeriodicidade } from './financeiro';
 import { dataCurta, dataParaTela } from './formatos';
 import { corpoDoPerfil, perfilMudou, type CorpoDoPerfil, type EdicaoDoPerfil, type PreferenciasLidas } from './perfilDaComunidade';
 import { redesPreenchidas, type LinkDeRede } from './redesSociais';
@@ -12,34 +11,36 @@ import { redesPreenchidas, type LinkDeRede } from './redesSociais';
 // nos domínios dele (meusDados, perfilDaComunidade, financeiro); aqui ficam a ordem das seções, os resumos das linhas, a
 // máscara de leitura do CPF e o que o "Salvar" do Meu perfil manda.
 
-export type ChaveDaSecao = 'perfil' | 'consultoria' | 'app' | 'plano' | 'contratos' | 'convite' | 'dados' | 'privacidade' | 'seguranca';
+export type ChaveDaSecao = 'perfil' | 'consultoria' | 'plano' | 'contratos' | 'convite' | 'app' | 'privacidade' | 'seguranca' | 'perigo';
 
 /**
- * Os cartões da Conta na ordem de leitura (28/11): a do DOM, a do celular e a das colunas empilhadas da web. `coluna` prende
- * o cartão a uma coluna nas colunas empilhadas (`aluno/inicio/ColunasMedidas`): o Perfil no topo da primeira e "Sua
- * consultoria", logo depois dele, no topo da segunda (com 2 ou 3 colunas). O título é o do cartão (o Perfil não mostra o
- * dele: a foto e o nome já são o topo).
+ * Os cartões da Conta na ordem de leitura (04/12): a do DOM, a do celular e a das colunas empilhadas da web. `coluna` prende
+ * o cartão a uma coluna nas colunas empilhadas (`aluno/inicio/ColunasMedidas`): o Perfil (com Meus dados e, logo abaixo, o
+ * Ciclo) no topo da primeira e "Sua consultoria", logo depois dele, no topo da segunda (com 2 ou 3 colunas). O título é o do
+ * cartão: o Perfil não mostra o dele (a foto e o nome já são o topo) e "Excluir minha conta" fica num cartão sem título, por
+ * último, longe do "Sair" (zona de perigo).
  */
 export const SECOES_DA_CONTA: readonly { chave: ChaveDaSecao; titulo: string; coluna?: number }[] = [
   { chave: 'perfil', titulo: 'Perfil', coluna: 0 },
   { chave: 'consultoria', titulo: 'Sua consultoria', coluna: 1 },
-  { chave: 'app', titulo: 'App' },
   { chave: 'plano', titulo: 'Meu plano' },
   { chave: 'contratos', titulo: 'Meus contratos' },
   { chave: 'convite', titulo: 'Convidar um amigo' },
-  { chave: 'dados', titulo: 'Meus dados' },
+  { chave: 'app', titulo: 'App' },
   { chave: 'privacidade', titulo: 'Privacidade' },
-  { chave: 'seguranca', titulo: 'Segurança' },
+  { chave: 'seguranca', titulo: 'Conta' },
+  { chave: 'perigo', titulo: '' },
 ];
 
 /**
  * Os cartões que existem agora, na ordem (a tela usa a mesma lista). Os que dependem do que a tela já sabe seguem as regras
- * de sempre: o plano só com o financeiro ligado (sem internet ele diz que espera a conexão); dados e convite só com internet
- * ou com o dado já lido (o convite também some com o 404 da consultoria sem link); contratos e "Sua consultoria" só quando
- * marcados (ausente = não existe). Perfil, App, Privacidade e Segurança sempre têm linha (Trocar foto, Aparência, Termos, Sair).
+ * de sempre: o plano só com o financeiro ligado (sem internet ele diz que espera a conexão); o convite só com internet ou
+ * com o dado já lido (também some com o 404 da consultoria sem link); contratos e "Sua consultoria" só quando marcados
+ * (ausente = não existe); a zona de perigo só com sessão no servidor (`perigo`; ausente = existe). Perfil, App, Privacidade
+ * e Conta sempre têm linha (a foto, Aparência, Termos, Sair).
  */
-export function secoesVisiveis(existe: { plano: boolean; dados: boolean; convite: boolean; contratos?: boolean; consultoria?: boolean }) {
-  const visivel: Record<string, boolean> = { contratos: false, consultoria: false, ...existe };
+export function secoesVisiveis(existe: { plano: boolean; convite: boolean; contratos?: boolean; consultoria?: boolean; perigo?: boolean }) {
+  const visivel: Record<string, boolean> = { contratos: false, consultoria: false, perigo: true, ...existe };
   return SECOES_DA_CONTA.filter((s) => (s.chave in visivel ? visivel[s.chave] : true));
 }
 
@@ -79,12 +80,10 @@ const SITUACAO_DO_PLANO: Record<SituacaoDaContratacao, { texto: string; tom: 'su
   ENCERRADA: { texto: 'Encerrado', tom: 'neutro' },
 };
 
-/** Selo do cabeçalho ("Trimestral · Ativo", no tom da situação do plano); sem plano contratado, nada. */
-export function seloDoPlano(plano: { periodicidade: PeriodoDoPlano; situacao: SituacaoDaContratacao; contratoFechado?: boolean } | null | undefined) {
+/** Selo do cabeçalho do perfil: só a situação do plano ("Ativo", no tom dela; o nome do plano fica no "Meu plano"); sem plano, nada. */
+export function seloDoPlano(plano: { situacao: SituacaoDaContratacao } | null | undefined) {
   if (!plano) return null;
-  const situacao = SITUACAO_DO_PLANO[plano.situacao] ?? { texto: '—', tom: 'neutro' as const };
-  // No contrato fechado a periodicidade não se aplica: o selo diz que é um contrato.
-  return { texto: `${plano.contratoFechado ? 'Contrato' : rotuloDaPeriodicidade(plano.periodicidade)} · ${situacao.texto}`, tom: situacao.tom };
+  return SITUACAO_DO_PLANO[plano.situacao] ?? { texto: '—', tom: 'neutro' as const };
 }
 
 /** Resumo da linha "Perfil na comunidade": o apelido, ou "Sem apelido". */

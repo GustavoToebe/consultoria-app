@@ -54,16 +54,17 @@ const VAO = espaco(3);
 const semConexao = (erro: unknown) => erro instanceof ErroApi && erro.semConexao;
 
 /**
- * Conta do aluno (23/11, `docs/planos/conta-do-aluno.md`; cartões em 28/11): um cartão por assunto, com o título no próprio
- * cartão, na ordem de `dominio/contaDoAluno.SECOES_DA_CONTA`: Perfil (foto, nome, e-mail, selo do plano, "Trocar foto" e a
- * linha "Perfil na comunidade"), Sua consultoria (WhatsApp e redes; só com algum dos dois), App, Meu plano, Meus contratos,
- * Convidar um amigo, Meus dados (com o Ciclo), Privacidade e Segurança (com "Excluir minha conta" na última linha). A tela lê
+ * Conta do aluno (23/11, `docs/planos/conta-do-aluno.md`; cartões em 28/11; ordem de 04/12): um cartão por assunto, com o
+ * título no próprio cartão, na ordem de `dominio/contaDoAluno.SECOES_DA_CONTA`: Perfil (a foto, que troca a foto, nome,
+ * e-mail, selo da situação do plano e as linhas "Meus dados" e "Perfil na comunidade"; o Ciclo logo abaixo), Sua consultoria
+ * (WhatsApp e redes; só com algum dos dois), Meu plano (com os lembretes), Meus contratos, Convidar um amigo, App, Privacidade,
+ * Conta (Trocar senha e Sair) e, por último e sozinho, "Excluir minha conta" (zona de perigo, longe do Sair). A tela lê
  * uma vez o que as linhas, o cabeçalho e as folhas mostram (meus dados, perfil da Comunidade, convite e uso das fotos) e passa
  * a eles. Os detalhes (Meu perfil, Meus dados, Trocar senha, Aparência) abrem em folha: painel à direita no PC, folha de baixo
  * no celular; ficam fora do arranjo, para cruzar a largura não perder o que foi digitado. Na web (contêiner do treinador) os
  * cartões vão em colunas empilhadas pela altura medida (`ColunasMedidas`, a variante da `ui/Alvenaria` do Início e da Dieta:
- * o peso estimado não acompanha o Meu plano com N cobranças nem o Ciclo e deixava buraco): 1 no celular, 2 na faixa normal, 3
- * na larga e na ultralarga (`dominio/colunasDaConta`), o Perfil no topo da primeira e "Sua consultoria" no da segunda.
+ * o peso estimado não acompanha o Meu plano com N cobranças nem o Ciclo e deixava buraco): 1 no celular, 2 na faixa normal
+ * e na larga, 3 na ultralarga (`dominio/colunasDaConta`), o Perfil no topo da primeira e "Sua consultoria" no da segunda.
  * `?secao=meu-perfil` (atalho da Comunidade) abre o Meu perfil no interruptor.
  */
 export function TelaDaConta() {
@@ -98,11 +99,11 @@ export function TelaDaConta() {
   const temMeusDados = online && !semConexao(dados.erro);
   const secoes = secoesVisiveis({
     plano: financeiro.habilitado,
-    // O cartão de Meus dados também leva o Ciclo, que só depende da internet.
-    dados: temMeusDados || online,
     convite: convite !== 'oculto',
     contratos: existeContratosNaConta(sessao.contratosHabilitados, online, contratos),
     consultoria: !!contato,
+    // Sem sessão no servidor (modo offline) não há exclusão: o cartão nem existe (vazio deixaria um vão).
+    perigo: !sessao.offline,
   });
   const titulo = (chave: ChaveDaSecao) => secoes.find((s) => s.chave === chave)?.titulo ?? '';
 
@@ -116,10 +117,15 @@ export function TelaDaConta() {
 
   // O conteúdo de cada cartão; a ordem e a coluna fixa vêm de `secoes` (só entra o que existe: peça vazia deixaria um vão).
   const conteudo: Record<ChaveDaSecao, () => ReactNode> = {
+    // O Ciclo vem logo depois do perfil (é em "Meus dados" que mora o sexo) e só aparece às vezes: mesma peça, sem vão vazio.
     perfil: () => (
-      <CabecalhoDoPerfil nome={nome} email={sessao.usuario?.email} plano={financeiro.habilitado ? financeiro.dados?.plano : null} online={online}>
-        {temLinhaDoPerfil ? <LinhaDaConta titulo="Perfil na comunidade" resumo={resumoDoPerfil} Icone={Users} aoTocar={() => setAberto('perfil')} /> : null}
-      </CabecalhoDoPerfil>
+      <View style={estilos.pilha}>
+        <CabecalhoDoPerfil nome={nome} email={sessao.usuario?.email} plano={financeiro.habilitado ? financeiro.dados?.plano : null} online={online}>
+          {temMeusDados ? <LinhaDaConta titulo="Meus dados" resumo={resumoDeMeusDados} Icone={IdCard} aoTocar={() => setAberto('dados')} /> : null}
+          {temLinhaDoPerfil ? <LinhaDaConta titulo="Perfil na comunidade" resumo={resumoDoPerfil} Icone={Users} aoTocar={() => setAberto('perfil')} /> : null}
+        </CabecalhoDoPerfil>
+        <CartaoCiclo />
+      </View>
     ),
     consultoria: () => (
       <SecaoDaConta chave="consultoria" titulo={titulo('consultoria')}>
@@ -152,17 +158,6 @@ export function TelaDaConta() {
       </SecaoDaConta>
     ),
     convite: () => <CartaoConvidarAmigo situacao={convite} link={indicacao.dados?.link} erro={indicacao.erro} recarregar={indicacao.recarregar} />,
-    // O Ciclo vem logo depois de "Meus dados" (é lá que mora o sexo) e só aparece às vezes: mesma peça, sem vão vazio.
-    dados: () => (
-      <View style={estilos.pilha}>
-        {temMeusDados ? (
-          <SecaoDaConta chave="dados" titulo={titulo('dados')}>
-            <LinhaDaConta titulo="Meus dados" resumo={resumoDeMeusDados} Icone={IdCard} aoTocar={() => setAberto('dados')} />
-          </SecaoDaConta>
-        ) : null}
-        <CartaoCiclo />
-      </View>
-    ),
     privacidade: () => (
       <SecaoDaConta chave="privacidade" titulo={titulo('privacidade')}>
         {usoAparece ? <CartaoUsoDeImagem carga={uso} /> : null}
@@ -172,13 +167,11 @@ export function TelaDaConta() {
     // Sem sessão no servidor (modo offline) só o "Sair": trocar a senha e excluir a conta são no servidor.
     seguranca: () => (
       <SecaoDaConta chave="seguranca" titulo={titulo('seguranca')}>
-        {sessao.offline ? null : (
-          <LinhaDaConta titulo="Trocar senha" resumo="Senha atual e a nova; as outras sessões são encerradas" Icone={KeyRound} aoTocar={() => setAberto('senha')} />
-        )}
+        {sessao.offline ? null : <LinhaDaConta titulo="Trocar senha" Icone={KeyRound} aoTocar={() => setAberto('senha')} />}
         <LinhaDaConta titulo="Sair" rotulo="Sair" Icone={LogOut} semSeta aoTocar={() => setConfirmandoSaida(true)} />
-        {sessao.offline ? null : <LinhaExcluirConta />}
       </SecaoDaConta>
     ),
+    perigo: () => <SecaoDaConta chave="perigo"><LinhaExcluirConta /></SecaoDaConta>,
   };
   // Na ordem de leitura (o DOM e o celular seguem esta ordem); a coluna de cada uma sai da altura medida.
   const pecas: PecaMedida[] = secoes.map((s) => ({ chave: s.chave, coluna: s.coluna, conteudo: conteudo[s.chave]() }));
@@ -204,9 +197,9 @@ export function TelaDaConta() {
 }
 
 /**
- * As peças em colunas empilhadas pela faixa da `Tela` (`dominio/colunasDaConta`: 1 no celular, 2 na normal, 3 na larga e na
- * ultralarga). Sem `congelar`: meus dados, perfil e convite chegam da API depois do primeiro desenho. Fica dentro da `Tela`,
- * para ler a faixa dela. `conta-coluna-<chave>` é o que o e2e mede (`e2e/alturasDeColunas`).
+ * As peças em colunas empilhadas pela faixa da `Tela` (`dominio/colunasDaConta`: 1 no celular, 2 na normal e na larga, 3 na
+ * ultralarga). Sem `congelar`: meus dados, perfil e convite chegam da API depois do primeiro desenho. Fica dentro da
+ * `Tela`, para ler a faixa dela. `conta-coluna-<chave>` é o que o e2e mede (`e2e/alturasDeColunas`).
  */
 function SecoesEmColunas({ pecas }: { pecas: readonly PecaMedida[] }) {
   const faixa = useFaixaDaTela();
