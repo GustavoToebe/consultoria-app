@@ -1,5 +1,6 @@
 import { cancelarLembretesAtualizacao } from '../aluno/atualizacao/lembretes';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import { removerNotificacoesDoTreino } from '../aluno/treinoForaDoApp/notificacoes';
 import { apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import type { RepositorioLocal } from './repositorioLocal';
@@ -7,6 +8,7 @@ import type { RepositorioLocal } from './repositorioLocal';
 /** "Sair" e sessão recusada: os lembretes locais (atualização e compromisso) são cancelados, o resto vem das outras camadas. */
 jest.mock('../aluno/atualizacao/lembretes', () => ({ cancelarLembretesAtualizacao: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/compromissos/lembretes', () => ({ encerrarLembretesDeCompromisso: jest.fn(() => Promise.resolve()) }));
+jest.mock('../aluno/treinoForaDoApp/notificacoes', () => ({ removerNotificacoesDoTreino: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(() => Promise.resolve()) }));
 jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
@@ -25,6 +27,8 @@ describe('limparDadosDoAluno', () => {
     await limparDadosDoAluno('u1', motivo, repo as unknown as RepositorioLocal);
     expect(cancelarLembretesAtualizacao).toHaveBeenCalledWith('u1');
     expect(encerrarLembretesDeCompromisso).toHaveBeenCalledWith('u1');
+    // a fixa do treino em andamento e o aviso do descanso não sobram para o próximo usuário do aparelho
+    expect(removerNotificacoesDoTreino).toHaveBeenCalledWith('u1');
     expect(motivo === 'sair' ? repo.apagarTudo : repo.reterSoAFila).toHaveBeenCalledTimes(1);
   });
 
@@ -42,6 +46,7 @@ describe('limparDadosDoAluno', () => {
 
   it('falha ao cancelar os lembretes não impede de apagar o resto', async () => {
     jest.mocked(encerrarLembretesDeCompromisso).mockRejectedValueOnce(new Error('sem notificações'));
+    jest.mocked(removerNotificacoesDoTreino).mockRejectedValueOnce(new Error('sem notificações'));
     const repo = repositorioFalso();
     await expect(limparDadosDoAluno('u1', 'sair', repo as unknown as RepositorioLocal)).resolves.toBeUndefined();
     expect(repo.apagarTudo).toHaveBeenCalledTimes(1);

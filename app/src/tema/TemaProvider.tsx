@@ -18,7 +18,7 @@ import {
 } from '../dominio/preferencias';
 import { criarModoDoEditorDaConta, efeitosDoAparelho } from '../offline/modoDoEditorDaConta';
 import { useSessao } from '../sessao/SessaoProvider';
-import { definirVibracaoLigada } from '../ui/vibrar';
+import { definirIntensidadeDaVibracao } from '../ui/vibrar';
 import { criarArmazemDePreferencias } from './armazemDePreferencias';
 import {
   coresDaAcao,
@@ -204,7 +204,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
   }, [valor.modo, valor.cores, valor.marca]);
 
   useEffect(() => {
-    definirVibracaoLigada(preferencias.vibracao);
+    definirIntensidadeDaVibracao(preferencias.vibracao);
   }, [preferencias.vibracao]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

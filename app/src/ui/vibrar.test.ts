@@ -1,14 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
-import { definirVibracaoLigada, vibrar } from './vibrar';
+import { definirIntensidadeDaVibracao, vibrar } from './vibrar';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()), notificationAsync: jest.fn(() => Promise.resolve()),
-  ImpactFeedbackStyle: { Light: 'leve' }, NotificationFeedbackType: { Success: 'sucesso' },
+  ImpactFeedbackStyle: { Light: 'leve', Medium: 'media', Heavy: 'forte' }, NotificationFeedbackType: { Success: 'sucesso' },
 }));
 
 afterEach(() => {
-  definirVibracaoLigada(true);
+  definirIntensidadeDaVibracao('MEDIA');
+  jest.useRealTimers();
   jest.restoreAllMocks();
   jest.clearAllMocks();
 });
@@ -18,19 +19,30 @@ it('não chama vibração na web', () => {
   expect(Haptics.impactAsync).not.toHaveBeenCalled();
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
 });
-it('usa feedback leve e sucesso no celular', () => {
+it('a intensidade escolhe o estilo: fraca leve, média média, forte pesada', () => {
   jest.replaceProperty(Platform, 'OS', 'android');
-  vibrar.leve(); vibrar.sucesso();
-  expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
-  expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+  definirIntensidadeDaVibracao('FRACA'); vibrar.leve();
+  definirIntensidadeDaVibracao('MEDIA'); vibrar.leve();
+  definirIntensidadeDaVibracao('FORTE'); vibrar.leve();
+  expect((Haptics.impactAsync as jest.Mock).mock.calls.map((c) => c[0])).toEqual(['leve', 'media', 'forte']);
 });
-it('não vibra quando a pessoa desligou a vibração, e volta a vibrar ao ligar', () => {
+it('o sucesso forte vibra três vezes, uma por passo do padrão', () => {
+  jest.useFakeTimers();
   jest.replaceProperty(Platform, 'OS', 'android');
-  definirVibracaoLigada(false);
+  definirIntensidadeDaVibracao('FORTE');
+  vibrar.sucesso();
+  expect(Haptics.notificationAsync).toHaveBeenCalledWith('sucesso');
+  expect(Haptics.impactAsync).not.toHaveBeenCalled();
+  jest.advanceTimersByTime(300);
+  expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+});
+it('sem vibração não vibra, e volta a vibrar ao escolher outra intensidade', () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  definirIntensidadeDaVibracao('SEM');
   vibrar.leve(); vibrar.sucesso();
   expect(Haptics.impactAsync).not.toHaveBeenCalled();
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
-  definirVibracaoLigada(true);
+  definirIntensidadeDaVibracao('FRACA');
   vibrar.leve();
   expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
 });
