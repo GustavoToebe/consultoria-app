@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { router, usePathname } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hojeIso } from '../../dominio/formatos';
 import { exercicioParaVoltar, treinoIniciado, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
@@ -49,6 +49,10 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
   const [atuais, setAtuais] = useState<Record<string, string>>({});
   const [publicada, setPublicada] = useState<SerieEmFoco | null>(null);
   const [tinhaAndamento, setTinhaAndamento] = useState(false);
+  // Fora das dependências do valor: navegar não refaz o contexto.
+  const caminho = usePathname();
+  const caminhoAtual = useRef(caminho);
+  useEffect(() => { caminhoAtual.current = caminho; }, [caminho]);
   const treino = pacote?.pacote.treino ?? null;
   const hoje = hojeIso();
   const andamento = useMemo(() => {
@@ -95,7 +99,10 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
       // Sem o exercício em memória (app reaberto ou recarregado), o primeiro por fazer, como a barra: nunca a lista.
       const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
       const alvo = exercicioUid ?? exercicioParaVoltar(andamento.sessao, (s) => feitas.has(s));
-      router.push(caminhoDaSessao(andamento.sessao.uid, andamento.data, alvo ?? undefined));
+      const destino = caminhoDaSessao(andamento.sessao.uid, andamento.data, alvo ?? undefined);
+      // Já na tela do exercício (toque na notificação com ela aberta): não empilha a mesma tela de novo.
+      if (typeof destino === 'string' && destino.split('?')[0] === caminhoAtual.current) return;
+      router.push(destino);
     },
     descartar: async () => {
       if (!andamento) return false;

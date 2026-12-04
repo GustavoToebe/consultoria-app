@@ -4,9 +4,14 @@ import { act, create } from 'react-test-renderer';
 import type { SerieEmFoco } from '../../dominio/treinoForaDoApp';
 import { ProvedorDoTreinoEmAndamento, useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+import { router } from 'expo-router';
+
+let mockCaminho = '/aluno';
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, usePathname: () => mockCaminho }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }));
-jest.mock('../useSessaoDoDia', () => ({ caminhoDaSessao: (s: string) => `/aluno/sessao/${s}` }));
+jest.mock('../useSessaoDoDia', () => ({
+  caminhoDaSessao: (s: string, d: string, e?: string) => `/aluno/sessao/${s}${e ? `/${e}` : ''}?data=${d}`,
+}));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ retornoHabilitado: true }) }));
 jest.mock('../../dominio/formatos', () => ({ hojeIso: () => '2026-12-04' }));
 let mockInicios: Record<string, string> = {};
@@ -69,5 +74,28 @@ describe('ProvedorDoTreinoEmAndamento: série em foco', () => {
     expect(valorAtual().andamento).toBeNull();
     act(() => valorAtual().publicarSerieEmFoco(PUBLICADA));
     expect(valorAtual().serieEmFoco).toBeNull();
+  });
+});
+
+describe('ProvedorDoTreinoEmAndamento: voltar ao treino', () => {
+  beforeEach(() => {
+    mockInicios = { 'v1|s1|2026-12-04': new Date().toISOString() };
+    jest.mocked(router.push).mockClear();
+  });
+
+  it('de outra tela, abre o exercício', () => {
+    mockCaminho = '/aluno';
+    montar();
+    act(() => valorAtual().voltarAoTreino('e2'));
+    expect(router.push).toHaveBeenCalledWith('/aluno/sessao/s1/e2?data=2026-12-04');
+  });
+
+  it('já no exercício (toque na notificação com ele aberto), não empilha a mesma tela', () => {
+    mockCaminho = '/aluno/sessao/s1/e2';
+    montar();
+    act(() => valorAtual().voltarAoTreino('e2'));
+    expect(router.push).not.toHaveBeenCalled();
+    act(() => valorAtual().voltarAoTreino('e1'));
+    expect(router.push).toHaveBeenCalledWith('/aluno/sessao/s1/e1?data=2026-12-04');
   });
 });

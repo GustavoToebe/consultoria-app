@@ -17,6 +17,15 @@ export async function lerPermissaoDeNotificacao(): Promise<EstadoDaPermissao> {
   return Notifications ? estadoDe(await Notifications.getPermissionsAsync()) : 'indisponivel';
 }
 
+/**
+ * O aparelho nunca mostrou o pedido (`undetermined`: o Android guarda que já perguntou). Só aí o app pede sozinho (D9); depois de
+ * uma recusa, mesmo com `canAskAgain`, só o botão das preferências pede.
+ */
+export async function permissaoNuncaPedida(): Promise<boolean> {
+  const Notifications = await carregarNotificacoes();
+  return !!Notifications && (await Notifications.getPermissionsAsync()).status === 'undetermined';
+}
+
 /** Pede a permissão (o canal do treino é criado antes: no Android 13 o pedido só aparece com canal existente). */
 export async function pedirPermissaoDeNotificacao(): Promise<EstadoDaPermissao> {
   const Notifications = await carregarNotificacoes();

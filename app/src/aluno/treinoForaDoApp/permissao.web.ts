@@ -4,6 +4,7 @@ import type { EstadoDaPermissao } from './permissao';
 export type { EstadoDaPermissao } from './permissao';
 export async function lerPermissaoDeNotificacao(): Promise<EstadoDaPermissao> { return 'indisponivel'; }
 export async function pedirPermissaoDeNotificacao(): Promise<EstadoDaPermissao> { return 'indisponivel'; }
+export async function permissaoNuncaPedida(): Promise<boolean> { return false; }
 export async function abrirConfiguracoesDoAndroid(): Promise<void> { }
 
 const NA_WEB = {

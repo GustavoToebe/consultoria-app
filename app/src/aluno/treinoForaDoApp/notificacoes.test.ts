@@ -118,17 +118,27 @@ describe('fim do descanso', () => {
       identifier: idDoAvisoDeDescanso(u),
       content: {
         title: 'Descanso acabou às 15:34', body: 'Próximo: Série 3 de 4 · Supino reto', data: { tipo: 'treino-fim-do-descanso' },
-        sound: false, categoryIdentifier: 'fim-do-descanso',
+        // `sound: false` sem vibração faria o expo-notifications chamar setSilent (sem som, vibração nem pop-up, por cima do canal)
+        sound: true, vibrate: [0, 250, 120, 250], categoryIdentifier: 'fim-do-descanso',
       },
       trigger: { type: 'date', date: new Date(quando), channelId: CANAL_ALTO.id },
     }]);
   });
 
-  it('canal de importância padrão, sem som e sem vibração', async () => {
+  it('canal de importância padrão, sem som e sem vibração: o canal silencia, o conteúdo não (nunca cai em setSilent)', async () => {
     await aplicarPlanoDeNotificacoes(novoUsuario(), plano({ fixa: null, fim: comFim(em(60_000), CANAL_BARRA_MUDO) }));
     expect(N.setNotificationChannelAsync).toHaveBeenCalledWith(CANAL_BARRA_MUDO.id, {
       name: CANAL_BARRA_MUDO.nome, importance: 5, sound: null, enableVibrate: false, vibrationPattern: undefined,
     });
+    const conteudo = agendados()[0].content as { sound?: unknown; vibrate?: unknown };
+    expect(conteudo.sound).toBe(true);
+    expect(conteudo.vibrate).toBeUndefined();
+  });
+
+  it('sem som e com vibração: o conteúdo leva a vibração e não pede som (Android 7, sem canal)', async () => {
+    const canal: CanalDoAvisoDeDescanso = { ...CANAL_ALTO, id: 'fim-do-descanso-alta-mudo-media', som: false };
+    await aplicarPlanoDeNotificacoes(novoUsuario(), plano({ fixa: null, fim: comFim(em(60_000), canal) }));
+    expect(agendados()[0].content).toMatchObject({ sound: false, vibrate: [0, 250, 120, 250] });
   });
 
   it('reagendar cancela o aviso anterior de mesmo id e agenda de novo; igual não reagenda, forcar reagenda', async () => {

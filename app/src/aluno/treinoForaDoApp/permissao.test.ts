@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { createElement } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import {
-  abrirConfiguracoesDoAndroid, lerPermissaoDeNotificacao, pedirPermissaoDeNotificacao, useEstadoDaPermissao,
+  abrirConfiguracoesDoAndroid, lerPermissaoDeNotificacao, pedirPermissaoDeNotificacao, permissaoNuncaPedida, useEstadoDaPermissao,
   type EstadoDaPermissao,
 } from './permissao';
 
@@ -46,7 +46,20 @@ describe('lerPermissaoDeNotificacao', () => {
     });
     expect(await modulo.lerPermissaoDeNotificacao()).toBe('indisponivel');
     expect(await modulo.pedirPermissaoDeNotificacao()).toBe('indisponivel');
+    expect(await modulo.permissaoNuncaPedida()).toBe(false);
     jest.dontMock('expo-constants'); jest.dontMock('react-native'); jest.dontMock('expo-notifications');
+  });
+});
+
+describe('permissaoNuncaPedida', () => {
+  it.each([
+    [true, permissao(false, 'undetermined', true)],
+    [false, permissao(false, 'denied', true)], // já recusou uma vez: o app não pede sozinho de novo
+    [false, permissao(false, 'denied', false)],
+    [false, permissao(true, 'granted', true)],
+  ])('%s', async (esperado, resposta) => {
+    N.getPermissionsAsync.mockResolvedValueOnce(resposta);
+    expect(await permissaoNuncaPedida()).toBe(esperado);
   });
 });
 

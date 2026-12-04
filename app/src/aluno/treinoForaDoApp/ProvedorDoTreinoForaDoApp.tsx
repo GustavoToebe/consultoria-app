@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { planoDeNotificacoes, type PlanoDeNotificacoes, type ReacaoAoToque } from '../../dominio/treinoForaDoApp';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -7,7 +7,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from '../barra/TreinoEmAndamento';
 import { aplicarPlanoDeNotificacoes, ouvirToqueDoTreino, removerNotificacoesDoTreino } from './notificacoes';
-import { useEstadoDaPermissao } from './permissao';
+import { permissaoNuncaPedida, useEstadoDaPermissao } from './permissao';
 
 /** Quanto tempo um toque que chegou antes de o treino existir (partida a frio) espera por ele. */
 export const VALIDADE_DO_TOQUE_PENDENTE_MS = 15_000;
@@ -26,11 +26,15 @@ function abrirNoTreino(em: ValorDoTreinoEmAndamento | null): boolean {
  * do fim do descanso em dia com o treino (`planoDeNotificacoes`, regra pura) e trata o toque nelas. Só existe treino em
  * andamento com a chave "Concluir treino" da consultoria (D10), então sem ela nada é mostrado. O toque nunca marca série
  * (D2: só a tela do exercício grava): abre a execução no exercício em foco; o "+30 s" só estende o descanso. Sem módulo nativo
- * (web, Expo Go) a camada `./notificacoes` não faz nada.
+ * (Expo Go) a camada `./notificacoes` não faz nada. Só Android: no iPhone as preferências que desligam isto não aparecem.
  */
 export function ProvedorDoTreinoForaDoApp() {
+  return Platform.OS === 'android' ? <ProvedorNoAndroid /> : null;
+}
+
+function ProvedorNoAndroid() {
   const em = useTreinoEmAndamentoAtual();
-  const { descanso, ajustarDescanso } = useAluno();
+  const { descanso, ajustarDescanso, carregando } = useAluno();
   const { preferencias } = useTema();
   const { usuario } = useSessao();
   const { estado, pedir, atualizar } = useEstadoDaPermissao();
@@ -39,6 +43,7 @@ export function ProvedorDoTreinoForaDoApp() {
   const serie = em?.serieEmFoco ?? null;
   const terminaEm = descanso?.terminaEm ?? null;
   const permitido = estado === 'concedida';
+  const permissaoLida = estado !== null;
 
   // O que o toque lê na hora em que chega (o ouvinte nasce uma vez só).
   const recente = useRef({ em, descanso, ajustarDescanso });
@@ -46,6 +51,7 @@ export function ProvedorDoTreinoForaDoApp() {
   const toquePendenteEm = useRef<number | null>(null);
   const tinhaAndamento = useRef(false);
   const jaPediu = useRef(false);
+  const conferiuSobraDe = useRef<string | null>(null);
 
   // Mantém as notificações no plano: reaplica quando muda série, descanso, preferência ou permissão, no fim do descanso e
   // ao voltar ao primeiro plano (no Android 14+ o usuário pode ter dispensado a fixa).
@@ -59,6 +65,8 @@ export function ProvedorDoTreinoForaDoApp() {
       return undefined;
     }
     tinhaAndamento.current = true;
+    // Antes da primeira leitura da permissão o plano sairia vazio: tiraria a fixa e cancelaria o aviso a cada abertura do app.
+    if (!permissaoLida) return undefined;
     const montar = (): PlanoDeNotificacoes => planoDeNotificacoes({ emAndamento, permitido, serie, descansoTerminaEm: terminaEm, agora: Date.now(), preferencias });
     const aplicar = (plano: PlanoDeNotificacoes, forcar = false) => {
       void aplicarPlanoDeNotificacoes(usuarioId, plano, forcar ? { forcar: true } : undefined).catch(() => undefined);
@@ -74,7 +82,16 @@ export function ProvedorDoTreinoForaDoApp() {
       if (relogio) clearTimeout(relogio);
       ouvinte.remove();
     };
-  }, [usuarioId, emAndamento, permitido, serie, terminaEm, preferencias]);
+  }, [usuarioId, emAndamento, permissaoLida, permitido, serie, terminaEm, preferencias]);
+
+  // Partida: com os registros já lidos e sem treino em andamento, tira de uma vez o que sobrou de antes (app morto no meio do
+  // treino e reaberto dias depois, "Concluir treino" desligado pela consultoria). Antes de carregar apagaria a fixa do treino que
+  // ainda vai aparecer.
+  useEffect(() => {
+    if (!usuarioId || carregando || conferiuSobraDe.current === usuarioId) return;
+    conferiuSobraDe.current = usuarioId;
+    if (!emAndamento) void removerNotificacoesDoTreino(usuarioId).catch(() => undefined);
+  }, [usuarioId, carregando, emAndamento]);
 
   // Sair da área do aluno (logout, trava do contrato) leva as notificações junto.
   useEffect(() => {
@@ -82,12 +99,13 @@ export function ProvedorDoTreinoForaDoApp() {
     return () => { void removerNotificacoesDoTreino(usuarioId).catch(() => undefined); };
   }, [usuarioId]);
 
-  // Pergunta única da permissão: no primeiro treino em andamento, se alguma notificação está ligada. Negada, não insiste.
+  // Pergunta única da permissão (D9): no primeiro treino em andamento, se alguma notificação está ligada e o aparelho nunca
+  // perguntou. Depois de uma recusa só o botão das preferências pede de novo.
   const algumaLigada = preferencias.notificacaoDoTreino || preferencias.avisoDoDescanso !== 'DESLIGADO';
   useEffect(() => {
     if (!emAndamento || estado !== 'pergunta' || !algumaLigada || jaPediu.current) return;
     jaPediu.current = true;
-    void pedir().then(() => atualizar()).catch(() => undefined);
+    void permissaoNuncaPedida().then((nunca) => (nunca ? pedir().then(() => atualizar()) : undefined)).catch(() => undefined);
   }, [emAndamento, estado, algumaLigada, pedir, atualizar]);
 
   // Toque na notificação. Na partida a frio ele chega antes de o treino existir: fica pendente até haver `andamento`.

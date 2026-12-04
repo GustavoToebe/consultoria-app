@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { act, create } from 'react-test-renderer';
 
 import { PREFERENCIAS_DO_TREINO_FORA_PADRAO, type PreferenciasDoTreinoFora, type ReacaoAoToque, type SerieEmFoco } from '../../dominio/treinoForaDoApp';
@@ -17,8 +17,10 @@ jest.mock('./notificacoes', () => ({
 let mockEstado: string | null = 'concedida';
 const mockPedir = jest.fn();
 const mockAtualizar = jest.fn();
+const mockNuncaPedida = jest.fn();
 jest.mock('./permissao', () => ({
   useEstadoDaPermissao: () => ({ estado: mockEstado, pedir: mockPedir, atualizar: mockAtualizar, abrirConfiguracoes: jest.fn() }),
+  permissaoNuncaPedida: () => mockNuncaPedida(),
 }));
 
 const mockVoltar = jest.fn();
@@ -28,7 +30,8 @@ jest.mock('../barra/TreinoEmAndamento', () => ({ useTreinoEmAndamentoAtual: () =
 
 const mockAjustar = jest.fn();
 let mockDescanso: { terminaEm: number } | null = null;
-jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ descanso: mockDescanso, ajustarDescanso: mockAjustar }) }));
+let mockCarregando = false;
+jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ descanso: mockDescanso, ajustarDescanso: mockAjustar, carregando: mockCarregando }) }));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { id: 'u1' } }) }));
 let mockPrefs: PreferenciasDoTreinoFora = PREFERENCIAS_DO_TREINO_FORA_PADRAO;
 jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ preferencias: mockPrefs }) }));
@@ -48,7 +51,10 @@ const planoAplicado = () => mockAplicar.mock.calls.at(-1)![1];
 
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date(2026, 11, 4, 15, 0, 0));
-  [mockAplicar, mockRemover, mockPedir, mockAtualizar, mockVoltar, mockExercicioAtual, mockAjustar, mockPararToque].forEach((m) => m.mockReset());
+  [mockAplicar, mockRemover, mockPedir, mockAtualizar, mockNuncaPedida, mockVoltar, mockExercicioAtual, mockAjustar, mockPararToque].forEach((m) => m.mockReset());
+  Platform.OS = 'android';
+  mockNuncaPedida.mockResolvedValue(true);
+  mockCarregando = false;
   mockAplicar.mockResolvedValue(undefined);
   mockRemover.mockResolvedValue(undefined);
   mockPedir.mockResolvedValue('concedida');
@@ -68,11 +74,58 @@ afterEach(() => {
 });
 
 describe('ProvedorDoTreinoForaDoApp', () => {
-  it('sem treino em andamento não apresenta nada nem remove na partida', () => {
+  it('na partida, depois de carregar e sem treino em andamento, remove uma vez o que sobrou (app morto no meio, chave desligada)', () => {
+    mockCarregando = true;
     mockEm = { ...treino(null), andamento: null };
     montar();
     expect(mockAplicar).not.toHaveBeenCalled();
     expect(mockRemover).not.toHaveBeenCalled();
+    mockCarregando = false;
+    remontarCom();
+    expect(mockRemover).toHaveBeenCalledTimes(1);
+    expect(mockRemover).toHaveBeenCalledWith('u1');
+    remontarCom();
+    expect(mockRemover).toHaveBeenCalledTimes(1);
+    expect(mockAplicar).not.toHaveBeenCalled();
+  });
+
+  it('na partida com treino em andamento não remove: aplica o plano', () => {
+    mockCarregando = true;
+    montar();
+    mockCarregando = false;
+    remontarCom();
+    expect(mockRemover).not.toHaveBeenCalled();
+    expect(mockAplicar).toHaveBeenCalled();
+  });
+
+  it('fora do Android não faz nada: não aplica, não pergunta, não ouve o toque nem remove', () => {
+    Platform.OS = 'ios';
+    mockEstado = 'pergunta';
+    montar();
+    act(() => { tela!.unmount(); });
+    tela = null;
+    expect(mockAplicar).not.toHaveBeenCalled();
+    expect(mockPedir).not.toHaveBeenCalled();
+    expect(mockNuncaPedida).not.toHaveBeenCalled();
+    expect(mockRemover).not.toHaveBeenCalled();
+    expect(mockToque).toBeNull();
+  });
+
+  it('enquanto a permissão não foi lida não aplica nada (nem tira a fixa nem cancela o aviso)', () => {
+    mockEstado = null;
+    montar();
+    expect(mockAplicar).not.toHaveBeenCalled();
+    mockEstado = 'concedida';
+    remontarCom();
+    expect(planoAplicado().fixa).not.toBeNull();
+  });
+
+  it('lida como negada depois de nula, aplica o plano vazio', () => {
+    mockEstado = null;
+    montar();
+    mockEstado = 'negada';
+    remontarCom();
+    expect(planoAplicado()).toEqual({ fixa: null, fim: null });
   });
 
   it('o treino que acaba remove as notificações', () => {
@@ -128,12 +181,23 @@ describe('ProvedorDoTreinoForaDoApp', () => {
     expect(mockAplicar).toHaveBeenCalledWith('u1', expect.anything(), { forcar: true });
   });
 
-  it('pergunta a permissão uma vez só, quando há treino e alguma notificação ligada', () => {
+  it('pergunta a permissão uma vez só, quando há treino e alguma notificação ligada', async () => {
     mockEstado = 'pergunta';
     montar();
+    await act(async () => { await Promise.resolve(); });
     expect(mockPedir).toHaveBeenCalledTimes(1);
     remontarCom();
+    await act(async () => { await Promise.resolve(); });
     expect(mockPedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('não pergunta sozinho se o aparelho já perguntou antes (recusada uma vez, ainda com nova chance)', async () => {
+    mockEstado = 'pergunta';
+    mockNuncaPedida.mockResolvedValue(false);
+    montar();
+    await act(async () => { await Promise.resolve(); });
+    expect(mockNuncaPedida).toHaveBeenCalledTimes(1);
+    expect(mockPedir).not.toHaveBeenCalled();
   });
 
   it('não pergunta sem treino, negada ou com tudo desligado', () => {

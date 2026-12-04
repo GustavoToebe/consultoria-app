@@ -63,15 +63,18 @@ function registrarCategorias(Notifications: Notificacoes): Promise<unknown> {
   return categorias;
 }
 
-function conteudo(c: ConteudoDaNotificacao, tipo: TipoDaNotificacaoDoTreino, extra: { sticky: boolean }) {
-  return {
-    title: c.titulo,
-    body: c.corpo,
-    data: { tipo },
-    sound: false,
-    categoryIdentifier: c.categoria ?? undefined,
-    ...(extra.sticky ? { sticky: true, autoDismiss: false } : {}),
-  };
+function conteudo(c: ConteudoDaNotificacao, tipo: TipoDaNotificacaoDoTreino) {
+  return { title: c.titulo, body: c.corpo, data: { tipo }, categoryIdentifier: c.categoria ?? undefined };
+}
+
+/**
+ * Som e vibração do aviso. No Android 8+ quem decide é o canal; o conteúdo só não pode ficar sem som E sem vibração, que o
+ * expo-notifications transforma em `setSilent` (sem som, vibração nem pop-up, por cima do canal). No Android 7 (sem canal) vale o
+ * conteúdo.
+ * shortcut: no Android 7 o aviso "sem som e sem vibração" toca o som padrão; trocar se aparecer aluno em Android 7.
+ */
+function somDoAviso(canal: NonNullable<PlanoDeNotificacoes['fim']>['canal']) {
+  return { sound: canal.som || canal.vibracao === null, ...(canal.vibracao ? { vibrate: canal.vibracao } : {}) };
 }
 
 async function dispensarFixa(Notifications: Notificacoes, usuarioId: string): Promise<void> {
@@ -104,7 +107,10 @@ async function aplicar(usuarioId: string, plano: PlanoDeNotificacoes, forcar: bo
     await Notifications.scheduleNotificationAsync({
       identifier: idDaNotificacaoFixa(usuarioId),
       content: {
-        ...conteudo(plano.fixa, 'treino-fixa', { sticky: true }),
+        ...conteudo(plano.fixa, 'treino-fixa'),
+        sound: false,
+        sticky: true,
+        autoDismiss: false,
         priority: Notifications.AndroidNotificationPriority.LOW,
       },
       trigger: { channelId: CANAL_DO_TREINO_EM_ANDAMENTO.id },
@@ -126,7 +132,7 @@ async function aplicar(usuarioId: string, plano: PlanoDeNotificacoes, forcar: bo
       await registrarCategorias(Notifications);
       await Notifications.scheduleNotificationAsync({
         identifier: idDoAvisoDeDescanso(usuarioId),
-        content: conteudo(plano.fim.conteudo, 'treino-fim-do-descanso', { sticky: false }),
+        content: { ...conteudo(plano.fim.conteudo, 'treino-fim-do-descanso'), ...somDoAviso(plano.fim.canal) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(plano.fim.quandoMs), channelId: plano.fim.canal.id },
       });
     }
