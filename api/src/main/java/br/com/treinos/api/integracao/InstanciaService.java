@@ -184,7 +184,7 @@ public class InstanciaService {
                     item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", repositorio.membrosDaEquipe(consultoriaId),
                             d.limites().get(RecursosDoApp.LIMITE_MEMBROS_EQUIPE), "unidade"),
                     // Sem limite no plano: o app não barra armazenamento. Toda foto grava o tamanho (V007), então nada fica pendente.
-                    item(ARMAZENAMENTO, "Fotos de atualização e anamnese", bytes, null, "bytes"));
+                    item(ARMAZENAMENTO, "Fotos de atualização e anamnese (parcial)", bytes, null, "bytes"));
             // Como o PlanoDaConsultoria lê: sem caixa e só o que está no catálogo (todos casam com o [A-Z_]{1,64} da Central).
             List<String> funcionalidades = d.funcionalidades().stream().map(f -> f.toUpperCase(Locale.ROOT))
                     .filter(RecursosDoApp.FUNCIONALIDADES::contains).distinct().toList();

@@ -157,7 +157,7 @@ contagens, nada de dado pessoal; não altera nada. Uma leitura só (`REPEATABLE_
        "estado": "DISPONIVEL", "unidade": "unidade", "pendentes": 0, "competencia": null},
       {"codigo": "membros_equipe", "nome": "Membros da equipe", "usado": 1, "reservado": 0, "limite": 1, "disponivel": 0,
        "estado": "ATINGIDO", "unidade": "unidade", "pendentes": 0, "competencia": null},
-      {"codigo": "armazenamento_mb", "nome": "Fotos de atualização e anamnese", "usado": 4000, "reservado": 0,
+      {"codigo": "armazenamento_mb", "nome": "Fotos de atualização e anamnese (parcial)", "usado": 4000, "reservado": 0,
        "limite": null, "disponivel": null, "estado": "SEM_LIMITE_CONFIGURADO", "unidade": "bytes", "pendentes": 0,
        "competencia": null}
     ]
@@ -165,6 +165,8 @@ contagens, nada de dado pessoal; não altera nada. Uma leitura só (`REPEATABLE_
   "funcionalidades": ["PDF", "MOBILIDADE"]
 }
 ```
+
+> **Armazenamento é parcial (★ 04/12/2026):** `armazenamento_mb` soma só as fotos de atualização e de anamnese ligadas e não removidas. Não entram vídeos/mídia de treino concluído (`sessao_midia`), foto de perfil, uploads ainda sem pergunta nem fotos removidas na fila de limpeza. Por isso o nome diz "(parcial)" e o item não serve para medição nem faturamento. Completar a soma é decisão do Gustavo.
 
 - Exemplo completo (o mesmo que a Central usa no teste dela): `api/src/test/resources/integracao/consumo-exemplo.json`.
 - `usado`, `reservado` e `pendentes` são sempre números (`reservado` e `pendentes` são 0: não há reserva nem foto sem

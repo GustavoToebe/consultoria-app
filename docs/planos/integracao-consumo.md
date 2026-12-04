@@ -25,3 +25,5 @@ Parte do pacote 1 de `central/docs/planos/usabilidade-central.md` (execução au
 
 ## O que ficou para trás
 - Armazenamento não conta `sessao_midia` (mídia do treino concluído no bucket) nem as imagens guardadas no banco (perfil, mural, vitrine, exercício).
+- ★ Armazenamento parcial (revisão independente, 04/12): o item `armazenamento_mb` não conta `sessao_midia`, foto de perfil, uploads sem pergunta nem fotos na fila de remoção; o nome diz "(parcial)". Completar a soma é decisão do Gustavo.
+- Nit da revisão: o painel /instancias passa a mostrar a linha permanente "sem limite configurado" do item de fotos (filtrar `SEM_LIMITE_CONFIGURADO` em `InstanciasVisaoService.alertas()` na Central).
