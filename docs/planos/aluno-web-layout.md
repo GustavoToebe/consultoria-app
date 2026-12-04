@@ -158,8 +158,9 @@ colunas equilibradas por altura (`ui/Alvenaria`) com Peso e Avaliação na colun
 
 Feito na leva 3 (27/11): as peças (perfil, Meu plano, Contratos, Perfil na Comunidade, Meus dados + Ciclo, Convidar um
 amigo, Privacidade, Segurança, App e Excluir minha conta) vão em colunas empilhadas pela altura medida
-(`aluno/inicio/ColunasMedidas`, a mesma do Início e da Dieta), 1 coluna no celular e na compacta, 2 na normal, 3 na larga e
-na ultralarga (`dominio/colunasDaConta`), o perfil preso no topo da primeira coluna; contêiner do treinador (sem teto
+(`aluno/inicio/ColunasMedidas`, a mesma do Início e da Dieta), 1 coluna no celular e na compacta, 2 na normal e na larga e 3
+só na ultralarga, na prática 3440 (`dominio/colunasDaConta`; 04/12: era 3 já na larga, mas sem o cartão do plano as seis
+peças em 3 colunas deixam ~114 px de vão em 1920 e o e2e aceita no máximo 80, `colunasDaConta.test.ts`), o perfil preso no topo da primeira coluna; contêiner do treinador (sem teto
 próprio). Sem coluna de apoio (nada para grudar) e sem indicadores (a Conta não tem número de resumo: a `GradeDeIndicadores`
 não se aplica). Saiu a variante local `ColunasEquilibradas`.
 
