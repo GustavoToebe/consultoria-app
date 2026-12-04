@@ -10,8 +10,9 @@ Parte do pacote 1 de `central/docs/planos/usabilidade-central.md` (execução au
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| C1 | Itens do consumo | alunos ativos, membros da equipe e (se houver dado) bytes das fotos; funcionalidades ativas de `direitos_locais` na lista `funcionalidades` | Gustavo (04/12) |
-| C2 | Tamanho das fotos não gravado | o item de armazenamento não vai na resposta (ausência nunca é zero); nada de migration só para isso | Gustavo (04/12) |
+| C1 ★ | Itens do consumo: alunos ativos, membros da equipe e armazenamento das fotos; funcionalidades ativas de `direitos_locais` na lista `funcionalidades` | Claude (leitura do pedido de 04/12; revisar) | Claude |
+| C2 ★ | Tamanho das fotos não gravado: item de armazenamento com `pendentes` = fotos sem tamanho e `disponivel=null` (convenção do contrato `consumo-instancias.md`); nada de migration só para isso | Claude (o pedido dizia "devolva null"; este é o formato que a Central aceita) | Claude |
+| C3 | Branch + PR em vez de trabalhar na `main` | Pedido explícito do Gustavo (04/12) | Gustavo |
 
 ## Passos
 - [ ] 1. Rota + serviço + teste de integração — commit: —
