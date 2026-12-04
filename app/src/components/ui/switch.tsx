@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { useTema } from '../../tema/TemaProvider';
 import { coresDoInterruptor } from '../../ui/interruptor';
 /**
- * Adaptado do RNR: alvo de 44 px, trilho flat e sem transições que ignorem movimento reduzido. Ligado usa a seleção
- * invertida (trilho na cor do texto, botão na do fundo), como chips e escolhas: a cor da marca não diz estado.
+ * Adaptado do RNR: alvo de 44 px, trilho flat e sem transições que ignorem movimento reduzido. Ligado usa a cor de
+ * destaque do app (trilho `acao`, botão `sobreAcao`), em todos os temas.
  */
 export function Switch(props: React.ComponentProps<typeof Primitivo.Root>) {
  const { cores } = useTema();
