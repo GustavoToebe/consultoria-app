@@ -49,8 +49,8 @@ type Props =
  * com a variação desde a anterior e o "Comparar" de duas datas (com o PDF). A única cor é a da meta do peso do aluno
  * (`metaDoPeso` do registro de peso), no peso, na cintura, no abdômen e no quadril; sem registro de peso, tudo neutro. Sem
  * soma nem interpretação. Regras em `dominio/avaliacaoFisica` e `dominio/comparacaoDeAvaliacoes`. No Histórico do aluno
- * (28/11) não há o bloco "Histórico" (repetia a tabela das datas): a observação vira o ⓘ na linha da tabela da Evolução e
- * o "Comparar" fica nas ações do cartão.
+ * (28/11) não há o bloco "Histórico" (repetia a tabela das datas): a observação abre na linha da tabela da Evolução e o
+ * "Comparar" fica ao lado do campo da medida (04/12), sem frase de descrição no topo.
  */
 export function CartaoAvaliacaoFisica(p: Props) {
   const { pode, marca: marcaDaSessao, usuario } = useSessao();
@@ -110,6 +110,11 @@ export function CartaoAvaliacaoFisica(p: Props) {
   // O aluno usa a marca que a sessão já tem (a rota `/consultoria` é da equipe); a equipe a busca como sempre.
   const online = p.alunoId === undefined ? p.online === true : true;
   const mostrarBaixar = podeBaixarComparativo({ daEquipe, online, temMarca: marcaDaSessao !== null });
+  // Aluno: o "Comparar" fica ao lado do campo da medida (no topo do cartão empurrava o selo do período para duas linhas no celular).
+  const comparar = !daEquipe && lista.length ? (
+    <Botao rotulo="Comparar" tipo="secundario" aoTocar={() => setComparando(true)}
+      desabilitado={poucas} motivo={poucas ? 'Com duas avaliações dá para comparar.' : undefined} />
+  ) : null;
 
   const baixar = (marcadas: string[]) => {
     if (!daEquipe && !marcaDaSessao) return;
@@ -141,12 +146,8 @@ export function CartaoAvaliacaoFisica(p: Props) {
       titulo="Avaliação física"
       periodo={dados && !vazioDaEquipe ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
       descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências em centímetros, por data.'
-        : daEquipe ? 'Circunferências em centímetros, por data.' : 'Suas medidas registradas pelo seu treinador, em centímetros.'}
-      acoes={podeGravar ? <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} />
-        : !daEquipe && lista.length ? (
-          <Botao rotulo="Comparar" tipo="secundario" aoTocar={() => setComparando(true)}
-            desabilitado={poucas} motivo={poucas ? 'Com duas avaliações dá para comparar.' : undefined} />
-        ) : null}>
+        : daEquipe ? 'Circunferências em centímetros, por data.' : undefined}
+      acoes={podeGravar ? <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} /> : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={tentarDeNovo} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {erroAcao ? <MensagemErro texto={textoDoErro(erroAcao)} /> : null}
@@ -157,8 +158,8 @@ export function CartaoAvaliacaoFisica(p: Props) {
           {daEquipe ? <Texto variante="secao" nivel={3}>Evolução por medida</Texto> : null}
           {campo && series ? (
             <EvolucaoDaMedida avaliacoes={lista} daEquipe={daEquipe} opcoes={opcoes} campo={campo} aoEscolher={setMedida}
-              series={series} verPar={verPar} aoVerPar={setVerPar} meta={meta} />
-          ) : null}
+              series={series} verPar={verPar} aoVerPar={setVerPar} meta={meta} acao={comparar} />
+          ) : comparar}
           {daEquipe ? (
             <HistoricoDeAvaliacoes avaliacoes={lista} meta={meta} podeGravar={podeGravar} aoEditar={abrirFolha} aoExcluir={setExcluir}
               aoComparar={() => setComparando(true)} />
