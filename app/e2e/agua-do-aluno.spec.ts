@@ -111,7 +111,8 @@ test('sem internet a água fica na fila e a Conta mostra que está aguardando en
   await page.getByRole('button', { name: 'Mais um copo' }).click();
   await expect(page.getByText('0,25 L de 3,0 L')).toBeVisible();
   await page.getByRole('link', { name: 'Conta' }).first().click();
-  await expect(page.getByText('1 aguardando envio.')).toBeVisible({ timeout: 15_000 });
+  // Conta (04/12): o estado vem no selo da Sincronização ("Sem conexão — 1 salvo no aparelho"), sem a frase de antes.
+  await expect(page.getByText(/aguardando envio|salvo no aparelho/).first()).toBeVisible({ timeout: 15_000 });
 });
 
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';

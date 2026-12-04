@@ -39,7 +39,9 @@ const passa = ({ children }: { children?: unknown }) => require('react').createE
 jest.mock('../conta/SecaoDaConta', () => ({ BlocoDaConta: passa }));
 jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: passa }));
 jest.mock('../../ui/CamposEmLinha', () => ({ CamposEmLinha: passa }));
-jest.mock('../../ui/CampoLeitura', () => ({ CampoLeitura: () => null }));
+jest.mock('../../ui/CampoLeitura', () => ({
+  CampoLeitura: ({ rotulo, valor }: { rotulo: string; valor: string | null }) => require('react').createElement(require('react-native').Text, null, `{${rotulo}: ${valor ?? '—'}}`),
+}));
 jest.mock('../../ui/Selo', () => ({ Selo: () => null }));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../../ui/Estados', () => ({
@@ -235,5 +237,28 @@ describe('CartaoMeuPlano: aviso prévio da pausa automática', () => {
   it('sem aviso (nulo ou ausente), nada', async () => {
     mockDados = financeiro({ avisoDePausa: null });
     expect(await textos('web')).not.toContain('<atencao:');
+  });
+});
+
+describe('CartaoMeuPlano: cada informação uma vez (04/12)', () => {
+  it('o nome do plano que já é a periodicidade não repete "Periodicidade"; outro nome a mantém', async () => {
+    mockDados = financeiro({ plano: { ...financeiro().plano!, planoNome: 'Trimestral', periodicidade: 'TRIMESTRAL' } });
+    expect(await textos('web')).not.toContain('{Periodicidade:');
+    mockDados = financeiro();
+    expect(await textos('web')).toContain('{Periodicidade: Mensal}');
+  });
+
+  it('sem vencimento e sem cobrança, uma linha só: "Ainda não há cobranças.", sem "Próximo vencimento: —"', async () => {
+    mockDados = financeiro({ plano: { ...financeiro().plano!, proximoVencimento: null }, abertas: [] });
+    const t = await textos('web');
+    expect(t).toContain('Ainda não há cobranças.');
+    expect(t).not.toContain('{Próximo vencimento:');
+  });
+
+  it('com histórico e sem vencimento, o "—" continua (ausência de dado)', async () => {
+    mockDados = financeiro({ plano: { ...financeiro().plano!, proximoVencimento: null }, abertas: [], historico: [{ ...MENSALIDADE, situacao: 'PAGA', pagoEm: '2026-10-05' }] });
+    const t = await textos('web');
+    expect(t).toContain('{Próximo vencimento: —}');
+    expect(t).not.toContain('Ainda não há cobranças.');
   });
 });

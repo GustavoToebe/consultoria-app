@@ -218,7 +218,8 @@ test('ciclo ligado e sexo Feminino mantém o cartão do ciclo; salvar Masculino 
     'GET /aluno/ciclo': (_p, route) => json(route, ciclo()),
   });
   await page.goto('/aluno/conta');
-  await expect(cartao(page)).toBeVisible();
+  // 04/12: "Meus dados" é linha do cartão do perfil (sem título próprio).
+  await expect(page.getByRole('button', { name: /^Meus dados,/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ciclo menstrual' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ativar acompanhamento' })).toBeVisible();
 

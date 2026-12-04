@@ -517,3 +517,38 @@ describe('GraficoLinha: opções do guia (todas opcionais)', () => {
     expect(com.alvos).not.toEqual(sem.alvos);
   });
 });
+
+describe('GraficoLinha: série B com marcador quadrado (Histórico do aluno, 04/12)', () => {
+  const esquerdo: PontoGrafico[] = [
+    { rotulo: '10/10', valor: 80.5, data: '2026-10-10' },
+    { rotulo: '20/10', valor: 78.2, data: '2026-10-20' },
+  ];
+  const comB = (extra: Partial<Props> = {}) =>
+    montarCom({ segmentos: 'retos', rotuloA: 'Direito', serieB: { pontos: esquerdo, cor: '#654321', rotulo: 'Esquerdo' }, ...extra });
+  const quadrados = (raiz: Raiz) => raiz.root.findAllByType(Svg.Rect).filter((x) => x.props.fill === '#654321' && x.props.fillOpacity === undefined);
+
+  it('padrão continua tracejado, com ponto vazado e a legenda embaixo', () => {
+    const raiz = comB();
+    const [a, b] = linhas(raiz);
+    expect(a.props.strokeWidth).toBe(2.5);
+    expect(b.props.strokeDasharray).toBe('6 4');
+    expect(quadrados(raiz)).toHaveLength(0);
+  });
+
+  it('`quadrado`: B contínua e fina por cima da A mais grossa, marcadores quadrados (também na legenda) e a legenda no topo', () => {
+    const raiz = comB({ estiloDaSerieB: 'quadrado', legendaNoTopo: true });
+    const [a, b] = linhas(raiz);
+    expect(b.props.strokeDasharray).toBeUndefined();
+    expect(a.props.strokeWidth).toBeGreaterThan(b.props.strokeWidth);
+    // Dois pontos da B no gráfico e um na legenda.
+    expect(quadrados(raiz)).toHaveLength(3);
+    // A legenda vem antes do desenho (primeiro filho da raiz).
+    const filhos = raiz.root.findAll((x) => x.props.onLayout !== undefined && typeof x.type !== 'string')[0].props.children as unknown[];
+    const primeiro = (filhos.filter(Boolean)[0] as { props: { style: unknown } }).props.style;
+    expect(primeiro).toEqual(expect.objectContaining({ flexDirection: 'row' }));
+  });
+
+  it('`quadrado` sem série B não engrossa a linha da A', () => {
+    expect(linhas(montarCom({ estiloDaSerieB: 'quadrado' }))[0].props.strokeWidth).toBe(2.5);
+  });
+});

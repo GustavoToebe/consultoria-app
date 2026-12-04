@@ -9,7 +9,9 @@ import { ALUNO, erroApi, sessao, simularApi, TREINADOR } from './api-falsa';
 /**
  * App do aluno na web, Conta (27/11, contêiner do treinador; cartões em 28/11): os cartões (perfil, seções e convite) em
  * colunas empilhadas pela altura medida (`aluno/inicio/ColunasMedidas`, `dominio/colunasDaConta`): 1 no celular e na faixa
- * compacta, 2 na normal, 3 na larga e na ultralarga; o perfil no topo da primeira coluna, o título e a primeira coluna na
+ * compacta, 2 na normal e na larga e 3 na ultralarga (04/12, como Aparência e preferências: com "Meus dados" no Perfil e a
+ * zona de perigo num cartão pequeno, as seis peças desta amostra, sem o Meu plano, deixavam ~114 px de buraco em três
+ * colunas em 1920 e 2560); o perfil no topo da primeira coluna, o título e a primeira coluna na
  * borda esquerda do contêiner, ao lado do menu, e nenhuma coluna terminando mais de 80 px antes da vizinha
  * (`e2e/alturasDeColunas`, testID `conta-coluna-<chave>`). Capturas com `E2E_CAPTURAS` (ou `CAPTURAS_ALUNO_LAYOUT`, pasta
  * fora do git), junto com as de Aparência e preferências do treinador na mesma largura, para comparar. Só dados fictícios.
@@ -23,8 +25,8 @@ const MATRIZ: { largura: number; altura: number; colunas: number; temas: Tema[] 
   { largura: 390, altura: 844, colunas: 1, temas: ['ESCURO', 'CLARO'] },
   { largura: 1024, altura: 768, colunas: 1, temas: ['ESCURO'] },
   { largura: 1280, altura: 720, colunas: 2, temas: ['ESCURO', 'CLARO'] },
-  { largura: 1920, altura: 1080, colunas: 3, temas: ['ESCURO', 'CLARO'] },
-  { largura: 2560, altura: 1440, colunas: 3, temas: ['ESCURO', 'CLARO'] },
+  { largura: 1920, altura: 1080, colunas: 2, temas: ['ESCURO', 'CLARO'] },
+  { largura: 2560, altura: 1440, colunas: 2, temas: ['ESCURO', 'CLARO'] },
   { largura: 3440, altura: 1440, colunas: 3, temas: ['ESCURO', 'CLARO'] },
 ];
 
@@ -132,7 +134,8 @@ test('Conta em 1920: com a API do perfil fora, as linhas dizem que não carregou
   await expect(page.getByRole('button', { name: /^Meus dados, Não foi possível carregar/ })).toBeVisible();
   await colunasEstaveis(page, PREFIXO);
   await capturar(page, 'conta-1920-erro');
-  await conferirAlturasDeColunas(page, { prefixo: PREFIXO, colunasEsperadas: 3 });
+  // 1920 é a faixa larga: duas colunas desde 04/12.
+  await conferirAlturasDeColunas(page, { prefixo: PREFIXO, colunasEsperadas: 2 });
 });
 
 // Comparação: Aparência e preferências do treinador (`ui/Alvenaria`) nas mesmas larguras e temas. Só captura.

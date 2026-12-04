@@ -1,4 +1,4 @@
-import type { RegistroPeso } from '../api/tipos';
+import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
 import { tomDaVariacaoDoPeso, type TomDoPeso } from './corDaVariacaoDoPeso';
 import { dataCurta, dataParaTela, numeroParaTela } from './formatos';
 import { pesoComCasas, textoDaDiferenca, variacaoDoPeso, type SetaDoPeso } from './variacaoDoPeso';
@@ -133,6 +133,58 @@ const META_FALADA: Record<TomDoPeso, string> = { positivo: ', a favor da meta', 
 export function variacaoFalada(linha: LinhaDoHistorico): string {
   if (!linha.seta) return linha.texto;
   return `${direcaoFalada(linha.seta, linha.texto)} ${linha.desde ?? 'desde o registro anterior'}${META_FALADA[linha.tom]}`;
+}
+
+/** Variação zero no Histórico do aluno: "0,0 kg" em branco parecia erro (04/12). */
+export const SEM_MUDANCA = 'Sem mudança';
+
+export interface ResumoCurtoDoPeso {
+  /** `90,0 kg`. */
+  peso: string;
+  /** Dia e mês do último registro (`11/11`). */
+  data: string;
+  /** `null` sem registro anterior. `texto`: `sem mudança`, `+0,5 kg` ou `−1,1 kg` (a seta é da tela). */
+  variacao: { seta: SetaDoPeso; texto: string; desde: string; tom: TomDoPeso } | null;
+  /** A frase inteira para o leitor de tela, com a data completa e a meta quando ela pinta. */
+  falado: string;
+}
+
+/**
+ * Resumo do Histórico do aluno (04/12): o último peso grande e, numa linha, a data e a diferença desde o anterior
+ * ("11/11 · sem mudança desde 05/08", "05/08 · ▼ −1,1 kg desde 16/06"). As contas são as de `resumoDoPeso` e o tom é o
+ * da meta (`tomDaVariacaoDoPeso`): nada novo é calculado. Sem registro válido, `null`.
+ */
+export function resumoCurtoDoPeso(registros: readonly RegistroPeso[], meta: MetaDoPeso | null | undefined): ResumoCurtoDoPeso | null {
+  const r = resumoDoPeso(registros);
+  if (r.vazio) return null;
+  const base = { peso: r.ultimo.texto, data: dataCurta(r.ultimo.data) };
+  const inicio = `${ROTULO_ULTIMO_REGISTRO}: ${r.ultimo.texto} em ${r.ultimo.dataTexto}.`;
+  const d = r.desdeAnterior;
+  if (!d) return { ...base, variacao: null, falado: `${inicio} ${SEM_REGISTRO_ANTERIOR}.` };
+  const tom = tomDaVariacaoDoPeso(d.diferenca, meta);
+  const desde = `desde ${dataCurta(d.dataReferencia)}`;
+  const igual = d.seta === 'igual';
+  const texto = igual ? SEM_MUDANCA.toLowerCase() : textoDaDiferenca(d.diferenca);
+  const direcao = igual ? SEM_MUDANCA : direcaoFalada(d.seta, texto);
+  return { ...base, variacao: { seta: d.seta, texto, desde, tom }, falado: `${inicio} ${direcao} ${desde}${META_FALADA[tom]}.` };
+}
+
+export interface CelulaDaVariacao {
+  /** `—` sem anterior, `Sem mudança` no zero, senão o número com sinal. */
+  texto: string;
+  /** Só com subida ou queda (o zero e o primeiro não têm seta nem cor). */
+  seta: Exclude<SetaDoPeso, 'igual'> | null;
+  tom: TomDoPeso;
+  /** O que o leitor de tela ouve, com o "desde dd/mm" que saiu da linha (fica uma vez, no título da coluna). */
+  falado: string;
+}
+
+/** Célula "vs. anterior" da lista do Histórico do aluno, a partir da linha de sempre (`linhaDoHistorico`). */
+export function celulaDaVariacao(linha: LinhaDoHistorico): CelulaDaVariacao {
+  if (!linha.seta) return { texto: '—', seta: null, tom: 'neutro', falado: SEM_REGISTRO_ANTERIOR };
+  const desde = linha.desde ?? 'desde o registro anterior';
+  if (linha.seta === 'igual') return { texto: SEM_MUDANCA, seta: null, tom: 'neutro', falado: `${SEM_MUDANCA} ${desde}` };
+  return { texto: linha.texto, seta: linha.seta, tom: linha.tom, falado: `${direcaoFalada(linha.seta, linha.texto)} ${desde}` };
 }
 
 /** Pontos do gráfico do mais antigo ao mais novo; o eixo horizontal os distribui pela data (`fracaoNoEixo`). */

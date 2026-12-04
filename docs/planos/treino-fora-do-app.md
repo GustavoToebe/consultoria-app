@@ -21,6 +21,7 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 | D12 | Som do aviso (revisão do PR #148) | Só a fixa leva `sound: false`. O aviso leva `sound: true` (salvo "sem som e com vibração", que leva `sound: false` e `vibrate`): no expo-notifications, `sound: false` sem `vibrate` vira `setSilent` (sem som, vibração nem pop-up, por cima do canal). No Android 8+ o canal decide; no Android 7 (minSdk 24, sem canal) o aviso "sem som e sem vibração" toca o som padrão (`shortcut:` em `notificacoes.ts`) | Claude (revisão) |
 | D13 | Só Android (revisão do PR #148) | O provedor não monta fora do Android (no iPhone as preferências que desligam isto não aparecem): nada pede permissão nem publica | Claude (revisão) |
 | D14 | Sobra da fixa (revisão do PR #148, LGPD) | `limparDadosDoAluno` (sair e sessão recusada) remove a fixa e o aviso do usuário; na partida, com os registros lidos (`carregando` falso) e sem treino em andamento, o provedor remove uma vez o que sobrou (app morto no meio do treino, "Concluir treino" desligado). Enquanto a permissão não foi lida (`estado` nulo) o plano não é aplicado (a fixa não some e volta, o aviso não é cancelado). Tocar na notificação já no exercício não empilha a mesma tela | Claude (revisão) |
+| D15 | Vibração legada (achado 6 da revisão) | O `true` antigo de `vibracao` continua MEDIA (mais forte que o antigo Light; FRACA reproduziria o antigo) | Gustavo (04/12) |
 | D11 | Sem Android nesta máquina | Capturas e conferência da notificação real só no aparelho do Gustavo; o PR traz o roteiro | — |
 
 ## Passos
@@ -28,7 +29,7 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 - [x] 2. Camada do Android (`aluno/treinoForaDoApp`): canais, categorias, apresentação e cancelamento, tratador único, permissão — commit 51af091b
 - [x] 3. Integração: a tela do exercício publica a série em foco, o provedor sincroniza, ouve o toque e mostra/oculta a barra — commit 51af091b
 - [x] 4. Preferências › Treino (aluno) + e2e + aviso de permissão — commit 51af091b
-- [x] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 (commits 51af091b e 4b8b452a, achados da revisão independente corrigidos: D12 a D14); CI `testar-app` verde em 04/12. Falta conferir no aparelho Android real e a decisão do Gustavo sobre a vibração legada (MEDIA x FRACA)
+- [x] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 (commits 51af091b e 4b8b452a, achados da revisão independente corrigidos: D12 a D14); CI `testar-app` verde em 04/12. Falta conferir no aparelho Android real
 - [ ] 6. Etapa 2 (APK novo): `setUsesChronometer`/`setChronometerCountDown`, Live Updates no Android 16+, preferência "Contagem regressiva ao vivo" — PR separado, não gerar APK sem o ok
 
 ## Fora do escopo
@@ -38,5 +39,4 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 
 ## O que ficou para trás
 - (cada sobra também vai para "Pendências soltas" no README)
-- Vibração (achado 6 da revisão, decisão do Gustavo): legado vibração true virou MEDIA (mais forte que o antigo Light); FRACA reproduz o antigo; decidir.
 - Conferir no aparelho (sem Android nesta máquina): aviso do descanso com som e pop-up em cada combinação do canal, fixa que não pisca na abertura, sobra removida ao reabrir e ao sair.

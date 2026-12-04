@@ -26,15 +26,16 @@ export function useRecuoDaConta() {
  * Cartão da Conta no estilo lista de ajustes: o título é o do cartão (28/11; antes um título pequeno em caixa alta fora dele)
  * e as linhas vão rentes às bordas, separadas por um fio `divisor` de ponta a ponta. O corpo do `Cartao` com título tem o
  * recuo dele; a margem negativa (o mesmo recuo) devolve as linhas à borda. Peça local de propósito: o `ItemDeLista` é um
- * cartão por item e não agrupa (sugestão para o design system se outra tela precisar).
+ * cartão por item e não agrupa (sugestão para o design system se outra tela precisar). Sem `titulo` (a zona de perigo, 04/12)
+ * o cartão fica só com as linhas.
  */
-export function SecaoDaConta({ chave, titulo, children }: { chave: string; titulo: string; children: ReactNode }) {
+export function SecaoDaConta({ chave, titulo, children }: { chave: string; titulo?: string; children: ReactNode }) {
   const { cores, bordas } = useTema();
   const recuo = useRecuoDaConta();
   return (
     <AlvoDeRolagem chave={alvoDaSecao(chave)}>
       <View testID={`secao-${chave}`}>
-        <Cartao titulo={titulo}>
+        <Cartao titulo={titulo || undefined} style={titulo ? undefined : estilos.semTitulo}>
           <View style={{ margin: -recuo }}>
             {Children.toArray(children).map((filho, i) => (
               <View key={i} style={i === 0 ? null : { borderTopWidth: bordas.item, borderTopColor: cores.divisor }}>{filho}</View>
@@ -69,7 +70,9 @@ interface PropsDaLinha {
   semSeta?: boolean;
   /** Ação destrutiva ("Excluir minha conta"): título e ícone em `perigo`, como o item de perigo do `ItemDeLista`. */
   perigo?: boolean;
-  /** Controles à direita, numa linha que não é tocável (interruptor, "Sincronizar agora"). */
+  /** Peça pequena colada ao título (o ⓘ de "saiba mais"), numa linha que não é tocável. */
+  aoLadoDoTitulo?: ReactNode;
+  /** Controles à direita, numa linha que não é tocável (interruptor, selo da sincronização). */
   direita?: ReactNode;
   /** Texto de apoio ou controles embaixo, na largura dos textos. */
   children?: ReactNode;
@@ -79,17 +82,18 @@ interface PropsDaLinha {
  * Uma linha da seção: ícone, título, resumo e o › quando abre um detalhe. Com `aoTocar` ou `href` a linha inteira é o toque
  * (e não leva controle dentro: nada de botão dentro de botão); sem eles, os controles vão em `direita` e em `children`.
  */
-export function LinhaDaConta({ titulo, resumo, Icone, antes, aoTocar, href, rotulo, semSeta, perigo, direita, children }: PropsDaLinha) {
+export function LinhaDaConta({ titulo, resumo, Icone, antes, aoTocar, href, rotulo, semSeta, perigo, aoLadoDoTitulo, direita, children }: PropsDaLinha) {
   const { cores } = useTema();
   const recuo = useRecuoDaConta();
   const caminho = usePathname();
   const { confirmar } = useSaidaGuardada();
   const tocavel = !!aoTocar || !!href;
+  const textoDoTitulo = <Texto style={[estilos.tituloDaLinha, { color: perigo ? cores.perigo : cores.texto }]}>{titulo}</Texto>;
   const corpo = (
     <>
       {antes ?? (Icone ? <View style={estilos.icone}><Icone size={20} color={perigo ? cores.perigo : cores.textoSuave} strokeWidth={2} /></View> : null)}
       <View style={estilos.textos}>
-        <Texto style={[estilos.tituloDaLinha, { color: perigo ? cores.perigo : cores.texto }]}>{titulo}</Texto>
+        {aoLadoDoTitulo ? <View style={estilos.linhaDoTitulo}>{textoDoTitulo}{aoLadoDoTitulo}</View> : textoDoTitulo}
         {resumo ? <Texto variante="suave">{resumo}</Texto> : null}
         {children}
       </View>
@@ -113,6 +117,8 @@ export function LinhaDaConta({ titulo, resumo, Icone, antes, aoTocar, href, rotu
 }
 
 const estilos = StyleSheet.create({
+  // Sem a faixa do título, o fundo da linha (hover) não pode vazar pelos cantos arredondados.
+  semTitulo: { overflow: 'hidden' },
   bloco: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(2), paddingVertical: espaco(1.5) },
   // Controles à direita quebram para baixo quando não cabem (390 px com texto grande).
@@ -120,5 +126,6 @@ const estilos = StyleSheet.create({
   icone: { width: 24, alignItems: 'center' },
   textos: { flex: 1, minWidth: 160, gap: 2 },
   tituloDaLinha: { fontFamily: fontes.semi },
+  linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   direita: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1), marginLeft: 'auto' },
 });

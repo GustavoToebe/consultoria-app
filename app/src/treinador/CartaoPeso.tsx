@@ -5,14 +5,16 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { excluirPeso, pesosAluno, pesosDoAluno, registrarPeso } from '../api/rotas';
-import type { RegistroPeso } from '../api/tipos';
+import type { MetaDoPeso, RegistroPeso } from '../api/tipos';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { linhaDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { avisoDoGrafico } from '../dominio/progresso';
 import { corDoTom } from '../dominio/corDaVariacaoDoPeso';
-import { escalaDoPeso, legendaDaEscala, linhaDoHistorico, pesoComCasas, pontosDoPeso, variacaoFalada } from '../dominio/resumoDoPeso';
+import {
+  celulaDaVariacao, escalaDoPeso, legendaDaEscala, linhaDoHistorico, pesoComCasas, pontosDoPeso, resumoCurtoDoPeso, variacaoFalada,
+} from '../dominio/resumoDoPeso';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -31,17 +33,22 @@ import { Folha } from '../ui/Folha';
 import { GraficoLinha, type LinhaDaDica } from '../ui/GraficoLinha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
+import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { useCarregar } from '../ui/useCarregar';
 
 const LINHAS_INICIAIS = 12;
+/** Data | Peso | vs. anterior cabem a partir daqui (celular de 360 px com texto ampliado); abaixo, cartões. */
+const LARGURA_TABELA_DO_ALUNO = 280;
 
 /**
  * Registros de peso do aluno (dado sensível: só na tela, nunca em log nem no aparelho). Com `alunoId` é a ficha da
  * equipe (registrar e excluir com `ALUNO_SENSIVEL_ALTERAR`, fases do ciclo); sem ele, o Histórico do próprio aluno:
- * só leitura pela rota do aluno, sem observação e sem ciclo. Nos dois, a variação tem seta e sinal e a cor da meta
+ * só leitura pela rota do aluno, sem observação e sem ciclo, e mais enxuto (04/12): sem a frase do cartão, um resumo só
+ * (`ResumoCurto`) e a tabela compacta Data | Peso | vs. anterior ("Sem mudança" e "—" neutros, "Mais recente" em selo
+ * ao lado da data, o "desde dd/mm" só no título da coluna e no leitor de tela). Nos dois, a variação tem seta e sinal e a cor da meta
  * efetiva que vem em cada item da lista (o app não calcula a meta; sem meta ou `SEM_META`, sem cor). O peso em si é medida,
  * não resultado: vai no azul de indicador (cores-de-destaque D12), que nunca diz bom nem ruim, e o gráfico
  * acompanha a mesma cor. Ordem (peso-visual D3 a D6): resumo (último registro e desde o anterior, com a meta escrita),
@@ -137,13 +144,23 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   const aviso = registros.length > 0 && !preferencias.graficos ? avisoDoGrafico(registros.length, false, daEquipe ? 'TREINADOR' : 'ALUNO') : null;
   const maisRecente = lista[0]?.id;
   const colunas: ColunaDaTabela<RegistroPeso>[] = [
-    { chave: 'data', titulo: 'Data', flex: 1.2, principal: true, render: (p) => {
+    { chave: 'data', titulo: 'Data', flex: daEquipe ? 1.2 : 1.6, principal: true, render: (p) => {
       const fase = ciclo.ativo && preferencias.mostrarFasesDoCiclo ? ciclo.selo(p.data) : null;
-      // Destaque suave da linha mais recente (D6) em texto, não em cor: a `Tabela` não pinta linha.
+      const recente = p.id === maisRecente && lista.length > 1;
+      // No Histórico do aluno, "Mais recente" é selo ao lado da data; na ficha, a linha de baixo (D6). Texto, não cor: a
+      // `Tabela` não pinta linha.
+      if (!daEquipe) {
+        return (
+          <View style={estilos.dataEmLinha}>
+            <Texto numerico style={estilos.negrito}>{dataParaTela(p.data)}</Texto>
+            {recente ? <Selo texto="Mais recente" /> : null}
+          </View>
+        );
+      }
       return (
         <View style={estilos.data}>
           <Texto numerico style={estilos.negrito}>{dataParaTela(p.data)}</Texto>
-          {p.id === maisRecente && lista.length > 1 ? <Texto variante="pequeno">Mais recente</Texto> : null}
+          {recente ? <Texto variante="pequeno">Mais recente</Texto> : null}
           {fase ? <SeloDaFase texto={fase} /> : null}
         </View>
       );
@@ -152,7 +169,19 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
       chave: 'peso', titulo: 'Peso', alinhar: 'direita',
       render: (p) => <Texto numerico style={[estilos.negrito, estilos.direita]} cor={azul}>{pesoComCasas(p.pesoKg)} kg</Texto>,
     },
-    { chave: 'variacao', titulo: 'Variação', flex: 1.2, alinhar: 'direita', render: (p) => <VariacaoDoPeso linha={historico(p)} direita /> },
+    daEquipe
+      ? { chave: 'variacao', titulo: 'Variação', flex: 1.2, alinhar: 'direita', render: (p) => <VariacaoDoPeso linha={historico(p)} direita /> }
+      // Histórico do aluno: o "desde dd/mm" de cada linha vira o título da coluna (uma vez) e fica só no leitor de tela.
+      : { chave: 'variacao', titulo: 'vs. anterior', flex: 1.2, alinhar: 'direita', render: (p) => {
+        const c = celulaDaVariacao(historico(p));
+        // "Sem mudança" e "—" são contexto: pequenos e neutros (no celular "Sem mudança" cabe numa linha).
+        return (
+          <Texto numerico variante={c.seta ? 'corpo' : 'pequeno'} accessibilityLabel={c.falado} style={[estilos.direita, c.seta ? estilos.negrito : null]}
+            cor={c.seta ? corDoTom(c.tom, cores) : cores.textoSuave}>
+            {c.seta ? `${SETA_DO_PESO[c.seta]} ${c.texto}` : c.texto}
+          </Texto>
+        );
+      } },
   ];
   if (podeGravar) {
     colunas.push({
@@ -192,13 +221,15 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
       : 'Gráfico de peso';
 
   return (
-    <Cartao style={style} titulo="Peso" periodo={dados ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe ? 'Evolução do peso ao longo do tempo.' : 'Seus registros de peso, do mais recente ao mais antigo.'}
+    <Cartao style={style} titulo="Peso" periodo={dados ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe ? 'Evolução do peso ao longo do tempo.' : undefined}
       acoes={podeGravar ? <Botao ref={botaoRegistrar} rotulo="Registrar peso" tipo="acao" Icone={Plus} aoTocar={abrirRegistro} /> : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {!dados && carregando ? <Esqueleto texto="Carregando pesos" cartoes={1} /> : null}
       {dados && dados.length === 0 ? <Texto variante="suave">Nenhum registro de peso.</Texto> : null}
-      {registros.length > 0 ? <ResumoDoPeso registros={registros} meta={meta} linhaDaMeta={fraseDaMeta} /> : null}
+      {registros.length > 0 ? (daEquipe
+        ? <ResumoDoPeso registros={registros} meta={meta} linhaDaMeta={fraseDaMeta} />
+        : <ResumoCurto registros={registros} meta={meta} legenda={fraseDaMeta} />) : null}
       {aviso ? <Texto variante="suave">{aviso}</Texto> : null}
       {comAbas ? (
         <Abas abas={[{ valor: 'lista', rotulo: 'Lista' }, { valor: 'grafico', rotulo: 'Gráfico' }]} ativa={visao} aoMudar={setVisao} />
@@ -230,6 +261,8 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
       {comTabela && lista.length > 0 ? (
         <Tabela
           rotulo="Registros de peso"
+          // Três colunas curtas cabem no celular: o aluno vê tabela, não cartões com "rótulo: valor" repetido.
+          larguraMinima={daEquipe ? undefined : LARGURA_TABELA_DO_ALUNO}
           linhas={visiveis}
           chave={(p) => p.id}
           colunas={colunas}
@@ -271,10 +304,56 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   );
 }
 
+/**
+ * Resumo do Histórico do aluno: o último peso grande e, pequeno embaixo, "11/11 · ▼ −1,1 kg desde 16/06" (a variação
+ * na cor da meta, `corDoTom`; o zero, "sem mudança", neutro). Com meta, a legenda "● No caminho da meta" ao lado, uma
+ * vez: o ponto é sempre o verde, porque explica a cor e não diz como foi este registro. Textos de `resumoCurtoDoPeso`.
+ */
+function ResumoCurto({ registros, meta, legenda }: {
+  registros: readonly RegistroPeso[];
+  meta: MetaDoPeso | undefined;
+  /** "Verde: no caminho da sua meta" (`linhaDaMeta`) vira o nome da legenda; `null` sem meta ou com um registro. */
+  legenda: string | null;
+}) {
+  const { cores } = useTema();
+  const r = resumoCurtoDoPeso(registros, meta);
+  if (!r) return null;
+  const v = r.variacao;
+  const pintada = v && v.tom !== 'neutro';
+  return (
+    <View style={estilos.resumoCurto}>
+      <View style={estilos.resumoValor} accessible accessibilityLabel={r.falado}>
+        <Texto variante="destaque" numerico>{r.peso}</Texto>
+        <View style={estilos.resumoLinha}>
+          <Texto variante="pequeno" numerico>{v ? `${r.data} ·` : r.data}</Texto>
+          {v ? (
+            <Texto variante="pequeno" numerico cor={pintada ? corDoTom(v.tom, cores) : undefined} style={pintada ? estilos.negrito : null}>
+              {v.seta === 'igual' ? v.texto : `${SETA_DO_PESO[v.seta]} ${v.texto}`}
+            </Texto>
+          ) : null}
+          {v ? <Texto variante="pequeno" numerico>{v.desde}</Texto> : null}
+        </View>
+      </View>
+      {legenda ? (
+        <View style={estilos.legenda} accessible accessibilityLabel={legenda}>
+          <View style={[estilos.ponto, { backgroundColor: cores.sucesso }]} />
+          <Texto variante="pequeno">No caminho da meta</Texto>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   negrito: { fontFamily: fontes.negrito },
   direita: { textAlign: 'right' },
   data: { gap: 4 },
+  dataEmLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 2 },
+  resumoCurto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: espaco(2), rowGap: espaco(1) },
+  resumoValor: { gap: 2, flexShrink: 1 },
+  resumoLinha: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 },
+  legenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
   form: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   campoData: { width: 190 },
   campo: { width: 150 },

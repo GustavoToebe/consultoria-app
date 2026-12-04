@@ -571,9 +571,12 @@ async function abrirHistoricoDoAluno(page: Page, funcionalidades: string[] | nul
     ...extras,
   });
   await page.goto('/aluno/historico?aba=corpo');
-  await expect(page.getByText('Suas medidas registradas pelo seu treinador, em centímetros.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avaliação física', exact: true })).toBeVisible();
   return api;
 }
+
+/** Frase do topo do cartão do aluno que saiu na limpeza de 04/12 (o título e os números já dizem). */
+const DESCRICAO_ANTIGA_DO_ALUNO = 'Suas medidas registradas pelo seu treinador, em centímetros.';
 
 async function compararAsDuasDatas(page: Page) {
   await abrirComparar(page);
@@ -627,7 +630,7 @@ for (const largura of LARGURAS) {
       'GET /aluno/avaliacoes-fisicas': (_p, route) => route.abort('internetdisconnected'),
     });
     await page.goto('/aluno/historico?aba=corpo');
-    await expect(page.getByText('Suas medidas registradas pelo seu treinador, em centímetros.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Avaliação física', exact: true })).toBeVisible();
     await expect(page.getByText('Sem conexão.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nova avaliação' })).toHaveCount(0);
   });
@@ -641,47 +644,84 @@ const IGUAIS = [
 ];
 
 for (const largura of LARGURAS) {
-  test(`aluno (28/11): sem o bloco Histórico, observação no ⓘ da tabela e "Desde a anterior" / "Desde a primeira" em ${largura}px`, async ({ page }) => {
+  test(`aluno (04/12): resumo em tabelinha por lado, sem textos de apoio, legenda no topo e observação aberta dentro da tabela em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrirHistoricoDoAluno(page, ['PDF'], TRES);
     await expect(page.getByRole('table', { name: 'Histórico de avaliações' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Histórico de avaliações' })).toHaveCount(0);
     await expect(page.getByText('Mais recente', { exact: true })).toHaveCount(0);
-    // O "Comparar" (e o PDF dele) continua, nas ações do cartão.
+    // O "Comparar" (e o PDF dele) continua, ao lado do campo da medida.
     await expect(botaoComparar(page)).toBeEnabled();
+    // Textos de apoio que saíram: a descrição do cartão, a ajuda do interruptor e a frase da escala (fica só no eixo).
+    await expect(page.getByText(DESCRICAO_ANTIGA_DO_ALUNO)).toHaveCount(0);
+    await expect(page.getByText(/linha tracejada/)).toHaveCount(0);
+    await expect(page.getByText(/^Escala vertical:/)).toHaveCount(0);
+    // O selo do período cabe numa linha no topo do cartão (o "Comparar" não divide mais a faixa com ele).
+    const periodo = await faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/).boundingBox();
+    expect(periodo?.height ?? 99).toBeLessThan(32);
 
-    // Braço direito: 34,4 → 35,2 → 34,4. A data da anterior entre parênteses e, pequeno, desde a primeira.
-    const direito = page.getByLabel(/^Desde a anterior: desceu 0,8 cm, desde 01\/09\./);
-    await expect(direito).toBeVisible();
+    // Braço direito 34,4 → 35,2 → 34,4; esquerdo 34 → 34,6 → 34,6. Uma linha por lado: última, desde a anterior, desde a primeira.
+    const resumo = page.getByRole('table', { name: 'Resumo de braço direito e braço esquerdo' });
+    const direito = resumo.getByRole('row').filter({ hasText: 'Direito' });
+    await expect(direito.getByText('34,4 cm', { exact: true })).toBeVisible();
     await expect(direito.getByText('▼ −0,8 cm', { exact: true })).toBeVisible();
-    await expect(direito.getByText('(01/09)', { exact: true })).toBeVisible();
-    await expect(direito.getByText('Desde a primeira: 0,0 cm (01/07)')).toBeVisible();
+    await expect(direito.getByLabel(/^desceu 0,8 cm, desde 01\/09/)).toBeVisible();
+    await expect(direito.getByLabel(/desde 01\/07/)).toHaveText('0,0 cm');
+    const esquerdo = resumo.getByRole('row').filter({ hasText: 'Esquerdo' });
+    await expect(esquerdo.getByText('▲ +0,6 cm', { exact: true })).toBeVisible();
+    await expect(page.getByText('Direito e esquerdo iguais', { exact: true })).toHaveCount(0);
 
-    // A tabela das datas: a observação é o ⓘ na linha (o texto abre no toque) e os valores ficam em mono, à direita.
+    // Gráfico: esquerdo contínuo com marcador quadrado (cor e forma separam os lados); a legenda vem antes do desenho.
+    const grafico = page.getByRole('img', { name: /^Gráfico de Braço direito \(3 datas\) e braço esquerdo \(3 datas\)\./ });
+    await expect(grafico.locator('path[stroke-dasharray]')).toHaveCount(0);
+    await expect(grafico.locator('rect')).toHaveCount(3);
+    const legenda = await page.getByText('Braço esquerdo', { exact: true }).first().boundingBox();
+    const desenho = await grafico.boundingBox();
+    expect((legenda?.y ?? 9999)).toBeLessThan(desenho?.y ?? 0);
+
+    // A tabela das datas: o ícone de nota só nas datas com observação; o texto abre dentro da linha, sem cobrir a de baixo.
     const tabela = page.getByRole('table', { name: 'Braço direito e braço esquerdo por data' });
     await expect(tabela.getByText('35,2 cm', { exact: true })).toBeVisible();
-    await expect(page.getByText('Medida depois do treino, à tarde, com a fita nova da academia.')).toBeHidden();
-    await tabela.getByRole('button', { name: 'Observação de 01/09/2026' }).click();
-    await expect(page.getByText('Medida depois do treino, à tarde, com a fita nova da academia.').last()).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(tabela.getByRole('button', { name: /^Observação de/ })).toHaveCount(2);
+    const texto = 'Medida depois do treino, à tarde, com a fita nova da academia.';
+    await expect(page.getByText(texto)).toHaveCount(0);
+    const nota = tabela.getByRole('button', { name: 'Observação de 01/09/2026' });
+    await expect(nota).toHaveAttribute('aria-expanded', 'false');
+    await nota.click();
+    await expect(nota).toHaveAttribute('aria-expanded', 'true');
+    const aberta = tabela.getByText(texto, { exact: true });
+    await expect(aberta).toBeVisible();
+    const caixaDoTexto = await aberta.boundingBox();
+    const linhaDeBaixo = await tabela.getByRole('row').filter({ hasText: '01/07/2026' }).boundingBox();
+    expect((caixaDoTexto?.y ?? 0) + (caixaDoTexto?.height ?? 0)).toBeLessThanOrEqual(linhaDeBaixo?.y ?? 0);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await nota.click();
+    await expect(nota).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText(texto)).toHaveCount(0);
 
-    // Cintura 90 → 87 → 87: zero sem seta, neutro; desde a primeira com a seta.
+    // Cintura 90 → 87 → 87: uma linha só, sem a coluna do lado; zero sem seta, neutro; desde a primeira com a seta.
     await escolherMedida(page, 'Cintura');
-    await expect(page.getByText('Desde a primeira: ▼ −3,0 cm (01/07)')).toBeVisible();
-    await expect(page.getByLabel(/^Desde a anterior: sem variação, desde 01\/09\./)).toBeVisible();
+    const cintura = page.getByRole('table', { name: 'Resumo de cintura' });
+    await expect(cintura.getByRole('row')).toHaveCount(2);
+    await expect(cintura.getByLabel(/^sem variação, desde 01\/09/)).toHaveText('0,0 cm');
+    await expect(cintura.getByLabel(/desde 01\/07/)).toHaveText('▼ −3,0 cm');
     expect(await semRolagemLateral(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`aluno: direito e esquerdo iguais em todas as datas — os dois marcadores, o balão com os dois valores e a legenda em ${largura}px`, async ({ page }) => {
+  test(`aluno: direito e esquerdo iguais em todas as datas — uma linha no resumo com o selo, uma linha no gráfico e o balão com os dois em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrirHistoricoDoAluno(page, ['PDF'], IGUAIS);
-    await expect(page.getByText('Direito e esquerdo iguais em todas as avaliações.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Direito e esquerdo iguais', { exact: true })).toBeVisible();
+    await expect(page.getByText('Direito e esquerdo iguais em todas as avaliações.', { exact: true })).toHaveCount(0);
+    const resumo = page.getByRole('table', { name: 'Resumo de braço direito e braço esquerdo' });
+    await expect(resumo.getByRole('row')).toHaveCount(2);
+    await expect(resumo.getByText('34,5 cm', { exact: true })).toBeVisible();
+    // A descrição para o leitor de tela continua dizendo os dois lados e que são iguais; o desenho tem uma linha só.
     const grafico = page.getByRole('img', { name: /^Gráfico de Braço direito \(3 datas\) e braço esquerdo \(3 datas\)\..*iguais em todas as avaliações/ });
-    // Seis marcadores em seis lugares (nenhum cobre o outro).
-    const cx = await grafico.locator('circle').evaluateAll((els) => els.map((e) => e.getAttribute('cx')));
-    expect(new Set(cx).size).toBe(6);
-    await page.getByRole('button', { name: 'Braço direito, 01/11: 34,5 cm' }).hover();
+    expect(await grafico.locator('path[fill="none"]').count()).toBe(1);
+    await expect(grafico.locator('circle')).toHaveCount(3);
+    await page.getByRole('button', { name: '01/11: 34,5 cm' }).hover();
     await expect(page.getByText('Braço esquerdo · 34,5 cm', { exact: true })).toBeVisible();
     await expect(page.getByText('Braço direito · 34,5 cm', { exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
@@ -748,12 +788,12 @@ for (const largura of LARGURAS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`vazio do aluno no Histórico continua com selo, descrição e a linha do vazio em ${largura}px`, async ({ page }) => {
+  test(`vazio do aluno no Histórico continua com o selo e a linha do vazio, sem a frase de descrição em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrirHistoricoDoAluno(page, null, []);
     const faixa = faixaDoCartao(page);
     await expect(faixa.getByText('Desde o primeiro registro')).toBeVisible();
-    await expect(faixa.getByText('Suas medidas registradas pelo seu treinador, em centímetros.', { exact: true })).toBeVisible();
+    await expect(page.getByText(DESCRICAO_ANTIGA_DO_ALUNO, { exact: true })).toHaveCount(0);
     await expect(page.getByText('Nenhuma avaliação registrada.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nova avaliação' })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);

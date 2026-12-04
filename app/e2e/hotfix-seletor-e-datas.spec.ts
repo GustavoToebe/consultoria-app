@@ -6,7 +6,8 @@ import { capturar, diaComExercicio, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAl
 /**
  * Hotfix de 02/12 (visto no celular): o seletor "kg | Placas" fica sempre com as duas opções lado a lado, na mesma largura e no
  * mesmo lugar em kg e em Placas (com e sem peso informado), com o "placa de 5 kg · Ajustar" e o aviso da primeira vez abaixo
- * dele; e as "Outras datas" da tela do dia viram uma grade de 3 por linha, todos os botões do mesmo tamanho, sem a seta.
+ * dele; e as "Outras datas" da tela do dia (limpeza de 04/12: era uma grade de 3 por linha) são uma fileira só de chips da
+ * mesma altura, que rola de lado, com "Hoje · dd/mm", a aberta preenchida na cor de ação e o ✓ só onde há registro.
  * Mede no navegador em 360 e 390, claro e escuro. API simulada, só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (prefixo em `E2E_PREFIXO`, padrão `depois`).
  */
@@ -30,26 +31,38 @@ async function medirSeletor(page: Page) {
   return { x: Math.round(trilha.x), y: Math.round(trilha.y), largura: Math.round(trilha.width), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
 }
 
-/** 5 datas em 3 + 2, todas do mesmo tamanho, cada uma só com o ícone do estado (sem a seta ">"). */
-async function medirGrade(datas: Locator) {
+/**
+ * As datas numa fileira só (limpeza de 04/12): todas na mesma linha e da mesma altura (≥ 44), em ordem da esquerda para a
+ * direita, sem ícone de calendário (só o ✓ de quem tem registro).
+ */
+async function medirFileira(datas: Locator, comRegistro: RegExp) {
   const todas = await datas.all();
   const caixas = await Promise.all(todas.map(caixa));
-  type Caixa = (typeof caixas)[number];
-  const [d1, d2, d3, d4, d5] = caixas as [Caixa, Caixa, Caixa, Caixa, Caixa];
-  for (const c of caixas) {
-    expect.soft(Math.abs(c.width - d1.width), 'mesma largura').toBeLessThanOrEqual(1);
+  const [d1] = caixas;
+  if (!d1) throw new Error('sem datas');
+  caixas.forEach((c, i) => {
     expect.soft(Math.abs(c.height - d1.height), 'mesma altura').toBeLessThanOrEqual(1);
-  }
-  expect.soft(Math.abs(d1.y - d2.y)).toBeLessThanOrEqual(1);
-  expect.soft(Math.abs(d1.y - d3.y)).toBeLessThanOrEqual(1);
-  expect.soft(d4.y).toBeGreaterThan(d1.y + d1.height - 1);
-  expect.soft(Math.abs(d4.y - d5.y)).toBeLessThanOrEqual(1);
-  expect.soft(Math.abs(d4.x - d1.x)).toBeLessThanOrEqual(1);
-  expect.soft(Math.abs(d5.x - d2.x)).toBeLessThanOrEqual(1);
+    expect.soft(Math.abs(c.y - d1.y), 'uma linha só').toBeLessThanOrEqual(1);
+    if (i > 0) expect.soft(c.x, 'em ordem, lado a lado').toBeGreaterThan(caixas[i - 1]!.x + caixas[i - 1]!.width - 1);
+  });
   expect.soft(d1.height).toBeGreaterThanOrEqual(44);
-  for (const d of todas) expect.soft(await d.locator('svg').count(), 'só o ícone do estado').toBe(1);
+  for (const d of todas) {
+    const nome = (await d.getAttribute('aria-label')) ?? '';
+    expect.soft(await d.locator('svg').count(), `ícone de ${nome}`).toBe(comRegistro.test(nome) ? 1 : 0);
+  }
   return caixas;
 }
+
+/** A rolagem horizontal em volta do chip: transborda (precisa rolar) e mostra o chip inteiro. */
+const naRolagem = (chip: Locator) =>
+  chip.evaluate((el) => {
+    let p = el.parentElement;
+    while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowX)) p = p.parentElement;
+    if (!p) return null;
+    const a = p.getBoundingClientRect();
+    const c = el.getBoundingClientRect();
+    return { transborda: p.scrollWidth > p.clientWidth + 1, inteiro: c.left >= a.left - 1 && c.right <= a.right + 1 };
+  });
 
 for (const largura of [360, 390]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
@@ -101,7 +114,7 @@ for (const largura of [360, 390]) {
       console.log(`[medida] seletor ${sufixo} sem peso: ${JSON.stringify(emKg)}`);
     });
 
-    test(`Outras datas: 5 datas em grade de 3 por linha, mesmo tamanho, sem seta, hoje destacado (${sufixo})`, async ({ page }) => {
+    test(`Outras datas: 5 datas numa fileira só que rola, mesma altura, "Hoje · dd/mm", a aberta preenchida (${sufixo})`, async ({ page }) => {
       const api = await prepararAluno(page, { largura, tema, estado: { dias: [diaComExercicio('2026-10-12', 'ex-leg', LEG, 'Leg press', [serieFeita('s-12', 'leg-1', 40, 10)])] } });
       // Cinco segundas no período (05/10 a 02/11); a base traz quatro.
       const treino = api.f.painel?.treino;
@@ -114,33 +127,46 @@ for (const largura of [360, 390]) {
       await datas.first().scrollIntoViewIfNeeded();
       await capturar(page, `${PREFIXO}-outras-datas-${sufixo}`);
 
-      const caixas = await medirGrade(datas);
+      const caixas = await medirFileira(datas, /, com registro/);
 
-      // Treinou em 12/10: o ✓ no lugar do calendário, sem seta.
+      // Treinou em 12/10: o ✓ pequeno no chip (e só nele).
       const doze = page.getByRole('button', { name: /^Segunda · Pernas, 12\/10/ });
       await expect(doze).toHaveAccessibleName(/, com registro/);
 
-      // Hoje (a data aberta) com o contorno forte; as outras com o fino.
-      const hoje = page.getByRole('button', { name: /^Segunda · Pernas, 19\/10, hoje/ });
+      // Hoje é um chip igual aos outros com "Hoje · dd/mm" (o dd/mm do relógio do teste), e é a data aberta: preenchida na cor
+      // de ação, marcada como a atual e sem toque; as outras no fundo neutro.
+      const ddmm = await page.evaluate(() => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+      const hoje = page.getByRole('button', { name: new RegExp(`^Segunda · Pernas, ${ddmm.replace('/', '\\/')}, hoje`) });
+      await expect(hoje).toHaveText(`Hoje · ${ddmm}`);
       await expect(hoje).toBeDisabled();
-      await expect(hoje).toContainText('Hoje');
-      const borda = (l: Locator) => l.evaluate((el) => getComputedStyle(el).borderTopWidth);
-      expect.soft(await borda(hoje)).toBe('2px');
-      expect.soft(await borda(page.getByRole('button', { name: /^Segunda · Pernas, 26\/10/ }))).toBe('1px');
+      await expect(hoje).toHaveAttribute('aria-current', 'date');
+      const vinteESeis = page.getByRole('button', { name: /^Segunda · Pernas, 26\/10/ });
+      const fundo = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect.soft(await fundo(hoje), 'a aberta preenchida, diferente das outras').not.toBe(await fundo(vinteESeis));
+      expect.soft(Math.abs((await caixa(hoje)).height - (await caixa(vinteESeis)).height), '"Hoje" com a altura dos outros').toBeLessThanOrEqual(1);
+      // Não cabem: a fileira rola de lado (a página não), e a aberta nasce inteira à vista.
+      expect.soft(await naRolagem(hoje)).toEqual({ transborda: true, inteiro: true });
 
-      // O toque ainda abre a data; aberta 12/10 (≠ hoje), ela ganha o contorno e trava, e "Hoje" continua escrito e tocável.
+      // O toque ainda abre a data; aberta 12/10 (≠ hoje), o preenchimento passa para ela e "Hoje" continua escrito e tocável.
       await doze.click();
       await expect(page).toHaveURL(/data=2026-10-12/);
       await expect(doze).toHaveAccessibleName(/aberta agora/);
       await expect(doze).toBeDisabled();
+      await expect(doze).toHaveAttribute('aria-current', 'date');
       await expect(hoje).toBeEnabled();
-      await expect(hoje).toContainText('Hoje');
-      expect.soft(await borda(doze)).toBe('2px');
-      expect.soft(await borda(hoje)).toBe('2px');
-      await medirGrade(datas);
+      await expect(hoje).not.toHaveAttribute('aria-current', 'date');
+      await expect(hoje).toHaveText(`Hoje · ${ddmm}`);
+      expect.soft(await fundo(doze)).not.toBe(await fundo(hoje));
+      await medirFileira(datas, /, com registro/);
       await datas.first().scrollIntoViewIfNeeded();
       await capturar(page, `${PREFIXO}-outras-datas-aberta-12-10-${sufixo}`);
       await semRolagemHorizontal(page);
+
+      // A última data aberta pelo endereço: a fileira nasce rolada até ela, inteira à vista.
+      await page.goto('/aluno/sessao/sa?data=2026-11-02');
+      const ultima = page.getByRole('button', { name: /^Segunda · Pernas, 02\/11/ });
+      await expect(ultima).toHaveAttribute('aria-current', 'date');
+      await expect.poll(async () => (await naRolagem(ultima))?.inteiro).toBe(true);
       console.log(`[medida] datas ${sufixo}: ${caixas.map((c) => `${Math.round(c.x)},${Math.round(c.y)} ${Math.round(c.width)}x${Math.round(c.height)}`).join(' | ')}`);
     });
   }
