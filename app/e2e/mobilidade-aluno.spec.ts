@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoMobilidadeApi, RegistroMobilidadeEnvio, RegistroMobilidadeFeito, VersaoDetalhe } from '../src/api/tipos';
+import { CLARO } from '../src/tema/tokens';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { json, simularApi } from './api-falsa';
 
@@ -78,8 +79,14 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   await expect(ombro.getByText('Concluído', { exact: true })).toBeVisible();
   await expect(quadril.getByText('Concluído', { exact: true })).toHaveCount(0);
 
+  // Regra de 11/11 (D9): o item que já estava feito (do servidor) tem o ✓ neutro e a linha sem verde.
+  await esperarNeutro(page, 'Deslize na parede: feito em hoje', 'parede');
+
   await lunge.click();
   await expect(page.getByText('Hoje: 2 de 3 feitos')).toBeVisible();
+  // O recém-marcado é o único verde (✓ e linha); o de antes continua neutro.
+  await esperarVerde(page, 'Lunge com rotação: feito em hoje', 'lunge');
+  await esperarNeutro(page, 'Deslize na parede: feito em hoje', 'parede');
   await expect(barra).toHaveAttribute('aria-valuenow', '2');
   await expect(quadril.getByText('1 de 2 feitos', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Lunge com rotação: feito em hoje' })).toBeChecked();
@@ -117,6 +124,10 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
         { planoVersaoId: VERSAO_VIGENTE, secaoUid: 'sec-ombro', itemUid: 'parede', data: '2026-10-14', feito: true },
       ] satisfies RegistroMobilidadeFeito[],
     },
+    'POST /aluno/mobilidade/registros': async (pedido, route) => {
+      const lote = (pedido.corpo as { registros: RegistroMobilidadeEnvio[] }).registros;
+      await json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
+    },
   });
   await page.goto('/aluno/treino');
   await expect(page.getByText('Hoje: 0 de 3 feitos')).toBeVisible();
@@ -138,11 +149,20 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   expect((await page.getByRole('radio', { name: /13\/10/ }).boundingBox())!.x).toBeLessThan(grupo.x);
   const ys = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.y));
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
+  // Marcado hoje: verde enquanto o dia está aberto (D9).
+  await page.getByRole('checkbox', { name: 'Lunge com rotação: não feito em hoje' }).click();
+  await esperarVerde(page, 'Lunge com rotação: feito em hoje', 'lunge');
   await page.getByRole('radio', { name: /14\/10/ }).click();
   await expect(page.getByRole('radio', { name: /14\/10/ })).toBeChecked();
   await expect(hoje).not.toBeChecked();
   await expect(page.getByText('Em 14/10: 2 de 3 feitos')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Gato e vaca: feito em 14/10' })).toBeChecked();
+  // O feito de outro dia já estava feito: neutro, mesmo aparecendo depois de abrir a tela.
+  await esperarNeutro(page, 'Gato e vaca: feito em 14/10', 'gato');
+  // De volta a hoje, o que foi marcado antes de trocar de dia já é "de antes": neutro.
+  await hoje.click();
+  await esperarNeutro(page, 'Lunge com rotação: feito em hoje', 'lunge');
+  await page.getByRole('radio', { name: /14\/10/ }).click();
   // O bloco do ombro está completo em 14/10, não hoje.
   await expect(cartaoDoBloco(page, 'Ombro').getByText('Concluído', { exact: true })).toBeVisible();
   // Todos os chips com o alvo de toque (44) e a mesma altura, com ou sem o ✓.
@@ -194,6 +214,26 @@ test('mobilidade: orientação curta (cabe em 3 linhas) fica inteira, sem "Ver m
   await expect(page.getByRole('button', { name: /orientações$/ })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
+
+const rgbCss = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+
+/** ✓ feito de antes (regra de 11/11): faixa `superficie3`, contorno de campo, e a linha sem fundo. */
+async function esperarNeutro(page: Page, nome: string, uid: string) {
+  const marcar = page.getByRole('checkbox', { name: nome });
+  await expect(marcar).toBeChecked();
+  await expect(marcar).toHaveCSS('border-top-color', rgbCss(CLARO.bordaCampo));
+  await expect(marcar).toHaveCSS('background-color', rgbCss(CLARO.superficie3));
+  await expect(page.getByTestId(`mobilidade-item-${uid}`)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+}
+
+/** ✓ marcado agora: borda e ✓ `sucesso` sobre `sucessoSuave`, e a linha no mesmo verde-suave. */
+async function esperarVerde(page: Page, nome: string, uid: string) {
+  const marcar = page.getByRole('checkbox', { name: nome });
+  await expect(marcar).toBeChecked();
+  await expect(marcar).toHaveCSS('border-top-color', rgbCss(CLARO.sucesso));
+  await expect(marcar).toHaveCSS('background-color', rgbCss(CLARO.sucessoSuave));
+  await expect(page.getByTestId(`mobilidade-item-${uid}`)).toHaveCSS('background-color', rgbCss(CLARO.sucessoSuave));
+}
 
 /** O cartão de um bloco (seção), pelo título da faixa. */
 function cartaoDoBloco(page: Page, titulo: string) {

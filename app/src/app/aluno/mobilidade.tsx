@@ -81,6 +81,13 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
   const data = dataEscolhida && datas.includes(dataEscolhida) ? dataEscolhida : dataInicialDaMobilidade(datas, hoje);
   const podeMarcar = vigente && noPlano && data !== null;
   const feitos = data ? feitosDoDia(marcasDeMobilidade, versao.id, data) : new Set<string>();
+  // Marcados pelo toque nesta abertura e neste dia (regra de 11/11, D9): outro dia, outra versão ou sair da tela zeram.
+  // Vem do toque, não da passagem de não feito a feito: a marca que chega do servidor depois não é "agora".
+  const chaveDoDia = `${versao.id}|${data}`;
+  const [tocados, setTocados] = useState<{ chave: string; uids: ReadonlySet<string> }>({ chave: chaveDoDia, uids: new Set() });
+  // Trocou de dia (ou de versão): esquece já no render, como o `useMarcadoAgora`; voltar ao dia não traz o verde de volta.
+  if (tocados.chave !== chaveDoDia) setTocados({ chave: chaveDoDia, uids: new Set() });
+  const marcadosAgora = tocados.chave === chaveDoDia ? tocados.uids : new Set<string>();
   const contagem = contagemDoDia(c, feitos);
   const pdf = async () => {
     if (!pacote) return;
@@ -110,21 +117,27 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
     void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o vídeo.', 'perigo'); });
   };
   // O cartão da seção é o mesmo da prévia ao vivo e da leitura do treinador (`aluno/PecasDaMobilidade`); só aqui ele recebe
-  // os feitos do dia e o ✓. O ✓ é o `BotaoMarcar` com `agora` no feito (04/12): vazio sem ✓ e verde (fundo, borda e ✓ de
-  // sucesso) enquanto feito, como o exercício feito do treino. O `MarcarSerie` do treino não serve aqui: o estado "pronta"
-  // dele é a caixa cheia com ✓, que lê como feito. O que se grava ao marcar não mudou.
+  // os feitos do dia e o ✓. O ✓ é o `BotaoMarcar` da série com etapas do treino (D9, 04/12): vazio sem ✓, neutro no que
+  // já estava feito e verde só no marcado agora (`marcadosAgora`). O `MarcarSerie` não serve aqui: o estado "pronta" dele
+  // é a caixa cheia com ✓, que lê como feito. O que se grava ao marcar não mudou.
   const secoes = c.secoes.map((secao) => (
     <CartaoDaSecaoDaMobilidade key={secao.uid} secao={secao} aoVerVideo={abrirVideo}
       feitos={podeMarcar ? feitos : undefined}
+      marcadosAgora={marcadosAgora}
       marcar={podeMarcar && data ? (item, completaOBloco) => {
         const feito = feitos.has(item.uid);
         return (
           <BotaoMarcar
             feito={feito}
-            agora={feito}
+            agora={feito && marcadosAgora.has(item.uid)}
             ultimaDoExercicio={completaOBloco}
             rotulo={`${item.nome}: ${feito ? 'feito' : 'não feito'} em ${data === hoje ? 'hoje' : dataCurta(data)}`}
-            aoTocar={() => void marcarMobilidade({ planoVersaoId: versao.id, secaoUid: secao.uid, itemUid: item.uid, data, feito: !feito })}
+            aoTocar={() => {
+              const uids = new Set(marcadosAgora);
+              if (feito) uids.delete(item.uid); else uids.add(item.uid);
+              setTocados({ chave: chaveDoDia, uids });
+              void marcarMobilidade({ planoVersaoId: versao.id, secaoUid: secao.uid, itemUid: item.uid, data, feito: !feito });
+            }}
           />
         );
       } : undefined} />

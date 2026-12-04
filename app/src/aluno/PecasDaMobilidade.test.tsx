@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { CartaoDasOrientacoesDaMobilidade, LINHAS_DAS_ORIENTACOES } from './PecasDaMobilidade';
+import { StyleSheet } from 'react-native';
+
+import { ESCURO } from '../tema/tokens';
+import { CartaoDaSecaoDaMobilidade, CartaoDasOrientacoesDaMobilidade, LINHAS_DAS_ORIENTACOES } from './PecasDaMobilidade';
 
 /**
  * Orientações da mobilidade (04/12): 3 linhas à vista e "Ver mais" só quando o texto passa disso. Quem decide são as duas
@@ -74,4 +77,31 @@ it('as cópias de medida saem da árvore depois de medir e voltam quando o texto
   act(() => r.update(<CartaoDasOrientacoesDaMobilidade texto="Outro texto." />));
   expect(r.root.findAllByProps({ testID: 'orientacoes-medida-inteira' }).length).toBeGreaterThan(0);
   expect(verMais(r)).toHaveLength(0);
+});
+
+describe('linha do item feito (D9, regra de 11/11)', () => {
+  const secao = { uid: 's', titulo: 'Quadril', itens: [
+    { uid: 'antes', nome: 'Feito de antes', prescricao: '2 x 10', videoUrl: null },
+    { uid: 'agora', nome: 'Marcado agora', prescricao: '2 x 10', videoUrl: null },
+    { uid: 'nao', nome: 'Não feito', prescricao: '2 x 10', videoUrl: null },
+  ] };
+  const fundo = (r: ReactTestRenderer, uid: string) =>
+    StyleSheet.flatten(r.root.findByProps({ testID: `mobilidade-item-${uid}` }).props.style).backgroundColor;
+
+  it('só a linha marcada nesta abertura é verde; a feita de antes e a não feita ficam neutras', () => {
+    let r!: ReactTestRenderer;
+    act(() => { r = create(<CartaoDaSecaoDaMobilidade secao={secao} aoVerVideo={() => {}} feitos={new Set(['antes', 'agora'])} marcadosAgora={new Set(['agora'])} />); });
+    expect(fundo(r, 'agora')).toBe(ESCURO.sucessoSuave);
+    expect(fundo(r, 'antes')).toBe('transparent');
+    expect(fundo(r, 'nao')).toBe('transparent');
+  });
+
+  it('marcado agora e depois desmarcado (fora de `feitos`) não fica verde; sem `marcadosAgora` (prévia), nada é verde', () => {
+    let r!: ReactTestRenderer;
+    act(() => { r = create(<CartaoDaSecaoDaMobilidade secao={secao} aoVerVideo={() => {}} feitos={new Set(['antes'])} marcadosAgora={new Set(['agora'])} />); });
+    expect(fundo(r, 'agora')).toBe('transparent');
+    act(() => r.update(<CartaoDaSecaoDaMobilidade secao={secao} aoVerVideo={() => {}} feitos={new Set(['antes', 'agora'])} />));
+    expect(fundo(r, 'antes')).toBe('transparent');
+    expect(fundo(r, 'agora')).toBe('transparent');
+  });
 });

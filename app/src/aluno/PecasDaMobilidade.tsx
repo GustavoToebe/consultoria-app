@@ -24,15 +24,19 @@ type Item = Secao['itens'][number];
  * aluno (`ConteudoDaMobilidade`, com `feitos` e o ✓ em `marcar`) e pela prévia ao vivo e pela leitura do treinador
  * (`treinador/mobilidade/PreviaDaMobilidade`, `MobilidadeSomenteLeitura`, sem os dois), para nunca divergirem.
  *
- * Com `feitos`: o resumo é "1 de 3 feitos", a linha feita ganha o verde-suave do exercício feito (`coresDoFeito`, sem
- * opacidade nem riscado) e o bloco inteiro feito, a borda verde e o selo "Concluído" (`secaoCompleta`). A cor nunca fala
- * sozinha: o ✓ marcado, a contagem e o selo dizem o mesmo em texto. Sem `feitos`, o resumo é só "3 itens".
+ * Com `feitos`: o resumo é "1 de 3 feitos" e o bloco inteiro feito ganha a borda verde e o selo "Concluído"
+ * (`secaoCompleta`). A linha feita segue a regra de 11/11 do ✓ (D9, 04/12): o que já estava feito fica neutro, como a série
+ * feita do treino (`CartaoDaSerie`), e só a linha marcada nesta abertura (`marcadosAgora`) ganha o verde-suave
+ * (`coresDoFeito`). A cor nunca fala sozinha: o ✓, a contagem e o selo dizem o mesmo em texto. Sem `feitos`, o resumo é
+ * só "3 itens".
  */
-export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar }: {
+export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcadosAgora, marcar }: {
   secao: Secao;
   aoVerVideo: (url: string) => void;
   /** Itens feitos no dia escolhido (só na mobilidade vigente, com dia para marcar). */
   feitos?: ReadonlySet<string>;
+  /** Itens que o aluno marcou com a tela aberta, neste dia: os únicos com a linha verde. */
+  marcadosAgora?: ReadonlySet<string>;
   /** O ✓ de cada item; `completaOBloco`: marcar este item conclui o bloco (a vibração de "último"). */
   marcar?: (item: Item, completaOBloco: boolean) => ReactNode;
 }) {
@@ -54,7 +58,8 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar }:
           const marcado = !!feitos?.has(item.uid);
           const completaOBloco = !!contagem && !marcado && contagem.feitos === contagem.total - 1;
           return (
-            <View key={item.uid} style={[estilos.linha, { backgroundColor: marcado ? feito.fundo : 'transparent' }]}>
+            <View key={item.uid} testID={`mobilidade-item-${item.uid}`}
+              style={[estilos.linha, { backgroundColor: marcado && marcadosAgora?.has(item.uid) ? feito.fundo : 'transparent' }]}>
               <View style={estilos.item}>
                 {/* "1. Nome", como o exercício na lista do dia; o nome num trecho próprio (é o texto que a prévia procura). */}
                 <Texto numerico style={estilos.nome}>{`${indice + 1}. `}<Texto numerico style={estilos.nome}>{i.nome}</Texto></Texto>
