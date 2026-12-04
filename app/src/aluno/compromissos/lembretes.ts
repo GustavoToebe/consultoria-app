@@ -1,5 +1,6 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
+import { comportamentoNoPrimeiroPlano } from '../../dominio/treinoForaDoApp';
 import {
   identificadorDoLembreteDeCompromisso, lembretesDeCompromissos, prefixoDosLembretesDeCompromisso,
   TITULO_DO_LEMBRETE_DE_COMPROMISSO, type CompromissoParaLembrete,
@@ -28,9 +29,8 @@ function notificacoes():Promise<Notificacoes|null> {
       // require sob demanda: o import estático avalia o módulo (e o erro do Expo Go) ao carregar a área do aluno.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const modulo=require('expo-notifications') as Notificacoes;
-      modulo.setNotificationHandler({handleNotification:async()=>({
-        shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false,
-      })});
+      // Tratador único do aluno (guarda só o último): a regra, inclusive a do treino em andamento, mora em `dominio/treinoForaDoApp`.
+      modulo.setNotificationHandler({handleNotification:async(notificacao)=>comportamentoNoPrimeiroPlano(notificacao.request.content.data?.tipo)});
       resolver(modulo);
     } catch {resolver(null);}
   });

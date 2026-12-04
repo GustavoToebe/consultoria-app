@@ -15,15 +15,24 @@ import { BarraDescanso } from '../../../../aluno/BarraDescanso';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { TopoDoExercicio } from '../../../../aluno/TopoDoExercicio';
 import { HistoricoDoExercicio, PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
+import { exercicioPodeEmPlacas } from '../../../../aluno/exercicioEmPlacas';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
 import { TrocarSoHoje } from '../../../../aluno/TrocarSoHoje';
 import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
 import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
-import { useAluno } from '../../../../offline/AlunoProvider';
+import { useAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
+import type { ExercicioPlano } from '../../../../api/tipos';
+import { placasDaSugestao, pesoEfetivoDaPlaca, textoDasPlacas } from '../../../../dominio/cargaEmPlacas';
+import { calcularCargasDoExercicio, cargaQueContaComoReferencia } from '../../../../dominio/cargas';
 import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
+import { cargaIlegivel as cargaDeFormaDesconhecida } from '../../../../dominio/modoDeCarga';
+import { etapasDaSerie } from '../../../../dominio/etapas';
+import type { SerieEmFoco } from '../../../../dominio/treinoForaDoApp';
+import { textoDaCarga, type UnidadeDeCarga } from '../../../../dominio/unidadeDeCarga';
+import { useUnidadeDeCarga } from '../../../../ui/unidadeDeCargaEmUso';
 import { contagemDeSeries, podeConcluirEm } from '../../../../dominio/conclusaoDoTreino';
 import { concluirEmDestaque } from '../../../../dominio/destaqueDaConclusao';
 import { dataCurta } from '../../../../dominio/formatos';
@@ -324,8 +333,57 @@ export default function ExercicioDaSessao() {
     <SafeAreaView edges={['bottom']}><BarraDescanso proximo={conteudoDaBarra} coluna={colunaDaBarra} /></SafeAreaView>
     </AlvoDoVidro>
     <AvisoDeRecorde aviso={aviso} aoFechar={fecharAviso} alvo={alvoDoVidro} />
+    <PublicaSerieEmFoco exercicio={e} sessaoUid={sessao.uid} data={data} dia={dia} />
     </View>
   );
+}
+
+/**
+ * Sem tela: publica a série ativa (a primeira por fazer) para a notificação fixa fora do app. Carga e repetições saem como o
+ * campo da série as mostra: o digitado (rascunho) ou, sem ele, a sugestão da tela (`valoresDaSerie`); nunca inventadas.
+ * Mora num componente para ficar depois dos retornos antecipados da tela; só publica quando o conteúdo muda.
+ */
+function PublicaSerieEmFoco({ exercicio, sessaoUid, data, dia }: { exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia> }) {
+  const publicar = useTreinoEmAndamentoAtual()?.publicarSerieEmFoco;
+  const unidade = useUnidadeDeCarga();
+  const placas = usePlacasDoExercicio(exercicio.exercicioId);
+  const emPlacas = exercicioPodeEmPlacas(exercicio) && placas.emPlacas;
+  const chave = JSON.stringify(serieEmFocoDaTela({ exercicio, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg: placas.pesoDaPlacaKg }));
+  useEffect(() => {
+    publicar?.(JSON.parse(chave) as SerieEmFoco | null);
+  }, [chave, publicar]);
+  return null;
+}
+
+function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg }: {
+  exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia>; unidade: UnidadeDeCarga; emPlacas: boolean; pesoDaPlacaKg: number | null;
+}): SerieEmFoco | null {
+  const indice = indiceDaSerieAtiva(e.series, dia.estaFeita);
+  if (indice === -1) return null;
+  const serie = e.series[indice]!;
+  const base = { sessaoUid, data, exercicioUid: e.uid, exercicioNome: e.nome, serieNumero: indice + 1, totalDeSeries: e.series.length };
+  // Cardio e série com etapas têm cartão próprio, sem campo de carga nem de repetições.
+  if (ehExercicioDeCardio(e) || etapasDaSerie(serie)) return { ...base, carga: null, repeticoes: null };
+  // A mesma conta da tela do exercício (`ExercicioAluno`): base do dia ou última carga, e as cargas das séries já feitas.
+  const cargaDoDia = dia.cargaDoDia(e);
+  const ultima = dia.ultimaCarga(e.exercicioId);
+  const cargasDoDia: Record<string, number | null> = {};
+  for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(dia.registroDe(s.uid));
+  const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, { ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade })[indice]!;
+  const rascunho = dia.rascunhoDe(e, serie.uid);
+  const semCampoDePeso = e.unidade === 'nenhuma' || cargaDeFormaDesconhecida(serie.carga);
+  let carga: string | null = null;
+  if (!semCampoDePeso) {
+    if (emPlacas) {
+      const n = rascunho?.placas ?? placasDaSugestao(calculada.sugestao, pesoEfetivoDaPlaca(pesoDaPlacaKg));
+      carga = n != null ? textoDasPlacas(n) : null;
+    } else {
+      const kg = rascunho?.carga ?? calculada.sugestao;
+      carga = kg != null ? textoDaCarga(kg, unidade) : null;
+    }
+  }
+  const reps = rascunho?.repeticoes ?? calculada.sugestaoReps;
+  return { ...base, carga, repeticoes: reps != null ? String(reps) : null };
 }
 
 const estilos = StyleSheet.create({

@@ -122,14 +122,14 @@ for (const tema of ['ESCURO', 'CLARO'] as const) test(`descartar pela barra pede
   await fazerSerie(page, 1, '40', '8');
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
-  const painel = page.getByRole('alertdialog', { name: 'Descartar este treino?' });
-  await expect(painel.getByText('As séries marcadas e as notas serão apagadas.')).toBeVisible();
+  const painel = page.getByRole('alertdialog', { name: 'Descartar o treino em andamento?' });
+  await expect(painel.getByText('As séries marcadas e as notas deste treino serão apagadas. Não dá para desfazer.')).toBeVisible();
   await capturar(page, 'descartar', tema.toLowerCase());
   // "Continuar treinando" não descarta.
   await painel.getByText('Continuar treinando', { exact: true }).click();
   await expect(barra(page)).toBeVisible();
   await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Descartar$/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Descartar treino$/ }).click();
   await expect(barra(page)).toHaveCount(0);
   await page.goto(LISTA_A);
   await expect(page.getByRole('button', { name: 'Começar treino', exact: true })).toBeVisible();

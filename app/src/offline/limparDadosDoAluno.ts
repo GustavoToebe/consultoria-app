@@ -2,6 +2,7 @@ import { esquecerConfiguracaoDeFotos } from '../aluno/atualizacao/fotos/configur
 import { apagarTodasAsFotosLocais } from '../aluno/atualizacao/fotos/fotosLocais';
 import { cancelarLembretesAtualizacao } from '../aluno/atualizacao/lembretes';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import { removerNotificacoesDoTreino } from '../aluno/treinoForaDoApp/notificacoes';
 import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { novoUid } from '../dominio/uid';
 import { abrirRepositorio } from './abrirRepositorio';
@@ -11,7 +12,7 @@ import type { RepositorioLocal } from './repositorioLocal';
 
 /**
  * Limpa do aparelho o que é do aluno quando a sessão acaba. Em `sair` não sobra nada. Em `recusada` (o servidor
- * derrubou a sessão) saem lembretes (de atualização e de compromisso), fotos locais, mídia do treino (arquivos, fila e notas dos
+ * derrubou a sessão) saem lembretes (de atualização e de compromisso), as notificações do treino em andamento, fotos locais, mídia do treino (arquivos, fila e notas dos
  * exercícios: não ficam na fila retida), configuração de fotos, plano, dieta, mobilidade e rascunhos, e fica só
  * a fila de registros ainda não enviados, para o mesmo aluno enviar ao entrar de novo (`DIAS_FILA_RETIDA`).
  * `repositorio` é o já aberto pelo `AlunoProvider`; sem ele (abertura do app com a sessão já recusada) abre o do usuário.
@@ -23,6 +24,7 @@ export async function limparDadosDoAluno(
 ): Promise<void> {
   await cancelarLembretesAtualizacao(usuarioId).catch(() => undefined);
   await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
+  await removerNotificacoesDoTreino(usuarioId).catch(() => undefined);
   await apagarTodasAsFotosLocais(usuarioId).catch(() => undefined);
   // Pasta privada das fotos e vídeos do treino ainda não enviados; as linhas da fila e as notas saem com o repositório.
   try {

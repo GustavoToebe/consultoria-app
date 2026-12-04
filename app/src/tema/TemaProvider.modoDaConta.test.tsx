@@ -12,7 +12,7 @@ import { chaveDoModoDoEditorDaConta } from '../offline/modoDoEditorDaConta';
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined } }));
 jest.mock('uniwind', () => ({ Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() } }));
-jest.mock('../ui/vibrar', () => ({ definirVibracaoLigada: () => undefined }));
+jest.mock('../ui/vibrar', () => ({ definirIntensidadeDaVibracao: () => undefined }));
 const mockEnviar = jest.fn<Promise<unknown>, [ModoDoEditor | null]>();
 jest.mock('../api/rotas', () => ({ alterarModoDoEditorDaConta: (m: ModoDoEditor | null) => mockEnviar(m) }));
 const mockSessao: { usuario: { id: string; papel: string } | null; marca: null; offline: boolean; modoDoEditorDaConta: ModoDoEditor | null } = {

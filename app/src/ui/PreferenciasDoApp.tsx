@@ -18,6 +18,7 @@ import { Grade } from './Grade';
 import { LinhaDeConfiguracao, SecaoDeConfiguracao } from './LinhaDeConfiguracao';
 import { OpcaoCartao } from './OpcaoCartao';
 import { PainelConfirmacao } from './PainelConfirmacao';
+import { PreferenciasDoTreino } from './PreferenciasDoTreino';
 import { SeloEditando } from './SeloEditando';
 import { useFaixaDaTela } from './Tela';
 import { Texto } from './Texto';
@@ -49,11 +50,13 @@ interface Secao {
   chave: string;
   titulo: string;
   linhas: ReactNode[];
+  /** Seção com componente próprio (o "Treino em andamento" do aluno), no lugar das linhas; `null` = não aparece. */
+  conteudo?: ReactNode;
 }
 
 /**
  * Aparência e preferências (25/11): valem só neste aparelho e para a conta da pessoa. Cinco seções (Tema e cores, Leitura,
- * Layout, Treino e dados, Navegador), uma linha por opção (`ui/LinhaDeConfiguracao`); opção que não vale para o perfil ou a
+ * Layout, Treino e dados, Navegador), mais "Treino em andamento" só para o aluno (04/12, `ui/PreferenciasDoTreino`), uma linha por opção (`ui/LinhaDeConfiguracao`); opção que não vale para o perfil ou a
  * plataforma some, e a seção vazia também. `duasColunas` (Ajustes do treinador): as seções em colunas empilhadas
  * (`ui/Alvenaria`), 1 a 3 (`dominio/arranjoDasPreferencias`: cada coluna com até ~800, teto pela faixa da `Tela`), que crescem até encher
  * a área (sem teto próprio; só a "Largura do conteúdo" Limitada segura em 1800); sem ela (a folha do aluno), uma coluna. As
@@ -233,14 +236,11 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
         <Util key="graficos"><LinhaDeConfiguracao nome="Mostrar gráficos" descricao="De progresso e de peso. Desligado, as telas mostram só as listas." forma="interruptor">
           <Switch checked={preferencias.graficos} onCheckedChange={(graficos) => mudar({ graficos })} accessibilityLabel="Mostrar gráficos" />
         </LinhaDeConfiguracao></Util>,
-        // A vibração só acontece no treino do aluno (marcar série e fim do descanso): o treinador não a vê.
-        Platform.OS !== 'web' && aluno ? (
-          <Util key="vibracao"><LinhaDeConfiguracao nome="Vibração" descricao="Ao marcar série e no fim do descanso." forma="interruptor">
-            <Switch checked={preferencias.vibracao} onCheckedChange={(vibracao) => mudar({ vibracao })} accessibilityLabel="Vibração" />
-          </LinhaDeConfiguracao></Util>
-        ) : null,
       ],
     },
+    // Só o aluno treina: notificação, aviso do descanso, vibração e barra (a vibração só acontece no treino dele, por isso o
+    // treinador não a vê). Peça própria, que nunca fica vazia: a barra dentro do app vale em toda plataforma.
+    { chave: 'treino-em-andamento', titulo: 'Treino em andamento', linhas: [], conteudo: aluno ? <PreferenciasDoTreino /> : null },
     {
       chave: 'navegador', titulo: 'Navegador', linhas: [
         Platform.OS === 'web' ? (
@@ -251,9 +251,9 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       ],
     },
   ];
-  const visiveis = secoes.map((s) => ({ ...s, linhas: s.linhas.filter(Boolean) })).filter((s) => s.linhas.length > 0);
+  const visiveis = secoes.map((s) => ({ ...s, linhas: s.linhas.filter(Boolean) })).filter((s) => s.conteudo || s.linhas.length > 0);
   const todas = [
-    ...visiveis.map((s) => ({ chave: s.chave, conteudo: <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
+    ...visiveis.map((s) => ({ chave: s.chave, conteudo: s.conteudo ?? <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
     ...cartoes,
   ];
   const chaves = todas.map((p) => p.chave).join(',');
@@ -313,13 +313,15 @@ export function RestaurarPreferencias() {
   // P5: o treinador volta a seguir o padrão da consultoria (também na conta); o valor atual é lido ao abrir a confirmação.
   const padraoDoEditor = usePadraoDoEditor(confirmando && !aluno);
   const doEditor = aluno ? '' : ` O modo do editor de treino volta a seguir o padrão da consultoria${padraoEntreParenteses(padraoDoEditor)}, na sua conta e em todos os aparelhos.`;
+  // Só o que mexe fora da tela: as notificações do treino (Android) e a vibração voltam a ligadas, aviso por cima e vibração média.
+  const doTreino = aluno && Platform.OS === 'android' ? '; as notificações e a vibração do treino voltam ao padrão' : '';
   return (
     <>
       <Botao rotulo="Restaurar padrão" tipo="secundario" aoTocar={() => setConfirmando(true)} />
       <PainelConfirmacao
         visivel={confirmando}
         titulo="Restaurar as preferências?"
-        mensagem={`Volta todas as preferências deste aparelho ao padrão${sessao.unidadeDeCargaHabilitada ? '; a carga volta a kg' : ''}${lembretes ? '; os lembretes de compromisso ficam desligados' : ''}.${doEditor}`}
+        mensagem={`Volta todas as preferências deste aparelho ao padrão${sessao.unidadeDeCargaHabilitada ? '; a carga volta a kg' : ''}${doTreino}${lembretes ? '; os lembretes de compromisso ficam desligados' : ''}.${doEditor}`}
         rotuloConfirmar="Restaurar"
         aoConfirmar={() => {
           restaurarPadrao();
