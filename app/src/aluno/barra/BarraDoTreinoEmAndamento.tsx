@@ -16,20 +16,22 @@ import { useDuracaoAoVivo } from '../ResumoAoVivo';
 import { useSessaoDoDia } from '../useSessaoDoDia';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
-export const PERGUNTA_DO_DESCARTE = 'Descartar este treino?';
+export const PERGUNTA_DO_DESCARTE = 'Descartar o treino em andamento?';
 // O descarte também apaga as notas dos exercícios desse treino (`descartarTreino`): o aviso diz, para nada sumir sem aviso.
-export const AVISO_DO_DESCARTE = 'As séries marcadas e as notas serão apagadas.';
+export const AVISO_DO_DESCARTE = 'As séries marcadas e as notas deste treino serão apagadas. Não dá para desfazer.';
 
 /**
  * Barra do treino em andamento (pedido de 30/11, referência Hevy), logo acima da navegação de baixo em todas as telas do
  * aluno fora da execução (o layout decide onde): a seta volta à execução no exercício em que o aluno estava, o miolo mostra
  * a bolinha pulsando, "Treino" e a duração ao vivo (a mesma conta do resumo, pelo horário de início) e o exercício atual, e
- * a lixeira descarta com confirmação. Tocar fora da lixeira também volta ao treino. Região "Treino em andamento"; o pulso e
+ * a lixeira descarta com confirmação. A preferência `barraNoApp` desligada a esconde. Tocar fora da lixeira também volta ao treino. Região "Treino em andamento"; o pulso e
  * a entrada somem com "Reduzir animações".
  */
 export function BarraDoTreinoEmAndamento() {
   const contexto = useTreinoEmAndamentoAtual();
-  if (!contexto?.andamento) return null;
+  const { preferencias } = useTema();
+  // "Barra no app" desligada (Preferências › Treino): só esconde; o treino segue em andamento para todo o resto.
+  if (!contexto?.andamento || !preferencias.barraNoApp) return null;
   return <Barra contexto={contexto} andamento={contexto.andamento} />;
 }
 
@@ -60,7 +62,7 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
       </Pressable>
       <IconeBotao Icone={Trash2} rotulo="Descartar treino" cor={cores.perigo} aoTocar={() => setConfirmando(true)} />
       <PainelConfirmacao visivel={confirmando} titulo={PERGUNTA_DO_DESCARTE} mensagem={AVISO_DO_DESCARTE}
-        rotuloConfirmar="Descartar" rotuloCancelar="Continuar treinando" perigo carregando={descartando}
+        rotuloConfirmar="Descartar treino" rotuloCancelar="Continuar treinando" perigo carregando={descartando}
         aoCancelar={() => setConfirmando(false)}
         aoConfirmar={() => {
           setDescartando(true);

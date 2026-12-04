@@ -33,6 +33,7 @@ import { SincronizarPush } from '../../aluno/push/SincronizarPush';
 import { AindaTreinando } from '../../aluno/barra/AindaTreinando';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
+import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
 
 /** Aluno: barra inferior no celular (< 768 px) e menu lateral no tablet/web (>= 768 px). */
 const ITENS: ItemMenu[] = [
@@ -119,6 +120,8 @@ function MenuAluno() {
   const execucao = ehTelaDaExecucao(caminho);
   return (
     <ProvedorDoTreinoEmAndamento>
+      {/* Notificação fixa e aviso do descanso fora do app; sem tela, lê o treino em andamento logo acima. */}
+      <ProvedorDoTreinoForaDoApp />
       <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
         <Navegacao
           itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}

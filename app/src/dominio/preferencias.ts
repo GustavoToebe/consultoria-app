@@ -5,6 +5,9 @@ import {
 } from './painelBlocos';
 import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, type CorDeAcao, type Cores } from '../tema/tokens';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
+import {
+  AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
+} from './treinoForaDoApp';
 
 /**
  * Preferências visuais de cada pessoa, só neste aparelho e para a conta dela (não vão para a API nem para log). A
@@ -74,8 +77,16 @@ export interface Preferencias {
    */
   modoDoEditor: ModoDoEditor | null;
   movimento: Movimento;
-  /** Só aparece no celular. */
-  vibracao: boolean;
+  /** Só aparece no celular: um padrão por intensidade, dentro do app e no canal do aviso do fim do descanso (`dominio/treinoForaDoApp`). */
+  vibracao: IntensidadeDaVibracao;
+  /** Só aluno, só no celular (Android): treino em andamento fora do app. Cada uma vale na hora (`dominio/treinoForaDoApp`). */
+  notificacaoDoTreino: boolean;
+  cargaNoBloqueio: boolean;
+  botaoConcluirSerie: boolean;
+  avisoDoDescanso: AvisoDoDescanso;
+  somDoAviso: boolean;
+  /** Só aluno: a barra "Treino em andamento" dentro do app. */
+  barraNoApp: boolean;
   /** Gráficos de progresso por exercício e de peso; desligado, só as listas. */
   graficos: boolean;
   /** Bordas mais escuras e blocos com borda de 3 px, para quem quer separar melhor as partes da tela (30/10). */
@@ -140,7 +151,13 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
   movimento: 'SISTEMA',
-  vibracao: true,
+  vibracao: TREINO_FORA.vibracao,
+  notificacaoDoTreino: TREINO_FORA.notificacaoDoTreino,
+  cargaNoBloqueio: TREINO_FORA.cargaNoBloqueio,
+  botaoConcluirSerie: TREINO_FORA.botaoConcluirSerie,
+  avisoDoDescanso: TREINO_FORA.avisoDoDescanso,
+  somDoAviso: TREINO_FORA.somDoAviso,
+  barraNoApp: TREINO_FORA.barraNoApp,
   graficos: true,
   bordasReforcadas: false,
   barrasEscuras: true,
@@ -221,7 +238,14 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
-    vibracao: typeof o.vibracao === 'boolean' ? o.vibracao : PREFERENCIAS_PADRAO.vibracao,
+    // `false` do formato de antes (liga/desliga) vira "sem vibração"; qualquer outro valor desconhecido volta ao padrão.
+    vibracao: o.vibracao === false ? 'SEM' : entre(o.vibracao, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_PADRAO.vibracao),
+    notificacaoDoTreino: typeof o.notificacaoDoTreino === 'boolean' ? o.notificacaoDoTreino : PREFERENCIAS_PADRAO.notificacaoDoTreino,
+    cargaNoBloqueio: typeof o.cargaNoBloqueio === 'boolean' ? o.cargaNoBloqueio : PREFERENCIAS_PADRAO.cargaNoBloqueio,
+    botaoConcluirSerie: typeof o.botaoConcluirSerie === 'boolean' ? o.botaoConcluirSerie : PREFERENCIAS_PADRAO.botaoConcluirSerie,
+    avisoDoDescanso: entre(o.avisoDoDescanso, AVISOS_DO_DESCANSO, PREFERENCIAS_PADRAO.avisoDoDescanso),
+    somDoAviso: typeof o.somDoAviso === 'boolean' ? o.somDoAviso : PREFERENCIAS_PADRAO.somDoAviso,
+    barraNoApp: typeof o.barraNoApp === 'boolean' ? o.barraNoApp : PREFERENCIAS_PADRAO.barraNoApp,
     graficos: typeof o.graficos === 'boolean' ? o.graficos : PREFERENCIAS_PADRAO.graficos,
     bordasReforcadas: typeof o.bordasReforcadas === 'boolean' ? o.bordasReforcadas : PREFERENCIAS_PADRAO.bordasReforcadas,
     barrasEscuras: typeof o.barrasEscuras === 'boolean' ? o.barrasEscuras : PREFERENCIAS_PADRAO.barrasEscuras,

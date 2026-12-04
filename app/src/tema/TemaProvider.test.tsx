@@ -9,7 +9,7 @@ let mockUsuario: { id: string } | null = null;
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('uniwind', () => ({ Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() } }));
-jest.mock('../ui/vibrar', () => ({ definirVibracaoLigada: () => undefined }));
+jest.mock('../ui/vibrar', () => ({ definirIntensidadeDaVibracao: () => undefined }));
 jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: mockUsuario, marca: mockMarca }) }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');

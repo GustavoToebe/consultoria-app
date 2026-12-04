@@ -24,11 +24,18 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
     expect(normalizarPreferencias({ tema: 'AREIA' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'AREIA' });
+  });
+
+  it('treino fora do app: padrões, valores desconhecidos voltam ao padrão e o liga/desliga antigo da vibração vira "sem"', () => {
+    expect(PREFERENCIAS_PADRAO).toMatchObject({ vibracao: 'MEDIA', notificacaoDoTreino: true, cargaNoBloqueio: true, botaoConcluirSerie: true, avisoDoDescanso: 'POR_CIMA', somDoAviso: true, barraNoApp: true });
+    expect(normalizarPreferencias({ vibracao: false }).vibracao).toBe('SEM');
+    expect(normalizarPreferencias({ vibracao: true }).vibracao).toBe('MEDIA');
+    expect(normalizarPreferencias({ avisoDoDescanso: 'SEMPRE', notificacaoDoTreino: 'sim', barraNoApp: 1 })).toEqual(PREFERENCIAS_PADRAO);
   });
 
   it('unidade da carga: kg por padrão; só kg ou lb valem e o resto volta a kg', () => {

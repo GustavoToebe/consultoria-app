@@ -11,6 +11,8 @@ import { LARGURA_UTIL_DA_LINHA } from '../src/dominio/arranjoDasPreferencias';
  * vez só, temas sem código de cor, prévia da cor de ação inerte, e as seções em colunas empilhadas pela faixa (1 no
  * celular, 2 na normal e na larga, 3 na ultralarga). O aluno vê o mesmo componente numa folha, numa coluna. Menu aberto
  * (o padrão). Capturas só com `E2E_CAPTURAS` (pasta fora do git). Só dados fictícios.
+ * Treino em andamento (04/12): seção só do aluno; na web, só a "Barra do treino dentro do app" (as linhas das notificações
+ * são do Android e a Vibração do celular: comportamento em `ui/PreferenciasDoTreino.test.tsx`).
  * Sem vazios (28/11): o cartão "Avisos no celular" (regras de atenção ligadas) entra nas colunas como mais uma peça, na mais
  * baixa, e nenhum cartão ocupa a largura toda. Desde 30/11 a coluna de cada peça sai da altura medida (`dominio/pesosMedidos`).
  */
@@ -18,6 +20,11 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const CAPTURAS = process.env.E2E_CAPTURAS;
 const SECOES = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Navegador'];
+/** O aluno tem também "Treino em andamento" (04/12), depois de Treino e dados; o treinador não muda. */
+const SECOES_DO_ALUNO = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Treino em andamento', 'Navegador'];
+const BARRA = 'Barra do treino dentro do app';
+/** Linhas que só existem no Android (ou no celular, a Vibração): na web não aparecem, nem desabilitadas. */
+const SO_NO_CELULAR = ['Notificação do treino em andamento', 'Mostrar carga e repetições na tela de bloqueio', 'Botão Concluir série na notificação', 'Aviso de fim do descanso', 'Som do aviso', 'Vibração'];
 const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Prévia do aluno no editor de séries', 'Barras de rolagem escuras'];
 const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
 /**
@@ -185,6 +192,14 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
   });
 }
 
+test('treinador 1280 px: sem "Treino em andamento" nem Vibração (só o aluno treina; a vibração é do celular)', async ({ page }) => {
+  const errosDaPagina = await abrirAjustes(page, 1280);
+  await expect(secao(page, 'Treino em andamento')).toHaveCount(0);
+  await expect(page.getByText('Vibração', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('preferencias-treino-em-andamento')).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem; o cartão entra nas colunas quando chega', async ({ page }) => {
   let soltar = () => {};
   const chegou = new Promise<void>((r) => { soltar = r; });
@@ -248,8 +263,24 @@ for (const largura of [390, 1280]) {
     await expect(secao(folha, 'Navegador')).toBeVisible();
 
     const xs: number[] = [];
-    for (const titulo of SECOES) xs.push(Math.round((await caixa(secao(folha, titulo))).x));
+    const ys: number[] = [];
+    for (const titulo of SECOES_DO_ALUNO) {
+      const c = await caixa(secao(folha, titulo));
+      xs.push(Math.round(c.x));
+      ys.push(c.y);
+    }
     expect(new Set(xs).size).toBe(1);
+    // Na ordem de cima para baixo: "Treino em andamento" logo depois de "Treino e dados".
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+    // Treino em andamento na web: só a barra dentro do app; nada de notificação nem de vibração.
+    const treino = folha.getByTestId('preferencias-treino-em-andamento');
+    await expect(treino.getByRole('switch', { name: BARRA })).toBeChecked();
+    for (const nome of SO_NO_CELULAR) await expect(folha.getByText(nome, { exact: true })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Permitir notificações' })).toHaveCount(0);
+    if (CAPTURAS) {
+      await treino.scrollIntoViewIfNeeded();
+      await treino.screenshot({ path: `${CAPTURAS}/treino-em-andamento-aluno-${largura}.png` });
+    }
     await expect(folha.getByText('Aniversários', { exact: true })).toHaveCount(0);
     // O aluno não tem o editor de séries: a linha da prévia é só do treinador.
     await expect(folha.getByText(PREVIA_NO_EDITOR, { exact: true })).toHaveCount(0);
@@ -268,3 +299,33 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('aluno 1280 px: desligar a barra do treino grava na hora e "Restaurar padrão" a religa', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessaoDeAluno(page)),
+    ...(await sessao(page, ALUNO)),
+    'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    'GET /aluno/meus-dados': { corpo: { ...MEUS_DADOS_VAZIOS, nome: 'Aluno Teste', emailDeAcesso: ALUNO.email, versao: 1 } },
+    'GET /aluno/indicacao': { corpo: { link: null } },
+  });
+  const gravado = () => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`) ?? '', ALUNO.id);
+  await page.goto('/aluno/conta');
+  await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
+  const folha = page.getByRole('dialog', { name: 'Aparência e preferências' });
+  const barra = folha.getByRole('switch', { name: BARRA });
+  await expect(barra).toBeChecked();
+
+  await barra.click();
+  await expect(barra).not.toBeChecked();
+  await expect.poll(gravado).toContain('"barraNoApp":false');
+
+  await folha.getByRole('button', { name: 'Restaurar padrão' }).click();
+  const painel = page.getByRole('alertdialog', { name: 'Restaurar as preferências?' });
+  // Na web não há notificação do treino: o texto não promete restaurá-la.
+  await expect(painel.getByText(/notificações e a vibração do treino/)).toHaveCount(0);
+  await painel.getByRole('button', { name: 'Restaurar', exact: true }).click();
+  await expect(barra).toBeChecked();
+  await expect.poll(gravado).not.toContain('"barraNoApp":false');
+  expect(errosDaPagina).toEqual([]);
+});

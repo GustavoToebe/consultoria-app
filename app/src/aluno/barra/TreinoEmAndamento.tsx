@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 
 import { hojeIso } from '../../dominio/formatos';
 import { exercicioParaVoltar, treinoIniciado, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
+import { serieEmFocoDeReserva, type SerieEmFoco } from '../../dominio/treinoForaDoApp';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
@@ -16,6 +17,14 @@ export interface ValorDoTreinoEmAndamento {
   exercicioAtual: (sessaoUid: string, data: string) => string | null;
   /** A tela do exercício avisa onde o aluno está (a barra volta para ele). */
   marcarExercicio: (sessaoUid: string, data: string, exercicioUid: string) => void;
+  /**
+   * A série ativa (a próxima por fazer) que a tela do exercício publicou, ou, sem publicação deste treino (app reaberto), a
+   * primeira por fazer sem carga (`serieEmFocoDeReserva`); `null` sem treino em andamento ou com tudo feito. Alimenta a
+   * notificação fixa fora do app (`aluno/treinoForaDoApp`).
+   */
+  serieEmFoco: SerieEmFoco | null;
+  /** A tela do exercício publica a série ativa (só em memória, como `marcarExercicio`); `null` = tudo feito neste exercício. */
+  publicarSerieEmFoco: (serie: SerieEmFoco | null) => void;
   /** Volta para a execução, no exercício em que o aluno estava (ou no primeiro por fazer). */
   voltarAoTreino: (exercicioUid: string | null) => void;
   /** "Descartar treino": desmarca as séries do dia, apaga o início e as notas (ponte `descartarTreino`); devolve se descartou. */
@@ -38,6 +47,8 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
   const { pacote, registros, iniciosDoTreino, sessaoConcluidaDe, descartarTreino } = useAluno();
   const { avisar } = useAviso();
   const [atuais, setAtuais] = useState<Record<string, string>>({});
+  const [publicada, setPublicada] = useState<SerieEmFoco | null>(null);
+  const [tinhaAndamento, setTinhaAndamento] = useState(false);
   const treino = pacote?.pacote.treino ?? null;
   const hoje = hojeIso();
   const andamento = useMemo(() => {
@@ -53,12 +64,30 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
     return t ? { ...t, versaoId: treino.versaoId } : null;
   }, [retornoHabilitado, treino, registros, iniciosDoTreino, hoje, sessaoConcluidaDe]);
 
+  // A publicação morre quando o treino sai de andamento (concluir, descartar): outro treino não herda a série do anterior.
+  if (!!andamento !== tinhaAndamento) {
+    setTinhaAndamento(!!andamento);
+    if (!andamento) setPublicada(null);
+  }
+  const serieEmFoco = useMemo(() => {
+    if (!andamento) return null;
+    if (publicada && publicada.sessaoUid === andamento.sessao.uid && publicada.data === andamento.data) return publicada;
+    const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
+    return serieEmFocoDeReserva(andamento.sessao, andamento.data, (s) => feitas.has(s));
+  }, [andamento, publicada, registros]);
+
   const marcarExercicio = useCallback((sessaoUid: string, data: string, exercicioUid: string) => {
     const chave = `${sessaoUid}|${data}`;
     setAtuais((antes) => (antes[chave] === exercicioUid ? antes : { ...antes, [chave]: exercicioUid }));
   }, []);
+  // Publicar o mesmo conteúdo não muda o estado (nada redesenha).
+  const publicarSerieEmFoco = useCallback((serie: SerieEmFoco | null) => {
+    setPublicada((antes) => (JSON.stringify(antes) === JSON.stringify(serie) ? antes : serie));
+  }, []);
   const valor = useMemo<ValorDoTreinoEmAndamento>(() => ({
     andamento,
+    serieEmFoco,
+    publicarSerieEmFoco,
     exercicioAtual: (sessaoUid, data) => atuais[`${sessaoUid}|${data}`] ?? null,
     marcarExercicio,
     voltarAoTreino: (exercicioUid) => {
@@ -79,7 +108,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
       avisar('Treino descartado.');
       return true;
     },
-  }), [andamento, atuais, registros, marcarExercicio, descartarTreino, avisar]);
+  }), [andamento, serieEmFoco, publicarSerieEmFoco, atuais, registros, marcarExercicio, descartarTreino, avisar]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

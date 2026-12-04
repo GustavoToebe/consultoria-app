@@ -23,7 +23,7 @@ jest.mock('uniwind', () => ({
 }));
 
 jest.mock('../ui/vibrar', () => ({
-  definirVibracaoLigada: jest.fn(),
+  definirIntensidadeDaVibracao: jest.fn(),
 }));
 
 let mockUsuario: { id: string } | null = null;

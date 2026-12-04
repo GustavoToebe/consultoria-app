@@ -52,12 +52,12 @@ describe('armazém de preferências', () => {
     armazem.iniciar();
     await esperar();
 
-    armazem.escolher({ vibracao: false });
+    armazem.escolher({ vibracao: 'SEM' });
     armazem.escolher({ graficos: false });
-    armazem.escolher({ vibracao: true });
-    expect(armazem.obter()).toEqual({ ...SALVAS, vibracao: true, graficos: false });
+    armazem.escolher({ vibracao: 'FORTE' });
+    expect(armazem.obter()).toEqual({ ...SALVAS, vibracao: 'FORTE', graficos: false });
     await esperar();
-    expect(gravadas[gravadas.length - 1]).toEqual({ ...SALVAS, vibracao: true, graficos: false });
+    expect(gravadas[gravadas.length - 1]).toEqual({ ...SALVAS, vibracao: 'FORTE', graficos: false });
     expect(gravadas).toHaveLength(3);
   });
 
@@ -97,10 +97,10 @@ describe('armazém de preferências', () => {
     });
     armazem.iniciar();
     await esperar();
-    armazem.escolher({ vibracao: false });
+    armazem.escolher({ vibracao: 'SEM' });
     armazem.escolher({ graficos: false });
     await esperar();
-    expect(gravadas).toEqual([{ ...SALVAS, vibracao: false, graficos: false }]);
+    expect(gravadas).toEqual([{ ...SALVAS, vibracao: 'SEM', graficos: false }]);
   });
 
   it('trocar de usuário descarta a leitura antiga: nada dela aparece nem é gravado', async () => {
@@ -134,7 +134,7 @@ describe('armazém de preferências', () => {
     await esperar();
     expect(aviso).toHaveBeenCalledTimes(1);
     cancelar();
-    armazem.escolher({ vibracao: false });
+    armazem.escolher({ vibracao: 'SEM' });
     expect(aviso).toHaveBeenCalledTimes(1);
   });
 });
