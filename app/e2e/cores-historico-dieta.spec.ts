@@ -171,9 +171,15 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
       await tema(page, nomeDoTema);
       const { pedidos, errosDaPagina } = await historico(page);
 
-      // Período na faixa e a frase do que está mostrando.
-      await expect(page.getByLabel('Período: Pasta em uso: 01/10 a 31/10', { exact: true })).toBeVisible();
-      await expect(page.getByText('Mostrando a carga de trabalho de cada exercício por divisão, de 01/10 a 31/10. Carga e reps contam só as séries de trabalho.', { exact: true })).toBeVisible();
+      // Período na barra das abas, junto do "Filtros" (04/12); a frase "Mostrando…" saiu.
+      const pilula = page.getByLabel('Período: Pasta em uso: 01/10 a 31/10', { exact: true });
+      await expect(pilula).toBeVisible();
+      await expect(page.getByText(/^Mostrando /)).toHaveCount(0);
+      // Uma barra só: no PC, abas, período e "Filtros" na mesma linha; no celular, o período e o "Filtros" juntos embaixo das abas.
+      const meio = async (l: ReturnType<Page['getByText']>) => { const c = await l.boundingBox(); return c ? c.y + c.height / 2 : -1; };
+      const filtrosDaBarra = page.getByRole('button', { name: /^Filtros, / });
+      expect(Math.abs((await meio(pilula)) - (await meio(filtrosDaBarra)))).toBeLessThan(4);
+      if (largura >= 1280) expect(Math.abs((await meio(pilula)) - (await meio(page.getByRole('tab', { name: 'Por dia', exact: true }))))).toBeLessThan(8);
       const chipDoProgresso = page.getByLabel('Período: 12 meses', { exact: true });
       await expect(chipDoProgresso).toBeVisible();
       // O chip cabe numa linha só (texto 12/13 px + 6 de respiro + 2 de borda): a altura não passa de 34 px em nenhuma largura.
@@ -191,31 +197,36 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
       await page.getByTestId('divisao-B').scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath(`historico-divisao-${nomeDoTema}-${largura}.png`), fullPage: true });
 
-      // Por dia: semana → dia, do mais recente ao mais antigo, com a mesma letra e a mesma cor.
+      // Por dia: semana → treino, do mais recente ao mais antigo, com a mesma letra e a mesma cor.
       await page.getByText('Por dia', { exact: true }).click();
-      await expect(page.getByText(/agrupados por semana\.$/)).toBeVisible();
       const semanas = page.getByText(/^Semana de /);
       await expect(semanas).toHaveText(['Semana de 12/10 a 18/10', 'Semana de 05/10 a 11/10', 'Semana de 28/09 a 04/10']);
       // A semana conta sessões dentro do período: 15/10 tem duas (3 treinos) e 30/09, fora do período, não conta (1 treino).
       await expect(page.getByText('3 treinos', { exact: true })).toBeVisible();
       await expect(page.getByText('2 treinos', { exact: true })).toBeVisible();
       await expect(page.getByText('1 treino', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('quarta, 07/10/2026', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('quinta, 15/10/2026', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('quarta, 30/09/2026', { exact: true })).toHaveCount(0);
-      await expect(page.getByLabel('Dias com treino: quarta, Treino A - Peito (A); sexta, Treino B - Costas (B)', { exact: true })).toBeVisible();
-      // Dia com duas sessões: as duas na grade, no nome lido e nos cartões do dia.
-      // Os dias depois de hoje (15/10) ainda não chegaram: neutros, sem a linha "Fora do período", só no nome lido (D9).
-      const grade = page.getByLabel('Dias com treino: terça, Treino A - Peito (A); quinta, Treino B - Costas (B) e Treino A - Pernas (A2). Ainda não chegou: sexta, sábado, domingo', { exact: true });
-      await expect(grade).toBeVisible();
-      for (const letra of ['A', 'B', 'A2']) await expect(grade.getByText(letra, { exact: true })).toHaveCount(1);
-      await expect(page.getByText(/^Fora do período: /)).toHaveCount(1);
+      // O cabeçalho da semana é uma linha só: título e contagem no mesmo meio (04/12).
+      expect(Math.abs((await meio(page.getByText('Semana de 05/10 a 11/10', { exact: true }))) - (await meio(page.getByText('2 treinos', { exact: true }))))).toBeLessThan(6);
+      // Sem a grade dos dias da semana e sem "Fora do período" (04/12): a linha do treino já diz o dia.
+      await expect(page.getByLabel(/^Dias com treino/)).toHaveCount(0);
+      await expect(page.getByText(/^Fora do período/)).toHaveCount(0);
+      // Um treino por linha, com a data, a divisão (a letra do histórico, A2 inclusive) e quantos exercícios.
+      const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true });
+      await expect(linha('quarta, 07/10/2026, Treino A · Peito, 1 exercício')).toBeVisible();
+      await expect(page.getByText('Qua 07/10 · Treino A · Peito', { exact: true })).toBeVisible();
+      await expect(linha('quinta, 15/10/2026, Treino B · Costas, 1 exercício')).toBeVisible();
+      await expect(linha('quinta, 15/10/2026, Treino A2 · Pernas, 1 exercício')).toBeVisible();
+      await expect(page.getByRole('button', { name: /^quarta, 30\/09\/2026/ })).toHaveCount(0);
       await expect(page.getByTestId('divisao-B')).toHaveCount(2);
       await expect(page.getByTestId('divisao-A2')).toHaveCount(2);
-      // Semana cortada: os dias de antes do período ficam neutros, com o texto e no nome lido da grade.
-      await expect(page.getByText('Fora do período: SEG, TER, QUA', { exact: true })).toBeVisible();
-      await expect(page.getByLabel('Dias com treino: sexta, Treino A - Pernas (A2). Fora do período: segunda, terça, quarta', { exact: true })).toBeVisible();
-      await expect(page.getByText('WS 50 kg × 8', { exact: true })).toBeVisible();
+      // As linhas nascem fechadas (várias); tocar abre os exercícios, com as séries em texto curto, e tocar de novo fecha.
+      const remada = linha('sexta, 09/10/2026, Treino B · Costas, 1 exercício');
+      await expect(remada).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByText('WS 1 × 8 · 50 kg', { exact: true })).toHaveCount(0);
+      await remada.click();
+      await expect(remada).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByText('Remada fictícia', { exact: true })).toBeVisible();
+      await expect(page.getByText('WS 1 × 8 · 50 kg', { exact: true })).toBeVisible();
       expect(await borda(page, 'divisao-B')).toBe(rgb(paleta.MAGENTA));
       expect(await semRolagemDeLado(page)).toBe(true);
       await page.getByText('Semana de 05/10 a 11/10', { exact: true }).scrollIntoViewIfNeeded();
@@ -250,14 +261,25 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
       // Sem a entrada em cascata, para o screenshot pegar a semana parada.
       await page.emulateMedia({ reducedMotion: 'reduce' });
       // Hoje 03/10 (sábado): na semana de 28/09 a 04/10, segunda a quarta são antes do início e o domingo ainda não chegou.
-      const { errosDaPagina } = await historico(page, '2026-10-03', OUTUBRO.filter((d) => d.data <= '2026-10-03'));
+      // O 02/10 traz um aquecimento sem nada registrado (só existe no plano): não aparece (04/12).
+      const aquecimentoVazio = serie({ tipo: 'Aquecimento', trabalho: false, carga: null, repeticoes: null, concluida: false });
+      const dias = OUTUBRO.filter((d) => d.data <= '2026-10-03').map((d) => ({ ...d, sessoes: d.sessoes.map((s) => ({
+        ...s, exercicios: s.exercicios.map((e) => ({ ...e, series: [aquecimentoVazio, ...e.series] })) })) }));
+      const { errosDaPagina } = await historico(page, '2026-10-03', dias);
       await page.getByText('Por dia', { exact: true }).click();
       await expect(page.getByText(/^Semana de /)).toHaveText(['Semana de 28/09 a 04/10']);
-      await expect(page.getByText('Fora do período: SEG, TER, QUA', { exact: true })).toBeVisible();
-      await expect(page.getByLabel(/^Dias com treino: sexta, Treino A - Pernas \(A2\)\. Fora do período: segunda, terça, quarta\. Ainda não chegou: domingo$/)).toBeVisible();
       await expect(page.getByText('1 treino', { exact: true })).toBeVisible();
+      // A semana cortada não diz mais "Fora do período" nem desenha a grade: só os treinos de dentro do período aparecem.
+      await expect(page.getByText(/^Fora do período/)).toHaveCount(0);
+      await expect(page.getByLabel(/^Dias com treino/)).toHaveCount(0);
+      // Um treino só: a linha nasce aberta, com o nome do exercício e só a série que tem dado.
+      const linha = page.getByRole('button', { name: 'sexta, 02/10/2026, Treino A2 · Pernas, 1 exercício', exact: true });
+      await expect(linha).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByText('Leg press fictício', { exact: true })).toBeVisible();
+      await expect(page.getByText('WS 1 × 8 · 120 kg', { exact: true })).toBeVisible();
+      await expect(page.getByText(/Aquecimento/)).toHaveCount(0);
       expect(await semRolagemDeLado(page)).toBe(true);
-      await page.getByText('Fora do período: SEG, TER, QUA', { exact: true }).scrollIntoViewIfNeeded();
+      await page.getByText('Semana de 28/09 a 04/10', { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath(`historico-antes-e-depois-${nomeDoTema}-${largura}.png`) });
       expect(errosDaPagina).toEqual([]);
     });
