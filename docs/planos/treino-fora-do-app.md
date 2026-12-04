@@ -21,11 +21,11 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 | D11 | Sem Android nesta máquina | Capturas e conferência da notificação real só no aparelho do Gustavo; o PR traz o roteiro | — |
 
 ## Passos
-- [x] 1. Regra pura em `dominio/treinoForaDoApp.ts` (preferências, canal, conteúdo, plano, toque) e teste — commit/run: —
-- [x] 2. Camada do Android (`aluno/treinoForaDoApp`): canais, categorias, apresentação e cancelamento, tratador único, permissão — commit/run: —
-- [x] 3. Integração: a tela do exercício publica a série em foco, o provedor sincroniza, ouve o toque e mostra/oculta a barra — commit/run: —
-- [x] 4. Preferências › Treino (aluno) + e2e + aviso de permissão — commit/run: —
-- [ ] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — commit/run: —
+- [x] 1. Regra pura em `dominio/treinoForaDoApp.ts` (preferências, canal, conteúdo, plano, toque) e teste — commit 51af091b
+- [x] 2. Camada do Android (`aluno/treinoForaDoApp`): canais, categorias, apresentação e cancelamento, tratador único, permissão — commit 51af091b
+- [x] 3. Integração: a tela do exercício publica a série em foco, o provedor sincroniza, ouve o toque e mostra/oculta a barra — commit 51af091b
+- [x] 4. Preferências › Treino (aluno) + e2e + aviso de permissão — commit 51af091b
+- [ ] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 aberto (commit 51af091b); falta a CI verde
 - [ ] 6. Etapa 2 (APK novo): `setUsesChronometer`/`setChronometerCountDown`, Live Updates no Android 16+, preferência "Contagem regressiva ao vivo" — PR separado, não gerar APK sem o ok
 
 ## Fora do escopo
