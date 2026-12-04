@@ -86,6 +86,12 @@ for (const largura of [390, 1280]) {
       await expect(foto).toBeEnabled();
       await expect(cabecalho(page).getByTestId('selo-da-camera')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Trocar foto' })).toHaveCount(1);
+      // Pelo teclado, com o anel de foco à vista (o Tab acende o `:focus-visible`).
+      await foto.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(foto).toBeFocused();
+      expect(await foto.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
       await foto.click();
       await expect(page.getByRole('dialog', { name: 'Foto de perfil' })).toBeVisible();
       await page.getByRole('dialog', { name: 'Foto de perfil' }).getByRole('button', { name: 'Fechar' }).click();
@@ -123,11 +129,13 @@ for (const largura of [390, 1280]) {
       // A explicação não fica solta na linha: o ⓘ a abre numa folha, e o Esc fecha.
       const sobreASincronizacao = /Sem internet, os registros ficam no aparelho e vão depois\./;
       await expect(page.getByText(sobreASincronizacao)).toHaveCount(0);
-      await app.getByRole('button', { name: 'Sobre a sincronização' }).click();
+      const sobre = app.getByRole('button', { name: 'Sobre a sincronização' });
+      await sobre.click();
       const folhaDaSincronizacao = page.getByRole('dialog', { name: 'Sincronização' });
       await expect(folhaDaSincronizacao.getByText(sobreASincronizacao)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(folhaDaSincronizacao).toHaveCount(0);
+      await expect(sobre).toBeFocused();
       await expect(app.getByRole('link', { name: /^Ajuda/ })).toBeVisible();
 
       // Perfil num cartão só: a linha "Perfil na comunidade" com o apelido, sem o resumo antigo dos destaques.
