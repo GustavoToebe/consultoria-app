@@ -106,6 +106,7 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
 });
 
 test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
   await fixarHoje(page);
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
@@ -119,12 +120,24 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   });
   await page.goto('/aluno/treino');
   await expect(page.getByText('Hoje: 0 de 3 feitos')).toBeVisible();
-  // Chips (04/12, como as datas do treino): o dia com algo feito diz isso no nome; hoje é o escolhido e tem "Hoje" escrito.
+  // Chips no desenho das "Outras datas" do treino (04/12): uma fileira só, "Hoje · 19/10" como chip igual aos outros, sem
+  // calendário; o ✓ só no dia com algo feito (e o nome diz isso).
   const hoje = page.getByRole('radio', { name: 'Mobilidade, 19/10, hoje' });
   await expect(hoje).toBeChecked();
-  await expect(hoje.getByText('Hoje', { exact: true })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Mobilidade, 14/10, com algo feito' })).not.toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Mobilidade, 15/10' })).toBeVisible();
+  await expect(hoje).toHaveText('Hoje · 19/10');
+  const comFeito = page.getByRole('radio', { name: 'Mobilidade, 14/10, com algo feito' });
+  await expect(comFeito).not.toBeChecked();
+  await expect(comFeito.locator('svg')).toHaveCount(1);
+  await expect(page.getByRole('radio', { name: 'Mobilidade, 15/10' }).locator('svg')).toHaveCount(0);
+  await expect(hoje.locator('svg')).toHaveCount(0);
+  // Em 390 os 7 dias não cabem: a fileira rola e abre no dia aberto (hoje, o último), inteiro à vista; o primeiro fica para
+  // trás, fora do grupo.
+  const grupo = (await page.getByRole('radiogroup', { name: 'Dia da mobilidade' }).boundingBox())!;
+  const caixaDeHoje = (await hoje.boundingBox())!;
+  expect(caixaDeHoje.x + caixaDeHoje.width).toBeLessThanOrEqual(grupo.x + grupo.width + 1);
+  expect((await page.getByRole('radio', { name: /13\/10/ }).boundingBox())!.x).toBeLessThan(grupo.x);
+  const ys = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.y));
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
   await page.getByRole('radio', { name: /14\/10/ }).click();
   await expect(page.getByRole('radio', { name: /14\/10/ })).toBeChecked();
   await expect(hoje).not.toBeChecked();
@@ -132,7 +145,7 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   await expect(page.getByRole('checkbox', { name: 'Gato e vaca: feito em 14/10' })).toBeChecked();
   // O bloco do ombro está completo em 14/10, não hoje.
   await expect(cartaoDoBloco(page, 'Ombro').getByText('Concluído', { exact: true })).toBeVisible();
-  // Todos os chips com o alvo de toque (44) e a mesma altura, com ou sem o "Hoje".
+  // Todos os chips com o alvo de toque (44) e a mesma altura, com ou sem o ✓.
   const alturas = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.height));
   expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);
   expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(1);
