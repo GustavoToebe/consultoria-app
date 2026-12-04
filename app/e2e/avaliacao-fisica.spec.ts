@@ -657,7 +657,7 @@ for (const largura of LARGURAS) {
     await expect(page.getByText(/linha tracejada/)).toHaveCount(0);
     await expect(page.getByText(/^Escala vertical:/)).toHaveCount(0);
     // O selo do período cabe numa linha no topo do cartão (o "Comparar" não divide mais a faixa com ele).
-    const periodo = await page.getByLabel(/^Período: /).last().boundingBox();
+    const periodo = await faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/).boundingBox();
     expect(periodo?.height ?? 99).toBeLessThan(32);
 
     // Braço direito 34,4 → 35,2 → 34,4; esquerdo 34 → 34,6 → 34,6. Uma linha por lado: última, desde a anterior, desde a primeira.
