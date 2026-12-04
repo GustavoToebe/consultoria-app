@@ -1,7 +1,7 @@
 import type { RegistroPeso } from '../api/tipos';
 import { fracaoNoEixo } from './grafico';
 import {
-  escalaDoPeso, legendaDaEscala, linhaDoHistorico, pesoComCasas, pontosDoPeso, resumoDoPeso, textoDaDiferenca,
+  celulaDaVariacao, escalaDoPeso, legendaDaEscala, linhaDoHistorico, pesoComCasas, pontosDoPeso, resumoCurtoDoPeso, resumoDoPeso, textoDaDiferenca,
   type DesdeAnterior, type ResumoDoPeso,
 } from './resumoDoPeso';
 
@@ -118,6 +118,49 @@ describe('linha do histórico', () => {
 
   it('anterior fora da lista: o número da API fica e o "desde" é nulo', () => {
     expect(linhaDoHistorico(lista[0], [lista[0]])).toMatchObject({ texto: '−0,7 kg', desde: null });
+  });
+});
+
+describe('Histórico do aluno: resumo curto e célula "vs. anterior"', () => {
+  it('sem mudança: "sem mudança desde dd/mm", neutro, uma vez só', () => {
+    const r = resumoCurtoDoPeso([peso('a', '2026-08-05', 90), peso('b', '2026-11-11', 90, 0)], 'REDUZIR');
+    expect(r).toEqual({
+      peso: '90,0 kg', data: '11/11',
+      variacao: { seta: 'igual', texto: 'sem mudança', desde: 'desde 05/08', tom: 'neutro' },
+      falado: 'Último registro: 90,0 kg em 11/11/2026. Sem mudança desde 05/08.',
+    });
+  });
+
+  it('queda e subida: seta e sinal, desde dd/mm e o tom da meta (regra de sempre)', () => {
+    const desce = resumoCurtoDoPeso([peso('a', '2026-06-16', 91.1), peso('b', '2026-08-05', 90, -1.1)], 'REDUZIR');
+    expect(desce?.variacao).toEqual({ seta: 'desce', texto: '−1,1 kg', desde: 'desde 16/06', tom: 'positivo' });
+    expect(desce?.falado).toBe('Último registro: 90,0 kg em 05/08/2026. Desceu 1,1 kg desde 16/06, a favor da meta.');
+    const sobe = resumoCurtoDoPeso([peso('a', '2026-06-16', 89.5), peso('b', '2026-08-05', 90, 0.5)], 'REDUZIR');
+    expect(sobe?.variacao).toMatchObject({ seta: 'sobe', texto: '+0,5 kg', tom: 'problema' });
+    expect(sobe?.falado).toContain('Subiu 0,5 kg desde 16/06, contra a meta.');
+  });
+
+  it('sem meta: variação neutra e sem a meta na fala', () => {
+    const r = resumoCurtoDoPeso([peso('a', '2026-06-16', 91.1), peso('b', '2026-08-05', 90, -1.1)], undefined);
+    expect(r?.variacao?.tom).toBe('neutro');
+    expect(r?.falado).toBe('Último registro: 90,0 kg em 05/08/2026. Desceu 1,1 kg desde 16/06.');
+  });
+
+  it('um registro: sem variação; zero registros: nada', () => {
+    expect(resumoCurtoDoPeso([peso('a', '2026-10-12', 187.35)], 'REDUZIR')).toEqual({
+      peso: '187,35 kg', data: '12/10', variacao: null, falado: 'Último registro: 187,35 kg em 12/10/2026. Sem registro anterior.',
+    });
+    expect(resumoCurtoDoPeso([], 'REDUZIR')).toBeNull();
+  });
+
+  const lista = [peso('c', '2026-10-12', 79.3, -0.7), peso('b', '2026-10-05', 80, 0), peso('a', '2026-09-28', 80, null)];
+
+  it('célula: "—" sem anterior, "Sem mudança" no zero e o número com seta no resto; a fala guarda o "desde"', () => {
+    expect(celulaDaVariacao(linhaDoHistorico(lista[2], lista))).toEqual({ texto: '—', seta: null, tom: 'neutro', falado: 'Sem registro anterior' });
+    expect(celulaDaVariacao(linhaDoHistorico(lista[1], lista))).toEqual({ texto: 'Sem mudança', seta: null, tom: 'neutro', falado: 'Sem mudança desde 28/09' });
+    expect(celulaDaVariacao(linhaDoHistorico({ ...lista[0], metaDoPeso: 'REDUZIR' }, lista))).toEqual({ texto: '−0,7 kg', seta: 'desce', tom: 'positivo', falado: 'Desceu 0,7 kg desde 05/10' });
+    // Anterior fora da lista: sem data na fala.
+    expect(celulaDaVariacao(linhaDoHistorico(lista[0], [lista[0]])).falado).toBe('Desceu 0,7 kg desde o registro anterior');
   });
 });
 

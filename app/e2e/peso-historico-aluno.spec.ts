@@ -5,9 +5,9 @@ import { ALUNO, erroApi, simularApi, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
- * Peso no Histórico do aluno (C42; peso-visual C2): o mesmo cartão da ficha, só leitura, pela rota do próprio aluno;
- * resumo (último registro e desde o anterior) acima de Lista e Gráfico, conforme a preferência `graficos`; sem meta nos
- * itens, variação sem cor (a cor pela meta está em `cor-da-variacao-do-peso.spec.ts`; registrar e excluir, em
+ * Peso no Histórico do aluno (C42; peso-visual C2; enxuto em 04/12): o mesmo cartão da ficha, só leitura, pela rota do
+ * próprio aluno; um resumo só (o peso grande e "dd/mm · variação desde dd/mm") acima de Lista e Gráfico, conforme a
+ * preferência `graficos`, e a tabela compacta Data | Peso | vs. anterior também no celular; sem meta nos itens, variação sem cor (a cor pela meta está em `cor-da-variacao-do-peso.spec.ts`; registrar e excluir, em
  * `peso-ficha.spec.ts`). Dados fictícios.
  */
 const PESOS: RegistroPeso[] = [
@@ -39,20 +39,30 @@ for (const largura of [390, 1280]) {
     // depois de as linhas existirem, ou a rolagem pega o elemento antigo ("not attached to the DOM").
     await expect(lista.getByText('80,5 kg', { exact: true })).toBeVisible();
     await lista.scrollIntoViewIfNeeded();
-    await expect(page.getByText('Seus registros de peso, do mais recente ao mais antigo.')).toBeVisible();
+    // Sem a frase explicativa do cartão (04/12): o título e o período bastam.
+    await expect(page.getByText('Seus registros de peso, do mais recente ao mais antigo.')).toHaveCount(0);
 
-    // Resumo: o último registro com a data dele (nunca "peso atual") e a diferença com a referência.
-    await expect(page.getByLabel('Último registro: 80,5 kg em 26/10/2026', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Desde o registro anterior: desceu 0,7 kg, comparado a 81,2 kg em 19/10/2026', { exact: true })).toBeVisible();
-    await expect(page.getByText('81,2 kg em 19/10/2026', { exact: true })).toBeVisible();
+    // Resumo único: o último registro com a data dele (nunca "peso atual") e a diferença desde o anterior, numa linha.
+    const resumo = page.getByLabel('Último registro: 80,5 kg em 26/10/2026. Desceu 0,7 kg desde 19/10.', { exact: true });
+    await expect(resumo).toBeVisible();
+    await expect(resumo.getByText('80,5 kg', { exact: true })).toBeVisible();
+    await expect(resumo.getByText('26/10 ·', { exact: true })).toBeVisible();
+    await expect(resumo.getByText('desde 19/10', { exact: true })).toBeVisible();
+    // Os dois cartões antigos (último registro e desde o anterior, com a referência) não voltam.
+    await expect(page.getByLabel(/^Desde o registro anterior/)).toHaveCount(0);
+    await expect(page.getByText('81,2 kg em 19/10/2026', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/peso atual/i)).toHaveCount(0);
-    // Sem meta: sem a frase das cores.
-    await expect(page.getByText(/Cores pela meta|Verde: no caminho/)).toHaveCount(0);
+    // Sem meta: sem a legenda das cores.
+    await expect(page.getByText(/Cores pela meta|Verde: no caminho|No caminho da meta/)).toHaveCount(0);
 
-    // Histórico: variação com "desde dd/mm", o mais recente marcado, sem legenda de setas.
+    // Histórico: tabela também no celular, "vs. anterior" uma vez no título da coluna (o "desde dd/mm" de cada linha
+    // fica só no leitor de tela), "—" sem anterior e o mais recente em selo, sem legenda de setas.
+    await expect(page.getByRole('table', { name: 'Registros de peso' })).toBeVisible();
+    await expect(lista.getByText('vs. anterior', { exact: true })).toHaveCount(1);
+    await expect(lista.getByText(/^desde /)).toHaveCount(0);
     await expect(page.getByLabel('Desceu 0,7 kg desde 19/10', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Subiu 1,2 kg desde 12/10', { exact: true })).toBeVisible();
-    await expect(lista.getByLabel('Sem registro anterior', { exact: true })).toBeVisible();
+    await expect(lista.getByLabel('Sem registro anterior', { exact: true })).toHaveText('—');
     await expect(lista.getByText('Mais recente', { exact: true })).toHaveCount(1);
     await expect(page.getByText('▲ subiu · ▼ desceu desde o registro anterior')).toHaveCount(0);
 
@@ -61,9 +71,11 @@ for (const largura of [390, 1280]) {
     const corDoPeso = await lista.getByText('80,5 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color);
     const corDaData = await lista.getByText('26/10/2026', { exact: true }).evaluate((e) => getComputedStyle(e).color);
     const corDaVariacao = await lista.getByText('▼ −0,7 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color);
-    const corNoResumo = await page.getByLabel(/^Desde o registro anterior/).getByText('▼ −0,7 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color);
+    const corNoResumo = await resumo.getByText('▼ −0,7 kg', { exact: true }).evaluate((e) => getComputedStyle(e).color);
+    const corDaDataNoResumo = await resumo.getByText('26/10 ·', { exact: true }).evaluate((e) => getComputedStyle(e).color);
     expect(corDaVariacao).toBe(corDaData);
-    expect(corNoResumo).toBe(corDaData);
+    // No resumo a linha é contexto pequeno: sem meta, a variação fica na cor da data dela.
+    expect(corNoResumo).toBe(corDaDataNoResumo);
     expect(corDoPeso).not.toBe(corDaData);
 
     // Só leitura: nada de registrar, excluir, coluna de ações ou de observação (só da equipe; a rota do aluno a devolve
@@ -96,7 +108,6 @@ for (const largura of [390, 1280]) {
   test(`aluno sem internet: o cartão Peso diz "Sem conexão." e não guarda nada em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, (_pedido, route) => route.abort('internetdisconnected'));
-    await expect(page.getByText('Seus registros de peso, do mais recente ao mais antigo.')).toBeVisible();
     await expect(page.getByText('Sem conexão.', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Nenhum registro de peso.')).toHaveCount(0);
     await expect(page.getByLabel(/^Último registro/)).toHaveCount(0);
@@ -108,7 +119,7 @@ for (const largura of [390, 1280]) {
     await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ graficos: false })), ALUNO.id);
     const { errosDaPagina } = await abrir(page, { corpo: PESOS });
     await expect(page.getByLabel('Registros de peso').getByText('80,5 kg', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Último registro: 80,5 kg em 26/10/2026', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Último registro: 80,5 kg em 26/10/2026. Desceu 0,7 kg desde 19/10.', { exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Gráfico' })).toHaveCount(0);
     await expect(page.getByText('Os gráficos estão desligados em Conta › Aparência e preferências.').first()).toBeVisible();
     expect(errosDaPagina).toEqual([]);
@@ -125,13 +136,17 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`um registro (valor longo, texto ampliado): só o ponto e "Sem registro anterior", sem cortar em ${largura}px`, async ({ page }) => {
+  test(`um registro (valor longo, texto ampliado): só o ponto e "—" sem anterior, sem cortar em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tamanhoTexto: 'EXTRA' })), ALUNO.id);
     const { errosDaPagina } = await abrir(page, { corpo: [{ id: 'p1', data: '2026-10-12', pesoKg: 187.35, variacao: null, observacao: null }] });
-    await expect(page.getByLabel('Último registro: 187,35 kg em 12/10/2026', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Desde o registro anterior: sem registro anterior', { exact: true })).toBeVisible();
+    const resumo = page.getByLabel('Último registro: 187,35 kg em 12/10/2026. Sem registro anterior.', { exact: true });
+    await expect(resumo).toBeVisible();
+    // Sem anterior, a linha pequena é só a data (nada de "desde").
+    await expect(resumo.getByText('12/10', { exact: true })).toBeVisible();
+    await expect(resumo.getByText(/desde/)).toHaveCount(0);
     await expect(page.getByLabel('Registros de peso').getByText('187,35 kg', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Registros de peso').getByLabel('Sem registro anterior', { exact: true })).toHaveText('—');
     await expect(page.getByLabel('Registros de peso').getByText('Mais recente', { exact: true })).toHaveCount(0);
     await semEstourar(page);
     await page.getByRole('tab', { name: 'Gráfico' }).click();
@@ -143,14 +158,21 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`valores iguais: "0,0 kg · sem alteração" e linha horizontal em ${largura}px`, async ({ page }) => {
+  test(`valores iguais: "sem mudança" (nunca "0,0 kg" solto), neutro, e linha horizontal em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, { corpo: [
       { id: 'p1', data: '2026-10-12', pesoKg: 80, variacao: null, observacao: null },
       { id: 'p2', data: '2026-10-19', pesoKg: 80, variacao: 0, observacao: null },
     ] });
-    await expect(page.getByText('0,0 kg · sem alteração', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Sem alteração desde 12/10', { exact: true })).toBeVisible();
+    const resumo = page.getByLabel('Último registro: 80,0 kg em 19/10/2026. Sem mudança desde 12/10.', { exact: true });
+    await expect(resumo.getByText('sem mudança', { exact: true })).toBeVisible();
+    const celula = page.getByLabel('Sem mudança desde 12/10', { exact: true });
+    await expect(celula).toHaveText('Sem mudança');
+    await expect(page.getByText(/(^|[^0-9])0,0 kg/)).toHaveCount(0);
+    // Neutro: a cor do texto secundário (a do "—" da primeira linha), nunca verde, vermelho nem a cor cheia do texto.
+    const corDoZero = await celula.evaluate((e) => getComputedStyle(e).color);
+    expect(corDoZero).toBe(await page.getByLabel('Registros de peso').getByLabel('Sem registro anterior', { exact: true }).evaluate((e) => getComputedStyle(e).color));
+    expect(corDoZero).not.toBe(await page.getByLabel('Registros de peso').getByText('19/10/2026', { exact: true }).evaluate((e) => getComputedStyle(e).color));
     await page.getByRole('tab', { name: 'Gráfico' }).click();
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 2 registros/ }).locator('circle')).toHaveCount(2);
     await expect(page.getByText('Escala vertical: 79,5 a 80,5 kg · pontos = registros', { exact: true })).toBeVisible();
@@ -171,7 +193,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText(/^0(,0)? kg$/)).toHaveCount(0);
     await expect(page.getByText('Nenhum registro de peso.')).toHaveCount(0);
     await tentar.first().click();
-    await expect(page.getByLabel('Último registro: 80,5 kg em 26/10/2026', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Último registro: 80,5 kg em 26/10/2026. Desceu 0,7 kg desde 19/10.', { exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }
