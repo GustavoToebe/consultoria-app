@@ -1,10 +1,9 @@
-import { FileDown } from 'lucide-react-native';
-import { useState, type ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { CheckCircle2, FileDown } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DatasDaMobilidade } from '../../aluno/DatasDaMobilidade';
 import { CartaoDaSecaoDaMobilidade, CartaoDasOrientacoesDaMobilidade } from '../../aluno/PecasDaMobilidade';
-import { useMarcadoAgora } from '../../aluno/useMarcadoAgora';
 import { SeletorPlano } from '../../aluno/SeletorPlano';
 import type { ConteudoMobilidadeApi, VersaoDetalhe } from '../../api/tipos';
 import { dataCurta, hojeIso } from '../../dominio/formatos';
@@ -18,10 +17,11 @@ import { logoComoDataUri } from '../../pdf/logo';
 import { documentoMobilidade } from '../../pdf/pdfMobilidade';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes } from '../../tema/tokens';
+import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { BotaoMarcar } from '../../ui/BotaoMarcar';
+import { BarraProgresso } from '../../ui/BarraProgresso';
 import { NoPlano } from '../../ui/NoPlano';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
@@ -30,6 +30,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Grade } from '../../ui/Grade';
+import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { colunasDaGradeDoAluno } from '../../dominio/telaLargaDoAluno';
@@ -65,7 +66,8 @@ export default function MobilidadeAluno() {
  */
 export function ConteudoDaMobilidade({ versao, largo = false }: { versao: VersaoDetalhe<ConteudoMobilidadeApi>; largo?: boolean }) {
   const { avisar } = useAviso();
-  const { cores } = useTema();
+  const { cores, marcaPeca } = useTema();
+  const { width } = useWindowDimensions();
   const { temFuncionalidade } = useSessao();
   const { pacote, mobilidade, escolhida, marcasDeMobilidade, marcarMobilidade } = useAluno();
   const [gerando, setGerando] = useState(false);
@@ -107,55 +109,71 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
     // Abre fora do app (navegador ou app do YouTube), sem token nem cookie; só link https seguro.
     void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o vídeo.', 'perigo'); });
   };
-  // O cartão da seção é o mesmo da prévia ao vivo do editor do treinador (`aluno/PecasDaMobilidade`).
+  // O cartão da seção é o mesmo da prévia ao vivo e da leitura do treinador (`aluno/PecasDaMobilidade`); só aqui ele recebe
+  // os feitos do dia e o ✓. O ✓ é o `BotaoMarcar` com `agora` no feito (04/12): vazio sem ✓ e verde (fundo, borda e ✓ de
+  // sucesso) enquanto feito, como o exercício feito do treino. O `MarcarSerie` do treino não serve aqui: o estado "pronta"
+  // dele é a caixa cheia com ✓, que lê como feito. O que se grava ao marcar não mudou.
   const secoes = c.secoes.map((secao) => (
     <CartaoDaSecaoDaMobilidade key={secao.uid} secao={secao} aoVerVideo={abrirVideo}
-      marcar={podeMarcar && data ? (item) => {
+      feitos={podeMarcar ? feitos : undefined}
+      marcar={podeMarcar && data ? (item, completaOBloco) => {
         const feito = feitos.has(item.uid);
         return (
-          <MarcarItem
-            key={data}
+          <BotaoMarcar
             feito={feito}
+            agora={feito}
+            ultimaDoExercicio={completaOBloco}
             rotulo={`${item.nome}: ${feito ? 'feito' : 'não feito'} em ${data === hoje ? 'hoje' : dataCurta(data)}`}
             aoTocar={() => void marcarMobilidade({ planoVersaoId: versao.id, secaoUid: secao.uid, itemUid: item.uid, data, feito: !feito })}
           />
         );
       } : undefined} />
   ));
+  const textoDoDia = data ? textoDaContagem(contagem, data === hoje, dataCurta(data)) : '';
+  const diaFeito = contagem.total > 0 && contagem.feitos === contagem.total;
+  const cartaoDoDia = (
+    // O plano em uso e o dia que se marca num cartão só, no topo, como o cartão do dia do treino: a contagem com a barra
+    // e os dias embaixo.
+    <Cartao titulo={tituloDoPlano(versao.titulo, 'mobilidade', pacote?.pacote.aluno.nome)} descricao={versao.inicio && versao.fim ? `${dataCurta(versao.inicio)} a ${dataCurta(versao.fim)}` : undefined}>
+      {podeMarcar && data ? (
+        <>
+          <View style={estilos.progresso}>
+            <View style={estilos.linhaDaContagem}>
+              <Texto numerico style={estilos.contagem} accessibilityLiveRegion="polite">{textoDoDia}</Texto>
+              {diaFeito ? <Selo texto="Concluído" tipo="sucesso" Icone={CheckCircle2} /> : null}
+            </View>
+            <BarraProgresso feitas={contagem.feitos} total={contagem.total} cor={marcaPeca} trilho={cores.superficie3}
+              rotulo="Mobilidade feita no dia" valorEmTexto={textoDoDia} />
+          </View>
+          <DatasDaMobilidade
+            datas={datas}
+            hoje={hoje}
+            atual={data}
+            comAlgoFeito={(d) => feitosDoDia(marcasDeMobilidade, versao.id, d).size > 0}
+            aoAbrir={setDataEscolhida}
+          />
+        </>
+      ) : (
+        <Texto variante="suave" cor={cores.textoSuave}>{semMarcar(vigente, noPlano, datas.length > 0)}</Texto>
+      )}
+    </Cartao>
+  );
+  const orientacoes = <CartaoDasOrientacoesDaMobilidade texto={c.orientacoes} />;
   return (
     <>
-      {/* O plano em uso e o dia que se marca num cartão só, no topo (o título ficava solto no fim da tela). */}
-      <Cartao titulo={tituloDoPlano(versao.titulo, 'mobilidade', pacote?.pacote.aluno.nome)} descricao={versao.inicio && versao.fim ? `${dataCurta(versao.inicio)} a ${dataCurta(versao.fim)}` : undefined}>
-        {podeMarcar && data ? (
-          <>
-            <Texto numerico style={estilos.contagem} accessibilityLiveRegion="polite">
-              {textoDaContagem(contagem, data === hoje, dataCurta(data))}
-            </Texto>
-            <DatasDaMobilidade
-              datas={datas}
-              hoje={hoje}
-              atual={data}
-              comAlgoFeito={(d) => feitosDoDia(marcasDeMobilidade, versao.id, d).size > 0}
-              aoAbrir={setDataEscolhida}
-            />
-          </>
-        ) : (
-          <Texto variante="suave" cor={cores.textoSuave}>{semMarcar(vigente, noPlano, datas.length > 0)}</Texto>
-        )}
-      </Cartao>
-      <CartaoDasOrientacoesDaMobilidade texto={c.orientacoes} />
-      {largo ? (
-        <Grade gap={espaco(2)} alinhar="inicio" colunas={(l) => colunasDaGradeDoAluno(l, c.secoes.length, espaco(2))}>{secoes}</Grade>
-      ) : secoes}
-      <NoPlano funcionalidade="PDF"><Botao rotulo="Baixar PDF da mobilidade" tipo="secundario" cheio={!largo} Icone={FileDown} carregando={gerando} aoTocar={() => void pdf()} /></NoPlano>
+      {/* Lado a lado quando cabem duas colunas de cartão do aluno (sem faixa vazia no PC); no celular, um embaixo do outro. */}
+      {c.orientacoes?.trim() ? (
+        <Grade gap={espaco(2)} alinhar="inicio" colunas={(l) => Math.min(2, colunasDaGradeDoAluno(l, 2, espaco(2)))}>
+          {cartaoDoDia}
+          {orientacoes}
+        </Grade>
+      ) : cartaoDoDia}
+      {/* A grade decide as colunas pela própria largura (1 no celular): a mobilidade embaixo da aba Treino sem treino, no PC,
+          também ganha colunas em vez de linhas com o ✓ a 1500 px do nome. */}
+      <Grade gap={espaco(2)} alinhar="inicio" colunas={(l) => Math.min(Math.max(c.secoes.length, 1), colunasDaGradeDoAluno(l, c.secoes.length, espaco(2)))}>{secoes}</Grade>
+      <NoPlano funcionalidade="PDF"><Botao rotulo="Baixar PDF da mobilidade" tipo="secundario" cheio={!largo && width < LARGURA_MENU_LATERAL} Icone={FileDown} carregando={gerando} aoTocar={() => void pdf()} /></NoPlano>
     </>
   );
-}
-
-/** ✓ do item: verde só no marcado agora; a chave pela data faz trocar de dia não acender o que já estava feito. */
-function MarcarItem(p: Omit<ComponentProps<typeof BotaoMarcar>, 'agora'>) {
-  const agora = useMarcadoAgora(p.feito);
-  return <BotaoMarcar {...p} agora={agora} />;
 }
 
 /** Por que a tela não oferece marcar (o aluno vê o conteúdo, mas sem os botões). */
@@ -167,5 +185,7 @@ function semMarcar(vigente: boolean, noPlano: boolean, temDatas: boolean): strin
 }
 
 const estilos = StyleSheet.create({
+  progresso: { gap: espaco(1.25) },
+  linhaDaContagem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   contagem: { fontFamily: fontes.semi, fontSize: 16 },
 });

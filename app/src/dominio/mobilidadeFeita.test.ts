@@ -1,6 +1,8 @@
 import type { ConteudoMobilidadeApi } from '../api/tipos';
 import {
   contagemDaMobilidadeNoTreinador,
+  contagemDaSecao,
+  secaoCompleta,
   contagemDoDia,
   dataInicialDaMobilidade,
   datasDaMobilidade,
@@ -125,5 +127,18 @@ describe('contagem no treinador', () => {
     expect(contagemDaMobilidadeNoTreinador(marcas, semana, pasta, true)).toEqual({ naSemana: 1, naPasta: 3 });
     expect(contagemDaMobilidadeNoTreinador(marcas, semana, pasta, false)).toBeNull();
     expect(contagemDaMobilidadeNoTreinador(marcas, semana, null, true)).toEqual({ naSemana: 1, naPasta: 0 });
+  });
+});
+
+describe('contagem por bloco', () => {
+  const secao = { itens: [{ uid: 'a' }, { uid: 'b' }, { uid: 'c' }] };
+  it('conta só os itens do bloco, ignorando marca de item que não está nele', () => {
+    expect(contagemDaSecao(secao, new Set(['a', 'c', 'z']))).toEqual({ feitos: 2, total: 3 });
+    expect(contagemDaSecao(secao, new Set())).toEqual({ feitos: 0, total: 3 });
+  });
+  it('bloco concluído só com todos feitos, e bloco sem item nunca fica concluído', () => {
+    expect(secaoCompleta(secao, new Set(['a', 'b']))).toBe(false);
+    expect(secaoCompleta(secao, new Set(['a', 'b', 'c']))).toBe(true);
+    expect(secaoCompleta({ itens: [] }, new Set())).toBe(false);
   });
 });
