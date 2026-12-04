@@ -12,7 +12,7 @@ import { ALUNO, erroApi, json, simularApi, type PedidoFalso, type RespostasApi }
 const CAPTURAS = process.env.CAPTURAS_DIR;
 const TEMAS = [['claro', 'CLARO'], ['areia', 'AREIA'], ['escuro', 'ESCURO']] as const;
 const LINK = 'https://exemplo.test/inscricao/codigo-ficticio?origem=indicacao#indicacao=00000000-0000-4000-8000-0000000000aa';
-const PRIVACIDADE = 'Quando alguém se inscrever pelo seu link, o seu treinador vê que foi você. Você não vê quem se inscreveu.';
+const PRIVACIDADE = 'Seu treinador vê que a indicação foi sua; você não vê quem se inscreveu.';
 
 type Janela = { __copiado?: string; __compartilhado?: ShareData };
 
@@ -138,7 +138,7 @@ for (const largura of [390, 1280]) {
 
     test('sem link de inscrição aberto (404) o cartão não existe e não há erro', async ({ page }) => {
       const api = await abrirConta(page, erroApi(404, 'Sem link de inscrição aberto.', 'NAO_ENCONTRADO'));
-      await expect(page.getByRole('heading', { name: 'Meus dados' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Meus dados,/ })).toBeVisible();
       await expect.poll(() => pedidosDoLink(api.pedidos)).toBeGreaterThan(0);
       await expect(titulo(page)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);

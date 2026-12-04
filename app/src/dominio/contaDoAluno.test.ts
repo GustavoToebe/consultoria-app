@@ -1,5 +1,5 @@
 import {
-  contatoDaConsultoriaNaConta, cpfMascarado, envioDoMeuPerfil, existeContratosNaConta, meuPerfilMudou, resumoDoApelido, resumoDoContratoNaConta, resumoDosDados, secoesVisiveis, seloDoPlano,
+  contatoDaConsultoriaNaConta, cpfMascarado, envioDoMeuPerfil, existeContratosNaConta, meuPerfilMudou, resumoDoApelido, resumoDoContratoNaConta, resumoDosDados, SECOES_DA_CONTA, secoesVisiveis, seloDoPlano,
   SEM_EDICAO_DO_PERFIL,
 } from './contaDoAluno';
 import type { PreferenciasLidas } from './perfilDaComunidade';
@@ -7,26 +7,33 @@ import type { PreferenciasLidas } from './perfilDaComunidade';
 const LIDO: PreferenciasLidas = { perfilReservado: false, reservadoEfetivo: false, destaques: ['A'], cor: 'AZUL', moldura: 'SIMPLES', exibicaoDoNome: 'NOME' };
 
 describe('secoesVisiveis', () => {
-  it('na ordem de leitura de 28/11, com Perfil, App, Privacidade e Segurança sempre', () => {
-    expect(secoesVisiveis({ plano: true, dados: true, convite: true, consultoria: true }).map((s) => s.chave))
-      .toEqual(['perfil', 'consultoria', 'app', 'plano', 'convite', 'dados', 'privacidade', 'seguranca']);
-    expect(secoesVisiveis({ plano: false, dados: false, convite: false }).map((s) => s.chave))
-      .toEqual(['perfil', 'app', 'privacidade', 'seguranca']);
+  it('na ordem de leitura de 04/12, com Perfil, App, Privacidade, Conta e a zona de perigo por último', () => {
+    expect(secoesVisiveis({ plano: true, convite: true, consultoria: true }).map((s) => s.chave))
+      .toEqual(['perfil', 'consultoria', 'plano', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
+    expect(secoesVisiveis({ plano: false, convite: false }).map((s) => s.chave))
+      .toEqual(['perfil', 'app', 'privacidade', 'seguranca', 'perigo']);
+  });
+
+  it('a zona de perigo some sem sessão no servidor (modo offline); "Conta" (Trocar senha, Sair) fica', () => {
+    const chaves = secoesVisiveis({ plano: false, convite: false, perigo: false }).map((s) => s.chave);
+    expect(chaves).not.toContain('perigo');
+    expect(chaves.at(-1)).toBe('seguranca');
+    expect(SECOES_DA_CONTA.find((s) => s.chave === 'seguranca')?.titulo).toBe('Conta');
   });
 
   it('o Perfil preso à primeira coluna e "Sua consultoria", logo depois, à segunda', () => {
-    const secoes = secoesVisiveis({ plano: true, dados: true, convite: true, consultoria: true });
+    const secoes = secoesVisiveis({ plano: true, convite: true, consultoria: true });
     expect(secoes.slice(0, 2).map((s) => [s.chave, s.coluna])).toEqual([['perfil', 0], ['consultoria', 1]]);
     expect(secoes.slice(2).every((s) => s.coluna === undefined)).toBe(true);
   });
 
   it('"Meus contratos" vem depois de "Meu plano" e só com existe.contratos', () => {
-    expect(secoesVisiveis({ plano: true, dados: true, convite: true, contratos: true }).map((s) => s.chave))
-      .toEqual(['perfil', 'app', 'plano', 'contratos', 'convite', 'dados', 'privacidade', 'seguranca']);
-    expect(secoesVisiveis({ plano: true, dados: true, convite: true, contratos: false }).map((s) => s.chave)).not.toContain('contratos');
+    expect(secoesVisiveis({ plano: true, convite: true, contratos: true }).map((s) => s.chave))
+      .toEqual(['perfil', 'plano', 'contratos', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
+    expect(secoesVisiveis({ plano: true, convite: true, contratos: false }).map((s) => s.chave)).not.toContain('contratos');
     // Ausente = não existe (contratos e "Sua consultoria").
-    expect(secoesVisiveis({ plano: true, dados: true, convite: true }).map((s) => s.chave)).not.toContain('contratos');
-    expect(secoesVisiveis({ plano: true, dados: true, convite: true }).map((s) => s.chave)).not.toContain('consultoria');
+    expect(secoesVisiveis({ plano: true, convite: true }).map((s) => s.chave)).not.toContain('contratos');
+    expect(secoesVisiveis({ plano: true, convite: true }).map((s) => s.chave)).not.toContain('consultoria');
   });
 });
 
@@ -75,11 +82,10 @@ describe('cpfMascarado', () => {
 });
 
 describe('seloDoPlano', () => {
-  it('periodicidade e situação, no tom da situação; sem plano, nada', () => {
-    expect(seloDoPlano({ periodicidade: 'TRIMESTRAL', situacao: 'ATIVA' })).toEqual({ texto: 'Trimestral · Ativo', tom: 'sucesso' });
-    expect(seloDoPlano({ periodicidade: 'MENSAL', situacao: 'PAUSADA' })).toEqual({ texto: 'Mensal · Pausado', tom: 'atencao' });
-    expect(seloDoPlano({ periodicidade: 'ANUAL', situacao: 'ENCERRADA' })).toEqual({ texto: 'Anual · Encerrado', tom: 'neutro' });
-    expect(seloDoPlano({ periodicidade: 'TRIMESTRAL', situacao: 'ATIVA', contratoFechado: true })).toEqual({ texto: 'Contrato · Ativo', tom: 'sucesso' });
+  it('só a situação, no tom dela (o nome do plano fica no "Meu plano"); sem plano, nada', () => {
+    expect(seloDoPlano({ situacao: 'ATIVA' })).toEqual({ texto: 'Ativo', tom: 'sucesso' });
+    expect(seloDoPlano({ situacao: 'PAUSADA' })).toEqual({ texto: 'Pausado', tom: 'atencao' });
+    expect(seloDoPlano({ situacao: 'ENCERRADA' })).toEqual({ texto: 'Encerrado', tom: 'neutro' });
     expect(seloDoPlano(null)).toBeNull();
   });
 });

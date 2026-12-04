@@ -2,8 +2,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { PreferenciasDoPerfil } from '../src/api/comunidadeTipos';
 import type { FinanceiroDoAluno } from '../src/api/financeiroTipos';
-import type { MeusDadosResponse } from '../src/api/tipos';
-import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
+import type { MeusDadosResponse, RegistroEnvio } from '../src/api/tipos';
+import { fazerSerie, fixarHoje, MEUS_DADOS_VAZIOS, sessaoComTopSetEBackOff, sessaoDeAluno, sessaoDeAlunoComTreino } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
@@ -12,8 +12,9 @@ import { ALUNO, erroApi, json, sessao, simularApi, type PedidoFalso, type Respos
  * web com o cabeçalho fixo. Só dados fictícios; 529.982.247-25 é um CPF de teste válido, sem dono.
  */
 const LINK = 'https://exemplo.test/inscricao/codigo-ficticio#indicacao=00000000-0000-4000-8000-0000000000aa';
-// Títulos dos cartões na ordem de leitura (28/11); o Perfil não tem título (a foto e o nome são o topo dele).
-const ORDEM = ['App', 'Meu plano', 'Convidar um amigo', 'Meus dados', 'Privacidade', 'Segurança'];
+// Títulos dos cartões na ordem de leitura (04/12); o Perfil não tem título (a foto e o nome são o topo dele) e a zona de
+// perigo ("Excluir minha conta") também não.
+const ORDEM = ['Meu plano', 'Convidar um amigo', 'App', 'Privacidade', 'Conta'];
 const conquista = (tipo: string, titulo: string) => ({ id: `c-${tipo}`, tipo, titulo, descricao: `Conquista fictícia: ${titulo}.`, icone: 'award', conquistadaEm: '2026-11-01T12:00:00-03:00' });
 const PERFIL: PreferenciasDoPerfil = {
   perfilReservado: false, reservadoEfetivo: false, destaques: ['PRIMEIRO_TREINO', 'DEZ_TREINOS'], cor: 'ROXO', moldura: 'DUPLA', exibicaoDoNome: 'NOME_E_APELIDO',
@@ -76,9 +77,25 @@ for (const largura of [390, 1280]) {
       const { api } = await abrir(page);
       await expect(cabecalho(page).getByLabel('Nome para os colegas: Aluno (Testinho)')).toBeVisible();
       await expect(cabecalho(page).getByText(ALUNO.email, { exact: true })).toBeVisible();
-      await expect(cabecalho(page).getByText('Trimestral · Ativo')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Trocar foto' })).toBeEnabled();
+      // 04/12: no topo só a situação do plano; o nome do plano aparece uma vez, no "Meu plano".
+      await expect(cabecalho(page).getByText('Ativo', { exact: true })).toBeVisible();
+      await expect(cabecalho(page).getByText(/Trimestral/)).toHaveCount(0);
+      await expect(page.getByText('Plano Trimestral', { exact: true })).toHaveCount(1);
+      // A foto é o "Trocar foto" (o botão grande saiu), com o selo da câmera; abre a folha da foto.
+      const foto = cabecalho(page).getByRole('button', { name: 'Trocar foto' });
+      await expect(foto).toBeEnabled();
+      await expect(cabecalho(page).getByTestId('selo-da-camera')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Trocar foto' })).toHaveCount(1);
+      await foto.click();
+      await expect(page.getByRole('dialog', { name: 'Foto de perfil' })).toBeVisible();
+      await page.getByRole('dialog', { name: 'Foto de perfil' }).getByRole('button', { name: 'Fechar' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      // "Meus dados" é linha do cartão do perfil (sem título próprio), antes de "Perfil na comunidade".
+      const perfil = page.getByTestId('conta-coluna-perfil');
+      const linhasDoPerfil = await perfil.getByRole('button').allTextContents();
+      expect(linhasDoPerfil.findIndex((t) => t.startsWith('Meus dados'))).toBeLessThan(linhasDoPerfil.findIndex((t) => t.startsWith('Perfil na comunidade')));
+      expect(linhasDoPerfil.findIndex((t) => t.startsWith('Meus dados'))).toBeGreaterThan(-1);
+      await expect(page.getByRole('heading', { name: 'Meus dados' })).toHaveCount(0);
 
       const titulos = await page.getByRole('heading', { level: 2 }).allTextContents();
       expect(titulos.filter((t) => ORDEM.includes(t))).toEqual(ORDEM);
@@ -99,22 +116,34 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Autorizado em 10/11/2026')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Termos e privacidade' })).toBeVisible();
 
-      // g) App: sincronização com o selo e o botão à direita; Ajuda.
+      // g) App: sincronização numa linha com o selo; a explicação no ⓘ e, sincronizado, sem "Sincronizar agora" (04/12); Ajuda.
       const app = page.getByTestId('secao-app');
       await expect(app.getByText('Sincronizado', { exact: true })).toBeVisible();
-      await expect(app.getByRole('button', { name: 'Sincronizar agora' })).toBeVisible();
+      await expect(app.getByRole('button', { name: 'Sincronizar agora' })).toHaveCount(0);
+      // A explicação não fica solta na linha: o ⓘ a abre numa folha, e o Esc fecha.
+      const sobreASincronizacao = /Sem internet, os registros ficam no aparelho e vão depois\./;
+      await expect(page.getByText(sobreASincronizacao)).toHaveCount(0);
+      await app.getByRole('button', { name: 'Sobre a sincronização' }).click();
+      const folhaDaSincronizacao = page.getByRole('dialog', { name: 'Sincronização' });
+      await expect(folhaDaSincronizacao.getByText(sobreASincronizacao)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(folhaDaSincronizacao).toHaveCount(0);
       await expect(app.getByRole('link', { name: /^Ajuda/ })).toBeVisible();
 
       // Perfil num cartão só: a linha "Perfil na comunidade" com o apelido, sem o resumo antigo dos destaques.
       await expect(page.getByRole('button', { name: 'Perfil na comunidade, Testinho' })).toBeVisible();
       await expect(page.getByText(/Apelido: /)).toHaveCount(0);
 
-      // h) Excluir minha conta: a última linha de Segurança, com a descrição, e a mesma confirmação.
-      const seguranca = page.getByTestId('secao-seguranca');
-      const excluir = seguranca.getByRole('button', { name: 'Excluir minha conta, Apaga os seus dados pessoais desta consultoria. Não tem volta.' });
+      // h) Excluir minha conta (04/12): sozinha num cartão sem título, o último da tela, fora do cartão "Conta" (Trocar senha
+      // e Sair); a mesma confirmação.
+      const conta = page.getByTestId('secao-seguranca');
+      await expect(conta.getByRole('heading', { name: 'Conta', level: 2 })).toBeVisible();
+      expect(await conta.getByRole('button').allTextContents()).toEqual([expect.stringContaining('Trocar senha'), expect.stringContaining('Sair')]);
+      const perigo = page.getByTestId('secao-perigo');
+      await expect(perigo.getByRole('heading')).toHaveCount(0);
+      const excluir = perigo.getByRole('button', { name: 'Excluir minha conta, Apaga os seus dados pessoais desta consultoria. Não tem volta.' });
       await expect(excluir).toBeVisible();
-      const linhas = await seguranca.getByRole('button').allTextContents();
-      expect(linhas.at(-1)).toContain('Excluir minha conta');
+      expect(await page.evaluate(() => [...document.querySelectorAll('[data-testid^="conta-coluna-"]')].at(-1)?.getAttribute('data-testid'))).toBe('conta-coluna-perigo');
       await excluir.click();
       await expect(page.getByRole('alertdialog', { name: 'Excluir a sua conta?' })).toBeVisible();
       await page.getByRole('button', { name: 'Cancelar' }).click();
@@ -133,7 +162,7 @@ for (const largura of [390, 1280]) {
 
     test('sem plano contratado, o cabeçalho não tem selo', async ({ page }) => {
       await abrir(page, { financeiro: { ...FINANCEIRO, plano: null, abertas: [] } });
-      await expect(cabecalho(page).getByText(/ · /)).toHaveCount(0);
+      await expect(cabecalho(page).getByText('Ativo', { exact: true })).toHaveCount(0);
       await expect(cabecalho(page).getByLabel('Nome para os colegas: Aluno (Testinho)')).toBeVisible();
     });
 
@@ -228,7 +257,7 @@ test('1280 px: duas colunas empilhadas e os detalhes abrem em folha lateral', as
   // (`ColunasMedidas`, com o teto de `dominio/colunasDaConta`), então só se confere que há duas colunas da mesma largura.
   await expect(async () => {
     const topo = (await cabecalho(page).boundingBox())!;
-    const secoes = await Promise.all(['secao-plano', 'secao-dados', 'secao-convite', 'secao-privacidade', 'secao-seguranca', 'secao-app']
+    const secoes = await Promise.all(['secao-plano', 'secao-convite', 'secao-privacidade', 'secao-seguranca', 'secao-app']
       .map(async (id) => (await page.getByTestId(id).boundingBox())!));
     const xs = [...new Set(secoes.map((s) => Math.round(s.x / 10)))];
     expect(xs).toHaveLength(2);
@@ -272,7 +301,8 @@ for (const largura of [390, 1280]) {
       await abrir(page, { financeiro: CONTRATO });
       const plano = page.getByTestId('secao-plano');
       await expect(plano.getByText('Plano Trimestral')).toBeVisible();
-      await expect(cabecalho(page).getByText('Contrato · Ativo')).toBeVisible();
+      // O topo diz só a situação; "Valor do contrato" (abaixo) já diz que é um contrato.
+      await expect(cabecalho(page).getByText('Ativo', { exact: true })).toBeVisible();
       await expect(plano.getByLabel('Valor do contrato: R$ 3.000,00')).toBeVisible();
       await expect(plano.getByLabel('Próximo vencimento: 24/11/2026')).toBeVisible();
       await expect(plano.getByText('Periodicidade')).toHaveCount(0);
@@ -296,4 +326,39 @@ test('390 px: uma coluna, sem índice', async ({ page }) => {
     expect(secoes.y).toBeGreaterThan(topo.y + topo.height);
   }).toPass();
   await expect(page.getByRole('navigation', { name: 'Seções da conta' })).toHaveCount(0);
+});
+
+// 04/12: "Sincronizar agora" só aparece com algo para enviar. Uma série marcada sem internet fica na fila do aparelho; na
+// Conta o selo diz o estado e o botão aparece (e envia quando a conexão volta).
+test('390 px: com pendência, o selo diz o estado e "Sincronizar agora" aparece e envia', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fixarHoje(page);
+  let semInternet = true;
+  const api = await simularApi(page, {
+    ...(await sessaoDeAlunoComTreino(page, sessaoComTopSetEBackOff())),
+    'POST /aluno/execucoes/lote': (p: PedidoFalso, route: Route) => (semInternet
+      ? route.abort('internetdisconnected')
+      : json(route, { resultados: (p.corpo as { registros: RegistroEnvio[] }).registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) })),
+    'GET /aluno/execucoes': { corpo: [] },
+    'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
+  });
+  await page.goto('/aluno/sessao/topo/agacho?data=2026-10-19');
+  await page.getByRole('textbox', { name: 'Carga da série 1, em quilos', exact: true }).fill('80');
+  await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
+  await fazerSerie(page, 1);
+  await expect(page.getByText(/aguardando envio|salvo no aparelho/).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(300);
+  await page.goto('/aluno/conta');
+  const app = page.getByTestId('secao-app');
+  await expect(app.getByText(/aguardando envio|salvo no aparelho/)).toBeVisible({ timeout: 15_000 });
+  const sincronizar = app.getByRole('button', { name: 'Sincronizar agora' });
+  await expect(sincronizar).toBeVisible();
+  const antes = api.pedidos.filter((p) => p.caminho.endsWith('/aluno/execucoes/lote')).length;
+  semInternet = false;
+  await sincronizar.click();
+  await expect.poll(() => api.pedidos.filter((p) => p.caminho.endsWith('/aluno/execucoes/lote')).length).toBeGreaterThan(antes);
+  await expect(app.getByText('Sincronizado', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(sincronizar).toHaveCount(0);
+  await semRolagemHorizontal(page);
 });

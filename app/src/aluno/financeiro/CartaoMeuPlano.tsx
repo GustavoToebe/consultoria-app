@@ -8,8 +8,9 @@ import { codigoPixDoAluno, linkDePagamentoDoAluno } from '../../api/rotas';
 import { textoDoAvisoDePausa } from '../../dominio/acessoPausado';
 import {
   camposDoMeuPlano, informacaoDaCobranca, referenciaDaCobranca, rotuloDaAcaoDePagamento, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca,
-  seloDaContratacao, seloDoTipoNoMeuPlano, textoDasAbertasDoAluno, type AcaoDePagamento, type ComoPagar,
+  seloDoTipoNoMeuPlano, textoDasAbertasDoAluno, type AcaoDePagamento, type ComoPagar,
 } from '../../dominio/financeiro';
+import { repeteAPeriodicidade } from '../../dominio/fichaDados';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { TEXTO_COBRANCA_AUTOMATICA } from '../../dominio/kiwify';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -83,9 +84,9 @@ export function CartaoMeuPlano() {
     );
   }
   const historico = dados?.historico ?? [];
-  const situacao = dados?.plano ? seloDaContratacao(dados.plano.situacao) : null;
   const vigencia = dados?.plano ? textoDaVigencia(dados.plano.situacao, dados.plano.diasRestantesVigencia) : null;
   const campos = dados?.plano ? camposDoMeuPlano(dados.plano) : null;
+  const semCobrancas = !!dados && dados.abertas.length === 0 && historico.length === 0;
   const textoDoModo = textoDasAbertasDoAluno(modo, (dados?.abertas ?? []).map((c) => modoDaCobranca(c)));
   const visiveis = todas ? historico : historico.slice(0, HISTORICO_VISIVEL);
   // O nome da ação vem de todas as cobranças do cartão: a avulsa (sem o link do plano) não vira "Pagar" ao lado de uma
@@ -101,17 +102,20 @@ export function CartaoMeuPlano() {
           {dados.avisoDePausa ? <Alerta tom="atencao" texto={textoDoAvisoDePausa(dados.avisoDePausa)} /> : null}
           {dados.plano ? (
             <View style={estilos.bloco}>
+              {/* A situação ("Ativo") fica no selo do topo da Conta; aqui, o nome do plano uma vez (04/12). */}
               <View style={estilos.linha}>
                 <Texto variante="bloco" style={estilos.nome}>{dados.plano.planoNome ?? 'Plano'}</Texto>
-                <View style={estilos.selos}>
-                  {situacao ? <Selo texto={situacao.rotulo} tipo={situacao.tom} Icone={ICONE_DO_SELO[situacao.tom]} /> : null}
-                  {vigencia ? <Selo texto={vigencia} tipo="neutro" Icone={ICONE_DO_SELO.neutro} /> : null}
-                </View>
+                {vigencia ? <Selo texto={vigencia} tipo="neutro" Icone={ICONE_DO_SELO.neutro} /> : null}
               </View>
               <CamposEmLinha minimo={110}>
                 <CampoLeitura rotulo={campos?.rotuloDoValor ?? 'Valor'} valor={centavosParaTela(dados.plano.valorCentavos)} numerico />
-                {campos?.periodicidade ? <CampoLeitura rotulo="Periodicidade" valor={campos.periodicidade} /> : null}
-                <CampoLeitura rotulo="Próximo vencimento" valor={dados.plano.proximoVencimento ? dataParaTela(dados.plano.proximoVencimento) : null} numerico />
+                {campos?.periodicidade && !repeteAPeriodicidade(dados.plano.planoNome, campos.periodicidade) ? (
+                  <CampoLeitura rotulo="Periodicidade" valor={campos.periodicidade} />
+                ) : null}
+                {/* Sem vencimento e sem cobrança, uma linha só: "Ainda não há cobranças." (abaixo), sem o "—". */}
+                {semCobrancas && !dados.plano.proximoVencimento ? null : (
+                  <CampoLeitura rotulo="Próximo vencimento" valor={dados.plano.proximoVencimento ? dataParaTela(dados.plano.proximoVencimento) : null} numerico />
+                )}
                 {dados.plano.terminoVigencia ? (
                   <CampoLeitura rotulo="Término da vigência" valor={dataParaTela(dados.plano.terminoVigencia)} numerico />
                 ) : null}
@@ -153,7 +157,7 @@ export function CartaoMeuPlano() {
               ) : null}
             </View>
           ) : null}
-          {dados.plano && dados.abertas.length === 0 && historico.length === 0 ? <Texto variante="suave">Ainda não há cobranças.</Texto> : null}
+          {dados.plano && semCobrancas ? <Texto variante="suave">Ainda não há cobranças.</Texto> : null}
         </>
       ) : null}
       <InterruptorDeLembretes />
