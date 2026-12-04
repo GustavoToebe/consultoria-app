@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoMobilidadeApi, RegistroMobilidadeEnvio, RegistroMobilidadeFeito, VersaoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
@@ -59,22 +59,47 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   const lunge = page.getByRole('checkbox', { name: 'Lunge com rotação: não feito em hoje' });
   await expect(page.getByRole('checkbox', { name: 'Deslize na parede: feito em hoje' })).toBeChecked();
   await expect(lunge).not.toBeChecked();
-  // A observação do treinador (30/11) aparece abaixo da prescrição do item; item sem observação não ganha linha.
-  const [prescricao, observacao] = [(await page.getByText('10 repetições', { exact: true }).boundingBox())!, (await page.getByText('Devagar, sem dor.', { exact: true }).boundingBox())!];
+  // A observação do treinador (30/11) aparece abaixo da dose do item; item sem observação não ganha linha. A dose virou
+  // pílula (04/12, no estilo da modalidade do treino): a observação alinha com a borda da pílula, não com o texto dentro dela.
+  const pilula = page.getByText('10 repetições', { exact: true }).locator('xpath=..');
+  const [prescricao, observacao] = [(await pilula.boundingBox())!, (await page.getByText('Devagar, sem dor.', { exact: true }).boundingBox())!];
   expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
   expect(Math.abs(observacao.x - prescricao.x)).toBeLessThan(2);
+  // Progresso do dia com a barra (04/12) e a contagem de cada bloco no cabeçalho dele.
+  const barra = page.getByRole('progressbar', { name: 'Mobilidade feita no dia' });
+  await expect(barra).toHaveAttribute('aria-valuenow', '1');
+  await expect(barra).toHaveAttribute('aria-valuemax', '3');
+  await expect(barra).toHaveAttribute('aria-valuetext', 'Hoje: 1 de 3 feitos');
+  const quadril = cartaoDoBloco(page, 'Quadril');
+  const ombro = cartaoDoBloco(page, 'Ombro');
+  await expect(quadril.getByText('0 de 2 feitos', { exact: true })).toBeVisible();
+  // Bloco com todos os itens feitos: "1 de 1 feito" e o selo "Concluído" (o quadril ainda não).
+  await expect(ombro.getByText('1 de 1 feito', { exact: true })).toBeVisible();
+  await expect(ombro.getByText('Concluído', { exact: true })).toBeVisible();
+  await expect(quadril.getByText('Concluído', { exact: true })).toHaveCount(0);
 
   await lunge.click();
   await expect(page.getByText('Hoje: 2 de 3 feitos')).toBeVisible();
+  await expect(barra).toHaveAttribute('aria-valuenow', '2');
+  await expect(quadril.getByText('1 de 2 feitos', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Lunge com rotação: feito em hoje' })).toBeChecked();
   await expect.poll(() => enviados.length, { timeout: 15_000 }).toBe(1);
   expect(enviados[0]).toMatchObject({ planoVersaoId: VERSAO_VIGENTE, secaoUid: 'sec-quadril', itemUid: 'lunge', data: '2026-10-19', feito: true });
 
+  // O segundo item fecha o bloco: o quadril ganha o "Concluído"; desmarcar um o tira.
+  await page.getByRole('checkbox', { name: 'Gato e vaca: não feito em hoje' }).click();
+  await expect(quadril.getByText('2 de 2 feitos', { exact: true })).toBeVisible();
+  await expect(quadril.getByText('Concluído', { exact: true })).toBeVisible();
+  await expect.poll(() => enviados.length, { timeout: 15_000 }).toBe(2);
+  await page.getByRole('checkbox', { name: 'Gato e vaca: feito em hoje' }).click();
+  await expect(quadril.getByText('Concluído', { exact: true })).toHaveCount(0);
+  await expect.poll(() => enviados.length, { timeout: 15_000 }).toBe(3);
+
   // Desmarcar é o mesmo registro (mesmo id) com feito falso.
   await page.getByRole('checkbox', { name: 'Lunge com rotação: feito em hoje' }).click();
   await expect(page.getByText('Hoje: 1 de 3 feitos')).toBeVisible();
-  await expect.poll(() => enviados.length, { timeout: 15_000 }).toBe(2);
-  expect(enviados[1]).toMatchObject({ id: enviados[0].id, itemUid: 'lunge', feito: false });
+  await expect.poll(() => enviados.length, { timeout: 15_000 }).toBe(4);
+  expect(enviados[3]).toMatchObject({ id: enviados[0].id, itemUid: 'lunge', feito: false });
 
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -94,8 +119,70 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   });
   await page.goto('/aluno/treino');
   await expect(page.getByText('Hoje: 0 de 3 feitos')).toBeVisible();
+  // Chips (04/12, como as datas do treino): o dia com algo feito diz isso no nome; hoje é o escolhido e tem "Hoje" escrito.
+  const hoje = page.getByRole('radio', { name: 'Mobilidade, 19/10, hoje' });
+  await expect(hoje).toBeChecked();
+  await expect(hoje.getByText('Hoje', { exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Mobilidade, 14/10, com algo feito' })).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Mobilidade, 15/10' })).toBeVisible();
   await page.getByRole('radio', { name: /14\/10/ }).click();
   await expect(page.getByRole('radio', { name: /14\/10/ })).toBeChecked();
+  await expect(hoje).not.toBeChecked();
   await expect(page.getByText('Em 14/10: 2 de 3 feitos')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Gato e vaca: feito em 14/10' })).toBeChecked();
+  // O bloco do ombro está completo em 14/10, não hoje.
+  await expect(cartaoDoBloco(page, 'Ombro').getByText('Concluído', { exact: true })).toBeVisible();
+  // Todos os chips com o alvo de toque (44) e a mesma altura, com ou sem o "Hoje".
+  const alturas = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.height));
+  expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);
+  expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(1);
   expect(errosDaPagina).toEqual([]);
 });
+
+const ORIENTACOES_LONGAS = 'Faça a mobilidade antes do treino, sem pressa e respirando fundo em cada posição. Se sentir dor (não só '
+  + 'desconforto), pare o item e me avise. Nos dias sem treino, faça pelo menos o bloco de quadril. Texto fictício para passar de três linhas.';
+
+for (const largura of [390, 1280] as const) {
+  test(`mobilidade: Orientações em 3 linhas com "Ver mais" e "Ver menos" (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await fixarHoje(page);
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessaoDeAluno(page)),
+      'GET /aluno/mobilidade': { corpo: { mobilidade: { ...MOBILIDADE, conteudo: { ...CONTEUDO, orientacoes: ORIENTACOES_LONGAS } } } },
+      'GET /aluno/mobilidade/registros': { corpo: [] },
+    });
+    await page.goto('/aluno/treino');
+    const texto = page.getByText(ORIENTACOES_LONGAS, { exact: true }).last();
+    await expect(texto).toBeVisible();
+    const recolhido = (await texto.boundingBox())!.height;
+    const verMais = page.getByRole('button', { name: 'Ver mais das orientações' });
+    await expect(verMais).toHaveAttribute('aria-expanded', 'false');
+    expect((await verMais.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await verMais.click();
+    const verMenos = page.getByRole('button', { name: 'Ver menos das orientações' });
+    await expect(verMenos).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => (await texto.boundingBox())!.height).toBeGreaterThan(recolhido + 10);
+    await verMenos.click();
+    await expect(page.getByRole('button', { name: 'Ver mais das orientações' })).toBeVisible();
+    await expect.poll(async () => (await texto.boundingBox())!.height).toBeLessThan(recolhido + 1);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('mobilidade: orientação curta (cabe em 3 linhas) fica inteira, sem "Ver mais"', async ({ page }) => {
+  await fixarHoje(page);
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessaoDeAluno(page)),
+    'GET /aluno/mobilidade': { corpo: { mobilidade: { ...MOBILIDADE, conteudo: { ...CONTEUDO, orientacoes: 'Antes do treino.' } } } },
+    'GET /aluno/mobilidade/registros': { corpo: [] },
+  });
+  await page.goto('/aluno/treino');
+  await expect(page.getByText('Antes do treino.', { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole('button', { name: /orientações$/ })).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
+
+/** O cartão de um bloco (seção), pelo título da faixa. */
+function cartaoDoBloco(page: Page, titulo: string) {
+  return page.getByTestId('cartao').filter({ has: page.getByText(titulo, { exact: true }) });
+}

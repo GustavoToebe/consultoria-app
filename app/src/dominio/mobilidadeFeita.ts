@@ -51,6 +51,17 @@ export function contagemDoDia(conteudo: ConteudoMobilidadeApi, feitos: ReadonlyS
   return { feitos: itens.filter((uid) => feitos.has(uid)).length, total: itens.length };
 }
 
+/** "N de M" de um bloco (seção) no dia: só conta o item que existe no bloco, como `contagemDoDia` faz com a versão toda. */
+export function contagemDaSecao(secao: { itens: readonly { uid: string }[] }, feitos: ReadonlySet<string>): { feitos: number; total: number } {
+  return { feitos: secao.itens.filter((i) => feitos.has(i.uid)).length, total: secao.itens.length };
+}
+
+/** Bloco concluído no dia: tem item e todos estão feitos (bloco sem item nunca fica "concluído"). */
+export function secaoCompleta(secao: { itens: readonly { uid: string }[] }, feitos: ReadonlySet<string>): boolean {
+  const c = contagemDaSecao(secao, feitos);
+  return c.total > 0 && c.feitos === c.total;
+}
+
 /** "Hoje: 2 de 5 feitos" ou, em outra data, "Em 14/10: 2 de 5 feitos" (`dataTexto` já formatada). */
 export function textoDaContagem(c: { feitos: number; total: number }, ehHoje: boolean, dataTexto: string): string {
   const quanto = `${c.feitos} de ${c.total} ${c.feitos === 1 && c.total === 1 ? 'feito' : 'feitos'}`;
