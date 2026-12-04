@@ -79,6 +79,9 @@ const LINHA_DICA = 16;
 const ESPACO_DICA = 12;
 const MARGEM_SEGURA = 4;
 const TRACEJADO = '6 4';
+/** `estiloDaSerieB="quadrado"`: a A mais grossa embaixo e a B fina por cima; no trecho em que coincidem, as duas cores aparecem. */
+const LINHA_SOB_B = 4;
+const LINHA_B_POR_CIMA = 2;
 
 /**
  * Gráfico de linha (SVG): curva suave com a área abaixo preenchida, pontos nos registros e eixo vertical com a
@@ -99,6 +102,7 @@ const TRACEJADO = '6 4';
 export function GraficoLinha({
   pontos, unidade, descricao, semUltimo, faixas, escala, cor, larguraInicial = 0,
   segmentos = 'suaves', semArea, serieB, rotuloA, textoDaDica, faladoDaDica, corDoPonto, legendaDaEscala, destacarUltimo, deslocamentoDoPonto,
+  estiloDaSerieB = 'tracejada', legendaNoTopo,
 }: {
   pontos: PontoGrafico[]; unidade: string; descricao: string; semUltimo?: boolean; faixas?: FaixaDoGrafico[];
   /** Cor da série (curva, área e pontos), com contraste de 3:1 sobre a superfície do cartão. Sem ela, a cor do texto. */
@@ -130,6 +134,14 @@ export function GraficoLinha({
    * (direito = esquerdo, `dominio/ladosDoGrafico`) aparecem lado a lado em vez de um cobrir o outro. Sem ela, nenhum.
    */
   deslocamentoDoPonto?: (serie: QualSerie, indice: number) => number;
+  /**
+   * Como a série B se separa da A. `tracejada` (padrão): linha tracejada e ponto vazado. `quadrado`: linha contínua e mais
+   * fina por cima da A (mais grossa), marcador quadrado cheio; onde as duas coincidem, a A aparece como borda da B em vez
+   * de o trecho parecer uma linha tracejada só (Histórico do aluno, 04/12).
+   */
+  estiloDaSerieB?: 'tracejada' | 'quadrado';
+  /** A legenda das duas séries acima do gráfico (padrão: abaixo). */
+  legendaNoTopo?: boolean;
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
@@ -146,6 +158,7 @@ export function GraficoLinha({
   if (pontos.length === 0) return null;
 
   const pontosB = serieB?.pontos ?? [];
+  const comDuas = pontosB.length > 0;
   const todos = pontosB.length > 0 ? [...pontos, ...pontosB] : pontos;
   const valores = todos.map((p) => p.valor);
   const folga = Math.max((Math.max(...valores) - Math.min(...valores)) * 0.15, 0.5);
@@ -233,13 +246,24 @@ export function GraficoLinha({
     alvosNaTela.current[alvo.chave]?.focus?.();
   };
 
+  const quadrado = estiloDaSerieB === 'quadrado';
   const circulo = (s: QualSerie, i: number, p: PontoGrafico, cx: number, total: number) => {
     const corDaSerie = s === 'A' ? linha : (serieB?.cor ?? linha);
     const selecionado = ativo === `${s}${i}`;
     const destacado = !!destacarUltimo && i === total - 1;
-    // Série B com o ponto vazado: a forma também separa as séries, além do tracejado.
-    const vazado = s === 'B';
+    // Série B com o ponto vazado (ou quadrado): a forma também separa as séries, além do traço e da cor.
+    const vazado = s === 'B' && !quadrado;
     const miolo = (selecionado ? corDoPonto?.(p, i, s) : undefined) ?? (vazado ? cores.superficie : corDaSerie);
+    if (s === 'B' && quadrado) {
+      const lado = selecionado ? 12 : destacado ? 11 : 8.5;
+      return (
+        <G key={`${s}${p.rotulo}${i}`}>
+          {selecionado ? <Rect x={cx - 10} y={y(p.valor) - 10} width={20} height={20} rx={3} fill={corDaSerie} fillOpacity={0.18} /> : null}
+          <Rect x={cx - lado / 2} y={y(p.valor) - lado / 2} width={lado} height={lado} rx={1.5} fill={miolo} stroke={cores.superficie}
+            strokeWidth={(selecionado ? 2 : 1.5) + (destacado ? 1 : 0)} />
+        </G>
+      );
+    }
     return (
       <G key={`${s}${p.rotulo}${i}`}>
         {selecionado ? <Circle cx={cx} cy={y(p.valor)} r={10} fill={corDaSerie} fillOpacity={0.18} /> : null}
@@ -255,8 +279,31 @@ export function GraficoLinha({
     );
   };
 
+  const legenda = serieB && comDuas ? (
+    <View style={estilos.legenda}>
+      {[
+        { rotulo: rotuloA, cor: linha, serie: 'A' as QualSerie },
+        { rotulo: serieB.rotulo, cor: serieB.cor, serie: 'B' as QualSerie },
+      ].map((s) => {
+        const tracejada = s.serie === 'B' && !quadrado;
+        return s.rotulo ? (
+          <View key={s.serie} style={estilos.itemDaLegenda}>
+            <Svg width={28} height={12} aria-hidden>
+              <Line x1={1} x2={27} y1={6} y2={6} stroke={s.cor} strokeWidth={2.5} strokeDasharray={tracejada ? TRACEJADO : undefined} />
+              {s.serie === 'B' && quadrado
+                ? <Rect x={9.75} y={1.75} width={8.5} height={8.5} rx={1.5} fill={s.cor} stroke={cores.superficie} strokeWidth={1.5} />
+                : <Circle cx={14} cy={6} r={4} fill={tracejada ? cores.superficie : s.cor} stroke={tracejada ? s.cor : cores.superficie} strokeWidth={tracejada ? 2 : 1.5} />}
+            </Svg>
+            <Texto variante="pequeno" cor={cores.texto}>{s.rotulo}</Texto>
+          </View>
+        ) : null;
+      })}
+    </View>
+  ) : null;
+
   return (
     <View onLayout={aoMedir} style={{ gap: espaco(0.5) }}>
+      {legendaNoTopo ? legenda : null}
       {largura > 0 ? (
         <View style={{ position: 'relative', width: w, height: ALTURA }}>
           {/* Só o desenho é a imagem: os pontos ficam fora dela para o leitor de tela e o teclado chegarem neles. */}
@@ -278,9 +325,10 @@ export function GraficoLinha({
               {semArea ? null : (
                 <Path d={`${curva}L${x(pontos.length - 1)},${y(min)}L${x(0)},${y(min)}Z`} fill={linha} fillOpacity={0.08} />
               )}
-              <Path d={curva} fill="none" stroke={linha} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+              <Path d={curva} fill="none" stroke={linha} strokeWidth={comDuas && quadrado ? LINHA_SOB_B : 2.5} strokeLinejoin="round" strokeLinecap="round" />
               {serieB && pontosB.length > 0 ? (
-                <Path d={curvaB} fill="none" stroke={serieB.cor} strokeWidth={2.5} strokeDasharray={TRACEJADO} strokeLinejoin="round" />
+                <Path d={curvaB} fill="none" stroke={serieB.cor} strokeWidth={quadrado ? LINHA_B_POR_CIMA : 2.5}
+                  strokeDasharray={quadrado ? undefined : TRACEJADO} strokeLinejoin="round" strokeLinecap={quadrado ? 'round' : undefined} />
               ) : null}
               {atual ? (
                 <Line
@@ -370,24 +418,7 @@ export function GraficoLinha({
       <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite">
         {faladoJunto}
       </Texto>
-      {serieB && pontosB.length > 0 ? (
-        <View style={estilos.legenda}>
-          {[
-            { rotulo: rotuloA, cor: linha, tracejada: false },
-            { rotulo: serieB.rotulo, cor: serieB.cor, tracejada: true },
-          ].map((s) =>
-            s.rotulo ? (
-              <View key={`${s.tracejada}`} style={estilos.itemDaLegenda}>
-                <Svg width={28} height={12} aria-hidden>
-                  <Line x1={1} x2={27} y1={6} y2={6} stroke={s.cor} strokeWidth={2.5} strokeDasharray={s.tracejada ? TRACEJADO : undefined} />
-                  <Circle cx={14} cy={6} r={4} fill={s.tracejada ? cores.superficie : s.cor} stroke={s.tracejada ? s.cor : cores.superficie} strokeWidth={s.tracejada ? 2 : 1.5} />
-                </Svg>
-                <Texto variante="pequeno" cor={cores.texto}>{s.rotulo}</Texto>
-              </View>
-            ) : null,
-          )}
-        </View>
-      ) : null}
+      {legendaNoTopo ? null : legenda}
       {bandas.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) }}>
           {[...new Map(bandas.map((f) => [f.rotulo, f.tom])).entries()].map(([rotulo, tom]) => (
