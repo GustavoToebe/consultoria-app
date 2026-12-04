@@ -11,15 +11,17 @@ Parte do pacote 1 de `central/docs/planos/usabilidade-central.md` (execução au
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | C1 ★ | Itens do consumo: alunos ativos, membros da equipe e armazenamento das fotos; funcionalidades ativas de `direitos_locais` na lista `funcionalidades` | Claude (leitura do pedido de 04/12; revisar) | Claude |
-| C2 ★ | Tamanho das fotos não gravado: item de armazenamento com `pendentes` = fotos sem tamanho e `disponivel=null` (convenção do contrato `consumo-instancias.md`); nada de migration só para isso | Claude (o pedido dizia "devolva null"; este é o formato que a Central aceita) | Claude |
+| C2 ★ | Toda foto grava o tamanho (`atualizacao_foto.tamanho NOT NULL`, V007): o item `armazenamento_mb` (código da Central, valor em bytes) soma as fotos de atualização e anamnese ligadas e não removidas, `pendentes=0`, sem limite (o app não barra armazenamento); `sessao_midia` e imagens no banco ficam de fora | Claude (conferido no esquema em 04/12; revisar) | Claude |
 | C3 | Branch + PR em vez de trabalhar na `main` | Pedido explícito do Gustavo (04/12) | Gustavo |
+| C4 ★ | `funcionalidades` em maiúsculas e só as do catálogo (`RecursosDoApp`), como o `PlanoDaConsultoria` lê | Claude | Claude |
+| C5 ★ | Consultoria sem linha em `direitos_locais` (não veio da Central) = `404 INSTANCIA_NAO_ENCONTRADA`, como o `GET /instancias/{tenantId}` | Claude | Claude |
 
 ## Passos
-- [ ] 1. Rota + serviço + teste de integração — commit: —
-- [ ] 2. Contrato em `docs/integracao-central.md` (tirar `/consumo` do "fora de escopo") — commit: —
+- [x] 1. Rota + serviço + teste de integração (`IntegracaoController.consumo`, `InstanciaService.consumo`, `IntegracaoCentralIntegrationTest` `consumo*`, exemplo `api/src/test/resources/integracao/consumo-exemplo.json`) — commit: — (sem commit; feito em 04/12)
+- [x] 2. Contrato em `docs/integracao-central.md` (seção 5.2; `/consumo` saiu do "fora de escopo") — commit: — (sem commit; feito em 04/12)
 
 ## Fora do escopo
 - `/suporte` e `/erros` (continuam fora, ver `docs/integracao-central.md`).
 
 ## O que ficou para trás
-- (preenchido ao fim)
+- Armazenamento não conta `sessao_midia` (mídia do treino concluído no bucket) nem as imagens guardadas no banco (perfil, mural, vitrine, exercício).

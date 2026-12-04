@@ -2,20 +2,26 @@ package br.com.treinos.api.integracao;
 
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.conta.EstadoDoConsumo;
 import br.com.treinos.api.conta.RecursosDoApp;
 import br.com.treinos.api.equipe.ConviteEquipeEmail;
 import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Emails;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +33,19 @@ public class InstanciaService {
 
     public record Recurso(String codigo, String nome, String tipo, String unidade, boolean aplicado) { }
 
+    /** Item do consumo (mesmo formato do Servirea): {@code usado}, {@code reservado} e {@code pendentes} nunca são nulos. */
+    public record ItemDeConsumo(String codigo, String nome, long usado, long reservado, Long limite, Long disponivel,
+                                String estado, String unidade, long pendentes, String competencia) { }
+
+    public record Consumo(String planoNome, long versaoDireitos, Instant direitosConfirmadosEm, Instant consultadoEm,
+                          List<ItemDeConsumo> itens) { }
+
+    public record RespostaDeConsumo(int versaoContrato, UUID tenantId, UUID contratacaoId, Consumo consumo,
+                                    List<String> funcionalidades) { }
+
+    /** Código que a Central já usa para armazenamento (em bytes no contrato, MB na tela dela). */
+    static final String ARMAZENAMENTO = "armazenamento_mb";
+
     private final ProvisionamentoService provisionamento;
     private final DireitosService direitos;
     private final IntegracaoRepositorio repositorio;
@@ -36,12 +55,19 @@ public class InstanciaService {
     private final ConviteEquipeEmail conviteEmail;
 
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
+    private final EntityManager em;
+    private final TransactionTemplate leitura;
 
     public InstanciaService(ProvisionamentoService provisionamento, DireitosService direitos,
                             IntegracaoRepositorio repositorio, ContaLocalRepositorio contas, AcessoPorDireitos acesso,
                             ReceitaService receitas, ConviteEquipeEmail conviteEmail,
-                            br.com.treinos.api.conta.PlanoDaConsultoria plano) {
+                            br.com.treinos.api.conta.PlanoDaConsultoria plano, EntityManager em,
+                            PlatformTransactionManager transacoes) {
         this.plano = plano;
+        this.em = em;
+        this.leitura = new TransactionTemplate(transacoes);
+        leitura.setReadOnly(true);
+        leitura.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.conviteEmail = conviteEmail;
         this.provisionamento = provisionamento;
         this.direitos = direitos;
@@ -137,6 +163,39 @@ public class InstanciaService {
         corpo.put("acessoEfetivo", acesso.acessoEfetivo(consultoriaId));
         corpo.put("uso", uso);
         return corpo;
+    }
+
+    /**
+     * Consumo sob demanda (contrato v1, complemento de 01/10; formato do Servirea): só contagens, nada de dado pessoal.
+     * Uma leitura só, com a consultoria do caminho no {@link TenantContext} antes de a transação abrir a sessão: a soma
+     * das fotos é JPQL e o {@code @TenantId} leria a consultoria zero fora dele. As contagens nativas filtram a consultoria
+     * explicitamente, como em {@link #consultar}.
+     */
+    public RespostaDeConsumo consumo(UUID consultoriaId) {
+        return TenantContext.executarComo(consultoriaId, () -> leitura.execute(tx -> {
+            // Sem linha de direitos = não veio da Central (a linha só existe com a consultoria: FK).
+            DireitosLocais d = contas.direitos(consultoriaId).orElseThrow(IntegracaoException::instanciaNaoEncontrada);
+            Long bytes = em.createQuery("select coalesce(sum(f.tamanho), 0) from AtualizacaoFoto f where f.consultoriaId = :c "
+                    + "and f.perguntaId is not null and f.removidaEm is null", Long.class)
+                    .setParameter("c", consultoriaId).getSingleResult();
+            List<ItemDeConsumo> itens = List.of(
+                    item(RecursosDoApp.LIMITE_ALUNOS_ATIVOS, "Alunos ativos", repositorio.alunosAtivos(consultoriaId),
+                            d.limites().get(RecursosDoApp.LIMITE_ALUNOS_ATIVOS), "unidade"),
+                    item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", repositorio.membrosDaEquipe(consultoriaId),
+                            d.limites().get(RecursosDoApp.LIMITE_MEMBROS_EQUIPE), "unidade"),
+                    // Sem limite no plano: o app não barra armazenamento. Toda foto grava o tamanho (V007), então nada fica pendente.
+                    item(ARMAZENAMENTO, "Fotos de atualização e anamnese", bytes, null, "bytes"));
+            // Como o PlanoDaConsultoria lê: sem caixa e só o que está no catálogo (todos casam com o [A-Z_]{1,64} da Central).
+            List<String> funcionalidades = d.funcionalidades().stream().map(f -> f.toUpperCase(Locale.ROOT))
+                    .filter(RecursosDoApp.FUNCIONALIDADES::contains).distinct().toList();
+            return new RespostaDeConsumo(1, consultoriaId, d.contratacaoId(),
+                    new Consumo(d.planoNome(), d.versao(), d.confirmadoEm(), Instant.now(), itens), funcionalidades);
+        }));
+    }
+
+    private static ItemDeConsumo item(String codigo, String nome, long usado, Long limite, String unidade) {
+        return new ItemDeConsumo(codigo, nome, usado, 0, limite, limite == null ? null : Math.max(0, limite - usado),
+                EstadoDoConsumo.de(usado, limite).name(), unidade, 0, null);
     }
 
     /** Catálogo (contrato 5.5). {@code aplicado} reflete a chave {@code TREINOS_PLANO_APLICAR}: desligada, o consumo só informa. */

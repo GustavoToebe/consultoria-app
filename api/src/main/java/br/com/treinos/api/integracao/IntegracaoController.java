@@ -67,6 +67,13 @@ public class IntegracaoController {
         return instancias.consultar(tenantId);
     }
 
+    /** Consumo sob demanda para a tela da Central (só contagens; formato em {@code docs/integracao-central.md}). */
+    @GetMapping("/instancias/{tenantId}/consumo")
+    @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
+    public InstanciaService.RespostaDeConsumo consumo(@PathVariable UUID tenantId) {
+        return instancias.consumo(tenantId);
+    }
+
     /** 5.3: versão menor ou igual não é erro ({@code aplicado=false}); a Central não repete. */
     @PutMapping("/instancias/{tenantId}/direitos")
     @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
