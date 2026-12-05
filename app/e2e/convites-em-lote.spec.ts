@@ -7,8 +7,9 @@ import type { AlunoResumo } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta } from './api-falsa';
 
 /**
- * Convite de acesso em lote (28/11): atalho "Sem acesso ao app" na lista de Alunos, seleção (inclusive "Marcar todos do
- * filtro", acima de 100), "Gerar convites (N)" com confirmação, chamadas de 100 em sequência, folha "Convites gerados" com
+ * Convite de acesso em lote (28/11; desde 05/12 pela Manutenção coletiva): Filtros › Acesso ao app › Sem acesso, seleção
+ * (inclusive "Marcar todos do filtro", acima de 100), Manutenção coletiva › "Gerar links de convite" com a confirmação,
+ * chamadas de 100 em sequência, folha "Convites gerados" com
  * WhatsApp, copiar, "Enviado" visual e CSV, e a nova tentativa só do lote que falhou. Só dados fictícios, API simulada.
  */
 const VALIDO_ATE = '2026-12-06T02:59:59Z'; // 05/12/2026 às 23:59:59 de Brasília
@@ -68,8 +69,11 @@ const folha = (page: Page) => page.getByRole('dialog', { name: 'Convites gerados
 const confirmacao = (page: Page) => page.getByRole('alertdialog', { name: 'Gerar convites de acesso?' });
 
 async function abrirAcoesEGerar(page: Page, n: number) {
-  await page.getByRole('button', { name: 'Ações', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Ações em lote' }).getByRole('button', { name: `Gerar convites (${n})` }).click();
+  await page.getByRole('button', { name: 'Manutenção coletiva', exact: true }).click();
+  const manutencao = page.getByRole('dialog', { name: 'Manutenção coletiva' });
+  await manutencao.getByRole('button', { name: /^O que alterar:/ }).click();
+  await page.getByRole('option', { name: /^Gerar links de convite/ }).click();
+  await manutencao.getByRole('button', { name: `Gerar links de convite (${n})` }).click();
   await expect(confirmacao(page).getByText(`Gera um link de acesso para ${n} ${n === 1 ? 'aluno' : 'alunos'}. Links anteriores deixam de valer.`)).toBeVisible();
 }
 
@@ -85,11 +89,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.goto('/treinador/alunos');
       await expect(page.getByRole('link', { name: /^Abrir Eva Com Acesso/ })).toBeVisible();
 
-      // O atalho preenche o filtro Acesso (botão comum) e some quando já está aplicado.
-      await page.getByRole('button', { name: 'Sem acesso ao app', exact: true }).click();
+      // Sem o atalho solto (05/12): o caminho é Filtros › Acesso ao app › Sem acesso.
+      await expect(page.getByRole('button', { name: 'Sem acesso ao app', exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: /^Filtros/ }).click();
+      const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
+      await painel.getByRole('group', { name: 'Acesso ao app' }).getByRole('button', { name: /^Sem acesso/ }).click();
+      await painel.getByRole('button', { name: /^Mostrar \d/ }).click();
       await expect(page.getByRole('link', { name: /^Abrir Eva Com Acesso/ })).toHaveCount(0);
       expect(pedidos.filter((p) => p.caminho === '/alunos').at(-1)?.busca.getAll('acesso')).toEqual(['SEM']);
-      await expect(page.getByRole('button', { name: 'Sem acesso ao app', exact: true })).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
       await page.getByRole('button', { name: 'Marcar visíveis', exact: true }).click();
@@ -166,19 +173,13 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.goto('/treinador/alunos?acesso=SEM');
       await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
       await page.getByRole('button', { name: 'Marcar todos do filtro (150)' }).click();
-      await expect(page.getByText('150 alunos marcados (acima de 100, só os convites de acesso).').first()).toBeVisible();
+      await expect(page.getByText('150 alunos marcados', { exact: true })).toBeVisible();
       // A coleta paginou a lista com o mesmo filtro, de 100 em 100.
       const coleta = pedidos.filter((p) => p.caminho === '/alunos' && p.busca.get('tamanho') === '100');
       expect(coleta.map((p) => p.busca.get('pagina'))).toEqual(['0', '1']);
       expect(coleta.every((p) => p.busca.getAll('acesso').includes('SEM'))).toBe(true);
 
-      await page.getByRole('button', { name: 'Ações', exact: true }).click();
-      const acoes = page.getByRole('dialog', { name: 'Ações em lote' });
-      // As outras ações seguem no teto de 100 da API: desabilitadas com o motivo.
-      await expect(acoes.getByRole('button', { name: 'Trocar responsável' })).toBeDisabled();
-      await expect(acoes.getByText('Esta ação vale para até 100 alunos por vez.').first()).toBeVisible();
-      await acoes.getByRole('button', { name: 'Gerar convites (150)' }).click();
-      await expect(confirmacao(page).getByText('Gera um link de acesso para 150 alunos. Links anteriores deixam de valer.')).toBeVisible();
+      await abrirAcoesEGerar(page, 150);
       await confirmacao(page).getByRole('button', { name: 'Gerar convites', exact: true }).click();
 
       await expect(folha(page).getByText('150 convites gerados')).toBeVisible();

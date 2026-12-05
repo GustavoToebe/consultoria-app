@@ -46,7 +46,7 @@ public class TagsDeAlunoService {
     static final int NOME_MAXIMO = 30;
     /** Tamanho da coluna {@code tag_aluno.nome_normalizado} (V093). */
     static final int NOME_NORMALIZADO_MAXIMO = 60;
-    static final int TAGS_POR_ALUNO = 10;
+    public static final int TAGS_POR_ALUNO = 10;
     /** A cor da tag (V121, {@code ck_tag_aluno_cor}): hex livre, gravado em maiúsculas. */
     private static final Pattern COR = Pattern.compile("#[0-9A-Fa-f]{6}");
 
