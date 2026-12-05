@@ -2,7 +2,7 @@
 
 Situação: Aprovado pelo Gustavo em 04/12/2026 — **implementar as 4 frentes completas de uma vez** · Onde: branch `feat/onboarding-otp-anamnese` (worktree `.claude/worktrees/onboarding-otp-anamnese`, base `origin/main`) · Atualizado: 04/12/2026
 
-> **Instrução de execução para o Claude:** Implementar **as 4 frentes completas de uma só vez**, seguindo a divisão em ondas e donos de arquivo abaixo (nunca dois agentes escrevendo no mesmo arquivo; uma única migration `V138` (provisória: renumera só se outra frente tomar o número antes do merge) com um único dono; `mvn verify` e suíte `e2e` um de cada vez no fechamento, commits na branch, push e um PR; sem merge, deploy, OTA nem APK (isso é da sessão Handoff, com o ok do Gustavo)). Atualizar `AGENTS.md`, Ajuda (`conteudo.ts` + `node scripts/guias/gerar.mjs`) e contagens de migrations no fechamento.
+> **Instrução de execução para o Claude:** Implementar **as 4 frentes completas de uma só vez**, seguindo a divisão em ondas e donos de arquivo abaixo (nunca dois agentes escrevendo no mesmo arquivo; uma única migration `V139` (provisória: renumera só se outra frente tomar o número antes do merge) com um único dono; `mvn verify` e suíte `e2e` um de cada vez no fechamento, commits na branch, push e um PR; sem merge, deploy, OTA nem APK (isso é da sessão Handoff, com o ok do Gustavo)). Atualizar `AGENTS.md`, Ajuda (`conteudo.ts` + `node scripts/guias/gerar.mjs`) e contagens de migrations no fechamento.
 
 ---
 
@@ -31,7 +31,7 @@ Eliminar a burocracia na entrada de alunos para o treinador e para o aluno:
 | D10 | **Destino `TELEFONE` na Anamnese sem acesso** | Com a V048 (`aluno.telefone_sem_acesso`) e a D4, se um aluno sem `Usuario` responder a pergunta com destino `TELEFONE` na anamnese (ex.: pelo link público quando não tinha e-mail), `PerfilDaAnamnese` grava em `aluno.telefone_sem_acesso` quando vazio (em vez de ignorar), e `aplicar` funciona com ou sem `Usuario`! | Análise aprovada, 04/12 |
 | D11 | **Editor e Cadastro rápido de Anamnese e Inscrição (Frente 4)** | **(a) Modelos prontos (`FABRICA`):** `POST /questionarios` passa a aceitar `origem = FABRICA` também para `ANAMNESE` (com opção de modelo `COMPLETA` — rotina, treino, lesões, hábitos alimentares, medidas/peso e fotos guiadas com `DestinoNoPerfil` já ligado — ou `ESSENCIAL` curta de 10 perguntas) e para `INSCRICAO` (`CAPTACAO` completa e `FICHA_RAPIDA`). **(b) Configuração da Inscrição unificada no Editor:** no `EditorQuestionario` de `INSCRICAO`, incorporar o painel de configuração do link daquele questionário (`aberta`, `perguntarPlano`, `mostrarPrecoDosPlanos`, `camposOcultos` incluindo `INSTAGRAM`, `responsavelId`, `textoApresentacao` e botão `Copiar link`), alimentando a Prévia ao vivo com os campos fixos e planos reais daquele questionário (não apenas do padrão!), mais botão `"Editar perguntas e campos"` direto em `CartaoLinkInscricao`. **(c) Edição e publicação rápida:** barra de adição rápida em 1 clique no rodapé de cada seção (`+ Texto`, `+ Escolha única`, `+ Múltipla`, `+ Sim/Não`, `+ Fotos`, `Mais tipos…`) e botão primário **"Publicar"** que já salva o rascunho pendente + publica numa única ação (abrindo modal só se houver avisos do `ValidadorQuestionario`). | Gustavo, 04/12 |
 | D12 | **Escopo de implementação** | **Implementar as 4 frentes de uma vez só** na árvore atual, organizadas nas ondas abaixo. | Gustavo, 04/12 |
-| D13 | **Migration única** | Usar **`V138__onboarding_otp_e_anamnese_por_link.sql`** (a última em produção, `origin/main`, é a V137). Renumerar só se outra frente tomar o número antes do merge. Subir em `+1` o total esperado em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`. | Gustavo, 04/12 |
+| D13 | **Migration única** | Usar **`V139__onboarding_otp_e_anamnese_por_link.sql`** (a última em produção, `origin/main`, era a V137; **renumerada de V138 para V139 em 05/12/2026**, porque a lista de espera da landing tomou a V138 na `main` antes do merge: arquivo `V139__onboarding_otp_e_anamnese_por_link.sql`, total 132 nos dois testes). Subir em `+1` o total esperado em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`. | Gustavo, 04/12 |
 | D14 | **OTP: limites por e-mail e comparação** | Além das 5 tentativas por código: por e-mail somando os códigos, **5 pedidos por hora e 10 erros por dia**; passado disso, pedido responde `202` uniforme sem enviar e verificação responde `429 LOGIN_LIMITADO`/`401` uniforme. Hashes comparados em tempo constante (`MessageDigest.isEqual`). Nunca logar e-mail nem código. | Gustavo, 04/12 |
 | D15 | **Aluno sem senha (`senha_hash` nulo)** | "Trocar senha" na Conta não exige a senha atual quando não há senha: oferece **"Criar senha"** confirmando por código (e-mail). Todo uso de `senha_hash` revisado: login, MFA, troca de senha, convite, anonimização e exclusão. | Gustavo, 04/12 |
 | D16 | **Alunos já cadastrados sem acesso** | **Não** ganham `Usuario` em lote (nenhuma migration de dados). O acesso automático vale só ao **criar, editar ou aprovar** (D4). | Gustavo, 04/12 |
@@ -40,7 +40,7 @@ Eliminar a burocracia na entrada de alunos para o treinador e para o aluno:
 
 ---
 
-## Esquema de Banco (`V138__onboarding_otp_e_anamnese_por_link.sql`)
+## Esquema de Banco (`V139__onboarding_otp_e_anamnese_por_link.sql`)
 
 1. **`plano_comercial`**:
    - `ADD COLUMN mostrar_na_inscricao boolean NOT NULL DEFAULT true;`
@@ -106,14 +106,14 @@ Eliminar a burocracia na entrada de alunos para o treinador e para o aluno:
 
 ## Ondas e Donos de Arquivo (1 arquivo de escrita = 1 dono por onda)
 
-- **Onda 1 — Fundação de Banco e API (paralela por domínio, `V138` com dono único E1):**
-  - **E1 (`executor` — Migration `V138` + Auth OTP + Acesso Automático + Exclusão de Conta):**
-    - `api/src/main/resources/db/migration/V138__onboarding_otp_e_anamnese_por_link.sql`
+- **Onda 1 — Fundação de Banco e API (paralela por domínio, `V139` com dono único E1):**
+  - **E1 (`executor` — Migration `V139` + Auth OTP + Acesso Automático + Exclusão de Conta):**
+    - `api/src/main/resources/db/migration/V139__onboarding_otp_e_anamnese_por_link.sql`
     - `api/src/main/java/br/com/treinos/api/auth/**` (`CodigoLoginEmailRepositorio`, `OtpAlunoService`, `AuthController`, `AuthService`, `Usuario`, `UsuariosDoApp`, `ConfiguracaoPublicaController`, `LimiteTentativas`)
     - `api/src/main/java/br/com/treinos/api/alunos/**` (`AlunoService`, `AcessoDoAlunoService`, `ConviteService`, `AlunoDtos`)
     - `api/src/main/java/br/com/treinos/api/privacidade/**` (`ExclusaoDeContaService`, `AnonimizacaoRepositorio`, `AnonimizacaoService`)
     - `api/src/test/java/br/com/treinos/api/arquitetura/ArquiteturaTest.java`, `FlywayMigrationIntegrationTest.java`, `PapeisBancoIntegrationTest.java` + testes de integração de OTP e Acesso.
-  - **E2 (`executor` — Planos na Inscrição + Aprovação em 1 Passo + WhatsApp no Aceite):** *(inicia escrita em entidades após `V138` pronta ou em arquivos disjuntos)*
+  - **E2 (`executor` — Planos na Inscrição + Aprovação em 1 Passo + WhatsApp no Aceite):** *(inicia escrita em entidades após `V139` pronta ou em arquivos disjuntos)*
     - `api/src/main/java/br/com/treinos/api/pagamentos/PlanoComercial*.java`, `PagamentosDtos.java`
     - `api/src/main/java/br/com/treinos/api/inscricoes/**` (`PlanosDaInscricao`, `CampoDaInscricao`, `ConfiguracaoInscricaoService`, `InscricaoService`, `InscricaoPublicaService`, `InscricaoController`, `InscricaoDtos`)
     - Testes `PlanoNaInscricaoIntegrationTest`, `InscricoesIntegrationTest`, `AprovacaoUnificadaIntegrationTest`.
@@ -144,7 +144,7 @@ Eliminar a burocracia na entrada de alunos para o treinador e para o aluno:
 
 ## Contratos fechados na execução (04/12, vencem os trechos acima onde divergirem)
 
-Estado real do `origin/main` (7fe15d74): última migration V137 → **V138** (já escrita, com `codigo_login_email.finalidade` `LOGIN|EXCLUIR_CONTA|CRIAR_SENHA`, único por `(usuario_id, finalidade)`). Não existe `CartaoExcluirConta`: a exclusão está em `app/src/aluno/conta/LinhaExcluirConta.tsx` + `app/src/app/excluir-conta.tsx` + `SessaoProvider.excluirConta`; "Trocar senha" é `app/src/aluno/conta/FolhaTrocarSenha.tsx`. `ModelosDeQuestionarioFabrica` não existe (a fábrica de ATUALIZACAO é a tabela `atualizacao_modelo`).
+Estado real do `origin/main` (7fe15d74): última migration V137 → **V139** (renumerada em 05/12, depois que a `main` ganhou a V138 da lista de espera; já escrita, com `codigo_login_email.finalidade` `LOGIN|EXCLUIR_CONTA|CRIAR_SENHA`, único por `(usuario_id, finalidade)`). Não existe `CartaoExcluirConta`: a exclusão está em `app/src/aluno/conta/LinhaExcluirConta.tsx` + `app/src/app/excluir-conta.tsx` + `SessaoProvider.excluirConta`; "Trocar senha" é `app/src/aluno/conta/FolhaTrocarSenha.tsx`. `ModelosDeQuestionarioFabrica` não existe (a fábrica de ATUALIZACAO é a tabela `atualizacao_modelo`).
 
 **Dono de cada arquivo (API):** E1 = `auth/**` (inclui `LimiteTentativas`), `alunos/**`, `privacidade/**`, `application*.yml`; E2 = `pagamentos/PlanoComercial*`, `PagamentosDtos`, `inscricoes/**`; E3 = `anamneses/**`, `fotos/**`, `questionarios/**`. `ArquiteturaTest`, `ApiDeTeste` e as contagens de migration são da sessão principal (já editados). Ninguém roda Maven na Onda API (compilação e testes pela sessão principal depois).
 
@@ -162,12 +162,20 @@ Estado real do `origin/main` (7fe15d74): última migration V137 → **V138** (j�
 - `POST /inscricoes/{id}/aprovar` (`INSCRICAO_ALTERAR` + `ALUNO_ALTERAR`; `PAGO_AGORA` exige `FINANCEIRO_ALTERAR`; anamnese exige `ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_LER`): corpo `{versao, email?, modoFinanceiro: PAGO_AGORA|COBRAR_DEPOIS|CORTESIA, planoComercialId?, motivoValor?, valorCentavos?, anamneseQuestionarioId?}` (valor customizado segue a regra existente de contratar: exige `motivoValor`; sem valor vale o do plano); resposta `AprovacaoResponse {inscricaoId, alunoId, whatsapp, emailDeAcesso, acessoLiberado, emailEmUso, contratacaoId, anamneseId, anamneseLink, conviteContingencia}` (`no-store`; `conviteContingencia` = true quando o acesso não foi liberado). `acessoLiberado = AlunoDetalhe.emailDeAcesso() != null` após `AlunoService.criar`; `emailEmUso = email informado && !acessoLiberado`. Uma transação; auditoria `INSCRICAO_APROVADA` (resumo fixo) + as do contrato/cobrança paga; D18: teste com valor em centavos.
 - Chama `AnamneseService.atribuirComLink(UUID alunoId, UUID questionarioId, UUID usuarioId)` (E3) → `AnamneseAtribuida(AnamneseDetalhe anamnese, String link)` (record em `AnamneseDtos`).
 
-**Anamnese (E3):** `anamnese.codigo_publico_hash` (V138); `POST /alunos/{id}/anamneses` passa a responder `AnamneseAtribuidaResponse {anamnese: AnamneseDetalhe, link}` (`no-store`); `POST /anamneses/{id}/link` (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_LER`) → `{link}`; link = `APP_URL + "/anamnese#codigo=" + código` (código nunca em log, caminho, query ou auditoria; renovar invalida o anterior); hash zerado ao enviar (logado ou público), dispensar e anonimizar. Públicas em `AnamnesePublicaController` (`/publico/anamneses/...`, `permitAll`, código no corpo ou no cabeçalho `X-Anamnese-Codigo`, `AnamnesePublicaBusca` SQL nativo mínimo filtrando `situacao='PENDENTE'`): `consultar`, `imagens/{id}` (POST `{codigo}`), `fotos` (multipart `arquivo` + `codigo`; JPEG sem metadados, 1 MB, máx. 12 fotos por anamnese pública, limite por IP D17), `DELETE fotos/{fotoId}` (`X-Anamnese-Codigo`), `enviar` (204). O `consultar` devolve **só** `{consultoria: MarcaPublica, primeiroNome, anamneseId, questionarioVersaoId, modelo, fotosHabilitadas}` — `modelo` no mesmo formato que `GET /aluno/anamnese` entrega as perguntas, **sem respostas e sem dado do cadastro**. `PerfilDaAnamnese`: destino `TELEFONE` sem acesso grava em `aluno.telefone_sem_acesso` quando vazio (D10). `POST /questionarios` aceita `modeloFabrica` (`PADRAO|ANAMNESE_COMPLETA|ANAMNESE_ESSENCIAL|INSCRICAO_CAPTACAO|INSCRICAO_FICHA_RAPIDA`) criando o rascunho já preenchido (classe nova `ModelosDeQuestionarioFabrica`); `origem=FABRICA` deixa de ser 400 para ANAMNESE e INSCRICAO.
+**Anamnese (E3):** `anamnese.codigo_publico_hash` (V139); `POST /alunos/{id}/anamneses` passa a responder `AnamneseAtribuidaResponse {anamnese: AnamneseDetalhe, link}` (`no-store`); `POST /anamneses/{id}/link` (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_LER`) → `{link}`; link = `APP_URL + "/anamnese#codigo=" + código` (código nunca em log, caminho, query ou auditoria; renovar invalida o anterior); hash zerado ao enviar (logado ou público), dispensar e anonimizar. Públicas em `AnamnesePublicaController` (`/publico/anamneses/...`, `permitAll`, código no corpo ou no cabeçalho `X-Anamnese-Codigo`, `AnamnesePublicaBusca` SQL nativo mínimo filtrando `situacao='PENDENTE'`): `consultar`, `imagens/{id}` (POST `{codigo}`), `fotos` (multipart `arquivo` + `codigo`; JPEG sem metadados, 1 MB, máx. 12 fotos por anamnese pública, limite por IP D17), `DELETE fotos/{fotoId}` (`X-Anamnese-Codigo`), `enviar` (204). O `consultar` devolve **só** `{consultoria: MarcaPublica, primeiroNome, anamneseId, questionarioVersaoId, modelo, fotosHabilitadas}` — `modelo` no mesmo formato que `GET /aluno/anamnese` entrega as perguntas, **sem respostas e sem dado do cadastro**. `PerfilDaAnamnese`: destino `TELEFONE` sem acesso grava em `aluno.telefone_sem_acesso` quando vazio (D10). `POST /questionarios` aceita `modeloFabrica` (`PADRAO|ANAMNESE_COMPLETA|ANAMNESE_ESSENCIAL|INSCRICAO_CAPTACAO|INSCRICAO_FICHA_RAPIDA`) criando o rascunho já preenchido (classe nova `ModelosDeQuestionarioFabrica`); `origem=FABRICA` deixa de ser 400 para ANAMNESE e INSCRICAO.
+
+**Auditoria: 66 → 69 ações (grupo Alunos do app, espelho em `acoesAuditoria.ts`, `categoriasDeAuditoria.ts` e `categoriasDeAuditoria.test.ts`).** Todas com resumo fixo, sem e-mail, código, nome nem valor:
+
+| Ação | Onde é registrada | Permissão exigida | No plano |
+| --- | --- | --- | --- |
+| `ALUNO_ACESSO_LIBERADO` | `AcessoAutomaticoDoAluno` (criar, editar ou aprovar com e-mail; D4, D5, D16) | `ALUNO_CONVITE` checada dentro (`AcessoAtual.pode`): sem ela o aluno nasce sem acesso, como antes | D4, D5, D16 (acréscimo da revisão independente, P1) |
+| `ANAMNESE_LINK_GERADO` | `AnamneseService.gerarLink` (`@Auditar`; `POST /anamneses/{id}/link` e na atribuição com link) | `ANAMNESE_ALTERAR` + `ANAMNESE_LER` + `ALUNO_SENSIVEL_LER` | D8, D9 (E3) |
+| `INSCRICAO_APROVADA` | `AprovacaoDaInscricao` (`POST /inscricoes/{id}/aprovar`) | `INSCRICAO_ALTERAR` + `ALUNO_ALTERAR` (+ `FINANCEIRO_ALTERAR` no pagamento confirmado, D18) | D7, D18 (E2) |
 
 ---
 
 ## Passos
-- [ ] 1. Migration `V138` + API Frente 2 (OTP do aluno, acesso automático por e-mail, exclusão de conta com OTP, `ArquiteturaTest` e contagens de migration) — commit/run: —
+- [ ] 1. Migration `V139` + API Frente 2 (OTP do aluno, acesso automático por e-mail, exclusão de conta com OTP, `ArquiteturaTest` e contagens de migration) — commit/run: —
 - [ ] 2. API Frente 1 e Frente 3a (`mostrarNaInscricao` no plano comercial, `perguntarPlano` e `INSTAGRAM` no link, WhatsApp copiado no aceite e rota unificada `aprovar`) — commit/run: —
 - [ ] 3. API Frente 3b e Frente 4 (`codigo_publico_hash` e rotas públicas da Anamnese com fotos e LGPD, destino `TELEFONE` sem acesso, modelos `FABRICA` de Anamnese e Inscrição) — commit/run: —
 - [ ] 4. App Frente 2 (`/aluno/entrar` com OTP de 6 dígitos, fallback de senha, `CartaoExcluirConta` com OTP e `CartaoAcesso` simplificado com WhatsApp e contingência no `⋯`) — commit/run: —

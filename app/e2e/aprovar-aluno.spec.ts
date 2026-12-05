@@ -43,6 +43,10 @@ async function abrir(page: Page, largura: number, item: InscricaoResumo, respost
       value: { writeText: (texto: string) => { (window as unknown as { __copiado?: string }).__copiado = texto; return Promise.resolve(); } },
     });
   });
+  // Capturas no escuro: E2E_TEMA=ESCURO grava a preferência do treinador antes de abrir a tela.
+  if (process.env.E2E_TEMA === 'ESCURO') {
+    await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  }
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, opcoes.financeiro ? COM_FINANCEIRO : {})),
     ...rotasDaTela({ 'GET /inscricoes/contagens': { corpo: contagensFalsas({ [item.situacao]: 1 }) } }),

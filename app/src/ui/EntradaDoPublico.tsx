@@ -395,7 +395,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
             carregando={enviando === 'pedir'} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
         </Cartao>
         <View style={estilos.links}>
-          <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
+          <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
           <LinkTexto href={textos.convite.href} texto={textos.convite.texto} />
           <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
         </View>
@@ -416,10 +416,10 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
       </Cartao>
       <View style={estilos.links}>
         {widget}
-        <Botao tipo="fantasma" rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={enviando === 'pedir'}
+        <Botao tipo="fantasma" cheio rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={enviando === 'pedir'}
           desabilitado={!!motivoDoReenvio} motivo={motivoDoReenvio} />
-        <Botao tipo="fantasma" rotulo="Usar outro e-mail" aoTocar={outroEmail} />
-        <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
+        <Botao tipo="fantasma" cheio rotulo="Usar outro e-mail" aoTocar={outroEmail} />
+        <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
       </View>
       <LinksDosTermos />
     </TelaPublica>
