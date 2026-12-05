@@ -144,9 +144,13 @@ public class ListaDeEspera {
         return new EnviadorDeEmail.Mensagem(para, "Lista de espera: cadastro novo", texto.toString(), html.toString());
     }
 
+    /** Texto aparado; caractere de controle (o caractere nulo, que o Postgres recusa) vale como ausente: erro no campo ou origem descartada. */
     private static String texto(JsonNode no, String campo) {
         JsonNode valor = no.path(campo);
-        return valor.isString() ? valor.stringValue().strip() : null;
+        if (!valor.isString() || valor.stringValue().chars().anyMatch(Character::isISOControl)) {
+            return null;
+        }
+        return valor.stringValue().strip();
     }
 
     /** UTM e referrer longos demais são descartados, nunca recusados (o envio não falha por causa da origem). */

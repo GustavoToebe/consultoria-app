@@ -163,6 +163,17 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         muitos.put("alunos", 5001);
         assertThat(json.readTree(enviar(muitos, "203.0.113.7", 400).getResponse().getContentAsString()).path("erros")
                 .propertyNames()).containsExactly("alunos");
+
+        // Caractere de controle (o caractere nulo, que o Postgres recusa): erro no campo, nunca 500; na origem, só descartado.
+        Map<String, Object> controle = corpo(ApiDeTeste.emailUnico("lista-controle"), "45999999999", SiteverifyFalso.WWW);
+        controle.put("nome", "Mari\u0000na");
+        assertThat(json.readTree(enviar(controle, "203.0.113.7", 400).getResponse().getContentAsString()).path("erros")
+                .propertyNames()).containsExactly("nome");
+        String email = ApiDeTeste.emailUnico("lista-origem-controle");
+        Map<String, Object> origem = corpo(email, "45999999999", SiteverifyFalso.WWW);
+        origem.put("origem", Map.of("utm_source", "insta\u0000gram"));
+        enviar(origem, "203.0.113.11", 201);
+        assertThat(linha(email).get("utm_source")).isNull();
     }
 
     @Test

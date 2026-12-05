@@ -45,7 +45,11 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 - [x] 3. API: V138, rota, CORS, Turnstile por rota, limites, aviso por e-mail, limpeza de 12 meses e testes — commit: ver PR
 - [x] 4. App: `manifest.json` com `start_url` `/entrar`, `robots.txt` de verdade e e2e — commit: ver PR
 - [ ] 5. Merge e deploy da API (Handoff, com o ok do Gustavo) e a variável `TREINOS_LISTA_ESPERA_AVISO_PARA` no compose de produção
-- [ ] 6. Pages no Cloudflare (pasta `site/`, domínio www) e a site key do Turnstile no `site/lp/js/config.js` (Gustavo)
+- [ ] 6. Pages no Cloudflare (pasta `site/`, domínio www) e a site key do Turnstile no `site/lp/js/config.js` (Gustavo). No
+  endereço `*.pages.dev` o formulário não funciona (CORS e Turnstile só aceitam o www): não é defeito
+- [ ] 6b. Depois do deploy: conferir que visitantes de redes diferentes não dividem o limite por IP (se todo pedido chegar com o
+  IP do túnel ou do Caddy, o limite de 5 vira global; o teto se ajusta por `TREINOS_LIMITES_LISTA_ESPERA_IP` no compose) e o
+  `robots.txt` (Handoff; nota em `side-session-notes/.../landing-lista-espera-handoff.md`)
 - [ ] 7. Fase 3: 302 da raiz `/` de `overtraining.app` para o www (Handoff, com o ok do Gustavo)
 
 ## Conferências do app para a fase 3 (04/12/2026)
@@ -59,11 +63,22 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 - Links da API em e-mails e mensagens: todos levam caminho (`/convite`, `/cadastro-confirmar`, `/convite-equipe`,
   `/inscricao/...`, `/aluno/conta`, `/redefinir-senha`); nenhum aponta para a raiz.
 - Telas públicas: nenhum `<a href="/">` nem `Link` para `/`; "Voltar ao início" (`Permitido`, `+not-found`) vai à área.
-- App nativo: nenhuma tela abre `overtraining.app/` no navegador.
+- App nativo: nenhuma tela abre `overtraining.app/` no navegador. O WebView do Turnstile e do player de vídeo usa `baseUrl`
+  `https://overtraining.app` com o HTML embutido (não busca a raiz), então o 302 não o afeta. A frase "No app ou na web
+  (overtraining.app)" de `excluir-conta.tsx` é texto, não link; com a fase 3 a pessoa cai na landing, que tem "Entrar".
 - `app/public/robots.txt` novo, bloqueando `/treinador`, `/aluno` e `/api` (antes `/robots.txt` devolvia o HTML do app). Ele
   depende do servidor da web servir o arquivo antes do fallback do app (`try_files {path} /index.html` no
   `deploy-local/Caddyfile`); o Caddy de produção fica fora do repositório: conferir com `curl -i https://overtraining.app/robots.txt`
   depois do deploy.
+
+## Verificações (04/12/2026, estado local da branch)
+- ✅ `mvn verify` em `api/`: 4.367 testes, 0 falhas (4 pulados). Depois dele, a recusa de caractere de controle: ✅
+  `ListaDeEsperaIntegrationTest` (12), `ListaDeEsperaTest` (10) e `ArquiteturaTest` (22) de novo.
+- ✅ App: `npm run typecheck`, `npm run lint` (0 erros, 10 avisos antigos), `npx jest` (698 suítes, 17.531 testes).
+- ✅ e2e `entrada-por-publico.spec.ts`: 22 de 22 (manifesto com `start_url` `/entrar` e `robots.txt`).
+- ✅ `bash .github/scripts/partes-mudadas.test.sh` (casos novos da landing).
+- ✅ `site-testes/testes.mjs` 30 de 30; `acesso.mjs` sem achados em 1440 e 390 px (contraste, alt, rótulos, teclado);
+  `desempenho.mjs` só medido (celular e rede lentos simulados, com o `mvn verify` rodando junto): LCP 4,2 a 4,8 s, CLS 0, 186 kB.
 
 ## Como religar o pixel do Meta
 1. `site/lp/js/config.js`: `metaPixel` com o ID (só números).
