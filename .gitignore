@@ -18,3 +18,6 @@ docs/Aux.csv
 .claude/worktrees/
 # Specs com pasta de capturas do Windows fixa no código gravam aqui quando rodam no Linux (28/11).
 app/C:/
+
+# Capturas que os testes da landing gravam (site-testes/).
+site-testes/*.png

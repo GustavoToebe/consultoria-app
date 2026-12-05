@@ -335,15 +335,21 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
     ['/icon-192.png', 'image/png'],
     ['/icon-512.png', 'image/png'],
     ['/manifest.json', 'application/json'],
+    ['/robots.txt', 'text/plain'],
   ] as const) {
     const resp = await request.get(caminho);
     expect(resp.status(), caminho).toBe(200);
     expect(resp.headers()['content-type'], caminho).toContain(tipo);
   }
+  // robots.txt de verdade (não o HTML do app): área logada e API fora dos buscadores.
+  const robots = await (await request.get('/robots.txt')).text();
+  for (const linha of ['Disallow: /treinador', 'Disallow: /aluno', 'Disallow: /api']) expect(robots).toContain(linha);
   const manifesto = await (await request.get('/manifest.json')).json();
   expect(manifesto).toMatchObject({
     name: 'Overtraining',
     short_name: 'Overtraining',
+    // A raiz "/" vai virar a landing (www): o app instalado abre direto na entrada.
+    start_url: '/entrar',
     display: 'standalone',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

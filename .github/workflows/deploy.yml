@@ -5,12 +5,15 @@ on:
     branches: [main]
     # Só documentação não testa nem publica: fora todo .md e docs/. Exceção: .md dentro de src/ é lido pelo aplicativo (os termos de uso
     # e o aviso de privacidade em api/src/main/resources/termos/ saem no jar), então mudar um deles precisa publicar.
+    # A landing (site/, publicada pelo Cloudflare Pages ligado ao repositório) e os testes dela (site-testes/) também não publicam o app.
     # Ordem importa: o padrão que vem depois vence.
     paths:
       - '**'
       - '!**/*.md'
       - '**/src/**/*.md'
       - '!docs/**'
+      - '!site/**'
+      - '!site-testes/**'
   pull_request:
     branches: [main]
   workflow_dispatch:

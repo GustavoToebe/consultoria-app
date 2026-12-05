@@ -1,0 +1,5 @@
+# Área logada e API fora dos buscadores. A landing pública fica em https://www.overtraining.app (site/ na raiz do repositório).
+User-agent: *
+Disallow: /treinador
+Disallow: /aluno
+Disallow: /api
