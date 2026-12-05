@@ -60,7 +60,7 @@ public class ConvitesEmLote {
                 resultados.add(new ItemDoConvite(id, null, null, Situacao.NAO_ENCONTRADO, null, null));
                 continue;
             }
-            ConviteService.Impedimento impedimento = ConviteService.impedimento(aluno);
+            ConviteService.Impedimento impedimento = convites.impedimento(aluno);
             if (impedimento != null) {
                 resultados.add(new ItemDoConvite(id, aluno.getNome(), aluno.getTelefoneSemAcesso(),
                         Situacao.valueOf(impedimento.name()), null, null));

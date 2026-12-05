@@ -98,8 +98,15 @@ public final class PrivacidadeDtos {
     public record AnonimizarRequest(@NotBlank @Size(max = 200) String nomeConfirmado) { }
 
     /**
-     * "Excluir minha conta" pelo próprio aluno: a senha dele e o texto fixo {@code EXCLUIR}, para um toque acidental não
-     * apagar nada. Os dois são conferidos no servidor.
+     * "Excluir minha conta" pelo próprio aluno: a prova de quem é (a senha dele ou, quem não tem senha, o código de 6 dígitos que
+     * chegou ao e-mail, {@code codigoOtp}; com o código presente vale só o código) e o texto fixo {@code EXCLUIR}, para um toque
+     * acidental não apagar nada. Tudo é conferido no servidor. {@code toString} não mostra a senha nem o código.
      */
-    public record ExcluirContaRequest(@NotBlank @Size(max = 200) String senha, @NotBlank @Size(max = 20) String confirmacao) { }
+    public record ExcluirContaRequest(@Size(max = 200) String senha, @Size(max = 20) String codigoOtp,
+                                      @NotBlank @Size(max = 20) String confirmacao) {
+        @Override
+        public String toString() {
+            return "ExcluirContaRequest[***]";
+        }
+    }
 }

@@ -548,7 +548,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         JsonNode salvo = api.put("/questionarios/" + q.path("id").asString(), treinador, corpo, 200);
         JsonNode publicado = api.post("/questionarios/" + q.path("id").asString() + "/publicar", treinador,
                 Map.of("versao", salvo.path("versao").asLong(), "confirmarAvisos", true), 200);
-        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", publicado.path("id").asString()), 200);
+        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", publicado.path("id").asString()), 200).path("anamnese");
         MvcResult r = mvc.perform(multipart("/aluno/fotos")
                         .file(new MockMultipartFile("arquivo", "q.jpg", "image/jpeg", FotosDeTeste.jpeg(Color.CYAN)))
                         .param("anamneseId", a.path("id").asString())

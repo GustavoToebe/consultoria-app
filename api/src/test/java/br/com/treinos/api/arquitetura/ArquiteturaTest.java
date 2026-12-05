@@ -119,6 +119,10 @@ class ArquiteturaTest {
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
+            // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
+            "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",
+            // V139: link público de uso único da anamnese (descobre a consultoria pelo hash, só PENDENTE)
+            "br.com.treinos.api.anamneses.AnamnesePublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
@@ -161,7 +165,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.

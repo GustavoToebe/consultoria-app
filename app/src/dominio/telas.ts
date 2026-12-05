@@ -288,6 +288,7 @@ export function voltarAutomatico(caminho: string, comBarraInferior: boolean): st
 const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/entrar', 'Entrar'],
   ['/contrato', 'Contrato'],
+  ['/anamnese', 'Anamnese'],
   ['/treinador/entrar', 'Entrar'],
   ['/aluno/treino', 'Treino'],
   ['/aluno/sessao', 'Treino do dia'],

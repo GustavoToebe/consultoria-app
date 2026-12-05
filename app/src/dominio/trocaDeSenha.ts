@@ -1,3 +1,6 @@
+import { codigoApi, mensagemApi } from '@plataforma/web';
+
+import { codigoCompleto, textoDoErroDoOtp } from './otpAluno';
 import { problemaDaNovaSenha } from './redefinirSenha';
 
 /**
@@ -22,6 +25,36 @@ export function motivoDaTrocaDeSenha(atual: string, nova: string, email: string 
   if (!atual || !nova) return 'Preencha a senha atual e a nova.';
   if (problemaNoCampoDaNovaSenha(nova, email)) return 'Corrija a nova senha.';
   return problemaDaNovaSenha(nova, nova, email ?? undefined);
+}
+
+/**
+ * Aluno que entrou só por código não tem senha atual (04/12, D15): a Conta oferece "Criar senha" confirmando por um código do
+ * e-mail (`POST /eu/senha/codigo` e `/eu/senha/criar`). `temSenha` nulo (ainda não se sabe) mostra "Trocar senha": a API
+ * responde 409 `SEM_SENHA_DEFINIDA` com a orientação, e `textoDoErroDeSenha` a traduz.
+ */
+export type FormaDeMudarASenha = 'TROCAR' | 'CRIAR';
+export const formaDeMudarASenha = (temSenha: boolean | null | undefined): FormaDeMudarASenha => (temSenha === false ? 'CRIAR' : 'TROCAR');
+
+/** Por que "Criar senha" está desabilitado, ou `null`: o código do e-mail completo e a senha nova dentro da regra. */
+export function motivoDeCriarSenha(codigo: string, nova: string, email: string | null | undefined): string | null {
+  if (!codigoCompleto(codigo)) return 'Digite o código de 6 dígitos do e-mail.';
+  if (!nova) return 'Preencha a senha nova.';
+  if (problemaNoCampoDaNovaSenha(nova, email)) return 'Corrija a nova senha.';
+  return problemaDaNovaSenha(nova, nova, email ?? undefined);
+}
+
+export const TEXTO_SEM_SENHA_DEFINIDA = 'Você ainda não tem senha. Crie uma com o código enviado ao seu e-mail.';
+export const TEXTO_SENHA_JA_DEFINIDA = 'Você já tem senha. Use "Trocar senha".';
+export const AVISO_DO_CODIGO_DA_SENHA = 'Se o envio de e-mails estiver ativo, o código de 6 dígitos chega ao seu e-mail em instantes. Ele vale por 10 minutos.';
+
+/** Erro do "Trocar senha": o 409 de quem não tem senha vira a orientação; o resto é a mensagem da API (senha atual errada incluída). */
+export function textoDoErroDeTrocarSenha(erro: unknown): string {
+  return codigoApi(erro) === 'SEM_SENHA_DEFINIDA' ? TEXTO_SEM_SENHA_DEFINIDA : mensagemApi(erro, 'Algo deu errado. Tente de novo.');
+}
+
+/** Erro do "Criar senha": 409 de quem já tem senha vira a orientação; código errado (401) e limite (429), os textos do código. */
+export function textoDoErroDeCriarSenha(erro: unknown): string {
+  return codigoApi(erro) === 'SENHA_JA_DEFINIDA' ? TEXTO_SENHA_JA_DEFINIDA : textoDoErroDoOtp(erro);
 }
 
 /**

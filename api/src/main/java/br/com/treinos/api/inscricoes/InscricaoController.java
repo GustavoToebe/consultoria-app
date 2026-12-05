@@ -3,6 +3,8 @@ package br.com.treinos.api.inscricoes;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceitarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceiteResponse;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AlterarInscricaoRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.AprovacaoResponse;
+import br.com.treinos.api.inscricoes.InscricaoDtos.AprovarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ConfiguracaoRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ConfiguracaoResponse;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Contagens;
@@ -26,7 +28,9 @@ import br.com.treinos.api.inscricoes.FilaDeInscricoesService.Filtro;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,8 +51,9 @@ import java.util.UUID;
 /**
  * Fila de interessados (o CRM) e o link de inscrição da consultoria da sessão. Ler (fila, contagens, detalhe,
  * semelhantes, indicadores) com {@code INSCRICAO_LER}; atender (andamento, etapa, encerrar, reabrir, notas, proposta,
- * origem, mesma pessoa, mensagem preparada) e configurar o link com {@code INSCRICAO_ALTERAR}; aceitar cria um aluno e
- * pede também {@code ALUNO_ALTERAR} (e o convite, {@code ALUNO_CONVITE}, conferido no serviço antes de qualquer efeito).
+ * origem, mesma pessoa, mensagem preparada) e configurar o link com {@code INSCRICAO_ALTERAR}; aceitar
+ * e aprovar (aceitar em 1 passo) criam um aluno e pedem também {@code ALUNO_ALTERAR} (e o convite, {@code ALUNO_CONVITE}, conferido
+ * no serviço antes de qualquer efeito).
  * Retornos e respostas prontas têm controller próprio.
  */
 @RestController
@@ -60,14 +65,17 @@ public class InscricaoController {
     private final AtendimentoService atendimento;
     private final IndicadoresDeInscricoes indicadores;
     private final ConfiguracaoInscricaoService configuracao;
+    private final AprovacaoDaInscricao aprovacao;
 
     public InscricaoController(InscricaoService inscricoes, FilaDeInscricoesService fila, AtendimentoService atendimento,
-                               IndicadoresDeInscricoes indicadores, ConfiguracaoInscricaoService configuracao) {
+                               IndicadoresDeInscricoes indicadores, ConfiguracaoInscricaoService configuracao,
+                               AprovacaoDaInscricao aprovacao) {
         this.inscricoes = inscricoes;
         this.fila = fila;
         this.atendimento = atendimento;
         this.indicadores = indicadores;
         this.configuracao = configuracao;
+        this.aprovacao = aprovacao;
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
@@ -253,5 +261,17 @@ public class InscricaoController {
     public AceiteResponse aceitar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                                   @RequestBody @Valid AceitarRequest request) {
         return inscricoes.aceitar(id, request, eu.usuarioId());
+    }
+
+    /**
+     * Aprovar aluno em 1 passo: cadastra, aceita, contrata e envia a anamnese numa transação só. Além das duas permissões da
+     * rota, o serviço confere antes de qualquer efeito {@code FINANCEIRO_ALTERAR} (pago agora ou plano) e, com anamnese,
+     * {@code ANAMNESE_LER}, {@code ANAMNESE_ALTERAR} e {@code ALUNO_SENSIVEL_LER}. A resposta leva o link da anamnese: {@code no-store}.
+     */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_ALUNO_ALTERAR')")
+    @PostMapping("/{id}/aprovar")
+    public ResponseEntity<AprovacaoResponse> aprovar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                     @RequestBody @Valid AprovarRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(aprovacao.aprovar(id, request, eu.usuarioId()));
     }
 }

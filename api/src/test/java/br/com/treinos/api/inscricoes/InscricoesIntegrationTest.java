@@ -157,7 +157,7 @@ class InscricoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(pagina.path("consultoria").path("nome").asString()).startsWith("Consultoria ");
         // A marca, o texto, os campos fixos visíveis e as perguntas: nada da fila nem da equipe.
         assertThat(pagina.propertyNames()).containsExactlyInAnyOrder("consultoria", "texto", "textoVersao", "aberta",
-                "campos", "perguntas", "questionarioId", "questionarioNome", "proximoQuestionarioCodigo", "planos", "mostrarPrecoDosPlanos");
+                "campos", "perguntas", "questionarioId", "questionarioNome", "proximoQuestionarioCodigo", "planos", "mostrarPrecoDosPlanos", "perguntarPlano", "emailObrigatorio");
         String versaoDoTexto = pagina.path("textoVersao").asString();
         assertThat(versaoDoTexto).hasSize(64);
         assertThat(pagina.path("consultoria").propertyNames()).containsExactlyInAnyOrder("id", "nome", "corPrimaria",
@@ -321,7 +321,7 @@ class InscricoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(aluno.path("nome").asString()).isEqualTo("Aluna Fictícia");
         assertThat(aluno.path("email").asString()).isEqualTo(email);
         assertThat(aluno.path("responsavelId").asString()).isEqualTo(usuarioId(admin));
-        assertThat(aluno.path("temAcesso").asBoolean()).isFalse();
+        assertThat(aluno.path("temAcesso").asBoolean()).isTrue();
         assertThat(alunos(consultoria)).isEqualTo(antes + 1);
 
         JsonNode detalhe = api.get("/inscricoes/" + item.path("id").asString(), admin, 200);

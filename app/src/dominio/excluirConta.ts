@@ -1,3 +1,5 @@
+import type { CredencialDaExclusao } from '../api/tipos';
+import { codigoCompleto, normalizarCodigoOtp, TAMANHO_DO_CODIGO } from './otpAluno';
 import { descreverNaoEnviados, type OutrosNaoEnviados } from './treinosNaoEnviados';
 
 /**
@@ -19,6 +21,27 @@ export function motivoParaNaoExcluir(senha: string, digitado: string): string | 
   if (!confirmouExclusao(digitado)) return `Digite ${PALAVRA_DE_CONFIRMACAO} para confirmar.`;
   return null;
 }
+
+/**
+ * Como o aluno prova quem é (04/12, D6): com senha definida, a senha (ou, se preferir, o código do e-mail); sem senha, só o
+ * código de 6 dígitos (`POST /aluno/conta/excluir/codigo`). `temSenha` nulo (ainda não se sabe) vale como com senha: a API confere.
+ */
+export type FormaDeConfirmarExclusao = 'SENHA' | 'CODIGO';
+export const formaDeConfirmarExclusao = (temSenha: boolean | null | undefined): FormaDeConfirmarExclusao => (temSenha === false ? 'CODIGO' : 'SENHA');
+
+/** O botão final com a forma escolhida: a credencial preenchida (senha ou código completo) e a palavra certa. */
+export function motivoParaNaoExcluirCom(forma: FormaDeConfirmarExclusao, credencial: string, digitado: string): string | null {
+  if (forma === 'SENHA') return motivoParaNaoExcluir(credencial, digitado);
+  if (!codigoCompleto(credencial)) return `Digite o código de ${TAMANHO_DO_CODIGO} dígitos que enviamos ao seu e-mail.`;
+  if (!confirmouExclusao(digitado)) return `Digite ${PALAVRA_DE_CONFIRMACAO} para confirmar.`;
+  return null;
+}
+
+/** O que vai a `SessaoProvider.excluirConta`: `{senha}` (como digitada, nunca cortada) ou `{codigoOtp}` (só os 6 dígitos). */
+export const credencialDaExclusao = (forma: FormaDeConfirmarExclusao, valor: string): CredencialDaExclusao =>
+  (forma === 'SENHA' ? { senha: valor } : { codigoOtp: normalizarCodigoOtp(valor) });
+
+export const AVISO_DO_CODIGO_DA_EXCLUSAO = `Enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para o seu e-mail. Digite-o abaixo para confirmar.`;
 
 /** O que acontece, em linguagem simples. Mudou a anonimização na API? Revise este texto. */
 export const EXPLICACAO_DA_EXCLUSAO =

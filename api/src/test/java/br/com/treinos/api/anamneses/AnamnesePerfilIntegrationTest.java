@@ -88,7 +88,7 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
             corpo.put("objetivo", objetivo);
         }
         UUID aluno = UUID.fromString(api.post("/alunos", treinador, corpo, 200).path("id").asString());
-        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         return new JsonNode[] {a, api.convidarEEntrar(treinador, aluno)};
     }
 
@@ -173,7 +173,7 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> corpo = new HashMap<>(extras);
         corpo.put("nome", "Aluno Fictício " + UUID.randomUUID().toString().substring(0, 8));
         UUID aluno = UUID.fromString(api.post("/alunos", treinador, corpo, 200).path("id").asString());
-        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         return new JsonNode[] {a, api.convidarEEntrar(treinador, aluno)};
     }
 
@@ -323,6 +323,91 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
         assertThat(f.path("cpf").asString()).isEqualTo(cpf);
         assertThat(f.path("telefone").asString()).isEqualTo("(45) 99999-8888");
         assertThat(f.path("endereco").path("cidade").asString()).isEqualTo("Cidade Exemplo");
+    }
+
+    // ---- telefone de quem ainda não tem acesso (D10, 04/12): o link público chega a quem não tem login nem e-mail ----
+
+    /** Aluno sem acesso (com o telefone de partida, se houver), anamnese atribuída e já consultada pelo link: [anamnese, código, consulta]. */
+    private Object[] alunoSemAcessoComLink(String telefone, JsonNode q) throws Exception {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("nome", "Aluno Fictício " + UUID.randomUUID().toString().substring(0, 8));
+        if (telefone != null) corpo.put("telefone", telefone);
+        UUID aluno = UUID.fromString(api.post("/alunos", treinador, corpo, 200).path("id").asString());
+        JsonNode atribuida = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        String link = atribuida.path("link").asString();
+        String codigo = link.substring(link.indexOf("#codigo=") + "#codigo=".length());
+        JsonNode consulta = api.post("/publico/anamneses/consultar", null, Map.of("codigo", codigo), 200);
+        return new Object[] {atribuida.path("anamnese"), codigo, consulta};
+    }
+
+    private void enviarPeloLink(Object[] x, Map<String, Object> respostas) throws Exception {
+        api.post("/publico/anamneses/enviar", null, Map.of("codigo", x[1], "questionarioVersaoId",
+                ((JsonNode) x[2]).path("questionarioVersaoId").asString(), "respostas", respostas), 204);
+    }
+
+    private String telefoneSemAcessoNoBanco(JsonNode a) {
+        return banco.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, alunoId(a));
+    }
+
+    @Test
+    void telefoneSemAcessoVazioPreencheOCadastroNoEnvioPeloLink() throws Exception {
+        JsonNode cad = publicar(treinador, conteudoCadastro());
+        Object[] x = alunoSemAcessoComLink(null, cad);
+        JsonNode a = (JsonNode) x[0];
+        assertThat(telefoneSemAcessoNoBanco(a)).isNull();
+
+        enviarPeloLink(x, cadastro(null, "+55 45 99999-8888", null));
+
+        // Guardado já formatado no próprio cadastro (não há usuário) e mostrado na ficha.
+        assertThat(telefoneSemAcessoNoBanco(a)).isEqualTo("(45) 99999-8888");
+        assertThat(ficha(a).path("telefone").asString()).isEqualTo("(45) 99999-8888");
+        JsonNode d = detalhe(a, treinador);
+        assertThat(d.path("alteracoes")).hasSize(1);
+        JsonNode p = alteracao(d, "TELEFONE");
+        assertThat(p.path("situacao").asString()).isEqualTo("APLICADA");
+        assertThat(p.path("automatica").asBoolean()).isTrue();
+        assertThat(p.path("valor").path("texto").asString()).isEqualTo("(45) 99999-8888");
+        assertThat(auditorias(a, "ANAMNESE_CADASTRO_PREENCHIDO")).isEqualTo(1);
+
+        // Quando o acesso nasce, o telefone passa ao usuário e a coluna volta a nulo (regra de sempre).
+        api.convidarEEntrar(treinador, UUID.fromString(alunoId(a)));
+        assertThat(ficha(a).path("telefone").asString()).isEqualTo("(45) 99999-8888");
+        assertThat(telefoneSemAcessoNoBanco(a)).isNull();
+    }
+
+    @Test
+    void telefoneSemAcessoDiferenteViraPendenciaEAplicarGravaNoCadastro() throws Exception {
+        JsonNode cad = publicar(treinador, conteudoCadastro());
+        Object[] x = alunoSemAcessoComLink("(45) 99999-8888", cad);
+        JsonNode a = (JsonNode) x[0];
+
+        enviarPeloLink(x, cadastro(null, "(45) 98888-7777", null));
+
+        assertThat(telefoneSemAcessoNoBanco(a)).isEqualTo("(45) 99999-8888");
+        JsonNode pt = alteracao(detalhe(a, treinador), "TELEFONE");
+        assertThat(pt.path("situacao").asString()).isEqualTo("PENDENTE");
+        assertThat(pt.path("valor").path("texto").asString()).isEqualTo("(45) 98888-7777");
+        assertThat(pt.path("valorAtual").path("texto").asString()).isEqualTo("(45) 99999-8888");
+
+        api.post(acao(a, pt.path("id").asString(), "aplicar"), treinador, null, 200);
+        assertThat(telefoneSemAcessoNoBanco(a)).isEqualTo("(45) 98888-7777");
+        assertThat(ficha(a).path("telefone").asString()).isEqualTo("(45) 98888-7777");
+        // Aplicar de novo é idempotente e o igual no envio não propõe nada.
+        api.post(acao(a, pt.path("id").asString(), "aplicar"), treinador, null, 200);
+        assertThat(auditorias(a, "ANAMNESE_ALTERACAO_APLICADA")).isEqualTo(1);
+    }
+
+    @Test
+    void telefoneSemAcessoIgualNaoFazNada() throws Exception {
+        JsonNode cad = publicar(treinador, conteudoCadastro());
+        Object[] x = alunoSemAcessoComLink("(45) 99999-8888", cad);
+        JsonNode a = (JsonNode) x[0];
+
+        enviarPeloLink(x, cadastro(null, "45999998888", null));
+
+        assertThat(detalhe(a, treinador).path("alteracoes")).isEmpty();
+        assertThat(telefoneSemAcessoNoBanco(a)).isEqualTo("(45) 99999-8888");
+        assertThat(auditorias(a, "ANAMNESE_CADASTRO_PREENCHIDO")).isZero();
     }
 
     @Test
@@ -695,13 +780,13 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
         assertThat(semValor(ficha(x[0]).path("sexo"))).isTrue();
 
         JsonNode segunda = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador,
-                Map.of("questionarioId", q.path("id").asString()), 200);
+                Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], segunda, Map.of("sexo", "f"), 200);
         assertThat(ficha(x[0]).path("sexo").asString()).isEqualTo("FEMININO");
         api.post("/aluno/ciclo/ativar", x[1], Map.of("consentimentoVersao", 1), 200);
 
         JsonNode terceira = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador,
-                Map.of("questionarioId", q.path("id").asString()), 200);
+                Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], terceira, Map.of("sexo", "m"), 200);
         JsonNode pendente = alteracao(detalhe(terceira, treinador), "SEXO");
         assertThat(pendente.path("situacao").asString()).isEqualTo("PENDENTE");
@@ -726,11 +811,11 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
         assertThat(alteracao(detalhe(x[0], treinador), "DATA_NASCIMENTO").path("situacao").asString()).isEqualTo("APLICADA");
 
         // Igual não faz nada; diferente vira pendência e só o aplicar grava.
-        JsonNode igual = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        JsonNode igual = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], igual, Map.of("nasc", "1990-05-20"), 200);
         assertThat(detalhe(igual, treinador).path("alteracoes")).isEmpty();
 
-        JsonNode outra = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        JsonNode outra = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], outra, Map.of("nasc", "1991-01-02"), 200);
         JsonNode pendente = alteracao(detalhe(outra, treinador), "DATA_NASCIMENTO");
         assertThat(pendente.path("situacao").asString()).isEqualTo("PENDENTE");
@@ -740,7 +825,7 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
         assertThat(ficha(x[0]).path("dataNascimento").asString()).isEqualTo("1991-01-02");
 
         // Data de amanhã (a pergunta DATA aceita futuro) fica fora da faixa de registro: nada é gravado nem proposto.
-        JsonNode futura = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200);
+        JsonNode futura = api.post("/alunos/" + alunoId(x[0]) + "/anamneses", treinador, Map.of("questionarioId", q.path("id").asString()), 200).path("anamnese");
         enviar(x[1], futura, Map.of("nasc", LocalDate.now(Fuso.BRASILIA).plusDays(1).toString()), 200);
         assertThat(detalhe(futura, treinador).path("alteracoes")).isEmpty();
         assertThat(ficha(x[0]).path("dataNascimento").asString()).isEqualTo("1991-01-02");

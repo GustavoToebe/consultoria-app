@@ -178,7 +178,9 @@ public final class AlunoDtos {
                                String youtube, String facebook, String linkedin, String telegram,
                                /** "Nunca pausar automaticamente" por atraso (V124); só com {@code FINANCEIRO_LER}, senão omitido (falso para o app). */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                               Boolean pausaAutomaticaNunca) {
+                               Boolean pausaAutomaticaNunca,
+                               /** A conta do aluno tem senha (V139); falso = só entra pelo código de 6 dígitos no e-mail (ou ainda não tem conta). Só com {@code ALUNO_LER}. */
+                               boolean temSenhaDefinida) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
@@ -211,7 +213,8 @@ public final class AlunoDtos {
                     ler ? br.com.treinos.api.alunos.MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()) : null,
                     ler ? a.getInstagram() : null, ler ? a.getTiktok() : null,
                     ler ? a.getYoutube() : null, ler ? a.getFacebook() : null, ler ? a.getLinkedin() : null, ler ? a.getTelegram() : null,
-                    br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null);
+                    br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null,
+                    ler && usuario != null && !a.isAnonimizado() && usuario.temSenha());
         }
     }
 

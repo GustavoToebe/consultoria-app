@@ -25,6 +25,8 @@ export interface ControleDeFotos {
   /** `limite`: fotos que esta pergunta aceita (o `max` dela, já limitado pelo teto do servidor). */
   anexar: (perguntaId: string, origem: OrigemDaFoto, limite: number) => Promise<void>;
   remover: (perguntaId: string, item: ItemDeFoto) => Promise<void>;
+  /** Página pública da anamnese (sem login): baixa a miniatura da foto enviada pelo código do link, não por `/aluno/fotos`. */
+  carregarEnviada?: (id: string) => Promise<Blob>;
 }
 
 export const ContextoDeFotos = createContext<ControleDeFotos | null>(null);

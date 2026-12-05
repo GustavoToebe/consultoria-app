@@ -72,6 +72,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
+    private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -90,7 +91,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.contratos.ContratoService contratos,
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
-                               br.com.treinos.api.placas.PlacasDoExercicioService placas) {
+                               br.com.treinos.api.placas.PlacasDoExercicioService placas,
+                               br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin) {
+        this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
@@ -227,6 +230,8 @@ public class AnonimizacaoService {
                         senhas.encode(segredoAleatorio()));
             });
             push.apagarDoUsuario(consultoriaId, aluno.getUsuarioId());
+            // Códigos de 6 dígitos pendentes (entrar, criar senha, excluir): o usuário fica anonimizado, então o cascade do banco não roda.
+            codigosDeLogin.apagarDoUsuario(aluno.getUsuarioId());
             // Posts e comentários da comunidade (autor_nome e texto) e as reações dele; as conquistas não têm texto e ficam.
             nativo.anonimizarComunidade(consultoriaId, aluno.getUsuarioId(), Aluno.NOME_ANONIMIZADO);
             autenticador.encerrarSessoes(aluno.getUsuarioId().toString());

@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy, Plus, RefreshCw, Settings } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Copy, ListChecks, Plus, RefreshCw, Settings } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -21,6 +22,8 @@ import {
   LIMITES_INSCRICAO,
   SEM_FORMULARIO_PADRAO,
 } from '../../dominio/inscricoes';
+import { MOTIVO_PRECO_SEM_PERGUNTAR_PLANO } from '../../dominio/planosDaInscricao';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -39,7 +42,43 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
 const SEM_RESPONSAVEL = '';
-const AJUDA_DO_PRECO = 'Os planos ativos do Financeiro aparecem para a pessoa escolher. Desligado, só o nome e o período; ligado, também o valor.';
+const AJUDA_DO_PRECO = 'Desligado, os planos aparecem só com o nome e o período; ligado, também com o valor.';
+const AJUDA_DO_PERGUNTAR_PLANO = 'Os planos do Financeiro marcados para a inscrição aparecem para a pessoa escolher. Desligado, a página não fala de plano.';
+
+/**
+ * "Perguntar o plano" e, só com ele ligado, "Mostrar o preço" (D1 de 04/12): o preço não vale sozinho, então com a pergunta
+ * desligada o interruptor do preço dá lugar ao motivo (o valor gravado do preço não muda).
+ */
+function OpcoesDoPlano({ perguntar, aoMudarPerguntar, mostrarPreco, aoMudarPreco, rotuloDoPreco }: {
+  perguntar: boolean;
+  aoMudarPerguntar: (v: boolean) => void;
+  mostrarPreco: boolean;
+  aoMudarPreco: (v: boolean) => void;
+  rotuloDoPreco: string;
+}) {
+  return (
+    <View style={estilos.grupoDoPlano}>
+      <Interruptor rotulo="Perguntar o plano" valor={perguntar} aoMudar={aoMudarPerguntar} ajuda={AJUDA_DO_PERGUNTAR_PLANO} />
+      {perguntar ? (
+        <Interruptor rotulo={rotuloDoPreco} valor={mostrarPreco} aoMudar={aoMudarPreco} ajuda={AJUDA_DO_PRECO} />
+      ) : (
+        <Texto variante="pequeno">{MOTIVO_PRECO_SEM_PERGUNTAR_PLANO}</Texto>
+      )}
+    </View>
+  );
+}
+
+/** Atalho para o editor do questionário do link (perguntas e campos fixos), só para quem lê questionários. */
+function EditarPerguntas({ questionarioId, nome, aoSair }: { questionarioId: string | null | undefined; nome?: string; aoSair: () => void }) {
+  const { pode } = useSessao();
+  if (!questionarioId || !pode('QUESTIONARIO_LER')) return null;
+  return (
+    <LinhaDeAcoes>
+      <Botao rotulo="Editar perguntas e campos" rotuloAcessivel={nome ? `Editar perguntas e campos de ${nome}` : undefined} tipo="secundario"
+        Icone={ListChecks} aoTocar={() => { aoSair(); router.push(`/treinador/planejamento/questionario/${questionarioId}`); }} />
+    </LinhaDeAcoes>
+  );
+}
 
 /**
  * Link de inscrição da consultoria, em faixa compacta (a fila de interessados é o que importa na tela): situação,
@@ -53,6 +92,7 @@ export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar
   const config = useCarregar('inscricao-configuracao', () => configuracaoInscricao());
   const links = useCarregar('inscricoes-links', () => listarLinksDeInscricao());
   const extras = (links.dados ?? []).filter((l) => !l.padrao);
+  const idDoPadrao = links.dados?.find((l) => l.padrao)?.id ?? null;
 
   if (config.erro) {
     // 404 = a consultoria não tem formulário de inscrição padrão (a API não devolve mais "desligado").
@@ -79,6 +119,7 @@ export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar
       key={String(config.dados.versao)}
       config={config.dados}
       extras={extras}
+      idDoPadrao={idDoPadrao}
       podeAlterar={podeAlterar}
       responsaveis={responsaveis}
       aoGravar={config.definir}
@@ -88,9 +129,11 @@ export function CartaoLinkInscricao({ podeAlterar, responsaveis }: { podeAlterar
   );
 }
 
-function Formulario({ config, extras, podeAlterar, responsaveis, aoGravar, aoConflito, aoMudarExtras }: {
+function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoGravar, aoConflito, aoMudarExtras }: {
   config: ConfiguracaoInscricao;
   extras: readonly LinkDeInscricao[];
+  /** Questionário do link padrão (para "Editar perguntas e campos"); `null` enquanto a lista de links não chegou. */
+  idDoPadrao: string | null;
   podeAlterar: boolean;
   responsaveis: readonly ResponsavelEquipe[];
   aoGravar: (c: ConfiguracaoInscricao) => void;
@@ -102,6 +145,7 @@ function Formulario({ config, extras, podeAlterar, responsaveis, aoGravar, aoCon
   const [responsavelId, setResponsavelId] = useState(config.responsavelId ?? SEM_RESPONSAVEL);
   const [texto, setTexto] = useState(config.texto ?? '');
   const [mostrarPreco, setMostrarPreco] = useState(!!config.mostrarPrecoDosPlanos);
+  const [perguntar, setPerguntar] = useState(config.perguntarPlano !== false);
   const [salvando, setSalvando] = useState(false);
   const [confirmarNovo, setConfirmarNovo] = useState(false);
   const [configurando, setConfigurando] = useState(false);
@@ -112,12 +156,14 @@ function Formulario({ config, extras, podeAlterar, responsaveis, aoGravar, aoCon
     setResponsavelId(config.responsavelId ?? SEM_RESPONSAVEL);
     setTexto(config.texto ?? '');
     setMostrarPreco(!!config.mostrarPrecoDosPlanos);
+    setPerguntar(config.perguntarPlano !== false);
     setErro(null);
   };
   const [erro, setErro] = useState<unknown>(null);
 
   const mudou = aberta !== config.aberta || responsavelId !== (config.responsavelId ?? SEM_RESPONSAVEL)
-    || texto.trim() !== (config.texto ?? '') || mostrarPreco !== !!config.mostrarPrecoDosPlanos;
+    || texto.trim() !== (config.texto ?? '') || mostrarPreco !== !!config.mostrarPrecoDosPlanos
+    || perguntar !== (config.perguntarPlano !== false);
   const nomeDoResponsavel = responsaveis.find((r) => r.id === config.responsavelId)?.nome;
 
   const gravar = (acao: () => Promise<ConfiguracaoInscricao>, sucesso: string) => {
@@ -144,6 +190,7 @@ function Formulario({ config, extras, podeAlterar, responsaveis, aoGravar, aoCon
 
   const salvar = () => gravar(() => alterarConfiguracaoInscricao({
     aberta, responsavelId: responsavelId || null, texto: texto.trim() || null, versao: config.versao, mostrarPrecoDosPlanos: mostrarPreco,
+    perguntarPlano: perguntar,
   }), aberta ? 'Link de inscrição salvo.' : 'Link de inscrição salvo (desligado).');
 
   const gerarNovo = () => {
@@ -194,8 +241,9 @@ function Formulario({ config, extras, podeAlterar, responsaveis, aoGravar, aoCon
           <Campo rotulo="Texto de apresentação e privacidade (opcional)" valor={texto} aoMudar={setTexto} linhas={5}
             maxLength={LIMITES_INSCRICAO.texto}
             ajuda="Aparece na página de inscrição; com texto, a pessoa marca que leu antes de enviar. Diga como a consultoria usa os dados." />
-          <Interruptor rotulo="Mostrar o preço dos planos na página de inscrição" valor={mostrarPreco} aoMudar={setMostrarPreco}
-            ajuda={AJUDA_DO_PRECO} />
+          <OpcoesDoPlano perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco}
+            rotuloDoPreco="Mostrar o preço dos planos na página de inscrição" />
+          <EditarPerguntas questionarioId={idDoPadrao} aoSair={fecharConfiguracao} />
           {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
           <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?"
             mensagem="O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam."
@@ -360,12 +408,14 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
   const [texto, setTexto] = useState(config.texto ?? '');
   const [ocultos, setOcultos] = useState<CampoDaInscricao[]>(config.camposOcultos);
   const [mostrarPreco, setMostrarPreco] = useState(!!config.mostrarPrecoDosPlanos);
+  const [perguntar, setPerguntar] = useState(config.perguntarPlano !== false);
   const [salvando, setSalvando] = useState(false);
   const [confirmarNovo, setConfirmarNovo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
 
   const mudouConfig = aberta !== config.aberta || responsavelId !== (config.responsavelId ?? SEM_RESPONSAVEL)
-    || texto.trim() !== (config.texto ?? '') || mostrarPreco !== !!config.mostrarPrecoDosPlanos;
+    || texto.trim() !== (config.texto ?? '') || mostrarPreco !== !!config.mostrarPrecoDosPlanos
+    || perguntar !== (config.perguntarPlano !== false);
   const mudouCampos = ocultos.length !== config.camposOcultos.length
     || ocultos.some((c, i) => config.camposOcultos[i] !== c);
   const mudou = mudouConfig || mudouCampos;
@@ -393,6 +443,7 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
           texto: texto.trim() || null,
           versao: atual.versao,
           mostrarPrecoDosPlanos: mostrarPreco,
+          perguntarPlano: perguntar,
         });
       }
       if (mudouCampos) {
@@ -438,8 +489,8 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
       <Campo rotulo="Texto de apresentação e privacidade (opcional)" valor={texto} aoMudar={setTexto} linhas={5}
         maxLength={LIMITES_INSCRICAO.texto}
         ajuda="Aparece na página de inscrição; com texto, a pessoa marca que leu antes de enviar." />
-      <Interruptor rotulo={`Mostrar o preço dos planos na ${nome.toLocaleLowerCase('pt-BR')}`} valor={mostrarPreco} aoMudar={setMostrarPreco}
-        ajuda={AJUDA_DO_PRECO} />
+      <OpcoesDoPlano perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco}
+        rotuloDoPreco={`Mostrar o preço dos planos na ${nome.toLocaleLowerCase('pt-BR')}`} />
       <View style={estilos.secaoCampos}>
         <Texto variante="secao">Campos fixos visíveis</Texto>
         <Texto variante="pequeno">Nome, WhatsApp e a ciência do texto sempre aparecem.</Texto>
@@ -453,6 +504,7 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
           />
         ))}
       </View>
+      <EditarPerguntas questionarioId={id} nome={nome} aoSair={aoFechar} />
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?"
         mensagem="O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam."
@@ -513,4 +565,5 @@ const estilos = StyleSheet.create({
   titulo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
   nome: { fontFamily: fontes.semi },
   secaoCampos: { gap: espaco(1) },
+  grupoDoPlano: { gap: espaco(0.5) },
 });

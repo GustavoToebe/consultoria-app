@@ -105,7 +105,7 @@ class FichaRapidaFase3IntegrationTest extends AbstractIntegrationTest {
         assertThat(ficha1.path("codigo").asString()).hasSize(24);
         assertThat(ficha1.path("link").asString()).endsWith("/inscricao/" + ficha1.path("codigo").asString());
         assertThat(ficha1.path("camposOcultos").valueStream().map(JsonNode::asString))
-                .containsExactlyInAnyOrder("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM");
+                .containsExactlyInAnyOrder("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM", "INSTAGRAM");
 
         JsonNode ficha2 = api.post("/inscricoes/links/ficha-rapida", admin, Map.of(), 201);
         assertThat(ficha2.path("nome").asString()).isEqualTo("Ficha rápida 2");
@@ -162,9 +162,9 @@ class FichaRapidaFase3IntegrationTest extends AbstractIntegrationTest {
         assertThat(detalheFicha.path("questionarioId").asString()).isEqualTo(ficha1.path("id").asString());
         assertThat(detalheFicha.path("respostas").path("respostas").path("plano_combinado").asString())
                 .isEqualTo("Trimestral online");
-        // A ficha do treinador só mostra o que o formulário perguntou: a rápida esconde seis campos fixos, o padrão nenhum.
+        // A ficha do treinador só mostra o que o formulário perguntou: a rápida esconde sete campos fixos, o padrão nenhum.
         assertThat(detalheFicha.path("camposOcultos").valueStream().map(JsonNode::asString))
-                .containsExactly("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM");
+                .containsExactly("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM", "INSTAGRAM");
         assertThat(api.get("/inscricoes/" + idPadraoInscrito, admin, 200).path("camposOcultos").size()).isZero();
 
         JsonNode contagensFicha = api.get("/inscricoes/contagens?questionarioId=" + ficha1.path("id").asString(), admin, 200);

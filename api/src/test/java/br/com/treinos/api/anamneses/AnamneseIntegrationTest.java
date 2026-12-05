@@ -90,7 +90,9 @@ class AnamneseIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode atribuir(JsonNode quem, UUID alunoId, JsonNode q, int status) throws Exception {
-        return api.post("/alunos/" + alunoId + "/anamneses", quem, Map.of("questionarioId", q.path("id").asString()), status);
+        // A resposta é {anamnese, link}; o resto dos testes lê a anamnese direto (o erro, em status != 200, vem inteiro).
+        JsonNode r = api.post("/alunos/" + alunoId + "/anamneses", quem, Map.of("questionarioId", q.path("id").asString()), status);
+        return status == 200 ? r.path("anamnese") : r;
     }
 
     private JsonNode enviar(JsonNode loginAluno, JsonNode a, Map<String, Object> respostas, int status) throws Exception {
@@ -136,7 +138,7 @@ class AnamneseIntegrationTest extends AbstractIntegrationTest {
         assertThat(AnamneseService.violouPendente(corrida)).isTrue();
 
         // Outra violação (versão de questionário que não existe, chave estrangeira) não pode virar "já há uma pendente".
-        banco.update("update anamnese set situacao = 'DISPENSADA', dispensada_em = now() where aluno_id = ?", aluno);
+        banco.update("update anamnese set situacao = 'DISPENSADA', dispensada_em = now(), codigo_publico_hash = null where aluno_id = ?", aluno);
         DataIntegrityViolationException outra = falhaAoGravar(consultoria, UUID.randomUUID());
         assertThat(AnamneseService.violouPendente(outra)).isFalse();
     }
@@ -163,8 +165,8 @@ class AnamneseIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/questionarios", treinador, 200).valueStream().filter(x -> x.path("padrao").asBoolean())).hasSize(1);
         // Aluno e pasta só escolhem questionário de atualização.
         api.put("/alunos/" + aluno + "/questionario", treinador, Map.of("questionarioId", q.path("id").asString()), 409);
-        // Anamnese não nasce da fábrica de atualização.
-        api.post("/questionarios", treinador, Map.of("nome", "Da fábrica", "origem", "FABRICA", "finalidade", "ANAMNESE"), 400);
+        // Anamnese não nasce da fábrica de atualização: o modelo de atualização numa anamnese é recusado (os modelos de anamnese: QuestionarioFabricaIntegrationTest).
+        api.post("/questionarios", treinador, Map.of("nome", "Da fábrica", "origem", "FABRICA", "finalidade", "ANAMNESE", "modeloFabrica", "PADRAO"), 400);
     }
 
     @Test

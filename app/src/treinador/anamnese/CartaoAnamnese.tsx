@@ -1,18 +1,21 @@
-import { ClipboardList, Send } from 'lucide-react-native';
+import { ClipboardList, Copy, Send } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import {
-  anamnesesDoAluno, aplicarAlteracaoDaAnamnese, atribuirAnamnese, baixarFotoDaAnamnese, descartarAlteracaoDaAnamnese, detalheAnamnese,
-  dispensarAnamnese, opcoesDeQuestionario, revisarAnamnese,
+  aluno as alunoDaFicha, anamnesesDoAluno, aplicarAlteracaoDaAnamnese, atribuirAnamnese, baixarFotoDaAnamnese, descartarAlteracaoDaAnamnese,
+  detalheAnamnese, dispensarAnamnese, linkDaAnamnese, opcoesDeQuestionario, revisarAnamnese,
 } from '../../api/rotas';
 import type { AlteracaoDoCadastro, AnamneseDetalhe } from '../../api/tipos';
 import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
 import {
-  linhaDaAnamnese, permissaoDeLeituraDoDestino, permissaoDoDestino, ROTULO_DO_DESTINO, seloDaAlteracao, seloDaAnamnese, temPendente, textoDoValor, textoParaRevisar,
+  AVISO_DO_LINK_COPIADO, AVISO_DO_LINK_RENOVADO, ehLinkDaAnamnese, linhaDaAnamnese, linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp,
+  MOTIVO_SEM_TELEFONE_DA_ANAMNESE, permissaoDeLeituraDoDestino, permissaoDoDestino, podeTerLink, ROTULO_COPIAR_LINK, ROTULO_DO_DESTINO,
+  ROTULO_ENVIAR_E_COPIAR_LINK, ROTULO_ENVIAR_NO_WHATSAPP, seloDaAlteracao, seloDaAnamnese, temPendente, textoDoValor, textoParaRevisar,
 } from '../../dominio/anamnese';
 import { dataHoraParaTela } from '../../dominio/formatos';
+import { linkDoWhatsAppComTexto } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -21,9 +24,10 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
+import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { ItemDeLista } from '../../ui/ItemDeLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
@@ -31,61 +35,144 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { copiarLink, PainelDoLink, type ContatoDoAluno } from './LinkDaAnamnese';
 
 /**
  * Cartão "Anamnese" da ficha do aluno (`ANAMNESE_LER`; a rota também exige `ALUNO_SENSIVEL_LER`). Mostra as anamneses
  * enviadas ao aluno, abre as respostas (a versão respondida, com imagens e fotos; "—" sem resposta, "Não se aplica"
  * para a escondida por condição), marca como revisada e dispensa com motivo. "Enviar anamnese" (`ANAMNESE_ALTERAR`)
- * escolhe um questionário de anamnese publicado. Respostas que alimentam o cadastro (peso, objetivo): o que estava vazio
- * já foi preenchido no envio; o que difere aparece como "N alterações do cadastro para revisar", com Aplicar/Descartar
- * por item (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_ALTERAR`). Respostas são dado sensível: nada vai para log.
+ * escolhe um questionário de anamnese publicado e já devolve o link de uso único (D8): "Enviar e copiar link", e depois
+ * "Copiar link" e "Enviar no WhatsApp". Na anamnese aguardando resposta, "Copiar link" e "Enviar no WhatsApp" geram um link
+ * novo (o anterior deixa de valer). O link só existe no estado da folha que o mostra. Respostas que alimentam o cadastro
+ * (peso, objetivo): o que estava vazio já foi preenchido no envio; o que difere aparece como "N alterações do cadastro para
+ * revisar", com Aplicar/Descartar por item (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_ALTERAR`). Respostas são dado sensível: nada vai para log.
+ * `aluno` (nome e telefone, para a mensagem do WhatsApp) vem da ficha; sem ele, o cartão busca a ficha só quando precisa.
  */
-export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro }: { alunoId: string; anonimizado: boolean; aoMudarCadastro?: () => void }) {
-  const { pode } = useSessao();
+export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }: {
+  alunoId: string; anonimizado: boolean; aoMudarCadastro?: () => void; aluno?: { nome: string; telefone?: string | null };
+}) {
+  const { pode, marca } = useSessao();
+  const { avisar } = useAviso();
   const lista = useCarregar(`anamneses:${alunoId}`, () => anamnesesDoAluno(alunoId));
   const [enviar, setEnviar] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
-  if (lista.erro instanceof ErroApi && lista.erro.status === 403) return null;
+  // Link renovado de uma anamnese aguardando resposta (só nesta folha; fechou, sumiu).
+  const [renovado, setRenovado] = useState<string | null>(null);
+  const [renovando, setRenovando] = useState<'copiar' | 'whatsapp' | null>(null);
   const podeAlterar = pode('ANAMNESE_ALTERAR');
   const pendente = temPendente(lista.dados ?? []);
-  return <Cartao titulo="Anamnese" descricao="Questionário inicial que o aluno responde no app. A versão enviada não muda depois."
-    acoes={podeAlterar && !anonimizado ? <Botao rotulo="Enviar anamnese" tipo="acao" Icone={Send} desabilitado={pendente || !lista.dados}
+  const comLink = podeAlterar && !anonimizado;
+  const contato = useContatoDoAluno(alunoId, aluno, comLink && (pendente || enviar));
+  if (lista.erro instanceof ErroApi && lista.erro.status === 403) return null;
+
+  /** Gera um link novo (o anterior deixa de valer) e mostra a folha com ele; "Copiar" tenta copiar na hora, o WhatsApp abre no celular. */
+  const renovar = (id: string, acao: 'copiar' | 'whatsapp') => {
+    if (renovando) return;
+    setRenovando(acao);
+    linkDaAnamnese(id).then(async ({ link }) => {
+      if (!ehLinkDaAnamnese(link)) { avisar('O link gerado não está no formato esperado. Tente de novo.', 'perigo'); return; }
+      setRenovado(link);
+      // A folha já diz que o link foi renovado; o aviso diz só se copiou.
+      if (acao === 'copiar') {
+        if (await copiarLink(link)) avisar(AVISO_DO_LINK_COPIADO, 'sucesso');
+        else avisar('Não foi possível copiar. Use “Copiar link” na folha.');
+        return;
+      }
+      // Na web a janela aberta depois da espera seria barrada: lá o WhatsApp abre pelo botão da folha.
+      const whatsapp = contato ? linkDoWhatsAppDaAnamnese(contato.telefone, mensagemDaAnamneseNoWhatsApp({ nome: contato.nome, consultoria: marca?.nome, link }), link) : null;
+      if (Platform.OS !== 'web' && whatsapp) Linking.openURL(whatsapp).catch(() => undefined);
+    }, (e: unknown) => {
+      avisar(textoDoErro(e), 'perigo');
+      if (e instanceof ErroApi && (e.status === 404 || e.status === 409)) lista.recarregar();
+    }).finally(() => setRenovando(null));
+  };
+
+  return <Cartao titulo="Anamnese" descricao="Questionário inicial que o aluno responde no app ou por um link, sem entrar. A versão enviada não muda depois."
+    acoes={comLink ? <Botao rotulo="Enviar anamnese" tipo="acao" Icone={Send} desabilitado={pendente || !lista.dados}
       motivo={pendente ? 'Já há uma anamnese aguardando o aluno. Dispense-a para enviar outra.' : 'Carregando.'} aoTocar={() => setEnviar(true)} /> : undefined}>
     {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} tentarDeNovo={lista.recarregar} /> : null}
     {!lista.dados && lista.carregando ? <Esqueleto cartoes={1} /> : null}
     {lista.dados?.length === 0 ? <Texto variante="suave">Nenhuma anamnese enviada a este aluno. Usar a anamnese é opcional.</Texto> : null}
     {lista.dados?.map((a) => {
       const revisar = textoParaRevisar(a.alteracoesParaRevisar);
-      return <ItemDeLista key={a.id} titulo={a.questionarioNome}
+      const item = <ItemDeLista key={a.id} titulo={a.questionarioNome}
         detalhe={[`${linhaDaAnamnese(a)} · v${a.questionarioVersaoNumero}`, revisar].filter(Boolean).join(' · ')}
         Icone={ClipboardList} selo={seloDaAnamnese(a.situacao)} aoTocar={() => setAberta(a.id)} />;
+      if (!comLink || !podeTerLink(a)) return item;
+      const semTelefone = contato !== undefined && !linkDoWhatsAppComTexto(contato.telefone, '.');
+      return <View key={a.id} style={estilos.bloco}>
+        {item}
+        <LinhaDeAcoes>
+          <Botao rotulo={ROTULO_COPIAR_LINK} tipo="secundario" tamanho="pequeno" Icone={Copy} carregando={renovando === 'copiar'}
+            desabilitado={renovando !== null} motivo="Aguarde." aoTocar={() => renovar(a.id, 'copiar')} />
+          <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} tipo="secundario" tamanho="pequeno" Icone={iconeWhatsApp(!semTelefone)}
+            carregando={renovando === 'whatsapp'} desabilitado={semTelefone || renovando !== null}
+            motivo={semTelefone ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Aguarde.'} aoTocar={() => renovar(a.id, 'whatsapp')} />
+        </LinhaDeAcoes>
+        <Texto variante="pequeno">Copiar ou enviar gera um link novo e o anterior deixa de valer.</Texto>
+      </View>;
     })}
-    {enviar ? <FolhaEnviar alunoId={alunoId} aoFechar={() => setEnviar(false)} aoEnviar={() => { setEnviar(false); lista.recarregar(); }} /> : null}
+    {enviar ? <FolhaEnviar alunoId={alunoId} contato={contato} consultoria={marca?.nome} aoFechar={() => setEnviar(false)} aoEnviar={lista.recarregar} /> : null}
+    {renovado ? <Folha visivel titulo="Link da anamnese" aoFechar={() => setRenovado(null)} rodape={<Botao rotulo="Concluir" aoTocar={() => setRenovado(null)} />}>
+      <View style={estilos.bloco}>
+        <Alerta tom="atencao" texto={AVISO_DO_LINK_RENOVADO} />
+        <PainelDoLink link={renovado} contato={contato} consultoria={marca?.nome} />
+      </View>
+    </Folha> : null}
     {aberta ? <FolhaDaAnamnese id={aberta} podeAlterar={podeAlterar} aoFechar={() => setAberta(null)} aoMudar={lista.recarregar}
       aoMudarCadastro={aoMudarCadastro} /> : null}
   </Cartao>;
 }
 
-function FolhaEnviar({ alunoId, aoFechar, aoEnviar }: { alunoId: string; aoFechar: () => void; aoEnviar: () => void }) {
+/**
+ * Nome e telefone do aluno para a mensagem do WhatsApp: os da ficha quando vierem por prop; senão, busca a ficha só quando o
+ * link pode ser usado (há anamnese aguardando ou a folha de enviar está aberta). Falha na busca = sem telefone (o link continua copiável).
+ */
+function useContatoDoAluno(alunoId: string, daFicha: { nome: string; telefone?: string | null } | undefined, precisa: boolean): ContatoDoAluno {
+  const busca = useCarregar(!daFicha && precisa ? `anamnese-contato:${alunoId}` : null, () => alunoDaFicha(alunoId));
+  if (daFicha) return daFicha;
+  if (busca.dados) return { nome: busca.dados.nome, telefone: busca.dados.telefone };
+  return busca.erro ? { nome: '', telefone: null } : undefined;
+}
+
+function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
+  alunoId: string; contato: ContatoDoAluno; consultoria: string | null | undefined; aoFechar: () => void; aoEnviar: () => void;
+}) {
   const { avisar } = useAviso();
   const opcoes = useCarregar('anamneses-opcoes', () => opcoesDeQuestionario('ANAMNESE'));
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // O link de uso único volta só nesta resposta: fica no estado da folha (fechou, sumiu).
+  const [link, setLink] = useState<string | null>(null);
   const padrao = opcoes.dados?.find((o) => o.padrao)?.id ?? opcoes.dados?.[0]?.id ?? null;
   const questionario = escolhido ?? padrao;
   const confirmar = () => {
-    if (!questionario) return;
+    if (!questionario || enviando) return;
     setEnviando(true);
-    atribuirAnamnese(alunoId, questionario).then(() => {
-      avisar('Anamnese enviada. O aluno vê no início do app.', 'sucesso');
+    atribuirAnamnese(alunoId, questionario).then(async ({ link: novo }) => {
       aoEnviar();
+      if (!ehLinkDaAnamnese(novo)) {
+        avisar('Anamnese enviada. O aluno vê no início do app.', 'sucesso');
+        aoFechar();
+        return;
+      }
+      setLink(novo);
+      avisar(await copiarLink(novo) ? `Anamnese enviada. ${AVISO_DO_LINK_COPIADO}` : 'Anamnese enviada. Use “Copiar link” abaixo.', 'sucesso');
     }, (e: unknown) => {
       if (e instanceof ErroApi && e.codigo === 'QUESTIONARIO_INDISPONIVEL') opcoes.recarregar();
       avisar(textoDoErro(e), 'perigo');
     }).finally(() => setEnviando(false));
   };
+  if (link) {
+    return <Folha visivel titulo="Anamnese enviada" aoFechar={aoFechar} rodape={<Botao rotulo="Concluir" aoTocar={aoFechar} />}>
+      <View style={estilos.bloco}>
+        <Texto>O aluno já vê a anamnese no início do app. Para quem ainda não entra no app, envie o link: ele responde sem login.</Texto>
+        <PainelDoLink link={link} contato={contato} consultoria={consultoria} />
+      </View>
+    </Folha>;
+  }
   return <Folha visivel titulo="Enviar anamnese" aoFechar={aoFechar}
-    rodape={<Botao rotulo="Enviar ao aluno" carregando={enviando} desabilitado={!questionario} motivo="Escolha a anamnese." aoTocar={confirmar} />}>
+    rodape={<Botao rotulo={ROTULO_ENVIAR_E_COPIAR_LINK} carregando={enviando} desabilitado={!questionario} motivo="Escolha a anamnese." aoTocar={confirmar} />}>
     {opcoes.erro ? <MensagemErro texto={textoDoErro(opcoes.erro)} tentarDeNovo={opcoes.recarregar} /> : null}
     {!opcoes.dados && opcoes.carregando ? <Esqueleto cartoes={1} /> : null}
     {opcoes.dados?.length === 0 ? <View style={estilos.bloco}>
@@ -95,7 +182,7 @@ function FolhaEnviar({ alunoId, aoFechar, aoEnviar }: { alunoId: string; aoFecha
     {opcoes.dados?.length ? <>
       <EscolhaEmFolha rotulo="Anamnese" titulo="Anamnese" valor={questionario} opcoes={opcoes.dados.map((o) => ({ valor: o.id, rotulo: o.padrao ? `${o.nome} (padrão)` : o.nome }))}
         aoMudar={setEscolhido} />
-      <Texto variante="suave">O aluno responde no app (ou na web), logado. A versão publicada agora fica presa a este envio: se você publicar outra depois, ele continua respondendo esta.</Texto>
+      <Texto variante="suave">O aluno responde no app ou pelo link de uso único, sem entrar. A versão publicada agora fica presa a este envio: se você publicar outra depois, ele continua respondendo esta.</Texto>
     </> : null}
   </Folha>;
 }

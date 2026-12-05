@@ -160,7 +160,7 @@ for (const { largura, temas } of CASOS) {
 
 for (const largura of [390, 1280]) {
   for (const tema of QUATRO_TEMAS) {
-    test(`Mover ${largura}px ${nomeDoTema(tema)}: lista de ações da mesma largura, etapa separada de aceitar e encerrar, nome longo`, async ({ page }) => {
+    test(`Mover ${largura}px ${nomeDoTema(tema)}: lista de ações da mesma largura, etapa separada de aprovar e encerrar, nome longo`, async ({ page }) => {
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, tema, '/treinador/interessados?visao=kanban', {
         [`GET /inscricoes/${idDe(1)}`]: { corpo: detalheFalso(resumoFalso(1, { nome: NOME_LONGO })) },
       });
@@ -170,11 +170,11 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Etapa atual: Nova.')).toBeVisible();
 
       const etapas = folha.getByRole('group', { name: 'Mudar de etapa' });
-      const decisoes = folha.getByRole('group', { name: 'Aceitar ou encerrar' });
+      const decisoes = folha.getByRole('group', { name: 'Aprovar ou encerrar' });
       await expect(etapas.getByRole('button')).toHaveText(['Em contato', 'Em negociação']);
-      await expect(decisoes.getByRole('button')).toHaveText(['Aceitar (cadastrar aluno)', 'Recusar', 'Desistiu']);
+      await expect(decisoes.getByRole('button')).toHaveText(['Aprovar aluno', 'Recusar', 'Desistiu']);
       await expect(etapas.getByText('Muda na hora.')).toBeVisible();
-      await expect(decisoes.getByText('Abre a confirmação antes de valer.')).toBeVisible();
+      await expect(decisoes.getByText('Abre a aprovação ou a confirmação antes de valer.')).toBeVisible();
 
       // Todas as linhas com a mesma largura e a mesma borda esquerda; a folha e o X dentro da janela com o nome longo.
       const linhas = await Promise.all((await folha.locator('[role="group"] [role="button"]').all()).map(caixa));

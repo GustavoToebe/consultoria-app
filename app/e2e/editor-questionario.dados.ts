@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { ConfiguracaoInscricao } from '../src/api/inscricoesTipos';
-import type { ConteudoQuestionario, FinalidadeQuestionario, PerguntaAtualizacao, QuestionarioDetalhe, SalvarQuestionarioRequest, TipoPergunta } from '../src/api/tipos';
+import type { ConteudoQuestionario, EuResponse, FinalidadeQuestionario, PerguntaAtualizacao, QuestionarioDetalhe, SalvarQuestionarioRequest, TipoPergunta } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
@@ -58,7 +58,8 @@ const detalhe = (id: string, nome: string, finalidade: FinalidadeQuestionario, r
   versoes: [{ numero: 1, publicadoEm: '2026-11-10T12:00:00Z' }],
 });
 
-const CONFIG: ConfiguracaoInscricao = {
+/** Link deste questionário de inscrição (`GET /questionarios/{id}/link`): esconde só a Origem. */
+export const CONFIG: ConfiguracaoInscricao = {
   aberta: true, codigo: 'codigo-ficticio', link: 'https://consultoria.exemplo.test/inscricao/codigo-ficticio', responsavelId: null, texto: null,
   camposOcultos: ['ORIGEM'], versao: 1,
 };
@@ -87,12 +88,14 @@ export function medirArea(page: Page) {
 }
 
 /** Abre o editor (anamnese ou inscrição) na largura dada, com o tema (e, se pedida, a largura do conteúdo) guardados no aparelho do treinador. */
-export async function abrirEditor(page: Page, { qual, largura, altura = 900, tema = 'ESCURO', larguraConteudo, extra = {}, rascunho }: {
+export async function abrirEditor(page: Page, { qual, largura, altura = 900, tema = 'ESCURO', larguraConteudo, extra = {}, rascunho, eu = {} }: {
   qual: 'anamnese' | 'inscricao' | 'atualizacao'; largura: number; altura?: number; tema?: 'ESCURO' | 'CLARO'; extra?: RespostasApi;
   /** "Largura do conteúdo" das preferências; sem ela, a padrão (Automática). */
   larguraConteudo?: 'AUTOMATICA' | 'LIMITADA';
   /** Rascunho próprio (no lugar da anamnese de 57 perguntas ou das perguntas da inscrição). */
   rascunho?: ConteudoQuestionario;
+  /** Campos a mais do `GET /eu` (permissões extras, chaves ligadas); as permissões somam às de sempre. */
+  eu?: Partial<EuResponse>;
 }) {
   await page.setViewportSize({ width: largura, height: altura });
   await gravarPreferencias(page, tema, larguraConteudo);
@@ -100,10 +103,12 @@ export async function abrirEditor(page: Page, { qual, largura, altura = 900, tem
   let atual = qual === 'anamnese' ? detalhe(ANAMNESE_ID, 'Anamnese completa', 'ANAMNESE', rascunho ?? ANAMNESE)
     : qual === 'atualizacao' ? detalhe(ATUALIZACAO_ID, 'Atualização completa', 'ATUALIZACAO', rascunho ?? ANAMNESE) : detalhe(INSCRICAO_ID, 'Inscrição', 'INSCRICAO', rascunho ?? INSCRICAO);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'QUESTIONARIO_LER', 'QUESTIONARIO_ALTERAR', 'INSCRICAO_LER'] })),
+    ...(await sessao(page, TREINADOR, { ...eu, permissoes: [...PERMISSOES_TREINADOR, 'QUESTIONARIO_LER', 'QUESTIONARIO_ALTERAR', 'INSCRICAO_LER', ...(eu.permissoes ?? [])] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /inscricoes/configuracao': { corpo: CONFIG },
+    // O editor da Inscrição lê a configuração do link DELE (D11 b), não a do padrão.
+    ...(qual === 'inscricao' ? { [`GET /questionarios/${id}/link`]: { corpo: CONFIG } } : {}),
     [`GET /questionarios/${id}`]: (_p, route) => json(route, atual),
     [`PUT /questionarios/${id}`]: (p, route) => {
       atual = { ...atual, rascunho: (p.corpo as SalvarQuestionarioRequest).conteudo, versao: atual.versao + 1 };

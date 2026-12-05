@@ -4,6 +4,8 @@ import type { AlunoDetalhe } from '../api/tipos';
 import { dataEmBrasilia, hojeEmBrasilia, horaEmBrasilia } from './agendaPresencial';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { dataParaTela } from './formatos';
+import { linkDoWhatsAppComTexto, primeiroNome } from './inscricoes';
+import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 
 /**
  * Linha do último login no cartão Acesso ao app (24/11; plano `docs/planos/ficha-acesso-ao-app.md`). O rótulo segue a
@@ -166,3 +168,76 @@ export function traduzirErroDoAcesso(e: unknown): { campos: { email?: string }; 
   if (email) return { campos: { email }, mensagem: null };
   return { campos: {}, mensagem: mensagemApi(e, 'Algo deu errado. Tente de novo.') };
 }
+
+// ---- Acesso pelo e-mail (login por código, 04/12; plano `docs/planos/onboarding-otp-anamnese-04-12.md`, D4 e D5) ----
+
+/**
+ * Situação do acesso no cartão da ficha. `LIBERADO`: o aluno tem conta e e-mail de acesso (entra digitando o e-mail e o
+ * código de 6 dígitos); `EMAIL_EM_USO`: a equipe tentou liberar mas o e-mail é de outra conta (`emailEmUso` vem da aprovação
+ * ou do 409 `EMAIL_EM_USO`); `SEM_ACESSO`: nunca teve conta. Acesso desativado ou pausado (`seloDoMotivo`) vence os três.
+ */
+export type SituacaoDoAcessoPorEmail = 'LIBERADO' | 'EMAIL_EM_USO' | 'SEM_ACESSO' | 'DESATIVADO' | 'PAUSADO';
+
+/** Como o aluno entra: só pelo código (nunca definiu senha), pelo código ou pela senha, ou não se sabe (a ficha não trouxe). */
+export type FormaDeEntrada = 'SO_CODIGO' | 'CODIGO_OU_SENHA' | 'DESCONHECIDA';
+
+export function formaDeEntrada(aluno: Pick<AlunoDetalhe, 'temSenhaDefinida'>): FormaDeEntrada {
+  if (aluno.temSenhaDefinida === false) return 'SO_CODIGO';
+  return aluno.temSenhaDefinida === true ? 'CODIGO_OU_SENHA' : 'DESCONHECIDA';
+}
+
+export interface AcessoPorEmail {
+  situacao: SituacaoDoAcessoPorEmail;
+  selo: { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro'; ponto?: true };
+  /** Frase abaixo do selo; `null` sem o que dizer. Nunca promete e-mail enviado. */
+  nota: string | null;
+  forma: FormaDeEntrada;
+  /** "Enviar acesso no WhatsApp": só com acesso liberado e e-mail de acesso. */
+  podeEnviarAcesso: boolean;
+}
+
+export const TEXTO_ACESSO_LIBERADO = 'Acesso liberado';
+const NOTAS_DA_FORMA: Record<FormaDeEntrada, string | null> = {
+  SO_CODIGO: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele. Ainda não criou senha.`,
+  CODIGO_OU_SENHA: `Entra com o código de ${TAMANHO_DO_CODIGO} dígitos enviado ao e-mail ou com a senha que criou.`,
+  DESCONHECIDA: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele.`,
+};
+export const NOTA_DO_EMAIL_EM_USO = 'Este e-mail já é usado por outra conta, então o acesso não foi liberado. Altere o e-mail ou use a senha provisória ou o convite no menu ⋯.';
+export const NOTA_SEM_ACESSO = 'Sem e-mail de acesso. Informe o e-mail do aluno para liberar o acesso ao app.';
+
+export function acessoPorEmail(
+  aluno: Pick<AlunoDetalhe, 'temAcesso' | 'emailDeAcesso' | 'temSenhaDefinida' | 'acessoDesativadoMotivo'>,
+  emailEmUso = false,
+): AcessoPorEmail {
+  const forma = formaDeEntrada(aluno);
+  const motivo = motivoDoAcesso(aluno);
+  const selo = seloDoMotivo(motivo);
+  if (selo && motivo) return { situacao: motivo === 'ATRASO' ? 'PAUSADO' : 'DESATIVADO', selo, nota: null, forma, podeEnviarAcesso: false };
+  if (aluno.temAcesso && aluno.emailDeAcesso) {
+    return { situacao: 'LIBERADO', selo: { texto: TEXTO_ACESSO_LIBERADO, tipo: 'sucesso' }, nota: NOTAS_DA_FORMA[forma], forma, podeEnviarAcesso: true };
+  }
+  if (emailEmUso) return { situacao: 'EMAIL_EM_USO', selo: { texto: 'E-mail em uso', tipo: 'atencao' }, nota: NOTA_DO_EMAIL_EM_USO, forma, podeEnviarAcesso: false };
+  return { situacao: 'SEM_ACESSO', selo: { texto: 'Sem acesso', tipo: 'neutro' }, nota: NOTA_SEM_ACESSO, forma, podeEnviarAcesso: false };
+}
+
+/**
+ * A mensagem pronta do "Enviar acesso no WhatsApp": só nome, consultoria, e-mail de acesso e o link de entrada do app, com as
+ * instruções do código. Sem emoji. `comSenha` (o aluno já criou senha) acrescenta que a senha também serve.
+ */
+export function mensagemDeAcessoNoWhatsApp(d: {
+  nome: string | null | undefined; consultoria: string | null | undefined; email: string; comSenha?: boolean; link?: string;
+}): string {
+  const nome = primeiroNome(d.nome);
+  const consultoria = d.consultoria?.trim() || 'sua consultoria';
+  const partes = [
+    `Oi${nome ? `, ${nome}` : ''}! Seu acesso ao app da ${consultoria} está liberado.`,
+    `Para entrar: abra ${d.link ?? LINK_DE_ENTRADA_DO_ALUNO}, digite o e-mail ${d.email.trim()} e toque em receber o código. Enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para esse e-mail; é só digitá-lo no app. Não precisa criar senha.`,
+  ];
+  if (d.comSenha) partes.push('Se preferir, você também pode entrar com a senha que criou.');
+  return partes.join('\n\n');
+}
+
+/** `wa.me/55...` com a mensagem de acesso; `null` sem telefone válido (o botão fica desabilitado com o motivo). */
+export const linkDeAcessoNoWhatsApp = (telefone: string | null | undefined, mensagem: string): string | null =>
+  linkDoWhatsAppComTexto(telefone, mensagem);
+export const MOTIVO_SEM_TELEFONE_PARA_ENVIAR = 'Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar a mensagem.';

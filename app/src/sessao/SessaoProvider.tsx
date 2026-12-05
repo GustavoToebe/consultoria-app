@@ -20,7 +20,7 @@ import {
   renovarSessao,
 } from '../api/cliente';
 import * as rotas from '../api/rotas';
-import type { EuResponse, LoginResponse, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
+import type { CredencialDaExclusao, EuResponse, LoginResponse, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
@@ -132,19 +132,24 @@ interface ValorSessao {
   /** Aberta sem confirmar com o servidor (sem conexão). */
   offline: boolean;
   entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) => Promise<void>;
+  /** Login do aluno pelo código de 6 dígitos do e-mail (`/auth/otp/verificar`): abre a sessão como o `entrar`. 401 e 429 sobem como `ErroApi`. */
+  entrarComCodigo: (email: string, codigo: string) => Promise<void>;
   /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
   confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
   aceitarConviteEquipe: (codigo:string,senha:string) => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
+  /** Aluno sem senha: define a primeira com o código enviado ao e-mail (`rotas.pedirCodigoParaCriarSenha`); abre a sessão nova. */
+  criarSenha: (codigo: string, senhaNova: string) => Promise<void>;
   /** Ativa a verificação em duas etapas; devolve os códigos de recuperação (mostrados uma vez). As outras sessões caem. */
   ativarMfa: (senha: string, codigo: string) => Promise<string[]>;
   desativarMfa: (senha: string, codigo: string) => Promise<void>;
   /**
    * "Excluir minha conta" (só aluno): a API anonimiza e encerra as sessões; aqui sai tudo do aparelho como no "Sair",
-   * inclusive a fila de envio (os registros não teriam mais dono).
+   * inclusive a fila de envio (os registros não teriam mais dono). `credencial` texto = a senha; objeto = `{senha}` ou
+   * `{codigoOtp}` (o aluno sem senha confirma pelo código que `rotas.pedirCodigoParaExcluirConta` envia).
    */
-  excluirConta: (senha: string, confirmacao: string) => Promise<void>;
+  excluirConta: (credencial: string | CredencialDaExclusao, confirmacao: string) => Promise<void>;
   atualizarMarca: (marca: Marca) => void;
   sair: () => Promise<void>;
   /**
@@ -179,6 +184,15 @@ function treinadorRecebeAtencao(perfil: Perfil | null): boolean {
     os: Platform.OS, pushHabilitado: perfil.pushHabilitado === true, regrasAtencaoHabilitada: perfil.regrasAtencaoHabilitada === true,
     podeVer: conferirPermissao(perfil.permissoes, 'ATUALIZACAO_LER') && conferirPermissao(perfil.permissoes, 'ALUNO_SENSIVEL_LER'),
   });
+}
+
+/**
+ * A API apaga os tokens de push do usuário ao trocar ou criar a senha: quem tem o aviso ligado registra o deste aparelho de
+ * novo. O do treinador também (C7), só se o aparelho já deixa notificar; com a chave desligada o PUT daria 503.
+ */
+async function registrarPushDepoisDeMudarASenha(perfil: Perfil | null): Promise<void> {
+  if (await comAvisoNoCelular(perfil)) await registrarPushDoAparelho().catch(() => undefined);
+  else if (treinadorRecebeAtencao(perfil)) await registrarPushDoTreinador().catch(() => undefined);
 }
 
 /**
@@ -546,12 +560,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         abrir(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
       confirmarCadastroTreinador: async (codigo, senha) => abrir(await rotas.confirmarCadastroTreinador({ codigo, senha })),
       aceitarConvite: async (codigo, email, senha) => abrir(await rotas.aceitarConvite(codigo, email.trim(), senha)),
+      entrarComCodigo: async (email, codigo) => abrir(await rotas.entrarComCodigo({ email, codigo })),
       trocarSenha: async (atual, nova) => {
         await abrir(await rotas.trocarSenha(atual, nova));
-        // A API apaga os tokens de push do usuário ao trocar a senha: quem tem o aviso ligado registra o deste aparelho de novo.
-        if (await comAvisoNoCelular(perfilAtual.current)) await registrarPushDoAparelho().catch(() => undefined);
-        // O do treinador também (C7), só se o aparelho já deixa notificar; com a chave desligada o PUT daria 503.
-        else if (treinadorRecebeAtencao(perfilAtual.current)) await registrarPushDoTreinador().catch(() => undefined);
+        await registrarPushDepoisDeMudarASenha(perfilAtual.current);
+      },
+      criarSenha: async (codigo, senhaNova) => {
+        await abrir(await rotas.criarSenhaComCodigo({ codigo, senhaNova }));
+        await registrarPushDepoisDeMudarASenha(perfilAtual.current);
       },
       ativarMfa: async (senha, codigo) => {
         const ativacao = await rotas.mfaAtivar(senha, codigo);
@@ -559,8 +575,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         return ativacao.codigosDeRecuperacao;
       },
       desativarMfa: async (senha, codigo) => abrir(await rotas.mfaDesativar(senha, codigo)),
-      excluirConta: async (senha, confirmacao) => {
-        await rotas.excluirMinhaConta(senha, confirmacao);
+      excluirConta: async (credencial, confirmacao) => {
+        await rotas.excluirMinhaConta(credencial, confirmacao);
         await encerrarLocal('sair');
       },
       atualizarMarca,

@@ -51,7 +51,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o aluno, sempre presente: pode trocar o exercício do dia por qualquer um da biblioteca da consultoria (V131); o app guarda com o perfil. */
                          Boolean alunoTrocaLivre,
                          /* Só para o treinador: o modo do editor de treino que ele escolheu ({@code SIMPLES} ou {@code AVANCADO}, V137); some quando nunca escolheu (segue o padrão de {@code GET /consultoria}). */
-                         String modoDoEditor) {
+                         String modoDoEditor,
+                         /* Há senha definida; o aluno que entra só com o código do e-mail ainda não tem (a Conta oferece "Criar senha" em vez de "Trocar senha"). */
+                         boolean temSenha) {
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

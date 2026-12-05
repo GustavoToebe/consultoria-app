@@ -316,7 +316,7 @@ class LinkDoFormularioIntegrationTest extends AbstractIntegrationTest {
         api.put("/questionarios/" + id + "/link/campos-ocultos", admin,
                 Map.of("camposOcultos", List.of("EMAIL", "ORIGEM"), "versao", aberto.path("versao").asLong()), 200);
         assertThat(api.get("/publico/inscricoes/" + codigo, null, 200).path("campos").valueStream().map(JsonNode::asString))
-                .containsExactly("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO");
+                .containsExactly("SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "INSTAGRAM");
         // O detalhe do formulário também traz o que o editor precisa para mostrar o estado do link.
         JsonNode detalhe = api.get("/questionarios/" + id, admin, 200);
         assertThat(detalhe.path("textoApresentacao").asString()).isEqualTo(texto);

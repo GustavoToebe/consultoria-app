@@ -219,15 +219,13 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => pontosDoSelo(acesso.getByLabel('Situação: Acesso pausado', { exact: true }))).toEqual([
         { ponto: rgbCss(CLARO.atencao), texto: rgbCss(CLARO.atencao), pilula: rgbCss(CLARO.atencaoSuave) }]);
       await expect(acesso.getByText('Pausado em 18/10 por cobrança vencida. O aluno só vê as cobranças em aberto; o acesso volta ao quitar.', { exact: true })).toBeVisible();
-      // Pausado, a conta segue: e-mail e senha continuam com as ações.
+      // Pausado, a conta segue: o e-mail continua com as ações (a senha provisória é contingência no ⋯ desde 04/12).
       await expect(acesso.getByRole('button', { name: 'Alterar e-mail de acesso' })).toBeVisible();
-      await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toBeVisible();
       // A mesma borda direita (o desenho, não o alvo de toque) e cada ação no meio da altura da linha.
       const reativar = acesso.getByRole('button', { name: 'Reativar acesso' });
-      const bordas = await Promise.all([reativar, acesso.getByRole('button', { name: 'Copiar e-mail de acesso' }),
-        acesso.getByRole('button', { name: 'Definir nova senha' })].map(desenhoDe));
+      const bordas = await Promise.all([reativar, acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })].map(desenhoDe));
       for (const b of bordas) expect(Math.abs(b.direita - bordas[0].direita)).toBeLessThanOrEqual(1);
-      for (const botao of [reativar, acesso.getByRole('button', { name: 'Definir nova senha' })]) {
+      for (const botao of [reativar]) {
         const d = await desenhoDe(botao);
         const linha = (await botao.locator('xpath=ancestor::*[@role="listitem"][1]').boundingBox())!;
         expect(Math.abs(d.meio - (linha.y + linha.height / 2))).toBeLessThanOrEqual(1.5);
@@ -236,6 +234,7 @@ for (const largura of [390, 1280]) {
       await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
       const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
       await expect(menu.getByRole('button', { name: /^Desativar acesso/ })).toBeVisible();
+      await expect(menu.getByRole('button', { name: /^Definir senha provisória/ })).toBeVisible();
       await expect(menu.getByRole('button', { name: /^Pausar acesso até quitar/ })).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
@@ -243,7 +242,7 @@ for (const largura of [390, 1280]) {
       // 3. "Reativar acesso" (sem painel: não tira nada do aluno) usa a rota do Financeiro.
       await reativar.click();
       await expect(page.getByText('Acesso reativado.')).toBeVisible();
-      await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
+      await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
       await expect(acesso.getByRole('button', { name: 'Reativar acesso' })).toHaveCount(0);
 
       // 4. "Pausar acesso até quitar" no ⋯, habilitado (há cobrança vencida), com painel.
@@ -302,7 +301,7 @@ for (const largura of [390, 1280]) {
       });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
       const acesso = page.getByLabel('Acesso ao app', { exact: true });
-      await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
+      await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
 
       // Em dia: o item aparece apagado, com o motivo no próprio item.
       await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
@@ -322,7 +321,7 @@ for (const largura of [390, 1280]) {
       await menu.getByRole('button', { name: /^Pausar acesso até quitar/ }).click();
       await page.getByRole('alertdialog', { name: 'Pausar acesso até quitar?' }).getByRole('button', { name: 'Pausar acesso' }).click();
       await expect(acesso.getByText('Este aluno não tem cobrança vencida em aberto: o acesso só pausa com uma cobrança vencida.', { exact: true })).toBeVisible();
-      await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
+      await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
 
       // 503 `FINANCEIRO_INDISPONIVEL` ao pausar: toast de erro, sem erro inline e com o cartão como estava.
       financeiroForaDoAr = true;
@@ -332,7 +331,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Não foi possível verificar as cobranças agora. Tente de novo em instantes.', { exact: true })).toBeVisible();
       await expect(acesso.getByText('Não foi possível verificar as cobranças agora. Tente de novo em instantes.')).toHaveCount(0);
       await expect(acesso.getByText('Este aluno não tem cobrança vencida em aberto: o acesso só pausa com uma cobrança vencida.')).toHaveCount(0);
-      await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
+      await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Carlos Atrasado', level: 1 })).toBeVisible();
 
       // MANUAL: "Acesso desativado" neutro, sem ⋯, e o "Reativar acesso" é o da equipe (nunca o do Financeiro).
@@ -342,7 +341,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Acesso desativado', { exact: true })).toHaveCount(2);
       await expect(acesso.getByRole('button', { name: 'Ações do acesso', exact: true })).toHaveCount(0);
       await acesso.getByRole('button', { name: 'Reativar acesso' }).click();
-      await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
+      await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
 
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/alunos/')).map((p) => p.caminho)).toEqual([
         `/alunos/${ALUNO_ID}/pausar-acesso`, `/alunos/${ALUNO_ID}/pausar-acesso`, `/alunos/${ALUNO_ID}/acesso/reativar`]);

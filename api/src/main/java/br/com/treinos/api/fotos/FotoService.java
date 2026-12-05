@@ -40,6 +40,8 @@ public class FotoService {
     /** Fotos novas por aluno em 24 h (as removidas contam: não dá para subir e apagar sem fim). */
     public static final int POR_DIA = 12;
     static final Duration JANELA_DO_DIA = Duration.ofHours(24);
+    /** Fotos vivas por anamnese (a do aluno logado e a do link público); as removidas não contam, o limite do dia sim. */
+    public static final int POR_ANAMNESE = 12;
 
     public record Configuracao(boolean habilitado, int maximoPorPergunta, int bytesMaximo, int porDia) { }
 
@@ -85,8 +87,21 @@ public class FotoService {
         if ((pastaId == null) == (anamneseId == null)) {
             throw new br.com.plataforma.comum.web.BadRequestException("Informe a pasta ou a anamnese da foto.");
         }
+        exigirLigadas();
+        return guardar(AlunoAppService.alunoDaSessao(eu), pastaId, anamneseId, recebido);
+    }
+
+    /**
+     * Foto enviada pela página pública da anamnese (sem login): o aluno e a anamnese já vêm resolvidos pelo código do link, que quem chama
+     * conferiu; a reserva confere de novo, na própria transação, que a anamnese ainda está pendente. Mesmos tipo, tamanho e limites do
+     * envio logado. Sempre dentro da consultoria do código ({@code TenantContext}).
+     */
+    public UUID subirNaAnamnese(UUID alunoId, UUID anamneseId, byte[] recebido) {
+        return guardar(alunoId, null, anamneseId, recebido);
+    }
+
+    private UUID guardar(UUID alunoId, UUID pastaId, UUID anamneseId, byte[] recebido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
-        UUID alunoId = AlunoAppService.alunoDaSessao(eu);
         byte[] jpeg = limpar(recebido);
         ObjetoDeFoto objeto = transacao.execute(s -> reservar(alunoId, pastaId, anamneseId, jpeg.length));
         try {
@@ -112,6 +127,9 @@ public class FotoService {
             Exigir.existe(anamneses.findById(anamneseId).filter(a -> a.getAlunoId().equals(alunoId)
                             && a.getSituacao() == br.com.treinos.api.anamneses.Anamnese.Situacao.PENDENTE),
                     () -> new NaoEncontradoException("Anamnese não encontrada."));
+            if (fotos.countByAnamneseIdAndRemovidaEmIsNull(anamneseId) >= POR_ANAMNESE) {
+                throw FotoException.limiteDaAnamnese();
+            }
         }
         Instant agora = Instant.now();
         if (fotos.countByAlunoIdAndCriadaEmAfter(alunoId, agora.minus(JANELA_DO_DIA)) >= POR_DIA) {
@@ -146,6 +164,22 @@ public class FotoService {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
         AtualizacaoFoto foto = fotos.findById(id).filter(f -> f.getAlunoId().equals(alunoId))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
+        removerPendente(foto, alunoId);
+    }
+
+    /**
+     * Remoção pela página pública da anamnese: só foto pendente da própria anamnese do link (outra anamnese, outro aluno ou outra
+     * consultoria: 404). O código já foi conferido por quem chama; dentro da consultoria do código ({@code TenantContext}).
+     */
+    @Transactional
+    public void removerDaAnamnese(UUID alunoId, UUID anamneseId, UUID id) {
+        AtualizacaoFoto foto = fotos.findById(id).filter(f -> f.getAlunoId().equals(alunoId) && anamneseId.equals(f.getAnamneseId()))
+                .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
+        removerPendente(foto, alunoId);
+    }
+
+    private void removerPendente(AtualizacaoFoto foto, UUID alunoId) {
+        UUID id = foto.getId();
         if (foto.getRemovidaEm() != null) {
             return;
         }

@@ -103,7 +103,7 @@ test('aluno sem conta: define e-mail e senha gerada, mostra o e-mail em uso no c
   expect(errosDaPagina).toEqual([]);
 });
 
-test('aluno com conta: "Definir nova senha" confirma que as sessões serão encerradas', async ({ page }) => {
+test('aluno com conta: "Definir senha provisória" fica no ⋯ e confirma que as sessões serão encerradas', async ({ page }) => {
   const { pedidos, errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
     ...ROTAS_DA_FICHA,
@@ -112,13 +112,16 @@ test('aluno com conta: "Definir nova senha" confirma que as sessões serão ence
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
   const acesso = acessoDoAluno(page);
-  await expect(acesso.getByText('Com acesso', { exact: true })).toBeVisible();
-  // ficha: acesso ao app (24/11): sem a frase "Entra com"; o e-mail na própria linha, com o copiar.
-  await expect(acesso.getByText(/Entra com/)).toHaveCount(0);
+  // 04/12 (D5): conta liberada pelo e-mail é "Acesso liberado", com a forma de entrar na nota; o e-mail na própria linha, com o copiar.
+  await expect(acesso.getByText('Acesso liberado', { exact: true })).toBeVisible();
+  await expect(acesso.getByText('Entra digitando o e-mail e o código de 6 dígitos que chega nele.', { exact: true })).toBeVisible();
   await expect(acesso.getByLabel(`E-mail de acesso: ${ALUNO.email}`)).toBeVisible();
   await expect(acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })).toBeVisible();
   await expect(acesso.getByRole('button', { name: 'Gerar convite' })).toHaveCount(0);
-  await acesso.getByRole('button', { name: 'Definir nova senha' }).click();
+  // A senha provisória saiu da linha Senha: é contingência no ⋯ "Ações do acesso".
+  await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+  await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Definir senha provisória/ }).click();
   await page.getByLabel('Senha provisória').fill('provisoria-123');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
@@ -172,7 +175,11 @@ test('aluno aguardando o primeiro acesso: "Definir outra senha"; inativo não mo
   const acesso = acessoDoAluno(page);
   await expect(acesso.getByText('Provisória: o aluno cria a dele no primeiro login.', { exact: true })).toBeVisible();
   await expect(acesso.getByLabel('Senha: provisória')).toBeVisible();
-  await expect(acesso.getByRole('button', { name: 'Definir outra senha' })).toBeVisible();
+  await expect(acesso.getByLabel('Situação: Aguardando primeiro acesso')).toBeVisible();
+  // Outra provisória sai pelo ⋯, que diz que a anterior deixa de valer.
+  await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Definir senha provisória.*a anterior deixa de valer/ })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   ficha = { ...SEM_CONTA, ativo: false };
   await page.reload();
@@ -212,12 +219,15 @@ for (const largura of [390, 1280]) {
     const acesso = acessoDoAluno(page);
     await expect(acesso.getByLabel('Último login: Ontem, 18:38 (18/10/2026 às 18:38)', { exact: true })).toBeVisible();
     await expect(acesso.getByText('Ontem, ', { exact: false })).toBeVisible();
-    // O cabeçalho do cartão só tem o título: a única ação de senha é a da linha Senha.
-    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(1);
-    const senha = (await acesso.getByLabel('Senha: definida', { exact: true }).boundingBox())!;
-    const botao = (await acesso.getByRole('button', { name: 'Definir nova senha' }).boundingBox())!;
-    expect(Math.abs((senha.y + senha.height / 2) - (botao.y + botao.height / 2))).toBeLessThan(24);
-    expect(botao.x).toBeGreaterThan(senha.x);
+    // 04/12 (D5): a ação da Situação liberada é "Enviar acesso no WhatsApp", à direita; sem telefone, desabilitada com o motivo.
+    await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
+    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+    const situacao = (await acesso.getByLabel('Situação: Acesso liberado', { exact: true }).boundingBox())!;
+    const whatsapp = acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' });
+    await expect(whatsapp).toBeDisabled();
+    await expect(acesso.getByText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar a mensagem.', { exact: true })).toBeVisible();
+    await expect(acesso.getByRole('button', { name: 'Copiar mensagem de acesso' })).toBeEnabled();
+    expect((await whatsapp.boundingBox())!.x).toBeGreaterThan(situacao.x);
 
     ficha = { ...SEM_CONTA, conviteExpiraEm: '2026-10-25T15:00:00Z' };
     await page.reload();
@@ -367,8 +377,8 @@ test('"Desativar acesso" no ⋯ "Ações do acesso" pede confirmação; desativa
   expect(posts().map((p) => [p.caminho, p.corpo])).toEqual([[`/alunos/${ALUNO_ID}/acesso/desativar`, { motivo: 'MANUAL' }]]);
 
   await acesso.getByRole('button', { name: 'Reativar acesso' }).click();
-  await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
-  await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toBeVisible();
+  await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
+  await expect(acesso.getByRole('button', { name: 'Ações do acesso', exact: true })).toBeVisible();
   await expect(page.getByText('Acesso reativado.')).toBeVisible();
   // O MANUAL sai pela rota da equipe (ALUNO_CONVITE), nunca pela do Financeiro.
   expect(posts().map((p) => p.caminho)).toEqual([`/alunos/${ALUNO_ID}/acesso/desativar`, `/alunos/${ALUNO_ID}/acesso/reativar`]);
@@ -389,5 +399,92 @@ test('acesso desativado de aluno inativo: "Inativo" sem a data e sem "Reativar a
   ficha = { ...ficha, ativo: true };
   await page.reload();
   await expect(acesso.getByRole('button', { name: 'Reativar acesso' })).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Acesso pelo e-mail (04/12, D5 de `docs/planos/onboarding-otp-anamnese-04-12.md`): conta liberada sem senha, envio do acesso
+// pelo WhatsApp e a senha provisória e o convite como contingência no ⋯.
+const TELEFONE = '(45) 99999-8888';
+for (const largura of [390, 1280]) {
+  test(`${largura}px: acesso liberado só por código: WhatsApp com a mensagem pronta, "Senha: não criada" e a contingência no ⋯`, async ({ page, context }) => {
+    await page.setViewportSize({ width: largura, height: 1000 });
+    await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp</title>' }));
+    const SO_CODIGO: AlunoDetalhe = { ...COM_CONTA, telefone: TELEFONE, temSenhaDefinida: false };
+    const { pedidos, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR)),
+      ...ROTAS_DA_FICHA,
+      [`GET /alunos/${ALUNO_ID}`]: { corpo: SO_CODIGO },
+      [`POST /alunos/${ALUNO_ID}/convite`]: { corpo: { codigo: 'CODIGOFICT', link: 'https://exemplo.test/convite#codigo=CODIGOFICT', expiraEm: '2026-10-25T15:00:00Z' } },
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
+    const acesso = acessoDoAluno(page);
+    await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
+    await expect(acesso.getByText('Entra digitando o e-mail e o código de 6 dígitos que chega nele. Ainda não criou senha.', { exact: true })).toBeVisible();
+    await expect(acesso.getByLabel('Senha: não criada', { exact: true })).toBeVisible();
+    await expect(acesso.getByText('••••••', { exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`acesso-liberado-${largura}.png`), fullPage: true });
+
+    // O WhatsApp abre fora do app com a mensagem do domínio (nome, consultoria, e-mail e as instruções do código, sem senha).
+    const enviar = acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' });
+    await expect(enviar).toBeEnabled();
+    const [popup] = await Promise.all([page.waitForEvent('popup'), enviar.click()]);
+    await popup.waitForLoadState();
+    const url = new URL(popup.url());
+    expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
+    const texto = url.searchParams.get('text') ?? '';
+    expect(texto).toContain(ALUNO.email);
+    expect(texto).toContain('código de 6 dígitos');
+    expect(texto).not.toContain('senha que criou');
+    await popup.close();
+
+    // No ⋯: a senha provisória e o convite (a conta ainda não tem senha), antes do "Desativar acesso".
+    await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
+    const rotulos = await menu.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? ''));
+    const ordem = ['Definir senha provisória', 'Gerar link de convite', 'Desativar acesso'].map((r) => rotulos.findIndex((t) => t.startsWith(r)));
+    expect(ordem.every((i) => i >= 0)).toBe(true);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    await menu.getByRole('button', { name: /^Gerar link de convite/ }).click();
+    await expect(acesso.getByText('CODIGOFICT', { exact: true })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/convite`)).toHaveLength(1);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('aluno que já criou senha: o convite do ⋯ fica desabilitado com o motivo e a mensagem cita a senha', async ({ page }) => {
+  const COM_SENHA: AlunoDetalhe = { ...COM_CONTA, telefone: TELEFONE, temSenhaDefinida: true };
+  const { pedidos, errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR)),
+    ...ROTAS_DA_FICHA,
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: COM_SENHA },
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
+  const acesso = acessoDoAluno(page);
+  await expect(acesso.getByText('Entra com o código de 6 dígitos enviado ao e-mail ou com a senha que criou.', { exact: true })).toBeVisible();
+  await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
+  await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
+  const convite = page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Gerar link de convite/ });
+  await expect(convite).toContainText('O aluno já criou senha: o convite não serve mais.');
+  await expect(convite).toBeDisabled();
+  expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho !== '/auth/refresh')).toHaveLength(0);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('aluno sem e-mail e sem conta: a nota diz o caminho e "Cadastrar e-mail" abre a ficha editando', async ({ page }) => {
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR)),
+    ...ROTAS_DA_FICHA,
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...SEM_CONTA, email: null } },
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
+  const acesso = acessoDoAluno(page);
+  await expect(acesso.getByLabel('Situação: Sem acesso', { exact: true })).toBeVisible();
+  await expect(acesso.getByText(/^Sem e-mail de acesso\. Informe o e-mail do aluno para liberar o acesso ao app\./)).toBeVisible();
+  await expect(acesso.getByRole('button', { name: 'Gerar convite' })).toBeVisible();
+  await acesso.getByRole('button', { name: 'Cadastrar e-mail do aluno' }).click();
+  // A ficha abre a edição do cadastro (o mesmo `?editar=1` do lápis da lista) e tira o parâmetro do endereço.
+  await expect(page.getByRole('textbox', { name: /^E-mail/ }).first()).toBeVisible();
+  await expect(page).not.toHaveURL(/editar=1/);
   expect(errosDaPagina).toEqual([]);
 });
