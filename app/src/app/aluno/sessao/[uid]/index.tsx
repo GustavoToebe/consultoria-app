@@ -27,7 +27,7 @@ import { contagem } from '../../../../dominio/contagens';
 import { dataParaTela } from '../../../../dominio/formatos';
 import { textoDaContagem } from '../../../../dominio/recordesPessoais';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
-import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
+import { equipamentosDoDia, tituloDosEquipamentos } from '../../../../dominio/equipamentosDoDia';
 import { contagemDoExercicio, datasDaSessao, nomeComDia } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
@@ -170,7 +170,7 @@ export default function SessaoAluno() {
         </View>
       ) : null}
       {equipamentos.length ? (
-        <Cartao titulo="Equipamentos para hoje">
+        <Cartao titulo={tituloDosEquipamentos(data, hoje)}>
           <Texto numerico>{equipamentos.join(' · ')}</Texto>
         </Cartao>
       ) : null}
