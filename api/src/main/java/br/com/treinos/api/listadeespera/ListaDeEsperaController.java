@@ -20,8 +20,9 @@ import java.util.Map;
 /**
  * Lista de espera da landing de pré-lançamento ({@code www.overtraining.app}, outro site): sem login e sem cookie, com CORS só para
  * a landing ({@code SecurityConfig}). O contrato é o que o {@code site/lp/js/site.js} lê, não o formato de erro do app: 201
- * {@code {"ok":true}} (também para e-mail repetido e para a isca preenchida, que não grava nada), 400 {@code {"erros":{campo:
- * mensagem}}}, 403 se o Turnstile recusar, 413 acima de 4 KB, 415 sem JSON e 429 com {@code Retry-After}.
+ * {@code {"ok":true,"comunidade":"<link do grupo de avisos no WhatsApp>"}} (também para e-mail repetido; sem o link configurado, só
+ * {@code {"ok":true}}), a isca preenchida recebe só {@code {"ok":true}} e não grava nada (o link não sai sem o Turnstile),
+ * 400 {@code {"erros":{campo: mensagem}}}, 403 se o Turnstile recusar, 413 acima de 4 KB, 415 sem JSON e 429 com {@code Retry-After}.
  *
  * <p>Ordem: limite por IP (todo envio conta), corpo, isca, validação, Turnstile (hostname do www e action {@code lista_espera}),
  * limite por e-mail (só depois do Turnstile, para tokens falsos não travarem o e-mail de outra pessoa) e gravação. O IP é o
@@ -81,7 +82,9 @@ public class ListaDeEsperaController {
         verificacao.exigirDoSite(token.isString() ? token.stringValue() : null, ip, HOSTNAME, ACTION);
         limite.listaDeEsperaPorEmail(validacao.inscrito().email());
         listaDeEspera.gravar(validacao.inscrito());
-        return ResponseEntity.status(HttpStatus.CREATED).body(OK);
+        String comunidade = listaDeEspera.comunidadeUrl();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(comunidade.isEmpty() ? OK : Map.<String, Object>of("ok", true, "comunidade", comunidade));
     }
 
     private static ResponseEntity<Map<String, Object>> erros(Map<String, String> erros) {

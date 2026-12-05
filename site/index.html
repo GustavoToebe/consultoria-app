@@ -10,7 +10,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="preload" href="/lp/fontes/geist-600semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/lp/fontes/geist-400regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/lp/css/site.css?v=2">
+<link rel="stylesheet" href="/lp/css/site.css?v=3">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/lp/icones/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/lp/icones/apple-touch-icon.png">
@@ -29,8 +29,8 @@
 <meta name="twitter:description" content="Treino, dieta, acompanhamento e cobrança num lugar só, com a marca da sua consultoria na frente. Painel web para o treinador e app para o aluno no Android e no iPhone.">
 <meta name="twitter:image" content="https://www.overtraining.app/lp/img/og.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Overtraining", "url": "https://www.overtraining.app/", "image": "https://www.overtraining.app/lp/img/og.jpg", "inLanguage": "pt-BR", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Android, iOS", "description": "Treino, dieta, acompanhamento e cobrança num lugar só, com a marca da sua consultoria na frente. Painel web para o treinador e app para o aluno no Android e no iPhone.", "offers": {"@type": "Offer", "priceCurrency": "BRL", "price": "59.90", "priceValidUntil": "2026-12-31", "description": "Promoção de lançamento para quem assinar até 31 de dezembro de 2026: R$ 59,90 por mês, mais R$ 1 por aluno ativo no mês. Teste grátis de 14 dias, sem cartão."}, "publisher": {"@type": "Organization", "name": "Overtraining", "url": "https://www.overtraining.app/", "sameAs": ["https://www.instagram.com/OvertrainingApp", "https://www.youtube.com/@OvertrainingApp", "https://www.tiktok.com/@overtrainingapp"]}}</script>
-<script src="/lp/js/config.js?v=2" defer></script>
-<script src="/lp/js/site.js?v=2" defer></script>
+<script src="/lp/js/config.js?v=3" defer></script>
+<script src="/lp/js/site.js?v=3" defer></script>
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -432,8 +432,9 @@
       <div class="ts" id="ts"></div>
       <p class="erro geral" id="e-geral" role="alert"></p>
       <button class="botao marca" type="submit">Entrar na lista de espera</button>
-      <p class="lgpd">Usamos esses dados só para avisar da abertura do cadastro e falar com você sobre o Overtraining. Você pode pedir para sair a qualquer momento. <a href="https://overtraining.app/privacidade">Aviso de privacidade</a>.</p>
-      <div class="ok" id="form-ok" role="status" hidden><strong>Você está na lista.</strong>A gente avisa por e-mail quando o cadastro abrir.</div>
+      <p class="lgpd">Usamos esses dados só para avisar da abertura do cadastro, mandar por e-mail o link do grupo de avisos no WhatsApp e falar com você sobre o Overtraining. Você pode pedir para sair a qualquer momento. <a href="https://overtraining.app/privacidade">Aviso de privacidade</a>.</p>
+      <div class="ok" id="form-ok" role="status" hidden><strong>Você está na lista.</strong><span id="ok-texto">A gente avisa por e-mail quando o cadastro abrir.</span><span class="abrindo" id="ok-abrindo" hidden>Abrindo o WhatsApp…</span></div>
+      <a class="botao claro-inv grande" id="ok-comunidade" hidden>Entrar na comunidade no WhatsApp</a>
     </form>
   </div>
 </section>

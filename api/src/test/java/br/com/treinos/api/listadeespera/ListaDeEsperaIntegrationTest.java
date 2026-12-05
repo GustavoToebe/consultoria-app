@@ -6,6 +6,7 @@ import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
 import br.com.treinos.api.auth.SiteverifyFalso;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,10 +45,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "treinos.limites.lista-espera-ip=5",
         "treinos.limites.lista-espera-email-dia=3",
         "treinos.limites.verificacao-ip=3",
-        "treinos.lista-de-espera.aviso-para=" + ListaDeEsperaIntegrationTest.AVISO})
+        // Tetos diários de e-mail são contadores globais do banco compartilhado: altos aqui, testados no ListaDeEsperaTest.
+        "treinos.limites.lista-espera-aviso-dia=100000",
+        "treinos.limites.lista-espera-confirmacao-dia=100000",
+        "treinos.lista-de-espera.aviso-para=" + ListaDeEsperaIntegrationTest.AVISO,
+        "treinos.lista-de-espera.comunidade-url=" + ListaDeEsperaIntegrationTest.COMUNIDADE})
 class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
 
     static final String AVISO = "aviso-lista@teste.local";
+    static final String COMUNIDADE = "https://chat.whatsapp.com/ConviteFicticioDeTeste";
+    private static final String OK_COM_LINK = "{\"ok\":true,\"comunidade\":\"" + COMUNIDADE + "\"}";
     private static final String CAMINHO = "/publico/lista-de-espera";
     private static final String WWW = "https://www.overtraining.app";
     private static final SiteverifyFalso FALSO = new SiteverifyFalso();
@@ -62,19 +69,24 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         FALSO.close();
     }
 
+    @BeforeEach
+    void provedorNoAr() {
+        EmailDeTeste.FALHAR.set(false);
+    }
+
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
 
     @Test
-    void envioValidoGravaNormalizadoAvisaEDevolve201ComCorsSoDoWwwSemCookie() throws Exception {
+    void envioValidoGravaNormalizadoAvisaConfirmaEDevolve201ComOLinkECorsSoDoWwwSemCookie() throws Exception {
         String email = ApiDeTeste.emailUnico("Lista-Valido");
         Map<String, Object> corpo = corpo(email, "(45) 99999-9999", SiteverifyFalso.WWW);
         corpo.put("nome", "  Marina Duarte  ");
         corpo.put("origem", Map.of("utm_source", "instagram", "utm_medium", "bio", "utm_campaign", "pre",
                 "utm_term", "ignorado", "utm_content", "x".repeat(101), "referrer", "https://busca.example/"));
         MvcResult r = enviar(corpo, "203.0.113.1", 201);
-        assertThat(json.readTree(r.getResponse().getContentAsString())).isEqualTo(json.readTree("{\"ok\":true}"));
+        assertThat(json.readTree(r.getResponse().getContentAsString())).isEqualTo(json.readTree(OK_COM_LINK));
         assertThat(r.getResponse().getHeader("Access-Control-Allow-Origin")).isEqualTo(WWW);
         assertThat(r.getResponse().getHeader("Access-Control-Allow-Credentials")).isNull();
         assertThat(r.getResponse().getHeader("Set-Cookie")).isNull();
@@ -84,12 +96,42 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha).containsEntry("nome", "Marina Duarte").containsEntry("email", email.toLowerCase(Locale.ROOT))
                 .containsEntry("whatsapp", "5545999999999").containsEntry("alunos", 28).containsEntry("situacao", "NOVO")
                 .containsEntry("utm_source", "instagram").containsEntry("utm_campaign", "pre")
-                .containsEntry("referrer", "https://busca.example/").containsEntry("consentimento_versao", "landing-2026-12-04");
+                .containsEntry("referrer", "https://busca.example/").containsEntry("consentimento_versao", "landing-2026-12-05");
         assertThat(linha.get("utm_content")).as("UTM acima de 100 caracteres é descartado").isNull();
         assertThat(linha.get("consentimento_em")).isNotNull();
 
         EnviadorDeEmail.Mensagem aviso = aguardarAviso(email);
         assertThat(aviso.texto()).contains("Marina Duarte").contains("+5545999999999").contains("instagram");
+
+        EnviadorDeEmail.Mensagem confirmacao = aguardarConfirmacao(email);
+        assertThat(confirmacao.assunto()).isEqualTo("Você está na lista do Overtraining");
+        assertThat(confirmacao.html()).contains("Oi, Marina!").contains("href=\"" + COMUNIDADE + "\"")
+                .contains("Entrar na comunidade no WhatsApp").doesNotContain("Duarte");
+        assertThat(confirmacao.texto()).contains("Oi, Marina!").contains(COMUNIDADE);
+    }
+
+    @Test
+    void nomeComHtmlChegaEscapadoNaConfirmacao() throws Exception {
+        String email = ApiDeTeste.emailUnico("lista-escape");
+        Map<String, Object> corpo = corpo(email, "45999999999", SiteverifyFalso.WWW);
+        corpo.put("nome", "<img>Fulano\" Exemplo");
+        enviar(corpo, "203.0.113.43", 201);
+        String html = aguardarConfirmacao(email).html();
+        assertThat(html).contains("Oi, &lt;img&gt;Fulano&quot;!").doesNotContain("<img>");
+    }
+
+    @Test
+    void falhaDoProvedorNaoDesfazOCadastroNemMudaO201() throws Exception {
+        String email = ApiDeTeste.emailUnico("lista-falha");
+        EmailDeTeste.FALHAR.set(true);
+        try {
+            MvcResult r = enviar(corpo(email, "45999999999", SiteverifyFalso.WWW), "203.0.113.44", 201);
+            assertThat(json.readTree(r.getResponse().getContentAsString())).isEqualTo(json.readTree(OK_COM_LINK));
+            assertThat(linhas(email)).isOne();
+            await().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(2)).until(() -> EmailDeTeste.para(email).isEmpty());
+        } finally {
+            EmailDeTeste.FALHAR.set(false);
+        }
     }
 
     @Test
@@ -99,12 +141,14 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         aguardarAviso(email);
         Map<String, Object> outro = corpo(email.toUpperCase(Locale.ROOT), "45988887777", SiteverifyFalso.WWW);
         outro.put("alunos", 40);
+        aguardarConfirmacao(email);
         MvcResult r = enviar(outro, "203.0.113.2", 201);
-        assertThat(r.getResponse().getContentAsString()).isEqualTo("{\"ok\":true}");
+        assertThat(json.readTree(r.getResponse().getContentAsString())).isEqualTo(json.readTree(OK_COM_LINK));
         assertThat(banco.queryForObject("select count(*) from lista_de_espera where lower(email) = lower(?)", Integer.class, email))
                 .isEqualTo(1);
         assertThat(linha(email)).containsEntry("alunos", 40).containsEntry("whatsapp", "5545988887777");
-        await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(2)).until(() -> avisos(email).size() == 1);
+        await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(2))
+                .until(() -> avisos(email).size() == 1 && EmailDeTeste.para(email).size() == 1);
     }
 
     @Test
@@ -114,6 +158,7 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
             String email = ApiDeTeste.emailUnico("lista-token");
             enviar(corpo(email, "45999999999", token), "203.0.113.3" + n++, 403);
             assertThat(linhas(email)).as("token %s", token).isZero();
+            assertThat(EmailDeTeste.para(email)).as("token %s", token).isEmpty();
         }
     }
 
@@ -153,7 +198,7 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> outro = corpo(email, "45988887777", SiteverifyFalso.WWW);
         outro.put("nome", "Outra Pessoa");
         MvcResult r = enviar(outro, "203.0.113.42", 201);
-        assertThat(r.getResponse().getContentAsString()).isEqualTo("{\"ok\":true}");
+        assertThat(json.readTree(r.getResponse().getContentAsString())).isEqualTo(json.readTree(OK_COM_LINK));
         assertThat(linha(email)).isEqualTo(antes);
         await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(2)).until(() -> avisos(email).size() == 1);
     }
@@ -175,7 +220,8 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> corpo = corpo(email, "45999999999", SiteverifyFalso.WWW);
         corpo.put("site", "https://spam.example");
         int chamadas = FALSO.chamadas().size();
-        enviar(corpo, "203.0.113.5", 201);
+        MvcResult r = enviar(corpo, "203.0.113.5", 201);
+        assertThat(r.getResponse().getContentAsString()).as("a isca não leva o link").isEqualTo("{\"ok\":true}");
         assertThat(linhas(email)).isZero();
         assertThat(FALSO.chamadas()).hasSize(chamadas);
     }
@@ -318,6 +364,11 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
 
     private static List<EnviadorDeEmail.Mensagem> avisos(String email) {
         return EmailDeTeste.para(AVISO).stream().filter(m -> m.texto().contains(email.toLowerCase(Locale.ROOT))).toList();
+    }
+
+    private static EnviadorDeEmail.Mensagem aguardarConfirmacao(String email) {
+        await("confirmação para quem entrou").atMost(Duration.ofSeconds(10)).until(() -> !EmailDeTeste.para(email).isEmpty());
+        return EmailDeTeste.para(email).getFirst();
     }
 
     private static EnviadorDeEmail.Mensagem aguardarAviso(String email) {
