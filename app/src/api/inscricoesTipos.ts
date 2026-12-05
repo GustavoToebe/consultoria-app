@@ -27,7 +27,7 @@ export type Origem = OrigemInformada | 'CAMPANHA';
  * Campos fixos da página "Quero ser aluno" que o treinador pode esconder (D4 de
  * `docs/planos/inscricao-com-perguntas-proprias.md`). Nome, WhatsApp e a ciência do texto nunca se escondem.
  */
-export type CampoDaInscricao = 'EMAIL' | 'SEXO' | 'OBJETIVO' | 'INTERESSE' | 'MODALIDADE' | 'PREVISAO_INICIO' | 'ORIGEM';
+export type CampoDaInscricao = 'EMAIL' | 'INSTAGRAM' | 'SEXO' | 'OBJETIVO' | 'INTERESSE' | 'MODALIDADE' | 'PREVISAO_INICIO' | 'ORIGEM';
 
 /** Perguntas do treinador na página pública: só o necessário para responder; `versaoId` volta no envio. */
 export interface PerguntasDaInscricao {
@@ -51,6 +51,13 @@ export interface InscricaoPublica {
   planos: PlanoDaPagina[];
   /** "Mostrar o preço dos planos" do link; desligada, `valorCentavos` vem nulo em todos. */
   mostrarPrecoDosPlanos: boolean;
+  /**
+   * "Perguntar o plano" do link: desligada, `planos` vem vazio e a página some com toda a seção do plano (inclusive a
+   * pergunta `plano_combinado` da Ficha rápida). Ausente = ligada.
+   */
+  perguntarPlano?: boolean;
+  /** A Ficha rápida pede o e-mail (o aluno já nasce com o acesso por e-mail): sem ele o envio é 422 no campo `email`. Ausente = opcional. */
+  emailObrigatorio?: boolean;
 }
 
 /** Plano oferecido na página pública: só o necessário para escolher. `valorCentavos` nulo = sem preço na página. */
@@ -105,6 +112,8 @@ export interface ConfiguracaoInscricao {
   versao: number;
   /** Opção do link: o preço dos planos aparece nos cartões da página (padrão desligada; ausente = desligada). */
   mostrarPrecoDosPlanos?: boolean;
+  /** Opção do link: a página pergunta o plano (padrão ligada; ausente = ligada). Só vale com `perguntarPlano`: o preço. */
+  perguntarPlano?: boolean;
 }
 
 export interface ConfiguracaoInscricaoRequest {
@@ -114,6 +123,8 @@ export interface ConfiguracaoInscricaoRequest {
   versao: number;
   /** Ausente = a API mantém o gravado. */
   mostrarPrecoDosPlanos?: boolean;
+  /** Ausente (ou nulo) = a API mantém o gravado. */
+  perguntarPlano?: boolean | null;
 }
 
 /** `GET /inscricoes/links`: todos os links públicos de inscrição (o padrão e os extras, como a Ficha rápida). */
@@ -129,6 +140,9 @@ export interface LinkDeInscricao {
   texto: string | null;
   camposOcultos: CampoDaInscricao[];
   versao: number | null;
+  /** Ausente = ligada. */
+  perguntarPlano?: boolean;
+  mostrarPrecoDosPlanos?: boolean;
 }
 
 /**
@@ -473,4 +487,42 @@ export interface AceiteInscricao {
   /** Plano comercial que a pessoa escolheu na página (nome resolvido na hora; nulo se não escolheu). */
   planoComercialId?: string | null;
   planoComercialNome?: string | null;
+}
+
+/**
+ * Aprovar em 1 passo (`POST /inscricoes/{id}/aprovar`): cria aluno com acesso por e-mail, contratação/cobrança (opcional) e
+ * a anamnese com link, numa transação. `PAGO_AGORA` exige `FINANCEIRO_ALTERAR`; `CORTESIA` aceita sem cobrança.
+ */
+export type ModoFinanceiroDaAprovacao = 'PAGO_AGORA' | 'COBRAR_DEPOIS' | 'CORTESIA';
+
+export interface AprovarInscricaoRequest {
+  /** `versao` lida da inscrição (409 `CONFLITO_EDICAO` se mudou). */
+  versao: number;
+  /** E-mail de acesso, se a inscrição veio sem (ou para corrigir); nulo = o da inscrição. */
+  email?: string | null;
+  modoFinanceiro: ModoFinanceiroDaAprovacao;
+  planoComercialId?: string | null;
+  /** Valor diferente do plano exige `motivoValor`; sem valor, vale o do plano. Centavos inteiros. */
+  valorCentavos?: number | null;
+  motivoValor?: string | null;
+  /** Anamnese a atribuir já com link; nulo = não enviar. */
+  anamneseQuestionarioId?: string | null;
+}
+
+/** Resposta da aprovação (`no-store`). `anamneseLink` e `conviteContingencia` só para a tela; nunca em log. */
+export interface AprovacaoResponse {
+  inscricaoId: string;
+  alunoId: string;
+  /** WhatsApp da inscrição, copiado ao aluno; base do botão "Enviar boas-vindas no WhatsApp". */
+  whatsapp: string | null;
+  /** E-mail de acesso liberado; nulo = o acesso não foi liberado. */
+  emailDeAcesso: string | null;
+  acessoLiberado: boolean;
+  /** Veio e-mail mas ele já é de outra conta: o aluno foi salvo sem acesso. */
+  emailEmUso: boolean;
+  contratacaoId: string | null;
+  anamneseId: string | null;
+  anamneseLink: string | null;
+  /** O acesso não foi liberado: a equipe usa o convite ou a senha provisória no menu ⋯ do cartão de acesso. */
+  conviteContingencia: boolean;
 }

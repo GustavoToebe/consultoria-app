@@ -55,6 +55,8 @@ export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; s
 export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 
 export interface EuResponse {
+  /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
+  temSenha?: boolean;
   perfil?: PerfilDaEquipe;
   permissoes?: string[];
   /** Funcionalidades ligadas no plano da consultoria (`MOBILIDADE`, `PDF`, `EQUIPE`); ausente = tudo liberado. */
@@ -164,7 +166,25 @@ export interface ConfiguracaoPublica {
   siteKey: string;
   /** Cadastro público de treinador aberto (só com o envio de e-mail de verdade ligado: a conta nasce na confirmação pelo link). */
   cadastroAberto: boolean;
+  /** E-mail de verdade ligado: `/aluno/entrar` oferece o código de 6 dígitos. Falso ou ausente = só senha e convite. */
+  otpEmailDisponivel?: boolean;
 }
+
+/** `POST /auth/otp/solicitar` e as rotas de código da conta: 202 `{aceito:true}` sempre, exista a conta ou não. */
+export interface PedidoAceito { aceito: boolean }
+/** `POST /auth/otp/solicitar` (aluno). `turnstileToken` só com a verificação humana ligada. */
+export interface SolicitarCodigoRequest { email: string; turnstileToken?: string }
+/** `POST /auth/otp/verificar`: devolve o mesmo `LoginResponse` do login. */
+export interface EntrarComCodigoRequest { email: string; codigo: string }
+/** `POST /eu/senha/criar` (aluno sem senha, confirmado pelo código enviado por `POST /eu/senha/codigo`): devolve sessão nova. */
+export interface CriarSenhaRequest { codigo: string; senhaNova: string }
+/**
+ * `POST /aluno/conta/excluir`: com senha definida vale `senha` OU `codigoOtp` (pedido por `POST /aluno/conta/excluir/codigo`);
+ * sem senha, só `codigoOtp`. `confirmacao` é a palavra EXCLUIR.
+ */
+export interface ExcluirContaRequest { senha?: string; codigoOtp?: string; confirmacao: string }
+/** O que prova quem exclui: `{senha}` ou `{codigoOtp}` (sem a palavra de confirmação, que a tela junta). */
+export type CredencialDaExclusao = Omit<ExcluirContaRequest, 'confirmacao'>;
 
 // ---- Marca e configuração ----
 
@@ -442,6 +462,8 @@ export interface AlunoDetalhe {
   emailDeAcesso: string | null;
   /** O treinador definiu uma senha provisória e o aluno ainda não entrou para trocá-la. */
   aguardandoPrimeiroAcesso: boolean;
+  /** Só `false` quer dizer "conta só com código por e-mail" (nunca definiu senha); ausente = não se sabe. Só com `ALUNO_LER`. */
+  temSenhaDefinida?: boolean;
   /** Desde quando o acesso está desativado ou pausado (instante ISO), sem apagar nada; nulo = acesso normal. Só com `ALUNO_LER`. */
   acessoDesativadoEm?: string | null;
   /** `MANUAL` = a equipe desativou (o aluno não entra); `ATRASO` = pausado até quitar (entra e vê só as cobranças). Nulo com o acesso normal. */
@@ -2129,7 +2151,13 @@ export interface QuestionarioDetalhe extends QuestionarioResumo {
   versao: number; rascunho: ConteudoQuestionario; versoes: { numero: number; publicadoEm: string }[];
 }
 export interface OpcaoQuestionario { id: string; nome: string; padrao: boolean }
-export interface CriarQuestionarioRequest { nome: string; descricao: string | null; origem: OrigemQuestionario; finalidade: FinalidadeQuestionario }
+/** Modelos prontos do servidor (`ModelosDeQuestionarioFabrica`): cria o rascunho já preenchido. `PADRAO` = o de sempre da finalidade. */
+export type ModeloDeFabrica = 'PADRAO' | 'ANAMNESE_COMPLETA' | 'ANAMNESE_ESSENCIAL' | 'INSCRICAO_CAPTACAO' | 'INSCRICAO_FICHA_RAPIDA';
+export interface CriarQuestionarioRequest {
+  nome: string; descricao: string | null; origem: OrigemQuestionario; finalidade: FinalidadeQuestionario;
+  /** Só com `origem: 'FABRICA'`; ausente = `PADRAO`. */
+  modeloFabrica?: ModeloDeFabrica;
+}
 
 /** Anamnese atribuída ao aluno (`anamneses/AnamneseDtos`). A versão do questionário é a da atribuição e nunca muda. */
 export type SituacaoAnamnese = 'PENDENTE' | 'ENVIADA' | 'REVISADA' | 'DISPENSADA';
@@ -2151,6 +2179,13 @@ export interface AlteracaoDoCadastro {
   id: string; destino: DestinoNoPerfil; perguntaId: string; valor: ValorDoCadastro; valorAtual: ValorDoCadastro | null;
   situacao: SituacaoAlteracaoDoCadastro; automatica: boolean; criadaEm: string; resolvidaEm: string | null; resolvidaPorNome: string | null;
 }
+/**
+ * `POST /alunos/{id}/anamneses` (e a atribuição do aceite): a anamnese e o link de uso único `APP_URL/anamnese#codigo=...`
+ * (`no-store`; o código só aparece aqui e em `POST /anamneses/{id}/link`: nunca em log, caminho ou query).
+ */
+export interface AnamneseAtribuida { anamnese: AnamneseDetalhe; link: string }
+/** `POST /anamneses/{id}/link`: gera ou renova o link de uma anamnese `PENDENTE` (o anterior deixa de valer). */
+export interface LinkDaAnamnese { link: string }
 /** Nas rotas do aluno, nome do questionário, nomes da equipe e motivo vêm nulos. */
 export interface AnamneseDetalhe {
   id: string; alunoId: string; nomeAluno: string | null; situacao: SituacaoAnamnese; questionarioVersaoId: string;

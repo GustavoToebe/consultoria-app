@@ -139,7 +139,7 @@ test('treinador vê a anamnese respondida no cartão da ficha, com "Não se apli
     [`GET /anamneses/${ANAMNESE_ID}`]: { corpo: enviada },
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
-  const cartao = page.getByText('Questionário inicial que o aluno responde no app.');
+  const cartao = page.getByText('Questionário inicial que o aluno responde no app ou por um link, sem entrar.');
   await expect(cartao).toBeVisible();
   await page.getByText('Anamnese inicial').first().click();
 

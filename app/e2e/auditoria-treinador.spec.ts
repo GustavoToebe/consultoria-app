@@ -210,7 +210,7 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   await page.goto('/treinador/auditoria?atalho=alunos', { waitUntil: 'domcontentloaded' });
   await expect(linhas(page).first()).toContainText('Aluno cadastrado');
   // Espelho de `categoriasDeAuditoria.test.ts`: +2 regras de atenção (leva 1), +1 convite em lote (leva 2), +1 peso da placa (placas).
-  expect(ultimo().getAll('acao').length).toBe(66);
+  expect(ultimo().getAll('acao').length).toBe(69);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

@@ -38,7 +38,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       await page.setViewportSize({ width: largura, height: 900 });
     });
 
-    test('Kanban: contagens, carregar mais, mover entre etapas pela versão e mover para Aceita abre a confirmação', async ({ page }) => {
+    test('Kanban: contagens, carregar mais, mover entre etapas pela versão e mover para Aceita abre a aprovação', async ({ page }) => {
       const novas = Array.from({ length: 25 }, (_, i) => resumoFalso(i + 1, i === 1 ? { pagamento: 'CONFIRMADO_MANUAL' } : {}));
       const emContato = [resumoFalso(40, { situacao: 'EM_CONTATO', propostaPlanoNome: 'Plano Fictício' })];
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, {
@@ -65,15 +65,16 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       const etapa = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/etapa'));
       expect(etapa?.corpo).toEqual({ situacao: 'EM_CONTATO', versao: 1 });
 
-      // Para Aceita: abre a confirmação do aceite; nada é cadastrado só por mover.
+      // Para Aceita: abre a folha "Aprovar aluno"; nada é cadastrado só por mover.
       // Pelo teclado: a folha "Mover" fecha e a da inscrição abre; o foco fica no diálogo novo, sem voltar ao "Mover para".
       await page.getByRole('button', { name: 'Mover Pessoa Fictícia 2 para' }).click();
-      await page.getByRole('button', { name: 'Aceitar (cadastrar aluno)' }).focus();
+      await page.getByRole('button', { name: 'Aprovar aluno' }).focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByText('Aceitar inscrição?')).toBeVisible();
+      const aprovar = page.getByRole('dialog', { name: 'Aprovar aluno' });
+      await expect(aprovar).toBeVisible();
       await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]'))).toBe(true);
-      await expect(page.getByText('Conferir antes de aceitar')).toBeVisible();
-      expect(pedidos.some((p) => p.caminho.endsWith('/aceitar'))).toBe(false);
+      await expect(aprovar.getByText('Ao aprovar')).toBeVisible();
+      expect(pedidos.some((p) => p.caminho.endsWith('/aprovar') || p.caminho.endsWith('/aceitar'))).toBe(false);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

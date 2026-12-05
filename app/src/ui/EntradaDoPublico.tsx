@@ -2,9 +2,15 @@ import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { ErroApi } from '../api/cliente';
+import { configuracaoPublica, solicitarCodigoDeAcesso } from '../api/rotas';
 import type { Papel } from '../api/tipos';
 import { avisoDeEntradaErrada, TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
 import { normalizarCodigo, pedeCodigoMfa } from '../dominio/mfa';
+import {
+  avisoDoCodigoEnviado, codigoCompleto, erroDoCodigo, erroDoEmail, normalizarCodigoOtp, normalizarEmailDeAcesso, oferecerCodigo,
+  ROTULO_ENTRAR_COM_SENHA, rotuloDoPedirOutro, segundosParaPedirOutro, TAMANHO_DO_CODIGO, textoDoErroDoOtp, type EtapaDoOtp,
+} from '../dominio/otpAluno';
 import { errosDaNovaSenha, pedeNovaSenha } from '../dominio/senhaProvisoria';
 import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -13,26 +19,49 @@ import { Botao } from './Botao';
 import { Campo } from './Campo';
 import { CampoSenha } from './CampoSenha';
 import { Cartao } from './Cartao';
-import { MensagemErro } from './Estados';
+import { Carregando, MensagemErro } from './Estados';
 import { errosPorCampo, focarPrimeiroComErro, separarErros, textoDoErro } from './erros';
 import { LinksDosTermos } from './LinksDosTermos';
 import { LinkTexto } from './LinkTexto';
 import { BotaoPublico, TelaPublica } from './TelaPublica';
 import { UsuarioParaOGerenciador } from './TrocarSenha';
+import { useCarregar } from './useCarregar';
 import { useVerificacaoHumana } from './useVerificacaoHumana';
 import { VerificacaoHumana } from './VerificacaoHumana';
 
 /**
- * Formulário de entrar de um público (`/aluno/entrar`, `/treinador/entrar`): o mesmo para os dois, só textos e links
- * mudam. O público não vai à API nem dá papel: depois do login a área abre pelo papel da conta, com um aviso se a
- * entrada era a do outro público. Símbolo e nome do produto: a marca do treinador só aparece depois do login.
+ * Entrada de um público (`/aluno/entrar`, `/treinador/entrar`). O aluno entra por padrão com o código de 6 dígitos do e-mail
+ * (04/12, D3 de `docs/planos/onboarding-otp-anamnese-04-12.md`), com "Entrar com senha" para quem criou senha; sem o envio de
+ * e-mail ligado na plataforma (`otpEmailDisponivel`), ou sem conseguir ler a configuração, fica só o formulário de senha. O
+ * treinador continua só com senha (e MFA). O e-mail digitado passa de um modo para o outro.
  */
 export function EntradaDoPublico({ publico }: { publico: Papel }) {
+  // shortcut: lê `GET /publico/configuracao` à parte (o `useVerificacaoHumana` guarda a dele e não expõe `otpEmailDisponivel`);
+  // trocar pelo campo do hook quando ele o expuser.
+  const config = useCarregar(publico === 'ALUNO' ? 'configuracao-publica-entrada' : null, () => configuracaoPublica());
+  const [email, setEmail] = useState('');
+  const [comSenha, setComSenha] = useState(false);
+  const codigoLigado = publico === 'ALUNO' && oferecerCodigo(config.dados);
+  if (publico === 'ALUNO' && !comSenha) {
+    // Sem piscar o formulário de senha antes de saber: a configuração costuma vir do cache do navegador.
+    if (config.carregando && !config.dados) return <AguardandoConfiguracao />;
+    if (codigoLigado) return <EntradaPorCodigo email={email} aoMudarEmail={setEmail} aoUsarSenha={() => setComSenha(true)} />;
+  }
+  return <EntradaComSenha publico={publico} email={email} aoMudarEmail={setEmail} aoUsarCodigo={codigoLigado ? () => setComSenha(false) : undefined} />;
+}
+
+/**
+ * Formulário de entrar com senha (o de sempre): o mesmo para os dois públicos, só textos e links mudam. O público não vai à
+ * API nem dá papel: depois do login a área abre pelo papel da conta, com um aviso se a entrada era a do outro público.
+ * Símbolo e nome do produto: a marca do treinador só aparece depois do login.
+ */
+function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo }: {
+  publico: Papel; email: string; aoMudarEmail: (email: string) => void; aoUsarCodigo?: () => void;
+}) {
   const sessao = useSessao();
   const { avisar } = useAviso();
   const verificacao = useVerificacaoHumana();
   const textos = TEXTOS_DA_ENTRADA[publico];
-  const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   // Depois da senha, quem tem verificação em duas etapas informa o código do aplicativo (ou de recuperação).
   const [pedirCodigo, setPedirCodigo] = useState(false);
@@ -191,11 +220,206 @@ export function EntradaDoPublico({ publico }: { publico: Papel }) {
       <View style={estilos.links}>
         {criarSenha ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
           <>
+            {aoUsarCodigo ? <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_CODIGO} aoTocar={aoUsarCodigo} /> : null}
             <LinkTexto href={textos.convite.href} texto={textos.convite.texto} />
             {verificacao.cadastroAberto && publico === 'TREINADOR' ? <LinkTexto href="/cadastro" texto="Criar conta de treinador" /> : null}
             <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
           </>
         )}
+      </View>
+      <LinksDosTermos />
+    </TelaPublica>
+  );
+}
+
+const ROTULO_ENTRAR_COM_CODIGO = 'Entrar com código';
+const SUBTITULO_DO_CODIGO = `Digite o seu e-mail e enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para entrar, sem senha.`;
+const MOTIVO_AGUARDAR_REENVIO = 'Aguarde um pouco para pedir outro código.';
+
+/** Enquanto a configuração pública não chega (primeira visita, sem cache): o cartão com "Carregando…", nunca um formulário trocado depois. */
+function AguardandoConfiguracao() {
+  const sessao = useSessao();
+  if (sessao.situacao === 'autenticado') return <Redirect href="/" />;
+  const textos = TEXTOS_DA_ENTRADA.ALUNO;
+  return (
+    <TelaPublica titulo={textos.titulo} subtitulo={textos.subtitulo}>
+      <Cartao><Carregando /></Cartao>
+      <LinksDosTermos />
+    </TelaPublica>
+  );
+}
+
+/**
+ * Entrada do aluno pelo código do e-mail: e-mail → "Enviar código" (com a verificação humana, se ligada) → o código de 6
+ * dígitos → sessão. O aviso depois do pedido é o mesmo exista a conta ou não (a API responde 202 sempre). O código aceita
+ * colar "123 456" ou "123-456" e entra sozinho quando chega inteiro de uma vez (colar ou preenchimento do celular). A
+ * verificação humana só vale para pedir o código: o widget continua montado no passo do código para o "Pedir outro código".
+ * O código e o e-mail ficam só no estado desta tela.
+ */
+function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string; aoMudarEmail: (email: string) => void; aoUsarSenha: () => void }) {
+  const sessao = useSessao();
+  const { avisar } = useAviso();
+  const verificacao = useVerificacaoHumana();
+  const textos = TEXTOS_DA_ENTRADA.ALUNO;
+  const [etapa, setEtapa] = useState<EtapaDoOtp>('email');
+  const [codigo, setCodigo] = useState('');
+  const [campos, setCampos] = useState<{ email?: string; codigo?: string }>({});
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState<'pedir' | 'entrar' | null>(null);
+  // Instante do último pedido e o relógio da contagem do reenvio (só anda enquanto falta tempo).
+  const [pedidoEm, setPedidoEm] = useState<number | null>(null);
+  const [agora, setAgora] = useState(0);
+  const travaDoEnvio = useRef(false);
+  const refEmail = useRef<TextInput>(null);
+  const refCodigo = useRef<TextInput>(null);
+  // "Usar outro e-mail" devolve o foco ao e-mail; na abertura da tela, nada ganha foco sozinho (o teclado do celular não sobe).
+  const voltouAoEmail = useRef(false);
+  const segundos = segundosParaPedirOutro(pedidoEm, agora);
+  const esperando = segundos > 0;
+  useEffect(() => {
+    if (!esperando) return undefined;
+    const relogio = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(relogio);
+  }, [esperando]);
+  useEffect(() => {
+    if (etapa === 'codigo') refCodigo.current?.focus();
+    else if (voltouAoEmail.current) {
+      voltouAoEmail.current = false;
+      refEmail.current?.focus();
+    }
+  }, [etapa]);
+
+  if (sessao.situacao === 'autenticado') return <Redirect href="/" />;
+
+  const mostrar = (locais: { email?: string; codigo?: string }, geral: string | null) => {
+    setCampos(locais);
+    setErro(geral);
+    focarPrimeiroComErro(locais, [['email', refEmail], ['codigo', refCodigo]]);
+  };
+
+  const pedir = async () => {
+    if (travaDoEnvio.current) return;
+    const problema = erroDoEmail(email);
+    if (problema) {
+      mostrar({ email: problema }, null);
+      return;
+    }
+    // O Enter no campo chama `pedir` sem passar pelo botão desabilitado.
+    if (verificacao.aguardando) return;
+    const reenvio = etapa === 'codigo';
+    travaDoEnvio.current = true;
+    setEnviando('pedir');
+    setErro(null);
+    setCampos({});
+    let falha: unknown;
+    try {
+      await solicitarCodigoDeAcesso({ email: normalizarEmailDeAcesso(email), turnstileToken: verificacao.token ?? undefined });
+      const instante = Date.now();
+      setPedidoEm(instante);
+      setAgora(instante);
+      setCodigo('');
+      setEtapa('codigo');
+      if (reenvio) {
+        avisar(avisoDoCodigoEnviado(email));
+        refCodigo.current?.focus();
+      }
+    } catch (e) {
+      falha = e;
+      const separados = separarErros(e, reenvio ? [] : ['email'], mensagemDaVerificacao(e) ?? textoDoErroDoOtp(e));
+      mostrar(separados.campos, separados.geral);
+    } finally {
+      travaDoEnvio.current = false;
+      setEnviando(null);
+      // O token é de uso único: o widget renova para o próximo pedido.
+      verificacao.depoisDoEnvio(falha);
+    }
+  };
+
+  const entrar = async (valor: string = codigo) => {
+    if (travaDoEnvio.current) return;
+    const problema = erroDoCodigo(valor);
+    if (problema) {
+      mostrar({ codigo: problema }, null);
+      return;
+    }
+    travaDoEnvio.current = true;
+    setEnviando('entrar');
+    setErro(null);
+    setCampos({});
+    try {
+      await sessao.entrarComCodigo(normalizarEmailDeAcesso(email), normalizarCodigoOtp(valor));
+      router.replace('/');
+    } catch (e) {
+      // Código errado ou vencido (401) é do campo; limite, conexão e o resto vão ao alerta.
+      const texto = textoDoErroDoOtp(e);
+      if (e instanceof ErroApi && e.status === 401) mostrar({ codigo: texto }, null);
+      else mostrar({}, texto);
+    } finally {
+      travaDoEnvio.current = false;
+      setEnviando(null);
+    }
+  };
+
+  const mudarCodigo = (texto: string) => {
+    const novo = normalizarCodigoOtp(texto);
+    const chegouInteiro = codigoCompleto(novo) && novo.length - codigo.length > 1;
+    setCodigo(novo);
+    if (campos.codigo) setCampos({});
+    // Colado ou preenchido pelo celular de uma vez: entra sem precisar do botão (digitado um a um, espera o Entrar).
+    if (chegouInteiro) void entrar(novo);
+  };
+
+  const outroEmail = () => {
+    voltouAoEmail.current = true;
+    setEtapa('email');
+    setCodigo('');
+    setPedidoEm(null);
+    setCampos({});
+    setErro(null);
+  };
+
+  const widget = verificacao.exigida ? (
+    <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir} />
+  ) : null;
+
+  if (etapa === 'email') {
+    return (
+      <TelaPublica titulo={textos.titulo} subtitulo={SUBTITULO_DO_CODIGO}>
+        <Cartao>
+          <Campo ref={refEmail} rotulo="E-mail" valor={email} aoMudar={aoMudarEmail} erro={campos.email} autoCapitalize="none" autoComplete="email"
+            autoCorrect={false} keyboardType="email-address" inputMode="email" textContentType="emailAddress" returnKeyType="send"
+            onSubmitEditing={() => void pedir()} maxLength={254} />
+          {erro ? <MensagemErro texto={erro} /> : null}
+          {widget}
+          <BotaoPublico rotulo={rotuloDoEnvio('Enviar código', verificacao.aguardando, enviando === 'pedir')} aoTocar={() => void pedir()}
+            carregando={enviando === 'pedir'} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+        </Cartao>
+        <View style={estilos.links}>
+          <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
+          <LinkTexto href={textos.convite.href} texto={textos.convite.texto} />
+          <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
+        </View>
+        <LinksDosTermos />
+      </TelaPublica>
+    );
+  }
+
+  const motivoDoReenvio = esperando ? MOTIVO_AGUARDAR_REENVIO : verificacao.aguardando ? MOTIVO_VERIFICANDO : undefined;
+  return (
+    <TelaPublica titulo="Digite o código" subtitulo={avisoDoCodigoEnviado(email)}>
+      <Cartao>
+        <Campo ref={refCodigo} rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={mudarCodigo} erro={campos.codigo} mono
+          inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false}
+          returnKeyType="go" onSubmitEditing={() => void entrar()} ajuda="Confira também a caixa de spam." />
+        {erro ? <MensagemErro texto={erro} /> : null}
+        <BotaoPublico rotulo="Entrar" aoTocar={() => void entrar()} carregando={enviando === 'entrar'} />
+      </Cartao>
+      <View style={estilos.links}>
+        {widget}
+        <Botao tipo="fantasma" rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={enviando === 'pedir'}
+          desabilitado={!!motivoDoReenvio} motivo={motivoDoReenvio} />
+        <Botao tipo="fantasma" rotulo="Usar outro e-mail" aoTocar={outroEmail} />
+        <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
       </View>
       <LinksDosTermos />
     </TelaPublica>

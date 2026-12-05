@@ -12,6 +12,7 @@ import {
   arranjoDoEditor, BLOCO_MAXIMO_DO_QUESTIONARIO, CHAVE_DAS_INSTRUCOES, chaveDaSecao, colunasDoQuestionario, idDoBloco, itensDoIndice, secaoDaChave,
 } from '../../dominio/indiceDoQuestionario';
 import { AVISO_SAUDE_NA_INSCRICAO } from '../../dominio/inscricoes';
+import { ID_DA_PERGUNTA_DO_PLANO, semAPerguntaDoPlano } from '../../dominio/planosDaInscricao';
 import {
   camposDoSeuContato, chaveDaPergunta, errosAoVivo, problemasDoIndice, type ProblemaDoIndice, quantosCamposFixos, resumoDoQuestionario, situacaoDoRascunho,
 } from '../../dominio/resumoDoQuestionario';
@@ -40,7 +41,8 @@ import { BarraDoEditor } from '../plano/BarraDoEditor';
 import { LinhaComPrevia } from '../plano/ColunasDoEditor';
 import { AvisoDePerguntaDoInstagram } from './AvisoDePerguntaDoInstagram';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
-import { CamposFixosNaPrevia, useCamposFixos } from './CamposFixosNaPrevia';
+import { CamposFixosNaPrevia, PlanoNaPrevia } from './CamposFixosNaPrevia';
+import { ConfiguracaoDoLink, useLinkDoQuestionario } from './ConfiguracaoDoLink';
 import { ColunaCheia, IndiceDoQuestionario, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
 import { PreviaDoQuestionario, SECAO_DOS_CAMPOS_FIXOS } from './PreviaDoQuestionario';
 import { SecoesDoQuestionario } from './SecoesDoQuestionario';
@@ -66,7 +68,6 @@ export function EditorQuestionario({ id }: { id: string }) {
   const perguntas = useSecoesAbertas(todasAsPerguntas);
   const [problemas, setProblemas] = useState<ProblemaDoQuestionario[] | null>(null);
   const [avisos, setAvisos] = useState<ProblemaDoQuestionario[] | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [respostas, setRespostas] = useState<RespostasAtualizacao>({});
   const [errosPrevia, setErrosPrevia] = useState<Record<string, string> | null>(null);
@@ -83,8 +84,9 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Rola só depois de as perguntas abertas pelo índice entrarem na página: antes, o fim da página prendia a rolagem.
   const [destino, setDestino] = useState<{ chave: string; vez: number } | null>(null);
   useEffect(() => { if (destino) irParaBloco(destino.chave); }, [destino]);
-  // Inscrição: a configuração do link (campos escondidos) é lida uma vez e serve à prévia e à contagem do índice.
-  const fixos = useCamposFixos(editor.estado?.detalhe.finalidade === 'INSCRICAO' && arranjo === 'tres');
+  // Inscrição: a configuração do link DESTE questionário é lida uma vez e serve ao bloco, à prévia e à contagem do índice.
+  const link = useLinkDoQuestionario(id, editor.estado?.detalhe.finalidade === 'INSCRICAO');
+  const fixos = link.fixos;
 
   const e = editor.estado;
   if (!e) {
@@ -152,7 +154,6 @@ export function EditorQuestionario({ id }: { id: string }) {
     setPublicando(true);
     void editor.publicar(confirmarAvisos).then((r) => {
       setPublicando(false);
-      setConfirmando(false);
       setAvisos(null);
       if (r.tipo === 'publicado') {
         setProblemas(null);
@@ -178,17 +179,25 @@ export function EditorQuestionario({ id }: { id: string }) {
     ultima ? `publicado em ${quandoPublicado(ultima.publicadoEm)}` : inscricao ? 'a página de inscrição ainda não mostra' : anamnese ? 'ainda não dá para enviar a um aluno' : 'nenhum aluno vê ainda']
     .filter(Boolean).join(' · ');
   const titulo = inscricao ? 'Perguntas da inscrição' : anamnese ? 'Anamnese' : 'Questionário de atualização';
-  // O botão diz o alcance (guia de 11/11, pág. 9) e só é o principal quando há o que publicar; sem mudança desde a
-  // última versão ele fica secundário, mas continua tocável (o fluxo de publicar não muda).
-  const rotuloPublicar = inscricao ? 'Publicar perguntas' : anamnese ? 'Publicar anamnese' : 'Publicar questionário';
+  // "Publicar" em 1 clique (D11 c): salva o que estiver pendente e publica; só abre painel se o validador devolver avisos. O
+  // nome acessível diz o alcance; o botão só é o principal quando há o que publicar (sem mudança fica secundário, tocável).
+  const alcancePublicar = inscricao ? 'Publicar perguntas' : anamnese ? 'Publicar anamnese' : 'Publicar questionário';
   const nadaNovo = !!motivoSemPublicar(editor.situacao, { versao: d.versaoPublicada, alterado: d.alteradoDesdePublicacao, ativo: !d.arquivado });
 
   const mudarInstrucoes = (m: Parameters<typeof editor.alterarConteudo>[0]) => { editarSecao(-1); editor.alterarConteudo(m); };
   // A mesma prévia da aba e da coluna ao vivo (respostas e erros compartilhados); só a coluna recebe a seção em foco e os campos fixos.
-  const previa = (naColuna: boolean) => <PreviaDoQuestionario conteudo={e.conteudo} anamnese={anamnese} respostas={respostas} erros={errosPrevia}
+  // Inscrição: a pergunta do plano (Ficha rápida) é desenhada à parte, como na página pública, e sai das perguntas da
+  // prévia; a seção em foco é traduzida para a posição dela sem as seções que ficam vazias (a só do plano vai ao plano).
+  const temOutra = (i: number) => !!e.conteudo.secoes[i]?.perguntas.some((p) => p.id !== ID_DA_PERGUNTA_DO_PLANO);
+  const conteudoDaPrevia = inscricao ? semAPerguntaDoPlano(e.conteudo) ?? { ...e.conteudo, secoes: [] } : e.conteudo;
+  const focoDaPrevia = !foco || !inscricao || foco.secao < 0 ? foco
+    : temOutra(foco.secao) ? { ...foco, secao: e.conteudo.secoes.slice(0, foco.secao).filter((_, i) => temOutra(i)).length }
+    : e.conteudo.secoes[foco.secao]?.perguntas.length ? { ...foco, secao: SECAO_DOS_CAMPOS_FIXOS } : null;
+  const previa = (naColuna: boolean) => <PreviaDoQuestionario conteudo={conteudoDaPrevia} anamnese={anamnese} respostas={respostas} erros={errosPrevia}
     aoMudar={(pid, valor) => { setRespostas((r) => ({ ...r, [pid]: valor })); setErrosPrevia(null); }}
     aoMudarErros={setErrosPrevia} aoLimpar={() => { setRespostas({}); setErrosPrevia(null); }}
-    secaoEmFoco={naColuna ? foco : null} antes={naColuna && inscricao ? <CamposFixosNaPrevia fixos={fixos} /> : undefined} />;
+    secaoEmFoco={naColuna ? focoDaPrevia : null}
+    antes={inscricao ? <><CamposFixosNaPrevia fixos={fixos} /><PlanoNaPrevia conteudo={e.conteudo} plano={link.plano} /></> : undefined} />;
 
   // O bloco máximo (2128 em Automática, 1800 em Limitada, `larguraMaximaDoConteudo`), igual em todo arranjo, para
   // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro.
@@ -202,7 +211,8 @@ export function EditorQuestionario({ id }: { id: string }) {
         <Botao rotulo={estreito ? 'Salvar' : 'Salvar rascunho'} rotuloAcessivel="Salvar rascunho" tipo="secundario" Icone={Save} carregando={editor.situacao === 'salvando'}
           desabilitado={editor.situacao === 'salvo' || editor.situacao === 'conflito'}
           motivo={editor.situacao === 'conflito' ? 'Recarregue o questionário antes.' : undefined} aoTocar={salvar} />
-        <Botao rotulo={rotuloPublicar} tipo={nadaNovo ? 'secundario' : 'primario'} Icone={Send} carregando={publicando} aoTocar={() => setConfirmando(true)} />
+        <Botao rotulo="Publicar" rotuloAcessivel={alcancePublicar} tipo={nadaNovo ? 'secundario' : 'primario'} Icone={Send} carregando={publicando}
+          desabilitado={editor.situacao === 'conflito'} motivo="Recarregue o questionário antes." aoTocar={() => publicar(false)} />
       </> : null}
     </BarraDoEditor>}>
     {/* A mesma linha nos três arranjos (no `simples` vira pilha): trocar de elemento ao cruzar o limiar remontaria o editor. */}
@@ -231,6 +241,9 @@ export function EditorQuestionario({ id }: { id: string }) {
           {/* D7: não dá para impedir por regra (o texto da pergunta é livre); o aviso fica sempre no editor da inscrição. */}
           {inscricao ? <Alerta tom="atencao" texto={AVISO_SAUDE_NA_INSCRICAO} /> : null}
         </Cartao>
+
+        {/* D11 b: a configuração do link deste questionário mora no editor (vale na hora, fora do rascunho e do Publicar). */}
+        {inscricao ? <ConfiguracaoDoLink id={id} link={link} editavel={!d.arquivado} rascunhoPendente={editor.pendente} /> : null}
 
         {/* D4: pergunta parecida com o campo fixo Instagram só é avisada; remover é escolha do treinador. */}
         {inscricao && editavel ? <AvisoDePerguntaDoInstagram conteudo={e.conteudo} aoMudar={editor.alterarConteudo} /> : null}
@@ -267,13 +280,8 @@ export function EditorQuestionario({ id }: { id: string }) {
       </ColunaCheia> : null}
     </LinhaComPrevia>
 
-    <PainelConfirmacao visivel={confirmando && avisos === null} titulo={inscricao ? 'Publicar estas perguntas?' : anamnese ? 'Publicar esta anamnese?' : 'Publicar este questionário?'}
-      mensagem={inscricao ? 'Se este for o padrão, a página de inscrição passa a mostrar a versão nova. Quem já se inscreveu continua com a versão que respondeu.'
-        : anamnese ? 'As próximas anamneses enviadas usam a versão nova. Quem já recebeu continua com a versão que recebeu.'
-        : 'Quem ainda não enviou passa a ver a versão nova. Quem já enviou mantém a versão que respondeu.'}
-      rotuloConfirmar={rotuloPublicar} carregando={publicando} aoConfirmar={() => publicar(false)} aoCancelar={() => setConfirmando(false)} />
     <PainelConfirmacao visivel={avisos !== null} titulo="Publicar com avisos?" mensagem="O questionário pode ser publicado, mas confira:"
-      rotuloConfirmar="Publicar mesmo assim" carregando={publicando} aoConfirmar={() => publicar(true)} aoCancelar={() => { setAvisos(null); setConfirmando(false); }}>
+      rotuloConfirmar="Publicar mesmo assim" carregando={publicando} aoConfirmar={() => publicar(true)} aoCancelar={() => setAvisos(null)}>
       {(avisos ?? []).map((p, i) => <ItemProblema key={i} onde={descricaoDoLocal(e.conteudo, p.caminho)} mensagem={p.mensagem} tipo="atencao" />)}
     </PainelConfirmacao>
     <PainelConfirmacao visivel={editor.situacao === 'conflito'} titulo="Este questionário foi alterado em outra aba"

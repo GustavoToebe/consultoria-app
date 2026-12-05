@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AceiteInscricao, ConfiguracaoInscricao, IndicadoresInscricoes, LinkDeInscricao } from '../src/api/inscricoesTipos';
+import type { AprovacaoResponse, ConfiguracaoInscricao, IndicadoresInscricoes, LinkDeInscricao } from '../src/api/inscricoesTipos';
 import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { CODIGO, contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { CODIGO, contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
  * Fase 3 (Ficha rápida pós-WhatsApp): criar e configurar link secundário ("Ficha rápida"),
- * aceite exigindo pagamento confirmado × "Aceitar sem cobrança" (cortesia), bloqueio no Kanban
- * sem pagamento confirmado e os 4 novos cartões nos Indicadores. Só dados fictícios.
+ * "Aprovar aluno" com "Sem cobrança" (cortesia) só antes de o pagamento ser confirmado, o Kanban abrindo a mesma
+ * aprovação e os 4 novos cartões nos Indicadores. Só dados fictícios.
  */
 
 const FICHA_RAPIDA_ID = 'q0000000-0000-4000-8000-0000000000f3';
@@ -125,54 +125,47 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('FolhaDaInscricao: AGUARDANDO trava Aceitar e permite cortesia; CONFIRMADO_MANUAL habilita Aceitar', async ({ page }) => {
+    test('Aprovar aluno: AGUARDANDO oferece "Sem cobrança"; com o pagamento confirmado a cortesia some', async ({ page }) => {
       const aguardando = resumoFalso(1, { nome: 'Lucas Aguardando', email: 'lucas@exemplo.test', pagamento: 'AGUARDANDO', versao: 2 });
       const pago = resumoFalso(2, { nome: 'Marina Paga', email: 'marina@exemplo.test', pagamento: 'CONFIRMADO_MANUAL', versao: 3 });
-      const detalheAguardando = detalheFalso(aguardando);
-      const detalhePago = detalheFalso(pago, {
-        pagamentoConfirmadoPorNome: TREINADOR.nome,
-        pagamentoConfirmadoEm: '2026-10-19T12:00:00Z',
-      });
-      const aceiteCortesia: AceiteInscricao = {
-        id: aguardando.id,
-        alunoId: ALUNO_CORTESIA_ID,
-        convite: null,
-        anamneseId: null,
-        aceitaSemCobranca: true,
+      const detalhePago = detalheFalso(pago, { pagamentoConfirmadoPorNome: TREINADOR.nome, pagamentoConfirmadoEm: '2026-10-19T12:00:00Z' });
+      const aprovada: AprovacaoResponse = {
+        inscricaoId: aguardando.id, alunoId: ALUNO_CORTESIA_ID, whatsapp: aguardando.whatsapp, emailDeAcesso: 'lucas@exemplo.test',
+        acessoLiberado: true, emailEmUso: false, contratacaoId: null, anamneseId: null, anamneseLink: null, conviteContingencia: false,
       };
-
       const { pedidos, naoTratadas, errosDaPagina } = await abrirInteressados(page, largura, {
         'GET /inscricoes/contagens': { corpo: contagensFalsas({ NOVA: 2 }) },
         'GET /inscricoes': { corpo: { itens: [aguardando, pago], total: 2 } },
-        [`GET /inscricoes/${aguardando.id}`]: { corpo: detalheAguardando },
+        [`GET /inscricoes/${aguardando.id}`]: { corpo: detalheFalso(aguardando) },
         [`GET /inscricoes/${pago.id}`]: { corpo: detalhePago },
-        [`POST /inscricoes/${aguardando.id}/aceitar`]: { corpo: aceiteCortesia },
+        [`POST /inscricoes/${aguardando.id}/aprovar`]: { corpo: aprovada },
       });
 
-      // 1. Com AGUARDANDO: "Aceitar" desabilitado com motivo, e "Aceitar sem cobrança" disponível.
+      // 1. Com AGUARDANDO: um botão só, "Aprovar aluno", e a folha oferece "Sem cobrança".
       await page.getByRole('button', { name: 'Abrir inscrição de Lucas Aguardando' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
-      const botaoAceitar = page.getByRole('button', { name: 'Aceitar', exact: true });
-      await expect(botaoAceitar).toBeDisabled();
-      await expect(page.getByText('Confirme o pagamento antes de aceitar.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Aceitar sem cobrança', exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+      const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });
+      await folha.getByRole('radio', { name: 'Sem cobrança' }).click();
       if (largura === 1280) await capturar(page, 'ficha-rapida-cortesia-1280');
+      await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+      const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
+      await expect(feito.getByText('Lucas Aguardando agora é aluno da consultoria.')).toBeVisible();
+      const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/inscricoes/${aguardando.id}/aprovar`);
+      expect(envio?.corpo).toMatchObject({ modoFinanceiro: 'CORTESIA', versao: 2 });
+      expect(envio?.corpo).not.toHaveProperty('planoComercialId');
 
-      await page.getByRole('button', { name: 'Aceitar sem cobrança', exact: true }).click();
-      const painel = page.getByRole('alertdialog', { name: 'Aceitar sem cobrança?' });
-      await expect(painel).toBeVisible();
-      await expect(painel.getByText('Condição: Aceite sem cobrança (cortesia)')).toBeVisible();
-      await painel.getByRole('button', { name: 'Aceitar sem cobrança', exact: true }).click();
-
-      await expect(page.getByText('Inscrição aceita sem cobrança (cortesia): o aluno foi cadastrado.')).toBeVisible();
-      await expect(page.getByText('Aceita sem cobrança (cortesia)', { exact: true })).toBeVisible();
-      const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/inscricoes/${aguardando.id}/aceitar`);
-      expect(envio?.corpo).toMatchObject({ semCobranca: true, versao: 2 });
-
-      // Fecha a folha e abre a inscrição com pagamento confirmado: "Aceitar" está habilitado.
-      await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+      // 2. Fecha as duas folhas e abre a inscrição com pagamento confirmado: a cortesia não aparece (a API daria 409).
+      await feito.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(feito).toHaveCount(0);
+      await page.getByRole('dialog', { name: 'Lucas Aguardando' }).getByRole('button', { name: 'Fechar', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir inscrição de Marina Paga' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Aceitar', exact: true })).toBeEnabled();
+      await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+      const folhaPaga = page.getByRole('dialog', { name: 'Aprovar aluno' });
+      await expect(folhaPaga.getByRole('radio', { name: 'Cobrar depois' })).toHaveAttribute('aria-checked', 'true');
+      await expect(folhaPaga.getByRole('radio', { name: 'Sem cobrança' })).toHaveCount(0);
       await semRolagemLateral(page);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -190,7 +183,7 @@ for (const largura of [390, 1280]) {
       });
 
       await page.getByRole('button', { name: 'Abrir inscrição de Rita Rápida' }).click();
-      await expect(page.getByRole('button', { name: 'Aceitar', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Aprovar aluno', exact: true })).toBeVisible();
       for (const texto of ['O que a pessoa escreveu', 'Sexo', 'Objetivo', 'O que procura', 'Quando quer começar', 'Como conheceu',
         'Ciência do texto da consultoria', 'Prefiro não informar', 'Não havia texto de privacidade']) {
         await expect(page.getByText(texto, { exact: true })).toHaveCount(0);
@@ -207,7 +200,7 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Kanban: mover card sem pagamento confirmado para Aceita abre a folha sem abrir o painel de aceite pago', async ({ page }) => {
+    test('Kanban: mover card sem pagamento confirmado para Aceita abre a aprovação, sem cadastrar nada', async ({ page }) => {
       const aguardando = resumoFalso(1, { nome: 'Card Aguardando', pagamento: 'AGUARDANDO', versao: 1 });
       const { pedidos, naoTratadas, errosDaPagina } = await abrirInteressados(page, largura, {
         'GET /inscricoes/contagens': { corpo: contagensFalsas({ NOVA: 1 }) },
@@ -216,11 +209,11 @@ for (const largura of [390, 1280]) {
       }, '/treinador/interessados?visao=kanban');
 
       await page.getByRole('button', { name: 'Mover Card Aguardando para' }).click();
-      await page.getByRole('button', { name: 'Aceitar (cadastrar aluno)' }).click();
-      await expect(page.getByText('Confirme o pagamento na inscrição antes de aceitar, ou use Aceitar sem cobrança.')).toBeVisible();
-      await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
-      await expect(page.getByText('Aceitar inscrição?')).toHaveCount(0);
-      expect(pedidos.some((p) => p.caminho.endsWith('/aceitar'))).toBe(false);
+      await page.getByRole('button', { name: 'Aprovar aluno' }).click();
+      const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });
+      await expect(folha.getByText('Ao aprovar')).toBeVisible();
+      await expect(folha.getByRole('radio', { name: 'Sem cobrança' })).toBeVisible();
+      expect(pedidos.some((p) => p.caminho.endsWith('/aprovar') || p.caminho.endsWith('/aceitar'))).toBe(false);
       await semRolagemLateral(page);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);

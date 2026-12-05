@@ -2,9 +2,11 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { PreferenciasDoPerfil } from '../src/api/comunidadeTipos';
 import type { FinanceiroDoAluno } from '../src/api/financeiroTipos';
-import type { MeusDadosResponse, RegistroEnvio } from '../src/api/tipos';
+import type { EuResponse, LoginResponse, MeusDadosResponse, RegistroEnvio } from '../src/api/tipos';
+import { AVISO_DO_CODIGO_DA_EXCLUSAO } from '../src/dominio/excluirConta';
+import { AVISO_DO_CODIGO_DA_SENHA } from '../src/dominio/trocaDeSenha';
 import { fazerSerie, fixarHoje, MEUS_DADOS_VAZIOS, sessaoComTopSetEBackOff, sessaoDeAluno, sessaoDeAlunoComTreino } from './aluno';
-import { ALUNO, erroApi, json, sessao, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, MARCA, sessao, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
  * Conta do aluno reorganizada (23/11, `docs/planos/conta-do-aluno.md`): cabeçalho de perfil (foto, nome como os colegas veem,
@@ -248,6 +250,87 @@ for (const largura of [390, 1280]) {
 
       await page.getByRole('button', { name: 'Sair', exact: true }).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
+    });
+
+    // Aluno que só entra pelo código do e-mail (04/12, D15 e D6): "Criar senha" no lugar de "Trocar senha" e a exclusão por código.
+    test('sem senha: "Criar senha" pede o código do e-mail, confere a repetida e cria; a linha vira "Trocar senha"', async ({ page }) => {
+      let temSenha = false;
+      const eu = (await sessao(page, ALUNO, { pagamentosHabilitados: true }))['GET /eu'] as { corpo: EuResponse };
+      const login: LoginResponse = { accessToken: 'token-falso', expiresIn: 900, usuario: ALUNO, marca: MARCA };
+      const { api } = await abrir(page, { rotas: {
+        'GET /eu': (_p: PedidoFalso, route: Route) => json(route, { ...eu.corpo, temSenha }),
+        'POST /eu/senha/codigo': (_p: PedidoFalso, route: Route) => json(route, { aceito: true }, 202),
+        'POST /eu/senha/criar': (_p: PedidoFalso, route: Route) => {
+          temSenha = true;
+          return json(route, login);
+        },
+      } });
+      const conta = page.getByTestId('secao-seguranca');
+      await conta.getByRole('button', { name: /^Criar senha/ }).click();
+      await expect(conta.getByRole('button', { name: /^Trocar senha/ })).toHaveCount(0);
+      const folha = page.getByRole('dialog', { name: 'Criar senha' });
+      const criar = folha.getByRole('button', { name: 'Criar senha', exact: true });
+      await expect(criar).toBeDisabled();
+      await expect(folha.getByText('Envie o código para o seu e-mail.')).toBeVisible();
+      await folha.getByRole('button', { name: 'Enviar código' }).click();
+      await expect(folha.getByText(AVISO_DO_CODIGO_DA_SENHA)).toBeVisible();
+      await expect(folha.getByRole('button', { name: /^Pedir outro código em \d+ s$/ })).toBeDisabled();
+      const codigo = folha.getByRole('textbox', { name: 'Código de 6 dígitos' });
+      await codigo.fill('12 34 56');
+      await expect(codigo).toHaveValue('123456');
+      await folha.getByLabel('Nova senha', { exact: true }).fill('Abcdefgh123!');
+      await folha.getByLabel('Repita a nova senha').fill('Abcdefgh123?');
+      await expect(folha.getByText('As senhas não conferem.').first()).toBeVisible();
+      await expect(criar).toBeDisabled();
+      await folha.getByLabel('Repita a nova senha').fill('Abcdefgh123!');
+      await expect(criar).toBeEnabled();
+      await criar.click();
+      await expect(folha).toHaveCount(0);
+      await expect(page.getByText('Senha criada. Agora você também pode entrar com ela. As outras sessões foram encerradas.')).toBeVisible();
+      await expect(conta.getByRole('button', { name: /^Trocar senha/ })).toBeVisible();
+      expect(pedidosDe(api.pedidos, 'POST', '/eu/senha/criar').map((p) => p.corpo)).toEqual([{ codigo: '123456', senhaNova: 'Abcdefgh123!' }]);
+      await semRolagemHorizontal(page);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('sem senha: "Excluir minha conta" confirma com o código do e-mail e EXCLUIR', async ({ page }) => {
+      const eu = (await sessao(page, ALUNO, { pagamentosHabilitados: true, temSenha: false }))['GET /eu'];
+      const { api } = await abrir(page, { rotas: {
+        'GET /eu': eu,
+        'POST /aluno/conta/excluir/codigo': (_p: PedidoFalso, route: Route) => json(route, { aceito: true }, 202),
+        'POST /aluno/conta/excluir': (_p: PedidoFalso, route: Route) => route.fulfill({ status: 204 }),
+      } });
+      await page.getByTestId('secao-perigo').getByRole('button', { name: /^Excluir minha conta/ }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Excluir a sua conta?' });
+      // Sem senha, não há campo de senha nem a troca para ela.
+      await expect(painel.getByLabel('Sua senha', { exact: true })).toHaveCount(0);
+      await expect(painel.getByRole('button', { name: 'Usar a senha' })).toHaveCount(0);
+      const confirmar = painel.getByRole('button', { name: 'Excluir minha conta' });
+      await expect(confirmar).toBeDisabled();
+      await painel.getByRole('button', { name: 'Enviar código' }).click();
+      await expect(painel.getByText(AVISO_DO_CODIGO_DA_EXCLUSAO)).toBeVisible();
+      await painel.getByRole('textbox', { name: 'Código de 6 dígitos' }).fill('654-321');
+      await painel.getByRole('textbox', { name: 'Digite EXCLUIR para confirmar' }).fill('excluir');
+      await expect(confirmar).toBeEnabled();
+      await confirmar.click();
+      await expect(page).toHaveURL(/\/aluno\/entrar/);
+      expect(pedidosDe(api.pedidos, 'POST', '/aluno/conta/excluir').map((p) => p.corpo)).toEqual([{ codigoOtp: '654321', confirmacao: 'excluir' }]);
+      expect(pedidosDe(api.pedidos, 'POST', '/aluno/conta/excluir/codigo')).toHaveLength(1);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('com senha: a exclusão começa pela senha e troca para o código com um toque', async ({ page }) => {
+      await abrir(page);
+      await page.getByTestId('secao-perigo').getByRole('button', { name: /^Excluir minha conta/ }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Excluir a sua conta?' });
+      await painel.getByLabel('Sua senha', { exact: true }).fill('senha-ficticia-1');
+      await painel.getByRole('button', { name: 'Usar um código do e-mail' }).click();
+      await expect(painel.getByLabel('Sua senha', { exact: true })).toHaveCount(0);
+      await expect(painel.getByRole('button', { name: 'Enviar código' })).toBeVisible();
+      await painel.getByRole('button', { name: 'Usar a senha' }).click();
+      // Trocar de forma apaga o que foi digitado.
+      await expect(painel.getByLabel('Sua senha', { exact: true })).toHaveValue('');
+      await painel.getByRole('button', { name: 'Cancelar' }).click();
     });
 
     test('App: "Aparência e preferências" abre a folha', async ({ page }) => {

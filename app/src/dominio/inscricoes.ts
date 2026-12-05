@@ -1,6 +1,8 @@
 import { codigoApi, emailValido, errosPorCampo, formatarTelefone, somenteDigitos, telefoneValido } from '@plataforma/web';
 
 import type {
+  AprovacaoResponse,
+  AprovarInscricaoRequest,
   CampoDaInscricao,
   ContagensInscricoes,
   DuplicidadeInscricao,
@@ -13,6 +15,7 @@ import type {
   Interesse,
   Modalidade,
   ModalidadeDesejada,
+  ModoFinanceiroDaAprovacao,
   MotivoEncerramento,
   Origem,
   OrigemInformada,
@@ -24,6 +27,7 @@ import type {
 } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, OpcaoQuestionario, RespostasAtualizacao } from '../api/tipos';
 import { centavosDaTela, inteiroComMilhar, SEM_DADO } from './formatos';
+import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 import { erroDoUsuarioDaRede } from './redesSociais';
 import { respostasParaEnviar } from './respostasAtualizacao';
 
@@ -235,7 +239,8 @@ export const temDuplicidade = (d: DuplicidadeInscricao | null | undefined) => te
  * ordem da página. Nome, WhatsApp e a ciência do texto nunca se escondem e não estão aqui.
  */
 export const CAMPOS_DA_INSCRICAO: readonly { valor: CampoDaInscricao; rotulo: string; uso: string }[] = [
-  { valor: 'EMAIL', rotulo: 'E-mail', uso: 'Usado no convite de acesso ao app, se a pessoa virar aluno.' },
+  { valor: 'EMAIL', rotulo: 'E-mail', uso: 'Libera o acesso ao app (login por código) quando a pessoa vira aluno.' },
+  { valor: 'INSTAGRAM', rotulo: 'Instagram', uso: 'Vai para o cadastro do aluno no aceite.' },
   { valor: 'SEXO', rotulo: 'Sexo', uso: 'Vai para o cadastro do aluno no aceite.' },
   { valor: 'OBJETIVO', rotulo: 'Objetivo', uso: 'Vai para o cadastro do aluno no aceite.' },
   { valor: 'INTERESSE', rotulo: 'O que procura', uso: 'Aparece no CRM.' },
@@ -379,7 +384,7 @@ export const ID_DA_PERGUNTA_DO_PLANO = 'plano_combinado';
  * plano não conta (27/11): a Ficha rápida (contato + plano) fica numa página só, com o plano logo depois do contato.
  */
 export function temSegundaParte(campos: readonly CampoDaInscricao[], perguntas: ConteudoQuestionario | null): boolean {
-  return campos.some((c) => c !== 'EMAIL')
+  return campos.some((c) => c !== 'EMAIL' && c !== 'INSTAGRAM')
     || !!perguntas?.secoes.some((s) => s.perguntas.some((p) => p.id !== ID_DA_PERGUNTA_DO_PLANO));
 }
 
@@ -391,8 +396,8 @@ export function parteComErro(erros: Record<string, string>): ParteDaInscricao | 
 }
 
 /** Erros que o "Continuar" da parte 1 confere: só os do contato (a ciência e as perguntas ficam para o envio). */
-export function errosDoContato(d: DadosDaInscricao, campos: readonly CampoDaInscricao[] = TODOS_OS_CAMPOS): Record<string, string> {
-  return Object.fromEntries(Object.entries(errosDaInscricao(d, false, false, campos)).filter(([c]) => parteDoCampoDaInscricao(c) === 1));
+export function errosDoContato(d: DadosDaInscricao, campos: readonly CampoDaInscricao[] = TODOS_OS_CAMPOS, emailObrigatorio = false): Record<string, string> {
+  return Object.fromEntries(Object.entries(errosDaInscricao(d, false, false, campos, emailObrigatorio)).filter(([c]) => parteDoCampoDaInscricao(c) === 1));
 }
 
 /** Máscara do WhatsApp enquanto digita: `(11) 98765-4321`. */
@@ -400,10 +405,10 @@ export const mascaraWhatsapp = (texto: string) => formatarTelefone(texto);
 
 /**
  * Erros por campo antes de enviar (vazio = pode enviar). `exigeCiencia` quando a consultoria tem texto; `campos` são os
- * fixos visíveis (o escondido não é conferido nem enviado).
+ * fixos visíveis (o escondido não é conferido nem enviado). `emailObrigatorio` vem da página (Ficha rápida).
  */
 export function errosDaInscricao(d: DadosDaInscricao, exigeCiencia: boolean, ciencia: boolean,
-  campos: readonly CampoDaInscricao[] = TODOS_OS_CAMPOS): Record<string, string> {
+  campos: readonly CampoDaInscricao[] = TODOS_OS_CAMPOS, emailObrigatorio = false): Record<string, string> {
   const mostra = (c: CampoDaInscricao) => campos.includes(c);
   const erros: Record<string, string> = {};
   const nome = d.nome.trim();
@@ -412,9 +417,11 @@ export function errosDaInscricao(d: DadosDaInscricao, exigeCiencia: boolean, cie
   if (!d.whatsapp.trim()) erros.whatsapp = 'Informe o WhatsApp com DDD.';
   else if (!telefoneValido(d.whatsapp)) erros.whatsapp = 'WhatsApp inválido. Informe o DDD e o número.';
   const email = d.email.trim();
-  if (mostra('EMAIL') && email && (!emailValido(email) || email.length > LIMITES_INSCRICAO.email)) erros.email = 'E-mail inválido.';
-  // Instagram não se esconde: a mesma regra do cadastro do aluno (a API confere de novo e responde 422 no campo).
-  const instagram = d.instagram.trim();
+  // `emailObrigatorio` (Ficha rápida, `InscricaoPublica.emailObrigatorio`): o aluno já nasce com o acesso por e-mail.
+  if (mostra('EMAIL') && emailObrigatorio && !email) erros.email = 'Informe o seu e-mail.';
+  else if (mostra('EMAIL') && email && (!emailValido(email) || email.length > LIMITES_INSCRICAO.email)) erros.email = 'E-mail inválido.';
+  // Instagram escondido não é conferido nem enviado; visível, vale a regra do cadastro do aluno (a API confere de novo e responde 422 no campo).
+  const instagram = mostra('INSTAGRAM') ? d.instagram.trim() : '';
   if (instagram.length > LIMITES_INSCRICAO.instagram) erros.instagram = `Use até ${LIMITES_INSCRICAO.instagram} caracteres.`;
   else if (instagram) {
     const erro = erroDoUsuarioDaRede('instagram', instagram);
@@ -458,7 +465,7 @@ export function corpoDaInscricao(d: DadosDaInscricao, ciencia: boolean, token: s
     nome: d.nome.trim(),
     whatsapp: d.whatsapp.trim(),
     email: mostra('EMAIL') ? opcional(d.email) : null,
-    instagram: opcional(d.instagram),
+    instagram: mostra('INSTAGRAM') ? opcional(d.instagram) : null,
     objetivo: mostra('OBJETIVO') ? opcional(d.objetivo) : null,
     ...(d.sexo && mostra('SEXO') ? { sexo: d.sexo } : {}),
     interesse: mostra('INTERESSE') ? d.interesse || null : null,
@@ -756,4 +763,122 @@ export function linhasPorMotivo(ind: Pick<IndicadoresInscricoes, 'porMotivo'>): 
 
 export function linhasPorOrigem(ind: Pick<IndicadoresInscricoes, 'porOrigem'>): { rotulo: string; entradas: number; aceites: number }[] {
   return [...ind.porOrigem].sort((a, b) => b.entradas - a.entradas).map((l) => ({ rotulo: rotuloDaOrigem(l.origem), entradas: l.entradas, aceites: l.aceites }));
+}
+
+// ---- Aprovar aluno em 1 passo (04/12, D7 e D18) ----
+
+/** Os três jeitos de aprovar; o texto é o da folha "Aprovar aluno". */
+export const MODOS_DE_APROVACAO: readonly { valor: ModoFinanceiroDaAprovacao; rotulo: string; descricao: string }[] = [
+  { valor: 'PAGO_AGORA', rotulo: 'Pagamento confirmado', descricao: 'Cria o plano contratado e a primeira cobrança já paga.' },
+  { valor: 'COBRAR_DEPOIS', rotulo: 'Cobrar depois', descricao: 'Cria o plano contratado e a cobrança fica em aberto. Sem plano, só aceita o aluno.' },
+  { valor: 'CORTESIA', rotulo: 'Sem cobrança', descricao: 'Aceita o aluno como cortesia, sem plano nem cobrança.' },
+];
+
+/** Aprovar só de etapa aberta (de encerrada, primeiro "Reabrir"), como o aceite. */
+export const podeAprovar = (s: SituacaoInscricao): boolean => estaAberta(s);
+
+/**
+ * Modos que a pessoa pode escolher. Sem o Financeiro ligado ou sem `FINANCEIRO_ALTERAR`, só a cortesia (a API recusa
+ * `PAGO_AGORA` sem a permissão e sem plano não há contratação). `COBRAR_DEPOIS` também pede o Financeiro (cria a cobrança).
+ */
+export function modosDeAprovacao(pode: { financeiroLigado: boolean; financeiroAlterar: boolean }): ModoFinanceiroDaAprovacao[] {
+  return pode.financeiroLigado && pode.financeiroAlterar ? ['PAGO_AGORA', 'COBRAR_DEPOIS', 'CORTESIA'] : ['CORTESIA'];
+}
+
+export interface FormularioDaAprovacao {
+  /** E-mail de acesso digitado; vazio = o que a inscrição já tem. */
+  email: string;
+  modo: ModoFinanceiroDaAprovacao;
+  planoId: string | null;
+  /** Valor em reais digitado; vazio = o do plano. */
+  valor: string;
+  motivoValor: string;
+  /** Anamnese escolhida (`null` = não enviar agora). */
+  anamneseId: string | null;
+}
+
+/** O mesmo `@Size(max = 200)` do `AprovarRequest.motivoValor` na API. */
+export const LIMITE_DO_MOTIVO_DO_VALOR = 200;
+
+/** O e-mail de acesso da aprovação: vazio é aceito (o aluno entra sem acesso), mas preenchido precisa ser válido. */
+export function erroDoEmailDaAprovacao(digitado: string): string | null {
+  const e = digitado.trim();
+  if (!e) return null;
+  return emailValido(e) && e.length <= LIMITES_INSCRICAO.email ? null : 'Informe um e-mail válido, como nome@exemplo.com.';
+}
+
+/**
+ * Erros por campo (`email`, `planoId`, `valor`, `motivoValor`) antes de aprovar; vazio = pode enviar. `valorDoPlano` em
+ * centavos (o da lista de planos). Valor diferente do plano exige o motivo (regra de contratar, a API confere de novo).
+ */
+export function errosDaAprovacao(f: FormularioDaAprovacao, valorDoPlanoCentavos: number | null): Record<string, string> {
+  const erros: Record<string, string> = {};
+  const email = erroDoEmailDaAprovacao(f.email);
+  if (email) erros.email = email;
+  if (f.modo === 'PAGO_AGORA' && !f.planoId) erros.planoId = 'Escolha o plano para registrar o pagamento.';
+  if (f.modo !== 'CORTESIA' && f.planoId) {
+    const { valor, erro } = valorDaProposta(f.valor);
+    if (erro) erros.valor = erro;
+    else if (valor !== null && valor <= 0) erros.valor = 'Informe um valor maior que zero ou use "Sem cobrança".';
+    else if (valor !== null && valor !== valorDoPlanoCentavos) {
+      const motivo = f.motivoValor.trim();
+      if (!motivo) erros.motivoValor = 'Explique por que o valor é diferente do plano.';
+      else if (motivo.length > LIMITE_DO_MOTIVO_DO_VALOR) erros.motivoValor = `Use até ${LIMITE_DO_MOTIVO_DO_VALOR} caracteres.`;
+    }
+  }
+  return erros;
+}
+
+/**
+ * Corpo do `POST /inscricoes/{id}/aprovar`. Cortesia nunca leva plano nem valor; valor igual ao do plano vai nulo (vale o do
+ * plano, sem exigir motivo). Assume os erros já conferidos (`errosDaAprovacao`).
+ */
+export function corpoDaAprovacao(f: FormularioDaAprovacao, versao: number, valorDoPlanoCentavos: number | null): AprovarInscricaoRequest {
+  const corpo: AprovarInscricaoRequest = {
+    versao,
+    email: f.email.trim() || null,
+    modoFinanceiro: f.modo,
+    anamneseQuestionarioId: f.anamneseId,
+  };
+  if (f.modo === 'CORTESIA' || !f.planoId) return corpo;
+  corpo.planoComercialId = f.planoId;
+  const { valor } = valorDaProposta(f.valor);
+  if (valor !== null && valor !== valorDoPlanoCentavos) {
+    corpo.valorCentavos = valor;
+    corpo.motivoValor = f.motivoValor.trim();
+  }
+  return corpo;
+}
+
+/**
+ * Mensagem de boas-vindas para o WhatsApp (sem emoji): aprovação, como entrar (e-mail e código de 6 dígitos, sem senha) e,
+ * se houver, o link da anamnese. Nada além de nome, consultoria, e-mail de acesso e os dois links. Sem acesso liberado, não
+ * promete o código: diz que o acesso chega em seguida.
+ */
+export function mensagemDeBoasVindas(a: Pick<AprovacaoResponse, 'acessoLiberado' | 'emailDeAcesso' | 'anamneseLink'>,
+  d: { nome: string | null | undefined; consultoria: string | null | undefined; link?: string }): string {
+  const nome = primeiroNome(d.nome);
+  const consultoria = d.consultoria?.trim() || 'sua consultoria';
+  const partes = [`Oi${nome ? `, ${nome}` : ''}! Seu cadastro na ${consultoria} foi aprovado.`];
+  if (a.acessoLiberado && a.emailDeAcesso) {
+    partes.push(`Para entrar no app: abra ${d.link ?? LINK_DE_ENTRADA_DO_ALUNO}, digite o e-mail ${a.emailDeAcesso} e toque em receber o código. Enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para esse e-mail; é só digitá-lo no app. Não precisa criar senha.`);
+  } else {
+    partes.push('Em seguida enviamos o seu acesso ao app.');
+  }
+  if (a.anamneseLink) partes.push(`Antes de começar, responda a anamnese por este link (ele vale uma vez): ${a.anamneseLink}`);
+  return partes.join('\n\n');
+}
+
+/** `wa.me/55...` com as boas-vindas; `null` sem WhatsApp válido (o botão fica desabilitado, e "Copiar mensagem" segue valendo). */
+export const linkDasBoasVindas = (whatsapp: string | null | undefined, mensagem: string): string | null =>
+  linkDoWhatsAppComTexto(whatsapp, mensagem);
+
+/** O que o painel de depois da aprovação avisa: e-mail em uso e acesso por contingência (`null` = tudo certo). */
+export function avisosDaAprovacao(a: Pick<AprovacaoResponse, 'emailEmUso' | 'acessoLiberado' | 'conviteContingencia' | 'anamneseId' | 'anamneseLink'>,
+  pediuAnamnese: boolean): string[] {
+  const avisos: string[] = [];
+  if (a.emailEmUso) avisos.push('O e-mail informado já é de outra conta, então o aluno ficou sem acesso. Altere o e-mail ou use a senha provisória ou o convite, no menu ⋯ do acesso.');
+  else if (!a.acessoLiberado) avisos.push('O aluno ficou sem acesso: faltou o e-mail. Informe o e-mail na ficha para liberar o acesso.');
+  if (pediuAnamnese && !a.anamneseId) avisos.push('A anamnese não foi enviada. Envie pela ficha do aluno.');
+  return avisos;
 }
