@@ -103,6 +103,8 @@ import type {
   FinalidadeQuestionario,
   OpcaoQuestionario,
   ResultadoLote,
+  ResultadoLiberarAcesso,
+  ModoDasTagsEmLote,
   QuestionarioDetalhe,
   QuestionarioResumo,
   SalvarQuestionarioRequest,
@@ -905,6 +907,30 @@ export const trocarQuestionarioEmLote = (alunoIds: string[], questionarioId: str
 
 export const desativarEmLote = (alunoIds: string[]) =>
   requisicao<ResultadoLote>('/alunos/lote/desativar', { metodo: 'POST', corpo: { alunoIds } });
+
+/** Reativa o cadastro (`ALUNO_ALTERAR`); quem passa do limite (plano ou responsável) ou é anonimizado vem em `recusados`. */
+export const reativarEmLote = (alunoIds: string[]) =>
+  requisicao<ResultadoLote>('/alunos/lote/reativar', { metodo: 'POST', corpo: { alunoIds } });
+
+/** Acesso pelo e-mail do cadastro (`ALUNO_CONVITE`), como o acesso automático do aluno novo; resposta só com contagens. */
+export const liberarAcessoEmLote = (alunoIds: string[]) =>
+  requisicao<ResultadoLiberarAcesso>('/alunos/lote/acesso/liberar', { metodo: 'POST', corpo: { alunoIds } });
+
+/** Desativa o acesso (motivo MANUAL, encerra as sessões; `ALUNO_CONVITE`). */
+export const desativarAcessoEmLote = (alunoIds: string[]) =>
+  requisicao<ResultadoLote>('/alunos/lote/acesso/desativar', { metodo: 'POST', corpo: { alunoIds } });
+
+/** Reativa o acesso (`ALUNO_CONVITE`; aluno pausado por atraso exige também `FINANCEIRO_ALTERAR`, senão 403 sem efeito). */
+export const reativarAcessoEmLote = (alunoIds: string[]) =>
+  requisicao<ResultadoLote>('/alunos/lote/acesso/reativar', { metodo: 'POST', corpo: { alunoIds } });
+
+/** "Nunca pausar automaticamente" em lote (`FINANCEIRO_ALTERAR`, financeiro ligado); `nunca: false` volta à regra. */
+export const pausaAutomaticaEmLote = (alunoIds: string[], nunca: boolean) =>
+  requisicao<ResultadoLote>('/alunos/lote/pausa-automatica', { metodo: 'POST', corpo: { alunoIds, nunca } });
+
+/** Tags em lote (`ALUNO_ALTERAR`). */
+export const tagsEmLote = (alunoIds: string[], modo: ModoDasTagsEmLote, tagIds: readonly string[]) =>
+  requisicao<ResultadoLote>('/alunos/lote/tags', { metodo: 'POST', corpo: { alunoIds, modo, tagIds } });
 
 /** Tudo o que a consultoria guarda do aluno; o app só grava o arquivo, sem interpretar. */
 export const exportarAluno = (id: string) => requisicao<Record<string, unknown>>(`/alunos/${seg(id)}/exportacao`);

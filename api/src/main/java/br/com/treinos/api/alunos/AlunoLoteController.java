@@ -33,12 +33,60 @@ public class AlunoLoteController {
     /** Sem anotações de validação: {@link ConvitesEmLote} confere (1 a 100, distintos, sem nulo) e dá sempre a mesma mensagem. */
     public record ConvitesLoteRequest(List<UUID> alunoIds) { }
 
+    public record PausaAutomaticaLoteRequest(@NotEmpty @Size(max = AlunoLoteService.LIMITE) List<@NotNull UUID> alunoIds,
+                                             @NotNull Boolean nunca) { }
+
+    /** {@code SUBSTITUIR} com {@code tagIds} vazio limpa as tags; nos outros modos a lista vazia é 400. */
+    public record TagsLoteRequest(@NotEmpty @Size(max = AlunoLoteService.LIMITE) List<@NotNull UUID> alunoIds,
+                                  @NotNull AlunoLoteService.ModoDasTags modo, @NotNull List<@NotNull UUID> tagIds) { }
+
     private final AlunoLoteService lote;
     private final ConvitesEmLote convites;
+    private final AcessoEmLote acessos;
 
-    public AlunoLoteController(AlunoLoteService lote, ConvitesEmLote convites) {
+    public AlunoLoteController(AlunoLoteService lote, ConvitesEmLote convites, AcessoEmLote acessos) {
         this.lote = lote;
         this.convites = convites;
+        this.acessos = acessos;
+    }
+
+    /** Libera o acesso pelo e-mail do cadastro, aluno a aluno; a resposta só traz contagens (sem nome nem e-mail). */
+    @PreAuthorize("hasAuthority('PERM_ALUNO_CONVITE')")
+    @PostMapping("/acesso/liberar")
+    public AcessoEmLote.Liberacao liberarAcesso(@RequestBody @Valid LoteRequest r) {
+        return acessos.liberar(r.alunoIds());
+    }
+
+    @PreAuthorize("hasAuthority('PERM_ALUNO_CONVITE')")
+    @PostMapping("/acesso/desativar")
+    public Resultado desativarAcesso(@RequestBody @Valid LoteRequest r) {
+        return acessos.desativar(r.alunoIds());
+    }
+
+    @PreAuthorize("hasAuthority('PERM_ALUNO_CONVITE')")
+    @PostMapping("/acesso/reativar")
+    public Resultado reativarAcesso(@RequestBody @Valid LoteRequest r) {
+        return acessos.reativar(r.alunoIds());
+    }
+
+    /** Mesmas condições da rota individual: financeiro desligado = 503, e a permissão de alterar o financeiro. */
+    @br.com.treinos.api.pagamentos.ExigePagamentos
+    @PreAuthorize("hasAuthority('PERM_ALUNO_LER') and hasAuthority('PERM_FINANCEIRO_ALTERAR')")
+    @PostMapping("/pausa-automatica")
+    public Resultado pausaAutomatica(@RequestBody @Valid PausaAutomaticaLoteRequest r) {
+        return lote.definirPausaAutomaticaNunca(r.alunoIds(), r.nunca());
+    }
+
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    @PostMapping("/tags")
+    public Resultado tags(@RequestBody @Valid TagsLoteRequest r) {
+        return lote.alterarTags(r.alunoIds(), r.modo(), r.tagIds());
+    }
+
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    @PostMapping("/reativar")
+    public Resultado reativar(@RequestBody @Valid LoteRequest r) {
+        return lote.reativar(r.alunoIds());
     }
 
     /** Gera ou renova o convite de cada aluno sem acesso; mesma permissão do convite individual. A resposta leva os links. */

@@ -448,7 +448,7 @@ test('inativar sem a permissão do Financeiro e com contrato fechado vigente em 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('desativar em lote em 1280: quem tem contrato fechado vigente fica de fora e o aviso diz quantos e por quê', async ({ page }) => {
+test('inativar em lote em 1280: quem tem contrato fechado vigente fica de fora e o aviso diz quantos e por quê', async ({ page }) => {
   const alunos: AlunoResumo[] = [
     { id: ALUNO_FINANCEIRO_ID, nome: ALUNO.nome, ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null },
     { id: 'a0000000-0000-4000-8000-0000000000e2', nome: 'Bruno Exemplo da Silva', ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, responsavelId: null },
@@ -457,10 +457,15 @@ test('desativar em lote em 1280: quem tem contrato fechado vigente fica de fora 
   const { errosDaPagina } = await abrir(page, 1280, 'ESCURO', estado, '/treinador/alunos');
   await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
   await page.getByRole('button', { name: 'Marcar visíveis' }).click();
-  await page.getByRole('button', { name: 'Ações', exact: true }).click();
-  await page.getByRole('button', { name: 'Desativar', exact: true }).click();
-  await page.getByRole('alertdialog', { name: 'Desativar os alunos marcados?' }).getByRole('button', { name: 'Desativar', exact: true }).click();
-  await expect(page.getByText('1 aluno desativado. 1 não foi desativado: encerre o contrato antes (com ou sem multa).')).toBeVisible();
+  await page.getByRole('button', { name: 'Manutenção coletiva' }).click();
+  const folha = page.getByRole('dialog', { name: 'Manutenção coletiva' });
+  await folha.getByRole('button', { name: /^O que alterar:/ }).click();
+  await page.getByRole('option', { name: /^Situação do cadastro/ }).click();
+  await folha.getByRole('radio', { name: 'Inativar' }).click();
+  await folha.getByRole('button', { name: 'Inativar alunos (2)' }).click();
+  await page.getByRole('alertdialog', { name: 'Inativar os alunos selecionados?' }).getByRole('button', { name: 'Inativar', exact: true }).click();
+  await expect(folha.getByText('1 aluno inativado')).toBeVisible();
+  await expect(folha.getByText('• 1 ficou de fora: encerre o contrato antes (com ou sem multa)')).toBeVisible();
   expect(estado.alunos.map((a) => a.ativo)).toEqual([true, false]);
   expect(errosDaPagina).toEqual([]);
 });
