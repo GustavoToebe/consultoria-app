@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { DiaDeTreino } from '../../api/tipos';
+import type { Configuracao, DiaDeTreino } from '../../api/tipos';
 import {
   letraDaDivisaoNoHistorico,
   linhaDoTreino,
@@ -11,6 +11,7 @@ import {
   treinosDaSemana,
 } from '../../dominio/historicoDoAluno';
 import { useTema } from '../../tema/TemaProvider';
+import { nomeDaSerieNoHistorico } from '../serieDoAluno';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { useCorDaDivisao } from '../../treinador/BlocoDaDivisao';
 import { EntradaEmCascata, usePrimeiraLista } from '../../ui/EntradaEmCascata';
@@ -32,6 +33,8 @@ interface Props {
   periodo: { de: string; ate: string };
   /** O dia de hoje (Brasília, D4). */
   hoje: string;
+  /** A metodologia do treino em uso: o tipo da série chega como código (WARM_UP, WORKING) e o nome sai dela. */
+  metodologia: Configuracao;
 }
 
 /**
@@ -40,7 +43,7 @@ interface Props {
  * texto curto ("WS 3 × 10 · 40 kg"). Sem a grade dos dias nem o "Fora do período": a linha já diz o dia. A cor da divisão
  * (D13) fica na barra da esquerda. A ficha do treinador continua com a `treinador/HistoricoPorSemana`.
  */
-export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, periodo, hoje }: Props) {
+export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, periodo, hoje, metodologia }: Props) {
   const semanas = semanasDoHistorico(dias, periodo, hoje);
   const animar = usePrimeiraLista(semanas.length > 0, semanas.map((s) => s.inicio).join('|'));
   const treinos = semanas.flatMap(treinosDaSemanaComChave);
@@ -58,7 +61,7 @@ export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, peri
           </View>
           {treinos.filter((t) => t.data >= semana.inicio && t.data <= semana.fim).map((t) => (
             <LinhaDoTreino key={t.chave} data={t.data} sessao={t.sessao} nome={nomeDaSessao(t.sessao)}
-              letra={letraDaDivisaoNoHistorico(letras, nomeDaSessao(t.sessao))}
+              letra={letraDaDivisaoNoHistorico(letras, nomeDaSessao(t.sessao))} metodologia={metodologia}
               aberta={secoes.estaAberta(t.chave)} aoAlternar={() => secoes.alternar(t.chave)} />
           ))}
         </EntradaEmCascata>
@@ -70,8 +73,8 @@ export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, peri
 const treinosDaSemanaComChave = (s: { dias: DiaDeTreino[] }) =>
   s.dias.flatMap((d) => d.sessoes.map((x) => ({ chave: `${d.data}:${x.planoVersaoId}:${x.sessaoUid}`, data: d.data, sessao: x })));
 
-function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar }: {
-  data: string; sessao: SessaoDoDia; nome: string; letra: string | null; aberta: boolean; aoAlternar: () => void;
+function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodologia }: {
+  data: string; sessao: SessaoDoDia; nome: string; letra: string | null; aberta: boolean; aoAlternar: () => void; metodologia: Configuracao;
 }) {
   const { cores, bordas } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -99,7 +102,8 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar }: {
       {aberta ? (
         <View style={[estilos.exercicios, { borderTopColor: cores.divisor }]}>
           {sessao.exercicios.map((e) => {
-            const series = seriesDoRegistro(e.series, unidade);
+            // Mesmo nome que o histórico do exercício mostra (`nomeDaSerieNoHistorico`): o código da série nunca aparece.
+            const series = seriesDoRegistro(e.series.map((s) => ({ ...s, tipo: nomeDaSerieNoHistorico(s, metodologia) })), unidade);
             return (
               <View key={e.exercicioUid} style={estilos.exercicio}>
                 <Texto numerico numberOfLines={2} style={estilos.forte}>{e.nome}</Texto>
