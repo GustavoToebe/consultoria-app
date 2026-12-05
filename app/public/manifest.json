@@ -2,6 +2,7 @@
   "name": "Overtraining",
   "short_name": "Overtraining",
   "lang": "pt-BR",
+  "id": "/",
   "start_url": "/entrar",
   "scope": "/",
   "display": "standalone",

@@ -349,7 +349,7 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
     name: 'Overtraining',
     short_name: 'Overtraining',
     // A raiz "/" vai virar a landing (www): o app instalado abre direto na entrada.
-    start_url: '/entrar',
+    id: '/', start_url: '/entrar',
     display: 'standalone',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

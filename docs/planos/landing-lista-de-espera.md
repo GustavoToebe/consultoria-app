@@ -1,6 +1,6 @@
 # Landing do Overtraining e lista de espera (fase 0)
 
-Situação: Em revisão (PR aberto) · Onde: branch `landing-lista-de-espera` (base `origin/main` `7fe15d74`) · Atualizado: 04/12/2026
+Situação: Correções da revisão em PR (a fase 0 foi mesclada na `main` em `2e88bc33`) · Onde: branch `fix/lista-de-espera-revisao` (base `origin/main` `2e88bc33`) · Atualizado: 04/12/2026
 
 ## Objetivo
 Landing de pré-lançamento em `www.overtraining.app` (Cloudflare Pages ligado ao repositório, pasta `site/`, sem build) com
@@ -18,6 +18,9 @@ esta fase deixa o app pronto para isso.
 | D6 | Pixel do Meta | Fora "por enquanto": ID vazio, domínios do Facebook/Meta fora da CSP e o aviso de cookies cita só o Google Analytics | Gustavo, 04/12/2026 |
 | D7 | Turnstile desligado (`TREINOS_TURNSTILE_HABILITADO=false`) | A rota segue as outras: não exige token. Em produção ele está ligado | Claude, 04/12/2026 (igual às rotas do app) |
 | D8 | Um PR só, com migration | O pedido foi um PR; a skill de migrations prefere PR separado. Seguido o pedido | Gustavo, 04/12/2026 |
+| D9 | Reenvio do mesmo e-mail | `REMOVIDO` fica intocado (sem trocar dados, consentimento nem guarda; volta à lista só à mão). Nas outras situações o reenvio ainda troca nome, WhatsApp e alunos ("atualiza os dados", pedido original), mesmo sem prova de posse do e-mail: o limite de 3 por e-mail em 24 h e o Turnstile seguram o abuso | Gustavo pediu a correção do REMOVIDO (revisão, 04/12/2026); manter a troca nas outras é de Claude, pelo pedido original |
+| D10 | Teto diário dos avisos | 30 em 24 h (`treinos.limites.lista-espera-aviso-dia`, `TREINOS_LIMITES_LISTA_ESPERA_AVISO_DIA`); passou, o cadastro grava e só o aviso não sai (log sem dado pessoal) | Revisão, 04/12/2026 |
+| D11 | Falhas do Turnstile da landing | Balde próprio (`verificacao-site-ip`, mesmo teto de 20 do app): num IP compartilhado (CGNAT), as falhas da landing não bloqueiam o login e vice-versa | Revisão, 04/12/2026 |
 
 ## Contrato da rota
 `POST /api/publico/lista-de-espera` (na API: `/publico/lista-de-espera`, `ListaDeEsperaController`). Sem login, sem cookie.
@@ -36,7 +39,7 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
   O `CF-Connecting-IP` não é lido.
 - Tabela `lista_de_espera` (V138): global, sem consultoria e sem IP; e-mail único em `lower(email)`; data e versão do
   consentimento (`landing-2026-12-04`, constante na API: mudou o texto ao lado do botão, mude a versão); situação `NOVO`,
-  `AVISADO`, `CONVERTIDO` ou `REMOVIDO` (quem estava `REMOVIDO` e se inscreve de novo volta a `NOVO`).
+  `AVISADO`, `CONVERTIDO` ou `REMOVIDO` (quem está `REMOVIDO` e manda de novo recebe o 201, mas a linha não muda: D9).
 
 ## Passos
 - [x] 1. Site estático: `site/`, `site-testes/` e `docs/site.md` do zip; GA4 preenchido; Meta fora (config, CSP, aviso de
@@ -44,6 +47,9 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 - [x] 2. CI: `!site/**` e `!site-testes/**` no `paths` do push do "Testar e publicar"; casos novos no `partes-mudadas.test.sh` — commit: ver PR
 - [x] 3. API: V138, rota, CORS, Turnstile por rota, limites, aviso por e-mail, limpeza de 12 meses e testes — commit: ver PR
 - [x] 4. App: `manifest.json` com `start_url` `/entrar`, `robots.txt` de verdade e e2e — commit: ver PR
+- [x] 4b. Correções da revisão: `REMOVIDO` intocado no upsert (D9), teto diário dos avisos (D10), balde próprio das falhas do
+  Turnstile da landing (D11) e `"id": "/"` no `manifest.json` (o `start_url` mudou sem trocar a identidade do PWA instalado) —
+  commit: ver PR da branch `fix/lista-de-espera-revisao`
 - [ ] 5. Merge e deploy da API (Handoff, com o ok do Gustavo) e a variável `TREINOS_LISTA_ESPERA_AVISO_PARA` no compose de produção
 - [ ] 6. Pages no Cloudflare (pasta `site/`, domínio www) e a site key do Turnstile no `site/lp/js/config.js` (Gustavo). No
   endereço `*.pages.dev` o formulário não funciona (CORS e Turnstile só aceitam o www): não é defeito
@@ -80,6 +86,15 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 - ✅ `site-testes/testes.mjs` 30 de 30; `acesso.mjs` sem achados em 1440 e 390 px (contraste, alt, rótulos, teclado);
   `desempenho.mjs` só medido (celular e rede lentos simulados, com o `mvn verify` rodando junto): LCP 4,2 a 4,8 s, CLS 0, 186 kB.
 
+## Verificações das correções da revisão (04/12/2026, estado local da branch `fix/lista-de-espera-revisao`)
+- ✅ `ListaDeEsperaIntegrationTest` (14: `REMOVIDO` intocado com 201 e sem aviso; falhas da landing não bloqueiam o login do
+  mesmo IP nem o contrário), `ListaDeEsperaTest` (12: teto dos avisos com Mockito; repetido não gasta o teto),
+  `VerificacaoHumanaIntegrationTest` (10), `ArquiteturaTest` (22) e `TurnstileClienteTest` (6).
+- ⚠️ `mvn verify` completo: 4.371 testes, 1 falha fora desta frente (`PagamentosIntegrationTest.retomarComAAbertaNaoGeraCobrancaNoMesmoPeriodoDaAberta`,
+  depende da data: rodando em 05/12 o início cai em 31/10 e a âncora sai 31/12 contra 30/12 esperado; falha igual rodando a
+  classe sozinha; nenhum arquivo de pagamentos mudou aqui). Anotado em Pendências soltas.
+- ✅ e2e `entrada-por-publico.spec.ts`: 22 de 22 (manifesto com `id` `/`).
+
 ## Como religar o pixel do Meta
 1. `site/lp/js/config.js`: `metaPixel` com o ID (só números).
 2. `site/_headers`, na CSP: `https://connect.facebook.net` de volta em `script-src`, e `https://www.facebook.com` em `img-src` e
@@ -92,8 +107,6 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 ## Fora do escopo
 - E-mail de confirmação ao interessado e exportação da lista em CSV: ficam para depois (Pendências soltas).
 - Tela no app para ver ou mudar a situação (`AVISADO`, `CONVERTIDO`, `REMOVIDO`): por enquanto, direto no banco.
-- Teto diário dos avisos por e-mail (a cota do Resend é dividida com "esqueci a senha" e a confirmação do cadastro): o
-  limite por IP, por e-mail e o Turnstile seguram o volume; anotar se a lista crescer.
 
 ## O que ficou para trás
 - Ver "Pendências soltas" no README: site key do Turnstile, e-mail ao interessado, CSV, Meta, deploy, Pages e fase 3.
