@@ -20,6 +20,7 @@ const TIPOS = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 createServer((req, res) => {

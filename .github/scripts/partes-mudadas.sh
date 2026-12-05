@@ -5,7 +5,7 @@
 #   <base> = no pull request, o commit base; no push da main, o último commit cujo deploy deu certo.
 #
 # Saída (para o $GITHUB_OUTPUT): duas linhas, `api=true|false` e `app=true|false`.
-# Documentação (.md fora de src/ e tudo em docs/) não conta; mudar o próprio workflow ou estes scripts conta para as duas.
+# Documentação (.md fora de src/ e tudo em docs/) e a landing (site/ e site-testes/, que vão pelo Cloudflare Pages) não contam; mudar o próprio workflow ou estes scripts conta para as duas.
 # NA DÚVIDA É SEMPRE true NAS DUAS (testa e publica tudo, como antes): base vazia, inválida ou que não está no histórico.
 set -uo pipefail
 base="${1:-}"

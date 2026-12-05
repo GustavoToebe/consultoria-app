@@ -24,6 +24,12 @@ public class VerificacaoHumanaException extends ApiException {
                 "Não foi possível confirmar que você é uma pessoa. Tente de novo.", VERIFICACAO);
     }
 
+    /** A mesma recusa, como 403: a lista de espera da landing (o site lê só o status). */
+    public static VerificacaoHumanaException proibida() {
+        return new VerificacaoHumanaException(HttpStatus.FORBIDDEN,
+                "Não foi possível confirmar que você é uma pessoa. Tente de novo.", VERIFICACAO);
+    }
+
     public static VerificacaoHumanaException indisponivel() {
         return new VerificacaoHumanaException(HttpStatus.SERVICE_UNAVAILABLE,
                 "A verificação de segurança está indisponível agora. Tente de novo em instantes.", INDISPONIVEL);

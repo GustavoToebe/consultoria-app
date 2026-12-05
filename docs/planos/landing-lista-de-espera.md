@@ -1,0 +1,84 @@
+# Landing do Overtraining e lista de espera (fase 0)
+
+Situação: Em revisão (PR aberto) · Onde: branch `landing-lista-de-espera` (base `origin/main` `7fe15d74`) · Atualizado: 04/12/2026
+
+## Objetivo
+Landing de pré-lançamento em `www.overtraining.app` (Cloudflare Pages ligado ao repositório, pasta `site/`, sem build) com
+formulário de lista de espera que grava na API do app. Na fase 3 a raiz `/` de `overtraining.app` passa a ir (302) para o www;
+esta fase deixa o app pronto para isso.
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| D1 | Onde fica a landing | `www.overtraining.app` no Cloudflare Pages, pasta `site/`; só a raiz `/` de `overtraining.app` ganha 302 para o www (fase 3). Nada muda no Caddy, na VPS nem na CSP do app | Gustavo, 04/12/2026 |
+| D2 | Turnstile | O mesmo widget do app (o Gustavo incluiu o hostname do www). Na rota da lista, o token precisa vir de `www.overtraining.app` com a action `lista_espera`; as rotas do app seguem aceitando só o host delas. A site key da landing fica vazia até o Gustavo passar | Gustavo, 04/12/2026 |
+| D3 | Guarda dos dados | 12 meses desde a última atualização; a limpeza diária (`ListaDeEspera.limparDiariamente`, 04:40) apaga o resto | Gustavo, 04/12/2026 |
+| D4 | Aviso de cadastro novo | E-mail pelo envio do app, para `TREINOS_LISTA_ESPERA_AVISO_PARA` (vazio = sem aviso); só para linha nova, não para e-mail repetido | Gustavo, 04/12/2026 |
+| D5 | GA4 | `G-9BF3WKKYS7`, carregado só depois do aceite no aviso de cookies | Gustavo, 04/12/2026 |
+| D6 | Pixel do Meta | Fora "por enquanto": ID vazio, domínios do Facebook/Meta fora da CSP e o aviso de cookies cita só o Google Analytics | Gustavo, 04/12/2026 |
+| D7 | Turnstile desligado (`TREINOS_TURNSTILE_HABILITADO=false`) | A rota segue as outras: não exige token. Em produção ele está ligado | Claude, 04/12/2026 (igual às rotas do app) |
+| D8 | Um PR só, com migration | O pedido foi um PR; a skill de migrations prefere PR separado. Seguido o pedido | Gustavo, 04/12/2026 |
+
+## Contrato da rota
+`POST /api/publico/lista-de-espera` (na API: `/publico/lista-de-espera`, `ListaDeEsperaController`). Sem login, sem cookie.
+CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, `Content-Type`, sem credenciais.
+
+- Corpo: `nome`, `whatsapp`, `email`, `alunos`, `consentimento`, `turnstileToken`, `origem{utm_source, utm_medium,
+  utm_campaign, utm_content, referrer}` e `site` (isca). Outros campos (como `origem.utm_term`, que o site manda) são ignorados.
+- Regras: nome 2 a 80 depois de aparar; WhatsApp com ou sem máscara e `+55`, gravado só com dígitos (`55` + DDD + 8 ou 9);
+  e-mail válido, até 254, minúsculo e único; alunos inteiro de 0 a 5000; consentimento `true`; UTM até 100 e referrer até 300
+  (passou, é descartado).
+- Respostas: 201 `{"ok":true}` (também e-mail repetido, que atualiza sem revelar, e isca preenchida, que não grava nada);
+  400 `{"erros":{campo:mensagem}}`; 403 Turnstile recusado; 413 corpo acima de 4 KB; 415 sem JSON; 429 com `Retry-After`.
+- Ordem: limite por IP (5 em 10 min, todo envio conta), corpo, isca, validação, Turnstile, limite por e-mail (3 em 24 h, só
+  depois do Turnstile, para tokens falsos não travarem o e-mail de outra pessoa), gravação e aviso.
+- IP: `getRemoteAddr()`, que no perfil docker o Tomcat preenche com o X-Forwarded-For do Caddy (o mesmo do limite de login).
+  O `CF-Connecting-IP` não é lido.
+- Tabela `lista_de_espera` (V138): global, sem consultoria e sem IP; e-mail único em `lower(email)`; data e versão do
+  consentimento (`landing-2026-12-04`, constante na API: mudou o texto ao lado do botão, mude a versão); situação `NOVO`,
+  `AVISADO`, `CONVERTIDO` ou `REMOVIDO` (quem estava `REMOVIDO` e se inscreve de novo volta a `NOVO`).
+
+## Passos
+- [x] 1. Site estático: `site/`, `site-testes/` e `docs/site.md` do zip; GA4 preenchido; Meta fora (config, CSP, aviso de
+  cookies e testes) — commit: ver PR
+- [x] 2. CI: `!site/**` e `!site-testes/**` no `paths` do push do "Testar e publicar"; casos novos no `partes-mudadas.test.sh` — commit: ver PR
+- [x] 3. API: V138, rota, CORS, Turnstile por rota, limites, aviso por e-mail, limpeza de 12 meses e testes — commit: ver PR
+- [x] 4. App: `manifest.json` com `start_url` `/entrar`, `robots.txt` de verdade e e2e — commit: ver PR
+- [ ] 5. Merge e deploy da API (Handoff, com o ok do Gustavo) e a variável `TREINOS_LISTA_ESPERA_AVISO_PARA` no compose de produção
+- [ ] 6. Pages no Cloudflare (pasta `site/`, domínio www) e a site key do Turnstile no `site/lp/js/config.js` (Gustavo)
+- [ ] 7. Fase 3: 302 da raiz `/` de `overtraining.app` para o www (Handoff, com o ok do Gustavo)
+
+## Conferências do app para a fase 3 (04/12/2026)
+- `app/public/manifest.json`: `start_url` era `/`, agora `/entrar` (o `scope` segue `/`). Logado, `/entrar` manda ao início da
+  área pela navegação do Expo Router, sem recarregar a página.
+- Sair, login, cadastro e confirmação: nenhum carregamento completo em `/`. O que vai a `/` é navegação do Expo Router
+  (`<Redirect href="/">` em `entrar`, `cadastro`, `esqueci-senha`, `EntradaDoPublico`, `GuardaDePapel`; `router.replace('/')`
+  em `cadastro-confirmar` e `convite`), que não pede a página ao servidor; o `index.tsx` troca na hora por `/entrar`,
+  `/treinador` ou `/aluno`. Sair vai a `/treinador/entrar` ou `/aluno/entrar` (`ConfirmarSaida`). O único recarregamento
+  (`SessaoProvider`, troca de conta na web) recarrega a URL atual.
+- Links da API em e-mails e mensagens: todos levam caminho (`/convite`, `/cadastro-confirmar`, `/convite-equipe`,
+  `/inscricao/...`, `/aluno/conta`, `/redefinir-senha`); nenhum aponta para a raiz.
+- Telas públicas: nenhum `<a href="/">` nem `Link` para `/`; "Voltar ao início" (`Permitido`, `+not-found`) vai à área.
+- App nativo: nenhuma tela abre `overtraining.app/` no navegador.
+- `app/public/robots.txt` novo, bloqueando `/treinador`, `/aluno` e `/api` (antes `/robots.txt` devolvia o HTML do app). Ele
+  depende do servidor da web servir o arquivo antes do fallback do app (`try_files {path} /index.html` no
+  `deploy-local/Caddyfile`); o Caddy de produção fica fora do repositório: conferir com `curl -i https://overtraining.app/robots.txt`
+  depois do deploy.
+
+## Como religar o pixel do Meta
+1. `site/lp/js/config.js`: `metaPixel` com o ID (só números).
+2. `site/_headers`, na CSP: `https://connect.facebook.net` de volta em `script-src`, e `https://www.facebook.com` em `img-src` e
+   `connect-src`.
+3. `site/index.html`, aviso de cookies: "Usamos Google Analytics e Meta para saber como a página é usada e medir a divulgação.
+   Eles só são carregados se você aceitar." (e o comentário do bloco).
+4. `site-testes/testes.mjs`: `metaPixel` no `CFG` e os casos 2.2 e 2.4 voltando a exigir o Meta depois do aceite.
+5. Trocar o `?v=` do JS se ele mudar (regra do `docs/site.md`). O código do Meta em `site.js` continua lá, desligado pelo ID vazio.
+
+## Fora do escopo
+- E-mail de confirmação ao interessado e exportação da lista em CSV: ficam para depois (Pendências soltas).
+- Tela no app para ver ou mudar a situação (`AVISADO`, `CONVERTIDO`, `REMOVIDO`): por enquanto, direto no banco.
+- Teto diário dos avisos por e-mail (a cota do Resend é dividida com "esqueci a senha" e a confirmação do cadastro): o
+  limite por IP, por e-mail e o Turnstile seguram o volume; anotar se a lista crescer.
+
+## O que ficou para trás
+- Ver "Pendências soltas" no README: site key do Turnstile, e-mail ao interessado, CSV, Meta, deploy, Pages e fase 3.
