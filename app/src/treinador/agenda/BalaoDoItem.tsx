@@ -7,7 +7,8 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { AlunosDoItem, CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem, PresencaRapida } from './PecasDoItem';
+import { AlunosDoItem, BotaoDaFicha, CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, MensagemDoItem } from './PecasDoItem';
+import { PresencaRapida } from './PresencaDoItem';
 import type { ItemAberto } from './useItemAberto';
 import { nomeDoTipo } from './itemDaAgenda';
 
@@ -26,9 +27,10 @@ interface Props {
 }
 
 /**
- * O balão do item (visão rápida, como no Google Agenda; 30/11): no topo, os ícones Editar, Abrir detalhes, Excluir ou
- * Cancelar (perigo, com confirmação no próprio balão) e Fechar; embaixo, as linhas com ícone (só as preenchidas), os alunos e,
- * no compromisso que já começou, "Realizado" e "Falta". O mesmo para compromisso e evento; o aniversário só informa. No PC
+ * O balão do item (visão rápida, como no Google Agenda; 30/11): na linha do título, os ícones Editar, Abrir
+ * detalhes, Excluir ou Cancelar (perigo, com confirmação no próprio balão) e Fechar; embaixo o chip, as linhas com ícone
+ * (só as preenchidas), os alunos e, no compromisso que já começou, "Realizado" e "Falta", e "Abrir ficha". O mesmo
+ * cabeçalho e as mesmas linhas para compromisso, evento e aniversário (que só informa, sem editar nem excluir). No PC
  * fica ao lado do bloco, sem escurecer a tela (Esc e clique fora fecham); no celular, numa `Folha`.
  */
 export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhes }: Props) {
@@ -43,20 +45,22 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
       desabilitado={!remover.disponivel || aberto.enviando !== null} /> : null}
   </>;
   const emLinha = !!ancora;
+  // A ficha: o aluno do compromisso (um só) ou o do aniversário.
+  const alunoDaFicha = item.origem === 'ANIVERSARIO' ? item.alunoId : aberto.compromisso?.participantes.length === 1 ? aberto.compromisso.participantes[0]?.id : undefined;
+  // No PC os ícones ficam na linha do título; na folha (celular) já estão no topo dela, ao lado do título "Resumo do ...".
   const corpo = <>
-    <CabecalhoDoItem aberto={aberto} />
+    <CabecalhoDoItem aberto={aberto} noBalao acoes={emLinha ? <>{icones}<IconeBotao Icone={X} rotulo="Fechar" aoTocar={aoFechar} /></> : undefined} />
     <LinhasDoItem aberto={aberto} comDescricao={false} />
     <AlunosDoItem aberto={aberto} />
-    {item.origem === 'ANIVERSARIO' ? <LinkDaFicha alunoId={item.alunoId} nome={item.titulo} /> : null}
     <PresencaRapida aberto={aberto} aoAbrirDetalhes={aoAbrirDetalhes} />
+    {alunoDaFicha ? <BotaoDaFicha alunoId={alunoDaFicha} /> : null}
     <MensagemDoItem aberto={aberto} />
     <ConfirmacaoDoItem aberto={aberto} emLinha={emLinha} />
   </>;
   if (!ancora) return <Folha visivel titulo={titulo} aoFechar={aoFechar} acaoNoTopo={<View style={estilos.icones}>{icones}</View>}>{corpo}</Folha>;
   return (
     // Esc com a confirmação aberta volta só dela (fecha primeiro o que está por cima).
-    <CartaoAncorado ancora={ancora} titulo={titulo} aoFechar={aoFechar} aoEsc={aberto.pergunta ? aberto.voltar : aoFechar}
-      icones={<>{icones}<IconeBotao Icone={X} rotulo="Fechar" aoTocar={aoFechar} /></>}>
+    <CartaoAncorado ancora={ancora} titulo={titulo} aoFechar={aoFechar} aoEsc={aberto.pergunta ? aberto.voltar : aoFechar}>
       {corpo}
     </CartaoAncorado>
   );
@@ -67,7 +71,7 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
  * ao lado do bloco (`posicaoDoResumo`), na superfície elevada com o contorno do contêiner, sem sombra. O foco entra no
  * cartão (o leitor de tela lê o nome do diálogo e segue pelo conteúdo).
  */
-function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, icones, children }: { ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc: () => void; icones: ReactNode; children: ReactNode }) {
+function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, children }: { ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc: () => void; children: ReactNode }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const [altura, setAltura] = useState(0);
@@ -88,7 +92,6 @@ function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, icones, children }: {
           left: lugar.esquerda, top: lugar.topo, width: largura, maxHeight: height - 2 * FOLGA,
           backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco,
         }]}>
-        <View style={estilos.topo}>{icones}</View>
         <ScrollView contentContainerStyle={estilos.rolagem}>{children}</ScrollView>
       </View>
     </Modal>
@@ -98,6 +101,5 @@ function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, icones, children }: {
 const estilos = StyleSheet.create({
   icones: { flexDirection: 'row', alignItems: 'center' },
   cartao: { position: 'absolute', borderRadius: RAIO, overflow: 'hidden' },
-  topo: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: espaco(0.5), paddingTop: espaco(0.5) },
-  rolagem: { paddingHorizontal: espaco(2), paddingBottom: espaco(2), gap: espaco(2) },
+  rolagem: { paddingHorizontal: espaco(2), paddingVertical: espaco(1.5), gap: espaco(2) },
 });

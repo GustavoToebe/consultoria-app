@@ -65,7 +65,9 @@ function montar(no: ReactNode) {
 }
 const rotulos = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button').map((n) => String(n.props.accessibilityLabel));
 const textos = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.children === 'string').map((n) => String(n.props.children));
-const presenca = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'escolha-Presença');
+const presenca = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === 'Presença');
+const opcoesDaPresenca = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radio')
+  .map((n) => [String(n.props.accessibilityLabel), !!n.props.accessibilityState?.checked]);
 const abrir = (item: Parameters<typeof ItemDaAgendaAberto>[0]['item']) =>
   montar(<ItemDaAgendaAberto item={item} hoje={HOJE} aoFechar={jest.fn()} aoEditar={jest.fn()} aoAlterado={jest.fn()} />);
 
@@ -82,9 +84,19 @@ describe('ItemDaAgendaAberto (balão)', () => {
     expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Resumo do compromisso');
     expect(rotulos(r)).toEqual(expect.arrayContaining(['Editar', 'Abrir detalhes', 'Cancelar compromisso']));
     expect(presenca(r)).toHaveLength(1);
+    expect(opcoesDaPresenca(r)).toEqual([['Realizado', false], ['Falta', false]]);
     const t = textos(r);
-    expect(t).toEqual(expect.arrayContaining(['Hoje, 19/10 · 09:00 – 10:00', 'Compromissos com alunos', 'Treinadora Fictícia', '30 min antes']));
+    expect(t).toEqual(expect.arrayContaining(['Hoje, 19/10 · 09:00 – 10:00', 'Compromissos com alunos', 'Treinadora Fictícia', '30 min antes', 'Agendado']));
     expect(t.some((x) => x === '—' || x.startsWith('Local'))).toBe(false);
+    // O aluno aparece uma vez só (o título); o responsável e o lembrete levam o rótulo pequeno.
+    expect(t.filter((x) => x === 'Ana Fictícia')).toHaveLength(1);
+    expect(t).toEqual(expect.arrayContaining(['Responsável · ', 'Lembrete · ']));
+  });
+
+  it('presença escolhida chega marcada para o leitor de tela', () => {
+    ['AGENDA_LER', 'AGENDA_ALTERAR'].forEach((p) => mockPermissoes.add(p));
+    const r = abrir(itemDeCompromisso({ ...COMPROMISSO, participantes: [{ id: 'a1', nome: 'Ana Fictícia', situacao: 'FALTOU' }] }));
+    expect(opcoesDaPresenca(r)).toEqual([['Realizado', false], ['Falta', true]]);
   });
 
   it('sem AGENDA_ALTERAR: sem editar, sem cancelar e sem presença', () => {
@@ -118,8 +130,11 @@ describe('ItemDaAgendaAberto (balão)', () => {
     ['AGENDA_LER', 'AGENDA_ALTERAR', 'ALUNO_LER'].forEach((p) => mockPermissoes.add(p));
     const r = abrir(itemDeAniversario({ alunoId: 'a1', nome: 'Ana Fictícia', dia: 21, mes: 10, diasAte: 2 }, HOJE));
     expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Aniversário');
-    expect(rotulos(r)).toEqual([]);
-    expect(textos(r)).toEqual(expect.arrayContaining(['Aniversários', 'Abrir ficha de Ana Fictícia']));
+    // Só o botão da ficha; o chip "Aniversário" diz o tipo e a categoria uma vez só (sem a linha "Aniversários").
+    expect(rotulos(r)).toEqual(['Abrir ficha']);
+    const t = textos(r);
+    expect(t).toEqual(expect.arrayContaining(['Aniversário', 'Ana Fictícia']));
+    expect(t).not.toContain('Aniversários');
   });
 });
 
