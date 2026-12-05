@@ -4,11 +4,13 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseAtribuida;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseDetalhe;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseExportada;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseResumo;
 import br.com.treinos.api.anamneses.AnamneseDtos.DispensarRequest;
 import br.com.treinos.api.anamneses.AnamneseDtos.EnviarRequest;
+import br.com.treinos.api.anamneses.AnamneseDtos.LinkDaAnamnese;
 import br.com.treinos.api.atualizacoes.Atualizacao;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.atualizacoes.ValidadorAtualizacao;
@@ -24,9 +26,11 @@ import br.com.treinos.api.questionarios.QuestionarioImagemService;
 import br.com.treinos.api.questionarios.QuestionarioResolver;
 import br.com.treinos.api.questionarios.QuestionarioService;
 import br.com.treinos.api.questionarios.QuestionarioVersaoRepository;
+import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,12 +69,15 @@ public class AnamneseService {
     private final Auditoria auditoria;
     private final PerfilDaAnamnese perfil;
     private final JsonMapper json;
+    private final String appUrl;
 
     public AnamneseService(AnamneseRepository anamneses, AlunoRepository alunos, QuestionarioService questionarios,
                            QuestionarioResolver resolver, QuestionarioVersaoRepository versoes,
                            QuestionarioImagemService imagens, ValidadorAtualizacao validador, FotoService fotos,
                            UsuarioRepository usuarios, AtualizacaoRepository atualizacoes, PastaVigente pastaVigente,
-                           Auditoria auditoria, PerfilDaAnamnese perfil, JsonMapper json) {
+                           Auditoria auditoria, PerfilDaAnamnese perfil, JsonMapper json,
+                           @Value("${treinos.app-url}") String appUrl) {
+        this.appUrl = appUrl.endsWith("/") ? appUrl.substring(0, appUrl.length() - 1) : appUrl;
         this.anamneses = anamneses;
         this.alunos = alunos;
         this.questionarios = questionarios;
@@ -93,6 +100,20 @@ public class AnamneseService {
     @Transactional
     @Auditar(acao = "ANAMNESE_ATRIBUIDA", entidade = "ANAMNESE", resumo = "Enviou uma anamnese ao aluno.")
     public AnamneseDetalhe atribuir(UUID alunoId, UUID questionarioId, UUID usuarioId) {
+        return criar(alunoId, questionarioId, usuarioId, false).anamnese();
+    }
+
+    /**
+     * Atribui e já gera o link de uso único ({@code APP_URL/anamnese#codigo=...}): é a única vez em que o código bruto existe (o banco
+     * guarda o hash); para outro link, {@link #gerarLink}. A auditoria é a mesma da atribuição, sem o link.
+     */
+    @Transactional
+    @Auditar(acao = "ANAMNESE_ATRIBUIDA", entidade = "ANAMNESE", resumo = "Enviou uma anamnese ao aluno.")
+    public AnamneseAtribuida atribuirComLink(UUID alunoId, UUID questionarioId, UUID usuarioId) {
+        return criar(alunoId, questionarioId, usuarioId, true);
+    }
+
+    private AnamneseAtribuida criar(UUID alunoId, UUID questionarioId, UUID usuarioId, boolean comLink) {
         Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         AlunoService.exigirNaoAnonimizado(aluno);
         Questionario q = questionarios.exigirAnamneseUsavel(questionarioId);
@@ -100,16 +121,43 @@ public class AnamneseService {
             throw pendente();
         }
         var versao = resolver.publicada(q);
+        Anamnese a = new Anamnese(alunoId, versao.versaoId(), usuarioId, Instant.now());
+        String link = comLink ? novoLink(a) : null;
         Anamnese nova;
         try {
-            nova = anamneses.saveAndFlush(new Anamnese(alunoId, versao.versaoId(), usuarioId, Instant.now()));
+            nova = anamneses.saveAndFlush(a);
         } catch (DataIntegrityViolationException corrida) {
             // Só a corrida com outra atribuição (o índice parcial da pendente) vira 409; qualquer outra violação é defeito e
             // sobe como erro, em vez de se passar por "já há uma pendente".
             if (violouPendente(corrida)) throw pendente();
             throw corrida;
         }
-        return detalhe(nova, aluno);
+        return new AnamneseAtribuida(detalhe(nova, aluno), link);
+    }
+
+    /**
+     * Link novo para a anamnese pendente (o anterior deixa de valer na hora). O aluno anonimizado não recebe: não há mais a quem
+     * perguntar. Idempotência não existe de propósito: cada chamada é um código novo.
+     */
+    @Transactional
+    @Auditar(acao = "ANAMNESE_LINK_GERADO", entidade = "ANAMNESE", resumo = "Gerou um link para o aluno responder a anamnese.")
+    public LinkDaAnamnese gerarLink(UUID id) {
+        Anamnese a = buscarParaAlterar(id);
+        if (a.getSituacao() != Anamnese.Situacao.PENDENTE) {
+            throw new ConflictException("Só uma anamnese pendente tem link para responder.", "ANAMNESE_NAO_PENDENTE");
+        }
+        AlunoService.exigirNaoAnonimizado(alunos.findById(a.getAlunoId())
+                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+        String link = novoLink(a);
+        anamneses.saveAndFlush(a);
+        return new LinkDaAnamnese(link);
+    }
+
+    /** Código de 256 bits no fragmento (nunca no caminho nem na query); o banco guarda só o SHA-256. */
+    private String novoLink(Anamnese a) {
+        String codigo = OpaqueTokenGenerator.gerar();
+        a.novoCodigoPublico(OpaqueTokenGenerator.hash(codigo));
+        return appUrl + "/anamnese#codigo=" + codigo;
     }
 
     @Transactional
@@ -236,18 +284,52 @@ public class AnamneseService {
         if (!a.getQuestionarioVersaoId().equals(r.questionarioVersaoId())) {
             throw new ConflictException("Esta anamnese é de outra versão. Recarregue.", "ANAMNESE_VERSAO_DIFERENTE");
         }
+        return detalhe(gravarEnvio(a, r.respostas(), eu.usuarioId(), false)).paraAluno();
+    }
+
+    /**
+     * Envio pelo link público (rota sem login, já dentro da consultoria do código; a trava de linha faz o segundo clique não achar mais o
+     * código). Mesma validação, mesmo perfil e mesmas fotos do envio logado; o link morre na mesma gravação. Sem aluno logado, o peso
+     * entra como registrado pelo usuário do próprio aluno (se tem) ou por quem atribuiu a anamnese; sem nenhum dos dois ele vira
+     * pendência para a equipe aplicar. Link inexistente, de outra situação ou de aluno inativo ou anonimizado: o mesmo 404.
+     */
+    @Transactional
+    public void enviarPorLink(String codigoHash, UUID questionarioVersaoId, JsonNode respostas) {
+        Anamnese a = anamneses.pendentePorCodigoParaAlterar(codigoHash).orElseThrow(AnamnesePublicaAcoes::linkInvalido);
+        Aluno aluno = alunos.findById(a.getAlunoId()).filter(x -> x.isAtivo() && !x.isAnonimizado())
+                .orElseThrow(AnamnesePublicaAcoes::linkInvalido);
+        if (!a.getQuestionarioVersaoId().equals(questionarioVersaoId)) {
+            throw new ConflictException("Esta anamnese é de outra versão. Recarregue.", "ANAMNESE_VERSAO_DIFERENTE");
+        }
+        UUID registradoPor = aluno.getUsuarioId() != null ? aluno.getUsuarioId() : a.getAtribuidaPor();
+        gravarEnvio(a, respostas, registradoPor, true);
+    }
+
+    /**
+     * O mesmo envio para o aluno logado e para o link: valida pela versão da atribuição, grava (o que zera o código do link), liga as
+     * fotos, audita e alimenta o cadastro. {@code doSistema}: sem usuário logado, a auditoria sai como do Sistema.
+     */
+    private Anamnese gravarEnvio(Anamnese a, JsonNode respostasEnviadas, UUID registradoPor, boolean doSistema) {
         JsonNode modelo = json.readTree(resolver.fixa(a.getQuestionarioVersaoId()).conteudo());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        JsonNode respostas = validador.validar(modelo, r.respostas(), fotos.ligadas(), "ANAMNESE_INVALIDA", hoje);
+        JsonNode respostas = validador.validar(modelo, respostasEnviadas, fotos.ligadas(), "ANAMNESE_INVALIDA", hoje);
         a.enviar(json.writeValueAsString(respostas), Instant.now());
         Anamnese gravada = anamneses.saveAndFlush(a);
-        ligarFotos(modelo, respostas, alunoId, gravada.getId());
-        auditoria.registrarEvento("ANAMNESE_ENVIADA", "ANAMNESE", gravada.getId(), "Enviou as respostas da anamnese.");
-        if (perfil.aplicarNoEnvio(gravada, modelo, respostas, eu.usuarioId(), hoje)) {
-            auditoria.registrarEvento("ANAMNESE_CADASTRO_PREENCHIDO", "ANAMNESE", gravada.getId(),
-                    "A anamnese preencheu campos vazios do cadastro.");
+        ligarFotos(modelo, respostas, gravada.getAlunoId(), gravada.getId());
+        auditar(doSistema, "ANAMNESE_ENVIADA", gravada,
+                doSistema ? "O aluno enviou as respostas da anamnese pelo link." : "Enviou as respostas da anamnese.");
+        if (perfil.aplicarNoEnvio(gravada, modelo, respostas, registradoPor, hoje)) {
+            auditar(doSistema, "ANAMNESE_CADASTRO_PREENCHIDO", gravada, "A anamnese preencheu campos vazios do cadastro.");
         }
-        return detalhe(gravada).paraAluno();
+        return gravada;
+    }
+
+    private void auditar(boolean doSistema, String acao, Anamnese a, String resumo) {
+        if (doSistema) {
+            auditoria.registrarDoSistema(a.getConsultoriaId(), acao, "ANAMNESE", a.getId(), resumo);
+        } else {
+            auditoria.registrarEvento(acao, "ANAMNESE", a.getId(), resumo);
+        }
     }
 
     /**

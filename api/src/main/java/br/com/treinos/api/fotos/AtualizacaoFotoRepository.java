@@ -14,6 +14,9 @@ interface AtualizacaoFotoRepository extends JpaRepository<AtualizacaoFoto, UUID>
     /** Conta também as removidas: quem sobe e apaga em volta continua batendo no limite do dia. */
     long countByAlunoIdAndCriadaEmAfter(UUID alunoId, Instant desde);
 
+    /** Fotos vivas da anamnese (pendentes e ligadas): o teto por anamnese não conta as removidas. */
+    long countByAnamneseIdAndRemovidaEmIsNull(UUID anamneseId);
+
     List<AtualizacaoFoto> findByAlunoIdAndRemovidaEmIsNull(UUID alunoId);
 
     List<AtualizacaoFoto> findByAtualizacaoIdInAndRemovidaEmIsNullOrderByCriadaEmAsc(java.util.Collection<UUID> atualizacaoIds);

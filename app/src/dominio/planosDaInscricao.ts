@@ -1,4 +1,5 @@
 import type { Periodicidade, PlanoDaPagina } from '../api/inscricoesTipos';
+import type { PlanoResponse } from '../api/financeiroTipos';
 import type { ConteudoQuestionario, PerguntaAtualizacao, RespostasAtualizacao } from '../api/tipos';
 import { centavosParaTela } from './formatos';
 import { ID_DA_PERGUNTA_DO_PLANO, PERIODICIDADES } from './inscricoes';
@@ -18,12 +19,13 @@ export const PLANO_OUTRO = 'OUTRO';
 export const ROTULO_DA_ESCOLHA_SEM_PERGUNTA = 'Qual plano combinou?';
 export const ROTULO_DO_OUTRO = 'Outro / ainda não sei';
 /**
- * "Outro" na página completa (sem a pergunta do plano, que só a Ficha rápida tem; V116): campo próprio, obrigatório com
- * "Outro" e até 120 caracteres, que vai em `planoOutroTexto`. Na Ficha rápida o texto continua sendo a resposta da pergunta.
+ * "Outro" na página completa (sem a pergunta do plano, que só a Ficha rápida tem; V116): campo próprio, **opcional** desde
+ * 04/12 (a API sempre aceitou nulo) e até 120 caracteres, que vai em `planoOutroTexto`. Na Ficha rápida o texto continua
+ * sendo a resposta da pergunta.
  */
 export const ROTULO_DO_TEXTO_DO_OUTRO = 'Qual plano?';
+export const AJUDA_DO_TEXTO_DO_OUTRO = 'Opcional. Diga qual plano combinou, se souber.';
 export const LIMITE_DO_TEXTO_DO_OUTRO = 120;
-export const ERRO_DO_OUTRO_VAZIO = 'Escreva qual plano combinou ou escolha um da lista.';
 
 const PERIODO: Record<Periodicidade, string> = {
   MENSAL: 'todo mês',
@@ -97,11 +99,10 @@ export function textoDoOutroDoEnvio(efetiva: string | null, texto: string, comPe
   return texto.trim() || null;
 }
 
-/** Erro do campo "Qual plano?": com "Outro" marcado na página completa o texto é obrigatório (a API não sabe do "Outro"). */
+/** Erro do campo "Qual plano?": opcional; só o limite de caracteres confere (vazio com "Outro" marcado é válido). */
 export function errosDoOutro(efetiva: string | null, texto: string, comPergunta: boolean): Record<string, string> {
   if (comPergunta || efetiva !== PLANO_OUTRO) return {};
   const t = texto.trim();
-  if (!t) return { planoOutroTexto: ERRO_DO_OUTRO_VAZIO };
   if (t.length > LIMITE_DO_TEXTO_DO_OUTRO) return { planoOutroTexto: `Use até ${LIMITE_DO_TEXTO_DO_OUTRO} caracteres.` };
   return {};
 }
@@ -111,3 +112,43 @@ export function planoEscolhidoNaPagina(d: { planoComercialNome: string | null; p
   if (d.planoComercialNome) return d.planoComercialNome;
   return d.planoOutroTexto ? `Outro: ${d.planoOutroTexto}` : null;
 }
+
+// ---- Perguntar o plano e plano interno (04/12, D1) ----
+
+/**
+ * A página pergunta o plano? `perguntarPlano` ausente = sim (link antigo). Desligada, a página some com toda a seção, inclusive
+ * a pergunta `plano_combinado` da Ficha rápida, e a API manda `planos: []`.
+ */
+export const perguntaOPlano = (pagina: { perguntarPlano?: boolean }): boolean => pagina.perguntarPlano !== false;
+
+/** Planos que a página mostra: nenhum com a pergunta desligada (mesmo que a lista venha preenchida). */
+export const planosDaPagina = <T extends { perguntarPlano?: boolean; planos: readonly PlanoDaPagina[] }>(pagina: T): readonly PlanoDaPagina[] =>
+  perguntaOPlano(pagina) ? pagina.planos : [];
+
+/** O modelo sem a pergunta do plano quando a página não pergunta o plano; senão, como está. */
+export function modeloDaPagina(modelo: ConteudoQuestionario | null | undefined, perguntarPlano: boolean): ConteudoQuestionario | null {
+  return perguntarPlano ? modelo ?? null : semAPerguntaDoPlano(modelo);
+}
+
+/** O preço só aparece com a pergunta ligada (`mostrarPrecoDosPlanos` não tem efeito sozinho). */
+export const mostraOPreco = (pagina: { perguntarPlano?: boolean; mostrarPrecoDosPlanos: boolean }): boolean =>
+  perguntaOPlano(pagina) && pagina.mostrarPrecoDosPlanos;
+
+export const MOTIVO_PRECO_SEM_PERGUNTAR_PLANO = 'Ligue "Perguntar o plano" para mostrar o preço dos planos.';
+
+/** Resumo do link na configuração: o que a página faz com o plano. */
+export function resumoDoPlanoNoLink(l: { perguntarPlano?: boolean; mostrarPrecoDosPlanos?: boolean }): string {
+  if (l.perguntarPlano === false) return 'Não pergunta o plano';
+  return l.mostrarPrecoDosPlanos ? 'Pergunta o plano, com o preço' : 'Pergunta o plano, sem o preço';
+}
+
+/** O plano aparece na inscrição pública (`mostrarNaInscricao` ausente = sim). */
+export const apareceNaInscricao = (plano: Pick<PlanoResponse, 'mostrarNaInscricao'>): boolean => plano.mostrarNaInscricao !== false;
+
+/** Selo do plano interno em `Financeiro › Planos`; `null` para o que aparece na inscrição. */
+export function seloDoPlanoNaInscricao(plano: Pick<PlanoResponse, 'mostrarNaInscricao'>): { texto: string; tipo: 'neutro' } | null {
+  return apareceNaInscricao(plano) ? null : { texto: 'Só interno', tipo: 'neutro' };
+}
+
+export const ROTULO_MOSTRAR_NA_INSCRICAO = 'Mostrar na inscrição';
+export const AJUDA_MOSTRAR_NA_INSCRICAO = 'Desmarque para planos internos (como "Free" ou "Aluno antigo"): eles não aparecem nos links de inscrição.';

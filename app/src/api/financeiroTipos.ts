@@ -48,6 +48,8 @@ export interface PlanoRequest {
   kiwifyAssinatura?: boolean;
   /** O id do produto na Kiwify: obrigatório com `kiwifyAssinatura`; nulo sem ela. */
   kiwifyProdutoId?: string | null;
+  /** O plano aparece na página pública de inscrição e na Ficha rápida. Ausente ou nulo: no `PUT` a API mantém o gravado, no `POST` vale `true`. */
+  mostrarNaInscricao?: boolean | null;
   versao?: number | null;
 }
 
@@ -71,6 +73,8 @@ export interface PlanoResponse {
   /** Assinatura cobrada pela Kiwify (D17); opcional só no tipo (fixtures antigas): ausente = desligada. */
   kiwifyAssinatura?: boolean;
   kiwifyProdutoId?: string | null;
+  /** Aparece na inscrição pública (planos internos, como "Free", ficam desmarcados); ausente = aparece. */
+  mostrarNaInscricao?: boolean;
 }
 
 export interface VersaoRequest {

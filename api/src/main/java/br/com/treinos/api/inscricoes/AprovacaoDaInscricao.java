@@ -1,0 +1,137 @@
+package br.com.treinos.api.inscricoes;
+
+import br.com.plataforma.comum.web.ApiError.FieldError;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
+import br.com.treinos.api.anamneses.AnamneseService;
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.inscricoes.Crm.TipoEvento;
+import br.com.treinos.api.inscricoes.InscricaoDtos.AprovacaoResponse;
+import br.com.treinos.api.inscricoes.InscricaoDtos.AprovarRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.ModoFinanceiro;
+import br.com.treinos.api.pagamentos.ContratacaoDaAprovacao;
+import br.com.treinos.api.pagamentos.FinanceiroIndisponivelException;
+import br.com.treinos.api.pagamentos.PagamentosProperties;
+import br.com.treinos.api.questionarios.QuestionarioService;
+import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Buscas;
+import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * "Aprovar aluno" em 1 passo ({@code POST /inscricoes/{id}/aprovar}): numa só transação cadastra o aluno (com o WhatsApp, e o
+ * acesso por e-mail quando o e-mail está livre, que é do {@code AlunoService.criar}), aceita a inscrição, contrata o plano
+ * (com a primeira cobrança já paga se for {@code PAGO_AGORA}) e envia a anamnese com o link. Qualquer recusa desfaz tudo.
+ *
+ * <p>Ordem: permissões e pedido (nada mudou ainda), trava da consultoria e da inscrição (aprovação repetida é 409
+ * {@code INSCRICAO_JA_ACEITA} com o aluno, antes de conferir a versão), questionário, e-mail de aluno existente, e então os
+ * efeitos: aluno, aceite, contratação (a trava do aluno, depois contratação e cobrança, é a ordem de {@code Travas} do
+ * Financeiro) e anamnese. Auditoria só com resumo fixo (sem nome, valor, e-mail nem link): {@code ALUNO_CRIADO},
+ * {@code INSCRICAO_APROVADA}, e as do contrato ({@code CONTRATACAO_CRIADA}), da cobrança paga
+ * ({@code PAGAMENTO_MANUAL_REGISTRADO}) e da anamnese ({@code ANAMNESE_ATRIBUIDA}), todas na mesma transação.
+ */
+@Service
+public class AprovacaoDaInscricao {
+
+    private final InscricaoRepository inscricoes;
+    private final InscricaoService base;
+    private final HistoricoDaInscricao historico;
+    private final AnamneseService anamneses;
+    private final QuestionarioService questionarios;
+    private final ContratacaoDaAprovacao contratacoes;
+    private final ConsultoriaRepository consultorias;
+    private final Auditoria auditoria;
+    private final PagamentosProperties pagamentos;
+
+    public AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
+                                AnamneseService anamneses, QuestionarioService questionarios,
+                                ContratacaoDaAprovacao contratacoes, ConsultoriaRepository consultorias, Auditoria auditoria,
+                                PagamentosProperties pagamentos) {
+        this.inscricoes = inscricoes;
+        this.base = base;
+        this.historico = historico;
+        this.anamneses = anamneses;
+        this.questionarios = questionarios;
+        this.contratacoes = contratacoes;
+        this.consultorias = consultorias;
+        this.auditoria = auditoria;
+        this.pagamentos = pagamentos;
+    }
+
+    @Transactional
+    public AprovacaoResponse aprovar(UUID id, AprovarRequest r, UUID usuarioId) {
+        ModoFinanceiro modo = r.modoFinanceiro();
+        boolean pagoAgora = modo == ModoFinanceiro.PAGO_AGORA;
+        boolean cortesia = modo == ModoFinanceiro.CORTESIA;
+        // Cortesia não cobra: plano e valor do corpo são ignorados (a tela pode ter deixado o plano da inscrição preenchido).
+        UUID planoId = cortesia ? null : r.planoComercialId();
+        UUID questionarioId = r.anamneseQuestionarioId();
+
+        if (pagoAgora || planoId != null) {
+            AcessoAtual.exigir("FINANCEIRO_ALTERAR");
+            if (!pagamentos.habilitado()) throw new FinanceiroIndisponivelException();
+        }
+        if (pagoAgora && planoId == null) {
+            throw new ValidacaoException("Confira os dados da aprovação.", "APROVACAO_INVALIDA",
+                    List.of(new FieldError("planoComercialId", "Escolha o plano para registrar o pagamento.")));
+        }
+        if (questionarioId != null) {
+            AcessoAtual.exigir("ANAMNESE_LER");
+            AcessoAtual.exigir("ANAMNESE_ALTERAR");
+            AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
+        }
+
+        consultorias.travar(TenantContext.get());
+        Inscricao i = inscricoes.buscarParaAlterar(id).orElseThrow(InscricaoService::naoEncontrada);
+        InscricaoService.exigirNaoAceita(i);
+        InscricaoService.exigirVersao(i, r.versao());
+        if (cortesia && i.getPagamento() == PagamentoInscricao.CONFIRMADO_MANUAL) {
+            throw new ConflictException("O pagamento desta inscrição já foi confirmado; escolha outra opção.",
+                    "PAGAMENTO_JA_CONFIRMADO");
+        }
+        if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
+        String informado = Buscas.opcional(r.email());
+        String email = informado != null ? informado : i.getEmail();
+        base.exigirEmailSemAluno(email);
+
+        AlunoDetalhe aluno = base.cadastrarAluno(i, email);
+        String de = i.getSituacao().name();
+        if (pagoAgora && i.getPagamento() != PagamentoInscricao.CONFIRMADO_MANUAL) {
+            String dePagamento = i.getPagamento().name();
+            i.alterarPagamento(PagamentoInscricao.CONFIRMADO_MANUAL, usuarioId);
+            historico.registrar(i, TipoEvento.PAGAMENTO, dePagamento, PagamentoInscricao.CONFIRMADO_MANUAL.name(), null, usuarioId);
+            auditoria.registrarEvento("INSCRICAO_PAGAMENTO_CONFIRMADO", "INSCRICAO", i.getId(),
+                    "Registrou o pagamento de uma inscrição como confirmado manualmente.");
+        }
+        i.aceitar(aluno.id());
+        if (cortesia) i.marcarAceitaSemCobranca();
+        inscricoes.saveAndFlush(i);
+        historico.registrar(i, TipoEvento.ACEITA, de, SituacaoInscricao.ACEITA.name(),
+                cortesia ? "Aceita sem cobrança (cortesia)" : null, usuarioId);
+        auditoria.registrarEvento("INSCRICAO_APROVADA", "INSCRICAO", i.getId(),
+                "Aprovou uma inscrição em um passo e cadastrou o aluno.");
+
+        UUID contratacaoId = planoId == null ? null
+                : contratacoes.contratar(aluno.id(), planoId, r.valorCentavos(), r.motivoValor(), pagoAgora, usuarioId);
+
+        UUID anamneseId;
+        String anamneseLink = null;
+        if (questionarioId != null) {
+            var atribuida = anamneses.atribuirComLink(aluno.id(), questionarioId, usuarioId);
+            anamneseId = atribuida.anamnese().id();
+            anamneseLink = atribuida.link();
+        } else {
+            anamneseId = base.anamneseDasRespostas(i, aluno.id(), usuarioId);
+        }
+
+        boolean acessoLiberado = aluno.emailDeAcesso() != null;
+        return new AprovacaoResponse(i.getId(), aluno.id(), i.getWhatsapp(), aluno.emailDeAcesso(), acessoLiberado,
+                email != null && !acessoLiberado, contratacaoId, anamneseId, anamneseLink, !acessoLiberado);
+    }
+}

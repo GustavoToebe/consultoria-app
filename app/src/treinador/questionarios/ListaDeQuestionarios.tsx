@@ -7,8 +7,9 @@ import {
   arquivarQuestionario, criarQuestionario, definirQuestionarioPadrao, desarquivarQuestionario, duplicarQuestionario, excluirQuestionario,
   listarQuestionarios, salvarQuestionario,
 } from '../../api/rotas';
-import type { FinalidadeQuestionario, QuestionarioDetalhe, QuestionarioResumo } from '../../api/tipos';
+import type { FinalidadeQuestionario, ModeloDeFabrica, QuestionarioDetalhe, QuestionarioResumo } from '../../api/tipos';
 import { quandoPublicado } from '../../dominio/barraDoEditor';
+import { corpoDoNovoQuestionario, modelosProntos } from '../../dominio/editorQuestionario';
 import {
   arquivadosDaApi, chipsDosFiltros, filtrarQuestionarios, PUBLICACOES, SEM_FILTROS, semOFiltro, SITUACOES_DO_QUESTIONARIO, type ChaveDoFiltro,
   type FiltrosDeQuestionarios,
@@ -60,12 +61,12 @@ const TEXTOS: Record<FinalidadeQuestionario, { titulo: string; descricao: string
   },
   ANAMNESE: {
     titulo: 'Anamneses', novo: 'Nova anamnese', buscar: 'Buscar anamnese',
-    descricao: 'O questionário inicial que você envia ao aluno pela ficha dele (cartão Anamnese). Ele responde no app, logado; a versão enviada não muda depois.',
+    descricao: 'O questionário inicial que você envia ao aluno pela ficha dele (cartão Anamnese). Ele responde pelo link ou no app; a versão enviada não muda depois.',
     vazio: 'Nenhuma anamnese ainda. Crie uma em branco e monte as seções.',
   },
   INSCRICAO: {
     titulo: 'Perguntas da inscrição', novo: 'Novas perguntas', buscar: 'Buscar perguntas',
-    descricao: 'As perguntas das páginas de inscrição, embaixo dos campos fixos. O link principal usa o padrão publicado, e outros formulários (como a Ficha rápida) podem ter link próprio em Interessados.',
+    descricao: 'As perguntas das páginas de inscrição, embaixo dos campos fixos. O link principal usa o padrão publicado; o link de cada formulário (como a Ficha rápida) se configura no editor dele.',
     vazio: 'Nenhuma pergunta de inscrição ainda.',
   },
 };
@@ -216,7 +217,8 @@ function LinhaDoQuestionario({ q, ocupado, podeAlterar, aoAbrir, aoMenu }: {
   </>} />;
 }
 
-type Origem = 'FABRICA' | 'COPIA' | 'VAZIO';
+/** Origem do "Novo": um modelo pronto (código da fábrica), cópia de outro da aba ou em branco. */
+type Origem = ModeloDeFabrica | 'COPIA' | 'VAZIO';
 
 /** Uma linha de ajuda por finalidade (bloco G: a regra de saúde da inscrição fica no `Alerta` do editor). */
 const AJUDA_DO_NOVO: Record<FinalidadeQuestionario, string> = {
@@ -226,17 +228,18 @@ const AJUDA_DO_NOVO: Record<FinalidadeQuestionario, string> = {
 };
 
 /**
- * "Novo" das três abas (bloco G): Nome, Descrição e "Começar de" iguais em todas. Modelo da plataforma só existe na
- * atualização; "Copiar de um existente" só com outro questionário ativo na aba. A API não cria a partir de outro: copiar
- * é duplicar e depois gravar o nome e a descrição escritos aqui (se a segunda chamada falhar, a cópia abre com o nome
- * "(cópia)" e o aviso diz isso).
+ * "Novo" das três abas (bloco G; modelos prontos da D11 a): Nome, Descrição e "Começar de" iguais em todas. Os modelos
+ * prontos da finalidade vêm primeiro, e o primeiro (o recomendado) já vem marcado; o servidor monta o rascunho
+ * (`modeloFabrica`). "Copiar de um existente" só com outro questionário ativo na aba. A API não cria a partir de outro:
+ * copiar é duplicar e depois gravar o nome e a descrição escritos aqui (se a segunda chamada falhar, a cópia abre com o
+ * nome "(cópia)" e o aviso diz isso).
  */
 function FormularioNovo({ finalidade, existentes, aoFechar }: { finalidade: FinalidadeQuestionario; existentes: readonly QuestionarioResumo[]; aoFechar: () => void }) {
   const { avisar } = useAviso();
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
   const origens: { valor: Origem; titulo: string; descricao: string }[] = [
-    ...(finalidade === 'ATUALIZACAO' ? [{ valor: 'FABRICA' as const, titulo: 'Modelo da plataforma', descricao: 'As perguntas do questionário original, para você ajustar.' }] : []),
+    ...modelosProntos(finalidade).map((m, i) => ({ valor: m.codigo, titulo: i === 0 ? `${m.nome} (recomendado)` : m.nome, descricao: m.descricao })),
     ...(existentes.length ? [{ valor: 'COPIA' as const, titulo: 'Copiar de um existente', descricao: 'O rascunho atual de outro desta aba, com as seções e as perguntas dele.' }] : []),
     { valor: 'VAZIO', titulo: 'Em branco', descricao: 'Você monta as perguntas do zero.' },
   ];
@@ -248,7 +251,8 @@ function FormularioNovo({ finalidade, existentes, aoFechar }: { finalidade: Fina
 
   const criar = (): Promise<QuestionarioDetalhe> => {
     const corpo = { nome: nome.trim(), descricao: descricao.trim() || null };
-    if (origem !== 'COPIA' || !copiarDe) return criarQuestionario({ ...corpo, origem: origem === 'FABRICA' ? 'FABRICA' : 'VAZIO', finalidade });
+    if (origem !== 'COPIA') return criarQuestionario(corpoDoNovoQuestionario({ ...corpo, finalidade }, origem === 'VAZIO' ? null : origem));
+    if (!copiarDe) return Promise.reject(new Error('Escolha de qual copiar.'));
     return duplicarQuestionario(copiarDe).then((copia) => salvarQuestionario(copia.id, { ...corpo, conteudo: copia.rascunho, versao: copia.versao })
       .catch(() => { avisar('A cópia foi criada, mas o nome não foi gravado. Troque o nome no editor.', 'perigo'); return copia; }));
   };

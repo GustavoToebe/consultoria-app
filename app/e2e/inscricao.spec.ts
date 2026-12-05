@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AceiteInscricao, InscricaoDetalhe, InscricaoResumo, PaginaInscricoes } from '../src/api/inscricoesTipos';
+import type { AprovacaoResponse, InscricaoDetalhe, InscricaoResumo, PaginaInscricoes } from '../src/api/inscricoesTipos';
 import { erroApi, json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { CODIGO, contagensFalsas, detalheFalso, paginaPublica, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -244,12 +244,41 @@ for (const largura of [390, 1440]) {
     await expect(page.getByRole('list', { name: 'Parte 1 de 2', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continuar' })).toHaveCount(0);
     await expect(page.getByText('Texto fictício.')).toBeVisible();
+    // Instagram fora de `campos` (04/12): o campo some e o envio leva nulo.
+    await expect(page.getByLabel('Instagram (opcional)')).toHaveCount(0);
     await page.getByLabel('Nome').fill('Pessoa Fictícia');
     await page.getByLabel('WhatsApp com DDD').pressSequentially('11987654321');
     await page.getByRole('checkbox', { name: 'Li e estou ciente' }).click();
     await page.getByRole('button', { name: 'Enviar inscrição' }).click();
     await expect(page.getByRole('heading', { name: 'Inscrição enviada' })).toBeVisible();
     expect(envios(pedidos)).toHaveLength(1);
+    expect((envios(pedidos)[0].corpo as { instagram: string | null }).instagram).toBeNull();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`inscrição pública: com "emailObrigatorio" o e-mail perde o "(opcional)" e é cobrado no "Continuar" (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
+      [`GET /publico/inscricoes/${CODIGO}`]: { corpo: paginaPublica({ emailObrigatorio: true }) },
+      [`POST /publico/inscricoes/${CODIGO}`]: { status: 202, corpo: { mensagem: 'Recebemos sua inscrição.' } },
+    });
+    await page.goto(`/inscricao/${CODIGO}`);
+    await expect(page.getByLabel('E-mail (opcional)')).toHaveCount(0);
+    const email = page.getByLabel('E-mail', { exact: true });
+    await expect(email).toBeVisible();
+    await expect(page.getByText('Se você virar aluno, entra no app com este e-mail e um código, sem criar senha.')).toBeVisible();
+    await page.getByLabel('Nome').fill('Pessoa Fictícia');
+    await page.getByLabel('WhatsApp com DDD').pressSequentially('11987654321');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    // Fica na parte 1, com o foco no e-mail.
+    await expect(page.getByRole('heading', { name: 'Seu contato', level: 2 })).toBeVisible();
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toBeFocused();
+    await email.fill('pessoa@exemplo.test');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Sobre você', level: 2 })).toBeVisible();
+    expect(envios(pedidos)).toHaveLength(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -367,8 +396,20 @@ const detalhe: InscricaoDetalhe = detalheFalso(resumo, {
 const Q_GERAL = 'q0000000-0000-4000-8000-000000000001';
 const Q_ESPORTIVA = 'q0000000-0000-4000-8000-000000000002';
 
-/** Painel "Aceitar inscrição?" aberto, com duas anamneses publicadas (a geral é a padrão). */
-async function abrirAceite(page: Page, aceite: AceiteInscricao, extras: RespostasApi = {}) {
+/** Resposta da aprovação: acesso liberado pelo e-mail da inscrição; a anamnese, só se pedida. */
+function aprovacao(anamnese: boolean): AprovacaoResponse {
+  return {
+    inscricaoId: INSCRICAO_ID, alunoId: ALUNO_NOVO, whatsapp: resumo.whatsapp, emailDeAcesso: 'interessada@exemplo.test', acessoLiberado: true,
+    emailEmUso: false, contratacaoId: null, anamneseId: anamnese ? 'n0000000-0000-4000-8000-000000000001' : null,
+    anamneseLink: anamnese ? 'https://consultoria.exemplo.test/anamnese#codigo=link-ficticio' : null, conviteContingencia: false,
+  };
+}
+
+/**
+ * Folha "Aprovar aluno" aberta, com duas anamneses publicadas (a geral é a padrão). Sessão sem o Financeiro: os modos são
+ * "Cobrar depois" (sem plano, só aceita) e "Sem cobrança"; a lista de planos nem é buscada.
+ */
+async function abrirAprovacao(page: Page, extras: RespostasApi = {}) {
   const pagina: PaginaInscricoes = { itens: [resumo], total: 1 };
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
@@ -378,7 +419,8 @@ async function abrirAceite(page: Page, aceite: AceiteInscricao, extras: Resposta
     'GET /questionarios/opcoes': (p, route) => json(route, p.busca.get('finalidade') === 'ANAMNESE'
       ? [{ id: Q_ESPORTIVA, nome: 'Anamnese esportiva', padrao: false }, { id: Q_GERAL, nome: 'Anamnese geral', padrao: true }]
       : []),
-    [`POST /inscricoes/${INSCRICAO_ID}/aceitar`]: { corpo: aceite },
+    [`POST /inscricoes/${INSCRICAO_ID}/aprovar`]: (p, route) =>
+      json(route, aprovacao(!!(p.corpo as { anamneseQuestionarioId: string | null }).anamneseQuestionarioId)),
     ...extras,
   });
   await page.goto('/treinador/interessados');
@@ -387,113 +429,109 @@ async function abrirAceite(page: Page, aceite: AceiteInscricao, extras: Resposta
   await expect(page.getByText('Possível duplicidade')).toBeVisible();
   await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Interessada' }).click();
   await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
-  await page.getByRole('button', { name: 'Aceitar', exact: true }).click();
-  await expect(page.getByText('Aceitar inscrição?')).toBeVisible();
-  expect(api.pedidos.some((p) => p.caminho.endsWith('/aceitar'))).toBe(false);
-  return api;
+  // Os botões antigos saíram: só "Aprovar aluno" cadastra.
+  await expect(page.getByRole('button', { name: 'Aceitar', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Confirmar pagamento', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });
+  await expect(folha.getByText('Ao aprovar')).toBeVisible();
+  expect(api.pedidos.some((p) => p.caminho.endsWith('/aprovar'))).toBe(false);
+  expect(api.pedidos.some((p) => p.caminho.startsWith('/financeiro'))).toBe(false);
+  return { ...api, folha };
 }
 
+const aprovacoes = (pedidos: { metodo: string; caminho: string; corpo?: unknown }[]) =>
+  pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/aprovar'));
+
 for (const largura of [390, 1280]) {
-  test(`Interessados: lista as inscrições, abre a folha e o Aceitar manda a anamnese padrão e mostra o link do convite (${largura}px)`, async ({ page }) => {
+  test(`Interessados: Aprovar aluno manda a anamnese padrão e mostra a mensagem de boas-vindas com o link (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = {
-      id: INSCRICAO_ID,
-      alunoId: ALUNO_NOVO,
-      convite: { codigo: 'codigo-convite', link: 'https://consultoria.exemplo.test/convite#codigo=codigo-convite', expiraEm: '2026-10-25T13:00:00Z' },
-      anamneseId: 'n0000000-0000-4000-8000-000000000001',
-    };
-    const { pedidos, naoTratadas, errosDaPagina } = await abrirAceite(page, aceite);
-    // A padrão publicada já vem marcada; com o convite marcado não há dica de acesso.
-    await expect(page.getByRole('radio', { name: 'Anamnese geral (padrão)' })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: 'Não enviar agora' })).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText('O aluno responde quando entrar no app.')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Aceitar e cadastrar' }).click();
+    const { pedidos, naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page);
+    // E-mail da inscrição só de leitura; a padrão publicada já vem marcada; sem Financeiro, "Cobrar depois" já escolhido.
+    await expect(folha.getByLabel('E-mail de acesso: interessada@exemplo.test')).toBeVisible();
+    await expect(folha.getByRole('radio', { name: 'Anamnese geral (padrão)' })).toHaveAttribute('aria-checked', 'true');
+    await expect(folha.getByRole('radio', { name: 'Não enviar agora' })).toHaveAttribute('aria-checked', 'false');
+    await expect(folha.getByRole('radio', { name: /Cobrar depois/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(folha.getByRole('radio', { name: /Pagamento confirmado/ })).toHaveCount(0);
+    await expect(folha.getByText('Envia a anamnese com um link para o aluno responder, sem precisar entrar no app.', { exact: false })).toBeVisible();
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
 
-    await expect(page.getByText('https://consultoria.exemplo.test/convite#codigo=codigo-convite')).toBeVisible();
-    await expect(page.getByText('Inscrição aceita: o aluno foi cadastrado. Anamnese enviada.')).toBeVisible();
-    const aceitar = pedidos.find((p) => p.caminho.endsWith('/aceitar'));
-    expect(aceitar?.corpo).toEqual({ convidar: true, anamneseQuestionarioId: Q_GERAL, versao: 3 });
+    const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
+    await expect(feito.getByText('Pessoa Interessada agora é aluno da consultoria.')).toBeVisible();
+    await expect(feito.getByText('Acesso liberado')).toBeVisible();
+    await expect(feito.getByText('https://consultoria.exemplo.test/anamnese#codigo=link-ficticio', { exact: false })).toBeVisible();
+    await expect(feito.getByRole('button', { name: 'Enviar boas-vindas no WhatsApp' })).toBeEnabled();
+    await expect(feito.getByRole('button', { name: 'Copiar mensagem' })).toBeVisible();
+    expect(aprovacoes(pedidos)).toHaveLength(1);
+    expect(aprovacoes(pedidos)[0].corpo).toEqual({ versao: 3, email: null, modoFinanceiro: 'COBRAR_DEPOIS', anamneseQuestionarioId: Q_GERAL });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Interessados: escolher "Não enviar agora" aceita com anamneseQuestionarioId nulo (${largura}px)`, async ({ page }) => {
+  test(`Interessados: "Não enviar agora" e "Sem cobrança" aprovam sem anamnese e sem plano (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = { id: INSCRICAO_ID, alunoId: ALUNO_NOVO, convite: null, anamneseId: null };
-    const { pedidos, naoTratadas, errosDaPagina } = await abrirAceite(page, aceite);
-    await expect(page.getByRole('radio', { name: 'Anamnese geral (padrão)' })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radio', { name: 'Não enviar agora', exact: true }).click();
-    await expect(page.getByRole('radio', { name: 'Não enviar agora' })).toHaveAttribute('aria-checked', 'true');
-    // Sem anamnese escolhida não há dica; com ela e sem convite, a dica aparece.
-    await expect(page.getByText('O aluno responde quando entrar no app.')).toHaveCount(0);
-    await page.getByRole('checkbox', { name: 'Enviar convite de acesso ao app' }).click();
-    await page.getByRole('radio', { name: 'Anamnese esportiva', exact: true }).click();
-    await expect(page.getByText('O aluno responde quando entrar no app.')).toBeVisible();
-    await page.getByRole('radio', { name: 'Não enviar agora', exact: true }).click();
-    await page.getByRole('button', { name: 'Aceitar e cadastrar' }).click();
-
-    await expect(page.getByText('Inscrição aceita: o aluno foi cadastrado.', { exact: true })).toBeVisible();
-    const aceitar = pedidos.find((p) => p.caminho.endsWith('/aceitar'));
-    expect(aceitar?.corpo).toEqual({ convidar: false, anamneseQuestionarioId: null, versao: 3 });
-    expect(naoTratadas).toEqual([]);
-    expect(errosDaPagina).toEqual([]);
-  });
-
-  test(`Interessados: com muitas anamneses todas cabem no painel de aceite e a escolhida vai no corpo (${largura}px)`, async ({ page }) => {
-    await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = { id: INSCRICAO_ID, alunoId: ALUNO_NOVO, convite: null, anamneseId: 'n0000000-0000-4000-8000-000000000001' };
-    // Oito publicadas + "Não enviar agora" = nove opções, todas como botões no painel (a folha de escolha não funciona dentro dele).
-    const muitas = Array.from({ length: 8 }, (_, i) => ({ id: `q0000000-0000-4000-8000-0000000001${i}0`, nome: `Anamnese ${i + 1}`, padrao: i === 0 }));
-    const { pedidos, naoTratadas, errosDaPagina } = await abrirAceite(page, aceite, {
-      'GET /questionarios/opcoes': { corpo: muitas },
+    // A cortesia só existe sem pagamento confirmado (a API recusa com 409 PAGAMENTO_JA_CONFIRMADO).
+    const { pedidos, naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page, {
+      [`GET /inscricoes/${INSCRICAO_ID}`]: { corpo: { ...detalhe, pagamento: 'NAO_CONTROLADO' } },
     });
-    await expect(page.getByRole('radio', { name: 'Anamnese 1 (padrão)', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radio', { name: 'Anamnese 5', exact: true }).click();
-    await expect(page.getByText('Aceitar inscrição?')).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Anamnese 5', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('button', { name: 'Aceitar e cadastrar' }).click();
+    await folha.getByRole('radio', { name: 'Não enviar agora', exact: true }).click();
+    await expect(folha.getByRole('radio', { name: 'Não enviar agora' })).toHaveAttribute('aria-checked', 'true');
+    await folha.getByRole('radio', { name: /Sem cobrança/ }).click();
+    await expect(folha.getByText('Aceita como cortesia, sem plano nem cobrança.', { exact: false })).toBeVisible();
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
 
-    await expect(page.getByText('Inscrição aceita: o aluno foi cadastrado. Anamnese enviada.')).toBeVisible();
-    const aceitar = pedidos.find((p) => p.caminho.endsWith('/aceitar'));
-    expect(aceitar?.corpo).toEqual({ convidar: true, anamneseQuestionarioId: muitas[4].id, versao: 3 });
+    const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
+    await expect(feito.getByText('Pessoa Interessada agora é aluno da consultoria.')).toBeVisible();
+    await expect(feito.getByText(/Anamnese enviada|responda a anamnese/)).toHaveCount(0);
+    expect(aprovacoes(pedidos)[0].corpo).toEqual({ versao: 3, email: null, modoFinanceiro: 'CORTESIA', anamneseQuestionarioId: null });
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Interessados: o Instagram aparece no contato, com "Abrir Instagram", e o aceite diz que ele vai para o aluno (${largura}px)`, async ({ page }) => {
+  test(`Interessados: com muitas anamneses todas cabem na folha e a escolhida vai no corpo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = { id: INSCRICAO_ID, alunoId: ALUNO_NOVO, convite: null, anamneseId: null };
-    const { naoTratadas, errosDaPagina } = await abrirAceite(page, aceite, {
+    const muitas = Array.from({ length: 8 }, (_, i) => ({ id: `q0000000-0000-4000-8000-0000000001${i}0`, nome: `Anamnese ${i + 1}`, padrao: i === 0 }));
+    const { pedidos, naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page, { 'GET /questionarios/opcoes': { corpo: muitas } });
+    await expect(folha.getByRole('radio', { name: 'Anamnese 1 (padrão)', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await folha.getByRole('radio', { name: 'Anamnese 5', exact: true }).click();
+    await expect(folha.getByRole('radio', { name: 'Anamnese 5', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Aluno aprovado' })).toBeVisible();
+    expect((aprovacoes(pedidos)[0].corpo as { anamneseQuestionarioId: string }).anamneseQuestionarioId).toBe(muitas[4].id);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Interessados: o Instagram aparece no contato, com "Abrir Instagram", e a aprovação diz que ele vai para o aluno (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page, {
       [`GET /inscricoes/${INSCRICAO_ID}`]: { corpo: { ...detalhe, instagram: 'pessoa.interessada' } },
     });
-    await expect(page.getByText('com o nome, o e-mail e o Instagram da inscrição', { exact: false })).toBeVisible();
-    await expect(page.getByText('Instagram: @pessoa.interessada (vai para as redes do aluno)')).toBeVisible();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    await expect(folha.getByText('Cadastra Pessoa Interessada como aluno, com o WhatsApp e o Instagram da inscrição.', { exact: false })).toBeVisible();
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(page.getByLabel('Instagram: @pessoa.interessada')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir Instagram' })).toBeVisible();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Interessados: sem Instagram o contato mostra "—", sem botão, e o aceite não o cita (${largura}px)`, async ({ page }) => {
+  test(`Interessados: sem Instagram o contato mostra "—", sem botão, e a aprovação não o cita (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = { id: INSCRICAO_ID, alunoId: ALUNO_NOVO, convite: null, anamneseId: null };
-    const { naoTratadas, errosDaPagina } = await abrirAceite(page, aceite);
-    await expect(page.getByText('Pessoa Interessada vira aluno da consultoria, com o nome e o e-mail da inscrição. O app não confere pagamento.')).toBeVisible();
-    await expect(page.getByText(/^Instagram: @/)).toHaveCount(0);
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    const { naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page);
+    await expect(folha.getByText('Cadastra Pessoa Interessada como aluno, com o WhatsApp da inscrição.', { exact: false })).toBeVisible();
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(page.getByLabel('Instagram: —')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir Instagram' })).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Interessados: anamnese indisponível no aceite avisa, recarrega as opções e reabre o painel (${largura}px)`, async ({ page }) => {
+  test(`Interessados: anamnese indisponível na aprovação avisa, recarrega as opções e a folha continua aberta (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const aceite: AceiteInscricao = { id: INSCRICAO_ID, alunoId: ALUNO_NOVO, convite: null, anamneseId: 'n0000000-0000-4000-8000-000000000001' };
     let tentativas = 0;
     let buscasDeOpcoes = 0;
-    const { pedidos, naoTratadas, errosDaPagina } = await abrirAceite(page, aceite, {
+    const { pedidos, naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page, {
       'GET /questionarios/opcoes': (_p, route) => {
         buscasDeOpcoes += 1;
         // Na segunda busca a esportiva (a escolhida) já não está publicada.
@@ -501,27 +539,25 @@ for (const largura of [390, 1280]) {
           ? [{ id: Q_ESPORTIVA, nome: 'Anamnese esportiva', padrao: false }, { id: Q_GERAL, nome: 'Anamnese geral', padrao: true }]
           : [{ id: Q_GERAL, nome: 'Anamnese geral', padrao: true }]);
       },
-      [`POST /inscricoes/${INSCRICAO_ID}/aceitar`]: (_p, route) => {
+      [`POST /inscricoes/${INSCRICAO_ID}/aprovar`]: (_p, route) => {
         tentativas += 1;
         if (tentativas === 1) {
           const { status, corpo } = erroApi(409, 'Essa anamnese não está disponível.', 'QUESTIONARIO_INDISPONIVEL');
           return json(route, corpo, status);
         }
-        return json(route, aceite);
+        return json(route, aprovacao(true));
       },
     });
-    await page.getByRole('radio', { name: 'Anamnese esportiva', exact: true }).click();
-    await page.getByRole('button', { name: 'Aceitar e cadastrar' }).click();
+    await folha.getByRole('radio', { name: 'Anamnese esportiva', exact: true }).click();
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
 
     await expect(page.getByText('Essa anamnese não está mais disponível. Escolha outra.')).toBeVisible();
-    await expect(page.getByText('Aceitar inscrição?')).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Anamnese esportiva', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: 'Anamnese geral (padrão)', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('button', { name: 'Aceitar e cadastrar' }).click();
+    await expect(folha.getByRole('radio', { name: 'Anamnese esportiva', exact: true })).toHaveCount(0);
+    await expect(folha.getByRole('radio', { name: 'Anamnese geral (padrão)', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
 
-    await expect(page.getByText('Inscrição aceita: o aluno foi cadastrado. Anamnese enviada.')).toBeVisible();
-    const envios = pedidos.filter((p) => p.caminho.endsWith('/aceitar'));
-    expect(envios.map((p) => (p.corpo as { anamneseQuestionarioId: string | null }).anamneseQuestionarioId)).toEqual([Q_ESPORTIVA, Q_GERAL]);
+    await expect(page.getByRole('dialog', { name: 'Aluno aprovado' })).toBeVisible();
+    expect(aprovacoes(pedidos).map((p) => (p.corpo as { anamneseQuestionarioId: string | null }).anamneseQuestionarioId)).toEqual([Q_ESPORTIVA, Q_GERAL]);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

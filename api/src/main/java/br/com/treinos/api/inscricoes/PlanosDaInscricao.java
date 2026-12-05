@@ -35,10 +35,14 @@ class PlanosDaInscricao {
         this.pagamentos = pagamentos;
     }
 
-    /** Planos ativos na ordem do Financeiro (nome, sem diferença de caixa); o valor só com {@code comPreco}. Só id, nome, periodicidade e preço. */
+    /**
+     * Planos ativos na ordem do Financeiro (nome, sem diferença de caixa) que o treinador deixou à mostra na inscrição
+     * ({@code mostrarNaInscricao}: o plano interno nunca sai); o valor só com {@code comPreco}. Só id, nome, periodicidade e preço.
+     */
     List<PlanoDaPagina> ativos(boolean comPreco) {
         if (!pagamentos.habilitado()) return List.of();
         return planos.listar(false).stream()
+                .filter(PlanoComercial::isMostrarNaInscricao)
                 .map(p -> new PlanoDaPagina(p.getId(), p.getNome(), periodicidade(p.getPeriodicidade()),
                         comPreco ? p.getValorCentavos() : null))
                 .toList();
@@ -55,9 +59,13 @@ class PlanosDaInscricao {
         };
     }
 
-    /** 422 {@code INSCRICAO_INVALIDA} no campo {@code planoComercialId} se o id não é de plano ativo desta consultoria. */
+    /**
+     * 422 {@code INSCRICAO_INVALIDA} no campo {@code planoComercialId} se o id não é de plano ativo desta consultoria e à mostra na
+     * inscrição (plano interno ou arquivado tem a mesma resposta de id inexistente).
+     */
     void exigirAtivo(UUID id) {
-        boolean ativo = pagamentos.habilitado() && planos.findById(id).filter(p -> !p.isArquivado()).isPresent();
+        boolean ativo = pagamentos.habilitado() && planos.findById(id)
+                .filter(p -> !p.isArquivado() && p.isMostrarNaInscricao()).isPresent();
         if (!ativo) {
             throw new ValidacaoException("Confira os campos.", "INSCRICAO_INVALIDA",
                     List.of(new FieldError("planoComercialId", PLANO_INVALIDO)));

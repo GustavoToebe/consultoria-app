@@ -4,6 +4,8 @@ import type {
 import type { RascunhoAtualizacao } from '../offline/repositorioLocal';
 import { enderecoParaLeitura } from './cadastroDoAluno';
 import { dataParaTela, numeroParaTela, SEM_DADO } from './formatos';
+import { linkDoWhatsAppComTexto, primeiroNome } from './inscricoes';
+import { codigoDoFragmento } from './linkDeConvite';
 import { ROTULO_DO_SEXO, sexoDoCampo } from './sexo';
 
 /**
@@ -126,4 +128,54 @@ export function seloDaAlteracao(a: Pick<AlteracaoDoCadastro, 'situacao' | 'autom
 export function textoParaRevisar(n: number | null | undefined): string | null {
   if (!n) return null;
   return n === 1 ? '1 alteração do cadastro para revisar' : `${n} alterações do cadastro para revisar`;
+}
+
+// ---------------------------------------------------------------- link de uso único (04/12, D8 e D9)
+
+/**
+ * Link `APP_URL/anamnese#codigo=...`: o código vai só no fragmento (não chega ao servidor, ao log nem ao Referer) e vale uma
+ * vez, enquanto a anamnese está `PENDENTE`; responder (logado ou pelo link), dispensar ou renovar o invalida. A API só o
+ * entrega na criação e em `POST /anamneses/{id}/link`: o app nunca o guarda nem o escreve em log, caminho ou query.
+ */
+export const CAMINHO_DA_ANAMNESE_PUBLICA = '/anamnese';
+
+/** O link tem a forma esperada (https, ou http só em localhost, e `/anamnese#codigo=<algo>`): confere antes de copiar ou abrir no WhatsApp. */
+export function ehLinkDaAnamnese(link: string | null | undefined): boolean {
+  if (!link) return false;
+  const i = link.indexOf('#');
+  if (i < 0) return false;
+  try {
+    const url = new URL(link.slice(0, i));
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return (url.protocol === 'https:' || (local && url.protocol === 'http:')) && url.pathname === CAMINHO_DA_ANAMNESE_PUBLICA && codigoDoFragmento(link.slice(i)) !== '';
+  } catch {
+    return false;
+  }
+}
+
+/** Código do fragmento da página `/anamnese` (vazio = sem link: a tela diz "Link inválido ou já usado"). */
+export const codigoDaAnamnese = (fragmento: string | null | undefined): string => codigoDoFragmento(fragmento ?? '');
+
+/** Só a anamnese `PENDENTE` tem link; respondida, dispensada ou revisada, não. */
+export const podeTerLink = (a: Pick<AnamneseResumo, 'situacao'>): boolean => a.situacao === 'PENDENTE';
+
+export const ROTULO_ENVIAR_E_COPIAR_LINK = 'Enviar e copiar link';
+export const ROTULO_COPIAR_LINK = 'Copiar link';
+export const ROTULO_ENVIAR_NO_WHATSAPP = 'Enviar no WhatsApp';
+export const ROTULO_RENOVAR_LINK = 'Gerar novo link';
+export const AVISO_DO_LINK_COPIADO = 'Link copiado. Ele vale uma vez e deixa de valer quando o aluno responder.';
+export const AVISO_DO_LINK_RENOVADO = 'Novo link gerado. O anterior deixou de valer.';
+export const MOTIVO_SEM_LINK = 'Só a anamnese aguardando resposta tem link.';
+export const MOTIVO_SEM_TELEFONE_DA_ANAMNESE = 'Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.';
+
+/** Mensagem pronta para o WhatsApp (sem emoji); só nome, consultoria e o link de uso único. */
+export function mensagemDaAnamneseNoWhatsApp(d: { nome: string | null | undefined; consultoria: string | null | undefined; link: string }): string {
+  const nome = primeiroNome(d.nome);
+  const consultoria = d.consultoria?.trim() || 'sua consultoria';
+  return `Oi${nome ? `, ${nome}` : ''}! Para montar o seu acompanhamento na ${consultoria}, responda a anamnese por este link (ele vale uma vez): ${d.link}`;
+}
+
+/** `wa.me/55...` com a mensagem; `null` sem telefone válido ou link fora da forma esperada. */
+export function linkDoWhatsAppDaAnamnese(telefone: string | null | undefined, mensagem: string, link: string): string | null {
+  return ehLinkDaAnamnese(link) ? linkDoWhatsAppComTexto(telefone, mensagem) : null;
 }

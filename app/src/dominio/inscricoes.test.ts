@@ -202,14 +202,25 @@ describe('formulário público', () => {
     expect(corpoDaInscricao(ok, true, null, 'abc123').textoVersao).toBe('abc123');
   });
 
+  it('Ficha rápida: com `emailObrigatorio` o e-mail visível é exigido (escondido, não)', () => {
+    const sem = { ...ok, email: '' };
+    expect(errosDaInscricao(sem, false, false)).toEqual({});
+    expect(errosDaInscricao(sem, false, false, TODOS_OS_CAMPOS, true)).toEqual({ email: 'Informe o seu e-mail.' });
+    expect(errosDaInscricao({ ...ok, email: 'sem-arroba' }, false, false, TODOS_OS_CAMPOS, true)).toEqual({ email: 'E-mail inválido.' });
+    expect(errosDaInscricao(sem, false, false, ['SEXO'], true)).toEqual({});
+    expect(errosDoContato(sem, TODOS_OS_CAMPOS, true)).toEqual({ email: 'Informe o seu e-mail.' });
+  });
+
   it('Instagram opcional: usuário, @usuario ou link vão como digitados (sem espaços); em branco vai nulo; inválido é erro no campo', () => {
     expect(errosDaInscricao({ ...ok, instagram: '@pessoa.ficticia' }, false, false)).toEqual({});
     expect(errosDaInscricao({ ...ok, instagram: 'https://www.instagram.com/pessoa_ficticia/' }, false, false)).toEqual({});
     expect(errosDaInscricao({ ...ok, instagram: 'tiktok.com/@pessoa' }, false, false).instagram).toBe('Use @usuario ou o link do perfil no Instagram.');
     expect(errosDaInscricao({ ...ok, instagram: 'a'.repeat(201) }, false, false).instagram).toBe('Use até 200 caracteres.');
-    // Não se esconde: vale mesmo sem nenhum campo fixo visível.
-    expect(errosDaInscricao({ ...ok, instagram: 'com espaço' }, false, false, []).instagram).toBeDefined();
-    expect(corpoDaInscricao({ ...ok, instagram: '  @pessoa.ficticia ' }, false, null, null, null, []).instagram).toBe('@pessoa.ficticia');
+    // Escondido (campo INSTAGRAM fora dos visíveis): nada é conferido nem enviado.
+    expect(errosDaInscricao({ ...ok, instagram: 'com espaço' }, false, false, []).instagram).toBeUndefined();
+    expect(corpoDaInscricao({ ...ok, instagram: '@pessoa.ficticia' }, false, null, null, null, []).instagram).toBeNull();
+    expect(errosDaInscricao({ ...ok, instagram: 'com espaço' }, false, false, ['INSTAGRAM']).instagram).toBeDefined();
+    expect(corpoDaInscricao({ ...ok, instagram: '  @pessoa.ficticia ' }, false, null, null, null, ['INSTAGRAM']).instagram).toBe('@pessoa.ficticia');
     expect(corpoDaInscricao({ ...ok, instagram: '   ' }, false, null).instagram).toBeNull();
   });
 
@@ -267,6 +278,7 @@ describe('formulário público em duas partes', () => {
   it('sem nada além do contato a página fica numa parte só', () => {
     expect(temSegundaParte(TODOS_OS_CAMPOS, null)).toBe(true);
     expect(temSegundaParte(['EMAIL'], null)).toBe(false);
+    expect(temSegundaParte(['EMAIL', 'INSTAGRAM'], null)).toBe(false);
     expect(temSegundaParte([], null)).toBe(false);
     expect(temSegundaParte(['EMAIL'], { instrucoes: [], secoes: [{ uid: 's', titulo: 'Vazia', perguntas: [] }] })).toBe(false);
     expect(temSegundaParte([], perguntas)).toBe(true);
@@ -284,7 +296,8 @@ describe('formulário público em duas partes', () => {
     expect(errosDoContato({ ...ok, objetivo: 'a'.repeat(501) })).toEqual({});
     expect(errosDoContato({ ...ok, email: 'sem-arroba' })).toEqual({ email: 'E-mail inválido.' });
     expect(errosDoContato({ ...ok, email: 'sem-arroba' }, ['SEXO'])).toEqual({});
-    expect(errosDoContato({ ...ok, instagram: 'com espaço' }, ['SEXO'])).toEqual({ instagram: 'Use @usuario ou o link do perfil no Instagram.' });
+    expect(errosDoContato({ ...ok, instagram: 'com espaço' }, ['SEXO'])).toEqual({});
+    expect(errosDoContato({ ...ok, instagram: 'com espaço' }, ['INSTAGRAM'])).toEqual({ instagram: 'Use @usuario ou o link do perfil no Instagram.' });
     expect(parteComErro({ instagram: 'Perfil inválido.' })).toBe(1);
   });
 

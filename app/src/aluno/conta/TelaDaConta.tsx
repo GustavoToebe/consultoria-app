@@ -12,8 +12,10 @@ import {
 } from '../../dominio/contaDoAluno';
 import { situacaoDoConvite } from '../../dominio/convidarAmigo';
 import { nomeParaColegas } from '../../dominio/perfilDaComunidade';
+import { formaDeMudarASenha } from '../../dominio/trocaDeSenha';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTemSenha } from '../../sessao/useTemSenha';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -41,6 +43,7 @@ import { useAvisoAoSair } from '../useAvisoAoSair';
 import { CabecalhoDoPerfil } from './CabecalhoDoPerfil';
 import { DetalheMeuPerfil } from './DetalheMeuPerfil';
 import { DetalheMeusDados } from './DetalheMeusDados';
+import { FolhaCriarSenha } from './FolhaCriarSenha';
 import { FolhaTrocarSenha } from './FolhaTrocarSenha';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
@@ -58,7 +61,7 @@ const semConexao = (erro: unknown) => erro instanceof ErroApi && erro.semConexao
  * título no próprio cartão, na ordem de `dominio/contaDoAluno.SECOES_DA_CONTA`: Perfil (a foto, que troca a foto, nome,
  * e-mail, selo da situação do plano e as linhas "Meus dados" e "Perfil na comunidade"; o Ciclo logo abaixo), Sua consultoria
  * (WhatsApp e redes; só com algum dos dois), Meu plano (com os lembretes), Meus contratos, Convidar um amigo, App, Privacidade,
- * Conta (Trocar senha e Sair) e, por último e sozinho, "Excluir minha conta" (zona de perigo, longe do Sair). A tela lê
+ * Conta (Trocar senha, ou "Criar senha" para quem só entra pelo código do e-mail, e Sair) e, por último e sozinho, "Excluir minha conta" (zona de perigo, longe do Sair). A tela lê
  * uma vez o que as linhas, o cabeçalho e as folhas mostram (meus dados, perfil da Comunidade, convite e uso das fotos) e passa
  * a eles. Os detalhes (Meu perfil, Meus dados, Trocar senha, Aparência) abrem em folha: painel à direita no PC, folha de baixo
  * no celular; ficam fora do arranjo, para cruzar a largura não perder o que foi digitado. Na web (contêiner do treinador) os
@@ -79,6 +82,9 @@ export function TelaDaConta() {
   const [confirmandoSaida, setConfirmandoSaida] = useState(false);
   const avisoAoSair = useAvisoAoSair();
   const { width } = useWindowDimensions();
+  // Lido uma vez aqui e passado às linhas e folhas (04/12, D15): sem senha, "Criar senha" e a exclusão por código.
+  const { temSenha, recarregar: recarregarSenha } = useTemSenha();
+  const criarSenha = formaDeMudarASenha(temSenha) === 'CRIAR';
 
   const dados = useCarregar(online ? 'aluno-meus-dados' : null, () => meusDados());
   const perfil = useCarregar(online ? 'aluno-perfil-comunidade' : null, () => meuPerfilDaComunidade());
@@ -167,11 +173,13 @@ export function TelaDaConta() {
     // Sem sessão no servidor (modo offline) só o "Sair": trocar a senha e excluir a conta são no servidor.
     seguranca: () => (
       <SecaoDaConta chave="seguranca" titulo={titulo('seguranca')}>
-        {sessao.offline ? null : <LinhaDaConta titulo="Trocar senha" Icone={KeyRound} aoTocar={() => setAberto('senha')} />}
+        {sessao.offline ? null : criarSenha ? (
+          <LinhaDaConta titulo="Criar senha" resumo="Você entra pelo código do e-mail. Crie uma senha se quiser." Icone={KeyRound} aoTocar={() => setAberto('senha')} />
+        ) : <LinhaDaConta titulo="Trocar senha" Icone={KeyRound} aoTocar={() => setAberto('senha')} />}
         <LinhaDaConta titulo="Sair" rotulo="Sair" Icone={LogOut} semSeta aoTocar={() => setConfirmandoSaida(true)} />
       </SecaoDaConta>
     ),
-    perigo: () => <SecaoDaConta chave="perigo"><LinhaExcluirConta /></SecaoDaConta>,
+    perigo: () => <SecaoDaConta chave="perigo"><LinhaExcluirConta temSenha={temSenha} /></SecaoDaConta>,
   };
   // Na ordem de leitura (o DOM e o celular seguem esta ordem); a coluna de cada uma sai da altura medida.
   const pecas: PecaMedida[] = secoes.map((s) => ({ chave: s.chave, coluna: s.coluna, conteudo: conteudo[s.chave]() }));
@@ -188,7 +196,8 @@ export function TelaDaConta() {
         aviso={avisoAoSair} />
       {detalhe === 'perfil' ? <DetalheMeuPerfil perfil={perfil} dados={dados} online={online} focarReservar={pedidoDoAtalho} aoFechar={fechar} /> : null}
       {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} /> : null}
-      {detalhe === 'senha' ? <FolhaTrocarSenha aoFechar={fechar} /> : null}
+      {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
+      {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
       <Folha visivel={detalhe === 'aparencia'} lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
         <PreferenciasDoApp comTitulo={false} extras={<><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>

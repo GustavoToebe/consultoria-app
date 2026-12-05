@@ -231,14 +231,15 @@ for (const largura of [390, 1280]) {
   test(`${largura}px: acesso em lista, o e-mail uma vez com o copiar e o último login em Brasília, com a data exata`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, { largura });
     const acesso = page.getByLabel('Acesso ao app', { exact: true });
-    await expect(acesso.getByLabel('Situação: Com acesso', { exact: true })).toBeVisible();
-    await expect(acesso.getByText(/Entra com/)).toHaveCount(0);
+    await expect(acesso.getByLabel('Situação: Acesso liberado', { exact: true })).toBeVisible();
     await expect(acesso.getByText(ALUNO.email)).toHaveCount(1);
     await expect(acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })).toBeVisible();
     await expect(acesso.getByLabel('Último login: 17/10 12:30 (17/10/2026 às 12:30)', { exact: true })).toBeVisible();
     await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
     await expect(acesso.getByText('••••••', { exact: true })).toBeVisible();
-    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toBeVisible();
+    // 04/12 (D5): a senha provisória é contingência no ⋯; a Situação liberada traz o envio do acesso pelo WhatsApp.
+    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+    await expect(acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 
@@ -293,7 +294,7 @@ for (const [largura, tema] of [[1280, 'CLARO'], [1280, 'ESCURO'], [390, 'CLARO']
     await expect(page.getByLabel('Vigência de 16/09/2026 a 16/10/2026: encerrado em 16/10/2026')).toBeVisible();
     await expect(page.getByText(/Vencida há|dias? restantes?/)).toHaveCount(0);
     // Sem alerta de renovação não há "Avisar no WhatsApp".
-    await expect(page.getByRole('button', { name: /WhatsApp/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Avisar no WhatsApp/ })).toHaveCount(0);
     if (process.env.CAPTURAS) {
       await texto.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${process.env.CAPTURAS}/ficha-encerrado-${largura}-${tema.toLowerCase()}.png` });

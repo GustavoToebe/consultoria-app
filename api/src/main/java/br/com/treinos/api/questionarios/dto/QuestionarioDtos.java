@@ -55,11 +55,21 @@ public final class QuestionarioDtos {
     /** Opção de escolha no aluno e na pasta: só questionários publicados e não arquivados. */
     public record OpcaoQuestionario(UUID id, String nome, boolean padrao) { }
 
-    /** {@code finalidade} nula = ATUALIZACAO. Anamnese só começa em branco (não há modelo da plataforma). */
+    /**
+     * Modelo da plataforma (só com {@code origem = FABRICA}): {@code PADRAO} é o de atualização; {@code ANAMNESE_COMPLETA} e
+     * {@code ANAMNESE_ESSENCIAL} são de anamnese; {@code INSCRICAO_CAPTACAO} e {@code INSCRICAO_FICHA_RAPIDA}, de inscrição.
+     */
+    public enum ModeloFabrica { PADRAO, ANAMNESE_COMPLETA, ANAMNESE_ESSENCIAL, INSCRICAO_CAPTACAO, INSCRICAO_FICHA_RAPIDA }
+
+    /**
+     * {@code finalidade} nula = ATUALIZACAO. {@code origem = FABRICA} copia um modelo da plataforma para o rascunho: {@code modeloFabrica}
+     * nulo vale o primeiro da finalidade (PADRAO, ANAMNESE_COMPLETA, INSCRICAO_CAPTACAO); modelo de outra finalidade = 400; com {@code VAZIO},
+     * {@code modeloFabrica} tem de vir nulo (400).
+     */
     public record CriarRequest(@NotBlank @Size(max = 120) String nome, @Size(max = 400) String descricao,
-                               @NotNull Origem origem, Finalidade finalidade) {
+                               @NotNull Origem origem, Finalidade finalidade, ModeloFabrica modeloFabrica) {
         public CriarRequest(String nome, String descricao, Origem origem) {
-            this(nome, descricao, origem, null);
+            this(nome, descricao, origem, null, null);
         }
     }
 

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { ConfiguracaoInscricao, InscricaoPublica } from '../src/api/inscricoesTipos';
 import type { ConteudoQuestionario, QuestionarioDetalhe, QuestionarioResumo } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { CONFIG as CONFIG_DO_LINK } from './editor-questionario.dados';
 import { CAMPOS_FIXOS, CODIGO, contagensFalsas, detalheFalso, paginaPublica, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -155,6 +156,8 @@ for (const largura of [390, 1280]) {
         json(route, { ...CONFIG, camposOcultos: (p.corpo as { camposOcultos: string[] }).camposOcultos, versao: 5 }),
       'GET /questionarios': (p, route) => json(route, p.busca.get('finalidade') === 'INSCRICAO' ? [PADRAO] : []),
       [`GET /questionarios/${QUESTIONARIO_ID}`]: { corpo: detalhe },
+      // O editor da Inscrição lê a configuração do link do formulário (F5).
+      [`GET /questionarios/${QUESTIONARIO_ID}/link`]: { corpo: CONFIG_DO_LINK },
     });
     await page.goto('/treinador/planejamento?aba=inscricao');
     await expect(page.getByText('Campos fixos da página')).toBeVisible();
@@ -165,9 +168,8 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/inscricoes/configuracao/campos-ocultos').length).toBe(1);
     expect(pedidos.find((p) => p.metodo === 'PUT')?.corpo).toEqual({ camposOcultos: ['EMAIL'], versao: 4 });
     await expect(page.getByRole('switch', { name: 'Mostrar "E-mail"' })).not.toBeChecked();
-    // O Instagram é fixo e não se esconde: não tem interruptor, só a frase do cartão.
-    await expect(page.getByText(/Nome, WhatsApp, Instagram \(opcional\) e a ciência/)).toBeVisible();
-    await expect(page.getByRole('switch', { name: /Instagram/ })).toHaveCount(0);
+    // O Instagram também se esconde (D2 de 04/12): tem o próprio interruptor, ligado por padrão.
+    await expect(page.getByRole('switch', { name: 'Mostrar "Instagram"' })).toBeChecked();
 
     await page.getByRole('button', { name: 'Editar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Perguntas da inscrição', level: 1 })).toBeVisible();
@@ -225,6 +227,8 @@ for (const largura of [390, 1280]) {
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
       'GET /inscricoes/configuracao': { corpo: CONFIG },
       [`GET /questionarios/${QUESTIONARIO_ID}`]: { corpo: detalhe },
+      // O editor da Inscrição lê a configuração do link do formulário (F5).
+      [`GET /questionarios/${QUESTIONARIO_ID}/link`]: { corpo: CONFIG_DO_LINK },
     });
     await page.goto(`/treinador/planejamento/questionario/${QUESTIONARIO_ID}`);
     await expect(page.getByRole('heading', { name: 'Perguntas da inscrição', level: 1 })).toBeVisible();

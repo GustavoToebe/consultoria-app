@@ -18,6 +18,11 @@ import { BlocoDaDivisao } from './BlocoDaDivisao';
 
 /** Quatro colunas curtas cabem no celular; só abaixo disso a tabela vira cartões. */
 const LARGURA_MINIMA_TABELA = 280;
+/**
+ * Largura mínima de Carga, Reps e Séries (em px, antes do tamanho do texto): o cabeçalho é maiúsculo e espaçado, e sem
+ * isso o da última coluna invadia o da anterior (capturas de 04/12, 360 e 390 px). A 390 px sobram ~132 px para as três.
+ */
+const MINIMOS = { carga: 46, reps: 35, series: 47 };
 
 /**
  * Cargas por divisão (treinador e aluno): um bloco por divisão, com a letra e a cor dela (A azul, B magenta, C ciano…,
@@ -36,6 +41,9 @@ export function CargasPorDivisao({ divisoes, letras: dadas, nascemAbertas = fals
   // A série por etapa sem carga comum mostra os blocos ("carga variável" ou "—"): não é só preparação.
   const temSoPreparacao = divisoes.some((d) => d.exercicios.some((e) => e.linhas.some((l) => l.carga === null && !l.semCarga && l.etapas === null)));
   const larguraData = larguraDaData(fatorTexto);
+  const minimos = { carga: Math.ceil(MINIMOS.carga * fatorTexto), reps: Math.ceil(MINIMOS.reps * fatorTexto), series: Math.ceil(MINIMOS.series * fatorTexto) };
+  // Padding da linha (24) e 3 vãos (24) mais a data e as três mínimas: se não couber, vira cartões em vez de cortar.
+  const larguraMinimaDaTabela = Math.max(LARGURA_MINIMA_TABELA, 48 + larguraData + minimos.carga + minimos.reps + minimos.series);
   const animar = usePrimeiraLista(divisoes.length > 0, divisoes.map((d) => d.chave).join('|'));
   const chaves = divisoes.map((d) => d.chave);
   const secoes = useSecoesAbertas(chaves, nascemAbertas ? chaves : []);
@@ -60,12 +68,12 @@ export function CargasPorDivisao({ divisoes, letras: dadas, nascemAbertas = fals
                   rotulo={`Cargas de ${e.nome}`}
                   linhas={[...e.linhas].reverse().map((l, i) => ({ ...l, chave: `${l.data}-${i}` }))}
                   chave={(l) => l.chave}
-                  larguraMinima={LARGURA_MINIMA_TABELA}
+                  larguraMinima={larguraMinimaDaTabela}
                   colunas={[
                     { chave: 'data', titulo: 'Data', largura: larguraData, principal: true, render: (l) => <Texto numerico style={estilos.forte}>{dataParaTela(l.data)}</Texto> },
-                    { chave: 'carga', titulo: 'Carga', flex: 1.8, alinhar: 'direita', render: (l) => <Texto numerico style={estilos.carga}>{textoCarga(l, unidade)}</Texto> },
-                    { chave: 'reps', titulo: 'Reps', flex: 1.3, alinhar: 'direita', render: (l) => <Texto numerico>{l.etapas ?? l.repeticoes ?? '—'}</Texto> },
-                    { chave: 'series', titulo: 'Séries', flex: 0.8, alinhar: 'direita', render: (l) => <Texto numerico variante="suave">{l.series}</Texto> },
+                    { chave: 'carga', titulo: 'Carga', flex: 1.8, minimo: minimos.carga, alinhar: 'direita', render: (l) => <Texto numerico style={estilos.carga}>{textoCarga(l, unidade)}</Texto> },
+                    { chave: 'reps', titulo: 'Reps', flex: 1.3, minimo: minimos.reps, alinhar: 'direita', render: (l) => <Texto numerico>{l.etapas ?? l.repeticoes ?? '—'}</Texto> },
+                    { chave: 'series', titulo: 'Séries', flex: 0.8, minimo: minimos.series, alinhar: 'direita', render: (l) => <Texto numerico variante="suave">{l.series}</Texto> },
                   ]}
                   detalhe={(l) => detalheDaLinha(l, cores.atencao, unidade)}
                 />

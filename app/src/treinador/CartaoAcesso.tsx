@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { Copy, Ellipsis } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import {
   definirAcessoDoAluno, definirPausaAutomatica, desativarAcessoDoAluno, gerarConvite, listarCobrancasDoAluno, pausarAcessoDoAluno, reativarAcessoDoAluno,
@@ -10,7 +11,8 @@ import {
 import type { AlunoDetalhe, ConviteGerado } from '../api/tipos';
 import { seloDoAcesso } from '../dominio/cadastroDoAluno';
 import {
-  acoesDoAcesso, ehFinanceiroIndisponivel, MENSAGEM_FINANCEIRO_INDISPONIVEL, motivoDoAcesso, notaDoAcessoDesativado, TEXTO_NUNCA_PAUSA, textoDoEmailAlterado,
+  acessoPorEmail, acoesDoAcesso, ehFinanceiroIndisponivel, linkDeAcessoNoWhatsApp, MENSAGEM_FINANCEIRO_INDISPONIVEL, mensagemDeAcessoNoWhatsApp,
+  MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_SEM_ACESSO, notaDoAcessoDesativado, TEXTO_NUNCA_PAUSA, textoDoEmailAlterado,
   textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from '../dominio/acessoAoApp';
 import { dataHoraParaTela } from '../dominio/formatos';
@@ -26,6 +28,7 @@ import { Cartao } from '../ui/Cartao';
 import { MensagemErro } from '../ui/Estados';
 import { IconeBotao } from '../ui/IconeBotao';
 import { errosPorCampo } from '../ui/erros';
+import { iconeWhatsApp } from '../ui/IconeWhatsApp';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
@@ -51,10 +54,15 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * pausado, ficam (o aluno continua entrando). Desde 30/11 (`docs/planos/inadimplencia.md`): no ⋯, "Nunca pausar
  * automaticamente este aluno" e o desfazer (`FINANCEIRO_ALTERAR`, `PUT /alunos/{id}/pausa-automatica`), e a linha "Pausa
  * automática: Nunca pausa automaticamente" quando a exceção vale; a cobrança vencida do "Pausar" vem das cobranças do aluno.
+ * Desde 04/12 (D5 de `docs/planos/onboarding-otp-anamnese-04-12.md`): o aluno com e-mail ganha a conta sem senha e entra pelo
+ * código do e-mail. Conta liberada mostra "Acesso liberado" com a forma de entrar na nota (`dominio/acessoAoApp.acessoPorEmail`)
+ * e "Enviar acesso no WhatsApp" (mensagem pronta; sem telefone, desabilitado com o motivo, e "Copiar mensagem de acesso"); a
+ * senha provisória e o link de convite viram contingência no ⋯ (o convite só para conta ainda sem senha). Sem conta, a nota
+ * diz o caminho (e-mail do cadastro, convite ou senha provisória) e "Cadastrar e-mail"/"Corrigir e-mail" abre a ficha editando.
  */
 export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void }) {
   const { avisar } = useAviso();
-  const { pode, pagamentosHabilitados } = useSessao();
+  const { pode, pagamentosHabilitados, marca } = useSessao();
   const [convite, setConvite] = useState<ConviteGerado | null>(null);
   const [gerando, setGerando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -156,21 +164,44 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
     );
   };
 
-  const selo = seloDoAcesso(aluno);
   // Inativo ou anonimizado: o acesso não muda daqui (reativar primeiro).
   const podeAgir = aluno.ativo && !aluno.anonimizado;
+  // Acesso pelo e-mail (04/12, D5): conta liberada (sem desativar nem senha provisória pendente) é "Acesso liberado", com a forma
+  // de entrar na nota; inativo, anonimizado, desativado, pausado e "Aguardando primeiro acesso" seguem o selo de sempre.
+  const acesso = acessoPorEmail(aluno);
+  const liberado = podeAgir && acesso.situacao === 'LIBERADO' && !aluno.aguardandoPrimeiroAcesso;
+  const selo = liberado ? acesso.selo : seloDoAcesso(aluno);
   // Com o formulário aberto as ações das linhas saem (ele diz o que fazer); voltam ao salvar ou cancelar.
   const comAcoes = podeAgir && !definindo && pode('ALUNO_CONVITE');
   // Desativado pela equipe só cabe reativar (a API recusa senha, e-mail e convite); pausado por atraso, a conta segue.
   const naConta = comAcoes && aluno.temAcesso && motivo !== 'MANUAL';
   const notaDoMotivo = motivo && podeAgir ? notaDoAcessoDesativado(motivo, aluno.acessoDesativadoEm) : undefined;
   const pausaAutomatica = acoes.pausaAutomatica;
-  const comMenu = !definindo && (!!acoes.pausar || acoes.desativar || !!pausaAutomatica);
+  // A senha provisória e o convite viram contingência no ⋯ de quem já tem conta (D5); o convite só serve à conta sem senha.
+  const comMenu = !definindo && (naConta || !!acoes.pausar || acoes.desativar || !!pausaAutomatica);
   const validoAte = convite?.expiraEm ?? aluno.conviteExpiraEm ?? null;
   const conviteAnterior = !convite && !!aluno.conviteExpiraEm;
-  const rotuloDaSenha = aluno.temAcesso ? (aluno.aguardandoPrimeiroAcesso ? 'Definir outra senha' : 'Definir nova senha') : 'Definir e-mail e senha';
+  const rotuloDaSenha = 'Definir e-mail e senha';
   const ultimo = ultimoLoginNaLinha(aluno.ultimoAcesso);
   const email = aluno.emailDeAcesso?.trim() || null;
+  // "Enviar acesso no WhatsApp": a mensagem pronta do domínio (só nome, consultoria, e-mail de acesso e o link de entrar).
+  const enviarAcesso = liberado && comAcoes && email;
+  const mensagem = enviarAcesso
+    ? mensagemDeAcessoNoWhatsApp({ nome: aluno.nome, consultoria: marca?.nome, email, comSenha: aluno.temSenhaDefinida === true }) : '';
+  const linkWhatsApp = enviarAcesso ? linkDeAcessoNoWhatsApp(aluno.telefone, mensagem) : null;
+  // Sem conta e sem desativação: o caminho é o e-mail do cadastro (ao salvar a ficha com um e-mail livre o acesso é liberado),
+  // o convite ou a senha provisória. Com e-mail no cadastro e sem conta, ou ele é de outra conta, ou o aluno é de antes do
+  // acesso pelo e-mail: o texto não afirma qual.
+  const semConta = !aluno.temAcesso && !motivo && comAcoes && !convite;
+  const notaSemConta = aluno.email
+    ? 'O e-mail do cadastro não liberou o acesso: ele pode já ser usado em outra conta. Corrija o e-mail no cadastro, gere um convite ou defina você o e-mail e uma senha provisória.'
+    : `${NOTA_SEM_ACESSO} Ou gere um convite, ou defina você o e-mail e uma senha provisória.`;
+  const editarCadastro = semConta && pode('ALUNO_ALTERAR');
+  const valorDaSenha = !aluno.temAcesso ? null : aluno.aguardandoPrimeiroAcesso ? 'provisória' : aluno.temSenhaDefinida === false ? 'não criada' : 'definida';
+  const abrirWhatsApp = () => {
+    if (!linkWhatsApp) return;
+    Linking.openURL(linkWhatsApp).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
+  };
   return (
     // Lista de dados (24/11): Situação, Convite (só sem conta), E-mail de acesso, Último login e Senha, com as ações na
     // coluna da direita. O rótulo do bloco envolve o cartão inteiro: é por ele que o "Abrir acesso ao app" do Resumo chega.
@@ -181,9 +212,20 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
           <ListaDeDados>
             {/* A data fica na nota: o selo tem as mesmas palavras do cabeçalho e da lista (26/11). */}
             <LinhaDeDado rotulo="Situação" valor={selo.texto} conteudo={<View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} ponto={selo.ponto} /></View>}
-              nota={!aluno.temAcesso && !motivo && comAcoes && !convite ? 'Gere um convite para o aluno criar a conta ou defina você o e-mail e uma senha provisória.' : notaDoMotivo}
+              nota={semConta ? notaSemConta : liberado ? acesso.nota ?? undefined : notaDoMotivo}
               acoes={acoes.reativar && !definindo ? (
                 <Botao rotulo="Reativar acesso" tipo="secundario" tamanho="pequeno" carregando={mudando === 'reativar'} aoTocar={() => mudarAcesso('reativar')} />
+              ) : enviarAcesso ? (
+                <>
+                  <Botao rotulo="Enviar acesso no WhatsApp" tipo="acao" tamanho="pequeno" Icone={iconeWhatsApp(!!linkWhatsApp)}
+                    desabilitado={!linkWhatsApp} motivo={MOTIVO_SEM_TELEFONE_PARA_ENVIAR} aoTocar={abrirWhatsApp} />
+                  <View style={estilos.iconeNaLinha}>
+                    <IconeBotao Icone={Copy} moldura compacto rotulo="Copiar mensagem de acesso" aoTocar={() => copiar(mensagem, 'Mensagem')} />
+                  </View>
+                </>
+              ) : editarCadastro ? (
+                <Botao rotulo={aluno.email ? 'Corrigir e-mail' : 'Cadastrar e-mail'} rotuloAcessivel={aluno.email ? 'Corrigir e-mail do cadastro' : 'Cadastrar e-mail do aluno'}
+                  tipo="secundario" tamanho="pequeno" aoTocar={() => router.setParams({ editar: '1' })} />
               ) : undefined} />
             {!aluno.temAcesso ? (
               <LinhaDeDado rotulo="Convite" valor={validoAte ? `Válido até ${dataHoraParaTela(validoAte)}` : null} numerico
@@ -193,6 +235,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
                 ) : undefined} />
             ) : null}
             <LinhaDeDado rotulo="E-mail de acesso" valor={email}
+              conteudo={email ? <Texto selectable style={estilos.emailDeAcesso}>{email}</Texto> : undefined}
               acoes={email || naConta ? (
                 <>
                   {naConta ? (
@@ -210,10 +253,10 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
             {/* A exceção à pausa automática por atraso (o campo só vem a quem vê o financeiro); o desfazer fica no ⋯. */}
             {aluno.pausaAutomaticaNunca ? <LinhaDeDado rotulo="Pausa automática" valor={TEXTO_NUNCA_PAUSA} /> : null}
             {/* Os pontos são só desenho: o leitor de tela ouve se a senha é a do aluno ou a provisória. */}
-            <LinhaDeDado rotulo="Senha" valor={aluno.temAcesso ? (aluno.aguardandoPrimeiroAcesso ? 'provisória' : 'definida') : null}
-              conteudo={<Texto aria-hidden>••••••</Texto>}
+            <LinhaDeDado rotulo="Senha" valor={valorDaSenha}
+              conteudo={valorDaSenha === 'não criada' ? <Texto variante="suave" aria-hidden>Não criada</Texto> : <Texto aria-hidden>••••••</Texto>}
               nota={aluno.aguardandoPrimeiroAcesso ? 'Provisória: o aluno cria a dele no primeiro login.' : undefined}
-              acoes={comAcoes && motivo !== 'MANUAL' ? <Botao rotulo={rotuloDaSenha} tipo="secundario" tamanho="pequeno" aoTocar={abrirForm} /> : undefined} />
+              acoes={comAcoes && !aluno.temAcesso ? <Botao rotulo={rotuloDaSenha} tipo="secundario" tamanho="pequeno" aoTocar={abrirForm} /> : undefined} />
           </ListaDeDados>
           {definido ? (
             <View style={estilos.convite}>
@@ -260,6 +303,19 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
       />
       {menu ? (
         <FolhaDeAcoes titulo="Ações do acesso" aoFechar={() => setMenu(false)} acoes={[
+          naConta && {
+            rotulo: 'Definir senha provisória',
+            detalhe: aluno.aguardandoPrimeiroAcesso ? 'Outra senha provisória; a anterior deixa de valer.'
+              : 'Se o código não chegar: o aluno entra com ela e cria a dele no primeiro login.',
+            aoTocar: abrirForm,
+          },
+          naConta && {
+            rotulo: 'Gerar link de convite',
+            detalhe: aluno.temSenhaDefinida === true ? 'O aluno já criou senha: o convite não serve mais.'
+              : 'Se o código não chegar: o aluno cria a senha pelo link, válido por 7 dias.',
+            desabilitado: aluno.temSenhaDefinida === true,
+            aoTocar: () => (convite || conviteAnterior ? setConfirmar(true) : gerar()),
+          },
           !!acoes.pausar && {
             rotulo: 'Pausar acesso até quitar',
             detalhe: acoes.pausar.motivo ?? 'O aluno entra e vê só as cobranças em aberto até quitar as vencidas.',
@@ -412,6 +468,7 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
   },
   textoDestaque: { flex: 1, minWidth: 180, gap: 2 },
+  emailDeAcesso: { fontFamily: fontes.negrito, fontSize: 16 },
   codigo: { fontFamily: fontes.negrito, fontSize: 24, letterSpacing: 3 },
   link: { fontFamily: fontes.normal, fontSize: 14 },
 });

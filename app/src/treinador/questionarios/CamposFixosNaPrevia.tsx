@@ -1,43 +1,33 @@
 import { useState } from 'react';
 
-import { configuracaoInscricao } from '../../api/rotas';
+import type { PlanoDaPagina } from '../../api/inscricoesTipos';
+import type { ConteudoQuestionario } from '../../api/tipos';
 import {
   INTERESSES, MODALIDADES_DESEJADAS, opcoesOpcionais, ORIGENS_INFORMADAS, PREVISOES,
 } from '../../dominio/inscricoes';
-import { camposFixosDaPrevia, type CampoFixoDaPrevia } from '../../dominio/resumoDoQuestionario';
+import { escolhaEfetiva, LIMITE_DO_TEXTO_DO_OUTRO, perguntaDoPlano, ROTULO_DA_ESCOLHA_SEM_PERGUNTA } from '../../dominio/planosDaInscricao';
+import { tamanhoDoTexto } from '../../dominio/respostasAtualizacao';
+import { type CampoFixoDaPrevia } from '../../dominio/resumoDoQuestionario';
 import { OPCOES_DE_SEXO } from '../../dominio/sexo';
+import { EscolhaDoPlano } from '../../publico/inscricao/EscolhaDoPlano';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { useCarregar } from '../../ui/useCarregar';
+import { Texto } from '../../ui/Texto';
 
 /** O que a prévia e o índice da Inscrição precisam saber dos campos fixos: quais a prévia mostra e a nota, se houver. */
 export interface CamposFixos { campos: readonly CampoFixoDaPrevia[]; nota: string | null; carregando: boolean }
 
-/**
- * A escolha dos escondidos vem da configuração do link (a mesma leitura de `CamposFixosDaInscricao`), lida uma vez no
- * editor e repartida entre a prévia e a contagem do índice; sem `INSCRICAO_LER`, todos, com a nota de que pode haver
- * campos escondidos. `ativo` falso (não é Inscrição, ou ainda carregando o rascunho): nada é buscado.
- */
-export function useCamposFixos(ativo: boolean): CamposFixos {
-  const { pode } = useSessao();
-  const ler = ativo && pode('INSCRICAO_LER');
-  const config = useCarregar(ler ? 'inscricao-configuracao' : null, () => configuracaoInscricao());
-  if (!ler) return { campos: camposFixosDaPrevia([]), nota: 'Alguns destes campos podem estar escondidos no link de inscrição.', carregando: false };
-  // Sem formulário padrão (404) ou falha: a prévia não trava; mostra todos, com o aviso.
-  return {
-    campos: camposFixosDaPrevia(config.dados?.camposOcultos ?? []),
-    nota: config.dados || config.carregando ? null : 'Não foi possível ler quais campos estão escondidos; a prévia mostra todos.',
-    carregando: !config.dados && config.carregando,
-  };
-}
+/** A seção do plano na prévia: o que o link está configurado para fazer (salvo ou não) e os planos que aparecem na página. */
+export interface PlanoDaPrevia { perguntar: boolean; mostrarPreco: boolean; planos: readonly PlanoDaPagina[]; nota: string | null }
 
 /**
- * Prévia ao vivo da Inscrição (tela larga): os campos fixos da página "Quero ser aluno" antes das perguntas, na ordem
- * e com os rótulos da página pública (`app/inscricao/[codigo].tsx`), sem os escondidos (`camposFixosDaPrevia`, a mesma
- * lista que o índice conta). O que se digita fica só aqui.
+ * Prévia da Inscrição: os campos fixos da página pública antes das perguntas, na ordem e com os rótulos de
+ * `app/inscricao/[codigo].tsx`, sem os escondidos deste link (`camposFixosDaPrevia`, a mesma lista que o índice conta).
+ * O que se digita fica só aqui.
  */
 export function CamposFixosNaPrevia({ fixos }: { fixos: CamposFixos }) {
   if (fixos.carregando) return <Cartao><Esqueleto /></Cartao>;
@@ -54,8 +44,8 @@ function Campos({ campos, nota }: { campos: readonly CampoFixoDaPrevia[]; nota: 
       <Campo rotulo="WhatsApp com DDD" valor={v.whatsapp ?? ''} aoMudar={mudar('whatsapp')} placeholder="DDD + número" inputMode="tel" autoComplete="off" />
       {mostra('EMAIL') ? <Campo rotulo="E-mail (opcional)" valor={v.email ?? ''} aoMudar={mudar('email')} inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false}
         ajuda="Usado só para o convite de acesso ao app, se você virar aluno." /> : null}
-      <Campo rotulo="Instagram (opcional)" valor={v.instagram ?? ''} aoMudar={mudar('instagram')} placeholder="@usuario ou link do perfil" autoComplete="off" autoCapitalize="none" spellCheck={false}
-        ajuda="O Instagram vai para as redes do aluno quando você aceitar a inscrição." />
+      {mostra('INSTAGRAM') ? <Campo rotulo="Instagram (opcional)" valor={v.instagram ?? ''} aoMudar={mudar('instagram')} placeholder="@usuario ou link do perfil" autoComplete="off"
+        autoCapitalize="none" spellCheck={false} ajuda="O Instagram vai para as redes do aluno quando você aceitar a inscrição." /> : null}
     </Cartao>
     {mostra('SEXO') || mostra('OBJETIVO') ? <Cartao>
       {mostra('SEXO') ? <Escolha rotulo="Sexo (opcional)" valor={v.sexo ?? ''} aoMudar={mudar('sexo')} distribuida
@@ -74,4 +64,34 @@ function Campos({ campos, nota }: { campos: readonly CampoFixoDaPrevia[]; nota: 
       </Cartao>
     ) : null}
   </>;
+}
+
+/**
+ * A seção do plano como a página pública a desenha (27/11 e D1): com "Perguntar o plano" ligado, os cartões dos planos que
+ * aparecem na inscrição (com o preço só se a opção estiver ligada) e "Outro / ainda não sei"; sem planos, a pergunta do
+ * plano da Ficha rápida vira o campo de texto. Desligado, nada (a página também esconde a pergunta do plano). A pergunta
+ * do plano sai das perguntas da prévia (`semAPerguntaDoPlano`) porque é desenhada aqui.
+ */
+export function PlanoNaPrevia({ conteudo, plano }: { conteudo: ConteudoQuestionario; plano: PlanoDaPrevia }) {
+  const { marca } = useSessao();
+  const { cores } = useTema();
+  const [escolha, setEscolha] = useState<string | null>(null);
+  const [outro, setOutro] = useState('');
+  if (!plano.perguntar) return null;
+  const doPlano = perguntaDoPlano(conteudo);
+  const titulo = doPlano?.secao || 'Plano';
+  if (plano.planos.length > 0) {
+    return <Cartao titulo={titulo} descricao={plano.nota ?? undefined}>
+      <EscolhaDoPlano rotulo={doPlano?.pergunta.rotulo ?? ROTULO_DA_ESCOLHA_SEM_PERGUNTA} planos={plano.planos} mostrarPreco={plano.mostrarPreco}
+        valor={escolhaEfetiva(escolha, plano.planos)} aoMudar={setEscolha} cor={marca?.corPrimaria ?? cores.acao}
+        outro={{ valor: outro, aoMudar: setOutro, maxLength: doPlano ? tamanhoDoTexto(doPlano.pergunta) : LIMITE_DO_TEXTO_DO_OUTRO }} />
+    </Cartao>;
+  }
+  if (doPlano) {
+    return <Cartao titulo={titulo} descricao={plano.nota ?? undefined}>
+      <Campo rotulo={doPlano.pergunta.obrigatoria ? doPlano.pergunta.rotulo : `${doPlano.pergunta.rotulo} (opcional)`} valor={outro} aoMudar={setOutro}
+        maxLength={tamanhoDoTexto(doPlano.pergunta)} ajuda={doPlano.pergunta.ajuda} />
+    </Cartao>;
+  }
+  return plano.nota ? <Cartao titulo={titulo}><Texto variante="suave">{plano.nota}</Texto></Cartao> : null;
 }

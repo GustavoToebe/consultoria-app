@@ -86,6 +86,17 @@ for (const largura of [390, 1280]) {
   });
 }
 
+test('sessão de outro dia: o título é "Equipamentos do treino", nunca "para hoje"', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await abrir(page, { equipamentos: ['Banco reto de teste', 'Halteres de teste'] });
+  await page.goto('/aluno/sessao/sx?data=2026-10-12');
+  await expect(page.getByText('Equipamentos do treino', { exact: true })).toBeVisible();
+  await expect(page.getByText('Equipamentos para hoje')).toHaveCount(0);
+  await expect(page.getByText('Banco reto de teste · Halteres de teste', { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('equipamentos-outro-dia-390.png'), fullPage: true });
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 test('sem equipamento no dia, a seção não aparece', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrir(page);

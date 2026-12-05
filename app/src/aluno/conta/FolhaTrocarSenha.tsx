@@ -1,11 +1,11 @@
+import { codigoApi } from '@plataforma/web';
 import { useState } from 'react';
 
-import { motivoDaTrocaDeSenha } from '../../dominio/trocaDeSenha';
+import { motivoDaTrocaDeSenha, textoDoErroDeTrocarSenha } from '../../dominio/trocaDeSenha';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { MensagemErro } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
 import { CamposDaTrocaDeSenha } from '../../ui/TrocarSenha';
@@ -15,8 +15,10 @@ import { CamposDaTrocaDeSenha } from '../../ui/TrocarSenha';
  * usando): senha atual e nova, a nova pela `RegrasSenha` conferida no aparelho (`dominio/trocaDeSenha`, com o indicador de
  * força, 28/11), e a API confere de novo. Encerra as outras sessões. A ação fica no rodapé da folha; fechar apaga o que foi
  * digitado (a folha desmonta). Os campos são os do cartão (`CamposDaTrocaDeSenha`, com o usuário oculto do gerenciador).
+ * Conta sem senha (409 `SEM_SENHA_DEFINIDA`, 04/12): o texto manda criar senha e `aoSemSenha` relê a conta (a Conta troca
+ * esta folha pela de "Criar senha").
  */
-export function FolhaTrocarSenha({ aoFechar }: { aoFechar: () => void }) {
+export function FolhaTrocarSenha({ aoFechar, aoSemSenha }: { aoFechar: () => void; aoSemSenha?: () => void }) {
   const sessao = useSessao();
   const { avisar } = useAviso();
   const [senhaAtual, setSenhaAtual] = useState('');
@@ -36,8 +38,9 @@ export function FolhaTrocarSenha({ aoFechar }: { aoFechar: () => void }) {
       avisar('Senha alterada. As outras sessões foram encerradas.', 'sucesso');
       aoFechar();
     } catch (e) {
-      setErro(textoDoErro(e));
+      setErro(textoDoErroDeTrocarSenha(e));
       setTrocando(false);
+      if (codigoApi(e) === 'SEM_SENHA_DEFINIDA') aoSemSenha?.();
     }
   };
 

@@ -92,7 +92,7 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
   `VerificacaoHumanaIntegrationTest` (10), `ArquiteturaTest` (22) e `TurnstileClienteTest` (6).
 - ⚠️ `mvn verify` completo: 4.371 testes, 1 falha fora desta frente (`PagamentosIntegrationTest.retomarComAAbertaNaoGeraCobrancaNoMesmoPeriodoDaAberta`,
   depende da data: rodando em 05/12 o início cai em 31/10 e a âncora sai 31/12 contra 30/12 esperado; falha igual rodando a
-  classe sozinha; nenhum arquivo de pagamentos mudou aqui). Anotado em Pendências soltas.
+  classe sozinha; nenhum arquivo de pagamentos mudou aqui). Corrigido na `main` pelo #154 (`d68ec146`).
 - ✅ e2e `entrada-por-publico.spec.ts`: 22 de 22 (manifesto com `id` `/`).
 
 ## Como religar o pixel do Meta

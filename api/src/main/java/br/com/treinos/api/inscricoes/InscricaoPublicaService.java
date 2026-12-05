@@ -34,7 +34,7 @@ public class InscricaoPublicaService {
         return new InscricaoPublica(marcas.marcaComRedes(consultoriaId), pagina.texto(), TextoDaInscricao.versao(pagina.texto()), true,
                 pagina.campos(), pagina.perguntas(), pagina.questionarioId(),
                 null, pagina.proximoQuestionarioCodigo(), // nome de trabalho do treinador: nunca na página pública
-                pagina.planos(), pagina.mostrarPrecoDosPlanos());
+                pagina.planos(), pagina.mostrarPrecoDosPlanos(), pagina.perguntarPlano(), pagina.emailObrigatorio());
     }
 
     public String inscrever(String codigo, InscricaoPublicaRequest request) {

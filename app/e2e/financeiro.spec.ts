@@ -575,7 +575,7 @@ test('fluxo completo: o treinador cria o plano, contrata na ficha e dá a baixa;
   await expect(page.getByText('Plano criado.')).toBeVisible();
   await expect(page.getByText('Consultoria mensal').first()).toBeVisible();
   expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')?.corpo)
-    .toEqual({ nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL', tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null });
+    .toEqual({ nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL', tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true, mostrarNaInscricao: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null });
   const planoId = estado.planos[0].id;
 
   // 2. Contratação na ficha do aluno.
@@ -748,7 +748,7 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Criar plano' }).click();
     await expect(page.getByText('Plano criado.')).toBeVisible();
     expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')?.corpo).toEqual({
-      nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL', tempoMinimoMeses: 6, regraDeSaida: REGRA, linkDePagamento: null, incluiTreino: true, incluiDieta: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null,
+      nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL', tempoMinimoMeses: 6, regraDeSaida: REGRA, linkDePagamento: null, incluiTreino: true, incluiDieta: true, mostrarNaInscricao: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null,
     });
     await expect(page.getByText(/Mínimo de 6 meses/)).toBeVisible();
 
@@ -763,7 +763,7 @@ for (const largura of [390, 1280]) {
     await outro.getByRole('button', { name: 'Criar plano' }).click();
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos').length).toBe(2);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos').at(-1)?.corpo).toEqual({
-      nome: 'Consultoria trimestral', valorCentavos: 40_000, periodicidade: 'TRIMESTRAL', tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null,
+      nome: 'Consultoria trimestral', valorCentavos: 40_000, periodicidade: 'TRIMESTRAL', tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true, mostrarNaInscricao: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null,
     });
 
     // Editar o mensal e trocar para trimestral avisa que o mínimo será apagado.
@@ -792,6 +792,44 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Criar plano' }).click();
     await expect(folha.getByText('A regra de saída pode ter até 500 caracteres.')).toBeVisible();
     await expect(folha).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Planos em ${largura}px: "Mostrar na inscrição" nasce ligado e vai no corpo; o plano interno leva o selo "Só interno"`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await fixarHoje(page);
+    const interno: PlanoResponse = {
+      id: 'f0000000-0000-4000-8000-0000000000e1', nome: 'Plano Free', valorCentavos: 100, periodicidade: 'MENSAL', arquivado: false,
+      criadoEm: '2026-10-01T12:00:00Z', versao: 0, tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true,
+      incluiDieta: true, mostrarNaInscricao: false,
+    };
+    const estado = estadoFinanceiro({ planos: [interno] });
+    const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
+    await page.goto('/treinador/financeiro?aba=planos');
+    // Selo neutro só no plano interno.
+    await expect(page.getByText('Só interno', { exact: true })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Novo plano' }).click();
+    const folha = page.getByRole('dialog', { name: 'Novo plano' });
+    const naInscricao = folha.getByRole('switch', { name: 'Mostrar na inscrição' });
+    await expect(naInscricao).toBeChecked();
+    await expect(folha.getByText('Desmarque para planos internos', { exact: false })).toBeVisible();
+    await naInscricao.click();
+    await folha.getByLabel('Nome do plano').fill('Aluno antigo');
+    await folha.getByLabel('Valor', { exact: true }).fill('90,00');
+    await folha.getByRole('button', { name: 'Criar plano' }).click();
+    await expect(page.getByText('Plano criado.')).toBeVisible();
+    expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')?.corpo).toMatchObject({ mostrarNaInscricao: false });
+
+    // Editar o interno: o interruptor abre desligado e religar vai no PUT.
+    await page.getByRole('button', { name: /Plano Free/ }).first().click();
+    const edicao = page.getByRole('dialog', { name: 'Editar plano' });
+    await expect(edicao.getByRole('switch', { name: 'Mostrar na inscrição' })).not.toBeChecked();
+    await edicao.getByRole('switch', { name: 'Mostrar na inscrição' }).click();
+    await edicao.getByRole('button', { name: 'Salvar plano' }).click();
+    await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/financeiro/planos/${interno.id}`)?.corpo)
+      .toMatchObject({ mostrarNaInscricao: true, versao: 0 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     expect(errosDaPagina).toEqual([]);
   });
 

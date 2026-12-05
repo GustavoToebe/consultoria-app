@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from
 import { Platform, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import type { PlanoDaPagina } from '../../api/inscricoesTipos';
-import { PLANO_OUTRO, precoDoPlano, ROTULO_DO_OUTRO, ROTULO_DO_TEXTO_DO_OUTRO, textoDoPeriodo } from '../../dominio/planosDaInscricao';
+import { AJUDA_DO_TEXTO_DO_OUTRO, PLANO_OUTRO, precoDoPlano, ROTULO_DO_OUTRO, ROTULO_DO_TEXTO_DO_OUTRO, textoDoPeriodo } from '../../dominio/planosDaInscricao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, marcaParaPeca, RAIO_CONTROLE, textoSobre } from '../../tema/tokens';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
@@ -15,8 +15,8 @@ interface Opcao { valor: string; titulo: string; periodo: string | null; preco: 
 
 /**
  * "Qual plano combinou?" em cartões de escolha única (27/11): um por plano comercial ativo (nome, período e, só com a opção
- * do link ligada, o preço) e, por último, "Outro / ainda não sei", que abre o campo "Qual plano?" logo abaixo (opcional na
- * Ficha rápida, obrigatório na página completa) e, quando a pessoa toca o cartão, leva o foco até ele (as setas não: o foco
+ * do link ligada, o preço) e, por último, "Outro / ainda não sei", que abre o campo "Qual plano?" logo abaixo (sempre
+ * opcional desde 04/12) e, quando a pessoa toca o cartão, leva o foco até ele (as setas não: o foco
  * fica no grupo, como manda a APG). Cartões na largura da coluna, 44 px de altura mínima; o escolhido ganha borda e ✓ na cor da
  * marca da consultoria (peça a 3:1, `marcaParaPeca`; pedido do Gustavo para as páginas públicas) e fundo neutro `sobre`.
  * Teclado: o `radiogroup` da APG (um cartão no Tab, setas movem foco e escolha).
@@ -29,8 +29,8 @@ export function EscolhaDoPlano({ rotulo, planos, mostrarPreco, valor, aoMudar, c
   valor: string | null;
   aoMudar: (valor: string) => void;
   cor: string;
-  /** Texto de "Outro": a resposta da pergunta do plano (Ficha rápida, opcional) ou o `planoOutroTexto` (página completa, `obrigatorio`). */
-  outro: { valor: string; aoMudar: (t: string) => void; erro?: string; maxLength: number; obrigatorio?: boolean };
+  /** Texto de "Outro" (opcional): a resposta da pergunta do plano (Ficha rápida) ou o `planoOutroTexto` (página completa). */
+  outro: { valor: string; aoMudar: (t: string) => void; erro?: string; maxLength: number };
   refDoOutro?: RefObject<TextInput | null>;
   erro?: string;
   ref?: Ref<Focavel | null>;
@@ -114,10 +114,9 @@ export function EscolhaDoPlano({ rotulo, planos, mostrarPreco, valor, aoMudar, c
       </View>
       {erro ? <MensagemDeErro erro={erro} /> : null}
       {valor === PLANO_OUTRO ? (
-        <Campo ref={refDoOutro} rotulo={outro.obrigatorio ? ROTULO_DO_TEXTO_DO_OUTRO : `${ROTULO_DO_TEXTO_DO_OUTRO} (opcional)`}
-          rotuloAcessivel={`${outro.obrigatorio ? ROTULO_DO_TEXTO_DO_OUTRO : `${ROTULO_DO_TEXTO_DO_OUTRO} (opcional)`} Escreva o plano que você escolheu.`}
-          valor={outro.valor} aoMudar={outro.aoMudar} erro={outro.erro} maxLength={outro.maxLength}
-          ajuda={outro.obrigatorio ? `O nome ou o que combinou com a equipe. Até ${outro.maxLength} caracteres.` : 'Se ainda não sabe, pode deixar em branco.'} />
+        <Campo ref={refDoOutro} rotulo={`${ROTULO_DO_TEXTO_DO_OUTRO} (opcional)`}
+          rotuloAcessivel={`${ROTULO_DO_TEXTO_DO_OUTRO} (opcional) Escreva o plano que você escolheu.`}
+          valor={outro.valor} aoMudar={outro.aoMudar} erro={outro.erro} maxLength={outro.maxLength} ajuda={AJUDA_DO_TEXTO_DO_OUTRO} />
       ) : null}
     </View>
   );

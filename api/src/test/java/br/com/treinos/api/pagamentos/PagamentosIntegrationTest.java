@@ -1120,15 +1120,15 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
         // Já existe a aberta: nada nasce, e a âncora vai para depois do período dela (não para hoje).
         assertThat(competencias(aluno)).containsExactly(aberta.toString(), inicio.toString());
-        assertThat(ancoraDe(contratacao)).isEqualTo(aberta.plusMonths(1));
+        assertThat(ancoraDe(contratacao)).isEqualTo(inicio.plusMonths(2)); // sempre da âncora (31/10 + 2 meses = 31/12), não aberta + 1 mês (30/12)
         exigirSeguinteAberta(aluno);
 
         baixar(porCompetencia(aluno, aberta), hoje, 200);
-        gerarAte(aberta.plusMonths(1));
+        gerarAte(inicio.plusMonths(2));
 
         List<LocalDate> ordem = new ArrayList<>();
         competencias(aluno).forEach(c -> ordem.add(0, LocalDate.parse(c)));
-        assertThat(ordem).containsExactly(inicio, aberta, aberta.plusMonths(1));
+        assertThat(ordem).containsExactly(inicio, aberta, inicio.plusMonths(2));
         for (int i = 0; i < ordem.size(); i++) {
             for (int j = i + 1; j < ordem.size(); j++) {
                 assertThat(ordem.get(j)).as("%s não pode cair dentro do período de %s", ordem.get(j), ordem.get(i))
