@@ -23,14 +23,17 @@ const LOTES = [
   },
   { numero: 3, titulo: 'Lote 3: restante do painel', ids: ['P02', 'P04', 'P05', 'P07', 'P08', 'P10', 'P12', 'P17', 'P18', 'P19', 'M01'] },
   { numero: 4, titulo: 'Lote 4: Android, fora do app (PR #148)', ids: ['N01', 'N02', 'N03', 'N04', 'N05'] },
+  { numero: 5, titulo: 'Lote 5: complemento de 04/12 (lista de compras, escolha do modo, fonte do nome)', ids: ['P06b', 'D02b', 'P15b'] },
 ];
+/** IDs com letra que são fluxos próprios (pasta e nota próprias), não variações do ID sem a letra. */
+const IDS_PROPRIOS = new Set(['P06b', 'D02b', 'P15b']);
 /** D01 não tem pasta própria: é montado com quadros destes fluxos (roteiro, Lote 0). */
 const PARTES_DO_D01 = ['P01', 'P03', 'P06', 'P07', 'A01', 'A05', 'A06'];
 const SECOES_DA_NOTA = ['Feito', 'Ficou de fora', 'Textos fixos do produto', 'Defeitos do app', 'Observações'];
 const SECAO_DO_D02 = 'Descrição do modo (com as palavras da interface)';
 const SUPERFICIE_NO_INDICE = { painel: 'painel', aluno: 'aluno', publico: 'público', misto: 'misto', android: 'android' };
 
-const idBase = (id) => id.replace(/[a-z]$/, '');
+const idBase = (id) => (IDS_PROPRIOS.has(id) ? id : id.replace(/[a-z]$/, ''));
 
 function lerNota(pasta, id) {
   for (const nome of [id, idBase(id)]) {

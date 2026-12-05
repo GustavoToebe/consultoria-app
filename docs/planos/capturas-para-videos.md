@@ -14,6 +14,7 @@ Sequências de quadros (um print por passo, mesma posição entre quadros, `flux
 | 4 | Coerência do D01: o estado final do treino, da dieta e da mobilidade do Lucas é um só (`CONTEUDO_TREINO`, `CONTEUDO_DIETA`, `CONTEUDO_MOBILIDADE` de `fatia-01-treino-dieta.ts`, agora exportados); os fluxos do painel terminam nele e os do aluno o leem | Conselho do advisor | Claude, 04/12 |
 | 5 | Cada grupo de fluxos tem seu arquivo `videos/<grupo>.marketing.ts` e roda com `E2E_PORTA`, `TEMP` e `CI=1` próprios sobre um build web único (`dist-e2e-videos`) | Evita servidor órfão e build repetido | Claude, 04/12 |
 | 6 | Lote 4 (Android): sem `adb`, emulador nem Android SDK nesta máquina; não se simula | Roteiro | Gustavo |
+| 7 | Lote 5: P06b, D02b e P15b são pastas à parte (não substituem P06, D02 e P15); P15b é um ramo do P15 (troca de fonte em vez de troca de logo) e o P06b grava o PDF pelo mesmo caminho do P17 | Roteiro do complemento | Claude, 04/12 |
 
 ## Passos
 - [x] 1. Worktree `consultoria-app-capturas-videos` a partir da `origin/main` (7fe15d74), `npm ci`, scripts da rodada 1 copiados (eles estavam sem commit no checkout principal), dois erros de tipo da `fatia-03` consertados (`Lembretes`, `CartoesDoPainel`) — commit: —
@@ -24,6 +25,7 @@ Sequências de quadros (um print por passo, mesma posição entre quadros, `flux
 - [x] 6. Lote 3: P02, P04, P05, P07, P08, P10, P12, P17, P18, P19 (3 telas) e M01 — commit: ver o PR
 - [x] 7. Lote 4 (Android): não feito, sem `adb`, emulador nem aparelho; registrado no relatório
 - [x] 8. Verificação: `validar-videos.mjs` 36 pastas e 280 quadros sem erro (dimensões, JSON, número de quadros, varredura de dado real), `tsc` e `eslint` de `e2e/marketing` limpos; `INDEX.md` e `RELATORIO.md` gerados em `capturas/videos/` (a pasta `capturas/` é ignorada pelo git, como na rodada 1)
+- [x] 9. Lote 5, complemento de 04/12: P06b (lista de compras, 8 quadros: 5 do painel, 2 páginas do PDF e 1 do celular), D02b (escolha do modo, 3 quadros) e P15b (fonte do nome, 2 quadros, com o logo removido antes do quadro 01); `validar-videos.mjs` 39 pastas e 293 quadros sem erro; ids próprios no gerador de índice (`IDS_PROPRIOS`) para não colidir com P06, D02 e P15 — commit: ver o PR
 
 ## Fora do escopo
 - Montagem dos vídeos, publicação em rede social, qualquer envio para fora da máquina.
@@ -32,4 +34,5 @@ Sequências de quadros (um print por passo, mesma posição entre quadros, `flux
 - A12 e N01 a N05 (Android): ver o item 7.
 - Quadros do roteiro que a tela não oferece: P01 (carga em %), A05 (refeição marcada), A08 (registrar peso), P09 (aviso na lista de alunos); em `capturas/videos/RELATORIO.md`.
 - Defeitos do app vistos, sem correção (passo para reproduzir no relatório): código cru da série em Registros e cargas (A10), títulos sobrepostos em Por divisão a 390 px (A10), "Equipamentos para hoje" em outro dia (A04), formulário de Lembretes que sobe a página ao salvar (P13), aviso de desfazer longo cobrindo a primeira fileira (P04), tipo `ResultadoDoConvite.nome` sem nulo.
+- Lote 5: o selo "Prévia" da folha "Lista de compras" é fixo no produto (a lista sai do que está na tela), então os quadros usam a dieta já salva e publicada e a nota do P06b explica o selo. Dúvida de texto, sem correção: o PDF baixado no editor diz "(prévia, não publicada)" mesmo com a dieta publicada e sem alteração; pode confundir quem enviar esse PDF ao aluno. O `fluxo.json` guarda um toque por quadro, então o toque em "Opção B" entre os quadros 3 e 4 do P06b só está descrito na nota.
 - Nomes das consultorias fictícias do M01 (Cobalto, Ametista) não conferidos contra marcas reais.
