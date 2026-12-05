@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
+import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import {
-  AVISO_DO_LINK_COPIADO, linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp, MOTIVO_SEM_TELEFONE_DA_ANAMNESE, ROTULO_COPIAR_LINK,
+  linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp, MOTIVO_SEM_TELEFONE_DA_ANAMNESE, ROTULO_COPIAR_LINK,
   ROTULO_ENVIAR_NO_WHATSAPP,
 } from '../../dominio/anamnese';
 import { useTema } from '../../tema/TemaProvider';
@@ -25,13 +26,17 @@ export const copiarLink = (link: string): Promise<boolean> => Clipboard.setStrin
  * toques novos da pessoa, então o navegador não barra a área de transferência nem a janela do WhatsApp. Sem telefone no
  * cadastro, o WhatsApp fica desabilitado com o motivo e o link continua copiável.
  */
-export function PainelDoLink({ link, contato, consultoria }: { link: string; contato: ContatoDoAluno; consultoria: string | null | undefined }) {
+export function PainelDoLink({ link, contato, consultoria, copiado = null }: {
+  link: string; contato: ContatoDoAluno; consultoria: string | null | undefined; copiado?: boolean | null;
+}) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  // O resultado da cópia fica na folha, embaixo dos botões: o aviso flutuante cairia por cima deles (fica logo acima do rodapé da folha).
+  const [copia, setCopia] = useState<boolean | null>(copiado);
   const mensagem = mensagemDaAnamneseNoWhatsApp({ nome: contato?.nome, consultoria, link });
   const whatsapp = contato ? linkDoWhatsAppDaAnamnese(contato.telefone, mensagem, link) : null;
   const copiar = () => {
-    void copiarLink(link).then((ok) => (ok ? avisar(AVISO_DO_LINK_COPIADO, 'sucesso') : avisar('Não foi possível copiar. Selecione o link e copie à mão.', 'perigo')));
+    void copiarLink(link).then(setCopia);
   };
   const abrirWhatsApp = () => {
     if (whatsapp) Linking.openURL(whatsapp).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
@@ -49,6 +54,11 @@ export function PainelDoLink({ link, contato, consultoria }: { link: string; con
           Icone={iconeWhatsApp(!!whatsapp)} desabilitado={!whatsapp} motivo={contato ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Carregando o telefone do aluno.'}
           aoTocar={abrirWhatsApp} />
       </View>
+      {copia === null ? null : (
+        <Texto variante="pequeno" cor={copia ? undefined : cores.perigo} accessibilityLiveRegion="polite">
+          {copia ? 'Link copiado.' : 'Não foi possível copiar. Selecione o link e copie à mão.'}
+        </Texto>
+      )}
     </View>
   );
 }
