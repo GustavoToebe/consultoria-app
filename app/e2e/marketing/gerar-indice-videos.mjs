@@ -24,6 +24,7 @@ const LOTES = [
   { numero: 3, titulo: 'Lote 3: restante do painel', ids: ['P02', 'P04', 'P05', 'P07', 'P08', 'P10', 'P12', 'P17', 'P18', 'P19', 'M01'] },
   { numero: 4, titulo: 'Lote 4: Android, fora do app (PR #148)', ids: ['N01', 'N02', 'N03', 'N04', 'N05'] },
   { numero: 5, titulo: 'Lote 5: complemento de 04/12 (lista de compras, escolha do modo, fonte do nome)', ids: ['P06b', 'D02b', 'P15b'] },
+  { numero: 6, titulo: 'Lote 6: complemento 2 de 04/12 (documentos PDF)', ids: ['P20'] },
 ];
 /** IDs com letra que são fluxos próprios (pasta e nota próprias), não variações do ID sem a letra. */
 const IDS_PROPRIOS = new Set(['P06b', 'D02b', 'P15b']);
@@ -31,6 +32,11 @@ const IDS_PROPRIOS = new Set(['P06b', 'D02b', 'P15b']);
 const PARTES_DO_D01 = ['P01', 'P03', 'P06', 'P07', 'A01', 'A05', 'A06'];
 const SECOES_DA_NOTA = ['Feito', 'Ficou de fora', 'Textos fixos do produto', 'Defeitos do app', 'Observações'];
 const SECAO_DO_D02 = 'Descrição do modo (com as palavras da interface)';
+/** Seções a mais que o roteiro pede na nota de certos fluxos (entram no RELATORIO depois das cinco). */
+const SECOES_EXTRAS = {
+  D02: [SECAO_DO_D02],
+  P20: ['O que "Personalizar este modelo" deixa mudar', 'Em quais PDFs o modelo vale', 'A cor do PDF segue a cor da marca?'],
+};
 const SUPERFICIE_NO_INDICE = { painel: 'painel', aluno: 'aluno', publico: 'público', misto: 'misto', android: 'android' };
 
 const idBase = (id) => (IDS_PROPRIOS.has(id) ? id : id.replace(/[a-z]$/, ''));
@@ -147,7 +153,7 @@ function gerarIndex(fluxos, dataGeracao) {
 function blocoDoFluxo(f) {
   const linhas = [`### ${f.id} · ${f.titulo}`, '', `Pasta \`${f.nome}/\`, ${f.quadros} quadro(s), superfície ${SUPERFICIE_NO_INDICE[f.superficie] ?? f.superficie}${f.paginaInteira ? ', com `pagina-inteira.png`' : ''}.`, ''];
   if (!f.nota) return [...linhas, 'Sem nota.', ''];
-  const secoes = idBase(f.id) === 'D02' ? [...SECOES_DA_NOTA, SECAO_DO_D02] : SECOES_DA_NOTA;
+  const secoes = [...SECOES_DA_NOTA, ...(SECOES_EXTRAS[idBase(f.id)] ?? [])];
   for (const s of secoes) {
     const corpo = secaoDaNota(f.nota, s);
     linhas.push(`#### ${s}`, '', corpo === null ? '(seção ausente na nota)' : corpo ? rebaixar(corpo, 2) : '(vazia)', '');
