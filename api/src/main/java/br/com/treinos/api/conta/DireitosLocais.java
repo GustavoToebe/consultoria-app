@@ -25,6 +25,11 @@ public record DireitosLocais(UUID consultoriaId, UUID contratacaoId, long versao
         metaMensalCentavos = Math.max(0L, metaMensalCentavos);
     }
 
+    /** Suspensa = acesso não liberado ou situação BLOQUEADA/CANCELADA (a mesma regra da vitrine pública, D15; a tolerância de 72 h não entra). */
+    public boolean suspensa() {
+        return !acessoLiberado || "BLOQUEADA".equals(situacao) || "CANCELADA".equals(situacao);
+    }
+
     public DireitosLocais(UUID consultoriaId, UUID contratacaoId, long versao, String situacao,
                           boolean acessoLiberado, String motivoBloqueio, LocalDate vigenteAte, String planoCodigo,
                           String planoNome, Map<String, Long> limites, List<String> funcionalidades,

@@ -9,16 +9,19 @@ import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
+import br.com.treinos.api.reengajamento.AvisosDeReengajamento;
 import br.com.treinos.api.retorno.RetornoProperties;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
 import br.com.treinos.api.recordes.RecordesDaSemanaService;
 import br.com.treinos.api.treino.PlanoTreino;
 import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,7 +52,8 @@ public class PainelService {
     public record PlanoRef(UUID id, String titulo) {
     }
 
-    public record AlunoSemRegistro(UUID id, String nome, LocalDate ultimoRegistro) {
+    /** {@code avisoEnviadoEm}: quando saiu o push de reengajamento deste sumiço (o do último registro atual); nulo se nunca. */
+    public record AlunoSemRegistro(UUID id, String nome, LocalDate ultimoRegistro, Instant avisoEnviadoEm) {
     }
 
     public record ExecucaoRecente(AlunoRef aluno, LocalDate data, String sessao, int series) {
@@ -101,10 +105,12 @@ public class PainelService {
     private final PastaRepository pastas;
     private final SessaoConcluidaRepository sessoesConcluidas;
     private final RetornoProperties retorno;
+    private final AvisosDeReengajamento avisosDeReengajamento;
 
     public PainelService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, PlanoTreinoRepository planos,
                          IndicesDeVersao indices, AtualizacaoService atualizacoes, PastaRepository pastas,
-                         SessaoConcluidaRepository sessoesConcluidas, RetornoProperties retorno) {
+                         SessaoConcluidaRepository sessoesConcluidas, RetornoProperties retorno,
+                         AvisosDeReengajamento avisosDeReengajamento) {
         this.alunos = alunos;
         this.execucoes = execucoes;
         this.planos = planos;
@@ -113,6 +119,7 @@ public class PainelService {
         this.pastas = pastas;
         this.sessoesConcluidas = sessoesConcluidas;
         this.retorno = retorno;
+        this.avisosDeReengajamento = avisosDeReengajamento;
     }
 
     @Transactional(readOnly = true)
@@ -141,9 +148,14 @@ public class PainelService {
         List<Aluno> paradosHaDias = acompanhados.stream()
                 .filter(a -> ultimo.get(a.getId()) == null || ultimo.get(a.getId()).isBefore(hoje.minusDays(diasSemRegistro)))
                 .toList();
-        List<AlunoSemRegistro> semRegistro = paradosHaDias.stream()
-                .limit(LIMITE_LISTA)
-                .map(a -> new AlunoSemRegistro(a.getId(), a.getNome(), ultimo.get(a.getId())))
+        List<Aluno> listados = paradosHaDias.stream().limit(LIMITE_LISTA).toList();
+        Map<UUID, LocalDate> ultimoDosListados = new HashMap<>();
+        listados.stream().filter(a -> ultimo.get(a.getId()) != null).forEach(a -> ultimoDosListados.put(a.getId(), ultimo.get(a.getId())));
+        // Uma consulta para os listados (até 20), só com REGISTRO_LER (sem ela a lista sai vazia).
+        Map<UUID, Instant> avisados = br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER")
+                ? avisosDeReengajamento.doSumicoAtual(TenantContext.get(), ultimoDosListados) : Map.of();
+        List<AlunoSemRegistro> semRegistro = listados.stream()
+                .map(a -> new AlunoSemRegistro(a.getId(), a.getNome(), ultimo.get(a.getId()), avisados.get(a.getId())))
                 .toList();
 
         List<PlanoTerminando> terminando = new ArrayList<>();

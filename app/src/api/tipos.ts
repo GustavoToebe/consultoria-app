@@ -1354,7 +1354,8 @@ export interface PainelTreinador {
   atualizacoesAvisaramAtraso: number | null;
   atualizacoesProximas: number | null;
   alunosAtivos: number;
-  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null }[];
+  /** `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). */
+  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null }[];
   ultimasExecucoes: { aluno: { id: string; nome: string }; data: string; sessao: string; series: number }[];
   planosTerminando: { plano: { id: string; titulo: string }; aluno: { id: string; nome: string }; fim: string }[];
   /** Pastas a renovar (termina em até 7 dias ou já terminou, sem a seguinte; `precisaRenovar`): total sem teto. `null` sem `TREINO_LER`. */
@@ -2101,6 +2102,19 @@ export interface PerguntaDaRegra {
   /** Escala da NOTA; nula nos outros tipos. */
   escala: { min: number; max: number } | null;
   questionarios: { id: string; nome: string }[];
+}
+/**
+ * Reengajamento automático: `GET /reengajamento/configuracao` e o `PUT` (`MARCA_ALTERAR` + Administrador), que recebe e
+ * responde o mesmo formato; versão velha = 409 `CONFLITO_EDICAO`. Regras do texto em `dominio/reengajamento`.
+ */
+export interface ReengajamentoConfiguracao {
+  ligado: boolean;
+  /** Dias sem registro antes do aviso (as opções do cartão "Sem registro há N dias"). */
+  dias: number;
+  /** Até 300 caracteres; só `{primeiro_nome}` e `{consultoria}`. */
+  texto: string;
+  /** Nula enquanto a consultoria nunca salvou (o GET traz o padrão); vai de volta como veio. */
+  versao: number | null;
 }
 /** `GET /regras-de-atencao` (`ATUALIZACAO_LER`); o `PUT` responde igual. */
 export interface RegrasDeAtencaoResposta {

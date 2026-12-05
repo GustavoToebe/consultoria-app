@@ -21,7 +21,12 @@ public enum TipoDePush {
      * {@code docs/planos/execucao-e-fim-do-treino-30-11.md}). O corpo leva só o primeiro nome do aluno e o nome do exercício
      * ({@link #corpoDaNota}), montados ao enfileirar; nunca o texto da nota nem id. Este corpo é o de quando o guardado faltar.
      */
-    NOTA_NO_TREINO("Nota no treino", "Um aluno escreveu uma nota em um exercício", "nota");
+    NOTA_NO_TREINO("Nota no treino", "Um aluno escreveu uma nota em um exercício", "nota"),
+    /**
+     * Ao aluno que sumiu (V140, reengajamento automático). Não passa pela fila {@code push_envio}: sai direto por
+     * {@link PushDeReengajamento}, com o corpo montado do texto da consultoria (o corpo daqui não é usado).
+     */
+    REENGAJAMENTO("Hora de voltar ao treino", "Seu treino está esperando. Abra o app.", "treino");
 
     private final String titulo;
     private final String corpo;

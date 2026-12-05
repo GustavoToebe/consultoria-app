@@ -4,7 +4,7 @@ import {
   retornoDoPagamento, definirLembretesDoAluno, lembretesDaCobranca, lembretesDoAluno,
   alterarAgendaPessoal, alterarEvento, apagarAgendaPessoal, contarEventosDaAgenda, criarAgendaPessoal, criarEvento, cruzamentosDoEvento,
   detalheDoEvento, excluirEvento, listarAgendasPessoais, listarAlunos, listarAtualizacoes, listarAtualizacoesPagina, contagensAtualizacoes, listarEventos, resumoDaAgenda,
-  registrarPushToken, removerPushToken,
+  registrarPushToken, removerPushToken, reengajamentoConfiguracao, salvarReengajamento,
 } from './rotas';
 
 jest.mock('./cliente', () => ({ requisicao: jest.fn((caminho: string) => Promise.resolve(caminho)) }));
@@ -41,6 +41,13 @@ describe('caminhos da API', () => {
     expect(requisicao).toHaveBeenLastCalledWith('/aluno/lembretes-de-cobranca', { metodo: 'PUT', corpo: { receber: false } });
     await definirLembretesDoAluno(true);
     expect(requisicao).toHaveBeenLastCalledWith('/aluno/lembretes-de-cobranca', { metodo: 'PUT', corpo: { receber: true } });
+  });
+
+  it('reengajamento: GET e PUT no mesmo caminho, com o corpo inteiro (inclusive a versão)', async () => {
+    await expect(reengajamentoConfiguracao()).resolves.toBe('/reengajamento/configuracao');
+    const corpo = { ligado: true, dias: 14, texto: 'Oi, {primeiro_nome}', versao: 3 };
+    await salvarReengajamento(corpo);
+    expect(requisicao).toHaveBeenLastCalledWith('/reengajamento/configuracao', { metodo: 'PUT', corpo });
   });
 
   it('push do aparelho: o token vai no corpo, nunca no caminho; apagar sem token não leva corpo (apaga os do usuário)', async () => {

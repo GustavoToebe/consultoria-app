@@ -11,6 +11,7 @@ import { hojeEmBrasilia, periodoDoPainel } from './financeiro';
 import { contadorDeRetornos } from './inicioTreinador';
 import { rotuloDoMes } from './numeros';
 import { textoDoRecorde } from './recordesPessoais';
+import { fraseDoAvisoEnviado } from './reengajamento';
 import { idDaTroca, metadadosDaTroca, textoDaTroca } from './trocasDeExercicio';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { ehFinanceiroDesligado, TEXTO_RECURSO_DESATIVADO } from './financeiroDesligado';
@@ -1012,11 +1013,13 @@ export function folhaSemRegistro(p: Pick<PainelTreinador, 'alunosSemRegistro' | 
   if (!ehNumero(p.alunosSemRegistroTotal)) return null;
   const itens = p.alunosSemRegistro.map<ItemDaFolha>((a) => {
     const dias = a.ultimoRegistro ? diasEntre(a.ultimoRegistro, o.hoje) : null;
+    // O push de reengajamento deste sumiço; vai também no `falado`, que é o nome da linha inteira para o leitor de tela.
+    const aviso = fraseDoAvisoEnviado(a.avisoEnviadoEm, o.hoje);
     return {
-      chave: a.id, alunoId: a.id, nome: a.nome, detalhes: [], href: fichaDoAluno(a.id),
+      chave: a.id, alunoId: a.id, nome: a.nome, detalhes: aviso ? [aviso] : [], href: fichaDoAluno(a.id),
       descricao: a.ultimoRegistro ? `Último registro em ${dataCurta(a.ultimoRegistro)}` : 'Nunca registrou',
       direita: dias === null ? null : `${dias} ${dias === 1 ? 'dia' : 'dias'}`,
-      falado: `${a.nome}, ${dias === null ? 'nunca registrou' : `sem registro há ${dias} ${dias === 1 ? 'dia' : 'dias'}`}. Abrir a ficha`,
+      falado: `${a.nome}, ${dias === null ? 'nunca registrou' : `sem registro há ${dias} ${dias === 1 ? 'dia' : 'dias'}`}${aviso ? `, ${aviso.toLowerCase()}` : ''}. Abrir a ficha`,
     };
   });
   return folha('semRegistro', `Sem registro há ${o.dias} dias`, o.meus, p.alunosSemRegistroTotal, itens, ['aluno', 'alunos'], `Nenhum aluno sem registro há ${o.dias} dias.`);
