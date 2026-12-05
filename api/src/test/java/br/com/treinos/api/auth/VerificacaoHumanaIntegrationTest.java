@@ -27,14 +27,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Turnstile ligado (siteverify de mentira, sem rede): pedido de cadastro de treinador, login e "esqueci a senha" exigem o token antes
  * de qualquer outra coisa; sem token ou com token recusado é 400 {@code VERIFICACAO_HUMANA}; Cloudflare fora é 503
  * (falha fechada); o cabeçalho de cliente nativo não dispensa; as falhas contam no limite por IP. Cada teste usa o seu IP,
- * porque o contador de falhas é por IP.
+ * porque o contador de falhas é por IP. Também mora aqui o teto diário por IP de e-mails sem acesso no pedido de código do aluno
+ * (baixo só nesta classe; na suíte é alto).
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "treinos.turnstile.habilitado=true",
         "treinos.turnstile.site-key=1x00000000000000000000AA",
         "treinos.turnstile.segredo=1x0000000000000000000000000000000AA",
-        "treinos.limites.verificacao-ip=3"})
+        "treinos.limites.verificacao-ip=3",
+        "treinos.limites.otp-sem-acesso-ip-dia=3"})
 class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
 
     private static final SiteverifyFalso FALSO = new SiteverifyFalso();
@@ -176,6 +178,48 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void pedidoDeCodigoDoAlunoExigeOTokenAntesDeProcurarOEmail() throws Exception {
+        String email = ApiDeTeste.emailUnico("otp-sem-token");
+        // Sem token e com token recusado: 400 da verificação, não o 404 do e-mail sem acesso.
+        assertThat(enviar("/auth/otp/solicitar", Map.of("email", email), "198.51.100.22", 400).path("codigo").asString())
+                .isEqualTo("VERIFICACAO_HUMANA");
+        assertThat(enviar("/auth/otp/solicitar", Map.of("email", email, "turnstileToken", SiteverifyFalso.RUIM), "198.51.100.22", 400)
+                .path("codigo").asString()).isEqualTo("VERIFICACAO_HUMANA");
+        assertThat(enviar("/auth/otp/solicitar", Map.of("email", email, "turnstileToken", SiteverifyFalso.OK), "198.51.100.22", 404)
+                .path("codigo").asString()).isEqualTo("OTP_EMAIL_SEM_ACESSO");
+    }
+
+    @Test
+    void tetoDiarioDeEmailsSemAcessoPorIpDa429ParaQualquerEmailInclusiveDeAlunoComAcesso() throws Exception {
+        // Um aluno que pode entrar, cadastrado por um treinador desta classe (Turnstile ligado).
+        String doTreinador = ApiDeTeste.emailUnico("otp-teto-treinador");
+        int antes = ApiDeTeste.mensagensDeCadastro(doTreinador).size();
+        enviar("/auth/cadastro-treinador", cadastro(doTreinador, SiteverifyFalso.OK), "198.51.100.23", 202);
+        String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(doTreinador, antes));
+        JsonNode treinador = enviar("/auth/cadastro-treinador/confirmar", Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA),
+                "198.51.100.23", 200);
+        String doAluno = ApiDeTeste.emailUnico("otp-teto-aluno");
+        new ApiDeTeste(mvc, json).post("/alunos", treinador, Map.of("nome", "Aluno Fictício Teto", "email", doAluno), 200);
+
+        String ip = "198.51.100.24";
+        for (int i = 0; i < 3; i++) {
+            enviar("/auth/otp/solicitar", otp(ApiDeTeste.emailUnico("otp-teto"), SiteverifyFalso.OK), ip, 404);
+        }
+        // Passado o teto, todo pedido do IP é 429 (senão 429 para quem não existe e 202 para quem existe seguiria dizendo quem existe).
+        for (String email : new String[] {ApiDeTeste.emailUnico("otp-teto"), doAluno}) {
+            MvcResult r = mvc.perform(post("/auth/otp/solicitar").with(req -> {
+                req.setRemoteAddr(ip);
+                return req;
+            }).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(otp(email, SiteverifyFalso.OK)))).andReturn();
+            assertThat(r.getResponse().getStatus()).isEqualTo(429);
+            assertThat(json.readTree(r.getResponse().getContentAsString()).path("codigo").asString()).isEqualTo("LOGIN_LIMITADO");
+            assertThat(Long.parseLong(r.getResponse().getHeader("Retry-After"))).isBetween(1L, 86_400L);
+        }
+        // O mesmo aluno, de outro IP, recebe o código.
+        enviar("/auth/otp/solicitar", otp(doAluno, SiteverifyFalso.OK), "198.51.100.25", 202);
+    }
+
+    @Test
     void oRefreshNaoPassaPelaVerificacao() throws Exception {
         // sem sessão: 401 SESSAO_EXPIRADA (a verificação responderia 400)
         enviar("/auth/refresh", Map.of("refreshToken", "token-que-nao-existe-0000000000000000"), "198.51.100.21", 401);
@@ -209,6 +253,10 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
             corpo.put("turnstileToken", token);
         }
         return corpo;
+    }
+
+    private static Map<String, Object> otp(String email, String token) {
+        return Map.of("email", email, "turnstileToken", token);
     }
 
     private static Map<String, Object> login(String email, String senha, String token) {

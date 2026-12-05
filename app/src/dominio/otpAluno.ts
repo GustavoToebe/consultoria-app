@@ -68,9 +68,15 @@ export const oferecerCodigo = (config: { otpEmailDisponivel?: boolean } | null |
 
 // ---- Textos ----
 
-/** Aviso depois do 202: igual exista a conta ou não (a API nunca revela), então o texto também nunca confirma. */
+/** Aviso depois do 202: a API só aceita o pedido de e-mail com acesso liberado (o sem acesso dá 404), então o envio é certo. */
 export const avisoDoCodigoEnviado = (email: string): string =>
-  `Se ${normalizarEmailDeAcesso(email)} tiver acesso ao app, enviamos um código de ${TAMANHO_DO_CODIGO} dígitos. Ele vale por ${VALIDADE_DO_CODIGO_EM_MINUTOS} minutos.`;
+  `Enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para ${normalizarEmailDeAcesso(email)}. Ele vale por ${VALIDADE_DO_CODIGO_EM_MINUTOS} minutos.`;
+
+export const AJUDA_DO_EMAIL_DE_ACESSO = 'Use o mesmo e-mail que o seu treinador cadastrou.';
+/** O convite do aluno, quando a entrada por código está ligada (quem não tem acesso pode ter recebido um código de convite). */
+export const TEXTO_ATIVAR_CONVITE_COM_CODIGO = 'Recebeu um código de convite? Ativar convite';
+export const TEXTO_SEM_ACESSO_PELO_EMAIL = 'Não encontramos acesso liberado para este e-mail. Confira com seu treinador o e-mail cadastrado.';
+export const TEXTO_CODIGO_INDISPONIVEL = 'Entrada por código indisponível agora. Use Entrar com senha.';
 
 export const TEXTO_CODIGO_INVALIDO = 'Código inválido ou expirado. Confira o código ou peça outro.';
 export const TEXTO_MUITAS_TENTATIVAS_DO_CODIGO = 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
@@ -80,13 +86,52 @@ export const ROTULO_PEDIR_OUTRO_CODIGO = 'Pedir outro código';
 
 /**
  * Texto do erro do pedido ou da verificação do código. 401 é sempre o mesmo ("inválido ou expirado": a API não diz se o
- * e-mail existe); 429 não diz quantos minutos (o cliente da API não repassa o `Retry-After`); o resto é a mensagem da API.
+ * e-mail existe); 429 não diz quantos minutos (só o pedido do código os mostra, `erroDoPedidoDoCodigo`); o resto é a
+ * mensagem da API.
  */
 export function textoDoErroDoOtp(erro: unknown): string {
   if (erro instanceof ErroApi && erro.semConexao) return TEXTO_SEM_CONEXAO_DO_CODIGO;
   if (erro instanceof ErroApi && erro.status === 401) return TEXTO_CODIGO_INVALIDO;
   if (erro instanceof ErroApi && (erro.status === 429 || codigoApi(erro) === 'LOGIN_LIMITADO')) return TEXTO_MUITAS_TENTATIVAS_DO_CODIGO;
   return mensagemApi(erro, 'Algo deu errado. Tente de novo.');
+}
+
+/**
+ * Segundos de espera do `Retry-After` (a API manda segundos inteiros). Vazio, data HTTP, lixo ou zero = espera
+ * desconhecida (`null`).
+ */
+export function segundosDoRetryAfter(valor: string | null | undefined): number | null {
+  if (!valor || !/^\s*\d+\s*$/.test(valor)) return null;
+  const segundos = Number(valor);
+  return segundos > 0 ? segundos : null;
+}
+
+/** "Tente de novo em N minutos": sempre em minutos, arredondado para cima, no mínimo 1 (45 s = 1 minuto, 61 s = 2). */
+export function textoDeTentarDeNovo(segundos: number): string {
+  const minutos = Math.max(1, Math.ceil(segundos / 60));
+  return `Tente de novo em ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`;
+}
+
+/** Por que o pedido do código (`POST /auth/otp/solicitar`) não foi aceito, com o texto da tela. */
+export type ErroDoPedidoDoCodigo =
+  /** 404 `OTP_EMAIL_SEM_ACESSO`: o mesmo para e-mail inexistente, inativo ou de treinador (a API não diz qual). */
+  | { tipo: 'semAcesso'; texto: string }
+  /** 429: com o `Retry-After`, diz os minutos. */
+  | { tipo: 'limitado'; texto: string }
+  /** 503 `CODIGO_INDISPONIVEL`: o envio de e-mail caiu; a senha continua. */
+  | { tipo: 'indisponivel'; texto: string }
+  | { tipo: 'generico'; texto: string };
+
+/** Classifica o erro do pedido do código. `retryAfter` é o cabeçalho cru da resposta (`retryAfterDe` do cliente da API). */
+export function erroDoPedidoDoCodigo(erro: unknown, retryAfter: string | null = null): ErroDoPedidoDoCodigo {
+  const codigo = codigoApi(erro);
+  if (codigo === 'OTP_EMAIL_SEM_ACESSO') return { tipo: 'semAcesso', texto: mensagemApi(erro, TEXTO_SEM_ACESSO_PELO_EMAIL) };
+  if (codigo === 'CODIGO_INDISPONIVEL') return { tipo: 'indisponivel', texto: TEXTO_CODIGO_INDISPONIVEL };
+  if (erro instanceof ErroApi && (erro.status === 429 || codigo === 'LOGIN_LIMITADO')) {
+    const segundos = segundosDoRetryAfter(retryAfter);
+    return { tipo: 'limitado', texto: segundos === null ? TEXTO_MUITAS_TENTATIVAS_DO_CODIGO : `Muitas tentativas. ${textoDeTentarDeNovo(segundos)}` };
+  }
+  return { tipo: 'generico', texto: textoDoErroDoOtp(erro) };
 }
 
 // ---- Reenvio ----

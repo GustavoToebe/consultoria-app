@@ -27,7 +27,8 @@ import java.util.UUID;
  * Código de 6 dígitos que o aluno recebe no e-mail (D3, D6, D14): entrar sem senha, criar a senha e excluir a conta. O código vale
  * 10 minutos, é de uso único, de uma só finalidade (o de entrar não exclui a conta) e só o hash dele vai ao banco
  * ({@link CodigoLoginEmailRepositorio}). Cada código aguenta 5 erros (no quinto é apagado) e cada e-mail, somando as finalidades,
- * 5 pedidos por hora e 10 erros por dia ({@link LimiteTentativas}); passado disso o pedido responde como se tivesse enviado.
+ * 5 pedidos por hora e 10 erros por dia ({@link LimiteTentativas}). No pedido de entrada, passado disso é 429 e e-mail sem acesso é
+ * 404 (05/12, {@link #solicitarEntrada}); no pedido de quem já está logado, passado disso não envia e responde 202.
  * Nunca e-mail nem código em log.
  *
  * <p>Sem transação no topo e sem {@code TenantContext}: a rota é pública e o {@code Usuario} é global. Quem pode receber código é
@@ -77,19 +78,26 @@ public class OtpAlunoService {
     }
 
     /**
-     * Pedido da tela de entrada: manda o código de entrar se o e-mail é de um aluno ativo e os limites deixam; senão não faz nada.
-     * Quem chama responde sempre o mesmo 202, para não dizer se o e-mail tem conta.
+     * Pedido da tela de entrada (decisão de 05/12: avisar na hora, com o Turnstile e o limite por IP já cobrados por quem chama). Sem
+     * e-mail de verdade, 503 {@code CODIGO_INDISPONIVEL}; par e-mail e IP no teto de erros do dia, ou IP no teto diário de e-mails sem
+     * acesso, 429 {@code LOGIN_LIMITADO}; e-mail sem aluno que possa entrar, 404 {@code OTP_EMAIL_SEM_ACESSO} (a mesma resposta para
+     * todos os casos, sem gastar a cota por hora do e-mail); conta que pode entrar passada dos 5 pedidos por hora, 429; senão envia.
      */
     public void solicitarEntrada(String email, String ip) {
-        String normalizado = Emails.normalizar(email);
         if (!disponivel()) {
-            return;
+            throw new CodigoIndisponivelException();
         }
-        // Conta todo pedido, de conta existente ou não: o limite não pode dizer quem existe.
-        if (!limite.otpPedidoPorEmailCabe(normalizado) || !limite.otpErrosDoDiaCabem(normalizado, ip)) {
-            return;
+        String normalizado = Emails.normalizar(email);
+        limite.otpErrosDoDiaNoPedido(normalizado, ip);
+        // Antes da busca e para todo pedido: depois do teto, quem varre e-mails não distingue mais 429 de 202.
+        limite.otpSemAcessoBloqueado(ip);
+        Usuario usuario = usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).orElse(null);
+        if (usuario == null) {
+            limite.otpSemAcesso(ip);
+            throw new OtpEmailSemAcessoException();
         }
-        usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).ifPresent(u -> enviar(u, Finalidade.LOGIN));
+        limite.otpPedidoDeEntrada(normalizado);
+        enviar(usuario, Finalidade.LOGIN);
     }
 
     /**

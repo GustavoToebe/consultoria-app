@@ -237,8 +237,8 @@ for (const largura of [390, 1280]) {
     await expect(acesso.getByLabel('Último login: 17/10 12:30 (17/10/2026 às 12:30)', { exact: true })).toBeVisible();
     await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
     await expect(acesso.getByText('••••••', { exact: true })).toBeVisible();
-    // 04/12 (D5): a senha provisória é contingência no ⋯; a Situação liberada traz o envio do acesso pelo WhatsApp.
-    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+    // 05/12: a senha voltou para a linha Senha; o envio do acesso pelo WhatsApp fica no rodapé do cartão.
+    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toBeVisible();
     await expect(acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });

@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -89,17 +90,77 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void pedidoDeEmailDesconhecidoOuDeTreinadorRespondeIgualENaoEnvia() throws Exception {
+    void emailSemAcessoRespondeOMesmo404EmTodosOsCasosENaoEnvia() throws Exception {
+        // Decisão de 05/12: avisar na hora. Inexistente, aluno inativo, acesso desativado e conta da equipe dão a MESMA resposta.
         String desconhecido = ApiDeTeste.emailUnico("ninguem");
         String doTreinador = treinador.path("usuario").path("email").asString();
-        int antes = EmailDeTeste.para(doTreinador).size();
+        String inativo = email;
+        api.patch("/alunos/" + alunoId + "/situacao", treinador, Map.of("ativo", false), 200);
+        String desativado = ApiDeTeste.emailUnico("otp-desativado");
+        String idDesativado = api.post("/alunos", treinador, Map.of("nome", "Aluno Fictício Desativado", "email", desativado), 200)
+                .path("id").asString();
+        api.post("/alunos/" + idDesativado + "/acesso/desativar", treinador, null, 200);
+        int antesTreinador = EmailDeTeste.para(doTreinador).size();
+        String ip = ipUnico();
 
-        assertThat(api.post("/auth/otp/solicitar", null, Map.of("email", desconhecido), 202).path("aceito").asBoolean()).isTrue();
-        assertThat(api.post("/auth/otp/solicitar", null, Map.of("email", doTreinador), 202).path("aceito").asBoolean()).isTrue();
+        Map<String, Object> primeira = null;
+        for (String quem : new String[] {desconhecido, inativo, desativado, doTreinador}) {
+            MvcResult r = solicitar(quem, ip);
+            assertThat(r.getResponse().getStatus()).isEqualTo(404);
+            String texto = r.getResponse().getContentAsString();
+            assertThat(texto).doesNotContain(quem).doesNotContain(quem.substring(0, quem.indexOf('@')));
+            JsonNode corpo = json.readTree(texto);
+            assertThat(corpo.propertyNames()).containsExactlyInAnyOrder("timestamp", "status", "error", "message", "codigo", "path",
+                    "requestId", "fieldErrors");
+            assertThat(corpo.path("codigo").asString()).isEqualTo("OTP_EMAIL_SEM_ACESSO");
+            assertThat(corpo.path("message").asString())
+                    .isEqualTo("Não encontramos acesso liberado para este e-mail. Confira com seu treinador o e-mail cadastrado.");
+            Map<String, Object> comparavel = new java.util.LinkedHashMap<>();
+            for (String campo : new String[] {"status", "error", "message", "codigo", "path", "fieldErrors"}) {
+                comparavel.put(campo, corpo.path(campo).toString());
+            }
+            if (primeira == null) {
+                primeira = comparavel;
+            }
+            assertThat(comparavel).isEqualTo(primeira);
+        }
 
+        Thread.sleep(300);
         assertThat(EmailDeTeste.para(desconhecido)).isEmpty();
-        assertThat(EmailDeTeste.para(doTreinador)).hasSize(antes);
+        assertThat(EmailDeTeste.para(inativo)).isEmpty();
+        assertThat(EmailDeTeste.para(desativado)).isEmpty();
+        assertThat(EmailDeTeste.para(doTreinador)).hasSize(antesTreinador);
         api.post("/auth/otp/verificar", null, Map.of("email", desconhecido, "codigo", "123456"), 401);
+        api.post("/auth/otp/verificar", null, Map.of("email", inativo, "codigo", "123456"), 401);
+    }
+
+    @Test
+    void emailSemAcessoNaoGastaACotaPorHoraDoEmail() throws Exception {
+        String depois = ApiDeTeste.emailUnico("otp-depois");
+        String ip = ipUnico();
+        for (int i = 0; i < 7; i++) {
+            assertThat(solicitar(depois, ip).getResponse().getStatus()).isEqualTo(404);
+        }
+        // O aluno é cadastrado com esse e-mail: os 7 pedidos sem acesso não contaram nos 5 por hora dele.
+        api.post("/alunos", treinador, Map.of("nome", "Aluno Fictício Depois", "email", depois), 200);
+        api.post("/auth/otp/verificar", null, Map.of("email", depois, "codigo", pedirEntrada(depois)), 200);
+    }
+
+    @Test
+    void alunoPausadoPorAtrasoRecebeOCodigoEEntra() throws Exception {
+        // A pausa por atraso mantém o usuário ativo: ele entra e vê a tela de acesso pausado, então não pode cair no 404.
+        api.post("/financeiro/cobrancas-avulsas", treinador, Map.of(
+                "pedidoId", UUID.randomUUID().toString(),
+                "alunoIds", java.util.List.of(alunoId.toString()),
+                "descricao", "Cobrança fictícia",
+                "valorCentavos", 10_000,
+                "primeiroVencimento", java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(10).toString(),
+                "parcelas", 1), 201);
+        assertThat(api.post("/alunos/" + alunoId + "/pausar-acesso", treinador, null, 200).path("acessoDesativadoMotivo").asString())
+                .isEqualTo("ATRASO");
+
+        JsonNode login = api.post("/auth/otp/verificar", null, Map.of("email", email, "codigo", pedirEntrada(email)), 200);
+        assertThat(login.path("usuario").path("papel").asString()).isEqualTo("ALUNO");
     }
 
     @Test
@@ -154,6 +215,11 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
         }
         assertThat(limite.otpErrosDoDiaCabem(normalizado, OUTRO_IP)).isFalse();
         assertThat(limite.otpErrosDoDiaCabem(normalizado, IP_DE_TESTE)).isTrue();
+        // O pedido de código desse par e-mail e IP avisa o limite (429) em vez de fingir que enviou.
+        MvcResult limitado = solicitar(email, OUTRO_IP);
+        assertThat(limitado.getResponse().getStatus()).isEqualTo(429);
+        assertThat(json.readTree(limitado.getResponse().getContentAsString()).path("codigo").asString()).isEqualTo("LOGIN_LIMITADO");
+        assertThat(limitado.getResponse().getHeader("Retry-After")).isNotBlank();
 
         String codigo = pedirEntrada(email); // pedido do próprio aluno, de outro IP
         // O IP que estourou o teto não confere nada, nem com o código certo...
@@ -207,21 +273,19 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void sextoPedidoNaHoraNaoEnviaMasResponde202() throws Exception {
-        for (int i = 0; i < 7; i++) {
-            api.post("/auth/otp/solicitar", null, Map.of("email", email), 202);
+    void sextoPedidoNaHoraDa429ComRetryAfterENaoEnvia() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertThat(api.post("/auth/otp/solicitar", null, Map.of("email", email), 202).path("aceito").asBoolean()).isTrue();
         }
+        MvcResult sexto = solicitar(email, IP_DE_TESTE);
+        assertThat(sexto.getResponse().getStatus()).isEqualTo(429);
+        JsonNode corpo = json.readTree(sexto.getResponse().getContentAsString());
+        assertThat(corpo.path("codigo").asString()).isEqualTo("LOGIN_LIMITADO");
+        assertThat(corpo.path("message").asString()).isEqualTo("Muitas tentativas de acesso. Aguarde e tente novamente.");
+        assertThat(Long.parseLong(sexto.getResponse().getHeader("Retry-After"))).isBetween(1L, 3600L);
         await().atMost(Duration.ofSeconds(15)).until(() -> mensagens(email, ASSUNTO_ENTRAR) >= 5);
         Thread.sleep(300);
         assertThat(mensagens(email, ASSUNTO_ENTRAR)).isEqualTo(5);
-    }
-
-    @Test
-    void alunoInativoNaoRecebeCodigo() throws Exception {
-        api.patch("/alunos/" + alunoId + "/situacao", treinador, Map.of("ativo", false), 200);
-        assertThat(api.post("/auth/otp/solicitar", null, Map.of("email", email), 202).path("aceito").asBoolean()).isTrue();
-        assertThat(EmailDeTeste.para(email)).isEmpty();
-        api.post("/auth/otp/verificar", null, Map.of("email", email, "codigo", "123456"), 401);
     }
 
     @Test
@@ -288,6 +352,19 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
         int antes = mensagens(destinatario, ASSUNTO_ENTRAR);
         assertThat(api.post("/auth/otp/solicitar", null, Map.of("email", destinatario), 202).path("aceito").asBoolean()).isTrue();
         return aguardarCodigo(destinatario, ASSUNTO_ENTRAR, antes);
+    }
+
+    private MvcResult solicitar(String destinatario, String ip) throws Exception {
+        return mvc.perform(post("/auth/otp/solicitar").with(r -> {
+            r.setRemoteAddr(ip);
+            return r;
+        }).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email", destinatario)))).andReturn();
+    }
+
+    /** IP só do teste: o teto diário de e-mails sem acesso é por IP e a suíte divide o banco. */
+    private static String ipUnico() {
+        var r = java.util.concurrent.ThreadLocalRandom.current();
+        return "10." + r.nextInt(1, 255) + "." + r.nextInt(1, 255) + "." + r.nextInt(1, 255);
     }
 
     private static int mensagens(String destinatario, String assuntoInicio) {

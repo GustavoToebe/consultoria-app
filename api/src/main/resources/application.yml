@@ -194,10 +194,12 @@ treinos:
     cadastro-dia-total: 20
     cadastro-confirmar-ip: 20
     # Código de 6 dígitos do aluno por e-mail (OTP): pedido por IP (janela de 10 min), pedidos por e-mail em 1 h e códigos errados por
-    # e-mail em 24 h (somando as finalidades: entrar, criar senha e excluir a conta); acima disso o pedido responde 202 sem enviar.
+    # e-mail e IP em 24 h (somando as finalidades: entrar, criar senha e excluir a conta) e respostas de e-mail sem acesso por IP em 24 h
+    # (contra varredura); acima disso o pedido de entrada responde 429 LOGIN_LIMITADO com Retry-After (05/12).
     otp-ip: 20
     otp-email-hora: 5
     otp-email-erros-dia: 10
+    otp-sem-acesso-ip-dia: 20
     # Página pública da anamnese por link (sem login; 429 + Retry-After), por IP na janela de 10 min.
     anamnese-publica-consulta-ip: 300
     anamnese-publica-envio-ip: 20

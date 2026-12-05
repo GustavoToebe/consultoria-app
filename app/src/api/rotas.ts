@@ -532,8 +532,8 @@ export const criarSenhaComCodigo = (dados: CriarSenhaRequest) =>
 // ---- Login do aluno por código de 6 dígitos (OTP) ----
 
 /**
- * Pede o código ao e-mail: 202 `{aceito:true}` sempre, exista a conta ou não (nunca enumera). 429 `LOGIN_LIMITADO` com o
- * limite por IP e por e-mail. Nunca em log: e-mail nem código.
+ * Pede o código ao e-mail (D19, 05/12): 202 `{aceito:true}` só quando o código foi enviado; 404 `OTP_EMAIL_SEM_ACESSO` sem acesso
+ * liberado, 429 `LOGIN_LIMITADO` (com `Retry-After`) e 503 `CODIGO_INDISPONIVEL` sem e-mail de verdade. Nunca em log: e-mail nem código.
  */
 export const solicitarCodigoDeAcesso = (dados: SolicitarCodigoRequest) =>
   requisicao<PedidoAceito>('/auth/otp/solicitar', {

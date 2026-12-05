@@ -24,6 +24,8 @@ const COM_CONTA: AlunoDetalhe = { ...SEM_CONTA, temAcesso: true, emailDeAcesso: 
 const ROTAS_DA_FICHA = { 'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } } };
 /** O acesso tem bloco próprio na aba Ficha do aluno, logo depois de Dados do aluno. */
 const acessoDoAluno = (page: Page) => page.getByLabel('Acesso ao app', { exact: true });
+/** A linha da lista de dados do cartão pelo rótulo: confere em qual linha cada ação está (05/12). */
+const linhaDe = (acesso: Locator, rotulo: string) => acesso.getByRole('listitem').filter({ has: acesso.page().getByText(rotulo, { exact: true }) });
 
 test('Resumo de quem não entra no app: "Abrir acesso ao app" leva ao bloco do acesso, sem gerar convite nem senha', async ({ page }) => {
   const pasta = { id: 'f0000000-0000-4000-8000-0000000000a1', alunoId: ALUNO_ID, titulo: 'Pasta fictícia', inicio: null, fim: null, concluidaEm: null };
@@ -103,7 +105,7 @@ test('aluno sem conta: define e-mail e senha gerada, mostra o e-mail em uso no c
   expect(errosDaPagina).toEqual([]);
 });
 
-test('aluno com conta: "Definir senha provisória" fica no ⋯ e confirma que as sessões serão encerradas', async ({ page }) => {
+test('aluno com conta: "Definir nova senha" fica na linha Senha (fora do ⋯) e confirma que as sessões serão encerradas', async ({ page }) => {
   const { pedidos, errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
     ...ROTAS_DA_FICHA,
@@ -118,10 +120,15 @@ test('aluno com conta: "Definir senha provisória" fica no ⋯ e confirma que as
   await expect(acesso.getByLabel(`E-mail de acesso: ${ALUNO.email}`)).toBeVisible();
   await expect(acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })).toBeVisible();
   await expect(acesso.getByRole('button', { name: 'Gerar convite' })).toHaveCount(0);
-  // A senha provisória saiu da linha Senha: é contingência no ⋯ "Ações do acesso".
-  await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+  // 05/12: a senha volta para a linha Senha; o ⋯ "Ações do acesso" não a repete (nem o convite, de quem já tem senha).
   await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Definir senha provisória/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
+  await expect(menu.getByRole('button', { name: /^Desativar acesso/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /^Gerar link de convite/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await linhaDe(acesso, 'Senha').getByRole('button', { name: 'Definir nova senha', exact: true }).click();
   await page.getByLabel('Senha provisória').fill('provisoria-123');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
@@ -164,7 +171,7 @@ test('cartão de lesões vazio segue o formato dos outros cartões da ficha', as
   expect(errosDaPagina).toEqual([]);
 });
 
-test('aluno aguardando o primeiro acesso: "Definir outra senha"; inativo não mostra as ações', async ({ page }) => {
+test('aluno aguardando o primeiro acesso: "Definir nova senha" na linha Senha; inativo não mostra as ações', async ({ page }) => {
   let ficha: AlunoDetalhe = { ...COM_CONTA, aguardandoPrimeiroAcesso: true };
   await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
@@ -176,15 +183,20 @@ test('aluno aguardando o primeiro acesso: "Definir outra senha"; inativo não mo
   await expect(acesso.getByText('Provisória: o aluno cria a dele no primeiro login.', { exact: true })).toBeVisible();
   await expect(acesso.getByLabel('Senha: provisória')).toBeVisible();
   await expect(acesso.getByLabel('Situação: Aguardando primeiro acesso')).toBeVisible();
-  // Outra provisória sai pelo ⋯, que diz que a anterior deixa de valer.
+  // 05/12: outra provisória sai pela linha Senha; o ⋯ não tem mais a senha, e o convite não serve a quem já tem uma.
+  await expect(linhaDe(acesso, 'Senha').getByRole('button', { name: 'Definir nova senha', exact: true })).toBeVisible();
   await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Definir senha provisória.*a anterior deixa de valer/ })).toBeVisible();
+  const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
+  await expect(menu.getByRole('button', { name: /^Desativar acesso/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /^Gerar link de convite/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   ficha = { ...SEM_CONTA, ativo: false };
   await page.reload();
   await expect(acessoDoAluno(page).getByText('Sem acesso', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Definir e-mail e senha' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gerar convite' })).toHaveCount(0);
 });
 
@@ -209,7 +221,8 @@ for (const largura of [390, 1280]) {
   test(`${largura}px: acesso em lista: "Ontem, 18:38" com a data completa, "—" sem login e as ações nas linhas`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await fixarHoje(page);
-    let ficha: AlunoDetalhe = { ...COM_CONTA, ultimoAcesso: { tipo: 'LOGIN', em: '2026-10-18T21:38:00Z' } };
+    const EMAIL_LONGO = 'aluno.ficticio.teste@exemplo.test';
+    let ficha: AlunoDetalhe = { ...COM_CONTA, emailDeAcesso: EMAIL_LONGO, ultimoAcesso: { tipo: 'LOGIN', em: '2026-10-18T21:38:00Z' } };
     const { errosDaPagina } = await simularApi(page, {
       ...(await sessao(page, TREINADOR)),
       ...ROTAS_DA_FICHA,
@@ -219,15 +232,45 @@ for (const largura of [390, 1280]) {
     const acesso = acessoDoAluno(page);
     await expect(acesso.getByLabel('Último login: Ontem, 18:38 (18/10/2026 às 18:38)', { exact: true })).toBeVisible();
     await expect(acesso.getByText('Ontem, ', { exact: false })).toBeVisible();
-    // 04/12 (D5): a ação da Situação liberada é "Enviar acesso no WhatsApp", à direita; sem telefone, desabilitada com o motivo.
+    // 05/12: o e-mail de acesso no texto das outras linhas (sem o 16 em negrito) e nunca partido no meio: o "@domínio" fica
+    // numa linha só e, se o e-mail quebra (as ações ao lado deixam o valor estreito), ele começa na borda do valor.
+    const linhaDoEmail = linhaDe(acesso, 'E-mail de acesso');
+    const valorDoEmail = linhaDoEmail.getByText(EMAIL_LONGO, { exact: true });
+    const pontos = acesso.getByText('••••••', { exact: true });
+    const fonte = (l: Locator) => l.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight, getComputedStyle(e).fontFamily]);
+    expect(await fonte(valorDoEmail)).toEqual(await fonte(pontos));
+    const [d, v, umaLinha] = await Promise.all([linhaDoEmail.getByText('@exemplo.test', { exact: true }), valorDoEmail, pontos].map(async (l) => (await l.boundingBox())!));
+    expect(d.height).toBeLessThanOrEqual(umaLinha.height + 1);
+    if (v.height > umaLinha.height + 1) expect(Math.abs(d.x - v.x)).toBeLessThanOrEqual(1);
+    if (largura === 390) expect(v.height).toBeGreaterThan(umaLinha.height + 1);
+    // 05/12: "Definir nova senha" na linha Senha; a Situação só com o selo e a nota; "Enviar acesso no WhatsApp" (sem
+    // telefone, desabilitado com o motivo) e "Copiar mensagem" no rodapé do cartão, fora das linhas.
     await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
-    await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
-    const situacao = (await acesso.getByLabel('Situação: Acesso liberado', { exact: true }).boundingBox())!;
+    const linhaDaSenha = linhaDe(acesso, 'Senha');
+    await expect(linhaDaSenha.getByRole('button', { name: 'Definir nova senha', exact: true })).toBeVisible();
+    await expect(linhaDe(acesso, 'Situação').getByRole('button')).toHaveCount(0);
     const whatsapp = acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' });
+    const copiarMensagem = acesso.getByRole('button', { name: 'Copiar mensagem de acesso' });
     await expect(whatsapp).toBeDisabled();
     await expect(acesso.getByText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar a mensagem.', { exact: true })).toBeVisible();
-    await expect(acesso.getByRole('button', { name: 'Copiar mensagem de acesso' })).toBeEnabled();
-    expect((await whatsapp.boundingBox())!.x).toBeGreaterThan(situacao.x);
+    await expect(copiarMensagem).toBeEnabled();
+    await expect(acesso.getByRole('listitem').getByRole('button', { name: /WhatsApp|Copiar mensagem/ })).toHaveCount(0);
+    const [w, c, s] = await Promise.all([whatsapp, copiarMensagem, linhaDaSenha].map(async (l) => (await l.boundingBox())!));
+    // Abaixo da última linha (Senha), com o alvo de 44.
+    for (const b of [w, c]) {
+      expect(b.y).toBeGreaterThanOrEqual(s.y + s.height);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+    // Cartão estreito (celular, e a coluna da ficha em 1280): em coluna e na largura toda, o WhatsApp em cima. Com lugar:
+    // lado a lado, o WhatsApp na ponta direita.
+    const ladoALado = Math.abs(w.y - c.y) <= 1;
+    if (largura === 390) expect(ladoALado).toBe(false);
+    if (ladoALado) expect(c.x + c.width).toBeLessThanOrEqual(w.x);
+    else {
+      expect(w.y).toBeLessThan(c.y);
+      expect(Math.abs(w.width - c.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(w.x - c.x)).toBeLessThanOrEqual(1);
+    }
 
     ficha = { ...SEM_CONTA, conviteExpiraEm: '2026-10-25T15:00:00Z' };
     await page.reload();
@@ -369,6 +412,7 @@ test('"Desativar acesso" no ⋯ "Ações do acesso" pede confirmação; desativa
   await expect(acesso.getByText('Desativado em 17/10. O aluno não entra até ser reativado. Nada foi apagado.', { exact: true })).toBeVisible();
   await expect(page.getByText('Acesso desativado', { exact: true })).toHaveCount(2);
   await expect(acesso.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);
+  await expect(linhaDe(acesso, 'Senha').getByRole('button')).toHaveCount(0);
   await expect(acesso.getByRole('button', { name: 'Alterar e-mail de acesso' })).toHaveCount(0);
   // Desativado, o ⋯ não tem o que oferecer e some.
   await expect(acesso.getByRole('button', { name: 'Ações do acesso', exact: true })).toHaveCount(0);
@@ -403,10 +447,10 @@ test('acesso desativado de aluno inativo: "Inativo" sem a data e sem "Reativar a
 });
 
 // Acesso pelo e-mail (04/12, D5 de `docs/planos/onboarding-otp-anamnese-04-12.md`): conta liberada sem senha, envio do acesso
-// pelo WhatsApp e a senha provisória e o convite como contingência no ⋯.
+// pelo WhatsApp; desde 05/12 a senha provisória fica na linha Senha e o convite, só sem senha, no ⋯.
 const TELEFONE = '(45) 99999-8888';
 for (const largura of [390, 1280]) {
-  test(`${largura}px: acesso liberado só por código: WhatsApp com a mensagem pronta, "Senha: não criada" e a contingência no ⋯`, async ({ page, context }) => {
+  test(`${largura}px: acesso liberado só por código: WhatsApp com a mensagem pronta, "Senha: não criada" com a provisória na linha e o convite no ⋯`, async ({ page, context }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp</title>' }));
     const SO_CODIGO: AlunoDetalhe = { ...COM_CONTA, telefone: TELEFONE, temSenhaDefinida: false };
@@ -422,6 +466,7 @@ for (const largura of [390, 1280]) {
     await expect(acesso.getByText('Entra digitando o e-mail e o código de 6 dígitos que chega nele. Ainda não criou senha.', { exact: true })).toBeVisible();
     await expect(acesso.getByLabel('Senha: não criada', { exact: true })).toBeVisible();
     await expect(acesso.getByText('••••••', { exact: true })).toHaveCount(0);
+    await expect(linhaDe(acesso, 'Senha').getByRole('button', { name: 'Definir senha provisória', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`acesso-liberado-${largura}.png`), fullPage: true });
 
@@ -438,11 +483,12 @@ for (const largura of [390, 1280]) {
     expect(texto).not.toContain('senha que criou');
     await popup.close();
 
-    // No ⋯: a senha provisória e o convite (a conta ainda não tem senha), antes do "Desativar acesso".
+    // No ⋯: o convite (a conta ainda não tem senha) antes do "Desativar acesso"; a senha não (está na linha).
     await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
+    await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
     const rotulos = await menu.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? ''));
-    const ordem = ['Definir senha provisória', 'Gerar link de convite', 'Desativar acesso'].map((r) => rotulos.findIndex((t) => t.startsWith(r)));
+    const ordem = ['Gerar link de convite', 'Desativar acesso'].map((r) => rotulos.findIndex((t) => t.startsWith(r)));
     expect(ordem.every((i) => i >= 0)).toBe(true);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
     await menu.getByRole('button', { name: /^Gerar link de convite/ }).click();
@@ -452,7 +498,7 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('aluno que já criou senha: o convite do ⋯ fica desabilitado com o motivo e a mensagem cita a senha', async ({ page }) => {
+test('aluno que já criou senha: "Definir nova senha" na linha e o convite some do ⋯', async ({ page }) => {
   const COM_SENHA: AlunoDetalhe = { ...COM_CONTA, telefone: TELEFONE, temSenhaDefinida: true };
   const { pedidos, errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
@@ -463,10 +509,13 @@ test('aluno que já criou senha: o convite do ⋯ fica desabilitado com o motivo
   const acesso = acessoDoAluno(page);
   await expect(acesso.getByText('Entra com o código de 6 dígitos enviado ao e-mail ou com a senha que criou.', { exact: true })).toBeVisible();
   await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
+  await expect(linhaDe(acesso, 'Senha').getByRole('button', { name: 'Definir nova senha', exact: true })).toBeVisible();
   await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
-  const convite = page.getByRole('dialog', { name: 'Ações do acesso' }).getByRole('button', { name: /^Gerar link de convite/ });
-  await expect(convite).toContainText('O aluno já criou senha: o convite não serve mais.');
-  await expect(convite).toBeDisabled();
+  const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
+  await expect(menu.getByRole('button', { name: /^Desativar acesso/ })).toBeVisible();
+  // 05/12: o convite não serve a quem já criou senha: some em vez de aparecer desabilitado.
+  await expect(menu.getByRole('button', { name: /^Gerar link de convite/ })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
   expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho !== '/auth/refresh')).toHaveLength(0);
   expect(errosDaPagina).toEqual([]);
 });

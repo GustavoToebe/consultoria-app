@@ -82,6 +82,8 @@ export const MOTIVO_SEM_COBRANCA_VENCIDA = 'Sem cobrança vencida';
  * API recusa desativar com `ALUNO_SEM_ACESSO`). `pausaAutomatica` (30/11, `docs/planos/inadimplencia.md`): o "Nunca pausar
  * automaticamente este aluno" e o desfazer, com `FINANCEIRO_ALTERAR`, o financeiro à vista e `pausaAutomaticaNunca` vindo
  * na ficha (a API só o manda com `FINANCEIRO_LER`); o desativado pela equipe não tem (só a reativação o libera).
+ * `senha` e `conviteNoMenu` (05/12): a ação da linha Senha (com `ALUNO_CONVITE`, menos no MANUAL, que a API recusa com
+ * `ACESSO_DESATIVADO`) e o "Gerar link de convite" do ⋯, só para conta ainda sem senha (o convite não serve a quem já tem).
  */
 export interface AcoesDoAcesso {
   /** Rota do "Reativar acesso" da Situação: `pausa` (`/reativar-acesso`), `desativacao` (`/acesso/reativar`) ou sem botão. */
@@ -92,22 +94,47 @@ export interface AcoesDoAcesso {
   desativar: boolean;
   /** Item do ⋯ da exceção à pausa automática: `nunca` é o valor atual (o item troca para o contrário); `null` não aparece. */
   pausaAutomatica: { nunca: boolean } | null;
+  /** Ação da linha Senha: sem conta, cria e-mail e senha; conta sem senha, a provisória; com senha (ou provisória), outra. */
+  senha: AcaoDaSenha | null;
+  /** "Gerar link de convite" no ⋯ (contingência de quem tem conta e ainda não criou senha). */
+  conviteNoMenu: boolean;
 }
 
+export type AcaoDaSenha = 'EMAIL_E_SENHA' | 'PROVISORIA' | 'NOVA';
+export const ROTULO_DA_SENHA: Record<AcaoDaSenha, string> = {
+  EMAIL_E_SENHA: 'Definir e-mail e senha',
+  PROVISORIA: 'Definir senha provisória',
+  NOVA: 'Definir nova senha',
+};
+
+/**
+ * Conta sem senha nenhuma: a mesma regra do "Senha: não criada" da linha (`temSenhaDefinida` falso e sem provisória
+ * pendente). Sem o campo na ficha, a linha diz "definida", e aqui também vale como com senha.
+ */
+export const contaSemSenha = (aluno: Pick<AlunoDetalhe, 'temAcesso'> & Partial<Pick<AlunoDetalhe, 'temSenhaDefinida' | 'aguardandoPrimeiroAcesso'>>): boolean =>
+  aluno.temAcesso && aluno.temSenhaDefinida === false && !aluno.aguardandoPrimeiroAcesso;
+
 export function acoesDoAcesso(
-  aluno: Pick<AlunoDetalhe, 'ativo' | 'anonimizado' | 'temAcesso' | 'acessoDesativadoMotivo' | 'pausaAutomaticaNunca'>,
+  aluno: Pick<AlunoDetalhe, 'ativo' | 'anonimizado' | 'temAcesso' | 'acessoDesativadoMotivo' | 'pausaAutomaticaNunca'>
+    & Partial<Pick<AlunoDetalhe, 'temSenhaDefinida' | 'aguardandoPrimeiroAcesso'>>,
   pode: { convite: boolean; financeiro: boolean; pausarVisivel: boolean },
   emAtraso: boolean | null,
 ): AcoesDoAcesso {
-  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false, pausaAutomatica: null };
+  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false, pausaAutomatica: null, senha: null, conviteNoMenu: false };
   const motivo = motivoDoAcesso(aluno);
+  const naConta = pode.convite && motivo !== 'MANUAL';
+  const semSenha = contaSemSenha(aluno);
+  const senha: AcaoDaSenha | null = !naConta ? null : !aluno.temAcesso ? 'EMAIL_E_SENHA' : semSenha ? 'PROVISORIA' : 'NOVA';
   const reativar = motivo === 'MANUAL' && pode.convite ? 'desativacao' : motivo === 'ATRASO' && pode.financeiro ? 'pausa' : null;
   const pausar = !motivo && aluno.temAcesso && pode.financeiro && pode.pausarVisivel
     ? { motivo: emAtraso === false ? MOTIVO_SEM_COBRANCA_VENCIDA : null } : null;
   const pausaAutomatica = aluno.pausaAutomaticaNunca !== undefined && aluno.temAcesso && motivo !== 'MANUAL' && pode.financeiro && pode.pausarVisivel
     ? { nunca: aluno.pausaAutomaticaNunca } : null;
-  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL', pausaAutomatica };
+  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL', pausaAutomatica, senha, conviteNoMenu: naConta && semSenha };
 }
+
+/** O ⋯ "Ações do acesso" só aparece com algum item (sem a senha, que fica na linha Senha). */
+export const temAcoesNoMenu = (a: AcoesDoAcesso): boolean => a.conviteNoMenu || !!a.pausar || a.desativar || !!a.pausaAutomatica;
 
 /** A nota da ficha quando o aluno tem a exceção (o `pausaAutomaticaNunca` só vem a quem vê o financeiro). */
 export const TEXTO_NUNCA_PAUSA = 'Nunca pausa automaticamente';
@@ -202,7 +229,7 @@ const NOTAS_DA_FORMA: Record<FormaDeEntrada, string | null> = {
   CODIGO_OU_SENHA: `Entra com o código de ${TAMANHO_DO_CODIGO} dígitos enviado ao e-mail ou com a senha que criou.`,
   DESCONHECIDA: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele.`,
 };
-export const NOTA_DO_EMAIL_EM_USO = 'Este e-mail já é usado por outra conta, então o acesso não foi liberado. Altere o e-mail ou use a senha provisória ou o convite no menu ⋯.';
+export const NOTA_DO_EMAIL_EM_USO = 'Este e-mail já é usado por outra conta, então o acesso não foi liberado. Altere o e-mail, gere um convite ou defina você o e-mail e uma senha provisória.';
 export const NOTA_SEM_ACESSO = 'Sem e-mail de acesso. Informe o e-mail do aluno para liberar o acesso ao app.';
 
 export function acessoPorEmail(

@@ -2,24 +2,26 @@ import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import { ErroApi } from '../api/cliente';
+import { ErroApi, retryAfterDe } from '../api/cliente';
 import { configuracaoPublica, solicitarCodigoDeAcesso } from '../api/rotas';
 import type { Papel } from '../api/tipos';
 import { avisoDeEntradaErrada, TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
 import { normalizarCodigo, pedeCodigoMfa } from '../dominio/mfa';
 import {
-  avisoDoCodigoEnviado, codigoCompleto, erroDoCodigo, erroDoEmail, normalizarCodigoOtp, normalizarEmailDeAcesso, oferecerCodigo,
-  ROTULO_ENTRAR_COM_SENHA, rotuloDoPedirOutro, segundosParaPedirOutro, TAMANHO_DO_CODIGO, textoDoErroDoOtp, type EtapaDoOtp,
+  AJUDA_DO_EMAIL_DE_ACESSO, avisoDoCodigoEnviado, codigoCompleto, erroDoCodigo, erroDoEmail, erroDoPedidoDoCodigo, normalizarCodigoOtp,
+  normalizarEmailDeAcesso, oferecerCodigo, ROTULO_ENTRAR_COM_SENHA, rotuloDoPedirOutro, segundosParaPedirOutro, TAMANHO_DO_CODIGO,
+  TEXTO_ATIVAR_CONVITE_COM_CODIGO, textoDoErroDoOtp, type ErroDoPedidoDoCodigo, type EtapaDoOtp,
 } from '../dominio/otpAluno';
 import { errosDaNovaSenha, pedeNovaSenha } from '../dominio/senhaProvisoria';
 import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
+import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
 import { Botao } from './Botao';
 import { Campo } from './Campo';
 import { CampoSenha } from './CampoSenha';
 import { Cartao } from './Cartao';
-import { Carregando, MensagemErro } from './Estados';
+import { Alerta, Carregando, MensagemErro } from './Estados';
 import { errosPorCampo, focarPrimeiroComErro, separarErros, textoDoErro } from './erros';
 import { LinksDosTermos } from './LinksDosTermos';
 import { LinkTexto } from './LinkTexto';
@@ -221,7 +223,8 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
         {criarSenha ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
           <>
             {aoUsarCodigo ? <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_CODIGO} aoTocar={aoUsarCodigo} /> : null}
-            <LinkTexto href={textos.convite.href} texto={textos.convite.texto} />
+            {/* Com o código ligado, o "Primeiro acesso" é a entrada por código: o convite fica para quem recebeu um. */}
+            <LinkTexto href={textos.convite.href} texto={aoUsarCodigo ? TEXTO_ATIVAR_CONVITE_COM_CODIGO : textos.convite.texto} />
             {verificacao.cadastroAberto && publico === 'TREINADOR' ? <LinkTexto href="/cadastro" texto="Criar conta de treinador" /> : null}
             <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
           </>
@@ -251,10 +254,11 @@ function AguardandoConfiguracao() {
 
 /**
  * Entrada do aluno pelo código do e-mail: e-mail → "Enviar código" (com a verificação humana, se ligada) → o código de 6
- * dígitos → sessão. O aviso depois do pedido é o mesmo exista a conta ou não (a API responde 202 sempre). O código aceita
+ * dígitos → sessão. Só avança com o pedido aceito (202): e-mail sem acesso liberado (404 `OTP_EMAIL_SEM_ACESSO`), limite
+ * (429, com os minutos do `Retry-After`) e código indisponível (503) ficam no e-mail com um aviso de atenção. O código aceita
  * colar "123 456" ou "123-456" e entra sozinho quando chega inteiro de uma vez (colar ou preenchimento do celular). A
- * verificação humana só vale para pedir o código: o widget continua montado no passo do código para o "Pedir outro código".
- * O código e o e-mail ficam só no estado desta tela.
+ * verificação humana só vale para pedir o código: no passo do código, o widget só aparece quando a contagem do "Pedir outro
+ * código" acaba. O código e o e-mail ficam só no estado desta tela.
  */
 function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string; aoMudarEmail: (email: string) => void; aoUsarSenha: () => void }) {
   const sessao = useSessao();
@@ -264,7 +268,8 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
   const [etapa, setEtapa] = useState<EtapaDoOtp>('email');
   const [codigo, setCodigo] = useState('');
   const [campos, setCampos] = useState<{ email?: string; codigo?: string }>({});
-  const [erro, setErro] = useState<string | null>(null);
+  // Um aviso por vez: `generico` é erro (alerta de perigo); os outros tipos pedem atenção e ficam junto do campo.
+  const [erro, setErro] = useState<ErroDoPedidoDoCodigo | null>(null);
   const [enviando, setEnviando] = useState<'pedir' | 'entrar' | null>(null);
   // Instante do último pedido e o relógio da contagem do reenvio (só anda enquanto falta tempo).
   const [pedidoEm, setPedidoEm] = useState<number | null>(null);
@@ -293,8 +298,15 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
 
   const mostrar = (locais: { email?: string; codigo?: string }, geral: string | null) => {
     setCampos(locais);
-    setErro(geral);
+    setErro(geral ? { tipo: 'generico', texto: geral } : null);
     focarPrimeiroComErro(locais, [['email', refEmail], ['codigo', refCodigo]]);
+  };
+
+  const mudarEmail = (texto: string) => {
+    aoMudarEmail(texto);
+    // O aviso era sobre o e-mail anterior: editar o tira (o próximo envio confere de novo).
+    if (erro) setErro(null);
+    if (campos.email) setCampos({});
   };
 
   const pedir = async () => {
@@ -325,8 +337,17 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
       }
     } catch (e) {
       falha = e;
-      const separados = separarErros(e, reenvio ? [] : ['email'], mensagemDaVerificacao(e) ?? textoDoErroDoOtp(e));
-      mostrar(separados.campos, separados.geral);
+      const pedido = erroDoPedidoDoCodigo(e, retryAfterDe(e));
+      const verificacaoRecusada = mensagemDaVerificacao(e);
+      if (pedido.tipo === 'generico' || verificacaoRecusada) {
+        const separados = separarErros(e, reenvio ? [] : ['email'], verificacaoRecusada ?? pedido.texto);
+        mostrar(separados.campos, separados.geral);
+      } else {
+        setCampos({});
+        setErro(pedido);
+        // Não avança: o foco volta ao e-mail para a pessoa conferir o endereço (no reenvio, fica no código).
+        if (!reenvio) refEmail.current?.focus();
+      }
     } finally {
       travaDoEnvio.current = false;
       setEnviando(null);
@@ -386,17 +407,19 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     return (
       <TelaPublica titulo={textos.titulo} subtitulo={SUBTITULO_DO_CODIGO}>
         <Cartao>
-          <Campo ref={refEmail} rotulo="E-mail" valor={email} aoMudar={aoMudarEmail} erro={campos.email} autoCapitalize="none" autoComplete="email"
-            autoCorrect={false} keyboardType="email-address" inputMode="email" textContentType="emailAddress" returnKeyType="send"
-            onSubmitEditing={() => void pedir()} maxLength={254} />
-          {erro ? <MensagemErro texto={erro} /> : null}
+          <View>
+            <Campo ref={refEmail} rotulo="E-mail" valor={email} aoMudar={mudarEmail} erro={campos.email} ajuda={AJUDA_DO_EMAIL_DE_ACESSO}
+              autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" inputMode="email"
+              textContentType="emailAddress" returnKeyType="send" onSubmitEditing={() => void pedir()} maxLength={254} />
+            <AvisoDoPedido erro={erro} />
+          </View>
+          {erro?.tipo === 'generico' ? <MensagemErro texto={erro.texto} /> : null}
           {widget}
           <BotaoPublico rotulo={rotuloDoEnvio('Enviar código', verificacao.aguardando, enviando === 'pedir')} aoTocar={() => void pedir()}
             carregando={enviando === 'pedir'} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
         </Cartao>
         <View style={estilos.links}>
           <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
-          <LinkTexto href={textos.convite.href} texto={textos.convite.texto} />
           <LinkTexto href={textos.outra.href} texto={textos.outra.texto} />
         </View>
         <LinksDosTermos />
@@ -408,14 +431,18 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
   return (
     <TelaPublica titulo="Digite o código" subtitulo={avisoDoCodigoEnviado(email)}>
       <Cartao>
-        <Campo ref={refCodigo} rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={mudarCodigo} erro={campos.codigo} mono
-          inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false}
-          returnKeyType="go" onSubmitEditing={() => void entrar()} ajuda="Confira também a caixa de spam." />
-        {erro ? <MensagemErro texto={erro} /> : null}
+        <View>
+          <Campo ref={refCodigo} rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={mudarCodigo} erro={campos.codigo} mono
+            inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false}
+            returnKeyType="go" onSubmitEditing={() => void entrar()} ajuda="Confira também a caixa de spam." />
+          <AvisoDoPedido erro={erro} />
+        </View>
+        {erro?.tipo === 'generico' ? <MensagemErro texto={erro.texto} /> : null}
         <BotaoPublico rotulo="Entrar" aoTocar={() => void entrar()} carregando={enviando === 'entrar'} />
       </Cartao>
       <View style={estilos.links}>
-        {widget}
+        {/* A verificação do reenvio só quando ele pode ser pedido: durante a contagem não há o que verificar. */}
+        {esperando ? null : widget}
         <Botao tipo="fantasma" cheio rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={enviando === 'pedir'}
           desabilitado={!!motivoDoReenvio} motivo={motivoDoReenvio} />
         <Botao tipo="fantasma" cheio rotulo="Usar outro e-mail" aoTocar={outroEmail} />
@@ -426,7 +453,31 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
   );
 }
 
+/**
+ * Aviso de atenção do pedido do código (sem acesso, limite, indisponível), logo abaixo do campo. A região viva fica sempre
+ * montada (vazia sem aviso, sem ocupar espaço) para o leitor de tela anunciar o texto quando ele entra ou muda; o `Alerta`
+ * de atenção sozinho não é região viva.
+ */
+function AvisoDoPedido({ erro }: { erro: ErroDoPedidoDoCodigo | null }) {
+  const aviso = erro && erro.tipo !== 'generico' ? erro : null;
+  return (
+    <View accessibilityLiveRegion="polite" aria-live="polite">
+      {aviso ? (
+        <View style={estilos.aviso}>
+          <Alerta tom="atencao" texto={aviso.texto}>
+            {aviso.tipo === 'semAcesso' ? (
+              <View style={estilos.junto}><LinkTexto href="/convite" texto={TEXTO_ATIVAR_CONVITE_COM_CODIGO} /></View>
+            ) : null}
+          </Alerta>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   junto: { alignItems: 'flex-start' },
   links: { alignItems: 'center' },
+  // O mesmo vão do cartão entre o campo e o aviso (o aviso fica dentro do grupo do campo).
+  aviso: { marginTop: espaco(2) },
 });

@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { LoginResponse, UsuarioResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
+import { configuracaoComCodigo } from './otp-falso';
 
 /*
  * Entrada por público (plano docs/planos/entrada-por-publico.md): `/aluno/entrar` e `/treinador/entrar` abrem o
@@ -160,6 +161,18 @@ test('/entrar: as duas opções abrem cada formulário; os links trocam de entra
   await page.getByRole('link', { name: 'Painel da consultoria' }).click();
   await naEntrada(1);
   expect(naoTratadas).toEqual([]);
+});
+
+test('com a entrada por código ligada, a senha do aluno oferece "Recebeu um código de convite?"; o treinador não muda', async ({ page }) => {
+  const { errosDaPagina } = await simularApi(page, configuracaoComCodigo());
+  await page.goto('/aluno/entrar');
+  await page.getByRole('button', { name: 'Entrar com senha' }).click();
+  await expect(campoSenha(page)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Recebeu um código de convite? Ativar convite' })).toHaveAttribute('href', '/convite');
+  await expect(page.getByRole('link', { name: 'Primeiro acesso? Ativar convite' })).toHaveCount(0);
+  await page.goto('/treinador/entrar');
+  await expect(page.getByRole('link', { name: 'Primeiro acesso? Ativar convite' })).toHaveAttribute('href', '/convite-equipe');
+  expect(errosDaPagina).toEqual([]);
 });
 
 test('"Sair" do aluno volta à entrada do aluno', async ({ page }) => {
