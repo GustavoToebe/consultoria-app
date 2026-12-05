@@ -193,6 +193,8 @@ Evidência de 05/12/2026 (branch `feat/onboarding-otp-anamnese`; commits: `dc7e7
 ### Capturas (fora do repositório)
 `C:/Users/gusta/Documents/capturas-onboarding-otp-05-12/` (`claro/` e `escuro/`, 390 e 1280): login por código, Aprovar aluno, página pública `/anamnese`, ficha com link, editor de questionário.
 
+---
+
 ## Fora do escopo
 - Login social (Google / Apple) e Passkeys WebAuthn/nativas: o OTP de 6 dígitos por e-mail resolve a entrada sem senha em web, Android e iOS sem depender de SDKs externos.
 - OTP para membros da Equipe (`TREINADOR`): equipe permanece com senha + MFA conforme decidido pelo Gustavo (D3).
