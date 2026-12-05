@@ -41,6 +41,8 @@ public class OtpAlunoService {
     private static final Logger LOG = LoggerFactory.getLogger(OtpAlunoService.class);
 
     static final int TENTATIVAS_POR_CODIGO = 5;
+    /** Origem do teto diário de quem já está logado (criar senha, excluir conta): outro balde que o dos IPs de quem chuta de fora. */
+    private static final String ORIGEM_DA_SESSAO = "sessao";
     static final Duration VALIDADE = Duration.ofMinutes(10);
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -78,13 +80,13 @@ public class OtpAlunoService {
      * Pedido da tela de entrada: manda o código de entrar se o e-mail é de um aluno ativo e os limites deixam; senão não faz nada.
      * Quem chama responde sempre o mesmo 202, para não dizer se o e-mail tem conta.
      */
-    public void solicitarEntrada(String email) {
+    public void solicitarEntrada(String email, String ip) {
         String normalizado = Emails.normalizar(email);
         if (!disponivel()) {
             return;
         }
         // Conta todo pedido, de conta existente ou não: o limite não pode dizer quem existe.
-        if (!limite.otpPedidoPorEmailCabe(normalizado) || !limite.otpErrosDoDiaCabem(normalizado)) {
+        if (!limite.otpPedidoPorEmailCabe(normalizado) || !limite.otpErrosDoDiaCabem(normalizado, ip)) {
             return;
         }
         usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).ifPresent(u -> enviar(u, Finalidade.LOGIN));
@@ -101,7 +103,7 @@ public class OtpAlunoService {
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno)
                 .orElseThrow(() -> new UnauthorizedException("Sessão inválida ou expirada. Entre de novo."));
         String normalizado = Emails.normalizar(usuario.getEmail());
-        if (limite.otpPedidoPorEmailCabe(normalizado) && limite.otpErrosDoDiaCabem(normalizado)) {
+        if (limite.otpPedidoPorEmailCabe(normalizado) && limite.otpErrosDoDiaCabem(normalizado, ORIGEM_DA_SESSAO)) {
             enviar(usuario, finalidade);
         }
     }
@@ -112,9 +114,10 @@ public class OtpAlunoService {
      */
     public AuthService.Sessao entrar(String email, String codigo, String ip) {
         String normalizado = Emails.normalizar(email);
-        limiteLogin.registrar(ip, normalizado);
+        // "otp:" separa a conta do /auth/login: sem o prefixo, erros de código com o e-mail de um treinador travariam o login com senha dele.
+        limiteLogin.registrar(ip, "otp:" + normalizado);
         Usuario usuario = usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).orElse(null);
-        conferir(usuario, normalizado, Finalidade.LOGIN, codigo, OtpAlunoService::codigoInvalidoNaEntrada);
+        conferir(usuario, normalizado, ip, Finalidade.LOGIN, codigo, OtpAlunoService::codigoInvalidoNaEntrada);
         // Relê: a conferência pode ter descartado a senha provisória (a versão das credenciais mudou).
         Usuario atual = usuarios.findById(usuario.getId()).orElseThrow(OtpAlunoService::codigoInvalidoNaEntrada);
         return auth.sessaoNova(atual);
@@ -127,13 +130,13 @@ public class OtpAlunoService {
     public void conferirDaSessao(UUID usuarioId, Finalidade finalidade, String codigo) {
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno).orElse(null);
         String normalizado = usuario == null ? "" : Emails.normalizar(usuario.getEmail());
-        conferir(usuario, normalizado, finalidade, codigo, OtpAlunoService::codigoInvalidoNaSessao);
+        conferir(usuario, normalizado, ORIGEM_DA_SESSAO, finalidade, codigo, OtpAlunoService::codigoInvalidoNaSessao);
     }
 
-    private void conferir(Usuario usuario, String emailNormalizado, Finalidade finalidade, String codigo,
+    private void conferir(Usuario usuario, String emailNormalizado, String ip, Finalidade finalidade, String codigo,
                           java.util.function.Supplier<? extends RuntimeException> recusa) {
         // Antes de comparar: o e-mail que já errou o teto do dia não confere mais nada, nem com o código certo.
-        if (!limite.otpErrosDoDiaCabem(emailNormalizado)) {
+        if (!limite.otpErrosDoDiaCabem(emailNormalizado, ip)) {
             throw recusa.get();
         }
         Resultado resultado = usuario == null ? Resultado.SEM_CODIGO : conferirEConsumir(usuario.getId(), finalidade, codigo);
@@ -141,7 +144,7 @@ public class OtpAlunoService {
             // Só código vivo errado soma no balde do dia do e-mail: sem código guardado (inclui e-mail desconhecido) quem chuta não
             // trava a entrada alheia, que antes exigiria passar o Turnstile do pedido. O limite por IP e o do código seguem valendo.
             if (resultado == Resultado.ERROU) {
-                limite.otpErrou(emailNormalizado);
+                limite.otpErrou(emailNormalizado, ip);
             }
             throw recusa.get();
         }

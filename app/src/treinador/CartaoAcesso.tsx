@@ -235,6 +235,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
                 ) : undefined} />
             ) : null}
             <LinhaDeDado rotulo="E-mail de acesso" valor={email}
+              conteudo={email ? <Texto selectable style={estilos.emailDeAcesso}>{email}</Texto> : undefined}
               acoes={email || naConta ? (
                 <>
                   {naConta ? (
@@ -467,6 +468,7 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
   },
   textoDestaque: { flex: 1, minWidth: 180, gap: 2 },
+  emailDeAcesso: { fontFamily: fontes.negrito, fontSize: 16 },
   codigo: { fontFamily: fontes.negrito, fontSize: 24, letterSpacing: 3 },
   link: { fontFamily: fontes.normal, fontSize: 14 },
 });

@@ -37,6 +37,8 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
     private static final String ASSUNTO_ENTRAR = "Seu código de acesso";
     private static final String ASSUNTO_SENHA = "Código para criar sua senha";
     private static final String SENHA_NOVA = "senha-nova-otp-456";
+    private static final String IP_DE_TESTE = "127.0.0.1";
+    private static final String OUTRO_IP = "10.9.9.9";
 
     @Autowired
     private MockMvc mvc;
@@ -122,13 +124,45 @@ class OtpDoAlunoIntegrationTest extends AbstractIntegrationTest {
         // O balde já tem 9 dos 10 erros do dia; o limite de login do módulo (10 por conta) impede 12 chutes seguidos aqui.
         String normalizado = Emails.normalizar(email);
         for (int i = 0; i < 9; i++) {
-            limite.otpErrou(normalizado);
+            limite.otpErrou(normalizado, IP_DE_TESTE);
         }
         for (int i = 0; i < 3; i++) {
             api.post("/auth/otp/verificar", null, Map.of("email", email, "codigo", "123456"), 401);
         }
-        assertThat(limite.otpErrosDoDiaCabem(normalizado)).isTrue();
+        assertThat(limite.otpErrosDoDiaCabem(normalizado, IP_DE_TESTE)).isTrue();
         String codigo = pedirEntrada(email);
+        api.post("/auth/otp/verificar", null, Map.of("email", email, "codigo", codigo), 200);
+    }
+
+    @Test
+    void errosDeCodigoComOEmailDeUmTreinadorNaoTravamOLoginComSenhaDele() throws Exception {
+        String doTreinador = treinador.path("usuario").path("email").asString();
+        // Passa do teto de 10 por conta: o 11º em diante já é 429 do /auth/otp/verificar.
+        for (int i = 0; i < 12; i++) {
+            mvc.perform(post("/auth/otp/verificar").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("email", doTreinador, "codigo", "123456"))));
+        }
+        mvc.perform(post("/auth/login").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                .content(api.corpoLogin(doTreinador, ApiDeTeste.SENHA))).andExpect(status().isOk());
+    }
+
+    @Test
+    void tetoDiarioDeErrosEPorEmailEIpEOutroIpDoAlunoSegueEntrando() throws Exception {
+        String normalizado = Emails.normalizar(email);
+        for (int i = 0; i < 10; i++) {
+            limite.otpErrou(normalizado, OUTRO_IP);
+        }
+        assertThat(limite.otpErrosDoDiaCabem(normalizado, OUTRO_IP)).isFalse();
+        assertThat(limite.otpErrosDoDiaCabem(normalizado, IP_DE_TESTE)).isTrue();
+
+        String codigo = pedirEntrada(email); // pedido do próprio aluno, de outro IP
+        // O IP que estourou o teto não confere nada, nem com o código certo...
+        mvc.perform(post("/auth/otp/verificar").with(r -> {
+            r.setRemoteAddr(OUTRO_IP);
+            return r;
+        }).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("email", email, "codigo", codigo))))
+                .andExpect(status().isUnauthorized());
+        // ...e o aluno, do IP dele, entra com o mesmo código (o teto do outro IP não gastou o código).
         api.post("/auth/otp/verificar", null, Map.of("email", email, "codigo", codigo), 200);
     }
 

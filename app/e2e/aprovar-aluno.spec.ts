@@ -120,7 +120,8 @@ for (const largura of [390, 1280]) {
       const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
       await expect(feito.getByText('Bruna Aprovada agora é aluno da consultoria.')).toBeVisible();
       await expect(feito.getByText('Acesso liberado', { exact: true })).toBeVisible();
-      await expect(feito.getByText('Entra no app com bruna@exemplo.test e um código de 6 dígitos.')).toBeVisible();
+      await expect(feito.getByText('Entra no app com este e-mail e um código de 6 dígitos.')).toBeVisible();
+      await expect(feito.getByLabel('E-mail de acesso: bruna@exemplo.test')).toBeVisible();
       await expect(feito.getByText('Plano contratado: as cobranças ficam no Financeiro, na ficha do aluno.')).toBeVisible();
       await expect(feito.getByText('Anamnese enviada: o link está na mensagem e vale uma vez.')).toBeVisible();
       await expect(feito.getByText(LINK_DA_ANAMNESE, { exact: false })).toBeVisible();

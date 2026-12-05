@@ -138,14 +138,19 @@ public class LimiteTentativas {
         return contador.tentar(chave("otp-email-hora", emailNormalizado), agora, 3_600_000L).tentativas() <= limites.otpEmailHora();
     }
 
-    /** Antes de conferir um código: o e-mail que já errou o teto do dia não confere mais nada, nem com o código certo. Não conta. */
-    public boolean otpErrosDoDiaCabem(String emailNormalizado) {
-        return contador.ler(chave("otp-erros-email", emailNormalizado), clock.millis()).tentativas() < limites.otpEmailErrosDia();
+    /**
+     * Antes de conferir um código: quem já errou o teto do dia, deste e-mail e deste IP, não confere mais nada, nem com o código certo.
+     * O teto é por e-mail E IP: um terceiro errando no e-mail alheio só trava o próprio IP, nunca o aluno vindo de outro. O freio contra
+     * força bruta continua sendo o de 5 erros por código e o de pedidos por hora. Não conta.
+     */
+    public boolean otpErrosDoDiaCabem(String emailNormalizado, String ip) {
+        return contador.ler(chave("otp-erros-email-ip", emailNormalizado + "|" + ip), clock.millis()).tentativas()
+                < limites.otpEmailErrosDia();
     }
 
-    /** Conta um código errado (ou de conta que não vale) do e-mail, em 24 h. */
-    public void otpErrou(String emailNormalizado) {
-        contador.tentar(chave("otp-erros-email", emailNormalizado), clock.millis(), 86_400_000L);
+    /** Conta um código errado (ou de conta que não vale) do par e-mail e IP, em 24 h. */
+    public void otpErrou(String emailNormalizado, String ip) {
+        contador.tentar(chave("otp-erros-email-ip", emailNormalizado + "|" + ip), clock.millis(), 86_400_000L);
     }
 
     /** Consulta da página pública da anamnese por link (marca, perguntas): por IP. */

@@ -411,7 +411,7 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
   const whatsapp = linkDasBoasVindas(r.whatsapp ?? dados.whatsapp, mensagem);
   const avisos = avisosDaAprovacao(r, r.anamneseId !== null || r.anamneseLink !== null);
   const acesso = r.acessoLiberado
-    ? { selo: 'Acesso liberado', tipo: 'sucesso' as const, texto: `Entra no app com ${r.emailDeAcesso ?? 'o e-mail de acesso'} e um código de ${TAMANHO_DO_CODIGO} dígitos.` }
+    ? { selo: 'Acesso liberado', tipo: 'sucesso' as const, texto: `Entra no app com ${r.emailDeAcesso ? 'este e-mail' : 'o e-mail de acesso'} e um código de ${TAMANHO_DO_CODIGO} dígitos.` }
     : r.emailEmUso
       ? { selo: 'E-mail em uso', tipo: 'atencao' as const, texto: null }
       : { selo: 'Sem acesso ao app', tipo: 'neutro' as const, texto: null };
@@ -442,6 +442,10 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
             <Selo texto={acesso.selo} tipo={acesso.tipo} />
           </View>
           {acesso.texto ? <Texto variante="pequeno">{acesso.texto}</Texto> : null}
+          {/* O código vai para este e-mail: digitado errado, o aluno não entra. Em destaque para o treinador conferir (D4). */}
+          {r.acessoLiberado && r.emailDeAcesso ? (
+            <Texto accessibilityLabel={`E-mail de acesso: ${r.emailDeAcesso}`} selectable style={estilos.emailDeAcesso}>{r.emailDeAcesso}</Texto>
+          ) : null}
           {avisos.map((a) => <Texto key={a} variante="pequeno" cor={cores.texto}>{a}</Texto>)}
           {r.contratacaoId ? <Texto variante="pequeno">Plano contratado: as cobranças ficam no Financeiro, na ficha do aluno.</Texto> : null}
           {r.anamneseId ? <Texto variante="pequeno">{r.anamneseLink ? 'Anamnese enviada: o link está na mensagem e vale uma vez.' : 'Anamnese enviada: o aluno responde no app.'}</Texto> : null}
@@ -470,6 +474,7 @@ const estilos = StyleSheet.create({
   grupo: { gap: espaco(1) },
   campoCurto: { alignSelf: 'stretch', maxWidth: LARGURA_FORMULARIO },
   resumo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.5) },
+  emailDeAcesso: { fontFamily: fontes.negrito, fontSize: 18 },
   linhaDoSelo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
   mensagem: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   textoDaMensagem: { fontFamily: fontes.normal, fontSize: 14, lineHeight: 20 },

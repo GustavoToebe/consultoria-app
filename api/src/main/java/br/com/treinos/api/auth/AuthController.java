@@ -90,7 +90,7 @@ public class AuthController {
     public ResponseEntity<CadastroAceito> solicitarOtp(@RequestBody @Valid SolicitarRequest request, HttpServletRequest http) {
         verificacao.exigir(request.turnstileToken(), http.getRemoteAddr());
         limite.otp(http.getRemoteAddr());
-        otp.solicitarEntrada(request.email());
+        otp.solicitarEntrada(request.email(), http.getRemoteAddr());
         return ResponseEntity.accepted().body(ACEITO);
     }
 
