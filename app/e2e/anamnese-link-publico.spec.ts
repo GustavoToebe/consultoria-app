@@ -278,7 +278,9 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Enviar e copiar link' }).click();
     await expect(folha.getByRole('heading', { name: 'Anamnese enviada' })).toBeVisible();
     await expect(folha.getByText(LINK)).toBeVisible();
-    await expect(page.getByText(/^Anamnese enviada\./)).toBeVisible();
+    // Se copiou fica na folha, embaixo dos botões; nenhum aviso flutuante por cima deles.
+    await expect(folha.getByText(/^(Link copiado\.|Não foi possível copiar)/)).toBeVisible();
+    await expect(page.getByText(/^Anamnese enviada\./)).toHaveCount(0);
     await expect(folha.getByRole('button', { name: 'Copiar link', exact: true })).toBeEnabled();
     await expect(folha.getByRole('button', { name: /^Enviar no WhatsApp/ })).toBeEnabled();
     await capturar(page, `ficha-enviada-${largura}`);
@@ -311,6 +313,26 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText('Novo link gerado. O anterior deixou de valer.')).toBeVisible();
     expect(api.pedidos.filter((p) => p.caminho === `/anamneses/${ANAMNESE_ID}/link`)).toHaveLength(1);
     await capturar(page, `ficha-link-renovado-${largura}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`ficha: a folha da pendente tem o link e o Dispensar no rodapé, sem repetir "Aguardando" (${largura} px)`, async ({ page }) => {
+    const api = await ficha(page, largura, '(11) 98765-4321', {
+      [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [RESUMO_PENDENTE] },
+      [`GET /anamneses/${ANAMNESE_ID}`]: { corpo: DETALHE_PENDENTE },
+      [`POST /anamneses/${ANAMNESE_ID}/link`]: { corpo: { link: LINK_NOVO } },
+    });
+    await page.getByRole('button', { name: /^Anamnese inicial/ }).first().click();
+    const folha = page.getByRole('dialog');
+    await expect(folha.getByText('O aluno responde no início do app ou pelo link, sem entrar.')).toBeVisible();
+    await expect(folha.getByText('Aguardando o aluno responder.')).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Dispensar anamnese' })).toBeVisible();
+    await capturar(page, `ficha-folha-pendente-${largura}`);
+
+    await folha.getByRole('button', { name: 'Copiar link', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Link da anamnese' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(/^(Link copiado\.|Não foi possível copiar)/)).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
 }

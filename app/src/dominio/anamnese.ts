@@ -163,7 +163,6 @@ export const ROTULO_ENVIAR_E_COPIAR_LINK = 'Enviar e copiar link';
 export const ROTULO_COPIAR_LINK = 'Copiar link';
 export const ROTULO_ENVIAR_NO_WHATSAPP = 'Enviar no WhatsApp';
 export const ROTULO_RENOVAR_LINK = 'Gerar novo link';
-export const AVISO_DO_LINK_COPIADO = 'Link copiado. Ele vale uma vez e deixa de valer quando o aluno responder.';
 export const AVISO_DO_LINK_RENOVADO = 'Novo link gerado. O anterior deixou de valer.';
 export const MOTIVO_SEM_LINK = 'Só a anamnese aguardando resposta tem link.';
 export const MOTIVO_SEM_TELEFONE_DA_ANAMNESE = 'Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.';
