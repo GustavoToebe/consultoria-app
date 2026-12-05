@@ -1,6 +1,7 @@
 package br.com.treinos.api.listadeespera;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.web.Emails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,11 +33,13 @@ public class ListaDeEspera {
     private final ListaDeEsperaRepositorio repositorio;
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final String avisoPara;
+    private final LimiteTentativas limite;
 
     public ListaDeEspera(ListaDeEsperaRepositorio repositorio, ObjectProvider<EnviadorDeEmail> emails,
-                         @Value("${treinos.lista-de-espera.aviso-para:}") String avisoPara) {
+                         @Value("${treinos.lista-de-espera.aviso-para:}") String avisoPara, LimiteTentativas limite) {
         this.repositorio = repositorio;
         this.emails = emails;
+        this.limite = limite;
         this.avisoPara = avisoPara == null ? "" : avisoPara.strip();
     }
 
@@ -106,6 +109,10 @@ public class ListaDeEspera {
         boolean novo = repositorio.gravar(inscrito, VERSAO_CONSENTIMENTO);
         EnviadorDeEmail envio = emails.getIfAvailable();
         if (!novo || avisoPara.isEmpty() || envio == null) {
+            return;
+        }
+        if (!limite.listaDeEsperaAvisoCabe()) {
+            LOG.warn("Lista de espera: cadastro gravado, mas o teto diário de avisos por e-mail foi atingido.");
             return;
         }
         EnviadorDeEmail.Mensagem mensagem = aviso(avisoPara, inscrito);

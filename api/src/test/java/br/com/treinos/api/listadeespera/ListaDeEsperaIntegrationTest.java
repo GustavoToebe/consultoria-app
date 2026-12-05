@@ -43,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "treinos.turnstile.segredo=1x0000000000000000000000000000000AA",
         "treinos.limites.lista-espera-ip=5",
         "treinos.limites.lista-espera-email-dia=3",
+        "treinos.limites.verificacao-ip=3",
         "treinos.lista-de-espera.aviso-para=" + ListaDeEsperaIntegrationTest.AVISO})
 class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
 
@@ -108,12 +109,53 @@ class ListaDeEsperaIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void tokenAusenteRecusadoDeOutroHostnameOuOutraAcaoDa403ESemGravar() throws Exception {
-        String ip = "203.0.113.3";
+        int n = 0;
         for (String token : new String[]{null, SiteverifyFalso.RUIM, SiteverifyFalso.OK, SiteverifyFalso.WWW_OUTRA_ACAO}) {
             String email = ApiDeTeste.emailUnico("lista-token");
-            enviar(corpo(email, "45999999999", token), ip, 403);
+            enviar(corpo(email, "45999999999", token), "203.0.113.3" + n++, 403);
             assertThat(linhas(email)).as("token %s", token).isZero();
         }
+    }
+
+    @Test
+    void falhasDaLandingNaoBloqueiamOLoginDoMesmoIpENemOContrario() throws Exception {
+        String ip = "203.0.113.40";
+        for (int i = 0; i < 3; i++) {
+            enviar(corpo(ApiDeTeste.emailUnico("lista-balde"), "45999999999", SiteverifyFalso.RUIM), ip, 403);
+        }
+        enviar(corpo(ApiDeTeste.emailUnico("lista-balde"), "45999999999", SiteverifyFalso.WWW), ip, 429);
+        login(ip, SiteverifyFalso.OK).andExpect(status().isUnauthorized());
+
+        String outro = "203.0.113.41";
+        for (int i = 0; i < 3; i++) {
+            login(outro, SiteverifyFalso.RUIM).andExpect(status().isBadRequest());
+        }
+        login(outro, SiteverifyFalso.OK).andExpect(status().isTooManyRequests());
+        enviar(corpo(ApiDeTeste.emailUnico("lista-balde"), "45999999999", SiteverifyFalso.WWW), outro, 201);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions login(String ip, String token) throws Exception {
+        Map<String, Object> login = Map.of("email", ApiDeTeste.emailUnico("login-balde"), "senha", "qualquer-senha",
+                "turnstileToken", token);
+        return mvc.perform(post("/auth/login").header("X-Treinos-Cliente", "nativo").with(ip(ip))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(login)));
+    }
+
+    @Test
+    void quemPediuParaSairNaoEAlteradoPorUmNovoEnvioComOMesmoEmail() throws Exception {
+        String email = ApiDeTeste.emailUnico("lista-removido");
+        enviar(corpo(email, "45999999999", SiteverifyFalso.WWW), "203.0.113.42", 201);
+        aguardarAviso(email);
+        banco.update("update lista_de_espera set situacao = 'REMOVIDO', consentimento_em = now() - interval '2 days', "
+                + "atualizado_em = now() - interval '2 days' where lower(email) = lower(?)", email);
+        Map<String, Object> antes = linha(email);
+
+        Map<String, Object> outro = corpo(email, "45988887777", SiteverifyFalso.WWW);
+        outro.put("nome", "Outra Pessoa");
+        MvcResult r = enviar(outro, "203.0.113.42", 201);
+        assertThat(r.getResponse().getContentAsString()).isEqualTo("{\"ok\":true}");
+        assertThat(linha(email)).isEqualTo(antes);
+        await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(2)).until(() -> avisos(email).size() == 1);
     }
 
     @Test

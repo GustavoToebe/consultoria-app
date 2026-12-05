@@ -55,12 +55,21 @@ public class VerificacaoHumana {
         if (!propriedades.habilitado()) {
             return true;
         }
-        limite.verificacaoBloqueada(ipDoCliente);
+        // A landing (hostname informado) conta falhas num balde próprio: num IP compartilhado, uma não bloqueia o login da outra.
+        if (hostname == null) {
+            limite.verificacaoBloqueada(ipDoCliente);
+        } else {
+            limite.verificacaoDoSiteBloqueada(ipDoCliente);
+        }
         boolean ok = token != null && !token.isBlank() && (hostname == null
                 ? cliente.verificar(token.trim(), ipDoCliente)
                 : cliente.verificar(token.trim(), ipDoCliente, hostname, action)) == TurnstileCliente.Veredito.APROVADO;
         if (!ok) {
-            limite.verificacaoFalhou(ipDoCliente);
+            if (hostname == null) {
+                limite.verificacaoFalhou(ipDoCliente);
+            } else {
+                limite.verificacaoDoSiteFalhou(ipDoCliente);
+            }
         }
         return ok;
     }
