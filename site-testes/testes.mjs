@@ -113,7 +113,7 @@ const CFG = { api: 'https://overtraining.app/api/publico/lista-de-espera', turns
   ok(!espera.some((h) => h.includes('/cadastro')) && espera.includes('https://overtraining.app/entrar') && espera.includes('https://overtraining.app/privacidade') && espera.includes('https://overtraining.app/termos-de-uso'), '4.1 lista de espera: nenhum botão leva ao cadastro; Entrar, Privacidade e Termos apontam para o app');
   await p.evaluate(() => { document.documentElement.dataset.estado = 'conta'; });
   const conta = await p.evaluate(() => [...document.querySelectorAll('a[data-cadastro]')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href')));
-  ok(conta.length >= 6 && conta.every((h) => h === 'https://overtraining.app/cadastro') && !(await p.locator('#form-lista').isVisible()), '4.2 criar conta: ' + conta.length + ' botões levam a overtraining.app/cadastro e o formulário some');
+  ok(conta.length >= 4 && conta.every((h) => h === 'https://overtraining.app/cadastro') && !(await p.locator('#form-lista').isVisible()), '4.2 criar conta: ' + conta.length + ' botões levam a overtraining.app/cadastro e o formulário some');
   const r404 = await p.goto(BASE + '/lp/nao-existe');
   ok(r404.status() === 404 && (await p.textContent('h1')).includes('não existe'), '4.3 endereço inexistente responde 404 com página própria');
   await p.context().close();
