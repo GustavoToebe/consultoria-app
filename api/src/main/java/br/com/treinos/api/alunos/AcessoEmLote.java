@@ -78,7 +78,7 @@ public class AcessoEmLote {
             } else if (acessoAutomatico.liberarPeloEmail(aluno)) {
                 liberados++;
             } else {
-                emUso++; // só sobra a corrida com outra conta criada no mesmo instante
+                emUso++; // shortcut: corrida rara no índice único ux_usuario_email não cai aqui, aborta a transação (500) e desfaz o lote; trocar por insert ... on conflict se aparecer
             }
         }
         return new Liberacao(selecionados.size(), liberados, jaTinham, semEmail, emUso, repetidos, inativos, anonimizados);

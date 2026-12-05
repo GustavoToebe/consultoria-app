@@ -28,10 +28,10 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     List<Aluno> buscarParaAlterarVarios(java.util.Collection<UUID> ids);
 
     /**
-     * Dos e-mails já normalizados ({@code Emails.normalizar}), os que são de dois ou mais alunos ativos, não anonimizados e sem
+     * Dos e-mails já normalizados ({@code Emails.normalizar}), os que são de dois ou mais alunos, ativos ou não, não anonimizados e sem
      * conta da consultoria atual, na seleção ou fora dela: o "liberar acesso" em lote não dá conta a nenhum deles (M3).
      */
-    @Query("select lower(trim(a.email)) from Aluno a where a.ativo = true and a.anonimizadoEm is null and a.usuarioId is null "
+    @Query("select lower(trim(a.email)) from Aluno a where a.anonimizadoEm is null and a.usuarioId is null "
             + "and lower(trim(a.email)) in :emails group by lower(trim(a.email)) having count(a) > 1")
     List<String> emailsRepetidosSemConta(java.util.Collection<String> emails);
 

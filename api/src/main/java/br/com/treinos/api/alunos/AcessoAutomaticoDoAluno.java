@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ficha: o aluno fica sem acesso e a ficha mostra {@code emailDeAcesso} nulo (o treinador usa "Alterar e-mail", a senha provisória
  * ou o convite). Só acontece quando quem age tem {@code ALUNO_CONVITE} (sem usuário autenticado também nega): senão um perfil só com
  * {@code ALUNO_ALTERAR} trocaria o e-mail do cadastro e entraria como o aluno; sem a permissão o aluno é salvo sem acesso, sem erro, e
- * quem tem o convite libera depois pelo cartão Acesso. Quem já tinha cadastro sem acesso não ganha conta em lote (D16): só passa por aqui ao ser criado ou editado.
+ * quem tem o convite libera depois pelo cartão Acesso. Quem já tinha cadastro sem acesso não ganha conta por migration nem na importação (D16): só passa por aqui ao ser criado ou editado, ou pela manutenção coletiva (`POST /alunos/lote/acesso/liberar`, `AcessoEmLote`), que reaproveita {@link #liberarPeloEmail}.
  */
 @Component
 public class AcessoAutomaticoDoAluno {

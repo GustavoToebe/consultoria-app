@@ -156,7 +156,7 @@ class ManutencaoColetivaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void emailRepetidoNaConsultoriaValeEntreFatiasEOInativoNaoBloqueia() throws Exception {
+    void emailRepetidoNaConsultoriaValeEntreFatiasEOInativoTambemBloqueia() throws Exception {
         String familia = ApiDeTeste.emailUnico("familia");
         UUID primeiro = alunoComEmail("Aluno Fictício Família Um", familia);
         UUID segundo = alunoComEmail("Aluno Fictício Família Dois", " " + familia.toUpperCase(java.util.Locale.ROOT));
@@ -169,12 +169,12 @@ class ManutencaoColetivaIntegrationTest extends AbstractIntegrationTest {
         assertThat(usuarioDo(primeiro)).isNull();
         assertThat(usuarioDo(segundo)).isNull();
 
-        // Com o outro inativo, o ativo volta a poder ser liberado: inativo com o mesmo e-mail não conta como repetido.
+        // Revisão de 05/12 (M3 conservador): o outro inativo com o mesmo e-mail também bloqueia o ativo; ninguém ganha conta sem o treinador resolver.
         api.patch("/alunos/" + segundo + "/situacao", admin, Map.of("ativo", false), 200);
         JsonNode r = api.post("/alunos/lote/acesso/liberar", admin, lote(primeiro), 200);
-        assertThat(r.path("liberados").asInt()).isEqualTo(1);
-        assertThat(r.path("emailRepetidoNaSelecao").asInt()).isZero();
-        assertThat(usuarioDo(primeiro)).isNotNull();
+        assertThat(r.path("liberados").asInt()).isZero();
+        assertThat(r.path("emailRepetidoNaSelecao").asInt()).isEqualTo(1);
+        assertThat(usuarioDo(primeiro)).isNull();
         assertThat(usuarioDo(segundo)).isNull();
     }
 

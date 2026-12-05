@@ -265,3 +265,17 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO']] as const) {
     });
   });
 }
+
+// Tema areia e contraste alto (decisão de 05/12: só as telas novas, uma captura de cada): a folha abre e o texto cabe, sem erro de página.
+for (const [rotulo, preferencias] of [['areia', { tema: 'AREIA' }], ['contraste-alto', { tema: 'CLARO', contraste: 'ALTO' }]] as const) {
+  test(`folha Manutenção coletiva em ${rotulo} (1280 px)`, async ({ page }) => {
+    const api = await abrir(page, 1280, 'CLARO', muitos(3));
+    await page.addInitScript(([uid, p]) => localStorage.setItem(`treinos:${uid}:preferencias`, JSON.stringify(p)), [TREINADOR.id, preferencias] as const);
+    await page.goto('/treinador/alunos');
+    await expect(page.getByRole('link', { name: /^Abrir Aluno Fictício 100/ })).toBeVisible();
+    await selecionarTodosEAbrir(page, 3);
+    await expect(folha(page).getByRole('button', { name: /^O que alterar:/ })).toBeVisible();
+    await page.screenshot({ path: `${CAPTURAS}/folha-liberar-1280-${rotulo}.png` });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}

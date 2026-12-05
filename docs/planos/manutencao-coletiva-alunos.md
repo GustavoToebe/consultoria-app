@@ -10,7 +10,7 @@ O treinador libera o acesso ao app dos alunos antigos e dos importados em lote, 
 | --- | --- | --- | --- |
 | M1 | Sem migration de backfill e sem liberar acesso automático na importação | O acesso de antigos e importados é liberado pelo treinador, em lote, com auditoria e resumo (uma migration criaria conta em todas as instâncias sem decisão de ninguém; e-mail digitado errado daria acesso a outra pessoa; desfazer a planilha com conta criada é arriscado) | Gustavo, 05/12 |
 | M2 | O plano e o consumo contam alunos ativos, não acesso | A cobrança não muda | Gustavo, 05/12 |
-| M3 | E-mail repetido na seleção: nenhum dos dois ganha conta; e-mail já em `usuario`: pula | Resposta com contagens, sem nome nem e-mail em log | Gustavo, 05/12 |
+| M3 | E-mail repetido na consultoria (aluno ativo ou não, sem conta, não anonimizado; revisão de 05/12): nenhum dos dois ganha conta; e-mail já em `usuario`: pula | Resposta com contagens, sem nome nem e-mail em log | Gustavo, 05/12 |
 | M4 | Sem migration nova: a "nunca pausar" já existe (V124, `aluno.pausa_automatica_nunca`) | Reaproveitada | Claude, 05/12 |
 | M5 | Mais de 100 alunos: o cliente fatia em chamadas de até 100 e soma os resumos | A API continua com `LIMITE = 100` | Gustavo, 05/12 |
 
