@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Capturas para vídeos (rodada 2): sequências de quadros do painel e do app do aluno com `fluxo.json`, só scripts e seed em `app/e2e/marketing` | [capturas-para-videos.md](capturas-para-videos.md) | branch `capturas-para-videos` | Em andamento | 04/12/2026 |
 | Limpeza do app do aluno (04/12): Avaliação física, Outras datas do treino, Peso (lista e topo), Registros e cargas e Conta (2 colunas na larga), com a Mobilidade integrada | [aluno-limpeza.md](aluno-limpeza.md) | branch `feat/aluno-limpeza` | Em revisão: PR #149 aberto; sem aparelho nativo; meta em kg do peso em Pendências soltas | 04/12/2026 |
 | Mobilidade do aluno redesenhada no padrão do treino e da dieta: progresso do dia, blocos com contagem, linhas com estado de feito, Orientações recolhível, chips de dia (só visual) | [mobilidade-aluno-redesenho.md](mobilidade-aluno-redesenho.md) | branch `feat/mobilidade-aluno-redesenho` | Em andamento | 04/12/2026 |
 | Treino em andamento fora do app (Android): notificação fixa do treino, aviso de fim do descanso por cima da tela e preferências do aluno no aparelho; etapa 1 por OTA, etapa 2 (contagem ao vivo, Live Updates) com APK novo | [treino-fora-do-app.md](treino-fora-do-app.md) | branch `feat/treino-fora-do-app` | Em andamento (etapa 1) | 04/12/2026 |
