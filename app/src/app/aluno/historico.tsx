@@ -211,10 +211,10 @@ export default function HistoricoAluno() {
           pecas={divisoes.map((d) => ({ chave: d.chave, peso: pesoDaDivisao(d), conteudo: <CargasPorDivisao divisoes={[d]} letras={letras} nascemAbertas /> }))} />
       ) : null}
       {historico.dados && visao === 'dia' ? (
-        <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />}
+        <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} />}
           pecas={semanasDoHistorico(historico.dados, { de, ate }, hoje).map((s) => ({
             chave: s.inicio, peso: pesoDaSemana(s),
-            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} />,
+            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} />,
           }))} />
       ) : null}
     </Cartao>
