@@ -1,0 +1,259 @@
+/* Landing do Overtraining. Sem dependências.
+   Medição: GA4 e Meta só são carregados depois do aceite no aviso de cookies. */
+(function () {
+  'use strict';
+  var cfg = window.OT_CONFIG || {};
+  var doc = document;
+
+  /* ---------- consentimento e medição ---------- */
+  var CHAVE = 'ot-cookies';
+  var consentimento = null;
+  var gaPronto = false, metaPronto = false;
+  var faixa = doc.getElementById('cookies');
+
+  function ler(chave, sessao) {
+    try { return (sessao ? sessionStorage : localStorage).getItem(chave); } catch (e) { return null; }
+  }
+  function gravar(chave, valor, sessao) {
+    try { (sessao ? sessionStorage : localStorage).setItem(chave, valor); } catch (e) { /* navegação privada */ }
+  }
+
+  function carregarGA() {
+    if (gaPronto || !cfg.ga4) return;
+    gaPronto = true;
+    window['ga-disable-' + cfg.ga4] = false;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', cfg.ga4, { cookie_domain: location.hostname });
+    var s = doc.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(cfg.ga4);
+    doc.head.appendChild(s);
+  }
+  function carregarMeta() {
+    if (metaPronto || !cfg.metaPixel) return;
+    metaPronto = true;
+    var n = window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+    if (!window._fbq) window._fbq = n;
+    n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+    var s = doc.createElement('script');
+    s.async = true;
+    s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    doc.head.appendChild(s);
+    window.fbq('init', String(cfg.metaPixel));
+    window.fbq('track', 'PageView');
+  }
+  function ligarMedicao() { carregarGA(); carregarMeta(); }
+  function desligarMedicao() {
+    if (cfg.ga4) window['ga-disable-' + cfg.ga4] = true;
+    if (window.fbq) window.fbq('consent', 'revoke');
+  }
+
+  var NOME_GA = { envio_formulario: 'generate_lead' };
+  var NOME_META = { envio_formulario: ['track', 'Lead'], clique_whatsapp: ['track', 'Contact'], clique_cta: ['trackCustom', 'CliqueCTA'] };
+  function medir(nome, dados) {
+    if (consentimento !== 'sim') return;
+    dados = dados || {};
+    if (gaPronto) window.gtag('event', NOME_GA[nome] || nome, dados);
+    if (metaPronto && NOME_META[nome]) window.fbq(NOME_META[nome][0], NOME_META[nome][1], dados);
+  }
+
+  consentimento = ler(CHAVE);
+  if (consentimento === 'sim') ligarMedicao();
+  else if (consentimento !== 'nao') { consentimento = null; faixa.hidden = false; }
+
+  function responder(valor) {
+    consentimento = valor;
+    gravar(CHAVE, valor);
+    faixa.hidden = true;
+    if (valor === 'sim') { if (window.fbq) window.fbq('consent', 'grant'); ligarMedicao(); }
+    else desligarMedicao();
+  }
+  doc.getElementById('ck-sim').addEventListener('click', function () { responder('sim'); });
+  doc.getElementById('ck-nao').addEventListener('click', function () { responder('nao'); });
+  doc.getElementById('abrir-cookies').addEventListener('click', function () {
+    faixa.hidden = false;
+    doc.getElementById('ck-nao').focus();
+  });
+
+  /* ---------- origem da visita (UTM), guardada só durante a visita ---------- */
+  var origem = {};
+  try { origem = JSON.parse(ler('ot-origem', true) || '{}') || {}; } catch (e) { origem = {}; }
+  (function () {
+    var q = new URLSearchParams(location.search), achou = false;
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) {
+      var v = q.get(k);
+      if (v) { origem[k] = v.slice(0, 100); achou = true; }
+    });
+    if (!origem.referrer && doc.referrer && doc.referrer.indexOf(location.origin) !== 0) { origem.referrer = doc.referrer.slice(0, 300); achou = true; }
+    if (achou) gravar('ot-origem', JSON.stringify(origem), true);
+  })();
+
+  /* ---------- cliques medidos ---------- */
+  doc.querySelectorAll('[data-evento]').forEach(function (el) {
+    el.addEventListener('click', function () { medir(el.dataset.evento, { local: el.dataset.local }); });
+  });
+
+  /* ---------- rolagem ---------- */
+  var marcos = [25, 50, 75, 90], vistos = {};
+  window.addEventListener('scroll', function () {
+    var total = doc.documentElement.scrollHeight - window.innerHeight;
+    if (total <= 0) return;
+    var p = window.scrollY / total * 100;
+    marcos.forEach(function (m) { if (p >= m && !vistos[m]) { vistos[m] = true; medir('rolagem', { percentual: m }); } });
+  }, { passive: true });
+
+  /* ---------- conta dos planos ---------- */
+  var brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  var alunos = doc.getElementById('alunos');
+  function conta() {
+    var n = Number(alunos.value);
+    doc.getElementById('alunos-num').textContent = n;
+    alunos.setAttribute('aria-valuetext', n + ' alunos ativos');
+    var lite = doc.getElementById('v-lite'), obs = doc.getElementById('o-lite');
+    if (n <= 50) { lite.textContent = brl.format(49.99 + n); obs.textContent = 'por mês'; }
+    else { lite.textContent = 'até 50'; obs.textContent = 'o Lite vai até 50 alunos'; }
+    doc.getElementById('v-anual').textContent = brl.format(797 / 12 + n);
+    doc.getElementById('v-mensal').textContent = brl.format(97 + n);
+  }
+  alunos.addEventListener('input', conta);
+  alunos.addEventListener('change', function () { medir('conta_planos', { alunos: Number(alunos.value) }); });
+  conta();
+
+  /* ---------- formulário da lista de espera ---------- */
+  var form = doc.getElementById('form-lista');
+  var botao = form.querySelector('button[type="submit"]');
+  var rotuloBotao = botao.textContent;
+  var geral = doc.getElementById('e-geral');
+  var token = '', widget = null, tsPedido = false;
+  var MSG_FALHA = 'Não foi possível enviar agora. Tente de novo ou fale com a gente pelo WhatsApp.';
+
+  function erro(id, campo, msg) {
+    doc.getElementById(id).textContent = msg;
+    campo.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    return !msg;
+  }
+
+  // Turnstile: só é carregado quando a pessoa chega ao formulário
+  window.otTurnstile = function () {
+    widget = window.turnstile.render('#ts', {
+      sitekey: cfg.turnstileSiteKey,
+      action: 'lista_espera',
+      theme: 'dark',
+      language: 'pt-br',
+      appearance: 'interaction-only',
+      callback: function (t) { token = t; },
+      'expired-callback': function () { token = ''; },
+      'error-callback': function () { token = ''; }
+    });
+  };
+  function pedirTurnstile() {
+    if (tsPedido || !cfg.turnstileSiteKey) return;
+    tsPedido = true;
+    var s = doc.createElement('script');
+    s.async = true;
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=otTurnstile';
+    doc.head.appendChild(s);
+  }
+  form.addEventListener('focusin', pedirTurnstile);
+  if ('IntersectionObserver' in window) {
+    var vigia = new IntersectionObserver(function (itens) {
+      if (itens[0].isIntersecting) { pedirTurnstile(); vigia.disconnect(); }
+    }, { rootMargin: '300px 0px' });
+    vigia.observe(form);
+  }
+  function renovarToken() {
+    token = '';
+    if (window.turnstile && widget !== null) window.turnstile.reset(widget);
+  }
+
+  function ocupado(sim) {
+    botao.disabled = sim;
+    botao.setAttribute('aria-busy', String(sim));
+    botao.textContent = sim ? 'Enviando…' : rotuloBotao;
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    geral.textContent = '';
+    var nome = form.nome, whats = form.whatsapp, email = form.email, qtd = form.alunos;
+    var ok = true;
+    ok = erro('e-nome', nome, nome.value.trim().length >= 2 ? '' : 'Escreva o seu nome.') && ok;
+    ok = erro('e-whats', whats, whats.value.replace(/\D/g, '').length >= 10 ? '' : 'Informe o WhatsApp com DDD.') && ok;
+    ok = erro('e-email', email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) ? '' : 'Confira o e-mail: falta algo como nome@exemplo.com.') && ok;
+    ok = erro('e-alunos', qtd, qtd.value !== '' && Number(qtd.value) >= 0 && Number(qtd.value) <= 5000 && Number.isInteger(Number(qtd.value)) ? '' : 'Informe um número inteiro, mesmo que seja 0.') && ok;
+    if (!ok) { var primeiro = form.querySelector('[aria-invalid="true"]'); if (primeiro) primeiro.focus(); return; }
+
+    if (!cfg.turnstileSiteKey || !cfg.api) { geral.textContent = MSG_FALHA; return; }
+    if (!token) { pedirTurnstile(); geral.textContent = 'Estamos confirmando que você não é um robô. Tente de novo em alguns segundos.'; return; }
+
+    ocupado(true);
+    fetch(cfg.api, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nome: nome.value.trim(),
+        whatsapp: whats.value.trim(),
+        email: email.value.trim().toLowerCase(),
+        alunos: Number(qtd.value),
+        consentimento: true,
+        turnstileToken: token,
+        origem: origem,
+        site: form.site.value
+      })
+    }).then(function (r) {
+      if (r.ok) {
+        medir('envio_formulario', { formulario: 'lista_de_espera' });
+        form.querySelectorAll('.campo, button[type="submit"], .lgpd, .ts, .geral').forEach(function (el) { el.hidden = true; });
+        var pronto = doc.getElementById('form-ok');
+        pronto.hidden = false;
+        pronto.setAttribute('tabindex', '-1');
+        pronto.focus();
+        return;
+      }
+      ocupado(false);
+      renovarToken();
+      if (r.status === 400) {
+        return r.json().then(function (j) {
+          var e = (j && j.erros) || {}, algum = false;
+          [['nome', 'e-nome', nome], ['whatsapp', 'e-whats', whats], ['email', 'e-email', email], ['alunos', 'e-alunos', qtd]].forEach(function (c) {
+            if (e[c[0]]) { erro(c[1], c[2], String(e[c[0]])); algum = true; }
+          });
+          if (algum) { var p = form.querySelector('[aria-invalid="true"]'); if (p) p.focus(); }
+          else geral.textContent = MSG_FALHA;
+        }).catch(function () { geral.textContent = MSG_FALHA; });
+      }
+      geral.textContent = r.status === 429 ? 'Muitas tentativas em pouco tempo. Tente de novo em alguns minutos.' : MSG_FALHA;
+    }).catch(function () {
+      ocupado(false);
+      renovarToken();
+      geral.textContent = MSG_FALHA;
+    });
+  });
+
+  /* ---------- entrada ao rolar e inclinação do print do hero ---------- */
+  var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if ('IntersectionObserver' in window && !semMovimento) {
+    var alvos = doc.querySelectorAll('.dupla figure, .pilha .janela, .cab, .vs .linha > div, .tres .cartao, .recurso .texto, .recurso .janela, .recurso .celular, .fluxo li, .quatro .cartao, .pay, .plano, .conta, .garantia, .duvidas .itens, .final .texto, .form');
+    var olho = new IntersectionObserver(function (itens) {
+      itens.forEach(function (i) { if (i.isIntersecting) { i.target.classList.remove('antes'); olho.unobserve(i.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    alvos.forEach(function (el) {
+      el.setAttribute('data-entra', '');
+      var irmaos = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+      el.style.setProperty('--d', Math.min(irmaos, 4));
+      if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add('antes'); olho.observe(el); }
+    });
+  }
+  var printHero = doc.querySelector('.hero .janela');
+  if (printHero && !semMovimento) {
+    var pedido = false;
+    window.addEventListener('scroll', function () {
+      if (pedido) return; pedido = true;
+      requestAnimationFrame(function () { pedido = false; printHero.style.setProperty('--incl', Math.max(0, 1 - window.scrollY / 520).toFixed(3)); });
+    }, { passive: true });
+  }
+})();

@@ -3,12 +3,15 @@ package br.com.treinos.api.security;
 import br.com.plataforma.comum.auth.CookieDeRefresh;
 import br.com.plataforma.comum.auth.PoliticaCsrf;
 import br.com.plataforma.comum.monitoramento.MonitoramentoFilter;
+import br.com.treinos.api.listadeespera.ListaDeEsperaController;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -83,6 +86,36 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /**
+     * Cadeia própria da lista de espera, chamada pela landing (outro site, {@code www}): sem JWT, sem cookie nenhum (nem o do CSRF,
+     * que a cadeia do app grava em toda resposta) e CORS só do www, sem credencial. O www não entra em {@code CORS_ALLOWED_ORIGINS}
+     * nem ganha as outras rotas; a rota não aceita as origens do app.
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE + 20)
+    public SecurityFilterChain listaDeEsperaFilterChain(HttpSecurity http, RestAuthenticationEntryPoint authenticationEntryPoint,
+                                                        RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+        CorsConfiguration landing = new CorsConfiguration();
+        landing.setAllowedOrigins(List.of(ListaDeEsperaController.ORIGEM));
+        landing.setAllowedMethods(List.of("POST", "OPTIONS"));
+        landing.setAllowedHeaders(List.of("Content-Type"));
+        landing.setExposedHeaders(List.of("Retry-After"));
+        landing.setAllowCredentials(false);
+        landing.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
+        fonte.registerCorsConfiguration(ListaDeEsperaController.CAMINHO, landing);
+        http
+                .securityMatcher(ListaDeEsperaController.CAMINHO)
+                .cors(cors -> cors.configurationSource(fonte))
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
     }
 
     @Bean
