@@ -12,7 +12,15 @@ async function nova(opts = {}) {
   await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
   p.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:')) diario.externos.push(r.method() + ' ' + r.url().split('?')[0]); });
   if (opts.config) await p.route('**/lp/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.OT_CONFIG=' + JSON.stringify(opts.config) + ';' }));
-  await p.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render:function(sel,o){window.__ts=o;setTimeout(function(){o.callback('token-de-teste')},50);return 'w1'},reset:function(){window.__resets=(window.__resets||0)+1;setTimeout(function(){window.__ts.callback('token-de-teste-2')},50)}};window.otTurnstile();" }));
+  // Eventos do GA4 passam por __ga, que sobrevive à navegação para o WhatsApp (o dataLayer da página se perde)
+  diario.ga = [];
+  await p.exposeFunction('__ga', (args) => diario.ga.push(JSON.parse(args)));
+  await p.addInitScript(() => { const dl = window.dataLayer = []; dl.push = function (a) { window.__ga(JSON.stringify(Array.from(a))); return Array.prototype.push.apply(dl, arguments); }; });
+  const tsResposta = opts.turnstile === 'erro' ? "o['error-callback']()" : "o.callback('token-de-teste')";
+  await p.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render:function(sel,o){window.__ts=o;setTimeout(function(){" + tsResposta + "},50);return 'w1'},reset:function(){window.__resets=(window.__resets||0)+1;setTimeout(function(){window.__ts.callback('token-de-teste-2')},50)}};window.otTurnstile();" }));
+  // WhatsApp simulado: registra a navegação e responde 204 (a página fica, como quando o celular abre o app)
+  diario.navegacoes = [];
+  await p.route('https://chat.whatsapp.com/**', (r) => { const q = r.request(); diario.navegacoes.push({ url: q.url(), principal: q.isNavigationRequest() && q.frame() === p.mainFrame() }); r.fulfill({ status: 204 }); });
   await p.route('https://www.googletagmanager.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__gaCarregou=true;' }));
   await p.route('https://connect.facebook.net/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__metaCarregou=true;' }));
   let resposta = opts.resposta || { status: 201, body: '{"ok":true}' };
@@ -96,15 +104,112 @@ const CFG = { api: 'https://overtraining.app/api/publico/lista-de-espera', turns
   ok((await p.evaluate(() => window.__csp)).length === 0 && p.diario.console.filter((t) => !/Failed to load resource|net::ERR_FAILED/.test(t)).length === 0, '3.11 sem violação de CSP nem erro de script no fluxo ' + JSON.stringify(p.diario.console).slice(0, 300));
   await p.context().close();
 }
-// 3b. sem chave do Turnstile: não envia
+// 3b. sem chave do Turnstile: não envia (o config.js real já tem a chave desde 05/12)
 {
-  const p = await nova();
+  const p = await nova({ config: { ...CFG, turnstileSiteKey: '' } });
   await p.goto(BASE + '/#lista'); await p.waitForLoadState('networkidle');
   await p.fill('#f-nome', 'Marina'); await p.fill('#f-whats', '45999999999'); await p.fill('#f-email', 'm@exemplo.com'); await p.fill('#f-alunos', '0');
   await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(200);
   ok(p.diario.posts.length === 0 && (await p.textContent('#e-geral')).includes('WhatsApp'), '3.12 sem a chave do Turnstile: nada é enviado e a pessoa é levada ao WhatsApp');
   await p.context().close();
 }
+// 6. Comunidade do WhatsApp depois do envio (link só da resposta da API; link fictício)
+const LINK = 'https://chat.whatsapp.com/ConviteFicticio123';
+async function enviarComResposta(p, body, cookies) {
+  await p.goto(BASE + '/#lista'); await p.waitForLoadState('networkidle');
+  if (cookies) await p.click(cookies);
+  await p.locator('#form-lista').scrollIntoViewIfNeeded();
+  await p.fill('#f-nome', 'Pessoa Ficticia'); await p.fill('#f-whats', '(11) 90000-0000'); await p.fill('#f-email', 'pessoa@exemplo.com'); await p.fill('#f-alunos', '3');
+  await p.waitForTimeout(200);
+  p.definirResposta({ status: 201, body });
+  await p.click('#form-lista button[type=submit]');
+  await p.locator('#form-ok').waitFor({ state: 'visible' });
+}
+const eventosComunidade = (p) => p.diario.ga.filter((a) => a[0] === 'event' && a[1] === 'clique_comunidade');
+{
+  const p = await nova({ config: CFG });
+  await enviarComResposta(p, JSON.stringify({ comunidade: LINK }), '#ck-sim');
+  const t0 = Date.now();
+  const okTxt = await p.textContent('#form-ok');
+  ok(okTxt.includes('Você está na lista.') && okTxt.includes('Mandamos o link da comunidade no seu e-mail.') && !/já está/i.test(okTxt), '6.1 sucesso com link: texto da comunidade');
+  ok(await p.getAttribute('#form-ok', 'role') === 'status' && await p.evaluate(() => document.activeElement.id) === 'form-ok', '6.2 mensagem com role="status" e foco nela');
+  const bt = p.locator('#ok-comunidade');
+  const caixa = await bt.boundingBox();
+  ok(await bt.isVisible() && (await bt.textContent()).trim() === 'Entrar na comunidade no WhatsApp' && await bt.getAttribute('href') === LINK && await bt.getAttribute('target') === null && caixa.height >= 44, '6.3 botão "Entrar na comunidade no WhatsApp" com o link da resposta, na mesma aba, alvo ≥ 44 px (' + Math.round(caixa.height) + ' px)');
+  await p.waitForTimeout(1500);
+  ok(p.diario.navegacoes.length === 0 && !(await p.locator('#ok-abrindo').isVisible()) && eventosComunidade(p).length === 0, '6.4 antes de 2,5 s: sem redirecionamento nem evento');
+  await p.waitForTimeout(1500);
+  const nav = p.diario.navegacoes;
+  ok(nav.length === 1 && nav[0].url === LINK && nav[0].principal, '6.5 depois de ~2,5 s: navega na mesma aba para o link da resposta ' + JSON.stringify(nav) + ' em ' + (Date.now() - t0) + ' ms');
+  ok(await p.locator('#ok-abrindo').isVisible() && (await p.textContent('#form-ok')).includes('Abrindo o WhatsApp…'), '6.6 mostra "Abrindo o WhatsApp…" dentro da mensagem de status');
+  const ev = eventosComunidade(p);
+  ok(ev.length === 1 && ev[0][2].local === 'redirecionamento' && ev[0][2].transport_type === 'beacon', '6.7 com aceite: clique_comunidade local=redirecionamento, transporte beacon ' + JSON.stringify(ev));
+  ok((await p.evaluate(() => window.__csp)).length === 0, '6.8 sem violação de CSP');
+  await p.context().close();
+}
+{
+  const p = await nova({ config: CFG });
+  await enviarComResposta(p, JSON.stringify({ comunidade: LINK }), '#ck-sim');
+  await p.click('#ok-comunidade');
+  await p.waitForTimeout(3200);
+  const ev = eventosComunidade(p);
+  ok(ev.length === 1 && ev[0][2].local === 'botao' && ev[0][2].transport_type === 'beacon', '6.9 com aceite: clique no botão manda clique_comunidade local=botao ' + JSON.stringify(ev));
+  ok(p.diario.navegacoes.length === 1 && p.diario.navegacoes[0].url === LINK, '6.10 clique no botão cancela o redirecionamento automático (uma navegação só) ' + JSON.stringify(p.diario.navegacoes));
+  await p.context().close();
+}
+for (const [cookies, nomeCaso] of [['#ck-nao', 'recusa'], [null, 'sem resposta ao aviso']]) {
+  const p = await nova({ config: CFG });
+  await enviarComResposta(p, JSON.stringify({ comunidade: LINK }), cookies);
+  await p.click('#ok-comunidade');
+  const p2 = await nova({ config: CFG });
+  await enviarComResposta(p2, JSON.stringify({ comunidade: LINK }), cookies);
+  await p2.waitForTimeout(3200);
+  ok(eventosComunidade(p).length === 0 && eventosComunidade(p2).length === 0 && p2.diario.navegacoes.length === 1 && p.diario.ga.length === 0, '6.11 ' + nomeCaso + ' dos cookies: nenhum clique_comunidade (botão nem redirecionamento), e o redirecionamento acontece igual');
+  await p.context().close(); await p2.context().close();
+}
+for (const [body, nomeCaso] of [['', 'corpo vazio'], ['{"ok":true}', 'sem o campo'], [JSON.stringify({ comunidade: 'https://exemplo.com/chat.whatsapp.com/x' }), 'link fora do WhatsApp']]) {
+  const p = await nova({ config: CFG });
+  await enviarComResposta(p, body, '#ck-sim');
+  await p.waitForTimeout(3000);
+  const okTxt = await p.textContent('#form-ok');
+  ok(okTxt.includes('Você está na lista.') && !okTxt.includes('comunidade') && !(await p.locator('#ok-comunidade').isVisible()) && p.diario.navegacoes.length === 0 && eventosComunidade(p).length === 0 && await p.evaluate(() => location.href).then((u) => u.startsWith(BASE)), '6.12 ' + nomeCaso + ': só a mensagem de sucesso, sem botão e sem redirecionamento');
+  await p.context().close();
+}
+// 6b. Turnstile: erro no widget e recusa da API
+{
+  const p = await nova({ config: CFG, turnstile: 'erro' });
+  await p.goto(BASE + '/#lista'); await p.waitForLoadState('networkidle');
+  await p.click('#ck-nao');
+  await p.locator('#form-lista').scrollIntoViewIfNeeded();
+  await p.fill('#f-nome', 'Pessoa Ficticia'); await p.fill('#f-whats', '(11) 90000-0000'); await p.fill('#f-email', 'pessoa@exemplo.com'); await p.fill('#f-alunos', '3');
+  await p.waitForTimeout(200);
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(200);
+  ok(p.diario.posts.length === 0 && (await p.textContent('#e-geral')).includes('não é um robô') && !(await p.locator('#form-ok').isVisible()), '6.13 erro no Turnstile: nada é enviado e pede para tentar de novo');
+  await p.context().close();
+}
+{
+  const p = await nova({ config: CFG });
+  await p.goto(BASE + '/#lista'); await p.waitForLoadState('networkidle');
+  await p.click('#ck-nao');
+  await p.locator('#form-lista').scrollIntoViewIfNeeded();
+  await p.fill('#f-nome', 'Pessoa Ficticia'); await p.fill('#f-whats', '(11) 90000-0000'); await p.fill('#f-email', 'pessoa@exemplo.com'); await p.fill('#f-alunos', '3');
+  await p.waitForTimeout(200);
+  p.definirResposta({ status: 403, body: '{}' });
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(300);
+  ok((await p.textContent('#e-geral')).includes('WhatsApp') && await p.evaluate(() => window.__resets) >= 1 && !(await p.locator('#form-ok').isVisible()) && !(await p.locator('#ok-comunidade').isVisible()), '6.14 Turnstile recusado pela API (403): mensagem de falha, token renovado, sem sucesso nem botão');
+  await p.context().close();
+}
+// 6c. Capturas do sucesso com link em 390 e 1280 px (fora do repositório: pasta de trabalho de quem roda)
+for (const w of [390, 1280]) {
+  const p = await nova({ config: CFG, viewport: { width: w, height: w === 390 ? 844 : 900 } });
+  await enviarComResposta(p, JSON.stringify({ comunidade: LINK }), '#ck-nao');
+  await p.locator('#form-lista').scrollIntoViewIfNeeded(); await p.waitForTimeout(900);
+  await p.locator('#form-lista').screenshot({ path: 'comunidade-' + w + '.png' });
+  const larg = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  ok(larg, '6.15 sucesso com link sem rolagem horizontal em ' + w + ' px');
+  await p.context().close();
+}
+
 // 4. Estado "criar conta" e links
 {
   const p = await nova();

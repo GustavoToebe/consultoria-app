@@ -16,15 +16,20 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Regras da lista de espera da landing: valida e normaliza o envio, grava (um registro por e-mail) e avisa o dono do produto de
- * cadastro novo pelo e-mail do app. Nome, e-mail e WhatsApp nunca vão para log. Os dados ficam 12 meses desde a última
+ * Regras da lista de espera da landing: valida e normaliza o envio, grava (um registro por e-mail), avisa o dono do produto de
+ * cadastro novo e manda à pessoa a confirmação com o link do grupo de avisos no WhatsApp ({@link ConfirmacaoDaListaDeEspera}),
+ * os dois pelo e-mail do app. Nome, e-mail e WhatsApp nunca vão para log. Os dados ficam 12 meses desde a última
  * atualização (decisão de 04/12/2026); a limpeza diária apaga o resto.
  */
 @Service
 public class ListaDeEspera {
 
-    /** Versão do texto de consentimento da landing (o parágrafo ao lado do botão); mudou o texto, mude a versão. */
-    static final String VERSAO_CONSENTIMENTO = "landing-2026-12-04";
+    /**
+     * Versão do texto de consentimento da landing (o parágrafo ao lado do botão); mudou o texto, mude a versão. 05/12: além do aviso
+     * da abertura do cadastro, mandamos por e-mail o link do grupo de avisos no WhatsApp.
+     */
+    static final String VERSAO_CONSENTIMENTO = "landing-2026-12-05";
+    static final String PREFIXO_COMUNIDADE = "https://chat.whatsapp.com/";
 
     private static final Logger LOG = LoggerFactory.getLogger(ListaDeEspera.class);
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
@@ -34,13 +39,45 @@ public class ListaDeEspera {
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final String avisoPara;
     private final LimiteTentativas limite;
+    private final String comunidadeUrl;
 
     public ListaDeEspera(ListaDeEsperaRepositorio repositorio, ObjectProvider<EnviadorDeEmail> emails,
-                         @Value("${treinos.lista-de-espera.aviso-para:}") String avisoPara, LimiteTentativas limite) {
+                         @Value("${treinos.lista-de-espera.aviso-para:}") String avisoPara, LimiteTentativas limite,
+                         @Value("${treinos.lista-de-espera.comunidade-url:}") String comunidadeUrl) {
         this.repositorio = repositorio;
         this.emails = emails;
         this.limite = limite;
         this.avisoPara = avisoPara == null ? "" : avisoPara.strip();
+        this.comunidadeUrl = comunidade(comunidadeUrl);
+    }
+
+    /**
+     * Link do grupo de avisos conferido na subida: vazio vale (sem link); preenchido, só um convite https do WhatsApp, senão a API
+     * não sobe. A mensagem diz a variável, nunca o valor.
+     */
+    static String comunidade(String bruto) {
+        String url = bruto == null ? "" : bruto.strip();
+        if (url.isEmpty()) {
+            return "";
+        }
+        boolean valida = url.startsWith(PREFIXO_COMUNIDADE) && url.length() > PREFIXO_COMUNIDADE.length();
+        if (valida) {
+            try {
+                java.net.URI.create(url);
+            } catch (IllegalArgumentException e) {
+                valida = false;
+            }
+        }
+        if (!valida) {
+            throw new IllegalStateException("TREINOS_LISTA_ESPERA_COMUNIDADE_URL (treinos.lista-de-espera.comunidade-url) precisa ser "
+                    + "um link de convite que comece com " + PREFIXO_COMUNIDADE + " ou ficar vazia.");
+        }
+        return url;
+    }
+
+    /** Link do grupo de avisos no WhatsApp; vazio = não configurado. */
+    public String comunidadeUrl() {
+        return comunidadeUrl;
     }
 
     /** Envio já normalizado. Leva dado pessoal: {@code toString} não mostra nada. */
@@ -104,26 +141,51 @@ public class ListaDeEspera {
         return digitos.matches("55[1-9][0-9]{9,10}") ? digitos : null;
     }
 
-    /** Grava (ou atualiza o mesmo e-mail, sem dizer que já existia) e, se é cadastro novo, manda o aviso. */
+    /**
+     * Grava (ou atualiza o mesmo e-mail, sem dizer que já existia) e, se é cadastro novo, manda o aviso interno e a confirmação à
+     * pessoa, cada um com o seu teto diário e independentes entre si. Repetido não manda nada nem gasta teto.
+     */
     public void gravar(Inscrito inscrito) {
         boolean novo = repositorio.gravar(inscrito, VERSAO_CONSENTIMENTO);
         EnviadorDeEmail envio = emails.getIfAvailable();
-        if (!novo || avisoPara.isEmpty() || envio == null) {
+        if (!novo || envio == null) {
             return;
         }
-        if (!limite.listaDeEsperaAvisoCabe()) {
-            LOG.warn("Lista de espera: cadastro gravado, mas o teto diário de avisos por e-mail foi atingido.");
-            return;
-        }
-        EnviadorDeEmail.Mensagem mensagem = aviso(avisoPara, inscrito);
-        // Fora da requisição, como a confirmação do cadastro: a resposta não espera o provedor e a falha não desfaz a gravação.
-        Thread.ofVirtual().name("lista-de-espera-aviso").start(() -> {
-            try {
-                envio.enviar(mensagem);
-            } catch (RuntimeException falha) {
-                LOG.warn("Lista de espera: cadastro gravado, mas o aviso por e-mail não foi enviado ({}).", falha.getClass().getSimpleName());
+        EnviadorDeEmail.Mensagem aviso = null;
+        if (!avisoPara.isEmpty()) {
+            if (limite.listaDeEsperaAvisoCabe()) {
+                aviso = aviso(avisoPara, inscrito);
+            } else {
+                LOG.warn("Lista de espera: cadastro gravado, mas o teto diário de avisos por e-mail foi atingido.");
             }
+        }
+        EnviadorDeEmail.Mensagem confirmacao = null;
+        if (limite.listaDeEsperaConfirmacaoCabe()) {
+            confirmacao = ConfirmacaoDaListaDeEspera.mensagem(inscrito.email(), inscrito.nome(), comunidadeUrl);
+        } else {
+            LOG.warn("Lista de espera: cadastro gravado, mas o teto diário de confirmações por e-mail foi atingido.");
+        }
+        if (aviso == null && confirmacao == null) {
+            return;
+        }
+        EnviadorDeEmail.Mensagem avisoFinal = aviso;
+        EnviadorDeEmail.Mensagem confirmacaoFinal = confirmacao;
+        // Fora da requisição, como a confirmação do cadastro: a resposta não espera o provedor e a falha não desfaz a gravação.
+        Thread.ofVirtual().name("lista-de-espera-emails").start(() -> {
+            enviar(envio, avisoFinal, "o aviso");
+            enviar(envio, confirmacaoFinal, "a confirmação");
         });
+    }
+
+    private static void enviar(EnviadorDeEmail envio, EnviadorDeEmail.Mensagem mensagem, String qual) {
+        if (mensagem == null) {
+            return;
+        }
+        try {
+            envio.enviar(mensagem);
+        } catch (RuntimeException falha) {
+            LOG.warn("Lista de espera: cadastro gravado, mas {} não saiu por e-mail ({}).", qual, falha.getClass().getSimpleName());
+        }
     }
 
     /** Apaga, uma vez por dia, quem está há mais de 12 meses sem atualizar o cadastro. Nada em log além da contagem. */

@@ -170,6 +170,33 @@
     botao.textContent = sim ? 'Enviando…' : rotuloBotao;
   }
 
+  // Sucesso: o link da comunidade vem só da resposta da API; fora do prefixo do WhatsApp é tratado como sem link
+  var ESPERA_REDIRECIONAR = 2500;
+  function sucesso(link) {
+    form.querySelectorAll('.campo, button[type="submit"], .lgpd, .ts, .geral').forEach(function (el) { el.hidden = true; });
+    var pronto = doc.getElementById('form-ok');
+    var temLink = typeof link === 'string' && link.indexOf('https://chat.whatsapp.com/') === 0;
+    var timer = null;
+    if (temLink) {
+      doc.getElementById('ok-texto').textContent = 'Mandamos o link da comunidade no seu e-mail.';
+      var botaoComunidade = doc.getElementById('ok-comunidade');
+      botaoComunidade.href = link;
+      botaoComunidade.hidden = false;
+      botaoComunidade.addEventListener('click', function () {
+        clearTimeout(timer);
+        medir('clique_comunidade', { local: 'botao', transport_type: 'beacon' });
+      });
+      timer = setTimeout(function () {
+        doc.getElementById('ok-abrindo').hidden = false;
+        medir('clique_comunidade', { local: 'redirecionamento', transport_type: 'beacon' });
+        location.assign(link);
+      }, ESPERA_REDIRECIONAR);
+    }
+    pronto.hidden = false;
+    pronto.setAttribute('tabindex', '-1');
+    pronto.focus();
+  }
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     geral.textContent = '';
@@ -203,12 +230,7 @@
     }).then(function (r) {
       if (r.ok) {
         medir('envio_formulario', { formulario: 'lista_de_espera' });
-        form.querySelectorAll('.campo, button[type="submit"], .lgpd, .ts, .geral').forEach(function (el) { el.hidden = true; });
-        var pronto = doc.getElementById('form-ok');
-        pronto.hidden = false;
-        pronto.setAttribute('tabindex', '-1');
-        pronto.focus();
-        return;
+        return r.json().catch(function () { return {}; }).then(function (j) { sucesso(j && j.comunidade); });
       }
       ocupado(false);
       renovarToken();

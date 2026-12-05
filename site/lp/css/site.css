@@ -189,6 +189,7 @@ section { padding: 104px 0; }
 .form .lgpd { font-size: 13.5px; color: var(--texto-3); }
 .form .ok { padding: 18px; border-radius: 12px; background: color-mix(in srgb, var(--treino) 12%, transparent); color: var(--texto); }
 .form .ok strong { display: block; margin-bottom: 4px; }
+.form .ok .abrindo { display: block; margin-top: 8px; font-weight: 600; }
 @media (max-width: 900px) { .final .grade { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 
 /* ---------- rodapé ---------- */
