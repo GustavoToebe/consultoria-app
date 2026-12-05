@@ -111,11 +111,7 @@
     var n = Number(alunos.value);
     doc.getElementById('alunos-num').textContent = n;
     alunos.setAttribute('aria-valuetext', n + ' alunos ativos');
-    var lite = doc.getElementById('v-lite'), obs = doc.getElementById('o-lite');
-    if (n <= 50) { lite.textContent = brl.format(49.99 + n); obs.textContent = 'por mês'; }
-    else { lite.textContent = 'até 50'; obs.textContent = 'o Lite vai até 50 alunos'; }
-    doc.getElementById('v-anual').textContent = brl.format(797 / 12 + n);
-    doc.getElementById('v-mensal').textContent = brl.format(97 + n);
+    doc.getElementById('v-unico').textContent = brl.format(59.9 + n);
   }
   alunos.addEventListener('input', conta);
   alunos.addEventListener('change', function () { medir('conta_planos', { alunos: Number(alunos.value) }); });

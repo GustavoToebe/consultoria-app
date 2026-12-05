@@ -359,6 +359,20 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .dupla .janela, .pilha .janela { box-shadow: 0 40px 90px -40px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06); }
 @media (max-width: 760px) { .dupla { grid-template-columns: minmax(0, 1fr); } }
 
+/* preço único (promoção), contatos e telas extras */
+.planos.um { grid-template-columns: minmax(0, 460px); justify-content: center; }
+.precos .planos.um .plano.destaque { margin: 0; }
+.conta .saida.um { grid-template-columns: minmax(0, 1fr); }
+.contatos { display: flex; flex-wrap: wrap; gap: 12px; }
+.mais-telas { margin-top: 112px; }
+.mais-telas .dupla { margin-top: 32px; gap: 32px 24px; }
+.marcas { margin: 72px 0 0; display: grid; gap: 22px; justify-items: center; }
+.marcas figcaption { font-size: 15px; color: var(--texto-2); text-align: center; }
+.celulares.tres { width: 100%; }
+.celulares.tres .celular { width: min(230px, 31%); box-shadow: 0 40px 90px -40px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06); }
+.celulares.tres .celular:nth-child(2) { margin-top: 44px; }
+@media (max-width: 760px) { .mais-telas { margin-top: 76px; } .marcas { margin-top: 48px; } .celulares.tres { gap: 10px; } .celulares.tres .celular { border-radius: 20px; padding: 5px; } .celulares.tres .celular .tela { border-radius: 15px; } .celulares.tres .celular:nth-child(2) { margin-top: 24px; } }
+
 /* ---------- produção: classes no lugar de estilos embutidos (a CSP não aceita style="") ---------- */
 .r1 { --r: 1; } .r2 { --r: 2; } .r3 { --r: 3; } .r4 { --r: 4; } .r5 { --r: 5; } .r6 { --r: 6; } .r7 { --r: 7; }
 .i0 { --i: 0; } .i1 { --i: 1; } .i2 { --i: 2; } .i3 { --i: 3; } .i4 { --i: 4; } .i5 { --i: 5; }
