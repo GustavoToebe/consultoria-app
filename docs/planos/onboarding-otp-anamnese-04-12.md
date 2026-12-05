@@ -176,6 +176,7 @@ Estado real do `origin/main` (7fe15d74): última migration V137 → **V139** (re
 
 ## Passos
 Evidência de 05/12/2026 (branch `feat/onboarding-otp-anamnese`; commits: `dc7e7b0f` API, `1f7f43f3` app, `ec055dac` docs, `483820f9` merge da `main` com a V139, `182f1840` ajustes pós-merge, `d5f2f247` segundo merge da `main`). Sem merge, deploy, OTA nem APK: segue com a sessão Handoff.
+**PR [#154](https://github.com/GustavoToebe/consultoria-app/pull/154), CI verde** (run [47488192814](https://github.com/GustavoToebe/consultoria-app/actions/runs/47488192814): `escopo`, `testar-api` e `testar-app` passaram; `imagem-*` e `publicar` não rodam em PR).
 - [x] 1. Migration `V139` (era V138; a lista de espera tomou a V138 na `main`) + API Frente 2 (OTP do aluno, acesso automático por e-mail, exclusão de conta com OTP, `ArquiteturaTest` e contagens de migration, total 132) — commits `dc7e7b0f` e `483820f9`; `mvn clean verify` 4.429 testes, 0 falhas, 4 pulados, JaCoCo 92,7% das linhas
 - [x] 2. API Frente 1 e Frente 3a (`mostrarNaInscricao`, `perguntarPlano` e `INSTAGRAM` no link, WhatsApp copiado no aceite, rota `aprovar`) — commit `dc7e7b0f`; `PlanoNaInscricaoIntegrationTest`, `AprovacaoUnificadaIntegrationTest` (valores em centavos, D18)
 - [x] 3. API Frente 3b e Frente 4 (`codigo_publico_hash` e rotas públicas da anamnese, fotos, LGPD, destino `TELEFONE` sem acesso, modelos de fábrica) — commit `dc7e7b0f`; `AnamnesePorLinkIntegrationTest`
