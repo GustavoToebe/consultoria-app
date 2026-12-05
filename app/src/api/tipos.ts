@@ -170,7 +170,7 @@ export interface ConfiguracaoPublica {
   otpEmailDisponivel?: boolean;
 }
 
-/** `POST /auth/otp/solicitar` e as rotas de código da conta: 202 `{aceito:true}` sempre, exista a conta ou não. */
+/** `POST /auth/otp/solicitar` (202 só com o código enviado; 404, 429 e 503 explícitos, D19) e as rotas de código da conta (202 sempre). */
 export interface PedidoAceito { aceito: boolean }
 /** `POST /auth/otp/solicitar` (aluno). `turnstileToken` só com a verificação humana ligada. */
 export interface SolicitarCodigoRequest { email: string; turnstileToken?: string }
