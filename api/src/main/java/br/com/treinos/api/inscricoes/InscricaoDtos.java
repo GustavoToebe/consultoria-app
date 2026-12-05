@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import br.com.treinos.api.questionarios.ConteudoQuestionario;
 import tools.jackson.databind.JsonNode;
@@ -41,11 +42,15 @@ public final class InscricaoDtos {
      * treinador não escondeu (nome, WhatsApp e ciência sempre aparecem e não estão na lista). {@code perguntas}: as do
      * padrão de inscrição publicado, nulo sem padrão. {@code planos}: os planos comerciais ativos (vazio = sem planos, a
      * página usa só o texto de "Outro"); {@code mostrarPrecoDosPlanos}: o preço só vem preenchido com ela ligada.
+     * {@code perguntarPlano} (V138): falso esconde toda a seção do plano ({@code planos} sai vazio, a pergunta
+     * {@code plano_combinado} sai das perguntas e o plano enviado é ignorado). {@code emailObrigatorio}: a ficha rápida pede o
+     * e-mail (para o aluno já nascer com o acesso por e-mail); o envio sem ele é 422 no campo {@code email}.
      */
     public record InscricaoPublica(MarcaComRedes consultoria, String texto, String textoVersao, boolean aberta,
                                    List<CampoDaInscricao> campos, PerguntasDaInscricao perguntas,
                                    UUID questionarioId, String questionarioNome, String proximoQuestionarioCodigo,
-                                   List<PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos) {
+                                   List<PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos, boolean perguntarPlano,
+                                   boolean emailObrigatorio) {
     }
 
     /**
@@ -140,22 +145,25 @@ public final class InscricaoDtos {
      * escondidos da página.
      */
     public record ConfiguracaoResponse(boolean aberta, String codigo, String link, UUID responsavelId, String texto,
-                                       List<CampoDaInscricao> camposOcultos, Long versao, boolean mostrarPrecoDosPlanos) {
+                                       List<CampoDaInscricao> camposOcultos, Long versao, boolean mostrarPrecoDosPlanos,
+                                       boolean perguntarPlano) {
     }
 
     /** Campos fixos escondidos da página, sempre a lista inteira; {@code versao} nula só quando ainda não há configuração. */
-    public record CamposOcultosRequest(@NotNull @Size(max = 7) List<@NotNull CampoDaInscricao> camposOcultos, Long versao) {
+    public record CamposOcultosRequest(@NotNull @Size(max = 8) List<@NotNull CampoDaInscricao> camposOcultos, Long versao) {
     }
 
     /**
      * {@code versao} nula só quando ainda não há configuração. {@code responsavelId} ausente mantém o gravado, {@code null}
      * explícito tira o responsável e um UUID o troca ({@code JsonNode} separa o ausente do nulo; conferido no serviço).
      * {@code mostrarPrecoDosPlanos} ausente = mantém o valor gravado (um cliente que não conhece a opção não a desliga sem querer).
+     * {@code perguntarPlano} (V138) ausente = mantém; falso esconde a seção do plano na página (e vale mais que
+     * {@code mostrarPrecoDosPlanos}, que só tem efeito com ela ligada).
      * {@code texto} (até 2000) ausente mantém o gravado; {@code null} explícito ou em branco apaga (é como o app o limpa).
      * {@code JsonNode} para separar os dois (componente nulo = a chave não veio); conferido no serviço.
      */
     public record ConfiguracaoRequest(@NotNull Boolean aberta, JsonNode responsavelId, JsonNode texto,
-                                      Long versao, Boolean mostrarPrecoDosPlanos) {
+                                      Long versao, Boolean mostrarPrecoDosPlanos, Boolean perguntarPlano) {
     }
 
     public record NovoLinkRequest(Long versao) {
@@ -165,7 +173,7 @@ public final class InscricaoDtos {
     public record LinkDeInscricaoResponse(UUID id, String nome, boolean padrao, boolean aberta, String codigo,
                                           String link, UUID responsavelId, UUID proximoQuestionarioId, String texto,
                                           List<CampoDaInscricao> camposOcultos, Long versao,
-                                          boolean mostrarPrecoDosPlanos) {
+                                          boolean mostrarPrecoDosPlanos, boolean perguntarPlano) {
     }
 
     public record CriarFichaRapidaRequest(@Size(max = 120) String nome) {
@@ -378,6 +386,44 @@ public final class InscricaoDtos {
                                  Boolean semCobranca) {
         public AceitarRequest(Boolean convidar, Long versao, UUID anamneseQuestionarioId) {
             this(convidar, versao, anamneseQuestionarioId, false);
+        }
+    }
+
+    /** Como o "Aprovar aluno" trata o dinheiro: pago agora (contratação com a 1ª cobrança paga), cobrar depois ou cortesia. */
+    public enum ModoFinanceiro { PAGO_AGORA, COBRAR_DEPOIS, CORTESIA }
+
+    /**
+     * Aprovar aluno em 1 passo. {@code email} (opcional) vale no lugar do da inscrição e é o e-mail de acesso do aluno.
+     * {@code planoComercialId} cria a contratação (obrigatório em {@code PAGO_AGORA}, opcional em {@code COBRAR_DEPOIS},
+     * ignorado em {@code CORTESIA}); sem {@code valorCentavos} vale o do plano, e valor diferente exige {@code motivoValor} (a
+     * mesma regra do contratar). {@code anamneseQuestionarioId} envia a anamnese já com o link.
+     */
+    public record AprovarRequest(@NotNull Long versao, @Email @Size(max = 254) String email,
+                                 @NotNull ModoFinanceiro modoFinanceiro, UUID planoComercialId,
+                                 @Size(max = 200) String motivoValor,
+                                 @Positive @Max(br.com.treinos.api.pagamentos.PagamentosDtos.VALOR_MAXIMO) Long valorCentavos,
+                                 UUID anamneseQuestionarioId) {
+
+        /** E-mail e motivo são dados pessoais ou texto do treinador: fora de log. */
+        @Override
+        public String toString() {
+            return "AprovarRequest[***]";
+        }
+    }
+
+    /**
+     * {@code acessoLiberado}: o aluno já entra pelo e-mail; {@code emailEmUso}: o e-mail informado é de outra conta e o aluno ficou
+     * sem acesso; {@code conviteContingencia}: o acesso não foi liberado, o treinador usa o convite ou a senha provisória.
+     * {@code contratacaoId}, {@code anamneseId} e {@code anamneseLink} nulos quando não se pediu. O link da anamnese só sai
+     * nesta resposta ({@code no-store}) e é dado de acesso: nunca em log nem auditoria.
+     */
+    public record AprovacaoResponse(UUID inscricaoId, UUID alunoId, String whatsapp, String emailDeAcesso, boolean acessoLiberado,
+                                    boolean emailEmUso, UUID contratacaoId, UUID anamneseId, String anamneseLink,
+                                    boolean conviteContingencia) {
+
+        @Override
+        public String toString() {
+            return "AprovacaoResponse[inscricaoId=" + inscricaoId + "]";
         }
     }
 

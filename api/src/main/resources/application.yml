@@ -187,6 +187,15 @@ treinos:
     cadastro-email-hora: 3
     cadastro-dia-total: 20
     cadastro-confirmar-ip: 20
+    # Código de 6 dígitos do aluno por e-mail (OTP): pedido por IP (janela de 10 min), pedidos por e-mail em 1 h e códigos errados por
+    # e-mail em 24 h (somando as finalidades: entrar, criar senha e excluir a conta); acima disso o pedido responde 202 sem enviar.
+    otp-ip: 20
+    otp-email-hora: 5
+    otp-email-erros-dia: 10
+    # Página pública da anamnese por link (sem login; 429 + Retry-After), por IP na janela de 10 min.
+    anamnese-publica-consulta-ip: 300
+    anamnese-publica-envio-ip: 20
+    anamnese-publica-foto-ip: 120
   # Escolha de kg ou lb para o aluno ver e digitar a carga. Desligado (false), o app esconde a escolha e usa kg (GET /eu traz
   # unidadeDeCargaHabilitada). A carga é guardada sempre em kg; nenhuma rota depende desta chave.
   unidade-carga:

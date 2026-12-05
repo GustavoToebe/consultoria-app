@@ -1,12 +1,16 @@
 package br.com.treinos.api.anamneses;
 
+import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseAtribuida;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseDetalhe;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseResumo;
 import br.com.treinos.api.anamneses.AnamneseDtos.AtribuirRequest;
 import br.com.treinos.api.anamneses.AnamneseDtos.DispensarRequest;
+import br.com.treinos.api.anamneses.AnamneseDtos.LinkDaAnamnese;
 import br.com.treinos.api.anamneses.AnamneseDtos.RevisarRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,11 +39,20 @@ public class AnamneseController {
         this.anamneses = anamneses;
     }
 
+    /** Atribui e devolve o link de uso único (só aparece aqui; para outro, {@code POST /anamneses/{id}/link}): {@code no-store}. */
     @PreAuthorize(ALTERAR)
     @PostMapping("/alunos/{id}/anamneses")
-    public AnamneseDetalhe atribuir(@PathVariable UUID id, @Valid @RequestBody AtribuirRequest r,
-                                    @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return anamneses.atribuir(id, r.questionarioId(), eu.usuarioId());
+    public ResponseEntity<AnamneseAtribuida> atribuir(@PathVariable UUID id, @Valid @RequestBody AtribuirRequest r,
+                                                      @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(anamneses.atribuirComLink(id, r.questionarioId(), eu.usuarioId()));
+    }
+
+    /** Link novo da anamnese pendente (o anterior deixa de valer): {@code no-store}, o código só no fragmento da URL. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/anamneses/{id}/link")
+    public ResponseEntity<LinkDaAnamnese> gerarLink(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(anamneses.gerarLink(id));
     }
 
     @PreAuthorize(LER)

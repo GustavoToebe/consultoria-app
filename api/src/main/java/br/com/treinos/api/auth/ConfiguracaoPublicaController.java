@@ -17,22 +17,28 @@ import java.time.Duration;
 @RequestMapping("/publico/configuracao")
 public class ConfiguracaoPublicaController {
 
-    public record Configuracao(boolean verificacaoHumana, String siteKey, boolean cadastroAberto) {
+    public record Configuracao(boolean verificacaoHumana, String siteKey, boolean cadastroAberto, boolean otpEmailDisponivel) {
     }
 
     private final VerificacaoHumana verificacao;
     private final CadastroTreinadorService cadastro;
+    private final OtpAlunoService otp;
 
-    public ConfiguracaoPublicaController(VerificacaoHumana verificacao, CadastroTreinadorService cadastro) {
+    public ConfiguracaoPublicaController(VerificacaoHumana verificacao, CadastroTreinadorService cadastro, OtpAlunoService otp) {
         this.verificacao = verificacao;
         this.cadastro = cadastro;
+        this.otp = otp;
     }
 
-    /** {@code cadastroAberto} segue a mesma regra do pedido: aberto pela variável e com envio de e-mail de verdade (senão 503). */
+    /**
+     * {@code cadastroAberto} segue a mesma regra do pedido: aberto pela variável e com envio de e-mail de verdade (senão 503).
+     * {@code otpEmailDisponivel}: há envio de e-mail de verdade para o código do aluno; sem ele a entrada do aluno fica na senha.
+     */
     @GetMapping
     public ResponseEntity<Configuracao> configuracao() {
         boolean ligada = verificacao.habilitada();
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
-                .body(new Configuracao(ligada, ligada ? verificacao.siteKey() : "", cadastro.aberto() && cadastro.emailDisponivel()));
+                .body(new Configuracao(ligada, ligada ? verificacao.siteKey() : "", cadastro.aberto() && cadastro.emailDisponivel(),
+                        otp.disponivel()));
     }
 }

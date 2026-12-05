@@ -56,6 +56,9 @@ public class PlanoComercial {
     private boolean kiwifyAssinatura;
     @Column(name = "kiwify_produto_id", length = 100)
     private String kiwifyProdutoId;
+    /** Plano interno (Free, aluno antigo...) fica fora da página pública de inscrição (V138); o treinador o atribui à mão. */
+    @Column(name = "mostrar_na_inscricao", nullable = false)
+    private boolean mostrarNaInscricao = true;
     @Column(name = "arquivado_em")
     private Instant arquivadoEm;
     /** Do {@code default now()} da coluna; o Hibernate lê de volta no insert, para a resposta de criação já trazer. */
@@ -95,6 +98,10 @@ public class PlanoComercial {
         this.kiwifyProdutoId = assinatura ? produtoId : null;
     }
 
+    void definirMostrarNaInscricao(boolean mostrar) {
+        this.mostrarNaInscricao = mostrar;
+    }
+
     void arquivar(Instant quando) {
         this.arquivadoEm = quando;
     }
@@ -115,6 +122,7 @@ public class PlanoComercial {
     public boolean isIncluiDieta() { return incluiDieta; }
     public boolean isKiwifyAssinatura() { return kiwifyAssinatura; }
     public String getKiwifyProdutoId() { return kiwifyProdutoId; }
+    public boolean isMostrarNaInscricao() { return mostrarNaInscricao; }
     public Instant getArquivadoEm() { return arquivadoEm; }
     public Instant getCriadoEm() { return criadoEm; }
     public Long getVersao() { return versao; }

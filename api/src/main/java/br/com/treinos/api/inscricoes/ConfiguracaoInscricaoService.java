@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -51,16 +52,18 @@ public class ConfiguracaoInscricaoService {
 
     private final QuestionarioRepository questionarios;
     private final QuestionarioVersaoRepository versoes;
+    private final PerguntarPlanoDoLinkRepository perguntarPlano;
     private final ResponsaveisDaInscricao responsaveis;
     private final Auditoria auditoria;
     private final JsonMapper json;
     private final String appUrl;
 
     public ConfiguracaoInscricaoService(QuestionarioRepository questionarios, QuestionarioVersaoRepository versoes,
-                                        ResponsaveisDaInscricao responsaveis, Auditoria auditoria, JsonMapper json,
+                                        PerguntarPlanoDoLinkRepository perguntarPlano, ResponsaveisDaInscricao responsaveis, Auditoria auditoria, JsonMapper json,
                                         @Value("${treinos.app-url}") String appUrl) {
         this.questionarios = questionarios;
         this.versoes = versoes;
+        this.perguntarPlano = perguntarPlano;
         this.responsaveis = responsaveis;
         this.auditoria = auditoria;
         this.json = json;
@@ -70,15 +73,17 @@ public class ConfiguracaoInscricaoService {
     /** Todos os formulários de inscrição ativos da consultoria (padrão primeiro, depois por nome). */
     @Transactional(readOnly = true)
     public List<LinkDeInscricaoResponse> listarLinks() {
+        Set<UUID> semPerguntarPlano = perguntarPlano.semPerguntar();
         return questionarios.findByArquivadoAndFinalidadeOrderByNomeAsc(false, Finalidade.INSCRICAO).stream()
                 .sorted(Comparator.comparing((Questionario q) -> !q.isPadrao()))
-                .map(this::linkResponse)
+                .map(q -> linkResponse(q, !semPerguntarPlano.contains(q.getId())))
                 .toList();
     }
 
     /**
      * Cria um formulário secundário de ficha rápida pós-WhatsApp: publicado (v1 com pergunta única opcional de plano
-     * combinado), escondendo os campos extras (mantém Nome, WhatsApp e E-mail) e já com link público aberto.
+     * combinado), escondendo os campos extras (mantém Nome, WhatsApp e E-mail, que a página pede como obrigatório: o aluno já
+     * chega com o e-mail de acesso, V138) e já com link público aberto.
      */
     @Transactional
     public LinkDeInscricaoResponse criarFichaRapida(CriarFichaRapidaRequest req, UUID usuarioId) {
@@ -92,7 +97,8 @@ public class ConfiguracaoInscricaoService {
         Questionario novo = new Questionario(nome, null, conteudoJson, Finalidade.INSCRICAO);
         novo.setCamposOcultos(CampoDaInscricao.escrever(EnumSet.of(
                 CampoDaInscricao.SEXO, CampoDaInscricao.OBJETIVO, CampoDaInscricao.INTERESSE,
-                CampoDaInscricao.MODALIDADE, CampoDaInscricao.PREVISAO_INICIO, CampoDaInscricao.ORIGEM)));
+                CampoDaInscricao.MODALIDADE, CampoDaInscricao.PREVISAO_INICIO, CampoDaInscricao.ORIGEM,
+                CampoDaInscricao.INSTAGRAM)));
         novo.setCodigoPublico(CodigoDeInscricao.novo());
         novo.setPublicoAberto(true);
         novo.subirLinkVersao();
@@ -102,7 +108,7 @@ public class ConfiguracaoInscricaoService {
         gravado = gravar(gravado);
         auditoria.registrarEvento("INSCRICAO_FICHA_RAPIDA_CRIADA", "QUESTIONARIO", gravado.getId(),
                 "Criou um formulário de ficha rápida de inscrição.");
-        return linkResponse(gravado);
+        return linkResponse(gravado, true); // perguntar_plano nasce true (default da coluna)
     }
 
     /** O formulário de inscrição padrão da consultoria da sessão (o que o cartão "Link" do Interessados controla). */
@@ -136,7 +142,10 @@ public class ConfiguracaoInscricaoService {
             q.setCodigoPublico(CodigoDeInscricao.novo());
         }
         q.subirLinkVersao();
-        return resposta(gravar(q));
+        Questionario gravado = gravar(q);
+        // A coluna é do pacote das inscrições só por esta consulta dirigida (a entidade Questionario não a mapeia).
+        if (r.perguntarPlano() != null) perguntarPlano.gravar(gravado.getId(), r.perguntarPlano());
+        return resposta(gravado);
     }
 
     /**
@@ -215,15 +224,16 @@ public class ConfiguracaoInscricaoService {
         String codigo = inscricao ? q.getCodigoPublico() : null;
         return new ConfiguracaoResponse(q.isLinkPublicoAberto(), codigo, codigo == null ? null : appUrl + "/inscricao/" + codigo,
                 q.getResponsavelPadraoId(), q.getTextoApresentacao(), List.copyOf(CampoDaInscricao.ler(q.getCamposOcultos())),
-                q.getLinkVersao(), q.isMostrarPrecoDosPlanos());
+                q.getLinkVersao(), q.isMostrarPrecoDosPlanos(), perguntarPlano.doLink(q.getId()).orElse(true));
     }
 
-    private LinkDeInscricaoResponse linkResponse(Questionario q) {
+    private LinkDeInscricaoResponse linkResponse(Questionario q, boolean perguntaPlano) {
         String codigo = q.getCodigoPublico();
         return new LinkDeInscricaoResponse(q.getId(), q.getNome(), q.isPadrao(), q.isLinkPublicoAberto(), codigo,
                 codigo == null ? null : appUrl + "/inscricao/" + codigo, q.getResponsavelPadraoId(),
                 q.getProximoQuestionarioId(), q.getTextoApresentacao(),
-                List.copyOf(CampoDaInscricao.ler(q.getCamposOcultos())), q.getLinkVersao(), q.isMostrarPrecoDosPlanos());
+                List.copyOf(CampoDaInscricao.ler(q.getCamposOcultos())), q.getLinkVersao(), q.isMostrarPrecoDosPlanos(),
+                perguntaPlano);
     }
 
     private String nomeDisponivel(String base) {

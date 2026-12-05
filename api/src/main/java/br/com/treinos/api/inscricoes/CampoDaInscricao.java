@@ -7,12 +7,13 @@ import java.util.stream.Collectors;
 
 /**
  * Campos fixos da página "Quero ser aluno" que o treinador pode esconder (D4 de
- * {@code docs/planos/inscricao-com-perguntas-proprias.md}). O sistema usa cada um: e-mail no convite, sexo e objetivo no
- * cadastro do aceite, os outros no CRM e nos indicadores. Nome, WhatsApp e a ciência do texto nunca se escondem e por isso
+ * {@code docs/planos/inscricao-com-perguntas-proprias.md}). O sistema usa cada um: e-mail no acesso do aluno, sexo e
+ * objetivo no cadastro do aceite, o Instagram no cadastro e no CRM (escondível desde a V138; link que já existia segue
+ * mostrando), os outros no CRM e nos indicadores. Nome, WhatsApp e a ciência do texto nunca se escondem e por isso
  * não estão aqui. Campo escondido que chega no envio é ignorado (não recusa: a página pode ser de antes da mudança).
  */
 public enum CampoDaInscricao {
-    EMAIL, SEXO, OBJETIVO, INTERESSE, MODALIDADE, PREVISAO_INICIO, ORIGEM;
+    EMAIL, SEXO, OBJETIVO, INTERESSE, MODALIDADE, PREVISAO_INICIO, ORIGEM, INSTAGRAM;
 
     /** Lê a coluna ({@code EMAIL,SEXO}); valor desconhecido é ignorado. */
     static Set<CampoDaInscricao> ler(String coluna) {

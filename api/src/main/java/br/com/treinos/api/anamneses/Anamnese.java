@@ -9,7 +9,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
 
@@ -19,7 +21,12 @@ import java.util.UUID;
 /**
  * Anamnese atribuída a um aluno. A versão do questionário é a publicada no momento da atribuição e nunca muda depois.
  * Respostas são dado sensível (LGPD): nunca em log, exceção nem {@code toString}.
+ *
+ * <p>{@code codigoPublicoHash} (V138): só o SHA-256 do código do link de uso único; só a pendente o tem (CHECK no banco), por isso
+ * enviar, dispensar e anonimizar o zeram na mesma gravação. Fica fora da {@code versao} ({@code @OptimisticLock(excluded)}, como o
+ * link da inscrição em {@code Questionario}): gerar um link novo não faz a equipe, que leu a anamnese antes, tomar 409 ao dispensar.
  */
+@DynamicUpdate
 @Entity
 @Table(name = "anamnese")
 public class Anamnese {
@@ -58,6 +65,10 @@ public class Anamnese {
     private UUID dispensadaPor;
     @Column(name = "dispensa_motivo")
     private String dispensaMotivo;
+    @OptimisticLock(excluded = true)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "codigo_publico_hash", length = 64)
+    private String codigoPublicoHash;
     @Version
     private Long versao;
 
@@ -87,6 +98,7 @@ public class Anamnese {
         this.respostas = respostas;
         this.enviadaEm = quando;
         this.situacao = Situacao.ENVIADA;
+        this.codigoPublicoHash = null;
     }
 
     void revisar(UUID usuarioId, Instant quando) {
@@ -100,12 +112,19 @@ public class Anamnese {
         this.dispensaMotivo = motivo;
         this.dispensadaEm = quando;
         this.situacao = Situacao.DISPENSADA;
+        this.codigoPublicoHash = null;
+    }
+
+    /** Link novo: o código anterior deixa de valer na hora. Só a pendente tem código (o CHECK do banco é a rede). */
+    void novoCodigoPublico(String hash) {
+        this.codigoPublicoHash = hash;
     }
 
     /** Anonimização do aluno: apaga o que ele respondeu e o motivo escrito pela equipe; situação e datas ficam para as contagens. */
     public void limparDadosPessoais() {
         this.respostas = "{}";
         this.dispensaMotivo = null;
+        this.codigoPublicoHash = null;
     }
 
     public boolean isEnviada() {

@@ -118,20 +118,37 @@ public class QuestionarioService {
     public QuestionarioDetalhe criar(CriarRequest r) {
         String nome = r.nome().trim();
         Finalidade finalidade = r.finalidade() == null ? Finalidade.ATUALIZACAO : r.finalidade();
-        if (finalidade == Finalidade.ANAMNESE && r.origem() == Origem.FABRICA) {
-            throw new br.com.plataforma.comum.web.BadRequestException("Ainda não há modelo da plataforma para anamnese: comece em branco.");
-        }
-        if (finalidade == Finalidade.INSCRICAO && r.origem() == Origem.FABRICA) {
-            throw new br.com.plataforma.comum.web.BadRequestException("Não há modelo da plataforma para a inscrição: comece em branco ou duplique o padrão.");
-        }
         exigirNomeLivre(nome, null);
         String rascunho = r.origem() == Origem.FABRICA
-                ? fabrica.findFirstByOrderByVersaoDesc().orElseThrow(
-                        () -> new NaoEncontradoException("Modelo de fábrica não encontrado.")).getConteudo()
-                : escrever(new ConteudoQuestionario(FORMATO, List.of(),
-                        List.of(new Secao(UUID.randomUUID().toString(), "Geral", List.of()))));
+                ? rascunhoDaFabrica(finalidade, r.modeloFabrica())
+                : vazioOuErro(r.modeloFabrica());
         Questionario novo = new Questionario(nome, descricao(r.descricao()), rascunho, finalidade);
         return detalhe(gravar(novo));
+    }
+
+    private String vazioOuErro(ModeloFabrica modelo) {
+        if (modelo != null) {
+            throw new br.com.plataforma.comum.web.BadRequestException("Para partir de um modelo da plataforma, use a origem FABRICA.");
+        }
+        return escrever(new ConteudoQuestionario(FORMATO, List.of(),
+                List.of(new Secao(UUID.randomUUID().toString(), "Geral", List.of()))));
+    }
+
+    /** O modelo da plataforma da finalidade (nulo = o primeiro dela); o de atualização é o do banco, os outros moram em código. */
+    private String rascunhoDaFabrica(Finalidade finalidade, ModeloFabrica pedido) {
+        ModeloFabrica modelo = pedido != null ? pedido : switch (finalidade) {
+            case ATUALIZACAO -> ModeloFabrica.PADRAO;
+            case ANAMNESE -> ModeloFabrica.ANAMNESE_COMPLETA;
+            case INSCRICAO -> ModeloFabrica.INSCRICAO_CAPTACAO;
+        };
+        if (ModelosDeQuestionarioFabrica.finalidade(modelo) != finalidade) {
+            throw new br.com.plataforma.comum.web.BadRequestException("Esse modelo da plataforma não é para esta finalidade.");
+        }
+        if (modelo == ModeloFabrica.PADRAO) {
+            return fabrica.findFirstByOrderByVersaoDesc().orElseThrow(
+                    () -> new NaoEncontradoException("Modelo de fábrica não encontrado.")).getConteudo();
+        }
+        return escrever(ModelosDeQuestionarioFabrica.de(modelo));
     }
 
     /** Rascunho: sem auditoria (é salvo o tempo todo); publicar é que fica registrado. */

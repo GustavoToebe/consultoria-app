@@ -26,6 +26,19 @@ final class PerguntasPublicas {
         return new ConteudoQuestionario(c.formato(), c.instrucoes() == null ? List.of() : c.instrucoes(), secoes);
     }
 
+    /**
+     * O mesmo conteúdo sem a pergunta de id {@code perguntaId} (link que não pergunta o plano, V138); a seção que ficar sem
+     * nenhuma pergunta por causa disso sai também. Seção que já era vazia fica como estava.
+     */
+    static ConteudoQuestionario semPergunta(ConteudoQuestionario c, String perguntaId) {
+        List<Secao> secoes = c.secoes().stream()
+                .filter(s -> s.perguntas().isEmpty() || s.perguntas().stream().anyMatch(p -> !perguntaId.equals(p.id())))
+                .map(s -> new Secao(s.uid(), s.titulo(), s.descricao(),
+                        s.perguntas().stream().filter(p -> !perguntaId.equals(p.id())).toList(), s.mostrarSe()))
+                .toList();
+        return new ConteudoQuestionario(c.formato(), c.instrucoes(), secoes);
+    }
+
     private static Pergunta pergunta(Pergunta p) {
         return new Pergunta(p.id(), p.tipo(), p.rotulo(), Boolean.TRUE.equals(p.obrigatoria()), p.ajuda(), null, null, null,
                 p.dias(), opcoes(p.opcoes()), p.unidade(), p.min(), p.max(), p.casas(), null, p.somentePassado(),

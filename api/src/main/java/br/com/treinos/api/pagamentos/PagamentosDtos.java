@@ -46,7 +46,9 @@ public final class PagamentosDtos {
             Boolean incluiTreino,
             Boolean incluiDieta,
             Boolean kiwifyAssinatura,
-            String kiwifyProdutoId) {
+            String kiwifyProdutoId,
+            /** Ausente = true ao criar e mantém o gravado ao alterar (V138): desmarcado, o plano não sai na inscrição pública. */
+            Boolean mostrarNaInscricao) {
 
         /** Ausente = incluído (corpo antigo, sem os campos, segue valendo); os dois desligados é 422 no serviço. */
         boolean incluiTreinoOuPadrao() {
@@ -66,7 +68,7 @@ public final class PagamentosDtos {
     public record PlanoResponse(UUID id, String nome, long valorCentavos, PeriodoDoPlano periodicidade, boolean arquivado,
                                 Instant criadoEm, Long versao, Short tempoMinimoMeses, String regraDeSaida,
                                 String linkDePagamento, boolean incluiTreino, boolean incluiDieta,
-                                boolean kiwifyAssinatura, String kiwifyProdutoId) {
+                                boolean kiwifyAssinatura, String kiwifyProdutoId, boolean mostrarNaInscricao) {
 
         @Override
         public String toString() {

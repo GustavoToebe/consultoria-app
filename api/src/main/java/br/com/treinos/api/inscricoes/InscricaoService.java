@@ -88,6 +88,7 @@ public class InscricaoService {
     private final QuestionarioResolver resolver;
     private final ValidadorAtualizacao validadorDeRespostas;
     private final PlanosDaInscricao planosComerciais;
+    private final PerguntarPlanoDoLinkRepository perguntarPlano;
     private final JsonMapper json;
     private final int limiteDiario;
 
@@ -96,7 +97,8 @@ public class InscricaoService {
                             DetalheDaInscricao detalhes, AlunoService alunos, ConviteService convites,
                             AnamneseService anamneses, QuestionarioService questionarios, Auditoria auditoria,
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
-                            ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais, JsonMapper json,
+                            ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
+                            PerguntarPlanoDoLinkRepository perguntarPlano, JsonMapper json,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
@@ -116,6 +118,7 @@ public class InscricaoService {
         this.resolver = resolver;
         this.validadorDeRespostas = validadorDeRespostas;
         this.planosComerciais = planosComerciais;
+        this.perguntarPlano = perguntarPlano;
         this.json = json;
     }
 
@@ -128,21 +131,46 @@ public class InscricaoService {
      */
     public record PaginaDoLink(String texto, List<CampoDaInscricao> campos, InscricaoDtos.PerguntasDaInscricao perguntas,
                                UUID questionarioId, String proximoQuestionarioCodigo,
-                               List<InscricaoDtos.PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos) {
+                               List<InscricaoDtos.PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos,
+                               boolean perguntarPlano, boolean emailObrigatorio) {
     }
 
     @Transactional(readOnly = true)
     public PaginaDoLink paginaDoLink(String codigo) {
         Questionario q = resolver.porCodigoPublico(codigo).orElseThrow(InscricaoPublicaService::linkInvalido);
+        boolean perguntaPlano = perguntaPlano(q);
+        Set<CampoDaInscricao> ocultos = CampoDaInscricao.ler(q.getCamposOcultos());
         InscricaoDtos.PerguntasDaInscricao perguntas = null;
+        boolean emailObrigatorio = false;
         if (q.getVersaoPublicada() > 0) {
             var v = resolver.publicada(q);
-            perguntas = new InscricaoDtos.PerguntasDaInscricao(v.versaoId(),
-                    PerguntasPublicas.de(json.readValue(v.conteudo(), ConteudoQuestionario.class)));
+            ConteudoQuestionario conteudo = json.readValue(v.conteudo(), ConteudoQuestionario.class);
+            emailObrigatorio = exigeEmail(conteudo, ocultos);
+            ConteudoQuestionario publico = PerguntasPublicas.de(conteudo);
+            // Sem a pergunta do plano na página, a "Qual plano combinou?" da ficha rápida também sai (D1); sem nada a perguntar, nulo.
+            if (!perguntaPlano) publico = PerguntasPublicas.semPergunta(publico, ConfiguracaoInscricaoService.PERGUNTA_PLANO_COMBINADO);
+            if (perguntaPlano || !publico.secoes().isEmpty()) perguntas = new InscricaoDtos.PerguntasDaInscricao(v.versaoId(), publico);
         }
-        return new PaginaDoLink(q.getTextoApresentacao(), List.copyOf(CampoDaInscricao.visiveis(CampoDaInscricao.ler(q.getCamposOcultos()))),
-                perguntas, q.getId(), codigoDoProximo(q), planosComerciais.ativos(q.isMostrarPrecoDosPlanos()),
-                q.isMostrarPrecoDosPlanos());
+        return new PaginaDoLink(q.getTextoApresentacao(), List.copyOf(CampoDaInscricao.visiveis(ocultos)),
+                perguntas, q.getId(), codigoDoProximo(q), perguntaPlano ? planosComerciais.ativos(q.isMostrarPrecoDosPlanos()) : List.of(),
+                q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio);
+    }
+
+    /** {@code perguntar_plano} do link (V138; ausente = pergunta). */
+    private boolean perguntaPlano(Questionario q) {
+        return perguntarPlano.doLink(q.getId()).orElse(true);
+    }
+
+    /**
+     * Ficha rápida = o formulário que traz a pergunta {@code plano_combinado} (a que só ela cria): com o campo e-mail à mostra, o
+     * e-mail é obrigatório, para o aluno já nascer com o acesso por e-mail (D2, V138). Os outros formulários seguem como o
+     * treinador os configurou (e-mail opcional ou escondido).
+     */
+    private static boolean exigeEmail(ConteudoQuestionario conteudo, Set<CampoDaInscricao> ocultos) {
+        return !ocultos.contains(CampoDaInscricao.EMAIL) && conteudo.secoes() != null && conteudo.secoes().stream()
+                .flatMap(secao -> secao.perguntas() == null ? java.util.stream.Stream.<ConteudoQuestionario.Pergunta>empty()
+                        : secao.perguntas().stream())
+                .anyMatch(pergunta -> ConfiguracaoInscricaoService.PERGUNTA_PLANO_COMBINADO.equals(pergunta.id()));
     }
 
     /** Código do próximo formulário só se ele também recebe inscrição agora (inscrição, aberto e não arquivado). */
@@ -199,9 +227,14 @@ public class InscricaoService {
             throw new br.com.treinos.api.web.ValidacaoException("Confira os campos.", "INSCRICAO_INVALIDA",
                     List.of(new br.com.plataforma.comum.web.ApiError.FieldError("sexo", "Escolha Masculino, Feminino ou Outro.")));
         }
-        String instagram = instagramDaInscricao(r.instagram());
-        Inscricao nova = new Inscricao(r.nome().trim(), whatsapp,
-                ocultos.contains(CampoDaInscricao.EMAIL) ? null : Buscas.opcional(r.email()),
+        String email = ocultos.contains(CampoDaInscricao.EMAIL) ? null : Buscas.opcional(r.email());
+        if (email == null && q.getVersaoPublicada() > 0
+                && exigeEmail(json.readValue(resolver.publicada(q).conteudo(), ConteudoQuestionario.class), ocultos)) {
+            throw new br.com.treinos.api.web.ValidacaoException("Confira os campos.", "INSCRICAO_INVALIDA",
+                    List.of(new br.com.plataforma.comum.web.ApiError.FieldError("email", "Informe seu e-mail.")));
+        }
+        String instagram = ocultos.contains(CampoDaInscricao.INSTAGRAM) ? null : instagramDaInscricao(r.instagram());
+        Inscricao nova = new Inscricao(r.nome().trim(), whatsapp, email,
                 ocultos.contains(CampoDaInscricao.OBJETIVO) ? null : Buscas.opcional(r.objetivo()),
                 null, texto, responsavel, Sexo.ler(sexo));
         nova.informarInstagram(instagram);
@@ -212,13 +245,15 @@ public class InscricaoService {
         nova.setQuestionarioId(q.getId());
         nova.setQuestionarioNome(q.getNome());
         nova.setIndicadoPor(r.indicadoPor());
-        if (r.planoComercialId() != null) {
+        // Link que não pergunta o plano (V138): o plano e o texto de "Outro" que chegarem (página antiga) são ignorados.
+        boolean perguntaPlano = perguntaPlano(q);
+        if (perguntaPlano && r.planoComercialId() != null) {
             planosComerciais.exigirAtivo(r.planoComercialId());
             nova.escolherPlanoComercial(r.planoComercialId());
-        } else {
+        } else if (perguntaPlano) {
             nova.escreverPlanoOutro(planoOutroDaInscricao(r.planoOutroTexto()));
         }
-        responderPerguntas(nova, q, r.questionarioVersaoId(), r.respostas(), r.planoComercialId() != null);
+        responderPerguntas(nova, q, r.questionarioVersaoId(), r.respostas(), !perguntaPlano || r.planoComercialId() != null);
         Inscricao gravada = inscricoes.saveAndFlush(nova);
         // A indicação só depois do INSERT (que já prende a consultoria): a ordem é consultoria, depois aluno, a mesma da
         // anonimização e do inativar. Travar o aluno antes inverteria a ordem e fecharia um círculo (40P01) numa rota pública.
@@ -487,24 +522,8 @@ public class InscricaoService {
         // Depois do estado da inscrição: o aceite repetido diz "já aceita" (com o aluno), mesmo que o questionário escolhido
         // tenha sido arquivado entretanto. Ainda antes de qualquer efeito.
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
-        if (i.getEmail() != null) {
-            var mesmos = inscricoes.alunosComEmail(List.of(i.getEmail().toLowerCase(Locale.ROOT)));
-            if (!mesmos.isEmpty()) {
-                throw new ConflitoComRecursoException("Já existe um aluno com este e-mail. Abra a ficha dele.",
-                        "ALUNO_JA_EXISTE", "alunoId", mesmos.getFirst().id());
-            }
-        }
-        // Com a trava "só os próprios alunos", quem aceita fica com o aluno (senão ele sumiria da vista de quem acabou de aceitar).
-        UUID travado = br.com.treinos.api.alunos.AlunosDoEscopo.responsavelTravado();
-        UUID responsavel = travado != null ? travado : responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
-        String objetivo = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") && i.getObjetivo() != null
-                && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
-        // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo). Telefone e demais campos como antes.
-        AlunoDetalhe aluno = alunos.criar(new AlunoRequest(i.getNome(), i.getEmail(), null, objetivo, null, null, null,
-                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null));
-        if (i.getSexo() != null) {
-            alunos.definirSexo(aluno.id(), i.getSexo().name());
-        }
+        exigirEmailSemAluno(i.getEmail());
+        AlunoDetalhe aluno = cadastrarAluno(i, i.getEmail());
         String de = i.getSituacao().name();
         i.aceitar(aluno.id());
         if (semCobranca) {
@@ -520,16 +539,53 @@ public class InscricaoService {
             auditoria.registrarEvento("INSCRICAO_ACEITA", "INSCRICAO", i.getId(),
                     "Aceitou uma inscrição e cadastrou o aluno.");
         }
-        UUID anamneseId = questionarioId == null ? null : anamneses.atribuir(aluno.id(), questionarioId, usuarioId).id();
-        if (anamneseId == null && i.getQuestionarioVersaoId() != null && i.getRespostas() != null && !i.getRespostas().isBlank() && !i.getRespostas().equals("{}")) {
-            anamneseId = anamneses.gravarAnamneseRespondida(aluno.id(), i.getQuestionarioVersaoId(), i.getRespostas(), usuarioId).getId();
-        }
+        UUID anamneseId = questionarioId == null ? anamneseDasRespostas(i, aluno.id(), usuarioId)
+                : anamneses.atribuir(aluno.id(), questionarioId, usuarioId).id();
         ConviteResponse convite = convidar ? convites.gerar(aluno.id()) : null;
         return new AceiteResponse(i.getId(), aluno.id(), convite, anamneseId, semCobranca, i.getPlanoComercialId(),
                 planosComerciais.nome(i.getPlanoComercialId()));
     }
 
     // ---- Auxiliares (também usados pelos outros serviços do pacote) ----
+
+    /**
+     * Cria o aluno da inscrição pelo {@link AlunoService#criar} (nome, {@code email} de acesso, WhatsApp como telefone, objetivo
+     * só para quem escreve dado sensível e se couber, Instagram, sexo e o responsável da inscrição). O WhatsApp vai ao aluno
+     * (D7a: o aceite o perdia, passava nulo); o {@code AlunoService} o guarda no cadastro e, com acesso criado, no usuário.
+     * Com a trava "só os próprios alunos", quem aceita fica com o aluno (senão ele sumiria da vista de quem acabou de aceitar).
+     */
+    AlunoDetalhe cadastrarAluno(Inscricao i, String email) {
+        UUID travado = br.com.treinos.api.alunos.AlunosDoEscopo.responsavelTravado();
+        UUID responsavel = travado != null ? travado : responsaveis.ativo(i.getResponsavelId()) ? i.getResponsavelId() : null;
+        String objetivo = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") && i.getObjetivo() != null
+                && i.getObjetivo().length() <= OBJETIVO_DO_ALUNO ? i.getObjetivo() : null;
+        // Instagram da inscrição vira o do aluno (nulo não mexe; TikTok segue nulo).
+        AlunoDetalhe aluno = alunos.criar(new AlunoRequest(i.getNome(), email, i.getWhatsapp(), objetivo, null, null, null,
+                null, null, responsavel, null, null, null, instagramParaOAluno(i.getInstagram()), null, null, null, null, null));
+        if (i.getSexo() != null) {
+            alunos.definirSexo(aluno.id(), i.getSexo().name());
+        }
+        return aluno;
+    }
+
+    /** Sem anamnese escolhida, as respostas que a pessoa deu na inscrição viram uma anamnese já enviada; nulo se não há respostas. */
+    UUID anamneseDasRespostas(Inscricao i, UUID alunoId, UUID usuarioId) {
+        if (i.getQuestionarioVersaoId() == null || i.getRespostas() == null || i.getRespostas().isBlank()
+                || i.getRespostas().equals("{}")) {
+            return null;
+        }
+        return anamneses.gravarAnamneseRespondida(alunoId, i.getQuestionarioVersaoId(), i.getRespostas(), usuarioId).getId();
+    }
+
+    /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (a ficha dele); e-mail nulo não confere. */
+    void exigirEmailSemAluno(String email) {
+        if (email == null) return;
+        var mesmos = inscricoes.alunosComEmail(List.of(email.toLowerCase(Locale.ROOT)));
+        if (!mesmos.isEmpty()) {
+            throw new ConflitoComRecursoException("Já existe um aluno com este e-mail. Abra a ficha dele.",
+                    "ALUNO_JA_EXISTE", "alunoId", mesmos.getFirst().id());
+        }
+    }
 
     Inscricao buscar(UUID id) {
         return inscricoes.findById(id).orElseThrow(InscricaoService::naoEncontrada);

@@ -158,7 +158,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         String codigo = abrirLink(admin);
         JsonNode pagina = pagina(codigo);
         assertThat(pagina.path("campos").valueStream().map(JsonNode::asString))
-                .containsExactly("EMAIL", "SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM");
+                .containsExactly("EMAIL", "SEXO", "OBJETIVO", "INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "ORIGEM", "INSTAGRAM");
         JsonNode perguntas = pagina.path("perguntas");
         assertThat(perguntas.propertyNames()).containsExactlyInAnyOrder("versaoId", "conteudo");
         JsonNode observacao = perguntas.path("conteudo").path("secoes").get(0).path("perguntas").get(0);
@@ -185,8 +185,8 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         // Validar mostra os mesmos erros sem publicar.
         JsonNode validacao = api.post("/questionarios/" + proibidos.path("id").asString() + "/validar", admin, null, 200);
         assertThat(validacao.path("erros")).isNotEmpty();
-        // Não há modelo da plataforma para a inscrição.
-        api.post("/questionarios", admin, Map.of("nome", "Fábrica fictícia", "origem", "FABRICA", "finalidade", "INSCRICAO"), 400);
+        // A inscrição tem modelos prontos de fábrica (V138): FABRICA sem modelo vale o primeiro.
+        api.post("/questionarios", admin, Map.of("nome", "Fábrica fictícia", "origem", "FABRICA", "finalidade", "INSCRICAO"), 200);
         // Questionário de inscrição não serve para o aluno nem para a anamnese.
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Inscrição");
         JsonNode valido = novoPadrao(admin, "Inscrição válida fictícia", List.of(pergunta("t", "TEXTO")));
@@ -265,7 +265,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         assertThat(salvo.path("camposOcultos").valueStream().map(JsonNode::asString))
                 .containsExactly("EMAIL", "SEXO", "OBJETIVO", "ORIGEM");
         assertThat(pagina(codigo).path("campos").valueStream().map(JsonNode::asString))
-                .containsExactly("INTERESSE", "MODALIDADE", "PREVISAO_INICIO");
+                .containsExactly("INTERESSE", "MODALIDADE", "PREVISAO_INICIO", "INSTAGRAM");
 
         Map<String, Object> corpo = inscricao("Pessoa Fictícia Escondida");
         corpo.put("email", "escondida-" + UUID.randomUUID() + "@teste.local");
@@ -284,7 +284,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         // Lista vazia volta a mostrar tudo.
         api.put("/inscricoes/configuracao/campos-ocultos", admin,
                 Map.of("camposOcultos", List.of(), "versao", salvo.path("versao").asLong()), 200);
-        assertThat(pagina(codigo).path("campos")).hasSize(7);
+        assertThat(pagina(codigo).path("campos")).hasSize(8);
     }
 
     @Test
@@ -299,7 +299,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
                 Map.of("camposOcultos", List.of("EMAIL"), "versao", api.get("/inscricoes/configuracao", outro, 200)
                         .path("versao").asLong()), 200);
         // A escolha de B não muda a página de A.
-        assertThat(pagina(codigoA).path("campos")).hasSize(7);
+        assertThat(pagina(codigoA).path("campos")).hasSize(8);
         // A versão de B no link de A não é a do padrão de A: 409, nada gravado.
         Map<String, Object> corpo = inscricao("Pessoa Fictícia Cruzada");
         corpo.put("questionarioVersaoId", versaoB);
@@ -320,7 +320,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode pagina = pagina(codigo);
         assertThat(semValor(pagina.path("perguntas"))).isTrue();
-        assertThat(pagina.path("campos")).hasSize(7);
+        assertThat(pagina.path("campos")).hasSize(8);
 
         // Com versão ou com respostas, sem versão publicada: 409 e nada gravado.
         Map<String, Object> comVersao = inscricao("Pessoa Fictícia Com Versão");

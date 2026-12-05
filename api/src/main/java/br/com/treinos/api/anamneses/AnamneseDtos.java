@@ -22,6 +22,58 @@ public final class AnamneseDtos {
     /** O aluno manda a versão que respondeu: é a da atribuição, que nunca muda. */
     public record EnviarRequest(@NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
 
+    /**
+     * Resposta de {@code POST /alunos/{id}/anamneses} ({@code no-store}) e retorno de {@code AnamneseService.atribuirComLink}: a anamnese e o
+     * link {@code APP_URL/anamnese#codigo=...} de uso único, que só existe aqui (o banco guarda o hash). O link é segredo: nunca em log
+     * ({@code toString} escondido) nem em auditoria. {@code id()} é só para a auditoria achar a entidade; não vai no JSON.
+     */
+    public record AnamneseAtribuida(AnamneseDetalhe anamnese, String link) {
+        public UUID id() {
+            return anamnese.id();
+        }
+
+        @Override
+        public String toString() {
+            return "AnamneseAtribuida[...]";
+        }
+    }
+
+    /** Resposta de {@code POST /anamneses/{id}/link} ({@code no-store}): o link novo; o anterior deixa de valer. */
+    public record LinkDaAnamnese(String link) {
+        @Override
+        public String toString() {
+            return "LinkDaAnamnese[...]";
+        }
+    }
+
+    /** O código do link vai só no corpo ou no cabeçalho {@code X-Anamnese-Codigo}, nunca no caminho nem na query. */
+    public record ConsultarPublicaRequest(@NotBlank @Size(max = 64) String codigo) {
+        @Override
+        public String toString() {
+            return "ConsultarPublicaRequest[...]";
+        }
+    }
+
+    /** Envio pelo link: a versão que o aluno viu (a da atribuição) e as respostas, que são dado sensível. */
+    public record EnviarPublicaRequest(@NotBlank @Size(max = 64) String codigo, @NotNull UUID questionarioVersaoId,
+                                       @NotNull JsonNode respostas) {
+        @Override
+        public String toString() {
+            return "EnviarPublicaRequest[...]";
+        }
+    }
+
+    /**
+     * O que a página pública mostra antes de responder: a marca, o primeiro nome (nada mais do cadastro), a versão fixa da atribuição e as
+     * perguntas ({@code modelo}, o mesmo conteúdo que {@code GET /aluno/anamnese} entrega: {@code {formato, instrucoes, secoes: [...]}}).
+     * Nunca leva respostas salvas nem dado do aluno.
+     */
+    public record AnamnesePublica(br.com.treinos.api.consultoria.MarcaPublica consultoria, String primeiroNome, UUID anamneseId,
+                                  UUID questionarioVersaoId, JsonNode modelo, boolean fotosHabilitadas) { }
+
+    /** Foto pendente recém-enviada pelo link (liga-se à resposta no envio). */
+    public record FotoPublicaCriada(UUID id) { }
+
     /** Item da lista na ficha (sem respostas nem modelo). {@code alteracoesParaRevisar}: pendências abertas do cadastro. */
     public record AnamneseResumo(UUID id, String situacao, String questionarioNome, int questionarioVersaoNumero,
                                  Instant atribuidaEm, Instant enviadaEm, Instant revisadaEm, Instant dispensadaEm,

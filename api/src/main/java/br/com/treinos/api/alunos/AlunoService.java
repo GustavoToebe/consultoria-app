@@ -74,6 +74,7 @@ public class AlunoService {
     private final UltimoPlanoPublicadoService ultimoPlano;
     private final br.com.treinos.api.tags.TagsDeAlunoService tags;
     private final br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso;
+    private final AcessoAutomaticoDoAluno acessoAutomatico;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -85,7 +86,8 @@ public class AlunoService {
                         br.com.treinos.api.push.PushService push,
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
-                        br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso) {
+                        br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico) {
+        this.acessoAutomatico = acessoAutomatico;
         this.atraso = atraso;
         this.tags = tags;
         this.ultimoPlano = ultimoPlano;
@@ -283,7 +285,7 @@ public class AlunoService {
         Dados dados = Dados.de(r, sensivel);
         Aluno aluno = new Aluno(r.nome().trim(), email(r.email()), Buscas.opcional(r.objetivo()),
                 Buscas.opcional(r.observacoes()), r.diasAtualizacao());
-        // Aluno novo nunca tem acesso: o telefone fica no cadastro até o acesso existir (V048).
+        // Aluno novo nasce sem usuário: o telefone fica no cadastro (V048) e passa ao usuário se o acesso pelo e-mail for liberado abaixo.
         aluno.guardarTelefoneSemAcesso(dados.telefone());
         if (sensivel) {
             exigirCpfLivre(dados.cpf(), null);
@@ -300,7 +302,9 @@ public class AlunoService {
         aplicarSexo(aluno, r.sexo());
         aluno.alterarDataNascimento(dados.dataNascimento());
         aluno.alterarRedes(dados.instagram(), dados.tiktok(), dados.youtube(), dados.facebook(), dados.linkedin(), dados.telegram());
-        return detalheDe(gravar(aluno));
+        Aluno gravado = gravar(aluno);
+        acessoAutomatico.liberarPeloEmail(gravado); // D4: com e-mail livre o acesso nasce liberado (entra pelo código); em uso, salva sem acesso
+        return detalheDe(gravado);
     }
 
     @Transactional(readOnly = true)
@@ -391,7 +395,9 @@ public class AlunoService {
         definirResponsavel(aluno,r.responsavelId());
         if(!java.util.Objects.equals(anterior,aluno.getResponsavelId()))
             auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO","ALUNO",aluno.getId(),"Alterou o responsável do aluno.");
-        return detalheDe(gravar(aluno));
+        Aluno gravado = gravar(aluno);
+        acessoAutomatico.liberarPeloEmail(gravado); // D4: aluno ativo ainda sem acesso e com e-mail livre ganha o acesso; quem já tem conta não muda
+        return detalheDe(gravado);
     }
 
     /**

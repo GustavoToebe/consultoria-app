@@ -3,6 +3,7 @@ package br.com.treinos.api.auth;
 import br.com.plataforma.comum.auth.Autenticador;
 import br.com.plataforma.comum.seguranca.login.LimiteLogin;
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.alunos.AlunoRepository;
@@ -235,7 +236,8 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null);
+                usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null,
+                usuario.temSenha());
     }
 
     /**
@@ -271,6 +273,9 @@ public class AuthService {
         long versao = transacao.execute(status -> {
             Usuario usuario = usuarios.buscarParaAlterar(autenticado.usuarioId())
                     .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
+            if (!usuario.temSenha()) { // conta só com código no e-mail: não há senha atual para conferir
+                throw new ConflictException("Você ainda não tem senha. Use \"Criar senha\".", "SEM_SENHA_DEFINIDA");
+            }
             if (!passwordEncoder.matches(senhaAtual, usuario.getSenhaHash())) {
                 throw new BadRequestException("A senha atual não confere.");
             }

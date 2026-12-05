@@ -2,6 +2,7 @@ package br.com.treinos.api.alunos;
 
 import br.com.treinos.api.alunos.dto.AlunoDtos.ConvitePublico;
 import br.com.treinos.api.alunos.dto.AlunoDtos.ConviteResponse;
+import br.com.treinos.api.auth.CodigoLoginEmailRepositorio;
 import br.com.treinos.api.auth.RegrasSenha;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -28,6 +29,10 @@ import java.util.UUID;
  * Convite do aluno: código de 10 caracteres sem letras ambíguas, válido por 7 dias, de uso único. O
  * banco guarda só o SHA-256; o código aparece uma vez, na resposta de quem gerou. Gerar outro invalida o anterior.
  * Os métodos públicos rodam com a consultoria do convite já no {@code TenantContext} ({@link ConvitePublicoService}).
+ *
+ * <p>Desde o acesso pelo e-mail (D4/D5, 04/12) o aluno já nasce com {@code Usuario} sem senha: o convite continua sendo a contingência
+ * dele (e-mail desligado, ou o aluno quer outro e-mail) e, nessa conta, <b>define a primeira senha</b> e troca o e-mail se o aluno
+ * escolher outro. Conta que já tem senha, ou desativada, não é convidável ({@code JA_TEM_ACESSO}).</p>
  */
 @Service
 public class ConviteService {
@@ -41,10 +46,13 @@ public class ConviteService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
     private final MarcaService marcas;
+    private final CodigoLoginEmailRepositorio codigosDeLogin;
     private final String appUrl;
 
     public ConviteService(AlunoRepository alunos, UsuarioRepository usuarios, PasswordEncoder passwordEncoder,
-                          MarcaService marcas, @Value("${treinos.app-url}") String appUrl) {
+                          MarcaService marcas, CodigoLoginEmailRepositorio codigosDeLogin,
+                          @Value("${treinos.app-url}") String appUrl) {
+        this.codigosDeLogin = codigosDeLogin;
         this.alunos = alunos;
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
@@ -70,15 +78,23 @@ public class ConviteService {
     /** O que impede convidar o aluno (rota individual e lote); o anonimizado também está inativo. */
     enum Impedimento { ANONIMIZADO, INATIVO, JA_TEM_ACESSO }
 
-    /** Nulo = pode convidar. Acesso desativado (MANUAL/ATRASO) sempre tem usuário, então cai em {@code JA_TEM_ACESSO}. */
-    static Impedimento impedimento(Aluno aluno) {
+    /**
+     * Nulo = pode convidar: aluno ativo sem conta, ou com conta ativa ainda sem senha (liberada pelo e-mail). Acesso desativado
+     * (MANUAL) tem usuário inativo e a conta com senha já entra: os dois caem em {@code JA_TEM_ACESSO}.
+     */
+    Impedimento impedimento(Aluno aluno) {
         if (aluno.isAnonimizado()) {
             return Impedimento.ANONIMIZADO;
         }
         if (!aluno.isAtivo()) {
             return Impedimento.INATIVO;
         }
-        return aluno.getUsuarioId() != null ? Impedimento.JA_TEM_ACESSO : null;
+        return aluno.getUsuarioId() == null || contaSemSenha(aluno.getUsuarioId()) ? null : Impedimento.JA_TEM_ACESSO;
+    }
+
+    /** Conta ativa do aluno que só entra pelo código do e-mail: o convite ainda tem o que fazer (definir a senha). */
+    private boolean contaSemSenha(UUID usuarioId) {
+        return usuarios.findById(usuarioId).filter(u -> u.isAtivo() && !u.temSenha()).isPresent();
     }
 
     /** Gera ou renova o convite do aluno já travado e liberado por {@link #impedimento}: o código novo invalida o anterior. */
@@ -93,18 +109,24 @@ public class ConviteService {
 
     @Transactional(readOnly = true)
     public ConvitePublico ler(String conviteHash) {
-        Aluno aluno = alunos.buscarPorConvite(conviteHash).filter(ConviteService::utilizavel)
+        Aluno aluno = alunos.buscarPorConvite(conviteHash).filter(this::utilizavel)
                 .orElseThrow(ConviteService::invalido);
         return new ConvitePublico(marcas.marca(aluno.getConsultoriaId()), primeiroNome(aluno.getNome()));
     }
 
-    /** Cria o usuário ALUNO e consome o convite na mesma transação, com o aluno travado (uso único). */
+    /**
+     * Cria o usuário ALUNO (ou define a primeira senha da conta que o e-mail já liberou) e consome o convite na mesma transação, com
+     * o aluno travado (uso único).
+     */
     @Transactional
     public Usuario aceitar(String conviteHash, String email, String senha) {
-        Aluno aluno = alunos.buscarPorConviteParaAlterar(conviteHash).filter(ConviteService::utilizavel)
+        Aluno aluno = alunos.buscarPorConviteParaAlterar(conviteHash).filter(this::utilizavel)
                 .orElseThrow(ConviteService::invalido);
         String normalizado = Emails.normalizar(email);
         RegrasSenha.validar(senha, normalizado);
+        if (aluno.getUsuarioId() != null) {
+            return definirSenhaDaConta(aluno, normalizado, passwordEncoder.encode(senha));
+        }
         if (usuarios.existeEmail(normalizado)) {
             throw emailEmUso();
         }
@@ -122,12 +144,34 @@ public class ConviteService {
         return usuario;
     }
 
+    /** Conta já liberada pelo e-mail (sem senha): grava a primeira senha e, se o aluno escolheu outro e-mail, troca o de login. */
+    private Usuario definirSenhaDaConta(Aluno aluno, String email, String hashDaSenha) {
+        Usuario usuario = usuarios.buscarParaAlterar(aluno.getUsuarioId()).filter(u -> u.isAtivo() && !u.temSenha())
+                .orElseThrow(ConviteService::invalido);
+        if (!email.equals(Emails.normalizar(usuario.getEmail()))) {
+            if (usuarios.existeEmail(email)) {
+                throw emailEmUso();
+            }
+            usuario.alterarEmail(email);
+            codigosDeLogin.apagarDoUsuario(usuario.getId()); // código pedido para o e-mail antigo não vale no novo
+        }
+        usuario.trocarSenha(hashDaSenha);
+        try {
+            usuarios.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException corrida) {
+            throw emailEmUso();
+        }
+        aluno.ligarUsuario(usuario.getId()); // consome o convite: o código não serve de novo
+        alunos.saveAndFlush(aluno);
+        return usuario;
+    }
+
     public static String hash(String codigo) {
         return OpaqueTokenGenerator.hash(codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT));
     }
 
-    private static boolean utilizavel(Aluno a) {
-        return a.isAtivo() && a.getUsuarioId() == null && a.getConviteExpiraEm() != null
+    private boolean utilizavel(Aluno a) {
+        return a.isAtivo() && (a.getUsuarioId() == null || contaSemSenha(a.getUsuarioId())) && a.getConviteExpiraEm() != null
                 && a.getConviteExpiraEm().isAfter(Instant.now());
     }
 

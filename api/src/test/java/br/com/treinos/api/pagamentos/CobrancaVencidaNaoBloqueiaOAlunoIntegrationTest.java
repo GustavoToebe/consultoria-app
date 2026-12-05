@@ -114,7 +114,7 @@ class CobrancaVencidaNaoBloqueiaOAlunoIntegrationTest extends AbstractIntegratio
                 Map.of("versao", salvo.get("plano").get("versao").asLong(), "confirmarAvisos", true), 200);
         api.publicarMobilidade(treinador, alunoId, ApiDeTeste.mobilidade().conteudo());
         JsonNode anamnese = api.post("/alunos/" + alunoId + "/anamneses", treinador,
-                Map.of("questionarioId", anamnesePublicada().get("id").asString()), 200);
+                Map.of("questionarioId", anamnesePublicada().get("id").asString()), 200).get("anamnese");
         JsonNode aluno = api.convidarEEntrar(treinador, alunoId);
 
         // Quatro mensalidades (início há três meses) e uma avulsa, todas vencidas e abertas.

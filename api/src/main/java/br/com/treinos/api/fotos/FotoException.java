@@ -28,6 +28,11 @@ public class FotoException extends ApiException {
                 "A foto passou do tamanho máximo. Escolha outra ou tire uma nova.", "FOTO_GRANDE_DEMAIS");
     }
 
+    public static FotoException limiteDaAnamnese() {
+        return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "Você chegou ao limite de fotos desta anamnese. Remova uma para anexar outra.", "FOTOS_LIMITE_ANAMNESE");
+    }
+
     public static FotoException limiteDoDia() {
         return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
                 "Você chegou ao limite de fotos por dia. Tente de novo amanhã.", "FOTOS_LIMITE_DIARIO");

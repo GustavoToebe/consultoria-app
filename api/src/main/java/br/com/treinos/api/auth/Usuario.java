@@ -41,7 +41,8 @@ public class Usuario {
     @Column(nullable = false)
     private String nome;
 
-    @Column(name = "senha_hash", nullable = false)
+    /** Nulo só em conta de ALUNO que entra por código no e-mail (V138; o banco exige senha do TREINADOR). Nunca autentica por senha. */
+    @Column(name = "senha_hash")
     private String senhaHash;
 
     @Enumerated(EnumType.STRING)
@@ -105,6 +106,11 @@ public class Usuario {
         return new Usuario(consultoriaId, email, nome, senhaHash, Papel.ALUNO, alunoId);
     }
 
+    /** Conta de aluno liberada pelo e-mail, sem senha: entra pelo código de 6 dígitos (D4) e pode criar uma senha depois. */
+    public static Usuario alunoSemSenha(UUID consultoriaId, UUID alunoId, String email, String nome) {
+        return new Usuario(consultoriaId, email, nome, null, Papel.ALUNO, alunoId);
+    }
+
     public UUID getId() {
         return id;
     }
@@ -123,6 +129,11 @@ public class Usuario {
 
     public String getSenhaHash() {
         return senhaHash;
+    }
+
+    /** Há senha para conferir (conta só com código no e-mail não tem). */
+    public boolean temSenha() {
+        return senhaHash != null;
     }
 
     public Papel getPapel() {
@@ -198,6 +209,16 @@ public class Usuario {
         this.credenciaisVersao++;
     }
 
+    /**
+     * Entrada pelo código do e-mail enquanto valia a senha provisória do treinador: o código prova o e-mail, então a provisória
+     * (que o treinador conhece) é descartada e a conta fica só com código, até o aluno criar a senha dele.
+     */
+    public void descartarSenhaProvisoria() {
+        this.senhaHash = null;
+        this.trocarSenha = false;
+        this.credenciaisVersao++;
+    }
+
     /** Senha que o treinador definiu: vale só para o próximo login, que pede uma senha nova antes de abrir a sessão. */
     public void definirSenhaProvisoria(String hash) {
         this.senhaHash = hash;
@@ -215,7 +236,7 @@ public class Usuario {
      * Anonimização do aluno (LGPD): troca nome, e-mail e senha, apaga o telefone e desativa. O e-mail é um marcador
      * único que não recebe mensagem; a senha é um hash de segredo aleatório que ninguém conhece.
      */
-    public void anonimizar(String nome, String emailMarcador, String senhaHashInutil) {
+    public void anonimizar(String nome, String emailMarcador, String senhaHashInutil) { // a senha vira um hash inútil (nunca nulo: conta sem senha só entra por código)
         this.nome = nome;
         this.email = emailMarcador;
         this.telefone = null;

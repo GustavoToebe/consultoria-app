@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.alunos.dto.AlunoDtos.EmailDeAcessoAlteradoResponse;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.CodigoLoginEmailRepositorio;
 import br.com.treinos.api.auth.RegrasSenha;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -40,11 +41,14 @@ public class AcessoDoAlunoService {
     private final AvisoDeTrocaDeEmailDeAcesso aviso;
     private final TransactionTemplate transacao;
     private final PagamentosDoAluno pagamentos;
+    private final CodigoLoginEmailRepositorio codigosDeLogin;
 
     public AcessoDoAlunoService(AlunoRepository alunos, UsuarioRepository usuarios, AlunoService alunoService,
                                 PasswordEncoder passwordEncoder, Autenticador autenticador, br.com.treinos.api.push.PushService push,
                                 Auditoria auditoria, AvisoDeTrocaDeEmailDeAcesso aviso,
-                                PlatformTransactionManager transacoes, PagamentosDoAluno pagamentos) {
+                                PlatformTransactionManager transacoes, PagamentosDoAluno pagamentos,
+                                CodigoLoginEmailRepositorio codigosDeLogin) {
+        this.codigosDeLogin = codigosDeLogin;
         this.transacao = new TransactionTemplate(transacoes);
         this.pagamentos = pagamentos;
         this.auditoria = auditoria;
@@ -272,6 +276,7 @@ public class AcessoDoAlunoService {
 
     /** Por último: a revogação das sessões não volta atrás se algo depois falhar. O push do aparelho antigo cai junto. */
     private void encerrarAcesso(Usuario usuario) {
+        codigosDeLogin.apagarDoUsuario(usuario.getId()); // trocou o e-mail de login ou desativou: código pendente não vale mais
         push.apagarDoUsuario(usuario.getConsultoriaId(), usuario.getId());
         autenticador.encerrarSessoes(usuario.getId().toString());
     }
@@ -300,6 +305,7 @@ public class AcessoDoAlunoService {
                 throw emailEmUso();
             }
             usuario.alterarEmail(email);
+            codigosDeLogin.apagarDoUsuario(usuarioId); // código pedido para o e-mail antigo não vale no novo
         }
         usuario.definirSenhaProvisoria(hash);
         try {

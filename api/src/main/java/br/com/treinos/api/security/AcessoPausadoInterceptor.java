@@ -123,6 +123,9 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         if ("POST".equals(metodo)) {
             return "/termos/aceite".equals(caminho)
                     || "/aluno/conta/excluir".equals(caminho)
+                    || "/aluno/conta/excluir/codigo".equals(caminho) // quem não tem senha exclui a conta pelo código do e-mail
+                    || "/eu/senha/codigo".equals(caminho)
+                    || "/eu/senha/criar".equals(caminho)
                     || "/aluno/financeiro/retorno-pagamento".equals(caminho)
                     || LINK_OU_PIX.matcher(caminho).matches()
                     || OVERTRAINING_PAY.matcher(caminho).matches();
