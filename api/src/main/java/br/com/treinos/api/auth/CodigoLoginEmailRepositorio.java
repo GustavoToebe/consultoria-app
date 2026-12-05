@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * SQL do código de 6 dígitos que o aluno recebe no e-mail ({@code codigo_login_email}, V138): tabela global, sem {@code @TenantId},
+ * SQL do código de 6 dígitos que o aluno recebe no e-mail ({@code codigo_login_email}, V139): tabela global, sem {@code @TenantId},
  * porque o pedido começa antes de saber a consultoria. Guarda só o hash do código, um por usuário e finalidade. Nenhuma consulta
  * lê {@code aluno} nem tabela de consultoria: o que depende da consultoria é conferido pelo {@code Usuario} (global) e pelo
  * {@code TenantContext} de quem chama. Liberada no {@code ArquiteturaTest}.

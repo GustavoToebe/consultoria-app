@@ -185,7 +185,7 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
         // Validar mostra os mesmos erros sem publicar.
         JsonNode validacao = api.post("/questionarios/" + proibidos.path("id").asString() + "/validar", admin, null, 200);
         assertThat(validacao.path("erros")).isNotEmpty();
-        // A inscrição tem modelos prontos de fábrica (V138): FABRICA sem modelo vale o primeiro.
+        // A inscrição tem modelos prontos de fábrica (V139): FABRICA sem modelo vale o primeiro.
         api.post("/questionarios", admin, Map.of("nome", "Fábrica fictícia", "origem", "FABRICA", "finalidade", "INSCRICAO"), 200);
         // Questionário de inscrição não serve para o aluno nem para a anamnese.
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Inscrição");

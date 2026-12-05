@@ -156,14 +156,14 @@ public class InscricaoService {
                 q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio);
     }
 
-    /** {@code perguntar_plano} do link (V138; ausente = pergunta). */
+    /** {@code perguntar_plano} do link (V139; ausente = pergunta). */
     private boolean perguntaPlano(Questionario q) {
         return perguntarPlano.doLink(q.getId()).orElse(true);
     }
 
     /**
      * Ficha rápida = o formulário que traz a pergunta {@code plano_combinado} (a que só ela cria): com o campo e-mail à mostra, o
-     * e-mail é obrigatório, para o aluno já nascer com o acesso por e-mail (D2, V138). Os outros formulários seguem como o
+     * e-mail é obrigatório, para o aluno já nascer com o acesso por e-mail (D2, V139). Os outros formulários seguem como o
      * treinador os configurou (e-mail opcional ou escondido).
      */
     private static boolean exigeEmail(ConteudoQuestionario conteudo, Set<CampoDaInscricao> ocultos) {
@@ -245,7 +245,7 @@ public class InscricaoService {
         nova.setQuestionarioId(q.getId());
         nova.setQuestionarioNome(q.getNome());
         nova.setIndicadoPor(r.indicadoPor());
-        // Link que não pergunta o plano (V138): o plano e o texto de "Outro" que chegarem (página antiga) são ignorados.
+        // Link que não pergunta o plano (V139): o plano e o texto de "Outro" que chegarem (página antiga) são ignorados.
         boolean perguntaPlano = perguntaPlano(q);
         if (perguntaPlano && r.planoComercialId() != null) {
             planosComerciais.exigirAtivo(r.planoComercialId());

@@ -19,7 +19,7 @@ import java.util.HexFormat;
  * sem lançar (o pedido responde 202 sem enviar, para o limite não dizer se o e-mail existe), e a confirmação do cadastro, por IP
  * (20 na janela de 600 s). O código de 6 dígitos do aluno por e-mail (OTP) conta por IP no pedido (20 na janela), por e-mail em 1 h (5
  * pedidos, sem lançar) e por e-mail em 24 h (10 códigos errados, que fecham o pedido e a verificação). A página pública da
- * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
+ * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A lista de espera da landing conta por IP (5 na janela de 600 s) e por e-mail (3 em 24 h). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
  * próprio, então uma não consome o limite da outra.
  */
 @Component
@@ -56,18 +56,20 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.anamnese-publica-consulta-ip:300}") int anamneseConsultaIp,
                      @Value("${treinos.limites.anamnese-publica-envio-ip:20}") int anamneseEnvioIp,
                      @Value("${treinos.limites.anamnese-publica-foto-ip:120}") int anamneseFotoIp,
+                     @Value("${treinos.limites.lista-espera-ip:5}") int listaEsperaIp,
+                     @Value("${treinos.limites.lista-espera-email-dia:3}") int listaEsperaEmailDia,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal) {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, anamneseConsultaIp,
-                anamneseEnvioIp, anamneseFotoIp);
+                anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
                 || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
-                || anamneseFotoIp < 1
+                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1
                 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
@@ -99,6 +101,23 @@ public class LimiteTentativas {
     /** Confirmação do cadastro pelo link (chute de código): por IP, 429 com {@code Retry-After}. */
     public void confirmacaoDeCadastro(String ip) {
         porIp("cadastro-confirmar-ip", ip, limites.cadastroConfirmarIp());
+    }
+
+    /** Envio da lista de espera da landing (sem login): todo envio conta, válido ou não; 429 com {@code Retry-After}. */
+    public void listaDeEspera(String ip) {
+        porIp("lista-espera-ip", ip, limites.listaEsperaIp());
+    }
+
+    /**
+     * Lista de espera por e-mail ({@code emailNormalizado} só entra no hash com sal): 24 h de janela; chamado só depois do Turnstile,
+     * para três tokens falsos não travarem o e-mail de outra pessoa. Passou do limite, 429 com {@code Retry-After}.
+     */
+    public void listaDeEsperaPorEmail(String emailNormalizado) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("lista-espera-email", emailNormalizado), agora, 86_400_000L);
+        if (estado.tentativas() > limites.listaEsperaEmailDia()) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
     }
 
     public void convite(String ip) {
@@ -401,6 +420,7 @@ public class LimiteTentativas {
                            int inscricaoConsultaIp, int conviteEquipeConsultaIp, int cepIp, int lojaIp,
                            int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoCpfIp, int contratoCpfCodigo,
                            int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
-                           int otpEmailErrosDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp) {
+                           int otpEmailErrosDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
+                           int listaEsperaEmailDia) {
     }
 }

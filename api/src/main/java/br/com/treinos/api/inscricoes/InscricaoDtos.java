@@ -42,7 +42,7 @@ public final class InscricaoDtos {
      * treinador não escondeu (nome, WhatsApp e ciência sempre aparecem e não estão na lista). {@code perguntas}: as do
      * padrão de inscrição publicado, nulo sem padrão. {@code planos}: os planos comerciais ativos (vazio = sem planos, a
      * página usa só o texto de "Outro"); {@code mostrarPrecoDosPlanos}: o preço só vem preenchido com ela ligada.
-     * {@code perguntarPlano} (V138): falso esconde toda a seção do plano ({@code planos} sai vazio, a pergunta
+     * {@code perguntarPlano} (V139): falso esconde toda a seção do plano ({@code planos} sai vazio, a pergunta
      * {@code plano_combinado} sai das perguntas e o plano enviado é ignorado). {@code emailObrigatorio}: a ficha rápida pede o
      * e-mail (para o aluno já nascer com o acesso por e-mail); o envio sem ele é 422 no campo {@code email}.
      */
@@ -157,7 +157,7 @@ public final class InscricaoDtos {
      * {@code versao} nula só quando ainda não há configuração. {@code responsavelId} ausente mantém o gravado, {@code null}
      * explícito tira o responsável e um UUID o troca ({@code JsonNode} separa o ausente do nulo; conferido no serviço).
      * {@code mostrarPrecoDosPlanos} ausente = mantém o valor gravado (um cliente que não conhece a opção não a desliga sem querer).
-     * {@code perguntarPlano} (V138) ausente = mantém; falso esconde a seção do plano na página (e vale mais que
+     * {@code perguntarPlano} (V139) ausente = mantém; falso esconde a seção do plano na página (e vale mais que
      * {@code mostrarPrecoDosPlanos}, que só tem efeito com ela ligada).
      * {@code texto} (até 2000) ausente mantém o gravado; {@code null} explícito ou em branco apaga (é como o app o limpa).
      * {@code JsonNode} para separar os dois (componente nulo = a chave não veio); conferido no serviço.

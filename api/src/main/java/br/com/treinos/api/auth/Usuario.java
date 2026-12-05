@@ -41,7 +41,7 @@ public class Usuario {
     @Column(nullable = false)
     private String nome;
 
-    /** Nulo só em conta de ALUNO que entra por código no e-mail (V138; o banco exige senha do TREINADOR). Nunca autentica por senha. */
+    /** Nulo só em conta de ALUNO que entra por código no e-mail (V139; o banco exige senha do TREINADOR). Nunca autentica por senha. */
     @Column(name = "senha_hash")
     private String senhaHash;
 

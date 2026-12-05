@@ -179,7 +179,7 @@ public final class AlunoDtos {
                                /** "Nunca pausar automaticamente" por atraso (V124); só com {@code FINANCEIRO_LER}, senão omitido (falso para o app). */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                Boolean pausaAutomaticaNunca,
-                               /** A conta do aluno tem senha (V138); falso = só entra pelo código de 6 dígitos no e-mail (ou ainda não tem conta). Só com {@code ALUNO_LER}. */
+                               /** A conta do aluno tem senha (V139); falso = só entra pelo código de 6 dígitos no e-mail (ou ainda não tem conta). Só com {@code ALUNO_LER}. */
                                boolean temSenhaDefinida) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele

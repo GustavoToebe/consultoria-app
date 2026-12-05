@@ -27,7 +27,7 @@ final class PerguntasPublicas {
     }
 
     /**
-     * O mesmo conteúdo sem a pergunta de id {@code perguntaId} (link que não pergunta o plano, V138); a seção que ficar sem
+     * O mesmo conteúdo sem a pergunta de id {@code perguntaId} (link que não pergunta o plano, V139); a seção que ficar sem
      * nenhuma pergunta por causa disso sai também. Seção que já era vazia fica como estava.
      */
     static ConteudoQuestionario semPergunta(ConteudoQuestionario c, String perguntaId) {

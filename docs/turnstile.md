@@ -15,6 +15,9 @@ O resumo das regras de código está no `AGENTS.md` (item "Verificação humana"
 - Aprovado só se o `hostname` da resposta da Cloudflare for o do app (`TREINOS_TURNSTILE_HOSTNAME` ou, vazio, o host do `APP_URL`):
   a site key é pública, então um token resolvido em outro site com a mesma chave é recusado (`400 VERIFICACAO_HUMANA`). Ligada sem
   hostname possível, a API não sobe.
+- Lista de espera da landing (`POST /publico/lista-de-espera`, 04/12/2026): o mesmo widget (o hostname `www.overtraining.app` foi
+  incluído nele), mas o token só vale se vier do www com a action `lista_espera`; recusa = `403`. O token do www não passa nas
+  rotas do app, e o do app não passa na lista. A site key vai em `site/lp/js/config.js` (`docs/site.md`).
 - Token é de uso único e vale 5 min: o app renova o widget depois de cada envio (inclusive o segundo envio do login com MFA).
 - As falhas (400) contam no limite por IP (`treinos.limites.verificacao-ip`, 20 por janela de 600 s). IP que já gastou o limite recebe
   `429` antes de a Cloudflare ser chamada. O `503` não conta (não é falha da pessoa).

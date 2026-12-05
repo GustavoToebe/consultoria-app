@@ -9,7 +9,7 @@ import org.hibernate.annotations.TenantId;
 import java.util.UUID;
 
 /**
- * Só a coluna {@code questionario.perguntar_plano} (V138): a página do link mostra a seção "Qual plano combinou?" ou não. É uma
+ * Só a coluna {@code questionario.perguntar_plano} (V139): a página do link mostra a seção "Qual plano combinou?" ou não. É uma
  * segunda visão da tabela {@code questionario} de propósito, para o pacote das inscrições ler e gravar a coluna sem mexer na
  * entidade {@code Questionario} (do pacote dos questionários): nunca se carrega nem se salva por aqui, só as consultas
  * dirigidas de {@link PerguntarPlanoDoLinkRepository} (filtradas pela consultoria da sessão pelo {@code @TenantId}).

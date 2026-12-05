@@ -47,7 +47,7 @@ public final class PagamentosDtos {
             Boolean incluiDieta,
             Boolean kiwifyAssinatura,
             String kiwifyProdutoId,
-            /** Ausente = true ao criar e mantém o gravado ao alterar (V138): desmarcado, o plano não sai na inscrição pública. */
+            /** Ausente = true ao criar e mantém o gravado ao alterar (V139): desmarcado, o plano não sai na inscrição pública. */
             Boolean mostrarNaInscricao) {
 
         /** Ausente = incluído (corpo antigo, sem os campos, segue valendo); os dois desligados é 422 no serviço. */

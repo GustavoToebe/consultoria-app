@@ -303,7 +303,7 @@ class PlanoNaInscricaoIntegrationTest extends AbstractIntegrationTest {
                 .path("respostas").path("respostas").path("plano_combinado").asString()).isEqualTo("Plano de um amigo");
     }
 
-    // ---- V138: plano interno fora da inscrição, link sem a pergunta do plano, Instagram escondível, e-mail da ficha rápida ----
+    // ---- V139: plano interno fora da inscrição, link sem a pergunta do plano, Instagram escondível, e-mail da ficha rápida ----
 
     private JsonNode planoInterno(JsonNode login, boolean mostrar) throws Exception {
         Map<String, Object> corpo = new HashMap<>();

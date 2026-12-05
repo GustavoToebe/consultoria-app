@@ -56,7 +56,7 @@ public class PlanoComercial {
     private boolean kiwifyAssinatura;
     @Column(name = "kiwify_produto_id", length = 100)
     private String kiwifyProdutoId;
-    /** Plano interno (Free, aluno antigo...) fica fora da página pública de inscrição (V138); o treinador o atribui à mão. */
+    /** Plano interno (Free, aluno antigo...) fica fora da página pública de inscrição (V139); o treinador o atribui à mão. */
     @Column(name = "mostrar_na_inscricao", nullable = false)
     private boolean mostrarNaInscricao = true;
     @Column(name = "arquivado_em")

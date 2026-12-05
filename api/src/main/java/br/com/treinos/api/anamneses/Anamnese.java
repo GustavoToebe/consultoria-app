@@ -22,7 +22,7 @@ import java.util.UUID;
  * Anamnese atribuída a um aluno. A versão do questionário é a publicada no momento da atribuição e nunca muda depois.
  * Respostas são dado sensível (LGPD): nunca em log, exceção nem {@code toString}.
  *
- * <p>{@code codigoPublicoHash} (V138): só o SHA-256 do código do link de uso único; só a pendente o tem (CHECK no banco), por isso
+ * <p>{@code codigoPublicoHash} (V139): só o SHA-256 do código do link de uso único; só a pendente o tem (CHECK no banco), por isso
  * enviar, dispensar e anonimizar o zeram na mesma gravação. Fica fora da {@code versao} ({@code @OptimisticLock(excluded)}, como o
  * link da inscrição em {@code Questionario}): gerar um link novo não faz a equipe, que leu a anamnese antes, tomar 409 ao dispensar.
  */

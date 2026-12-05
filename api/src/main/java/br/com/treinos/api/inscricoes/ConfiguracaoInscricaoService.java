@@ -83,7 +83,7 @@ public class ConfiguracaoInscricaoService {
     /**
      * Cria um formulário secundário de ficha rápida pós-WhatsApp: publicado (v1 com pergunta única opcional de plano
      * combinado), escondendo os campos extras (mantém Nome, WhatsApp e E-mail, que a página pede como obrigatório: o aluno já
-     * chega com o e-mail de acesso, V138) e já com link público aberto.
+     * chega com o e-mail de acesso, V139) e já com link público aberto.
      */
     @Transactional
     public LinkDeInscricaoResponse criarFichaRapida(CriarFichaRapidaRequest req, UUID usuarioId) {
