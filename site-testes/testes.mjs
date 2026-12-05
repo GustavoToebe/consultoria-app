@@ -1,0 +1,135 @@
+import { chromium } from 'playwright';
+const BASE = 'http://127.0.0.1:8765';
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const ok = (c, m) => console.log((c ? 'OK   ' : 'FALHA') + ' ' + m);
+
+async function nova(opts = {}) {
+  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  const diario = { console: [], csp: [], externos: [], posts: [] };
+  p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') diario.console.push(m.text()); });
+  p.on('pageerror', (e) => diario.console.push('pageerror: ' + e.message));
+  await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
+  p.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:')) diario.externos.push(r.method() + ' ' + r.url().split('?')[0]); });
+  if (opts.config) await p.route('**/lp/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.OT_CONFIG=' + JSON.stringify(opts.config) + ';' }));
+  await p.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render:function(sel,o){window.__ts=o;setTimeout(function(){o.callback('token-de-teste')},50);return 'w1'},reset:function(){window.__resets=(window.__resets||0)+1;setTimeout(function(){window.__ts.callback('token-de-teste-2')},50)}};window.otTurnstile();" }));
+  await p.route('https://www.googletagmanager.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__gaCarregou=true;' }));
+  await p.route('https://connect.facebook.net/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.__metaCarregou=true;' }));
+  let resposta = opts.resposta || { status: 201, body: '{"ok":true}' };
+  p.definirResposta = (r) => { resposta = r; };
+  await p.route('https://overtraining.app/api/**', (r) => {
+    const req = r.request();
+    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': BASE, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' } });
+    diario.posts.push({ url: req.url(), corpo: req.postData(), tipo: req.headers()['content-type'] });
+    if (resposta === 'cai') return r.abort();
+    r.fulfill({ status: resposta.status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': BASE }, body: resposta.body });
+  });
+  p.diario = diario;
+  return p;
+}
+const CFG = { api: 'https://overtraining.app/api/publico/lista-de-espera', turnstileSiteKey: 'chave-de-teste', ga4: 'G-TESTE123', metaPixel: '' }; // Meta desligado por decisão do Gustavo (04/12/2026)
+
+// 1. Como vai ao ar hoje (chaves vazias): nada externo, sem erro, sem violação de CSP
+{
+  const p = await nova();
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } });
+  await p.waitForTimeout(400);
+  ok(p.diario.console.length === 0, '1.1 console sem erros nem avisos ' + JSON.stringify(p.diario.console).slice(0, 300));
+  ok((await p.evaluate(() => window.__csp)).length === 0, '1.2 nenhuma violação de CSP ' + JSON.stringify(await p.evaluate(() => window.__csp)).slice(0, 300));
+  ok(p.diario.externos.length === 0, '1.3 nenhum pedido a outro domínio antes do aceite e sem as chaves do formulário ' + JSON.stringify(p.diario.externos).slice(0, 300));
+  ok(await p.locator('#cookies').isVisible(), '1.4 aviso de cookies aparece na primeira visita');
+  ok((await p.title()).includes('Overtraining') && !/Prévia da landing|não faz parte do site|Nesta prévia/.test(await p.content()), '1.5 título de produção e nenhum resto da prévia');
+  ok(await p.evaluate(() => document.querySelectorAll('[style]').length) >= 0 && (await p.evaluate(() => getComputedStyle(document.querySelector('.hero h1')).fontFamily)).includes('Geist'), '1.6 fonte Geist aplicada');
+  ok(await p.evaluate(() => document.fonts.check('600 20px Geist') && document.fonts.check('500 20px "Geist Mono"')), '1.7 fontes locais carregadas');
+  await p.context().close();
+}
+// 2. Consentimento
+{
+  const p = await nova({ config: CFG });
+  await p.goto(BASE + '/?utm_source=instagram&utm_medium=bio&utm_campaign=pre'); await p.waitForLoadState('networkidle');
+  const antes = p.diario.externos.filter((u) => /googletagmanager|facebook/.test(u));
+  ok(antes.length === 0, '2.1 antes do aceite: GA4 e Meta não são pedidos ' + JSON.stringify(antes));
+  await p.click('#ck-sim'); await p.waitForTimeout(300);
+  ok(p.diario.externos.some((u) => u.includes('googletagmanager.com/gtag/js')) && !p.diario.externos.some((u) => /facebook/.test(u)), '2.2 depois do aceite: o GA4 carrega e nada do Meta é pedido');
+  ok(!(await p.locator('#cookies').isVisible()), '2.3 aviso fecha depois da resposta');
+  await p.reload(); await p.waitForLoadState('networkidle');
+  ok(await p.evaluate(() => window.__gaCarregou === true && window.__metaCarregou !== true) && !(await p.locator('#cookies').isVisible()), '2.4 na visita seguinte: o GA4 carrega sem perguntar de novo (o Meta não)');
+  await p.click('#abrir-cookies'); await p.click('#ck-nao');
+  const n = p.diario.externos.length;
+  await p.reload(); await p.waitForLoadState('networkidle');
+  ok(p.diario.externos.slice(n).filter((u) => /googletagmanager|facebook/.test(u)).length === 0, '2.5 recusa em "Preferências de cookies": na visita seguinte nada carrega');
+  ok((await p.evaluate(() => window.__csp)).length === 0, '2.6 sem violação de CSP com medição ligada ' + JSON.stringify(await p.evaluate(() => window.__csp)));
+  await p.context().close();
+}
+// 3. Formulário
+{
+  const p = await nova({ config: CFG });
+  await p.goto(BASE + '/?utm_source=instagram&utm_medium=bio&utm_campaign=pre#lista'); await p.waitForLoadState('networkidle');
+  await p.click('#ck-nao');
+  await p.locator('#form-lista button[type=submit]').scrollIntoViewIfNeeded();
+  await p.click('#form-lista button[type=submit]');
+  ok((await p.textContent('#e-nome')).length > 0 && (await p.textContent('#e-email')).length > 0 && p.diario.posts.length === 0, '3.1 vazio: mostra os erros e não envia');
+  ok(await p.evaluate(() => document.activeElement.id) === 'f-nome', '3.2 foco vai para o primeiro campo com erro');
+  await p.fill('#f-nome', 'Marina Duarte'); await p.fill('#f-whats', '(45) 99999-9999'); await p.fill('#f-email', 'Marina@Exemplo.com'); await p.fill('#f-alunos', '28');
+  await p.waitForTimeout(200);
+  p.definirResposta({ status: 400, body: '{"erros":{"email":"Este e-mail não parece válido."}}' });
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(300);
+  ok((await p.textContent('#e-email')) === 'Este e-mail não parece válido.', '3.3 erro 400 da API aparece no campo certo');
+  await p.waitForTimeout(150);
+  p.definirResposta({ status: 429, body: '{}' });
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(300);
+  ok((await p.textContent('#e-geral')).includes('Muitas tentativas'), '3.4 erro 429 vira mensagem de espera');
+  await p.waitForTimeout(150);
+  p.definirResposta('cai');
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(300);
+  ok((await p.textContent('#e-geral')).includes('WhatsApp') && await p.locator('#form-lista button[type=submit]').isEnabled(), '3.5 falha de rede: mensagem com saída pelo WhatsApp e botão liberado');
+  await p.waitForTimeout(150);
+  p.definirResposta({ status: 201, body: '{"ok":true}' });
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(300);
+  const ult = p.diario.posts[p.diario.posts.length - 1]; const c = JSON.parse(ult.corpo);
+  ok(ult.url === CFG.api && ult.tipo.includes('application/json'), '3.6 POST em JSON para o endpoint configurado');
+  ok(c.nome === 'Marina Duarte' && c.whatsapp === '(45) 99999-9999' && c.email === 'marina@exemplo.com' && c.alunos === 28 && c.consentimento === true && c.site === '' && c.turnstileToken.startsWith('token-de-teste'), '3.7 corpo no contrato ' + ult.corpo.slice(0, 200));
+  ok(c.origem.utm_source === 'instagram' && c.origem.utm_medium === 'bio' && c.origem.utm_campaign === 'pre', '3.8 UTMs da visita vão no envio');
+  ok(await p.locator('#form-ok').isVisible() && !(await p.locator('#f-nome').isVisible()) && !(await p.textContent('#form-ok')).includes('prévia'), '3.9 sucesso: mensagem "Você está na lista" e campos somem');
+  ok(await p.evaluate(() => window.__resets) >= 3, '3.10 token do Turnstile renovado depois de cada falha');
+  ok((await p.evaluate(() => window.__csp)).length === 0 && p.diario.console.filter((t) => !/Failed to load resource|net::ERR_FAILED/.test(t)).length === 0, '3.11 sem violação de CSP nem erro de script no fluxo ' + JSON.stringify(p.diario.console).slice(0, 300));
+  await p.context().close();
+}
+// 3b. sem chave do Turnstile: não envia
+{
+  const p = await nova();
+  await p.goto(BASE + '/#lista'); await p.waitForLoadState('networkidle');
+  await p.fill('#f-nome', 'Marina'); await p.fill('#f-whats', '45999999999'); await p.fill('#f-email', 'm@exemplo.com'); await p.fill('#f-alunos', '0');
+  await p.click('#form-lista button[type=submit]'); await p.waitForTimeout(200);
+  ok(p.diario.posts.length === 0 && (await p.textContent('#e-geral')).includes('WhatsApp'), '3.12 sem a chave do Turnstile: nada é enviado e a pessoa é levada ao WhatsApp');
+  await p.context().close();
+}
+// 4. Estado "criar conta" e links
+{
+  const p = await nova();
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  const espera = await p.evaluate(() => [...document.querySelectorAll('a')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href')));
+  ok(!espera.some((h) => h.includes('/cadastro')) && espera.includes('https://overtraining.app/entrar') && espera.includes('https://overtraining.app/privacidade') && espera.includes('https://overtraining.app/termos-de-uso'), '4.1 lista de espera: nenhum botão leva ao cadastro; Entrar, Privacidade e Termos apontam para o app');
+  await p.evaluate(() => { document.documentElement.dataset.estado = 'conta'; });
+  const conta = await p.evaluate(() => [...document.querySelectorAll('a[data-cadastro]')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href')));
+  ok(conta.length >= 6 && conta.every((h) => h === 'https://overtraining.app/cadastro') && !(await p.locator('#form-lista').isVisible()), '4.2 criar conta: ' + conta.length + ' botões levam a overtraining.app/cadastro e o formulário some');
+  const r404 = await p.goto(BASE + '/lp/nao-existe');
+  ok(r404.status() === 404 && (await p.textContent('h1')).includes('não existe'), '4.3 endereço inexistente responde 404 com página própria');
+  await p.context().close();
+}
+// 5. Celular 390 px
+{
+  const p = await nova({ viewport: { width: 390, height: 844 } });
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  const larg = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, jan: window.innerWidth }));
+  ok(larg.doc <= larg.jan, '5.1 sem rolagem horizontal em 390 px ' + JSON.stringify(larg));
+  const topo = await p.evaluate(() => { const n = document.querySelector('.topo .caixa').getBoundingClientRect(); return [...document.querySelectorAll('.topo a')].filter((a) => a.offsetParent !== null).map((a) => { const r = a.getBoundingClientRect(); return [a.textContent.trim().slice(0, 16) || 'logo', Math.round(r.left), Math.round(r.right), Math.round(r.height)]; }); });
+  ok(topo.every((t) => t[2] <= 390) && topo.some((t) => t[0] === 'Entrar'), '5.2 topo cabe, com "Entrar" visível ' + JSON.stringify(topo));
+  await p.click('#ck-nao');
+  await p.screenshot({ path: 'm-topo.png' });
+  await p.locator('#form-lista').scrollIntoViewIfNeeded(); await p.waitForTimeout(900);
+  await p.screenshot({ path: 'm-form.png' });
+  await p.context().close();
+}
+await b.close();

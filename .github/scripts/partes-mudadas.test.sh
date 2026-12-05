@@ -6,9 +6,10 @@ SCRIPT="$AQUI/partes-mudadas.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cd "$TMP" && git init -q && git config user.email t@example.com && git config user.name t
-mkdir -p api/src/main/resources/termos app/src docs .github/workflows scripts/catalogo
+mkdir -p api/src/main/resources/termos app/src docs .github/workflows scripts/catalogo site/lp/js site-testes
 echo a > api/A.java; echo b > app/src/b.ts; echo c > docs/c.md; echo d > README.md; echo e > scripts/e.mjs
 echo i > scripts/catalogo/imagens-exercicios.json; echo j > scripts/catalogo/gerar_taco.py
+echo k > site/index.html; echo l > site/lp/js/config.js; echo m > site-testes/testes.mjs
 echo f > api/src/main/resources/termos/uso.md; echo g > .github/workflows/deploy.yml
 git add -A && git commit -qm base
 BASE="$(git rev-parse HEAD)"
@@ -29,6 +30,9 @@ caso "só documentação não pede nada" "api=false app=false " "$BASE" docs/c.m
 caso "script fora das imagens não pede nada" "api=false app=false " "$BASE" scripts/e.mjs
 caso "o manifesto das fotos dos exercícios pede a web" "api=false app=true " "$BASE" scripts/catalogo/imagens-exercicios.json
 caso "outro gerador do catálogo não pede nada" "api=false app=false " "$BASE" scripts/catalogo/gerar_taco.py
+caso "só a landing (site/) não pede nada" "api=false app=false " "$BASE" site/index.html site/lp/js/config.js
+caso "só os testes da landing não pedem nada" "api=false app=false " "$BASE" site-testes/testes.mjs
+caso "landing junto com o app ainda pede o app" "api=false app=true " "$BASE" site/index.html app/src/b.ts
 caso ".md dentro de src/ é código" "api=true app=false " "$BASE" api/src/main/resources/termos/uso.md
 caso "o workflow pede as duas" "api=true app=true " "$BASE" .github/workflows/deploy.yml
 caso "sem base: tudo" "api=true app=true " "" app/src/b.ts

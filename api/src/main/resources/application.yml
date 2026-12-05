@@ -44,6 +44,9 @@ treinos:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081}
   app-url: ${APP_URL:http://localhost:8088}
+  # Lista de espera da landing (POST /publico/lista-de-espera): para quem vai o aviso de cadastro novo. Vazio = não avisa.
+  lista-de-espera:
+    aviso-para: ${TREINOS_LISTA_ESPERA_AVISO_PARA:}
   # Integração com a Central (docs/integracao-central.md). Desligada por padrão: Minha conta usa os dados locais de
   # demonstração. Ligada, a API só sobe com chaves e URL completas. Segredos só em variável de ambiente.
   integracao:
