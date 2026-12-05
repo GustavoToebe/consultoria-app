@@ -175,15 +175,23 @@ Estado real do `origin/main` (7fe15d74): última migration V137 → **V139** (re
 ---
 
 ## Passos
-- [ ] 1. Migration `V139` + API Frente 2 (OTP do aluno, acesso automático por e-mail, exclusão de conta com OTP, `ArquiteturaTest` e contagens de migration) — commit/run: —
-- [ ] 2. API Frente 1 e Frente 3a (`mostrarNaInscricao` no plano comercial, `perguntarPlano` e `INSTAGRAM` no link, WhatsApp copiado no aceite e rota unificada `aprovar`) — commit/run: —
-- [ ] 3. API Frente 3b e Frente 4 (`codigo_publico_hash` e rotas públicas da Anamnese com fotos e LGPD, destino `TELEFONE` sem acesso, modelos `FABRICA` de Anamnese e Inscrição) — commit/run: —
-- [ ] 4. App Frente 2 (`/aluno/entrar` com OTP de 6 dígitos, fallback de senha, `CartaoExcluirConta` com OTP e `CartaoAcesso` simplificado com WhatsApp e contingência no `⋯`) — commit/run: —
-- [ ] 5. App Frente 1 e Frente 3a (Planos públicos/ocultos na inscrição e no Financeiro, `"Outro"` opcional, folha única `"Aprovar aluno"` em Interessados com mensagem pronta de WhatsApp) — commit/run: —
-- [ ] 6. App Frente 3b e Frente 4 (Página pública `/anamnese#codigo=...`, botões `"Copiar link"`/`"WhatsApp"` em `CartaoAnamnese`, modelos prontos em `Nova anamnese`/`Nova inscrição`, configuração unificada da Inscrição no editor, barra rápida de perguntas e publicar em 1 clique) — commit/run: —
-- [ ] 7. Revisão independente (`revisor`), atualização de `AGENTS.md` + Ajuda/PDFs e baterias completas (`mvn verify`, `typecheck`, `lint`, `jest` e `e2e`) — commit/run: —
+Evidência de 05/12/2026 (branch `feat/onboarding-otp-anamnese`; commits: `dc7e7b0f` API, `1f7f43f3` app, `ec055dac` docs, `483820f9` merge da `main` com a V139, `182f1840` ajustes pós-merge, `d5f2f247` segundo merge da `main`). Sem merge, deploy, OTA nem APK: segue com a sessão Handoff.
+- [x] 1. Migration `V139` (era V138; a lista de espera tomou a V138 na `main`) + API Frente 2 (OTP do aluno, acesso automático por e-mail, exclusão de conta com OTP, `ArquiteturaTest` e contagens de migration, total 132) — commits `dc7e7b0f` e `483820f9`; `mvn clean verify` 4.429 testes, 0 falhas, 4 pulados, JaCoCo 92,7% das linhas
+- [x] 2. API Frente 1 e Frente 3a (`mostrarNaInscricao`, `perguntarPlano` e `INSTAGRAM` no link, WhatsApp copiado no aceite, rota `aprovar`) — commit `dc7e7b0f`; `PlanoNaInscricaoIntegrationTest`, `AprovacaoUnificadaIntegrationTest` (valores em centavos, D18)
+- [x] 3. API Frente 3b e Frente 4 (`codigo_publico_hash` e rotas públicas da anamnese, fotos, LGPD, destino `TELEFONE` sem acesso, modelos de fábrica) — commit `dc7e7b0f`; `AnamnesePorLinkIntegrationTest`
+- [x] 4. App Frente 2 (`/aluno/entrar` com OTP, fallback de senha, criar senha e excluir conta por código, `CartaoAcesso` com WhatsApp e contingência) — commit `1f7f43f3` e `182f1840`; e2e `login-otp-aluno`, `conta-do-aluno`, `acesso-aluno`
+- [x] 5. App Frente 1 e Frente 3a (planos públicos/ocultos, "Outro" opcional, folha "Aprovar aluno") — commit `1f7f43f3`; e2e `aprovar-aluno`, `interessados-*`
+- [x] 6. App Frente 3b e Frente 4 (página pública `/anamnese#codigo=`, "Copiar link"/WhatsApp, modelos prontos, configuração unificada da Inscrição) — commit `1f7f43f3`; e2e `anamnese-link-publico`, `questionarios-editor`
+- [x] 7. Revisão independente (achados P1 a P7 tratados; P3 e P6 viraram pendência), `AGENTS.md`, Ajuda e guias em PDF regenerados, baterias: `mvn clean verify` ✅ (acima), `typecheck` ✅, `lint` 0 erros (10 avisos antigos), `jest` 708 suítes e 17.597 testes ✅, e2e (ver "Resultado do e2e" abaixo) — commits `1f7f43f3`, `182f1840`, `d5f2f247`
 
----
+### Resultado do e2e (Playwright, `CI=1`, porta própria)
+- Rodada completa antes dos merges (`1f7f43f3`): 4.922 passaram, 1.114 puladas, 28 falharam. 12 eram specs desatualizadas pelo contrato novo (corrigidas e verdes); 3 intermitentes (`aluno-layout-inicio:201`, `filtros-nas-listas:92`, `folha-da-pasta:191`) passaram isoladas; 4 são a pendência antiga `tela-larga.spec.ts:663` (dieta, já nas Pendências soltas); 2 eram `carga-como-dica.spec.ts:81`.
+- `carga-como-dica`: a primeira explicação (data fixa de 19/10) estava errada, o relógio do spec já era fixo. A causa real é o formato novo do "Por dia" do aluno, que veio da frente aluno-limpeza na `main` ("WS 1 × 8 · 60 kg"). Spec ajustado; passa em 390 e 1280.
+- `PagamentosIntegrationTest.retomarComAAbertaNaoGeraCobrancaNoMesmoPeriodoDaAberta` falhou no `mvn verify` por bug do próprio teste, que não é desta frente: com o início no dia 31 (hoje, 05/12, o início cai em 31/10) ele comparava com `aberta + 1 mês` (30/12), mas a regra prende ao último dia a partir da âncora (31/12). Corrigido para `inicio + 2 meses`.
+- Depois dos merges: 197 testes das specs desta frente e das vizinhas de entrada e interessados passaram. A rodada completa na árvore final: ver o PR.
+
+### Capturas (fora do repositório)
+`C:/Users/gusta/Documents/capturas-onboarding-otp-05-12/` (`claro/` e `escuro/`, 390 e 1280): login por código, Aprovar aluno, página pública `/anamnese`, ficha com link, editor de questionário.
 
 ## Fora do escopo
 - Login social (Google / Apple) e Passkeys WebAuthn/nativas: o OTP de 6 dígitos por e-mail resolve a entrada sem senha em web, Android e iOS sem depender de SDKs externos.
@@ -191,4 +199,10 @@ Estado real do `origin/main` (7fe15d74): última migration V137 → **V139** (re
 - Cobrança/checkout público antes de existir aluno (`cobranca_aluno.aluno_id` continua `NOT NULL`; a cobrança nasce junto da aprovação em 1 passo).
 
 ## O que ficou para trás
-- (preencher no fechamento se sobrar algum item e espelhar em "Pendências soltas" no `docs/planos/README.md`)
+Espelhado em "Pendências soltas" do `docs/planos/README.md`:
+- Importação por planilha não provisiona o acesso por e-mail (P3; D16 manda só criar, editar ou aprovar).
+- Pedido de código por e-mail responde um pouco mais devagar quando o e-mail existe (P6, diferença de tempo mensurável).
+- Teste de integração do Financeiro desligado (503) na aprovação; ficha rápida detectada por `plano_comercial`; fotos de link de anamnese nunca enviado ficam sem limpeza; `AlunoService.semAcesso()` sem uso (código morto).
+- Envio real do código por e-mail (Resend) não verificado: só com o provedor de teste.
+- Polimento de tela F2/F3 em aberto.
+- Merge, deploy, OTA e APK: sessão Handoff, com o ok do Gustavo.
