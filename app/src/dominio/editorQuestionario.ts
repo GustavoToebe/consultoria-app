@@ -1,6 +1,6 @@
 import type {
-  CondicaoPergunta, ConteudoQuestionario, DestinoNoPerfil, FinalidadeQuestionario, FonteDeItens, ItensDisponiveis, MotivoDeItens, OpcaoPergunta, PerguntaAtualizacao,
-  SecaoAtualizacao, TipoPergunta,
+  CondicaoPergunta, ConteudoQuestionario, CriarQuestionarioRequest, DestinoNoPerfil, FinalidadeQuestionario, FonteDeItens, ItensDisponiveis, ModeloDeFabrica, MotivoDeItens,
+  OpcaoPergunta, PerguntaAtualizacao, SecaoAtualizacao, TipoPergunta,
 } from '../api/tipos';
 import { mover, remover, substituir } from './editorTreino';
 import { controlaCondicao, type DestinoOferecido, LIMITES_QUESTIONARIO as L, temEfeitoNoCadastro, temOpcoes, TIPO_DO_DESTINO, TIPOS_FORA_DA_INSCRICAO, type ProblemaDoQuestionario } from './questionario';
@@ -448,4 +448,55 @@ export function podeUsarDestino(c: ConteudoQuestionario, id: string, destino: De
 /** Perguntas que podem dar a data da pesagem: DATA "só hoje ou antes" (peso no futuro não existe no registro). */
 export function datasDaPesagem(c: ConteudoQuestionario): { id: string; rotulo: string }[] {
   return todas(c).filter((x) => x.tipo === 'DATA' && x.somentePassado === true).map((x) => ({ id: x.id, rotulo: x.rotulo.trim() || 'Data sem texto' }));
+}
+
+// ---- Modelos prontos e adição rápida (04/12, D11) ----
+
+/**
+ * Modelos prontos do servidor (`ModelosDeQuestionarioFabrica`), por finalidade, para o "Novo" das três abas. O servidor monta o
+ * rascunho; aqui só o nome, a descrição curta e o código `modeloFabrica`. A atualização tem um só (o padrão da fábrica).
+ */
+export interface ModeloPronto { codigo: ModeloDeFabrica; finalidade: FinalidadeQuestionario; nome: string; descricao: string }
+
+export const MODELOS_PRONTOS: readonly ModeloPronto[] = [
+  { codigo: 'PADRAO', finalidade: 'ATUALIZACAO', nome: 'Atualização padrão', descricao: 'O questionário de atualização que já vem pronto no sistema.' },
+  { codigo: 'ANAMNESE_COMPLETA', finalidade: 'ANAMNESE', nome: 'Anamnese completa', descricao: 'Dados e rotina, histórico de treino, saúde e lesões, hábitos alimentares e fotos iniciais. Já alimenta o cadastro do aluno.' },
+  { codigo: 'ANAMNESE_ESSENCIAL', finalidade: 'ANAMNESE', nome: 'Anamnese essencial', descricao: 'Curta, com cerca de 10 perguntas essenciais e os destinos básicos no cadastro.' },
+  { codigo: 'INSCRICAO_CAPTACAO', finalidade: 'INSCRICAO', nome: 'Captação completa', descricao: 'Perguntas de qualificação para a página "Quero ser aluno".' },
+  { codigo: 'INSCRICAO_FICHA_RAPIDA', finalidade: 'INSCRICAO', nome: 'Ficha rápida', descricao: 'Só contato e o plano combinado, para preencher logo depois da conversa no WhatsApp.' },
+];
+
+export const modelosProntos = (finalidade: FinalidadeQuestionario): readonly ModeloPronto[] => MODELOS_PRONTOS.filter((m) => m.finalidade === finalidade);
+
+/**
+ * Corpo do `POST /questionarios`: `modelo` nulo = em branco (`VAZIO`); com modelo, `FABRICA` e o código. Cópia de outro
+ * questionário não passa por aqui (é `duplicarQuestionario`). Nome e descrição ficam como a pessoa digitou (sem espaços nas pontas).
+ */
+export function corpoDoNovoQuestionario(
+  dados: { nome: string; descricao: string | null; finalidade: FinalidadeQuestionario }, modelo: ModeloDeFabrica | null,
+): CriarQuestionarioRequest {
+  const base = { nome: dados.nome.trim(), descricao: dados.descricao?.trim() || null, finalidade: dados.finalidade };
+  return modelo ? { ...base, origem: 'FABRICA', modeloFabrica: modelo } : { ...base, origem: 'VAZIO' };
+}
+
+/** Faixa de adição em 1 clique no rodapé da seção (os demais tipos ficam em "Mais tipos…", a galeria de sempre). */
+export const ACOES_RAPIDAS: readonly { tipo: TipoPergunta; rotulo: string }[] = [
+  { tipo: 'TEXTO', rotulo: '+ Texto' },
+  { tipo: 'ESCOLHA_UNICA', rotulo: '+ Escolha única' },
+  { tipo: 'MULTIPLA_ESCOLHA', rotulo: '+ Múltipla' },
+  { tipo: 'SIM_NAO', rotulo: '+ Sim/Não' },
+  { tipo: 'FOTOS', rotulo: '+ Fotos' },
+];
+export const ROTULO_MAIS_TIPOS = 'Mais tipos…';
+
+/** Botões da faixa para a finalidade (fora o que ela não aceita, como Fotos na inscrição), com o motivo de cada um desabilitado. */
+export function acoesRapidas(finalidade: FinalidadeQuestionario, c: ConteudoQuestionario, secao: number): { tipo: TipoPergunta; rotulo: string; pode: boolean; motivo?: string }[] {
+  const aceitos = tiposParaAdicionar(finalidade).map((t) => t.tipo);
+  return ACOES_RAPIDAS.filter((a) => aceitos.includes(a.tipo)).map((a) => ({ ...a, ...podeAdicionar(c, secao, a.tipo) }));
+}
+
+/** Adiciona a pergunta nova no fim da seção; `indice` é onde ela ficou (para a tela levar o foco). `null` = não pode (`podeAdicionar` diz o porquê). */
+export function adicionarRapido(c: ConteudoQuestionario, secao: number, tipo: TipoPergunta): { conteudo: ConteudoQuestionario; indice: number } | null {
+  if (!c.secoes[secao] || !podeAdicionar(c, secao, tipo).pode) return null;
+  return { conteudo: adicionarPergunta(c, secao, novaPergunta(tipo)), indice: c.secoes[secao].perguntas.length };
 }

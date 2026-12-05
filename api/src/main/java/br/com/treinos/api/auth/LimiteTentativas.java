@@ -17,7 +17,9 @@ import java.util.HexFormat;
  * verificação humana por IP (20), com janela fixa
  * de 600 s e contador no banco. O pedido de cadastro também conta por e-mail (3 por hora) e um teto total do dia (20 em 24 h),
  * sem lançar (o pedido responde 202 sem enviar, para o limite não dizer se o e-mail existe), e a confirmação do cadastro, por IP
- * (20 na janela de 600 s). A lista de espera da landing conta por IP (5 na janela de 600 s) e por e-mail (3 em 24 h). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
+ * (20 na janela de 600 s). O código de 6 dígitos do aluno por e-mail (OTP) conta por IP no pedido (20 na janela), por e-mail em 1 h (5
+ * pedidos, sem lançar) e por e-mail em 24 h (10 códigos errados, que fecham o pedido e a verificação). A página pública da
+ * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A lista de espera da landing conta por IP (5 na janela de 600 s) e por e-mail (3 em 24 h). A chave é um SHA-256 com o sal {@code plataforma.auth.login.sal}; cada ação tem prefixo
  * próprio, então uma não consome o limite da outra.
  */
 @Component
@@ -48,17 +50,26 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.cadastro-email-hora:3}") int cadastroEmailHora,
                      @Value("${treinos.limites.cadastro-dia-total:20}") int cadastroDiaTotal,
                      @Value("${treinos.limites.cadastro-confirmar-ip:20}") int cadastroConfirmarIp,
+                     @Value("${treinos.limites.otp-ip:20}") int otpIp,
+                     @Value("${treinos.limites.otp-email-hora:5}") int otpEmailHora,
+                     @Value("${treinos.limites.otp-email-erros-dia:10}") int otpEmailErrosDia,
+                     @Value("${treinos.limites.anamnese-publica-consulta-ip:300}") int anamneseConsultaIp,
+                     @Value("${treinos.limites.anamnese-publica-envio-ip:20}") int anamneseEnvioIp,
+                     @Value("${treinos.limites.anamnese-publica-foto-ip:120}") int anamneseFotoIp,
                      @Value("${treinos.limites.lista-espera-ip:5}") int listaEsperaIp,
                      @Value("${treinos.limites.lista-espera-email-dia:3}") int listaEsperaEmailDia,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal) {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoCpfIp, contratoCpfCodigo,
-                cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, listaEsperaIp, listaEsperaEmailDia);
+                cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, anamneseConsultaIp,
+                anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
-                || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1
+                || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
+                || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
+                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1
                 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
@@ -111,6 +122,50 @@ public class LimiteTentativas {
 
     public void convite(String ip) {
         porIp("convite-ip", ip, limites.conviteIp());
+    }
+
+    /** Pedido de código de login do aluno por e-mail: por IP, 429 com {@code Retry-After}. */
+    public void otp(String ip) {
+        porIp("otp-ip", ip, limites.otpIp());
+    }
+
+    /**
+     * Pedido de código por e-mail ({@code emailNormalizado} entra só no hash com sal): conta TODO pedido (conta existente ou não, para
+     * o limite não dizer quem existe) e devolve se ainda cabe na hora, somando as finalidades; não lança, quem chama responde 202 sem enviar.
+     */
+    public boolean otpPedidoPorEmailCabe(String emailNormalizado) {
+        long agora = clock.millis();
+        return contador.tentar(chave("otp-email-hora", emailNormalizado), agora, 3_600_000L).tentativas() <= limites.otpEmailHora();
+    }
+
+    /**
+     * Antes de conferir um código: quem já errou o teto do dia, deste e-mail e deste IP, não confere mais nada, nem com o código certo.
+     * O teto é por e-mail E IP: um terceiro errando no e-mail alheio só trava o próprio IP, nunca o aluno vindo de outro. O freio contra
+     * força bruta continua sendo o de 5 erros por código e o de pedidos por hora. Não conta.
+     */
+    public boolean otpErrosDoDiaCabem(String emailNormalizado, String ip) {
+        return contador.ler(chave("otp-erros-email-ip", emailNormalizado + "|" + ip), clock.millis()).tentativas()
+                < limites.otpEmailErrosDia();
+    }
+
+    /** Conta um código errado (ou de conta que não vale) do par e-mail e IP, em 24 h. */
+    public void otpErrou(String emailNormalizado, String ip) {
+        contador.tentar(chave("otp-erros-email-ip", emailNormalizado + "|" + ip), clock.millis(), 86_400_000L);
+    }
+
+    /** Consulta da página pública da anamnese por link (marca, perguntas): por IP. */
+    public void anamnesePublicaConsulta(String ip) {
+        porIp("anamnese-consulta-ip", ip, limites.anamneseConsultaIp());
+    }
+
+    /** Envio das respostas da anamnese pelo link (grava e muda a situação): por IP, balde baixo. */
+    public void anamnesePublicaEnvio(String ip) {
+        porIp("anamnese-envio-ip", ip, limites.anamneseEnvioIp());
+    }
+
+    /** Fotos da anamnese pelo link (envio e remoção): por IP, balde próprio para as fotos não gastarem o do envio. */
+    public void anamnesePublicaFoto(String ip) {
+        porIp("anamnese-foto-ip", ip, limites.anamneseFotoIp());
     }
 
     /** Logo pública da consultoria (sem login): cada resposta lê a imagem do banco, então o IP tem um teto por janela. */
@@ -369,7 +424,8 @@ public class LimiteTentativas {
     private record Limites(int cadastroIp, int conviteIp, int refreshIp, int verificacaoIp, int logoIp, int inscricaoIp,
                            int inscricaoConsultaIp, int conviteEquipeConsultaIp, int cepIp, int lojaIp,
                            int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoCpfIp, int contratoCpfCodigo,
-                           int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int listaEsperaIp,
+                           int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
+                           int otpEmailErrosDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
                            int listaEsperaEmailDia) {
     }
 }

@@ -1,7 +1,6 @@
 import type { ConteudoQuestionario } from '../api/tipos';
 import { corpoDaInscricao, INSCRICAO_VAZIA, temSegundaParte } from './inscricoes';
 import {
-  ERRO_DO_OUTRO_VAZIO,
   errosDoOutro,
   escolhaEfetiva,
   ID_DA_PERGUNTA_DO_PLANO,
@@ -103,7 +102,8 @@ describe('planos na inscrição pública', () => {
   });
 
   it('"Outro" sem texto bloqueia o envio na página completa; com plano, nada marcado ou na Ficha rápida, não', () => {
-    expect(errosDoOutro(PLANO_OUTRO, '  ', false)).toEqual({ planoOutroTexto: ERRO_DO_OUTRO_VAZIO });
+    // Opcional: vazio com "Outro" marcado é válido.
+    expect(errosDoOutro(PLANO_OUTRO, '  ', false)).toEqual({});
     expect(errosDoOutro(PLANO_OUTRO, 'x'.repeat(121), false)).toEqual({ planoOutroTexto: 'Use até 120 caracteres.' });
     expect(errosDoOutro(PLANO_OUTRO, ' ' + 'x'.repeat(120) + ' ', false)).toEqual({});
     expect(errosDoOutro('a', '', false)).toEqual({});

@@ -114,7 +114,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('1 de 4 séries feitas', { exact: true })).toBeVisible();
     await page.goto('/aluno/historico');
     await page.getByText('Por dia', { exact: true }).click();
-    await expect(page.getByText(/WS 60 kg × 8/)).toBeVisible();
+    await expect(page.getByText('WS 1 × 8 · 60 kg', { exact: true })).toBeVisible();
     await semEstourar(page);
     expect(api.naoTratadas).toEqual([]);
     expect(api.errosDaPagina).toEqual([]);

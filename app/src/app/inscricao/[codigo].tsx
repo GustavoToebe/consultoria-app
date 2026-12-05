@@ -37,8 +37,12 @@ import {
   escolhaEfetiva,
   ID_DA_PERGUNTA_DO_PLANO,
   LIMITE_DO_TEXTO_DO_OUTRO,
+  modeloDaPagina,
+  mostraOPreco,
   perguntaDoPlano,
+  perguntaOPlano,
   planoDoEnvio,
+  planosDaPagina,
   respostasComPlano,
   ROTULO_DA_ESCOLHA_SEM_PERGUNTA,
   semAPerguntaDoPlano,
@@ -73,9 +77,9 @@ import { useVerificacaoHumana } from '../../ui/useVerificacaoHumana';
 import { VerificacaoHumana } from '../../ui/VerificacaoHumana';
 
 /**
- * Inscrição pública pelo link da consultoria (`/inscricao/<codigo>`), sem conta: nome, WhatsApp e Instagram (opcional) sempre, os campos fixos
- * que o treinador não escondeu (e-mail, sexo, objetivo e as perguntas rápidas), os planos comerciais ativos em cartões
- * (27/11), as perguntas do treinador (o padrão de inscrição publicado, no mesmo formulário da anamnese) e a ciência do texto
+ * Inscrição pública pelo link da consultoria (`/inscricao/<codigo>`), sem conta: nome e WhatsApp sempre, os campos fixos
+ * que o treinador não escondeu (e-mail, Instagram, sexo, objetivo e as perguntas rápidas), os planos comerciais ativos em cartões
+ * (27/11; só com "Perguntar o plano" ligado no link, D1 de 04/12), as perguntas do treinador (o padrão de inscrição publicado, no mesmo formulário da anamnese) e a ciência do texto
  * da consultoria quando ela tem um. A Ficha rápida é o mesmo endereço com outro formulário (contato + "Qual plano
  * combinou?"), numa página só. O código fica no endereço (é o link que a consultoria divulga, não um segredo de uso único).
  * Fora das áreas logadas: segue o tema do aparelho e mostra a marca da consultoria (`LayoutDaInscricao`). Depois do envio só
@@ -165,13 +169,18 @@ export default function Inscricao() {
   const visiveis = pagina.dados?.campos ?? [];
   const mostra = (c: CampoDaInscricao) => visiveis.includes(c);
   const perguntas = pagina.dados?.perguntas ?? null;
-  const planos = pagina.dados?.planos ?? [];
-  const doPlano = perguntaDoPlano(perguntas?.conteudo);
+  // "Perguntar o plano" desligado no link: some a seção inteira do plano, inclusive a pergunta `plano_combinado` da Ficha rápida.
+  // O modelo da página (sem ela) vale para desenhar, conferir e enviar: uma obrigatória escondida não pode travar o envio.
+  const perguntar = pagina.dados ? perguntaOPlano(pagina.dados) : true;
+  const modelo = modeloDaPagina(perguntas?.conteudo, perguntar);
+  const planos = pagina.dados ? planosDaPagina(pagina.dados) : [];
+  const emailObrigatorio = !!pagina.dados?.emailObrigatorio;
+  const doPlano = perguntaDoPlano(modelo);
   // A pergunta do plano é desenhada à parte (cartões ou o campo de texto); as outras seguem no formulário da anamnese.
-  const outrasPerguntas = semAPerguntaDoPlano(perguntas?.conteudo);
+  const outrasPerguntas = semAPerguntaDoPlano(modelo);
   const planoEscolhido = escolhaEfetiva(escolhaDoPlano, planos);
   // Sem nada além do contato (campos escondidos, sem perguntas) a página fica numa parte só, como antes.
-  const duasPartes = temSegundaParte(visiveis, perguntas?.conteudo ?? null);
+  const duasPartes = temSegundaParte(visiveis, modelo);
   // No Android o voltar do aparelho, na parte 2, volta à parte 1 em vez de sair da página (e perder o que foi digitado).
   useEffect(() => {
     if (Platform.OS !== 'android' || !duasPartes || parte !== 2) return;
@@ -245,8 +254,8 @@ export default function Inscricao() {
     // Com um plano escolhido o texto de "Outro" não vai nem é conferido.
     const doEnvio = respostasComPlano(respostas, planoEscolhido);
     const locais = {
-      ...errosDaInscricao(dados, !!texto, ciencia, visiveis),
-      ...(perguntas ? errosRespostasAtualizacao(perguntas.conteudo, doEnvio) : {}),
+      ...errosDaInscricao(dados, !!texto, ciencia, visiveis, emailObrigatorio),
+      ...(modelo ? errosRespostasAtualizacao(modelo, doEnvio) : {}),
       ...errosDoOutro(planoEscolhido, textoDoOutroPlano, !!doPlano),
     };
     setCampos(locais);
@@ -263,7 +272,7 @@ export default function Inscricao() {
     try {
       const resposta = await enviarInscricao(codigo,
         corpoDaInscricao(dados, !!texto && ciencia, verificacao.token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
-          perguntas ? { versaoId: perguntas.versaoId, respostas: respostasDaPagina(perguntas.conteudo, doEnvio) } : null,
+          perguntas ? { versaoId: perguntas.versaoId, respostas: modelo ? respostasDaPagina(modelo, doEnvio) : {} } : null,
           indicacaoGuardada(guardaDaGuia()), planoDoEnvio(planoEscolhido),
           textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)));
       apagarIndicacao(guardaDaGuia());
@@ -302,7 +311,7 @@ export default function Inscricao() {
 
   /** Parte 1 → 2: confere só o contato (a ciência e as perguntas ficam para o envio). */
   const continuar = () => {
-    const locais = errosDoContato(dados, visiveis);
+    const locais = errosDoContato(dados, visiveis, emailObrigatorio);
     setCampos(locais);
     if (Object.keys(locais).length) {
       setErro('Confira os campos destacados.');
@@ -352,9 +361,9 @@ export default function Inscricao() {
   const naParte1 = !duasPartes || parte === 1;
   const naParte2 = !duasPartes || parte === 2;
   // O Instagram no resumo como "@usuario" (o link do perfil inteiro quebraria a linha no celular).
-  const usuarioDoInstagram = usuarioDaRede('instagram', dados.instagram);
+  const usuarioDoInstagram = mostra('INSTAGRAM') ? usuarioDaRede('instagram', dados.instagram) : null;
   const contato = [dados.nome.trim(), dados.whatsapp.trim(), mostra('EMAIL') ? dados.email.trim() : '',
-    usuarioDoInstagram ? `@${usuarioDoInstagram}` : dados.instagram.trim()].filter(Boolean).join(' · ');
+    usuarioDoInstagram ? `@${usuarioDoInstagram}` : mostra('INSTAGRAM') ? dados.instagram.trim() : ''].filter(Boolean).join(' · ');
   const textoDoOutro = typeof respostas[ID_DA_PERGUNTA_DO_PLANO] === 'string' ? (respostas[ID_DA_PERGUNTA_DO_PLANO] as string) : '';
   const limiteDoOutro = doPlano ? tamanhoDoTexto(doPlano.pergunta) : 0;
   const rotuloDoPlano = doPlano?.pergunta.rotulo ?? ROTULO_DA_ESCOLHA_SEM_PERGUNTA;
@@ -370,13 +379,14 @@ export default function Inscricao() {
         <Campo ref={refWhatsapp} rotulo="WhatsApp com DDD" valor={dados.whatsapp} aoMudar={mudar('whatsapp')} erro={campos.whatsapp}
           keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" textContentType="telephoneNumber" maxLength={20}
           placeholder="DDD + número" />
-        {mostra('EMAIL') ? <Campo ref={refEmail} rotulo="E-mail (opcional)" valor={dados.email} aoMudar={mudar('email')} erro={campos.email}
+        {/* A Ficha rápida pede o e-mail (`emailObrigatorio`, D2 de 04/12): o aluno já nasce com o acesso ao app por código. */}
+        {mostra('EMAIL') ? <Campo ref={refEmail} rotulo={emailObrigatorio ? 'E-mail' : 'E-mail (opcional)'} valor={dados.email} aoMudar={mudar('email')} erro={campos.email}
           autoCapitalize="none" autoCorrect={false} spellCheck={false} keyboardType="email-address" inputMode="email" autoComplete="email"
-          maxLength={LIMITES_INSCRICAO.email} ajuda="Usado só para o convite de acesso ao app, se você virar aluno." /> : null}
-        {/* Fixo e sempre visível (D4): vai para as redes do cadastro se a inscrição for aceita. A API guarda só o usuário. */}
-        <Campo ref={refInstagram} rotulo="Instagram (opcional)" valor={dados.instagram} aoMudar={mudar('instagram')} erro={campos.instagram}
+          maxLength={LIMITES_INSCRICAO.email} ajuda="Se você virar aluno, entra no app com este e-mail e um código, sem criar senha." /> : null}
+        {/* Escondível por link (D2 de 04/12): vai para as redes do cadastro se a inscrição for aceita. A API guarda só o usuário. */}
+        {mostra('INSTAGRAM') ? <Campo ref={refInstagram} rotulo="Instagram (opcional)" valor={dados.instagram} aoMudar={mudar('instagram')} erro={campos.instagram}
           autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={LIMITES_INSCRICAO.instagram}
-          ajuda="@usuario ou link do perfil." />
+          ajuda="@usuario ou link do perfil." /> : null}
         {/* Parte 1 de 2: o "Continuar" confere só o contato e fica no mesmo bloco (são de três a quatro campos). */}
         {duasPartes ? (
           <>
@@ -421,14 +431,14 @@ export default function Inscricao() {
   if (naParte2 && (planos.length > 0 || doPlano)) {
     secoes.push({
       chave: 'plano', titulo: doPlano?.secao || 'Plano', conteudo: planos.length > 0 ? (
-        <EscolhaDoPlano ref={refPlano} rotulo={rotuloDoPlano} planos={planos} mostrarPreco={pagina.dados.mostrarPrecoDosPlanos}
+        <EscolhaDoPlano ref={refPlano} rotulo={rotuloDoPlano} planos={planos} mostrarPreco={mostraOPreco(pagina.dados)}
           valor={planoEscolhido} aoMudar={escolherPlano} cor={consultoria.corPrimaria} erro={campos.planoComercialId}
           outro={doPlano ? {
             valor: textoDoOutro, aoMudar: (t) => responder(ID_DA_PERGUNTA_DO_PLANO, t), erro: campos[ID_DA_PERGUNTA_DO_PLANO],
             maxLength: limiteDoOutro,
           } : {
             valor: textoDoOutroPlano, aoMudar: (t) => { setTextoDoOutroPlano(t); limparErro('planoOutroTexto'); },
-            erro: campos.planoOutroTexto, maxLength: LIMITE_DO_TEXTO_DO_OUTRO, obrigatorio: true,
+            erro: campos.planoOutroTexto, maxLength: LIMITE_DO_TEXTO_DO_OUTRO,
           }} refDoOutro={refOutroPlano} />
       ) : doPlano ? (
         <Campo ref={refOutroPlano} rotulo={doPlano.pergunta.obrigatoria ? doPlano.pergunta.rotulo : `${doPlano.pergunta.rotulo} (opcional)`}

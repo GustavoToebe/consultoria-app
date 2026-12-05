@@ -8,6 +8,8 @@ import br.com.treinos.api.auth.dto.ConfirmarCadastroRequest;
 import br.com.treinos.api.auth.dto.EsqueciSenhaRequest;
 import br.com.treinos.api.auth.dto.LoginRequest;
 import br.com.treinos.api.auth.dto.LoginResponse;
+import br.com.treinos.api.auth.dto.OtpDtos.SolicitarRequest;
+import br.com.treinos.api.auth.dto.OtpDtos.VerificarRequest;
 import br.com.treinos.api.auth.dto.RedefinirSenhaRequest;
 import br.com.treinos.api.auth.dto.RefreshRequest;
 import br.com.treinos.api.security.DestinoCliente;
@@ -27,7 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code X-Treinos-Cliente: nativo}) recebe no corpo. O limite de tentativas do login é do módulo de autenticação (roda
  * antes do BCrypt); cadastro e refresh têm o limite por IP do app ({@link LimiteTentativas}). Login, cadastro e
  * "esqueci a senha" começam pela verificação humana ({@link VerificacaoHumana}), antes de tudo o mais; o refresh não. O cadastro
- * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as duas rotas dão 404.
+ * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as duas rotas dão 404. O aluno
+ * também entra pelo código de 6 dígitos no e-mail ({@link OtpAlunoService}): pedido com verificação humana e limite por IP, sempre 202,
+ * e verificação com o limite de login do módulo (429 {@code LOGIN_LIMITADO}).
  */
 @RestController
 @RequestMapping("/auth")
@@ -40,6 +44,7 @@ public class AuthController {
     private final Auditoria auditoria;
     private final RedefinicaoSenhaService redefinicao;
     private final VerificacaoHumana verificacao;
+    private final OtpAlunoService otp;
 
     /** Corpo fixo do pedido de cadastro: o mesmo para e-mail novo, existente, com convite da Central ou limitado. */
     public record CadastroAceito(boolean aceito) {
@@ -49,7 +54,8 @@ public class AuthController {
 
     public AuthController(AuthService authService, CadastroTreinadorService cadastroTreinador,
                           LimiteTentativas limite, SessaoHttp sessaoHttp, Auditoria auditoria,
-                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao) {
+                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao, OtpAlunoService otp) {
+        this.otp = otp;
         this.verificacao = verificacao;
         this.redefinicao = redefinicao;
         this.auditoria = auditoria;
@@ -70,6 +76,33 @@ public class AuthController {
                     http.getRemoteAddr());
         } catch (LimiteLoginException bloqueado) {
             // Só a tentativa que cruza o limite vira auditoria; as demais da janela só recebem o 429.
+            if (bloqueado.primeiroBloqueio()) {
+                auditoria.bloqueioLogin(request.email());
+            }
+            resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
+            throw bloqueado;
+        }
+        return sessaoHttp.responder(sessao, cliente, resposta);
+    }
+
+    /** Sempre 202 com o mesmo corpo: o código só sai para aluno ativo, com e-mail de verdade ligado e dentro dos limites. */
+    @PostMapping("/otp/solicitar")
+    public ResponseEntity<CadastroAceito> solicitarOtp(@RequestBody @Valid SolicitarRequest request, HttpServletRequest http) {
+        verificacao.exigir(request.turnstileToken(), http.getRemoteAddr());
+        limite.otp(http.getRemoteAddr());
+        otp.solicitarEntrada(request.email(), http.getRemoteAddr());
+        return ResponseEntity.accepted().body(ACEITO);
+    }
+
+    /** Entra com o código: a resposta é a do login com senha. Código errado, vencido, usado ou de outra conta: o mesmo 401. */
+    @PostMapping("/otp/verificar")
+    public LoginResponse verificarOtp(@RequestBody @Valid VerificarRequest request, HttpServletRequest http,
+                                      HttpServletResponse resposta) {
+        DestinoCliente cliente = DestinoCliente.de(http);
+        AuthService.Sessao sessao;
+        try {
+            sessao = otp.entrar(request.email(), request.codigo(), http.getRemoteAddr());
+        } catch (LimiteLoginException bloqueado) {
             if (bloqueado.primeiroBloqueio()) {
                 auditoria.bloqueioLogin(request.email());
             }

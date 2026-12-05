@@ -1,5 +1,6 @@
 package br.com.treinos.api.alunos;
 
+import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.alunos.dto.AlunoDtos.ConvitePublico;
 import br.com.treinos.api.auth.AuthService;
 import br.com.treinos.api.auth.Usuario;
@@ -19,8 +20,10 @@ public class ConvitePublicoService {
     private final ConviteBusca busca;
     private final ConviteService convites;
     private final AuthService authService;
+    private final Autenticador autenticador;
 
-    public ConvitePublicoService(ConviteBusca busca, ConviteService convites, AuthService authService) {
+    public ConvitePublicoService(ConviteBusca busca, ConviteService convites, AuthService authService, Autenticador autenticador) {
+        this.autenticador = autenticador;
         this.busca = busca;
         this.convites = convites;
         this.authService = authService;
@@ -36,6 +39,8 @@ public class ConvitePublicoService {
         String hash = ConviteService.hash(codigo);
         UUID consultoriaId = busca.consultoriaDoConvite(hash).orElseThrow(ConviteService::invalido);
         Usuario usuario = TenantContext.executarComo(consultoriaId, () -> convites.aceitar(hash, email, senha));
+        // Conta liberada pelo e-mail que já tinha entrado por código: a senha nova derruba as sessões antigas (conta nova não tem nenhuma).
+        autenticador.encerrarSessoes(usuario.getId().toString());
         return authService.sessaoNova(usuario);
     }
 }

@@ -59,6 +59,7 @@ public class PlanoComercialService {
                 Buscas.opcional(r.regraDeSaida()), link(r), r.incluiTreinoOuPadrao(), r.incluiDietaOuPadrao());
         DaKiwify daKiwify = daKiwify(r, null, null);
         plano.definirKiwify(daKiwify.assinatura(), daKiwify.produtoId());
+        plano.definirMostrarNaInscricao(r.mostrarNaInscricao() == null || r.mostrarNaInscricao());
         return Respostas.plano(gravar(plano));
     }
 
@@ -77,6 +78,7 @@ public class PlanoComercialService {
                 link(r), r.incluiTreinoOuPadrao(), r.incluiDietaOuPadrao());
         DaKiwify daKiwify = daKiwify(r, id, plano);
         plano.definirKiwify(daKiwify.assinatura(), daKiwify.produtoId());
+        if (r.mostrarNaInscricao() != null) plano.definirMostrarNaInscricao(r.mostrarNaInscricao());
         return Respostas.plano(gravar(plano));
     }
 

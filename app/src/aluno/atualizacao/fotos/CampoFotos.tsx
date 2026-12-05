@@ -57,7 +57,8 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   const lado = Math.min(width - espaco(8), 520);
 
   const carregar = (item: Extract<ItemDeFoto, { tipo: 'enviada' }>) =>
-    controle || !carregarDaEquipe ? () => baixarFotoDoAluno(item.id) : () => carregarDaEquipe(item.id);
+    controle?.carregarEnviada ? () => controle.carregarEnviada!(item.id)
+      : controle || !carregarDaEquipe ? () => baixarFotoDoAluno(item.id) : () => carregarDaEquipe(item.id);
   const miniatura = (item: ItemDeFoto, tamanho: number, aoTocar?: () => void, lugar?: string) =>
     item.tipo === 'enviada' ? (
       <ImagemProtegida chave={item.id} carregar={carregar(item)} descricao={lugar ? `Foto: ${lugar}` : 'Foto enviada'} tamanho={tamanho} aoTocar={aoTocar} />

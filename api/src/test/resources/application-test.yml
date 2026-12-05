@@ -51,6 +51,12 @@ treinos:
     cadastro-email-hora: 100000
     cadastro-dia-total: 100000
     cadastro-confirmar-ip: 100000
+    # OTP do aluno e anamnese pública: a suíte sai de um IP só. Os limites por e-mail (5 pedidos por hora e 10 erros por dia) ficam os de
+    # produção: cada teste usa um e-mail único.
+    otp-ip: 100000
+    anamnese-publica-consulta-ip: 100000
+    anamnese-publica-envio-ip: 100000
+    anamnese-publica-foto-ip: 100000
   # Fotos ligadas em toda a suíte (o bucket é um MinIO de teste, registrado por MinioDeTeste); o modo desligado tem a sua
   # classe (FotosDesligadasIntegrationTest), que sobrescreve esta chave.
   fotos:

@@ -11,6 +11,7 @@ import { LINK_DO_PLANO_MAXIMO, lerLinkDoPlano } from '../../dominio/formasDeRece
 import { kiwifyDoPlanoParaEnvio, perdeAKiwify, ROTULO_DO_PRODUTO, TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
 import { colunasDosPlanos } from '../../dominio/gradeDosPlanos';
 import { AJUDA_DO_QUE_INCLUI, erroDoQueInclui, textoDoQueInclui } from '../../dominio/planosAtivos';
+import { AJUDA_MOSTRAR_NA_INSCRICAO, apareceNaInscricao, ROTULO_MOSTRAR_NA_INSCRICAO, seloDoPlanoNaInscricao } from '../../dominio/planosDaInscricao';
 import {
   errosDoMinimoDoServidor, minimoDoPlanoParaEnvio, minimoDoPlanoParaForm, planoPodeTerMinimo, REGRA_DE_SAIDA_MAXIMA, textoDoMinimoDoPlano,
 } from '../../dominio/saidaDoPlano';
@@ -86,12 +87,15 @@ function CartaoDoPlano({ plano: p, kiwify, aoAbrir }: { plano: PlanoResponse; ki
   const { cores, bordas } = useTema();
   const minimo = textoDoMinimoDoPlano(p);
   const inclui = textoDoQueInclui(p);
+  // Plano interno (fora dos links de inscrição, D1): selo neutro discreto, ao lado do "Arquivado".
+  const interno = seloDoPlanoNaInscricao(p);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Abrir plano ${p.nome}`} onPress={aoAbrir}
       style={(estado) => [estilos.plano, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2 }]}>
       <View style={estilos.nome}>
         <Texto variante="bloco" numberOfLines={2} style={estilos.encolher}>{p.nome}</Texto>
         {p.arquivado ? <Selo texto="Arquivado" tipo="neutro" /> : null}
+        {interno ? <Selo texto={interno.texto} tipo={interno.tipo} /> : null}
       </View>
       <View style={estilos.preco}>
         <Texto variante="destaque" numerico cor={p.arquivado ? cores.textoSuave : undefined}>{centavosParaTela(p.valorCentavos)}</Texto>
@@ -138,6 +142,8 @@ function Formulario({ plano, podeAlterar, aoFechar, aoMudar }: {
   // Plano novo inclui tudo (D1); o antigo traz o que está gravado.
   const [incluiTreino, setIncluiTreino] = useState(plano?.incluiTreino ?? true);
   const [incluiDieta, setIncluiDieta] = useState(plano?.incluiDieta ?? true);
+  // Plano novo aparece na inscrição (padrão da API); desmarcado = plano interno, fora dos links públicos.
+  const [naInscricao, setNaInscricao] = useState(apareceNaInscricao(plano ?? {}));
   // Assinatura pela Kiwify (D17): só com a chave ligada aparece; desligada, o corpo reenvia o gravado (o PUT substitui inteiro).
   const { kiwifyHabilitada } = useSessao();
   const [kiwifyLigado, setKiwifyLigado] = useState(plano?.kiwifyAssinatura === true);
@@ -205,7 +211,7 @@ function Formulario({ plano, podeAlterar, aoFechar, aoMudar }: {
     // O `PUT` substitui inteiro: os campos opcionais vão sempre (mínimo e regra nulos fora do plano mensal; o link nulo apaga).
     const corpo = {
       nome: nome.trim(), valorCentavos: centavos, periodicidade, tempoMinimoMeses: minimo.tempoMinimoMeses, regraDeSaida: minimo.regraDeSaida,
-      linkDePagamento: linkLido.valor, incluiTreino, incluiDieta, kiwifyAssinatura: kiwify.kiwifyAssinatura, kiwifyProdutoId: kiwify.kiwifyProdutoId,
+      linkDePagamento: linkLido.valor, incluiTreino, incluiDieta, mostrarNaInscricao: naInscricao, kiwifyAssinatura: kiwify.kiwifyAssinatura, kiwifyProdutoId: kiwify.kiwifyProdutoId,
       versao: plano?.versao ?? null,
     };
     (plano ? alterarPlanoComercial(plano.id, corpo) : criarPlanoComercial(corpo)).then(
@@ -268,6 +274,7 @@ function Formulario({ plano, podeAlterar, aoFechar, aoMudar }: {
             <Campo rotulo="Link de pagamento (opcional)" valor={link} aoMudar={(t) => { setLink(t); setErrosDoServidor((e) => ({ ...e, link: undefined })); }}
               erro={erroDoLink} maxLength={LINK_DO_PLANO_MAXIMO} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false}
               placeholder="https://" ajuda={AJUDA_DO_LINK} />
+            <Interruptor rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={naInscricao} aoMudar={setNaInscricao} ajuda={AJUDA_MOSTRAR_NA_INSCRICAO} />
           </>
         ) : (
           <>
@@ -284,6 +291,7 @@ function Formulario({ plano, podeAlterar, aoFechar, aoMudar }: {
             ) : null}
             {kiwifyHabilitada && plano?.kiwifyAssinatura ? <CampoLeitura rotulo={ROTULO_DO_PRODUTO} valor={plano.kiwifyProdutoId} /> : null}
             {plano?.linkDePagamento ? <CampoLeitura rotulo="Link de pagamento" valor={plano.linkDePagamento} /> : null}
+            {plano ? <CampoLeitura rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={apareceNaInscricao(plano) ? 'Sim, aparece nos links de inscrição' : 'Não, plano interno'} /> : null}
           </>
         )}
         {tentou && problema && centavos !== null && nome.trim() ? <MensagemErro texto={problema} /> : null}

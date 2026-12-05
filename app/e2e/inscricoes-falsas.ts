@@ -5,8 +5,8 @@ import { MARCA, type RespostasApi, TREINADOR } from './api-falsa';
 
 export const CODIGO = 'codigo-de-teste-abcdefghijk';
 
-/** Os campos fixos que a página pública mostra quando o treinador não esconde nenhum. */
-export const CAMPOS_FIXOS: CampoDaInscricao[] = ['EMAIL', 'SEXO', 'OBJETIVO', 'INTERESSE', 'MODALIDADE', 'PREVISAO_INICIO', 'ORIGEM'];
+/** Os campos fixos que a página pública mostra quando o treinador não esconde nenhum (o Instagram também se esconde, 04/12). */
+export const CAMPOS_FIXOS: CampoDaInscricao[] = ['EMAIL', 'INSTAGRAM', 'SEXO', 'OBJETIVO', 'INTERESSE', 'MODALIDADE', 'PREVISAO_INICIO', 'ORIGEM'];
 
 /** `GET /publico/inscricoes/{codigo}`: sem texto, com todos os campos fixos e sem perguntas, salvo o que vier em `extra`. */
 export function paginaPublica(extra: Partial<InscricaoPublica> = {}): InscricaoPublica {

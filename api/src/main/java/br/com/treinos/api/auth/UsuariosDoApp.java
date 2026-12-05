@@ -23,7 +23,8 @@ public class UsuariosDoApp implements UsuariosDaAutenticacao {
 
     @Override
     public Optional<Credencial> buscarPorLogin(String login) {
-        return usuarios.buscarPorEmail(Emails.normalizar(login)).map(u ->
+        // Conta sem senha (aluno que entra por código) nunca autentica por senha: o módulo faria BCrypt de um hash nulo.
+        return usuarios.buscarPorEmail(Emails.normalizar(login)).filter(Usuario::temSenha).map(u ->
                 new Credencial(u.getId().toString(), u.getSenhaHash(), u.isAtivo(), u.getCredenciaisVersao()));
     }
 

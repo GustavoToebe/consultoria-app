@@ -51,6 +51,8 @@ import type {
 import type { PerfilEquipe, PerfilEquipeRequest, PermissaoEquipe, MembroEquipe, ConviteEquipe, ResponsavelEquipe, PaginaAuditoria } from './equipeTipos';
 import type {
   AceiteInscricao,
+  AprovacaoResponse,
+  AprovarInscricaoRequest,
   CampoDaInscricao,
   AcaoDaMensagem,
   AlterarInscricaoRequest,
@@ -89,6 +91,13 @@ import type {
   FotoDaLinha,
   ConfiguracaoPublica,
   CriarQuestionarioRequest,
+  CriarSenhaRequest,
+  EntrarComCodigoRequest,
+  CredencialDaExclusao,
+  LinkDaAnamnese,
+  PedidoAceito,
+  SolicitarCodigoRequest,
+  AnamneseAtribuida,
   AnamneseDetalhe,
   AnamneseResumo,
   FinalidadeQuestionario,
@@ -270,8 +279,11 @@ export const baixarImagemDoAluno = (id: string) =>
   requisicao<Blob>(`/aluno/questionarios/imagens/${seg(id)}`, { binario: true, limiteMs: 30000 });
 // ---- Anamnese ----
 export const anamnesesDoAluno = (alunoId: string) => requisicao<AnamneseResumo[]>(`/alunos/${seg(alunoId)}/anamneses`);
+/** Atribui a anamnese e já devolve o link de uso único (`no-store`; o código só aparece nesta resposta e na de `linkDaAnamnese`). */
 export const atribuirAnamnese = (alunoId: string, questionarioId: string) =>
-  requisicao<AnamneseDetalhe>(`/alunos/${seg(alunoId)}/anamneses`, { metodo: 'POST', corpo: { questionarioId } });
+  requisicao<AnamneseAtribuida>(`/alunos/${seg(alunoId)}/anamneses`, { metodo: 'POST', corpo: { questionarioId } });
+/** Gera ou renova o link de uma anamnese `PENDENTE` (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_LER`); o link anterior deixa de valer. */
+export const linkDaAnamnese = (id: string) => requisicao<LinkDaAnamnese>(`/anamneses/${seg(id)}/link`, { metodo: 'POST' });
 export const detalheAnamnese = (id: string) => requisicao<AnamneseDetalhe>(`/anamneses/${seg(id)}`);
 export const dispensarAnamnese = (id: string, motivo: string, versao: number) =>
   requisicao<AnamneseDetalhe>(`/anamneses/${seg(id)}/dispensar`, { metodo: 'POST', corpo: { motivo, versao } });
@@ -511,6 +523,29 @@ export const aceitarTermos = (versao: string) =>
 export const trocarSenha = (senhaAtual: string, senhaNova: string) =>
   requisicao<LoginResponse>('/eu/senha', { metodo: 'PUT', corpo: { senhaAtual, senhaNova } });
 
+/** Aluno sem senha: envia o código de 6 dígitos ao e-mail para "Criar senha" (202 sempre; 409 `SENHA_JA_DEFINIDA` com senha). */
+export const pedirCodigoParaCriarSenha = () => requisicao<PedidoAceito>('/eu/senha/codigo', { metodo: 'POST' });
+/** Cria a primeira senha com o código do e-mail: devolve a sessão nova (as outras caem). 409 `SENHA_JA_DEFINIDA`. */
+export const criarSenhaComCodigo = (dados: CriarSenhaRequest) =>
+  requisicao<LoginResponse>('/eu/senha/criar', { metodo: 'POST', corpo: dados });
+
+// ---- Login do aluno por código de 6 dígitos (OTP) ----
+
+/**
+ * Pede o código ao e-mail: 202 `{aceito:true}` sempre, exista a conta ou não (nunca enumera). 429 `LOGIN_LIMITADO` com o
+ * limite por IP e por e-mail. Nunca em log: e-mail nem código.
+ */
+export const solicitarCodigoDeAcesso = (dados: SolicitarCodigoRequest) =>
+  requisicao<PedidoAceito>('/auth/otp/solicitar', {
+    metodo: 'POST',
+    corpo: { email: dados.email.trim(), ...(dados.turnstileToken ? { turnstileToken: dados.turnstileToken } : {}) },
+    semRenovar: true,
+  });
+
+/** Confere o código e abre a sessão (o mesmo `LoginResponse` do login). 401 `CREDENCIAIS_INVALIDAS` uniforme; 429 `LOGIN_LIMITADO`. */
+export const entrarComCodigo = (dados: EntrarComCodigoRequest) =>
+  requisicao<LoginResponse>('/auth/otp/verificar', { metodo: 'POST', corpo: { email: dados.email.trim(), codigo: dados.codigo }, semRenovar: true });
+
 // ---- Push do Expo (aviso de compromisso no celular) ----
 
 /** Registra o token deste aparelho (idempotente). O valor do token nunca vai a log. */
@@ -520,9 +555,17 @@ export const registrarPushToken = (token: string, plataforma: 'ANDROID' | 'IOS')
 export const removerPushToken = (token?: string) =>
   requisicao<void>('/aluno/push-token', token ? { metodo: 'DELETE', corpo: { token } } : { metodo: 'DELETE' });
 
-/** "Excluir minha conta" do aluno: 204 e a sessão deixa de valer no servidor (a do aparelho sai pelo `encerrarLocal`). */
-export const excluirMinhaConta = (senha: string, confirmacao: string) =>
-  requisicao<void>('/aluno/conta/excluir', { metodo: 'POST', corpo: { senha, confirmacao } });
+/**
+ * "Excluir minha conta" do aluno: 204 e a sessão deixa de valer no servidor (a do aparelho sai pelo `encerrarLocal`).
+ * `credencial` texto = a senha (forma antiga); objeto = `{senha}` ou `{codigoOtp}` (aluno sem senha só tem o código).
+ */
+export const excluirMinhaConta = (credencial: string | CredencialDaExclusao, confirmacao: string) =>
+  requisicao<void>('/aluno/conta/excluir', {
+    metodo: 'POST',
+    corpo: { ...(typeof credencial === 'string' ? { senha: credencial } : credencial), confirmacao },
+  });
+/** Envia o código de 6 dígitos ao e-mail do aluno para confirmar a exclusão (202; `ALUNO`; mesmo limite do login). */
+export const pedirCodigoParaExcluirConta = () => requisicao<PedidoAceito>('/aluno/conta/excluir/codigo', { metodo: 'POST' });
 
 // ---- Configuração pública ----
 
@@ -678,6 +721,14 @@ export const aceitarInscricao = (id: string, dados: { convidar: boolean; anamnes
     metodo: 'POST',
     corpo: { convidar: dados.convidar, anamneseQuestionarioId: dados.anamneseQuestionarioId, versao: dados.versao },
   });
+
+/**
+ * Aprova em 1 passo: aluno (com WhatsApp) + acesso por e-mail + contratação/cobrança opcional + anamnese com link, numa
+ * transação (`INSCRICAO_ALTERAR` + `ALUNO_ALTERAR`; `PAGO_AGORA` exige `FINANCEIRO_ALTERAR`; anamnese exige `ANAMNESE_ALTERAR` +
+ * `ALUNO_SENSIVEL_LER`). `no-store`: o link da anamnese só vem aqui.
+ */
+export const aprovarInscricao = (id: string, corpo: AprovarInscricaoRequest) =>
+  requisicao<AprovacaoResponse>(`/inscricoes/${seg(id)}/aprovar`, { metodo: 'POST', corpo });
 
 // ---- Treinador: agenda presencial (AGENDA_LER / AGENDA_ALTERAR) ----
 

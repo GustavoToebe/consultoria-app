@@ -4,6 +4,8 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.AuthService;
+import br.com.treinos.api.auth.CodigoLoginEmailRepositorio.Finalidade;
+import br.com.treinos.api.auth.OtpAlunoService;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.ExcluirContaRequest;
@@ -29,6 +31,10 @@ import java.util.UUID;
  * então a transação. O limite fica <b>fora</b> dela: a senha errada desfaz a transação, e a tentativa precisa continuar
  * contada. Dentro dela: senha, anonimização, sessões encerradas e a auditoria {@code ALUNO_EXCLUIU_CONTA} (o ator é o
  * próprio aluno, com resumo fixo), tudo ou nada.
+ * <p>
+ * Quem não tem senha (entra pelo código do e-mail) prova quem é com o código de 6 dígitos de finalidade {@code EXCLUIR_CONTA}
+ * ({@link #solicitarCodigo}, depois {@code codigoOtp} no pedido). O código é conferido e consumido <b>antes</b> da transação, também
+ * fora dela: o erro somado no código não pode ser desfeito com a exceção.
  */
 @Service
 public class ExclusaoDeContaService {
@@ -41,16 +47,29 @@ public class ExclusaoDeContaService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder senhas;
     private final Auditoria auditoria;
+    private final OtpAlunoService otp;
     private final TransactionTemplate transacao;
 
     public ExclusaoDeContaService(AnonimizacaoService anonimizacao, AuthService auth, UsuarioRepository usuarios,
-                                  PasswordEncoder senhas, Auditoria auditoria, PlatformTransactionManager transacoes) {
+                                  PasswordEncoder senhas, Auditoria auditoria, OtpAlunoService otp,
+                                  PlatformTransactionManager transacoes) {
+        this.otp = otp;
         this.anonimizacao = anonimizacao;
         this.auth = auth;
         this.usuarios = usuarios;
         this.senhas = senhas;
         this.auditoria = auditoria;
         this.transacao = new TransactionTemplate(transacoes);
+    }
+
+    /**
+     * Manda o código de 6 dígitos para excluir a conta (aluno logado; 202 sempre igual, 503 sem e-mail de verdade). Passa pelo mesmo
+     * limite de IP e conta da troca de senha, 429 com {@code Retry-After} posto pelo controller.
+     */
+    public void solicitarCodigo(UsuarioAutenticado eu, String ip) {
+        AlunoAppService.alunoDaSessao(eu);
+        auth.limitarTrocaDeSenha(eu.usuarioId(), ip);
+        otp.solicitarParaSessao(eu.usuarioId(), Finalidade.EXCLUIR_CONTA);
     }
 
     /** Lança {@code LimiteLoginException} (429) quando a conta ou o IP passou do limite; o controller põe o Retry-After. */
@@ -61,11 +80,20 @@ public class ExclusaoDeContaService {
                     List.of(new ApiError.FieldError("confirmacao", "Digite EXCLUIR para confirmar.")));
         }
         auth.limitarTrocaDeSenha(eu.usuarioId(), ip);
+        boolean porCodigo = r.codigoOtp() != null && !r.codigoOtp().isBlank();
+        if (porCodigo) {
+            otp.conferirDaSessao(eu.usuarioId(), Finalidade.EXCLUIR_CONTA, r.codigoOtp()); // 400 CODIGO_INVALIDO; consome o código
+        }
         transacao.executeWithoutResult(status -> {
             // Sem trava aqui: a anonimização trava o aluno e depois o usuário, a mesma ordem do caminho do treinador.
             var usuario = usuarios.findById(eu.usuarioId()).orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
-            if (!senhas.matches(r.senha(), usuario.getSenhaHash())) {
-                throw new BadRequestException("A senha não confere.", "SENHA_INCORRETA");
+            if (!porCodigo) {
+                if (!usuario.temSenha()) {
+                    throw new BadRequestException("Informe o código enviado ao seu e-mail.", "CODIGO_OBRIGATORIO");
+                }
+                if (r.senha() == null || r.senha().isBlank() || !senhas.matches(r.senha(), usuario.getSenhaHash())) {
+                    throw new BadRequestException("A senha não confere.", "SENHA_INCORRETA");
+                }
             }
             anonimizacao.anonimizarPeloProprioAluno(alunoId);
             auditoria.registrarEvento("ALUNO_EXCLUIU_CONTA", "ALUNO", alunoId, "O aluno excluiu a própria conta pelo app.");

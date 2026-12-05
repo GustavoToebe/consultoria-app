@@ -20,7 +20,8 @@ final class Respostas {
     static PlanoResponse plano(PlanoComercial p) {
         return new PlanoResponse(p.getId(), p.getNome(), p.getValorCentavos(), p.getPeriodicidade(),
                 p.isArquivado(), p.getCriadoEm(), p.getVersao(), p.getTempoMinimoMeses(), p.getRegraDeSaida(),
-                p.getLinkDePagamento(), p.isIncluiTreino(), p.isIncluiDieta(), p.isKiwifyAssinatura(), p.getKiwifyProdutoId());
+                p.getLinkDePagamento(), p.isIncluiTreino(), p.isIncluiDieta(), p.isKiwifyAssinatura(), p.getKiwifyProdutoId(),
+                p.isMostrarNaInscricao());
     }
 
     /** Sem o bloco {@code contrato}: a resposta do aluno (que nunca vê o saldo) e a do recorrente. */

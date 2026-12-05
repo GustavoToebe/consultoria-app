@@ -2,6 +2,7 @@ package br.com.treinos.api.privacidade;
 
 import br.com.plataforma.comum.seguranca.login.LimiteLoginException;
 import br.com.treinos.api.auth.SessaoHttp;
+import br.com.treinos.api.auth.dto.OtpDtos.Aceito;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.ExcluirContaRequest;
 import br.com.treinos.api.security.DestinoCliente;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -29,6 +30,21 @@ public class ExclusaoDeContaController {
     public ExclusaoDeContaController(ExclusaoDeContaService exclusao, SessaoHttp sessaoHttp) {
         this.exclusao = exclusao;
         this.sessaoHttp = sessaoHttp;
+    }
+
+    /** Aluno sem senha: manda o código de 6 dígitos ao e-mail dele. 202 sempre igual (enviado ou não); 503 sem e-mail de verdade. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/conta/excluir/codigo")
+    public ResponseEntity<Aceito> codigo(@AuthenticationPrincipal UsuarioAutenticado eu, HttpServletRequest http,
+                                         HttpServletResponse resposta) {
+        resposta.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        try {
+            exclusao.solicitarCodigo(eu, http.getRemoteAddr());
+        } catch (LimiteLoginException bloqueado) {
+            resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
+            throw bloqueado;
+        }
+        return ResponseEntity.accepted().body(Aceito.SIM);
     }
 
     @PreAuthorize("hasRole('ALUNO')")

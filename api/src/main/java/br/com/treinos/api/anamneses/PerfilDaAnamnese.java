@@ -44,8 +44,8 @@ import java.util.UUID;
  * auditoria (resumos fixos).
  *
  * <p>Destinos e comparação (tudo normalizado antes de comparar): {@code OBJETIVO} e {@code CPF} (texto; o CPF por
- * {@code Formatos.cpf}); {@code TELEFONE} ({@code Formatos.telefone}, guardado no {@code Usuario} do aluno, que quem
- * responde sempre tem); {@code ENDERECO} (a regra única {@link RegrasDoEndereco}, a mesma da ficha e da validação da
+ * {@code Formatos.cpf}); {@code TELEFONE} ({@code Formatos.telefone}, guardado no {@code Usuario} do aluno ou, sem
+ * acesso, em {@code aluno.telefone_sem_acesso}); {@code ENDERECO} (a regra única {@link RegrasDoEndereco}, a mesma da ficha e da validação da
  * resposta; endereço sempre completo; cadastro "vazio" = os sete campos nulos; aplicar substitui os sete). Um CPF que já é de outro aluno da consultoria não preenche
  * sozinho: vira PENDENTE (o aluno não fica sabendo) e, ao aplicar, a equipe recebe 409 {@code ALUNO_CPF_EM_USO}.
  *
@@ -151,8 +151,9 @@ public class PerfilDaAnamnese {
             }
             case CPF -> alunos.findById(p.getAlunoId()).map(Aluno::getCpf).filter(t -> !t.isBlank())
                     .map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
-            case TELEFONE -> alunos.findById(p.getAlunoId()).map(Aluno::getUsuarioId).flatMap(usuarios::findById)
-                    .map(Usuario::getTelefone).filter(t -> !t.isBlank()).map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
+            case TELEFONE -> alunos.findById(p.getAlunoId()).map(a -> a.getUsuarioId() == null ? a.getTelefoneSemAcesso()
+                            : usuarios.findById(a.getUsuarioId()).map(Usuario::getTelefone).orElse(null))
+                    .filter(t -> !t.isBlank()).map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
             case ENDERECO -> alunos.findById(p.getAlunoId()).map(Aluno::endereco).map(this::enderecoEmJson).orElse(null);
             case SEXO -> alunos.findById(p.getAlunoId()).map(Aluno::getSexo).map(Enum::name)
                     .map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
@@ -269,6 +270,10 @@ public class PerfilDaAnamnese {
         String valor = json.writeValueAsString(peso(kg, data));
         var existente = pesos.findByAlunoIdAndData(alunoId, data);
         if (existente.isEmpty()) {
+            if (registradoPor == null) {
+                // Envio pelo link de aluno sem usuário e anamnese sem autor: o registro exige quem registrou, então a equipe aplica.
+                return new Resultado(Resultado.Situacao.DIFERENTE, valor);
+            }
             gravarPeso(alunoId, data, kg, registradoPor);
             return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
         }
@@ -305,17 +310,32 @@ public class PerfilDaAnamnese {
         return new Resultado(aluno.getCpf().equals(proposto) ? Resultado.Situacao.IGUAL : Resultado.Situacao.DIFERENTE, valor);
     }
 
-    /** Telefone do usuário do aluno (quem responde sempre o tem); comparado já no formato de {@code Formatos.telefone}. */
+    /**
+     * Telefone: mora no usuário do aluno; quem ainda não tem acesso o guarda no cadastro ({@code aluno.telefone_sem_acesso}, V048, D10 de
+     * 04/12: o link público da anamnese chega a quem não tem e-mail), de onde passa ao usuário quando o acesso nasce. Comparado já no
+     * formato de {@code Formatos.telefone}.
+     */
     private Resultado telefoneNoEnvio(UUID alunoId, JsonNode resposta) {
         String proposto = formatoOuNulo(() -> Formatos.telefone(resposta.asString("")));
         Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        Usuario usuario = proposto == null || aluno.getUsuarioId() == null ? null
-                : usuarios.buscarParaAlterar(aluno.getUsuarioId()).orElse(null);
+        if (proposto == null) {
+            return new Resultado(Resultado.Situacao.IGUAL, null);
+        }
+        String valor = json.writeValueAsString(texto(proposto));
+        if (aluno.getUsuarioId() == null) {
+            String guardado = telefoneNormalizado(aluno.getTelefoneSemAcesso());
+            if (guardado == null) {
+                aluno.guardarTelefoneSemAcesso(proposto);
+                alunos.flush();
+                return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
+            }
+            return new Resultado(guardado.equals(proposto) ? Resultado.Situacao.IGUAL : Resultado.Situacao.DIFERENTE, valor);
+        }
+        Usuario usuario = usuarios.buscarParaAlterar(aluno.getUsuarioId()).orElse(null);
         if (usuario == null) {
             return new Resultado(Resultado.Situacao.IGUAL, null);
         }
         String atual = telefoneNormalizado(usuario.getTelefone());
-        String valor = json.writeValueAsString(texto(proposto));
         if (atual == null) {
             usuario.alterarTelefone(proposto);
             usuarios.flush();
@@ -468,10 +488,11 @@ public class PerfilDaAnamnese {
         return data;
     }
 
-    /** Aplicar: o telefone mora no usuário do aluno; sem acesso não há onde guardar (409 {@code ALUNO_SEM_ACESSO}). */
+    /** Aplicar: o telefone mora no usuário do aluno; sem acesso, no próprio cadastro (D10), de onde passa ao usuário quando o acesso nasce. */
     private void aplicarTelefone(Aluno aluno, String telefone) {
         if (aluno.getUsuarioId() == null) {
-            throw AlunoService.semAcesso();
+            aluno.guardarTelefoneSemAcesso(telefone);
+            return;
         }
         usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarTelefone(telefone));
     }

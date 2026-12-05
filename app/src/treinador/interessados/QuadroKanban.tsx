@@ -6,7 +6,6 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import type { ContagensInscricoes, FiltroDaFila, InscricaoResumo, SituacaoInscricao } from '../../api/inscricoesTipos';
 import { etapaDaInscricao, listarInscricoes } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { podeConfirmarPagamento } from '../../dominio/cobrancaDoInteressado';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { dataParaTela, inteiroComMilhar } from '../../dominio/formatos';
 import {
@@ -15,7 +14,6 @@ import {
   estaAberta,
   ETAPAS_ABERTAS,
   FILTROS_INSCRICOES,
-  podeAceitarPago,
   seloDaSituacao,
   seloDoRetorno,
   SITUACOES_ENCERRADAS,
@@ -25,7 +23,6 @@ import {
 } from '../../dominio/inscricoes';
 import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
 import { alvoSobOPonteiro } from '../../dominio/reordenar';
-import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { ItemArrastavel, useArraste, type Arraste } from '../../ui/ArrasteDaLista';
@@ -46,6 +43,9 @@ import type { PedidoDaFolha } from './FolhaDaInscricao';
 
 type ArrasteDoQuadro = Arraste<InscricaoResumo, SituacaoInscricao>;
 
+// shortcut: rótulo trocado aqui, tirar quando `destinosDoCartao` (dominio/inscricoes.ts) já disser "Aprovar aluno".
+const rotuloDoDestino = (d: DestinoDoCartao) => (d.tipo === 'aceitar' ? 'Aprovar aluno' : d.rotulo);
+
 /** Cartões por vez em cada coluna; "Carregar mais" soma outro tanto, até o máximo de uma página da API. */
 const POR_VEZ = 20;
 const MAXIMO_NA_COLUNA = 100;
@@ -56,8 +56,8 @@ export type FiltrosDoQuadro = Omit<FiltroDaFila, 'situacao' | 'pagina' | 'tamanh
 
 /**
  * Kanban das inscrições: uma coluna por etapa aberta (e as encerradas, se pedidas), cada uma paginada no servidor.
- * Mover entre etapas abertas vai direto à API (com a versão do cartão); aceitar, encerrar e reabrir abrem a confirmação
- * na folha da inscrição. Arrastar (a peça `ui/ArrasteDaLista`, plano `docs/planos/arrastar-com-copia-translucida.md` D5:
+ * Mover entre etapas abertas vai direto à API (com a versão do cartão); aprovar (inclusive soltar em Aceitas), encerrar e
+ * reabrir abrem a folha da inscrição com a aprovação ou a confirmação. Arrastar (a peça `ui/ArrasteDaLista`, plano `docs/planos/arrastar-com-copia-translucida.md` D5:
  * no mouse o cartão inteiro depois de 4 px, no toque o toque longo; só com as colunas lado a lado) e o ⋯ do cartão
  * ("Mover para", teclado e leitor de tela) fazem o mesmo. O cartão só muda de coluna quando as colunas recarregam depois
  * da resposta: nunca fica num lugar falso. `etapas` (o filtro do endereço, `?etapas=`) limita o quadro a essas colunas,
@@ -74,7 +74,6 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
   aoMudou: () => void;
 }) {
   const { avisar } = useAviso();
-  const { pode } = useSessao();
   const [largura, setLargura] = useState(0);
   const [encerradas, setEncerradas] = useState(false);
   const [ativa, setAtiva] = useState<SituacaoInscricao>('NOVA');
@@ -91,12 +90,8 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
     setMover(null);
     // Um pedido de cada vez por cartão: o segundo sairia com a versão velha e voltaria 409.
     if (movendo === item.id) return;
-    if (destino.tipo === 'aceitar') {
-      if (podeAceitarPago(item.situacao, item.pagamento)) return aoAbrir(item.id, { tipo: 'aceitar' });
-      avisar('Confirme o pagamento na inscrição antes de aceitar, ou use Aceitar sem cobrança.', 'neutro');
-      // Já abre o "Confirmar pagamento?" com o plano escolhido; depois dele, o Aceitar da folha fica liberado.
-      return aoAbrir(item.id, pode('INSCRICAO_ALTERAR') && podeConfirmarPagamento(item.situacao, item.pagamento) ? { tipo: 'confirmar_pagamento' } : undefined);
-    }
+    // Soltar em Aceitas (ou "Aprovar aluno" no ⋯) não move nada: abre a aprovação na folha, que cadastra o aluno.
+    if (destino.tipo === 'aceitar') return aoAbrir(item.id, { tipo: 'aprovar' });
     if (destino.tipo === 'encerrar') return aoAbrir(item.id, { tipo: 'encerrar', situacao: destino.situacao });
     if (destino.tipo === 'reabrir') return aoAbrir(item.id, { tipo: 'reabrir' });
     const anterior = item.situacao;
@@ -175,10 +170,10 @@ function DestinosDoCartao({ situacao, rotuloDaEtapa, aoEscolher }: {
   const etapas = destinos.filter((d) => d.tipo === 'etapa');
   const decisoes = destinos.filter((d) => d.tipo !== 'etapa');
   const linha = (d: DestinoDoCartao) => (
-    <ItemDeLista key={`${d.tipo}:${'situacao' in d ? d.situacao : ''}`} titulo={d.rotulo} perigo={d.tipo === 'encerrar'} aoTocar={() => aoEscolher(d)} />
+    <ItemDeLista key={`${d.tipo}:${'situacao' in d ? d.situacao : ''}`} titulo={rotuloDoDestino(d)} perigo={d.tipo === 'encerrar'} aoTocar={() => aoEscolher(d)} />
   );
   // Encerrada só tem "Reabrir atendimento": o grupo dispensa o título (a etapa atual já diz por quê).
-  const tituloDasDecisoes = etapas.length ? 'Aceitar ou encerrar' : null;
+  const tituloDasDecisoes = etapas.length ? 'Aprovar ou encerrar' : null;
   return (
     <View style={estilos.destinos}>
       <Texto variante="suave">Etapa atual: {rotuloDaEtapa}.</Texto>
@@ -191,7 +186,7 @@ function DestinosDoCartao({ situacao, rotuloDaEtapa, aoEscolher }: {
       ) : null}
       <View style={estilos.grupo} role="group" aria-label={tituloDasDecisoes ?? 'Reabrir'}>
         {tituloDasDecisoes ? <Texto variante="rotulo">{tituloDasDecisoes}</Texto> : null}
-        <Texto variante="pequeno">Abre a confirmação antes de valer.</Texto>
+        <Texto variante="pequeno">Abre a aprovação ou a confirmação antes de valer.</Texto>
         {decisoes.map(linha)}
       </View>
     </View>

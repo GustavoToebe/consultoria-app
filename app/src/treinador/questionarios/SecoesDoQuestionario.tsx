@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, ChevronsDownUp, ChevronsUpDown, Copy, Plus, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ConteudoQuestionario, FinalidadeQuestionario, PerguntaAtualizacao, TipoPergunta } from '../../api/tipos';
 import {
-  aceitaObrigatoria, adicionarPergunta, adicionarPrimeiraPergunta, adicionarSecao, alterarCondicaoDaSecao, alterarDescricaoDaSecao, alterarPergunta, alterarSecao, duplicarPerguntaNaSecao, moverParaSecao, moverPergunta, moverSecao,
-  editorVazio, novaPergunta, podeAdicionar, podeAdicionarSecao, podeDuplicar, removerPergunta, removerSecao, resumoDosItens, ROTULO_DO_TIPO, textoDaCondicao,
+  acoesRapidas, aceitaObrigatoria, adicionarPergunta, adicionarPrimeiraPergunta, adicionarRapido, adicionarSecao, alterarCondicaoDaSecao, alterarDescricaoDaSecao, alterarPergunta, alterarSecao, duplicarPerguntaNaSecao, moverParaSecao, moverPergunta, moverSecao,
+  editorVazio, novaPergunta, podeAdicionar, podeAdicionarSecao, podeDuplicar, removerPergunta, removerSecao, resumoDosItens, ROTULO_DO_TIPO, ROTULO_MAIS_TIPOS, textoDaCondicao,
   type ProblemasAgrupados,
 } from '../../dominio/editorQuestionario';
 import { escalaDaNota, LIMITES_QUESTIONARIO as L, maximoDeFotos } from '../../dominio/questionario';
@@ -57,12 +57,28 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
   const secaoARemover = removerSecaoN === null ? undefined : c.secoes[removerSecaoN];
   const novaSecaoPermissao = podeAdicionarSecao(c);
 
+  // Pergunta recém-criada: o foco vai ao texto dela (a pessoa já começa a digitar) depois de o cartão aberto entrar na página.
+  const [focar, setFocar] = useState<string | null>(null);
+  useEffect(() => {
+    // shortcut: no Android e no iOS o foco não vai ao campo (sem ref por pergunta); trocar quando o editor ganhar refs dos campos.
+    if (!focar || Platform.OS !== 'web') return;
+    const quadro = requestAnimationFrame(() => document.getElementById(idDoBloco(chaveDaPergunta(focar)))?.querySelector<HTMLElement>('input, textarea')?.focus());
+    return () => cancelAnimationFrame(quadro);
+  }, [focar]);
+
+  const abrirNova = (secao: number, id: string) => { aoEditarSecao?.(secao); aoAbrir(id); setFocar(id); };
   const adicionar = (secao: number, tipo: TipoPergunta) => {
     const nova = novaPergunta(tipo);
-    aoEditarSecao?.(secao);
     aoMudar((atual) => adicionarPergunta(atual, secao, nova));
-    aoAbrir(nova.id);
+    abrirNova(secao, nova.id);
     setAdicionarEm(null);
+  };
+  /** Faixa de 1 clique: o domínio cria a pergunta no fim da seção; a tela abre o cartão dela e leva o foco ao texto. */
+  const adicionarJa = (secao: number, tipo: TipoPergunta) => {
+    const r = adicionarRapido(c, secao, tipo);
+    if (!r) return;
+    aoMudar(() => r.conteudo);
+    abrirNova(secao, r.conteudo.secoes[secao].perguntas[r.indice].id);
   };
 
   const totalDePerguntas = c.secoes.reduce((n, sec) => n + sec.perguntas.length, 0);
@@ -71,9 +87,8 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
     return <Cartao titulo="Adicione a primeira pergunta" descricao="Escolha o tipo; depois você escreve o texto e ajusta as opções. Seções você cria quando precisar dividir o assunto.">
       <GaleriaDeTipos finalidade={finalidade} permissao={(tipo) => podeAdicionar(c, 0, tipo)} aoEscolher={(tipo) => {
         const nova = novaPergunta(tipo);
-        aoEditarSecao?.(0);
         aoMudar((atual) => adicionarPrimeiraPergunta(atual, nova));
-        aoAbrir(nova.id);
+        abrirNova(0, nova.id);
       }} />
     </Cartao>;
   }
@@ -110,10 +125,8 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
         aoDuplicar={() => mudar((x) => duplicarPerguntaNaSecao(x, si, pi))}
         aoMoverParaSecao={(para) => mudar((x) => moverParaSecao(x, { secao: si, pergunta: pi }, para))}
         aoRemover={() => setRemoverPerguntaDe({ secao: si, pergunta: pi })} />)}
-      {somenteLeitura ? null : <LinhaDeAcoes>
-        <Botao rotulo="Adicionar pergunta" tipo="secundario" Icone={Plus} desabilitado={!podeAdicionar(c, si, 'TEXTO').pode}
-          motivo={podeAdicionar(c, si, 'TEXTO').motivo} aoTocar={() => setAdicionarEm(si)} />
-      </LinhaDeAcoes>}
+      {somenteLeitura ? null : <FaixaRapida titulo={sec.titulo || `Seção ${si + 1}`} acoes={acoesRapidas(finalidade, c, si)} maisTipos={podeAdicionar(c, si, 'TEXTO')}
+        aoAdicionar={(tipo) => adicionarJa(si, tipo)} aoMaisTipos={() => setAdicionarEm(si)} />}
     </Cartao></View>;
     })}
     {problemas.gerais.map((g) => <Texto key={g.caminho + g.mensagem} variante="pequeno" cor={cores.perigo}>{g.mensagem}</Texto>)}
@@ -135,6 +148,25 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
       rotuloConfirmar="Remover seção" perigo aoCancelar={() => setRemoverSecaoN(null)}
       aoConfirmar={() => { const n = removerSecaoN; setRemoverSecaoN(null); if (n !== null) aoMudar((x) => removerSecao(x, n)); }} />
   </>;
+}
+
+/**
+ * Rodapé da seção (D11): os tipos mais usados em 1 clique e "Mais tipos…", que abre a galeria inteira (o "Adicionar
+ * pergunta" de antes, que continua sendo o nome dela para o leitor de tela). Tipo que não cabe mais fica desabilitado com
+ * o motivo embaixo, como no resto do app.
+ */
+function FaixaRapida({ titulo, acoes, maisTipos, aoAdicionar, aoMaisTipos }: {
+  titulo: string; acoes: ReturnType<typeof acoesRapidas>; maisTipos: { pode: boolean; motivo?: string };
+  aoAdicionar: (tipo: TipoPergunta) => void; aoMaisTipos: () => void;
+}) {
+  return <View role="group" aria-label={`Adicionar pergunta em ${titulo}`}>
+    <LinhaDeAcoes>
+      {acoes.map((a) => <Botao key={a.tipo} rotulo={a.rotulo} tipo="secundario" tamanho="pequeno" desabilitado={!a.pode} motivo={a.motivo}
+        aoTocar={() => aoAdicionar(a.tipo)} />)}
+      <Botao rotulo={ROTULO_MAIS_TIPOS} rotuloAcessivel={`Adicionar pergunta, ${ROTULO_MAIS_TIPOS.toLocaleLowerCase('pt-BR')}`} tipo="fantasma" tamanho="pequeno"
+        Icone={Plus} desabilitado={!maisTipos.pode} motivo={maisTipos.motivo} aoTocar={aoMaisTipos} />
+    </LinhaDeAcoes>
+  </View>;
 }
 
 function CartaoDaPergunta({ pergunta: p, conteudo, posicao, total, aberta, problemas, secoes, secaoAtual, somenteLeitura, finalidade, podeDuplicar: duplicavel,

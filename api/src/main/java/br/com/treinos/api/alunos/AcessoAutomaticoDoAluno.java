@@ -1,0 +1,57 @@
+package br.com.treinos.api.alunos;
+
+import br.com.plataforma.comum.auth.EmailsDeAcesso;
+import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.web.Emails;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Acesso do aluno liberado pelo e-mail (D4, 04/12): ao criar ou editar um aluno ativo, ainda sem conta, com e-mail válido e livre,
+ * cria e liga o {@code Usuario} ativo SEM senha na mesma transação, levando o telefone guardado no cadastro. O aluno entra pelo
+ * código de 6 dígitos no e-mail ({@code OtpAlunoService}) e pode criar a senha depois. E-mail que já é de outra conta não perde a
+ * ficha: o aluno fica sem acesso e a ficha mostra {@code emailDeAcesso} nulo (o treinador usa "Alterar e-mail", a senha provisória
+ * ou o convite). Só acontece quando quem age tem {@code ALUNO_CONVITE} (sem usuário autenticado também nega): senão um perfil só com
+ * {@code ALUNO_ALTERAR} trocaria o e-mail do cadastro e entraria como o aluno; sem a permissão o aluno é salvo sem acesso, sem erro, e
+ * quem tem o convite libera depois pelo cartão Acesso. Quem já tinha cadastro sem acesso não ganha conta em lote (D16): só passa por aqui ao ser criado ou editado.
+ */
+@Component
+public class AcessoAutomaticoDoAluno {
+
+    private final UsuarioRepository usuarios;
+    private final AlunoRepository alunos;
+    private final Auditoria auditoria;
+
+    AcessoAutomaticoDoAluno(UsuarioRepository usuarios, AlunoRepository alunos, Auditoria auditoria) {
+        this.usuarios = usuarios;
+        this.alunos = alunos;
+        this.auditoria = auditoria;
+    }
+
+    /**
+     * O aluno já deve estar gravado (tem id) e, se for de um cadastro existente, travado por quem chama. Devolve se criou o acesso.
+     * Roda só dentro da transação de quem chama.
+     */
+    // shortcut: confere o e-mail com existeEmail e não captura a violação do índice único (o Postgres já abortou a transação); a corrida de dois cadastros do mesmo e-mail no mesmo instante dá erro e a pessoa repete, troque por insert ... on conflict se isso aparecer.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean liberarPeloEmail(Aluno aluno) {
+        if (!AcessoAtual.pode("ALUNO_CONVITE") || aluno.getUsuarioId() != null || !aluno.isAtivo() || aluno.isAnonimizado()) {
+            return false;
+        }
+        String email = Emails.normalizar(aluno.getEmail());
+        if (email.isEmpty() || !EmailsDeAcesso.enderecoValido(email) || usuarios.existeEmail(email)) {
+            return false;
+        }
+        Usuario usuario = Usuario.alunoSemSenha(aluno.getConsultoriaId(), aluno.getId(), email, aluno.getNome());
+        usuario.alterarTelefone(aluno.tirarTelefoneSemAcesso()); // o telefone guardado no cadastro passa ao usuário
+        usuario = usuarios.saveAndFlush(usuario);
+        aluno.ligarUsuario(usuario.getId()); // também consome o convite pendente: o link antigo deixa de valer
+        alunos.saveAndFlush(aluno);
+        auditoria.registrarEvento("ALUNO_ACESSO_LIBERADO", "ALUNO", aluno.getId(), "Liberou o acesso do aluno pelo e-mail do cadastro.");
+        return true;
+    }
+}

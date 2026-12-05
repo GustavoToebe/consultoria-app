@@ -2,6 +2,8 @@ package br.com.treinos.api.auth;
 
 import br.com.treinos.api.auth.dto.EuResponse;
 import br.com.treinos.api.auth.dto.LoginResponse;
+import br.com.treinos.api.auth.dto.OtpDtos.Aceito;
+import br.com.treinos.api.auth.dto.OtpDtos.CriarSenhaRequest;
 import br.com.treinos.api.auth.dto.TrocaSenhaRequest;
 import br.com.treinos.api.push.ExigePush;
 import br.com.treinos.api.push.PushDtos;
@@ -19,6 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,8 +36,11 @@ public class EuController {
     private final SessaoHttp sessaoHttp;
     private final br.com.treinos.api.equipe.EquipeService equipe;
     private final PushService push;
+    private final SenhaDoAlunoService senhaDoAluno;
 
-    public EuController(AuthService authService, SessaoHttp sessaoHttp,br.com.treinos.api.equipe.EquipeService equipe, PushService push) {
+    public EuController(AuthService authService, SessaoHttp sessaoHttp,br.com.treinos.api.equipe.EquipeService equipe, PushService push,
+                        SenhaDoAlunoService senhaDoAluno) {
+        this.senhaDoAluno = senhaDoAluno;
         this.equipe=equipe;
         this.push = push;
         this.authService = authService;
@@ -69,6 +75,30 @@ public class EuController {
         }
         AuthService.Sessao sessao = authService.trocarSenha(eu, request.senhaAtual(), request.senhaNova(), http.getRemoteAddr());
         return sessaoHttp.responder(sessao, cliente, resposta);
+    }
+
+    /** Aluno sem senha (entra pelo código): manda o código para criar a senha. 202 sempre igual; com senha já definida, 409. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/senha/codigo")
+    public ResponseEntity<Aceito> codigoParaCriarSenha(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        senhaDoAluno.solicitarCodigo(eu.usuarioId());
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(Aceito.SIM);
+    }
+
+    /** Cria a primeira senha com o código do e-mail e devolve uma sessão nova (as outras caem), como a troca de senha. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/senha/criar")
+    public LoginResponse criarSenha(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CriarSenhaRequest request,
+                                    HttpServletRequest http, HttpServletResponse resposta) {
+        DestinoCliente cliente = DestinoCliente.de(http);
+        resposta.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        try {
+            return sessaoHttp.responder(senhaDoAluno.criar(eu.usuarioId(), request.codigo(), request.senhaNova(), http.getRemoteAddr()),
+                    cliente, resposta);
+        } catch (LimiteLoginException bloqueado) {
+            resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
+            throw bloqueado;
+        }
     }
 
     /**
