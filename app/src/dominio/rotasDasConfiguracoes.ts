@@ -20,6 +20,9 @@ export const ROTA_INTEIRA_DO_ITEM = {
   'padroes-do-acompanhamento': '/treinador/marca',
   // Editor de treino (02/12): o padrão do modo do editor, gravado no mesmo `PUT /consultoria/marca`; a mesma herança.
   'editor-de-treino': '/treinador/marca',
+  // Aviso para quem sumiu (05/12): tela só de Configurações, sem rota inteira (o celular abre no próprio endereço). Herda a guarda
+  // da Marca (administrador + MARCA_ALTERAR, como a API; decisão do Gustavo: o texto vai a todos os alunos, não é do Financeiro).
+  reengajamento: '/treinador/marca',
   'whatsapp-oficial': '/treinador/whatsapp',
   'documentos-pdf': '/treinador/documentos',
   'tags-dos-alunos': '/treinador/alunos/tags',

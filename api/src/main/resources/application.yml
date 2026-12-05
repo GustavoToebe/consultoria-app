@@ -220,6 +220,10 @@ treinos:
   agenda:
     avisos:
       limpeza-agendada: ${TREINOS_AGENDA_AVISOS_LIMPEZA_AGENDADA:true}
+  # Reengajamento automático (V140): a rotina diária das 10h (Brasília) que manda um push ao aluno que sumiu, só nas consultorias
+  # que ligaram e só com o push ligado. Só os testes a desligam (eles chamam RotinaDeReengajamento.rodar à mão).
+  reengajamento:
+    agendado: ${TREINOS_REENGAJAMENTO_AGENDADO:true}
   # Pagamentos do aluno ao treinador (planos comerciais, contratações, cobranças e painel financeiro; baixa manual, sem provedor).
   # Desligado (false), as rotas respondem 503 FINANCEIRO_INDISPONIVEL e o app esconde a área (GET /eu traz pagamentosHabilitados).
   # Ligado não exige variável: só a InfinitePay, a Kiwify e o Asaas (chaves próprias, abaixo) pedem as chaves de cifra.

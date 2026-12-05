@@ -207,6 +207,7 @@ import type {
   TipoReceita,
   VersaoDetalhe,
   PreferenciasDePush,
+  ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
   RegrasDoAlunoResposta,
   SalvarRegraDoAluno,
@@ -357,6 +358,12 @@ export const evolucaoRespostasDoAluno = (id: string) =>
 /** Últimos acontecimentos do aluno (Resumo da ficha); o servidor corta o limite em 1 a 20 e confere a permissão de cada tipo. */
 export const atividadeRecenteDoAluno = (id: string, limite = 5) =>
   requisicao<AtividadeRecente>(`/alunos/${seg(id)}/atividade-recente?limite=${limite}`);
+
+// ---- Reengajamento automático (push para quem sumiu; `MARCA_ALTERAR` e perfil Administrador, para ler e para salvar; `dias` só 3, 7 ou 14) ----
+
+export const reengajamentoConfiguracao = () => requisicao<ReengajamentoConfiguracao>('/reengajamento/configuracao');
+export const salvarReengajamento = (corpo: ReengajamentoConfiguracao) =>
+  requisicao<ReengajamentoConfiguracao>('/reengajamento/configuracao', { metodo: 'PUT', corpo });
 
 // ---- Regras de atenção do treinador (só com `regrasAtencaoHabilitada`; desligada, 503; `docs/planos/regras-de-atencao.md`) ----
 

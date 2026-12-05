@@ -879,6 +879,22 @@ describe('Folhas', () => {
     expect(vazia).toMatchObject({ resumo: null, vazio: 'Nenhum aluno sem registro há 7 dias.' });
   });
 
+  it('Sem registro: "Aviso enviado em dd/mm" quando o push de reengajamento saiu, também no nome falado', () => {
+    const f = folhaSemRegistro({
+      alunosSemRegistro: [
+        { id: 'a1', nome: 'Aluno Um', ultimoRegistro: '2026-10-20', avisoEnviadoEm: '2026-10-28T13:00:00Z' },
+        { id: 'a2', nome: 'Aluno Dois', ultimoRegistro: null, avisoEnviadoEm: null },
+        { id: 'a3', nome: 'Aluno Três', ultimoRegistro: '2026-10-01' },
+      ],
+      alunosSemRegistroTotal: 3,
+    }, { dias: 7, meus: false, hoje: HOJE })!;
+    expect(f.itens[0].detalhes).toEqual(['Aviso enviado em 28/10']);
+    expect(f.itens[0].falado).toBe('Aluno Um, sem registro há 11 dias, aviso enviado em 28/10. Abrir a ficha');
+    expect(f.itens[1].detalhes).toEqual([]);
+    expect(f.itens[1].falado).toBe('Aluno Dois, nunca registrou. Abrir a ficha');
+    expect(f.itens[2].detalhes).toEqual([]);
+  });
+
   it('total nulo: sem Folha (o cartão está "Não carregou")', () => {
     expect(folhaSemRegistro({ alunosSemRegistro: [], alunosSemRegistroTotal: null }, { dias: 7, meus: false, hoje: HOJE })).toBeNull();
     expect(folhaPastasARenovar({ pastasParaRenovar: [], pastasARenovar: null }, { meus: false, hoje: HOJE })).toBeNull();

@@ -184,6 +184,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/configuracoes/contato', 'Contato'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
   ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
+  ['/treinador/configuracoes/reengajamento', 'Aviso para quem sumiu'],
   // Itens que abrem só uma parte de uma tela do menu principal (28/11): o nome é o do item, que é o h1 à direita.
   ['/treinador/configuracoes/equipe-membros', 'Membros e convites'],
   ['/treinador/configuracoes/equipe-perfis', 'Perfis e permissões'],
@@ -261,6 +262,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/configuracoes/contato', '/treinador/configuracoes'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', '/treinador/configuracoes'],
   ['/treinador/configuracoes/editor-de-treino', '/treinador/configuracoes'],
+  ['/treinador/configuracoes/reengajamento', '/treinador/configuracoes'],
   ['/treinador/meus-dados', '/treinador/perfil'],
   ['/treinador/seguranca', '/treinador/perfil'],
   ['/treinador/ajustes', '/treinador/perfil'],
