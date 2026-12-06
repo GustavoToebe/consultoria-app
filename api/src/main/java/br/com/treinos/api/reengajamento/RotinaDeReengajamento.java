@@ -190,7 +190,7 @@ public class RotinaDeReengajamento {
                 // Nunca registrou (sem último registro): onboarding, não sumiço; fica de fora.
                 .filter(a -> ultimo.get(a.getId()) != null && ultimo.get(a.getId()).isBefore(limite))
                 .filter(a -> push.temToken(c.getId(), a.getUsuarioId()))
-                .filter(a -> pastaVigente.de(a.getId()).filter(p -> !p.getFim().isBefore(hoje)).isPresent())
+                .filter(a -> pastaVigente.ativa(a.getId()).filter(p -> p.getFim() == null || !p.getFim().isBefore(hoje)).isPresent())
                 .map(a -> new Candidato(a.getId(), a.getUsuarioId(), ultimo.get(a.getId()),
                         TextoDoReengajamento.montar(texto, a.getNome(), c.getNome())))
                 .toList();

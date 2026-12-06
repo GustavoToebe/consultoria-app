@@ -1,6 +1,6 @@
 # Reengajamento automático (push de volta ao treino) e constância do aluno
 
-Situação: Em andamento · Onde: branch `reengajamento-automatico` (worktree `consultoria-app-reengajamento`, base `origin/main` `106d3354`; sem commit, sem push, sem PR) · Atualizado: 05/12/2026
+Situação: Em produção (main `f11955fc`, PR #159, 05/12/2026) · Correções pós-revisão: branch `fix/reengajamento-pasta-sem-fim` · Atualizado: 05/12/2026
 
 Fonte: pedido do Gustavo de 05/12/2026 (anúncio da Master Training) e as respostas dele na rodada de perguntas do mesmo dia. Validade: vale enquanto a `main` não ganhar outra migration `V140` nem mudar `PainelService.alunosSemRegistro`; conferir antes de retomar.
 
@@ -22,7 +22,7 @@ Quem sumiu do treino por N dias recebe, uma vez por sumiço, um push de volta ao
 | R4 | Opt-out do aluno | Primeira versão sem chave nova para o aluno; o controle fica com o treinador (ligado/desligado, dias, texto; nasce desligado); no máximo 1 push por sumiço. Chave do aluno "Aviso de volta ao treino" fica em Pendências soltas ("se alguém reclamar") | Gustavo, 05/12 |
 | R5 | Texto padrão | "Oi, {primeiro_nome}! Faz alguns dias que você não registra um treino. Que tal voltar hoje? Seu treino na {consultoria} está esperando." (placeholders `{primeiro_nome}` e `{consultoria}`, máx. 300 caracteres, editável com prévia "Como o aluno vê") | Claude, proposta (editável na tela) |
 | R6 | Aluno que nunca registrou | Fica de fora: é onboarding, não sumiço; o aviso exige um último registro anterior ao limite | Claude, proposta; a confirmar |
-| R7 | Permissão | Reusa as permissões que já configuram os lembretes de cobrança (ler/alterar); sem permissão nova no catálogo | Claude, proposta |
+| R7 | Permissão | `PERM_MARCA_ALTERAR` + administrador (configuração da consultoria), não FINANCEIRO; sem permissão nova no catálogo | Gustavo, 05/12 |
 | R8 | Canal | Só push. WhatsApp entra depois, quando o roteiro da Meta (`whatsapp-roteiro-meta.md`) rodar | Gustavo, 05/12 |
 | R9 | Idempotência | Tabela `reengajamento_aviso` com `UNIQUE (aluno_id, ultimo_registro)`: reserva antes de enviar; se nenhum token receber, apaga a reserva | Claude, proposta |
 
@@ -34,7 +34,7 @@ Quem sumiu do treino por N dias recebe, uma vez por sumiço, um push de volta ao
 
 ## Passos
 - [x] 1. Plano e perguntas (este arquivo) — commit: pendente (ramo `reengajamento-automatico`, sem commit em 05/12)
-- [x] 2. API: migration V140, configuração, rotina, `avisoEnviadoEm` no painel, testes — evidência: `ReengajamentoAutomaticoIntegrationTest` 13/13; `mvn verify` completo ainda por rodar
+- [x] 2. API: migration V140, configuração, rotina, `avisoEnviadoEm` no painel, testes — evidência: `ReengajamentoAutomaticoIntegrationTest` 13/13; `mvn verify` completo no `pre-merge/05-12`: 4481 testes verdes (05/12)
 - [x] 3. Regra pura `dominio/reengajamento.ts` com teste (prévia, validação, frases) — commit: —
 - [x] 4. Tela de configuração do treinador e folha "Sem registro" com o aviso, e2e — commit: —
 - [x] 5. Constância: `dominio/constanciaDeTreinos.ts` com teste, linha no cartão "Seu ano de treinos", e2e — commit: —
@@ -65,7 +65,7 @@ Quem sumiu do treino por N dias recebe, uma vez por sumiço, um push de volta ao
 - [feito 05/12] Consultoria suspensa (`direitos_locais`: acesso não liberado, `BLOQUEADA` ou `CANCELADA`, a mesma regra da vitrine em `DireitosLocais.suspensa()`) não envia; sem linha, não é suspensa; erro ao ler = não envia.
 - [aceito, Gustavo 05/12] `acesso_desativado_em` não é reconferido na hora do envio (janela de segundos).
 - [aceito, Gustavo 05/12] N+1 no planejamento e uma chamada ao Expo por aluno, em sequência; aceitável por enquanto.
-- `ObjectOptimisticLockingFailureException` na edição concorrente da configuração: conferir se vira 409 `CONFLITO_EDICAO` (os lembretes de cobrança têm a mesma brecha).
+- [feito 05/12, pós-deploy] `ObjectOptimisticLockingFailureException` na edição concorrente da configuração vira 409 `CONFLITO_EDICAO` (os lembretes de cobrança ainda têm a mesma brecha).
 - LGPD: `reengajamento_aviso` não entra na exportação do aluno nem tem retenção (só ids e datas; cascata com o aluno).
-- [feito 05/12] Pasta vencida não recebe: só pasta vigente com `fim >= hoje` (o dia do fim ainda vale). Desvio: o Gustavo disse "ou sem fim", mas a regra única `PastaVigente` já exige `fim`, então pasta sem fim nunca é vigente (nem aqui nem na atualização); não mudei a regra compartilhada.
+- [feito 05/12] Pasta vencida não recebe: só pasta vigente com `fim >= hoje` (o dia do fim ainda vale). Desvio: o Gustavo disse "ou sem fim", mas a regra única `PastaVigente` já exige `fim`, então pasta sem fim nunca é vigente (nem aqui nem na atualização); não mudei a regra compartilhada. [corrigido 05/12, pós-deploy] A rotina usa `PastaVigente.ativa` (mesma regra sem exigir fim): pasta sem fim recebe; teste `pastaSemFimRecebe`.
 - Contraste alto e tema areia: uma captura da tela nova por tema em `app/capturas/reengajamento/` (decisão de 05/12: só as telas novas).

@@ -10,6 +10,7 @@ import java.util.UUID;
 /**
  * Pasta vigente do aluno: a do treino ativo ou, sem treino ativo, a da dieta ativa; precisa ser do aluno, não estar
  * arquivada e ter fim. É a regra da atualização e da frequência na ficha (uma só, para as duas não divergirem).
+ * {@link #ativa} é a mesma sem exigir fim (o reengajamento avisa também quem tem pasta sem data de fim).
  * Já filtrado pela consultoria ({@code @TenantId}).
  */
 @Component
@@ -26,9 +27,13 @@ public class PastaVigente {
     }
 
     public Optional<PastaPlano> de(UUID alunoId) {
+        return ativa(alunoId).filter(p -> p.getFim() != null);
+    }
+
+    public Optional<PastaPlano> ativa(UUID alunoId) {
         return treinos.findByAlunoIdAndAtivoTrue(alunoId).map(p -> p.getPastaId())
                 .or(() -> dietas.findByAlunoIdAndAtivoTrue(alunoId).map(p -> p.getPastaId()))
                 .flatMap(pastas::findById)
-                .filter(p -> !p.isArquivado() && p.getFim() != null && p.getAlunoId().equals(alunoId));
+                .filter(p -> !p.isArquivado() && p.getAlunoId().equals(alunoId));
     }
 }

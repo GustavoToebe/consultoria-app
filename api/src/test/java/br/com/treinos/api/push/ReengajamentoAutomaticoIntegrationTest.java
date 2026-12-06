@@ -76,12 +76,18 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Aluno aluno(JsonNode treinador, String nome, boolean comPasta) throws Exception {
+        return aluno(treinador, nome, comPasta, hoje.plusDays(40));
+    }
+
+    /** {@code fim} nulo = pasta sem data de fim. */
+    private Aluno aluno(JsonNode treinador, String nome, boolean comPasta, LocalDate fim) throws Exception {
         UUID id = UUID.fromString(api.post("/alunos", treinador, Map.of("nome", nome), 200).path("id").asString());
         ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
         Map<String, Object> plano = new HashMap<>(Map.of("titulo", "Treino fictício"));
         if (comPasta) {
-            String pasta = api.post("/alunos/" + id + "/pastas", treinador,
-                    Map.of("titulo", "Pasta fictícia", "inicio", hoje.minusDays(40), "fim", hoje.plusDays(40)), 200).path("id").asString();
+            Map<String, Object> corpoPasta = new HashMap<>(Map.of("titulo", "Pasta fictícia", "inicio", hoje.minusDays(40)));
+            corpoPasta.put("fim", fim);
+            String pasta = api.post("/alunos/" + id + "/pastas", treinador, corpoPasta, 200).path("id").asString();
             plano.put("pastaId", pasta);
         }
         JsonNode criado = api.post("/alunos/" + id + "/planos-treino", treinador, plano, 200);
@@ -223,6 +229,15 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
 
         rotina.rodar(hoje.plusDays(40)); // fim == dia da rodada ainda vale
         assertThat(mensagensPara(eva)).hasSize(1);
+    }
+
+    @Test
+    void pastaSemFimRecebe() throws Exception {
+        ligar(admin, 7);
+        Aluno ivo = aluno(admin, "Ivo Fictício Reeng", true, null);
+        registrar(ivo, hoje.minusDays(30));
+        rotina.rodar(hoje);
+        assertThat(mensagensPara(ivo)).hasSize(1);
     }
 
     @Test
