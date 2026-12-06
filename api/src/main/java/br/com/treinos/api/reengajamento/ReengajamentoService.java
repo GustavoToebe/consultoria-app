@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,8 +65,8 @@ public class ReengajamentoService {
                 mudou = gravada.alterar(r.ligado(), r.dias(), texto, agora);
                 gravada = configuracoes.saveAndFlush(gravada);
             }
-        } catch (DataIntegrityViolationException e) {
-            // Duas criações ao mesmo tempo: a segunda bate no único da consultoria.
+        } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException e) {
+            // Duas criações ao mesmo tempo batem no único da consultoria; duas edições da mesma versão, no @Version.
             throw conflito();
         }
         if (mudou) {
