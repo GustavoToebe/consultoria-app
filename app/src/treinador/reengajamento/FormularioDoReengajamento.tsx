@@ -26,7 +26,7 @@ import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { PreviaDoAviso } from './PreviaDoAviso';
 
 const NOME_DO_INTERRUPTOR = 'Avisar quem parou de registrar';
-const REGRA_DO_ENVIO = '1 aviso por sumiço, às 10h (nunca de madrugada), só para alunos ativos com o app instalado e as notificações ligadas.';
+const REGRA_DO_ENVIO = '1 aviso por sumiço, às 10h (nunca de madrugada), só para alunos ativos com o app instalado e as notificações ligadas. Fica de fora quem nunca registrou treino ou está com a pasta vencida.';
 const NOME_DOS_DIAS = 'Dias sem registro';
 const AJUDA_DO_TEXTO = 'Use {primeiro_nome} e {consultoria}: o app troca pelo primeiro nome do aluno e pelo nome da consultoria.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar o aviso, peça a quem administra a consultoria.';

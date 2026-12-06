@@ -383,6 +383,17 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'reengajamento',
+      titulo: 'Aviso para quem sumiu',
+      itens: [
+        { titulo: 'O que é', texto: 'Uma notificação automática no celular do aluno que parou de registrar treinos, para chamá-lo de volta. Começa desligado em toda consultoria.' },
+        { titulo: 'Onde ligar', texto: 'Em Configurações › Aviso para quem sumiu (grupo Alunos e atendimento). Ligue o aviso, escolha depois de quantos dias sem registro avisar (3, 7 ou 14, contados a partir do último treino registrado), ajuste o texto ou use o padrão, confira na prévia e toque em **Salvar aviso**. No texto, {primeiro_nome} vira o primeiro nome do aluno e {consultoria} o nome da consultoria. Só o perfil Administrador altera; os outros só veem.' },
+        { titulo: 'Quando sai', texto: 'Todo dia às 10h (horário de Brasília), o app procura os alunos sem treino registrado há o número de dias escolhido e manda a notificação. Cada aluno recebe um aviso por sumiço: só recebe outro se voltar a registrar treino e sumir de novo.' },
+        { titulo: 'Quem fica de fora', texto: 'Não recebem o aviso:\n- quem nunca registrou um treino (o aluno que ainda está começando);\n- quem está inativo, sem acesso ao app ou não permitiu as notificações no celular;\n- quem está com a pasta vencida (a pasta sem data de fim recebe, e no dia do fim ainda recebe);\n- nenhum aluno, se a consultoria estiver bloqueada.' },
+        { titulo: 'Onde aparece', texto: 'No Início, na lista Sem registro, o aluno que já foi avisado mostra "Aviso enviado em" com a data.' },
+      ],
+    },
+    {
       id: 'anamnese',
       titulo: 'Anamnese',
       itens: [
