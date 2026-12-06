@@ -42,7 +42,7 @@ export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFol
     </>
   );
   return (
-    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} style={[estilos.bloco, style]}>
+    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} style={[estilos.bloco, bloco.id === 'aniversarios' && estilos.alturaDoConteudo, style]}>
       <CorpoDoBloco bloco={bloco} aoAtualizar={aoAtualizar} aoAbrirFolha={aoAbrirFolha}>{children}</CorpoDoBloco>
     </Cartao>
   );
@@ -93,6 +93,8 @@ export function CorpoDoBloco({ bloco, aoAtualizar, aoAbrirFolha, children }: {
 
 const estilos = StyleSheet.create({
   bloco: { minWidth: 0, borderRadius: 16 },
+  // A linha do Início estica os blocos à altura do maior; os Aniversários ficam na do conteúdo (sem caixa vazia embaixo).
+  alturaDoConteudo: { alignSelf: 'flex-start' },
   // O mesmo vão do corpo do `Cartao`.
   corpo: { gap: espaco(2) },
   cartoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
