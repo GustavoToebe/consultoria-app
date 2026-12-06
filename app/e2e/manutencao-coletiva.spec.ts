@@ -273,7 +273,11 @@ for (const [rotulo, preferencias] of [['areia', { tema: 'AREIA' }], ['contraste-
     await page.addInitScript(([uid, p]) => localStorage.setItem(`treinos:${uid}:preferencias`, JSON.stringify(p)), [TREINADOR.id, preferencias] as const);
     await page.goto('/treinador/alunos');
     await expect(page.getByRole('link', { name: /^Abrir Aluno Fictício 100/ })).toBeVisible();
-    await selecionarTodosEAbrir(page, 3);
+    // Com 3 alunos o total cabe na tela: não existe "Marcar todos do filtro", só "Marcar visíveis".
+    await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
+    await page.getByRole('button', { name: 'Marcar visíveis' }).click();
+    await page.getByRole('button', { name: 'Manutenção coletiva', exact: true }).click();
+    await expect(folha(page).getByText('3 alunos selecionados')).toBeVisible();
     await expect(folha(page).getByRole('button', { name: /^O que alterar:/ })).toBeVisible();
     await page.screenshot({ path: `${CAPTURAS}/folha-liberar-1280-${rotulo}.png` });
     expect(api.errosDaPagina).toEqual([]);
