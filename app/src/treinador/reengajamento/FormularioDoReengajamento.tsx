@@ -18,6 +18,7 @@ import { Escolha, type OpcaoEscolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
+import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
@@ -41,8 +42,9 @@ const OPCOES_DOS_DIAS: OpcaoEscolha<number>[] = OPCOES_DIAS_DO_REENGAJAMENTO.map
 
 /**
  * O formulário do aviso: "Quando avisar" (interruptor e dias, com a regra do envio à vista), "Texto do aviso" (campo de
- * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê". Salvar pelo rodapé fixo das telas da
- * consultoria (`RodapeDeSalvar`: só com alteração, Cancelar volta ao salvo e segura a saída). Texto inválido trava o Salvar
+ * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê", ao lado e fixa ao rolar quando cabe
+ * (`PrincipalComApoio`; embaixo do texto, senão). Salvar pelo rodapé fixo das telas da consultoria, depois das duas colunas
+ * e na largura delas (`RodapeDeSalvar`: só com alteração, Cancelar volta ao salvo e segura a saída). Texto inválido trava o Salvar
  * com o motivo; o erro aparece no campo ao sair dele. 409 `CONFLITO_EDICAO` avisa e recarrega (como os lembretes); 422 vai
  * ao campo. Sem `podeAlterar`, os valores em leitura, sem controles nem rodapé.
  */
@@ -105,7 +107,7 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
   const diasNaTela = podeAlterar ? dias : dados.dias;
   const textoNaTela = podeAlterar ? texto : dados.texto;
 
-  return (
+  const formulario = (
     <>
       <Cartao titulo="Quando avisar" descricao={rotuloDoReengajamento(ligadoNaTela, diasNaTela)}>
         {!podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
@@ -143,9 +145,14 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
         ) : <CampoLeitura rotulo="Texto" valor={dados.texto} />}
         {erroGeral}
       </Cartao>
+    </>
+  );
 
-      <PreviaDoAviso texto={textoNaTela} />
-
+  return (
+    <>
+      {/* Sem barra de topo no painel: a prévia gruda no mesmo recuo da `Tela` (16), como os outros painéis fixos do treinador. */}
+      <PrincipalComApoio principal={formulario} apoio={<PreviaDoAviso texto={textoNaTela} />} rotuloDoApoio="Como o aluno vê"
+        idDoApoio="coluna-da-previa-do-aviso" topoDoApoio={espaco(2)} />
       {podeAlterar ? (
         <RodapeDeSalvar alterado={mudou} rotulo="Salvar aviso" aoSalvar={salvar} salvando={enviando}
           motivo={erroDoTexto ? 'Confira o texto do aviso.' : null} aoCancelar={cancelar} />

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PainelTreinador, ReengajamentoConfiguracao } from '../src/api/tipos';
+import { LARGURA_FORMULARIO } from '../src/tema/tokens';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
@@ -223,7 +224,7 @@ for (const largura of [390, 1280]) {
 }
 
 for (const tema of ['ESCURO', 'AREIA'] as const) {
-  for (const largura of [390, 1280]) {
+  for (const largura of [390, 1280, 1920]) {
     test(`tema ${tema.toLowerCase()} em ${largura} px: a tela abre e edita sem erro`, async ({ page }) => {
       const api = await abrir(page, { largura, tema });
       await interruptor(page).click();
@@ -242,5 +243,85 @@ test('contraste alto em 1280 px: a tela abre e edita sem erro', async ({ page })
   await interruptor(page).click();
   await campoDoTexto(page).fill('Oi, {primeiro_nome}');
   await capturar(page, 'reengajamento-1280-contraste-alto');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+const cartao = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
+
+/** Caixas dos dois cartões do formulário, da prévia e do bloco da página, e a borda direita da lista de Configurações. */
+async function caixas(page: Page) {
+  const caixa = async (l: Locator) => (await l.boundingBox())!;
+  const lista = await page.getByRole('navigation', { name: 'Configurações' }).evaluate((nav) => {
+    let c = nav as HTMLElement;
+    while (c.parentElement && c.getBoundingClientRect().width < 300) c = c.parentElement;
+    return c.getBoundingClientRect().right;
+  });
+  return {
+    quando: await caixa(cartao(page, 'Quando avisar')), texto: await caixa(cartao(page, 'Texto do aviso')),
+    previa: await caixa(cartao(page, 'Como o aluno vê')), bloco: await caixa(page.getByTestId('bloco-do-aviso')), lista,
+  };
+}
+
+// Tela larga (06/12): o bloco começa colado à lista de Configurações (só o recuo de 16 da `Tela`); da faixa normal da área em
+// diante, "Quando avisar" e "Texto do aviso" à esquerda (até 640) e "Como o aluno vê" à direita, fixa ao rolar; o rodapé de
+// salvar fica embaixo, na largura das duas colunas.
+const RECUO = 16;
+
+for (const largura of [1920, 2560]) {
+  test(`${largura} px: duas colunas, a prévia fixa à direita e o rodapé na largura das duas`, async ({ page }) => {
+    const api = await abrir(page, { largura });
+    await page.setViewportSize({ width: largura, height: 520 });
+    await expect(page.getByRole('complementary', { name: 'Como o aluno vê' })).toBeVisible();
+    await expect(previa(page)).toBeVisible();
+    await expect(async () => {
+      const c = await caixas(page);
+      expect(c.bloco.x - c.lista).toBeLessThanOrEqual(RECUO + 1);
+      expect(Math.abs(c.quando.x - c.bloco.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.texto.x - c.quando.x)).toBeLessThanOrEqual(1);
+      expect(c.texto.y).toBeGreaterThanOrEqual(c.quando.y + c.quando.height);
+      expect(c.quando.width).toBeLessThanOrEqual(LARGURA_FORMULARIO + 1);
+      expect(c.previa.x).toBeGreaterThan(c.quando.x + c.quando.width);
+      expect(Math.abs(c.previa.y - c.quando.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.previa.x + c.previa.width - (c.bloco.x + c.bloco.width))).toBeLessThanOrEqual(1);
+    }).toPass();
+
+    // Editar o texto atualiza a prévia ao lado; o rodapé ocupa a largura das duas colunas.
+    await campoDoTexto(page).fill('{primeiro_nome}, sentimos sua falta na {consultoria}!');
+    await expect(previa(page)).toContainText('Ana, sentimos sua falta na Equipe Teste!');
+    const rodape = (await page.getByText('Alterações não salvas').locator('xpath=../..').boundingBox())!;
+    const { bloco, quando } = await caixas(page);
+    expect(Math.abs(rodape.x - bloco.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rodape.x + rodape.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);
+    expect(rodape.width).toBeGreaterThan(quando.width + RECUO);
+
+    // Fixa ao rolar: com a área do item rolada até o fim, o topo da prévia continua à vista (sem `sticky` sairia por cima).
+    await page.getByRole('button', { name: 'Usar o texto padrão' }).scrollIntoViewIfNeeded();
+    await previa(page).evaluate((el) => {
+      let r = el.parentElement;
+      while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
+      // A coluna da prévia também rola por dentro quando passa da janela: sobe até a rolagem da página.
+      while (r && r.scrollHeight <= r.clientHeight + 1) {
+        r = r.parentElement;
+        while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
+      }
+      if (r) r.scrollTop = r.scrollHeight;
+    });
+    await expect.poll(async () => (await cartao(page, 'Como o aluno vê').boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    // A página rolou de verdade: o topo de "Quando avisar", que começa na mesma linha da prévia, saiu por cima.
+    expect((await cartao(page, 'Quando avisar').boundingBox())!.y).toBeLessThan(0);
+    await semRolagemHorizontal(page);
+    await capturar(page, `reengajamento-${largura}-claro-duas-colunas`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('1280 px: uma coluna, como antes, com o bloco colado à lista e a prévia embaixo do texto', async ({ page }) => {
+  const api = await abrir(page, { largura: 1280 });
+  await expect(previa(page)).toBeVisible();
+  const c = await caixas(page);
+  expect(c.bloco.x - c.lista).toBeLessThanOrEqual(RECUO + 1);
+  expect(c.bloco.width).toBeLessThanOrEqual(LARGURA_FORMULARIO + 1);
+  expect(Math.abs(c.previa.x - c.texto.x)).toBeLessThanOrEqual(1);
+  expect(c.previa.y).toBeGreaterThanOrEqual(c.texto.y + c.texto.height);
   expect(api.errosDaPagina).toEqual([]);
 });

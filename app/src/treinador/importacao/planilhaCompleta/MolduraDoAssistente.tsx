@@ -8,6 +8,7 @@ import { espaco, faixaDeLargura } from '../../../tema/tokens';
 import { useFundoDaArea } from '../../../ui/fundoDaArea';
 import { RolagemComTopo } from '../../../ui/RolagemComTopo';
 import { useRegistroDoRodapeFixo } from '../../../ui/rodapeFixoDaPagina';
+import { useAlinhamentoDoBloco } from '../../../ui/Tela';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 import { cabecalhoUnico } from '../../plano/TelaDoEditor';
 
@@ -53,13 +54,15 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
   const etapasGrudadas = web && !cabecalhoNaFaixa;
   const faixaOpaca = { backgroundColor: stndrd.glass.cor, borderColor: cores.borda };
   const recuoDaFaixa = { paddingLeft: recuo, paddingRight: recuo + calha };
+  const alinhamento = useAlinhamentoDoBloco();
+  const coluna = [estilos.coluna, { alignSelf: alinhamento }];
   return (
     <SafeAreaView edges={['top']} style={[estilos.raiz, { backgroundColor: fundo }]} onLayout={aoMedir}>
       <KeyboardAvoidingView style={estilos.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {etapasGrudadas ? null : (
           // Por cima da rolagem: o balão do ⓘ do título abre para baixo e passa sobre o conteúdo.
           <View style={[estilos.faixaDeCima, faixaOpaca, recuoDaFaixa]}>
-            <View style={[estilos.coluna, estilos.topo]}>
+            <View style={[coluna, estilos.topo]}>
               {cabecalhoNaFaixa ? cabecalho : null}
               {etapas}
             </View>
@@ -67,7 +70,7 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
         )}
         <RolagemComTopo preencher contentContainerStyle={estilos.rolagem}>
           <View testID="area-do-assistente" onLayout={(e) => setLarguraDaArea(e.nativeEvent.layout.width)} style={[estilos.area, { paddingHorizontal: recuo }]}>
-            <View style={[estilos.coluna, estilos.conteudo]}>
+            <View style={[coluna, estilos.conteudo]}>
               {cabecalhoNaFaixa ? null : cabecalho}
               {etapasGrudadas ? (
                 <View style={[GRUDADA, estilos.etapasGrudadas, faixaOpaca, { marginHorizontal: -recuo, paddingHorizontal: recuo }]}>{etapas}</View>
@@ -86,16 +89,18 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
 function RodapeDaMoldura({ estilo, children }: { estilo: StyleProp<ViewStyle>; children: ReactNode }) {
   const { ref, onLayout } = useRegistroDoRodapeFixo();
   const nativo = Platform.OS !== 'web';
+  const alinhamento = useAlinhamentoDoBloco();
   return (
     <View testID="rodape-do-assistente" ref={nativo ? ref : undefined} onLayout={nativo ? onLayout : undefined} style={estilo}>
-      <View style={estilos.coluna}>{children}</View>
+      <View style={[estilos.coluna, { alignSelf: alinhamento }]}>{children}</View>
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
-  coluna: { width: '100%', maxWidth: LARGURA_DO_ASSISTENTE, alignSelf: 'center' },
+  // Centrada; em Configurações, colada à lista (`useAlinhamentoDoBloco`, 06/12).
+  coluna: { width: '100%', maxWidth: LARGURA_DO_ASSISTENTE },
   faixaDeCima: { zIndex: 2, paddingTop: espaco(2), paddingBottom: espaco(1), borderBottomWidth: 1 },
   topo: { gap: espaco(1) },
   rolagem: { flexGrow: 1 },
