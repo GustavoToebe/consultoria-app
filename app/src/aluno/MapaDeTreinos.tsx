@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { textoDaConstancia } from '../dominio/constanciaDeTreinos';
 import { semanasParaCelular, textoDaCelula, type CelulaDoMapa, type MapaDeTreinos as Mapa } from '../dominio/mapaDeTreinos';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
@@ -35,16 +36,17 @@ const DICA = 'Toque num dia para ver a data, o treino e o resultado.';
  *
  * Tocar num dia (ou andar pelas setas com a grade em foco, na web) mostra data, treino e resultado na linha fixa abaixo:
  * nada depende de hover. A grade é uma parada só do Tab; cada dia tem o rótulo `textoDaCelula` para o leitor de tela.
+ * Abaixo do título, a constância ("3 semanas seguidas com treino", `dominio/constanciaDeTreinos`), dos mesmos dados da grade.
  * Sem props: usa o hook por dentro e some com o retorno desligado (também no topo do perfil do aluno).
  */
 export function MapaDeTreinos() {
-  const { visivel, carregando, mapa } = useMapaDeTreinos();
+  const { visivel, carregando, mapa, constancia } = useMapaDeTreinos();
   if (!visivel) return null;
   if (carregando) return <Esqueleto texto="Carregando seu mapa de treinos" cartoes={1} />;
-  return <GradeDoMapa mapa={mapa} />;
+  return <GradeDoMapa mapa={mapa} constancia={textoDaConstancia(constancia, mapa.diasTreinados)} />;
 }
 
-function GradeDoMapa({ mapa }: { mapa: Mapa }) {
+function GradeDoMapa({ mapa, constancia }: { mapa: Mapa; constancia: string | null }) {
   const { cores } = useTema();
   const escala = coresDoMapa(cores);
   const [largura, setLargura] = useState(0);
@@ -87,6 +89,7 @@ function GradeDoMapa({ mapa }: { mapa: Mapa }) {
 
   return (
     <Cartao titulo={titulo}>
+      {constancia ? <Texto numerico cor="suave">{constancia}</Texto> : null}
       <View style={estilos.area} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
         <View style={[estilos.dias, { paddingTop: ALTURA_DOS_MESES, gap: folga }]} aria-hidden>
           {Array.from({ length: 7 }, (_, i) => (

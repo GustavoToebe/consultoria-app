@@ -45,8 +45,11 @@ treinos:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:8081}
   app-url: ${APP_URL:http://localhost:8088}
   # Lista de espera da landing (POST /publico/lista-de-espera): para quem vai o aviso de cadastro novo. Vazio = não avisa.
+  # comunidade-url: link do grupo de avisos no WhatsApp, devolvido no 201 e no e-mail de confirmação para quem entrou; vazio =
+  # sem link (o e-mail sai sem o botão). Preenchido, precisa começar com https://chat.whatsapp.com/, senão a API não sobe.
   lista-de-espera:
     aviso-para: ${TREINOS_LISTA_ESPERA_AVISO_PARA:}
+    comunidade-url: ${TREINOS_LISTA_ESPERA_COMUNIDADE_URL:}
   # Integração com a Central (docs/integracao-central.md). Desligada por padrão: Minha conta usa os dados locais de
   # demonstração. Ligada, a API só sobe com chaves e URL completas. Segredos só em variável de ambiente.
   integracao:
@@ -191,10 +194,12 @@ treinos:
     cadastro-dia-total: 20
     cadastro-confirmar-ip: 20
     # Código de 6 dígitos do aluno por e-mail (OTP): pedido por IP (janela de 10 min), pedidos por e-mail em 1 h e códigos errados por
-    # e-mail em 24 h (somando as finalidades: entrar, criar senha e excluir a conta); acima disso o pedido responde 202 sem enviar.
+    # e-mail e IP em 24 h (somando as finalidades: entrar, criar senha e excluir a conta) e respostas de e-mail sem acesso por IP em 24 h
+    # (contra varredura); acima disso o pedido de entrada responde 429 LOGIN_LIMITADO com Retry-After (05/12).
     otp-ip: 20
     otp-email-hora: 5
     otp-email-erros-dia: 10
+    otp-sem-acesso-ip-dia: 20
     # Página pública da anamnese por link (sem login; 429 + Retry-After), por IP na janela de 10 min.
     anamnese-publica-consulta-ip: 300
     anamnese-publica-envio-ip: 20
@@ -220,6 +225,10 @@ treinos:
   agenda:
     avisos:
       limpeza-agendada: ${TREINOS_AGENDA_AVISOS_LIMPEZA_AGENDADA:true}
+  # Reengajamento automático (V140): a rotina diária das 10h (Brasília) que manda um push ao aluno que sumiu, só nas consultorias
+  # que ligaram e só com o push ligado. Só os testes a desligam (eles chamam RotinaDeReengajamento.rodar à mão).
+  reengajamento:
+    agendado: ${TREINOS_REENGAJAMENTO_AGENDADO:true}
   # Pagamentos do aluno ao treinador (planos comerciais, contratações, cobranças e painel financeiro; baixa manual, sem provedor).
   # Desligado (false), as rotas respondem 503 FINANCEIRO_INDISPONIVEL e o app esconde a área (GET /eu traz pagamentosHabilitados).
   # Ligado não exige variável: só a InfinitePay, a Kiwify e o Asaas (chaves próprias, abaixo) pedem as chaves de cifra.

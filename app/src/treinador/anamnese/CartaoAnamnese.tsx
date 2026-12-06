@@ -1,5 +1,5 @@
 import { ClipboardList, Copy, Send } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
@@ -10,7 +10,7 @@ import {
 import type { AlteracaoDoCadastro, AnamneseDetalhe } from '../../api/tipos';
 import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
 import {
-  AVISO_DO_LINK_COPIADO, AVISO_DO_LINK_RENOVADO, ehLinkDaAnamnese, linhaDaAnamnese, linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp,
+  AVISO_DO_LINK_RENOVADO, ehLinkDaAnamnese, linhaDaAnamnese, linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp,
   MOTIVO_SEM_TELEFONE_DA_ANAMNESE, permissaoDeLeituraDoDestino, permissaoDoDestino, podeTerLink, ROTULO_COPIAR_LINK, ROTULO_DO_DESTINO,
   ROTULO_ENVIAR_E_COPIAR_LINK, ROTULO_ENVIAR_NO_WHATSAPP, seloDaAlteracao, seloDaAnamnese, temPendente, textoDoValor, textoParaRevisar,
 } from '../../dominio/anamnese';
@@ -57,7 +57,7 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }:
   const [enviar, setEnviar] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
   // Link renovado de uma anamnese aguardando resposta (só nesta folha; fechou, sumiu).
-  const [renovado, setRenovado] = useState<string | null>(null);
+  const [renovado, setRenovado] = useState<{ link: string; copiado: boolean | null } | null>(null);
   const [renovando, setRenovando] = useState<'copiar' | 'whatsapp' | null>(null);
   const podeAlterar = pode('ANAMNESE_ALTERAR');
   const pendente = temPendente(lista.dados ?? []);
@@ -71,13 +71,9 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }:
     setRenovando(acao);
     linkDaAnamnese(id).then(async ({ link }) => {
       if (!ehLinkDaAnamnese(link)) { avisar('O link gerado não está no formato esperado. Tente de novo.', 'perigo'); return; }
-      setRenovado(link);
-      // A folha já diz que o link foi renovado; o aviso diz só se copiou.
-      if (acao === 'copiar') {
-        if (await copiarLink(link)) avisar(AVISO_DO_LINK_COPIADO, 'sucesso');
-        else avisar('Não foi possível copiar. Use “Copiar link” na folha.');
-        return;
-      }
+      // A folha diz que o link foi renovado e, embaixo dos botões, se copiou.
+      setRenovado({ link, copiado: acao === 'copiar' ? await copiarLink(link) : null });
+      if (acao === 'copiar') return;
       // Na web a janela aberta depois da espera seria barrada: lá o WhatsApp abre pelo botão da folha.
       const whatsapp = contato ? linkDoWhatsAppDaAnamnese(contato.telefone, mensagemDaAnamneseNoWhatsApp({ nome: contato.nome, consultoria: marca?.nome, link }), link) : null;
       if (Platform.OS !== 'web' && whatsapp) Linking.openURL(whatsapp).catch(() => undefined);
@@ -86,6 +82,16 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }:
       if (e instanceof ErroApi && (e.status === 404 || e.status === 409)) lista.recarregar();
     }).finally(() => setRenovando(null));
   };
+
+  const semTelefone = contato !== undefined && !linkDoWhatsAppComTexto(contato.telefone, '.');
+  /** Os dois botões do link da pendente, na lista e na folha dela; `antes` fecha a folha para a do link abrir sozinha. */
+  const acoesDoLink = (id: string, antes?: () => void) => <LinhaDeAcoes>
+    <Botao rotulo={ROTULO_COPIAR_LINK} tipo="secundario" tamanho="pequeno" Icone={Copy} carregando={renovando === 'copiar'}
+      desabilitado={renovando !== null} motivo="Aguarde." aoTocar={() => { antes?.(); renovar(id, 'copiar'); }} />
+    <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} tipo="secundario" tamanho="pequeno" Icone={iconeWhatsApp(!semTelefone)}
+      carregando={renovando === 'whatsapp'} desabilitado={semTelefone || renovando !== null}
+      motivo={semTelefone ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Aguarde.'} aoTocar={() => { antes?.(); renovar(id, 'whatsapp'); }} />
+  </LinhaDeAcoes>;
 
   return <Cartao titulo="Anamnese" descricao="Questionário inicial que o aluno responde no app ou por um link, sem entrar. A versão enviada não muda depois."
     acoes={comLink ? <Botao rotulo="Enviar anamnese" tipo="acao" Icone={Send} desabilitado={pendente || !lista.dados}
@@ -99,28 +105,21 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }:
         detalhe={[`${linhaDaAnamnese(a)} · v${a.questionarioVersaoNumero}`, revisar].filter(Boolean).join(' · ')}
         Icone={ClipboardList} selo={seloDaAnamnese(a.situacao)} aoTocar={() => setAberta(a.id)} />;
       if (!comLink || !podeTerLink(a)) return item;
-      const semTelefone = contato !== undefined && !linkDoWhatsAppComTexto(contato.telefone, '.');
       return <View key={a.id} style={estilos.bloco}>
         {item}
-        <LinhaDeAcoes>
-          <Botao rotulo={ROTULO_COPIAR_LINK} tipo="secundario" tamanho="pequeno" Icone={Copy} carregando={renovando === 'copiar'}
-            desabilitado={renovando !== null} motivo="Aguarde." aoTocar={() => renovar(a.id, 'copiar')} />
-          <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} tipo="secundario" tamanho="pequeno" Icone={iconeWhatsApp(!semTelefone)}
-            carregando={renovando === 'whatsapp'} desabilitado={semTelefone || renovando !== null}
-            motivo={semTelefone ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Aguarde.'} aoTocar={() => renovar(a.id, 'whatsapp')} />
-        </LinhaDeAcoes>
-        <Texto variante="pequeno">Copiar ou enviar gera um link novo e o anterior deixa de valer.</Texto>
+        {acoesDoLink(a.id)}
+        <Texto variante="pequeno">{NOTA_DO_LINK}</Texto>
       </View>;
     })}
     {enviar ? <FolhaEnviar alunoId={alunoId} contato={contato} consultoria={marca?.nome} aoFechar={() => setEnviar(false)} aoEnviar={lista.recarregar} /> : null}
     {renovado ? <Folha visivel titulo="Link da anamnese" aoFechar={() => setRenovado(null)} rodape={<Botao rotulo="Concluir" aoTocar={() => setRenovado(null)} />}>
       <View style={estilos.bloco}>
         <Alerta tom="atencao" texto={AVISO_DO_LINK_RENOVADO} />
-        <PainelDoLink link={renovado} contato={contato} consultoria={marca?.nome} />
+        <PainelDoLink link={renovado.link} copiado={renovado.copiado} contato={contato} consultoria={marca?.nome} />
       </View>
     </Folha> : null}
     {aberta ? <FolhaDaAnamnese id={aberta} podeAlterar={podeAlterar} aoFechar={() => setAberta(null)} aoMudar={lista.recarregar}
-      aoMudarCadastro={aoMudarCadastro} /> : null}
+      aoMudarCadastro={aoMudarCadastro} acoesDoLink={comLink ? acoesDoLink(aberta, () => setAberta(null)) : undefined} /> : null}
   </Cartao>;
 }
 
@@ -143,7 +142,7 @@ function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   // O link de uso único volta só nesta resposta: fica no estado da folha (fechou, sumiu).
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ link: string; copiado: boolean } | null>(null);
   const padrao = opcoes.dados?.find((o) => o.padrao)?.id ?? opcoes.dados?.[0]?.id ?? null;
   const questionario = escolhido ?? padrao;
   const confirmar = () => {
@@ -156,8 +155,8 @@ function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
         aoFechar();
         return;
       }
-      setLink(novo);
-      avisar(await copiarLink(novo) ? `Anamnese enviada. ${AVISO_DO_LINK_COPIADO}` : 'Anamnese enviada. Use “Copiar link” abaixo.', 'sucesso');
+      // O título da folha já diz "Anamnese enviada"; se copiou aparece embaixo dos botões, sem aviso por cima deles.
+      setLink({ link: novo, copiado: await copiarLink(novo) });
     }, (e: unknown) => {
       if (e instanceof ErroApi && e.codigo === 'QUESTIONARIO_INDISPONIVEL') opcoes.recarregar();
       avisar(textoDoErro(e), 'perigo');
@@ -167,7 +166,7 @@ function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
     return <Folha visivel titulo="Anamnese enviada" aoFechar={aoFechar} rodape={<Botao rotulo="Concluir" aoTocar={aoFechar} />}>
       <View style={estilos.bloco}>
         <Texto>O aluno já vê a anamnese no início do app. Para quem ainda não entra no app, envie o link: ele responde sem login.</Texto>
-        <PainelDoLink link={link} contato={contato} consultoria={consultoria} />
+        <PainelDoLink link={link.link} copiado={link.copiado} contato={contato} consultoria={consultoria} />
       </View>
     </Folha>;
   }
@@ -187,8 +186,10 @@ function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
   </Folha>;
 }
 
-function FolhaDaAnamnese({ id, podeAlterar, aoFechar, aoMudar, aoMudarCadastro }: {
+function FolhaDaAnamnese({ id, podeAlterar, aoFechar, aoMudar, aoMudarCadastro, acoesDoLink }: {
   id: string; podeAlterar: boolean; aoFechar: () => void; aoMudar: () => void; aoMudarCadastro?: () => void;
+  /** "Copiar link" e "Enviar no WhatsApp" da pendente (fecham esta folha e abrem a do link); sem permissão, nada. */
+  acoesDoLink?: ReactNode;
 }) {
   const { avisar } = useAviso();
   const detalhe = useCarregar(`anamnese:${id}`, () => detalheAnamnese(id));
@@ -202,7 +203,11 @@ function FolhaDaAnamnese({ id, podeAlterar, aoFechar, aoMudar, aoMudarCadastro }
       (e: unknown) => { avisar(textoDoErro(e), 'perigo'); if (e instanceof ErroApi && e.status === 409) detalhe.recarregar(); })
       .finally(() => setOcupado(false));
   };
-  return <Folha visivel titulo={a?.questionarioNome ?? 'Anamnese'} largura={LARGURA_EDITOR} aoFechar={aoFechar}>
+  // Revisar (ação principal) e Dispensar (destrutiva, discreta) ficam no rodapé, longe do conteúdo.
+  const rodape = a && podeAlterar && a.situacao === 'ENVIADA'
+    ? <Botao rotulo="Marcar como revisada" carregando={ocupado} aoTocar={() => agir(() => revisarAnamnese(a.id, a.versao), 'Anamnese marcada como revisada.')} />
+    : a && podeAlterar && a.situacao === 'PENDENTE' ? <Botao rotulo="Dispensar anamnese" tipo="perigoTexto" aoTocar={() => setDispensar(true)} /> : undefined;
+  return <Folha visivel titulo={a?.questionarioNome ?? 'Anamnese'} largura={LARGURA_EDITOR} aoFechar={aoFechar} rodape={rodape}>
     {detalhe.erro ? <MensagemErro texto={textoDoErro(detalhe.erro)} tentarDeNovo={detalhe.recarregar} /> : null}
     {!a && detalhe.carregando ? <Esqueleto /> : null}
     {a ? <>
@@ -216,14 +221,14 @@ function FolhaDaAnamnese({ id, podeAlterar, aoFechar, aoMudar, aoMudarCadastro }
         {a.revisadaEm ? <Texto variante="suave">{`Revisada em ${dataHoraParaTela(a.revisadaEm)}${a.revisadaPorNome ? ` por ${a.revisadaPorNome}` : ''}.`}</Texto> : null}
         {a.dispensadaEm ? <Texto variante="suave">{`Dispensada em ${dataHoraParaTela(a.dispensadaEm)}${a.dispensadaPorNome ? ` por ${a.dispensadaPorNome}` : ''}. Motivo: ${a.dispensaMotivo ?? '—'}`}</Texto> : null}
       </View>
-      {podeAlterar ? <LinhaDeAcoes>
-        {a.situacao === 'ENVIADA' ? <Botao rotulo="Marcar como revisada" carregando={ocupado} aoTocar={() => agir(() => revisarAnamnese(a.id, a.versao), 'Anamnese marcada como revisada.')} /> : null}
-        {a.situacao === 'PENDENTE' ? <Botao rotulo="Dispensar" tipo="perigoTexto" aoTocar={() => setDispensar(true)} /> : null}
-      </LinhaDeAcoes> : null}
+      {a.situacao === 'PENDENTE' ? <View style={estilos.bloco}>
+        <Texto>O aluno responde no início do app ou pelo link, sem entrar.</Texto>
+        {acoesDoLink}
+        {acoesDoLink ? <Texto variante="pequeno">{NOTA_DO_LINK}</Texto> : null}
+      </View> : null}
       {a.alteracoes?.length ? <AlteracoesDoCadastro anamnese={a} podeAlterar={podeAlterar} aoMudar={(novo) => { detalhe.definir(novo); aoMudar(); aoMudarCadastro?.(); }}
         aoConflito={detalhe.recarregar} /> : null}
-      {a.situacao === 'PENDENTE' ? <Texto>Aguardando o aluno responder.</Texto>
-        : a.situacao === 'DISPENSADA' && !a.enviadaEm ? null
+      {a.situacao === 'PENDENTE' || (a.situacao === 'DISPENSADA' && !a.enviadaEm) ? null
         : <QuestionarioAtualizacao modelo={a.modelo} respostas={a.respostas ?? {}} carregarFotoDaEquipe={(foto) => baixarFotoDaAnamnese(a.id, foto)} />}
       <PainelConfirmacao visivel={dispensar} titulo="Dispensar esta anamnese?" mensagem="O aluno deixa de ver o pedido. Fica registrado quem dispensou e o motivo."
         rotuloConfirmar="Dispensar" perigo carregando={ocupado} desabilitado={!motivo.trim()} motivo="Escreva o motivo."
@@ -294,6 +299,8 @@ function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }:
       aoCancelar={() => setConfirmar(null)} aoConfirmar={agir} />
   </View>;
 }
+
+const NOTA_DO_LINK = 'Copiar ou enviar gera um link novo e o anterior deixa de valer.';
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(0.5) },

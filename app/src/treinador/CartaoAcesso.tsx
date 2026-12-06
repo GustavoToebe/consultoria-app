@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Copy, Ellipsis } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text as TextoNativo, useWindowDimensions, View } from 'react-native';
 
 import {
   definirAcessoDoAluno, definirPausaAutomatica, desativarAcessoDoAluno, gerarConvite, listarCobrancasDoAluno, pausarAcessoDoAluno, reativarAcessoDoAluno,
@@ -12,14 +12,14 @@ import type { AlunoDetalhe, ConviteGerado } from '../api/tipos';
 import { seloDoAcesso } from '../dominio/cadastroDoAluno';
 import {
   acessoPorEmail, acoesDoAcesso, ehFinanceiroIndisponivel, linkDeAcessoNoWhatsApp, MENSAGEM_FINANCEIRO_INDISPONIVEL, mensagemDeAcessoNoWhatsApp,
-  MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_SEM_ACESSO, notaDoAcessoDesativado, TEXTO_NUNCA_PAUSA, textoDoEmailAlterado,
-  textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
+  MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_SEM_ACESSO, notaDoAcessoDesativado, ROTULO_DA_SENHA, temAcoesNoMenu, TEXTO_NUNCA_PAUSA,
+  textoDoEmailAlterado, textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from '../dominio/acessoAoApp';
 import { dataHoraParaTela } from '../dominio/formatos';
 import { gerarSenhaProvisoria } from '../dominio/senhaProvisoria';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../tema/tokens';
+import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Campo } from '../ui/Campo';
@@ -29,7 +29,7 @@ import { MensagemErro } from '../ui/Estados';
 import { IconeBotao } from '../ui/IconeBotao';
 import { errosPorCampo } from '../ui/erros';
 import { iconeWhatsApp } from '../ui/IconeWhatsApp';
-import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
+import { LinhaDeAcoes, RodapeDeAcoes } from '../ui/LinhaDeAcoes';
 import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Selo } from '../ui/Selo';
@@ -59,10 +59,15 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * e "Enviar acesso no WhatsApp" (mensagem pronta; sem telefone, desabilitado com o motivo, e "Copiar mensagem de acesso"); a
  * senha provisória e o link de convite viram contingência no ⋯ (o convite só para conta ainda sem senha). Sem conta, a nota
  * diz o caminho (e-mail do cadastro, convite ou senha provisória) e "Cadastrar e-mail"/"Corrigir e-mail" abre a ficha editando.
+ * Desde 05/12: a senha volta para a linha Senha ("Definir senha provisória" sem senha, "Definir nova senha" com ela), o ⋯ fica
+ * com o convite (só conta sem senha), a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e
+ * "Enviar acesso no WhatsApp" e "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`).
  */
 export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void }) {
   const { avisar } = useAviso();
   const { pode, pagamentosHabilitados, marca } = useSessao();
+  const { cores, bordas, fatorTexto } = useTema();
+  const { width } = useWindowDimensions();
   const [convite, setConvite] = useState<ConviteGerado | null>(null);
   const [gerando, setGerando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -75,6 +80,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   const [definindo, setDefinindo] = useState(false);
   const [mudandoPausa, setMudandoPausa] = useState(false);
   const [definido, setDefinido] = useState<{ email: string; senha: string } | null>(null);
+  const [larguraDoRodape, setLarguraDoRodape] = useState(0);
 
   const gerar = () => {
     setConfirmar(false);
@@ -177,11 +183,10 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   const naConta = comAcoes && aluno.temAcesso && motivo !== 'MANUAL';
   const notaDoMotivo = motivo && podeAgir ? notaDoAcessoDesativado(motivo, aluno.acessoDesativadoEm) : undefined;
   const pausaAutomatica = acoes.pausaAutomatica;
-  // A senha provisória e o convite viram contingência no ⋯ de quem já tem conta (D5); o convite só serve à conta sem senha.
-  const comMenu = !definindo && (naConta || !!acoes.pausar || acoes.desativar || !!pausaAutomatica);
+  // O ⋯ só com item (05/12): a senha saiu dele; o convite fica só para a conta sem senha.
+  const comMenu = !definindo && temAcoesNoMenu(acoes);
   const validoAte = convite?.expiraEm ?? aluno.conviteExpiraEm ?? null;
   const conviteAnterior = !convite && !!aluno.conviteExpiraEm;
-  const rotuloDaSenha = 'Definir e-mail e senha';
   const ultimo = ultimoLoginNaLinha(aluno.ultimoAcesso);
   const email = aluno.emailDeAcesso?.trim() || null;
   // "Enviar acesso no WhatsApp": a mensagem pronta do domínio (só nome, consultoria, e-mail de acesso e o link de entrar).
@@ -194,10 +199,12 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   // acesso pelo e-mail: o texto não afirma qual.
   const semConta = !aluno.temAcesso && !motivo && comAcoes && !convite;
   const notaSemConta = aluno.email
-    ? 'O e-mail do cadastro não liberou o acesso: ele pode já ser usado em outra conta. Corrija o e-mail no cadastro, gere um convite ou defina você o e-mail e uma senha provisória.'
-    : `${NOTA_SEM_ACESSO} Ou gere um convite, ou defina você o e-mail e uma senha provisória.`;
+    ? 'O e-mail do cadastro pode já ser de outra conta. Corrija-o, gere um convite ou defina e-mail e senha.'
+    : `${NOTA_SEM_ACESSO} Ou gere um convite ou defina e-mail e senha.`;
   const editarCadastro = semConta && pode('ALUNO_ALTERAR');
   const valorDaSenha = !aluno.temAcesso ? null : aluno.aguardandoPrimeiroAcesso ? 'provisória' : aluno.temSenhaDefinida === false ? 'não criada' : 'definida';
+  // O mesmo recuo do `Cartao`: o fio do rodapé vai de borda a borda.
+  const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
   const abrirWhatsApp = () => {
     if (!linkWhatsApp) return;
     Linking.openURL(linkWhatsApp).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
@@ -215,14 +222,6 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
               nota={semConta ? notaSemConta : liberado ? acesso.nota ?? undefined : notaDoMotivo}
               acoes={acoes.reativar && !definindo ? (
                 <Botao rotulo="Reativar acesso" tipo="secundario" tamanho="pequeno" carregando={mudando === 'reativar'} aoTocar={() => mudarAcesso('reativar')} />
-              ) : enviarAcesso ? (
-                <>
-                  <Botao rotulo="Enviar acesso no WhatsApp" tipo="acao" tamanho="pequeno" Icone={iconeWhatsApp(!!linkWhatsApp)}
-                    desabilitado={!linkWhatsApp} motivo={MOTIVO_SEM_TELEFONE_PARA_ENVIAR} aoTocar={abrirWhatsApp} />
-                  <View style={estilos.iconeNaLinha}>
-                    <IconeBotao Icone={Copy} moldura compacto rotulo="Copiar mensagem de acesso" aoTocar={() => copiar(mensagem, 'Mensagem')} />
-                  </View>
-                </>
               ) : editarCadastro ? (
                 <Botao rotulo={aluno.email ? 'Corrigir e-mail' : 'Cadastrar e-mail'} rotuloAcessivel={aluno.email ? 'Corrigir e-mail do cadastro' : 'Cadastrar e-mail do aluno'}
                   tipo="secundario" tamanho="pequeno" aoTocar={() => router.setParams({ editar: '1' })} />
@@ -235,7 +234,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
                 ) : undefined} />
             ) : null}
             <LinhaDeDado rotulo="E-mail de acesso" valor={email}
-              conteudo={email ? <Texto selectable style={estilos.emailDeAcesso}>{email}</Texto> : undefined}
+              conteudo={email ? <EmailQueQuebraNoArroba email={email} /> : undefined}
               acoes={email || naConta ? (
                 <>
                   {naConta ? (
@@ -256,7 +255,7 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
             <LinhaDeDado rotulo="Senha" valor={valorDaSenha}
               conteudo={valorDaSenha === 'não criada' ? <Texto variante="suave" aria-hidden>Não criada</Texto> : <Texto aria-hidden>••••••</Texto>}
               nota={aluno.aguardandoPrimeiroAcesso ? 'Provisória: o aluno cria a dele no primeiro login.' : undefined}
-              acoes={comAcoes && !aluno.temAcesso ? <Botao rotulo={rotuloDaSenha} tipo="secundario" tamanho="pequeno" aoTocar={abrirForm} /> : undefined} />
+              acoes={acoes.senha && !definindo ? <Botao rotulo={ROTULO_DA_SENHA[acoes.senha]} tipo="secundario" tamanho="pequeno" aoTocar={abrirForm} /> : undefined} />
           </ListaDeDados>
           {definido ? (
             <View style={estilos.convite}>
@@ -291,6 +290,18 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
               }}
             />
           ) : null}
+          {enviarAcesso ? (
+            // Rodapé do cartão (05/12), como a `BarraDeSalvar`: fio de borda a borda. Pela largura do cartão (na ficha do PC ele
+            // fica numa coluna estreita): sem lugar para os dois lado a lado, em coluna e cheios, o WhatsApp em cima.
+            <View onLayout={(e) => setLarguraDoRodape(e.nativeEvent.layout.width)}
+              style={[estilos.rodape, { borderTopWidth: bordas.item, borderTopColor: cores.divisor, marginHorizontal: -recuo, paddingHorizontal: recuo }]}>
+              <RodapeDeAcoes empilhar={larguraDoRodape < LARGURA_DOS_DOIS_LADO_A_LADO * fatorTexto}>
+                <Botao rotulo="Copiar mensagem" rotuloAcessivel="Copiar mensagem de acesso" tipo="secundario" Icone={Copy} aoTocar={() => copiar(mensagem, 'Mensagem')} />
+                <Botao rotulo="Enviar acesso no WhatsApp" tipo="acao" Icone={iconeWhatsApp(!!linkWhatsApp)}
+                  desabilitado={!linkWhatsApp} motivo={MOTIVO_SEM_TELEFONE_PARA_ENVIAR} aoTocar={abrirWhatsApp} />
+              </RodapeDeAcoes>
+            </View>
+          ) : null}
         </View>
       </Cartao>
       <PainelConfirmacao
@@ -303,17 +314,9 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
       />
       {menu ? (
         <FolhaDeAcoes titulo="Ações do acesso" aoFechar={() => setMenu(false)} acoes={[
-          naConta && {
-            rotulo: 'Definir senha provisória',
-            detalhe: aluno.aguardandoPrimeiroAcesso ? 'Outra senha provisória; a anterior deixa de valer.'
-              : 'Se o código não chegar: o aluno entra com ela e cria a dele no primeiro login.',
-            aoTocar: abrirForm,
-          },
-          naConta && {
+          acoes.conviteNoMenu && {
             rotulo: 'Gerar link de convite',
-            detalhe: aluno.temSenhaDefinida === true ? 'O aluno já criou senha: o convite não serve mais.'
-              : 'Se o código não chegar: o aluno cria a senha pelo link, válido por 7 dias.',
-            desabilitado: aluno.temSenhaDefinida === true,
+            detalhe: 'Se o código não chegar: o aluno cria a senha pelo link, válido por 7 dias.',
             aoTocar: () => (convite || conviteAnterior ? setConfirmar(true) : gerar()),
           },
           !!acoes.pausar && {
@@ -365,6 +368,9 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
     </View>
   );
 }
+
+/** Os dois botões do rodapé lado a lado (cerca de 400, no texto padrão) mais o recuo do cartão; abaixo disso, em coluna. */
+const LARGURA_DOS_DOIS_LADO_A_LADO = 480;
 
 /** E-mail de login e senha provisória. A senha fica só no estado desta tela (nunca em armazenamento). */
 function FormAcesso({ aluno, aoCancelar, aoSalvar }: {
@@ -436,6 +442,18 @@ function FormAcesso({ aluno, aoCancelar, aoSalvar }: {
   );
 }
 
+/**
+ * O e-mail de acesso no texto de sempre da lista; na web o "@domínio" é um bloco em linha, então a quebra, se precisar, cai antes
+ * do @ (nunca "@g" / "mail.com"). Sem caractere invisível: a seleção à mão copia o endereço limpo.
+ * shortcut: a coluna do valor tem de 120 a ~170 px com as ações ao lado; um nome ou domínio mais largo que isso ainda quebra
+ * dentro dele (e no celular nativo quebra onde couber). Trocar por um mínimo de valor por linha na `ListaDeDados` se aparecer.
+ */
+function EmailQueQuebraNoArroba({ email }: { email: string }) {
+  const arroba = email.lastIndexOf('@');
+  if (arroba <= 0) return <Texto selectable>{email}</Texto>;
+  return <Texto selectable>{email.slice(0, arroba)}<TextoNativo style={estilos.dominio}>{email.slice(arroba)}</TextoNativo></Texto>;
+}
+
 function Destaque({ rotulo, texto, aoCopiar, grande }: { rotulo: string; texto: string; aoCopiar: () => void; grande?: boolean }) {
   const { cores } = useTema();
   return (
@@ -454,6 +472,9 @@ const estilos = StyleSheet.create({
   // O desenho compacto (32) fica centrado no alvo de 44: -6 alinha a borda dele à do "Definir nova senha" e do "Reativar
   // acesso", sozinho ou depois do "Alterar e-mail" (26/11: antes só sozinho, e com o "Alterar e-mail" sobrava 6 px).
   iconeNaLinha: { marginRight: -espaco(0.75) },
+  rodape: { paddingTop: espaco(2) },
+  // Só na web (o react-native-web aceita): bloco em linha, quebra antes dele.
+  dominio: Platform.OS === 'web' ? ({ display: 'inline-block' } as object) : {},
   // O selo não estica na largura do valor.
   selo: { flexDirection: 'row' },
   convite: { gap: espaco(1.5) },
@@ -468,7 +489,6 @@ const estilos = StyleSheet.create({
     flexWrap: 'wrap',
   },
   textoDestaque: { flex: 1, minWidth: 180, gap: 2 },
-  emailDeAcesso: { fontFamily: fontes.negrito, fontSize: 16 },
   codigo: { fontFamily: fontes.negrito, fontSize: 24, letterSpacing: 3 },
   link: { fontFamily: fontes.normal, fontSize: 14 },
 });

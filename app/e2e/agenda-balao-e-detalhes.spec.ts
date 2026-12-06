@@ -127,6 +127,9 @@ for (const [largura, altura, escuro] of [[1280, 900, false], [1280, 900, true], 
       await expect(doComp.getByText('Compromissos com alunos', { exact: true })).toBeVisible();
       await expect(doComp.getByText(TREINADOR.nome, { exact: true }).first()).toBeVisible();
       await expect(doComp.getByText('Agendado', { exact: true }).first()).toBeVisible();
+      // O aluno aparece uma vez só (o título) e o responsável leva o rótulo pequeno.
+      await expect(doComp.getByText(ANA.nome, { exact: true })).toHaveCount(1);
+      await expect(doComp.getByText('Responsável · ', { exact: true })).toBeVisible();
       await page.screenshot({ path: captura(`balao-compromisso-${largura}-${tema}.png`) });
       expect(errosDaPagina).toEqual([]);
     });
@@ -149,8 +152,14 @@ test.describe('1280 px: ações do balão', () => {
     const balao = page.getByRole('dialog', { name: 'Resumo do compromisso', exact: true });
     const presenca = balao.getByRole('radiogroup', { name: 'Presença' });
     await expect(presenca).toBeVisible();
+    // Dois botões de 44 px, nenhum marcado antes de tocar; o escolhido fica marcado para o leitor de tela e o outro não.
+    for (const nome of ['Realizado', 'Falta']) {
+      await expect(presenca.getByRole('radio', { name: nome })).not.toBeChecked();
+      expect((await presenca.getByRole('radio', { name: nome }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
     await presenca.getByRole('radio', { name: 'Realizado' }).click();
     await expect(presenca.getByRole('radio', { name: 'Realizado' })).toBeChecked();
+    await expect(presenca.getByRole('radio', { name: 'Falta' })).not.toBeChecked();
     await expect(balao.getByText('Realizado', { exact: true }).first()).toBeVisible();
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/agenda/compromissos/k1/alunos/${ANA.id}/situacao`).map((p) => p.corpo)).toEqual([{ situacao: 'REALIZADO', versao: 0 }]);
     await page.screenshot({ path: captura('balao-realizado-1280.png') });

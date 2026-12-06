@@ -390,6 +390,8 @@ test('M1–M4: mapa de treinos abaixo de "Sua semana", com título, legenda escr
   await expect(titulo).toBeVisible();
   expect(await topo(page, 'Sua semana')).toBeLessThan(await topo(page, '2 dias de treino no último ano'));
   for (const legenda of ['Sem treino', 'Fiz em parte', 'Fiz tudo']) await expect(page.getByText(legenda, { exact: true }).first()).toBeVisible();
+  // Constância: hoje (segunda, 19/10) e a quarta da semana passada = 2 semanas seguidas.
+  await expect(page.getByText('2 semanas seguidas com treino', { exact: true })).toBeVisible();
 
   // Tocar no dia mostra o texto dele na linha fixa abaixo da grade; dia futuro não é botão.
   await page.getByRole('button', { name: '14 de outubro: Treino fictício B, fiz em parte', exact: true }).click();
@@ -407,12 +409,52 @@ test('mapa de treinos vazio: grade com a frase', async ({ page }) => {
   });
   await expect(page.getByRole('heading', { name: 'Seu ano de treinos' })).toBeVisible();
   await expect(page.getByText('Seus treinos concluídos aparecem aqui, um quadrado por dia.')).toBeVisible();
+  await expect(page.getByText(/semanas? seguidas?|começar uma sequência/)).toHaveCount(0);
+});
+
+const conclusaoDoMapa = (data: string) => ({
+  planoVersaoId: 't0000000-0000-4000-8000-000000000002', sessaoUid: 'sa', sessaoNome: 'Treino fictício A', data, concluida: true,
+  resultado: 'COMPLETA' as const, duracaoSegundos: 3000, comentario: null,
+});
+
+for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'], [1280, 'ESCURO']] as const) {
+  test(`constância no mapa: "3 semanas seguidas com treino" com esta semana ainda vazia (${largura}px, ${tema.toLowerCase()})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [ALUNO.id, tema] as const);
+    // Hoje é segunda, 19/10, ainda sem treino: as três semanas anteriores seguram a sequência; a de setembro, depois do buraco, não conta.
+    const sessoes = ['2026-10-16', '2026-10-07', '2026-09-28', '2026-09-14'].map(conclusaoDoMapa);
+    await abrirInicio(page, {
+      extra: {
+        ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+        'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: sessoes.length, sessoes } satisfies SessoesConcluidasResponse },
+      },
+    });
+    const titulo = page.getByRole('heading', { name: '4 dias de treino no último ano' });
+    await titulo.scrollIntoViewIfNeeded();
+    await expect(page.getByText('3 semanas seguidas com treino', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`constancia-${largura}-${tema.toLowerCase()}.png`) });
+  });
+}
+
+test('constância no mapa: com treino antigo e nenhuma semana seguida, um convite neutro no lugar do zero', async ({ page }) => {
+  const sessoes = [conclusaoDoMapa('2026-09-30')];
+  await abrirInicio(page, {
+    extra: {
+      ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+      'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 1, sessoes } satisfies SessoesConcluidasResponse },
+    },
+  });
+  await expect(page.getByRole('heading', { name: '1 dia de treino no último ano' })).toBeVisible();
+  await expect(page.getByText('Treine esta semana para começar uma sequência.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/\d+ semanas? seguidas?/)).toHaveCount(0);
 });
 
 test('sem o retorno ligado o mapa de treinos não aparece', async ({ page }) => {
   await abrirInicio(page);
   await expect(page.getByRole('heading', { name: 'Sua semana' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /dias? de treino no último ano|Seu ano de treinos/ })).toHaveCount(0);
+  await expect(page.getByText(/semanas? seguidas?|começar uma sequência/)).toHaveCount(0);
 });
 
 // Texto grande (Ajustes › Aparência): nenhum rótulo da barra inferior corta. Padrão = uma linha como sempre; Grande e Extra

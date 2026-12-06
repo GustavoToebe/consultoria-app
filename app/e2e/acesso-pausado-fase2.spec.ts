@@ -219,8 +219,10 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => pontosDoSelo(acesso.getByLabel('Situação: Acesso pausado', { exact: true }))).toEqual([
         { ponto: rgbCss(CLARO.atencao), texto: rgbCss(CLARO.atencao), pilula: rgbCss(CLARO.atencaoSuave) }]);
       await expect(acesso.getByText('Pausado em 18/10 por cobrança vencida. O aluno só vê as cobranças em aberto; o acesso volta ao quitar.', { exact: true })).toBeVisible();
-      // Pausado, a conta segue: o e-mail continua com as ações (a senha provisória é contingência no ⋯ desde 04/12).
+      // Pausado, a conta segue: o e-mail continua com as ações e a senha, na linha Senha (05/12; saiu do ⋯).
       await expect(acesso.getByRole('button', { name: 'Alterar e-mail de acesso' })).toBeVisible();
+      await expect(acesso.getByRole('listitem').filter({ has: page.getByText('Senha', { exact: true }) })
+        .getByRole('button', { name: 'Definir nova senha', exact: true })).toBeVisible();
       // A mesma borda direita (o desenho, não o alvo de toque) e cada ação no meio da altura da linha.
       const reativar = acesso.getByRole('button', { name: 'Reativar acesso' });
       const bordas = await Promise.all([reativar, acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })].map(desenhoDe));
@@ -234,7 +236,7 @@ for (const largura of [390, 1280]) {
       await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
       const menu = page.getByRole('dialog', { name: 'Ações do acesso' });
       await expect(menu.getByRole('button', { name: /^Desativar acesso/ })).toBeVisible();
-      await expect(menu.getByRole('button', { name: /^Definir senha provisória/ })).toBeVisible();
+      await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
       await expect(menu.getByRole('button', { name: /^Pausar acesso até quitar/ })).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);

@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Cadastro aberto, mas sem envio de e-mail "de verdade" (o provedor {@code log} só finge o envio e a suíte não o aceita aqui):
  * ninguém receberia o link, então o pedido responde 503 {@code CADASTRO_INDISPONIVEL} sem gravar e a configuração pública esconde
- * o cadastro.
+ * o cadastro. O pedido de código de entrada do aluno também responde 503 ({@code CODIGO_INDISPONIVEL}).
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "treinos.cadastro.aceita-provedor-log=false")
@@ -47,6 +47,17 @@ class CadastroSemEmailDeVerdadeIntegrationTest extends AbstractIntegrationTest {
     void configuracaoPublicaDizQueOCadastroEstaFechado() throws Exception {
         mvc.perform(get("/publico/configuracao"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.cadastroAberto").value(false));
+                .andExpect(jsonPath("$.cadastroAberto").value(false))
+                .andExpect(jsonPath("$.otpEmailDisponivel").value(false));
+    }
+
+    @Test
+    void pedidoDeCodigoDoAlunoResponde503EmVezDeFingir() throws Exception {
+        // Avisar na hora (05/12): sem e-mail de verdade, o código não chegaria a ninguém.
+        mvc.perform(post("/auth/otp/solicitar").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", ApiDeTeste.emailUnico("otp-sem-email")))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.codigo").value("CODIGO_INDISPONIVEL"))
+                .andExpect(jsonPath("$.message").value("O envio do código por e-mail não está disponível agora."));
     }
 }

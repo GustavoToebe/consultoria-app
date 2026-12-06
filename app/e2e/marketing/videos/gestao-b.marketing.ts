@@ -83,18 +83,22 @@ test('P14 - Convite em lote', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Abrir Lucas Almeida/ })).toBeVisible();
   const g = new GravadorFluxo(page, { id: 'P14', nomeCurto: 'convite-em-lote', titulo: 'Convite em lote', superficie: 'painel', api });
 
-  const filtroSemAcesso = page.getByRole('button', { name: 'Sem acesso ao app', exact: true });
+  const filtros = page.getByRole('button', { name: /^Filtros/ });
   await g.quadro({
     passo: 'lista-de-alunos', descricao: 'Lista de alunos da Consultoria Aurora, sem seleção',
-    foco: await areaDoConteudo(page), toque: filtroSemAcesso,
+    foco: await areaDoConteudo(page), toque: filtros,
   });
-  await filtroSemAcesso.click();
+  await filtros.click();
+  const painelDeFiltros = page.getByRole('dialog', { name: 'Filtros de alunos' });
+  const semAcessoNoFiltro = painelDeFiltros.getByRole('group', { name: 'Acesso ao app' }).getByRole('button', { name: /^Sem acesso/ });
+  await semAcessoNoFiltro.click();
+  await painelDeFiltros.getByRole('button', { name: /^Mostrar d/ }).click();
   await expect(page.getByRole('link', { name: /^Abrir Lucas Almeida/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Abrir Amanda Oliveira/ })).toBeVisible();
 
   const selecionar = page.getByRole('button', { name: 'Selecionar', exact: true });
   await g.quadro({
-    passo: 'filtro-sem-acesso', descricao: 'Filtro "Sem acesso ao app": os três alunos que ainda não entraram no app',
+    passo: 'filtro-sem-acesso', descricao: 'Filtros › Acesso ao app › Sem acesso: os três alunos que ainda não entraram no app',
     foco: await areaDoConteudo(page), toque: selecionar,
   });
   await selecionar.click();
@@ -107,20 +111,28 @@ test('P14 - Convite em lote', async ({ page }) => {
   });
   await marcarVisiveis.click();
 
-  const acoes = page.getByRole('button', { name: 'Ações', exact: true });
-  await expect(acoes).toBeEnabled();
+  const manutencaoColetiva = page.getByRole('button', { name: 'Manutenção coletiva', exact: true });
+  await expect(manutencaoColetiva).toBeEnabled();
   await g.quadro({
     passo: 'varios-selecionados', descricao: 'Três alunos selecionados',
-    foco: await areaDoConteudo(page), toque: acoes,
+    foco: await areaDoConteudo(page), toque: manutencaoColetiva,
   });
-  await acoes.click();
+  await manutencaoColetiva.click();
 
-  const folhaAcoes = page.getByRole('dialog', { name: 'Ações em lote' });
-  const gerar = folhaAcoes.getByRole('button', { name: 'Gerar convites (3)' });
+  const folhaManutencao = page.getByRole('dialog', { name: 'Manutenção coletiva' });
+  const oQueAlterar = folhaManutencao.getByRole('button', { name: /^O que alterar:/ });
+  await expect(oQueAlterar).toBeVisible();
+  await g.quadro({
+    passo: 'manutencao-coletiva', descricao: 'Manutenção coletiva: escolher o que alterar nos 3 alunos selecionados',
+    foco: folhaManutencao, toque: oQueAlterar,
+  });
+  await oQueAlterar.click();
+  await page.getByRole('option', { name: /^Gerar links de convite/ }).click();
+  const gerar = folhaManutencao.getByRole('button', { name: 'Gerar links de convite (3)' });
   await expect(gerar).toBeVisible();
   await g.quadro({
-    passo: 'acoes-em-lote', descricao: 'Ações em lote com "Gerar convites (3)"',
-    foco: folhaAcoes, toque: gerar,
+    passo: 'gerar-links', descricao: 'Ação "Gerar links de convite (3)"',
+    foco: folhaManutencao, toque: gerar,
   });
   await gerar.click();
 

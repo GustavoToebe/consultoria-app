@@ -27,6 +27,14 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     @Query("select a from Aluno a where a.id in :ids order by a.id")
     List<Aluno> buscarParaAlterarVarios(java.util.Collection<UUID> ids);
 
+    /**
+     * Dos e-mails já normalizados ({@code Emails.normalizar}), os que são de dois ou mais alunos, ativos ou não, não anonimizados e sem
+     * conta da consultoria atual, na seleção ou fora dela: o "liberar acesso" em lote não dá conta a nenhum deles (M3).
+     */
+    @Query("select lower(trim(a.email)) from Aluno a where a.anonimizadoEm is null and a.usuarioId is null "
+            + "and lower(trim(a.email)) in :emails group by lower(trim(a.email)) having count(a) > 1")
+    List<String> emailsRepetidosSemConta(java.util.Collection<String> emails);
+
     /** Quais destes alunos (da consultoria atual) têm este responsável: a trava "só os próprios alunos" ({@link AlunosDoEscopo}). */
     @Query("select a.id from Aluno a where a.id in :ids and a.responsavelId = :responsavelId")
     List<UUID> idsDoResponsavel(java.util.Collection<UUID> ids, UUID responsavelId);

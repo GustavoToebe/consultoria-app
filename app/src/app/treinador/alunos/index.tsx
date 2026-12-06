@@ -14,7 +14,8 @@ import type { AlunoResumo } from '../../../api/tipos';
 import { statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { SEM_DADO } from '../../../dominio/formatos';
 import { agruparAlunos, colunasDaLista, metadadosDaLinha, primeiroNome, ultimoRegistroDaLinha, vazioDaLista, type TomDoGrupo } from '../../../dominio/gruposDeAlunos';
-import { LIMITE_LOTE, textoDaSelecao } from '../../../dominio/loteDeAlunos';
+import { textoDaSelecao } from '../../../dominio/loteDeAlunos';
+import { acoesPermitidas } from '../../../dominio/manutencaoColetiva';
 import {
   chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, paraEndereco, pedidoDaApi, permissoesDosFiltros, SEM_FILTROS,
   CHAVES_DO_ENDERECO, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
@@ -22,7 +23,6 @@ import {
 import { motivoVisivel } from '../../../dominio/acessoAoApp';
 import { selosDeExcecaoDoAluno } from '../../../dominio/selosDaLinhaDeAluno';
 import { SELECAO_DE_ALUNOS, selecaoDepoisDosFiltros } from '../../../dominio/painelDeFiltros';
-import { alternarComLimite, marcarVisiveis } from '../../../dominio/selecaoMultipla';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
@@ -30,10 +30,8 @@ import { SeletoresDosFiltrosDeAlunos } from '../../../treinador/SeletoresDosFilt
 import { SelosETagsDaLinha, useMaisTagsDaLinha } from '../../../treinador/SelosETagsDaLinha';
 import { rotuloDasTagsNaLinha } from '../../../treinador/tags/textosDasTags';
 import { BarraDeFiltros } from '../../../ui/BarraDeFiltros';
-import { Folha } from '../../../ui/Folha';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
-import { AcoesEmLote } from '../../../treinador/AcoesEmLote';
-import { ConvitesEmLote } from '../../../treinador/convites/ConvitesEmLote';
+import { ManutencaoColetiva } from '../../../treinador/alunos/ManutencaoColetiva';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
@@ -73,9 +71,8 @@ export default function Alunos() {
   // Modo "Selecionar" (ações em lote): os marcados valem entre páginas, mas mudar busca ou filtro limpa a marcação.
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
-  const [acoesAbertas, setAcoesAbertas] = useState(false);
-  // Convite em lote: os ids da rodada (fotografados ao abrir) e a coleta de "Marcar todos do filtro", que pagina a lista.
-  const [convites, setConvites] = useState<string[] | null>(null);
+  const [manutencaoAberta, setManutencaoAberta] = useState(false);
+  // A coleta de "Marcar todos do filtro", que pagina a lista.
   const [coletando, setColetando] = useState(false);
   // Sobe a cada mudança de busca, filtro ou saída da seleção: a coleta que volta depois disso é descartada.
   const geracaoDaSelecao = useRef(0);
@@ -83,8 +80,8 @@ export default function Alunos() {
   // Sem as duas permissões a API manda a atualização nula: um grupo só ("Alunos") e sem a coluna Atualização.
   const veAtualizacao = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   const podeEditar = pode('ALUNO_ALTERAR');
-  // O Selecionar serve às ações em lote (`ALUNO_ALTERAR`) e aos convites de acesso (`ALUNO_CONVITE`).
-  const podeSelecionar = podeEditar || pode('ALUNO_CONVITE');
+  // O Selecionar existe para a Manutenção coletiva: só aparece se o perfil pode aplicar ao menos uma das ações dela.
+  const podeSelecionar = acoesPermitidas({ pode, financeiroLigado: !!pagamentosHabilitados, soAlunosProprios }).length > 0;
   const veRegistro = pode('REGISTRO_LER');
   // Nome do responsável (primeiro nome) pela rota que já existe; se falhar, a coluna fica "—" e a lista segue.
   const responsaveis = useCarregar('responsaveis-da-lista', () => responsaveisEquipe().catch((): ResponsavelEquipe[] => [])).dados ?? [];
@@ -133,17 +130,15 @@ export default function Alunos() {
   // Filtro novo carregando: a lista à vista é a do anterior; nada se marca nela (nem por teclado).
   const alternar = (id: string) => {
     if (dadosDeOutraChave) return;
-    const r = alternarComLimite(marcados, id, !marcados.has(id), LIMITE_LOTE);
-    if (r.recusado) avisar(`Dá para marcar até ${LIMITE_LOTE} alunos por vez.`, 'neutro');
-    setMarcados(r.marcados);
+    const novo = new Set(marcados);
+    if (novo.has(id)) novo.delete(id); else novo.add(id);
+    setMarcados(novo);
   };
   const marcarOsVisiveis = () => {
     if (dadosDeOutraChave) return;
-    const r = marcarVisiveis((dados?.itens ?? []).map((a) => a.id), marcados, LIMITE_LOTE);
-    if (r.deixados > 0) avisar(`Dá para marcar até ${LIMITE_LOTE} alunos por vez; ${r.deixados} ficaram de fora.`, 'neutro');
-    setMarcados(r.marcados);
+    setMarcados(new Set([...marcados, ...(dados?.itens ?? []).map((a) => a.id)]));
   };
-  // Todos do filtro, também das páginas não carregadas (passa do teto de 100: só os convites aceitam; as outras ações avisam).
+  // Todos do filtro, também das páginas não carregadas (sem teto: a Manutenção coletiva fatia em chamadas de 100).
   const marcarTodosDoFiltro = () => {
     if (dadosDeOutraChave || coletando) return;
     const geracao = geracaoDaSelecao.current;
@@ -153,7 +148,6 @@ export default function Alunos() {
       (e: unknown) => { if (geracao === geracaoDaSelecao.current) avisar(textoDoErro(e), 'perigo'); },
     ).finally(() => setColetando(false));
   };
-  const semAcessoAoApp = filtros.acesso.length === 1 && filtros.acesso[0] === 'SEM';
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / TAMANHO_PAGINA)) : 1;
   // Grupos da página que veio (D1): Para revisar, Atrasados, Em dia e Sem pasta com período; grupo vazio não aparece. Na ordem
   // por atraso, um grupo só: agrupar pela atualização embaralharia a ordem que o servidor mandou.
@@ -218,8 +212,6 @@ export default function Alunos() {
         aoTirar={(chave) => aplicar(semOFiltro(filtros, chave as ChaveDoFiltro))}
         painelLateral={{ titulo: 'Filtros de alunos' }}
         resultado={{ itens: { um: 'aluno', varios: 'alunos' }, total: dadosDeOutraChave ? undefined : dados?.total, buscar: (r) => listarAlunos({ busca: termo, pagina: 0, filtros: pedidoDaApi(r, usuario?.id) }).then((p) => p.total) }}
-        // Atalho que preenche o filtro Acesso (botão comum, não chip): quem ainda não recebeu convite. Já filtrado, some.
-        depois={semAcessoAoApp ? undefined : <Botao rotulo="Sem acesso ao app" tipo="secundario" aoTocar={() => aplicar({ ...filtros, acesso: ['SEM'] })} />}
         seletores={(atuais, mudar) => (
           <SeletoresDosFiltrosDeAlunos visiveis={visiveis} filtros={atuais} aoMudar={mudar} responsaveis={responsaveis} usuarioId={usuario?.id}
             tags={tagsDaConsultoria.dados ?? null} tagsFalharam={!!tagsDaConsultoria.erro} />
@@ -266,25 +258,20 @@ export default function Alunos() {
         <Texto numerico style={estilos.textoLote}>{textoDaSelecao(marcados.size)}</Texto>
         <LinhaDeAcoes>
           <Botao rotulo="Marcar visíveis" tipo="secundario" desabilitado={!dados || dados.itens.length === 0 || dadosDeOutraChave} motivo={dadosDeOutraChave ? 'Carregando o filtro novo.' : undefined} aoTocar={marcarOsVisiveis} />
-          {/* Acima de 100 só o convite aceita: sem `ALUNO_CONVITE` o atalho só aparece se o filtro inteiro cabe no teto. */}
-          {dados && dados.total > dados.itens.length && (pode('ALUNO_CONVITE') || dados.total <= LIMITE_LOTE) ? (
+          {dados && dados.total > dados.itens.length ? (
             <Botao rotulo={`Marcar todos do filtro (${dados.total})`} tipo="secundario" carregando={coletando}
               desabilitado={dadosDeOutraChave} motivo="Carregando o filtro novo." aoTocar={marcarTodosDoFiltro} />
           ) : null}
-          <Botao rotulo="Ações" desabilitado={marcados.size === 0} motivo="Marque ao menos um aluno." aoTocar={() => setAcoesAbertas(true)} />
+          {marcados.size > 0 ? <Botao rotulo="Limpar marcação" tipo="fantasma" aoTocar={() => setMarcados(new Set())} /> : null}
+          <Botao rotulo="Manutenção coletiva" desabilitado={marcados.size === 0} motivo="Marque ao menos um aluno." aoTocar={() => setManutencaoAberta(true)} />
         </LinhaDeAcoes>
       </View>
     ) : null}
-    {acoesAbertas ? (
-      <Folha visivel titulo="Ações em lote" aoFechar={() => setAcoesAbertas(false)}>
-        <Texto numerico variante="suave">{textoDaSelecao(marcados.size)}</Texto>
-        <AcoesEmLote alunoIds={[...marcados]} aoConcluir={() => { setAcoesAbertas(false); sairDaSelecao(); recarregar(); }}
-          aoGerarConvites={() => { setConvites([...marcados]); setAcoesAbertas(false); }} />
-        <Botao rotulo="Limpar marcação" tipo="fantasma" desabilitado={marcados.size === 0} aoTocar={() => { setMarcados(new Set()); setAcoesAbertas(false); }} />
-      </Folha>
+    {/* A folha fotografa os marcados ao abrir; fechar sem aplicar mantém a seleção, aplicar recarrega e sai dela. */}
+    {manutencaoAberta ? (
+      <ManutencaoColetiva alunoIds={[...marcados]} aoFechar={() => setManutencaoAberta(false)}
+        aoConcluir={() => { setManutencaoAberta(false); sairDaSelecao(); recarregar(); }} />
     ) : null}
-    {/* Fora da folha das ações: ela fecha e o resultado (com os links) continua aqui até a pessoa fechar. */}
-    {convites ? <ConvitesEmLote alunoIds={convites} aoFechar={() => setConvites(null)} /> : null}
     </View>
   );
 }

@@ -147,6 +147,9 @@ class ArquiteturaTest {
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
             "br.com.treinos.api.pagamentos.LembretesRepositorio",
             "br.com.treinos.api.push.PushRepositorio",
+            // V140: avisos do reengajamento automático (reserva com "on conflict do nothing" na chave do sumiço, liberação e a
+            // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
+            "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
 

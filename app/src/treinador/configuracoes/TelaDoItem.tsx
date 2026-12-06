@@ -16,6 +16,7 @@ import { PaginaDaImportacao, PaginaDoDicionario } from '../importacao/PaginasDaI
 import { AssistenteDaPlanilha } from '../importacao/planilhaCompleta/AssistenteDaPlanilha';
 import { TelaInteressados } from '../interessados/TelaInteressados';
 import { TelaPlanejamento } from '../planejamento/TelaPlanejamento';
+import { TelaReengajamento } from '../reengajamento/TelaReengajamento';
 import { TelaRegrasDeAtencao } from '../regras/TelaRegrasDeAtencao';
 import { TelaWhatsApp } from '../whatsapp/TelaWhatsApp';
 import { Vazio } from '../../ui/Estados';
@@ -46,6 +47,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
   contato: () => <TelaContato />,
   'padroes-do-acompanhamento': () => <TelaPadroesDoAcompanhamento />,
   'editor-de-treino': () => <TelaEditorDeTreino />,
+  reengajamento: () => <TelaReengajamento />,
   'whatsapp-oficial': () => <TelaWhatsApp />,
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
@@ -73,7 +75,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
 /**
  * `/treinador/configuracoes/<item>`: a tela do item na coluna da direita (a guarda já conferiu a rota inteira dele). Abaixo
  * de 1024 px de janela não há coluna: vai para a rota inteira, com a seta e o voltar de sempre; a tela que só existe em
- * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento, Editor de treino) abre aqui mesmo. Item que o perfil não vê
+ * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento, Editor de treino, Aviso para quem sumiu) abre aqui mesmo. Item que o perfil não vê
  * (sem a permissão extra, fora do plano ou com a chave desligada) mostra o vazio, sem a tela.
  */
 export function TelaDoItem() {

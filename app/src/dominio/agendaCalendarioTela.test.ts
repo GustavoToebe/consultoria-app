@@ -62,9 +62,18 @@ describe('posicaoDoResumo', () => {
     expect(posicaoDoResumo({ x: 400, y: 200, w: 90, h: 48 }, resumo, janela)).toEqual({ esquerda: 498, topo: 200 });
   });
 
-  it('sem lugar à direita vai para a esquerda; sem lugar dos dois lados, encosta na borda sem sair da janela', () => {
+  it('sem lugar à direita vai para a esquerda', () => {
     expect(posicaoDoResumo({ x: 1100, y: 200, w: 90, h: 48 }, resumo, janela)).toEqual({ esquerda: 732, topo: 200 });
-    expect(posicaoDoResumo({ x: 200, y: 200, w: 200, h: 48 }, resumo, { largura: 700, altura: 720 })).toEqual({ esquerda: 324, topo: 200 });
+  });
+
+  it('sem lugar dos dois lados (item largo, a lista do Início) vai embaixo do item, ou em cima se embaixo não couber, sem cobri-lo', () => {
+    const estreita = { largura: 700, altura: 720 };
+    expect(posicaoDoResumo({ x: 200, y: 200, w: 200, h: 48 }, resumo, estreita)).toEqual({ esquerda: 200, topo: 256 });
+    expect(posicaoDoResumo({ x: 300, y: 600, w: 200, h: 48 }, resumo, estreita)).toEqual({ esquerda: 300, topo: 292 });
+  });
+
+  it('sem lugar nenhum (resumo mais alto que a janela), encosta na borda sem sair da janela', () => {
+    expect(posicaoDoResumo({ x: 200, y: 200, w: 200, h: 48 }, { largura: 360, altura: 900 }, { largura: 700, altura: 720 })).toEqual({ esquerda: 324, topo: 16 });
   });
 
   it('item embaixo puxa o resumo para dentro; resumo mais alto que a janela fica no topo', () => {

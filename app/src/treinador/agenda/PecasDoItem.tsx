@@ -1,9 +1,9 @@
-import type { Href } from 'expo-router';
-import { AlignLeft, Bell, Clock, Lock, MapPin, Repeat, UserRound, type LucideIcon } from 'lucide-react-native';
+import { router, type Href } from 'expo-router';
+import { AlignLeft, Bell, Cake, Clock, Lock, MapPin, Repeat, UserCog, UsersRound, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { alunosAVista, linhasDoItem, type LinhaDoItem, type TipoDaLinha } from '../../dominio/agendaItem';
+import { alunosAVista, fundoDoBloco, linhasDoItem, type LinhaDoItem, type TipoDaLinha } from '../../dominio/agendaItem';
 import { nomesPorExtenso } from '../../dominio/agendaPresencial';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -13,31 +13,48 @@ import { Escolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { LinkTexto } from '../../ui/LinkTexto';
+import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { ItemAberto } from './useItemAberto';
-import { MarcadorDaAgenda, nomeDoTipo, seloDoCompromissoComIcone } from './itemDaAgenda';
+import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
 
 const ICONES: Record<Exclude<TipoDaLinha, 'agenda'>, LucideIcon> = {
-  quando: Clock, repeticao: Repeat, responsavel: UserRound, local: MapPin, notificacoes: Bell, descricao: AlignLeft, observacao: Lock,
+  quando: Clock, repeticao: Repeat, responsavel: UserCog, local: MapPin, notificacoes: Bell, descricao: AlignLeft, observacao: Lock,
 };
-/** Título com a bolinha da cor da agenda e o chip do tipo ou da situação ("Agendado", "Realizado", "Falta", "Evento"). */
-export function CabecalhoDoItem({ aberto, grande = false }: { aberto: ItemAberto; grande?: boolean }) {
+/** O rótulo pequeno das linhas cujo ícone sozinho não diz o que é ("Responsável · Ana"); data, agenda e textos corridos vão sem. */
+const ROTULOS: Partial<Record<TipoDaLinha, string>> = { responsavel: 'Responsável', local: 'Local', notificacoes: 'Lembrete' };
+
+/**
+ * O cabeçalho do item, o mesmo para compromisso, evento e aniversário: o título (com `acoes` na mesma linha, como no balão
+ * do PC) e embaixo o chip, alinhado ao título: a situação do compromisso, o tipo do evento ou o "Aniversário" com o bolo
+ * na cor da categoria. A cor da agenda aparece uma vez só (na linha da agenda; no aniversário, no chip), nunca no título.
+ * No balão (`noBalao`) o compromisso com um aluno põe o aluno no título, com as iniciais, e em grupo diz "N alunos" (a lista
+ * dos nomes vem logo abaixo).
+ */
+export function CabecalhoDoItem({ aberto, grande = false, acoes, noBalao = false }: { aberto: ItemAberto; grande?: boolean; acoes?: ReactNode; noBalao?: boolean }) {
   const { item, compromisso: c } = aberto;
+  const { cores } = useTema();
+  const corDe = useCorDaAgenda();
+  const unico = noBalao && c?.participantes.length === 1 ? c.participantes[0] : null;
   // O compromisso diz os alunos por extenso (o bloco abrevia).
-  const titulo = c ? nomesPorExtenso(c) : item.titulo;
+  const titulo = c ? (noBalao && c.participantes.length > 1 ? `${c.participantes.length} alunos` : nomesPorExtenso(c)) : item.titulo;
   const selo = c ? seloDoCompromissoComIcone(c) : null;
+  const faixa = corDe(item.cor);
+  const chip = selo ? <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} pilula />
+    : item.origem === 'ANIVERSARIO'
+      ? <Selo texto={nomeDoTipo(item)} Icone={Cake} corDoIcone={faixa} categoria={{ cor: cores.texto, fundo: fundoDoBloco(faixa, cores.superficie, true) }} />
+      : <Selo texto={nomeDoTipo(item)} Icone={iconeDoTipo(item)} pilula />;
   return (
     <View style={estilos.cabecalho}>
       <View style={estilos.titulo}>
-        <View style={grande ? estilos.pontoGrande : estilos.ponto}><MarcadorDaAgenda cor={item.cor} /></View>
+        {unico ? <View aria-hidden importantForAccessibility="no-hide-descendants"><IniciaisDePerfil nome={unico.nome} tamanho={grande ? 40 : 36} /></View> : null}
         <Texto variante={grande ? 'titulo' : 'bloco'} nivel={2} style={[estilos.flex, item.cancelado && estilos.riscado]}>{titulo}</Texto>
+        {acoes ? <View style={estilos.acoesDoTopo}>{acoes}</View> : null}
       </View>
-      <View style={estilos.chip}>
-        {selo ? <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /> : <Selo texto={nomeDoTipo(item)} />}
-      </View>
+      <View style={[estilos.chip, unico && { paddingLeft: (grande ? 40 : 36) + espaco(1.5) }]}>{chip}</View>
     </View>
   );
 }
@@ -59,6 +76,7 @@ function Linha({ linha, cor, longa, falado }: { linha: LinhaDoItem; cor: string;
   const { cores } = useTema();
   const Icone = linha.tipo === 'agenda' ? null : ICONES[linha.tipo];
   const corrido = linha.tipo === 'descricao' || linha.tipo === 'observacao';
+  const rotulo = ROTULOS[linha.tipo];
   return (
     <View style={estilos.linha}>
       <View style={estilos.icone} aria-hidden importantForAccessibility="no-hide-descendants">
@@ -69,23 +87,24 @@ function Linha({ linha, cor, longa, falado }: { linha: LinhaDoItem; cor: string;
           <View accessible accessibilityRole="text" accessibilityLabel={falado}>
             <Texto style={estilos.tabular}>{linha.texto}</Texto>
           </View>
-        ) : <Texto numberOfLines={corrido && !longa ? 3 : undefined}>{linha.texto}</Texto>}
+        ) : rotulo ? <Texto><Texto cor={cores.textoSuave}>{`${rotulo} · `}</Texto><Texto>{linha.texto}</Texto></Texto>
+          : <Texto numberOfLines={corrido && !longa ? 3 : undefined}>{linha.texto}</Texto>}
         {linha.tipo === 'observacao' ? <Texto variante="pequeno" cor={cores.textoSuave}>Só a equipe vê</Texto> : null}
       </View>
     </View>
   );
 }
 
-/** Os alunos do compromisso: até 3 com as iniciais e o nome, depois "+N" (balão). */
+/** Os alunos de um compromisso em grupo: até 3 com as iniciais e o nome, depois "+N" (balão). Com um aluno só, ele é o título. */
 export function AlunosDoItem({ aberto }: { aberto: ItemAberto }) {
   const { cores } = useTema();
   const c = aberto.compromisso;
-  if (!c?.participantes.length) return null;
+  if (!c || c.participantes.length < 2) return null;
   const { visiveis, mais } = alunosAVista(c.participantes);
   return (
     <View style={estilos.linha}>
       <View style={estilos.icone} aria-hidden importantForAccessibility="no-hide-descendants">
-        <UserRound size={16} color={cores.textoSuave} strokeWidth={2} />
+        <UsersRound size={16} color={cores.textoSuave} strokeWidth={2} />
       </View>
       <View style={[estilos.flex, estilos.alunos]}>
         {visiveis.map((p) => (
@@ -97,31 +116,6 @@ export function AlunosDoItem({ aberto }: { aberto: ItemAberto }) {
         {mais > 0 ? <Texto variante="suave" numerico>{`+${mais} ${mais === 1 ? 'aluno' : 'alunos'}`}</Texto> : null}
       </View>
     </View>
-  );
-}
-
-/**
- * "Realizado" e "Falta" como escolha única, na base do balão: só com um aluno, depois do início, com `AGENDA_ALTERAR` e com
- * o compromisso de pé. Tocar na escolhida volta para agendado. Em grupo, a presença é por aluno, nos detalhes.
- */
-export function PresencaRapida({ aberto, aoAbrirDetalhes }: { aberto: ItemAberto; aoAbrirDetalhes?: () => void }) {
-  const c = aberto.compromisso;
-  if (!c || c.cancelado || !aberto.podeAlterar || !aberto.comecou) return null;
-  if (c.participantes.length > 1) {
-    return aoAbrirDetalhes ? <Botao rotulo="Marcar presença por aluno" tipo="secundario" aoTocar={aoAbrirDetalhes} /> : null;
-  }
-  const p = c.participantes[0];
-  if (!p || p.situacao === 'CANCELADO') return null;
-  const valor = p.situacao === 'REALIZADO' || p.situacao === 'FALTOU' ? p.situacao : null;
-  const ocupado = aberto.enviando !== null;
-  return (
-    <Escolha<'REALIZADO' | 'FALTOU' | null> rotulo="Presença" valor={valor} limpavel distribuida
-      opcoes={[
-        { valor: 'REALIZADO', rotulo: 'Realizado', desabilitada: ocupado, motivo: ocupado ? 'Salvando.' : undefined },
-        { valor: 'FALTOU', rotulo: 'Falta', desabilitada: ocupado, motivo: ocupado ? 'Salvando.' : undefined },
-      ]}
-      aoMudar={(v) => aberto.marcar(p, v === 'REALIZADO' ? { situacao: v, rotulo: 'Marcar realizado' }
-        : v === 'FALTOU' ? { situacao: v, rotulo: 'Marcar falta' } : { situacao: 'AGENDADO', rotulo: 'Voltar para agendado' })} />
   );
 }
 
@@ -137,6 +131,16 @@ export function LinkDaFicha({ alunoId, nome }: { alunoId: string; nome?: string 
   const { pode } = useSessao();
   if (!pode('ALUNO_LER')) return null;
   return <LinkTexto texto={nome ? `Abrir ficha de ${nome}` : 'Abrir ficha'} href={`/treinador/alunos/${alunoId}` as Href} />;
+}
+
+/** "Abrir ficha" como botão secundário (balão do aluno e do aniversário); navega como o `LinkTexto`, com a guarda de saída. */
+export function BotaoDaFicha({ alunoId }: { alunoId: string }) {
+  const { pode } = useSessao();
+  const { confirmar, pendente } = useSaidaGuardada();
+  if (!pode('ALUNO_LER')) return null;
+  const href = `/treinador/alunos/${alunoId}` as Href;
+  return <Botao rotulo="Abrir ficha" tipo="secundario" style={estilos.aoLado}
+    aoTocar={() => { if (pendente()) confirmar(() => router.navigate(href)); else router.navigate(href); }} />;
 }
 
 /**
@@ -198,10 +202,11 @@ const estilos = StyleSheet.create({
   // O "quando" na fonte da linha, com algarismos tabulares (formato da hora, 01/12: sem Geist Mono).
   tabular: { fontVariant: ['tabular-nums'] },
   cabecalho: { gap: espaco(1) },
-  titulo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
-  ponto: { width: 16, height: 26, alignItems: 'center', justifyContent: 'center' },
-  pontoGrande: { width: 16, height: 36, alignItems: 'center', justifyContent: 'center' },
-  chip: { flexDirection: 'row', paddingLeft: 16 + espaco(1.5) },
+  titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  // Os ícones do topo têm alvo de 44 e o desenho de 20: o recuo negativo põe o último na margem do conteúdo.
+  acoesDoTopo: { flexDirection: 'row', alignItems: 'center', marginRight: -espaco(1) },
+  chip: { flexDirection: 'row' },
+  aoLado: { alignSelf: 'flex-start' },
   flex: { flex: 1, minWidth: 0 },
   riscado: { textDecorationLine: 'line-through' },
   linhas: { gap: espaco(1.5) },

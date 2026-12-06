@@ -665,7 +665,7 @@ for (const c of [
     await page.goto(`/treinador/dietas/${DIETA_ID}`);
     const coluna = page.getByTestId('coluna-total-dieta');
     // "Por refeição" escolhe a refeição no editor (a escolhida abre com as abas das opções).
-    await coluna.getByRole('button', { name: /^Ir para 12:00 · Almoço: 192 kcal, 59% do dia/ }).click();
+    await coluna.getByRole('button', { name: /^12:00 · Almoço, 192 kcal, 59% do dia/ }).click();
     await expect(page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' }).getByRole('tab')).toHaveCount(2);
     await conferirColunasDaDieta(page, c.total);
     if (c.larguraConteudo === 'LIMITADA') {

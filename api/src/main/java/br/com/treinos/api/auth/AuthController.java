@@ -30,8 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
  * antes do BCrypt); cadastro e refresh têm o limite por IP do app ({@link LimiteTentativas}). Login, cadastro e
  * "esqueci a senha" começam pela verificação humana ({@link VerificacaoHumana}), antes de tudo o mais; o refresh não. O cadastro
  * de treinador é pedido + confirmação pelo link do e-mail ({@link CadastroTreinadorService}); fechado, as duas rotas dão 404. O aluno
- * também entra pelo código de 6 dígitos no e-mail ({@link OtpAlunoService}): pedido com verificação humana e limite por IP, sempre 202,
- * e verificação com o limite de login do módulo (429 {@code LOGIN_LIMITADO}).
+ * também entra pelo código de 6 dígitos no e-mail ({@link OtpAlunoService}): pedido com verificação humana e limite por IP, que avisa
+ * na hora se o e-mail não tem acesso ou passou dos limites (05/12), e verificação com o limite de login do módulo (429 {@code LOGIN_LIMITADO}).
  */
 @RestController
 @RequestMapping("/auth")
@@ -85,7 +85,11 @@ public class AuthController {
         return sessaoHttp.responder(sessao, cliente, resposta);
     }
 
-    /** Sempre 202 com o mesmo corpo: o código só sai para aluno ativo, com e-mail de verdade ligado e dentro dos limites. */
+    /**
+     * Avisa na hora (05/12): 202 {@code {"aceito":true}} quando o código foi gravado e o envio despachado (o e-mail sai depois, e o provedor pode falhar sem mudar a resposta); 404 {@code OTP_EMAIL_SEM_ACESSO} para e-mail sem
+     * aluno que possa entrar, 429 {@code LOGIN_LIMITADO} com {@code Retry-After} nos limites e 503 {@code CODIGO_INDISPONIVEL} sem e-mail
+     * de verdade. A verificação humana e o limite por IP vêm antes de tudo.
+     */
     @PostMapping("/otp/solicitar")
     public ResponseEntity<CadastroAceito> solicitarOtp(@RequestBody @Valid SolicitarRequest request, HttpServletRequest http) {
         verificacao.exigir(request.turnstileToken(), http.getRemoteAddr());

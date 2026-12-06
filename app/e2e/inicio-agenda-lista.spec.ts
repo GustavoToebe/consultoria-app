@@ -157,8 +157,26 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
     await page.getByRole('button', { name: /^Abrir aniversário de Bia Fictícia/ }).click();
     const aniversario = page.getByRole('dialog', { name: 'Aniversário', exact: true });
     await expect(aniversario.getByText('Bia Fictícia').first()).toBeVisible();
+    // O tipo e a categoria uma vez só (o chip "Aniversário"), a ficha como botão e sem o link repetindo o nome.
+    await expect(aniversario.getByText('Aniversários', { exact: true })).toHaveCount(0);
+    await expect(aniversario.getByRole('button', { name: 'Abrir ficha', exact: true })).toBeVisible();
+    await expect(aniversario.getByRole('link')).toHaveCount(0);
     await capturar(page, `inicio-agenda-aniversario-${largura}-${t}`);
     expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`aniversário: "Abrir ficha" leva à ficha do aluno; Esc fecha e devolve o foco ao item (${largura}px, ${t})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    await abrir(page, { tema });
+    const item = page.getByRole('button', { name: /^Abrir aniversário de Bia Fictícia/ });
+    await item.click();
+    const aniversario = page.getByRole('dialog', { name: 'Aniversário', exact: true });
+    await page.keyboard.press('Escape');
+    await expect(aniversario).toHaveCount(0);
+    if (largura >= 1024) await expect(item).toBeFocused();
+    await item.click();
+    await aniversario.getByRole('button', { name: 'Abrir ficha', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${idDe(500)}`));
   });
 
   test(`o "+" da faixa abre o editor com Compromisso | Evento (${largura}px, ${t})`, async ({ page }) => {

@@ -92,8 +92,8 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     notificacoes: textoDosLembretes(e?.lembretesMinutos),
     descricao: o.descricao,
   } : item.origem === 'ANIVERSARIO' ? {
+    // Sem a linha da agenda: o chip "Aniversário" do cabeçalho já tem o bolo e a cor da categoria.
     quando: quandoEscrito,
-    agenda: 'Aniversários',
   } : {};
 
   const tratarErro = async (x: unknown) => {

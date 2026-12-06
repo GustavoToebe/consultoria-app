@@ -116,6 +116,16 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('modo simples', CARTOES_DE_CONFIGURACAO))).toEqual(['editor-de-treino']);
   });
 
+  it('Aviso para quem sumiu: tela só de Configurações, só do administrador com MARCA_ALTERAR (a regra da Marca; o Financeiro não basta)', () => {
+    expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'reengajamento'))
+      .toMatchObject({ grupo: 'Alunos e atendimento', href: '/treinador/configuracoes/reengajamento', permissao: 'MARCA_ALTERAR' });
+    expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'], { administrador: true })))).toContain('reengajamento');
+    expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'])))).not.toContain('reengajamento');
+    expect(ids(cartoesVisiveis(com(['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'], { administrador: true, pagamentosHabilitados: true })))).not.toContain('reengajamento');
+    expect(rotaInteiraDoCaminho('/treinador/configuracoes/reengajamento')).toBe('/treinador/marca');
+    expect(ids(buscarCartoes('sem registro', CARTOES_DE_CONFIGURACAO))).toContain('reengajamento');
+  });
+
   it('trava "Só os próprios alunos": Auditoria e as três de Importação somem (a API as fecha)', () => {
     const membro = com(['AUDITORIA_LER', 'ALUNO_ALTERAR', 'EQUIPE_LER']);
     const comTrava = ids(cartoesVisiveis({ ...membro, soAlunosProprios: true }));
@@ -279,7 +289,7 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
   it('cada item embutido é um cartão do catálogo; o href leva à rota inteira (com o `?aba=` do item) ou, na tela só de Configurações, ao próprio endereço', () => {
     for (const [id, rota] of Object.entries(ROTA_INTEIRA_DO_ITEM)) {
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
-      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino'].includes(id);
+      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });

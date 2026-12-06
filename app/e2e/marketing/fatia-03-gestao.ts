@@ -705,14 +705,20 @@ export function registrarCapturasGestao(test: typeof import('@playwright/test').
     await page.goto('/treinador/alunos');
     await expect(page.getByRole('link', { name: /^Abrir Lucas Almeida/ })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Sem acesso ao app', exact: true }).click();
+    await page.getByRole('button', { name: /^Filtros/ }).click();
+    const painelDeFiltros = page.getByRole('dialog', { name: 'Filtros de alunos' });
+    await painelDeFiltros.getByRole('group', { name: 'Acesso ao app' }).getByRole('button', { name: /^Sem acesso/ }).click();
+    await painelDeFiltros.getByRole('button', { name: /^Mostrar \d/ }).click();
     await expect(page.getByRole('link', { name: /^Abrir Lucas Almeida/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Abrir Amanda Oliveira/ })).toBeVisible();
 
     await page.getByRole('button', { name: 'Selecionar', exact: true }).click();
     await page.getByRole('button', { name: 'Marcar visíveis', exact: true }).click();
-    await page.getByRole('button', { name: 'Ações', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Ações em lote' }).getByRole('button', { name: 'Gerar convites (3)' }).click();
+    await page.getByRole('button', { name: 'Manutenção coletiva', exact: true }).click();
+    const manutencao = page.getByRole('dialog', { name: 'Manutenção coletiva' });
+    await manutencao.getByRole('button', { name: /^O que alterar:/ }).click();
+    await page.getByRole('option', { name: /^Gerar links de convite/ }).click();
+    await manutencao.getByRole('button', { name: 'Gerar links de convite (3)' }).click();
     await page.getByRole('alertdialog', { name: 'Gerar convites de acesso?' }).getByRole('button', { name: 'Gerar convites', exact: true }).click();
 
     const modal = page.getByRole('dialog', { name: 'Convites gerados' });

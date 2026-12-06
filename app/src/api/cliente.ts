@@ -367,7 +367,18 @@ async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
     const tipo = resposta.headers.get('Content-Type') ?? '';
     return (tipo.includes('application/json') ? await resposta.json() : await resposta.text()) as T;
   }
-  throw erroApiDaResposta(resposta.status, await lerCorpo(resposta));
+  const erro = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
+  const espera = resposta.headers.get('Retry-After');
+  if (espera) retryAfterDosErros.set(erro, espera);
+  throw erro;
+}
+
+/** `Retry-After` cru de cada erro (429, 503), sem mudar o `ErroApi` do pacote; some com o erro. */
+const retryAfterDosErros = new WeakMap<object, string>();
+
+/** O `Retry-After` da resposta que deu este erro (o texto do cabeçalho, como veio), ou `null`. */
+export function retryAfterDe(erro: unknown): string | null {
+  return typeof erro === 'object' && erro !== null ? retryAfterDosErros.get(erro) ?? null : null;
 }
 
 /** Corpo JSON da resposta; `undefined` se não é JSON (o pacote cai no texto padrão do status). */

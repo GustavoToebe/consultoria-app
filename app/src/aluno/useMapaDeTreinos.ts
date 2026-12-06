@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { constanciaDeTreinos } from '../dominio/constanciaDeTreinos';
 import { hojeIso } from '../dominio/formatos';
 import { juntarConclusoes, montarMapa } from '../dominio/mapaDeTreinos';
 import { useAluno } from '../offline/AlunoProvider';
@@ -15,9 +16,10 @@ export function useMapaDeTreinos(hoje: string = hojeIso()) {
   const { retornoHabilitado } = useSessao();
   const { sessoesConcluidasNoAparelho, conclusoesDoServidor, conclusoesDoServidorLidas } = useAluno();
 
-  const mapa = useMemo(
-    () => montarMapa(juntarConclusoes(retornoHabilitado ? conclusoesDoServidor : [], sessoesConcluidasNoAparelho), hoje),
-    [retornoHabilitado, conclusoesDoServidor, sessoesConcluidasNoAparelho, hoje],
-  );
-  return { visivel: retornoHabilitado, carregando: retornoHabilitado && !conclusoesDoServidorLidas, mapa };
+  // A constância nasce da mesma lista juntada do mapa (inclui o que está só no aparelho) e some com ele.
+  const { mapa, constancia } = useMemo(() => {
+    const conclusoes = juntarConclusoes(retornoHabilitado ? conclusoesDoServidor : [], sessoesConcluidasNoAparelho);
+    return { mapa: montarMapa(conclusoes, hoje), constancia: constanciaDeTreinos(conclusoes, hoje) };
+  }, [retornoHabilitado, conclusoesDoServidor, sessoesConcluidasNoAparelho, hoje]);
+  return { visivel: retornoHabilitado, carregando: retornoHabilitado && !conclusoesDoServidorLidas, mapa, constancia };
 }

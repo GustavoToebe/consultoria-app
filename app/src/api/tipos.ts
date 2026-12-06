@@ -170,7 +170,7 @@ export interface ConfiguracaoPublica {
   otpEmailDisponivel?: boolean;
 }
 
-/** `POST /auth/otp/solicitar` e as rotas de código da conta: 202 `{aceito:true}` sempre, exista a conta ou não. */
+/** `POST /auth/otp/solicitar` (202 só com o código enviado; 404, 429 e 503 explícitos, D19) e as rotas de código da conta (202 sempre). */
 export interface PedidoAceito { aceito: boolean }
 /** `POST /auth/otp/solicitar` (aluno). `turnstileToken` só com a verificação humana ligada. */
 export interface SolicitarCodigoRequest { email: string; turnstileToken?: string }
@@ -333,6 +333,23 @@ export type SituacaoFiltro = 'ATIVO' | 'INATIVO' | 'TODOS';
  * alterou e por quê (só o desativar recusa, com `CONTRATO_FECHADO_VIGENTE`; os outros lotes mandam a lista vazia).
  */
 export interface ResultadoLote { selecionados: number; alterados: number; recusados?: { alunoId: string; codigo: string; mensagem: string }[] }
+
+/*
+ * Manutenção coletiva (`docs/planos/manutencao-coletiva-alunos.md`): os formatos ficam todos aqui, para ajustar num lugar
+ * só se a API mudar um nome. Cada chamada leva até 100 ids, numa transação própria (o app fatia e soma,
+ * `dominio/manutencaoColetiva`). Fora o liberar, todas respondem o `ResultadoLote`; os `recusados` trazem o código
+ * (`ALUNO_ANONIMIZADO`, `ALUNO_INATIVO`, `LIMITE_DO_PLANO`, `LIMITE_DO_TREINADOR`, `TAGS_LIMITE`, `CONTRATO_FECHADO_VIGENTE`).
+ */
+/**
+ * `POST /alunos/lote/acesso/liberar` (`ALUNO_CONVITE`): só contagens, cada aluno num contador só (somam `selecionados`).
+ * E-mail repetido: igual ao de outro aluno ativo sem conta da consultoria (não só da seleção); nenhum deles ganha conta.
+ */
+export interface ResultadoLiberarAcesso {
+  selecionados: number; liberados: number; jaTinhamAcesso: number; semEmail: number; emailEmUso: number;
+  emailRepetidoNaSelecao: number; inativosOuDesativados: number; anonimizados: number;
+}
+/** `POST /alunos/lote/tags`: `SUBSTITUIR` com a lista vazia tira todas. */
+export type ModoDasTagsEmLote = 'ADICIONAR' | 'REMOVER' | 'SUBSTITUIR';
 
 export interface AlunoResumo {
   id: string;
@@ -1337,7 +1354,8 @@ export interface PainelTreinador {
   atualizacoesAvisaramAtraso: number | null;
   atualizacoesProximas: number | null;
   alunosAtivos: number;
-  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null }[];
+  /** `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). */
+  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null }[];
   ultimasExecucoes: { aluno: { id: string; nome: string }; data: string; sessao: string; series: number }[];
   planosTerminando: { plano: { id: string; titulo: string }; aluno: { id: string; nome: string }; fim: string }[];
   /** Pastas a renovar (termina em até 7 dias ou já terminou, sem a seguinte; `precisaRenovar`): total sem teto. `null` sem `TREINO_LER`. */
@@ -2084,6 +2102,19 @@ export interface PerguntaDaRegra {
   /** Escala da NOTA; nula nos outros tipos. */
   escala: { min: number; max: number } | null;
   questionarios: { id: string; nome: string }[];
+}
+/**
+ * Reengajamento automático: `GET /reengajamento/configuracao` e o `PUT` (`MARCA_ALTERAR` + Administrador), que recebe e
+ * responde o mesmo formato; versão velha = 409 `CONFLITO_EDICAO`. Regras do texto em `dominio/reengajamento`.
+ */
+export interface ReengajamentoConfiguracao {
+  ligado: boolean;
+  /** Dias sem registro antes do aviso (as opções do cartão "Sem registro há N dias"). */
+  dias: number;
+  /** Até 300 caracteres; só `{primeiro_nome}` e `{consultoria}`. */
+  texto: string;
+  /** Nula enquanto a consultoria nunca salvou (o GET traz o padrão); vai de volta como veio. */
+  versao: number | null;
 }
 /** `GET /regras-de-atencao` (`ATUALIZACAO_LER`); o `PUT` responde igual. */
 export interface RegrasDeAtencaoResposta {

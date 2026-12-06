@@ -41,6 +41,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   LINK_DE_PAGAMENTO_GERADO:'Link de pagamento gerado',PAGAMENTO_ONLINE_CONFIRMADO:'Pagamento online confirmado',PAGAMENTO_ESTORNADO:'Estorno informado pela InfinitePay',
   PAGAMENTO_PARA_CONFERIR:'Pagamento enviado para conferir',PAGAMENTO_CONFERIDO:'Pagamento conferido',
   LEMBRETES_DE_COBRANCA_CONFIGURADOS:'Lembretes de cobrança configurados',
+  REENGAJAMENTO_CONFIGURADO:'Aviso para quem sumiu configurado',
   FORMAS_DE_RECEBIMENTO_CONFIGURADAS:'Formas de recebimento configuradas',PIX_APAGADO:'Dados do Pix apagados',COBRANCAS_AVULSAS_GERADAS:'Cobranças avulsas geradas',LEMBRETES_DE_COBRANCA_DO_ALUNO_ALTERADOS:'Aluno alterou o recebimento dos lembretes de cobrança',
   COBRANCAS_RENEGOCIADAS:'Cobranças renegociadas',ACORDO_DESFEITO:'Acordo de renegociação desfeito',KIWIFY_CONFIGURADA:'Kiwify configurada',KIWIFY_REMOVIDA:'Kiwify removida',RESPONSAVEL_FINANCEIRO_DEFINIDO:'Responsável financeiro definido',RESPONSAVEL_FINANCEIRO_REMOVIDO:'Responsável financeiro removido',
   ALUNO_PAUSA_AUTOMATICA_ALTERADA:'Alterou a pausa automática do aluno',ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE:'Acesso pausado automaticamente por atraso',COBRANCA_VENCIMENTO_ALTERADO:'Mudou o vencimento de uma cobrança',COBRANCA_DESCONTO_DADO:'Deu desconto em uma cobrança',
