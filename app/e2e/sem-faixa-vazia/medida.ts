@@ -70,7 +70,7 @@ export async function medirSobra(page: Page): Promise<MedidaDeSobra | null> {
       maiorDir = Math.max(maiorDir, d);
       elementos += 1;
     };
-    const visitar = (el: HTMLElement, ajusteEsq = 0, ajusteDir = 0) => {
+    const visitar = (el: HTMLElement, ajusteEsq = 0, ajusteDir = 0, emCartao = false) => {
       const estilo = getComputedStyle(el);
       if (estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0' || estilo.position === 'fixed') return;
       const r = el.getBoundingClientRect();
@@ -86,7 +86,9 @@ export async function medirSobra(page: Page): Promise<MedidaDeSobra | null> {
         // o conteúdo ocupa a área: o que importa é o que há dentro dele, medido pelos textos, campos e caixas menores.
         const larga = r.width >= 0.9 * (areaDir - areaEsq);
         if (midia || ((borda || fundo) && !larga)) conta(r.left, r.right, ajusteEsq, ajusteDir, quem(el, el.textContent ?? ''));
-        if ((borda || fundo) && larga) {
+        // Dentro de um cartão largo, o recuo de qualquer caixa larga (mesmo sem borda nem fundo: o miolo do cartão) também é do cartão.
+        if (larga && ((borda || fundo) || emCartao)) {
+          emCartao = true;
           const lado = (l: string) => parseFloat(estilo.getPropertyValue(`padding-${l}`)) + parseFloat(estilo.getPropertyValue(`border-${l}-width`));
           ajusteEsq += lado('left');
           ajusteDir += lado('right');
@@ -99,7 +101,7 @@ export async function medirSobra(page: Page): Promise<MedidaDeSobra | null> {
           if (t.width > 0 && t.height > 0) conta(t.left, t.right, ajusteEsq, ajusteDir, quem(el, no.textContent ?? ''));
         }
       }
-      for (const filho of Array.from(el.children) as HTMLElement[]) visitar(filho, ajusteEsq, ajusteDir);
+      for (const filho of Array.from(el.children) as HTMLElement[]) visitar(filho, ajusteEsq, ajusteDir, emCartao);
     };
     // Sem rolagem principal (lista virtualizada) a área vai do menu à janela; o menu, inteiro à esquerda, fica de fora.
     visitar(raiz);
