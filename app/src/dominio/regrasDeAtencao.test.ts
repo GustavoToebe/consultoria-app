@@ -58,9 +58,8 @@ describe('modelos', () => {
     expect(TIPOS_NA_ORDEM_DA_TELA).toEqual(TIPOS_DE_REGRA);
     expect(new Set(TIPOS_NA_ORDEM_DA_TELA).size).toBe(TIPOS_DE_REGRA.length);
     expect(GRUPOS_DE_REGRA.map((g) => [g.titulo, g.tipos])).toEqual([
-      ['Respostas do questionário', ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM']],
-      ['Dados do aluno', ['PESO_MUDOU', 'POUCOS_TREINOS']],
-      ['O aluno marcou ou escreveu', ['ITEM_MARCADO', 'NOTA_NO_TREINO']],
+      ['Na atualização', ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU']],
+      ['No app', ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO']],
     ]);
   });
 
