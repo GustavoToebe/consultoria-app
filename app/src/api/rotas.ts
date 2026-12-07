@@ -125,7 +125,7 @@ import type {
   ConsumoDoPlano,
   ConsultoriaResponse,
   ConteudoDieta,
-  ConteudoMobilidadeApi,
+  MobilidadeAtual,
   ConviteGerado,
   ConvitePublico,
   ConviteEquipePublico,
@@ -1312,7 +1312,7 @@ export const pastasDoAluno = () => requisicao<PastaDoAluno[]>('/aluno/pastas');
 
 export const planosDaPastaAluno = (id: string) => requisicao<PlanosDaPasta>(`/aluno/pastas/${seg(id)}`);
 
-export const mobilidadeAluno = () => requisicao<{ mobilidade: VersaoDetalhe<ConteudoMobilidadeApi> }>('/aluno/mobilidade');
+export const mobilidadeAluno = () => requisicao<MobilidadeAtual>('/aluno/mobilidade');
 
 export const dietaAluno = () => requisicao<{ dieta: VersaoDetalhe<ConteudoDieta> | null }>('/aluno/dieta');
 

@@ -112,6 +112,34 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   expect(errosDaPagina).toEqual([]);
 });
 
+test('mobilidade de pasta concluída que já não é a atual: só consulta depois da conclusão; a atual segue marcando (D5/D6)', async ({ page }) => {
+  await fixarHoje(page);
+  // Concluída antes do início da versão (Brasília) e fora da atual: nenhum dia para marcar, sem internet também.
+  const { naoTratadas, errosDaPagina } = await simularApi(page, {
+    ...(await sessaoDeAluno(page)),
+    'GET /aluno/mobilidade': { corpo: { mobilidade: MOBILIDADE, pastaConcluidaEm: '2026-10-01T12:00:00Z', pastaAtual: false } },
+    'GET /aluno/mobilidade/registros': { corpo: [] },
+  });
+  await page.goto('/aluno/treino');
+  await expect(page.getByText('Esta pasta foi concluída: dá para ver, mas não para marcar como feito.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Lunge com rotação/ })).toHaveCount(0);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('mobilidade de pasta concluída que ainda é a atual segue marcando (D5)', async ({ page }) => {
+  await fixarHoje(page);
+  const { naoTratadas, errosDaPagina } = await simularApi(page, {
+    ...(await sessaoDeAluno(page)),
+    'GET /aluno/mobilidade': { corpo: { mobilidade: MOBILIDADE, pastaConcluidaEm: '2026-10-01T12:00:00Z', pastaAtual: true } },
+    'GET /aluno/mobilidade/registros': { corpo: [] },
+  });
+  await page.goto('/aluno/treino');
+  await expect(page.getByRole('checkbox', { name: 'Lunge com rotação: não feito em hoje' })).toBeVisible();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await fixarHoje(page);

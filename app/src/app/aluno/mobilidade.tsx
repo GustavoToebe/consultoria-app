@@ -9,6 +9,7 @@ import type { ConteudoMobilidadeApi, VersaoDetalhe } from '../../api/tipos';
 import { dataCurta, hojeIso } from '../../dominio/formatos';
 import { TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, normalizarMobilidade } from '../../dominio/mobilidade';
+import { travadoPelaConclusao } from '../../dominio/planoConcluido';
 import { contagemDoDia, dataInicialDaMobilidade, datasDaMobilidade, feitosDoDia, textoDaContagem } from '../../dominio/mobilidadeFeita';
 import { tituloDoPlano } from '../../dominio/tituloDoPlano';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -77,7 +78,10 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
   // Marcar só vale na mobilidade vigente: a de outra pasta, ou uma versão que já foi trocada, é só consulta.
   const vigente = !escolhida && versao.id === mobilidade?.id;
   const noPlano = temFuncionalidade('MOBILIDADE');
-  const datas = datasDaMobilidade(versao, hoje);
+  // Pasta concluída que já não é a atual (D6): só os dias até a conclusão, a mesma regra do servidor, também sem internet.
+  const pasta = { concluidaEm: vigente ? mobilidade?.pastaConcluidaEm : null, atual: mobilidade?.pastaAtual };
+  const todasAsDatas = datasDaMobilidade(versao, hoje);
+  const datas = todasAsDatas.filter((d) => !travadoPelaConclusao(d, pasta));
   const data = dataEscolhida && datas.includes(dataEscolhida) ? dataEscolhida : dataInicialDaMobilidade(datas, hoje);
   const podeMarcar = vigente && noPlano && data !== null;
   const feitos = data ? feitosDoDia(marcasDeMobilidade, versao.id, data) : new Set<string>();
@@ -167,7 +171,7 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
           />
         </>
       ) : (
-        <Texto variante="suave" cor={cores.textoSuave}>{semMarcar(vigente, noPlano, datas.length > 0)}</Texto>
+        <Texto variante="suave" cor={cores.textoSuave}>{semMarcar(vigente, noPlano, datas.length > 0, todasAsDatas.length > 0)}</Texto>
       )}
     </Cartao>
   );
@@ -190,9 +194,10 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
 }
 
 /** Por que a tela não oferece marcar (o aluno vê o conteúdo, mas sem os botões). */
-function semMarcar(vigente: boolean, noPlano: boolean, temDatas: boolean): string {
+function semMarcar(vigente: boolean, noPlano: boolean, temDatas: boolean, tinhaDatas: boolean): string {
   if (!vigente) return 'Este plano é só para consulta: marcar como feito vale na mobilidade em uso.';
   if (!noPlano) return 'A marcação da mobilidade não está disponível agora: dá para ver, mas não para marcar como feito. Fale com o seu treinador.';
+  if (!temDatas && tinhaDatas) return 'Esta pasta foi concluída: dá para ver, mas não para marcar como feito.';
   if (!temDatas) return 'Fora do período desta mobilidade: não há dia para marcar.';
   return '';
 }

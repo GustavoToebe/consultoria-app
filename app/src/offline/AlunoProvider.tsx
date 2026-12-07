@@ -25,7 +25,7 @@ import {
   guardarPlacasDoAluno,
   placasDoAluno,
 } from '../api/rotas';
-import type { AguaRegistrada, Atualizacao, ConteudoMobilidadeApi, DemonstracaoDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, VersaoDetalhe } from '../api/tipos';
+import type { AguaRegistrada, Atualizacao, DemonstracaoDoAluno, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
 import { fundirAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
@@ -165,7 +165,7 @@ interface ValorAluno {
   /** Pacote salvo no aparelho (plano publicado, marca, últimas cargas). */
   pacote: PacoteSalvo | null;
   /** Mobilidade publicada vigente (última vista neste aparelho); nulo = o aluno não tem e a aba não aparece. */
-  mobilidade: VersaoDetalhe<ConteudoMobilidadeApi> | null;
+  mobilidade: MobilidadeDoAluno | null;
   /** Demonstração (fotos do catálogo e se há imagem própria) dos exercícios dos planos; a última vista neste aparelho. */
   demonstracoes: DemonstracaoDoAluno[];
   /** Ainda lendo o aparelho na abertura. */
@@ -360,7 +360,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   }, [descanso]);
 
   const [pacote, setPacote] = useState<PacoteSalvo | null>(null);
-  const [mobilidade, setMobilidade] = useState<VersaoDetalhe<ConteudoMobilidadeApi> | null>(null);
+  const [mobilidade, setMobilidade] = useState<MobilidadeDoAluno | null>(null);
   const [demonstracoes, setDemonstracoes] = useState<DemonstracaoDoAluno[]>([]);
   const [escolhida, setEscolhida] = useState<PlanoEscolhido | null>(null);
   const escolherPasta = useCallback(async (pasta: PastaDoAluno) => {
@@ -534,7 +534,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   // Mobilidade vigente: 404 = o aluno não tem (some do aparelho); sem conexão ou erro = segue com a última salva.
   const baixarMobilidade = useCallback(async () => {
     try {
-      const { mobilidade: nova } = await mobilidadeAluno();
+      // A pasta vai junto da versão no aparelho: a trava da pasta concluída vale sem internet (`travadoPelaConclusao`).
+      const { mobilidade: versao, pastaConcluidaEm, pastaAtual } = await mobilidadeAluno();
+      const nova: MobilidadeDoAluno = { ...versao, pastaConcluidaEm, pastaAtual };
       await repositorio.salvarMobilidade(nova);
       setMobilidade(nova);
     } catch (erro) {

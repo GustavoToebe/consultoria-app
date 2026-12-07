@@ -1921,8 +1921,22 @@ export interface SessoesConcluidasResponse {
 export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
-  resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null }[];
+  /** `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`); nas outras é nulo. */
+  resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
+
+/**
+ * `GET /aluno/mobilidade`: a versão vigente e a pasta dela (`pastaConcluidaEm` nulo = aberta ou sem pasta; `pastaAtual`),
+ * para travar a marcação sem internet pela regra do servidor (`dominio/planoConcluido.travadoPelaConclusao`).
+ */
+export interface MobilidadeAtual {
+  mobilidade: VersaoDetalhe<ConteudoMobilidadeApi>;
+  pastaConcluidaEm: string | null;
+  pastaAtual: boolean;
+}
+
+/** A mobilidade que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = não trava). */
+export type MobilidadeDoAluno = VersaoDetalhe<ConteudoMobilidadeApi> & Partial<Omit<MobilidadeAtual, 'mobilidade'>>;
 
 export interface PastaModelo { id: string; nome: string; versao: number }
 export type FaseAtualizacao = 'NENHUMA' | 'AVISO' | 'ABERTA' | 'ATRASADA' | 'ENVIADA' | 'REVISADA';
