@@ -6,7 +6,7 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
 import { REGRA_CAIU, REGRA_DESCONHECIDA, resposta } from './regras-de-atencao-falsas';
 
 /**
- * Configurações › Regras de atenção em grupos (07/12, Gustavo): três grupos com título, "Exceções por aluno" como mais uma
+ * Configurações › Regras de atenção em grupos (07/12, Gustavo): dois grupos com título, "Exceções por aluno" como mais uma
  * seção, cartões da mesma altura na linha, o resumo "N de 7 ligadas", o parâmetro só com a regra ligada, o "Saiba mais" da
  * Nota no treino e o "Como funciona" fixo ao lado (ao rolar, continua à vista) em 1280, 1920 e 2560, sem faixa vazia.
  * API simulada, só dados fictícios.
@@ -149,8 +149,8 @@ for (const largura of [1280, 1920, 2560]) {
 
 for (const largura of [1920, 2560]) {
   test(`${largura} px: "Como funciona" fica à vista ao rolar os grupos`, async ({ page }) => {
-    // Janela baixa: os grupos passam da altura e a rolagem (a da `Tela` do item, não a da janela) anda.
-    await abrir(page, largura, 600);
+    // Janela baixa: os grupos (dois, desde a decisão de 07/12) passam da altura e a rolagem (a da `Tela` do item, não a da janela) anda.
+    await abrir(page, largura, 420);
     const grupo = page.getByTestId(`grupo-${GRUPOS_DE_REGRA[0].id}`);
     const lateral = page.getByTestId('como-funciona');
     const antes = (await grupo.boundingBox())!;
@@ -158,7 +158,7 @@ for (const largura of [1920, 2560]) {
     expect(lateralAntes.y).toBeLessThan(antes.y + 4);
 
     await page.mouse.move(antes.x + 40, antes.y + 40);
-    await page.mouse.wheel(0, 500);
+    await page.mouse.wheel(0, 900);
     await expect(async () => {
       const depois = (await grupo.boundingBox())!;
       const lateralDepois = (await lateral.boundingBox())!;

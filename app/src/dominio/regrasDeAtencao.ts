@@ -93,16 +93,14 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
 }
 
 /**
- * Os grupos da tela (07/12, pedido do Gustavo), na ordem de `TIPOS_DE_REGRA` (a ordem do Tab e do foco no primeiro erro).
- * Conferidos no avaliador (`AvaliadorDeAtencao.java`): as três primeiras leem respostas de nota e de Sim ou Não do
- * questionário; "Peso mudou" compara a resposta de peso com a da atualização anterior e "Poucos dias com treino" conta os dias
- * com treino registrado, os dois números do aluno; "Item marcado" é a pergunta de itens do plano e "Nota no treino" é a nota
- * escrita num exercício, fora da atualização (por isso "marcou ou escreveu": no treino nada é marcado).
+ * Os grupos da tela (07/12, decisão do Gustavo), na ordem de `TIPOS_DE_REGRA` (a ordem do Tab e do foco no primeiro erro).
+ * "Na atualização": o que se avalia no envio da atualização (`AvaliadorDeAtencao.java`: notas, Sim e o peso, que compara a
+ * resposta de peso com a da atualização anterior). "No app": o que vem do uso do app (dias com treino, itens do plano
+ * marcados e a nota escrita num exercício).
  */
 export const GRUPOS_DE_REGRA: readonly { id: string; titulo: string; tipos: readonly TipoDeRegraDeAtencao[] }[] = [
-  { id: 'questionario', titulo: 'Respostas do questionário', tipos: ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM'] },
-  { id: 'dados', titulo: 'Dados do aluno', tipos: ['PESO_MUDOU', 'POUCOS_TREINOS'] },
-  { id: 'aluno', titulo: 'O aluno marcou ou escreveu', tipos: ['ITEM_MARCADO', 'NOTA_NO_TREINO'] },
+  { id: 'atualizacao', titulo: 'Na atualização', tipos: ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU'] },
+  { id: 'app', titulo: 'No app', tipos: ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO'] },
 ];
 
 /** Os tipos na ordem em que a tela os mostra (grupo por grupo). */

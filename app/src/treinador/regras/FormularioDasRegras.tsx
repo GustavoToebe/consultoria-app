@@ -41,7 +41,7 @@ const GRUDADA_EMBAIXO = (Platform.OS === 'web' ? { position: 'sticky', bottom: 0
 
 /**
  * O corpo de Configurações › Regras de atenção (28/11; grupos de 07/12): no topo o resumo ("2 de 7 ligadas"); embaixo, os 7
- * modelos em três grupos com título (`GRUPOS_DE_REGRA`), cada grupo numa grade que cresce em colunas pela própria largura
+ * modelos em dois grupos com título (`GRUPOS_DE_REGRA`), cada grupo numa grade que cresce em colunas pela própria largura
  * (`colunasDoGrupo`; os da mesma linha com a mesma altura), e "Exceções por aluno" como mais uma seção; ao lado, fixa ao
  * rolar e alinhada ao primeiro grupo, a coluna "Como funciona" (embaixo de tudo quando a área não comporta,
  * `comoFuncionaAoLado`). Sem teto próprio: em "Largura do conteúdo" Automática os grupos enchem a área; o 1800 da Limitada é
