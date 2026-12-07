@@ -8,7 +8,7 @@ import type { RotaDoPainel } from './tipos';
  * Grupo C: Configurações (o hub e cada item que abre ao lado da lista, `/treinador/configuracoes/<id>`), a rota inteira da Marca e
  * as rotas que só redirecionam. Os itens vêm de `dominio/configuracoes` (id e título); o título tem de aparecer como `h1`.
  */
-const ITENS: ReadonlyArray<readonly [id: string, titulo: string]> = [
+const ITENS: readonly (readonly [id: string, titulo: string])[] = [
   ['meus-dados', 'Meus dados'], ['seguranca', 'Segurança'], ['ajustes', 'Aparência e preferências'], ['minha-conta', 'Assinatura e faturas'],
   ['marca', 'Marca'], ['contato', 'Contato'], ['whatsapp-oficial', 'WhatsApp oficial'], ['editor-de-treino', 'Editor de treino'],
   ['documentos-pdf', 'Documentos (PDF)'], ['regras-de-atencao', 'Regras de atenção'], ['equipe-membros', 'Membros e convites'],
