@@ -149,7 +149,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await page.getByRole('switch', { name: 'Nota que caiu' }).click();
-      await expect(page.getByText('Nenhuma regra ligada')).toBeVisible();
+      await expect(page.getByText('0 de 7 ligadas')).toBeVisible();
       await salvar(page).click();
       await expect(page.getByText('As regras de atenção foram alteradas por outra pessoa. Carregamos a versão atual; confira e salve de novo.')).toBeVisible();
       await expect(salvar(page)).toHaveCount(0);

@@ -2,7 +2,6 @@ import type {
   PerguntaAtualizacao, PerguntaDaRegra, RegraDeAtencao, RegraDeAtencaoEnvio, SalvarRegrasDeAtencao, TipoDePerguntaDaRegra,
   TipoDeRegraDeAtencao,
 } from '../api/tipos';
-import type { FaixaDeLargura } from '../tema/tokens';
 import { numeroDaTela, numeroParaTela } from './formatos';
 
 /**
@@ -93,24 +92,54 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
   }
 }
 
-/** A partir desta largura útil da `Tela`, a coluna "Como funciona" fica ao lado da grade, fixa ao rolar, e a grade tem 2 colunas. */
-export const AREA_DAS_REGRAS_LADO_A_LADO = 1280;
+/**
+ * Os grupos da tela (07/12, pedido do Gustavo), na ordem de `TIPOS_DE_REGRA` (a ordem do Tab e do foco no primeiro erro).
+ * Conferidos no avaliador (`AvaliadorDeAtencao.java`): as três primeiras leem respostas de nota e de Sim ou Não do
+ * questionário; "Peso mudou" compara a resposta de peso com a da atualização anterior e "Poucos dias com treino" conta os dias
+ * com treino registrado, os dois números do aluno; "Item marcado" é a pergunta de itens do plano e "Nota no treino" é a nota
+ * escrita num exercício, fora da atualização (por isso "marcou ou escreveu": no treino nada é marcado).
+ */
+export const GRUPOS_DE_REGRA: readonly { id: string; titulo: string; tipos: readonly TipoDeRegraDeAtencao[] }[] = [
+  { id: 'questionario', titulo: 'Respostas do questionário', tipos: ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM'] },
+  { id: 'dados', titulo: 'Dados do aluno', tipos: ['PESO_MUDOU', 'POUCOS_TREINOS'] },
+  { id: 'aluno', titulo: 'O aluno marcou ou escreveu', tipos: ['ITEM_MARCADO', 'NOTA_NO_TREINO'] },
+];
+
+/** Os tipos na ordem em que a tela os mostra (grupo por grupo). */
+export const TIPOS_NA_ORDEM_DA_TELA: readonly TipoDeRegraDeAtencao[] = GRUPOS_DE_REGRA.flatMap((g) => g.tipos);
+
+/** Largura da coluna "Como funciona" ao lado dos grupos. */
+export const LARGURA_DO_COMO_FUNCIONA = 360;
+/** Vão entre os grupos e a coluna "Como funciona". */
+export const VAO_DO_COMO_FUNCIONA = 32;
+/** Menor largura de um cartão de regra (título, interruptor, frase com o número e a escolha da pergunta sem apertar). */
+export const LARGURA_MINIMA_DO_CARTAO_DA_REGRA = 280;
+/** Vão entre os cartões de um grupo. */
+export const VAO_DOS_CARTOES_DA_REGRA = 16;
+/** Os grupos não ficam mais estreitos que isto ao lado do "Como funciona": dois cartões lado a lado. */
+export const MINIMO_DOS_GRUPOS = 2 * LARGURA_MINIMA_DO_CARTAO_DA_REGRA + VAO_DOS_CARTOES_DA_REGRA;
 
 /**
- * Arranjo de Configurações › Regras de atenção (28/11), pela área da `Tela` (4.10), não pela largura da própria grade: com
- * ao menos `AREA_DAS_REGRAS_LADO_A_LADO` a lateral vai ao lado e a grade tem 2 colunas (3 na faixa ultralarga); abaixo,
- * uma coluna e a lateral embaixo da grade.
+ * "Como funciona" ao lado dos grupos (fixo ao rolar) quando a área do item, medida pela `Tela` (4.10, nunca a janela), comporta
+ * os grupos com dois cartões + o vão + a coluna; abaixo disso, embaixo de tudo, em uma coluna.
  */
-export function arranjoDasRegras(faixa: FaixaDeLargura, area: number): { lado: boolean; colunas: 1 | 2 | 3 } {
-  if (!(area >= AREA_DAS_REGRAS_LADO_A_LADO)) return { lado: false, colunas: 1 };
-  return { lado: true, colunas: faixa === 'ultralarga' ? 3 : 2 };
+export const comoFuncionaAoLado = (area: number) => area >= MINIMO_DOS_GRUPOS + VAO_DO_COMO_FUNCIONA + LARGURA_DO_COMO_FUNCIONA;
+
+/**
+ * Colunas da grade de um grupo pela largura da própria grade: quantos cartões de `LARGURA_MINIMA_DO_CARTAO_DA_REGRA` cabem,
+ * nunca mais que os cartões do grupo (coluna sem cartão seria faixa vazia) e ao menos 1. O espaço que sobra alarga os
+ * cartões, que dividem a linha inteira.
+ */
+export function colunasDoGrupo(largura: number, cartoes: number): number {
+  const cabem = Math.floor((largura + VAO_DOS_CARTOES_DA_REGRA) / (LARGURA_MINIMA_DO_CARTAO_DA_REGRA + VAO_DOS_CARTOES_DA_REGRA));
+  return Math.max(1, Math.min(cartoes, cabem));
 }
 
 /** Textos fixos da tela de Configurações › Regras de atenção (a tela não escreve texto próprio). */
 export const TEXTOS_DAS_REGRAS = {
   titulo: 'Regras de atenção',
   descricao: 'Escolha quando a atualização ou o treino de um aluno deve chamar a sua atenção. O número é seu: o app não sugere nenhum.',
-  cartao: 'Me avise quando',
+  saibaMais: 'Saiba mais',
   adicionarPergunta: 'Adicionar outra pergunta',
   verQuestionarios: 'Ver questionários',
   erroDeCarga: 'Não foi possível carregar as regras de atenção.',
@@ -287,10 +316,9 @@ export const regrasDoModelo = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeR
 /** O modelo está ligado quando tem ao menos uma regra ligada. */
 export const modeloLigado = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeRegraDeAtencao) => rascunho.some((r) => r.tipo === tipo && r.ativa);
 
-/** Resumo da faixa do cartão: "Nenhuma regra ligada", "1 de 6 ligada", "2 de 6 ligadas" (por modelo). */
+/** Resumo do topo da tela, por modelo: "0 de 7 ligadas", "1 de 7 ligada", "2 de 7 ligadas" (07/12: o mesmo formato com zero). */
 export function resumoDasRegras(rascunho: readonly RegraEmEdicao[]): string {
   const n = TIPOS_DE_REGRA.filter((t) => modeloLigado(rascunho, t)).length;
-  if (n === 0) return 'Nenhuma regra ligada';
   return `${n} de ${TIPOS_DE_REGRA.length} ${n === 1 ? 'ligada' : 'ligadas'}`;
 }
 

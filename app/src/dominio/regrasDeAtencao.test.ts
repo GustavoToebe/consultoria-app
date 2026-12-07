@@ -3,9 +3,10 @@ import { resolve } from 'node:path';
 
 import type { PerguntaDaRegra, RegraDeAtencao } from '../api/tipos';
 import {
-  alternarModelo, arranjoDasRegras, corpoDoLote, ehTipoDeRegra, errosDasRegras, errosDoLoteDaApi, juntarPerguntas, legendaDaRegra, MODELOS_DE_REGRA, modeloLigado,
+  alternarModelo, colunasDoGrupo, comoFuncionaAoLado, corpoDoLote, GRUPOS_DE_REGRA, ehTipoDeRegra, errosDasRegras, errosDoLoteDaApi, juntarPerguntas, legendaDaRegra, MODELOS_DE_REGRA, modeloLigado,
   fraseDaRegra, motivoDoTeto, novaRegra, perguntaDaRegra, perguntaFora, perguntasDoModelo, rascunhoDasRegras, rascunhoMudou, regrasDoModelo,
   resumoDasRegras, rotuloDaPergunta, temErros, textoDaLeitura, textoDaRegra, textoDosQuestionarios, TIPOS_DE_REGRA,
+  TIPOS_NA_ORDEM_DA_TELA,
   vaiNoLote, type RegraEmEdicao,
 } from './regrasDeAtencao';
 
@@ -53,13 +54,26 @@ describe('modelos', () => {
     for (const t of TIPOS_DE_REGRA) expect(fraseDaRegra(t, '').depois === null).toBe(MODELOS_DE_REGRA[t].campo === null);
   });
 
-  test('arranjo pela área da Tela: lateral ao lado e 2 colunas a partir de 1280; 3 na ultralarga; 1 coluna abaixo', () => {
-    expect(arranjoDasRegras('compacta', 0)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('compacta', 358)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('normal', 1279)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('normal', 1280)).toEqual({ lado: true, colunas: 2 });
-    expect(arranjoDasRegras('larga', 2000)).toEqual({ lado: true, colunas: 2 });
-    expect(arranjoDasRegras('ultralarga', 2804)).toEqual({ lado: true, colunas: 3 });
+  test('grupos da tela: cada modelo em um grupo só, na ordem dos modelos (a do Tab e do foco no primeiro erro)', () => {
+    expect(TIPOS_NA_ORDEM_DA_TELA).toEqual(TIPOS_DE_REGRA);
+    expect(new Set(TIPOS_NA_ORDEM_DA_TELA).size).toBe(TIPOS_DE_REGRA.length);
+    expect(GRUPOS_DE_REGRA.map((g) => [g.titulo, g.tipos])).toEqual([
+      ['Respostas do questionário', ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM']],
+      ['Dados do aluno', ['PESO_MUDOU', 'POUCOS_TREINOS']],
+      ['O aluno marcou ou escreveu', ['ITEM_MARCADO', 'NOTA_NO_TREINO']],
+    ]);
+  });
+
+  test('"Como funciona" ao lado a partir de 2 cartões + vão + 360 da área; colunas do grupo até o número de cartões', () => {
+    expect(comoFuncionaAoLado(0)).toBe(false);
+    expect(comoFuncionaAoLado(967)).toBe(false);
+    expect(comoFuncionaAoLado(968)).toBe(true);
+    expect(colunasDoGrupo(0, 3)).toBe(1);
+    expect(colunasDoGrupo(575, 3)).toBe(1);
+    expect(colunasDoGrupo(576, 3)).toBe(2);
+    expect(colunasDoGrupo(872, 3)).toBe(3);
+    expect(colunasDoGrupo(2400, 3)).toBe(3);
+    expect(colunasDoGrupo(2400, 2)).toBe(2);
   });
 
   test('os textos usam o operador inclusivo: nada de "abaixo de", "mais de" ou "menos de"', () => {
@@ -199,7 +213,7 @@ describe('rascunho', () => {
     expect(regrasDoModelo(r, 'NOTA_ABAIXO').map((x) => x.id)).toEqual(['r1', 'r2']);
     expect(modeloLigado(r, 'NOTA_ABAIXO')).toBe(true);
     expect(modeloLigado(r, 'PESO_MUDOU')).toBe(false);
-    expect(resumoDasRegras([])).toBe('Nenhuma regra ligada');
+    expect(resumoDasRegras([])).toBe('0 de 7 ligadas');
     expect(resumoDasRegras(r)).toBe('1 de 7 ligada');
     expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 7 ligadas');
   });
