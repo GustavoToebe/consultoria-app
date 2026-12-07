@@ -147,15 +147,15 @@ function TituloDoDia({ grupo }: { grupo: GrupoDoDia }) {
 }
 
 /**
- * Quando (só a hora: o dia é o subtítulo do grupo), Quem, Ação e Resumo, cada uma com teto (80, 260, 380 e 640 px): em
- * 1920 ou 3440 px o olho não atravessa meia tela entre o nome e a ação, e o que sobra fica no fim da linha, não entre as
- * colunas (o `justifyContent` padrão). Os mínimos somam bem menos que os 760 px do corte para cartões.
+ * Quando (só a hora: o dia é o subtítulo do grupo), Quem, Ação e Resumo: a hora tem largura fixa e as outras três dividem a
+ * linha por proporção (1 : 1,4 : 2), sem teto (regra "sem faixa vazia", 07/12). Os mínimos somam bem menos que os 760 px do corte
+ * para cartões.
  */
 const COLUNAS = [
   { chave: 'quando', titulo: 'Quando', estilo: { width: 80, flexShrink: 0 } },
-  { chave: 'quem', titulo: 'Quem', estilo: { flex: 1, minWidth: 180, maxWidth: 260 } },
-  { chave: 'acao', titulo: 'Ação', estilo: { flex: 1.4, minWidth: 200, maxWidth: 380 } },
-  { chave: 'resumo', titulo: 'Resumo', estilo: { flex: 2, minWidth: 160, maxWidth: 640 } },
+  { chave: 'quem', titulo: 'Quem', estilo: { flex: 1, minWidth: 180 } },
+  { chave: 'acao', titulo: 'Ação', estilo: { flex: 1.4, minWidth: 200 } },
+  { chave: 'resumo', titulo: 'Resumo', estilo: { flex: 2, minWidth: 160 } },
 ] as const;
 
 const estilos = StyleSheet.create({

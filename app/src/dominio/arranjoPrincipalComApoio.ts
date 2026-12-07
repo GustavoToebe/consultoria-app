@@ -35,15 +35,14 @@ export const larguraDoApoioPorArea = (area: number | null): number => larguraDoA
 export const apoioGruda = (alturaDoApoio: number, alturaDisponivel: number): boolean => alturaDoApoio <= alturaDisponivel;
 
 /**
- * Formulário + prévia ao lado das páginas de Configurações (Aviso para quem sumiu, 07/12, Gustavo): pela largura útil MEDIDA
- * da área do item (`useAreaDaTela`, ao lado do menu e da lista de Configurações), nunca pela faixa nem por teto fixo.
- * Duas colunas sempre que cabem a principal mínima, o vão e a prévia mínima (952 de largura útil, ~984 de área com o recuo
- * de 16 dos dois lados); a principal cresce primeiro, até 760, e depois a prévia, de 360 até 420 (regra das colunas de
- * 28/11). O bloco para na soma (1212); a sobra fica do lado que o layout de Configurações manda (`useAlinhamentoDoBloco`).
+ * Formulário + prévia ao lado das páginas de Configurações (Aviso para quem sumiu, 07/12): pela largura útil MEDIDA da área
+ * do item (`useAreaDaTela`, ao lado do menu e da lista de Configurações), nunca pela faixa. Duas colunas sempre que cabem a
+ * principal mínima, o vão e a prévia mínima (952 de largura útil). Regra "sem faixa vazia" (07/12, que substitui os tetos de
+ * 760 e 420): a largura útil, tirado o vão, se divide por PROPORÇÃO, 1,2 para a principal e 1 para a prévia (que não passa
+ * de baixo de 360); o bloco é a largura toda, sem sobra.
  */
-export const PRINCIPAL_MAXIMA_COM_PREVIA = 760;
 export const PREVIA_MINIMA = 360;
-export const PREVIA_MAXIMA = 420;
+export const PROPORCAO_DA_PRINCIPAL = 1.2;
 export const LARGURA_MINIMA_COM_PREVIA = MINIMO_DA_PRINCIPAL + VAO_DA_PRINCIPAL + PREVIA_MINIMA;
 
 export interface ColunasComPrevia { principal: number; previa: number; bloco: number }
@@ -53,9 +52,10 @@ export function colunasComPrevia(largura: number): ColunasComPrevia | null {
   // Pixel inteiro para baixo: com a sobra fracionária da medida, a soma nunca passa da área e a `PrincipalComApoio` não empilha.
   const util = Math.floor(largura);
   if (!(util >= LARGURA_MINIMA_COM_PREVIA)) return null;
-  const principal = Math.min(PRINCIPAL_MAXIMA_COM_PREVIA, util - VAO_DA_PRINCIPAL - PREVIA_MINIMA);
-  const previa = Math.min(PREVIA_MAXIMA, util - VAO_DA_PRINCIPAL - principal);
-  return { principal, previa, bloco: principal + VAO_DA_PRINCIPAL + previa };
+  const livre = util - VAO_DA_PRINCIPAL;
+  // A principal nunca fica abaixo do mínimo (senão a `PrincipalComApoio` empilharia): em 952 a prévia é a mínima.
+  const previa = Math.min(livre - MINIMO_DA_PRINCIPAL, Math.max(PREVIA_MINIMA, Math.floor(livre / (PROPORCAO_DA_PRINCIPAL + 1))));
+  return { principal: livre - previa, previa, bloco: util };
 }
 
 export function arranjoPrincipalComApoio(

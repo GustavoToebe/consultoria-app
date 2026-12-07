@@ -6,17 +6,14 @@ import { Cabecalho } from '../../../ui/Cabecalho';
 import { Tela } from '../../../ui/Tela';
 import { TrocarSenha } from '../../../ui/TrocarSenha';
 
-/**
- * Largura máxima de cada cartão (Gustavo, 28/11: ~560 px). Dois lado a lado pedem 2 × 560 + o vão = 1144 px de área; abaixo
- * disso eles empilham sozinhos pelo `flexWrap`, sem medir. Os campos nunca esticam além do cartão.
- */
-const LARGURA_DO_CARTAO = 560;
+/** Base de cada cartão: dois lado a lado a partir de 2 × 360 + o vão; abaixo disso empilham pelo `flexWrap`. */
+const BASE_DO_CARTAO = 360;
 const VAO = espaco(3);
 
 /**
  * Meus dados (28/11): dois cartões, "Seus dados" (o e-mail de entrada só leitura na primeira linha, nome, telefone e o
- * perfil da equipe como selo) e "Trocar senha" (some sem conexão). Lado a lado e alinhados à esquerda; a sobra da área
- * fica à direita, vazia. Na mesma linha os dois têm a mesma altura e os botões, no rodapé, ficam na mesma base.
+ * perfil da equipe como selo) e "Trocar senha" (some sem conexão). Lado a lado e dividindo a área toda por igual (regra
+ * "sem faixa vazia", 07/12: sem teto de 560). Na mesma linha os dois têm a mesma altura e os botões, no rodapé, ficam na mesma base.
  * Aberta pelo cartão do usuário e por Configurações › Meus dados.
  */
 export function TelaMeusDados() {
@@ -33,5 +30,5 @@ export function TelaMeusDados() {
 
 const estilos = StyleSheet.create({
   cartoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: VAO },
-  cartao: { width: '100%', maxWidth: LARGURA_DO_CARTAO },
+  cartao: { flexGrow: 1, flexShrink: 1, flexBasis: BASE_DO_CARTAO, minWidth: 0 },
 });

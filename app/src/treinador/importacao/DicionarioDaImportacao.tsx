@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { dataParaTela } from '../../dominio/formatos';
 import { rotuloDoTipoDoApelido, textoDoErroDaImportacao } from '../../dominio/importacaoAssistida';
@@ -74,9 +75,11 @@ export function DicionarioDaImportacao() {
             ...(podeRemover ? [{
               chave: 'acao', titulo: 'Ação', largura: 140, acao: true, alinhar: 'direita' as const,
               render: (a: ApelidoDto) => (
+                <View style={{ alignItems: 'flex-end' }}>
                 <Botao rotulo="Remover" rotuloAcessivel={`Remover “${a.termoOriginal}” do dicionário`} tipo="perigoTexto" Icone={Trash2}
                   carregando={removendo === a.id} desabilitado={!!removendo && removendo !== a.id} motivo="Removendo outro termo…"
                   aoTocar={() => setRemover(a)} />
+                </View>
               ),
             }] : []),
           ]}

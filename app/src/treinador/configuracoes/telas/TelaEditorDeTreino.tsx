@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import type { ModoDoEditor } from '../../../dominio/preferencias';
-import { LARGURA_FORMULARIO } from '../../../tema/tokens';
 import { Escolha } from '../../../ui/Escolha';
 import { MensagemErro } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
@@ -25,7 +24,7 @@ const OPCOES: { valor: ModoDoEditor; rotulo: string }[] = [
 export function TelaEditorDeTreino() {
   return (
     <TelaDaConsultoria titulo="Editor de treino" descricao="Como o editor de treino abre para quem ainda não escolheu o próprio modo."
-      largura={LARGURA_FORMULARIO} formulario={(p) => <FormEditorDeTreino {...p} />} />
+      formulario={(p) => <FormEditorDeTreino {...p} />} />
   );
 }
 

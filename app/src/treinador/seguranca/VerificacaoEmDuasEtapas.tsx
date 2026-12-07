@@ -138,13 +138,15 @@ export function VerificacaoEmDuasEtapas() {
 
   return (
     <Cartao titulo="Verificação em duas etapas" descricao="Além da senha, o login pede um código de 6 dígitos de um aplicativo autenticador.">
-      <View style={estilos.linhaDeSelo}>
-        <Selo texto={ativa ? 'Ativa' : 'Desativada'} tipo={ativa ? 'sucesso' : 'neutro'} />
-        {ativa ? <Texto variante="suave">{textoDosCodigos(status.dados.codigosRestantes)}</Texto> : null}
+      {/* Estado à esquerda e a ação à direita: a linha ocupa a largura do cartão (regra "sem faixa vazia", 07/12). */}
+      <View style={estilos.estado}>
+        <View style={estilos.linhaDeSelo}>
+          <Selo texto={ativa ? 'Ativa' : 'Desativada'} tipo={ativa ? 'sucesso' : 'neutro'} />
+          {ativa ? <Texto variante="suave">{textoDosCodigos(status.dados.codigosRestantes)}</Texto> : null}
+        </View>
+        {etapa === 'repouso' && !ativa ? <Botao rotulo="Ativar verificação em duas etapas" aoTocar={() => setEtapa('senha')} /> : null}
+        {etapa === 'repouso' && ativa ? <Botao rotulo="Desativar verificação em duas etapas" tipo="perigoTexto" aoTocar={() => setEtapa('desativar')} /> : null}
       </View>
-
-      {etapa === 'repouso' && !ativa ? <Botao rotulo="Ativar verificação em duas etapas" aoTocar={() => setEtapa('senha')} /> : null}
-      {etapa === 'repouso' && ativa ? <Botao rotulo="Desativar verificação em duas etapas" tipo="perigoTexto" aoTocar={() => setEtapa('desativar')} /> : null}
 
       {etapa === 'senha' ? (
         <>
@@ -160,6 +162,8 @@ export function VerificacaoEmDuasEtapas() {
 
       {etapa === 'configurar' && preparacao ? (
         <>
+          <View style={estilos.colunas}>
+            <View style={estilos.colunaDoPasso}>
           <Texto variante="secao" nivel={3}>1. Adicione ao autenticador</Texto>
           <Texto variante="suave">
             Escaneie o QR code com o aplicativo (Google Authenticator, Microsoft Authenticator, Authy…). No próprio celular, use o botão
@@ -180,6 +184,8 @@ export function VerificacaoEmDuasEtapas() {
                 }} />
             ) : null}
           </LinhaDeAcoes>
+            </View>
+            <View style={estilos.colunaDoPasso}>
           <Texto variante="secao" nivel={3}>2. Confirme o código</Texto>
           <Texto variante="suave">Ao ativar, as outras sessões abertas com a sua conta são encerradas. Esta continua.</Texto>
           <Campo rotulo="Código de 6 dígitos" valor={codigo} aoMudar={setCodigo} numerico inputMode="numeric"
@@ -190,6 +196,8 @@ export function VerificacaoEmDuasEtapas() {
               motivo="Digite o código de 6 dígitos que o aplicativo mostra." />
             <Botao rotulo="Cancelar" tipo="fantasma" aoTocar={voltar} />
           </LinhaDeAcoes>
+            </View>
+          </View>
         </>
       ) : null}
 
@@ -220,6 +228,9 @@ function textoDosCodigos(restantes: number): string {
 }
 
 const estilos = StyleSheet.create({
+  estado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
+  colunas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3) },
+  colunaDoPasso: { flexGrow: 1, flexBasis: 320, gap: espaco(1.5) },
   linhaDeSelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   centro: { alignItems: 'center', paddingVertical: espaco(1) },
   codigos: { gap: espaco(0.5) },
