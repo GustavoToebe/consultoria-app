@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.completa;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AcessoAutomaticoDoAluno;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.LimiteDoTreinador;
@@ -81,8 +82,10 @@ import java.util.UUID;
  * relê o arquivo, confere o hash (arquivo + respostas), trava a consultoria e grava tudo numa transação: alunos sem
  * convite (vaga do plano conferida por aluno ativo novo), pesos, exercícios novos, e por aluno uma pasta com o treino e a
  * dieta <b>em rascunho</b>. Nada é publicado. Toda linha criada leva o {@code importacao_id} (V049), que o "Desfazer"
- * usa. Um único evento de auditoria ({@code IMPORTACAO_CONCLUIDA}, resumo fixo), como a importação de uma aba; os
- * serviços com {@code @Auditar} não são chamados.
+ * usa. Um evento de auditoria da importação ({@code IMPORTACAO_CONCLUIDA}, resumo fixo), como a importação de uma aba; os
+ * serviços com {@code @Auditar} não são chamados. O aluno novo ganha o acesso pelo e-mail como no {@code POST /alunos}
+ * ({@link AcessoAutomaticoDoAluno#liberarNaImportacao}, com {@code ALUNO_ACESSO_LIBERADO} por aluno, sem mandar e-mail; D4); o
+ * e-mail de outra conta vira aviso na linha ({@code avisos}) e o aluno fica sem acesso. Quem já existia não ganha conta (D16).
  *
  * <p>Cada parte exige a permissão dela (conferida antes de qualquer efeito, porque a montagem já a deixa de fora):
  * pesos {@code ALUNO_SENSIVEL_ALTERAR}; objetivo e observações do aluno também; exercícios {@code BIBLIOTECA_ALTERAR};
@@ -110,6 +113,7 @@ public class GravacaoDaPlanilha {
     private final ReceitaService receitas;
     private final PlanoDaConsultoria plano;
     private final LimiteDoTreinador limiteDoTreinador;
+    private final AcessoAutomaticoDoAluno acessoAutomatico;
     private final ConsultoriaRepository consultorias;
     private final Auditoria auditoria;
     private final VideoUrls videos;
@@ -127,9 +131,10 @@ public class GravacaoDaPlanilha {
                               PlanoDietaRepository dietas, ImportacaoRepository importacoes, ReceitaService receitas,
                               PlanoDaConsultoria plano, ConsultoriaRepository consultorias, Auditoria auditoria,
                               VideoUrls videos, ValidadorTreino validador, JsonMapper json, GuardaDasRespostas guarda,
-                              LimiteDoTreinador limiteDoTreinador, LinhasDaImportacao linhas, EntityManager entityManager,
-                              PlatformTransactionManager transacoes) {
+                              LimiteDoTreinador limiteDoTreinador, AcessoAutomaticoDoAluno acessoAutomatico,
+                              LinhasDaImportacao linhas, EntityManager entityManager, PlatformTransactionManager transacoes) {
         this.limiteDoTreinador = limiteDoTreinador;
+        this.acessoAutomatico = acessoAutomatico;
         this.linhas = linhas;
         this.entityManager = entityManager;
         this.leituraDaConsultoria = new TransactionTemplate(transacoes);
@@ -219,6 +224,8 @@ public class GravacaoDaPlanilha {
         Session sessao = entityManager.unwrap(Session.class);
         sessao.setJdbcBatchSize(LOTE);
         Montagem m;
+        // Os alunos novos e a linha de cada um, para liberar o acesso depois do flush (a regra grava o usuário com flush).
+        Map<Aluno, Integer> paraAcesso = new LinkedHashMap<>();
         try {
             // Os exercícios primeiro, num lote; a montagem roda de novo para os treinos ligarem aos ids novos.
             for (ExercicioNovo e : antes.exerciciosNovos()) {
@@ -256,6 +263,7 @@ public class GravacaoDaPlanilha {
                 aluno.marcarImportacao(id);
                 alunos.save(aluno);
                 novos.put(a.dono(), aluno.getId());
+                paraAcesso.put(aluno, a.linha() == null ? 0 : a.linha()); // sem linha: o aluno veio do nome da aba (sem e-mail)
             }
             for (PesoNovo p : m.pesos()) {
                 RegistroPeso peso = new RegistroPeso(alunoDe(p.dono(), novos), p.data(), p.kg(), p.observacao(), eu.usuarioId());
@@ -290,12 +298,19 @@ public class GravacaoDaPlanilha {
         } finally {
             sessao.setJdbcBatchSize(null);
         }
+        List<Erro> avisos = new ArrayList<>();
+        paraAcesso.forEach((aluno, linha) -> {
+            String aviso = acessoAutomatico.liberarNaImportacao(aluno);
+            if (aviso != null && avisos.size() < ERROS_GUARDADOS) {
+                avisos.add(new Erro(linha, "email", aviso));
+            }
+        });
         // As respostas ficam guardadas na consultoria e voltam marcadas na próxima análise (as de suplemento, só com a
         // dieta, como na análise). Na mesma transação: se a confirmação desfaz, elas também.
         guarda.guardar(respostas, leitura, AcessoAtual.pode("PASTA_ALTERAR") && AcessoAtual.pode("DIETA_ALTERAR"));
         auditoria.registrarEvento("IMPORTACAO_CONCLUIDA", "IMPORTACAO", id, "Importou dados de planilha completa.");
         return new Confirmacao(id, situacao, criacao(m, criacao.exercicios()), m.partesPuladas(), validacao(m),
-                m.problemas().size(), porTipo(m.problemas()));
+                m.problemas().size(), porTipo(m.problemas()), avisos);
     }
 
     /**

@@ -68,6 +68,12 @@ public class CodigoLoginEmailRepositorio {
                 usuarioId, finalidade.name(), maximo);
     }
 
+    /** Há código pedido e não usado, em qualquer finalidade, vencido ou não (o "Desfazer" da planilha completa trata a conta como tentada). */
+    public boolean existe(UUID usuarioId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from codigo_login_email where usuario_id = ?)",
+                Boolean.class, usuarioId));
+    }
+
     /** Apaga todos os códigos do usuário (anonimização: o {@code usuario} fica, então o cascade do banco não roda). */
     public void apagarDoUsuario(UUID usuarioId) {
         jdbc.update("delete from codigo_login_email where usuario_id = ?", usuarioId);
