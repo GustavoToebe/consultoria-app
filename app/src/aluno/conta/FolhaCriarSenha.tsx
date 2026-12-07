@@ -17,6 +17,7 @@ import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { UsuarioParaOGerenciador } from '../../ui/TrocarSenha';
+import { DICA_DE_SPAM } from '../../dominio/dicaDeSpam';
 import { MOTIVO_AGUARDAR_REENVIO, useReenvioDoCodigo } from './useReenvioDoCodigo';
 
 /**
@@ -87,6 +88,7 @@ export function FolhaCriarSenha({ aoFechar, aoCriar }: { aoFechar: () => void; a
         {reenvio.pedido ? (
           <>
             <Texto variante="suave" accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_SENHA}</Texto>
+            <Texto variante="suave">{DICA_DE_SPAM}</Texto>
             <Campo rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={(t) => setCodigo(normalizarCodigoOtp(t))} mono
               inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false} />
             <LinhaDeAcoes>

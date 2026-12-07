@@ -22,6 +22,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { LinhaDaConta } from './SecaoDaConta';
+import { DICA_DE_SPAM } from '../../dominio/dicaDeSpam';
 import { MOTIVO_AGUARDAR_REENVIO, useReenvioDoCodigo } from './useReenvioDoCodigo';
 
 /**
@@ -132,6 +133,7 @@ export function LinhaExcluirConta({ temSenha }: { temSenha: boolean | null }) {
             {reenvio.pedido ? (
               <>
                 <Texto variante="suave" accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_EXCLUSAO}</Texto>
+                <Texto variante="suave">{DICA_DE_SPAM}</Texto>
                 <Campo rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={credencial} aoMudar={(t) => setCredencial(normalizarCodigoOtp(t))} mono
                   inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false} />
               </>
