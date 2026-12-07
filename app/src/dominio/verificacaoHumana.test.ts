@@ -10,7 +10,6 @@ import {
   navegacaoPermitida,
   ORIGEM_DO_WIDGET,
   reagirAoWidget,
-  rotuloDoEnvio,
   siteKeyValida,
   TOKEN_MAXIMO,
 } from './verificacaoHumana';
@@ -71,7 +70,9 @@ describe('mensagens do WebView', () => {
 
   it('lê a altura dentro de limites e ignora a que não é número', () => {
     expect(lerMensagemDoWidget('{"tipo":"altura","altura":120.2}')).toEqual({ tipo: 'altura', altura: 121 });
-    expect(lerMensagemDoWidget('{"tipo":"altura","altura":10}')).toEqual({ tipo: 'altura', altura: 65 });
+    // Quadro escondido (`interaction-only`): 0 chega ao app e a área colapsa; altura pequena não vira mais 65.
+    expect(lerMensagemDoWidget('{"tipo":"altura","altura":0}')).toEqual({ tipo: 'altura', altura: 0 });
+    expect(lerMensagemDoWidget('{"tipo":"altura","altura":10}')).toEqual({ tipo: 'altura', altura: 10 });
     expect(lerMensagemDoWidget('{"tipo":"altura","altura":99999}')).toEqual({ tipo: 'altura', altura: 500 });
     expect(lerMensagemDoWidget('{"tipo":"altura","altura":"80"}')).toBeNull();
     expect(lerMensagemDoWidget('{"tipo":"altura","altura":-5}')).toBeNull();
@@ -111,6 +112,14 @@ describe('página do WebView', () => {
     const html = htmlDoWidget(CHAVE, 'dark') as string;
     expect(html).toContain('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit');
     expect(html).toContain('ReactNativeWebView.postMessage');
+  });
+
+  it('só mostra o quadro quando a Cloudflare pede interação e avisa também a altura 0', () => {
+    const html = htmlDoWidget(CHAVE, 'dark') as string;
+    expect(html).toContain("appearance: 'interaction-only'");
+    // Avisa toda mudança de altura (inclusive para 0), nunca só a maior que 0.
+    expect(html).toContain("if (h !== ultima) { ultima = h; avisar({ tipo: 'altura', altura: h }); }");
+    expect(html).not.toContain('if (h > 0)');
   });
 
   it('põe a chave e o tema como strings JSON escapadas', () => {
@@ -196,13 +205,9 @@ describe('botão de envio', () => {
     expect(aguardandoVerificacao(true, '')).toBe(true);
     expect(aguardandoVerificacao(true, 'token')).toBe(false);
     expect(aguardandoVerificacao(false, null)).toBe(false);
+    expect(aguardandoVerificacao(true, undefined)).toBe(true);
   });
 
-  it('mostra "Verificando…" enquanto espera o token e o rótulo normal nos outros casos', () => {
-    expect(rotuloDoEnvio('Entrar', true, false)).toBe('Verificando…');
-    expect(rotuloDoEnvio('Entrar', false, false)).toBe('Entrar');
-    expect(rotuloDoEnvio('Entrar', true, true)).toBe('Entrar');
-  });
 });
 
 describe('erro de verificação da API', () => {

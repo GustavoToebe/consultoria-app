@@ -240,7 +240,7 @@ test('envio: Enter e clique não duplicam o login; erro de credencial genérico 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('verificação de segurança que não carrega: botão espera com o motivo, Enter não envia e "Tentar de novo" solta', async ({ page }) => {
+test('verificação de segurança que não carrega: botão travado com o motivo, Enter não envia e "Tentar de novo" solta', async ({ page }) => {
   let ligada = true;
   let consultas = 0;
   const { pedidos, errosDaPagina } = await simularApi(page, {
@@ -252,9 +252,10 @@ test('verificação de segurança que não carrega: botão espera com o motivo, 
   await page.goto('/treinador/entrar');
   // O script da Cloudflare não carrega (o teste bloqueia hosts externos): o widget avisa e oferece tentar de novo.
   await expect(page.getByText('Não foi possível carregar a verificação de segurança.')).toBeVisible();
-  const verificando = page.getByRole('button', { name: 'Verificando…' });
-  await expect(verificando).toBeDisabled();
-  await expect(page.getByText('Confirmando que você é uma pessoa.')).toBeVisible();
+  // O botão mantém o rótulo normal (nunca "Verificando…") e explica o que fazer; a linha "Confirmando…" não existe mais.
+  await expect(botaoEntrar(page)).toBeDisabled();
+  await expect(page.getByText('A verificação de segurança não carregou. Veja o aviso acima.')).toBeVisible();
+  await expect(page.getByText('Confirmando que você é uma pessoa.')).toHaveCount(0);
   await campoEmail(page).fill(EMAIL);
   await campoSenha(page).fill(SENHA);
   await campoSenha(page).press('Enter');

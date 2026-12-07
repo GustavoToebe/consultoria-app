@@ -13,7 +13,7 @@ import {
   TEXTO_ATIVAR_CONVITE_COM_CODIGO, textoDoErroDoOtp, type ErroDoPedidoDoCodigo, type EtapaDoOtp,
 } from '../dominio/otpAluno';
 import { errosDaNovaSenha, pedeNovaSenha } from '../dominio/senhaProvisoria';
-import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../dominio/verificacaoHumana';
+import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
@@ -115,7 +115,8 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
     focarPrimeiroComErro(locais, refs);
   };
 
-  const enviar = async () => {
+  // `tokenQueChegou`: o envio esperou o token (toque antes de ele chegar) e roda de novo com ele.
+  const enviar = async (tokenQueChegou?: string) => {
     if (travaDoEnvio.current) return;
     const locais: Record<string, string> = {};
     if (criarSenha) {
@@ -131,8 +132,9 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
       mostrar(locais, null);
       return;
     }
-    // O Enter nos campos chama `enviar` sem passar pelo botão desabilitado.
-    if (verificacao.aguardando) return;
+    const token = tokenQueChegou ?? verificacao.token;
+    // Sem o token ainda (o quadro quase nunca aparece): o botão carrega e o envio sai quando ele chegar.
+    if (verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
     travaDoEnvio.current = true;
     setEnviando(true);
     setErro(null);
@@ -141,7 +143,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
     // Marcado antes: a sessão pode virar "autenticado" (e o efeito do aviso rodar) antes de o `await` voltar.
     entrouAqui.current = true;
     try {
-      await sessao.entrar(email, senha, pedirCodigo ? normalizarCodigo(codigo) : undefined, verificacao.token ?? undefined,
+      await sessao.entrar(email, senha, pedirCodigo ? normalizarCodigo(codigo) : undefined, token ?? undefined,
         criarSenha ? novaSenha : undefined);
       router.replace('/');
     } catch (e) {
@@ -190,7 +192,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
             {/* O e-mail do passo anterior, para o gerenciador salvar a senha nova na conta certa (oculto, só na web). */}
             <UsuarioParaOGerenciador email={email} />
             <CampoSenha ref={refRepetida} rotulo="Repita a nova senha" valor={repetida} aoMudar={setRepetida} erro={campos.repetida}
-              autoComplete="new-password" textContentType="newPassword" onSubmitEditing={enviar} returnKeyType="go" />
+              autoComplete="new-password" textContentType="newPassword" onSubmitEditing={() => void enviar()} returnKeyType="go" />
           </>
         ) : (
           <>
@@ -199,7 +201,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
               onSubmitEditing={() => refSenha.current?.focus()} submitBehavior="submit" />
             <View>
               <CampoSenha ref={refSenha} rotulo="Senha" valor={senha} aoMudar={setSenha} erro={campos.senha} autoComplete="current-password"
-                textContentType="password" onSubmitEditing={enviar} returnKeyType="go" />
+                textContentType="password" onSubmitEditing={() => void enviar()} returnKeyType="go" />
               {/* Junto do campo a que se refere, antes da verificação e do botão. */}
               <View style={estilos.junto}>
                 <LinkTexto href="/esqueci-senha" texto="Esqueci minha senha" />
@@ -208,16 +210,17 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
             {pedirCodigo ? (
               <Campo ref={refCodigo} rotulo="Código de verificação" valor={codigo} aoMudar={setCodigo} erro={campos.codigoMfa} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code"
                 textContentType="oneTimeCode" ajuda="Do aplicativo autenticador. Sem o celular, use um código de recuperação."
-                onSubmitEditing={enviar} returnKeyType="go" />
+                onSubmitEditing={() => void enviar()} returnKeyType="go" />
             ) : null}
           </>
         )}
         {erro ? <MensagemErro texto={erro} /> : null}
         {verificacao.exigida ? (
-          <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir} />
+          <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}
+            aoFalhar={verificacao.aoFalhar} />
         ) : null}
-        <BotaoPublico rotulo={rotuloDoEnvio(criarSenha ? 'Salvar e entrar' : 'Entrar', verificacao.aguardando, enviando)} aoTocar={enviar}
-          carregando={enviando} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+        <BotaoPublico rotulo={criarSenha ? 'Salvar e entrar' : 'Entrar'} aoTocar={() => void enviar()}
+          carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
       </Cartao>
       <View style={estilos.links}>
         {criarSenha ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
@@ -309,15 +312,16 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     if (campos.email) setCampos({});
   };
 
-  const pedir = async () => {
+  const pedir = async (tokenQueChegou?: string) => {
     if (travaDoEnvio.current) return;
     const problema = erroDoEmail(email);
     if (problema) {
       mostrar({ email: problema }, null);
       return;
     }
-    // O Enter no campo chama `pedir` sem passar pelo botão desabilitado.
-    if (verificacao.aguardando) return;
+    const token = tokenQueChegou ?? verificacao.token;
+    // Sem o token ainda: o botão carrega e o pedido sai quando ele chegar.
+    if (verificacao.adiarSemToken(token, (t) => void pedir(t))) return;
     const reenvio = etapa === 'codigo';
     travaDoEnvio.current = true;
     setEnviando('pedir');
@@ -325,7 +329,9 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     setCampos({});
     let falha: unknown;
     try {
-      await solicitarCodigoDeAcesso({ email: normalizarEmailDeAcesso(email), turnstileToken: verificacao.token ?? undefined });
+      await solicitarCodigoDeAcesso({ email: normalizarEmailDeAcesso(email), turnstileToken: token ?? undefined });
+      // `pedir` só roda no toque ou quando o token chega; o compilador vê a ação guardada no hook e supõe o render.
+      // eslint-disable-next-line react-hooks/purity
       const instante = Date.now();
       setPedidoEm(instante);
       setAgora(instante);
@@ -400,8 +406,10 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
   };
 
   const widget = verificacao.exigida ? (
-    <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir} />
+    <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}
+      aoFalhar={verificacao.aoFalhar} />
   ) : null;
+  const pedindo = enviando === 'pedir' || verificacao.esperandoToken;
 
   if (etapa === 'email') {
     return (
@@ -415,8 +423,8 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
           </View>
           {erro?.tipo === 'generico' ? <MensagemErro texto={erro.texto} /> : null}
           {widget}
-          <BotaoPublico rotulo={rotuloDoEnvio('Enviar código', verificacao.aguardando, enviando === 'pedir')} aoTocar={() => void pedir()}
-            carregando={enviando === 'pedir'} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+          <BotaoPublico rotulo="Enviar código" aoTocar={() => void pedir()}
+            carregando={pedindo} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
         </Cartao>
         <View style={estilos.links}>
           <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />
@@ -427,7 +435,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     );
   }
 
-  const motivoDoReenvio = esperando ? MOTIVO_AGUARDAR_REENVIO : verificacao.aguardando ? MOTIVO_VERIFICANDO : undefined;
+  const motivoDoReenvio = esperando ? MOTIVO_AGUARDAR_REENVIO : verificacao.falhou ? MOTIVO_VERIFICACAO_FALHOU : undefined;
   return (
     <TelaPublica titulo="Digite o código" subtitulo={avisoDoCodigoEnviado(email)}>
       <Cartao>
@@ -443,7 +451,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
       <View style={estilos.links}>
         {/* A verificação do reenvio só quando ele pode ser pedido: durante a contagem não há o que verificar. */}
         {esperando ? null : widget}
-        <Botao tipo="fantasma" cheio rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={enviando === 'pedir'}
+        <Botao tipo="fantasma" cheio rotulo={rotuloDoPedirOutro(segundos)} aoTocar={() => void pedir()} carregando={pedindo}
           desabilitado={!!motivoDoReenvio} motivo={motivoDoReenvio} />
         <Botao tipo="fantasma" cheio rotulo="Usar outro e-mail" aoTocar={outroEmail} />
         <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_SENHA} aoTocar={aoUsarSenha} />

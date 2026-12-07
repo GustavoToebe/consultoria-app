@@ -54,11 +54,11 @@ async function irParaASegundaParteDaInscricao(page: Page) {
 }
 
 const TELAS = [
-  { nome: 'entrar do aluno', caminho: '/aluno/entrar' },
-  { nome: 'entrar do treinador', caminho: '/treinador/entrar' },
-  { nome: 'esqueci a senha', caminho: '/esqueci-senha' },
-  { nome: 'cadastro', caminho: '/cadastro' },
-  { nome: 'inscrição', caminho: `/inscricao/${CODIGO}`, antes: irParaASegundaParteDaInscricao },
+  { nome: 'entrar do aluno', caminho: '/aluno/entrar', envio: 'Entrar' },
+  { nome: 'entrar do treinador', caminho: '/treinador/entrar', envio: 'Entrar' },
+  { nome: 'esqueci a senha', caminho: '/esqueci-senha', envio: 'Enviar link' },
+  { nome: 'cadastro', caminho: '/cadastro', envio: 'Enviar link de confirmação' },
+  { nome: 'inscrição', caminho: `/inscricao/${CODIGO}`, antes: irParaASegundaParteDaInscricao, envio: 'Enviar inscrição' },
 ] as const;
 
 for (const largura of [390, 1280]) {
@@ -82,8 +82,9 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText('Não foi possível carregar a verificação de segurança.')).toHaveCount(0);
         expect(scripts()).toBeGreaterThan(0);
 
-        // A verificação não foi desligada nem contornada: o envio segue esperando o token.
-        await expect(page.getByRole('button', { name: 'Verificando…' })).toBeDisabled();
+        // A verificação não foi desligada nem contornada: o envio fica travado (rótulo normal, nunca "Verificando…") com o motivo.
+        await expect(botao(page, tela.envio)).toBeDisabled();
+        await expect(page.getByText('A verificação de segurança não carregou. Veja o aviso acima.')).toBeVisible();
 
         await botao(page, 'Copiar link').click();
         await expect(page.getByText('Link copiado.')).toBeVisible();
