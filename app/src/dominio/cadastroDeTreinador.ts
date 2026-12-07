@@ -1,4 +1,5 @@
 import { codigoApi, emailValido, erroDeConexao } from '@plataforma/web';
+import { DICA_DE_SPAM } from './dicaDeSpam';
 
 /**
  * Regras puras do cadastro de treinador com confirmação de e-mail (`docs/planos/confirmacao-de-email-no-cadastro.md`):
@@ -28,7 +29,7 @@ export function textoDoEnvio(email: string): string {
   return `Enviamos um link para ${email.trim()}. Ele vale por ${HORAS_DO_LINK} horas. Abra o link para criar sua senha e entrar.`;
 }
 
-export const TEXTO_NAO_CHEGOU = 'Não chegou? Veja o spam ou peça de novo.';
+export const TEXTO_NAO_CHEGOU = DICA_DE_SPAM;
 /** Um pedido novo substitui o anterior (D7): o link do e-mail antigo deixa de valer. */
 export const TEXTO_REENVIADO = 'Link reenviado. Use o e-mail mais recente: o anterior deixou de valer.';
 export const TEXTO_CADASTRO_FECHADO = 'O cadastro de novas consultorias está fechado no momento.';

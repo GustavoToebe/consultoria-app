@@ -30,6 +30,7 @@ import { UsuarioParaOGerenciador } from './TrocarSenha';
 import { useCarregar } from './useCarregar';
 import { useVerificacaoHumana } from './useVerificacaoHumana';
 import { VerificacaoHumana } from './VerificacaoHumana';
+import { DICA_DE_SPAM } from '../dominio/dicaDeSpam';
 
 /**
  * Entrada de um público (`/aluno/entrar`, `/treinador/entrar`). O aluno entra por padrão com o código de 6 dígitos do e-mail
@@ -442,7 +443,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
         <View>
           <Campo ref={refCodigo} rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={mudarCodigo} erro={campos.codigo} mono
             inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false}
-            returnKeyType="go" onSubmitEditing={() => void entrar()} ajuda="Confira também a caixa de spam." />
+            returnKeyType="go" onSubmitEditing={() => void entrar()} ajuda={DICA_DE_SPAM} />
           <AvisoDoPedido erro={erro} />
         </View>
         {erro?.tipo === 'generico' ? <MensagemErro texto={erro.texto} /> : null}
