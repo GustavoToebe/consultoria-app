@@ -27,11 +27,14 @@ import { MensagemErro,Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
 import { Texto } from '../../ui/Texto';
-import { Tela, useFaixaDaTela } from '../../ui/Tela';
+import { Tela } from '../../ui/Tela';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 
 const OPCOES_DE_ACAO=Object.entries(ACOES_AUDITORIA).map(([codigo,nome])=>({valor:codigo,rotulo:nome})).sort((a,b)=>a.rotulo.localeCompare(b.rotulo,'pt-BR'));
 const TAMANHO_DA_PAGINA=50;
+/** Largura útil mínima para o detalhe do evento ficar num painel ao lado da tabela (abaixo, abre na folha). */
+const LARGURA_MINIMA_DO_PAINEL=1280;
 
 /** As páginas que o "Carregar mais" acrescentou, do filtro `chave` (outra chave = não valem). */
 interface Mais { chave: string; itens: EventoAuditoria[]; pagina: number; total: number }
@@ -52,7 +55,8 @@ interface Mais { chave: string; itens: EventoAuditoria[]; pagina: number; total:
  *   opções não cabem em segmento pela regra única dos filtros), o "Filtros" logo ao lado
  *   e a contagem ("252 eventos neste filtro", texto secundário e região viva) na própria barra; o cartão da lista não tem
  *   mais o título "Eventos".
- * - A partir da faixa `larga` (1600 px de área), a tabela ocupa o espaço e o detalhe fica num painel fixo de 420 px à
+ * - A partir de 1280 px de largura útil (a de Configurações, ao lado da lista, chega lá em 1920 px: sem o painel a tabela deixava uma
+ *   faixa vazia à direita do Resumo, regra "sem faixa vazia" de 07/12), a tabela ocupa o espaço e o detalhe fica num painel fixo de 420 px à
  *   direita (`PainelDoEvento`); abaixo, ou com "Detalhes abrem: No centro", o detalhe abre na folha.
  */
 export function TelaAuditoria() {
@@ -64,9 +68,9 @@ function CorpoDaAuditoria() {
   const parametros=useLocalSearchParams<Record<keyof ParametrosDoEndereco|'atalho',string>>();
   const filtros=lerDoEndereco(parametros,ACOES_AUDITORIA);
   const atalho=atalhoDoEndereco(parametros.atalho);
-  const faixa=useFaixaDaTela();
+  const {largura}=useAreaDaTela();
   const {preferencias}=useTema();
-  const comPainel=(faixa==='larga'||faixa==='ultralarga')&&preferencias.detalhesAbrem!=='CENTRO';
+  const comPainel=largura>=LARGURA_MINIMA_DO_PAINEL&&preferencias.detalhesAbrem!=='CENTRO';
   const {dados:membros,erro:erroPessoas,recarregar:recarregarPessoas}=useCarregar('pessoas-auditoria',()=>pessoasAuditoria());
   const pedido=pedidoComAtalho(filtros,atalho,ACOES_AUDITORIA);
   // Sem ação em comum entre o atalho e o filtro "Ação" não há o que buscar (lista vazia, para a API, é "todas").
