@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
@@ -29,6 +29,15 @@ interface Props {
  * de 48 px tira 96). Fora de uma `Tela`, `compacta`. Com a largura útil junto: `useAreaDaTela`.
  */
 export const useFaixaDaTela = (): FaixaDeLargura => useContext(AreaDaTelaContexto).faixa;
+
+/**
+ * De que lado fica a sobra quando um bloco por dentro da `Tela` tem teto próprio menor que a área: no centro (padrão) ou à
+ * direita, com o bloco colado à esquerda. Configurações (06/12) passa `flex-start` com a lista ao lado: o item começa junto
+ * da lista, sem faixa vazia entre os dois. Lê quem centraliza um bloco próprio (`TelaDaConsultoria`, assistente da planilha,
+ * Aviso para quem sumiu); a própria `Tela` não (o teto de 1800 da "Limitada" continua no centro da área).
+ */
+export const AlinhamentoDoBlocoContexto = createContext<'center' | 'flex-start'>('center');
+export const useAlinhamentoDoBloco = () => useContext(AlinhamentoDoBlocoContexto);
 
 /**
  * Base de toda tela: SafeAreaView do react-native-safe-area-context (o do react-native está obsoleto e quebrou o

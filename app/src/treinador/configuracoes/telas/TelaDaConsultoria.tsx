@@ -8,7 +8,7 @@ import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro } from '../../../ui/Estados';
 import { espaco } from '../../../tema/tokens';
 import { textoDoErro } from '../../../ui/erros';
-import { Tela } from '../../../ui/Tela';
+import { Tela, useAlinhamentoDoBloco } from '../../../ui/Tela';
 import { useCarregar } from '../../../ui/useCarregar';
 
 export interface PropsDoFormulario {
@@ -21,8 +21,8 @@ export interface PropsDoFormulario {
  * Casca das três telas que leem `GET /consultoria` e gravam o mesmo `PUT /consultoria/marca` (Marca, Contato e Padrões do
  * acompanhamento): cabeçalho, esqueleto na primeira carga, erro com "Tentar de novo" e o formulário. No conflito (outra aba
  * ou outra destas telas gravou antes) recarrega e recria o formulário com os valores atuais. Com `largura`, cabeçalho e
- * corpo ficam num bloco só desse teto, centralizado (Padrões do acompanhamento, 28/11: a sobra vira margem igual dos dois
- * lados, e o cabeçalho termina onde o conteúdo termina). Sem ela, como sempre (Marca e Contato).
+ * corpo ficam num bloco só desse teto (o cabeçalho termina onde o conteúdo termina): colado à lista com as Configurações em
+ * duas colunas (06/12) e centralizado fora delas (`useAlinhamentoDoBloco`). Sem ela, como sempre (Marca e Contato).
  */
 export function TelaDaConsultoria({ titulo, descricao, formulario, largura }: {
   titulo: string;
@@ -32,6 +32,7 @@ export function TelaDaConsultoria({ titulo, descricao, formulario, largura }: {
 }) {
   const { dados, erro, carregando, recarregar, definir } = useCarregar('consultoria', () => consultoria());
   const [conflitos, setConflitos] = useState(0);
+  const alinhamento = useAlinhamentoDoBloco();
   const conteudo = (
     <>
       <Cabecalho titulo={titulo} descricao={descricao} />
@@ -53,11 +54,11 @@ export function TelaDaConsultoria({ titulo, descricao, formulario, largura }: {
   );
   return (
     <Tela bordas={['top']}>
-      {largura === undefined ? conteudo : <View testID="bloco-da-tela" style={[estilos.bloco, { maxWidth: largura }]}>{conteudo}</View>}
+      {largura === undefined ? conteudo : <View testID="bloco-da-tela" style={[estilos.bloco, { maxWidth: largura, alignSelf: alinhamento }]}>{conteudo}</View>}
     </Tela>
   );
 }
 
 // O mesmo vão que a `Tela` dá entre os blocos.
-const estilos = StyleSheet.create({ bloco: { width: '100%', alignSelf: 'center', gap: espaco(3) } });
+const estilos = StyleSheet.create({ bloco: { width: '100%', gap: espaco(3) } });
 

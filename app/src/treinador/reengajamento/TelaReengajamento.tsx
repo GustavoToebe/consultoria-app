@@ -1,14 +1,16 @@
 import { BellPlus, Lock } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { reengajamentoConfiguracao } from '../../api/rotas';
+import { larguraDoApoioDaFaixa, VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { Tela } from '../../ui/Tela';
+import { Tela, useAlinhamentoDoBloco, useFaixaDaTela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 import { FormularioDoReengajamento } from './FormularioDoReengajamento';
 
@@ -47,13 +49,25 @@ export function TelaReengajamento() {
 
   return (
     <Tela bordas={['top']}>
-      <View style={estilos.bloco}>
+      <Bloco>
         <Cabecalho titulo={TITULO_DO_REENGAJAMENTO} descricao={DESCRICAO} />
         {corpo()}
-      </View>
+      </Bloco>
     </Tela>
   );
 }
 
-// Teto de formulário, centralizado (como Padrões do acompanhamento): o cabeçalho termina onde o conteúdo termina.
-const estilos = StyleSheet.create({ bloco: { width: '100%', maxWidth: LARGURA_FORMULARIO, alignSelf: 'center', gap: espaco(3) } });
+/**
+ * O bloco da página, com o cabeçalho junto (ele termina onde o conteúdo termina). Na faixa compacta, o formulário de uma coluna
+ * (até 640). Da normal em diante (área de 1024 ou mais) cabem o formulário de 640 e a prévia ao lado (`PrincipalComApoio`
+ * abre a partir de 972): o teto é a soma dos dois e do vão, sem esticar campo; a sobra fica à direita, com o bloco colado à
+ * lista de Configurações (06/12). Dentro da `Tela`, para ler a faixa dela.
+ */
+function Bloco({ children }: { children: ReactNode }) {
+  const faixa = useFaixaDaTela();
+  const alinhamento = useAlinhamentoDoBloco();
+  const teto = faixa === 'compacta' ? LARGURA_FORMULARIO : LARGURA_FORMULARIO + VAO_DA_PRINCIPAL + larguraDoApoioDaFaixa(faixa);
+  return <View testID="bloco-do-aviso" style={[estilos.bloco, { maxWidth: teto, alignSelf: alinhamento }]}>{children}</View>;
+}
+
+const estilos = StyleSheet.create({ bloco: { width: '100%', gap: espaco(3) } });

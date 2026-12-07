@@ -215,7 +215,7 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador/configuracoes/padroes-do-acompanhamento', titulo: 'Padrões do acompanhamento', secao: 'consultoria' },
   { caminho: '/treinador/configuracoes/editor-de-treino', titulo: 'Editor de treino', secao: null },
   // Aviso para quem sumiu (05/12): só de Configurações, guarda do Financeiro, sem seção na Ajuda.
-  { caminho: '/treinador/configuracoes/reengajamento', titulo: 'Aviso para quem sumiu', secao: null },
+  { caminho: '/treinador/configuracoes/reengajamento', titulo: 'Aviso para quem sumiu', secao: 'reengajamento' },
   { caminho: '/treinador/configuracoes/seguranca', titulo: 'Segurança', secao: null },
   { caminho: '/treinador/configuracoes/termos', titulo: 'Termos e privacidade', secao: 'privacidade' },
   { caminho: '/treinador/configuracoes/regras-de-atencao', titulo: 'Regras de atenção', secao: 'regras-de-atencao' },
