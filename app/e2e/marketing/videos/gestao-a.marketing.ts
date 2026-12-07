@@ -100,12 +100,12 @@ test('P09 Regras de atenção', async ({ page }) => {
   const g = new GravadorFluxo(page, { id: 'P09', nomeCurto: 'regras-de-atencao', titulo: 'Regras de atenção', superficie: 'painel', api });
 
   await page.goto('/treinador/configuracoes/regras-de-atencao');
-  await expect(page.getByText('2 de 7 ligadas')).toBeVisible();
+  await expect(page.getByText('2 de 8 ligadas')).toBeVisible();
   const cartaoPeso = page.getByTestId('regra-PESO_MUDOU');
   const interruptorPeso = cartaoPeso.getByRole('switch', { name: 'Peso mudou' });
   await g.quadro({
     passo: 'regras-com-duas-ligadas',
-    descricao: 'Configurações › Regras de atenção com duas regras ligadas (Nota até um número e Resposta Sim), "2 de 7 ligadas"',
+    descricao: 'Configurações › Regras de atenção com duas regras ligadas (Nota até um número e Resposta Sim), "2 de 8 ligadas"',
     foco: page.getByText('Me avise quando').locator('xpath=../..'),
     toque: interruptorPeso,
   });
