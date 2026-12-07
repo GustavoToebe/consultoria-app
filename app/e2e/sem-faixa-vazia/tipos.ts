@@ -1,0 +1,33 @@
+import type { Locator, Page } from '@playwright/test';
+
+import type { EuResponse } from '../../src/api/tipos';
+import type { RespostasApi } from '../api-falsa';
+
+/**
+ * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia.spec.ts`).
+ * Uma rota de arquivo com parâmetro (`[id]`, `[item]`) pode ter várias entradas (um caminho por tipo de conteúdo).
+ */
+export interface RotaDoPainel {
+  /** Arquivo da rota em `src/app`, sem extensão: `treinador/alunos/[id]`. Entra na conferência com a árvore do expo-router. */
+  arquivo: string;
+  /** Nome curto da linha na tabela de sobras. */
+  nome: string;
+  /** Endereço aberto no navegador (com dados fictícios do `api`). */
+  caminho: string;
+  /** Respostas da API falsa desta rota, somadas à base do painel (`PAINEL_BASE`). Só dados fictícios, com volume que preencha a tela. */
+  api?: RespostasApi;
+  /** Ajustes do `GET /eu` (permissões e funcionalidades além do acesso total da base). */
+  eu?: Partial<EuResponse>;
+  /**
+   * Prova de que a tela abriu com conteúdo (não o erro nem o vazio): um texto ou expressão procurado em qualquer elemento
+   * visível, ou uma função que devolve o `Locator` (para exigir um título, por exemplo, quando o mesmo texto está no menu).
+   */
+  pronta: string | RegExp | ((page: Page) => Locator);
+  /** Prepara a página antes de abrir (armazenamento, relógio). */
+  preparar?: (page: Page) => Promise<void>;
+  /**
+   * Exceção da regra 4 (tela pública sem menu, modal, folha, diálogo, redirecionamento): a rota só conta como coberta, a
+   * sobra não é medida. O motivo é obrigatório e aparece na tabela.
+   */
+  excecao?: string;
+}

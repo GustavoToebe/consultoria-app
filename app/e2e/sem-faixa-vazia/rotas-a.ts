@@ -1,0 +1,76 @@
+import { fixarHoje } from '../aluno';
+import { TREINADOR } from '../api-falsa';
+import { ACESSO_TOTAL } from './base';
+import { API_DA_AGENDA, API_DA_COMUNIDADE, NOMES_DA_AGENDA } from './dados-a/agenda-e-comunidade';
+import { API_DA_BIBLIOTECA, prepararBiblioteca } from './dados-a/biblioteca';
+import { API_DA_CONTA, NOME_DO_PLANO } from './dados-a/conta';
+import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
+import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
+import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
+import type { RotaDoPainel } from './tipos';
+
+/**
+ * Grupo A do teste-guarda "sem faixa vazia": início, alunos, atualizações, agenda, comunidade, biblioteca, números e conta.
+ * Cada aba ou visão com layout próprio tem a sua entrada. Relógio em 19/10/2026 onde a tela depende de "hoje". Só dados fictícios.
+ */
+const PRIMEIRO = NOMES[0];
+// shortcut: o ACESSO_TOTAL da base não tem estas (a revisão mostra "sem permissão para responder", a agenda não cria...); somadas aqui até a base as ter.
+const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
+const comRelogio = { preparar: fixarHoje, eu };
+const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
+const INSCRICOES = { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 4, EM_CONTATO: 3, EM_NEGOCIACAO: 2, ACEITA: 5, RECUSADA: 1, DESISTIU: 1 }, abertas: 9, todas: 16, retornosAtrasados: 1, retornosHoje: 2 } } };
+
+const ABAS_DA_FICHA = [
+  ['resumo', 'Resumo', 'Plano publicado'], ['planos', 'Planos', 'Pasta de setembro'], ['acompanhamento', 'Acompanhamento', 'Supino com halteres'],
+  ['evolucao', 'Evolução', '17/10/2026'], ['ficha', 'Dados', 'Ombro direito'],
+] as const;
+
+const ABAS_DA_BIBLIOTECA = [
+  ['exercicios', 'Exercícios', 'Supino fictício 1'], ['alimentos', 'Alimentos', 'Alimento fictício 01'], ['suplementos', 'Suplementos', 'Suplemento fictício 1'],
+  ['ergogenicos', 'Outros', 'Medicamentos'], ['catalogo', 'Catálogo', 'Exercício do catálogo 1'],
+] as const;
+
+export const ROTAS_A: RotaDoPainel[] = [
+  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES }, pronta: '4 cobranças' },
+
+  { arquivo: 'treinador/alunos/index', nome: 'Alunos · Grupos', caminho: '/treinador/alunos', ...alunos, pronta: PRIMEIRO },
+  { arquivo: 'treinador/alunos/index', nome: 'Alunos · Por atraso', caminho: '/treinador/alunos?ordem=ATRASO', ...alunos, pronta: PRIMEIRO },
+  ...ABAS_DA_FICHA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
+    arquivo: 'treinador/alunos/[id]', nome: `Ficha · ${rotulo}`, caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=${aba}`, api: apiDaFicha(), ...comRelogio, pronta,
+  })),
+  { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Cadastrar' },
+  { arquivo: 'treinador/alunos/tags', nome: 'Tags dos alunos', caminho: '/treinador/alunos/tags', ...alunos, pronta: TAGS[0].nome },
+
+  ...(['PARA_REVISAR', 'ATRASADAS', 'AVISARAM_ATRASO', 'PROXIMAS'] as const).map((situacao, i): RotaDoPainel => ({
+    arquivo: 'treinador/atualizacoes/index', nome: `Atualizações · ${['Para revisar', 'Atrasadas', 'Avisaram atraso', 'Próximas'][i]}`,
+    caminho: `/treinador/atualizacoes?situacao=${situacao}`, ...alunos, pronta: PRIMEIRO,
+  })),
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Respostas', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, ...comRelogio, pronta: /Semana corrida no trabalho/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Evolução', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=evolucao`, api: API_DA_REVISAO, ...comRelogio, pronta: /5 atualizações enviadas/ },
+
+  ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
+    arquivo: 'treinador/agenda', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio,
+    pronta: visao === 'ano' ? 'Estudos' : NOMES_DA_AGENDA[1],
+  })),
+
+  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Vídeos', caminho: '/treinador/comunidade', api: API_DA_COMUNIDADE, ...comRelogio, pronta: 'Técnica fictícia 1' },
+  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural avisos', caminho: '/treinador/comunidade?aba=mural', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Aviso fictício: a academia/ },
+  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural alunos', caminho: '/treinador/comunidade?aba=mural&mural=alunos', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Publicação fictícia 1:/ },
+
+  ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
+    arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,
+  })),
+
+  { arquivo: 'treinador/numeros', nome: 'Números', caminho: '/treinador/numeros', ...alunos, pronta: 'Duda Modelo' },
+
+  { arquivo: 'treinador/perfil', nome: 'Perfil', caminho: '/treinador/perfil', ...alunos, pronta: `${TREINADOR.nome} · Administrador` },
+  { arquivo: 'treinador/meus-dados', nome: 'Meus dados', eu, caminho: '/treinador/meus-dados', pronta: TREINADOR.email },
+  ...(['cadastro', 'assinatura', 'faturas'] as const).map((aba, i): RotaDoPainel => ({
+    arquivo: 'treinador/minha-conta', nome: `Assinatura · ${['Cadastro', 'Plano', 'Faturas'][i]}`, caminho: `/treinador/minha-conta?aba=${aba}`, api: API_DA_CONTA, ...comRelogio,
+    pronta: [/Consultoria Fictícia LTDA/, NOME_DO_PLANO, /R\$\s?199,00/][i],
+  })),
+  { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
+  { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
+  { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
+  { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/ },
+];
