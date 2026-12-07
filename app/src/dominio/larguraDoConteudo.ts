@@ -7,8 +7,8 @@ import type { LarguraConteudo } from './preferencias';
  *   seu teto próprio em qualquer preferência.
  * - Listas, painéis e editores em 2 colunas (`= LARGURA_MAXIMA` ou sem limite explícito) ficam sem teto (`undefined`)
  *   quando a preferência é `AUTOMATICA`, e mantêm `LARGURA_MAXIMA` (1800 px) quando é `LIMITADA`.
- * - Largura declarada acima de `LARGURA_MAXIMA` é o teto natural do bloco (a soma dos máximos das colunas do editor de
- *   questionário, `larguraDoBlocoComPrevia`): vale ela mesma em `AUTOMATICA` (as colunas crescem até o máximo e o resto vira
+ * - Largura declarada acima de `LARGURA_MAXIMA` é o teto natural do bloco (a soma dos máximos das colunas do editor da
+ *   mobilidade, `larguraDoBlocoComPrevia`; o questionário não tem teto próprio desde 07/12): vale ela mesma em `AUTOMATICA` (as colunas crescem até o máximo e o resto vira
  *   margem igual dos dois lados) e `LARGURA_MAXIMA` em `LIMITADA`.
  */
 export function larguraMaximaDoConteudo(largura: number | undefined, modo: LarguraConteudo): number | undefined {

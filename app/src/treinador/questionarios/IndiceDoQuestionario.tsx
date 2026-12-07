@@ -5,7 +5,8 @@ import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewProps, 
 import { idDoBloco, itemVisivel, secaoDaChave, type ItemDoIndice } from '../../dominio/indiceDoQuestionario';
 import type { ProblemaDoIndice } from '../../dominio/resumoDoQuestionario';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_FORMULARIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -78,6 +79,19 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
 }
 
 /**
+ * O índice abaixo de 1280 px de área (07/12): a lista suspensa "Nesta página" no topo do editor, com a seção à vista e as
+ * mesmas seções do cartão (título e contagem). Escolher faz o mesmo que tocar no item do cartão.
+ */
+export function IndiceSuspenso({ itens, atual, aoEscolher }: { itens: readonly ItemDoIndice[]; atual: number; aoEscolher: (indice: number) => void }) {
+  const opcoes = itens.map((x) => ({ valor: x.chave, rotulo: x.titulo, detalhe: x.meta }));
+  return <View style={estilos.suspenso}>
+    <EscolhaSuspensa rotulo="Nesta página" titulo="Seções do questionário" valor={itens[atual]?.chave ?? itens[0]?.chave ?? ''}
+      opcoes={opcoes} rotuloDaBusca="Buscar seção" textoVazio="Nenhuma seção encontrada."
+      aoMudar={(chave) => aoEscolher(itens.findIndex((x) => x.chave === chave))} />
+  </View>;
+}
+
+/**
  * Web: qual item do índice está à vista, lido na rolagem da página (ancestral rolável de `ancora`) a cada quadro de
  * rolagem. `marcar` vale para o clique: a rolagem que ele mesmo provoca não tira a marca do item escolhido (seção curta
  * no fim nunca chega à linha da barra).
@@ -136,6 +150,8 @@ export function irParaBloco(chave: string): void {
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(0.5) },
+  // Um seletor não estica com a coluna (4.10: espaço extra não vira campo largo).
+  suspenso: { width: '100%', maxWidth: LARGURA_FORMULARIO },
   problema: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginHorizontal: -espaco(1), paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
   textoDoProblema: { flex: 1, minWidth: 0 },
 });

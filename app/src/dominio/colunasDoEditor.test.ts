@@ -1,4 +1,4 @@
-import { faixaDeLargura, LARGURA_EDITOR, LARGURA_EDITOR_DE_CAMPOS, LARGURA_EDITOR_DUAS_COLUNAS, LARGURA_MAXIMA, type FaixaDeLargura } from '../tema/tokens';
+import { LARGURA_EDITOR, LARGURA_EDITOR_DE_CAMPOS, LARGURA_EDITOR_DUAS_COLUNAS, LARGURA_MAXIMA, type FaixaDeLargura } from '../tema/tokens';
 import {
   colunasComPrevia,
   duasColunas,
@@ -13,8 +13,7 @@ import {
   tresColunas,
   VAO_ENTRE_COLUNAS,
 } from './colunasDoEditor';
-import { arranjoDoEditor } from './indiceDoQuestionario';
-import { larguraMaximaDoConteudo, respiroLateralDaTela } from './larguraDoConteudo';
+import { larguraMaximaDoConteudo } from './larguraDoConteudo';
 import type { LarguraConteudo } from './preferencias';
 
 describe('três colunas do editor', () => {
@@ -132,65 +131,5 @@ describe('colunas com prévia (índice + editor + prévia; 28/11, sem teto desde
   });
 });
 
-/**
- * O editor de questionário na tela (lote de 30/11): a `TelaDoEditor` recebe `LARGURA_MAXIMA`, que vira sem teto em
- * Automática e 1800 centralizado em Limitada (`larguraMaximaDoConteudo`); a linha mede o bloco e reparte pela
- * `colunasComPrevia`. Disponível = janela − menu aberto (240) − faixa da barra de rolagem (15) − 2 × recuo (16, ou 48 com a
- * área da raiz na faixa ultralarga).
- */
-describe('editor de questionário na área disponível (colunas + vãos + margens = área)', () => {
-  const disponivel = (janela: number) => {
-    const raiz = janela - 240;
-    return raiz - 15 - 2 * (respiroLateralDaTela(faixaDeLargura(raiz)) ?? 16);
-  };
-  const naTela = (area: number, preferencia: LarguraConteudo) => {
-    const bloco = Math.min(area, larguraMaximaDoConteudo(LARGURA_MAXIMA, preferencia) ?? Infinity);
-    const arranjo = arranjoDoEditor(bloco, true);
-    const c = colunasComPrevia(bloco, LARGURA_DO_INDICE_DO_EDITOR, arranjo === 'tres');
-    const fora = (area - bloco) / 2;
-    // A sobra da linha (só a fração do `onLayout`) fica no fim dela, à direita.
-    return { ...c, arranjo, bloco, margemEsquerda: fora, margemDireita: fora + c.sobra };
-  };
-
-  // [janela, preferência, área, editor, prévia, margem de cada lado]
-  const casos: [number, LarguraConteudo, number, number, number, number][] = [
-    [1600, 'AUTOMATICA', 1313, 1029, 0, 0],
-    [1600, 'LIMITADA', 1313, 1029, 0, 0],
-    [1920, 'AUTOMATICA', 1633, 885, 440, 0],
-    [1920, 'LIMITADA', 1633, 885, 440, 0],
-    [2560, 'AUTOMATICA', 2273, 1400, 565, 0],
-    [2560, 'LIMITADA', 2273, 1052, 440, 236.5],
-    [3440, 'AUTOMATICA', 3089, 2061, 720, 0],
-    [3440, 'LIMITADA', 3089, 1052, 440, 644.5],
-  ];
-  for (const [janela, preferencia, area, editor, previa, margem] of casos) {
-    it(`${janela} px, ${preferencia}: editor ${editor}, prévia ${previa}, margem ${margem} de cada lado`, () => {
-      expect(disponivel(janela)).toBe(area);
-      const t = naTela(area, preferencia);
-      const vaos = (t.previa > 0 ? 2 : 1) * t.vao;
-      expect(t.margemEsquerda + t.indice + t.editor + t.previa + vaos + t.margemDireita).toBeCloseTo(area, 6);
-      expect([t.editor, t.previa]).toEqual([editor, previa]);
-      expect(t.margemEsquerda).toBeCloseTo(margem, 6);
-      expect(t.margemDireita).toBeCloseTo(margem, 6);
-      expect(t.arranjo).toBe(previa > 0 ? 'tres' : 'indice');
-    });
-  }
-
-  it('Automática: nenhum teto, as colunas enchem a área inteira (sem margem dos lados, só a fração no fim)', () => {
-    for (let area = 1440; area <= 5200; area += 7.25) {
-      const t = naTela(area, 'AUTOMATICA');
-      expect(t.bloco).toBe(area);
-      expect(t.margemEsquerda).toBe(0);
-      expect(t.margemDireita).toBeLessThan(1);
-    }
-  });
-
-  it('Limitada: o bloco para em 1800 e fica centralizado', () => {
-    for (let area = 1800; area <= 3600; area += 50) {
-      const t = naTela(area, 'LIMITADA');
-      expect(t.bloco).toBe(LARGURA_MAXIMA);
-      expect(t.margemEsquerda).toBeCloseTo(t.margemDireita, 6);
-      expect(t.margemEsquerda + t.indice + t.editor + t.previa + 2 * t.vao + t.margemDireita).toBeCloseTo(area, 6);
-    }
-  });
-});
+// O editor de questionário na área disponível (larguras por janela, Automática e Limitada) mudou de regra em 07/12 e mora
+// em `indiceDoQuestionario.test.ts` (`colunasDoQuestionario`, índice 240 e prévia de 520 a 600, sem `colunasComPrevia`).
