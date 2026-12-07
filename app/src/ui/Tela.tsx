@@ -7,6 +7,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_MAXIMA, type FaixaDeLargura } from '../tema/tokens';
 import { useFundoDaArea } from './fundoDaArea';
 import { RolagemComTopo } from './RolagemComTopo';
+import { useNoPainelDoTreinador } from './painelDoTreinador';
 import { AreaDaTelaContexto } from './useAreaDaTela';
 import { useFaixaDeLargura } from './useFaixaDeLargura';
 
@@ -14,7 +15,7 @@ interface Props {
   children: ReactNode;
   /** Rolagem própria (padrão). Telas com lista virtualizada passam `false`. */
   rolar?: boolean;
-  /** Largura máxima do conteúdo (`LARGURA_EDITOR`, `LARGURA_LISTA`, 720 no aluno); sem teto de 1800 px quando `larguraConteudo` for Automática. */
+  /** Largura máxima do conteúdo (720 no aluno); sem teto de 1800 px quando `larguraConteudo` for Automática. No painel do treinador é ignorada: o conteúdo ocupa a área toda (`PainelDoTreinador`). */
   largura?: number;
   bordas?: Edge[];
   /** Conteúdo curto no meio da tela (Entrar em janela alta). */
@@ -52,7 +53,7 @@ export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas 
   const { preferencias } = useTema();
   const { faixa, aoMedir } = useFaixaDeLargura();
   const util = useFaixaDeLargura();
-  const larguraUtil = larguraMaximaDoConteudo(largura, preferencias.larguraConteudo);
+  const larguraUtil = larguraMaximaDoConteudo(largura, preferencias.larguraConteudo, useNoPainelDoTreinador());
   const lateral = respiroLateralDaTela(faixa, folga);
   const preenchimento =
     folga === undefined && lateral === undefined

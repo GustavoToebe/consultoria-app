@@ -19,6 +19,7 @@ import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
 import { useLimparFavoritosAoSair } from '../../ui/useFavoritos';
 import { GuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
+import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
@@ -100,7 +101,7 @@ export default function LayoutTreinador() {
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
-          itens={ITENS.filter(i=>podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><Slot /></GuardaDePermissao>} />
+          itens={ITENS.filter(i=>podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><Slot /></PainelDoTreinador></GuardaDePermissao>} />
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
       </ProvedorDoPasseio>

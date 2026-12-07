@@ -6,6 +6,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, faixaDeLargura, LARGURA_EDITOR, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { duasColunas, larguraDoBlocoDoEditor, tresColunas } from '../../dominio/colunasDoEditor';
 import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../../dominio/larguraDoConteudo';
+import { useNoPainelDoTreinador } from '../../ui/painelDoTreinador';
 import { RolagemComTopo } from '../../ui/RolagemComTopo';
 import { useRegistroDoRodapeFixo } from '../../ui/rodapeFixoDaPagina';
 import { ProvedorDeColunas, ProvedorDeTresColunas } from './ColunasDoEditor';
@@ -76,7 +77,7 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
   const duas = !!colunas && duasColunas((larguraMedida > 0 ? larguraMedida : estimada) - 2 * espaco(2));
   const faixaEfetiva = larguraMedida > 0 ? faixa : faixaDeLargura(estimada);
   const tres = tresColunas(faixaEfetiva, tresDesde, preferencias.larguraConteudo, duas);
-  const larguraUtil = larguraMaximaDoConteudo(larguraDoBlocoDoEditor(duas, largura), preferencias.larguraConteudo);
+  const larguraUtil = larguraMaximaDoConteudo(larguraDoBlocoDoEditor(duas, largura), preferencias.larguraConteudo, useNoPainelDoTreinador());
   const estiloLargura = larguraUtil === undefined ? undefined : { maxWidth: larguraUtil };
   // A mesma faixa do `tres` (estimada até a medida chegar): só com a medida, a ultralarga abria com 16 px de recuo e não 48.
   const recuoLateral = respiroLateralDaTela(faixaEfetiva) ?? espaco(2);

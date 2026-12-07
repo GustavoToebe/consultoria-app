@@ -28,6 +28,20 @@ describe('larguraMaximaDoConteudo', () => {
   });
 });
 
+describe('larguraMaximaDoConteudo no painel do treinador (regra "sem faixa vazia", 07/12)', () => {
+  it('ignora qualquer teto declarado em AUTOMATICA: o conteúdo ocupa a área toda', () => {
+    for (const largura of [undefined, 640, 720, LARGURA_FORMULARIO, LARGURA_EDITOR, LARGURA_LISTA, LARGURA_MAXIMA, 2428]) {
+      expect(larguraMaximaDoConteudo(largura, 'AUTOMATICA', true)).toBeUndefined();
+    }
+  });
+
+  it('só quem escolheu "Limitada" tem teto, sempre o de 1800 px, também sobre os tetos menores', () => {
+    for (const largura of [undefined, 640, LARGURA_EDITOR, LARGURA_MAXIMA, 2428]) {
+      expect(larguraMaximaDoConteudo(largura, 'LIMITADA', true)).toBe(LARGURA_MAXIMA);
+    }
+  });
+});
+
 describe('respiroLateralDaTela', () => {
   it('sobe o respiro lateral para 48 px na faixa ultralarga e preserva nas demais', () => {
     expect(respiroLateralDaTela('compacta')).toBeUndefined();
