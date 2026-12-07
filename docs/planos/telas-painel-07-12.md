@@ -20,11 +20,21 @@ Cinco telas do painel do treinador (web) no padrão das telas largas já ajustad
 - [x] 3. Editores de questionário (C) — commit `93c53d7f`; e2e `telas-painel-editor-questionario-07-12` verde
 - [x] 4. Modal do link de inscrição (D) — commit `03cd7add`; e2e `telas-painel-link-inscricao-07-12` verde
 - [x] 5. typecheck limpo; lint 0 erros (10 avisos antigos em arquivos não tocados); jest completo 715 suítes e 17.684 testes; e2e dos 22 specs tocados e vizinhos: 369 passaram, 24 pulados (specs antigos só de celular), 0 falhas após o ajuste do seletor — evidência local, sem run de CI
+- [x] 6. Decisões D6–D11 aplicadas — commits `53a0576f` (dois grupos nas Regras) e `7487b078` (editor: formulário até 1000, prévia 520–720, barra na largura do conjunto). Rodada final local, só o tocado, 1 worker (pedido de poupar CPU): typecheck limpo; lint 0 erros; jest dos arquivos relacionados 186 suítes e 1.869 testes verdes; e2e 266 passaram, 23 pulados (specs antigos só de celular), 0 falhas, em 1280, 1920 e 2560. Jest completo e demais e2e ficam com a CI do PR. Evidência local; a do PR e a do deploy entram abaixo quando existirem
 
 ## Fora do escopo
-- Capturas de tela (não pedidas). Push e PR (só quando o Gustavo mandar).
+- Capturas de tela (não pedidas). Push, PR e merge só com a autorização do Gustavo (dada em 07/12 para esta branch, sem force).
+
+## Decisões do Gustavo depois da entrega (07/12)
+| # | Decisão | Valor |
+| --- | --- | --- |
+| D6 | Aviso em telas muito largas | aceito como está (bloco colado à lista, sobra à direita) |
+| D7 | Regras de atenção em dois grupos | "Na atualização" (Nota até um número, Nota que caiu, Resposta Sim, Peso mudou) e "No app" (Poucos dias com treino, Item marcado, Nota no treino). Conferido no `AvaliadorDeAtencao.java`: "Peso mudou" vem da atualização (compara a resposta de peso com a da atualização anterior) |
+| D8 | Editor de questionário em 1280 | lista suspensa + formulário + aba "Prévia", aceito |
+| D9 | Editor: largura | formulário com teto de ~1000, prévia de 520 até ~720, o que sobrar é respiro à direita, sem centralizar; barra com a largura do conjunto |
+| D10 | Padrões do acompanhamento em 1920 | uma fase por linha com a prévia ao lado, aceito |
+| D11 | `EscolhaEmFolha` parece desabilitada; `InterruptorComMotivo` e `ContadorDeCaracteres` para `ui/` | só pendência (README, Pendências soltas); nada alterado |
 
 ## O que ficou para trás
-- Decisões do Gustavo: (1) Aviso: com o menu aberto sobra faixa à direita (~136 px em 1920, ~776 em 2560, ~1.592 em 3440); o bloco segue colado à lista (decisão de 06/12). Centralizar exige trocar o `alignSelf` em `BlocoComPrevia` e rever `tela-larga-configuracoes.spec`. (2) Regras: o 3º grupo se chama "O aluno marcou ou escreveu" (a "Nota no treino" é nota escrita). (3) "Peso mudou" fica em "Dados do aluno" embora compare respostas do questionário. (4) Editor: em janela de 1280 (área ~993) fica lista suspensa + formulário + aba "Prévia" (3 colunas só com ~1600 de janela); a aba não virou "Ver prévia" porque outros specs clicam nela. (5) Editor sem teto: em 3440 o formulário chega a ~2.200 px. (6) Padrões do acompanhamento em 1920: uma fase por linha com a prévia ao lado, em vez da grade 2×2 (voltar: `CICLO_MINIMO` = 572).
-- Design system: `EscolhaEmFolha` parece desabilitada (a folha do link usa `EscolhaSuspensa`); levar `InterruptorComMotivo` e `ContadorDeCaracteres` para `ui/`.
+- Design system: ver as duas pendências do D11 no README (Pendências soltas, "Telas do painel (07/12)").
 - Não verificado: temas claro/escuro/areia só pelos tokens (sem captura, como pedido); leitor de tela real; aparelho nativo.
