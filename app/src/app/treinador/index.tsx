@@ -78,13 +78,13 @@ import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { BotaoCriarNaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
-import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
+import { ColunasDoInicio } from '../../treinador/painel/ColunasDoInicio';
 import { PrimeirosPassosAberto, PrimeirosPassosConcluidos, type AcaoGuardada } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
 import { EdicaoDoInicio } from '../../treinador/painel/edicao/EdicaoDoInicio';
 import { focarDepois, ID_DO_EDITAR, idDaEdicao } from '../../treinador/painel/edicao/tipos';
 import { FolhaDoPainel } from '../../treinador/painel/FolhaDoPainel';
-import { colunasDaGrade, linhasDaGrade } from '../../treinador/painel/grade';
+import { colunasDaGrade, empilharEmColunas } from '../../treinador/painel/grade';
 import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/ProximoPasso';
 import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
@@ -378,7 +378,15 @@ export default function InicioTreinador() {
     .filter((b): b is NonNullable<typeof b> => b !== null);
   const porId = new Map(blocos.map((b) => [b.id, b]));
   const colunas = colunasDaGrade(largura, fatorTexto, faixa);
-  const linhas = linhasDaGrade(blocos.map((b) => b.id), colunas, painel.tamanhos);
+  // Colunas independentes (sem vão vertical): a altura de cada bloco é medida e o próximo vai para a coluna mais baixa. Só
+  // vale o que foi medido com todos carregados, para os blocos não trocarem de coluna a cada resposta que chega.
+  const [medidas, setMedidas] = useState<Partial<Record<BlocoDoPainelId, number>>>({});
+  const [alturas, setAlturas] = useState<Partial<Record<BlocoDoPainelId, number>>>({});
+  const aoMedirBloco = useCallback((id: BlocoDoPainelId, altura: number) => setMedidas((m) => (m[id] === altura ? m : { ...m, [id]: altura })), []);
+  const algumCarregando = blocos.some((b) => b.carregando);
+  // Ajuste durante o desenho (padrão do React para estado derivado): sem efeito, sem um quadro com as alturas velhas.
+  if (!algumCarregando && alturas !== medidas) setAlturas(medidas);
+  const segmentos = empilharEmColunas(blocos.map((b) => b.id), colunas, painel.tamanhos, alturas);
   const esperandoTodos = verPainel && fonteTodos.situacao === 'carregando';
 
   const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios()
@@ -525,24 +533,21 @@ export default function InicioTreinador() {
           ) : blocos.length === 0 ? (
             <Texto variante="suave">{FRASE_NENHUM_BLOCO}</Texto>
           ) : (
-            linhas.map((linha) => (
-              <LinhaDeBlocos key={linha.map((c) => c.id).join(':')} style={estilos.linha}>
-                {linha.map((c) => {
-                  const bloco = porId.get(c.id);
-                  if (!bloco) return null;
-                  return (
-                    <BlocoDoPainel key={c.id} bloco={bloco} style={{ flex: c.colunas, flexBasis: 0 }}
-                      aoAtualizar={() => aoAtualizarBloco(c.id)}
-                      aoAlternarFiltro={c.id === 'agenda' ? () => setFiltroDaAgenda(true)
-                        : () => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [c.id]: !meusDe(c.id) } } })}
-                      acaoNaFaixa={c.id === 'agenda' && podeCriarNaAgenda ? <BotaoCriarNaAgenda aoTocar={() => setEditor({})} /> : undefined}
-                      aoAbrirFolha={(id) => setFolhaAberta({ id, meus: bloco.meus })}>
-                      {corpoProprio(c.id, tamanhoDoBloco(c.id, painel.tamanhos))}
-                    </BlocoDoPainel>
-                  );
-                })}
-              </LinhaDeBlocos>
-            ))
+            <ColunasDoInicio segmentos={segmentos} ordem={blocos.map((b) => b.id)} aoMedir={aoMedirBloco}
+              renderBloco={(id) => {
+                const bloco = porId.get(id);
+                if (!bloco) return null;
+                return (
+                  <BlocoDoPainel bloco={bloco} style={estilos.bloco}
+                    aoAtualizar={() => aoAtualizarBloco(id)}
+                    aoAlternarFiltro={id === 'agenda' ? () => setFiltroDaAgenda(true)
+                      : () => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [id]: !meusDe(id) } } })}
+                    acaoNaFaixa={id === 'agenda' && podeCriarNaAgenda ? <BotaoCriarNaAgenda aoTocar={() => setEditor({})} /> : undefined}
+                    aoAbrirFolha={(folhaId) => setFolhaAberta({ id: folhaId, meus: bloco.meus })}>
+                    {corpoProprio(id, tamanhoDoBloco(id, painel.tamanhos))}
+                  </BlocoDoPainel>
+                );
+              }} />
           )}
         </View>
 
@@ -588,6 +593,6 @@ export default function InicioTreinador() {
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   painel: { gap: espaco(2) },
-  // Visual-ponytail (17/11): blocos da mesma linha com a mesma altura (a grade não quebra).
-  linha: { flexDirection: 'row', gap: espaco(2), alignItems: 'stretch' },
+  // O bloco tem a altura do conteúdo e a largura da coluna (Aniversários baixo deixa o de baixo subir).
+  bloco: { alignSelf: 'stretch' },
 });

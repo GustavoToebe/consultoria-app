@@ -43,6 +43,52 @@ export function larguraDoBloco(id: BlocoDoPainelId, tamanhos?: PainelDoInicioPre
   return tamanhoDoBloco(id, tamanhos);
 }
 
+/** Um pedaço do Início de cima para baixo: um bloco que ocupa a faixa toda ou N colunas independentes (cada uma uma pilha). */
+export type SegmentoDoInicio =
+  | { tipo: 'largo'; id: BlocoDoPainelId }
+  | { tipo: 'colunas'; colunas: BlocoDoPainelId[][] };
+
+/**
+ * O Início em colunas independentes (pedido de 07/12, "sem faixa vazia" na vertical): cada coluna empilha os seus blocos e o
+ * bloco baixo (Aniversários com uma linha) não deixa buraco, porque o de baixo sobe. A ordem de prioridade é a da lista, de
+ * cima para baixo: o próximo bloco vai para a coluna mais baixa (empate: a da esquerda), então os N primeiros abrem as N
+ * colunas. `alturas`: a altura medida de cada bloco (px); sem medida (primeira pintura) vale a média das conhecidas ou 1, e a
+ * distribuição se refaz quando as medidas chegam. O bloco que pede a grade inteira (tamanho ≥ N colunas) quebra a lista:
+ * ocupa a faixa toda e as colunas recomeçam depois dele. Qualquer outro tamanho vale uma coluna (uma coluna só de largura é o
+ * que permite empilhar sem vão; o tamanho Pequeno, Médio e Grande segue valendo para a faixa toda). Com 1 coluna sai um
+ * bloco por segmento, na ordem.
+ */
+export function empilharEmColunas(
+  ids: readonly BlocoDoPainelId[], colunas: number, tamanhos?: PainelDoInicioPreferido['tamanhos'], alturas: Partial<Record<BlocoDoPainelId, number>> = {},
+): SegmentoDoInicio[] {
+  const conhecidas = ids.map((id) => alturas[id]).filter((h): h is number => typeof h === 'number' && h > 0);
+  const padrao = conhecidas.length ? conhecidas.reduce((s, h) => s + h, 0) / conhecidas.length : 1;
+  const alturaDe = (id: BlocoDoPainelId) => alturas[id] && alturas[id]! > 0 ? alturas[id]! : padrao;
+  const n = Math.max(1, colunas);
+  const segmentos: SegmentoDoInicio[] = [];
+  let pilhas: BlocoDoPainelId[][] = [];
+  let topos: number[] = [];
+  const fechar = () => {
+    if (pilhas.some((p) => p.length)) segmentos.push({ tipo: 'colunas', colunas: pilhas.filter((p) => p.length) });
+    pilhas = Array.from({ length: n }, () => []);
+    topos = Array.from({ length: n }, () => 0);
+  };
+  fechar();
+  for (const id of ids) {
+    if (n > 1 && larguraDoBloco(id, tamanhos) >= n) {
+      fechar();
+      segmentos.push({ tipo: 'largo', id });
+      continue;
+    }
+    let alvo = 0;
+    for (let i = 1; i < n; i++) if (topos[i] < topos[alvo]) alvo = i;
+    pilhas[alvo].push(id);
+    topos[alvo] += alturaDe(id) + ESPACO;
+  }
+  fechar();
+  return segmentos;
+}
+
 export interface CelulaDaGrade {
   id: BlocoDoPainelId;
   /** Colunas que o bloco ocupa (nunca mais que a grade). */
