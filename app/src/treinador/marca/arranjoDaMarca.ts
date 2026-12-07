@@ -11,12 +11,22 @@ export const LARGURA_DO_FORMULARIO_DO_CONTATO = 640;
 export const LARGURA_DO_CELULAR = 380;
 export const ALTURA_DO_CELULAR = 640;
 /**
- * A partir daqui (largura MEDIDA da área das telas da consultoria, 28/11: ~1600) o formulário fica à esquerda e a prévia
- * fixa ao lado; abaixo, a prévia desce para baixo do formulário. Com o formulário de 720 sobram ~816 para os dois
- * celulares de 380 lado a lado. Dentro de Configurações (menu de 240 e coluna de 300), 1920 de janela mede ~1348: a
- * prévia fica embaixo; 3440 mede ~2868: ao lado.
+ * Grade das miniaturas (PDF e e-mail) da prévia da Marca em duas colunas a partir desta largura medida; abaixo, uma.
  */
-export const FORMULARIO_E_PREVIA = 1600;
+export const GRADE_DAS_MINIATURAS_EM_DUAS = 520;
+/**
+ * A menor prévia ao lado do formulário (07/12): a grade das miniaturas ainda em duas colunas, mais o recuo do `Cartao` no PC
+ * (20 de cada lado) e a borda (até 2 no contraste alto). Serve também ao Contato: o celular (base 280), o vão de 16 e o e-mail
+ * (base 300) somam 596 e cabem nos 564 + 80 que sobram ao lado do formulário de 640.
+ */
+export const PREVIA_MINIMA_AO_LADO = GRADE_DAS_MINIATURAS_EM_DUAS + 2 * espaco(2.5) + 2 * 2;
+/**
+ * A partir daqui (largura MEDIDA da área do item, nunca a janela nem a faixa; 07/12, Gustavo: "duas colunas sempre que
+ * couber") o formulário fica à esquerda e a prévia fixa ao lado; abaixo, a prévia desce para baixo do formulário. É o
+ * formulário da Marca (720), o vão e a prévia mínima: 1308. Dentro de Configurações (menu de 240 e coluna de 300), 1280 de
+ * janela mede ~708 (embaixo), 1920 mede ~1348 e 2560 ~1988 (ao lado).
+ */
+export const FORMULARIO_E_PREVIA = LARGURA_DO_FORMULARIO_DA_MARCA + VAO_DA_PREVIA + PREVIA_MINIMA_AO_LADO;
 
 /**
  * Onde a prévia fica, pela largura MEDIDA da tela (não a janela: o menu e a coluna de Configurações comem largura):

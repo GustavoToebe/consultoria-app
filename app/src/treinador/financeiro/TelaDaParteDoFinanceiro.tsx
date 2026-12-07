@@ -22,8 +22,9 @@ export function TelaDaParteDoFinanceiro({ parte, titulo, descricao }: { parte: P
       <Cabecalho titulo={titulo} descricao={descricao} />
       <View style={{ gap: espaco(2) }}>
         {parte === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
-        {parte === 'lembretes' ? <AbaLembretes podeAlterar={podeAlterar} /> : null}
-        {parte === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} /> : null}
+        {/* Aqui a prévia vai ao lado sempre que a área do item a comporta (07/12); na tela Financeiro, pela faixa. */}
+        {parte === 'lembretes' ? <AbaLembretes podeAlterar={podeAlterar} lugar="configuracoes" /> : null}
+        {parte === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} lugar="configuracoes" /> : null}
       </View>
     </Tela>
   );

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { execucoesDoAluno, historicoAluno, notasDeExercicioDoAlunoParaTreinador, placasDoAlunoParaTreinador } from '../api/rotas';
+import { execucoesDoAluno, historicoAluno, listarExercicios, notasDeExercicioDoAlunoParaTreinador, placasDoAlunoParaTreinador } from '../api/rotas';
 import type { PlacasDoExercicio } from '../api/tipos';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
@@ -29,6 +29,7 @@ import { Folha } from '../ui/Folha';
 import { SelecaoMultipla } from '../ui/SelecaoMultipla';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useSessao } from '../sessao/SessaoProvider';
 import { seriesDeTrabalhoPorData } from './placasNaFicha';
 import { ProgressoDoExercicio } from './ProgressoDoExercicio';
 import { normalizar } from './treino/FolhaBiblioteca';
@@ -62,6 +63,10 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   const notas = useCarregar(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
   // Placas por exercício (D6), só para o treinador: uma busca para o cartão; falhar só esconde a linha do peso da placa.
   const placas = useCarregar(alunoId ? `placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
+  // A modalidade de cada exercício (D20: a escolha de placas só vale em máquina) vem da biblioteca, na mesma busca do editor.
+  // Sem `BIBLIOTECA_LER` nem pede: a modalidade fica desconhecida e a ficha mostra como antes.
+  const { pode } = useSessao();
+  const biblioteca = useCarregar(alunoId && pode('BIBLIOTECA_LER') ? 'biblioteca-exercicios' : null, () => listarExercicios());
   const mudarPlacas = (p: PlacasDoExercicio) =>
     placas.definir([...(placas.dados ?? []).filter((x) => x.exercicioId !== p.exercicioId), p], `placas:${alunoId}`);
   const [grupo, setGrupo] = useState(TODOS);
@@ -113,7 +118,8 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
     <ProgressoDoExercicio key={o.valor} alunoId={alunoId} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)}
       notas={notas.dados?.notas}
       seriesPorData={alunoId ? seriesDeTrabalhoPorData(dias, o.valor) : undefined}
-      placas={placas.dados?.find((p) => p.exercicioId === o.valor)} aoMudarPlacas={mudarPlacas} />
+      placas={placas.dados?.find((p) => p.exercicioId === o.valor)} aoMudarPlacas={mudarPlacas}
+      modalidade={biblioteca.dados?.find((x) => x.id === o.valor)?.modalidade} />
   );
   return (
     <>

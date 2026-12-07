@@ -4,11 +4,12 @@ import { espaco } from '../tema/tokens';
  * Colunas de Configurações › Padrões do acompanhamento (pedido do Gustavo, 28/11; tetos tirados em 30/11; correção de 30/11),
  * pela área do conteúdo (`useAreaDaTela().largura`: a largura útil da `Tela`, ao lado do menu e da coluna de Configurações,
  * não a janela; em "Largura do conteúdo" Limitada a própria `Tela` para em 1800, e esta área já vem medida dentro disso):
- * - `tres` (área ≥ 1520): Atualização e Peso (460) | Ciclo menstrual (o resto) | "Como a aluna vê" (440, a largura de um
- *   celular mais o recuo do cartão: os quatro chips das fases cabem numa linha; com 360 o "Lútea" descia sozinho). Sem teto:
- *   as colunas enchem a área, sem margem dos lados; o ciclo que fica largo põe as quatro fases numa linha só
- *   (`fasesPorLinha`), em vez de esticar cada caixa a mais de 900 px.
- * - `duas` (900 a 1519): a mesma esquerda e o ciclo no resto, com a prévia embaixo das fases.
+ * - `tres` (área ≥ 1308; era 1520 até 07/12, quando o Gustavo pediu a prévia ao lado sempre que couber): Atualização e Peso
+ *   (460) | Ciclo menstrual (o resto) | "Como a aluna vê" (440, a largura de um celular mais o recuo do cartão: os quatro chips
+ *   das fases cabem numa linha; com 360 o "Lútea" descia sozinho). Sem teto: as colunas enchem a área, sem margem dos lados;
+ *   o ciclo estreito põe uma fase por linha e o largo, as quatro numa linha só (`fasesPorLinha`), em vez de esticar cada caixa
+ *   a mais de 900 px. 1920 de janela ao lado do menu e da lista de Configurações mede ~1348: ciclo de 400.
+ * - `duas` (900 a 1307): a mesma esquerda e o ciclo no resto, com a prévia embaixo das fases.
  * - `uma` (abaixo de 900, e sempre sem o ciclo): tudo empilhado; só aqui o ciclo recolhe.
  */
 
@@ -16,11 +17,11 @@ export const VAO_DAS_COLUNAS = espaco(3);
 export const LARGURA_DA_ESQUERDA = 460;
 /** Coluna da prévia nas três: 400 de "celular" mais 20 de recuo do cartão de cada lado. */
 export const LARGURA_DA_PREVIA = 440;
-/** Menor ciclo das três colunas: a grade 2×2 das fases ainda cabe (520 de grade mais 2 × 20 de recuo, com folga). */
-export const CICLO_MINIMO = 572;
+/** Menor ciclo das três colunas: uma fase por linha numa caixa de 320 (a de um celular pequeno) mais 2 × 20 de recuo. */
+export const CICLO_MINIMO = 360;
 /** A partir desta área, duas colunas; abaixo, uma (e o ciclo recolhível). */
 export const AREA_DAS_DUAS_COLUNAS = 900;
-/** A partir desta área, três colunas: 460 + 572 + 440 + 2 × 24. */
+/** A partir desta área, três colunas: 460 + 360 + 440 + 2 × 24 = 1308. */
 export const AREA_DAS_TRES_COLUNAS = LARGURA_DA_ESQUERDA + CICLO_MINIMO + LARGURA_DA_PREVIA + 2 * VAO_DAS_COLUNAS;
 
 export type ColunasDoAcompanhamento =

@@ -79,7 +79,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.notas.NotaDeExercicioDtos.AvisoDaNotaExportado> avisosDeNotaNoTreino,
                              /** Escolha kg ⇄ placas e peso da placa por exercício (V131): só ids, booleano, peso e data; com {@code REGISTRO_LER}. */
                              Secao<br.com.treinos.api.placas.PlacasDtos.Placas> placasDosExercicios,
-                             /** Respostas da pesquisa de satisfação (V190): com {@code SATISFACAO_LER}; motivo e relato são texto do próprio aluno. */
+                             /** Respostas da pesquisa de satisfação (V142): com {@code SATISFACAO_LER}; motivo e relato são texto do próprio aluno. */
                              Secao<br.com.treinos.api.satisfacao.SatisfacaoDtos.RespostaExportada> satisfacao) { }
 
     /**

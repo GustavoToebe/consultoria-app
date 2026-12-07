@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import type { Cores } from '../../tema/tokens';
 import { disposicaoDaEscala } from '../../dominio/escalaNota';
-import { faixaDaNota, NAO_SE_APLICA, NOTAS_DA_REGUA, rotuloDaNota, type FaixaDaNota, type NotaDaAreaNoRascunho } from '../../dominio/satisfacao';
+import { NAO_SE_APLICA, NOTAS_DA_REGUA, rotuloDaNota, type NotaDaAreaNoRascunho } from '../../dominio/satisfacao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { MensagemDeErro } from '../../ui/Campo';
@@ -13,17 +12,12 @@ import { vibrar } from '../../ui/vibrar';
 type Focavel = { focus: () => void };
 
 const VAO = espaco(1);
-const FIO = 3;
-
-/** As 5 faixas viram as 3 cores de situação que o tema já tem (sem cor nova): 0–4 perigo, 5–6 atenção, 7–10 sucesso. */
-const corDaFaixa = (faixa: FaixaDaNota, cores: Cores): string =>
-  faixa === 'muito-baixa' || faixa === 'baixa' ? cores.perigo : faixa === 'media' ? cores.atencao : cores.sucesso;
 
 /**
  * Régua da pesquisa de satisfação: 0 a 10 (e "Não se aplica" nas áreas) como um `radiogroup` da APG, no desenho do
- * `ui/SeletorDeNota` (botões quadrados de 44 a 56 px em linhas equilibradas: 6 + 5 em 390, uma linha em 720). Seleção neutra
- * (`sobre` + contorno `bordaCampo` + negrito); a faixa da nota (`faixaDaNota`) é só um fio fino embaixo do número, sem texto
- * nem significado sozinho. Teclado: só a escolhida (ou a primeira) fica no Tab; as setas movem foco e escolha.
+ * `ui/SeletorDeNota` (botões quadrados de 44 a 56 px em linhas equilibradas: 6 + 5 em 390, uma linha em 720). Seleção e números
+ * neutros, sem cor de situação (`sobre` + contorno `bordaCampo` + negrito, o mesmo estilo do `SeletorDeNota`): cor na escala podia
+ * influenciar a nota (decisão do Gustavo, 07/12). Teclado: só a escolhida (ou a primeira) fica no Tab; as setas movem foco e escolha.
  */
 export function ReguaDeNota({ rotulo, valor, aoMudar, naoSeAplica, rotuloMinimo, rotuloMaximo, erro, testID }: {
   rotulo: string;
@@ -88,7 +82,6 @@ export function ReguaDeNota({ rotulo, valor, aoMudar, naoSeAplica, rotuloMinimo,
                 <Texto numerico={!na} style={[estilos.numero, { color: cores.texto }, ativo ? { fontFamily: fontes.negrito } : null]}>
                   {na ? 'Não se aplica' : String(opcao)}
                 </Texto>
-                {na ? null : <View aria-hidden style={[estilos.fio, { backgroundColor: corDaFaixa(faixaDaNota(opcao), cores) }]} />}
               </Pressable>
             );
           })}
@@ -111,7 +104,6 @@ const estilos = StyleSheet.create({
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO, maxWidth: '100%' },
   botao: { borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   numero: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 22 },
-  fio: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FIO },
   pontas: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(2), maxWidth: '100%' },
   pontaInicio: { flex: 1 },
   pontaFim: { flex: 1, textAlign: 'right' },

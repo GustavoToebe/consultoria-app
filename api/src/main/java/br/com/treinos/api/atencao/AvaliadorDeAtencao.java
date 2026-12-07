@@ -123,7 +123,7 @@ public final class AvaliadorDeAtencao {
                     saida.add(new Fato(tipo.name(), null, limite, BigDecimal.valueOf(dias)));
                 }
             }
-            case NOTA_NO_TREINO, NOTA_BAIXA -> { } // Não vêm de atualização (avisos de NotaNoTreinoAtencao e AvaliacaoBaixaAtencao); nunca viram fato.
+            case NOTA_NO_TREINO, PAGAMENTO_ATRASADO, NOTA_BAIXA -> { } // Não vêm de atualização (avisos de NotaNoTreinoAtencao, PagamentoAtrasadoAtencao e AvaliacaoBaixaAtencao); nunca viram fato.
         }
         return saida;
     }

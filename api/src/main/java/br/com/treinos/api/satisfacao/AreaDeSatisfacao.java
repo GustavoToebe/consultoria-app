@@ -2,7 +2,7 @@ package br.com.treinos.api.satisfacao;
 
 import java.util.Optional;
 
-/** As 5 áreas fixas do Passo 2 (D2 do plano): o treinador só liga e desliga; o código vai ao banco (CHECK da V190) e o nome é congelado na resposta. */
+/** As 5 áreas fixas do Passo 2 (D2 do plano): o treinador só liga e desliga; o código vai ao banco (CHECK da V142) e o nome é congelado na resposta. */
 public enum AreaDeSatisfacao {
     MONTAGEM_TREINOS("Montagem dos treinos"),
     DIETA("Dieta e alimentação"),

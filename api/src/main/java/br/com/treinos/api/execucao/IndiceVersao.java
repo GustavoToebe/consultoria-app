@@ -40,6 +40,8 @@ public final class IndiceVersao {
     }
 
     private final UUID alunoId;
+    /** Pasta do plano desta versão; nula = plano sem pasta (a trava da pasta concluída não vale). */
+    private final UUID pastaId;
     private final Map<UUID, LocalSerie> series = new HashMap<>();
     /** Papel do tipo da série na metodologia da versão; ausente = cardio ou código que a metodologia não tem. */
     private final Map<UUID, ConfiguracaoConsultoria.Papel> papeis = new HashMap<>();
@@ -52,7 +54,12 @@ public final class IndiceVersao {
     private final Set<UUID> cardios = new HashSet<>();
 
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
+        this(alunoId, null, conteudo);
+    }
+
+    IndiceVersao(UUID alunoId, UUID pastaId, ConteudoTreino conteudo) {
         this.alunoId = alunoId;
+        this.pastaId = pastaId;
         ConfiguracaoConsultoria metodologia = conteudo.metodologia() != null && conteudo.metodologia().configuracao() != null
                 ? conteudo.metodologia().configuracao() : ConfiguracaoConsultoria.padrao();
         int ordem = 0;
@@ -121,6 +128,11 @@ public final class IndiceVersao {
     /** Aluno dono do plano desta versão: registro de outro aluno nesta versão é recusado. */
     public UUID alunoId() {
         return alunoId;
+    }
+
+    /** Pasta do plano desta versão (nula = sem pasta). */
+    public UUID pastaId() {
+        return pastaId;
     }
 
     public Optional<LocalSerie> serie(UUID serieUid) {

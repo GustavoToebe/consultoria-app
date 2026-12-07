@@ -19,7 +19,7 @@ import { RoscaDosAlunos } from './RoscaDosAlunos';
 
 /**
  * Um bloco do painel: faixa com o título (e "Últimos 7 dias" / "Só os meus alunos" embaixo dele) e três ícones (abrir a
- * tela do assunto, atualizar só este bloco, Todos/Meus); dentro, o {@link CorpoDoBloco}.
+ * tela do assunto, quando há, atualizar só este bloco, Todos/Meus); dentro, o {@link CorpoDoBloco}.
  * `children`: corpo próprio do bloco sem cartões (as listas dos Aniversários e da Agenda), no lugar deles, depois de carregar.
  * `acaoNaFaixa`: ação do bloco antes dos três ícones (o "+" da Agenda).
  */
@@ -33,16 +33,17 @@ export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFol
   children?: ReactNode;
 }) {
   const descricao = [bloco.periodo, bloco.escopo].filter(Boolean).join(' · ') || null;
+  const { abrir } = bloco;
   const acoes = (
     <>
       {acaoNaFaixa}
-      <IconeBotao Icone={SquareArrowOutUpRight} rotulo={`Abrir ${bloco.titulo}`} aoTocar={() => router.push(bloco.abrir as Href)} />
+      {abrir ? <IconeBotao Icone={SquareArrowOutUpRight} rotulo={`Abrir ${bloco.titulo}`} aoTocar={() => router.push(abrir as Href)} /> : null}
       <IconeBotao Icone={RefreshCw} rotulo={`Atualizar ${bloco.titulo}`} aoTocar={aoAtualizar} />
       {bloco.temFiltro ? <IconeBotao Icone={Funnel} rotulo={bloco.rotuloDoFiltro} moldura={bloco.filtroAtivo ?? bloco.meus} aoTocar={aoAlternarFiltro} /> : null}
     </>
   );
   return (
-    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} style={[estilos.bloco, bloco.id === 'aniversarios' && estilos.alturaDoConteudo, style]}>
+    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} style={[estilos.bloco, (bloco.id === 'aniversarios' || bloco.id === 'notas') && estilos.alturaDoConteudo, style]}>
       <CorpoDoBloco bloco={bloco} aoAtualizar={aoAtualizar} aoAbrirFolha={aoAbrirFolha}>{children}</CorpoDoBloco>
     </Cartao>
   );
@@ -93,7 +94,7 @@ export function CorpoDoBloco({ bloco, aoAtualizar, aoAbrirFolha, children }: {
 
 const estilos = StyleSheet.create({
   bloco: { minWidth: 0, borderRadius: 16 },
-  // A linha do Início estica os blocos à altura do maior; os Aniversários ficam na do conteúdo (sem caixa vazia embaixo).
+  // A linha do Início estica os blocos à altura do maior; os Aniversários e as Notas para ver ficam na do conteúdo (sem caixa vazia embaixo).
   alturaDoConteudo: { alignSelf: 'flex-start' },
   // O mesmo vão do corpo do `Cartao`.
   corpo: { gap: espaco(2) },

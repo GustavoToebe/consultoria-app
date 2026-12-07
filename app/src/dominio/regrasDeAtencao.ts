@@ -2,19 +2,19 @@ import type {
   PerguntaAtualizacao, PerguntaDaRegra, RegraDeAtencao, RegraDeAtencaoEnvio, SalvarRegrasDeAtencao, TipoDePerguntaDaRegra,
   TipoDeRegraDeAtencao,
 } from '../api/tipos';
-import type { FaixaDeLargura } from '../tema/tokens';
 import { numeroDaTela, numeroParaTela } from './formatos';
 
 /**
- * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 7 modelos (o 7º, "Nota no treino",
- * é D7 de `docs/planos/execucao-e-fim-do-treino-30-11.md`: fora da atualização, sem pergunta e sem número), os textos, a validação
- * do rascunho e o corpo do lote. O número é sempre do treinador: nada aqui sugere valor, e a regra nova nasce com o campo
- * vazio. Operador **inclusivo** (C4), o mesmo do avaliador do servidor: "Sono 5 ou menos", "caiu 2 pontos ou mais",
+ * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 9 modelos (o 7º, "Nota no treino",
+ * é D7 de `docs/planos/execucao-e-fim-do-treino-30-11.md`: fora da atualização, sem pergunta e sem número; o 8º, "Pagamento
+ * atrasado", é da inadimplência, V141: fora da atualização, push a quem vê o financeiro; o 9º, "Avaliação baixa", é da pesquisa de satisfação, V142: fora da atualização, sem pergunta e sem número), os textos, a validação do rascunho e o
+ * corpo do lote. O número é sempre do treinador: a regra nova nasce com o campo vazio, menos a "Pagamento atrasado", que nasce
+ * com 3 dias (decisão do Gustavo, 07/12). Operador **inclusivo** (C4), o mesmo do avaliador do servidor: "Sono 5 ou menos", "caiu 2 pontos ou mais",
  * "mudou 2 kg ou mais", "3 dias com treino ou menos". O app nunca reavalia regra: a legenda usa o `limiteVigente` gravado.
  * Pura (sem rede nem relógio).
  */
 
-export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'NOTA_BAIXA'];
+export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA'];
 
 export const ehTipoDeRegra = (t: unknown): t is TipoDeRegraDeAtencao => (TIPOS_DE_REGRA as readonly unknown[]).includes(t);
 
@@ -74,6 +74,14 @@ export const MODELOS_DE_REGRA: Readonly<Record<TipoDeRegraDeAtencao, ModeloDeReg
     pergunta: null, campo: null, semPergunta: null,
     ajuda: 'Avisa o responsável quando o aluno escreve uma nota num exercício. O texto da nota só aparece na ficha do aluno, em Treinos concluídos e no Progresso por exercício.',
   },
+  // Inadimplência (V141): fora da atualização; rotina diária, um push por cobrança ao chegar aos dias e outro se segue aberta
+  // depois do último lembrete. Vai a quem vê o financeiro do aluno, sem valor.
+  PAGAMENTO_ATRASADO: {
+    tipo: 'PAGAMENTO_ATRASADO', titulo: 'Pagamento atrasado',
+    descricao: 'Uma cobrança do aluno está vencida há alguns dias.',
+    pergunta: null, campo: 'Dias de atraso', semPergunta: null,
+    ajuda: 'Avisa no celular quem vê o financeiro do aluno (o responsável, se tem o Financeiro; senão os administradores), uma vez por cobrança, e outra vez se ela segue aberta depois do último lembrete. O valor não vai no aviso. A mensalidade cobrada pela Kiwify e a cobrança de saída não contam.',
+  },
   // Pesquisa de satisfação: fora da atualização; o disparo é a resposta com nota 0 a 6 ou "teve problema". Nasce ligada com a pesquisa.
   NOTA_BAIXA: {
     tipo: 'NOTA_BAIXA', titulo: 'Avaliação baixa',
@@ -98,27 +106,56 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
     case 'ITEM_MARCADO': return { antes: 'Avisar quando o aluno marcar um item.', depois: null };
     case 'NOTA_NO_TREINO': return { antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null };
     case 'NOTA_BAIXA': return { antes: 'Avisar quando a avaliação da pesquisa de satisfação for baixa.', depois: null };
+    case 'PAGAMENTO_ATRASADO': return { antes: 'Avisar quando uma cobrança estiver vencida há', depois: `${um ? 'dia' : 'dias'} ou mais` };
   }
 }
 
-/** A partir desta largura útil da `Tela`, a coluna "Como funciona" fica ao lado da grade, fixa ao rolar, e a grade tem 2 colunas. */
-export const AREA_DAS_REGRAS_LADO_A_LADO = 1280;
+/**
+ * Os grupos da tela (07/12, decisão do Gustavo), na ordem de `TIPOS_DE_REGRA` (a ordem do Tab e do foco no primeiro erro).
+ * "Na atualização": o que se avalia no envio da atualização (`AvaliadorDeAtencao.java`: notas, Sim e o peso, que compara a
+ * resposta de peso com a da atualização anterior). "No app": o que vem do uso do app (dias com treino, itens do plano
+ * marcados, a nota escrita num exercício e o pagamento atrasado, que chega como aviso no celular).
+ */
+export const GRUPOS_DE_REGRA: readonly { id: string; titulo: string; tipos: readonly TipoDeRegraDeAtencao[] }[] = [
+  { id: 'atualizacao', titulo: 'Na atualização', tipos: ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU'] },
+  { id: 'app', titulo: 'No app', tipos: ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA'] },
+];
+
+/** Os tipos na ordem em que a tela os mostra (grupo por grupo). */
+export const TIPOS_NA_ORDEM_DA_TELA: readonly TipoDeRegraDeAtencao[] = GRUPOS_DE_REGRA.flatMap((g) => g.tipos);
+
+/** Largura da coluna "Como funciona" ao lado dos grupos. */
+export const LARGURA_DO_COMO_FUNCIONA = 360;
+/** Vão entre os grupos e a coluna "Como funciona". */
+export const VAO_DO_COMO_FUNCIONA = 32;
+/** Menor largura de um cartão de regra (título, interruptor, frase com o número e a escolha da pergunta sem apertar). */
+export const LARGURA_MINIMA_DO_CARTAO_DA_REGRA = 280;
+/** Vão entre os cartões de um grupo. */
+export const VAO_DOS_CARTOES_DA_REGRA = 16;
+/** Os grupos não ficam mais estreitos que isto ao lado do "Como funciona": dois cartões lado a lado. */
+export const MINIMO_DOS_GRUPOS = 2 * LARGURA_MINIMA_DO_CARTAO_DA_REGRA + VAO_DOS_CARTOES_DA_REGRA;
 
 /**
- * Arranjo de Configurações › Regras de atenção (28/11), pela área da `Tela` (4.10), não pela largura da própria grade: com
- * ao menos `AREA_DAS_REGRAS_LADO_A_LADO` a lateral vai ao lado e a grade tem 2 colunas (3 na faixa ultralarga); abaixo,
- * uma coluna e a lateral embaixo da grade.
+ * "Como funciona" ao lado dos grupos (fixo ao rolar) quando a área do item, medida pela `Tela` (4.10, nunca a janela), comporta
+ * os grupos com dois cartões + o vão + a coluna; abaixo disso, embaixo de tudo, em uma coluna.
  */
-export function arranjoDasRegras(faixa: FaixaDeLargura, area: number): { lado: boolean; colunas: 1 | 2 | 3 } {
-  if (!(area >= AREA_DAS_REGRAS_LADO_A_LADO)) return { lado: false, colunas: 1 };
-  return { lado: true, colunas: faixa === 'ultralarga' ? 3 : 2 };
+export const comoFuncionaAoLado = (area: number) => area >= MINIMO_DOS_GRUPOS + VAO_DO_COMO_FUNCIONA + LARGURA_DO_COMO_FUNCIONA;
+
+/**
+ * Colunas da grade de um grupo pela largura da própria grade: quantos cartões de `LARGURA_MINIMA_DO_CARTAO_DA_REGRA` cabem,
+ * nunca mais que os cartões do grupo (coluna sem cartão seria faixa vazia) e ao menos 1. O espaço que sobra alarga os
+ * cartões, que dividem a linha inteira.
+ */
+export function colunasDoGrupo(largura: number, cartoes: number): number {
+  const cabem = Math.floor((largura + VAO_DOS_CARTOES_DA_REGRA) / (LARGURA_MINIMA_DO_CARTAO_DA_REGRA + VAO_DOS_CARTOES_DA_REGRA));
+  return Math.max(1, Math.min(cartoes, cabem));
 }
 
 /** Textos fixos da tela de Configurações › Regras de atenção (a tela não escreve texto próprio). */
 export const TEXTOS_DAS_REGRAS = {
   titulo: 'Regras de atenção',
-  descricao: 'Escolha quando a atualização ou o treino de um aluno deve chamar a sua atenção. O número é seu: o app não sugere nenhum.',
-  cartao: 'Me avise quando',
+  descricao: 'Escolha quando a atualização, o treino ou o pagamento de um aluno deve chamar a sua atenção. O número é seu.',
+  saibaMais: 'Saiba mais',
   adicionarPergunta: 'Adicionar outra pergunta',
   verQuestionarios: 'Ver questionários',
   erroDeCarga: 'Não foi possível carregar as regras de atenção.',
@@ -162,6 +199,7 @@ function faixaDoNumero(tipo: TipoDeRegraDeAtencao, escala: { min: number; max: n
     case 'NOTA_CAIU': return { min: 1, max: 10, inteiro: true, mensagem: 'Use um número de 1 a 10.' };
     case 'PESO_MUDOU': return { min: 0.1, max: 50, inteiro: false, mensagem: 'Use um número de 0,1 a 50.' };
     case 'POUCOS_TREINOS': return { min: 1, max: 31, inteiro: true, mensagem: 'Use um número de 1 a 31.' };
+    case 'PAGAMENTO_ATRASADO': return { min: 1, max: 60, inteiro: true, mensagem: 'Use um número de 1 a 60.' };
     default: return null;
   }
 }
@@ -185,6 +223,7 @@ export function textoDaRegra(tipo: TipoDeRegraDeAtencao, limite: number | null, 
     case 'ITEM_MARCADO': return `item marcado em ${r}`;
     case 'NOTA_NO_TREINO': return 'nota no treino';
     case 'NOTA_BAIXA': return 'avaliação baixa na pesquisa de satisfação';
+    case 'PAGAMENTO_ATRASADO': return `pagamento atrasado ${numero(limite)} ${plural(limite, 'dia', 'dias')} ou mais`;
   }
 }
 
@@ -276,9 +315,9 @@ export function rascunhoDasRegras(regras: readonly RegraDeAtencao[]): RegraEmEdi
     }));
 }
 
-/** Regra nova, ligada, sem pergunta e com o número vazio (o app nunca sugere número). */
+/** Regra nova, ligada, sem pergunta e com o número vazio; só a "Pagamento atrasado" nasce com 3 dias (decisão do Gustavo). */
 export function novaRegra(tipo: TipoDeRegraDeAtencao, chave: string): RegraEmEdicao {
-  return { chave, id: null, tipo, perguntaId: null, limite: '', ativa: true };
+  return { chave, id: null, tipo, perguntaId: null, limite: tipo === 'PAGAMENTO_ATRASADO' ? '3' : '', ativa: true };
 }
 
 /**
@@ -296,10 +335,9 @@ export const regrasDoModelo = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeR
 /** O modelo está ligado quando tem ao menos uma regra ligada. */
 export const modeloLigado = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeRegraDeAtencao) => rascunho.some((r) => r.tipo === tipo && r.ativa);
 
-/** Resumo da faixa do cartão: "Nenhuma regra ligada", "1 de 6 ligada", "2 de 6 ligadas" (por modelo). */
+/** Resumo do topo da tela, por modelo: "0 de 9 ligadas", "1 de 9 ligada", "2 de 9 ligadas" (07/12: o mesmo formato com zero). */
 export function resumoDasRegras(rascunho: readonly RegraEmEdicao[]): string {
   const n = TIPOS_DE_REGRA.filter((t) => modeloLigado(rascunho, t)).length;
-  if (n === 0) return 'Nenhuma regra ligada';
   return `${n} de ${TIPOS_DE_REGRA.length} ${n === 1 ? 'ligada' : 'ligadas'}`;
 }
 

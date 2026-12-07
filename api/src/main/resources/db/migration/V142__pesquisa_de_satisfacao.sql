@@ -1,5 +1,4 @@
--- Pesquisa de satisfação (NPS), 07/12 (docs/planos/pesquisa-de-satisfacao-nps.md). Número PROVISÓRIO: renumerar no merge para o
--- próximo livre (a V141 e a V142 já estão tomadas por outras frentes). Desligada por padrão em cada consultoria; o controle é do
+-- Pesquisa de satisfação (NPS), 07/12 (docs/planos/pesquisa-de-satisfacao-nps.md). V142 (a V141 é a da inadimplência). Desligada por padrão em cada consultoria; o controle é do
 -- Administrador (SATISFACAO_ALTERAR). Sem compatibilidade: ainda não há cliente real.
 -- motivo e relato_problema são texto livre do aluno (dado sensível): nunca em log, auditoria nem mensagem de erro.
 
@@ -74,9 +73,9 @@ CREATE TABLE satisfacao_resposta_area (
         REFERENCES satisfacao_resposta (consultoria_id, id) ON DELETE CASCADE
 );
 
--- 5. A regra de atenção "Avaliação baixa" (NOTA_BAIXA, 10 caracteres; a coluna é varchar(14)): sem pergunta e sem número, como a
---    NOTA_NO_TREINO. O CHECK do fato da atualização (atualizacao_atencao.tipo) não muda: a regra não vem de atualização.
+-- 5. A regra de atenção "Avaliação baixa" (NOTA_BAIXA, 10 caracteres; a coluna é varchar(24) desde a V141): sem pergunta e sem número,
+--    como a NOTA_NO_TREINO (por isso fica fora do ck_regra_atencao_limite da V141, que só pede número nos tipos que o têm). O CHECK do fato da atualização (atualizacao_atencao.tipo) não muda: a regra não vem de atualização.
 ALTER TABLE regra_de_atencao DROP CONSTRAINT ck_regra_atencao_tipo;
 ALTER TABLE regra_de_atencao ADD CONSTRAINT ck_regra_atencao_tipo
-    CHECK (tipo IN ('NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'NOTA_BAIXA')) NOT VALID;
+    CHECK (tipo IN ('NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA')) NOT VALID;
 ALTER TABLE regra_de_atencao VALIDATE CONSTRAINT ck_regra_atencao_tipo;

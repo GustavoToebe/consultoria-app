@@ -35,6 +35,11 @@ public class PermissoesDoUsuario {
             resultado.add(new SimpleGrantedAuthority(ESCOPO_SO_ALUNOS_PROPRIOS));
         return List.copyOf(resultado);
     }
+    /** Usa o perfil de acesso total (o Administrador), ativo. */
+    @Transactional(readOnly=true)
+    public boolean administrador(Usuario u) {
+        return perfil(u).map(Perfil::isAcessoTotal).orElse(false);
+    }
     private Optional<Perfil> perfil(Usuario u) {
         if(u.getPapel()!=Papel.TREINADOR || u.getPerfilId()==null) return Optional.empty();
         return perfis.buscar(u.getPerfilId(),u.getConsultoriaId()).filter(Perfil::isAtivo);

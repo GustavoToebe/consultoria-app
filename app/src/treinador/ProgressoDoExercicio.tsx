@@ -6,6 +6,7 @@ import { progressoAluno, progressoDoAluno } from '../api/rotas';
 import type { NotaDoExercicioParaTreinador, PlacasDoExercicio, SerieFeita } from '../api/tipos';
 import { dataCurta, dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
+import { escolhaDePlacasValeNaFicha } from '../dominio/cargaEmPlacas';
 import { linhaDoMarcador, marcadoresDoExercicio, type MarcadorDeNota } from '../dominio/treinoConcluidoMarcadoresDeNota';
 import { ROTULO_DA_NOTA, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO } from '../dominio/treinoConcluidoNaFicha';
 import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
@@ -39,7 +40,7 @@ const DATAS_RECENTES = 5;
  * com o texto inteiro embaixo da linha; sem `ALUNO_SENSIVEL_LER`, só o selo e "Sem permissão para ver o texto".
  * shortcut: o ponto em si não muda de desenho (o `ui/GraficoLinha` não tem marcador por ponto); quando ganhar, marcar aqui.
  */
-export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTirar, notas, seriesPorData, placas, aoMudarPlacas }: {
+export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTirar, notas, seriesPorData, placas, aoMudarPlacas, modalidade }: {
   /** Treinador: o aluno da ficha. Ausente = o próprio aluno logado (app do aluno). */
   alunoId?: string; exercicioId: string; nome: string; grupo: string; aoTirar: () => void;
   /** Notas do aluno (rota do treinador), já do cartão inteiro; ausente = sem marcadores (app do aluno, ou ainda chegando). */
@@ -49,12 +50,16 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
   /** Treinador: a escolha kg ⇄ placas e o peso da placa deste exercício do aluno; ausente = desconhecida. */
   placas?: PlacasDoExercicio;
   aoMudarPlacas?: (p: PlacasDoExercicio) => void;
+  /** Treinador: a modalidade do exercício na biblioteca; ausente = desconhecida (`escolhaDePlacasValeNaFicha`). */
+  modalidade?: string;
 }) {
   const { cores, preferencias, fatorTexto } = useTema();
   const { pode } = useSessao();
   const [ajustando, setAjustando] = useState(false);
-  const emPlacas = !!alunoId && (placas?.emPlacas || (seriesPorData ? temRegistroEmPlacas(seriesPorData) : false));
-  const linhaDoPeso = alunoId && mostraPesoDaPlaca(placas) ? placas : null;
+  // A escolha lembrada só vale em máquina (D20); os registros já feitos em placas seguem lidos como placas.
+  const escolhaVale = escolhaDePlacasValeNaFicha(modalidade);
+  const emPlacas = !!alunoId && ((escolhaVale && placas?.emPlacas) || (seriesPorData ? temRegistroEmPlacas(seriesPorData) : false));
+  const linhaDoPeso = alunoId && escolhaVale && mostraPesoDaPlaca(placas) ? placas : null;
   // Cada um na unidade dele: o aluno na do aluno, o treinador na do treinador.
   const unidade = useUnidadeDeCarga();
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;

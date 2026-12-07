@@ -62,6 +62,8 @@ interface Cenario {
   painel?: PainelTreinador | ((meus: boolean) => PainelTreinador);
   financeiro?: boolean;
   retorno?: boolean;
+  /** Chave das regras de atenção (o bloco Notas para ver). */
+  regras?: boolean;
   acessoTotal?: boolean;
   aparelho?: AparelhoFalso;
   extra?: RespostasApi;
@@ -75,6 +77,7 @@ async function abrir(page: Page, c: Cenario = {}) {
       permissoes: c.permissoes ?? TODAS,
       pagamentosHabilitados: c.financeiro ?? true,
       retornoHabilitado: c.retorno ?? false,
+      regrasAtencaoHabilitada: c.regras ?? false,
       perfil: { id: 'p1', nome: c.acessoTotal ? 'Administrador' : 'Treinador', acessoTotal: !!c.acessoTotal },
     }, c.aparelho)),
     'GET /painel': (p, route) => route.fulfill({
@@ -489,6 +492,27 @@ test('preferência gravada antes dos tamanhos e do bloco Aniversários: ordem e 
   await expect(tamanho(page, 'Agenda', 'Médio')).toHaveAttribute('aria-checked', 'true');
   await expect(tamanho(page, 'Recebido e lançamentos', 'Grande')).toHaveAttribute('aria-checked', 'true');
   await expect(tamanho(page, 'Alunos', 'Pequeno')).toHaveAttribute('aria-checked', 'true');
+  await expect(adicionar(page, 'Treinos')).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('preferência gravada antes do bloco Notas para ver: o bloco entra por último, visível e médio, sem mexer no resto', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await preferir(page, { painelDoInicio: { ordem: ['alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'aniversarios'], escondidos: ['treinos'], meus: {}, tamanhos: { alunos: 2 } } });
+  const { errosDaPagina } = await abrir(page, {
+    retorno: true, regras: true,
+    extra: {
+      'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
+      'GET /notas-de-exercicio/avisos': { corpo: { avisos: [] } },
+      'GET /alunos/aniversariantes': { corpo: [] },
+    },
+  });
+  await expect(page.getByRole('heading', { name: 'Notas para ver', level: 2 })).toBeVisible();
+  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários', 'Notas para ver']);
+  await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
+  await botaoEditar(page).click();
+  await expect(tamanho(page, 'Notas para ver', 'Médio')).toHaveAttribute('aria-checked', 'true');
+  await expect(tamanho(page, 'Alunos', 'Médio')).toHaveAttribute('aria-checked', 'true');
   await expect(adicionar(page, 'Treinos')).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });

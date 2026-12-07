@@ -1,6 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react-native';
-import { useId, type ReactNode, type Ref } from 'react';
-import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react-native';
+import { useId, useState, type ReactNode, type Ref } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import { Switch } from '../../components/ui/switch';
 import type { PerguntaDaRegra } from '../../api/tipos';
@@ -12,13 +12,14 @@ import {
 } from '../../dominio/regrasDeAtencao';
 import { useTema } from '../../tema/TemaProvider';
 import { contornoDoCampoPintado } from './cartaoDaRegra';
-import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Selo } from '../../ui/Selo';
+import { sobre } from '../../ui/sobre';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
 
@@ -63,8 +64,9 @@ export function CascaDaRegra({ modelo, ligado, controle, children }: {
         <View style={estilos.titulo}>
           <Texto variante="bloco" nivel={3}>{modelo.titulo}</Texto>
           <Texto variante="suave">{modelo.descricao}</Texto>
-          {/* Modelo sem número (Nota no treino): a ajuda não tem a frase do número para ir embaixo, fica aqui (edição e leitura). */}
-          {!modelo.campo && modelo.ajuda ? <Texto variante="pequeno">{modelo.ajuda}</Texto> : null}
+          {/* Modelo sem número (Nota no treino): a ajuda não tem a frase do número para ir embaixo; fica atrás do "Saiba mais"
+              (07/12: o texto longo deixava o cartão mais alto que os vizinhos), na edição e na leitura. */}
+          {!modelo.campo && modelo.ajuda ? <SaibaMais titulo={modelo.titulo} texto={modelo.ajuda} /> : null}
         </View>
         {controle ?? null}
       </View>
@@ -74,7 +76,32 @@ export function CascaDaRegra({ modelo, ligado, controle, children }: {
 }
 
 /**
- * Um dos 7 modelos, editável: o interruptor no topo (o nome acessível é o título) e, ligado (ou com erro numa regra gravada
+ * "Saiba mais" do cartão (07/12): botão de abrir e fechar (`aria-expanded`, `aria-controls` na web) com alvo de 44 px; aberto,
+ * o texto longo do modelo logo abaixo, sem mudar uma palavra. O nome acessível diz de qual regra é (são vários na tela).
+ */
+function SaibaMais({ titulo, texto }: { titulo: string; texto: string }) {
+  const { cores } = useTema();
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const Seta = aberto ? ChevronUp : ChevronDown;
+  return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${TEXTOS_DAS_REGRAS.saibaMais} sobre ${titulo}`}
+        accessibilityState={{ expanded: aberto }} aria-expanded={aberto}
+        // O RN não tipa `aria-controls`; o react-native-web o leva ao HTML. Só aberto: fechado, o texto não existe.
+        {...(Platform.OS === 'web' && aberto ? ({ 'aria-controls': id } as object) : null)}
+        onPress={() => setAberto(!aberto)}
+        style={(estado) => [estilos.saibaMais, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
+        <Texto style={[estilos.textoDoSaibaMais, { color: cores.texto }]}>{TEXTOS_DAS_REGRAS.saibaMais}</Texto>
+        <Seta size={16} color={cores.texto} strokeWidth={2} />
+      </Pressable>
+      {aberto ? <Texto variante="pequeno" nativeID={id}>{texto}</Texto> : null}
+    </View>
+  );
+}
+
+/**
+ * Um dos 9 modelos, editável: o interruptor no topo (o nome acessível é o título) e, ligado (ou com erro numa regra gravada
  * desligada), o valor numa frase com o campo no meio ("Avisar quando uma nota cair [2] pontos ou mais"; o número é sempre
  * do treinador, nunca sugerido) e, nos modelos de pergunta, a escolha da pergunta (`EscolhaSuspensa`) com "Adicionar outra
  * pergunta". O modelo de pergunta sem nenhuma pergunta do tipo nos questionários publicados fica desligado, com o
@@ -257,6 +284,9 @@ const estilos = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   // O título alinha ao meio do alvo de 44 px do interruptor.
   titulo: { flex: 1, minWidth: 0, gap: 2, paddingTop: espaco(1.25) },
+  // Recuo negativo: o texto alinha com a descrição e o fundo do hover ainda tem folga (o mesmo do `SecaoRecolhivel`).
+  saibaMais: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginLeft: -espaco(1), borderRadius: RAIO_CONTROLE },
+  textoDoSaibaMais: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
   motivo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5) },
   campos: { gap: espaco(2), alignItems: 'stretch' },
   adicionar: { alignItems: 'flex-start' },

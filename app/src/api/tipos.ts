@@ -740,6 +740,11 @@ export interface ReconhecimentoDoArquivo {
 }
 export interface DetalheDeImportacao extends ItemDeImportacao {
   configuracao: Record<string, unknown>; erros: ErroDeImportacao[];
+  /**
+   * Linhas gravadas com ressalva: na importação de alunos, aluno novo cujo e-mail já é de outra conta (salvo sem acesso ao app).
+   * Só na resposta da confirmação; o histórico não guarda (vem vazio).
+   */
+  avisos: ErroDeImportacao[];
 }
 
 // ---- Importação: planilha completa (várias abas ligadas) ----
@@ -1921,8 +1926,22 @@ export interface SessoesConcluidasResponse {
 export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
-  resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null }[];
+  /** `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`); nas outras é nulo. */
+  resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
+
+/**
+ * `GET /aluno/mobilidade`: a versão vigente e a pasta dela (`pastaConcluidaEm` nulo = aberta ou sem pasta; `pastaAtual`),
+ * para travar a marcação sem internet pela regra do servidor (`dominio/planoConcluido.travadoPelaConclusao`).
+ */
+export interface MobilidadeAtual {
+  mobilidade: VersaoDetalhe<ConteudoMobilidadeApi>;
+  pastaConcluidaEm: string | null;
+  pastaAtual: boolean;
+}
+
+/** A mobilidade que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = não trava). */
+export type MobilidadeDoAluno = VersaoDetalhe<ConteudoMobilidadeApi> & Partial<Omit<MobilidadeAtual, 'mobilidade'>>;
 
 export interface PastaModelo { id: string; nome: string; versao: number }
 export type FaseAtualizacao = 'NENHUMA' | 'AVISO' | 'ABERTA' | 'ATRASADA' | 'ENVIADA' | 'REVISADA';
@@ -2081,7 +2100,7 @@ export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: numb
  * congela o resultado; o app só mostra (nunca reavalia nem sugere número). Regras puras em `dominio/regrasDeAtencao` e
  * `dominio/pontosDeAtencao`.
  */
-export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO' | 'NOTA_BAIXA';
+export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO' | 'PAGAMENTO_ATRASADO' | 'NOTA_BAIXA';
 /** Tipo da pergunta que uma regra pode usar (NOTA_ABAIXO = NOTA, SIM = SIM_NAO, ITEM_MARCADO = ITENS_DO_PLANO). */
 export type TipoDePerguntaDaRegra = 'NOTA' | 'SIM_NAO' | 'ITENS_DO_PLANO';
 /** Uma regra gravada. `perguntaId` só nos tipos com pergunta e `limite` só nos tipos com número; desligada = `ativa:false`. */

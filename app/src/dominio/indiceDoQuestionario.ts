@@ -1,27 +1,26 @@
 import type { ConteudoQuestionario } from '../api/tipos';
-import { colunasComPrevia, LARGURA_DO_INDICE_DO_EDITOR, PREVIA_MAXIMA, PREVIA_MINIMA, VAO_ENTRE_COLUNAS, type ColunasComPrevia } from './colunasDoEditor';
 import { aceitaObrigatoria, localDoProblema } from './editorQuestionario';
 import type { ProblemaDoQuestionario } from './questionario';
 import { rotulosDosProblemas } from './resumoDoQuestionario';
 
 /**
- * Editor de questionário em tela larga (Gustavo, 24/11 e 25/11; `docs/design-e-front.md` 4.10, "editor com índice e prévia
- * ao vivo"). A medida é a da área do próprio editor (o `onLayout` dele, como o `MuralComLateral`), não a da janela:
- * - abaixo de 1000 px: só o editor, com as abas Editar e Prévia (`simples`);
- * - de 1000 a < 1440: índice das seções à esquerda + editor, abas como antes (`indice`);
- * - de 1440 em diante: índice, editor e a prévia ao vivo (de 440 a 720; regra `colunasComPrevia`, em que o editor fica
- *   com o que passar dos máximos); as abas somem (`tres`). Sem teto em Automática; em Limitada, 1800 centralizado.
- * Só na web: no celular e no tablet nativo nada muda (lá não há `sticky` nem a rolagem até a seção).
+ * Editor de questionário em tela larga (Gustavo, 24/11, 25/11 e 07/12; `docs/design-e-front.md` 4.10, "editor com índice e
+ * prévia ao vivo"). A medida é a da área do próprio editor (o `onLayout` dele, como o `MuralComLateral`), não a da janela:
+ * - abaixo de 1024 px: só o editor, com o índice numa lista suspensa no topo e as abas Editar e Prévia (`simples`);
+ * - de 1024 a < 1280: a lista suspensa no topo, o editor e a prévia ao vivo ao lado; as abas somem (`previa`);
+ * - de 1280 em diante: índice "Nesta página", editor e prévia ao vivo (`tres`).
+ * Antes (até 06/12) eram 1000 (índice) e 1440 (prévia). O conjunto para quando o formulário chega a 1000 e a prévia a 720;
+ * o que sobra fica à direita, sem centralizar (07/12); em Limitada, a área já é de 1800. Só na web: no celular e no tablet nativo nada muda (lá não há `sticky` nem a rolagem até a seção).
  */
-export type ArranjoDoEditor = 'simples' | 'indice' | 'tres';
+export type ArranjoDoEditor = 'simples' | 'previa' | 'tres';
 
-export const LIMIAR_DO_INDICE = 1000;
-export const LIMIAR_DAS_TRES_COLUNAS = 1440;
+export const LIMIAR_DA_PREVIA = 1024;
+export const LIMIAR_DO_INDICE = 1280;
 
 export function arranjoDoEditor(largura: number | null, web: boolean): ArranjoDoEditor {
   if (!web || largura === null) return 'simples';
-  if (largura >= LIMIAR_DAS_TRES_COLUNAS) return 'tres';
-  if (largura >= LIMIAR_DO_INDICE) return 'indice';
+  if (largura >= LIMIAR_DO_INDICE) return 'tres';
+  if (largura >= LIMIAR_DA_PREVIA) return 'previa';
   return 'simples';
 }
 
@@ -82,26 +81,4 @@ export function itemVisivel(topos: readonly number[], linha: number, noFim: bool
   let atual = 0;
   topos.forEach((t, i) => { if (t <= linha) atual = i; });
   return atual;
-}
-
-/**
- * Teto do editor do questionário nas três colunas (correções do lote de 30/11): sem ele, em 3440 os campos Nome, Descrição,
- * Instrução e Título da seção chegavam a ~2000 px e o título da pergunta ficava a ~1400 px das setas e da lixeira.
- */
-export const EDITOR_MAXIMO_DO_QUESTIONARIO = 1100;
-/** O bloco inteiro (cabeçalho, barra e colunas) no máximo: índice + vãos + editor no teto + prévia no máximo (2128). */
-export const BLOCO_MAXIMO_DO_QUESTIONARIO = LARGURA_DO_INDICE_DO_EDITOR + 2 * VAO_ENTRE_COLUNAS + EDITOR_MAXIMO_DO_QUESTIONARIO + PREVIA_MAXIMA;
-
-/**
- * Larguras da linha índice | editor | prévia do questionário. Com a prévia, o editor cresce primeiro (a prévia em 440) até
- * o teto de 1100, depois a prévia até 720; a sobra fica fora da linha, como margem igual dos dois lados (a tela limita o
- * bloco em `BLOCO_MAXIMO_DO_QUESTIONARIO`). Sem a prévia, a regra das colunas do editor (`colunasComPrevia`).
- */
-export function colunasDoQuestionario(largura: number, comPrevia: boolean): ColunasComPrevia {
-  if (!comPrevia) return colunasComPrevia(largura, LARGURA_DO_INDICE_DO_EDITOR, false);
-  const indice = LARGURA_DO_INDICE_DO_EDITOR;
-  const livre = Math.max(0, Math.floor(largura) - indice - 2 * VAO_ENTRE_COLUNAS);
-  const editor = Math.max(0, Math.min(EDITOR_MAXIMO_DO_QUESTIONARIO, livre - PREVIA_MINIMA));
-  const previa = Math.min(PREVIA_MAXIMA, livre - editor);
-  return { indice, editor, previa, vao: VAO_ENTRE_COLUNAS, sobra: largura - indice - 2 * VAO_ENTRE_COLUNAS - editor - previa };
 }

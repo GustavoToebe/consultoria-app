@@ -356,7 +356,7 @@ class AjusteDeCobrancaIntegrationTest extends KiwifyDeTeste {
     }
 
     @Test
-    void reajustarDaContratacaoZeraOsOriginaisEDeixaAVencidaEmpurrada() throws Exception {
+    void reajustarDaContratacaoNaoDesfazODescontoEDeixaAVencidaEmpurrada() throws Exception {
         JsonNode admin = api.novoTreinador();
         JsonNode plano = api.post("/financeiro/planos", admin,
                 Map.of("nome", "Plano " + UUID.randomUUID(), "valorCentavos", 20_000, "periodicidade", "MENSAL"), 200);
@@ -370,7 +370,8 @@ class AjusteDeCobrancaIntegrationTest extends KiwifyDeTeste {
         api.post("/cobrancas/" + id(empurrada) + "/vencimento", admin,
                 vencimento(hoje.plusDays(5), null, depoisDoBanco.get("versao").asLong()), 200);
 
-        for (JsonNode c : List.of(descontada, empurrada)) {
+        JsonNode simples = mensalidade(admin, plano);
+        for (JsonNode c : List.of(descontada, empurrada, simples)) {
             JsonNode contratacao = api.get("/alunos/" + c.get("alunoId").asString() + "/contratacoes", admin, 200).get(0);
             api.put("/contratacoes/" + contratacao.get("id").asString(), admin, Map.of("valorCentavos", 25_000,
                     "motivoValor", "Reajuste fictício", "diaVencimento", contratacao.get("diaVencimento").asInt(),
@@ -378,9 +379,10 @@ class AjusteDeCobrancaIntegrationTest extends KiwifyDeTeste {
         }
 
         JsonNode reajustada = atual(admin, descontada);
-        assertThat(reajustada.get("valorCentavos").asLong()).isEqualTo(25_000);
-        assertThat(reajustada.get("valorOriginalCentavos").isNull()).isTrue();
+        assertThat(reajustada.get("valorCentavos").asLong()).as("o desconto do treinador fica").isEqualTo(18_000);
+        assertThat(reajustada.get("valorOriginalCentavos").asLong()).isEqualTo(20_000);
         assertThat(reajustada.get("vencimentoOriginal").isNull()).isTrue();
+        assertThat(atual(admin, simples).get("valorCentavos").asLong()).as("sem desconto, o valor novo vale").isEqualTo(25_000);
         JsonNode intacta = atual(admin, empurrada);
         assertThat(intacta.get("valorCentavos").asLong()).as("vencida pelo original: o reajuste não a toca").isEqualTo(20_000);
         assertThat(intacta.get("vencimento").asString()).isEqualTo(hoje.plusDays(5).toString());

@@ -518,7 +518,8 @@ async function colunasDaMarca(page: Page) {
 
 // 27/11: na tela larga o formulário fica em 720 à esquerda e a prévia ocupa o resto da linha (vão de 24), com os dois
 // celulares lado a lado (o Início e a tela de entrar), fixa ao rolar. Em Limitada o conjunto fica nos 1800 centrados.
-// 1920 de janela dentro de Configurações mede ~1348 (régua de 1600): a prévia fica embaixo, fora deste laço.
+// 1920 de janela dentro de Configurações mede ~1348 (régua de 1308 desde 07/12): a prévia também fica ao lado
+// (`telas-painel-configuracoes-previa-07-12.spec.ts`).
 for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA']] as const) {
   test(`${largura}, marca, ${larguraConteudo === 'LIMITADA' ? 'Limitada' : 'Automática'}: formulário de 720 e a prévia dupla no resto`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, { ...ADMIN, larguraConteudo }, '/treinador/configuracoes/marca');

@@ -11,7 +11,7 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A resposta do aluno a um convite (V190). {@code motivo} e {@code relato} são texto livre sensível: fora de log, auditoria, erro e {@code toString}. */
+/** A resposta do aluno a um convite (V142). {@code motivo} e {@code relato} são texto livre sensível: fora de log, auditoria, erro e {@code toString}. */
 @Entity
 @Table(name = "satisfacao_resposta")
 public class SatisfacaoResposta {

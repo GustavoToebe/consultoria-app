@@ -11,7 +11,7 @@ import { Grade } from '../../ui/Grade';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { MarcaTitulo } from '../../ui/MarcaTitulo';
 import { Texto } from '../../ui/Texto';
-import { LARGURA_DO_CELULAR, type ArranjoDaMarca } from './arranjoDaMarca';
+import { GRADE_DAS_MINIATURAS_EM_DUAS, LARGURA_DO_CELULAR, type ArranjoDaMarca } from './arranjoDaMarca';
 import { ALTURA_DO_CELULAR_COM_LEGENDA, Celular } from './Celular';
 import { Escala, Inerte } from './Escala';
 import { MiniaturaDoEmail, MiniaturaDoPdf } from './MiniaturasDaMarca';
@@ -70,7 +70,7 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo }: Props) {
           </View>
         </Escala>
       </Inerte>
-      <Grade gap={espaco(2)} colunas={(l) => (l >= 520 ? 2 : 1)}>
+      <Grade gap={espaco(2)} colunas={(l) => (l >= GRADE_DAS_MINIATURAS_EM_DUAS ? 2 : 1)}>
         <MiniaturaDoPdf marca={marca}
           acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
         <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />

@@ -218,7 +218,7 @@ public class AnonimizacaoService {
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
-        // Pesquisa de satisfação (V190): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
+        // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);

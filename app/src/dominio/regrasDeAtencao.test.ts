@@ -3,9 +3,10 @@ import { resolve } from 'node:path';
 
 import type { PerguntaDaRegra, RegraDeAtencao } from '../api/tipos';
 import {
-  alternarModelo, arranjoDasRegras, corpoDoLote, ehTipoDeRegra, errosDasRegras, errosDoLoteDaApi, juntarPerguntas, legendaDaRegra, MODELOS_DE_REGRA, modeloLigado,
+  alternarModelo, colunasDoGrupo, comoFuncionaAoLado, corpoDoLote, GRUPOS_DE_REGRA, ehTipoDeRegra, errosDasRegras, errosDoLoteDaApi, juntarPerguntas, legendaDaRegra, MODELOS_DE_REGRA, modeloLigado,
   fraseDaRegra, motivoDoTeto, novaRegra, perguntaDaRegra, perguntaFora, perguntasDoModelo, rascunhoDasRegras, rascunhoMudou, regrasDoModelo,
   resumoDasRegras, rotuloDaPergunta, temErros, textoDaLeitura, textoDaRegra, textoDosQuestionarios, TIPOS_DE_REGRA,
+  TIPOS_NA_ORDEM_DA_TELA,
   vaiNoLote, type RegraEmEdicao,
 } from './regrasDeAtencao';
 
@@ -21,8 +22,8 @@ const regra = (extra: Partial<RegraEmEdicao> & Pick<RegraEmEdicao, 'tipo'>): Reg
   ({ chave: extra.id ?? `nova-${extra.tipo}`, id: null, perguntaId: null, limite: '', ativa: true, ...extra });
 
 describe('modelos', () => {
-  test('oito modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
-    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'NOTA_BAIXA']);
+  test('nove modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
+    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA']);
     for (const t of TIPOS_DE_REGRA) {
       const m = MODELOS_DE_REGRA[t];
       expect(m.tipo).toBe(t);
@@ -33,7 +34,7 @@ describe('modelos', () => {
     expect(Object.fromEntries(TIPOS_DE_REGRA.map((t) => [t, [MODELOS_DE_REGRA[t].pergunta, MODELOS_DE_REGRA[t].campo !== null]]))).toEqual({
       NOTA_ABAIXO: ['NOTA', true], NOTA_CAIU: [null, true], SIM: ['SIM_NAO', false],
       PESO_MUDOU: [null, true], POUCOS_TREINOS: [null, true], ITEM_MARCADO: ['ITENS_DO_PLANO', false],
-      NOTA_NO_TREINO: [null, false], NOTA_BAIXA: [null, false],
+      NOTA_NO_TREINO: [null, false], PAGAMENTO_ATRASADO: [null, true], NOTA_BAIXA: [null, false],
     });
     expect(MODELOS_DE_REGRA.SIM.semPergunta).toBe('Precisa de uma pergunta de Sim ou Não');
     expect(MODELOS_DE_REGRA.ITEM_MARCADO.semPergunta).toBe('Precisa de uma pergunta de itens do plano');
@@ -53,13 +54,25 @@ describe('modelos', () => {
     for (const t of TIPOS_DE_REGRA) expect(fraseDaRegra(t, '').depois === null).toBe(MODELOS_DE_REGRA[t].campo === null);
   });
 
-  test('arranjo pela área da Tela: lateral ao lado e 2 colunas a partir de 1280; 3 na ultralarga; 1 coluna abaixo', () => {
-    expect(arranjoDasRegras('compacta', 0)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('compacta', 358)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('normal', 1279)).toEqual({ lado: false, colunas: 1 });
-    expect(arranjoDasRegras('normal', 1280)).toEqual({ lado: true, colunas: 2 });
-    expect(arranjoDasRegras('larga', 2000)).toEqual({ lado: true, colunas: 2 });
-    expect(arranjoDasRegras('ultralarga', 2804)).toEqual({ lado: true, colunas: 3 });
+  test('grupos da tela: cada modelo em um grupo só, na ordem dos modelos (a do Tab e do foco no primeiro erro)', () => {
+    expect(TIPOS_NA_ORDEM_DA_TELA).toEqual(TIPOS_DE_REGRA);
+    expect(new Set(TIPOS_NA_ORDEM_DA_TELA).size).toBe(TIPOS_DE_REGRA.length);
+    expect(GRUPOS_DE_REGRA.map((g) => [g.titulo, g.tipos])).toEqual([
+      ['Na atualização', ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU']],
+      ['No app', ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA']],
+    ]);
+  });
+
+  test('"Como funciona" ao lado a partir de 2 cartões + vão + 360 da área; colunas do grupo até o número de cartões', () => {
+    expect(comoFuncionaAoLado(0)).toBe(false);
+    expect(comoFuncionaAoLado(967)).toBe(false);
+    expect(comoFuncionaAoLado(968)).toBe(true);
+    expect(colunasDoGrupo(0, 3)).toBe(1);
+    expect(colunasDoGrupo(575, 3)).toBe(1);
+    expect(colunasDoGrupo(576, 3)).toBe(2);
+    expect(colunasDoGrupo(872, 3)).toBe(3);
+    expect(colunasDoGrupo(2400, 3)).toBe(3);
+    expect(colunasDoGrupo(2400, 2)).toBe(2);
   });
 
   test('os textos usam o operador inclusivo: nada de "abaixo de", "mais de" ou "menos de"', () => {
@@ -89,6 +102,23 @@ describe('modelos', () => {
     const ligada = alternarModelo([], 'NOTA_NO_TREINO', true, 'k');
     expect(corpoDoLote(3, ligada).corpo.regras).toEqual([{ tipo: 'NOTA_NO_TREINO', perguntaId: null, limite: null, ativa: true }]);
     expect(errosDasRegras(ligada, PERGUNTAS)).toEqual({});
+  });
+
+  test('Pagamento atrasado (V141): sem pergunta, com os dias (1 a 60, inteiro), nasce com 3 e o texto em dias', () => {
+    expect(MODELOS_DE_REGRA.PAGAMENTO_ATRASADO.campo).toBe('Dias de atraso');
+    expect(MODELOS_DE_REGRA.PAGAMENTO_ATRASADO.ajuda).toContain('O valor não vai no aviso.');
+    expect(fraseDaRegra('PAGAMENTO_ATRASADO', '3')).toEqual({ antes: 'Avisar quando uma cobrança estiver vencida há', depois: 'dias ou mais' });
+    expect(fraseDaRegra('PAGAMENTO_ATRASADO', '1').depois).toBe('dia ou mais');
+    expect(textoDaRegra('PAGAMENTO_ATRASADO', 3)).toBe('pagamento atrasado 3 dias ou mais');
+    expect(textoDaRegra('PAGAMENTO_ATRASADO', 1)).toBe('pagamento atrasado 1 dia ou mais');
+    const ligada = alternarModelo([], 'PAGAMENTO_ATRASADO', true, 'k');
+    expect(ligada[0].limite).toBe('3');
+    expect(corpoDoLote(2, ligada).corpo.regras).toEqual([{ tipo: 'PAGAMENTO_ATRASADO', perguntaId: null, limite: 3, ativa: true }]);
+    expect(errosDasRegras(ligada, PERGUNTAS)).toEqual({});
+    for (const [limite, erro] of [['0', 'Use um número de 1 a 60.'], ['61', 'Use um número de 1 a 60.'], ['2,5', 'Use um número inteiro.'],
+      ['', 'Digite o número da regra.'], ['60', undefined], ['1', undefined]] as const) {
+      expect(errosDasRegras([{ ...ligada[0], limite }], PERGUNTAS).k?.limite).toBe(erro);
+    }
   });
 
   test('paridade com o Java: os tipos, a pergunta e o número iguais aos de TipoDeRegra.java', () => {
@@ -198,8 +228,10 @@ describe('rascunho', () => {
     ]);
   });
 
-  test('regra nova nasce ligada, sem pergunta e com o número vazio (nunca sugerido)', () => {
-    for (const t of TIPOS_DE_REGRA) expect(novaRegra(t, 'k')).toEqual({ chave: 'k', id: null, tipo: t, perguntaId: null, limite: '', ativa: true });
+  test('regra nova nasce ligada, sem pergunta e com o número vazio; só a "Pagamento atrasado" nasce com 3 (decisão do Gustavo)', () => {
+    for (const t of TIPOS_DE_REGRA) {
+      expect(novaRegra(t, 'k')).toEqual({ chave: 'k', id: null, tipo: t, perguntaId: null, limite: t === 'PAGAMENTO_ATRASADO' ? '3' : '', ativa: true });
+    }
   });
 
   test('por modelo, ligado e resumo da faixa', () => {
@@ -207,9 +239,9 @@ describe('rascunho', () => {
     expect(regrasDoModelo(r, 'NOTA_ABAIXO').map((x) => x.id)).toEqual(['r1', 'r2']);
     expect(modeloLigado(r, 'NOTA_ABAIXO')).toBe(true);
     expect(modeloLigado(r, 'PESO_MUDOU')).toBe(false);
-    expect(resumoDasRegras([])).toBe('Nenhuma regra ligada');
-    expect(resumoDasRegras(r)).toBe('1 de 8 ligada');
-    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 8 ligadas');
+    expect(resumoDasRegras([])).toBe('0 de 9 ligadas');
+    expect(resumoDasRegras(r)).toBe('1 de 9 ligada');
+    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 9 ligadas');
   });
 
   test('interruptor do modelo: religa a gravada com o número dela, sem criar outra; cria vazia só sem nenhuma', () => {

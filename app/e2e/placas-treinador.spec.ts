@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type {
-  AlunoDetalhe, ConsultoriaResponse, DiaDeTreino, PainelAluno, PlacasDoExercicio, ProgressoPonto, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
+  AlunoDetalhe, ConsultoriaResponse, DiaDeTreino, Exercicio, Modalidade, PainelAluno, PlacasDoExercicio, ProgressoPonto, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
   TreinoAtual,
 } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
@@ -111,12 +111,19 @@ async function preferencias(page: Page, largura: number, tema: Tema) {
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, graficos: true })), [TREINADOR.id, tema] as const);
 }
 
-async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: string; semAlterar?: boolean; f?: PlacasETrocaFalsas }) {
+/** `GET /exercicios` como a API: os ativos da biblioteca simulada, com a modalidade de cada um. */
+const bibliotecaDoTreinador = (f: PlacasETrocaFalsas): Exercicio[] => f.biblioteca.filter((e) => e.ativo !== false).map((e) => ({
+  id: e.id, nome: e.nome, grupoMuscular: e.grupoMuscular, equipamento: null, modalidade: e.modalidade as Modalidade, videoUrl: null, observacoes: null,
+  origem: 'CONSULTORIA', imagens: [], imagemPropriaEm: null,
+}));
+
+async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: string; semAlterar?: boolean; f?: PlacasETrocaFalsas; comBiblioteca?: boolean }) {
   await preferencias(page, o.largura, o.tema);
   const f = o.f ?? estado();
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, {
-      permissoes: [...PERMISSOES_TREINADOR.filter((p) => !o.semAlterar || p !== 'ALUNO_ALTERAR'), 'REGISTRO_LER', 'REGISTRO_REAGIR'], retornoHabilitado: true,
+      permissoes: [...PERMISSOES_TREINADOR.filter((p) => !o.semAlterar || p !== 'ALUNO_ALTERAR'), 'REGISTRO_LER', 'REGISTRO_REAGIR',
+        ...(o.comBiblioteca ? ['BIBLIOTECA_LER'] : [])], retornoHabilitado: true,
     })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
@@ -131,6 +138,7 @@ async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: str
     [`GET /alunos/${ID}/progresso`]: (p, route) => json(route, PROGRESSO[p.busca.get('exercicioId') ?? ''] ?? []),
     [`GET /alunos/${ID}/avaliacoes-fisicas`]: { corpo: [] },
     [`GET /alunos/${ID}/fotos`]: { corpo: [] },
+    ...(o.comBiblioteca ? { 'GET /exercicios': { corpo: bibliotecaDoTreinador(f) } } : {}),
     ...rotasDePlacasETrocaLivre(f),
   });
   await page.goto(`/treinador/alunos/${ID}?aba=${o.aba}`);
@@ -229,6 +237,45 @@ for (const largura of [390, 1366]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
+    test(`D20: exercício que não é de máquina ignora a escolha lembrada; os registros em placas seguem lidos (${sufixo})`, async ({ page }) => {
+      // Leg press vira peso livre na biblioteca: a escolha "em placas, 5 kg" lembrada some da ficha (sem "Peso da placa" nem
+      // "Ajustar"), mas os registros feitos em placas continuam "6 placas (≈ 30 kg, estimado)", com a nota e o peso de cada um.
+      const f = estado();
+      f.biblioteca = f.biblioteca.map((e) => (e.id === LEG ? { ...e, modalidade: 'LIVRE' } : e));
+      const api = await abrirFicha(page, { largura, tema, aba: 'evolucao', f, comBiblioteca: true });
+      await abrirProgresso(page);
+      await expect(page.getByText('6 placas (≈ 30 kg, estimado)', { exact: true })).toBeVisible();
+      await expect(page.getByText('placa de 5 kg', { exact: true })).toHaveCount(2);
+      await expect(page.getByText(NOTA_EM_PLACAS)).toBeVisible();
+      await expect.poll(() => ['/exercicios', `/alunos/${ID}/placas`].every((c) => api.pedidos.some((p) => p.caminho === c))).toBe(true);
+      await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Ajustar peso da placa/ })).toHaveCount(0);
+      await semRolagemHorizontal(page);
+      await page.getByText('5 placas (≈ 25 kg, estimado)', { exact: true }).scrollIntoViewIfNeeded();
+      await capturar(page, `placas-progresso-livre-com-registro-${sufixo}`);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test(`D20: peso livre em kg com a escolha "em placas" lembrada fica só em kg (${sufixo})`, async ({ page }) => {
+      // Só o Hack no histórico (em kg), de peso livre, com "em placas, 5 kg" lembrado: nada de placas na ficha.
+      const f = estado();
+      f.biblioteca = f.biblioteca.map((e) => (e.id === HACK ? { ...e, modalidade: 'LIVRE' } : e));
+      f.dias = [dia('2026-10-18', [{ exercicioUid: 'ex-leg', exercicioId: HACK, nome: 'Hack', grupoMuscular: 'Pernas', series: [serie('s3', 'leg-1', 80, 10)] }])];
+      f.placas = [{ exercicioId: HACK, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }];
+      const api = await abrirFicha(page, { largura, tema, aba: 'evolucao', f, comBiblioteca: true });
+      await abrirProgresso(page);
+      await expect(page.getByText('80 kg', { exact: true }).first()).toBeVisible();
+      await expect.poll(() => ['/exercicios', `/alunos/${ID}/placas`].every((c) => api.pedidos.some((p) => p.caminho === c))).toBe(true);
+      await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Ajustar peso da placa/ })).toHaveCount(0);
+      await expect(page.getByText(NOTA_EM_PLACAS)).toHaveCount(0);
+      await semRolagemHorizontal(page);
+      await capturar(page, `placas-progresso-livre-em-kg-${sufixo}`);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
     test(`troca livre: "Trocou Leg press por Hack (só hoje)" no cartão e no "Ver treino" (${sufixo})`, async ({ page }) => {
       const api = await abrirFicha(page, { largura, tema, aba: 'acompanhamento' });
       await expect(page.getByRole('heading', { name: 'Trocas de exercício' })).toBeVisible();
@@ -276,6 +323,25 @@ for (const largura of [390, 1366]) {
     });
   }
 }
+
+test('D20: máquina na biblioteca mantém o peso da placa; sem BIBLIOTECA_LER (modalidade desconhecida) também', async ({ page }) => {
+  // Com a biblioteca (Leg press = máquina) a linha fica; o caso sem `BIBLIOTECA_LER` é o primeiro teste do arquivo (não pede a lista).
+  const api = await abrirFicha(page, { largura: 1366, tema: 'CLARO', aba: 'evolucao', comBiblioteca: true });
+  await abrirProgresso(page);
+  await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajustar peso da placa: Leg press' })).toBeVisible();
+  expect(api.pedidos.some((p) => p.caminho === '/exercicios')).toBe(true);
+  expect(api.naoTratadas).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('sem BIBLIOTECA_LER a ficha nem pede a biblioteca', async ({ page }) => {
+  const api = await abrirFicha(page, { largura: 1366, tema: 'CLARO', aba: 'evolucao' });
+  await abrirProgresso(page);
+  await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toBeVisible();
+  expect(api.pedidos.some((p) => p.caminho === '/exercicios')).toBe(false);
+  expect(api.errosDaPagina).toEqual([]);
+});
 
 test('sem ALUNO_ALTERAR: o peso da placa só aparece como texto', async ({ page }) => {
   const api = await abrirFicha(page, { largura: 1366, tema: 'CLARO', aba: 'evolucao', semAlterar: true });

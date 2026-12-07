@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * O convite do "Pedir avaliação" (V190). Aberto = sem resposta e antes de {@code expira_em}; expirado conta como não respondido na
+ * O convite do "Pedir avaliação" (V142). Aberto = sem resposta e antes de {@code expira_em}; expirado conta como não respondido na
  * taxa. "Agora não" esconde o cartão até {@code adiado_ate}, depois ele volta até expirar.
  */
 @Entity

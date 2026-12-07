@@ -225,6 +225,11 @@ function ResultadoDaImportacao({ dados }: { dados: DetalheDeImportacao }) {
           <ListaDeErros erros={dados.erros} onde={(campo) => DESTINOS.find((d) => d.id === dados.destino)?.campos.find((c) => c.id === campo)?.rotulo ?? campo} />
         </Cartao>
       ) : null}
+      {dados.avisos.length > 0 ? (
+        <Cartao titulo="Alunos salvos sem acesso ao app" descricao="O e-mail já é de outra conta. Troque o e-mail na ficha do aluno para liberar o acesso.">
+          <ListaDeErros erros={dados.avisos} onde={(campo) => DESTINOS.find((d) => d.id === dados.destino)?.campos.find((c) => c.id === campo)?.rotulo ?? campo} />
+        </Cartao>
+      ) : null}
     </>
   );
 }

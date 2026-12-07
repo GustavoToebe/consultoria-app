@@ -12,6 +12,8 @@ interface Props {
   aoTocar: () => void;
   cor?: string;
   desabilitado?: boolean;
+  /** Por que está desabilitado: vai no `accessibilityHint` (o texto visível fica com quem usa, perto do botão). Só com `desabilitado`. */
+  motivo?: string;
   /** Ícone menor (16 px, desenho de 32 px, também com `moldura`) em linhas apertadas; o alvo continua com 44 px. */
   compacto?: boolean;
   /**
@@ -25,12 +27,13 @@ interface Props {
  * Ícone linear (lucide, 20 px) com alvo de toque de 44 px. O alvo é a caixa de fora, sempre 44×44 (C2 da auditoria de
  * 03/11: o `hitSlop` não vale no react-native-web); o desenho (moldura de 40 ou compacto de 32) fica centrado dentro dela.
  */
-export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, compacto, moldura }: Props) {
+export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, compacto, moldura }: Props) {
   const { cores } = useTema();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={rotulo}
+      accessibilityHint={desabilitado ? motivo : undefined}
       accessibilityState={{ disabled: !!desabilitado }}
       disabled={desabilitado}
       onPress={aoTocar}

@@ -83,11 +83,11 @@ describe('BlocoAniversarios', () => {
     expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === `Ver todos (${total})`)).toHaveLength(total > mostrados ? 1 : 0);
   });
 
-  it('na ordem da data, com as iniciais, "Hoje" no selo do bolo na cor dos Aniversários, "Amanhã" e "Em N dias · dia dd/mm"', () => {
+  it('na ordem da data, com as iniciais, "Hoje" no selo do bolo na cor dos Aniversários, "Amanhã · dia dd/mm" e "Em N dias · dia dd/mm"', () => {
     const r = montar(4, 3);
-    expect(linhas(r)).toEqual(['Ana, hoje', 'Bia, amanhã', 'Caio, em 2 dias, sexta-feira, 27/11', 'Dani, em 3 dias, sábado, 28/11']);
+    expect(linhas(r)).toEqual(['Ana, hoje', 'Bia, amanhã, quinta-feira, 26/11', 'Caio, em 2 dias, sexta-feira, 27/11', 'Dani, em 3 dias, sábado, 28/11']);
     const textos = r.root.findAll((no) => typeof no.type === 'string' && typeof no.props.children === 'string').map((no) => no.props.children);
-    expect(textos).toEqual(expect.arrayContaining(['Amanhã', 'Em 2 dias · sex. 27/11', 'Em 3 dias · sáb. 28/11']));
+    expect(textos).toEqual(expect.arrayContaining(['Amanhã · qui 26/11', 'Em 2 dias · sex 27/11', 'Em 3 dias · sáb 28/11']));
     // Só o de hoje ganha o selo: bolo na cor da categoria Aniversários da Agenda (a mesma do tema em uso).
     const selos = r.root.findAll((no) => typeof no.type === 'string' && String(no.props.testID ?? '').startsWith('selo-'));
     expect(selos.map((no) => [no.props.testID, no.props.children, no.props.comIcone, no.props.corDoIcone]))
@@ -99,7 +99,7 @@ describe('BlocoAniversarios', () => {
   it('tocar no nome abre a ficha do aluno', () => {
     const aoAbrir = jest.fn();
     const r = montar(3, 1, 15, aoAbrir);
-    const bia = r.root.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Bia, amanhã')[0];
+    const bia = r.root.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Bia, amanhã, quinta-feira, 26/11')[0];
     Renderer.act(() => bia.props.onPress());
     expect(aoAbrir).toHaveBeenCalledWith('aluno-Bia');
   });
@@ -112,7 +112,7 @@ describe('BlocoAniversarios', () => {
     const folha = r.root.findByProps({ testID: 'folha' });
     expect(folha.props.accessibilityLabel).toBe('Aniversários');
     expect(linhas(folha)).toHaveLength(11);
-    expect(linhas(folha).slice(0, 3)).toEqual(['Ana, hoje', 'Bia, amanhã', 'Caio, em 2 dias, sexta-feira, 27/11']);
+    expect(linhas(folha).slice(0, 3)).toEqual(['Ana, hoje', 'Bia, amanhã, quinta-feira, 26/11', 'Caio, em 2 dias, sexta-feira, 27/11']);
     expect(linhas(r)).toHaveLength(3 + 11);
     const kati = folha.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Kátia, em 10 dias, sábado, 05/12')[0];
     Renderer.act(() => kati.props.onPress());
@@ -137,7 +137,7 @@ describe('BlocoAniversarios', () => {
 
   describe('Dar parabéns', () => {
     const parabens = (r: ReactTestRenderer | import('react-test-renderer').ReactTestInstance) =>
-      ('root' in r ? r.root : r).findAll((no) => typeof no.props.onPress === 'function' && /^Dar parabéns para /.test(String(no.props.accessibilityLabel ?? '')));
+      ('root' in r ? r.root : r).findAll((no) => typeof no.props.onPress === 'function' && /^Dar parabéns a .+ pelo WhatsApp$/.test(String(no.props.accessibilityLabel ?? '')));
     let abrir: jest.SpyInstance;
     beforeEach(() => {
       mockAvisar.mockClear();
@@ -147,8 +147,20 @@ describe('BlocoAniversarios', () => {
 
     it('um botão por linha, com o nome no rótulo acessível, fora do link da ficha', () => {
       const r = montar(3, 1, 15, undefined, { Ana: '(11) 91234-5678' });
-      expect(parabens(r).map((b) => b.props.accessibilityLabel)).toEqual(['Dar parabéns para Ana', 'Dar parabéns para Bia', 'Dar parabéns para Caio']);
+      expect(parabens(r).map((b) => b.props.accessibilityLabel)).toEqual(['Dar parabéns a Ana pelo WhatsApp', 'Dar parabéns a Bia pelo WhatsApp', 'Dar parabéns a Caio pelo WhatsApp']);
       expect(linhas(r)).toHaveLength(3);
+      // Irmão do link, nunca dentro dele: cada linha (listitem) tem o link e o botão, e o link não contém o botão.
+      for (const link of r.root.findAll((no) => typeof no.type === 'string' && no.props.accessibilityHint === 'Abre a ficha do aluno')) {
+        expect(parabens(link)).toHaveLength(0);
+      }
+    });
+
+    it('tocar no botão abre só o WhatsApp, nunca a ficha', () => {
+      const aoAbrir = jest.fn();
+      const r = montar(1, 1, 15, aoAbrir, { Ana: '(11) 91234-5678' });
+      Renderer.act(() => parabens(r)[0].props.onPress());
+      expect(abrir).toHaveBeenCalledTimes(1);
+      expect(aoAbrir).not.toHaveBeenCalled();
     });
 
     it('com telefone abre o WhatsApp com a mensagem pronta (a mesma no dia e antes dele)', () => {
@@ -177,12 +189,32 @@ describe('BlocoAniversarios', () => {
       expect(mockAvisar).toHaveBeenCalledWith('Não foi possível abrir o WhatsApp.', 'perigo');
     });
 
+    it('lista estreita (celular): só o símbolo, com o mesmo rótulo; sem telefone, o motivo escrito uma vez e lido no botão', () => {
+      const janela = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
+      try {
+        const aoAbrir = jest.fn();
+        const r = montar(2, 1, 15, aoAbrir, { Ana: '(11) 91234-5678' });
+        const [ana, bia] = parabens(r);
+        expect([ana.props.accessibilityLabel, bia.props.accessibilityLabel]).toEqual(['Dar parabéns a Ana pelo WhatsApp', 'Dar parabéns a Bia pelo WhatsApp']);
+        // Sem o rótulo "Dar parabéns" na tela: o texto do botão largo não aparece.
+        expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === 'Dar parabéns')).toHaveLength(0);
+        expect(bia.props.disabled).toBe(true);
+        expect(bia.props.accessibilityHint).toBe('Sem telefone cadastrado.');
+        expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === 'Sem telefone cadastrado.')).toHaveLength(1);
+        Renderer.act(() => ana.props.onPress());
+        expect(abrir).toHaveBeenCalledTimes(1);
+        expect(aoAbrir).not.toHaveBeenCalled();
+      } finally {
+        janela.mockRestore();
+      }
+    });
+
     it('na folha do "Ver todos" também há um por linha', () => {
       const r = montar(11, 1, 15, undefined, { Kátia: '(11) 91234-5678' });
       Renderer.act(() => verTodos(r)[0].props.onPress());
       const folha = r.root.findByProps({ testID: 'folha' });
       expect(parabens(folha)).toHaveLength(11);
-      Renderer.act(() => parabens(folha).find((b) => b.props.accessibilityLabel === 'Dar parabéns para Kátia')!.props.onPress());
+      Renderer.act(() => parabens(folha).find((b) => b.props.accessibilityLabel === 'Dar parabéns a Kátia pelo WhatsApp')!.props.onPress());
       expect(abrir).toHaveBeenCalledTimes(1);
     });
   });

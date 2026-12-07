@@ -5,36 +5,33 @@ import { salvarRegrasDeAtencao } from '../../api/rotas';
 import type { RegrasDeAtencaoResposta, TipoDeRegraDeAtencao } from '../../api/tipos';
 import { respiroLateralDaTela } from '../../dominio/larguraDoConteudo';
 import {
-  alternarModelo, arranjoDasRegras, corpoDoLote, errosDasRegras, errosDoLoteDaApi, MODELOS_DE_REGRA, modeloLigado, motivoDoTeto,
-  novaRegra, rascunhoDasRegras, rascunhoMudou, regrasDoModelo, resumoDasRegras, temErros, TEXTOS_DAS_REGRAS, textoDaLeitura,
-  TIPOS_DE_REGRA, type ErrosDaRegra, type RegraEmEdicao,
+  alternarModelo, comoFuncionaAoLado, corpoDoLote, errosDasRegras, errosDoLoteDaApi, GRUPOS_DE_REGRA, LARGURA_DO_COMO_FUNCIONA,
+  MODELOS_DE_REGRA, modeloLigado, motivoDoTeto, novaRegra, rascunhoDasRegras, rascunhoMudou, regrasDoModelo, resumoDasRegras,
+  temErros, TEXTOS_DAS_REGRAS, textoDaLeitura, TIPOS_NA_ORDEM_DA_TELA, VAO_DO_COMO_FUNCIONA, type ErrosDaRegra,
+  type RegraEmEdicao,
 } from '../../dominio/regrasDeAtencao';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Cartao } from '../../ui/Cartao';
 import { Alerta } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, textoDoErro } from '../../ui/erros';
-import { Grade } from '../../ui/Grade';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
-import { LinkTexto } from '../../ui/LinkTexto';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useFocoAcimaDoRodape } from '../../ui/focoAcimaDoRodape';
 import { Vidro } from '../../ui/Vidro';
-import { useDuasColunas } from '../configuracoes/comum';
+import { ComoFunciona } from './ComoFunciona';
 import { ExcecoesPorAluno } from './ExcecoesPorAluno';
+import { GrupoDeRegras } from './GrupoDeRegras';
 import { CascaDaRegra, ModeloDaRegra } from './ModeloDaRegra';
 
 const CONFIRA_OS_CAMPOS = 'Confira os campos marcados.';
 const TEXTO_SEM_INTERNET = 'Não foi possível salvar. Confira a internet e tente de novo.';
-/** Largura da coluna "Como funciona" ao lado da grade. */
-const LARGURA_DA_LATERAL = 360;
 /** Quanto o rodapé de salvar (uma linha no PC) tira da altura da lateral fixa enquanto aparece. */
 const ALTURA_DO_RODAPE = espaco(10);
 
@@ -43,10 +40,11 @@ const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), o
 const GRUDADA_EMBAIXO = (Platform.OS === 'web' ? { position: 'sticky', bottom: 0, zIndex: 10 } : {}) as unknown as ViewStyle;
 
 /**
- * O corpo de Configurações › Regras de atenção (28/11; arranjo de 30/11): os 6 modelos numa grade de cartões (`ui/Grade`: 1
- * coluna, 2 a partir de 1280 de área e 3 na ultralarga, `arranjoDasRegras`; os da mesma linha com a mesma altura),
- * "Exceções por aluno" embaixo da grade, na largura dela, e, ao lado, fixa ao rolar, a coluna com "Como funciona" (embaixo
- * de tudo quando não cabe). Sem teto próprio: em "Largura do conteúdo" Automática a grade enche a área; o 1800 da Limitada é
+ * O corpo de Configurações › Regras de atenção (28/11; grupos de 07/12): no topo o resumo ("2 de 9 ligadas"); embaixo, os 8
+ * modelos em dois grupos com título (`GRUPOS_DE_REGRA`), cada grupo numa grade que cresce em colunas pela própria largura
+ * (`colunasDoGrupo`; os da mesma linha com a mesma altura), e "Exceções por aluno" como mais uma seção; ao lado, fixa ao
+ * rolar e alinhada ao primeiro grupo, a coluna "Como funciona" (embaixo de tudo quando a área não comporta,
+ * `comoFuncionaAoLado`). Sem teto próprio: em "Largura do conteúdo" Automática os grupos enchem a área; o 1800 da Limitada é
  * da `Tela`. Com `REGRA_ATENCAO_ALTERAR` edita um rascunho e salva o lote inteiro (C1, `corpoDoLote`) pelo rodapé fixo, que
  * só aparece com alteração; sem ela, só leitura. O rascunho mora aqui; a validação, o lote, os textos e o arranjo são de
  * `dominio/regrasDeAtencao`.
@@ -64,45 +62,46 @@ export function FormularioDasRegras({ dados, podeAlterar, aoSalvar, aoRecarregar
 }
 
 /**
- * Grade e lateral pela área da `Tela` (4.10). A mesma árvore nos dois arranjos (só o estilo muda): cruzar 1280 não remonta
- * os campos nem perde o que foi digitado. No DOM a grade e as exceções vêm antes da lateral (Tab e leitor de tela leem as
- * regras primeiro).
+ * Grupos e lateral pela área da `Tela` (4.10). A mesma árvore nos dois arranjos (só o estilo muda): cruzar o limite não
+ * remonta os campos nem perde o que foi digitado. No DOM os grupos e as exceções vêm antes da lateral (Tab e leitor de tela
+ * leem as regras primeiro). A cabeça (resumo) fica acima das duas colunas, para a lateral começar na altura do primeiro grupo.
  */
-function GradeComLateral({ cabeca, cartoes, excecoes, folgaEmbaixo }: {
+function GruposComLateral({ cabeca, cartao, excecoes, folgaEmbaixo }: {
   cabeca: ReactNode;
-  /** Os cartões dos modelos, na ordem de `TIPOS_DE_REGRA` (com `key`). */
-  cartoes: ReactNode;
+  /** O cartão de um modelo (com `key`). */
+  cartao: (tipo: TipoDeRegraDeAtencao) => ReactNode;
   excecoes: ReactNode;
   /** Altura do rodapé fixo que aparece embaixo (a lateral fixa não passa por baixo dele). */
   folgaEmbaixo: number;
 }) {
-  const { faixa, largura } = useAreaDaTela();
+  const { largura } = useAreaDaTela();
   const janela = useWindowDimensions();
-  const { lado, colunas } = arranjoDasRegras(faixa, largura);
+  const lado = comoFuncionaAoLado(largura);
   return (
     // Antes da medida da `Tela` (largura 0), invisível: sem isso a lateral nascia embaixo e saltava para o lado.
-    <View style={[lado ? estilos.ladoALado : estilos.empilhado, largura === 0 ? estilos.semMedida : null]}>
-      <View style={estilos.principal}>
-        {cabeca}
-        <Grade colunas={() => colunas} gap={espaco(2)}>{cartoes}</Grade>
-        <View style={estilos.excecoes}>{excecoes}</View>
-      </View>
-      <View role="complementary" aria-label={TEXTOS_DAS_REGRAS.comoFunciona}
-        style={lado
-          ? [estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) - folgaEmbaixo }]
-          : estilos.lateralEmbaixo}>
-        <ComoFunciona />
+    <View testID="regras-arranjo" style={[estilos.arranjo, largura === 0 ? estilos.semMedida : null]}>
+      {cabeca}
+      <View style={lado ? estilos.ladoALado : estilos.empilhado}>
+        <View style={estilos.principal}>
+          {GRUPOS_DE_REGRA.map((g) => <GrupoDeRegras key={g.id} id={g.id} titulo={g.titulo} cartoes={g.tipos.map(cartao)} />)}
+          {excecoes}
+        </View>
+        <View testID="como-funciona" role="complementary" aria-label={TEXTOS_DAS_REGRAS.comoFunciona}
+          style={lado
+            ? [estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) - folgaEmbaixo }]
+            : null}>
+          <ComoFunciona />
+        </View>
       </View>
     </View>
   );
 }
 
-/** "Me avise quando" e o resumo ("2 de 6 ligadas"), que é região viva: ligar e desligar se anuncia sem mover o foco. */
-function CabecaDaGrade({ resumo, foco }: { resumo: string; foco?: RefObject<View | null> }) {
+/** O resumo ("2 de 9 ligadas"), que é região viva: ligar e desligar se anuncia sem mover o foco. O Cancelar foca aqui. */
+function Resumo({ texto, foco }: { texto: string; foco?: RefObject<View | null> }) {
   return (
-    <View ref={foco} tabIndex={-1} style={estilos.cabecaDaGrade}>
-      <Texto variante="bloco" nivel={2}>{TEXTOS_DAS_REGRAS.cartao}</Texto>
-      <View aria-live="polite"><Texto variante="suave">{resumo}</Texto></View>
+    <View ref={foco} tabIndex={-1} aria-live="polite">
+      <Texto style={estilos.resumo}>{texto}</Texto>
     </View>
   );
 }
@@ -170,7 +169,7 @@ function Edicao({ dados, aoSalvar, aoRecarregar, excecoes }: {
 
   /** Foco no primeiro número com erro, na ordem da tela (a pergunta não recebe foco: o erro dela é anunciado). */
   const focarNoPrimeiroNumero = (erros: Readonly<Record<string, ErrosDaRegra>>) => {
-    const primeira = TIPOS_DE_REGRA.flatMap((t) => regrasDoModelo(rascunho, t)).find((r) => erros[r.chave]?.limite);
+    const primeira = TIPOS_NA_ORDEM_DA_TELA.flatMap((t) => regrasDoModelo(rascunho, t)).find((r) => erros[r.chave]?.limite);
     if (primeira) setTimeout(() => numeros.current.get(primeira.chave)?.focus(), 0);
   };
 
@@ -218,18 +217,18 @@ function Edicao({ dados, aoSalvar, aoRecarregar, excecoes }: {
   // Uma regra gravada desligada também vai no lote e é validada: com erro a corrigir, os campos do modelo aparecem.
   const comErroVisivel = (tipo: TipoDeRegraDeAtencao) => regrasDoModelo(rascunho, tipo).some((r) => erro(r.chave, 'perguntaId') || erro(r.chave, 'limite'));
   // Ordem fixa por linha: ligar ou desligar um modelo nunca o leva para outro lugar.
-  const cartoes = TIPOS_DE_REGRA.map((tipo) => {
+  const cartao = (tipo: TipoDeRegraDeAtencao) => {
     const ligado = modeloLigado(rascunho, tipo);
     return (
       <ModeloDaRegra key={tipo} modelo={MODELOS_DE_REGRA[tipo]} regras={regrasDoModelo(rascunho, tipo)} ligado={ligado}
         aberto={ligado || comErroVisivel(tipo)} perguntas={dados.perguntas} teto={teto} acoes={acoesDo(tipo)}
         podeVerQuestionarios={podeVerQuestionarios} />
     );
-  });
+  };
 
   return (
     <View style={estilos.formulario}>
-      <GradeComLateral cabeca={<CabecaDaGrade resumo={resumoDasRegras(rascunho)} foco={topo} />} cartoes={cartoes} excecoes={excecoes}
+      <GruposComLateral cabeca={<Resumo texto={resumoDasRegras(rascunho)} foco={topo} />} cartao={cartao} excecoes={excecoes}
         folgaEmbaixo={mudou ? ALTURA_DO_RODAPE : 0} />
       <RodapeDasRegras mudou={mudou} enviando={enviando} erro={erroGeral} aoSalvar={salvar} aoCancelar={cancelar} />
     </View>
@@ -280,7 +279,7 @@ function RodapeDasRegras({ mudou, enviando, erro, aoSalvar, aoCancelar }: {
 /** Sem `REGRA_ATENCAO_ALTERAR`: a mesma grade, sem interruptores, com o que cada modelo faz hoje. */
 function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes: ReactNode }) {
   const rascunho = rascunhoDasRegras(dados.regras);
-  const cartoes = TIPOS_DE_REGRA.map((tipo) => {
+  const cartao = (tipo: TipoDeRegraDeAtencao) => {
     const regras = regrasDoModelo(rascunho, tipo);
     const textos = regras.length ? regras.map((r) => textoDaLeitura(r, dados.perguntas)) : [TEXTOS_DAS_REGRAS.desligada];
     return (
@@ -288,65 +287,34 @@ function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes
         <View style={estilos.leitura}>{textos.map((t, i) => <Texto key={i}>{t}</Texto>)}</View>
       </CascaDaRegra>
     );
-  });
+  };
   return (
-    <GradeComLateral folgaEmbaixo={0} cartoes={cartoes} excecoes={excecoes}
+    <GruposComLateral folgaEmbaixo={0} cartao={cartao} excecoes={excecoes}
       cabeca={(
         <View style={estilos.cabecaDaLeitura}>
-          <CabecaDaGrade resumo={resumoDasRegras(rascunho)} />
+          <Resumo texto={resumoDasRegras(rascunho)} />
           <Texto variante="suave">{TEXTOS_DAS_REGRAS.soLeitura}</Texto>
         </View>
       )} />
   );
 }
 
-/**
- * Apoio: o que a regra faz e o que não faz, e onde ligar o aviso no celular. Texto de corpo (15) em cor suave, o mesmo
- * tamanho do link (30/11: em 13 ficava pouco legível e menor que o "Aparência e preferências" da mesma linha).
- */
-function ComoFunciona() {
-  const { pode } = useSessao();
-  const duas = useDuasColunas();
-  // O aviso no celular só vai a quem lê as atualizações e os dados sensíveis (R8): o atalho só aparece para quem o vê.
-  const comAviso = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
-  return (
-    <Cartao titulo={TEXTOS_DAS_REGRAS.comoFunciona}>
-      <View role="list" style={estilos.itens}>
-        {TEXTOS_DAS_REGRAS.itensDoComoFunciona.map((t) => (
-          <View key={t} role="listitem" style={estilos.item}>
-            <Texto cor="suave" aria-hidden>•</Texto>
-            <Texto cor="suave" style={estilos.textoDoItem}>{t}</Texto>
-          </View>
-        ))}
-      </View>
-      {comAviso ? (
-        // No PC, Aparência e preferências abre aqui mesmo, na coluna da direita de Configurações.
-        <Texto cor="suave">Avisos no celular: <LinkTexto href={duas ? '/treinador/configuracoes/ajustes' : '/treinador/ajustes'} texto="Aparência e preferências" />.</Texto>
-      ) : null}
-    </Cartao>
-  );
-}
-
 const estilos = StyleSheet.create({
   formulario: { gap: espaco(3) },
-  // `flex-start`: sem ele a lateral estica até a altura da grade e o `sticky` não tem para onde andar (curta, ela fica
-  // grudada no alto enquanto a grade rola).
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
-  empilhado: { gap: espaco(3) },
-  principal: { flex: 1, minWidth: 0, gap: espaco(2) },
-  // Com o `gap` da principal: espaco(3) acima das exceções (outro grupo, mais que o vão dos cartões), o mesmo de antes no celular.
-  excecoes: { marginTop: espaco(1) },
-  lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0, gap: espaco(3) },
-  lateralEmbaixo: { gap: espaco(3) },
+  arranjo: { gap: espaco(3) },
+  // `flex-start`: sem ele a lateral estica até a altura dos grupos e o `sticky` não tem para onde andar (curta, ela fica
+  // grudada no alto enquanto os grupos rolam).
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_COMO_FUNCIONA },
+  // Entre as seções (grupos, exceções e, empilhado, o "Como funciona"), 32: mais que o dobro do vão entre cartões.
+  empilhado: { gap: espaco(4) },
+  principal: { flex: 1, minWidth: 0, gap: espaco(4) },
+  lateral: { width: LARGURA_DO_COMO_FUNCIONA, flexShrink: 0 },
   semMedida: { opacity: 0 },
-  cabecaDaGrade: { gap: 2 },
+  resumo: { fontFamily: fontes.semi },
   cabecaDaLeitura: { gap: espaco(1) },
   leitura: { gap: espaco(0.5) },
   rodape: { paddingVertical: espaco(1.5), marginBottom: -espaco(2), gap: espaco(1.5) },
   linhaDoRodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(2) },
   linhaEmpilhada: { flexDirection: 'column', alignItems: 'stretch', gap: espaco(1.5) },
   status: { flexGrow: 1, flexShrink: 1 },
-  itens: { gap: espaco(1) },
-  item: { flexDirection: 'row', gap: espaco(1), alignItems: 'flex-start' },
-  textoDoItem: { flex: 1 },
 });

@@ -53,7 +53,8 @@ class GravadorDaImportacaoTest {
     private final LimiteDoTreinador limite = mock(LimiteDoTreinador.class);
     private final GravadorDaImportacao gravador = new GravadorDaImportacao(alunos, alunoService, usuarios, plano,
             mock(RegistroPesoRepository.class), mock(ExercicioRepository.class), mock(AlimentoRepository.class),
-            mock(ErgogenicoRepository.class), null, null, limite, entityManager);
+            mock(ErgogenicoRepository.class), null, null, limite, mock(br.com.treinos.api.alunos.AcessoAutomaticoDoAluno.class),
+            entityManager);
 
     private static Usuario membro(String email, String nome) {
         Usuario u = Usuario.treinador(null, email, nome, "hash-ficticio");

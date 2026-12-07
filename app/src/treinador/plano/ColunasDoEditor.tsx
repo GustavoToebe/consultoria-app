@@ -6,7 +6,7 @@ import { VAO_ENTRE_COLUNAS } from '../../dominio/colunasDoEditor';
 /**
  * A linha "índice | editor | prévia" dos editores com prévia ao vivo (questionário e mobilidade, plano e modelo; 28/11):
  * ocupa a largura toda (mede a área, não a soma das colunas), vão fixo de 24 e as colunas encostadas à esquerda. Quem não
- * quer sobra no fim limita o bloco inteiro na `TelaDoEditor` (o questionário e a mobilidade passam `larguraDoBlocoComPrevia`): centralizar só
+ * quer sobra no fim limita o bloco inteiro na `TelaDoEditor` (a mobilidade passa `larguraDoBlocoComPrevia`; o questionário, desde 07/12, não tem teto próprio e passa `LARGURA_MAXIMA`): centralizar só
  * a linha a desalinharia do que vem acima dela (o "Seções (N)" da mobilidade). As larguras vêm de
  * `dominio/colunasDoEditor.colunasComPrevia`, que quem monta aplica em cada
  * coluna (o índice e a prévia grudam abaixo da barra e precisam ser filhos diretos da linha). `flex-start` na vertical: sem

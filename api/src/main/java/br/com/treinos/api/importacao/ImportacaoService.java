@@ -215,7 +215,7 @@ public class ImportacaoService {
                 resultado.comErro(), situacao, json.writeValueAsString(configJson(config)),
                 json.writeValueAsString(resultado.erros())));
         auditoria.registrarEvento("IMPORTACAO_CONCLUIDA", "IMPORTACAO", gravada.getId(), resumo(destino));
-        return detalhe(gravada, eu.usuarioId());
+        return detalhe(gravada, eu.usuarioId(), resultado.avisos());
     }
 
     private GravadorDaImportacao.Resultado processar(String destino, LeitorDePlanilha.Planilha planilha,
@@ -279,7 +279,8 @@ public class ImportacaoService {
 
     @Transactional(readOnly = true)
     public Detalhe detalhe(UUID id) {
-        return detalhe(buscarVisivel(id), null);
+        // shortcut: os avisos não ficam gravados (só a resposta da confirmação os traz); coluna jsonb na importacao se o histórico precisar deles.
+        return detalhe(buscarVisivel(id), null, List.of());
     }
 
     @Transactional(readOnly = true)
@@ -292,12 +293,12 @@ public class ImportacaoService {
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private Detalhe detalhe(Importacao importacao, UUID usuarioConhecido) {
+    private Detalhe detalhe(Importacao importacao, UUID usuarioConhecido, List<Erro> avisos) {
         Map<String, Object> config = json.readValue(importacao.getConfiguracao(), TIPO_MAPA);
         return new Detalhe(importacao.getId(), importacao.getNomeArquivo(), importacao.getDestino(),
                 nomeDe(usuarioConhecido != null ? usuarioConhecido : importacao.getUsuarioId()),
                 importacao.getCriadoEm(), importacao.getLinhas(), importacao.getNovos(), importacao.getAtualizados(),
-                importacao.getIgnorados(), importacao.getComErro(), importacao.getSituacao(), config, erros(importacao));
+                importacao.getIgnorados(), importacao.getComErro(), importacao.getSituacao(), config, erros(importacao), avisos);
     }
 
     private List<Erro> erros(Importacao importacao) {

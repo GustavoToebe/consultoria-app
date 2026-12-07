@@ -1,0 +1,215 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import type { ConsultoriaResponse } from '../src/api/tipos';
+import { LARGURA_DA_PREVIA } from '../src/dominio/colunasDoAcompanhamento';
+import { LARGURA_COLUNA_DA_PREVIA, LARGURA_COLUNA_DAS_FORMAS, VAO_DO_RECEBIMENTO } from '../src/dominio/recebimento';
+import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { fixarHoje } from './aluno';
+import { estadoFinanceiro, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro } from './financeiro-falso';
+import { estadoKiwify, rotasDaKiwify } from './kiwify-falso';
+
+/**
+ * Configurações com formulário e prévia (07/12, Gustavo: "duas colunas sempre que a área do item couber", pela área e não
+ * pela janela nem pela faixa): Marca, Contato, Padrões do acompanhamento, Lembretes e Recebimento. Com o menu aberto (240) e a
+ * lista de Configurações (300), 1280 de janela mede ~708 de área útil (uma coluna, a prévia embaixo), 1920 ~1348 e 2560 ~1988
+ * (a prévia ao lado). Em toda largura: nada de rolagem horizontal e o conteúdo da prévia dentro da coluna dela. O Financeiro
+ * (fora de Configurações) segue a régua das faixas e tem os specs próprios. API simulada, só dados fictícios.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const LARGURAS = [1280, 1920, 2560] as const;
+const AO_LADO = (largura: number) => largura >= 1920;
+
+const CONSULTORIA_FICTICIA: ConsultoriaResponse = {
+  marca: { ...MARCA, nome: 'Consultoria Fictícia', corPrimaria: '#2563EB', temaPadrao: 'ESCURO' }, versao: 3, diasAtualizacaoPadrao: 30, metaDoPeso: 'REDUZIR',
+  whatsapp: '(45) 99999-8888', emailRemetenteNome: 'Equipe Fictícia', emailResponderPara: 'contato@exemplo.test',
+  redesSociais: { instagram: 'https://www.instagram.com/ficticia', tiktok: null, youtube: null, x: null, site: null },
+  textosFasesCiclo: { menstrual: 'Texto fictício da fase.', folicular: null, ovulatoria: null, lutea: null },
+};
+
+async function abrir(page: Page, largura: number, caminho: string) {
+  await fixarHoje(page);
+  await page.setViewportSize({ width: largura, height: 1080 });
+  await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  const financeiro = estadoFinanceiro({ lembretes: { ...LEMBRETES_PADRAO, ligado: true, versao: 0 }, recebimento: { ...RECEBIMENTO_CONFIGURADO } });
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, {
+      permissoes: [...PERMISSOES_TREINADOR, 'MARCA_ALTERAR', 'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'],
+      perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true }, cicloHabilitado: true,
+      pagamentosHabilitados: true, recebimentoOnlineHabilitado: true, kiwifyHabilitada: true,
+    })),
+    ...rotasDoFinanceiro(financeiro),
+    ...rotasDaKiwify(estadoKiwify()),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /consultoria': { corpo: CONSULTORIA_FICTICIA },
+    'PUT /consultoria/marca': (p, route) => json(route, { ...CONSULTORIA_FICTICIA, ...(p.corpo as object), marca: CONSULTORIA_FICTICIA.marca, versao: 4 }),
+  });
+  await page.goto(caminho);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  return api;
+}
+
+async function caixa(alvo: Locator) {
+  const c = await alvo.boundingBox();
+  if (!c) throw new Error('elemento sem caixa');
+  return c;
+}
+type Caixa = Awaited<ReturnType<typeof caixa>>;
+
+const cartaoDe = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first();
+
+/** `dentro` está horizontalmente contido em `fora` (com 1 px de arredondamento). */
+function contidoNaLargura(dentro: Caixa, fora: Caixa) {
+  expect(dentro.x).toBeGreaterThanOrEqual(fora.x - 1);
+  expect(dentro.x + dentro.width).toBeLessThanOrEqual(fora.x + fora.width + 1);
+}
+
+async function semRolagemHorizontal(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+for (const largura of LARGURAS) {
+  test(`Marca em ${largura}: ${AO_LADO(largura) ? 'prévia fixa ao lado do formulário' : 'prévia embaixo do formulário'}`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/marca');
+    await expect(page.getByTestId('previa-da-paleta')).toHaveCount(1);
+    if (!AO_LADO(largura)) {
+      await expect(page.getByTestId('coluna-da-previa')).toHaveCount(0);
+      const tema = await caixa(page.getByRole('radiogroup', { name: 'Tema padrão da consultoria' }));
+      expect((await caixa(page.getByTestId('previa-da-paleta'))).y).toBeGreaterThan(tema.y + tema.height);
+    } else {
+      await expect(page.getByTestId('coluna-da-previa')).toBeVisible();
+      await expect(async () => {
+        const form = await caixa(page.getByTestId('coluna-do-formulario'));
+        const previa = await caixa(page.getByTestId('coluna-da-previa'));
+        expect(Math.abs(form.width - 720)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.x - (form.x + form.width) - 24)).toBeLessThanOrEqual(1);
+        // Tudo da prévia dentro da coluna dela: os dois celulares lado a lado, o PDF e o e-mail, sem passar da base.
+        const [inicio, entrar] = [await caixa(page.getByTestId('previa-da-paleta')), await caixa(page.getByTestId('previa-de-entrar'))];
+        expect(Math.abs(inicio.y - entrar.y)).toBeLessThanOrEqual(1);
+        expect(entrar.x).toBeGreaterThan(inicio.x + inicio.width - 1);
+        for (const id of ['previa-da-paleta', 'previa-de-entrar', 'miniatura-do-pdf', 'miniatura-do-email-convite']) {
+          const c = await caixa(page.getByTestId(id));
+          contidoNaLargura(c, previa);
+          expect(c.y + c.height).toBeLessThanOrEqual(previa.y + previa.height + 1);
+        }
+      }).toPass({ timeout: 10_000 });
+      // Fixa ao rolar: levar o fim do formulário à vista não tira a prévia do topo da janela.
+      await page.getByRole('link', { name: /^Escolher o tema do meu painel/ }).scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await caixa(page.getByTestId('coluna-da-previa'))).y).toBeGreaterThanOrEqual(0);
+    }
+    await semRolagemHorizontal(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Contato em ${largura}: ${AO_LADO(largura) ? 'celular e e-mail ao lado do formulário' : 'prévia embaixo'}; Salvar continua`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/contato');
+    const conta = page.getByTestId('previa-da-conta');
+    const email = page.getByTestId('miniatura-do-email-lembrete');
+    await expect(conta).toContainText('Falar com o treinador');
+    if (!AO_LADO(largura)) {
+      await expect(page.getByTestId('coluna-da-previa')).toHaveCount(0);
+      const form = await caixa(page.getByRole('textbox', { name: /^WhatsApp da consultoria/ }));
+      expect((await caixa(conta)).y).toBeGreaterThan(form.y + form.height);
+    } else {
+      await expect(page.getByTestId('coluna-da-previa')).toBeVisible();
+      await expect(async () => {
+        const form = await caixa(page.getByTestId('coluna-do-formulario'));
+        const previa = await caixa(page.getByTestId('coluna-da-previa'));
+        expect(Math.abs(form.width - 640)).toBeLessThanOrEqual(1);
+        expect(previa.x).toBeGreaterThanOrEqual(form.x + form.width + 23);
+        // O celular e o e-mail lado a lado, sem se sobrepor nem esmagar, dentro da coluna da prévia.
+        const [c, e] = [await caixa(conta), await caixa(email)];
+        expect(e.x).toBeGreaterThanOrEqual(c.x + c.width - 1);
+        expect(c.width).toBeGreaterThan(200);
+        expect(e.width).toBeGreaterThan(200);
+        contidoNaLargura(c, previa);
+        contidoNaLargura(e, previa);
+      }).toPass({ timeout: 10_000 });
+    }
+    await semRolagemHorizontal(page);
+    // O fluxo não muda com o arranjo: editar, ver a prévia ao vivo e salvar no formato da API.
+    await page.getByRole('textbox', { name: /^WhatsApp da consultoria/ }).fill('45988887777');
+    await page.getByRole('button', { name: 'Salvar contato', exact: true }).click();
+    await expect(page.getByText('Contato salvo.', { exact: true })).toBeVisible();
+    expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/marca')?.corpo).toMatchObject({ whatsapp: '(45) 98888-7777' });
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Padrões do acompanhamento em ${largura}: ${AO_LADO(largura) ? '"Como a aluna vê" numa coluna ao lado' : 'uma coluna'}`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/padroes-do-acompanhamento');
+    if (!AO_LADO(largura)) {
+      await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
+      const peso = await caixa(page.getByRole('heading', { name: 'Peso', exact: true }));
+      expect((await caixa(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first())).y).toBeGreaterThan(peso.y);
+    } else {
+      await expect(page.getByTestId('coluna-da-previa-da-fase')).toBeVisible();
+      await expect(async () => {
+        const [esquerda, ciclo, previa] = await Promise.all(['coluna-da-esquerda', 'coluna-do-ciclo', 'coluna-da-previa-da-fase'].map((id) => caixa(page.getByTestId(id))));
+        expect(Math.abs(ciclo.x - (esquerda.x + esquerda.width) - 24)).toBeLessThan(1);
+        expect(Math.abs(previa.x - (ciclo.x + ciclo.width) - 24)).toBeLessThan(1);
+        expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
+        expect(Math.abs(previa.y - esquerda.y)).toBeLessThan(1);
+        contidoNaLargura(await caixa(page.getByTestId('previa-da-fase')), previa);
+      }).toPass({ timeout: 10_000 });
+      // A prévia segue o campo em foco, na coluna ao lado.
+      await page.getByRole('textbox', { name: 'Ovulatória', exact: true }).focus();
+      await expect(page.getByTestId('coluna-da-previa-da-fase').getByText('Fase ovulatória', { exact: true })).toBeVisible();
+    }
+    await semRolagemHorizontal(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Lembretes em ${largura}: ${AO_LADO(largura) ? 'prévia do e-mail ao lado da configuração' : 'tudo empilhado'}; Salvar continua`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/financeiro-lembretes');
+    await expect(page.getByRole('heading', { name: 'Lembretes de cobrança', level: 1 })).toBeVisible();
+    await expect(async () => {
+      const config = await caixa(cartaoDe(page, 'Lembretes de cobrança'));
+      const previa = await caixa(cartaoDe(page, 'Prévia do e-mail'));
+      const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
+      if (!AO_LADO(largura)) {
+        expect(previa.y).toBeGreaterThan(config.y + config.height - 1);
+      } else {
+        // Coluna 1 de 480 e a prévia no resto, até a borda da linha, no mesmo topo.
+        expect(Math.abs(config.width - 480)).toBeLessThan(2);
+        expect(previa.x).toBeGreaterThan(config.x + config.width);
+        expect(Math.abs(previa.y - config.y)).toBeLessThan(2);
+        expect(Math.abs(linha.x + linha.width - (previa.x + previa.width))).toBeLessThan(2);
+      }
+    }).toPass({ timeout: 10_000 });
+    await semRolagemHorizontal(page);
+    // O fluxo não muda: desligar um envio mostra o rodapé e Salvar manda o PUT.
+    await page.getByRole('button', { name: 'Lembrete 3 dias depois: ligado', exact: true }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByText('Lembretes salvos.')).toBeVisible();
+    expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/lembretes')?.corpo).toMatchObject({ ligado: true, diasDepois: 0 });
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Recebimento em ${largura}: ${AO_LADO(largura) ? 'formas | integrações | "O que o aluno vê" lado a lado' : 'uma coluna, a prévia por último'}`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/financeiro-recebimento');
+    await expect(page.getByRole('heading', { name: 'Formas de recebimento', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O que o aluno vê', exact: true })).toBeVisible();
+    await expect(async () => {
+      const formas = await caixa(cartaoDe(page, 'Formas de recebimento'));
+      const previa = await caixa(cartaoDe(page, 'O que o aluno vê'));
+      if (!AO_LADO(largura)) {
+        expect(previa.y).toBeGreaterThan(formas.y + formas.height - 1);
+        expect(Math.abs(previa.x - formas.x)).toBeLessThan(2);
+      } else {
+        expect(Math.abs(formas.width - LARGURA_COLUNA_DAS_FORMAS)).toBeLessThan(2);
+        expect(Math.abs(previa.width - LARGURA_COLUNA_DA_PREVIA)).toBeLessThan(2);
+        expect(Math.abs(previa.y - formas.y)).toBeLessThan(2);
+        // As integrações no meio, entre as formas e a prévia, sem invadir o vão de nenhuma das duas.
+        for (const titulo of ['Recebimento online pela InfinitePay', 'Assinaturas pela Kiwify']) {
+          const c = await caixa(cartaoDe(page, titulo));
+          expect(c.x).toBeGreaterThanOrEqual(formas.x + formas.width + VAO_DO_RECEBIMENTO - 1);
+          expect(c.x + c.width).toBeLessThanOrEqual(previa.x - VAO_DO_RECEBIMENTO + 1);
+          expect(c.width).toBeGreaterThan(360);
+        }
+      }
+    }).toPass({ timeout: 10_000 });
+    await semRolagemHorizontal(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

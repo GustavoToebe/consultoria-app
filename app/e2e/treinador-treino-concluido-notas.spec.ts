@@ -261,10 +261,10 @@ for (const largura of [390, 1280]) {
     await expect(cartao.getByText(/O texto da nota só aparece na ficha do aluno/)).toBeVisible();
     const interruptor = cartao.getByRole('switch', { name: 'Nota no treino' });
     await expect(interruptor).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText('1 de 8 ligada')).toBeVisible();
+    await expect(page.getByText('1 de 9 ligada')).toBeVisible();
     await capturar(page, `regras-nota-no-treino-${largura}`);
     await interruptor.click();
-    await expect(page.getByText('2 de 8 ligadas')).toBeVisible();
+    await expect(page.getByText('2 de 9 ligadas')).toBeVisible();
     await page.getByRole('button', { name: 'Salvar regras' }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/regras-de-atencao').length).toBe(1);
     const corpo = api.pedidos.find((p) => p.metodo === 'PUT')!.corpo as SalvarRegrasDeAtencao;

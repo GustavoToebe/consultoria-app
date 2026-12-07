@@ -49,13 +49,14 @@ public class IndicesDeVersao {
         }
         var lista = versoes.findByIdIn(new HashSet<>(versaoIds));
         Set<UUID> planoIds = lista.stream().map(PlanoTreinoVersao::getPlanoId).collect(Collectors.toSet());
-        Map<UUID, UUID> alunoDoPlano = new HashMap<>();
+        Map<UUID, PlanoTreino> planoDaVersao = new HashMap<>();
         for (PlanoTreino p : planos.findAllById(planoIds)) {
-            alunoDoPlano.put(p.getId(), p.getAlunoId());
+            planoDaVersao.put(p.getId(), p);
         }
         for (PlanoTreinoVersao v : lista) {
-            indices.put(v.getId(), new IndiceVersao(alunoDoPlano.get(v.getPlanoId()),
-                    json.readValue(v.getConteudo(), ConteudoTreino.class)));
+            PlanoTreino plano = planoDaVersao.get(v.getPlanoId());
+            indices.put(v.getId(), new IndiceVersao(plano == null ? null : plano.getAlunoId(),
+                    plano == null ? null : plano.getPastaId(), json.readValue(v.getConteudo(), ConteudoTreino.class)));
         }
         return indices;
     }

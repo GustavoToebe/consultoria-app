@@ -1033,7 +1033,7 @@ export function registrarCapturasAcompanhamento(test: typeof import('@playwright
     const rota = '/treinador/configuracoes/regras-de-atencao';
     await page.goto(rota);
     await expect(page.getByRole('heading', { level: 1, name: 'Regras de atenção' })).toBeVisible();
-    await expect(page.getByText('5 de 8 ligadas')).toBeVisible();
+    await expect(page.getByText('5 de 9 ligadas')).toBeVisible();
     await expect(page.getByText('Alterações não salvas')).toHaveCount(0);
 
     await salvarCapturaMarketing(page, {

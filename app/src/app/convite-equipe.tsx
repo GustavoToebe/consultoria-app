@@ -96,7 +96,7 @@ export default function ConviteEquipe() {
     }
   };
   return (
-    <TelaPublica titulo="Convite para a equipe" subtitulo={marca ? `Crie sua senha para entrar na equipe de ${marca.nome}.` : 'Crie sua senha para entrar na consultoria que convidou você.'} marca={marca}>
+    <TelaPublica comFundo titulo="Convite para a equipe" subtitulo={marca ? `Crie sua senha para entrar na equipe de ${marca.nome}.` : 'Crie sua senha para entrar na consultoria que convidou você.'} marca={marca}>
       <Cartao>
         {avisoDaConsulta ? (
           <Alerta tom="atencao" texto={AVISO_CONSULTA_DO_CONVITE}>

@@ -39,7 +39,7 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
  * Padrões do acompanhamento (Configurações › Alunos e atendimento; 28/11, colunas e exemplos ao vivo): o prazo da nova
  * atualização, a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
- * área medida da `Tela`): três a partir de 1520 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1519
+ * área medida da `Tela`): três a partir de 1308 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1307
  * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas duas e nas três, a linha estica as
  * colunas e cada coluna estica o seu último cartão (30/11): todas terminam na mesma base, e a sobra fica no fim do cartão,
  * nunca dentro de uma caixa de texto ou da "tela" da prévia (correção de 30/11). As colunas ficam sempre na mesma ordem e no

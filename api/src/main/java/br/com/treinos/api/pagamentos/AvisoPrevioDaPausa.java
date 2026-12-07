@@ -2,8 +2,6 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.treinos.api.alunos.Aluno;
-import br.com.treinos.api.auth.Usuario;
-import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
@@ -16,29 +14,26 @@ import java.util.Optional;
 
 /**
  * O e-mail do aviso prévio da pausa automática: "Seu acesso será pausado em N dias se a mensalidade de R$ X não for paga.". Vai
- * a quem recebe os lembretes (o responsável financeiro com e-mail, senão o aluno), pelo mesmo provedor, mesmo que o aluno tenha
+ * a quem recebe os lembretes ({@link PreparoDoLembrete#destino}: o responsável financeiro com e-mail, senão o aluno), pelo mesmo provedor, mesmo que o aluno tenha
  * desligado os lembretes (é aviso de bloqueio). O valor fica só no corpo do e-mail, nunca em log; sem link de pagamento nem token,
  * só o endereço da Conta no app, como o lembrete. Quem chama está dentro da consultoria e de uma transação; o envio fica fora dela.
  */
 @Service
 class AvisoPrevioDaPausa {
 
-    private final ResponsavelFinanceiroRepository responsaveis;
-    private final UsuarioRepository usuarios;
+    private final PreparoDoLembrete lembretes;
     private final ConsultoriaRepository consultorias;
     private final String appUrl;
 
-    AvisoPrevioDaPausa(ResponsavelFinanceiroRepository responsaveis, UsuarioRepository usuarios, ConsultoriaRepository consultorias,
-                       @Value("${treinos.app-url:}") String appUrl) {
-        this.responsaveis = responsaveis;
-        this.usuarios = usuarios;
+    AvisoPrevioDaPausa(PreparoDoLembrete lembretes, ConsultoriaRepository consultorias, @Value("${treinos.app-url:}") String appUrl) {
+        this.lembretes = lembretes;
         this.consultorias = consultorias;
         this.appUrl = appUrl;
     }
 
     /** A mensagem pronta, ou vazio sem e-mail que sirva. */
     Optional<EnviadorDeEmail.Mensagem> preparar(Aluno aluno, CobrancaAluno cobranca, int diasRestantes) {
-        String para = destino(aluno);
+        String para = lembretes.destino(aluno);
         if (para == null) {
             return Optional.empty();
         }
@@ -52,23 +47,6 @@ class AvisoPrevioDaPausa {
         } catch (IllegalArgumentException semRemetente) {
             return Optional.of(new EnviadorDeEmail.Mensagem(para, m.assunto(), m.texto(), m.html()));
         }
-    }
-
-    /**
-     * A mesma escolha do {@code PreparoDoLembrete.destino}: o e-mail do responsável financeiro, senão o do cadastro do aluno e, sem
-     * ele, o de login. Nulo se nenhum serve.
-     */
-    private String destino(Aluno aluno) {
-        String doResponsavel = responsaveis.findByAlunoId(aluno.getId()).map(ResponsavelFinanceiro::getEmail)
-                .map(PreparoDoLembrete::valido).orElse(null);
-        if (doResponsavel != null) {
-            return doResponsavel;
-        }
-        String doCadastro = PreparoDoLembrete.valido(aluno.getEmail());
-        if (doCadastro != null || aluno.getUsuarioId() == null) {
-            return doCadastro;
-        }
-        return usuarios.findById(aluno.getUsuarioId()).map(Usuario::getEmail).map(PreparoDoLembrete::valido).orElse(null);
     }
 
     /** Texto fixo: primeiro nome, a frase da pausa e o endereço da Conta no app; "cobrança" no lugar de "mensalidade" fora dela. */

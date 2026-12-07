@@ -223,7 +223,7 @@ public class ExportacaoService {
         // Exceções de regra de atenção do aluno (regraId, ativa, limite): com a mesma permissão das atualizações; roda com a chave desligada.
         var regrasDeAtencao = secao(AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
                 "regrasDeAtencao", omitidas, () -> atencao.excecoesParaExportar(alunoId));
-        // Pesquisa de satisfação (V190): as respostas dele (motivo e relato são dele), com a permissão que a equipe precisa para lê-las.
+        // Pesquisa de satisfação (V142): as respostas dele (motivo e relato são dele), com a permissão que a equipe precisa para lê-las.
         var satisfacaoDoAluno = secao(AcessoAtual.pode("SATISFACAO_LER"), "satisfacao", omitidas, () -> satisfacao.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,

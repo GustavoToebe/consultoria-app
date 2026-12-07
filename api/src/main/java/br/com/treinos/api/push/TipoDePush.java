@@ -1,8 +1,8 @@
 package br.com.treinos.api.push;
 
 /**
- * O tipo de um envio da fila {@code push_envio} (V106; V112 acrescenta {@link #ATUALIZACAO_ATENCAO} e a V199, {@link #NOTA_NO_TREINO},
- * os dois que vão a um membro da equipe, {@link #paraMembro}).
+ * O tipo de um envio da fila {@code push_envio} (V106; V112 acrescenta {@link #ATUALIZACAO_ATENCAO}, a V122 {@link #NOTA_NO_TREINO} e a
+ * V141 {@link #COBRANCA_ATRASADA} e {@link #ACESSO_PAUSADO}, os que vão a um membro da equipe, {@link #paraMembro}).
  * O título e o corpo de cada um são fixos aqui, sem dado pessoal, menos o corpo do {@link #ATUALIZACAO_ATENCAO}, que leva só o
  * primeiro nome do aluno ({@link #corpoDaAtencao}). O {@code data} leva só o código para o app saber para onde ir.
  */
@@ -22,6 +22,18 @@ public enum TipoDePush {
      * ({@link #corpoDaNota}), montados ao enfileirar; nunca o texto da nota nem id. Este corpo é o de quando o guardado faltar.
      */
     NOTA_NO_TREINO("Nota no treino", "Um aluno escreveu uma nota em um exercício", "nota"),
+    /**
+     * A quem vê o financeiro do aluno ({@link PushService#enfileirarCobrancaAtrasada}), pela regra de atenção "Pagamento atrasado"
+     * (V141): uma vez por cobrança por marco (o atraso chegou aos N dias da regra, ou o último lembrete por e-mail saiu e a cobrança
+     * segue aberta). O corpo leva só o primeiro nome e, no marco dos dias, quantos dias ({@link #corpoDaCobrancaAtrasada}); nunca o
+     * valor. Este corpo é o de quando o guardado faltar.
+     */
+    COBRANCA_ATRASADA("Pagamento atrasado", "Um aluno está com o pagamento atrasado. Abra o app para ver.", "cobranca"),
+    /**
+     * A quem vê o financeiro do aluno, quando a pausa automática por atraso pausou o acesso dele (V141). Corpo com o primeiro nome
+     * ({@link #corpoDoAcessoPausado}); nunca o valor. Este corpo é o de quando o guardado faltar.
+     */
+    ACESSO_PAUSADO("Acesso pausado por atraso", "O acesso de um aluno foi pausado por atraso no pagamento.", "pausa"),
     /**
      * Ao aluno que sumiu (V140, reengajamento automático). Não passa pela fila {@code push_envio}: sai direto por
      * {@link PushDeReengajamento}, com o corpo montado do texto da consultoria (o corpo daqui não é usado).
@@ -57,7 +69,20 @@ public enum TipoDePush {
 
     /** Vai a um membro da equipe (o job confere o membro, não o aluno): senão o join com {@code aluno} apagaria o token do treinador. */
     boolean paraMembro() {
-        return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO;
+        return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;
+    }
+
+    /** Do financeiro do aluno: o job confere {@code FINANCEIRO_LER} do membro, e não as permissões da atenção. */
+    boolean doFinanceiro() {
+        return this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;
+    }
+
+    /**
+     * Tem uma linha por referência (aluno, ou cobrança e marco) com o corpo guardado; as do mesmo membro reservadas juntas saem num
+     * push só, com {@link #corpoDeVarios}.
+     */
+    boolean juntaPorDestino() {
+        return this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;
     }
 
     /**
@@ -86,6 +111,35 @@ public enum TipoDePush {
     /** O corpo do push que junta {@code n} (2 ou mais) avisos de alunos diferentes do mesmo responsável: sem nome, sem exercício, sem nota. */
     static String corpoDeVariasNotas(int n) {
         return n + " alunos escreveram notas no treino";
+    }
+
+    /** O corpo que junta {@code n} (2 ou mais) linhas do mesmo membro reservadas juntas ({@link #juntaPorDestino}); sem nome nem valor. */
+    String corpoDeVarios(int n) {
+        return switch (this) {
+            case COBRANCA_ATRASADA -> n + " avisos de pagamento atrasado. Abra o app para ver.";
+            case ACESSO_PAUSADO -> n + " alunos tiveram o acesso pausado por atraso.";
+            default -> corpoDeVariasNotas(n);
+        };
+    }
+
+    /**
+     * O corpo da {@link #COBRANCA_ATRASADA}: "Ana está com o pagamento atrasado há 5 dias." no marco dos dias ({@code dias} não nulo) e
+     * "Ana não pagou depois do último lembrete." no do último lembrete. Só o primeiro nome (sem nome, "Um aluno"); nunca o valor.
+     */
+    static String corpoDaCobrancaAtrasada(String nomeDoAluno, Integer dias) {
+        String quem = primeiroNome(nomeDoAluno, "Um aluno");
+        return dias == null ? quem + " não pagou depois do último lembrete."
+                : quem + " está com o pagamento atrasado há " + dias + (dias == 1 ? " dia." : " dias.");
+    }
+
+    /** O corpo do {@link #ACESSO_PAUSADO}: "O acesso de Ana foi pausado por atraso no pagamento." (sem nome, o corpo fixo). */
+    static String corpoDoAcessoPausado(String nomeDoAluno) {
+        String primeiro = primeiroNome(nomeDoAluno, null);
+        return primeiro == null ? ACESSO_PAUSADO.corpo : "O acesso de " + primeiro + " foi pausado por atraso no pagamento.";
+    }
+
+    private static String primeiroNome(String nome, String semNome) {
+        return nome == null || nome.isBlank() ? semNome : cortar(nome.strip().split("\\s+", 2)[0]);
     }
 
     private static String cortar(String texto) {

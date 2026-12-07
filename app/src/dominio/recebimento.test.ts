@@ -1,6 +1,6 @@
 import { estadoDasFormas } from './formasDeRecebimento';
 import {
-  arranjoDoRecebimento, avisoDoCelular, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
+  AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
   previaNaPlataforma, salvarEmSequencia, textoDoResultado, type SecaoDoSalvar,
 } from './recebimento';
 
@@ -36,6 +36,18 @@ describe('arranjoDoRecebimento', () => {
 
   it('antes da medida (largura 0, compacta): uma coluna, recolhida, nada lado a lado', () => {
     expect(arranjoDoRecebimento('compacta', 0)).toEqual({ tresColunas: false, integracoesRecolhem: true, integracoesLadoALado: false });
+  });
+
+  it('dentro de Configurações (07/12): três colunas pela largura útil que cabe 480 + 380 + 400 + os vãos, não pela faixa', () => {
+    expect(AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES).toBe(1308);
+    // 1280 de janela (708 de área ao lado do menu e da lista) e logo abaixo do limiar: uma coluna.
+    expect(arranjoDoRecebimento('compacta', 708, 'configuracoes').tresColunas).toBe(false);
+    expect(arranjoDoRecebimento('normal', 1307, 'configuracoes').tresColunas).toBe(false);
+    // 1920 de janela (1348, faixa normal) e 2560 (1988, larga): três colunas; as integrações ficam com 420 e 1080.
+    expect(arranjoDoRecebimento('normal', 1348, 'configuracoes')).toEqual({ tresColunas: true, integracoesRecolhem: false, integracoesLadoALado: false });
+    expect(arranjoDoRecebimento('larga', 1988, 'configuracoes')).toEqual({ tresColunas: true, integracoesRecolhem: false, integracoesLadoALado: true });
+    // Sem medida, nunca três colunas.
+    expect(arranjoDoRecebimento('compacta', 0, 'configuracoes').tresColunas).toBe(false);
   });
 });
 

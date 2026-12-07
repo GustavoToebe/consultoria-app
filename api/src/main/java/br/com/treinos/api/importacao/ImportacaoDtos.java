@@ -65,8 +65,12 @@ public final class ImportacaoDtos {
     public record Pagina(List<Item> itens, long total, int pagina) {
     }
 
+    /**
+     * {@code avisos}: linhas gravadas com ressalva (na de alunos, aluno novo com e-mail de outra conta, salvo sem acesso; D4).
+     * Só na resposta da confirmação: o histórico não os guarda e devolve a lista vazia.
+     */
     public record Detalhe(UUID id, String nomeArquivo, String destino, String nomeUsuario, Instant criadoEm,
                           int linhas, int novos, int atualizados, int ignorados, int comErro, String situacao,
-                          Map<String, Object> configuracao, List<Erro> erros) {
+                          Map<String, Object> configuracao, List<Erro> erros, List<Erro> avisos) {
     }
 }

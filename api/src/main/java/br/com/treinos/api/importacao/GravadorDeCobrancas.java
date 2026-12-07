@@ -132,7 +132,7 @@ class GravadorDeCobrancas {
                 novas = novas.stream().filter(b -> !sairam.contains(b.nova().alunoId())).toList();
             }
         }
-        return new GravadorDaImportacao.Resultado(dados.size(), novas.size(), 0, jaImportadas, conta.comErro, conta.erros, conta.amostra, naoCasaram, resumo(novas, hoje));
+        return new GravadorDaImportacao.Resultado(dados.size(), novas.size(), 0, jaImportadas, conta.comErro, conta.erros, conta.amostra, naoCasaram, resumo(novas, hoje), List.of());
     }
 
     /** Abertas e pagas a criar, e o que delas cai nos lembretes e na pausa automática (vencidas e janela do lembrete). */

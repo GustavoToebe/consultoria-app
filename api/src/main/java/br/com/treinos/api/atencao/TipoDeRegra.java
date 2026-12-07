@@ -26,8 +26,15 @@ public enum TipoDeRegra {
      */
     NOTA_NO_TREINO(null, false),
     /**
+     * Pagamento atrasado (V141, onda final de {@code docs/planos/inadimplencia.md}): a cobrança vencida chegou ao número de dias
+     * ({@code limite}, de 1 a 60) ou passou do último lembrete por e-mail sem pagamento. Fora da atualização, como a
+     * {@link #NOTA_NO_TREINO}: o {@link AvaliadorDeAtencao} nunca o avalia; o aviso é o push {@code COBRANCA_ATRASADA} da rotina
+     * {@code pagamentos.AvisoDeCobrancaAtrasada}, que lê a regra por {@link PagamentoAtrasadoAtencao}.
+     */
+    PAGAMENTO_ATRASADO(null, true),
+    /**
      * "Avaliação baixa" da pesquisa de satisfação (nota 0 a 6 ou "teve problema"): sem pergunta, sem número e fora da atualização, como a
-     * {@link #NOTA_NO_TREINO}. Nome com 10 caracteres porque a coluna é varchar(14). Quem a usa é {@code satisfacao/}, via {@link AvaliacaoBaixaAtencao}.
+     * {@link #NOTA_NO_TREINO}. Nome com 10 caracteres (a coluna é varchar(24) desde a V141). Quem a usa é {@code satisfacao/}, via {@link AvaliacaoBaixaAtencao}.
      */
     NOTA_BAIXA(null, false);
 
@@ -50,7 +57,7 @@ public enum TipoDeRegra {
 
     /** Modelos que não vêm de atualização: o avaliador nunca os avalia nem grava fato. */
     public boolean foraDaAtualizacao() {
-        return this == NOTA_NO_TREINO || this == NOTA_BAIXA;
+        return this == NOTA_NO_TREINO || this == PAGAMENTO_ATRASADO || this == NOTA_BAIXA;
     }
 
     public boolean temLimite() {
