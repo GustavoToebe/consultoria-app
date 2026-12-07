@@ -25,15 +25,21 @@ jest.mock('../agenda/itemDaAgenda', () => ({
   useCorDaAgenda: () => (cor: string) => require('../../tema/tokens').corDaAgenda(cor, 'escuro'),
 }));
 jest.mock('../../ui/Botao', () => ({
-  Botao: ({ rotulo, rotuloAcessivel, aoTocar }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void }) =>
-    require('react').createElement(require('react-native').Pressable, { accessibilityRole: 'button', accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar },
-      require('react').createElement(require('react-native').Text, null, rotulo)),
+  Botao: ({ rotulo, rotuloAcessivel, aoTocar, desabilitado, motivo }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; desabilitado?: boolean; motivo?: string }) => {
+    const { createElement: h } = require('react');
+    const { Pressable, Text } = require('react-native');
+    return h(Pressable, { accessibilityRole: 'button', accessibilityLabel: rotuloAcessivel ?? rotulo, accessibilityHint: desabilitado ? motivo : undefined,
+      accessibilityState: { disabled: !!desabilitado }, disabled: desabilitado, onPress: aoTocar }, h(Text, null, rotulo));
+  },
 }));
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
+jest.mock('../../ui/IconeWhatsApp', () => ({ iconeWhatsApp: () => () => null }));
 jest.mock('../../ui/Folha', () => ({
   Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
     visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, children) : null,
 }));
 
+const mockAvisar = jest.fn();
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 
 const HOJE = '2026-11-25';
@@ -44,9 +50,10 @@ const lista = (n: number) => aniversariantesDosProximosDias(
   NOMES.slice(0, n).map((nome, i) => ({ alunoId: `aluno-${nome}`, nome, dia: 25 + i > 30 ? 25 + i - 30 : 25 + i, mes: 25 + i > 30 ? 12 : 11 })),
   HOJE, 15);
 
-function montar(n: number, tamanho: TamanhoDoBloco, dias = 15, aoAbrirFicha: (id: string) => void = () => undefined) {
+function montar(n: number, tamanho: TamanhoDoBloco, dias = 15, aoAbrirFicha: (id: string) => void = () => undefined, telefones: Record<string, string | null> = {}) {
   let r!: ReactTestRenderer;
-  Renderer.act(() => { r = Renderer.create(<BlocoAniversarios aniversariantes={lista(n)} tamanho={tamanho} dias={dias} aoAbrirFicha={aoAbrirFicha} hoje={HOJE} />); });
+  const itens = lista(n).map((a) => ({ ...a, telefone: telefones[a.nome] ?? null }));
+  Renderer.act(() => { r = Renderer.create(<BlocoAniversarios aniversariantes={itens} tamanho={tamanho} dias={dias} aoAbrirFicha={aoAbrirFicha} hoje={HOJE} />); });
   return r;
 }
 
@@ -126,5 +133,57 @@ describe('BlocoAniversarios', () => {
     expect(texto).toContain('Kátia');
     expect(texto).not.toMatch(/\b\d{4}\b/);
     expect(texto).not.toMatch(/\banos?\b/i);
+  });
+
+  describe('Dar parabéns', () => {
+    const parabens = (r: ReactTestRenderer | import('react-test-renderer').ReactTestInstance) =>
+      ('root' in r ? r.root : r).findAll((no) => typeof no.props.onPress === 'function' && /^Dar parabéns para /.test(String(no.props.accessibilityLabel ?? '')));
+    let abrir: jest.SpyInstance;
+    beforeEach(() => {
+      mockAvisar.mockClear();
+      abrir = jest.spyOn(require('react-native').Linking, 'openURL').mockResolvedValue(true);
+    });
+    afterEach(() => abrir.mockRestore());
+
+    it('um botão por linha, com o nome no rótulo acessível, fora do link da ficha', () => {
+      const r = montar(3, 1, 15, undefined, { Ana: '(11) 91234-5678' });
+      expect(parabens(r).map((b) => b.props.accessibilityLabel)).toEqual(['Dar parabéns para Ana', 'Dar parabéns para Bia', 'Dar parabéns para Caio']);
+      expect(linhas(r)).toHaveLength(3);
+    });
+
+    it('com telefone abre o WhatsApp com a mensagem pronta (a mesma no dia e antes dele)', () => {
+      const r = montar(2, 1, 15, undefined, { Ana: '(11) 91234-5678', Bia: '21987654321' });
+      Renderer.act(() => parabens(r)[0].props.onPress());
+      Renderer.act(() => parabens(r)[1].props.onPress());
+      const texto = (nome: string) => encodeURIComponent(`Feliz aniversário, ${nome}! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!`);
+      expect(abrir.mock.calls).toEqual([[`https://wa.me/5511912345678?text=${texto('Ana')}`], [`https://wa.me/5521987654321?text=${texto('Bia')}`]]);
+    });
+
+    it('sem telefone, ou com telefone inválido: desabilitado com o motivo, nunca some, e não abre nada', () => {
+      const r = montar(2, 1, 15, undefined, { Bia: '123' });
+      const botoes = parabens(r);
+      expect(botoes).toHaveLength(2);
+      for (const b of botoes) {
+        expect(b.props.disabled).toBe(true);
+        expect(b.props.accessibilityHint).toBe('Sem telefone cadastrado.');
+      }
+      expect(abrir).not.toHaveBeenCalled();
+    });
+
+    it('se o WhatsApp não abre, avisa sem alert', async () => {
+      abrir.mockRejectedValueOnce(new Error('sem app'));
+      const r = montar(1, 1, 15, undefined, { Ana: '(11) 91234-5678' });
+      await Renderer.act(async () => { parabens(r)[0].props.onPress(); });
+      expect(mockAvisar).toHaveBeenCalledWith('Não foi possível abrir o WhatsApp.', 'perigo');
+    });
+
+    it('na folha do "Ver todos" também há um por linha', () => {
+      const r = montar(11, 1, 15, undefined, { Kátia: '(11) 91234-5678' });
+      Renderer.act(() => verTodos(r)[0].props.onPress());
+      const folha = r.root.findByProps({ testID: 'folha' });
+      expect(parabens(folha)).toHaveLength(11);
+      Renderer.act(() => parabens(folha).find((b) => b.props.accessibilityLabel === 'Dar parabéns para Kátia')!.props.onPress());
+      expect(abrir).toHaveBeenCalledTimes(1);
+    });
   });
 });

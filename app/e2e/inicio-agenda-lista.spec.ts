@@ -48,7 +48,7 @@ const EVENTOS: OcorrenciaDeEvento[] = [{
   inicio: instante('2026-10-21', '00:00'), fim: instante('2026-10-22', '00:00'), diaInteiro: true, titulo: 'Congresso fictício', local: null, descricao: null,
   recorrente: false, lembretesMinutos: [],
 }];
-const ANIVERSARIANTES: AniversarianteDoAluno[] = [{ alunoId: idDe(500), nome: 'Bia Fictícia', dia: 23, mes: 10, diasAte: 4 }];
+const ANIVERSARIANTES: AniversarianteDoAluno[] = [{ alunoId: idDe(500), nome: 'Bia Fictícia', dia: 23, mes: 10, diasAte: 4, telefone: null }];
 
 const TODAS = [...PERMISSOES_TREINADOR, 'AGENDA_LER', 'AGENDA_ALTERAR'];
 
