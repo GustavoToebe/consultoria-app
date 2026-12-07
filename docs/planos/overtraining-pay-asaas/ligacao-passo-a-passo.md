@@ -73,4 +73,17 @@ Arquivo da chave (fora do git): `C:\Users\gusta\.asaas-sandbox.env` com uma linh
 
 **Depois da rodada: apague o `.asaas-sandbox.env` e revogue a chave do sandbox no painel do sandbox (Integrações, Chaves de API).** A subconta criada pelo script pode ficar no sandbox (é de teste).
 
+### Resultado da rodada de 07/12/2026 (`api-sandbox.asaas.com`, dados fictícios, script fora do repositório)
+1. **Conta de pessoa física não cria subconta.** `POST /v3/accounts` responde 403 ("Contas de pessoa física (CPF) não podem criar subcontas"). A conta principal precisa ser de CNPJ; no sandbox serve um CNPJ fictício.
+2. **O split vem desligado.** Só passa a valer depois de habilitado em Integrações › Segurança, com confirmação por SMS ou Token. Sem isso, `POST /payments` com split volta 400.
+3. **Com CNPJ e o split habilitado, o fluxo funcionou:**
+   - subconta criada, com o `walletId`;
+   - Pix de R$ 5,00 com split de 35% para a carteira da subconta;
+   - `/sandbox/payment/{id}/confirm` deixou a cobrança `RECEIVED`, com `netValue` 4,01;
+   - split `DONE` de R$ 1,40, e o saldo da subconta ficou em 1,40.
+4. **Fato observado: os 35% incidem sobre o valor líquido, não sobre o cheio.** 4,01 × 35% = 1,40 (sobre o cheio seriam 1,75). **Pendência para o Gustavo:** confirmar se o combinado com o sócio é sobre o líquido. Nenhum código foi alterado por causa disso.
+5. **Item 7 de `CENTRAL_ASAAS_CANCELAMENTO_ENABLED` (o DELETE precisa recusar cobrança paga):** `DELETE /v3/payments/{id}` em cobrança `RECEIVED` volta 400 ("Só é possível remover cobranças pendentes ou vencidas") e a cobrança continua `RECEIVED`, com `deleted` falso. Do lado do Asaas o cancelamento pode ser ligado; ligar continua sendo decisão do Gustavo.
+6. **Produção, situação em 07/12:** a conta de CNPJ tem os documentos de identificação recusados pelo Asaas, e o sócio precisa reenviá-los. O split da produção ainda precisa ser habilitado (mesmo caminho do item 2).
+7. **Limpeza (Gustavo):** apagar os dois arquivos de chave do sandbox e revogar as duas chaves no painel do sandbox.
+
 Detalhes e resultados em `overtraining-pay-asaas.md`.

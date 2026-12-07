@@ -1,95 +1,166 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
-import type { ReactTestRenderer } from 'react-test-renderer';
+import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
 import type { AvisoDeNotaNoTreino, AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
+import type { SessaoConcluidaDoServidor } from '../../api/tipos';
+import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
 import type { Fonte } from '../../dominio/painelDoInicio';
 import { CartaoNotasNoTreino } from './CartaoNotasNoTreino';
 
+const mockAvisar = jest.fn();
+const mockSessoes = jest.fn<Promise<{ sessoes: Partial<SessaoConcluidaDoServidor>[] }>, [string, string, string]>();
+
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../../tema/TemaProvider', () => ({
+  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, variante: 'escuro', bordas: { bloco: 2, item: 2 }, fatorTexto: 1, preferencias: { animacoes: false } }),
+}));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').Text, null, children),
 }));
-jest.mock('../../ui/Cartao', () => ({
-  Cartao: ({ titulo, descricao, children }: { titulo: string; descricao?: string; children?: ReactNode }) =>
-    require('react').createElement(require('react-native').View, { testID: 'cartao' },
-      require('react').createElement(require('react-native').Text, { testID: 'titulo' }, titulo),
-      require('react').createElement(require('react-native').Text, { testID: 'descricao' }, descricao), children),
+jest.mock('../../ui/FotoDePerfil', () => ({ IniciaisDePerfil: () => null }));
+jest.mock('../../ui/Botao', () => ({
+  Botao: ({ rotulo, rotuloAcessivel, aoTocar }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void }) => {
+    const { createElement: h } = require('react');
+    const { Pressable, Text } = require('react-native');
+    return h(Pressable, { testID: 'ver-todas', accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar }, h(Text, null, rotulo));
+  },
 }));
 jest.mock('../../ui/Estados', () => ({
   MensagemErro: ({ texto, tentarDeNovo }: { texto: string; tentarDeNovo?: () => void }) =>
     require('react').createElement(require('react-native').Pressable, { testID: 'erro', accessibilityLabel: texto, onPress: tentarDeNovo }),
 }));
-jest.mock('../../ui/LinhaDaLista', () => ({
-  ListaDeLinhas: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').View, null, children),
-  LinhaDaLista: ({ titulo, metadados, descricao, href, rotulo }: { titulo: string; metadados?: string; descricao?: string; href: string; rotulo?: string }) =>
-    require('react').createElement(require('react-native').View, { testID: 'linha', href, accessibilityLabel: rotulo },
-      require('react').createElement(require('react-native').Text, null, [titulo, metadados, descricao].filter(Boolean).join(' | '))),
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
+jest.mock('../../ui/Folha', () => ({
+  Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
+    visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, children) : null,
 }));
+jest.mock('../treinoConcluido/FolhaTreinoConcluido', () => ({
+  FolhaTreinoConcluido: ({ alunoId, sessao, aoFechar }: { alunoId: string; sessao: { id: string } | null; aoFechar: () => void }) =>
+    sessao ? require('react').createElement(require('react-native').Pressable, { testID: 'ver-treino', accessibilityLabel: `${alunoId}:${sessao.id}`, onPress: aoFechar }) : null,
+}));
+jest.mock('../../api/rotas', () => ({ sessoesConcluidasDoAlunoParaTreinador: (...a: [string, string, string]) => mockSessoes(...a) }));
+jest.mock('../../ui/erros', () => ({ textoDoErro: () => 'Sem conexão.' }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
-
 const HOJE = '2026-11-30';
 
-function aviso(id: string, alunoId: string, alunoNome: string, exercicioNome: string | null, criadoEm: string): AvisoDeNotaNoTreino {
-  return { id, alunoId, alunoNome, exercicioNome, data: criadoEm.slice(0, 10), criadoEm, vistoEm: null };
+function aviso(id: string, alunoNome: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
+  return {
+    id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
+    data: criadoEm.slice(0, 10), criadoEm, vistoEm: null, trecho: 'Senti o joelho.', ...extra,
+  };
 }
-
 const pronta = (avisos: AvisoDeNotaNoTreino[]): Fonte<AvisosDeNotaNoTreino> => ({ situacao: 'pronta', dados: { avisos } });
 
-function montar(fonte: Fonte<AvisosDeNotaNoTreino>, extra: { meus?: boolean; regraLigada?: boolean; aoTentarDeNovo?: () => void } = {}) {
+function montar(fonte: Fonte<AvisosDeNotaNoTreino>, extra: { tamanho?: TamanhoDoBloco; aoAtualizar?: () => void } = {}) {
   let r!: ReactTestRenderer;
   Renderer.act(() => {
-    r = Renderer.create(<CartaoNotasNoTreino fonte={fonte} hoje={HOJE} meus={extra.meus ?? false} regraLigada={extra.regraLigada}
-      aoTentarDeNovo={extra.aoTentarDeNovo ?? (() => undefined)} />);
+    r = Renderer.create(<CartaoNotasNoTreino fonte={fonte} tamanho={extra.tamanho ?? 2} hoje={HOJE} aoAtualizar={extra.aoAtualizar ?? (() => undefined)} />);
   });
   return r;
 }
 
 const textos = (r: ReactTestRenderer) => r.root.findAllByType(require('react-native').Text).map((t) => [t.props.children].flat().join(''));
+/** As linhas (o renderer acha o Pressable e o nó nativo com as mesmas props: uma por rótulo). */
+function linhas(r: ReactTestRenderer) {
+  const vistos = new Set<string>();
+  return r.root.findAll((n) => n.props.accessibilityHint === 'Abre o treino com a nota' && typeof n.props.onPress === 'function')
+    .filter((n) => !vistos.has(n.props.accessibilityLabel) && !!vistos.add(n.props.accessibilityLabel));
+}
+const tocar = async (no: ReactTestInstance) => {
+  await Renderer.act(async () => {
+    no.props.onPress();
+    await Promise.resolve();
+  });
+};
 
-describe('CartaoNotasNoTreino', () => {
-  test('agrupa por aluno, cada linha abre a ficha na aba Acompanhamento, sem texto de nota', () => {
+beforeEach(() => {
+  mockAvisar.mockReset();
+  mockSessoes.mockReset();
+});
+
+describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
+  test('uma linha por nota sem "Visto", da mais nova à mais antiga, com aluno, exercício, dia e trecho', () => {
     const r = montar(pronta([
-      aviso('a1', 'ana', 'Ana', 'Agachamento livre', '2026-11-30T12:00:00Z'),
-      aviso('b1', 'bruno', 'Bruno', 'Supino reto', '2026-11-29T12:00:00Z'),
-      aviso('a2', 'ana', 'Ana', 'Remada', '2026-11-28T12:00:00Z'),
-    ]), { meus: true });
-    expect(r.root.findByProps({ testID: 'titulo' }).props.children).toBe('Notas no treino');
-    expect(r.root.findByProps({ testID: 'descricao' }).props.children).toBe('3 notas de 2 alunos nos últimos 14 dias. · Só os meus alunos');
-    // O renderer acha a mesma linha duas vezes (componente e nativo): conta os endereços sem repetir.
-    expect([...new Set(r.root.findAllByProps({ testID: 'linha' }).map((l) => l.props.href))]).toEqual(['/treinador/alunos/ana?aba=acompanhamento', '/treinador/alunos/bruno?aba=acompanhamento']);
-    expect(textos(r)).toEqual(expect.arrayContaining([
-      'Ana · 2 notas | Última hoje | Agachamento livre, Remada',
-      'Bruno escreveu uma nota em Supino reto | Ontem',
+      aviso('b1', 'Bruno', '2026-11-29T12:00:00Z', { exercicioNome: 'Supino reto', trecho: null }),
+      aviso('a1', 'Ana', '2026-11-30T12:00:00Z'),
+      aviso('a2', 'Ana', '2026-11-28T12:00:00Z', { vistoEm: '2026-11-28T13:00:00Z' }),
     ]));
+    expect(linhas(r).map((l) => l.props.accessibilityLabel)).toEqual([
+      'Ana, Agachamento livre, hoje: Senti o joelho.. Ver treino',
+      'Bruno, Supino reto, ontem. Ver treino',
+    ]);
+    expect(textos(r)).toEqual(expect.arrayContaining(['Ana', 'Hoje', 'Agachamento livre', '“Senti o joelho.”', 'Bruno', 'Ontem', 'Supino reto']));
+    expect(r.root.findAllByProps({ testID: 'ver-todas' })).toHaveLength(0);
   });
 
-  test('some enquanto carrega, com o recurso desligado e sem avisos (regra não informada)', () => {
-    expect(montar({ situacao: 'carregando' }).toJSON()).toBeNull();
-    expect(montar({ situacao: 'desligada' }).toJSON()).toBeNull();
-    expect(montar(pronta([])).toJSON()).toBeNull();
+  test('vazio: todas vistas ou nenhuma nota', () => {
+    expect(textos(montar(pronta([])))).toContain('Nenhuma nota para ver nos últimos 14 dias.');
+    expect(textos(montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { vistoEm: '2026-11-30T13:00:00Z' })])))).toContain('Nenhuma nota para ver nos últimos 14 dias.');
   });
 
-  test('com a regra ligada e nenhum aviso, mostra o vazio', () => {
-    const r = montar(pronta([]), { regraLigada: true });
-    expect(textos(r)).toContain('Nenhuma nota no treino nos últimos 14 dias.');
-    expect(r.root.findAllByProps({ testID: 'linha' })).toHaveLength(0);
-  });
-
-  test('falhou: erro com "Tentar de novo"', () => {
+  test('não carregou: erro com "Tentar de novo"', () => {
     const tentar = jest.fn();
-    const r = montar({ situacao: 'falhou' }, { aoTentarDeNovo: tentar });
-    const erro = r.root.findByProps({ testID: 'erro' });
-    expect(erro.props.accessibilityLabel).toBe('As notas no treino não carregaram.');
+    const erro = montar({ situacao: 'falhou' }, { aoAtualizar: tentar }).root.findByProps({ testID: 'erro' });
+    expect(erro.props.accessibilityLabel).toBe('As notas para ver não carregaram.');
     Renderer.act(() => erro.props.onPress());
     expect(tentar).toHaveBeenCalled();
   });
 
-  test('mais de 5 alunos: mostra 5 e diz quantos sobraram', () => {
-    const avisos = Array.from({ length: 6 }, (_, i) => aviso(`x${i}`, `al${i}`, `Aluno ${i}`, 'Remada', `2026-11-30T0${i}:00:00Z`));
-    const r = montar(pronta(avisos));
-    expect(new Set(r.root.findAllByProps({ testID: 'linha' }).map((l) => l.props.href)).size).toBe(5);
-    expect(textos(r)).toContain('E mais 1 aluno com notas.');
+  test('Pequeno mostra 3; "Ver todas (N)" abre a folha com todas; no teto da API o N ganha "+"', () => {
+    const muitas = Array.from({ length: 4 }, (_, i) => aviso(`x${i}`, `Aluno${i}`, `2026-11-30T0${i}:00:00Z`));
+    const r = montar(pronta(muitas), { tamanho: 1 });
+    expect(linhas(r)).toHaveLength(3);
+    const ver = r.root.findByProps({ testID: 'ver-todas' });
+    expect(ver.props.accessibilityLabel).toBe('Ver todas as 4 notas para ver');
+    Renderer.act(() => ver.props.onPress());
+    expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Notas para ver');
+    expect(textos(r)).toContain('4 notas para ver · Últimos 14 dias');
+    expect(linhas(r)).toHaveLength(4);
+
+    const teto = Array.from({ length: 50 }, (_, i) => aviso(`t${i}`, `Al${i}`, `2026-11-${String(10 + (i % 20)).padStart(2, '0')}T10:00:${String(i).padStart(2, '0')}Z`, { vistoEm: i < 48 ? '2026-11-30T10:00:00Z' : null }));
+    expect(textos(montar(pronta(teto)))).toContain('Ver todas (2+)');
+  });
+
+  test('tocar busca o treino do dia, abre o "Ver treino" da sessão da nota e, ao fechar, recarrega', async () => {
+    const atualizar = jest.fn();
+    mockSessoes.mockResolvedValue({ sessoes: [{ id: 's-outra', sessaoUid: 'sessao-b', data: '2026-11-30' }, { id: 's1', sessaoUid: 'sessao-a', data: '2026-11-30' }] });
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z')]), { aoAtualizar: atualizar });
+    await tocar(linhas(r)[0]);
+    expect(mockSessoes).toHaveBeenCalledWith('al-Ana', '2026-11-30', '2026-11-30');
+    const folha = r.root.findByProps({ testID: 'ver-treino' });
+    expect(folha.props.accessibilityLabel).toBe('al-Ana:s1');
+    Renderer.act(() => folha.props.onPress());
+    expect(r.root.findAllByProps({ testID: 'ver-treino' })).toHaveLength(0);
+    expect(atualizar).toHaveBeenCalledTimes(1);
+  });
+
+  test('treino ainda não salvo: aviso visível e nada abre; erro da API: aviso de perigo', async () => {
+    mockSessoes.mockResolvedValueOnce({ sessoes: [] });
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z')]));
+    await tocar(linhas(r)[0]);
+    expect(mockAvisar).toHaveBeenCalledWith('Esse treino ainda não foi salvo pelo aluno. A nota aparece aqui até ele salvar.', 'atencao');
+    expect(r.root.findAllByProps({ testID: 'ver-treino' })).toHaveLength(0);
+
+    mockSessoes.mockRejectedValueOnce(new Error('rede'));
+    await tocar(linhas(r)[0]);
+    expect(mockAvisar).toHaveBeenLastCalledWith('Sem conexão.', 'perigo');
+  });
+
+  test('só o último toque vale: a resposta do toque anterior é descartada', async () => {
+    let soltarPrimeiro!: (v: { sessoes: Partial<SessaoConcluidaDoServidor>[] }) => void;
+    mockSessoes
+      .mockImplementationOnce(() => new Promise((ok) => { soltarPrimeiro = ok; }))
+      .mockResolvedValueOnce({ sessoes: [{ id: 's-bruno', sessaoUid: 'sessao-a', data: '2026-11-29' }] });
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z')]));
+    const [ana, bruno] = linhas(r);
+    await tocar(ana);
+    await tocar(bruno);
+    await Renderer.act(async () => {
+      soltarPrimeiro({ sessoes: [{ id: 's-ana', sessaoUid: 'sessao-a', data: '2026-11-30' }] });
+      await Promise.resolve();
+    });
+    expect(r.root.findByProps({ testID: 'ver-treino' }).props.accessibilityLabel).toBe('al-Bruno:s-bruno');
   });
 });
