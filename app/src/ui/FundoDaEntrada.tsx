@@ -102,5 +102,5 @@ export function FundoDaEntrada({ corDeDestaque }: { corDeDestaque?: string | nul
 }
 
 const estilos = StyleSheet.create({
-  camada: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', pointerEvents: 'none' },
+  camada: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', pointerEvents: 'none' },
 });
