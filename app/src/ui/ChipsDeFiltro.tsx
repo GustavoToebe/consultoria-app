@@ -28,7 +28,7 @@ export interface OpcaoDoChip<T extends string> {
  * da dieta) estendida aos chips de filtro; o ✓ e o peso dizem a escolha sem depender da cor. Os outros: `superficie` com
  * `bordaCampo` e `sobre` no hover.
  */
-function visualDoChip(cores: Cores, marcado: boolean, emCima: boolean) {
+export function visualDoChip(cores: Cores, marcado: boolean, emCima: boolean) {
   return marcado
     ? { fundo: cores.acaoSuave, borda: emCima ? cores.acao : misturar(cores.acaoSuave, cores.acao, 0.35), texto: cores.acao }
     : { fundo: emCima ? cores.sobre : cores.superficie, borda: cores.bordaCampo, texto: cores.texto };
@@ -59,8 +59,10 @@ const nomeDaOpcao = <T extends string>(o: OpcaoDoChip<T>) => (o.contagem === und
  * um botão de alternar (WAI-ARIA APG): o estado em `aria-pressed` na web e em `checked` no celular, nome fixo (o rótulo).
  * Tab passa por cada um, Enter e Espaço alternam. Devolve os marcados na ordem das opções.
  */
-export function ChipsMultiplos<T extends string>({ rotulo, opcoes, marcados, aoMudar }: {
+export function ChipsMultiplos<T extends string>({ rotulo, opcoes, marcados, aoMudar, rotuloVisivel = true }: {
   rotulo: string; opcoes: readonly OpcaoDoChip<T>[]; marcados: readonly T[]; aoMudar: (marcados: T[]) => void;
+  /** Falso: o rótulo fica só para o leitor de tela (quem chama mostra o próprio, como o painel de alunos com a dica "pode marcar vários"). */
+  rotuloVisivel?: boolean;
 }) {
   const { cores } = useTema();
   const alternar = (valor: T) => {
@@ -70,7 +72,7 @@ export function ChipsMultiplos<T extends string>({ rotulo, opcoes, marcados, aoM
   };
   return (
     <View role="group" aria-label={rotulo} style={estilos.grupo}>
-      <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
+      {rotuloVisivel ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
       <View style={estilos.chips}>
         {opcoes.map((o) => {
           const marcado = marcados.includes(o.valor);

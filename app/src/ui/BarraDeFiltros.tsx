@@ -47,7 +47,16 @@ interface Props<T> {
    * O painel lateral: título "Filtros de <assunto>" (nome do diálogo). Com `largura`, abre no centro com essa largura em vez
    * da lateral de 460 (os filtros de exercícios em duas colunas, na folha média de 800); no celular é a mesma folha de baixo.
    */
-  painelLateral: { titulo: string; largura?: number };
+  painelLateral: {
+    titulo: string; largura?: number;
+    /**
+     * Rodape `limparEMostrar` (painel de alunos, `docs/planos/filtros-de-alunos-painel.md`): uma linha, "Limpar" em texto à
+     * esquerda e o "Mostrar N" largo à direita, sem "Cancelar" (o X, o Esc, o fundo e o voltar já descartam). Sem ele, o de sempre.
+     */
+    rodape?: 'limparEMostrar';
+    /** O que o "Limpar" do painel deixa no rascunho; sem ele, `limpo` (o de alunos mantém a ordem, que não está no painel). */
+    limpar?: (rascunho: T) => T;
+  };
   /**
    * A barra mora dentro de uma folha (escolher exercícios): os filtros são uma etapa dessa folha (`ui/EtapaDeFiltros`), sem
    * painel empilhado por cima. O botão só chama `abrir`; o rascunho e o rodapé são da etapa. Com `aberto` (o painel da
@@ -253,7 +262,8 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
       </View>
       {/* Montado só aberto: cada abertura começa sem erro à vista. */}
       {rascunho ? (
-        <PainelLateral titulo={painelLateral.titulo} largura={painelLateral.largura} rascunho={rascunho.filtros} limpo={limpo}
+        <PainelLateral titulo={painelLateral.titulo} largura={painelLateral.largura} rascunho={rascunho.filtros} limpo={painelLateral.limpar?.(rascunho.filtros) ?? limpo}
+          rodapeEmLinha={painelLateral.rodape === 'limparEMostrar'}
           aoMudar={(filtros) => setRascunho({ filtros })} seletores={seletores} rotuloDoAplicar={rotuloDoAplicar} contagem={resultado} aplicado={valor}
           aoDescartar={() => setRascunho(null)} aoAplicar={aplicar} />
       ) : null}
@@ -267,8 +277,8 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
  * voltar do navegador descartam (`aoFechar` da Folha); "Limpar filtros" só volta o rascunho ao limpo; "Aplicar filtros"
  * confere os campos e, sem problema, aplica tudo de uma vez.
  */
-function PainelLateral<T>({ titulo, largura, rascunho, limpo, aoMudar, seletores, aoDescartar, aoAplicar, rotuloDoAplicar, contagem, aplicado }: {
-  titulo: string; largura?: number; rascunho: T; limpo: T; aoMudar: (filtros: T) => void; rotuloDoAplicar?: (rascunho: T) => string;
+function PainelLateral<T>({ titulo, largura, rascunho, limpo, aoMudar, seletores, aoDescartar, aoAplicar, rotuloDoAplicar, contagem, aplicado, rodapeEmLinha }: {
+  titulo: string; largura?: number; rascunho: T; limpo: T; aoMudar: (filtros: T) => void; rotuloDoAplicar?: (rascunho: T) => string; rodapeEmLinha?: boolean;
   contagem?: ResultadoDoRascunho<T>; aplicado: T;
   seletores: (filtros: T, aoMudar: (filtros: T) => void) => ReactNode; aoDescartar: () => void; aoAplicar: (filtros: T) => void;
 }) {
@@ -307,7 +317,13 @@ function PainelLateral<T>({ titulo, largura, rascunho, limpo, aoMudar, seletores
   return (
     <Folha visivel lateral={largura === undefined} largura={largura} titulo={titulo} aoFechar={aoDescartar}
       statusDoRodape={mensagem ? <MensagemErro texto={mensagem} /> : undefined}
-      rodape={<>
+      rodape={rodapeEmLinha ? (
+        // Uma linha também no celular: o `cheio={false}` explícito vence o empilhar do `RodapeDeAcoes` e o principal ocupa o resto.
+        <View style={estilos.rodapeEmLinha}>
+          <Botao rotulo="Limpar" rotuloAcessivel="Limpar filtros" tipo="fantasma" cheio={false} aoTocar={limpar} />
+          <Botao rotulo={rotulo} cheio={false} style={estilos.principal} aoTocar={aplicar} />
+        </View>
+      ) : <>
         {/* Regra única do rodapé: "Limpar filtros" em texto, Cancelar e "Mostrar N <itens>" (o único primário). */}
         <Botao rotulo="Limpar filtros" tipo="fantasma" aoTocar={limpar} />
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoDescartar} />
@@ -346,4 +362,6 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(3) },
   grupo: { gap: espaco(2) },
   grupoSeguinte: { borderTopWidth: 1, paddingTop: espaco(3) },
+  rodapeEmLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexGrow: 1, alignSelf: 'stretch' },
+  principal: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
 });

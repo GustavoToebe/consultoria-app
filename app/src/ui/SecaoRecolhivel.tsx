@@ -20,6 +20,10 @@ interface Props {
   ajuda?: string;
   /** Nível do título (h3 por padrão; dentro de um item que já é h3, 4). */
   nivel?: number;
+  /** Nome do botão para o leitor de tela no lugar do título; começa pelo título (WCAG 2.5.3). Ex.: "Aluno, 2 filtros ligados". */
+  rotuloAcessivel?: string;
+  /** Logo depois do título, dentro do botão e escondido do leitor de tela (que lê o `rotuloAcessivel`): a contagem da seção. */
+  aoLadoDoTitulo?: ReactNode;
   children: ReactNode;
 }
 
@@ -30,7 +34,7 @@ interface Props {
  * `resumo` fica ao lado; aberta, o conteúdo é uma região nomeada pelo título. O ⓘ (`ajuda`) é um disclosure, não um balão:
  * o texto fica na página, lido na ordem. Sem animação (abre e fecha no lugar), então o "Reduzir movimento" já vale.
  */
-export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta: controlada, aoMudar, ajuda, nivel = 3, children }: Props) {
+export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta: controlada, aoMudar, ajuda, nivel = 3, rotuloAcessivel, aoLadoDoTitulo, children }: Props) {
   const { cores } = useTema();
   const [propria, setPropria] = useState(abertaInicial);
   const [explicando, setExplicando] = useState(false);
@@ -48,11 +52,12 @@ export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta:
     <View style={estilos.secao}>
       <View style={estilos.linha}>
         <View role="heading" aria-level={nivel} style={estilos.encolhe}>
-          <Pressable nativeID={idDoTitulo} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={{ expanded: aberta }} aria-expanded={aberta}
+          <Pressable nativeID={idDoTitulo} accessibilityRole="button" accessibilityLabel={rotuloAcessivel ?? titulo} accessibilityState={{ expanded: aberta }} aria-expanded={aberta}
             // O RN não tipa `aria-controls`; o react-native-web o leva ao HTML. Só aberta: fechada, o conteúdo não existe.
             {...(web && aberta ? ({ 'aria-controls': idDoConteudo } as object) : null)}
             onPress={alternar} style={(estado) => [estilos.botao, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
             <Texto style={[estilos.titulo, { color: cores.texto }]}>{titulo}</Texto>
+            {aoLadoDoTitulo ? <View aria-hidden>{aoLadoDoTitulo}</View> : null}
             <Seta size={18} color={cores.texto} strokeWidth={2} />
           </Pressable>
         </View>

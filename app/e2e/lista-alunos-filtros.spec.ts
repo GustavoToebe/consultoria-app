@@ -49,8 +49,16 @@ const filtrosDoPedido = (pedidos: PedidoFalso[]) => ultimoPedido(pedidos).filter
 const busca = (page: Page) => new URL(page.url()).searchParams;
 const botaoFiltros = (page: Page) => page.getByRole('button', { name: /^Filtros, / });
 const painelDeFiltros = (page: Page) => page.getByRole('dialog', { name: 'Filtros de alunos' });
-const opcao = (onde: Locator, grupo: string, rotulo: string) =>
+const opcao = (onde: Page | Locator, grupo: string, rotulo: string) =>
   onde.getByRole('radiogroup', { name: grupo }).getByRole('radio', { name: rotulo, exact: true });
+/** Botão da seção do painel (07/12: Aluno, Acompanhamento, Plano e pasta, Financeiro; o nome leva a contagem, "Aluno, 1 filtro ligado"). */
+const secao = (painel: Locator, titulo: string) => painel.getByRole('button', { name: new RegExp(`^${titulo}(,|$)`) });
+/** Abre a seção se estiver recolhida (ao abrir o painel só a primeira e as que têm filtro ligado vêm abertas). */
+async function abrirSecao(painel: Locator, titulo: string) {
+  const botao = secao(painel, titulo);
+  if ((await botao.getAttribute('aria-expanded')) === 'false') await botao.click();
+  await expect(botao).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** Marca opções numa `SelecaoMultiplaSuspensa` do painel e fecha a lista com Esc (o painel continua aberto). */
 /** Regra única dos filtros (28/11): Acesso e Atualização são chips no painel; Responsável segue na lista suspensa com busca. */
@@ -88,8 +96,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await botaoFiltros(page).click();
       const painel = painelDeFiltros(page);
       await expect(painel).toBeVisible();
-      // Grupos em uma coluna: Identificação, Situação e Outros.
+      // Seções em uma coluna (07/12): Aluno aberta; Acompanhamento (Atualização e Último registro) abre pelo título.
       await expect(painel.getByRole('button', { name: /^Responsável: / })).toBeVisible();
+      await abrirSecao(painel, 'Acompanhamento');
       await expect(painel.getByRole('group', { name: 'Atualização' })).toBeVisible();
       await expect(painel.getByRole('radiogroup', { name: 'Último registro' })).toBeVisible();
 
@@ -169,6 +178,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       await botaoFiltros(page).click();
       painel = painelDeFiltros(page);
+      await abrirSecao(painel, 'Acompanhamento');
       await opcao(painel, 'Último registro', 'Nunca registrou').click();
       await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
       await expect(page.getByText('Os 2 alunos marcados saíram da seleção porque os filtros mudaram.')).toBeVisible();
@@ -243,7 +253,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         ['plano', 'COM'], ['pasta', 'A_RENOVAR'], ['registro', 'NUNCA'],
       ]);
       await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, 6 ligados');
-      await expect(page.getByRole('button', { name: 'Tirar filtro: Atualização: Sem pasta com período' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tirar filtro: Atualização: Sem prazo definido' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Tirar filtro: Pasta a renovar' })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
@@ -259,12 +269,12 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const painel = painelDeFiltros(page);
       await expect(painel.getByRole('group', { name: 'Acesso ao app' })).toBeVisible();
       await expect(painel.getByRole('button', { name: 'Responsável: Meus alunos. Escolher.' })).toBeVisible();
-      await expect(painel.getByRole('group', { name: 'Atualização' })).toHaveCount(0);
-      await expect(painel.getByRole('radiogroup', { name: 'Plano em uso' })).toHaveCount(0);
-      await expect(painel.getByRole('radiogroup', { name: 'Pasta' })).toHaveCount(0);
-      await expect(painel.getByRole('radiogroup', { name: 'Último registro' })).toHaveCount(0);
-      // Sem plano nem registro, o grupo "Outros" nem aparece.
-      await expect(painel.getByRole('radiogroup', { name: 'Último registro' })).toHaveCount(0);
+      // Sem atualização, plano nem registro, as seções Acompanhamento e Plano e pasta nem aparecem (seção sem filtro
+      // permitido some; conferir o título da seção, e não o filtro, porque o filtro de uma seção recolhida também não aparece).
+      await expect(secao(painel, 'Aluno')).toBeVisible();
+      await expect(secao(painel, 'Acompanhamento')).toHaveCount(0);
+      await expect(secao(painel, 'Plano e pasta')).toHaveCount(0);
+      await expect(secao(painel, 'Financeiro')).toHaveCount(0);
 
       // "Limpar filtros" do painel limpa só o rascunho; "Aplicar filtros" mostra todos os ativos: para quem começa nos
       // seus, o endereço diz meus=false.
@@ -292,6 +302,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       await botaoFiltros(page).click();
       const painel = painelDeFiltros(page);
+      await abrirSecao(painel, 'Acompanhamento');
       await marcar(page, painel, 'Atualização', 'Todos', ['Para revisar']);
       await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
       await expect.poll(() => busca(page).get('atualizacao')).toBe('ENVIADA');
@@ -357,10 +368,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(page.getByRole('link', { name: /^Abrir Carla Em Dia/ }).getByText(/^Atraso de/)).toHaveCount(0);
       expect(filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
 
+      // A ordem saiu do painel (07/12): "Ordenar por" na linha da busca, que aplica na hora.
+      await opcao(page, 'Ordenar por', 'Mais dias de atraso').click();
+      await expect.poll(() => busca(page).get('ordem')).toBe('ATRASO');
       await botaoFiltros(page).click();
       const painel = painelDeFiltros(page);
+      await expect(painel.getByRole('radiogroup', { name: 'Ordem' })).toHaveCount(0);
+      await abrirSecao(painel, 'Financeiro');
       await opcao(painel, 'Cobrança', 'Em atraso').click();
-      await opcao(painel, 'Ordem', 'Mais dias de atraso').click();
       await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
       await expect(painel).toHaveCount(0);
 
@@ -374,12 +389,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, 2 ligados');
       const filtrado = page.getByRole('group', { name: 'Filtros aplicados' });
       await expect(filtrado.getByRole('button', { name: 'Tirar filtro: Ordem: Mais dias de atraso' })).toBeVisible();
+      await expect(opcao(page, 'Ordenar por', 'Mais dias de atraso')).toBeChecked();
 
       await filtrado.getByRole('button', { name: 'Tirar filtro: Cobrança: Em atraso' }).click();
       await expect.poll(() => busca(page).get('emAtraso')).toBeNull();
       await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false'], ['ordem', 'ATRASO']]);
       await filtrado.getByRole('button', { name: 'Tirar filtro: Ordem: Mais dias de atraso' }).click();
       await expect.poll(() => busca(page).get('ordem')).toBeNull();
+      await expect(opcao(page, 'Ordenar por', 'Nome')).toBeChecked();
       await expect.poll(() => filtrosDoPedido(pedidos)).toEqual([['situacao', 'ATIVO'], ['meus', 'false']]);
 
       expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
@@ -404,9 +421,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(botaoFiltros(page)).toHaveAccessibleName('Filtros, nenhum ligado');
       await botaoFiltros(page).click();
       const painel = painelDeFiltros(page);
-      await expect(painel.getByRole('radiogroup', { name: 'Último registro' })).toBeVisible();
-      await expect(painel.getByRole('radiogroup', { name: 'Cobrança' })).toHaveCount(0);
-      await expect(painel.getByRole('radiogroup', { name: 'Ordem' })).toHaveCount(0);
+      await expect(secao(painel, 'Acompanhamento')).toBeVisible();
+      // Sem o financeiro: nem a seção Financeiro (Cobrança) no painel nem o "Ordenar por" na lista.
+      await expect(secao(painel, 'Financeiro')).toHaveCount(0);
+      await expect(page.getByRole('radiogroup', { name: 'Ordenar por' })).toHaveCount(0);
       expect(pedidos.some((p) => p.caminho === '/financeiro/alunos-em-atraso')).toBe(false);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
