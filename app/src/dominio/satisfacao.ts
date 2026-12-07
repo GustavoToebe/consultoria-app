@@ -100,6 +100,16 @@ export function faixaDaNota(nota: number): FaixaDaNota {
 /** Cada nota que a régua mostra, de 0 a 10. */
 export const NOTAS_DA_REGUA: readonly number[] = Array.from({ length: NOTA_MAXIMA + 1 }, (_, i) => i);
 
+/** Para onde levam o cartão do Início e o toque no push do convite. */
+export const DESTINO_DA_PESQUISA = '/aluno/satisfacao';
+
+/** Só o toque no corpo (ação padrão) de um push `satisfacao` (`TipoDePush.SATISFACAO`) abre a pesquisa; o resto não. */
+export function destinoDoToqueNaPesquisa(dados: unknown, acao: string, acaoPadrao: string): string | null {
+  if (acao !== acaoPadrao) return null;
+  const tipo = dados && typeof dados === 'object' ? (dados as { tipo?: unknown }).tipo : undefined;
+  return tipo === 'satisfacao' ? DESTINO_DA_PESQUISA : null;
+}
+
 // ---- treinador ----
 
 /** O número grande do NPS: "+72", "0", "-10"; sem base, "—" (nunca 0). */

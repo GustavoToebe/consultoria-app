@@ -1,6 +1,6 @@
 import type { AreaDaPergunta } from '../api/satisfacao';
 import {
-  AVISO_POUCAS_RESPOSTAS, NAO_SE_APLICA, corpoDaResposta, erroDoPasso, escolherProblema, faixaDaNota, faixasDoNps,
+  AVISO_POUCAS_RESPOSTAS, DESTINO_DA_PESQUISA, NAO_SE_APLICA, corpoDaResposta, destinoDoToqueNaPesquisa, erroDoPasso, escolherProblema, faixaDaNota, faixasDoNps,
   linkDoWhatsAppDaResposta, linhaDaTaxa, passosDaPesquisa, periodoDaChave, rascunhoVazio, rotuloDaNota, rotuloDoPasso,
   textoDaMedia, textoDaTaxa, textoDoNps,
 } from './satisfacao';
@@ -94,5 +94,17 @@ describe('treinador', () => {
     expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: true })).toMatch(/^https:\/\/wa\.me\/5511912345678\?text=/);
     expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: false })).toBeNull();
     expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: true, telefoneContato: null })).toBeNull();
+  });
+});
+
+describe('toque no push do convite', () => {
+  const PADRAO = 'expo.modules.notifications.actions.DEFAULT';
+  it('só o corpo de um push `satisfacao` abre a pesquisa', () => {
+    expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, PADRAO, PADRAO)).toBe(DESTINO_DA_PESQUISA);
+    expect(DESTINO_DA_PESQUISA).toBe('/aluno/satisfacao');
+    expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, 'outra', PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa({ tipo: 'compromisso' }, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa(null, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa('satisfacao', PADRAO, PADRAO)).toBeNull();
   });
 });

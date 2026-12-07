@@ -83,6 +83,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     'GET /aluno/execucoes': { corpo: [] },
+    'GET /aluno/satisfacao/pendente': { corpo: { disponivel: false, conviteId: null, expiraEm: null, areas: [] } },
     // Idem para os itens de mobilidade já marcados no servidor.
     'GET /aluno/mobilidade/registros': { corpo: [] },
     // Imagens dos exercícios do plano (própria ou do catálogo); nenhuma nos testes que não conferem isso.
