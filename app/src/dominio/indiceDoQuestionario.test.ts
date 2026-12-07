@@ -1,5 +1,5 @@
 import type { ConteudoQuestionario, PerguntaAtualizacao } from '../api/tipos';
-import { arranjoDoEditor, BLOCO_MAXIMO_DO_QUESTIONARIO, chaveDaSecao, colunasDoQuestionario, itensDoIndice, itemVisivel, quantasPerguntas, secaoDaChave } from './indiceDoQuestionario';
+import { arranjoDoEditor, chaveDaSecao, colunasDoQuestionario, itensDoIndice, itemVisivel, quantasPerguntas, secaoDaChave } from './indiceDoQuestionario';
 
 const p = (id: string): PerguntaAtualizacao => ({ id, tipo: 'TEXTO', rotulo: `Pergunta ${id}`, obrigatoria: false });
 const conteudo: ConteudoQuestionario = {
@@ -8,11 +8,12 @@ const conteudo: ConteudoQuestionario = {
 };
 
 describe('arranjoDoEditor', () => {
-  it('só editor abaixo de 1000, índice de 1000 a < 1440 e três colunas de 1440 em diante', () => {
-    expect(arranjoDoEditor(999, true)).toBe('simples');
-    expect(arranjoDoEditor(1000, true)).toBe('indice');
-    expect(arranjoDoEditor(1439, true)).toBe('indice');
-    expect(arranjoDoEditor(1440, true)).toBe('tres');
+  // 07/12 (Gustavo): abaixo de ~1280 o índice vira lista suspensa; abaixo de ~1024 a prévia vira a aba. Antes, 1000 e 1440.
+  it('só editor abaixo de 1024, editor + prévia de 1024 a < 1280 e três colunas de 1280 em diante', () => {
+    expect(arranjoDoEditor(1023, true)).toBe('simples');
+    expect(arranjoDoEditor(1024, true)).toBe('previa');
+    expect(arranjoDoEditor(1279, true)).toBe('previa');
+    expect(arranjoDoEditor(1280, true)).toBe('tres');
     expect(arranjoDoEditor(3300, true)).toBe('tres');
   });
   it('antes da medida e fora da web (celular, tablet nativo) nada muda', () => {
@@ -73,20 +74,40 @@ describe('itemVisivel', () => {
 });
 
 describe('colunasDoQuestionario', () => {
-  it('o editor cresce primeiro (prévia em 440) até 1100, depois a prévia até 720; a soma enche a linha até o bloco máximo', () => {
-    // 1920 com o menu aberto (~1630 de área): como antes, 882 | 440.
-    expect(colunasDoQuestionario(1630, true)).toMatchObject({ indice: 260, editor: 882, previa: 440 });
-    // Limitada (1800): 1052 | 440, como antes.
-    expect(colunasDoQuestionario(1800, true)).toMatchObject({ editor: 1052, previa: 440 });
-    // 2000: o editor já no teto, a prévia cresce.
-    expect(colunasDoQuestionario(2000, true)).toMatchObject({ editor: 1100, previa: 592, sobra: 0 });
-    expect(BLOCO_MAXIMO_DO_QUESTIONARIO).toBe(2128);
-    expect(colunasDoQuestionario(BLOCO_MAXIMO_DO_QUESTIONARIO, true)).toMatchObject({ editor: 1100, previa: 720, sobra: 0 });
-    // Acima do bloco (a tela nunca chega aqui, o bloco para em 2128): nada passa dos tetos; a sobra fica de fora.
-    expect(colunasDoQuestionario(3000, true)).toMatchObject({ editor: 1100, previa: 720, sobra: 872 });
+  // 07/12 (Gustavo): índice 240, prévia de 520 a 600 e o editor com todo o resto, sem teto (antes 260, 440 a 720 e 1100).
+  it('três colunas: índice 240, prévia de 520 a 600 e o editor com o resto; a linha enche a área', () => {
+    // 1920 com o menu aberto (~1633 de área).
+    expect(colunasDoQuestionario(1633, 'tres')).toEqual({ indice: 240, editor: 825, previa: 520, vao: 24, sobra: 0 });
+    // 2560 com o menu aberto (~2273): a prévia já perto do máximo.
+    expect(colunasDoQuestionario(2273, 'tres')).toEqual({ indice: 240, editor: 1390, previa: 595, vao: 24, sobra: 0 });
+    // 3440: a prévia para em 600 e o editor fica com tudo (nenhuma sobra fora da linha).
+    expect(colunasDoQuestionario(3089, 'tres')).toMatchObject({ editor: 2201, previa: 600, sobra: 0 });
+    // Logo no limiar: a prévia no mínimo.
+    expect(colunasDoQuestionario(1280, 'tres')).toMatchObject({ editor: 472, previa: 520 });
   });
 
-  it('sem prévia, a regra das colunas do editor (o editor fica com o resto); fração vai para a sobra', () => {
-    expect(colunasDoQuestionario(1250.5, false)).toMatchObject({ editor: 966, previa: 0, sobra: 0.5 });
+  it('editor + prévia (sem a coluna do índice): um vão só; fração vai para a sobra', () => {
+    expect(colunasDoQuestionario(1024, 'previa')).toEqual({ indice: 0, editor: 480, previa: 520, vao: 24, sobra: 0 });
+    expect(colunasDoQuestionario(1249.5, 'previa')).toMatchObject({ editor: 705, previa: 520, sobra: 0.5 });
+  });
+
+  it('colunas + vãos = área em qualquer largura dos dois arranjos; nada negativo nem fora de 520 a 600', () => {
+    for (let area = 1024; area <= 5200; area += 7.25) {
+      const arranjo = arranjoDoEditor(area, true);
+      if (arranjo === 'simples') continue;
+      const c = colunasDoQuestionario(area, arranjo);
+      const vaos = (arranjo === 'tres' ? 2 : 1) * c.vao;
+      expect(c.indice + c.editor + c.previa + vaos + c.sobra).toBeCloseTo(area, 6);
+      expect(c.sobra).toBeLessThan(1);
+      expect(c.previa).toBeGreaterThanOrEqual(520);
+      expect(c.previa).toBeLessThanOrEqual(600);
+      expect(c.editor).toBeGreaterThan(0);
+    }
+  });
+
+  it('fora da linha (área menor que a prévia): nada negativo', () => {
+    const c = colunasDoQuestionario(300, 'previa');
+    expect(c.editor).toBe(0);
+    expect(c.previa).toBe(276);
   });
 });

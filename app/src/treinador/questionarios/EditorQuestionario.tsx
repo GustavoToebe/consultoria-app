@@ -9,7 +9,7 @@ import {
 } from '../../dominio/editorQuestionario';
 import { motivoSemPublicar, quandoPublicado, seloDoEditor } from '../../dominio/barraDoEditor';
 import {
-  arranjoDoEditor, BLOCO_MAXIMO_DO_QUESTIONARIO, CHAVE_DAS_INSTRUCOES, chaveDaSecao, colunasDoQuestionario, idDoBloco, itensDoIndice, secaoDaChave,
+  arranjoDoEditor, CHAVE_DAS_INSTRUCOES, chaveDaSecao, colunasDoQuestionario, idDoBloco, itensDoIndice, secaoDaChave,
 } from '../../dominio/indiceDoQuestionario';
 import { AVISO_SAUDE_NA_INSCRICAO } from '../../dominio/inscricoes';
 import { ID_DA_PERGUNTA_DO_PLANO, semAPerguntaDoPlano } from '../../dominio/planosDaInscricao';
@@ -19,7 +19,7 @@ import {
 import { LIMITES_QUESTIONARIO as L, type ProblemaDoQuestionario } from '../../dominio/questionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { espaco, LARGURA_MAXIMA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -43,7 +43,7 @@ import { AvisoDePerguntaDoInstagram } from './AvisoDePerguntaDoInstagram';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { CamposFixosNaPrevia, PlanoNaPrevia } from './CamposFixosNaPrevia';
 import { ConfiguracaoDoLink, useLinkDoQuestionario } from './ConfiguracaoDoLink';
-import { ColunaCheia, IndiceDoQuestionario, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
+import { ColunaCheia, IndiceDoQuestionario, IndiceSuspenso, irParaBloco, useItemVisivel } from './IndiceDoQuestionario';
 import { PreviaDoQuestionario, SECAO_DOS_CAMPOS_FIXOS } from './PreviaDoQuestionario';
 import { SecoesDoQuestionario } from './SecoesDoQuestionario';
 import { useQuestionarioEditor } from './useQuestionarioEditor';
@@ -78,9 +78,11 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Seção que a prévia ao vivo deve mostrar; a `vez` só sobe quando a seção muda (ou o índice é tocado), não a cada tecla.
   const [foco, setFoco] = useState<{ secao: number; vez: number } | null>(null);
   const editavelAgora = pode('QUESTIONARIO_ALTERAR') && !!editor.estado && !editor.estado.detalhe.arquivado;
-  const arranjo = editavelAgora ? arranjoDoEditor(area, Platform.OS === 'web') : 'simples';
+  const web = Platform.OS === 'web';
+  const arranjo = editavelAgora ? arranjoDoEditor(area, web) : 'simples';
   const chaves = [CHAVE_DAS_INSTRUCOES, ...(editor.estado?.conteudo.secoes ?? []).map((_, i) => chaveDaSecao(i))];
-  const visivel = useItemVisivel(chaves, arranjo !== 'simples', ancora);
+  // A seção à vista serve ao cartão "Nesta página" (três colunas) e à lista suspensa (abaixo de 1280), só na web.
+  const visivel = useItemVisivel(chaves, editavelAgora && web, ancora);
   // Rola só depois de as perguntas abertas pelo índice entrarem na página: antes, o fim da página prendia a rolagem.
   const [destino, setDestino] = useState<{ chave: string; vez: number } | null>(null);
   useEffect(() => { if (destino) irParaBloco(destino.chave); }, [destino]);
@@ -102,14 +104,14 @@ export function EditorQuestionario({ id }: { id: string }) {
   const inscricao = d.finalidade === 'INSCRICAO';
   const ABA_VOLTAR = inscricao ? ABA_INSCRICAO : anamnese ? ABA_ANAMNESE : ABA_ATUALIZACAO;
   const editavel = pode('QUESTIONARIO_ALTERAR') && !d.arquivado;
-  // Nas três colunas a prévia fica sempre à vista e as abas somem: a coluna do meio é sempre a de editar.
-  const abaAtiva = !editavel ? 'previa' : arranjo === 'tres' ? 'editar' : aba;
+  // Com a prévia ao lado (a partir de 1024 de área) as abas somem: a coluna do editor é sempre a de editar.
+  const abaAtiva = !editavel ? 'previa' : arranjo !== 'simples' ? 'editar' : aba;
   const agrupados: ProblemasAgrupados = agruparProblemas(e.conteudo, problemas ?? []);
-  // Índice | editor | prévia (`colunasDoQuestionario`: vãos de 24, o editor até 1100, depois a prévia até 720). O bloco
-  // para em `BLOCO_MAXIMO_DO_QUESTIONARIO` (2128) em Automática e a sobra vira margem igual; em Limitada, 1800 centralizado.
-  const colunas = area === null || arranjo === 'simples' ? null : colunasDoQuestionario(area, arranjo === 'tres');
+  // [Índice |] editor | prévia (`colunasDoQuestionario`, 07/12: índice 240, prévia de 520 a 600, o editor com o resto). Sem
+  // teto em Automática: a linha enche a área, alinhada ao menu, e a prévia vai até o recuo da direita; em Limitada, 1800.
+  const colunas = area === null || arranjo === 'simples' ? null : colunasDoQuestionario(area, arranjo);
   // O "Para publicar" do índice conta ao vivo o que travaria a publicação; a bolinha de cada item junta esses e o último 422.
-  const aoVivo = arranjo === 'simples' ? [] : errosAoVivo(e.conteudo, d.finalidade);
+  const aoVivo = arranjo === 'tres' ? errosAoVivo(e.conteudo, d.finalidade) : [];
   const editarSecao = (secao: number) => setFoco((f) => (f?.secao === secao ? f : { secao, vez: (f?.vez ?? 0) + 1 }));
   /** Índice: abre as perguntas da seção (o acordeão que existe), rola até ela, põe o foco no título e leva a prévia junto. */
   const irParaItem = (i: number) => {
@@ -199,9 +201,9 @@ export function EditorQuestionario({ id }: { id: string }) {
     secaoEmFoco={naColuna ? focoDaPrevia : null}
     antes={inscricao ? <><CamposFixosNaPrevia fixos={fixos} /><PlanoNaPrevia conteudo={e.conteudo} plano={link.plano} /></> : undefined} />;
 
-  // O bloco máximo (2128 em Automática, 1800 em Limitada, `larguraMaximaDoConteudo`), igual em todo arranjo, para
-  // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro.
-  return <TelaDoEditor largura={BLOCO_MAXIMO_DO_QUESTIONARIO}
+  // `LARGURA_MAXIMA`: sem teto em Automática e 1800 em Limitada (`larguraMaximaDoConteudo`), igual em todo arranjo, para
+  // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro. Antes (até 06/12), 2128, com faixas vazias em 2560.
+  return <TelaDoEditor largura={LARGURA_MAXIMA}
     cabecalho={<Cabecalho titulo={titulo}
       descricao="Monte as seções e as perguntas, confira na Prévia e publique. Nada muda para quem responde enquanto for rascunho."
       trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: inscricao ? 'Inscrição' : anamnese ? 'Anamnese' : 'Atualização', href: ABA_VOLTAR }, { rotulo: e.nome || 'Questionário' }]}
@@ -217,14 +219,16 @@ export function EditorQuestionario({ id }: { id: string }) {
     </BarraDoEditor>}>
     {/* A mesma linha nos três arranjos (no `simples` vira pilha): trocar de elemento ao cruzar o limiar remontaria o editor. */}
     <LinhaComPrevia ref={ancora} onLayout={(ev) => setArea(ev.nativeEvent.layout.width)} style={arranjo === 'simples' ? estilos.pilha : null}>
-      {colunas ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, [...aoVivo, ...(problemas ?? [])])} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
-        camposFixos={inscricao && arranjo === 'tres' ? {
+      {colunas && arranjo === 'tres' ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, [...aoVivo, ...(problemas ?? [])])} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
+        camposFixos={inscricao ? {
           resumo: fixos.carregando ? 'Carregando…' : quantosCamposFixos(camposDoSeuContato(fixos.campos).length),
           aoEscolher: () => setFoco((f) => ({ secao: SECAO_DOS_CAMPOS_FIXOS, vez: (f?.vez ?? 0) + 1 })),
         } : null}
         resumo={resumoDoQuestionario(e.conteudo)} situacao={situacaoDoRascunho(d.versaoPublicada, d.alteradoDesdePublicacao || (d.versaoPublicada > 0 && editor.pendente))}
         problemas={problemasDoIndice(e.conteudo, d.finalidade, aoVivo)} aoIrAoProblema={irParaProblema} /> : null}
       <View style={[estilos.pilha, colunas ? { width: colunas.editor } : null]}>
+        {/* Abaixo de 1280 de área o índice é a lista suspensa no topo (só web: a rolagem até a seção é da web). */}
+        {web && editavel && arranjo !== 'tres' ? <IndiceSuspenso itens={itensDoIndice(e.conteudo)} atual={visivel.atual} aoEscolher={irParaItem} /> : null}
         <Cartao>
           {editavel ? <>
             <Campo rotulo="Nome do questionário" valor={e.nome} maxLength={120} aoMudar={(nome) => editor.alterar(() => ({ nome }))} />
@@ -252,7 +256,7 @@ export function EditorQuestionario({ id }: { id: string }) {
           {problemas.map((p, i) => <ItemProblema key={`${p.caminho}${i}`} onde={descricaoDoLocal(e.conteudo, p.caminho)} mensagem={p.mensagem} tipo="perigo" />)}
         </Cartao> : null}
 
-        {editavel && arranjo !== 'tres' ? <Abas abas={[{ valor: 'editar', rotulo: 'Editar' }, { valor: 'previa', rotulo: 'Prévia' }]} ativa={abaAtiva} aoMudar={setAba} /> : null}
+        {editavel && arranjo === 'simples' ? <Abas abas={[{ valor: 'editar', rotulo: 'Editar' }, { valor: 'previa', rotulo: 'Prévia' }]} ativa={abaAtiva} aoMudar={setAba} /> : null}
 
         {abaAtiva === 'editar' ? <>
         <View nativeID={idDoBloco(CHAVE_DAS_INSTRUCOES)} collapsable={false}><Cartao titulo="Instruções" descricao="Texto que o aluno lê antes das perguntas (opcional).">
@@ -270,7 +274,7 @@ export function EditorQuestionario({ id }: { id: string }) {
           aoAbrir={perguntas.abrir} problemas={agrupados} finalidade={d.finalidade} aoEditarSecao={editarSecao} />
         </> : previa(false)}
       </View>
-      {arranjo === 'tres' && colunas ? <ColunaCheia role="complementary" aria-label="Prévia ao vivo" testID="previa-ao-vivo"
+      {colunas ? <ColunaCheia role="complementary" aria-label="Prévia ao vivo" testID="previa-ao-vivo"
         style={[estilos.lateral, { width: colunas.previa }]}>
         {/* A coluna tem o fundo da tela do aluno e rolagem própria (a `useRolagem` de dentro, de "Avançar" e dos erros,
             rola a coluna, não a página). Sem borda: os cartões da prévia já são os cartões (antes, cartão dentro de cartão). */}
