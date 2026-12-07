@@ -14,7 +14,7 @@ import { numeroDaTela, numeroParaTela } from './formatos';
  * Pura (sem rede nem relógio).
  */
 
-export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO'];
+export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'NOTA_BAIXA'];
 
 export const ehTipoDeRegra = (t: unknown): t is TipoDeRegraDeAtencao => (TIPOS_DE_REGRA as readonly unknown[]).includes(t);
 
@@ -74,6 +74,13 @@ export const MODELOS_DE_REGRA: Readonly<Record<TipoDeRegraDeAtencao, ModeloDeReg
     pergunta: null, campo: null, semPergunta: null,
     ajuda: 'Avisa o responsável quando o aluno escreve uma nota num exercício. O texto da nota só aparece na ficha do aluno, em Treinos concluídos e no Progresso por exercício.',
   },
+  // Pesquisa de satisfação: fora da atualização; o disparo é a resposta com nota 0 a 6 ou "teve problema". Nasce ligada com a pesquisa.
+  NOTA_BAIXA: {
+    tipo: 'NOTA_BAIXA', titulo: 'Avaliação baixa',
+    descricao: 'O aluno deu nota 0 a 6 na pesquisa de satisfação ou disse que teve problema.',
+    pergunta: null, campo: null, semPergunta: null,
+    ajuda: 'Coloca o aluno em Atenção quando a resposta da pesquisa de satisfação tem nota de 0 a 6 ou "teve problema". Só vale com a pesquisa ligada.',
+  },
 };
 
 /**
@@ -90,6 +97,7 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
     case 'POUCOS_TREINOS': return { antes: 'Avisar quando houver', depois: `${um ? 'dia' : 'dias'} de treino ou menos no período` };
     case 'ITEM_MARCADO': return { antes: 'Avisar quando o aluno marcar um item.', depois: null };
     case 'NOTA_NO_TREINO': return { antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null };
+    case 'NOTA_BAIXA': return { antes: 'Avisar quando a avaliação da pesquisa de satisfação for baixa.', depois: null };
   }
 }
 
@@ -176,6 +184,7 @@ export function textoDaRegra(tipo: TipoDeRegraDeAtencao, limite: number | null, 
     case 'POUCOS_TREINOS': return `${numero(limite)} ${plural(limite, 'dia', 'dias')} com treino ou menos`;
     case 'ITEM_MARCADO': return `item marcado em ${r}`;
     case 'NOTA_NO_TREINO': return 'nota no treino';
+    case 'NOTA_BAIXA': return 'avaliação baixa na pesquisa de satisfação';
   }
 }
 

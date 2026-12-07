@@ -21,8 +21,8 @@ const regra = (extra: Partial<RegraEmEdicao> & Pick<RegraEmEdicao, 'tipo'>): Reg
   ({ chave: extra.id ?? `nova-${extra.tipo}`, id: null, perguntaId: null, limite: '', ativa: true, ...extra });
 
 describe('modelos', () => {
-  test('sete modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
-    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO']);
+  test('oito modelos, na ordem do plano, cada um com título, descrição e o que pede', () => {
+    expect(TIPOS_DE_REGRA).toEqual(['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'NOTA_BAIXA']);
     for (const t of TIPOS_DE_REGRA) {
       const m = MODELOS_DE_REGRA[t];
       expect(m.tipo).toBe(t);
@@ -33,7 +33,7 @@ describe('modelos', () => {
     expect(Object.fromEntries(TIPOS_DE_REGRA.map((t) => [t, [MODELOS_DE_REGRA[t].pergunta, MODELOS_DE_REGRA[t].campo !== null]]))).toEqual({
       NOTA_ABAIXO: ['NOTA', true], NOTA_CAIU: [null, true], SIM: ['SIM_NAO', false],
       PESO_MUDOU: [null, true], POUCOS_TREINOS: [null, true], ITEM_MARCADO: ['ITENS_DO_PLANO', false],
-      NOTA_NO_TREINO: [null, false],
+      NOTA_NO_TREINO: [null, false], NOTA_BAIXA: [null, false],
     });
     expect(MODELOS_DE_REGRA.SIM.semPergunta).toBe('Precisa de uma pergunta de Sim ou Não');
     expect(MODELOS_DE_REGRA.ITEM_MARCADO.semPergunta).toBe('Precisa de uma pergunta de itens do plano');
@@ -65,6 +65,14 @@ describe('modelos', () => {
   test('os textos usam o operador inclusivo: nada de "abaixo de", "mais de" ou "menos de"', () => {
     const textos = TIPOS_DE_REGRA.flatMap((t) => [MODELOS_DE_REGRA[t].titulo, MODELOS_DE_REGRA[t].descricao, MODELOS_DE_REGRA[t].campo ?? '']);
     for (const t of textos) expect(t).not.toMatch(/abaixo de\b|mais de\b|menos de\b|\bMais de|\bMenos de/);
+  });
+
+  test('Avaliação baixa (pesquisa de satisfação): sem pergunta, sem número, com a frase e o texto', () => {
+    expect(MODELOS_DE_REGRA.NOTA_BAIXA).toMatchObject({ tipo: 'NOTA_BAIXA', titulo: 'Avaliação baixa', pergunta: null, campo: null, semPergunta: null });
+    expect(fraseDaRegra('NOTA_BAIXA', '').depois).toBeNull();
+    expect(textoDaRegra('NOTA_BAIXA', null)).toBe('avaliação baixa na pesquisa de satisfação');
+    expect(ehTipoDeRegra('NOTA_BAIXA')).toBe(true);
+    expect(corpoDoLote(3, alternarModelo([], 'NOTA_BAIXA', true, 'k')).corpo.regras).toEqual([{ tipo: 'NOTA_BAIXA', perguntaId: null, limite: null, ativa: true }]);
   });
 
   test('Nota no treino (D7): sem pergunta, sem número, com a ajuda e a frase', () => {
@@ -200,8 +208,8 @@ describe('rascunho', () => {
     expect(modeloLigado(r, 'NOTA_ABAIXO')).toBe(true);
     expect(modeloLigado(r, 'PESO_MUDOU')).toBe(false);
     expect(resumoDasRegras([])).toBe('Nenhuma regra ligada');
-    expect(resumoDasRegras(r)).toBe('1 de 7 ligada');
-    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 7 ligadas');
+    expect(resumoDasRegras(r)).toBe('1 de 8 ligada');
+    expect(resumoDasRegras([...r, regra({ tipo: 'SIM', perguntaId: 'dor' })])).toBe('2 de 8 ligadas');
   });
 
   test('interruptor do modelo: religa a gravada com o número dela, sem criar outra; cria vazia só sem nenhuma', () => {
