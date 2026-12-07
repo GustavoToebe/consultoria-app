@@ -34,7 +34,7 @@ for (const largura of [390, 1280]) {
       const textoNovo = await page.getByText(/Enviamos um link para/).innerText();
       expect(textoNovo).toContain('nova@exemplo.test');
       expect(textoNovo).toContain('48 horas');
-      await expect(page.getByText('Não chegou? Veja o spam ou peça de novo.')).toBeVisible();
+      await expect(page.getByText('Não achou? Veja também a caixa de spam ou lixo eletrônico.')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`cadastro-enviado-${largura}.png`), fullPage: true });
 
       const corpo = pedidos.find((p) => p.caminho === '/auth/cadastro-treinador')?.corpo as Record<string, unknown>;

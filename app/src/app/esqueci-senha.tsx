@@ -15,6 +15,7 @@ import { LinkTexto } from '../ui/LinkTexto';
 import { BotaoPublico, TelaPublica } from '../ui/TelaPublica';
 import { Texto } from '../ui/Texto';
 import { useVerificacaoHumana } from '../ui/useVerificacaoHumana';
+import { DICA_DE_SPAM } from '../dominio/dicaDeSpam';
 import { VerificacaoHumana } from '../ui/VerificacaoHumana';
 
 /** Pede o link de redefinição por e-mail. A resposta é a mesma exista a conta ou não: a tela nunca diz se o e-mail é conhecido. */
@@ -74,8 +75,8 @@ export default function EsqueciSenha() {
           <View accessibilityLiveRegion="polite">
             <Texto>
               Se existir uma conta com este e-mail, o link já está a caminho. Ele vale por 30 minutos e só pode ser usado uma vez.
-              Se não chegar, olhe também o spam.
             </Texto>
+            <Texto variante="suave">{DICA_DE_SPAM}</Texto>
           </View>
           <Botao rotulo="Pedir outro link" tipo="secundario" aoTocar={() => setPedido(false)} cheio />
         </Cartao>
