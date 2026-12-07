@@ -212,16 +212,18 @@ public class CobrancaAluno {
     }
 
     /**
-     * Valor e vencimento novos de uma aberta ainda não vencida (alteração da contratação). Os originais do ajuste somem: valor e data
-     * voltam a ser os da contratação, e "de R$ X" ou "vencia em" ficariam falsos.
+     * Valor e vencimento novos de uma aberta ainda não vencida (alteração da contratação). A data volta a ser a da contratação e o
+     * vencimento original some ("vencia em" ficaria falso). A que recebeu desconto ({@code valorOriginalCentavos} preenchido) guarda o
+     * valor dado pelo treinador e o original dele: o reajuste do plano não desfaz um desconto.
      */
     void reajustar(long valorCentavos, LocalDate vencimento) {
-        if (valorCentavos != this.valorCentavos) {
-            orfanarAsaas();
+        if (valorOriginalCentavos == null) {
+            if (valorCentavos != this.valorCentavos) {
+                orfanarAsaas();
+            }
+            this.valorCentavos = valorCentavos;
         }
-        this.valorCentavos = valorCentavos;
         this.vencimento = vencimento;
-        this.valorOriginalCentavos = null;
         this.vencimentoOriginal = null;
     }
 

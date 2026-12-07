@@ -1,6 +1,6 @@
 # Inadimplência: o que faltava (levantamento de 30/11)
 
-Situação: Em andamento · Onde: worktree `../consultoria-app-inadimplencia`, branch `inadimplencia-30-11` (base `354eceb5`), entrega na `main` só com tudo verde · Atualizado: 30/11/2026
+Situação: Em andamento (onda final) · Onde: ondas 1 e 2 na `main` (aeb46756 API, c5ae2d94 app); onda final na worktree `inadimplencia-final`, branch `feat/inadimplencia-onda-final` (base `07479250`, migrations até V140) · Atualizado: 07/12/2026
 
 ## Objetivo
 O treinador descobre sozinho quando um aluno atrasa (Início, selo na lista, push), vê os inadimplentes agrupados por aluno com a ação de cobrar na linha, e resolve um atraso simples (mudar vencimento, dar desconto) sem montar acordo. A consultoria pode, se quiser, pausar o acesso automaticamente depois de N dias de atraso (desligado por padrão).
@@ -63,14 +63,21 @@ App (em paralelo, pelo contrato): F-A aba Cobranças (chips e atalhos, "Avulsa",
 
 Push e regra de atenção (onda final, depois que a frente de notas no treino e agenda entrar): `COBRANCA_ATRASADA`, push ao treinador na pausa, regra no ecrã de regras de atenção. Ver "Fora do escopo".
 
-- [ ] A. Número único de vencidas (Início x painel) — commit/run: —
-- [ ] B. Acesso pausado: "Falar com meu treinador" — commit/run: —
-- [ ] C. Aba Cobranças: chips e atalhos, "Avulsa" — commit/run: —
-- [ ] 1. Aviso ao treinador (pendência no Início + selo; push na onda final) — commit/run: —
-- [ ] 2. Inadimplentes por aluno + filtro/ordenação "Em atraso" no servidor — commit/run: —
-- [ ] 3. Pendência depois do último lembrete (push na onda final) — commit/run: —
-- [ ] 5. Mudar vencimento e dar desconto — commit/run: —
-- [ ] 4. Pausa automática por atraso (push ao treinador na onda final) — commit/run: —
+- [x] A. Número único de vencidas (Início x painel) — commit/run: aeb46756 (API), c5ae2d94 (app)
+- [x] B. Acesso pausado: "Falar com meu treinador" — commit/run: aeb46756 (API), c5ae2d94 (app)
+- [x] C. Aba Cobranças: chips e atalhos, "Avulsa" — commit/run: c5ae2d94 (app), aeb46756 (API)
+- [x] 1. Aviso ao treinador (pendência no Início + selo) — commit/run: aeb46756 (API), c5ae2d94 (app); o push está na onda final, abaixo
+- [x] 2. Inadimplentes por aluno + filtro/ordenação "Em atraso" no servidor — commit/run: aeb46756 (API), c5ae2d94 (app)
+- [x] 3. Pendência depois do último lembrete — commit/run: aeb46756 (API), c5ae2d94 (app); o push está na onda final, abaixo
+- [x] 5. Mudar vencimento e dar desconto — commit/run: aeb46756 (API), c5ae2d94 (app)
+- [x] 4. Pausa automática por atraso — commit/run: aeb46756 (API), c5ae2d94 (app); o push ao treinador está na onda final, abaixo
+
+Onda final (07/12/2026, worktree `inadimplencia-final`):
+- [x] F1. `ContratacaoService.reajustar` não desfaz o desconto: a cobrança com `valorOriginalCentavos` guarda o valor e o original; a data segue a regra de antes (`CobrancaAluno.reajustar`; teste `AjusteDeCobrancaIntegrationTest.reajustarDaContratacaoNaoDesfazODescontoEDeixaAVencidaEmpurrada`) — commit: a preencher
+- [x] F2. Destino do e-mail do aviso prévio da pausa = `PreparoDoLembrete.destino` (uma regra só; teste `PausaAutomaticaIntegrationTest.semEmailNoCadastroOAvisoVaiAoDeLoginComoOLembrete`) — commit: a preencher
+- [ ] F3. Push `COBRANCA_ATRASADA` (marcos `ATRASO_N` e `ULTIMO_LEMBRETE`, teste de deduplicação) — parado: precisa da V141 (CHECK `ck_push_envio_tipo`) e da decisão de quem recebe (aluno ou treinador)
+- [ ] F4. Push ao treinador quando o aluno é pausado automaticamente — parado: mesma V141 e decisão de destinatário e preferência
+- [ ] F5. Regra "Pagamento atrasado" nas Regras de atenção — parado: precisa da V141 (`regra_de_atencao.tipo` `varchar(14)`, CHECKs de tipo e de limite, faixa 0 a 50)
 
 ## Fora do escopo
 - Relatório de inadimplência por faixas de atraso e taxa por aluno; lembrete de WhatsApp automático (D5).
@@ -78,10 +85,10 @@ Push e regra de atenção (onda final, depois que a frente de notas no treino e 
 
 ## O que ficou para trás
 - Push, push na pausa e regra de atenção (D7), acima.
-- `ContratacaoService.reajustar` pode sobrescrever o valor de uma cobrança ajustada (desconto dado) ao reajustar o plano.
+- ~~`ContratacaoService.reajustar` pode sobrescrever o valor de uma cobrança ajustada (desconto dado) ao reajustar o plano.~~ Resolvido na onda final (F1). Fica: com o plano reduzido abaixo do valor descontado, a cobrança mantém o valor descontado (maior); usar o menor dos dois seria decisão do Gustavo.
 - Cobrança do Asaas/Kiwify não aceita ajuste (409 `AJUSTE_INDISPONIVEL`); pagamento em andamento no Overtraining Pay também bloqueia.
 - O e-mail de aviso prévio da pausa tem uma tentativa só e sai mesmo para o aluno que desligou os lembretes (é aviso de acesso, não lembrete) e leva o valor em R$.
-- A lógica de destino do e-mail do aviso prévio repete a de `PreparoDoLembrete.destino`; unificar quando mexer num dos dois.
+- ~~A lógica de destino do e-mail do aviso prévio repete a de `PreparoDoLembrete.destino`; unificar quando mexer num dos dois.~~ Resolvido na onda final (F2).
 - O motivo do ajuste fica em `cobranca_aluno.motivo` (mesma coluna do cancelamento e da renegociação, que já entra na exportação LGPD do próprio aluno); nunca vai a log, provedor ou tela do aluno.
 - Migration renumerada de V122 para V124 no rebase de 30/11 (o lote do treino ficou com V122 e V123; contagem 123 nos testes de migration).
 - Compatibilidade com o app instalado resolvida na API (rotas e campos deprecados acima); a ordem de publicação não importa, mas remover os deprecados só sem APK antigo.
