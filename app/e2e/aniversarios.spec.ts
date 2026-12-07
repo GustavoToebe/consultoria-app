@@ -7,7 +7,7 @@ import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './
 
 /**
  * Bloco "Aniversários" do Início do treinador (`docs/planos/aniversarios.md`, T-012 de 25/11): um bloco da grade como os
- * outros, só com ALUNO_LER; iniciais, nome e "Hoje" (selo do bolo), "Amanhã" ou "Em N dias · dia dd/mm" (nunca ano nem idade);
+ * outros, só com ALUNO_LER; iniciais, nome e "Hoje" (selo do bolo), "Amanhã · dia dd/mm" ou "Em N dias · dia dd/mm" (nunca ano nem idade);
  * P mostra 3, M 5 e G 10, e o "Ver todos (N)" abre a lista inteira; sem ninguém na janela, uma linha e o bloco fica. O cartão
  * tem a altura do conteúdo, mesmo ao lado de um bloco mais alto. A janela (Só hoje, 3, 7 ou 15 dias) é a opção do bloco, no
  * ⋯ da edição do Início; o `diasAniversario` antigo das preferências é migrado. Relógio em 19/10/2026. Só dados fictícios.
@@ -48,7 +48,7 @@ async function abrir(page: Page, { permissoes = PERMISSOES_TREINADOR, lista = AN
 }
 
 const pedidosDeAniversario = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/alunos/aniversariantes');
-const linhasDoBloco = (page: Page) => page.getByRole('link', { name: /, (hoje|amanhã|em \d+ dias, [^,]+, \d\d\/\d\d)$/ });
+const linhasDoBloco = (page: Page) => page.getByRole('link', { name: /, (hoje|(amanhã|em \d+ dias), [^,]+, \d\d\/\d\d)$/ });
 const cartaoDe = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, level: 2, exact: true }) });
 const preferenciaGravada = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}'), TREINADOR.id);
 
@@ -58,9 +58,9 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page);
     await expect(page.getByRole('heading', { name: 'Aniversários', level: 2 })).toBeVisible();
     await expect(page.getByText('Hoje e nos próximos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
-    await expect(linhasDoBloco(page)).toHaveText([/Aluna Fictícia Um\s*Hoje/, /Aluno Fictício Dois\s*Amanhã/, /Aluna Fictícia Três\s*Em 6 dias · dom\. 25\/10/]);
+    await expect(linhasDoBloco(page)).toHaveText([/Aluna Fictícia Um\s*Hoje/, /Aluno Fictício Dois\s*Amanhã · ter 20\/10/, /Aluna Fictícia Três\s*Em 6 dias · dom 25\/10/]);
     expect(await linhasDoBloco(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))))
-      .toEqual(['Aluna Fictícia Um, hoje', 'Aluno Fictício Dois, amanhã', 'Aluna Fictícia Três, em 6 dias, domingo, 25/10']);
+      .toEqual(['Aluna Fictícia Um, hoje', 'Aluno Fictício Dois, amanhã, terça-feira, 20/10', 'Aluna Fictícia Três, em 6 dias, domingo, 25/10']);
     // Nunca a idade nem o ano de nascimento.
     await expect(page.getByText(/\banos?\b|\b(19|20)\d\d\b/i)).toHaveCount(0);
     // O telefone também não aparece na tela: só vira o link do botão.
@@ -115,8 +115,8 @@ for (const largura of [390, 1280]) {
     });
     await abrir(page);
     const abertas = () => page.evaluate(() => (window as unknown as { __abertas: string[] }).__abertas);
-    const com = page.getByRole('button', { name: 'Dar parabéns para Aluna Fictícia Um' });
-    const sem = page.getByRole('button', { name: 'Dar parabéns para Aluna Fictícia Três' });
+    const com = page.getByRole('button', { name: 'Dar parabéns a Aluna Fictícia Um pelo WhatsApp' });
+    const sem = page.getByRole('button', { name: 'Dar parabéns a Aluna Fictícia Três pelo WhatsApp' });
     await expect(com).toBeEnabled();
     // Sem telefone: o botão fica, apagado, com o motivo escrito e lido (nunca some sem explicação).
     await expect(sem).toBeDisabled();
@@ -129,7 +129,7 @@ for (const largura of [390, 1280]) {
       `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
     ]);
     // Antes do dia (amanhã): o botão também está lá, com a mesma mensagem.
-    await page.getByRole('button', { name: 'Dar parabéns para Aluno Fictício Dois' }).click();
+    await page.getByRole('button', { name: 'Dar parabéns a Aluno Fictício Dois pelo WhatsApp' }).click();
     await expect.poll(async () => (await abertas()).length).toBe(2);
     // Tocar no botão não abre a ficha.
     await expect(page).toHaveURL(/\/treinador$/);
@@ -242,7 +242,7 @@ for (const largura of [390, 1280]) {
         if (n < 6) expect(a.height).toBeGreaterThan(c.height + 20);
       }
       // Um "Dar parabéns" por linha do cartão (sem telefone, desabilitado; ver o teste do WhatsApp abaixo).
-      await expect(page.getByRole('button', { name: /^Dar parabéns para / })).toHaveCount(Math.min(n, 5));
+      await expect(page.getByRole('button', { name: /^Dar parabéns a .+ pelo WhatsApp$/ })).toHaveCount(Math.min(n, 5));
     });
   }
 
@@ -251,8 +251,8 @@ for (const largura of [390, 1280]) {
     await abrir(page);
     const [hoje, amanha, depois] = [0, 1, 2].map((i) => linhasDoBloco(page).nth(i));
     await expect(hoje.getByText('Hoje', { exact: true })).toBeVisible();
-    await expect(amanha.getByText('Amanhã', { exact: true })).toBeVisible();
-    await expect(depois.getByText('Em 6 dias · dom. 25/10', { exact: true })).toBeVisible();
+    await expect(amanha.getByText('Amanhã · ter 20/10', { exact: true })).toBeVisible();
+    await expect(depois.getByText('Em 6 dias · dom 25/10', { exact: true })).toBeVisible();
     // Bolo + seta na linha de hoje; só a seta nas outras.
     await expect(hoje.locator('svg')).toHaveCount(2);
     await expect(amanha.locator('svg')).toHaveCount(1);
@@ -266,6 +266,68 @@ for (const largura of [390, 1280]) {
       return null;
     });
     expect(await fundo(hoje, 'Hoje')).not.toBeNull();
-    expect(await fundo(amanha, 'Amanhã')).toBeNull();
+    expect(await fundo(amanha, 'Amanhã · ter 20/10')).toBeNull();
   });
+}
+
+/** Vários com telefone, um nome comprido no meio (fictício): a linha não pode empurrar o botão nem a seta. */
+const VARIOS: AniversarianteDoAluno[] = [
+  ANIVERSARIANTES[0],
+  { alunoId: idDe(301), nome: 'Pessoa Fictícia Com Um Nome Bem Comprido Mesmo', dia: 20, mes: 10, diasAte: 1, telefone: '(31) 99876-5432' },
+  { alunoId: idDe(302), nome: 'Aluno Fictício Quatro', dia: 22, mes: 10, diasAte: 3, telefone: '(41) 99123-4567' },
+  ANIVERSARIANTES[2],
+];
+
+for (const largura of [390, 1280]) {
+  for (const [rotulo, lista] of [['1 aniversariante', ANIVERSARIANTES.slice(0, 1)], ['vários aniversariantes', VARIOS]] as const) {
+    test(`${rotulo}: uma linha só, botão centrado na altura da linha antes da seta, e o botão abre só o WhatsApp (${largura}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.addInitScript(() => {
+        const w = window as unknown as { __abertas: string[] };
+        w.__abertas = [];
+        window.open = ((url?: string | URL) => { w.__abertas.push(String(url)); return null; }) as typeof window.open;
+      });
+      await abrir(page, { lista: [...lista], preferencias: { painelDoInicio: { ordem: ['aniversarios'], escondidos: [], meus: {} } } });
+      await expect(linhasDoBloco(page)).toHaveCount(lista.length);
+      for (const [i, a] of lista.entries()) {
+        const link = linhasDoBloco(page).nth(i);
+        const botao = page.getByRole('button', { name: `Dar parabéns a ${a.nome} pelo WhatsApp` });
+        const [l, b, seta] = [(await link.boundingBox())!, (await botao.boundingBox())!, (await link.locator('svg').last().boundingBox())!];
+        // O botão é irmão do link (nunca dentro dele), mas fica dentro da caixa da linha: uma linha só.
+        expect(await botao.evaluate((e) => !!e.closest('a'))).toBe(false);
+        expect(b.y).toBeGreaterThanOrEqual(l.y - 1);
+        expect(b.y + b.height).toBeLessThanOrEqual(l.y + l.height + 1);
+        // Alvo de 44 no botão.
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        // À direita: depois do nome, antes da seta, e a seta colada na borda direita da linha.
+        expect(b.x + b.width).toBeLessThanOrEqual(seta.x + 1);
+        expect(l.x + l.width - (seta.x + seta.width)).toBeLessThan(12);
+        const nome = (await link.getByText(a.nome, { exact: true }).boundingBox())!;
+        expect(nome.x + nome.width).toBeLessThanOrEqual(b.x + 1);
+        if (a.telefone) {
+          // Com telefone (sem o motivo embaixo), o centro do botão é o centro da linha (e o das iniciais).
+          expect(Math.abs((b.y + b.height / 2) - (l.y + l.height / 2))).toBeLessThan(2);
+          expect(Math.abs((b.y + b.height / 2) - (seta.y + seta.height / 2))).toBeLessThan(2);
+        }
+      }
+      // O mouse em cima do botão: a linha inteira acende (o mesmo fundo atrás do nome e do botão).
+      const primeiro = page.getByRole('button', { name: `Dar parabéns a ${lista[0].nome} pelo WhatsApp` });
+      await primeiro.hover();
+      const fundoDaLinha = await primeiro.evaluate((e) => {
+        for (let n: Element | null = e; n && n.getAttribute('role') !== 'listitem'; n = n.parentElement) {
+          const cor = getComputedStyle(n).backgroundColor;
+          if (n.querySelector('a') && cor !== 'rgba(0, 0, 0, 0)' && cor !== 'transparent') return { cor, contemOLink: true };
+        }
+        return null;
+      });
+      expect(fundoDaLinha?.contemOLink).toBe(true);
+      // Tocar no botão abre só o WhatsApp: a ficha não abre.
+      await primeiro.click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __abertas: string[] }).__abertas.length)).toBe(1);
+      await expect(page).toHaveURL(/\/treinador$/);
+      // O resto da linha (o nome) abre a ficha.
+      await linhasDoBloco(page).first().getByText(lista[0].nome, { exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${lista[0].alunoId}$`));
+    });
+  }
 }

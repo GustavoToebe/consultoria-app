@@ -11,9 +11,9 @@ import type { TamanhoDoBloco } from './painelBlocos';
 export const limiteDoCartaoDeAniversarios = (tamanho: TamanhoDoBloco): 3 | 5 | 10 => (tamanho === 1 ? 3 : tamanho === 2 ? 5 : 10);
 
 export interface QuandoDoAniversario {
-  /** "Hoje", "Amanhã" ou "Em 2 dias · ter. 08/12". */
+  /** "Hoje", "Amanhã · ter 08/12" ou "Em 3 dias · sex 11/12". */
   texto: string;
-  /** O mesmo para o leitor de tela, sem abreviação: "hoje", "amanhã", "em 2 dias, terça-feira, 08/12". */
+  /** O mesmo para o leitor de tela, sem abreviação: "hoje", "amanhã, terça-feira, 08/12", "em 3 dias, sexta-feira, 11/12". */
   falado: string;
   ehHoje: boolean;
 }
@@ -21,15 +21,15 @@ export interface QuandoDoAniversario {
 /** O "quando" da linha a partir de `diasAte` (0 = hoje) e de `hoje` ("aaaa-mm-dd", Brasília). */
 export function quandoDoAniversario(diasAte: number, hoje: string): QuandoDoAniversario {
   if (diasAte <= 0) return { texto: 'Hoje', falado: 'hoje', ehHoje: true };
-  if (diasAte === 1) return { texto: 'Amanhã', falado: 'amanhã', ehHoje: false };
   const dia = somarDias(hoje.slice(0, 10), diasAte);
   const semana = diaDaSemanaIso(dia) - 1;
   const ddmm = `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-  return {
-    texto: `Em ${diasAte} dias · ${DIAS_DA_SEMANA_CURTOS[semana]} ${ddmm}`,
-    falado: `em ${diasAte} dias, ${DIAS_DA_SEMANA_POR_EXTENSO[semana]}, ${ddmm}`,
-    ehHoje: false,
-  };
+  // Sem o ponto da abreviação ("ter 08/12", Gustavo, 07/12): a linha é curta e o ponto colado na data pesa.
+  const curto = `${DIAS_DA_SEMANA_CURTOS[semana].replace('.', '')} ${ddmm}`;
+  const extenso = `${DIAS_DA_SEMANA_POR_EXTENSO[semana]}, ${ddmm}`;
+  return diasAte === 1
+    ? { texto: `Amanhã · ${curto}`, falado: `amanhã, ${extenso}`, ehHoje: false }
+    : { texto: `Em ${diasAte} dias · ${curto}`, falado: `em ${diasAte} dias, ${extenso}`, ehHoje: false };
 }
 
 export const MOTIVO_SEM_TELEFONE_PARA_PARABENS = 'Sem telefone cadastrado.';
