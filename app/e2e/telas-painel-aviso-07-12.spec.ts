@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ReengajamentoConfiguracao } from '../src/api/tipos';
 import {
-  colunasComPrevia, LARGURA_MINIMA_COM_PREVIA, PREVIA_MAXIMA, PREVIA_MINIMA, PRINCIPAL_MAXIMA_COM_PREVIA, VAO_DA_PRINCIPAL,
+  colunasComPrevia, LARGURA_MINIMA_COM_PREVIA, PREVIA_MINIMA, VAO_DA_PRINCIPAL,
 } from '../src/dominio/arranjoPrincipalComApoio';
 import { LARGURA_FORMULARIO } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
@@ -63,7 +63,7 @@ const puts = (pedidos: { metodo: string; caminho: string; corpo: unknown }[]) =>
 
 // 1850 e 1920 (menu aberto): ~1278 e ~1348 de largura útil; 2560: ~1988 (faixa larga); 3440: ~2804 (ultralarga, recuo de 48).
 for (const largura of [1850, 1920, 2560, 3440]) {
-  test(`${largura} px: formulário até 760 e prévia de 360 a 420 lado a lado, colados à lista, prévia fixa e salvar`, async ({ page }) => {
+  test(`${largura} px: formulário (1,2) e prévia (1) lado a lado ocupando a área toda, colados à lista, prévia fixa e salvar`, async ({ page }) => {
     const api = await abrir(page, largura);
     await expect(async () => {
       const m = await medidas(page);
@@ -79,18 +79,12 @@ for (const largura of [1850, 1920, 2560, 3440]) {
       expect(Math.abs(m.previa.y - m.quando.y)).toBeLessThanOrEqual(TOL);
       expect(Math.abs(m.previa.x - (m.quando.x + m.quando.width) - VAO_DA_PRINCIPAL)).toBeLessThanOrEqual(TOL);
       expect(Math.abs(m.previa.x + m.previa.width - (m.bloco.x + m.bloco.width))).toBeLessThanOrEqual(TOL);
-      // Larguras: formulário até 760, prévia de 360 a 420, as do domínio.
-      expect(m.quando.width).toBeLessThanOrEqual(PRINCIPAL_MAXIMA_COM_PREVIA + TOL);
+      // Larguras por proporção (1,2 para 1, prévia de 360 para cima), as do domínio, sem teto.
       expect(m.previa.width).toBeGreaterThanOrEqual(PREVIA_MINIMA - TOL);
-      expect(m.previa.width).toBeLessThanOrEqual(PREVIA_MAXIMA + TOL);
       expect(Math.abs(m.quando.width - esperado!.principal)).toBeLessThanOrEqual(TOL);
       expect(Math.abs(m.previa.width - esperado!.previa)).toBeLessThanOrEqual(TOL);
-      // Só sobra faixa depois de as duas colunas chegarem ao máximo (o que sobra fica à direita, do lado oposto à lista).
-      const sobra = m.area.x + m.area.largura - (m.bloco.x + m.bloco.width);
-      if (sobra > TOL) {
-        expect(Math.abs(m.quando.width - PRINCIPAL_MAXIMA_COM_PREVIA)).toBeLessThanOrEqual(TOL);
-        expect(Math.abs(m.previa.width - PREVIA_MAXIMA)).toBeLessThanOrEqual(TOL);
-      }
+      // Sem faixa vazia: o bloco chega à borda direita da área útil, em qualquer largura.
+      expect(m.area.x + m.area.largura - (m.bloco.x + m.bloco.width)).toBeLessThanOrEqual(TOL);
     }).toPass();
     await expect(page.getByRole('complementary', { name: 'Como o aluno vê' })).toBeVisible();
 

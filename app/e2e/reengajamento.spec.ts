@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PainelTreinador, ReengajamentoConfiguracao } from '../src/api/tipos';
-import { PRINCIPAL_MAXIMA_COM_PREVIA } from '../src/dominio/arranjoPrincipalComApoio';
 import { LARGURA_FORMULARIO } from '../src/tema/tokens';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -264,7 +263,7 @@ async function caixas(page: Page) {
 }
 
 // Tela larga (06/12): o bloco começa colado à lista de Configurações (só o recuo de 16 da `Tela`); com a área do item
-// comportando as duas colunas (07/12, `colunasComPrevia`), "Quando avisar" e "Texto do aviso" à esquerda (até 760) e "Como o
+// comportando as duas colunas (07/12, `colunasComPrevia`), "Quando avisar" e "Texto do aviso" à esquerda (1,2 de proporção) e "Como o
 // aluno vê" à direita, fixa ao rolar; o rodapé de salvar fica embaixo, na largura das duas colunas.
 const RECUO = 16;
 
@@ -280,7 +279,7 @@ for (const largura of [1920, 2560]) {
       expect(Math.abs(c.quando.x - c.bloco.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(c.texto.x - c.quando.x)).toBeLessThanOrEqual(1);
       expect(c.texto.y).toBeGreaterThanOrEqual(c.quando.y + c.quando.height);
-      expect(c.quando.width).toBeLessThanOrEqual(PRINCIPAL_MAXIMA_COM_PREVIA + 1);
+      expect(c.quando.width).toBeGreaterThan(c.previa.width);
       expect(c.previa.x).toBeGreaterThan(c.quando.x + c.quando.width);
       expect(Math.abs(c.previa.y - c.quando.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(c.previa.x + c.previa.width - (c.bloco.x + c.bloco.width))).toBeLessThanOrEqual(1);
