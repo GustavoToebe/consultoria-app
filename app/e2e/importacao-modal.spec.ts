@@ -112,7 +112,7 @@ for (const largura of [390, 1280]) {
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
       'GET /importacoes': { corpo: { itens: [item, comum], total: 2, pagina: 0 } },
       [`GET /importacoes/${id}`]: { corpo: { ...item, configuracao: {}, erros: [] } },
-      [`GET /importacoes/${idComum}`]: { corpo: { ...comum, configuracao: {}, erros: [] } },
+      [`GET /importacoes/${idComum}`]: { corpo: { ...comum, configuracao: {}, erros: [], avisos: [] } },
     });
     await page.goto('/treinador/importacao');
     await page.getByRole('button', { name: 'Nova importação' }).click();

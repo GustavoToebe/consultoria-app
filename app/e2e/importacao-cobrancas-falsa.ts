@@ -44,7 +44,7 @@ export const PREVIA_DE_COBRANCAS = {
 const ID = 'i0000000-0000-4000-8000-0000000000c1';
 const DETALHE = {
   id: ID, destino: 'cobrancas', nomeArquivo: '.csv', nomeUsuario: 'Treinadora Teste', criadoEm: '2026-12-01T13:00:00Z', linhas: 15,
-  novos: 12, atualizados: 0, ignorados: 0, comErro: 3, situacao: 'CONCLUIDA_COM_ERROS', configuracao: {}, erros: PREVIA_DE_COBRANCAS.erros,
+  novos: 12, atualizados: 0, ignorados: 0, comErro: 3, situacao: 'CONCLUIDA_COM_ERROS', configuracao: {}, erros: PREVIA_DE_COBRANCAS.erros, avisos: [],
 };
 
 export type Configuracao = { chave?: string; existentes?: string; mapeamento?: Record<string, number> };
