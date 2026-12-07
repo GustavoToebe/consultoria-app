@@ -56,13 +56,28 @@ type RespostaDoToque = { actionIdentifier: string; notification: { request: { id
  */
 export const DESTINO_DO_TOQUE_DE_NOTA = '/treinador/alunos';
 
-/** Regra pura: só o toque no corpo (ação padrão) de um push `atencao` ou `nota` leva ao destino; o resto (compromisso, lembrete local) não. */
+/** O toque num push `cobranca` ("Pagamento atrasado", `TipoDePush.COBRANCA_ATRASADA`): as cobranças vencidas do Financeiro. */
+export const DESTINO_DO_TOQUE_DE_COBRANCA = '/treinador/financeiro?aba=cobrancas&situacao=VENCIDA';
+
+/** O toque num push `pausa` ("Acesso pausado por atraso", `TipoDePush.ACESSO_PAUSADO`): os alunos com cobrança vencida. */
+export const DESTINO_DO_TOQUE_DE_PAUSA = '/treinador/alunos?emAtraso=true';
+
+const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
+  atencao: DESTINO_DO_TOQUE_DE_ATENCAO,
+  nota: DESTINO_DO_TOQUE_DE_NOTA,
+  cobranca: DESTINO_DO_TOQUE_DE_COBRANCA,
+  pausa: DESTINO_DO_TOQUE_DE_PAUSA,
+};
+
+/**
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca` ou `pausa` leva ao destino; o resto
+ * (compromisso, lembrete local) não.
+ */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {
   if (resposta.actionIdentifier !== acaoPadrao) return null;
   const dados = resposta.notification.request.content.data;
   const tipo = dados && typeof dados === 'object' ? (dados as { tipo?: unknown }).tipo : undefined;
-  if (tipo === 'atencao') return DESTINO_DO_TOQUE_DE_ATENCAO;
-  return tipo === 'nota' ? DESTINO_DO_TOQUE_DE_NOTA : null;
+  return typeof tipo === 'string' && Object.hasOwn(DESTINOS_DO_TOQUE, tipo) ? DESTINOS_DO_TOQUE[tipo] : null;
 }
 
 // O mesmo toque pode chegar pelo ouvinte e pela "última resposta" (app aberto pela notificação): navega uma vez só.

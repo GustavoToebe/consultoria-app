@@ -119,12 +119,12 @@ class PushUnitarioTest {
         PushRepositorio.Reservado deOutro = new PushRepositorio.Reservado(UUID.randomUUID(), consultoria, outro, 0, TipoDePush.NOTA_NO_TREINO);
         PushRepositorio.Reservado compromisso = new PushRepositorio.Reservado(UUID.randomUUID(), consultoria, responsavel, 0, TipoDePush.COMPROMISSO);
 
-        var juntos = PushDoExpo.juntarNotas(List.of(b, deOutro, compromisso, a));
+        var juntos = PushDoExpo.juntar(List.of(b, deOutro, compromisso, a));
 
         // Só o grupo de 2 ou mais do mesmo responsável; o líder é o de menor id, qualquer que seja a ordem do lote.
         assertThat(juntos).containsOnlyKeys(a.id());
         assertThat(juntos.get(a.id())).containsExactly(a, b);
-        assertThat(PushDoExpo.juntarNotas(List.of(a, deOutro, compromisso))).isEmpty();
+        assertThat(PushDoExpo.juntar(List.of(a, deOutro, compromisso))).isEmpty();
         assertThat(TipoDePush.corpoDeVariasNotas(2)).isEqualTo("2 alunos escreveram notas no treino");
         assertThat(TipoDePush.corpoDeVariasNotas(7)).isEqualTo("7 alunos escreveram notas no treino");
     }
@@ -200,5 +200,18 @@ class PushUnitarioTest {
 
         assertThat(entregues.emAndamento()).isEqualTo(1);
         assertThat(entregues.semReceber(recente, List.of("ExponentPushToken[bbbbbbbb]"))).isEmpty();
+    }
+
+    @Test
+    void corposDoFinanceiroComPrimeiroNomeSingularSemNomeEAgrupados() {
+        assertThat(TipoDePush.corpoDaCobrancaAtrasada("  Ana Maria Fictícia ", 1)).isEqualTo("Ana está com o pagamento atrasado há 1 dia.");
+        assertThat(TipoDePush.corpoDaCobrancaAtrasada("Ana", 12)).isEqualTo("Ana está com o pagamento atrasado há 12 dias.");
+        assertThat(TipoDePush.corpoDaCobrancaAtrasada(null, null)).isEqualTo("Um aluno não pagou depois do último lembrete.");
+        assertThat(TipoDePush.corpoDoAcessoPausado("Bia Fictícia")).isEqualTo("O acesso de Bia foi pausado por atraso no pagamento.");
+        assertThat(TipoDePush.corpoDoAcessoPausado(" ")).isEqualTo("O acesso de um aluno foi pausado por atraso no pagamento.");
+        assertThat(TipoDePush.COBRANCA_ATRASADA.corpoDeVarios(3)).isEqualTo("3 avisos de pagamento atrasado. Abra o app para ver.");
+        assertThat(TipoDePush.ACESSO_PAUSADO.corpoDeVarios(2)).isEqualTo("2 alunos tiveram o acesso pausado por atraso.");
+        assertThat(Stream.of(TipoDePush.values()).filter(TipoDePush::doFinanceiro))
+                .containsExactlyInAnyOrder(TipoDePush.COBRANCA_ATRASADA, TipoDePush.ACESSO_PAUSADO);
     }
 }

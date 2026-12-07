@@ -2100,7 +2100,7 @@ export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: numb
  * congela o resultado; o app só mostra (nunca reavalia nem sugere número). Regras puras em `dominio/regrasDeAtencao` e
  * `dominio/pontosDeAtencao`.
  */
-export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO';
+export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO' | 'PAGAMENTO_ATRASADO';
 /** Tipo da pergunta que uma regra pode usar (NOTA_ABAIXO = NOTA, SIM = SIM_NAO, ITEM_MARCADO = ITENS_DO_PLANO). */
 export type TipoDePerguntaDaRegra = 'NOTA' | 'SIM_NAO' | 'ITENS_DO_PLANO';
 /** Uma regra gravada. `perguntaId` só nos tipos com pergunta e `limite` só nos tipos com número; desligada = `ativa:false`. */

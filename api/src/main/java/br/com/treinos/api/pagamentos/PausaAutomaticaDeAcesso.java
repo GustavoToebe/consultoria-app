@@ -4,6 +4,7 @@ import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
@@ -36,7 +37,8 @@ import java.util.UUID;
  * <li>com o aviso dado num dia ANTERIOR ao de hoje e chegada a pausa efetiva ({@code max(limite, dia do aviso + 3)}): pausa pelo
  * mesmo update da pausa manual ({@code AlunoRepository.pausarAcessoPorAtraso}, motivo ATRASO, só com o acesso normal), se esta
  * cobrança ainda não pausou o aluno uma vez (o "Reativar acesso" do treinador não é desfeito no dia seguinte). Grava o marco
- * {@code PAUSA_APLICADA} e audita como o Sistema.</li>
+ * {@code PAUSA_APLICADA}, audita como o Sistema e, na mesma transação, deixa o push {@code ACESSO_PAUSADO} a quem vê o financeiro
+ * do aluno ({@code PushService.enfileirarAcessoPausado}: o responsável com o Financeiro, senão os administradores).</li>
  * </ul>
  * Quitar reativa sozinho ({@code PagamentosDoAluno.reativarSeQuitou}). Um aluno por transação, com a trava dele (a primeira da
  * ordem do financeiro); falha num aluno não derruba os outros. Nada de nome, valor, endereço ou id em log: só contagens e a classe.
@@ -74,6 +76,7 @@ public class PausaAutomaticaDeAcesso {
     private final CobrancaAutomatica automatica;
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final Auditoria auditoria;
+    private final PushService push;
     private final PagamentosProperties pagamentos;
     private final PausaAutomaticaProperties propriedades;
     private final TransactionTemplate transacao;
@@ -81,7 +84,8 @@ public class PausaAutomaticaDeAcesso {
     PausaAutomaticaDeAcesso(GeracaoRepositorio consultorias, PausaAutomaticaRepositorio candidatos,
                             ConfiguracaoDeLembretesRepository configuracoes, CobrancaAlunoRepository cobrancas,
                             AvisoDeAtrasoRepository avisos, AlunoRepository alunos, AvisoPrevioDaPausa avisoPrevio,
-                            CobrancaAutomatica automatica, ObjectProvider<EnviadorDeEmail> emails, Auditoria auditoria, PagamentosProperties pagamentos,
+                            CobrancaAutomatica automatica, ObjectProvider<EnviadorDeEmail> emails, Auditoria auditoria, PushService push,
+                            PagamentosProperties pagamentos,
                             PausaAutomaticaProperties propriedades, PlatformTransactionManager transacoes) {
         this.consultorias = consultorias;
         this.candidatos = candidatos;
@@ -93,6 +97,7 @@ public class PausaAutomaticaDeAcesso {
         this.automatica = automatica;
         this.emails = emails;
         this.auditoria = auditoria;
+        this.push = push;
         this.pagamentos = pagamentos;
         this.propriedades = propriedades;
         this.transacao = new TransactionTemplate(transacoes);
@@ -200,6 +205,7 @@ public class PausaAutomaticaDeAcesso {
             }
             avisos.saveAndFlush(new AvisoDeAtraso(cobranca.getId(), alunoId, AvisoDeAtraso.PAUSA_APLICADA, Instant.now()));
             auditoria.registrarDoSistema(consultoriaId, "ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE", "ALUNO", alunoId, RESUMO_PAUSADO);
+            push.enfileirarAcessoPausado(consultoriaId, alunoId);
             return new Passo(false, null, true);
         }
         if (!RegraDaPausaAutomatica.avisoDevido(hoje, pausaEm)) {
