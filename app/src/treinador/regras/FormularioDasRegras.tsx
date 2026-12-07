@@ -40,7 +40,7 @@ const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), o
 const GRUDADA_EMBAIXO = (Platform.OS === 'web' ? { position: 'sticky', bottom: 0, zIndex: 10 } : {}) as unknown as ViewStyle;
 
 /**
- * O corpo de Configurações › Regras de atenção (28/11; grupos de 07/12): no topo o resumo ("2 de 7 ligadas"); embaixo, os 7
+ * O corpo de Configurações › Regras de atenção (28/11; grupos de 07/12): no topo o resumo ("2 de 8 ligadas"); embaixo, os 8
  * modelos em dois grupos com título (`GRUPOS_DE_REGRA`), cada grupo numa grade que cresce em colunas pela própria largura
  * (`colunasDoGrupo`; os da mesma linha com a mesma altura), e "Exceções por aluno" como mais uma seção; ao lado, fixa ao
  * rolar e alinhada ao primeiro grupo, a coluna "Como funciona" (embaixo de tudo quando a área não comporta,
@@ -97,7 +97,7 @@ function GruposComLateral({ cabeca, cartao, excecoes, folgaEmbaixo }: {
   );
 }
 
-/** O resumo ("2 de 7 ligadas"), que é região viva: ligar e desligar se anuncia sem mover o foco. O Cancelar foca aqui. */
+/** O resumo ("2 de 8 ligadas"), que é região viva: ligar e desligar se anuncia sem mover o foco. O Cancelar foca aqui. */
 function Resumo({ texto, foco }: { texto: string; foco?: RefObject<View | null> }) {
   return (
     <View ref={foco} tabIndex={-1} aria-live="polite">

@@ -326,7 +326,7 @@ export const regrasDoModelo = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeR
 /** O modelo está ligado quando tem ao menos uma regra ligada. */
 export const modeloLigado = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeRegraDeAtencao) => rascunho.some((r) => r.tipo === tipo && r.ativa);
 
-/** Resumo do topo da tela, por modelo: "0 de 7 ligadas", "1 de 7 ligada", "2 de 7 ligadas" (07/12: o mesmo formato com zero). */
+/** Resumo do topo da tela, por modelo: "0 de 8 ligadas", "1 de 8 ligada", "2 de 8 ligadas" (07/12: o mesmo formato com zero). */
 export function resumoDasRegras(rascunho: readonly RegraEmEdicao[]): string {
   const n = TIPOS_DE_REGRA.filter((t) => modeloLigado(rascunho, t)).length;
   return `${n} de ${TIPOS_DE_REGRA.length} ${n === 1 ? 'ligada' : 'ligadas'}`;
