@@ -61,8 +61,8 @@ public class AtencaoDaAtualizacao {
         if (!ligada()) {
             return null;
         }
-        // NOTA_NO_TREINO não é de atualização (e o CHECK de atualizacao_atencao.tipo não o aceita): fica de fora daqui.
-        List<RegraDeAtencao> ativas = regras.findByAtivaTrue().stream().filter(r -> r.getTipo() != TipoDeRegra.NOTA_NO_TREINO).toList();
+        // NOTA_NO_TREINO e NOTA_BAIXA não são de atualização (e o CHECK de atualizacao_atencao.tipo não o aceita): fica de fora daqui.
+        List<RegraDeAtencao> ativas = regras.findByAtivaTrue().stream().filter(r -> !r.getTipo().foraDaAtualizacao()).toList();
         if (ativas.isEmpty()) {
             return List.of();
         }

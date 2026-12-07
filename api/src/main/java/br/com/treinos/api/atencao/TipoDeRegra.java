@@ -24,7 +24,12 @@ public enum TipoDeRegra {
      * O aluno escreveu uma nota num treino. Sem pergunta e sem número, e fora da atualização: o {@link AvaliadorDeAtencao} nunca o
      * avalia nem grava fato (o CHECK de {@code atualizacao_atencao.tipo} não o aceita); o aviso é de {@link NotaNoTreinoAtencao}.
      */
-    NOTA_NO_TREINO(null, false);
+    NOTA_NO_TREINO(null, false),
+    /**
+     * "Avaliação baixa" da pesquisa de satisfação (nota 0 a 6 ou "teve problema"): sem pergunta, sem número e fora da atualização, como a
+     * {@link #NOTA_NO_TREINO}. Nome com 10 caracteres porque a coluna é varchar(14). Quem a usa é {@code satisfacao/}, via {@link AvaliacaoBaixaAtencao}.
+     */
+    NOTA_BAIXA(null, false);
 
     private final String tipoDaPergunta;
     private final boolean temLimite;
@@ -41,6 +46,11 @@ public enum TipoDeRegra {
 
     public boolean temPergunta() {
         return tipoDaPergunta != null;
+    }
+
+    /** Modelos que não vêm de atualização: o avaliador nunca os avalia nem grava fato. */
+    public boolean foraDaAtualizacao() {
+        return this == NOTA_NO_TREINO || this == NOTA_BAIXA;
     }
 
     public boolean temLimite() {

@@ -26,7 +26,12 @@ public enum TipoDePush {
      * Ao aluno que sumiu (V140, reengajamento automático). Não passa pela fila {@code push_envio}: sai direto por
      * {@link PushDeReengajamento}, com o corpo montado do texto da consultoria (o corpo daqui não é usado).
      */
-    REENGAJAMENTO("Hora de voltar ao treino", "Seu treino está esperando. Abra o app.", "treino");
+    REENGAJAMENTO("Hora de voltar ao treino", "Seu treino está esperando. Abra o app.", "treino"),
+    /**
+     * Ao aluno convidado a avaliar a consultoria (pesquisa de satisfação). Também não passa pela fila: sai direto por
+     * {@link PushDeSatisfacao}, uma vez por convite, com este texto fixo.
+     */
+    SATISFACAO("Como está sendo sua experiência?", "Leva menos de 1 minuto. Abra o app para avaliar.", "satisfacao");
 
     private final String titulo;
     private final String corpo;

@@ -73,6 +73,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.contratos.ContratoService contratosDoAluno;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
+    private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -95,7 +96,9 @@ public class ExportacaoService {
                              br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
                              br.com.treinos.api.contratos.ContratoService contratosDoAluno,
                              br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
-                             br.com.treinos.api.placas.PlacasDoExercicioService placas) {
+                             br.com.treinos.api.placas.PlacasDoExercicioService placas,
+                             br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao) {
+        this.satisfacao = satisfacao;
         this.placas = placas;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
@@ -220,10 +223,12 @@ public class ExportacaoService {
         // Exceções de regra de atenção do aluno (regraId, ativa, limite): com a mesma permissão das atualizações; roda com a chave desligada.
         var regrasDeAtencao = secao(AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"),
                 "regrasDeAtencao", omitidas, () -> atencao.excecoesParaExportar(alunoId));
+        // Pesquisa de satisfação (V190): as respostas dele (motivo e relato são dele), com a permissão que a equipe precisa para lê-las.
+        var satisfacaoDoAluno = secao(AcessoAtual.pode("SATISFACAO_LER"), "satisfacao", omitidas, () -> satisfacao.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
-                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios);
+                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {
