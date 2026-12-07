@@ -48,33 +48,20 @@ Isolamento por `@TenantId` (outra consultoria = 404).
 - Treinador: entrada "Satisfação" no grupo Negócio do menu (permissão `SATISFACAO_LER`), tela `/treinador/satisfacao` (interruptor e áreas, resumo, taxa de resposta, média por área, lista e filtros, "poucas respostas", WhatsApp), `ⓘ` do cabeçalho, seção na Ajuda + `node scripts/guias/gerar.mjs`, espelhos de permissões e auditoria.
 
 ## Passos de implementação
-- [ ] 1. Migration V190, permissões, pacote `satisfacao`, `NOTA_BAIXA`, LGPD, `ArquiteturaTest`, contagens — **feito**, commit `f108dbba`
-- [ ] 2. `SatisfacaoIntegrationTest` (anti-spam de 30 dias, expiração, adiar, `autorizaContato`/telefone, isolamento, 403 sem `SATISFACAO_*`, atenção, desligada) e privacidade (exportação e anonimização) — **feito**: `SatisfacaoIntegrationTest` 12/12 em `f108dbba`; caso de `NOTA_BAIXA` mantida ao salvar a lista em `32f99679` (`RegrasDeAtencaoIntegrationTest` 12/12)
-- [ ] 3. `dominio/satisfacao.ts` + testes, App do aluno (cartão, régua, 3 passos) — **feito**: `cc12298b` (contrato e domínio), `a4eda848` (`NOTA_BAIXA` nas Regras de atenção), `81d7d3ae` (aluno + toque no push; e2e `satisfacao-do-aluno` 8/8)
-- [ ] 4. App do treinador, Ajuda e guias, espelhos, e2e da área (um spec, `--workers=1`) — **feito**: `d164c882` (menu, permissões, auditoria, busca, Ajuda e guia do treinador), `a3b92740` (tela; `satisfacao.spec` 12/12, `ajuda-do-cabecalho` 108/108, `menu-do-treinador` 30/30)
+- [x] 1. Migration V190, permissões, pacote `satisfacao`, `NOTA_BAIXA`, LGPD, `ArquiteturaTest`, contagens — **feito**, commit `f108dbba`
+- [x] 2. `SatisfacaoIntegrationTest` (anti-spam de 30 dias, expiração, adiar, `autorizaContato`/telefone, isolamento, 403 sem `SATISFACAO_*`, atenção, desligada) e privacidade (exportação e anonimização) — **feito**: `SatisfacaoIntegrationTest` 12/12 em `f108dbba`; caso de `NOTA_BAIXA` mantida ao salvar a lista em `32f99679` (`RegrasDeAtencaoIntegrationTest` 12/12)
+- [x] 3. `dominio/satisfacao.ts` + testes, App do aluno (cartão, régua, 3 passos) — **feito**: `cc12298b` (contrato e domínio), `a4eda848` (`NOTA_BAIXA` nas Regras de atenção), `81d7d3ae` (aluno + toque no push; e2e `satisfacao-do-aluno` 8/8)
+- [x] 4. App do treinador, Ajuda e guias, espelhos, e2e da área (um spec, `--workers=1`) — **feito**: `d164c882` (menu, permissões, auditoria, busca, Ajuda e guia do treinador), `a3b92740` (tela; `satisfacao.spec` 12/12, `ajuda-do-cabecalho` 108/108, `menu-do-treinador` 30/30)
 - [ ] 5. Verificação final única (`mvn verify`, `tsc`, lint, jest) — **parcial, por pedido da Handoff (07/12)**: sem `mvn verify` nem jest completos (ficam com a CI); só classes e specs da área. `tsc` e eslint dos arquivos tocados limpos
 - [ ] 6. **Por último, depois de rebase e do aviso do Gustavo:** cartão no Início do treinador, `AGENTS.md` e `docs/planos/README.md` — commit/run: —
 
 ## O que ficou para trás
-- Verificado só por classe/spec (modo leve): suíte inteira de jest e [INFO] Scanning for projects...
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD FAILURE
-[INFO] ------------------------------------------------------------------------
-[INFO] Total time:  0.129 s
-[INFO] Finished at: 2026-12-07T17:03:27-03:00
-[INFO] ------------------------------------------------------------------------
-[ERROR] The goal you specified requires a project to execute but there is no POM in this directory (C:UsersgustaDocumentsconsultoria-app.claudeworktreespesquisa-satisfacao). Please verify you invoked Maven from the correct directory. -> [Help 1]
-[ERROR] 
-[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
-[ERROR] Re-run Maven using the -X switch to enable full debug logging.
-[ERROR] 
-[ERROR] For more information about the errors and possible solutions, please read the following articles:
-[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MissingProjectException ficam para a CI do PR.
-- Cor da régua do aluno: 3 cores de situação (vermelho 0–4, âmbar 5–6, verde 7–10) como fio embaixo do número; o guia diz "seleção e números neutros", então decidir se a régua deve ter cor ou ganhar tokens próprios.
+- Verificado só por classe e spec (modo leve): o `mvn verify` e o jest completos ficam para a CI do PR. `tsc` e eslint dos arquivos tocados passaram.
+- Cor da régua do aluno: 3 cores de situação (vermelho 0–4, âmbar 5–6, verde 7–10) como fio embaixo do número. O guia diz "seleção e números neutros"; decidir se a régua deve ter cor ou ganhar tokens próprios.
 - Período padrão da tela do treinador: 90 dias (escolha do executor, o plano não definia).
-- Textos a confirmar: "Podemos entrar em contato com você sobre esta resposta?" (o plano dizia "Posso ser contatado…"); botão do cartão "Avaliar" (o plano dizia "Avaliar agora").
-- O envio nunca devolve 409: resposta já dada, prazo vencido ou pesquisa desligada voltam como 404 ; a tela trata os dois iguais.
-- Guia do aluno () sem seção sobre a pesquisa: só a do treinador foi escrita.
-- Não verificado: celular nativo, toque real no push, 1920 px/ultralarga, temas areia e contraste alto, página 2 da paginação, motivo/relato muito longo sem espaços.
--  é importada de ; poderia ir para .
-- Espelhar em "Pendências soltas" do  só no passo 6.
+- Textos a confirmar: "Podemos entrar em contato com você sobre esta resposta?" (o plano dizia "Posso ser contatado…") e o botão do cartão "Avaliar" (o plano dizia "Avaliar agora").
+- O envio nunca devolve 409: resposta já dada, prazo vencido ou pesquisa desligada voltam como 404 `SEM_CONVITE`; a tela trata os dois iguais.
+- O guia do aluno (`guia-aluno.pdf`) não tem seção sobre a pesquisa: só a do treinador foi escrita.
+- Não verificado: celular nativo, toque real no push, 1920 px e ultralarga, temas areia e contraste alto, página 2 da paginação, motivo ou relato muito longo sem espaços.
+- `BarraDeSalvar` é importada de `financeiro/AjustesDaAba`; poderia ir para `ui/`.
+- Espelhar em "Pendências soltas" do `README.md` só no passo 6.
