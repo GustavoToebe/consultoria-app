@@ -6,7 +6,7 @@ import { OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
  */
 
 /** Ordem padrão do painel (a do protótipo); bloco novo entra sempre no fim (a normalização o acrescenta a quem já tem layout salvo). */
-export const BLOCOS_DO_PAINEL = ['atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas'] as const;
+export const BLOCOS_DO_PAINEL = ['atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido', 'alunos', 'aniversarios', 'notas', 'satisfacao'] as const;
 export type BlocoDoPainelId = (typeof BLOCOS_DO_PAINEL)[number];
 
 /** Tamanho do bloco = colunas da grade que ele ocupa: Pequeno 1, Médio 2, Grande 3 (D2 e D5 de `docs/planos/inicio-editavel.md`). */
@@ -17,7 +17,7 @@ export const ehTamanhoDoBloco = (valor: unknown): valor is TamanhoDoBloco => val
 
 /** Tamanho de fábrica (D9 do painel): Agenda, Financeiro, Aniversários e Notas para ver 2, as barras 3, o resto 1. */
 export const TAMANHO_PADRAO_DO_BLOCO: Record<BlocoDoPainelId, TamanhoDoBloco> = {
-  atualizacoes: 1, interessados: 1, treinos: 1, pastas: 1, agenda: 2, financeiro: 2, recebido: 3, alunos: 1, aniversarios: 2, notas: 2,
+  atualizacoes: 1, interessados: 1, treinos: 1, pastas: 1, agenda: 2, financeiro: 2, recebido: 3, alunos: 1, aniversarios: 2, notas: 2, satisfacao: 2,
 };
 
 /**

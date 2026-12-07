@@ -1,10 +1,12 @@
 import type { Painel as PainelFinanceiro, PaginaInadimplentes } from '../api/financeiroTipos';
 import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
+import type { PainelDaSatisfacao } from '../api/satisfacao';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
 import { PERIODO_DA_AGENDA_DO_INICIO } from './agendaDoInicio';
 import { descricaoDaJanela, OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
 import { PERIODO_DAS_NOTAS, TITULO_DAS_NOTAS } from './avisosDeNota';
+import { periodoDaChave } from './satisfacao';
 import { caminhoListaAtualizacoes } from './atualizacao';
 import { dataRelativa } from './datasRelativas';
 import { enfaseDoNumero, type EnfaseDoNumero, type FuncaoDeDestaque } from './destaque';
@@ -55,6 +57,7 @@ export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   alunos: 'Alunos',
   aniversarios: 'Aniversários',
   notas: TITULO_DAS_NOTAS,
+  satisfacao: 'Satisfação',
 };
 
 /** Frase pequena do "Editar" sob o nome de cada bloco. */
@@ -69,6 +72,7 @@ export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   alunos: 'Rosca: ativos com e sem acesso, inativos',
   aniversarios: 'Quem faz aniversário nos próximos dias.',
   notas: 'Notas dos alunos nos exercícios que você ainda não abriu.',
+  satisfacao: 'Avaliações dos alunos que precisam de atenção.',
 };
 
 // ---- Textos fixos (protótipo) ----
@@ -143,6 +147,8 @@ export function blocoDisponivel(id: BlocoDoPainelId, ctx: ContextoDoPainel): boo
     case 'alunos': return pode('PAINEL_VER') && pode('ALUNO_LER');
     case 'aniversarios': return pode('ALUNO_LER');
     case 'notas': return pode('PAINEL_VER') && pode('REGISTRO_LER') && pode('ALUNO_SENSIVEL_LER') && ctx.retornoHabilitado && !!ctx.regrasAtencaoHabilitada;
+    // O painel da pesquisa de satisfação é da consultoria toda (sem "Meus"): precisa de SATISFACAO_LER além do painel.
+    case 'satisfacao': return pode('PAINEL_VER') && pode('SATISFACAO_LER');
   }
 }
 
@@ -369,6 +375,8 @@ export interface FontesDoPainel {
   aniversarios?: Fonte<unknown>;
   /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
   notas?: Fonte<AvisosDeNotaNoTreino>;
+  /** `GET /satisfacao/painel` dos últimos 30 dias (da consultoria toda, sem "Meus"). */
+  satisfacao?: Fonte<PainelDaSatisfacao>;
 }
 
 // ---- Consultas ----
@@ -379,6 +387,7 @@ export type ConsultaDoPainel =
   | { fonte: 'recordes'; meus: boolean }
   | { fonte: 'trocas'; meus: boolean }
   | { fonte: 'notas'; meus: boolean }
+  | { fonte: 'satisfacao'; meus: false; de: string; ate: string }
   | { fonte: 'inadimplentes'; meus: boolean }
   | { fonte: 'financeiro'; meus: boolean; de: string; ate: string };
 
@@ -390,6 +399,7 @@ export function chaveDaConsulta(c: ConsultaDoPainel): string {
     case 'recordes': return `recordes:${c.meus ? 'meus' : 'todos'}`;
     case 'trocas': return `trocas:${c.meus ? 'meus' : 'todos'}`;
     case 'notas': return `notas:${c.meus ? 'meus' : 'todos'}`;
+    case 'satisfacao': return `satisfacao:${c.de}:${c.ate}`;
     case 'inadimplentes': return `inadimplentes:${c.meus ? 'meus' : 'todos'}`;
     case 'financeiro': return `financeiro:${c.meus ? 'meus' : 'todos'}:${c.de}:${c.ate}`;
   }
@@ -440,6 +450,10 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
     }
     case 'recebido': return [{ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) }];
     case 'notas': return [{ fonte: 'notas', meus }];
+    case 'satisfacao': {
+      const p = periodoDaChave('30', o.hoje);
+      return [{ fonte: 'satisfacao', meus: false, de: p.de ?? o.hoje, ate: p.ate ?? o.hoje }];
+    }
     // A lista de aniversariantes e a agenda em lista têm consultas próprias, fora das vagas do painel.
     case 'agenda':
     case 'aniversarios': return [];
@@ -573,6 +587,7 @@ export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | nu
     // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Lançamentos não filtra por aluno.
     case 'recebido': return comConsulta('/treinador/financeiro', 'aba=visao', meusQ(meus));
     case 'notas': return null;
+    case 'satisfacao': return comConsulta('/treinador/satisfacao', 'periodo=30');
   }
 }
 
@@ -684,7 +699,7 @@ export interface BlocoDoPainel {
 function cabecalho(id: BlocoDoPainelId, meus: boolean, extra: { periodo?: string | null } = {}): Omit<BlocoDoPainel, 'cartoes' | 'linha' | 'grafico' | 'nota' | 'desativado' | 'carregando' | 'falhou'> {
   const titulo = TITULOS_DOS_BLOCOS[id];
   return {
-    id, titulo, periodo: extra.periodo ?? null, escopo: meus ? SO_OS_MEUS : null, meus, temFiltro: true,
+    id, titulo, periodo: extra.periodo ?? null, escopo: meus ? SO_OS_MEUS : null, meus, temFiltro: id !== 'satisfacao',
     // O funil sozinho não diz o que é: o nome começa pelo filtro, diz o que está valendo e o que o toque faz.
     rotuloDoFiltro: `Filtro de ${titulo}: ${meus ? 'mostrando só os meus alunos' : 'mostrando todos os alunos'}. ${meus ? 'Mostrar todos' : 'Mostrar só os meus'}`,
     abrir: enderecoDoBloco(id, meus),
@@ -722,6 +737,7 @@ export function montarBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: Opcoe
     case 'alunos': return blocoAlunos(o);
     case 'aniversarios': return blocoAniversarios(o);
     case 'notas': return blocoNotas(o);
+    case 'satisfacao': return blocoSatisfacao(o);
   }
 }
 
@@ -750,6 +766,23 @@ function blocoNotas(o: Entrada): BlocoDoPainel {
     ...fechar(cabecalho('notas', o.meus, { periodo: PERIODO_DAS_NOTAS }), {}),
     carregando: sit === 'carregando', falhou: sit === 'falhou', desativado: sit === 'desligada',
   };
+}
+
+/**
+ * Satisfação: os dois números dos últimos 30 dias (os que precisam de atenção e o total de respostas), cada um abrindo a tela
+ * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda, então a faixa não
+ * tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
+ */
+function blocoSatisfacao(o: Entrada): BlocoDoPainel {
+  const sit = situacaoDe(o.fontes.satisfacao);
+  const p = dadosDe(o.fontes.satisfacao);
+  const href = (filtro?: string): DestinoDoCartao => ({ tipo: 'endereco', href: comConsulta('/treinador/satisfacao', 'periodo=30', filtro && `filtro=${filtro}`) });
+  return fechar(cabecalho('satisfacao', false, { periodo: 'Últimos 30 dias' }), {
+    cartoes: [
+      cartao({ chave: 'satisfacao.atencao', rotulo: 'Precisam de atenção', nome: 'Avaliações que precisam de atenção', situacao: sit, valor: p?.comAtencao, destaque: 'ambar', destino: href('ATENCAO') }),
+      cartao({ chave: 'satisfacao.respostas', rotulo: 'Respostas', nome: 'Respostas da pesquisa de satisfação', situacao: sit, valor: p?.totalRespostas, destaque: null, destino: href() }),
+    ],
+  });
 }
 
 function blocoAtualizacoes(o: Entrada): BlocoDoPainel {

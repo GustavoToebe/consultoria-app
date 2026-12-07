@@ -1,13 +1,13 @@
 # Pesquisa de satisfação da consultoria (NPS)
 
-Situação: Planejado, revisão 2 (07/12/2026) · Onde: branch `feat/pesquisa-satisfacao` (worktree própria, sem push) · Prioridade: baixa · Atualizado: 07/12/2026
+Situação: Entregue no branch (07/12/2026), integrada com a `main` · Onde: branch `feat/pesquisa-satisfacao` (worktree própria, sem push) · Prioridade: baixa · Atualizado: 07/12/2026
 
 ## Objetivo
 Dar à consultoria um radar de retenção dentro do app: um fluxo de 3 passos (< 1 minuto) para o aluno, e para o treinador o NPS do período, a média por área e a lista de alunos que relataram atrito. Nunca bloqueia o treino do aluno.
 
 ## Limites desta sessão (modo leve, 07/12)
 - Um agente por vez; sem ondas. Durante o trabalho só rodam `mvn -Dtest=<classes da frente>` e um spec e2e por vez com `--workers=1`. `mvn verify` e jest completos rodam UMA vez no fim, e só com a outra sessão sem `mvn`/e2e rodando.
-- Sem push, PR nem merge (a sessão Handoff sobe). **Não editar** o painel do Início do treinador (`BlocoDoPainel`, escolha de blocos, `useFontesDoPainel`, `CartaoNotasNoTreino`), `AGENTS.md` nem `docs/planos/README.md` até o Gustavo avisar que as frentes de Início/inadimplência/pasta concluída/importação/placas entraram na `main`; essas ligações ficam por último, depois de rebase.
+- Sem push, PR nem merge (a sessão Handoff sobe). A ligação com o Início do treinador, o `AGENTS.md` e o `docs/planos/README.md` ficaram para depois da integração com a `main` e foram feitas no passo 6 (07/12).
 - Migration única, número provisório **V142** (a V141 e a V142 já estão tomadas por outras frentes; a maior da `main` hoje é a V140). Renumerar no merge e subir o total em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest`.
 
 ## Decisões
@@ -53,7 +53,7 @@ Isolamento por `@TenantId` (outra consultoria = 404).
 - [x] 3. `dominio/satisfacao.ts` + testes, App do aluno (cartão, régua, 3 passos) — **feito**: `cc12298b` (contrato e domínio), `a4eda848` (`NOTA_BAIXA` nas Regras de atenção), `81d7d3ae` (aluno + toque no push; e2e `satisfacao-do-aluno` 8/8)
 - [x] 4. App do treinador, Ajuda e guias, espelhos, e2e da área (um spec, `--workers=1`) — **feito**: `d164c882` (menu, permissões, auditoria, busca, Ajuda e guia do treinador), `a3b92740` (tela; `satisfacao.spec` 12/12, `ajuda-do-cabecalho` 108/108, `menu-do-treinador` 30/30)
 - [ ] 5. Verificação final única (`mvn verify`, `tsc`, lint, jest) — **parcial, por pedido da Handoff (07/12)**: sem `mvn verify` nem jest completos (ficam com a CI); só classes e specs da área. `tsc` e eslint dos arquivos tocados limpos
-- [ ] 6. **Por último, depois de rebase e do aviso do Gustavo:** cartão no Início do treinador, `AGENTS.md` e `docs/planos/README.md` — commit/run: —
+- [x] 6. Bloco `satisfacao` no Início do treinador (`BLOCOS_DO_PAINEL`, `blocoSatisfacao`, vaga `satisfacao:todos|meus` em `useFontesDoPainel`; o bloco ignora "Meus" e não tem funil), entrada no `AGENTS.md` e em `docs/planos/README.md` — **feito** (07/12/2026), commit do passo 6 no branch; `e2e/inicio-satisfacao.spec.ts` 4/4 (390 e 1280, sem `SATISFACAO_LER`, zero respostas), `painelDoInicio.test` e `preferencias.test` verdes
 
 ## Decisões do Gustavo depois da entrega (07/12/2026, "Pode fazer por gentileza")
 | # | Decisão |

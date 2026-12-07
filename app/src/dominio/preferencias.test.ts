@@ -24,7 +24,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -144,21 +144,21 @@ describe('preferências pessoais', () => {
 
   it('painel do Início: padrão com todos os blocos na ordem do protótipo e nenhum escondido', () => {
     expect(PREFERENCIAS_PADRAO.painelDoInicio).toEqual({ ordem: [...BLOCOS_DO_PAINEL], escondidos: [], meus: {}, tamanhos: {}, opcoes: { aniversarios: { dias: 7 } } });
-    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem).toHaveLength(10);
-    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('notas');
+    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem).toHaveLength(11);
+    expect(PREFERENCIAS_PADRAO.painelDoInicio.ordem.at(-1)).toBe('satisfacao');
     expect(normalizarPreferencias({}).painelDoInicio).toEqual(PREFERENCIAS_PADRAO.painelDoInicio);
   });
 
   it('painel do Início: ordem salva vale; id desconhecido e repetido saem; bloco que falta entra no fim, na ordem padrão', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'xis', 'alunos', 7, 'agenda'], escondidos: ['agenda', 'agenda', 'xis', null] } }).painelDoInicio;
-    expect(r.ordem).toEqual(['alunos', 'agenda', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas']);
+    expect(r.ordem).toEqual(['alunos', 'agenda', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'financeiro', 'recebido', 'aniversarios', 'notas', 'satisfacao']);
     expect(r.escondidos).toEqual(['agenda']);
   });
 
   it('painel do Início: o layout salvo antes do bloco Notas para ver o recebe no fim, visível, sem mexer no resto', () => {
     const antes = { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios'], escondidos: ['agenda'], meus: { agenda: true }, tamanhos: { alunos: 3 } };
     const r = normalizarPreferencias({ painelDoInicio: antes }).painelDoInicio;
-    expect(r.ordem).toEqual([...antes.ordem, 'notas']);
+    expect(r.ordem).toEqual([...antes.ordem, 'notas', 'satisfacao']);
     expect(r.escondidos).toEqual(['agenda']);
     expect(r).toMatchObject({ meus: { agenda: true }, tamanhos: { alunos: 3 } });
   });
@@ -298,7 +298,7 @@ describe('aniversários como bloco do painel', () => {
 
   it('quem já tinha layout salvo recebe o bloco no fim, visível', () => {
     const r = normalizarPreferencias({ painelDoInicio: { ordem: ['alunos', 'agenda'], escondidos: ['treinos'] } }).painelDoInicio;
-    expect(r.ordem.slice(-2)).toEqual(['aniversarios', 'notas']);
+    expect(r.ordem.slice(-3)).toEqual(['aniversarios', 'notas', 'satisfacao']);
     expect(r.escondidos).toEqual(['treinos']);
   });
 
