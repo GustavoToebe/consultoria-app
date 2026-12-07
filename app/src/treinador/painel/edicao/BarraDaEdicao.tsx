@@ -8,6 +8,7 @@ import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../../tema/token
 import { Botao } from '../../../ui/Botao';
 import { AvisoSairSemSalvar } from '../../../ui/GuardaDeSaida';
 import { RodapeDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { useNoPainelDoTreinador } from '../../../ui/painelDoTreinador';
 import { useRegistroDoRodapeFixo } from '../../../ui/rodapeFixoDaPagina';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
@@ -33,7 +34,7 @@ export function BarraDaEdicao({ alteracoes, aoRestaurar, aoCancelar, aoSalvar }:
   const { width } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const [pergunta, setPergunta] = useState<'restaurar' | 'cancelar' | null>(null);
-  const larguraBarra = larguraMaximaDoConteudo(LARGURA_LISTA, preferencias.larguraConteudo);
+  const larguraBarra = larguraMaximaDoConteudo(LARGURA_LISTA, preferencias.larguraConteudo, useNoPainelDoTreinador());
   // A região existe desde o começo (a que nasce junto com o texto muitas vezes não é lida).
   const status = <View role="status" accessibilityLiveRegion="polite" aria-live="polite"><Texto variante="suave">{textoDaBarra(alteracoes)}</Texto></View>;
   const restaurar = <Botao rotulo="Restaurar padrão" rotuloAcessivel="Restaurar padrão do Início" tipo="fantasma" aoTocar={() => setPergunta('restaurar')} />;
