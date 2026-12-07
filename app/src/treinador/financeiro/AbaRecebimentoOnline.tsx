@@ -3,7 +3,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { buscarOvertrainingPay } from '../../api/financeiroOvertrainingPay';
 import { buscarRecebimentoOnline } from '../../api/rotas';
-import { arranjoDoRecebimento, descricaoDasIntegracoes } from '../../dominio/recebimento';
+import { arranjoDoRecebimento, descricaoDasIntegracoes, type LugarDaAba } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -23,15 +23,16 @@ import { ProvedorDoSalvar, RodapeDoRecebimento } from './SalvarDoRecebimento';
 /**
  * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11): da faixa larga em diante, três colunas da mesma altura,
  * formas de recebimento (480, com a homologação do Overtraining Pay embaixo) | integrações externas (as que estão na instalação,
- * lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo, uma coluna nessa ordem (`arranjoDoRecebimento`). As integrações
+ * lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo, uma coluna nessa ordem (`arranjoDoRecebimento`;
+ * dentro de Configurações, `lugar="configuracoes"`, as três colunas entram sempre que a largura útil as comporta). As integrações
  * só recolhem no celular. Aqui moram as buscas das integrações (cada uma com o próprio endpoint) e o rodapé único: qualquer
  * alteração faz aparecer "Alterações não salvas · Descartar · Salvar", que salva em sequência só o que mudou
  * (`SalvarDoRecebimento`).
  */
-export function AbaRecebimentoOnline({ podeAlterar }: { podeAlterar: boolean }) {
+export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { podeAlterar: boolean; lugar?: LugarDaAba }) {
   const { recebimentoOnlineHabilitado, overtrainingPayHabilitado, kiwifyHabilitada } = useSessao();
   const { faixa, largura } = useAreaDaTela();
-  const arranjo = arranjoDoRecebimento(faixa, largura);
+  const arranjo = arranjoDoRecebimento(faixa, largura, lugar);
   const carga = useCarregar(recebimentoOnlineHabilitado ? 'recebimento-online' : null, () => buscarRecebimentoOnline());
   const cargaOvertrainingPay = useCarregar(overtrainingPayHabilitado ? 'overtraining-pay' : null, () => buscarOvertrainingPay());
   const { dados } = carga;

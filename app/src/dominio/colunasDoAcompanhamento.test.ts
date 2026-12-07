@@ -1,5 +1,5 @@
 import {
-  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA,
+  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, CICLO_MINIMO, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA,
 } from './colunasDoAcompanhamento';
 
 describe('colunasDoAcompanhamento', () => {
@@ -10,15 +10,16 @@ describe('colunasDoAcompanhamento', () => {
     expect(colunasDoAcompanhamento(2800, false)).toEqual({ tipo: 'uma' });
   });
 
-  it('de 900 a 1519: Atualização e Peso em 460 e o ciclo no resto', () => {
-    expect(AREA_DAS_TRES_COLUNAS).toBe(1520);
+  it('de 900 a 1307: Atualização e Peso em 460 e o ciclo no resto', () => {
+    expect(AREA_DAS_TRES_COLUNAS).toBe(1308);
     expect(colunasDoAcompanhamento(900, true)).toEqual({ tipo: 'duas', esquerda: 460 });
-    expect(colunasDoAcompanhamento(1348, true)).toEqual({ tipo: 'duas', esquerda: 460 });
-    expect(colunasDoAcompanhamento(1519, true)).toEqual({ tipo: 'duas', esquerda: 460 });
+    expect(colunasDoAcompanhamento(1188, true)).toEqual({ tipo: 'duas', esquerda: 460 });
+    expect(colunasDoAcompanhamento(1307, true)).toEqual({ tipo: 'duas', esquerda: 460 });
   });
 
-  it('a partir de 1520: três colunas, a prévia sempre em 440 (os quatro chips numa linha) e o ciclo com o resto', () => {
-    expect(colunasDoAcompanhamento(1520, true)).toEqual({ tipo: 'tres', esquerda: 460, ciclo: 572, previa: 440 });
+  it('a partir de 1308 (1920 dentro de Configurações mede ~1348): três colunas, a prévia sempre em 440 e o ciclo com o resto', () => {
+    expect(colunasDoAcompanhamento(1308, true)).toEqual({ tipo: 'tres', esquerda: 460, ciclo: 360, previa: 440 });
+    expect(colunasDoAcompanhamento(1348, true)).toEqual({ tipo: 'tres', esquerda: 460, ciclo: 400, previa: 440 });
     expect(colunasDoAcompanhamento(1800, true)).toEqual({ tipo: 'tres', esquerda: 460, ciclo: 852, previa: 440 });
     expect(colunasDoAcompanhamento(2804, true)).toEqual({ tipo: 'tres', esquerda: 460, ciclo: 1856, previa: LARGURA_DA_PREVIA });
   });
@@ -29,7 +30,7 @@ describe('colunasDoAcompanhamento', () => {
       expect(c.tipo).toBe(l < AREA_DAS_DUAS_COLUNAS ? 'uma' : l < AREA_DAS_TRES_COLUNAS ? 'duas' : 'tres');
       if (c.tipo !== 'tres') continue;
       expect(c.previa).toBe(LARGURA_DA_PREVIA);
-      expect(c.ciclo).toBeGreaterThanOrEqual(572);
+      expect(c.ciclo).toBeGreaterThanOrEqual(CICLO_MINIMO);
       expect(c.esquerda + c.ciclo + c.previa + 48).toBe(l);
     }
   });
@@ -52,5 +53,9 @@ describe('fasesPorLinha', () => {
       expect(caixa).toBeGreaterThanOrEqual(250);
       expect(caixa).toBeLessThanOrEqual(930);
     }
+  });
+
+  it('o ciclo mínimo das três colunas (360, grade de 320) põe uma fase por linha', () => {
+    expect(fasesPorLinha(CICLO_MINIMO - 2 * 20)).toBe(1);
   });
 });

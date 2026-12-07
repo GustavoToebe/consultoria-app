@@ -21,7 +21,7 @@ interface Props {
 
 /**
  * Formulário com prévia ao vivo das telas da consultoria (Marca e Contato, 28/11). Pela largura MEDIDA da área
- * (`arranjoDaMarca`, ~1600): `larga`, o formulário numa coluna à esquerda e a prévia no resto, num cartão fixo ao rolar
+ * (`arranjoDaMarca`, a partir de 1308: o formulário, o vão e a prévia mínima): `larga`, o formulário numa coluna à esquerda e a prévia no resto, num cartão fixo ao rolar
  * com a altura da coluna do formulário (sem passar da janela); `empilhado`, a prévia embaixo dos cartões, antes do
  * salvar. Sem medida, nenhuma prévia (não pisca). O formulário mora sempre no mesmo invólucro: trocar de arranjo não o
  * remonta nem perde o foco.

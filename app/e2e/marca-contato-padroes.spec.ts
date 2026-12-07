@@ -60,9 +60,10 @@ test('Marca: a prévia muda ao vivo com o tema, o "Ver em", a cor e o nome; PDF 
   await expect(pdf).toBeVisible();
   for (const titulo of ['Identidade', 'Cor da marca', 'Fonte do nome', 'Tema padrão', 'Prévia']) await expect(page.getByRole('heading', { level: 2, name: titulo, exact: true })).toBeVisible();
   for (const fora of ['Contato', 'Acompanhamento', 'Redes sociais']) await expect(page.getByRole('heading', { name: fora, exact: true })).toHaveCount(0);
-  // 1920 de janela dentro de Configurações mede ~1348 (< 1600): a prévia fica embaixo do formulário, sem rolagem lateral.
+  // 1920 de janela dentro de Configurações mede ~1348 (≥ 1308 desde 07/12): a prévia fica ao lado do formulário, sem rolagem lateral.
+  await expect(page.getByTestId('coluna-da-previa')).toBeVisible();
   const formulario = await page.getByTestId('coluna-do-formulario').boundingBox();
-  expect((await inicio.boundingBox())!.y).toBeGreaterThan(formulario!.y + 200);
+  expect((await inicio.boundingBox())!.x).toBeGreaterThan(formulario!.x + formulario!.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // O remetente do e-mail vem de Contato.
   await expect(email).toContainText('De: Equipe Fictícia');
