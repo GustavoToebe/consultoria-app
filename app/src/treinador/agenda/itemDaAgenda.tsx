@@ -48,7 +48,7 @@ export interface ItemDeAniversario {
 export type ItemDaAgenda = ItemDoCalendario | ItemDeAniversario;
 
 /** O aniversariante de `GET /alunos/aniversariantes` como item, no dia de `hoje + diasAte`. */
-export function itemDeAniversario(a: AniversarianteDoAluno, hoje: string): ItemDeAniversario {
+export function itemDeAniversario(a: Omit<AniversarianteDoAluno, 'telefone'>, hoje: string): ItemDeAniversario {
   return {
     chave: `aniversario:${a.alunoId}`, origem: 'ANIVERSARIO', alunoId: a.alunoId, titulo: a.nome, data: somarDias(hoje, a.diasAte),
     cor: COR_DOS_ANIVERSARIOS, diaInteiro: true, cancelado: false,

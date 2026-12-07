@@ -21,12 +21,12 @@ const PAINEL: PainelTreinador = {
 
 const idDe = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ANIVERSARIANTES: AniversarianteDoAluno[] = [
-  { alunoId: idDe(101), nome: 'Aluna Fictícia Um', dia: 19, mes: 10, diasAte: 0 },
-  { alunoId: idDe(102), nome: 'Aluno Fictício Dois', dia: 20, mes: 10, diasAte: 1 },
-  { alunoId: idDe(103), nome: 'Aluna Fictícia Três', dia: 25, mes: 10, diasAte: 6 },
+  { alunoId: idDe(101), nome: 'Aluna Fictícia Um', dia: 19, mes: 10, diasAte: 0, telefone: '(11) 91234-5678' },
+  { alunoId: idDe(102), nome: 'Aluno Fictício Dois', dia: 20, mes: 10, diasAte: 1, telefone: '(21) 98765-4321' },
+  { alunoId: idDe(103), nome: 'Aluna Fictícia Três', dia: 25, mes: 10, diasAte: 6, telefone: null },
 ];
 /** 12 aniversariantes, um por dia a partir de hoje (19/10 a 30/10). */
-const DOZE: AniversarianteDoAluno[] = Array.from({ length: 12 }, (_, i) => ({ alunoId: idDe(200 + i), nome: `Pessoa Fictícia ${String.fromCharCode(65 + i)}`, dia: 19 + i, mes: 10, diasAte: i }));
+const DOZE: AniversarianteDoAluno[] = Array.from({ length: 12 }, (_, i) => ({ alunoId: idDe(200 + i), nome: `Pessoa Fictícia ${String.fromCharCode(65 + i)}`, dia: 19 + i, mes: 10, diasAte: i, telefone: null }));
 
 async function abrir(page: Page, { permissoes = PERMISSOES_TREINADOR, lista = ANIVERSARIANTES, preferencias, falhar }: { permissoes?: string[]; lista?: AniversarianteDoAluno[]; preferencias?: object; falhar?: () => boolean } = {}) {
   await fixarHoje(page);
@@ -63,6 +63,8 @@ for (const largura of [390, 1280]) {
       .toEqual(['Aluna Fictícia Um, hoje', 'Aluno Fictício Dois, amanhã', 'Aluna Fictícia Três, em 6 dias, domingo, 25/10']);
     // Nunca a idade nem o ano de nascimento.
     await expect(page.getByText(/\banos?\b|\b(19|20)\d\d\b/i)).toHaveCount(0);
+    // O telefone também não aparece na tela: só vira o link do botão.
+    await expect(page.getByText(/\d{4,5}-\d{4}/)).toHaveCount(0);
     // Padrão: 7 dias; o membro (sem acesso total) começa em "Meus".
     expect(pedidosDeAniversario(pedidos).at(-1)?.busca.toString()).toBe('dias=7&meus=true');
     expect(naoTratadas).toEqual([]);
@@ -98,6 +100,41 @@ for (const largura of [390, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${idDe(211)}$`));
     });
   }
+}
+
+for (const largura of [390, 1280]) {
+  test(`"Dar parabéns" abre o WhatsApp com a mensagem pronta; sem telefone, desabilitado com o motivo e sem alert (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const dialogos: string[] = [];
+    page.on('dialog', (d) => { dialogos.push(d.message()); void d.dismiss(); });
+    // O wa.me não é aberto de verdade: só se registra o endereço que o `window.open` receberia.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __abertas: string[] };
+      w.__abertas = [];
+      window.open = ((url?: string | URL) => { w.__abertas.push(String(url)); return null; }) as typeof window.open;
+    });
+    await abrir(page);
+    const abertas = () => page.evaluate(() => (window as unknown as { __abertas: string[] }).__abertas);
+    const com = page.getByRole('button', { name: 'Dar parabéns para Aluna Fictícia Um' });
+    const sem = page.getByRole('button', { name: 'Dar parabéns para Aluna Fictícia Três' });
+    await expect(com).toBeEnabled();
+    // Sem telefone: o botão fica, apagado, com o motivo escrito e lido (nunca some sem explicação).
+    await expect(sem).toBeDisabled();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Aluna Fictícia Três' }).getByText('Sem telefone cadastrado.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sem telefone cadastrado.', { exact: true })).toHaveCount(1);
+    // O botão não está dentro do link da ficha (dois alvos aninhados).
+    expect(await com.evaluate((e) => !!e.closest('a'))).toBe(false);
+    await com.click();
+    await expect.poll(abertas).toEqual([
+      `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
+    ]);
+    // Antes do dia (amanhã): o botão também está lá, com a mesma mensagem.
+    await page.getByRole('button', { name: 'Dar parabéns para Aluno Fictício Dois' }).click();
+    await expect.poll(async () => (await abertas()).length).toBe(2);
+    // Tocar no botão não abre a ficha.
+    await expect(page).toHaveURL(/\/treinador$/);
+    expect(dialogos).toEqual([]);
+  });
 }
 
 test('sem ALUNO_LER o bloco não existe, nem em Adicionar blocos, e nada é consultado', async ({ page }) => {
@@ -204,8 +241,8 @@ for (const largura of [390, 1280]) {
         expect(Math.abs(a.y - c.y)).toBeLessThan(2);
         if (n < 6) expect(a.height).toBeGreaterThan(c.height + 20);
       }
-      // O contrato da lista não traz o telefone do aluno (só nome e dia/mês): o "Dar parabéns" nunca aparece.
-      await expect(page.getByRole('button', { name: /parabéns/i })).toHaveCount(0);
+      // Um "Dar parabéns" por linha do cartão (sem telefone, desabilitado; ver o teste do WhatsApp abaixo).
+      await expect(page.getByRole('button', { name: /^Dar parabéns para / })).toHaveCount(Math.min(n, 5));
     });
   }
 

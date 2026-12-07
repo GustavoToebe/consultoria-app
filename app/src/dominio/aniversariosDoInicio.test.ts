@@ -1,4 +1,4 @@
-import { limiteDoCartaoDeAniversarios, quandoDoAniversario } from './aniversariosDoInicio';
+import { limiteDoCartaoDeAniversarios, linkDeParabensNoWhatsApp, mensagemDeParabens, quandoDoAniversario } from './aniversariosDoInicio';
 
 describe('aniversariosDoInicio', () => {
   it('limite pelo tamanho do bloco: P 3, M 5, G 10', () => {
@@ -15,5 +15,18 @@ describe('aniversariosDoInicio', () => {
     [26, 'Em 26 dias · sex. 01/01', 'em 26 dias, sexta-feira, 01/01', false],
   ] as const)('%i dias: "%s"', (dias, texto, falado, ehHoje) => {
     expect(quandoDoAniversario(dias, '2026-12-06')).toEqual({ texto, falado, ehHoje });
+  });
+
+  it('mensagem de parabéns: só o primeiro nome, a mesma qualquer que seja o dia', () => {
+    expect(mensagemDeParabens('  Ana Maria Fictícia ')).toBe('Feliz aniversário, Ana! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!');
+    expect(mensagemDeParabens('')).toBe('Feliz aniversário! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!');
+    expect(mensagemDeParabens(null)).toBe(mensagemDeParabens(undefined));
+  });
+
+  it('link do WhatsApp: com telefone válido leva a mensagem codificada; sem telefone ou inválido, null', () => {
+    expect(linkDeParabensNoWhatsApp('Ana Fictícia', '(11) 91234-5678'))
+      .toBe(`https://wa.me/5511912345678?text=${encodeURIComponent(mensagemDeParabens('Ana Fictícia'))}`);
+    expect(linkDeParabensNoWhatsApp('Ana Fictícia', null)).toBeNull();
+    expect(linkDeParabensNoWhatsApp('Ana Fictícia', '123')).toBeNull();
   });
 });

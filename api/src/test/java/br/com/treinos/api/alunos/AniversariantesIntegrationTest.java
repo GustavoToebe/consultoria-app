@@ -72,11 +72,31 @@ class AniversariantesIntegrationTest extends AbstractIntegrationTest {
         assertThat(nomes(treinador, "?dias=15")).containsExactly("Aluno 0", "Aluno 1", "Aluno 3", "Aluno 7", "Aluno 8", "Aluno 15");
 
         JsonNode hojeNode = api.get(ROTA + "?dias=0", treinador, 200).get(0);
-        assertThat(hojeNode.propertyNames()).containsExactlyInAnyOrder("alunoId", "nome", "dia", "mes", "diasAte");
+        assertThat(hojeNode.propertyNames()).containsExactlyInAnyOrder("alunoId", "nome", "dia", "mes", "diasAte", "telefone");
         assertThat(hojeNode.path("dia").asInt()).isEqualTo(hoje.getDayOfMonth());
         assertThat(hojeNode.path("mes").asInt()).isEqualTo(hoje.getMonthValue());
         assertThat(hojeNode.path("diasAte").asInt()).isZero();
         assertThat(api.get(ROTA + "?dias=7", treinador, 200).get(3).path("diasAte").asInt()).isEqualTo(7);
+    }
+
+    /** O telefone sai do usuário do aluno (com acesso) ou do cadastro (sem acesso); sem telefone vem nulo; outra consultoria não vê. */
+    @Test
+    void trazOTelefoneDoCadastroOuDoUsuarioENuloQuandoNaoHaEOutraConsultoriaNaoVe() throws Exception {
+        String data = MonthDay.from(hoje.plusDays(1)).atYear(ANO_BASE).toString();
+        api.post("/alunos", treinador, Map.of("nome", "Ana sem acesso", "dataNascimento", data, "telefone", "11912345678"), 200);
+        api.post("/alunos", treinador, Map.of("nome", "Bia sem telefone", "dataNascimento", data), 200);
+        UUID comAcesso = UUID.fromString(criar(treinador, "Caio com acesso", 1));
+        api.convidarEEntrar(treinador, comAcesso);
+        banco.update("update usuario set telefone = '(21) 98765-4321' where id = (select usuario_id from aluno where id = ?)", comAcesso);
+
+        Map<String, String> telefones = new LinkedHashMap<>();
+        api.get(ROTA + "?dias=3", treinador, 200).forEach(a -> telefones.put(a.path("nome").asString(), a.path("telefone").asString(null)));
+        assertThat(telefones).containsEntry("Ana sem acesso", "(11) 91234-5678")
+                .containsEntry("Bia sem telefone", null)
+                .containsEntry("Caio com acesso", "(21) 98765-4321");
+
+        JsonNode outra = api.novoTreinador();
+        assertThat(api.get(ROTA + "?dias=3", outra, 200)).isEmpty();
     }
 
     /** O cartão Agenda pede até o fim da janela (37 dias no máximo): qualquer valor de 0 a 38 vale e 39 é recusado (400 {@code DIAS_INVALIDOS}). */

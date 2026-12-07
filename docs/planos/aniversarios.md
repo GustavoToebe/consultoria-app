@@ -1,6 +1,6 @@
 # Aniversários no Início do treinador (C08)
 
-Situação: Em andamento (Onda 2F da sessão de 17/11/2026) · Onde: main · Atualizado: 17/11/2026 · Base: `e6537dc3`
+Situação: Em andamento (Onda 2F da sessão de 17/11/2026; botão "Dar parabéns" em 07/12/2026, branch `front/dar-parabens`, sem push) · Onde: main · Atualizado: 07/12/2026 · Base: `e6537dc3` (botão: `07479250`)
 
 Fonte: decisões do Gustavo de 17/11/2026. Validade: vale enquanto `aluno.data_nascimento` (V070) existir e o Início do treinador for a tela de entrada.
 
@@ -14,16 +14,17 @@ O treinador vê no Início quem faz aniversário nos próximos dias, para lembra
 | D2 | Quem vê | só com a permissão `ALUNO_LER`; fonte `aluno.data_nascimento` (V070) | Gustavo, 17/11 |
 | D3 | Janela | N = 0, 3, 7 ou 15 dias; preferência do aparelho, como `diasSemRegistro` em `dominio/configuracoes.ts` | Gustavo, 17/11. **03/12: a API aceita qualquer N de 0 a 38** (o cartão Agenda do Início pede até o fim do mês; `aniversarios-ate-o-fim-do-mes-03-12.md`); o bloco Aniversários segue oferecendo 0, 3, 7 e 15 |
 | D4 | Configuração | ~~item no hub de Configurações leva a essa escolha~~ · o item saiu em 26/11 (T-308 de [ajustes-de-26-11.md](ajustes-de-26-11.md)); a opção segue no bloco do Início | Gustavo, 17/11; item removido na sessão de 26/11 |
-| D5 | Sem envio ao aluno | nada de mensagem, e-mail ou WhatsApp | Gustavo, 17/11 |
+| D5 | Sem envio ao aluno | o app e a API nunca enviam mensagem, e-mail ou WhatsApp. **07/12 (D8):** o treinador pode abrir o WhatsApp com o texto pronto e enviar ele mesmo; abrir o link não quer dizer que foi enviado | Gustavo, 17/11 |
 | D6 | LGPD | a data de nascimento nunca vai a log nem a auditoria | Gustavo, 17/11 |
 | D7 | Sem compatibilidade | sem flag; é tela nova | regra do projeto |
+| D8 | "Dar parabéns" (07/12) | cada linha do cartão e da lista "Ver todos" tem um botão que abre o WhatsApp com a mensagem pronta; o treinador é quem envia. A API passa a devolver o `telefone` (o mesmo que a ficha já dá com `ALUNO_LER`). Sem telefone válido o botão fica desabilitado com o motivo "Sem telefone cadastrado." | Gustavo, 07/12 |
 
 ## Contrato da API
 `GET /alunos/aniversariantes?dias=<0|3|7|15>&meus=<true|false>` (`AniversariantesController`, `@PreAuthorize("hasAuthority('PERM_ALUNO_LER')")`).
 - `dias` obrigatório; fora de 0, 3, 7 ou 15 (ou ausente, ou não numérico) = 400. `meus=true` = só os alunos do responsável autenticado, como "Meus alunos".
-- Resposta: lista, do mais próximo ao mais distante (empate por nome), de `{alunoId, nome, dia, mes, diasAte}` (`diasAte` 0 = hoje, em Brasília). Nunca ano nem idade: a consulta JPQL (`AlunoRepository.nascimentosSemAnoDoEscopo`) já extrai só dia e mês, o ano não sai do banco.
+- Resposta: lista, do mais próximo ao mais distante (empate por nome), de `{alunoId, nome, dia, mes, diasAte, telefone}` (`diasAte` 0 = hoje, em Brasília; `telefone` é o do usuário do aluno ou, sem acesso, o guardado no cadastro, e `null` se não há: a mesma regra e a mesma permissão `ALUNO_LER` de `AlunoDetalhe.telefone`, então nenhum dado novo é aberto). Nunca ano nem idade: a consulta JPQL (`AlunoRepository.nascimentosSemAnoDoEscopo`) já extrai só dia e mês, o ano não sai do banco.
 - Escopo: alunos ativos, não anonimizados e com data de nascimento, da consultoria da sessão (`@TenantId`). Outra consultoria não aparece (lista vazia, sem 404: a rota não recebe id).
-- Não é auditado; `NascimentoSemAno` esconde nome e data no `toString`; nada vai a log (D6).
+- Não é auditado; `NascimentoSemAno` e `Aniversariante` escondem nome, telefone e data no `toString`; nada vai a log (D6).
 - 29/02: em ano não bissexto comemora em 28/02 (`MonthDay.atYear` na API, a mesma regra em `dominio/aniversariosDosAlunos.ts`).
 
 ## Passos
@@ -31,13 +32,15 @@ O treinador vê no Início quem faz aniversário nos próximos dias, para lembra
 - [x] 2. Cartão "Aniversários" no Início do treinador, preferência `diasAniversario` (0, 3, 7 ou 15; padrão 7) escolhida em Ajustes e item "Aniversários dos alunos" no hub de Configurações (o item saiu em 26/11, ver D4) — feito em `b9a6c3bf`. Cartão fora da grade e do "Editar" (`shortcut` em `BlocoAniversarios.tsx`); e2e escrito em `app/e2e/aniversarios.spec.ts`, ainda não rodado (Onda 5) · commit: `b9a6c3bf`
 - [x] 3. Revisão independente (data de nascimento, LGPD) — feita em 17/11: sem vazamento de ano ou idade nem quebra de autorização; ajustes pequenos aplicados (toString do record, espera da preferência no Início); lacunas de teste (sem responsável com `meus`, anonimizado isolado, espera do pedido no e2e) ficam para a Onda 5 · commit: `b9a6c3bf` e `8c35e28e`
 
+- [x] 4. "Dar parabéns" (D8, 07/12): API com `telefone` (`left join Usuario` + `coalesce` com `telefoneSemAcesso`, sem migration), regra pura em `dominio/aniversariosDoInicio.ts` (`mensagemDeParabens`, `linkDeParabensNoWhatsApp`, `MOTIVO_SEM_TELEFONE_PARA_PARABENS`) com teste, botão por linha em `BlocoAniversarios` (irmão do link da ficha, rótulo acessível "Dar parabéns para {nome}", desabilitado com o motivo, sem `alert()`), `BlocoAniversarios.test.tsx` e `e2e/aniversarios.spec.ts` · commit: ver `git log` da branch `front/dar-parabens`
+
 ## Critérios de aceite
 - Sem `ALUNO_LER` o bloco não aparece e a API não devolve data.
 - Nenhum log, auditoria ou resposta de erro contém a data; a tela mostra só dia/mês.
 - Teste cobre N = 0, 3, 7, 15, virada de ano e 29/02.
 
 ## Fora do escopo
-- Aviso ou mensagem ao aluno; mostrar a idade; exportar a lista.
+- Envio automático de mensagem ao aluno (o "Dar parabéns" só abre o WhatsApp para o treinador enviar); mostrar a idade (depende da decisão D1); exportar a lista. O limite do cartão no tamanho Grande segue 10.
 
 ## O que ficou para trás
 - (nada ainda)

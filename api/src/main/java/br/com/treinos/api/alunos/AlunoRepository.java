@@ -120,7 +120,8 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
      * ({@code @TenantId} limita à consultoria da sessão). O ano nunca sai da consulta (D1 do plano de aniversários).
      */
     @Query("select new br.com.treinos.api.alunos.NascimentoSemAno(a.id, a.nome, extract(month from a.dataNascimento), "
-            + "extract(day from a.dataNascimento)) from Aluno a where a.ativo = true and a.anonimizadoEm is null "
+            + "extract(day from a.dataNascimento), coalesce(u.telefone, a.telefoneSemAcesso)) from Aluno a "
+            + "left join Usuario u on u.id = a.usuarioId where a.ativo = true and a.anonimizadoEm is null "
             + "and a.dataNascimento is not null and (:responsavelId is null or a.responsavelId = :responsavelId)")
     List<NascimentoSemAno> nascimentosSemAnoDoEscopo(UUID responsavelId);
 

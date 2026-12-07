@@ -61,7 +61,7 @@ const MES: Cenario = {
     compromisso(6, '2026-12-22', '09:00', '10:00', ['Hugo Fictício']),
   ],
   eventos: [evento(1, '2026-12-05', 'Congresso fictício'), evento(2, '2026-12-11', 'Dentista fictício', '08:00', '09:00')],
-  aniversariantes: [{ alunoId: id('a', 900), nome: 'Iara Fictícia', dia: 7, mes: 12, diasAte: 6 }],
+  aniversariantes: [{ alunoId: id('a', 900), nome: 'Iara Fictícia', dia: 7, mes: 12, diasAte: 6, telefone: null }],
 };
 /** Quinta, 10/12, sem nada hoje. */
 const HOJE_VAZIO: Cenario = {
