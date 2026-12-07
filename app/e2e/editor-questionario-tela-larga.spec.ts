@@ -157,10 +157,10 @@ async function rodaDoMouse(page: Page, dy: number) {
 }
 
 /**
- * Regra das colunas (Gustavo, 07/12, 2ª decisão, `colunasDoQuestionario`): índice de 240, vãos fixos de 24, formulário
- * flexível até 1000 e prévia de 520 a 720; o que passar disso fica como respiro à direita (o conjunto não se centraliza e
- * continua colado ao menu). A barra tem a largura do conjunto, com o Publicar na borda da prévia. Em Limitada o bloco
- * (a área) para em 1800, centralizado (preferência), e as colunas seguem a mesma regra dentro dele.
+ * Regra das colunas (regra "sem faixa vazia", 07/12, `colunasDoQuestionario`, que substitui os tetos de 1000 e 720 da 2ª
+ * decisão): índice de 240, vãos fixos de 24 e o resto por PROPORÇÃO (formulário 1,2 para a prévia 1, prévia de no mínimo
+ * 420), sem teto e sem sobra à direita. A barra vai até a borda da prévia (= a do bloco). Em Limitada o bloco (a área)
+ * para em 1800, centralizado (preferência), e as colunas ocupam o bloco todo.
  * Medidas na página: área = largura da rolagem menos o recuo computado (não fixamos menu, barra de rolagem nem recuo, que
  * vira 48 a partir de 2400 de área).
  */
@@ -175,11 +175,11 @@ async function abrirNaPreferencia(page: Page, qual: (typeof EDITORES)[number], l
 }
 
 // 1600 (~1313 de área), 1920, 2560 e 3440 caem nas três colunas. Automática: o bloco é a área, colado ao menu; Limitada:
-// 1800 centralizado (a partir de ~1800 de área, 2560 e 3440). Em 2560 e 3440 sobra respiro à direita do conjunto.
+// 1800 centralizado (a partir de ~1800 de área, 2560 e 3440). Em nenhum caso sobra faixa à direita do conjunto.
 for (const largura of [1600, 1920, 2560, 3440]) {
   for (const preferencia of ['AUTOMATICA', 'LIMITADA'] as const) {
     for (const qual of EDITORES) {
-      test(`${largura} px, ${preferencia}, ${qual}: colunas + vãos + respiro + margens = área, formulário até 1000, prévia de 520 a 720 e cabeçalho com a largura do corpo`, async ({ page }) => {
+      test(`${largura} px, ${preferencia}, ${qual}: colunas + vãos + margens = área (sem faixa à direita), formulário e prévia por proporção e cabeçalho com a largura do corpo`, async ({ page }) => {
         await abrirNaPreferencia(page, qual, largura, preferencia);
         await expect(previa(page)).toBeVisible();
         await expect(indice(page)).toBeVisible();
@@ -205,17 +205,18 @@ for (const largura of [1600, 1920, 2560, 3440]) {
           // Colunas + vãos + margens = área (a fração do `onLayout` fica no fim da linha: menos de 1 px).
           const soma = m.margemEsquerda + i.width + vaos + p.width + editor.width + (m.bloco.x + m.bloco.largura - direitaDasColunas) + m.margemDireita;
           expect(Math.abs(soma - m.area)).toBeLessThanOrEqual(1);
-          // O que sobra do conjunto é o respiro à direita (a regra pura diz quanto); sem sobra enquanto o formulário cresce.
+          // As colunas chegam ao fim do bloco: só a fração do `onLayout` (a regra pura diz quanto) fica à direita.
           const esperado = colunasDoQuestionario(m.bloco.largura, 'tres');
           expect(Math.abs(m.bloco.x + m.bloco.largura - direitaDasColunas - esperado.sobra)).toBeLessThanOrEqual(1.5);
+          expect(m.bloco.x + m.bloco.largura - direitaDasColunas).toBeLessThanOrEqual(1.5);
           // O botão Publicar (barra) termina onde termina a prévia.
           expect(Math.abs(publicar.x + publicar.width - direitaDasColunas)).toBeLessThanOrEqual(2);
-          // Larguras: índice 240, vãos 24, formulário até 1000 e prévia de 520 a 720.
+          // Larguras: índice 240, vãos 24, prévia de 420 para cima e formulário na proporção de 1,2 para 1.
           expect(Math.round(i.width)).toBe(240);
           expect(Math.round(vaos)).toBe(48);
-          expect(p.width).toBeGreaterThanOrEqual(519);
-          expect(p.width).toBeLessThanOrEqual(721);
-          expect(editor.width).toBeLessThanOrEqual(1001);
+          expect(p.width).toBeGreaterThanOrEqual(419);
+          expect(editor.width / p.width).toBeGreaterThan(1.1);
+          expect(editor.width / p.width).toBeLessThan(1.3);
           expect(Math.abs(editor.width - esperado.editor)).toBeLessThanOrEqual(1.5);
           expect(Math.abs(p.width - esperado.previa)).toBeLessThanOrEqual(1.5);
         }).toPass({ timeout: 5_000 });
@@ -224,9 +225,9 @@ for (const largura of [1600, 1920, 2560, 3440]) {
   }
 }
 
-// 07/12 (Gustavo, 2ª decisão): formulário com teto de 1000 e prévia até 720. Em 3440 o conjunto para aí e o resto da área
-// fica como respiro à direita, sem centralizar; a barra tem a largura do conjunto e o Publicar termina na borda da prévia.
-test('3440 px, Automática: formulário em 1000, prévia em 720 e o resto vira respiro à direita, sem centralizar', async ({ page }) => {
+// 07/12 (regra "sem faixa vazia"): em 3440 o conjunto ocupa a área toda, sem teto no formulário nem na prévia e sem faixa
+// à direita; a barra vai até a borda da prévia e o Publicar termina nela.
+test('3440 px, Automática: formulário e prévia crescem por proporção e ocupam a área toda, sem faixa à direita', async ({ page }) => {
   await abrirNaPreferencia(page, 'anamnese', 3440, 'AUTOMATICA');
   await expect(previa(page)).toBeVisible();
   await expect(async () => {
@@ -238,13 +239,13 @@ test('3440 px, Automática: formulário em 1000, prévia em 720 e o resto vira r
     const publicar = (await page.getByRole('button', { name: PUBLICAR.anamnese, exact: true }).boundingBox())!;
     expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
     expect(m.margemEsquerda).toBeLessThanOrEqual(1);
-    expect(Math.round(p.width)).toBe(720);
-    expect(Math.round(editor.width)).toBe(1000);
     expect(Math.abs(i.x - m.bloco.x)).toBeLessThanOrEqual(1);
-    // Conjunto = 240 + 24 + 1000 + 24 + 720; o respiro à direita é o resto da área.
-    expect(Math.abs(p.x + p.width - (m.bloco.x + 240 + 24 + 1000 + 24 + 720))).toBeLessThanOrEqual(1.5);
-    expect(m.bloco.x + m.bloco.largura - (p.x + p.width)).toBeGreaterThan(500);
-    // A barra acompanha o conjunto (não a área toda) e o Publicar fica na borda da prévia.
+    // Sem teto: o formulário passa de 1000 e a prévia de 720.
+    expect(editor.width).toBeGreaterThan(1000);
+    expect(p.width).toBeGreaterThan(720);
+    // A prévia termina onde o bloco termina.
+    expect(m.bloco.x + m.bloco.largura - (p.x + p.width)).toBeLessThanOrEqual(1.5);
+    // A barra vai até a borda da prévia e o Publicar fica nela.
     expect(Math.abs(publicar.x + publicar.width - (p.x + p.width))).toBeLessThanOrEqual(2);
     expect(barra.x + barra.width).toBeGreaterThanOrEqual(p.x + p.width - 1);
   }).toPass({ timeout: 5_000 });

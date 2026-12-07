@@ -88,29 +88,34 @@ async function semRolagemHorizontal(page: Page) {
 }
 /** A faixa de largura chega depois do primeiro desenho: cada conferência repete até o layout assentar. */
 const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ timeout: 10_000 });
-const blocoDoInicio = (page: Page, nome: string) => page.getByRole('heading', { name: nome, level: 2, exact: true }).first();
 const grupo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, level: 2, exact: true });
 
-// tela larga: revisão (24/11): o Início ganha a 6ª coluna em 2560 (antes as linhas de 5 colunas fechavam em 4).
-for (const [largura, altura, mesmaLinha] of [[1920, 1080, false], [2560, 1440, true], [3440, 1440, true]] as const) {
-  test(`Início ${largura} px: Agenda ${mesmaLinha ? 'na mesma linha' : 'abaixo'} de Atualizações`, async ({ page }) => {
+// tela larga: revisão (24/11): o Início ganha a 6ª coluna em 2560. Desde 07/12 são colunas independentes (sem faixa vazia na
+// vertical): a primeira linha tem uma coluna cheia (5 em 1920, 6 em 2560 e 3440) e o bloco seguinte sobe para a coluna mais
+// baixa, em vez de esperar a linha acabar; o tamanho Pequeno/Médio/Grande só vale uma coluna, salvo o que pede a grade toda.
+for (const [largura, altura, colunas] of [[1920, 1080, 5], [2560, 1440, 6], [3440, 1440, 6]] as const) {
+  test(`Início ${largura} px: ${colunas} colunas independentes, o próximo bloco sobe para a coluna mais baixa`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, altura);
     await page.goto('/treinador');
     await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
     await assentado(async () => {
-      const atualizacoes = await caixa(blocoDoInicio(page, 'Atualizações'));
-      const agenda = await caixa(blocoDoInicio(page, 'Agenda'));
-      if (mesmaLinha) {
-        expect(Math.abs(agenda.y - atualizacoes.y)).toBeLessThan(4);
-        expect(agenda.x).toBeGreaterThan(atualizacoes.x);
-      } else {
-        expect(agenda.y).toBeGreaterThan(atualizacoes.y + 100);
+      const blocos = await page.locator('[data-testid^="bloco-do-inicio-"]').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), base: Math.round(r.bottom) };
+      }));
+      expect(blocos.length).toBeGreaterThanOrEqual(8);
+      const topo = Math.min(...blocos.map((b) => b.y));
+      const primeira = blocos.filter((b) => Math.abs(b.y - topo) < 4);
+      expect(primeira).toHaveLength(colunas);
+      // Colunas de larguras iguais (sem teto): a mesma largura em todas, até 2 px de arredondamento.
+      const larguras = primeira.map((b) => b.w);
+      expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThanOrEqual(2);
+      // Cada bloco que não abre uma coluna começa logo abaixo (16 px) de outro da mesma coluna.
+      for (const b of blocos.filter((x) => Math.abs(x.y - topo) >= 4)) {
+        const acima = blocos.filter((o) => Math.abs(o.x - b.x) < 4 && o.base <= b.y + 1).sort((p, q) => q.base - p.base)[0];
+        expect(acima, `bloco em ${b.x},${b.y} sem bloco acima`).toBeDefined();
+        expect(b.y - acima.base).toBeLessThanOrEqual(18);
       }
-      // Sem cartão sozinho na última linha: com 6 colunas Alunos desce para junto de Aniversários (o último, Médio, 25/11);
-      // em 1920 (5 colunas) Alunos fica na linha de Recebido.
-      const vizinho = await caixa(blocoDoInicio(page, mesmaLinha ? 'Aniversários' : 'Recebido e lançamentos'));
-      const alunos = await caixa(blocoDoInicio(page, 'Alunos'));
-      expect(Math.abs(alunos.y - vizinho.y)).toBeLessThan(4);
     });
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);

@@ -232,16 +232,19 @@ test('Importação › planilha completa em 3440 px: o passo atual das etapas e 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Importação › nova importação em 3440 px para em 1400 px à esquerda; a assistida ocupa a largura toda, com a coluna do resumo', async ({ page }) => {
+test('Importação › nova importação em 3440 px ocupa a área toda (sem teto de 1400 px); a assistida ocupa a largura toda, com a coluna do resumo', async ({ page }) => {
   const { errosDaPagina } = await abrirImportacao(page, 3440);
   await page.goto('/treinador/importacao/nova');
   const h1 = await caixa(page.getByRole('heading', { level: 1 }));
   // Entrada única (26/11): o cartão do arquivo é o primeiro da etapa 1; mede a área do arquivo (o botão dela ocupa a largura).
   const planilha = await caixa(page.getByRole('button', { name: 'Escolher arquivo' }));
   expect(planilha.x).toBeLessThan(h1.x + 60);
-  expect(planilha.x + planilha.width - h1.x).toBeLessThanOrEqual(TETO);
+  // Regra "sem faixa vazia" (07/12): a área do arquivo vai até o respiro da borda direita (48 px na ultralarga) mais o recuo do
+  // cartão (~53 px), não para em 1400.
+  expect(planilha.x + planilha.width - h1.x).toBeGreaterThan(TETO);
+  expect(3440 - (planilha.x + planilha.width)).toBeLessThanOrEqual(48 + 64);
   const cancelar = await caixa(page.getByRole('button', { name: 'Cancelar' }));
-  expect(cancelar.x + cancelar.width - h1.x).toBeLessThanOrEqual(TETO);
+  expect(cancelar.x).toBeGreaterThanOrEqual(h1.x);
 
   // Assistida (25/11): sem a faixa vazia à direita; da faixa larga em diante o resumo fica numa coluna de 360 px ao lado.
   await page.goto('/treinador/importacao/assistida');
