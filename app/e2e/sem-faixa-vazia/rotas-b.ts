@@ -1,0 +1,85 @@
+import { fixarHoje } from '../aluno';
+import type { RotaDoPainel } from './tipos';
+import { PLANO_ID, ROTAS_DOS_EDITORES } from './dados-b/editores';
+import { rotasDoFinanceiroB } from './dados-b/financeiro';
+import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
+import { ROTAS_IMPORTACAO } from './dados-b/importacao';
+import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
+import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
+
+const PLANEJAMENTO = 'treinador/planejamento/index';
+const MODELO_ID = 'treinador/planejamento/modelo/[id]';
+const QUESTIONARIO = 'treinador/planejamento/questionario/[id]';
+
+const planejamento = (aba: string, pronta: RegExp): RotaDoPainel =>
+  ({ arquivo: PLANEJAMENTO, nome: `Planejamento · ${aba}`, caminho: `/treinador/planejamento?aba=${aba.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+const modelo = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
+  ({ arquivo: MODELO_ID, nome: `Modelo · ${nome}`, caminho: `/treinador/planejamento/modelo/${id}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
+  ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
+// Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
+const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
+  ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
+const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
+  ({ arquivo: 'treinador/interessados', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
+
+/** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Documentos e Importação. */
+export const ROTAS_B: RotaDoPainel[] = [
+  // ---- Planejamento: uma entrada por aba ----
+  planejamento('Treino', /^Semana fictícia/),
+  planejamento('Dieta', /^Dieta fictícia/),
+  planejamento('Pacotes', /^Pacote fictício/),
+  planejamento('Mobilidade', /^Mobilidade fictícia/),
+  planejamento('Atualização', /^Check-in fictícia/),
+  planejamento('Anamnese', /^Anamnese fictícia/),
+  planejamento('Inscrição', /^Inscrição fictícia/),
+
+  // ---- Editor de modelo: uma entrada por tipo ----
+  modelo('Semana de treino', MODELO.PLANO_TREINO.id, 'Peito e tríceps'),
+  modelo('Dia de treino', MODELO.SESSAO_TREINO.id, /Supino reto com barra/),
+  modelo('Receita de séries', MODELO.SERIES.id, /85% a 90% da WS/),
+  modelo('Metodologia', MODELO.METODOLOGIA.id, 'Top set'),
+  modelo('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
+  modelo('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
+  modelo('Pacote', MODELO.PASTA_PLANO.id, /Mobilidade fictícia geral/),
+  modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
+
+  // ---- Editor de questionário ----
+  questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
+  questionario('Anamnese', QUESTIONARIO_ID.anamnese, 'Histórico de saúde'),
+  questionario('Inscrição', QUESTIONARIO_ID.inscricao, 'Sobre o seu treino'),
+
+  // ---- Editores do plano do aluno ----
+  { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },
+  { arquivo: 'treinador/dietas/[id]', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  { arquivo: 'treinador/mobilidades/[id]', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
+
+  // ---- Financeiro: uma entrada por aba ----
+  financeiro('Visão geral', 'visao', /Aluno fictício 01/),
+  financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
+  financeiro('Planos', 'planos', 'Plano fictício 1'),
+  financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
+  financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
+
+  // ---- Interessados: uma entrada por visão ----
+  interessados('Lista', 'lista', 'Interessado fictício 01'),
+  interessados('Kanban', 'kanban', 'Interessado fictício 01'),
+  interessados('Indicadores', 'indicadores', '7 de 42 já viraram aluno'),
+
+  { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true }, pronta: 'Item fictício 01' },
+  { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
+  { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
+  { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
+  { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/ },
+  { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Modelo de contrato fictício 01' },
+  { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
+  { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/ },
+
+  // ---- Importação ----
+  { arquivo: 'treinador/importacao/index', nome: 'Importação', caminho: '/treinador/importacao', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'planilha-ficticia-01.xlsx' },
+  { arquivo: 'treinador/importacao/nova', nome: 'Importação · Nova', caminho: '/treinador/importacao/nova', api: ROTAS_IMPORTACAO, pronta: 'Clique ou arraste o arquivo até aqui.' },
+  { arquivo: 'treinador/importacao/assistida', nome: 'Importação · Assistida', caminho: '/treinador/importacao/assistida', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'Enviar arquivos ou texto' },
+  { arquivo: 'treinador/importacao/dicionario', nome: 'Importação · Dicionário', caminho: '/treinador/importacao/dicionario', api: ROTAS_IMPORTACAO, pronta: 'Termo fictício 01' },
+  { arquivo: 'treinador/importacao/planilha-completa', nome: 'Importação · Planilha completa', caminho: '/treinador/importacao/planilha-completa', api: ROTAS_IMPORTACAO, pronta: /Ao continuar, a planilha é lida/ },
+];
