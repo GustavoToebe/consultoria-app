@@ -95,6 +95,9 @@ describe('toque na notificação', () => {
     expect(destinoDoToque(resposta('1', { tipo: 'nota' }), 'padrao')).toBe(DESTINO_DO_TOQUE_DE_NOTA);
     expect(DESTINO_DO_TOQUE_DE_NOTA).toBe('/treinador/alunos');
     expect(destinoDoToque(resposta('1', { tipo: 'nota' }, 'outra'), 'padrao')).toBeNull();
+    expect(destinoDoToque(resposta('1', { tipo: 'cobranca' }), 'padrao')).toBe('/treinador/financeiro?aba=cobrancas&situacao=VENCIDA');
+    expect(destinoDoToque(resposta('1', { tipo: 'pausa' }), 'padrao')).toBe('/treinador/alunos?emAtraso=true');
+    expect(destinoDoToque(resposta('1', { tipo: 'toString' }), 'padrao')).toBeNull();
   });
 
   it('o ouvinte navega para a lista de alunos no push "nota"', async () => {

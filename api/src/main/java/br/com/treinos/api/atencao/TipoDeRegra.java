@@ -24,7 +24,14 @@ public enum TipoDeRegra {
      * O aluno escreveu uma nota num treino. Sem pergunta e sem número, e fora da atualização: o {@link AvaliadorDeAtencao} nunca o
      * avalia nem grava fato (o CHECK de {@code atualizacao_atencao.tipo} não o aceita); o aviso é de {@link NotaNoTreinoAtencao}.
      */
-    NOTA_NO_TREINO(null, false);
+    NOTA_NO_TREINO(null, false),
+    /**
+     * Pagamento atrasado (V141, onda final de {@code docs/planos/inadimplencia.md}): a cobrança vencida chegou ao número de dias
+     * ({@code limite}, de 1 a 60) ou passou do último lembrete por e-mail sem pagamento. Fora da atualização, como a
+     * {@link #NOTA_NO_TREINO}: o {@link AvaliadorDeAtencao} nunca o avalia; o aviso é o push {@code COBRANCA_ATRASADA} da rotina
+     * {@code pagamentos.AvisoDeCobrancaAtrasada}, que lê a regra por {@link PagamentoAtrasadoAtencao}.
+     */
+    PAGAMENTO_ATRASADO(null, true);
 
     private final String tipoDaPergunta;
     private final boolean temLimite;

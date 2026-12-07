@@ -153,6 +153,9 @@ treinos:
     # A pausa automática por atraso também: os testes chamam PausaAutomaticaDeAcesso.rodarNa à mão.
     pausa-automatica:
       agendada: false
+    # O push do pagamento atrasado também: os testes chamam AvisoDeCobrancaAtrasada.rodarNa à mão.
+    aviso-de-atraso:
+      agendada: false
   # A rotina das 00:05 que libera os planos agendados também: os testes chamam RotinaDeLiberacaoDePlanos.rodarNa à mão.
   planos:
     liberacao:

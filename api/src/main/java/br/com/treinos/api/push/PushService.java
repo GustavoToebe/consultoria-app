@@ -31,6 +31,9 @@ public class PushService {
     /** R8: quem lê os pontos de atenção (o Administrador tem todas, por {@code PermissoesDoUsuario}). */
     static final Set<String> PERMISSOES_DA_ATENCAO = Set.of("ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER");
 
+    /** Quem vê o financeiro do aluno (V141): os avisos {@link TipoDePush#doFinanceiro} só vão a ele. */
+    static final Set<String> PERMISSOES_DO_FINANCEIRO = Set.of("ALUNO_LER", "FINANCEIRO_LER");
+
     /** O membro, conferido de novo pelo job na hora do envio do push de atenção. */
     public enum Membro { RECEBE, NAO_RECEBE, INATIVO }
 
@@ -127,6 +130,61 @@ public class PushService {
                 alunoId, TipoDePush.corpoDaNota(repositorio.nomeDoAluno(consultoriaId, alunoId), exercicioNome)));
     }
 
+    /** A chave do push ({@code TREINOS_PUSH_HABILITADO}): a rotina do pagamento atrasado não grava marco com ela desligada. */
+    public boolean habilitado() {
+        return propriedades.habilitado();
+    }
+
+    /**
+     * Gancho da regra "Pagamento atrasado" (V141), chamado pela rotina do financeiro na MESMA transação que grava o marco em
+     * {@code aviso_de_atraso}: um {@code COBRANCA_ATRASADA} para cada membro que recebe o financeiro do aluno
+     * ({@link #quemRecebeOFinanceiro}). {@code referencia} é a da cobrança e do marco (dois marcos não se juntam); {@code dias} nulo
+     * = o marco do último lembrete. O corpo leva o primeiro nome e os dias, nunca o valor. Devolve quantas linhas entraram.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int enfileirarCobrancaAtrasada(UUID consultoriaId, UUID alunoId, UUID referencia, Integer dias) {
+        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId);
+        if (quem.isEmpty()) {
+            return 0;
+        }
+        String corpo = TipoDePush.corpoDaCobrancaAtrasada(repositorio.nomeDoAluno(consultoriaId, alunoId), dias);
+        return (int) quem.stream().filter(u -> repositorio.enfileirarAoMembro(consultoriaId, u.getId(), TipoDePush.COBRANCA_ATRASADA,
+                corpo, referencia)).count();
+    }
+
+    /**
+     * Gancho da pausa automática por atraso (V141), na MESMA transação que pausa o acesso: um {@code ACESSO_PAUSADO} para cada membro
+     * que recebe o financeiro do aluno. O corpo leva o primeiro nome, nunca o valor; a referência é o aluno.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enfileirarAcessoPausado(UUID consultoriaId, UUID alunoId) {
+        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId);
+        if (!quem.isEmpty()) {
+            String corpo = TipoDePush.corpoDoAcessoPausado(repositorio.nomeDoAluno(consultoriaId, alunoId));
+            quem.forEach(u -> repositorio.enfileirarAoMembro(consultoriaId, u.getId(), TipoDePush.ACESSO_PAUSADO, corpo, alunoId));
+        }
+    }
+
+    /**
+     * Quem recebe os avisos do financeiro de um aluno (decisão do Gustavo, 07/12): o responsável dele, se é membro ativo com
+     * {@link #PERMISSOES_DO_FINANCEIRO} (e então só ele, com a preferência {@code push_atencao}); senão os administradores ativos da
+     * consultoria com a preferência ligada. Vazio com a chave do push desligada.
+     */
+    private List<Usuario> quemRecebeOFinanceiro(UUID consultoriaId, UUID alunoId) {
+        if (!propriedades.habilitado()) {
+            return List.of();
+        }
+        UUID responsavel = repositorio.responsavelDoAluno(consultoriaId, alunoId);
+        Optional<Usuario> doAluno = responsavel == null ? Optional.empty() : usuarios.findById(responsavel)
+                .filter(u -> consultoriaId.equals(u.getConsultoriaId()) && u.isAtivo() && u.getPapel() == Papel.TREINADOR)
+                .filter(u -> permissoes.codigos(u).containsAll(PERMISSOES_DO_FINANCEIRO));
+        if (doAluno.isPresent()) {
+            return doAluno.filter(Usuario::isPushAtencao).map(List::of).orElse(List.of());
+        }
+        return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(consultoriaId, Papel.TREINADOR).stream()
+                .filter(u -> u.isAtivo() && u.isPushAtencao() && permissoes.administrador(u)).toList();
+    }
+
     /** O responsável do aluno, se é membro ativo da consultoria e recebe os avisos de atenção; vazio com a chave do push desligada. */
     private Optional<Usuario> responsavelQueRecebe(UUID consultoriaId, UUID alunoId) {
         if (!propriedades.habilitado()) {
@@ -142,15 +200,18 @@ public class PushService {
     /**
      * O job confere de novo o membro de um {@code ATUALIZACAO_ATENCAO} (a fila não guarda o aluno: "ainda responsável" é conferido
      * ao enfileirar e, para pôr o nome no corpo, em {@code PushRepositorio.nomesDaAtencao}). Quem chama já está em {@code TenantContext.executarComo(consultoriaId)}, com a transação aberta
-     * aqui dentro: o perfil tem {@code @TenantId} e, sem o contexto, ninguém teria permissão.
+     * aqui dentro: o perfil tem {@code @TenantId} e, sem o contexto, ninguém teria permissão. Os do financeiro
+     * ({@link TipoDePush#doFinanceiro}) conferem {@link #PERMISSOES_DO_FINANCEIRO}; os demais, {@link #PERMISSOES_DA_ATENCAO}.
      */
     @Transactional(readOnly = true)
-    public Membro situacaoDoMembro(UUID consultoriaId, UUID usuarioId) {
+    public Membro situacaoDoMembro(UUID consultoriaId, UUID usuarioId, TipoDePush tipo) {
         Usuario u = usuarios.findById(usuarioId).filter(x -> consultoriaId.equals(x.getConsultoriaId())).orElse(null);
         if (u == null || !u.isAtivo()) {
             return Membro.INATIVO;
         }
-        return recebeAtencao(u) ? Membro.RECEBE : Membro.NAO_RECEBE;
+        boolean recebe = u.getPapel() == Papel.TREINADOR && u.isPushAtencao()
+                && permissoes.codigos(u).containsAll(tipo.doFinanceiro() ? PERMISSOES_DO_FINANCEIRO : PERMISSOES_DA_ATENCAO);
+        return recebe ? Membro.RECEBE : Membro.NAO_RECEBE;
     }
 
     private boolean recebeAtencao(Usuario u) {
