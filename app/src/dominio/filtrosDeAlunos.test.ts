@@ -1,6 +1,7 @@
 import {
-  chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, MEUS, opcoesDeResponsavel, paraEndereco, pedidoDaApi,
-  permissoesDosFiltros, quantosFiltros, SEM_FILTROS, SEM_RESPONSAVEL, semOFiltro, semOQueNaoPode, type FiltrosDeAlunos,
+  ativosDaSecao, chaveDosFiltros, chipsDoRascunho, chipsDosFiltros, FASES, FASES_DE_ESTADO, FASES_DE_PRAZO, filtrosVisiveis, juntarFases,
+  lerDoEndereco, MEUS, opcoesDeResponsavel, paraEndereco, pedidoDaApi, permissoesDosFiltros, quantosFiltros, rascunhoLimpo, SEM_FILTROS,
+  SEM_RESPONSAVEL, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, semOFiltro, semOQueNaoPode, type FiltrosDeAlunos,
 } from './filtrosDeAlunos';
 
 const ID = 'a0000000-0000-4000-8000-000000000001';
@@ -80,7 +81,7 @@ describe('chips e contagem', () => {
       'Situação: Inativos',
       'Responsável: Meus alunos, Bia Fictícia, Sem responsável',
       'Acesso: Sem acesso, Aguardando o primeiro acesso',
-      'Atualização: Para revisar, Sem pasta com período',
+      'Atualização: Para revisar, Sem prazo definido',
       'Plano: Sem plano em uso',
       'Pasta a renovar',
       'Último registro: Nunca registrou',
@@ -179,6 +180,74 @@ describe('em atraso e ordem por atraso (FINANCEIRO_LER)', () => {
     const doEndereco = f({ emAtraso: true, ordem: 'ATRASO' });
     expect(semOQueNaoPode(doEndereco, tudo)).toEqual(SEM_FILTROS);
     expect(semOQueNaoPode(doEndereco, comFinanceiro)).toEqual(doEndereco);
+  });
+});
+
+describe('painel "Filtros de alunos": linhas da atualização, seções, chips do rascunho e limpar', () => {
+  const comFinanceiro = filtrosVisiveis(permissoesDosFiltros((c) => todas.has(c) || c === 'FINANCEIRO_LER', true));
+
+  it('estado e prazo são uma partição de FASES, na ordem dela', () => {
+    expect(FASES_DE_ESTADO.map((o) => o.rotulo)).toEqual(['Para revisar', 'Atrasada', 'Liberada ao aluno', 'Revisada']);
+    expect(FASES_DE_PRAZO.map((o) => o.rotulo)).toEqual(['Em 2 a 3 dias', 'Em mais de 3 dias', 'Sem prazo definido']);
+    expect([...FASES_DE_ESTADO, ...FASES_DE_PRAZO].map((o) => o.valor).sort()).toEqual(FASES.map((o) => o.valor).sort());
+  });
+
+  it('marcar numa linha preserva a outra e grava na ordem de FASES (a do endereço)', () => {
+    expect(juntarFases(['REVISADA'], FASES_DE_PRAZO, ['AVISO'])).toEqual(['AVISO', 'REVISADA']);
+    expect(juntarFases(['AVISO', 'REVISADA'], FASES_DE_ESTADO, ['ENVIADA'])).toEqual(['ENVIADA', 'AVISO']);
+    expect(juntarFases(['ENVIADA', 'SEM_PASTA'], FASES_DE_PRAZO, [])).toEqual(['ENVIADA']);
+    expect(paraEndereco(f({ atualizacao: juntarFases(['REVISADA'], FASES_DE_PRAZO, ['AVISO']) }), false)).toEqual({ atualizacao: 'AVISO,REVISADA' });
+  });
+
+  it('seção sem filtro permitido some; a ordem não é seção', () => {
+    expect(secoesVisiveis(filtrosVisiveis(nada)).map((s) => s.chave)).toEqual(['aluno']);
+    expect(secoesVisiveis(filtrosVisiveis(tudo)).map((s) => s.chave)).toEqual(['aluno', 'acompanhamento', 'planoEPasta']);
+    const todasAsSecoes = secoesVisiveis(comFinanceiro);
+    expect(todasAsSecoes.map((s) => s.chave)).toEqual(['aluno', 'acompanhamento', 'planoEPasta', 'financeiro']);
+    expect(todasAsSecoes.flatMap((s) => s.filtros)).not.toContain('ordem');
+    // Com a trava "só os próprios alunos" o responsável sai e a seção fica com o resto.
+    expect(secoesVisiveis(filtrosVisiveis(tudo).filter((c) => c !== 'responsavel'))[0].filtros).toEqual(['situacao', 'tag', 'acesso']);
+  });
+
+  it('contagem por seção e quais abrem: a primeira sempre, as outras com filtro ligado', () => {
+    const secoes = secoesVisiveis(comFinanceiro);
+    const filtros = f({ situacao: 'INATIVO', acesso: ['SEM', 'COM'], emAtraso: true, ordem: 'ATRASO' });
+    expect(secoes.map((s) => ativosDaSecao(filtros, s))).toEqual([2, 0, 0, 1]);
+    expect(secoesAbertasAoAbrir(filtros, secoes)).toEqual(['aluno', 'financeiro']);
+    expect(secoesAbertasAoAbrir(SEM_FILTROS, secoes)).toEqual(['aluno']);
+  });
+
+  it('chips do rascunho: um por valor, texto curto, só dos filtros à vista e nunca a ordem', () => {
+    const filtros = f({
+      situacao: 'TODOS', responsaveis: [MEUS, ID], tags: [TAG_A], acesso: ['SEM'], atualizacao: ['ATRASADA', 'AVISO', 'SEM_PASTA'],
+      registro: 'HA_MAIS_DE_7', plano: 'COM', pastaARenovar: true, emAtraso: true, ordem: 'ATRASO',
+    });
+    expect(chipsDoRascunho(filtros, comFinanceiro, (id) => (id === ID ? 'Bia Fictícia' : null), () => 'VIP').map((c) => c.texto)).toEqual([
+      'Ativos e inativos', 'Meus alunos', 'Bia Fictícia', 'VIP', 'Sem acesso', 'Atrasada', 'Atualização em 2 a 3 dias', 'Sem prazo de atualização',
+      'Último registro há mais de 7 dias', 'Com plano em uso', 'Pasta a renovar', 'Em atraso',
+    ]);
+    expect(chipsDoRascunho(f({ situacao: 'INATIVO' }), comFinanceiro).map((c) => c.texto)).toEqual(['Inativos']);
+    // "Ativos" é o padrão: não é filtro, não vira chip.
+    expect(chipsDoRascunho(SEM_FILTROS, comFinanceiro)).toEqual([]);
+    // Sem o seletor de responsável (trava "só os próprios"), o "Meus" do rascunho não vira chip.
+    expect(chipsDoRascunho(f({ responsaveis: [MEUS] }), comFinanceiro.filter((c) => c !== 'responsavel'))).toEqual([]);
+  });
+
+  it('o ✕ do chip do rascunho tira só aquele valor', () => {
+    const filtros = f({ situacao: 'INATIVO', responsaveis: [MEUS, ID], acesso: ['SEM', 'COM'], atualizacao: ['ATRASADA', 'AVISO'], tags: [TAG_A, TAG_B], registro: 'NUNCA', emAtraso: true });
+    expect(semOChipDoRascunho(filtros, `responsavel:${ID}`).responsaveis).toEqual([MEUS]);
+    expect(semOChipDoRascunho(filtros, 'acesso:SEM').acesso).toEqual(['COM']);
+    expect(semOChipDoRascunho(filtros, 'atualizacao:AVISO').atualizacao).toEqual(['ATRASADA']);
+    expect(semOChipDoRascunho(filtros, `tag:${TAG_A}`).tags).toEqual([TAG_B]);
+    expect(semOChipDoRascunho(filtros, 'situacao').situacao).toBe('ATIVO');
+    expect(semOChipDoRascunho(filtros, 'registro').registro).toBeNull();
+    expect(semOChipDoRascunho(filtros, 'emAtraso').emAtraso).toBe(false);
+    expect(semOChipDoRascunho(filtros, 'outro')).toBe(filtros);
+  });
+
+  it('limpar o rascunho tira os filtros e mantém a ordem escolhida na lista', () => {
+    expect(rascunhoLimpo(f({ acesso: ['SEM'], emAtraso: true, ordem: 'ATRASO' }))).toEqual(f({ ordem: 'ATRASO' }));
+    expect(rascunhoLimpo(f({ situacao: 'TODOS' }))).toEqual(SEM_FILTROS);
   });
 });
 

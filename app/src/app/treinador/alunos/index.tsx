@@ -18,7 +18,7 @@ import { textoDaSelecao } from '../../../dominio/loteDeAlunos';
 import { acoesPermitidas } from '../../../dominio/manutencaoColetiva';
 import {
   chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, paraEndereco, pedidoDaApi, permissoesDosFiltros, SEM_FILTROS,
-  CHAVES_DO_ENDERECO, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
+  CHAVES_DO_ENDERECO, ORDENS, rascunhoLimpo, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
 } from '../../../dominio/filtrosDeAlunos';
 import { motivoVisivel } from '../../../dominio/acessoAoApp';
 import { selosDeExcecaoDoAluno } from '../../../dominio/selosDaLinhaDeAluno';
@@ -36,6 +36,7 @@ import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
 import { Cartao } from '../../../ui/Cartao';
+import { Escolha } from '../../../ui/Escolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
@@ -210,12 +211,16 @@ export default function Alunos() {
         limpo={SEM_FILTROS}
         chips={chips}
         aoTirar={(chave) => aplicar(semOFiltro(filtros, chave as ChaveDoFiltro))}
-        painelLateral={{ titulo: 'Filtros de alunos' }}
+        painelLateral={{ titulo: 'Filtros de alunos', rodape: 'limparEMostrar', limpar: rascunhoLimpo }}
         resultado={{ itens: { um: 'aluno', varios: 'alunos' }, total: dadosDeOutraChave ? undefined : dados?.total, buscar: (r) => listarAlunos({ busca: termo, pagina: 0, filtros: pedidoDaApi(r, usuario?.id) }).then((p) => p.total) }}
         seletores={(atuais, mudar) => (
           <SeletoresDosFiltrosDeAlunos visiveis={visiveis} filtros={atuais} aoMudar={mudar} responsaveis={responsaveis} usuarioId={usuario?.id}
-            tags={tagsDaConsultoria.dados ?? null} tagsFalharam={!!tagsDaConsultoria.erro} />
+            tags={tagsDaConsultoria.dados ?? null} tagsFalharam={!!tagsDaConsultoria.erro} nomeDe={nomeCompleto} nomeDaTag={nomeDaTag} />
         )}
+        // A ordem não é filtro do painel: aplica na hora, pelo mesmo `aplicar` (endereço `ordem`, volta à página 1).
+        depois={visiveis.includes('ordem') ? (
+          <Escolha rotulo="Ordenar por" opcoes={[...ORDENS]} valor={filtros.ordem} aoMudar={(ordem) => aplicar({ ...filtros, ordem })} />
+        ) : undefined}
       />
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}

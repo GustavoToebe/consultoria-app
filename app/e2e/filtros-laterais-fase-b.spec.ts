@@ -42,6 +42,8 @@ interface Caso {
   periodo?: (painel: Locator) => Promise<Locator>;
   /** Também em tema claro e em 1920 px (tabelas largas). */
   largas?: boolean;
+  /** O botão que descarta o rascunho: "Cancelar" no rodapé de sempre; o painel de alunos não tem Cancelar (rodapé "Limpar · Mostrar N", 07/12) e usa o X ("Fechar"). */
+  descartar?: string;
 }
 
 /** Regra única dos filtros (28/11): opções fixas em chips no painel; pessoa e responsável seguem na lista com busca. */
@@ -105,6 +107,7 @@ const CASOS: Caso[] = [
       some: (page) => page.getByRole('link', { name: /^Abrir Bruno Exemplo/ }),
     },
     largas: true,
+    descartar: 'Fechar',
   },
   {
     tela: 'lancamentos', caminho: '/treinador/financeiro?aba=lancamentos', painel: 'Filtros de lançamentos', api: '/financeiro/lancamentos', parametro: 'tipo',
@@ -258,7 +261,7 @@ for (const caso of CASOS) {
       // Cancelar chegava antes dos 300 ms e o teste contava o pedido de contagem como "com filtro").
       await page.waitForTimeout(500);
       const comFiltroNoCancelar = comFiltro().length;
-      await painel.getByRole('button', { name: 'Cancelar' }).click();
+      await painel.getByRole('button', { name: caso.descartar ?? 'Cancelar', exact: true }).click();
       await expect(painel).toHaveCount(0);
       expect(page.url()).toBe(enderecoAntes);
       await page.waitForTimeout(500);

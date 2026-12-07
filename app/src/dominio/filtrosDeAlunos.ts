@@ -50,16 +50,35 @@ export const ACESSOS: readonly { valor: AcessoDoFiltro; rotulo: string }[] = [
   { valor: 'SEM', rotulo: 'Sem acesso' },
   { valor: 'AGUARDANDO', rotulo: 'Aguardando o primeiro acesso' },
 ];
-/** Na ordem da lista (Para revisar, Atrasados, Em dia, Sem pasta); os nomes seguem os selos da lista. */
+/**
+ * Na ordem da lista (Para revisar, Atrasados, Em dia, Sem pasta), que é também a do endereço e da API. Os rótulos dizem o
+ * que a API calcula (`RegrasAtualizacao.calcular`): ABERTA = a data é hoje ou amanhã (ou já passou, dentro do prazo) e o
+ * aluno não enviou; AVISO = a data é daqui a 2 ou 3 dias (hoje e amanhã são ABERTA); NENHUMA = daqui a mais de 3 dias (ou a
+ * linha sem data); SEM_PASTA = sem linha de atualização, isto é, sem pasta vigente com período.
+ */
 export const FASES: readonly { valor: FaseDoFiltro; rotulo: string }[] = [
   { valor: 'ENVIADA', rotulo: 'Para revisar' },
   { valor: 'ATRASADA', rotulo: 'Atrasada' },
   { valor: 'ABERTA', rotulo: 'Liberada ao aluno' },
-  { valor: 'AVISO', rotulo: 'Em até 3 dias' },
-  { valor: 'NENHUMA', rotulo: 'Daqui a mais de 3 dias' },
+  { valor: 'AVISO', rotulo: 'Em 2 a 3 dias' },
+  { valor: 'NENHUMA', rotulo: 'Em mais de 3 dias' },
   { valor: 'REVISADA', rotulo: 'Revisada' },
-  { valor: 'SEM_PASTA', rotulo: 'Sem pasta com período' },
+  { valor: 'SEM_PASTA', rotulo: 'Sem prazo definido' },
 ];
+const PRAZOS: readonly FaseDoFiltro[] = ['AVISO', 'NENHUMA', 'SEM_PASTA'];
+/** As duas linhas do filtro Atualização no painel: o estado (o que aconteceu) e o prazo (quando vence). Partição de `FASES`. */
+export const FASES_DE_ESTADO = FASES.filter((o) => !PRAZOS.includes(o.valor));
+export const FASES_DE_PRAZO = FASES.filter((o) => PRAZOS.includes(o.valor));
+
+/**
+ * Junta o que foi marcado numa linha (estado ou prazo) com o que está marcado na outra: as duas gravam no mesmo
+ * `atualizacao`, sempre na ordem de `FASES` (a do endereço e do pedido).
+ */
+export function juntarFases(atual: readonly FaseDoFiltro[], linha: readonly { valor: FaseDoFiltro }[], marcadosDaLinha: readonly FaseDoFiltro[]): FaseDoFiltro[] {
+  const daLinha = new Set(linha.map((o) => o.valor));
+  const juntos = new Set([...atual.filter((v) => !daLinha.has(v)), ...marcadosDaLinha]);
+  return FASES.map((o) => o.valor).filter((v) => juntos.has(v));
+}
 export const PLANOS: readonly { valor: PlanoDoFiltro; rotulo: string }[] = [
   { valor: 'COM', rotulo: 'Com plano em uso' },
   { valor: 'SEM', rotulo: 'Sem plano em uso' },
@@ -319,3 +338,95 @@ export function opcoesDeResponsavel(pessoas: readonly { id: string; nome: string
 
 /** Há filtro ligado além da busca? (texto do estado vazio). */
 export const temFiltro = (f: FiltrosDeAlunos) => quantosFiltros(f) > 0;
+
+// ---- Painel "Filtros de alunos" (docs/planos/filtros-de-alunos-painel.md): seções, chips do rascunho e limpar ----
+
+/** Plano em uso no segmento: rótulos curtos ao lado de "Todos" (o chip do "Filtrando:" segue com o texto inteiro de `PLANOS`). */
+export const PLANOS_CURTOS: readonly { valor: PlanoDoFiltro; rotulo: string }[] = [
+  { valor: 'COM', rotulo: 'Com plano' },
+  { valor: 'SEM', rotulo: 'Sem plano' },
+];
+/** O único valor do filtro Pasta (`PastaRepository.aRenovar`: fim até hoje + 7, inclui a que já terminou, sem pasta mais nova depois). */
+export const ROTULO_DA_PASTA = 'Termina em até 7 dias ou já terminou';
+
+export type ChaveDaSecao = 'aluno' | 'acompanhamento' | 'planoEPasta' | 'financeiro';
+export interface SecaoDoPainel { chave: ChaveDaSecao; titulo: string; filtros: readonly ChaveDoFiltro[] }
+
+/** As seções do painel, na ordem; a ordem da lista não é filtro do painel (fica no "Ordenar por" da lista). */
+export const SECOES_DO_PAINEL: readonly SecaoDoPainel[] = [
+  { chave: 'aluno', titulo: 'Aluno', filtros: ['situacao', 'responsavel', 'tag', 'acesso'] },
+  { chave: 'acompanhamento', titulo: 'Acompanhamento', filtros: ['atualizacao', 'registro'] },
+  { chave: 'planoEPasta', titulo: 'Plano e pasta', filtros: ['plano', 'pasta'] },
+  { chave: 'financeiro', titulo: 'Financeiro', filtros: ['emAtraso'] },
+];
+
+/** As seções com ao menos um filtro que a pessoa pode usar, cada uma só com esses filtros. */
+export function secoesVisiveis(visiveis: readonly ChaveDoFiltro[]): SecaoDoPainel[] {
+  return SECOES_DO_PAINEL.map((s) => ({ ...s, filtros: s.filtros.filter((c) => visiveis.includes(c)) })).filter((s) => s.filtros.length > 0);
+}
+
+/** Quantos filtros da seção estão ligados no rascunho (um por filtro, como o número do botão "Filtros"). */
+export function ativosDaSecao(f: FiltrosDeAlunos, secao: SecaoDoPainel): number {
+  return chipsDosFiltros(f).filter((c) => secao.filtros.includes(c.chave)).length;
+}
+
+/** Ao abrir o painel: a primeira seção sempre aberta; as outras só com filtro ligado. Não vai ao endereço. */
+export function secoesAbertasAoAbrir(f: FiltrosDeAlunos, secoes: readonly SecaoDoPainel[]): ChaveDaSecao[] {
+  return secoes.filter((s, i) => i === 0 || ativosDaSecao(f, s) > 0).map((s) => s.chave);
+}
+
+/** "Limpar" do painel: tira os filtros e mantém a ordem, que não aparece no painel (só o "Filtrando:" da página a tira). */
+export const rascunhoLimpo = (f: FiltrosDeAlunos): FiltrosDeAlunos => ({ ...SEM_FILTROS, ordem: f.ordem });
+
+/** Um chip por valor marcado no rascunho; a `chave` diz o filtro e o valor ("acesso:SEM"). */
+export interface ChipDoRascunho { chave: string; texto: string }
+
+const SITUACAO_NO_CHIP: Record<SituacaoFiltro, string> = { ATIVO: 'Ativos', INATIVO: 'Inativos', TODOS: 'Ativos e inativos' };
+const REGISTRO_NO_CHIP: Record<RegistroDoFiltro, string> = {
+  NUNCA: 'Nunca registrou', HA_MAIS_DE_7: 'Último registro há mais de 7 dias', HA_MAIS_DE_14: 'Último registro há mais de 14 dias',
+  HA_MAIS_DE_30: 'Último registro há mais de 30 dias',
+};
+/** O prazo sozinho num chip ("Em 2 a 3 dias") não diz de quê. */
+const PRAZO_NO_CHIP: Partial<Record<FaseDoFiltro, string>> = {
+  AVISO: 'Atualização em 2 a 3 dias', NENHUMA: 'Atualização em mais de 3 dias', SEM_PASTA: 'Sem prazo de atualização',
+};
+const rotuloDe = <T extends string>(valor: T, opcoes: readonly { valor: T; rotulo: string }[]) => opcoes.find((o) => o.valor === valor)?.rotulo ?? valor;
+
+/**
+ * Os chips do topo do painel: o que está marcado no rascunho agora, só dos filtros à vista (`visiveis`; a ordem nunca),
+ * um por valor e com o texto curto que se entende sozinho ("Inativos", "Sem acesso", "Atualização em 2 a 3 dias").
+ */
+export function chipsDoRascunho(
+  f: FiltrosDeAlunos,
+  visiveis: readonly ChaveDoFiltro[],
+  nomeDe: (id: string) => string | null = () => null,
+  nomeDaTag: (id: string) => string | null = () => null,
+): ChipDoRascunho[] {
+  const ve = (c: ChaveDoFiltro) => visiveis.includes(c);
+  const chips: ChipDoRascunho[] = [];
+  if (ve('situacao') && f.situacao !== 'ATIVO') chips.push({ chave: 'situacao', texto: SITUACAO_NO_CHIP[f.situacao] });
+  if (ve('responsavel')) for (const r of f.responsaveis) chips.push({ chave: `responsavel:${r}`, texto: rotuloDoResponsavel(r, nomeDe) });
+  if (ve('tag')) for (const t of f.tags) chips.push({ chave: `tag:${t}`, texto: nomeDaTag(t) ?? 'Outra tag' });
+  if (ve('acesso')) for (const a of f.acesso) chips.push({ chave: `acesso:${a}`, texto: rotuloDe(a, ACESSOS) });
+  if (ve('atualizacao')) for (const a of f.atualizacao) chips.push({ chave: `atualizacao:${a}`, texto: PRAZO_NO_CHIP[a] ?? rotuloDe(a, FASES) });
+  if (ve('registro') && f.registro) chips.push({ chave: 'registro', texto: REGISTRO_NO_CHIP[f.registro] });
+  if (ve('plano') && f.plano) chips.push({ chave: 'plano', texto: rotuloDe(f.plano, PLANOS) });
+  if (ve('pasta') && f.pastaARenovar) chips.push({ chave: 'pasta', texto: 'Pasta a renovar' });
+  if (ve('emAtraso') && f.emAtraso) chips.push({ chave: 'emAtraso', texto: 'Em atraso' });
+  return chips;
+}
+
+/** O ✕ de um chip do topo do painel: tira só aquele valor do rascunho. */
+export function semOChipDoRascunho(f: FiltrosDeAlunos, chave: string): FiltrosDeAlunos {
+  const i = chave.indexOf(':');
+  const filtro = i < 0 ? chave : chave.slice(0, i);
+  const valor = i < 0 ? '' : chave.slice(i + 1);
+  switch (filtro) {
+    case 'responsavel': return { ...f, responsaveis: f.responsaveis.filter((r) => r !== valor) };
+    case 'tag': return { ...f, tags: f.tags.filter((t) => t !== valor) };
+    case 'acesso': return { ...f, acesso: f.acesso.filter((a) => a !== valor) };
+    case 'atualizacao': return { ...f, atualizacao: f.atualizacao.filter((a) => a !== valor) };
+    case 'situacao': case 'registro': case 'plano': case 'pasta': case 'emAtraso': return semOFiltro(f, filtro);
+    default: return f;
+  }
+}
