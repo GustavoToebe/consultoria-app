@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Aniversariantes dos próximos 0 a 38 dias, só nome, dia e mês (plano {@code docs/planos/aniversarios.md}). */
+/** Aniversariantes dos próximos 0 a 38 dias, nome, dia, mês e telefone, nunca ano nem idade (plano {@code docs/planos/aniversarios.md}). */
 @RestController
 public class AniversariantesController {
 

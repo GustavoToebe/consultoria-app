@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AniversariantesRegraTest {
 
     private static NascimentoSemAno n(String nome, int mes, int dia) {
-        return new NascimentoSemAno(UUID.randomUUID(), nome, mes, dia);
+        return new NascimentoSemAno(UUID.randomUUID(), nome, mes, dia, null);
     }
 
     private static List<String> nomes(List<NascimentoSemAno> lista, int dias, LocalDate hoje) {
