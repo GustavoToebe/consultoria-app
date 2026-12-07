@@ -182,7 +182,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
   // Um só cartão para os dois passos: erro, verificação humana e botão ficam no mesmo lugar e o widget não é remontado
   // ao trocar de passo (o token novo chega como no passo do código do MFA).
   return (
-    <TelaPublica titulo={criarSenha ? 'Crie sua senha' : textos.titulo}
+    <TelaPublica comFundo titulo={criarSenha ? 'Crie sua senha' : textos.titulo}
       subtitulo={criarSenha ? 'Seu treinador criou uma senha provisória. Escolha agora a sua senha para entrar.' : textos.subtitulo}>
       <Cartao>
         {criarSenha ? (
@@ -248,7 +248,7 @@ function AguardandoConfiguracao() {
   if (sessao.situacao === 'autenticado') return <Redirect href="/" />;
   const textos = TEXTOS_DA_ENTRADA.ALUNO;
   return (
-    <TelaPublica titulo={textos.titulo} subtitulo={textos.subtitulo}>
+    <TelaPublica comFundo titulo={textos.titulo} subtitulo={textos.subtitulo}>
       <Cartao><Carregando /></Cartao>
       <LinksDosTermos />
     </TelaPublica>
@@ -413,7 +413,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
 
   if (etapa === 'email') {
     return (
-      <TelaPublica titulo={textos.titulo} subtitulo={SUBTITULO_DO_CODIGO}>
+      <TelaPublica comFundo titulo={textos.titulo} subtitulo={SUBTITULO_DO_CODIGO}>
         <Cartao>
           <View>
             <Campo ref={refEmail} rotulo="E-mail" valor={email} aoMudar={mudarEmail} erro={campos.email} ajuda={AJUDA_DO_EMAIL_DE_ACESSO}
@@ -437,7 +437,7 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
 
   const motivoDoReenvio = esperando ? MOTIVO_AGUARDAR_REENVIO : verificacao.falhou ? MOTIVO_VERIFICACAO_FALHOU : undefined;
   return (
-    <TelaPublica titulo="Digite o código" subtitulo={avisoDoCodigoEnviado(email)}>
+    <TelaPublica comFundo titulo="Digite o código" subtitulo={avisoDoCodigoEnviado(email)}>
       <Cartao>
         <View>
           <Campo ref={refCodigo} rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={mudarCodigo} erro={campos.codigo} mono
