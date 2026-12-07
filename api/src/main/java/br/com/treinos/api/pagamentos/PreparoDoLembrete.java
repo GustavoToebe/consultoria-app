@@ -133,9 +133,10 @@ class PreparoDoLembrete {
 
     /**
      * Quem recebe: o e-mail do responsável financeiro, quando o aluno tem um com e-mail (D15; o texto não muda e não leva o nome
-     * dele); senão o e-mail do cadastro do aluno e, sem ele, o de login. Nulo se nenhum serve.
+     * dele); senão o e-mail do cadastro do aluno e, sem ele, o de login. Nulo se nenhum serve. A regra única de destino do financeiro:
+     * o aviso prévio da pausa ({@link AvisoPrevioDaPausa}) usa esta mesma.
      */
-    private String destino(Aluno aluno) {
+    String destino(Aluno aluno) {
         String doResponsavel = responsaveis.findByAlunoId(aluno.getId()).map(ResponsavelFinanceiro::getEmail)
                 .map(PreparoDoLembrete::valido).orElse(null);
         if (doResponsavel != null) {

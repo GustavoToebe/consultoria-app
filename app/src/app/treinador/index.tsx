@@ -127,7 +127,8 @@ export default function InicioTreinador() {
   const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, marca, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
-  const ctx: ContextoDoPainel = useMemo(() => ({ pode, pagamentosHabilitados, retornoHabilitado }), [pode, pagamentosHabilitados, retornoHabilitado]);
+  const ctx: ContextoDoPainel = useMemo(() => ({ pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada: !!regrasAtencaoHabilitada }),
+    [pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada]);
   const administrador = !!perfilEquipe?.acessoTotal;
   // Padrão do Todos/Meus, como no Início antigo: quem tem acesso total vê todos; o membro, os seus. A escolha de cada
   // bloco fica nas preferências do aparelho (`painelDoInicio.meus`), junto da ordem do "Editar".
@@ -162,8 +163,6 @@ export default function InicioTreinador() {
   const verInteressados = pode('INSCRICAO_LER');
   const trocasPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'trocas', meus: padraoMeus }), [padraoMeus]);
   const verTrocas = verPainel && pode('REGISTRO_LER');
-  const notasPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'notas', meus: padraoMeus }), [padraoMeus]);
-  const verNotas = verTrocas && !!regrasAtencaoHabilitada;
   const porBloco = useMemo(() => new Map(visiveis.map((id) => [id, consultasDoBloco(id, ctx, opcoes(id))])), [visiveis, ctx, opcoes]);
   // Consultoria que já se sabe sem alunos (última resposta do painel de Todos): os blocos não aparecem, então as consultas
   // deles não saem. Sem essa resposta saem junto com o painel, para o Início comum não esperar uma volta a mais. Antes de ler
@@ -173,9 +172,8 @@ export default function InicioTreinador() {
     ...(verPainel ? [painelTodos, painelPadrao] : []),
     ...(verInteressados ? [interessadosPadrao] : []),
     ...(verTrocas ? [trocasPadrao] : []),
-    ...(verNotas ? [notasPadrao] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
-  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verNotas, notasPadrao, porBloco, semAlunosSabido, preferenciasLidas]);
+  ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, porBloco, semAlunosSabido, preferenciasLidas]);
   const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
@@ -385,7 +383,7 @@ export default function InicioTreinador() {
 
   const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios()
     : id === 'agenda' ? recarregarAgenda() : recarregar(porBloco.get(id) ?? []));
-  /** Corpo próprio do bloco sem cartões (Aniversários e Agenda), no tamanho que vale (na edição, o da prévia). */
+  /** Corpo próprio do bloco sem cartões (Aniversários, Agenda e Notas para ver), no tamanho que vale (na edição, o da prévia). */
   const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
     if (id === 'aniversarios') {
       return (
@@ -398,6 +396,13 @@ export default function InicioTreinador() {
         <CartaoAgendaDoInicio situacao={agendaDoInicio.situacao} agenda={agendaDoInicio.agenda} aviso={agendaDoInicio.aviso}
           escondidas={agendaDoInicio.escondidas} podeCriar={podeCriarNaAgenda} hoje={hoje} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
           aoCriar={() => setEditor({})} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={recarregarAgenda} />
+      );
+    }
+    if (id === 'notas') {
+      const consulta = porBloco.get('notas') ?? [];
+      return (
+        <CartaoNotasNoTreino fonte={consulta[0] ? fonte<AvisosDeNotaNoTreino>(consulta[0]) : FONTE_CARREGANDO} tamanho={tamanho} hoje={hoje}
+          aoAtualizar={() => recarregar(consulta)} />
       );
     }
     return null;
@@ -496,10 +501,6 @@ export default function InicioTreinador() {
           <PrimeirosPassosConcluidos passos={passos} aoAcao={aoAcao} aoFechar={() => gravar(fecharConcluidos)} />
         ) : null}
         {!editando && topo.proximoPasso ? <ProximoPasso passo={topo.proximoPasso} /> : null}
-        {!editando && verNotas && !semAlunos ? (
-          <CartaoNotasNoTreino fonte={fonte<AvisosDeNotaNoTreino>(notasPadrao)} hoje={hoje} meus={padraoMeus}
-            aoTentarDeNovo={() => recarregar([notasPadrao])} />
-        ) : null}
 
         <View onLayout={aoMedir} style={estilos.painel}>
           {rascunho ? (

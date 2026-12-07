@@ -19,7 +19,7 @@ import java.util.UUID;
 @Component
 class PushRepositorio {
 
-    /** Um envio arrendado pelo job. {@code referencia}: o aluno do aviso de nota; zero nos demais tipos. */
+    /** Um envio arrendado pelo job. {@code referencia}: o aluno (nota, acesso pausado) ou a cobrança e o marco (pagamento atrasado); zero nos demais tipos. */
     record Reservado(UUID id, UUID consultoriaId, UUID usuarioId, int tentativas, TipoDePush tipo, UUID referencia) {
 
         static final UUID SEM_REFERENCIA = new UUID(0L, 0L);
@@ -124,12 +124,21 @@ class PushRepositorio {
      * quando avisar. Roda na transação de quem chama.
      */
     void enfileirarNotaNoTreino(UUID consultoriaId, UUID usuarioId, UUID alunoId, String corpo) {
-        jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, corpo, referencia) "
+        enfileirarAoMembro(consultoriaId, usuarioId, TipoDePush.NOTA_NO_TREINO, corpo, alunoId);
+    }
+
+    /**
+     * Enfileira um aviso com corpo guardado ({@link TipoDePush#juntaPorDestino}) para o membro ATIVO da equipe, com a preferência
+     * ligada e token; o pendente repetido da mesma {@code referencia} fica como está. As permissões já foram conferidas em Java.
+     * Devolve se a linha entrou. Roda na transação de quem chama.
+     */
+    boolean enfileirarAoMembro(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String corpo, UUID referencia) {
+        return jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, corpo, referencia) "
                 + "select ?, u.consultoria_id, u.id, ?, ?, ? from usuario u where u.consultoria_id = ? and u.id = ? "
                 + "and u.ativo and u.papel = 'TREINADOR' and u.push_atencao "
                 + "and exists (select 1 from push_token t where t.consultoria_id = u.consultoria_id and t.usuario_id = u.id) "
                 + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
-                UUID.randomUUID(), TipoDePush.NOTA_NO_TREINO.name(), corpo, alunoId, consultoriaId, usuarioId);
+                UUID.randomUUID(), tipo.name(), corpo, referencia, consultoriaId, usuarioId) > 0;
     }
 
     /** O nome do aluno (para o corpo do aviso de nota, que só leva o primeiro), ou nulo. */
@@ -138,7 +147,7 @@ class PushRepositorio {
                 rs -> rs.next() ? rs.getString(1) : null, consultoriaId, alunoId);
     }
 
-    /** O corpo guardado do envio (só o {@code NOTA_NO_TREINO} tem), ou nulo. */
+    /** O corpo guardado do envio (só os que {@link TipoDePush#juntaPorDestino} têm), ou nulo. */
     String corpoGuardado(UUID consultoriaId, UUID envioId) {
         return jdbc.query("select corpo from push_envio where consultoria_id = ? and id = ?",
                 rs -> rs.next() ? rs.getString(1) : null, consultoriaId, envioId);

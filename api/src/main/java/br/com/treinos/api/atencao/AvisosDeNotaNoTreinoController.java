@@ -9,8 +9,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Avisos de nota no treino (D7): o que o aluno escreveu num treino, sem o texto da nota (que continua em
- * {@code GET /alunos/{id}/notas-de-exercicio}, com {@code ALUNO_SENSIVEL_LER}). Desligado com a chave das regras de atenção, 503.
+ * Avisos de nota no treino (D7): o que o aluno escreveu num treino, sem o texto inteiro da nota (que continua em
+ * {@code GET /alunos/{id}/notas-de-exercicio}); com {@code ALUNO_SENSIVEL_LER} vem um trecho curto, sem ela o trecho é nulo.
+ * Desligado com a chave das regras de atenção, 503.
  */
 @RestController
 @ExigeRegrasAtencao

@@ -302,6 +302,21 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void semEmailNoCadastroOAvisoVaiAoDeLoginComoOLembrete() throws Exception {
+        ligar(5);
+        UUID alunoId = alunoComAcesso("Aluno Só Login Fictício", null);
+        String deLogin = jdbc.queryForObject("select u.email from usuario u join aluno a on a.usuario_id = u.id where a.id = ?",
+                String.class, alunoId);
+        UUID cobranca = cobranca(alunoId, hoje.minusDays(3), 5_000);
+
+        rotina.rodarNa(consultoriaId, hoje);
+
+        assertThat(marcos(cobranca)).containsExactly("PAUSA_AVISO_PREVIO");
+        assertThat(EmailDeTeste.para(deLogin)).singleElement()
+                .satisfies(m -> assertThat(m.texto()).contains("pausado em 3 dias"));
+    }
+
+    @Test
     void cadaConsultoriaComASuaOpcao() throws Exception {
         ligar(3);
         UUID daqui = alunoComAcesso("Aluno Daqui Fictício", null);
