@@ -3,6 +3,7 @@ import {
   cargaDasPlacas,
   erroDasPlacas,
   erroDoPesoDaPlaca,
+  escolhaDePlacasValeNaFicha,
   maximoDePlacas,
   numeroDoRegistro,
   pesoDaPlacaNaoInformado,
@@ -126,6 +127,15 @@ describe('quando vale', () => {
       expect(podeRegistrarEmPlacas({ exercicioId: 'x', modalidade, comEtapas: false, semCarga: false })).toBe(false);
     }
     expect(exercicioEhDeMaquina('MAQUINA')).toBe(true);
+  });
+
+  it('na ficha do treinador a escolha lembrada só vale em máquina; modalidade desconhecida fica como antes', () => {
+    expect(escolhaDePlacasValeNaFicha('MAQUINA')).toBe(true);
+    for (const modalidade of ['LIVRE', 'PESO_CORPORAL', 'ELASTICO', 'CARDIO', 'OUTRO', null]) {
+      expect(escolhaDePlacasValeNaFicha(modalidade)).toBe(false);
+    }
+    // `undefined` = não se sabe (sem BIBLIOTECA_LER, arquivado, biblioteca chegando ou com erro): não esconde nada.
+    expect(escolhaDePlacasValeNaFicha(undefined)).toBe(true);
   });
 
   it('trocar por qualquer exercício depende da opção da consultoria', () => {
