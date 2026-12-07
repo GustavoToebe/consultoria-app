@@ -941,6 +941,13 @@ Peça própria da ficha (`treinador/CabecalhoDaFicha`); o `ui/Cabecalho` das out
 
 ### 4.10 Tela larga (Gustavo, 19/11/2026)
 
+> **Regra única "sem faixa vazia" (Gustavo, 07/12/2026) — vale sobre tudo o que esta seção diz de teto de largura no painel
+> do treinador (4.19).** Os tetos de `LARGURA_FORMULARIO` (640), `LARGURA_EDITOR` (1040), `LARGURA_EDITOR_DE_CAMPOS` (1400),
+> `LARGURA_MAXIMA` e `larguraDoBlocoComPrevia` (2428), o de 1212 do formulário com prévia, o de 1000/720 do editor de
+> questionário (06/12 e 07/12) e o bloco centralizado de 1440 do Números/1464 dos Ajustes **deixaram de valer no painel**:
+> o conteúdo ocupa a área toda ao lado do menu e a largura entre colunas é por proporção. Eles seguem valendo só em tela
+> pública sem menu, folha e diálogo, e a "Limitada" (1800) só limita para quem a escolheu.
+
 Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useFaixaDeLargura.ts` e
 `dominio/larguraDoConteudo.ts`.
 
@@ -1175,6 +1182,40 @@ Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWe
 - **Fotos de comparação:** o 1º toque escolhe o quadro e o 2º centraliza (zoom, centro e rotação por foto, montados no servidor).
 - **Financeiro:** a folha de contratação em seções ("Valor do contrato", "Pagamento da entrada"), Entrada e Restante lado a lado, Resumo como recibo com o Total em destaque.
 - **Telas somente leitura** do perfil com a trava "Só os próprios alunos": o menu esconde o que a API recusa.
+
+### 4.19 Sem faixa vazia no painel do treinador (Gustavo, 07/12/2026; plano `docs/planos/sem-faixa-vazia.md`)
+
+Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monitor 16:9 ou 21:9: 1920×1080, 1366×768 e
+1280×720, 2560×1080 e 3440×1440, com o menu aberto ou recolhido. Esta regra substitui os tetos de 06/12 e 07/12.
+
+1. **Largura toda.** O conteúdo ocupa a largura inteira da área ao lado do menu, só com o respiro lateral padrão do tema
+   (`respiroLateralDaTela`: 16; 48 na `ultralarga`). Nada de `maxWidth` ou teto com sobra, nem bloco centralizado com faixa
+   dos lados.
+2. **Proporção, não máximo.** A largura entre colunas é `flex` (por exemplo formulário 1,2 : prévia 1), com um mínimo
+   quando preciso (prévia 360 ou 420), nunca um máximo que deixe sobra. Campo de texto pode ficar largo; a medida de
+   leitura (~72 caracteres) vale para o parágrafo, não para o bloco.
+3. **Área larga ganha colunas.** Prévia ao lado, índice, lista + detalhe, grade de cartões, colunas empilhadas
+   (`ui/Alvenaria`), colunas independentes do Início (`ColunasDoInicio`). Nunca elementos esticados.
+4. **Exceções (só estas).** Telas públicas sem menu (entrar, convite, inscrição, anamnese por link) e modais, folhas e
+   diálogos podem centralizar e ter largura própria. No guarda, cada exceção tem motivo numa lista explícita.
+
+**Base comum.** `ui/painelDoTreinador` (contexto posto por `app/treinador/_layout`) avisa a `Tela`, o `TelaDoEditor` e a
+`BarraDaEdicao`; `larguraMaximaDoConteudo(largura, modo, noPainel)` ignora a `largura` declarada no painel, e só o modo
+`LIMITADA` (escolha explícita em Aparência e preferências) limita a `LARGURA_MAXIMA` (1800). O padrão é ocupar tudo.
+
+**Telas.** Editores de questionário: índice 240 fixo, vãos de 24, formulário 1,2 e prévia 1 (mínimo 420), barra de
+Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia: Tipos, Técnicas, Combinações
+e Geral em colunas empilhadas (1 a 3 por largura, cada uma com no mínimo ~480). Configurações com prévia
+(`colunasComPrevia`): principal 1,2 e prévia 1 (mínimo 360), o bloco é a largura toda. Revisão da atualização e Números
+sem teto. Início em colunas independentes: o próximo cartão vai para a coluna mais baixa (ordem de prioridade
+preservada), cada cartão tem a altura do conteúdo e o vão vertical entre cartões da mesma coluna é só o espaçamento do
+tema; o celular tem 1 coluna.
+
+**Guarda.** `app/e2e/sem-faixa-vazia.spec.ts` abre cada rota do painel (API simulada, dados fictícios) nas três
+resoluções, menu aberto e recolhido, mede a sobra à esquerda e à direita e falha se passar de respiro + 16 px; compara a
+lista de rotas com o expo-router e falha se rota nova não tiver entrada. `sem-faixa-vazia-inicio.spec.ts` confere o Início
+na vertical (vão entre cartões da mesma coluna ≤ espaçamento padrão; diferença entre a coluna mais alta e a mais baixa ≤
+o maior cartão) com poucos dados, muitos dados e cartões vazios. Rota nova do painel entra nas listas do guarda.
 
 ## 5. Os problemas de design que estamos resolvendo
 
