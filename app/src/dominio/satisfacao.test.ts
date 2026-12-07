@@ -2,7 +2,7 @@ import type { AreaDaPergunta } from '../api/satisfacao';
 import {
   AVISO_POUCAS_RESPOSTAS, DESTINO_DA_PESQUISA, NAO_SE_APLICA, corpoDaResposta, destinoDoToqueNaPesquisa, erroDoPasso, escolherProblema, faixaDaNota, faixasDoNps,
   linkDoWhatsAppDaResposta, linhaDaTaxa, passosDaPesquisa, periodoDaChave, rascunhoVazio, rotuloDaNota, rotuloDoPasso,
-  textoDaMedia, textoDaTaxa, textoDoNps,
+  textoDaMedia, textoDaTaxa, textoDoNps, rotuloDaFaixaDoNps, textoDoPedido, lerEnderecoDaSatisfacao, PERIODO_PADRAO,
 } from './satisfacao';
 
 const AREAS: AreaDaPergunta[] = [
@@ -106,5 +106,24 @@ describe('toque no push do convite', () => {
     expect(destinoDoToqueNaPesquisa({ tipo: 'compromisso' }, PADRAO, PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa(null, PADRAO, PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa('satisfacao', PADRAO, PADRAO)).toBeNull();
+  });
+});
+
+describe('tela do treinador: faixa, pedido e endereço', () => {
+  it('diz a faixa da nota', () => {
+    expect([0, 6, 7, 8, 9, 10].map(rotuloDaFaixaDoNps)).toEqual(['Detrator', 'Detrator', 'Neutro', 'Neutro', 'Promotor', 'Promotor']);
+  });
+  it('resume o pedido com singular, plural e o caso sem ninguém', () => {
+    expect(textoDoPedido({ convidados: 12, ignorados: 3 })).toBe('12 alunos convidados · 3 já tinham convite recente.');
+    expect(textoDoPedido({ convidados: 1, ignorados: 1 })).toBe('1 aluno convidado · 1 já tinha convite recente.');
+    expect(textoDoPedido({ convidados: 5, ignorados: 0 })).toBe('5 alunos convidados.');
+    expect(textoDoPedido({ convidados: 0, ignorados: 4 })).toBe('Nenhum aluno convidado · 4 já tinham convite recente.');
+    expect(textoDoPedido({ convidados: 0, ignorados: 0 })).toBe('Nenhum aluno ativo com o app para convidar.');
+  });
+  it('lê o endereço e volta ao padrão no que não conhece', () => {
+    expect(lerEnderecoDaSatisfacao({})).toEqual({ periodo: PERIODO_PADRAO, filtro: 'TODAS', pagina: 1 });
+    expect(lerEnderecoDaSatisfacao({ periodo: 'TUDO', filtro: 'CONTATO', pagina: '3' })).toEqual({ periodo: 'TUDO', filtro: 'CONTATO', pagina: 3 });
+    expect(lerEnderecoDaSatisfacao({ periodo: '7', filtro: 'x', pagina: '0' })).toEqual({ periodo: PERIODO_PADRAO, filtro: 'TODAS', pagina: 1 });
+    expect(lerEnderecoDaSatisfacao({ periodo: ['365'], pagina: '2.5' })).toEqual({ periodo: '365', filtro: 'TODAS', pagina: 1 });
   });
 });

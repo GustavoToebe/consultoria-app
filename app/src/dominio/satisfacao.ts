@@ -175,3 +175,34 @@ export function linkDoWhatsAppDaResposta(r: Pick<RespostaDaLista, 'autorizaConta
 
 /** O selo neutro quando o aluno preferiu não ser contatado (sem botão de WhatsApp). */
 export const SELO_SEM_CONTATO = 'Preferiu não ser contatado';
+
+// ---- tela do treinador (acréscimo de 07/12: rótulo da faixa, resultado do pedido e o endereço) ----
+
+/** A faixa de uma nota no NPS, em texto (a lista diz a faixa ao lado da nota, sem depender de cor). */
+export function rotuloDaFaixaDoNps(nota: number): 'Promotor' | 'Neutro' | 'Detrator' {
+  if (nota >= 9) return 'Promotor';
+  if (nota >= 7) return 'Neutro';
+  return 'Detrator';
+}
+
+/** O resultado do "Pedir avaliação": "12 alunos convidados · 3 já tinham convite recente"; nada a fazer tem frase própria. */
+export function textoDoPedido({ convidados, ignorados }: { convidados: number; ignorados: number }): string {
+  if (convidados === 0 && ignorados === 0) return 'Nenhum aluno ativo com o app para convidar.';
+  const partes = [convidados === 1 ? '1 aluno convidado' : convidados === 0 ? 'Nenhum aluno convidado' : `${convidados} alunos convidados`];
+  if (ignorados > 0) partes.push(ignorados === 1 ? '1 já tinha convite recente' : `${ignorados} já tinham convite recente`);
+  return `${partes.join(' · ')}.`;
+}
+
+/** Período padrão da tela: um trimestre. */
+export const PERIODO_PADRAO: ChaveDoPeriodo = '90';
+
+/** O que a tela guarda no endereço (`?periodo=&filtro=&pagina=`); valor desconhecido volta ao padrão, página a partir de 1. */
+export function lerEnderecoDaSatisfacao(p: { periodo?: string | string[]; filtro?: string | string[]; pagina?: string | string[] }): {
+  periodo: ChaveDoPeriodo; filtro: FiltroDasRespostas; pagina: number;
+} {
+  const um = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  const periodo = PERIODOS.find((x) => x.chave === um(p.periodo))?.chave ?? PERIODO_PADRAO;
+  const filtro = FILTROS_DA_LISTA.find((x) => x.valor === um(p.filtro))?.valor ?? 'TODAS';
+  const n = Number(um(p.pagina));
+  return { periodo, filtro, pagina: Number.isInteger(n) && n >= 1 ? n : 1 };
+}
