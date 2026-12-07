@@ -152,7 +152,7 @@ test('parte pulada e problemas em português, agrupados por aba', () => {
 
 test('desfazer: cada parte em texto e o resumo', () => {
   expect(textoDaParteDesfeita({ tipo: 'ALUNO', apagados: 3, ficaram: 2, motivos: { COM_ACESSO: 1, EM_USO: 1 } }))
-    .toBe('Alunos: 3 apagados; 2 ficaram (1 já tem acesso ao app, 1 em uso por algo criado depois).');
+    .toBe('Alunos: 3 apagados; 2 ficaram (1 acesso ao app usado ou liberado depois, 1 em uso por algo criado depois).');
   expect(textoDaParteDesfeita({ tipo: 'PLANO_TREINO', apagados: 0, ficaram: 1, motivos: { PUBLICADO: 1 } }))
     .toBe('Treinos: 1 ficou (1 já publicado).');
   expect(textoDaParteDesfeita({ tipo: 'PESO', apagados: 0, ficaram: 0, motivos: {} })).toBeNull();

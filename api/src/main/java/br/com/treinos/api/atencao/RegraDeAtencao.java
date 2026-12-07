@@ -28,7 +28,7 @@ public class RegraDeAtencao {
     @Column(name = "consultoria_id", nullable = false, updatable = false)
     private UUID consultoriaId;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 14, updatable = false)
+    @Column(nullable = false, length = 24, updatable = false)
     private TipoDeRegra tipo;
     @Column(name = "pergunta_id", length = 100)
     private String perguntaId;

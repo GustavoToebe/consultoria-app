@@ -1,5 +1,7 @@
 package br.com.treinos.api.importacao.completa;
 
+import br.com.treinos.api.importacao.ImportacaoDtos.Erro;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -135,9 +137,14 @@ public final class PlanilhaCompletaDtos {
     public record Validacao(int erros, int avisos) {
     }
 
-    /** Resultado da confirmação: a importação gravada (o histórico e o "Desfazer" usam o {@code importacaoId}). */
+    /**
+     * Resultado da confirmação: a importação gravada (o histórico e o "Desfazer" usam o {@code importacaoId}). {@code avisos}: aluno
+     * novo da aba de alunos salvo sem acesso porque o e-mail já é de outra conta ({@code {linha, "email", motivo}}, texto fixo, D4); só
+     * nesta resposta, o histórico não os guarda.
+     */
     public record Confirmacao(UUID importacaoId, String situacao, Criacao criados, List<PartePulada> partesPuladas,
-                              Validacao validacaoDosTreinos, int problemas, Map<String, Integer> problemasPorTipo) {
+                              Validacao validacaoDosTreinos, int problemas, Map<String, Integer> problemasPorTipo,
+                              List<Erro> avisos) {
     }
 
     // ------------------------------------------------------------------------------------------------- desfazer
@@ -157,7 +164,8 @@ public final class PlanilhaCompletaDtos {
     /**
      * {@code motivo}: {@code PUBLICADO} (plano já publicado), {@code COM_PLANOS} (pasta com plano que ficou),
      * {@code EM_USO} (o item é usado por algo criado depois: plano publicado, modelo, outro rascunho, registro,
-     * compromisso...), {@code COM_ACESSO} (aluno que já tem acesso ao app), {@code COM_REGISTROS} (aluno com treino
+     * compromisso...), {@code COM_ACESSO} (aluno com acesso ao app que não
+     * veio desta importação ou já foi usado: entrou, pediu o código, ganhou senha ou teve o acesso mexido), {@code COM_REGISTROS} (aluno com treino
      * registrado) ou {@code SEM_PERMISSAO} (o perfil de quem desfaz não pode apagar este tipo).
      */
     public record Ficou(String tipo, UUID id, String motivo) {

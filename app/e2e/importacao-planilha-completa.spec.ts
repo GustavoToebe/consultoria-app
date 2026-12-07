@@ -85,6 +85,7 @@ const PREVIA = {
 const CONFIRMACAO = {
   importacaoId: ID, situacao: 'CONCLUIDA_COM_ERROS', criados: CRIACAO, partesPuladas: PREVIA.partesPuladas,
   validacaoDosTreinos: PREVIA.validacaoDosTreinos, problemas: 3, problemasPorTipo: PREVIA.problemasPorTipo,
+  avisos: [{ linha: 2, campo: 'email', motivo: 'E-mail já usado por outra conta: o aluno foi salvo sem acesso ao app. Para liberar, troque o e-mail na ficha.' }],
 };
 const ITEM = {
   id: ID, destino: 'planilha-completa', nomeArquivo: '.xlsx', criadoEm: '2026-10-31T15:00:00Z',
@@ -299,6 +300,8 @@ for (const largura of [390, 1280]) {
 
     await page.getByRole('button', { name: 'Confirmar importação' }).click();
     await expect(page.getByText('Criou 3 alunos, sem convite.')).toBeVisible();
+    await expect(page.getByText('Alunos salvos sem acesso ao app')).toBeVisible();
+    await expect(page.getByText('Linha 2 da aba de alunos')).toBeVisible();
     expect(pedidos.confirmar).toEqual(['hash-da-planilha']);
     await page.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByText('Importação registrada.')).toBeVisible();
@@ -363,7 +366,7 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Desfazer importação' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer importação' }).click();
     await expect(page.getByText('8 itens apagados; 4 ficaram, pelos motivos abaixo.')).toBeVisible();
-    await expect(page.getByText('Alunos: 2 apagados; 1 ficou (1 já tem acesso ao app).')).toBeVisible();
+    await expect(page.getByText('Alunos: 2 apagados; 1 ficou (1 acesso ao app usado ou liberado depois).')).toBeVisible();
     await expect(page.getByText('Treinos: 1 apagado; 1 ficou (1 já publicado).')).toBeVisible();
     await expect(page.getByText('Exercícios da biblioteca: 1 ficou (1 em uso por algo criado depois).')).toBeVisible();
     expect(pedidos.desfazer).toBe(1);

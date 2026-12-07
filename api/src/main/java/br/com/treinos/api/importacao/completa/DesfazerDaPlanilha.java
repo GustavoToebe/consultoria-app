@@ -4,6 +4,9 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.CodigoLoginEmailRepositorio;
+import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.dieta.PlanoDieta;
@@ -33,6 +36,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -43,15 +47,16 @@ import java.util.stream.Stream;
 /**
  * "Desfazer" de uma importação da planilha completa: apaga só o que ninguém mexeu de um jeito que importe e diz o que
  * ficou e por quê. Ordem: planos (só os nunca publicados), pastas (só sem plano nenhum), pesos, exercícios (só sem uso
- * em plano, versão publicada, modelo, registro ou imagem própria) e alunos (só sem acesso ao app, sem registro de
- * treino, sem compromisso, sem nenhuma outra tabela ligada a ele (responsável financeiro, tags, WhatsApp, conquistas,
- * cobranças…) e com o cadastro como a importação o gravou). Cada item é apagado na sua própria transação curta: o que o
+ * em plano, versão publicada, modelo, registro ou imagem própria) e alunos (sem registro de treino, sem compromisso, sem
+ * nenhuma outra tabela ligada a ele (responsável financeiro, tags, WhatsApp, conquistas, cobranças…), com o cadastro como a
+ * importação o gravou e sem acesso ao app ou com o acesso que a própria importação criou e nunca foi usado, que sai junto:
+ * ver {@link #contaDaImportacaoNuncaUsada}). Cada item é apagado na sua própria transação curta: o que o
  * banco recusa (uma ligação criada depois, que as conferências não viram) volta atrás sozinho e fica como "em uso", sem
  * desfazer o resto. Repetir é seguro: o que já foi apagado não aparece mais e o que ficou é conferido de novo.
  *
  * <p>Cada tipo exige a permissão de quem apaga: planos e pastas {@code PASTA_ALTERAR} e {@code TREINO_ALTERAR} ou
  * {@code DIETA_ALTERAR}; pesos {@code ALUNO_SENSIVEL_ALTERAR}; exercícios {@code BIBLIOTECA_ALTERAR}; alunos
- * {@code ALUNO_ALTERAR} (a da rota). Sem ela, o item fica com o motivo {@code SEM_PERMISSAO}. Outra consultoria = 404
+ * {@code ALUNO_ALTERAR} (a da rota; o aluno que sai junto com a conta de acesso criada pela importação pede também {@code ALUNO_CONVITE}). Sem ela, o item fica com o motivo {@code SEM_PERMISSAO}. Outra consultoria = 404
  * (o {@code @TenantId} esconde a importação); importação de uma aba = 409 {@code IMPORTACAO_NAO_DESFAZIVEL}. Um evento
  * {@code IMPORTACAO_DESFEITA} com resumo fixo, só quando algo foi apagado.
  */
@@ -70,14 +75,18 @@ public class DesfazerDaPlanilha {
     private final PastaRepository pastas;
     private final PlanoTreinoRepository treinos;
     private final PlanoDietaRepository dietas;
+    private final UsuarioRepository usuarios;
+    private final CodigoLoginEmailRepositorio codigos;
     private final Auditoria auditoria;
     private final TransactionTemplate leitura;
     private final TransactionTemplate escrita;
 
     public DesfazerDaPlanilha(ImportacaoRepository importacoes, LinhasDaImportacao linhas, AlunoRepository alunos,
                               RegistroPesoRepository pesos, ExercicioRepository exercicios, PastaRepository pastas,
-                              PlanoTreinoRepository treinos, PlanoDietaRepository dietas, Auditoria auditoria,
-                              PlatformTransactionManager transacoes) {
+                              PlanoTreinoRepository treinos, PlanoDietaRepository dietas, UsuarioRepository usuarios,
+                              CodigoLoginEmailRepositorio codigos, Auditoria auditoria, PlatformTransactionManager transacoes) {
+        this.usuarios = usuarios;
+        this.codigos = codigos;
         this.importacoes = importacoes;
         this.linhas = linhas;
         this.alunos = alunos;
@@ -207,15 +216,21 @@ public class DesfazerDaPlanilha {
             String motivo = !pode ? "SEM_PERMISSAO" : ler(() -> motivoParaFicar(a));
             if (motivo != null) {
                 r.ficou("ALUNO", a.getId(), motivo);
-            } else {
+            } else if (a.getUsuarioId() == null) {
                 apagar("ALUNO", a.getId(), () -> alunos.deleteById(a.getId()), r);
+            } else if (!AcessoAtual.pode("ALUNO_CONVITE")) {
+                // Apagar a conta de acesso é mexer no acesso do aluno: o resto do código pede ALUNO_CONVITE para isso.
+                r.ficou("ALUNO", a.getId(), "SEM_PERMISSAO");
+            } else {
+                apagarComAConta(a, r);
             }
         }
     }
 
     private String motivoParaFicar(Aluno a) {
         UUID id = a.getId();
-        if (a.getUsuarioId() != null) {
+        boolean comConta = a.getUsuarioId() != null;
+        if (comConta && !contaDaImportacaoNuncaUsada(a, usuarios.findById(a.getUsuarioId()).orElse(null))) {
             return "COM_ACESSO";
         }
         if (linhas.alunoTemExecucao(id)) {
@@ -223,13 +238,66 @@ public class DesfazerDaPlanilha {
         }
         long resto = linhas.pastasDoAluno(id) + linhas.treinosDoAluno(id) + linhas.dietasDoAluno(id)
                 + linhas.mobilidadesDoAluno(id) + linhas.pesosDoAluno(id);
-        // Versão > 0: o cadastro foi salvo de novo depois da importação (que insere uma vez só): CPF, endereço, objetivo etc.
-        boolean cadastroMexido = a.getVersao() != null && a.getVersao() > 0;
+        // Versão acima da que a importação deixou: o cadastro foi salvo de novo depois (CPF, endereço, objetivo etc.). A importação
+        // insere uma vez só e, ao liberar o acesso, regrava o aluno uma vez para ligar o usuário (versão 1).
+        boolean cadastroMexido = a.getVersao() != null && a.getVersao() > (comConta ? 1 : 0);
         if (a.isAnonimizado() || cadastroMexido || linhas.alunoTemCompromisso(id) || resto > 0
                 || linhas.alunoTemOutraLigacao(id)) {
             return "EM_USO";
         }
         return null;
+    }
+
+    /**
+     * Conta de acesso que a própria importação criou e que nunca foi usada: só essa sai junto com o aluno. Na dúvida, fica.
+     * <ul>
+     * <li>Criada pela importação: o usuário e o aluno têm o mesmo {@code criado_em}, o {@code now()} do banco, que é o mesmo em toda
+     * a transação da confirmação; conta liberada depois (ficha, convite, senha provisória) tem outro instante.</li>
+     * <li>Nunca usada: sem {@code ultimo_login_em} (todo caminho que abre sessão o grava antes: senha, código, convite; renovar e
+     * reabrir exigem sessão anterior), sem senha, {@code credenciais_versao} 0 (troca de e-mail, senha provisória ou desativação a
+     * sobem), ativa, aluno sem acesso desativado e nenhum código pedido em aberto ({@code codigo_login_email}: o aluno tentou
+     * entrar, ou está entrando agora). Código que venceu ou se esgotou e foi apagado não deixa rastro: esse aluno nunca entrou.</li>
+     * </ul>
+     * O {@code Usuario} é global (sem {@code @TenantId}): a consultoria e o aluno são conferidos aqui.
+     */
+    private boolean contaDaImportacaoNuncaUsada(Aluno a, Usuario u) {
+        return u != null && Objects.equals(u.getConsultoriaId(), a.getConsultoriaId()) && a.getId().equals(u.getAlunoId())
+                && u.getCriadoEm() != null && u.getCriadoEm().equals(a.getCriadoEm())
+                && u.getUltimoLoginEm() == null && !u.temSenha() && u.getCredenciaisVersao() == 0 && u.isAtivo()
+                && a.getAcessoDesativadoEm() == null && !codigos.existe(u.getId());
+    }
+
+    /**
+     * O aluno e a conta que a importação criou, numa transação: trava o aluno e depois o usuário (o login espera), confere tudo de
+     * novo e desliga a ligação circular aluno ↔ usuário antes de apagar os dois. Se algo mudou desde a conferência (entrou, pediu
+     * o código, o cadastro foi salvo), nada é apagado e o aluno fica com {@code COM_ACESSO}. O evento é o
+     * {@code IMPORTACAO_DESFEITA} do fim, como os demais itens.
+     */
+    private void apagarComAConta(Aluno lido, Relatorio r) {
+        UUID id = lido.getId();
+        try {
+            boolean apagou = Boolean.TRUE.equals(escrita.execute(s -> {
+                Aluno a = alunos.buscarParaAlterar(id).orElse(null);
+                Usuario u = a == null || a.getUsuarioId() == null ? null : usuarios.buscarParaAlterar(a.getUsuarioId()).orElse(null);
+                if (a == null || !Objects.equals(a.getVersao(), lido.getVersao()) || !contaDaImportacaoNuncaUsada(a, u)) {
+                    return false;
+                }
+                a.ligarUsuario(null);
+                alunos.saveAndFlush(a);
+                usuarios.delete(u);
+                usuarios.flush();
+                alunos.delete(a);
+                alunos.flush();
+                return true;
+            }));
+            if (apagou) {
+                r.apagou("ALUNO");
+            } else {
+                r.ficou("ALUNO", id, "COM_ACESSO");
+            }
+        } catch (DataIntegrityViolationException e) {
+            r.ficou("ALUNO", id, "EM_USO");
+        }
     }
 
     /** Apaga numa transação própria; o que o banco recusar por ligação fica como "em uso" e o resto segue. */

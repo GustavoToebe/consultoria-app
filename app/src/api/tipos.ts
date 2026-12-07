@@ -839,6 +839,8 @@ export interface PreviaDaPlanilha {
 export interface ConfirmacaoDaPlanilha {
   importacaoId: string; situacao: string; criados: CriacaoDaPlanilha; partesPuladas: PartePuladaDaPlanilha[];
   validacaoDosTreinos: ValidacaoDosTreinos; problemas: number; problemasPorTipo: Record<string, number>;
+  /** Aluno novo da aba de alunos salvo sem acesso ao app porque o e-mail já é de outra conta (só nesta resposta; o histórico não guarda). */
+  avisos: ErroDeImportacao[];
 }
 /**
  * Migração assistida, fase 2: o que a confirmação gravaria (em rascunho) para até 5 alunos. `treino`, `dieta`, `pesos` e o cadastro
@@ -2100,7 +2102,7 @@ export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: numb
  * congela o resultado; o app só mostra (nunca reavalia nem sugere número). Regras puras em `dominio/regrasDeAtencao` e
  * `dominio/pontosDeAtencao`.
  */
-export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO';
+export type TipoDeRegraDeAtencao = 'NOTA_ABAIXO' | 'NOTA_CAIU' | 'SIM' | 'PESO_MUDOU' | 'POUCOS_TREINOS' | 'ITEM_MARCADO' | 'NOTA_NO_TREINO' | 'PAGAMENTO_ATRASADO';
 /** Tipo da pergunta que uma regra pode usar (NOTA_ABAIXO = NOTA, SIM = SIM_NAO, ITEM_MARCADO = ITENS_DO_PLANO). */
 export type TipoDePerguntaDaRegra = 'NOTA' | 'SIM_NAO' | 'ITENS_DO_PLANO';
 /** Uma regra gravada. `perguntaId` só nos tipos com pergunta e `limite` só nos tipos com número; desligada = `ativa:false`. */

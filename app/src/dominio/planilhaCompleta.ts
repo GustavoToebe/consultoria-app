@@ -586,7 +586,8 @@ const MOTIVOS: Record<string, string> = {
   PUBLICADO: 'já publicado',
   COM_PLANOS: 'ainda tem plano',
   EM_USO: 'em uso por algo criado depois',
-  COM_ACESSO: 'já tem acesso ao app',
+  // Acesso que a importação criou e nunca foi usado sai junto com o aluno; fica o que já entrou, pediu o código ou foi liberado depois.
+  COM_ACESSO: 'acesso ao app usado ou liberado depois',
   COM_REGISTROS: 'já registrou treino',
   SEM_PERMISSAO: 'seu perfil não pode apagar',
 };
@@ -595,7 +596,7 @@ export function textoDoMotivo(motivo: string): string {
   return MOTIVOS[motivo] ?? motivo;
 }
 
-/** "Alunos: 3 apagados; 2 ficaram (1 já tem acesso ao app, 1 em uso por algo criado depois)." Nulo quando a parte não tinha nada. */
+/** "Alunos: 3 apagados; 2 ficaram (1 acesso ao app usado ou liberado depois, 1 em uso por algo criado depois)." Nulo quando a parte não tinha nada. */
 export function textoDaParteDesfeita(p: ParteDesfeita): string | null {
   if (p.apagados === 0 && p.ficaram === 0) return null;
   const t = TIPOS_DESFEITOS[p.tipo] ?? { um: p.tipo, varios: p.tipo };

@@ -147,9 +147,9 @@ public class PushDoExpo {
         int apagados = 0;
         Map<String, Integer> porCodigo = new TreeMap<>();
         List<Grupo> grupos = new ArrayList<>();
-        // Avisos de nota de alunos diferentes do mesmo responsável, reservados juntos nesta rodada: um push só (o primeiro pelo id
-        // lidera; os outros só são concluídos, cancelados ou falhados junto com ele).
-        Map<UUID, List<Reservado>> juntos = juntarNotas(lote);
+        // Avisos com corpo guardado (nota no treino, pagamento atrasado, acesso pausado) do mesmo tipo e do mesmo membro, reservados
+        // juntos nesta rodada: um push só (o primeiro pelo id lidera; os outros só são concluídos, cancelados ou falhados com ele).
+        Map<UUID, List<Reservado>> juntos = juntar(lote);
         Set<UUID> absorvidos = new HashSet<>();
         juntos.forEach((lider, membros) -> membros.stream().map(Reservado::id).filter(id -> !id.equals(lider)).forEach(absorvidos::add));
         for (Reservado envio : lote) {
@@ -243,16 +243,16 @@ public class PushDoExpo {
     }
 
     /**
-     * Agrupa os {@code NOTA_NO_TREINO} do lote por (consultoria, responsável): com 2 ou mais saem num push só. Chave do mapa = o
-     * líder, o de menor id (estável entre tentativas, para o {@link EntreguesNoEnvio} reconhecer o envio); só entram grupos de 2+.
-     * As linhas já foram reservadas todas de uma vez ({@code skip locked}), então outra instância não as divide; um aviso que nasce
-     * depois sai no próximo ciclo.
+     * Agrupa os do lote que {@link TipoDePush#juntaPorDestino} por (tipo, consultoria, membro): com 2 ou mais saem num push só. Chave
+     * do mapa = o líder, o de menor id (estável entre tentativas, para o {@link EntreguesNoEnvio} reconhecer o envio); só entram
+     * grupos de 2+. As linhas já foram reservadas todas de uma vez ({@code skip locked}), então outra instância não as divide; um
+     * aviso que nasce depois sai no próximo ciclo.
      */
-    static Map<UUID, List<Reservado>> juntarNotas(List<Reservado> lote) {
+    static Map<UUID, List<Reservado>> juntar(List<Reservado> lote) {
         Map<String, List<Reservado>> porDestino = new LinkedHashMap<>();
         for (Reservado e : lote) {
-            if (e.tipo() == TipoDePush.NOTA_NO_TREINO) {
-                porDestino.computeIfAbsent(e.consultoriaId() + "|" + e.usuarioId(), k -> new ArrayList<>()).add(e);
+            if (e.tipo().juntaPorDestino()) {
+                porDestino.computeIfAbsent(e.tipo() + "|" + e.consultoriaId() + "|" + e.usuarioId(), k -> new ArrayList<>()).add(e);
             }
         }
         Map<UUID, List<Reservado>> juntos = new HashMap<>();
@@ -293,7 +293,7 @@ public class PushDoExpo {
      */
     private PushService.Membro situacao(Reservado envio) {
         if (envio.tipo().paraMembro()) {
-            return TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId()));
+            return TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId(), envio.tipo()));
         }
         return fila.elegivel(envio.consultoriaId(), envio.usuarioId()) ? PushService.Membro.RECEBE : PushService.Membro.INATIVO;
     }
@@ -303,10 +303,10 @@ public class PushDoExpo {
      * nenhum ou de mais de um, o corpo sem nome (nomear um esconderia o outro).
      */
     private String corpo(Reservado envio, List<Reservado> membros) {
-        if (envio.tipo() == TipoDePush.NOTA_NO_TREINO) {
-            long alunos = membros.stream().map(Reservado::referencia).distinct().count();
-            if (alunos > 1) {
-                return TipoDePush.corpoDeVariasNotas((int) alunos);
+        if (envio.tipo().juntaPorDestino()) {
+            long referencias = membros.stream().map(Reservado::referencia).distinct().count();
+            if (referencias > 1) {
+                return envio.tipo().corpoDeVarios((int) referencias);
             }
             String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
             return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;

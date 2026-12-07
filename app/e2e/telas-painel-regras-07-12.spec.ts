@@ -7,7 +7,7 @@ import { REGRA_CAIU, REGRA_DESCONHECIDA, resposta } from './regras-de-atencao-fa
 
 /**
  * Configurações › Regras de atenção em grupos (07/12, Gustavo): dois grupos com título, "Exceções por aluno" como mais uma
- * seção, cartões da mesma altura na linha, o resumo "N de 7 ligadas", o parâmetro só com a regra ligada, o "Saiba mais" da
+ * seção, cartões da mesma altura na linha, o resumo "N de 8 ligadas", o parâmetro só com a regra ligada, o "Saiba mais" da
  * Nota no treino e o "Como funciona" fixo ao lado (ao rolar, continua à vista) em 1280, 1920 e 2560, sem faixa vazia.
  * API simulada, só dados fictícios.
  */
@@ -31,7 +31,7 @@ async function abrir(page: Page, largura: number, altura = 1000) {
   });
   await page.goto('/treinador/configuracoes/regras-de-atencao');
   await expect(page.getByRole('heading', { level: 1, name: 'Regras de atenção' })).toBeVisible();
-  await expect(page.getByText('1 de 7 ligada', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 de 8 ligada', { exact: true })).toBeVisible();
   return api;
 }
 
@@ -108,13 +108,13 @@ for (const largura of [1280, 1920, 2560]) {
 
       await peso.click();
       await expect(peso).toBeChecked();
-      await expect(page.getByText('2 de 7 ligadas', { exact: true })).toBeVisible();
+      await expect(page.getByText('2 de 8 ligadas', { exact: true })).toBeVisible();
       await expect(campo).toBeVisible();
       // Cartão ligado com o contorno na cor de destaque, diferente do desligado.
       expect(await page.getByTestId('regra-PESO_MUDOU').evaluate((c) => getComputedStyle(c).borderTopColor)).not.toBe(bordaDesligada);
 
       await peso.click();
-      await expect(page.getByText('1 de 7 ligada', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 de 8 ligada', { exact: true })).toBeVisible();
       await expect(campo).toHaveCount(0);
 
       // Nota no treino: frase curta à vista; o texto longo atrás do "Saiba mais" (botão com aria-expanded).
