@@ -319,17 +319,21 @@ for (const largura of [390, 1280]) {
       // "Outro" com texto (V116): o texto que a pessoa escreveu.
       await expect(page.getByText('Plano: Outro: Plano de um amigo')).toBeVisible();
 
-      // Folha do link padrão: "Perguntar o plano" nasce ligado (link sem o campo); desligado, o preço some com o motivo.
+      // Folha do link padrão: "Perguntar o plano" nasce ligado (link sem o campo); desligado, o preço fica desabilitado
+      // (desligado à vista) com o motivo (07/12: antes sumia; agora fica recuado sob a pergunta).
       await page.getByRole('button', { name: 'Configurar', exact: true }).click();
       const folha = page.getByRole('dialog', { name: 'Configurar o link de inscrição' });
       const perguntar = folha.getByRole('switch', { name: 'Perguntar o plano' });
+      const preco = folha.getByRole('switch', { name: 'Mostrar o preço dos planos' });
       await expect(perguntar).toBeChecked();
       await perguntar.click();
-      await expect(folha.getByRole('switch', { name: 'Mostrar o preço dos planos na página de inscrição' })).toHaveCount(0);
+      await expect(preco).toBeDisabled();
+      await expect(preco).not.toBeChecked();
       await expect(folha.getByText('Ligue "Perguntar o plano" para mostrar o preço dos planos.')).toBeVisible();
       await perguntar.click();
       // O interruptor do preço entra no PUT, com a pergunta ligada.
-      await folha.getByRole('switch', { name: 'Mostrar o preço dos planos na página de inscrição' }).click();
+      await expect(preco).toBeEnabled();
+      await preco.click();
       await folha.getByRole('button', { name: 'Salvar configuração' }).click();
       await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/inscricoes/configuracao')?.corpo)
         .toMatchObject({ mostrarPrecoDosPlanos: true, perguntarPlano: true });
@@ -338,7 +342,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Configurar Ficha rápida' }).click();
       const folhaFicha = page.getByRole('dialog', { name: 'Configurar Ficha rápida' });
       await folhaFicha.getByRole('switch', { name: 'Perguntar o plano' }).click();
-      await expect(folhaFicha.getByRole('switch', { name: 'Mostrar o preço dos planos na ficha rápida' })).toHaveCount(0);
+      await expect(folhaFicha.getByRole('switch', { name: 'Mostrar o preço dos planos' })).toBeDisabled();
       await folhaFicha.getByRole('button', { name: 'Salvar configuração' }).click();
       await expect(page.getByText('Ficha rápida salvo.')).toBeVisible();
       expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/questionarios/${FICHA_ID}/link`)?.corpo).toMatchObject({ perguntarPlano: false });

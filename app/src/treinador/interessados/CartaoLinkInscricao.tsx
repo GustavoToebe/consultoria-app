@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { Copy, ListChecks, Plus, RefreshCw, Settings } from 'lucide-react-native';
+import { Copy, Plus, Settings } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,21 +16,13 @@ import {
 } from '../../api/fichaRapida';
 import type { CampoDaInscricao, ConfiguracaoInscricao, LinkDeInscricao } from '../../api/inscricoesTipos';
 import { alterarConfiguracaoInscricao, configuracaoInscricao, novoLinkInscricao } from '../../api/rotas';
-import {
-  alternarCampoOculto,
-  CAMPOS_DA_INSCRICAO,
-  LIMITES_INSCRICAO,
-  SEM_FORMULARIO_PADRAO,
-} from '../../dominio/inscricoes';
-import { MOTIVO_PRECO_SEM_PERGUNTAR_PLANO } from '../../dominio/planosDaInscricao';
+import { alternarCampoOculto, CAMPOS_DA_INSCRICAO, SEM_FORMULARIO_PADRAO } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Campo } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
-import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Folha } from '../../ui/Folha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -40,51 +32,32 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { SecaoDaFolha, SecaoLink, SecaoPlanos, SecaoRecebimento, SecaoTexto, SEM_RESPONSAVEL, statusDaConfiguracao } from './SecoesDoLink';
 
-const SEM_RESPONSAVEL = '';
-const AJUDA_DO_PRECO = 'Desligado, os planos aparecem só com o nome e o período; ligado, também com o valor.';
-const AJUDA_DO_PERGUNTAR_PLANO = 'Os planos do Financeiro marcados para a inscrição aparecem para a pessoa escolher. Desligado, a página não fala de plano.';
-
-/**
- * "Perguntar o plano" e, só com ele ligado, "Mostrar o preço" (D1 de 04/12): o preço não vale sozinho, então com a pergunta
- * desligada o interruptor do preço dá lugar ao motivo (o valor gravado do preço não muda).
- */
-function OpcoesDoPlano({ perguntar, aoMudarPerguntar, mostrarPreco, aoMudarPreco, rotuloDoPreco }: {
-  perguntar: boolean;
-  aoMudarPerguntar: (v: boolean) => void;
-  mostrarPreco: boolean;
-  aoMudarPreco: (v: boolean) => void;
-  rotuloDoPreco: string;
-}) {
-  return (
-    <View style={estilos.grupoDoPlano}>
-      <Interruptor rotulo="Perguntar o plano" valor={perguntar} aoMudar={aoMudarPerguntar} ajuda={AJUDA_DO_PERGUNTAR_PLANO} />
-      {perguntar ? (
-        <Interruptor rotulo={rotuloDoPreco} valor={mostrarPreco} aoMudar={aoMudarPreco} ajuda={AJUDA_DO_PRECO} />
-      ) : (
-        <Texto variante="pequeno">{MOTIVO_PRECO_SEM_PERGUNTAR_PLANO}</Texto>
-      )}
-    </View>
-  );
-}
+const MENSAGEM_GERAR_NOVO = 'O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam.';
 
 /** Atalho para o editor do questionário do link (perguntas e campos fixos), só para quem lê questionários. */
-function EditarPerguntas({ questionarioId, nome, aoSair }: { questionarioId: string | null | undefined; nome?: string; aoSair: () => void }) {
+function useEditarPerguntas(questionarioId: string | null | undefined, aoSair: () => void, nome?: string) {
   const { pode } = useSessao();
   if (!questionarioId || !pode('QUESTIONARIO_LER')) return null;
-  return (
-    <LinhaDeAcoes>
-      <Botao rotulo="Editar perguntas e campos" rotuloAcessivel={nome ? `Editar perguntas e campos de ${nome}` : undefined} tipo="secundario"
-        Icone={ListChecks} aoTocar={() => { aoSair(); router.push(`/treinador/planejamento/questionario/${questionarioId}`); }} />
-    </LinhaDeAcoes>
-  );
+  return {
+    rotuloAcessivel: nome ? `Editar perguntas e campos de ${nome}` : undefined,
+    aoTocar: () => { aoSair(); router.push(`/treinador/planejamento/questionario/${questionarioId}`); },
+  };
 }
+
+const copiarLink = (link: string, avisar: ReturnType<typeof useAviso>['avisar'], sucesso = 'Link copiado.') => {
+  Clipboard.setStringAsync(link).then(
+    () => avisar(sucesso, 'sucesso'),
+    () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
+  );
+};
 
 /**
  * Link de inscrição da consultoria, em faixa compacta (a fila de interessados é o que importa na tela): situação,
- * copiar e "Configurar", que abre a folha com ligar/desligar, gerar novo (o anterior para de valer), responsável padrão
- * das inscrições novas e o texto de apresentação e privacidade (com texto, o interessado marca a ciência). Quem só lê
- * vê a situação e copia o link aberto.
+ * copiar e "Configurar", que abre a folha em seções (`SecoesDoLink`, 07/12): Recebimento, Texto de apresentação e
+ * privacidade, Planos e Link (com "Gerar novo link" como ação de perigo, confirmada). O rodapé tem Cancelar e "Salvar
+ * configuração", que só habilita com mudança. Quem só lê vê a situação e copia o link aberto.
  *
  * Também lista os links públicos secundários (como a Ficha rápida pós-WhatsApp) ou oferece criá-la quando ainda não há.
  */
@@ -198,12 +171,8 @@ function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoG
     gravar(() => novoLinkInscricao(config.versao), 'Novo link gerado. O anterior parou de funcionar.');
   };
 
-  const copiar = (link: string) => {
-    Clipboard.setStringAsync(link).then(
-      () => avisar('Link copiado.', 'sucesso'),
-      () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
-    );
-  };
+  const copiar = (link: string) => copiarLink(link, avisar);
+  const editarPerguntas = useEditarPerguntas(idDoPadrao, fecharConfiguracao);
 
   const configurar = podeAlterar ? () => setConfigurando(true) : undefined;
   return (
@@ -223,31 +192,20 @@ function Formulario({ config, extras, idDoPadrao, podeAlterar, responsaveis, aoG
         <Texto variante="pequeno">Responsável pelas novas: {config.responsavelId ? nomeDoResponsavel ?? 'Membro inativo' : 'Sem responsável'}</Texto>
       ) : null}
       {configurando ? (
-        <Folha visivel titulo="Configurar o link de inscrição" aoFechar={fecharConfiguracao} rodape={<>
-          {config.codigo ? (
-            <Botao rotulo="Gerar novo link" tipo="acao" Icone={RefreshCw} desabilitado={mudou || salvando}
-              motivo="Salve ou desfaça as alterações antes." aoTocar={() => setConfirmarNovo(true)} />
-          ) : null}
-          <Botao rotulo="Salvar configuração" aoTocar={salvar} carregando={salvando} desabilitado={!mudou}
-            motivo="Nada mudou desde o último salvar." />
-        </>}>
-          <Texto variante="suave">Divulgue o link (Instagram, WhatsApp, site). Quem se inscreve aparece na lista; ninguém vira aluno sem você aceitar.</Texto>
-          <Interruptor rotulo="Receber inscrições pelo link" valor={aberta} aoMudar={setAberta}
-            ajuda="Desligado, o link mostra que a inscrição está encerrada." />
-          <EscolhaEmFolha rotulo="Responsável pelas novas" titulo="Responsável padrão" valor={responsavelId}
-            aoMudar={setResponsavelId}
-            opcoes={[{ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]}
-            rotuloDoValor={nomeDoResponsavel ?? 'Membro inativo'} />
-          <Campo rotulo="Texto de apresentação e privacidade (opcional)" valor={texto} aoMudar={setTexto} linhas={5}
-            maxLength={LIMITES_INSCRICAO.texto}
-            ajuda="Aparece na página de inscrição; com texto, a pessoa marca que leu antes de enviar. Diga como a consultoria usa os dados." />
-          <OpcoesDoPlano perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco}
-            rotuloDoPreco="Mostrar o preço dos planos na página de inscrição" />
-          <EditarPerguntas questionarioId={idDoPadrao} aoSair={fecharConfiguracao} />
-          {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-          <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?"
-            mensagem="O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam."
-            rotuloConfirmar="Gerar novo link" aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
+        <Folha visivel titulo="Configurar o link de inscrição" aoFechar={fecharConfiguracao}
+          statusDoRodape={statusDaConfiguracao(erro, mudou)} rodape={<>
+            <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fecharConfiguracao} />
+            <Botao rotulo="Salvar configuração" aoTocar={salvar} carregando={salvando} desabilitado={!mudou} />
+          </>}>
+          <SecaoRecebimento aberta={aberta} aoMudarAberta={setAberta} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
+            responsaveis={responsaveis} responsavelGravado={config.responsavelId} />
+          <SecaoTexto texto={texto} aoMudar={setTexto} />
+          <SecaoPlanos perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco} />
+          <SecaoLink link={config.link} semLink='Ligue "Receber inscrições pelo link" e salve para gerar o link.' aoCopiar={() => copiar(config.link ?? '')}
+            editarPerguntas={editarPerguntas}
+            gerarNovo={config.codigo ? { desabilitado: mudou || salvando, aoTocar: () => setConfirmarNovo(true) } : null} />
+          <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?" perigo
+            mensagem={MENSAGEM_GERAR_NOVO} rotuloConfirmar="Gerar novo link" aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
         </Folha>
       ) : null}
     </FaixaDoLink>
@@ -419,7 +377,7 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
   const mudouCampos = ocultos.length !== config.camposOcultos.length
     || ocultos.some((c, i) => config.camposOcultos[i] !== c);
   const mudou = mudouConfig || mudouCampos;
-  const nomeDoResponsavel = responsaveis.find((r) => r.id === config.responsavelId)?.nome;
+  const editarPerguntas = useEditarPerguntas(id, aoFechar, nome);
 
   const tratarErro = (e: unknown) => {
     setSalvando(false);
@@ -471,28 +429,15 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
   };
 
   return (
-    <Folha visivel titulo={`Configurar ${nome}`} aoFechar={aoFechar} rodape={<>
-      {config.codigo ? (
-        <Botao rotulo="Gerar novo link" tipo="acao" Icone={RefreshCw} desabilitado={mudou || salvando}
-          motivo="Salve ou desfaça as alterações antes." aoTocar={() => setConfirmarNovo(true)} />
-      ) : null}
-      <Botao rotulo="Salvar configuração" aoTocar={salvar} carregando={salvando} desabilitado={!mudou}
-        motivo="Nada mudou desde o último salvar." />
+    <Folha visivel titulo={`Configurar ${nome}`} aoFechar={aoFechar} statusDoRodape={statusDaConfiguracao(erro, mudou)} rodape={<>
+      <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
+      <Botao rotulo="Salvar configuração" aoTocar={salvar} carregando={salvando} desabilitado={!mudou} />
     </>}>
-      <Texto variante="suave">Link público independente para enviar após a conversa no WhatsApp. Quem preenche entra na fila de Interessados.</Texto>
-      <Interruptor rotulo="Receber inscrições pelo link" valor={aberta} aoMudar={setAberta}
-        ajuda="Desligado, o link mostra que a inscrição está encerrada." />
-      <EscolhaEmFolha rotulo="Responsável pelas novas" titulo="Responsável padrão" valor={responsavelId}
-        aoMudar={setResponsavelId}
-        opcoes={[{ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]}
-        rotuloDoValor={nomeDoResponsavel ?? 'Membro inativo'} />
-      <Campo rotulo="Texto de apresentação e privacidade (opcional)" valor={texto} aoMudar={setTexto} linhas={5}
-        maxLength={LIMITES_INSCRICAO.texto}
-        ajuda="Aparece na página de inscrição; com texto, a pessoa marca que leu antes de enviar." />
-      <OpcoesDoPlano perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco}
-        rotuloDoPreco={`Mostrar o preço dos planos na ${nome.toLocaleLowerCase('pt-BR')}`} />
-      <View style={estilos.secaoCampos}>
-        <Texto variante="secao">Campos fixos visíveis</Texto>
+      <SecaoRecebimento aberta={aberta} aoMudarAberta={setAberta} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
+        responsaveis={responsaveis} responsavelGravado={config.responsavelId} />
+      <SecaoTexto texto={texto} aoMudar={setTexto} />
+      <SecaoPlanos perguntar={perguntar} aoMudarPerguntar={setPerguntar} mostrarPreco={mostrarPreco} aoMudarPreco={setMostrarPreco} />
+      <SecaoDaFolha titulo="Campos fixos visíveis">
         <Texto variante="pequeno">Nome, WhatsApp e a ciência do texto sempre aparecem.</Texto>
         {CAMPOS_DA_INSCRICAO.map((c) => (
           <Interruptor
@@ -503,12 +448,12 @@ function FormularioLinkExtra({ id, nome, config, responsaveis, aoFechar, aoGrava
             aoMudar={(mostrar) => setOcultos((atual) => alternarCampoOculto(atual, c.valor, !mostrar))}
           />
         ))}
-      </View>
-      <EditarPerguntas questionarioId={id} nome={nome} aoSair={aoFechar} />
-      {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-      <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?"
-        mensagem="O link atual para de funcionar na hora: quem tiver o antigo vê a inscrição encerrada. As inscrições já recebidas não mudam."
-        rotuloConfirmar="Gerar novo link" aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
+      </SecaoDaFolha>
+      <SecaoLink link={config.link} semLink='Ligue "Receber inscrições pelo link" e salve para gerar o link.' aoCopiar={() => copiarLink(config.link ?? '', avisar, `Link de ${nome} copiado.`)}
+        editarPerguntas={editarPerguntas}
+        gerarNovo={config.codigo ? { desabilitado: mudou || salvando, aoTocar: () => setConfirmarNovo(true) } : null} />
+      <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?" perigo
+        mensagem={MENSAGEM_GERAR_NOVO} rotuloConfirmar="Gerar novo link" aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
     </Folha>
   );
 }
@@ -564,6 +509,4 @@ const estilos = StyleSheet.create({
   textos: { flex: 1, minWidth: 220, gap: 2 },
   titulo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
   nome: { fontFamily: fontes.semi },
-  secaoCampos: { gap: espaco(1) },
-  grupoDoPlano: { gap: espaco(0.5) },
 });
