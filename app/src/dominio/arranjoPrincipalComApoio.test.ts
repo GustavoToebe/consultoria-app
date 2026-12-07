@@ -1,5 +1,6 @@
 import {
-  AREA_MINIMA_LADO_A_LADO, apoioGruda, arranjoPrincipalComApoio, LARGURA_DO_APOIO, larguraDoApoioDaFaixa, larguraDoApoioPorArea,
+  AREA_MINIMA_LADO_A_LADO, apoioGruda, arranjoPrincipalComApoio, colunasComPrevia, LARGURA_DO_APOIO, LARGURA_MINIMA_COM_PREVIA,
+  larguraDoApoioDaFaixa, larguraDoApoioPorArea, PREVIA_MAXIMA, PREVIA_MINIMA, PRINCIPAL_MAXIMA_COM_PREVIA,
 } from './arranjoPrincipalComApoio';
 
 describe('arranjoPrincipalComApoio', () => {
@@ -31,6 +32,28 @@ describe('arranjoPrincipalComApoio', () => {
     expect(larguraDoApoioPorArea(1600)).toBe(420);
     expect(larguraDoApoioPorArea(2399)).toBe(420);
     expect(larguraDoApoioPorArea(2400)).toBe(440);
+  });
+
+  it('formulário com prévia (Configurações): uma coluna abaixo de 952 de largura útil, ou sem medida', () => {
+    expect(LARGURA_MINIMA_COM_PREVIA).toBe(952);
+    expect(colunasComPrevia(0)).toBeNull();
+    expect(colunasComPrevia(Number.NaN)).toBeNull();
+    expect(colunasComPrevia(951.9)).toBeNull();
+    expect(colunasComPrevia(952)).toEqual({ principal: 560, previa: 360, bloco: 952 });
+  });
+
+  it('formulário com prévia: a principal cresce primeiro até 760, depois a prévia até 420, e o bloco para em 1212', () => {
+    expect(colunasComPrevia(1000)).toEqual({ principal: 608, previa: 360, bloco: 1000 });
+    expect(colunasComPrevia(1152)).toEqual({ principal: 760, previa: 360, bloco: 1152 });
+    expect(colunasComPrevia(1180.6)).toEqual({ principal: 760, previa: 388, bloco: 1180 });
+    expect(colunasComPrevia(1212)).toEqual({ principal: 760, previa: 420, bloco: 1212 });
+    expect(colunasComPrevia(1987)).toEqual({ principal: PRINCIPAL_MAXIMA_COM_PREVIA, previa: PREVIA_MAXIMA, bloco: 1212 });
+    // Ao lado, a `PrincipalComApoio` concorda: a área do bloco sempre comporta a principal mínima com a prévia escolhida.
+    for (const l of [952, 1000, 1180, 1500]) {
+      const c = colunasComPrevia(l)!;
+      expect(arranjoPrincipalComApoio(c.bloco, true, c.previa)).toBe('lado');
+      expect(c.previa).toBeGreaterThanOrEqual(PREVIA_MINIMA);
+    }
   });
 
   it('a coluna que gruda só se couber: gruda até a altura disponível', () => {

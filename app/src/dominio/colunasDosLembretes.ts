@@ -1,5 +1,6 @@
 import type { TipoDeLembrete } from '../api/financeiroTipos';
-import type { FaixaDeLargura } from '../tema/tokens';
+import { espaco, type FaixaDeLargura } from '../tema/tokens';
+import type { LugarDaAba } from './recebimento';
 import type { DiasDosLembretes } from './telaDosLembretes';
 
 /**
@@ -20,8 +21,16 @@ export const LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO = 440;
 /** 480 da coluna 1 + três prévias de 440 + os vãos (decisão do Gustavo, 28/11). */
 export const LARGURA_PARA_TRES_PREVIAS = 1880;
 
-export function arranjoDosLembretes(faixa: FaixaDeLargura, largura: number): ArranjoDosLembretes {
-  if (faixa !== 'larga' && faixa !== 'ultralarga') return 'empilhado';
+/**
+ * Dentro de Configurações (07/12, Gustavo: a prévia ao lado sempre que couber), as colunas entram pela largura útil MEDIDA,
+ * não pela faixa: a configuração (480), o vão (24) e a prévia na menor largura de um e-mail (440) = 944. 1280 de janela ao lado
+ * do menu e da lista mede ~708 (empilhado); 1920, ~1348 (segmento). A tela Financeiro segue a régua das faixas.
+ */
+export const AREA_DAS_COLUNAS_NAS_CONFIGURACOES = LARGURA_DA_CONFIGURACAO + espaco(3) + LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO;
+
+export function arranjoDosLembretes(faixa: FaixaDeLargura, largura: number, lugar: LugarDaAba = 'financeiro'): ArranjoDosLembretes {
+  const emColunas = lugar === 'configuracoes' ? largura >= AREA_DAS_COLUNAS_NAS_CONFIGURACOES : faixa === 'larga' || faixa === 'ultralarga';
+  if (!emColunas) return 'empilhado';
   return largura >= LARGURA_PARA_TRES_PREVIAS ? 'tres' : 'segmento';
 }
 

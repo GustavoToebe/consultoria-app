@@ -21,6 +21,7 @@ import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { useColunasComPrevia } from '../configuracoes/BlocoComPrevia';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
 import { avisoDeConflito, ehConflito } from '../financeiro/comum';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
@@ -42,8 +43,8 @@ const OPCOES_DOS_DIAS: OpcaoEscolha<number>[] = OPCOES_DIAS_DO_REENGAJAMENTO.map
 
 /**
  * O formulário do aviso: "Quando avisar" (interruptor e dias, com a regra do envio à vista), "Texto do aviso" (campo de
- * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê", ao lado e fixa ao rolar quando cabe
- * (`PrincipalComApoio`; embaixo do texto, senão). Salvar pelo rodapé fixo das telas da consultoria, depois das duas colunas
+ * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê", ao lado e fixa ao rolar quando a área do
+ * item comporta (`PrincipalComApoio` com a prévia de `useColunasComPrevia`, 07/12; embaixo do texto, senão). Salvar pelo rodapé fixo das telas da consultoria, depois das duas colunas
  * e na largura delas (`RodapeDeSalvar`: só com alteração, Cancelar volta ao salvo e segura a saída). Texto inválido trava o Salvar
  * com o motivo; o erro aparece no campo ao sair dele. 409 `CONFLITO_EDICAO` avisa e recarrega (como os lembretes); 422 vai
  * ao campo. Sem `podeAlterar`, os valores em leitura, sem controles nem rodapé.
@@ -66,6 +67,8 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
   // Lista estreita (390 px): os dias descem para baixo do nome, alinhados à esquerda, como na `SecaoDeConfiguracao`.
   const { largura, aoMedir } = useFaixaDeLargura();
   const estreita = largura > 0 && largura < LARGURA_LADO_A_LADO;
+  // A mesma decisão do bloco (`BlocoComPrevia`): prévia de 360 a 420 ao lado, ou embaixo (null).
+  const colunas = useColunasComPrevia();
 
   const erroDoTexto = erroDoTextoDoReengajamento(texto);
   const doServidor = errosPorCampo(erro);
@@ -152,7 +155,7 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
     <>
       {/* Sem barra de topo no painel: a prévia gruda no mesmo recuo da `Tela` (16), como os outros painéis fixos do treinador. */}
       <PrincipalComApoio principal={formulario} apoio={<PreviaDoAviso texto={textoNaTela} />} rotuloDoApoio="Como o aluno vê"
-        idDoApoio="coluna-da-previa-do-aviso" topoDoApoio={espaco(2)} />
+        idDoApoio="coluna-da-previa-do-aviso" topoDoApoio={espaco(2)} larguraDoApoio={colunas?.previa} />
       {podeAlterar ? (
         <RodapeDeSalvar alterado={mudou} rotulo="Salvar aviso" aoSalvar={salvar} salvando={enviando}
           motivo={erroDoTexto ? 'Confira o texto do aviso.' : null} aoCancelar={cancelar} />

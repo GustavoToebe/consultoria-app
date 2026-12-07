@@ -32,13 +32,24 @@ export interface ArranjoDoRecebimento {
   integracoesLadoALado: boolean;
 }
 
+/** A menor coluna das integrações nas três colunas dentro de Configurações: um cartão na largura de um celular, onde os campos já cabem. */
+export const LARGURA_MINIMA_DAS_INTEGRACOES = LARGURA_DO_CELULAR;
+/** Dentro de Configurações, três colunas a partir desta largura útil: 480 + 380 + 400 + os dois vãos = 1308. */
+export const AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES =
+  LARGURA_COLUNA_DAS_FORMAS + LARGURA_MINIMA_DAS_INTEGRACOES + LARGURA_COLUNA_DA_PREVIA + 2 * VAO_DO_RECEBIMENTO;
+
+/** Onde a aba está: a tela Financeiro (régua das faixas) ou o item de Configurações (régua do que cabe, 07/12). */
+export type LugarDaAba = 'financeiro' | 'configuracoes';
+
 /**
  * O arranjo pela faixa da área (a régua da `Tela`: normal 1024, larga 1600) e pela largura útil do conteúdo (`useAreaDaTela`):
  * três colunas da faixa larga em diante; a coluna das integrações é o que sobra das duas fixas e dos vãos (na coluna única, a
  * largura toda). Com a preferência "Limitada" a largura para em 1800 e os cartões das integrações ficam um embaixo do outro.
+ * Dentro de Configurações (07/12, Gustavo: a prévia ao lado sempre que couber) as três colunas entram pela largura útil MEDIDA
+ * (`AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES`; 1920 de janela mede ~1348), não pela faixa; a tela Financeiro não muda.
  */
-export function arranjoDoRecebimento(faixa: FaixaDeLargura, largura: number): ArranjoDoRecebimento {
-  const tresColunas = faixa === 'larga' || faixa === 'ultralarga';
+export function arranjoDoRecebimento(faixa: FaixaDeLargura, largura: number, lugar: LugarDaAba = 'financeiro'): ArranjoDoRecebimento {
+  const tresColunas = lugar === 'configuracoes' ? largura >= AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES : faixa === 'larga' || faixa === 'ultralarga';
   const daColuna = tresColunas ? largura - LARGURA_COLUNA_DAS_FORMAS - LARGURA_COLUNA_DA_PREVIA - 2 * VAO_DO_RECEBIMENTO : largura;
   return {
     tresColunas,

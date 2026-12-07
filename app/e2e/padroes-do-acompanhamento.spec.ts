@@ -8,9 +8,9 @@ import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 /**
  * Configurações › Padrões do acompanhamento (28/11, colunas e exemplos ao vivo; regra `dominio/colunasDoAcompanhamento`,
  * pela área útil ao lado do menu aberto (240) e da coluna de Configurações (300)): uma coluna abaixo de 900 (390, e 1280
- * de janela, que mede 708: o ciclo recolhe), duas de 900 a 1519 (1920 mede ~1348: Atualização e Peso em 460 e o ciclo
- * aberto, com a prévia embaixo das fases, chips ao lado da "tela") e três a partir de 1520 (2560 e 3440: a prévia "Como a
- * aluna vê" numa coluna de 440, os quatro chips numa linha). Nas duas e nas três os cartões têm o mesmo topo e a mesma base,
+ * de janela, que mede 708: o ciclo recolhe), duas de 900 a 1307 (1760 mede ~1188: Atualização e Peso em 460 e o ciclo
+ * aberto em 2×2, com a prévia embaixo das fases) e três a partir de 1308 (07/12; 1920 mede ~1348, 2560 e 3440: a prévia
+ * "Como a aluna vê" numa coluna de 440, os quatro chips numa linha). Nas duas e nas três os cartões têm o mesmo topo e a mesma base,
  * e a sobra fica no fim do cartão, nunca nas caixas de texto nem na "tela" da prévia (correção de 30/11). Sem teto (30/11):
  * em Automática as colunas enchem a área (3440 sem margem dos lados); em Limitada vale o teto da `Tela`, 1800 centralizado,
  * com o cabeçalho e o rodapé de salvar na largura das colunas. Atalhos do prazo como botão comum (preenchem o
@@ -73,33 +73,34 @@ async function conferirChipsNumaLinha(page: Page) {
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(1);
 }
 
-test('1920: duas colunas; atalho do prazo preenche e foca o campo, com o exemplo do período; vazio diz que não há padrão', async ({ page }) => {
+test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com o exemplo do período; vazio diz que não há padrão', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1920, 1080);
+  // A `Tela` nasce na faixa compacta e se mede depois: a conta vale depois de assentar nas três colunas.
+  await expect(page.getByTestId('coluna-da-previa-da-fase')).toBeVisible();
   const esquerda = await caixaDe(page, 'coluna-da-esquerda');
   const ciclo = await caixaDe(page, 'coluna-do-ciclo');
+  const colunaDaPrevia = await caixaDe(page, 'coluna-da-previa-da-fase');
   expect(Math.abs(esquerda.width - LARGURA_DA_ESQUERDA)).toBeLessThan(1);
   expect(Math.abs(ciclo.x - (esquerda.x + esquerda.width + 24))).toBeLessThan(1);
   expect(Math.abs(ciclo.y - esquerda.y)).toBeLessThan(1);
-  // De 900 de área em diante o ciclo não recolhe: título comum, campos à vista; abaixo de 1440 a prévia fica embaixo das fases (sem 3ª coluna).
+  // 1920 mede ~1348 (≥ 1308): "Como a aluna vê" numa coluna de 440 ao lado do ciclo, no mesmo topo.
+  expect(Math.abs(colunaDaPrevia.x - (ciclo.x + ciclo.width + 24))).toBeLessThan(1);
+  expect(Math.abs(colunaDaPrevia.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
+  expect(Math.abs(colunaDaPrevia.y - esquerda.y)).toBeLessThan(1);
+  // De 900 de área em diante o ciclo não recolhe: título comum, campos à vista; estreito, uma fase por linha.
   await expect(tituloDoCiclo(page)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Lútea', exact: true })).toBeVisible();
-  await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
-  const previa = (await page.getByTestId('previa-da-fase').boundingBox())!;
-  const lutea = (await page.getByRole('textbox', { name: 'Lútea', exact: true }).boundingBox())!;
-  expect(previa.y).toBeGreaterThan(lutea.y + lutea.height);
-  // A prévia usa a largura do cartão (30/11): chips à esquerda e a "tela" de 400 à direita, rente ao recuo do cartão.
-  const cartaoDoCiclo = (await page.getByTestId('coluna-do-ciclo').getByTestId('cartao').first().boundingBox())!;
-  expect(Math.abs(previa.width - 400)).toBeLessThan(1);
-  expect(Math.abs(cartaoDoCiclo.x + cartaoDoCiclo.width - (previa.x + previa.width))).toBeLessThanOrEqual(24);
-  const chips = (await page.getByRole('radiogroup', { name: 'Fase na prévia' }).boundingBox())!;
-  expect(chips.x + chips.width).toBeLessThanOrEqual(previa.x);
+  const [menstrual, folicular] = [(await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!, (await page.getByRole('textbox', { name: 'Folicular', exact: true }).boundingBox())!];
+  expect(folicular.y).toBeGreaterThan(menstrual.y + menstrual.height);
+  await expect(page.getByTestId('previa-da-fase')).toHaveCount(1);
   await conferirChipsNumaLinha(page);
   await conferirTelaSemSobra(page);
-  // As duas colunas terminam na mesma base (antes, 560 contra 730), e as caixas das fases não esticam.
-  const baseDaEsquerda = (await page.getByTestId('coluna-da-esquerda').getByTestId('cartao').last().boundingBox())!;
-  expect(Math.abs(baseDaEsquerda.y + baseDaEsquerda.height - (cartaoDoCiclo.y + cartaoDoCiclo.height))).toBeLessThan(1);
+  // As três colunas terminam na mesma base, e as caixas das fases não esticam.
+  const cartoes = [await cartoesDaColuna(page, 'coluna-da-esquerda'), await cartoesDaColuna(page, 'coluna-do-ciclo'), await cartoesDaColuna(page, 'coluna-da-previa-da-fase')];
+  for (const c of cartoes.slice(1)) expect(Math.abs(c.base - cartoes[0].base)).toBeLessThan(1);
   for (const f of await caixasDasFases(page)) expect(f.height).toBeLessThan(110);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // O cabeçalho começa onde as colunas começam.
   const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
@@ -155,8 +156,11 @@ test('1920: o exemplo do peso segue a meta pela regra da cor da variação (verd
   expect(errosDaPagina).toEqual([]);
 });
 
-test('1920: grade 2×2 das fases e a prévia da aluna seguindo o campo em foco e os chips; o texto vai no PUT', async ({ page }) => {
-  const { pedidos, errosDaPagina } = await abrir(page, 1920, 1080);
+// 1760 de janela mede ~1188 dentro de Configurações (duas colunas, ciclo de ~704): a grade 2×2 e a prévia embaixo das fases.
+// Até 07/12 isto era em 1920, que agora abre as três colunas com o ciclo estreito (uma fase por linha).
+test('1760: grade 2×2 das fases e a prévia da aluna seguindo o campo em foco e os chips; o texto vai no PUT', async ({ page }) => {
+  const { pedidos, errosDaPagina } = await abrir(page, 1760, 1080);
+  await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
   const caixa = async (nome: string) => (await page.getByRole('textbox', { name: nome, exact: true }).boundingBox())!;
   // A Tela nasce na faixa compacta e vira ultralarga no primeiro onLayout (falha de 30/11): mede de novo até assentar.
   await expect(async () => {

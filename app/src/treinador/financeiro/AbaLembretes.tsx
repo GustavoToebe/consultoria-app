@@ -8,6 +8,7 @@ import {
   atrasoParaTela, corpoDoAtraso, DIAS_ANTES_MAXIMO, DIAS_DEPOIS_MAXIMO, FAIXA_DA_PAUSA_AUTOMATICA, FAIXA_DO_AVISO_DE_ATRASO, lerDiasDoAtraso,
   resumoDoAtraso, statusDosLembretes, textoDaLinhaDoTempo, type AtrasoNaTela, type FaixaDeDias,
 } from '../../dominio/lembretesDeCobranca';
+import type { LugarDaAba } from '../../dominio/recebimento';
 import { alternarPonto, diasLembrados, pontosClicaveis, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -49,21 +50,23 @@ const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias no cartão Atraso.';
  * Desde 30/11 (`docs/planos/inadimplencia.md`) o cartão "Atraso" (`lembretes/CartaoDoAtraso`: aviso ao treinador e pausa
  * automática) fica embaixo da configuração (empilhado) ou numa faixa própria embaixo das duas colunas (em colunas, para a configuração e "Quem recebe" terminarem na mesma base) e vai no mesmo `PUT` (a API exige os quatro campos sempre).
  */
-export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
+export function AbaLembretes({ podeAlterar, lugar = 'financeiro' }: { podeAlterar: boolean; lugar?: LugarDaAba }) {
   const { dados, erro, carregando, recarregar, definir } = useCarregar('lembretes-de-cobranca', () => buscarLembretes());
   return (
     <View style={estilos.coluna}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
       {/* A chave é a versão: salvar traz outra e o formulário nasce de novo, sem resto de alteração. */}
-      {dados ? <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
+      {dados ? <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} lugar={lugar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
     </View>
   );
 }
 
-function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
+function Formulario({ dados, podeAlterar, lugar, aoMudar, aoRecarregar }: {
   dados: Lembretes;
   podeAlterar: boolean;
+  /** Dentro de Configurações as colunas entram sempre que cabem (`arranjoDosLembretes`, 07/12); no Financeiro, pela faixa. */
+  lugar: LugarDaAba;
   aoMudar: (novo: Lembretes) => void;
   aoRecarregar: () => void;
 }) {
@@ -131,7 +134,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const selo = !dados.emailDisponivel ? <Selo texto="E-mail do app desligado" tipo="atencao" /> : null;
 
   const erroGeral = erro && Object.keys(doServidor).length === 0 ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null;
-  const arranjo = arranjoDosLembretes(area.faixa, area.largura);
+  const arranjo = arranjoDosLembretes(area.faixa, area.largura, lugar);
   const emColunas = arranjo !== 'empilhado';
 
   const configuracao = (

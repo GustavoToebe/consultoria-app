@@ -1,5 +1,5 @@
 import {
-  arranjoDosLembretes, LARGURA_DA_CONFIGURACAO, LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO, LARGURA_PARA_TRES_PREVIAS, tituloDaPrevia,
+  AREA_DAS_COLUNAS_NAS_CONFIGURACOES, arranjoDosLembretes, LARGURA_DA_CONFIGURACAO, LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO, LARGURA_PARA_TRES_PREVIAS, tituloDaPrevia,
 } from './colunasDosLembretes';
 
 const VAO = 24;
@@ -25,6 +25,16 @@ describe('arranjoDosLembretes', () => {
     expect(arranjoDosLembretes('ultralarga', 3104)).toBe('tres'); // 3440, menu aberto
     // Ultralarga com a Largura do conteúdo Limitada (1800): não cabem três de 440.
     expect(arranjoDosLembretes('ultralarga', 1800)).toBe('segmento');
+  });
+
+  it('dentro de Configurações (07/12): colunas sempre que cabem a configuração, o vão e um e-mail de 440, qualquer faixa', () => {
+    expect(AREA_DAS_COLUNAS_NAS_CONFIGURACOES).toBe(LARGURA_DA_CONFIGURACAO + VAO + LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO);
+    expect(arranjoDosLembretes('compacta', 708, 'configuracoes')).toBe('empilhado'); // 1280 de janela, com a lista ao lado
+    expect(arranjoDosLembretes('compacta', AREA_DAS_COLUNAS_NAS_CONFIGURACOES - 1, 'configuracoes')).toBe('empilhado');
+    expect(arranjoDosLembretes('compacta', AREA_DAS_COLUNAS_NAS_CONFIGURACOES, 'configuracoes')).toBe('segmento');
+    expect(arranjoDosLembretes('normal', 1348, 'configuracoes')).toBe('segmento'); // 1920
+    expect(arranjoDosLembretes('larga', 1988, 'configuracoes')).toBe('tres'); // 2560
+    expect(arranjoDosLembretes('compacta', 0, 'configuracoes')).toBe('empilhado'); // sem medida
   });
 });
 
