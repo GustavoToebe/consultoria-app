@@ -56,7 +56,7 @@ import java.util.stream.Stream;
  *
  * <p>Cada tipo exige a permissão de quem apaga: planos e pastas {@code PASTA_ALTERAR} e {@code TREINO_ALTERAR} ou
  * {@code DIETA_ALTERAR}; pesos {@code ALUNO_SENSIVEL_ALTERAR}; exercícios {@code BIBLIOTECA_ALTERAR}; alunos
- * {@code ALUNO_ALTERAR} (a da rota). Sem ela, o item fica com o motivo {@code SEM_PERMISSAO}. Outra consultoria = 404
+ * {@code ALUNO_ALTERAR} (a da rota; o aluno que sai junto com a conta de acesso criada pela importação pede também {@code ALUNO_CONVITE}). Sem ela, o item fica com o motivo {@code SEM_PERMISSAO}. Outra consultoria = 404
  * (o {@code @TenantId} esconde a importação); importação de uma aba = 409 {@code IMPORTACAO_NAO_DESFAZIVEL}. Um evento
  * {@code IMPORTACAO_DESFEITA} com resumo fixo, só quando algo foi apagado.
  */
@@ -218,6 +218,9 @@ public class DesfazerDaPlanilha {
                 r.ficou("ALUNO", a.getId(), motivo);
             } else if (a.getUsuarioId() == null) {
                 apagar("ALUNO", a.getId(), () -> alunos.deleteById(a.getId()), r);
+            } else if (!AcessoAtual.pode("ALUNO_CONVITE")) {
+                // Apagar a conta de acesso é mexer no acesso do aluno: o resto do código pede ALUNO_CONVITE para isso.
+                r.ficou("ALUNO", a.getId(), "SEM_PERMISSAO");
             } else {
                 apagarComAConta(a, r);
             }

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -115,6 +116,47 @@ class PlanilhaCompletaComAcessoIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from usuario where id = ?", Integer.class, usuario)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from auditoria where acao = 'IMPORTACAO_DESFEITA' and entidade_id = ?::uuid",
                 Integer.class, id)).isOne();
+    }
+
+    @Test
+    void semAlunoConviteOAlunoComContaFicaESemContaSai() throws Exception {
+        String email = ApiDeTeste.emailUnico("pc-semconvite");
+        String id = confirmar(treinador, planilha(email, null)).path("importacaoId").asString();
+        UUID aluno = alunoPorEmail(email);
+        UUID usuario = usuarioDoAluno(aluno);
+        JsonNode membro = membroCom(Set.of("ALUNO_LER", "ALUNO_ALTERAR"));
+
+        JsonNode d = desfazer(membro, id, 200);
+        JsonNode alunos = parte(d, "ALUNO");
+        assertThat(alunos.path("apagados").asInt()).isOne(); // só o aluno sem conta: nada de acesso para mexer
+        assertThat(alunos.path("motivos").path("SEM_PERMISSAO").asInt()).isOne();
+        assertThat(d.path("ficaram").get(0).path("id").asString()).isEqualTo(aluno.toString());
+        assertThat(d.path("ficaram").get(0).path("motivo").asString()).isEqualTo("SEM_PERMISSAO");
+        assertThat(jdbc.queryForObject("select count(*) from aluno where id = ?", Integer.class, aluno)).isOne();
+        assertThat(jdbc.queryForObject("select count(*) from usuario where id = ?", Integer.class, usuario)).isOne();
+        assertThat(jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, aluno)).isEqualTo(usuario);
+    }
+
+    @Test
+    void comAlunoConviteOMembroApagaAlunoEConta() throws Exception {
+        String email = ApiDeTeste.emailUnico("pc-comconvite");
+        String id = confirmar(treinador, planilha(email, null)).path("importacaoId").asString();
+        UUID usuario = usuarioDoAluno(alunoPorEmail(email));
+        JsonNode membro = membroCom(Set.of("ALUNO_LER", "ALUNO_ALTERAR", "ALUNO_CONVITE"));
+
+        JsonNode d = desfazer(membro, id, 200);
+        assertThat(parte(d, "ALUNO").path("apagados").asInt()).isEqualTo(2);
+        assertThat(d.path("ficaram").size()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from usuario where id = ?", Integer.class, usuario)).isZero();
+    }
+
+    private JsonNode membroCom(Set<String> permissoes) throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil fictício " + UUID.randomUUID(),
+                "permissoes", permissoes), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", convite.path("codigo").asString(),
+                "senha", ApiDeTeste.SENHA), 200);
     }
 
     @Test
