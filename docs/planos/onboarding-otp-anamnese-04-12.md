@@ -206,7 +206,7 @@ Evidência de 05/12/2026 (branch `feat/onboarding-otp-anamnese`; commits: `dc7e7
 
 ## O que ficou para trás
 Espelhado em "Pendências soltas" do `docs/planos/README.md`:
-- Importação por planilha não provisiona o acesso por e-mail (P3; D16 manda só criar, editar ou aprovar).
+- ~~Importação por planilha não provisiona o acesso por e-mail (P3; D16 manda só criar, editar ou aprovar).~~ Fechada em 07/12 (seção "Ajuste de 07/12: importação libera o acesso (P3)" abaixo).
 - ~~Pedido de código por e-mail responde um pouco mais devagar quando o e-mail existe (P6, diferença de tempo mensurável).~~ Fechada pela D19 (05/12): o pedido passou a dizer se o e-mail tem acesso.
 - Teste de integração do Financeiro desligado (503) na aprovação; ficha rápida detectada por `plano_comercial`; fotos de link de anamnese nunca enviado ficam sem limpeza; `AlunoService.semAcesso()` sem uso (código morto).
 - Envio real do código por e-mail (Resend) não verificado: só com o provedor de teste.
@@ -226,3 +226,12 @@ Branch `entrada-e-acesso-ajustes` (worktree `consultoria-app-entrada-acesso`, ba
 - Cota de e-mail alheio: a cota de 5 pedidos por hora é por e-mail (balde compartilhado com "criar senha" e "excluir conta"); de qualquer IP dá para esgotá-la, e 5 por hora num só e-mail somam 120 por dia contra os 100 do plano grátis do Resend. Teto diário total de envios de OTP, no molde do `cadastroDoDiaCabe`.
 - Testes a acrescentar: anonimizado no caso do 404; 202 não conta no teto; `LogsSemDadosDoClienteIntegrationTest` para `/auth/otp/solicitar`; `ipUnico()` no lugar dos IPs fixos de `VerificacaoHumanaIntegrationTest`.
 - Corrigida na própria D19: a corrida do teto (conferência só lê; agora a contagem atômica de `otpSemAcesso` também responde 429 ao passar do teto).
+
+## Ajuste de 07/12: importação libera o acesso (P3)
+Branch `fix/importacao-provisiona-acesso` (worktree `importacao-acesso`, base `origin/main` 97c49850), sem commit nem push.
+- [x] API: a importação de uma aba (`GravadorDaImportacao`, destino `alunos`) chama `AcessoAutomaticoDoAluno.liberarPeloEmail` para cada aluno **novo**, depois do flush das linhas, da situação e da conferência do limite, na mesma transação da confirmação: mesmas regras do `POST /alunos` (ativo, e-mail válido e livre, quem importa com `ALUNO_CONVITE`; telefone vai ao usuário; `ALUNO_ACESSO_LIBERADO` por aluno, resumo fixo). Nenhum e-mail sai na importação. Quem já existia não ganha conta (D16).
+- [x] E-mail de outra conta: a linha é gravada (conta em `novos`, não em `comErro`) e vem em `avisos` (`{linha, campo: "email", motivo}`, texto fixo `GravadorDaImportacao.EMAIL_DE_OUTRA_CONTA`, sem o e-mail) no `Detalhe` da confirmação. O histórico não guarda os avisos (`GET /importacoes/{id}` devolve `avisos: []`; guardar pediria coluna nova, V142, não feita). A prévia não antecipa o aviso.
+- [x] Fora daqui: a planilha completa (`GravacaoDaPlanilha`) continua criando aluno sem acesso, porque o desfazer dela recusa aluno `COM_ACESSO` (mudar é regra nova; fica para o Gustavo).
+- [x] App: `DetalheDeImportacao.avisos`, cartão "Alunos salvos sem acesso ao app" no resultado (`TelaImportacao`), Ajuda "Importar planilhas › O que dá para trazer"; e2e `importacao.spec.ts` com o aviso.
+- [x] Testes: `ImportacaoComAcessoIntegrationTest` (e-mail novo entra com código e a importação não manda e-mail; e-mail em uso com aviso na linha, inclusive de outra consultoria; limite por treinador; membro sem `ALUNO_CONVITE`), visto falhar antes (3 de 4); `ImportacaoIntegrationTest.telefoneDeAlunoSemAcessoFicaNoCadastroEPassaAoUsuarioNoAcesso` reescrito para a regra nova (o caminho da V048 segue com a linha de e-mail em uso).
+

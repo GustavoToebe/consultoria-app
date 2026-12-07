@@ -892,22 +892,34 @@ class ImportacaoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void telefoneDeAlunoSemAcessoFicaNoCadastroEPassaAoUsuarioNoAcesso() throws Exception {
         // Planilha real de 30/10: aluno novo com telefone recusava a linha inteira ("Aluno sem acesso ao app.").
+        // D4 (07/12): com e-mail livre o acesso nasce na importação e o telefone já vai ao usuário; com o e-mail de outra
+        // conta o aluno fica sem acesso e o telefone fica no cadastro (V048) até o acesso existir.
         String email = unico("novo-tel");
-        String csv = "nome;email;telefone\nNovo Com Telefone Fictício;" + email + ";45 98888-3333\n";
+        String emUso = treinador.path("usuario").path("email").asString();
+        String csv = "nome;email;telefone\nNovo Com Telefone Fictício;" + email + ";45 98888-3333\nEm Uso Com Telefone Fictício;"
+                + emUso + ";45 97777-4444\n";
         String config = config("email", "IGNORAR", Map.of("nome", 0, "email", 1, "telefone", 2));
         JsonNode previa = previa("alunos", "novo-tel.csv", csv, config);
         assertThat(previa.path("comErro").asInt()).isZero();
-        assertThat(previa.path("novos").asInt()).isEqualTo(1);
-        confirmar("alunos", "novo-tel.csv", csv.getBytes(StandardCharsets.UTF_8), config, previa.path("hash").asString());
+        assertThat(previa.path("novos").asInt()).isEqualTo(2);
+        JsonNode feito = confirmar("alunos", "novo-tel.csv", csv.getBytes(StandardCharsets.UTF_8), config, previa.path("hash").asString());
+        assertThat(feito.path("avisos").size()).isEqualTo(1);
 
         String id = jdbc.queryForObject("select id::text from aluno where email = ?", String.class, email);
-        assertThat(jdbc.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, id))
-                .isEqualTo("(45) 98888-3333");
+        assertThat(jdbc.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, id)).isNull();
+        assertThat(jdbc.queryForObject("select u.telefone from usuario u join aluno a on a.usuario_id = u.id where a.id = ?::uuid",
+                String.class, id).replaceAll("\\D", "")).isEqualTo("45988883333");
         assertThat(api.get("/alunos/" + id, treinador, 200).path("telefone").asString()).isEqualTo("(45) 98888-3333");
 
-        JsonNode login = api.convidarEEntrar(treinador, UUID.fromString(id));
-        assertThat(telefoneDe(login)).isEqualTo("45988883333");
-        assertThat(jdbc.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, id)).isNull();
+        String semAcesso = jdbc.queryForObject("select id::text from aluno where email = ? and consultoria_id = "
+                + "(select consultoria_id from usuario where id = ?::uuid)", String.class, emUso, treinador.path("usuario").path("id").asString());
+        assertThat(jdbc.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, semAcesso))
+                .isEqualTo("(45) 97777-4444");
+        assertThat(api.get("/alunos/" + semAcesso, treinador, 200).path("telefone").asString()).isEqualTo("(45) 97777-4444");
+
+        JsonNode login = api.convidarEEntrar(treinador, UUID.fromString(semAcesso));
+        assertThat(telefoneDe(login)).isEqualTo("45977774444");
+        assertThat(jdbc.queryForObject("select telefone_sem_acesso from aluno where id = ?::uuid", String.class, semAcesso)).isNull();
     }
 
     private static final Map<String, Integer> COLUNAS_COM_ENDERECO = colunas("nome", "email", "cep", "logradouro", "numero",

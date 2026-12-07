@@ -740,6 +740,11 @@ export interface ReconhecimentoDoArquivo {
 }
 export interface DetalheDeImportacao extends ItemDeImportacao {
   configuracao: Record<string, unknown>; erros: ErroDeImportacao[];
+  /**
+   * Linhas gravadas com ressalva: na importação de alunos, aluno novo cujo e-mail já é de outra conta (salvo sem acesso ao app).
+   * Só na resposta da confirmação; o histórico não guarda (vem vazio).
+   */
+  avisos: ErroDeImportacao[];
 }
 
 // ---- Importação: planilha completa (várias abas ligadas) ----

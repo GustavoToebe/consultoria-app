@@ -22,6 +22,7 @@ const DETALHE = {
     { linha: 7, campo: 'email', motivo: 'E-mail inválido.' },
     { linha: 8, campo: 'email', motivo: 'E-mail inválido.' },
   ],
+  avisos: [],
 };
 const CSV = 'Aluno;E-mail;Apelido\nAna Fictícia;ana.ficticia@exemplo.com;Aninha\n';
 const COLUNAS = {
@@ -88,7 +89,11 @@ async function preparar(page: Page, largura: number, colunas: object = COLUNAS, 
       const corrigiu = pedidos.configuracao?.ajustes?.celulas.some((c) => c.linha === 4 && c.coluna === 0 && c.valor.trim() !== '');
       return json(route, corrigiu ? PREVIA_CORRIGIDA : PREVIA);
     },
-    'POST /importacoes/alunos': (_pedido, route) => json(route, { ...DETALHE, situacao: 'CONCLUIDA_COM_ERROS', novos: 1, atualizados: 1, comErro: 1 }),
+    'POST /importacoes/alunos': (_pedido, route) => json(route, {
+      ...DETALHE, situacao: 'CONCLUIDA_COM_ERROS', novos: 1, atualizados: 1, comErro: 1,
+      // Aluno novo com e-mail de outra conta: gravado, sem acesso ao app (D4).
+      avisos: [{ linha: 3, campo: 'email', motivo: 'E-mail já usado por outra conta: o aluno foi salvo sem acesso ao app. Para liberar, troque o e-mail na ficha.' }],
+    }),
   });
   return { ...api, pedidos };
 }
@@ -239,6 +244,8 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText('Concluída com erros')).toBeVisible();
     await expect(folha.getByLabel('Novos: 1')).toBeVisible();
     await expect(folha.getByLabel('Atualizados: 1')).toBeVisible();
+    await expect(folha.getByText('Alunos salvos sem acesso ao app')).toBeVisible();
+    await expect(folha.getByText(/Linha 3 · E-mail: E-mail já usado por outra conta/)).toBeVisible();
     await folha.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByText('Importação registrada.')).toBeVisible();
     await expect(page).toHaveURL(/\/treinador\/importacao$/);

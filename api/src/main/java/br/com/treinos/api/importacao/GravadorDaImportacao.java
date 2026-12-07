@@ -2,6 +2,7 @@ package br.com.treinos.api.importacao;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AcessoAutomaticoDoAluno;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
@@ -63,8 +64,9 @@ import java.util.UUID;
 /**
  * Valida e, na confirmação, grava as linhas válidas. Não chama serviço com {@code @Auditar}: a confirmação inteira
  * gera um único {@code IMPORTACAO_CONCLUIDA}. A exceção é a situação do aluno, que segue as regras do cadastro e grava
- * {@code ALUNO_SITUACAO} só de quem mudou ({@link AlunoService#aplicarSituacaoDaImportacao}). Célula vazia não vira zero
- * e não apaga o que já está.
+ * {@code ALUNO_SITUACAO} só de quem mudou ({@link AlunoService#aplicarSituacaoDaImportacao}), e o acesso do aluno novo
+ * pelo e-mail, liberado como no {@code POST /alunos} ({@link AcessoAutomaticoDoAluno}, com {@code ALUNO_ACESSO_LIBERADO} por
+ * aluno; D4). Célula vazia não vira zero e não apaga o que já está.
  */
 @Component
 class GravadorDaImportacao {
@@ -84,12 +86,16 @@ class GravadorDaImportacao {
     /** Responsável que não casa com o e-mail nem com o nome de um único membro ativo (fixo, sem repetir o texto). */
     static final String RESPONSAVEL_NAO_ENCONTRADO = "Use o e-mail ou o nome de um membro da equipe.";
     static final String SEXO_INVALIDO = "Sexo inválido. Use masculino, feminino ou outro.";
+    /** Aviso (a linha foi gravada) do aluno novo cujo e-mail já é de outra conta: fixo, sem repetir o e-mail (D4). */
+    static final String EMAIL_DE_OUTRA_CONTA =
+            "E-mail já usado por outra conta: o aluno foi salvo sem acesso ao app. Para liberar, troque o e-mail na ficha.";
 
     private final AlunoRepository alunos;
     private final AlunoService alunoService;
     private final UsuarioRepository usuarios;
     private final PlanoDaConsultoria plano;
     private final LimiteDoTreinador limiteDoTreinador;
+    private final AcessoAutomaticoDoAluno acessoAutomatico;
     private final RegistroPesoRepository pesos;
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
@@ -102,8 +108,10 @@ class GravadorDaImportacao {
                          PlanoDaConsultoria plano, RegistroPesoRepository pesos, ExercicioRepository exercicios,
                          AlimentoRepository alimentos,
                          ErgogenicoRepository ergogenicos, VideoUrls videos, JsonMapper json,
-                         LimiteDoTreinador limiteDoTreinador, EntityManager entityManager) {
+                         LimiteDoTreinador limiteDoTreinador, AcessoAutomaticoDoAluno acessoAutomatico,
+                         EntityManager entityManager) {
         this.entityManager = entityManager;
+        this.acessoAutomatico = acessoAutomatico;
         this.limiteDoTreinador = limiteDoTreinador;
         this.alunos = alunos;
         this.alunoService = alunoService;
@@ -117,9 +125,12 @@ class GravadorDaImportacao {
         this.json = json;
     }
 
-    /** {@code naoCasaram}: linhas recusadas porque o aluno não casou (só a importação de cobranças conta; nas outras, 0). */
+    /**
+     * {@code naoCasaram}: linhas recusadas porque o aluno não casou (só a importação de cobranças conta; nas outras, 0).
+     * {@code avisos}: linhas gravadas com ressalva (aluno novo com e-mail de outra conta, salvo sem acesso); só na confirmação.
+     */
     record Resultado(int linhas, int novos, int atualizados, int ignorados, int comErro, List<Erro> erros,
-                     List<Amostra> amostra, int naoCasaram, ResumoDeCobrancas cobrancas) {
+                     List<Amostra> amostra, int naoCasaram, ResumoDeCobrancas cobrancas, List<Erro> avisos) {
     }
 
     /** O que a prévia das cobranças mostra a mais ({@link GravadorDeCobrancas}); nos outros destinos, {@link #NENHUM}. */
@@ -158,7 +169,7 @@ class GravadorDaImportacao {
             descarregar();
         }
         return new Resultado(dados.size(), conta.novos, conta.atualizados, conta.ignorados, conta.comErro,
-                conta.erros, conta.amostra, 0, ResumoDeCobrancas.NENHUM);
+                conta.erros, conta.amostra, 0, ResumoDeCobrancas.NENHUM, conta.avisos);
         } finally {
             if (sessao != null) {
                 sessao.setJdbcBatchSize(null);
@@ -193,11 +204,13 @@ class GravadorDaImportacao {
         // se desfaz, e um erro do flush (CPF de outra gravação) recua a confirmação inteira. As linhas seguintes já leem
         // daqui a situação que o aluno vai ter, na prévia e na confirmação.
         Map<Aluno, Boolean> situacoes = new LinkedHashMap<>();
+        // Os alunos novos gravados e o número da linha de cada um, para liberar o acesso depois do flush (só na confirmação).
+        Map<Aluno, Integer> novos = new LinkedHashMap<>();
         for (Linha linha : dados) {
             conta.amostra(linha, config, CAMPOS_ALUNO);
             try {
                 marcar(linha);
-                gravarAluno(linha, config, usuarioId, gravar, conta, indice, equipe, vagas, doTreinador, situacoes, data1904);
+                gravarAluno(linha, config, usuarioId, gravar, conta, indice, equipe, vagas, doTreinador, situacoes, novos, data1904);
             } catch (FalhaDaLinha e) {
                 conta.falha(e.linha, e.campo, e.motivo);
             }
@@ -214,12 +227,27 @@ class GravadorDaImportacao {
                 // A vaga só é conferida na primeira linha: confere de novo o total gravado (409 e tudo recua se passou).
                 plano.exigirDentroDoLimiteDeAlunos();
             }
+            liberarAcessos(novos, conta);
         }
+    }
+
+    /**
+     * D4: o aluno novo ganha o acesso pelo e-mail como no {@code POST /alunos} (ativo, e-mail válido e livre, quem importa com
+     * {@code ALUNO_CONVITE}), sem mandar e-mail. Depois do flush das linhas: a regra grava o usuário com flush e o lote dos
+     * alunos já saiu. E-mail de outra conta não derruba a linha: o aluno fica sem acesso e a linha ganha o aviso.
+     */
+    private void liberarAcessos(Map<Aluno, Integer> novos, Conta conta) {
+        novos.forEach((aluno, linha) -> {
+            if (!acessoAutomatico.liberarPeloEmail(aluno) && aluno.getEmail() != null
+                    && usuarios.existeEmail(Emails.normalizar(aluno.getEmail()))) {
+                conta.aviso(linha, "email", EMAIL_DE_OUTRA_CONTA);
+            }
+        });
     }
 
     private void gravarAluno(Linha linha, ConfiguracaoDaImportacao config, UUID usuarioId, boolean gravar, Conta conta,
                              Indice indice, Equipe equipe, Vagas vagas, VagasDoTreinador doTreinador,
-                             Map<Aluno, Boolean> situacoes, boolean data1904) {
+                             Map<Aluno, Boolean> situacoes, Map<Aluno, Integer> novos, boolean data1904) {
         Leitura chave = obrigatoria(linha, config, config.chave());
         if ("cpf".equals(config.chave())) {
             formato(linha.numero(), "cpf", () -> Formatos.cpf(chave.texto()));
@@ -301,6 +329,7 @@ class GravadorDaImportacao {
             if (gravar) {
                 alunos.save(aluno); // sem flush: os novos saem em lote no fim (descarregar), o CPF repetido já é erro da linha
                 indice.criado(aluno);
+                novos.put(aluno, linha.numero());
             }
             indice.adicionar(aluno);
             conta.novos++;
@@ -1333,7 +1362,14 @@ class GravadorDaImportacao {
         int ignorados;
         int comErro;
         final List<Erro> erros = new ArrayList<>();
+        final List<Erro> avisos = new ArrayList<>();
         final List<Amostra> amostra = new ArrayList<>();
+
+        void aviso(int linha, String campo, String motivo) {
+            if (avisos.size() < ERROS_GUARDADOS) {
+                avisos.add(new Erro(linha, campo, motivo));
+            }
+        }
 
         void falha(int linha, String campo, String motivo) {
             comErro++;

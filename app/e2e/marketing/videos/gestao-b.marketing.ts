@@ -261,7 +261,7 @@ test('P16 - Importação de planilha', async ({ page }) => {
   const previa: PreviaDeImportacao = { hash: 'pesos-aurora-2026-11-30', linhas: n, novos: n, atualizados: 0, ignorados: 0, comErro: 0, erros: [], errosAlem: 0, amostra: [] };
   const resultado: DetalheDeImportacao = {
     id: 'i1000000-0000-4000-8000-000000000001', destino: 'pesos', nomeArquivo: NOME_DA_PLANILHA, criadoEm: '2026-11-30T17:31:00Z',
-    linhas: n, novos: n, atualizados: 0, ignorados: 0, comErro: 0, situacao: 'CONCLUIDA', configuracao: {}, erros: [],
+    linhas: n, novos: n, atualizados: 0, ignorados: 0, comErro: 0, situacao: 'CONCLUIDA', configuracao: {}, erros: [], avisos: [],
   };
   const enviados: string[] = [];
   const registrar = (corpo: unknown, r: object) => (pedido: { caminho: string; corpo: unknown }, route: import('@playwright/test').Route) => {
