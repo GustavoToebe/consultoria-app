@@ -118,6 +118,15 @@ export function numeroDoRegistro(r: CargaDoRegistro): string {
 export const exercicioEhDeMaquina = (modalidade: string | null | undefined): boolean => modalidade === 'MAQUINA';
 
 /**
+ * Na ficha do treinador, a escolha lembrada (kg ⇄ placas e o peso da placa) só vale em máquina (D20). Os registros já feitos
+ * em placas continuam lidos como placas: isso não passa por aqui.
+ * shortcut: `undefined` = modalidade desconhecida (sem `BIBLIOTECA_LER`, exercício arquivado, biblioteca chegando ou com
+ * erro) mantém o de antes; trocar se a API do progresso passar a trazer a modalidade.
+ */
+export const escolhaDePlacasValeNaFicha = (modalidade: string | null | undefined): boolean =>
+  modalidade === undefined || exercicioEhDeMaquina(modalidade);
+
+/**
  * A série pode ser registrada em placas: exercício de máquina do catálogo (para lembrar a escolha) e série sem etapas (a
  * carga das etapas é calculada). Fora da máquina a escolha lembrada é ignorada: vale kg.
  */
