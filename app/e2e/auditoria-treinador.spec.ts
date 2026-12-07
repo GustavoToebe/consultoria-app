@@ -9,9 +9,9 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 /**
  * Auditoria mais útil (27/11): agrupada por dia (Hoje, Ontem, a data, em Brasília), hora na coluna Quando, bolinha da
  * categoria e iniciais de quem fez; resumo com o objeto afetado; atalhos (Tudo, Sem logins, Alunos…) que viram a lista de
- * ações da `acao`, em interseção com o filtro Ação; "Carregar mais"; detalhe num painel fixo à direita a partir de 1600
- * px de área e na folha abaixo disso. Tela larga (28/11): atalhos em chips de uma escolha, "Filtros" ao lado, a contagem na barra
- * (sem o título "Eventos" no cartão), colunas com teto, painel do topo do cartão até o fim da área visível e grudado ao
+ * ações da `acao`, em interseção com o filtro Ação; "Carregar mais"; detalhe num painel fixo à direita a partir de 1280
+ * px de largura útil e na folha abaixo disso. Tela larga (28/11): atalhos em chips de uma escolha, "Filtros" ao lado, a contagem na barra
+ * (sem o título "Eventos" no cartão), colunas por proporção, painel do topo do cartão até o fim da área visível e grudado ao
  * rolar, sem campo vazio no detalhe. Relógio em 19/10/2026 12:00 de Brasília; só dados fictícios. Capturas em
  * `E2E_CAPTURAS`, se definida.
  */
@@ -104,13 +104,14 @@ for (const [largura, altura] of [[1920, 1080], [3440, 1440]] as const) {
       await expect(tabela(page).getByRole('heading', { level: 2, name: 'Hoje' })).toBeVisible();
       await expect(tabela(page).getByRole('heading', { level: 2, name: 'Ontem' })).toBeVisible();
       await expect(tabela(page).getByRole('heading', { level: 2, name: '17/10/2026' })).toBeVisible();
-      // Colunas com teto (80, 260, 380 e 640): o que sobra fica no fim da linha, não entre as colunas.
+      // Sem teto (regra "sem faixa vazia", 07/12): a hora tem 80 px e Quem, Ação e Resumo dividem o resto na proporção 1 : 1,4 : 2.
       const cabecalhos = await tabela(page).getByRole('columnheader').evaluateAll((els) => els.map((el) => {
         const r = el.getBoundingClientRect();
         return { x: r.x, width: r.width };
       }));
       expect(Math.abs(cabecalhos[0].width - 80)).toBeLessThanOrEqual(1);
-      [260, 380, 640].forEach((teto, i) => expect(cabecalhos[i + 1].width).toBeLessThanOrEqual(teto + 1));
+      expect(Math.abs(cabecalhos[2].width / cabecalhos[1].width - 1.4)).toBeLessThanOrEqual(0.1);
+      expect(Math.abs(cabecalhos[3].width / cabecalhos[1].width - 2)).toBeLessThanOrEqual(0.1);
       // A primeira linha: só a hora, quem, a ação e o objeto (nunca o resumo fixo que repete a ação).
       const primeira = linhas(page).first();
       await expect(primeira).toContainText('11:00');
@@ -130,10 +131,10 @@ for (const [largura, altura] of [[1920, 1080], [3440, 1440]] as const) {
       expect(p.y).toBeLessThanOrEqual(t.y);
       expect(t.y - p.y).toBeLessThanOrEqual(40);
       expect(p.height).toBeGreaterThan(altura / 2);
-      // Em 3440 a linha passa da soma dos tetos: a sobra fica depois do Resumo.
+      // O Resumo vai até o fim da tabela, em qualquer largura (sem faixa vazia depois dele).
       const fimDoResumo = cabecalhos[3].x + cabecalhos[3].width;
-      if (largura === 3440) expect(fimDoResumo).toBeLessThan(t.x + t.width - 100);
-      else expect(fimDoResumo).toBeLessThanOrEqual(t.x + t.width);
+      expect(fimDoResumo).toBeLessThanOrEqual(t.x + t.width);
+      expect(fimDoResumo).toBeGreaterThan(t.x + t.width - 40);
       await capturar(page, `${largura}-${tema.toLowerCase()}-sem-selecao`);
 
       // Login: sem objeto, o detalhe não mostra "Objeto —"; a origem fica.
