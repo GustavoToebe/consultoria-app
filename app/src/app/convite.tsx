@@ -123,7 +123,7 @@ export default function Convite() {
   };
 
   return (
-    <TelaPublica
+    <TelaPublica comFundo
       titulo={convite ? `Olá, ${convite.primeiroNomeAluno}!` : 'Convite de aluno'}
       subtitulo={convite ? 'Crie seu acesso para ver seus treinos e registrar suas cargas.' : 'Digite o código que seu treinador enviou.'}
       marca={convite?.consultoria}>

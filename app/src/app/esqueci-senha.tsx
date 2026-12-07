@@ -67,7 +67,7 @@ export default function EsqueciSenha() {
 
   return (
     // Um título por estado: o pedido é "solicitado", nunca "entregue" (a tela não sabe se a conta existe nem se o e-mail chegou).
-    <TelaPublica titulo={pedido ? 'Link solicitado' : 'Esqueci minha senha'}
+    <TelaPublica comFundo titulo={pedido ? 'Link solicitado' : 'Esqueci minha senha'}
       subtitulo={pedido ? undefined : 'Enviaremos um link para você criar uma senha nova.'}>
       {pedido ? (
         <Cartao>

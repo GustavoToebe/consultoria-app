@@ -94,7 +94,7 @@ export default function RedefinirSenha() {
 
   if (!token || linkPerdido) {
     return (
-      <TelaPublica titulo="Link inválido ou vencido">
+      <TelaPublica comFundo titulo="Link inválido ou vencido">
         <Cartao>
           <Texto>{erro ?? 'Este link não funciona mais. Peça um novo para criar a senha.'}</Texto>
           <BotaoPublico rotulo="Pedir um link novo" aoTocar={() => router.replace('/esqueci-senha')} />
@@ -108,7 +108,7 @@ export default function RedefinirSenha() {
 
   if (concluido) {
     return (
-      <TelaPublica titulo="Senha redefinida">
+      <TelaPublica comFundo titulo="Senha redefinida">
         <Cartao>
           <Texto>Pronto. Por segurança, você saiu de todos os aparelhos. Entre com a senha nova.</Texto>
           <BotaoPublico rotulo="Entrar" aoTocar={() => router.replace('/entrar')} />
@@ -118,7 +118,7 @@ export default function RedefinirSenha() {
   }
 
   return (
-    <TelaPublica titulo="Criar senha nova" subtitulo="Escolha uma senha que você não use em outro lugar.">
+    <TelaPublica comFundo titulo="Criar senha nova" subtitulo="Escolha uma senha que você não use em outro lugar.">
       <Cartao>
         <CampoSenha ref={refSenha} rotulo="Senha nova" valor={senha} aoMudar={setSenha} erro={campos.novaSenha} autoComplete="new-password" textContentType="newPassword"
           ajuda="Mínimo de 8 caracteres." />

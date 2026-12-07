@@ -15,7 +15,7 @@ export default function Entrar() {
   const sessao = useSessao();
   if (sessao.situacao === 'autenticado') return <Redirect href="/" />;
   return (
-    <TelaPublica titulo="Entrar" subtitulo="Escolha onde você quer entrar.">
+    <TelaPublica comFundo titulo="Entrar" subtitulo="Escolha onde você quer entrar.">
       <Cartao>
         <ListaDeLinhas>
           <LinhaDaLista href={entradaDoPublico('ALUNO')} titulo="Área do aluno" descricao="Treinos, alimentação e acompanhamento." />

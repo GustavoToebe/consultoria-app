@@ -21,6 +21,8 @@ interface Props {
   centrado?: boolean;
   /** Folga das laterais e do topo; padrão `espaco(2)` (16). Só as telas que pedem respiro maior no PC passam outro valor. */
   folga?: number;
+  /** Camada decorativa atrás do conteúdo, na tela toda (o fundo das telas de entrada). Fica por baixo da rolagem. */
+  decoracao?: ReactNode;
 }
 
 /**
@@ -45,7 +47,7 @@ export const useAlinhamentoDoBloco = () => useContext(AlinhamentoDoBlocoContexto
  * largura configurada (sem teto em Automática, 1800 px em Limitada). Com rolagem própria, mostra o botão
  * "voltar ao início da página" (`RolagemComTopo`).
  */
-export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas = ['top', 'bottom'], centrado, folga }: Props) {
+export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas = ['top', 'bottom'], centrado, folga, decoracao }: Props) {
   const fundo = useFundoDaArea();
   const { preferencias } = useTema();
   const { faixa, aoMedir } = useFaixaDeLargura();
@@ -63,6 +65,7 @@ export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas 
   );
   return (
     <SafeAreaView edges={bordas} onLayout={aoMedir} style={[estilos.raiz, { backgroundColor: fundo }]}>
+      {decoracao}
       {/* Edge-to-edge (Android 15+) ignora o `adjustResize`: sem `padding` aqui o teclado cobria o campo. Se a janela já
           encolher sozinha o KAV não soma nada (mede a sobreposição com o teclado). */}
       <KeyboardAvoidingView style={estilos.raiz} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
