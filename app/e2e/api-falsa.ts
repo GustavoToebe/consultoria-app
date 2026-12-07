@@ -83,6 +83,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     'GET /aluno/execucoes': { corpo: [] },
+    'GET /aluno/satisfacao/pendente': { corpo: { disponivel: false, conviteId: null, expiraEm: null, areas: [] } },
     // Idem para os itens de mobilidade já marcados no servidor.
     'GET /aluno/mobilidade/registros': { corpo: [] },
     // Imagens dos exercícios do plano (própria ou do catálogo); nenhuma nos testes que não conferem isso.
@@ -111,6 +112,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/trocas-de-exercicio': { corpo: { de: '2026-10-13', ate: '2026-10-19', trocas: [] } },
     // Aniversariantes do Início (com ALUNO_LER): ninguém nos testes que não conferem isso (o bloco diz que não há).
     'GET /alunos/aniversariantes': { corpo: [] },
+    // Bloco Satisfação do Início (com SATISFACAO_LER): nenhuma resposta nos testes que não conferem isso.
+    'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
     // Tags de aluno: nenhuma na consultoria nem no aluno nos testes que não conferem isso (o `e2e/tags-de-aluno.spec.ts` troca).
     'GET /tags-de-alunos': { corpo: [] },
     'PUT /alunos/{id}/tags': { corpo: [] },

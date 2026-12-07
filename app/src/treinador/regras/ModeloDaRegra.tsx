@@ -101,7 +101,7 @@ function SaibaMais({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 /**
- * Um dos 8 modelos, editável: o interruptor no topo (o nome acessível é o título) e, ligado (ou com erro numa regra gravada
+ * Um dos 9 modelos, editável: o interruptor no topo (o nome acessível é o título) e, ligado (ou com erro numa regra gravada
  * desligada), o valor numa frase com o campo no meio ("Avisar quando uma nota cair [2] pontos ou mais"; o número é sempre
  * do treinador, nunca sugerido) e, nos modelos de pergunta, a escolha da pergunta (`EscolhaSuspensa`) com "Adicionar outra
  * pergunta". O modelo de pergunta sem nenhuma pergunta do tipo nos questionários publicados fica desligado, com o

@@ -244,7 +244,7 @@ public class RegrasDeAtencaoService {
             case PESO_MUDOU -> limite.stripTrailingZeros().scale() <= 1 && limite.compareTo(new BigDecimal("0.1")) >= 0
                     && limite.compareTo(BigDecimal.valueOf(50)) <= 0 ? null : "Use de 0,1 a 50 kg, com até uma casa decimal.";
             case PAGAMENTO_ATRASADO -> inteiro && dentro(limite, 1, 60) ? null : "Use um número inteiro de 1 a 60.";
-            case SIM, ITEM_MARCADO, NOTA_NO_TREINO -> null;
+            case SIM, ITEM_MARCADO, NOTA_NO_TREINO, NOTA_BAIXA -> null;
         };
     }
 

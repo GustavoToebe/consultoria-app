@@ -1,0 +1,129 @@
+import type { AreaDaPergunta } from '../api/satisfacao';
+import {
+  AVISO_POUCAS_RESPOSTAS, DESTINO_DA_PESQUISA, NAO_SE_APLICA, corpoDaResposta, destinoDoToqueNaPesquisa, erroDoPasso, escolherProblema, faixaDaNota, faixasDoNps,
+  linkDoWhatsAppDaResposta, linhaDaTaxa, passosDaPesquisa, periodoDaChave, rascunhoVazio, rotuloDaNota, rotuloDoPasso,
+  textoDaMedia, textoDaTaxa, textoDoNps, rotuloDaFaixaDoNps, textoDoPedido, lerEnderecoDaSatisfacao, PERIODO_PADRAO,
+} from './satisfacao';
+
+const AREAS: AreaDaPergunta[] = [
+  { codigo: 'DIETA', nome: 'Dieta e alimentação' },
+  { codigo: 'APLICATIVO', nome: 'Uso do aplicativo' },
+];
+
+describe('passos', () => {
+  it('sem áreas ligadas o passo das áreas some e o indicador diz "de 2"', () => {
+    expect(passosDaPesquisa([])).toEqual(['NPS', 'PROBLEMA']);
+    expect(rotuloDoPasso(passosDaPesquisa([]), 'PROBLEMA')).toBe('Passo 2 de 2');
+    expect(rotuloDoPasso(passosDaPesquisa(AREAS), 'PROBLEMA')).toBe('Passo 3 de 3');
+  });
+
+  it('passo 1 exige nota e a escolha de contato; o motivo é opcional', () => {
+    const r = rascunhoVazio();
+    expect(erroDoPasso('NPS', r, AREAS)).toMatch(/nota/);
+    expect(erroDoPasso('NPS', { ...r, nota: 0 }, AREAS)).toMatch(/contato/);
+    expect(erroDoPasso('NPS', { ...r, nota: 0, autorizaContato: false }, AREAS)).toBeNull();
+    expect(erroDoPasso('NPS', { ...r, nota: 7, autorizaContato: true, motivo: 'x'.repeat(1001) }, AREAS)).toMatch(/1000/);
+  });
+
+  it('passo 2 exige todas as áreas, com nota ou Não se aplica (0 vale)', () => {
+    const r = { ...rascunhoVazio(), areas: { DIETA: 0 as const } };
+    expect(erroDoPasso('AREAS', r, AREAS)).toMatch(/todas/);
+    expect(erroDoPasso('AREAS', { ...r, areas: { DIETA: 0, APLICATIVO: NAO_SE_APLICA } }, AREAS)).toBeNull();
+  });
+
+  it('passo 3: voltar para Não limpa o relato', () => {
+    const sim = escolherProblema({ ...rascunhoVazio(), relato: '' }, true);
+    const comRelato = { ...sim, relato: 'Demorou' };
+    expect(escolherProblema(comRelato, false)).toMatchObject({ teveProblema: false, relato: '' });
+    expect(erroDoPasso('PROBLEMA', rascunhoVazio(), AREAS)).toMatch(/problema/);
+  });
+});
+
+describe('corpoDaResposta', () => {
+  const completo = {
+    nota: 9, motivo: '  ótimo  ', autorizaContato: true, teveProblema: false, relato: 'sobra',
+    areas: { DIETA: 8 as const, APLICATIVO: NAO_SE_APLICA },
+  };
+
+  it('monta o corpo: texto sem espaços, N/A vira nota nula e o relato só vai com problema', () => {
+    expect(corpoDaResposta(completo, AREAS)).toEqual({
+      notaGeral: 9, motivo: 'ótimo', autorizaContato: true, teveProblema: false, relatoProblema: null,
+      areas: [{ codigo: 'DIETA', nota: 8 }, { codigo: 'APLICATIVO', nota: null }],
+    });
+    expect(corpoDaResposta({ ...completo, teveProblema: true, relato: ' Atrasou ' }, AREAS)?.relatoProblema).toBe('Atrasou');
+  });
+
+  it('incompleto não gera corpo; sem áreas ligadas o corpo vai sem áreas', () => {
+    expect(corpoDaResposta({ ...completo, areas: { DIETA: 8 } }, AREAS)).toBeNull();
+    expect(corpoDaResposta({ ...completo, areas: {} }, [])?.areas).toEqual([]);
+  });
+});
+
+describe('régua', () => {
+  it('rótulos acessíveis e as 5 faixas de cor', () => {
+    expect(rotuloDaNota(8)).toBe('Nota 8 de 10');
+    expect(rotuloDaNota(NAO_SE_APLICA)).toBe('Não se aplica');
+    expect([0, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(faixaDaNota)).toEqual([
+      'muito-baixa', 'muito-baixa', 'baixa', 'baixa', 'media', 'media', 'boa', 'boa', 'otima', 'otima',
+    ]);
+  });
+});
+
+describe('treinador', () => {
+  it('NPS com sinal e sem base é "—", nunca 0', () => {
+    expect([72, 0, -10, null].map(textoDoNps)).toEqual(['+72', '0', '-10', '—']);
+    expect([0.42, 1, 0, null].map(textoDaTaxa)).toEqual(['42%', '100%', '0%', '—']);
+    expect([7.4, 10, null].map(textoDaMedia)).toEqual(['7,4', '10,0', '—']);
+  });
+
+  it('linha da taxa e faixas', () => {
+    expect(linhaDaTaxa({ respondidos: 0, convidados: 0 })).toBe('Nenhum convite no período.');
+    expect(linhaDaTaxa({ respondidos: 3, convidados: 10 })).toBe('3 de 10 convites respondidos');
+    expect(faixasDoNps({ promotores: 2, neutros: 1, detratores: 2 }).map((f) => f.total)).toEqual([2, 1, 2]);
+    expect(AVISO_POUCAS_RESPOSTAS).toMatch(/Poucas respostas/);
+  });
+
+  it('período em dias de Brasília: o dia de hoje conta; todo o período não manda datas', () => {
+    expect(periodoDaChave('30', '2026-12-07')).toEqual({ de: '2026-11-08', ate: '2026-12-07' });
+    expect(periodoDaChave('365', '2026-12-07')).toEqual({ de: '2025-12-08', ate: '2026-12-07' });
+    expect(periodoDaChave('TUDO', '2026-12-07')).toEqual({});
+  });
+
+  it('WhatsApp só com autorização e telefone', () => {
+    const base = { alunoNome: 'Ana Souza', telefoneContato: '(11) 91234-5678' };
+    expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: true })).toMatch(/^https:\/\/wa\.me\/5511912345678\?text=/);
+    expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: false })).toBeNull();
+    expect(linkDoWhatsAppDaResposta({ ...base, autorizaContato: true, telefoneContato: null })).toBeNull();
+  });
+});
+
+describe('toque no push do convite', () => {
+  const PADRAO = 'expo.modules.notifications.actions.DEFAULT';
+  it('só o corpo de um push `satisfacao` abre a pesquisa', () => {
+    expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, PADRAO, PADRAO)).toBe(DESTINO_DA_PESQUISA);
+    expect(DESTINO_DA_PESQUISA).toBe('/aluno/satisfacao');
+    expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, 'outra', PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa({ tipo: 'compromisso' }, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa(null, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa('satisfacao', PADRAO, PADRAO)).toBeNull();
+  });
+});
+
+describe('tela do treinador: faixa, pedido e endereço', () => {
+  it('diz a faixa da nota', () => {
+    expect([0, 6, 7, 8, 9, 10].map(rotuloDaFaixaDoNps)).toEqual(['Detrator', 'Detrator', 'Neutro', 'Neutro', 'Promotor', 'Promotor']);
+  });
+  it('resume o pedido com singular, plural e o caso sem ninguém', () => {
+    expect(textoDoPedido({ convidados: 12, ignorados: 3 })).toBe('12 alunos convidados · 3 já tinham convite recente.');
+    expect(textoDoPedido({ convidados: 1, ignorados: 1 })).toBe('1 aluno convidado · 1 já tinha convite recente.');
+    expect(textoDoPedido({ convidados: 5, ignorados: 0 })).toBe('5 alunos convidados.');
+    expect(textoDoPedido({ convidados: 0, ignorados: 4 })).toBe('Nenhum aluno convidado · 4 já tinham convite recente.');
+    expect(textoDoPedido({ convidados: 0, ignorados: 0 })).toBe('Nenhum aluno ativo com o app para convidar.');
+  });
+  it('lê o endereço e volta ao padrão no que não conhece', () => {
+    expect(lerEnderecoDaSatisfacao({})).toEqual({ periodo: PERIODO_PADRAO, filtro: 'TODAS', pagina: 1 });
+    expect(lerEnderecoDaSatisfacao({ periodo: 'TUDO', filtro: 'CONTATO', pagina: '3' })).toEqual({ periodo: 'TUDO', filtro: 'CONTATO', pagina: 3 });
+    expect(lerEnderecoDaSatisfacao({ periodo: '7', filtro: 'x', pagina: '0' })).toEqual({ periodo: PERIODO_PADRAO, filtro: 'TODAS', pagina: 1 });
+    expect(lerEnderecoDaSatisfacao({ periodo: ['365'], pagina: '2.5' })).toEqual({ periodo: '365', filtro: 'TODAS', pagina: 1 });
+  });
+});

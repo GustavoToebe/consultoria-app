@@ -5,16 +5,16 @@ import type {
 import { numeroDaTela, numeroParaTela } from './formatos';
 
 /**
- * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 8 modelos (o 7º, "Nota no treino",
+ * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1, C1 a C4): os 9 modelos (o 7º, "Nota no treino",
  * é D7 de `docs/planos/execucao-e-fim-do-treino-30-11.md`: fora da atualização, sem pergunta e sem número; o 8º, "Pagamento
- * atrasado", é da inadimplência, V141: fora da atualização, push a quem vê o financeiro), os textos, a validação do rascunho e o
+ * atrasado", é da inadimplência, V141: fora da atualização, push a quem vê o financeiro; o 9º, "Avaliação baixa", é da pesquisa de satisfação, V142: fora da atualização, sem pergunta e sem número), os textos, a validação do rascunho e o
  * corpo do lote. O número é sempre do treinador: a regra nova nasce com o campo vazio, menos a "Pagamento atrasado", que nasce
  * com 3 dias (decisão do Gustavo, 07/12). Operador **inclusivo** (C4), o mesmo do avaliador do servidor: "Sono 5 ou menos", "caiu 2 pontos ou mais",
  * "mudou 2 kg ou mais", "3 dias com treino ou menos". O app nunca reavalia regra: a legenda usa o `limiteVigente` gravado.
  * Pura (sem rede nem relógio).
  */
 
-export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO'];
+export const TIPOS_DE_REGRA: readonly TipoDeRegraDeAtencao[] = ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU', 'POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA'];
 
 export const ehTipoDeRegra = (t: unknown): t is TipoDeRegraDeAtencao => (TIPOS_DE_REGRA as readonly unknown[]).includes(t);
 
@@ -82,6 +82,13 @@ export const MODELOS_DE_REGRA: Readonly<Record<TipoDeRegraDeAtencao, ModeloDeReg
     pergunta: null, campo: 'Dias de atraso', semPergunta: null,
     ajuda: 'Avisa no celular quem vê o financeiro do aluno (o responsável, se tem o Financeiro; senão os administradores), uma vez por cobrança, e outra vez se ela segue aberta depois do último lembrete. O valor não vai no aviso. A mensalidade cobrada pela Kiwify e a cobrança de saída não contam.',
   },
+  // Pesquisa de satisfação: fora da atualização; o disparo é a resposta com nota 0 a 6 ou "teve problema". Nasce ligada com a pesquisa.
+  NOTA_BAIXA: {
+    tipo: 'NOTA_BAIXA', titulo: 'Avaliação baixa',
+    descricao: 'O aluno deu nota 0 a 6 na pesquisa de satisfação ou disse que teve problema.',
+    pergunta: null, campo: null, semPergunta: null,
+    ajuda: 'Coloca o aluno em Atenção quando a resposta da pesquisa de satisfação tem nota de 0 a 6 ou "teve problema". Só vale com a pesquisa ligada.',
+  },
 };
 
 /**
@@ -98,6 +105,7 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
     case 'POUCOS_TREINOS': return { antes: 'Avisar quando houver', depois: `${um ? 'dia' : 'dias'} de treino ou menos no período` };
     case 'ITEM_MARCADO': return { antes: 'Avisar quando o aluno marcar um item.', depois: null };
     case 'NOTA_NO_TREINO': return { antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null };
+    case 'NOTA_BAIXA': return { antes: 'Avisar quando a avaliação da pesquisa de satisfação for baixa.', depois: null };
     case 'PAGAMENTO_ATRASADO': return { antes: 'Avisar quando uma cobrança estiver vencida há', depois: `${um ? 'dia' : 'dias'} ou mais` };
   }
 }
@@ -110,7 +118,7 @@ export function fraseDaRegra(tipo: TipoDeRegraDeAtencao, limite: string): { ante
  */
 export const GRUPOS_DE_REGRA: readonly { id: string; titulo: string; tipos: readonly TipoDeRegraDeAtencao[] }[] = [
   { id: 'atualizacao', titulo: 'Na atualização', tipos: ['NOTA_ABAIXO', 'NOTA_CAIU', 'SIM', 'PESO_MUDOU'] },
-  { id: 'app', titulo: 'No app', tipos: ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO'] },
+  { id: 'app', titulo: 'No app', tipos: ['POUCOS_TREINOS', 'ITEM_MARCADO', 'NOTA_NO_TREINO', 'PAGAMENTO_ATRASADO', 'NOTA_BAIXA'] },
 ];
 
 /** Os tipos na ordem em que a tela os mostra (grupo por grupo). */
@@ -214,6 +222,7 @@ export function textoDaRegra(tipo: TipoDeRegraDeAtencao, limite: number | null, 
     case 'POUCOS_TREINOS': return `${numero(limite)} ${plural(limite, 'dia', 'dias')} com treino ou menos`;
     case 'ITEM_MARCADO': return `item marcado em ${r}`;
     case 'NOTA_NO_TREINO': return 'nota no treino';
+    case 'NOTA_BAIXA': return 'avaliação baixa na pesquisa de satisfação';
     case 'PAGAMENTO_ATRASADO': return `pagamento atrasado ${numero(limite)} ${plural(limite, 'dia', 'dias')} ou mais`;
   }
 }
@@ -326,7 +335,7 @@ export const regrasDoModelo = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeR
 /** O modelo está ligado quando tem ao menos uma regra ligada. */
 export const modeloLigado = (rascunho: readonly RegraEmEdicao[], tipo: TipoDeRegraDeAtencao) => rascunho.some((r) => r.tipo === tipo && r.ativa);
 
-/** Resumo do topo da tela, por modelo: "0 de 8 ligadas", "1 de 8 ligada", "2 de 8 ligadas" (07/12: o mesmo formato com zero). */
+/** Resumo do topo da tela, por modelo: "0 de 9 ligadas", "1 de 9 ligada", "2 de 9 ligadas" (07/12: o mesmo formato com zero). */
 export function resumoDasRegras(rascunho: readonly RegraEmEdicao[]): string {
   const n = TIPOS_DE_REGRA.filter((t) => modeloLigado(rascunho, t)).length;
   return `${n} de ${TIPOS_DE_REGRA.length} ${n === 1 ? 'ligada' : 'ligadas'}`;

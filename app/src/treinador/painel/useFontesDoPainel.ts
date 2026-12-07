@@ -9,6 +9,7 @@ import {
   trocasPendentes,
 } from '../../api/rotas';
 import { avisosDeNotaNoTreino } from '../../api/avisosDeNota';
+import { painelDaSatisfacao } from '../../api/satisfacao';
 import { chaveDaConsulta, fonteDaConsulta, type ConsultaDoPainel, type Fonte, type FontesDoPainel } from '../../dominio/painelDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -31,6 +32,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
     case 'recordes': return recordesDaSemana(c.meus);
     case 'trocas': return trocasPendentes(c.meus);
     case 'notas': return avisosDeNotaNoTreino(c.meus);
+    case 'satisfacao': return painelDaSatisfacao({ de: c.de, ate: c.ate });
     case 'inadimplentes': return listarInadimplentes({ meus: c.meus });
     case 'financeiro': return painelFinanceiro({ de: c.de, ate: c.ate, meus: c.meus });
   }
@@ -64,6 +66,8 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
     'trocas:meus': useVaga(porVaga.get('trocas:meus')),
     'notas:todos': useVaga(porVaga.get('notas:todos')),
     'notas:meus': useVaga(porVaga.get('notas:meus')),
+    'satisfacao:todos': useVaga(porVaga.get('satisfacao:todos')),
+    'satisfacao:meus': useVaga(porVaga.get('satisfacao:meus')),
     'inadimplentes:todos': useVaga(porVaga.get('inadimplentes:todos')),
     'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus')),
     'financeiro:todos': useVaga(porVaga.get('financeiro:todos')),

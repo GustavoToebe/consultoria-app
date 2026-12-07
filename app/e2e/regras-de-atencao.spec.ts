@@ -80,7 +80,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await expect(titulo(page)).toBeVisible();
-      await expect(page.getByText('1 de 8 ligada')).toBeVisible();
+      await expect(page.getByText('1 de 9 ligada')).toBeVisible();
       // No PC abre dentro de Configurações (28/11): o endereço antigo devolve para o item; sem alteração, sem rodapé de salvar.
       if (largura >= 1024) await expect(page).toHaveURL(/\/treinador\/configuracoes\/regras-de-atencao$/);
       await expect(salvar(page)).toHaveCount(0);
@@ -88,7 +88,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Sobre esta tela' })).toBeVisible();
 
       await page.getByRole('switch', { name: 'Nota até um número' }).click();
-      await expect(page.getByText('2 de 8 ligadas')).toBeVisible();
+      await expect(page.getByText('2 de 9 ligadas')).toBeVisible();
       await expect(page.getByText('Alterações não salvas')).toBeVisible();
       // Nada sugerido: o número nasce vazio e salvar sem ele não chama a API.
       await expect(page.getByLabel('Nota igual ou menor que')).toHaveValue('');
@@ -149,11 +149,11 @@ for (const largura of [390, 1280]) {
         },
       });
       await page.getByRole('switch', { name: 'Nota que caiu' }).click();
-      await expect(page.getByText('0 de 8 ligadas')).toBeVisible();
+      await expect(page.getByText('0 de 9 ligadas')).toBeVisible();
       await salvar(page).click();
       await expect(page.getByText('As regras de atenção foram alteradas por outra pessoa. Carregamos a versão atual; confira e salve de novo.')).toBeVisible();
       await expect(salvar(page)).toHaveCount(0);
-      await expect(page.getByText('1 de 8 ligada')).toBeVisible();
+      await expect(page.getByText('1 de 9 ligada')).toBeVisible();
       expect(leituras).toBe(2);
       expect(doLote(api.pedidos)[0].regras[0]).toEqual({ id: REGRA_CAIU.id, tipo: 'NOTA_CAIU', perguntaId: null, limite: 2, ativa: false });
     });
@@ -185,7 +185,7 @@ for (const largura of [390, 1280]) {
           ],
         }),
       });
-      await expect(page.getByText('3 de 8 ligadas')).toBeVisible();
+      await expect(page.getByText('3 de 9 ligadas')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Adicionar outra pergunta: Nota até um número' })).toBeDisabled();
       await expect(page.getByText('Limite de 3 regras de atenção.').first()).toBeVisible();
       await expect(page.getByText('Pergunta fora dos questionários', { exact: true }).first()).toBeVisible();
@@ -213,7 +213,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText(/Não foi possível carregar as regras de atenção\./)).toBeVisible();
       await capturar(page, `regras-erro-${largura}`);
       await page.getByRole('button', { name: 'Tentar de novo' }).click();
-      await expect(page.getByText('1 de 8 ligada')).toBeVisible();
+      await expect(page.getByText('1 de 9 ligada')).toBeVisible();
     });
 
     test('403 na carga', async ({ page }) => {
@@ -241,7 +241,7 @@ for (const largura of [390, 1366, 1920, 2560, 3440]) for (const tema of ['CLARO'
       largura, tema,
       dados: resposta({ regras: [REGRA_CAIU, { id: 'r0000000-0000-4000-8000-000000000002', tipo: 'NOTA_ABAIXO', perguntaId: 'sono', limite: 4, ativa: true }] }),
     });
-    await expect(page.getByText('2 de 8 ligadas')).toBeVisible();
+    await expect(page.getByText('2 de 9 ligadas')).toBeVisible();
     await page.getByRole('button', { name: 'Adicionar outra pergunta: Nota até um número' }).click();
     await semRolagemHorizontal(page);
     await capturar(page, `regras-${largura}-${tema.toLowerCase()}`);
@@ -279,7 +279,7 @@ const contrasteDoTrilho = (page: Page) => page.getByTestId('trilho-indisponivel'
 for (const [largura, tema] of [[1920, 'ESCURO'], [2560, 'CLARO']] as const) {
   test(`${largura} px ${tema.toLowerCase()}: motivo e "Ver questionários" no mesmo tamanho e linha de base; interruptor indisponível visível; "Como funciona" legível`, async ({ page }) => {
     await abrir(page, { largura, tema });
-    await expect(page.getByText('1 de 8 ligada')).toBeVisible();
+    await expect(page.getByText('1 de 9 ligada')).toBeVisible();
     const motivo = (await medidaDoTexto(page, 'Precisa de uma pergunta de itens do plano'))!;
     const link = (await medidaDoTexto(page, 'Ver questionários'))!;
     expect(motivo.fonte).toBe(link.fonte);

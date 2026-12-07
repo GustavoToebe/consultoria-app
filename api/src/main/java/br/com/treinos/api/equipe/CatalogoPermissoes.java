@@ -59,7 +59,9 @@ public final class CatalogoPermissoes {
         new Permissao("VITRINE_LER","Consultoria","Vitrine","Consultar: itens da vitrine.",false),
         new Permissao("VITRINE_ALTERAR","Consultoria","Vitrine","Criar, editar, ordenar e apagar: itens da vitrine e fotos.",false),
         new Permissao("CONTRATO_LER","Consultoria","Contratos","Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).",true),
-        new Permissao("CONTRATO_ALTERAR","Consultoria","Contratos","Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.",true));
+        new Permissao("CONTRATO_ALTERAR","Consultoria","Contratos","Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.",true),
+        new Permissao("SATISFACAO_LER","Consultoria","Satisfação","Consultar: respostas, NPS e médias da pesquisa de satisfação (motivos e relatos dos alunos).",true),
+        new Permissao("SATISFACAO_ALTERAR","Consultoria","Satisfação","Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).",true));
     public static final Set<String> CODIGOS=CATALOGO.stream().map(Permissao::codigo).collect(Collectors.toUnmodifiableSet());
     public static final Map<String,Set<String>> DEPENDENCIAS=Map.ofEntries(
         Map.entry("ALUNO_ALTERAR",Set.of("ALUNO_LER")),
@@ -94,6 +96,8 @@ public final class CatalogoPermissoes {
         Map.entry("VITRINE_ALTERAR",Set.of("VITRINE_LER")),
         Map.entry("CONTRATO_LER",Set.of("ALUNO_LER","ALUNO_SENSIVEL_LER")),
         Map.entry("CONTRATO_ALTERAR",Set.of("CONTRATO_LER")),
+        Map.entry("SATISFACAO_LER",Set.of("ALUNO_LER")),
+        Map.entry("SATISFACAO_ALTERAR",Set.of("SATISFACAO_LER")),
         Map.entry("USUARIO_ALTERAR",Set.of("EQUIPE_LER")),
         Map.entry("PERFIL_ALTERAR",Set.of("EQUIPE_LER")));
     public static Set<String> validar(Set<String> codigos) {

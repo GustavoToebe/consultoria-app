@@ -100,12 +100,12 @@ test('P09 Regras de atenção', async ({ page }) => {
   const g = new GravadorFluxo(page, { id: 'P09', nomeCurto: 'regras-de-atencao', titulo: 'Regras de atenção', superficie: 'painel', api });
 
   await page.goto('/treinador/configuracoes/regras-de-atencao');
-  await expect(page.getByText('2 de 8 ligadas')).toBeVisible();
+  await expect(page.getByText('2 de 9 ligadas')).toBeVisible();
   const cartaoPeso = page.getByTestId('regra-PESO_MUDOU');
   const interruptorPeso = cartaoPeso.getByRole('switch', { name: 'Peso mudou' });
   await g.quadro({
     passo: 'regras-com-duas-ligadas',
-    descricao: 'Configurações › Regras de atenção com duas regras ligadas (Nota até um número e Resposta Sim), "2 de 8 ligadas"',
+    descricao: 'Configurações › Regras de atenção com duas regras ligadas (Nota até um número e Resposta Sim), "2 de 9 ligadas"',
     foco: page.getByTestId('regras-arranjo'),
     toque: interruptorPeso,
   });
@@ -133,14 +133,14 @@ test('P09 Regras de atenção', async ({ page }) => {
   });
 
   await salvar.click();
-  await expect(page.getByText('3 de 8 ligadas')).toBeVisible();
+  await expect(page.getByText('3 de 9 ligadas')).toBeVisible();
   await expect(salvar).toBeHidden();
   await semAviso(page, 'Regras de atenção salvas.');
   const menuAtualizacoes = page.getByRole('link', { name: /^Atualizações/ }).first();
   await g.quadro({
     passo: 'regra-salva',
-    descricao: 'Regra salva: "3 de 8 ligadas", o cartão "Peso mudou" pintado e sem o rodapé de alterações',
-    foco: [page.getByText('3 de 8 ligadas'), cartaoPeso],
+    descricao: 'Regra salva: "3 de 9 ligadas", o cartão "Peso mudou" pintado e sem o rodapé de alterações',
+    foco: [page.getByText('3 de 9 ligadas'), cartaoPeso],
     toque: menuAtualizacoes,
   });
 

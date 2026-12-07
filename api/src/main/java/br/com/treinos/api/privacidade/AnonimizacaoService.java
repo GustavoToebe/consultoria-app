@@ -72,6 +72,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
+    private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
@@ -92,7 +93,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
                                br.com.treinos.api.placas.PlacasDoExercicioService placas,
-                               br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin) {
+                               br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
+                               br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao) {
+        this.satisfacao = satisfacao;
         this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
         this.midiasDasSessoes = midiasDasSessoes;
@@ -215,6 +218,8 @@ public class AnonimizacaoService {
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
+        // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
+        satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).

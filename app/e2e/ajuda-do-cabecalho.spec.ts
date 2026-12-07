@@ -157,7 +157,7 @@ const PERMISSOES_DA_VARREDURA = [
   'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR', 'AGENDA_LER', 'AGENDA_ALTERAR', 'ATUALIZACAO_LER',
   'ATUALIZACAO_RESPONDER', 'WHATSAPP_ALTERAR', 'VITRINE_LER', 'VITRINE_ALTERAR', 'COMUNIDADE_LER', 'COMUNIDADE_ALTERAR', 'REGISTRO_LER',
   'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR', 'DIETA_LER', 'DIETA_ALTERAR', 'ERGOGENICO_LER', 'IMPORTACAO_LER', 'IMPORTACAO_ALTERAR', 'USUARIO_LER', 'PERFIL_LER',
-  'CONTRATO_LER', 'CONTRATO_ALTERAR',
+  'CONTRATO_LER', 'CONTRATO_ALTERAR', 'SATISFACAO_LER',
 ];
 const ALUNO_DA_FICHA = 'a0000000-0000-4000-8000-000000000002';
 const MOBILIDADE_ID = 'p0000000-0000-4000-8000-0000000000m1';
@@ -203,6 +203,7 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador/financeiro', titulo: 'Financeiro', secao: 'financeiro' },
   { caminho: '/treinador/vitrine', titulo: 'Vitrine', secao: 'vitrine' },
   { caminho: '/treinador/numeros', titulo: 'Números', secao: null },
+  { caminho: '/treinador/satisfacao', titulo: 'Satisfação', secao: 'satisfacao' },
   { caminho: '/treinador/equipe', titulo: 'Equipe', secao: 'consultoria&topico=equipe' },
   { caminho: '/treinador/importacao', titulo: 'Importação', secao: 'importacao' },
   { caminho: '/treinador/importacao/assistida', titulo: 'Importação assistida', secao: 'importacao&topico=importacao-assistida' },
@@ -253,6 +254,10 @@ async function abrirVarredura(page: Page, largura: number, caminho: string, extr
     'GET /contratos/modelos': { corpo: [] },
     'GET /alunos/{id}/contratos': { corpo: [] },
     'GET /reengajamento/configuracao': { corpo: { ligado: false, dias: 7, texto: 'Oi, {primeiro_nome}!', versao: 1 } },
+    // Satisfação (07/12): pesquisa desligada, sem resposta.
+    'GET /satisfacao/configuracao': { corpo: { ligada: false, areas: [], versao: null } },
+    'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
+    'GET /satisfacao/respostas': { corpo: { itens: [], total: 0 } },
     ...extra,
   });
   await page.goto(caminho);

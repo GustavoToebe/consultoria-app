@@ -2,6 +2,7 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { registrarPushToken } from '../../api/rotas';
 import { INTERVALO_RENOVACAO_DO_PUSH_MS } from '../../dominio/pushDoAluno';
+import { ouvirToqueDaSatisfacao } from '../satisfacao/toqueDaSatisfacao';
 import { obterPushDoAparelho, pushPermitido } from './pushNativo';
 import { SincronizarPush } from './SincronizarPush';
 
@@ -20,6 +21,11 @@ jest.mock('./pushNativo', () => ({
   pushPermitido: jest.fn(async () => true),
   obterPushDoAparelho: jest.fn(async () => ({ estado: 'ok', token: 'ExponentPushToken[abcdefgh12345678]', plataforma: 'ANDROID' })),
 }));
+
+const mockNavegar = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockNavegar(...a) } }));
+const mockPararToque = jest.fn();
+jest.mock('../satisfacao/toqueDaSatisfacao', () => ({ ouvirToqueDaSatisfacao: jest.fn(async () => mockPararToque) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -110,4 +116,20 @@ it('falha ao registrar não escapa e a próxima volta antes de 24 h não tenta d
   agora += 60 * 1000;
   await voltarParaAFrente();
   expect(registrarPushToken).toHaveBeenCalledTimes(1);
+});
+
+it('o toque no push do convite abre a pesquisa, mesmo com o aviso desligado, e para de ouvir ao sair', async () => {
+  mockLigado = false;
+  const raiz = await montar();
+  expect(ouvirToqueDaSatisfacao).toHaveBeenCalledTimes(1);
+  jest.mocked(ouvirToqueDaSatisfacao).mock.calls[0][0]('/aluno/satisfacao');
+  expect(mockNavegar).toHaveBeenCalledWith('/aluno/satisfacao');
+  await Renderer.act(async () => raiz.unmount());
+  expect(mockPararToque).toHaveBeenCalled();
+});
+
+it('na web não ouve o toque', async () => {
+  Platform.OS = 'web';
+  await montar();
+  expect(ouvirToqueDaSatisfacao).not.toHaveBeenCalled();
 });

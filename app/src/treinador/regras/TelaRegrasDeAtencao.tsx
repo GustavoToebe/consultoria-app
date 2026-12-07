@@ -21,7 +21,7 @@ const statusDoErro = (erro: unknown): number | undefined =>
   typeof erro === 'object' && erro !== null && 'status' in erro && typeof erro.status === 'number' ? erro.status : undefined;
 
 /**
- * Configurações › Regras de atenção (`docs/planos/regras-de-atencao.md`, R1 a R9 e C1 a C4): os 8 modelos em grupos,
+ * Configurações › Regras de atenção (`docs/planos/regras-de-atencao.md`, R1 a R9 e C1 a C4): os 9 modelos em grupos,
  * salvos num lote só. Lê com `ATUALIZACAO_LER` (a guarda da rota); edita com `REGRA_ATENCAO_ALTERAR`, senão só leitura. Com a
  * chave da plataforma desligada (`regrasAtencaoHabilitada`, padrão falso) ou o 503 `REGRAS_ATENCAO_INDISPONIVEIS`, diz que o
  * recurso não está ativo e não chama a API. Casca no molde de `TelaContratos`. `embutida` (28/11): aberta dentro de

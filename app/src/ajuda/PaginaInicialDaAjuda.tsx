@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import {
   BellRing, BookOpen, CalendarClock, CalendarCog, CalendarDays, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList,
   Dumbbell, FileSignature, FileSpreadsheet, Folder, Globe, HeartPulse, House, Library, MessageSquare, MousePointerClick, PlayCircle, RefreshCw,
-  RotateCcw, Salad, Settings, ShieldCheck, Store, Trophy, UserPlus, Users, Wallet, WifiOff, type LucideIcon,
+  RotateCcw, Salad, Settings, ShieldCheck, Smile, Store, Trophy, UserPlus, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -30,7 +30,7 @@ const ICONE_DO_ASSUNTO: Readonly<Record<string, LucideIcon>> = {
   inicio: House, alunos: Users, importacao: FileSpreadsheet, interessados: UserPlus, agenda: CalendarDays, 'agendas-e-eventos': CalendarCog,
   comunidade: MessageSquare, privacidade: ShieldCheck, pastas: Folder, biblioteca: Library, planos: Dumbbell, 'cardio-e-hiit': HeartPulse,
   registros: ClipboardList, 'treinos-concluidos': Trophy, atualizacoes: RefreshCw, 'regras-de-atencao': BellRing, anamnese: ClipboardCheck,
-  consultoria: Settings, financeiro: Wallet, contratos: FileSignature, vitrine: Store, 'vitrine-pagina-publica': Globe,
+  consultoria: Settings, financeiro: Wallet, contratos: FileSignature, satisfacao: Smile, vitrine: Store, 'vitrine-pagina-publica': Globe,
   compromissos: CalendarClock, treino: Dumbbell, 'concluir-treino': Trophy, dieta: Salad, 'sem-internet': WifiOff, atualizacao: RefreshCw,
   conta: CircleUserRound, 'meu-plano': Wallet, contrato: FileSignature, perguntas: CircleHelp,
 };

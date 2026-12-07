@@ -453,6 +453,40 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(duas.path("fieldErrors").get(0).path("field").asString()).isEqualTo("regras[1].tipo");
     }
 
+    // ---- Avaliação baixa (pesquisa de satisfação): nasce ligada com a pesquisa, sem pergunta nem limite ----
+
+    @Test
+    void avaliacaoBaixaNasceComAPesquisaESobreviveAoSalvarAListaESoAceitaSemPerguntaENumero() throws Exception {
+        assertThat(api.get("/regras-de-atencao", treinador, 200).path("regras")).isEmpty();
+        List<Map<String, Object>> areas = new ArrayList<>();
+        for (String a : List.of("MONTAGEM_TREINOS", "DIETA", "ATENDIMENTO", "PRAZO_ATUALIZACOES", "APLICATIVO")) areas.add(Map.of("codigo", a, "ativa", true));
+        Map<String, Object> ligar = new LinkedHashMap<>();
+        ligar.put("ligada", true);
+        ligar.put("areas", areas);
+        ligar.put("versao", null);
+        api.put("/satisfacao/configuracao", treinador, ligar, 200);
+
+        JsonNode lista = api.get("/regras-de-atencao", treinador, 200);
+        JsonNode r = porTipo(lista, "NOTA_BAIXA");
+        assertThat(r.path("ativa").asBoolean()).isTrue();
+        assertThat(r.path("perguntaId").isNull()).isTrue();
+        assertThat(r.path("limite").isNull()).isTrue();
+
+        // Reenviar a lista como está, com outra regra a mais, mantém a automática (mesmo id) em vez de apagá-la.
+        List<Map<String, Object>> reenviada = gravadas(lista);
+        reenviada.add(regra("SIM", "dor", null));
+        JsonNode depois = salvar(treinador, lista.path("versao").asLong(), reenviada, 200);
+        assertThat(depois.path("regras")).hasSize(2);
+        assertThat(porTipo(depois, "NOTA_BAIXA").path("id").asString()).isEqualTo(r.path("id").asString());
+
+        // Pergunta ou número é 422 neste modelo, como na Nota no treino.
+        long v = depois.path("versao").asLong();
+        assertThat(salvar(treinador, v, List.of(regra("NOTA_BAIXA", "dor", null)), 422).path("fieldErrors").get(0).path("field").asString())
+                .isEqualTo("regras[0].perguntaId");
+        assertThat(salvar(treinador, v, List.of(regra("NOTA_BAIXA", null, 3)), 422).path("fieldErrors").get(0).path("field").asString())
+                .isEqualTo("regras[0].limite");
+    }
+
     @Test
     void notaNoTreinoNuncaViraFatoDeAtualizacao() throws Exception {
         salvar(List.of(regra("NOTA_NO_TREINO", null, null)));
