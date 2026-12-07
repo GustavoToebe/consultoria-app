@@ -1,0 +1,189 @@
+package br.com.treinos.api.execucao;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.web.Fuso;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Trava da pasta concluída (D6 de {@code docs/planos/pedidos-saraiva-01-12.md}): o registro de treino ou de mobilidade com
+ * data DEPOIS do dia da conclusão (Brasília) volta {@code RECUSADO} com {@code codigo PASTA_CONCLUIDA}, mas só quando a
+ * pasta já não é a atual do aluno. A concluída que ainda é a atual segue aceitando (D5), o que foi feito até o dia da
+ * conclusão é aceito mesmo sincronizado depois, o resto do lote passa e outra consultoria continua sem acesso.
+ */
+@AutoConfigureMockMvc
+class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JsonMapper json;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private ApiDeTeste api;
+    private JsonNode treinador;
+    private UUID alunoId;
+    private JsonNode aluno;
+    private ApiDeTeste.TreinoDeTeste treino;
+    private ApiDeTeste.MobilidadeDeTeste mobilidade;
+    private String pasta;
+    private String versaoTreino;
+    private String versaoMobilidade;
+    private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+    @BeforeEach
+    void preparar() throws Exception {
+        api = new ApiDeTeste(mvc, json);
+        treinador = api.novoTreinador();
+        alunoId = api.criarAluno(treinador, "Aluno Fictício");
+        treino = ApiDeTeste.treino();
+        mobilidade = ApiDeTeste.mobilidade();
+        pasta = novaPasta("Plano 1");
+        publicar("planos-treino", pasta, treino.conteudo());
+        publicar("planos-mobilidade", pasta, mobilidade.conteudo());
+        aluno = api.convidarEEntrar(treinador, alunoId);
+        versaoTreino = api.get("/aluno/painel", aluno, 200).get("treino").get("versaoId").asString();
+        versaoMobilidade = api.get("/aluno/mobilidade", aluno, 200).get("mobilidade").get("id").asString();
+    }
+
+    @Test
+    void concluidaQueAindaEAAtualAceitaTreinoEMobilidade() throws Exception {
+        assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaConcluidaEm").isNull()).isTrue();
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+
+        // Renovou e a pasta nova ainda está em rascunho: a concluída segue sendo a atual e funcional (D5).
+        JsonNode pacote = api.get("/aluno/mobilidade", aluno, 200);
+        assertThat(pacote.get("pastaConcluidaEm").isNull()).isFalse();
+        assertThat(pacote.get("pastaAtual").asBoolean()).isTrue();
+        JsonNode treinos = enviarTreino(aluno, List.of(serie(UUID.randomUUID(), versaoTreino, hoje.plusDays(2))));
+        assertThat(situacoes(treinos)).containsExactly("ACEITO");
+        assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
+        assertThat(situacoes(enviarMobilidade(aluno, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje.plusDays(2))))))
+                .containsExactly("ACEITO");
+    }
+
+    @Test
+    void depoisDaConclusaoESemSerAAtualRecusaSoODepoisEORestoDoLotePassa() throws Exception {
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        // A pasta nova publica o treino e vira a atual; a mobilidade ativa segue sendo a da pasta concluída.
+        String nova = novaPasta("Plano 2");
+        publicar("planos-treino", nova, treino.conteudo());
+        String versaoNova = api.get("/aluno/painel", aluno, 200).get("treino").get("versaoId").asString();
+        JsonNode pacote = api.get("/aluno/mobilidade", aluno, 200);
+        assertThat(pacote.get("pastaAtual").asBoolean()).isFalse();
+        assertThat(pacote.get("pastaConcluidaEm").isNull()).isFalse();
+
+        UUID depois = UUID.randomUUID();
+        JsonNode treinos = enviarTreino(aluno, List.of(
+                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(1)),
+                serie(UUID.randomUUID(), versaoTreino, hoje),
+                serie(depois, versaoTreino, hoje.plusDays(1)),
+                serie(UUID.randomUUID(), versaoNova, hoje.plusDays(1))));
+        // Antes e no próprio dia da conclusão: aceito, mesmo chegando depois (treino offline não se perde).
+        assertThat(situacoes(treinos)).containsExactly("ACEITO", "ACEITO", "RECUSADO", "ACEITO");
+        assertThat(treinos.at("/resultados/2/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
+        assertThat(treinos.at("/resultados/2/motivo").asString()).contains("concluída");
+        assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from execucao_serie where id = ?", Integer.class, depois)).isZero();
+
+        UUID itemDepois = UUID.randomUUID();
+        JsonNode itens = enviarMobilidade(aluno, List.of(
+                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(1)),
+                item(itemDepois, versaoMobilidade, hoje.plusDays(1))));
+        assertThat(situacoes(itens)).containsExactly("ACEITO", "RECUSADO");
+        assertThat(itens.at("/resultados/1/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
+        // O recusado por pasta concluída não é gravado: reabrir a pasta deixa o mesmo registro entrar.
+        assertThat(jdbc.queryForObject("select count(*) from mobilidade_registro where id = ?", Integer.class, itemDepois))
+                .isZero();
+    }
+
+    @Test
+    void outraConsultoriaNaoAcessaNemDescobreQueAPastaFoiConcluida() throws Exception {
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        publicar("planos-treino", novaPasta("Plano 2"), treino.conteudo());
+
+        JsonNode outroTreinador = api.novoTreinador();
+        UUID alunoDeFora = api.criarAluno(outroTreinador, "Aluno de fora");
+        JsonNode deFora = api.convidarEEntrar(outroTreinador, alunoDeFora);
+
+        JsonNode treinos = enviarTreino(deFora, List.of(serie(UUID.randomUUID(), versaoTreino, hoje.plusDays(1))));
+        assertThat(situacoes(treinos)).containsExactly("RECUSADO");
+        assertThat(treinos.at("/resultados/0/motivo").asString()).isEqualTo("Plano não encontrado para este aluno.");
+        assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
+        JsonNode itens = enviarMobilidade(deFora, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje.plusDays(1))));
+        assertThat(situacoes(itens)).containsExactly("RECUSADO");
+        assertThat(itens.at("/resultados/0/motivo").asString()).isEqualTo("Mobilidade não encontrada para este aluno.");
+        assertThat(itens.at("/resultados/0").hasNonNull("codigo")).isFalse();
+        api.get("/aluno/pastas/" + pasta, deFora, 404);
+    }
+
+    private String novaPasta(String titulo) throws Exception {
+        return api.post("/alunos/" + alunoId + "/pastas", treinador, Map.of("titulo", titulo,
+                "inicio", hoje.minusDays(10).toString(), "fim", hoje.plusDays(10).toString()), 200).get("id").asString();
+    }
+
+    private void publicar(String tipo, String pastaId, Object conteudo) throws Exception {
+        JsonNode plano = api.post("/alunos/" + alunoId + "/" + tipo, treinador, Map.of("titulo", "Plano", "pastaId", pastaId), 200);
+        String id = plano.get("plano").get("id").asString();
+        JsonNode salvo = api.put("/" + tipo + "/" + id + "/rascunho", treinador,
+                ApiDeTeste.rascunho("Plano", conteudo, plano.get("plano").get("versao").asLong()), 200);
+        api.post("/" + tipo + "/" + id + "/publicar", treinador,
+                Map.of("versao", salvo.get("plano").get("versao").asLong(), "confirmarAvisos", true), 200);
+    }
+
+    private Map<String, Object> serie(UUID id, String versao, LocalDate data) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", id.toString());
+        r.put("planoVersaoId", versao);
+        r.put("sessaoUid", treino.sessaoUid().toString());
+        r.put("exercicioUid", treino.exercicioUid().toString());
+        r.put("serieUid", treino.wsUid().toString());
+        r.put("data", data.toString());
+        r.put("carga", "30");
+        r.put("repeticoes", 5);
+        r.put("concluida", true);
+        r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        return r;
+    }
+
+    private Map<String, Object> item(UUID id, String versao, LocalDate data) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", id.toString());
+        r.put("planoVersaoId", versao);
+        r.put("secaoUid", mobilidade.secaoUid().toString());
+        r.put("itemUid", mobilidade.itemUid().toString());
+        r.put("data", data.toString());
+        r.put("feito", true);
+        r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        return r;
+    }
+
+    private JsonNode enviarTreino(JsonNode login, List<Map<String, Object>> registros) throws Exception {
+        return api.post("/aluno/execucoes/lote", login, Map.of("registros", registros), 200);
+    }
+
+    private JsonNode enviarMobilidade(JsonNode login, List<Map<String, Object>> registros) throws Exception {
+        return api.post("/aluno/mobilidade/registros", login, Map.of("registros", registros), 200);
+    }
+
+    private static List<String> situacoes(JsonNode resposta) {
+        return resposta.get("resultados").valueStream().map(r -> r.get("situacao").asString()).toList();
+    }
+}

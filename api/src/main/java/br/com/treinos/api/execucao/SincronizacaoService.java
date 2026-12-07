@@ -9,6 +9,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.RegistroExecucao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
+import br.com.treinos.api.pastas.TravaDaPastaConcluida;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,10 @@ import java.util.UUID;
  * <p>Série com etapas (blocos do Cluster, etapa inicial e retomadas do Rest-pause; {@code docs/series-etapas.md}): a
  * lista {@code etapas} é obrigatória (vazia = nada registrado) e o total e a carga da série são calculados aqui, a
  * partir dela; o que o cliente manda nesses dois campos é ignorado. Assim um envio sem detalhe nunca apaga um detalhe.</p>
+ *
+ * <p>Pasta concluída que já não é a atual: a série com data depois do dia da conclusão volta {@code RECUSADO} com
+ * {@code codigo PASTA_CONCLUIDA} (regra e definição de "atual" em {@link TravaDaPastaConcluida}). A checagem vem logo depois
+ * de "Plano não encontrado": quem não é dono da versão nunca descobre que a pasta foi concluída.</p>
  */
 @Service
 public class SincronizacaoService {
@@ -53,9 +58,12 @@ public class SincronizacaoService {
     private final JsonMapper json;
     private final ConsultoriaRepository consultorias;
     private final ExercicioRepository biblioteca;
+    private final TravaDaPastaConcluida trava;
 
     public SincronizacaoService(ExecucaoUpsert upsert, IndicesDeVersao indices, JsonMapper json,
-                                ConsultoriaRepository consultorias, ExercicioRepository biblioteca) {
+                                ConsultoriaRepository consultorias, ExercicioRepository biblioteca,
+                                TravaDaPastaConcluida trava) {
+        this.trava = trava;
         this.upsert = upsert;
         this.indices = indices;
         this.json = json;
@@ -70,13 +78,16 @@ public class SincronizacaoService {
         Map<UUID, ExecucaoUpsert.Gravado> existentes = upsert.existentes(registros.stream()
                 .map(RegistroExecucao::id).filter(Objects::nonNull).distinct().toList());
         Map<UUID, Boolean> trocaLivre = trocaLivre(consultoriaId, registros, versoes);
+        Map<UUID, LocalDate> travadas = trava.travadas(alunoId, versoes.values().stream()
+                .filter(v -> alunoId.equals(v.alunoId())).map(IndiceVersao::pastaId).toList());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
         List<ResultadoRegistro> resultados = new ArrayList<>();
         for (RegistroExecucao r : registros) {
-            String motivo = motivoParaRecusar(r, alunoId, versoes, existentes, trocaLivre, hoje, limiteFuturo);
+            String motivo = motivoParaRecusar(r, alunoId, versoes, existentes, trocaLivre, travadas, hoje, limiteFuturo);
             if (motivo != null) {
-                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
+                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo,
+                        TravaDaPastaConcluida.MOTIVO.equals(motivo) ? TravaDaPastaConcluida.CODIGO : null));
                 continue;
             }
             IndiceVersao.LocalSerie serie = versoes.get(r.planoVersaoId()).serie(r.serieUid()).orElseThrow();
@@ -141,7 +152,8 @@ public class SincronizacaoService {
 
     private static String motivoParaRecusar(RegistroExecucao r, UUID alunoId, Map<UUID, IndiceVersao> versoes,
                                             Map<UUID, ExecucaoUpsert.Gravado> existentes,
-                                            Map<UUID, Boolean> trocaLivre, LocalDate hoje, Instant limiteFuturo) {
+                                            Map<UUID, Boolean> trocaLivre, Map<UUID, LocalDate> travadas,
+                                            LocalDate hoje, Instant limiteFuturo) {
         if (r.id() == null || r.planoVersaoId() == null || r.sessaoUid() == null || r.exercicioUid() == null
                 || r.serieUid() == null || r.data() == null || r.alteradoNoAparelhoEm() == null) {
             return "Registro incompleto.";
@@ -149,6 +161,9 @@ public class SincronizacaoService {
         IndiceVersao versao = versoes.get(r.planoVersaoId());
         if (versao == null || !alunoId.equals(versao.alunoId())) {
             return "Plano não encontrado para este aluno.";
+        }
+        if (TravaDaPastaConcluida.recusa(travadas, versao.pastaId(), r.data())) {
+            return TravaDaPastaConcluida.MOTIVO;
         }
         Optional<IndiceVersao.LocalSerie> serie = versao.serie(r.serieUid());
         if (serie.isEmpty() || !serie.get().sessaoUid().equals(r.sessaoUid())
