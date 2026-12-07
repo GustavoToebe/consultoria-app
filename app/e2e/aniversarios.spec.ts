@@ -7,8 +7,9 @@ import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './
 
 /**
  * Bloco "Aniversários" do Início do treinador (`docs/planos/aniversarios.md`, T-012 de 25/11): um bloco da grade como os
- * outros, só com ALUNO_LER; nome e "Hoje", "Amanhã" ou dd/mm (nunca ano nem idade); P mostra 3, M 6 e G 10, e o "+N" abre a
- * lista inteira; sem ninguém na janela, uma linha e o bloco fica. A janela (Só hoje, 3, 7 ou 15 dias) é a opção do bloco, no
+ * outros, só com ALUNO_LER; iniciais, nome e "Hoje" (selo do bolo), "Amanhã" ou "Em N dias · dia dd/mm" (nunca ano nem idade);
+ * P mostra 3, M 5 e G 10, e o "Ver todos (N)" abre a lista inteira; sem ninguém na janela, uma linha e o bloco fica. O cartão
+ * tem a altura do conteúdo, mesmo ao lado de um bloco mais alto. A janela (Só hoje, 3, 7 ou 15 dias) é a opção do bloco, no
  * ⋯ da edição do Início; o `diasAniversario` antigo das preferências é migrado. Relógio em 19/10/2026. Só dados fictícios.
  */
 
@@ -47,7 +48,8 @@ async function abrir(page: Page, { permissoes = PERMISSOES_TREINADOR, lista = AN
 }
 
 const pedidosDeAniversario = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/alunos/aniversariantes');
-const linhasDoBloco = (page: Page) => page.getByRole('link', { name: /, (Hoje|Amanhã|\d\d\/\d\d)$/ });
+const linhasDoBloco = (page: Page) => page.getByRole('link', { name: /, (hoje|amanhã|em \d+ dias, [^,]+, \d\d\/\d\d)$/ });
+const cartaoDe = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, level: 2, exact: true }) });
 const preferenciaGravada = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}'), TREINADOR.id);
 
 for (const largura of [390, 1280]) {
@@ -56,9 +58,9 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page);
     await expect(page.getByRole('heading', { name: 'Aniversários', level: 2 })).toBeVisible();
     await expect(page.getByText('Hoje e nos próximos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
-    await expect(linhasDoBloco(page)).toHaveText([/Aluna Fictícia Um\s*Hoje/, /Aluno Fictício Dois\s*Amanhã/, /Aluna Fictícia Três\s*25\/10/]);
+    await expect(linhasDoBloco(page)).toHaveText([/Aluna Fictícia Um\s*Hoje/, /Aluno Fictício Dois\s*Amanhã/, /Aluna Fictícia Três\s*Em 6 dias · dom\. 25\/10/]);
     expect(await linhasDoBloco(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))))
-      .toEqual(['Aluna Fictícia Um, Hoje', 'Aluno Fictício Dois, Amanhã', 'Aluna Fictícia Três, 25/10']);
+      .toEqual(['Aluna Fictícia Um, hoje', 'Aluno Fictício Dois, amanhã', 'Aluna Fictícia Três, em 6 dias, domingo, 25/10']);
     // Nunca a idade nem o ano de nascimento.
     await expect(page.getByText(/\banos?\b|\b(19|20)\d\d\b/i)).toHaveCount(0);
     // Padrão: 7 dias; o membro (sem acesso total) começa em "Meus".
@@ -82,16 +84,17 @@ for (const largura of [390, 1280]) {
     expect(caixa.height).toBeLessThan(linha * 1.5);
   });
 
-  for (const [t, n, letra] of [[1, 3, 'P'], [2, 6, 'M'], [3, 10, 'G']] as const) {
-    test(`${letra} mostra até ${n}; o "+${12 - n}" abre a lista inteira (${largura}px)`, async ({ page }) => {
+  for (const [t, n, letra] of [[1, 3, 'P'], [2, 5, 'M'], [3, 10, 'G']] as const) {
+    test(`${letra} mostra até ${n}; o "Ver todos (12)" abre a lista inteira (${largura}px)`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await abrir(page, { lista: DOZE, preferencias: { painelDoInicio: { ordem: ['aniversarios'], escondidos: [], meus: {}, tamanhos: { aniversarios: t }, opcoes: { aniversarios: { dias: 15 } } } } });
       await expect(linhasDoBloco(page)).toHaveCount(n);
-      await page.getByRole('button', { name: `+${12 - n}: ver todos os 12 aniversários` }).click();
+      await expect(page.getByText('Ver todos (12)', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Ver todos os 12 aniversários' }).click();
       const folha = page.getByRole('dialog', { name: 'Aniversários' });
       await expect(folha.getByText('12 aniversários · Hoje e nos próximos 15 dias')).toBeVisible();
       await expect(folha.getByRole('link', { name: /^Pessoa Fictícia / })).toHaveCount(12);
-      await folha.getByRole('link', { name: 'Pessoa Fictícia L, 30/10' }).click();
+      await folha.getByRole('link', { name: 'Pessoa Fictícia L, em 11 dias, sexta-feira, 30/10' }).click();
       await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${idDe(211)}$`));
     });
   }
@@ -132,7 +135,7 @@ test('migração: o diasAniversario salvo vira a opção do bloco (3 dias na con
   expect(pedidosDeAniversario(pedidos).at(-1)?.busca.get('dias')).toBe('3');
   // A resposta traz também quem faz em 6 dias (fora da janela): a regra do app não o mostra.
   await expect(page.getByRole('link', { name: /^Aluna Fictícia Três/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Aluno Fictício Dois, Amanhã' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Aluno Fictício Dois, amanhã' })).toBeVisible();
 });
 
 test('layout antigo salvo, sem o bloco: Aniversários entra por último, visível', async ({ page }) => {
@@ -170,5 +173,62 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Hoje · Só os meus alunos', { exact: true })).toBeVisible();
     expect((await preferenciaGravada(page)).painelDoInicio.opcoes).toEqual({ aniversarios: { dias: 0 } });
     expect('diasAniversario' in (await preferenciaGravada(page))).toBe(false);
+  });
+}
+
+/** 6 aniversariantes, um por dia a partir de hoje (19/10 a 24/10): o Médio (de fábrica) mostra 5 e o "Ver todos (6)". */
+const SEIS = DOZE.slice(0, 6);
+/** O bloco ao lado dos Alunos (a rosca, mais alta): sem o ajuste, a linha esticaria o cartão até a altura dela. */
+const AO_LADO_DOS_ALUNOS = { painelDoInicio: { ordem: ['alunos', 'aniversarios'], escondidos: [], meus: {} } };
+
+for (const largura of [390, 1280]) {
+  for (const [n, lista] of [[0, []], [1, ANIVERSARIANTES.slice(0, 1)], [6, SEIS]] as const) {
+    test(`${n} aniversariante(s): o cartão tem a altura do conteúdo, sem buraco embaixo (${largura}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await abrir(page, { lista: [...lista], preferencias: AO_LADO_DOS_ALUNOS });
+      const cartao = cartaoDe(page, 'Aniversários');
+      await expect(cartao).toBeVisible();
+      // O que fecha o cartão: a frase do vazio, a única linha ou o "Ver todos (6)".
+      const ultimo = n === 0 ? cartao.getByText('Nenhum aniversário nos próximos 7 dias', { exact: true })
+        : n === 1 ? linhasDoBloco(page).last() : cartao.getByRole('button', { name: 'Ver todos os 6 aniversários' });
+      await expect(ultimo).toBeVisible();
+      await expect(linhasDoBloco(page)).toHaveCount(Math.min(n, 5));
+      await expect(cartao.getByText(/^Ver todos \(\d+\)$/)).toHaveCount(n === 6 ? 1 : 0);
+      const c = (await cartao.boundingBox())!;
+      const u = (await ultimo.boundingBox())!;
+      // Só o recuo do corpo do cartão (e a borda) abaixo do último item.
+      expect(c.y + c.height - (u.y + u.height)).toBeLessThan(40);
+      if (largura === 1280) {
+        // Mesma linha que os Alunos, que são mais altos: prova que a linha não esticou o cartão.
+        const a = (await cartaoDe(page, 'Alunos').boundingBox())!;
+        expect(Math.abs(a.y - c.y)).toBeLessThan(2);
+        if (n < 6) expect(a.height).toBeGreaterThan(c.height + 20);
+      }
+      // O contrato da lista não traz o telefone do aluno (só nome e dia/mês): o "Dar parabéns" nunca aparece.
+      await expect(page.getByRole('button', { name: /parabéns/i })).toHaveCount(0);
+    });
+  }
+
+  test(`o aniversário de hoje vem em destaque, com o bolo; os outros, só o "quando" (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await abrir(page);
+    const [hoje, amanha, depois] = [0, 1, 2].map((i) => linhasDoBloco(page).nth(i));
+    await expect(hoje.getByText('Hoje', { exact: true })).toBeVisible();
+    await expect(amanha.getByText('Amanhã', { exact: true })).toBeVisible();
+    await expect(depois.getByText('Em 6 dias · dom. 25/10', { exact: true })).toBeVisible();
+    // Bolo + seta na linha de hoje; só a seta nas outras.
+    await expect(hoje.locator('svg')).toHaveCount(2);
+    await expect(amanha.locator('svg')).toHaveCount(1);
+    await expect(depois.locator('svg')).toHaveCount(1);
+    // O selo tem fundo próprio (tingido da cor dos Aniversários); o texto dos outros não.
+    const fundo = (l: typeof hoje, texto: string) => l.getByText(texto, { exact: true }).evaluate((e) => {
+      for (let n: Element | null = e; n && n.getAttribute('role') !== 'link'; n = n.parentElement) {
+        const cor = getComputedStyle(n).backgroundColor;
+        if (cor !== 'rgba(0, 0, 0, 0)' && cor !== 'transparent') return cor;
+      }
+      return null;
+    });
+    expect(await fundo(hoje, 'Hoje')).not.toBeNull();
+    expect(await fundo(amanha, 'Amanhã')).toBeNull();
   });
 }

@@ -4,18 +4,25 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
+import { corDaAgenda } from '../../tema/tokens';
 import { BlocoAniversarios } from './BlocoAniversarios';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, fatorTexto: 1, preferencias: { animacoes: false } }),
+  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, variante: 'escuro', bordas: { bloco: 2, item: 2 }, fatorTexto: 1, preferencias: { animacoes: false } }),
 }));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').Text, null, children),
 }));
 jest.mock('../../ui/Selo', () => ({
-  Selo: ({ texto, tipo, categoria }: { texto: string; tipo?: string; categoria?: object }) =>
-    require('react').createElement(require('react-native').Text, { testID: `selo-${categoria ? 'neutro' : tipo}` }, texto),
+  Selo: ({ texto, tipo, categoria, Icone, corDoIcone }: { texto: string; tipo?: string; categoria?: object; Icone?: unknown; corDoIcone?: string }) =>
+    require('react').createElement(require('react-native').Text, { testID: `selo-${categoria ? 'categoria' : tipo}`, comIcone: !!Icone, corDoIcone }, texto),
+}));
+jest.mock('../../ui/FotoDePerfil', () => ({
+  IniciaisDePerfil: ({ nome }: { nome: string }) => require('react').createElement(require('react-native').View, { testID: `iniciais-de-${nome}` }),
+}));
+jest.mock('../agenda/itemDaAgenda', () => ({
+  useCorDaAgenda: () => (cor: string) => require('../../tema/tokens').corDaAgenda(cor, 'escuro'),
 }));
 jest.mock('../../ui/Botao', () => ({
   Botao: ({ rotulo, rotuloAcessivel, aoTocar }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void }) =>
@@ -48,7 +55,7 @@ const linhas = (r: ReactTestRenderer | import('react-test-renderer').ReactTestIn
   return raiz.findAll((no) => typeof no.type === 'string' && no.props.accessibilityHint === 'Abre a ficha do aluno').map((no) => String(no.props.accessibilityLabel));
 };
 const verTodos = (r: ReactTestRenderer) =>
-  r.root.findAll((no) => typeof no.props.onPress === 'function' && /ver todos os/.test(String(no.props.accessibilityLabel ?? '')));
+  r.root.findAll((no) => typeof no.props.onPress === 'function' && /Ver todos os/.test(String(no.props.accessibilityLabel ?? '')));
 /** Tudo o que aparece ou é lido: textos, nomes acessíveis e testIDs (cores do tema ficam de fora). */
 const tudoQueSeLe = (r: ReactTestRenderer) => r.root.findAll((no) => typeof no.type === 'string').flatMap((no) => [
   ...(typeof no.props.children === 'string' ? [no.props.children] : []),
@@ -60,40 +67,47 @@ const tudoQueSeLe = (r: ReactTestRenderer) => r.root.findAll((no) => typeof no.t
 describe('BlocoAniversarios', () => {
   it.each([
     [0, 1, 0], [1, 1, 1], [3, 1, 3], [4, 1, 3], [7, 1, 3], [11, 1, 3],
-    [0, 2, 0], [1, 2, 1], [3, 2, 3], [4, 2, 4], [7, 2, 6], [11, 2, 6],
+    [0, 2, 0], [1, 2, 1], [3, 2, 3], [5, 2, 5], [6, 2, 5], [11, 2, 5],
     [0, 3, 0], [1, 3, 1], [3, 3, 3], [4, 3, 4], [7, 3, 7], [11, 3, 10],
-  ] as const)('%i aniversariantes no tamanho %i: mostra %i e o "+N" com o resto', (total, tamanho, mostrados) => {
+  ] as const)('%i aniversariantes no tamanho %i: mostra %i e o "Ver todos (N)" quando sobra', (total, tamanho, mostrados) => {
     const r = montar(total, tamanho);
     expect(linhas(r)).toHaveLength(mostrados);
-    const resto = total - mostrados;
-    expect(verTodos(r).map((b) => b.props.accessibilityLabel)).toEqual(resto ? [`+${resto}: ver todos os ${total} aniversários`] : []);
+    expect(verTodos(r).map((b) => b.props.accessibilityLabel)).toEqual(total > mostrados ? [`Ver todos os ${total} aniversários`] : []);
+    expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === `Ver todos (${total})`)).toHaveLength(total > mostrados ? 1 : 0);
   });
 
-  it('na ordem da data, com "Hoje" no selo, "Amanhã" e o dia/mês', () => {
+  it('na ordem da data, com as iniciais, "Hoje" no selo do bolo na cor dos Aniversários, "Amanhã" e "Em N dias · dia dd/mm"', () => {
     const r = montar(4, 3);
-    expect(linhas(r)).toEqual(['Ana, Hoje', 'Bia, Amanhã', 'Caio, 27/11', 'Dani, 28/11']);
-    // Pílula neutra: aniversário não é alerta (nada de âmbar).
-    expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.testID === 'selo-neutro').map((no) => no.props.children)).toEqual(['Hoje']);
+    expect(linhas(r)).toEqual(['Ana, hoje', 'Bia, amanhã', 'Caio, em 2 dias, sexta-feira, 27/11', 'Dani, em 3 dias, sábado, 28/11']);
+    const textos = r.root.findAll((no) => typeof no.type === 'string' && typeof no.props.children === 'string').map((no) => no.props.children);
+    expect(textos).toEqual(expect.arrayContaining(['Amanhã', 'Em 2 dias · sex. 27/11', 'Em 3 dias · sáb. 28/11']));
+    // Só o de hoje ganha o selo: bolo na cor da categoria Aniversários da Agenda (a mesma do tema em uso).
+    const selos = r.root.findAll((no) => typeof no.type === 'string' && String(no.props.testID ?? '').startsWith('selo-'));
+    expect(selos.map((no) => [no.props.testID, no.props.children, no.props.comIcone, no.props.corDoIcone]))
+      .toEqual([['selo-categoria', 'Hoje', true, corDaAgenda('MAGENTA', 'escuro')]]);
+    expect(r.root.findAll((no) => typeof no.type === 'string' && String(no.props.testID ?? '').startsWith('iniciais-de-')).map((no) => no.props.testID))
+      .toEqual(['iniciais-de-Ana', 'iniciais-de-Bia', 'iniciais-de-Caio', 'iniciais-de-Dani']);
   });
 
   it('tocar no nome abre a ficha do aluno', () => {
     const aoAbrir = jest.fn();
     const r = montar(3, 1, 15, aoAbrir);
-    const bia = r.root.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Bia, Amanhã')[0];
+    const bia = r.root.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Bia, amanhã')[0];
     Renderer.act(() => bia.props.onPress());
     expect(aoAbrir).toHaveBeenCalledWith('aluno-Bia');
   });
 
-  it('"+N" abre a folha com todos, na mesma apresentação; tocar num nome lá fecha a folha e abre a ficha', () => {
+  it('"Ver todos (N)" abre a folha com todos, na mesma apresentação; tocar num nome lá fecha a folha e abre a ficha', () => {
     const aoAbrir = jest.fn();
     const r = montar(11, 1, 15, aoAbrir);
     expect(r.root.findAll((no) => no.props.testID === 'folha')).toHaveLength(0);
     Renderer.act(() => verTodos(r)[0].props.onPress());
     const folha = r.root.findByProps({ testID: 'folha' });
     expect(folha.props.accessibilityLabel).toBe('Aniversários');
-    expect(linhas(folha)).toEqual(lista(11).map((a, i) => `${a.nome}, ${i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : a.data}`));
+    expect(linhas(folha)).toHaveLength(11);
+    expect(linhas(folha).slice(0, 3)).toEqual(['Ana, hoje', 'Bia, amanhã', 'Caio, em 2 dias, sexta-feira, 27/11']);
     expect(linhas(r)).toHaveLength(3 + 11);
-    const kati = folha.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Kátia, 05/12')[0];
+    const kati = folha.findAll((no) => typeof no.props.onPress === 'function' && no.props.accessibilityLabel === 'Kátia, em 10 dias, sábado, 05/12')[0];
     Renderer.act(() => kati.props.onPress());
     expect(aoAbrir).toHaveBeenCalledWith('aluno-Kátia');
     expect(r.root.findAll((no) => no.props.testID === 'folha')).toHaveLength(0);
