@@ -1,8 +1,10 @@
 import type { Painel as PainelFinanceiro, PaginaInadimplentes } from '../api/financeiroTipos';
+import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
 import { PERIODO_DA_AGENDA_DO_INICIO } from './agendaDoInicio';
 import { descricaoDaJanela, OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
+import { PERIODO_DAS_NOTAS, TITULO_DAS_NOTAS } from './avisosDeNota';
 import { caminhoListaAtualizacoes } from './atualizacao';
 import { dataRelativa } from './datasRelativas';
 import { enfaseDoNumero, type EnfaseDoNumero, type FuncaoDeDestaque } from './destaque';
@@ -52,6 +54,7 @@ export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   recebido: 'Recebido e lançamentos',
   alunos: 'Alunos',
   aniversarios: 'Aniversários',
+  notas: TITULO_DAS_NOTAS,
 };
 
 /** Frase pequena do "Editar" sob o nome de cada bloco. */
@@ -65,6 +68,7 @@ export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   recebido: 'Gráfico de barras dos últimos 6 meses',
   alunos: 'Rosca: ativos com e sem acesso, inativos',
   aniversarios: 'Quem faz aniversário nos próximos dias.',
+  notas: 'Notas dos alunos nos exercícios que você ainda não abriu.',
 };
 
 // ---- Textos fixos (protótipo) ----
@@ -113,6 +117,8 @@ export interface ContextoDoPainel {
   pagamentosHabilitados: boolean;
   /** Chave do `/eu`: "Concluir treino" ligado. */
   retornoHabilitado: boolean;
+  /** Chave do `/eu`: regras de atenção ligadas (o aviso de nota no treino vem delas); ausente = desligadas. */
+  regrasAtencaoHabilitada?: boolean;
 }
 
 /**
@@ -120,7 +126,9 @@ export interface ContextoDoPainel {
  * Atualizações, `ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER` (as duas; sem elas o `/painel` devolve as quatro contagens nulas, nunca 0);
  * Interessados, `INSCRICAO_LER`; Treinos, `REGISTRO_LER` + `ALUNO_LER`; Pastas, `TREINO_LER` + `ALUNO_LER`; Agenda,
  * `AGENDA_LER`; Financeiro e Recebido, `pagamentosHabilitados` + `FINANCEIRO_LER`; Alunos (rosca), `ALUNO_LER`;
- * Aniversários, `ALUNO_LER` (a lista tem consulta própria, fora do `/painel`).
+ * Aniversários, `ALUNO_LER` (a lista tem consulta própria, fora do `/painel`); Notas para ver, `PAINEL_VER` + `REGISTRO_LER` +
+ * `ALUNO_SENSIVEL_LER` (sem ela a nota não tem texto nem "Visto", e a lista nunca esvaziaria) com o retorno e as regras de
+ * atenção ligados (os avisos vêm das regras; o "Ver treino" e o "Visto" exigem o retorno).
  */
 export function blocoDisponivel(id: BlocoDoPainelId, ctx: ContextoDoPainel): boolean {
   const { pode } = ctx;
@@ -134,6 +142,7 @@ export function blocoDisponivel(id: BlocoDoPainelId, ctx: ContextoDoPainel): boo
     case 'recebido': return ctx.pagamentosHabilitados && pode('FINANCEIRO_LER');
     case 'alunos': return pode('PAINEL_VER') && pode('ALUNO_LER');
     case 'aniversarios': return pode('ALUNO_LER');
+    case 'notas': return pode('PAINEL_VER') && pode('REGISTRO_LER') && pode('ALUNO_SENSIVEL_LER') && ctx.retornoHabilitado && !!ctx.regrasAtencaoHabilitada;
   }
 }
 
@@ -358,6 +367,8 @@ export interface FontesDoPainel {
   financeiro?: Fonte<PainelFinanceiro>;
   /** `GET /alunos/aniversariantes?dias=&meus=` (consulta própria da tela, fora das vagas): só a situação importa aqui. */
   aniversarios?: Fonte<unknown>;
+  /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
+  notas?: Fonte<AvisosDeNotaNoTreino>;
 }
 
 // ---- Consultas ----
@@ -428,6 +439,7 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
       return lista;
     }
     case 'recebido': return [{ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) }];
+    case 'notas': return [{ fonte: 'notas', meus }];
     // A lista de aniversariantes e a agenda em lista têm consultas próprias, fora das vagas do painel.
     case 'agenda':
     case 'aniversarios': return [];
@@ -545,8 +557,10 @@ export function listaDeAlunos(meus: boolean, ...filtros: (string | false | null 
   return comConsulta('/treinador/alunos', ...filtros, meus ? 'meus=true' : 'meus=false');
 }
 
-/** Destino do ícone "abrir a tela" da faixa de cada bloco. */
-export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string {
+/** Destino do ícone "abrir a tela" da faixa de cada bloco; nulo = o bloco não tem tela própria (Notas para ver: a lista é o bloco). */
+export function enderecoDoBloco(id: Exclude<BlocoDoPainelId, 'notas'>, meus: boolean): string;
+export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null;
+export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null {
   switch (id) {
     case 'atualizacoes': return comConsulta('/treinador/atualizacoes', meusQ(meus));
     case 'interessados': return comConsulta('/treinador/interessados', meusQ(meus));
@@ -558,6 +572,7 @@ export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string {
     case 'financeiro': return comConsulta('/treinador/financeiro', meusQ(meus));
     // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Lançamentos não filtra por aluno.
     case 'recebido': return comConsulta('/treinador/financeiro', 'aba=visao', meusQ(meus));
+    case 'notas': return null;
   }
 }
 
@@ -650,8 +665,8 @@ export interface BlocoDoPainel {
   rotuloDoFiltro: string;
   /** O funil ganha a moldura (algum filtro valendo); ausente = `meus`. */
   filtroAtivo?: boolean;
-  /** Endereço do ícone "abrir a tela". */
-  abrir: string;
+  /** Endereço do ícone "abrir a tela"; nulo = sem o ícone. */
+  abrir: string | null;
   cartoes: CartaoDoPainel[];
   /** A linha neutra de baixo ("Nos próximos 7 dias" das Atualizações). */
   linha: CartaoDoPainel | null;
@@ -706,6 +721,7 @@ export function montarBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: Opcoe
     case 'recebido': return blocoRecebido(o);
     case 'alunos': return blocoAlunos(o);
     case 'aniversarios': return blocoAniversarios(o);
+    case 'notas': return blocoNotas(o);
   }
 }
 
@@ -721,6 +737,18 @@ function blocoAniversarios(o: Entrada): BlocoDoPainel {
   return {
     ...fechar(cabecalho('aniversarios', o.meus, { periodo: descricaoDaJanela(o.diasDoAniversario ?? DIAS_PADRAO_DO_ANIVERSARIO) }), {}),
     carregando: sit === 'carregando', falhou: sit === 'falhou',
+  };
+}
+
+/**
+ * Notas para ver: como os Aniversários, só a faixa ("Últimos 14 dias", Todos/Meus) e a situação da consulta; a lista é o corpo
+ * próprio (`treinador/painel/CartaoNotasNoTreino`). Sem tela própria para abrir (sem o ícone).
+ */
+function blocoNotas(o: Entrada): BlocoDoPainel {
+  const sit = situacaoDe(o.fontes.notas);
+  return {
+    ...fechar(cabecalho('notas', o.meus, { periodo: PERIODO_DAS_NOTAS }), {}),
+    carregando: sit === 'carregando', falhou: sit === 'falhou', desativado: sit === 'desligada',
   };
 }
 

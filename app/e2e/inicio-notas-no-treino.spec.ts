@@ -3,56 +3,62 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { AvisoDeNotaNoTreino, AvisosDeNotaNoTreino } from '../src/api/avisosDeNota';
-import type { AlunoDetalhe, PainelTreinador, TrocasPendentes } from '../src/api/tipos';
+import type { DiaDeTreino, NotasDoExercicioParaTreinadorResponse, PainelTreinador, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
-import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
+import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
 
 /**
- * Cartão "Notas no treino" do Início do treinador (D7, regra `NOTA_NO_TREINO`; `treinador/painel/CartaoNotasNoTreino`):
- * com a chave das regras de atenção ligada e avisos, fica abaixo do Próximo passo, agrupado por aluno ("Ana · 2 notas") ou
- * com a frase da nota única, nunca com o texto da nota; a linha abre a ficha na aba Acompanhamento. Sem avisos some, erro
- * mostra "Tentar de novo" e a chave desligada nem consulta. Dados fictícios; relógio em segunda, 19/10/2026.
- * `E2E_CAPTURAS` grava as capturas com o prefixo `inicio-notas-`.
+ * Bloco "Notas para ver" do Início do treinador (D7 e D15, regra `NOTA_NO_TREINO`; `treinador/painel/CartaoNotasNoTreino`):
+ * entra no fim da grade, uma linha por nota sem "Visto" (aluno, exercício, dia e o trecho que a API manda), "Ver todas (N)"
+ * acima de 5 (Médio), e a linha abre o "Ver treino" do dia; fechar recarrega e a nota vista sai. Treino não salvo dá aviso;
+ * erro mostra "Atualizar"; sem `ALUNO_SENSIVEL_LER` ou com as regras desligadas o bloco nem existe e nada é consultado.
+ * Dados fictícios; relógio em segunda, 19/10/2026. `E2E_CAPTURAS` grava as capturas com o prefixo `inicio-notas-`.
  */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
 const ANA_ID = 'a0000000-0000-4000-8000-000000000002';
-const BRUNO_ID = 'a0000000-0000-4000-8000-000000000003';
-/** Texto de nota que a API nunca manda; vai no corpo falso só para provar que o cartão não o mostra. */
-const TEXTO_SECRETO = 'Senti uma fisgada no joelho esquerdo';
+const SESSAO_ID = 'c0000000-0000-4000-8000-000000000010';
+const TRECHO = 'Pegada mais fechada hoje; o ombro reclamou na última série.';
 
-const aviso = (id: string, alunoId: string, alunoNome: string, exercicioNome: string | null, data: string, criadoEm: string) =>
-  ({ id, alunoId, alunoNome, exercicioNome, data, criadoEm, vistoEm: null, texto: TEXTO_SECRETO }) as AvisoDeNotaNoTreino;
+const aviso = (id: string, alunoNome: string, data: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino => ({
+  id, alunoId: alunoNome === 'Ana Fictícia' ? ANA_ID : `a0000000-0000-4000-8000-0000000001${id.padStart(2, '0').slice(-2)}`, alunoNome,
+  exercicioNome: 'Supino reto', exercicioUid: 'e1', sessaoUid: 'sa', data, criadoEm: `${data}T20:${id.padStart(2, '0').slice(-2)}:00Z`, vistoEm: null,
+  trecho: 'Senti o joelho na descida.', ...extra,
+});
 
-const AVISOS: AvisosDeNotaNoTreino = {
-  avisos: [
-    aviso('n1', ANA_ID, 'Ana', 'Agachamento livre', '2026-10-18', '2026-10-18T20:00:00Z'),
-    aviso('n2', ANA_ID, 'Ana', 'Supino reto', '2026-10-16', '2026-10-16T20:00:00Z'),
-    aviso('n3', BRUNO_ID, 'Bruno', 'Remada curva', '2026-10-15', '2026-10-15T20:00:00Z'),
-  ],
-};
+/** 6 para ver (uma a mais que o Médio) e 1 já vista. */
+const AVISOS: AvisoDeNotaNoTreino[] = [
+  aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO }),
+  aviso('2', 'Bruno Fictício', '2026-10-17', { exercicioNome: 'Remada curva' }),
+  aviso('3', 'Carla Fictícia', '2026-10-16'),
+  aviso('4', 'Davi Fictício', '2026-10-15'),
+  aviso('5', 'Elisa Fictícia', '2026-10-14'),
+  aviso('6', 'Fábio Fictício', '2026-10-13', { exercicioNome: null }),
+  aviso('7', 'Gabi Fictícia', '2026-10-12', { vistoEm: '2026-10-12T22:00:00Z' }),
+];
 
 const PAINEL: PainelTreinador = {
-  atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0, alunosAtivos: 2,
+  atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0, alunosAtivos: 7,
   alunosSemRegistro: [], ultimasExecucoes: [], planosTerminando: [],
   pastasARenovar: 0, pastasParaRenovar: [], alunosSemPastaComPeriodo: 0, alunosSemRegistroTotal: 0, alunosSemAcesso: 0, alunosInativos: 0,
-  sessoesConcluidas7Dias: 3,
+  sessoesConcluidas7Dias: 6,
 };
 
-// Uma troca pendente dá o Próximo passo, para conferir que o cartão fica abaixo dele.
-const TROCAS: TrocasPendentes = {
-  de: '2026-10-13', ate: '2026-10-19', total: 1,
-  trocas: [{
-    alunoId: ANA_ID, alunoNome: 'Ana', troca: {
-      data: '2026-10-18', planoVersaoId: 'v0000000-0000-4000-8000-000000000001', sessaoUid: 'sa', sessao: 'Treino A', exercicioUid: 'ex-supino',
-      principal: { exercicioId: 'e0000000-0000-4000-8000-000000000001', nome: 'Supino reto' },
-      alternativa: { exercicioId: 'e0000000-0000-4000-8000-000000000002', nome: 'Supino com halteres' }, series: 3, vistoEm: null,
-    },
+const SESSOES: SessoesConcluidasResponse = {
+  totalConcluidos: 4,
+  sessoes: [{
+    id: SESSAO_ID, planoVersaoId: 'v1', sessaoUid: 'sa', sessaoNome: 'Treino A', data: '2026-10-18', concluida: true, resultado: 'COMPLETA',
+    duracaoSegundos: 3000, comentario: null, nome: 'Peito pesado', inicioEm: '2026-10-18T10:00:00Z', esforco: 7, comNota: true, midias: 0, vistoEm: null,
   }],
 };
-
-const FICHA: AlunoDetalhe = {
-  id: ANA_ID, nome: 'Ana', email: ALUNO.email, telefone: null, objetivo: null, cpf: null,
-  endereco: null, ativo: true, temAcesso: true, conviteExpiraEm: null, versao: 1, diasAtualizacao: null,
-  anonimizado: false, emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false, sexo: null,
+const DIAS: DiaDeTreino[] = [{
+  data: '2026-10-18',
+  sessoes: [{ sessaoUid: 'sa', sessao: 'Treino A', planoVersaoId: 'v1', exercicios: [{ exercicioUid: 'e1', exercicioId: 'ex1', nome: 'Supino reto', grupoMuscular: 'Peito',
+    series: [{ id: 's1', serieUid: 'su1', tipo: 'WS', trabalho: true, carga: 60, unidade: 'kg', repeticoes: 10, concluida: true, observacao: null }] }] }],
+}];
+const NOTAS: NotasDoExercicioParaTreinadorResponse = {
+  notas: [{ id: 'n1', sessaoUid: 'sa', exercicioUid: 'e1', exercicioId: 'ex1', exercicioNome: 'Supino reto', data: '2026-10-18', texto: TRECHO }],
+  regraNotaNoTreino: true,
 };
 
 async function capturar(page: Page, nome: string) {
@@ -63,106 +69,152 @@ async function capturar(page: Page, nome: string) {
   await page.screenshot({ path: join(pasta, `inicio-notas-${nome}.png`), fullPage: true });
 }
 
-async function preparar(page: Page, o: { largura?: number; escuro?: boolean; chave?: boolean; avisos?: Resposta } = {}) {
+async function preparar(page: Page, o: { largura?: number; tema?: 'CLARO' | 'ESCURO' | 'AREIA'; regras?: boolean; sensivel?: boolean; avisos?: Resposta; sessoes?: Resposta } = {}) {
   const largura = o.largura ?? 1280;
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
   await fixarHoje(page);
-  if (o.escuro) await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  if (o.tema) await page.addInitScript(([id, tema]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema })), [TREINADOR.id, o.tema] as const);
   const buscas: string[] = [];
+  const permissoes = [...PERMISSOES_TREINADOR.filter((p) => (o.sensivel ?? true) || p !== 'ALUNO_SENSIVEL_LER'), 'REGISTRO_LER'];
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER'], regrasAtencaoHabilitada: o.chave ?? true })),
+    ...(await sessao(page, TREINADOR, { permissoes, retornoHabilitado: true, regrasAtencaoHabilitada: o.regras ?? true })),
     'GET /painel': { corpo: PAINEL },
+    'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0 }, abertas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /alunos/aniversariantes': { corpo: [] },
     'GET /recordes/semana': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
-    'GET /trocas-de-exercicio/pendentes': { corpo: TROCAS },
+    'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
     'GET /notas-de-exercicio/avisos': (p, route) => {
       buscas.push(p.busca.toString());
-      const r = o.avisos ?? { corpo: AVISOS };
+      const r = o.avisos ?? { corpo: { avisos: AVISOS } satisfies AvisosDeNotaNoTreino };
       return typeof r === 'function' ? r(p, route) : json(route, r.corpo, r.status ?? 200);
     },
-    [`GET /alunos/${ANA_ID}`]: { corpo: FICHA },
-    [`GET /alunos/${ANA_ID}/pastas`]: { corpo: [] },
-    [`GET /alunos/${ANA_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ANA_ID}/execucoes`]: { corpo: [] },
-    [`GET /alunos/${ANA_ID}/agua`]: { corpo: [] },
-    [`GET /alunos/${ANA_ID}/sessoes-concluidas`]: { corpo: { totalConcluidos: 0, sessoes: [] } },
-    [`GET /alunos/${ANA_ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
+    [`GET /alunos/${ANA_ID}/sessoes-concluidas`]: o.sessoes ?? { corpo: SESSOES },
+    [`GET /alunos/${ANA_ID}/execucoes`]: { corpo: DIAS },
+    [`GET /alunos/${ANA_ID}/notas-de-exercicio`]: { corpo: NOTAS },
+    [`GET /alunos/${ANA_ID}/trocas-de-exercicio`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', trocas: [] } },
+    [`PUT /alunos/${ANA_ID}/sessoes-concluidas/${SESSAO_ID}/notas/visto`]: { status: 204 },
   });
   return { ...api, buscas };
 }
 
-const tituloDoCartao = (page: Page) => page.getByText('Notas no treino', { exact: true });
-const linhaDaAna = (page: Page) => page.getByRole('link', { name: /^Ana · 2 notas, Agachamento livre, Supino reto, última ontem\. Abrir a ficha$/ });
+const titulo = (page: Page) => page.getByRole('heading', { name: 'Notas para ver', level: 2 });
+const linhaDaAna = (page: Page) => page.getByRole('button', { name: `Ana Fictícia, Supino reto, ontem: ${TRECHO}. Ver treino` });
+const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 for (const largura of [390, 1280]) {
-  for (const escuro of [false, true]) {
-    const tema = escuro ? 'escuro' : 'claro';
-    test(`com avisos: agrupado por aluno, sem o texto da nota, abaixo do Próximo passo (${largura}px, ${tema})`, async ({ page }) => {
-      const api = await preparar(page, { largura, escuro });
+  for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
+    const sufixo = `${largura}-${tema.toLowerCase()}`;
+    test(`com notas: bloco no fim da grade, 5 linhas com trecho, "Ver todas (6)", abre o treino e a nota vista sai (${sufixo})`, async ({ page }) => {
+      let vista = false;
+      const api = await preparar(page, {
+        largura, tema,
+        avisos: (_p, route) => json(route, { avisos: AVISOS.map((a) => (a.id === '1' && vista ? { ...a, vistoEm: '2026-10-19T12:00:00Z' } : a)) }),
+      });
       await page.goto('/treinador');
-
-      await expect(tituloDoCartao(page)).toBeVisible();
-      await expect(page.getByText('3 notas de 2 alunos nos últimos 14 dias. · Só os meus alunos', { exact: true })).toBeVisible();
-      await expect(linhaDaAna(page)).toBeVisible();
-      await expect(page.getByText('Ana · 2 notas', { exact: true })).toBeVisible();
-      await expect(page.getByText('Agachamento livre, Supino reto', { exact: true })).toBeVisible();
-      await expect(page.getByText('Bruno escreveu uma nota em Remada curva', { exact: true })).toBeVisible();
-      await expect(page.getByText(TEXTO_SECRETO)).toHaveCount(0);
-      // Treinador sem acesso total: só os alunos dele.
+      await expect(titulo(page)).toBeVisible();
+      // Último bloco da grade, com os 14 dias e o filtro do membro (Meus); sem o ícone de abrir tela.
+      expect((await page.getByRole('heading', { level: 2 }).allTextContents()).at(-1)).toBe('Notas para ver');
+      await expect(page.getByText('Últimos 14 dias · Só os meus alunos', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Abrir Notas para ver' })).toHaveCount(0);
       expect(api.buscas).toEqual(['meus=true']);
 
-      // Logo abaixo do Próximo passo, antes dos blocos.
-      const passo = page.getByText('1 troca de exercício para ver nos últimos 7 dias.');
-      await expect(passo).toBeVisible();
-      const yPasso = (await passo.boundingBox())!.y;
-      const yCartao = (await tituloDoCartao(page).boundingBox())!.y;
-      expect(yCartao).toBeGreaterThan(yPasso);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await tituloDoCartao(page).scrollIntoViewIfNeeded();
-      await capturar(page, `${largura}-${tema}`);
+      await expect(linhaDaAna(page)).toBeVisible();
+      await expect(page.getByText(`“${TRECHO}”`, { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(5);
+      await expect(page.getByText('Gabi Fictícia')).toHaveCount(0);
+      const verTodas = page.getByRole('button', { name: 'Ver todas as 6 notas para ver' });
+      await expect(verTodas).toHaveText('Ver todas (6)');
+      // Alvo de toque mínimo de 44 px.
+      expect((await linhaDaAna(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await semRolagemHorizontal(page);
+      await titulo(page).scrollIntoViewIfNeeded();
+      await capturar(page, sufixo);
 
-      await expect(linhaDaAna(page)).toHaveAttribute('href', `/treinador/alunos/${ANA_ID}?aba=acompanhamento`);
-      await linhaDaAna(page).click();
-      await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ANA_ID}\\?aba=acompanhamento$`));
+      await verTodas.click();
+      const lista = page.getByRole('dialog', { name: 'Notas para ver' });
+      await expect(lista.getByText('6 notas para ver · Últimos 14 dias', { exact: true })).toBeVisible();
+      await expect(lista.getByRole('button', { name: /Ver treino$/ })).toHaveCount(6);
+      await expect(lista.getByRole('button', { name: 'Fábio Fictício, Exercício fora do plano, há 6 dias: Senti o joelho na descida.. Ver treino' })).toBeVisible();
+      await capturar(page, `${sufixo}-todas`);
+
+      // Da lista, a linha fecha a lista e abre o treino.
+      await lista.getByRole('button', { name: `Ana Fictícia, Supino reto, ontem: ${TRECHO}. Ver treino` }).click();
+      const treino = page.getByRole('dialog', { name: 'Peito pesado' });
+      await expect(treino.getByText(TRECHO)).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Notas para ver' })).toHaveCount(0);
+      await expect.poll(() => api.pedidos.some((p) => p.metodo === 'PUT' && p.caminho.endsWith('/notas/visto'))).toBe(true);
+      vista = true;
+      await capturar(page, `${sufixo}-ver-treino`);
+      await treino.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(treino).toHaveCount(0);
+      // Ao fechar, o bloco recarrega e a nota vista sai; as outras 5 cabem no bloco e o "Ver todas" some.
+      await expect(linhaDaAna(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(5);
+      await expect(page.getByRole('button', { name: /^Ver todas/ })).toHaveCount(0);
+      expect(api.buscas.length).toBe(2);
       expect(api.errosDaPagina).toEqual([]);
     });
   }
 }
 
-test('sem avisos o cartão não aparece', async ({ page }) => {
-  const api = await preparar(page, { avisos: { corpo: { avisos: [] } } });
+test('vazio: todas vistas, o bloco diz que não há nota para ver', async ({ page }) => {
+  const api = await preparar(page, { largura: 390, avisos: { corpo: { avisos: [AVISOS[6]] } } });
   await page.goto('/treinador');
-  await expect(page.getByText('1 troca de exercício para ver nos últimos 7 dias.')).toBeVisible();
-  await expect.poll(() => api.buscas.length).toBeGreaterThan(0);
-  await expect(tituloDoCartao(page)).toHaveCount(0);
+  await expect(titulo(page)).toBeVisible();
+  await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(0);
+  await titulo(page).scrollIntoViewIfNeeded();
+  await capturar(page, 'vazio-390-claro');
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('erro da rota: mensagem com "Tentar de novo", que busca outra vez', async ({ page }) => {
-  let vezes = 0;
-  const api = await preparar(page, {
-    largura: 390,
-    avisos: (_p, route) => (++vezes === 1
-      ? json(route, erroApi(500, 'Erro interno.', 'ERRO_INTERNO').corpo, 500)
-      : json(route, AVISOS)),
+for (const largura of [390, 1280]) {
+  test(`erro da rota: "Não carregou." com "Atualizar", que busca outra vez (${largura}px)`, async ({ page }) => {
+    let vezes = 0;
+    const api = await preparar(page, {
+      largura,
+      avisos: (_p, route) => (++vezes === 1 ? json(route, erroApi(500, 'Erro interno.', 'ERRO_INTERNO').corpo, 500) : json(route, { avisos: AVISOS })),
+    });
+    await page.goto('/treinador');
+    await expect(titulo(page)).toBeVisible();
+    const atualizar = page.getByRole('button', { name: 'Atualizar Notas para ver' });
+    await expect(page.getByText('Não carregou.', { exact: true })).toBeVisible();
+    await titulo(page).scrollIntoViewIfNeeded();
+    await capturar(page, `erro-${largura}-claro`);
+    // O "Atualizar" do alerta (o ícone da faixa tem o mesmo nome).
+    await atualizar.last().click();
+    await expect(linhaDaAna(page)).toBeVisible();
+    expect(vezes).toBe(2);
+    expect(api.errosDaPagina).toEqual([]);
   });
+}
+
+test('treino ainda não salvo: aviso na tela, nada abre e a nota continua', async ({ page }) => {
+  const api = await preparar(page, { largura: 390, sessoes: { corpo: { totalConcluidos: 0, sessoes: [] } satisfies SessoesConcluidasResponse } });
   await page.goto('/treinador');
-  await expect(tituloDoCartao(page)).toBeVisible();
-  await expect(page.getByText('As notas no treino não carregaram.', { exact: true })).toBeVisible();
-  await expect(page.getByText(/notas de 2 alunos/)).toHaveCount(0);
-  await tituloDoCartao(page).scrollIntoViewIfNeeded();
-  await capturar(page, 'erro-390-claro');
-  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await linhaDaAna(page).click();
+  await expect(page.getByText('Esse treino ainda não foi salvo pelo aluno. A nota aparece aqui até ele salvar.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(linhaDaAna(page)).toBeVisible();
-  await expect(page.getByText('As notas no treino não carregaram.', { exact: true })).toHaveCount(0);
-  expect(vezes).toBe(2);
+  await capturar(page, 'sem-treino-390-claro');
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('chave das regras de atenção desligada: sem cartão e sem consulta', async ({ page }) => {
-  const api = await preparar(page, { chave: false });
+test('sem ALUNO_SENSIVEL_LER: sem bloco e sem consulta', async ({ page }) => {
+  const api = await preparar(page, { sensivel: false });
   await page.goto('/treinador');
-  await expect(page.getByText('1 troca de exercício para ver nos últimos 7 dias.')).toBeVisible();
-  await expect(tituloDoCartao(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Treinos', level: 2 })).toBeVisible();
+  await expect(titulo(page)).toHaveCount(0);
+  expect(api.buscas).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('regras de atenção desligadas: sem bloco e sem consulta', async ({ page }) => {
+  const api = await preparar(page, { regras: false });
+  await page.goto('/treinador');
+  await expect(page.getByRole('heading', { name: 'Treinos', level: 2 })).toBeVisible();
+  await expect(titulo(page)).toHaveCount(0);
   expect(api.buscas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);
 });

@@ -25,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,7 +46,7 @@ class NotaNoTreinoAtencaoIntegrationTest extends AbstractIntegrationTest {
     private static final String NOME = "Iracema Sentinela Nt7";
     private static final String EXERCICIO = "Agachamento livre";
     private static final String CORPO = "Iracema escreveu uma nota em Agachamento livre";
-    /** O texto das notas dos testes: não pode aparecer em lugar nenhum do push nem da lista de avisos. */
+    /** O texto das notas dos testes: nunca no push; na lista de avisos só no trecho, para quem tem ALUNO_SENSIVEL_LER. */
     private static final String SEGREDO = "Segredo-da-nota-Nt7 meu joelho doeu";
 
     @DynamicPropertySource
@@ -127,11 +128,25 @@ class NotaNoTreinoAtencaoIntegrationTest extends AbstractIntegrationTest {
 
     /** Grava uma nota com texto (SQL, como o upsert do aluno faria) no exercício do plano ou em outro uid; devolve o id. */
     private UUID nota(AlunoComTreino a, UUID exercicioUid) {
+        return nota(a, exercicioUid, SEGREDO);
+    }
+
+    private UUID nota(AlunoComTreino a, UUID exercicioUid, String texto) {
         UUID id = UUID.randomUUID();
         jdbc.update("insert into nota_de_exercicio (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, data, "
                 + "texto, alterado_no_aparelho_em) values (?, ?, ?, ?, ?, ?, ?, ?, now())", id, consultoria, a.id(), a.versaoId(),
-                a.treino().sessaoUid(), exercicioUid, LocalDate.now(Fuso.BRASILIA), SEGREDO);
+                a.treino().sessaoUid(), exercicioUid, LocalDate.now(Fuso.BRASILIA), texto);
         return id;
+    }
+
+    /** Membro da equipe do administrador com um perfil só destas permissões. */
+    private JsonNode membro(Set<String> permissoes) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes), 200)
+                .path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
     /** O aviso no app, como o serviço de notas o chama: dentro da transação, com a consultoria no contexto. */
@@ -461,7 +476,7 @@ class NotaNoTreinoAtencaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void listaDeAvisosNaoTrazATextoEFiltraPorResponsavelEConsultoria() throws Exception {
+    void listaDeAvisosFiltraPorResponsavelEConsultoria() throws Exception {
         ligar(admin, true);
         AlunoComTreino meu = aluno(admin, "Marta Fictícia Minha");
         AlunoComTreino doColega = aluno(admin, "Nair Fictícia do Colega");
@@ -481,8 +496,8 @@ class NotaNoTreinoAtencaoIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode todos = api.get("/notas-de-exercicio/avisos?meus=false", admin, 200);
         assertThat(todos.path("avisos")).hasSize(2);
-        // Nunca o texto da nota.
-        assertThat(todos.toString()).doesNotContain("Segredo").doesNotContain("joelho");
+        // O administrador tem ALUNO_SENSIVEL_LER: o trecho vem (a nota curta, inteira); sem ela, o teste abaixo.
+        assertThat(todos.path("avisos").get(0).path("trecho").asString()).isEqualTo(SEGREDO);
 
         // Aluno inativo sai da lista; outra consultoria não vê nada. (Sem responsável, o aluno só aparece com meus=false.)
         api.patch("/alunos/" + doColega.id() + "/situacao", admin, Map.of("ativo", false), 200);
@@ -491,6 +506,36 @@ class NotaNoTreinoAtencaoIntegrationTest extends AbstractIntegrationTest {
         // Aviso de mais de 14 dias não entra.
         jdbc.update("update aviso_nota_no_treino set criado_em = now() - interval '15 days' where aluno_id = ?", meu.id());
         assertThat(api.get("/notas-de-exercicio/avisos", admin, 200).path("avisos")).isEmpty();
+    }
+
+    @Test
+    void listaDeAvisosTrazUidsETrechoCortadoSoParaQuemTemAlunoSensivelLer() throws Exception {
+        ligar(admin, true);
+        AlunoComTreino a = aluno(admin, "Olga Fictícia do Trecho");
+        String longa = "Senti o joelho\ndireito  na descida, parei na terceira série e troquei a carga para menos peso porque doeu";
+        assertThat(avisoNoApp(a.id(), nota(a, a.treino().exercicioUid(), longa))).isTrue();
+
+        // Com ALUNO_SENSIVEL_LER: trecho sem quebra de linha, cortado em limite de palavra até 80, com reticências.
+        String esperado = "Senti o joelho direito na descida, parei na terceira série e troquei a carga…";
+        for (JsonNode quem : List.of(admin, membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER")))) {
+            JsonNode aviso = api.get("/notas-de-exercicio/avisos", quem, 200).path("avisos").get(0);
+            assertThat(aviso.path("trecho").asString()).isEqualTo(esperado);
+            assertThat(aviso.path("sessaoUid").asString()).isEqualTo(a.treino().sessaoUid().toString());
+            assertThat(aviso.path("exercicioUid").asString()).isEqualTo(a.treino().exercicioUid().toString());
+        }
+
+        // Sem ALUNO_SENSIVEL_LER: o aviso vem, com os uids, mas o trecho é nulo e o texto não sai em campo nenhum.
+        JsonNode semSensivel = api.get("/notas-de-exercicio/avisos", membro(Set.of("REGISTRO_LER", "ALUNO_LER")), 200);
+        JsonNode aviso = semSensivel.path("avisos").get(0);
+        assertThat(semSensivel.path("avisos")).hasSize(1);
+        assertThat(aviso.has("trecho")).isTrue();
+        assertThat(aviso.path("trecho").isNull()).isTrue();
+        assertThat(aviso.path("sessaoUid").asString()).isEqualTo(a.treino().sessaoUid().toString());
+        assertThat(aviso.path("exercicioUid").asString()).isEqualTo(a.treino().exercicioUid().toString());
+        assertThat(semSensivel.toString()).doesNotContain("Senti").doesNotContain("joelho").doesNotContain("descida");
+
+        // Outra consultoria não vê nada.
+        assertThat(api.get("/notas-de-exercicio/avisos", api.novoTreinador(), 200).path("avisos")).isEmpty();
     }
 
     // ---- aviso novo durante a reserva da linha anterior (o índice só vale para PENDENTE sem reserva) ----
