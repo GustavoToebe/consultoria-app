@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, ConteudoDieta, ConteudoMobilidadeApi, DemonstracaoDoAluno, DiaDeTreino, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, VersaoDetalhe } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, ConteudoDieta, DemonstracaoDoAluno, DiaDeTreino, MobilidadeDoAluno, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, VersaoDetalhe } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
@@ -229,8 +229,8 @@ export interface RepositorioLocal {
   lerListaDeCompras(): Promise<unknown>;
   salvarListaDeCompras(lista: ListaDeComprasSalva | null): Promise<void>;
   /** Última mobilidade publicada vista online (só leitura); nulo = o aluno não tem. */
-  lerMobilidade(): Promise<VersaoDetalhe<ConteudoMobilidadeApi> | null>;
-  salvarMobilidade(mobilidade: VersaoDetalhe<ConteudoMobilidadeApi> | null): Promise<void>;
+  lerMobilidade(): Promise<MobilidadeDoAluno | null>;
+  salvarMobilidade(mobilidade: MobilidadeDoAluno | null): Promise<void>;
   /**
    * Última lista de demonstrações (fotos do catálogo e se há imagem própria) dos exercícios dos planos, vista online.
    * Só os caminhos e a data: a imagem própria nunca fica no aparelho (só pela API, com token).
@@ -512,11 +512,11 @@ export class RepositorioChaveValor implements RepositorioLocal {
     return this.emFila(() => this.gravarJson('listaDeCompras', lista));
   }
 
-  lerMobilidade(): Promise<VersaoDetalhe<ConteudoMobilidadeApi> | null> {
-    return this.emFila(() => this.lerJson<VersaoDetalhe<ConteudoMobilidadeApi> | null>('mobilidade', null));
+  lerMobilidade(): Promise<MobilidadeDoAluno | null> {
+    return this.emFila(() => this.lerJson<MobilidadeDoAluno | null>('mobilidade', null));
   }
 
-  salvarMobilidade(mobilidade: VersaoDetalhe<ConteudoMobilidadeApi> | null): Promise<void> {
+  salvarMobilidade(mobilidade: MobilidadeDoAluno | null): Promise<void> {
     return this.emFila(() => this.gravarJson('mobilidade', mobilidade));
   }
 

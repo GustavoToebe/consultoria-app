@@ -19,6 +19,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.TreinoAtual;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.UltimaCarga;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
+import br.com.treinos.api.pastas.TravaDaPastaConcluida;
 import br.com.treinos.api.planos.PlanoBase;
 import br.com.treinos.api.planos.PlanoServiceBase.VersaoAtiva;
 import br.com.treinos.api.planos.VersaoBase;
@@ -62,11 +63,13 @@ public class AlunoAppService {
     private final RecordesService recordes;
     private final SeriesAnterioresService anteriores;
     private final RetornoProperties retorno;
+    private final TravaDaPastaConcluida trava;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
-                           RetornoProperties retorno) {
+                           RetornoProperties retorno, TravaDaPastaConcluida trava) {
+        this.trava = trava;
         this.recordes = recordes;
         this.anteriores = anteriores;
         this.retorno = retorno;
@@ -109,12 +112,19 @@ public class AlunoAppService {
         return new DietaAtual(dietas.versaoAtiva(alunoId).map(AlunoAppService::versaoDe).orElse(null));
     }
 
-    /** Versão publicada da mobilidade vigente do aluno; sem plano publicado, 404 (o app não mostra a aba). */
+    /**
+     * Versão publicada da mobilidade vigente do aluno; sem plano publicado, 404 (o app não mostra a aba). Leva a conclusão da
+     * pasta dela e se ela é a atual, para o app travar a marcação sem internet ({@link TravaDaPastaConcluida}).
+     */
     @Transactional(readOnly = true)
     public MobilidadeAtual mobilidade(UsuarioAutenticado eu) {
         UUID alunoId = alunoDaSessao(eu);
-        return mobilidades.versaoAtiva(alunoId).map(AlunoAppService::versaoDe).map(MobilidadeAtual::new)
+        var ativa = mobilidades.versaoAtiva(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Mobilidade não encontrada."));
+        UUID pastaId = ativa.plano().getPastaId();
+        Instant concluidaEm = pastaId == null ? null
+                : pastas.findById(pastaId).map(PastaPlano::getConcluidaEm).orElse(null);
+        return new MobilidadeAtual(versaoDe(ativa), concluidaEm, pastaId == null || pastaId.equals(trava.pastaAtual(alunoId)));
     }
 
     /**
@@ -127,9 +137,7 @@ public class AlunoAppService {
         Set<UUID> comTreino = pastasDe(treinos.publicadosEmPastas(alunoId));
         Set<UUID> comDieta = pastasDe(dietas.publicadosEmPastas(alunoId));
         Set<UUID> comMobilidade = pastasDe(mobilidades.publicadosEmPastas(alunoId));
-        UUID atual = treinos.versaoAtiva(alunoId).map(a -> a.plano().getPastaId())
-                .or(() -> dietas.versaoAtiva(alunoId).map(a -> a.plano().getPastaId()))
-                .or(() -> mobilidades.versaoAtiva(alunoId).map(a -> a.plano().getPastaId())).orElse(null);
+        UUID atual = trava.pastaAtual(alunoId);
         return pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
                 .filter(p -> !p.isArquivado() && (comTreino.contains(p.getId()) || comDieta.contains(p.getId())
                         || comMobilidade.contains(p.getId())))

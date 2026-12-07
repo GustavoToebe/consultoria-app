@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, Atualizacao, ConteudoDieta, ConteudoMobilidadeApi, DemonstracaoDoAluno, EtapaRegistrada, OrigemDaReferencia, PainelAluno, VersaoDetalhe } from '../api/tipos';
+import type { AnamneseDetalhe, Atualizacao, ConteudoDieta, DemonstracaoDoAluno, EtapaRegistrada, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno, VersaoDetalhe } from '../api/tipos';
 import { nomeDoBanco, prepararEsquema, type BancoSql, type ConexaoSql, type FabricaBanco, type ValorSql } from './banco';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
@@ -394,11 +394,11 @@ export class RepositorioSqlite implements RepositorioLocal {
   }
 
   // Mesma tabela kv da dieta: o documento da mobilidade vista (só leitura) não precisa de tabela própria.
-  lerMobilidade(): Promise<VersaoDetalhe<ConteudoMobilidadeApi> | null> {
-    return this.emFila(null, (b) => this.lerDocumento<VersaoDetalhe<ConteudoMobilidadeApi>>(b, 'mobilidade'));
+  lerMobilidade(): Promise<MobilidadeDoAluno | null> {
+    return this.emFila(null, (b) => this.lerDocumento<MobilidadeDoAluno>(b, 'mobilidade'));
   }
 
-  salvarMobilidade(mobilidade: VersaoDetalhe<ConteudoMobilidadeApi> | null): Promise<void> {
+  salvarMobilidade(mobilidade: MobilidadeDoAluno | null): Promise<void> {
     return this.emFila(undefined, (b) => this.gravarDocumento(b, 'mobilidade', mobilidade));
   }
 

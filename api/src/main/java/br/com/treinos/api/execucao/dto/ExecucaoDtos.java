@@ -82,7 +82,14 @@ public final class ExecucaoDtos {
 
     public enum Situacao { ACEITO, IGNORADO_ANTIGO, RECUSADO }
 
-    public record ResultadoRegistro(UUID id, Situacao situacao, String motivo) {
+    /**
+     * Resultado de cada registro do lote. {@code codigo} só vem numa recusa que o app trata à parte ({@code PASTA_CONCLUIDA},
+     * {@code pastas/TravaDaPastaConcluida}); nas outras é nulo e vale o {@code motivo}.
+     */
+    public record ResultadoRegistro(UUID id, Situacao situacao, String motivo, String codigo) {
+        public ResultadoRegistro(UUID id, Situacao situacao, String motivo) {
+            this(id, situacao, motivo, null);
+        }
     }
 
     public record LoteResponse(List<ResultadoRegistro> resultados) {
@@ -215,8 +222,13 @@ public final class ExecucaoDtos {
                                 VersaoDetalhe<ConteudoMobilidade> mobilidade) {
     }
 
-    /** Versão publicada da mobilidade vigente; a rota responde 404 quando não há. */
-    public record MobilidadeAtual(VersaoDetalhe<ConteudoMobilidade> mobilidade) {
+    /**
+     * Versão publicada da mobilidade vigente; a rota responde 404 quando não há. {@code pastaConcluidaEm} (nulo = pasta
+     * aberta ou plano sem pasta) e {@code pastaAtual} deixam o app travar a marcação sem internet pela mesma regra do
+     * servidor ({@code pastas/TravaDaPastaConcluida}): a mobilidade ativa pode ser de uma pasta que já não é a atual (a pasta
+     * nova publicou o treino e não tem mobilidade).
+     */
+    public record MobilidadeAtual(VersaoDetalhe<ConteudoMobilidade> mobilidade, Instant pastaConcluidaEm, boolean pastaAtual) {
     }
 
     /** {@code dieta} nula = sem plano de dieta publicado. */
