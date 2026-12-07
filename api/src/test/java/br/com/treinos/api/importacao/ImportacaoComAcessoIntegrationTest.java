@@ -103,7 +103,7 @@ class ImportacaoComAcessoIntegrationTest extends AbstractIntegrationTest {
         assertThat(avisos.get(1).path("linha").asInt()).isEqualTo(4);
         for (JsonNode aviso : avisos) {
             assertThat(aviso.path("campo").asString()).isEqualTo("email");
-            assertThat(aviso.path("motivo").asString()).isEqualTo(GravadorDaImportacao.EMAIL_DE_OUTRA_CONTA);
+            assertThat(aviso.path("motivo").asString()).isEqualTo(br.com.treinos.api.alunos.AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
         }
         assertThat(feito.toString()).doesNotContain(doTreinador).doesNotContain(daOutra);
 

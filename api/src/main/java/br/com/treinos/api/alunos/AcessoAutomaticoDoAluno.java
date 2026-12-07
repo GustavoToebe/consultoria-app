@@ -17,10 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
  * ficha: o aluno fica sem acesso e a ficha mostra {@code emailDeAcesso} nulo (o treinador usa "Alterar e-mail", a senha provisória
  * ou o convite). Só acontece quando quem age tem {@code ALUNO_CONVITE} (sem usuário autenticado também nega): senão um perfil só com
  * {@code ALUNO_ALTERAR} trocaria o e-mail do cadastro e entraria como o aluno; sem a permissão o aluno é salvo sem acesso, sem erro, e
- * quem tem o convite libera depois pelo cartão Acesso. A importação por planilha de uma aba ({@code GravadorDaImportacao}) também passa por aqui, só com o aluno novo e sem mandar e-mail. Quem já tinha cadastro sem acesso não ganha conta por migration nem na importação (D16): só passa por aqui ao ser criado ou editado, ou pela manutenção coletiva (`POST /alunos/lote/acesso/liberar`, `AcessoEmLote`), que reaproveita {@link #liberarPeloEmail}.
+ * quem tem o convite libera depois pelo cartão Acesso. As importações por planilha, de uma aba ({@code GravadorDaImportacao}) e completa ({@code GravacaoDaPlanilha}), também passam por aqui ({@link #liberarNaImportacao}), só com o aluno novo e sem mandar e-mail; o "Desfazer" da planilha completa apaga a conta que ela criou e nunca foi usada. Quem já tinha cadastro sem acesso não ganha conta por migration nem na importação (D16): só passa por aqui ao ser criado ou editado, ou pela manutenção coletiva (`POST /alunos/lote/acesso/liberar`, `AcessoEmLote`), que reaproveita {@link #liberarPeloEmail}.
  */
 @Component
 public class AcessoAutomaticoDoAluno {
+
+    /** Aviso das importações (a linha foi gravada) do aluno novo cujo e-mail já é de outra conta: fixo, sem repetir o e-mail (D4). */
+    public static final String EMAIL_DE_OUTRA_CONTA =
+            "E-mail já usado por outra conta: o aluno foi salvo sem acesso ao app. Para liberar, troque o e-mail na ficha.";
 
     private final UsuarioRepository usuarios;
     private final AlunoRepository alunos;
@@ -53,5 +57,17 @@ public class AcessoAutomaticoDoAluno {
         alunos.saveAndFlush(aluno);
         auditoria.registrarEvento("ALUNO_ACESSO_LIBERADO", "ALUNO", aluno.getId(), "Liberou o acesso do aluno pelo e-mail do cadastro.");
         return true;
+    }
+
+    /**
+     * Importações (uma aba e planilha completa), só com o aluno novo: libera como {@link #liberarPeloEmail} e devolve
+     * {@link #EMAIL_DE_OUTRA_CONTA} quando o e-mail já é de outra conta (a linha fica gravada, sem acesso); nulo nos demais casos.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String liberarNaImportacao(Aluno aluno) {
+        if (liberarPeloEmail(aluno) || aluno.getEmail() == null) {
+            return null;
+        }
+        return usuarios.existeEmail(Emails.normalizar(aluno.getEmail())) ? EMAIL_DE_OUTRA_CONTA : null;
     }
 }

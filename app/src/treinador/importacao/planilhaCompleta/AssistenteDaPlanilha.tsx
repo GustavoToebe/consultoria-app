@@ -679,6 +679,11 @@ function Resultado({ resultado }: { resultado: ConfirmacaoDaPlanilha }) {
       <Cartao titulo="O que foi criado">
         {frasesDaCriacao(resultado.criados, true).map((f) => <Texto key={f}>{f}</Texto>)}
       </Cartao>
+      {resultado.avisos.length > 0 ? (
+        <Cartao titulo="Alunos salvos sem acesso ao app" descricao="O e-mail já é de outra conta. Troque o e-mail na ficha do aluno para liberar o acesso.">
+          {resultado.avisos.map((a) => <Texto key={a.linha}>{`Linha ${a.linha} da aba de alunos`}</Texto>)}
+        </Cartao>
+      ) : null}
     </>
   );
 }

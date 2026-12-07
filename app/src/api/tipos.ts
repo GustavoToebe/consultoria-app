@@ -839,6 +839,8 @@ export interface PreviaDaPlanilha {
 export interface ConfirmacaoDaPlanilha {
   importacaoId: string; situacao: string; criados: CriacaoDaPlanilha; partesPuladas: PartePuladaDaPlanilha[];
   validacaoDosTreinos: ValidacaoDosTreinos; problemas: number; problemasPorTipo: Record<string, number>;
+  /** Aluno novo da aba de alunos salvo sem acesso ao app porque o e-mail já é de outra conta (só nesta resposta; o histórico não guarda). */
+  avisos: ErroDeImportacao[];
 }
 /**
  * Migração assistida, fase 2: o que a confirmação gravaria (em rascunho) para até 5 alunos. `treino`, `dieta`, `pesos` e o cadastro

@@ -86,9 +86,6 @@ class GravadorDaImportacao {
     /** Responsável que não casa com o e-mail nem com o nome de um único membro ativo (fixo, sem repetir o texto). */
     static final String RESPONSAVEL_NAO_ENCONTRADO = "Use o e-mail ou o nome de um membro da equipe.";
     static final String SEXO_INVALIDO = "Sexo inválido. Use masculino, feminino ou outro.";
-    /** Aviso (a linha foi gravada) do aluno novo cujo e-mail já é de outra conta: fixo, sem repetir o e-mail (D4). */
-    static final String EMAIL_DE_OUTRA_CONTA =
-            "E-mail já usado por outra conta: o aluno foi salvo sem acesso ao app. Para liberar, troque o e-mail na ficha.";
 
     private final AlunoRepository alunos;
     private final AlunoService alunoService;
@@ -238,9 +235,9 @@ class GravadorDaImportacao {
      */
     private void liberarAcessos(Map<Aluno, Integer> novos, Conta conta) {
         novos.forEach((aluno, linha) -> {
-            if (!acessoAutomatico.liberarPeloEmail(aluno) && aluno.getEmail() != null
-                    && usuarios.existeEmail(Emails.normalizar(aluno.getEmail()))) {
-                conta.aviso(linha, "email", EMAIL_DE_OUTRA_CONTA);
+            String aviso = acessoAutomatico.liberarNaImportacao(aluno);
+            if (aviso != null) {
+                conta.aviso(linha, "email", aviso);
             }
         });
     }
