@@ -8,14 +8,12 @@ import { espaco, faixaDeLargura } from '../../../tema/tokens';
 import { useFundoDaArea } from '../../../ui/fundoDaArea';
 import { RolagemComTopo } from '../../../ui/RolagemComTopo';
 import { useRegistroDoRodapeFixo } from '../../../ui/rodapeFixoDaPagina';
-import { useAlinhamentoDoBloco } from '../../../ui/Tela';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 import { cabecalhoUnico } from '../../plano/TelaDoEditor';
 
 /**
- * Teto da largura útil do assistente (30/11): o título, as etapas, o conteúdo e os botões do rodapé ficam nas mesmas bordas,
- * centralizados; as faixas de cima e de baixo continuam na largura inteira. Em 1920 e 2560 as linhas não esticam até
- * ficarem ilegíveis (cartão de 1770 px, botão a 2000 px do título); até 1366 de janela não muda nada.
+ * Largura de partida do assistente antes da primeira medida. Não é mais teto (regra "sem faixa vazia", 07/12): o título, as
+ * etapas, o conteúdo e os botões do rodapé ocupam a área ao lado do menu, nas mesmas bordas; a etapa que precisa de largura ganha colunas.
  */
 export const LARGURA_DO_ASSISTENTE = 1280;
 
@@ -54,8 +52,7 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
   const etapasGrudadas = web && !cabecalhoNaFaixa;
   const faixaOpaca = { backgroundColor: stndrd.glass.cor, borderColor: cores.borda };
   const recuoDaFaixa = { paddingLeft: recuo, paddingRight: recuo + calha };
-  const alinhamento = useAlinhamentoDoBloco();
-  const coluna = [estilos.coluna, { alignSelf: alinhamento }];
+  const coluna = estilos.coluna;
   return (
     <SafeAreaView edges={['top']} style={[estilos.raiz, { backgroundColor: fundo }]} onLayout={aoMedir}>
       <KeyboardAvoidingView style={estilos.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -89,18 +86,16 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
 function RodapeDaMoldura({ estilo, children }: { estilo: StyleProp<ViewStyle>; children: ReactNode }) {
   const { ref, onLayout } = useRegistroDoRodapeFixo();
   const nativo = Platform.OS !== 'web';
-  const alinhamento = useAlinhamentoDoBloco();
   return (
     <View testID="rodape-do-assistente" ref={nativo ? ref : undefined} onLayout={nativo ? onLayout : undefined} style={estilo}>
-      <View style={[estilos.coluna, { alignSelf: alinhamento }]}>{children}</View>
+      <View style={estilos.coluna}>{children}</View>
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
-  // Centrada; em Configurações, colada à lista (`useAlinhamentoDoBloco`, 06/12).
-  coluna: { width: '100%', maxWidth: LARGURA_DO_ASSISTENTE },
+  coluna: { width: '100%' },
   faixaDeCima: { zIndex: 2, paddingTop: espaco(2), paddingBottom: espaco(1), borderBottomWidth: 1 },
   topo: { gap: espaco(1) },
   rolagem: { flexGrow: 1 },

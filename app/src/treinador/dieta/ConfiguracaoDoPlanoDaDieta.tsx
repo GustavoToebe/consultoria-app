@@ -6,7 +6,7 @@ import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida } from '../../dominio/dieta';
 import { dataParaTela, numeroParaTela } from '../../dominio/formatos';
 import { resumoDaConfiguracaoDaDieta } from '../../dominio/resumoDaDieta';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
@@ -49,8 +49,8 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, aoM
 
 /**
  * Objetivo, data de início, profissional (como no topo do PDF do Saraiva) e água por dia. O modelo não tem data de início
- * (C59). Na tela larga os campos param na largura do editor (`LARGURA_EDITOR`): em 2560 px chegavam a 2.230 px, com a
- * linha de baixo quase vazia; a data tem teto e a água tem a largura da ajuda dela numa linha.
+ * (C59). Ocupa a largura toda da coluna (regra "sem faixa vazia", 07/12: o teto de `LARGURA_EDITOR` saiu); a data tem teto e a
+ * água tem a largura da ajuda dela numa linha.
  */
 function CamposDaDieta({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void; modelo: boolean }) {
   const [inicio, setInicio] = useState(dataParaTela(conteudo.dataInicio));
@@ -90,7 +90,7 @@ function CamposDaDieta({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta;
 
 const estilos = StyleSheet.create({
   // O mesmo vão da peça comum (`ConfiguracaoDoPlano`) entre os campos.
-  medida: { width: '100%', maxWidth: LARGURA_EDITOR, gap: espaco(2) },
+  medida: { width: '100%', gap: espaco(2) },
   cresce: { flex: 1, minWidth: 220, gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
   campo: { minWidth: 190, flexGrow: 1, flexBasis: 200, maxWidth: 240 },

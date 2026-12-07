@@ -12,6 +12,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
+import { Alvenaria, type PecaDaAlvenaria } from '../../ui/Alvenaria';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Campo } from '../../ui/Campo';
@@ -32,6 +33,8 @@ import { TrocaLivreDoAluno } from './TrocaLivreDoAluno';
 const ARREDONDAMENTOS = [0.25, 0.5, 1, 2.5].map((valor) => ({ valor, rotulo: `${String(valor).replace('.', ',')} kg` }));
 const LIMITE_EXPLICACAO = 500;
 const MAXIMO_DE_TIPOS = 20;
+/** Colunas das seções pela largura da área: cada uma com ao menos ~480 px, no máximo 3 (a regra é só de tela, 07/12). */
+const colunasDaMetodologia = (largura: number) => Math.max(1, Math.min(3, Math.floor((largura + espaco(2)) / (480 + espaco(2)))));
 const chaveDoAlvo = (alvo: string) => `metodologia:${alvo}`;
 const SECOES = [
   { alvo: 'tipos', rotulo: 'Tipos' },
@@ -112,16 +115,9 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
     setFolha(null);
   };
   const catalogoAberto = folha === 'tipos' ? itensDeTipo : folha === 'tecnicas' ? itensDeTecnica : folha === 'combinacoes' ? itensDeCombinacao : null;
-  return <View style={estilos.lista}>
-    <Texto variante="pequeno">Esta metodologia define nomes, explicações e padrões para montar novos treinos. Alterar este modelo não atualiza automaticamente as cópias já aplicadas.</Texto>
-    <FaixaDeChips quebrar accessibilityLabel="Seções da metodologia">
-      {SECOES.map((s) => <Pressable key={s.alvo} accessibilityRole="button" accessibilityLabel={`Ir para ${s.rotulo}`} onPress={() => rolarAte([chaveDoAlvo(s.alvo)])} style={({ pressed }) => [estilos.atalho, { borderColor: cores.borda, backgroundColor: pressed ? cores.sobre : cores.superficie2 }]}>
-        <Texto style={estilos.atalhoTexto}>{s.rotulo}</Texto>
-      </Pressable>)}
-    </FaixaDeChips>
-    {desfazer ? <BarraDesfazer desfazer={desfazer} aoDesfazer={() => { aoMudar(desfazer.conteudo); setDesfazer(null); }} aoFechar={() => setDesfazer(null)} /> : null}
-    <ListaDeProblemas linhas={linhas} aoIr={ir} />
-
+  // Regra "sem faixa vazia" (07/12): tipos, técnicas, combinações e o geral em colunas empilhadas (`ui/Alvenaria`), 1 a 3
+  // pela largura da área; cada coluna enche a sua fração, sem coluna central de largura fixa.
+  const secaoDosTipos = <View style={estilos.lista}>
     <AlvoDeRolagem chave={chaveDoAlvo('tipos')}>
       <Texto variante="secao">Tipos de série</Texto>
       <Texto variante="pequeno">O tipo diz para que a série serve (aquecimento, preparação, trabalho...). Os padrões preenchem séries novas; mudar aqui não altera séries já gravadas.</Texto>
@@ -145,7 +141,8 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
       {novo ? null : <Botao rotulo="Adicionar tipo" tipo="acao" Icone={Plus} aoTocar={() => setNovo({ nome: '', papel: 'OUTRO' })} desabilitado={cheio} motivo={cheio ? `O máximo é ${MAXIMO_DE_TIPOS} tipos.` : undefined} />}
       <Botao rotulo="Adicionar da lista" tipo="acao" aoTocar={() => setFolha('tipos')} desabilitado={cheio || itensDeTipo.every((i) => i.presente)} motivo={cheio ? `O máximo é ${MAXIMO_DE_TIPOS} tipos.` : itensDeTipo.every((i) => i.presente) ? 'Todos os tipos do catálogo já estão na metodologia.' : undefined} />
     </View>
-
+  </View>;
+  const secaoDasTecnicas = <View style={estilos.lista}>
     <AlvoDeRolagem chave={chaveDoAlvo('tecnicas')}>
       <Texto variante="secao">Técnicas</Texto>
       <Texto variante="pequeno">Técnicas que esta consultoria usa. O nome exibido e a explicação são o que o aluno lê.</Texto>
@@ -157,7 +154,8 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
         aoRemover={() => retirar(`Técnica “${t.nome.trim() || t.tipo}” retirada.`, { ...c, tecnicas: c.tecnicas.filter((_, n) => n !== i) })} />
     </AlvoDeRolagem>)}
     <Botao rotulo="Adicionar da lista" tipo="acao" aoTocar={() => setFolha('tecnicas')} desabilitado={itensDeTecnica.every((i) => i.presente)} motivo={itensDeTecnica.every((i) => i.presente) ? 'Todas as técnicas do catálogo já estão na metodologia.' : undefined} />
-
+  </View>;
+  const secaoDasCombinacoes = <View style={estilos.lista}>
     <AlvoDeRolagem chave={chaveDoAlvo('combinacoes')}>
       <Texto variante="secao">Combinações de exercícios</Texto>
       <Texto variante="pequeno">Superset, circuito e as outras formas de juntar exercícios na sessão. O nome e a explicação aparecem para o aluno.</Texto>
@@ -169,7 +167,8 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
         aoRemover={() => retirar(`Combinação “${k.nome.trim() || k.tipo}” retirada.`, { ...c, combinacoes: (c.combinacoes ?? []).filter((_, n) => n !== i) })} />
     </AlvoDeRolagem>)}
     <Botao rotulo="Adicionar da lista" tipo="acao" aoTocar={() => setFolha('combinacoes')} desabilitado={itensDeCombinacao.every((i) => i.presente)} motivo={itensDeCombinacao.every((i) => i.presente) ? 'Todas as combinações do catálogo já estão na metodologia.' : undefined} />
-
+  </View>;
+  const secaoGeral = <View style={estilos.lista}>
     <AlvoDeRolagem chave={chaveDoAlvo('geral')}>
       <Cartao titulo="Geral">
         <Escolha rotulo="Arredondar a sugestão de carga do aluno para" opcoes={ARREDONDAMENTOS} valor={c.arredondamentoKg} aoMudar={(arredondamentoKg) => aoMudar({ ...c, arredondamentoKg })} />
@@ -180,6 +179,24 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
     </AlvoDeRolagem>
     {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". */}
     <TrocaLivreDoAluno />
+  </View>;
+  const pecas: PecaDaAlvenaria[] = [
+    { chave: 'tipos', peso: c.tipos.length + 3, conteudo: secaoDosTipos },
+    { chave: 'tecnicas', peso: c.tecnicas.length + 3, conteudo: secaoDasTecnicas },
+    { chave: 'combinacoes', peso: (c.combinacoes ?? []).length + 3, conteudo: secaoDasCombinacoes },
+    { chave: 'geral', peso: 8, conteudo: secaoGeral },
+  ];
+  return <View style={estilos.lista}>
+    <Texto variante="pequeno">Esta metodologia define nomes, explicações e padrões para montar novos treinos. Alterar este modelo não atualiza automaticamente as cópias já aplicadas.</Texto>
+    <FaixaDeChips quebrar accessibilityLabel="Seções da metodologia">
+      {SECOES.map((s) => <Pressable key={s.alvo} accessibilityRole="button" accessibilityLabel={`Ir para ${s.rotulo}`} onPress={() => rolarAte([chaveDoAlvo(s.alvo)])} style={({ pressed }) => [estilos.atalho, { borderColor: cores.borda, backgroundColor: pressed ? cores.sobre : cores.superficie2 }]}>
+        <Texto style={estilos.atalhoTexto}>{s.rotulo}</Texto>
+      </Pressable>)}
+    </FaixaDeChips>
+    {desfazer ? <BarraDesfazer desfazer={desfazer} aoDesfazer={() => { aoMudar(desfazer.conteudo); setDesfazer(null); }} aoFechar={() => setDesfazer(null)} /> : null}
+    <ListaDeProblemas linhas={linhas} aoIr={ir} />
+
+    <Alvenaria colunas={colunasDaMetodologia} vao={espaco(2)} pecas={pecas} />
     {catalogoAberto ? <FolhaDoCatalogo visivel titulo={folha === 'tipos' ? 'Tipos do catálogo' : folha === 'tecnicas' ? 'Técnicas do catálogo' : 'Combinações do catálogo'}
       itens={catalogoAberto} nota={folha === 'tecnicas' ? 'AMRAP, cadência e isometria já são campos da série e do exercício' : undefined}
       aoFechar={() => setFolha(null)} aoAdicionar={adicionarDoCatalogo} /> : null}

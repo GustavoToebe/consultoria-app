@@ -12,7 +12,7 @@ import { arranjoPrincipalComApoio, TOPO_DO_APOIO } from '../../../dominio/arranj
 import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { dataParaTela } from '../../../dominio/formatos';
-import { abaDaRevisao, apoioDaRevisao, tetoDaRevisao, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
+import { abaDaRevisao, apoioDaRevisao, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
@@ -66,7 +66,7 @@ function RevisaoDaAtualizacao() {
   const data=a?.dataAtualizacao?dataSemAnoCorrente(a.dataAtualizacao):'';
   const titulo=a?`${a.nomeAluno??'Aluno'} · Atualização${data?` ${data}`:''}`:'Atualização';
   const explicacao=a?explicacaoDaRevisao(a,pode('ATUALIZACAO_RESPONDER')):null;
-  return <View onLayout={aoMedir} style={[estilos.composicao,{maxWidth:tetoDaRevisao(faixa)}]}>
+  return <View onLayout={aoMedir} style={estilos.composicao}>
     <Cabecalho titulo={titulo}
       descricao="O que o aluno enviou ao fim do período: leia as respostas e as fotos, compare com o que está prescrito, responda com feedback e siga para a próxima da fila."
       voltar="/treinador/atualizacoes" trilha={[

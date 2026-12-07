@@ -31,7 +31,7 @@ import {
   temObservacaoOuPreparo,
 } from '../../dominio/observacaoEPreparo';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -273,7 +273,7 @@ export function CartaoRefeicao(p: Props) {
     <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações da ${opcaoNaFrase(aberta.rotulo)}`} aoTocar={() => setMenuDaOpcao(true)} />
   ) : undefined;
   // Colunas da tabela de alimentos e da comparação na largura do conteúdo (empilhado, ele para na medida do editor).
-  const larguras = largurasDasColunas(p.preencher ? largura : Math.min(largura, LARGURA_EDITOR));
+  const larguras = largurasDasColunas(largura);
   // `key`: o arraste, o ⋯ e a confirmação de cada opção não passam para a outra ao trocar de aba.
   const opcaoAberta = aberta ? (
     <AlimentosDaOpcao
@@ -318,10 +318,10 @@ export function CartaoRefeicao(p: Props) {
       {p.aberta ? (
         // A largura das opções (tabela ou empilhado, lugar da prévia) é medida aqui. Dados, opções e rodapé têm a mesma borda
         // direita (30/11). Na coluna do editor (`preencher`, 01/12) o conteúdo usa a coluna inteira, sem a medida do editor:
-        // a tabela de alimentos reparte a sobra (`largurasDasColunas`: o nome primeiro, os números até o teto). Empilhado,
-        // continua na medida do editor.
+        // a tabela de alimentos reparte a sobra (`largurasDasColunas`: o nome primeiro, os números até o teto). Sem a medida do
+        // editor em nenhum caso (07/12, "sem faixa vazia").
         <View testID="medida-da-refeicao" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-        <View style={[estilos.corpo, p.preencher ? null : estilos.naMedidaDoEditor]}>
+        <View style={estilos.corpo}>
           <View style={estilos.dados}>
             <View style={estilos.linha}>
               <View style={estilos.nome}>
@@ -442,7 +442,6 @@ const estilos = StyleSheet.create({
   naoEncolhe: { flexShrink: 0 },
   cresce: { flexGrow: 1 },
   corpo: { width: '100%', gap: espaco(1.5) },
-  naMedidaDoEditor: { maxWidth: LARGURA_EDITOR },
   dados: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5), alignItems: 'flex-end' },
   nome: { flex: 1, minWidth: 200 },
