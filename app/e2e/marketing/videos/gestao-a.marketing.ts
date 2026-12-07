@@ -106,7 +106,7 @@ test('P09 Regras de atenção', async ({ page }) => {
   await g.quadro({
     passo: 'regras-com-duas-ligadas',
     descricao: 'Configurações › Regras de atenção com duas regras ligadas (Nota até um número e Resposta Sim), "2 de 7 ligadas"',
-    foco: page.getByText('Me avise quando').locator('xpath=../..'),
+    foco: page.getByTestId('regras-arranjo'),
     toque: interruptorPeso,
   });
 

@@ -7,11 +7,13 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
+import { SecaoDasRegras } from './GrupoDeRegras';
 
 /**
  * Apoio de Configurações › Regras de atenção (etapa 2): quantos alunos têm exceção em cada regra gravada (só a contagem que a
  * API manda em `alunosComExcecao`; nunca quem, então não há link para a ficha de cada um). Por regra, sem somar: um aluno com
- * duas exceções contaria duas vezes. Sem exceção, uma linha só, que já diz onde ajustar.
+ * duas exceções contaria duas vezes. Sem exceção, uma linha só, que já diz onde ajustar. Seção com o mesmo título dos grupos
+ * de regras (07/12), com o conteúdo num cartão sem título.
  */
 export function ExcecoesPorAluno({ dados }: { dados: RegrasDeAtencaoResposta }) {
   const { cores } = useTema();
@@ -23,21 +25,23 @@ export function ExcecoesPorAluno({ dados }: { dados: RegrasDeAtencaoResposta }) 
       return { id: r.id, regra: `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`, contagem: textoDosAlunosComExcecao(r.alunosComExcecao)! };
     });
   return (
-    <Cartao titulo={TEXTOS_DAS_EXCECOES.titulo}>
-      {linhas.length ? (
-        <>
-          <View role="list" style={estilos.itens}>
-            {linhas.map((l) => (
-              <View key={l.id} role="listitem" style={estilos.item}>
-                <Texto variante="pequeno" cor={cores.texto}>{l.regra}</Texto>
-                <Texto variante="pequeno" numerico>{l.contagem}</Texto>
-              </View>
-            ))}
-          </View>
-          <Texto variante="pequeno">{TEXTOS_DAS_EXCECOES.ondeFica}</Texto>
-        </>
-      ) : <Texto variante="pequeno">{TEXTOS_DAS_EXCECOES.semExcecao}</Texto>}
-    </Cartao>
+    <SecaoDasRegras titulo={TEXTOS_DAS_EXCECOES.titulo} testID="secao-excecoes">
+      <Cartao>
+        {linhas.length ? (
+          <>
+            <View role="list" style={estilos.itens}>
+              {linhas.map((l) => (
+                <View key={l.id} role="listitem" style={estilos.item}>
+                  <Texto variante="pequeno" cor={cores.texto}>{l.regra}</Texto>
+                  <Texto variante="pequeno" numerico>{l.contagem}</Texto>
+                </View>
+              ))}
+            </View>
+            <Texto variante="pequeno">{TEXTOS_DAS_EXCECOES.ondeFica}</Texto>
+          </>
+        ) : <Texto variante="pequeno">{TEXTOS_DAS_EXCECOES.semExcecao}</Texto>}
+      </Cartao>
+    </SecaoDasRegras>
   );
 }
 
