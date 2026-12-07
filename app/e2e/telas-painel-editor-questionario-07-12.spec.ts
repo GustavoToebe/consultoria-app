@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { FinalidadeQuestionario, QuestionarioDetalhe } from '../src/api/tipos';
+import { colunasDoQuestionario } from '../src/dominio/colunasDoQuestionario';
 import { json } from './api-falsa';
 import { abrirEditor, ANAMNESE, ANAMNESE_ID, ATUALIZACAO_ID, INSCRICAO, INSCRICAO_ID, medirArea } from './editor-questionario.dados';
 
 /**
  * Editores de questionário (Atualização, Anamnese e Perguntas da inscrição) na tela larga, pedido do Gustavo de 07/12:
- * - 1920 e 2560 de janela: índice "Nesta página" (240) | formulário (flexível, sem teto) | prévia (520 a 600) na área
- *   inteira, alinhado ao menu à esquerda e com a prévia até o recuo da direita (sem as faixas vazias do bloco de 2128);
+ * - 1920 e 2560 de janela: índice "Nesta página" (240) | formulário (flexível, até 1000) | prévia (520 a 720), colados ao
+ *   menu à esquerda; o que passar do conjunto fica como respiro à direita, sem centralizar (decisão de 07/12);
  * - índice e prévia parados ao rolar (a prévia com a altura da janela e rolagem própria); a barra (Publicado vN · data,
  *   Salvar rascunho e Publicar) fixa no topo, na largura do conjunto, com os botões terminando na borda da prévia;
  * - 1280 de janela (~993 de área, abaixo de 1024): o índice é a lista suspensa no topo e a prévia é a aba "Prévia";
@@ -44,7 +45,7 @@ async function rolarPagina(page: Page, y: number) {
 
 for (const largura of [1920, 2560]) {
   for (const e of EDITORES) {
-    test(`${largura} px, ${e.qual}: índice | formulário | prévia na área inteira, alinhados ao menu, e a barra com os botões na borda da prévia`, async ({ page }) => {
+    test(`${largura} px, ${e.qual}: índice | formulário (até 1000) | prévia (520 a 720) colados ao menu, respiro à direita e a barra com os botões na borda da prévia`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirEditor(page, { qual: e.qual, largura, altura: 1000 });
       await expect(page.getByRole('heading', { name: e.titulo, level: 1 })).toBeVisible();
       await expect(indice(page)).toBeVisible();
@@ -63,16 +64,20 @@ for (const largura of [1920, 2560]) {
         const p = (await previa(page).boundingBox())!;
         const b = (await barra(page).boundingBox())!;
         const publicar = (await page.getByRole('button', { name: e.publicar, exact: true }).boundingBox())!;
-        // Sem teto: o conjunto é a área inteira, sem faixa vazia à esquerda (junto do menu) nem à direita.
+        // O bloco (cabeçalho e linha) mede a área e fica colado ao menu; as colunas seguem a regra pura dentro dele e o resto
+        // da área é respiro à direita, sem centralizar.
+        const esperado = colunasDoQuestionario(m.bloco.largura, 'tres');
         expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
         expect(m.margemEsquerda).toBeLessThanOrEqual(1);
-        expect(m.margemDireita).toBeLessThan(1.5);
         expect(Math.abs(i.x - m.bloco.x)).toBeLessThanOrEqual(1);
-        expect(Math.abs(p.x + p.width - (m.bloco.x + m.bloco.largura))).toBeLessThan(1.5);
-        // Larguras pedidas: índice ~240, prévia de 520 a 600, vãos de 24 e o formulário com o resto.
+        expect(Math.abs(m.bloco.x + m.bloco.largura - (p.x + p.width) - esperado.sobra)).toBeLessThanOrEqual(1.5);
+        // Larguras pedidas: índice 240, vãos de 24, formulário até 1000 e prévia de 520 a 720.
         expect(Math.round(i.width)).toBe(240);
         expect(p.width).toBeGreaterThanOrEqual(519);
-        expect(p.width).toBeLessThanOrEqual(601);
+        expect(p.width).toBeLessThanOrEqual(721);
+        expect(editor.width).toBeLessThanOrEqual(1001);
+        expect(Math.abs(editor.width - esperado.editor)).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(p.width - esperado.previa)).toBeLessThanOrEqual(1.5);
         expect(Math.round(editor.x - (i.x + i.width))).toBe(24);
         expect(Math.round(p.x - (editor.x + editor.width))).toBe(24);
         // A barra cobre o conjunto (do índice à prévia) e o Publicar termina na borda direita da prévia.

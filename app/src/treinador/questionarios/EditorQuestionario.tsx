@@ -9,8 +9,9 @@ import {
 } from '../../dominio/editorQuestionario';
 import { motivoSemPublicar, quandoPublicado, seloDoEditor } from '../../dominio/barraDoEditor';
 import {
-  arranjoDoEditor, CHAVE_DAS_INSTRUCOES, chaveDaSecao, colunasDoQuestionario, idDoBloco, itensDoIndice, secaoDaChave,
+  arranjoDoEditor, CHAVE_DAS_INSTRUCOES, chaveDaSecao, idDoBloco, itensDoIndice, secaoDaChave,
 } from '../../dominio/indiceDoQuestionario';
+import { colunasDoQuestionario, larguraDoConjunto } from '../../dominio/colunasDoQuestionario';
 import { AVISO_SAUDE_NA_INSCRICAO } from '../../dominio/inscricoes';
 import { ID_DA_PERGUNTA_DO_PLANO, semAPerguntaDoPlano } from '../../dominio/planosDaInscricao';
 import {
@@ -107,9 +108,11 @@ export function EditorQuestionario({ id }: { id: string }) {
   // Com a prévia ao lado (a partir de 1024 de área) as abas somem: a coluna do editor é sempre a de editar.
   const abaAtiva = !editavel ? 'previa' : arranjo !== 'simples' ? 'editar' : aba;
   const agrupados: ProblemasAgrupados = agruparProblemas(e.conteudo, problemas ?? []);
-  // [Índice |] editor | prévia (`colunasDoQuestionario`, 07/12: índice 240, prévia de 520 a 600, o editor com o resto). Sem
-  // teto em Automática: a linha enche a área, alinhada ao menu, e a prévia vai até o recuo da direita; em Limitada, 1800.
+  // [Índice |] editor | prévia (`colunasDoQuestionario`, 07/12: índice 240, formulário até 1000, prévia de 520 a 720). A linha
+  // mede a área toda e as colunas ficam coladas ao menu; o que passar do conjunto é respiro à direita, sem centralizar.
   const colunas = area === null || arranjo === 'simples' ? null : colunasDoQuestionario(area, arranjo);
+  // A barra de status tem a largura do conjunto: os botões terminam na borda da prévia (sem colunas, a área toda).
+  const larguraDaBarra = colunas ? larguraDoConjunto(colunas) : undefined;
   // O "Para publicar" do índice conta ao vivo o que travaria a publicação; a bolinha de cada item junta esses e o último 422.
   const aoVivo = arranjo === 'tres' ? errosAoVivo(e.conteudo, d.finalidade) : [];
   const editarSecao = (secao: number) => setFoco((f) => (f?.secao === secao ? f : { secao, vez: (f?.vez ?? 0) + 1 }));
@@ -202,13 +205,13 @@ export function EditorQuestionario({ id }: { id: string }) {
     antes={inscricao ? <><CamposFixosNaPrevia fixos={fixos} /><PlanoNaPrevia conteudo={e.conteudo} plano={link.plano} /></> : undefined} />;
 
   // `LARGURA_MAXIMA`: sem teto em Automática e 1800 em Limitada (`larguraMaximaDoConteudo`), igual em todo arranjo, para
-  // cabeçalho, barra e colunas terem a mesma largura desde o 1º quadro. Antes (até 06/12), 2128, com faixas vazias em 2560.
+  // cabeçalho e linha medirem a mesma área desde o 1º quadro; quem para no conjunto (1000 + 720) são as colunas e a barra.
   return <TelaDoEditor largura={LARGURA_MAXIMA}
     cabecalho={<Cabecalho titulo={titulo}
       descricao="Monte as seções e as perguntas, confira na Prévia e publique. Nada muda para quem responde enquanto for rascunho."
       trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: inscricao ? 'Inscrição' : anamnese ? 'Anamnese' : 'Atualização', href: ABA_VOLTAR }, { rotulo: e.nome || 'Questionário' }]}
       voltar={ABA_VOLTAR} />}
-    barra={<BarraDoEditor selo={selo} info={info.charAt(0).toUpperCase() + info.slice(1)} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null}>
+    barra={<View style={larguraDaBarra ? { width: '100%', maxWidth: larguraDaBarra } : null}><BarraDoEditor selo={selo} info={info.charAt(0).toUpperCase() + info.slice(1)} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null}>
       {editavel ? <>
         <Botao rotulo={estreito ? 'Salvar' : 'Salvar rascunho'} rotuloAcessivel="Salvar rascunho" tipo="secundario" Icone={Save} carregando={editor.situacao === 'salvando'}
           desabilitado={editor.situacao === 'salvo' || editor.situacao === 'conflito'}
@@ -216,7 +219,7 @@ export function EditorQuestionario({ id }: { id: string }) {
         <Botao rotulo="Publicar" rotuloAcessivel={alcancePublicar} tipo={nadaNovo ? 'secundario' : 'primario'} Icone={Send} carregando={publicando}
           desabilitado={editor.situacao === 'conflito'} motivo="Recarregue o questionário antes." aoTocar={() => publicar(false)} />
       </> : null}
-    </BarraDoEditor>}>
+    </BarraDoEditor></View>}>
     {/* A mesma linha nos três arranjos (no `simples` vira pilha): trocar de elemento ao cruzar o limiar remontaria o editor. */}
     <LinhaComPrevia ref={ancora} onLayout={(ev) => setArea(ev.nativeEvent.layout.width)} style={arranjo === 'simples' ? estilos.pilha : null}>
       {colunas && arranjo === 'tres' ? <IndiceDoQuestionario itens={itensDoIndice(e.conteudo, [...aoVivo, ...(problemas ?? [])])} atual={visivel.atual} largura={colunas.indice} aoEscolher={irParaItem}
