@@ -133,14 +133,14 @@ test('P09 Regras de atenção', async ({ page }) => {
   });
 
   await salvar.click();
-  await expect(page.getByText('3 de 7 ligadas')).toBeVisible();
+  await expect(page.getByText('3 de 8 ligadas')).toBeVisible();
   await expect(salvar).toBeHidden();
   await semAviso(page, 'Regras de atenção salvas.');
   const menuAtualizacoes = page.getByRole('link', { name: /^Atualizações/ }).first();
   await g.quadro({
     passo: 'regra-salva',
-    descricao: 'Regra salva: "3 de 7 ligadas", o cartão "Peso mudou" pintado e sem o rodapé de alterações',
-    foco: [page.getByText('3 de 7 ligadas'), cartaoPeso],
+    descricao: 'Regra salva: "3 de 8 ligadas", o cartão "Peso mudou" pintado e sem o rodapé de alterações',
+    foco: [page.getByText('3 de 8 ligadas'), cartaoPeso],
     toque: menuAtualizacoes,
   });
 
