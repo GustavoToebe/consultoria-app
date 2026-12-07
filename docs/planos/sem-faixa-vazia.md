@@ -35,6 +35,8 @@ Nenhuma tela do painel do treinador (tudo o que tem o menu lateral) deixa faixa 
 - [x] 7. Specs antigas que mediam tetos atualizadas; AGENTS.md e `docs/design-e-front.md` — commits desta entrega
 - [x] 8. tsc, lint, jest dos tocados, e2e das telas tocadas e o teste-guarda completo; tabela "depois" — evidência: guarda 340 casos (334 passaram, 6 puladas = exceções da regra 4), 0 células acima do respiro + 16 px; Auditoria reconferida depois da correção
 
+Tabelas completas (antes e depois, rota × resolução): [sem-faixa-vazia-tabelas.md](sem-faixa-vazia-tabelas.md).
+
 ## Fora do escopo
 - App do aluno (`aluno/`) e telas públicas sem menu: ficam como estão (regra 4).
 - Push e PR: só quando o Gustavo mandar.
