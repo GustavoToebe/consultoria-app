@@ -4,7 +4,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { cadastrarTreinador } from '../api/rotas';
 import { errosDoPedido, TEXTO_NAO_CHEGOU, TEXTO_REENVIADO, textoDoEnvio, textoFixoDoPedido } from '../dominio/cadastroDeTreinador';
-import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../dominio/verificacaoHumana';
+import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -50,15 +50,18 @@ export default function Cadastro() {
     focarPrimeiroComErro(locais, refs);
   };
 
-  const enviar = async () => {
+  // `tokenQueChegou`: o envio esperou o token (toque antes de ele chegar) e roda de novo com ele.
+  const enviar = async (tokenQueChegou?: string) => {
     const reenvio = enviadoPara !== null;
     const locais = errosDoPedido(dados);
     if (Object.keys(locais).length) {
       mostrar(locais, null);
       return;
     }
-    // O Enter nos campos chama `enviar` sem passar pelo botão desabilitado.
-    if (verificacao.aguardando || enviando) return;
+    if (enviando) return;
+    const token = tokenQueChegou ?? verificacao.token;
+    // Sem o token ainda (o quadro quase nunca aparece): o botão carrega e o envio sai quando ele chegar.
+    if (verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
     setCampos({});
     setEnviando(true);
     setErro(null);
@@ -70,7 +73,7 @@ export default function Cadastro() {
         nomeConsultoria: dados.nomeConsultoria.trim(),
         nome: dados.nome.trim(),
         email,
-        turnstileToken: verificacao.token ?? undefined,
+        turnstileToken: token ?? undefined,
       });
       setEnviadoPara(email);
       setReenviado(reenvio);
@@ -95,7 +98,8 @@ export default function Cadastro() {
   };
 
   const widget = verificacao.exigida ? (
-    <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir} />
+    <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}
+      aoFalhar={verificacao.aoFalhar} />
   ) : null;
 
   if (enviadoPara !== null) {
@@ -110,8 +114,8 @@ export default function Cadastro() {
           {reenviado ? <Alerta tom="sucesso" texto={TEXTO_REENVIADO} /> : null}
           {erro ? <MensagemErro texto={erro} /> : null}
           {widget}
-          <Botao rotulo={rotuloDoEnvio('Reenviar o link', verificacao.aguardando, enviando)} tipo="secundario" aoTocar={() => void enviar()} cheio
-            carregando={enviando} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+          <Botao rotulo="Reenviar o link" tipo="secundario" aoTocar={() => void enviar()} cheio
+            carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
           <Botao rotulo="Corrigir o e-mail" tipo="fantasma" aoTocar={corrigirEmail} cheio />
         </Cartao>
         <View style={estilos.links}>
@@ -133,8 +137,8 @@ export default function Cadastro() {
           ajuda="Enviaremos um link para você criar a senha." onSubmitEditing={() => void enviar()} returnKeyType="send" />
         {erro ? <MensagemErro texto={erro} /> : null}
         {widget}
-        <BotaoPublico rotulo={rotuloDoEnvio('Enviar link de confirmação', verificacao.aguardando, enviando)} aoTocar={() => void enviar()} carregando={enviando}
-          desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+        <BotaoPublico rotulo="Enviar link de confirmação" aoTocar={() => void enviar()} carregando={enviando || verificacao.esperandoToken}
+          desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
       </Cartao>
       <View style={estilos.links}>
         <LinkTexto href="/treinador/entrar" texto="Já tenho conta" />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { configuracaoPublica } from '../api/rotas';
 import type { ConfiguracaoPublica } from '../api/tipos';
@@ -21,11 +21,20 @@ export interface VerificacaoHumana {
   carregando: boolean;
   /** Token do widget (uso único), ou `null` enquanto não houver. */
   token: string | null;
-  /** Exigida e sem token: o envio espera (não enviar nem pelo Enter). */
-  aguardando: boolean;
+  /** A pessoa tocou em enviar antes do token: o botão fica carregando até ele chegar (e o envio sai sozinho). */
+  esperandoToken: boolean;
+  /** O widget desistiu (erro com "Tentar de novo"): o botão fica desabilitado com o motivo. */
+  falhou: boolean;
+  /**
+   * Chamar no envio, depois de validar os campos, com o token que a tela vai mandar. Sem token (e exigida) devolve `true` e a
+   * tela não envia: `acao` roda com o token assim que ele chegar (um toque a mais só troca a ação guardada, nunca duplica).
+   * Com o widget em erro também devolve `true`, sem guardar nada.
+   */
+  adiarSemToken: (token: string | null | undefined, acao: (token: string) => void) => boolean;
   /** Muda a cada renovação: o widget pede um desafio novo. */
   chave: number;
   aoReceberToken: (token: string | null) => void;
+  aoFalhar: (falhou: boolean) => void;
   /**
    * Chamar depois de TODA tentativa de envio que foi à API (sucesso ou erro): o token já foi gasto, então zera e renova o
    * widget. Com `VERIFICACAO_HUMANA` busca a configuração de novo (a verificação pode ter sido ligada depois da primeira busca).
@@ -37,7 +46,7 @@ export interface VerificacaoHumana {
   reconferir: () => void;
 }
 
-/** Configuração da verificação humana e o token do widget de uma tela pública (entrar, cadastro, esqueci a senha). */
+/** Configuração da verificação humana e o token do widget de uma tela pública (entrar, cadastro, esqueci a senha, inscrição). */
 export function useVerificacaoHumana(): VerificacaoHumana {
   const [situacao, setSituacao] = useState<Situacao>(() => {
     const config = configuracao.atual();
@@ -45,6 +54,10 @@ export function useVerificacaoHumana(): VerificacaoHumana {
   });
   const [token, setToken] = useState<string | null>(null);
   const [chave, setChave] = useState(0);
+  const [widgetFalhou, setWidgetFalhou] = useState(false);
+  const [esperandoToken, setEsperandoToken] = useState(false);
+  // O envio que esperou o token; roda uma vez só, com o token que chegou.
+  const pendente = useRef<((token: string) => void) | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -60,6 +73,27 @@ export function useVerificacaoHumana(): VerificacaoHumana {
       vivo = false;
     };
   }, []);
+
+  const largarEspera = useCallback(() => {
+    pendente.current = null;
+    setEsperandoToken(false);
+  }, []);
+
+  const aoReceberToken = useCallback((novo: string | null) => {
+    setToken(novo);
+    const acao = pendente.current;
+    if (novo && acao) {
+      pendente.current = null;
+      setEsperandoToken(false);
+      acao(novo);
+    }
+  }, []);
+
+  const aoFalhar = useCallback((falhou: boolean) => {
+    setWidgetFalhou(falhou);
+    // Desistiu: o botão para de carregar e o erro do widget explica (expirar e erro passageiro seguem esperando a renovação).
+    if (falhou) largarEspera();
+  }, [largarEspera]);
 
   const depoisDoEnvio = useCallback((falha?: unknown) => {
     setToken(null);
@@ -82,14 +116,28 @@ export function useVerificacaoHumana(): VerificacaoHumana {
   const config = situacao.tipo === 'pronta' ? situacao.config : null;
   const siteKey = config?.siteKey ?? '';
   const exigida = !!config && config.verificacaoHumana && siteKey !== '';
+  const falhou = exigida && widgetFalhou;
+
+  const adiarSemToken = useCallback((atual: string | null | undefined, acao: (token: string) => void) => {
+    if (!aguardandoVerificacao(exigida, atual)) return false;
+    if (!falhou) {
+      pendente.current = acao;
+      setEsperandoToken(true);
+    }
+    return true;
+  }, [exigida, falhou]);
+
   return {
     exigida,
     siteKey,
     carregando: situacao.tipo === 'carregando',
     token,
-    aguardando: aguardandoVerificacao(exigida, token),
+    esperandoToken: exigida && esperandoToken,
+    falhou,
+    adiarSemToken,
     chave,
-    aoReceberToken: setToken,
+    aoReceberToken,
+    aoFalhar,
     depoisDoEnvio,
     reconferir,
     cadastroAberto: config?.cadastroAberto === true,

@@ -49,7 +49,7 @@ import {
   textoDoOutroDoEnvio,
 } from '../../dominio/planosDaInscricao';
 import { redesPreenchidas, usuarioDaRede } from '../../dominio/redesSociais';
-import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../../dominio/verificacaoHumana';
+import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../../dominio/verificacaoHumana';
 import { EscolhaDoPlano } from '../../publico/inscricao/EscolhaDoPlano';
 import { LayoutDaInscricao, SecaoDoFormulario } from '../../publico/inscricao/LayoutDaInscricao';
 import { PassosDaInscricao } from '../../publico/inscricao/PassosDaInscricao';
@@ -250,7 +250,9 @@ export default function Inscricao() {
     if (Platform.OS === 'web' && nomeDaConsultoria) document.title = `Inscrição · ${nomeDaConsultoria}`;
   }, [nomeDaConsultoria]);
 
-  const enviar = async () => {
+  // `tokenQueChegou`: o envio esperou o token (toque antes de ele chegar) e roda de novo com ele.
+  const enviar = async (tokenQueChegou?: string) => {
+    if (enviando) return;
     // Com um plano escolhido o texto de "Outro" não vai nem é conferido.
     const doEnvio = respostasComPlano(respostas, planoEscolhido);
     const locais = {
@@ -264,14 +266,15 @@ export default function Inscricao() {
       mostrarErros(locais);
       return;
     }
-    // Sem o token da verificação humana não envia, mesmo que `enviar` seja chamado fora do botão desabilitado.
-    if (verificacao.aguardando) return;
+    const token = tokenQueChegou ?? verificacao.token;
+    // Sem o token ainda (o quadro quase nunca aparece): o botão carrega e o envio sai quando ele chegar.
+    if (verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
     setEnviando(true);
     setErro(null);
     let falha: unknown;
     try {
       const resposta = await enviarInscricao(codigo,
-        corpoDaInscricao(dados, !!texto && ciencia, verificacao.token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
+        corpoDaInscricao(dados, !!texto && ciencia, token, pagina.dados?.textoVersao ?? null, origemLink, visiveis,
           perguntas ? { versaoId: perguntas.versaoId, respostas: modelo ? respostasDaPagina(modelo, doEnvio) : {} } : null,
           indicacaoGuardada(guardaDaGuia()), planoDoEnvio(planoEscolhido),
           textoDoOutroDoEnvio(planoEscolhido, textoDoOutroPlano, !!doPlano)));
@@ -476,10 +479,11 @@ export default function Inscricao() {
         {erro ? <MensagemErro texto={erro} /> : null}
         {verificacao.exigida ? (
           <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave}
-            aoReconferir={verificacao.reconferir} />
+            aoReconferir={verificacao.reconferir} aoFalhar={verificacao.aoFalhar} />
         ) : null}
-        <BotaoPublico rotulo={rotuloDoEnvio('Enviar inscrição', verificacao.aguardando, enviando)} aoTocar={enviar}
-          carregando={enviando} desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} cor={consultoria.corPrimaria} />
+        <BotaoPublico rotulo="Enviar inscrição" aoTocar={() => void enviar()}
+          carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU}
+          cor={consultoria.corPrimaria} />
       </>,
     });
   }

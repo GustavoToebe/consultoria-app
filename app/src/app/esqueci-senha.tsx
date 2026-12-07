@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { pedirRedefinicaoDeSenha } from '../api/rotas';
-import { mensagemDaVerificacao, MOTIVO_VERIFICANDO, rotuloDoEnvio } from '../dominio/verificacaoHumana';
+import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -33,21 +33,24 @@ export default function EsqueciSenha() {
     return <Redirect href="/" />;
   }
 
-  const enviar = async () => {
+  // `tokenQueChegou`: o envio esperou o token (toque antes de ele chegar) e roda de novo com ele.
+  const enviar = async (tokenQueChegou?: string) => {
+    if (enviando) return;
     if (!email.trim()) {
       setErroEmail('Informe o e-mail.');
       setErro(null);
       refEmail.current?.focus();
       return;
     }
-    // O Enter no campo chama `enviar` sem passar pelo botão desabilitado.
-    if (verificacao.aguardando) return;
+    const token = tokenQueChegou ?? verificacao.token;
+    // Sem o token ainda (o quadro quase nunca aparece): o botão carrega e o envio sai quando ele chegar.
+    if (verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
     setEnviando(true);
     setErro(null);
     setErroEmail(null);
     let falha: unknown;
     try {
-      await pedirRedefinicaoDeSenha(email.trim(), verificacao.token ?? undefined);
+      await pedirRedefinicaoDeSenha(email.trim(), token ?? undefined);
       setPedido(true);
     } catch (e) {
       falha = e;
@@ -80,13 +83,14 @@ export default function EsqueciSenha() {
         <Cartao>
           <Campo ref={refEmail} rotulo="E-mail da sua conta" valor={email} aoMudar={setEmail} erro={erroEmail} autoCapitalize="none" autoComplete="email"
             keyboardType="email-address" inputMode="email" textContentType="emailAddress" maxLength={254}
-            onSubmitEditing={enviar} returnKeyType="send" />
+            onSubmitEditing={() => void enviar()} returnKeyType="send" />
           {erro ? <MensagemErro texto={erro} /> : null}
           {verificacao.exigida ? (
-            <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir} />
+            <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}
+              aoFalhar={verificacao.aoFalhar} />
           ) : null}
-          <BotaoPublico rotulo={rotuloDoEnvio('Enviar link', verificacao.aguardando, enviando)} aoTocar={enviar} carregando={enviando}
-            desabilitado={verificacao.aguardando} motivo={MOTIVO_VERIFICANDO} />
+          <BotaoPublico rotulo="Enviar link" aoTocar={() => void enviar()} carregando={enviando || verificacao.esperandoToken}
+            desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
         </Cartao>
       )}
       <View style={estilos.links}>

@@ -17,14 +17,15 @@ export const TOKEN_MAXIMO = 2048;
 /** Uma mensagem do WebView maior que isto nem é lida (o token cabe com folga). */
 const MENSAGEM_MAXIMA = 4096;
 
-export const ALTURA_INICIAL = 65;
 const ALTURA_MAXIMA = 500;
 
 /** Renovações automáticas seguidas, sem token no meio, antes de desistir e mostrar o erro com "Tentar de novo". */
 export const LIMITE_DE_FALHAS_SEGUIDAS = 3;
 
-export const TEXTO_VERIFICANDO = 'Verificando…';
-export const MOTIVO_VERIFICANDO = 'Confirmando que você é uma pessoa.';
+/** O widget desistiu (ou a chave é inválida) e o aviso dele está logo acima: o botão de envio fica desabilitado com este motivo. */
+export const MOTIVO_VERIFICACAO_FALHOU = 'A verificação de segurança não carregou. Veja o aviso acima.';
+/** Anunciado ao leitor de tela quando a Cloudflare mostra o desafio (na maioria das vezes ele nem aparece). */
+export const ANUNCIO_DO_DESAFIO = 'Confirme a verificação de segurança para continuar.';
 export const TEXTO_FALHA_AO_CARREGAR = 'Não foi possível carregar a verificação de segurança.';
 export const TEXTO_NAO_CONFIRMOU = 'Não foi possível confirmar que você é uma pessoa. Tente de novo.';
 
@@ -69,8 +70,9 @@ export function lerMensagemDoWidget(bruto: unknown): MensagemDoWidget | null {
     case 'falha':
       return { tipo };
     case 'altura':
-      return typeof altura === 'number' && Number.isFinite(altura) && altura > 0
-        ? { tipo, altura: Math.min(Math.max(Math.ceil(altura), ALTURA_INICIAL), ALTURA_MAXIMA) }
+      // 0 = quadro escondido (`interaction-only`, sem desafio): a área colapsa.
+      return typeof altura === 'number' && Number.isFinite(altura) && altura >= 0
+        ? { tipo, altura: Math.min(Math.ceil(altura), ALTURA_MAXIMA) }
         : null;
     default:
       return null;
@@ -126,7 +128,8 @@ export function jsonParaScript(valor: string): string {
  * Página do WebView (celular). `null` se a chave não casa com {@link siteKeyValida}: nada é montado com chave estranha.
  * A chave entra só como string JSON; a origem (`baseUrl`) NÃO vai aqui, é passada ao WebView à parte.
  * Avisa o app por `ReactNativeWebView.postMessage` com `{tipo:'token',token}`, `{tipo:'expirou'}`, `{tipo:'erro'}`,
- * `{tipo:'falha'}` e `{tipo:'altura',altura}`; o app renova o desafio chamando `window.renovarWidget()`.
+ * `{tipo:'falha'}` e `{tipo:'altura',altura}` (0 = quadro escondido; o widget só aparece se a Cloudflare pedir interação,
+ * `appearance: 'interaction-only'`); o app renova o desafio chamando `window.renovarWidget()`.
  */
 export function htmlDoWidget(siteKey: unknown, tema: unknown): string | null {
   if (!siteKeyValida(siteKey)) {
@@ -146,10 +149,11 @@ export function htmlDoWidget(siteKey: unknown, tema: unknown): string | null {
   var CHAVE = ${jsonParaScript(siteKey)};
   var TEMA = ${jsonParaScript(temaValido(tema))};
   var id = null;
+  var ultima = -1;
   function avisar(o) { try { window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
   function altura() {
     var h = Math.ceil(document.getElementById('w').getBoundingClientRect().height);
-    if (h > 0) { avisar({ tipo: 'altura', altura: h }); }
+    if (h !== ultima) { ultima = h; avisar({ tipo: 'altura', altura: h }); }
   }
   window.renovarWidget = function () { if (window.turnstile && id !== null) { window.turnstile.reset(id); } };
   window.falhouScript = function () { avisar({ tipo: 'falha' }); };
@@ -159,6 +163,7 @@ export function htmlDoWidget(siteKey: unknown, tema: unknown): string | null {
         sitekey: CHAVE,
         theme: TEMA,
         size: 'flexible',
+        appearance: 'interaction-only',
         language: 'pt-br',
         retry: 'never',
         'refresh-expired': 'manual',
@@ -210,14 +215,9 @@ export function erroHttpFatalDoWidget(url: unknown, status: unknown): boolean {
   return url === ORIGEM_DO_WIDGET || url === `${ORIGEM_DO_WIDGET}/` || url.startsWith(`https://${HOST_DO_DESAFIO}/turnstile/v0/api.js`);
 }
 
-/** Verificação ligada e sem token: o envio espera (o botão fica desabilitado, e o Enter nos campos também não envia). */
-export function aguardandoVerificacao(exigida: boolean, token: string | null): boolean {
+/** Verificação ligada e sem token: o envio espera o token (o botão fica carregando e envia quando ele chegar). */
+export function aguardandoVerificacao(exigida: boolean, token: string | null | undefined): boolean {
   return exigida && !token;
-}
-
-/** Rótulo do botão de envio: "Verificando…" enquanto espera o token (e o envio em curso mostra o próprio spinner). */
-export function rotuloDoEnvio(rotulo: string, aguardando: boolean, enviando: boolean): string {
-  return aguardando && !enviando ? TEXTO_VERIFICANDO : rotulo;
 }
 
 /** 400 `VERIFICACAO_HUMANA`: token ausente ou recusado (renovar o widget e conferir a configuração). */

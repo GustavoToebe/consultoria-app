@@ -11,4 +11,6 @@ export interface PropsVerificacaoHumana {
    * desligada, a saída de emergência do servidor) e solta o botão se não for mais exigida.
    */
   aoReconferir?: () => void;
+  /** `true` quando o widget desistiu e mostra o erro com "Tentar de novo" (ou a chave é inválida); `false` ao voltar a tentar. */
+  aoFalhar?: (falhou: boolean) => void;
 }
