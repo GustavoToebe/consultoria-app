@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileUp, House, Inbox, NotebookTabs, UsersRound, History, LifeBuoy, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileUp, House, Inbox, NotebookTabs, UsersRound, History, LifeBuoy, Smile, Store, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform } from 'react-native';
@@ -40,6 +40,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Planejamento', rotuloCurto: 'Planos', href: '/treinador/planejamento', caminho: '/treinador/planejamento', Icone: NotebookTabs },
   { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: Inbox, soLateral: true },
   { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: Wallet, soLateral: true },
+  { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
   { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: Store, soLateral: true },
   { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ChartColumn, soLateral: true },
   // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil continua no menu lateral.

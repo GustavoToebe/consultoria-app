@@ -56,4 +56,6 @@ export const CATALOGO_DE_EXEMPLO: PermissaoEquipe[] = [
   p('VITRINE_ALTERAR', 'Consultoria', 'Vitrine', 'Criar, editar, ordenar e apagar: itens da vitrine e fotos.'),
   p('CONTRATO_LER', 'Consultoria', 'Contratos', 'Consultar: modelos de contrato e contratos dos alunos (o texto leva CPF e endereço).', true),
   p('CONTRATO_ALTERAR', 'Consultoria', 'Contratos', 'Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.', true),
+  p('SATISFACAO_LER', 'Consultoria', 'Satisfação', 'Consultar: respostas, NPS e médias da pesquisa de satisfação (motivos e relatos dos alunos).', true),
+  p('SATISFACAO_ALTERAR', 'Consultoria', 'Satisfação', 'Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).', true),
 ];
