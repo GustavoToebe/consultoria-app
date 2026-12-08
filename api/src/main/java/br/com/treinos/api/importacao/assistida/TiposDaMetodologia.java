@@ -136,7 +136,10 @@ final class TiposDaMetodologia {
             return serie;
         }
         String codigo = codigoDe(serie.tipo(), config);
-        return codigo == null || codigo.equals(serie.tipo()) ? serie : serie.comTipo(codigo);
+        Serie comTipo = codigo == null || codigo.equals(serie.tipo()) ? serie : serie.comTipo(codigo);
+        // Top set sem carga lida: "acima da anterior" automático (antes da técnica, que poria CARGA_TRABALHO na nula).
+        return "TOP_SET".equals(codigo) && ConteudoTreino.NENHUMA.equals(comTipo.modo())
+                ? comTipo.comCarga(ConteudoTreino.Carga.de(ConteudoTreino.ACIMA_DA_ANTERIOR)) : comTipo;
     }
 
     private static String codigoDe(String texto, ConfiguracaoConsultoria config) {

@@ -1,6 +1,7 @@
 package br.com.treinos.api.receitas;
 
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
+import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ValidadorTreino;
 import org.junit.jupiter.api.Test;
@@ -91,7 +92,7 @@ class ReceitasPadraoTest {
         assertThat(comTopSet.get(0).carga().percentualMin()).isEqualByComparingTo("50");
         assertThat(comTopSet.get(1).carga().percentualMin()).isEqualByComparingTo("75");
         assertThat(comTopSet.get(2).carga().modo()).isEqualTo("CARGA_TRABALHO");
-        assertThat(comTopSet.get(3).carga().modo()).isEqualTo("NENHUMA");
+        assertThat(comTopSet.get(3).carga()).isEqualTo(Carga.de("ACIMA_DA_ANTERIOR"));
         assertThat(comTopSet.get(3).deTrabalho()).isFalse();
         assertThat(comTopSet.stream().filter(Serie::deTrabalho)).hasSize(1);
         assertThat(comTopSet.get(4).carga().modo()).isEqualTo("PERCENTUAL_WS");
