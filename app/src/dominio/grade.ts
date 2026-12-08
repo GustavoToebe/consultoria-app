@@ -25,3 +25,12 @@ export function colunasDosIndicadores(largura: number, fatorTexto = 1): 1 | 2 | 
 export function duasColunasCom(minimo: number, vao: number): (largura: number) => 1 | 2 {
   return (largura) => (largura >= 2 * minimo + vao ? 2 : 1);
 }
+
+/**
+ * Quantas colunas de pelo menos `minimo` px cabem na largura (com `vao` entre elas), de 1 até `maximo`: a grade que
+ * quebra linha quando o campo não cabe em vez de espremê-lo (auto-fit com mínimo por campo). Cada célula fica com
+ * `(largura - vãos) / colunas`, nunca abaixo do mínimo, salvo com 1 coluna num contêiner mais estreito que ele.
+ */
+export function colunasCabendo(minimo: number, vao: number, maximo: number): (largura: number) => number {
+  return (largura) => Math.max(1, Math.min(maximo, Math.floor((largura + vao) / (minimo + vao))));
+}

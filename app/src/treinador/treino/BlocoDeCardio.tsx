@@ -8,8 +8,9 @@ import { lerQuantidade, opcoesDeQuantidade } from '../../dominio/camposDaSerie';
 import {
   alterarIntervalado, avisoDoIntervaladoAntigo, avisoDoIntervaladoDesligado, avisoForaDaFaixa, comEsforco, definicaoDoProtocolo, esforcoDoBloco, lerTempo, modoDoBloco,
   mostraMedida, opcoesDeEsforco, opcoesDeTempo, padraoDoProtocolo, previaDoBloco, PROTOCOLOS, protocoloDoBloco, resumoDoBloco, ritmoTexto,
-  tempoCurto, textoDoAquecimento, trocarModoDoBloco, type CampoDeTempo, type EsforcoDoBloco,
+  MAIOR_TEXTO_DOS_TEMPOS, tempoCurto, textoDoAquecimento, trocarModoDoBloco, type CampoDeTempo, type EsforcoDoBloco,
 } from '../../dominio/cardio';
+import { colunasCabendo } from '../../dominio/grade';
 import { escalar } from '../../dominio/preferencias';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
@@ -21,6 +22,7 @@ import { Escolha } from '../../ui/Escolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { Grade } from '../../ui/Grade';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Texto } from '../../ui/Texto';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
@@ -37,9 +39,16 @@ const AJUDA_DO_TEMPO = 'Use 30 s, 1:30 ou 2 min, até 60 min.';
 /** Os campos que esta tela mostra; erro de outro campo (dado antigo) vai numa linha no fim, para nunca sumir. */
 const CAMPOS_NA_TELA = new Set(['duracaoMin', 'distanciaKm', 'ritmo', 'zona', 'esforcoMaximo', 'protocolo', 'aquecimentoSeg', 'desaquecimentoSeg',
   'intervalos.trabalhoSeg', 'intervalos.descansoSeg', 'intervalos.voltas']);
-/** Tempo e voltas: selects curtos "Digite ou escolha", como o descanso da série; o protocolo, até 320 px. */
-const LARGURA_DO_TEMPO = 168;
+/**
+ * Tempo e voltas: selects "Digite ou escolha", como o descanso da série; o protocolo, até 320 px. A largura mínima do campo
+ * vem do maior texto que ele mostra (`MAIOR_TEXTO_DOS_TEMPOS`, hoje "Sem desaquecimento") e do que o select gasta em volta
+ * dele (`EscolhaSuspensa`: padding, borda, espaço e a seta); sobra um pouco por letra, para as mais largas (m, q, ã).
+ */
 const LARGURA_DO_PROTOCOLO = 320;
+const LARGURA_POR_LETRA = 9.3; // fonte semibold de 15 px, ~0,62 em
+const CHROME_DO_SELECT = espaco(1.5) * 2 + 2 + espaco(1) + 18;
+const VAO_DOS_TEMPOS = espaco(2);
+const larguraMinimaDoTempo = (fatorTexto: number) => Math.ceil(MAIOR_TEXTO_DOS_TEMPOS.length * LARGURA_POR_LETRA * fatorTexto) + CHROME_DO_SELECT;
 
 /**
  * O bloco de cardio aberto (docs/planos/cardio-e-hiit.md, P2): o segmento Contínuo · Intervalado e os campos do modo. O
@@ -115,14 +124,15 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
   const definicao = definicaoDoProtocolo(protocolo);
   const mudar = (parte: Parameters<typeof alterarIntervalado>[1]) => aoMudar(alterarIntervalado(c, parte));
   const i = c.intervalos;
-  const largura = { width: escalar(LARGURA_DO_TEMPO, fatorTexto) };
+  const colunas = colunasCabendo(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
   const antigo = avisoDoIntervaladoAntigo(c);
   const faixa = avisoForaDaFaixa(c);
   const resumo = resumoDoBloco(c);
   const temRecuperacao = !!i?.descansoSeg || c.recuperacaoTipo != null;
   const tempo = (campo: CampoDeTempo, rotulo: string, valor: number | null | undefined, erro: string | undefined, aoEscolher: (v: number | null) => void) =>
-    <View style={largura}>
-      <EscolhaSuspensa<number | null> rotulo={rotulo} valor={valor ?? null} opcoes={opcoesDeTempo(campo, valor)}
+    <View>
+      {/* `linhasDoValor` 2: janela tão estreita que nem o mínimo cabe, o valor quebra em duas linhas em vez de cortar. */}
+      <EscolhaSuspensa<number | null> rotulo={rotulo} valor={valor ?? null} opcoes={opcoesDeTempo(campo, valor)} linhasDoValor={2}
         rotuloDaBusca="Digite ou escolha" textoVazio={AJUDA_DO_TEMPO}
         digitado={{ maxLength: 12, opcao: (t) => { const s = lerTempo(campo, t); return s != null ? { valor: s, rotulo: tempoCurto(s) } : null; } }}
         aoMudar={aoEscolher} />
@@ -146,19 +156,19 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
       <ErroDoCampo mensagem={erros.protocolo} />
     </Faixa>
     <Faixa titulo="Tempos e voltas">
-      <View style={estilos.linha}>
+      <Grade gap={VAO_DOS_TEMPOS} colunas={colunas} alinhar="inicio" ultimaLinha="esticar">
         {tempo('aquecimento', 'Aquecimento', c.aquecimentoSeg, erros.aquecimentoSeg, (aquecimentoSeg) => mudar({ aquecimentoSeg }))}
         {tempo('estimulo', 'Estímulo', i?.trabalhoSeg, erros['intervalos.trabalhoSeg'], (trabalhoSeg) => mudar({ intervalos: { trabalhoSeg } }))}
         {tempo('recuperacao', 'Recuperação', i?.descansoSeg, erros['intervalos.descansoSeg'], (descansoSeg) => mudar({ intervalos: { descansoSeg } }))}
-        <View style={largura}>
-          <EscolhaSuspensa<number | null> rotulo="Voltas" valor={i?.voltas ?? null} opcoes={opcoesDeQuantidade(i?.voltas ?? 0, 100)}
+        <View>
+          <EscolhaSuspensa<number | null> rotulo="Voltas" valor={i?.voltas ?? null} linhasDoValor={2} opcoes={opcoesDeQuantidade(i?.voltas ?? 0, 100)}
             rotuloDaBusca="Digite ou escolha" textoVazio="Digite um número de 1 a 100."
             digitado={{ maxLength: 3, opcao: (t) => { const n = lerQuantidade(t, 100); return n ? { valor: n, rotulo: String(n) } : null; } }}
             aoMudar={(voltas) => mudar({ intervalos: { voltas } })} />
           <ErroDoCampo mensagem={erros['intervalos.voltas']} />
         </View>
         {tempo('desaquecimento', 'Desaquecimento', c.desaquecimentoSeg, erros.desaquecimentoSeg, (desaquecimentoSeg) => mudar({ desaquecimentoSeg }))}
-      </View>
+      </Grade>
       {temRecuperacao
         ? <Escolha rotulo="Tipo da recuperação (opcional)" opcoes={RECUPERACOES} valor={c.recuperacaoTipo ?? null} limpavel
           aoMudar={(recuperacaoTipo) => mudar({ recuperacaoTipo })} />
