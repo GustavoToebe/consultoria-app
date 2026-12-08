@@ -17,6 +17,8 @@ const PRIMEIRO = NOMES[0];
 // shortcut: o ACESSO_TOTAL da base não tem estas (a revisão mostra "sem permissão para responder", a agenda não cria...); somadas aqui até a base as ter.
 const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
 const comRelogio = { preparar: fixarHoje, eu };
+const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'CONTRATO_LER', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
+const EU_RESTRITO = { permissoes: eu.permissoes.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) };
 const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
 const INSCRICOES = { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 4, EM_CONTATO: 3, EM_NEGOCIACAO: 2, ACEITA: 5, RECUSADA: 1, DESISTIU: 1 }, abertas: 9, todas: 16, retornosAtrasados: 1, retornosHoje: 2 } } };
 
@@ -40,6 +42,9 @@ export const ROTAS_A: RotaDoPainel[] = [
   })),
   // "Editar dados" aberto (08/12): o formulário tem arranjo próprio, que a leitura da aba não mede.
   { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (editando)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, api: apiDaFicha(), ...comRelogio, pronta: 'Dias para nova atualização (opcional)' },
+  // Perfil sem o financeiro, os contratos e os dados sensíveis (08/12): a coluna do meio das três fica vazia (`TRES_COLUNAS_SEM_O_MEIO`).
+  { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: 'Acesso ao app' },
+  { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível, editando)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: 'Dias para nova atualização (opcional)' },
   { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Cadastrar' },
   { arquivo: 'treinador/alunos/tags', nome: 'Tags dos alunos', caminho: '/treinador/alunos/tags', ...alunos, pronta: TAGS[0].nome },
 
@@ -75,5 +80,5 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
-    excecao: 'texto corrido de leitura: o termo fica em ~80 caracteres por linha (largura de leitura, 760 px), a sobra de uma área muito larga fica à direita', soASobra: true },
+    faixaAceitaEm: { '1920×1080 · recolhido': 'linhas curtas do fim dos parágrafos e o topo do cabeçalho deixam 96 px (o limite exato da medida) na borda direita; não é coluna vazia' } },
 ];
