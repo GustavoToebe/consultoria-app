@@ -1,8 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import {
-  CANAL_DO_TREINO_EM_ANDAMENTO, idDaNotificacaoFixa, idDoAvisoDeDescanso, type CanalDoAvisoDeDescanso, type PlanoDeNotificacoes, type ReacaoAoToque,
+  CANAL_DO_TREINO_EM_ANDAMENTO, idDaNotificacaoFixa, idDoAvisoDeDescanso, type CanalDoAvisoDeDescanso, type NotificacaoAoVivo, type PlanoDeNotificacoes,
+  type ReacaoAoToque,
 } from '../../dominio/treinoForaDoApp';
+import { mostrarFixaNativa, ouvirToqueNativo, removerFixaNativa } from './nativo';
 import { aplicarPlanoDeNotificacoes, ouvirToqueDoTreino, removerNotificacoesDoTreino } from './notificacoes';
 
 jest.mock('expo-notifications', () => ({
@@ -21,7 +23,17 @@ jest.mock('expo-notifications', () => ({
   AndroidNotificationPriority: { LOW: 'low' },
 }));
 
+// A fixa é do módulo nativo (`./nativo`, testado em `nativo.test.ts`): aqui só se confere o que a camada pede a ele.
+jest.mock('./nativo', () => ({
+  mostrarFixaNativa: jest.fn(() => true),
+  removerFixaNativa: jest.fn(),
+  ouvirToqueNativo: jest.fn(() => jest.fn()),
+}));
+
 const N = jest.mocked(Notifications);
+const mostrar = jest.mocked(mostrarFixaNativa);
+const removerNativa = jest.mocked(removerFixaNativa);
+const ouvirNativo = jest.mocked(ouvirToqueNativo);
 const agendados = () => N.scheduleNotificationAsync.mock.calls.map(([pedido]) => pedido);
 const cancelados = () => N.cancelScheduledNotificationAsync.mock.calls.map(([id]) => id);
 const dispensados = () => N.dismissNotificationAsync.mock.calls.map(([id]) => id);
@@ -34,12 +46,15 @@ const CANAL_ALTO: CanalDoAvisoDeDescanso = { id: 'fim-do-descanso-alta-som-media
 const CANAL_BARRA_MUDO: CanalDoAvisoDeDescanso = { id: 'fim-do-descanso-barra-mudo-sem', nome: 'Fim do descanso (só na barra, sem som, sem vibração)', importancia: 'PADRAO', som: false, vibracao: null };
 const em = (ms: number) => Date.now() + ms;
 
-function plano(sobra: Partial<PlanoDeNotificacoes> = {}): PlanoDeNotificacoes {
+function fixa(sobra: Partial<NotificacaoAoVivo> = {}): NotificacaoAoVivo {
   return {
-    fixa: { titulo: 'Supino reto', corpo: 'Série 2 de 4\n70 kg × 9', categoria: 'treino-com-botao' },
-    fim: null,
-    ...sobra,
+    modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 4', exercicio: 'Supino reto · 70 kg × 9', inicioDoTreinoMs: 1_000,
+    descansoTerminaEmMs: null, volume: '3.450 kg', corDeDestaque: '#F2050B', botoes: { concluirSerie: true, ajustarDescanso: false },
+    descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', aoTerminar: null, ...sobra,
   };
+}
+function plano(sobra: Partial<PlanoDeNotificacoes> = {}): PlanoDeNotificacoes {
+  return { fixa: fixa(), fim: null, ...sobra };
 }
 const comFim = (quandoMs: number, canal: CanalDoAvisoDeDescanso = CANAL_ALTO) => ({
   quandoMs, canal, conteudo: { titulo: 'Descanso acabou às 15:34', corpo: 'Próximo: Série 3 de 4 · Supino reto', categoria: 'fim-do-descanso' },
@@ -52,36 +67,31 @@ beforeEach(() => {
 });
 
 describe('notificação fixa', () => {
-  it('apresenta sticky, sem autoDismiss, sem som, no canal de importância baixa, com os botões da categoria', async () => {
-    const u = novoUsuario();
-    await aplicarPlanoDeNotificacoes(u, plano());
+  it('cria o canal de importância baixa e entrega a fixa ao módulo nativo, sem nada no expo-notifications', async () => {
+    const p = plano();
+    await aplicarPlanoDeNotificacoes(novoUsuario(), p);
     expect(N.setNotificationChannelAsync).toHaveBeenCalledWith(CANAL_DO_TREINO_EM_ANDAMENTO.id, {
       name: CANAL_DO_TREINO_EM_ANDAMENTO.nome, importance: 4, sound: null, enableVibrate: false,
     });
-    expect(agendados()).toEqual([{
-      identifier: idDaNotificacaoFixa(u),
-      content: {
-        title: 'Supino reto', body: 'Série 2 de 4\n70 kg × 9', data: { tipo: 'treino-fixa' }, sound: false,
-        sticky: true, autoDismiss: false, priority: 'low', categoryIdentifier: 'treino-com-botao',
-      },
-      trigger: { channelId: CANAL_DO_TREINO_EM_ANDAMENTO.id },
-    }]);
+    expect(mostrar).toHaveBeenCalledTimes(1);
+    expect(mostrar).toHaveBeenCalledWith(p.fixa);
+    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(N.setNotificationCategoryAsync).not.toHaveBeenCalled();
+    expect(removerNativa).not.toHaveBeenCalled();
   });
 
-  it('sem categoria no conteúdo, não leva botão', async () => {
-    await aplicarPlanoDeNotificacoes(novoUsuario(), plano({ fixa: { titulo: 'T', corpo: 'C', categoria: null } }));
-    expect(agendados()[0].content.categoryIdentifier).toBeUndefined();
-  });
-
-  it('plano.fixa nulo dispensa a notificação (agendada e apresentada) e uma segunda chamada nula não repete', async () => {
+  it('plano.fixa nulo tira a fixa nativa e a antiga do expo-notifications, e uma segunda chamada nula não repete', async () => {
     const u = novoUsuario();
     await aplicarPlanoDeNotificacoes(u, plano({ fixa: null }));
-    // o plano todo é nulo: as duas somem
+    expect(removerNativa).toHaveBeenCalledTimes(1);
+    expect(mostrar).not.toHaveBeenCalled();
+    // o plano todo é nulo: a fixa antiga e o aviso somem
     expect(cancelados().sort()).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)].sort());
     expect(dispensados().sort()).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)].sort());
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
     jest.clearAllMocks();
     await aplicarPlanoDeNotificacoes(u, plano({ fixa: null }));
+    expect(removerNativa).not.toHaveBeenCalled();
     expect(N.dismissNotificationAsync).not.toHaveBeenCalled();
   });
 
@@ -89,19 +99,19 @@ describe('notificação fixa', () => {
     const u = novoUsuario();
     await aplicarPlanoDeNotificacoes(u, plano());
     await aplicarPlanoDeNotificacoes(u, plano());
-    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    await aplicarPlanoDeNotificacoes(u, plano({ fixa: { titulo: 'Supino reto', corpo: 'Série 3 de 4', categoria: null } }));
-    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
-    await aplicarPlanoDeNotificacoes(u, plano({ fixa: { titulo: 'Supino reto', corpo: 'Série 3 de 4', categoria: null } }), { forcar: true });
-    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+    expect(mostrar).toHaveBeenCalledTimes(1);
+    const outra = plano({ fixa: fixa({ selo: 'Série 3 de 4' }) });
+    await aplicarPlanoDeNotificacoes(u, outra);
+    expect(mostrar).toHaveBeenCalledTimes(2);
+    expect(mostrar).toHaveBeenLastCalledWith(outra.fixa);
+    await aplicarPlanoDeNotificacoes(u, outra, { forcar: true });
+    expect(mostrar).toHaveBeenCalledTimes(3);
   });
 
   it('cada usuário tem a sua memória', async () => {
-    const a = novoUsuario();
-    const b = novoUsuario();
-    await aplicarPlanoDeNotificacoes(a, plano());
-    await aplicarPlanoDeNotificacoes(b, plano());
-    expect(agendados().map((p) => p.identifier)).toEqual([idDaNotificacaoFixa(a), idDaNotificacaoFixa(b)]);
+    await aplicarPlanoDeNotificacoes(novoUsuario(), plano());
+    await aplicarPlanoDeNotificacoes(novoUsuario(), plano());
+    expect(mostrar).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -162,6 +172,8 @@ describe('fim do descanso', () => {
     expect(cancelados()).toEqual([idDoAvisoDeDescanso(u)]);
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
     expect(dispensados()).toEqual([idDoAvisoDeDescanso(u)]);
+    expect(mostrar).not.toHaveBeenCalled();
+    expect(removerNativa).not.toHaveBeenCalled();
   });
 
   it('data que já passou não agenda nada', async () => {
@@ -174,10 +186,11 @@ it('muda só a parte que mudou: o fim novo não reapresenta a fixa igual', async
   const u = novoUsuario();
   await aplicarPlanoDeNotificacoes(u, plano());
   await aplicarPlanoDeNotificacoes(u, plano({ fim: comFim(em(60_000)) }));
-  expect(agendados().map((p) => p.identifier)).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)]);
+  expect(mostrar).toHaveBeenCalledTimes(1);
+  expect(agendados().map((p) => p.identifier)).toEqual([idDoAvisoDeDescanso(u)]);
 });
 
-it('registra as categorias uma vez por processo, antes de apresentar', async () => {
+it('registra a categoria do aviso uma vez por processo, antes de agendá-lo, e só quando há aviso', async () => {
   let modulo!: typeof import('./notificacoes');
   let notificacoes!: typeof Notifications;
   jest.isolateModules(() => {
@@ -187,12 +200,10 @@ it('registra as categorias uma vez por processo, antes de apresentar', async () 
     notificacoes = require('expo-notifications');
   });
   await modulo.aplicarPlanoDeNotificacoes('uc', plano());
+  expect(notificacoes.setNotificationCategoryAsync).not.toHaveBeenCalled();
   await modulo.aplicarPlanoDeNotificacoes('uc', plano({ fim: comFim(em(60_000)) }));
-  await modulo.aplicarPlanoDeNotificacoes('outro', plano(), { forcar: true });
-  expect(notificacoes.setNotificationCategoryAsync).toHaveBeenCalledTimes(2);
-  expect(notificacoes.setNotificationCategoryAsync).toHaveBeenCalledWith('treino-com-botao', [
-    { identifier: 'concluir-serie', buttonTitle: 'Concluir série', options: { opensAppToForeground: true } },
-  ]);
+  await modulo.aplicarPlanoDeNotificacoes('outro', plano({ fim: comFim(em(60_000)) }), { forcar: true });
+  expect(notificacoes.setNotificationCategoryAsync).toHaveBeenCalledTimes(1);
   expect(notificacoes.setNotificationCategoryAsync).toHaveBeenCalledWith('fim-do-descanso', [
     { identifier: 'proxima-serie', buttonTitle: 'Próxima série', options: { opensAppToForeground: true } },
     { identifier: 'mais-30', buttonTitle: '+30 s', options: { opensAppToForeground: false } },
@@ -202,34 +213,45 @@ it('registra as categorias uma vez por processo, antes de apresentar', async () 
 });
 
 describe('sem permissão do aparelho', () => {
-  it('não apresenta nem agenda nada, mas ainda remove o que existia, e depois da permissão apresenta', async () => {
+  it('não mostra nem agenda nada, mas ainda remove o que existia, e depois da permissão mostra', async () => {
     const u = novoUsuario();
     N.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true } as never);
     await aplicarPlanoDeNotificacoes(u, plano({ fim: comFim(em(60_000)) }));
+    expect(mostrar).not.toHaveBeenCalled();
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(removerNativa).toHaveBeenCalledTimes(1);
     expect(dispensados().sort()).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)].sort());
     N.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true } as never);
     await aplicarPlanoDeNotificacoes(u, plano({ fim: comFim(em(60_000)) }));
-    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+    expect(mostrar).toHaveBeenCalledTimes(1);
+    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 });
 
-it('removerNotificacoesDoTreino cancela e dispensa as duas e esquece o que foi aplicado', async () => {
+it('removerNotificacoesDoTreino tira a fixa nativa, cancela e dispensa a antiga e o aviso, e esquece o que foi aplicado', async () => {
   const u = novoUsuario();
   await aplicarPlanoDeNotificacoes(u, plano());
   jest.clearAllMocks();
   await removerNotificacoesDoTreino(u);
+  expect(removerNativa).toHaveBeenCalledTimes(1);
   expect(cancelados().sort()).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)].sort());
   expect(dispensados().sort()).toEqual([idDaNotificacaoFixa(u), idDoAvisoDeDescanso(u)].sort());
   await aplicarPlanoDeNotificacoes(u, plano());
-  expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  expect(mostrar).toHaveBeenCalledTimes(1);
 });
 
-it('falha do aparelho não rejeita e a próxima chamada tenta de novo', async () => {
+it('falha do canal ou do aviso não rejeita e a próxima chamada tenta de novo', async () => {
   const u = novoUsuario();
-  N.scheduleNotificationAsync.mockRejectedValueOnce(new Error('falhou'));
+  N.setNotificationChannelAsync.mockRejectedValueOnce(new Error('falhou'));
   await expect(aplicarPlanoDeNotificacoes(u, plano())).resolves.toBeUndefined();
+  expect(mostrar).not.toHaveBeenCalled();
   await aplicarPlanoDeNotificacoes(u, plano());
+  expect(mostrar).toHaveBeenCalledTimes(1);
+
+  const v = novoUsuario();
+  N.scheduleNotificationAsync.mockRejectedValueOnce(new Error('falhou'));
+  await expect(aplicarPlanoDeNotificacoes(v, plano({ fixa: null, fim: comFim(em(60_000)) }))).resolves.toBeUndefined();
+  await aplicarPlanoDeNotificacoes(v, plano({ fixa: null, fim: comFim(em(60_000)) }));
   expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
 });
 
@@ -255,29 +277,32 @@ describe('Expo Go no Android (sem expo-notifications)', () => {
 
 describe('toque', () => {
   type Ouvinte = (r: Notifications.NotificationResponse) => void;
-  const resposta = (acao: string, tipo: string | undefined, id = 'treinos:treino-em-andamento:u1', data = 1000) => ({
+  const ID_DO_AVISO = 'treinos:fim-do-descanso:u1';
+  const resposta = (acao: string, tipo: string | undefined, id = ID_DO_AVISO, data = 1000) => ({
     actionIdentifier: acao,
     notification: { date: data, request: { identifier: id, content: { data: tipo ? { tipo } : {} } } },
   }) as unknown as Notifications.NotificationResponse;
   const esperar = () => new Promise<void>((resolver) => setImmediate(resolver));
   const ouvinteRegistrado = () => N.addNotificationResponseReceivedListener.mock.calls[0][0] as Ouvinte;
 
-  it('converte o corpo e os botões e ignora o que não é do treino; limpa a última resposta ao tratar', async () => {
+  it('converte o corpo e os botões do aviso e ignora o que não é do treino; limpa a última resposta ao tratar', async () => {
     const recebidas: ReacaoAoToque[] = [];
     const parar = ouvirToqueDoTreino((r) => recebidas.push(r));
     await esperar();
     const ouvinte = ouvinteRegistrado();
-    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fixa'));
-    ouvinte(resposta('concluir-serie', 'treino-fixa'));
-    ouvinte(resposta('mais-30', 'treino-fim-do-descanso', 'treinos:fim-do-descanso:u1'));
+    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fim-do-descanso'));
+    ouvinte(resposta('proxima-serie', 'treino-fim-do-descanso'));
+    ouvinte(resposta('mais-30', 'treino-fim-do-descanso'));
     ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', undefined, 'compromisso'));
+    // a fixa antiga do expo-notifications não existe mais: o tipo dela é ignorado
+    ouvinte(resposta('concluir-serie', 'treino-fixa', 'treinos:treino-em-andamento:u1'));
     expect(recebidas).toEqual([{ tipo: 'ABRIR_NO_TREINO' }, { tipo: 'ABRIR_NO_TREINO' }, { tipo: 'MAIS_DESCANSO', segundos: 30 }]);
     expect(N.clearLastNotificationResponseAsync).toHaveBeenCalledTimes(3);
     parar();
   });
 
   it('partida a frio: trata a última resposta uma vez e não de novo se o ouvinte já a tratou', async () => {
-    const ultima = resposta('concluir-serie', 'treino-fixa', 'treinos:treino-em-andamento:frio', 5);
+    const ultima = resposta('proxima-serie', 'treino-fim-do-descanso', 'treinos:fim-do-descanso:frio', 5);
     N.getLastNotificationResponseAsync.mockResolvedValueOnce(ultima);
     const recebidas: ReacaoAoToque[] = [];
     const parar = ouvirToqueDoTreino((r) => recebidas.push(r));
@@ -298,8 +323,8 @@ describe('toque', () => {
     const parar = ouvirToqueDoTreino((r) => recebidas.push(r));
     await esperar();
     const ouvinte = ouvinteRegistrado();
-    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fixa', 'treinos:treino-em-andamento:rep', 9));
-    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fixa', 'treinos:treino-em-andamento:rep', 9));
+    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fim-do-descanso', 'treinos:fim-do-descanso:rep', 9));
+    ouvinte(resposta('expo.modules.notifications.actions.DEFAULT', 'treino-fim-do-descanso', 'treinos:fim-do-descanso:rep', 9));
     expect(recebidas).toHaveLength(2);
     parar();
   });
@@ -315,5 +340,25 @@ describe('toque', () => {
     ouvirToqueDoTreino(jest.fn())();
     await esperar();
     expect(N.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
+  });
+
+  it('toque na fixa nativa: corpo e "Concluir série" abrem, "+15 s" soma 15 s, "Pular descanso" pula, o resto é ignorado', () => {
+    const recebidas: ReacaoAoToque[] = [];
+    const parar = ouvirToqueDoTreino((r) => recebidas.push(r));
+    const tocar = ouvirNativo.mock.calls[0][0];
+    ['concluir-serie', 'abrir', 'mais-15', 'pular', 'desconhecida'].forEach(tocar);
+    expect(recebidas).toEqual([
+      { tipo: 'ABRIR_NO_TREINO' }, { tipo: 'ABRIR_NO_TREINO' }, { tipo: 'MAIS_DESCANSO', segundos: 15 }, { tipo: 'PULAR_DESCANSO' },
+    ]);
+    parar();
+  });
+
+  it('parar de ouvir também para de ouvir o módulo nativo', () => {
+    const pararNativo = jest.fn();
+    ouvirNativo.mockReturnValueOnce(pararNativo);
+    const parar = ouvirToqueDoTreino(jest.fn());
+    expect(pararNativo).not.toHaveBeenCalled();
+    parar();
+    expect(pararNativo).toHaveBeenCalledTimes(1);
   });
 });
