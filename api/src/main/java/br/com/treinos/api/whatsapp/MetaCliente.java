@@ -16,6 +16,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Chamada à Cloud API da Meta (Graph API), SEMPRE fora de transação: envia a mensagem por modelo (template) e lê os modelos da
@@ -29,7 +31,9 @@ class MetaCliente {
     /** Versão da Graph API na URL. shortcut: fixa no código, trocar quando a Meta aposentar a versão (não vale uma variável). */
     static final String VERSAO_DA_API = "v23.0";
     static final int LIMITE_DA_RESPOSTA = 64 * 1024;
+    static final int LIMITE_DA_RESPOSTA_TEMPLATES = 512 * 1024;
     static final int MODELOS_POR_CHAMADA = 250;
+    private static final Pattern PLACEHOLDER_VARIAVEL = Pattern.compile("\\{\\{([1-9][0-9]*)\\}\\}");
 
     /**
      * Códigos de erro da Meta que passam sozinhos (limite de taxa, instabilidade): tentam de novo. Qualquer outro erro 4xx da
@@ -61,6 +65,19 @@ class MetaCliente {
 
     /** Um modelo da conta da Meta: nome, idioma e a situação ({@code APPROVED}, {@code PENDING}, {@code REJECTED}...). */
     record ModeloDaMeta(String nome, String idioma, String situacao) {
+    }
+
+    /** Número conectado na Meta (exibição e nome verificado). {@code toString()} omite o telefone. */
+    record NumeroDaMeta(String numeroExibicao, String nomeVerificado) {
+        @Override
+        public String toString() {
+            return "NumeroDaMeta[...]";
+        }
+    }
+
+    /** Template aprovado ({@code APPROVED}) na conta da Meta com seus componentes textuais e maior índice {@code {{N}}} no corpo. */
+    record TemplateAprovadoDaMeta(String nome, String idioma, String categoria, String cabecalho, String corpo,
+                                  String rodape, int quantidadeVariaveis) {
     }
 
     private final WhatsAppProperties propriedades;
@@ -126,6 +143,95 @@ class MetaCliente {
         return modelos;
     }
 
+    /** Número conectado na Meta (display_phone_number e verified_name). */
+    NumeroDaMeta obterNumero(String token, String phoneNumberId) {
+        HttpRequest pedido = base(token, "/" + VERSAO_DA_API + "/" + phoneNumberId
+                + "?fields=display_phone_number,verified_name").GET().build();
+        JsonNode resposta = chamar(pedido, LIMITE_DA_RESPOSTA);
+        String numeroExibicao = textoOuNulo(resposta.path("display_phone_number").asString(""));
+        String nomeVerificado = textoOuNulo(resposta.path("verified_name").asString(""));
+        return new NumeroDaMeta(numeroExibicao, nomeVerificado);
+    }
+
+    /**
+     * Templates aprovados ({@code APPROVED}) da conta (WABA) com cabeçalho textual, corpo, rodapé e quantidade de variáveis
+     * ({@code {{1}}..{{N}}} no corpo). Usa limite ampliado de {@value #LIMITE_DA_RESPOSTA_TEMPLATES} bytes.
+     */
+    List<TemplateAprovadoDaMeta> listarTemplatesAprovados(String token, String wabaId) {
+        HttpRequest pedido = base(token, "/" + VERSAO_DA_API + "/" + wabaId
+                + "/message_templates?fields=name,language,status,category,components&limit=" + MODELOS_POR_CHAMADA)
+                .GET().build();
+        return interpretarTemplatesAprovados(chamar(pedido, LIMITE_DA_RESPOSTA_TEMPLATES));
+    }
+
+    static List<TemplateAprovadoDaMeta> interpretarTemplatesAprovados(JsonNode resposta) {
+        JsonNode dados = resposta.path("data");
+        if (!dados.isArray()) {
+            throw new FalhaNaMeta("RESPOSTA_INVALIDA", false);
+        }
+        List<TemplateAprovadoDaMeta> aprovados = new ArrayList<>();
+        for (JsonNode m : dados) {
+            if (!"APPROVED".equals(m.path("status").asString(""))) {
+                continue;
+            }
+            String nome = m.path("name").asString("").trim();
+            String idioma = m.path("language").asString("").trim();
+            if (nome.isEmpty() || idioma.isEmpty()) {
+                continue;
+            }
+            String categoria = textoOuNulo(m.path("category").asString(""));
+            String cabecalho = null;
+            String corpo = "";
+            String rodape = null;
+            JsonNode componentes = m.path("components");
+            if (componentes.isArray()) {
+                for (JsonNode c : componentes) {
+                    String tipo = c.path("type").asString("");
+                    if ("HEADER".equalsIgnoreCase(tipo)) {
+                        if ("TEXT".equalsIgnoreCase(c.path("format").asString(""))) {
+                            cabecalho = textoOuNulo(c.path("text").asString(""));
+                        }
+                    } else if ("BODY".equalsIgnoreCase(tipo)) {
+                        corpo = c.path("text").asString("");
+                    } else if ("FOOTER".equalsIgnoreCase(tipo)) {
+                        rodape = textoOuNulo(c.path("text").asString(""));
+                    }
+                }
+            }
+            aprovados.add(new TemplateAprovadoDaMeta(nome, idioma, categoria, cabecalho, corpo, rodape,
+                    contarVariaveis(corpo)));
+        }
+        return aprovados;
+    }
+
+    /** Maior índice {@code N} dos placeholders {@code {{1}}..{{N}}} no corpo (0 se não houver). */
+    static int contarVariaveis(String corpo) {
+        if (corpo == null || corpo.isEmpty()) {
+            return 0;
+        }
+        int maior = 0;
+        Matcher matcher = PLACEHOLDER_VARIAVEL.matcher(corpo);
+        while (matcher.find()) {
+            try {
+                int indice = Integer.parseInt(matcher.group(1));
+                if (indice > maior) {
+                    maior = indice;
+                }
+            } catch (NumberFormatException ignorado) {
+                // Índice fora do limite de int não é placeholder válido da Meta.
+            }
+        }
+        return maior;
+    }
+
+    private static String textoOuNulo(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpo = valor.trim();
+        return limpo.isEmpty() ? null : limpo;
+    }
+
     private HttpRequest.Builder base(String token, String caminho) {
         return HttpRequest.newBuilder(URI.create(propriedades.metaUrl() + caminho))
                 .timeout(Duration.ofSeconds(propriedades.timeoutSegundos())).header("Accept", "application/json")
@@ -134,12 +240,16 @@ class MetaCliente {
 
     /** Faz a chamada e devolve o JSON de uma resposta 2xx; o resto vira {@link FalhaNaMeta} com só o código. */
     private JsonNode chamar(HttpRequest pedido) {
+        return chamar(pedido, LIMITE_DA_RESPOSTA);
+    }
+
+    private JsonNode chamar(HttpRequest pedido, int limiteBytes) {
         HttpResponse<InputStream> resposta;
         byte[] corpo;
         try {
             resposta = http.send(pedido, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream entrada = resposta.body()) {
-                corpo = entrada.readNBytes(LIMITE_DA_RESPOSTA);
+                corpo = entrada.readNBytes(limiteBytes);
             }
         } catch (IOException e) {
             throw new FalhaNaMeta(e.getClass().getSimpleName(), false);

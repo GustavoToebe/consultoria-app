@@ -26,7 +26,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
-            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos");
+            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts");
 
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
@@ -34,7 +34,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      * como para os próprios alunos; a decisão de travar ou não fica com o Gustavo, registrada no plano).
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
-            "/agenda/eventos/{id}", "/inscricoes/modelos-de-mensagem/{id}",
+            "/agenda/eventos/{id}",
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}", "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",

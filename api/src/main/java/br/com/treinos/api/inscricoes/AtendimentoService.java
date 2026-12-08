@@ -3,6 +3,8 @@ package br.com.treinos.api.inscricoes;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditar;
+import br.com.treinos.api.comunicacao.layouts.LayoutEnvio;
+import br.com.treinos.api.comunicacao.layouts.LayoutEnvioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.inscricoes.Crm.AcaoDaMensagem;
 import br.com.treinos.api.inscricoes.Crm.Periodicidade;
@@ -43,20 +45,20 @@ public class AtendimentoService {
     static final int SEMELHANTES = 20;
 
     private final InscricaoRepository inscricoes;
-    private final ModeloDeMensagemRepository modelos;
+    private final LayoutEnvioRepository layouts;
     private final HistoricoDaInscricao historico;
     private final DetalheDaInscricao detalhes;
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
 
-    public AtendimentoService(InscricaoRepository inscricoes, ModeloDeMensagemRepository modelos,
+    public AtendimentoService(InscricaoRepository inscricoes, LayoutEnvioRepository layouts,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
                               PlanoComercialRepository planos, PagamentosProperties pagamentos,
                               br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
         this.escopo = escopo;
         this.inscricoes = inscricoes;
-        this.modelos = modelos;
+        this.layouts = layouts;
         this.historico = historico;
         this.detalhes = detalhes;
         this.planos = planos;
@@ -222,7 +224,7 @@ public class AtendimentoService {
         historico.atividade(id);
         Inscricao i = inscricoes.findById(id).orElseThrow(InscricaoService::naoEncontrada);
         String modelo = r.modeloId() == null ? "Mensagem livre"
-                : modelos.findById(r.modeloId()).map(ModeloDeMensagem::getNome).orElse("Mensagem livre");
+                : layouts.findById(r.modeloId()).map(LayoutEnvio::getNome).orElse("Mensagem livre");
         AcaoDaMensagem acao = r.acao();
         historico.registrar(i, TipoEvento.MENSAGEM_PREPARADA, null, acao.name(), modelo, quem);
     }
