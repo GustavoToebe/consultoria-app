@@ -131,10 +131,10 @@ for (const [largura, altura] of [[1920, 1080], [3440, 1440]] as const) {
       expect(p.y).toBeLessThanOrEqual(t.y);
       expect(t.y - p.y).toBeLessThanOrEqual(40);
       expect(p.height).toBeGreaterThan(altura / 2);
-      // O Resumo vai até o fim da tabela, em qualquer largura (sem faixa vazia depois dele).
+      // O Resumo vai até a seta que fecha a linha (20 px, mais o vão de 16 e o recuo de 12 da linha), em qualquer largura: sem faixa vazia depois dele.
       const fimDoResumo = cabecalhos[3].x + cabecalhos[3].width;
       expect(fimDoResumo).toBeLessThanOrEqual(t.x + t.width);
-      expect(fimDoResumo).toBeGreaterThan(t.x + t.width - 40);
+      expect(fimDoResumo).toBeGreaterThan(t.x + t.width - 72);
       await capturar(page, `${largura}-${tema.toLowerCase()}-sem-selecao`);
 
       // Login: sem objeto, o detalhe não mostra "Objeto —"; a origem fica.

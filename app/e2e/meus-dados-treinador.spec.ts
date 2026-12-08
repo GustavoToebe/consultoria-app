@@ -183,14 +183,13 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('1280: área menor que 1144 px, os cartões empilham à esquerda, cada um até 560 px', async ({ page }) => {
+test('1280: os dois cartões dividem a área, lado a lado, sem faixa vazia à direita', async ({ page }) => {
   await abrir(page, 1280);
-  // 1280 com o menu lateral aberto: área menor que 1144 px, então os cartões empilham, cada um até 560.
+  // Sem teto (regra "sem faixa vazia", 07/12): os cartões entram em colunas (`Alvenaria`) e juntos chegam à borda da área.
   const seus = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Seus dados' }) }).boundingBox();
   const senha = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Trocar senha' }) }).boundingBox();
   expect(seus && senha).toBeTruthy();
-  expect(seus!.width).toBeLessThanOrEqual(561);
-  expect(senha!.width).toBeLessThanOrEqual(561);
-  expect(Math.abs(seus!.x - senha!.x)).toBeLessThanOrEqual(1);
-  expect(senha!.y).toBeGreaterThan(seus!.y + seus!.height);
+  expect(senha!.x).toBeGreaterThanOrEqual(seus!.x + seus!.width);
+  const direitaDaArea = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(direitaDaArea - (senha!.x + senha!.width)).toBeLessThanOrEqual(48);
 });

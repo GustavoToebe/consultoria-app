@@ -521,14 +521,14 @@ for (const largura of [390, 1280]) {
   });
 }
 
-/** Teto da largura útil do assistente (`MolduraDoAssistente.LARGURA_DO_ASSISTENTE`). */
-const LARGURA_DO_ASSISTENTE = 1280;
+/** O teto que o assistente tinha (1280): desde a regra "sem faixa vazia" (07/12) a coluna ocupa a área toda, só com o respiro da `Tela`. */
+const TETO_ANTIGO_DO_ASSISTENTE = 1280;
 
 // Moldura da planilha completa (30/11): o rodapé encosta no fim da janela em toda etapa (curta ou longa), é opaco e nada do
 // conteúdo fica sob ele; o título, as etapas, o conteúdo e os botões ficam no mesmo teto centralizado; o aviso sobe acima
 // do rodapé e o balão do ⓘ abre por cima do conteúdo.
 for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
-  test(`planilha completa (30/11): rodapé no fim da janela, nada sob ele e largura útil limitada em ${largura}px`, async ({ page }) => {
+  test(`planilha completa (30/11): rodapé no fim da janela, nada sob ele e largura útil toda a área em ${largura}px`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await preparar(page, largura, { analise: ANALISE_FASE2 });
     await page.setViewportSize({ width: largura, height: altura });
     await page.goto('/treinador/importacao/planilha-completa');
@@ -548,10 +548,10 @@ for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
       });
       const c = (await coluna.boundingBox())!;
       expect(c.y + c.height).toBeLessThanOrEqual(r.y + 0.5);
-      // Teto centralizado na área, e as etapas e o botão principal nas mesmas bordas da coluna.
+      // A coluna ocupa a área (respiro de 16, 48 na ultralarga de cada lado, sem teto), e as etapas e o botão principal ficam nas mesmas bordas dela.
       const area = (await page.getByTestId('area-do-assistente').boundingBox())!;
-      expect(c.width).toBeLessThanOrEqual(LARGURA_DO_ASSISTENTE + 0.5);
-      if (largura === 2560) expect(c.width).toBeGreaterThan(LARGURA_DO_ASSISTENTE - 1);
+      expect(area.width - c.width).toBeLessThanOrEqual(2 * 48 + 1);
+      if (largura === 2560) expect(c.width).toBeGreaterThan(TETO_ANTIGO_DO_ASSISTENTE);
       expect(Math.abs((c.x + c.width / 2) - (area.x + area.width / 2))).toBeLessThanOrEqual(1);
       const etapas = (await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!;
       expect(Math.abs(etapas.x - c.x)).toBeLessThanOrEqual(1);
