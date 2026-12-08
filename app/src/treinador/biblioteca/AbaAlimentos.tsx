@@ -3,7 +3,7 @@ import { Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { alterarAlimento, criarAlimento, gruposDoCatalogo, inativarAlimento, listarAlimentos } from '../../api/rotas';
+import { alterarAlimento, criarAlimento, gruposDoCatalogo, inativarAlimento, inativarAlimentosEmLote, listarAlimentos } from '../../api/rotas';
 import type { Alimento, AlimentoRequest, UnidadeAlimento } from '../../api/tipos';
 import {
   AJUDA_FC,
@@ -50,6 +50,8 @@ import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { normalizar } from '../treino/FolhaBiblioteca';
 import { colunasDaGrade, larguraDaCelula, VAO_DA_GRADE, type ColunasDaGrade } from './gradeDoAlimento';
+import { BarraDaSelecaoDaBiblioteca, BotaoSelecionar, CaixaDoItem } from './SelecaoDaBiblioteca';
+import { useSelecaoDaBiblioteca } from './useSelecaoDaBiblioteca';
 
 export const UNIDADES: { valor: UnidadeAlimento; rotulo: string }[] = [
   { valor: 'g', rotulo: 'g' },
@@ -221,6 +223,9 @@ export function AbaAlimentos() {
     return true;
   });
 
+  // Modo Selecionar: a busca e os filtros (locais) limpam a marcação; "Selecionar todos" marca a lista filtrada, na ordem da tela.
+  const s = useSelecaoDaBiblioteca(JSON.stringify([termo, ...[gruposMarcados, unidadesMarcadas, fontesMarcadas, coccaoMarcadas].map((m) => [...m])]));
+
   const confirmarInativar = () => {
     const alvo = inativar;
     setInativar(null);
@@ -238,7 +243,10 @@ export function AbaAlimentos() {
     <Cartao
       titulo="Alimentos da biblioteca"
       descricao="Os alimentos que você escolhe ao montar a dieta, com os valores por quantidade-base."
-      acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><Botao rotulo="Novo alimento" Icone={Plus} aoTocar={() => setEditando('novo')} /></Permitido>}>
+      acoes={<Permitido codigo="BIBLIOTECA_ALTERAR">
+        {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
+        {s.selecionando ? null : <Botao rotulo="Novo alimento" Icone={Plus} aoTocar={() => setEditando('novo')} />}
+      </Permitido>}>
       <BarraDeFiltros busca={{ rotulo: 'Buscar alimento', placeholder: 'Nome do alimento', valor: busca, aoMudar: setBusca }}
         valor={filtros} aoAplicar={setFiltros} limpo={SEM_FILTROS} chips={chips}
         aoTirar={(chave) => setFiltros((f) => ({ ...f, [chave]: new Set<string>() }))} painelLateral={{ titulo: 'Filtros de alimentos' }}
@@ -271,11 +279,16 @@ export function AbaAlimentos() {
         </>
       ) : null}
       {lista.length ? <LegendaDosAlimentos /> : null}
-      {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (
+      {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (s.selecionando ? (
+        <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+          inicio={<CaixaDoItem s={s} id={a.id} nome={a.nome} />} marcado={s.marcados.has(a.id)} aoTocarTextos={() => s.alternar(a.id)} />
+      ) : (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
           acoesAoLado
           acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${a.nome}`} aoTocar={() => setEditando(a)} /></Permitido>} />
-      ))}</ListaEmColunas> : null}
+      )))}</ListaEmColunas> : null}
+      <BarraDaSelecaoDaBiblioteca s={s} aba="alimentos" totalDoFiltro={lista.length} aoSelecionarTodos={() => s.marcarTodos(lista.map((a) => a.id))}
+        enviar={inativarAlimentosEmLote} depois={recarregar} />
       {editando ? (
         <FolhaAlimento
           inicial={editando === 'novo' ? null : editando}

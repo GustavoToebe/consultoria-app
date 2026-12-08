@@ -222,6 +222,12 @@ public class BibliotecaService {
         exercicioAtivo(id).inativar();
     }
 
+    @Transactional
+    public void inativarExercicios(List<UUID> ids) {
+        InativacaoEmLote.inativar(ids, exercicios::findAllById, Exercicio::isAtivo, Exercicio::inativar,
+                "Exercício não encontrado.");
+    }
+
     /**
      * {@code naBiblioteca} compara o nome como a importação ({@link #nomeNaBiblioteca}, sobre {@code nomesAtivos}, já da
      * consultoria pelo {@code @TenantId}): o selo "Já na biblioteca" e o filtro dizem exatamente o que a importação ignoraria.
@@ -421,6 +427,13 @@ public class BibliotecaService {
     @Transactional
     public void inativarAlimento(UUID id) {
         alimentoAtivo(id).inativar();
+    }
+
+    /** Como o DELETE de um: qualquer tipo (alimento ou suplemento). */
+    @Transactional
+    public void inativarAlimentos(List<UUID> ids) {
+        InativacaoEmLote.inativar(ids, alimentos::findAllById, Alimento::isAtivo, Alimento::inativar,
+                "Alimento não encontrado.");
     }
 
     @Transactional(readOnly = true)

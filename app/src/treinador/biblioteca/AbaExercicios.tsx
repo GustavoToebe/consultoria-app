@@ -3,7 +3,7 @@ import { Ellipsis, Merge, Pencil, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { inativarExercicio, listarExercicios, listarExerciciosPagina, TAMANHO_DA_PAGINA_DE_EXERCICIOS } from '../../api/rotas';
+import { inativarExercicio, inativarExerciciosEmLote, listarExercicios, listarExerciciosPagina, TAMANHO_DA_PAGINA_DE_EXERCICIOS } from '../../api/rotas';
 import type { Exercicio } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
@@ -20,6 +20,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { comContagemDasModalidades } from '../../dominio/painelDeExercicios';
+import { LIMITE_DA_SELECAO, paginaDepoisDeTirar } from '../../dominio/selecaoDaBiblioteca';
 import { gruposDaConsulta, marcadosExistentes } from '../../dominio/selecaoMultiplaSuspensa';
 import {
   chipsDosExercicios, coincideComABusca, contagemDosGrupos, midiaParaApi, modalidadesExistentes, opcoesDeModalidade,
@@ -30,6 +31,8 @@ import { LegendaDasModalidades, LinhaDoExercicio, PainelDeExercicios } from './M
 import { FolhaOrganizarGruposMusculares } from './FolhaOrganizarGruposMusculares';
 import { ImportarDePlanilha } from './ImportarDePlanilha';
 import { FolhaExercicio } from './FolhaExercicio';
+import { BarraDaSelecaoDaBiblioteca, BotaoSelecionar, CaixaDoItem } from './SelecaoDaBiblioteca';
+import { useSelecaoDaBiblioteca } from './useSelecaoDaBiblioteca';
 
 const estilos = StyleSheet.create({
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
@@ -55,8 +58,10 @@ export function AbaExercicios() {
   const imagem = midiaParaApi(filtros.imagem);
   // Chave própria da página: a 'biblioteca-exercicios' é da lista inteira, usada em outras telas.
   const chave = JSON.stringify(['biblioteca-exercicios-pagina', pagina, buscaAtrasada, gruposEscolhidos, modalidadesEscolhidas, video, imagem]);
-  const { dados, erro, carregando, recarregar } = useCarregar(chave, () =>
-    listarExerciciosPagina({ texto: buscaAtrasada, grupos: gruposEscolhidos, modalidades: modalidadesEscolhidas, video, imagem, pagina }));
+  const consulta = { texto: buscaAtrasada, grupos: gruposEscolhidos, modalidades: modalidadesEscolhidas, video, imagem };
+  const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregar(chave, () => listarExerciciosPagina({ ...consulta, pagina }));
+  // Modo Selecionar: busca (a digitada e a que já foi ao servidor) e filtros limpam a marcação; trocar de página mantém.
+  const s = useSelecaoDaBiblioteca(JSON.stringify([busca.trim(), consulta]));
   const [editando, setEditando] = useState<Exercicio | 'novo' | null>(null);
   const [inativar, setInativar] = useState<Exercicio | null>(null);
   // Guardar a lista de grupos da resposta durante o render (não em efeito): a próxima consulta já sai com os grupos certos.
@@ -94,6 +99,19 @@ export function AbaExercicios() {
   // Todos os filtros vão à API: trocar qualquer um volta à primeira página.
   const mudarFiltros = (novos: FiltrosDeExercicios) => { setFiltros(novos); setPagina(0); };
 
+  // "Selecionar todos" cobre todas as páginas do filtro: uma consulta só, com os mesmos filtros, até o limite do lote.
+  const filtroPendente = dadosDeOutraChave || busca.trim() !== buscaAtrasada;
+  const selecionarTodos = () => {
+    if (total <= lista.length) s.marcarTodos(lista.map((e) => e.id));
+    else s.coletar(() => listarExerciciosPagina({ ...consulta, pagina: 0, tamanho: LIMITE_DA_SELECAO }).then((p) => p.itens.map((e) => e.id)));
+  };
+  const depoisDeTirar = (tirados: number) => {
+    const nova = paginaDepoisDeTirar(pagina, total, tirados, TAMANHO_DA_PAGINA_DE_EXERCICIOS);
+    if (nova !== pagina) setPagina(nova);
+    else recarregar();
+    listaInteira.recarregar();
+  };
+
   const confirmarInativar = () => {
     const alvo = inativar;
     setInativar(null);
@@ -115,8 +133,14 @@ export function AbaExercicios() {
       titulo="Exercícios da biblioteca"
       descricao="Os exercícios que você escolhe ao montar o treino, com vídeo quando houver."
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR">
-        <Botao rotulo="Novo exercício" Icone={Plus} aoTocar={() => editar('novo')} />
-        <IconeBotao Icone={Ellipsis} moldura rotulo="Ações dos exercícios" aoTocar={() => setMenu(true)} />
+        {s.selecionando || total > 0 ? <BotaoSelecionar s={s} /> : null}
+        {/* Na seleção, "Novo" e o ⋯ saem: não competem com a ação de tirar. */}
+        {s.selecionando ? null : (
+          <>
+            <Botao rotulo="Novo exercício" Icone={Plus} aoTocar={() => editar('novo')} />
+            <IconeBotao Icone={Ellipsis} moldura rotulo="Ações dos exercícios" aoTocar={() => setMenu(true)} />
+          </>
+        )}
       </Permitido>}>
       <BarraDeFiltros busca={{ rotulo: 'Buscar exercício', placeholder: 'Nome ou grupo', valor: busca, aoMudar: mudarBusca }}
         valor={aplicados} aoAplicar={mudarFiltros} limpo={SEM_FILTROS_DE_EXERCICIOS} chips={chips}
@@ -134,8 +158,13 @@ export function AbaExercicios() {
       ) : null}
       {lista.length ? <LegendaDasModalidades modalidades={modalidadesExistentes(lista)} /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((e) => (
-        <LinhaDoExercicio key={e.id} exercicio={e} ampliavel
-          acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${e.nome}`} aoTocar={() => editar(e)} /></Permitido>} />
+        s.selecionando ? (
+          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel antes={<CaixaDoItem s={s} id={e.id} nome={e.nome} />}
+            marcado={s.marcados.has(e.id)} aoTocarTextos={() => s.alternar(e.id)} />
+        ) : (
+          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel
+            acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${e.nome}`} aoTocar={() => editar(e)} /></Permitido>} />
+        )
       ))}</ListaEmColunas> : null}
       {total > TAMANHO_DA_PAGINA_DE_EXERCICIOS ? (
         <View style={estilos.paginacao}>
@@ -169,6 +198,8 @@ export function AbaExercicios() {
         aoConfirmar={confirmarInativar}
         aoCancelar={() => setInativar(null)}
       />
+      <BarraDaSelecaoDaBiblioteca s={s} aba="exercicios" totalDoFiltro={total} aoSelecionarTodos={selecionarTodos}
+        motivoDoSelecionarTodos={filtroPendente ? 'Carregando o filtro novo.' : undefined} enviar={inativarExerciciosEmLote} depois={depoisDeTirar} />
       {menu ? (
         <FolhaDeAcoes titulo="Ações dos exercícios" aoFechar={() => setMenu(false)} acoes={[{
           rotulo: 'Organizar grupos musculares', detalhe: 'Junte variações como “Ombro” e “Ombros” num nome só.', Icone: Merge,
