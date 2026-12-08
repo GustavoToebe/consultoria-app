@@ -105,6 +105,8 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 /** Próximo passo da consultoria ainda sem alunos (o `inicioTreinador` não fala disso: só conta pendências). */
+/** Quanto as medidas dos blocos ficam paradas antes de a arrumação das colunas ser congelada. */
+const ESPERA_PARA_CONGELAR_MS = 250;
 const PASSO_SEM_ALUNOS = { texto: 'Nenhum aluno ainda. Cadastre o primeiro para começar.', acao: 'Cadastrar aluno' };
 
 const numero = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -382,15 +384,23 @@ export default function InicioTreinador() {
     }))
     .filter((b): b is NonNullable<typeof b> => b !== null);
   const porId = new Map(blocos.map((b) => [b.id, b]));
-  // Colunas independentes (sem vão vertical): a altura de cada bloco é medida e o próximo vai para a coluna mais baixa. Só
-  // vale o que foi medido com todos carregados, para os blocos não trocarem de coluna a cada resposta que chega.
+  // Colunas independentes (sem vão vertical): a altura de cada bloco é medida e o próximo vai para a coluna mais baixa.
+  // A arrumação é CONGELADA (08/12, o Início piscava sem parar): com todos carregados e as medidas paradas por um instante,
+  // as alturas valem até mudar a arrumação pedida (colunas, blocos, tamanhos). Se valessem sempre, o bloco que troca de
+  // coluna é recriado, muda de altura (o gráfico volta vazio), e a troca se realimenta.
   const [medidas, setMedidas] = useState<Partial<Record<BlocoDoPainelId, number>>>({});
-  const [alturas, setAlturas] = useState<Partial<Record<BlocoDoPainelId, number>>>({});
+  const [congeladas, setCongeladas] = useState<{ chave: string; alturas: Partial<Record<BlocoDoPainelId, number>> } | null>(null);
   const aoMedirBloco = useCallback((id: BlocoDoPainelId, altura: number) => setMedidas((m) => (m[id] === altura ? m : { ...m, [id]: altura })), []);
   const algumCarregando = blocos.some((b) => b.carregando);
-  // Ajuste durante o desenho (padrão do React para estado derivado): sem efeito, sem um quadro com as alturas velhas.
-  if (!algumCarregando && alturas !== medidas) setAlturas(medidas);
-  const segmentos = empilharEmColunas(blocos.map((b) => b.id), colunas, painel.tamanhos, alturas);
+  const chaveDoArranjo = `${colunas}|${blocos.map((b) => b.id).join(',')}|${JSON.stringify(painel.tamanhos ?? {})}`;
+  const chaveCongelada = congeladas?.chave;
+  useEffect(() => {
+    if (algumCarregando || chaveCongelada === chaveDoArranjo) return undefined;
+    // Enquanto espera, a arrumação anterior fica parada: os blocos não se movem e as medidas assentam.
+    const t = setTimeout(() => setCongeladas({ chave: chaveDoArranjo, alturas: medidas }), ESPERA_PARA_CONGELAR_MS);
+    return () => clearTimeout(t);
+  }, [algumCarregando, chaveCongelada, chaveDoArranjo, medidas]);
+  const segmentos = empilharEmColunas(blocos.map((b) => b.id), colunas, painel.tamanhos, congeladas?.alturas ?? {});
   const esperandoTodos = verPainel && fonteTodos.situacao === 'carregando';
 
   const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios()

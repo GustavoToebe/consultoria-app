@@ -22,15 +22,16 @@ export function ColunasDoInicio({ segmentos, ordem, renderBloco, aoMedir }: {
   const envolver = (id: BlocoDoPainelId) => <BlocoMedido key={id} id={id} posicao={ordem.indexOf(id)} aoMedir={aoMedir}>{renderBloco(id)}</BlocoMedido>;
   return (
     <View testID="inicio-colunas" style={estilos.raiz}>
-      {segmentos.map((s) => {
+      {segmentos.map((s, i) => {
         if (s.tipo === 'largo') return <LinhaDeBlocos key={`largo:${s.id}`}>{envolver(s.id)}</LinhaDeBlocos>;
-        const chave = s.colunas.map((c) => c.join('+')).join('|');
+        // Chaves pela posição (08/12): trocar a arrumação não recria o segmento nem a coluna, só o bloco que muda de coluna.
+        const chave = `colunas:${i}`;
         if (s.colunas.length === 1) {
           return <View key={chave} style={estilos.coluna}>{s.colunas[0].map((id) => <LinhaDeBlocos key={id}>{envolver(id)}</LinhaDeBlocos>)}</View>;
         }
         return (
           <LinhaDeBlocos key={chave} style={estilos.segmento}>
-            {s.colunas.map((ids) => <View key={ids[0]} testID="inicio-coluna" style={estilos.coluna}>{ids.map(envolver)}</View>)}
+            {s.colunas.map((ids, c) => <View key={c} testID="inicio-coluna" style={estilos.coluna}>{ids.map(envolver)}</View>)}
           </LinhaDeBlocos>
         );
       })}
