@@ -47,6 +47,8 @@ async function abrir(page: Page, largura: number, perfil: Perfil, caminho = '/tr
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /consultoria': { corpo: CONSULTORIA },
+    'GET /consultoria/contratos': { corpo: { prazoDias: null } },
+    'GET /contratos': { corpo: [] },
     'GET /contratos/modelos': { corpo: [] },
   });
   await page.goto(caminho);
@@ -106,6 +108,7 @@ test('Contratos (1280 e 390): com CONTRATO_LER e a chave, o item abre dentro (12
   await item(page, 'Contratos').click();
   await expect(page).toHaveURL(/\/configuracoes\/contratos$/);
   await expect(h1(page)).toHaveText('Contratos');
+  await page.getByRole('tab', { name: 'Modelos e regras' }).click();
   await expect(page.getByText('Ainda não há modelo de contrato. Peça a quem administra a consultoria.')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/treinador/configuracoes');

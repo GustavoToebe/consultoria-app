@@ -37,6 +37,7 @@ async function abrir(page: Page, { permissoes = PERMISSOES_TREINADOR, lista = AN
     ...(await sessao(page, TREINADOR, { permissoes, perfil: { id: 'p1', nome: 'Treinador', acessoTotal: false } })),
     'GET /painel': { corpo: PAINEL },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /layouts/ativos': { corpo: [] },
     'GET /alunos/aniversariantes': (_p, route) => route.fulfill(falhar?.()
       ? { status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Falha.').corpo) }
       : { contentType: 'application/json', body: JSON.stringify(lista) }),
@@ -126,7 +127,7 @@ for (const largura of [390, 1280]) {
     expect(await com.evaluate((e) => !!e.closest('a'))).toBe(false);
     await com.click();
     await expect.poll(abertas).toEqual([
-      `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
+      `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
     ]);
     // Antes do dia (amanhã): o botão também está lá, com a mesma mensagem.
     await page.getByRole('button', { name: 'Dar parabéns a Aluno Fictício Dois pelo WhatsApp' }).click();

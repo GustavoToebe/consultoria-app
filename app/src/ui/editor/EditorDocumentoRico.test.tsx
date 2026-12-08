@@ -6,6 +6,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
   EditorDocumentoRico,
   PreviaFolhaDocumento,
+  sanitizarHtmlEditor,
   type EditorInserivelHandle,
 } from './EditorDocumentoRico';
 
@@ -141,5 +142,23 @@ describe('EditorDocumentoRico e PreviaFolhaDocumento', () => {
     const textoLegado = extrairTexto(r.toJSON());
     expect(textoLegado).toContain('Mariana');
     expect(textoLegado).toContain('Silva');
+  });
+
+  it('sanitizarHtmlEditor bloqueia XSS (javascript:, svg onload, details ontoggle e reconstrução aninhada)', () => {
+    expect(sanitizarHtmlEditor('<a href="javascript:alert(1)">Clique</a>', true)).not.toContain('javascript:');
+    expect(sanitizarHtmlEditor('<a href="javascript:alert(1)">Clique</a>', true)).not.toContain('<a');
+    expect(sanitizarHtmlEditor('<a href="https://overtraining.app/plano" onclick="alert(1)">Abrir</a>', true)).toBe(
+      '<a href="https://overtraining.app/plano" rel="noopener noreferrer">Abrir</a>',
+    );
+    expect(sanitizarHtmlEditor('<a href="https://overtraining.app/plano">Abrir</a>', false)).toBe('Abrir');
+    expect(sanitizarHtmlEditor('<svg onload=alert(1)><script>alert(2)</script></svg><p data-align="center" onclick="x()">Ok</p>', true)).toBe(
+      '<p data-align="center">Ok</p>',
+    );
+    expect(sanitizarHtmlEditor('<details open ontoggle="alert(1)">Oi</details>', true)).toBe('Oi');
+    const aninhado = sanitizarHtmlEditor('<i><img src=x>mg src=x onerror=alert(1)></i>', true);
+    expect(aninhado).not.toContain('<img');
+    expect(aninhado).not.toContain('<script');
+    const scriptAninhado = sanitizarHtmlEditor('<scr<x>ipt>alert(1)</scr<x>ipt>', true);
+    expect(scriptAninhado).not.toContain('<script');
   });
 });

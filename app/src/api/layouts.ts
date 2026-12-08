@@ -10,7 +10,7 @@ export interface LayoutDeEnvio {
   conteudo: string;
   metaModeloNome: string | null;
   metaModeloIdioma: string | null;
-  metaVariaveis: string[];
+  metaVariaveis: string[] | null;
   ativo: boolean;
   padrao: boolean;
   versao: number;
@@ -110,8 +110,14 @@ export const criarLayout = (corpo: LayoutRequest) =>
 export const atualizarLayout = (id: string, corpo: LayoutRequest) =>
   requisicao<LayoutDeEnvio>(`/layouts/${encodeURIComponent(id)}`, { metodo: 'PUT', corpo });
 
-export const definirLayoutPadrao = (id: string) =>
-  requisicao<LayoutDeEnvio>(`/layouts/${encodeURIComponent(id)}/padrao`, { metodo: 'POST' });
+export const definirLayoutPadrao = (id: string, versao?: number) =>
+  requisicao<LayoutDeEnvio>(
+    `/layouts/${encodeURIComponent(id)}/padrao${versao !== undefined ? `?versao=${encodeURIComponent(String(versao))}` : ''}`,
+    { metodo: 'POST' },
+  );
 
-export const excluirLayout = (id: string) =>
-  requisicao<void>(`/layouts/${encodeURIComponent(id)}`, { metodo: 'DELETE' });
+export const excluirLayout = (id: string, versao?: number) =>
+  requisicao<void>(
+    `/layouts/${encodeURIComponent(id)}${versao !== undefined ? `?versao=${encodeURIComponent(String(versao))}` : ''}`,
+    { metodo: 'DELETE' },
+  );

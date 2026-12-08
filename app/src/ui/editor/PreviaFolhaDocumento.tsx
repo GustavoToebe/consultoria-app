@@ -7,7 +7,7 @@ import { Texto } from '../Texto';
 import { TextoFormatado } from '../TextoFormatado';
 
 export interface PreviaFolhaDocumentoProps {
-  conteudo: string;
+  conteudo: string | null | undefined;
   titulo?: string;
   consultoriaNome?: string | null;
   assuntoEmail?: string | null;
@@ -162,9 +162,10 @@ export function PreviaFolhaDocumento({
 }: PreviaFolhaDocumentoProps) {
   const { cores, modo } = useTema();
   const escuro = modo === 'ESCURO';
+  const conteudoSeguro = conteudo ?? '';
 
-  const ehHtml = useMemo(() => pareceHtmlDocumento(conteudo), [conteudo]);
-  const blocos = useMemo(() => (ehHtml ? parsearBlocos(conteudo) : []), [conteudo, ehHtml]);
+  const ehHtml = useMemo(() => pareceHtmlDocumento(conteudoSeguro), [conteudoSeguro]);
+  const blocos = useMemo(() => (ehHtml ? parsearBlocos(conteudoSeguro) : []), [conteudoSeguro, ehHtml]);
 
   const fundoFolha = escuro ? cores.superficie2 : '#FFFFFF';
   const corTextoFolha = escuro ? cores.texto : '#141413';
@@ -301,7 +302,7 @@ export function PreviaFolhaDocumento({
     return null;
   };
 
-  const vazio = !conteudo.trim();
+  const vazio = !conteudoSeguro.trim();
 
   return (
     <View style={estilos.wrapper}>
@@ -340,7 +341,7 @@ export function PreviaFolhaDocumento({
         ) : ehHtml ? (
           <View style={estilos.corpo}>{blocos.map((b, i) => renderizarBloco(b, i))}</View>
         ) : (
-          <TextoFormatado texto={conteudo} selecionavel={selecionavel} />
+          <TextoFormatado texto={conteudoSeguro} selecionavel={selecionavel} />
         )}
       </View>
     </View>

@@ -46,7 +46,9 @@ export interface EditorDocumentoRicoProps {
   aoMudar: (html: string) => void;
   permitirLinks?: boolean;
   limite?: number;
+  maxLength?: number;
   erro?: string | null;
+  ajuda?: string;
   desabilitado?: boolean;
   rotulo?: string;
   placeholder?: string;
@@ -65,16 +67,124 @@ function escaparTextoHtml(texto: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function higienizarHtmlBasico(html: string, permitirLinks: boolean): string {
-  let limpo = html
-    .replace(/<(script|style|iframe|object|embed|svg|img)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|svg|img)\b[^>]*\/?>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+const TAGS_PERMITIDAS = new Set([
+  'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
+  'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'hr',
+]);
+const TAGS_VAZIAS = new Set(['br', 'hr']);
+const TAGS_BLOCO_ALINHAMENTO = new Set(['p', 'h1', 'h2', 'h3', 'li', 'blockquote']);
+const TAGS_DESCARTAR_CONTEUDO = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'noscript', 'template',
+]);
+const ALINHAMENTOS_PERMITIDOS = new Set(['left', 'center', 'right']);
 
-  if (!permitirLinks) {
-    limpo = limpo.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
+function extrairAtributo(atributos: string, nomeAlvo: string): string | null {
+  const re = new RegExp(`(?:^|\\s)${nomeAlvo}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>` + '`' + `]+))`, 'i');
+  const m = re.exec(atributos);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null;
+}
+
+/**
+ * Sanitizador HTML em whitelist estrita (caractere a caractere):
+ * - Permite apenas tags de formatação/estrutura listadas + `data-align` (`left|center|right`)
+ *   e `<a>` somente quando `permitirLinks` e `href` inicia estritamente com `https://`.
+ * - Descarta por completo o conteúdo de `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<svg>`, `<noscript>`, `<template>`.
+ * - Remove qualquer outra tag (`<img>`, `<details>`, etc.) e todo atributo `on*` / `javascript:` / `data:`.
+ * - Escapa `<` soltos ou malformados para `&lt;`, impedindo reconstrução de tags por aninhamento.
+ */
+export function sanitizarHtmlEditor(html: string, permitirLinks: boolean): string {
+  const saida: string[] = [];
+  let i = 0;
+  const n = html.length;
+  let descartandoTag: string | null = null;
+
+  while (i < n) {
+    const ch = html[i];
+    if (ch !== '<') {
+      if (!descartandoTag) saida.push(ch);
+      i += 1;
+      continue;
+    }
+
+    const fim = html.indexOf('>', i + 1);
+    if (fim === -1) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const interior = html.slice(i + 1, fim);
+    // Se houver outro '<' dentro antes de '>', o primeiro '<' é solto (ex.: `<scr<x>ipt>`): escapa e avança só 1.
+    if (interior.includes('<')) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const match = /^\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)\b([\s\S]*)$/.exec(interior);
+    if (!match) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const fechamento = match[1] === '/';
+    const tag = match[2].toLowerCase();
+    const atributos = match[3] ?? '';
+
+    if (descartandoTag) {
+      if (fechamento && tag === descartandoTag) {
+        descartandoTag = null;
+      }
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_DESCARTAR_CONTEUDO.has(tag)) {
+      const autoFechada = /\/\s*$/.test(atributos);
+      if (!fechamento && !autoFechada) {
+        descartandoTag = tag;
+      }
+      i = fim + 1;
+      continue;
+    }
+
+    if (tag === 'a') {
+      if (permitirLinks) {
+        if (fechamento) {
+          saida.push('</a>');
+        } else {
+          const hrefBruto = (extrairAtributo(atributos, 'href') ?? '').trim();
+          if (/^https:\/\/[^\s"'<>]+$/i.test(hrefBruto)) {
+            saida.push(`<a href="${escaparTextoHtml(hrefBruto)}" rel="noopener noreferrer">`);
+          }
+        }
+      }
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_PERMITIDAS.has(tag)) {
+      if (TAGS_VAZIAS.has(tag)) {
+        if (!fechamento) saida.push(`<${tag}>`);
+      } else if (fechamento) {
+        saida.push(`</${tag}>`);
+      } else if (TAGS_BLOCO_ALINHAMENTO.has(tag)) {
+        const align = (extrairAtributo(atributos, 'data-align') ?? '').trim().toLowerCase();
+        if (ALINHAMENTOS_PERMITIDOS.has(align)) {
+          saida.push(`<${tag} data-align="${align}">`);
+        } else {
+          saida.push(`<${tag}>`);
+        }
+      } else {
+        saida.push(`<${tag}>`);
+      }
+    }
+
+    i = fim + 1;
   }
-  return limpo;
+
+  return saida.join('');
 }
 
 const PODE_WYSIWYG = Platform.OS === 'web' && typeof document !== 'undefined';
@@ -86,13 +196,16 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       aoMudar,
       permitirLinks = false,
       limite = 50_000,
+      maxLength,
       erro,
+      ajuda,
       desabilitado = false,
       rotulo = 'Conteúdo do documento',
       placeholder = 'Escreva o conteúdo do documento...',
     },
     ref,
   ) {
+    const limiteEfetivo = maxLength ?? limite;
     const { cores } = useTema();
     const [modoCodigo, setModoCodigo] = useState(!PODE_WYSIWYG);
     const [foco, setFoco] = useState(false);
@@ -115,14 +228,14 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     useEffect(() => {
       if (!emModoVisualWeb || !divEditavelRef.current) return;
       if (divEditavelRef.current.innerHTML !== valor && ultimoHtmlWebRef.current !== valor) {
-        divEditavelRef.current.innerHTML = higienizarHtmlBasico(valor, permitirLinks);
+        divEditavelRef.current.innerHTML = sanitizarHtmlEditor(valor, permitirLinks);
       }
       ultimoHtmlWebRef.current = valor;
     }, [emModoVisualWeb, permitirLinks, valor]);
 
     const sincronizarDoDivWeb = () => {
       if (!divEditavelRef.current) return;
-      const higienizado = higienizarHtmlBasico(divEditavelRef.current.innerHTML, permitirLinks);
+      const higienizado = sanitizarHtmlEditor(divEditavelRef.current.innerHTML, permitirLinks);
       ultimoHtmlWebRef.current = higienizado;
       aoMudar(higienizado);
     };
@@ -253,7 +366,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       selecaoRef.current = e.nativeEvent.selection;
     };
 
-    const excedeu = valor.length > limite;
+    const excedeu = valor.length > limiteEfetivo;
     const corBorda = erro || excedeu ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
 
     const botoesBarra = [
@@ -322,7 +435,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
             {rotulo}
           </Texto>
           <Texto variante="pequeno" numerico cor={excedeu ? cores.perigo : cores.textoSuave}>
-            {`${formatarInteiro(valor.length)} / ${formatarInteiro(limite)}`}
+            {`${formatarInteiro(valor.length)} / ${formatarInteiro(limiteEfetivo)}`}
           </Texto>
         </View>
 
@@ -487,7 +600,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
                 ref: (el: HTMLElement | null) => {
                   divEditavelRef.current = el;
                   if (el && el.innerHTML !== valor) {
-                    el.innerHTML = higienizarHtmlBasico(valor, permitirLinks);
+                    el.innerHTML = sanitizarHtmlEditor(valor, permitirLinks);
                   }
                 },
                 contentEditable: !desabilitado,
@@ -547,8 +660,9 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
 
         {erro ? <MensagemDeErro erro={erro} /> : null}
         {!erro && excedeu ? (
-          <MensagemDeErro erro={`O documento excede o limite de ${formatarInteiro(limite)} caracteres.`} />
+          <MensagemDeErro erro={`O documento excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
         ) : null}
+        {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
       </View>
     );
   },

@@ -146,7 +146,7 @@ export function ConteudoDoContrato({
           ) : (
             <View style={estilos.bloco}>
               <Texto variante="bloco" nivel={3}>Texto do contrato</Texto>
-              <PreviaFolhaDocumento conteudo={d.texto} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel />
+              <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel />
             </View>
           )}
         </>

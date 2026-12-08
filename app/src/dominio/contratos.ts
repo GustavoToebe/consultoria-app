@@ -286,16 +286,74 @@ export function linhasDeEvidencia(e: {
 // ---- texto do contrato em HTML (comprovante) ----
 
 const TAGS_HTML_PERMITIDAS = new Set(['p', 'h1', 'h2', 'h3', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote', 'hr', 'br']);
-const PARECE_HTML_RICO = /<\/?(?:p|h[1-3]|strong|b|em|i|u|s|ul|ol|li|blockquote|hr|br)\b[^>]*>/i;
+const TAGS_HTML_VAZIAS = new Set(['br', 'hr']);
+const TAGS_HTML_DESCARTAR = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'noscript', 'template']);
+/** Só trata como HTML rico quando o documento começa por uma tag estrutural de bloco (nunca por `<b>` solto no meio do texto). */
+const PARECE_HTML_RICO = /^\s*<(?:p|h[1-3]|ul|ol|blockquote)\b[^>]*>/i;
 
 function sanitizarHtmlDoComprovante(html: string): string {
-  const semBlocosPerigosos = html.replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1>/gi, '');
-  return semBlocosPerigosos.replace(/<(\/?)([a-zA-Z0-9]+)(?:\s[^>]*)?(\/?)>/g, (_m, fechando: string, nomeBruto: string, auto: string) => {
-    const nome = nomeBruto.toLowerCase();
-    if (!TAGS_HTML_PERMITIDAS.has(nome)) return '';
-    if (nome === 'br' || nome === 'hr') return `<${nome}>`;
-    return fechando ? `</${nome}>` : `<${nome}${auto ? '' : ''}>`;
-  });
+  const saida: string[] = [];
+  let i = 0;
+  const n = html.length;
+  let descartandoTag: string | null = null;
+
+  while (i < n) {
+    const ch = html[i];
+    if (ch !== '<') {
+      if (!descartandoTag) saida.push(ch);
+      i += 1;
+      continue;
+    }
+
+    const fim = html.indexOf('>', i + 1);
+    if (fim === -1) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const interior = html.slice(i + 1, fim);
+    if (interior.includes('<')) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const match = /^\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)\b([\s\S]*)$/.exec(interior);
+    if (!match) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const fechamento = match[1] === '/';
+    const tag = match[2].toLowerCase();
+    const atributos = match[3] ?? '';
+
+    if (descartandoTag) {
+      if (fechamento && tag === descartandoTag) descartandoTag = null;
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_HTML_DESCARTAR.has(tag)) {
+      if (!fechamento && !/\/\s*$/.test(atributos)) descartandoTag = tag;
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_HTML_PERMITIDAS.has(tag)) {
+      if (TAGS_HTML_VAZIAS.has(tag)) {
+        if (!fechamento) saida.push(`<${tag}>`);
+      } else {
+        saida.push(fechamento ? `</${tag}>` : `<${tag}>`);
+      }
+    }
+
+    i = fim + 1;
+  }
+
+  return saida.join('');
 }
 
 /**

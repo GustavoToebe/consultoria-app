@@ -222,8 +222,8 @@ export function EditorModeloDeContrato({
       valor={texto}
       aoMudar={(t) => { setTexto(t); setErros((e) => ({ ...e, texto: undefined })); }}
       erro={erros.texto}
-      maxLength={LIMITES_DO_CONTRATO.textoDoModelo}
-      ajuda="Formate o contrato visualmente e insira tags pelo painel ao lado."
+      limite={LIMITES_DO_CONTRATO.textoDoModelo}
+      placeholder="Formate o contrato visualmente e insira tags pelo painel ao lado."
       desabilitado={!editavel}
     />
   );
@@ -314,7 +314,7 @@ export function EditorModeloDeContrato({
 
       {!editavel ? (
         <Cartao titulo="Documento">
-          <PreviaFolhaDocumento conteudo={atual?.texto} titulo={atual?.nome} consultoriaNome={marca?.nome} selecionavel />
+          <PreviaFolhaDocumento conteudo={atual?.texto ?? ''} titulo={atual?.nome} consultoriaNome={marca?.nome} selecionavel />
         </Cartao>
       ) : tresColunas ? (
         <View style={estilos.tresColunas}>

@@ -400,7 +400,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               aoMudar={setConteudo}
               erro={erroDe('conteudo')}
               desabilitado={!podeAlterar}
-              maxLength={4096}
+              limite={4096}
               placeholder="Escreva a mensagem e clique nas tags ao lado para inserir..."
             />
           </View>
@@ -442,7 +442,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                 erro={erroDe('conteudo')}
                 desabilitado={!podeAlterar}
                 permitirLinks={tipoEnvio === 'EMAIL'}
-                maxLength={50000}
+                limite={50000}
               />
             </View>
             <View style={largo ? estilos.colPrevia : null}>

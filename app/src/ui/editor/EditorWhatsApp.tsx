@@ -25,7 +25,9 @@ export interface EditorWhatsAppProps {
   valor: string;
   aoMudar: (texto: string) => void;
   limite?: number;
+  maxLength?: number;
   erro?: string | null;
+  ajuda?: string;
   desabilitado?: boolean;
   rotulo?: string;
   placeholder?: string;
@@ -48,13 +50,16 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
       valor,
       aoMudar,
       limite = 4096,
+      maxLength,
       erro,
+      ajuda,
       desabilitado = false,
       rotulo = 'Mensagem do WhatsApp',
       placeholder = 'Escreva a mensagem usando as tags ao lado...',
     },
     ref,
   ) {
+    const limiteEfetivo = maxLength ?? limite;
     const { cores } = useTema();
     const [foco, setFoco] = useState(false);
     const selecaoRef = useRef<{ start: number; end: number }>({
@@ -100,7 +105,7 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
       selecaoRef.current = e.nativeEvent.selection;
     };
 
-    const excedeu = valor.length > limite;
+    const excedeu = valor.length > limiteEfetivo;
     const corBorda = erro || excedeu ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
 
     return (
@@ -113,7 +118,7 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
             variante="pequeno"
             numerico
             cor={excedeu ? cores.perigo : cores.textoSuave}>
-            {`${formatarInteiro(valor.length)} / ${formatarInteiro(limite)}`}
+            {`${formatarInteiro(valor.length)} / ${formatarInteiro(limiteEfetivo)}`}
           </Texto>
         </View>
 
@@ -174,8 +179,9 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
 
         {erro ? <MensagemDeErro erro={erro} /> : null}
         {!erro && excedeu ? (
-          <MensagemDeErro erro={`A mensagem excede o limite de ${formatarInteiro(limite)} caracteres.`} />
+          <MensagemDeErro erro={`A mensagem excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
         ) : null}
+        {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
       </View>
     );
   },

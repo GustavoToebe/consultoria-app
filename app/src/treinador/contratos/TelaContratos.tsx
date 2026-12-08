@@ -3,8 +3,11 @@ import { Ellipsis, ExternalLink, FileSignature, Plus, Sparkles } from 'lucide-re
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import { arquivarModeloDeContrato, listarModelosDeContrato, type ModeloDeContrato } from '../../api/contratos';
-import { LARGURA_DO_PRAZO, minimoDaColunaDosModelos, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
+import {
+  arquivarModeloDeContrato, listarContratosDaConsultoria, listarModelosDeContrato,
+  type ContratoDaConsultoriaResumo, type ModeloDeContrato, type SituacaoDoContrato,
+} from '../../api/contratos';
+import { LARGURA_DO_PRAZO, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoSignatario, seloDoContrato } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
@@ -25,7 +28,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Tela } from '../../ui/Tela';
@@ -34,7 +37,6 @@ import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { ListaEmColunas } from '../ListaEmColunas';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { EditorModeloDeContrato } from './EditorModeloDeContrato';
 import { CartaoPrazoParaAssinar, usePrazoParaAssinar } from './PrazoParaAssinar';
@@ -60,15 +62,11 @@ const metadadosDoEnviado = (c: ContratoDaConsultoriaResumo) => [
 ].join(' · ');
 
 /**
- * Configurações › Contratos (`docs/planos/contrato-digital-telas.md`, tela A). Lê com `CONTRATO_LER`; cria, edita, vê a
- * prévia e arquiva com `CONTRATO_ALTERAR`. Com a chave da plataforma desligada (ou o 503 `CONTRATOS_INDISPONIVEL`) a tela
- * diz que o recurso não está ativo e não chama a API. Desenho das telas largas (`dominio/arranjoDosContratos`, refeito em 08/12,
- * sem faixa vazia): a partir de 1280 de área, em cima "Modelos de contrato" na largura toda, com os modelos em até três colunas;
- * embaixo, uma linha com "Prazo para assinar" (440) e, ao lado, "Campos que o app preenche" em grade, os dois da mesma altura
- * (antes o prazo ficava numa coluna própria, curta, com ~480 px vazios embaixo). Abaixo de 1280, uma coluna: modelos, prazo,
- * campos. Sem teto próprio (30/11): na largura "Automática" o bloco enche a área; na "Limitada", para nos 1800 da `Tela`. O
- * salvar do prazo é o `RodapeDeSalvar`, logo abaixo do cartão do prazo, na coluna dele. `embutida`: aberta dentro de
- * Configurações, sem seta nem trilha.
+ * Negócio › Contratos (`/treinador/contratos`).
+ * Duas abas:
+ * - "Contratos enviados": visão geral da consultoria com busca, filtro de situação e atalho direto para a aba Contratos do aluno.
+ * - "Modelos e regras": modelos da consultoria (com atalhos de 1 clique para os 3 modelos prontos) + Prazo para assinar.
+ * Ao criar/editar um modelo, abre o `EditorModeloDeContrato` em tela ampla (3 colunas no desktop).
  */
 export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   const { pode, contratosHabilitados } = useSessao();
@@ -157,23 +155,84 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   );
 }
 
-/**
- * Modelos, prazo e campos, nesta ordem no DOM (leitor de tela e Tab) e na tela. Lado a lado (a partir de 1280 de área): os
- * modelos em cima, na largura toda; embaixo, o prazo (440, com o salvar) e os campos (`fim`) na mesma linha, que estica os dois
- * até a mesma altura (`stretch`: o último cartão de cada coluna cresce, `PREENCHER`). Empilhado: os três, um embaixo do outro.
- * A mesma árvore nos dois arranjos (só o estilo muda): cruzar os 1280 não remonta a folha aberta nem o campo dos dias. Não é a
- * `PrincipalComApoio` porque ela põe `overflow: auto` no apoio, que cortaria o balão do ⓘ do prazo. `zIndex` 1 na coluna do
- * prazo: o balão do ⓘ que passar da base dela fica por cima do que vier depois (toda `View` da web é contexto de empilhamento).
- */
-function Colunas({ principal, apoio, fim }: { principal: ReactNode; apoio: ReactNode; fim: ReactNode }) {
+function AbaContratosEnviados() {
+  const [situacao, setSituacao] = useState<FiltroSituacao>('TODOS');
+  const [busca, setBusca] = useState('');
+  const buscaAtrasada = useAtrasado(busca.trim(), 300);
+  const situacaoFiltro: SituacaoDoContrato | null = situacao === 'TODOS' ? null : situacao;
+  const chave = `contratos-consultoria:${situacao}:${buscaAtrasada}`;
+  const carga = useCarregar(chave, () => listarContratosDaConsultoria({ situacao: situacaoFiltro, busca: buscaAtrasada || undefined }));
+  const contratos = carga.dados ?? [];
+
+  return (
+    <Cartao titulo="Contratos enviados">
+      <View style={estilos.filtros}>
+        <View style={estilos.campoBusca}>
+          <Campo
+            rotulo="Buscar por aluno ou título"
+            valor={busca}
+            aoMudar={setBusca}
+            placeholder="Digite o nome do aluno ou título do contrato"
+          />
+        </View>
+        <Escolha
+          rotulo="Situação"
+          valor={situacao}
+          aoMudar={setSituacao}
+          opcoes={[
+            { valor: 'TODOS' as const, rotulo: 'Todos' },
+            { valor: 'PENDENTE' as const, rotulo: 'Pendentes' },
+            { valor: 'ASSINADO' as const, rotulo: 'Assinados' },
+            { valor: 'CANCELADO' as const, rotulo: 'Cancelados' },
+          ]}
+        />
+      </View>
+
+      {carga.erro && !carga.dados ? (
+        <MensagemErro texto={erroDeConexao(carga.erro) ? TEXTO_SEM_INTERNET : textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} />
+      ) : !carga.dados ? (
+        <Esqueleto texto="Carregando contratos enviados" cartoes={2} />
+      ) : contratos.length === 0 ? (
+        <Vazio
+          Icone={FileSignature}
+          texto={busca.trim() || situacao !== 'TODOS'
+            ? 'Nenhum contrato encontrado com estes filtros.'
+            : 'Nenhum contrato enviado ainda. Gere um contrato pela ficha do aluno.'}
+        />
+      ) : (
+        <ListaDeLinhas>
+          {contratos.map((c) => {
+            const selo = seloDoContrato(c);
+            return (
+              <LinhaDaLista
+                key={c.id}
+                titulo={c.alunoNome}
+                metadados={metadadosDoEnviado(c)}
+                selos={[selo]}
+                acoes={(
+                  <Botao
+                    rotulo="Abrir na ficha"
+                    rotuloAcessivel={`Abrir contratos de ${c.alunoNome}`}
+                    tipo="secundario"
+                    Icone={ExternalLink}
+                    aoTocar={() => router.push(`/treinador/alunos/${encodeURIComponent(c.alunoId)}?aba=contratos` as never)}
+                  />
+                )}
+              />
+            );
+          })}
+        </ListaDeLinhas>
+      )}
+    </Cartao>
+  );
+}
+
+function Colunas({ principal, apoio }: { principal: ReactNode; apoio: ReactNode }) {
   const lado = prazoAoLado(useAreaDaTela().largura);
   return (
-    <View style={estilos.empilhado}>
-      {principal}
-      <View style={lado ? estilos.ladoALado : estilos.empilhado}>
-        <View style={[lado ? estilos.apoio : estilos.empilhado, estilos.porCima]}>{apoio}</View>
-        <View style={lado ? estilos.campos : null}>{fim}</View>
-      </View>
+    <View style={lado ? estilos.ladoALado : estilos.empilhado}>
+      <View style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
+      <View style={[lado ? estilos.apoio : estilos.empilhado, estilos.porCima]}>{apoio}</View>
     </View>
   );
 }
@@ -190,8 +249,7 @@ function CartaoModelos({
   aoTrocarModelo: (m: ModeloDeContrato) => void;
 }) {
   const { avisar } = useAviso();
-  // Nas telas largas os modelos ganham colunas (a linha com o nome numa ponta e o botão na outra, a 2000 px, vira item compacto).
-  const minimoDaColuna = minimoDaColunaDosModelos(useAreaDaTela().largura);
+  const { cores } = useTema();
   const modelos = lista.dados ?? [];
   const ativos = modelos.filter((m) => !m.arquivadoEm).sort(porNome);
   const arquivados = modelos.filter((m) => m.arquivadoEm).sort(porNome);
@@ -287,11 +345,12 @@ function CartaoModelos({
     return (
       <View style={estilos.conteudoModelos}>
         {alerta ? <Alerta tom="perigo" texto={alerta} /> : null}
-        {ativos.length ? <ListaEmColunas minimo={minimoDaColuna}>{ativos.map(linha)}</ListaEmColunas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
+        {atalhosProntos}
+        {ativos.length ? <ListaDeLinhas>{ativos.map(linha)}</ListaDeLinhas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
         {arquivados.length ? (
           <View style={estilos.arquivados}>
             <SecaoRecolhivel titulo={`Arquivados (${arquivados.length})`} aberta={secoes.estaAberta('arquivados')} aoMudar={() => secoes.alternar('arquivados')}>
-              <ListaEmColunas minimo={minimoDaColuna}>{arquivados.map(linha)}</ListaEmColunas>
+              <ListaDeLinhas>{arquivados.map(linha)}</ListaDeLinhas>
             </SecaoRecolhivel>
           </View>
         ) : null}
@@ -332,10 +391,9 @@ function CartaoModelos({
 const estilos = StyleSheet.create({
   bloco: { width: '100%', gap: espaco(3) },
   porCima: { zIndex: 1 },
-  // `stretch`: prazo e campos, de alturas parecidas, terminam juntos (nenhuma faixa vazia embaixo do mais curto).
-  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DOS_CONTRATOS },
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CONTRATOS },
+  principal: { flex: 1, minWidth: 0, gap: espaco(3) },
   apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, gap: espaco(3) },
-  campos: { flex: 1, minWidth: 0 },
   empilhado: { gap: espaco(3) },
   filtros: { gap: espaco(1.5), marginBottom: espaco(2) },
   campoBusca: { maxWidth: 480 },
