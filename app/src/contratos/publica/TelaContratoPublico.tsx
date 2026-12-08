@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { LIMITES_DO_CONTRATO } from '../../api/contratos';
 import {
-  abrirContratoPublico, arquivoDoContratoPublico, assinarContratoPublico, consultarContratoPublico, type ContratoPublicoAberto,
+  abrirContratoPublico, arquivoDoContratoPublico, assinarContratoPublico, consultarContratoPublico, paginaDoContratoPublico, type ContratoPublicoAberto,
   type ContratoPublicoAssinado, type ContratoPublicoConsulta,
 } from '../../api/contratosPublicos';
 import { mascaraCpf } from '../../dominio/cadastroDoAluno';
@@ -19,18 +19,19 @@ import { Botao } from '../../ui/Botao';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
+import { PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta } from '../../ui/Estados';
 import { errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { BotaoPublico, TelaPublica } from '../../ui/TelaPublica';
 import { Texto } from '../../ui/Texto';
-import { TextoFormatado } from '../../ui/TextoFormatado';
 import { NUMERICO } from '../../ui/tipografia';
 import { useSemFragmentoNoEndereco } from '../../ui/useSemFragmentoNoEndereco';
 import { baixarComprovanteDoResponsavel } from '../comprovante';
 import { ROTULO_DO_PDF, VERBO_DO_PDF } from '../abrirPdf';
 import { useAbrirPdf } from '../useAbrirPdf';
+import { VisualizadorPdf } from '../VisualizadorPdf';
 
 /** Onde a página está. Um estado só (não três booleanos): cada fase traz o que ela mostra. */
 type Fase =
@@ -242,12 +243,22 @@ export function TelaContratoPublico() {
           {caixaDeAlerta}
           <Cartao titulo="Contrato">
             {ehPdf ? (
-              <View style={estilos.formulario}>
-                <Texto>{`O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
-                <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" cheio carregando={pdf.abrindo} aoTocar={pdf.abrir} />
-              </View>
+              aberto.paginasPdf && aberto.paginasPdf > 0 ? (
+                <VisualizadorPdf
+                  totalPaginas={aberto.paginasPdf}
+                  carregarPagina={(pagina) => paginaDoContratoPublico(codigo, fase.cpf, pagina)}
+                  aoBaixarPdf={pdf.abrir}
+                  baixandoPdf={pdf.abrindo}
+                  titulo={aberto.titulo}
+                />
+              ) : (
+                <View style={estilos.formulario}>
+                  <Texto>{`O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
+                  <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" cheio carregando={pdf.abrindo} aoTocar={pdf.abrir} />
+                </View>
+              )
             ) : (
-              <TextoFormatado texto={aberto.texto} selecionavel />
+              <PreviaFolhaDocumento conteudo={aberto.texto ?? ''} titulo={aberto.titulo} consultoriaNome={consulta.consultoria.nome} selecionavel />
             )}
           </Cartao>
           <Cartao titulo="Assinatura">

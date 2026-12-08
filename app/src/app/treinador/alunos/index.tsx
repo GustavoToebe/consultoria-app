@@ -30,7 +30,7 @@ import { SeletoresDosFiltrosDeAlunos } from '../../../treinador/SeletoresDosFilt
 import { SelosETagsDaLinha, useMaisTagsDaLinha } from '../../../treinador/SelosETagsDaLinha';
 import { rotuloDasTagsNaLinha } from '../../../treinador/tags/textosDasTags';
 import { BarraDeFiltros } from '../../../ui/BarraDeFiltros';
-import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { BarraDeLote } from '../../../ui/BarraDeLote';
 import { ManutencaoColetiva } from '../../../treinador/alunos/ManutencaoColetiva';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
@@ -77,7 +77,7 @@ export default function Alunos() {
   const [coletando, setColetando] = useState(false);
   // Sobe a cada mudança de busca, filtro ou saída da seleção: a coleta que volta depois disso é descartada.
   const geracaoDaSelecao = useRef(0);
-  const { cores, fatorTexto } = useTema();
+  const { fatorTexto } = useTema();
   // Sem as duas permissões a API manda a atualização nula: um grupo só ("Alunos") e sem a coluna Atualização.
   const veAtualizacao = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   const podeEditar = pode('ALUNO_ALTERAR');
@@ -259,18 +259,15 @@ export default function Alunos() {
     </Tela>
     {/* No modo Selecionar a barra fica fixa embaixo: a contagem e as ações não somem ao rolar a lista. */}
     {selecionando ? (
-      <View style={[estilos.barraLote, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
-        <Texto numerico style={estilos.textoLote}>{textoDaSelecao(marcados.size)}</Texto>
-        <LinhaDeAcoes>
-          <Botao rotulo="Marcar visíveis" tipo="secundario" desabilitado={!dados || dados.itens.length === 0 || dadosDeOutraChave} motivo={dadosDeOutraChave ? 'Carregando o filtro novo.' : undefined} aoTocar={marcarOsVisiveis} />
-          {dados && dados.total > dados.itens.length ? (
-            <Botao rotulo={`Marcar todos do filtro (${dados.total})`} tipo="secundario" carregando={coletando}
-              desabilitado={dadosDeOutraChave} motivo="Carregando o filtro novo." aoTocar={marcarTodosDoFiltro} />
-          ) : null}
-          {marcados.size > 0 ? <Botao rotulo="Limpar marcação" tipo="fantasma" aoTocar={() => setMarcados(new Set())} /> : null}
-          <Botao rotulo="Manutenção coletiva" desabilitado={marcados.size === 0} motivo="Marque ao menos um aluno." aoTocar={() => setManutencaoAberta(true)} />
-        </LinhaDeAcoes>
-      </View>
+      <BarraDeLote texto={textoDaSelecao(marcados.size)}>
+        <Botao rotulo="Marcar visíveis" tipo="secundario" desabilitado={!dados || dados.itens.length === 0 || dadosDeOutraChave} motivo={dadosDeOutraChave ? 'Carregando o filtro novo.' : undefined} aoTocar={marcarOsVisiveis} />
+        {dados && dados.total > dados.itens.length ? (
+          <Botao rotulo={`Marcar todos do filtro (${dados.total})`} tipo="secundario" carregando={coletando}
+            desabilitado={dadosDeOutraChave} motivo="Carregando o filtro novo." aoTocar={marcarTodosDoFiltro} />
+        ) : null}
+        {marcados.size > 0 ? <Botao rotulo="Limpar marcação" tipo="fantasma" aoTocar={() => setMarcados(new Set())} /> : null}
+        <Botao rotulo="Manutenção coletiva" desabilitado={marcados.size === 0} motivo="Marque ao menos um aluno." aoTocar={() => setManutencaoAberta(true)} />
+      </BarraDeLote>
     ) : null}
     {/* A folha fotografa os marcados ao abrir; fechar sem aplicar mantém a seleção, aplicar recarrega e sai dela. */}
     {manutencaoAberta ? (
@@ -379,8 +376,6 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
 
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
-  barraLote: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), borderTopWidth: 1, paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
-  textoLote: { flexShrink: 1 },
   acoesDoTopo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   // 24 px entre os blocos dos grupos (também entre as duas colunas da tela larga).
   lista: { gap: VAO_DOS_GRUPOS },

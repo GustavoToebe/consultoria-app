@@ -416,7 +416,9 @@ function ConteudoWhatsApp() {
 
 const estilos = StyleSheet.create({
   blocos: { gap: espaco(3) },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
+  // `stretch` (08/12, D2 do plano sem-faixa-vazia: cartões da mesma linha com a mesma altura, como o Recebimento e os Lembretes):
+  // alinhados no topo, a Conexão terminava ~20 px antes dos Modelos em 3440 e o vazio embaixo dela virava uma faixa de 712 px.
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch' },
   conexao: { width: LARGURA_FORMULARIO, flexShrink: 0 },
   modelos: { flex: 1, minWidth: 0 },
   item: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1) },

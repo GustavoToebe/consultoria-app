@@ -76,7 +76,9 @@ for (const largura of [1920, 2560]) {
         expect(Math.round(i.width)).toBe(240);
         expect(p.width).toBeGreaterThanOrEqual(419);
         expect(editor.width / p.width).toBeGreaterThan(1.1);
-        expect(editor.width / p.width).toBeLessThan(1.3);
+        // 08/12: a prévia para em 720 (a largura do conteúdo dela); daí em diante o que sobra vai para o formulário.
+        expect(p.width).toBeLessThanOrEqual(721);
+        if (p.width < 719) expect(editor.width / p.width).toBeLessThan(1.3);
         expect(Math.abs(editor.width - esperado.editor)).toBeLessThanOrEqual(1.5);
         expect(Math.abs(p.width - esperado.previa)).toBeLessThanOrEqual(1.5);
         expect(Math.round(editor.x - (i.x + i.width))).toBe(24);

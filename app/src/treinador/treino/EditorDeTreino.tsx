@@ -431,7 +431,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
 
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
   // Neutro (25/11): o destaque da área fica só no "Adicionar exercício".
-  const botaoDeColar = <Botao rotulo="Colar treino (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} />;
+  const botaoDeColar = <Botao rotulo="Colar treino (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} style={{ alignSelf: 'center' }} />;
   // Simples · Avançado (03/12, item 2.5): na linha "Sessões" (ou na do "Colar treino" no dia de treino), sem faixa própria.
   const seletorDoModo = <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} aoMudarDica={setDicaDoModo} />;
 

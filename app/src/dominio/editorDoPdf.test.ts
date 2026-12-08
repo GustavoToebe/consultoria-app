@@ -1,9 +1,12 @@
 import { definir, resolver, trocarModelo } from './configuracaoPdf';
 import {
+  areaDePreviaDaLinha,
   arranjoDoEditor,
+  colunasDoEditorDoPdf,
   configDaMarca,
   estadoDaBarra,
   folhaNaTela,
+  larguraMaximaDasPrevias,
   mensagemDoErroDeCampo,
   mesmaConfig,
   modeloDoEndereco,
@@ -26,6 +29,37 @@ describe('arranjoDoEditor (pela área de conteúdo)', () => {
     expect(arranjoDoEditor(1040, 1280)).toEqual({ tipo: 'colunas', painel: 420 });
     expect(arranjoDoEditor(1280)).toEqual({ tipo: 'colunas', painel: 420 });
     expect(arranjoDoEditor(3200)).toEqual({ tipo: 'colunas', painel: 420 });
+  });
+});
+
+describe('colunasDoEditorDoPdf (painel × prévias, pela largura da linha)', () => {
+  it('enquanto as folhas ainda crescem, o painel tem 420 e uma coluna', () => {
+    // 1280 e 1366 (menu aberto): uma folha, longe do teto.
+    expect(colunasDoEditorDoPdf(992, 1)).toEqual({ painel: 420, colunasDoPainel: 1 });
+    expect(colunasDoEditorDoPdf(1078, 1)).toEqual({ painel: 420, colunasDoPainel: 1 });
+    // 2560: duas folhas dividem 1820; 3440: três dividem 2636.
+    expect(colunasDoEditorDoPdf(2272, 2)).toEqual({ painel: 420, colunasDoPainel: 1 });
+    expect(colunasDoEditorDoPdf(3088, 3)).toEqual({ painel: 420, colunasDoPainel: 1 });
+  });
+  it('a folha no teto (125%) devolve a sobra ao painel; com espaço para duas colunas, ele se divide', () => {
+    expect(larguraMaximaDasPrevias(1)).toBe(993);
+    expect(larguraMaximaDasPrevias(2)).toBe(2018);
+    expect(larguraMaximaDasPrevias(3)).toBe(3043);
+    // 1920 com o menu aberto: 1632 de linha, a folha para em 993 e o painel fica com 607.
+    expect(colunasDoEditorDoPdf(1632, 1)).toEqual({ painel: 607, colunasDoPainel: 1 });
+    // 1920 com o menu recolhido: 1816 de linha, painel de 791 em duas colunas.
+    expect(colunasDoEditorDoPdf(1816, 1)).toEqual({ painel: 791, colunasDoPainel: 2 });
+    expect(colunasDoEditorDoPdf(420 + 32 + 993 + 272, 1).colunasDoPainel).toBe(2);
+    expect(colunasDoEditorDoPdf(420 + 32 + 993 + 271, 1).colunasDoPainel).toBe(1);
+  });
+  it('a área de prévia da linha é a linha menos o painel de 420 e o vão', () => {
+    expect([0, 452, 1632, 2272, 3088].map(areaDePreviaDaLinha)).toEqual([0, 0, 1180, 1820, 2636]);
+  });
+  it('a soma do painel, do vão e das folhas no teto é a linha inteira (nenhuma sobra)', () => {
+    for (const [largura, previas] of [[1632, 1], [1816, 1], [2700, 2], [3600, 3]] as const) {
+      const { painel } = colunasDoEditorDoPdf(largura, previas);
+      expect(painel + 32 + larguraMaximaDasPrevias(previas)).toBe(largura);
+    }
   });
 });
 

@@ -5,7 +5,7 @@ import {
   PROTOCOLOS, pularFase, relogioDoTimer, resumoDaLista, resumoDoBloco, retomarTimer, ritmoTexto, segundosDoTexto, tempoCurto,
   tempoTotalDoBloco, tempoTotalDoCardio, textoDoAquecimento, voltaDaFase,
   alterarIntervalado, avisoDoIntervaladoAntigo, comEsforco, esforcoDoBloco, lerTempo, opcoesDeEsforco, opcoesDeTempo, trocarModoDoBloco,
-  AVISO_DO_INTERVALADO_ANTIGO_DESLIGADO, AVISO_DO_INTERVALADO_DESLIGADO, avisoDoIntervaladoDesligado, temChaveNovaDoCardio,
+  AVISO_DO_INTERVALADO_ANTIGO_DESLIGADO, AVISO_DO_INTERVALADO_DESLIGADO, avisoDoIntervaladoDesligado, temChaveNovaDoCardio, MAIOR_TEXTO_DOS_TEMPOS,
 } from './cardio';
 
 const continuo = (parte: Partial<Cardio> = {}): Cardio => ({ ...blocoContinuo(), ...parte });
@@ -370,5 +370,12 @@ describe('cardio intervalado com a chave desligada (D16)', () => {
       expect(temChaveNovaDoCardio(r)).toBe(false);
       expect('modo' in r).toBe(false);
     }
+  });
+});
+
+describe('MAIOR_TEXTO_DOS_TEMPOS', () => {
+  it('é o "Sem …" mais longo, e nenhum tempo ou número de voltas passa dele', () => {
+    expect(MAIOR_TEXTO_DOS_TEMPOS).toBe('Sem desaquecimento');
+    for (const t of ['59 min 59 s', '60 min', '100', '10 min 30 s']) expect(t.length).toBeLessThanOrEqual(MAIOR_TEXTO_DOS_TEMPOS.length);
   });
 });

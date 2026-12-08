@@ -1,7 +1,7 @@
 import type { RespostasApi } from '../api-falsa';
 import { DADOS_DOS_ITENS } from './dados-c';
 import { ROTAS_A } from './rotas-a';
-import { ROTAS_B } from './rotas-b';
+import { AUDITORIA_PAINEL, ROTAS_B } from './rotas-b';
 import type { RotaDoPainel } from './tipos';
 
 /**
@@ -37,8 +37,9 @@ const REAPROVEITA: Record<string, string> = {
 const OUTRAS = [...ROTAS_A, ...ROTAS_B];
 
 /** Exceções só da sobra por item de Configurações (texto corrido de leitura, regra 3 do pedido de 07/12). */
-const EXCECAO_DE_LEITURA = 'texto corrido de leitura: o termo fica em ~80 caracteres por linha (largura de leitura, 760 px), a sobra de uma área muito larga fica à direita';
-const SO_A_SOBRA = new Set(['termos']);
+/** Faixa interna por decisão, por item (o mesmo motivo da rota própria). */
+const FAIXA_ACEITA: Record<string, string> = { auditoria: AUDITORIA_PAINEL };
+const SO_A_SOBRA: Record<string, string> = { termos: 'texto corrido de leitura: em área estreita o documento fica numa coluna de leitura (~80 caracteres, até 760 px) e a sobra fica à direita; na área larga os documentos ficam lado a lado em colunas de leitura, sem sobra' };
 
 /**
  * Itens de Configurações que só redirecionam (exceção de redirecionamento do pedido de 07/12): o hub abre o primeiro item quando
@@ -59,7 +60,8 @@ const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
     eu: emprestada?.eu,
     preparar: emprestada?.preparar,
     pronta: h1(titulo),
-    ...(SO_A_SOBRA.has(id) ? { excecao: EXCECAO_DE_LEITURA, soASobra: true } : {}),
+    ...(SO_A_SOBRA[id] ? { excecao: SO_A_SOBRA[id], soASobra: true } : {}),
+    ...(FAIXA_ACEITA[id] ? { faixaAceita: FAIXA_ACEITA[id] } : {}),
     ...(REDIRECIONA[id] ? { excecao: REDIRECIONA[id], pronta: /./ } : {}),
   };
 };

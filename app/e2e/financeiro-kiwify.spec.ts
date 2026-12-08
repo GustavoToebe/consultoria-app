@@ -282,8 +282,8 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Arranjo da aba Recebimento (28/11, `arranjoDoRecebimento`): da faixa larga em diante, formas (480) | integrações externas
-// (o resto) | "O que o aluno vê" (400), as três da mesma altura (30/11: o último cartão de cada uma estica até a base da
+// Arranjo da aba Recebimento (28/11, `arranjoDoRecebimento`): da faixa larga em diante, formas (480) | o meio, com as integrações
+// externas (o resto) | "O que o aluno vê" (400), as três da mesma altura (30/11: o último cartão de cada uma estica até a base da
 // linha); InfinitePay e Kiwify lado a lado só quando cabem dois cartões de 480; abaixo da faixa larga, uma coluna; as
 // integrações só recolhem abaixo de 1024 px de área.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -342,13 +342,12 @@ for (const largura of [1920, 2560, 1280, 390]) {
       // 1920 com o menu aberto não comporta dois de 480 (um embaixo do outro); 2560, sim (lado a lado, do mesmo tamanho).
       expect(doMeio >= 2 * LARGURA_DO_CARTAO_DA_INTEGRACAO + VAO_DO_RECEBIMENTO).toBe(largura === 2560);
       cartoesDasIntegracoes(infinite, kiwify, largura === 2560);
-      // Mesma altura (30/11; a prévia não é mais fixa ao rolar): a base do último cartão de cada coluna (as formas, ou a
-      // Homologação quando o Overtraining Pay está na tela), a do mais baixo da coluna do meio e a da prévia batem. Em `poll`:
-      // os cartões que carregam depois mudam a altura da linha.
+      // Mesma altura (30/11; a prévia não é mais fixa ao rolar): a base das formas (o único cartão da coluna delas desde 08/12:
+      // a homologação do Overtraining Pay, quando está na tela, abre a coluna do meio), a do mais baixo da coluna do meio e a
+      // da prévia batem. Em `poll`: os cartões que carregam depois mudam a altura da linha.
       const base = (c: Caixa) => c.y + c.height;
-      const homologacao = page.getByRole('heading', { name: 'Homologação e conta de repasse', exact: true });
       await expect.poll(async () => {
-        const esquerda = await caixaDoCartao(page, (await homologacao.count()) > 0 ? 'Homologação e conta de repasse' : 'Formas de recebimento');
+        const esquerda = await caixaDoCartao(page, 'Formas de recebimento');
         const meio = Math.max(base(await caixaDoCartao(page, 'Recebimento online pela InfinitePay')), base(await caixaDoCartao(page, 'Assinaturas pela Kiwify')));
         const direita = await caixaDoCartao(page, 'O que o aluno vê');
         return Math.max(Math.abs(base(esquerda) - meio), Math.abs(base(direita) - meio));

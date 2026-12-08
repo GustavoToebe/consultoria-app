@@ -5,7 +5,7 @@ import { salvarRegrasDeAtencao } from '../../api/rotas';
 import type { RegrasDeAtencaoResposta, TipoDeRegraDeAtencao } from '../../api/tipos';
 import { respiroLateralDaTela } from '../../dominio/larguraDoConteudo';
 import {
-  alternarModelo, comoFuncionaAoLado, corpoDoLote, errosDasRegras, errosDoLoteDaApi, GRUPOS_DE_REGRA, LARGURA_DO_COMO_FUNCIONA,
+  alternarModelo, comoFuncionaAoLado, corpoDoLote, errosDasRegras, errosDoLoteDaApi, GRUPOS_DE_REGRA,
   MODELOS_DE_REGRA, modeloLigado, motivoDoTeto, novaRegra, rascunhoDasRegras, rascunhoMudou, regrasDoModelo, resumoDasRegras,
   temErros, TEXTOS_DAS_REGRAS, textoDaLeitura, TIPOS_NA_ORDEM_DA_TELA, VAO_DO_COMO_FUNCIONA, type ErrosDaRegra,
   type RegraEmEdicao,
@@ -32,19 +32,15 @@ import { CascaDaRegra, ModeloDaRegra } from './ModeloDaRegra';
 
 const CONFIRA_OS_CAMPOS = 'Confira os campos marcados.';
 const TEXTO_SEM_INTERNET = 'Não foi possível salvar. Confira a internet e tente de novo.';
-/** Quanto o rodapé de salvar (uma linha no PC) tira da altura da lateral fixa enquanto aparece. */
-const ALTURA_DO_RODAPE = espaco(10);
-
 /** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo da `LateralDosMembros`). */
-const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), overflowY: 'auto' } : {}) as unknown as ViewStyle;
 const GRUDADA_EMBAIXO = (Platform.OS === 'web' ? { position: 'sticky', bottom: 0, zIndex: 10 } : {}) as unknown as ViewStyle;
 
 /**
  * O corpo de Configurações › Regras de atenção (28/11; grupos de 07/12): no topo o resumo ("2 de 9 ligadas"); embaixo, os 8
  * modelos em dois grupos com título (`GRUPOS_DE_REGRA`), cada grupo numa grade que cresce em colunas pela própria largura
- * (`colunasDoGrupo`; os da mesma linha com a mesma altura), e "Exceções por aluno" como mais uma seção; ao lado, fixa ao
- * rolar e alinhada ao primeiro grupo, a coluna "Como funciona" (embaixo de tudo quando a área não comporta,
- * `comoFuncionaAoLado`). Sem teto próprio: em "Largura do conteúdo" Automática os grupos enchem a área; o 1800 da Limitada é
+ * (`colunasDoGrupo`; os da mesma linha com a mesma altura), e a última linha com "Exceções por aluno" e "Como funciona" lado
+ * a lado, meio a meio e com a mesma altura (08/12; um embaixo do outro quando a área não comporta, `comoFuncionaAoLado`).
+ * Sem teto próprio: em "Largura do conteúdo" Automática os grupos enchem a área; o 1800 da Limitada é
  * da `Tela`. Com `REGRA_ATENCAO_ALTERAR` edita um rascunho e salva o lote inteiro (C1, `corpoDoLote`) pelo rodapé fixo, que
  * só aparece com alteração; sem ela, só leitura. O rascunho mora aqui; a validação, o lote, os textos e o arranjo são de
  * `dominio/regrasDeAtencao`.
@@ -62,35 +58,30 @@ export function FormularioDasRegras({ dados, podeAlterar, aoSalvar, aoRecarregar
 }
 
 /**
- * Grupos e lateral pela área da `Tela` (4.10). A mesma árvore nos dois arranjos (só o estilo muda): cruzar o limite não
- * remonta os campos nem perde o que foi digitado. No DOM os grupos e as exceções vêm antes da lateral (Tab e leitor de tela
- * leem as regras primeiro). A cabeça (resumo) fica acima das duas colunas, para a lateral começar na altura do primeiro grupo.
+ * Grupos e a última linha pela área da `Tela` (4.10). A mesma árvore nos dois arranjos (só o estilo muda): cruzar o limite
+ * não remonta os campos nem perde o que foi digitado. Os grupos ocupam a largura toda; embaixo, "Exceções por aluno" e
+ * "Como funciona" dividem a linha (os dois cartões com a mesma altura) ou, sem lugar, ficam um embaixo do outro. No DOM as
+ * regras e as exceções vêm antes do "Como funciona" (Tab e leitor de tela leem as regras primeiro).
  */
-function GruposComLateral({ cabeca, cartao, excecoes, folgaEmbaixo }: {
+function GruposComApoio({ cabeca, cartao, excecoes }: {
   cabeca: ReactNode;
   /** O cartão de um modelo (com `key`). */
   cartao: (tipo: TipoDeRegraDeAtencao) => ReactNode;
   excecoes: ReactNode;
-  /** Altura do rodapé fixo que aparece embaixo (a lateral fixa não passa por baixo dele). */
-  folgaEmbaixo: number;
 }) {
   const { largura } = useAreaDaTela();
-  const janela = useWindowDimensions();
   const lado = comoFuncionaAoLado(largura);
   return (
-    // Antes da medida da `Tela` (largura 0), invisível: sem isso a lateral nascia embaixo e saltava para o lado.
+    // Antes da medida da `Tela` (largura 0), invisível: sem isso o "Como funciona" nascia embaixo e saltava para o lado.
     <View testID="regras-arranjo" style={[estilos.arranjo, largura === 0 ? estilos.semMedida : null]}>
       {cabeca}
-      <View style={lado ? estilos.ladoALado : estilos.empilhado}>
-        <View style={estilos.principal}>
-          {GRUPOS_DE_REGRA.map((g) => <GrupoDeRegras key={g.id} id={g.id} titulo={g.titulo} cartoes={g.tipos.map(cartao)} />)}
-          {excecoes}
-        </View>
-        <View testID="como-funciona" role="complementary" aria-label={TEXTOS_DAS_REGRAS.comoFunciona}
-          style={lado
-            ? [estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) - folgaEmbaixo }]
-            : null}>
-          <ComoFunciona />
+      <View style={estilos.empilhado}>
+        {GRUPOS_DE_REGRA.map((g) => <GrupoDeRegras key={g.id} id={g.id} titulo={g.titulo} cartoes={g.tipos.map(cartao)} />)}
+        <View testID="ultima-linha" style={lado ? estilos.ladoALado : estilos.empilhado}>
+          <View style={lado ? estilos.metade : null}>{excecoes}</View>
+          <View testID="como-funciona" role="complementary" aria-label={TEXTOS_DAS_REGRAS.comoFunciona} style={lado ? estilos.metade : null}>
+            <ComoFunciona />
+          </View>
         </View>
       </View>
     </View>
@@ -228,8 +219,7 @@ function Edicao({ dados, aoSalvar, aoRecarregar, excecoes }: {
 
   return (
     <View style={estilos.formulario}>
-      <GruposComLateral cabeca={<Resumo texto={resumoDasRegras(rascunho)} foco={topo} />} cartao={cartao} excecoes={excecoes}
-        folgaEmbaixo={mudou ? ALTURA_DO_RODAPE : 0} />
+      <GruposComApoio cabeca={<Resumo texto={resumoDasRegras(rascunho)} foco={topo} />} cartao={cartao} excecoes={excecoes} />
       <RodapeDasRegras mudou={mudou} enviando={enviando} erro={erroGeral} aoSalvar={salvar} aoCancelar={cancelar} />
     </View>
   );
@@ -289,7 +279,7 @@ function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes
     );
   };
   return (
-    <GruposComLateral folgaEmbaixo={0} cartao={cartao} excecoes={excecoes}
+    <GruposComApoio cartao={cartao} excecoes={excecoes}
       cabeca={(
         <View style={estilos.cabecaDaLeitura}>
           <Resumo texto={resumoDasRegras(rascunho)} />
@@ -302,13 +292,11 @@ function Leitura({ dados, excecoes }: { dados: RegrasDeAtencaoResposta; excecoes
 const estilos = StyleSheet.create({
   formulario: { gap: espaco(3) },
   arranjo: { gap: espaco(3) },
-  // `flex-start`: sem ele a lateral estica até a altura dos grupos e o `sticky` não tem para onde andar (curta, ela fica
-  // grudada no alto enquanto os grupos rolam).
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_COMO_FUNCIONA },
+  // A última linha: as duas seções esticam até a altura da mais alta (os cartões terminam na mesma base).
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DO_COMO_FUNCIONA },
   // Entre as seções (grupos, exceções e, empilhado, o "Como funciona"), 32: mais que o dobro do vão entre cartões.
   empilhado: { gap: espaco(4) },
-  principal: { flex: 1, minWidth: 0, gap: espaco(4) },
-  lateral: { width: LARGURA_DO_COMO_FUNCIONA, flexShrink: 0 },
+  metade: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   semMedida: { opacity: 0 },
   resumo: { fontFamily: fontes.semi },
   cabecaDaLeitura: { gap: espaco(1) },

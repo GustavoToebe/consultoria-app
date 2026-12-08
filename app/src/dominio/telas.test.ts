@@ -228,7 +228,7 @@ describe('favoritos e legenda da busca', () => {
   const permitidas = telasPermitidas(com(ADMIN), TELAS, undefined, false, true);
   it('as telas da conta ficam em Configurações e as de Negócio, em Negócio', () => {
     const secao = (id: string) => TELAS.find((t) => t.id === id)?.secao;
-    expect(['interessados', 'financeiro', 'numeros'].map(secao)).toEqual(['Negócio', 'Negócio', 'Negócio']);
+    expect(['interessados', 'financeiro', 'contratos', 'layouts', 'numeros'].map(secao)).toEqual(['Negócio', 'Negócio', 'Negócio', 'Negócio', 'Negócio']);
     expect(['meus-dados', 'seguranca', 'minha-conta', 'marca', 'ajustes', 'configuracoes', 'termos'].every((id) => secao(id) === 'Configurações')).toBe(true);
   });
   it('todo item do menu lateral tem a tela no catálogo, no mesmo grupo, e toda tela do catálogo cai num lugar do menu', () => {

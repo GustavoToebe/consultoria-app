@@ -15,6 +15,7 @@ import { TelaDaParteDoFinanceiro } from '../financeiro/TelaDaParteDoFinanceiro';
 import { PaginaDaImportacao, PaginaDoDicionario } from '../importacao/PaginasDaImportacao';
 import { AssistenteDaPlanilha } from '../importacao/planilhaCompleta/AssistenteDaPlanilha';
 import { TelaInteressados } from '../interessados/TelaInteressados';
+import { TelaLayouts } from '../layouts/TelaLayouts';
 import { TelaPlanejamento } from '../planejamento/TelaPlanejamento';
 import { TelaReengajamento } from '../reengajamento/TelaReengajamento';
 import { TelaRegrasDeAtencao } from '../regras/TelaRegrasDeAtencao';
@@ -52,6 +53,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
   contratos: () => <TelaContratos embutida />,
+  layouts: () => <TelaLayouts embutida />,
   'regras-de-atencao': () => <TelaRegrasDeAtencao embutida />,
   termos: () => <TelaDosTermos />,
   'equipe-membros': () => <TelaEquipe so="membros" />,

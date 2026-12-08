@@ -17,6 +17,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { ItemArrastavel, ListaArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
+import { BarraDeLote } from '../../ui/BarraDeLote';
 import { Botao } from '../../ui/Botao';
 import { textoDoErro } from '../../ui/erros';
 import { Escolha } from '../../ui/Escolha';
@@ -204,17 +205,13 @@ function ColecaoVazia({ aoAdicionar, nome }: { aoAdicionar?: () => void; nome: s
 
 /** No modo Selecionar a barra fica fixa embaixo (fora da `Tela`), como em Alunos: a contagem e a ação não somem ao rolar. */
 export function BarraDaSelecao({ v }: { v: VideosDaEquipe }) {
-  const { cores } = useTema();
   return (
-    <View style={[estilos.barraLote, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
-      <Texto numerico style={estilos.encolher} accessibilityLiveRegion="polite" aria-live="polite">{textoDosMarcados(v.marcadosAVista)}</Texto>
-      <LinhaDeAcoes>
-        <Botao rotulo={v.todosMarcados ? 'Desmarcar todos' : 'Marcar todos'} tipo="secundario" desabilitado={v.movendoLote}
-          aoTocar={v.marcarTodos} />
-        <Botao rotulo="Mover para coleção" Icone={FolderInput} carregando={v.movendoLote} desabilitado={v.marcadosAVista === 0}
-          motivo="Marque ao menos um vídeo." aoTocar={() => v.setEscolhendoDestino(true)} />
-      </LinhaDeAcoes>
-    </View>
+    <BarraDeLote texto={textoDosMarcados(v.marcadosAVista)}>
+      <Botao rotulo={v.todosMarcados ? 'Desmarcar todos' : 'Marcar todos'} tipo="secundario" desabilitado={v.movendoLote}
+        aoTocar={v.marcarTodos} />
+      <Botao rotulo="Mover para coleção" Icone={FolderInput} carregando={v.movendoLote} desabilitado={v.marcadosAVista === 0}
+        motivo="Marque ao menos um vídeo." aoTocar={() => v.setEscolhendoDestino(true)} />
+    </BarraDeLote>
   );
 }
 
@@ -331,6 +328,4 @@ const estilos = StyleSheet.create({
   controles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
   celula: { flexGrow: 1 },
   vazia: { minHeight: 160, gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO, borderWidth: 1, justifyContent: 'center', alignItems: 'flex-start' },
-  encolher: { flexShrink: 1 },
-  barraLote: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), borderTopWidth: 1, paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
 });

@@ -1,7 +1,7 @@
 import { estadoDasFormas } from './formasDeRecebimento';
 import {
-  AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
-  previaNaPlataforma, salvarEmSequencia, textoDoResultado, type SecaoDoSalvar,
+  AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, colunasDaInfinitePay, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
+  previaNaPlataforma, salvarEmSequencia, secoesLadoALado, textoDoResultado, type SecaoDoSalvar,
 } from './recebimento';
 
 const comInfinitePay = { naInstalacao: true, configurada: true };
@@ -48,6 +48,35 @@ describe('arranjoDoRecebimento', () => {
     expect(arranjoDoRecebimento('larga', 1988, 'configuracoes')).toEqual({ tresColunas: true, integracoesRecolhem: false, integracoesLadoALado: true });
     // Sem medida, nunca três colunas.
     expect(arranjoDoRecebimento('compacta', 0, 'configuracoes').tresColunas).toBe(false);
+  });
+});
+
+// Sem faixa vazia por dentro dos cartões (08/12): nas três colunas o corpo do cartão abre em colunas pela largura MEDIDA dele.
+describe('seções do cartão lado a lado', () => {
+  it('nas três colunas, a partir de 880 px de corpo (duas seções de pelo menos ~430); abaixo, uma embaixo da outra', () => {
+    expect(secoesLadoALado(0, true)).toBe(false);
+    // Cartão da coluna do meio em 1920 (704 de coluna) e o de 480 das integrações lado a lado: uma seção por linha.
+    expect(secoesLadoALado(654, true)).toBe(false);
+    expect(secoesLadoALado(879, true)).toBe(false);
+    expect(secoesLadoALado(880, true)).toBe(true);
+    // 2560 (meio de ~1300) e 3440 (~2130).
+    expect(secoesLadoALado(1250, true)).toBe(true);
+  });
+
+  it('na coluna única (1280, 1366) nada abre, mesmo com o corpo largo (D6)', () => {
+    expect(secoesLadoALado(1200, false)).toBe(false);
+    expect(colunasDaInfinitePay(1200, false)).toBe(1);
+    expect(colunasDaInfinitePay(2000, false)).toBe(1);
+  });
+
+  it('InfinitePay: 1 coluna, 2 (conta | parcelamento) ou 3 (InfiniteTag | API Key | parcelamento)', () => {
+    expect(colunasDaInfinitePay(0, true)).toBe(1);
+    expect(colunasDaInfinitePay(430, true)).toBe(1);
+    expect(colunasDaInfinitePay(879, true)).toBe(1);
+    expect(colunasDaInfinitePay(880, true)).toBe(2);
+    expect(colunasDaInfinitePay(1399, true)).toBe(2);
+    expect(colunasDaInfinitePay(1400, true)).toBe(3);
+    expect(colunasDaInfinitePay(2110, true)).toBe(3);
   });
 });
 

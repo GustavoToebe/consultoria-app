@@ -12,6 +12,7 @@ import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agen
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
+import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
 import { botaoDoWhatsApp } from '../../dominio/lembretesDeCobranca';
 import {
   fichaDaCobranca, pendenciaMaisAtrasada, TEXTO_COBRANCA_JA_RESOLVIDA, TEXTO_FALHA_LEMBRETES, TEXTO_FALHA_WHATSAPP,
@@ -120,8 +121,8 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
 /**
  * Início do treinador (passos 8 e 9 de `docs/planos/atualizacao-visual-app-full.md`, D7 a D9): os Primeiros passos no
  * topo enquanto abertos (fora do "Editar"), ou o Próximo passo; embaixo o painel em blocos, em grade de até 4 colunas
- * (1 no celular), cada bloco com o próprio Todos/Meus, atualizar e abrir. Só contagens nos blocos; as listas com nomes
- * abrem numa `Folha`. As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
+ * (1 no celular), cada bloco com o próprio Todos/Meus, atualizar e abrir. Os cartões só têm contagens; as listas com nomes
+ * abrem numa `Folha` e, na tela alta e larga, os primeiros nomes aparecem dentro de quatro blocos (`dominio/listasDoInicio`). As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
   const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, marca, offline } = useSessao();
@@ -144,8 +145,14 @@ export default function InicioTreinador() {
   const diasDoAniversario = diasDoBlocoAniversarios(painel);
   const usuarioId = usuario?.id ?? null;
   const hoje = hojeEmBrasilia();
-  const opcoes = useCallback((id: BlocoDoPainelId): OpcoesDoBloco => ({ meus: meusDe(id), dias, graficos: preferencias.graficos, hoje, usuarioId, diasDoAniversario }),
-    [meusDe, dias, preferencias.graficos, hoje, usuarioId, diasDoAniversario]);
+  // A grade mede a largura do painel (menu aberto ou recolhido). Tela alta e larga (D7 de 08/12): os blocos com lista ganham os
+  // primeiros nomes, pela altura da janela (nunca pela altura medida dos blocos); nas outras, 0 e nada muda.
+  const { largura, faixa, aoMedir } = useFaixaDeLargura();
+  const colunas = colunasDaGrade(largura, fatorTexto, faixa);
+  const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();
+  const linhas = useMemo(() => linhasNasListasDoInicio({ alturaVisivel: alturaDaJanela, colunas, fatorTexto }), [alturaDaJanela, colunas, fatorTexto]);
+  const opcoes = useCallback((id: BlocoDoPainelId): OpcoesDoBloco => ({ meus: meusDe(id), dias, graficos: preferencias.graficos, hoje, usuarioId, diasDoAniversario, linhas }),
+    [meusDe, dias, preferencias.graficos, hoje, usuarioId, diasDoAniversario, linhas]);
   const permitidos = blocosPermitidos(ctx, pref);
   const visiveis = blocosVisiveis(ctx, painel);
   const verPainel = pode('PAINEL_VER');
@@ -201,7 +208,6 @@ export default function InicioTreinador() {
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
   const [editor, setEditor] = useState<{ editar?: ItemDaAgenda } | null>(null);
-  const { width: larguraDaJanela } = useWindowDimensions();
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
@@ -368,7 +374,6 @@ export default function InicioTreinador() {
   };
 
   // ---- Grade ----
-  const { largura, faixa, aoMedir } = useFaixaDeLargura();
   const blocos = visiveis
     .map((id) => montarBloco(id, ctx, {
       ...opcoes(id),
@@ -377,7 +382,6 @@ export default function InicioTreinador() {
     }))
     .filter((b): b is NonNullable<typeof b> => b !== null);
   const porId = new Map(blocos.map((b) => [b.id, b]));
-  const colunas = colunasDaGrade(largura, fatorTexto, faixa);
   // Colunas independentes (sem vão vertical): a altura de cada bloco é medida e o próximo vai para a coluna mais baixa. Só
   // vale o que foi medido com todos carregados, para os blocos não trocarem de coluna a cada resposta que chega.
   const [medidas, setMedidas] = useState<Partial<Record<BlocoDoPainelId, number>>>({});

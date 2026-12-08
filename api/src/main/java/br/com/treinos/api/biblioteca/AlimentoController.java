@@ -5,6 +5,7 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.AlimentoResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportacaoResultado;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportarCatalogoRequest;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.InativarEmLoteRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -65,6 +66,14 @@ public class AlimentoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> inativar(@PathVariable UUID id) {
         biblioteca.inativarAlimento(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Inativa vários de uma vez (alimento ou suplemento), tudo ou nada: um id inválido recusa o lote (404). */
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")
+    @PostMapping("/inativar-em-lote")
+    public ResponseEntity<Void> inativarEmLote(@RequestBody @Valid InativarEmLoteRequest request) {
+        biblioteca.inativarAlimentos(request.ids());
         return ResponseEntity.noContent().build();
     }
 

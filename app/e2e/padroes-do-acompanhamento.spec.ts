@@ -93,9 +93,20 @@ test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com 
   await expect(page.getByRole('textbox', { name: 'Lútea', exact: true })).toBeVisible();
   const [menstrual, folicular] = [(await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!, (await page.getByRole('textbox', { name: 'Folicular', exact: true }).boundingBox())!];
   expect(folicular.y).toBeGreaterThan(menstrual.y + menstrual.height);
-  await expect(page.getByTestId('previa-da-fase')).toHaveCount(1);
-  await conferirChipsNumaLinha(page);
-  await conferirTelaSemSobra(page);
+  // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B, `previaDeTodasAsFases`): as quatro fases empilhadas, sem chips e sem esticar.
+  await expect(page.getByTestId('previa-de-todas-as-fases')).toHaveCount(1);
+  await expect(page.getByTestId('previa-da-fase')).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Fase na prévia' })).toHaveCount(0);
+  let fimDaAnterior = -Infinity;
+  for (const f of ['menstrual', 'folicular', 'ovulatoria', 'lutea']) {
+    const tela = await caixaDe(page, `previa-da-fase-${f}`);
+    expect(tela.y).toBeGreaterThanOrEqual(fimDaAnterior);
+    expect(tela.x).toBeGreaterThanOrEqual(colunaDaPrevia.x - 1);
+    expect(tela.x + tela.width).toBeLessThanOrEqual(colunaDaPrevia.x + colunaDaPrevia.width + 1);
+    const dentro = (await page.getByTestId(`previa-da-fase-${f}`).getByTestId('cartao').boundingBox())!;
+    expect(tela.height - dentro.height).toBeLessThanOrEqual(2 * 12 + 2 + 1);
+    fimDaAnterior = tela.y + tela.height;
+  }
   // As três colunas terminam na mesma base, e as caixas das fases não esticam.
   const cartoes = [await cartoesDaColuna(page, 'coluna-da-esquerda'), await cartoesDaColuna(page, 'coluna-do-ciclo'), await cartoesDaColuna(page, 'coluna-da-previa-da-fase')];
   for (const c of cartoes.slice(1)) expect(Math.abs(c.base - cartoes[0].base)).toBeLessThan(1);

@@ -16,7 +16,7 @@ import { textoDoQuestionarioEscolhido } from '../dominio/seletorQuestionario';
 import { redesDaFicha } from '../dominio/redesNaFicha';
 import { rotuloDoSexo } from '../dominio/sexo';
 import { useSessao } from '../sessao/SessaoProvider';
-import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
 import { abrirLinkExterno } from '../ui/abrirLinkExterno';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
@@ -85,9 +85,12 @@ export function DadosDoAluno({ aluno, padrao, aoAlterar, editando, aoEditar, col
           editor de campos); com a aba em três, o teto do editor de campos (4.10). As colunas dele começam nas da leitura, para o
           vão do meio não mudar de lugar ao entrar na edição (`colunasDoFormulario`, 26/11). */}
       {editando ? (
-        <View style={colunas?.length === 3 ? estilos.formulario : null}><FormAluno
+        // Com a aba em três colunas (2560 e 3440) o formulário ocupa a largura dela em linhas de cartões (`arranjoDoFormulario`,
+        // 08/12): antes parava no teto do editor de campos e mais da metade da tela ficava vazia.
+        <View><FormAluno
           inicial={aluno}
           colunas={medidasDoFormulario(colunas)}
+          arranjo={colunas?.[0]?.formularioEm}
           nivel={3}
           diasPadrao={padrao}
           rotuloSalvar="Salvar"
@@ -287,7 +290,6 @@ const estilos = StyleSheet.create({
   dados: { gap: espaco(2) },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1), minHeight: 44 },
   titulo: { flexShrink: 1 },
-  formulario: { maxWidth: LARGURA_EDITOR_DE_CAMPOS },
   // Faixa compacta: as quatro seções numa coluna, na ordem do celular (24/11; em colunas, `ColunasDaFicha`).
   numaColuna: { gap: espaco(3) },
   comAjuda: { gap: espaco(0.5) },

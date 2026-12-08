@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { folhaNaTela, LARGURA_DA_FOLHA, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
+import { folhaNaTela, LARGURA_DA_FOLHA, VAO_DAS_FOLHAS, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
 import type { Documento } from '../../../pdf/html';
 import { useTema } from '../../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../../tema/tokens';
@@ -14,8 +14,10 @@ const ZOOMS: { valor: ZoomDaFolha; rotulo: string }[] = [
   { valor: 'AJUSTAR', rotulo: 'Ajustar' },
   { valor: 'CEM', rotulo: '100%' },
 ];
-/** Respiro da folha na coluna (dos lados e embaixo): sem mesa cinza, é só o espaço para a sombra e entre as folhas. */
+/** Respiro embaixo da folha (o espaço da sombra). Dos lados não há (08/12): entre duas folhas vale o vão da linha (`VAO_DAS_FOLHAS`). */
 export const RESPIRO_DA_FOLHA = espaco(2);
+/** O vão entre as colunas de prévia, para quem monta a linha. */
+export const VAO_ENTRE_AS_PREVIAS = VAO_DAS_FOLHAS;
 /** `overflow-x` existe no react-native-web (CSS), mas não no tipo do React Native. */
 const ROLA_DE_LADO = (Platform.OS === 'web' ? { overflowX: 'auto' } : {}) as unknown as ViewStyle;
 
@@ -35,7 +37,8 @@ interface Props {
 
 /**
  * Uma prévia do editor (28/11): o topo e a folha, sem mesa. O papel é sempre branco (`PAPEL_DA_FOLHA`, o `.previa-pdf`), com
- * o contorno fino `divisor` da `PreviaDoDocumento` e a sombra do cartão (`sombra` do tema), num respiro de 16 px. A folha
+ * o contorno fino `divisor` da `PreviaDoDocumento` e a sombra do cartão (`sombra` do tema). A coluna não tem respiro dos lados
+ * (08/12, "sem faixa vazia": a margem do papel somada ao respiro e ao recuo da tela virava uma faixa na borda direita). A folha
  * ocupa a largura da coluna em proporção A4 (`folhaNaTela`: "Ajustar" de 60% a 125%, ou "100%", a A4 real rolando de lado,
  * quando a ajustada fica menor que ela; só então o controle aparece) e encosta à esquerda, alinhada ao topo. A folha é
  * trocada no lugar a cada opção: a página não volta ao topo.
@@ -43,7 +46,7 @@ interface Props {
 export function PreviaNaMesa({ documento, rotulo, regiao, chave, cabeca, zoom, aoMudarZoom }: Props) {
   const { cores } = useTema();
   const { largura: coluna, aoMedir } = useFaixaDeLargura();
-  const folha = folhaNaTela(Math.max(0, coluna - 2 * RESPIRO_DA_FOLHA), zoom);
+  const folha = folhaNaTela(Math.max(0, coluna), zoom);
   return (
     <View role="region" aria-label={regiao} onLayout={aoMedir} style={estilos.coluna}>
       <View style={estilos.topo}>
@@ -65,7 +68,7 @@ export function PreviaNaMesa({ documento, rotulo, regiao, chave, cabeca, zoom, a
 }
 
 const estilos = StyleSheet.create({
-  coluna: { flex: 1, minWidth: 0, gap: espaco(1.5), paddingHorizontal: RESPIRO_DA_FOLHA, paddingBottom: RESPIRO_DA_FOLHA },
+  coluna: { flex: 1, minWidth: 0, gap: espaco(1.5), paddingBottom: RESPIRO_DA_FOLHA },
   // A altura do `Escolha` (alvo de 44 mais a trilha): lado a lado, os topos têm a mesma altura e as folhas começam na mesma linha.
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1) },
   cabeca: { flexGrow: 1, flexShrink: 1, minWidth: 200 },

@@ -7,6 +7,9 @@ import {
   linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp, MOTIVO_SEM_TELEFONE_DA_ANAMNESE, ROTULO_COPIAR_LINK,
   ROTULO_ENVIAR_NO_WHATSAPP,
 } from '../../dominio/anamnese';
+import { primeiroNome } from '../../dominio/inscricoes';
+import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
+import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -31,10 +34,20 @@ export function PainelDoLink({ link, contato, consultoria, copiado = null }: {
 }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { padrao: layoutAnamnese } = useLayoutsAtivos('ANAMNESE', 'WHATSAPP');
   // O resultado da cópia fica na folha, embaixo dos botões: o aviso flutuante cairia por cima deles (fica logo acima do rodapé da folha).
   const [copia, setCopia] = useState<boolean | null>(copiado);
-  const mensagem = mensagemDaAnamneseNoWhatsApp({ nome: contato?.nome, consultoria, link });
-  const whatsapp = contato ? linkDoWhatsAppDaAnamnese(contato.telefone, mensagem, link) : null;
+  const mensagem = layoutAnamnese
+    ? renderizarTags(layoutAnamnese.conteudo, {
+        '#PESSOA.PRIMEIRO_NOME#': primeiroNome(contato?.nome),
+        '#PESSOA.NOME#': contato?.nome ?? '',
+        '#CONSULTORIA.NOME#': consultoria ?? '',
+        '#ANAMNESE.LINK#': link,
+      })
+    : mensagemDaAnamneseNoWhatsApp({ nome: contato?.nome, consultoria, link });
+  const whatsapp = contato
+    ? (montarLinkWaMe(contato.telefone, mensagem) ?? linkDoWhatsAppDaAnamnese(contato.telefone, mensagem, link))
+    : null;
   const copiar = () => {
     void copiarLink(link).then(setCopia);
   };

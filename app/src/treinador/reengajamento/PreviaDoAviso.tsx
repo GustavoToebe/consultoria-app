@@ -1,5 +1,5 @@
 import { Bell } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { NOME_DO_PRODUTO } from '../../dominio/produto';
 import { NOME_DA_PREVIA, textoDaPrevia } from '../../dominio/reengajamento';
@@ -14,14 +14,15 @@ const TITULO_DO_PUSH = 'Hora de voltar ao treino';
 
 /**
  * "Como o aluno vê": o texto do aviso com os marcadores trocados (nome fictício e o nome da consultoria da sessão), numa
- * notificação de exemplo com o nome do app no topo e o título fixo do push, como o celular mostra. Nada é enviado.
+ * notificação de exemplo com o nome do app no topo e o título fixo do push, como o celular mostra. Nada é enviado. `style`:
+ * quem a põe numa linha com outros cartões estica o cartão até a altura da linha.
  */
-export function PreviaDoAviso({ texto }: { texto: string }) {
+export function PreviaDoAviso({ texto, style }: { texto: string; style?: StyleProp<ViewStyle> }) {
   const { cores } = useTema();
   const { marca } = useSessao();
   const corpo = textoDaPrevia(texto.trim(), { primeiroNome: NOME_DA_PREVIA, consultoria: marca?.nome ?? 'sua consultoria' });
   return (
-    <Cartao titulo="Como o aluno vê" descricao={`Exemplo com o nome ${NOME_DA_PREVIA}. Nada é enviado daqui.`}>
+    <Cartao titulo="Como o aluno vê" descricao={`Exemplo com o nome ${NOME_DA_PREVIA}. Nada é enviado daqui.`} style={style}>
       <View testID="previa-do-aviso" style={[estilos.notificacao, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
         <View style={[estilos.icone, { backgroundColor: cores.superficie3 }]} aria-hidden>
           <Bell size={18} color={cores.textoSuave} />

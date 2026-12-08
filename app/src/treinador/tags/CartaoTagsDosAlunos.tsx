@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { apagarTagDeAluno, criarTagDeAluno, listarTagsDeAlunos, renomearTagDeAluno } from '../../api/tagsDeAlunos';
 import type { CorDaTag, TagDaConsultoria } from '../../api/tipos';
-import { larguraDoPainelDaTag, VAO_DAS_TAGS } from '../../dominio/arranjoDasTags';
+import { colunasDasTags, larguraDaGradeDeTags, larguraDoPainelDaTag, painelDaTagEmDuas, VAO_DA_GRADE_DE_TAGS, VAO_DAS_TAGS } from '../../dominio/arranjoDasTags';
 import { mostrarBuscaDasTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag } from '../../dominio/listaDeTags';
 import {
   erroDoNomeDaTag, MENSAGEM_TAG_NOME_EM_USO, nomeDaCor, nomeDaTagParaEnviar, primeiraCorLivre, tagPeloNome, traduzirErroDeTag,
@@ -29,9 +29,6 @@ import { ID_DO_PAINEL_DA_TAG, idDasAcoesDaTag, LinhaDaTag } from './LinhaDaTag';
 import { CorpoDaNovaTag, CorpoDaTag, type ErroDoCampoDaTag } from './PainelDaTag';
 import { AVISO_DE_SAUDE_DAS_TAGS } from './textosDasTags';
 
-/** Largura máxima de uma linha da lista: o chip mais longo (320), a contagem e o ⋯ com folga. */
-const LARGURA_DA_LINHA_DA_TAG = 640;
-
 /** Uma gravação por vez na tela inteira: criar, renomear, trocar a cor e excluir nunca se cruzam (a lista é uma só). */
 type Envio = null | { tipo: 'criar' | 'renomear' | 'cor' | 'excluir'; id?: string };
 /** O que o painel mostra: o formulário de criar ou a tag escolhida (só o id; a tag sai da lista, com a `versao` em dia). */
@@ -44,10 +41,12 @@ function focarAcoes(id: string) {
 }
 
 /**
- * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`; desenho de 28/11, largura de 30/11). Duas colunas da
- * mesma altura: a lista (flexível, cresce até encher a área; cada linha com o chip, "N alunos" e o ⋯; "Nova tag" no
- * cabeçalho; tocar na linha escolhe a tag) e o painel da tag escolhida (um terço da área, de 480 a 640): Nome, Cor da tag
- * (10 atalhos e "Personalizada"), Como aparece, os alunos que a têm e "Excluir tag" na base do cartão. Sem tag escolhida, ou depois de "Nova tag", o painel é o formulário de criar, com a primeira cor livre. Abaixo da
+ * Tags dos alunos (Configurações; `docs/planos/tags-de-aluno.md`; desenho de 28/11, largura de 30/11, grade de 08/12). Duas
+ * colunas da mesma altura: a lista (flexível, cresce até encher a área; as tags numa grade de itens compactos, cada um com o
+ * chip, "N alunos" e o ⋯, em quantas colunas couberem, `colunasDasTags`; "Nova tag" no cabeçalho; tocar no item escolhe a
+ * tag) e o painel da tag escolhida (um terço da área, de 480 a 640; na área larga, 880 a 1040 com os campos em duas colunas):
+ * Nome, Cor da tag (10 atalhos e "Personalizada"), Como aparece, os alunos que a têm e "Excluir tag" na base do cartão. Sem
+ * tag escolhida, ou depois de "Nova tag", o painel é o formulário de criar, com a primeira cor livre. Abaixo da
  * faixa normal o painel vira folha. Só com `ALUNO_LER`, tudo só leitura. Nada é otimista: cada mudança espera a resposta,
  * com a `versao` lida da lista (409 recarrega).
  */
@@ -63,6 +62,9 @@ export function CartaoTagsDosAlunos() {
   const tags = tagsDaLista(todas, busca);
   const larguraDoPainel = larguraDoPainelDaTag(faixa, largura);
   const emFolha = larguraDoPainel === null;
+  const emDuas = painelDaTagEmDuas(larguraDoPainel);
+  // As colunas da grade saem da mesma medida do painel (a da `Tela`), sem a grade medir a si mesma: valem já no primeiro desenho.
+  const colunasDaGrade = colunasDasTags(larguraDaGradeDeTags(largura, larguraDoPainel));
 
   const [selecao, setSelecao] = useState<Selecao>({ tipo: 'nova' });
   const [folhaAberta, setFolhaAberta] = useState(false);
@@ -224,12 +226,12 @@ export function CartaoTagsDosAlunos() {
   // O painel: o mesmo conteúdo na coluna fixa e na folha; o botão do fim vai no rodapé de cada uma.
   const tituloDoPainel = escolhida ? escolhida.nome : podeGerir ? 'Nova tag' : 'Detalhe da tag';
   const corpoDoPainel: ReactNode = escolhida ? (
-    <CorpoDaTag key={escolhida.id} tag={escolhida} podeGerir={podeGerir} campo={campoDoNome}
+    <CorpoDaTag key={escolhida.id} tag={escolhida} podeGerir={podeGerir} campo={campoDoNome} emDuas={emDuas}
       rascunho={rascunho?.id === escolhida.id ? rascunho.nome : null} erroDoNome={erroDoNome} salvandoNome={envio?.tipo === 'renomear'} ocupado={ocupado}
       aoMudarNome={(n) => { setRascunho({ id: escolhida.id, nome: n }); setErroDoNome(null); }} aoSalvarNome={salvarNome} aoCancelarNome={cancelarNome}
       aoMudarCor={(c) => mudarCor(escolhida, c, escolhida.cor)} />
   ) : podeGerir ? (
-    <CorpoDaNovaTag campo={campoNovo} nome={nome} cor={cor} erro={erroDaNova}
+    <CorpoDaNovaTag campo={campoNovo} nome={nome} cor={cor} erro={erroDaNova} emDuas={emDuas}
       aoMudarNome={(n) => { setNome(n); setErroDaNova(null); }} aoMudarCor={(c) => { setCorEscolhida(c); setErroDaNova(null); }} aoCriar={criar} />
   ) : (
     <Texto variante="suave">Escolha uma tag na lista para ver os alunos que a têm.</Texto>
@@ -271,11 +273,14 @@ export function CartaoTagsDosAlunos() {
       ) : null}
       {todas.length > 0 && tags.length === 0 ? <Vazio titulo="Nenhuma tag encontrada" nivel={3} texto="Confira a busca ou apague o texto para ver todas." /> : null}
       {tags.length ? (
-        <View role="list" style={estilos.linhas}>
+        <View role="list" style={estilos.grade}>
           {tags.map((t) => (
-            <LinhaDaTag key={t.id} tag={t} escolhida={escolhida?.id === t.id && painelVisivel} ocupado={ocupado}
-              aoEscolher={() => escolher({ tipo: 'tag', id: t.id })}
-              aoAbrirAcoes={podeGerir ? () => { setAlerta(null); setMenuId(t.id); } : undefined} />
+            // Largura em porcentagem com o vão por dentro: as colunas fecham a linha em qualquer largura, sem medir nada.
+            <View key={t.id} style={[estilos.celula, { width: `${100 / colunasDaGrade}%` }]}>
+              <LinhaDaTag tag={t} escolhida={escolhida?.id === t.id && painelVisivel} ocupado={ocupado}
+                aoEscolher={() => escolher({ tipo: 'tag', id: t.id })}
+                aoAbrirAcoes={podeGerir ? () => { setAlerta(null); setMenuId(t.id); } : undefined} />
+            </View>
           ))}
         </View>
       ) : null}
@@ -336,7 +341,8 @@ const estilos = StyleSheet.create({
   painel: { flexShrink: 0 },
   cartaoEsticado: { flexGrow: 1 },
   busca: { maxWidth: 360 },
-  // Teto da linha (30/11): no monitor largo a contagem e o ⋯ ficam perto da pílula, não a 1400 px dela.
-  linhas: { gap: espaco(0.5), maxWidth: LARGURA_DA_LINHA_DA_TAG },
+  // Grade de itens compactos: o vão é metade de cada lado da célula, com a sobra tirada na margem de fora.
+  grade: { flexDirection: 'row', flexWrap: 'wrap', margin: -VAO_DA_GRADE_DE_TAGS / 2 },
+  celula: { padding: VAO_DA_GRADE_DE_TAGS / 2 },
   corpoDaFolha: { gap: espaco(2) },
 });

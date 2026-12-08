@@ -162,6 +162,10 @@ public final class BibliotecaDtos {
     public record ImportarCatalogoRequest(@NotNull @Size(min = 1, max = 200) List<@NotNull UUID> ids) {
     }
 
+    /** Tirar da biblioteca em lote (exercícios, alimentos e ergogênicos): tudo ou nada. */
+    public record InativarEmLoteRequest(@NotNull @Size(min = 1, max = 200) List<@NotNull UUID> ids) {
+    }
+
     public record ImportacaoResultado(int importados, int ignorados) {
     }
 

@@ -23,6 +23,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/configuracoes/editor-de-treino': null,
   '/treinador/configuracoes/reengajamento': 'reengajamento',
   '/treinador/contratos': 'contratos',
+  '/treinador/layouts': 'layouts',
   '/treinador/dietas': 'planos',
   '/treinador/equipe': 'consultoria#equipe',
   '/treinador/financeiro': 'financeiro',

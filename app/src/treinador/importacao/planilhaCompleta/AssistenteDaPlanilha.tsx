@@ -308,15 +308,14 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
           tentarDeNovo={etapa === ETAPA_PREVIA && !previa ? gerarPrevia : etapa === 1 && !analise ? ler : undefined} /> : null}
 
         {etapa === 1 ? (
-          <ColunasDoAssistente largura={largura} apoio={<ApoioDoArquivo />} principal={
-            <>
-              <Cartao titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
-                <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
-                {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
-                <ConferirOArquivo arquivo={arquivo} />
-              </Cartao>
-              <AbasAceitas podeDicionario={pode('ALUNO_LER')} />
-            </>
+          // O arquivo e o "Antes de continuar" lado a lado, na mesma altura; as abas aceitas embaixo, na largura toda (08/12:
+          // na coluna do arquivo, o apoio curto ficava com uma coluna vazia embaixo dele).
+          <ColunasDoAssistente largura={largura} igualar apoio={<ApoioDoArquivo />} abaixo={<AbasAceitas podeDicionario={pode('ALUNO_LER')} />} principal={
+            <Cartao style={estilos.cartaoDaLinha} titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
+              <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
+              {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
+              <ConferirOArquivo arquivo={arquivo} />
+            </Cartao>
           } />
         ) : null}
 
@@ -367,7 +366,8 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
 
 /**
  * Etapa 1, abaixo do arquivo: as abas que a planilha pode ter (os tipos que entram, da regra) em colunas e o Dicionário da
- * importação. Na coluna principal (30/11): no apoio, a lista de 8 tipos deixava a principal vazia por 650 px em 2560.
+ * importação. Embaixo da linha do arquivo, na largura toda (08/12; antes na coluna principal, 30/11: no apoio, a lista de 8
+ * tipos deixava a principal vazia por 650 px em 2560).
  * Lacuna: não há "Baixar planilha de exemplo" (nenhum arquivo de exemplo existe no app); entra aqui quando houver.
  */
 function AbasAceitas({ podeDicionario }: { podeDicionario: boolean }) {
@@ -393,7 +393,7 @@ function AbasAceitas({ podeDicionario }: { podeDicionario: boolean }) {
 function ApoioDoArquivo() {
   return (
     <>
-      <Cartao titulo="Antes de continuar">
+      <Cartao titulo="Antes de continuar" style={estilos.cartaoDaLinha}>
         <Texto variante="suave">Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas. Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.</Texto>
         {/* "Nada foi gravado ainda." já está no rodapé, à esquerda: aqui só o porquê (P5, uma mensagem uma vez). */}
         <Texto variante="suave">O arquivo não fica guardado: ele, a leitura e as suas respostas ficam só nesta tela até você confirmar.</Texto>
@@ -690,6 +690,8 @@ function Resultado({ resultado }: { resultado: ConfirmacaoDaPlanilha }) {
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
+  // Na linha igualada da etapa 1 o cartão cresce até a altura do vizinho (mesma altura na linha).
+  cartaoDaLinha: { flexGrow: 1 },
   // A busca não estica com o cartão: a largura de um campo de formulário.
   busca: { maxWidth: LARGURA_FORMULARIO },
   itemDaLista: { gap: 2 },

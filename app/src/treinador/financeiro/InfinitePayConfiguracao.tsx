@@ -9,7 +9,7 @@ import {
   TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TEXTO_RECEBIMENTO_ONLINE, TITULO_JUROS_DO_PARCELAMENTO,
   validarJurosDoParcelamento, validarRecebimentoOnline,
 } from '../../dominio/financeiro';
-import type { ResultadoDaSecao } from '../../dominio/recebimento';
+import { colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -27,6 +27,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { CampoEmDestaque } from './BlocoDaForma';
 import { avisoDeConflito, ehConflito } from './comum';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
@@ -43,7 +44,7 @@ type Pergunta = 'chave' | 'tudo' | null;
  * Key é só de escrita (a API nunca a devolve): o `CampoDeChave` nasce vazio e só aceita o que a pessoa digitou ou colou
  * (defeito de 28/11: o navegador gravava ali a senha do login); salvar sem digitar não manda `apiKey` e a gravada fica.
  */
-export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, definir, podeAlterar, refDaTag, aoSalvarChaveNova, aviso, style }: {
+export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, definir, podeAlterar, refDaTag, aoSalvarChaveNova, aviso, style, abreColunas }: {
   dados: RecebimentoOnline | null | undefined;
   erro: unknown;
   carregando: boolean;
@@ -54,14 +55,19 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   refDaTag?: Ref<TextInput>;
   /** Uma chave nova foi salva: o aviso de conferir a chave gravada (fora deste cartão) some. */
   aoSalvarChaveNova?: () => void;
-  /** O aviso de conferir a chave gravada, no topo do cartão (quando as integrações não recolhem; no celular ele fica fora). */
+  /** O aviso de conferir a chave gravada, logo acima da API Key (quando as integrações não recolhem; no celular ele fica fora). */
   aviso?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Nas três colunas da aba o formulário abre em colunas pela largura medida do corpo; na coluna única, nunca (D6). */
+  abreColunas: boolean;
 }) {
+  // Medido no corpo do cartão, sem o teto (nunca na janela): o cartão muda de largura com as colunas da aba.
+  const { largura: larguraDoCorpo, aoMedir } = useFaixaDeLargura();
+  const colunas = colunasDaInfinitePay(larguraDoCorpo, abreColunas);
   let corpo;
   if (dados) {
     corpo = podeAlterar
-      ? <Formulario key={dados.versao ?? 'novo'} dados={dados} aoMudar={definir} aoRecarregar={recarregar} refDaTag={refDaTag} aoSalvarChaveNova={aoSalvarChaveNova} />
+      ? <Formulario key={dados.versao ?? 'novo'} dados={dados} aoMudar={definir} aoRecarregar={recarregar} refDaTag={refDaTag} aoSalvarChaveNova={aoSalvarChaveNova} aviso={colunas > 1 ? aviso : null} colunas={colunas} />
       : <Leitura dados={dados} />;
   } else if (erro) {
     corpo = (
@@ -74,11 +80,15 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   return (
     <Cartao titulo={TITULO} nivel={3} descricao={TEXTO_RECEBIMENTO_ONLINE} style={style} preencher
       acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'neutro'} /> : undefined}>
-      {/* Na largura de formulário (30/11): em 2560 e 3440 os campos e o aviso esticavam até ~1600 px. */}
+      {/* Em uma coluna, na largura de formulário (30/11), com o aviso da chave no topo. Nas três colunas da aba, com o cartão
+          largo (08/12: o teto de 640 deixava o resto do cartão vazio em 2560 e 3440), o formulário ocupa o cartão em colunas
+          (`colunasDaInfinitePay`), sem campo de 1600 px, e o aviso (só aparece a quem altera) vai para a coluna da API Key. */}
       {aviso || corpo ? (
-        <View style={estilos.leitura}>
-          {aviso}
-          {corpo}
+        <View onLayout={aoMedir} style={estilos.leitura}>
+          <View style={[estilos.leitura, colunas === 1 ? estilos.teto : null]}>
+            {colunas === 1 ? aviso : null}
+            {corpo}
+          </View>
         </View>
       ) : null}
     </Cartao>
@@ -99,12 +109,14 @@ function Leitura({ dados }: { dados: RecebimentoOnline }) {
   );
 }
 
-function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova }: {
+function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova, aviso, colunas }: {
   dados: RecebimentoOnline;
   aoMudar: (novo: RecebimentoOnline) => void;
   aoRecarregar: () => void;
   refDaTag?: Ref<TextInput>;
   aoSalvarChaveNova?: () => void;
+  aviso?: ReactNode;
+  colunas: 1 | 2 | 3;
 }) {
   const { avisar } = useAviso();
   const { cores } = useTema();
@@ -224,6 +236,8 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova 
     () => avisar('Recebimento online removido.', 'sucesso'),
   );
 
+  const doLado = colunas > 1 ? estilos.parte : null;
+  const daConta = colunas === 3 ? estilos.parte : null;
   const campoDaTag = (
     // Id e atributos neutros: o navegador punha aqui o e-mail do login (defeito de 28/11).
     <Campo ref={(no) => { refTag.current = no; entregarRef(refDaTag, no); }} rotulo="InfiniteTag" valor={tag}
@@ -237,37 +251,46 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova 
       {!dados.configurado ? (
         <Texto variante="suave">Informe a sua InfiniteTag para o aluno poder pagar pelo link. Enquanto isso, você segue registrando os pagamentos à mão.</Texto>
       ) : null}
-      <View style={estilos.secao}>
-        <Texto variante="secao">Conta InfinitePay</Texto>
-        {/* Sem a InfiniteTag o aluno não vê o botão: o campo que falta fica em destaque. */}
-        {dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}
-        {campoDaChave ? (
+      {/* Conta e parcelamento: lado a lado quando o cartão comporta (2 colunas), e a InfiniteTag ao lado da API Key no cartão muito
+          largo (3 colunas). A mesma árvore nos três arranjos: só o estilo muda, os campos não remontam. */}
+      <View style={[estilos.secoes, colunas > 1 ? estilos.secoesLado : null]}>
+        <View style={[estilos.secao, colunas === 3 ? estilos.dupla : doLado]}>
+          <Texto variante="secao">Conta InfinitePay</Texto>
+          <View style={[estilos.conta, colunas === 3 ? estilos.contaLado : null]}>
+            {/* Sem a InfiniteTag o aluno não vê o botão: o campo que falta fica em destaque. */}
+            <View style={daConta}>{dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}</View>
+            <View style={[estilos.blocoDaChave, daConta]}>
+              {aviso}
+              {campoDaChave ? (
+                <View style={estilos.chave}>
+                  <CampoDeChave ref={refChave} id="chave-infinitepay" rotulo={trocando ? 'Nova API Key' : 'API Key (opcional)'} valor={chave}
+                    aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} />
+                  {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
+                </View>
+              ) : (
+                <View style={[estilos.chave, estilos.grupoDaChave]}>
+                  <Texto variante="rotulo">API Key</Texto>
+                  <Texto>Chave configurada</Texto>
+                  <LinhaDeAcoes>
+                    <Botao rotulo="Trocar chave" tipo="secundario" aoTocar={() => { setChave(''); setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
+                    <Botao rotulo="Remover chave" tipo="perigoTexto" aoTocar={() => { setErro(null); setPergunta('chave'); }} />
+                  </LinhaDeAcoes>
+                </View>
+              )}
+            </View>
+          </View>
+          <Texto variante="suave">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
+        </View>
+        <View style={[estilos.secao, doLado]}>
+          <Texto variante="secao">Parcelamento no cartão</Texto>
           <View style={estilos.chave}>
-            <CampoDeChave ref={refChave} id="chave-infinitepay" rotulo={trocando ? 'Nova API Key' : 'API Key (opcional)'} valor={chave}
-              aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} />
-            {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
+            <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
+              opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
+                ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
+                : { ...o }))} />
+            <Texto variante="suave">{TEXTO_JUROS_DO_PARCELAMENTO}</Texto>
+            {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
           </View>
-        ) : (
-          <View style={[estilos.chave, estilos.grupoDaChave]}>
-            <Texto variante="rotulo">API Key</Texto>
-            <Texto>Chave configurada</Texto>
-            <LinhaDeAcoes>
-              <Botao rotulo="Trocar chave" tipo="secundario" aoTocar={() => { setChave(''); setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
-              <Botao rotulo="Remover chave" tipo="perigoTexto" aoTocar={() => { setErro(null); setPergunta('chave'); }} />
-            </LinhaDeAcoes>
-          </View>
-        )}
-        <Texto variante="suave">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
-      </View>
-      <View style={estilos.secao}>
-        <Texto variante="secao">Parcelamento no cartão</Texto>
-        <View style={estilos.chave}>
-          <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
-            opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
-              ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
-              : { ...o }))} />
-          <Texto variante="suave">{TEXTO_JUROS_DO_PARCELAMENTO}</Texto>
-          {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
         </View>
       </View>
       {erroGeral ? <MensagemErro texto={textoDoErro(erroGeral)} erro={erroGeral} /> : null}
@@ -303,10 +326,21 @@ function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) 
 }
 
 const estilos = StyleSheet.create({
-  // O mesmo vão que o corpo do `Cartao` dava ao aviso e ao formulário; teto de formulário, alinhado à esquerda.
-  leitura: { gap: espaco(2), width: '100%', maxWidth: LARGURA_FORMULARIO },
+  // O mesmo vão que o corpo do `Cartao` dava ao aviso e ao formulário.
+  leitura: { gap: espaco(2), width: '100%' },
+  // Em uma coluna, na largura de formulário, alinhado à esquerda (30/11: em 2560 e 3440 os campos esticavam até ~1600 px).
+  teto: { maxWidth: LARGURA_FORMULARIO },
   corpo: { gap: espaco(3) },
+  secoes: { gap: espaco(3) },
+  secoesLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
+  parte: { flex: 1, minWidth: 0 },
+  // Nas três colunas a conta leva duas (InfiniteTag | API Key) e o parcelamento, uma: as três com a mesma largura.
+  dupla: { flex: 2, minWidth: 0 },
   secao: { gap: espaco(1.5) },
+  conta: { gap: espaco(1.5) },
+  // O aviso de conferir a chave e a própria chave: um grupo só.
+  blocoDaChave: { gap: espaco(1.5) },
+  contaLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
   // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `secao` (12) mais a margem: o dobro.
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },

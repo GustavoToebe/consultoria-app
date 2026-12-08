@@ -114,7 +114,8 @@ for (const largura of [390, 1280]) {
       await page.goto('/treinador');
       await expect(titulo(page)).toBeVisible();
       // Último bloco da grade, com os 14 dias e o filtro do membro (Meus); sem o ícone de abrir tela.
-      expect((await page.getByRole('heading', { level: 2 }).allTextContents()).at(-1)).toBe('Notas para ver');
+      // Espera: logo depois da medida os blocos ainda podem trocar de coluna (a ordem do DOM acompanha).
+      await expect(page.getByRole('heading', { level: 2 }).last()).toHaveText('Notas para ver');
       await expect(page.getByText('Últimos 14 dias · Só os meus alunos', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir Notas para ver' })).toHaveCount(0);
       expect(api.buscas).toEqual(['meus=true']);

@@ -252,17 +252,15 @@ export function coresDoDestaque(destaque: unknown, marca: string | null | undefi
   return { fundo, texto: marcaParaTexto(fundo, BRANCO), sobreFundo: textoSobre(fundo) };
 }
 
-/** Célula do cartão do modelo na galeria (seção 3.1 de `orientacoes-de-design-26-11.md`): nunca mais estreita que 220 (miniatura ilegível) nem mais larga que 320. */
+/**
+ * Célula do cartão do modelo na galeria (seção 3.1 de `orientacoes-de-design-26-11.md`): nunca mais estreita que 220 (miniatura
+ * ilegível). Sem teto desde 08/12 (regra "sem faixa vazia"): as células dividem a largura toda da grade e a miniatura cresce
+ * com elas (o teto de 320 deixava uma faixa à direita da grade de 2560 px em diante).
+ */
 export const CELULA_MINIMA_DA_GALERIA = 220;
-export const CELULA_MAXIMA_DA_GALERIA = 320;
 
 /** Cartões do modelo por linha na galeria: o maior divisor de 6 que cabe (6, 3, 2 ou 1; nunca 4 + 2), como `mesesPorLinhaDoAno`. */
 export function colunasDaGaleria(largura: number, vao: number): number {
   const cabem = colunasPorCelula(largura, CELULA_MINIMA_DA_GALERIA, vao, 6);
   return [6, 3, 2].find((n) => n <= cabem) ?? 1;
-}
-
-/** Teto da grade com `colunas` células de no máximo `CELULA_MAXIMA_DA_GALERIA`: a sobra da linha vira margem, nunca cartão esticado. */
-export function larguraMaximaDaGaleria(colunas: number, vao: number): number {
-  return colunas * CELULA_MAXIMA_DA_GALERIA + (colunas - 1) * vao;
 }

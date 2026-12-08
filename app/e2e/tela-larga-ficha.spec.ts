@@ -6,6 +6,7 @@ import type { ContratacaoResponse, CobrancaResponse } from '../src/api/financeir
 import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, Lesao, PastaResumo, PlanoResumo, RegistroPeso } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
 
 /**
@@ -23,6 +24,12 @@ const PERMISSOES = [
   ...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'REGISTRO_REAGIR', 'ATUALIZACAO_LER', 'TREINO_LER', 'DIETA_LER', 'PASTA_ALTERAR',
   'TREINO_ALTERAR', 'DIETA_ALTERAR', 'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'ALUNO_EXPORTAR',
 ];
+
+/**
+ * `restrito`: perfil sem o financeiro e sem os dados sensíveis (a Ficha › Dados sem o Plano contratado, as lesões, a Anamnese
+ * e o Objetivo; os contratos já vêm desligados no `/eu` falso): a coluna do meio das três fica vazia.
+ */
+const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
 
 const FICHA: AlunoDetalhe = {
   id: ID, nome: ALUNO.nome, email: ALUNO.email, telefone: '(45) 90000-0000', objetivo: 'Ganhar força e melhorar o condicionamento.',
@@ -110,7 +117,7 @@ const COBRANCA: CobrancaResponse = {
   pagoEm: null, forma: null,
 };
 
-async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanhoTexto?: string; tema?: string; altura?: number; enviada?: boolean; vazio?: boolean; umaPasta?: boolean; recolhido?: boolean } = {}) {
+async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanhoTexto?: string; tema?: string; altura?: number; enviada?: boolean; vazio?: boolean; umaPasta?: boolean; recolhido?: boolean; restrito?: boolean } = {}) {
   await page.setViewportSize({ width: largura, height: opcoes.altura ?? (largura >= 2560 ? 1440 : largura >= 1920 ? 1080 : 900) });
   await fixarHoje(page);
   await page.addInitScript(([id, prefs, recolhido]) => {
@@ -123,7 +130,7 @@ async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanho
   // `vazio`: sem plano contratado e sem lesões (o estado que não é o de sucesso, nas capturas).
   const financeiro = estadoFinanceiro(opcoes.vazio ? { contratacoes: [], cobrancas: [] } : { contratacoes: [CONTRATACAO], cobrancas: [COBRANCA] });
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { pagamentosHabilitados: true, recebimentoOnlineHabilitado: false, permissoes: PERMISSOES, retornoHabilitado: true })),
+    ...(await sessao(page, TREINADOR, { pagamentosHabilitados: true, recebimentoOnlineHabilitado: false, permissoes: opcoes.restrito ? PERMISSOES.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) : PERMISSOES, retornoHabilitado: true })),
     ...rotasDoFinanceiro(financeiro), ...rotasDoResponsavel(estadoDoResponsavel()),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
@@ -224,6 +231,19 @@ test.describe('capturas', () => {
         await page.waitForTimeout(600);
         await page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/ficha/${FASE}/${largura}-editando.png` });
       });
+      // Perfil sem financeiro nem dados sensíveis (08/12): a leitura e a edição, nas alturas do teste-guarda.
+      for (const editando of [false, true]) {
+        test(`ficha ${largura} restrito${editando ? ' editando' : ''}`, async ({ page }) => {
+          await abrir(page, largura, 'ficha', { restrito: true, altura: largura === 2560 ? 1080 : 1440 });
+          await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
+          if (editando) {
+            await page.getByRole('button', { name: 'Editar dados' }).click();
+            await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+          }
+          await page.waitForTimeout(600);
+          await page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/ficha/${FASE}/${largura}-restrito${editando ? '-editando' : ''}.png` });
+        });
+      }
       test(`ficha ${largura} vazio claro`, async ({ page }) => {
         await abrir(page, largura, 'ficha', { altura: 1600, vazio: true, tema: 'CLARO' });
         await expect(page.getByText('Nenhuma lesão registrada.', { exact: true })).toBeVisible();
@@ -279,12 +299,43 @@ const TRES_COLUNAS = [
   ['Configuração do acompanhamento', 'Acesso ao app', 'Anamnese'],
 ];
 
+/**
+ * O formulário de "Editar dados" com a aba em três colunas (D4, 08/12; `dominio/colunasDaFicha.arranjoDoFormulario`): os cinco
+ * cartões numa linha com a aba de `5 × 480 + 4 × 24` px ou mais (3440), senão em duas (Identificação, Contato e Redes |
+ * Acompanhamento e Objetivo). Cada linha: mesmo topo, mesma altura e de uma borda da aba à outra (as da leitura). Numa linha só
+ * as larguras ficam iguais com folga de poucos px (a linha divide 3:2 entre os dois grupos, e os vãos de dentro não entram na conta).
+ */
+async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: number }, cartoes = CARTOES_DO_FORMULARIO) {
+  const umaLinha = aba.direita - aba.esquerda >= 5 * 480 + 4 * 24;
+  const linhas = umaLinha ? [cartoes.flat()] : cartoes;
+  await assentado(async () => {
+    for (const linha of linhas) {
+      const caixas = await Promise.all(linha.map((t) => caixaDe(cartaoCom(page, t))));
+      for (const [k, c] of caixas.entries()) {
+        expect(Math.abs(c.y - caixas[0].y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
+        if (k) expect(Math.abs(c.x - (caixas[k - 1].x + caixas[k - 1].width) - 24)).toBeLessThanOrEqual(1);
+        // Os cinco com a mesma largura (sem o cartão do objetivo, o do acompanhamento fica com a parte dos dois).
+        if (umaLinha && caixas.length === 5) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(6);
+      }
+      const ultima = caixas[caixas.length - 1];
+      expect(Math.abs(caixas[0].x - aba.esquerda)).toBeLessThanOrEqual(1);
+      expect(Math.abs(ultima.x + ultima.width - aba.direita)).toBeLessThanOrEqual(1);
+    }
+    if (!umaLinha) {
+      const [cima, baixo] = await Promise.all(linhas.map((l) => caixaDe(cartaoCom(page, l[0]))));
+      expect(baixo.y).toBeGreaterThan(cima.y + cima.height);
+    }
+  });
+}
+const CARTOES_DO_FORMULARIO = [['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento', 'Objetivo e observações']];
+
 for (const largura of [2560, 3440]) {
-  test(`${largura} px: Dados em três pilhas independentes, cada cartão até 1400 px, e a edição no teto`, async ({ page }) => {
+  test(`${largura} px: Dados em três pilhas independentes, cada cartão até 1400 px, e a edição em linhas de cartões na largura da aba`, async ({ page }) => {
     const { errosDaPagina, pedidos } = await abrir(page, largura, 'ficha');
     await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anamnese', exact: true })).toBeVisible();
-    let vao = { de: 0, ate: 0 };
+    let aba = { esquerda: 0, direita: 0 };
     await assentado(async () => {
       const colunas = await Promise.all(TRES_COLUNAS.map((c) => Promise.all(c.map((t) => caixaDe(cartaoCom(page, t))))));
       const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
@@ -305,34 +356,68 @@ for (const largura of [2560, 3440]) {
       expect(Math.abs(colunas[0][0].x - titulo.x)).toBeLessThanOrEqual(1);
       const ultima = colunas[2][0];
       expect(Math.abs(editar.x + editar.width - (ultima.x + ultima.width))).toBeLessThanOrEqual(1);
-      // O 1º vão da leitura (entre Identificação e Plano contratado), para comparar com o do formulário.
-      vao = { de: colunas[0][0].x + colunas[0][0].width, ate: colunas[1][0].x };
+      // As bordas da aba na leitura (a 1ª e a 3ª coluna), a régua da edição.
+      aba = { esquerda: colunas[0][0].x, direita: ultima.x + ultima.width };
     });
     // A coluna do meio é a mais larga (1,2): as lesões continuam em tabela já em 2560.
     await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
     await semRolagemHorizontal(page);
 
-    // Editando: o formulário no teto do editor de campos e os blocos das colunas continuam montados (não buscam de novo).
+    // Editando (D4, 08/12): os cinco cartões do formulário em linhas da mesma altura que ocupam a aba (antes o formulário parava
+    // no teto do editor de campos, 1400, e o vão do meio seguia o da leitura; as duas conferências saíram com esse desenho).
+    // Os blocos das colunas continuam montados (não buscam de novo).
     await page.getByRole('button', { name: 'Editar dados' }).click();
-    const salvar = page.getByRole('button', { name: 'Salvar', exact: true });
-    await expect(salvar).toBeVisible();
-    // Com a aba em três colunas o formulário continua no teto do editor de campos (`DadosDoAluno`, 4.10; D1 só o destravou nas duas).
-    const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
-    expect((await caixaDe(salvar)).x + (await caixaDe(salvar)).width - titulo.x).toBeLessThanOrEqual(1401);
-    // O vão do meio do formulário no lugar do 1º vão da leitura (26/11): Identificação e Contato não mudam de largura. Os
-    // blocos não servem de régua aqui: na edição a 1ª coluna fica vazia e o Plano contratado vai para a esquerda.
-    await assentado(async () => {
-      const ident = await caixaDe(cartaoCom(page, 'Identificação'));
-      const config = await caixaDe(cartaoCom(page, 'Configuração do acompanhamento'));
-      expect(Math.abs(ident.x + ident.width - vao.de)).toBeLessThanOrEqual(1);
-      expect(Math.abs(config.x - vao.ate)).toBeLessThanOrEqual(1);
-    });
+    await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+    await formularioEmLinhas(page, aba);
     await expect(page.getByRole('heading', { name: 'Plano contratado', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
     expect(pedidos.filter((p) => p.metodo === 'GET' && p.caminho === `/alunos/${ID}/anamneses`)).toHaveLength(1);
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);
   });
+}
+
+// Perfil sem o financeiro nem os dados sensíveis (08/12, "sem faixa vazia"): a coluna do meio das três fica vazia. Antes a aba
+// voltava às duas, que na `ultralarga` paravam em 1400 px com mais da metade da tela vazia à direita; agora são três colunas
+// iguais (`TRES_COLUNAS_SEM_O_MEIO`) de uma borda da aba à outra, com o menu aberto e recolhido, e a edição em linhas de cartões.
+// As alturas são as do teste-guarda (2560×1080 e 3440×1440), e a medida dele (`medirFaixasInternas`) não acha faixa.
+for (const largura of [2560, 3440]) {
+  for (const recolhido of [false, true]) {
+    test(`${largura} px${recolhido ? ' (menu recolhido)' : ''}: perfil sem financeiro nem dados sensíveis, Dados em três colunas sem faixa vazia`, async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, largura, 'ficha', { restrito: true, recolhido, altura: largura === 2560 ? 1080 : 1440 });
+      await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
+      for (const t of ['Plano contratado', 'Histórico de lesões', 'Anamnese', 'Objetivo e observações']) await expect(page.getByRole('heading', { name: t, exact: true })).toHaveCount(0);
+      let aba = { esquerda: 0, direita: 0 };
+      await assentado(async () => {
+        const colunas = await Promise.all([['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento'], ['Acesso ao app']]
+          .map((c) => Promise.all(c.map((t) => caixaDe(cartaoCom(page, t))))));
+        const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
+        const menu = await caixaDe(page.getByRole('button', { name: 'Mais ações do aluno' }));
+        for (const [i, coluna] of colunas.entries()) {
+          for (const c of coluna) expect(Math.abs(c.x - coluna[0].x)).toBeLessThanOrEqual(1);
+          // Mesmo topo, lado a lado com o vão de 24 e terços iguais.
+          expect(Math.abs(coluna[0].y - colunas[0][0].y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(coluna[0].width - colunas[0][0].width)).toBeLessThanOrEqual(2);
+          if (i) expect(Math.abs(coluna[0].x - (colunas[i - 1][0].x + colunas[i - 1][0].width) - 24)).toBeLessThanOrEqual(1);
+        }
+        // Do título à borda do ⋯ do cabeçalho da ficha: nada sobra à direita.
+        const ultima = colunas[2][0];
+        expect(Math.abs(colunas[0][0].x - titulo.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(ultima.x + ultima.width - (menu.x + menu.width))).toBeLessThanOrEqual(2);
+        aba = { esquerda: colunas[0][0].x, direita: ultima.x + ultima.width };
+      });
+      expect((await medirFaixasInternas(page))?.faixas).toEqual([]);
+      await semRolagemHorizontal(page);
+
+      await page.getByRole('button', { name: 'Editar dados' }).click();
+      await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+      // Sem o sensível, o formulário não tem o cartão do objetivo: quatro cartões.
+      await formularioEmLinhas(page, aba, [['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento']]);
+      await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
+      await semRolagemHorizontal(page);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
 }
 
 // D1 (25/11, `docs/planos/ajustes-da-tarde-25-11.md`): em 1280 e 1920 as duas colunas ocupam a largura do conteúdo. Antes

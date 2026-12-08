@@ -8,8 +8,9 @@ import { REGRA_CAIU, REGRA_DESCONHECIDA, resposta } from './regras-de-atencao-fa
 /**
  * Configurações › Regras de atenção em grupos (07/12, Gustavo): dois grupos com título, "Exceções por aluno" como mais uma
  * seção, cartões da mesma altura na linha, o resumo "N de 9 ligadas", o parâmetro só com a regra ligada, o "Saiba mais" da
- * Nota no treino e o "Como funciona" fixo ao lado (ao rolar, continua à vista) em 1280, 1920 e 2560, sem faixa vazia.
- * API simulada, só dados fictícios.
+ * Nota no treino e, desde 08/12 (regra "sem faixa vazia" por dentro), os grupos na largura toda da área com o "Como
+ * funciona" ao lado das "Exceções por aluno", na última linha, meio a meio e com a mesma altura (antes era uma coluna fixa à
+ * direita, com o resto dela vazio), em 1280, 1920 e 2560. API simulada, só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -58,15 +59,22 @@ for (const largura of [1280, 1920, 2560]) {
         const lateral = await caixa(page, 'como-funciona');
         const primeiro = await caixa(page, `grupo-${GRUPOS_DE_REGRA[0].id}`);
         const excecoes = await caixa(page, 'secao-excecoes');
-        const lado = lateral.y < excecoes.y;
+        const lado = lateral.x > excecoes.x + excecoes.width;
         // O arranjo decide pela área do item (a mesma largura do contêiner), nunca pela janela.
         expect(lado).toBe(comoFuncionaAoLado(arranjo.width));
         if (largura >= 1920) expect(lado).toBe(true);
+        // Os grupos ocupam a largura toda da área, com ou sem o "Como funciona" ao lado das exceções.
+        expect(Math.abs(primeiro.x - arranjo.x)).toBeLessThanOrEqual(2);
+        expect(Math.abs(primeiro.width - arranjo.width)).toBeLessThanOrEqual(2);
+        expect(Math.abs(excecoes.x - arranjo.x)).toBeLessThanOrEqual(2);
         if (lado) {
-          // Ao lado: alinhado ao topo do primeiro grupo, colado à direita da área, a 32 dos grupos.
-          expect(Math.abs(lateral.y - primeiro.y)).toBeLessThanOrEqual(2);
+          // Última linha: exceções à esquerda e "Como funciona" à direita, a 32, meio a meio, com a mesma altura.
+          expect(lateral.y).toBeGreaterThan(primeiro.y + primeiro.height);
+          expect(Math.abs(lateral.y - excecoes.y)).toBeLessThanOrEqual(2);
+          expect(Math.abs(lateral.x - (excecoes.x + excecoes.width) - 32)).toBeLessThanOrEqual(2);
           expect(Math.abs(lateral.x + lateral.width - (arranjo.x + arranjo.width))).toBeLessThanOrEqual(2);
-          expect(Math.abs(lateral.x - (primeiro.x + primeiro.width) - 32)).toBeLessThanOrEqual(2);
+          expect(Math.abs(lateral.width - excecoes.width)).toBeLessThanOrEqual(2);
+          expect(Math.abs(lateral.height - excecoes.height)).toBeLessThanOrEqual(2);
         } else {
           expect(lateral.y).toBeGreaterThan(excecoes.y + excecoes.height);
           expect(Math.abs(lateral.width - arranjo.width)).toBeLessThanOrEqual(2);
@@ -148,32 +156,17 @@ for (const largura of [1280, 1920, 2560]) {
 }
 
 for (const largura of [1920, 2560]) {
-  test(`${largura} px: "Como funciona" fica à vista ao rolar os grupos`, async ({ page }) => {
-    // Janela baixa: os grupos (dois, desde a decisão de 07/12) passam da altura e a rolagem (a da `Tela` do item, não a da janela) anda.
-    await abrir(page, largura, 420);
-    const grupo = page.getByTestId(`grupo-${GRUPOS_DE_REGRA[0].id}`);
+  test(`${largura} px: os cartões de "Exceções por aluno" e "Como funciona" descem até a mesma base e o título é de seção`, async ({ page }) => {
+    await abrir(page, largura);
     const lateral = page.getByTestId('como-funciona');
-    const antes = (await grupo.boundingBox())!;
-    const lateralAntes = (await lateral.boundingBox())!;
-    expect(lateralAntes.y).toBeLessThan(antes.y + 4);
-
-    await page.mouse.move(antes.x + 40, antes.y + 40);
-    await page.mouse.wheel(0, 900);
+    // O mesmo título de seção (h2) das exceções; a região continua com o nome para o leitor de tela.
+    await expect(page.getByRole('complementary', { name: 'Como funciona' })).toBeVisible();
+    await expect(lateral.getByRole('heading', { level: 2, name: 'Como funciona' })).toBeVisible();
     await expect(async () => {
-      const depois = (await grupo.boundingBox())!;
-      const lateralDepois = (await lateral.boundingBox())!;
-      expect(depois.y).toBeLessThan(antes.y - 100);
-      // A lateral não subiu com os grupos: continua dentro da janela, com o título à vista.
-      expect(lateralDepois.y).toBeGreaterThanOrEqual(0);
-      expect(lateralDepois.y).toBeGreaterThan(depois.y + 100);
+      const a = (await page.getByTestId('secao-excecoes').getByTestId('cartao').boundingBox())!;
+      const b = (await lateral.getByTestId('cartao').boundingBox())!;
+      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(a.y + a.height - (b.y + b.height))).toBeLessThanOrEqual(2);
     }).toPass({ timeout: 5_000 });
-    const titulo = lateral.getByText('Como funciona', { exact: true });
-    await expect(titulo).toBeInViewport();
-    // Nada por cima (barra ou rodapé fixo): o ponto do meio do título é o próprio título.
-    const t = (await titulo.boundingBox())!;
-    expect(await titulo.evaluate((el, [x, y]) => {
-      const no = document.elementFromPoint(x, y);
-      return !!no && (el === no || el.contains(no));
-    }, [t.x + t.width / 2, t.y + t.height / 2] as const)).toBe(true);
   });
 }

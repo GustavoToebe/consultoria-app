@@ -23,6 +23,8 @@ export interface ContratoPublicoAberto {
   origem: OrigemDoContrato;
   texto: string | null;
   temArquivo: boolean;
+  /** Total de páginas do PDF próprio (nulo na origem MODELO). */
+  paginasPdf?: number | null;
   sha256: string;
 }
 
@@ -54,6 +56,12 @@ export const abrirContratoPublico = (codigo: string, cpf: string) =>
 export const arquivoDoContratoPublico = (codigo: string, cpf: string) =>
   requisicao<Blob>('/publico/contratos/arquivo', {
     metodo: 'POST', corpo: { codigo, cpf }, semRenovar: true, binario: true, aceita: 'application/pdf', limiteMs: 60000,
+  });
+
+/** Imagem PNG de uma página do PDF próprio (1..paginasPdf). */
+export const paginaDoContratoPublico = (codigo: string, cpf: string, pagina: number) =>
+  requisicao<Blob>('/publico/contratos/pagina', {
+    metodo: 'POST', corpo: { codigo, cpf, pagina }, semRenovar: true, binario: true, aceita: 'image/png', limiteMs: 60000,
   });
 
 export const assinarContratoPublico = (corpo: AssinarContratoPublicoRequest) =>

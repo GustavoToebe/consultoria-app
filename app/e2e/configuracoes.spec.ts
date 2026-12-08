@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse } from '../src/api/tipos';
+import { colunasDaMarca as colunasEsperadasDaMarca, LARGURA_DO_FORMULARIO_DA_MARCA, PREVIA_MINIMA_AO_LADO } from '../src/dominio/arranjoDaMarca';
 import { abreDentro, cartoesVisiveis, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -46,6 +47,8 @@ async function abrir(page: Page, largura: number, perfil: Perfil, caminho = '/tr
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /consultoria': { corpo: CONSULTORIA },
+    'GET /consultoria/contratos': { corpo: { prazoDias: null } },
+    'GET /contratos': { corpo: [] },
     'GET /contratos/modelos': { corpo: [] },
   });
   await page.goto(caminho);
@@ -105,6 +108,7 @@ test('Contratos (1280 e 390): com CONTRATO_LER e a chave, o item abre dentro (12
   await item(page, 'Contratos').click();
   await expect(page).toHaveURL(/\/configuracoes\/contratos$/);
   await expect(h1(page)).toHaveText('Contratos');
+  await page.getByRole('tab', { name: 'Modelos e regras' }).click();
   await expect(page.getByText('Ainda não há modelo de contrato. Peça a quem administra a consultoria.')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/treinador/configuracoes');
@@ -513,21 +517,26 @@ async function colunasDaMarca(page: Page) {
     return { x: r.left, direita: r.right };
   });
   const nome = (await page.getByRole('textbox', { name: 'Nome da consultoria' }).boundingBox())!;
-  return { form: await caixa('coluna-do-formulario'), previa: await caixa('coluna-da-previa'), inicio: await caixa('previa-da-paleta'), entrar: await caixa('previa-de-entrar'), nome, bloco };
+  // A largura que o `ComPrevia` mede (o pai das duas colunas) e a altura da janela: a entrada de `dominio/arranjoDaMarca`.
+  const area = (await page.getByTestId('coluna-do-formulario').locator('..').boundingBox())!;
+  const esperado = colunasEsperadasDaMarca(area.width, page.viewportSize()!.height);
+  return { form: await caixa('coluna-do-formulario'), previa: await caixa('coluna-da-previa'), inicio: await caixa('previa-da-paleta'), entrar: await caixa('previa-de-entrar'), nome, bloco, esperado };
 }
 
-// 27/11: na tela larga o formulário fica em 720 à esquerda e a prévia ocupa o resto da linha (vão de 24), com os dois
-// celulares lado a lado (o Início e a tela de entrar), fixa ao rolar. Em Limitada o conjunto fica nos 1800 centrados.
-// 1920 de janela dentro de Configurações mede ~1348 (régua de 1308 desde 07/12): a prévia também fica ao lado
-// (`telas-painel-configuracoes-previa-07-12.spec.ts`).
+// Plano sem-faixa-vazia-por-dentro de 08/12 (frente B; design 4.19): a prévia na largura do que mostra e a sobra no formulário (`colunasDaMarca`).
 for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA']] as const) {
-  test(`${largura}, marca, ${larguraConteudo === 'LIMITADA' ? 'Limitada' : 'Automática'}: formulário de 720 e a prévia dupla no resto`, async ({ page }) => {
+  const limitada = larguraConteudo === 'LIMITADA';
+  test(`${largura}, marca, ${limitada ? 'Limitada: formulário de 720 ou mais e a prévia em pé' : 'Automática: formulário em duas colunas e a prévia deitada'}`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, { ...ADMIN, larguraConteudo }, '/treinador/configuracoes/marca');
     await expect(page.getByTestId('coluna-da-previa')).toBeVisible();
     await expect(page.getByTestId('previa-da-paleta')).toHaveCount(1);
     await expect(async () => {
-      const { form, previa, inicio, entrar, nome, bloco } = await colunasDaMarca(page);
-      expect(Math.abs(form.width - 720)).toBeLessThanOrEqual(1);
+      const { form, previa, inicio, entrar, nome, bloco, esperado } = await colunasDaMarca(page);
+      expect(esperado.deitada).toBe(!limitada);
+      expect(Math.abs(form.width - esperado.formulario)).toBeLessThanOrEqual(1);
+      expect(Math.abs(previa.width - esperado.previa)).toBeLessThanOrEqual(1);
+      expect(form.width).toBeGreaterThanOrEqual(LARGURA_DO_FORMULARIO_DA_MARCA - 1);
+      expect(previa.width).toBeGreaterThanOrEqual(PREVIA_MINIMA_AO_LADO - 1);
       expect(nome.x + nome.width).toBeLessThanOrEqual(form.x + form.width + 1);
       expect(Math.abs(form.x - bloco.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(previa.x - (form.x + form.width) - 24)).toBeLessThanOrEqual(1);
@@ -536,15 +545,32 @@ for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA
       expect(Math.abs(inicio.y - entrar.y)).toBeLessThanOrEqual(1);
       expect(entrar.x).toBeGreaterThan(inicio.x + inicio.width);
       expect(entrar.x + entrar.width).toBeLessThanOrEqual(previa.x + previa.width);
-      if (larguraConteudo === 'LIMITADA') expect(Math.abs(bloco.direita - bloco.x - 1800)).toBeLessThanOrEqual(1);
+      if (limitada) expect(Math.abs(bloco.direita - bloco.x - 1800)).toBeLessThanOrEqual(1);
     }).toPass({ timeout: 10_000 });
+    const entrar = (await page.getByTestId('previa-de-entrar').boundingBox())!;
+    if (limitada) {
+      await expect(page.getByTestId('miniaturas-ao-lado')).toHaveCount(0);
+    } else {
+      // Deitada: as miniaturas numa coluna à direita dos celulares; o formulário com cartões em duas colunas (dois x distintos).
+      const miniaturas = (await page.getByTestId('miniaturas-ao-lado').boundingBox())!;
+      expect(miniaturas.x).toBeGreaterThanOrEqual(entrar.x + entrar.width);
+      await expect(async () => {
+        const xs = await page.getByTestId('cartoes-do-formulario').evaluate((c) => [...c.children].map((f) => Math.round(f.getBoundingClientRect().left)));
+        expect(new Set(xs).size).toBe(2);
+      }).toPass({ timeout: 10_000 });
+    }
     // As bolinhas da cor ficam dentro da coluna do formulário.
     const cores = (await page.getByRole('radiogroup', { name: 'Cor da marca' }).boundingBox())!;
     const { form } = await colunasDaMarca(page);
     expect(cores.x + cores.width).toBeLessThanOrEqual(form.x + form.width + 1);
-    // Fixa ao rolar: rolar a área do item até o fim não tira a prévia do topo da janela.
+    // 08/12 (`ComPrevia`, `apoioGruda`): fixa ao rolar só quando cabe na janela menos 2 × 16; mais alta, rola com a página.
+    const alturaDaPrevia = (await page.getByTestId('coluna-da-previa').boundingBox())!.height;
+    const cabe = alturaDaPrevia <= page.viewportSize()!.height - 32;
+    if (!limitada) expect(cabe).toBe(true);
     await page.getByRole('link', { name: /^Escolher o tema do meu painel/ }).scrollIntoViewIfNeeded();
-    await expect.poll(async () => (await page.getByTestId('coluna-da-previa').boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    const topo = expect.poll(async () => (await page.getByTestId('coluna-da-previa').boundingBox())!.y);
+    if (cabe) await topo.toBeGreaterThanOrEqual(0);
+    else await topo.toBeLessThan(0);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });
