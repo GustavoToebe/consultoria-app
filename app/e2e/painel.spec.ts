@@ -100,14 +100,8 @@ async function abrir(page: Page, c: Cenario = {}) {
   return api;
 }
 
-/**
- * Os títulos dos blocos na ordem de prioridade. O Início é feito de colunas independentes (07/12): a ordem do DOM é a de coluna,
- * então cada bloco leva `data-posicao` (a posição na lista) e a leitura ordena por ela; na edição (sem as colunas) vale o DOM.
- */
-const titulosDosBlocos = (page: Page) => page.getByRole('heading', { level: 2 }).evaluateAll((els) => {
-  const itens = els.map((e, i) => ({ texto: e.textContent ?? '', posicao: Number(e.closest('[data-posicao]')?.getAttribute('data-posicao') ?? i) }));
-  return itens.sort((a, b) => a.posicao - b.posicao).map((x) => x.texto);
-});
+/** Os títulos dos blocos na ordem de prioridade: em linhas (como na edição, 08/12) é a ordem do DOM. */
+const titulosDosBlocos = (page: Page) => page.getByRole('heading', { level: 2 }).allTextContents();
 
 for (const largura of [390, 1280]) {
   test(`painel completo: blocos, números e gráficos (${largura}px)`, async ({ page }) => {
@@ -178,8 +172,8 @@ async function medirOPainel(page: Page) {
 }
 
 // F01 de 12/11: a grade perde coluna antes de espremer o cabeçalho, contando o menu aberto ou recolhido.
-for (const [largura, recolhido, colunas] of [[390, false, 1], [1280, false, 3], [1280, true, 3], [1440, false, 3], [1440, true, 4], [1920, false, 5]] as const) {
-  // Colunas independentes (07/12): a primeira linha tem uma coluna cheia (em 1920 são 5; antes, com a Agenda de 2 colunas, eram 4).
+for (const [largura, recolhido, colunas] of [[390, false, 1], [1280, false, 3], [1280, true, 3], [1440, false, 3], [1440, true, 4], [1920, false, 4]] as const) {
+  // Linhas como na edição (08/12): em 1920 a grade tem 5 colunas, mas a Agenda ocupa 2, então a primeira linha tem 4 blocos.
   test(`grade do Início em ${largura}px, menu ${recolhido ? 'recolhido' : 'aberto'}: ${colunas} por linha, sem rolagem lateral, título e ícones na mesma linha`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     if (recolhido) await page.addInitScript(() => localStorage.setItem('menu-lateral-recolhido', '1'));
