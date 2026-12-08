@@ -33,7 +33,8 @@ Limite conhecido: o teste abre cada tela no estado inicial. Estado que só apare
 | D2 | Referência de organização: a Central (conteúdo fluido na largura toda, cartões em grade com colunas por faixa de largura, cartões da mesma linha com a mesma altura, teto só em texto e campo isolado) | "na central está tudo bem organizado" | Gustavo |
 | D3 | Prévia do editor de questionário para em 720 px (a largura do conteúdo dela); o que passa vai para o formulário, que põe as perguntas da seção em 2 ou 3 colunas (mínimo de 560 cada) | sessão | Claude |
 | D4 | Ficha › Editar dados com a aba em três colunas (2560 e 3440): os cinco cartões em linhas da mesma altura (3 + 2, ou os 5 numa linha a partir de 2496 px de aba); em 1280 e 1920 nada muda | print do Gustavo de 08/12 | Claude |
-| D5 | Início: NÃO esticar os cartões para as colunas terminarem juntas (testado e desfeito: quebrava "Aniversários sem caixa vazia embaixo" e mudava os monitores comuns). O que mostrar na sobra de altura em 3440×1440 fica para o Gustavo decidir (ver "Decisão pendente") | sessão | Claude (aguarda Gustavo) |
+| D5 | Início: NÃO esticar os cartões para as colunas terminarem juntas (testado e desfeito: quebrava "Aniversários sem caixa vazia embaixo" e mudava os monitores comuns) | sessão | Claude |
+| D7 | Início em tela alta e larga (3440×1440): os blocos passam a mostrar listas com nomes quando sobra altura (quem está para revisar, sem registro, a renovar, quem deve). Muda a regra "blocos só mostram contagens"; a implementar | "aceito a sua recomendação", 08/12 | Gustavo |
 | D6 | Não mexer em 1280, 1366 e celular além do necessário: a maioria dos usuários está neles e "até ficam bons" | mensagem de 08/12 | Gustavo |
 
 ## Passos
@@ -42,7 +43,7 @@ Limite conhecido: o teste abre cada tela no estado inicial. Estado que só apare
 - [x] 3. Ficha › Editar dados em linhas de cartões na tela larga; entrada `Ficha · Dados (editando)` no guarda — commit: ver `git log`
 - [x] 4. Planejamento › Inscrição: campos fixos em colunas (`dominio/grade.colunasDe`) — commit: ver `git log`
 - [ ] 5. Demais telas reprovadas (lista em "Telas e situação") — parte entregue, ver a tabela
-- [ ] 6. Início em 3440×1440 — aguarda decisão do Gustavo
+- [ ] 6. Início em 3440×1440: listas dentro dos blocos quando sobra altura (D7, decidido em 08/12) — a implementar
 - [ ] 7. Guarda completo verde nas 5 resoluções × 2 menus (ou `faixaAceita` com motivo) e AGENTS.md / `docs/design-e-front.md` 4.19 com a regra da faixa interna
 
 ## Como continuar (roteiro para outra sessão)
@@ -101,17 +102,24 @@ Cada grupo virou um patch em [`sem-faixa-vazia-por-dentro-08-12/`](sem-faixa-vaz
 | `grupo-d-documentos-importacao-auditoria.patch` | Documentos (galeria, Personalizar, Config), Importação (Assistida, Planilha completa), Auditoria (rota e Configurações), Modelo de Mobilidade (3440), Termos | Documentos: 288 px em 2560 e 1136 em 3440; Planilha completa: ~520 px em todas; Auditoria: painel de detalhe vazio em todas; Termos: faixa grande em 2560 e 3440 |
 
 **Sem dono ainda:**
-- Início em 3440×1440 (ver "Decisão pendente").
+- Início em 3440×1440: opção A decidida (D7), sem implementação ainda.
 - Financeiro › Lembretes em 1366 com o menu recolhido (faixa de 96 px, no limite da medida).
 
 **Estado do guarda:** com a medida nova ele REPROVA nas rotas acima até elas serem corrigidas ou receberem `faixaAceita`. O guarda não roda na CI (e2e é local), então nada trava o deploy.
 
-## Decisão pendente do Gustavo: Início em 3440×1440
-O Início tem 11 blocos pequenos. Em 3440×1440 eles ocupam a largura toda (6 colunas) mas só a metade de cima da tela. Só layout não resolve; as opções:
-- **A. Listas dentro dos blocos quando sobra altura** (recomendado): "Para revisar" mostra os nomes, "Sem registro há 7 dias" e "A renovar" mostram os alunos, "Vencidas" mostra quem deve. Os dados de três desses já vêm no `GET /painel` e nos inadimplentes. É o que dá "mais facilidade no dia a dia", mas muda a regra atual do AGENTS.md ("os blocos mostram só contagens, sem nome de aluno; só as Folhas listam alunos").
+## Início em 3440×1440: decidido pelo Gustavo em 08/12 (opção A, a fazer)
+O Início tem 11 blocos pequenos. Em 3440×1440 eles ocupam a largura toda (6 colunas) mas só a metade de cima da tela. Só layout não resolve. **O Gustavo aceitou a opção A em 08/12**; falta implementar (passo 6). As opções que foram postas:
+- **A. Listas dentro dos blocos quando sobra altura** (ESCOLHIDA): "Para revisar" mostra os nomes, "Sem registro há 7 dias" e "A renovar" mostram os alunos, "Vencidas" mostra quem deve. Os dados de três desses já vêm no `GET /painel` e nos inadimplentes. É o que dá "mais facilidade no dia a dia", mas muda a regra atual do AGENTS.md ("os blocos mostram só contagens, sem nome de aluno; só as Folhas listam alunos").
 - **B. Menos colunas, cartões mais largos** que enchem a altura (como a Central, que usa 2 colunas até em 3440): preenche a tela, mas só aumenta o que já existe.
 - **C. Colunas terminando juntas** (cartões esticados): testado e desfeito nesta sessão; deixa caixa vazia dentro dos cartões.
 - **D. Deixar como está** e aceitar a faixa (`faixaAceita` no guarda).
+
+Como fazer a opção A (anotado para quem implementar):
+- Só quando sobra altura na tela (ultrawide alto, 3440×1440); em 1280, 1366 e 1920 o Início fica como está (D6).
+- Sem API nova onde der: `GET /painel` já traz `alunosSemRegistro` e `pastasParaRenovar` (até 20, com nome); `GET /financeiro/inadimplentes/por-aluno` traz quem deve; `GET /recordes/semana` e `GET /inscricoes` já são pedidos pelo Início. "Para revisar" precisa da lista de `GET /atualizacoes/pagina` (pedido novo do bloco).
+- Cada lista respeita a permissão que a Folha do mesmo cartão já exige e o Todos/Meus do bloco; linha abre a ficha (ou a revisão); teto de linhas com "Ver todos (N)" que abre a Folha que já existe.
+- Muda a regra do AGENTS.md ("os blocos mostram só contagens, sem nome de aluno; só as Folhas listam alunos", item "Início do treinador"): atualizar o AGENTS.md no mesmo commit da implementação.
+- Não esticar cartão nem mexer em como a altura dos blocos é medida (ver "Cuidados aprendidos"); conferir com `e2e/sem-faixa-vazia-inicio.spec.ts`, `painel.spec.ts`, `aniversarios.spec.ts` e as `inicio-*.spec.ts`.
 
 ## Fora do escopo
 - App do aluno e telas públicas sem menu.
