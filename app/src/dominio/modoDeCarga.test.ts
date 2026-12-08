@@ -15,9 +15,9 @@ describe('forma de carga que o app não conhece', () => {
     expect(TEXTO_CARGA_ILEGIVEL).toBe('Carga: atualize o app para ver');
   });
 
-  it('modoConhecido: os quatro de hoje; o resto, não', () => {
-    for (const m of ['CARGA_TRABALHO', 'PERCENTUAL_WS', 'CARGA_FIXA', 'NENHUMA']) expect(modoConhecido(m)).toBe(true);
-    for (const m of ['MODO_QUE_NAO_EXISTE', 'MESMA_CARGA', 'ACIMA_DA_ANTERIOR', 'ABAIXO_DA_REFERENCIA', '', 'carga_fixa', null, undefined]) expect(modoConhecido(m)).toBe(false);
+  it('modoConhecido: os cinco de hoje (o "% acima da série anterior" voltou em 07/12); o resto, não', () => {
+    for (const m of ['CARGA_TRABALHO', 'PERCENTUAL_WS', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA', 'NENHUMA']) expect(modoConhecido(m)).toBe(true);
+    for (const m of ['MODO_QUE_NAO_EXISTE', 'MESMA_CARGA', 'ABAIXO_DA_REFERENCIA', '', 'carga_fixa', null, undefined]) expect(modoConhecido(m)).toBe(false);
   });
 
   it('cargaIlegivel: só a carga com modo de fora; série sem carga é legível', () => {

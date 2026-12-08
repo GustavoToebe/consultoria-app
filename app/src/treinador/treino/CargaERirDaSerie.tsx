@@ -91,6 +91,7 @@ export function ajudaDaCargaDoGrupo(g: GrupoDeSeries, config: Configuracao, semC
   const modo = modoDoGrupo(g);
   const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie');
   if (escolha.marcado === 'PERCENTUAL_WS') return papel === 'AQUECIMENTO' ? 'Em branco, o aluno não recebe sugestão de carga.' : rotulosDaFaixa('PERCENTUAL_WS', config)?.ajuda ?? null;
+  if (modo === 'ACIMA_DA_ANTERIOR') return rotulosDaFaixa(modo, config)?.ajuda ?? null;
   if (s.tecnica?.tipo === 'CLUSTER' && modo === 'CARGA_TRABALHO') return AJUDA_DA_CARGA_DO_CLUSTER;
   return modo === 'CARGA_FIXA' ? ajudaDaCarga(modo, config, unidade) : null;
 }
@@ -130,7 +131,9 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const papel = papelDe(config, s.tipo);
   const modo = modoDoGrupo(g);
   const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie');
-  const percentual = !semCarga && escolha.marcado === 'PERCENTUAL_WS';
+  const acimaDaAnterior = modo === 'ACIMA_DA_ANTERIOR';
+  // O "% acima da série anterior" usa os mesmos campos Mín. e Máx. do "% da WS" (em branco = automático).
+  const percentual = !semCarga && (escolha.marcado === 'PERCENTUAL_WS' || acimaDaAnterior);
   const fixa = !semCarga && modo === 'CARGA_FIXA';
   const { erros, avisos } = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
   const temRpe = esforcoDoGrupo(g) === 'RPE';
@@ -200,7 +203,7 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
     return <>
       <CampoDaSerie rotulo={`${nome} · Mínimo (%)`} unidade="a" valor={x.carga?.percentualMin ?? null} erro={minPendente(x, e) ? null : e['carga.percentualMin']}
         aoMudar={(min) => mudarPercentuais(j, min, x.carga?.percentualMax ?? null)} />
-      <CampoDaSerie rotulo={`${nome} · Máximo (%)`} unidade={`% da ${ws}`} valor={x.carga?.percentualMax ?? null} erro={e['carga.percentualMax']}
+      <CampoDaSerie rotulo={`${nome} · Máximo (%)`} unidade={acimaDaAnterior ? '% acima da anterior' : `% da ${ws}`} valor={x.carga?.percentualMax ?? null} erro={e['carga.percentualMax']}
         aoMudar={(max) => mudarPercentuais(j, x.carga?.percentualMin ?? null, max)} />
     </>;
   };

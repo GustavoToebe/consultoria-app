@@ -54,6 +54,7 @@ export const TIPOS_SESSAO: { valor: TipoSessao; rotulo: string }[] = [
 export const MODOS: { valor: ModoDeCarga; rotulo: string }[] = [
   { valor: 'CARGA_TRABALHO', rotulo: 'Carga de trabalho' },
   { valor: 'PERCENTUAL_WS', rotulo: '% da série de trabalho' },
+  { valor: 'ACIMA_DA_ANTERIOR', rotulo: '% acima da série anterior' },
   { valor: 'CARGA_FIXA', rotulo: 'Carga fixa (kg)' },
   // `NENHUMA` é a série sem sugestão de carga; o exercício "sem carga" (elástico, peso corporal) é a `unidade`, outra decisão.
   { valor: 'NENHUMA', rotulo: 'Sem sugestão de carga' },
@@ -73,7 +74,8 @@ const MODOS_POR_PAPEL: Partial<Record<PapelDaSerie, ModoDeCarga[]>> = {
   // No Aquecimento, "% da WS" com os campos em branco já é "sem sugestão" (`NENHUMA`): seletor binário como os outros.
   AQUECIMENTO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
   PREPARACAO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
-  TRABALHO: ['CARGA_TRABALHO', 'CARGA_FIXA'],
+  // O Top set (papel TRABALHO) usa o "% acima da série anterior", que não é série de trabalho.
+  TRABALHO: ['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA'],
   POS_TRABALHO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
 };
 
@@ -90,6 +92,7 @@ export function modosDeCarga(config: Configuracao | null | undefined, papel?: Pa
   const rotulos: Record<ModoDeCarga, string> = {
     CARGA_TRABALHO: `Carga de trabalho (${base})`,
     PERCENTUAL_WS: `% da ${base}`,
+    ACIMA_DA_ANTERIOR: '% acima da anterior',
     CARGA_FIXA: `Carga fixa (${unidade})`,
     NENHUMA: 'Sem sugestão de carga',
   };
@@ -438,7 +441,8 @@ export function alterarRirDaSerie(series: Serie[], indice: number, rir: number |
 export function alterarPercentuais(series: Serie[], indice: number, min: number | null, max: number | null): Serie[] {
   return series.map((s, i) => {
     if (i !== indice) return s;
-    const base = s.carga?.modo === 'PERCENTUAL_WS' ? s.carga : cargaDoModo('PERCENTUAL_WS')!;
+    // O "% acima da série anterior" continua nele; o resto passa a "% da WS".
+    const base = s.carga?.modo === 'PERCENTUAL_WS' || s.carga?.modo === 'ACIMA_DA_ANTERIOR' ? s.carga : cargaDoModo('PERCENTUAL_WS')!;
     return { ...s, carga: { ...base, percentualMin: min, percentualMax: max } };
   });
 }

@@ -512,6 +512,24 @@ const percentualDaWs = (min: number) => ({ modo: 'PERCENTUAL_WS' as const, perce
 const caixaDe = async (page: Page, rotulo: string) => (await page.getByLabel(rotulo, { exact: true }).boundingBox())!;
 
 for (const largura of [390, 1280]) {
+  test(`Top set: "% acima da anterior" automático por padrão e a faixa digitada grava (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const acima = { modo: 'ACIMA_DA_ANTERIOR' as const, percentualMin: null, percentualMax: null };
+    const api = await modeloDeSeries(page, [serieCom('top', 'TOP_SET', acima, { rir: 0, rpe: null })]);
+    const forma = page.getByRole('radiogroup', { name: 'Forma de carga', exact: true });
+    await expect(forma.getByRole('radio', { name: '% acima da anterior', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText(/acima da série anterior \(máquina 5% a 10%, livre 1% a 5%\)/).first()).toBeVisible();
+    await page.getByRole('textbox', { name: 'Série 1 · Mínimo (%)', exact: true }).fill('3');
+    await page.getByRole('textbox', { name: 'Série 1 · Máximo (%)', exact: true }).fill('6');
+    await expect(page.getByText(/3% a 6% acima da série anterior/).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
+    expect((api.salvo().conteudo as { series: Serie[] }).series[0].carga).toMatchObject({ modo: 'ACIMA_DA_ANTERIOR', percentualMin: 3, percentualMax: 6 });
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+
   test(`esforço: RIR 10 grava e volta igual (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await modelo(page, 'SERIES');

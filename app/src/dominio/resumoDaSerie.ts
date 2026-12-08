@@ -107,7 +107,7 @@ export function previaDoGrupo(
   } else if (!contexto.semCarga && modo !== 'NENHUMA') {
     let carga: string;
     if (modo === 'CARGA_TRABALHO') carga = 'carga de trabalho (a base do dia, que o aluno informa)';
-    else if (modo === 'CARGA_FIXA') carga = textoCarga(primeira.carga, ws, contexto.unidade);
+    else if (modo === 'CARGA_FIXA' || modo === 'ACIMA_DA_ANTERIOR') carga = textoCarga(primeira.carga, ws, contexto.unidade);
     else carga = textoDosPercentuaisDoGrupo(grupo, config, ws);
     // Carga fixa sem os kg ainda (o treinador não preencheu): sem linha, nunca um valor inventado.
     if (carga || modo !== 'CARGA_FIXA') linhas.push(`Carga: ${carga}`);

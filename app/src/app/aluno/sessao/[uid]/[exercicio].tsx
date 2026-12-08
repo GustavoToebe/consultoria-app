@@ -26,7 +26,7 @@ import { useAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvide
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import type { ExercicioPlano } from '../../../../api/tipos';
 import { placasDaSugestao, pesoEfetivoDaPlaca, textoDasPlacas } from '../../../../dominio/cargaEmPlacas';
-import { calcularCargasDoExercicio, cargaQueContaComoReferencia } from '../../../../dominio/cargas';
+import { calcularCargasDoExercicio, cargaQueContaComoReferencia, sobeDaAnterior } from '../../../../dominio/cargas';
 import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../../../../dominio/modoDeCarga';
 import { etapasDaSerie } from '../../../../dominio/etapas';
@@ -375,7 +375,7 @@ function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlac
   let carga: string | null = null;
   if (!semCampoDePeso) {
     if (emPlacas) {
-      const n = rascunho?.placas ?? placasDaSugestao(calculada.sugestao, pesoEfetivoDaPlaca(pesoDaPlacaKg));
+      const n = rascunho?.placas ?? placasDaSugestao(calculada.sugestao, pesoEfetivoDaPlaca(pesoDaPlacaKg), sobeDaAnterior(serie) ? 'cima' : 'proximo');
       carga = n != null ? textoDasPlacas(n) : null;
     } else {
       const kg = rascunho?.carga ?? calculada.sugestao;

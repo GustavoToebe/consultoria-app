@@ -886,9 +886,11 @@ export type TipoSessao = 'TREINO' | 'DESCANSO_ATIVO' | 'DESCANSO' | 'ACESSORIOS'
 /**
  * Formas de carga. Percentual é sempre da série de trabalho (WS); 1RM não existe. `CARGA_TRABALHO` é a série de trabalho
  * (a referência do dia). `CARGA_FIXA` = o peso em kg que o treinador escreveu (`valorKg`): não é série de trabalho e não
- * serve de referência para percentual.
+ * serve de referência para percentual. `ACIMA_DA_ANTERIOR` = "% acima da série anterior" (o Top set): faixa de 1 a 100,
+ * os dois percentuais ou nenhum (nenhum = automático pela modalidade, `percentuais.FAIXA_ACIMA_DA_ANTERIOR`); não é série
+ * de trabalho nem referência de percentual.
  */
-export type ModoDeCarga = 'CARGA_TRABALHO' | 'PERCENTUAL_WS' | 'CARGA_FIXA' | 'NENHUMA';
+export type ModoDeCarga = 'CARGA_TRABALHO' | 'PERCENTUAL_WS' | 'ACIMA_DA_ANTERIOR' | 'CARGA_FIXA' | 'NENHUMA';
 
 /**
  * Carga da série. `percentualMin`/`percentualMax` formam a faixa de `PERCENTUAL_WS` (1 a 200); máximo nulo = valor

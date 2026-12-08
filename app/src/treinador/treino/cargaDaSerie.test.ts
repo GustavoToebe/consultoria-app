@@ -12,11 +12,11 @@ const codigo = (papel: string) => cfg.tipos.find((t) => t.papel === papel)!.codi
 const valores = (e: ReturnType<typeof escolhaDeCargaDoPapel>) => e.opcoes.map((o) => o.valor);
 
 describe('seletor binário da carga', () => {
-  test('aquecimento, FS e back off: % da WS | carga fixa; WS: carga de trabalho | carga fixa', () => {
+  test('aquecimento, FS e back off: % da WS | carga fixa; trabalho: carga de trabalho | % acima da anterior | carga fixa', () => {
     expect(valores(escolhaDeCargaDoPapel(cfg, 'AQUECIMENTO', 'NENHUMA', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'PREPARACAO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'POS_TRABALHO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
-    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'serie'))).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'serie'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
   });
   test('aquecimento sem sugestão aparece como % da WS em branco, e escolher % volta a gravar sem sugestão', () => {
     expect(escolhaDeCargaDoPapel(cfg, 'AQUECIMENTO', 'NENHUMA', 'kg', 'serie').marcado).toBe('PERCENTUAL_WS');
@@ -32,7 +32,7 @@ describe('seletor binário da carga', () => {
     for (const papel of ['AQUECIMENTO', 'PREPARACAO', 'POS_TRABALHO'] as const) {
       expect(valores(escolhaDeCargaDoPapel(cfg, papel, 'PERCENTUAL_WS', 'kg', 'padrao'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA', 'NENHUMA']);
     }
-    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'padrao'))).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'padrao'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
     expect(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_FIXA', 'kg', 'padrao').marcado).toBe('CARGA_FIXA');
   });
   test('RIR: não prescrito, falha e 1 a 10', () => {

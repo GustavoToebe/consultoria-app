@@ -41,6 +41,10 @@ class TiposDaMetodologiaTest {
                 treino("WS", "FS", "AQ", "BO", "TS", "Warm-up", "Back off", "TRABALHO", "preparatoria"), PADRAO);
         assertThat(tipos(r)).containsExactly("WORKING", "FEEDER", "WARM_UP", "BACK_OFF", "TOP_SET", "WARM_UP", "BACK_OFF",
                 "WORKING", "FEEDER");
+        // Só o Top set ganha carga ("acima da anterior" automático); os outros ficam sem carga, como vieram.
+        assertThat(r.sessoes().getFirst().exercicios().getFirst().series()).extracting(Serie::modo)
+                .containsExactly("NENHUMA", "NENHUMA", "NENHUMA", "NENHUMA", "ACIMA_DA_ANTERIOR", "NENHUMA", "NENHUMA",
+                        "NENHUMA", "NENHUMA");
     }
 
     @Test
@@ -59,6 +63,7 @@ class TiposDaMetodologiaTest {
                 new TipoDeSerie("WORKING", "WS", Papel.TRABALHO, null, null, null, null, null)), null, null, null, null, null);
         ConteudoTreino r = TiposDaMetodologia.normalizar(treino("BO", "TS", "Rest pause", "xyz"), semBackOff);
         assertThat(tipos(r)).containsExactly("BO", "TS", "Rest pause", "xyz");
+        assertThat(r.sessoes().getFirst().exercicios().getFirst().series()).extracting(Serie::modo).containsOnly("NENHUMA");
     }
 
     @Test
@@ -104,6 +109,21 @@ class TiposDaMetodologiaTest {
         assertThat(serie.tecnica().pausaSegundos()).isNotNull();
         assertThat(serie.tecnica().pausas()).isNotNull();
         assertThat(serie.carga().modo()).isEqualTo(ConteudoTreino.CARGA_TRABALHO);
+    }
+
+    @Test
+    void topSetDaIaSemCargaEComTecnicaFicaAcimaDaAnteriorENaoViraCargaDeTrabalho() {
+        Serie ts = Serie.de(UUID.randomUUID(), "TS", 6, 8, null)
+                .comTecnica(ConteudoTreino.Tecnica.vazia(ConteudoTreino.REST_PAUSE));
+        ExercicioPlano ex = new ExercicioPlano(UUID.randomUUID(), null, "Supino", "MUSCULACAO", null, "obs", true, "kg",
+                List.of(ts));
+        ConteudoTreino r = TiposDaMetodologia.normalizar(new ConteudoTreino(null, null,
+                List.of(new Sessao(UUID.randomUUID(), "A", 1, ConteudoTreino.TREINO, null, null, null, List.of(ex)))), PADRAO);
+
+        Serie serie = r.sessoes().getFirst().exercicios().getFirst().series().getFirst();
+        assertThat(serie.tipo()).isEqualTo("TOP_SET");
+        assertThat(serie.tecnica().tipo()).isEqualTo(ConteudoTreino.REST_PAUSE);
+        assertThat(serie.carga()).isEqualTo(ConteudoTreino.Carga.de(ConteudoTreino.ACIMA_DA_ANTERIOR));
     }
 
     @Test

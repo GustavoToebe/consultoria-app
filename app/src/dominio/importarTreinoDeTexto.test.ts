@@ -72,8 +72,8 @@ describe('formato 1: tabela de PDF (nome numa linha, NxM - Tipo nas seguintes)',
     const supino = leitura.sessoes[0].exercicios[0].series;
     expect(tipos(supino)).toEqual(['FEEDER', 'FEEDER', 'WORKING', 'TOP_SET', 'BACK_OFF']);
     expect(supino.map((s) => [s.repsMin, s.repsMax])).toEqual([[3, 5], [3, 5], [8, 8], [6, 8], [8, 12]]);
-    // FS: a regra de percentuais para 2 séries; WS: carga de trabalho com RIR 0; Top set: sem carga (como a metodologia); Back off: % da metodologia.
-    expect(faixas(supino)).toEqual([[70, null], [85, 90], 'CARGA_TRABALHO', 'NENHUMA', [85, null]]);
+    // FS: a regra de percentuais para 2 séries; WS: carga de trabalho com RIR 0; Top set: % acima da anterior automático (como a metodologia); Back off: % da metodologia.
+    expect(faixas(supino)).toEqual([[70, null], [85, 90], 'CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', [85, null]]);
     expect(supino.map((s) => s.esforco?.rir ?? null)).toEqual([null, null, 0, 0, 0]);
   });
 
@@ -165,7 +165,7 @@ describe('formato 3: lista com marcadores, percentuais e RIR', () => {
   });
 
   test('o percentual escrito vale (aquecimento e back off); sem ele valem a regra e o padrão', () => {
-    expect(faixas(agachamento.series)).toEqual([[50, null], [50, null], [70, null], [85, 90], 'CARGA_TRABALHO', 'CARGA_TRABALHO', 'NENHUMA', [80, null]]);
+    expect(faixas(agachamento.series)).toEqual([[50, null], [50, null], [70, null], [85, 90], 'CARGA_TRABALHO', 'CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', [80, null]]);
     expect(agachamento.series[0].esforco).toBeNull();
     expect(agachamento.series[4].esforco).toEqual({ rir: 0, rpe: null });
     expect(agachamento.series[4].descansoSegundos).toBe(120);

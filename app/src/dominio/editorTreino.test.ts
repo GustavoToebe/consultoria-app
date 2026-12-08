@@ -82,14 +82,14 @@ describe('forma de carga no editor', () => {
   it('cada papel oferece só as formas dele, na ordem', () => {
     expect(valores('AQUECIMENTO')).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores('PREPARACAO')).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
-    expect(valores('TRABALHO')).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
+    expect(valores('TRABALHO')).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
     expect(valores('POS_TRABALHO')).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
   });
 
-  it('papel "Outro" ou sem papel oferece as quatro formas, sem repetir', () => {
+  it('papel "Outro" ou sem papel oferece as cinco formas, sem repetir', () => {
     for (const papel of [undefined, null, 'OUTRO'] as const) {
-      expect(new Set(valores(papel))).toEqual(new Set(['CARGA_TRABALHO', 'PERCENTUAL_WS', 'CARGA_FIXA', 'NENHUMA']));
-      expect(valores(papel)).toHaveLength(4);
+      expect(new Set(valores(papel))).toEqual(new Set(['CARGA_TRABALHO', 'PERCENTUAL_WS', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA', 'NENHUMA']));
+      expect(valores(papel)).toHaveLength(5);
     }
   });
 

@@ -689,6 +689,34 @@ class ValidadorTreinoTest {
     }
 
     @Test
+    void acimaDaAnteriorAutomaticoOuComFaixaValida() {
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
+                serie("TOP_SET", 6, 8, Carga.de("ACIMA_DA_ANTERIOR"), null)))))).isEmpty();
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
+                serie("TOP_SET", 6, 8, Carga.percentual("ACIMA_DA_ANTERIOR", 5, 10), null)))))).isEmpty();
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("2.5"), new BigDecimal("2.5"), null).problemas()).isEmpty();
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ONE, BigDecimal.valueOf(100), null).problemas()).isEmpty();
+        // Não é série de trabalho: não dá a carga do dia nem a referência do % da WS.
+        assertThat(serie("TOP_SET", 6, 8, Carga.de("ACIMA_DA_ANTERIOR"), null).deTrabalho()).isFalse();
+    }
+
+    @Test
+    void acimaDaAnteriorRecusaFaixaInvalida() {
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
+                serie("TOP_SET", 6, 8, Carga.percentual("ACIMA_DA_ANTERIOR", 10, 5), null))))))
+                .contains(BASE + "0].series[1].carga.percentualMax");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), null, null).problemas()).containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, BigDecimal.valueOf(10), null).problemas()).containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ZERO, BigDecimal.valueOf(5), null).problemas())
+                .containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("-1"), BigDecimal.valueOf(5), null).problemas())
+                .containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), BigDecimal.valueOf(101), null).problemas())
+                .containsOnlyKeys("percentualMax");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, null, new BigDecimal("12")).problemas()).containsOnlyKeys("valorKg");
+    }
+
+    @Test
     void outrasFormasDeCargaRecusamValorKg() {
         for (String modo : List.of("CARGA_TRABALHO", "NENHUMA")) {
             assertThat(new Carga(modo, null, null, new BigDecimal("12")).problemas())

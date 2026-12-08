@@ -4,6 +4,8 @@ import { numeroParaTela } from './formatos';
 import { kgParaTela, passoNaTela, telaParaKg, textoDaCarga, textoDoPasso, type UnidadeDeCarga } from './unidadeDeCarga';
 import { tipoTrabalho as tipoTrabalhoDaMetodologia } from './metodologia';
 import { cargaIlegivel } from './modoDeCarga';
+import { exercicioEhDeMaquina } from './cargaEmPlacas';
+import { FAIXA_ACIMA_DA_ANTERIOR } from './percentuais';
 import { temEtapaEmPercentual } from './validacaoDeSerie';
 
 /**
@@ -57,6 +59,20 @@ const modo = (s: Serie) => s.carga?.modo ?? 'NENHUMA';
 
 /** Série de trabalho: a referência da carga do dia. */
 export const ehSerieDeTrabalho = (s: Serie): boolean => modo(s) === 'CARGA_TRABALHO';
+
+/**
+ * A série parte da série imediatamente anterior ("% acima da série anterior", Gustavo, 07/12/2026): o modo
+ * `ACIMA_DA_ANTERIOR` ou o Top set (código `TOP_SET`) gravado sem forma de carga, antes desse modo existir. Não vira série
+ * de trabalho: nem referência do "% da WS", nem "última carga".
+ */
+export const sobeDaAnterior = (s: Serie | undefined): boolean =>
+  !!s && !s.cardio && (modo(s) === 'ACIMA_DA_ANTERIOR' || (s.tipo === 'TOP_SET' && modo(s) === 'NENHUMA'));
+
+/** Percentual que a sugestão usa: o mínimo escrito pelo treinador; sem ele, o mínimo automático (máquina 5%, os outros 1%). */
+export function percentualAcimaDaAnterior(s: Serie, modalidade: string | null | undefined): number {
+  const escrito = s.carga?.modo === 'ACIMA_DA_ANTERIOR' ? s.carga.percentualMin : null;
+  return escrito ?? FAIXA_ACIMA_DA_ANTERIOR[exercicioEhDeMaquina(modalidade) ? 'maquina' : 'livre'].min;
+}
 
 /** Texto da meta da série, como o aluno vê na tela; série de cardio mostra a prescrição de cardio. */
 export function metaDaSerie(s: Serie, tipoTrabalho: string, semCarga = false, metodologia?: Configuracao, unidade: UnidadeDeCarga = 'kg'): string {
@@ -185,7 +201,10 @@ export function calcularProgressaoDeTrabalho(
  *
  * Por forma de carga: `CARGA_TRABALHO` = a base do dia, ou a progressão (N16) quando a caixa está vazia e há última
  * carga; `PERCENTUAL_WS` = % da referência da WS (a registrada hoje, ou a base do dia — sem o incremento — enquanto a
- * WS não foi marcada); `CARGA_FIXA` = os kg do treinador, sem arredondar; `NENHUMA` = nada. Em faixa ("85 a 90%") vale
+ * WS não foi marcada); `ACIMA_DA_ANTERIOR` (e o Top set antigo sem forma de carga, `sobeDaAnterior`) = o percentual
+ * mínimo acima da série imediatamente anterior, sobre a carga registrada hoje nela ou, sem registro, a sugestão dela
+ * (sem nenhuma das duas, nada), arredondado PARA CIMA pelo passo; `CARGA_FIXA` = os kg do treinador, sem arredondar;
+ * `NENHUMA` = nada. Em faixa ("85 a 90%") vale
  * o percentual MÍNIMO. Resultado arredondado pelo passo da metodologia (exceto carga de trabalho digitada, que repete o número).
  */
 export function calcularCargasDoExercicio(
@@ -205,6 +224,8 @@ export function calcularCargasDoExercicio(
 ): SerieCalculada[] {
   const semCarga = exercicio.unidade === 'nenhuma';
   const series = exercicio.series;
+  // Sugestões já calculadas, na ordem: a base do Top set sem registro na série anterior.
+  const sugestoes: (number | null)[] = [];
 
   return series.map((serie, indice) => {
     let sugestao: number | null = null;
@@ -237,9 +258,16 @@ export function calcularCargasDoExercicio(
           sugestao = carga?.valorKg ?? null;
           break;
         default:
+          if (sobeDaAnterior(serie) && indice > 0) {
+            const registrada = cargasDoDia[series[indice - 1].uid];
+            const base = typeof registrada === 'number' ? registrada : sugestoes[indice - 1];
+            // Para cima: arredondar ao mais próximo devolveria a própria base em cargas pequenas (+1% de 20 kg).
+            if (base != null) sugestao = arredondar(base * (1 + percentualAcimaDaAnterior(serie, exercicio.modalidade) / 100), config.arredondamentoKg, 'cima');
+          }
           break;
       }
     }
+    sugestoes.push(sugestao);
     // `meta` fica em kg: a tela do aluno monta o texto da meta em `aluno/serieDoAluno` (com a unidade dele) e não lê este campo.
     return { serie, sugestao, sugestaoReps, incrementoKg, progressao, referencia, meta: metaDaSerie(serie, config.tipoTrabalho, semCarga, config.metodologia) };
   });
@@ -303,12 +331,15 @@ export function textoDaOrigem(calculada: SerieCalculada, nomes: NomesDaOrigem = 
 
 /**
  * Alguma série seguinte parte da carga registrada nesta (A9, reunião de 30/10)? É o caso da WS para as séries em % dela
- * ou com etapa em % (enquanto nenhuma outra WS ficar entre elas). Só descreve a regra de
+ * ou com etapa em % (enquanto nenhuma outra WS ficar entre elas) e o da série logo antes de uma em "% acima da série anterior". Só descreve a regra de
  * `calcularCargasDoExercicio` (a carga entra na conta das outras quando é registrada, com o ✓): não muda nada nela.
  */
 export function seriesSeguintesDependemDesta(series: readonly Serie[], indice: number): boolean {
   const s = series[indice];
-  if (!s || s.cardio || modo(s) === 'NENHUMA') return false;
+  if (!s || s.cardio) return false;
+  // O Top set logo depois parte da carga registrada nesta, qualquer que seja a forma de carga dela.
+  if (sobeDaAnterior(series[indice + 1])) return true;
+  if (modo(s) === 'NENHUMA') return false;
   for (let j = indice + 1; j < series.length; j++) {
     const x = series[j];
     if (x.cardio) continue;

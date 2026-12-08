@@ -160,11 +160,11 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Top set sem sugestão de carga (NENHUMA) não é série de trabalho: grava {@code serie_trabalho = false}, não vira a
-     * "última carga" do exercício, mas segue contando no progresso (papel TRABALHO na metodologia).
+     * Top set "acima da anterior" não é série de trabalho: grava {@code serie_trabalho = false}, não vira a "última
+     * carga" do exercício, mas segue contando no progresso (papel TRABALHO na metodologia).
      */
     @Test
-    void topSetSemCargaNaoEhSerieDeTrabalhoENaoViraUltimaCarga() throws Exception {
+    void topSetAcimaDaAnteriorNaoEhSerieDeTrabalhoENaoViraUltimaCarga() throws Exception {
         UUID outroId = api.criarAluno(treinador, "Aluno do Top set Fictício");
         UUID sessaoUid = UUID.randomUUID();
         UUID exercicioUid = UUID.randomUUID();
@@ -175,7 +175,7 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         ConteudoTreino.ExercicioPlano ex = new ConteudoTreino.ExercicioPlano(exercicioUid, exercicioId, "Agachamento fictício",
                 "MAQUINA", null, null, true, "kg", List.of(
                 ConteudoTreino.Serie.de(ws, "WORKING", 3, 6, ConteudoTreino.Carga.de(ConteudoTreino.CARGA_TRABALHO)),
-                ConteudoTreino.Serie.de(top, "TOP_SET", 6, 8, ConteudoTreino.Carga.de(ConteudoTreino.NENHUMA)),
+                ConteudoTreino.Serie.de(top, "TOP_SET", 6, 8, ConteudoTreino.Carga.de(ConteudoTreino.ACIMA_DA_ANTERIOR)),
                 ConteudoTreino.Serie.de(backOff, "BACK_OFF", 6, 8,
                         ConteudoTreino.Carga.percentual(ConteudoTreino.PERCENTUAL_WS, 80, null))));
         ConteudoTreino conteudo = new ConteudoTreino("Objetivo fictício", null, List.of(

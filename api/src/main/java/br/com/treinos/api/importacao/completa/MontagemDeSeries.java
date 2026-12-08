@@ -26,8 +26,8 @@ import java.util.UUID;
  * "Rep Range"), porte exato do {@code montarSeries} do {@code planos-lib.mjs}. Ordem FS, WS, Top set, Back off. A faixa
  * de repetições vale só para a WS; FS e Back off levam as repetições do tipo na metodologia. FS tem a carga
  * {@code PERCENTUAL_WS} pela regra de preparação da metodologia para o total de FS; WS = {@code CARGA_TRABALHO}; Top set
- * = o tipo {@code TOP_SET} da metodologia, com {@code CARGA_TRABALHO} e as repetições do tipo (sem percentual: o "acima da
- * anterior" é a explicação do tipo); Back off = {@code PERCENTUAL_WS} com o % da
+ * = o tipo {@code TOP_SET} da metodologia, com {@code ACIMA_DA_ANTERIOR} automático (sem percentual: o app sugere pela
+ * modalidade) e as repetições do tipo; Back off = {@code PERCENTUAL_WS} com o % da
  * coluna (fração 0,85 = 85) ou, sem ela, o padrão do tipo na metodologia. O esforço é o padrão do tipo (RIR 0 na WS, Top
  * set e Back off); descanso e técnica ficam nulos: a planilha não os traz.
  *
@@ -175,13 +175,14 @@ public final class MontagemDeSeries {
             avisos.add("TS_INVALIDO");
         }
         if (e.ts() == Logico.SIM) {
-            // Top set é um tipo da metodologia (só pelo código: nunca vira WS), sem sugestão de carga (NENHUMA: não é
-            // série de trabalho) e com as repetições do tipo; o "acima da anterior" é a explicação do tipo.
+            // Top set é um tipo da metodologia (só pelo código: nunca vira WS), com as repetições do tipo e a carga
+            // "acima da anterior" automática (não é série de trabalho). Fixa, não o padrão do tipo: metodologia já
+            // gravada guarda NENHUMA.
             TipoDeSerie tipoTs = metodologia == null ? null : metodologia.tipoPorCodigo("TOP_SET");
             if (tipoTs == null) {
                 avisos.add("TIPO_FORA_DA_METODOLOGIA");
             } else {
-                series.add(serie(tipoTs, repsMin(tipoTs), repsMax(tipoTs), Carga.de(ConteudoTreino.NENHUMA)));
+                series.add(serie(tipoTs, repsMin(tipoTs), repsMax(tipoTs), Carga.de(ConteudoTreino.ACIMA_DA_ANTERIOR)));
             }
         }
 
