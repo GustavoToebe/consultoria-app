@@ -160,6 +160,8 @@ export function rotulosDaFaixa(modo: ModoDeCarga | null | undefined, config: Con
   switch (modo) {
     case 'PERCENTUAL_WS':
       return { minimo: 'Mínimo', maximo: 'Máximo', ajuda: `Percentual da carga da ${ws} (o tipo de trabalho), nunca do 1RM. Sem máximo, o percentual é único.` };
+    case 'ACIMA_DA_ANTERIOR':
+      return { minimo: 'Mínimo', maximo: 'Máximo', ajuda: 'Percentual acima da carga da série anterior; o aluno recebe o mínimo. Em branco, automático: máquina 5% a 10%, livre 1% a 5%.' };
     default:
       return null;
   }

@@ -49,6 +49,27 @@ for (const largura of [390, 1280]) {
 }
 
 for (const largura of [390, 1280]) {
+  test(`aluno: Top set em "% acima da anterior" sugere o mínimo da faixa sobre a série anterior (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const sessoes = sessaoComTopSetEBackOff();
+    const top = sessoes[0]!.exercicios[0]!.series[1]!;
+    sessoes[0]!.exercicios[0]!.series[1] = { ...top, carga: { modo: 'ACIMA_DA_ANTERIOR', percentualMin: 5, percentualMax: 10 } };
+    const api = await abrir(page, sessoes, '/aluno/sessao/topo/agacho?data=2026-10-19');
+    const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
+    await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
+    // 80 × 1,05 = 84 (passo 1 kg).
+    await expect(peso(2)).toHaveAttribute('placeholder', '84');
+    await peso(1).fill('90');
+    await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
+    await fazerSerie(page, 1);
+    // Com a WS registrada em 90: 94,5 → 95, para cima.
+    await expect(peso(2)).toHaveAttribute('placeholder', '95');
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
   test(`aluno: grupo mostra o cabeçalho e o descanso depois do grupo (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrir(page, sessaoComGrupo(), '/aluno/sessao/grupo?data=2026-10-19');

@@ -23,8 +23,20 @@ describe('carga', () => {
     expect(problemasDaCarga(carga('PERCENTUAL_WS', 0, 250))).toEqual({ percentualMin: 'Percentual da WS entre 1 e 200.' });
   });
 
-  it('os modos que saíram (acima da anterior, abaixo da referência, mesma carga) são formas inválidas', () => {
-    for (const modo of ['ACIMA_DA_ANTERIOR', 'ABAIXO_DA_REFERENCIA', 'MESMA_CARGA']) {
+  it('% acima da série anterior: os dois percentuais (1 a 100, máximo ≥ mínimo) ou nenhum (automático)', () => {
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR'))).toEqual({});
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 5, 10))).toEqual({});
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 5, 5))).toEqual({});
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 5, null))).toEqual({ percentualMax: 'Informe o máximo, ou deixe os dois em branco (automático).' });
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', null, 10))).toEqual({ percentualMin: 'Percentual acima da anterior entre 1 e 100.' });
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 0, 10))).toEqual({ percentualMin: 'Percentual acima da anterior entre 1 e 100.' });
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 101, 120))).toEqual({ percentualMin: 'Percentual acima da anterior entre 1 e 100.' });
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 10, 5))).toEqual({ percentualMax: 'Percentual máximo entre o mínimo e 100.' });
+    expect(problemasDaCarga(carga('ACIMA_DA_ANTERIOR', 10, 101))).toEqual({ percentualMax: 'Percentual máximo entre o mínimo e 100.' });
+  });
+
+  it('os modos que saíram (abaixo da referência, mesma carga) são formas inválidas', () => {
+    for (const modo of ['ABAIXO_DA_REFERENCIA', 'MESMA_CARGA']) {
       expect(problemasDaCarga({ ...carga('NENHUMA'), modo: modo as never })).toEqual({ modo: 'Forma de carga inválida.' });
     }
   });

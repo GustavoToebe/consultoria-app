@@ -75,54 +75,75 @@ describe('cargas do aluno', () => {
     expect(sequencia.series.filter(ehSerieDeTrabalho).map((x) => x.uid)).toEqual(['d']);
   });
 
-  describe('Top set sem forma de carga: acima da série imediatamente anterior (07/12)', () => {
+  describe('% acima da série imediatamente anterior (Top set, 07/12)', () => {
+    /** Top set antigo: gravado sem forma de carga, antes do modo existir. */
     const topSet = (uid: string) => serie(uid, 'TOP_SET', { repsMin: 6, repsMax: 8, carga: carga('NENHUMA') });
+    const acima = (uid: string, min: number | null = null, max: number | null = null) => serie(uid, 'TOP_SET', { repsMin: 6, repsMax: 8, carga: carga('ACIMA_DA_ANTERIOR', min, max) });
 
-    it('máquina: +5% sobre a carga registrada hoje na anterior, arredondado pelo passo', () => {
-      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 90, { d: 101 }, CONFIG);
-      expect(r[1].sugestao).toBe(106); // 106,05 → 106
+    it('automático em máquina: +5% sobre a carga registrada hoje na anterior, para cima pelo passo', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), acima('t')]), 90, { d: 101 }, CONFIG);
+      expect(r[1].sugestao).toBe(106.5); // 106,05 → 106,5
     });
 
-    it('livre: +1% sobre a carga registrada hoje na anterior', () => {
-      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { modalidade: 'BARRA' }), 90, { d: 100 }, CONFIG);
-      expect(r[1].sugestao).toBe(101);
+    it('automático em livre (e modalidade desconhecida): +1%, e o para cima não deixa a sugestão igual à base', () => {
+      const livre = { modalidade: 'LIVRE' };
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')], livre), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(101);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')], { modalidade: null }), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(101);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')], livre), 90, { d: 20 }, CONFIG)[1].sugestao).toBe(20.5); // 20,2
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')], livre), 90, { d: 100 }, { ...CONFIG, arredondamentoKg: 2.5 })[1].sugestao).toBe(102.5);
     });
 
-    it('modalidade desconhecida conta como livre', () => {
-      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { modalidade: null }), 90, { d: 100 }, CONFIG);
-      expect(r[1].sugestao).toBe(101);
+    it('conta exata não pula um passo', () => {
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')]), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(105);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t', 10, 20)]), 90, { d: 30 }, { ...CONFIG, arredondamentoKg: 0.25 })[1].sugestao).toBe(33);
+    });
+
+    it('faixa escrita pelo treinador: usa o mínimo dela, em qualquer modalidade', () => {
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t', 3, 6)]), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(103);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t', 3, 6)], { modalidade: 'LIVRE' }), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(103);
+    });
+
+    it('Top set antigo sem forma de carga: o mesmo automático', () => {
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(105);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { modalidade: 'LIVRE' }), 90, { d: 100 }, CONFIG)[1].sugestao).toBe(101);
     });
 
     it('anterior sem registro: parte da sugestão dela (a base do dia, ou a progressão)', () => {
-      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 80, {}, CONFIG);
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), acima('t')]), 80, {}, CONFIG);
       expect(r[1].sugestao).toBe(84);
-      const comProgressao = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 80, {}, { ...CONFIG, ultima: { carga: 80, repeticoes: 6 } });
+      const comProgressao = calcularCargasDoExercicio(exercicio([ws('d'), acima('t')]), 80, {}, { ...CONFIG, ultima: { carga: 80, repeticoes: 6 } });
       expect(comProgressao[0].sugestao).toBe(80.5);
-      expect(comProgressao[1].sugestao).toBe(84.5); // 84,525 → 84,5
+      expect(comProgressao[1].sugestao).toBe(85); // 84,525 → 85
     });
 
     it('parte da série imediatamente anterior, não da WS: depois de um Back off, do Back off', () => {
-      const r = calcularCargasDoExercicio(exercicio([ws('d'), backOff('b', 80), topSet('t')]), 100, { d: 100 }, CONFIG);
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), backOff('b', 80), acima('t')]), 100, { d: 100 }, CONFIG);
       expect(r.map((x) => x.sugestao)).toEqual([100, 80, 84]);
     });
 
     it('sem base não sugere: primeira série, ou anterior sem registro e sem sugestão', () => {
-      expect(calcularCargasDoExercicio(exercicio([topSet('t'), ws('d')]), 100, {}, CONFIG)[0].sugestao).toBeNull();
+      expect(calcularCargasDoExercicio(exercicio([acima('t'), ws('d')]), 100, {}, CONFIG)[0].sugestao).toBeNull();
       const aquecimento = serie('a', 'WARM_UP', { carga: carga('NENHUMA') });
-      expect(calcularCargasDoExercicio(exercicio([aquecimento, topSet('t')]), 100, {}, CONFIG)[1].sugestao).toBeNull();
+      expect(calcularCargasDoExercicio(exercicio([aquecimento, acima('t')]), 100, {}, CONFIG)[1].sugestao).toBeNull();
       expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), null, {}, CONFIG)[1].sugestao).toBeNull();
     });
 
-    it('forma de carga escrita pelo treinador vale; exercício sem carga não sugere', () => {
+    it('não é série de trabalho nem referência; outra forma no Top set vale; exercício sem carga não sugere', () => {
+      expect(ehSerieDeTrabalho(acima('t'))).toBe(false);
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), acima('t'), backOff('b', 80)]), 100, { d: 100, t: 110 }, CONFIG);
+      expect(r[1].referencia).toBeNull();
+      expect(r[2].sugestao).toBe(80);
       const emPercentual = serie('t', 'TOP_SET', { carga: carga('PERCENTUAL_WS', 105) });
       expect(calcularCargasDoExercicio(exercicio([ws('d'), emPercentual]), 100, {}, CONFIG)[1].sugestao).toBe(105);
-      expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { unidade: 'nenhuma' }), 100, { d: 100 }, CONFIG)[1].sugestao).toBeNull();
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), acima('t')], { unidade: 'nenhuma' }), 100, { d: 100 }, CONFIG)[1].sugestao).toBeNull();
     });
 
-    it('a série logo antes do Top set avisa que só conta depois do ✓', () => {
+    it('a meta diz a faixa; a série logo antes avisa que só conta depois do ✓', () => {
+      expect(metaDaSerie(acima('t', 5, 10), 'WS')).toBe('Meta: 6 a 8 reps · 5% a 10% acima da série anterior');
       const aquecimento = serie('a', 'WARM_UP', { carga: carga('NENHUMA') });
+      expect(seriesSeguintesDependemDesta([aquecimento, acima('t')], 0)).toBe(true);
       expect(seriesSeguintesDependemDesta([aquecimento, topSet('t')], 0)).toBe(true);
-      expect(seriesSeguintesDependemDesta([ws('d'), topSet('t')], 1)).toBe(false);
+      expect(seriesSeguintesDependemDesta([ws('d'), acima('t')], 1)).toBe(false);
     });
   });
 

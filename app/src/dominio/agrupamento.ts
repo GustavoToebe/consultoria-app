@@ -5,7 +5,7 @@ import { numeroParaTela } from './formatos';
 import { explicacaoDoCatalogo } from './catalogoMetodologia';
 import { cargaIlegivel, TEXTO_CARGA_ILEGIVEL } from './modoDeCarga';
 import { explicacaoDaTecnica, nomeDaTecnica, nomeDoTipo, rotuloDoPapel, tecnicaDescritiva, tipoPorCodigo, tipoTrabalho } from './metodologia';
-import { textoDaFaixa, textoDosPercentuais } from './percentuais';
+import { textoAcimaDaAnterior, textoDaFaixa, textoDosPercentuais } from './percentuais';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -144,6 +144,8 @@ export function textoCarga(c: Carga | null | undefined, nomeDaWs?: string | null
   switch (c?.modo) {
     case 'PERCENTUAL_WS':
       return `${textoDaFaixa(c.percentualMin, c.percentualMax)}${daWs}`;
+    case 'ACIMA_DA_ANTERIOR':
+      return textoAcimaDaAnterior(c.percentualMin, c.percentualMax);
     case 'CARGA_FIXA':
       return c.valorKg != null ? textoDaCarga(c.valorKg, unidade) : '';
     default:
