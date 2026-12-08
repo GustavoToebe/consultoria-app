@@ -68,11 +68,15 @@ export function cargaDasPlacas(placas: number | null | undefined, pesoKg: number
   return arredondar2((placas as number) * peso);
 }
 
-/** Quantas placas a sugestão em kg pede (arredondada, de 1 ao máximo); `null` sem sugestão. Só para o campo vazio. */
-export function placasDaSugestao(sugestaoKg: number | null | undefined, pesoKg: number | null | undefined): number | null {
+/**
+ * Quantas placas a sugestão em kg pede (arredondada, de 1 ao máximo); `null` sem sugestão. Só para o campo vazio.
+ * `'cima'` (o "% acima da série anterior") arredonda para cima, para a sugestão não voltar às placas da série anterior.
+ */
+export function placasDaSugestao(sugestaoKg: number | null | undefined, pesoKg: number | null | undefined, sentido: 'proximo' | 'cima' = 'proximo'): number | null {
   if (!finito(sugestaoKg) || sugestaoKg <= 0) return null;
   const peso = pesoEfetivoDaPlaca(pesoKg);
-  return Math.min(maximoDePlacas(peso), Math.max(PLACAS_MIN, Math.round(sugestaoKg / peso)));
+  const q = Math.round((sugestaoKg / peso) * 1e6) / 1e6;
+  return Math.min(maximoDePlacas(peso), Math.max(PLACAS_MIN, sentido === 'cima' ? Math.ceil(q) : Math.round(q)));
 }
 
 /** "1 placa" / "6 placas". */

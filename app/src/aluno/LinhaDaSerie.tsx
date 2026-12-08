@@ -6,7 +6,7 @@ import type { Configuracao, Serie } from '../api/tipos';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
 import { cargaDasPlacas, erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
-import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, type SerieCalculada } from '../dominio/cargas';
+import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, sobeDaAnterior, type SerieCalculada } from '../dominio/cargas';
 import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
 import type { MudancaDoRascunho, RascunhoDaSerie } from '../dominio/rascunhoDaSerie';
@@ -122,7 +122,7 @@ export function LinhaDaSerie({
   const emPlacasNaLinha = !semCampoDePeso && (feita ? (edicao ? edicao.emPlacas : registroEmPlacas) : emPlacas);
   const pesoDaLinha = feita ? (edicao ? edicao.pesoKg : pesoDoRegistro) : pesoEfetivoDaPlaca(pesoDaPlacaKg);
   const placas = registro ? (valorExibido(placasAcompanhadas, registro.placas) ?? null) : (rascunho?.placas ?? null);
-  const sugestaoDePlacas = emPlacasNaLinha ? placasDaSugestao(calculada.sugestao, pesoDaLinha) : null;
+  const sugestaoDePlacas = emPlacasNaLinha ? placasDaSugestao(calculada.sugestao, pesoDaLinha, sobeDaAnterior(calculada.serie) ? 'cima' : 'proximo') : null;
   const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
   // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada já mostra os campos de novo).
   if (editando && !feita) setEdicao(null);
