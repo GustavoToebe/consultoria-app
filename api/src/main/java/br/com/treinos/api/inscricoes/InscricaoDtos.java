@@ -346,14 +346,6 @@ public final class InscricaoDtos {
     public record AlunoSemelhante(UUID id, String nome) {
     }
 
-    public record ModeloResponse(UUID id, String nome, String texto, int ordem, Long versao) {
-    }
-
-    /** {@code versao} nula só ao criar. */
-    public record ModeloRequest(@NotBlank @Size(max = 60) String nome, @NotBlank @Size(max = 1000) String texto,
-                                @Min(0) @Max(999) int ordem, Long versao) {
-    }
-
     public record DiasAteAceite(Double mediana, Double media) {
     }
 
