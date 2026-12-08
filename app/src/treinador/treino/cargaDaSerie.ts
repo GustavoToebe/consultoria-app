@@ -26,13 +26,15 @@ export interface EscolhaDeCargaDoPapel {
 /**
  * As formas de carga do seletor, pelo papel (`modosDeCarga`, binário na série). No Aquecimento da série, "Sem sugestão"
  * é o "% da WS" com os percentuais em branco (fica marcado o "% da WS"). No padrão do tipo (`'padrao'`) todo papel menos
- * o de trabalho oferece também "Sem sugestão". Uma forma gravada fora da lista do papel continua marcada (nada some da tela).
+ * o de trabalho oferece também "Sem sugestão". O "% acima da anterior" só aparece no Top set (`codigo` `TOP_SET`, Gustavo
+ * 08/12): uma WS assim deixaria de ser série de trabalho. Uma forma gravada fora da lista continua marcada (nada some da tela).
  */
 export function escolhaDeCargaDoPapel(
   config: Configuracao | null | undefined, papel: PapelDaSerie | null | undefined, modo: ModoDeCarga, unidade: UnidadeDeCarga, onde: 'serie' | 'padrao',
+  codigo?: string | null,
 ): EscolhaDeCargaDoPapel {
   const todas = modosDeCarga(config, null, unidade);
-  let opcoes = modosDeCarga(config, papel, unidade);
+  let opcoes = modosDeCarga(config, papel, unidade).filter((o) => o.valor !== 'ACIMA_DA_ANTERIOR' || codigo === 'TOP_SET');
   if (onde === 'padrao' && papel !== 'TRABALHO' && !opcoes.some((o) => o.valor === 'NENHUMA')) opcoes = [...opcoes, todas.find((o) => o.valor === 'NENHUMA')!];
   const marcado: ModoDeCarga = onde === 'serie' && papel === 'AQUECIMENTO' && modo === 'NENHUMA' ? 'PERCENTUAL_WS' : modo;
   if (!opcoes.some((o) => o.valor === marcado)) opcoes = [...opcoes, todas.find((o) => o.valor === marcado)!];
