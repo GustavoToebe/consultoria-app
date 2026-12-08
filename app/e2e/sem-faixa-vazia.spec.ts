@@ -4,16 +4,22 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
+import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
  * Teste-guarda "sem faixa vazia" (07/12, `docs/planos/sem-faixa-vazia.md`): nenhuma tela do painel do treinador deixa faixa
- * vazia em monitor 16:9 (1920×1080, 1366×768 e 1280×720) ou 21:9 (2560×1080 e 3440×1440), com o menu lateral aberto e recolhido. Mede a distância
- * do que a tela desenha às duas bordas da área de conteúdo e falha se passar do respiro lateral padrão + 16 px.
+ * vazia em monitor 16:9 (1920×1080, 1366×768 e 1280×720) ou 21:9 (2560×1080 e 3440×1440), com o menu lateral aberto e recolhido. Duas medidas:
+ * 1. a distância do que a tela desenha às duas bordas da área de conteúdo (`medida.ts`): falha acima do respiro lateral padrão + 16 px;
+ * 2. faixas vazias por DENTRO da área (`faixas.ts`, 08/12): retângulo sem nada com 96 px ou mais de largura e 60% da altura
+ *    visível. A primeira medida sozinha deixava passar a coluna larga com o conteúdo estreito no meio e as colunas que acabam
+ *    cedo ao lado de outras mais altas, porque o botão do cabeçalho na borda direita já "ocupava" a largura.
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
- * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo.
+ * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
+ *   interna que a tela tem por decisão fica em `faixaAceita`, também com o motivo.
+ * - `SEM_FAIXA_FOTOS=<pasta>`: grava a captura de cada tela reprovada (ou de todas, com `SEM_FAIXA_FOTOS_TODAS=1`).
  * - Cada linha medida é acrescentada a um arquivo (`SEM_FAIXA_SAIDA`, padrão a pasta temporária; apague-o antes de uma rodada
  *   limpa) que `sem-faixa-vazia/tabela.mjs` lê, valendo a última linha de cada rota, resolução e menu.
  * Só dados fictícios.
@@ -21,6 +27,7 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const SAIDA = process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
+const FOTOS = process.env.SEM_FAIXA_FOTOS;
 const RAIZ_DAS_ROTAS = path.join(__dirname, '..', 'src', 'app');
 
 /** Arquivos de rota do painel, como o expo-router os enxerga (sem o layout), no mesmo formato de `RotaDoPainel.arquivo`. */
@@ -43,7 +50,8 @@ test('toda rota do painel tem entrada na lista do teste-guarda', () => {
 });
 
 test('toda exceção da regra 4 diz o motivo', () => {
-  const semMotivo = ROTAS_DO_PAINEL.filter((r) => r.excecao !== undefined && r.excecao.trim().length < 15).map((r) => r.nome);
+  const curto = (motivo: string | undefined) => motivo !== undefined && motivo.trim().length < 15;
+  const semMotivo = ROTAS_DO_PAINEL.filter((r) => curto(r.excecao) || curto(r.faixaAceita)).map((r) => r.nome);
   expect(semMotivo).toEqual([]);
 });
 
@@ -75,6 +83,15 @@ for (const rota of ROTAS_DO_PAINEL) {
         // Em qualquer resolução, com ou sem exceção da sobra (que não reprova; o motivo está na entrada da rota): nada vaza para o lado.
         const vaza = await vazaParaOLado(pagina);
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
+        // Segunda medida: faixa vazia por dentro da área (coluna larga com conteúdo estreito, colunas que acabam cedo).
+        const internas = rota.excecao === undefined && rota.faixaAceita === undefined ? await medirFaixasInternas(pagina) : null;
+        const faixas = internas?.faixas ?? [];
+        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita })}\n`);
+        for (const f of faixas) falhas.push(`menu ${menu}: faixa vazia de ${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda da área (área de ${internas?.area} × ${internas?.altura})`);
+        if (FOTOS && (process.env.SEM_FAIXA_FOTOS_TODAS || !ok || faixas.length || vaza)) {
+          fs.mkdirSync(FOTOS, { recursive: true });
+          await pagina.screenshot({ path: path.join(FOTOS, `${rota.nome.replace(/[^\p{L}\p{N}]+/gu, '_')}-${resolucao.largura}-${menu}.png`) });
+        }
         if (!ok && rota.excecao === undefined) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area}; o que chega mais à direita: ${medida.maisADireita})`);
         expect(api.errosDaPagina, `${rota.nome}: exceção na página`).toEqual([]);
         if (menuRecolhido) await pagina.close();

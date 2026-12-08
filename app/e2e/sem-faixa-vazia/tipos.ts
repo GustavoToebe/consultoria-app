@@ -35,4 +35,10 @@ export interface RotaDoPainel {
    * de que nada vaza para o lado (rolagem horizontal) continua valendo. Sem isto, a exceção pula a rota (redirecionamento).
    */
   soASobra?: boolean;
+  /**
+   * Segunda medida (`faixas.ts`, 08/12): faixa vazia POR DENTRO da área que esta rota tem por decisão (painel de detalhe à
+   * espera de uma escolha, coluna de filtros curta). O motivo é obrigatório e aparece na tabela; sem isto, qualquer faixa
+   * interna reprova a rota. Não vale para a sobra das bordas (essa é `excecao`).
+   */
+  faixaAceita?: string;
 }

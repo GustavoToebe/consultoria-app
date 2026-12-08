@@ -1,0 +1,131 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * Segunda medida do teste-guarda "sem faixa vazia" (08/12): faixas vazias POR DENTRO da área de conteúdo. A primeira medida
+ * (`medirSobra`) só enxerga a distância do conteúdo às duas bordas da área; uma coluna larga com o conteúdo estreito no meio
+ * (a prévia do editor de questionário em 3440 px) ou colunas que acabam cedo, com o resto da tela vazio embaixo de só algumas
+ * (o Início em 3440×1440), passavam por ela. Aqui a área visível vira uma grade de células de 8 px; cada texto, campo, imagem e
+ * caixa com borda ou fundo marca as células que cobre, e procura-se o maior retângulo sem nada.
+ *
+ * - Caixa ALTA (metade da altura visível ou mais) não marca nada: é superfície (coluna, cartão comprido, tabela), e o que
+ *   conta é o que há dentro dela. É o que faz a coluna da prévia, que tem fundo próprio, não esconder a faixa ao lado do conteúdo.
+ * - Faixa = retângulo vazio com `LARGURA_MINIMA_DA_FAIXA` px ou mais de largura e `ALTURA_MINIMA_DA_FAIXA` da altura visível.
+ * - O vazio que ocupa quase a largura toda (`FIM_DA_PAGINA`) é a página que acabou (lista curta), não uma faixa: fica de fora.
+ */
+export interface FaixaInterna {
+  /** Distância da borda esquerda da área até a faixa. */
+  esquerda: number;
+  largura: number;
+  /** Distância do topo da área visível até a faixa. */
+  topo: number;
+  altura: number;
+}
+
+export interface MedidaDeFaixas {
+  faixas: FaixaInterna[];
+  /** Largura e altura da área visível medida. */
+  area: number;
+  altura: number;
+}
+
+/** Vão entre colunas (24 a 48) e respiro lateral (16 a 48) nunca chegam a isto. */
+export const LARGURA_MINIMA_DA_FAIXA = 96;
+/** A faixa tem de atravessar esta fração da altura visível (o cabeçalho e a barra de ações ficam com o resto). */
+export const ALTURA_MINIMA_DA_FAIXA = 0.6;
+/** Vazio com esta fração da largura da área, ou mais, é a página que acabou, não uma faixa. */
+export const FIM_DA_PAGINA = 0.8;
+
+export async function medirFaixasInternas(page: Page): Promise<MedidaDeFaixas | null> {
+  return page.evaluate(({ larguraMinima, alturaMinima, fimDaPagina }) => {
+    const CELULA = 8;
+    const menu = document.querySelector('[role="menubar"]') as HTMLElement | null;
+    let direitaDoMenu = 0;
+    if (menu) {
+      let el: HTMLElement = menu;
+      while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().width < 420) el = el.parentElement;
+      direitaDoMenu = el.getBoundingClientRect().right;
+    }
+    // A mesma rolagem principal do `medirSobra`: a mais larga com rolagem vertical à direita do menu.
+    let rolagem: HTMLElement | null = null;
+    for (const el of Array.from(document.querySelectorAll('div')) as HTMLElement[]) {
+      const estilo = getComputedStyle(el);
+      if (estilo.overflowY !== 'auto' && estilo.overflowY !== 'scroll') continue;
+      const r = el.getBoundingClientRect();
+      if (r.left < direitaDoMenu - 2 || r.width < 300) continue;
+      if (!rolagem || r.width > rolagem.getBoundingClientRect().width + 1) rolagem = el;
+    }
+    if (!rolagem) return null;
+    const caixa = rolagem.getBoundingClientRect();
+    const esq = caixa.left;
+    const dir = caixa.left + rolagem.clientWidth;
+    const topo = Math.max(0, caixa.top);
+    const base = Math.min(window.innerHeight, caixa.bottom);
+    const colunas = Math.floor((dir - esq) / CELULA);
+    const linhas = Math.floor((base - topo) / CELULA);
+    if (colunas < 1 || linhas < 1) return null;
+    const ocupada = new Uint8Array(colunas * linhas);
+    const fundoDaArea = getComputedStyle(rolagem).backgroundColor;
+    const transparente = (cor: string) => cor === 'transparent' || /rgba\(.*,\s*0\)$/.test(cor);
+    const marcar = (r: { left: number; right: number; top: number; bottom: number }) => {
+      const c0 = Math.max(0, Math.floor((r.left - esq) / CELULA));
+      const c1 = Math.min(colunas, Math.ceil((r.right - esq) / CELULA));
+      const l0 = Math.max(0, Math.floor((r.top - topo) / CELULA));
+      const l1 = Math.min(linhas, Math.ceil((r.bottom - topo) / CELULA));
+      for (let l = l0; l < l1; l++) ocupada.fill(1, l * colunas + c0, l * colunas + Math.max(c0, c1));
+    };
+    const visitar = (el: HTMLElement) => {
+      const estilo = getComputedStyle(el);
+      if (estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0' || estilo.position === 'fixed') return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.right > esq && r.left < dir && r.bottom > topo && r.top < base) {
+        const midia = ['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName.toUpperCase());
+        const borda = ['top', 'right', 'bottom', 'left'].some((l) => parseFloat(estilo.getPropertyValue(`border-${l}-width`)) > 0 && !transparente(estilo.getPropertyValue(`border-${l}-color`)));
+        const fundo = !transparente(estilo.backgroundColor) && estilo.backgroundColor !== fundoDaArea;
+        const alta = Math.min(r.bottom, base) - Math.max(r.top, topo) >= 0.5 * (base - topo);
+        if (midia || ((borda || fundo) && !alta)) marcar(r);
+        for (const no of Array.from(el.childNodes)) {
+          if (no.nodeType !== Node.TEXT_NODE || !no.textContent?.trim()) continue;
+          const trecho = document.createRange();
+          trecho.selectNodeContents(no);
+          const t = trecho.getBoundingClientRect();
+          if (t.width > 0 && t.height > 0) marcar(t);
+        }
+      }
+      for (const filho of Array.from(el.children) as HTMLElement[]) visitar(filho);
+    };
+    visitar(rolagem);
+    // Maior retângulo vazio por linha (histograma das células vazias seguidas para cima): cada trecho de colunas com a altura
+    // mínima vira candidato; ficam os mais largos de cada posição.
+    const minLinhas = Math.ceil((alturaMinima * (base - topo)) / CELULA);
+    const minColunas = Math.ceil(larguraMinima / CELULA);
+    const altura = new Uint16Array(colunas);
+    const achadas = new Map<string, { c0: number; c1: number; l1: number; h: number }>();
+    for (let l = 0; l < linhas; l++) {
+      for (let c = 0; c < colunas; c++) altura[c] = ocupada[l * colunas + c] ? 0 : altura[c] + 1;
+      let inicio = -1;
+      for (let c = 0; c <= colunas; c++) {
+        const serve = c < colunas && altura[c] >= minLinhas;
+        if (serve && inicio < 0) inicio = c;
+        if (!serve && inicio >= 0) {
+          if (c - inicio >= minColunas && (c - inicio) * CELULA < fimDaPagina * (dir - esq)) {
+            let h = Infinity;
+            for (let k = inicio; k < c; k++) h = Math.min(h, altura[k]);
+            const chave = `${inicio}:${c}`;
+            const antes = achadas.get(chave);
+            if (!antes || h > antes.h) achadas.set(chave, { c0: inicio, c1: c, l1: l + 1, h });
+          }
+          inicio = -1;
+        }
+      }
+    }
+    // Trechos que se sobrepõem na horizontal são a mesma faixa: fica o mais largo.
+    const ordenadas = [...achadas.values()].sort((a, b) => (b.c1 - b.c0) - (a.c1 - a.c0));
+    const faixas: { c0: number; c1: number; l1: number; h: number }[] = [];
+    for (const f of ordenadas) if (!faixas.some((g) => f.c0 < g.c1 && f.c1 > g.c0)) faixas.push(f);
+    faixas.sort((a, b) => a.c0 - b.c0);
+    return {
+      faixas: faixas.map((f) => ({ esquerda: f.c0 * CELULA, largura: (f.c1 - f.c0) * CELULA, topo: (f.l1 - f.h) * CELULA, altura: f.h * CELULA })),
+      area: Math.round(dir - esq), altura: Math.round(base - topo),
+    };
+  }, { larguraMinima: LARGURA_MINIMA_DA_FAIXA, alturaMinima: ALTURA_MINIMA_DA_FAIXA, fimDaPagina: FIM_DA_PAGINA });
+}
