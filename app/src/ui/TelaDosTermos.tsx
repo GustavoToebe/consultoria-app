@@ -30,8 +30,8 @@ const ABAS: { valor: DocumentoDeTermos['id']; rotulo: string }[] = [
 /**
  * Releitura do termo de uso e do aviso de privacidade (já aceitos), nas duas áreas. Abas "Termo de uso · Aviso de
  * privacidade" e o texto direto na página. Pela largura medida (`dominio/colunasDosTermos`): na tela larga, "Nesta página"
- * à esquerda, o texto e a coluna "Versão e aceite" com o "Baixar PDF" e as notas do advogado à direita (2,2 para 1), os três
- * parados ao rolar e ocupando a área toda, sem teto nem margem (regra "sem faixa vazia", 07/12); mais estreito, só o índice ao
+ * à esquerda, o texto até 760 e a coluna "Versão e aceite" com o "Baixar PDF" e as notas do advogado à direita, os três
+ * parados ao rolar, colados à esquerda com o título (a sobra, no PC muito largo, fica à direita: é a largura de leitura do texto corrido); mais estreito, só o índice ao
  * lado do texto (ou nem ele) e a versão, o PDF e as notas no topo. O selo "Rascunho em revisão" e as notas são só da equipe:
  * o aluno nunca vê aviso de rascunho nem nota interna. A seta de voltar vem do `Cabecalho` (origem: Perfil ou Conta).
  */
@@ -56,7 +56,7 @@ function CorpoDosTermos({ equipe }: { equipe: boolean }) {
   const tres = colunas.arranjo === 'tres' ? colunas : null;
   const documento = termos.dados?.documentos.find((d) => d.id === aba);
   return (
-    <View testID="bloco-dos-termos" style={estilos.bloco}>
+    <View testID="bloco-dos-termos" style={[estilos.bloco, tres && { maxWidth: tres.conjunto }]}>
       <Cabecalho titulo="Termos e privacidade" descricao="O termo de uso e o aviso de privacidade que você aceitou para usar o app, para reler quando quiser."
         subtitulo={termos.dados && !tres ? linhaDaVersao(termos.dados.versao, termos.dados.aceitoEm) : undefined} />
       {termos.erro ? (
@@ -98,8 +98,9 @@ function CorpoDosTermos({ equipe }: { equipe: boolean }) {
 }
 
 const estilos = StyleSheet.create({
-  // O bloco da página (título incluído): a largura toda da área (sem teto, 07/12).
-  bloco: { width: '100%', gap: espaco(3) },
+  // O bloco da página (título incluído): na tela larga para na soma das três colunas e fica colado à esquerda da área (exceção "texto
+  // corrido de leitura" do teste-guarda "sem faixa vazia", 07/12: ~80 caracteres por linha; a sobra fica à direita, nunca no centro).
+  bloco: { width: '100%', alignSelf: 'flex-start', gap: espaco(3) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
   notas: { maxWidth: LARGURA_TEXTO_CORRIDO, width: '100%' },
   // `flex-start`: sem isso as colunas do índice e da lateral esticam até a altura do texto e o `sticky` não fica parado.

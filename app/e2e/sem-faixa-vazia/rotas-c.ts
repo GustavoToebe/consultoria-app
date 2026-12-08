@@ -36,6 +36,10 @@ const REAPROVEITA: Record<string, string> = {
 };
 const OUTRAS = [...ROTAS_A, ...ROTAS_B];
 
+/** Exceções só da sobra por item de Configurações (texto corrido de leitura, regra 3 do pedido de 07/12). */
+const EXCECAO_DE_LEITURA = 'texto corrido de leitura: o termo fica em ~80 caracteres por linha (largura de leitura, 760 px), a sobra de uma área muito larga fica à direita';
+const SO_A_SOBRA = new Set(['termos']);
+
 const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
   const emprestada = OUTRAS.find((r) => r.nome === REAPROVEITA[id]);
   return {
@@ -46,6 +50,7 @@ const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
     eu: emprestada?.eu,
     preparar: emprestada?.preparar,
     pronta: h1(titulo),
+    ...(SO_A_SOBRA.has(id) ? { excecao: EXCECAO_DE_LEITURA, soASobra: true } : {}),
   };
 };
 
@@ -54,5 +59,5 @@ export const ROTAS_C: RotaDoPainel[] = [
   ...ITENS.map(([id, titulo]) => daConfiguracao(id, titulo)),
   { arquivo: 'treinador/marca', nome: 'Marca (rota inteira)', caminho: '/treinador/marca', api: DADOS_DOS_ITENS.marca as RespostasApi | undefined, pronta: h1('Marca') },
   { arquivo: 'treinador/receitas', nome: 'Receitas (redireciona)', caminho: '/treinador/receitas', pronta: /Planejamento/, excecao: 'só redireciona para o Planejamento, que tem as próprias entradas' },
-  { arquivo: 'treinador/regras-de-atencao', nome: 'Regras de atenção (rota inteira)', caminho: '/treinador/regras-de-atencao', pronta: /Regras de atenção/, excecao: 'no PC redireciona para o item de Configurações, medido em "Config · Regras de atenção"; só o celular usa a rota inteira' },
+  { arquivo: 'treinador/regras-de-atencao', nome: 'Regras de atenção (rota inteira)', caminho: '/treinador/regras-de-atencao', api: DADOS_DOS_ITENS['regras-de-atencao'] as RespostasApi | undefined, pronta: h1('Regras de atenção') },
 ];

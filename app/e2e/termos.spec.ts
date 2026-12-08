@@ -10,8 +10,8 @@ import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TE
  * consultoria preenchido, nenhum aviso de rascunho, nota interna ou colchete de modelo). Os textos são os `.md` reais da API
  * (`termos-falsos.ts`); o contato é fictício.
  * Tela larga (28/11, `dominio/colunasDosTermos`): a partir de 1920 (menu aberto, lista de Configurações à esquerda) são três
- * colunas, "Nesta página" | texto | "Versão e aceite" com o PDF e as notas (2,2 para 1, lateral de 360 para cima), paradas ao
- * rolar e ocupando a área toda com o título, sem teto nem margem (regra "sem faixa vazia", 07/12); em 1280 e no celular, só o texto, com a versão, o PDF e as notas no topo.
+ * colunas, "Nesta página" | texto (até 760) | "Versão e aceite" com o PDF e as notas (360 a 420), paradas ao rolar e
+ * colados à esquerda com o título (a sobra de uma área muito larga fica à direita: largura de leitura do texto corrido, exceção do guarda "sem faixa vazia"); em 1280 e no celular, só o texto, com a versão, o PDF e as notas no topo.
  */
 const VAO = 24;
 
@@ -93,27 +93,28 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
         const leitura = (await page.getByTestId('leitura-dos-termos').boundingBox())!;
         expect(Math.abs(leitura.x - (caixaDoIndice.x + caixaDoIndice.width + VAO))).toBeLessThanOrEqual(2);
         if (larga) {
-          // Índice | texto | coluna; o título começa na borda do bloco e o bloco vai até a borda da área, sem margem.
+          // Índice | texto | coluna; o título começa na borda do bloco, que fica colado à esquerda; a sobra fica à direita.
           const bloco = page.getByTestId('bloco-dos-termos');
           const caixaDoBloco = (await bloco.boundingBox())!;
           const coluna = (await lateral.boundingBox())!;
           const titulo = (await page.getByRole('heading', { level: 1, name: 'Termos e privacidade' }).boundingBox())!;
+          expect(leitura.width).toBeLessThanOrEqual(761);
           expect(leitura.width).toBeGreaterThanOrEqual(599);
           expect(coluna.width).toBeGreaterThanOrEqual(359);
-          expect(leitura.width).toBeGreaterThan(coluna.width * 1.5);
+          expect(coluna.width).toBeLessThanOrEqual(421);
           expect(Math.abs(caixaDoIndice.x - caixaDoBloco.x)).toBeLessThanOrEqual(2);
           expect(Math.abs(coluna.x - (leitura.x + leitura.width + VAO))).toBeLessThanOrEqual(2);
           expect(Math.abs(coluna.x + coluna.width - (caixaDoBloco.x + caixaDoBloco.width))).toBeLessThanOrEqual(2);
           // O título começa na borda do bloco (no máximo depois da seta de voltar, quando há).
           expect(titulo.x).toBeGreaterThanOrEqual(caixaDoBloco.x - 1);
           expect(titulo.x).toBeLessThan(caixaDoBloco.x + 80);
-          // Sem teto: o bloco ocupa a área (sem margem além do respiro padrão da `Tela`).
           const { esquerda, direita } = await bloco.evaluate(margens);
-          expect(Math.abs(esquerda - direita)).toBeLessThanOrEqual(2);
           expect(esquerda).toBeLessThanOrEqual(1);
           if (largura >= 2560) {
-            expect(leitura.width).toBeGreaterThan(760);
-            expect(coluna.width).toBeGreaterThan(420);
+            // Com sobra, o texto para em 760, a coluna em 420 e o resto fica à direita.
+            expect(leitura.width).toBeGreaterThanOrEqual(759);
+            expect(coluna.width).toBeGreaterThanOrEqual(419);
+            expect(direita).toBeGreaterThan(100);
           }
         }
 

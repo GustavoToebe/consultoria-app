@@ -4,12 +4,12 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
-import { limiteDeSobra, medirSobra } from './sem-faixa-vazia/medida';
+import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
  * Teste-guarda "sem faixa vazia" (07/12, `docs/planos/sem-faixa-vazia.md`): nenhuma tela do painel do treinador deixa faixa
- * vazia em monitor 16:9 (1920×1080) ou 21:9 (2560×1080 e 3440×1440), com o menu lateral aberto e recolhido. Mede a distância
+ * vazia em monitor 16:9 (1920×1080, 1366×768 e 1280×720) ou 21:9 (2560×1080 e 3440×1440), com o menu lateral aberto e recolhido. Mede a distância
  * do que a tela desenha às duas bordas da área de conteúdo e falha se passar do respiro lateral padrão + 16 px.
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
@@ -50,7 +50,7 @@ test('toda exceção da regra 4 diz o motivo', () => {
 for (const rota of ROTAS_DO_PAINEL) {
   for (const resolucao of RESOLUCOES) {
     test(`${rota.nome} · ${resolucao.nome}`, async ({ page }) => {
-      if (rota.excecao !== undefined) {
+      if (rota.excecao !== undefined && !rota.soASobra) {
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, excecao: rota.excecao })}\n`);
         test.skip(true, `exceção da regra 4: ${rota.excecao}`);
         return;
@@ -71,8 +71,11 @@ for (const rota of ROTAS_DO_PAINEL) {
         if (!medida) { falhas.push(`menu ${menu}: a tela não desenhou nada`); continue; }
         const limite = limiteDeSobra(medida.area);
         const ok = medida.esquerda <= limite && medida.direita <= limite;
-        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, esquerda: medida.esquerda, direita: medida.direita, area: medida.area, limite, ok })}\n`);
-        if (!ok) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area})`);
+        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, esquerda: medida.esquerda, direita: medida.direita, area: medida.area, limite, ok, excecao: rota.excecao })}\n`);
+        // Em qualquer resolução, com ou sem exceção da sobra (que não reprova; o motivo está na entrada da rota): nada vaza para o lado.
+        const vaza = await vazaParaOLado(pagina);
+        if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
+        if (!ok && rota.excecao === undefined) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area})`);
         expect(api.errosDaPagina, `${rota.nome}: exceção na página`).toEqual([]);
         if (menuRecolhido) await pagina.close();
       }
