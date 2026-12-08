@@ -21,7 +21,8 @@ interface Props {
   situacao?: string;
   /** Tocar numa pendência leva à seção e abre o item dela. */
   aoAbrirPendencia: (p: PendenciaDaMobilidade) => void;
-  aoVerComoAluno: () => void;
+  /** Sem ele (a prévia do aluno já está ao vivo na coluna ao lado, na ultralarga), o botão "Ver como o aluno vê" não aparece. */
+  aoVerComoAluno?: () => void;
   /**
    * Abaixo da faixa larga (sem a 3ª coluna) e no celular: uma faixa acima das seções, com os totais, as pendências e o
    * "Ver como o aluno vê" à vista e os números e as barras recolhidos (o desenho compacto do Resumo da sessão do treino).
@@ -38,7 +39,7 @@ interface Props {
 export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVerComoAluno, compacto }: Props) {
   const r = resumoDaMobilidade(conteudo);
   const totais = <Texto variante="suave" numerico>{textoDosTotais(r.secoes, r.itens)}</Texto>;
-  const ver = <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={aoVerComoAluno} />;
+  const ver = aoVerComoAluno ? <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={aoVerComoAluno} /> : null;
   const pendencias = r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
   if (compacto) {
     return (

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Switch } from '../../../components/ui/switch';
 import { coresDoDestaque, definir, PALETA_DE_DESTAQUE, type ConfigPdf, type ModeloPdf, type ValoresPdf } from '../../../dominio/configuracaoPdf';
-import { OPCOES_DO_PDF, resumoDoGrupo, type GrupoDoEditor } from '../../../dominio/editorDoPdf';
+import { OPCOES_DO_PDF, resumoDoGrupo, VAO_DO_PAINEL, type GrupoDoEditor } from '../../../dominio/editorDoPdf';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../../tema/tokens';
 import { CabecalhoDeGrupo } from '../../../ui/CabecalhoDeGrupo';
@@ -21,7 +21,12 @@ interface Props {
   valores: ValoresPdf;
   /** Cor da marca (`#RRGGBB`), a cor principal dos PDFs: só leitura aqui (D-F8). */
   corDaMarca: string;
-  /** Grupo aberto (só um por vez: o painel não vira uma lista sem fim) ou `null`. */
+  /**
+   * Colunas do painel (`colunasDoEditorDoPdf`): com 2 (o painel recebeu a sobra da prévia), "Modelo" fica à esquerda e as
+   * outras opções à direita, todas abertas e sem recolher (cabem lado a lado: não há o que esconder). Padrão 1.
+   */
+  colunas?: 1 | 2;
+  /** Grupo aberto (só um por vez: o painel não vira uma lista sem fim) ou `null`. Não vale com duas colunas. */
   aberto: GrupoDoEditor | null;
   aoAbrir: (grupo: GrupoDoEditor | null) => void;
   aoMudar: (config: ConfigPdf) => void;
@@ -37,10 +42,13 @@ const GRUPOS: readonly GrupoDoEditor[] = ['modelo', 'cores', 'texto', 'cabecalho
  * outros; por isso o cabeçalho é a `CabecalhoDeGrupo` controlada (o padrão da Ajuda), e só um grupo fica aberto.
  * Nada aqui grava: cada mudança volta à tela como rascunho.
  */
-export function PainelDeOpcoes({ config, valores, corDaMarca, aberto, aoAbrir, aoMudar, aoTrocarModelo }: Props) {
+export function PainelDeOpcoes({ config, valores, corDaMarca, colunas = 1, aberto, aoAbrir, aoMudar, aoTrocarModelo }: Props) {
+  const lado = colunas === 2;
+  // A mesma árvore nos dois arranjos (cartão › cabeçalho › corpo): trocar de coluna não remonta o grupo que está aberto.
   const grupo = (g: GrupoDoEditor, corpo: ReactNode) => (
-    <Cartao key={g} cabecalho={<CabecalhoDeGrupo titulo={TITULOS[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={aberto === g} aoAlternar={() => aoAbrir(aberto === g ? null : g)} acoesJuntas />}>
-      {aberto === g ? corpo : null}
+    <Cartao key={g} cabecalho={<CabecalhoDeGrupo titulo={TITULOS[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={lado || aberto === g}
+      aoAlternar={lado ? undefined : () => aoAbrir(aberto === g ? null : g)} acoesJuntas />}>
+      {lado || aberto === g ? corpo : null}
     </Cartao>
   );
   const corpos: Record<GrupoDoEditor, ReactNode> = {
@@ -89,7 +97,12 @@ export function PainelDeOpcoes({ config, valores, corDaMarca, aberto, aoAbrir, a
         <Texto variante="bloco" nivel={2}>Estilo de todos os documentos</Texto>
         <Texto variante="suave">Vale para o treino, a dieta e os demais PDFs da consultoria.</Texto>
       </View>
-      {GRUPOS.map((g) => grupo(g, corpos[g]))}
+      {lado ? (
+        <View style={estilos.duasColunas}>
+          <View style={estilos.coluna}>{grupo('modelo', corpos.modelo)}</View>
+          <View style={estilos.coluna}>{GRUPOS.filter((g) => g !== 'modelo').map((g) => grupo(g, corpos[g]))}</View>
+        </View>
+      ) : GRUPOS.map((g) => grupo(g, corpos[g]))}
     </View>
   );
 }
@@ -132,6 +145,9 @@ function Linhas({ children }: { children: ReactNode[] }) {
 
 const estilos = StyleSheet.create({
   painel: { gap: espaco(1.5) },
+  // `flex-start`: cada coluna tem a altura dos seus cartões (o "Modelo" não estica até a das outras opções).
+  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_PAINEL },
+  coluna: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   titulo: { gap: 2, paddingBottom: espaco(0.5) },
   linhas: { marginVertical: -espaco(1) },
   principal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },

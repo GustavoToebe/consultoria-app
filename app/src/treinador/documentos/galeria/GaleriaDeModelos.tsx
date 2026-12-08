@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Marca } from '../../../api/tipos';
-import { colunasDaGaleria, larguraMaximaDaGaleria, MODELOS_PDF, type ModeloPdf } from '../../../dominio/configuracaoPdf';
+import { colunasDaGaleria, MODELOS_PDF, type ModeloPdf } from '../../../dominio/configuracaoPdf';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../../tema/tokens';
 import { Grade } from '../../../ui/Grade';
@@ -30,7 +30,8 @@ const VAO = espaco(2);
 
 /**
  * Os seis modelos (seção 3.1 de `orientacoes-de-design-26-11.md`). Web: grade de 6, 3, 2 ou 1 por linha com a miniatura
- * do topo da página, e o cartão inteiro é o botão "Usar este modelo". Nativo (D-F4): sem miniatura (seriam seis WebViews),
+ * do topo da página, e o cartão inteiro é o botão "Usar este modelo". A grade ocupa a largura toda (08/12, "sem faixa
+ * vazia"): as células dividem a linha e a miniatura cresce com o cartão. Nativo (D-F4): sem miniatura (seriam seis WebViews),
  * uma lista de `OpcaoCartao` radio com o modelo em uso marcado.
  */
 export function GaleriaDeModelos(props: Props) {
@@ -58,7 +59,7 @@ function GradeDosModelos({ marca, emUso, logo, emitidoEm, emUsoInerte, aoEscolhe
   );
   return (
     <View onLayout={aoMedir}>
-      <View role="list" aria-label="Modelos dos PDFs" style={{ maxWidth: larguraMaximaDaGaleria(colunas, VAO) }}>
+      <View role="list" aria-label="Modelos dos PDFs">
         <Grade gap={VAO} colunas={() => colunas}>
           {MODELOS_PDF.map((m) => {
             const documento = documentos.get(m.id);
