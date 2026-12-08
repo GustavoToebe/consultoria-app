@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { EventoAuditoria } from '../../api/equipeTipos';
@@ -64,6 +65,7 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
               {COLUNAS.map((c) => (
                 <View key={c.chave} role="columnheader" style={c.estilo}><Texto variante="secao">{c.titulo}</Texto></View>
               ))}
+              <View aria-hidden style={estilos.seta} />
             </View>
             {grupos.map((g, i) => (
               <View key={g.dia} role="rowgroup" aria-label={g.titulo}>
@@ -89,6 +91,8 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
                         <Texto style={[estilos.encolhe, escolhida ? { fontFamily: fontes.semi } : null]}>{nomeDaAcao(e.acao)}</Texto>
                       </View>
                       <View role="cell" style={COLUNAS[3].estilo}><Texto variante="suave">{resumo || '—'}</Texto></View>
+                      {/* A seta no fim da linha diz que ela abre o detalhe e fecha a linha na borda da tabela, qualquer que seja o tamanho do resumo. */}
+                      <View aria-hidden style={estilos.seta}><ChevronRight size={20} color={cores.textoSuave} /></View>
                     </Pressable>
                   );
                 })}
@@ -169,6 +173,7 @@ const estilos = StyleSheet.create({
   tituloDoDia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5) },
   comMarca: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   encolhe: { flexShrink: 1, minWidth: 0 },
+  seta: { width: 20, flexShrink: 0 },
   bolinha: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   cartoes: { gap: espaco(3) },
   grupoDeCartoes: { gap: espaco(1) },

@@ -40,6 +40,15 @@ const OUTRAS = [...ROTAS_A, ...ROTAS_B];
 const EXCECAO_DE_LEITURA = 'texto corrido de leitura: o termo fica em ~80 caracteres por linha (largura de leitura, 760 px), a sobra de uma área muito larga fica à direita';
 const SO_A_SOBRA = new Set(['termos']);
 
+/**
+ * Itens de Configurações que só redirecionam (exceção de redirecionamento do pedido de 07/12): o hub abre o primeiro item quando
+ * há duas colunas, e estes dois itens levam à tela própria, que tem a entrada dela no guarda (Interessados, Importação).
+ */
+const REDIRECIONA: Record<string, string> = {
+  interessados: 'só redireciona para /treinador/interessados, medido em "Interessados · Lista"',
+  'planilha-completa': 'só redireciona para /treinador/importacao/planilha-completa, medido em "Importação · Planilha completa"',
+};
+
 const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
   const emprestada = OUTRAS.find((r) => r.nome === REAPROVEITA[id]);
   return {
@@ -51,11 +60,12 @@ const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
     preparar: emprestada?.preparar,
     pronta: h1(titulo),
     ...(SO_A_SOBRA.has(id) ? { excecao: EXCECAO_DE_LEITURA, soASobra: true } : {}),
+    ...(REDIRECIONA[id] ? { excecao: REDIRECIONA[id], pronta: /./ } : {}),
   };
 };
 
 export const ROTAS_C: RotaDoPainel[] = [
-  { arquivo: 'treinador/configuracoes/index', nome: 'Configurações (hub)', caminho: '/treinador/configuracoes', pronta: h1('Configurações') },
+  { arquivo: 'treinador/configuracoes/index', nome: 'Configurações (hub)', caminho: '/treinador/configuracoes', pronta: h1('Meus dados'), excecao: 'só redireciona para o primeiro item (Meus dados) quando a área tem duas colunas, medido em "Config · Meus dados"' },
   ...ITENS.map(([id, titulo]) => daConfiguracao(id, titulo)),
   { arquivo: 'treinador/marca', nome: 'Marca (rota inteira)', caminho: '/treinador/marca', api: DADOS_DOS_ITENS.marca as RespostasApi | undefined, pronta: h1('Marca') },
   { arquivo: 'treinador/receitas', nome: 'Receitas (redireciona)', caminho: '/treinador/receitas', pronta: /Planejamento/, excecao: 'só redireciona para o Planejamento, que tem as próprias entradas' },
