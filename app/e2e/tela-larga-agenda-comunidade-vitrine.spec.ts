@@ -307,7 +307,7 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
         test.slow();
         await preparar(page, largura, altura, tema);
         await abrirComunidade(page, 'mural');
-        await expect(page.getByTestId('coluna-das-publicacoes').getByText(POSTS[0].texto).last()).toBeVisible();
+        await expect(page.getByText(POSTS[0].texto).last()).toBeVisible();
         await page.waitForTimeout(400);
         await capturar(page, `treinador-mural${sufixo}`, largura);
         await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: PODS[0].nome }).click();
@@ -420,6 +420,11 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         // 5 + 5 + 2) e 6 em 3440 (antes 8 + 4). 1920 fica no limite de 3 e 4 (a barra de rolagem do Windows decide): só
         // as linhas cheias valem ali.
         if (largura !== 1920) expect(n).toBe(largura >= 3440 ? 6 : largura >= 2560 ? 4 : 2);
+        // Sem faixa vazia (08/12): os meses dividem a linha inteira (antes tinham 322 px e o resto da linha ficava vazio).
+        const grade = await caixa(page.getByTestId('grade-do-ano'));
+        const ultimo = await caixa(meses.nth(n - 1));
+        expect(grade.x + grade.width - (ultimo.x + ultimo.width)).toBeLessThan(12);
+        expect((await caixa(meses.first())).width).toBeGreaterThan(300);
       });
       await semRolagemHorizontal(page);
       expect(errosDaPagina).toEqual([]);
@@ -453,7 +458,75 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    for (const lado of ['treinador', 'aluno'] as const) {
+    test(`Mural do treinador: ${largura >= 1920 ? 'Avisos e Alunos lado a lado, na largura toda' : 'o mural da aba e a coluna de destaques à direita, fixa ao rolar'}`, async ({ page }) => {
+      await preparar(page, largura, altura);
+      const { errosDaPagina } = await abrirComunidade(page, 'mural');
+      // No mural de Avisos o aviso fixado aparece nos destaques (em cima) e no cartão da publicação (o último).
+      const primeiro = page.getByTestId(largura >= 1920 ? 'mural-de-avisos' : 'coluna-das-publicacoes').getByText(POSTS[0].texto, { exact: true }).last();
+      await expect(primeiro).toBeVisible();
+      const fixados = page.getByRole('heading', { name: 'Fixados' });
+      await expect(fixados).toBeVisible();
+      const barra = page.getByRole('searchbox', { name: 'Buscar na comunidade' });
+      if (largura >= 1920) {
+        // Sem faixa vazia (08/12): os dois murais ao mesmo tempo, metade da área cada um; "Publicações" sai da barra.
+        const avisos = page.getByTestId('mural-de-avisos');
+        const alunos = page.getByTestId('mural-de-alunos');
+        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
+        await expect(avisos.getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
+        await expect(alunos.getByRole('heading', { level: 2, name: 'Alunos', exact: true })).toBeVisible();
+        await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
+        await expect(alunos.getByText('Nenhuma conversa, dúvida ou resultado ainda.')).toBeVisible();
+        await assentado(async () => {
+          const a = await caixa(avisos);
+          const b = await caixa(alunos);
+          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
+          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+          expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+          expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
+          // De ponta a ponta: o segundo mural acaba na borda direita do cabeçalho (o botão "Nova publicação").
+          expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
+          // Os destaques no topo do mural de Avisos, antes da primeira publicação; nenhuma publicação passa da largura de leitura.
+          const f = await caixa(fixados);
+          expect(f.x).toBeGreaterThanOrEqual(a.x);
+          expect(f.x + f.width).toBeLessThanOrEqual(a.x + a.width);
+          const p = await caixa(primeiro);
+          expect(p.width).toBeLessThanOrEqual(800);
+          expect(p.x).toBeGreaterThanOrEqual(a.x);
+          expect(p.x + p.width).toBeLessThanOrEqual(a.x + a.width);
+        });
+      } else {
+        // 1280 (área de ~970 px): o mural da aba e, à direita, "Fixados" e "Enquetes abertas", sem sobra.
+        const feed = page.getByTestId('coluna-das-publicacoes');
+        const coluna = page.getByTestId('coluna-dos-destaques');
+        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toBeVisible();
+        await expect(coluna.getByRole('heading', { name: 'Fixados' })).toBeVisible();
+        await assentado(async () => {
+          const f = await caixa(feed);
+          const c = await caixa(coluna);
+          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
+          expect(f.width).toBeGreaterThanOrEqual(536);
+          expect(f.width).toBeLessThanOrEqual(801);
+          expect(c.x).toBeGreaterThanOrEqual(f.x + f.width + 16);
+          expect(Math.abs(c.y - f.y)).toBeLessThan(4);
+          expect(c.width).toBeGreaterThanOrEqual(340);
+          expect(c.width).toBeLessThanOrEqual(461);
+          expect(Math.abs(c.x + c.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
+        });
+        // Fixa ao rolar: numa janela baixa o feed passa da altura; a rolagem da `Tela` leva o feed e a coluna fica.
+        await page.setViewportSize({ width: largura, height: 560 });
+        await page.mouse.move(Math.round((await caixa(feed)).x + 200), 400);
+        await page.mouse.wheel(0, 1200);
+        await expect.poll(async () => (await primeiro.boundingBox())?.y ?? 0).toBeLessThan(0);
+        await expect(coluna).toBeInViewport();
+        await assentado(async () => expect((await caixa(coluna)).y).toBeGreaterThanOrEqual(0));
+      }
+      await expect(barra).toBeVisible();
+      await semRolagemHorizontal(page);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    // O mural do aluno segue com o feed de ~720 px e a coluna dele (`MuralComLateral`); o da equipe é o teste acima.
+    for (const lado of ['aluno'] as const) {
       test(`Mural do ${lado}: feed de ~720 px e a coluna ${largura >= 1920 ? 'à direita, fixa ao rolar' : 'no topo do feed'}`, async ({ page }) => {
         const aluno = lado === 'aluno';
         await preparar(page, largura, altura, 'ESCURO', {}, aluno ? ALUNO.id : TREINADOR.id);
@@ -553,7 +626,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Vitrine: na faixa larga, Página pública numa coluna de 380 px e a grade de Itens ao lado, com a largura que sobra', async ({ page }) => {
+    test('Vitrine: em área larga, a Página pública numa linha no topo e a grade de Itens com a largura toda', async ({ page }) => {
       await preparar(page, largura, altura);
       const { errosDaPagina } = await abrirVitrine(page);
       const pagina = page.getByRole('heading', { name: 'Página pública' });
@@ -564,14 +637,27 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         const p = await caixa(pagina);
         const i = await caixa(itens);
         const colunas = await caixa(page.getByTestId('colunas-da-vitrine'));
+        const faixa = await caixa(page.getByTestId('pagina-publica-da-vitrine'));
+        const copiar = await caixa(page.getByRole('button', { name: 'Copiar link' }));
+        // Sempre em cima da grade, que começa na borda esquerda da área (antes, em tela larga, a página era uma coluna de
+        // 380 px à esquerda, com a tela inteira vazia embaixo dela).
+        expect(i.y).toBeGreaterThan(p.y);
+        expect(Math.abs(i.x - colunas.x)).toBeLessThan(4);
         if (largura >= 1920) {
-          // Lado a lado: a página à esquerda, os itens à direita, na mesma altura; a grade sem teto próprio (cresce em colunas).
-          expect(i.x).toBeGreaterThan(p.x + 300);
-          expect(Math.abs(i.y - p.y)).toBeLessThan(40);
+          // Em linha: a faixa vai de ponta a ponta, baixa, com os botões na altura do título.
+          expect(Math.abs(faixa.width - colunas.width)).toBeLessThan(2);
+          expect(faixa.height).toBeLessThanOrEqual(96);
+          expect(copiar.x).toBeGreaterThan(p.x + 600);
+          expect(copiar.y).toBeLessThan(faixa.y + faixa.height);
           expect(colunas.width).toBeGreaterThan(1400);
+          // A grade começa na borda esquerda da área (sem a coluna da página ao lado) e põe os seis itens numa linha.
+          expect((await caixa(page.getByText('Planilha de força', { exact: true }))).x - colunas.x).toBeLessThan(40);
+          expect(await naPrimeiraLinha(page.getByRole('button', { name: /^Editar / }))).toBe(6);
         } else {
-          // 1280 (faixa normal): empilhados como antes.
+          // 1280 (área de ~990 px): o cartão empilhado de sempre, até 640 px, com os botões embaixo.
           expect(i.y).toBeGreaterThan(p.y + 100);
+          expect(faixa.width).toBeLessThanOrEqual(641);
+          expect(copiar.y).toBeGreaterThan(p.y + 60);
         }
       });
       await semRolagemHorizontal(page);
