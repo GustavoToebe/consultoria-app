@@ -78,7 +78,8 @@ export const CONFIGURACAO_PADRAO: Configuracao = {
     },
     {
       // Depois da WS: o primeiro tipo de trabalho (o que dá nome ao "% da WS") continua sendo a WS.
-      // Sem sugestão de carga: com CARGA_TRABALHO contaria como série de trabalho (referência do "% da WS" e da última carga).
+      // Sem forma de carga: com CARGA_TRABALHO contaria como série de trabalho (referência do "% da WS" e da última carga).
+      // A sugestão do aluno sai da série anterior (+5% em máquina, +1% nos livres): `dominio/cargas.ehTopSetSemCarga`.
       codigo: 'TOP_SET',
       nome: 'Top set',
       papel: 'TRABALHO',

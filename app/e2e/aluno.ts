@@ -135,8 +135,8 @@ const serie = (uid: string, resto: Partial<Serie>): Serie => ({
 });
 
 /**
- * Exercício com WS, Top set e Back off: o Top set não tem sugestão de carga (não é série de trabalho) e o Back off fica a
- * 90% da WS (sem carga "acima da anterior" nem "abaixo da referência", que saíram). A carga do Back off sai da WS, nunca do Top set.
+ * Exercício com WS, Top set e Back off: o Top set (sem forma de carga, não é série de trabalho) sugere 1% acima da série
+ * anterior (exercício livre) e o Back off fica a 90% da WS. A carga do Back off sai da WS, nunca do Top set.
  */
 export function sessaoComTopSetEBackOff(): Sessao[] {
   const sessao = sessaoFalsa('topo', 'Treino de top set', 1, 1);

@@ -25,8 +25,9 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, sessaoComTopSetEBackOff(), '/aluno/sessao/topo/agacho?data=2026-10-19');
     const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
     await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
-    // O Top set não tem sugestão de carga; o Back off, 90% da WS, fica apagado dentro do campo (que segue vazio).
-    await expect(peso(2)).toHaveAttribute('placeholder', '—');
+    // O Top set sugere 1% acima da série anterior (exercício livre: 80,8 → 81); o Back off, 90% da WS; as duas ficam
+    // apagadas dentro do campo (que segue vazio).
+    await expect(peso(2)).toHaveAttribute('placeholder', '81');
     await expect(peso(3)).toHaveAttribute('placeholder', '72');
     await expect(peso(3)).toHaveValue('');
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');

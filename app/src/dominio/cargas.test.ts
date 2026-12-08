@@ -58,20 +58,72 @@ describe('cargas do aluno', () => {
     expect(metaDaSerie(s, 'WS')).toBe('Meta: AMRAP · carga de trabalho · até a falha · Sem pausa');
   });
 
-  it('WS → Top set → Back off 80%: o Back off parte da WS; o Top set (sem sugestão de carga) não é série de trabalho nem referência', () => {
+  it('WS → Top set → Back off 80%: o Back off parte da WS; o Top set (sem forma de carga) não é série de trabalho nem referência', () => {
     const topSet = serie('t', 'TOP_SET', { repsMin: 6, repsMax: 8, carga: carga('NENHUMA') });
     const sequencia = exercicio([ws('d'), topSet, backOff('e', 80)]);
     // WS registrada em 100 e Top set em 110 (mais pesado): o Back off é 80% da WS (80), nunca do Top set (88).
     const r = calcularCargasDoExercicio(sequencia, 90, { d: 100, t: 110 }, CONFIG);
-    expect(r.map((x) => x.sugestao)).toEqual([90, null, 80]);
+    // O Top set parte da WS registrada: 100 + 5% (máquina) = 105.
+    expect(r.map((x) => x.sugestao)).toEqual([90, 105, 80]);
     expect(r[2].referencia).toEqual({ valor: 100, origem: 'WS_ANTERIOR' });
     // Sem a WS registrada, o Back off parte da base do dia, não da carga do Top set.
     const semWs = calcularCargasDoExercicio(sequencia, 90, { t: 110 }, CONFIG);
     expect(semWs[2].sugestao).toBe(72);
     expect(semWs[2].referencia).toEqual({ valor: 90, origem: 'BASE_DO_DIA' });
-    // O Top set não tem sugestão e só a WS conta como série de trabalho ("última carga" e `serie_trabalho`).
-    expect(r[1].sugestao).toBeNull();
+    // Só a WS conta como série de trabalho ("última carga" e `serie_trabalho`).
+    expect(r[1].referencia).toBeNull();
     expect(sequencia.series.filter(ehSerieDeTrabalho).map((x) => x.uid)).toEqual(['d']);
+  });
+
+  describe('Top set sem forma de carga: acima da série imediatamente anterior (07/12)', () => {
+    const topSet = (uid: string) => serie(uid, 'TOP_SET', { repsMin: 6, repsMax: 8, carga: carga('NENHUMA') });
+
+    it('máquina: +5% sobre a carga registrada hoje na anterior, arredondado pelo passo', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 90, { d: 101 }, CONFIG);
+      expect(r[1].sugestao).toBe(106); // 106,05 → 106
+    });
+
+    it('livre: +1% sobre a carga registrada hoje na anterior', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { modalidade: 'BARRA' }), 90, { d: 100 }, CONFIG);
+      expect(r[1].sugestao).toBe(101);
+    });
+
+    it('modalidade desconhecida conta como livre', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { modalidade: null }), 90, { d: 100 }, CONFIG);
+      expect(r[1].sugestao).toBe(101);
+    });
+
+    it('anterior sem registro: parte da sugestão dela (a base do dia, ou a progressão)', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 80, {}, CONFIG);
+      expect(r[1].sugestao).toBe(84);
+      const comProgressao = calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), 80, {}, { ...CONFIG, ultima: { carga: 80, repeticoes: 6 } });
+      expect(comProgressao[0].sugestao).toBe(80.5);
+      expect(comProgressao[1].sugestao).toBe(84.5); // 84,525 → 84,5
+    });
+
+    it('parte da série imediatamente anterior, não da WS: depois de um Back off, do Back off', () => {
+      const r = calcularCargasDoExercicio(exercicio([ws('d'), backOff('b', 80), topSet('t')]), 100, { d: 100 }, CONFIG);
+      expect(r.map((x) => x.sugestao)).toEqual([100, 80, 84]);
+    });
+
+    it('sem base não sugere: primeira série, ou anterior sem registro e sem sugestão', () => {
+      expect(calcularCargasDoExercicio(exercicio([topSet('t'), ws('d')]), 100, {}, CONFIG)[0].sugestao).toBeNull();
+      const aquecimento = serie('a', 'WARM_UP', { carga: carga('NENHUMA') });
+      expect(calcularCargasDoExercicio(exercicio([aquecimento, topSet('t')]), 100, {}, CONFIG)[1].sugestao).toBeNull();
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')]), null, {}, CONFIG)[1].sugestao).toBeNull();
+    });
+
+    it('forma de carga escrita pelo treinador vale; exercício sem carga não sugere', () => {
+      const emPercentual = serie('t', 'TOP_SET', { carga: carga('PERCENTUAL_WS', 105) });
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), emPercentual]), 100, {}, CONFIG)[1].sugestao).toBe(105);
+      expect(calcularCargasDoExercicio(exercicio([ws('d'), topSet('t')], { unidade: 'nenhuma' }), 100, { d: 100 }, CONFIG)[1].sugestao).toBeNull();
+    });
+
+    it('a série logo antes do Top set avisa que só conta depois do ✓', () => {
+      const aquecimento = serie('a', 'WARM_UP', { carga: carga('NENHUMA') });
+      expect(seriesSeguintesDependemDesta([aquecimento, topSet('t')], 0)).toBe(true);
+      expect(seriesSeguintesDependemDesta([ws('d'), topSet('t')], 1)).toBe(false);
+    });
   });
 
   it('série de trabalho é a de carga de trabalho, não a de tipo com o nome do rótulo', () => {
