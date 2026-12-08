@@ -22,8 +22,10 @@ export const PAINEL_BASE: RespostasApi = {
 
 export interface Resolucao { largura: number; altura: number; nome: string }
 
-/** Os dois públicos de monitor do pedido de 07/12: 16:9 (1920×1080) e 21:9 (2560×1080 e 3440×1440). */
+/** Os dois públicos de monitor do pedido de 07/12: 16:9 (1920×1080, e os notebooks 1366×768 e 1280×720) e 21:9 (2560×1080 e 3440×1440). */
 export const RESOLUCOES: Resolucao[] = [
+  { largura: 1280, altura: 720, nome: '1280×720' },
+  { largura: 1366, altura: 768, nome: '1366×768' },
   { largura: 1920, altura: 1080, nome: '1920×1080' },
   { largura: 2560, altura: 1080, nome: '2560×1080' },
   { largura: 3440, altura: 1440, nome: '3440×1440' },

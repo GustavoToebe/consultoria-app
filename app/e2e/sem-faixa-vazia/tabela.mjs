@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const arquivo = process.argv[2] ?? process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
 const linhas = fs.readFileSync(arquivo, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const resolucoes = ['1920×1080', '2560×1080', '3440×1440'];
+const resolucoes = ['1280×720', '1366×768', '1920×1080', '2560×1080', '3440×1440'];
 const menus = ['aberto', 'recolhido'];
 const medidas = new Map();
 const excecoes = new Map();

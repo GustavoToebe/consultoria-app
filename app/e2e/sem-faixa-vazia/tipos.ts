@@ -30,4 +30,9 @@ export interface RotaDoPainel {
    * sobra não é medida. O motivo é obrigatório e aparece na tabela.
    */
   excecao?: string;
+  /**
+   * Com `excecao`: a exceção cobre só a sobra (texto corrido com largura de leitura, por exemplo). A tela abre e a conferência
+   * de que nada vaza para o lado (rolagem horizontal) continua valendo. Sem isto, a exceção pula a rota (redirecionamento).
+   */
+  soASobra?: boolean;
 }

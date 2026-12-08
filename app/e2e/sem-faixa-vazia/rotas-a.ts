@@ -72,5 +72,6 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
-  { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/ },
+  { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
+    excecao: 'texto corrido de leitura: o termo fica em ~80 caracteres por linha (largura de leitura, 760 px), a sobra de uma área muito larga fica à direita', soASobra: true },
 ];

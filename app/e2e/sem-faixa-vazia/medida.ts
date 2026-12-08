@@ -109,3 +109,21 @@ export async function medirSobra(page: Page): Promise<MedidaDeSobra | null> {
     return { esquerda: Math.round(menorEsq - areaEsq), direita: Math.round(areaDir - maiorDir), area: Math.round(areaDir - areaEsq), elementos, maisADireita: culpado };
   });
 }
+
+/**
+ * Se algo da tela vaza para o lado: a página ou a rolagem principal (a mais larga à direita do menu) com rolagem horizontal.
+ * Vale em qualquer resolução, também onde a sobra não é medida; devolve o texto da falha ou `null`.
+ */
+export async function vazaParaOLado(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const doc = document.documentElement;
+    if (doc.scrollWidth > doc.clientWidth + 1) return `a página rola na horizontal (${doc.scrollWidth} px em ${doc.clientWidth} px)`;
+    for (const el of Array.from(document.querySelectorAll('div')) as HTMLElement[]) {
+      const estilo = getComputedStyle(el);
+      if (estilo.overflowY !== 'auto' && estilo.overflowY !== 'scroll') continue;
+      if (el.getBoundingClientRect().width < 300) continue;
+      if (el.scrollWidth > el.clientWidth + 1) return `uma área de rolagem vaza para o lado (${el.scrollWidth} px em ${el.clientWidth} px)`;
+    }
+    return null;
+  });
+}

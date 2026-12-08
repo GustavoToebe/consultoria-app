@@ -51,6 +51,8 @@ describe('grade do painel', () => {
     expect(colunasDaGrade(0)).toBe(1);
     expect(colunasDaGrade(358)).toBe(1);
     expect(colunasDaGrade(640)).toBe(2);
+    // Notebook 16:9 (pedido de 07/12): 1280×720 e 1366×768 com o menu aberto (~1000 e ~1090 de área) ou recolhido: nunca uma coluna só.
+    for (const largura of [900, 1008, 1094, 1250, 1334]) expect(colunasDaGrade(largura)).toBeGreaterThanOrEqual(2);
     // 1280 com o menu aberto (~980 a 1000 px de painel) e 1440 (~1160).
     expect(colunasDaGrade(980)).toBe(3);
     expect(colunasDaGrade(1160)).toBe(3);
