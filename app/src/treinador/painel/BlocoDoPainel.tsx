@@ -15,6 +15,7 @@ import { Texto } from '../../ui/Texto';
 import { BarrasDoRecebido } from './BarrasDoRecebido';
 import { CartaoMini } from './CartaoMini';
 import { FaixaDoPainel } from './FaixaDoPainel';
+import { ListaNoBloco } from './ListaNoBloco';
 import { RoscaDosAlunos } from './RoscaDosAlunos';
 
 /**
@@ -50,7 +51,7 @@ export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFol
 }
 
 /**
- * O que vai dentro do bloco, sem a faixa: os mini-cartões, a linha neutra de baixo, o gráfico, a nota ou o corpo próprio
+ * O que vai dentro do bloco, sem a faixa: os mini-cartões, a linha neutra de baixo, a lista com nomes (tela alta e larga), o gráfico, a nota ou o corpo próprio
  * (`children`). Nada carregou: os cartões dizem "Não carregou" (nunca zero) e aparece o "Atualizar"; no gráfico, um aviso
  * com ele. A edição do Início usa só isto, sob a barra de controles (a faixa repetiria o nome).
  */
@@ -77,6 +78,8 @@ export function CorpoDoBloco({ bloco, aoAtualizar, aoAbrirFolha, children }: {
         </View>
       ) : null}
       {bloco.linha ? <CartaoMini cartao={bloco.linha} aoAbrirFolha={aoAbrirFolha} linha /> : null}
+      {/* Tela alta e larga: os primeiros nomes sob os cartões. Espera o bloco inteiro, para a altura medida já a incluir. */}
+      {bloco.lista && !bloco.carregando ? <ListaNoBloco lista={bloco.lista} aoAbrirFolha={aoAbrirFolha} /> : null}
       {bloco.grafico?.tipo === 'rosca' ? <RoscaDosAlunos rosca={bloco.grafico} /> : null}
       {bloco.grafico?.tipo === 'barras' ? <BarrasDoRecebido barras={bloco.grafico} /> : null}
       {bloco.desativado ? <Texto variante="suave">{TEXTO_RECURSO_DESATIVADO}</Texto> : null}
