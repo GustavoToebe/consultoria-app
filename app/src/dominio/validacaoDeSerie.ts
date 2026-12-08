@@ -13,7 +13,7 @@ import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
  */
 export type Problemas = Record<string, string>;
 
-export const MODOS_DE_CARGA: readonly ModoDeCarga[] = ['CARGA_TRABALHO', 'PERCENTUAL_WS', 'CARGA_FIXA', 'NENHUMA'];
+export const MODOS_DE_CARGA: readonly ModoDeCarga[] = ['CARGA_TRABALHO', 'PERCENTUAL_WS', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA', 'NENHUMA'];
 
 /** Teto da carga fixa em kg (`Carga.VALOR_KG_MAXIMO` da API, o mesmo da leitura da planilha). */
 export const VALOR_KG_MAXIMO = 1000;
@@ -52,7 +52,13 @@ export function problemasDaCarga(carga: Carga | null | undefined): Problemas {
     return p;
   }
   if (modo === 'PERCENTUAL_WS') faixaDePercentual(p, carga, 200, 'Percentual da WS entre 1 e 200.');
-  else if (modo === 'CARGA_FIXA') {
+  else if (modo === 'ACIMA_DA_ANTERIOR') {
+    // Os dois percentuais ou nenhum (nenhum = automático pela modalidade).
+    if (carga.percentualMin != null || carga.percentualMax != null) {
+      faixaDePercentual(p, carga, 100, 'Percentual acima da anterior entre 1 e 100.');
+      if (!p.percentualMin && carga.percentualMax == null) p.percentualMax = 'Informe o máximo, ou deixe os dois em branco (automático).';
+    }
+  } else if (modo === 'CARGA_FIXA') {
     const kg = carga.valorKg;
     if (!numero(kg) || kg <= 0 || kg > VALOR_KG_MAXIMO || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6) {
       p.valorKg = mensagemDaCargaFixa();

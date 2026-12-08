@@ -110,6 +110,11 @@ describe('carga e esforço em texto', () => {
     expect(textoCarga(null)).toBe('');
   });
 
+  it('% acima da série anterior: a faixa escrita, ou a automática por modalidade', () => {
+    expect(textoCarga(carga('ACIMA_DA_ANTERIOR', 5, 10), 'WS')).toBe('5% a 10% acima da série anterior');
+    expect(textoCarga(carga('ACIMA_DA_ANTERIOR'), 'WS')).toBe('acima da série anterior (máquina 5% a 10%, livre 1% a 5%)');
+  });
+
   it('RIR 0 é até a falha, RPE sai com o valor, vazio sai vazio', () => {
     expect(textoEsforco(rir(1))).toBe('1 RIR');
     expect(textoEsforco(rir(0))).toBe('até a falha');

@@ -25,8 +25,9 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, sessaoComTopSetEBackOff(), '/aluno/sessao/topo/agacho?data=2026-10-19');
     const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
     await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
-    // O Top set não tem sugestão de carga; o Back off, 90% da WS, fica apagado dentro do campo (que segue vazio).
-    await expect(peso(2)).toHaveAttribute('placeholder', '—');
+    // O Top set sugere 1% acima da série anterior (exercício livre: 80,8 → 81); o Back off, 90% da WS; as duas ficam
+    // apagadas dentro do campo (que segue vazio).
+    await expect(peso(2)).toHaveAttribute('placeholder', '81');
     await expect(peso(3)).toHaveAttribute('placeholder', '72');
     await expect(peso(3)).toHaveValue('');
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
@@ -42,6 +43,27 @@ for (const largura of [390, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('top-set-back-off.png'), fullPage: true });
     await expect.poll(() => api.enviados.find((r) => r.serieUid === 'top')?.carga).toBe(100);
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`aluno: Top set em "% acima da anterior" sugere o mínimo da faixa sobre a série anterior (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const sessoes = sessaoComTopSetEBackOff();
+    const top = sessoes[0]!.exercicios[0]!.series[1]!;
+    sessoes[0]!.exercicios[0]!.series[1] = { ...top, carga: { modo: 'ACIMA_DA_ANTERIOR', percentualMin: 5, percentualMax: 10 } };
+    const api = await abrir(page, sessoes, '/aluno/sessao/topo/agacho?data=2026-10-19');
+    const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
+    await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
+    // 80 × 1,05 = 84 (passo 1 kg).
+    await expect(peso(2)).toHaveAttribute('placeholder', '84');
+    await peso(1).fill('90');
+    await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
+    await fazerSerie(page, 1);
+    // Com a WS registrada em 90: 94,5 → 95, para cima.
+    await expect(peso(2)).toHaveAttribute('placeholder', '95');
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });

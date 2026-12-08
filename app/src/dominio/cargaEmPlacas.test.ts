@@ -73,6 +73,9 @@ describe('carga em kg', () => {
     expect(placasDaSugestao(32, 5)).toBe(6);
     expect(placasDaSugestao(33, 5)).toBe(7);
     expect(placasDaSugestao(1, 5)).toBe(1);
+    // "% acima da série anterior": para cima (8 placas de 10 kg + 5% = 84 kg → 9), sem pular a conta exata.
+    expect(placasDaSugestao(84, 10, 'cima')).toBe(9);
+    expect(placasDaSugestao(30.000000001, 5, 'cima')).toBe(6);
     expect(placasDaSugestao(5000, 5)).toBe(50);
     expect(placasDaSugestao(null, 5)).toBeNull();
     expect(placasDaSugestao(0, 5)).toBeNull();
