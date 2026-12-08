@@ -52,6 +52,13 @@ public class ContratoAlunoController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/contratos/{id}/paginas/{pagina}")
+    public ResponseEntity<byte[]> pagina(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                         @PathVariable int pagina) {
+        return ContratoController.png(contratos.paginaPdf(AlunoAppService.alunoDaSessao(eu), id, pagina));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
     @PostMapping("/aluno/contratos/{id}/assinar")
     public ContratoDoAlunoDetalhe assinar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                                           @RequestBody AssinarRequest r, HttpServletRequest http) {

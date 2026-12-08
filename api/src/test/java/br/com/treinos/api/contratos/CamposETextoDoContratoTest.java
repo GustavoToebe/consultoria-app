@@ -23,7 +23,8 @@ class CamposETextoDoContratoTest {
 
     @Test
     void aListaDeCodigosEOExemploCobremTodosOsCampos() {
-        assertThat(CamposDoContrato.codigos()).hasSize(Campo.values().length).contains("aluno_cpf", "valor_total", "data");
+        assertThat(CamposDoContrato.codigos()).hasSize(Campo.values().length)
+                .contains("#ALUNO.CPF#", "#CONTRATACAO.VALOR_TOTAL#", "#DATA.GERACAO#");
         assertThat(CamposDoContrato.exemplo()).containsKeys(Campo.values());
     }
 

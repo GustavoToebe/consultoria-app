@@ -15,6 +15,8 @@ public interface ContratoAlunoRepository extends JpaRepository<ContratoAluno, UU
 
     List<ContratoAluno> findByAlunoIdOrderByGeradoEmDescIdDesc(UUID alunoId);
 
+    List<ContratoAluno> findBySituacao(ContratoAluno.Situacao situacao);
+
     Optional<ContratoAluno> findByPedidoId(UUID pedidoId);
 
     /** Os dois contratos do par aluno + responsável (ou um só, se o outro ainda não existe). */

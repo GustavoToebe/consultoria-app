@@ -63,9 +63,17 @@ class ContratosPdfIntegrationTest extends AbstractIntegrationTest {
 
     // ---- ajudantes ----
 
-    /** PDF fictício: só o começo certo e um texto único (o conteúdo nunca deve aparecer fora do download). */
+    /** PDF fictício válido (PDFBox) com um comentário único no final (o conteúdo nunca deve aparecer fora do download). */
     private static byte[] pdf(String segredo) {
-        return ("%PDF-1.4\n% " + segredo + "\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n").getBytes(StandardCharsets.UTF_8);
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            out.write(("\n% " + segredo + "\n").getBytes(StandardCharsets.UTF_8));
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Map<String, Object> dados(UUID pedidoId, String titulo) {
@@ -219,8 +227,10 @@ class ContratosPdfIntegrationTest extends AbstractIntegrationTest {
         JsonNode demais = api.ler(enviar(admin, aluno, grande, dados(pedido, tituloBom), 422));
         assertThat(campos(demais)).containsExactly("arquivo");
         assertThat(demais.get("fieldErrors").get(0).get("message").asString()).isEqualTo("O PDF passa de 900 KB.");
+        byte[] baseValido = pdf("limite");
         byte[] noLimite = new byte[921_600];
-        System.arraycopy(marca, 0, noLimite, 0, marca.length);
+        System.arraycopy(baseValido, 0, noLimite, 0, baseValido.length);
+        java.util.Arrays.fill(noLimite, baseValido.length, noLimite.length, (byte) ' ');
         assertThat(api.ler(enviar(admin, aluno, noLimite, dados(UUID.randomUUID(), tituloBom), 201)).get("sha256").asString())
                 .isEqualTo(TextoDoContrato.sha256(noLimite));
 

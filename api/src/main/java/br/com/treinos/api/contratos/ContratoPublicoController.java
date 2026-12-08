@@ -7,6 +7,7 @@ import br.com.treinos.api.contratos.ContratoDtos.ConsultarContratoPublicoRequest
 import br.com.treinos.api.contratos.ContratoDtos.ContratoPublicoAberto;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoPublicoAssinado;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoPublicoConsulta;
+import br.com.treinos.api.contratos.ContratoDtos.PaginaContratoPublicoRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -55,6 +56,14 @@ public class ContratoPublicoController {
     public ResponseEntity<byte[]> arquivo(@RequestBody AbrirContratoPublicoRequest r, HttpServletRequest http) {
         limite.contratoPublico(http.getRemoteAddr());
         return ContratoController.pdf(contratos.arquivo(r.codigo(), r.cpf(), http.getRemoteAddr()));
+    }
+
+    /** Página do PDF renderizada em PNG para leitura embutida na página pública, só com o CPF conferido. */
+    @PreAuthorize("permitAll()")
+    @PostMapping("/pagina")
+    public ResponseEntity<byte[]> pagina(@RequestBody PaginaContratoPublicoRequest r, HttpServletRequest http) {
+        limite.contratoPublico(http.getRemoteAddr());
+        return ContratoController.png(contratos.paginaPdf(r.codigo(), r.cpf(), r.pagina(), http.getRemoteAddr()));
     }
 
     @PreAuthorize("permitAll()")

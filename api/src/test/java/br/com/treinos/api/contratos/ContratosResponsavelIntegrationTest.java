@@ -646,7 +646,13 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void pdfProprioSeBaixaPeloLinkSoComOCpfEAssinaComOHashDoArquivo() throws Exception {
-        byte[] pdf = ("%PDF-1.4\n% " + UUID.randomUUID() + "\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n").getBytes(StandardCharsets.UTF_8);
+        byte[] pdf;
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdf = out.toByteArray();
+        }
         Map<String, Object> dados = new LinkedHashMap<>();
         dados.put("pedidoId", UUID.randomUUID().toString());
         dados.put("titulo", "Contrato em PDF do responsável");
