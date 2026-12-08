@@ -428,7 +428,7 @@ public class LayoutEnvioService {
                     List<String> limpas = new ArrayList<>(r.metaVariaveis().size());
                     boolean invalida = false;
                     for (String v : r.metaVariaveis()) {
-                        String tag = v == null ? "" : v.trim();
+                        String tag = CatalogoDeTags.normalizarCodigo(v);
                         if (!permitidas.contains(tag)) {
                             invalida = true;
                             break;

@@ -86,4 +86,16 @@ class SanitizadorHtmlRicoTest {
 
         assertThat(saida).isEqualTo("<p><strong>Negrito sem fechar</strong></p>");
     }
+
+    @Test
+    void bloqueiaBypassDeXssPorTagsAninhadas() {
+        String scriptAninhado = "<p><scr<x>ipt>alert(1)</scr<x>ipt></p>";
+        String imgAninhada = "<p><i<x>mg src=x onerror=alert(1)></p>";
+
+        String saidaScript = SanitizadorHtmlRico.sanitizar(scriptAninhado, false);
+        String saidaImg = SanitizadorHtmlRico.sanitizar(imgAninhada, false);
+
+        assertThat(saidaScript).doesNotContain("<script").doesNotContain("</script>");
+        assertThat(saidaImg).doesNotContain("<img").contains("&gt;");
+    }
 }

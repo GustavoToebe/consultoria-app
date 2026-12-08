@@ -247,7 +247,7 @@ class ContratosPdfIntegrationTest extends AbstractIntegrationTest {
         responsavel.put("signatario", "RESPONSAVEL");
         JsonNode semResponsavel = api.ler(enviar(admin, aluno, pdf("a"), responsavel, 422));
         assertThat(semResponsavel.get("codigo").asString()).isEqualTo("CONTRATO_INCOMPLETO");
-        assertThat(campos(semResponsavel)).containsExactlyInAnyOrder("responsavel_nome", "responsavel_cpf");
+        assertThat(campos(semResponsavel)).containsExactlyInAnyOrder("#RESPONSAVEL.NOME#", "#RESPONSAVEL.CPF#");
 
         // Só o PDF de 900 KB exato foi gravado.
         assertThat(contar("select count(*) from contrato_aluno where aluno_id = ?::uuid", aluno.toString())).isEqualTo(1);

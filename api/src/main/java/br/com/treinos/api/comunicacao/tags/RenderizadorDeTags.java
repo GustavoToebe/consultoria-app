@@ -26,10 +26,10 @@ public final class RenderizadorDeTags {
         Matcher matcher = PADRAO_TAG.matcher(conteudo);
         var sb = new StringBuilder(conteudo.length());
         while (matcher.find()) {
-            String codigo = matcher.group(1);
+            String codigo = matcher.group(0);
             CatalogoDeTags.Tag tag = catalogo.get(codigo);
             if (tag == null) {
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(0)));
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(codigo));
                 continue;
             }
             String valor = valorDaTag(codigo, ctx);
@@ -66,7 +66,7 @@ public final class RenderizadorDeTags {
         var desconhecidas = new LinkedHashSet<String>();
         Matcher matcher = PADRAO_TAG.matcher(conteudo);
         while (matcher.find()) {
-            String codigo = matcher.group(1);
+            String codigo = matcher.group(0);
             CatalogoDeTags.Tag tag = catalogo.get(codigo);
             if (tag == null || (tipo != null && !tag.tipos().contains(tipo))) {
                 desconhecidas.add(codigo);
@@ -79,7 +79,7 @@ public final class RenderizadorDeTags {
         if (codigo == null || ctx == null) {
             return "";
         }
-        CatalogoDeTags.Tag tag = CatalogoDeTags.porCodigo().get(codigo);
+        CatalogoDeTags.Tag tag = CatalogoDeTags.porCodigo().get(CatalogoDeTags.normalizarCodigo(codigo));
         if (tag == null) {
             return "";
         }

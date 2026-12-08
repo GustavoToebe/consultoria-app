@@ -74,10 +74,10 @@ class LayoutEnvioIntegrationTest extends AbstractIntegrationTest {
         assertThat(inativo.path("ativo").asBoolean()).isFalse();
         assertThat(inativo.path("padrao").asBoolean()).isFalse();
 
-        // Listagem com filtros e /ativos
+        // Listagem com filtros e /ativos (inclui o seed padrão "Parabéns padrão" criado na consultoria)
         assertThat(api.get("/layouts?tipoLayout=ANIVERSARIO&tipoEnvio=WHATSAPP&busca=vip", admin, 200)).hasSize(1);
         assertThat(api.get("/layouts/ativos?tipoLayout=ANIVERSARIO&tipoEnvio=EMAIL", admin, 200)).isEmpty();
-        assertThat(api.get("/layouts/ativos?tipoLayout=ANIVERSARIO&tipoEnvio=WHATSAPP", admin, 200)).hasSize(2);
+        assertThat(api.get("/layouts/ativos?tipoLayout=ANIVERSARIO&tipoEnvio=WHATSAPP", admin, 200)).hasSize(3);
 
         // Atualizar com versão correta e conflito 409 com versão velha
         long versaoAtual = voltou.path("versao").asLong();
@@ -102,26 +102,31 @@ class LayoutEnvioIntegrationTest extends AbstractIntegrationTest {
                 "Oi #TAG.INEXISTENTE#!", null, null, null, true, false, null), 422);
         assertThat(invalido.path("codigo").asString()).isEqualTo("LAYOUT_INVALIDO");
 
-        // Tags do tipo
+        // Tags do tipo (formato canônico #CONTEXTO.CAMPO# incluindo #DATA.HOJE#)
         JsonNode tags = api.get("/layouts/tags?tipoLayout=ANIVERSARIO", admin, 200);
         assertThat(tags.isArray()).isTrue();
         assertThat(tags.size()).isGreaterThan(0);
+        assertThat(tags.valueStream().map(n -> n.path("codigo").asString()).toList())
+                .contains("#PESSOA.PRIMEIRO_NOME#", "#DATA.HOJE#", "#ANIVERSARIO.DIA_MES#");
 
         // Pré-visualização WhatsApp e E-mail
         JsonNode previaWa = api.post("/layouts/pre-visualizar", admin, Map.of(
                 "tipoLayout", "ANIVERSARIO",
                 "tipoEnvio", "WHATSAPP",
-                "conteudo", "Oi #PESSOA.PRIMEIRO_NOME# da #CONSULTORIA.NOME#!"), 200);
+                "conteudo", "Oi #PESSOA.PRIMEIRO_NOME# da #CONSULTORIA.NOME# (#DATA.HOJE#)!"), 200);
         assertThat(previaWa.path("assunto").isNull()).isTrue();
-        assertThat(previaWa.path("conteudo").asString()).doesNotContain("#PESSOA.PRIMEIRO_NOME#");
+        assertThat(previaWa.path("conteudo").asString())
+                .doesNotContain("#PESSOA.PRIMEIRO_NOME#")
+                .doesNotContain("#DATA.HOJE#");
 
-        // WhatsApp Oficial com modelo válido
+        // WhatsApp Oficial com modelo válido (aceita com ou sem # e normaliza para #CONTEXTO.CAMPO#)
         JsonNode oficial = api.post("/layouts", admin, corpo(
                 "Oficial Aniversário", "ANIVERSARIO", "WHATSAPP_OFICIAL", null,
                 "Olá {{1}}, parabéns da {{2}}!", "parabens_aluno", "pt_BR",
-                List.of("#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#"), true, true, null), 201);
+                List.of("#PESSOA.PRIMEIRO_NOME#", "CONSULTORIA.NOME"), true, true, null), 201);
         assertThat(oficial.path("metaModeloNome").asString()).isEqualTo("parabens_aluno");
-        assertThat(oficial.path("metaVariaveis")).hasSize(2);
+        assertThat(oficial.path("metaVariaveis").valueStream().map(JsonNode::asString).toList())
+                .containsExactly("#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#");
 
         // Isolamento por consultoria -> outra consultoria recebe 404
         JsonNode outra = api.novoTreinador();

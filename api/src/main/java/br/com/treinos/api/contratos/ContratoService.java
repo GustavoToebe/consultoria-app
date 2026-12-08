@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -77,6 +78,7 @@ public class ContratoService {
     private final PreenchimentoDoContrato preenchimento;
     private final RenderizadorPdfContrato renderizadorPdf;
     private final AlunoRepository alunos;
+    private final AlunosDoEscopo alunosDoEscopo;
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
@@ -84,7 +86,7 @@ public class ContratoService {
 
     public ContratoService(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, ContratoModeloService modelos,
                            PreenchimentoDoContrato preenchimento, RenderizadorPdfContrato renderizadorPdf,
-                           AlunoRepository alunos, ConsultoriaRepository consultorias,
+                           AlunoRepository alunos, AlunosDoEscopo alunosDoEscopo, ConsultoriaRepository consultorias,
                            UsuarioRepository usuarios, Auditoria auditoria, PagamentosProperties pagamentos) {
         this.contratos = contratos;
         this.arquivos = arquivos;
@@ -92,6 +94,7 @@ public class ContratoService {
         this.preenchimento = preenchimento;
         this.renderizadorPdf = renderizadorPdf;
         this.alunos = alunos;
+        this.alunosDoEscopo = alunosDoEscopo;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
         this.auditoria = auditoria;
@@ -398,8 +401,12 @@ public class ContratoService {
             return List.of();
         }
         Set<UUID> alunoIds = lista.stream().map(ContratoAluno::getAlunoId).collect(Collectors.toSet());
+        Set<UUID> visiveis = alunosDoEscopo.alcancaveis(alunoIds);
+        if (visiveis.isEmpty()) {
+            return List.of();
+        }
         Map<UUID, String> nomesPorAluno = new HashMap<>();
-        for (Aluno a : alunos.findAllById(alunoIds)) {
+        for (Aluno a : alunos.findAllById(visiveis)) {
             nomesPorAluno.put(a.getId(), a.getNome());
         }
         String termo = busca == null ? "" : Buscas.semAcento(busca);
@@ -410,6 +417,7 @@ public class ContratoService {
                 .thenComparing(ContratoAluno::getGeradoEm, Comparator.reverseOrder())
                 .thenComparing(ContratoAluno::getId, Comparator.reverseOrder());
         return lista.stream()
+                .filter(c -> visiveis.contains(c.getAlunoId()))
                 .filter(c -> termo.isEmpty()
                         || Buscas.semAcento(nomesPorAluno.getOrDefault(c.getAlunoId(), "")).contains(termo)
                         || Buscas.semAcento(c.getTitulo()).contains(termo))

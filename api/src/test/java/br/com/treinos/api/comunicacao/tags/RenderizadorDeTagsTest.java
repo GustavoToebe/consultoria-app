@@ -19,20 +19,21 @@ class RenderizadorDeTagsTest {
                         .doesNotContain(proibido);
             }
         }
-        assertThat(CatalogoDeTags.porCodigo()).containsKey("ANIVERSARIO.DIA_MES");
+        assertThat(CatalogoDeTags.porCodigo()).containsKey("#ANIVERSARIO.DIA_MES#");
+        assertThat(CatalogoDeTags.porCodigo()).containsKey("#DATA.HOJE#");
     }
 
     @Test
     void tagsDoRetornaSomenteTagsPermitidasParaOTipo() {
         assertThat(CatalogoDeTags.tagsDo(TipoLayout.INTERESSADO))
                 .extracting(CatalogoDeTags.Tag::codigo)
-                .contains("PESSOA.PRIMEIRO_NOME", "CONSULTORIA.NOME", "PROPOSTA.PLANO", "PROPOSTA.VALOR")
-                .doesNotContain("COBRANCA.VALOR", "CONTRATO.TITULO");
+                .contains("#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#", "#DATA.HOJE#", "#PROPOSTA.PLANO#", "#PROPOSTA.VALOR#")
+                .doesNotContain("#COBRANCA.VALOR#", "#CONTRATO.TITULO#");
 
         assertThat(CatalogoDeTags.tagsDo(TipoLayout.ANIVERSARIO))
                 .extracting(CatalogoDeTags.Tag::codigo)
-                .contains("ANIVERSARIO.DIA_MES", "PESSOA.PRIMEIRO_NOME")
-                .doesNotContain("PROPOSTA.PLANO");
+                .contains("#ANIVERSARIO.DIA_MES#", "#PESSOA.PRIMEIRO_NOME#", "#DATA.HOJE#")
+                .doesNotContain("#PROPOSTA.PLANO#");
 
         assertThat(CatalogoDeTags.tagsDo(null)).isEmpty();
     }
@@ -83,8 +84,8 @@ class RenderizadorDeTagsTest {
         List<String> errosAniversario = RenderizadorDeTags.tagsDesconhecidas(conteudo, TipoLayout.ANIVERSARIO);
         List<String> errosCobranca = RenderizadorDeTags.tagsDesconhecidas(conteudo, TipoLayout.COBRANCA);
 
-        assertThat(errosAniversario).containsExactly("ALUNO.CPF", "COBRANCA.VALOR", "INEXISTENTE");
-        assertThat(errosCobranca).containsExactly("ALUNO.CPF", "INEXISTENTE");
+        assertThat(errosAniversario).containsExactly("#ALUNO.CPF#", "#COBRANCA.VALOR#", "#INEXISTENTE#");
+        assertThat(errosCobranca).containsExactly("#ALUNO.CPF#", "#INEXISTENTE#");
     }
 
     @Test
@@ -92,8 +93,10 @@ class RenderizadorDeTagsTest {
         var ctx = ContextoDeEnvio.exemplo(null, "", "  ");
         assertThat(ctx.consultoriaNome()).isEqualTo("Consultoria Exemplo");
         assertThat(ctx.primeiroNome()).isEqualTo("Marina");
+        assertThat(RenderizadorDeTags.valorDaTag("#PESSOA.PRIMEIRO_NOME#", ctx)).isEqualTo("Marina");
         assertThat(RenderizadorDeTags.valorDaTag("PESSOA.PRIMEIRO_NOME", ctx)).isEqualTo("Marina");
+        assertThat(RenderizadorDeTags.valorDaTag("#DATA.HOJE#", ctx)).matches("\\d{2}/\\d{2}/\\d{4}");
         assertThat(RenderizadorDeTags.valorDaTag("DESCONHECIDA", ctx)).isEmpty();
-        assertThat(RenderizadorDeTags.valorDaTag("PESSOA.NOME", null)).isEmpty();
+        assertThat(RenderizadorDeTags.valorDaTag("#PESSOA.NOME#", null)).isEmpty();
     }
 }

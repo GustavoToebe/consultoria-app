@@ -90,11 +90,16 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
 
         Map<String, Object> novoModelo = new LinkedHashMap<>();
         novoModelo.put("nome", "Modelo HTML " + UUID.randomUUID().toString().substring(0, 6));
-        novoModelo.put("texto", body.get("html").asString() + "<script>alert(1)</script>");
+        novoModelo.put("texto", body.get("html").asString()
+                + "<script>alert(1)</script><scr<x>ipt>alert(2)</scr<x>ipt><i<x>mg src=x onerror=alert(3)>");
         novoModelo.put("modalidadeSugerida", "RECORRENTE");
         JsonNode criado = api.post("/contratos/modelos", admin, novoModelo, 201);
         assertThat(criado.get("modalidadeSugerida").asString()).isEqualTo("RECORRENTE");
-        assertThat(criado.get("texto").asString()).doesNotContain("<script>");
+        assertThat(criado.get("texto").asString())
+                .doesNotContain("<script")
+                .doesNotContain("</script>")
+                .doesNotContain("<img")
+                .contains("&gt;");
 
         // Modalidade inválida -> 422 CONTRATO_MODELO_INVALIDO
         novoModelo.put("nome", "Outro " + UUID.randomUUID().toString().substring(0, 6));
@@ -185,6 +190,32 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
         assertThat(lista).hasSize(1);
         assertThat(lista.get(0).get("id").asString()).isEqualTo(c1.get("id").asString());
         assertThat(lista.get(0).get("alunoNome").asString()).startsWith("Carla Contratos");
+
+        // Membro com trava "só os próprios alunos" vê apenas contratos dos seus alunos
+        JsonNode perfilRestrito = api.post("/perfis", admin, Map.of(
+                "nome", "Só Meus Contratos " + UUID.randomUUID().toString().substring(0, 6),
+                "soAlunosProprios", true,
+                "permissoes", java.util.List.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "CONTRATO_LER")), 200);
+        String emailMembro = ApiDeTeste.emailUnico("membro-contratos");
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of(
+                "nome", "Membro Restrito",
+                "email", emailMembro,
+                "perfilId", perfilRestrito.get("id").asString()), 200);
+        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null, Map.of(
+                "codigo", convite.get("codigo").asString(),
+                "senha", ApiDeTeste.SENHA), 200);
+        String membroId = membro.get("usuario").get("id").asString();
+        assertThat(api.get("/contratos", membro, 200)).isEmpty();
+
+        UUID alunoDoMembro = UUID.fromString(api.post("/alunos", admin, Map.of(
+                "nome", "Aluno Do Membro " + UUID.randomUUID().toString().substring(0, 6),
+                "cpf", Documentos.cpf(),
+                "responsavelId", membroId), 200).get("id").asString());
+        JsonNode c2 = api.post("/alunos/" + alunoDoMembro + "/contratos", admin,
+                Map.of("pedidoId", UUID.randomUUID().toString(), "modeloId", modelo.get("id").asString(), "titulo", "Contrato Beta"), 201);
+        JsonNode listaMembro = api.get("/contratos", membro, 200);
+        assertThat(listaMembro).hasSize(1);
+        assertThat(listaMembro.get(0).get("id").asString()).isEqualTo(c2.get("id").asString());
     }
 
     private static byte[] gerarPdf(int paginas) throws IOException {

@@ -11,9 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
-import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -43,23 +41,22 @@ public class LayoutEnvio {
     private TipoLayout tipoLayout;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_envio", nullable = false, length = 30)
+    @Column(name = "tipo_envio", nullable = false, length = 20)
     private TipoEnvio tipoEnvio;
 
     @Column(length = 200)
     private String assunto;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text")
     private String conteudo;
 
     @Column(name = "meta_modelo_nome", length = 512)
     private String metaModeloNome;
 
-    @Column(name = "meta_modelo_idioma", length = 16)
+    @Column(name = "meta_modelo_idioma", length = 10)
     private String metaModeloIdioma;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "meta_variaveis", columnDefinition = "jsonb")
+    @Column(name = "meta_variaveis", columnDefinition = "text")
     private String metaVariaveis;
 
     @Column(nullable = false)
