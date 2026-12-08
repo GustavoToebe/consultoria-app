@@ -60,7 +60,7 @@ Acessibilidade: o texto da notificação (`contentText` e `contentDescription`, 
 - [x] 2. Regra pura `notificacaoAoVivo` em `dominio/treinoForaDoApp.ts` (estados, textos, cor, acessibilidade, volume, botões) e jest — commit: ver `git log` da branch (lote único do passo 5)
 - [x] 3. Módulo nativo `modules/notificacao-do-treino` (Kotlin, layouts, ícone, manifest, receiver, alarme, ramo Android 16 desligado) — idem; **não compilado localmente** (sem SDK do Android): o Kotlin compila no EAS
 - [x] 4. Integração: `notificacoes.ts` (fixa pelo módulo, tira o caminho antigo), `nativo.ts`, provedor (dados novos, toques `+15`/`Pular`, partida a frio) e jest — idem
-- [ ] 5. Verificação: `typecheck` e `lint` verdes; `jest` (resultado no relatório); fingerprint confirmado diferente com o módulo (`687a4329…` com, `6d0f4ab7…` sem); APK `preview` no EAS — run: —
+- [x] 5. Verificação: `typecheck` e `lint` verdes; `jest` (resultado no relatório); fingerprint confirmado diferente com o módulo (`687a4329…` com, `6d0f4ab7…` sem); APK `preview` no EAS — run `76a97126-8e4f-47d3-a38a-571cc25480ae`: FINISHED em 08/12/2026 (o Kotlin compilou no Gradle do EAS; ainda não conferido em aparelho — falta o roteiro no Samsung)
 - [ ] 6. Conferência no Samsung do Gustavo (roteiro abaixo) — Gustavo
 
 ## Roteiro de conferência (Samsung, APK preview)
