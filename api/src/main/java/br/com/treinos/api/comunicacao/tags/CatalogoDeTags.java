@@ -1,0 +1,97 @@
+package br.com.treinos.api.comunicacao.tags;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Catálogo fechado de {@code #TAGS#} permitidas nos layouts de comunicação.
+ * LGPD estrita: nenhuma tag expõe peso, dieta, CPF, endereço, objetivo clínico ou idade/ano de nascimento.
+ */
+public final class CatalogoDeTags {
+
+    private CatalogoDeTags() { }
+
+    public record Tag(
+            String codigo,
+            String descricao,
+            Set<TipoLayout> tipos,
+            Function<ContextoDeEnvio, String> valor
+    ) { }
+
+    private static final Set<TipoLayout> TODOS = Collections.unmodifiableSet(EnumSet.allOf(TipoLayout.class));
+
+    private static final List<Tag> TAGS = List.of(
+            // Consultoria
+            new Tag("CONSULTORIA.NOME", "Nome da consultoria", TODOS, ContextoDeEnvio::consultoriaNome),
+            new Tag("CONSULTORIA.TELEFONE", "Telefone de contato da consultoria", TODOS, ContextoDeEnvio::consultoriaTelefone),
+            new Tag("CONSULTORIA.EMAIL", "E-mail de contato da consultoria", TODOS, ContextoDeEnvio::consultoriaEmail),
+
+            // Pessoa (sem dados sensíveis)
+            new Tag("PESSOA.NOME", "Nome completo do aluno ou interessado", TODOS, ContextoDeEnvio::pessoaNome),
+            new Tag("PESSOA.PRIMEIRO_NOME", "Primeiro nome do aluno ou interessado", TODOS, ContextoDeEnvio::primeiroNome),
+            new Tag("PESSOA.EMAIL", "E-mail do aluno ou interessado", TODOS, ContextoDeEnvio::pessoaEmail),
+
+            // Aniversário (somente dia/mês, nunca ano/idade)
+            new Tag("ANIVERSARIO.DIA_MES", "Dia e mês do aniversário (DD/MM)", Set.of(TipoLayout.ANIVERSARIO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::aniversarioDiaMes),
+
+            // Proposta / Interessado
+            new Tag("PROPOSTA.PLANO", "Nome do plano da proposta", Set.of(TipoLayout.INTERESSADO), ContextoDeEnvio::propostaPlano),
+            new Tag("PROPOSTA.VALOR", "Valor da proposta", Set.of(TipoLayout.INTERESSADO), ContextoDeEnvio::propostaValor),
+
+            // Links gerais e plano
+            new Tag("LINK.APP", "Link de acesso ao aplicativo", TODOS, ContextoDeEnvio::linkApp),
+            new Tag("LINK.VITRINE", "Link público da vitrine da consultoria", TODOS, ContextoDeEnvio::linkVitrine),
+            new Tag("PLANO.NOME", "Nome do plano contratado", TODOS, ContextoDeEnvio::planoNome),
+
+            // Anamnese / Questionário
+            new Tag("LINK.ANAMNESE", "Link para responder a anamnese", Set.of(TipoLayout.ANAMNESE, TipoLayout.BOAS_VINDAS_ACESSO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::linkAnamnese),
+            new Tag("QUESTIONARIO.NOME", "Nome do questionário", Set.of(TipoLayout.ANAMNESE, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::questionarioNome),
+
+            // Contrato
+            new Tag("CONTRATO.TITULO", "Título do contrato", Set.of(TipoLayout.CONTRATO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::contratoTitulo),
+            new Tag("CONTRATO.PRAZO", "Prazo para assinatura do contrato", Set.of(TipoLayout.CONTRATO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::contratoPrazo),
+            new Tag("LINK.CONTRATO", "Link para leitura e assinatura do contrato", Set.of(TipoLayout.CONTRATO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::linkContrato),
+
+            // Financeiro (cobrança e inadimplência)
+            new Tag("COBRANCA.DESCRICAO", "Descrição da cobrança", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::cobrancaDescricao),
+            new Tag("COBRANCA.VALOR", "Valor da cobrança", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::cobrancaValor),
+            new Tag("COBRANCA.VENCIMENTO", "Data de vencimento da cobrança", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::cobrancaVencimento),
+            new Tag("COBRANCA.EM_ABERTO", "Valor total em aberto", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::cobrancaEmAberto),
+            new Tag("COBRANCA.DIAS_ATRASO", "Quantidade de dias em atraso", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::cobrancaDiasAtraso),
+            new Tag("LINK.CONTA_ALUNO", "Link para a área financeira do aluno", Set.of(TipoLayout.COBRANCA, TipoLayout.INADIMPLENCIA, TipoLayout.BOAS_VINDAS_ACESSO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::linkContaAluno),
+
+            // Agenda e reengajamento
+            new Tag("COMPROMISSO.DATA", "Data e hora do compromisso", Set.of(TipoLayout.AGENDA, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::compromissoData),
+            new Tag("ALUNO.DIAS_SEM_TREINO", "Quantidade de dias sem registro de treino", Set.of(TipoLayout.REENGAJAMENTO, TipoLayout.ALUNO_GERAL), ContextoDeEnvio::diasSemTreino)
+    );
+
+    private static final Map<String, Tag> POR_CODIGO;
+
+    static {
+        var mapa = new LinkedHashMap<String, Tag>(TAGS.size() * 2);
+        for (Tag tag : TAGS) {
+            mapa.put(tag.codigo(), tag);
+        }
+        POR_CODIGO = Collections.unmodifiableMap(mapa);
+    }
+
+    public static List<Tag> todas() {
+        return TAGS;
+    }
+
+    public static List<Tag> tagsDo(TipoLayout tipo) {
+        if (tipo == null) {
+            return List.of();
+        }
+        return TAGS.stream().filter(t -> t.tipos().contains(tipo)).toList();
+    }
+
+    public static Map<String, Tag> porCodigo() {
+        return POR_CODIGO;
+    }
+}
