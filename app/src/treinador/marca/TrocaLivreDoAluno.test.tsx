@@ -19,8 +19,9 @@ jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }))
 const h = (...a: unknown[]) => (require('react').createElement as (...x: unknown[]) => unknown)(...a);
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => null }));
 jest.mock('../../ui/Estados', () => ({ MensagemErro: ({ texto }: { texto: string }) => h(require('react-native').Text, null, texto) }));
+jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: ReactNode }) => h(require('react-native').Text, null, children) }));
+jest.mock('../../ui/Selo', () => ({ Selo: ({ texto }: { texto: string }) => h(require('react-native').Text, null, texto) }));
 jest.mock('../../ui/LinhaDeConfiguracao', () => ({
-  SecaoDeConfiguracao: ({ linhas }: { linhas: ReactNode[] }) => linhas,
   LinhaDeConfiguracao: ({ descricao, children }: { descricao: string; children?: ReactNode }) =>
     h(require('react-native').View, null, h(require('react-native').Text, null, descricao), children),
 }));
@@ -53,6 +54,8 @@ it('sem a opção na resposta, nasce ligada e habilitada para o administrador', 
   const raiz = await montar();
   expect(chave(raiz).props.accessibilityState).toEqual({ checked: true, disabled: false });
   expect(chave(raiz).props.accessibilityLabel).toBe('Aluno pode trocar por qualquer exercício do catálogo');
+  // Fora do "Salvar modelo": o selo diz, no lugar da frase longa de antes.
+  expect(textos(raiz)).toContain('Salva na hora');
 });
 
 it('desligar grava na hora só a opção, com a versão lida e o resto como está gravado', async () => {

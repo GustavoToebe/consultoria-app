@@ -5,12 +5,16 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { LinhaDeConfiguracao, SecaoDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
+import { StyleSheet, View } from 'react-native';
+import { espaco } from '../../tema/tokens';
+import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
+import { Selo } from '../../ui/Selo';
+import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useSalvarConsultoria } from './useSalvarConsultoria';
 
 const NOME = 'Aluno pode trocar por qualquer exercício do catálogo';
-const DESCRICAO = 'Desligado, o aluno só troca pelas alternativas que você cadastrou no plano. Vale para a consultoria inteira e é salvo na hora, fora do “Salvar modelo”.';
+const DESCRICAO = 'Desligado, o aluno só troca pelas alternativas que você cadastrou no plano. Vale para a consultoria inteira.';
 const SO_ADMINISTRADOR = 'Só um administrador da consultoria muda esta opção.';
 
 /**
@@ -35,14 +39,21 @@ function Interruptor({ consultoria: c, aoSalvar, aoConflito }: { consultoria: Co
     sucesso: ligado ? 'Agora o aluno só troca pelas alternativas do plano.' : 'Agora o aluno pode trocar por qualquer exercício do catálogo.',
   });
   return (
-    <>
-      <SecaoDeConfiguracao titulo="Troca de exercício pelo aluno" linhas={[
-        <LinhaDeConfiguracao key="troca" nome={NOME} descricao={podeMudar ? DESCRICAO : `${DESCRICAO} ${SO_ADMINISTRADOR}`} forma="interruptor">
-          <Switch checked={ligado} disabled={!podeMudar || salvando} accessibilityLabel={NOME}
-            onCheckedChange={(alunoTrocaLivre) => salvar({ alunoTrocaLivre })} />
-        </LinhaDeConfiguracao>,
-      ]} />
+    <View>
+      {/* Dentro do cartão "Geral" do modelo: subtítulo com o selo, não outro cartão. O selo diz que não espera o "Salvar modelo". */}
+      <View style={estilos.titulo}>
+        <Texto variante="rotulo" nivel={3}>Troca de exercício pelo aluno</Texto>
+        <Selo texto="Salva na hora" pilula />
+      </View>
+      <LinhaDeConfiguracao nome={NOME} descricao={podeMudar ? DESCRICAO : `${DESCRICAO} ${SO_ADMINISTRADOR}`} forma="interruptor">
+        <Switch checked={ligado} disabled={!podeMudar || salvando} accessibilityLabel={NOME}
+          onCheckedChange={(alunoTrocaLivre) => salvar({ alunoTrocaLivre })} />
+      </LinhaDeConfiguracao>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-    </>
+    </View>
   );
 }
+
+const estilos = StyleSheet.create({
+  titulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+});

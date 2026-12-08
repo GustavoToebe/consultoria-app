@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Configuracao, Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
-import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { CONSULTORIA, json, PERMISSOES_TREINADOR, rotasDaConsultoria, sessao, simularApi, TREINADOR, type ConsultoriaFalsa, type RespostasApi } from './api-falsa';
 import { linhaDaSerie } from './linhaDaSerie';
 
 // Criação completa pela tela, com dados fictícios e API simulada.
@@ -25,7 +25,9 @@ for (const largura of [390, 1280]) {
     await page.getByRole('textbox', { name: 'Nome do modelo', exact: true }).fill('Metodologia fictícia');
     await page.getByRole('button', { name: 'Criar e editar', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Adicionar tipo', exact: true }).click();
+    // Um "Adicionar" por lista (08/12): o menu dele tem "Criar novo" e "Da lista".
+    await page.getByRole('button', { name: 'Adicionar tipo de série', exact: true }).click();
+    await page.getByRole('button', { name: /^Criar novo/ }).click();
     // O formulário só pede nome e papel; a regra de percentuais mora no cartão do tipo, depois de criado.
     await page.getByRole('textbox', { name: 'Nome do tipo', exact: true }).fill('Preparação técnica');
     await page.getByRole('radio', { name: 'Preparação', exact: true }).click();
@@ -75,17 +77,18 @@ function serieDaPiramide(uid: string, reps: number): Serie {
   };
 }
 
-async function abrirModelo(page: Page, atual: Receita, lista: (tipo: string | null) => Receita[], outras: Receita[] = []) {
+async function abrirModelo(page: Page, atual: Receita, lista: (tipo: string | null) => Receita[], outras: Receita[] = [], extra: { rotas?: RespostasApi; eu?: Parameters<typeof sessao>[2] } = {}) {
   const porId = new Map([atual, ...outras].map((r) => [r.id, r]));
   const rotas: Record<string, (p: { corpo: unknown }, route: Parameters<typeof json>[0]) => Promise<void>> = {};
   for (const [id, item] of porId) {
     rotas[`GET /receitas/${id}`] = (_p, route) => json(route, item);
   }
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'], ...extra.eu })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /pastas-modelos': { corpo: [] },
     'GET /exercicios': { corpo: [] },
+    ...extra.rotas,
     'GET /receitas': (p, route) => json(route, lista(p.busca.get('tipo'))),
     ...rotas,
     [`PUT /receitas/${atual.id}`]: (p, route) => {
@@ -105,20 +108,25 @@ for (const largura of [390, 1280]) {
     const series = receita(ID_SERIES, 'SERIES', 'Séries fictícias', { series: [serieDaPiramide('serie-inicial', 8)] });
     const api = await abrirModelo(page, metodologia, (tipo) => (tipo === 'METODOLOGIA' ? [metodologia] : tipo === 'SERIES' ? [series] : []), [series]);
 
-    await page.getByRole('button', { name: 'Adicionar da lista', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Adicionar tipo de série', exact: true }).click();
+    await page.getByRole('button', { name: /^Da lista/ }).click();
     await expect(page.getByRole('checkbox', { name: 'Aquecimento, já está na metodologia' })).toBeDisabled();
     await page.getByRole('checkbox', { name: 'Ativação', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Finalizadora', exact: true }).click();
     await page.getByRole('button', { name: 'Adicionar (2)', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Ativação, recolhido', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Finalizadora, recolhido', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Remover o tipo Ativação', exact: true }).click();
+    // Excluir mora no ⋯ da linha (08/12): tira na hora e a faixa oferece desfazer.
+    await page.getByRole('button', { name: 'Mais ações de Ativação', exact: true }).click();
+    await page.getByRole('button', { name: /^Excluir tipo/ }).click();
     await expect(page.getByRole('button', { name: 'Ativação, recolhido', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Ativação, recolhido', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Remover a técnica Forced reps', exact: true }).click();
-    await page.getByRole('button', { name: 'Adicionar da lista', exact: true }).nth(1).click();
+    await page.getByRole('button', { name: 'Mais ações de Forced reps', exact: true }).click();
+    await page.getByRole('button', { name: /^Excluir técnica/ }).click();
+    await page.getByRole('button', { name: 'Adicionar técnica', exact: true }).click();
+    await page.getByRole('button', { name: /^Da lista/ }).click();
     await page.getByRole('checkbox', { name: '21s', exact: true }).click();
     await page.getByRole('checkbox', { name: 'GVT (10×10)', exact: true }).click();
     await page.getByRole('button', { name: 'Adicionar (2)', exact: true }).click();
@@ -211,6 +219,63 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
     const backOff = (metodologia.conteudo as Configuracao).tipos.find((t) => t.codigo === 'BACK_OFF')!;
     expect(backOff.cargaPadrao).toEqual({ modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 22.5 });
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`listas: ⋯ da linha (mover e excluir), "Da lista" sem itens, Geral e troca salva na hora (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const metodologia = receita(ID_METODOLOGIA, 'METODOLOGIA', 'Metodologia fictícia', structuredClone(CONFIGURACAO_PADRAO));
+    const consultoria: ConsultoriaFalsa = { consultoria: { ...CONSULTORIA } };
+    const api = await abrirModelo(page, metodologia, (tipo) => (tipo === 'METODOLOGIA' ? [metodologia] : []), [], {
+      rotas: rotasDaConsultoria(consultoria),
+      eu: { perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true }, permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'MARCA_ALTERAR'] },
+    });
+    const tipos = CONFIGURACAO_PADRAO.tipos.map((t) => t.nome);
+    // Cada cartão de lista diz quantos itens tem; a linha mostra só o abrir e o ⋯ (nada de lixeira nem setas à vista).
+    await expect(page.getByText(`Tipos de série · ${tipos.length}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Remover|Subir|Descer) / })).toHaveCount(0);
+    // O subtítulo da técnica é o começo da explicação, nunca "Técnica · nome".
+    await expect(page.getByText(/^Técnica · /)).toHaveCount(0);
+
+    // Mover pelo ⋯: o primeiro tipo desce uma posição; na ponta, "Mover para cima" não aparece.
+    await page.getByRole('button', { name: `Mais ações de ${tipos[0]}`, exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Mover para cima/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Mover para baixo, Descer o tipo / }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Excluir pelo ⋯ (vermelho só dentro do menu) tira na hora e o "Desfazer" devolve.
+    const combinacao = CONFIGURACAO_PADRAO.combinacoes![0].nome;
+    await page.getByRole('button', { name: `Mais ações de ${combinacao}`, exact: true }).click();
+    await page.getByRole('button', { name: /^Excluir combinação/ }).click();
+    await expect(page.getByRole('button', { name: `${combinacao}, recolhido`, exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await expect(page.getByRole('button', { name: `${combinacao}, recolhido`, exact: true })).toBeVisible();
+
+    // Todas as combinações do catálogo já estão: "Da lista" fica desabilitado com o motivo no próprio item.
+    await page.getByRole('button', { name: 'Adicionar combinação', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Da lista, Todas as combinações do catálogo já estão aqui.', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // A troca do aluno grava na hora, sem o "Salvar modelo".
+    await expect(page.getByText('Salva na hora', { exact: true })).toBeVisible();
+    await page.getByRole('switch', { name: 'Aluno pode trocar por qualquer exercício do catálogo' }).click();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/marca').length).toBe(1);
+    expect(consultoria.consultoria.alunoTrocaLivre).toBe(false);
+    expect(api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.startsWith('/receitas/'))).toHaveLength(0);
+
+    // O Geral vai com o modelo.
+    await page.getByRole('textbox', { name: /^Rodapé do PDF/ }).fill('Rodapé fictício.');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.startsWith('/receitas/')).length).toBe(1);
+    const salvo = metodologia.conteudo as Configuracao;
+    expect(salvo.rodapePdf).toBe('Rodapé fictício.');
+    expect(salvo.tipos.map((t) => t.nome)).toEqual([tipos[1], tipos[0], ...tipos.slice(2)]);
+    expect(salvo.combinacoes?.map((k) => k.nome)).toEqual(CONFIGURACAO_PADRAO.combinacoes!.map((k) => k.nome));
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });

@@ -1211,8 +1211,9 @@ Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monito
 `LIMITADA` (escolha explícita em Aparência e preferências) limita a `LARGURA_MAXIMA` (1800). O padrão é ocupar tudo.
 
 **Telas.** Editores de questionário: índice 240 fixo, vãos de 24, formulário 1,2 e prévia 1 (mínimo 420), barra de
-Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia: Tipos, Técnicas, Combinações
-e Geral em colunas empilhadas (1 a 3 por largura, cada uma com no mínimo ~480). Configurações com prévia
+Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia (08/12): "Geral" na largura toda
+(duas colunas por dentro) e as três listas em cartões iguais lado a lado, da mesma altura (`ui/Grade`, 1 a 3 colunas de no
+mínimo 360); o índice "Ir para" só com as listas empilhadas. Configurações com prévia
 (`dominio/arranjoDoAviso`, `dominio/arranjoDaMarca`): a prévia tem a largura do que mostra e a sobra vai para o formulário,
 em cartões da mesma altura por linha. Revisão da atualização e Números
 sem teto. Início em colunas independentes: o próximo cartão vai para a coluna mais baixa (ordem de prioridade
