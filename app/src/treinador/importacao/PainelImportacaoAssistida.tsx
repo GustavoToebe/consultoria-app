@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { CheckCircle2, FileSearch, FileUp, RotateCcw } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -7,6 +7,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { plural } from '../../dominio/formatos';
 import {
   AVISO_DA_ESPERA_LONGA,
+  arranjoDasEtapas,
   AVISO_LEITURA_NAO_TERMINOU,
   AVISO_TERMO_NAO_CONFERIDO,
   campoDoErroDoTexto,
@@ -532,7 +533,11 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
 
   // Tela larga (25/11): da faixa larga em diante, o resumo e a próxima etapa vão para a coluna ao lado, grudada ao rolar.
   // Um botão da próxima etapa por vez, num lugar só: na lateral nessa faixa, nos cartões abaixo dela.
-  const comLateral = faixa === 'larga' || faixa === 'ultralarga';
+  // Ultralarga (08/12, "sem faixa vazia"): as etapas saem da coluna (curta, com um vazio embaixo) para a linha do primeiro
+  // cartão, e o resto ocupa a largura toda; o botão da próxima etapa volta para os cartões.
+  const arranjo = arranjoDasEtapas(faixa);
+  const comLateral = arranjo === 'lateral';
+  const noTopo = arranjo === 'topo';
   // Na coluna das etapas o botão da próxima etapa é a ação de apoio (cor de ação); nos cartões, o principal.
   const tipoDaProxima = comLateral ? 'acao' : 'primario';
   const duvidas = duvidasVisiveis(sessao?.duvidas);
@@ -599,23 +604,30 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     />
   );
 
+  // Na linha do topo (ultralarga): o cartão das etapas, sem grudar, com a altura dos vizinhos.
+  const etapasNoTopo = noTopo ? <ColunaDasEtapas fixa={false} atual={etapaAtual} contagens={contagens} /> : null;
+  const naLinhaDoTopo = (cartoes: ReactNode) => (noTopo ? <View style={estilos.linhaDoTopo}>{cartoes}{etapasNoTopo}</View> : cartoes);
+
   const blocos = (
     <>
-      {comLateral ? null : <LinhaDasEtapas atual={etapaAtual} />}
-      {!sessao ? (
+      {arranjo === 'linha' ? <LinhaDasEtapas atual={etapaAtual} /> : null}
+      {!sessao ? naLinhaDoTopo(
         <>
           <Cartao
             titulo="Enviar arquivos ou texto"
             descricao="PDFs de treino, DOCX de dieta, planilhas e mensagens num lote só. Você confere os termos e escolhe o que gravar antes de confirmar."
+            style={noTopo ? estilos.enviarNoTopo : undefined}
           >
             {envio}
           </Cartao>
-          <ImportacoesAssistidasEmAberto aoRetomar={retomar} recarregar={recarregarAbertas} />
-        </>
+          <ImportacoesAssistidasEmAberto aoRetomar={retomar} recarregar={recarregarAbertas} style={noTopo ? estilos.emAbertoNoTopo : undefined} />
+        </>,
       ) : (
         <>
+          {naLinhaDoTopo(
           <Cartao
             titulo="Arquivos da importação"
+            style={noTopo ? estilos.enviarNoTopo : undefined}
             descricao={`${textoDoEstadoDaSessao(sessao.estado)} · ${plural(sessao.arquivos.length, 'arquivo ou texto', 'arquivos ou textos')}${modo ? ` · ${modo.titulo}` : ''}`}
             acoes={sessaoPodeCancelar(sessao.estado) ? (
               <Botao rotulo="Cancelar importação" tipo="perigoTexto" carregando={acao === 'cancelar'} aoTocar={() => setDescartar(true)} />
@@ -632,7 +644,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
             {/* 2.1: dá para acrescentar arquivos e texto enquanto a sessão está aberta e não está lendo. */}
             {sessaoAceitaArquivos(sessao.estado) && !lendo ? envio : erroEm('entrada')}
             {!comLateral && podeLer ? <>{erroEm('proxima')}{botaoLer}</> : null}
-          </Cartao>
+          </Cartao>,
+          )}
 
           {lendo ? (
             <Cartao titulo={sessao.leitura?.aguardando ? 'Leitura dos arquivos' : 'Lendo os arquivos…'} descricao={textoDaLeitura(sessao.leitura) ?? 'Acompanhando a leitura.'}>
@@ -794,5 +807,9 @@ const estilos = StyleSheet.create({
   blocos: { gap: espaco(3) },
   lista: { gap: espaco(1) },
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_LATERAL },
+  // Ultralarga: os cartões do topo lado a lado, na mesma altura; o envio fica com a maior parte e as etapas com os 360 delas.
+  linhaDoTopo: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  enviarNoTopo: { flex: 2, minWidth: 0 },
+  emAbertoNoTopo: { flex: 1.4, minWidth: 0 },
   principal: { flex: 1, minWidth: 0 },
 });

@@ -124,20 +124,23 @@ export const GRUPOS_DE_REGRA: readonly { id: string; titulo: string; tipos: read
 /** Os tipos na ordem em que a tela os mostra (grupo por grupo). */
 export const TIPOS_NA_ORDEM_DA_TELA: readonly TipoDeRegraDeAtencao[] = GRUPOS_DE_REGRA.flatMap((g) => g.tipos);
 
-/** Largura da coluna "Como funciona" ao lado dos grupos. */
+/** Menor largura do "Como funciona" ao lado das "Exceções por aluno" (as três frases em poucas linhas). */
 export const LARGURA_DO_COMO_FUNCIONA = 360;
-/** Vão entre os grupos e a coluna "Como funciona". */
+/** Vão entre as "Exceções por aluno" e o "Como funciona", na última linha (o mesmo que separa as seções). */
 export const VAO_DO_COMO_FUNCIONA = 32;
 /** Menor largura de um cartão de regra (título, interruptor, frase com o número e a escolha da pergunta sem apertar). */
 export const LARGURA_MINIMA_DO_CARTAO_DA_REGRA = 280;
 /** Vão entre os cartões de um grupo. */
 export const VAO_DOS_CARTOES_DA_REGRA = 16;
-/** Os grupos não ficam mais estreitos que isto ao lado do "Como funciona": dois cartões lado a lado. */
+/** As "Exceções por aluno" não ficam mais estreitas que isto ao lado do "Como funciona": a largura de dois cartões de regra. */
 export const MINIMO_DOS_GRUPOS = 2 * LARGURA_MINIMA_DO_CARTAO_DA_REGRA + VAO_DOS_CARTOES_DA_REGRA;
 
 /**
- * "Como funciona" ao lado dos grupos (fixo ao rolar) quando a área do item, medida pela `Tela` (4.10, nunca a janela), comporta
- * os grupos com dois cartões + o vão + a coluna; abaixo disso, embaixo de tudo, em uma coluna.
+ * "Como funciona" ao lado das "Exceções por aluno", na última linha da tela (meio a meio, os dois cartões com a mesma altura),
+ * quando a área do item, medida pela `Tela` (4.10, nunca a janela), comporta os dois; abaixo disso, embaixo de tudo, em uma
+ * coluna. Até 07/12 ele era uma coluna estreita ao lado dos grupos, fixa ao rolar: com os grupos em grade a tela é curta e a
+ * coluna deixava uma faixa vazia de ~400 px embaixo dela em toda largura (regra "sem faixa vazia" por dentro, 08/12); na
+ * última linha, as regras ficam com a largura toda e nada sobra ao lado.
  */
 export const comoFuncionaAoLado = (area: number) => area >= MINIMO_DOS_GRUPOS + VAO_DO_COMO_FUNCIONA + LARGURA_DO_COMO_FUNCIONA;
 

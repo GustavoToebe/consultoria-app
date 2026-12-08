@@ -4,10 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, type Cores } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { ALTURA_DO_CELULAR, LARGURA_DO_CELULAR } from './arranjoDaMarca';
+import { ALTURA_DO_CELULAR, LARGURA_DO_CELULAR } from '../../dominio/arranjoDaMarca';
 
-/** Altura do desenho de um celular com a legenda embaixo (para a `Escala`). */
-export const ALTURA_DO_CELULAR_COM_LEGENDA = ALTURA_DO_CELULAR + espaco(1) + 20;
+export { ALTURA_DO_CELULAR_COM_LEGENDA } from '../../dominio/arranjoDaMarca';
 
 /**
  * Um celular da prévia, no tamanho fixo do desenho (380 × 640; quem chama reduz com a `Escala`), com as cores FIXAS da

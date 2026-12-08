@@ -1,4 +1,4 @@
-import { blocosDoTexto, linhaDaVersao, partesDaVersao, secaoAtiva, secoesDoDocumento, trechosDaLinha } from './termos';
+import { blocosDoDocumento, blocosDoTexto, linhaDaVersao, partesDaVersao, partesDoDocumento, secaoAtiva, secoesDoDocumento, textoDosTrechos, trechosDaLinha } from './termos';
 
 test('seções numeradas viram o índice, na ordem, com id prefixado pelo documento', () => {
   const texto = '## 1. O que é este aplicativo\nTexto.\n\n## 2. Sua conta\n- Item\n\n## 8. Contato\n- **Consultoria:** X';
@@ -76,4 +76,41 @@ test('linha recuada depois de um item continua o item', () => {
   const blocos = blocosDoTexto('- Você é responsável. Se achar que alguém usou a conta, avise e\n  troque a senha.\n- Outro item\nParágrafo.');
   expect(blocos.map((b) => b.tipo)).toEqual(['item', 'item', 'paragrafo']);
   expect(blocos[0].trechos[0].texto).toBe('Você é responsável. Se achar que alguém usou a conta, avise e troque a senha.');
+});
+
+describe('partesDoDocumento (colunas de leitura lado a lado)', () => {
+  // Seis seções de tamanhos parecidos e uma introdução antes da primeira.
+  const paragrafo = 'Texto de exemplo da seção, com umas tantas palavras para ter peso. '.repeat(3);
+  const texto = `Introdução.\n\n${[1, 2, 3, 4, 5, 6].map((n) => `## ${n}. Seção ${n}\n${paragrafo}\n- Item da seção ${n}`).join('\n\n')}`;
+  const blocos = blocosDoDocumento('AVISO_PRIVACIDADE', texto);
+  const titulos = (parte: typeof blocos) => parte.filter((b) => b.tipo === 'secao').map((b) => textoDosTrechos(b.trechos));
+
+  it('uma parte só (ou menos): o documento inteiro', () => {
+    expect(partesDoDocumento(blocos, 1)).toEqual([blocos]);
+    expect(partesDoDocumento(blocos, 0)).toEqual([blocos]);
+    expect(partesDoDocumento([], 3)).toEqual([[]]);
+  });
+  it('corta só no começo de uma seção, na ordem, sem perder nem repetir bloco', () => {
+    for (const n of [2, 3, 4]) {
+      const partes = partesDoDocumento(blocos, n);
+      expect(partes).toHaveLength(n);
+      expect(partes.flat()).toEqual(blocos);
+      // A introdução fica com a primeira seção; as demais partes começam por um título de seção.
+      expect(partes[0][0].tipo).toBe('paragrafo');
+      for (const parte of partes.slice(1)) expect(parte[0].tipo).toBe('secao');
+    }
+  });
+  it('partes de peso parecido: seis seções iguais em duas e em três colunas', () => {
+    expect(partesDoDocumento(blocos, 2).map(titulos)).toEqual([['1. Seção 1', '2. Seção 2', '3. Seção 3'], ['4. Seção 4', '5. Seção 5', '6. Seção 6']]);
+    expect(partesDoDocumento(blocos, 3).map((p) => titulos(p).length)).toEqual([2, 2, 2]);
+  });
+  it('seção longa no começo: o corte vem logo depois dela', () => {
+    const longo = blocosDoDocumento('X', `## 1. Longa\n${paragrafo.repeat(8)}\n\n## 2. Curta\nA.\n\n## 3. Curta\nB.`);
+    expect(partesDoDocumento(longo, 2).map(titulos)).toEqual([['1. Longa'], ['2. Curta', '3. Curta']]);
+  });
+  it('menos seções que partes: nunca uma coluna vazia', () => {
+    const curto = blocosDoDocumento('X', '## 1. Uma\nA.\n\n## 2. Duas\nB.');
+    expect(partesDoDocumento(curto, 4).map(titulos)).toEqual([['1. Uma'], ['2. Duas']]);
+    expect(partesDoDocumento(blocosDoDocumento('X', 'Só um parágrafo.'), 3)).toHaveLength(1);
+  });
 });

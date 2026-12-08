@@ -2,7 +2,7 @@ import type { Painel as PainelFinanceiro, PaginaInadimplentes } from '../api/fin
 import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelDaSatisfacao } from '../api/satisfacao';
-import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
+import type { PaginaDeAtualizacoes, PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
 import { PERIODO_DA_AGENDA_DO_INICIO } from './agendaDoInicio';
 import { descricaoDaJanela, OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
 import { PERIODO_DAS_NOTAS, TITULO_DAS_NOTAS } from './avisosDeNota';
@@ -20,6 +20,7 @@ import { idDaTroca, metadadosDaTroca, textoDaTroca } from './trocasDeExercicio';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { ehFinanceiroDesligado, TEXTO_RECURSO_DESATIVADO } from './financeiroDesligado';
 import { ehRetornoDesligado } from './retornoDesligado';
+import { itensParaRevisar, itensVencidas, listaDoBloco, listaQueFalhou, type ListaDoBloco } from './listasDoInicio';
 import {
   BLOCOS_DO_PAINEL, type BlocoDoPainelId, DIAS_PADRAO_DO_ANIVERSARIO, type DiasDoAniversario, ehBlocoDoPainel, ehDiasDoAniversario,
   ehTamanhoDoBloco, PAINEL_DO_INICIO_PADRAO, type PainelDoInicioPreferido, ROTULOS_DOS_TAMANHOS, TAMANHO_PADRAO_DO_BLOCO, tamanhoDoBloco, TAMANHOS_DO_BLOCO, type TamanhoDoBloco,
@@ -32,7 +33,8 @@ export type { BlocoDoPainelId, DiasDoAniversario, PainelDoInicioPreferido, Taman
  * Regras do painel novo do Início do treinador (passo 8 de `docs/planos/atualizacao-visual-app-full.md`, D7 e D9; protótipo
  * `docs/prototipos/painel.html`). Só regras puras, sem React: decide quais blocos aparecem (permissões, chaves do `/eu` e
  * preferência), quais consultas cada bloco precisa, e monta os cartões, a linha, os gráficos e as Folhas a partir do que a
- * tela já carregou. Só contagens nos blocos (nenhum nome de aluno); as Folhas listam alunos.
+ * tela já carregou. Os cartões só têm contagens (nenhum nome de aluno); as Folhas listam alunos e, na tela alta e larga
+ * (`OpcoesDoBloco.linhas` > 0, `dominio/listasDoInicio`), quatro blocos ganham a lista com os primeiros nomes (D7 de 08/12).
  *
  * Regras de ausência (valem em tudo aqui):
  *  - recurso desligado ou sem permissão: o bloco ou o cartão SOME;
@@ -377,6 +379,8 @@ export interface FontesDoPainel {
   notas?: Fonte<AvisosDeNotaNoTreino>;
   /** `GET /satisfacao/painel` dos últimos 30 dias (da consultoria toda, sem "Meus"). */
   satisfacao?: Fonte<PainelDaSatisfacao>;
+  /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
+  revisar?: Fonte<PaginaDeAtualizacoes>;
 }
 
 // ---- Consultas ----
@@ -389,6 +393,7 @@ export type ConsultaDoPainel =
   | { fonte: 'notas'; meus: boolean }
   | { fonte: 'satisfacao'; meus: false; de: string; ate: string }
   | { fonte: 'inadimplentes'; meus: boolean }
+  | { fonte: 'revisar'; meus: boolean }
   | { fonte: 'financeiro'; meus: boolean; de: string; ate: string };
 
 /** Chave estável da consulta: dois blocos com a mesma chave compartilham a resposta (uma chamada só). */
@@ -401,6 +406,7 @@ export function chaveDaConsulta(c: ConsultaDoPainel): string {
     case 'notas': return `notas:${c.meus ? 'meus' : 'todos'}`;
     case 'satisfacao': return `satisfacao:${c.de}:${c.ate}`;
     case 'inadimplentes': return `inadimplentes:${c.meus ? 'meus' : 'todos'}`;
+    case 'revisar': return `revisar:${c.meus ? 'meus' : 'todos'}`;
     case 'financeiro': return `financeiro:${c.meus ? 'meus' : 'todos'}:${c.de}:${c.ate}`;
   }
 }
@@ -424,6 +430,8 @@ export interface OpcoesDoBloco {
   diasDoAniversario?: number;
   /** Quantas agendas o filtro do bloco Agenda esconde (o funil diz e ganha a moldura); ausente = 0. */
   agendasEscondidas?: number;
+  /** Linhas das listas com nomes dos blocos (`linhasNasListasDoInicio`); ausente ou 0 = só os cartões, e o pedido da lista não sai. */
+  linhas?: number;
 }
 
 /** As consultas que o bloco precisa agora (vazio se o bloco não existe para a pessoa). */
@@ -431,7 +439,8 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
   if (!blocoDisponivel(id, ctx)) return [];
   const { meus } = o;
   switch (id) {
-    case 'atualizacoes':
+    // A lista "Para revisar" (tela alta e larga) é o único pedido a mais das listas: as outras vêm do `/painel` e dos inadimplentes.
+    case 'atualizacoes': return o.linhas ? [{ fonte: 'painel', meus, dias: o.dias }, { fonte: 'revisar', meus }] : [{ fonte: 'painel', meus, dias: o.dias }];
     case 'pastas':
     case 'alunos': return [{ fonte: 'painel', meus, dias: o.dias }];
     case 'interessados': return [{ fonte: 'interessados', meus }];
@@ -688,6 +697,8 @@ export interface BlocoDoPainel {
   grafico: RoscaDoPainel | BarrasDoPainel | null;
   /** Frase pequena sob os cartões. */
   nota: string | null;
+  /** A lista com os primeiros nomes, sob os cartões (só com `linhas` > 0 e alguém na lista). */
+  lista: ListaDoBloco | null;
   /** O recurso do bloco está desligado na plataforma: a tela diz "Recurso desativado" (sem cartões, sem "Atualizar"). */
   desativado: boolean;
   /** Alguma consulta do bloco ainda carrega. */
@@ -696,7 +707,7 @@ export interface BlocoDoPainel {
   falhou: boolean;
 }
 
-function cabecalho(id: BlocoDoPainelId, meus: boolean, extra: { periodo?: string | null } = {}): Omit<BlocoDoPainel, 'cartoes' | 'linha' | 'grafico' | 'nota' | 'desativado' | 'carregando' | 'falhou'> {
+function cabecalho(id: BlocoDoPainelId, meus: boolean, extra: { periodo?: string | null } = {}): Omit<BlocoDoPainel, 'cartoes' | 'linha' | 'grafico' | 'nota' | 'lista' | 'desativado' | 'carregando' | 'falhou'> {
   const titulo = TITULOS_DOS_BLOCOS[id];
   return {
     id, titulo, periodo: extra.periodo ?? null, escopo: meus ? SO_OS_MEUS : null, meus, temFiltro: id !== 'satisfacao',
@@ -706,11 +717,11 @@ function cabecalho(id: BlocoDoPainelId, meus: boolean, extra: { periodo?: string
   };
 }
 
-function fechar(base: ReturnType<typeof cabecalho>, partes: { cartoes?: CartaoDoPainel[]; linha?: CartaoDoPainel | null; grafico?: BlocoDoPainel['grafico']; nota?: string | null; falhouGrafico?: boolean }): BlocoDoPainel {
+function fechar(base: ReturnType<typeof cabecalho>, partes: { cartoes?: CartaoDoPainel[]; linha?: CartaoDoPainel | null; grafico?: BlocoDoPainel['grafico']; nota?: string | null; lista?: ListaDoBloco | null; falhouGrafico?: boolean }): BlocoDoPainel {
   const cartoes = partes.cartoes ?? [];
   const todos = [...cartoes, ...(partes.linha ? [partes.linha] : [])];
   return {
-    ...base, cartoes, linha: partes.linha ?? null, grafico: partes.grafico ?? null, nota: partes.nota ?? null,
+    ...base, cartoes, linha: partes.linha ?? null, grafico: partes.grafico ?? null, nota: partes.nota ?? null, lista: partes.lista ?? null,
     desativado: false,
     carregando: todos.some((c) => c.estado === 'carregando'),
     falhou: todos.length > 0 ? todos.every((c) => c.estado === 'naoCarregou') : !!partes.falhouGrafico,
@@ -785,18 +796,34 @@ function blocoSatisfacao(o: Entrada): BlocoDoPainel {
   });
 }
 
+/** A Folha do `/painel` (sem registro, a renovar) virando a lista do bloco: as mesmas linhas, cortadas nas `linhas`. */
+function listaDaFolhaNoBloco(f: FolhaDoPainel | null, rotulo: string, linhas: number | undefined): ListaDoBloco | null {
+  return f && linhas ? listaDoBloco(rotulo, f.itens, f.total, linhas, { tipo: 'folha', folha: f.id }) : null;
+}
+
+function listaParaRevisar(o: Entrada, verTodos: DestinoDoCartao): ListaDoBloco | null {
+  const f = o.fontes.revisar;
+  if (!o.linhas || !f || f.situacao === 'carregando' || f.situacao === 'desligada') return null;
+  const d = dadosDe(f);
+  if (!d || !Array.isArray(d.itens) || !ehNumero(d.total)) return listaQueFalhou('Para revisar');
+  return listaDoBloco('Para revisar', itensParaRevisar(d, o.meus, o.hoje), d.total, o.linhas, verTodos);
+}
+
 function blocoAtualizacoes(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.painel);
   const p = dadosDe(o.fontes.painel);
   const base = { situacao: sit };
   const ir = (situacao: 'PARA_REVISAR' | 'ATRASADAS' | 'PROXIMAS'): DestinoDoCartao => ({ tipo: 'endereco', href: caminhoListaAtualizacoes(situacao, o.meus) });
-  return fechar(cabecalho('atualizacoes', o.meus), {
+  const bloco = fechar(cabecalho('atualizacoes', o.meus), {
+    lista: listaParaRevisar(o, ir('PARA_REVISAR')),
     cartoes: [
       cartao({ ...base, chave: 'atualizacoes.paraRevisar', rotulo: 'Para revisar', nome: 'Atualizações para revisar', valor: p?.atualizacoesParaRevisar, destaque: 'ambar', destino: ir('PARA_REVISAR'), nuloEPermissao: true }),
       cartao({ ...base, chave: 'atualizacoes.atrasadas', rotulo: 'Atrasadas', nome: 'Atualizações atrasadas', valor: p?.atualizacoesAtrasadas, destaque: 'vermelho', destino: ir('ATRASADAS'), nuloEPermissao: true }),
     ],
     linha: cartao({ ...base, chave: 'atualizacoes.proximas', rotulo: 'Nos próximos 7 dias', nome: 'Atualizações nos próximos 7 dias', valor: p?.atualizacoesProximas, destaque: 'azul', destino: ir('PROXIMAS'), nuloEPermissao: true }),
   });
+  // Com a lista ligada, o bloco só fica pronto quando ela chega: a altura medida já a inclui (senão as colunas se refariam na frente da pessoa).
+  return o.linhas && situacaoDe(o.fontes.revisar) === 'carregando' ? { ...bloco, carregando: true } : bloco;
 }
 
 function blocoInteressados(o: Entrada): BlocoDoPainel {
@@ -841,7 +868,8 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
     chave: 'treinos.trocas', rotulo: 'Trocas para ver', nome: 'Trocas de exercício para ver nos últimos 7 dias', situacao: situacaoDe(o.fontes.trocas),
     valor: dadosDe(o.fontes.trocas)?.total, destaque: 'ambar', destino: { tipo: 'folha', folha: 'trocas' }, largo: true, abreLista: true,
   });
-  if (!retorno) return fechar(cabecalho('treinos', o.meus), { cartoes: [trocas, semRegistro], nota: NOTA_SEM_RETORNO });
+  const lista = listaDaFolhaNoBloco(p && Array.isArray(p.alunosSemRegistro) ? folhaSemRegistro(p, { dias, meus: o.meus, hoje: o.hoje }) : null, `Sem registro há ${dias} dias`, o.linhas);
+  if (!retorno) return fechar(cabecalho('treinos', o.meus), { cartoes: [trocas, semRegistro], nota: NOTA_SEM_RETORNO, lista });
   const alunos: DestinoDoCartao = { tipo: 'endereco', href: listaDeAlunos(o.meus) };
   const recordes = dadosDe(o.fontes.recordes);
   return fechar(cabecalho('treinos', o.meus, { periodo: PERIODO_DOS_TREINOS }), {
@@ -851,6 +879,7 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
       trocas,
       semRegistro,
     ],
+    lista,
   });
 }
 
@@ -866,6 +895,7 @@ function blocoPastas(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
       cartao({ chave: 'pastas.aRenovar', rotulo: 'A renovar em 7 dias', nome: 'Pastas a renovar em 7 dias', situacao: sit, valor: p?.pastasARenovar, destaque: 'ambar', destino: { tipo: 'folha', folha: 'pastasARenovar' }, abreLista: true }),
       cartao({ chave: 'pastas.semPasta', rotulo: 'Sem pasta com período', nome: 'Alunos sem pasta com período', situacao: sit, valor: p?.alunosSemPastaComPeriodo, destaque: null, destino: { tipo: 'endereco', href: listaDeAlunos(o.meus, filtroSemPasta, 'acesso=COM') } }),
     ],
+    lista: listaDaFolhaNoBloco(p && Array.isArray(p.pastasParaRenovar) ? folhaPastasARenovar(p, { meus: o.meus, hoje: o.hoje }) : null, 'A renovar em 7 dias', o.linhas),
   });
 }
 
@@ -892,6 +922,7 @@ function blocoFinanceiro(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   const href = (...p: string[]): DestinoDoCartao => ({ tipo: 'endereco', href: comConsulta('/treinador/financeiro', ...p, fim) });
   const cartoes: CartaoDoPainel[] = [];
   const quantidade = (n: number) => (n > 0 ? plural(n, 'cobrança', 'cobranças') : null);
+  let lista: ListaDoBloco | null = null;
 
   // Vencidas: todas as vencidas, a mesma consulta da lista `?situacao=VENCIDA` (não o `cartoes.emAtraso`, que recorta o período).
   if (ctx.pode('ALUNO_LER')) {
@@ -904,6 +935,10 @@ function blocoFinanceiro(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
       chave: 'financeiro.vencidas', rotulo: 'Vencidas', nome: 'Cobranças vencidas', situacao: n === null && sit === 'pronta' ? 'falhou' : sit, valor: i?.valorTotalCentavos,
       destaque: 'vermelho', destino, moeda: true, detalhe: n ? quantidade(n) : null, detalheFalado: n ? quantidade(n) : null,
     }));
+    // Quem deve: a mesma página que o cartão já pede; "Ver todos" conta alunos (`total`), não cobranças.
+    if (o.linhas && i && Array.isArray(i.itens) && ehNumero(i.total)) {
+      lista = listaDoBloco('Com cobrança vencida', itensVencidas(i), i.total, o.linhas, destino);
+    }
   }
 
   const sitF = situacaoDe(o.fontes.financeiro);
@@ -926,7 +961,7 @@ function blocoFinanceiro(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   };
   cartoes.push(cartao({ ...entradaRecebido, situacao: sitF, valor: recebido }));
   // O histórico parcial (`historicoFinanceiroParcial`) não aparece no Início (25/11): fica no Financeiro e no CSV.
-  return fechar(cabecalho('financeiro', o.meus), { cartoes, nota: sitF === 'desligada' ? null : NOTA_FINANCEIRO_GERADAS });
+  return fechar(cabecalho('financeiro', o.meus), { cartoes, lista, nota: sitF === 'desligada' ? null : NOTA_FINANCEIRO_GERADAS });
 }
 
 function blocoRecebido(o: Entrada): BlocoDoPainel {

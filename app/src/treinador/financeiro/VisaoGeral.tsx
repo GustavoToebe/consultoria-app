@@ -8,13 +8,13 @@ import {
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
-import { LARGURA_COLUNA_DE_APOIO, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
+import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
 import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { contagemParaTela } from '../../dominio/numeros';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FORMULARIO, LARGURA_MAXIMA } from '../../tema/tokens';
+import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
@@ -64,11 +64,11 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   const inadimplencia = dados ? (
     <>
       <Inadimplencia painel={dados.inadimplencia} venceuNoPeriodo={dados.cartoes.venceuNoPeriodo} />
-      <View style={estilos.blocoLimitado}><InadimplentesPorAluno meus={meus} aoMudar={recarregarPainel} /></View>
+      <InadimplentesPorAluno meus={meus} aoMudar={recarregarPainel} />
     </>
   ) : null;
   const mensal = dados ? (
-    <LinhaDeBlocos nome="mensal" minimo={MINIMO_MENSAL} larguraMaxima={LARGURA_MAXIMA}>
+    <LinhaDeBlocos nome="mensal" minimo={MINIMO_MENSAL}>
       <Cartao titulo="Recebido e previsto por mês" descricao={`O previsto ${NOTA_CONSIDERA_GERADAS}.`} style={estilos.esticar}>
         {dados.serie.length === 0 ? <Texto variante="suave">Nenhum valor recebido ou previsto no período.</Texto> : <GraficoBarras barras={serieDoGrafico(dados.serie)} />}
       </Cartao>
@@ -111,7 +111,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   // O resultado do mês não acompanha o filtro de período: a pílula junto ao título diz isso antes da descrição.
   const resultado = dados ? <ResultadoDoMes resultado={dados.resultadoDoMes} somenteMeus={dados.somenteMeus} periodo="Mês atual" /> : null;
   const quebras = dados ? (
-    <LinhaDeBlocos nome="quebras" minimo={MINIMO_TABELA} larguraMaxima={LARGURA_MAXIMA}>
+    <LinhaDeBlocos nome="quebras" minimo={MINIMO_TABELA}>
       <Cartao titulo="Por forma de pagamento" style={estilos.esticar}>
         {dados.porForma.length === 0 ? <Texto variante="suave">Nenhum pagamento recebido no período.</Texto> : (
           <Tabela rotulo="Recebido por forma de pagamento" linhas={dados.porForma} chave={(f) => f.forma} larguraMinima={300} colunas={[
@@ -155,8 +155,9 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
                 tom={tomDoIndicador(c)} estado={c.enfase === 'zero' || c.enfase === 'indisponivel' ? c.enfase : 'valor'} />
             ))}
           </GradeDeIndicadores>
-          {/* Tela larga (24/11): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam à esquerda (até
-              1800) e as previsões e o resultado do mês empilham à direita, em vez de sobrar uma faixa vazia ao lado. */}
+          {/* Tela larga (24/11; por proporção em 08/12): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam
+              à esquerda (três partes) e as previsões e o resultado do mês empilham à direita (uma parte), em vez de sobrar
+              uma faixa vazia ao lado. */}
           {comApoio ? (
             <View style={estilos.duasColunas} testID="visao-com-coluna-de-apoio">
               <View style={estilos.colunaPrincipal}>{inadimplencia}{mensal}{quebras}</View>
@@ -192,13 +193,13 @@ function tomDoIndicador(c: CartaoDoPainel): TomDoIndicador {
  * dois dividem a linha ao meio e três que não cabem empilham, em vez de deixar um sozinho embaixo. Bloco ausente (`null`)
  * não ocupa lugar. Antes da medida, uma coluna.
  */
-function LinhaDeBlocos({ nome, minimo, larguraMaxima, children }: { nome: string; minimo: number; larguraMaxima?: number; children: ReactNode }) {
+function LinhaDeBlocos({ nome, minimo, children }: { nome: string; minimo: number; children: ReactNode }) {
   const { largura, aoMedir } = useFaixaDeLargura();
   const itens = Children.toArray(children);
   const lado = itens.length > 1 && largura >= minimo * itens.length + VAO * (itens.length - 1);
   return (
     <View testID={`linha-${nome}`} onLayout={aoMedir}
-      style={[lado ? estilos.linha : null, larguraMaxima !== undefined ? { maxWidth: larguraMaxima } : null, { gap: VAO }]}>
+      style={[lado ? estilos.linha : null, { gap: VAO }]}>
       {/* Mesma árvore empilhada e lado a lado (a chave é a do filho): mudar de largura não remonta o gráfico nem a tabela. */}
       {itens.map((item, i) => (
         <View key={isValidElement(item) ? item.key : i} testID={`linha-${nome}-${i}`} style={lado ? estilos.celula : null}>{item}</View>
@@ -290,7 +291,7 @@ function Inadimplencia({ painel, venceuNoPeriodo }: {
   const i = inadimplenciaParaTela(painel);
   const venceu = venceuNoPeriodoParaTela(painel, venceuNoPeriodo);
   return (
-    <Cartao titulo="Inadimplência no período" descricao={i.detalhe} style={estilos.blocoLimitado}>
+    <Cartao titulo="Inadimplência no período" descricao={i.detalhe}>
       <View style={estilos.resumo} accessible accessibilityLabel={`Inadimplência: ${i.percentual}${venceu ? ` · ${venceu}` : ''}`}>
         <Texto variante="destaque" numerico>{i.percentual}</Texto>
         {venceu ? <Texto numerico>{venceu}</Texto> : null}
@@ -317,7 +318,8 @@ const VAO_GLOSSARIO = espaco(3);
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
-  colunaPrincipal: { width: LARGURA_MAXIMA, flexShrink: 0, gap: espaco(2) },
+  // Por proporção, sem teto (08/12): a principal com três partes e a de apoio com uma, nunca abaixo do mínimo dela.
+  colunaPrincipal: { flex: PROPORCAO_DA_PRINCIPAL, minWidth: 0, gap: espaco(2) },
   colunaDeApoio: { flex: 1, minWidth: LARGURA_COLUNA_DE_APOIO, gap: espaco(2) },
   linha: { flexDirection: 'row', alignItems: 'stretch' },
   celula: { flex: 1, minWidth: 0 },
@@ -327,7 +329,6 @@ const estilos = StyleSheet.create({
   inteira: { width: '100%' },
   limites: { gap: espaco(1), maxWidth: LARGURA_FORMULARIO },
   textoCorrido: { maxWidth: LARGURA_FORMULARIO },
-  blocoLimitado: { maxWidth: LARGURA_MAXIMA },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   caber: { flexShrink: 1, maxWidth: '100%' },
   lista: { gap: espaco(1) },

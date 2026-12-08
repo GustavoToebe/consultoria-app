@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { colunasPorLargura } from '../dominio/grade';
@@ -39,7 +39,9 @@ export function Grade({ children, gap = espaco(1), colunas: regra = colunasPorLa
     <View onLayout={aoMedir} style={[colunas === 1 ? null : estilos.linha, colunas > 1 && alinhar === 'inicio' ? estilos.inicio : null, { gap }]}>
       {itens.map((item, i) => {
         const width = larguras ? larguras[i] : celula;
-        return <View key={i} style={width === undefined ? undefined : { width }}>{item}</View>;
+        // A chave do filho (a própria, se ele tem; senão a posição): item que muda de lugar leva a célula junto, sem remontar
+        // (o foco continua no botão que o moveu).
+        return <View key={isValidElement(item) && item.key !== null ? item.key : i} style={width === undefined ? undefined : { width }}>{item}</View>;
       })}
     </View>
   );

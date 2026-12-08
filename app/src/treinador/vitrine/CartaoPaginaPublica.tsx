@@ -31,18 +31,23 @@ const linkParaMostrar = (codigo: string) =>
  * copiar e, com `VITRINE_ALTERAR`, ligar/desligar (grava na hora) e gerar outro link (com confirmação). Só existe com
  * `lojaHabilitada` (quem chama decide); sem `VITRINE_ALTERAR`, só leitura.
  */
-export function CartaoPaginaPublica({ podeAlterar }: { podeAlterar: boolean }) {
+export function CartaoPaginaPublica({ podeAlterar, emLinha = false }: {
+  podeAlterar: boolean;
+  /** Área larga (`paginaPublicaEmLinha`): título e explicação, link, interruptor e botões numa linha só, na largura toda. */
+  emLinha?: boolean;
+}) {
   const config = useCarregar('vitrine-pagina', () => paginaDaVitrine());
   if (config.erro) {
     return <Faixa><MensagemErro texto={textoDoErro(config.erro)} erro={config.erro} tentarDeNovo={config.recarregar} /></Faixa>;
   }
   if (!config.dados) return <Faixa><Esqueleto texto="Carregando a página pública" cartoes={1} /></Faixa>;
-  return <Configuracao pagina={config.dados} podeAlterar={podeAlterar} aoGravar={config.definir} aoConflito={config.recarregar} />;
+  return <Configuracao pagina={config.dados} podeAlterar={podeAlterar} emLinha={emLinha} aoGravar={config.definir} aoConflito={config.recarregar} />;
 }
 
-function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
+function Configuracao({ pagina, podeAlterar, emLinha, aoGravar, aoConflito }: {
   pagina: PaginaDaVitrine;
   podeAlterar: boolean;
+  emLinha: boolean;
   aoGravar: (p: PaginaDaVitrine) => void;
   aoConflito: () => void;
 }) {
@@ -94,17 +99,20 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
     );
   };
 
+  // A mesma árvore nas duas formas (só o estilo muda): cruzar o limite não remonta o interruptor nem os botões.
   return (
-    <Faixa situacao={<Selo texto={texto.rotulo} tipo={texto.situacao === 'LIGADA' ? 'sucesso' : 'neutro'} />}>
-      <Texto variante="suave">{texto.descricao}</Texto>
-      {link ? <Texto selectable numberOfLines={1} testID="link-da-pagina-publica">{link}</Texto> : null}
+    <Faixa emLinha={emLinha} situacao={<Selo texto={texto.rotulo} tipo={texto.situacao === 'LIGADA' ? 'sucesso' : 'neutro'} />}
+      explicacao={<Texto variante="suave">{texto.descricao}</Texto>}>
+      {link ? <Texto selectable numberOfLines={1} testID="link-da-pagina-publica" style={emLinha ? estilos.linkEmLinha : undefined}>{link}</Texto> : null}
       {podeAlterar ? (
-        <InterruptorComMotivo rotulo="Página ligada" valor={pagina.paginaLigada} aoMudar={ligar} desabilitado={salvando}
-          testID="ligar-pagina-publica" />
+        <View style={emLinha ? estilos.fixoNaLinha : undefined}>
+          <InterruptorComMotivo rotulo="Página ligada" valor={pagina.paginaLigada} aoMudar={ligar} desabilitado={salvando}
+            testID="ligar-pagina-publica" />
+        </View>
       ) : null}
-      {erro ? <MensagemErro texto={erro} /> : null}
+      {erro && !emLinha ? <MensagemErro texto={erro} /> : null}
       {link ? (
-        <LinhaDeAcoes>
+        <LinhaDeAcoes style={emLinha ? estilos.fixoNaLinha : undefined}>
           <Botao rotulo="Copiar link" tipo="secundario" Icone={Copy} aoTocar={() => copiar(link)} />
           {podeAlterar ? (
             <Botao rotulo="Gerar novo link" tipo="acao" Icone={RefreshCw} desabilitado={!novo.pode || salvando}
@@ -112,6 +120,8 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
           ) : null}
         </LinhaDeAcoes>
       ) : null}
+      {/* Em linha, o erro ocupa a linha de baixo inteira (não entra no meio dos controles). */}
+      {erro && emLinha ? <View style={estilos.linhaInteira}><MensagemErro texto={erro} /></View> : null}
       <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?" mensagem={AVISO_DO_NOVO_LINK}
         rotuloConfirmar="Gerar novo link" rotuloCancelar="Voltar" carregando={salvando}
         aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
@@ -119,14 +129,20 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
   );
 }
 
-/** Mesma casca no carregando, no erro e pronta (como o link de inscrição), para a lista não pular quando a página chega. */
-function Faixa({ situacao, children }: { situacao?: ReactNode; children: ReactNode }) {
+/**
+ * Mesma casca no carregando, no erro e pronta (como o link de inscrição), para a lista não pular quando a página chega.
+ * `emLinha`: o título com a explicação à esquerda (ocupa o que sobra) e os controles em fila à direita, centrados na altura.
+ */
+function Faixa({ situacao, explicacao, emLinha, children }: { situacao?: ReactNode; explicacao?: ReactNode; emLinha?: boolean; children: ReactNode }) {
   const { cores, bordas } = useTema();
   return (
-    <View style={[estilos.faixa, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
-      <View style={estilos.titulo}>
-        <Texto nivel={2} style={estilos.nome}>Página pública</Texto>
-        {situacao}
+    <View style={[estilos.faixa, emLinha && estilos.faixaEmLinha, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
+      <View style={[estilos.textos, emLinha && estilos.textosEmLinha]}>
+        <View style={estilos.titulo}>
+          <Texto nivel={2} style={estilos.nome}>Página pública</Texto>
+          {situacao}
+        </View>
+        {explicacao}
       </View>
       {children}
     </View>
@@ -135,6 +151,13 @@ function Faixa({ situacao, children }: { situacao?: ReactNode; children: ReactNo
 
 const estilos = StyleSheet.create({
   faixa: { gap: espaco(1), borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
+  faixaEmLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(3) },
+  textos: { gap: espaco(1) },
+  textosEmLinha: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: espaco(0.5) },
   titulo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
   nome: { fontFamily: fontes.semi },
+  // O link encolhe (com reticências) antes de os controles quebrarem a linha; os controles nunca encolhem.
+  linkEmLinha: { flexShrink: 1, minWidth: 0, maxWidth: 420 },
+  fixoNaLinha: { flexShrink: 0 },
+  linhaInteira: { width: '100%' },
 });

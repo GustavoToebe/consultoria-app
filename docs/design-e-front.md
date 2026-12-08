@@ -1086,7 +1086,7 @@ Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useF
 
 - **Telas do painel, rodada de 07/12 (Gustavo; plano `docs/planos/telas-painel-07-12.md`).** Só visual, nenhuma regra nem API:
   - **Editor de questionário** (Atualização, Anamnese e Inscrição; `dominio/indiceDoQuestionario`, `EditorQuestionario`): substitui o parágrafo de 24/11 e 28/11 acima no que for diferente. Medido na área do próprio editor: de 1280 em diante o índice "Nesta página" é a coluna fixa e, abaixo disso, vira uma lista suspensa no topo (`IndiceSuspenso`); de 1024 em diante a prévia fica ao lado e, abaixo disso, é a aba "Prévia". Três colunas (`dominio/colunasDoQuestionario`): índice 240, formulário flexível **até 1000** e prévia de 520 a 720 (o formulário cresce primeiro; no teto dele a prévia cresce até 720); o que passar do conjunto fica como respiro à direita, colado ao menu e sem centralizar (decisão de 07/12, que trocou a 1ª, sem teto); a barra de status (Publicado vN · data, Salvar rascunho, Publicar) tem a largura do conjunto, com os botões na borda direita da prévia; índice e prévia ficam fixos e a prévia rola por dentro. A mobilidade segue em 1440 de linha, com o índice de 260 e a prévia de 440 a 720.
-  - **Formulário com prévia em Configurações** (`dominio/arranjoPrincipalComApoio.colunasComPrevia`, `treinador/configuracoes/BlocoComPrevia`; hoje o Aviso para quem sumiu): medido pela largura útil da área do item (`useAreaDaTela`), nunca pela janela nem pela faixa. Duas colunas a partir de 952 de largura útil; o formulário cresce primeiro até 760, depois a prévia de 360 a 420, fixa ao rolar; o bloco para em 1212 e fica colado à lista (`useAlinhamentoDoBloco`, decisão de 06/12). Abaixo de 952, uma coluna de 640 com a prévia embaixo. Nas outras páginas de Configurações com prévia o arranjo próprio continua, com o limiar de "prévia ao lado" baixado para o mínimo real do conteúdo, medido na área do item: Marca e Contato 1308 (`arranjoDaMarca`), Recebimento 1308 e Lembretes 944 (só dentro de Configurações; `lugar: 'configuracoes'` em `arranjoDoRecebimento` e `arranjoDosLembretes`, a tela Financeiro não muda) e Padrões do acompanhamento 1308 (`CICLO_MINIMO` 360).
+  - **Formulário com prévia em Configurações** (`dominio/arranjoDoAviso`, `treinador/configuracoes/BlocoComPrevia`; hoje o Aviso para quem sumiu; 08/12): medido pela largura útil da área do item, nunca pela janela. Abaixo de 952 px, pilha; de 952 a 1527, "Quando avisar" em cima e o texto com a prévia ao lado; a partir de 1528, os três cartões numa linha. A prévia fica entre 360 e 440 e os cartões da mesma linha têm a mesma altura. Nas outras páginas de Configurações com prévia o arranjo próprio continua, com o limiar de "prévia ao lado" baixado para o mínimo real do conteúdo, medido na área do item: Marca e Contato 1308 (`dominio/arranjoDaMarca`), Recebimento 1308 e Lembretes 944 (só dentro de Configurações; `lugar: 'configuracoes'` em `arranjoDoRecebimento` e `arranjoDosLembretes`, a tela Financeiro não muda) e Padrões do acompanhamento 1308 (`CICLO_MINIMO` 360).
   - **Regras de atenção** (`treinador/regras`): os 7 modelos em dois grupos com título (Na atualização; No app, `GRUPOS_DE_REGRA`), cada grupo com a própria grade de cartões da mesma altura (mínimo de 280), resumo "N de 7 ligadas" no topo, "Nota no treino" com texto curto e "Saiba mais" (`aria-expanded`), "Exceções por aluno" como seção igual às outras e "Como funciona" fixo à direita (360 px, `position: sticky`) quando a área do item comporta dois cartões, o vão e a coluna (968), senão embaixo.
   - **Folha "Configurar o link de inscrição"** (`treinador/interessados/CartaoLinkInscricao`, `SecoesDoLink`): seções Recebimento, Texto de apresentação e privacidade (caixa que cresce até 14 linhas, com contador), Planos ("Mostrar o preço" recuado e desabilitado com o motivo quando "Perguntar o plano" está desligado, como já era a regra) e Link (copiar, "Editar perguntas e campos" secundário e "Gerar novo link" como ação de perigo, travada com mudança não salva e com confirmação). Rodapé: Cancelar e "Salvar configuração" (só com mudança), com "Nada mudou desde o último salvar" como texto discreto. A folha da Ficha rápida usa as mesmas seções. E2e: `telas-painel-*-07-12.spec.ts`.
 
@@ -1197,9 +1197,14 @@ Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monito
 3. **Área larga ganha colunas.** Prévia ao lado, índice, lista + detalhe, grade de cartões, colunas empilhadas
    (`ui/Alvenaria`), colunas independentes do Início (`ColunasDoInicio`). Nunca elementos esticados.
 4. **Exceções (só estas).** Telas públicas sem menu (entrar, convite, inscrição, anamnese por link) e modais, folhas e
-   diálogos podem centralizar e ter largura própria. Texto corrido de leitura (Termos e privacidade) mantém a largura de
-   leitura, ~80 caracteres por linha: exceção só da sobra, a checagem de vazamento lateral vale. No guarda, cada exceção
-   tem motivo numa lista explícita (além dessas, só os redirecionamentos).
+   diálogos podem centralizar e ter largura própria. Texto corrido de leitura (Termos e privacidade) fica em colunas de
+   leitura (~80 caracteres, ≤ 760 cada; os dois documentos lado a lado a partir de 1668 px e a sobra na coluna dos índices);
+   em área estreita sobra à direita: exceção só da sobra, a checagem de vazamento lateral vale. No guarda, cada exceção tem motivo numa lista explícita (além dessas, só os redirecionamentos).
+5. **Sem faixa vazia por dentro (08/12).** Não basta encostar nas bordas: coluna larga com conteúdo estreito no meio,
+   feed travado com o resto da tela vazio e cartão curto com o vazio da tela embaixo também reprovam. A coluna nunca é
+   mais larga do que o conteúdo dela consegue ocupar (prévia de celular 720, texto de leitura 760): o resto vai para a
+   vizinha; o que está em abas ou um embaixo do outro fica lado a lado quando cabe; cartões da mesma linha têm a mesma
+   altura (referência: a Central).
 
 **Base comum.** `ui/painelDoTreinador` (contexto posto por `app/treinador/_layout`) avisa a `Tela`, o `TelaDoEditor` e a
 `BarraDaEdicao`; `larguraMaximaDoConteudo(largura, modo, noPainel)` ignora a `largura` declarada no painel, e só o modo
@@ -1208,16 +1213,23 @@ Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monito
 **Telas.** Editores de questionário: índice 240 fixo, vãos de 24, formulário 1,2 e prévia 1 (mínimo 420), barra de
 Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia: Tipos, Técnicas, Combinações
 e Geral em colunas empilhadas (1 a 3 por largura, cada uma com no mínimo ~480). Configurações com prévia
-(`colunasComPrevia`): principal 1,2 e prévia 1 (mínimo 360), o bloco é a largura toda. Revisão da atualização e Números
+(`dominio/arranjoDoAviso`, `dominio/arranjoDaMarca`): a prévia tem a largura do que mostra e a sobra vai para o formulário,
+em cartões da mesma altura por linha. Revisão da atualização e Números
 sem teto. Início em colunas independentes: o próximo cartão vai para a coluna mais baixa (ordem de prioridade
 preservada), cada cartão tem a altura do conteúdo e o vão vertical entre cartões da mesma coluna é só o espaçamento do
-tema; 2 colunas desde ~900 px de área e 1 só no celular ou estreito.
+tema; 2 colunas desde ~900 px de área e 1 só no celular ou estreito. Em tela alta e larga (6 colunas e janela de
+1150 px ou mais) quatro blocos do Início mostram os primeiros nomes, com teto e "Ver todos (N)" (`dominio/listasDoInicio`,
+D7 de 08/12); nas outras, só contagens.
 
 **Guarda.** `app/e2e/sem-faixa-vazia.spec.ts` abre cada rota do painel (API simulada, dados fictícios) nas cinco
 resoluções (1280×720, 1366×768, 1920×1080, 2560×1080 e 3440×1440), menu aberto e recolhido, mede a sobra à esquerda e à direita e falha se passar de respiro + 16 px; compara a
 lista de rotas com o expo-router e falha se rota nova não tiver entrada. `sem-faixa-vazia-inicio.spec.ts` confere o Início
 na vertical (vão entre cartões da mesma coluna ≤ espaçamento padrão; diferença entre a coluna mais alta e a mais baixa ≤
 o maior cartão) com poucos dados, muitos dados e cartões vazios. Rota nova do painel entra nas listas do guarda.
+Segunda medida (08/12, `sem-faixa-vazia/faixas.ts`): falha com faixa vazia por dentro da área, 96 px ou mais de largura e
+60% ou mais da altura visível (caixa alta é superfície; o recortado por `overflow` escondido não conta; vazio de 80% da
+largura é o fim da página). Faixa por decisão de produto: `faixaAceita` (rota toda) ou `faixaAceitaEm` (só numa
+resolução e num estado do menu), sempre com o motivo. Estado que só aparece depois de um clique ganha entrada própria.
 
 ## 5. Os problemas de design que estamos resolvendo
 

@@ -258,6 +258,9 @@ for (const largura of [390, 1280]) {
     const cartao = page.getByTestId('regra-NOTA_NO_TREINO');
     await expect(cartao.getByText('Nota no treino', { exact: true })).toBeVisible();
     await expect(cartao.getByText('O aluno escreveu uma nota num exercício.')).toBeVisible();
+    // 07/12 (0ee48923, Regras em grupos): o texto longo da Nota no treino fica atrás do "Saiba mais" do cartão.
+    await expect(cartao.getByText(/O texto da nota só aparece na ficha do aluno/)).toHaveCount(0);
+    await cartao.getByRole('button', { name: 'Saiba mais sobre Nota no treino' }).click();
     await expect(cartao.getByText(/O texto da nota só aparece na ficha do aluno/)).toBeVisible();
     const interruptor = cartao.getByRole('switch', { name: 'Nota no treino' });
     await expect(interruptor).toHaveAttribute('aria-checked', 'false');

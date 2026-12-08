@@ -2,7 +2,7 @@ import { Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
+import { LARGURA_DA_PREVIA_AO_VIVO, LARGURA_DO_INDICE_COM_RESUMO, previaAoVivoNaLinha, secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
 import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
@@ -33,7 +33,7 @@ import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/Colunas
 import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { ItensDaSecao } from './ItemDeMobilidade';
-import { PreviaDaMobilidade } from './PreviaDaMobilidade';
+import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
 import { ResumoDaMobilidade } from './ResumoDaMobilidade';
 import { LinhaDoSobreOModelo, type PropsDoSobre } from './SobreAMobilidade';
 
@@ -71,7 +71,8 @@ type DesfazerDaTela = Desfazer<ConteudoMobilidade> & { voltarPara?: string; seca
  * da seção com a faixa de ação e, embaixo dele, o bloco "Adicionar próxima seção" na largura da coluna, 01/12) e, da faixa
  * larga em diante, o Resumo à direita (320 px, o do treino; grudado ao rolar, com a altura do conteúdo e rolagem própria só
  * quando passa da janela, 01/12: antes tinha a altura da área e sobrava uma caixa vazia embaixo); abaixo dela o Resumo vira a
- * faixa compacta acima das colunas. Empilhado
+ * faixa compacta acima das colunas. Na ultralarga (08/12, `previaAoVivoNaLinha`) o Resumo desce para baixo do índice, na
+ * coluna da esquerda, e a direita mostra a prévia do aluno ao vivo (o que o "Ver como o aluno vê" abre no painel). Empilhado
  * (celular), cada seção é um cartão, com a alça no cabeçalho. Na tela larga mover a seção fica no ⋯ do cartão (o índice
  * compartilhado não tem alça); no celular, na alça e no ⋯. Excluir seção com itens confirma num painel; remover tem
  * "Desfazer". A prévia do modelo inteiro é o "Ver como o aluno vê" do Resumo. Nada salva sozinho.
@@ -98,6 +99,12 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const colunaCheia = fixo && typeof fixo.maxHeight === 'number' ? [fixo, { height: fixo.maxHeight + espaco(2) - FOLGA_DO_BOTAO }] : null;
   const { rolarAte } = useRolagem();
   const web = Platform.OS === 'web';
+  // Ultralarga: índice + Resumo | seção | prévia do aluno ao vivo (`previaAoVivoNaLinha`), pela largura medida da linha.
+  // Medida da própria linha (nunca a janela): antes dela, as três colunas de sempre.
+  const [larguraDaLinha, setLarguraDaLinha] = useState<number | null>(null);
+  const aoVivo = previaAoVivoNaLinha(larguraDaLinha, tres);
+  // A coluna que gruda abaixo da barra e rola por dentro quando passa da janela (o Resumo, o índice com o Resumo, a prévia).
+  const colunaQueRola = [fixo, fixo ? ROLA_POR_DENTRO : null];
   // Seção do editor; a que sumiu (removida, modelo recarregado) cai na primeira.
   const [escolhidaUid, setEscolhidaUid] = useState<string | null>(null);
   // Seção que espera o "Excluir seção" confirmado (só a que tem itens pergunta).
@@ -237,8 +244,10 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     // Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela.
     if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);
   };
+  // Com a prévia ao vivo ao lado, o Resumo não tem o "Ver como o aluno vê" (seria o mesmo conteúdo num painel por cima).
   const resumo = (compacto: boolean) => (
-    <ResumoDaMobilidade conteudo={mob} situacao={situacao} compacto={compacto} aoAbrirPendencia={abrirPendencia} aoVerComoAluno={() => setVerComoAluno(true)} />
+    <ResumoDaMobilidade conteudo={mob} situacao={situacao} compacto={compacto} aoAbrirPendencia={abrirPendencia}
+      aoVerComoAluno={aoVivo && !compacto ? undefined : () => setVerComoAluno(true)} />
   );
   const linhaDoSobre = sobre ? (
     <AlvoDeRolagem chave={ID_DO_SOBRE}><View nativeID={ID_DO_SOBRE}>
@@ -263,10 +272,19 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     {duas && escolhida ? null : linhaDoSobre}
     {/* Sem a 3ª coluna, o Resumo é a faixa compacta acima das seções (como o Resumo da sessão do treino abaixo de 1600). */}
     {tres && duas && escolhida ? null : <Cartao faixa titulo="Resumo">{resumo(true)}</Cartao>}
-    {duas && escolhida ? <LinhaComPrevia>
-      <IndiceDeSecoes itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
-        aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, colunaCheia]} />
-      <View style={estilos.editor}>
+    {duas && escolhida ? <LinhaComPrevia onLayout={(e) => setLarguraDaLinha(e.nativeEvent.layout.width)}>
+      {aoVivo ? (
+        // O índice e o Resumo empilhados à esquerda, na altura do conteúdo: a coluna gruda e rola por dentro se passar da janela.
+        <View key="indice" style={[estilos.indiceComResumo, colunaQueRola]} testID="coluna-indice-e-resumo">
+          <IndiceDeSecoes itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
+            aria="Índice da mobilidade" testID="indice-da-mobilidade" style={estilos.indiceNaColuna} />
+          <Cartao faixa titulo="Resumo">{resumo(false)}</Cartao>
+        </View>
+      ) : (
+        <IndiceDeSecoes key="indice" itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
+          aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, colunaCheia]} />
+      )}
+      <View key="editor" style={estilos.editor}>
         {linhaDoSobre}
         <View style={estilos.listaNoEditor}>
           {cabecalhoDaLista}
@@ -274,9 +292,13 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
         </View>
         {adicionar}
       </View>
-      {tres ? (
+      {aoVivo ? (
+        <View key="direita" style={[estilos.colunaDaPrevia, colunaQueRola]} testID="coluna-previa-mobilidade">
+          <PreviaAoVivoDaMobilidade conteudo={mob} />
+        </View>
+      ) : tres ? (
         // Grudado abaixo da barra, na altura do conteúdo; rola por dentro só quando passa da janela (`maxHeight` do `fixo`).
-        <View style={[estilos.colunaDoResumo, fixo, fixo ? ROLA_POR_DENTRO : null]} testID="coluna-resumo-mobilidade">
+        <View key="direita" style={[estilos.colunaDoResumo, colunaQueRola]} testID="coluna-resumo-mobilidade">
           <Cartao faixa titulo="Resumo">{resumo(false)}</Cartao>
         </View>
       ) : null}
@@ -289,7 +311,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
       {avisoNoLugar === mob.secoes.length ? barra : null}
       {adicionar}
     </>}
-    {verComoAluno ? <PreviaDaMobilidade conteudo={mob} aoFechar={() => setVerComoAluno(false)} /> : null}
+    {verComoAluno && !(aoVivo && duas && escolhida) ? <PreviaDaMobilidade conteudo={mob} aoFechar={() => setVerComoAluno(false)} /> : null}
     <PainelConfirmacao
       visivel={!!aExcluir}
       titulo={`Excluir a seção “${aExcluir ? aExcluir.titulo.trim() || `Seção ${mob.secoes.indexOf(aExcluir) + 1}` : ''}”?`}
@@ -375,6 +397,10 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   // Índice de 260 px (o do questionário, 28/11).
   indice: { width: LARGURA_DO_INDICE_DO_EDITOR },
+  // Ultralarga: o índice e o Resumo na mesma coluna, com a largura do Resumo; a prévia, com a de um celular.
+  indiceComResumo: { width: LARGURA_DO_INDICE_COM_RESUMO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(3) },
+  indiceNaColuna: { width: '100%' },
+  colunaDaPrevia: { width: LARGURA_DA_PREVIA_AO_VIVO, flexShrink: 0, alignSelf: 'flex-start' },
   // O editor fica com o resto da linha (sem teto: as três colunas enchem a área, receita do treino de 30/11).
   editor: { flex: 1, minWidth: 0, gap: espaco(3) },
   // O cabeçalho "Seções (N)" fica junto do cartão da seção (metade do vão entre os blocos da coluna).

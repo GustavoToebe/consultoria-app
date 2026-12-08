@@ -2212,26 +2212,41 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await capturar(page, `treinador-auloes-um-${largura}`);
     });
 
-    test('mural: barra única de controles e publicações numa coluna de leitura na borda esquerda do cabeçalho', async ({ page }) => {
+    test('mural: barra única de controles e publicações na largura de leitura, da borda esquerda do cabeçalho em diante', async ({ page }) => {
       await abrir(page, {});
       await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
       await expect(page.getByText('Treino feito.')).toBeVisible();
       const { esquerda, direita } = await bordasDoConteudo(page, 'Nova publicação');
-      const coluna = (await page.getByTestId('coluna-das-publicacoes').boundingBox())!;
+      // Sem faixa vazia (08/12): em 1920 os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor "Publicações";
+      // em 1440 o mural da aba ocupa a área; no celular, a coluna de ~720 px de sempre. Em nenhum a publicação estica.
+      const doisMurais = largura >= 1920;
+      await expect.poll(() => page.getByTestId('mural-de-avisos').count()).toBe(doisMurais ? 1 : 0);
+      const coluna = (await page.getByTestId(doisMurais ? 'mural-de-avisos' : 'coluna-das-publicacoes').boundingBox())!;
       expect(Math.abs(coluna.x - esquerda)).toBeLessThanOrEqual(1);
-      expect(coluna.width).toBeLessThanOrEqual(720);
+      if (largura < 768) expect(coluna.width).toBeLessThanOrEqual(720);
+      expect((await page.getByText('Treino feito.').boundingBox())!.width).toBeLessThanOrEqual(800);
+      if (doisMurais) {
+        const alunos = (await page.getByTestId('mural-de-alunos').boundingBox())!;
+        expect(Math.abs(alunos.width - coluna.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(alunos.x + alunos.width - direita)).toBeLessThanOrEqual(2);
+        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
+      }
       // Barra única (D5, 19/11): sem grupo, o seletor é só o "Gerenciar grupos", na borda esquerda; depois Avisos | Alunos,
       // a busca e o "Filtros", na mesma linha no PC (quebram no celular). No celular a ação do cabeçalho desce para baixo
       // do título e não marca a borda direita.
       const gerenciar = (await page.getByRole('button', { name: 'Gerenciar grupos' }).boundingBox())!;
       expect(Math.abs(gerenciar.x - esquerda)).toBeLessThanOrEqual(2);
-      const abas = (await page.getByRole('radiogroup', { name: 'Publicações', exact: true }).boundingBox())!;
-      expect(abas.width).toBeLessThanOrEqual(800 + 1);
       const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;
       const filtros = (await botaoFiltros(page).boundingBox())!;
       expect(busca.x).toBeGreaterThanOrEqual(esquerda - 1);
       expect(filtros.x).toBeGreaterThan(busca.x + busca.width);
-      if (largura >= 1440) expect(Math.abs(abas.y - busca.y)).toBeLessThanOrEqual(30);
+      if (doisMurais) {
+        expect(Math.abs(gerenciar.y - busca.y)).toBeLessThanOrEqual(30);
+      } else {
+        const abas = (await page.getByRole('radiogroup', { name: 'Publicações', exact: true }).boundingBox())!;
+        expect(abas.width).toBeLessThanOrEqual(800 + 1);
+        if (largura >= 1440) expect(Math.abs(abas.y - busca.y)).toBeLessThanOrEqual(30);
+      }
       if (largura >= 768) expect(filtros.x + filtros.width).toBeLessThanOrEqual(direita + 1);
       expect(await semRolagemHorizontal(page)).toBe(true);
       await capturar(page, `treinador-mural-largura-${largura}`);

@@ -218,7 +218,7 @@ async function conferirPrazoAberto(page: Page) {
   expect(cancelar.x).toBeGreaterThan(rotulo.direita);
 }
 
-test('1280 e 1920 dentro das Configurações: modelos e campos numa coluna e o prazo ao lado (1920), ou tudo empilhado (1280); nenhum cartão esticado', async ({ page }) => {
+test('1280 e 1920 dentro das Configurações: modelos em cima e prazo ao lado dos campos, da mesma altura (1920), ou tudo empilhado (1280); os modelos nunca esticados', async ({ page }) => {
   for (const largura of [1280, 1920]) {
     await abrirModelos(page, { largura, modelos: MODELOS_DO_DESENHO }, '/treinador/configuracoes/contratos');
     const h1 = page.getByRole('heading', { level: 1, name: 'Contratos' });
@@ -232,16 +232,18 @@ test('1280 e 1920 dentro das Configurações: modelos e campos numa coluna e o p
     // Cabeçalho e corpo com a mesma borda esquerda (embutida: sem a seta de voltar).
     expect(Math.abs((await h1.boundingBox())!.x - modelos.x)).toBeLessThanOrEqual(1);
     if (largura === 1920) {
-      // A partir de 1280 de área (1920 de janela, com o menu e a lista): à esquerda os modelos e, logo abaixo, os campos; à
-      // direita o prazo, com o topo dos modelos e a borda direita do bloco (sem faixa vazia à direita).
-      expect(Math.abs(prazo.y - modelos.y)).toBeLessThanOrEqual(1);
+      // A partir de 1280 de área (1920 de janela, com o menu e a lista; sem faixa vazia, 08/12): em cima os modelos, na largura
+      // toda do bloco; embaixo, o prazo (440) à esquerda e os campos no resto, até a borda direita, os dois com o mesmo topo e a
+      // mesma altura (antes o prazo ficava numa coluna própria, curta, com ~480 px vazios embaixo dele).
+      expect(Math.abs(modelos.width - bloco.width)).toBeLessThanOrEqual(1);
+      expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
+      expect(prazo.y - (modelos.y + modelos.height)).toBeLessThanOrEqual(25);
+      expect(Math.abs(prazo.x - modelos.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
-      expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
-      expect(Math.abs(prazo.x + prazo.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);
-      expect(Math.abs(campos.x - modelos.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
-      expect(campos.y).toBeGreaterThan(modelos.y + modelos.height);
-      expect(campos.y - (modelos.y + modelos.height)).toBeLessThanOrEqual(25);
+      expect(campos.x).toBeGreaterThan(prazo.x + prazo.width);
+      expect(Math.abs(campos.x + campos.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.y - prazo.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(campos.height - prazo.height)).toBeLessThanOrEqual(1);
     } else {
       // Em 1280 de janela a área é menor que 1280: uma coluna, modelos, prazo e campos, na largura toda.
       expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
@@ -250,9 +252,10 @@ test('1280 e 1920 dentro das Configurações: modelos e campos numa coluna e o p
       expect(Math.abs(campos.width - bloco.width)).toBeLessThanOrEqual(1);
       expect(campos.y).toBeGreaterThanOrEqual(prazo.y + prazo.height);
     }
-    // Nenhum cartão esticado à altura do vizinho (o buraco de ~290 px nos modelos, 30/11): só o recuo embaixo do conteúdo.
+    // Os modelos nunca esticam à altura de um vizinho (o buraco de ~290 px, 30/11): só o recuo embaixo do conteúdo. Prazo e
+    // campos, de alturas parecidas, é que terminam juntos nas telas largas; empilhado, o prazo tem a altura do que mostra.
     expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
-    expect(await vazioNoFimDoCartao(cartaoDe(page, 'Prazo para assinar'))).toBeLessThan(40);
+    if (largura === 1280) expect(await vazioNoFimDoCartao(cartaoDe(page, 'Prazo para assinar'))).toBeLessThan(40);
     // O salvar do prazo fica na coluna do prazo, logo abaixo dele (não atravessa a tela).
     await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
     const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
@@ -295,7 +298,7 @@ const larguraDoPai = (page: Page) => page.getByTestId('bloco-dos-contratos').eva
 const comLargura = (page: Page, larguraConteudo: 'AUTOMATICA' | 'LIMITADA') =>
   page.addInitScript(([id, l]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ larguraConteudo: l })), [TREINADOR.id, larguraConteudo] as const);
 
-test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelos e campos crescem, prazo ao lado sem esticar, campos em grade', async ({ page }) => {
+test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelos na largura toda, prazo ao lado dos campos, campos em grade', async ({ page }) => {
   await comLargura(page, 'AUTOMATICA');
   await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
   await expect(page.getByText('Prestação de serviço')).toBeVisible();
@@ -303,10 +306,12 @@ test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelo
   // Nenhum teto centralizando o bloco (antes, 1832): ele ocupa o conteúdo inteiro da `Tela`.
   expect(bloco.width).toBeGreaterThan(1832);
   expect(Math.abs(bloco.width - await larguraDoPai(page))).toBeLessThanOrEqual(1);
-  expect(Math.abs(modelos.width - (bloco.width - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - bloco.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
-  expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(prazo.y - modelos.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - (bloco.width - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
+  expect(Math.abs(prazo.y - campos.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.height - campos.height)).toBeLessThanOrEqual(1);
   expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
   // Grade auto-fill: mais de uma célula por linha (os botões da 1ª linha na mesma altura).
   const copiar = page.getByRole('button', { name: /^Copiar campo / });
@@ -318,15 +323,16 @@ test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelo
   await capturar(page, 'contratos-2560');
 });
 
-test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos e campos no resto, prazo ao lado', async ({ page }) => {
+test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos na largura dele, prazo ao lado dos campos', async ({ page }) => {
   await comLargura(page, 'LIMITADA');
   await abrirModelos(page, { largura: 2560, modelos: MODELOS_DO_DESENHO });
   await expect(page.getByText('Prestação de serviço')).toBeVisible();
   const { bloco, modelos, prazo, campos } = await caixas(page);
   expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
-  expect(Math.abs(modelos.width - (1800 - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(Math.abs(modelos.width - 1800)).toBeLessThanOrEqual(1);
   expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
-  expect(Math.abs(campos.width - modelos.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(campos.width - (1800 - 32 - LARGURA_DO_PRAZO))).toBeLessThanOrEqual(1);
+  expect(Math.abs(prazo.y - campos.y)).toBeLessThanOrEqual(1);
   expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
   await capturar(page, 'contratos-2560-limitada');
 });

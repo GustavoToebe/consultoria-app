@@ -10,8 +10,11 @@ import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TE
  * consultoria preenchido, nenhum aviso de rascunho, nota interna ou colchete de modelo). Os textos são os `.md` reais da API
  * (`termos-falsos.ts`); o contato é fictício.
  * Tela larga (28/11, `dominio/colunasDosTermos`): a partir de 1920 (menu aberto, lista de Configurações à esquerda) são três
- * colunas, "Nesta página" | texto (até 760) | "Versão e aceite" com o PDF e as notas (360 a 420), paradas ao rolar e
- * colados à esquerda com o título (a sobra de uma área muito larga fica à direita: largura de leitura do texto corrido, exceção do guarda "sem faixa vazia"); em 1280 e no celular, só o texto, com a versão, o PDF e as notas no topo.
+ * colunas, "Nesta página" | texto (até 760) | "Versão e aceite" com o PDF e as notas (de 360 em diante), paradas ao rolar e
+ * coladas à esquerda com o título; em 1280 e no celular, só o texto, com a versão, o PDF e as notas no topo.
+ * Lado a lado (08/12, "sem faixa vazia"): de 2560 em diante não há abas; os dois documentos ficam à vista em colunas de
+ * leitura (540 a 760 cada; o aviso, o longo, em duas colunas em 2560 e três em 3440), com um índice por documento à esquerda,
+ * a versão, o PDF e as notas no topo (como no arranjo só com o índice) e o conjunto de borda a borda, sem sobra.
  */
 const VAO = 24;
 
@@ -37,17 +40,19 @@ async function cabeNaJanela(indice: Locator) {
 }
 
 // Arranjo pela largura do item de Configurações (menu aberto, lista de 300 à esquerda): 390 é a rota inteira e 1280 tem ~700,
-// só o texto; 1600 tem ~1030, índice | texto (versão, PDF e notas no topo); de 1920 a 3440, as três colunas.
-const ARRANJO = { 390: 'texto', 1280: 'texto', 1600: 'indice', 1920: 'tres', 2560: 'tres', 3440: 'tres' } as const;
+// só o texto; 1600 tem ~1030, índice | texto (versão, PDF e notas no topo); 1920, as três colunas; 2560 e 3440, os dois
+// documentos lado a lado.
+const ARRANJO = { 390: 'texto', 1280: 'texto', 1600: 'indice', 1920: 'tres', 2560: 'lado', 3440: 'lado' } as const;
 for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
   const arranjo = ARRANJO[largura];
-  const larga = arranjo === 'tres';
+  const lado = arranjo === 'lado';
+  const larga = arranjo === 'tres' || lado;
   test.describe(`termos da equipe (${largura}px)`, () => {
     test('abas, versão com o aceite, PDF, selo da equipe e o contato montado', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirTermosDaEquipe(page, largura, 'CLARO');
       await expect(page.getByRole('heading', { level: 1, name: 'Termos e privacidade' })).toBeVisible();
       const lateral = page.getByRole('complementary', { name: 'Versão e notas dos termos' });
-      if (larga) {
+      if (arranjo === 'tres') {
         // A versão, o aceite, o PDF, o selo e a nota saem do topo para a coluna à direita (uma vez cada, sem repetir no título).
         await expect(lateral).toBeVisible();
         await expect(lateral.getByRole('heading', { level: 2, name: 'Versão e aceite' })).toBeVisible();
@@ -59,10 +64,10 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
       } else {
         await expect(lateral).toHaveCount(0);
         await expect(page.getByText('Versão de 26/10/2026 · aceita por você em 28/11/2026')).toBeVisible();
-        // As notas ficam no topo, acima das abas.
+        // As notas ficam no topo, acima das abas (lado a lado, acima das colunas de leitura).
         const notas = (await page.getByText('Notas para a revisão do advogado').boundingBox())!;
-        const abas = (await page.getByRole('tablist').boundingBox())!;
-        expect(notas.y).toBeLessThan(abas.y);
+        const abaixo = (await (lado ? page.getByTestId('termos-lado-a-lado') : page.getByRole('tablist')).boundingBox())!;
+        expect(notas.y + notas.height).toBeLessThan(abaixo.y);
       }
       await expect(page.getByRole('button', { name: 'Baixar PDF' })).toHaveCount(1);
       await expect(page.getByRole('button', { name: 'Baixar PDF' })).toBeEnabled();
@@ -70,6 +75,71 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
       // A nota interna do advogado aparece só para a equipe, junto do selo, fora do texto.
       await expect(page.getByText('Notas para a revisão do advogado')).toBeVisible();
       await expect(page.getByText('base legal da transferência internacional')).toBeVisible();
+
+      if (lado) {
+        // Sem abas: os dois documentos à vista, cada um na sua coluna de leitura, com um índice por documento.
+        await expect(page.getByRole('tablist')).toHaveCount(0);
+        await expect(page.getByRole('heading', { level: 2, name: 'Termo de uso' })).toHaveCount(1);
+        await expect(page.getByRole('heading', { level: 2, name: 'Aviso de privacidade' })).toHaveCount(1);
+        await expect(page.getByRole('heading', { level: 3, name: '1. O que é este aplicativo' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 3, name: '1. Quem cuida dos seus dados' })).toBeVisible();
+        await expect(page.getByText('(45) 99999-8888').first()).toBeVisible();
+        await expect(page.getByText(/PREENCHER|REVISAR COM ADVOGADO|RASCUNHO \[|\{\{/)).toHaveCount(0);
+        expect(COLCHETE_DE_MODELO.test(await page.locator('body').innerText())).toBe(false);
+        const doTermo = page.getByRole('navigation', { name: 'Nesta página: Termo de uso' });
+        const doAviso = page.getByRole('navigation', { name: 'Nesta página: Aviso de privacidade' });
+        await expect(doTermo.getByRole('button')).toHaveCount(8);
+        await expect(doAviso.getByRole('button')).toHaveCount(10);
+        await expect(doTermo.getByRole('button', { name: '1. O que é este aplicativo' })).toHaveAttribute('aria-current', 'location');
+
+        // Índices | termo | aviso (duas colunas em 2560, três em 3440): vão de 24 entre todas, as colunas de texto iguais e na
+        // largura de leitura, e o conjunto de borda a borda da área (sem sobra à direita).
+        const doAvisoNaTela = page.locator('[data-testid^="leitura-de-aviso_privacidade-"]');
+        await expect(doAvisoNaTela).toHaveCount(largura >= 3440 ? 3 : 2);
+        const caixas = [
+          (await page.getByTestId('indices-dos-termos').boundingBox())!,
+          (await page.getByTestId('leitura-dos-termos').boundingBox())!,
+          ...(await Promise.all((await doAvisoNaTela.all()).map(async (c) => (await c.boundingBox())!))),
+        ];
+        for (let i = 1; i < caixas.length; i++) {
+          expect(Math.abs(caixas[i].x - (caixas[i - 1].x + caixas[i - 1].width + VAO))).toBeLessThanOrEqual(2);
+          expect(Math.abs(caixas[i].y - caixas[0].y)).toBeLessThanOrEqual(2);
+        }
+        const textos = caixas.slice(1);
+        for (const t of textos) {
+          expect(t.width).toBeGreaterThanOrEqual(539);
+          expect(t.width).toBeLessThanOrEqual(761);
+          expect(Math.abs(t.width - textos[0].width)).toBeLessThanOrEqual(1);
+        }
+        const ultima = caixas[caixas.length - 1];
+        const bloco = page.getByTestId('bloco-dos-termos');
+        const caixaDoBloco = (await bloco.boundingBox())!;
+        expect(Math.abs(caixas[0].x - caixaDoBloco.x)).toBeLessThanOrEqual(2);
+        expect(Math.abs(ultima.x + ultima.width - (caixaDoBloco.x + caixaDoBloco.width))).toBeLessThanOrEqual(2);
+        const { esquerda, direita } = await bloco.evaluate(margens);
+        expect(esquerda).toBeLessThanOrEqual(1);
+        expect(direita).toBeLessThanOrEqual(4);
+        // A segunda coluna do aviso continua o documento: sem repetir o título e começando numa seção.
+        await expect(doAvisoNaTela.nth(1).getByRole('heading', { level: 3 }).first()).toBeVisible();
+
+        // O toque no índice de um documento marca a seção dele na hora e a traz para a janela; o do outro não muda.
+        await doAviso.getByRole('button').last().click();
+        expect(await doAviso.getByRole('button').last().getAttribute('aria-current')).toBe('location');
+        await expect(doAvisoNaTela.last().getByRole('heading', { level: 3 }).last()).toBeInViewport();
+        await doTermo.getByRole('button', { name: '8. Contato' }).click();
+        expect(await doTermo.getByRole('button', { name: '8. Contato' }).getAttribute('aria-current')).toBe('location');
+        await expect(page.getByRole('heading', { level: 3, name: '8. Contato' })).toBeInViewport();
+        // Parados ao rolar: os índices continuam à vista no fim do texto.
+        const texto = caixas[1];
+        await page.mouse.move(texto.x + texto.width / 2, 500);
+        await page.mouse.wheel(0, 20000);
+        await expect(page.getByTestId('indices-dos-termos')).toBeInViewport();
+
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        expect(naoTratadas).toEqual([]);
+        expect(errosDaPagina).toEqual([]);
+        return;
+      }
 
       await expect(page.getByRole('tab', { name: 'Termo de uso' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { level: 3, name: '1. O que é este aplicativo' })).toBeVisible();
@@ -101,7 +171,7 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
           expect(leitura.width).toBeLessThanOrEqual(761);
           expect(leitura.width).toBeGreaterThanOrEqual(599);
           expect(coluna.width).toBeGreaterThanOrEqual(359);
-          expect(coluna.width).toBeLessThanOrEqual(421);
+          expect(coluna.width).toBeLessThanOrEqual(601);
           expect(Math.abs(caixaDoIndice.x - caixaDoBloco.x)).toBeLessThanOrEqual(2);
           expect(Math.abs(coluna.x - (leitura.x + leitura.width + VAO))).toBeLessThanOrEqual(2);
           expect(Math.abs(coluna.x + coluna.width - (caixaDoBloco.x + caixaDoBloco.width))).toBeLessThanOrEqual(2);
@@ -110,12 +180,8 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
           expect(titulo.x).toBeLessThan(caixaDoBloco.x + 80);
           const { esquerda, direita } = await bloco.evaluate(margens);
           expect(esquerda).toBeLessThanOrEqual(1);
-          if (largura >= 2560) {
-            // Com sobra, o texto para em 760, a coluna em 420 e o resto fica à direita.
-            expect(leitura.width).toBeGreaterThanOrEqual(759);
-            expect(coluna.width).toBeGreaterThanOrEqual(419);
-            expect(direita).toBeGreaterThan(100);
-          }
+          // Três colunas de borda a borda: o texto cresce até 760 e a coluna fica com o resto (até 600), sem sobra à direita.
+          expect(direita).toBeLessThanOrEqual(4);
         }
 
         // Regra do índice (28/11, `dominio/termos.secaoAtiva`): no topo, o 1; ao rolar, a seção cujo título passou de 30% da
@@ -188,7 +254,9 @@ for (const largura of [390, 1280, 1600, 1920, 2560, 3440] as const) {
     test('texto sem seções: nada de índice vazio e nenhum colchete', async ({ page }) => {
       const vazio = { ...TERMOS, documentos: TERMOS.documentos.map((d) => ({ ...d, texto: 'Texto fictício sem seções.' })) };
       const { errosDaPagina } = await abrirTermosDaEquipe(page, largura, 'CLARO', { 'GET /termos': { corpo: vazio } });
-      await expect(page.getByText('Texto fictício sem seções.')).toBeVisible();
+      // Lado a lado, os dois documentos (com o mesmo texto fictício) estão na tela; nos outros arranjos, só o da aba aberta.
+      await expect(page.getByText('Texto fictício sem seções.')).toHaveCount(lado ? 2 : 1);
+      await expect(page.getByText('Texto fictício sem seções.').first()).toBeVisible();
       await expect(page.getByRole('navigation', { name: 'Nesta página' })).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
     });
@@ -248,8 +316,9 @@ for (const largura of [1366, 1920, 2560, 3440]) {
       test.skip(!CAPTURAS, 'sem E2E_CAPTURAS');
       await abrirTermosDaEquipe(page, largura, tema);
       await expect(page.getByRole('heading', { level: 3, name: '1. O que é este aplicativo' })).toBeVisible();
-      const indice = page.getByRole('navigation', { name: 'Nesta página' });
-      if (largura >= 1920) await cabeNaJanela(indice);
+      // De 2560 em diante são dois índices (um por documento), numa coluna só.
+      if (largura >= 2560) await cabeNaJanela(page.getByTestId('indices-dos-termos'));
+      else if (largura >= 1920) await cabeNaJanela(page.getByRole('navigation', { name: 'Nesta página' }));
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${CAPTURAS}/termos-${largura}-${tema.toLowerCase()}.png` });
     });

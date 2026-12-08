@@ -97,7 +97,7 @@ export type PrazoParaAssinar = ReturnType<typeof usePrazoParaAssinar>;
  * descrição e "Travar depois de um prazo" com a frase "Travar o acesso [7] dias depois do envio, se o aluno não assinar" dentro
  * do próprio cartão. Os atalhos 3 · 7 · 15 saíram: o campo já nasce com 7 e dois dígitos se digitam direto. A explicação longa
  * é o ⓘ do título. Sem `CONTRATO_ALTERAR`, só a leitura e o motivo. O salvar é o `RodapeDeSalvar` da tela (fora daqui).
- * O cartão tem a altura do que mostra (a coluna dele alinha no topo, ao lado dos modelos, a partir de 1280 de área).
+ * A partir de 1280 de área fica ao lado dos "Campos que o app preenche", com a mesma altura deles (08/12); empilhado, tem a altura do que mostra.
  */
 export function CartaoPrazoParaAssinar({ prazo, campo, podeAlterar }: { prazo: PrazoParaAssinar; campo: RefObject<TextInput | null>; podeAlterar: boolean }) {
   const { carga } = prazo;
@@ -175,7 +175,7 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
     </View>
   );
   return (
-    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, aberta ? estilos.porCima : null]}>
+    <Cartao cabecalho={cabecalho} style={[estilos.semCorte, estilos.preencher, aberta ? estilos.porCima : null]}>
       {children}
     </Cartao>
   );
@@ -183,6 +183,8 @@ function CartaoComDica({ titulo, rotuloDaDica, dica, children }: { titulo: strin
 
 const estilos = StyleSheet.create({
   semCorte: { overflow: 'visible' },
+  // Ao lado dos campos (telas largas) o cartão cresce até a altura da linha; empilhado, a altura é a do conteúdo e isto não faz nada.
+  preencher: { flexGrow: 1 },
   porCima: { zIndex: 10 },
   faixa: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingVertical: espaco(0.5) },
   titulo: { flexShrink: 1 },

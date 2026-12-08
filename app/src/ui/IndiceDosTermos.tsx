@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LARGURA_DO_INDICE_DOS_TERMOS } from '../dominio/colunasDosTermos';
 import { secaoAtiva, type SecaoDoDocumento } from '../dominio/termos';
@@ -79,16 +79,50 @@ export function IndiceDosTermos({ secoes }: { secoes: readonly SecaoDoDocumento[
   const { rolarAte } = useRolagem();
   const { atual, marcar } = useSecaoVisivel(secoes.map((s) => s.id));
   if (!secoes.length) return null;
-  const itens: ItemDeSecao[] = secoes.map((s) => {
-    const numerada = /^(\d+)\.\s+(.+)$/.exec(s.rotulo);
-    return numerada ? { chave: s.id, numero: Number(numerada[1]), titulo: numerada[2], rotulo: s.rotulo } : { chave: s.id, titulo: s.rotulo };
-  });
   return (
-    <IndiceDeSecoes itens={itens} atual={atual} aria="Nesta página" fixo={espaco(2)} style={{ width: LARGURA_DO_INDICE_DOS_TERMOS }}
+    <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} aria="Nesta página" fixo={espaco(2)} style={{ width: LARGURA_DO_INDICE_DOS_TERMOS }}
       aoEscolher={(i) => {
         marcar(i);
         rolarAte([secoes[i].id]);
       }} />
+  );
+}
+
+const itensDoIndice = (secoes: readonly SecaoDoDocumento[]): ItemDeSecao[] => secoes.map((s) => {
+  const numerada = /^(\d+)\.\s+(.+)$/.exec(s.rotulo);
+  return numerada ? { chave: s.id, numero: Number(numerada[1]), titulo: numerada[2], rotulo: s.rotulo } : { chave: s.id, titulo: s.rotulo };
+});
+
+/** O índice de um documento, com o nome dele no lugar do "Nesta página" (os dois documentos estão na página ao mesmo tempo). */
+function IndiceDoDocumento({ titulo, secoes }: { titulo: string; secoes: readonly SecaoDoDocumento[] }) {
+  const { rolarAte } = useRolagem();
+  const { atual, marcar } = useSecaoVisivel(secoes.map((s) => s.id));
+  if (!secoes.length) return null;
+  return (
+    <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} titulo={titulo} aria={`Nesta página: ${titulo}`} style={{ width: '100%' }}
+      aoEscolher={(i) => {
+        marcar(i);
+        rolarAte([secoes[i].id]);
+      }} />
+  );
+}
+
+/**
+ * Os índices dos documentos lado a lado (tela larga, `dominio/colunasDosTermos`, arranjo `lado`): um cartão por documento,
+ * empilhados na coluna da esquerda, parada ao rolar e com rolagem própria se passar da janela. Cada cartão destaca a seção
+ * visível do documento dele e rola até a seção tocada.
+ */
+export function IndicesDosTermos({ documentos, largura = LARGURA_DO_INDICE_DOS_TERMOS }: {
+  documentos: readonly { id: string; titulo: string; secoes: readonly SecaoDoDocumento[] }[];
+  /** A coluna dos índices (`colunasDosTermos`: 260, ou mais com as colunas de texto no teto). */
+  largura?: number;
+}) {
+  const fixo = useFixoAoRolar();
+  if (!documentos.some((d) => d.secoes.length)) return null;
+  return (
+    <View testID="indices-dos-termos" style={[{ width: largura, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(2) }, fixo]}>
+      {documentos.map((d) => <IndiceDoDocumento key={d.id} titulo={d.titulo} secoes={d.secoes} />)}
+    </View>
   );
 }
 

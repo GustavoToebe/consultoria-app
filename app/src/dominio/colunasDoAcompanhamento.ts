@@ -47,5 +47,19 @@ export function fasesPorLinha(largura: number): 1 | 2 | 4 {
   return largura >= GRADE_DE_DUAS_FASES ? 2 : 1;
 }
 
+/** O que o cartão do ciclo tira da coluna antes da grade das fases: 20 de recuo e até 2 de contorno de cada lado. */
+export const RECUO_DO_CARTAO_DO_CICLO = 2 * espaco(2.5) + 2 * 2;
+
+/**
+ * Nas três colunas com o ciclo estreito (uma fase por linha: 1920 de janela dentro de Configurações), o cartão do ciclo é
+ * alto (as quatro caixas empilhadas) e a prévia de uma fase só deixava a coluna "Como a aluna vê" vazia do meio para baixo
+ * (regra "sem faixa vazia" por dentro, 08/12). Ali a prévia mostra as quatro fases, uma embaixo da outra, cada uma ao lado da
+ * caixa em que é escrita; com o ciclo largo (2 × 2 ou as quatro numa linha) o cartão é baixo e a prévia volta a ser uma
+ * fase por vez, escolhida nos chips.
+ */
+export function previaDeTodasAsFases(colunas: ColunasDoAcompanhamento): boolean {
+  return colunas.tipo === 'tres' && fasesPorLinha(colunas.ciclo - RECUO_DO_CARTAO_DO_CICLO) === 1;
+}
+
 /** Prévia da fase com os chips ao lado da "tela" (e não em cima dela) a partir desta largura: 400 da tela + chips de ~360. */
 export const PREVIA_DEITADA = 784;

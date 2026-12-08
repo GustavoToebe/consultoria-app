@@ -16,11 +16,13 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Folha } from '../../ui/Folha';
+import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
+import { colunasDasPerguntas } from '../../dominio/colunasDoQuestionario';
 import { chaveDaSecao, idDoBloco, quantasPerguntas } from '../../dominio/indiceDoQuestionario';
 import { chaveDaPergunta } from '../../dominio/resumoDoQuestionario';
 import { GaleriaDeTipos } from './GaleriaDeTipos';
@@ -116,6 +118,9 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
       {somenteLeitura ? (sec.mostrarSe ? <Texto variante="pequeno">{textoDaCondicao(c, sec.mostrarSe)}</Texto> : null)
         : <EditorDeCondicao conteudo={c} secao={si} condicao={sec.mostrarSe} aoMudar={(m) => mudar((x) => alterarCondicaoDaSecao(x, si, m))} />}
       {sec.perguntas.length === 0 ? <Texto variante="suave">Seção sem pergunta. Adicione ao menos uma.</Texto> : null}
+      {/* Tela larga (08/12): com o formulário largo do ultrawide as perguntas ficam em 2 ou 3 colunas, cada uma com a
+          própria altura; a ordem segue a leitura (esquerda para a direita, de cima para baixo). */}
+      {sec.perguntas.length ? <Grade gap={espaco(2)} alinhar="inicio" colunas={(largura) => colunasDasPerguntas(largura, espaco(2))}>
       {sec.perguntas.map((p, pi) => <CartaoDaPergunta key={p.id} pergunta={p} conteudo={c} posicao={pi} total={sec.perguntas.length}
         aberta={estaAberta(p.id)} problemas={problemas.porPergunta.get(p.id) ?? []} secoes={c.secoes.map((s, i) => ({ i, titulo: s.titulo || `Seção ${i + 1}` }))} secaoAtual={si}
         somenteLeitura={somenteLeitura} finalidade={finalidade} podeDuplicar={podeDuplicar(c, si, pi).pode}
@@ -125,6 +130,7 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
         aoDuplicar={() => mudar((x) => duplicarPerguntaNaSecao(x, si, pi))}
         aoMoverParaSecao={(para) => mudar((x) => moverParaSecao(x, { secao: si, pergunta: pi }, para))}
         aoRemover={() => setRemoverPerguntaDe({ secao: si, pergunta: pi })} />)}
+      </Grade> : null}
       {somenteLeitura ? null : <FaixaRapida titulo={sec.titulo || `Seção ${si + 1}`} acoes={acoesRapidas(finalidade, c, si)} maisTipos={podeAdicionar(c, si, 'TEXTO')}
         aoAdicionar={(tipo) => adicionarJa(si, tipo)} aoMaisTipos={() => setAdicionarEm(si)} />}
     </Cartao></View>;

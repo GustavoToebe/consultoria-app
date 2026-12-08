@@ -40,6 +40,8 @@ const PREVIA = {
 const CONFIRMACAO = {
   importacaoId: 'i0000000-0000-4000-8000-000000000098', situacao: 'CONCLUIDA', criados: CRIACAO, partesPuladas: PREVIA.partesPuladas,
   validacaoDosTreinos: PREVIA.validacaoDosTreinos, problemas: 0, problemasPorTipo: {},
+  // A API sempre manda a lista (07/12, ebbbeed1: aluno salvo sem acesso porque o e-mail já é de outra conta).
+  avisos: [],
 };
 
 const serie = (uid: string) => ({ uid, tipo: 'WS', repsMin: 8, repsMax: 10 });

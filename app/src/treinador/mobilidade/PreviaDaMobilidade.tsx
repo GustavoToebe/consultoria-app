@@ -37,8 +37,8 @@ function Inerte({ children, testID }: { children: ReactNode; testID?: string }) 
 export function PreviaDaMobilidade({ conteudo, aoFechar }: { conteudo: ConteudoMobilidade; aoFechar: () => void }) {
   const api = mobilidadeParaApi(conteudo);
   return (
-    <Folha visivel lateral titulo="Como o aluno vê" aoFechar={aoFechar}
-      faixa={<Texto variante="suave">Prévia do rascunho, com o que ainda não foi salvo nem publicado. Nada aqui é tocável.</Texto>}>
+    <Folha visivel lateral titulo={TITULO_DA_PREVIA} aoFechar={aoFechar}
+      faixa={<Texto variante="suave">{AVISO_DA_PREVIA}</Texto>}>
       <View testID="previa-da-mobilidade">
         <Inerte>
           <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
@@ -46,6 +46,34 @@ export function PreviaDaMobilidade({ conteudo, aoFechar }: { conteudo: ConteudoM
         </Inerte>
       </View>
     </Folha>
+  );
+}
+
+const TITULO_DA_PREVIA = 'Como o aluno vê';
+const AVISO_DA_PREVIA = 'Prévia do rascunho, com o que ainda não foi salvo nem publicado. Nada aqui é tocável.';
+
+/**
+ * A mesma prévia, ao vivo numa coluna ao lado do editor (ultralarga, `dominio/colunasDaMobilidade.previaAoVivoNaLinha`,
+ * 08/12): o título, o aviso e os cartões do aluno direto na coluna (sem caixa em volta, como no painel), sobre o estado atual
+ * do editor. Quem monta dá a largura de celular e a rolagem própria da coluna.
+ */
+export function PreviaAoVivoDaMobilidade({ conteudo }: { conteudo: ConteudoMobilidade }) {
+  const { cores } = useTema();
+  const api = mobilidadeParaApi(conteudo);
+  return (
+    <View role="region" aria-label={TITULO_DA_PREVIA} testID="previa-ao-vivo-da-mobilidade" style={estilos.aoVivo}>
+      <View style={estilos.textosDaPrevia}>
+        <View style={estilos.cabecalho}>
+          <View aria-hidden><Eye size={16} color={cores.textoSuave} /></View>
+          <Texto variante="bloco" nivel={2} style={estilos.titulo}>{TITULO_DA_PREVIA}</Texto>
+        </View>
+        <Texto variante="suave">{AVISO_DA_PREVIA}</Texto>
+      </View>
+      <Inerte>
+        <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
+        {api.secoes.map((s) => <View key={s.uid} testID={`previa-ao-vivo-secao-${s.uid}`}><CartaoDaSecaoDaMobilidade secao={s} aoVerVideo={nada} /></View>)}
+      </Inerte>
+    </View>
   );
 }
 
@@ -70,6 +98,8 @@ export function PreviaDoItem({ secao, item, acao }: { secao: SecaoMobilidade; it
 
 const estilos = StyleSheet.create({
   pilha: { gap: espaco(2) },
+  aoVivo: { gap: espaco(2) },
+  textosDaPrevia: { gap: espaco(0.5) },
   previaDoItem: { width: '100%', gap: espaco(1.5) },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   titulo: { flex: 1, minWidth: 0 },

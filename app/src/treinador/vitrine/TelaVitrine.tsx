@@ -6,7 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { itensDaVitrine, ordenarItensDaVitrine } from '../../api/rotas';
 import { categoriasDaVitrine } from '../../api/vitrineCategorias';
 import type { ItemDaVitrine } from '../../api/vitrineTipos';
-import { colunasDaVitrine, contagemDeItens, LARGURA_DA_GRADE_COMPACTA, podeAdicionarItem } from '../../dominio/vitrine';
+import { colunasDaVitrine, contagemDeItens, LARGURA_DA_GRADE_COMPACTA, paginaPublicaEmLinha, podeAdicionarItem } from '../../dominio/vitrine';
 import { agruparPorCategoria, categoriaDoItemDaEquipe, idsDepoisDeMoverNoGrupo, type GrupoDaVitrine } from '../../dominio/vitrineCategorias';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -20,7 +20,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Grade } from '../../ui/Grade';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { Tela, useFaixaDaTela } from '../../ui/Tela';
+import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
@@ -33,8 +33,6 @@ import { FolhaDoItem } from './FolhaDoItem';
 
 /** 16 px entre os cartões (o vão também guarda a linha guia do arrastar). */
 const VAO_DA_GRADE = espaco(2);
-/** Largura da coluna da Página pública ao lado da grade. */
-const LARGURA_DA_LATERAL = 380;
 
 /**
  * Vitrine da consultoria (F1.3 de `docs/planos/vitrine-e-loja.md`; grade e categorias em `docs/planos/vitrine-categorias.md`):
@@ -103,7 +101,7 @@ export function TelaVitrine() {
             <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setAberto('novo')} desabilitado={!adicionar.pode} motivo={adicionar.motivo ?? undefined} />
           </LinhaDeAcoes>
         ) : undefined} />
-      <Colunas lateral={lojaHabilitada ? <CartaoPaginaPublica podeAlterar={podeAlterar} /> : null}>
+      <Blocos pagina={lojaHabilitada ? (emLinha) => <CartaoPaginaPublica podeAlterar={podeAlterar} emLinha={emLinha} /> : null}>
         {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
         {!itens && lista.carregando ? <Esqueleto texto="Carregando a vitrine" /> : null}
         {itens && itens.length === 0 ? (
@@ -126,7 +124,7 @@ export function TelaVitrine() {
             ))}
           </View>
         ) : null}
-      </Colunas>
+      </Blocos>
       <FolhaDoItem item={aberto} podeAlterar={podeAlterar} categorias={categorias.dados} aoFechar={() => setAberto(null)} aoMudar={recarregarTudo} />
       {organizando ? (
         <FolhaCategorias categorias={categorias.dados} erroDasCategorias={categorias.erro} aoFechar={() => setOrganizando(false)}
@@ -173,28 +171,27 @@ function GrupoDeItens({ grupo, compacto, ordenavel, aoSoltar, cartao }: {
 }
 
 /**
- * Tela larga (revisão de 24/11): na faixa larga ou maior a Página pública vira uma coluna de 380 px à esquerda e a grade
- * ocupa o resto (as colunas de cartões crescem com a largura, sem teto próprio). Abaixo, empilhados, a página até
- * `LARGURA_FORMULARIO`. Uma árvore só nas duas formas: cruzar a faixa não remonta a página nem a lista.
+ * Sem faixa vazia (08/12): a Página pública fica sempre em cima da grade, que ocupa a largura toda da área (as colunas de
+ * cartões crescem com ela). Com a área larga (`paginaPublicaEmLinha`, medida aqui) a página é uma faixa de uma linha só, do
+ * tamanho da área; abaixo disso, o cartão empilhado de sempre, até `LARGURA_FORMULARIO`. Antes (24/11) a página era uma
+ * coluna de 380 px à esquerda, com a tela inteira vazia embaixo dela. Uma árvore só nas duas formas: cruzar o limite não
+ * remonta a página nem a lista.
  */
-function Colunas({ lateral, children }: { lateral: ReactNode; children: ReactNode }) {
-  const faixa = useFaixaDaTela();
-  const lado = (faixa === 'larga' || faixa === 'ultralarga') && !!lateral;
+function Blocos({ pagina, children }: { pagina: ((emLinha: boolean) => ReactNode) | null; children: ReactNode }) {
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const emLinha = paginaPublicaEmLinha(largura);
   return (
-    <View testID="colunas-da-vitrine" style={[estilos.empilhado, lado && estilos.ladoALado]}>
-      {lateral ? <View style={lado ? estilos.lateral : estilos.lateralEmpilhada}>{lateral}</View> : null}
-      <View style={[estilos.empilhado, lado && estilos.principal]}>{children}</View>
+    <View testID="colunas-da-vitrine" style={estilos.empilhado} onLayout={aoMedir}>
+      {pagina ? <View testID="pagina-publica-da-vitrine" style={emLinha ? undefined : estilos.paginaEmpilhada}>{pagina(emLinha)}</View> : null}
+      <View style={estilos.empilhado}>{children}</View>
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  // O mesmo vão da `Tela` entre blocos (24 px), também entre as duas colunas.
+  // O mesmo vão da `Tela` entre blocos (24 px).
   empilhado: { gap: espaco(3) },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
-  lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0 },
-  lateralEmpilhada: { maxWidth: LARGURA_FORMULARIO },
-  principal: { flex: 1, minWidth: 0 },
+  paginaEmpilhada: { maxWidth: LARGURA_FORMULARIO },
   // Entre grupos o dobro do vão de dentro (32 × 12).
   itens: { gap: espaco(4) },
   topoDosItens: { gap: espaco(0.5), marginBottom: -espaco(1) },

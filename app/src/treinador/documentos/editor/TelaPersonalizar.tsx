@@ -6,7 +6,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ErroApi } from '../../../api/cliente';
 import { alterarDocumentosPdf, consultoria } from '../../../api/rotas';
 import { coresDoDestaque, eDoModelo, resolver, restaurar, trocarModelo, type ConfigPdf, type ModeloPdf } from '../../../dominio/configuracaoPdf';
-import { arranjoDoEditor, configDaMarca, estadoDaBarra, mensagemDoErroDeCampo, mesmaConfig, modeloDoEndereco, nomeDoModelo, rascunhoDepoisDeSalvar, VAO_DO_EDITOR, type GrupoDoEditor, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
+import { areaDePreviaDaLinha, arranjoDoEditor, colunasDoEditorDoPdf, configDaMarca, estadoDaBarra, mensagemDoErroDeCampo, mesmaConfig, modeloDoEndereco, nomeDoModelo, rascunhoDepoisDeSalvar, VAO_DO_EDITOR, type GrupoDoEditor, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
 import { MOTIVO_FORA_DO_PLANO } from '../../../dominio/funcionalidadesDoPlano';
 import { escolherNaPrevia, ESCOLHIDOS_PADRAO, previasDaLargura, type DocumentoDaPrevia } from '../../../dominio/previasDaLargura';
 import { documentoDeExemploDeDieta, documentoDeExemploDeMobilidade, documentoDeExemploDeTreino } from '../../../pdf/exemplos';
@@ -30,7 +30,7 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 import { BarraDoEditor } from '../../plano/BarraDoEditor';
 import { FixoAbaixoDaBarra, TelaDoEditor } from '../../plano/TelaDoEditor';
 import { PainelDeOpcoes } from './PainelDeOpcoes';
-import { PreviaNaMesa, RESPIRO_DA_FOLHA } from './PreviaNaMesa';
+import { PreviaNaMesa, VAO_ENTRE_AS_PREVIAS } from './PreviaNaMesa';
 
 const TITULO = 'Personalizar documentos';
 const DESCRICAO = 'Ajuste cores, texto, cabeçalho e tabelas do modelo e confira na prévia com dados de exemplo. Nada muda nos PDFs até você salvar.';
@@ -67,7 +67,8 @@ function voltarAosModelos() {
  * Dono do estado: a base gravada (a consultoria lida), o rascunho e o modelo pedido pela galeria. Nada grava antes do
  * "Salvar" (D-F3). O arranjo vem da ÁREA de conteúdo medida aqui, por fora do recuo da `TelaDoEditor` (orientações 3.2):
  * abaixo de 1024 só se confirma o modelo pedido (D24). Nada é desenhado antes da primeira medida: o PC não pisca o painel
- * de confirmação do celular.
+ * de confirmação do celular. Em colunas, a largura da linha se reparte por `colunasDoEditorDoPdf` (08/12, "sem faixa vazia"):
+ * a área de prévia para onde as folhas param de crescer e o painel fica com o resto.
  */
 function Personalizar() {
   const { atualizarMarca } = useSessao();
@@ -88,8 +89,11 @@ function Personalizar() {
   const [aberto, setAberto] = useState<GrupoDoEditor | null>('modelo');
   // O documento de cada coluna (esquerda, direita); com as três à vista não vale.
   const [escolhidos, setEscolhidos] = useState(ESCOLHIDOS_PADRAO);
-  // A largura da área de prévia decide quantas prévias (`previasDaLargura`), não a janela nem a área de conteúdo.
-  const { largura: areaDasPrevias, aoMedir: aoMedirAsPrevias } = useFaixaDeLargura();
+  // A largura da área de prévia decide quantas prévias (`previasDaLargura`), não a janela nem a área de conteúdo. Empilhado,
+  // é a medida da própria área; em colunas, o que a linha oferece (`areaDePreviaDaLinha`): a área medida já vem repartida.
+  const { largura: areaMedidaDasPrevias, aoMedir: aoMedirAsPrevias } = useFaixaDeLargura();
+  // A linha das colunas (o conteúdo, sem o recuo da tela): reparte a largura entre o painel e as prévias (`colunasDoEditorDoPdf`).
+  const { largura: linha, aoMedir: aoMedirALinha } = useFaixaDeLargura();
   const [zoom, setZoom] = useState<ZoomDaFolha>('AJUSTAR');
   const [logo, setLogo] = useState<string | null>(null);
   // Uma data por visita: a prévia não muda sozinha a cada opção.
@@ -198,10 +202,11 @@ function Personalizar() {
     const nome = nomeDoModelo(atual.modelo);
     const barra = estadoDaBarra(atual, salvo, { salvando, erro: !!erroAoSalvar });
     const config = { ...marca, temaPdf: atual.modelo, opcoesPdf: atual.sobrescritas };
+    const areaDasPrevias = arranjo.tipo === 'colunas' ? areaDePreviaDaLinha(linha) : areaMedidaDasPrevias;
     const { documentos, escolha } = previasDaLargura(areaDasPrevias, escolhidos);
     const previas = (
       <View style={estilos.previas} onLayout={aoMedirAsPrevias}>
-        <Texto variante="pequeno" style={estilos.frase}>Dados de exemplo, nenhum é real. A folha é contínua: as quebras de página só aparecem no PDF.</Texto>
+        <Texto variante="pequeno">Dados de exemplo, nenhum é real. A folha é contínua: as quebras de página só aparecem no PDF.</Texto>
         {/* Nada antes da primeira medida: o PC não pisca uma prévia só antes de abrir as três. */}
         {areaDasPrevias > 0 ? (
           <View style={estilos.linhaDasPrevias}>
@@ -222,9 +227,11 @@ function Personalizar() {
         ) : null}
       </View>
     );
+    // A folha para no teto do "Ajustar": o que a área de prévia não consegue ocupar vai para o painel (duas colunas quando cabem).
+    const colunas = arranjo.tipo === 'colunas' ? colunasDoEditorDoPdf(linha, documentos.length) : { painel: 0, colunasDoPainel: 1 as const };
     const painel = (
       <PainelDeOpcoes config={atual} valores={valores} corDaMarca={coresDoDestaque('MARCA', marca.corPrimaria).fundo}
-        aberto={aberto} aoAbrir={setAberto} aoMudar={mudar}
+        colunas={colunas.colunasDoPainel} aberto={aberto} aoAbrir={setAberto} aoMudar={mudar}
         aoTrocarModelo={(m) => comDesfazer(trocarModelo(m), `Modelo trocado para ${nomeDoModelo(m)}.`, false)} />
     );
     corpo = (
@@ -238,9 +245,9 @@ function Personalizar() {
           </BarraDoEditor>
         }>
         {arranjo.tipo === 'colunas' ? (
-          <View style={estilos.colunas}>
+          <View style={estilos.colunas} onLayout={aoMedirALinha}>
             {/* Fixo abaixo da barra ao rolar, com rolagem própria quando passa da janela. */}
-            <FixoAbaixoDaBarra rola testID="painel-de-opcoes" style={[estilos.painel, { width: arranjo.painel }]}>{painel}</FixoAbaixoDaBarra>
+            <FixoAbaixoDaBarra rola testID="painel-de-opcoes" style={[estilos.painel, { width: colunas.painel }]}>{painel}</FixoAbaixoDaBarra>
             {previas}
           </View>
         ) : (
@@ -278,9 +285,7 @@ const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_EDITOR },
   painel: { flexShrink: 0 },
   previas: { flex: 1, minWidth: 0, gap: espaco(1.5) },
-  // A frase uma vez só, alinhada à borda das folhas (que têm o respiro de cada coluna).
-  frase: { paddingHorizontal: RESPIRO_DA_FOLHA },
-  // Sem vão entre as colunas: o respiro de cada uma já separa as folhas (32 px). `flex-start`: as folhas começam pelo topo.
-  linhaDasPrevias: { flexDirection: 'row', alignItems: 'flex-start' },
+  // 32 px entre as folhas (o espaço da sombra das duas); nas pontas elas encostam na área. `flex-start`: começam pelo topo.
+  linhaDasPrevias: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_ENTRE_AS_PREVIAS },
   empilhado: { gap: espaco(4) },
 });

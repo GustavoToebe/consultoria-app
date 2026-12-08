@@ -12,7 +12,7 @@ import { previaDoAluno, type EstadoDasFormas } from './formasDeRecebimento';
 
 // ---- Arranjo ----
 
-/** Coluna das formas de recebimento (com a homologação do Overtraining Pay embaixo), à esquerda nas três colunas. */
+/** Coluna das formas de recebimento, à esquerda nas três colunas (a homologação do Overtraining Pay abre a coluna do meio). */
 export const LARGURA_COLUNA_DAS_FORMAS = 480;
 /** "O que o aluno vê", à direita nas três colunas (da mesma altura das outras desde 30/11; não fica mais fixa ao rolar). */
 export const LARGURA_COLUNA_DA_PREVIA = 400;
@@ -24,7 +24,10 @@ export const LARGURA_DO_CARTAO_DA_INTEGRACAO = 480;
 export const LARGURA_DO_CELULAR = 380;
 
 export interface ArranjoDoRecebimento {
-  /** Formas (480) | Integrações externas (o resto, sem teto) | prévia (400), as três da mesma altura. Abaixo, uma coluna: formas, integrações, prévia. */
+  /**
+   * Formas (480) | homologação do Overtraining Pay e, embaixo, Integrações externas (o resto, sem teto) | prévia (400), as três da
+   * mesma altura. Abaixo, uma coluna: formas, homologação, integrações, prévia.
+   */
   tresColunas: boolean;
   /** As integrações recolhem (e nascem recolhidas) só abaixo da faixa normal: a partir de 1024 px de área, sempre abertas. */
   integracoesRecolhem: boolean;
@@ -38,13 +41,32 @@ export const LARGURA_MINIMA_DAS_INTEGRACOES = LARGURA_DO_CELULAR;
 export const AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES =
   LARGURA_COLUNA_DAS_FORMAS + LARGURA_MINIMA_DAS_INTEGRACOES + LARGURA_COLUNA_DA_PREVIA + 2 * VAO_DO_RECEBIMENTO;
 
+/**
+ * Sem faixa vazia por dentro dos cartões (08/12): nas três colunas, um cartão da coluna do meio (homologação, InfinitePay, Kiwify)
+ * cujo corpo MEDIDO chega a esta largura põe as seções lado a lado (cada uma com ao menos ~430 px), em vez de campos de 640 px
+ * com o resto do cartão vazio (2560 e 3440). Na coluna única (abaixo da faixa larga: 1280, 1366, celular) o corpo também passa
+ * de 880, mas ali nada muda (D6 do plano): `abreColunas` falso mantém as seções uma embaixo da outra e o teto de formulário.
+ */
+export const CORPO_PARA_SECOES_LADO_A_LADO = 880;
+/** A partir daqui a InfinitePay tem três colunas: InfiniteTag | API Key | parcelamento (o campo não passa de ~700 px em 3440). */
+export const CORPO_PARA_TRES_COLUNAS = 1400;
+
+export const secoesLadoALado = (larguraDoCorpo: number, abreColunas: boolean): boolean =>
+  abreColunas && larguraDoCorpo >= CORPO_PARA_SECOES_LADO_A_LADO;
+
+/** Colunas do corpo do cartão da InfinitePay: 1 (tudo empilhado), 2 (conta | parcelamento) ou 3 (InfiniteTag | API Key | parcelamento). */
+export function colunasDaInfinitePay(larguraDoCorpo: number, abreColunas: boolean): 1 | 2 | 3 {
+  if (!secoesLadoALado(larguraDoCorpo, abreColunas)) return 1;
+  return larguraDoCorpo >= CORPO_PARA_TRES_COLUNAS ? 3 : 2;
+}
+
 /** Onde a aba está: a tela Financeiro (régua das faixas) ou o item de Configurações (régua do que cabe, 07/12). */
 export type LugarDaAba = 'financeiro' | 'configuracoes';
 
 /**
  * O arranjo pela faixa da área (a régua da `Tela`: normal 1024, larga 1600) e pela largura útil do conteúdo (`useAreaDaTela`):
- * três colunas da faixa larga em diante; a coluna das integrações é o que sobra das duas fixas e dos vãos (na coluna única, a
- * largura toda). Com a preferência "Limitada" a largura para em 1800 e os cartões das integrações ficam um embaixo do outro.
+ * três colunas da faixa larga em diante; a coluna do meio (homologação em cima, integrações embaixo) é o que sobra das duas
+ * fixas e dos vãos (na coluna única, a largura toda). Com a preferência "Limitada" a largura para em 1800 e os cartões das integrações ficam um embaixo do outro.
  * Dentro de Configurações (07/12, Gustavo: a prévia ao lado sempre que couber) as três colunas entram pela largura útil MEDIDA
  * (`AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES`; 1920 de janela mede ~1348), não pela faixa; a tela Financeiro não muda.
  */

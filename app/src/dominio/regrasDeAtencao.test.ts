@@ -63,7 +63,7 @@ describe('modelos', () => {
     ]);
   });
 
-  test('"Como funciona" ao lado a partir de 2 cartões + vão + 360 da área; colunas do grupo até o número de cartões', () => {
+  test('"Como funciona" ao lado das exceções a partir de 2 cartões + vão + 360 da área; colunas do grupo até o número de cartões', () => {
     expect(comoFuncionaAoLado(0)).toBe(false);
     expect(comoFuncionaAoLado(967)).toBe(false);
     expect(comoFuncionaAoLado(968)).toBe(true);

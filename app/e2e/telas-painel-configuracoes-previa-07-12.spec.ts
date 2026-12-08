@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse } from '../src/api/tipos';
+import { colunasDaMarca, colunasDoContato, LARGURA_DO_FORMULARIO_DA_MARCA } from '../src/dominio/arranjoDaMarca';
 import { LARGURA_DA_PREVIA } from '../src/dominio/colunasDoAcompanhamento';
 import { LARGURA_COLUNA_DA_PREVIA, LARGURA_COLUNA_DAS_FORMAS, VAO_DO_RECEBIMENTO } from '../src/dominio/recebimento';
 import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
@@ -65,6 +66,12 @@ function contidoNaLargura(dentro: Caixa, fora: Caixa) {
   expect(dentro.x + dentro.width).toBeLessThanOrEqual(fora.x + fora.width + 1);
 }
 
+/** As colunas esperadas pela largura que o `ComPrevia` mede (o pai das duas colunas) e a altura da janela. */
+async function colunasEsperadas(page: Page, regra: typeof colunasDaMarca) {
+  const area = await caixa(page.getByTestId('coluna-do-formulario').locator('..'));
+  return { area, ...regra(area.width, page.viewportSize()!.height) };
+}
+
 async function semRolagemHorizontal(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
@@ -82,8 +89,13 @@ for (const largura of LARGURAS) {
       await expect(async () => {
         const form = await caixa(page.getByTestId('coluna-do-formulario'));
         const previa = await caixa(page.getByTestId('coluna-da-previa'));
-        expect(Math.abs(form.width - 720)).toBeLessThanOrEqual(1);
+        // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B): a prévia na largura do que mostra e a sobra no formulário (nunca < 720).
+        const esperado = await colunasEsperadas(page, colunasDaMarca);
+        expect(Math.abs(form.width - esperado.formulario)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.width - esperado.previa)).toBeLessThanOrEqual(1);
+        expect(form.width).toBeGreaterThanOrEqual(LARGURA_DO_FORMULARIO_DA_MARCA - 1);
         expect(Math.abs(previa.x - (form.x + form.width) - 24)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.x + previa.width - (esperado.area.x + esperado.area.width))).toBeLessThanOrEqual(1);
         // Tudo da prévia dentro da coluna dela: os dois celulares lado a lado, o PDF e o e-mail, sem passar da base.
         const [inicio, entrar] = [await caixa(page.getByTestId('previa-da-paleta')), await caixa(page.getByTestId('previa-de-entrar'))];
         expect(Math.abs(inicio.y - entrar.y)).toBeLessThanOrEqual(1);
@@ -102,7 +114,7 @@ for (const largura of LARGURAS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Contato em ${largura}: ${AO_LADO(largura) ? 'celular e e-mail ao lado do formulário' : 'prévia embaixo'}; Salvar continua`, async ({ page }) => {
+  test(`Contato em ${largura}: ${AO_LADO(largura) ? 'celular e, embaixo, o e-mail numa coluna ao lado do formulário' : 'prévia embaixo'}; Salvar continua`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/contato');
     const conta = page.getByTestId('previa-da-conta');
     const email = page.getByTestId('miniatura-do-email-lembrete');
@@ -116,11 +128,15 @@ for (const largura of LARGURAS) {
       await expect(async () => {
         const form = await caixa(page.getByTestId('coluna-do-formulario'));
         const previa = await caixa(page.getByTestId('coluna-da-previa'));
-        expect(Math.abs(form.width - 640)).toBeLessThanOrEqual(1);
-        expect(previa.x).toBeGreaterThanOrEqual(form.x + form.width + 23);
-        // O celular e o e-mail lado a lado, sem se sobrepor nem esmagar, dentro da coluna da prévia.
+        // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B): a prévia é uma coluna da largura de um celular e o formulário fica com o resto.
+        const esperado = await colunasEsperadas(page, colunasDoContato);
+        expect(Math.abs(form.width - esperado.formulario)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.width - esperado.previa)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.x - (form.x + form.width) - 24)).toBeLessThanOrEqual(1);
+        expect(Math.abs(previa.x + previa.width - (esperado.area.x + esperado.area.width))).toBeLessThanOrEqual(1);
+        // O celular e, embaixo dele, o e-mail, sem se sobrepor nem esmagar, dentro da coluna da prévia.
         const [c, e] = [await caixa(conta), await caixa(email)];
-        expect(e.x).toBeGreaterThanOrEqual(c.x + c.width - 1);
+        expect(e.y).toBeGreaterThanOrEqual(c.y + c.height - 1);
         expect(c.width).toBeGreaterThan(200);
         expect(e.width).toBeGreaterThan(200);
         contidoNaLargura(c, previa);
@@ -137,6 +153,8 @@ for (const largura of LARGURAS) {
   });
 
   test(`Padrões do acompanhamento em ${largura}: ${AO_LADO(largura) ? '"Como a aluna vê" numa coluna ao lado' : 'uma coluna'}`, async ({ page }) => {
+    // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B): com o ciclo de uma fase por linha (1920) a prévia mostra as quatro fases.
+    const todas = largura === 1920;
     const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/padroes-do-acompanhamento');
     if (!AO_LADO(largura)) {
       await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
@@ -150,11 +168,20 @@ for (const largura of LARGURAS) {
         expect(Math.abs(previa.x - (ciclo.x + ciclo.width) - 24)).toBeLessThan(1);
         expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
         expect(Math.abs(previa.y - esquerda.y)).toBeLessThan(1);
-        contidoNaLargura(await caixa(page.getByTestId('previa-da-fase')), previa);
+        if (!todas) contidoNaLargura(await caixa(page.getByTestId('previa-da-fase')), previa);
+        else for (const f of ['menstrual', 'folicular', 'ovulatoria', 'lutea']) contidoNaLargura(await caixa(page.getByTestId(`previa-da-fase-${f}`)), previa);
       }).toPass({ timeout: 10_000 });
-      // A prévia segue o campo em foco, na coluna ao lado.
-      await page.getByRole('textbox', { name: 'Ovulatória', exact: true }).focus();
-      await expect(page.getByTestId('coluna-da-previa-da-fase').getByText('Fase ovulatória', { exact: true })).toBeVisible();
+      if (!todas) {
+        // A prévia segue o campo em foco, na coluna ao lado.
+        await page.getByRole('textbox', { name: 'Ovulatória', exact: true }).focus();
+        await expect(page.getByTestId('coluna-da-previa-da-fase').getByText('Fase ovulatória', { exact: true })).toBeVisible();
+      } else {
+        // As quatro à vista, sem os chips; o que se escreve na caixa aparece na "tela" da mesma fase.
+        await expect(page.getByTestId('previa-da-fase')).toHaveCount(0);
+        await expect(page.getByRole('radiogroup', { name: 'Fase na prévia' })).toHaveCount(0);
+        await page.getByRole('textbox', { name: 'Ovulatória', exact: true }).fill('Texto fictício da ovulação.');
+        await expect(page.getByTestId('previa-da-fase-ovulatoria').getByText('Texto fictício da ovulação.')).toBeVisible();
+      }
     }
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);

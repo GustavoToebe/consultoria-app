@@ -9,7 +9,7 @@ import { espaco, fontes, paletaDe, RAIO, type Cores } from '../../tema/tokens';
 import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { RedesSociais } from '../../ui/RedesSociais';
 import { Texto } from '../../ui/Texto';
-import { LARGURA_DO_CELULAR, type ArranjoDaMarca } from './arranjoDaMarca';
+import { LARGURA_DO_CELULAR, type ArranjoDaMarca, type ColunasDaMarca } from '../../dominio/arranjoDaMarca';
 import { ALTURA_DO_CELULAR_COM_LEGENDA, Celular } from './Celular';
 import { Escala, Inerte } from './Escala';
 import { MiniaturaDoEmail } from './MiniaturasDaMarca';
@@ -25,14 +25,18 @@ interface Props {
   remetente: string;
   responderPara: string;
   arranjo: ArranjoDaMarca;
+  /** Ao lado do formulário: as medidas da coluna da prévia (`colunasDoContato`); `null` embaixo dele. */
+  colunas: ColunasDaMarca | null;
 }
 
 /**
  * Prévia ao vivo do Contato (28/11): o celular com a Conta do aluno na paleta padrão da consultoria ("Falar com o
  * treinador" só com o WhatsApp preenchido e válido; a fileira das redes) e a miniatura do e-mail de lembrete de cobrança
- * com o "De:" e o "Responder para:". Dados de exemplo; nada é tocável nem enviado.
+ * com o "De:" e o "Responder para:". Dados de exemplo; nada é tocável nem enviado. Embaixo do formulário, o celular e o
+ * e-mail lado a lado; ao lado dele (08/12), a coluna tem a largura do celular e o e-mail fica embaixo: lado a lado, o e-mail
+ * curto deixava meia coluna vazia ao lado do celular alto.
  */
-export function PreviaDoContato({ marca, temWhatsApp, redes, remetente, responderPara, arranjo }: Props) {
+export function PreviaDoContato({ marca, temWhatsApp, redes, remetente, responderPara, arranjo, colunas }: Props) {
   const { nome, cores } = paletaDe(marca.temaPadrao);
   const larga = arranjo === 'larga';
   // Só desenho: o que ainda não é link (o `@usuário` antes de salvar) ganha um endereço qualquer, que nunca é aberto.
@@ -41,7 +45,7 @@ export function PreviaDoContato({ marca, temWhatsApp, redes, remetente, responde
     return valor ? [{ rede, url: linkParaAbrir(valor) ?? 'https://exemplo.invalid/' }] : [];
   });
   return (
-    <View style={[estilos.previa, larga ? estilos.esticada : null]}>
+    <View style={estilos.previa}>
       <View style={estilos.titulos}>
         <Texto variante="bloco" nivel={2}>Prévia</Texto>
         {/* O celular é inerte e fora do leitor de tela: este texto diz o que ele mostra. */}
@@ -49,15 +53,15 @@ export function PreviaDoContato({ marca, temWhatsApp, redes, remetente, responde
           {`A Conta do aluno ${temWhatsApp ? 'com o botão "Falar com o treinador"' : 'sem o botão do WhatsApp'}${links.length ? ` e ${links.length === 1 ? '1 rede' : `${links.length} redes`}` : ''}, e o e-mail de lembrete de cobrança. Muda junto com o que você preenche ${larga ? 'ao lado' : 'acima'}; dados de exemplo, nada é enviado.`}
         </Texto>
       </View>
-      <View style={[estilos.lado, larga ? estilos.esticada : estilos.quebra]}>
-        <Inerte style={larga ? [estilos.celular, estilos.esticada] : estilos.celular}>
-          <Escala base={UM_CELULAR} modo={larga ? 'caixa' : 'largura'}>
+      <View style={larga ? estilos.emPe : [estilos.lado, estilos.quebra]}>
+        <Inerte style={larga ? { width: colunas?.celulares ?? LARGURA_DO_CELULAR, maxWidth: '100%' } : estilos.celular}>
+          <Escala base={UM_CELULAR} modo="largura">
             <Celular legenda="Conta do aluno" descricao={`Prévia da Conta do aluno na paleta ${nome}`} testID="previa-da-conta" cores={cores}>
               <ContaDoAluno cores={cores} temWhatsApp={temWhatsApp} links={links} />
             </Celular>
           </Escala>
         </Inerte>
-        <View style={estilos.email}>
+        <View style={larga ? null : estilos.email}>
           <MiniaturaDoEmail variante="lembrete" marca={marca} remetente={remetente} responderPara={responderPara} />
         </View>
       </View>
@@ -109,7 +113,7 @@ function ContaDoAluno({ cores, temWhatsApp, links }: { cores: Cores; temWhatsApp
 
 const estilos = StyleSheet.create({
   previa: { gap: espaco(2) },
-  esticada: { flex: 1, minHeight: 0 },
+  emPe: { gap: espaco(2) },
   titulos: { gap: 2 },
   lado: { flexDirection: 'row', gap: espaco(2) },
   quebra: { flexWrap: 'wrap' },

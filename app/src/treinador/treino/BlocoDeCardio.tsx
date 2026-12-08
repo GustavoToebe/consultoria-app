@@ -10,7 +10,7 @@ import {
   mostraMedida, opcoesDeEsforco, opcoesDeTempo, padraoDoProtocolo, previaDoBloco, PROTOCOLOS, protocoloDoBloco, resumoDoBloco, ritmoTexto,
   MAIOR_TEXTO_DOS_TEMPOS, tempoCurto, textoDoAquecimento, trocarModoDoBloco, type CampoDeTempo, type EsforcoDoBloco,
 } from '../../dominio/cardio';
-import { colunasCabendo } from '../../dominio/grade';
+import { colunasDe } from '../../dominio/grade';
 import { escalar } from '../../dominio/preferencias';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
@@ -124,7 +124,7 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
   const definicao = definicaoDoProtocolo(protocolo);
   const mudar = (parte: Parameters<typeof alterarIntervalado>[1]) => aoMudar(alterarIntervalado(c, parte));
   const i = c.intervalos;
-  const colunas = colunasCabendo(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
+  const colunas = colunasDe(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
   const antigo = avisoDoIntervaladoAntigo(c);
   const faixa = avisoForaDaFaixa(c);
   const resumo = resumoDoBloco(c);

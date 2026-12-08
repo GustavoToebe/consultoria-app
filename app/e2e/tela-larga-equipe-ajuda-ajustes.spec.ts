@@ -171,7 +171,7 @@ async function blocoDoTitulo(page: Page, h1: string) {
     while (bloco.parentElement && (bloco.getBoundingClientRect().width < 900 || bloco.parentElement.getBoundingClientRect().width - bloco.getBoundingClientRect().width < 4)) bloco = bloco.parentElement;
     const b = bloco.getBoundingClientRect();
     const area = bloco.parentElement!.getBoundingClientRect();
-    return { esquerda: b.left - area.left, direita: area.right - b.right, largura: b.width };
+    return { esquerda: b.left - area.left, direita: area.right - b.right, largura: b.width, borda: b.right };
   });
 }
 
@@ -180,7 +180,7 @@ const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ t
 // Colunas esperadas por largura (menu aberto, Automática): perfis, modelos do WhatsApp.
 const ESPERADO: Record<number, { perfis: number; modelos: number; meusDados: number }> = {
   // Perfis (6 no exemplo): células ≥ 360 px em linhas equilibradas, 3 + 3 em 1920 e 2560, os 6 numa linha em 3440.
-  // Meus dados (28/11): "Seus dados" e "Trocar senha", até 560 px cada, lado a lado à esquerda em toda área de 1144 px ou mais.
+  // Meus dados: "Seus dados" e "Trocar senha" lado a lado, dividindo a área por igual (sem o teto de 560 de 28/11; 07/12).
   1920: { perfis: 3, modelos: 2, meusDados: 2 },
   2560: { perfis: 3, modelos: 3, meusDados: 2 },
   3440: { perfis: 4, modelos: 3, meusDados: 2 },
@@ -206,10 +206,13 @@ for (const [largura, altura] of LARGURAS) {
       expect(margens.esquerda).toBeLessThanOrEqual(RESPIRO);
       expect(margens.direita).toBeLessThanOrEqual(RESPIRO);
       expect(await naPrimeiraLinha(page, ['Seus dados', 'Trocar senha'])).toBe(e.meusDados);
-      // Os cartões não esticam (a sobra fica à direita, vazia) e o primeiro começa na borda do título.
+      // Regra "sem faixa vazia" (07/12, design 4.19, mantida no plano de 08/12): os dois cartões dividem a área por igual, o
+      // primeiro na borda do título e o último na borda direita do bloco (antes paravam em 560 e a sobra ficava vazia).
       const cartoes = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^(Seus dados|Trocar senha)$/ }) });
-      for (const c of await cartoes.all()) expect((await caixa(page, c)).width).toBeLessThanOrEqual(560 + 1);
-      expect(Math.abs((await caixa(page, cartoes.first())).x - titulo.x)).toBeLessThanOrEqual(1);
+      const [primeiro, ultimo] = await Promise.all([caixa(page, cartoes.first()), caixa(page, cartoes.last())]);
+      expect(Math.abs(primeiro.width - ultimo.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(primeiro.x - titulo.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(ultimo.x + ultimo.width - margens.borda)).toBeLessThanOrEqual(1);
     });
     await semRolagemHorizontal(page);
 

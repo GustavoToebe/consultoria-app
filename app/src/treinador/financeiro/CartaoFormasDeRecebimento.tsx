@@ -66,7 +66,8 @@ const ligada = (v: boolean) => (v ? 'Ligado' : 'Desligado');
  * Gustavo, 28/11; `ColunasDoRecebimento`): formas | integrações externas | "O que o aluno vê", que nasce daqui porque segue o
  * que está na tela (salvo ou não). Uma linha por forma, com o interruptor à direita; o Pix ligado abre os dados logo embaixo, e
  * a InfinitePay se configura no cartão dela, nas integrações. Forma ligada sem configuração ganha o selo âmbar "● Falta a ..."
- * e o campo que falta em destaque. A homologação do Overtraining Pay fica embaixo deste cartão, na mesma coluna. O Manual está
+ * e o campo que falta em destaque. A homologação do Overtraining Pay vem logo depois deste cartão: embaixo numa coluna só, ao lado
+ * (abrindo a coluna do meio) nas três colunas. O Manual está
  * sempre ligado. A chave Pix é DADO PESSOAL: a API só devolve `chaveMascarada`; o que se digita vive só no estado deste
  * formulário (e no da prévia, em memória) e some ao salvar (o formulário nasce de novo pela `versao`). Ler exige
  * `FINANCEIRO_LER` e `ALUNO_LER`; sem `FINANCEIRO_ALTERAR`, só leitura. `comInfinitePay` falso (módulo da InfinitePay
@@ -94,7 +95,7 @@ export function CartaoFormasDeRecebimento({
   /** Subconta homologada (`ATIVA`): só então o interruptor do Overtraining Pay fica liberado. */
   overtrainingPayAtivo?: boolean;
   overtrainingPaySituacao?: SituacaoHomologacao;
-  /** A homologação do Overtraining Pay, embaixo das formas (na mesma coluna). */
+  /** A homologação do Overtraining Pay: logo depois das formas (embaixo numa coluna só; no topo da coluna do meio nas três). */
   homologacao?: ReactNode;
   /** A coluna "Integrações externas" (InfinitePay e Kiwify); nula quando nenhuma está na instalação. */
   integracoes?: ReactNode;
@@ -109,16 +110,16 @@ export function CartaoFormasDeRecebimento({
   // O que o formulário tem na tela, para a prévia. Vale só para a versão em que foi digitado: salvar ou recarregar traz outra.
   const [naTela, setNaTela] = useState<{ versao: number | null; estado: EstadoDasFormas } | null>(null);
   const estadoDaPrevia = dados ? (naTela && naTela.versao === dados.versao ? naTela.estado : estadoDasFormas(dados)) : null;
-  // Sem a homologação embaixo, as formas são o último cartão da coluna: esticam até o fim da linha nas três colunas.
+  // As formas são o único cartão da coluna delas (a homologação abre a coluna do meio): esticam até o fim da linha nas três colunas.
   const comHomologacao = comOvertrainingPay && !!homologacao;
-  const doCartao = comHomologacao ? undefined : PREENCHER_A_COLUNA;
+  const doCartao = PREENCHER_A_COLUNA;
 
   let cartao: ReactNode;
   if (!podeLer || !dados) {
     // Sem as formas (sem permissão de ver alunos, carregando ou com erro), as configurações das integrações seguem à mão.
     cartao = (
       <>
-        <Cartao titulo={TITULO} descricao={podeLer ? DESCRICAO : undefined} style={doCartao} preencher={!comHomologacao}>
+        <Cartao titulo={TITULO} descricao={podeLer ? DESCRICAO : undefined} style={doCartao} preencher>
           {!podeLer
             ? <Texto variante="suave">Para ver as formas de recebimento, o seu perfil precisa também da permissão de ver alunos. Peça a um administrador da consultoria.</Texto>
             : erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : <Esqueleto />}
@@ -126,7 +127,7 @@ export function CartaoFormasDeRecebimento({
       </>
     );
   } else if (!podeAlterar) {
-    cartao = <Leitura dados={dados} comInfinitePay={comInfinitePay} comOvertrainingPay={comOvertrainingPay} style={doCartao} preencher={!comHomologacao} />;
+    cartao = <Leitura dados={dados} comInfinitePay={comInfinitePay} comOvertrainingPay={comOvertrainingPay} style={doCartao} preencher />;
   } else {
     // A chave do formulário é a versão: salvar ou recarregar traz outra versão e o formulário nasce de novo, sem resto de digitação.
     cartao = (
@@ -134,7 +135,8 @@ export function CartaoFormasDeRecebimento({
         key={dados.versao ?? 'novo'}
         dados={dados}
         style={doCartao}
-        preencher={!comHomologacao}
+        preencher
+        homologacaoAoLado={tresColunas}
         comInfinitePay={comInfinitePay}
         infinitePayConfigurada={infinitePayConfigurada}
         comOvertrainingPay={comOvertrainingPay}
@@ -151,7 +153,8 @@ export function CartaoFormasDeRecebimento({
   return (
     <ColunasDoRecebimento
       tresColunas={tresColunas}
-      formas={<>{cartao}{comHomologacao ? homologacao : null}</>}
+      formas={cartao}
+      homologacao={comHomologacao ? homologacao : null}
       integracoes={integracoes}
       previa={podeLer ? (
         <PreviaDoRecebimento
@@ -204,6 +207,7 @@ function Formulario({
   dados,
   style,
   preencher,
+  homologacaoAoLado,
   comInfinitePay,
   infinitePayConfigurada,
   comOvertrainingPay,
@@ -217,6 +221,8 @@ function Formulario({
   dados: FormasDeRecebimento;
   style?: StyleProp<ViewStyle>;
   preencher?: boolean;
+  /** Nas três colunas a homologação fica ao lado deste cartão, não embaixo: a frase que aponta para ela diz onde. */
+  homologacaoAoLado: boolean;
   comInfinitePay: boolean;
   infinitePayConfigurada: boolean | undefined;
   comOvertrainingPay: boolean;
@@ -381,7 +387,7 @@ function Formulario({
             titulo="Overtraining Pay"
             descricao={overtrainingPayAtivo
               ? 'Principal · No aplicativo. O aluno paga com Pix na hora, pelo QR Code, no aplicativo, ou com cartão na página de pagamento, com baixa automática.'
-              : 'Principal · No aplicativo. Conclua a homologação e a cobrança de teste, logo abaixo, para habilitar esta opção.'}
+              : `Principal · No aplicativo. Conclua a homologação e a cobrança de teste, ${homologacaoAoLado ? 'ao lado' : 'logo abaixo'}, para habilitar esta opção.`}
             interruptor={{
               valor: estado.overtrainingPay,
               desabilitado: !overtrainingPayAtivo,

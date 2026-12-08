@@ -6,8 +6,10 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 /**
  * Mural da equipe de 19/11 (D5 de `docs/planos/comunidade-19-11.md`): barra única (seletor do mural com "Gerenciar grupos",
  * Avisos | Alunos, busca e Filtros), "Configurações do mural" com "Quem publica" e "Grupos", "Fixados" e "Enquetes
- * abertas" numa coluna à direita a partir de 1280 px de área (no topo do feed abaixo disso), o tipo e o "Fixado" em selo,
- * os comentários em frase e a "Nova publicação" com o texto novo. API simulada nos formatos reais; só dados fictícios.
+ * abertas", o tipo e o "Fixado" em selo, os comentários em frase e a "Nova publicação" com o texto novo. Sem faixa vazia
+ * (08/12, `dominio/arranjoDoMuralDaEquipe`): no celular os destaques ficam no topo do feed; no notebook (1280), numa coluna
+ * à direita do mural da aba; em tela larga (1920) os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor
+ * "Publicações", com os destaques no topo do de Avisos. API simulada nos formatos reais; só dados fictícios.
  */
 const BASE: PostDoMural = {
   id: 'x', autorId: 'u1', autorNome: 'Treinadora Teste', autorApelido: null, autorEhAluno: false, autorFotoUrl: null, texto: '',
@@ -67,8 +69,12 @@ const fonteDe = (page: Page, texto: string) =>
 for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const) {
   test.describe(`mural da equipe (19/11) em ${largura} px`, () => {
     test.use({ viewport: { width: largura, height: altura } });
-    // 1920 com o menu aberto deixa ~1624 px de área: a coluna aparece. 1280 deixa ~984: os blocos ficam no topo do feed.
-    const comColuna = largura >= 1920;
+    // 1920 com o menu aberto deixa ~1610 px de área: os dois murais lado a lado. 1280 deixa ~970: o mural da aba e a coluna
+    // de destaques à direita. 390: os destaques no topo do feed.
+    const doisMurais = largura >= 1920;
+    const comColuna = !doisMurais && largura >= 1280;
+    /** O mural de Avisos na tela: a coluna única, ou o da esquerda quando são dois. */
+    const muralDeAvisos = (page: Page) => page.getByTestId(doisMurais ? 'mural-de-avisos' : 'coluna-das-publicacoes');
 
     test('barra única com o seletor e "Gerenciar grupos"; selos do tipo e "Fixado"; comentários e votos em frase', async ({ page }) => {
       const api = await abrirMural(page);
@@ -77,17 +83,23 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
       await expect(seletor.getByRole('radio', { name: POD.nome })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Gerenciar grupos' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Grupos', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toBeVisible();
+      // Com os dois murais na tela não há o que escolher em "Publicações": cada um tem o seu título.
+      await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(doisMurais ? 0 : 1);
+      if (doisMurais) {
+        await expect(page.getByTestId('mural-de-avisos').getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
+        await expect(page.getByTestId('mural-de-alunos').getByRole('heading', { level: 2, name: 'Alunos', exact: true })).toBeVisible();
+        await expect(page.getByTestId('mural-de-alunos').getByText(CONVERSA.texto)).toBeVisible();
+      }
       await expect(page.getByRole('searchbox', { name: 'Buscar na comunidade' })).toBeVisible();
       if (largura >= 1920) {
-        // Com área folgada a barra é uma linha só: o seletor, as abas, a busca e o Filtros na mesma altura. Em 1280 (área
-        // de ~984 px) com dois grupos ela quebra em duas: seletor e abas em cima, busca e Filtros embaixo.
+        // Com área folgada a barra é uma linha só: o seletor, a busca e o Filtros na mesma altura. Em 1280 (área
+        // de ~970 px) com dois grupos ela quebra em duas: seletor e abas em cima, busca e Filtros embaixo.
         const y = async (b: ReturnType<Page['getByRole']>) => (await b.boundingBox())!.y;
         expect(Math.abs((await y(seletor)) - (await y(page.getByRole('searchbox', { name: 'Buscar na comunidade' }))))).toBeLessThanOrEqual(30);
       }
 
-      const feed = page.getByTestId('coluna-das-publicacoes');
-      // Abaixo de 1280 px de área os destaques ficam dentro do feed, no topo: o aviso aparece lá e no cartão.
+      const feed = muralDeAvisos(page);
+      // Com os destaques dentro do mural (no topo), o aviso aparece lá e no cartão.
       await expect(feed.getByText(AVISO.texto).last()).toBeVisible();
       await expect(feed.getByText('Aviso', { exact: true })).toBeVisible();
       await expect(feed.getByText('Fixado', { exact: true })).toHaveCount(1);
@@ -107,9 +119,11 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
       expect(api.errosDaPagina).toEqual([]);
     });
 
-    test(comColuna ? 'Fixados e Enquetes abertas na coluna da direita; tocar leva à publicação' : 'Fixados e Enquetes abertas no topo do feed; tocar leva à publicação', async ({ page }) => {
+    test(comColuna ? 'Fixados e Enquetes abertas na coluna da direita; tocar leva à publicação'
+      : doisMurais ? 'Avisos e Alunos lado a lado, com Fixados e Enquetes abertas no topo de Avisos; tocar leva à publicação'
+        : 'Fixados e Enquetes abertas no topo do feed; tocar leva à publicação', async ({ page }) => {
       const api = await abrirMural(page);
-      const feed = page.getByTestId('coluna-das-publicacoes');
+      const feed = muralDeAvisos(page);
       await expect(feed.getByText(CONVERSA.texto)).toHaveCount(0);
       await expect(feed.getByText(AVISO.texto).first()).toBeVisible();
       const fixados = page.getByRole('heading', { name: 'Fixados' });
@@ -122,8 +136,33 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
         const caixaDoFeed = (await feed.boundingBox())!;
         const caixaDaColuna = (await coluna.boundingBox())!;
         expect(caixaDaColuna.x).toBeGreaterThanOrEqual(caixaDoFeed.x + caixaDoFeed.width);
-        expect(caixaDoFeed.width).toBeLessThanOrEqual(720);
-        expect(caixaDoFeed.width).toBeGreaterThanOrEqual(700);
+        // O feed fica com o que cabe até a largura de leitura (800) e a coluna com o resto (340 a 460): nada sobra à direita.
+        expect(caixaDoFeed.width).toBeLessThanOrEqual(801);
+        expect(caixaDoFeed.width).toBeGreaterThanOrEqual(536);
+        expect(caixaDaColuna.width).toBeGreaterThanOrEqual(340);
+        expect(caixaDaColuna.width).toBeLessThanOrEqual(461);
+        const cabecalho = (await page.getByRole('button', { name: 'Nova publicação' }).boundingBox())!;
+        expect(Math.abs(caixaDaColuna.x + caixaDaColuna.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
+      } else if (doisMurais) {
+        // Os dois murais dividem a área por igual, de ponta a ponta; a coluna de destaques não existe (eles ficam no topo
+        // do mural de Avisos, antes da primeira publicação).
+        await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
+        const alunos = page.getByTestId('mural-de-alunos');
+        await expect(alunos.getByText(CONVERSA.texto)).toBeVisible();
+        await expect(async () => {
+          const a = (await feed.boundingBox())!;
+          const b = (await alunos.boundingBox())!;
+          const cabecalho = (await page.getByRole('button', { name: 'Nova publicação' }).boundingBox())!;
+          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+          expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+          expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
+          expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
+          const primeira = (await page.getByRole('button', { name: `Ações da publicação de ${AVISO.autorNome}` }).first().boundingBox())!;
+          const e = (await enquetes.boundingBox())!;
+          expect(e.y).toBeLessThan(primeira.y);
+          expect(e.x).toBeGreaterThanOrEqual(a.x);
+          expect(e.x + e.width).toBeLessThanOrEqual(a.x + a.width);
+        }).toPass({ timeout: 10_000 });
       } else {
         await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
         // No topo do feed, antes da primeira publicação.
@@ -153,14 +192,19 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
         await page.setViewportSize({ width: largura, height: altura });
       }
 
-      // Na aba Alunos, só as enquetes; tocar numa volta à aba Avisos e leva à publicação.
-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
-      await expect(page).toHaveURL(/[?&]mural=alunos/);
-      await expect(page.getByText(CONVERSA.texto)).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toBeVisible();
-      await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
-      await expect(page).toHaveURL(/[?&]mural=avisos/);
+      if (doisMurais) {
+        // Os dois murais já estão na tela: tocar no destaque leva à publicação, sem trocar nada.
+        await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
+      } else {
+        // Na aba Alunos, só as enquetes; tocar numa volta à aba Avisos e leva à publicação.
+        await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
+        await expect(page).toHaveURL(/[?&]mural=alunos/);
+        await expect(page.getByText(CONVERSA.texto)).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toBeVisible();
+        await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
+        await expect(page).toHaveURL(/[?&]mural=avisos/);
+      }
       const cartao = page.locator(`[id="mural-post-${ENQUETE.id}"]`);
       await expect(cartao).toBeInViewport();
       await expect(cartao).toBeFocused();
@@ -215,7 +259,9 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
       });
       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: POD.nome }).click();
       await expect(page.getByText(`Nenhum aviso, vídeo ou enquete no grupo ${POD.nome} ainda.`)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Ver publicações dos alunos' })).toBeVisible();
+      // Com os dois murais na tela o de Alunos já está ao lado (vazio também, no grupo): o atalho não aparece.
+      await expect(page.getByRole('button', { name: 'Ver publicações dos alunos' })).toHaveCount(doisMurais ? 0 : 1);
+      if (doisMurais) await expect(page.getByText(`Nenhuma conversa, dúvida ou resultado no grupo ${POD.nome} ainda.`)).toBeVisible();
       // O grupo não tem fixados nem enquetes: os destaques somem, e a coluna da direita também (sem vão ao lado do feed).
       await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toHaveCount(0);
@@ -224,10 +270,11 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
 
       falhar = true;
       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: 'Geral' }).click();
-      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+      // Cada mural na tela tem o seu erro e o seu "Tentar de novo" (o de Avisos vem primeiro).
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(doisMurais ? 2 : 1);
       falhar = false;
-      await page.getByRole('button', { name: 'Tentar de novo' }).click();
-      await expect(page.getByTestId('coluna-das-publicacoes').getByText(AVISO.texto).last()).toBeVisible();
+      await page.getByRole('button', { name: 'Tentar de novo' }).first().click();
+      await expect(muralDeAvisos(page).getByText(AVISO.texto).last()).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
   });
@@ -245,13 +292,14 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
       await tema(page, t);
       const nome = (n: string) => `${n}-${t.toLowerCase()}-${largura}`;
       await abrirMural(page);
-      await expect(page.getByTestId('coluna-das-publicacoes').getByText(AVISO.texto).last()).toBeVisible();
+      await expect(page.getByText(AVISO.texto).last()).toBeVisible();
       await capturar(page, nome('avisos'));
-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
+      // Em 1920 os dois murais já estão na tela (não há "Publicações" a trocar).
+      if (largura < 1920) await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
       await expect(page.getByText(CONVERSA.texto)).toBeVisible();
       await capturar(page, nome('alunos'));
       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: POD.nome }).click();
-      await page.getByRole('radio', { name: 'Avisos', exact: true }).click();
+      if (largura < 1920) await page.getByRole('radio', { name: 'Avisos', exact: true }).click();
       await expect(page.getByText(`Nenhum aviso, vídeo ou enquete no grupo ${POD.nome} ainda.`)).toBeVisible();
       await capturar(page, nome('grupo-vazio'));
       await page.getByRole('button', { name: 'Configurações do mural' }).click();
