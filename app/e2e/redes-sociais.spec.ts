@@ -403,7 +403,10 @@ for (const largura of [390, 1280]) {
     for (const [nome, identificador] of linhas) {
       const linha = linhaDe(page, nome, identificador);
       await expect(linha).toHaveText(identificador);
+      // O quadrado neon da marca é só desenho: escondido do leitor de tela, que continua lendo o nome da linha.
+      await expect(linha.locator(':scope > [aria-hidden="true"]')).toHaveCount(1);
       const caixa = await alvoDe44(linha);
+      expect(caixa.height).toBeLessThanOrEqual(48);
       expect(caixa.y).toBeGreaterThan(anterior);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
       anterior = caixa.y;
