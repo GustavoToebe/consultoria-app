@@ -43,14 +43,16 @@ public class ContratoPublicoAcoes {
     private final PagamentosDoAluno pagamentos;
     private final MarcaService marcas;
     private final Auditoria auditoria;
+    private final RenderizadorPdfContrato renderizadorPdf;
 
     public ContratoPublicoAcoes(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, PagamentosDoAluno pagamentos,
-                                MarcaService marcas, Auditoria auditoria) {
+                                MarcaService marcas, Auditoria auditoria, RenderizadorPdfContrato renderizadorPdf) {
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.pagamentos = pagamentos;
         this.marcas = marcas;
         this.auditoria = auditoria;
+        this.renderizadorPdf = renderizadorPdf;
     }
 
     /** O CPF digitado não é o do responsável cadastrado: 422 {@code CPF_NAO_CONFERE}; quem chama conta a tentativa. */
@@ -69,12 +71,16 @@ public class ContratoPublicoAcoes {
         return new ContratoPublicoConsulta(marcas.marca(TenantContext.get()), c.getTitulo());
     }
 
-    /** O contrato inteiro, só com o CPF conferido: texto no modelo, {@code temArquivo} no PDF. */
+    /** O contrato inteiro, só com o CPF conferido: texto no modelo, {@code temArquivo} e {@code paginasPdf} no PDF. */
     @Transactional(readOnly = true)
     public ContratoPublicoAberto abrir(String hash, String cpf) {
         ContratoAluno c = vigente(contratos.findByLinkHash(hash));
         conferirCpf(c, cpf);
-        return new ContratoPublicoAberto(c.getTitulo(), c.getOrigem(), c.getTexto(), c.getOrigem() == Origem.PDF, c.getSha256());
+        Integer paginasPdf = c.getOrigem() == Origem.PDF
+                ? arquivos.findById(c.getId()).map(a -> renderizadorPdf.contarPaginasOuNulo(a.getBytes())).orElse(null)
+                : null;
+        return new ContratoPublicoAberto(c.getTitulo(), c.getOrigem(), c.getTexto(), c.getOrigem() == Origem.PDF,
+                c.getSha256(), paginasPdf);
     }
 
     /** Os bytes do PDF do próprio contrato, só com o CPF conferido. Contrato de modelo = o mesmo 404. */
@@ -86,6 +92,16 @@ public class ContratoPublicoAcoes {
             throw linkInvalido();
         }
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoPublicoAcoes::linkInvalido);
+    }
+
+    /** Página do PDF do contrato público renderizada em PNG, só com o CPF conferido. */
+    @Transactional(readOnly = true)
+    public byte[] paginaPdf(String hash, String cpf, Integer pagina) {
+        byte[] pdf = arquivo(hash, cpf);
+        if (pagina == null) {
+            throw new NaoEncontradoException("Página do contrato não encontrada.");
+        }
+        return renderizadorPdf.renderizarPagina(pdf, pagina);
     }
 
     /**

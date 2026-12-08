@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.contratos.ContratoDtos.ArquivarModeloRequest;
+import br.com.treinos.api.contratos.ContratoDtos.ImportarDocxResponse;
 import br.com.treinos.api.contratos.ContratoDtos.ModeloRequest;
 import br.com.treinos.api.contratos.ContratoDtos.ModeloResponse;
 import br.com.treinos.api.contratos.ContratoDtos.PreviaDoModelo;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,7 +31,8 @@ import java.util.UUID;
 public class ContratoModeloService {
 
     static final int NOME_MAXIMO = 80;
-    static final int TEXTO_MAXIMO = 50_000;
+    static final int TEXTO_MAXIMO = 100_000;
+    private static final Set<String> MODALIDADES_ACEITAS = Set.of("RECORRENTE", "PARCELADO_FIXO", "SALDO_ABERTO", "AVISTA");
     private static final UUID NINGUEM = new UUID(0L, 0L);
 
     private final ContratoModeloRepository modelos;
@@ -53,7 +56,7 @@ public class ContratoModeloService {
         }
         ContratoModelo novo;
         try {
-            novo = modelos.saveAndFlush(new ContratoModelo(d.nome(), d.texto(), agora()));
+            novo = modelos.saveAndFlush(new ContratoModelo(d.nome(), d.texto(), d.modalidadeSugerida(), agora()));
         } catch (DataIntegrityViolationException e) {
             throw traduzir(e);
         }
@@ -75,7 +78,7 @@ public class ContratoModeloService {
         if (modelos.nomeEmUso(d.nome(), id)) {
             throw nomeEmUso();
         }
-        boolean mudou = m.alterar(d.nome(), d.texto(), agora());
+        boolean mudou = m.alterar(d.nome(), d.texto(), d.modalidadeSugerida(), agora());
         try {
             m = modelos.saveAndFlush(m);
         } catch (DataIntegrityViolationException e) {
@@ -116,6 +119,11 @@ public class ContratoModeloService {
         return new PreviaDoModelo(m.getNome(), CamposDoContrato.preencher(m.getTexto(), CamposDoContrato.exemplo()));
     }
 
+    /** Importa um arquivo {@code .docx} e converte em HTML seguro sem gravar nada no banco. */
+    public ImportarDocxResponse importarDocx(String nomeArquivoOriginal, byte[] bytesDocx) {
+        return ImportadorDocxContrato.importar(nomeArquivoOriginal, bytesDocx);
+    }
+
     /** O modelo ativo para gerar contrato: de outra consultoria ou inexistente = 404; arquivado = 409. */
     ContratoModelo ativoOuErro(UUID id) {
         ContratoModelo m = modelos.findById(id).orElseThrow(ContratoModeloService::naoEncontrado);
@@ -127,7 +135,7 @@ public class ContratoModeloService {
 
     // ---- validação (mensagens fixas: o texto digitado nunca é repetido) ----
 
-    private record Dados(String nome, String texto) {
+    private record Dados(String nome, String texto, String modalidadeSugerida) {
         @Override
         public String toString() {
             return "Dados[...]";
@@ -143,10 +151,13 @@ public class ContratoModeloService {
             problemas.add(new ApiError.FieldError("nome", "O nome pode ter até " + NOME_MAXIMO + " caracteres."));
         }
         String texto = r.texto() == null ? "" : TextoDoContrato.normalizar(r.texto());
+        if (SanitizadorHtmlContrato.pareceHtml(texto)) {
+            texto = SanitizadorHtmlContrato.sanitizar(texto);
+        }
         if (texto.isBlank()) {
             problemas.add(new ApiError.FieldError("texto", "Escreva o texto do contrato."));
         } else if (texto.length() > TEXTO_MAXIMO) {
-            problemas.add(new ApiError.FieldError("texto", "O texto pode ter até 50.000 caracteres."));
+            problemas.add(new ApiError.FieldError("texto", "O texto pode ter até 100.000 caracteres."));
         } else {
             int desconhecidos = CamposDoContrato.desconhecidos(texto);
             if (desconhecidos > 0) {
@@ -154,14 +165,20 @@ public class ContratoModeloService {
                         + (desconhecidos == 1 ? " campo desconhecido" : " campos desconhecidos") + ". Use só os campos da lista."));
             }
         }
+        String modalidade = r.modalidadeSugerida() == null || r.modalidadeSugerida().isBlank()
+                ? null : r.modalidadeSugerida().strip();
+        if (modalidade != null && !MODALIDADES_ACEITAS.contains(modalidade)) {
+            problemas.add(new ApiError.FieldError("modalidadeSugerida", "Escolha uma modalidade válida."));
+        }
         if (!problemas.isEmpty()) {
             throw new ValidacaoException("Confira o modelo de contrato.", "CONTRATO_MODELO_INVALIDO", problemas);
         }
-        return new Dados(nome, texto);
+        return new Dados(nome, texto, modalidade);
     }
 
     private static ModeloResponse resposta(ContratoModelo m) {
-        return new ModeloResponse(m.getId(), m.getNome(), m.getTexto(), m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm());
+        return new ModeloResponse(m.getId(), m.getNome(), m.getTexto(), m.getModalidadeSugerida(),
+                m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm());
     }
 
     private static Instant agora() {

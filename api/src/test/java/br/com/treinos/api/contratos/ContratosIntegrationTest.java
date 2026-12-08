@@ -227,7 +227,7 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         responsavel.put("signatario", "RESPONSAVEL");
         JsonNode semResponsavel = api.post("/alunos/" + aluno + "/contratos", admin, responsavel, 422);
         assertThat(semResponsavel.get("codigo").asString()).isEqualTo("CONTRATO_INCOMPLETO");
-        assertThat(campos(semResponsavel)).containsExactlyInAnyOrder("responsavel_nome", "responsavel_cpf");
+        assertThat(campos(semResponsavel)).containsExactlyInAnyOrder("#RESPONSAVEL.NOME#", "#RESPONSAVEL.CPF#");
     }
 
     @Test
@@ -237,12 +237,12 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode previa = api.post("/alunos/" + semCpf + "/contratos/previa", admin, Map.of("modeloId", modelo.get("id").asString()), 200);
         assertThat(previa.get("podeGerar").asBoolean()).isFalse();
-        assertThat(previa.get("faltas").get(0).get("campo").asString()).isEqualTo("aluno_cpf");
+        assertThat(previa.get("faltas").get(0).get("campo").asString()).isEqualTo("#ALUNO.CPF#");
         assertThat(previa.get("texto").asString()).contains("{aluno_cpf}");
 
         JsonNode erro = api.post("/alunos/" + semCpf + "/contratos", admin, pedido(modelo, UUID.randomUUID()), 422);
         assertThat(erro.get("codigo").asString()).isEqualTo("CONTRATO_INCOMPLETO");
-        assertThat(campos(erro)).containsExactly("aluno_cpf");
+        assertThat(campos(erro)).containsExactly("#ALUNO.CPF#");
         assertThat(contar("select count(*) from contrato_aluno where aluno_id = ?::uuid", semCpf.toString())).isZero();
     }
 
@@ -419,7 +419,8 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         JsonNode comValor = modelo(admin, "Com valor " + UUID.randomUUID(), "Total {valor_total}");
         Map<String, Object> pedidoComValor = pedido(comValor, UUID.randomUUID());
         pedidoComValor.put("contratacaoId", contratacao);
-        assertThat(campos(api.post("/alunos/" + aluno + "/contratos", admin, pedidoComValor, 422))).containsExactly("valor_total");
+        assertThat(campos(api.post("/alunos/" + aluno + "/contratos", admin, pedidoComValor, 422)))
+                .containsExactly("#CONTRATACAO.VALOR_TOTAL#");
     }
 
     // ---- cancelar e prorrogar ----

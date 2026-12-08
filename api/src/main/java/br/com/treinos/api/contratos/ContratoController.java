@@ -1,7 +1,9 @@
 package br.com.treinos.api.contratos;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.contratos.ContratoAluno.Situacao;
 import br.com.treinos.api.contratos.ContratoDtos.CancelarRequest;
+import br.com.treinos.api.contratos.ContratoDtos.ContratoConsultoriaResumo;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoDetalhe;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoResumo;
 import br.com.treinos.api.contratos.ContratoDtos.GerarContratoPdfRequest;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -48,6 +51,16 @@ public class ContratoController {
     public ContratoController(ContratoService contratos, JsonMapper json) {
         this.contratos = contratos;
         this.json = json;
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping("/contratos")
+    public ResponseEntity<List<ContratoConsultoriaResumo>> listarDaConsultoria(
+            @RequestParam(required = false) Situacao situacao,
+            @RequestParam(required = false) String busca) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(contratos.listarDaConsultoria(situacao, busca));
     }
 
     @PreAuthorize(LER)
@@ -112,6 +125,12 @@ public class ContratoController {
         return pdf(contratos.arquivo(id));
     }
 
+    @PreAuthorize(LER)
+    @GetMapping("/contratos/{id}/paginas/{pagina}")
+    public ResponseEntity<byte[]> pagina(@PathVariable UUID id, @PathVariable int pagina) {
+        return png(contratos.paginaPdf(id, pagina));
+    }
+
     /** PDF de contrato é dado pessoal: nunca em cache nem farejado como outro tipo. */
     static ResponseEntity<byte[]> pdf(byte[] bytes) {
         return ResponseEntity.ok()
@@ -119,6 +138,15 @@ public class ContratoController {
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"contrato.pdf\"")
+                .body(bytes);
+    }
+
+    /** Página renderizada de PDF de contrato: nunca em cache nem farejada como outro tipo. */
+    static ResponseEntity<byte[]> png(byte[] bytes) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
                 .body(bytes);
     }
 
