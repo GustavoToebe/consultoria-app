@@ -7,11 +7,11 @@ import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simu
  * Folha da pasta (pedido de 27/11, sobre o bloco F de `docs/planos/atualizacao-pasta-e-questionarios.md`): o título é a
  * pasta pelo período ("Pasta de 16/11 a 30/11"), nunca o nome técnico; uma linha de situação com um selo só ("Vigente" ou
  * "Vencida há N dias") e o período com a duração; à direita "Finalizar pasta", ⓘ e ⋯. Abas Treino · Dieta · Mobilidade
- * com a contagem e o "+ Novo …" na mesma linha; cada plano com o selo logo depois do nome. A publicação mora no rodapé
+ * com a contagem e o "+ Novo …" da aba no cabeçalho de "Planos desta pasta" (08/12: fora da linha das abas); cada plano com o selo logo depois do nome. A publicação mora no rodapé
  * fixo, só com alteração para publicar: "N alterações para publicar" (abre a lista com o nome que o aluno vai ver),
  * "Quando o aluno vê" (Agora · Agendar), "Avisar o aluno" e "Publicar alterações (N)". As capturas (390 e 1280, claro e
  * escuro: vigente com 1 rascunho e rodapé, vencida, sem alterações e sem rodapé, e o seletor do questionário fechado e
- * aberto pelo "Trocar" do cartão da atualização) saem do último bloco, na pasta
+ * aberto pelo "Trocar questionário" do cartão da atualização) saem do último bloco, na pasta
  * `E2E_CAPTURAS`. Só dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -126,11 +126,17 @@ for (const largura of [390, 1280]) {
       await expect(lista.getByText('Hoje na lista: Importada da planilha (rascunho)')).toBeVisible();
       await expect(lista.getByText('Treino do Plano 17', { exact: true })).toBeVisible();
       await lista.getByRole('button', { name: 'Fechar', exact: true }).click();
-      // Abas com a contagem e o "+ Novo" na mesma linha, com o rótulo da aba.
+      // Abas com a contagem; o "+ Novo" no cabeçalho do cartão, com o rótulo da aba, acima da linha das abas e com folga
+      // (08/12: na linha das abas ele encostava na divisória).
       await expect(folha.getByRole('tab', { name: 'Treino (1)' })).toHaveAttribute('aria-selected', 'true');
-      await expect(folha.getByRole('button', { name: 'Novo treino', exact: true })).toBeVisible();
+      const novoTreino = folha.getByRole('button', { name: 'Novo treino', exact: true });
+      await expect(novoTreino).toBeVisible();
+      const [novo, abas] = [await novoTreino.boundingBox(), await folha.getByRole('tablist').boundingBox()];
+      expect(novo!.y + novo!.height + 8).toBeLessThanOrEqual(abas!.y);
+      expect(novo!.height).toBeGreaterThanOrEqual(44);
       await folha.getByRole('tab', { name: 'Dieta (1)' }).click();
       await expect(folha.getByRole('button', { name: 'Nova dieta', exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Novo treino', exact: true })).toHaveCount(0);
       await expect(folha.getByRole('tabpanel', { name: 'Dieta (1)' }).getByText('Rascunho', { exact: true })).toBeVisible();
       await folha.getByRole('tab', { name: 'Treino (1)' }).click();
       await expect(folha.getByRole('tabpanel', { name: 'Treino (1)' }).getByText('Alterações não publicadas', { exact: true })).toBeVisible();
@@ -188,7 +194,7 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('atualização enviada: selo "Enviada · para revisar", "Revisar atualização" é o primário e o Publicar vira secundário', async ({ page }) => {
+    test('atualização enviada: selo "Para revisar" (o da tela de Atualizações), "Revisar atualização" é o primário e o Publicar vira secundário', async ({ page }) => {
       const { errosDaPagina } = await abrir(page, { planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
@@ -197,7 +203,7 @@ for (const largura of [390, 1280]) {
       await expect(publicar).toBeEnabled();
       expect(await fundo(publicar)).toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
       expect(await fundo(revisar)).not.toBe(await fundo(publicar));
-      await expect(folha.getByText('Enviada · para revisar', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Para revisar', { exact: true })).toBeVisible();
       await expect(folha.getByText('26/11/2026', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Abrir atualização', exact: true })).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
@@ -207,7 +213,7 @@ for (const largura of [390, 1280]) {
       const REVISADA: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', feedback: { texto: 'Boa!', em: '2026-11-27T10:00:00Z', editadoEm: null, naoLido: true } };
       const estados = [
         { atualizacao: ABERTA, selo: 'Aguardando envio', data: '30/11/2026 · em 3 dias', acao: 'Ver questionário do período', feedback: false },
-        { atualizacao: ATUALIZACAO, selo: 'Enviada · para revisar', data: '26/11/2026', acao: 'Revisar atualização', feedback: false },
+        { atualizacao: ATUALIZACAO, selo: 'Para revisar', data: '26/11/2026', acao: 'Revisar atualização', feedback: false },
         { atualizacao: REVISADA, selo: 'Revisada', data: '26/11/2026', acao: 'Ver atualização', feedback: true },
       ];
       for (const e of estados) {
@@ -217,7 +223,9 @@ for (const largura of [390, 1280]) {
         });
         await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
         const folha = page.getByRole('dialog', { name: TITULO });
+        // Selo em pílula nos três estados (o neutro também: sem fundo ele parecia texto solto, 08/12).
         await expect(folha.getByText(e.selo, { exact: true })).toBeVisible();
+        expect(await fundo(folha.getByText(e.selo, { exact: true }).locator('..'))).not.toBe('rgba(0, 0, 0, 0)');
         await expect(folha.getByText(e.data, { exact: true })).toBeVisible();
         await expect(folha.getByText('Padrão', { exact: false }).first()).toBeVisible();
         await expect(folha.getByText('(o mesmo do aluno)')).toBeVisible();
@@ -226,9 +234,14 @@ for (const largura of [390, 1280]) {
         await expect(folha.getByText('Questionário', { exact: true })).toHaveCount(1);
         await expect(folha.getByText('Questionário deste período')).toHaveCount(0);
         await expect(folha.getByText('Enviado · o aluno ainda não leu')).toHaveCount(e.feedback ? 1 : 0);
-        const [botao, trocar] = [await folha.getByRole('button', { name: e.acao, exact: true }).boundingBox(), await folha.getByRole('button', { name: 'Trocar questionário do período' }).boundingBox()];
+        // "Trocar questionário" é um secundário de verdade (o fundo do "Finalizar pasta", 08/12), com a altura do botão da ação.
+        const botaoTrocar = folha.getByRole('button', { name: 'Trocar questionário deste período' });
+        await expect(botaoTrocar).toBeVisible();
+        await expect(botaoTrocar).toHaveText('Trocar questionário');
+        expect(await fundo(botaoTrocar)).toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
+        const [botao, trocar] = [await folha.getByRole('button', { name: e.acao, exact: true }).boundingBox(), await botaoTrocar.boundingBox()];
         expect(botao?.height).toBeGreaterThanOrEqual(44);
-        expect(trocar?.height).toBeGreaterThanOrEqual(44);
+        expect(trocar?.height).toBe(botao?.height);
         expect(errosDaPagina).toEqual([]);
       }
     });
@@ -244,7 +257,7 @@ for (const largura of [390, 1280]) {
       });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
-      await folha.getByRole('button', { name: 'Trocar questionário do período' }).click();
+      await folha.getByRole('button', { name: 'Trocar questionário deste período' }).click();
       await page.getByRole('option', { name: outro.nome, exact: true }).click();
       await expect(page.getByText('Questionário atualizado.')).toBeVisible();
       const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/questionario`);
@@ -417,7 +430,7 @@ for (const largura of [390, 1280]) {
         await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
         const folha = page.getByRole('dialog', { name: TITULO });
         const verQuestionario = folha.getByRole('button', { name: 'Ver questionário do período', exact: true });
-        const seletor = folha.getByRole('button', { name: 'Trocar questionário do período' });
+        const seletor = folha.getByRole('button', { name: 'Trocar questionário deste período' });
         await expect(verQuestionario).toBeVisible();
         await expect(seletor).toBeVisible();
         await seletor.scrollIntoViewIfNeeded();
