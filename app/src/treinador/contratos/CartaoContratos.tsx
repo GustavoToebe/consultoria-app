@@ -1,13 +1,14 @@
-import { Ellipsis, FilePlus } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listarContratosDoAluno, renovarLinkDoContrato, type ContratoDetalhe, type ContratoResumo, type LinkDoResponsavel } from '../../api/contratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { acoesDoContrato, rotuloDoSignatario, seloDoContrato } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco } from '../../tema/tokens';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -16,14 +17,17 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
+import { Selo } from '../../ui/Selo';
+import { Texto } from '../../ui/Texto';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useCarregar } from '../../ui/useCarregar';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { FolhaDoContrato, useComprovanteDaEquipe } from './FolhaDoContrato';
+import { ConteudoDoContrato, FolhaDoContrato, useComprovanteDaEquipe } from './FolhaDoContrato';
 import { FolhaGerarContrato } from './FolhaGerarContrato';
 import { FolhaLinkDoResponsavel, PainelCancelarContrato, PainelProrrogarContrato } from './PaineisDoContrato';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
+const LARGURA_MESTRE_DETALHE = 1024;
 const dia = (iso: string) => dataParaTela(dataEmBrasilia(iso));
 const metadados = (c: ContratoResumo) => [
   // O par de 16 a 17 anos são duas linhas (S1): quem assina cada uma.
@@ -35,23 +39,33 @@ const metadados = (c: ContratoResumo) => [
 ].join(' · ');
 
 /**
- * Contratos do aluno na ficha (aba Ficha, tela B; `CONTRATO_LER` e a chave ligada, `dominio/fichaDoAluno`). Gerar com
- * `CONTRATO_ALTERAR` (aluno não anonimizado; inativo, desabilitado com o motivo), "Ver" o contrato e, no ⋯, o comprovante, o
- * prorrogar e o cancelar (`acoesDoContrato`). O 503 `CONTRATOS_INDISPONIVEL` só mostra o vazio. Contrato do responsável (passo 4):
- * o link aparece uma vez depois de gerar e de "Gerar novo link do responsável" (`FolhaLinkDoResponsavel`).
+ * Contratos do aluno na aba Contratos da ficha (`CONTRATO_LER` e a chave ligada).
+ * Em telas largas (`>= 1024px`), exibe layout mestre-detalhe: lista de contratos à esquerda + detalhe completo
+ * com documento/PDF embutido à direita. No celular (`< 1024px`), lista com abertura em `FolhaDoContrato`.
  */
-export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento }: {
-  alunoId: string; alunoNome: string; ativo: boolean; anonimizado: boolean;
+export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento, pedidoDeGeracao }: {
+  alunoId: string;
+  alunoNome: string;
+  ativo: boolean;
+  anonimizado: boolean;
   /** Da ficha, para a nota de quem assina no menor; ausente = só a nota geral. */
   dataNascimento?: string | null;
+  /** Pedido externo (ex.: `?gerarContrato=1` vindo da contratação) para abrir a folha de geração. */
+  pedidoDeGeracao?: { vez: number; contratacaoId: string | null };
 }) {
   const { pode } = useSessao();
+  const { cores } = useTema();
   const { avisar } = useAviso();
+  const { width } = useWindowDimensions();
+  const mestreDetalhe = width >= LARGURA_MESTRE_DETALHE;
   const lista = useCarregar(`contratos-do-aluno:${alunoId}`, () => listarContratosDoAluno(alunoId));
   const desligado = codigoApi(lista.erro) === 'CONTRATOS_INDISPONIVEL';
   // Mais novo primeiro; no par, o do aluno antes do do responsável.
   const contratos = [...(lista.dados ?? [])].sort((a, b) => b.geradoEm.localeCompare(a.geradoEm) || a.signatario.localeCompare(b.signatario));
   const [gerar, setGerar] = useState(false);
+  const [contratacaoInicialId, setContratacaoInicialId] = useState<string | null>(null);
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  const [geracaoDetalhe, setGeracaoDetalhe] = useState(0);
   const [ver, setVer] = useState<ContratoResumo | null>(null);
   const [menu, setMenu] = useState<ContratoResumo | null>(null);
   const [cancelar, setCancelar] = useState<ContratoResumo | null>(null);
@@ -61,17 +75,38 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   const comprovante = useComprovanteDaEquipe(alunoNome);
   const podeGerar = pode('CONTRATO_ALTERAR') && !anonimizado && !desligado;
 
+  // Abre a folha de geração automaticamente quando pedido externamente (`?gerarContrato=1`).
+  const vezVista = useRef(0);
+  useEffect(() => {
+    if (!pedidoDeGeracao || pedidoDeGeracao.vez === 0 || pedidoDeGeracao.vez === vezVista.current) return;
+    vezVista.current = pedidoDeGeracao.vez;
+    if (!podeGerar || !ativo) return;
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      setContratacaoInicialId(pedidoDeGeracao.contratacaoId ?? null);
+      setGerar(true);
+    });
+    return () => { vivo = false; };
+  }, [pedidoDeGeracao, podeGerar, ativo]);
+
+  const selecionado = contratos.find((c) => c.id === selecionadoId) ?? contratos[0] ?? null;
+
+  const recarregarTudo = () => {
+    lista.recarregar();
+    setGeracaoDetalhe((g) => g + 1);
+  };
+
   /** Troca o código (o anterior deixa de valer) e o mostra uma vez. */
   const renovarLink = (contratoId: string) => {
     if (renovando) return;
     setRenovando(true);
     renovarLinkDoContrato(contratoId).then(
-      // A folha do link só abre depois de o histórico assentar (a de onde veio pode ainda estar voltando a entrada dela).
-      (novo) => { setRenovando(false); lista.recarregar(); depoisDeFecharAsFolhas(() => setLink(novo)); },
+      (novo) => { setRenovando(false); recarregarTudo(); depoisDeFecharAsFolhas(() => setLink(novo)); },
       (e: unknown) => {
         setRenovando(false);
         const codigo = codigoApi(e);
-        if (codigo === 'CONTRATO_SEM_LINK' || codigo === 'CONTRATO_NAO_PENDENTE') { lista.recarregar(); avisar(textoDoErro(e), 'atencao'); return; }
+        if (codigo === 'CONTRATO_SEM_LINK' || codigo === 'CONTRATO_NAO_PENDENTE') { recarregarTudo(); avisar(textoDoErro(e), 'atencao'); return; }
         avisar(erroDeConexao(e) ? SEM_INTERNET : textoDoErro(e), 'perigo');
       },
     );
@@ -79,7 +114,9 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
   const aoGerado = (c: ContratoDetalhe) => {
     setGerar(false);
-    lista.recarregar();
+    setContratacaoInicialId(null);
+    setSelecionadoId(c.id);
+    recarregarTudo();
     if (!c.link) { avisar('Contrato gerado. O aluno já pode assinar no app.', 'sucesso'); return; }
     const novo = c.link;
     depoisDeFecharAsFolhas(() => setLink(novo));
@@ -93,57 +130,178 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
     else if (id === 'cancelar') setCancelar(c);
   };
 
-  const corpo = () => {
-    if (desligado) return <Vazio texto="Nenhum contrato gerado." />;
-    if (lista.erro && !lista.dados) return <MensagemErro texto={erroDeConexao(lista.erro) ? 'Confira a internet e tente de novo.' : textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
-    if (!lista.dados) return <Esqueleto texto="Carregando os contratos" cartoes={1} />;
-    if (contratos.length === 0) return <Vazio texto="Nenhum contrato gerado." />;
+  const abrirGeracao = () => {
+    setContratacaoInicialId(null);
+    setGerar(true);
+  };
+
+  const botaoGerar = podeGerar ? (
+    <Botao rotulo="Gerar contrato" tipo="acao" Icone={FilePlus} desabilitado={!ativo} motivo="Aluno inativo. Reative para gerar um contrato." aoTocar={abrirGeracao} />
+  ) : undefined;
+
+  const paineis = (
+    <>
+      {gerar ? (
+        <FolhaGerarContrato
+          alunoId={alunoId}
+          dataNascimento={dataNascimento}
+          contratacaoInicialId={contratacaoInicialId}
+          aoFechar={() => { setGerar(false); setContratacaoInicialId(null); }}
+          aoGerado={aoGerado}
+        />
+      ) : null}
+      {ver ? (
+        <FolhaDoContrato
+          contratoId={ver.id}
+          alunoNome={alunoNome}
+          aoFechar={() => setVer(null)}
+          aoGerarNovoLink={acoesDoContrato(ver, pode).some((a) => a.id === 'novoLink') ? () => { const id = ver.id; setVer(null); renovarLink(id); } : undefined}
+          aoProrrogar={acoesDoContrato(ver, pode).some((a) => a.id === 'prorrogar') ? () => { const c = ver; setVer(null); setProrrogar(c); } : undefined}
+          aoCancelar={acoesDoContrato(ver, pode).some((a) => a.id === 'cancelar') ? () => { const c = ver; setVer(null); setCancelar(c); } : undefined}
+        />
+      ) : null}
+      {link ? (
+        <FolhaLinkDoResponsavel
+          link={link}
+          aoFechar={() => setLink(null)}
+          aoGerarNovo={link.codigo ? undefined : () => { const id = link.contratoId; setLink(null); renovarLink(id); }}
+        />
+      ) : null}
+      {menu ? (
+        <FolhaDeAcoes
+          titulo={menu.titulo}
+          aoFechar={() => setMenu(null)}
+          acoes={acoesDoContrato(menu, pode).map((a) => ({ rotulo: a.rotulo, perigo: a.perigo, aoTocar: () => acaoDoMenu(menu, a.id) }))}
+        />
+      ) : null}
+      {cancelar ? <PainelCancelarContrato contrato={cancelar} aoFechar={() => setCancelar(null)} aoMudar={recarregarTudo} /> : null}
+      {prorrogar ? <PainelProrrogarContrato contrato={prorrogar} aoFechar={() => setProrrogar(null)} aoMudar={recarregarTudo} /> : null}
+    </>
+  );
+
+  if (desligado) {
     return (
+      <Cartao titulo="Contratos">
+        <Vazio Icone={FileSignature} texto="Nenhum contrato gerado." />
+        {paineis}
+      </Cartao>
+    );
+  }
+
+  if (lista.erro && !lista.dados) {
+    return (
+      <Cartao titulo="Contratos" acoes={botaoGerar}>
+        <MensagemErro texto={erroDeConexao(lista.erro) ? SEM_INTERNET : textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} />
+        {paineis}
+      </Cartao>
+    );
+  }
+
+  if (!lista.dados) {
+    return (
+      <Cartao titulo="Contratos" acoes={botaoGerar}>
+        <Esqueleto texto="Carregando os contratos" cartoes={1} />
+        {paineis}
+      </Cartao>
+    );
+  }
+
+  if (contratos.length === 0) {
+    return (
+      <Cartao titulo="Contratos" acoes={botaoGerar}>
+        <Vazio Icone={FileSignature} texto="Nenhum contrato gerado para este aluno." />
+        {paineis}
+      </Cartao>
+    );
+  }
+
+  if (mestreDetalhe && selecionado) {
+    const acoesSel = acoesDoContrato(selecionado, pode);
+    return (
+      <View style={estilos.mestreDetalhe}>
+        <View style={estilos.colunaLista}>
+          <Cartao titulo={`Contratos (${contratos.length})`} acoes={botaoGerar}>
+            <View style={estilos.listaMestre}>
+              {contratos.map((c) => {
+                const ativoItem = c.id === selecionado.id;
+                const selo = seloDoContrato(c);
+                return (
+                  <Pressable
+                    key={c.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ativoItem }}
+                    onPress={() => setSelecionadoId(c.id)}
+                    style={({ pressed }) => [
+                      estilos.itemMestre,
+                      {
+                        backgroundColor: ativoItem ? cores.superficie2 : cores.superficie,
+                        borderColor: ativoItem ? cores.acao : cores.divisor,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={estilos.topoItem}>
+                      <Texto variante="rotulo" numberOfLines={2} style={estilos.tituloItem}>{c.titulo}</Texto>
+                      <Selo texto={selo.texto} tipo={selo.tipo} />
+                    </View>
+                    <Texto variante="pequeno" numberOfLines={2}>{metadados(c)}</Texto>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Cartao>
+        </View>
+        <View style={estilos.colunaDetalhe}>
+          <Cartao titulo={selecionado.titulo}>
+            <ConteudoDoContrato
+              contratoId={selecionado.id}
+              alunoNome={alunoNome}
+              geracao={geracaoDetalhe}
+              aoGerarNovoLink={acoesSel.some((a) => a.id === 'novoLink') ? () => renovarLink(selecionado.id) : undefined}
+              aoProrrogar={acoesSel.some((a) => a.id === 'prorrogar') ? () => setProrrogar(selecionado) : undefined}
+              aoCancelar={acoesSel.some((a) => a.id === 'cancelar') ? () => setCancelar(selecionado) : undefined}
+            />
+          </Cartao>
+        </View>
+        {paineis}
+      </View>
+    );
+  }
+
+  return (
+    <Cartao titulo="Contratos" acoes={botaoGerar}>
       <ListaDeLinhas>
         {contratos.map((c) => {
           const selo = seloDoContrato(c);
           const acoes = acoesDoContrato(c, pode);
           return (
-            <LinhaDaLista key={c.id} titulo={c.titulo} metadados={metadados(c)} selos={[selo]}
+            <LinhaDaLista
+              key={c.id}
+              titulo={c.titulo}
+              metadados={metadados(c)}
+              selos={[selo]}
               acoes={(
                 <View style={estilos.acoes}>
                   <Botao rotulo="Ver" rotuloAcessivel={`Ver contrato ${c.titulo}`} tipo="secundario" aoTocar={() => setVer(c)} />
                   {acoes.length ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações do contrato ${c.titulo}`} aoTocar={() => setMenu(c)} /> : null}
                 </View>
-              )} />
+              )}
+            />
           );
         })}
       </ListaDeLinhas>
-    );
-  };
-
-  return (
-    <Cartao titulo="Contratos"
-      acoes={podeGerar ? (
-        <Botao rotulo="Gerar contrato" tipo="acao" Icone={FilePlus} desabilitado={!ativo} motivo="Aluno inativo. Reative para gerar um contrato." aoTocar={() => setGerar(true)} />
-      ) : undefined}>
-      {corpo()}
-      {gerar ? (
-        <FolhaGerarContrato alunoId={alunoId} dataNascimento={dataNascimento} aoFechar={() => setGerar(false)} aoGerado={aoGerado} />
-      ) : null}
-      {ver ? (
-        <FolhaDoContrato contratoId={ver.id} alunoNome={alunoNome} aoFechar={() => setVer(null)}
-          aoGerarNovoLink={acoesDoContrato(ver, pode).some((a) => a.id === 'novoLink') ? () => { const id = ver.id; setVer(null); renovarLink(id); } : undefined} />
-      ) : null}
-      {link ? (
-        <FolhaLinkDoResponsavel link={link} aoFechar={() => setLink(null)}
-          aoGerarNovo={link.codigo ? undefined : () => { const id = link.contratoId; setLink(null); renovarLink(id); }} />
-      ) : null}
-      {menu ? (
-        <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)}
-          acoes={acoesDoContrato(menu, pode).map((a) => ({ rotulo: a.rotulo, perigo: a.perigo, aoTocar: () => acaoDoMenu(menu, a.id) }))} />
-      ) : null}
-      {cancelar ? <PainelCancelarContrato contrato={cancelar} aoFechar={() => setCancelar(null)} aoMudar={lista.recarregar} /> : null}
-      {prorrogar ? <PainelProrrogarContrato contrato={prorrogar} aoFechar={() => setProrrogar(null)} aoMudar={lista.recarregar} /> : null}
+      {paineis}
     </Cartao>
   );
 }
 
 const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  mestreDetalhe: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  colunaLista: { width: 360, flexShrink: 0 },
+  colunaDetalhe: { flex: 1, minWidth: 0 },
+  listaMestre: { gap: espaco(1) },
+  itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
+  topoItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },
+  tituloItem: { flex: 1, minWidth: 0 },
 });
