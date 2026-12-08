@@ -2,7 +2,7 @@ import type { FiltrosDoMural, PaginaDoMural, PostDoMural, TipoDePost } from '../
 import { MURAL_SEM_FILTRO, TIPOS_DE_POST } from './comunidade';
 import {
   ABA_PADRAO_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, destaquesDoMural, filtroNaAba, juntarPaginas, opcoesDoTipoNaAba,
-  PARAMETRO_DO_MEU_GRUPO, postAlterado, rascunhoAoAbrir, textoDoVazioDaAba, tiposDaAba, tiposParaBuscar, visaoDoParametro,
+  PARAMETRO_DO_MEU_GRUPO, postAlterado, rascunhoAoAbrir, textoDoVazioDaAba, tipoForaDaAba, tiposDaAba, tiposParaBuscar, visaoDoParametro,
 } from './muralEmAbas';
 
 const post = (id: string, tipo: TipoDePost, criadoEm: string, fixado = false): PostDoMural => ({
@@ -54,6 +54,15 @@ describe('filtro de tipo dentro da aba', () => {
     expect(filtroNaAba({ tipo: 'DUVIDA', denunciados: true }, 'avisos')).toEqual({ tipo: null, denunciados: true });
     expect(filtroNaAba({ tipo: 'DUVIDA', denunciados: false }, 'alunos')).toEqual({ tipo: 'DUVIDA', denunciados: false });
     expect(filtroNaAba(MURAL_SEM_FILTRO, 'alunos')).toBe(MURAL_SEM_FILTRO);
+  });
+
+  it('com os dois murais na tela, o tipo escolhido só existe num deles (o outro fica fora do filtro)', () => {
+    expect(tipoForaDaAba({ tipo: 'DUVIDA', denunciados: false }, 'avisos')).toBe(true);
+    expect(tipoForaDaAba({ tipo: 'DUVIDA', denunciados: false }, 'alunos')).toBe(false);
+    expect(tipoForaDaAba({ tipo: 'ENQUETE', denunciados: true }, 'alunos')).toBe(true);
+    // Sem tipo (só denunciadas, ou nenhum filtro) os dois murais valem.
+    expect(tipoForaDaAba({ tipo: null, denunciados: true }, 'avisos')).toBe(false);
+    expect(tipoForaDaAba(MURAL_SEM_FILTRO, 'alunos')).toBe(false);
   });
 
   it('o painel lista "Todos" e só os tipos da aba, na ordem da tela', () => {

@@ -1,6 +1,7 @@
 import type { ItemDaVitrine, ItemDaVitrineDoAluno, TipoDoItem } from '../api/vitrineTipos';
 import type { PlataformaDoApp } from './financeiro';
 import {
+  colunasDaVitrine, LARGURA_DA_PAGINA_EM_LINHA, paginaPublicaEmLinha,
   comoMostrarItem, comTipoDoItem, contagemDeItens, corpoDoItem, emPromocao, erroDaListaDeConsultoriasDoItem, erroDaPaginaPublicaDoItem, interruptorDaPaginaPublica, itensDoCartaoDoInicio,
   MOTIVO_SO_DIGITAL, MOTIVO_SO_DIGITAL_NA_LISTA, podeAdicionarItem, problemasDoItem, rascunhoDoItem, rascunhoVazio, textoDoPreco, TETO_DE_ITENS, type RascunhoDoItem,
 } from './vitrine';
@@ -231,5 +232,28 @@ describe('página pública da loja: marcar o item', () => {
   it('o 422 da API no campo vira a mensagem do interruptor; outro campo, nada', () => {
     expect(erroDaPaginaPublicaDoItem({ naPaginaPublica: 'Só item digital pode aparecer na página pública.' })).toBe(MOTIVO_SO_DIGITAL);
     expect(erroDaPaginaPublicaDoItem({ nome: 'x' })).toBeNull();
+  });
+});
+
+describe('tela larga: a página pública em linha e as colunas da grade', () => {
+  it('a página pública vira uma linha só quando o link, o interruptor e os botões cabem lado a lado', () => {
+    // Notebook (1280 e 1366 de janela, menu aberto ou recolhido): o cartão empilhado de sempre (D6).
+    expect(paginaPublicaEmLinha(992)).toBe(false);
+    expect(paginaPublicaEmLinha(1078)).toBe(false);
+    expect(paginaPublicaEmLinha(1238)).toBe(false);
+    expect(paginaPublicaEmLinha(LARGURA_DA_PAGINA_EM_LINHA - 1)).toBe(false);
+    // Do limite em diante (1920, 2560 e 3440): em linha, e a grade com a largura toda.
+    expect(paginaPublicaEmLinha(LARGURA_DA_PAGINA_EM_LINHA)).toBe(true);
+    expect(paginaPublicaEmLinha(1608)).toBe(true);
+    expect(paginaPublicaEmLinha(3128)).toBe(true);
+    // Antes de medir (0) nunca nasce em linha.
+    expect(paginaPublicaEmLinha(0)).toBe(false);
+  });
+
+  it('a grade ganha colunas com a largura toda (sem a coluna da página ao lado)', () => {
+    expect(colunasDaVitrine(390)).toBe(1);
+    expect(colunasDaVitrine(992)).toBe(3);
+    expect(colunasDaVitrine(1608)).toBe(6);
+    expect(colunasDaVitrine(3128)).toBe(12);
   });
 });
