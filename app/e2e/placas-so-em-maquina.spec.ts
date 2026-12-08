@@ -150,7 +150,7 @@ const medirCampo = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => 
   const colado = el.parentElement!;
   const caixa = colado.parentElement!;
   const medida = colado.firstElementChild as HTMLElement;
-  const unidade = [...caixa.children].find((c) => c !== colado) as HTMLElement;
+  const unidade = [...colado.children].find((c) => c !== medida && c !== el) as HTMLElement;
   const cc = getComputedStyle(caixa);
   const rc = caixa.getBoundingClientRect();
   const rn = colado.getBoundingClientRect();
