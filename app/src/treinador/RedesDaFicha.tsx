@@ -8,8 +8,8 @@ import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { abrirLinkExterno } from '../ui/abrirLinkExterno';
 import { useAviso } from '../ui/Aviso';
 import { IconeBotao } from '../ui/IconeBotao';
-import { ICONE_DA_REDE } from '../ui/IconesDeRedes';
 import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
+import { QuadradoDaRede } from '../ui/RedesSociais';
 import { Texto } from '../ui/Texto';
 import { copiarTexto } from './financeiro/comum';
 
@@ -34,11 +34,10 @@ export function RedesDaFicha({ linhas }: { linhas: LinhaDeRede[] }) {
   );
 }
 
-/** O glifo da rede e o identificador sublinhado (o desenho do `LinkTexto`), num alvo de 44 de altura. */
+/** O quadrado neon da rede (o do editor, decorativo) e o identificador sublinhado (o desenho do `LinkTexto`), num alvo de 44 de altura. */
 function AbrirRede({ linha }: { linha: LinhaDeRede }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
-  const Icone = ICONE_DA_REDE[linha.marca];
   // O react-native-web não repassa `title`: vai direto no elemento (como a `dica` da `LinhaDeDado`).
   const comTitulo = (el: View | null) => {
     if (WEB && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', linha.identificador);
@@ -48,7 +47,7 @@ function AbrirRede({ linha }: { linha: LinhaDeRede }) {
   return (
     <Pressable ref={comTitulo} accessibilityRole="button" accessibilityLabel={nomeDaLinhaDeRede(linha, WEB)} style={estilos.abrir}
       onPress={() => { void abrirLinkExterno(linha.url).then((ok) => { if (!ok) avisar(falha, 'perigo'); }); }}>
-      <Icone size={16} color={cores.texto} />
+      <QuadradoDaRede marca={linha.marca} pequeno />
       <Texto numberOfLines={1} numerico={linha.marca === 'whatsapp'} style={[estilos.identificador, { color: cores.texto }]}>{linha.identificador}</Texto>
     </Pressable>
   );

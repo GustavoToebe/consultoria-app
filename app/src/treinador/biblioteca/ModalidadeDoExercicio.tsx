@@ -38,8 +38,10 @@ export type OpcaoDoGrupoNoPainel = Omit<OpcaoDeGrupo, 'contagem'> & { contagem?:
  * exercício" (dentro de uma opção de lista: sem nada que se toque dentro, então a miniatura não amplia; `antes` leva a caixa
  * desenhada da escolha de vários e `selos` o "Atual" da troca). `marcado` é o contorno da linha ativa.
  */
-export function LinhaDoExercicio({ exercicio: e, ampliavel = false, antes, acoes, selos, marcado }: {
+export function LinhaDoExercicio({ exercicio: e, ampliavel = false, antes, acoes, selos, marcado, aoTocarTextos }: {
   exercicio: Exercicio; ampliavel?: boolean; antes?: ReactNode; acoes?: ReactNode; selos?: SeloDaLinha[]; marcado?: boolean;
+  /** Tocar no nome também marca (Selecionar da aba Exercícios, como o Catálogo). */
+  aoTocarTextos?: () => void;
 }) {
   const miniatura = (
     <DemonstracaoDoExercicio exercicioId={e.id} nome={e.nome} imagens={e.imagens} imagemPropriaEm={e.imagemPropriaEm} papel="EQUIPE"
@@ -47,7 +49,7 @@ export function LinhaDoExercicio({ exercicio: e, ampliavel = false, antes, acoes
   );
   return (
     <LinhaDaLista titulo={e.nome} valores={<DetalheDoExercicio exercicio={e} />} selos={selos} marcado={marcado}
-      inicio={antes ? <View style={estilos.inicio}>{antes}{miniatura}</View> : miniatura} acoesAoLado acoes={acoes} />
+      inicio={antes ? <View style={estilos.inicio}>{antes}{miniatura}</View> : miniatura} acoesAoLado acoes={acoes} aoTocarTextos={aoTocarTextos} />
   );
 }
 

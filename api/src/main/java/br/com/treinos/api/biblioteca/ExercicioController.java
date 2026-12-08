@@ -5,6 +5,7 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExerciciosPagina;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportacaoResultado;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportarCatalogoRequest;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.InativarEmLoteRequest;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.UnirGruposRequest;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.UnirGruposResultado;
 import jakarta.validation.Valid;
@@ -70,6 +71,14 @@ public class ExercicioController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> inativar(@PathVariable UUID id) {
         biblioteca.inativarExercicio(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Inativa vários de uma vez, tudo ou nada: um id que não é exercício ativo da consultoria recusa o lote (404). */
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")
+    @PostMapping("/inativar-em-lote")
+    public ResponseEntity<Void> inativarEmLote(@RequestBody @Valid InativarEmLoteRequest request) {
+        biblioteca.inativarExercicios(request.ids());
         return ResponseEntity.noContent().build();
     }
 
