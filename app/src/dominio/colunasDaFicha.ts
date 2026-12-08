@@ -45,6 +45,17 @@ export const TRES_COLUNAS_DA_FICHA: readonly (readonly PecaDaAbaDados[])[] = [
 ];
 export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
+/**
+ * Três colunas sem o financeiro nem as lesões (a do meio das `TRES_COLUNAS_DA_FICHA` vazia; 08/12, regra "sem faixa vazia"):
+ * as seções da esquerda das duas e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
+ * na `ultralarga`, elas paravam no teto do editor de campos com mais da metade da tela vazia à direita.
+ */
+export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
+  ['identificacao', 'contato', 'redes'],
+  ['acompanhamento', 'objetivo'],
+  ['acessoAoApp', 'anamnese'],
+];
+
 /** Largura mínima de cada uma das três colunas do Resumo (Planejamento, Última medição e Atividade recente). */
 export const MINIMO_DA_COLUNA_DO_RESUMO = 640;
 
@@ -63,16 +74,20 @@ const coluna = (pecas: readonly PecaDaAbaDados[], blocos: readonly BlocoDaFicha[
  * As pilhas da aba Dados: `null` numa coluna (faixa `compacta`); três quando cabem três colunas de
  * `MINIMO_DA_COLUNA_DO_RESUMO` com o vão na largura MEDIDA da aba (a mesma régua do Resumo: abre em 2560 com o menu aberto,
  * ~2270 px, e não em 1920, ~1630; a faixa não serve porque 2560 com o menu aberto ainda é `larga`); senão as duas de 3:2.
- * Só os blocos que a aba mostra (`blocosDaAba`) e as seções quando a aba tem os Dados. Uma das três vazia (sem o financeiro
- * nem as lesões, a do meio) volta às duas, como as pilhas do Acompanhamento: nunca uma coluna oca ao lado das outras.
+ * Só os blocos que a aba mostra (`blocosDaAba`) e as seções quando a aba tem os Dados. Sem o financeiro nem as lesões (a do
+ * meio vazia), as três de `TRES_COLUNAS_SEM_O_MEIO`; uma ainda vazia (sem os Dados na aba) volta às duas, como as pilhas do
+ * Acompanhamento: nunca uma coluna oca ao lado das outras.
  */
 export function colunasDaAbaDados(faixa: FaixaDeLargura, largura: number, vao: number, blocos: readonly BlocoDaFicha[]): ColunaDaAbaDados[] | null {
   if (!emDuasColunas(faixa)) return null;
   const comDados = blocos.includes('dadosDoAluno');
   const tirarSecoes = (c: ColunaDaAbaDados): ColunaDaAbaDados => (comDados ? c : { ...c, secoes: [] });
   if (largura >= 3 * MINIMO_DA_COLUNA_DO_RESUMO + 2 * vao) {
+    const cheias = (c: readonly ColunaDaAbaDados[]) => c.every((k) => k.secoes.length + k.blocos.length > 0);
     const tres = TRES_COLUNAS_DA_FICHA.map((p, i) => tirarSecoes(coluna(p, blocos, PROPORCAO_DAS_TRES_COLUNAS[i])));
-    if (tres.every((c) => c.secoes.length + c.blocos.length > 0)) return tres;
+    if (cheias(tres)) return tres;
+    const semOMeio = TRES_COLUNAS_SEM_O_MEIO.map((p) => tirarSecoes(coluna(p, blocos, 1)));
+    if (cheias(semOMeio)) return semOMeio;
   }
   return [
     tirarSecoes(coluna(COLUNAS_DA_FICHA.esquerda, blocos, PROPORCAO_DAS_COLUNAS.esquerda)),
@@ -159,8 +174,9 @@ export function ordemNumaColuna(blocos: readonly BlocoDaFicha[]): PecaNumaColuna
  * faixas `normal` e `larga`, nenhum (`undefined`): as colunas ocupam a largura do conteúdo, que só a `Tela` limita
  * ("Largura do conteúdo" limitada, 1800); antes paravam em `LARGURA_EDITOR_DE_CAMPOS` e sobrava uma faixa vazia à direita
  * em 1920 (Gustavo). Na `ultralarga` o arranjo normal é o de três, cada coluna até `LARGURA_EDITOR_DE_CAMPOS` (o `maxWidth`
- * dela) e a aba na soma (o "Editar dados" fica na borda da 3ª); quando ele volta às duas (a do meio vazia), as duas continuam
- * no teto do editor de campos, para não esticarem por ~3150 px. Numa coluna (`compacta`), a largura toda. O formulário da
+ * dela) e a aba na soma (o "Editar dados" fica na borda da 3ª); quando ele volta às duas (sem os Dados na aba e uma das três
+ * vazia; sem o financeiro nem as lesões já são as `TRES_COLUNAS_SEM_O_MEIO`), as duas continuam no teto do editor de campos,
+ * para não esticarem por ~3150 px. Numa coluna (`compacta`), a largura toda. O formulário da
  * edição tem a largura da leitura (`DadosDoAluno`, D1 de 25/11): o teto do editor de campos só vale com a aba em três.
  */
 export const larguraMaximaDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, vao: number, faixa: FaixaDeLargura): number | undefined =>
