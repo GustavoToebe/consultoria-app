@@ -137,10 +137,10 @@ export function statusAtualizacaoTreinador(a:Pick<AtualizacaoDaLista,'fase'|'dia
 }
 /**
  * Cartão "Atualização do período" na folha da pasta: o selo diz só o estado (o prazo vai na linha da data). Os rótulos
- * seguem os da fila de revisão ("Para revisar", "Revisada"); não enviada é "Aguardando envio", e vencida a "Atrasada".
+ * seguem os da tela de Atualizações ("Para revisar", "Revisada", o `curto` da fila); não enviada é "Aguardando envio", e vencida a "Atrasada".
  */
 export function seloDaAtualizacaoDaPasta(a:Pick<Atualizacao,'fase'>) {
-  if(a.fase==='ENVIADA')return {texto:'Enviada · para revisar',tipo:'atencao' as const};
+  if(a.fase==='ENVIADA')return {texto:'Para revisar',tipo:'atencao' as const};
   if(a.fase==='REVISADA')return {texto:'Revisada',tipo:'sucesso' as const};
   if(a.fase==='ATRASADA')return {texto:'Atrasada',tipo:'perigo' as const};
   return {texto:'Aguardando envio',tipo:'neutro' as const};

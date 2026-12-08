@@ -52,7 +52,7 @@ export function situacaoDaPasta(pasta: PastaDaSituacao, todas: readonly PastaDaS
 const NOVO: Record<TipoPlano, string> = { treino: 'Novo treino', dieta: 'Nova dieta', mobilidade: 'Nova mobilidade' };
 const NENHUM: Record<TipoPlano, string> = { treino: 'Nenhum treino nesta pasta', dieta: 'Nenhuma dieta nesta pasta', mobilidade: 'Nenhuma mobilidade nesta pasta' };
 
-/** Rótulo do "+ Novo …" na linha das abas, que muda com a aba. */
+/** Rótulo do "+ Novo …" no cabeçalho de "Planos desta pasta", que muda com a aba. */
 export const rotuloDoNovoPlano = (tipo: TipoPlano): string => NOVO[tipo];
 
 /** Título do vazio da aba. */

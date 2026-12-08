@@ -70,7 +70,7 @@ export function podeCriarPlano(tipo: TipoPlano, pode: (codigo: string) => boolea
 /**
  * Treinos, dietas ou mobilidades do aluno dentro de uma pasta: o painel da aba do tipo na Folha da pasta (bloco F), sem
  * cartão próprio. Cada plano numa linha: o nome (discreto no rascunho), o selo logo depois (`linhaDoPlano`) e a versão em
- * texto pequeno, e à direita "Editar" e o ⋯. O "+ Novo …" mora na linha das abas (quem chama controla `novo`). Aba vazia diz que não há e oferece o mesmo "Novo". Criar (em branco, receita ou cópia), PDF
+ * texto pequeno, e à direita "Editar" e o ⋯. O "+ Novo …" mora no cabeçalho do cartão de quem chama (que controla `novo`). Aba vazia diz que não há e oferece o mesmo "Novo". Criar (em branco, receita ou cópia), PDF
  * e replicar. `geracao` muda quando a pasta muda o período.
  */
 export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, carga, aoMudarLiberacao, novo: { aberto: novo, aoMudar: setNovo } }: {
@@ -79,7 +79,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
   aoMudarLiberacao?: () => void;
   /** Lista já carregada por quem chama (a Folha da pasta divide a mesma com o "Publicar tudo"); sem ela, o cartão busca. */
   carga?: CargaDosPlanos;
-  /** "Novo …" controlado por quem chama (o botão fica na linha das abas); aqui só a folha do plano novo e o do vazio. */
+  /** "Novo …" controlado por quem chama (o botão fica no cabeçalho de "Planos desta pasta"); aqui só a folha do plano novo e o do vazio. */
   novo: { aberto: boolean; aoMudar: (aberto: boolean) => void };
 }) {
   const { cores } = useTema();

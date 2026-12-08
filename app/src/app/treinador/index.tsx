@@ -392,7 +392,9 @@ export default function InicioTreinador() {
   const [congeladas, setCongeladas] = useState<{ chave: string; alturas: Partial<Record<BlocoDoPainelId, number>> } | null>(null);
   const aoMedirBloco = useCallback((id: BlocoDoPainelId, altura: number) => setMedidas((m) => (m[id] === altura ? m : { ...m, [id]: altura })), []);
   const algumCarregando = blocos.some((b) => b.carregando);
-  const chaveDoArranjo = `${colunas}|${blocos.map((b) => b.id).join(',')}|${JSON.stringify(painel.tamanhos ?? {})}`;
+  // Largura, altura da janela (as listas da D7) e tamanho do texto entram na chave: mudam a altura dos blocos sem mudar
+  // quantas colunas são (recolher o menu, por exemplo).
+  const chaveDoArranjo = `${colunas}|${Math.round(largura)}|${Math.round(alturaDaJanela)}|${fatorTexto}|${blocos.map((b) => b.id).join(',')}|${JSON.stringify(painel.tamanhos ?? {})}`;
   const chaveCongelada = congeladas?.chave;
   useEffect(() => {
     if (algumCarregando || chaveCongelada === chaveDoArranjo) return undefined;

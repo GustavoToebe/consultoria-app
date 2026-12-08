@@ -131,13 +131,22 @@ for (const largura of [390, 1280]) {
   test(`metodologia: editar regra em faixa e padrão da técnica (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await modelo(page, 'METODOLOGIA');
-    await expect(page.getByRole('button', { name: 'Ir para Técnicas', exact: true })).toBeVisible();
+    // O índice de seções só existe com as listas empilhadas (celular); no PC o "Geral" já vem logo abaixo do "Sobre o modelo".
+    const comIndice = largura < 768;
+    await expect(page.getByRole('button', { name: 'Ir para Técnicas', exact: true })).toHaveCount(comIndice ? 1 : 0);
     await expect(page.getByText('Preparação · 3 a 5 reps · 85% da WS')).toBeVisible();
     await page.getByRole('button', { name: 'FS, recolhido', exact: true }).click();
     await expect(page.getByLabel('Explicação para o aluno').first()).toBeVisible();
     await expect(page.getByText('Regra de percentuais por quantidade', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Ir para Geral', exact: true }).click();
-    await expect(page.getByText('Arredondar a sugestão de carga do aluno para')).toBeInViewport();
+    if (comIndice) {
+      await page.getByRole('button', { name: 'Ir para Geral', exact: true }).click();
+      await expect(page.getByText('Arredondar a sugestão de carga do aluno para')).toBeInViewport();
+    } else {
+      // Sem índice, o Geral vem antes das listas, logo abaixo do "Sobre o modelo".
+      const geral = await page.getByText('Arredondar a sugestão de carga do aluno para').boundingBox();
+      const tipos = await page.getByText(/^Tipos de série · \d+$/).boundingBox();
+      expect(geral!.y).toBeLessThan(tipos!.y);
+    }
     await page.getByRole('textbox', { name: '1ª mín. (%)', exact: true }).first().fill('80');
     await page.getByRole('textbox', { name: '1ª máx. (%)', exact: true }).first().fill('90');
     await page.getByRole('button', { name: 'Rest pause, recolhido', exact: true }).click();

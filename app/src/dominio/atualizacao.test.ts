@@ -211,7 +211,7 @@ describe('cartão "Atualização do período" na folha da pasta', () => {
     expect(seloDaAtualizacaoDaPasta(base)).toEqual({ texto: 'Aguardando envio', tipo: 'neutro' });
     expect(seloDaAtualizacaoDaPasta({ fase: 'ABERTA' })).toMatchObject({ texto: 'Aguardando envio' });
     expect(seloDaAtualizacaoDaPasta({ fase: 'ATRASADA' })).toEqual({ texto: 'Atrasada', tipo: 'perigo' });
-    expect(seloDaAtualizacaoDaPasta({ fase: 'ENVIADA' })).toEqual({ texto: 'Enviada · para revisar', tipo: 'atencao' });
+    expect(seloDaAtualizacaoDaPasta({ fase: 'ENVIADA' })).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
     expect(seloDaAtualizacaoDaPasta({ fase: 'REVISADA' })).toEqual({ texto: 'Revisada', tipo: 'sucesso' });
   });
   it('a data traz quanto falta enquanto o aluno não enviou', () => {

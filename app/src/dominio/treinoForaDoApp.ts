@@ -1,4 +1,5 @@
 import type { Sessao } from '../api/tipos';
+import { exercicioParaVoltar } from './treinoEmAndamento';
 
 /**
  * Treino em andamento fora do app (04/12; `docs/planos/treino-fora-do-app.md`): notificação fixa do treino, aviso de fim
@@ -114,11 +115,12 @@ export interface SerieEmFoco {
 }
 
 /**
- * Sem a tela do exercício aberta (app reaberto): o primeiro exercício com série por fazer, sem carga. `null` com tudo
- * feito. `exercicioParaVoltar` decide o mesmo exercício para a barra.
+ * Sem a tela do exercício aberta (app reaberto): a primeira série por fazer do exercício em que o aluno parou
+ * (`exercicioParaVoltar`, o mesmo da barra), sem carga. `null` com tudo feito.
  */
 export function serieEmFocoDeReserva(sessao: Pick<Sessao, 'uid' | 'exercicios'>, data: string, feita: (serieUid: string) => boolean): SerieEmFoco | null {
-  const exercicio = sessao.exercicios.find((e) => e.series.some((s) => !feita(s.uid)));
+  const uid = exercicioParaVoltar(sessao, feita);
+  const exercicio = sessao.exercicios.find((e) => e.uid === uid && e.series.some((s) => !feita(s.uid)));
   if (!exercicio) return null;
   const indice = exercicio.series.findIndex((s) => !feita(s.uid));
   return {
