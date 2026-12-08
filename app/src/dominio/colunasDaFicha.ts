@@ -117,6 +117,27 @@ export function colunasDoFormulario(colunas: readonly ColunaDaAbaDados[] | null,
   return [{ largura: Math.min(LARGURA_EDITOR_DE_CAMPOS, ((livre - meio) * p0) / (p0 + p2)) }, { flex: 1 }];
 }
 
+/**
+ * Como o formulário de edição dos Dados arruma os cinco cartões (Identificação, Contato e endereço, Redes sociais | Configuração
+ * do acompanhamento, Objetivo e observações): em `colunas` (o de sempre: 1, 2 e as redes à esquerda, 3 e 4 à direita, nas
+ * medidas da leitura) ou, com a aba larga o bastante para as três colunas da leitura (2560 e 3440), em linhas de cartões da
+ * mesma altura que ocupam a largura toda: `duasLinhas` (três em cima, dois embaixo) e, quando cabem cinco de
+ * `CARTAO_MINIMO_DO_FORMULARIO`, `umaLinha`.
+ */
+export type ArranjoDoFormulario = 'colunas' | 'duasLinhas' | 'umaLinha';
+/** Largura mínima de um cartão do formulário na linha: cabe o endereço com número e complemento lado a lado. */
+export const CARTAO_MINIMO_DO_FORMULARIO = 480;
+
+/**
+ * O arranjo do formulário de edição dos Dados (08/12, regra "sem faixa vazia"): com a aba em três colunas o formulário parava no
+ * teto do editor de campos (1400) e o resto da tela ficava vazio (mais da metade em 3440). Agora ele ocupa a largura da aba em
+ * linhas de cartões; em duas colunas e na compacta nada muda. `largura`: a da aba (a medida, já no teto dela).
+ */
+export function arranjoDoFormulario(colunas: readonly ColunaDaAbaDados[] | null, largura: number, vao: number): ArranjoDoFormulario {
+  if (colunas?.length !== 3) return 'colunas';
+  return largura >= 5 * CARTAO_MINIMO_DO_FORMULARIO + 4 * vao ? 'umaLinha' : 'duasLinhas';
+}
+
 /** Os blocos que vão abaixo das colunas, na largura toda delas: só no arranjo de duas e só os que a aba mostra. */
 export const abaixoDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, blocos: readonly BlocoDaFicha[]): BlocoDaAbaDados[] =>
   (colunas?.length === 2 ? ABAIXO_DAS_DUAS_COLUNAS.filter((b) => blocos.includes(b)) : []);

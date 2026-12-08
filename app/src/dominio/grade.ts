@@ -25,3 +25,11 @@ export function colunasDosIndicadores(largura: number, fatorTexto = 1): 1 | 2 | 
 export function duasColunasCom(minimo: number, vao: number): (largura: number) => 1 | 2 {
   return (largura) => (largura >= 2 * minimo + vao ? 2 : 1);
 }
+
+/**
+ * Quantas colunas de pelo menos `minimo` px cabem na largura medida, de 1 a `maximo` (08/12, regra "sem faixa vazia"): lista de
+ * linhas "nome à esquerda, controle à direita" ganha colunas em vez de deixar um vazio largo entre o nome e o controle.
+ */
+export function colunasDe(minimo: number, vao: number, maximo: number): (largura: number) => number {
+  return (largura) => Math.max(1, Math.min(maximo, Math.floor((largura + vao) / (minimo + vao))));
+}

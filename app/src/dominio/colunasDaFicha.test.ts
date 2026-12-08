@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -194,5 +194,17 @@ describe('colunasDaFicha', () => {
     // Acima de ~3781 a do meio para no teto e a 1ª fica com metade do resto; na soma dos tetos, todas no teto.
     expect(colunasDoFormulario(colunasDaAbaDados('ultralarga', 4000, VAO, TODOS), 4000, VAO)?.[0]).toEqual({ largura: expect.closeTo((4000 - 2 * VAO - LARGURA_EDITOR_DE_CAMPOS) / 2, 3) });
     expect(colunasDoFormulario(colunasDaAbaDados('ultralarga', 4248, VAO, TODOS), 4248, VAO)?.[0]).toEqual({ largura: LARGURA_EDITOR_DE_CAMPOS });
+  });
+  it('o formulário de edição em linhas de cartões quando a aba tem as três colunas (08/12)', () => {
+    // Compacta e duas colunas (1280 e 1920): o de sempre.
+    expect(arranjoDoFormulario(null, 700, VAO)).toBe('colunas');
+    expect(arranjoDoFormulario(colunasDaAbaDados('normal', 928, VAO, TODOS), 928, VAO)).toBe('colunas');
+    expect(arranjoDoFormulario(colunasDaAbaDados('larga', 1632, VAO, TODOS), 1632, VAO)).toBe('colunas');
+    // 2560 (~2272 de aba, três colunas): três cartões em cima e dois embaixo.
+    expect(arranjoDoFormulario(colunasDaAbaDados('larga', 2272, VAO, TODOS), 2272, VAO)).toBe('duasLinhas');
+    // 3440 (~3150): os cinco numa linha (cada um com 480 ou mais).
+    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2495, VAO, TODOS), 2495, VAO)).toBe('duasLinhas');
+    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2496, VAO, TODOS), 2496, VAO)).toBe('umaLinha');
+    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, TODOS), 3150, VAO)).toBe('umaLinha');
   });
 });

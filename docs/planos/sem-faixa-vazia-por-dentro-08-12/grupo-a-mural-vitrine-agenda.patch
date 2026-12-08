@@ -1,0 +1,1714 @@
+diff --git a/app/e2e/comunidade-mural-19-11.spec.ts b/app/e2e/comunidade-mural-19-11.spec.ts
+index f3948f8..04e3f7b 100644
+--- a/app/e2e/comunidade-mural-19-11.spec.ts
++++ b/app/e2e/comunidade-mural-19-11.spec.ts
+@@ -6,8 +6,10 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
+ /**
+  * Mural da equipe de 19/11 (D5 de `docs/planos/comunidade-19-11.md`): barra única (seletor do mural com "Gerenciar grupos",
+  * Avisos | Alunos, busca e Filtros), "Configurações do mural" com "Quem publica" e "Grupos", "Fixados" e "Enquetes
+- * abertas" numa coluna à direita a partir de 1280 px de área (no topo do feed abaixo disso), o tipo e o "Fixado" em selo,
+- * os comentários em frase e a "Nova publicação" com o texto novo. API simulada nos formatos reais; só dados fictícios.
++ * abertas", o tipo e o "Fixado" em selo, os comentários em frase e a "Nova publicação" com o texto novo. Sem faixa vazia
++ * (08/12, `dominio/arranjoDoMuralDaEquipe`): no celular os destaques ficam no topo do feed; no notebook (1280), numa coluna
++ * à direita do mural da aba; em tela larga (1920) os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor
++ * "Publicações", com os destaques no topo do de Avisos. API simulada nos formatos reais; só dados fictícios.
+  */
+ const BASE: PostDoMural = {
+   id: 'x', autorId: 'u1', autorNome: 'Treinadora Teste', autorApelido: null, autorEhAluno: false, autorFotoUrl: null, texto: '',
+@@ -67,8 +69,12 @@ const fonteDe = (page: Page, texto: string) =>
+ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const) {
+   test.describe(`mural da equipe (19/11) em ${largura} px`, () => {
+     test.use({ viewport: { width: largura, height: altura } });
+-    // 1920 com o menu aberto deixa ~1624 px de área: a coluna aparece. 1280 deixa ~984: os blocos ficam no topo do feed.
+-    const comColuna = largura >= 1920;
++    // 1920 com o menu aberto deixa ~1610 px de área: os dois murais lado a lado. 1280 deixa ~970: o mural da aba e a coluna
++    // de destaques à direita. 390: os destaques no topo do feed.
++    const doisMurais = largura >= 1920;
++    const comColuna = !doisMurais && largura >= 1280;
++    /** O mural de Avisos na tela: a coluna única, ou o da esquerda quando são dois. */
++    const muralDeAvisos = (page: Page) => page.getByTestId(doisMurais ? 'mural-de-avisos' : 'coluna-das-publicacoes');
+ 
+     test('barra única com o seletor e "Gerenciar grupos"; selos do tipo e "Fixado"; comentários e votos em frase', async ({ page }) => {
+       const api = await abrirMural(page);
+@@ -77,17 +83,23 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+       await expect(seletor.getByRole('radio', { name: POD.nome })).toBeVisible();
+       await expect(page.getByRole('button', { name: 'Gerenciar grupos' })).toBeVisible();
+       await expect(page.getByRole('button', { name: 'Grupos', exact: true })).toHaveCount(0);
+-      await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toBeVisible();
++      // Com os dois murais na tela não há o que escolher em "Publicações": cada um tem o seu título.
++      await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(doisMurais ? 0 : 1);
++      if (doisMurais) {
++        await expect(page.getByTestId('mural-de-avisos').getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
++        await expect(page.getByTestId('mural-de-alunos').getByRole('heading', { level: 2, name: 'Alunos', exact: true })).toBeVisible();
++        await expect(page.getByTestId('mural-de-alunos').getByText(CONVERSA.texto)).toBeVisible();
++      }
+       await expect(page.getByRole('searchbox', { name: 'Buscar na comunidade' })).toBeVisible();
+       if (largura >= 1920) {
+-        // Com área folgada a barra é uma linha só: o seletor, as abas, a busca e o Filtros na mesma altura. Em 1280 (área
+-        // de ~984 px) com dois grupos ela quebra em duas: seletor e abas em cima, busca e Filtros embaixo.
++        // Com área folgada a barra é uma linha só: o seletor, a busca e o Filtros na mesma altura. Em 1280 (área
++        // de ~970 px) com dois grupos ela quebra em duas: seletor e abas em cima, busca e Filtros embaixo.
+         const y = async (b: ReturnType<Page['getByRole']>) => (await b.boundingBox())!.y;
+         expect(Math.abs((await y(seletor)) - (await y(page.getByRole('searchbox', { name: 'Buscar na comunidade' }))))).toBeLessThanOrEqual(30);
+       }
+ 
+-      const feed = page.getByTestId('coluna-das-publicacoes');
+-      // Abaixo de 1280 px de área os destaques ficam dentro do feed, no topo: o aviso aparece lá e no cartão.
++      const feed = muralDeAvisos(page);
++      // Com os destaques dentro do mural (no topo), o aviso aparece lá e no cartão.
+       await expect(feed.getByText(AVISO.texto).last()).toBeVisible();
+       await expect(feed.getByText('Aviso', { exact: true })).toBeVisible();
+       await expect(feed.getByText('Fixado', { exact: true })).toHaveCount(1);
+@@ -107,9 +119,11 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+       expect(api.errosDaPagina).toEqual([]);
+     });
+ 
+-    test(comColuna ? 'Fixados e Enquetes abertas na coluna da direita; tocar leva à publicação' : 'Fixados e Enquetes abertas no topo do feed; tocar leva à publicação', async ({ page }) => {
++    test(comColuna ? 'Fixados e Enquetes abertas na coluna da direita; tocar leva à publicação'
++      : doisMurais ? 'Avisos e Alunos lado a lado, com Fixados e Enquetes abertas no topo de Avisos; tocar leva à publicação'
++        : 'Fixados e Enquetes abertas no topo do feed; tocar leva à publicação', async ({ page }) => {
+       const api = await abrirMural(page);
+-      const feed = page.getByTestId('coluna-das-publicacoes');
++      const feed = muralDeAvisos(page);
+       await expect(feed.getByText(CONVERSA.texto)).toHaveCount(0);
+       await expect(feed.getByText(AVISO.texto).first()).toBeVisible();
+       const fixados = page.getByRole('heading', { name: 'Fixados' });
+@@ -122,8 +136,33 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+         const caixaDoFeed = (await feed.boundingBox())!;
+         const caixaDaColuna = (await coluna.boundingBox())!;
+         expect(caixaDaColuna.x).toBeGreaterThanOrEqual(caixaDoFeed.x + caixaDoFeed.width);
+-        expect(caixaDoFeed.width).toBeLessThanOrEqual(720);
+-        expect(caixaDoFeed.width).toBeGreaterThanOrEqual(700);
++        // O feed fica com o que cabe até a largura de leitura (800) e a coluna com o resto (340 a 460): nada sobra à direita.
++        expect(caixaDoFeed.width).toBeLessThanOrEqual(801);
++        expect(caixaDoFeed.width).toBeGreaterThanOrEqual(536);
++        expect(caixaDaColuna.width).toBeGreaterThanOrEqual(340);
++        expect(caixaDaColuna.width).toBeLessThanOrEqual(461);
++        const cabecalho = (await page.getByRole('button', { name: 'Nova publicação' }).boundingBox())!;
++        expect(Math.abs(caixaDaColuna.x + caixaDaColuna.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
++      } else if (doisMurais) {
++        // Os dois murais dividem a área por igual, de ponta a ponta; a coluna de destaques não existe (eles ficam no topo
++        // do mural de Avisos, antes da primeira publicação).
++        await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
++        const alunos = page.getByTestId('mural-de-alunos');
++        await expect(alunos.getByText(CONVERSA.texto)).toBeVisible();
++        await expect(async () => {
++          const a = (await feed.boundingBox())!;
++          const b = (await alunos.boundingBox())!;
++          const cabecalho = (await page.getByRole('button', { name: 'Nova publicação' }).boundingBox())!;
++          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
++          expect(Math.abs(a.width - b.width)).toBeLessThan(2);
++          expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
++          expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
++          const primeira = (await page.getByRole('button', { name: `Ações da publicação de ${AVISO.autorNome}` }).first().boundingBox())!;
++          const e = (await enquetes.boundingBox())!;
++          expect(e.y).toBeLessThan(primeira.y);
++          expect(e.x).toBeGreaterThanOrEqual(a.x);
++          expect(e.x + e.width).toBeLessThanOrEqual(a.x + a.width);
++        }).toPass({ timeout: 10_000 });
+       } else {
+         await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
+         // No topo do feed, antes da primeira publicação.
+@@ -153,14 +192,19 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+         await page.setViewportSize({ width: largura, height: altura });
+       }
+ 
+-      // Na aba Alunos, só as enquetes; tocar numa volta à aba Avisos e leva à publicação.
+-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
+-      await expect(page).toHaveURL(/[?&]mural=alunos/);
+-      await expect(page.getByText(CONVERSA.texto)).toBeVisible();
+-      await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
+-      await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toBeVisible();
+-      await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
+-      await expect(page).toHaveURL(/[?&]mural=avisos/);
++      if (doisMurais) {
++        // Os dois murais já estão na tela: tocar no destaque leva à publicação, sem trocar nada.
++        await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
++      } else {
++        // Na aba Alunos, só as enquetes; tocar numa volta à aba Avisos e leva à publicação.
++        await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
++        await expect(page).toHaveURL(/[?&]mural=alunos/);
++        await expect(page.getByText(CONVERSA.texto)).toBeVisible();
++        await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
++        await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toBeVisible();
++        await page.getByRole('button', { name: /Qual horário fica melhor/ }).first().click();
++        await expect(page).toHaveURL(/[?&]mural=avisos/);
++      }
+       const cartao = page.locator(`[id="mural-post-${ENQUETE.id}"]`);
+       await expect(cartao).toBeInViewport();
+       await expect(cartao).toBeFocused();
+@@ -215,7 +259,9 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+       });
+       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: POD.nome }).click();
+       await expect(page.getByText(`Nenhum aviso, vídeo ou enquete no grupo ${POD.nome} ainda.`)).toBeVisible();
+-      await expect(page.getByRole('button', { name: 'Ver publicações dos alunos' })).toBeVisible();
++      // Com os dois murais na tela o de Alunos já está ao lado (vazio também, no grupo): o atalho não aparece.
++      await expect(page.getByRole('button', { name: 'Ver publicações dos alunos' })).toHaveCount(doisMurais ? 0 : 1);
++      if (doisMurais) await expect(page.getByText(`Nenhuma conversa, dúvida ou resultado no grupo ${POD.nome} ainda.`)).toBeVisible();
+       // O grupo não tem fixados nem enquetes: os destaques somem, e a coluna da direita também (sem vão ao lado do feed).
+       await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
+       await expect(page.getByRole('heading', { name: 'Enquetes abertas' })).toHaveCount(0);
+@@ -224,10 +270,11 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+ 
+       falhar = true;
+       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: 'Geral' }).click();
+-      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
++      // Cada mural na tela tem o seu erro e o seu "Tentar de novo" (o de Avisos vem primeiro).
++      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(doisMurais ? 2 : 1);
+       falhar = false;
+-      await page.getByRole('button', { name: 'Tentar de novo' }).click();
+-      await expect(page.getByTestId('coluna-das-publicacoes').getByText(AVISO.texto).last()).toBeVisible();
++      await page.getByRole('button', { name: 'Tentar de novo' }).first().click();
++      await expect(muralDeAvisos(page).getByText(AVISO.texto).last()).toBeVisible();
+       expect(api.errosDaPagina).toEqual([]);
+     });
+   });
+@@ -245,13 +292,14 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
+       await tema(page, t);
+       const nome = (n: string) => `${n}-${t.toLowerCase()}-${largura}`;
+       await abrirMural(page);
+-      await expect(page.getByTestId('coluna-das-publicacoes').getByText(AVISO.texto).last()).toBeVisible();
++      await expect(page.getByText(AVISO.texto).last()).toBeVisible();
+       await capturar(page, nome('avisos'));
+-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
++      // Em 1920 os dois murais já estão na tela (não há "Publicações" a trocar).
++      if (largura < 1920) await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
+       await expect(page.getByText(CONVERSA.texto)).toBeVisible();
+       await capturar(page, nome('alunos'));
+       await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: POD.nome }).click();
+-      await page.getByRole('radio', { name: 'Avisos', exact: true }).click();
++      if (largura < 1920) await page.getByRole('radio', { name: 'Avisos', exact: true }).click();
+       await expect(page.getByText(`Nenhum aviso, vídeo ou enquete no grupo ${POD.nome} ainda.`)).toBeVisible();
+       await capturar(page, nome('grupo-vazio'));
+       await page.getByRole('button', { name: 'Configurações do mural' }).click();
+diff --git a/app/e2e/comunidade.spec.ts b/app/e2e/comunidade.spec.ts
+index 70f6bcf..159c8fd 100644
+--- a/app/e2e/comunidade.spec.ts
++++ b/app/e2e/comunidade.spec.ts
+@@ -2212,26 +2212,41 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920,
+       await capturar(page, `treinador-auloes-um-${largura}`);
+     });
+ 
+-    test('mural: barra única de controles e publicações numa coluna de leitura na borda esquerda do cabeçalho', async ({ page }) => {
++    test('mural: barra única de controles e publicações na largura de leitura, da borda esquerda do cabeçalho em diante', async ({ page }) => {
+       await abrir(page, {});
+       await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
+       await expect(page.getByText('Treino feito.')).toBeVisible();
+       const { esquerda, direita } = await bordasDoConteudo(page, 'Nova publicação');
+-      const coluna = (await page.getByTestId('coluna-das-publicacoes').boundingBox())!;
++      // Sem faixa vazia (08/12): em 1920 os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor "Publicações";
++      // em 1440 o mural da aba ocupa a área; no celular, a coluna de ~720 px de sempre. Em nenhum a publicação estica.
++      const doisMurais = largura >= 1920;
++      await expect.poll(() => page.getByTestId('mural-de-avisos').count()).toBe(doisMurais ? 1 : 0);
++      const coluna = (await page.getByTestId(doisMurais ? 'mural-de-avisos' : 'coluna-das-publicacoes').boundingBox())!;
+       expect(Math.abs(coluna.x - esquerda)).toBeLessThanOrEqual(1);
+-      expect(coluna.width).toBeLessThanOrEqual(720);
++      if (largura < 768) expect(coluna.width).toBeLessThanOrEqual(720);
++      expect((await page.getByText('Treino feito.').boundingBox())!.width).toBeLessThanOrEqual(800);
++      if (doisMurais) {
++        const alunos = (await page.getByTestId('mural-de-alunos').boundingBox())!;
++        expect(Math.abs(alunos.width - coluna.width)).toBeLessThanOrEqual(1);
++        expect(Math.abs(alunos.x + alunos.width - direita)).toBeLessThanOrEqual(2);
++        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
++      }
+       // Barra única (D5, 19/11): sem grupo, o seletor é só o "Gerenciar grupos", na borda esquerda; depois Avisos | Alunos,
+       // a busca e o "Filtros", na mesma linha no PC (quebram no celular). No celular a ação do cabeçalho desce para baixo
+       // do título e não marca a borda direita.
+       const gerenciar = (await page.getByRole('button', { name: 'Gerenciar grupos' }).boundingBox())!;
+       expect(Math.abs(gerenciar.x - esquerda)).toBeLessThanOrEqual(2);
+-      const abas = (await page.getByRole('radiogroup', { name: 'Publicações', exact: true }).boundingBox())!;
+-      expect(abas.width).toBeLessThanOrEqual(800 + 1);
+       const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;
+       const filtros = (await botaoFiltros(page).boundingBox())!;
+       expect(busca.x).toBeGreaterThanOrEqual(esquerda - 1);
+       expect(filtros.x).toBeGreaterThan(busca.x + busca.width);
+-      if (largura >= 1440) expect(Math.abs(abas.y - busca.y)).toBeLessThanOrEqual(30);
++      if (doisMurais) {
++        expect(Math.abs(gerenciar.y - busca.y)).toBeLessThanOrEqual(30);
++      } else {
++        const abas = (await page.getByRole('radiogroup', { name: 'Publicações', exact: true }).boundingBox())!;
++        expect(abas.width).toBeLessThanOrEqual(800 + 1);
++        if (largura >= 1440) expect(Math.abs(abas.y - busca.y)).toBeLessThanOrEqual(30);
++      }
+       if (largura >= 768) expect(filtros.x + filtros.width).toBeLessThanOrEqual(direita + 1);
+       expect(await semRolagemHorizontal(page)).toBe(true);
+       await capturar(page, `treinador-mural-largura-${largura}`);
+diff --git a/app/e2e/tela-larga-agenda-comunidade-vitrine.spec.ts b/app/e2e/tela-larga-agenda-comunidade-vitrine.spec.ts
+index 4d1fe76..000eb5c 100644
+--- a/app/e2e/tela-larga-agenda-comunidade-vitrine.spec.ts
++++ b/app/e2e/tela-larga-agenda-comunidade-vitrine.spec.ts
+@@ -307,7 +307,7 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
+         test.slow();
+         await preparar(page, largura, altura, tema);
+         await abrirComunidade(page, 'mural');
+-        await expect(page.getByTestId('coluna-das-publicacoes').getByText(POSTS[0].texto).last()).toBeVisible();
++        await expect(page.getByText(POSTS[0].texto).last()).toBeVisible();
+         await page.waitForTimeout(400);
+         await capturar(page, `treinador-mural${sufixo}`, largura);
+         await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: PODS[0].nome }).click();
+@@ -420,6 +420,11 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
+         // 5 + 5 + 2) e 6 em 3440 (antes 8 + 4). 1920 fica no limite de 3 e 4 (a barra de rolagem do Windows decide): só
+         // as linhas cheias valem ali.
+         if (largura !== 1920) expect(n).toBe(largura >= 3440 ? 6 : largura >= 2560 ? 4 : 2);
++        // Sem faixa vazia (08/12): os meses dividem a linha inteira (antes tinham 322 px e o resto da linha ficava vazio).
++        const grade = await caixa(page.getByTestId('grade-do-ano'));
++        const ultimo = await caixa(meses.nth(n - 1));
++        expect(grade.x + grade.width - (ultimo.x + ultimo.width)).toBeLessThan(12);
++        expect((await caixa(meses.first())).width).toBeGreaterThan(300);
+       });
+       await semRolagemHorizontal(page);
+       expect(errosDaPagina).toEqual([]);
+@@ -453,7 +458,75 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
+       expect(errosDaPagina).toEqual([]);
+     });
+ 
+-    for (const lado of ['treinador', 'aluno'] as const) {
++    test(`Mural do treinador: ${largura >= 1920 ? 'Avisos e Alunos lado a lado, na largura toda' : 'o mural da aba e a coluna de destaques à direita, fixa ao rolar'}`, async ({ page }) => {
++      await preparar(page, largura, altura);
++      const { errosDaPagina } = await abrirComunidade(page, 'mural');
++      // No mural de Avisos o aviso fixado aparece nos destaques (em cima) e no cartão da publicação (o último).
++      const primeiro = page.getByTestId(largura >= 1920 ? 'mural-de-avisos' : 'coluna-das-publicacoes').getByText(POSTS[0].texto, { exact: true }).last();
++      await expect(primeiro).toBeVisible();
++      const fixados = page.getByRole('heading', { name: 'Fixados' });
++      await expect(fixados).toBeVisible();
++      const barra = page.getByRole('searchbox', { name: 'Buscar na comunidade' });
++      if (largura >= 1920) {
++        // Sem faixa vazia (08/12): os dois murais ao mesmo tempo, metade da área cada um; "Publicações" sai da barra.
++        const avisos = page.getByTestId('mural-de-avisos');
++        const alunos = page.getByTestId('mural-de-alunos');
++        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
++        await expect(avisos.getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
++        await expect(alunos.getByRole('heading', { level: 2, name: 'Alunos', exact: true })).toBeVisible();
++        await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
++        await expect(alunos.getByText('Nenhuma conversa, dúvida ou resultado ainda.')).toBeVisible();
++        await assentado(async () => {
++          const a = await caixa(avisos);
++          const b = await caixa(alunos);
++          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
++          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
++          expect(Math.abs(a.width - b.width)).toBeLessThan(2);
++          expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
++          // De ponta a ponta: o segundo mural acaba na borda direita do cabeçalho (o botão "Nova publicação").
++          expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
++          // Os destaques no topo do mural de Avisos, antes da primeira publicação; nenhuma publicação passa da largura de leitura.
++          const f = await caixa(fixados);
++          expect(f.x).toBeGreaterThanOrEqual(a.x);
++          expect(f.x + f.width).toBeLessThanOrEqual(a.x + a.width);
++          const p = await caixa(primeiro);
++          expect(p.width).toBeLessThanOrEqual(800);
++          expect(p.x).toBeGreaterThanOrEqual(a.x);
++          expect(p.x + p.width).toBeLessThanOrEqual(a.x + a.width);
++        });
++      } else {
++        // 1280 (área de ~970 px): o mural da aba e, à direita, "Fixados" e "Enquetes abertas", sem sobra.
++        const feed = page.getByTestId('coluna-das-publicacoes');
++        const coluna = page.getByTestId('coluna-dos-destaques');
++        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toBeVisible();
++        await expect(coluna.getByRole('heading', { name: 'Fixados' })).toBeVisible();
++        await assentado(async () => {
++          const f = await caixa(feed);
++          const c = await caixa(coluna);
++          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
++          expect(f.width).toBeGreaterThanOrEqual(536);
++          expect(f.width).toBeLessThanOrEqual(801);
++          expect(c.x).toBeGreaterThanOrEqual(f.x + f.width + 16);
++          expect(Math.abs(c.y - f.y)).toBeLessThan(4);
++          expect(c.width).toBeGreaterThanOrEqual(340);
++          expect(c.width).toBeLessThanOrEqual(461);
++          expect(Math.abs(c.x + c.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
++        });
++        // Fixa ao rolar: numa janela baixa o feed passa da altura; a rolagem da `Tela` leva o feed e a coluna fica.
++        await page.setViewportSize({ width: largura, height: 560 });
++        await page.mouse.move(Math.round((await caixa(feed)).x + 200), 400);
++        await page.mouse.wheel(0, 1200);
++        await expect.poll(async () => (await primeiro.boundingBox())?.y ?? 0).toBeLessThan(0);
++        await expect(coluna).toBeInViewport();
++        await assentado(async () => expect((await caixa(coluna)).y).toBeGreaterThanOrEqual(0));
++      }
++      await expect(barra).toBeVisible();
++      await semRolagemHorizontal(page);
++      expect(errosDaPagina).toEqual([]);
++    });
++
++    // O mural do aluno segue com o feed de ~720 px e a coluna dele (`MuralComLateral`); o da equipe é o teste acima.
++    for (const lado of ['aluno'] as const) {
+       test(`Mural do ${lado}: feed de ~720 px e a coluna ${largura >= 1920 ? 'à direita, fixa ao rolar' : 'no topo do feed'}`, async ({ page }) => {
+         const aluno = lado === 'aluno';
+         await preparar(page, largura, altura, 'ESCURO', {}, aluno ? ALUNO.id : TREINADOR.id);
+@@ -553,7 +626,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
+       expect(errosDaPagina).toEqual([]);
+     });
+ 
+-    test('Vitrine: na faixa larga, Página pública numa coluna de 380 px e a grade de Itens ao lado, com a largura que sobra', async ({ page }) => {
++    test('Vitrine: em área larga, a Página pública numa linha no topo e a grade de Itens com a largura toda', async ({ page }) => {
+       await preparar(page, largura, altura);
+       const { errosDaPagina } = await abrirVitrine(page);
+       const pagina = page.getByRole('heading', { name: 'Página pública' });
+@@ -564,14 +637,27 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
+         const p = await caixa(pagina);
+         const i = await caixa(itens);
+         const colunas = await caixa(page.getByTestId('colunas-da-vitrine'));
++        const faixa = await caixa(page.getByTestId('pagina-publica-da-vitrine'));
++        const copiar = await caixa(page.getByRole('button', { name: 'Copiar link' }));
++        // Sempre em cima da grade, que começa na borda esquerda da área (antes, em tela larga, a página era uma coluna de
++        // 380 px à esquerda, com a tela inteira vazia embaixo dela).
++        expect(i.y).toBeGreaterThan(p.y);
++        expect(Math.abs(i.x - colunas.x)).toBeLessThan(4);
+         if (largura >= 1920) {
+-          // Lado a lado: a página à esquerda, os itens à direita, na mesma altura; a grade sem teto próprio (cresce em colunas).
+-          expect(i.x).toBeGreaterThan(p.x + 300);
+-          expect(Math.abs(i.y - p.y)).toBeLessThan(40);
++          // Em linha: a faixa vai de ponta a ponta, baixa, com os botões na altura do título.
++          expect(Math.abs(faixa.width - colunas.width)).toBeLessThan(2);
++          expect(faixa.height).toBeLessThanOrEqual(96);
++          expect(copiar.x).toBeGreaterThan(p.x + 600);
++          expect(copiar.y).toBeLessThan(faixa.y + faixa.height);
+           expect(colunas.width).toBeGreaterThan(1400);
++          // A grade começa na borda esquerda da área (sem a coluna da página ao lado) e põe os seis itens numa linha.
++          expect((await caixa(page.getByText('Planilha de força', { exact: true }))).x - colunas.x).toBeLessThan(40);
++          expect(await naPrimeiraLinha(page.getByRole('button', { name: /^Editar / }))).toBe(6);
+         } else {
+-          // 1280 (faixa normal): empilhados como antes.
++          // 1280 (área de ~990 px): o cartão empilhado de sempre, até 640 px, com os botões embaixo.
+           expect(i.y).toBeGreaterThan(p.y + 100);
++          expect(faixa.width).toBeLessThanOrEqual(641);
++          expect(copiar.y).toBeGreaterThan(p.y + 60);
+         }
+       });
+       await semRolagemHorizontal(page);
+diff --git a/app/src/app/treinador/agenda.tsx b/app/src/app/treinador/agenda.tsx
+index 64ae7b7..7fe1356 100644
+--- a/app/src/app/treinador/agenda.tsx
++++ b/app/src/app/treinador/agenda.tsx
+@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+ 
+ import {
+-  alternarAgendaOculta, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, modoDaVisao, periodoDoCalendario,
++  alternarAgendaOculta, alturaDoRestoDaLateral, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, mesesNoMiniCalendario, modoDaVisao,
++  periodoDoCalendario,
+   type RetanguloNaJanela, type VisaoDoCalendario, visaoDoAtalho,
+ } from '../../dominio/agendaCalendario';
+ import { dicaDaGradeVazia, type TipoDaCriacao } from '../../dominio/agendaCriacao';
+@@ -99,7 +100,7 @@ export default function AgendaDoTreinador() {
+   const hoje = hojeEmBrasilia();
+   // Celular × PC é pela janela (abaixo de 768 px há a barra de baixo, como no resto do app); o painel lateral é pelo conteúdo
+   // medido, que desconta o menu lateral.
+-  const { width: larguraDaJanela } = useWindowDimensions();
++  const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();
+   const [largura, setLargura] = useState(0);
+   const { visao, data } = lerEnderecoDoCalendario(p, hoje, larguraDaJanela);
+   // Filtros aplicados (responsável, situação), lidos do endereço; o painel "Filtros da agenda" grava lá só no Aplicar.
+@@ -276,7 +277,9 @@ export default function AgendaDoTreinador() {
+           {lateral ? (
+             <View testID="lateral-da-agenda" style={estilos.lateral}>
+               {menuCriar(true)}
+-              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData} />
++              {/* Sem faixa vazia (08/12): o que sobra da altura da janela embaixo das agendas vira os mini meses seguintes. */}
++              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData}
++                meses={mesesNoMiniCalendario(alturaDaJanela, alturaDoRestoDaLateral(cal.painelDeAgendas.length, !!cal.atrasadas))} />
+               {painel}
+               {atrasadas}
+             </View>
+diff --git a/app/src/app/treinador/comunidade.tsx b/app/src/app/treinador/comunidade.tsx
+index 8763ce9..447ecee 100644
+--- a/app/src/app/treinador/comunidade.tsx
++++ b/app/src/app/treinador/comunidade.tsx
+@@ -14,16 +14,17 @@ import { CartaoDoPost } from '../../comunidade/CartaoDoPost';
+ import { FolhaComentarios } from '../../comunidade/FolhaComentarios';
+ import { type AlvoDosVotos, FolhaDosVotos } from '../../comunidade/FolhaDosVotos';
+ import { FolhaNovaPublicacao } from '../../comunidade/FolhaNovaPublicacao';
+-import { MuralComLateral } from '../../comunidade/MuralComLateral';
+ import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
+ import {
+   chipsDoMural, type FiltroDoMural, filtrosParaApi, MURAL_SEM_FILTRO, type RascunhoDoPost, rotuloDoPost, TIPO_PADRAO_DO_POST,
+ } from '../../dominio/comunidade';
++import { arranjoDoMuralDaEquipe, doisMurais, pesoDaPublicacao, pesoDosDestaques, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
+ import {
+   type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, destaquesDoMural, filtroNaAba, rascunhoAoAbrir,
+-  textoDoVazioDaAba, tiposDaAba, tiposParaBuscar,
++  textoDoVazioDaAba, tipoForaDaAba, tiposDaAba, tiposParaBuscar,
+ } from '../../dominio/muralEmAbas';
+ import { DestaquesDoMural, temDestaques } from '../../treinador/comunidade/DestaquesDoMural';
++import { type MuralDaEquipe, MuraisDaEquipe, type PecaDoMural } from '../../treinador/comunidade/MuraisDaEquipe';
+ import { FolhaConfiguracoesDoMural, type SecaoDasConfiguracoes } from '../../treinador/comunidade/FolhaConfiguracoesDoMural';
+ import { SeletorDoMural } from '../../treinador/comunidade/SeletorDoMural';
+ import { BarraDaSelecao, FolhasDosVideos, ListaDosVideos } from '../../treinador/comunidade/ListaDosVideos';
+@@ -112,9 +113,17 @@ export default function ComunidadeTreinador() {
+   // Colunas dos vídeos (D2) pela área ao lado do menu, a mesma largura que a `Tela` mede para a faixa (não a janela).
+   const areaDosVideos = useFaixaDeLargura();
+ 
++  // Área do mural (dentro do respiro da tela): a partir de `AREA_PARA_DOIS_MURAIS` os dois murais ficam lado a lado
++  // (Avisos | Alunos) e o seletor "Publicações" sai da barra (`dominio/arranjoDoMuralDaEquipe`, sem faixa vazia, 08/12).
++  const areaDoMural = useFaixaDeLargura();
++  const duplo = doisMurais(areaDoMural.largura || null);
++  const outraAba: AbaDoMural = abaDoMural === 'avisos' ? 'alunos' : 'avisos';
++
+   const [filtroPedidoDoMural, setFiltro] = useState<FiltroDoMural>(MURAL_SEM_FILTRO);
+-  // O tipo de outra aba não vale aqui (o chip some e volta com a aba dele), sem estado a corrigir.
+-  const filtro = filtroNaAba(filtroPedidoDoMural, abaDoMural);
++  // Numa aba só, o tipo de outra aba não vale (o chip some e volta com a aba dele), sem estado a corrigir. Com os dois
++  // murais na tela o filtro vale como foi escolhido: o mural que não tem aquele tipo fica vazio (`foraDoFiltro`).
++  const filtro = duplo ? filtroPedidoDoMural : filtroNaAba(filtroPedidoDoMural, abaDoMural);
++  const foraDoFiltro = (a: AbaDoMural) => duplo && tipoForaDaAba(filtro, a);
+   const [busca, setBusca] = useState('');
+   const buscaAtrasada = useAtrasado(busca);
+   // Grupos (pods): só com COMUNIDADE_MODERAR (a API recusa o resto). O mural mostra um de cada vez, Geral (`null`) ou um
+@@ -123,28 +132,41 @@ export default function ComunidadeTreinador() {
+   const [grupoDoMural, setGrupoDoMural] = useState<string | null>(null);
+   const podDoMural = filtro.denunciados ? null : pods.dados?.find((p) => p.id === grupoDoMural) ?? null;
+   // A chave leva os tipos que a aba pede: trocar de aba ou de chip busca de novo, e a resposta de outra aba não entra.
+-  const chaveDoMural = `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposParaBuscar(filtro, abaDoMural), filtros: filtrosParaApi(filtro, buscaAtrasada, podDoMural?.id) })}`;
++  const chaveDaAba = (a: AbaDoMural) =>
++    `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposParaBuscar(filtro, a), filtros: filtrosParaApi(filtroNaAba(filtro, a), buscaAtrasada, podDoMural?.id) })}`;
+   const carregarDaChave = (c: string) => {
+     const pedido: { tipos: TipoDePost[]; filtros: FiltrosDoMural } = JSON.parse(c.slice(PREFIXO_DO_MURAL.length));
+     return carregarMuralDaAba(listarMuralDaEquipe, pedido.filtros, pedido.tipos);
+   };
++  // `mural` é o da aba do endereço (o único no estreito); `outro`, o da outra aba, só existe com os dois na tela.
++  const chaveDoMural = foraDoFiltro(abaDoMural) ? null : chaveDaAba(abaDoMural);
+   const mural = useCarregar(chaveDoMural, carregarDaChave);
++  const chaveDoOutro = duplo && aba === 'mural' && !foraDoFiltro(outraAba) ? chaveDaAba(outraAba) : null;
++  const outro = useCarregar(chaveDoOutro, carregarDaChave);
+   // Fixados e enquetes abertas vêm da aba Avisos do mural escolhido, sem busca nem filtro (os destaques não somem ao
+-  // buscar). Na aba Avisos sem filtro é a mesma chave do feed: usa o que já veio, sem pedir de novo.
++  // buscar). Quando um dos murais na tela já é essa mesma chave (Avisos sem filtro), usa o que já veio, sem pedir de novo.
+   const chaveDosDestaques = `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposDaAba('avisos'), filtros: filtrosParaApi(MURAL_SEM_FILTRO, '', podDoMural?.id) })}`;
+-  const destaquesProprios = chaveDosDestaques !== chaveDoMural;
++  const muralDosDestaques = chaveDosDestaques === chaveDoMural ? mural : chaveDosDestaques === chaveDoOutro ? outro : null;
++  const destaquesProprios = muralDosDestaques === null;
+   const fonteDosDestaques = useCarregar(aba === 'mural' && destaquesProprios ? chaveDosDestaques : null, carregarDaChave);
+-  const recarregarMural = () => { mural.recarregar(); fonteDosDestaques.recarregar(); };
++  const recarregarMural = () => { mural.recarregar(); outro.recarregar(); fonteDosDestaques.recarregar(); };
+   const acoesDoPost = useAcoesDoPost({ mural, chave: chaveDoMural, reagir: podePublicar ? reagirComoEquipe : undefined,
+     votar: podeVotar ? votarComoEquipe : undefined });
++  const acoesDoOutro = useAcoesDoPost({ mural: outro, chave: chaveDoOutro, reagir: podePublicar ? reagirComoEquipe : undefined,
++    votar: podeVotar ? votarComoEquipe : undefined });
+   const [votosDe, setVotosDe] = useState<AlvoDosVotos>(null);
+-  const posts = mural.dadosDeOutraChave ? undefined : mural.dados?.content;
+-  const postsDosDestaques = destaquesProprios ? (fonteDosDestaques.dadosDeOutraChave ? undefined : fonteDosDestaques.dados?.content) : posts;
++  const daChave = (carga: typeof mural) => (carga.dadosDeOutraChave ? undefined : carga.dados?.content);
++  // As publicações de cada mural na tela: `undefined` = ainda não chegaram; o mural fora do filtro não tem nenhuma.
++  const postsDe = (a: AbaDoMural) => (foraDoFiltro(a) ? [] : daChave(a === abaDoMural ? mural : outro));
++  const abasNaTela: readonly AbaDoMural[] = duplo ? ['avisos', 'alunos'] : [abaDoMural];
++  const postsNaTela = abasNaTela.flatMap((a) => postsDe(a) ?? []);
++  const postsDosDestaques = daChave(muralDosDestaques ?? fonteDosDestaques);
+   const destaques = destaquesDoMural(postsDosDestaques ?? []);
+-  const comFixados = abaDoMural === 'avisos';
++  const comFixados = duplo || abaDoMural === 'avisos';
++  const arranjo = arranjoDoMuralDaEquipe(areaDoMural.largura || null, temDestaques(destaques, comFixados));
+   // Publicação a mostrar, escolhida nos destaques (`IrAoPost`).
+   const [irPara, setIrPara] = useState<string | null>(null);
+-  const noFeed = !!irPara && !!posts?.some((p) => p.id === irPara);
++  const noFeed = !!irPara && postsNaTela.some((p) => p.id === irPara);
+   const [rascunho, setRascunho] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
+   const [compondo, setCompondo] = useState(false);
+   // A folha "Configurações do mural" aberta e por onde (o botão do cabeçalho ou o "Gerenciar grupos" do seletor).
+@@ -225,10 +247,10 @@ export default function ComunidadeTreinador() {
+     recarregarMural();
+   };
+ 
+-  // Destaque tocado: com a publicação no feed, rola até ela; senão (aba Alunos, filtro ou busca), volta à aba Avisos sem
++  // Destaque tocado: com a publicação na tela, rola até ela; senão (aba Alunos, filtro ou busca), volta à aba Avisos sem
+   // filtro nem busca e rola quando ela chegar.
+   const irAoPost = (post: PostDoMural) => {
+-    if (!posts?.some((p) => p.id === post.id)) {
++    if (!postsNaTela.some((p) => p.id === post.id)) {
+       setFiltro(MURAL_SEM_FILTRO);
+       setBusca('');
+       setAbaDoMural('avisos');
+@@ -251,6 +273,58 @@ export default function ComunidadeTreinador() {
+     </>
+   );
+ 
++  const cartaoDoPost = (post: PostDoMural, acoes: typeof acoesDoPost) => (
++    <AlvoDeRolagem chave={alvoDoPost(post.id)}>
++      {/* `tabIndex` -1: recebe o foco quando um destaque leva até aqui, sem entrar na ordem do Tab. */}
++      <View nativeID={idDoPost(post.id)} tabIndex={-1}>
++        <CartaoDoPost
++          post={post}
++          baixarFoto={baixarFotoDoMuralDaEquipe}
++          aoComentarios={() => setComentariosDe({ tipo: 'post', id: post.id })}
++          aoAbrirMenu={podePublicar ? () => setMenuDe(post) : undefined}
++          baixarCapa={baixarCapaDaEquipe}
++          aoAbrirFora={(url) => void abrir(url)}
++          aoReagir={acoes.aoReagir ? (codigo, ligar) => acoes.aoReagir?.(post.id, codigo, ligar) : undefined}
++          aoVotar={acoes.aoVotar ? (ids) => acoes.aoVotar?.(post.id, ids) : undefined}
++          ocupado={acoes.ocupados.has(post.id)}
++          aoMostrarVotos={() => setVotosDe({ postId: post.id })}
++          baixarFotoDoVotante={baixarFotoDoVotanteDaEquipe}
++          grupo={post.podId ? rotuloDoPost(post) : undefined}
++        />
++      </View>
++    </AlvoDeRolagem>
++  );
++  const blocoDosDestaques = <DestaquesDoMural destaques={destaques} comFixados={comFixados} aoIr={irAoPost} />;
++  // Um mural da tela: os destaques (quando vão no topo; com os dois murais, no de Avisos), o estado (carregando, erro ou
++  // vazio) e as publicações, fixadas primeiro. São as peças das colunas empilhadas (`MuraisDaEquipe`).
++  const muralDaAba = (a: AbaDoMural): MuralDaEquipe => {
++    const fora = foraDoFiltro(a);
++    const carga = a === abaDoMural ? mural : outro;
++    const acoesDoMural = a === abaDoMural ? acoesDoPost : acoesDoOutro;
++    const posts = postsDe(a);
++    const erro = fora ? undefined : carga.erro;
++    const pecas: PecaDoMural[] = [];
++    if (arranjo.destaques === 'topo' && (!duplo || a === 'avisos')) {
++      pecas.push({ chave: 'destaques', peso: pesoDosDestaques(destaques, comFixados), conteudo: <View style={estilos.destaquesNoTopo}>{blocoDosDestaques}</View> });
++    }
++    if (erro || !posts?.length) {
++      pecas.push({
++        chave: 'estado', peso: 6,
++        conteudo: (
++          <EstadoDaFonte carregando={!fora && carga.carregando} erro={erro} vazio={!posts?.length}
++            textoVazio={textoDoVazioDaAba(a, filtro, busca, podDoMural?.nome)}
++            recarregar={carga.recarregar}
++            acaoVazio={chipsDoMural(filtro).length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltro(MURAL_SEM_FILTRO) }
++              : busca.trim() ? { rotulo: 'Limpar busca', aoTocar: () => setBusca('') }
++              // Avisos vazio (a aba padrão) não é beco: o próximo passo é a outra aba (com os dois na tela, ela já está ao lado).
++              : a === 'avisos' && !duplo ? { rotulo: 'Ver publicações dos alunos', aoTocar: () => setAbaDoMural('alunos') } : undefined} />
++        ),
++      });
++    }
++    for (const post of posts ? fixadosPrimeiro(posts) : []) pecas.push({ chave: post.id, peso: pesoDaPublicacao(post), conteudo: cartaoDoPost(post, acoesDoMural) });
++    return { aba: a, titulo: duplo ? ABAS_DO_MURAL.find((x) => x.valor === a)?.rotulo : undefined, pecas };
++  };
++
+   return (
+     <View style={estilos.raiz} onLayout={areaDosVideos.aoMedir}>
+     <Tela bordas={['top']} folga={largo ? FOLGA_NO_PC : undefined}>
+@@ -271,58 +345,27 @@ export default function ComunidadeTreinador() {
+       ) : null}
+ 
+       {aba === 'mural' ? (
+-        <View style={estilos.blocos}>
++        <View style={estilos.blocos} onLayout={areaDoMural.aoMedir}>
+           {/* Barra única (D5): qual mural, Avisos | Alunos, a busca e os filtros, na largura da área (como o cabeçalho);
+-              quebra em linhas só quando não cabe. */}
++              quebra em linhas só quando não cabe. Com os dois murais lado a lado não há o que escolher em "Publicações". */}
+           <View style={estilos.barra}>
+             {podePublicar ? (
+               <SeletorDoMural grupos={pods.dados ?? []} valor={podDoMural?.id ?? null} aoMudar={setGrupoDoMural}
+                 travado={filtro.denunciados ? 'As denunciadas vêm de todos os grupos.' : undefined}
+                 aoGerenciar={() => setConfigurando('grupos')} />
+             ) : null}
+-            <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
++            {duplo ? null : <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />}
+             <View style={estilos.buscaDaBarra}>
+-              <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={podePublicar} />
++              <BarraDoMural aba={abaDoMural} todosOsTipos={duplo} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={podePublicar} />
+             </View>
+           </View>
+ 
+-          {/* Feed de ~720 px e "Fixados" e "Enquetes abertas" ao lado a partir de 1280 px de área; abaixo, no topo do feed
+-              (decisão 3 de 24/11, a mesma do mural do aluno). */}
+-          <MuralComLateral idDaLateral="coluna-dos-destaques" rotulo="Destaques do mural" temLateral={temDestaques(destaques, comFixados)}
+-            lateral={() => <DestaquesDoMural destaques={destaques} comFixados={comFixados} aoIr={irAoPost} />}>
+-            <EstadoDaFonte carregando={mural.carregando} erro={mural.erro} vazio={!posts?.length}
+-              textoVazio={textoDoVazioDaAba(abaDoMural, filtro, busca, podDoMural?.nome)}
+-              recarregar={mural.recarregar}
+-              acaoVazio={chipsDoMural(filtro).length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltro(MURAL_SEM_FILTRO) }
+-                : busca.trim() ? { rotulo: 'Limpar busca', aoTocar: () => setBusca('') }
+-                // Avisos vazio (a aba padrão) não é beco: o próximo passo é a outra aba.
+-                : abaDoMural === 'avisos' ? { rotulo: 'Ver publicações dos alunos', aoTocar: () => setAbaDoMural('alunos') } : undefined} />
+-
+-            {posts ? fixadosPrimeiro(posts).map((post) => (
+-              <AlvoDeRolagem key={post.id} chave={alvoDoPost(post.id)}>
+-                {/* `tabIndex` -1: recebe o foco quando um destaque leva até aqui, sem entrar na ordem do Tab. */}
+-                <View nativeID={idDoPost(post.id)} tabIndex={-1}>
+-                  <CartaoDoPost
+-                    post={post}
+-                    baixarFoto={baixarFotoDoMuralDaEquipe}
+-                    aoComentarios={() => setComentariosDe({ tipo: 'post', id: post.id })}
+-                    aoAbrirMenu={podePublicar ? () => setMenuDe(post) : undefined}
+-                    baixarCapa={baixarCapaDaEquipe}
+-                    aoAbrirFora={(url) => void abrir(url)}
+-                    aoReagir={acoesDoPost.aoReagir ? (codigo, ligar) => acoesDoPost.aoReagir?.(post.id, codigo, ligar) : undefined}
+-                    aoVotar={acoesDoPost.aoVotar ? (ids) => acoesDoPost.aoVotar?.(post.id, ids) : undefined}
+-                    ocupado={acoesDoPost.ocupados.has(post.id)}
+-                    aoMostrarVotos={() => setVotosDe({ postId: post.id })}
+-                    baixarFotoDoVotante={baixarFotoDoVotanteDaEquipe}
+-                    grupo={post.podId ? rotuloDoPost(post) : undefined}
+-                  />
+-                </View>
+-              </AlvoDeRolagem>
+-            )) : null}
+-          </MuralComLateral>
++          {/* Os murais na largura toda da área (sem faixa vazia, 08/12): um com os destaques ao lado no notebook, os dois
++              lado a lado em tela larga; no estreito, o feed de ~720 px com os destaques no topo, como sempre. */}
++          <MuraisDaEquipe arranjo={arranjo} murais={abasNaTela.map(muralDaAba)} destaquesAoLado={blocoDosDestaques} />
+           <IrAoPost id={irPara} noFeed={noFeed} aoTerminar={setIrPara}
+-            // Perdida só no feed que os destaques usaram (Avisos sem filtro nem busca), já carregado e sem ela.
+-            perdido={!!irPara && !destaquesProprios && !!posts && !mural.carregando && !noFeed} />
++            // Perdida só no mural que os destaques usaram (Avisos sem filtro nem busca), já carregado e sem ela.
++            perdido={!!irPara && !!muralDosDestaques && !!postsDosDestaques && !muralDosDestaques.carregando && !noFeed} />
+         </View>
+       ) : null}
+ 
+@@ -385,6 +428,7 @@ const estilos = StyleSheet.create({
+   raiz: { flex: 1 },
+   // 24 px entre blocos; 16 px dentro do cartão e do item.
+   blocos: { gap: espaco(3) },
++  destaquesNoTopo: { gap: VAO_DO_MURAL },
+   // Os controles da barra alinham pelo topo: todos têm o rótulo à vista em cima, e os "Filtrando:" da busca ficam embaixo
+   // dela sem empurrar os vizinhos.
+   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(2), rowGap: espaco(1.5), width: '100%' },
+diff --git a/app/src/comunidade/BarraDoMural.tsx b/app/src/comunidade/BarraDoMural.tsx
+index a2acfab..daa3d84 100644
+--- a/app/src/comunidade/BarraDoMural.tsx
++++ b/app/src/comunidade/BarraDoMural.tsx
+@@ -1,6 +1,6 @@
+ import type { ReactNode } from 'react';
+ 
+-import { chipsDoMural, MURAL_SEM_FILTRO, semOFiltroDoMural, type ChaveDoFiltroDoMural, type FiltroDoMural } from '../dominio/comunidade';
++import { chipsDoMural, MURAL_SEM_FILTRO, opcoesDoTipoDoMural, semOFiltroDoMural, type ChaveDoFiltroDoMural, type FiltroDoMural } from '../dominio/comunidade';
+ import { type AbaDoMural, opcoesDoTipoNaAba } from '../dominio/muralEmAbas';
+ import { BarraDeFiltros, GrupoDoPainel } from '../ui/BarraDeFiltros';
+ import { CaixaSelecao } from '../ui/CaixaSelecao';
+@@ -10,10 +10,12 @@ import { Escolha } from '../ui/Escolha';
+  * Busca de uma linha (sempre à vista) e o botão "Filtros" com o painel "Filtros do mural" (`docs/planos/filtros-laterais.md`):
+  * tipo de publicação e, só para quem modera, "Só denunciadas"; os dois combinam. A tela atrasa a busca (`useAtrasado`)
+  * antes de pedir à API; o filtro vale no "Aplicar filtros" e cada etiqueta tirada vale na hora. O tipo lista só os da
+- * `aba` (Avisos ou Alunos, C39); a tela passa o filtro já valendo na aba (`filtroNaAba`).
++ * `aba` (Avisos ou Alunos, C39); a tela passa o filtro já valendo na aba (`filtroNaAba`). `todosOsTipos` (a equipe em tela
++ * larga, com os dois murais lado a lado) lista os tipos das duas abas.
+  */
+-export function BarraDoMural({ aba, filtro, aoFiltrar, busca, aoBuscar, comDenunciados, depois }: {
++export function BarraDoMural({ aba, todosOsTipos, filtro, aoFiltrar, busca, aoBuscar, comDenunciados, depois }: {
+   aba: AbaDoMural;
++  todosOsTipos?: boolean;
+   filtro: FiltroDoMural;
+   aoFiltrar: (f: FiltroDoMural) => void;
+   busca: string;
+@@ -29,7 +31,7 @@ export function BarraDoMural({ aba, filtro, aoFiltrar, busca, aoBuscar, comDenun
+       painelLateral={{ titulo: 'Filtros do mural' }} depois={depois}
+       seletores={(atuais, mudar) => <>
+         <GrupoDoPainel titulo="Identificação" primeiro>
+-          <Escolha rotulo="Tipo de publicação" chips valor={atuais.tipo} aoMudar={(tipo) => mudar({ ...atuais, tipo })} opcoes={opcoesDoTipoNaAba(aba)} />
++          <Escolha rotulo="Tipo de publicação" chips valor={atuais.tipo} aoMudar={(tipo) => mudar({ ...atuais, tipo })} opcoes={todosOsTipos ? opcoesDoTipoDoMural() : opcoesDoTipoNaAba(aba)} />
+         </GrupoDoPainel>
+         {comDenunciados ? (
+           <GrupoDoPainel titulo="Situação">
+diff --git a/app/src/dominio/agendaCalendario.test.ts b/app/src/dominio/agendaCalendario.test.ts
+index 476f77b..eba7770 100644
+--- a/app/src/dominio/agendaCalendario.test.ts
++++ b/app/src/dominio/agendaCalendario.test.ts
+@@ -26,7 +26,13 @@ import {
+   lerVisaoDoCalendario,
+   mesclarItens,
+   mesesDoAno,
++  ALTURA_DO_MINI_MES,
++  alturaDoRestoDaLateral,
++  larguraDoMesNoAno,
++  MAXIMO_DE_MINI_MESES,
++  mesesNoMiniCalendario,
+   mesesPorLinhaDoAno,
++  miniCalendarios,
+   minutoDoDiaEmBrasilia,
+   minutoInicialDaGrade,
+   miniCalendario,
+@@ -446,3 +452,71 @@ describe('mesesPorLinhaDoAno', () => {
+     expect(mesesPorLinhaDoAno(20)).toBe(12);
+   });
+ });
++
++// sem faixa vazia (08/12)
++describe('larguraDoMesNoAno', () => {
++  it('divide a linha inteira entre os meses, sem sobra à direita e sem passar dela', () => {
++    // 4 meses por linha em 1952 px com 16 de vão: (1952 - 1 - 48) / 4.
++    expect(larguraDoMesNoAno(1952, 4, 16)).toBe(475);
++    expect(4 * larguraDoMesNoAno(1952, 4, 16) + 3 * 16).toBeLessThanOrEqual(1952);
++    expect(1952 - (4 * larguraDoMesNoAno(1952, 4, 16) + 3 * 16)).toBeLessThan(8);
++    expect(larguraDoMesNoAno(2832, 6, 16)).toBe(458);
++    expect(larguraDoMesNoAno(358, 1, 16)).toBe(357);
++  });
++});
++
++describe('mini meses da lateral', () => {
++  it('o resto da lateral sai da conta do que ela mostra: as agendas e, quando há, as atualizações atrasadas', () => {
++    expect(alturaDoRestoDaLateral(0, false)).toBe(0);
++    // As duas fixas e duas pessoais: 235 px (o que a tela mede).
++    expect(alturaDoRestoDaLateral(4, false)).toBe(235);
++    expect(alturaDoRestoDaLateral(4, true)).toBe(235 + 16 + 96);
++    expect(alturaDoRestoDaLateral(0, true)).toBe(96);
++  });
++
++  it('um mês só no notebook; dois em 1080 e três em 1440, até o teto', () => {
++    expect(mesesNoMiniCalendario(0, 235)).toBe(1);
++    expect(mesesNoMiniCalendario(720, 235)).toBe(1);
++    expect(mesesNoMiniCalendario(768, 235)).toBe(1);
++    expect(mesesNoMiniCalendario(900, 235)).toBe(1);
++    expect(mesesNoMiniCalendario(1080, 235)).toBe(2);
++    expect(mesesNoMiniCalendario(1440, 235)).toBe(3);
++    expect(mesesNoMiniCalendario(2160, 235)).toBe(MAXIMO_DE_MINI_MESES);
++  });
++
++  it('muitas agendas na lateral deixam menos meses, nunca menos de um', () => {
++    expect(mesesNoMiniCalendario(1080, 500)).toBe(1);
++    expect(mesesNoMiniCalendario(1440, 500)).toBe(2);
++    expect(mesesNoMiniCalendario(1440, 2000)).toBe(1);
++    // O que cabe: cada mês a mais ocupa a altura dele e o vão.
++    expect(mesesNoMiniCalendario(132 + 16 + 235 + 24 + 2 * ALTURA_DO_MINI_MES + 16, 235)).toBe(2);
++    expect(mesesNoMiniCalendario(132 + 16 + 235 + 24 + 2 * ALTURA_DO_MINI_MES + 15, 235)).toBe(1);
++  });
++
++  it('um mês: o mini de sempre, com os dias dos meses vizinhos', () => {
++    const [so] = miniCalendarios('2026-10-15', 1, 'semana', HOJE, HOJE);
++    expect(miniCalendarios('2026-10-15', 1, 'semana', HOJE, HOJE)).toHaveLength(1);
++    expect(so.mes).toBe('2026-10-01');
++    expect(so.escondidos.size).toBe(0);
++    expect(so.semanas).toEqual(miniCalendario('2026-10-15', 'semana', HOJE, HOJE).semanas);
++  });
++
++  it('em pilha, o dia de outro mês só aparece nas pontas e nenhum dia aparece duas vezes', () => {
++    const pilha = miniCalendarios('2026-10-15', 3, 'semana', HOJE, HOJE);
++    expect(pilha.map((m) => m.titulo)).toEqual(['outubro de 2026', 'novembro de 2026', 'dezembro de 2026']);
++    const aVista = pilha.flatMap((m) => m.semanas.flat().filter((c) => !m.escondidos.has(c.data)).map((c) => c.data));
++    expect(new Set(aVista).size).toBe(aVista.length);
++    // Outubro mostra o fim de setembro (ponta de cima) e esconde o começo de novembro; dezembro mostra o começo de janeiro.
++    expect(aVista).toContain('2026-09-28');
++    expect(pilha[0].escondidos.has('2026-11-01')).toBe(true);
++    expect(pilha[1].escondidos.has('2026-10-31')).toBe(true);
++    expect(pilha[1].escondidos.has('2026-12-01')).toBe(true);
++    expect(aVista).toContain('2027-01-03');
++    // Semana que ficou sem nenhum dia à vista sai (outubro de 2026 termina num sábado: a 6ª semana seria só de novembro).
++    expect(pilha[0].semanas).toHaveLength(5);
++    expect(pilha.every((m) => m.semanas.every((s) => s.some((c) => !m.escondidos.has(c.data))))).toBe(true);
++    // As setas continuam a andar um mês a partir do primeiro.
++    expect(pilha[0].anterior).toBe('2026-09-01');
++    expect(pilha[0].proximo).toBe('2026-11-01');
++  });
++});
+diff --git a/app/src/dominio/agendaCalendario.ts b/app/src/dominio/agendaCalendario.ts
+index 767f332..3f5632d 100644
+--- a/app/src/dominio/agendaCalendario.ts
++++ b/app/src/dominio/agendaCalendario.ts
+@@ -255,6 +255,14 @@ export function mesesPorLinhaDoAno(cabem: number): number {
+   return [12, 6, 4, 3, 2].find((n) => n <= cabem) ?? 1;
+ }
+ 
++/**
++ * Largura de cada mês do Ano (sem faixa vazia, 08/12): a linha inteira dividida entre os `porLinha` meses, sem sobra à
++ * direita (antes cada mês tinha 322 px fixos e o resto da linha ficava vazio). O `- 1` é o da `ui/Grade`: o `onLayout` da
++ * web arredonda a largura e o último mês cairia para a linha de baixo.
++ */
++export const larguraDoMesNoAno = (largura: number, porLinha: number, vao: number): number =>
++  Math.floor((largura - 1 - vao * (porLinha - 1)) / Math.max(1, porLinha));
++
+ /** Os 12 mini meses do Ano (cada um com as 6 semanas de {@link semanasDoMes}). */
+ export function mesesDoAno(ano: number, hoje: string, selecao: Selecao = {}): MesDoAno[] {
+   return Array.from({ length: 12 }, (_, i) => {
+@@ -292,6 +300,64 @@ export function miniCalendario(mesVisivel: string, visao: VisaoDoCalendario, dat
+   };
+ }
+ 
++/** Altura de um mini mês da lateral: o título (44), as letras dos dias (24) e 6 semanas de 34 px. */
++export const ALTURA_DO_MINI_MES = 272;
++/** No máximo três mini meses empilhados (o trimestre à vista), mesmo com a tela muito alta. */
++export const MAXIMO_DE_MINI_MESES = 3;
++/** Do topo da janela ao mini calendário (cabeçalho da tela e o "Criar"), o vão entre as seções e a folga embaixo. */
++const TOPO_ATE_O_MINI = 132;
++const VAO_DA_LATERAL = 16;
++const FOLGA_EMBAIXO = 24;
++
++/**
++ * Altura do que fica embaixo do mini calendário na lateral, pela conta do que ela mostra (sem medir a tela, para os mini
++ * meses não chegarem um quadro depois): o título "Minhas agendas" (51 px com o respiro) e 46 px por agenda; a seção das
++ * atualizações atrasadas, quando existe, com o vão.
++ */
++export function alturaDoRestoDaLateral(agendas: number, comAtrasadas: boolean): number {
++  const minhasAgendas = agendas > 0 ? 51 + 46 * agendas : 0;
++  const atrasadas = comAtrasadas ? 96 : 0;
++  return minhasAgendas + (minhasAgendas && atrasadas ? VAO_DA_LATERAL : 0) + atrasadas;
++}
++
++/**
++ * Quantos mini meses a lateral da agenda mostra (sem faixa vazia, 08/12): em tela alta (1080, 1440) sobrava a lateral
++ * inteira vazia embaixo de "Minhas agendas"; agora os meses seguintes ao visível ocupam o que couber na altura da janela,
++ * descontado o resto da lateral ({@link alturaDoRestoDaLateral}). Nunca menos de 1 (notebook, ou muitas agendas) nem mais
++ * de {@link MAXIMO_DE_MINI_MESES}.
++ */
++export function mesesNoMiniCalendario(alturaDaJanela: number, alturaDoResto: number): number {
++  if (!(alturaDaJanela > 0)) return 1;
++  const livre = alturaDaJanela - TOPO_ATE_O_MINI - VAO_DA_LATERAL - alturaDoResto - FOLGA_EMBAIXO;
++  const cabem = Math.floor((livre + VAO_DA_LATERAL) / (ALTURA_DO_MINI_MES + VAO_DA_LATERAL));
++  return Math.min(MAXIMO_DE_MINI_MESES, Math.max(1, cabem));
++}
++
++export interface MiniMesDaPilha extends MiniCalendario {
++  /** `AAAA-MM-01` do mês. */
++  mes: string;
++  /** Dias de outro mês que este mini não mostra (já estão no vizinho da pilha). */
++  escondidos: ReadonlySet<string>;
++}
++
++/**
++ * Os mini meses da lateral: o visível e os `quantos - 1` seguintes (mês além do limite do calendário fica de fora). Como
++ * no Outlook, dia de outro mês só aparece nas pontas: os de antes no primeiro mês e os de depois no último; no meio a
++ * célula fica vazia (`escondidos`), para o mesmo dia não aparecer duas vezes. Semana que
++ * ficou sem nenhum dia à vista sai. Com um mês só é o {@link miniCalendario} de sempre.
++ */
++export function miniCalendarios(mesVisivel: string, quantos: number, visao: VisaoDoCalendario, data: string, hoje: string): MiniMesDaPilha[] {
++  const primeiro = primeiroDiaDoMes(mesVisivel);
++  const meses = Array.from({ length: Math.max(1, quantos) }, (_, i) => somarMeses(primeiro, i)).filter((m, i) => i === 0 || ehDataDoCalendario(m));
++  return meses.map((mes, i) => {
++    const mini = miniCalendario(mes, visao, data, hoje);
++    const chave = mes.slice(0, 7);
++    const esconde = (c: CelulaDoDia) => !c.doMes && ((c.data.slice(0, 7) < chave && i > 0) || (c.data.slice(0, 7) > chave && i < meses.length - 1));
++    const escondidos = new Set(mini.semanas.flat().filter(esconde).map((c) => c.data));
++    return { ...mini, mes, escondidos, semanas: mini.semanas.filter((semana) => semana.some((c) => !escondidos.has(c.data))) };
++  });
++}
++
+ // ---- Agendas: as duas fixas e as pessoais ----
+ 
+ export const AGENDA_COMPROMISSOS = 'compromissos';
+diff --git a/app/src/dominio/arranjoDoMuralDaEquipe.test.ts b/app/src/dominio/arranjoDoMuralDaEquipe.test.ts
+new file mode 100644
+index 0000000..7d07c30
+--- /dev/null
++++ b/app/src/dominio/arranjoDoMuralDaEquipe.test.ts
+@@ -0,0 +1,127 @@
++import { LARGURA_DO_FEED } from './arranjoDoMural';
++import {
++  AREA_PARA_A_LATERAL_DA_EQUIPE, AREA_PARA_DOIS_MURAIS, arranjoDoMuralDaEquipe, colunasDePublicacoes, doisMurais, LARGURA_MAXIMA_DA_PUBLICACAO,
++  LATERAL_MAXIMA_DA_EQUIPE, LATERAL_MINIMA_DA_EQUIPE, pecasPorColuna, pesoDaPublicacao, pesoDosDestaques, VAO_DO_MURAL,
++} from './arranjoDoMuralDaEquipe';
++
++// Área do mural (a janela menos o menu lateral e o respiro de cada lado: 28 px, 48 na faixa ultralarga) nas resoluções do teste-guarda.
++const AREAS = {
++  celular: 358, '1280 aberto': 968, '1366 aberto': 1054, '1280 recolhido': 1152, '1366 recolhido': 1238,
++  '1920 aberto': 1608, '1920 recolhido': 1792, '2560 aberto': 2248, '2560 recolhido': 2392, '3440 aberto': 3088, '3440 recolhido': 3272,
++} as const;
++
++describe('arranjoDoMuralDaEquipe', () => {
++  it('sem medida ainda: um mural e os destaques esperam (não nascem no topo para pular para o lado)', () => {
++    expect(arranjoDoMuralDaEquipe(null, true)).toEqual({ murais: 1, destaques: 'medindo', lateral: 0, tetoDoMural: LARGURA_DO_FEED, colunas: 1 });
++    expect(arranjoDoMuralDaEquipe(0, true).destaques).toBe('medindo');
++    expect(arranjoDoMuralDaEquipe(null, false).destaques).toBe('sem');
++  });
++
++  it('celular e tablet: um mural de até 720 px com os destaques no topo, como sempre', () => {
++    expect(arranjoDoMuralDaEquipe(AREAS.celular, true)).toEqual({ murais: 1, destaques: 'topo', lateral: 0, tetoDoMural: LARGURA_DO_FEED, colunas: 1 });
++    expect(arranjoDoMuralDaEquipe(AREA_PARA_A_LATERAL_DA_EQUIPE - 1, true).destaques).toBe('topo');
++    expect(arranjoDoMuralDaEquipe(AREAS.celular, false)).toEqual({ murais: 1, destaques: 'sem', lateral: 0, tetoDoMural: LARGURA_DO_FEED, colunas: 1 });
++  });
++
++  it('notebook: o mural da aba e a coluna de destaques à direita, que fica com o que o feed não usa', () => {
++    expect(arranjoDoMuralDaEquipe(AREAS['1280 aberto'], true)).toEqual({ murais: 1, destaques: 'lado', lateral: LATERAL_MINIMA_DA_EQUIPE, tetoDoMural: null, colunas: 1 });
++    expect(arranjoDoMuralDaEquipe(AREAS['1366 aberto'], true).lateral).toBe(LATERAL_MINIMA_DA_EQUIPE);
++    expect(arranjoDoMuralDaEquipe(AREAS['1280 recolhido'], true).lateral).toBe(LATERAL_MINIMA_DA_EQUIPE);
++    // 1366 com o menu recolhido: o feed para na largura de leitura (800) e a coluna cresce (414), sem sobra.
++    const largo = arranjoDoMuralDaEquipe(AREAS['1366 recolhido'], true);
++    expect(largo).toEqual({ murais: 1, destaques: 'lado', lateral: 414, tetoDoMural: null, colunas: 1 });
++    expect(AREAS['1366 recolhido'] - VAO_DO_MURAL - largo.lateral).toBe(LARGURA_MAXIMA_DA_PUBLICACAO);
++  });
++
++  it('em nenhuma largura de notebook o feed ao lado da coluna passa da largura de leitura', () => {
++    for (let area = AREA_PARA_A_LATERAL_DA_EQUIPE; area < AREA_PARA_DOIS_MURAIS; area += 1) {
++      const a = arranjoDoMuralDaEquipe(area, true);
++      expect(a.murais).toBe(1);
++      expect(a.colunas).toBe(1);
++      expect(a.lateral).toBeGreaterThanOrEqual(LATERAL_MINIMA_DA_EQUIPE);
++      expect(a.lateral).toBeLessThanOrEqual(LATERAL_MAXIMA_DA_EQUIPE);
++      expect(area - VAO_DO_MURAL - a.lateral).toBeLessThanOrEqual(LARGURA_MAXIMA_DA_PUBLICACAO);
++    }
++  });
++
++  it('notebook sem destaques: o mural ocupa a área toda (e as publicações se dividem em colunas)', () => {
++    expect(arranjoDoMuralDaEquipe(AREAS['1280 aberto'], false)).toEqual({ murais: 1, destaques: 'sem', lateral: 0, tetoDoMural: null, colunas: 2 });
++  });
++
++  it('tela larga: os dois murais lado a lado, com os destaques no topo do de Avisos (nunca numa coluna quase vazia)', () => {
++    // Colunas de publicações em cada mural: 792 px (1), 884 (2 de 430), 1112 (2), 1184 (2), 1532 (2 de 754) e 1624 (3 de 525).
++    const colunas = { '1920 aberto': 1, '1920 recolhido': 2, '2560 aberto': 2, '2560 recolhido': 2, '3440 aberto': 2, '3440 recolhido': 3 } as const;
++    for (const nome of ['1920 aberto', '1920 recolhido', '2560 aberto', '2560 recolhido', '3440 aberto', '3440 recolhido'] as const) {
++      expect(arranjoDoMuralDaEquipe(AREAS[nome], true)).toEqual({ murais: 2, destaques: 'topo', lateral: 0, tetoDoMural: null, colunas: colunas[nome] });
++      expect(arranjoDoMuralDaEquipe(AREAS[nome], false)).toEqual({ murais: 2, destaques: 'sem', lateral: 0, tetoDoMural: null, colunas: colunas[nome] });
++    }
++  });
++
++  it('os dois murais abrem quando um mural e a coluna de destaques, nos seus máximos, já não enchem a área', () => {
++    expect(AREA_PARA_DOIS_MURAIS).toBe(LARGURA_MAXIMA_DA_PUBLICACAO + VAO_DO_MURAL + LATERAL_MAXIMA_DA_EQUIPE);
++    expect(doisMurais(null)).toBe(false);
++    expect(doisMurais(AREA_PARA_DOIS_MURAIS - 1)).toBe(false);
++    expect(doisMurais(AREA_PARA_DOIS_MURAIS - 0.4)).toBe(true);
++    expect(doisMurais(AREA_PARA_DOIS_MURAIS)).toBe(true);
++    // Ter ou não destaques não troca as abas por colunas.
++    expect(arranjoDoMuralDaEquipe(AREA_PARA_DOIS_MURAIS - 1, false).murais).toBe(1);
++  });
++});
++
++describe('colunasDePublicacoes', () => {
++  it('uma coluna até a largura de leitura; acima, o menor número que cabe nela', () => {
++    expect(colunasDePublicacoes(0)).toBe(1);
++    expect(colunasDePublicacoes(358)).toBe(1);
++    expect(colunasDePublicacoes(LARGURA_MAXIMA_DA_PUBLICACAO)).toBe(1);
++    expect(colunasDePublicacoes(LARGURA_MAXIMA_DA_PUBLICACAO + 0.4)).toBe(1);
++    expect(colunasDePublicacoes(LARGURA_MAXIMA_DA_PUBLICACAO + 1)).toBe(2);
++  });
++
++  it('nenhuma publicação passa da largura de leitura, em nenhuma largura de mural', () => {
++    for (let largura = 300; largura <= 2400; largura += 7) {
++      expect(largura / colunasDePublicacoes(largura)).toBeLessThanOrEqual(LARGURA_MAXIMA_DA_PUBLICACAO + 0.5);
++    }
++  });
++});
++
++describe('pesos das colunas empilhadas', () => {
++  const post = { texto: 'Aviso curto.', tipo: 'AVISO' as const, enquete: null, fotos: [] as string[] };
++  const enquete = { variasRespostas: false, encerrada: false, encerraEm: null, meusVotos: [], participantes: 0, opcoes: [{ id: 'a', texto: 'Manhã', votos: 0, votantesAmostra: [] }, { id: 'b', texto: 'Noite', votos: 0, votantesAmostra: [] }] };
++
++  it('a enquete, o vídeo, as fotos e o texto longo pesam mais que o aviso curto', () => {
++    const base = pesoDaPublicacao(post);
++    expect(pesoDaPublicacao({ ...post, texto: 'x'.repeat(700) })).toBe(base + 9);
++    expect(pesoDaPublicacao({ ...post, tipo: 'ENQUETE', enquete })).toBe(base + 8);
++    expect(pesoDaPublicacao({ ...post, tipo: 'VIDEO' })).toBeGreaterThan(base);
++    expect(pesoDaPublicacao({ ...post, tipo: 'RESULTADO', fotos: ['f1'] })).toBeGreaterThan(base);
++  });
++
++  it('os destaques pesam pelos itens de cada cartão; os fixados só contam onde aparecem', () => {
++    const d = { fixados: [{}, {}], enquetes: [{}], fixadosAMais: 0, enquetesAMais: 0 } as unknown as Parameters<typeof pesoDosDestaques>[0];
++    expect(pesoDosDestaques(d, true)).toBe(9 + 6);
++    expect(pesoDosDestaques(d, false)).toBe(6);
++  });
++});
++
++describe('pecasPorColuna', () => {
++  it('uma coluna: todas as peças, na ordem', () => {
++    expect(pecasPorColuna([3, 5, 2], 1)).toEqual([[0, 1, 2]]);
++    expect(pecasPorColuna([3, 5, 2], 0)).toEqual([[0, 1, 2]]);
++    expect(pecasPorColuna([], 2)).toEqual([[], []]);
++  });
++
++  it('cada peça vai para a coluna mais leve, na ordem dada (no empate, a da esquerda)', () => {
++    // Iguais: alternam, e a ordem de leitura é por linha (1ª no topo da 1ª coluna, 2ª no topo da 2ª...).
++    expect(pecasPorColuna([7, 7, 7, 7, 7], 2)).toEqual([[0, 2, 4], [1, 3]]);
++    // Uma peça alta (os destaques, uma enquete) segura a coluna dela e as seguintes vão para as outras.
++    expect(pecasPorColuna([15, 7, 7, 7, 7], 2)).toEqual([[0, 4], [1, 2, 3]]);
++    expect(pecasPorColuna([7, 7, 7, 7, 7, 7, 7], 3)).toEqual([[0, 3, 6], [1, 4], [2, 5]]);
++  });
++
++  it('nenhuma peça some nem repete', () => {
++    const pesos = [9, 14, 7, 7, 8, 22, 7, 7, 9, 7, 7];
++    for (const colunas of [1, 2, 3, 4]) {
++      expect(pecasPorColuna(pesos, colunas).flat().sort((a, b) => a - b)).toEqual(pesos.map((_, i) => i));
++    }
++  });
++});
+diff --git a/app/src/dominio/arranjoDoMuralDaEquipe.ts b/app/src/dominio/arranjoDoMuralDaEquipe.ts
+new file mode 100644
+index 0000000..8986b49
+--- /dev/null
++++ b/app/src/dominio/arranjoDoMuralDaEquipe.ts
+@@ -0,0 +1,100 @@
++import type { PostDoMural } from '../api/comunidadeTipos';
++import { LARGURA_DO_FEED } from './arranjoDoMural';
++import type { DestaquesDoMural } from './muralEmAbas';
++
++/**
++ * Arranjo do mural da equipe pela largura da própria área (sem faixa vazia, 08/12; o do aluno segue em `arranjoDoMural`).
++ * Antes o feed tinha ~720 px e a coluna de destaques 340, com o resto da tela vazio (540 px em 1920, 2000 em 3440). Agora
++ * a largura vira colunas, e a publicação nunca passa da largura de leitura ({@link LARGURA_MAXIMA_DA_PUBLICACAO}):
++ * - estreito (celular, tablet): um mural, o da aba escolhida, com os destaques no topo, como sempre;
++ * - a partir de {@link AREA_PARA_A_LATERAL_DA_EQUIPE} (notebook): o mural da aba e, com destaques, a coluna deles à
++ *   direita, que fica com o que o feed não usa (de 340 a 460 px);
++ * - a partir de {@link AREA_PARA_DOIS_MURAIS}: os dois murais lado a lado (Avisos | Alunos), metade da área cada um, e os
++ *   destaques no topo do mural de Avisos (numa coluna própria eles deixariam a tela inteira vazia embaixo de dois cartões).
++ * Dentro de cada mural as publicações se dividem em colunas empilhadas ({@link colunasDePublicacoes}) quando uma só passaria
++ * da largura de leitura. Tudo sai da largura da área (uma medida só): as colunas de cada mural não esperam outra medida.
++ */
++export const VAO_DO_MURAL = 24;
++/** Uma publicação mais larga que isto vira duas colunas de publicações (o texto dela não passa de ~100 caracteres por linha). */
++export const LARGURA_MAXIMA_DA_PUBLICACAO = 800;
++export const LATERAL_MINIMA_DA_EQUIPE = 340;
++export const LATERAL_MAXIMA_DA_EQUIPE = 460;
++/** Feed de pelo menos ~536 px ao lado da coluna de 340. */
++export const AREA_PARA_A_LATERAL_DA_EQUIPE = 900;
++/** Quando um mural (no máximo da leitura) e a coluna de destaques (no máximo dela) já não enchem a área: 1284. */
++export const AREA_PARA_DOIS_MURAIS = LARGURA_MAXIMA_DA_PUBLICACAO + VAO_DO_MURAL + LATERAL_MAXIMA_DA_EQUIPE;
++
++/** Meio pixel abaixo do limite é arredondamento do `onLayout`, não falta de espaço. */
++const chegou = (area: number | null, limite: number): area is number => area !== null && area >= limite - 0.5;
++
++/** Os dois murais (Avisos e Alunos) lado a lado. Só a largura decide: ter ou não destaques não troca as abas por colunas. */
++export const doisMurais = (area: number | null): boolean => chegou(area, AREA_PARA_DOIS_MURAIS);
++
++/** Colunas de publicações num mural desta largura: o menor número que deixa cada uma dentro da largura de leitura. */
++export const colunasDePublicacoes = (largura: number): number => Math.max(1, Math.ceil((largura - 0.5) / LARGURA_MAXIMA_DA_PUBLICACAO));
++
++/**
++ * `medindo`: a área ainda não chegou (os destaques não nascem no topo para pular para o lado); `sem`: nada a mostrar;
++ * `topo`: primeira peça do mural (o de Avisos, quando são dois); `lado`: coluna à direita do mural.
++ */
++export type LugarDosDestaques = 'medindo' | 'sem' | 'topo' | 'lado';
++
++export interface ArranjoDoMuralDaEquipe {
++  murais: 1 | 2;
++  destaques: LugarDosDestaques;
++  /** Largura da coluna de destaques (só com `lado`). */
++  lateral: number;
++  /** Teto do mural único no estreito (os ~720 de sempre); `null` = ocupa a largura que tem. */
++  tetoDoMural: number | null;
++  /** Colunas de publicações em cada mural ({@link colunasDePublicacoes} sobre a largura que o arranjo dá a ele). */
++  colunas: number;
++}
++
++export function arranjoDoMuralDaEquipe(area: number | null, temDestaques: boolean): ArranjoDoMuralDaEquipe {
++  const medida = area !== null && area > 0 ? area : null;
++  if (doisMurais(medida)) {
++    return { murais: 2, destaques: temDestaques ? 'topo' : 'sem', lateral: 0, tetoDoMural: null, colunas: colunasDePublicacoes(((medida ?? 0) - VAO_DO_MURAL) / 2) };
++  }
++  if (!chegou(medida, AREA_PARA_A_LATERAL_DA_EQUIPE)) {
++    return { murais: 1, destaques: !temDestaques ? 'sem' : medida === null ? 'medindo' : 'topo', lateral: 0, tetoDoMural: LARGURA_DO_FEED, colunas: 1 };
++  }
++  if (!temDestaques) return { murais: 1, destaques: 'sem', lateral: 0, tetoDoMural: null, colunas: colunasDePublicacoes(medida) };
++  // O feed fica com o que cabe até a largura de leitura; a coluna, com o resto (nunca menos que o mínimo dela).
++  const lateral = Math.min(LATERAL_MAXIMA_DA_EQUIPE, Math.max(LATERAL_MINIMA_DA_EQUIPE, Math.floor(medida - VAO_DO_MURAL - LARGURA_MAXIMA_DA_PUBLICACAO)));
++  return { murais: 1, destaques: 'lado', lateral, tetoDoMural: null, colunas: 1 };
++}
++
++/**
++ * Peso de uma publicação nas colunas empilhadas: uma estimativa da altura, em linhas de texto, que decide a coluna sem
++ * medir nada (autor e rodapé, o texto, a enquete com as opções, a capa do vídeo e as fotos).
++ */
++export function pesoDaPublicacao(post: Pick<PostDoMural, 'texto' | 'tipo' | 'enquete' | 'fotos'>): number {
++  const texto = Math.max(1, Math.ceil(post.texto.length / 70));
++  const enquete = post.tipo === 'ENQUETE' && post.enquete ? 4 + 2 * post.enquete.opcoes.length : 0;
++  const video = post.tipo === 'VIDEO' ? 14 : 0;
++  const fotos = post.fotos.length ? 16 : 0;
++  return 6 + texto + enquete + video + fotos;
++}
++
++/** Peso do bloco de destaques no topo do mural: o título de cada cartão e três linhas por item. */
++export function pesoDosDestaques(d: DestaquesDoMural, comFixados: boolean): number {
++  const cartao = (itens: number) => (itens ? 3 + 3 * itens : 0);
++  return cartao(comFixados ? d.fixados.length : 0) + cartao(d.enquetes.length);
++}
++
++/**
++ * As peças de um mural (destaques, estado, publicações) repartidas nas colunas empilhadas: cada uma vai para a coluna mais
++ * leve no momento, na ordem dada (a primeira publicação fica no topo da primeira coluna, a segunda no topo da segunda...),
++ * pelo peso estimado. Devolve os índices das peças de cada coluna, de cima para baixo.
++ */
++export function pecasPorColuna(pesos: readonly number[], colunas: number): number[][] {
++  const n = Math.max(1, Math.floor(colunas));
++  const soma = Array<number>(n).fill(0);
++  const pilhas: number[][] = Array.from({ length: n }, () => []);
++  pesos.forEach((peso, i) => {
++    const menor = soma.indexOf(Math.min(...soma));
++    soma[menor] += peso;
++    pilhas[menor].push(i);
++  });
++  return pilhas;
++}
+diff --git a/app/src/dominio/muralEmAbas.test.ts b/app/src/dominio/muralEmAbas.test.ts
+index b776a62..2023101 100644
+--- a/app/src/dominio/muralEmAbas.test.ts
++++ b/app/src/dominio/muralEmAbas.test.ts
+@@ -2,7 +2,7 @@ import type { FiltrosDoMural, PaginaDoMural, PostDoMural, TipoDePost } from '../
+ import { MURAL_SEM_FILTRO, TIPOS_DE_POST } from './comunidade';
+ import {
+   ABA_PADRAO_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, destaquesDoMural, filtroNaAba, juntarPaginas, opcoesDoTipoNaAba,
+-  PARAMETRO_DO_MEU_GRUPO, postAlterado, rascunhoAoAbrir, textoDoVazioDaAba, tiposDaAba, tiposParaBuscar, visaoDoParametro,
++  PARAMETRO_DO_MEU_GRUPO, postAlterado, rascunhoAoAbrir, textoDoVazioDaAba, tipoForaDaAba, tiposDaAba, tiposParaBuscar, visaoDoParametro,
+ } from './muralEmAbas';
+ 
+ const post = (id: string, tipo: TipoDePost, criadoEm: string, fixado = false): PostDoMural => ({
+@@ -56,6 +56,15 @@ describe('filtro de tipo dentro da aba', () => {
+     expect(filtroNaAba(MURAL_SEM_FILTRO, 'alunos')).toBe(MURAL_SEM_FILTRO);
+   });
+ 
++  it('com os dois murais na tela, o tipo escolhido só existe num deles (o outro fica fora do filtro)', () => {
++    expect(tipoForaDaAba({ tipo: 'DUVIDA', denunciados: false }, 'avisos')).toBe(true);
++    expect(tipoForaDaAba({ tipo: 'DUVIDA', denunciados: false }, 'alunos')).toBe(false);
++    expect(tipoForaDaAba({ tipo: 'ENQUETE', denunciados: true }, 'alunos')).toBe(true);
++    // Sem tipo (só denunciadas, ou nenhum filtro) os dois murais valem.
++    expect(tipoForaDaAba({ tipo: null, denunciados: true }, 'avisos')).toBe(false);
++    expect(tipoForaDaAba(MURAL_SEM_FILTRO, 'alunos')).toBe(false);
++  });
++
+   it('o painel lista "Todos" e só os tipos da aba, na ordem da tela', () => {
+     expect(opcoesDoTipoNaAba('avisos').map((o) => o.rotulo)).toEqual(['Todos', 'Avisos', 'Vídeos', 'Enquetes']);
+     expect(opcoesDoTipoNaAba('alunos').map((o) => o.rotulo)).toEqual(['Todos', 'Dúvidas', 'Resultados', 'Conversas']);
+diff --git a/app/src/dominio/muralEmAbas.ts b/app/src/dominio/muralEmAbas.ts
+index f05edff..b712fa1 100644
+--- a/app/src/dominio/muralEmAbas.ts
++++ b/app/src/dominio/muralEmAbas.ts
+@@ -37,6 +37,12 @@ export const visaoDoParametro = (valor: string | string[] | undefined, temPod: b
+ export const filtroNaAba = (filtro: FiltroDoMural, aba: AbaDoMural): FiltroDoMural =>
+   filtro.tipo && !TIPOS[aba].includes(filtro.tipo) ? { ...filtro, tipo: null } : filtro;
+ 
++/**
++ * Com os dois murais na tela (equipe em tela larga, `dominio/arranjoDoMuralDaEquipe`) o filtro vale como foi escolhido, e o
++ * tipo dele só existe num dos murais: o outro não tem publicação desse tipo (fica vazio, com "Limpar filtros").
++ */
++export const tipoForaDaAba = (filtro: FiltroDoMural, aba: AbaDoMural): boolean => !!filtro.tipo && !TIPOS[aba].includes(filtro.tipo);
++
+ /** "Todos" e os tipos da aba, na ordem da tela. */
+ export const opcoesDoTipoNaAba = (aba: AbaDoMural) =>
+   opcoesDoTipoDoMural().filter((o) => o.valor === null || TIPOS[aba].includes(o.valor));
+diff --git a/app/src/dominio/vitrine.test.ts b/app/src/dominio/vitrine.test.ts
+index 31421f1..2a1ee68 100644
+--- a/app/src/dominio/vitrine.test.ts
++++ b/app/src/dominio/vitrine.test.ts
+@@ -1,6 +1,7 @@
+ import type { ItemDaVitrine, ItemDaVitrineDoAluno, TipoDoItem } from '../api/vitrineTipos';
+ import type { PlataformaDoApp } from './financeiro';
+ import {
++  colunasDaVitrine, LARGURA_DA_PAGINA_EM_LINHA, paginaPublicaEmLinha,
+   comoMostrarItem, comTipoDoItem, contagemDeItens, corpoDoItem, emPromocao, erroDaListaDeConsultoriasDoItem, erroDaPaginaPublicaDoItem, interruptorDaPaginaPublica, itensDoCartaoDoInicio,
+   MOTIVO_SO_DIGITAL, MOTIVO_SO_DIGITAL_NA_LISTA, podeAdicionarItem, problemasDoItem, rascunhoDoItem, rascunhoVazio, textoDoPreco, TETO_DE_ITENS, type RascunhoDoItem,
+ } from './vitrine';
+@@ -233,3 +234,25 @@ describe('página pública da loja: marcar o item', () => {
+     expect(erroDaPaginaPublicaDoItem({ nome: 'x' })).toBeNull();
+   });
+ });
++
++describe('tela larga: a página pública em linha e as colunas da grade', () => {
++  it('a página pública vira uma linha só quando o link, o interruptor e os botões cabem lado a lado', () => {
++    // Notebook com o menu aberto (1280 e 1366 de janela): o cartão empilhado de sempre.
++    expect(paginaPublicaEmLinha(992)).toBe(false);
++    expect(paginaPublicaEmLinha(1078)).toBe(false);
++    expect(paginaPublicaEmLinha(LARGURA_DA_PAGINA_EM_LINHA - 1)).toBe(false);
++    // Do limite em diante (1366 com o menu recolhido, 1920, 2560 e 3440): em linha, e a grade com a largura toda.
++    expect(paginaPublicaEmLinha(LARGURA_DA_PAGINA_EM_LINHA)).toBe(true);
++    expect(paginaPublicaEmLinha(1608)).toBe(true);
++    expect(paginaPublicaEmLinha(3128)).toBe(true);
++    // Antes de medir (0) nunca nasce em linha.
++    expect(paginaPublicaEmLinha(0)).toBe(false);
++  });
++
++  it('a grade ganha colunas com a largura toda (sem a coluna da página ao lado)', () => {
++    expect(colunasDaVitrine(390)).toBe(1);
++    expect(colunasDaVitrine(992)).toBe(3);
++    expect(colunasDaVitrine(1608)).toBe(6);
++    expect(colunasDaVitrine(3128)).toBe(12);
++  });
++});
+diff --git a/app/src/dominio/vitrine.ts b/app/src/dominio/vitrine.ts
+index 32b9f82..8de3be0 100644
+--- a/app/src/dominio/vitrine.ts
++++ b/app/src/dominio/vitrine.ts
+@@ -56,6 +56,16 @@ export function colunasDaVitrine(largura: number, vao = 16, minimo = 240): numbe
+   return Math.max(1, Math.floor((largura + vao) / (minimo + vao)));
+ }
+ 
++/**
++ * "Página pública" em linha (sem faixa vazia, 08/12): com esta largura da área da Vitrine, ou mais, a página pública é uma
++ * faixa de uma linha no topo (título e explicação, o link, o interruptor e os botões lado a lado) e a grade de itens fica
++ * com a largura toda. É o que cabe sem cortar o link: abaixo disso (notebook com o menu aberto, tablet, celular) ela
++ * continua o cartão empilhado de sempre, acima da grade.
++ */
++export const LARGURA_DA_PAGINA_EM_LINHA = 1100;
++
++export const paginaPublicaEmLinha = (largura: number): boolean => largura >= LARGURA_DA_PAGINA_EM_LINHA;
++
+ // ---- Regra das lojas de aplicativo (D6) ----
+ 
+ export interface ComoMostrarItem {
+diff --git a/app/src/treinador/agenda/MiniCalendario.tsx b/app/src/treinador/agenda/MiniCalendario.tsx
+index c62415e..79a46e9 100644
+--- a/app/src/treinador/agenda/MiniCalendario.tsx
++++ b/app/src/treinador/agenda/MiniCalendario.tsx
+@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+ import { useState } from 'react';
+ import { Pressable, StyleSheet, View } from 'react-native';
+ 
+-import { dataComDiaDaSemana, miniCalendario, type VisaoDoCalendario } from '../../dominio/agendaCalendario';
++import { dataComDiaDaSemana, miniCalendarios, type MiniMesDaPilha, type VisaoDoCalendario } from '../../dominio/agendaCalendario';
+ import { useTema } from '../../tema/TemaProvider';
+ import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+ import { IconeBotao } from '../../ui/IconeBotao';
+@@ -17,41 +17,71 @@ interface Props {
+   hoje: string;
+   /** Leva a visão aberta para o dia tocado (sem trocar de visão). */
+   aoEscolher: (data: string) => void;
++  /**
++   * Quantos meses empilhados (sem faixa vazia, 08/12; `mesesNoMiniCalendario`): o visível e os seguintes, quando a lateral
++   * tem altura sobrando. Padrão 1, o mini de sempre.
++   */
++  meses?: number;
+ }
+ 
++const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
++
+ /**
+  * Mini calendário da lateral do PC, nas proporções do Google Agenda (F20 de 12/11): sem moldura nem faixa, o mês num título
+  * discreto e as setas leves (alvo de 44, desenho compacto), semanas baixas (dias de 34 px de altura na largura da lateral,
+  * acima dos 32 px pedidos para o PC). As setas trocam só o mês mostrado; o dia tocado leva a visão aberta para ele. A data
+  * aberta é a seleção neutra, hoje é o número na cor da marca com o traço embaixo, o período da visão (a semana, o mês) fica com o fundo do item.
+- * Mudar a data por fora (setas da barra, "Hoje") traz o mini junto (a `key` é o mês da data).
++ * Mudar a data por fora para outro mês (setas da barra, "Hoje") traz o mini junto: o mês folheado só vale enquanto a data
++ * aberta segue no mês em que ele foi folheado. Com `meses` > 1 os meses seguintes vêm embaixo (só o título, sem setas: as
++ * do primeiro andam a pilha toda) e o dia de outro mês só aparece nas pontas da pilha; tocar um dia de um mês de baixo não
++ * mexe na pilha.
+  */
+-export function MiniCalendario(props: Props) {
+-  return <MiniDoMes key={props.data.slice(0, 7)} {...props} />;
++export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1 }: Props) {
++  // O mês folheado pelas setas (`para`) e os meses da data aberta em que ele vale. A data foi para outro mês por fora: o
++  // folheado é esquecido (ajuste durante o render, sem efeito) e o mini volta a acompanhar a data.
++  const [folheado, setFolheado] = useState<{ para: string; vale: readonly string[] } | null>(null);
++  const mesDaData = data.slice(0, 7);
++  if (folheado && !folheado.vale.includes(mesDaData)) setFolheado(null);
++  const visivel = folheado?.vale.includes(mesDaData) ? folheado.para : data;
++  const pilha = miniCalendarios(visivel, meses, visao, data, hoje);
++  const primeiro = pilha[0];
++  return (
++    <View style={estilos.pilha}>
++      {pilha.map((m, i) => (
++        <View key={m.mes} style={estilos.mini}>
++          <View style={estilos.topo}>
++            <Texto variante="subtitulo" nivel={2} style={estilos.titulo}>{maiuscula(m.titulo)}</Texto>
++            {i === 0 ? (
++              <View style={estilos.setas}>
++                <IconeBotao Icone={ChevronLeft} rotulo="Mês anterior no mini calendário" aoTocar={() => setFolheado({ para: primeiro.anterior, vale: [mesDaData] })} compacto />
++                <IconeBotao Icone={ChevronRight} rotulo="Próximo mês no mini calendário" aoTocar={() => setFolheado({ para: primeiro.proximo, vale: [mesDaData] })} compacto />
++              </View>
++            ) : null}
++          </View>
++          <DiasDoMini mini={m}
++            // Dia de um mês de baixo: a pilha fica onde está (vale no mês de agora e no do dia tocado, para onde a data vai).
++            aoEscolher={i === 0 ? aoEscolher : (dia) => { setFolheado({ para: primeiro.mes, vale: [mesDaData, dia.slice(0, 7)] }); aoEscolher(dia); }} />
++        </View>
++      ))}
++    </View>
++  );
+ }
+ 
+-function MiniDoMes({ visao, data, hoje, aoEscolher }: Props) {
++function DiasDoMini({ mini: m, aoEscolher }: { mini: MiniMesDaPilha; aoEscolher: (data: string) => void }) {
+   const { cores, marcaTexto } = useTema();
+-  const [mes, setMes] = useState(data);
+-  const m = miniCalendario(mes, visao, data, hoje);
+   // Como o `ui/Calendario`: o escolhido é o mais forte (`sobre` com contorno, sem inverter); hoje é o número na cor
+   // da marca com o traço embaixo, que continua quando hoje é também o escolhido.
+   const selecao = coresDaSelecao(cores, true);
+   return (
+-    <View style={estilos.mini}>
+-      <View style={estilos.topo}>
+-        <Texto variante="subtitulo" nivel={2} style={estilos.titulo}>{m.titulo.charAt(0).toUpperCase() + m.titulo.slice(1)}</Texto>
+-        <View style={estilos.setas}>
+-          <IconeBotao Icone={ChevronLeft} rotulo="Mês anterior no mini calendário" aoTocar={() => setMes(m.anterior)} compacto />
+-          <IconeBotao Icone={ChevronRight} rotulo="Próximo mês no mini calendário" aoTocar={() => setMes(m.proximo)} compacto />
+-        </View>
+-      </View>
++    <>
+       <View style={estilos.semana} aria-hidden>
+         {m.cabecalho.map((d) => <View key={d} style={estilos.letra}><Texto variante="pequeno" cor={cores.textoSuave}>{d.slice(0, 1).toUpperCase()}</Texto></View>)}
+       </View>
+       {m.semanas.map((semana) => (
+         <View key={semana[0].data} style={estilos.semana}>
+           {semana.map((c) => {
++            // Dia que já está no mês vizinho da pilha: a célula fica vazia.
++            if (m.escondidos.has(c.data)) return <View key={c.data} style={estilos.dia} />;
+             const marcado = c.selecionado;
+             return (
+               <Pressable key={c.data} accessibilityRole="button" accessibilityState={{ selected: marcado }} aria-current={marcado ? 'date' : undefined}
+@@ -70,7 +100,7 @@ function MiniDoMes({ visao, data, hoje, aoEscolher }: Props) {
+           })}
+         </View>
+       ))}
+-    </View>
++    </>
+   );
+ }
+ 
+@@ -81,6 +111,8 @@ function MiniDoMes({ visao, data, hoje, aoEscolher }: Props) {
+ export const LARGURA_DA_LATERAL = 272;
+ 
+ const estilos = StyleSheet.create({
++  // 16 px entre os meses empilhados, o mesmo vão das seções da lateral.
++  pilha: { alignSelf: 'stretch', gap: espaco(2) },
+   mini: { alignSelf: 'stretch' },
+   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, paddingLeft: espaco(1) },
+   titulo: { flexShrink: 1 },
+diff --git a/app/src/treinador/agenda/VisaoDoAno.tsx b/app/src/treinador/agenda/VisaoDoAno.tsx
+index 7dd7f15..99163cd 100644
+--- a/app/src/treinador/agenda/VisaoDoAno.tsx
++++ b/app/src/treinador/agenda/VisaoDoAno.tsx
+@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react-native';
+ import { useState } from 'react';
+ import { Pressable, StyleSheet, View } from 'react-native';
+ 
+-import { type ContagemDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, mesesDoAno, mesesPorLinhaDoAno } from '../../dominio/agendaCalendario';
++import { type ContagemDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, larguraDoMesNoAno, mesesDoAno, mesesPorLinhaDoAno } from '../../dominio/agendaCalendario';
+ import { useTema } from '../../tema/TemaProvider';
+ import { ALVO_TOQUE, espaco, fontes, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
+ import { sobre } from '../../ui/sobre';
+@@ -11,8 +11,9 @@ import { TracoDeHoje } from '../../ui/TracoDeHoje';
+ 
+ /** Cada dia do mini mês tem o alvo de toque inteiro. */
+ const CELULA = ALVO_TOQUE;
+-/** Os 7 dias, uma folga e a borda do bloco (até 3 px, com as bordas reforçadas); os dias ficam centrados, sem recuo. */
++/** Largura mínima do mês: os 7 dias, uma folga e a borda do bloco (até 3 px, com as bordas reforçadas). */
+ const LARGURA_DO_MES = CELULA * 7 + espaco(1) + 6;
++const VAO = espaco(2);
+ 
+ interface Props {
+   ano: number;
+@@ -32,41 +33,47 @@ function resumoDoDia(c: ContagemDoDia | undefined): string {
+ }
+ 
+ /**
+- * Ano: os 12 meses em mini calendários, por linha o maior divisor de 12 que cabe (1 no celular; 3, 4 ou 6 no PC, linhas
+- * sempre cheias), rolando com a tela. Dia com algo marcado ganha um ponto embaixo e o número em negrito; o toque abre o
++ * Ano: os 12 meses em mini calendários, por linha o maior divisor de 12 que cabe (1 no celular; 2, 3, 4 ou 6 no PC, linhas
++ * sempre cheias), rolando com a tela. Sem faixa vazia (08/12): com mais de um mês por linha, os meses dividem a linha
++ * inteira (`larguraDoMesNoAno`) e os dias dividem o mês, com a altura de sempre; a linha deixa os meses com a mesma altura.
++ * No celular (um por linha) os dias seguem com a largura do alvo de toque, centrados. Dia com algo marcado ganha um ponto embaixo e o número em negrito; o toque abre o
+  * Dia; o nome do mês abre o Mês. A contagem vem do resumo da API (só números) mais as atualizações do ano. Cada mês é um
+  * bloco, com o nome (o botão que abre o Mês) na faixa.
+  */
+ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Props) {
+   const { cores, bordas, marcaTexto } = useTema();
+   const [largura, setLargura] = useState(0);
+-  const porLinha = mesesPorLinhaDoAno(Math.floor((largura + espaco(2)) / (LARGURA_DO_MES + espaco(2))));
++  const porLinha = mesesPorLinhaDoAno(Math.floor((largura + VAO) / (LARGURA_DO_MES + VAO)));
+   const meses = mesesDoAno(ano, hoje);
++  // Mais de um mês por linha: o mês e os dias esticam até a linha acabar (nada de sobra à direita).
++  const esticado = porLinha > 1;
++  const dia = esticado ? estilos.diaEsticado : estilos.dia;
++  const semanaDoMes = esticado ? estilos.semanaEsticada : estilos.semana;
+   return (
+-    // Mede por fora: a grade abaixo fica só da largura das colunas escolhidas (o resto da linha quebra para baixo).
++    // Mede por fora: a largura de cada mês sai da linha inteira dividida pelas colunas escolhidas.
+     <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+-    <View testID="grade-do-ano" style={[estilos.grade, porLinha > 1 && { maxWidth: porLinha * LARGURA_DO_MES + (porLinha - 1) * espaco(2) }]}>
++    <View testID="grade-do-ano" style={estilos.grade}>
+       {largura > 0 ? meses.map((m) => (
+         <View key={m.mes} style={[estilos.mes, {
+-          width: porLinha === 1 ? '100%' : LARGURA_DO_MES, borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie,
++          width: esticado ? larguraDoMesNoAno(largura, porLinha, VAO) : '100%', borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie,
+         }]}>
+           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${m.nome} de ${ano}`} onPress={() => aoAbrirMes(m.primeiroDia)}
+             style={(e) => [estilos.nomeDoMes, { backgroundColor: sobre(e) ? cores.superficie : cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
+             <Texto variante="bloco" nivel={3} style={estilos.capitalizado}>{m.nome}</Texto>
+             <ChevronRight size={18} color={cores.textoSuave} aria-hidden />
+           </Pressable>
+-          <View style={[estilos.semana, estilos.primeiraSemana]} aria-hidden>
+-            {DIAS_DA_SEMANA_CURTOS.map((d) => <View key={d} style={estilos.dia}><Texto variante="pequeno" cor={cores.textoSuave}>{d.slice(0, 1).toUpperCase()}</Texto></View>)}
++          <View style={[semanaDoMes, estilos.primeiraSemana]} aria-hidden>
++            {DIAS_DA_SEMANA_CURTOS.map((d) => <View key={d} style={dia}><Texto variante="pequeno" cor={cores.textoSuave}>{d.slice(0, 1).toUpperCase()}</Texto></View>)}
+           </View>
+           {m.semanas.map((semana) => (
+-            <View key={semana[0].data} style={estilos.semana}>
++            <View key={semana[0].data} style={semanaDoMes}>
+               {semana.map((c) => {
+-                if (!c.doMes) return <View key={c.data} style={estilos.dia} />;
++                if (!c.doMes) return <View key={c.data} style={dia} />;
+                 const conta = contagem.get(c.data);
+                 return (
+                   <Pressable key={c.data} accessibilityRole="button" onPress={() => aoAbrirDia(c.data)}
+                     accessibilityLabel={`${dataComDiaDaSemana(c.data)}${c.hoje ? ', hoje' : ''}, ${resumoDoDia(conta)}. Abrir o dia`}
+-                    style={(e) => [estilos.dia, sobre(e) && { backgroundColor: cores.sobre }]}>
++                    style={(e) => [dia, sobre(e) && { backgroundColor: cores.sobre }]}>
+                     {/* Hoje: o número na cor da marca, sem círculo invertido, e o traço embaixo (a cor não fala sozinha). */}
+                     <View style={estilos.numero}>
+                       <Texto variante="pequeno" numerico cor={c.hoje ? marcaTexto : cores.texto} style={conta || c.hoje ? estilos.forte : undefined}>{String(c.dia)}</Texto>
+@@ -86,7 +93,7 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
+ }
+ 
+ const estilos = StyleSheet.create({
+-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
++  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO },
+   mes: { borderRadius: RAIO, overflow: 'hidden', paddingBottom: espaco(1), alignItems: 'center' },
+   nomeDoMes: {
+     alignSelf: 'stretch', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1),
+@@ -94,8 +101,11 @@ const estilos = StyleSheet.create({
+   },
+   primeiraSemana: { marginTop: espaco(0.5) },
+   capitalizado: { textTransform: 'capitalize' },
++  // Esticado: as semanas vão de ponta a ponta do mês (com a folga de 4 px de cada lado) e os dias dividem a semana.
+   semana: { flexDirection: 'row' },
++  semanaEsticada: { flexDirection: 'row', alignSelf: 'stretch', marginHorizontal: espaco(0.5) },
+   dia: { width: CELULA, height: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
++  diaEsticado: { flex: 1, minWidth: 0, height: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
+   numero: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+   forte: { fontFamily: fontes.semi },
+   marca: { width: 5, height: 5, borderRadius: 3 },
+diff --git a/app/src/treinador/comunidade/MuraisDaEquipe.tsx b/app/src/treinador/comunidade/MuraisDaEquipe.tsx
+new file mode 100644
+index 0000000..9559348
+--- /dev/null
++++ b/app/src/treinador/comunidade/MuraisDaEquipe.tsx
+@@ -0,0 +1,79 @@
++import type { ReactNode } from 'react';
++import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
++
++import { type ArranjoDoMuralDaEquipe, pecasPorColuna, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
++import type { AbaDoMural } from '../../dominio/muralEmAbas';
++import { espaco } from '../../tema/tokens';
++import { Texto } from '../../ui/Texto';
++
++/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo do `MuralComLateral`). */
++const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), overflowY: 'auto' } : {}) as unknown as ViewStyle;
++
++export interface PecaDoMural {
++  chave: string;
++  /** Altura estimada (`pesoDaPublicacao`, `pesoDosDestaques`): decide a coluna sem medir nada. */
++  peso: number;
++  conteudo: ReactNode;
++}
++
++export interface MuralDaEquipe {
++  aba: AbaDoMural;
++  /** "Avisos" ou "Alunos" em cima do mural, quando os dois estão na tela (com um só, quem diz a aba é o seletor da barra). */
++  titulo?: string;
++  /** Os destaques (quando vão no topo), o estado (carregando, erro, vazio) e as publicações, na ordem. */
++  pecas: readonly PecaDoMural[];
++}
++
++/**
++ * Os murais da equipe na largura toda da área (sem faixa vazia, 08/12; a regra é `dominio/arranjoDoMuralDaEquipe`): um mural
++ * (o da aba) no estreito, com a coluna de destaques à direita no notebook, ou os dois lado a lado (Avisos | Alunos) em tela
++ * larga, metade da área cada um. Dentro de cada mural as publicações ficam em colunas empilhadas (`pecasPorColuna`): uma só
++ * até a largura de leitura, mais quando o mural é mais largo que ela, para nenhuma publicação esticar. As colunas são caixas
++ * comuns (nada é medido nem posicionado por cima): o mural aparece no primeiro desenho e não pisca quando a largura muda.
++ * Com mais de uma coluna o Tab desce a primeira e depois a segunda. A coluna de destaques gruda ao rolar na web, como a do aluno.
++ */
++export function MuraisDaEquipe({ arranjo, murais, destaquesAoLado }: {
++  arranjo: ArranjoDoMuralDaEquipe;
++  murais: readonly MuralDaEquipe[];
++  /** O conteúdo da coluna da direita; só é desenhado com `arranjo.destaques === 'lado'`. */
++  destaquesAoLado: ReactNode;
++}) {
++  const janela = useWindowDimensions();
++  const aoLado = arranjo.destaques === 'lado';
++  const emLinha = murais.length > 1 || aoLado;
++  return (
++    <View style={emLinha ? estilos.linha : undefined}>
++      {murais.map((m) => (
++        <View key={m.aba} testID={murais.length > 1 ? `mural-de-${m.aba}` : 'coluna-das-publicacoes'}
++          role={m.titulo ? 'region' : undefined} aria-label={m.titulo}
++          style={[estilos.mural, emLinha ? estilos.naLinha : estilos.muralSozinho, !emLinha && arranjo.tetoDoMural !== null && { maxWidth: arranjo.tetoDoMural }]}>
++          {m.titulo ? <Texto variante="subtitulo" nivel={2}>{m.titulo}</Texto> : null}
++          <View style={estilos.linha}>
++            {pecasPorColuna(m.pecas.map((p) => p.peso), arranjo.colunas).map((pilha, coluna) => (
++              <View key={coluna} style={[estilos.pilha, estilos.naLinha]}>
++                {pilha.map((i) => <View key={m.pecas[i].chave}>{m.pecas[i].conteudo}</View>)}
++              </View>
++            ))}
++          </View>
++        </View>
++      ))}
++      {aoLado ? (
++        <View testID="coluna-dos-destaques" role="complementary" aria-label="Destaques do mural"
++          style={[estilos.lateral, { width: arranjo.lateral }, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) }]}>
++          {destaquesAoLado}
++        </View>
++      ) : null}
++    </View>
++  );
++}
++
++const estilos = StyleSheet.create({
++  // `flex-start`: sem ele a coluna de destaques estica até a altura do feed e o `sticky` não tem para onde andar.
++  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_MURAL },
++  mural: { gap: espaco(2) },
++  muralSozinho: { width: '100%' },
++  // Na linha os murais (e, dentro de cada um, as colunas de publicações) dividem a largura por igual.
++  naLinha: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
++  pilha: { gap: VAO_DO_MURAL },
++  lateral: { flexShrink: 0, alignSelf: 'flex-start', gap: VAO_DO_MURAL },
++});
+diff --git a/app/src/treinador/vitrine/CartaoPaginaPublica.tsx b/app/src/treinador/vitrine/CartaoPaginaPublica.tsx
+index 7b77e5f..2664e7f 100644
+--- a/app/src/treinador/vitrine/CartaoPaginaPublica.tsx
++++ b/app/src/treinador/vitrine/CartaoPaginaPublica.tsx
+@@ -31,18 +31,23 @@ const linkParaMostrar = (codigo: string) =>
+  * copiar e, com `VITRINE_ALTERAR`, ligar/desligar (grava na hora) e gerar outro link (com confirmação). Só existe com
+  * `lojaHabilitada` (quem chama decide); sem `VITRINE_ALTERAR`, só leitura.
+  */
+-export function CartaoPaginaPublica({ podeAlterar }: { podeAlterar: boolean }) {
++export function CartaoPaginaPublica({ podeAlterar, emLinha = false }: {
++  podeAlterar: boolean;
++  /** Área larga (`paginaPublicaEmLinha`): título e explicação, link, interruptor e botões numa linha só, na largura toda. */
++  emLinha?: boolean;
++}) {
+   const config = useCarregar('vitrine-pagina', () => paginaDaVitrine());
+   if (config.erro) {
+     return <Faixa><MensagemErro texto={textoDoErro(config.erro)} erro={config.erro} tentarDeNovo={config.recarregar} /></Faixa>;
+   }
+   if (!config.dados) return <Faixa><Esqueleto texto="Carregando a página pública" cartoes={1} /></Faixa>;
+-  return <Configuracao pagina={config.dados} podeAlterar={podeAlterar} aoGravar={config.definir} aoConflito={config.recarregar} />;
++  return <Configuracao pagina={config.dados} podeAlterar={podeAlterar} emLinha={emLinha} aoGravar={config.definir} aoConflito={config.recarregar} />;
+ }
+ 
+-function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
++function Configuracao({ pagina, podeAlterar, emLinha, aoGravar, aoConflito }: {
+   pagina: PaginaDaVitrine;
+   podeAlterar: boolean;
++  emLinha: boolean;
+   aoGravar: (p: PaginaDaVitrine) => void;
+   aoConflito: () => void;
+ }) {
+@@ -94,17 +99,20 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
+     );
+   };
+ 
++  // A mesma árvore nas duas formas (só o estilo muda): cruzar o limite não remonta o interruptor nem os botões.
+   return (
+-    <Faixa situacao={<Selo texto={texto.rotulo} tipo={texto.situacao === 'LIGADA' ? 'sucesso' : 'neutro'} />}>
+-      <Texto variante="suave">{texto.descricao}</Texto>
+-      {link ? <Texto selectable numberOfLines={1} testID="link-da-pagina-publica">{link}</Texto> : null}
++    <Faixa emLinha={emLinha} situacao={<Selo texto={texto.rotulo} tipo={texto.situacao === 'LIGADA' ? 'sucesso' : 'neutro'} />}
++      explicacao={<Texto variante="suave">{texto.descricao}</Texto>}>
++      {link ? <Texto selectable numberOfLines={1} testID="link-da-pagina-publica" style={emLinha ? estilos.linkEmLinha : undefined}>{link}</Texto> : null}
+       {podeAlterar ? (
+-        <InterruptorComMotivo rotulo="Página ligada" valor={pagina.paginaLigada} aoMudar={ligar} desabilitado={salvando}
+-          testID="ligar-pagina-publica" />
++        <View style={emLinha ? estilos.fixoNaLinha : undefined}>
++          <InterruptorComMotivo rotulo="Página ligada" valor={pagina.paginaLigada} aoMudar={ligar} desabilitado={salvando}
++            testID="ligar-pagina-publica" />
++        </View>
+       ) : null}
+-      {erro ? <MensagemErro texto={erro} /> : null}
++      {erro && !emLinha ? <MensagemErro texto={erro} /> : null}
+       {link ? (
+-        <LinhaDeAcoes>
++        <LinhaDeAcoes style={emLinha ? estilos.fixoNaLinha : undefined}>
+           <Botao rotulo="Copiar link" tipo="secundario" Icone={Copy} aoTocar={() => copiar(link)} />
+           {podeAlterar ? (
+             <Botao rotulo="Gerar novo link" tipo="acao" Icone={RefreshCw} desabilitado={!novo.pode || salvando}
+@@ -112,6 +120,8 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
+           ) : null}
+         </LinhaDeAcoes>
+       ) : null}
++      {/* Em linha, o erro ocupa a linha de baixo inteira (não entra no meio dos controles). */}
++      {erro && emLinha ? <View style={estilos.linhaInteira}><MensagemErro texto={erro} /></View> : null}
+       <PainelConfirmacao visivel={confirmarNovo} titulo="Gerar novo link?" mensagem={AVISO_DO_NOVO_LINK}
+         rotuloConfirmar="Gerar novo link" rotuloCancelar="Voltar" carregando={salvando}
+         aoConfirmar={gerarNovo} aoCancelar={() => setConfirmarNovo(false)} />
+@@ -119,14 +129,20 @@ function Configuracao({ pagina, podeAlterar, aoGravar, aoConflito }: {
+   );
+ }
+ 
+-/** Mesma casca no carregando, no erro e pronta (como o link de inscrição), para a lista não pular quando a página chega. */
+-function Faixa({ situacao, children }: { situacao?: ReactNode; children: ReactNode }) {
++/**
++ * Mesma casca no carregando, no erro e pronta (como o link de inscrição), para a lista não pular quando a página chega.
++ * `emLinha`: o título com a explicação à esquerda (ocupa o que sobra) e os controles em fila à direita, centrados na altura.
++ */
++function Faixa({ situacao, explicacao, emLinha, children }: { situacao?: ReactNode; explicacao?: ReactNode; emLinha?: boolean; children: ReactNode }) {
+   const { cores, bordas } = useTema();
+   return (
+-    <View style={[estilos.faixa, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
+-      <View style={estilos.titulo}>
+-        <Texto nivel={2} style={estilos.nome}>Página pública</Texto>
+-        {situacao}
++    <View style={[estilos.faixa, emLinha && estilos.faixaEmLinha, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
++      <View style={[estilos.textos, emLinha && estilos.textosEmLinha]}>
++        <View style={estilos.titulo}>
++          <Texto nivel={2} style={estilos.nome}>Página pública</Texto>
++          {situacao}
++        </View>
++        {explicacao}
+       </View>
+       {children}
+     </View>
+@@ -135,6 +151,13 @@ function Faixa({ situacao, children }: { situacao?: ReactNode; children: ReactNo
+ 
+ const estilos = StyleSheet.create({
+   faixa: { gap: espaco(1), borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
++  faixaEmLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(3) },
++  textos: { gap: espaco(1) },
++  textosEmLinha: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: espaco(0.5) },
+   titulo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
+   nome: { fontFamily: fontes.semi },
++  // O link encolhe (com reticências) antes de os controles quebrarem a linha; os controles nunca encolhem.
++  linkEmLinha: { flexShrink: 1, minWidth: 0, maxWidth: 420 },
++  fixoNaLinha: { flexShrink: 0 },
++  linhaInteira: { width: '100%' },
+ });
+diff --git a/app/src/treinador/vitrine/TelaVitrine.tsx b/app/src/treinador/vitrine/TelaVitrine.tsx
+index aea0045..6e8cde5 100644
+--- a/app/src/treinador/vitrine/TelaVitrine.tsx
++++ b/app/src/treinador/vitrine/TelaVitrine.tsx
+@@ -6,7 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
+ import { itensDaVitrine, ordenarItensDaVitrine } from '../../api/rotas';
+ import { categoriasDaVitrine } from '../../api/vitrineCategorias';
+ import type { ItemDaVitrine } from '../../api/vitrineTipos';
+-import { colunasDaVitrine, contagemDeItens, LARGURA_DA_GRADE_COMPACTA, podeAdicionarItem } from '../../dominio/vitrine';
++import { colunasDaVitrine, contagemDeItens, LARGURA_DA_GRADE_COMPACTA, paginaPublicaEmLinha, podeAdicionarItem } from '../../dominio/vitrine';
+ import { agruparPorCategoria, categoriaDoItemDaEquipe, idsDepoisDeMoverNoGrupo, type GrupoDaVitrine } from '../../dominio/vitrineCategorias';
+ import { useSessao } from '../../sessao/SessaoProvider';
+ import { useTema } from '../../tema/TemaProvider';
+@@ -20,7 +20,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
+ import { textoDoErro } from '../../ui/erros';
+ import { Grade } from '../../ui/Grade';
+ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+-import { Tela, useFaixaDaTela } from '../../ui/Tela';
++import { Tela } from '../../ui/Tela';
+ import { Texto } from '../../ui/Texto';
+ import { useCarregar } from '../../ui/useCarregar';
+ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+@@ -33,8 +33,6 @@ import { FolhaDoItem } from './FolhaDoItem';
+ 
+ /** 16 px entre os cartões (o vão também guarda a linha guia do arrastar). */
+ const VAO_DA_GRADE = espaco(2);
+-/** Largura da coluna da Página pública ao lado da grade. */
+-const LARGURA_DA_LATERAL = 380;
+ 
+ /**
+  * Vitrine da consultoria (F1.3 de `docs/planos/vitrine-e-loja.md`; grade e categorias em `docs/planos/vitrine-categorias.md`):
+@@ -103,7 +101,7 @@ export function TelaVitrine() {
+             <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setAberto('novo')} desabilitado={!adicionar.pode} motivo={adicionar.motivo ?? undefined} />
+           </LinhaDeAcoes>
+         ) : undefined} />
+-      <Colunas lateral={lojaHabilitada ? <CartaoPaginaPublica podeAlterar={podeAlterar} /> : null}>
++      <Blocos pagina={lojaHabilitada ? (emLinha) => <CartaoPaginaPublica podeAlterar={podeAlterar} emLinha={emLinha} /> : null}>
+         {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
+         {!itens && lista.carregando ? <Esqueleto texto="Carregando a vitrine" /> : null}
+         {itens && itens.length === 0 ? (
+@@ -126,7 +124,7 @@ export function TelaVitrine() {
+             ))}
+           </View>
+         ) : null}
+-      </Colunas>
++      </Blocos>
+       <FolhaDoItem item={aberto} podeAlterar={podeAlterar} categorias={categorias.dados} aoFechar={() => setAberto(null)} aoMudar={recarregarTudo} />
+       {organizando ? (
+         <FolhaCategorias categorias={categorias.dados} erroDasCategorias={categorias.erro} aoFechar={() => setOrganizando(false)}
+@@ -173,28 +171,27 @@ function GrupoDeItens({ grupo, compacto, ordenavel, aoSoltar, cartao }: {
+ }
+ 
+ /**
+- * Tela larga (revisão de 24/11): na faixa larga ou maior a Página pública vira uma coluna de 380 px à esquerda e a grade
+- * ocupa o resto (as colunas de cartões crescem com a largura, sem teto próprio). Abaixo, empilhados, a página até
+- * `LARGURA_FORMULARIO`. Uma árvore só nas duas formas: cruzar a faixa não remonta a página nem a lista.
++ * Sem faixa vazia (08/12): a Página pública fica sempre em cima da grade, que ocupa a largura toda da área (as colunas de
++ * cartões crescem com ela). Com a área larga (`paginaPublicaEmLinha`, medida aqui) a página é uma faixa de uma linha só, do
++ * tamanho da área; abaixo disso, o cartão empilhado de sempre, até `LARGURA_FORMULARIO`. Antes (24/11) a página era uma
++ * coluna de 380 px à esquerda, com a tela inteira vazia embaixo dela. Uma árvore só nas duas formas: cruzar o limite não
++ * remonta a página nem a lista.
+  */
+-function Colunas({ lateral, children }: { lateral: ReactNode; children: ReactNode }) {
+-  const faixa = useFaixaDaTela();
+-  const lado = (faixa === 'larga' || faixa === 'ultralarga') && !!lateral;
++function Blocos({ pagina, children }: { pagina: ((emLinha: boolean) => ReactNode) | null; children: ReactNode }) {
++  const { largura, aoMedir } = useFaixaDeLargura();
++  const emLinha = paginaPublicaEmLinha(largura);
+   return (
+-    <View testID="colunas-da-vitrine" style={[estilos.empilhado, lado && estilos.ladoALado]}>
+-      {lateral ? <View style={lado ? estilos.lateral : estilos.lateralEmpilhada}>{lateral}</View> : null}
+-      <View style={[estilos.empilhado, lado && estilos.principal]}>{children}</View>
++    <View testID="colunas-da-vitrine" style={estilos.empilhado} onLayout={aoMedir}>
++      {pagina ? <View testID="pagina-publica-da-vitrine" style={emLinha ? undefined : estilos.paginaEmpilhada}>{pagina(emLinha)}</View> : null}
++      <View style={estilos.empilhado}>{children}</View>
+     </View>
+   );
+ }
+ 
+ const estilos = StyleSheet.create({
+-  // O mesmo vão da `Tela` entre blocos (24 px), também entre as duas colunas.
++  // O mesmo vão da `Tela` entre blocos (24 px).
+   empilhado: { gap: espaco(3) },
+-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
+-  lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0 },
+-  lateralEmpilhada: { maxWidth: LARGURA_FORMULARIO },
+-  principal: { flex: 1, minWidth: 0 },
++  paginaEmpilhada: { maxWidth: LARGURA_FORMULARIO },
+   // Entre grupos o dobro do vão de dentro (32 × 12).
+   itens: { gap: espaco(4) },
+   topoDosItens: { gap: espaco(0.5), marginBottom: -espaco(1) },

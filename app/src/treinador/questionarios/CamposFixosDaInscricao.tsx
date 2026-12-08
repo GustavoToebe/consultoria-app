@@ -3,17 +3,23 @@ import { useState } from 'react';
 import { ErroApi } from '../../api/cliente';
 import { configuracaoInscricao, esconderCamposDaInscricao } from '../../api/rotas';
 import type { CampoDaInscricao } from '../../api/inscricoesTipos';
+import { colunasDe } from '../../dominio/grade';
 import { alternarCampoOculto, CAMPOS_DA_INSCRICAO, SEM_FORMULARIO_PADRAO } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { Grade } from '../../ui/Grade';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+
+/** Cada campo (nome, uso e interruptor) com 440 px ou mais; até 4 colunas (os 8 campos em duas linhas no ultrawide). */
+const COLUNAS_DOS_CAMPOS = colunasDe(440, espaco(3), 4);
 
 /**
  * Campos fixos da página "Quero ser aluno" (D4 de `docs/planos/inscricao-com-perguntas-proprias.md`), no topo da aba
@@ -51,10 +57,11 @@ function Campos({ podeAlterar }: { podeAlterar: boolean }) {
     {config.erro instanceof ErroApi && config.erro.status === 404 ? <Texto variante="suave">{SEM_FORMULARIO_PADRAO}</Texto>
       : config.erro ? <MensagemErro texto={textoDoErro(config.erro)} erro={config.erro} tentarDeNovo={config.recarregar} /> : null}
     {!config.dados && config.carregando ? <Esqueleto /> : null}
-    {config.dados ? CAMPOS_DA_INSCRICAO.map((c) => podeAlterar
+    {/* Em colunas pela largura (08/12): numa coluna só, o interruptor ficava a mais de 700 px do nome do campo. */}
+    {config.dados ? <Grade gap={espaco(3)} colunas={COLUNAS_DOS_CAMPOS}>{CAMPOS_DA_INSCRICAO.map((c) => podeAlterar
       ? <Interruptor key={c.valor} rotulo={`Mostrar "${c.rotulo}"`} ajuda={c.uso} valor={!ocultos.includes(c.valor)}
         aoMudar={(mostrar) => mudar(c.valor, mostrar)} />
-      : <CampoLeitura key={c.valor} rotulo={c.rotulo} valor={ocultos.includes(c.valor) ? 'Escondido' : 'Aparece na página'} />) : null}
+      : <CampoLeitura key={c.valor} rotulo={c.rotulo} valor={ocultos.includes(c.valor) ? 'Escondido' : 'Aparece na página'} />)}</Grade> : null}
     {config.dados && !podeAlterar ? <Texto variante="pequeno">Só quem altera o link de inscrição muda estes campos.</Texto> : null}
   </Cartao>;
 }

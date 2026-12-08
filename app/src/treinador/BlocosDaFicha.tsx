@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, larguraMaximaDasColunas, ordemNumaColuna, tetoDaColunaUnica, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, larguraMaximaDasColunas, ordemNumaColuna, tetoDaColunaUnica, type ArranjoDoFormulario, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS, LARGURA_FAIXA_NORMAL } from '../tema/tokens';
 import { useFaixaDaTela } from '../ui/Tela';
@@ -11,7 +11,11 @@ import { CartaoLesoes, useLesoes } from './CartaoLesoes';
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
  * máxima dela; `noFormulario`, a medida da coluna do formulário de edição que começa nela (`colunasDoFormulario`).
  */
-export interface ColunaDaFicha { secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna }
+export interface ColunaDaFicha {
+  secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna;
+  /** Como o formulário de edição arruma os cartões (o mesmo valor em todas as colunas): em tela larga, linhas que ocupam a aba. */
+  formularioEm?: ArranjoDoFormulario;
+}
 
 const VAO = espaco(3);
 
@@ -48,10 +52,12 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
   // Em três, cada coluna para no editor de campos; numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
   const formulario = colunasDoFormulario(arranjo, Math.min(largura, maximo ?? largura), VAO);
-  const teto = arranjo?.length === 3 ? LARGURA_EDITOR_DE_CAMPOS : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
+  const formularioEm = arranjoDoFormulario(arranjo, Math.min(largura, maximo ?? largura), VAO);
+  // Editando em três colunas, a das seções some (o formulário fica em cima) e as duas que sobram dividem a aba toda, sem teto.
+  const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
   const colunas = arranjo?.map((c, i) => ({
-    secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i],
+    secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm,
     blocos: c.blocos.map((b) => (b === 'lesoes'
       ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" />
       : <Fragment key={b}>{bloco(b)}</Fragment>)),

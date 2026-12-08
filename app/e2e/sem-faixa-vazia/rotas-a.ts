@@ -38,6 +38,8 @@ export const ROTAS_A: RotaDoPainel[] = [
   ...ABAS_DA_FICHA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/alunos/[id]', nome: `Ficha · ${rotulo}`, caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=${aba}`, api: apiDaFicha(), ...comRelogio, pronta,
   })),
+  // "Editar dados" aberto (08/12): o formulário tem arranjo próprio, que a leitura da aba não mede.
+  { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (editando)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, api: apiDaFicha(), ...comRelogio, pronta: 'Dias para nova atualização (opcional)' },
   { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Cadastrar' },
   { arquivo: 'treinador/alunos/tags', nome: 'Tags dos alunos', caminho: '/treinador/alunos/tags', ...alunos, pronta: TAGS[0].nome },
 
