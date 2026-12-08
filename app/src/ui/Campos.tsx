@@ -279,16 +279,18 @@ export function CampoNumericoGrande({
     <View style={estilos.grande}>
       {rotuloOculto ? null : <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>}
       {sufixoColado ? (
-        // A caixa de texto vai por cima do número invisível, que dá a largura: a unidade fica logo depois do que se lê.
+        // O número invisível dá a posição da unidade, logo depois do que se lê; a caixa de texto cobre a largura toda por
+        // cima e não muda de tamanho ao digitar: no Android, o selectTextOnFocus seleciona tudo no primeiro onLayout com
+        // foco, e a caixa que crescia a cada tecla fazia o dígito seguinte apagar o que já estava digitado.
         <Pressable accessible={false} tabIndex={-1} onPress={() => interno.current?.focus()} style={caixa}>
           <View style={estilos.colado}>
             <Text aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden numberOfLines={1}
               style={[estilos.medida, destaque && estilos.numeroDestaque, { fontSize: tamanho }]}>
               {texto || (placeholder ?? '—')}
             </Text>
+            {unidade}
             {campo}
           </View>
-          {unidade}
         </Pressable>
       ) : (
         <View style={caixa}>
@@ -349,9 +351,9 @@ const estilos = StyleSheet.create({
   caixaDestaque: { minHeight: 64, alignSelf: 'stretch', minWidth: 0, maxWidth: 320 },
   numero: { flex: 1, width: 0, minWidth: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1) },
   numeroDestaque: { fontSize: 28 },
-  colado: { flexShrink: 1, minWidth: 0 },
+  colado: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
   // A medida tem a fonte do número e 2 px a mais para o cursor; fica invisível embaixo da caixa de texto.
-  medida: { fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1), paddingRight: 2, opacity: 0 },
+  medida: { fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1), paddingRight: 2, opacity: 0, flexShrink: 1 },
   numeroColado: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, padding: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'] },
   sufixo: { fontFamily: fontes.semi, marginLeft: espaco(0.5) },
 });

@@ -46,7 +46,8 @@ const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repet
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 
 /**
- * Medidas da caixa de carga/placas com a unidade colada (`sufixoColado`, 02/12): o campo fica por cima do número invisível
+ * Medidas da caixa de carga/placas com a unidade colada (`sufixoColado`, 02/12; 07/12: a unidade fica junto do número,
+ * embaixo do campo, que cobre a caixa toda): o número invisível
  * que dá a largura, e a unidade vem logo depois. `texto` é a largura do número (o digitado, senão a sugestão apagada) na
  * fonte do campo; `conjunto`, do começo do número ao fim da unidade; `util`, a largura de dentro da caixa.
  */
@@ -54,7 +55,7 @@ const medir = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => {
   const colado = el.parentElement!;
   const caixa = colado.parentElement!;
   const medida = colado.firstElementChild as HTMLElement;
-  const unidade = [...caixa.children].find((c) => c !== colado) as HTMLElement;
+  const unidade = [...colado.children].find((c) => c !== medida && c !== el) as HTMLElement;
   const cc = getComputedStyle(caixa);
   const rc = caixa.getBoundingClientRect();
   const rn = colado.getBoundingClientRect();
@@ -120,8 +121,8 @@ for (const largura of [360, 390]) {
       }
       await expect(page.getByTestId('serie-leg-bo').getByText('sugerido', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
-      // Tocar na unidade (fora da caixa de texto, que só tem a largura do número) abre o campo.
-      await page.getByTestId('serie-leg-aq').getByText('kg', { exact: true }).click();
+      // Tocar na unidade abre o campo (07/12: a caixa de texto cobre a unidade; o toque nela cai no campo).
+      await page.getByTestId('serie-leg-aq').getByText('kg', { exact: true }).click({ force: true });
       await expect(carga(page, 1)).toBeFocused();
       await carga(page, 4).fill('112,5');
       await conferirCaixa(page, carga(page, 4), 4, 'série 4 digitada');
