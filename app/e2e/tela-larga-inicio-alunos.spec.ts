@@ -90,11 +90,10 @@ async function semRolagemHorizontal(page: Page) {
 const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ timeout: 10_000 });
 const grupo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, level: 2, exact: true });
 
-// tela larga: revisão (24/11): o Início ganha a 6ª coluna em 2560. Desde 07/12 são colunas independentes (sem faixa vazia na
-// vertical): a primeira linha tem uma coluna cheia (5 em 1920, 6 em 2560 e 3440) e o bloco seguinte sobe para a coluna mais
-// baixa, em vez de esperar a linha acabar; o tamanho Pequeno/Médio/Grande só vale uma coluna, salvo o que pede a grade toda.
+// tela larga: revisão (24/11): o Início ganha a 6ª coluna em 2560. Desde 08/12 o Início normal é igual à edição: linhas da
+// grade (o tamanho Pequeno/Médio/Grande vale), os blocos de uma linha com o mesmo topo e a mesma base, 16 px entre linhas.
 for (const [largura, altura, colunas] of [[1920, 1080, 5], [2560, 1440, 6], [3440, 1440, 6]] as const) {
-  test(`Início ${largura} px: ${colunas} colunas independentes, o próximo bloco sobe para a coluna mais baixa`, async ({ page }) => {
+  test(`Início ${largura} px: linhas de até ${colunas} colunas, blocos da linha com a mesma altura`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, altura);
     await page.goto('/treinador');
     await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
@@ -104,17 +103,17 @@ for (const [largura, altura, colunas] of [[1920, 1080, 5], [2560, 1440, 6], [344
         return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), base: Math.round(r.bottom) };
       }));
       expect(blocos.length).toBeGreaterThanOrEqual(8);
-      const topo = Math.min(...blocos.map((b) => b.y));
-      const primeira = blocos.filter((b) => Math.abs(b.y - topo) < 4);
-      expect(primeira).toHaveLength(colunas);
-      // Colunas de larguras iguais (sem teto): a mesma largura em todas, até 2 px de arredondamento.
-      const larguras = primeira.map((b) => b.w);
-      expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThanOrEqual(2);
-      // Cada bloco que não abre uma coluna começa logo abaixo (16 px) de outro da mesma coluna.
-      for (const b of blocos.filter((x) => Math.abs(x.y - topo) >= 4)) {
-        const acima = blocos.filter((o) => Math.abs(o.x - b.x) < 4 && o.base <= b.y + 1).sort((p, q) => q.base - p.base)[0];
-        expect(acima, `bloco em ${b.x},${b.y} sem bloco acima`).toBeDefined();
-        expect(b.y - acima.base).toBeLessThanOrEqual(18);
+      const linhas: (typeof blocos)[] = [];
+      for (const b of [...blocos].sort((p, q) => p.y - q.y || p.x - q.x)) {
+        const ultima = linhas.at(-1);
+        if (ultima && Math.abs(ultima[0].y - b.y) < 4) ultima.push(b); else linhas.push([b]);
+      }
+      expect(linhas.some((l) => l.length >= 2)).toBe(true);
+      for (const [n, linha] of linhas.entries()) {
+        expect(linha.length).toBeLessThanOrEqual(colunas);
+        // Sem buraco embaixo do bloco baixo: todos da linha terminam juntos (até 2 px de arredondamento).
+        expect(Math.max(...linha.map((b) => b.base)) - Math.min(...linha.map((b) => b.base)), `linha ${n + 1}`).toBeLessThanOrEqual(2);
+        if (n > 0) expect(Math.abs(linha[0].y - linhas[n - 1][0].base - 16), `vão acima da linha ${n + 1}`).toBeLessThanOrEqual(2);
       }
     });
     await semRolagemHorizontal(page);
