@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react-native';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeSyntheticEvent, type StyleProp, type TextInput, type TextInputKeyPressEventData, type ViewStyle } from 'react-native';
 
 import { comDigitado, destaqueInicial, filtrarOpcoesSuspensas, moverDestaque, posicaoDaLista, VAO_DO_PAINEL, type OpcaoSuspensa } from '../dominio/escolhaSuspensa';
@@ -11,6 +11,9 @@ import { coresDoDesabilitado } from './desabilitado';
 import { Folha } from './Folha';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
+
+/** O que o `gatilho` recebe para desenhar o próprio botão: quem abre a lista e se ela está aberta. */
+export interface GatilhoDaEscolha { abrir: () => void; aberta: boolean }
 
 interface Props<T> {
   rotulo: string;
@@ -39,6 +42,8 @@ interface Props<T> {
   rotuloAcessivel?: string;
   /** Altura: o chamador pode passar `minHeight` aqui (vem depois do estilo do botão). */
   style?: StyleProp<ViewStyle>;
+  /** Botão próprio no lugar do campo (um "Trocar" ao lado do valor já mostrado); a lista e as regras são as mesmas. */
+  gatilho?: (g: GatilhoDaEscolha) => ReactNode;
   /** Não abre, sai do Tab e fica no cinza único do desabilitado (`ui/desabilitado`); o valor continua à vista. */
   desabilitado?: boolean;
   /** Por que está desabilitado: vai no `accessibilityHint` (o texto visível fica com quem chama, perto do campo). */
@@ -58,7 +63,7 @@ const ALTURA_DA_BUSCA = 92;
  * mesma lista abre numa `Folha`. Regras puras em `dominio/escolhaSuspensa`.
  */
 export function EscolhaSuspensa<T extends string | number | null>({
-  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo,
+  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -75,11 +80,15 @@ export function EscolhaSuspensa<T extends string | number | null>({
   const fechar = () => {
     setAberta(null);
     // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam).
-    if (Platform.OS === 'web') requestAnimationFrame(() => (botao.current as unknown as { focus?: () => void } | null)?.focus?.());
+    if (Platform.OS === 'web') requestAnimationFrame(() => {
+      const no = botao.current as unknown as HTMLElement | null;
+      // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco volta ao botão de dentro.
+      (gatilho ? no?.querySelector<HTMLElement>('[role="button"],button') : no)?.focus?.();
+    });
   };
   return (
     <>
-      <Pressable
+      {gatilho ? <View ref={botao} collapsable={false}><DoGatilho gatilho={gatilho} abrir={abrir} aberta={!!aberta} /></View> : <Pressable
         ref={botao}
         collapsable={false}
         accessibilityRole="button"
@@ -101,7 +110,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
           ) : <Texto style={estilos.valor} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
         </View>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
-      </Pressable>
+      </Pressable>}
       {aberta ? (
         <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={fechar}
           semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
@@ -109,6 +118,11 @@ export function EscolhaSuspensa<T extends string | number | null>({
       ) : null}
     </>
   );
+}
+
+/** Chama o `gatilho` dentro de um componente (os `props` chegam por JSX, sem passar o `ref` a uma função na render). */
+function DoGatilho({ gatilho, abrir, aberta }: GatilhoDaEscolha & { gatilho: (g: GatilhoDaEscolha) => ReactNode }) {
+  return <>{gatilho({ abrir, aberta })}</>;
 }
 
 function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado }: {

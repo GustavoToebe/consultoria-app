@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
@@ -7,7 +7,7 @@ import { opcoesDoSeletor, textoDoQuestionarioEscolhido } from '../../dominio/sel
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { CampoLeitura } from '../../ui/CampoLeitura';
-import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
+import { EscolhaSuspensa, type GatilhoDaEscolha } from '../../ui/EscolhaSuspensa';
 import { OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
 import { textoDoErro } from '../../ui/erros';
 import { useCarregar } from '../../ui/useCarregar';
@@ -20,6 +20,11 @@ interface Props {
   rotuloDoNulo: string;
   podeAlterar: boolean;
   aoEscolher: (questionarioId: string | null) => Promise<void>;
+  /**
+   * Botão próprio no lugar do campo ("Trocar" ao lado do valor que a tela já mostra). `ocupado`: a troca está sendo
+   * gravada. Sem permissão de alterar, enquanto carrega e sem acesso às opções não aparece nada: o valor é de quem chama.
+   */
+  gatilho?: (g: GatilhoDaEscolha & { ocupado: boolean }) => ReactNode;
 }
 
 /** Largura do select, a mesma do "Tipo da série" (até 320 px; encolhe no celular). */
@@ -31,7 +36,7 @@ const LARGURA = 320;
  * As opções são só os publicados e ativos. Sem permissão para alterar é só leitura; sem acesso nem às opções (403) a linha
  * some, porque não há o que mostrar.
  */
-export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar, aoEscolher }: Props) {
+export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar, aoEscolher, gatilho }: Props) {
   const { avisar } = useAviso();
   const { pode } = useSessao();
   // As mesmas permissões da rota: sem nenhuma delas nem se pergunta (a API ainda responderia 403, tratado abaixo).
@@ -42,6 +47,7 @@ export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar
   const ocupado = salvando !== undefined;
 
   if (!podeVer || (opcoes.erro instanceof ErroApi && opcoes.erro.status === 403)) return null;
+  if (gatilho && (!opcoes.dados || !podeAlterar)) return null;
   if (!opcoes.dados) return <View style={estilos.caixa}><CampoLeitura rotulo={rotulo} valor={opcoes.erro ? textoDoErro(opcoes.erro) : null} /></View>;
 
   const texto = textoDoQuestionarioEscolhido(valor, opcoes.dados, rotuloDoNulo);
@@ -65,12 +71,12 @@ export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar
   // Escolhido que saiu das opções (arquivado): uma opção a mais com o texto de sempre, para o botão não mostrar "—".
   const comEscolhido = valor && !daLista.some((o) => o.valor === valor) ? [{ valor, rotulo: texto }, ...daLista] : daLista;
   const lista = salvando ? comEscolhido.map((o) => (o.valor === salvando.id ? { ...o, rotulo: 'Salvando…' } : o)) : comEscolhido;
-  return (
-    <View style={estilos.caixa}>
-      <EscolhaSuspensa<string | null> rotulo={rotulo} valor={salvando ? salvando.id : valor ?? null} opcoes={lista} aoMudar={escolher}
-        semBusca={lista.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar questionário" textoVazio="Nenhum questionário encontrado." />
-    </View>
+  const campo = (
+    <EscolhaSuspensa<string | null> rotulo={rotulo} valor={salvando ? salvando.id : valor ?? null} opcoes={lista} aoMudar={escolher}
+      semBusca={lista.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar questionário" textoVazio="Nenhum questionário encontrado."
+      gatilho={gatilho ? (g) => gatilho({ ...g, ocupado }) : undefined} />
   );
+  return gatilho ? campo : <View style={estilos.caixa}>{campo}</View>;
 }
 
 const estilos = StyleSheet.create({
