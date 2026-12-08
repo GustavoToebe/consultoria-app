@@ -50,7 +50,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Editor de questionário ----
   questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
   questionario('Anamnese', QUESTIONARIO_ID.anamnese, 'Histórico de saúde'),
-  questionario('Inscrição', QUESTIONARIO_ID.inscricao, 'Sobre o seu treino'),
+  { ...questionario('Inscrição', QUESTIONARIO_ID.inscricao, 'Sobre o seu treino'),
+    faixaAceitaEm: { '3440×1440 · aberto': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta', '3440×1440 · recolhido': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta' } },
 
   // ---- Editores do plano do aluno ----
   { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },

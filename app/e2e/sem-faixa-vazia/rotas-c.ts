@@ -39,7 +39,7 @@ const OUTRAS = [...ROTAS_A, ...ROTAS_B];
 /** Exceções só da sobra por item de Configurações (texto corrido de leitura, regra 3 do pedido de 07/12). */
 /** Faixa interna por decisão, por item (o mesmo motivo da rota própria). */
 const FAIXA_ACEITA: Record<string, string> = { auditoria: AUDITORIA_PAINEL };
-const FAIXA_ACEITA_EM: Record<string, Record<string, string>> = { termos: { '1920×1080 · recolhido': 'linhas curtas do fim dos parágrafos e o topo do cabeçalho deixam 96 px (o limite exato da medida) na borda direita; não é coluna vazia' } };
+const SO_A_SOBRA: Record<string, string> = { termos: 'texto corrido de leitura: em área estreita o documento fica numa coluna de leitura (~80 caracteres, até 760 px) e a sobra fica à direita; na área larga os documentos ficam lado a lado em colunas de leitura, sem sobra' };
 
 /**
  * Itens de Configurações que só redirecionam (exceção de redirecionamento do pedido de 07/12): o hub abre o primeiro item quando
@@ -60,8 +60,8 @@ const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
     eu: emprestada?.eu,
     preparar: emprestada?.preparar,
     pronta: h1(titulo),
+    ...(SO_A_SOBRA[id] ? { excecao: SO_A_SOBRA[id], soASobra: true } : {}),
     ...(FAIXA_ACEITA[id] ? { faixaAceita: FAIXA_ACEITA[id] } : {}),
-    ...(FAIXA_ACEITA_EM[id] ? { faixaAceitaEm: FAIXA_ACEITA_EM[id] } : {}),
     ...(REDIRECIONA[id] ? { excecao: REDIRECIONA[id], pronta: /./ } : {}),
   };
 };
