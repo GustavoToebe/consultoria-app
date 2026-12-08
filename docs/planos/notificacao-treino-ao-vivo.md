@@ -21,7 +21,7 @@ A notificação do treino em andamento (barra e tela de bloqueio) passa a mostra
 3. **Contagem sem JS**: `Chronometer` do `RemoteViews` (`setChronometer` + `setChronometerCountDown`). Duração: contagem progressiva; descanso: regressiva. O JS manda instantes de relógio de parede e o Kotlin converte para `SystemClock.elapsedRealtime()`. A notificação só é reapublicada quando algo muda (série concluída, descanso novo ou ajustado, fim do descanso), nunca por segundo.
 4. **Fim do descanso**: o `Chronometer` regressivo passa de zero e mostra tempo negativo, e o `setTimeout` do JS não roda em segundo plano. O módulo agenda um `AlarmManager.setAndAllowWhileIdle` (inexato, o mesmo tipo do aviso de hoje) para um `BroadcastReceiver` que republica a fixa já em "Hora da série N". O receiver só republica se a fixa ainda está ativa (senão ressuscitaria um treino concluído); o alarme é cancelado ao remover e a cada atualização.
 5. **Toques**: corpo e "Concluir série" são `PendingIntent.getActivity` (Android 12+ proíbe abrir activity a partir de broadcast) com um extra lido por `OnNewIntent` (app aberto) ou por `acaoDeAbertura()` (partida a frio), e entram no mesmo `reacaoAoToque` de hoje. "+15 s" e "Pular descanso" são broadcasts que viram evento para o JS, que chama `ajustarDescanso`/`pularDescanso`: a verdade do descanso continua só no JS (com o processo morto o toque se perde, como o "+30 s" da D4 do plano de origem). Todo `PendingIntent` é `FLAG_IMMUTABLE`.
-6. **Android 16 (Live Updates), bônus**: uma notificação promovida **não pode ter `RemoteViews`** (a documentação do Android exige estilo padrão, `ongoing` e título), então é outro ramo: `ProgressStyle` + `setRequestPromotedOngoing(true)` + cronômetro + `setShortCriticalText`, escolhido só com `SDK_INT >= 36` e `canPostPromotedNotifications()`. Sem isso, ou se qualquer chamada falhar, o layout próprio. Na Samsung, por enquanto, só com a opção de desenvolvedor, então o layout próprio é o que o Gustavo vai ver.
+6. **Android 16 (Live Updates), bônus**: uma notificação promovida **não pode ter `RemoteViews`** (a documentação do Android exige estilo padrão, `ongoing` e título), então é outro ramo, sem o cartão: notificação padrão com cronômetro, `setShortCriticalText` e o extra de promoção (`Notification.Builder.setRequestPromotedOngoing` **não existe** no `android.jar` da API 36; o pedido vai pelo extra `android.requestPromotedOngoing`). Escolhido só com `SDK_INT >= 36` e `canPostPromotedNotifications()`. **Está no código, mas desligado** (`PROMOVER_NO_ANDROID_16 = false`, D9): `canPostPromotedNotifications()` só diz que o app tem a permissão e que o aluno não desligou a promoção, não que o aparelho vai promover, e num Samsung com Android 16 a fixa sairia sem o cartão escuro. Ligar só depois de conferir num aparelho que promova. `ProgressStyle` ficou de fora: a barra seria estática (D6).
 7. **iPhone (só plano, não implementar)**: Live Activity com `ActivityKit` exige uma *widget extension* (Swift/SwiftUI) com `NSSupportsLiveActivities` no `Info.plist`, o descanso como `Text(timerInterval:)` (conta sozinho) e atualização por `Activity.update` vindo do app (push-to-update só se um dia quisermos atualizar com o app morto, que exige APNs). Precisa de build novo do iOS e do Apple Developer; a Apple não pede declaração especial. Fica para a frente do iPhone.
 
 ## O que o nativo exige e o impacto
@@ -51,16 +51,16 @@ Acessibilidade: o texto da notificação (`contentText` e `contentDescription`, 
 | D6 | Barra de progresso do descanso: fora | A `ProgressBar` de um `RemoteViews` não anda sozinha; sem atualizar pelo JS a cada segundo ela mentiria, e o pedido proíbe atualizar por segundo. Pendência (README) | Claude |
 | D7 | Cor de destaque | A cor da marca da consultoria (`marca` do tema, que já está no aparelho) se tiver contraste de pelo menos 3:1 sobre o fundo do cartão; senão o vermelho do Overtraining. Calculado na regra pura | Claude |
 | D8 | Volume amarrado a "Carga e repetições no bloqueio" | Volume é dado novo na tela de bloqueio; some quando a preferência está desligada | Claude (a confirmar) |
-| D9 | Android 16 só como bônus | Ramo sem `RemoteViews` com `ProgressStyle`, protegido por versão e por `canPostPromotedNotifications()`, com *fallback* para o layout próprio. **Não conferido em aparelho** (a Samsung só promove com a opção de desenvolvedor) | Claude |
-| D10 | Sem preferência nova | A fixa continua ligada/desligada por "Notificação do treino" e o botão por "Botão Concluir série"; a "Contagem regressiva ao vivo" prevista no passo 6 do plano de origem não vira opção (o layout novo substitui o antigo) | Claude |
+| D9 | Android 16 só como bônus, **desligado** | Ramo sem `RemoteViews` (notificação padrão com cronômetro e `setShortCriticalText`, sem `ProgressStyle`), protegido por versão e por `canPostPromotedNotifications()`, com *fallback* para o layout próprio, mas atrás da constante `PROMOVER_NO_ANDROID_16 = false` em `NotificacaoFixa.kt`: ligado, um Android 16 que oferece a promoção mostraria a fixa simples no lugar do cartão, e o pedido era "sem depender disso". O literal do extra não consta do `android.jar` e nada foi conferido em aparelho | Claude (a confirmar com o Gustavo) |
+| D10 | Sem preferência nova | A fixa continua ligada/desligada por "Notificação do treino" e os botões por "Botão Concluir série" (que agora governa também "+15 s" e "Pular descanso": tudo ou nada, para não criar uma segunda opção nem toque acidental); a "Contagem regressiva ao vivo" prevista no passo 6 do plano de origem não vira opção (o layout novo substitui o antigo) | Claude |
 | D11 | Sem Android nesta máquina | Nenhum SDK do Android, então o Kotlin só compila no EAS (as assinaturas das APIs foram conferidas contra o `android.jar` da API 36) e a conferência visual é no Samsung do Gustavo, pelo APK de preview | — |
 
 ## Passos
-- [ ] 1. Plano (este arquivo), índice e apontamento no `treino-fora-do-app.md` — commit: —
-- [ ] 2. Regra pura `notificacaoAoVivo` em `dominio/treinoForaDoApp.ts` (estados, textos, cor, acessibilidade, volume, botões) e jest — commit: —
-- [ ] 3. Módulo nativo `modules/notificacao-do-treino` (Kotlin, layouts, ícone, manifest, receiver, alarme, ramo Android 16) — commit: —
-- [ ] 4. Integração: `notificacoes.ts` (fixa pelo módulo, tira o caminho antigo), provedor (dados novos, toques `+15`/`Pular`, partida a frio) e jest — commit: —
-- [ ] 5. Verificação: `typecheck`, `lint`, `jest`; fingerprint antes/depois; APK `preview` no EAS — run: —
+- [x] 1. Plano (este arquivo), índice e apontamento no `treino-fora-do-app.md` — commit 6069cdb9
+- [x] 2. Regra pura `notificacaoAoVivo` em `dominio/treinoForaDoApp.ts` (estados, textos, cor, acessibilidade, volume, botões) e jest — commit: ver `git log` da branch (lote único do passo 5)
+- [x] 3. Módulo nativo `modules/notificacao-do-treino` (Kotlin, layouts, ícone, manifest, receiver, alarme, ramo Android 16 desligado) — idem; **não compilado localmente** (sem SDK do Android): o Kotlin compila no EAS
+- [x] 4. Integração: `notificacoes.ts` (fixa pelo módulo, tira o caminho antigo), `nativo.ts`, provedor (dados novos, toques `+15`/`Pular`, partida a frio) e jest — idem
+- [ ] 5. Verificação: `typecheck` e `lint` verdes; `jest` (resultado no relatório); fingerprint confirmado diferente com o módulo (`687a4329…` com, `6d0f4ab7…` sem); APK `preview` no EAS — run: —
 - [ ] 6. Conferência no Samsung do Gustavo (roteiro abaixo) — Gustavo
 
 ## Roteiro de conferência (Samsung, APK preview)
@@ -74,9 +74,12 @@ Acessibilidade: o texto da notificação (`contentText` e `contentDescription`, 
 ## Fora do escopo
 - Marcar a série pela notificação sem abrir o app (D4).
 - Barra de progresso do descanso (D6).
+- Ligar o ramo do Android 16 (D9).
 - iPhone: Live Activity só planejada acima.
 - Alarme exato e foreground service (D1).
 
 ## O que ficou para trás
 - (cada sobra também vai para "Pendências soltas" no README)
-- Conferir no aparelho: tudo do roteiro, em especial o Android 16 (D9) e o atraso do alarme em Doze (D1).
+- Conferir no aparelho: tudo do roteiro, em especial a altura da recolhida e o corte com fonte grande na Samsung, o atraso do alarme em Doze (D1) e, se um dia ligar, o Android 16 (D9).
+- Risco do alarme que dispara no mesmo instante em que o JS publica um descanso novo (a troca para "Hora da série" sobrescreve o novo): raro, não tratado.
+- Se a fixa nativa for dispensada pelo aluno (Android 14+) ela volta na próxima mudança ou ao voltar ao app (mesmo comportamento da D7 do plano de origem).
