@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Cartão escuro próprio: legível também com o tema claro do sistema. -->
+  <color name="notif_treino_fundo">#121212</color>
+  <color name="notif_treino_selo">#2A2A2A</color>
+  <color name="notif_treino_texto">#FFFFFF</color>
+  <color name="notif_treino_texto_secundario">#B3B3B3</color>
+</resources>

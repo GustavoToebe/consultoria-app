@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="notif_treino_rotulo">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:textColor">@color/notif_treino_texto_secundario</item>
+    <item name="android:textSize">11sp</item>
+    <item name="android:maxLines">1</item>
+  </style>
+
+  <!-- Números grandes: o texto lido pelo leitor de tela é o contentText da notificação. -->
+  <style name="notif_treino_numero">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:textColor">@color/notif_treino_texto</item>
+    <item name="android:textSize">20sp</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:fontFamily">monospace</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:importantForAccessibility">no</item>
+  </style>
+</resources>
