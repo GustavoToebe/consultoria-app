@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react-native';
+import { Plus, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { Configuracao } from '../../api/tipos';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
@@ -10,17 +10,16 @@ import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CampoNumerico } from '../../ui/Campos';
-import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
-import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { CampoDaCargaFixa, ErroDoCampo, EscolhaDoRir, FaixaDeCarga } from '../treino/CamposDaPrescricao';
 import { escolhaDeCargaDoPapel } from '../treino/cargaDaSerie';
 import { subProblemas } from '../treino/opcoesDoEditor';
+import { acoesDeMover } from '../acoesDeMover';
+import { ItemDaMetodologia } from './ItemDaMetodologia';
 
 const LIMITE_EXPLICACAO = 500;
 
@@ -38,21 +37,17 @@ interface Props {
   aoMudar: (parte: Partial<TipoEmEdicao>) => void;
 }
 
-/** Um tipo de série: identificação, prescrição padrão (repetições, carga, RIR, regra de percentuais) e explicação. */
+/** Um tipo de série (linha da lista, com o ⋯ de mover e excluir): identificação, prescrição padrão (repetições, carga, RIR, regra de percentuais) e explicação. */
 export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, aberto, aoAlternar, aoMover, aoRemover, aoMudar }: Props) {
-  const { cores, identificacao } = useTema();
+  const { identificacao } = useTema();
   const nome = t.nome.trim() || 'Novo tipo';
   const quantos = Object.keys(p).length;
   // A faixa na cor do tipo, a mesma do treino e do aluno (`corDoTipoDeSerie`): o tipo novo segue o papel; "Outro" fica neutro.
   const chave = corDoTipoDeSerie(t.codigo, t.papel);
   const faixa = barraDoTipo(chave ? identificacao?.[chave]?.cor ?? null : null);
-  return <Cartao style={faixa ?? undefined} cabecalho={<CabecalhoDeGrupo titulo={nome} resumo={resumoDoTipo(t, tipoTrabalho(config))} selo={quantos > 0 ? { texto: `${quantos} ${quantos === 1 ? 'problema' : 'problemas'}`, tipo: 'perigo' } : undefined}
-    aberto={aberto} aoAlternar={aoAlternar} acoes={<>
-      <IconeBotao Icone={ArrowUp} rotulo={`Subir o tipo ${nome}`} desabilitado={posicao === 0} aoTocar={() => aoMover(-1)} />
-      <IconeBotao Icone={ArrowDown} rotulo={`Descer o tipo ${nome}`} desabilitado={posicao === total - 1} aoTocar={() => aoMover(1)} />
-      <IconeBotao Icone={Trash2} rotulo={`Remover o tipo ${nome}`} cor={cores.perigo} aoTocar={aoRemover} />
-    </>} />}>
-    {aberto ? <>
+  return <ItemDaMetodologia titulo={nome} resumo={resumoDoTipo(t, tipoTrabalho(config))} problemas={quantos} aberto={aberto} aoAlternar={aoAlternar}
+    style={faixa} acoes={[...acoesDeMover({ nome: `o tipo ${nome}`, posicao, total, aoMover }),
+      { rotulo: 'Excluir tipo', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: aoRemover }]}>
       <View style={estilos.secao}>
         <Texto variante="secao">Identificação</Texto>
         <Campo rotulo="Nome do tipo" valor={t.nome} aoMudar={(n) => aoMudar({ nome: n })} maxLength={30} erro={p.nome} ajuda="É o que o treinador e o aluno leem. Pode mudar quando quiser." />
@@ -90,8 +85,7 @@ export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, ab
       </View>
 
       {t.papel === 'PREPARACAO' ? <RegraDePercentuais tipo={t} erros={p} aoMudar={(regraPercentuais) => aoMudar({ regraPercentuais })} /> : null}
-    </> : null}
-  </Cartao>;
+  </ItemDaMetodologia>;
 }
 
 /**
