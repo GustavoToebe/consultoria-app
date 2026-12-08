@@ -54,7 +54,13 @@ public record ConteudoTreino(
      */
     public static final String CARGA_FIXA = "CARGA_FIXA";
     public static final String NENHUMA = "NENHUMA";
-    public static final List<String> MODOS = List.of(CARGA_TRABALHO, PERCENTUAL_WS, CARGA_FIXA, NENHUMA);
+    /**
+     * "% acima da série anterior" (o Top set): faixa {@code percentualMin}/{@code percentualMax} de 0 a 100, ou os dois
+     * nulos (automático: o app usa a modalidade, máquina 5% a 10% e livre 1% a 5%). Não é série de trabalho.
+     */
+    public static final String ACIMA_DA_ANTERIOR = "ACIMA_DA_ANTERIOR";
+    public static final List<String> MODOS = List.of(CARGA_TRABALHO, PERCENTUAL_WS, CARGA_FIXA, NENHUMA,
+            ACIMA_DA_ANTERIOR);
 
     /**
      * Técnicas da série. As seis estruturadas têm campos próprios. As onze descritivas só levam o tipo: o aluno lê a
@@ -360,7 +366,8 @@ public record ConteudoTreino(
 
     /**
      * Carga da série. {@code percentualMin}/{@code percentualMax} formam a faixa de {@code PERCENTUAL_WS} ("85 a 90% da
-     * WS"); máximo nulo = valor único. {@code valorKg} só vale em {@code CARGA_FIXA}: o peso em kg (maior que zero, até
+     * WS"); máximo nulo = valor único. Em {@code ACIMA_DA_ANTERIOR} a faixa é o quanto subir da série anterior (os dois
+     * ou nenhum). {@code valorKg} só vale em {@code CARGA_FIXA}: o peso em kg (maior que zero, até
      * {@link #VALOR_KG_MAXIMO}, no máximo 2 casas) e, nessa forma, não há percentual. Nula = {@code NENHUMA}.
      *
      * <p>{@code valorKg} sai do JSON só quando existe: o app já instalado confere as chaves da carga do pacote offline e
@@ -398,6 +405,7 @@ public record ConteudoTreino(
             }
             switch (m) {
                 case PERCENTUAL_WS -> faixa(p, 200, "Percentual da WS entre 1 e 200.");
+                case ACIMA_DA_ANTERIOR -> acima(p);
                 case CARGA_FIXA -> {
                     if (valorKg == null || valorKg.signum() <= 0 || valorKg.compareTo(VALOR_KG_MAXIMO) > 0
                             || valorKg.stripTrailingZeros().scale() > 2) {
@@ -415,6 +423,20 @@ public record ConteudoTreino(
                 p.put("valorKg", "Só a carga fixa leva valor em kg.");
             }
             return p;
+        }
+
+        /** Os dois nulos (automático) ou mínimo maior que zero e máximo entre o mínimo e 100. */
+        private void acima(Map<String, String> p) {
+            if (percentualMin == null && percentualMax == null) {
+                return;
+            }
+            if (percentualMin == null || percentualMax == null) {
+                p.put("percentualMin", "Acima da anterior: informe o percentual mínimo e o máximo, ou nenhum.");
+            } else if (percentualMin.signum() <= 0) {
+                p.put("percentualMin", "Acima da anterior: percentual mínimo maior que zero.");
+            } else if (percentualMax.compareTo(percentualMin) < 0 || percentualMax.compareTo(BigDecimal.valueOf(100)) > 0) {
+                p.put("percentualMax", "Percentual máximo entre o mínimo e 100.");
+            }
         }
 
         private void faixa(Map<String, String> p, int maximo, String mensagem) {

@@ -41,6 +41,10 @@ class TiposDaMetodologiaTest {
                 treino("WS", "FS", "AQ", "BO", "TS", "Warm-up", "Back off", "TRABALHO", "preparatoria"), PADRAO);
         assertThat(tipos(r)).containsExactly("WORKING", "FEEDER", "WARM_UP", "BACK_OFF", "TOP_SET", "WARM_UP", "BACK_OFF",
                 "WORKING", "FEEDER");
+        // Só o Top set ganha carga ("acima da anterior" automático); os outros ficam sem carga, como vieram.
+        assertThat(r.sessoes().getFirst().exercicios().getFirst().series()).extracting(Serie::modo)
+                .containsExactly("NENHUMA", "NENHUMA", "NENHUMA", "NENHUMA", "ACIMA_DA_ANTERIOR", "NENHUMA", "NENHUMA",
+                        "NENHUMA", "NENHUMA");
     }
 
     @Test
@@ -59,6 +63,7 @@ class TiposDaMetodologiaTest {
                 new TipoDeSerie("WORKING", "WS", Papel.TRABALHO, null, null, null, null, null)), null, null, null, null, null);
         ConteudoTreino r = TiposDaMetodologia.normalizar(treino("BO", "TS", "Rest pause", "xyz"), semBackOff);
         assertThat(tipos(r)).containsExactly("BO", "TS", "Rest pause", "xyz");
+        assertThat(r.sessoes().getFirst().exercicios().getFirst().series()).extracting(Serie::modo).containsOnly("NENHUMA");
     }
 
     @Test

@@ -20,6 +20,9 @@ class CargaJsonTest {
     void valorKgSoApareceNaCargaFixa() throws Exception {
         assertThat(json.writeValueAsString(Carga.de("CARGA_TRABALHO"))).doesNotContain("valorKg");
         assertThat(json.writeValueAsString(Carga.percentual("PERCENTUAL_WS", 85, 90))).doesNotContain("valorKg");
+        // "Acima da anterior" automático: as duas chaves do percentual vão nulas, sem valorKg.
+        assertThat(json.writeValueAsString(Carga.de("ACIMA_DA_ANTERIOR")))
+                .isEqualTo("{\"modo\":\"ACIMA_DA_ANTERIOR\",\"percentualMin\":null,\"percentualMax\":null}");
 
         Carga fixa = Carga.fixa(new BigDecimal("12"));
         String texto = json.writeValueAsString(fixa);

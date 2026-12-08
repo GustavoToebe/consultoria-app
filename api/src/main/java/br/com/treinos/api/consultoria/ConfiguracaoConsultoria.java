@@ -199,10 +199,10 @@ public record ConfiguracaoConsultoria(
                         Esforco.deRir(0), null,
                         "Depois da série de trabalho, com menos carga. No padrão, 85% da carga da série de trabalho."),
                 // Depois da WS na lista: tipoTrabalho()/codigoTrabalho() pegam o primeiro tipo de trabalho (a WS).
-                // Sem sugestão de carga (NENHUMA): com CARGA_TRABALHO ele contaria como série de trabalho e viraria a
-                // referência do "% da WS" e da "última carga"; a explicação do tipo diz quanto subir.
+                // Carga "% acima da série anterior" automática (o app sugere pela modalidade: máquina 5% a 10%, livre
+                // 1% a 5%). Não é CARGA_TRABALHO: não vira a referência do "% da WS" nem a "última carga".
                 new TipoDeSerie("TOP_SET", "Top set", Papel.TRABALHO, new Repeticoes(6, 8),
-                        Carga.de(ConteudoTreino.NENHUMA), Esforco.deRir(0), null,
+                        Carga.de(ConteudoTreino.ACIMA_DA_ANTERIOR), Esforco.deRir(0), null,
                         "Quando estiver escrito Top set na série do seu treino, significa que a carga dessa série deve "
                                 + "ser maior que a da série anterior. Máquinas: 5% a 10% acima da série anterior. "
                                 + "Livres: 1% a 5% acima da série anterior."));
