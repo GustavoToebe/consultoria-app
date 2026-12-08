@@ -114,7 +114,8 @@ const estilos = StyleSheet.create({
   lado: { flexDirection: 'row', gap: espaco(2) },
   quebra: { flexWrap: 'wrap' },
   celular: { flexGrow: 1, flexShrink: 1, flexBasis: 280, maxWidth: LARGURA_DO_CELULAR },
-  email: { flexGrow: 1, flexShrink: 1, flexBasis: 300, maxWidth: 480 },
+  // Sem teto (regra "sem faixa vazia", 07/12): com a prévia embaixo, o e-mail toma o que o celular deixa até a borda do cartão.
+  email: { flexGrow: 1, flexShrink: 1, flexBasis: 300 },
   corpo: { padding: espaco(2), gap: espaco(1.5) },
   tituloDaConta: { fontFamily: fontes.negrito, fontSize: 24, lineHeight: 30 },
   cartao: { borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(1.5), paddingTop: espaco(1.5) },

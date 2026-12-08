@@ -75,7 +75,7 @@ for (const rota of ROTAS_DO_PAINEL) {
         // Em qualquer resolução, com ou sem exceção da sobra (que não reprova; o motivo está na entrada da rota): nada vaza para o lado.
         const vaza = await vazaParaOLado(pagina);
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
-        if (!ok && rota.excecao === undefined) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area})`);
+        if (!ok && rota.excecao === undefined) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area}; o que chega mais à direita: ${medida.maisADireita})`);
         expect(api.errosDaPagina, `${rota.nome}: exceção na página`).toEqual([]);
         if (menuRecolhido) await pagina.close();
       }
