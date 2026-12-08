@@ -52,12 +52,12 @@ export function PreferenciasDoTreino() {
         valor={p.notificacaoDoTreino} aoMudar={(notificacaoDoTreino) => mudar({ notificacaoDoTreino })} />
     ) : null,
     android ? (
-      <Interruptor key="carga" nome="Mostrar carga e repetições na tela de bloqueio" descricao='Desligado, mostra só o exercício e "Série 2 de 4".'
+      <Interruptor key="carga" nome="Mostrar carga e repetições na tela de bloqueio" descricao='Desligado, mostra só o exercício e "Série 2 de 4", sem carga nem volume.'
         valor={p.cargaNoBloqueio} aoMudar={(cargaNoBloqueio) => mudar({ cargaNoBloqueio })}
         motivo={semCarga ? 'Ligue a notificação do treino ou o aviso de fim do descanso para usar.' : null} />
     ) : null,
     android ? (
-      <Interruptor key="concluir" nome="Botão Concluir série na notificação" descricao="Abre o treino no exercício da vez para marcar a série."
+      <Interruptor key="concluir" nome="Botão Concluir série na notificação" descricao="Abre o treino no exercício da vez para marcar a série. No descanso, traz também +15 s e Pular descanso."
         valor={p.botaoConcluirSerie} aoMudar={(botaoConcluirSerie) => mudar({ botaoConcluirSerie })}
         motivo={p.notificacaoDoTreino ? null : 'Ligue a notificação do treino para usar.'} />
     ) : null,

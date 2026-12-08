@@ -50,7 +50,7 @@ function fixa(sobra: Partial<NotificacaoAoVivo> = {}): NotificacaoAoVivo {
   return {
     modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 4', exercicio: 'Supino reto · 70 kg × 9', inicioDoTreinoMs: 1_000,
     descansoTerminaEmMs: null, volume: '3.450 kg', corDeDestaque: '#F2050B', botoes: { concluirSerie: true, ajustarDescanso: false },
-    descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', aoTerminar: null, ...sobra,
+    descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', promover: false, aoTerminar: null, ...sobra,
   };
 }
 function plano(sobra: Partial<PlanoDeNotificacoes> = {}): PlanoDeNotificacoes {

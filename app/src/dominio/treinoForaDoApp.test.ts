@@ -52,7 +52,7 @@ describe('notificação ao vivo', () => {
     expect(notificacaoAoVivo(base)).toEqual({
       modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 4', exercicio: 'Supino reto · 70 kg × 9', inicioDoTreinoMs: INICIO,
       descansoTerminaEmMs: null, volume: '3.450 kg', corDeDestaque: VERMELHO_OVERTRAINING,
-      botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', aoTerminar: null,
+      botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', promover: false, aoTerminar: null,
     });
   });
   it('em descanso: término, os três botões, descrição falada e a troca para "Hora da série" pronta', () => {

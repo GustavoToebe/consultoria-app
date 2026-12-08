@@ -12,7 +12,7 @@ const naPlataforma = (os: typeof Platform.OS) => jest.replaceProperty(Platform, 
 
 const NOTIFICACAO: NotificacaoAoVivo = {
   modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 7', exercicio: 'Supino reto · 50 kg × 10', inicioDoTreinoMs: 1_000, descansoTerminaEmMs: null,
-  volume: '1.000 kg', corDeDestaque: '#E10600', botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Treino em andamento.', aoTerminar: null,
+  volume: '1.000 kg', corDeDestaque: '#E10600', botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Treino em andamento.', promover: false, aoTerminar: null,
 };
 
 describe('módulo nativo da notificação do treino', () => {

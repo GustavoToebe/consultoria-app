@@ -176,6 +176,13 @@ export function corDeDestaqueAoVivo(corDaMarca: string | null): string {
   return /^#[0-9a-f]{6}$/i.test(cor) && contraste(cor, FUNDO_DO_CARTAO_AO_VIVO) >= 3 ? cor : VERMELHO_OVERTRAINING;
 }
 
+/**
+ * Live Update do Android 16 (D9 do plano): o módulo só tenta promover a fixa quando isto é `true`. Desligado porque, num Android 16
+ * que oferece a promoção, a fixa sairia simples (sem o cartão escuro e os três números) e nada foi conferido em aparelho. Ligar
+ * depois de conferir num aparelho que promova; é só JS, sai por OTA.
+ */
+export const PROMOVER_NO_ANDROID_16 = false;
+
 export type ModoDaNotificacaoAoVivo = 'SERIE' | 'DESCANSO' | 'HORA_DA_SERIE';
 
 /** O JSON que vai ao módulo nativo para publicar a fixa. */
@@ -198,6 +205,8 @@ export interface NotificacaoAoVivo {
   botoes: { concluirSerie: boolean; ajustarDescanso: boolean };
   /** Texto estático para leitor de tela (contentText/contentDescription). */
   descricao: string;
+  /** Pede ao módulo o ramo "Live Update" do Android 16 (`PROMOVER_NO_ANDROID_16`); o módulo ainda confere versão e permissão. */
+  promover: boolean;
   /** Só em DESCANSO: a notificação para a qual o módulo troca quando o descanso acaba (modo HORA_DA_SERIE, sem descansoTerminaEmMs, sem aoTerminar). null nos outros. */
   aoTerminar: NotificacaoAoVivo | null;
 }
@@ -249,6 +258,7 @@ export function notificacaoAoVivo(p: {
     corDeDestaque: corDeDestaqueAoVivo(p.corDaMarca),
     botoes: { concluirSerie: preferencias.botaoConcluirSerie, ajustarDescanso: preferencias.botaoConcluirSerie && descansando },
     descricao,
+    promover: PROMOVER_NO_ANDROID_16,
     aoTerminar: descansando ? notificacaoAoVivo({ ...p, agora: fim }) : null,
   };
 }

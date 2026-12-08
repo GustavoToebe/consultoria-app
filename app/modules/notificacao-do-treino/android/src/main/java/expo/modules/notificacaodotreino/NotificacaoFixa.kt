@@ -28,13 +28,6 @@ internal object NotificacaoFixa {
   private const val COR_PADRAO = 0xFFE10600.toInt()
   private const val EXTRA_PROMOVIDA = "android.requestPromotedOngoing"
 
-  /**
-   * Live Update do Android 16 (D9 do plano): código pronto, mas DESLIGADO. `canPostPromotedNotifications()` só diz que o app
-   * tem a permissão e que o aluno não desligou a promoção, não que o aparelho vai promover; num Android 16 que a ofereça a
-   * fixa sairia simples (sem o cartão escuro e os três números). Ligar só depois de conferir num aparelho que promova.
-   * shortcut: o literal do extra não consta do android.jar 36, não conferido em aparelho; trocar `false` por `true` ao conferir.
-   */
-  private const val PROMOVER_NO_ANDROID_16 = false
 
   // requestCodes distintos: cada PendingIntent é um só, atualizado no lugar.
   private const val RC_ALARME = 1
@@ -167,7 +160,9 @@ internal object NotificacaoFixa {
    * shortcut: não conferido em aparelho (a Samsung só promove com a opção de desenvolvedor); conferir num Android 16 que promova.
    */
   private fun promovida(contexto: Context, nm: NotificationManager, d: JSONObject): Notification? {
-    if (!PROMOVER_NO_ANDROID_16 || Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || !nm.canPostPromotedNotifications()) return null
+    // O JS manda "promover" (padrão false, `PROMOVER_NO_ANDROID_16` do app): `canPostPromotedNotifications()` só diz que o app tem a
+    // permissão e que a promoção não foi desligada, não que o aparelho vai promover, e promovida perde o cartão escuro.
+    if (!d.optBoolean("promover", false) || Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || !nm.canPostPromotedNotifications()) return null
     return try {
       val emDescanso = d.optString("modo") == "DESCANSO" && !d.isNull("descansoTerminaEmMs")
       val quando = if (emDescanso) d.optLong("descansoTerminaEmMs") else longOuNulo(d, "inicioDoTreinoMs") ?: System.currentTimeMillis()
