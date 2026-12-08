@@ -91,11 +91,20 @@ describe('EstadoDasPendencias', () => {
     const aoIrAPendencia = jest.fn();
     const erros: Problema[] = [{ caminho: 'sessoes[0].nome', mensagem: 'Informe o nome.' }, { caminho: 'sessoes[1].nome', mensagem: 'Informe o nome.' }];
     const raiz = montarEstado({ erros, aoIrAPendencia });
-    expect(raiz.root.findByProps({ testID: 'selo-perigo' }).props.children).toBe('2 pendências');
+    expect(textos(raiz)).toContain('2 pendências');
+    expect(raiz.root.findAllByProps({ testID: 'selo-perigo' })).toHaveLength(0);
     const [botao] = botoes(raiz);
     expect(botao.props.accessibilityLabel).toBe('2 pendências · Ir à primeira pendência');
     Renderer.act(() => botao.props.onPress());
     expect(aoIrAPendencia).toHaveBeenCalledWith(expect.objectContaining({ total: 2, sessaoUid: 'a' }), expect.any(Array));
+  });
+
+  it('plano do aluno com erro: botão "N problemas para publicar" com o nome acessível do que impede publicar', () => {
+    const um = montarEstado({ modelo: false, erros: [{ caminho: 'sessoes[0].nome', mensagem: 'x' }] });
+    expect(textos(um)).toContain('1 problema para publicar');
+    expect(botoes(um)[0].props.accessibilityLabel).toBe('Ver 1 problema que impede publicar · Ir à primeira pendência');
+    const dois = montarEstado({ modelo: false, erros: [{ caminho: 'sessoes[0].nome', mensagem: 'x' }, { caminho: 'sessoes[1].nome', mensagem: 'x' }] });
+    expect(botoes(dois)[0].props.accessibilityLabel).toBe('Ver 2 problemas que impedem publicar · Ir à primeira pendência');
   });
 
   it('cluster sem descanso: com `aoIrAoPonto` entra no selo em âmbar e o toque abre o ponto; sem ele, não conta', () => {
@@ -114,7 +123,7 @@ describe('EstadoDasPendencias', () => {
     const aoIrAoPonto = jest.fn();
     const semDescanso = conteudo({ sessoes: [sessao('a', [exercicio('e1', { series: [clusterSemDescanso('s1')] })])] });
     const raiz = montarEstado({ conteudo: semDescanso, erros: [{ caminho: 'sessoes[0].nome', mensagem: 'x' }], aoIrAPendencia, aoIrAoPonto });
-    expect(raiz.root.findByProps({ testID: 'selo-perigo' }).props.children).toBe('2 pendências');
+    expect(textos(raiz)).toContain('2 pendências');
     Renderer.act(() => botoes(raiz)[0].props.onPress());
     expect(aoIrAPendencia).toHaveBeenCalled();
     expect(aoIrAoPonto).not.toHaveBeenCalled();

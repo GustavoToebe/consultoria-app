@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck } from 'lucide-react-native';
+import { ChevronRight, CircleCheck, TriangleAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,7 +8,8 @@ import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorD
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
@@ -75,12 +76,27 @@ export function EstadoDasPendencias({ conteudo, erros, modelo, aoIrAPendencia, a
       campo.scrollIntoView({ block: 'center' });
     }, ESPERA_DA_SELECAO);
   };
-  const tom = resumo.tom === 'perigo' ? 'perigo' : 'atencao';
+  // Com erro, vira botão da altura dos vizinhos ("Colar treino", seletor do modo): alerta + texto + seta, no tom do botão de
+  // perigo tonal. No plano do aluno o nome acessível diz o que impede; só pontos para revisar seguem como selo âmbar.
+  if (resumo.tom === 'perigo') {
+    const c = coresDoBotaoDePerigo(cores);
+    const qtd = erros.length;
+    const nome = modelo ? `${resumo.texto} · Ir à primeira pendência`
+      : `Ver ${qtd} ${qtd === 1 ? 'problema que impede' : 'problemas que impedem'} publicar · Ir à primeira pendência`;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={nome} onPress={ir}
+        style={(estado) => [estilos.botaoDePerigo, { backgroundColor: c.fundo, borderColor: sobre(estado) ? c.bordaAoPassar : c.borda }]}>
+        <TriangleAlert size={18} color={c.texto} strokeWidth={2} />
+        <Texto numberOfLines={2} style={[estilos.rotuloDoBotao, { color: c.texto }]}>{resumo.texto}</Texto>
+        <ChevronRight size={18} color={c.texto} strokeWidth={2} />
+      </Pressable>
+    );
+  }
   // Na tela, o selo e a seta; o nome acessível diz o que o toque faz ("… · Ir à primeira pendência").
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${resumo.texto} · Ir à primeira pendência`} onPress={ir}
       style={(estado) => [estilos.estado, estilos.clicavel, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-      <Selo tipo={tom} texto={resumo.texto} />
+      <Selo tipo="atencao" texto={resumo.texto} />
       <ChevronRight size={16} color={cores.textoSuave} strokeWidth={2} />
     </Pressable>
   );
@@ -124,4 +140,10 @@ const estilos = StyleSheet.create({
   // A altura do "Colar treino" ao lado; o selo clicável tem o alvo de 44.
   estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, maxWidth: '100%' },
   clicavel: { paddingHorizontal: espaco(1), borderRadius: RAIO },
+  // Botão de erro: a altura, o raio, o padding e o texto do `Botao` ("Colar treino") ao lado.
+  botaoDePerigo: {
+    maxWidth: '100%', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1),
+    paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,
+  },
+  rotuloDoBotao: { fontFamily: fontes.semi, fontSize: 15, flexShrink: 1 },
 });
