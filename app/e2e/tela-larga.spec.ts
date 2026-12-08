@@ -7,6 +7,8 @@ import type { Alimento, AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoMobili
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { LARGURA_MAXIMA_DAS_COLUNAS } from '../src/treinador/treino/colunasDasSeries';
+import { LARGURA_DA_PREVIA_AO_VIVO, LARGURA_DO_INDICE_COM_RESUMO } from '../src/dominio/colunasDaMobilidade';
+import { PROPORCAO_DA_PRINCIPAL } from '../src/dominio/colunasDaVisaoGeral';
 import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO, VAO_ENTRE_COLUNAS } from '../src/dominio/colunasDoEditor';
 import { BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { estadoFinanceiro, INADIMPLENTE, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
@@ -437,11 +439,15 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
     expect(Math.abs(esquerda - direita)).toBeLessThanOrEqual(4);
   });
 
-  // 6. Financeiro › Visão geral (6 indicadores na mesma linha, tabela <= 1800 px)
+  // 6. Financeiro › Visão geral: sem o teto de 1800, principal e apoio dividem a largura 3:1 (plano sem-faixa-vazia-por-dentro-08-12, grupo C).
   await page.goto('/treinador/financeiro');
   await assentado(async () => {
+    const colunas = await caixa(page.getByTestId('visao-com-coluna-de-apoio'));
+    const principal = await caixa(page.getByTestId('linha-mensal'));
     const tabelaInadimplencia = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
-    expect(tabelaInadimplencia.width).toBeLessThanOrEqual(1800);
+    expect(Math.abs(principal.width - ((colunas.width - 16) * PROPORCAO_DA_PRINCIPAL) / (PROPORCAO_DA_PRINCIPAL + 1))).toBeLessThanOrEqual(2);
+    expect(tabelaInadimplencia.width).toBeGreaterThan(1800);
+    expect(tabelaInadimplencia.width).toBeLessThanOrEqual(principal.width);
   });
 
   // ---- Limitada em 3440 px ----
@@ -452,6 +458,13 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
     const planejamentoLim = await caixa(titulo(page, 'Planejamento'));
     const atividadeLim = await caixa(titulo(page, 'Atividade recente'));
     expect(atividadeLim.y).toBeGreaterThan(planejamentoLim.y + planejamentoLim.height);
+  });
+  // Financeiro em Limitada: o contêiner de 1800 não abre a coluna de apoio e a tabela fica dentro dele.
+  await page.goto('/treinador/financeiro');
+  await assentado(async () => {
+    const tabelaLim = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
+    expect(tabelaLim.width).toBeLessThanOrEqual(1800);
+    await expect(page.getByTestId('visao-com-coluna-de-apoio')).toHaveCount(0);
   });
 });
 
@@ -524,20 +537,29 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
     await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
     const tresNaMobilidade = largura >= 1920;
+    // Ultralarga (linha >= 2300, plano sem-faixa-vazia-por-dentro-08-12, grupo D): índice + Resumo | seção | prévia do aluno ao vivo.
+    const previaAoVivo = largura >= 2800;
     // O Resumo entra depois da primeira medida da largura: medir antes pegaria as duas colunas.
-    if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
+    if (previaAoVivo) {
+      await expect(page.getByTestId('coluna-previa-mobilidade').getByTestId('previa-ao-vivo-secao-s1')).toBeVisible();
+      await expect(page.getByTestId('coluna-indice-e-resumo').getByText('Resumo', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
+    } else if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
     else await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
     // Medido de novo a cada tentativa: a linha pode ainda estar assentando.
     const indiceDaMobilidade = page.getByRole('navigation', { name: 'Índice da mobilidade' });
     await expect(async () => {
-      const lista = await caixa(indiceDaMobilidade);
+      const colunaDaEsquerda = previaAoVivo ? page.getByTestId('coluna-indice-e-resumo') : indiceDaMobilidade;
+      const lista = await caixa(colunaDaEsquerda);
       const secao = await caixa(page.locator('#secao-s1'));
-      const linha = await caixa(indiceDaMobilidade.locator('xpath=..'));
-      expect(Math.round(lista.width)).toBe(LARGURA_DO_INDICE_DO_EDITOR);
+      const linha = await caixa(colunaDaEsquerda.locator('xpath=..'));
+      expect(Math.round(lista.width)).toBe(previaAoVivo ? LARGURA_DO_INDICE_COM_RESUMO : LARGURA_DO_INDICE_DO_EDITOR);
+      if (previaAoVivo) expect(Math.round((await caixa(indiceDaMobilidade)).width)).toBe(LARGURA_DO_INDICE_COM_RESUMO);
       expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
-      const ultima = tresNaMobilidade ? await caixa(page.getByTestId('coluna-resumo-mobilidade')) : secao;
+      const colunaDaDireita = previaAoVivo ? 'coluna-previa-mobilidade' : 'coluna-resumo-mobilidade';
+      const ultima = tresNaMobilidade ? await caixa(page.getByTestId(colunaDaDireita)) : secao;
       if (tresNaMobilidade) {
-        expect(Math.round(ultima.width)).toBe(LARGURA_DO_RESUMO_DO_TREINO);
+        expect(Math.round(ultima.width)).toBe(previaAoVivo ? LARGURA_DA_PREVIA_AO_VIVO : LARGURA_DO_RESUMO_DO_TREINO);
         expect(Math.abs(ultima.x - (secao.x + secao.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
       }
       expect(Math.abs(ultima.x + ultima.width - (linha.x + linha.width))).toBeLessThanOrEqual(2);

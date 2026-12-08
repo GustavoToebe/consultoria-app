@@ -152,7 +152,8 @@ for (const [largura, altura] of TELAS) {
       expect(Math.abs((await caixa(salvar)).height - (await caixa(manual)).height)).toBeLessThanOrEqual(1);
       await capturar(page, `dieta-alimento-aberto-${sufixo}`);
 
-      // 1 e 3) Configuração: "Dias da semana" colado na frase; Objetivo na medida do editor; ajuda da Água numa linha.
+      // 1 e 3) Configuração: "Dias da semana" colado na frase; Objetivo na largura toda da coluna, da borda da Data de início
+      // à da Água (regra "sem faixa vazia", 07/12, design 4.19 item 2, mantida no plano de 08/12: saiu o teto de 1040); ajuda da Água numa linha.
       const config = page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true });
       await config.scrollIntoViewIfNeeded();
       await config.click();
@@ -160,7 +161,9 @@ for (const [largura, altura] of TELAS) {
       const frase = await caixa(page.getByText(/^A mesma dieta vale em todos os dias/));
       expect(frase.y - dias.base).toBeGreaterThanOrEqual(0);
       expect(frase.y - dias.base).toBeLessThanOrEqual(8);
-      expect((await caixa(page.getByRole('textbox', { name: 'Objetivo (opcional)' }))).width).toBeLessThanOrEqual(1040 + 1);
+      const objetivo = await caixa(page.getByRole('textbox', { name: 'Objetivo (opcional)' }));
+      expect(Math.abs(objetivo.x - (await caixa(page.getByRole('textbox', { name: 'Data de início (opcional)' }))).x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(objetivo.direita - (await caixa(page.getByRole('textbox', { name: 'Água por dia, em litros (opcional)' }))).direita)).toBeLessThanOrEqual(1);
       expect((await caixa(page.getByText('Aparece no início e na dieta do aluno. Vazio não aparece.'))).height).toBeLessThanOrEqual(24);
       await page.getByRole('button', { name: /^Configuração do plano/ }).first().scrollIntoViewIfNeeded();
       await capturar(page, `dieta-configuracao-aberta-${sufixo}`);
