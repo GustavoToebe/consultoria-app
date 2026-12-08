@@ -1050,8 +1050,10 @@ export const TAMANHO_DA_PAGINA_DE_EXERCICIOS = 30;
  */
 export const listarExerciciosPagina = (filtro: {
   texto?: string; grupos?: readonly string[]; modalidades?: readonly string[]; video?: boolean; imagem?: boolean; pagina: number;
+  /** Padrão 30; o "Selecionar todos" pede até 200 (o teto da API) de uma vez. */
+  tamanho?: number;
 }) => {
-  const q = new URLSearchParams({ pagina: String(filtro.pagina), tamanho: String(TAMANHO_DA_PAGINA_DE_EXERCICIOS) });
+  const q = new URLSearchParams({ pagina: String(filtro.pagina), tamanho: String(filtro.tamanho ?? TAMANHO_DA_PAGINA_DE_EXERCICIOS) });
   if (filtro.texto) q.append('busca', filtro.texto);
   for (const g of filtro.grupos ?? []) q.append('grupo', g);
   for (const m of filtro.modalidades ?? []) q.append('modalidade', m);
@@ -1064,6 +1066,9 @@ export const criarExercicio = (dados: ExercicioRequest) =>
 export const alterarExercicio = (id: string, dados: ExercicioRequest) =>
   requisicao<Exercicio>(`/exercicios/${seg(id)}`, { metodo: 'PUT', corpo: dados });
 export const inativarExercicio = (id: string) => requisicao<void>(`/exercicios/${seg(id)}`, { metodo: 'DELETE' });
+/** Tira vários de uma vez (até 200, 204); o lote inteiro é recusado (404) se algum id não existe mais. */
+export const inativarExerciciosEmLote = (ids: string[]) =>
+  requisicao<void>('/exercicios/inativar-em-lote', { metodo: 'POST', corpo: { ids } });
 
 // ---- Imagem ou GIF do exercício (bytes só pela API, com token; as fotos do catálogo vêm do próprio site) ----
 
@@ -1112,6 +1117,9 @@ export const criarAlimento = (dados: AlimentoRequest) =>
 export const alterarAlimento = (id: string, dados: AlimentoRequest) =>
   requisicao<Alimento>(`/alimentos/${seg(id)}`, { metodo: 'PUT', corpo: dados });
 export const inativarAlimento = (id: string) => requisicao<void>(`/alimentos/${seg(id)}`, { metodo: 'DELETE' });
+/** Tira vários de uma vez (até 200, 204); o lote inteiro é recusado (404) se algum id não existe mais. */
+export const inativarAlimentosEmLote = (ids: string[]) =>
+  requisicao<void>('/alimentos/inativar-em-lote', { metodo: 'POST', corpo: { ids } });
 
 /**
  * Filtros do catálogo, todos na API (a lista vem cortada no limite). `grupo`, `modalidade` e `unidade` repetidos, um por valor (vale
@@ -1460,6 +1468,9 @@ export const criarErgogenico = (dados: ErgogenicoDaBibliotecaRequest) =>
 export const alterarErgogenico = (id: string, dados: ErgogenicoDaBibliotecaRequest) =>
   requisicao<ErgogenicoDaBiblioteca>(`/ergogenicos/${seg(id)}`, { metodo: 'PUT', corpo: dados });
 export const inativarErgogenico = (id: string) => requisicao<void>(`/ergogenicos/${seg(id)}`, { metodo: 'DELETE' });
+/** Tira vários de uma vez (até 200, 204); o lote inteiro é recusado (404) se algum id não existe mais. */
+export const inativarErgogenicosEmLote = (ids: string[]) =>
+  requisicao<void>('/ergogenicos/inativar-em-lote', { metodo: 'POST', corpo: { ids } });
 
 // ---- Financeiro: pagamentos do aluno ao treinador (só com `pagamentosHabilitados`) ----
 // O app nunca envia valor de cobrança: ele sai do plano ou da contratação, no servidor.

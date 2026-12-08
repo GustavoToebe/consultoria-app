@@ -1,5 +1,6 @@
 package br.com.treinos.api.biblioteca;
 
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.InativarEmLoteRequest;
 import br.com.treinos.api.biblioteca.dto.ErgogenicoDtos.ErgogenicoRequest;
 import br.com.treinos.api.biblioteca.dto.ErgogenicoDtos.ErgogenicoResponse;
 import jakarta.validation.Valid;
@@ -52,6 +53,14 @@ public class ErgogenicoController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> inativar(@PathVariable UUID id) {
         service.inativar(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Inativa vários de uma vez, tudo ou nada: um id que não é item ativo da consultoria recusa o lote (404). */
+    @PreAuthorize("hasAuthority('PERM_ERGOGENICO_ALTERAR')")
+    @PostMapping("/inativar-em-lote")
+    public ResponseEntity<Void> inativarEmLote(@RequestBody @Valid InativarEmLoteRequest request) {
+        service.inativarEmLote(request.ids());
         return ResponseEntity.noContent().build();
     }
 }
