@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Copy, FileSignature } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { Linking, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -22,9 +23,11 @@ import {
   modosDeAprovacao,
   opcoesDeAnamneseDoAceite,
   PERIODICIDADES,
+  primeiroNome,
   valorDaProposta,
   type FormularioDaAprovacao,
 } from '../../dominio/inscricoes';
+import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
 import { TAMANHO_DO_CODIGO } from '../../dominio/otpAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -45,6 +48,7 @@ import { Texto } from '../../ui/Texto';
 import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
 import { useCarregar } from '../../ui/useCarregar';
 import { CampoMoeda } from '../financeiro/comum';
+import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
 
 const SEM_PLANO = null;
 
@@ -403,12 +407,22 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
   resultado: AprovacaoResponse | null;
   aoAbrirFicha: (alunoId: string) => void;
 }) {
-  const { pode, marca } = useSessao();
+  const { pode, marca, contratosHabilitados } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { padrao: layoutBoasVindas } = useLayoutsAtivos('BOAS_VINDAS_ACESSO', 'WHATSAPP', !!r);
   if (!r) return null;
-  const mensagem = mensagemDeBoasVindas(r, { nome: dados.nome, consultoria: marca?.nome });
-  const whatsapp = linkDasBoasVindas(r.whatsapp ?? dados.whatsapp, mensagem);
+  const fallbackMensagem = mensagemDeBoasVindas(r, { nome: dados.nome, consultoria: marca?.nome });
+  const mensagem = layoutBoasVindas
+    ? renderizarTags(layoutBoasVindas.conteudo, {
+        '#PESSOA.PRIMEIRO_NOME#': primeiroNome(dados.nome),
+        '#PESSOA.NOME#': dados.nome,
+        '#CONSULTORIA.NOME#': marca?.nome ?? '',
+        '#ACESSO.EMAIL#': r.emailDeAcesso ?? dados.email ?? '',
+        '#ANAMNESE.LINK#': r.anamneseLink ?? '',
+      })
+    : fallbackMensagem;
+  const whatsapp = montarLinkWaMe(r.whatsapp ?? dados.whatsapp, mensagem) ?? linkDasBoasVindas(r.whatsapp ?? dados.whatsapp, mensagem);
   const avisos = avisosDaAprovacao(r, r.anamneseId !== null || r.anamneseLink !== null);
   const acesso = r.acessoLiberado
     ? { selo: 'Acesso liberado', tipo: 'sucesso' as const, texto: `Entra no app com ${r.emailDeAcesso ? 'este e-mail' : 'o e-mail de acesso'} e um código de ${TAMANHO_DO_CODIGO} dígitos.` }
@@ -459,9 +473,19 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
             Abrir o WhatsApp não envia nada: confira e envie. O link da anamnese só aparece agora; depois, gere outro na ficha do aluno.
           </Texto>
         </View>
-        {pode('ALUNO_LER') ? (
+        {pode('ALUNO_LER') || (contratosHabilitados && pode('CONTRATO_ALTERAR')) ? (
           <LinhaDeAcoes>
-            <Botao rotulo="Abrir ficha do aluno" tipo="secundario" aoTocar={() => aoAbrirFicha(r.alunoId)} />
+            {pode('ALUNO_LER') ? (
+              <Botao rotulo="Abrir ficha do aluno" tipo="secundario" aoTocar={() => aoAbrirFicha(r.alunoId)} />
+            ) : null}
+            {contratosHabilitados && pode('CONTRATO_ALTERAR') ? (
+              <Botao
+                rotulo="Gerar contrato"
+                tipo="secundario"
+                Icone={FileSignature}
+                aoTocar={() => router.push(`/treinador/alunos/${r.alunoId}?aba=contratos&gerarContrato=1` as never)}
+              />
+            ) : null}
           </LinhaDeAcoes>
         ) : null}
       </View>
