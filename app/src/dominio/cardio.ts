@@ -480,6 +480,17 @@ const ATALHOS_DE_TEMPO: Record<CampoDeTempo, readonly number[]> = {
 /** O texto da opção vazia: o estímulo é obrigatório; os outros, opcionais. */
 const SEM_TEMPO: Record<CampoDeTempo, string | null> = { aquecimento: 'Sem aquecimento', estimulo: null, recuperacao: 'Sem recuperação', desaquecimento: 'Sem desaquecimento' };
 
+/**
+ * O maior texto que os campos de "Tempos e voltas" podem mostrar, fechados ou como opção: os "Sem …" (o mais longo é
+ * "Sem desaquecimento"), cada atalho, o maior tempo que se digita (59 min 59 s, 60 min) e o máximo de voltas (100). A tela
+ * dá ao campo a largura que esse texto pede (`larguraMinimaDoCampoDeTempo`), em vez de um número solto.
+ */
+export const MAIOR_TEXTO_DOS_TEMPOS: string = [
+  ...Object.values(SEM_TEMPO).filter((t): t is string => t != null),
+  ...Object.values(ATALHOS_DE_TEMPO).flat().map(tempoCurto),
+  tempoCurto(3599), tempoCurto(3600), '100',
+].reduce((maior, t) => (t.length > maior.length ? t : maior), '');
+
 /** As opções do tempo, com o valor gravado entre elas quando não é um atalho (nunca some) e a opção vazia dos opcionais. */
 export function opcoesDeTempo(campo: CampoDeTempo, atual: number | null | undefined): { valor: number | null; rotulo: string }[] {
   const base = ATALHOS_DE_TEMPO[campo];

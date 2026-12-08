@@ -52,4 +52,16 @@ describe('colunasDe', () => {
     expect(regra(1832)).toBe(4);
     expect(regra(5000)).toBe(4);
   });
+  const colunas = colunasDe(220, 16, 5);
+  it('só as colunas que cabem com o mínimo e o vão', () => {
+    expect(colunas(219)).toBe(1);
+    expect(colunas(455)).toBe(1);
+    expect(colunas(456)).toBe(2);
+    expect(colunas(691)).toBe(2);
+    expect(colunas(692)).toBe(3);
+  });
+  it('nunca passa do máximo e nunca é menos de uma', () => {
+    expect(colunas(5000)).toBe(5);
+    expect(colunas(0)).toBe(1);
+  });
 });
