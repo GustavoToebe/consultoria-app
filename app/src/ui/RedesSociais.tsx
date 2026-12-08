@@ -133,8 +133,8 @@ function desenhoDoFundo(marca: MarcaDoBotao, glifo: string, cores: { superficie:
   };
 }
 
-/** O quadrado escuro com o glifo da rede (40 px, 32 no menu): só desenho, quem usa dá o nome. */
-function QuadradoDaRede({ marca, pequeno }: { marca: MarcaDoBotao; pequeno?: boolean }) {
+/** O quadrado escuro com o glifo da rede (40 px, 32 no menu e na ficha): só desenho, quem usa dá o nome. */
+export function QuadradoDaRede({ marca, pequeno }: { marca: MarcaDoBotao; pequeno?: boolean }) {
   const { cores, variante } = useTema();
   const Icone = ICONE_DA_REDE[marca];
   const glifo = corDoGlifo(marca);
