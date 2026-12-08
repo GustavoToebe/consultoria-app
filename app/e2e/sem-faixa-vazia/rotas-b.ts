@@ -4,6 +4,7 @@ import { PLANO_ID, ROTAS_DOS_EDITORES } from './dados-b/editores';
 import { rotasDoFinanceiroB } from './dados-b/financeiro';
 import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
+import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
@@ -72,6 +73,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/ },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Modelo de contrato fictício 01' },
   { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
   { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/ },

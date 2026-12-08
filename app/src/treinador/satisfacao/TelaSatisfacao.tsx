@@ -29,8 +29,6 @@ import { ResultadoDaSatisfacao } from './ResultadoDaSatisfacao';
 const DESCRICAO = 'Como os alunos avaliam a consultoria: NPS do período, média por área e quem precisa de atenção.';
 const TEXTO_DO_PEDIDO = 'Cada aluno ativo com acesso ao app recebe um cartão no Início e, se ligou as notificações, um aviso no celular. '
   + 'O convite vale 14 dias. Quem foi convidado nos últimos 30 dias não recebe outro.';
-/** Teto da tela, o mesmo dos Números: em telas muito largas os números não se perdem no meio do vazio. */
-const LARGURA_DA_TELA = 1440;
 
 /**
  * Satisfação (NPS, `docs/planos/pesquisa-de-satisfacao-nps.md`): à esquerda o que se lê (período, números do período e as
@@ -122,7 +120,7 @@ export function TelaSatisfacao() {
           aoSalvar={(nova) => { config.definir(nova); if (!nova.ligada) setResultado(null); }} aoRecarregar={config.recarregar} aoAlterar={setAlterado} />;
 
   return (
-    <Tela largura={LARGURA_DA_TELA} bordas={['top']}>
+    <Tela bordas={['top']}>
       <Cabecalho titulo="Satisfação" descricao={DESCRICAO} mostrarMarca="celular"
         acoes={<Botao rotulo="Pedir avaliação" Icone={Send} desabilitado={!!motivoDoPedido} motivo={motivoDoPedido} aoTocar={() => setConfirmar(true)} />} />
       <PrincipalComApoio principal={principal} apoio={apoio} rotuloDoApoio="Configuração da pesquisa" idDoApoio="apoio-da-satisfacao"
