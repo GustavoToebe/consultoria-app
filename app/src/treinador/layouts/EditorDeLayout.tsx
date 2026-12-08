@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ArrowLeft, MessageSquare, Save } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -131,16 +131,6 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
     if (!templateSelecionado) return metaVariaveis.length;
     return Math.max(templateSelecionado.quantidadeVariaveis, contarVariaveisTemplateMeta(templateSelecionado.corpo));
   }, [templateSelecionado, metaVariaveis.length]);
-
-  // Ajusta o tamanho do array de variáveis quando o template muda.
-  useEffect(() => {
-    if (tipoEnvio !== 'WHATSAPP_OFICIAL' || !templateSelecionado) return;
-    const qtd = Math.max(templateSelecionado.quantidadeVariaveis, contarVariaveisTemplateMeta(templateSelecionado.corpo));
-    setMetaVariaveis((atual) => {
-      if (atual.length === qtd) return atual;
-      return Array.from({ length: qtd }, (_, i) => atual[i] ?? '');
-    });
-  }, [tipoEnvio, templateSelecionado]);
 
   const opcoesTipoLayout = useMemo<OpcaoDaFolha<TipoLayout>[]>(() => {
     const termo = semAcento(buscaTipoLayout);

@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { LayoutDeEnvio } from '../../api/layouts';
@@ -31,8 +31,12 @@ export interface FolhaEscolherLayoutWhatsAppProps {
  * Folha reutilizável para escolher entre múltiplos layouts ativos de WhatsApp, revisar/editar a prévia
  * e copiar ou abrir o WhatsApp (`wa.me`) com texto sanitizado.
  */
-export function FolhaEscolherLayoutWhatsApp({
-  visivel,
+export function FolhaEscolherLayoutWhatsApp(props: FolhaEscolherLayoutWhatsAppProps) {
+  if (!props.visivel) return null;
+  return <ConteudoFolhaEscolherLayoutWhatsApp {...props} />;
+}
+
+function ConteudoFolhaEscolherLayoutWhatsApp({
   titulo = 'Escolher mensagem',
   layouts,
   valores,
@@ -47,13 +51,6 @@ export function FolhaEscolherLayoutWhatsApp({
   const [texto, setTexto] = useState(() =>
     inicial ? renderizarTags(inicial.conteudo, valores) : textoPadraoFallback,
   );
-
-  useEffect(() => {
-    if (!visivel) return;
-    const padrao = layouts.find((l) => l.padrao) ?? layouts[0] ?? null;
-    setLayoutId(padrao?.id ?? null);
-    setTexto(padrao ? renderizarTags(padrao.conteudo, valores) : textoPadraoFallback);
-  }, [visivel, layouts, valores, textoPadraoFallback]);
 
   const selecionar = (id: string | null) => {
     setLayoutId(id);
@@ -102,7 +99,7 @@ export function FolhaEscolherLayoutWhatsApp({
   );
 
   return (
-    <Folha visivel={visivel} titulo={titulo} aoFechar={aoFechar} rodape={rodape}>
+    <Folha visivel titulo={titulo} aoFechar={aoFechar} rodape={rodape}>
       <View style={estilos.corpo}>
         {layouts.length > 0 && layouts.length <= OPCOES_PARA_BUSCAR ? (
           <Escolha rotulo="Layout" opcoes={opcoes} valor={layoutId} aoMudar={selecionar} />
