@@ -423,6 +423,16 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'layouts',
+      titulo: 'Layouts de comunicação',
+      itens: [
+        { titulo: 'O que são', texto: 'Modelos prontos de mensagens para WhatsApp, e-mail, impressão e WhatsApp Oficial da Meta, com tags (como #PESSOA.PRIMEIRO_NOME# e #CONSULTORIA.NOME#) trocadas automaticamente pelos dados de cada pessoa.' },
+        { titulo: 'Criar e editar', texto: 'Em Negócio › Layouts (ou em Configurações › Layouts), toque em **+ Novo layout**, escolha o Tipo Layout (Aniversário, Interessados, Boas-vindas, Anamnese, Cobranças, Satisfação e outros) e o Tipo de Envio. Clique nas tags da coluna lateral para inseri-las na posição do cursor e acompanhe a prévia ao vivo.' },
+        { titulo: 'Layout padrão', texto: 'Em cada combinação de Tipo Layout e Tipo de Envio você pode marcar um layout ativo como **Padrão**. Ele é usado automaticamente nos botões de envio do app (como Dar parabéns no Início, Boas-vindas ao aprovar aluno, Anamnese e Satisfação).' },
+        { titulo: 'WhatsApp Oficial (Meta)', texto: 'No tipo de envio WhatsApp Oficial, o app lista os templates aprovados na sua conta da Meta e permite mapear cada variável ({{1}}, {{2}}...) para uma tag do catálogo clicando no painel lateral.' },
+      ],
+    },
+    {
       id: 'consultoria',
       titulo: 'Consultoria',
       itens: [

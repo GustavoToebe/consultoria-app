@@ -34,6 +34,9 @@ jest.mock('../../ui/Botao', () => ({
 }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 jest.mock('../../ui/IconeWhatsApp', () => ({ iconeWhatsApp: () => () => null }));
+jest.mock('../layouts/useLayoutsAtivos', () => ({
+  useLayoutsAtivos: () => ({ layouts: [], padrao: null }),
+}));
 jest.mock('../../ui/Folha', () => ({
   Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
     visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, children) : null,
@@ -167,7 +170,7 @@ describe('BlocoAniversarios', () => {
       const r = montar(2, 1, 15, undefined, { Ana: '(11) 91234-5678', Bia: '21987654321' });
       Renderer.act(() => parabens(r)[0].props.onPress());
       Renderer.act(() => parabens(r)[1].props.onPress());
-      const texto = (nome: string) => encodeURIComponent(`Feliz aniversário, ${nome}! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!`);
+      const texto = (nome: string) => encodeURIComponent(`Feliz aniversário, ${nome}! Tudo de bom no seu novo ano. Conta comigo nos treinos!`);
       expect(abrir.mock.calls).toEqual([[`https://wa.me/5511912345678?text=${texto('Ana')}`], [`https://wa.me/5521987654321?text=${texto('Bia')}`]]);
     });
 

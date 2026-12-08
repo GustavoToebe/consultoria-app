@@ -1,17 +1,20 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Copy, LayoutTemplate } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import type { AcaoDaMensagem, InscricaoDetalhe, ModeloDeMensagem } from '../../api/inscricoesTipos';
-import { mensagemPreparada, modelosDeMensagem } from '../../api/rotas';
+import type { AcaoDaMensagem, InscricaoDetalhe } from '../../api/inscricoesTipos';
+import { listarLayoutsAtivos, type LayoutDeEnvio } from '../../api/layouts';
+import { mensagemPreparada } from '../../api/rotas';
+import { centavosParaTela } from '../../dominio/formatos';
 import {
-  linkDoWhatsAppComTexto,
   mensagemComVariaveis,
   primeiroNome,
-  VARIAVEIS_DA_MENSAGEM,
   variaveisQueFaltam,
 } from '../../dominio/inscricoes';
+import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -23,13 +26,14 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
 /**
- * "Responder com modelo": escolhe uma resposta pronta, troca as variáveis (primeiro nome, consultoria, plano da
- * proposta) e deixa a prévia editável. O app só prepara: Copiar ou Abrir WhatsApp, e quem envia é a pessoa. Fica
- * registrado "mensagem preparada" (nunca "enviada"), sem o texto. Variável sem valor trava as duas ações.
+ * "Responder com modelo": escolhe um layout ativo de `INTERESSADO` (`WHATSAPP`), troca as tags
+ * (`#PESSOA.PRIMEIRO_NOME#`, `#PESSOA.NOME#`, `#CONSULTORIA.NOME#`, `#PROPOSTA.PLANO#`, `#PROPOSTA.VALOR#`)
+ * e mantém compatibilidade com variáveis antigas `{primeiro_nome}`/`{consultoria}`/`{plano}`.
  */
 export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoRegistrar }: {
   visivel: boolean;
@@ -39,27 +43,45 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   /** Registrou a mensagem preparada: o histórico recarrega. */
   aoRegistrar: () => void;
 }) {
+  const { pode } = useSessao();
   const { avisar } = useAviso();
-  const modelos = useCarregar(visivel ? 'inscricoes:modelos-de-mensagem' : null, () => modelosDeMensagem());
-  const [modeloId, setModeloId] = useState<string | null>(null);
+  const layouts = useCarregar(
+    visivel ? 'layouts:ativos:INTERESSADO:WHATSAPP' : null,
+    () => listarLayoutsAtivos('INTERESSADO', 'WHATSAPP'),
+  );
+  const [layoutId, setLayoutId] = useState<string | null>(null);
   const [texto, setTexto] = useState('');
   const [registrando, setRegistrando] = useState<AcaoDaMensagem | null>(null);
-  const valores = { primeiroNome: primeiroNome(dados.nome), consultoria, plano: dados.proposta.planoNome };
 
-  const escolher = (id: string | null, lista: readonly ModeloDeMensagem[]) => {
-    setModeloId(id);
-    const modelo = lista.find((m) => m.id === id);
-    setTexto(modelo ? mensagemComVariaveis(modelo.texto, valores).texto : '');
+  const valorProposta = dados.proposta.valorCentavos !== null ? centavosParaTela(dados.proposta.valorCentavos) : '';
+  const valoresLegados = { primeiroNome: primeiroNome(dados.nome), consultoria, plano: dados.proposta.planoNome };
+  const valoresTags: Record<string, string | null | undefined> = {
+    '#PESSOA.PRIMEIRO_NOME#': primeiroNome(dados.nome),
+    '#PESSOA.NOME#': dados.nome,
+    '#CONSULTORIA.NOME#': consultoria ?? '',
+    '#PROPOSTA.PLANO#': dados.proposta.planoNome ?? '',
+    '#PROPOSTA.VALOR#': valorProposta,
+  };
+
+  const escolher = (id: string | null, lista: readonly LayoutDeEnvio[]) => {
+    setLayoutId(id);
+    const escolhido = lista.find((m) => m.id === id);
+    if (!escolhido) {
+      setTexto('');
+      return;
+    }
+    const comTags = renderizarTags(escolhido.conteudo, valoresTags);
+    setTexto(mensagemComVariaveis(comTags, valoresLegados).texto);
   };
 
   const faltando = variaveisQueFaltam(texto);
   const vazio = !texto.trim();
-  const motivo = vazio ? 'Escolha um modelo ou escreva a mensagem.' : faltando.length ? `Preencha: ${faltando.join(', ')}` : undefined;
-  const link = linkDoWhatsAppComTexto(dados.whatsapp, texto);
+  const motivo = vazio ? 'Escolha um layout ou escreva a mensagem.' : faltando.length ? `Preencha: ${faltando.join(', ')}` : undefined;
+  const link = montarLinkWaMe(dados.whatsapp, texto);
 
   const registrar = (acao: AcaoDaMensagem, sucesso: string) => {
     setRegistrando(acao);
-    mensagemPreparada(dados.id, modeloId, acao).then(() => {
+    mensagemPreparada(dados.id, layoutId, acao).then(() => {
       setRegistrando(null);
       avisar(sucesso, 'sucesso');
       aoRegistrar();
@@ -85,13 +107,16 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   };
 
   const fechar = () => {
-    setModeloId(null);
+    setLayoutId(null);
     setTexto('');
     aoFechar();
   };
 
-  const lista = modelos.dados ?? [];
-  const opcoes = lista.map((m) => ({ valor: m.id as string | null, rotulo: m.nome }));
+  const lista = layouts.dados ?? [];
+  const opcoes = lista.map((m) => ({
+    valor: m.id as string | null,
+    rotulo: m.padrao ? `${m.nome} (Padrão)` : m.nome,
+  }));
   const bloqueado = !!motivo;
   const rodape = (
     <>
@@ -104,23 +129,36 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   return (
     <Folha visivel={visivel} titulo="Responder com modelo" aoFechar={fechar} rodape={rodape}>
       <View style={estilos.corpo}>
-        {modelos.erro ? <MensagemErro texto={textoDoErro(modelos.erro)} erro={modelos.erro} tentarDeNovo={modelos.recarregar} /> : null}
-        {!modelos.dados && !modelos.erro ? <Esqueleto /> : null}
-        {modelos.dados && lista.length === 0 ? (
-          <Texto variante="suave">Nenhuma resposta pronta. Crie em Respostas prontas, no topo da tela, ou escreva abaixo.</Texto>
+        {layouts.erro ? <MensagemErro texto={textoDoErro(layouts.erro)} erro={layouts.erro} tentarDeNovo={layouts.recarregar} /> : null}
+        {!layouts.dados && !layouts.erro ? <Esqueleto /> : null}
+        {layouts.dados && lista.length === 0 ? (
+          <Texto variante="suave">Nenhum layout ativo para interessados. Crie em Layouts ou escreva abaixo.</Texto>
         ) : null}
         {lista.length > 0 && lista.length <= OPCOES_PARA_BUSCAR ? (
-          <Escolha rotulo="Modelo" opcoes={opcoes} valor={modeloId} aoMudar={(v) => escolher(v, lista)} />
+          <Escolha rotulo="Layout" opcoes={opcoes} valor={layoutId} aoMudar={(v) => escolher(v, lista)} />
         ) : null}
         {lista.length > OPCOES_PARA_BUSCAR ? (
-          <EscolhaEmFolha rotulo="Modelo" opcoes={opcoes} valor={modeloId} aoMudar={(v) => escolher(v, lista)} rotuloDoValor="Escolher" />
+          <EscolhaEmFolha rotulo="Layout" opcoes={opcoes} valor={layoutId} aoMudar={(v) => escolher(v, lista)} rotuloDoValor="Escolher" />
         ) : null}
-        <Campo rotulo="Mensagem" valor={texto} aoMudar={setTexto} linhas={6} maxLength={1000}
+        <Campo rotulo="Mensagem" valor={texto} aoMudar={setTexto} linhas={6} maxLength={4096}
           erro={faltando.length ? `Preencha: ${faltando.join(', ')}` : null} />
         <Texto variante="pequeno">
-          Variáveis: {VARIAVEIS_DA_MENSAGEM.map((v) => `${v.chave} (${v.descricao})`).join(', ')}. O app não envia nada: você
-          copia ou abre o WhatsApp e manda.
+          Tags usadas automaticamente: #PESSOA.PRIMEIRO_NOME#, #PESSOA.NOME#, #CONSULTORIA.NOME#, #PROPOSTA.PLANO# e #PROPOSTA.VALOR#.
+          O app não envia nada: você copia ou abre o WhatsApp e manda.
         </Texto>
+        {pode('LAYOUT_LER') ? (
+          <LinhaDeAcoes>
+            <Botao
+              rotulo="Gerenciar layouts"
+              tipo="secundario"
+              Icone={LayoutTemplate}
+              aoTocar={() => {
+                fechar();
+                router.push('/treinador/layouts');
+              }}
+            />
+          </LinhaDeAcoes>
+        ) : null}
       </View>
     </Folha>
   );

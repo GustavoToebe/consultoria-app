@@ -1,11 +1,14 @@
 import { AlertTriangle, MessageSquareOff } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import type { LayoutDeEnvio } from '../../api/layouts';
 import { respostasDaSatisfacao, type FiltroDasRespostas, type PeriodoDaSatisfacao, type RespostaDaLista } from '../../api/satisfacao';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataParaTela, plural } from '../../dominio/formatos';
+import { primeiroNome } from '../../dominio/inscricoes';
 import { paginar, TAMANHO_DA_PAGINA, textoDaPagina } from '../../dominio/paginacao';
 import { FILTROS_DA_LISTA, linkDoWhatsAppDaResposta, rotuloDaFaixaDoNps, SELO_SEM_CONTATO } from '../../dominio/satisfacao';
+import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
@@ -23,6 +26,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { ICONE_DO_SELO } from '../iconesDosSelos';
+import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
 
 const ALVO = 'inicio-das-respostas';
 
@@ -40,6 +44,7 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
 }) {
   const chave = JSON.stringify({ ...periodo, filtro, pagina });
   const carga = useCarregar(chave, () => respostasDaSatisfacao(periodo, filtro, pagina - 1, TAMANHO_DA_PAGINA));
+  const { padrao: layoutSatisfacao } = useLayoutsAtivos('SATISFACAO', 'WHATSAPP');
   const dados = carga.dados;
   const velha = carga.dadosDeOutraChave;
   const p = paginar(dados?.total ?? 0, pagina);
@@ -58,7 +63,7 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
       <View style={velha ? estilos.esmaecido : null} pointerEvents={velha ? 'none' : 'auto'}>
         <InicioDaPaginacao chave={ALVO} texto={p.totalDePaginas > 1 ? `Respostas, ${textoDaPagina(p).toLowerCase()}` : null}>
           <View role="list" style={estilos.lista}>
-            {dados.itens.map((r, i) => <LinhaDaResposta key={r.id} resposta={r} ultima={i === dados.itens.length - 1} />)}
+            {dados.itens.map((r, i) => <LinhaDaResposta key={r.id} resposta={r} ultima={i === dados.itens.length - 1} layoutPadrao={layoutSatisfacao} />)}
           </View>
         </InicioDaPaginacao>
       </View>
@@ -79,12 +84,22 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
  * selos, o motivo e o relato (texto do aluno, como texto simples, quebrando linha) e as notas por área. O WhatsApp só existe
  * com a autorização e o telefone (a API só manda o telefone nesse caso); o número nunca aparece na tela.
  */
-function LinhaDaResposta({ resposta: r, ultima }: { resposta: RespostaDaLista; ultima: boolean }) {
+function LinhaDaResposta({ resposta: r, ultima, layoutPadrao }: { resposta: RespostaDaLista; ultima: boolean; layoutPadrao: LayoutDeEnvio | null }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const faixa = rotuloDaFaixaDoNps(r.notaGeral);
-  const whatsapp = linkDoWhatsAppDaResposta(r);
   const nome = r.alunoAnonimizado || !r.alunoNome ? null : r.alunoNome;
+  const whatsappPadrao = linkDoWhatsAppDaResposta(r);
+  const whatsapp = layoutPadrao && r.autorizaContato && r.telefoneContato
+    ? (montarLinkWaMe(
+        r.telefoneContato,
+        renderizarTags(layoutPadrao.conteudo, {
+          '#PESSOA.PRIMEIRO_NOME#': primeiroNome(nome),
+          '#PESSOA.NOME#': nome ?? '',
+          '#SATISFACAO.NOTA#': String(r.notaGeral),
+        }),
+      ) ?? whatsappPadrao)
+    : whatsappPadrao;
   const areas = r.areas.map((a) => `${a.nome} ${a.naoSeAplica || a.nota === null ? 'N/A' : a.nota}`).join(' · ');
   return (
     <View role="listitem" style={[estilos.item, ultima ? null : { borderBottomWidth: 1, borderBottomColor: cores.divisor }]}>
