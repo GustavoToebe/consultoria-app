@@ -114,9 +114,17 @@ export function duracaoAteUltimaSerie(t: Pick<TreinoIniciado, 'inicio' | 'ultima
 }
 
 /**
- * Para onde a volta ao treino leva quando o app não sabe em que exercício o aluno estava (reaberto ou recarregado): o
- * primeiro com série por fazer, senão o primeiro; sessão sem exercício = `null` (a lista do dia).
+ * Para onde a volta ao treino leva quando o app não sabe em que exercício o aluno estava (o Android fechou o app em
+ * segundo plano, ou ele recarregou): o exercício da última série marcada, se ainda tem série por fazer; senão o próximo
+ * depois dele com série por fazer. Uma série esquecida lá atrás não puxa o aluno de volta ao primeiro exercício (relato
+ * de aluno, 08/12). Sem série marcada, o primeiro com série por fazer; tudo feito, o primeiro; sessão sem exercício =
+ * `null` (a lista do dia).
  */
 export function exercicioParaVoltar(sessao: Pick<Sessao, 'exercicios'>, feita: (serieUid: string) => boolean): string | null {
-  return (sessao.exercicios.find((e) => e.series.some((s) => !feita(s.uid))) ?? sessao.exercicios[0])?.uid ?? null;
+  const exercicios = sessao.exercicios;
+  const porFazer = (e: (typeof exercicios)[number]) => e.series.some((s) => !feita(s.uid));
+  const ultimo = exercicios.findLastIndex((e) => e.series.some((s) => feita(s.uid)));
+  const alvo = ultimo >= 0 && porFazer(exercicios[ultimo]) ? exercicios[ultimo]
+    : exercicios.slice(ultimo + 1).find(porFazer) ?? exercicios.find(porFazer) ?? exercicios[0];
+  return alvo?.uid ?? null;
 }
