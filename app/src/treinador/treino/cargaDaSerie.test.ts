@@ -16,7 +16,12 @@ describe('seletor binário da carga', () => {
     expect(valores(escolhaDeCargaDoPapel(cfg, 'AQUECIMENTO', 'NENHUMA', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'PREPARACAO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'POS_TRABALHO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
-    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'serie'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
+    // "% acima da anterior" só no Top set (08/12): a WS fica com carga de trabalho ou fixa.
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'serie', 'WORKING'))).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'serie', 'TOP_SET'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, null, 'NENHUMA', 'kg', 'serie', 'OUTRO'))).not.toContain('ACIMA_DA_ANTERIOR');
+    // Uma WS já gravada assim continua marcada (nada some da tela).
+    expect(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'serie', 'WORKING')).toMatchObject({ marcado: 'ACIMA_DA_ANTERIOR' });
   });
   test('aquecimento sem sugestão aparece como % da WS em branco, e escolher % volta a gravar sem sugestão', () => {
     expect(escolhaDeCargaDoPapel(cfg, 'AQUECIMENTO', 'NENHUMA', 'kg', 'serie').marcado).toBe('PERCENTUAL_WS');
@@ -32,7 +37,8 @@ describe('seletor binário da carga', () => {
     for (const papel of ['AQUECIMENTO', 'PREPARACAO', 'POS_TRABALHO'] as const) {
       expect(valores(escolhaDeCargaDoPapel(cfg, papel, 'PERCENTUAL_WS', 'kg', 'padrao'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA', 'NENHUMA']);
     }
-    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'padrao'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'padrao', 'WORKING'))).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
+    expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'padrao', 'TOP_SET'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
     expect(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_FIXA', 'kg', 'padrao').marcado).toBe('CARGA_FIXA');
   });
   test('RIR: não prescrito, falha e 1 a 10', () => {

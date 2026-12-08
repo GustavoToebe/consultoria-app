@@ -74,7 +74,8 @@ const MODOS_POR_PAPEL: Partial<Record<PapelDaSerie, ModoDeCarga[]>> = {
   // No Aquecimento, "% da WS" com os campos em branco já é "sem sugestão" (`NENHUMA`): seletor binário como os outros.
   AQUECIMENTO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
   PREPARACAO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
-  // O Top set (papel TRABALHO) usa o "% acima da série anterior", que não é série de trabalho.
+  // O Top set (papel TRABALHO) usa o "% acima da série anterior", que não é série de trabalho; a escolha do editor só o
+  // oferece ao Top set (`escolhaDeCargaDoPapel`).
   TRABALHO: ['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA'],
   POS_TRABALHO: ['PERCENTUAL_WS', 'CARGA_FIXA'],
 };

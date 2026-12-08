@@ -89,7 +89,7 @@ export function ajudaDaCargaDoGrupo(g: GrupoDeSeries, config: Configuracao, semC
   const s = g.series[0];
   const papel = papelDe(config, s.tipo);
   const modo = modoDoGrupo(g);
-  const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie');
+  const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie', s.tipo);
   if (escolha.marcado === 'PERCENTUAL_WS') return papel === 'AQUECIMENTO' ? 'Em branco, o aluno não recebe sugestão de carga.' : rotulosDaFaixa('PERCENTUAL_WS', config)?.ajuda ?? null;
   if (modo === 'ACIMA_DA_ANTERIOR') return rotulosDaFaixa(modo, config)?.ajuda ?? null;
   if (s.tecnica?.tipo === 'CLUSTER' && modo === 'CARGA_TRABALHO') return AJUDA_DA_CARGA_DO_CLUSTER;
@@ -130,7 +130,7 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const s = g.series[0];
   const papel = papelDe(config, s.tipo);
   const modo = modoDoGrupo(g);
-  const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie');
+  const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie', s.tipo);
   const acimaDaAnterior = modo === 'ACIMA_DA_ANTERIOR';
   // O "% acima da série anterior" usa os mesmos campos Mín. e Máx. do "% da WS" (em branco = automático).
   const percentual = !semCarga && (escolha.marcado === 'PERCENTUAL_WS' || acimaDaAnterior);
