@@ -3,6 +3,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { ReengajamentoConfiguracao } from '../../api/tipos';
 import { salvarReengajamento } from '../../api/rotas';
+import { arranjoDoAviso, VAO_DO_AVISO } from '../../dominio/arranjoDoAviso';
 import {
   erroDoTextoDoReengajamento, OPCOES_DIAS_DO_REENGAJAMENTO, rotuloDoReengajamento, TEXTO_MAXIMO_DO_REENGAJAMENTO, TEXTO_PADRAO_DO_REENGAJAMENTO,
 } from '../../dominio/reengajamento';
@@ -18,10 +19,9 @@ import { Escolha, type OpcaoEscolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
-import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 import { Texto } from '../../ui/Texto';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { useColunasComPrevia } from '../configuracoes/BlocoComPrevia';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
 import { avisoDeConflito, ehConflito } from '../financeiro/comum';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
@@ -43,9 +43,12 @@ const OPCOES_DOS_DIAS: OpcaoEscolha<number>[] = OPCOES_DIAS_DO_REENGAJAMENTO.map
 
 /**
  * O formulário do aviso: "Quando avisar" (interruptor e dias, com a regra do envio à vista), "Texto do aviso" (campo de
- * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê", ao lado e fixa ao rolar quando a área do
- * item comporta (`PrincipalComApoio` com a prévia de `useColunasComPrevia`, 07/12; embaixo do texto, senão). Salvar pelo rodapé fixo das telas da consultoria, depois das duas colunas
- * e na largura delas (`RodapeDeSalvar`: só com alteração, Cancelar volta ao salvo e segura a saída). Texto inválido trava o Salvar
+ * várias linhas com contador e "Usar o texto padrão") e a prévia "Como o aluno vê". O arranjo dos três cartões vem de
+ * `dominio/arranjoDoAviso`, pela área medida do item (08/12): um embaixo do outro; "Quando avisar" em cima e o texto com a
+ * prévia ao lado; ou os três numa linha. Os da mesma linha têm a mesma altura e a prévia nunca passa da largura de uma
+ * notificação (nada de coluna larga com o cartão pequeno e o resto vazio). A mesma árvore nos três arranjos: cruzar o limite
+ * não remonta o campo do texto. Salvar pelo rodapé fixo das telas da consultoria, depois dos cartões
+ * e na largura deles (`RodapeDeSalvar`: só com alteração, Cancelar volta ao salvo e segura a saída). Texto inválido trava o Salvar
  * com o motivo; o erro aparece no campo ao sair dele. 409 `CONFLITO_EDICAO` avisa e recarrega (como os lembretes); 422 vai
  * ao campo. Sem `podeAlterar`, os valores em leitura, sem controles nem rodapé.
  */
@@ -67,8 +70,8 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
   // Lista estreita (390 px): os dias descem para baixo do nome, alinhados à esquerda, como na `SecaoDeConfiguracao`.
   const { largura, aoMedir } = useFaixaDeLargura();
   const estreita = largura > 0 && largura < LARGURA_LADO_A_LADO;
-  // A mesma decisão do bloco (`BlocoComPrevia`): prévia de 360 a 420 ao lado, ou embaixo (null).
-  const colunas = useColunasComPrevia();
+  const arranjo = arranjoDoAviso(useAreaDaTela().largura);
+  const emLinha = arranjo.tipo !== 'pilha';
 
   const erroDoTexto = erroDoTextoDoReengajamento(texto);
   const doServidor = errosPorCampo(erro);
@@ -110,52 +113,55 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
   const diasNaTela = podeAlterar ? dias : dados.dias;
   const textoNaTela = podeAlterar ? texto : dados.texto;
 
-  const formulario = (
-    <>
-      <Cartao titulo="Quando avisar" descricao={rotuloDoReengajamento(ligadoNaTela, diasNaTela)}>
-        {!podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
-        <View onLayout={aoMedir} style={estilos.lista}>
-          <View style={[estilos.linha, { borderBottomColor: cores.divisor }]}>
-            <LinhaDeConfiguracao nome={NOME_DO_INTERRUPTOR} descricao={REGRA_DO_ENVIO} forma="interruptor">
-              {podeAlterar
-                ? <Switch checked={ligado} onCheckedChange={setLigado} accessibilityLabel={NOME_DO_INTERRUPTOR} />
-                : <Texto cor={cores.texto}>{dados.ligado ? 'Ligado' : 'Desligado'}</Texto>}
-            </LinhaDeConfiguracao>
-          </View>
-          <LinhaDeConfiguracao nome={NOME_DOS_DIAS} descricao="Contados a partir do último treino registrado." forma={estreita && podeAlterar ? 'grade' : 'segmento'}>
+  const quando = (
+    <Cartao titulo="Quando avisar" descricao={rotuloDoReengajamento(ligadoNaTela, diasNaTela)} style={estilos.esticado}>
+      {!podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
+      <View onLayout={aoMedir} style={estilos.lista}>
+        <View style={[estilos.linha, { borderBottomColor: cores.divisor }]}>
+          <LinhaDeConfiguracao nome={NOME_DO_INTERRUPTOR} descricao={REGRA_DO_ENVIO} forma="interruptor">
             {podeAlterar
-              ? <Escolha descricao={NOME_DOS_DIAS} opcoes={OPCOES_DOS_DIAS} valor={dias} aoMudar={setDias} erro={doServidor.dias ?? null} />
-              : <Texto cor={cores.texto} numerico>{rotuloDosDias(dados.dias)}</Texto>}
+              ? <Switch checked={ligado} onCheckedChange={setLigado} accessibilityLabel={NOME_DO_INTERRUPTOR} />
+              : <Texto cor={cores.texto}>{dados.ligado ? 'Ligado' : 'Desligado'}</Texto>}
           </LinhaDeConfiguracao>
         </View>
-      </Cartao>
-
-      <Cartao titulo="Texto do aviso">
-        {podeAlterar ? (
-          <View style={estilos.campo}>
-            <Campo ref={campoDoTexto} rotulo="Texto" valor={texto} aoMudar={(t) => { setTexto(t); setErro(null); }} linhas={4}
-              onBlur={() => setSaiuDoTexto(true)} ajuda={AJUDA_DO_TEXTO}
-              ajudaForaDoCampo={{ id: ID_DO_CONTADOR, texto: `${texto.length} de ${TEXTO_MAXIMO_DO_REENGAJAMENTO} caracteres` }}
-              erro={doServidor.texto ?? (saiuDoTexto || texto.length > TEXTO_MAXIMO_DO_REENGAJAMENTO ? erroDoTexto : null)} />
-            <ContadorDeCaracteres usados={texto.length} maximo={TEXTO_MAXIMO_DO_REENGAJAMENTO} nativeID={ID_DO_CONTADOR} />
-            {texto !== TEXTO_PADRAO_DO_REENGAJAMENTO ? (
-              <View style={estilos.padrao}>
-                <Botao rotulo="Usar o texto padrão" tipo="secundario" tamanho="pequeno"
-                  aoTocar={() => { setTexto(TEXTO_PADRAO_DO_REENGAJAMENTO); setErro(null); }} />
-              </View>
-            ) : null}
-          </View>
-        ) : <CampoLeitura rotulo="Texto" valor={dados.texto} />}
-        {erroGeral}
-      </Cartao>
-    </>
+        <LinhaDeConfiguracao nome={NOME_DOS_DIAS} descricao="Contados a partir do último treino registrado." forma={estreita && podeAlterar ? 'grade' : 'segmento'}>
+          {podeAlterar
+            ? <Escolha descricao={NOME_DOS_DIAS} opcoes={OPCOES_DOS_DIAS} valor={dias} aoMudar={setDias} erro={doServidor.dias ?? null} />
+            : <Texto cor={cores.texto} numerico>{rotuloDosDias(dados.dias)}</Texto>}
+        </LinhaDeConfiguracao>
+      </View>
+    </Cartao>
+  );
+  const cartaoDoTexto = (
+    <Cartao titulo="Texto do aviso" style={estilos.esticado}>
+      {podeAlterar ? (
+        <View style={estilos.campo}>
+          <Campo ref={campoDoTexto} rotulo="Texto" valor={texto} aoMudar={(t) => { setTexto(t); setErro(null); }} linhas={4}
+            onBlur={() => setSaiuDoTexto(true)} ajuda={AJUDA_DO_TEXTO}
+            ajudaForaDoCampo={{ id: ID_DO_CONTADOR, texto: `${texto.length} de ${TEXTO_MAXIMO_DO_REENGAJAMENTO} caracteres` }}
+            erro={doServidor.texto ?? (saiuDoTexto || texto.length > TEXTO_MAXIMO_DO_REENGAJAMENTO ? erroDoTexto : null)} />
+          <ContadorDeCaracteres usados={texto.length} maximo={TEXTO_MAXIMO_DO_REENGAJAMENTO} nativeID={ID_DO_CONTADOR} />
+          {texto !== TEXTO_PADRAO_DO_REENGAJAMENTO ? (
+            <View style={estilos.padrao}>
+              <Botao rotulo="Usar o texto padrão" tipo="secundario" tamanho="pequeno"
+                aoTocar={() => { setTexto(TEXTO_PADRAO_DO_REENGAJAMENTO); setErro(null); }} />
+            </View>
+          ) : null}
+        </View>
+      ) : <CampoLeitura rotulo="Texto" valor={dados.texto} />}
+      {erroGeral}
+    </Cartao>
   );
 
   return (
     <>
-      {/* Sem barra de topo no painel: a prévia gruda no mesmo recuo da `Tela` (16), como os outros painéis fixos do treinador. */}
-      <PrincipalComApoio principal={formulario} apoio={<PreviaDoAviso texto={textoNaTela} />} rotuloDoApoio="Como o aluno vê"
-        idDoApoio="coluna-da-previa-do-aviso" topoDoApoio={espaco(2)} larguraDoApoio={colunas?.previa} />
+      <View testID="cartoes-do-aviso" style={emLinha ? estilos.linhas : estilos.pilha}>
+        <View testID="coluna-quando-avisar" style={arranjo.tipo === 'linha' ? estilos.flexivel : arranjo.tipo === 'previaAoLado' ? estilos.linhaInteira : null}>{quando}</View>
+        <View testID="coluna-do-texto-do-aviso" style={emLinha ? estilos.flexivel : null}>{cartaoDoTexto}</View>
+        <View testID="coluna-da-previa-do-aviso" role="complementary" aria-label="Como o aluno vê" style={emLinha ? { width: arranjo.previa, flexShrink: 0 } : null}>
+          <PreviaDoAviso texto={textoNaTela} style={estilos.esticado} />
+        </View>
+      </View>
       {podeAlterar ? (
         <RodapeDeSalvar alterado={mudou} rotulo="Salvar aviso" aoSalvar={salvar} salvando={enviando}
           motivo={erroDoTexto ? 'Confira o texto do aviso.' : null} aoCancelar={cancelar} />
@@ -165,6 +171,12 @@ export function FormularioDoReengajamento({ dados, podeAlterar, aoSalvar, aoReca
 }
 
 const estilos = StyleSheet.create({
+  pilha: { gap: espaco(2) },
+  // Os cartões da mesma linha esticam até a altura do mais alto; a linha quebra depois do "Quando avisar" de largura inteira.
+  linhas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', columnGap: VAO_DO_AVISO, rowGap: espaco(2) },
+  linhaInteira: { flexBasis: '100%' },
+  flexivel: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  esticado: { flexGrow: 1 },
   // O respiro da primeira e da última linha soma com o do cartão (como a `SecaoDeConfiguracao`).
   lista: { marginVertical: -espaco(1) },
   linha: { borderBottomWidth: 1 },

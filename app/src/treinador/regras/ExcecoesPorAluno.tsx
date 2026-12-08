@@ -26,7 +26,7 @@ export function ExcecoesPorAluno({ dados }: { dados: RegrasDeAtencaoResposta }) 
     });
   return (
     <SecaoDasRegras titulo={TEXTOS_DAS_EXCECOES.titulo} testID="secao-excecoes">
-      <Cartao>
+      <Cartao style={estilos.esticado}>
         {linhas.length ? (
           <>
             <View role="list" style={estilos.itens}>
@@ -46,6 +46,8 @@ export function ExcecoesPorAluno({ dados }: { dados: RegrasDeAtencaoResposta }) 
 }
 
 const estilos = StyleSheet.create({
+  // Ao lado do "Como funciona": os dois cartões com a altura da linha.
+  esticado: { flexGrow: 1 },
   itens: { gap: espaco(1) },
   item: { gap: 2 },
 });
