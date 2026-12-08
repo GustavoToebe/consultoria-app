@@ -6,6 +6,7 @@ import {
   contagensDaSessaoEmAberto,
   contagensDasEtapas,
   duvidasVisiveis,
+  arranjoDasEtapas,
   etapaDaImportacao,
   prazoDaSessao,
   seloDaSessao,
@@ -669,5 +670,11 @@ describe('coluna Arquivo dos termos', () => {
     expect(termosDeVariosArquivos([{ arquivoOrigem: '  ' }, { arquivoOrigem: '' }])).toBe(false);
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: 'b.pdf' }])).toBe(true);
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: '' }])).toBe(true);
+  });
+});
+
+describe('arranjoDasEtapas (pela faixa da área de conteúdo)', () => {
+  it('linha compacta abaixo da faixa larga, coluna grudada na larga e cartão na linha do topo na ultralarga', () => {
+    expect((['compacta', 'normal', 'larga', 'ultralarga'] as const).map(arranjoDasEtapas)).toEqual(['linha', 'linha', 'lateral', 'topo']);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { sessaoRetomavel, textoDoErroDaImportacao } from '../../dominio/importacaoAssistida';
@@ -13,9 +14,11 @@ import { ImportacoesEmAberto } from './LinhaDeImportacaoEmAberto';
  * que retomar e descarta com confirmação. Sem nenhuma (ou com a assistida desligada, 503), o cartão não aparece: é escolha,
  * não pendência. `recarregar` muda quando quem usa sabe que a lista mudou (gravou, cancelou).
  */
-export function ImportacoesAssistidasEmAberto({ aoRetomar, recarregar = 0 }: {
+export function ImportacoesAssistidasEmAberto({ aoRetomar, recarregar = 0, style }: {
   aoRetomar: (id: string) => Promise<void> | void;
   recarregar?: number;
+  /** Do cartão: quem o põe numa linha com outros cartões diz como ele divide a largura. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const [sessoes, setSessoes] = useState<SessaoListaItem[]>([]);
   const [lidas, setLidas] = useState(0);
@@ -60,7 +63,7 @@ export function ImportacoesAssistidasEmAberto({ aoRetomar, recarregar = 0 }: {
   if (sessoes.length === 0 && !erro) return null;
   return (
     <>
-      <Cartao titulo="Importações em aberto" descricao="Retome uma importação antes que ela expire.">
+      <Cartao titulo="Importações em aberto" descricao="Retome uma importação antes que ela expire." style={style}>
         {erro ? <MensagemErro texto={textoDoErroDaImportacao(erro)} erro={erro} /> : null}
         <ImportacoesEmAberto sessoes={sessoes} retomando={retomando} aoRetomar={(id) => void retomar(id)} aoDescartar={setDescartar} />
       </Cartao>

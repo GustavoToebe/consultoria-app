@@ -8,6 +8,27 @@ export function secaoEmEdicao<S extends { uid: string }>(secoes: readonly S[], e
   return secoes.find((s) => s.uid === escolhidaUid) ?? secoes[0] ?? null;
 }
 
+/** Coluna da prévia ao vivo ("Como o aluno vê"): a largura de um celular, a mesma do painel lateral da prévia. */
+export const LARGURA_DA_PREVIA_AO_VIVO = 460;
+/** Coluna da esquerda quando o Resumo desce para baixo do índice (a largura do Resumo, a do treino). */
+export const LARGURA_DO_INDICE_COM_RESUMO = 320;
+/**
+ * Largura da linha (o conteúdo, sem o recuo da tela) a partir da qual a prévia do aluno fica ao vivo ao lado do editor:
+ * a faixa ultralarga (2400 px de área) menos o recuo de 48 de cada lado.
+ */
+export const LARGURA_DA_LINHA_COM_PREVIA_AO_VIVO = 2300;
+
+/**
+ * Editor de mobilidade na ultralarga (08/12, regra "sem faixa vazia"): índice + Resumo | seção | prévia do aluno ao vivo.
+ * Nas três colunas da faixa larga (índice | seção | Resumo) o índice e o Resumo são curtos; em 3440 × 1440 cada um deixava
+ * uma coluna vazia embaixo de si (328 × 984 e 392 × 888 px). Com a linha larga o bastante, os dois se empilham à esquerda
+ * e a direita mostra o que antes só abria no painel "Ver como o aluno vê": o plano inteiro, que tem a altura da tela.
+ * Só vale com as três colunas ligadas (`tres`); sem medida ainda, não.
+ */
+export function previaAoVivoNaLinha(larguraDaLinha: number | null | undefined, tres: boolean): boolean {
+  return tres && typeof larguraDaLinha === 'number' && larguraDaLinha >= LARGURA_DA_LINHA_COM_PREVIA_AO_VIVO;
+}
+
 /**
  * Larguras do item aberto e das linhas da seção (correção de 30/11): na tela larga o formulário esticava até 1400 px para
  * valores curtos e as colunas Nome e Prescrição ficavam a centenas de px uma da outra. O formulário para nos 760; a prévia

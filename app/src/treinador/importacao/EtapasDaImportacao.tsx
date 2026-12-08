@@ -40,19 +40,25 @@ function Marcador({ n, s }: { n: number; s: Situacao }) {
  * Coluna "Etapas da importação" a partir da faixa larga (1600 px de área, `useFaixaDaTela`), grudada ao rolar na web:
  * as cinco etapas em passo a passo vertical. Sem sessão (`contagens` nulo), cada etapa com a linha curta e a 1 com
  * "Comece aqui"; com sessão, as contagens da sessão embaixo de cada uma ("—" onde ainda não há dado). Embaixo, a
- * próxima etapa (botão, erro e resultado vêm de quem chama). A altura é a do conteúdo.
+ * próxima etapa (botão, erro e resultado vêm de quem chama). A altura é a do conteúdo. Na ultralarga (`fixa` falso) o mesmo
+ * cartão vai para a linha do primeiro cartão da tela, sem coluna própria.
  */
-export function ColunaDasEtapas({ atual, contagens, children }: {
+export function ColunaDasEtapas({ atual, contagens, children, fixa = true }: {
   atual: NumeroDaEtapa;
   contagens: ContagemDaEtapa[][] | null;
   children?: ReactNode;
+  /**
+   * `false` (ultralarga, `arranjoDasEtapas` = `topo`): o cartão não gruda nem tem coluna própria; fica na linha do primeiro
+   * cartão da tela, com a altura dele (quem monta a linha usa `alignItems: 'stretch'`).
+   */
+  fixa?: boolean;
 }) {
   const janela = useWindowDimensions();
   const { cores } = useTema();
   return (
     <View role="complementary" aria-label="Etapas da importação"
-      style={[estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) }]}>
-      <Cartao titulo="Etapas da importação">
+      style={fixa ? [estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) }] : estilos.naLinha}>
+      <Cartao titulo="Etapas da importação" style={fixa ? undefined : estilos.cartaoNaLinha}>
         {/* Sem nome próprio: a coluna e o título do cartão já dizem "Etapas da importação". */}
         <View role="list">
           {ETAPAS_DA_IMPORTACAO.map((e, i) => {
@@ -125,6 +131,8 @@ export function LinhaDasEtapas({ atual }: { atual: NumeroDaEtapa }) {
 
 const estilos = StyleSheet.create({
   lateral: { width: LARGURA_DA_LATERAL, flexShrink: 0, alignSelf: 'flex-start' },
+  naLinha: { width: LARGURA_DA_LATERAL, flexShrink: 0 },
+  cartaoNaLinha: { flexGrow: 1 },
   circulo: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   numero: { fontFamily: fontes.semi },
   passo: { flexDirection: 'row', gap: espaco(1.5) },

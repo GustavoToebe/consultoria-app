@@ -21,7 +21,7 @@ import {
 export const LARGURA_DA_FOLHA = 794;
 /** "Ajustar" nunca reduz a folha abaixo disto: menor, o texto do exemplo fica ilegível. */
 export const ZOOM_MINIMO = 0.6;
-/** Nem amplia acima disto: maior, deixa de parecer o papel (a sobra da coluna vira mesa dos dois lados). */
+/** Nem amplia acima disto: maior, deixa de parecer o papel (a sobra vai para o painel de opções, `colunasDoEditorDoPdf`). */
 export const ZOOM_MAXIMO = 1.25;
 /** Vão entre o painel de opções e a prévia (o mesmo da coluna de apoio, 0.2 das orientações). */
 export const VAO_DO_EDITOR = 32;
@@ -33,6 +33,13 @@ export const LARGURA_DO_PAINEL = 420;
  * 1280 com o menu aberto (~1040 de área) cairia no empilhado.
  */
 export const JANELA_DAS_COLUNAS = 1280;
+/** Vão entre duas folhas lado a lado (e o espaço da sombra entre elas). Nas pontas a folha encosta na coluna: a sombra cai no respiro da tela. */
+export const VAO_DAS_FOLHAS = 32;
+/** A folha mais larga que a prévia desenha ("Ajustar" no teto de 125%). */
+export const FOLHA_MAXIMA = Math.round(LARGURA_DA_FOLHA * ZOOM_MAXIMO);
+/** Cada coluna do painel de opções quando ele se divide em duas (o desenho das miniaturas e os segmentos cabem com folga). */
+export const COLUNA_MINIMA_DO_PAINEL = 340;
+export const VAO_DO_PAINEL = 12;
 /** O papel dos PDFs é branco em qualquer tema (o `.previa-pdf`); sem mesa: contorno `divisor` e a sombra do tema (4.10). */
 export const PAPEL_DA_FOLHA = '#FFFFFF';
 
@@ -60,6 +67,39 @@ export function arranjoDoEditor(area: number, janela: number = area): ArranjoDoE
  * espaço de sobra a escolha antiga de "100%" é ignorada: o controle sumiu e não haveria como voltar. `rolaDeLado` quando a
  * folha passa do espaço (100% ou o piso de 60%).
  */
+/** A largura que `previas` folhas lado a lado conseguem ocupar: cada uma no teto do "Ajustar", com o vão entre elas. */
+export function larguraMaximaDasPrevias(previas: number): number {
+  return previas * FOLHA_MAXIMA + Math.max(0, previas - 1) * VAO_DAS_FOLHAS;
+}
+
+/**
+ * A área de prévia que a linha de colunas oferece (a linha menos o painel de 420 e o vão): é ela que decide quantas folhas
+ * aparecem (`previasDaLargura`). Não é a medida da área depois de repartida: a repartição depende de quantas folhas há.
+ */
+export function areaDePreviaDaLinha(largura: number): number {
+  return Math.max(0, largura - LARGURA_DO_PAINEL - VAO_DO_EDITOR);
+}
+
+export interface ColunasDoEditorDoPdf {
+  /** Largura do painel de opções (px). */
+  painel: number;
+  /** Colunas do painel: 2 quando ele recebe a sobra e cabem duas de `COLUNA_MINIMA_DO_PAINEL` (então todos os grupos ficam abertos). */
+  colunasDoPainel: 1 | 2;
+}
+
+/**
+ * Painel × prévias na linha de colunas (08/12, regra "sem faixa vazia"): `largura` é a da linha (o conteúdo, sem o recuo da
+ * tela) e `previas`, quantas folhas a área de prévia mostra (`previasDaLargura`). A folha tem largura natural máxima
+ * (`FOLHA_MAXIMA`): a área de prévia para nela e o que passar vai para o painel, que deixa de ter 420 fixos; antes a sobra
+ * ficava vazia à direita da folha (em 1920, 156 px com o menu aberto e 340 com ele recolhido). Com espaço para duas colunas,
+ * o painel se divide (Modelo | as outras opções, todas abertas).
+ */
+export function colunasDoEditorDoPdf(largura: number, previas: number): ColunasDoEditorDoPdf {
+  const sobra = Math.max(0, Math.floor(areaDePreviaDaLinha(largura) - larguraMaximaDasPrevias(Math.max(1, previas))));
+  const painel = LARGURA_DO_PAINEL + sobra;
+  return { painel, colunasDoPainel: painel >= 2 * COLUNA_MINIMA_DO_PAINEL + VAO_DO_PAINEL ? 2 : 1 };
+}
+
 export function folhaNaTela(espaco: number, zoom: ZoomDaFolha): { largura: number; rolaDeLado: boolean; zoomMuda: boolean } {
   const ajustada = Math.min(ZOOM_MAXIMO, Math.max(ZOOM_MINIMO, espaco / LARGURA_DA_FOLHA));
   const zoomMuda = espaco < LARGURA_DA_FOLHA;

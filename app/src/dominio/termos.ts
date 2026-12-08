@@ -29,6 +29,34 @@ export function blocosDoDocumento(documento: string, texto: string): (BlocoDoTex
   return blocosDoTexto(texto).map((b) => (b.tipo === 'secao' ? { ...b, id: idDaSecao(documento, n++) } : b));
 }
 
+/** Peso de um bloco na divisão em colunas: o texto e um tanto fixo pela linha e pelo vão do bloco (título de seção pesa mais). */
+const pesoDoBloco = (b: BlocoDoTexto): number => textoDosTrechos(b.trechos).length + (b.tipo === 'secao' ? 160 : 80);
+
+/**
+ * O documento em `partes` colunas de leitura lado a lado (Termos na tela larga, 08/12): os blocos na ordem, cortados só no
+ * começo de uma seção (uma seção nunca se parte entre colunas), com os pesos o mais iguais que os cortes permitem. Com menos
+ * seções que partes, vêm menos partes (nunca uma coluna vazia); `partes` menor que 2, o documento inteiro numa só.
+ */
+export function partesDoDocumento<B extends BlocoDoTexto>(blocos: readonly B[], partes: number): B[][] {
+  // Onde uma coluna pode começar: o começo de cada seção, menos a que abre o documento.
+  const cortes = blocos.flatMap((b, i) => (b.tipo === 'secao' && i > 0 ? [i] : []));
+  const n = Math.min(Math.floor(partes), cortes.length + 1);
+  if (!(n >= 2)) return [[...blocos]];
+  const acumulado: number[] = [];
+  blocos.reduce((soma, b, i) => (acumulado[i] = soma + pesoDoBloco(b)), 0);
+  const total = acumulado[acumulado.length - 1];
+  const antesDe = (i: number) => acumulado[i - 1];
+  const escolhidos: number[] = [];
+  for (let k = 1; k < n; k++) {
+    const alvo = (total * k) / n;
+    const anterior = escolhidos[escolhidos.length - 1] ?? 0;
+    // Entre os cortes depois do anterior que ainda deixam um para cada parte que falta, o de peso acumulado mais perto do alvo.
+    const possiveis = cortes.filter((c, j) => c > anterior && cortes.length - j >= n - k);
+    escolhidos.push(possiveis.reduce((melhor, c) => (Math.abs(antesDe(c) - alvo) < Math.abs(antesDe(melhor) - alvo) ? c : melhor)));
+  }
+  return [0, ...escolhidos].map((inicio, i) => blocos.slice(inicio, escolhidos[i] ?? blocos.length));
+}
+
 /** As seções (`## 1. O que é este aplicativo`, ...) do documento, na ordem, para o índice. */
 export function secoesDoDocumento(documento: string, texto: string): SecaoDoDocumento[] {
   return blocosDoDocumento(documento, texto).flatMap((b) => (b.id ? [{ id: b.id, rotulo: textoDosTrechos(b.trechos) }] : []));

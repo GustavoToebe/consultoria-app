@@ -62,8 +62,13 @@ const largura = async (page: Page, alvo: ReturnType<typeof folha>) => Math.round
 /** O segmento "Treino · Dieta · Mobilidade" de uma coluna (uma prévia: "Documento da prévia"; duas: "… da esquerda"/"… da direita"). */
 const segmento = (page: Page, nome = /^Documento da prévia/) => page.getByRole('radiogroup', { name: nome });
 const documento = (page: Page, nome: string, grupoDoSegmento = segmento(page).first()) => grupoDoSegmento.getByRole('radio', { name: nome, exact: true });
-/** Respiro da folha em cada lado da coluna (`RESPIRO_DA_FOLHA`): a folha ajustada é a coluna menos 32, até o teto de 993. */
-const RESPIRO = 16;
+/** A folha ajustada ocupa a coluna inteira, até o teto de 993 (08/12: sem respiro dos lados; entre duas folhas, o vão de 32 da linha). */
+const RESPIRO = 0;
+/**
+ * O painel de opções (08/12, `colunasDoEditorDoPdf`): 420 enquanto as folhas ainda crescem; com elas no teto de 993, o painel
+ * fica com o que a área de prévia não consegue ocupar (o conteúdo menos o vão de 32 e as folhas com o vão de 32 entre elas).
+ */
+const painelEsperado = (conteudo: number, previas: number) => Math.max(420, conteudo - 32 - previas * 993 - (previas - 1) * 32);
 
 async function capturar(page: Page, nome: string) {
   if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/documentos-editor-${nome}.png` });
@@ -175,12 +180,14 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 }
 
 /**
- * Janela → quantas prévias (pela área delas, com o menu aberto): 1536 e 1920 ficam abaixo de 1500 (uma; em 1536 a folha
- * fica menor que a A4 e o zoom aparece) e 2560 passa de 1500 (duas, cada uma com o segmento). A folha é a coluna menos o
- * respiro, até o teto de 125% (993).
+ * Janela → quantas prévias (pela área delas, com o menu aberto): 1440, 1536 e 1920 ficam abaixo de 1500 (uma; em 1440 a
+ * folha fica menor que a A4 e o zoom aparece; em 1536 a coluna inteira, 812, já passa da A4) e 2560 passa de 1500 (duas,
+ * cada uma com o segmento). A folha é a coluna inteira, até o teto de 125% (993); com a folha no teto (1920), o painel fica
+ * com a sobra.
  */
 const MATRIZ: { janela: number; previas: 1 | 2; zoom: boolean; tema: Tema; nome: string }[] = [
-  { janela: 1536, previas: 1, zoom: true, tema: 'CLARO', nome: '1536' },
+  { janela: 1440, previas: 1, zoom: true, tema: 'CLARO', nome: '1440' },
+  { janela: 1536, previas: 1, zoom: false, tema: 'CLARO', nome: '1536' },
   { janela: 1920, previas: 1, zoom: false, tema: 'ESCURO', nome: '1920-escuro' },
   { janela: 1920, previas: 1, zoom: false, tema: 'CLARO', nome: '1920-claro' },
   { janela: 1920, previas: 1, zoom: false, tema: 'AREIA', nome: '1920-areia' },
@@ -188,10 +195,11 @@ const MATRIZ: { janela: number; previas: 1 | 2; zoom: boolean; tema: Tema; nome:
 ];
 
 for (const m of MATRIZ) {
-  test(`(${m.nome}) painel de 420 à esquerda e ${m.previas === 1 ? 'uma prévia' : 'duas prévias'} com o segmento no resto`, async ({ page }) => {
+  test(`(${m.nome}) painel à esquerda e ${m.previas === 1 ? 'uma prévia' : 'duas prévias'} com o segmento no resto, sem sobra`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, m.janela, { tema: m.tema });
     await expect(previa(page)).toContainText('Aluno de Exemplo');
-    expect(await largura(page, painel(page))).toBe(420);
+    const conteudo = await largura(page, page.getByRole('toolbar', { name: 'Ações do editor' }));
+    expect(Math.abs(await largura(page, painel(page)) - painelEsperado(conteudo, m.previas))).toBeLessThanOrEqual(1);
     const regioes = page.getByRole('region', { name: /^Prévia (do|da) / });
     await expect(regioes).toHaveCount(m.previas);
     await expect(segmento(page)).toHaveCount(m.previas);
@@ -278,7 +286,9 @@ for (const c of CAPTURAS) {
   test(`(${c.janela}x${c.altura}, ${c.tema.toLowerCase()}) grade de modelos em miniaturas, alteração pendente${tres ? ', as três prévias lado a lado' : ''}`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrir(page, c.janela, { tema: c.tema, altura: c.altura });
     await expect(previa(page)).toContainText('Aluno de Exemplo');
-    expect(await largura(page, painel(page))).toBe(420);
+    const conteudo = await largura(page, page.getByRole('toolbar', { name: 'Ações do editor' }));
+    // 3440: as três folhas ainda crescem e o painel tem 420; 1920: a folha para em 993 e o painel fica com a sobra (~607).
+    expect(Math.abs(await largura(page, painel(page)) - painelEsperado(conteudo, tres ? 3 : 1))).toBeLessThanOrEqual(1);
     if (tres) {
       // 3440 com o menu aberto (área de prévia acima de 2400): as três, cada uma com o título simples, sem segmento.
       await expect(segmento(page)).toHaveCount(0);
@@ -296,12 +306,14 @@ for (const c of CAPTURAS) {
       await expect(segmento(page)).toHaveCount(1);
       expect(await largura(page, folha(page))).toBe(993);
     }
-    // "Modelo" chega aberto: seis cartões em duas colunas, o escolhido com ✓ e borda da cor de ação.
+    // "Modelo" chega aberto: seis cartões em duas colunas no painel de 420 (3440) e em três no painel com a sobra (1920),
+    // o escolhido com ✓ e borda da cor de ação.
     const modelos = painel(page).getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio');
     await expect(modelos).toHaveCount(6);
-    const [primeiro, segundo, terceiro] = await Promise.all([0, 1, 2].map((i) => modelos.nth(i).boundingBox()));
-    expect(Math.round(primeiro?.y ?? 0)).toBe(Math.round(segundo?.y ?? 1));
-    expect(terceiro?.y ?? 0).toBeGreaterThan(primeiro?.y ?? 0);
+    const porLinha = tres ? 2 : 3;
+    const [primeiro, ultimoDaLinha, proximaLinha] = await Promise.all([0, porLinha - 1, porLinha].map((i) => modelos.nth(i).boundingBox()));
+    expect(Math.round(primeiro?.y ?? 0)).toBe(Math.round(ultimoDaLinha?.y ?? 1));
+    expect(proximaLinha?.y ?? 0).toBeGreaterThan(primeiro?.y ?? 0);
     await expect(modelos.nth(0)).toHaveAttribute('aria-checked', 'true');
     await painel(page).getByRole('radio', { name: /^Elegante\. / }).click();
     await expect(painel(page).getByRole('radio', { name: /^Elegante\. / })).toHaveAttribute('aria-checked', 'true');

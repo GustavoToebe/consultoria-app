@@ -733,7 +733,8 @@ async function conferirGrudado(page: Page, alvo: Locator) {
 
 // Tela larga (receita do treino, 30/11): índice de 260 | editor | Resumo de 320, vãos fixos de 24, a linha na largura toda da
 // área (sem teto em Automática: nada de margem dos lados). O Resumo é a 3ª coluna da faixa larga em diante, grudada ao rolar.
-for (const largura of [1920, 3440]) {
+// Com a linha a partir de 2300 px (3440; 08/12, "sem faixa vazia") o arranjo é outro: o teste de 3440 logo abaixo.
+for (const largura of [1920, 2560]) {
   test(`${largura}: índice | editor | Resumo enchem a área, Resumo grudado ao rolar, com números, barras, pendências e "Ver como o aluno vê"`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, { conteudo: LONGA });
     const resumo = page.getByTestId('coluna-resumo-mobilidade');
@@ -793,6 +794,55 @@ for (const largura of [1920, 3440]) {
   });
 }
 
+// 3440 (08/12, `dominio/colunasDaMobilidade.previaAoVivoNaLinha`): com a linha a partir de 2300 px, o índice e o Resumo ficam
+// empilhados numa coluna de 320 à esquerda, o editor no meio e a prévia do aluno, ao vivo, numa coluna de 460 à direita
+// (o que antes só abria pelo "Ver como o aluno vê"). As três vão de borda a borda da área.
+test('3440: índice e Resumo empilhados | editor | prévia ao vivo do aluno, de borda a borda; a prévia acompanha a edição', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 3440, { conteudo: LONGA });
+  const esquerda = page.getByTestId('coluna-indice-e-resumo');
+  const direita = page.getByTestId('coluna-previa-mobilidade');
+  await expect(direita).toBeVisible();
+  await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
+  await expect(page.getByTestId('faixa-resumo-mobilidade')).toHaveCount(0);
+  await expect(async () => {
+    const m = await medirArea(page);
+    const [e, painel, d] = [(await esquerda.boundingBox())!, (await page.locator('[id^="secao-"]').first().boundingBox())!, (await direita.boundingBox())!];
+    expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.x - m.bloco.x)).toBeLessThanOrEqual(1);
+    expect(Math.round(e.width)).toBe(320);
+    expect(Math.round(d.width)).toBe(460);
+    expect(Math.abs(painel.x - (e.x + e.width) - 24)).toBeLessThan(2);
+    expect(Math.abs(d.x - (painel.x + painel.width) - 24)).toBeLessThan(2);
+    expect(Math.abs(d.x + d.width - (m.bloco.x + m.bloco.largura))).toBeLessThan(2);
+    expect(Math.abs(e.y - d.y)).toBeLessThan(2);
+  }).toPass({ timeout: 5_000 });
+  // O índice e, abaixo dele, o Resumo com os mesmos números e pendências; sem o botão, porque a prévia já está à vista.
+  await expect(esquerda.getByRole('navigation', { name: 'Índice da mobilidade' })).toBeVisible();
+  await expect(esquerda.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
+  await expect(esquerda.getByText('2 pendências', { exact: true })).toBeVisible();
+  const [caixaDoIndice, textoDoResumo] = [(await indice(page).boundingBox())!, (await esquerda.getByText('3 seções · 13 itens', { exact: true }).boundingBox())!];
+  expect(textoDoResumo.y).toBeGreaterThan(caixaDoIndice.y + caixaDoIndice.height);
+  await expect(page.getByRole('button', { name: 'Ver como o aluno vê' })).toHaveCount(0);
+  await esquerda.getByRole('button', { name: 'Abrir: Alongamento · Posterior sem prescrição' }).click();
+  await expect(itemDoIndice(page, 'Alongamento')).toHaveAttribute('aria-current', 'location');
+  await expect(page.getByRole('textbox', { name: 'Nome do item 1' })).toHaveValue('Posterior');
+  // A prévia: o plano inteiro como o aluno vê, nada tocável, e acompanha o que ainda não foi salvo.
+  const previa = page.getByRole('region', { name: 'Como o aluno vê' });
+  await expect(previa.getByText('Item fictício 12')).toBeVisible();
+  await expect(previa.getByText('Ver vídeo')).toHaveCount(2);
+  await expect(previa.locator('[inert]')).toHaveCount(1);
+  await expect(previa.getByRole('button')).toHaveCount(0);
+  await itemDoIndice(page, 'Aquecimento').click();
+  await linhaDoItem(page, 1, 12, 'Item fictício 1').click();
+  await page.getByRole('textbox', { name: 'Nome do item 1', exact: true }).fill('Gato-vaca lento');
+  await expect(previa.getByText('Gato-vaca lento')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Como o aluno vê' })).toHaveCount(0);
+  await semEstouro(page);
+  await capturar(page, 'mobilidade-3440-previa-ao-vivo', 1200);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('1366: sem a 3ª coluna, o Resumo é a faixa compacta acima das seções, com pendências e "Ver como o aluno vê"', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1366, { conteudo: LONGA });
   await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
@@ -842,12 +892,15 @@ for (const qual of ['plano', 'modelo'] as const) {
         const { naoTratadas, errosDaPagina } = qual === 'plano'
           ? await abrir(page, largura, { conteudo: LONGA, larguraConteudo: preferencia })
           : await abrirModelo(page, largura, { larguraConteudo: preferencia });
-        const grupo = indice(page);
+        // 3440 em Automática (linha a partir de 2300 px, 08/12): índice e Resumo empilhados em 320 à esquerda e a prévia do
+        // aluno em 460 à direita; nos outros casos, índice 260 | editor | Resumo 320.
+        const aoVivo = largura === 3440 && preferencia === 'AUTOMATICA';
+        const grupo = aoVivo ? page.getByTestId('coluna-indice-e-resumo') : indice(page);
         await expect(async () => {
           const m = await medirArea(page);
           const i = (await grupo.boundingBox())!;
           const editor = (await page.locator('[id^="secao-"]').first().boundingBox())!;
-          const coluna = page.getByTestId('coluna-resumo-mobilidade');
+          const coluna = page.getByTestId(aoVivo ? 'coluna-previa-mobilidade' : 'coluna-resumo-mobilidade');
           const r = (await coluna.count()) ? await coluna.boundingBox() : null;
           const direitaDasColunas = r ? r.x + r.width : editor.x + editor.width;
           // Plano: o grupo dos botões da barra; modelo: as ações no cabeçalho único (o "Salvar modelo" é o último).
@@ -857,9 +910,9 @@ for (const qual of ['plano', 'modelo'] as const) {
           expect(Math.abs(m.bloco.largura - Math.min(m.area, TETO_DO_BLOCO[preferencia]))).toBeLessThanOrEqual(1);
           expect(Math.abs(m.margemEsquerda - m.margemDireita)).toBeLessThanOrEqual(1);
           expect(Math.abs(i.x - m.bloco.x)).toBeLessThanOrEqual(1);
-          expect(Math.round(i.width)).toBe(260);
+          expect(Math.round(i.width)).toBe(aoVivo ? 320 : 260);
           expect(Math.abs(editor.x - (i.x + i.width) - 24)).toBeLessThan(2);
-          if (r) expect(Math.round(r.width)).toBe(320);
+          if (r) expect(Math.round(r.width)).toBe(aoVivo ? 460 : 320);
           expect(Math.abs(m.bloco.x + m.bloco.largura - direitaDasColunas)).toBeLessThan(1.5);
           expect(Math.abs(ultimoBotao - direitaDasColunas)).toBeLessThanOrEqual(2);
           // A 3ª coluna da faixa larga em diante (1920 com o menu aberto), também em Limitada (a regra do treino).
@@ -1089,11 +1142,14 @@ for (const largura of [1366, 1920, 2560, 3440] as const) {
       await expect(page.getByText('Vídeo adicionado', { exact: true })).toHaveCount(1);
       await expect(page.getByRole('img', { name: 'Miniatura do vídeo do item 1' })).toBeVisible();
       await foto('item-aberto');
-      const ver = largura >= 1920 ? page.getByTestId('coluna-resumo-mobilidade') : page.getByTestId('faixa-resumo-mobilidade');
-      await ver.getByRole('button', { name: 'Ver como o aluno vê' }).click();
-      await expect(page.getByRole('dialog', { name: 'Como o aluno vê' }).getByTestId('previa-da-mobilidade')).toBeVisible();
-      await page.waitForTimeout(400);
-      await foto('ver-como-aluno');
+      // Em 3440 a prévia do aluno já está na 3ª coluna (não há "Ver como o aluno vê").
+      if (largura < 3440) {
+        const ver = largura >= 1920 ? page.getByTestId('coluna-resumo-mobilidade') : page.getByTestId('faixa-resumo-mobilidade');
+        await ver.getByRole('button', { name: 'Ver como o aluno vê' }).click();
+        await expect(page.getByRole('dialog', { name: 'Como o aluno vê' }).getByTestId('previa-da-mobilidade')).toBeVisible();
+        await page.waitForTimeout(400);
+        await foto('ver-como-aluno');
+      }
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
