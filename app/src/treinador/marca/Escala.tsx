@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { elementoDaWeb } from '../painel/edicao/tipos';
-import { escalaParaCaber } from './arranjoDaMarca';
+import { escalaParaCaber } from '../../dominio/arranjoDaMarca';
 
 /**
  * Desenho da prévia: fora do toque, do Tab e do leitor de tela (`inert` no DOM, como a `PreviaDaMobilidade`, mais

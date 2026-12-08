@@ -18,9 +18,11 @@ export const idDasAcoesDaTag = (id: string) => `acoes-da-tag-${id}`;
 export const enderecoDosAlunosDaTag = (id: string) => ({ pathname: '/treinador/alunos' as const, params: { tag: id, meus: 'false', situacao: 'TODOS' } });
 
 /**
- * Uma linha da lista de tags (28/11): o chip, "N alunos" (link para Alunos filtrado) e o ⋯. Tocar no chip ou no vazio da
- * linha escolhe a tag (botão com `aria-current` na escolhida e `aria-controls` para o painel); o link e o ⋯ são irmãos
- * do botão, nunca filhos. A escolhida tem a seleção neutra (`sobre` + contorno `bordaCampo`); o mouse em cima acende.
+ * Um item da grade de tags (28/11; item compacto com contorno em 08/12, regra "sem faixa vazia": a pílula, "N alunos" e o ⋯
+ * ficam juntos num item de ~300 px e a lista ganha colunas, em vez de uma linha larga com o vazio no meio): o chip, "N alunos"
+ * (link para Alunos filtrado) e o ⋯. Tocar no chip ou no vazio do item escolhe a tag (botão com `aria-current` na escolhida e
+ * `aria-controls` para o painel); o link e o ⋯ são irmãos do botão, nunca filhos. O contorno é o `divisor`; a escolhida tem a
+ * seleção neutra (`sobre` + contorno `bordaCampo`); o mouse em cima acende.
  */
 export function LinhaDaTag({ tag, escolhida, ocupado, aoEscolher, aoAbrirAcoes }: {
   tag: TagDaConsultoria; escolhida: boolean; ocupado: boolean; aoEscolher: () => void;
@@ -34,7 +36,7 @@ export function LinhaDaTag({ tag, escolhida, ocupado, aoEscolher, aoAbrirAcoes }
     : null;
   return (
     <View role="listitem" {...realce}
-      style={[estilos.linha, { backgroundColor: escolhida || aceso ? cores.sobre : 'transparent', borderColor: escolhida ? cores.bordaCampo : 'transparent' }]}>
+      style={[estilos.linha, { backgroundColor: escolhida || aceso ? cores.sobre : 'transparent', borderColor: escolhida ? cores.bordaCampo : cores.divisor }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Tag ${tag.nome}`} aria-current={escolhida ? 'true' : undefined}
         {...(Platform.OS === 'web' ? { 'aria-controls': ID_DO_PAINEL_DA_TAG } : null)}
         onPress={aoEscolher} style={estilos.escolher}>
@@ -56,9 +58,9 @@ export function LinhaDaTag({ tag, escolhida, ocupado, aoEscolher, aoAbrirAcoes }
 }
 
 const estilos = StyleSheet.create({
-  // Contorno de 1 px sempre (transparente fora da escolhida): a linha não pula ao escolher.
+  // Contorno de 1 px sempre (o `divisor` fora da escolhida): o item não pula ao escolher.
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2), paddingLeft: espaco(1.5), paddingRight: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, minHeight: ALVO_TOQUE + espaco(1) },
-  // O botão ocupa o vazio da linha até o link: tocar em qualquer lugar à esquerda escolhe a tag.
+  // O botão ocupa o vazio do item até o link: tocar em qualquer lugar à esquerda escolhe a tag.
   escolher: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', borderRadius: RAIO_CONTROLE },
   // Em linha: o `alignSelf` da pílula vale na vertical (topo desta caixa, da altura dela) e o nome longo encolhe e corta.
   chip: { flexDirection: 'row', flexShrink: 1, minWidth: 0 },

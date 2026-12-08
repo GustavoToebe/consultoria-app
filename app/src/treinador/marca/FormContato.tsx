@@ -18,7 +18,8 @@ import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { RedesSociais } from '../../ui/RedesSociais';
 import { Texto } from '../../ui/Texto';
-import { LARGURA_DO_FORMULARIO_DO_CONTATO } from './arranjoDaMarca';
+import { colunasDoContato } from '../../dominio/arranjoDaMarca';
+import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
 import { PreviaDoContato } from './PreviaDoContato';
 import { RodapeDeSalvar } from './RodapeDeSalvar';
@@ -74,8 +75,8 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
     campoDoWhatsApp.current?.focus();
   };
 
-  const formulario = (
-    <>
+  const cartoes: CartaoDoFormulario[] = [
+    { chave: 'whatsapp', peso: 20, porCima: dicaAberta, conteudo: (
       <Cartao titulo="Como o aluno fala com você" descricao="Opcional. Vazio, o botão não aparece para o aluno." style={dicaAberta ? estilos.porCima : null}>
         <View style={estilos.campoDoWhatsApp}>
           <View style={estilos.rotuloComDica}>
@@ -97,7 +98,11 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
           </View>
         </View>
       </Cartao>
+    ) },
+    { chave: 'emails', peso: 32, conteudo: (
       <Cartao titulo="E-mails do app" descricao="De quem o lembrete de cobrança e o convite de equipe parecem vir.">
+        {/* Os dois campos lado a lado quando o cartão comporta (cada um com 320 ou mais); senão, um embaixo do outro. */}
+        <View style={estilos.campos}>
         <View style={estilos.campoMedio}>
           <Campo rotulo="Nome que aparece nos e-mails" valor={contato.emailRemetenteNome} aoMudar={mudarContato('emailRemetenteNome')}
             erro={problemas.emailRemetenteNome ?? campos.emailRemetenteNome} autoComplete="off" maxLength={NOME_DO_REMETENTE_MAXIMO}
@@ -110,21 +115,24 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
             autoComplete="email" spellCheck={false} maxLength={RESPONDER_PARA_MAXIMO} placeholder={usuario?.email || undefined}
             ajuda="Quem responde ao lembrete de cobrança ou ao convite de equipe escreve para este e-mail." />
         </View>
+        </View>
       </Cartao>
+    ) },
+    { chave: 'redes', peso: 17, conteudo: (
       <Cartao titulo="Redes sociais" descricao="O aluno vê as preenchidas na Conta, como botões que abrem fora do app. Use @usuário ou o link do perfil; no site, o link completo.">
-        <View style={estilos.campoMedio}>
+        <View style={estilos.redes}>
           <RedesSociais modo="edicao" redesPermitidas={REDES_DA_CONSULTORIA} valores={redes} aoMudar={setRedes} erros={errosDasRedes} />
         </View>
       </Cartao>
-    </>
-  );
+    ) },
+  ];
 
   return (
     <ComPrevia
-      largura={LARGURA_DO_FORMULARIO_DO_CONTATO}
-      formulario={formulario}
-      previa={(arranjo) => (
-        <PreviaDoContato marca={consultoria.marca} temWhatsApp={!!linkDoWhatsApp} redes={redes} arranjo={arranjo}
+      colunas={colunasDoContato}
+      cartoes={cartoes}
+      previa={(arranjo, colunas) => (
+        <PreviaDoContato marca={consultoria.marca} temWhatsApp={!!linkDoWhatsApp} redes={redes} arranjo={arranjo} colunas={colunas}
           remetente={problemas.emailRemetenteNome ? consultoria.marca.nome : remetenteDosEmails(contato.emailRemetenteNome, consultoria.marca.nome)}
           responderPara={problemas.emailResponderPara ? '' : contato.emailResponderPara} />
       )}
@@ -146,7 +154,10 @@ const estilos = StyleSheet.create({
   // A mesma altura da caixa do campo (44), para o +55 ficar na linha do texto digitado.
   pais: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 44 },
   whatsapp: { width: 240, maxWidth: '100%', flexShrink: 1 },
-  campoMedio: { maxWidth: 480 },
+  campos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(2) },
+  // Cada campo com 320 ou mais; divide a linha com o vizinho e para em 480, o teto de antes (campo isolado tem teto; em 1280 nada muda).
+  campoMedio: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 480 },
+  redes: { maxWidth: 480 },
   // O `Cartao` com título corta o que passa da borda (`overflow: hidden`); com o balão aberto, não corta.
   porCima: { zIndex: 2, overflow: 'visible' },
 });

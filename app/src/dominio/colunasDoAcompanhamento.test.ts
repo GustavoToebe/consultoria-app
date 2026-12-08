@@ -1,5 +1,5 @@
 import {
-  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, CICLO_MINIMO, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA,
+  AREA_DAS_DUAS_COLUNAS, AREA_DAS_TRES_COLUNAS, CICLO_MINIMO, colunasDoAcompanhamento, fasesPorLinha, LARGURA_DA_PREVIA, previaDeTodasAsFases,
 } from './colunasDoAcompanhamento';
 
 describe('colunasDoAcompanhamento', () => {
@@ -33,6 +33,22 @@ describe('colunasDoAcompanhamento', () => {
       expect(c.ciclo).toBeGreaterThanOrEqual(CICLO_MINIMO);
       expect(c.esquerda + c.ciclo + c.previa + 48).toBe(l);
     }
+  });
+});
+
+describe('previaDeTodasAsFases', () => {
+  it('só nas três colunas com o ciclo de uma fase por linha (de 1308 a 1511 de área): as quatro fases na prévia', () => {
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(708, true))).toBe(false);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1307, true))).toBe(false);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1308, true))).toBe(true);
+    // 1920 de janela dentro de Configurações (~1332 com o menu aberto, ~1500 recolhido).
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1332, true))).toBe(true);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1500, true))).toBe(true);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1511, true))).toBe(true);
+    // Ciclo de 564: a grade de 520 já põe as fases 2 × 2 e o cartão fica baixo.
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1512, true))).toBe(false);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(1940, true))).toBe(false);
+    expect(previaDeTodasAsFases(colunasDoAcompanhamento(2788, true))).toBe(false);
   });
 });
 
