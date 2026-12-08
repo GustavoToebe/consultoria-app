@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PainelTreinador, ReengajamentoConfiguracao } from '../src/api/tipos';
-import { LARGURA_FORMULARIO } from '../src/tema/tokens';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
@@ -315,12 +314,13 @@ for (const largura of [1920, 2560]) {
   });
 }
 
-test('1280 px: uma coluna, como antes, com o bloco colado à lista e a prévia embaixo do texto', async ({ page }) => {
+test('1280 px: uma coluna que ocupa a área toda, com o bloco colado à lista e a prévia embaixo do texto', async ({ page }) => {
   const api = await abrir(page, { largura: 1280 });
   await expect(previa(page)).toBeVisible();
   const c = await caixas(page);
   expect(c.bloco.x - c.lista).toBeLessThanOrEqual(RECUO + 1);
-  expect(c.bloco.width).toBeLessThanOrEqual(LARGURA_FORMULARIO + 1);
+  // Sem teto (regra "sem faixa vazia", 07/12): o bloco vai até o respiro da borda direita da janela.
+  expect(1280 - (c.bloco.x + c.bloco.width)).toBeLessThanOrEqual(48);
   expect(Math.abs(c.previa.x - c.texto.x)).toBeLessThanOrEqual(1);
   expect(c.previa.y).toBeGreaterThanOrEqual(c.texto.y + c.texto.height);
   expect(api.errosDaPagina).toEqual([]);

@@ -4,7 +4,6 @@ import type { ReengajamentoConfiguracao } from '../src/api/tipos';
 import {
   colunasComPrevia, LARGURA_MINIMA_COM_PREVIA, PREVIA_MINIMA, VAO_DA_PRINCIPAL,
 } from '../src/dominio/arranjoPrincipalComApoio';
-import { LARGURA_FORMULARIO } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
@@ -122,13 +121,14 @@ for (const largura of [1850, 1920, 2560, 3440]) {
   });
 }
 
-test('1280 px: a área do item não comporta as duas colunas; uma coluna de 640 colada à lista, prévia embaixo, e salvar', async ({ page }) => {
+test('1280 px: a área do item não comporta as duas colunas; uma coluna que ocupa a área toda, colada à lista, prévia embaixo, e salvar', async ({ page }) => {
   const api = await abrir(page, 1280);
   await expect(async () => {
     const m = await medidas(page);
     expect(m.area.largura).toBeLessThan(LARGURA_MINIMA_COM_PREVIA);
     expect(m.bloco.x - m.lista).toBeLessThanOrEqual(RECUO_MAXIMO + TOL);
-    expect(m.bloco.width).toBeLessThanOrEqual(LARGURA_FORMULARIO + TOL);
+    // Sem teto (regra "sem faixa vazia", 07/12): o bloco chega à borda direita da área útil.
+    expect(m.area.x + m.area.largura - (m.bloco.x + m.bloco.width)).toBeLessThanOrEqual(TOL);
     expect(Math.abs(m.previa.x - m.texto.x)).toBeLessThanOrEqual(TOL);
     expect(m.previa.y).toBeGreaterThanOrEqual(m.texto.y + m.texto.height);
   }).toPass();
