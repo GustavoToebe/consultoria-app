@@ -1197,7 +1197,9 @@ Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monito
 3. **Área larga ganha colunas.** Prévia ao lado, índice, lista + detalhe, grade de cartões, colunas empilhadas
    (`ui/Alvenaria`), colunas independentes do Início (`ColunasDoInicio`). Nunca elementos esticados.
 4. **Exceções (só estas).** Telas públicas sem menu (entrar, convite, inscrição, anamnese por link) e modais, folhas e
-   diálogos podem centralizar e ter largura própria. No guarda, cada exceção tem motivo numa lista explícita.
+   diálogos podem centralizar e ter largura própria. Texto corrido de leitura (Termos e privacidade) mantém a largura de
+   leitura, ~80 caracteres por linha: exceção só da sobra, a checagem de vazamento lateral vale. No guarda, cada exceção
+   tem motivo numa lista explícita (além dessas, só os redirecionamentos).
 
 **Base comum.** `ui/painelDoTreinador` (contexto posto por `app/treinador/_layout`) avisa a `Tela`, o `TelaDoEditor` e a
 `BarraDaEdicao`; `larguraMaximaDoConteudo(largura, modo, noPainel)` ignora a `largura` declarada no painel, e só o modo
@@ -1209,10 +1211,10 @@ e Geral em colunas empilhadas (1 a 3 por largura, cada uma com no mínimo ~480).
 (`colunasComPrevia`): principal 1,2 e prévia 1 (mínimo 360), o bloco é a largura toda. Revisão da atualização e Números
 sem teto. Início em colunas independentes: o próximo cartão vai para a coluna mais baixa (ordem de prioridade
 preservada), cada cartão tem a altura do conteúdo e o vão vertical entre cartões da mesma coluna é só o espaçamento do
-tema; o celular tem 1 coluna.
+tema; 2 colunas desde ~900 px de área e 1 só no celular ou estreito.
 
-**Guarda.** `app/e2e/sem-faixa-vazia.spec.ts` abre cada rota do painel (API simulada, dados fictícios) nas três
-resoluções, menu aberto e recolhido, mede a sobra à esquerda e à direita e falha se passar de respiro + 16 px; compara a
+**Guarda.** `app/e2e/sem-faixa-vazia.spec.ts` abre cada rota do painel (API simulada, dados fictícios) nas cinco
+resoluções (1280×720, 1366×768, 1920×1080, 2560×1080 e 3440×1440), menu aberto e recolhido, mede a sobra à esquerda e à direita e falha se passar de respiro + 16 px; compara a
 lista de rotas com o expo-router e falha se rota nova não tiver entrada. `sem-faixa-vazia-inicio.spec.ts` confere o Início
 na vertical (vão entre cartões da mesma coluna ≤ espaçamento padrão; diferença entre a coluna mais alta e a mais baixa ≤
 o maior cartão) com poucos dados, muitos dados e cartões vazios. Rota nova do painel entra nas listas do guarda.
