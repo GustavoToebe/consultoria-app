@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CalendarDays } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import {
   alternarAgendaOculta, alturaDoRestoDaLateral, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, mesesNoMiniCalendario, modoDaVisao,
@@ -11,6 +11,7 @@ import {
 import { dicaDaGradeVazia, type TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { hojeEmBrasilia, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
+import { jeitoDaLateral, TOPO_DA_LATERAL_FIXA } from '../../dominio/lateralDaAgenda';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type FiltrosDaAgenda, lerFiltrosDaAgenda, semOFiltroDaAgenda,
   SO_OS_MEUS, TODA_A_EQUIPE,
@@ -225,6 +226,10 @@ export default function AgendaDoTreinador() {
       <LinkTexto texto="Ver atrasadas" href={caminhoListaAtualizacoes('ATRASADAS', meus)} />
     </View>
   </SecaoDaLateral> : null;
+  // Sem faixa vazia embaixo das colunas (09/12): Dia e Semana esticam a lateral até a base da grade; Mês e Ano a deixam fixa ao rolar.
+  const restoDaLateral = alturaDoRestoDaLateral(cal.painelDeAgendas.length, !!cal.atrasadas);
+  const mesesNoMini = mesesNoMiniCalendario(alturaDaJanela, restoDaLateral);
+  const jeito = jeitoDaLateral(visao, alturaDaJanela, mesesNoMini, restoDaLateral);
   const painel = cal.painelDeAgendas.length ? <PainelDeAgendas agendas={cal.painelDeAgendas} pessoais={cal.agendas} carregando={cal.agendasCarregando}
     podeAlterar={podeAlterar} aoAlternar={alternar} aoMudar={() => { cal.recarregarAgendas(); cal.recarregarEventos(); }} /> : null;
 
@@ -275,11 +280,10 @@ export default function AgendaDoTreinador() {
       {largura === 0 ? null : (
         <View style={lateral ? estilos.colunas : undefined}>
           {lateral ? (
-            <View testID="lateral-da-agenda" style={estilos.lateral}>
+            <View testID="lateral-da-agenda" style={[estilos.lateral, jeito === 'estica' ? estilos.cheio : jeito === 'gruda' ? LATERAL_FIXA : null]}>
               {menuCriar(true)}
               {/* Sem faixa vazia (08/12): o que sobra da altura da janela embaixo das agendas vira os mini meses seguintes. */}
-              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData}
-                meses={mesesNoMiniCalendario(alturaDaJanela, alturaDoRestoDaLateral(cal.painelDeAgendas.length, !!cal.atrasadas))} />
+              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData} meses={mesesNoMini} esticar={jeito === 'estica'} />
               {painel}
               {atrasadas}
             </View>
@@ -334,11 +338,19 @@ function SeletoresDaAgenda({ filtros, aoMudar, opcoesDeResponsavel, comSituacao 
   </>;
 }
 
+/**
+ * Mês e Ano: a lateral fica fixa no topo ao rolar o mês ou o ano (`jeitoDaLateral`). `position: sticky` existe no
+ * react-native-web (CSS), não no tipo do React Native (o mesmo jeito do `PainelDoItemNaPagina`).
+ */
+const LATERAL_FIXA = (Platform.OS === 'web' ? { position: 'sticky', top: TOPO_DA_LATERAL_FIXA, zIndex: 1 } : {}) as unknown as ViewStyle;
+
 const estilos = StyleSheet.create({
+  // `flex-start`: a lateral fixa (Mês e Ano) não estica até a altura do ano; a principal estica sempre (`principal`).
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   // F20: lateral compacta (272 px, seções com 16 px entre si); o resto da largura é da grade.
   lateral: { width: LARGURA_DA_LATERAL, gap: espaco(2) },
-  principal: { flex: 1, minWidth: 0, gap: espaco(2) },
+  // Vai até a base da linha: a grade, o mês e o ano dentro dela crescem quando a lateral é a coluna mais alta.
+  principal: { flex: 1, minWidth: 0, gap: espaco(2), alignSelf: 'stretch' },
   painelDaFolha: { gap: espaco(3) },
   cheio: { alignSelf: 'stretch' },
   atrasadas: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },

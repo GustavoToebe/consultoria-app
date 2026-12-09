@@ -116,8 +116,10 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
         </View>
       ) : null}
 
-      <View>
-      <ScrollView ref={rolagem} style={{ height: alturaDaJanela }} contentContainerStyle={estilos.corpo}>
+      {/* A janela da rolagem parte da altura da janela e cresce até a base da coluna (a lateral da Agenda mais alta; sem faixa
+          vazia embaixo das colunas, 09/12), no máximo o dia inteiro. */}
+      <View style={estilos.cresce}>
+      <ScrollView ref={rolagem} style={{ flexBasis: alturaDaJanela, flexGrow: 1, flexShrink: 0, maxHeight: altura }} contentContainerStyle={estilos.corpo}>
         <View style={[estilos.calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 ? null : (
             <Texto key={h} variante="pequeno" numerico cor={cores.textoSuave}
@@ -212,7 +214,9 @@ function ItemDeDiaInteiro({ item, hoje, meus, aoAbrir, aoRotulo, escolhido }: { 
 }
 
 const estilos = StyleSheet.create({
-  moldura: { borderRadius: RAIO, overflow: 'hidden' },
+  // Cresce na coluna principal da Agenda quando a lateral é mais alta (fora da linha com a lateral, nada sobra para crescer).
+  moldura: { borderRadius: RAIO, overflow: 'hidden', flexGrow: 1 },
+  cresce: { flexGrow: 1 },
   linha: { flexDirection: 'row', borderBottomWidth: 1 },
   faixa: { borderBottomWidth: LINHA_DA_FAIXA },
   calha: { width: LARGURA_DAS_HORAS, flexShrink: 0 },
