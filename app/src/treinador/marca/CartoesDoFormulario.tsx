@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { colunasDaAlvenaria, posicoesDaAlvenaria } from '../../dominio/alvenaria';
+import { colunasDaAlvenaria } from '../../dominio/alvenaria';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 export interface CartaoDoFormulario {
@@ -14,38 +14,37 @@ export interface CartaoDoFormulario {
 }
 
 /**
- * Os cartões do formulário das telas da consultoria (Marca e Contato) em colunas empilhadas (08/12): a mesma conta da
- * `ui/Alvenaria` (`dominio/alvenaria`: cada cartão vai para a coluna mais baixa e fica logo abaixo do de cima), com o número
- * de colunas mandado por quem usa (a regra da tela decide junto com a largura da prévia, `colunasDaMarca`) e a camada do
- * cartão com balão aberto. Os cartões ficam no DOM na ordem dada, só posicionados por cima: o Tab e o leitor de tela seguem
- * a ordem lógica, e passar de uma para duas colunas não remonta campo nenhum (a mesma árvore). Com uma coluna é uma pilha
- * comum, visível desde o primeiro quadro; em duas, só aparece depois de medir todos (nenhum quadro de cartões sobrepostos).
+ * Os cartões do formulário das telas da consultoria (Marca e Contato) em colunas (08/12): cada cartão vai para a coluna mais
+ * baixa pelo `peso` (`dominio/alvenaria`, a mesma conta da `ui/Alvenaria`), com o número de colunas mandado por quem usa
+ * (a regra da tela decide junto com a largura da prévia, `colunasDaMarca`). Desde 09/12 são colunas de verdade (flex), não
+ * cartões posicionados por cima: o último cartão de cada coluna cresce até a base da linha (`flexGrow`) quando a linha é mais
+ * alta que ele (a prévia ao lado, `ComPrevia` com `esticar`), e nenhuma coluna termina antes das outras. O conteúdo estica
+ * junto se o cartão pedir (`Cartao` com `style={{ flexGrow: 1 }}`). A ordem do Tab e do leitor de tela é a das colunas (de
+ * cima para baixo, da esquerda para a direita), a mesma da leitura; ao passar de uma para duas colunas, os cartões que
+ * mudam de coluna são montados de novo (só ao redimensionar a janela; o que foi digitado fica, é estado de quem usa).
  */
 export function CartoesDoFormulario({ colunas, vao, cartoes }: { colunas: number; vao: number; cartoes: readonly CartaoDoFormulario[] }) {
   const { largura, aoMedir } = useFaixaDeLargura();
-  const [medidas, setMedidas] = useState<Readonly<Record<string, { largura: number; altura: number }>>>({});
-  const emColunas = colunas > 1 && largura > 0;
-  const coluna = colunasDaAlvenaria(cartoes.map((c) => c.peso), emColunas ? colunas : 1);
-  // O `- 1` é o da `Grade`: na web o onLayout arredonda a largura e a última coluna passaria meio pixel da borda.
-  const celula = (largura - 1 - vao * (colunas - 1)) / colunas;
-  // Só vale a altura medida na largura atual da coluna (a da pilha, ou de antes de redimensionar, empilharia errado).
-  const alturas = cartoes.map((c) => {
-    const m = medidas[c.chave];
-    return m && Math.abs(m.largura - celula) < 1 ? m.altura : undefined;
-  });
-  const { topos, altura } = posicoesDaAlvenaria(coluna, alturas.map((a) => a ?? 0), colunas, vao);
-  const medir = (chave: string) => (evento: LayoutChangeEvent) => {
-    const { width, height } = evento.nativeEvent.layout;
-    setMedidas((atual) => (atual[chave]?.largura === width && atual[chave]?.altura === height ? atual : { ...atual, [chave]: { largura: width, altura: height } }));
-  };
+  // Antes da medida, uma coluna só (visível desde o primeiro quadro).
+  const total = colunas > 1 && largura > 0 ? colunas : 1;
+  const coluna = colunasDaAlvenaria(cartoes.map((c) => c.peso), total);
+  const grupos = Array.from({ length: total }, (_, k) => cartoes.filter((_, i) => coluna[i] === k));
   return (
-    <View testID="cartoes-do-formulario" onLayout={aoMedir} style={emColunas ? { height: altura, opacity: alturas.every((a) => a !== undefined) ? 1 : 0 } : { gap: vao }}>
-      {cartoes.map((c, i) => (
-        <View key={c.chave} onLayout={medir(c.chave)}
-          style={[emColunas ? { position: 'absolute', width: celula, left: coluna[i] * (celula + vao), top: topos[i] } : null, c.porCima ? { zIndex: 2 } : null]}>
-          {c.conteudo}
+    <View testID="cartoes-do-formulario" onLayout={aoMedir} style={[estilos.linha, { gap: vao }]}>
+      {grupos.map((grupo, k) => (
+        <View key={k} style={[estilos.coluna, { gap: vao }, grupo.some((c) => c.porCima) ? estilos.porCima : null]}>
+          {grupo.map((c, i) => (
+            <View key={c.chave} style={[i === grupo.length - 1 ? estilos.ultimo : null, c.porCima ? estilos.porCima : null]}>{c.conteudo}</View>
+          ))}
         </View>
       ))}
     </View>
   );
 }
+
+const estilos = StyleSheet.create({
+  linha: { flexGrow: 1, flexDirection: 'row', alignItems: 'stretch' },
+  coluna: { flex: 1, minWidth: 0 },
+  ultimo: { flexGrow: 1 },
+  porCima: { zIndex: 2 },
+});

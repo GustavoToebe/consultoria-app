@@ -10,7 +10,8 @@ export { ALTURA_DO_CELULAR_COM_LEGENDA } from '../../dominio/arranjoDaMarca';
 
 /**
  * Um celular da prévia, no tamanho fixo do desenho (380 × 640; quem chama reduz com a `Escala`), com as cores FIXAS da
- * paleta mostrada (não as do tema de quem edita). É desenho, lido como uma imagem só (`role=img` com a legenda).
+ * paleta mostrada (não as do tema de quem edita). É desenho, lido como uma imagem só (`role=img` com a legenda). Numa linha
+ * mais alta que o desenho (a `Escala` `esticar` da Marca), o celular fica mais comprido: o conteúdo não muda de tamanho.
  */
 export function Celular({ legenda, descricao, testID, cores, children }: { legenda: string; descricao: string; testID: string; cores: Cores; children: ReactNode }) {
   const { cores: atuais } = useTema();
@@ -27,6 +28,6 @@ export function Celular({ legenda, descricao, testID, cores, children }: { legen
 
 const estilos = StyleSheet.create({
   coluna: { width: LARGURA_DO_CELULAR, gap: espaco(1) },
-  celular: { width: LARGURA_DO_CELULAR, height: ALTURA_DO_CELULAR, borderWidth: 1, borderRadius: 28, overflow: 'hidden', justifyContent: 'space-between' },
+  celular: { width: LARGURA_DO_CELULAR, minHeight: ALTURA_DO_CELULAR, flexGrow: 1, borderWidth: 1, borderRadius: 28, overflow: 'hidden', justifyContent: 'space-between' },
   legenda: { textAlign: 'center', lineHeight: 20 },
 });

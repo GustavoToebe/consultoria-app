@@ -68,8 +68,13 @@ export const RESTO_DA_PREVIA_DO_CONTATO = 460;
 /** O desenho dos celulares não encolhe além disto por causa da altura da janela (abaixo, a página rola). */
 export const ESCALA_MINIMA_DOS_CELULARES = 0.6;
 export const ESCALA_MINIMA_DO_CELULAR_DO_CONTATO = 0.85;
-/** Os cartões do formulário em duas colunas a partir desta largura da coluna dele (dois cartões de 540 e o vão de 16). */
-export const FORMULARIO_EM_DUAS_COLUNAS = 2 * 540 + espaco(2);
+/**
+ * Os cartões do formulário em duas colunas a partir desta largura da coluna dele (09/12: dois cartões de 420 e o vão de 16; antes
+ * 2 × 540). Com as doze fontes, o formulário numa coluna só ficava ~500 px mais alto que a prévia ao lado (1920 × 1080).
+ */
+export const FORMULARIO_EM_DUAS_COLUNAS = 2 * 420 + espaco(2);
+/** A prévia deitada só entra quando ainda sobram ao formulário dois cartões de 540 (a regra de 08/12, que não mudou). */
+export const FORMULARIO_AO_LADO_DA_DEITADA = 2 * 540 + espaco(2);
 /** Coluna das miniaturas (PDF e e-mail) ao lado dos celulares, na prévia deitada. */
 export const MINIATURAS_AO_LADO = { minimo: 420, maximo: 640 } as const;
 
@@ -96,7 +101,7 @@ const escalaPelaAltura = (alturaDaJanela: number, resto: number, minima: number)
  * consegue mostrar e a sobra vai para o formulário, que ganha colunas:
  * - prévia em pé (celulares em cima, miniaturas embaixo): a largura dos dois celulares na escala em que a prévia inteira
  *   cabe na janela (1080 de altura: ~722; 1440: 820), nunca abaixo de 564 (as miniaturas em duas colunas);
- * - formulário em duas colunas de cartões a partir de 1096 de coluna;
+ * - formulário em duas colunas de cartões a partir de 856 de coluna (09/12; era 1096);
  * - prévia deitada (as miniaturas numa coluna de 420 a 640 ao lado dos celulares) quando ainda sobram os 1096 do formulário:
  *   a tela de 3440 fica com formulário em duas colunas e a prévia inteira à vista, as duas com alturas parecidas.
  */
@@ -104,7 +109,7 @@ export function colunasDaMarca(largura: number, alturaDaJanela: number): Colunas
   const livre = Math.floor(largura) - VAO_DA_PREVIA;
   const celularesDeitados = Math.round(PAR_DE_CELULARES.largura * escalaPelaAltura(alturaDaJanela, RESTO_DA_PREVIA_DEITADA, ESCALA_MINIMA_DOS_CELULARES));
   const baseDeitada = RECUO_DO_CARTAO_DA_PREVIA + celularesDeitados + VAO_DOS_CELULARES;
-  const paraAsMiniaturas = livre - FORMULARIO_EM_DUAS_COLUNAS - baseDeitada;
+  const paraAsMiniaturas = livre - FORMULARIO_AO_LADO_DA_DEITADA - baseDeitada;
   if (paraAsMiniaturas >= MINIATURAS_AO_LADO.minimo) {
     const previa = baseDeitada + Math.min(MINIATURAS_AO_LADO.maximo, paraAsMiniaturas);
     return { formulario: livre - previa, previa, colunasDoFormulario: 2, deitada: true, celulares: celularesDeitados };

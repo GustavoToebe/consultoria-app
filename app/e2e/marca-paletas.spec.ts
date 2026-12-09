@@ -79,12 +79,14 @@ for (const temaDoEditor of ['CLARO', 'ESCURO'] as const) {
 for (const largura of [390, 1280]) {
   test(`cor personalizada: o aviso segue a paleta escolhida em ${largura}px`, async ({ page }) => {
     const { errosDaPagina } = await abrirMarca(page, largura);
-    await page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Outra cor/ }).click();
-    // A bolinha # abre o campo do código, com o foco nele.
-    const codigo = page.getByRole('textbox', { name: 'Código da cor' });
-    await expect(codigo).toBeFocused();
+    // "Personalizada" (09/12: o mesmo seletor da cor da tag) abre o seletor com o foco dentro; o código vai no campo HEX.
+    await page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Cor personalizada/ }).click();
+    const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+    await expect(seletor.getByRole('slider', { name: 'Saturação e brilho' })).toBeFocused();
     // visual-ponytail (17/11): com o cartão quase preto do Oceano e do Escuro o azul #3A67B5 já aparece; o Índigo ainda some no Oceano e passa no Escuro.
-    await codigo.fill('#4F46E5');
+    await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#4F46E5');
+    await seletor.getByRole('button', { name: 'Usar a cor #4F46E5' }).click();
+    await expect(seletor).toHaveCount(0);
     const aviso = page.getByTestId('aviso-marca-apagada-na-paleta');
     await expect(aviso).toHaveCount(0);
 
@@ -110,16 +112,15 @@ for (const largura of [390, 1280]) {
     const grupo = page.getByRole('radiogroup', { name: 'Cor da marca' });
     const radios = grupo.getByRole('radio');
     await expect(radios).toHaveCount(13);
-    await expect(radios.last()).toHaveAccessibleName(/^Outra cor/);
-    // A marca de teste (#B91C1C) não é de paleta: abre na personalizada, com o código à vista, e lembra o vermelho de erro.
+    // A marca de teste (#B91C1C) não é de paleta: abre na personalizada, com a cor no nome, e lembra o vermelho de erro.
+    await expect(radios.last()).toHaveAccessibleName('Cor personalizada: #B91C1C');
     await expect(radios.last()).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('textbox', { name: 'Código da cor' })).toHaveValue('#B91C1C');
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toBeVisible();
     const verde = grupo.getByRole('radio', { name: 'Verde', exact: true });
     await verde.click();
     await expect(verde).toHaveAttribute('aria-checked', 'true');
     await expect(radios.last()).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByRole('textbox', { name: 'Código da cor' })).toHaveCount(0);
+    await expect(radios.last()).toHaveAccessibleName('Cor personalizada');
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toHaveCount(0);
     await grupo.getByRole('radio', { name: 'Vermelho intenso', exact: true }).click();
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toBeVisible();

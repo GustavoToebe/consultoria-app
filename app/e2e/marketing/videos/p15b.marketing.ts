@@ -39,16 +39,18 @@ test('P15b - Fonte do nome', async ({ page }) => {
   await expect(page.getByText('Logo removida. O nome da consultoria aparece no lugar.')).toBeVisible();
   await expect(page.getByText('Logo removida. O nome da consultoria aparece no lugar.')).toBeHidden({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Enviar logo' })).toBeVisible();
-  await page.getByRole('radio', { name: /^Outra cor/ }).click();
-  const campoCor = page.getByRole('textbox', { name: 'Código da cor' });
+  await page.getByRole('radio', { name: /^Cor personalizada/ }).click();
+  const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+  const campoCor = seletor.getByRole('textbox', { name: 'Código HEX' });
   await campoCor.fill(COR_NOVA_P15);
   await expect(campoCor).toHaveValue(COR_NOVA_P15);
-  await campoCor.blur();
+  await seletor.getByRole('button', { name: /^Usar a cor / }).click();
+  await expect(seletor).toHaveCount(0);
   await page.mouse.move(1900, 1070);
 
   const fontes = page.getByRole('radiogroup', { name: 'Fonte do nome' });
-  const padrao = fontes.getByRole('radio', { name: /Padrão \(Geist\)$/ });
-  const esportiva = fontes.getByRole('radio', { name: /Esportiva, alta$/ });
+  const padrao = fontes.getByRole('radio', { name: /fonte Padrão$/ });
+  const esportiva = fontes.getByRole('radio', { name: /fonte Alta$/ });
   await expect(padrao).toHaveAttribute('aria-checked', 'true');
   // O nome da prévia: o texto "Consultoria Aurora" dentro da prévia (topo do Início do aluno e da tela de entrar).
   const nomesNaPrevia = previa.getByText('Consultoria Aurora', { exact: true });
