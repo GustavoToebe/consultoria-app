@@ -67,13 +67,13 @@ it('volume e séries mudam ao marcar, editar e desmarcar; sem carga e cardio con
   expect(falado(r)).toContain('0 séries feitas');
 });
 
-it('feeder e aquecimento ficam fora do volume pela metodologia da versão do treino (08/12), mas contam como série feita', () => {
+it('feeder e aquecimento ficam fora do volume e das séries pela metodologia da versão do treino (08/12)', () => {
   mockPacote = { pacote: { configuracao: { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }, treino: { versaoId: 'v', conteudo: {} } } };
   const com = { uid: 's1', exercicios: [exercicio('agacho', { series: [serie('f', { tipo: 'FEEDER' }), serie('w', { tipo: 'WARM_UP' }), serie('t', { tipo: 'WORKING' })] })] };
   let r!: ReactTestRenderer;
   act(() => { r = create(<ResumoAoVivo versaoId="v" sessao={com} data="2026-11-30" hoje="2026-11-30" registroDe={(uid) => ({ f: feito(null, 10), w: feito(20, 12), t: feito(80, 8) })[uid]} />); });
   expect(falado(r)).toContain('Volume: 640 kg');
-  expect(falado(r)).toContain('3 séries feitas');
+  expect(falado(r)).toContain('1 série feita');
 });
 
 it('em libras, o total convertido uma vez (a carga do registro é sempre kg)', () => {

@@ -43,7 +43,7 @@ export function ResumoAoVivo({ versaoId, sessao, data, hoje, registroDe }: Props
   const treino = pacote?.pacote.treino;
   const metodologia = treino ? configDoTreino(treino.conteudo, pacote.pacote.configuracao ?? { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }).metodologia : null;
   const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
-  const series = seriesMarcadas(sessao, registroDe);
+  const series = seriesMarcadas(sessao, registroDe, metodologia);
   const itens = [
     { rotulo: 'Duração', valor: textoDaDuracaoAoVivo(duracao), falado: duracao === null ? 'Duração do treino: ainda não começou' : `Duração do treino: ${duracaoFalada(duracao)}`, tempo: true },
     { rotulo: 'Volume', valor: volume, falado: `Volume: ${volume === '—' ? 'sem carga registrada' : volume}`, tempo: false },

@@ -190,7 +190,7 @@ describe('totais só com as séries de trabalho (SO_TRABALHO)', () => {
   };
   const de = (uid: string) => registros[uid];
 
-  it('TODAS explícito segue igual: todas as marcadas contam; sem a metodologia o volume também (não há papel para excluir)', () => {
+  it('TODAS explícito segue igual: todas as marcadas contam; sem a metodologia o volume e as séries também (não há papel para excluir)', () => {
     expect(seriesMarcadas(sessao, de)).toBe(10);
     expect(seriesMarcadas(sessao, de, metodologia, 'TODAS')).toBe(10);
     const todas = 240 + 200 + 400 + 600 + 150 + 350 + 250;
@@ -198,10 +198,10 @@ describe('totais só com as séries de trabalho (SO_TRABALHO)', () => {
     expect(volumeDaSessao(sessao, de, metodologia, 'TODAS')).toEqual({ valor: todas, completo: true });
   });
 
-  // Reunião de 08/12 (Gustavo): o padrão do volume da sessão passou a tirar feeder e aquecimento (antes somava tudo).
-  it('com a metodologia, sem passar a opção, o volume tira aquecimento e preparação; top set, back off, cluster e descarga ficam', () => {
+  // Reunião de 08/12 (Gustavo): o padrão do volume e da contagem de séries marcadas tira feeder e aquecimento (antes somava tudo).
+  it('com a metodologia, sem passar a opção, o volume e as séries tiram aquecimento e preparação; top set, back off, cluster e descarga ficam', () => {
     expect(volumeDaSessao(sessao, de, metodologia)).toEqual({ valor: 400 + 600 + 350 + 250, completo: true });
-    expect(seriesMarcadas(sessao, de, metodologia)).toBe(10);
+    expect(seriesMarcadas(sessao, de, metodologia)).toBe(6);
   });
 
   it('aquecimento e preparação (feeder, reconhecimento) saem da contagem e do volume; top set, back off, cluster parcial e descarga ficam', () => {
