@@ -6,6 +6,7 @@ import { colunasPorCelula } from '../dominio/colunasPorCelula';
 import { pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
 import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
+import { CartaoInstalarPwa } from '../pwa/CartaoInstalarPwa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { CLARO, CODIGOS_DA_COR_DE_ACAO, CODIGOS_PALETAS_VISIVEIS, coresDaAcao, ESCURO, espaco, fontes, misturar, NOMES_DA_COR_DE_ACAO, PALETAS, paletaDe, RAIO, RAIO_CONTROLE, type Cores, type FaixaDeLargura } from '../tema/tokens';
@@ -295,6 +296,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       </View>
       {/* Fora da alvenaria: os do aparelho somem na web, e uma peça vazia deixaria um vão. */}
       {extras}
+      <CartaoInstalarPwa />
     </View>
   );
 }
