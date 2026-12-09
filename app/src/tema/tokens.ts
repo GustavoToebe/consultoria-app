@@ -784,10 +784,14 @@ export const PALETA_DA_COR_DE_ACAO: Record<Exclude<CorDeAcao, 'MARCA'>, Record<V
   LARANJA: { escuro: '#FFA94D', claro: '#A0480A', areia: '#A84C0A' },
 };
 
-/** A cor de ação resolvida para o tema em uso: `acao`, `sobreAcao` (texto sobre ela) e `acaoSuave` (fundo a 13%). */
-export function coresDaAcao(opcao: CorDeAcao, cores: Pick<Cores, 'superficie'>, variante: VarianteDoTema, marca: string): Pick<Cores, 'acao' | 'sobreAcao' | 'acaoSuave'> {
+/**
+ * A cor de ação resolvida para o tema em uso: `acao`, `sobreAcao` (texto sobre ela) e `acaoSuave` (fundo a 13%). `personalizada`
+ * (hex, 09/12) vence a opção pronta e passa pelo mesmo ajuste de contraste.
+ */
+export function coresDaAcao(opcao: CorDeAcao, cores: Pick<Cores, 'superficie'>, variante: VarianteDoTema, marca: string, personalizada?: string | null): Pick<Cores, 'acao' | 'sobreAcao' | 'acaoSuave'> {
   const hex = /^#[0-9a-f]{6}$/i;
-  const base = opcao === 'MARCA' && hex.test(marca.trim()) ? marca.trim() : PALETA_DA_COR_DE_ACAO[opcao === 'MARCA' ? 'INDIGO' : opcao][variante];
+  const base = personalizada && hex.test(personalizada) ? personalizada
+    : opcao === 'MARCA' && hex.test(marca.trim()) ? marca.trim() : PALETA_DA_COR_DE_ACAO[opcao === 'MARCA' ? 'INDIGO' : opcao][variante];
   const alvo = luminancia(cores.superficie) < 0.18 ? '#FFFFFF' : '#000000';
   let acao = base;
   for (let t = 0; t <= 1.0001; t += 0.02) {
