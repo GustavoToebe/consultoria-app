@@ -1,7 +1,8 @@
 # Importação de alimentos e cadastro em massa (e-mails e acesso) — plano de 09/12/2026
 
-**Situação:** só plano. Nada disto está no app. Existe um rascunho de código do passo 1 guardado em
-`importacao-e-cadastros-em-massa-09-12/rascunho-colar-lista.patch` (não aplicado, não revisado).
+**Situação (09/12, noite):** os 4 itens feitos no app e na API, sem push (branch `claude/wonderful-meitner-vc1vm6`).
+Decisões do Gustavo: fazer 1 → 2 → 3 → 4; "Colar lista" casa só pelo nome (nome repetido fica de fora); nunca cria aluno nem
+troca e-mail/telefone existente. Tudo ligado por padrão, sem chave nova. Veja "Entregue" no fim.
 
 ## O problema (Saraiva, 09/12)
 
@@ -89,3 +90,16 @@ texto na Ajuda (`ajuda/conteudo.ts` + `node scripts/guias/gerar.mjs`) e o item n
   caracteres e `TIPO_DO_APELIDO` é 24: conferir se apelido de exercício é recusado hoje) e
   `AlimentosDaImportacaoTest.nomeIgual…` (criar os mocks `doCatalogo` antes do `when`).
 - Achados: o convite já pede e-mail e senha ao aluno (item 4 já existe); nome igual já liga sozinho com a biblioteca.
+
+## Entregue (09/12)
+
+| # | O que ficou | Onde |
+|---|---|---|
+| 1 | Folha "Colar lista" (rascunho aplicado) com "Gerar links de convite (N)" para quem veio sem e-mail | `app/src/treinador/alunos/FolhaColarLista.tsx`, `app/src/dominio/colarListaDeAlunos.ts` (+ teste), botão em `app/src/app/treinador/alunos/index.tsx` |
+| 2 | "Usar …" com `referenciaId` e "Aceitar todas as sugestões" gravam o apelido | `PainelImportacaoAssistida.responderDaLinha`, `ImportacaoAssistidaService.aceitarSugestoes` |
+| 2b | **Bug confirmado e corrigido no código** (sem migration): o app manda o tipo da dúvida, e `EXERCICIO_NAO_RECONHECIDO` (25) não cabia em `TIPO_DO_APELIDO` (24): "Corrigir" com "lembrar" num exercício dava 400 `APELIDO_INVALIDO`. Agora grava "EXERCICIO"; `ALIMENTO_NAO_RECONHECIDO` (24) fica igual, para achar os apelidos já gravados | `ImportacaoAssistidaService.tipoDoApelido` (+ unitário e integração) |
+| 3 | Nome inteiro igual ao de um único item do catálogo TACO vira a sugestão única (entra no "Aceitar todas") | `InterpretadorPorRegras.sugerirDoCatalogo`, `AlimentosDaImportacaoTest` |
+| 4 | Já existia: o convite pede e-mail e senha ao aluno; o item 1 oferece os links | `ConviteService.aceitar`, `ConvitesEmLote` |
+
+Ajuda (`ajuda/conteudo.ts`: "Colar lista de alunos" e o parágrafo da importação assistida) e guias regenerados; `AGENTS.md`
+atualizado. Verificações e o que não foi conferido: no relatório da sessão e na mensagem do commit.
