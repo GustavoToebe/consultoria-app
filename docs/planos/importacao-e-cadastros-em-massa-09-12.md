@@ -102,4 +102,13 @@ texto na Ajuda (`ajuda/conteudo.ts` + `node scripts/guias/gerar.mjs`) e o item n
 | 4 | Já existia: o convite pede e-mail e senha ao aluno; o item 1 oferece os links | `ConviteService.aceitar`, `ConvitesEmLote` |
 
 Ajuda (`ajuda/conteudo.ts`: "Colar lista de alunos" e o parágrafo da importação assistida) e guias regenerados; `AGENTS.md`
-atualizado. Verificações e o que não foi conferido: no relatório da sessão e na mensagem do commit.
+atualizado. Commits `a1f3340b` (API), `94037520` (app), `b3efcea5` (docs), sem push.
+
+**Verificações (09/12, worktree local):** `mvn -o test` com `AlimentosDaImportacaoTest` 5/5 e `ImportacaoAssistidaServiceTest`
+38/38; `ImportacaoAssistidaIntegrationTest` 26/26 (Testcontainers, com o teste novo do apelido de exercício); app: typecheck
+ok, lint 0 erros, jest 728 suítes / 17.964 testes; e2e `colar-lista-de-alunos` 4/4 e `lista-alunos-*`, `manutencao-coletiva`,
+`importacao-assistida` 125/125 (porta 8163).
+
+**Não conferido:** `mvn verify` inteiro (JaCoCo e as outras suítes); a suíte e2e inteira; a leitura dos alunos em mais de
+uma página (o e2e devolve todos numa página); o casamento `previa.erros.linha` → linha pronta (N − 2) com recusa real; o app
+nativo (o botão é só web); `guia-aluno.pdf` não foi regravado (os textos mudados são só do treinador).
