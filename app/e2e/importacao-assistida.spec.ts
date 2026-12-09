@@ -855,7 +855,8 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).click();
       await expect(page.getByText('Ficou como: whey iso')).toBeVisible();
       const respostas = api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo);
-      expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado' });
+      // Sugestão sem vínculo com a biblioteca não vai ao dicionário; a que tem vínculo vai (09/12).
+      expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado', salvarNoDicionario: false });
       expect(respostas[1]).toMatchObject({ duvidaId: 'd5', respostaEscolhida: 'whey iso', salvarNoDicionario: false });
       await capturar(page, `importacao-termos-um-toque-${largura}`);
       expect(api.errosDaPagina).toEqual([]);

@@ -1,14 +1,16 @@
 import { Platform } from 'react-native';
 import {
   ACOES_DA_NOTIFICACAO, CANAL_DO_TREINO_EM_ANDAMENTO, CATEGORIAS_DA_NOTIFICACAO, idDaNotificacaoFixa, idDoAvisoDeDescanso,
-  reacaoAoToque, type ConteudoDaNotificacao, type PlanoDeNotificacoes, type ReacaoAoToque, type TipoDaNotificacaoDoTreino,
+  reacaoAoToque, reacaoAoToqueNativo, type ConteudoDaNotificacao, type PlanoDeNotificacoes, type ReacaoAoToque, type TipoDaNotificacaoDoTreino,
 } from '../../dominio/treinoForaDoApp';
 import { carregarNotificacoes } from '../compromissos/lembretes';
+import { mostrarFixaNativa, ouvirToqueNativo, removerFixaNativa } from './nativo';
 
 /**
- * Camada nativa do treino em andamento fora do app (`docs/planos/treino-fora-do-app.md`): apresenta, atualiza e remove a
- * notificação fixa e o aviso de fim do descanso, e entrega o toque. Toda decisão (texto, canal, quando agendar, o que o
- * toque faz) vem de `dominio/treinoForaDoApp`; aqui só o expo-notifications. Nada vai à API nem a log.
+ * Camada nativa do treino em andamento fora do app (`docs/planos/treino-fora-do-app.md`): a fixa (layout próprio, cronômetros
+ * nativos) é do módulo `modules/notificacao-do-treino` (`./nativo`, `docs/planos/notificacao-treino-ao-vivo.md`); o aviso de
+ * fim do descanso e a permissão são do expo-notifications. Toda decisão (texto, canal, quando agendar, o que o toque faz)
+ * vem de `dominio/treinoForaDoApp`. Nada vai à API nem a log.
  */
 
 type Notificacoes = NonNullable<Awaited<ReturnType<typeof carregarNotificacoes>>>;
@@ -26,8 +28,8 @@ const SEM_NOTIFICACAO = 'nenhuma';
 const assinatura = (parte: unknown) => (parte === null ? SEM_NOTIFICACAO : JSON.stringify(parte));
 
 /**
- * Canal da notificação fixa: importância baixa, sem som nem vibração. Também usado por `permissao.ts` (no Android 13 a
- * permissão só é pedida com algum canal criado). Idempotente; a configuração desta id nunca muda.
+ * Canal da notificação fixa: importância baixa, sem som nem vibração (o módulo nativo usa o mesmo id). Também usado por
+ * `permissao.ts` (no Android 13 a permissão só é pedida com algum canal criado). Idempotente; a configuração desta id nunca muda.
  */
 export async function prepararCanalDoTreino(Notifications: Notificacoes): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -51,14 +53,9 @@ async function prepararCanalDoAviso(Notifications: Notificacoes, canal: NonNulla
 // Uma vez por processo e antes de apresentar: sem a categoria registrada a notificação sai sem botões.
 let categorias: Promise<unknown> | null = null;
 function registrarCategorias(Notifications: Notificacoes): Promise<unknown> {
-  categorias ??= Promise.all([
-    Notifications.setNotificationCategoryAsync(CATEGORIAS_DA_NOTIFICACAO.treino, [
-      { identifier: ACOES_DA_NOTIFICACAO.concluirSerie, buttonTitle: 'Concluir série', options: { opensAppToForeground: true } },
-    ]),
-    Notifications.setNotificationCategoryAsync(CATEGORIAS_DA_NOTIFICACAO.fimDoDescanso, [
-      { identifier: ACOES_DA_NOTIFICACAO.proximaSerie, buttonTitle: 'Próxima série', options: { opensAppToForeground: true } },
-      { identifier: ACOES_DA_NOTIFICACAO.mais30, buttonTitle: '+30 s', options: { opensAppToForeground: false } },
-    ]),
+  categorias ??= Notifications.setNotificationCategoryAsync(CATEGORIAS_DA_NOTIFICACAO.fimDoDescanso, [
+    { identifier: ACOES_DA_NOTIFICACAO.proximaSerie, buttonTitle: 'Próxima série', options: { opensAppToForeground: true } },
+    { identifier: ACOES_DA_NOTIFICACAO.mais30, buttonTitle: '+30 s', options: { opensAppToForeground: false } },
   ]).catch((erro) => { categorias = null; throw erro; });
   return categorias;
 }
@@ -77,7 +74,9 @@ function somDoAviso(canal: NonNullable<PlanoDeNotificacoes['fim']>['canal']) {
   return { sound: canal.som || canal.vibracao === null, ...(canal.vibracao ? { vibrate: canal.vibracao } : {}) };
 }
 
+/** A fixa nativa e, por garantia, a do formato antigo (expo-notifications) que um APK anterior pode ter deixado na barra. */
 async function dispensarFixa(Notifications: Notificacoes, usuarioId: string): Promise<void> {
+  removerFixaNativa();
   const id = idDaNotificacaoFixa(usuarioId);
   await Notifications.cancelScheduledNotificationAsync(id);
   await Notifications.dismissNotificationAsync(id);
@@ -103,18 +102,7 @@ async function aplicar(usuarioId: string, plano: PlanoDeNotificacoes, forcar: bo
     visto.fixa = SEM_NOTIFICACAO;
   } else if (permitido && (forcar || visto.fixa !== fixa)) {
     await prepararCanalDoTreino(Notifications);
-    await registrarCategorias(Notifications);
-    await Notifications.scheduleNotificationAsync({
-      identifier: idDaNotificacaoFixa(usuarioId),
-      content: {
-        ...conteudo(plano.fixa, 'treino-fixa'),
-        sound: false,
-        sticky: true,
-        autoDismiss: false,
-        priority: Notifications.AndroidNotificationPriority.LOW,
-      },
-      trigger: { channelId: CANAL_DO_TREINO_EM_ANDAMENTO.id },
-    });
+    mostrarFixaNativa(plano.fixa);
     visto.fixa = fixa;
   } else if (!permitido) {
     await dispensarFixa(Notifications, usuarioId);
@@ -154,7 +142,7 @@ export function aplicarPlanoDeNotificacoes(usuarioId: string, plano: PlanoDeNoti
   return emFila(() => aplicar(usuarioId, plano, opcoes?.forcar === true).catch(() => { aplicado.delete(usuarioId); }));
 }
 
-/** Treino concluído, "Sair" ou preferência desligada: cancela o que está agendado e dispensa o que está na barra, das duas. */
+/** Treino concluído, "Sair" ou preferência desligada: cancela o que está agendado e dispensa o que está na barra, da fixa e do aviso. */
 export function removerNotificacoesDoTreino(usuarioId: string): Promise<void> {
   return emFila(async () => {
     aplicado.delete(usuarioId);
@@ -174,8 +162,13 @@ const chaveDaResposta = (r: Resposta) => `${r.notification.request.identifier}|$
 /**
  * Ouve o toque no corpo e nos botões das notificações do treino (app aberto, em segundo plano ou aberto pelo toque) e
  * chama `aoReagir` com o que o toque faz. Devolve a função que para de ouvir. Sem o módulo (Expo Go no Android), nada.
+ * Os toques da fixa nativa (corpo, "Concluir série", "+15 s", "Pular descanso") chegam pelo módulo, em `./nativo`.
  */
 export function ouvirToqueDoTreino(aoReagir: (r: ReacaoAoToque) => void): () => void {
+  const pararNativo = ouvirToqueNativo((acao) => {
+    const reacao = reacaoAoToqueNativo(acao);
+    if (reacao.tipo !== 'IGNORAR') aoReagir(reacao);
+  });
   let parou = false;
   let inscricao: { remove: () => void } | null = null;
   void (async () => {
@@ -192,5 +185,5 @@ export function ouvirToqueDoTreino(aoReagir: (r: ReacaoAoToque) => void): () => 
     const ultima = await Notifications.getLastNotificationResponseAsync().catch(() => null);
     if (ultima && !parou && chaveDaResposta(ultima) !== ultimaChave) tratar(ultima);
   })();
-  return () => { parou = true; inscricao?.remove(); };
+  return () => { parou = true; inscricao?.remove(); pararNativo(); };
 }

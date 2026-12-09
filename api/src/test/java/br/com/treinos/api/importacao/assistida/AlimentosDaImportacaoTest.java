@@ -106,6 +106,30 @@ class AlimentosDaImportacaoTest {
     }
 
     @Test
+    void nomeIgualAoDeUmItemDoCatalogoViraASugestaoUnica() {
+        when(alimentos.buscarAtivos("%")).thenReturn(List.of());
+        // Os mocks do catálogo nascem antes do when(): criá-los dentro do thenReturn deixa o stub inacabado.
+        CatalogoAlimento comSal = doCatalogo("Arroz, integral, cozido, com sal");
+        CatalogoAlimento cozido = doCatalogo("Arroz, integral, cozido");
+        CatalogoAlimento cru = doCatalogo("Arroz, integral, cru");
+        when(catalogo.findAll()).thenReturn(List.of(comSal, cozido, cru));
+
+        ResultadoInterpretacao r = ler("""
+                Almoço
+                150g Arroz integral cozido
+                100g Arroz integral
+                """);
+
+        Map<String, ResultadoInterpretacao.PropostaDuvida> porTermo = new java.util.HashMap<>();
+        r.duvidas().forEach(d -> porTermo.put(d.termoOriginal(), d));
+        // O nome inteiro bate com um só item: é a única sugestão (entra no "Aceitar todas as sugestões").
+        assertThat(porTermo.get("Arroz integral cozido").sugestoes())
+                .extracting(ResultadoInterpretacao.PropostaSugestao::referenciaId).containsExactly(cozido.getId());
+        // Sem nome igual, continuam os que têm todas as palavras: a escolha é do treinador.
+        assertThat(porTermo.get("Arroz integral").sugestoes()).hasSize(3);
+    }
+
+    @Test
     void apelidoDaConsultoriaLigaAoAlimentoDoApelido() {
         when(alimentos.buscarAtivos("%")).thenReturn(List.of(iogurteDesnatado));
         ContextoIa contexto = new ContextoIa("dieta.txt", "TXT", List.of(), "", List.of(),

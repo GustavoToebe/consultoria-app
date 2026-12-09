@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Silhueta monocromática das três barras da marca (assets/marca/icone-barras.svg): o sistema usa só o alfa. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="512"
+  android:viewportHeight="512">
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:pathData="M76,64 h360 a28,28 0 0 1 28,28 v40 a28,28 0 0 1 -28,28 h-360 a28,28 0 0 1 -28,-28 v-40 a28,28 0 0 1 28,-28 z M76,208 h360 a28,28 0 0 1 28,28 v40 a28,28 0 0 1 -28,28 h-360 a28,28 0 0 1 -28,-28 v-40 a28,28 0 0 1 28,-28 z M76,352 h360 a28,28 0 0 1 28,28 v40 a28,28 0 0 1 -28,28 h-360 a28,28 0 0 1 -28,-28 v-40 a28,28 0 0 1 28,-28 z" />
+</vector>

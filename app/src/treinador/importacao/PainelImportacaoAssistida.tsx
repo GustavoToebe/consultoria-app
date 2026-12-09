@@ -353,8 +353,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
 
   const responderDaLinha = (d: DuvidaImportacao, sugestao: SugestaoDuvida | null) =>
     sugestao
-      // Um toque não grava no dicionário (como "Aceitar todas as sugestões"): lembrar é escolha da edição.
-      ? responder(d, sugestao.termo, sugestao.referenciaId ?? null, false, true)
+      // Sugestão ligada à biblioteca (ou ao catálogo) entra no dicionário (09/12): na próxima importação o termo já
+      // chega ligado. O apelido errado se apaga na tela do dicionário. Sugestão sem vínculo não é lembrada.
+      ? responder(d, sugestao.termo, sugestao.referenciaId ?? null, !!sugestao.referenciaId && d.termoOriginal.trim().length <= 160 && sugestao.termo.trim().length <= 160, true)
       // "Manter como está": fica o nome do documento, sem vínculo, e nada vai ao dicionário.
       : responder(d, d.termoOriginal, null, false, true);
 
