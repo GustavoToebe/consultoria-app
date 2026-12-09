@@ -98,6 +98,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   // tem a própria conta, vinda da prévia da API (`FolhaDeEncerrar`).
   const avisoDasAbertas = vigente ? textoDeAbertasQueContinuam(abertasDaContratacao(cobrancas.dados, vigente.id)) : null;
   const ultimas = ultimasCobrancas(cobrancas.dados ?? []);
+  const temCobranca = (cobrancas.dados?.length ?? 0) > 0;
   const podeContratar = !!lista && !vigente && podeAlterar && ativo;
   const situacao = vigente ? seloDaContratacao(vigente.situacao) : null;
   // Contrato fechado (`docs/planos/contrato-fechado.md`): indicadores, barra, atraso e as cobranças do contrato no lugar do valor por período.
@@ -187,7 +188,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         </View>
       ) : null}
       {cobrancas.erro ? <MensagemErro texto={textoDoErro(cobrancas.erro)} erro={cobrancas.erro} tentarDeNovo={recarregarCobrancas} /> : null}
-      {!contrato && (ultimas.length > 0 || (cobrancas.dados && vigente)) ? (
+      {!contrato && (temCobranca || (cobrancas.dados && vigente)) ? (
         <View style={estilos.bloco}>
           <Texto variante="secao" nivel={3}>Cobranças</Texto>
           {ultimas.length > 0 ? (
@@ -209,9 +210,9 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
                 { chave: 'situacao', titulo: 'Situação', largura: 150, render: (c) => <SituacaoDaCobranca cobranca={c} compacta /> },
                 { chave: 'abrir', titulo: 'Abrir', largura: 24, acao: true, render: () => <View aria-hidden><ChevronRight size={18} color={cores.textoSuave} /></View> },
               ]} />
-          ) : <Texto variante="suave">Nenhuma cobrança gerada ainda.</Texto>}
+          ) : <Texto variante="suave">{temCobranca ? 'Só cobranças canceladas ou estornadas.' : 'Nenhuma cobrança gerada ainda.'}</Texto>}
           {/* As cobranças deste aluno na tela Financeiro, com os filtros de lá (`?alunoId=`). */}
-          {ultimas.length > 0 ? <LinkTexto texto="Ver todas no Financeiro" href={`/treinador/financeiro?aba=cobrancas&alunoId=${encodeURIComponent(alunoId)}` as never} /> : null}
+          {temCobranca ? <LinkTexto texto="Ver todas no Financeiro" href={`/treinador/financeiro?aba=cobrancas&alunoId=${encodeURIComponent(alunoId)}` as never} /> : null}
         </View>
       ) : null}
       {/* Fora do `vigente`: o responsável vale também sem plano (a avulsa tem lembrete). */}
