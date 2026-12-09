@@ -105,6 +105,16 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
       selecaoRef.current = e.nativeEvent.selection;
     };
 
+    const aoAlterarTexto = (novo: string) => {
+      const el = inputRef.current as unknown as { selectionStart?: number | null; selectionEnd?: number | null } | null;
+      if (typeof el?.selectionStart === 'number' && typeof el?.selectionEnd === 'number') {
+        selecaoRef.current = { start: el.selectionStart, end: el.selectionEnd };
+      } else {
+        selecaoRef.current = { start: novo.length, end: novo.length };
+      }
+      aoMudar(novo);
+    };
+
     const excedeu = valor.length > limiteEfetivo;
     const corBorda = erro || excedeu ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
 
@@ -163,7 +173,7 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
           <TextInput
             ref={inputRef}
             value={valor}
-            onChangeText={aoMudar}
+            onChangeText={aoAlterarTexto}
             onSelectionChange={aoMudarSelecao}
             onFocus={() => setFoco(true)}
             onBlur={() => setFoco(false)}

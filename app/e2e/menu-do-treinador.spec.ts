@@ -429,6 +429,7 @@ test('PC (1280): Contratos e Layouts aparecem no grupo Negócio com as permissõ
   });
   await page.goto('/treinador/ajuda');
   const grupoNegocio = menu(page).getByRole('group', { name: 'Negócio' });
+  await expect(grupoNegocio).toBeVisible();
   const itensNegocio = await grupoNegocio.getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
   expect(itensNegocio).toEqual(['Financeiro', 'Interessados', 'Contratos', 'Layouts', 'Números']);
   await expect(grupoNegocio.getByRole('link', { name: 'Contratos', exact: true })).toHaveAttribute('href', '/treinador/contratos');

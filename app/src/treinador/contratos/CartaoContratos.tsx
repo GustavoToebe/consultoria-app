@@ -153,6 +153,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       {ver ? (
         <FolhaDoContrato
           contratoId={ver.id}
+          titulo={ver.titulo}
           alunoNome={alunoNome}
           aoFechar={() => setVer(null)}
           aoGerarNovoLink={acoesDoContrato(ver, pode).some((a) => a.id === 'novoLink') ? () => { const id = ver.id; setVer(null); renovarLink(id); } : undefined}

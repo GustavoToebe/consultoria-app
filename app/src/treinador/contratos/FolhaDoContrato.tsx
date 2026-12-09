@@ -158,8 +158,9 @@ export function ConteudoDoContrato({
 /**
  * O contrato gerado, visto pela equipe em modal (celular ou fallback).
  */
-export function FolhaDoContrato({ contratoId, alunoNome, aoFechar, aoGerarNovoLink, aoProrrogar, aoCancelar }: {
+export function FolhaDoContrato({ contratoId, titulo, alunoNome, aoFechar, aoGerarNovoLink, aoProrrogar, aoCancelar }: {
   contratoId: string;
+  titulo?: string;
   alunoNome: string;
   aoFechar: () => void;
   /** Só no RESPONSAVEL pendente e com permissão: fecha esta folha e mostra o link novo. */
@@ -168,7 +169,7 @@ export function FolhaDoContrato({ contratoId, alunoNome, aoFechar, aoGerarNovoLi
   aoCancelar?: () => void;
 }) {
   return (
-    <Folha visivel titulo="Contrato" aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular>
+    <Folha visivel titulo={titulo || 'Contrato'} aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular>
       <ConteudoDoContrato
         contratoId={contratoId}
         alunoNome={alunoNome}
