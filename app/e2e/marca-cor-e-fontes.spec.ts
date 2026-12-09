@@ -79,6 +79,8 @@ for (const largura of [390, 1280]) {
     await expect(personalizada).toHaveAttribute('aria-haspopup', 'dialog');
     const altura = (await personalizada.boundingBox())!.height;
     expect(Math.abs(altura - (await grupo.getByRole('radio', { name: 'Verde', exact: true }).boundingBox())!.height)).toBeLessThanOrEqual(1);
+    // O rótulo numa linha e inteiro (sem reticências nem palavra partida).
+    expect(await personalizada.getByText('Personalizada', { exact: true }).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await personalizada.click();
     const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
     const hex = seletor.getByRole('textbox', { name: 'Código HEX' });

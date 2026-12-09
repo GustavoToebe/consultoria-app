@@ -1,5 +1,5 @@
 import { Check, Pipette } from 'lucide-react-native';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { hexDaTag, mesmaCor } from '../dominio/corDaTag';
@@ -62,6 +62,10 @@ export function BotaoCorPersonalizada({ forma, cor, escolhida, area, parado = fa
   // Já fechou: uma prévia que chegue depois (o blur do campo HEX no Esc) não volta a pintar a prévia de quem usa.
   const seletorAberto = useRef(false);
   const hex = hexDaTag(cor);
+  // Desmontado com o seletor aberto (a grade da Marca remonta ao mudar o número de colunas): a prévia de quem usa volta à cor dele.
+  const prever = useRef(aoPrever);
+  useEffect(() => { prever.current = aoPrever; });
+  useEffect(() => () => { if (seletorAberto.current) prever.current?.(null); }, []);
 
   const abrir = () => {
     if (parado) return;
@@ -148,6 +152,7 @@ const estilos = StyleSheet.create({
   amostra: { width: AMOSTRA, height: AMOSTRA, borderRadius: AMOSTRA / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   nome: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
   // "Personalizada" mede ~81 px (12 px, semi) e a célula da grade 56 a 64: numa linha só (a altura das outras opções), o rótulo
-  // passa um pouco para os lados, centrado. A vizinha é sempre "Bronze" (curta) e à direita só há a célula vazia ou a margem.
-  nomeLargo: { width: 88 },
+  // passa um pouco para os lados, centrado (o `maxWidth` desfaz o 100% que o RN-web põe na linha única). A vizinha é sempre
+  // "Bronze" (curta) e à direita só há a célula vazia ou a margem.
+  nomeLargo: { width: 88, maxWidth: 88 },
 });

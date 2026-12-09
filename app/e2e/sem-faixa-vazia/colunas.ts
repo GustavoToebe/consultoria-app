@@ -13,6 +13,9 @@ import type { Page } from '@playwright/test';
  * - Grade (linhas alinhadas: cada filho começa na mesma altura de um filho das outras colunas e alguma coluna tem dois ou
  *   mais) fica de fora: a última linha incompleta de uma lista não é coluna que acaba cedo.
  * - Peça `position: fixed`, escondida ou transparente não conta; o que um ancestral com `overflow` escondido corta, também não.
+ * - Coluna que gruda ao rolar (`position: sticky` nela ou num invólucro até 3 níveis abaixo, mais baixa que a janela: índice
+ *   "Nesta página", prévia fixa dos editores) fica de fora: ela acompanha a rolagem até a base do contêiner, então nunca
+ *   deixa faixa vazia na tela; medida com a página no topo, pareceria acabar cedo.
  */
 export const SOBRA_MAXIMA_NA_BASE = 24;
 /** Contêiner que conta: pelo menos esta largura e esta altura (abaixo disso é linha de controles, não colunas). */
@@ -106,6 +109,10 @@ export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAc
           const g = grupos.find((x) => rf.left < x.right - 1 && rf.right > x.left + 1);
           if (g) { g.left = Math.min(g.left, rf.left); g.right = Math.max(g.right, rf.right); g.filhos.push(f); } else grupos.push({ left: rf.left, right: rf.right, filhos: [f] });
         }
+        const gruda = (f: HTMLElement, nivel = 0): boolean => {
+          if (getComputedStyle(f).position === 'sticky' && f.getBoundingClientRect().height <= window.innerHeight) return true;
+          return nivel < 3 && (Array.from(f.children) as HTMLElement[]).some((filho) => gruda(filho, nivel + 1));
+        };
         const colunas = grupos.filter((g) => g.right - g.left >= colunaMinima);
         if (colunas.length >= 2) {
           const topos = colunas.map((g) => g.filhos.map((f) => f.getBoundingClientRect().top));
@@ -114,6 +121,7 @@ export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAc
           if (!grade) {
             const fim = r.bottom - parseFloat(estilo.paddingBottom) - parseFloat(estilo.borderBottomWidth);
             for (const g of colunas) {
+              if (g.filhos.some((f) => gruda(f))) continue;
               const base = Math.max(...g.filhos.map(baseDesenhada));
               if (!Number.isFinite(base)) continue;
               const sobra = Math.round(fim - base);

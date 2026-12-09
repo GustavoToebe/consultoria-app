@@ -47,9 +47,10 @@ export interface RotaDoPainel {
    */
   faixaAceitaEm?: Record<string, string>;
   /**
-   * Terceira medida (`colunas.ts`, 09/12): a rota tem colunas lado a lado que acabam antes da base da linha e a correção ainda
-   * não foi feita (o motivo diz qual é a pendência). A medida continua rodando e vai para a tabela e para as anotações do
-   * teste, mas não reprova esta rota; as outras medidas valem normalmente. Sai daqui assim que a tela for corrigida.
+   * Terceira medida (`colunas.ts`, 09/12): colunas lado a lado que acabam antes da base da linha, ainda sem correção, só nas
+   * combinações listadas (`'1920×1080 · aberto'`), como `faixaAceitaEm`: a pendência numa resolução não esconde uma regressão
+   * nas outras. Nelas a medida vai para a tabela e para as anotações do teste, sem reprovar; as outras medidas valem
+   * normalmente. O motivo diz qual é a pendência; sai daqui assim que a tela for corrigida.
    */
-  colunasPendentes?: string;
+  colunasPendentes?: { motivo: string; em: readonly string[] };
 }
