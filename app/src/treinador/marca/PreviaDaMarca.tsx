@@ -11,14 +11,11 @@ import { Grade } from '../../ui/Grade';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { MarcaTitulo } from '../../ui/MarcaTitulo';
 import { Texto } from '../../ui/Texto';
-import { GRADE_DAS_MINIATURAS_EM_DUAS, LARGURA_DO_CELULAR, type ArranjoDaMarca } from './arranjoDaMarca';
-import { ALTURA_DO_CELULAR_COM_LEGENDA, Celular } from './Celular';
+import { GRADE_DAS_MINIATURAS_EM_DUAS, PAR_DE_CELULARES, VAO_DOS_CELULARES, type ArranjoDaMarca, type ColunasDaMarca } from '../../dominio/arranjoDaMarca';
+import { Celular } from './Celular';
 import { Escala, Inerte } from './Escala';
 import { MiniaturaDoEmail, MiniaturaDoPdf } from './MiniaturasDaMarca';
 
-const VAO_DOS_CELULARES = espaco(2);
-/** Os dois celulares lado a lado, no tamanho do desenho; a `Escala` os reduz juntos. */
-const PAR_DE_CELULARES = { largura: 2 * LARGURA_DO_CELULAR + VAO_DOS_CELULARES, altura: ALTURA_DO_CELULAR_COM_LEGENDA };
 const MODOS: { valor: ModoDaPrevia; rotulo: string }[] = [{ valor: 'ESCURO', rotulo: 'Escuro' }, { valor: 'CLARO', rotulo: 'Claro' }];
 
 interface Props {
@@ -28,15 +25,18 @@ interface Props {
   /** Quem aparece como remetente do e-mail (`remetenteDosEmails`). */
   remetente: string;
   arranjo: ArranjoDaMarca;
+  /** Ao lado do formulário: as medidas da coluna da prévia (`colunasDaMarca`); `null` embaixo dele. */
+  colunas: ColunasDaMarca | null;
 }
 
 /**
  * Prévia ao vivo da Marca (28/11): "Ver em: Escuro · Claro" no topo; os dois celulares lado a lado (Início do aluno e
- * Tela de entrar), num desenho fixo de 380 × 640 cada, reduzido para caber (`Escala`: na tela larga cabe na altura do
- * cartão fixo; embaixo do formulário, na largura); embaixo, o cabeçalho do PDF no modelo de Documentos e o e-mail de
- * convite. Tudo com dados fictícios e nada tocável: é desenho.
+ * Tela de entrar), num desenho fixo de 380 × 640 cada, reduzido para caber na largura (`Escala`; ao lado do formulário a
+ * coluna já tem a largura dos celulares, `colunasDaMarca`, e nada sobra dos lados); embaixo, o cabeçalho do PDF no modelo de
+ * Documentos e o e-mail de convite, ou os dois numa coluna ao lado dos celulares na prévia deitada da tela muito larga
+ * (08/12). Tudo com dados fictícios e nada tocável: é desenho.
  */
-export function PreviaDaMarca({ marca, tema, remetente, arranjo }: Props) {
+export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Props) {
   const { temFuncionalidade } = useSessao();
   // O modo escolhido vale para o tema em que foi escolhido: trocar o tema padrão volta a prévia ao modo dele.
   const [vista, setVista] = useState<{ de: Tema; modo: ModoDaPrevia } | null>(null);
@@ -44,8 +44,31 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo }: Props) {
   const mostrado = temaDaPrevia(tema, modo);
   const { nome, cores } = paletaDe(mostrado);
   const larga = arranjo === 'larga';
+  const deitada = colunas?.deitada ?? false;
+  const celulares = (
+    <Inerte style={deitada && colunas ? { width: colunas.celulares, flexShrink: 0 } : null}>
+      <Escala base={PAR_DE_CELULARES} modo="largura">
+        <View style={estilos.celulares}>
+          <Celular legenda="Início do aluno" descricao={`Prévia do Início do aluno na paleta ${nome}`} testID="previa-da-paleta" cores={cores}>
+            <InicioDoAluno marca={marca} cores={cores} />
+          </Celular>
+          <Celular legenda="Tela de entrar" descricao={`Prévia da tela de entrar na paleta ${nome}`} testID="previa-de-entrar" cores={cores}>
+            <TelaDeEntrar marca={marca} cores={cores} />
+          </Celular>
+        </View>
+      </Escala>
+    </Inerte>
+  );
+  const miniaturas = (
+    // Deitada: uma embaixo da outra, na coluna ao lado dos celulares; em pé, lado a lado quando cabem.
+    <Grade gap={espaco(2)} colunas={(l) => (!deitada && l >= GRADE_DAS_MINIATURAS_EM_DUAS ? 2 : 1)}>
+      <MiniaturaDoPdf marca={marca}
+        acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
+      <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />
+    </Grade>
+  );
   return (
-    <View style={[estilos.previa, larga ? estilos.esticada : null]}>
+    <View style={estilos.previa}>
       <View style={estilos.topo}>
         <View style={estilos.titulos}>
           <Texto variante="bloco" nivel={2}>Prévia</Texto>
@@ -58,23 +81,17 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo }: Props) {
           <Texto variante="suave">{`Paleta ${nome}`}</Texto>
         </View>
       </View>
-      <Inerte style={larga ? estilos.esticada : null}>
-        <Escala base={PAR_DE_CELULARES} modo={larga ? 'caixa' : 'largura'}>
-          <View style={estilos.celulares}>
-            <Celular legenda="Início do aluno" descricao={`Prévia do Início do aluno na paleta ${nome}`} testID="previa-da-paleta" cores={cores}>
-              <InicioDoAluno marca={marca} cores={cores} />
-            </Celular>
-            <Celular legenda="Tela de entrar" descricao={`Prévia da tela de entrar na paleta ${nome}`} testID="previa-de-entrar" cores={cores}>
-              <TelaDeEntrar marca={marca} cores={cores} />
-            </Celular>
-          </View>
-        </Escala>
-      </Inerte>
-      <Grade gap={espaco(2)} colunas={(l) => (l >= GRADE_DAS_MINIATURAS_EM_DUAS ? 2 : 1)}>
-        <MiniaturaDoPdf marca={marca}
-          acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
-        <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />
-      </Grade>
+      {deitada ? (
+        <View style={estilos.deitada}>
+          {celulares}
+          <View testID="miniaturas-ao-lado" style={estilos.miniaturasAoLado}>{miniaturas}</View>
+        </View>
+      ) : (
+        <>
+          {celulares}
+          {miniaturas}
+        </>
+      )}
     </View>
   );
 }
@@ -168,7 +185,8 @@ function TelaDeEntrar({ marca, cores }: { marca: Marca; cores: Cores }) {
 
 const estilos = StyleSheet.create({
   previa: { gap: espaco(2) },
-  esticada: { flex: 1, minHeight: 0 },
+  deitada: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CELULARES },
+  miniaturasAoLado: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
   verEm: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },

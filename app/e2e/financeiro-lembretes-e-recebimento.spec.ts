@@ -244,7 +244,7 @@ test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o 
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Correções de 30/11 (revisão das capturas de 1366 a 3440): a moldura da prévia tem a altura do conteúdo, as notas ficam logo
-// embaixo dela, os campos e o aviso da InfinitePay param na largura de formulário (640), a chave Pix gravada tem respiro, e nos
+// embaixo dela, os campos e o aviso da InfinitePay não esticam (colunas no cartão largo, 08/12), a chave Pix gravada tem respiro, e nos
 // Lembretes os cartões empilhados enchem a área e o interruptor principal fica na coluna dos interruptores. Os cartões das
 // colunas continuam com a mesma altura (a sobra fica no fim do cartão, fora de molduras e campos). Capturas com o nome
 // `<tela>-<largura>-<tema>` em `E2E_CAPTURAS`.
@@ -305,10 +305,17 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
     await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
     await molduraSemVazio(page);
 
-    // Os campos e o aviso da InfinitePay param na largura de formulário (em 3440 esticavam ~1600 px).
+    // Os campos e o aviso da InfinitePay não esticam (em 3440 chegavam a ~1600 px): o teto de 640 de 30/11 deixava o resto do
+    // cartão vazio, então desde 08/12 o corpo do cartão abre em colunas e cada campo fica com uma delas (até ~720 px).
     const tag = await caixa(page.getByLabel('InfiniteTag'));
-    expect(tag.width).toBeLessThanOrEqual(640);
-    expect((await caixa(page.getByText(/^Confira se a API Key/))).width).toBeLessThanOrEqual(640);
+    expect(tag.width).toBeLessThanOrEqual(720);
+    expect((await caixa(page.getByText(/^Confira se a API Key/))).width).toBeLessThanOrEqual(720);
+    if (largura >= 2560) {
+      // Cartão largo: a conta e o parcelamento lado a lado, sem faixa vazia à direita dos campos.
+      const juros = await caixa(page.getByText('Parcelamento no cartão', { exact: true }));
+      expect(juros.x).toBeGreaterThan(tag.x + tag.width);
+      expect(Math.abs(juros.y - (await caixa(page.getByText('Conta InfinitePay', { exact: true }))).y)).toBeLessThan(2);
+    }
 
     // A chave Pix gravada: valor e "Trocar a chave" num grupo (≥ 8), e o dobro até "Nome do recebedor" (antes, colados).
     const valor = await caixa(page.getByText(CHAVE_PIX_FALSA_MASCARADA, { exact: true }));

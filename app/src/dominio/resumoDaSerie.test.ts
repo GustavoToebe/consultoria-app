@@ -24,8 +24,8 @@ describe('leitura curta da série (análise 2, A6)', () => {
 
   it('Rest-pause: etapa inicial mais as retomadas (2 pausas = 2 retomadas, 3 etapas)', () => {
     const rp = serie('r', { repsMin: 6, repsMax: 8, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20, pausas: 2 }) });
-    expect(estruturaDaSerie(rp, config)).toBe('6 a 8 reps + 2 retomadas · pausa de 20 s');
-    expect(estruturaDaSerie({ ...rp, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20 }) }, config)).toBe('6 a 8 reps + 1 retomada · pausa de 20 s');
+    expect(estruturaDaSerie(rp, config)).toBe('6 a 8 reps + 2 rest-pauses · pausa de 20 s');
+    expect(estruturaDaSerie({ ...rp, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20 }) }, config)).toBe('6 a 8 reps + 1 rest-pause · pausa de 20 s');
   });
 
   it('outra técnica: repetições e o texto curto dela', () => {

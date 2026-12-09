@@ -78,7 +78,7 @@ describe('cardio', () => {
     expect(problemasDoCardio({ intervalos: { trabalhoSeg: 0, descansoSeg: 3601, voltas: 101 } })).toEqual({
       'intervalos.trabalhoSeg': 'Tempo de esforço de 1 a 3600 segundos.',
       'intervalos.descansoSeg': 'Descanso de 0 a 3600 segundos.',
-      'intervalos.voltas': 'Voltas de 1 a 100.',
+      'intervalos.voltas': 'Intervalos de 1 a 100.',
     });
   });
 });

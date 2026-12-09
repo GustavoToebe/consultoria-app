@@ -25,14 +25,14 @@ export const PROTOCOLOS: readonly DefinicaoDoProtocolo[] = [
     codigo: 'CURTO',
     rotulo: 'HIIT de intervalo curto',
     curto: 'HIIT curto',
-    definicao: 'Estímulos intensos de até 60 s com pausas curtas (≤ 60 s).',
+    definicao: 'Tiros intensos de até 60 s com pausas curtas (≤ 60 s).',
     padrao: { aquecimentoSeg: 300, trabalhoSeg: 30, descansoSeg: 30, voltas: 10, desaquecimentoSeg: 300, zona: 5, esforcoMaximo: null },
   },
   {
     codigo: 'LONGO',
     rotulo: 'HIIT de intervalo longo',
     curto: 'HIIT longo',
-    definicao: 'Estímulos vigorosos acima de 1 min (geralmente 1–4 min) com descansos acima de 60 s.',
+    definicao: 'Tiros vigorosos acima de 1 min (geralmente 1–4 min) com descansos acima de 60 s.',
     padrao: { aquecimentoSeg: 300, trabalhoSeg: 180, descansoSeg: 120, voltas: 5, desaquecimentoSeg: 300, zona: 4, esforcoMaximo: null },
   },
   {
@@ -101,8 +101,8 @@ export function padraoDoProtocolo(codigo: ProtocoloDeCardio, atual?: Cardio | nu
 
 /**
  * Faixa de cada categoria, só para o AVISO (nunca bloqueia; o servidor não confere). Derivada das definições do pedido:
- * CURTO estímulo ≤ 60 s e recuperação ≤ 60 s; LONGO estímulo > 60 s e recuperação > 60 s; SIT estímulo de 20 a 30 s,
- * recuperação de 120 a 240 s e esforço máximo; RST estímulo de 3 a 10 s, recuperação < 60 s e esforço máximo.
+ * CURTO tiro ≤ 60 s e recuperação ≤ 60 s; LONGO tiro > 60 s e recuperação > 60 s; SIT tiro de 20 a 30 s,
+ * recuperação de 120 a 240 s e esforço máximo; RST tiro de 3 a 10 s, recuperação < 60 s e esforço máximo.
  * Campo vazio não gera aviso (o erro do campo já aparece). Personalizado não tem faixa.
  */
 type Regra = { fora: (c: Cardio) => boolean; texto: string };
@@ -113,26 +113,26 @@ const semMaximo = (c: Cardio) => c.esforcoMaximo !== true;
 
 const FAIXAS: Partial<Record<ProtocoloDeCardio, readonly Regra[]>> = {
   CURTO: [
-    { fora: (c) => foraSe(est(c), (n) => n <= 60), texto: 'estímulo de até 60 s' },
+    { fora: (c) => foraSe(est(c), (n) => n <= 60), texto: 'tiro de até 60 s' },
     { fora: (c) => foraSe(rec(c), (n) => n <= 60), texto: 'recuperação de até 60 s' },
   ],
   LONGO: [
-    { fora: (c) => foraSe(est(c), (n) => n > 60), texto: 'estímulo acima de 1 min' },
+    { fora: (c) => foraSe(est(c), (n) => n > 60), texto: 'tiro acima de 1 min' },
     { fora: (c) => foraSe(rec(c), (n) => n > 60), texto: 'recuperação acima de 60 s' },
   ],
   SIT: [
-    { fora: (c) => foraSe(est(c), (n) => n >= 20 && n <= 30), texto: 'estímulo de 20 a 30 s' },
+    { fora: (c) => foraSe(est(c), (n) => n >= 20 && n <= 30), texto: 'tiro de 20 a 30 s' },
     { fora: (c) => foraSe(rec(c), (n) => n >= 120 && n <= 240), texto: 'recuperação de 2 a 4 min' },
     { fora: semMaximo, texto: 'esforço máximo' },
   ],
   RST: [
-    { fora: (c) => foraSe(est(c), (n) => n >= 3 && n <= 10), texto: 'estímulo de 3 a 10 s' },
+    { fora: (c) => foraSe(est(c), (n) => n >= 3 && n <= 10), texto: 'tiro de 3 a 10 s' },
     { fora: (c) => foraSe(rec(c), (n) => n < 60), texto: 'recuperação abaixo de 60 s' },
     { fora: semMaximo, texto: 'esforço máximo' },
   ],
 };
 
-/** "Fora da faixa do SIT (estímulo de 20 a 30 s)"; um aviso por bloco, com as partes fora juntas; nulo dentro da faixa. */
+/** "Fora da faixa do SIT (tiro de 20 a 30 s)"; um aviso por bloco, com as partes fora juntas; nulo dentro da faixa. */
 export function avisoForaDaFaixa(c: Cardio): string | null {
   if (modoDoBloco(c) !== 'INTERVALADO') return null;
   const cod = protocoloDoBloco(c);
@@ -308,9 +308,9 @@ export function pularFase(t: TimerDoBloco, fases: readonly Fase[], agora: number
   return r.terminado ? t : { ...t, inicioEm: t.inicioEm - r.restanteMs };
 }
 
-const NOMES_DAS_FASES: Record<FaseDoIntervalado, string> = { AQUECIMENTO: 'Aquecimento', ESTIMULO: 'Estímulo', RECUPERACAO: 'Recuperação', DESAQUECIMENTO: 'Desaquecimento' };
+const NOMES_DAS_FASES: Record<FaseDoIntervalado, string> = { AQUECIMENTO: 'Aquecimento', ESTIMULO: 'Tiro', RECUPERACAO: 'Recuperação', DESAQUECIMENTO: 'Desaquecimento' };
 
-/** "Estímulo", "Recuperação passiva", "Aquecimento". */
+/** "Tiro", "Recuperação passiva", "Aquecimento". */
 export function nomeDaFase(f: Fase, c: Cardio): string {
   if (f.fase === 'RECUPERACAO' && c.recuperacaoTipo) return `Recuperação ${ROTULOS_DA_RECUPERACAO[c.recuperacaoTipo]}`;
   return NOMES_DAS_FASES[f.fase];
@@ -323,14 +323,14 @@ export function esforcoDaFase(f: Fase, c: Cardio): string | null {
   return c.zona != null ? textoDaZona(c.zona) : null;
 }
 
-/** "3 de 10" no estímulo e na recuperação da volta; nulo no aquecimento e no desaquecimento. */
+/** "3 de 10" no tiro e na recuperação do intervalo; nulo no aquecimento e no desaquecimento. */
 export const voltaDaFase = (f: Fase, c: Cardio): string | null =>
   f.volta != null && c.intervalos?.voltas ? `${f.volta} de ${c.intervalos.voltas}` : null;
 
-/** O que o leitor de tela anuncia na troca de fase (uma vez, nunca a cada segundo): "Estímulo, All-out, volta 3 de 10, 30 s". */
+/** O que o leitor de tela anuncia na troca de fase (uma vez, nunca a cada segundo): "Tiro, All-out, intervalo 3 de 10, 30 s". */
 export function anuncioDaFase(f: Fase, c: Cardio): string {
   const volta = voltaDaFase(f, c);
-  return [nomeDaFase(f, c), esforcoDaFase(f, c), volta ? `volta ${volta}` : null, tempoCurto(f.segundos)].filter(Boolean).join(', ');
+  return [nomeDaFase(f, c), esforcoDaFase(f, c), volta ? `intervalo ${volta}` : null, tempoCurto(f.segundos)].filter(Boolean).join(', ');
 }
 
 const inteiroEntre = (v: number | null | undefined, min: number, max: number) => v != null && Number.isInteger(v) && v >= min && v <= max;
@@ -363,9 +363,9 @@ export function erroDoBloco(c: Cardio): Problemas {
   for (const campo of ['duracaoMin', 'distanciaKm', 'ritmo'] as const) if (c[campo] != null) p[campo] = SO_NO_CONTINUO;
   if (c.protocolo != null && !PROTOCOLOS_VALIDOS.has(c.protocolo)) p.protocolo = 'Protocolo inválido.';
   const i = c.intervalos;
-  if (!inteiroEntre(i?.trabalhoSeg, 1, 3600)) p['intervalos.trabalhoSeg'] = 'Estímulo de 1 s a 60 min.';
+  if (!inteiroEntre(i?.trabalhoSeg, 1, 3600)) p['intervalos.trabalhoSeg'] = 'Tiro de 1 s a 60 min.';
   if (i?.descansoSeg != null && !inteiroEntre(i.descansoSeg, 0, 3600)) p['intervalos.descansoSeg'] = 'Recuperação de 0 a 60 min.';
-  if (!inteiroEntre(i?.voltas, 1, 100)) p['intervalos.voltas'] = 'Voltas de 1 a 100.';
+  if (!inteiroEntre(i?.voltas, 1, 100)) p['intervalos.voltas'] = 'Intervalos de 1 a 100.';
   if (c.aquecimentoSeg != null && !inteiroEntre(c.aquecimentoSeg, 0, 3600)) p.aquecimentoSeg = 'Aquecimento de 0 a 60 min.';
   if (c.desaquecimentoSeg != null && !inteiroEntre(c.desaquecimentoSeg, 0, 3600)) p.desaquecimentoSeg = 'Desaquecimento de 0 a 60 min.';
   if (c.zona != null && c.esforcoMaximo) p.esforcoMaximo = 'Use a zona ou o esforço máximo, não os dois.';
@@ -481,8 +481,8 @@ const ATALHOS_DE_TEMPO: Record<CampoDeTempo, readonly number[]> = {
 const SEM_TEMPO: Record<CampoDeTempo, string | null> = { aquecimento: 'Sem aquecimento', estimulo: null, recuperacao: 'Sem recuperação', desaquecimento: 'Sem desaquecimento' };
 
 /**
- * O maior texto que os campos de "Tempos e voltas" podem mostrar, fechados ou como opção: os "Sem …" (o mais longo é
- * "Sem desaquecimento"), cada atalho, o maior tempo que se digita (59 min 59 s, 60 min) e o máximo de voltas (100). A tela
+ * O maior texto que os campos de "Tempos e intervalos" podem mostrar, fechados ou como opção: os "Sem …" (o mais longo é
+ * "Sem desaquecimento"), cada atalho, o maior tempo que se digita (59 min 59 s, 60 min) e o máximo de intervalos (100). A tela
  * dá ao campo a largura que esse texto pede (`larguraMinimaDoCampoDeTempo`), em vez de um número solto.
  */
 export const MAIOR_TEXTO_DOS_TEMPOS: string = [

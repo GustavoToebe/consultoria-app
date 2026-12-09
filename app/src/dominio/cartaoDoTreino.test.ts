@@ -167,7 +167,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       expect(exerciciosDoCartao([fora], registros(['o-s1', 'o-s2', 'o-s3']), cfg)[0]!.tipos.map((t) => [t.nome, t.quantidade])).toEqual([['WS', 2], ['Aquecimento', 1]]);
     });
 
-    it('"Fiz em parte": só o que foi marcado; exercício sem série feita sai; a soma bate com o total "Séries"', () => {
+    it('"Fiz em parte": só o que foi marcado; exercício sem série feita sai; a soma bate com as séries marcadas de qualquer tipo', () => {
       const elevacao = exercicio('p', 'Elevação pélvica', ['WARM_UP', 'WORKING', 'WORKING', 'BACK_OFF']);
       const nada = exercicio('n', 'Sem nada feito', ['WORKING']);
       const feitas = registros([...todasDaCadeira, 'p-s1', 'p-s2']);
@@ -175,7 +175,9 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       expect(lista.map((e) => e.nome)).toEqual(['Cadeira flexora', 'Elevação pélvica']);
       expect(lista[1]!.tipos.map((t) => [t.nome, t.quantidade])).toEqual([['Aquecimento', 1], ['WS', 1]]);
       const soma = lista.flatMap((e) => e.tipos).reduce((n, t) => n + t.quantidade, 0);
-      expect(soma).toBe(seriesMarcadas({ exercicios: [cadeira, nada, elevacao] }, feitas));
+      // A lista mostra o aquecimento e o feeder por tipo; o total "Séries" do cartão só conta as de trabalho (08/12).
+      expect(soma).toBe(seriesMarcadas({ exercicios: [cadeira, nada, elevacao] }, feitas, cfg, 'TODAS'));
+      expect(seriesMarcadas({ exercicios: [cadeira, nada, elevacao] }, feitas, cfg)).toBeLessThan(soma);
     });
 
     it('série com etapas conta como no total (alguma etapa feita); tipo fora da metodologia fica com o código e sem cor; sem tipo, "Série"', () => {

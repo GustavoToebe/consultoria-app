@@ -10,7 +10,7 @@ import {
   mostraMedida, opcoesDeEsforco, opcoesDeTempo, padraoDoProtocolo, previaDoBloco, PROTOCOLOS, protocoloDoBloco, resumoDoBloco, ritmoTexto,
   MAIOR_TEXTO_DOS_TEMPOS, tempoCurto, textoDoAquecimento, trocarModoDoBloco, type CampoDeTempo, type EsforcoDoBloco,
 } from '../../dominio/cardio';
-import { colunasCabendo } from '../../dominio/grade';
+import { colunasDe } from '../../dominio/grade';
 import { escalar } from '../../dominio/preferencias';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
@@ -40,7 +40,7 @@ const AJUDA_DO_TEMPO = 'Use 30 s, 1:30 ou 2 min, até 60 min.';
 const CAMPOS_NA_TELA = new Set(['duracaoMin', 'distanciaKm', 'ritmo', 'zona', 'esforcoMaximo', 'protocolo', 'aquecimentoSeg', 'desaquecimentoSeg',
   'intervalos.trabalhoSeg', 'intervalos.descansoSeg', 'intervalos.voltas']);
 /**
- * Tempo e voltas: selects "Digite ou escolha", como o descanso da série; o protocolo, até 320 px. A largura mínima do campo
+ * Tempos e intervalos: selects "Digite ou escolha", como o descanso da série; o protocolo, até 320 px. A largura mínima do campo
  * vem do maior texto que ele mostra (`MAIOR_TEXTO_DOS_TEMPOS`, hoje "Sem desaquecimento") e do que o select gasta em volta
  * dele (`EscolhaSuspensa`: padding, borda, espaço e a seta); sobra um pouco por letra, para as mais largas (m, q, ã).
  */
@@ -53,7 +53,7 @@ const larguraMinimaDoTempo = (fatorTexto: number) => Math.ceil(MAIOR_TEXTO_DOS_T
 /**
  * O bloco de cardio aberto (docs/planos/cardio-e-hiit.md, P2): o segmento Contínuo · Intervalado e os campos do modo. O
  * contínuo tem duração, distância e ritmo (as medidas que a biblioteca marcou, `mostraMedida`) e a zona. O intervalado tem
- * o protocolo (com o ⓘ e o "Saiba mais" da Ajuda), os tempos "Digite ou escolha" (`segundosDoTexto`), as voltas, o tipo da
+ * o protocolo (com o ⓘ e o "Saiba mais" da Ajuda), os tempos "Digite ou escolha" (`segundosDoTexto`), os intervalos, o tipo da
  * recuperação e o esforço (zona ou máximo), com o resumo `resumoDoBloco` e o aviso de fora da faixa, que não bloqueia. Os
  * erros são os de `erroDoBloco`, no campo, os mesmos que o servidor devolve. No rodapé, "Para o aluno" (`previaDoBloco`).
  * Com `intervaladoLiberado` falso (D16) o segmento só tem o contínuo e o intervalado que já existe fica só para leitura,
@@ -124,7 +124,7 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
   const definicao = definicaoDoProtocolo(protocolo);
   const mudar = (parte: Parameters<typeof alterarIntervalado>[1]) => aoMudar(alterarIntervalado(c, parte));
   const i = c.intervalos;
-  const colunas = colunasCabendo(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
+  const colunas = colunasDe(larguraMinimaDoTempo(fatorTexto), VAO_DOS_TEMPOS, 5);
   const antigo = avisoDoIntervaladoAntigo(c);
   const faixa = avisoForaDaFaixa(c);
   const resumo = resumoDoBloco(c);
@@ -155,13 +155,13 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
       </View> : null}
       <ErroDoCampo mensagem={erros.protocolo} />
     </Faixa>
-    <Faixa titulo="Tempos e voltas">
+    <Faixa titulo="Tempos e intervalos">
       <Grade gap={VAO_DOS_TEMPOS} colunas={colunas} alinhar="inicio" ultimaLinha="esticar">
         {tempo('aquecimento', 'Aquecimento', c.aquecimentoSeg, erros.aquecimentoSeg, (aquecimentoSeg) => mudar({ aquecimentoSeg }))}
-        {tempo('estimulo', 'Estímulo', i?.trabalhoSeg, erros['intervalos.trabalhoSeg'], (trabalhoSeg) => mudar({ intervalos: { trabalhoSeg } }))}
+        {tempo('estimulo', 'Tiro', i?.trabalhoSeg, erros['intervalos.trabalhoSeg'], (trabalhoSeg) => mudar({ intervalos: { trabalhoSeg } }))}
         {tempo('recuperacao', 'Recuperação', i?.descansoSeg, erros['intervalos.descansoSeg'], (descansoSeg) => mudar({ intervalos: { descansoSeg } }))}
         <View>
-          <EscolhaSuspensa<number | null> rotulo="Voltas" valor={i?.voltas ?? null} linhasDoValor={2} opcoes={opcoesDeQuantidade(i?.voltas ?? 0, 100)}
+          <EscolhaSuspensa<number | null> rotulo="Intervalos" valor={i?.voltas ?? null} linhasDoValor={2} opcoes={opcoesDeQuantidade(i?.voltas ?? 0, 100)}
             rotuloDaBusca="Digite ou escolha" textoVazio="Digite um número de 1 a 100."
             digitado={{ maxLength: 3, opcao: (t) => { const n = lerQuantidade(t, 100); return n ? { valor: n, rotulo: String(n) } : null; } }}
             aoMudar={(voltas) => mudar({ intervalos: { voltas } })} />
@@ -184,7 +184,7 @@ function Intervalado({ c, erros, aoMudar }: { c: Cardio; erros: Problemas; aoMud
 
 /** Zona de 1 a 5 ou, no intervalado, "Máximo (all-out)": uma escolha só, porque os dois juntos são recusados (D5). */
 function Esforco({ c, modo, erros, aoMudar }: { c: Cardio; modo: ModoDeCardio; erros: Problemas; aoMudar: (parte: Pick<Cardio, 'zona' | 'esforcoMaximo'>) => void }) {
-  return <Escolha<EsforcoDoBloco> descricao={modo === 'INTERVALADO' ? 'Esforço do estímulo' : 'Zona de esforço'} opcoes={opcoesDeEsforco(modo)}
+  return <Escolha<EsforcoDoBloco> descricao={modo === 'INTERVALADO' ? 'Esforço do tiro' : 'Zona de esforço'} opcoes={opcoesDeEsforco(modo)}
     valor={esforcoDoBloco(c)} limpavel chips aoMudar={(v) => aoMudar(comEsforco(v))} erro={erros.esforcoMaximo ?? erros.zona} />;
 }
 

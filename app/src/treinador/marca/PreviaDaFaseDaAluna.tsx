@@ -26,17 +26,34 @@ const OPCOES = FASES_DOS_TEXTOS.map(({ chave, rotulo }) => ({ valor: chave, rotu
  * O desenho só olha: fora do leitor de tela (o texto já está no campo) e sem nada para tocar. Larga (embaixo das fases, nas
  * duas colunas, 30/11), os chips ficam à esquerda e a "tela" de 400 à direita, na largura toda do cartão; estreita (a
  * coluna própria, o celular), os chips em cima. A "tela" tem a altura do cartão de dentro: nunca estica com a coluna.
+ * `todas` (08/12, `previaDeTodasAsFases`): na coluna própria ao lado do ciclo de uma fase por linha, as quatro "telas" uma
+ * embaixo da outra, na ordem das caixas, sem os chips (não há o que escolher); a coluna fica cheia até a base das caixas.
  */
-export function PreviaDaFaseDaAluna({ chave, textos, aoEscolher }: {
+export function PreviaDaFaseDaAluna({ chave, textos, aoEscolher, todas = false }: {
   chave: ChaveDaFase;
   textos: TextosDasFases;
   aoEscolher: (chave: ChaveDaFase) => void;
+  todas?: boolean;
 }) {
   const { cores } = useTema();
   const fase = FASES_DOS_TEXTOS.find((f) => f.chave === chave)?.fase ?? 'MENSTRUAL';
   const texto = textos[chave];
   const [largura, setLargura] = useState(0);
   const deitada = largura >= PREVIA_DEITADA;
+  if (todas) {
+    return (
+      <View testID="previa-de-todas-as-fases" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={estilos.bloco}>
+        {FASES_DOS_TEXTOS.map((f) => (
+          <View key={f.chave} testID={`previa-da-fase-${f.chave}`} style={[estilos.tela, { backgroundColor: cores.fundo, borderColor: cores.divisor }]}>
+            <Cartao>
+              <Texto variante="destaque">{`Fase ${ROTULO_DA_FASE[f.fase].toLowerCase()}`}</Texto>
+              {textos[f.chave] ? <TextoFormatado texto={textos[f.chave]!} /> : <Texto variante="suave">Sem texto nesta fase: a aluna não vê orientação aqui.</Texto>}
+            </Cartao>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     // A medida é da largura que a prévia tem para ocupar (a caixa de fora), não da de 400 que ela usa em pé.
     <View style={estilos.medida} onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>

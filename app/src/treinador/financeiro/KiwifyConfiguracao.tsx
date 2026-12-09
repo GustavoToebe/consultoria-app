@@ -7,7 +7,7 @@ import {
   CAMPO_MAXIMO, CAMPOS_DA_KIWIFY, clientIdParaTela, corpoDaKiwify, ehCampoSecreto, MENSAGEM_REMOVER_KIWIFY, mensagemDoErroDaKiwify,
   PASSOS_DA_KIWIFY, ROTULOS_DA_KIWIFY, TEXTO_DA_KIWIFY, validarCredenciaisKiwify, VALORES_VAZIOS, type ErrosDaKiwify, type ValoresDaKiwify,
 } from '../../dominio/kiwify';
-import type { ResultadoDaSecao } from '../../dominio/recebimento';
+import { secoesLadoALado, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -25,9 +25,13 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { AvisoDaChaveGravada, useChaveConferida } from './AvisoDaChave';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
+
+/** Largura mínima de cada campo de credencial para irem dois por linha. */
+const MINIMO_DO_CAMPO_DE_CHAVE = 320;
 
 /** Nome e id neutros de cada campo no `<input>` (nada de "password" ou "user"). */
 const ID_DO_CAMPO: Readonly<Record<CampoDaKiwify, string>> = {
@@ -44,13 +48,18 @@ const ID_DO_CAMPO: Readonly<Record<CampoDaKiwify, string>> = {
  * Recebimento (`style` vem de lá: lado a lado com a InfinitePay); carregando e com erro o cartão fica no lugar, com o título.
  * Salva pelo rodapé único da aba (`useSecaoDoSalvar`); remover continua aqui, na hora, com confirmação.
  */
-export function KiwifyConfiguracao({ podeAlterar, style }: { podeAlterar: boolean; style?: StyleProp<ViewStyle> }) {
+export function KiwifyConfiguracao({ podeAlterar, style, abreColunas }: {
+  podeAlterar: boolean;
+  style?: StyleProp<ViewStyle>;
+  /** Nas três colunas da aba as seções podem ficar lado a lado (pela largura medida do corpo); na coluna única, nunca (D6). */
+  abreColunas: boolean;
+}) {
   const { kiwifyHabilitada } = useSessao();
   const carga = useCarregar(kiwifyHabilitada ? 'kiwify' : null, () => buscarKiwify());
   const { dados, erro, recarregar, definir } = carga;
   if (!kiwifyHabilitada || codigoApi(erro) === 'KIWIFY_INDISPONIVEL') return null;
   let corpo;
-  if (dados) corpo = <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} />;
+  if (dados) corpo = <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} abreColunas={abreColunas} />;
   else if (erro) corpo = <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
   else corpo = carga.carregando ? <Esqueleto /> : null;
   return (
@@ -61,11 +70,12 @@ export function KiwifyConfiguracao({ podeAlterar, style }: { podeAlterar: boolea
   );
 }
 
-function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
+function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar, abreColunas }: {
   dados: Configuracao;
   podeAlterar: boolean;
   aoMudar: (novo: Configuracao) => void;
   aoRecarregar: () => void;
+  abreColunas: boolean;
 }) {
   const { avisar } = useAviso();
   const { conferido, conferir } = useChaveConferida('kiwify');
@@ -79,6 +89,9 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   const [enviando, setEnviando] = useState(false);
   const [removendo, setRemovendo] = useState(false);
   const [urlAMao, setUrlAMao] = useState(false);
+  // Medido no corpo do cartão, sem o teto (nunca na janela): o cartão muda de largura com as colunas da aba.
+  const { largura: larguraDoCorpo, aoMedir } = useFaixaDeLargura();
+  const emColunas = secoesLadoALado(larguraDoCorpo, abreColunas);
   const refs = {
     tokenDoWebhook: useRef<TextInput>(null), clientId: useRef<TextInput>(null), clientSecret: useRef<TextInput>(null), accountId: useRef<TextInput>(null),
   };
@@ -176,67 +189,81 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
 
   return (
     <>
-      {/* Entre as seções o dobro do espaço de dentro delas (URL, credencial, campos): o grupo aparece sem borda. */}
-      <View style={estilos.corpo}>
-        <AvisoDaChaveGravada integracao="kiwify" podeAlterar={podeAlterar} chaveGravada={dados.configurada} conferido={conferido} aoConferir={conferir} />
-        {dados.configurada && dados.webhookUrl ? (
-          <View style={estilos.secao}>
-            <Texto variante="secao">URL do webhook</Texto>
-            <Texto variante="suave">Cole esta URL no webhook da Kiwify, em Apps › Webhooks. Ela é só desta consultoria: não a compartilhe.</Texto>
-            {/* A URL fica selecionável na tela (cópia à mão se o navegador recusar); o botão de copiar não a repete no nome. */}
-            <Texto selectable style={NUMERICO}>{dados.webhookUrl}</Texto>
-            {urlAMao ? <Texto variante="pequeno">Selecione a URL acima e copie à mão.</Texto> : null}
-            <LinhaDeAcoes><Botao rotulo="Copiar URL do webhook" tipo="secundario" Icone={Copy} aoTocar={copiarUrl} /></LinhaDeAcoes>
-          </View>
-        ) : null}
-        {dados.configurada ? (
-          <View style={estilos.secao}>
-            <Texto variante="secao">Credencial</Texto>
-            <CamposEmLinha>
-              <CampoLeitura rotulo="Client ID" valor={clientIdParaTela(dados.clientIdFinal)} />
-              <CampoLeitura rotulo="Token, Client secret e Account ID" valor="Guardados" />
-            </CamposEmLinha>
-            {podeAlterar && !trocando ? (
-              <LinhaDeAcoes><Botao rotulo="Trocar credenciais" tipo="secundario" aoTocar={() => { limpar(); setTrocando(true); }} /></LinhaDeAcoes>
-            ) : null}
-          </View>
-        ) : null}
-        {!podeAlterar ? (
-          <>
-            {!dados.configurada ? <Texto variante="suave">A Kiwify ainda não foi configurada.</Texto> : null}
-            <Texto variante="suave">Para mudar a Kiwify, peça a quem administra o financeiro.</Texto>
-          </>
-        ) : null}
-        {comCampos ? (
-          <View style={estilos.secao}>
-            <Texto variante="secao">{criando ? 'Como configurar' : 'Novas credenciais'}</Texto>
-            {criando ? (
-              <View role="list" style={estilos.passos}>
-                {PASSOS_DA_KIWIFY.map((p, i) => (
-                  <View key={p} role="listitem" style={estilos.passo}>
-                    <Texto variante="rotulo" numerico aria-hidden>{`${i + 1}.`}</Texto>
-                    <Texto variante="suave" style={estilos.textoDoPasso}>{p}</Texto>
+      {/* Entre as seções o dobro do espaço de dentro delas (URL, credencial, campos): o grupo aparece sem borda. Em uma coluna, na
+          largura de formulário (30/11); nas três colunas da aba, com o cartão largo, ocupa o cartão em duas seções (08/12). */}
+      <View onLayout={aoMedir} style={estilos.medida}>
+        <View style={[estilos.corpo, emColunas ? null : estilos.teto]}>
+          <AvisoDaChaveGravada integracao="kiwify" podeAlterar={podeAlterar} chaveGravada={dados.configurada} conferido={conferido} aoConferir={conferir} />
+          {/* O que já está gravado (URL, credencial) à esquerda e os campos à direita quando o cartão comporta duas seções; senão
+              um embaixo do outro. A mesma árvore nos dois arranjos: só o estilo muda, os campos não remontam. */}
+          <View style={[estilos.corpo, emColunas ? estilos.secoesLado : null]}>
+            {dados.configurada || !podeAlterar ? (
+              <View style={[estilos.corpo, emColunas ? estilos.parte : null]}>
+                {dados.configurada && dados.webhookUrl ? (
+                  <View style={estilos.secao}>
+                    <Texto variante="secao">URL do webhook</Texto>
+                    <Texto variante="suave">Cole esta URL no webhook da Kiwify, em Apps › Webhooks. Ela é só desta consultoria: não a compartilhe.</Texto>
+                    {/* A URL fica selecionável na tela (cópia à mão se o navegador recusar); o botão de copiar não a repete no nome. */}
+                    <Texto selectable style={NUMERICO}>{dados.webhookUrl}</Texto>
+                    {urlAMao ? <Texto variante="pequeno">Selecione a URL acima e copie à mão.</Texto> : null}
+                    <LinhaDeAcoes><Botao rotulo="Copiar URL do webhook" tipo="secundario" Icone={Copy} aoTocar={copiarUrl} /></LinhaDeAcoes>
                   </View>
-                ))}
+                ) : null}
+                {dados.configurada ? (
+                  <View style={estilos.secao}>
+                    <Texto variante="secao">Credencial</Texto>
+                    <CamposEmLinha>
+                      <CampoLeitura rotulo="Client ID" valor={clientIdParaTela(dados.clientIdFinal)} />
+                      <CampoLeitura rotulo="Token, Client secret e Account ID" valor="Guardados" />
+                    </CamposEmLinha>
+                    {podeAlterar && !trocando ? (
+                      <LinhaDeAcoes><Botao rotulo="Trocar credenciais" tipo="secundario" aoTocar={() => { limpar(); setTrocando(true); }} /></LinhaDeAcoes>
+                    ) : null}
+                  </View>
+                ) : null}
+                {!podeAlterar ? (
+                  <>
+                    {!dados.configurada ? <Texto variante="suave">A Kiwify ainda não foi configurada.</Texto> : null}
+                    <Texto variante="suave">Para mudar a Kiwify, peça a quem administra o financeiro.</Texto>
+                  </>
+                ) : null}
               </View>
-            ) : (
-              <Texto variante="suave" style={estilos.antesDosCampos}>Em branco, fica o que está salvo. Se trocar o token, troque também no webhook da Kiwify.</Texto>
-            )}
-            {/* Nunca campo de senha (o navegador punha ali a senha do login; defeito de 28/11): só o digitado ou colado entra. */}
-            {CAMPOS_DA_KIWIFY.map((c) => (
-              <CampoDeChave key={c} ref={refs[c]} id={ID_DO_CAMPO[c]} mascarar={ehCampoSecreto(c)} rotulo={ROTULOS_DA_KIWIFY[c].rotulo}
-                valor={valores[c]} aoMudar={mudar(c)} erro={erroDoCampo(c)} ajuda={ROTULOS_DA_KIWIFY[c].ajuda} maxLength={CAMPO_MAXIMO} />
-            ))}
-            {trocando ? (
-              <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { limpar(); setFalha(null); setTrocando(false); }} /></LinhaDeAcoes>
+            ) : null}
+            {comCampos ? (
+              <View style={[estilos.secao, emColunas ? estilos.parte : null]}>
+                <Texto variante="secao">{criando ? 'Como configurar' : 'Novas credenciais'}</Texto>
+                {criando ? (
+                  <View role="list" style={estilos.passos}>
+                    {PASSOS_DA_KIWIFY.map((p, i) => (
+                      <View key={p} role="listitem" style={estilos.passo}>
+                        <Texto variante="rotulo" numerico aria-hidden>{`${i + 1}.`}</Texto>
+                        <Texto variante="suave" style={estilos.textoDoPasso}>{p}</Texto>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Texto variante="suave" style={estilos.antesDosCampos}>Em branco, fica o que está salvo. Se trocar o token, troque também no webhook da Kiwify.</Texto>
+                )}
+                {/* Nunca campo de senha (o navegador punha ali a senha do login; defeito de 28/11): só o digitado ou colado entra. */}
+                {/* Dois por linha só quando cabem dois de 320 (a seção sozinha num cartão largo); na coluna estreita, um por linha. */}
+                <CamposEmLinha minimo={MINIMO_DO_CAMPO_DE_CHAVE}>
+                  {CAMPOS_DA_KIWIFY.map((c) => (
+                    <CampoDeChave key={c} ref={refs[c]} id={ID_DO_CAMPO[c]} mascarar={ehCampoSecreto(c)} rotulo={ROTULOS_DA_KIWIFY[c].rotulo}
+                      valor={valores[c]} aoMudar={mudar(c)} erro={erroDoCampo(c)} ajuda={ROTULOS_DA_KIWIFY[c].ajuda} maxLength={CAMPO_MAXIMO} />
+                  ))}
+                </CamposEmLinha>
+                {trocando ? (
+                  <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { limpar(); setFalha(null); setTrocando(false); }} /></LinhaDeAcoes>
+                ) : null}
+              </View>
             ) : null}
           </View>
-        ) : null}
-        {falha && !removendo ? <MensagemErro texto={falha.texto} erro={falha.erro} /> : null}
-        {/* Remover é raro e destrutivo: fica no fim do cartão, longe do Salvar do rodapé da aba, com confirmação. */}
-        {podeAlterar && dados.configurada ? (
-          <LinhaDeAcoes><Botao rotulo="Remover Kiwify" tipo="perigoTexto" aoTocar={() => { setFalha(null); setRemovendo(true); }} /></LinhaDeAcoes>
-        ) : null}
+          {falha && !removendo ? <MensagemErro texto={falha.texto} erro={falha.erro} /> : null}
+          {/* Remover é raro e destrutivo: fica no fim do cartão, longe do Salvar do rodapé da aba, com confirmação. */}
+          {podeAlterar && dados.configurada ? (
+            <LinhaDeAcoes><Botao rotulo="Remover Kiwify" tipo="perigoTexto" aoTocar={() => { setFalha(null); setRemovendo(true); }} /></LinhaDeAcoes>
+          ) : null}
+        </View>
       </View>
       <PainelConfirmacao visivel={removendo} titulo="Remover a Kiwify?" mensagem={MENSAGEM_REMOVER_KIWIFY}
         rotuloConfirmar="Remover Kiwify" rotuloCancelar="Voltar" perigo carregando={enviando}
@@ -249,8 +276,12 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
 }
 
 const estilos = StyleSheet.create({
-  // Na largura de formulário (30/11), alinhado à esquerda: em 3440 os campos não esticam até a borda do cartão.
-  corpo: { gap: espaco(3), width: '100%', maxWidth: LARGURA_FORMULARIO },
+  medida: { width: '100%' },
+  corpo: { gap: espaco(3), width: '100%' },
+  // Em uma coluna, alinhado à esquerda na largura de formulário (30/11: em 3440 os campos esticavam até a borda do cartão).
+  teto: { maxWidth: LARGURA_FORMULARIO },
+  secoesLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
+  parte: { flex: 1, minWidth: 0, width: 'auto' },
   secao: { gap: espaco(1.5) },
   // A lista de passos e os campos são dois grupos: o dobro do espaço entre eles.
   passos: { gap: espaco(1), marginBottom: espaco(1.5) },

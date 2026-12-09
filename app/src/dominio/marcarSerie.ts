@@ -25,6 +25,12 @@ export interface EntradaDaMarcacao {
   semCampoDePeso: boolean;
   /** Algum campo tem texto que não é número (`CampoNumericoGrande aoValidade`): o ✓ fica travado. */
   invalido?: boolean;
+  /**
+   * Feeder e aquecimento (reunião de 08/12): o ✓ não exige carga e, sem carga nem sugestão, grava `carga: null`. A tela
+   * passa `serieDePreparacao(papelDe(metodologia, s.tipo))` (`totaisDoTreino`): vale pelo PAPEL (AQUECIMENTO e PREPARACAO),
+   * então os tipos próprios da consultoria com esses papéis também entram. As repetições continuam exigidas.
+   */
+  dispensaCarga?: boolean;
 }
 
 export interface ValoresDaSerie {
@@ -47,12 +53,12 @@ export function valoresDaSerie(e: EntradaDaMarcacao): ValoresDaSerie {
   };
 }
 
-/** ✓ habilitado: tem kg (ou não há campo de peso) e repetições, e nenhum texto inválido. Desmarcar nunca trava. */
+/** ✓ habilitado: tem kg (ou não há campo de peso, ou é feeder/aquecimento) e repetições, e nenhum texto inválido. Desmarcar nunca trava. */
 export function checkHabilitado(e: EntradaDaMarcacao): boolean {
   if (e.feita) return true;
   if (e.invalido) return false;
   const v = valoresDaSerie(e);
-  return (e.semCampoDePeso || v.carga !== null) && v.repeticoes !== null;
+  return (e.semCampoDePeso || e.dispensaCarga || v.carga !== null) && v.repeticoes !== null;
 }
 
 /**

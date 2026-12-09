@@ -211,12 +211,14 @@ for (const largura of [1600, 1920, 2560, 3440]) {
           expect(m.bloco.x + m.bloco.largura - direitaDasColunas).toBeLessThanOrEqual(1.5);
           // O botão Publicar (barra) termina onde termina a prévia.
           expect(Math.abs(publicar.x + publicar.width - direitaDasColunas)).toBeLessThanOrEqual(2);
-          // Larguras: índice 240, vãos 24, prévia de 420 para cima e formulário na proporção de 1,2 para 1.
+          // Larguras: índice 240, vãos 24, prévia de 420 a 720 e formulário na proporção de 1,2 para 1 (ou com o resto, na prévia de 720).
           expect(Math.round(i.width)).toBe(240);
           expect(Math.round(vaos)).toBe(48);
           expect(p.width).toBeGreaterThanOrEqual(419);
           expect(editor.width / p.width).toBeGreaterThan(1.1);
-          expect(editor.width / p.width).toBeLessThan(1.3);
+          // 08/12: a prévia para em 720 (a largura do conteúdo dela); daí em diante o que sobra vai para o formulário.
+          expect(p.width).toBeLessThanOrEqual(721);
+          if (p.width < 719) expect(editor.width / p.width).toBeLessThan(1.3);
           expect(Math.abs(editor.width - esperado.editor)).toBeLessThanOrEqual(1.5);
           expect(Math.abs(p.width - esperado.previa)).toBeLessThanOrEqual(1.5);
         }).toPass({ timeout: 5_000 });
@@ -225,9 +227,10 @@ for (const largura of [1600, 1920, 2560, 3440]) {
   }
 }
 
-// 07/12 (regra "sem faixa vazia"): em 3440 o conjunto ocupa a área toda, sem teto no formulário nem na prévia e sem faixa
-// à direita; a barra vai até a borda da prévia e o Publicar termina nela.
-test('3440 px, Automática: formulário e prévia crescem por proporção e ocupam a área toda, sem faixa à direita', async ({ page }) => {
+// 07/12 (regra "sem faixa vazia"): em 3440 o conjunto ocupa a área toda, sem faixa à direita; a barra vai até a borda da
+// prévia e o Publicar termina nela. 08/12: a prévia para em 720, a largura do conteúdo dela (coluna mais larga deixava uma
+// faixa vazia de cada lado da prévia), o formulário leva o resto e as perguntas da seção ficam em 3 colunas.
+test('3440 px, Automática: a prévia fica em 720, o formulário leva o resto com as perguntas em colunas e nada sobra à direita', async ({ page }) => {
   await abrirNaPreferencia(page, 'anamnese', 3440, 'AUTOMATICA');
   await expect(previa(page)).toBeVisible();
   await expect(async () => {
@@ -240,9 +243,17 @@ test('3440 px, Automática: formulário e prévia crescem por proporção e ocup
     expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
     expect(m.margemEsquerda).toBeLessThanOrEqual(1);
     expect(Math.abs(i.x - m.bloco.x)).toBeLessThanOrEqual(1);
-    // Sem teto: o formulário passa de 1000 e a prévia de 720.
-    expect(editor.width).toBeGreaterThan(1000);
-    expect(p.width).toBeGreaterThan(720);
+    // O formulário passa de 2000 e a prévia fica em 720; o conteúdo da prévia ocupa a coluna dela (sem faixa dos lados).
+    expect(editor.width).toBeGreaterThan(2000);
+    expect(Math.round(p.width)).toBe(720);
+    const cartaoDaPrevia = (await previa(page).getByTestId('cartao').first().boundingBox())!;
+    expect(cartaoDaPrevia.x - p.x).toBeLessThanOrEqual(1);
+    expect(Math.abs(cartaoDaPrevia.width - p.width)).toBeLessThanOrEqual(1);
+    // As perguntas da 1ª seção lado a lado: a 2ª começa à direita da 1ª, na mesma altura.
+    const perguntas = page.locator('[id^="questionario-pergunta-"]');
+    const [p1, p2] = [(await perguntas.nth(0).boundingBox())!, (await perguntas.nth(1).boundingBox())!];
+    expect(p2.x).toBeGreaterThan(p1.x + p1.width);
+    expect(Math.abs(p2.y - p1.y)).toBeLessThanOrEqual(1);
     // A prévia termina onde o bloco termina.
     expect(m.bloco.x + m.bloco.largura - (p.x + p.width)).toBeLessThanOrEqual(1.5);
     // A barra vai até a borda da prévia e o Publicar fica nela.

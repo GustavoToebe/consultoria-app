@@ -11,7 +11,10 @@ const menus = ['aberto', 'recolhido'];
 const medidas = new Map();
 const excecoes = new Map();
 const ordem = [];
+// Segunda medida (faixas vazias por dentro da área, `faixas.ts`): vale a última linha de cada rota, resolução e menu.
+const internas = new Map();
 for (const l of linhas) {
+  if (l.medida === 'faixas') { internas.set(`${l.rota}|${l.resolucao}|${l.menu}`, l); continue; }
   if (!ordem.includes(l.rota)) ordem.push(l.rota);
   if (l.excecao) excecoes.set(l.rota, l.excecao);
   else medidas.set(`${l.rota}|${l.resolucao}|${l.menu}`, l);
@@ -31,4 +34,9 @@ for (const rota of ordem) {
 }
 console.log(saida.join('\n'));
 console.log(`\nCélulas além do limite (respiro + 16 px): ${falhas}. Cada célula é "sobra à esquerda/sobra à direita" em px; em negrito, acima do limite.`);
+const comFaixa = [...internas.values()].filter((l) => l.faixas.length);
+console.log(`\nFaixas vazias por dentro da área (96 px ou mais de largura e 60% da altura visível): ${comFaixa.length} de ${internas.size} medidas.`);
+for (const l of comFaixa) console.log(`- ${l.rota} · ${l.resolucao} · menu ${l.menu}: ${l.faixas.map((f) => `${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda`).join('; ')}`);
+const aceitas = new Map(linhas.filter((l) => l.medida === 'faixas' && l.faixaAceita).map((l) => [l.rota, l.faixaAceita]));
+if (aceitas.size) console.log(`\nFaixas internas aceitas:\n${[...aceitas].map(([r, m]) => `- ${r}: ${m}`).join('\n')}`);
 if (excecoes.size) console.log(`\nExceções da regra 4:\n${[...excecoes].map(([r, m]) => `- ${r}: ${m}`).join('\n')}`);

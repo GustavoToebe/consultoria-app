@@ -255,6 +255,14 @@ export function mesesPorLinhaDoAno(cabem: number): number {
   return [12, 6, 4, 3, 2].find((n) => n <= cabem) ?? 1;
 }
 
+/**
+ * Largura de cada mês do Ano (sem faixa vazia, 08/12): a linha inteira dividida entre os `porLinha` meses, sem sobra à
+ * direita (antes cada mês tinha 322 px fixos e o resto da linha ficava vazio). O `- 1` é o da `ui/Grade`: o `onLayout` da
+ * web arredonda a largura e o último mês cairia para a linha de baixo.
+ */
+export const larguraDoMesNoAno = (largura: number, porLinha: number, vao: number): number =>
+  Math.floor((largura - 1 - vao * (porLinha - 1)) / Math.max(1, porLinha));
+
 /** Os 12 mini meses do Ano (cada um com as 6 semanas de {@link semanasDoMes}). */
 export function mesesDoAno(ano: number, hoje: string, selecao: Selecao = {}): MesDoAno[] {
   return Array.from({ length: 12 }, (_, i) => {
@@ -290,6 +298,64 @@ export function miniCalendario(mesVisivel: string, visao: VisaoDoCalendario, dat
     anterior: trocar(-1),
     proximo: trocar(1),
   };
+}
+
+/** Altura de um mini mês da lateral: o título (44), as letras dos dias (24) e 6 semanas de 34 px. */
+export const ALTURA_DO_MINI_MES = 272;
+/** No máximo três mini meses empilhados (o trimestre à vista), mesmo com a tela muito alta. */
+export const MAXIMO_DE_MINI_MESES = 3;
+/** Do topo da janela ao mini calendário (cabeçalho da tela e o "Criar"), o vão entre as seções e a folga embaixo. */
+const TOPO_ATE_O_MINI = 132;
+const VAO_DA_LATERAL = 16;
+const FOLGA_EMBAIXO = 24;
+
+/**
+ * Altura do que fica embaixo do mini calendário na lateral, pela conta do que ela mostra (sem medir a tela, para os mini
+ * meses não chegarem um quadro depois): o título "Minhas agendas" (51 px com o respiro) e 46 px por agenda; a seção das
+ * atualizações atrasadas, quando existe, com o vão.
+ */
+export function alturaDoRestoDaLateral(agendas: number, comAtrasadas: boolean): number {
+  const minhasAgendas = agendas > 0 ? 51 + 46 * agendas : 0;
+  const atrasadas = comAtrasadas ? 96 : 0;
+  return minhasAgendas + (minhasAgendas && atrasadas ? VAO_DA_LATERAL : 0) + atrasadas;
+}
+
+/**
+ * Quantos mini meses a lateral da agenda mostra (sem faixa vazia, 08/12): em tela alta (1080, 1440) sobrava a lateral
+ * inteira vazia embaixo de "Minhas agendas"; agora os meses seguintes ao visível ocupam o que couber na altura da janela,
+ * descontado o resto da lateral ({@link alturaDoRestoDaLateral}). Nunca menos de 1 (notebook, ou muitas agendas) nem mais
+ * de {@link MAXIMO_DE_MINI_MESES}.
+ */
+export function mesesNoMiniCalendario(alturaDaJanela: number, alturaDoResto: number): number {
+  if (!(alturaDaJanela > 0)) return 1;
+  const livre = alturaDaJanela - TOPO_ATE_O_MINI - VAO_DA_LATERAL - alturaDoResto - FOLGA_EMBAIXO;
+  const cabem = Math.floor((livre + VAO_DA_LATERAL) / (ALTURA_DO_MINI_MES + VAO_DA_LATERAL));
+  return Math.min(MAXIMO_DE_MINI_MESES, Math.max(1, cabem));
+}
+
+export interface MiniMesDaPilha extends MiniCalendario {
+  /** `AAAA-MM-01` do mês. */
+  mes: string;
+  /** Dias de outro mês que este mini não mostra (já estão no vizinho da pilha). */
+  escondidos: ReadonlySet<string>;
+}
+
+/**
+ * Os mini meses da lateral: o visível e os `quantos - 1` seguintes (mês além do limite do calendário fica de fora). Como
+ * no Outlook, dia de outro mês só aparece nas pontas: os de antes no primeiro mês e os de depois no último; no meio a
+ * célula fica vazia (`escondidos`), para o mesmo dia não aparecer duas vezes. Semana que
+ * ficou sem nenhum dia à vista sai. Com um mês só é o {@link miniCalendario} de sempre.
+ */
+export function miniCalendarios(mesVisivel: string, quantos: number, visao: VisaoDoCalendario, data: string, hoje: string): MiniMesDaPilha[] {
+  const primeiro = primeiroDiaDoMes(mesVisivel);
+  const meses = Array.from({ length: Math.max(1, quantos) }, (_, i) => somarMeses(primeiro, i)).filter((m, i) => i === 0 || ehDataDoCalendario(m));
+  return meses.map((mes, i) => {
+    const mini = miniCalendario(mes, visao, data, hoje);
+    const chave = mes.slice(0, 7);
+    const esconde = (c: CelulaDoDia) => !c.doMes && ((c.data.slice(0, 7) < chave && i > 0) || (c.data.slice(0, 7) > chave && i < meses.length - 1));
+    const escondidos = new Set(mini.semanas.flat().filter(esconde).map((c) => c.data));
+    return { ...mini, mes, escondidos, semanas: mini.semanas.filter((semana) => semana.some((c) => !escondidos.has(c.data))) };
+  });
 }
 
 // ---- Agendas: as duas fixas e as pessoais ----

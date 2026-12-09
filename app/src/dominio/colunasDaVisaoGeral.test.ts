@@ -1,17 +1,24 @@
-import { visaoGeralComColunaDeApoio } from './colunasDaVisaoGeral';
+import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, visaoGeralComColunaDeApoio } from './colunasDaVisaoGeral';
 
-// tela larga: revisão (24/11)
+// tela larga: revisão (24/11); sem faixa vazia (08/12)
 describe('visaoGeralComColunaDeApoio', () => {
-  it('abre a coluna de apoio só com 1800 + 16 + 480 px de contêiner', () => {
+  it('abre a coluna de apoio quando a parte dela (1 de 4, sem o vão) chega a 480 px', () => {
     expect(visaoGeralComColunaDeApoio(0)).toBe(false);
-    // 2560 com o menu aberto (~2288 px de conteúdo): continua em uma coluna.
-    expect(visaoGeralComColunaDeApoio(2288)).toBe(false);
-    expect(visaoGeralComColunaDeApoio(2295)).toBe(false);
-    expect(visaoGeralComColunaDeApoio(2296)).toBe(true);
+    // 1920 com o menu aberto (~1632 px de conteúdo) e recolhido (~1800): uma coluna, na largura toda.
+    expect(visaoGeralComColunaDeApoio(1632)).toBe(false);
+    expect(visaoGeralComColunaDeApoio(1935)).toBe(false);
+    expect(visaoGeralComColunaDeApoio(1936)).toBe(true);
+    // 2560 com o menu aberto (~2270 px): antes ficava em uma coluna presa em 1800, com ~490 px vazios ao lado.
+    expect(visaoGeralComColunaDeApoio(2270)).toBe(true);
     // 3440 com o menu aberto (~3104 px).
     expect(visaoGeralComColunaDeApoio(3104)).toBe(true);
   });
   it('em "Limitada" o conteúdo para em 1800 e a coluna não abre', () => {
     expect(visaoGeralComColunaDeApoio(1800)).toBe(false);
+  });
+  it('a coluna de apoio nunca fica mais estreita que o mínimo dela', () => {
+    for (const largura of [1936, 2270, 3104]) {
+      expect((largura - 16) / (PROPORCAO_DA_PRINCIPAL + 1)).toBeGreaterThanOrEqual(LARGURA_COLUNA_DE_APOIO);
+    }
   });
 });

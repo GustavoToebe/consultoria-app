@@ -19,6 +19,8 @@ const modelo = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 // Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
+/** Painel fixo de detalhe da Auditoria (pedido de 27/11): fica à espera de um evento escolhido. */
+export const AUDITORIA_PAINEL = 'painel de detalhe à espera de uma escolha (pedido de 27/11): mostra o evento tocado na lista';
 const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
@@ -48,7 +50,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Editor de questionário ----
   questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
   questionario('Anamnese', QUESTIONARIO_ID.anamnese, 'Histórico de saúde'),
-  questionario('Inscrição', QUESTIONARIO_ID.inscricao, 'Sobre o seu treino'),
+  { ...questionario('Inscrição', QUESTIONARIO_ID.inscricao, 'Sobre o seu treino'),
+    faixaAceitaEm: { '3440×1440 · aberto': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta', '3440×1440 · recolhido': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta' } },
 
   // ---- Editores do plano do aluno ----
   { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },
@@ -60,7 +63,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
-  financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
+  { ...financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
+    faixaAceitaEm: { '1366×768 · recolhido': 'vão de 96 px (o limite exato da medida) entre a linha do tempo e os interruptores; fechá-lo muda a linha do tempo em 1280 e 1366 (D6)' } },
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 
   // ---- Interessados: uma entrada por visão ----
@@ -72,11 +76,12 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
-  { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/ },
+  { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Modelo de contrato fictício 01' },
   { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
-  { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/ },
+  { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/,
+    faixaAceita: 'margem branca da folha A4 da prévia (o papel como sai no PDF) e o vão entre folhas; a margem não encolhe sem mudar o documento' },
 
   // ---- Importação ----
   { arquivo: 'treinador/importacao/index', nome: 'Importação', caminho: '/treinador/importacao', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'planilha-ficticia-01.xlsx' },

@@ -93,4 +93,18 @@ describe('exercício para voltar ao treino sem o atual na memória', () => {
     expect(exercicioParaVoltar(sessao, () => true)).toBe('e1');
     expect(exercicioParaVoltar({ exercicios: [] }, () => false)).toBeNull();
   });
+  it('volta para onde o aluno parou: uma série esquecida lá atrás não puxa para o primeiro (relato de 08/12)', () => {
+    const quatro = { exercicios: [
+      { uid: 'e1', series: [{ uid: 'a1' }, { uid: 'a2' }] },
+      { uid: 'e2', series: [{ uid: 'b1' }] },
+      { uid: 'e3', series: [{ uid: 'c1' }, { uid: 'c2' }] },
+      { uid: 'e4', series: [{ uid: 'd1' }] },
+    ] } as unknown as Parameters<typeof exercicioParaVoltar>[0];
+    // a2 esquecida; o aluno estava no meio do e3.
+    expect(exercicioParaVoltar(quatro, (s) => ['a1', 'b1', 'c1'].includes(s))).toBe('e3');
+    // a2 esquecida; o e3 inteiro feito: o próximo por fazer depois dele.
+    expect(exercicioParaVoltar(quatro, (s) => ['a1', 'b1', 'c1', 'c2'].includes(s))).toBe('e4');
+    // Tudo feito depois do último marcado: volta à série esquecida.
+    expect(exercicioParaVoltar(quatro, (s) => s !== 'a2')).toBe('e1');
+  });
 });

@@ -139,33 +139,53 @@ async function abrirFinanceiro(page: Page, largura: number, aba: string, planos 
 test('Financeiro › Visão geral em 3440 px: renovações, próximos, líquido e resultado do mês numa coluna de apoio ao lado da inadimplência', async ({ page }) => {
   const { errosDaPagina } = await abrirFinanceiro(page, 3440, 'visao');
   await expect(page.getByTestId('visao-com-coluna-de-apoio')).toBeVisible();
-  const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
-  expect(tabela.width).toBeLessThanOrEqual(1800);
-  const renovacoes = await caixa(titulo(page, 'Renovações próximas'));
-  const proximos = await caixa(titulo(page, 'Próximos recebimentos'));
-  const colunaDeApoio = await caixa(page.getByTestId('linha-previsoes'));
-  expect(renovacoes.x).toBeGreaterThan(tabela.x + tabela.width);
-  // Empilhados na coluna (não lado a lado) e alinhados à direita com os indicadores do topo.
-  expect(Math.abs(proximos.x - renovacoes.x)).toBeLessThan(2);
-  expect(proximos.y).toBeGreaterThan(renovacoes.y);
-  const topo = await caixa(page.getByText('Valor médio por aluno').first());
-  expect(colunaDeApoio.x + colunaDeApoio.width).toBeGreaterThan(topo.x);
+  // Em `toPass`: a barra de rolagem que entra quando os cartões carregam desloca tudo ~16 px entre uma medida e outra.
+  await expect(async () => {
+    const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
+    // Por proporção, sem o teto de 1800 (08/12): a coluna principal leva três partes da largura e a de apoio, uma.
+    expect(tabela.width).toBeGreaterThan(1800);
+    const renovacoes = await caixa(titulo(page, 'Renovações próximas'));
+    const proximos = await caixa(titulo(page, 'Próximos recebimentos'));
+    const colunaDeApoio = await caixa(page.getByTestId('linha-previsoes'));
+    expect(renovacoes.x).toBeGreaterThan(tabela.x + tabela.width);
+    // Empilhados na coluna (não lado a lado) e alinhados à direita com os indicadores do topo.
+    expect(Math.abs(proximos.x - renovacoes.x)).toBeLessThan(2);
+    expect(proximos.y).toBeGreaterThan(renovacoes.y);
+    const topo = await caixa(page.getByText('Valor médio por aluno').first());
+    expect(colunaDeApoio.x + colunaDeApoio.width).toBeGreaterThan(topo.x);
+    expect(colunaDeApoio.width).toBeGreaterThanOrEqual(480);
+    expect(colunaDeApoio.width).toBeLessThan(tabela.width / 2);
+  }).toPass({ timeout: 10_000 });
   await semRolagemLateral(page);
   await capturar(page, 'financeiro-visao-3440');
   expect(errosDaPagina).toEqual([]);
 });
 
-for (const [largura, modo] of [[2560, 'AUTOMATICA'], [3440, 'LIMITADA']] as const) {
-  test(`Financeiro › Visão geral em ${largura} px (${modo.toLowerCase()}): sem espaço para a coluna de apoio, fica em uma coluna`, async ({ page }) => {
-    const { errosDaPagina } = await abrirFinanceiro(page, largura, 'visao', 8, modo);
-    await expect(titulo(page, 'Renovações próximas')).toBeVisible();
-    await expect(page.getByTestId('visao-com-coluna-de-apoio')).toHaveCount(0);
+test('Financeiro › Visão geral em 2560 px: a coluna de apoio também abre (antes a tela parava em 1800 e sobravam ~490 px vazios à direita)', async ({ page }) => {
+  const { errosDaPagina } = await abrirFinanceiro(page, 2560, 'visao');
+  await expect(page.getByTestId('visao-com-coluna-de-apoio')).toBeVisible();
+  await expect(async () => {
     const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
-    expect((await caixa(titulo(page, 'Renovações próximas'))).y).toBeGreaterThan(tabela.y + tabela.height);
-    await semRolagemLateral(page);
-    expect(errosDaPagina).toEqual([]);
-  });
-}
+    const colunaDeApoio = await caixa(page.getByTestId('linha-previsoes'));
+    const topo = await caixa(page.getByText('Valor médio por aluno').first());
+    expect(colunaDeApoio.x).toBeGreaterThan(tabela.x + tabela.width);
+    expect(colunaDeApoio.width).toBeGreaterThanOrEqual(480);
+    // Até a borda direita dos indicadores do topo: nada vazio ao lado.
+    expect(colunaDeApoio.x + colunaDeApoio.width).toBeGreaterThan(topo.x + topo.width);
+  }).toPass({ timeout: 10_000 });
+  await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('Financeiro › Visão geral em 3440 px (limitada): o conteúdo para em 1800, sem espaço para a coluna de apoio, e fica em uma coluna', async ({ page }) => {
+  const { errosDaPagina } = await abrirFinanceiro(page, 3440, 'visao', 8, 'LIMITADA');
+  await expect(titulo(page, 'Renovações próximas')).toBeVisible();
+  await expect(page.getByTestId('visao-com-coluna-de-apoio')).toHaveCount(0);
+  const tabela = await caixa(page.getByRole('table', { name: 'Alunos com cobrança vencida' }));
+  expect((await caixa(titulo(page, 'Renovações próximas'))).y).toBeGreaterThan(tabela.y + tabela.height);
+  await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
+});
 
 const colunasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) =>
   new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size);

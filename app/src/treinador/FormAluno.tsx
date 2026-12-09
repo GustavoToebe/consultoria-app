@@ -8,7 +8,7 @@ import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, ENDERECO_VAZIO, MENSAGEM_CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco,
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
-import type { MedidaDaColuna } from '../dominio/colunasDaFicha';
+import type { ArranjoDoFormulario, MedidaDaColuna } from '../dominio/colunasDaFicha';
 import { dataParaTela } from '../dominio/formatos';
 import { entradaDoTelefone } from '../dominio/entradaDoTelefone';
 import { CamposDeEndereco } from '../ui/CamposDeEndereco';
@@ -50,6 +50,12 @@ interface Props {
    * mesmo x. Sem ela (Novo aluno, faixa compacta), as colunas dividem a largura e descem quando não cabem.
    */
   colunas?: readonly [MedidaDaColuna, MedidaDaColuna];
+  /**
+   * Tela larga (aba da ficha em três colunas, 08/12): os cinco cartões em linhas que ocupam a largura toda, com a mesma altura
+   * por linha: `duasLinhas` (Identificação, Contato e Redes | Acompanhamento e Objetivo) ou `umaLinha` (os cinco lado a lado).
+   * A árvore é a mesma de `colunas` (só o estilo muda): trocar de arranjo não remonta nenhum campo.
+   */
+  arranjo?: ArranjoDoFormulario;
 }
 
 /** Texto do campo em número de 1 a 365; vazio = sem prazo (undefined → null no envio) e inválido = null. */
@@ -71,7 +77,7 @@ function diasDoCampo(texto: string): number | null {
  * dado sensível; seção sem campo não aparece. O e-mail é opcional (o aluno escolhe o dele ao aceitar o convite).
  * Objetivo, observações, CPF e endereço são dado sensível: ficam só no banco, nunca em log.
  */
-export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, noAcompanhamento, nivel = 2, colunas }: Props) {
+export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, noAcompanhamento, nivel = 2, colunas, arranjo = 'colunas' }: Props) {
   const {pode,usuario}=useSessao();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -162,14 +168,20 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   // Duas colunas (1 e 2 à esquerda, 3 e 4 à direita) que descem uma embaixo da outra quando não cabem, pelo `flexWrap`, ou
   // nas medidas da leitura (`colunas`): a ordem de leitura e de foco é 1, 2, 3, 4 em qualquer largura, e mudar a janela
   // não remonta nenhum campo (só o estilo muda).
-  const coluna = (i: 0 | 1) => (colunas ? [estilos.colunaMedida, 'largura' in colunas[i] ? { width: colunas[i].largura } : { flex: colunas[i].flex }] : estilos.coluna);
+  // Em linhas (tela larga): cada "coluna" vira uma linha de cartões da mesma altura; numa linha só, as duas ficam lado a lado
+  // (3 cartões : 2 cartões) e os cinco saem com a mesma largura. Os campos largos ocupam o cartão (sem o teto de 560).
+  const emLinhas = arranjo !== 'colunas';
+  const coluna = (i: 0 | 1) => (emLinhas ? [estilos.linhaDeCartoes, arranjo === 'umaLinha' ? { flex: i === 0 ? 3 : 2 } : null]
+    : colunas ? [estilos.colunaMedida, 'largura' in colunas[i] ? { width: colunas[i].largura } : { flex: colunas[i].flex }] : estilos.coluna);
+  const cartao = emLinhas ? estilos.cartaoNaLinha : undefined;
+  const largo = emLinhas ? estilos.semTeto : null;
   return (
     <View style={estilos.form}>
-      <View style={colunas ? estilos.colunasMedidas : estilos.colunas}>
+      <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}>
         <View style={coluna(0)}>
-          <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel}>
+          <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={cartao}>
             <View style={estilos.linha}>
-              <View style={estilos.inteiro}>
+              <View style={[estilos.inteiro, largo]}>
                 <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} autoComplete="off" maxLength={120} />
               </View>
               <View style={[estilos.curto, estilos.comAjuda]}>
@@ -188,7 +200,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               ) : null}
             </View>
           </Cartao>
-          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel}>
+          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={cartao}>
             <View style={estilos.linha}>
               <View style={estilos.medio}>
                 <Campo rotulo="E-mail (opcional)" valor={email} aoMudar={setEmail} erro={campos.email} keyboardType="email-address" autoCapitalize="none"
@@ -204,7 +216,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               ) : null}
             </View>
             {comSensivel ? (
-              <View style={estilos.endereco}>
+              <View style={[estilos.endereco, largo]}>
                 <CamposDeEndereco valor={endereco} aoMudar={setEndereco}
                   erros={Object.fromEntries(CAMPOS_DO_ENDERECO.map((c) => [c, errosEndereco[c] ?? campos[`endereco.${c}`]]))} />
               </View>
@@ -212,15 +224,15 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           </Cartao>
           {/* Logo abaixo do Contato, na mesma coluna, como na leitura: uma linha por rede adicionada e o "Adicionar rede". */}
           {comTelefone ? (
-            <Cartao titulo={TITULO_DAS_REDES} nivel={nivel}>
-              <View style={estilos.redes}>
+            <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={cartao}>
+              <View style={[estilos.redes, largo]}>
                 <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={redes} aoMudar={setRedes} erros={errosRedes} />
               </View>
             </Cartao>
           ) : null}
         </View>
         <View style={coluna(1)}>
-          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}>
+          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={cartao}>
             {responsaveis ? (
               <EscolhaEmFolha rotulo="Treinador responsável" valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
                 opcoes={[{ valor: '', rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]} />
@@ -243,8 +255,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
             </View></View>
           </Cartao>
           {comSensivel ? (
-            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel}>
-              <View style={estilos.linha}><View style={estilos.medio}>
+            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={cartao}>
+              <View style={estilos.linha}><View style={[estilos.medio, largo]}>
                 <Campo rotulo="Objetivo (opcional)" valor={objetivo} aoMudar={setObjetivo} erro={campos.objetivo} maxLength={200} ajuda={SENSIVEL} />
               </View></View>
               {comMeta ? (
@@ -253,7 +265,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                   <Texto variante="pequeno">Pinta a variação do peso: verde na direção da meta, vermelho contra. O padrão é o de Configurações › Padrões do acompanhamento.</Texto>
                 </View>
               ) : null}
-              <View style={estilos.leitura}>
+              <View style={[estilos.leitura, largo]}>
                 <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} ajuda={SENSIVEL} />
               </View>
             </Cartao>
@@ -282,6 +294,13 @@ const estilos = StyleSheet.create({
   // Nas medidas da leitura: o mesmo vão do `ColunasDaFicha` (`espaco(3)`) e sem quebra (a direita estreita não desce).
   colunasMedidas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   colunaMedida: { minWidth: 0, gap: espaco(3) },
+  // Tela larga (08/12): linhas de cartões que ocupam a aba, todos com a altura do mais alto da linha (`stretch`).
+  duasLinhas: { gap: espaco(3) },
+  umaLinha: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  linhaDeCartoes: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3), minWidth: 0 },
+  cartaoNaLinha: { flex: 1, minWidth: 0 },
+  // O campo largo (nome, endereço, redes, objetivo, observações) ocupa o cartão da linha, que já tem largura de formulário.
+  semTeto: { maxWidth: '100%' },
   // Campos de uma seção: largura pelo tamanho da resposta, lado a lado quando cabem, topos alinhados. `medio` e `curto`
   // só valem dentro de uma `linha` (fora dela o `flexBasis` vira altura, no corpo em coluna do cartão).
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(2) },

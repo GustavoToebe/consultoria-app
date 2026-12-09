@@ -1,4 +1,4 @@
-import { colunasDosIndicadores, colunasPorLargura, duasColunasCom, colunasCabendo } from './grade';
+import { colunasDe, colunasDosIndicadores, colunasPorLargura, duasColunasCom } from './grade';
 
 describe('colunasPorLargura', () => {
   it('1 coluna abaixo de 760 px (inclui a largura ainda não medida)', () => {
@@ -42,8 +42,17 @@ describe('duasColunasCom', () => {
   });
 });
 
-describe('colunasCabendo', () => {
-  const colunas = colunasCabendo(220, 16, 5);
+describe('colunasDe', () => {
+  it('quantas colunas do mínimo cabem, de 1 ao máximo', () => {
+    const regra = colunasDe(440, 24, 4);
+    expect(regra(0)).toBe(1);
+    expect(regra(903)).toBe(1);
+    expect(regra(904)).toBe(2); // 2 × 440 + 24
+    expect(regra(1368)).toBe(3);
+    expect(regra(1832)).toBe(4);
+    expect(regra(5000)).toBe(4);
+  });
+  const colunas = colunasDe(220, 16, 5);
   it('só as colunas que cabem com o mínimo e o vão', () => {
     expect(colunas(219)).toBe(1);
     expect(colunas(455)).toBe(1);

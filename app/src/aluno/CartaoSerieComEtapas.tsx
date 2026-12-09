@@ -7,7 +7,7 @@ import { textoPausaComTimer } from '../dominio/agrupamento';
 import { modoComReferenciaExterna, sugestaoSobreReferencia, textoDaOrigem, type SerieCalculada } from '../dominio/cargas';
 import { rotuloDescanso } from '../dominio/descanso';
 import {
-  aplicarAcao, baseDaProximaAcao, etapasDaSerie, faltaParaConcluir, feitoAteAgora, origemDaPausa, pausaDaAcao, proximaPendente, sugestaoDaEtapa, textoDaCargaDaEtapa,
+  aplicarAcao, baseDaProximaAcao, etapasDaSerie, faltaParaConcluir, feitoAteAgora, origemDaPausa, pausaDaAcao, proximaPendente, rotuloMasculino, sugestaoDaEtapa, textoDaCargaDaEtapa,
   seloDaSerieComEtapas, textoDaReferenciaCongelada, todasComSituacao, type AcaoNaEtapa, type EtapaPrevista, type UltimoLocalDeEtapas,
 } from '../dominio/etapas';
 import { textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
@@ -68,7 +68,7 @@ interface Props {
 
 /**
  * Série com etapas (Cluster, Rest-pause) como UM cartão (Frente G, D12): a série continua uma só, com os blocos (ou a etapa
- * inicial e as retomadas) dentro dela, a pausa entre eles, o bloco da vez marcado com "agora" e, no rodapé, "Feito até
+ * inicial e os rest-pauses, que o aluno lê assim desde a reunião de 08/12, não "retomada") dentro dela, a pausa entre eles, o bloco da vez marcado com "agora" e, no rodapé, "Feito até
  * agora: X de Y reps" e "Concluir série" (docs/series-etapas.md). Cada etapa tem a meta, o peso, as repetições e o ✓; "Não
  * fiz" marca a etapa como não realizada. Toda mudança grava no aparelho na hora (execução parcial salva), com o total e a
  * carga calculados como no servidor; o descanso da série só começa em "Concluir série"; a pausa entre etapas começa a cada
@@ -92,7 +92,7 @@ export function CartaoSerieComEtapas(p: Props) {
   const cluster = s.tecnica?.tipo === 'CLUSTER';
   const pausa = s.tecnica?.pausaSegundos != null && s.tecnica.pausaSegundos > 0 ? s.tecnica.pausaSegundos : null;
   const temPausa = !!s.tecnica && (s.tecnica.pausaSegundos != null || s.tecnica.pausaRespiracoes != null);
-  const rotuloDaPausa = cluster ? 'Pausa entre os blocos' : 'Pausa antes da retomada';
+  const rotuloDaPausa = cluster ? 'Pausa entre os blocos' : 'Pausa antes do rest-pause';
   // Sugestão de cada etapa sobre a referência congelada na primeira etapa (ou a de agora, antes dela). A da série segue a
   // congelada só nos modos que partem dela.
   const referencia = registro?.referenciaCarga ?? p.calculada.referencia?.valor ?? null;
@@ -255,8 +255,9 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
     agir({ tipo: 'EDITAR', posicao, repeticoes: reps, ...(semCarga ? {} : { carga }), ...parcial });
   };
   const nome = `${prevista.rotulo.toLowerCase()} da série ${numeroDaSerie}`;
-  // "Bloco 1 feito", "Etapa inicial feita", "Retomada feita".
-  const feito = prevista.rotulo.startsWith('Bloco') ? 'feito' : 'feita';
+  // "Bloco 1 feito", "Etapa inicial feita", "Rest-pause feito".
+  const masculino = rotuloMasculino(prevista.rotulo);
+  const feito = masculino ? 'feito' : 'feita';
   const posicao = prevista.posicao;
   const situacao = feita ? ` · ${feito}` : naoRealizada ? ` · não ${feito}` : atual ? ' · agora' : '';
   const dica = !feita && !naoRealizada && mostrarDica ? dicaDaEtapa({ campoVazio: carga === null, sugestaoKg: sugestao, cargaPropria: cargaPrevista !== null, semCampoDePeso: semCarga, unidade }) : null;
@@ -314,7 +315,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, atual, comDivisao, 
         )}
       </View>
       {invalido ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoNumeroInvalido(cargaInvalida, repsInvalidas)}</Texto> : null}
-      {dica ? <DicaDoCampo dica={dica} origem={origem} numero={numeroDaSerie} de={`${prevista.rotulo.startsWith('Bloco') ? 'o' : 'a'} ${nome}`} /> : null}
+      {dica ? <DicaDoCampo dica={dica} origem={origem} numero={numeroDaSerie} de={`${masculino ? 'o' : 'a'} ${nome}`} /> : null}
       {painel !== null ? <PainelDoCheck sugestaoKg={painel} numero={numeroDaSerie} aoEscolher={escolher} /> : null}
       {!feita && !naoRealizada ? <Botao rotulo="Não fiz" rotuloAcessivel={`Não fiz: ${nome}`} tipo="secundario" desabilitado={emPrevia} aoTocar={() => agir({ tipo: 'NAO_REALIZADA', posicao })} /> : null}
     </View>

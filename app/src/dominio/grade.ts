@@ -27,10 +27,9 @@ export function duasColunasCom(minimo: number, vao: number): (largura: number) =
 }
 
 /**
- * Quantas colunas de pelo menos `minimo` px cabem na largura (com `vao` entre elas), de 1 até `maximo`: a grade que
- * quebra linha quando o campo não cabe em vez de espremê-lo (auto-fit com mínimo por campo). Cada célula fica com
- * `(largura - vãos) / colunas`, nunca abaixo do mínimo, salvo com 1 coluna num contêiner mais estreito que ele.
+ * Quantas colunas de pelo menos `minimo` px cabem na largura medida, de 1 a `maximo` (08/12, regra "sem faixa vazia"): lista de
+ * linhas "nome à esquerda, controle à direita" ganha colunas em vez de deixar um vazio largo entre o nome e o controle.
  */
-export function colunasCabendo(minimo: number, vao: number, maximo: number): (largura: number) => number {
+export function colunasDe(minimo: number, vao: number, maximo: number): (largura: number) => number {
   return (largura) => Math.max(1, Math.min(maximo, Math.floor((largura + vao) / (minimo + vao))));
 }

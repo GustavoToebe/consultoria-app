@@ -20,10 +20,11 @@ interface Props {
 
 const DESCRICAO = 'Trocar de modelo volta as opções aos valores dele. Dá para desfazer.';
 /**
- * Duas colunas no painel de 420; com o painel em cima da prévia (janela abaixo de 1280), 3 ou 6 (divisores de 6, nenhum
- * cartão sozinho), para o cartão ficar com ~160 px como no painel: o desenho é de tamanho fixo e sobra num cartão largo.
+ * Duas colunas no painel de 420; com o painel mais largo (a sobra da prévia, 08/12) ou em cima da prévia (janela abaixo de
+ * 1280), 3 ou 6 (divisores de 6, nenhum cartão sozinho), para o cartão ficar com ~160 px como no painel: o desenho é de
+ * tamanho fixo e sobra num cartão largo.
  */
-const colunas = (largura: number) => (largura >= 960 ? 6 : largura >= 640 ? 3 : 2);
+const colunas = (largura: number) => (largura >= 960 ? 6 : largura >= 500 ? 3 : 2);
 
 /**
  * Os seis modelos em cartões com o desenho do topo e de uma tabela naquele estilo (27/11). Desenho leve com Views, sem

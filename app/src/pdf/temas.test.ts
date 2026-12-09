@@ -56,7 +56,9 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
         divisoes: [{ chave: 'd', nome: 'Quarta - Pernas', exercicios: [{ chave: 'x', nome: 'Mesa flexora', linhas: [linha, { ...linha, data: '2026-10-14', carga: null, etapas: null }] }] }],
       });
     const esperado = {
-      treino: '8a3967f877e60a3fa2894253f5e00072f40610d32baf534ed87bbdd3ab768c5a',
+      // Treino: refeito em 09/12 só porque o texto da série com Rest-pause passou de "retomada" para "rest-pause" (C06 da reunião
+      // de 08/12); conferido: com o `resumoDaSerie.ts` antigo o hash anterior volta, então o CSS e o resto do HTML não mudaram.
+      treino: 'b6ff5aaa1a59e5a670b75758c8adcf2f1351b6140ef396b0eb1d79cad815e5a0',
       // Dieta: refeito em 18/11 com a fibra (V089) por item e no total do dia; o CSS não mudou. Refeito em 30/11 com a
       // observação por alimento no exemplo (dois itens com a linha `.obs`); o CSS antigo segue igual (a regra nova sai em `comoAntesDaDieta`).
       dieta: '5cef0d1c033fe35937b00668d9cca0b4870458864322c76048bef3914892ead3',

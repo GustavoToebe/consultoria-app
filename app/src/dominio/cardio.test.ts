@@ -132,18 +132,18 @@ describe('dado antigo (sem modo)', () => {
 
 describe('aviso fora da faixa', () => {
   it('SIT com estímulo longo', () => {
-    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('SIT'), 45, 180))).toBe('Fora da faixa do SIT (estímulo de 20 a 30 s)');
+    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('SIT'), 45, 180))).toBe('Fora da faixa do SIT (tiro de 20 a 30 s)');
   });
 
   it('junta as partes num aviso só', () => {
     const b = { ...comIntervalos(padraoDoProtocolo('RST'), 15, 90), esforcoMaximo: null, zona: 5 };
-    expect(avisoForaDaFaixa(b)).toBe('Fora da faixa do RST (estímulo de 3 a 10 s; recuperação abaixo de 60 s; esforço máximo)');
+    expect(avisoForaDaFaixa(b)).toBe('Fora da faixa do RST (tiro de 3 a 10 s; recuperação abaixo de 60 s; esforço máximo)');
   });
 
   it('HIIT curto e longo', () => {
-    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('CURTO'), 90, 30))).toBe('Fora da faixa do HIIT curto (estímulo de até 60 s)');
+    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('CURTO'), 90, 30))).toBe('Fora da faixa do HIIT curto (tiro de até 60 s)');
     expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('CURTO'), 60, 60))).toBeNull();
-    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('LONGO'), 60, 60))).toBe('Fora da faixa do HIIT longo (estímulo acima de 1 min; recuperação acima de 60 s)');
+    expect(avisoForaDaFaixa(comIntervalos(padraoDoProtocolo('LONGO'), 60, 60))).toBe('Fora da faixa do HIIT longo (tiro acima de 1 min; recuperação acima de 60 s)');
   });
 
   it('personalizado, contínuo e campo vazio não avisam', () => {
@@ -174,9 +174,9 @@ describe('erroDoBloco', () => {
     const b: Cardio = { ...padraoDoProtocolo('CURTO'), aquecimentoSeg: 3601, duracaoMin: 10, esforcoMaximo: true, intervalos: { trabalhoSeg: 0, descansoSeg: -1, voltas: 0 } };
     expect(erroDoBloco(b)).toEqual({
       duracaoMin: 'Só vale no contínuo.',
-      'intervalos.trabalhoSeg': 'Estímulo de 1 s a 60 min.',
+      'intervalos.trabalhoSeg': 'Tiro de 1 s a 60 min.',
       'intervalos.descansoSeg': 'Recuperação de 0 a 60 min.',
-      'intervalos.voltas': 'Voltas de 1 a 100.',
+      'intervalos.voltas': 'Intervalos de 1 a 100.',
       aquecimentoSeg: 'Aquecimento de 0 a 60 min.',
       esforcoMaximo: 'Use a zona ou o esforço máximo, não os dois.',
     });
@@ -285,7 +285,7 @@ describe('timer do intervalado', () => {
     expect(esforcoDaFase(fases[1], curto)).toBe('Zona 5');
     expect(esforcoDaFase(fases[1], { ...curto, zona: null })).toBeNull();
     expect(voltaDaFase(aquecimento, sit)).toBeNull();
-    expect(anuncioDaFase(estimulo, sit)).toBe('Estímulo, All-out, volta 1 de 6, 30 s');
+    expect(anuncioDaFase(estimulo, sit)).toBe('Tiro, All-out, intervalo 1 de 6, 30 s');
     expect(anuncioDaFase(aquecimento, sit)).toBe('Aquecimento, 4 min');
   });
 
@@ -337,6 +337,7 @@ describe('editor do bloco (P2)', () => {
     expect(lerTempo('recuperacao', '0')).toBe(0);
     expect(lerTempo('aquecimento', '90')).toBeNull();
     expect(lerTempo('estimulo', 'abc')).toBeNull();
+    expect(opcoesDeTempo('aquecimento', null)[0]).toEqual({ valor: null, rotulo: 'Sem aquecimento' }); // grava nulo (sem fase de aquecimento), não 0
     expect(opcoesDeTempo('recuperacao', null)[0]).toEqual({ valor: null, rotulo: 'Sem recuperação' });
     expect(opcoesDeTempo('estimulo', null)[0].valor).toBe(10);
     expect(opcoesDeTempo('estimulo', 75).map((o) => o.rotulo)).toContain('1 min 15 s');

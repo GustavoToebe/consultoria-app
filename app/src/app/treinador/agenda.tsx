@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
-  alternarAgendaOculta, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, modoDaVisao, periodoDoCalendario,
+  alternarAgendaOculta, alturaDoRestoDaLateral, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, mesesNoMiniCalendario, modoDaVisao,
+  periodoDoCalendario,
   type RetanguloNaJanela, type VisaoDoCalendario, visaoDoAtalho,
 } from '../../dominio/agendaCalendario';
 import { dicaDaGradeVazia, type TipoDaCriacao } from '../../dominio/agendaCriacao';
@@ -99,7 +100,7 @@ export default function AgendaDoTreinador() {
   const hoje = hojeEmBrasilia();
   // Celular × PC é pela janela (abaixo de 768 px há a barra de baixo, como no resto do app); o painel lateral é pelo conteúdo
   // medido, que desconta o menu lateral.
-  const { width: larguraDaJanela } = useWindowDimensions();
+  const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();
   const [largura, setLargura] = useState(0);
   const { visao, data } = lerEnderecoDoCalendario(p, hoje, larguraDaJanela);
   // Filtros aplicados (responsável, situação), lidos do endereço; o painel "Filtros da agenda" grava lá só no Aplicar.
@@ -276,7 +277,9 @@ export default function AgendaDoTreinador() {
           {lateral ? (
             <View testID="lateral-da-agenda" style={estilos.lateral}>
               {menuCriar(true)}
-              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData} />
+              {/* Sem faixa vazia (08/12): o que sobra da altura da janela embaixo das agendas vira os mini meses seguintes. */}
+              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData}
+                meses={mesesNoMiniCalendario(alturaDaJanela, alturaDoRestoDaLateral(cal.painelDeAgendas.length, !!cal.atrasadas))} />
               {painel}
               {atrasadas}
             </View>

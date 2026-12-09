@@ -13,7 +13,7 @@ import { textoDasRepeticoesDaSerie } from './resumoDaSerie';
 
 export interface EtapaPrevista {
   posicao: number;
-  /** "Bloco 2", "Etapa inicial", "Retomada 1". */
+  /** "Bloco 2", "Etapa inicial", "Rest-pause 1" (o aluno lê "Rest-pause", não "Retomada": reunião de 08/12, C06). */
   rotulo: string;
   /** O que a etapa pede: "4 reps", "6 a 8 reps", "AMRAP", "até a falha". */
   meta: string;
@@ -83,7 +83,7 @@ export function etapasDaSerie(s: Pick<Serie, 'tecnica' | 'cardio' | 'repsMin' | 
       const r = t.retomadas?.[i] ?? null;
       return {
         posicao: i + 2,
-        rotulo: pausas === 1 ? 'Retomada' : `Retomada ${i + 1}`,
+        rotulo: pausas === 1 ? 'Rest-pause' : `Rest-pause ${i + 1}`,
         meta: metaDaRetomada(r),
         repsExatas: r && r.amrap !== true && r.repsMin != null && r.repsMin === r.repsMax ? r.repsMin : null,
         carga: cargaPropria(r?.carga),
@@ -176,8 +176,11 @@ export function feitoAteAgora(
   return [`${concluida ? 'Feito' : 'Feito até agora'}: ${reps}`, ...extras].join(' · ');
 }
 
+/** "Bloco N" e "Rest-pause" são masculinos ("o bloco", "Rest-pause feito"); "Etapa inicial" é feminino. */
+export const rotuloMasculino = (rotulo: string): boolean => rotulo.startsWith('Bloco') || rotulo.startsWith('Rest-pause');
+
 /**
- * O que falta para concluir: "Falta o bloco 3 para concluir.", "Falta a retomada para concluir.", "Faltam 2 blocos para
+ * O que falta para concluir: "Falta o bloco 3 para concluir.", "Falta o rest-pause para concluir.", "Faltam 2 blocos para
  * concluir."; `null` quando toda etapa já tem situação (feita ou não feita).
  */
 export function faltaParaConcluir(etapas: readonly EtapaRegistrada[] | null | undefined, previstas: readonly Pick<EtapaPrevista, 'posicao' | 'rotulo'>[]): string | null {
@@ -186,7 +189,7 @@ export function faltaParaConcluir(etapas: readonly EtapaRegistrada[] | null | un
   if (!pendentes.length) return null;
   const bloco = pendentes[0].rotulo.startsWith('Bloco');
   if (pendentes.length > 1) return `Faltam ${pendentes.length} ${bloco ? 'blocos' : 'etapas'} para concluir.`;
-  return `Falta ${bloco ? 'o' : 'a'} ${pendentes[0].rotulo.toLowerCase()} para concluir.`;
+  return `Falta ${rotuloMasculino(pendentes[0].rotulo) ? 'o' : 'a'} ${pendentes[0].rotulo.toLowerCase()} para concluir.`;
 }
 
 export interface Volume {
