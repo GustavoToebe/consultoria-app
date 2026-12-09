@@ -37,6 +37,16 @@ describe('preenchidasSemMarcar', () => {
     expect(r).toEqual([]);
   });
 
+  it('feeder e aquecimento (dispensam carga) com repetições entram sem carga; a série de trabalho sem carga segue de fora', () => {
+    const e = exercicio('agacho', [serie('f1', { tipo: 'FEEDER' }), serie('w1', { tipo: 'WARM_UP' }), serie('t1', { tipo: 'WORKING' })]);
+    const rascunhos: Record<string, ValoresDaSerie> = { f1: { carga: null, repeticoes: 10 }, w1: { carga: null, repeticoes: 12 }, t1: { carga: null, repeticoes: 8 } };
+    const dispensa = (s: Serie) => s.tipo === 'FEEDER' || s.tipo === 'WARM_UP';
+    const r = preenchidasSemMarcar([e], () => undefined, (_e, uid) => rascunhos[uid] ?? null, dispensa);
+    expect(r.map((x) => [x.serie.uid, x.carga, x.repeticoes])).toEqual([['f1', null, 10], ['w1', null, 12]]);
+    // Sem o predicado a regra é a de antes: nenhuma das três tem carga.
+    expect(preenchidasSemMarcar([e], () => undefined, (_e, uid) => rascunhos[uid] ?? null)).toEqual([]);
+  });
+
   it('exercício sem carga só precisa das repetições', () => {
     const barra = exercicio('barra', [serie('b1')], { unidade: 'nenhuma' });
     const r = preenchidasSemMarcar([barra], () => undefined, () => ({ carga: null, repeticoes: 9 }));

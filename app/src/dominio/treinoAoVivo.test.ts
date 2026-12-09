@@ -190,12 +190,18 @@ describe('totais só com as séries de trabalho (SO_TRABALHO)', () => {
   };
   const de = (uid: string) => registros[uid];
 
-  it('TODAS (padrão) segue igual: todas as marcadas contam, com ou sem a metodologia', () => {
+  it('TODAS explícito segue igual: todas as marcadas contam; sem a metodologia o volume também (não há papel para excluir)', () => {
     expect(seriesMarcadas(sessao, de)).toBe(10);
     expect(seriesMarcadas(sessao, de, metodologia, 'TODAS')).toBe(10);
     const todas = 240 + 200 + 400 + 600 + 150 + 350 + 250;
     expect(volumeDaSessao(sessao, de)).toEqual({ valor: todas, completo: true });
-    expect(volumeDaSessao(sessao, de, metodologia)).toEqual({ valor: todas, completo: true });
+    expect(volumeDaSessao(sessao, de, metodologia, 'TODAS')).toEqual({ valor: todas, completo: true });
+  });
+
+  // Reunião de 08/12 (Gustavo): o padrão do volume da sessão passou a tirar feeder e aquecimento (antes somava tudo).
+  it('com a metodologia, sem passar a opção, o volume tira aquecimento e preparação; top set, back off, cluster e descarga ficam', () => {
+    expect(volumeDaSessao(sessao, de, metodologia)).toEqual({ valor: 400 + 600 + 350 + 250, completo: true });
+    expect(seriesMarcadas(sessao, de, metodologia)).toBe(10);
   });
 
   it('aquecimento e preparação (feeder, reconhecimento) saem da contagem e do volume; top set, back off, cluster parcial e descarga ficam', () => {
@@ -207,5 +213,26 @@ describe('totais só com as séries de trabalho (SO_TRABALHO)', () => {
   it('sem a metodologia não há papel para excluir: igual a TODAS', () => {
     expect(seriesMarcadas(sessao, de, null, 'SO_TRABALHO')).toBe(10);
     expect(volumeDaSessao(sessao, de, undefined, 'SO_TRABALHO')).toEqual(volumeDaSessao(sessao, de));
+  });
+});
+
+describe('volume: feeder e aquecimento fora (D de 08/12)', () => {
+  const metodologia = { ...CONFIGURACAO_PADRAO, tipos: [...CATALOGO_DE_TIPOS] };
+  const sessao = { exercicios: [exercicio('a', { series: [
+    serie('f', { tipo: 'FEEDER' }), serie('w', { tipo: 'WARM_UP' }), serie('t', { tipo: 'WORKING' }), serie('p', { tipo: 'TOP_SET' }), serie('b', { tipo: 'BACK_OFF' }),
+  ] })] };
+  const regs: Record<string, RegistroDoVolume> = { f: r(null, 10), w: r(20, 12), t: r(80, 8), p: r(90, 5), b: r(60, 10) };
+  const de = (uid: string) => regs[uid];
+
+  it('feeder (mesmo sem carga) e aquecimento não somam; working, top set e back off somam', () => {
+    expect(volumeDaSessao(sessao, de, metodologia)).toEqual({ valor: 640 + 450 + 600, completo: true });
+  });
+  it('só feeder e aquecimento marcados: sem volume (—)', () => {
+    expect(volumeDaSessao(sessao, (uid) => (uid === 'f' || uid === 'w' ? regs[uid] : undefined), metodologia)).toBeNull();
+  });
+  it('tipo próprio do treinador com papel de aquecimento ou preparação também fica fora', () => {
+    const propria = { ...metodologia, tipos: [...metodologia.tipos, { ...metodologia.tipos[0], codigo: 'ATIVACAO', papel: 'AQUECIMENTO' as const }] };
+    const s = { exercicios: [exercicio('a', { series: [serie('x', { tipo: 'ATIVACAO' }), serie('t', { tipo: 'WORKING' })] })] };
+    expect(volumeDaSessao(s, (uid) => (uid === 'x' ? r(30, 10) : uid === 't' ? r(80, 8) : undefined), propria)).toEqual({ valor: 640, completo: true });
   });
 });

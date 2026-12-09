@@ -28,7 +28,7 @@ export async function marcarSerie(page: Page, n: number, carga: number | null, r
   await pularDescanso(page);
 }
 
-/** Rest-pause: etapa inicial e retomada feitas, depois "Concluir a série". */
+/** Rest-pause: etapa inicial e rest-pause feitos, depois "Concluir a série". */
 async function marcarRestPause(page: Page, n: number, carga: number, reps: number): Promise<void> {
   const concluir = page.getByRole('button', { name: `Concluir a série ${n}`, exact: true });
   if (!(await concluir.count())) return;
@@ -36,8 +36,8 @@ async function marcarRestPause(page: Page, n: number, carga: number, reps: numbe
   await page.getByRole('textbox', { name: `Repetições feitas, etapa inicial da série ${n}`, exact: true }).fill(String(reps));
   await page.getByRole('checkbox', { name: `Etapa inicial feita, série ${n}`, exact: true }).click();
   await pularDescanso(page);
-  await page.getByRole('textbox', { name: `Repetições feitas, retomada da série ${n}`, exact: true }).fill('3');
-  await page.getByRole('checkbox', { name: `Retomada feita, série ${n}`, exact: true }).click();
+  await page.getByRole('textbox', { name: `Repetições feitas, rest-pause da série ${n}`, exact: true }).fill('3');
+  await page.getByRole('checkbox', { name: `Rest-pause feito, série ${n}`, exact: true }).click();
   await concluir.scrollIntoViewIfNeeded();
   await concluir.click();
   await pularDescanso(page);
