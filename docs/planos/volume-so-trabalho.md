@@ -1,6 +1,6 @@
 # Volume e séries: contar todas ou só as de trabalho
 
-Situação: Em andamento (regra pura e API; telas do aluno só depois da rodada-apk-2 no main) · Onde: branch `volume-so-trabalho` (worktree `consultoria-app-volume-so-trabalho`, saída da `origin/main` be46ab01) · Atualizado: 01/12/2026
+Situação: Concluído no app (09/12/2026): os totais contam só as séries de trabalho por padrão (reunião de 08/12, decisão do Gustavo); a opção da consultoria fica sem tela · Onde: main (PRs #190 e o de `front/volume-so-trabalho`) · Atualizado: 09/12/2026
 
 Fonte: pedido do Saraiva e do Gustavo em 01/12/2026 (conversa). Validade: vale enquanto `dominio/treinoAoVivo.ts`, `dominio/relatorio.ts`, `dominio/semana.ts` e `consultoria/ConfiguracaoConsultoria.java` não mudarem; o mapa foi lido em 01/12 sobre a árvore da `origin/main` be46ab01 (arquivos de domínio sem edição das outras branches). **Nada sobe antes de o Gustavo ver** (push só com o ok dele, depois de rodada-apk-2, editores, telas-tela-larga e tags, nessa ordem).
 
@@ -17,7 +17,7 @@ O treinador escolhe, para a consultoria inteira, se "Volume" e "Séries" (totais
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | Opção | `TODAS` (padrão) ou `SO_TRABALHO`, por consultoria; padrão = todas, ninguém muda sem escolher | Gustavo/Saraiva, 01/12 |
+| D1 | Opção | `TODAS` (padrão) ou `SO_TRABALHO`, por consultoria; padrão = todas, ninguém muda sem escolher. **Substituída em 09/12:** padrão `SO_TRABALHO` para todos (aquecimento e feeder fora do volume e das séries), `TODAS` só explícito | Gustavo/Saraiva, 01/12; Gustavo, 09/12 (reunião de 08/12) |
 | D2 | O que é preparação | `AQUECIMENTO` e `PREPARACAO` (feeder set incluído); papel `TRABALHO`, `POS_TRABALHO` e série sem papel (livre) contam, como já conta `semana.serieContaNaContagem` | Gustavo/Saraiva, 01/12 |
 | D3 | Onde mora a regra | Uma regra pura no app (`dominio/`), usada pelas duas somas de volume e pela contagem de séries; a API só guarda e entrega a opção (não calcula total nenhum) | sessão principal, 01/12 (a confirmar com o Gustavo se quiser a regra também na API) |
 | D4 | Onde se escolhe | Configurações › Padrões do acompanhamento, bloco "Volume e séries", mesma permissão do PUT parcial da marca (`MARCA_ALTERAR`), auditoria com resumo fixo | Gustavo/Saraiva, 01/12 |

@@ -1,11 +1,14 @@
+import { contraste } from '../tema/tokens';
 import {
-  canalDoAvisoDeDescanso, comportamentoNoPrimeiroPlano, conteudoDaNotificacaoFixa, conteudoDoAvisoDeDescanso, horaDoAparelho, padraoDeVibracao,
-  passosDoHaptico, planoDeNotificacoes, PREFERENCIAS_DO_TREINO_FORA_PADRAO as PADRAO, reacaoAoToque, serieEmFocoDeReserva, type SerieEmFoco,
+  canalDoAvisoDeDescanso, comportamentoNoPrimeiroPlano, conteudoDoAvisoDeDescanso, corDeDestaqueAoVivo, FUNDO_DO_CARTAO_AO_VIVO, horaDoAparelho,
+  notificacaoAoVivo, padraoDeVibracao, passosDoHaptico, planoDeNotificacoes, PREFERENCIAS_DO_TREINO_FORA_PADRAO as PADRAO, reacaoAoToque,
+  reacaoAoToqueNativo, serieEmFocoDeReserva, VERMELHO_OVERTRAINING, type SerieEmFoco,
 } from './treinoForaDoApp';
 
 const SERIE: SerieEmFoco = { sessaoUid: 's1', data: '2026-12-04', exercicioUid: 'e1', exercicioNome: 'Supino reto', serieNumero: 2, totalDeSeries: 4, carga: '70 kg', repeticoes: '9' };
 const AGORA = new Date(2026, 11, 4, 15, 30, 0).getTime();
 const AS_1534 = new Date(2026, 11, 4, 15, 34, 0).getTime();
+const INICIO = new Date(2026, 11, 4, 15, 0, 0).getTime();
 
 describe('canal do aviso de fim do descanso', () => {
   it('um id por combinação de lugar, som e vibração, e nenhum com o aviso desligado', () => {
@@ -40,24 +43,85 @@ describe('vibração dentro do app', () => {
   });
 });
 
-describe('conteúdo', () => {
-  it('fixa: exercício, "Série 2 de 4" e "70 kg × 9", com o botão da preferência', () => {
-    expect(conteudoDaNotificacaoFixa({ serie: SERIE, descansoAte: null, preferencias: PADRAO })).toEqual({
-      titulo: 'Supino reto', corpo: 'Série 2 de 4\n70 kg × 9', categoria: 'treino-com-botao',
+describe('notificação ao vivo', () => {
+  const base = { treino: 'Treino A', serie: SERIE, inicioDoTreinoMs: INICIO, descansoTerminaEm: null as number | null, agora: AGORA, volume: '3.450 kg', corDaMarca: null, preferencias: PADRAO };
+  const SEM_CARGA = { ...PADRAO, cargaNoBloqueio: false };
+  const NOVENTA_S = AGORA + 90_000;
+
+  it('em série: título do treino, selo, linha do exercício com carga, Tempo, sem descanso e só o "Concluir série"', () => {
+    expect(notificacaoAoVivo(base)).toEqual({
+      modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 4', exercicio: 'Supino reto · 70 kg × 9', inicioDoTreinoMs: INICIO,
+      descansoTerminaEmMs: null, volume: '3.450 kg', corDeDestaque: VERMELHO_OVERTRAINING,
+      botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg por 9.', promover: false, aoTerminar: null,
     });
-    expect(conteudoDaNotificacaoFixa({ serie: SERIE, descansoAte: null, preferencias: { ...PADRAO, botaoConcluirSerie: false } }).categoria).toBeNull();
   });
-  it('fixa sem carga na tela de bloqueio ou sem carga na série mostra só exercício e série', () => {
-    expect(conteudoDaNotificacaoFixa({ serie: SERIE, descansoAte: null, preferencias: { ...PADRAO, cargaNoBloqueio: false } }).corpo).toBe('Série 2 de 4');
-    expect(conteudoDaNotificacaoFixa({ serie: { ...SERIE, carga: null, repeticoes: null }, descansoAte: null, preferencias: PADRAO }).corpo).toBe('Série 2 de 4');
-    expect(conteudoDaNotificacaoFixa({ serie: { ...SERIE, repeticoes: null }, descansoAte: null, preferencias: PADRAO }).corpo).toBe('Série 2 de 4\n70 kg');
+  it('em descanso: término, os três botões, descrição falada e a troca para "Hora da série" pronta', () => {
+    const n = notificacaoAoVivo({ ...base, descansoTerminaEm: NOVENTA_S });
+    expect(n).toMatchObject({ modo: 'DESCANSO', titulo: 'Treino A', descansoTerminaEmMs: NOVENTA_S, botoes: { concluirSerie: true, ajustarDescanso: true } });
+    expect(n.descricao).toBe('Descanso de 1 minuto e 30 segundos, termina às 15:31. Próxima: Supino reto, série 2 de 4, 70 kg por 9.');
+    expect(n.aoTerminar).toMatchObject({
+      modo: 'HORA_DA_SERIE', titulo: 'Hora da série 2', descansoTerminaEmMs: null, aoTerminar: null, inicioDoTreinoMs: INICIO,
+      botoes: { concluirSerie: true, ajustarDescanso: false }, descricao: 'Descanso acabou. Hora da série 2 de 4: Supino reto, 70 kg por 9.',
+    });
   });
-  it('fixa no descanso: "Descanso até 15:34" e a série seguinte', () => {
-    expect(horaDoAparelho(AS_1534)).toBe('15:34');
-    expect(conteudoDaNotificacaoFixa({ serie: SERIE, descansoAte: AS_1534, preferencias: PADRAO }).corpo).toBe('Descanso até 15:34\nPróxima: Série 2 de 4 · 70 kg × 9');
-    expect(conteudoDaNotificacaoFixa({ serie: SERIE, descansoAte: AS_1534, preferencias: { ...PADRAO, cargaNoBloqueio: false } }).corpo).toBe('Descanso até 15:34\nPróxima: Série 2 de 4');
+  it('descanso que já acabou: "Hora da série 2", sem término nem aoTerminar', () => {
+    for (const fim of [AGORA, AGORA - 1]) {
+      expect(notificacaoAoVivo({ ...base, descansoTerminaEm: fim })).toMatchObject({
+        modo: 'HORA_DA_SERIE', titulo: 'Hora da série 2', selo: 'Série 2 de 4', descansoTerminaEmMs: null, aoTerminar: null,
+        descricao: 'Descanso acabou. Hora da série 2 de 4: Supino reto, 70 kg por 9.',
+      });
+    }
   });
+  it('o tempo falado do descanso arredonda para cima e fala minutos e segundos no singular e no plural', () => {
+    const falado = (ms: number) => notificacaoAoVivo({ ...base, descansoTerminaEm: AGORA + ms }).descricao.split(',')[0];
+    expect(falado(89_001)).toBe('Descanso de 1 minuto e 30 segundos');
+    expect(falado(60_000)).toBe('Descanso de 1 minuto');
+    expect(falado(120_000)).toBe('Descanso de 2 minutos');
+    expect(falado(30_000)).toBe('Descanso de 30 segundos');
+    expect(falado(1)).toBe('Descanso de 1 segundo');
+    expect(falado(61_000)).toBe('Descanso de 1 minuto e 1 segundo');
+  });
+  it('sem carga no bloqueio: nenhuma carga em linha, volume ou descrição, também na troca do fim', () => {
+    const n = notificacaoAoVivo({ ...base, descansoTerminaEm: NOVENTA_S, preferencias: SEM_CARGA });
+    expect(n.exercicio).toBe('Supino reto');
+    expect(n.volume).toBeNull();
+    expect(n.descricao).toBe('Descanso de 1 minuto e 30 segundos, termina às 15:31. Próxima: Supino reto, série 2 de 4.');
+    expect(n.aoTerminar?.descricao).toBe('Descanso acabou. Hora da série 2 de 4: Supino reto.');
+    expect(JSON.stringify(n)).not.toMatch(/70 kg|3\.450/);
+    expect(notificacaoAoVivo({ ...base, preferencias: SEM_CARGA }).descricao).toBe('Treino em andamento. Supino reto, série 2 de 4.');
+  });
+  it('carga sem repetições, série sem carga e volume ausente ("—")', () => {
+    expect(notificacaoAoVivo({ ...base, serie: { ...SERIE, repeticoes: null } })).toMatchObject({ exercicio: 'Supino reto · 70 kg', descricao: 'Treino em andamento. Supino reto, série 2 de 4, 70 kg.' });
+    expect(notificacaoAoVivo({ ...base, serie: { ...SERIE, carga: null } }).exercicio).toBe('Supino reto');
+    expect(notificacaoAoVivo({ ...base, volume: '—' }).volume).toBeNull();
+    expect(notificacaoAoVivo({ ...base, volume: null }).volume).toBeNull();
+    expect(notificacaoAoVivo({ ...base, inicioDoTreinoMs: null }).inicioDoTreinoMs).toBeNull();
+  });
+  it('"Botão Concluir série" desligado tira os três botões, também no descanso', () => {
+    const sem = { ...PADRAO, botaoConcluirSerie: false };
+    expect(notificacaoAoVivo({ ...base, preferencias: sem }).botoes).toEqual({ concluirSerie: false, ajustarDescanso: false });
+    expect(notificacaoAoVivo({ ...base, descansoTerminaEm: NOVENTA_S, preferencias: sem }).botoes).toEqual({ concluirSerie: false, ajustarDescanso: false });
+  });
+});
+
+describe('cor de destaque', () => {
+  it('o vermelho do Overtraining passa de 3:1 sobre o cartão', () => {
+    expect(contraste(VERMELHO_OVERTRAINING, FUNDO_DO_CARTAO_AO_VIVO)).toBeGreaterThanOrEqual(3);
+  });
+  it('marca clara fica; marca escura, nula ou inválida cai no vermelho', () => {
+    expect(corDeDestaqueAoVivo('#FFC107')).toBe('#FFC107');
+    expect(corDeDestaqueAoVivo('#1A237E')).toBe(VERMELHO_OVERTRAINING);
+    expect(corDeDestaqueAoVivo('#333333')).toBe(VERMELHO_OVERTRAINING);
+    expect(corDeDestaqueAoVivo(null)).toBe(VERMELHO_OVERTRAINING);
+    expect(corDeDestaqueAoVivo('FFC107')).toBe(VERMELHO_OVERTRAINING);
+    expect(corDeDestaqueAoVivo('#12345')).toBe(VERMELHO_OVERTRAINING);
+    expect(corDeDestaqueAoVivo('vermelho')).toBe(VERMELHO_OVERTRAINING);
+  });
+});
+
+describe('conteúdo do aviso', () => {
   it('aviso: "Descanso acabou às 15:34" e o próximo, sem carga quando a preferência pede', () => {
+    expect(horaDoAparelho(AS_1534)).toBe('15:34');
     expect(conteudoDoAvisoDeDescanso({ serie: SERIE, terminaEm: AS_1534, preferencias: PADRAO })).toEqual({
       titulo: 'Descanso acabou às 15:34', corpo: 'Próximo: Série 2 de 4 · Supino reto · 70 kg × 9', categoria: 'fim-do-descanso',
     });
@@ -66,30 +130,33 @@ describe('conteúdo', () => {
 });
 
 describe('plano de notificações', () => {
-  const base = { emAndamento: true, permitido: true, serie: SERIE, descansoTerminaEm: null, agora: AGORA, preferencias: PADRAO };
+  const base = {
+    emAndamento: true, permitido: true, serie: SERIE, descansoTerminaEm: null, agora: AGORA, preferencias: PADRAO,
+    treino: 'Treino A', inicioDoTreinoMs: INICIO, volume: '3.450 kg', corDaMarca: '#FFC107',
+  };
   it('sem treino em andamento (inclui "Concluir treino" desligado), sem permissão ou sem série em foco: nada', () => {
     expect(planoDeNotificacoes({ ...base, emAndamento: false })).toEqual({ fixa: null, fim: null });
     expect(planoDeNotificacoes({ ...base, permitido: false })).toEqual({ fixa: null, fim: null });
     expect(planoDeNotificacoes({ ...base, serie: null })).toEqual({ fixa: null, fim: null });
   });
-  it('treino sem descanso: só a fixa', () => {
+  it('treino sem descanso: só a fixa ao vivo, em série, com a cor da marca', () => {
     const p = planoDeNotificacoes(base);
-    expect(p.fixa?.titulo).toBe('Supino reto');
+    expect(p.fixa).toMatchObject({ modo: 'SERIE', titulo: 'Treino A', inicioDoTreinoMs: INICIO, volume: '3.450 kg', corDeDestaque: '#FFC107' });
     expect(p.fim).toBeNull();
   });
-  it('com descanso: a fixa muda e o aviso é agendado para o fim, no canal da preferência', () => {
+  it('com descanso: a fixa entra em descanso e o aviso é agendado para o fim, no canal da preferência', () => {
     const p = planoDeNotificacoes({ ...base, descansoTerminaEm: AS_1534 });
-    expect(p.fixa?.corpo).toContain('Descanso até 15:34');
+    expect(p.fixa).toMatchObject({ modo: 'DESCANSO', descansoTerminaEmMs: AS_1534, aoTerminar: { modo: 'HORA_DA_SERIE' } });
     expect(p.fim).toMatchObject({ quandoMs: AS_1534, canal: { importancia: 'ALTA' } });
   });
-  it('descanso que já passou não agenda nada e a fixa volta ao normal', () => {
+  it('descanso que já passou não agenda nada e a fixa vira "Hora da série"', () => {
     const p = planoDeNotificacoes({ ...base, descansoTerminaEm: AGORA - 1 });
     expect(p.fim).toBeNull();
-    expect(p.fixa?.corpo).toBe('Série 2 de 4\n70 kg × 9');
+    expect(p.fixa).toMatchObject({ modo: 'HORA_DA_SERIE', titulo: 'Hora da série 2' });
   });
   it('as preferências são independentes: sem notificação fixa o aviso continua; sem aviso a fixa continua', () => {
     expect(planoDeNotificacoes({ ...base, descansoTerminaEm: AS_1534, preferencias: { ...PADRAO, notificacaoDoTreino: false } })).toMatchObject({ fixa: null, fim: { quandoMs: AS_1534 } });
-    expect(planoDeNotificacoes({ ...base, descansoTerminaEm: AS_1534, preferencias: { ...PADRAO, avisoDoDescanso: 'DESLIGADO' } })).toMatchObject({ fim: null, fixa: { titulo: 'Supino reto' } });
+    expect(planoDeNotificacoes({ ...base, descansoTerminaEm: AS_1534, preferencias: { ...PADRAO, avisoDoDescanso: 'DESLIGADO' } })).toMatchObject({ fim: null, fixa: { modo: 'DESCANSO' } });
   });
 });
 
@@ -103,18 +170,25 @@ describe('série em foco de reserva (app reaberto)', () => {
 });
 
 describe('primeiro plano e toque', () => {
-  it('o aviso do fim do descanso não aparece com o app aberto; a fixa só entra na lista; o resto segue como antes', () => {
+  it('o aviso do fim do descanso não aparece com o app aberto; o resto segue como antes', () => {
     expect(comportamentoNoPrimeiroPlano('treino-fim-do-descanso')).toEqual({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false });
-    expect(comportamentoNoPrimeiroPlano('treino-fixa')).toMatchObject({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false });
     expect(comportamentoNoPrimeiroPlano(undefined)).toMatchObject({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false });
   });
-  it('corpo, "Concluir série" e "Próxima série" abrem o treino; "+30 s" estende o descanso; notificação de outro tipo é ignorada', () => {
-    const fixa = { tipo: 'treino-fixa' };
-    expect(reacaoAoToque(fixa, 'expo.modules.notifications.actions.DEFAULT')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
-    expect(reacaoAoToque(fixa, 'concluir-serie')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
-    expect(reacaoAoToque({ tipo: 'treino-fim-do-descanso' }, 'proxima-serie')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
-    expect(reacaoAoToque({ tipo: 'treino-fim-do-descanso' }, 'mais-30')).toEqual({ tipo: 'MAIS_DESCANSO', segundos: 30 });
+  it('aviso: corpo e "Próxima série" abrem o treino; "+30 s" estende o descanso; notificação de outro tipo (inclui a fixa antiga) é ignorada', () => {
+    const aviso = { tipo: 'treino-fim-do-descanso' };
+    expect(reacaoAoToque(aviso, 'expo.modules.notifications.actions.DEFAULT')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
+    expect(reacaoAoToque(aviso, 'proxima-serie')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
+    expect(reacaoAoToque(aviso, 'mais-30')).toEqual({ tipo: 'MAIS_DESCANSO', segundos: 30 });
+    expect(reacaoAoToque({ tipo: 'treino-fixa' }, 'concluir-serie')).toEqual({ tipo: 'IGNORAR' });
     expect(reacaoAoToque({ compromisso: true }, 'mais-30')).toEqual({ tipo: 'IGNORAR' });
     expect(reacaoAoToque(null, 'x')).toEqual({ tipo: 'IGNORAR' });
+  });
+  it('fixa ao vivo: corpo e "Concluir série" abrem o treino; "+15 s" e "Pular descanso" mexem no descanso; o resto é ignorado', () => {
+    expect(reacaoAoToqueNativo('abrir')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
+    expect(reacaoAoToqueNativo('concluir-serie')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
+    expect(reacaoAoToqueNativo('mais-15')).toEqual({ tipo: 'MAIS_DESCANSO', segundos: 15 });
+    expect(reacaoAoToqueNativo('pular')).toEqual({ tipo: 'PULAR_DESCANSO' });
+    expect(reacaoAoToqueNativo('mais-30')).toEqual({ tipo: 'IGNORAR' });
+    expect(reacaoAoToqueNativo('')).toEqual({ tipo: 'IGNORAR' });
   });
 });

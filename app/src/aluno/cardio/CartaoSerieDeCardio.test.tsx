@@ -59,7 +59,7 @@ describe('cartão do bloco de cardio', () => {
     expect(continuo.textos).toEqual(expect.arrayContaining(['Bloco 2 · Contínuo', 'Duração: 30 min', 'Zona: 2']));
     expect(continuo.timer).toBe(false);
     const intervalado = await textosDe({ duracaoMin: null, distanciaKm: null, ritmo: null, zona: null, intervalos: { trabalhoSeg: 30, descansoSeg: 60, voltas: 8 } });
-    expect(intervalado.textos).toEqual(expect.arrayContaining(['Bloco 2 · Intervalado', 'Intervalos: 8 voltas · 30 s de esforço · 60 s de descanso']));
+    expect(intervalado.textos).toEqual(expect.arrayContaining(['Bloco 2 · Intervalado', 'Intervalos: 8 · 30 s de esforço · 60 s de descanso']));
     expect(intervalado.timer).toBe(true);
   });
 });

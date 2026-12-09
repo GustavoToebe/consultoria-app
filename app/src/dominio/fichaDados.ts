@@ -1,4 +1,4 @@
-import type { PeriodoDoPlano, SituacaoDaContratacao } from '../api/financeiroTipos';
+import type { PeriodoDoPlano, SituacaoDaCobranca, SituacaoDaContratacao } from '../api/financeiroTipos';
 import type { Lesao, SituacaoLesao } from '../api/tipos';
 import { dataParaTela, SEM_DADO } from './formatos';
 
@@ -79,8 +79,11 @@ export function vigenciaDaContratacao(c: {
 /** As cobranças à vista no cartão: as mais recentes por vencimento (as outras ficam em "Ver todas no Financeiro"). */
 export const COBRANCAS_NA_FICHA = 3;
 
-export function ultimasCobrancas<T extends { vencimento: string }>(lista: readonly T[], quantas: number = COBRANCAS_NA_FICHA): T[] {
-  return [...lista].sort((a, b) => b.vencimento.localeCompare(a.vencimento)).slice(0, quantas);
+/** Cancelada e estornada não contam mais: no cartão tomariam a vaga das mensalidades valendo (reclamação de 09/12). */
+const FORA_DO_CARTAO: readonly SituacaoDaCobranca[] = ['CANCELADA', 'ESTORNADA'];
+
+export function ultimasCobrancas<T extends { vencimento: string; situacao: SituacaoDaCobranca }>(lista: readonly T[], quantas: number = COBRANCAS_NA_FICHA): T[] {
+  return lista.filter((c) => !FORA_DO_CARTAO.includes(c.situacao)).sort((a, b) => b.vencimento.localeCompare(a.vencimento)).slice(0, quantas);
 }
 
 // ---- Lesões ----

@@ -22,7 +22,7 @@ const instante = () => Date.now();
 
 /**
  * Timer do bloco intervalado (pedido 27, passo P3): contagem regressiva de cada fase de `fasesDoBloco` (aquecimento,
- * estímulo, recuperação, desaquecimento), com a volta ("Volta 3 de 10"), pausar, retomar, pular e parar. Desenho da
+ * estímulo, recuperação, desaquecimento), com o intervalo ("Intervalo 3 de 10"), pausar, retomar, pular e parar. Desenho da
  * `BarraDescanso`: painel pintado de azul (`informacao`), tempo grande e a barra da fase. Só no aparelho: nada vai à API, e
  * ao chegar ao fim marca o bloco como feito pelo mesmo caminho do ✓ (`aoTerminar`), uma vez.
  *
@@ -169,7 +169,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar }: {
                 <Texto variante="pequeno" numerico>{[esforco, pausado ? 'Pausado' : null].filter(Boolean).join(' · ')}</Texto>
               ) : null}
             </View>
-            {volta ? <Texto numerico style={estilos.volta}>Volta {volta}</Texto> : null}
+            {volta ? <Texto numerico style={estilos.volta}>Intervalo {volta}</Texto> : null}
           </View>
           <Texto numerico style={estilos.numero} cor={cores.texto} accessibilityLabel={`${ativo.segundos} segundos restantes`}>{ativo.texto}</Texto>
           <BarraProgresso feitas={ativo.segundos} total={fase.segundos} cor={cores.informacao} trilho={cores.superficie2}

@@ -109,7 +109,7 @@ for (const largura of [390, 1280]) {
       // ⓘ do volume: nome próprio, abre pelo teclado e pelo toque.
       const info = page.getByRole('button', { name: 'Como o volume é contado', exact: true });
       await info.click();
-      await expect(page.getByText('Volume = carga × repetições das séries feitas. Exercícios sem carga não entram.').last()).toBeVisible();
+      await expect(page.getByText('Volume = carga × repetições das séries de trabalho feitas. Aquecimento, feeder e exercícios sem carga não entram.').last()).toBeVisible();
       await capturar(page, 'exercicio-info', largura, tema);
       await page.keyboard.press('Escape');
 
@@ -174,7 +174,7 @@ for (const largura of [390, 1280]) {
       await capturar(page, 'info-antes', largura, tema);
 
       await page.getByRole('button', { name: 'Como o volume é contado', exact: true }).click();
-      const balao = page.getByText('Volume = carga × repetições das séries feitas. Exercícios sem carga não entram.').last();
+      const balao = page.getByText('Volume = carga × repetições das séries de trabalho feitas. Aquecimento, feeder e exercícios sem carga não entram.').last();
       await expect(balao).toBeVisible();
       const caixa = (await balao.boundingBox())!;
       const titulo = (await page.getByRole('heading', { name: 'Supino de teste', level: 1 }).boundingBox())!;

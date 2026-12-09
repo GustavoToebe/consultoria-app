@@ -12,6 +12,7 @@ import {
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
 import { dataParaTela, hojeIso } from '../../dominio/formatos';
 import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
+import { papelDe } from '../../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
 import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
 import {
@@ -19,7 +20,10 @@ import {
 } from '../../dominio/salvarTreino';
 import { perguntaDasPreenchidas, preenchidasSemMarcar, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
 import { nomeComDia } from '../../dominio/semana';
+import { serieDePreparacao } from '../../dominio/totaisDoTreino';
 import { duracaoFalada, resumoDeSeries, seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
+import { apagarVideoCortado } from '../../../modules/cortar-video';
+import type { JanelaDeCorte } from '../../dominio/cortarVideo';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroLocal } from '../../offline/repositorioLocal';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -39,7 +43,8 @@ import { buscarConfiguracaoDeFotos } from '../atualizacao/fotos/configuracaoSalv
 import { FotoRecusada, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
 import { caminhoDaConclusao, caminhoDaSessao } from '../useSessaoDoDia';
 import { ComentarioEEsforco } from './ComentarioEEsforco';
-import { escolherFotosDoTreino, escolherVideoDoTreino } from './escolherMidia';
+import { escolherFotosDoTreino, escolherVideoDaGaleria, cortarVideoDoTreino, midiaDoVideo, videoPedeCorte, type VideoDaGaleria } from './escolherMidia';
+import { FolhaDeCorte } from './FolhaDeCorte';
 import { InicioEDuracao } from './InicioEDuracao';
 import { MidiaDoTreino } from './MidiaDoTreino';
 import { chaveDoRascunho, esquecerRascunho, type MudancaDoSalvar, useRascunhoDoSalvar } from './rascunhoDoSalvar';
@@ -121,6 +126,10 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const [salvando, setSalvando] = useState(false);
   const [descartando, setDescartando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
+  // Vídeo acima de 30 s esperando o aluno escolher o trecho (folha de corte); `cortando` = o módulo nativo está cortando.
+  const [paraCortar, setParaCortar] = useState<VideoDaGaleria | null>(null);
+  const [cortando, setCortando] = useState(false);
+  const [erroDoCorte, setErroDoCorte] = useState<string | null>(null);
   const [midiaLigada, setMidiaLigada] = useState(false);
   const emCurso = useRef(false);
   const refNome = useRef<TextInput>(null);
@@ -150,13 +159,13 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const inicio = inicioDosCampos(form.diaDoInicio, form.horaDoInicio);
   const inicioEm = 'inicioEm' in inicio ? inicio.inicioEm : null;
   const segundos = segundosDoCampo(form.minutos);
-  const marcadas = seriesMarcadas(sessao, registroDe);
-  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe), unidade);
+  const marcadas = seriesMarcadas(sessao, registroDe, metodologia);
+  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const numeros = [
     // Sem duração válida (vazia ou 0) o resumo diz "—": o `textoDaDuracao` arredondaria para "1 min", um valor inventado.
     { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? textoDaDuracao(segundos) : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
     { rotulo: 'Volume', valor: volume, falado: `Volume: ${volume === '—' ? 'sem carga registrada' : volume}` },
-    // D9: "N séries · M de trabalho" (todas as marcadas e as de trabalho da metodologia).
+    // D9: "N séries · M de trabalho": N sem aquecimento nem feeder (08/12) e M a contagem "x de y" da metodologia (sem o papel "outro").
     // O número grande como os outros dois; "M de trabalho" na linha de baixo (em 390 px a frase inteira quebrava em três linhas).
     { rotulo: 'Séries', valor: String(marcadas), detalhe: `${contagem.feitas} de trabalho`, falado: resumoDeSeries(marcadas, contagem.feitas) },
   ];
@@ -190,7 +199,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   };
 
   const perguntarPreenchidas = () => {
-    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe);
+    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe, (s) => serieDePreparacao(papelDe(metodologia, s.tipo)));
     if (series.length) setPergunta({ tipo: 'preenchidas', series });
     else void gravar([]);
   };
@@ -252,6 +261,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         avisar(r.motivo, 'perigo');
         return;
       }
+      form.midias.forEach((m) => { if (m.tipo === 'VIDEO') void apagarVideoCortado(m.uri); });
       esquecerRascunho(chave);
       avisar('Treino descartado.', 'sucesso');
       router.replace(caminhoDaSessao(sessao.uid, data));
@@ -263,24 +273,31 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     }
   };
 
+  /** Confere contra o formulário de agora (o aluno pode ter digitado enquanto a mídia era preparada) e grava o que passa. */
+  const guardarMidias = (midias: MidiaEscolhida[], recusa: string | null) => {
+    let problema = recusa;
+    const recusadas: MidiaEscolhida[] = [];
+    mudar((atual) => {
+      const aceitas: MidiaEscolhida[] = [];
+      for (const m of midias) {
+        const p = problemaDaMidia(m, [...atual.midias, ...aceitas]);
+        if (p) {
+          problema ??= p;
+          recusadas.push(m);
+        } else aceitas.push(m);
+      }
+      return { midias: [...atual.midias, ...aceitas] };
+    });
+    setErroDaMidia(problema);
+    return recusadas;
+  };
   const adicionar = async (escolher: () => Promise<{ midias: MidiaEscolhida[]; recusa: string | null }>) => {
     if (escolhendo) return;
     setEscolhendo(true);
     setErroDaMidia(null);
     try {
       const { midias, recusa } = await escolher();
-      let problema = recusa;
-      // Depois do await: confere e grava contra o formulário de agora (o aluno pode ter digitado enquanto a foto era reduzida).
-      mudar((atual) => {
-        const aceitas: MidiaEscolhida[] = [];
-        for (const m of midias) {
-          const p = problemaDaMidia(m, [...atual.midias, ...aceitas]);
-          if (p) problema ??= p;
-          else aceitas.push(m);
-        }
-        return { midias: [...atual.midias, ...aceitas] };
-      });
-      setErroDaMidia(problema);
+      guardarMidias(midias, recusa);
     } catch (erro) {
       setErroDaMidia(erro instanceof FotoRecusada ? erro.message : 'Não deu para abrir o arquivo. Tente de novo.');
     } finally {
@@ -291,9 +308,37 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     void adicionar(() => escolherFotosDoTreino(origem, Math.max(1, 4 - form.midias.filter((m) => m.tipo === 'FOTO').length)));
   const adicionarVideo = () =>
     void adicionar(async () => {
-      const v = await escolherVideoDoTreino();
-      return { midias: v ? [v] : [], recusa: null };
+      const v = await escolherVideoDaGaleria();
+      if (!v) return { midias: [], recusa: null };
+      // Acima de 30 s (e com o módulo de corte): a folha abre e o vídeo só entra depois do corte; senão segue como sempre.
+      if (videoPedeCorte(v)) {
+        setErroDoCorte(null);
+        setParaCortar(v);
+        return { midias: [], recusa: null };
+      }
+      return { midias: [midiaDoVideo(v)], recusa: null };
     });
+  const usarTrecho = async (janela: JanelaDeCorte) => {
+    if (!paraCortar || cortando) return;
+    setCortando(true);
+    setErroDoCorte(null);
+    try {
+      const cortado = await cortarVideoDoTreino(paraCortar, janela);
+      // Depois da conferência de hoje (25 MB, um vídeo só); a que não passa tem o arquivo cortado apagado.
+      guardarMidias([cortado], null).forEach((m) => void apagarVideoCortado(m.uri));
+      setParaCortar(null);
+    } catch {
+      setErroDoCorte('Não deu para cortar o vídeo. Tente de novo ou escolha outro trecho.');
+    } finally {
+      setCortando(false);
+    }
+  };
+  const tirarMidia = (id: string) => {
+    const m = form.midias.find((x) => x.id === id);
+    if (m?.tipo === 'VIDEO') void apagarVideoCortado(m.uri);
+    setErroDaMidia(null);
+    mudar((atual) => ({ midias: atual.midias.filter((x) => x.id !== id) }));
+  };
 
   const fimEstimado = textoDoFimEstimado(inicioEm, segundos);
   // O descarte também apaga as notas dos exercícios deste treino: a confirmação diz quantas há.
@@ -332,7 +377,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
             <MidiaDoTreino
               midias={form.midias} online={online} ocupado={escolhendo} erro={erroDaMidia} aoAdicionarFotos={adicionarFotos}
               aoAdicionarVideo={adicionarVideo}
-              aoRemover={(id) => { setErroDaMidia(null); mudar((atual) => ({ midias: atual.midias.filter((m) => m.id !== id) })); }}
+              aoRemover={tirarMidia}
             />
           </Cartao>
         ) : null}
@@ -369,6 +414,12 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         rotuloConfirmar="Descartar treino" perigo carregando={descartando}
         aoConfirmar={() => void descartar()} aoCancelar={() => setPergunta(null)}
       />
+      {paraCortar && paraCortar.duracaoSegundos != null ? (
+        <FolhaDeCorte
+          aberta uri={paraCortar.uri} duracaoMs={Math.round(paraCortar.duracaoSegundos * 1000)} cortando={cortando} erro={erroDoCorte}
+          aoUsar={(janela) => void usarTrecho(janela)} aoCancelar={() => setParaCortar(null)}
+        />
+      ) : null}
     </Tela>
   );
 }

@@ -31,7 +31,7 @@ export function textoDasRepeticoesDaSerie(s: Pick<Serie, 'repsMin' | 'repsMax' |
 
 /**
  * A estrutura da série em uma linha, sem o tipo: blocos do Cluster ("4 blocos de 4 reps · pausa de 15 s"; desiguais com o
- * total), etapa inicial e retomadas do Rest-pause ("8 reps + 1 retomada · pausa de 20 s") ou as repetições com a técnica
+ * total), etapa inicial e retomadas do Rest-pause ("8 reps + 1 rest-pause · pausa de 20 s") ou as repetições com a técnica
  * curta das outras ("10 reps · Drop-set 2× −20%"). Cluster sem blocos válidos diz o que falta.
  */
 export function estruturaDaSerie(s: Serie, config?: Configuracao | null): string {
@@ -45,7 +45,7 @@ export function estruturaDaSerie(s: Serie, config?: Configuracao | null): string
   }
   if (t?.tipo === 'REST_PAUSE') {
     const pausas = t.pausas != null && t.pausas > 0 ? t.pausas : 1;
-    return `${textoDasRepeticoesDaSerie(s)} + ${plural(pausas, 'retomada', 'retomadas')} · pausa de ${textoPausa(t)}`;
+    return `${textoDasRepeticoesDaSerie(s)} + ${plural(pausas, 'rest-pause', 'rest-pauses')} · pausa de ${textoPausa(t)}`;
   }
   const tecnica = textoTecnica(t, config);
   return [textoDasRepeticoesDaSerie(s), tecnica].filter(Boolean).join(' · ');
@@ -53,7 +53,7 @@ export function estruturaDaSerie(s: Serie, config?: Configuracao | null): string
 
 /**
  * Meta e carga de cada etapa, só quando o treinador as escreveu (carga por bloco do Cluster, retomadas do Rest-pause):
- * "Bloco 1: carga da série", "Bloco 2: 90% da WS", "Retomada 1: 2 a 3 reps, carga da série". Com algum percentual, uma
+ * "Bloco 1: carga da série", "Bloco 2: 90% da WS", "Rest-pause 1: 2 a 3 reps, carga da série". Com algum percentual, uma
  * linha diz sobre o que ele é calculado. Sem nada escrito, lista vazia (a estrutura já basta).
  */
 export function linhasDasEtapas(s: Serie, config?: Configuracao | null): string[] {
@@ -66,7 +66,7 @@ export function linhasDasEtapas(s: Serie, config?: Configuracao | null): string[
     linhas = t.cargasDosBlocos.map((c, i) => `Bloco ${i + 1}: ${carga(c)}`);
   } else if (t.tipo === 'REST_PAUSE' && t.retomadas?.length) {
     const uma = t.retomadas.length === 1;
-    linhas = t.retomadas.map((r, i) => `${uma ? 'Retomada' : `Retomada ${i + 1}`}: ${metaDaRetomada(r)}, ${carga(r?.carga)}`);
+    linhas = t.retomadas.map((r, i) => `${uma ? 'Rest-pause' : `Rest-pause ${i + 1}`}: ${metaDaRetomada(r)}, ${carga(r?.carga)}`);
   }
   if (!temEtapaEmPercentual(t)) return linhas;
   const base = s.carga?.modo === 'CARGA_TRABALHO'

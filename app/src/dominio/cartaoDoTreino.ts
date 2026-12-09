@@ -191,7 +191,7 @@ const SEM_TIPO = 'Série';
 
 /**
  * Os exercícios do cartão a partir do treino do dia (o exercício como valeu no dia, a alternativa se trocado): só série
- * MARCADA conta (a mesma regra do total "Séries", `seriesMarcadas`; no "Fiz em parte" também), somada por tipo, cada tipo
+ * MARCADA conta, de qualquer tipo (`seriesMarcadas` com `TODAS`: a lista mostra o aquecimento e o feeder por tipo; o total "Séries" do cartão só conta as de trabalho; no "Fiz em parte" também), somada por tipo, cada tipo
  * uma vez, na ordem em que aparece no exercício. Exercício sem série feita sai; tipo sem série feita não aparece.
  */
 export function exerciciosDoCartao(
@@ -202,7 +202,7 @@ export function exerciciosDoCartao(
   return exercicios.flatMap((e) => {
     const tipos = new Map<string, TipoFeito>();
     for (const s of e.series) {
-      if (!seriesMarcadas({ exercicios: [{ ...e, series: [s] }] }, registroDe)) continue;
+      if (!seriesMarcadas({ exercicios: [{ ...e, series: [s] }] }, registroDe, null, 'TODAS')) continue;
       const codigo = s.tipo?.trim() ?? '';
       const atual = tipos.get(codigo);
       if (atual) atual.quantidade++;

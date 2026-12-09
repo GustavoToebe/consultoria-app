@@ -101,7 +101,7 @@ it('notificação desligada: Concluir série desabilitado com o motivo; a carga 
   const { no, textos } = montar('android', { notificacaoDoTreino: false });
   expect(no('switch:Botão Concluir série na notificação').props.accessibilityState.disabled).toBe(true);
   expect(no('switch:Botão Concluir série na notificação').props.accessibilityHint).toBe('Ligue a notificação do treino para usar.');
-  expect(textos()).toContain('Abre o treino no exercício da vez para marcar a série. Ligue a notificação do treino para usar.');
+  expect(textos()).toContain('Abre o treino no exercício da vez para marcar a série. No descanso, traz também +15 s e Pular descanso. Ligue a notificação do treino para usar.');
   expect(no('switch:Mostrar carga e repetições na tela de bloqueio').props.accessibilityState.disabled).toBe(false);
   // O valor gravado fica à vista e não muda sozinho.
   expect(no('switch:Botão Concluir série na notificação').props.accessibilityState.checked).toBe(true);

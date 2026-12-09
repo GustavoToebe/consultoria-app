@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CortarVideoModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.cortarvideo.CortarVideoModule"]
+  }
+}

@@ -27,13 +27,15 @@ interface Props {
    * um item dentro de outro bloco, como o grupo de séries aberto).
    */
   linha?: 'forte' | 'fina';
+  /** O resumo numa linha só, com reticências no fim (o item de uma lista que mostra o começo de um texto longo). */
+  resumoEmUmaLinha?: boolean;
 }
 
 /**
  * Faixa de grupo (nível 2): sessão, refeição, pasta, dia. Fundo `superficie3` (o mais forte dos níveis) ocupando a
  * largura do cartão, com divisor embaixo, para o título se destacar do conteúdo. Vai no `cabecalho` do `Cartao`, que então deixa de ter padding em volta dela.
  */
-export function CabecalhoDeGrupo({ titulo, resumo, Icone, selo, inicio, acoes, aoAlternar, aberto = true, acoesJuntas, linha = 'forte' }: Props) {
+export function CabecalhoDeGrupo({ titulo, resumo, Icone, selo, inicio, acoes, aoAlternar, aberto = true, acoesJuntas, linha = 'forte', resumoEmUmaLinha }: Props) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_MENU_LATERAL || !!acoesJuntas;
@@ -48,7 +50,7 @@ export function CabecalhoDeGrupo({ titulo, resumo, Icone, selo, inicio, acoes, a
           <Texto variante="bloco" style={estilos.titulo}>{titulo}</Texto>
           {selo ? <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /> : null}
         </View>
-        {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
+        {resumo ? <Texto variante="suave" numerico numberOfLines={resumoEmUmaLinha ? 1 : undefined}>{resumo}</Texto> : null}
       </View>
     </>
   );
@@ -70,7 +72,7 @@ export function CabecalhoDeGrupo({ titulo, resumo, Icone, selo, inicio, acoes, a
           onPress={aoAlternar}
           style={({ pressed }) => [estilos.identificacao, { opacity: pressed ? 0.7 : 1 }]}>
           {identificacao}
-          <Seta size={18} color={cores.textoSuave} />
+          <Seta size={18} color={cores.textoSuave} style={estilos.seta} />
         </Pressable>
       ) : (
         <View style={estilos.identificacao}>{identificacao}</View>
@@ -88,6 +90,8 @@ const estilos = StyleSheet.create({
   textos: { flexShrink: 1, flexGrow: 1, gap: 1 },
   tituloESelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 2 },
   titulo: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
+  // A seta não encolhe quando o resumo de uma linha só é mais longo que a faixa.
+  seta: { flexShrink: 0 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexWrap: 'wrap', maxWidth: '100%' },
   acoesEstreitas: { paddingBottom: espaco(0.5) },
 });

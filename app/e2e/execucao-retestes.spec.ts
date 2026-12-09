@@ -102,11 +102,15 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
 test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem carga nunca mostra "0 kg"', async ({ page }) => {
   const api = await abrir(page, [aquecimento, ws]);
   await page.goto(EXERCICIO);
-  // Aquecimento sem carga prescrita: o campo nasce vazio, sem "0 kg", e o ✓ espera o kg (25/11: o ✓ exige kg e reps).
+  // Aquecimento sem carga prescrita: o campo nasce vazio, sem "0 kg". O ✓ espera só as reps, não a carga (reunião de 08/12:
+  // aquecimento e feeder marcam sem carga) e o aviso "Digite a carga" não aparece.
   await expect(marcar(page, 1)).toBeDisabled();
   await expect(peso(page, 1)).toHaveValue('');
   await expect(peso(page, 1)).toHaveAttribute('placeholder', '—');
-  await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toHaveCount(0);
+  await reps(page, 1).fill('12');
+  await expect(marcar(page, 1)).toBeEnabled();
+  await expect(peso(page, 1)).toHaveValue('');
   await expect(page.getByText(/(^|\s)0 kg/)).toHaveCount(0);
   expect(api.enviados.filter((r) => r.serieUid === 'aq1')).toEqual([]);
 
@@ -129,6 +133,11 @@ test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem 
   await peso(page, 2).fill('');
   await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'ws1').at(-1)).toMatchObject({ carga: null });
   await expect(page.getByText(/(^|\s)0 kg/)).toHaveCount(0);
+
+  // Marcar o aquecimento sem carga grava carga vazia (nunca 0) e a série fica feita.
+  await fazerSerie(page, 1);
+  await expect(marcar(page, 1)).toBeChecked();
+  await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'aq1').at(-1)).toMatchObject({ carga: null, repeticoes: 12, concluida: true });
   expect(api.errosDaPagina).toEqual([]);
 });
 

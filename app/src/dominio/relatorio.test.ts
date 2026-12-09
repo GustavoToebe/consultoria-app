@@ -170,6 +170,29 @@ describe('cargas por divisão com séries por etapa', () => {
   });
 });
 
+describe('cargas por divisão: o volume do exercício tira aquecimento e feeder (reunião de 08/12)', () => {
+  const linhaDe = (...series: SerieFeita[]) =>
+    cargasPorDivisao([dia('2026-10-07', 'Costas', 'c', [{ exercicioUid: 'e', exercicioId: 'remada', nome: 'Remada', series }])])[0].exercicios[0].linhas[0];
+  const aquecimento = serie({ tipo: 'WARM_UP', papel: 'AQUECIMENTO', trabalho: false, carga: 20, repeticoes: 12 });
+  const feeder = serie({ tipo: 'FEEDER', papel: 'PREPARACAO', trabalho: false, carga: 40, repeticoes: 6 });
+  const trabalho = serie({ tipo: 'WORKING', papel: 'TRABALHO', trabalho: true, carga: 60, repeticoes: 8 });
+
+  it('só as séries de trabalho entram no volume da linha; a contagem de séries da linha segue a de sempre', () => {
+    const l = linhaDe(aquecimento, feeder, trabalho);
+    expect(l.volume).toEqual({ valor: 480, completo: true });
+    expect(l.series).toBe(3);
+  });
+
+  it('só aquecimento e feeder feitos: linha sem volume (nunca zero)', () => {
+    expect(linhaDe(aquecimento, feeder).volume).toBeNull();
+  });
+
+  it('registro de cache antigo, sem papel: a série conta (o histórico não inventa papel)', () => {
+    const semPapel = (s: SerieFeita): SerieFeita => { const { papel: _papel, ...resto } = s; return resto; };
+    expect(linhaDe(semPapel(aquecimento), semPapel(trabalho)).volume).toEqual({ valor: 240 + 480, completo: true });
+  });
+});
+
 describe('tabela "Por divisão": "Feito, sem carga" é a única exceção ao "—" (D4)', () => {
   const linhaDe = (...series: SerieFeita[]) =>
     cargasPorDivisao([dia('2026-10-07', 'Costas', 'c', [{ exercicioUid: 'e', exercicioId: 'remada', nome: 'Remada', series }])])[0].exercicios[0].linhas[0];
