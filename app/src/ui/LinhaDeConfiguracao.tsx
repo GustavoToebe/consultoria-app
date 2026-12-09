@@ -16,15 +16,15 @@ const Empilhada = createContext(false);
  * Seção de configuração (Aparência e preferências, 25/11): um `Cartao` com o título da seção e uma linha por opção, com o
  * fio `divisor` entre as linhas (não depois da última), no padrão da `ListaDeDados`. `linhas` aceita `null`/`false` (opção
  * que só existe num perfil ou plataforma): some da lista, e a seção sem nenhuma linha some inteira. Opção nova = mais um
- * item no array.
+ * item no array. `estica`: o cartão cresce com quem o contém (o último da coluna em Aparência e preferências).
  */
-export function SecaoDeConfiguracao({ titulo, linhas }: { titulo: string; linhas: readonly ReactNode[] }) {
+export function SecaoDeConfiguracao({ titulo, linhas, estica = false }: { titulo: string; linhas: readonly ReactNode[]; estica?: boolean }) {
   const { cores } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
   const visiveis = linhas.filter((l) => l !== null && l !== undefined && l !== false);
   if (visiveis.length === 0) return null;
   return (
-    <Cartao titulo={titulo}>
+    <Cartao titulo={titulo} style={estica ? estilos.estica : undefined}>
       <Empilhada.Provider value={largura > 0 && largura < LARGURA_LADO_A_LADO}>
         <View onLayout={aoMedir} style={estilos.lista}>
           {visiveis.map((linha, i) => (
@@ -74,6 +74,8 @@ export function LinhaDeConfiguracao({ nome, descricao, forma = 'segmento', child
 }
 
 const estilos = StyleSheet.create({
+  // `estica` (Aparência e preferências, 09/12): o cartão cresce até a base da coluna quando quem o contém estica.
+  estica: { flexGrow: 1 },
   // O respiro da primeira e da última linha soma com o do cartão: a lista o devolve.
   lista: { marginVertical: -espaco(1) },
   // 48 de altura mínima, como a linha da `ListaDeDados`, com 12 em cima e embaixo (o controle tem alvo de 44).
