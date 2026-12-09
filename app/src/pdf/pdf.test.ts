@@ -1212,7 +1212,7 @@ test('PDF: Cluster com as etapas numa linha e o descanso depois da série em out
 
 test('PDF: Rest-pause mostra a etapa inicial e as retomadas', () => {
   const rp = serie('r', { repsMin: 6, repsMax: 8, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20, pausas: 2 }) });
-  expect(seriesDoPdf(exercicio('e', { series: [rp] }), CONFIGURACAO_PADRAO)).toEqual([{ linha: '1x6 a 8 - WS + Rest pause', detalhes: ['6 a 8 reps + 2 retomadas · pausa de 20 s'] }]);
+  expect(seriesDoPdf(exercicio('e', { series: [rp] }), CONFIGURACAO_PADRAO)).toEqual([{ linha: '1x6 a 8 - WS + Rest pause', detalhes: ['6 a 8 reps + 2 rest-pauses · pausa de 20 s'] }]);
 });
 
 test('PDF: treino sem nenhum item com explicação não gera glossário', () => {

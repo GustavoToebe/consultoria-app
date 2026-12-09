@@ -304,6 +304,8 @@ describe.each(BASES.flatMap(([nome, base, escuro, variante]) => [false, true].ma
     ['Próximo passo, pendência', 'atencao', 'superficie'],
     ['Próximo passo, atraso', 'perigo', 'superficie'],
     ['pergunta do Concluir treino', 'atencao', 'superficie2'],
+    // Aviso da meta na série do aluno (`aluno/LinhaDaSerie`, C04 de 08/12): texto em `texto`, ícone na cor, sobre `superficie`.
+    ['aviso da meta da série', 'atencao', 'superficie'],
     // Toast do rodapé (`ui/Aviso`): mensagem e ação em `texto`, fechar em `textoSuave`, ícone na cor, sobre `superficie2`.
     ['aviso do rodapé, sucesso', 'sucesso', 'superficie2'],
     ['aviso do rodapé, atenção', 'atencao', 'superficie2'],

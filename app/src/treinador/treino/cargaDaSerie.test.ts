@@ -178,7 +178,7 @@ describe('Para o aluno numa linha', () => {
       { repsMin: 2, repsMax: 3, amrap: false, carga: { modo: 'DA_SERIE' as const, percentual: null } },
       { repsMin: null, repsMax: null, amrap: true, carga: { modo: 'PERCENTUAL_WS' as const, percentual: 85 } },
     ] } };
-    expect(textoParaOAluno({ inicio: 0, series: [rest] }, cfg, 'kg')).toMatch(/ · Retomada 1: 2 a 3 reps, carga da série · Retomada 2: AMRAP, 85% da WS$/);
+    expect(textoParaOAluno({ inicio: 0, series: [rest] }, cfg, 'kg')).toMatch(/ · Rest-pause 1: 2 a 3 reps, carga da série · Rest-pause 2: AMRAP, 85% da WS$/);
   });
   test('nome do tipo com " - " não quebra o resumo para o aluno', () => {
     const cfgComHifen = {

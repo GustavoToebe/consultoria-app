@@ -6,7 +6,7 @@ import { TimerDoIntervalado } from './TimerDoIntervalado';
 
 /**
  * Timer do intervalado (pedido 27, P3) montado de verdade com o relógio falso do Jest (que também move o `Date.now`):
- * troca de fase pelo relógio de parede, "Volta 3 de 10", pausar segura o tempo, pular, e o fim marca o bloco uma vez só
+ * troca de fase pelo relógio de parede, "Intervalo 3 de 10", pausar segura o tempo, pular, e o fim marca o bloco uma vez só
  * (nunca na prévia do treinador nem num bloco já feito). Mesmo harness de mocks do `ExercicioAluno.previa.test.tsx`.
  */
 const mockVibracoes = { leve: jest.fn(), sucesso: jest.fn() };
@@ -70,9 +70,9 @@ describe('timer do intervalado', () => {
   it('conta pela fase, mostra a volta e vibra só na troca', async () => {
     const t = await montar();
     await t.tocar('Iniciar timer do bloco 1');
-    expect(t.textos()).toEqual(expect.arrayContaining(['Aquecimento', '5:00', 'Depois: Estímulo 30 s', 'Aquecimento, 5 min']));
+    expect(t.textos()).toEqual(expect.arrayContaining(['Aquecimento', '5:00', 'Depois: Tiro 30 s', 'Aquecimento, 5 min']));
     await t.passar(420);
-    expect(t.textos()).toEqual(expect.arrayContaining(['Estímulo', 'Zona 5', '0:30', 'Estímulo, Zona 5, volta 3 de 10, 30 s']));
+    expect(t.textos()).toEqual(expect.arrayContaining(['Tiro', 'Zona 5', '0:30', 'Tiro, Zona 5, intervalo 3 de 10, 30 s']));
     expect(t.textos().some((x) => x.includes('3 de 10'))).toBe(true);
     // Uma vibração por troca de fase (aquecimento → E1 → R1 → E2 → R2 → E3), nunca por segundo; a do começo é o toque.
     expect(mockVibracoes.leve).toHaveBeenCalledTimes(5);
@@ -84,7 +84,7 @@ describe('timer do intervalado', () => {
     // O relógio de parede anda 7 min sem nenhum tique (aba escondida, aparelho travado); o próximo tique acerta a fase.
     jest.setSystemTime(Date.now() + 420_000);
     await t.passar(0.25);
-    expect(t.textos()).toEqual(expect.arrayContaining(['Estímulo', '0:30']));
+    expect(t.textos()).toEqual(expect.arrayContaining(['Tiro', '0:30']));
     expect(t.textos().some((x) => x.includes('3 de 10'))).toBe(true);
     expect(mockVibracoes.leve).toHaveBeenCalledTimes(1);
   });
@@ -105,7 +105,7 @@ describe('timer do intervalado', () => {
     const t = await montar();
     await t.tocar('Iniciar timer do bloco 1');
     await t.tocar('Pular fase do bloco 1');
-    expect(t.textos()).toEqual(expect.arrayContaining(['Estímulo', '0:30']));
+    expect(t.textos()).toEqual(expect.arrayContaining(['Tiro', '0:30']));
     await t.passar(1170);
     expect(t.aoTerminar).toHaveBeenCalledTimes(1);
     expect(mockVibracoes.sucesso).toHaveBeenCalledTimes(1);

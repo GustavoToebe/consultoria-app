@@ -3,7 +3,7 @@ import { serie, tecnica } from './exemplosDeTreino.apoioTeste';
 import { descansoAoIniciar, iniciarDescanso, semDescansoDe, type Descanso } from './descanso';
 import {
   aplicarAcao, baseDaProximaAcao, cargaComum, comEtapa, etapasDaSerie, ligaPausaInterna, origemDaPausa, pausaDaAcao, proximaPendente, quantidadeDeEtapas, feitoAteAgora, faltaParaConcluir,
-  semEtapa, seloDaSerieComEtapas, somarVolumes, todasComSituacao, totalDasEtapas, volumeDaSerie,
+  rotuloMasculino, semEtapa, seloDaSerieComEtapas, somarVolumes, todasComSituacao, totalDasEtapas, volumeDaSerie,
 } from './etapas';
 
 const feita = (posicao: number, repeticoes: number | null, carga: number | null = 40): EtapaRegistrada => ({ posicao, repeticoes, carga, situacao: 'FEITA' });
@@ -20,9 +20,9 @@ describe('etapas previstas (espelho de ConteudoTreino.Serie.etapas)', () => {
 
   it('Rest-pause: 1 pausa = 2 etapas, 2 pausas = 3; a etapa inicial pede as repetições da série', () => {
     const rp = serie('r', { repsMin: 6, repsMax: 8, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20 }) });
-    expect(etapasDaSerie(rp)!.map((x) => `${x.rotulo}: ${x.meta}`)).toEqual(['Etapa inicial: 6 a 8 reps', 'Retomada: até a falha']);
+    expect(etapasDaSerie(rp)!.map((x) => `${x.rotulo}: ${x.meta}`)).toEqual(['Etapa inicial: 6 a 8 reps', 'Rest-pause: até a falha']);
     const duas = { ...rp, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20, pausas: 2 }) };
-    expect(etapasDaSerie(duas)!.map((x) => x.rotulo)).toEqual(['Etapa inicial', 'Retomada 1', 'Retomada 2']);
+    expect(etapasDaSerie(duas)!.map((x) => x.rotulo)).toEqual(['Etapa inicial', 'Rest-pause 1', 'Rest-pause 2']);
   });
 
   it('sem técnica de etapas, cluster sem blocos válidos e cardio: a série se registra inteira', () => {
@@ -227,8 +227,15 @@ describe('rodapé do cartão único (Frente G, D12)', () => {
     expect(faltaParaConcluir([feita(1, 4)], previstas)).toBe('Faltam 3 blocos para concluir.');
     expect(faltaParaConcluir([feita(1, 4), feita(2, 4), feita(3, 4), naoFeita(4)], previstas)).toBeNull();
     const rp = etapasDaSerie(serie('r', { repsMin: 6, repsMax: 8, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20 }) }))!;
-    expect(faltaParaConcluir([feita(1, 7)], rp)).toBe('Falta a retomada para concluir.');
+    expect(faltaParaConcluir([feita(1, 7)], rp)).toBe('Falta o rest-pause para concluir.');
     expect(faltaParaConcluir([], rp)).toBe('Faltam 2 etapas para concluir.');
+    const duas = etapasDaSerie(serie('r', { repsMin: 6, repsMax: 8, tecnica: tecnica('REST_PAUSE', { pausaSegundos: 20, pausas: 2 }) }))!;
+    expect(faltaParaConcluir([feita(1, 7), feita(2, 3)], duas)).toBe('Falta o rest-pause 2 para concluir.');
+    expect(faltaParaConcluir([feita(2, 3), feita(3, 2)], duas)).toBe('Falta a etapa inicial para concluir.');
+  });
+
+  it('gênero do rótulo: bloco e rest-pause no masculino, etapa inicial no feminino', () => {
+    expect(['Bloco 1', 'Rest-pause', 'Rest-pause 2', 'Etapa inicial'].map(rotuloMasculino)).toEqual([true, true, true, false]);
   });
 });
 
