@@ -209,12 +209,13 @@ class ImportacaoAssistidaServiceTest {
         sessao.atualizarResultados(gruposJson, duvidasJson, "{}");
 
         SessaoDetalhe detalhe = service.responderDuvida(sessao.getId(),
-                new RespostaDuvidaRequisicao("duvida-1", "Puxada frontal pronada", true, "EXERCICIO", "puxada frent", null));
+                new RespostaDuvidaRequisicao("duvida-1", "Puxada frontal pronada", true, "EXERCICIO_NAO_RECONHECIDO", "puxada frent", null));
 
         assertThat(detalhe.duvidas().getFirst().resolvida()).isTrue();
         assertThat(detalhe.grupos().getFirst().treino().sessoes().getFirst().exercicios().getFirst().nome())
                 .isEqualTo("Puxada frontal pronada");
-        verify(apelidos).save(any(ImportacaoApelidoConsultoria.class));
+        // O tipo da dúvida (25 caracteres) é o que o app manda; a coluna tem 24 e o apelido grava "EXERCICIO" (09/12).
+        verify(apelidos).save(org.mockito.ArgumentMatchers.argThat((ImportacaoApelidoConsultoria a) -> "EXERCICIO".equals(a.getTipo())));
     }
 
     @Test
@@ -495,7 +496,8 @@ class ImportacaoAssistidaServiceTest {
         var nomes = detalhe.grupos().getFirst().treino().sessoes().getFirst().exercicios().stream()
                 .map(br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano::nome).toList();
         assertThat(nomes).containsExactly("Puxada frontal", "remada", "rosca");
-        verify(apelidos, never()).save(any());
+        // A sugestão aceita ensina o dicionário (09/12): só ela, uma vez.
+        verify(apelidos).save(any(ImportacaoApelidoConsultoria.class));
 
         // Repetir (com a revisão nova) não muda nada.
         long depois = sessao.getRevisao();

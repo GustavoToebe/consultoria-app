@@ -2,9 +2,9 @@ import { Permitido } from '../../../ui/Permitido';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { EntradaEmCascata, usePrimeiraLista } from '../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pencil, Plus } from 'lucide-react-native';
+import { ClipboardPaste, Pencil, Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../../api/equipeTipos';
 import { idsDoFiltro } from '../../../api/convitesEmLote';
@@ -31,6 +31,7 @@ import { SelosETagsDaLinha, useMaisTagsDaLinha } from '../../../treinador/SelosE
 import { rotuloDasTagsNaLinha } from '../../../treinador/tags/textosDasTags';
 import { BarraDeFiltros } from '../../../ui/BarraDeFiltros';
 import { BarraDeLote } from '../../../ui/BarraDeLote';
+import { FolhaColarLista } from '../../../treinador/alunos/FolhaColarLista';
 import { ManutencaoColetiva } from '../../../treinador/alunos/ManutencaoColetiva';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
@@ -73,6 +74,7 @@ export default function Alunos() {
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   const [manutencaoAberta, setManutencaoAberta] = useState(false);
+  const [colarAberto, setColarAberto] = useState(false);
   // A coleta de "Marcar todos do filtro", que pagina a lista.
   const [coletando, setColetando] = useState(false);
   // Sobe a cada mudança de busca, filtro ou saída da seleção: a coleta que volta depois disso é descartada.
@@ -194,6 +196,9 @@ export default function Alunos() {
             {podeSelecionar ? (
               <Botao rotulo={selecionando ? 'Sair da seleção' : 'Selecionar'} tipo="secundario" aoTocar={() => (selecionando ? sairDaSelecao() : setSelecionando(true))} />
             ) : null}
+            {/* Só na web: o envio monta o arquivo na memória do navegador (09/12). */}
+            {Platform.OS === 'web' ? <Permitido codigo="ALUNO_ALTERAR"><Botao rotulo="Colar lista" tipo="secundario" Icone={ClipboardPaste}
+              rotuloAcessivel="Colar lista de alunos: preencher e-mails e liberar acesso" aoTocar={() => setColarAberto(true)} /></Permitido> : null}
             <Permitido codigo="ALUNO_ALTERAR"><Botao
               rotulo="Novo aluno"
               Icone={Plus}
@@ -269,6 +274,7 @@ export default function Alunos() {
         <Botao rotulo="Manutenção coletiva" desabilitado={marcados.size === 0} motivo="Marque ao menos um aluno." aoTocar={() => setManutencaoAberta(true)} />
       </BarraDeLote>
     ) : null}
+    {colarAberto ? <FolhaColarLista aoFechar={() => setColarAberto(false)} aoConcluir={() => { setColarAberto(false); recarregar(); }} /> : null}
     {/* A folha fotografa os marcados ao abrir; fechar sem aplicar mantém a seleção, aplicar recarrega e sai dela. */}
     {manutencaoAberta ? (
       <ManutencaoColetiva alunoIds={[...marcados]} aoFechar={() => setManutencaoAberta(false)}

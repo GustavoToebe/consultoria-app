@@ -224,7 +224,7 @@ export interface ResultadoNaTela {
   tom: 'sucesso' | 'atencao';
 }
 
-function resultadoDaLiberacao(r: ResultadoLiberarAcesso): ResultadoNaTela {
+export function resultadoDaLiberacao(r: ResultadoLiberarAcesso): ResultadoNaTela {
   const titulo = r.liberados > 0 ? `${r.liberados} ${plural(r.liberados, 'acesso liberado', 'acessos liberados')}` : 'Nenhum acesso liberado';
   const linhas = [
     r.jaTinhamAcesso > 0 ? `${r.jaTinhamAcesso} já ${plural(r.jaTinhamAcesso, 'tinha', 'tinham')} acesso` : null,
