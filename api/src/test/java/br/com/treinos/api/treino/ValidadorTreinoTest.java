@@ -99,7 +99,7 @@ class ValidadorTreinoTest {
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(serie("FEEDER", 3, 3, Carga.percentual("PERCENTUAL_WS", 90, 85), null),
                 ws()))))).contains(SERIE0 + ".carga.percentualMax");
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(serie("FEEDER", 3, 3,
-                new Carga("PERCENTUAL_WS", null, BigDecimal.valueOf(85), null), null), ws()))))).contains(SERIE0 + ".carga.percentualMin");
+                new Carga("PERCENTUAL_WS", null, BigDecimal.valueOf(85), null, null, null), null), ws()))))).contains(SERIE0 + ".carga.percentualMin");
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(serie("FEEDER", 3, 3, Carga.percentual("PERCENTUAL_WS", 201, null), null),
                 ws()))))).contains(SERIE0 + ".carga.percentualMin");
         for (String antigo : List.of("RIR", "RPE", "LIVRE")) {
@@ -684,7 +684,7 @@ class ValidadorTreinoTest {
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(
                 serie("WARM_UP", 10, 12, Carga.de("CARGA_FIXA"), null), ws()))))).contains(SERIE0 + ".carga.valorKg");
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(serie("WARM_UP", 10, 12,
-                new Carga("CARGA_FIXA", new BigDecimal("50"), null, new BigDecimal("12")), null), ws())))))
+                new Carga("CARGA_FIXA", new BigDecimal("50"), null, new BigDecimal("12"), null, null), null), ws())))))
                 .contains(SERIE0 + ".carga.percentualMin");
     }
 
@@ -694,8 +694,8 @@ class ValidadorTreinoTest {
                 serie("TOP_SET", 6, 8, Carga.de("ACIMA_DA_ANTERIOR"), null)))))).isEmpty();
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
                 serie("TOP_SET", 6, 8, Carga.percentual("ACIMA_DA_ANTERIOR", 5, 10), null)))))).isEmpty();
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("2.5"), new BigDecimal("2.5"), null).problemas()).isEmpty();
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ONE, BigDecimal.valueOf(100), null).problemas()).isEmpty();
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("2.5"), new BigDecimal("2.5"), null, null, null).problemas()).isEmpty();
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ONE, BigDecimal.valueOf(100), null, null, null).problemas()).isEmpty();
         // Não é série de trabalho: não dá a carga do dia nem a referência do % da WS.
         assertThat(serie("TOP_SET", 6, 8, Carga.de("ACIMA_DA_ANTERIOR"), null).deTrabalho()).isFalse();
     }
@@ -705,24 +705,61 @@ class ValidadorTreinoTest {
         assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
                 serie("TOP_SET", 6, 8, Carga.percentual("ACIMA_DA_ANTERIOR", 10, 5), null))))))
                 .contains(BASE + "0].series[1].carga.percentualMax");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), null, null).problemas()).containsOnlyKeys("percentualMin");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, BigDecimal.valueOf(10), null).problemas()).containsOnlyKeys("percentualMin");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ZERO, BigDecimal.valueOf(5), null).problemas())
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), null, null, null, null).problemas()).containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, BigDecimal.valueOf(10), null, null, null).problemas()).containsOnlyKeys("percentualMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.ZERO, BigDecimal.valueOf(5), null, null, null).problemas())
                 .containsOnlyKeys("percentualMin");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("-1"), BigDecimal.valueOf(5), null).problemas())
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", new BigDecimal("-1"), BigDecimal.valueOf(5), null, null, null).problemas())
                 .containsOnlyKeys("percentualMin");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), BigDecimal.valueOf(101), null).problemas())
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), BigDecimal.valueOf(101), null, null, null).problemas())
                 .containsOnlyKeys("percentualMax");
-        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, null, new BigDecimal("12")).problemas()).containsOnlyKeys("valorKg");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, null, new BigDecimal("12"), null, null).problemas()).containsOnlyKeys("valorKg");
+    }
+
+    @Test
+    void acimaDaAnteriorEmKgAceitaFaixaValida() {
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
+                serie("TOP_SET", 6, 8, Carga.acimaEmKg(new BigDecimal("2.5"), new BigDecimal("5")), null)))))).isEmpty();
+        assertThat(Carga.acimaEmKg(new BigDecimal("2"), new BigDecimal("2")).problemas()).isEmpty();
+        assertThat(Carga.acimaEmKg(new BigDecimal("0.25"), new BigDecimal("100")).problemas()).isEmpty();
+        // Não é série de trabalho, como o acima em percentual.
+        assertThat(serie("TOP_SET", 6, 8, Carga.acimaEmKg(BigDecimal.ONE, BigDecimal.TEN), null).deTrabalho()).isFalse();
+    }
+
+    @Test
+    void acimaDaAnteriorEmKgRecusaFaixaInvalida() {
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(ws(),
+                serie("TOP_SET", 6, 8, Carga.acimaEmKg(new BigDecimal("5"), new BigDecimal("2")), null))))))
+                .contains(BASE + "0].series[1].carga.kgMax");
+        assertThat(Carga.acimaEmKg(new BigDecimal("5"), null).problemas()).containsOnlyKeys("kgMin");
+        assertThat(Carga.acimaEmKg(null, new BigDecimal("5")).problemas()).containsOnlyKeys("kgMin");
+        assertThat(Carga.acimaEmKg(BigDecimal.ZERO, new BigDecimal("5")).problemas()).containsOnlyKeys("kgMin");
+        assertThat(Carga.acimaEmKg(new BigDecimal("-1"), new BigDecimal("5")).problemas()).containsOnlyKeys("kgMin");
+        assertThat(Carga.acimaEmKg(new BigDecimal("2.555"), new BigDecimal("5")).problemas()).containsOnlyKeys("kgMin");
+        assertThat(Carga.acimaEmKg(new BigDecimal("2"), new BigDecimal("100.01")).problemas()).containsOnlyKeys("kgMax");
+        assertThat(Carga.acimaEmKg(new BigDecimal("2"), new BigDecimal("4.005")).problemas()).containsOnlyKeys("kgMax");
+        // Percentual e kg juntos, ou kg com o valor da carga fixa, não valem.
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", BigDecimal.valueOf(5), BigDecimal.TEN, null, BigDecimal.ONE, BigDecimal.TEN)
+                .problemas()).containsOnlyKeys("kgMin");
+        assertThat(new Carga("ACIMA_DA_ANTERIOR", null, null, new BigDecimal("12"), BigDecimal.ONE, BigDecimal.TEN)
+                .problemas()).containsOnlyKeys("valorKg");
+    }
+
+    @Test
+    void faixaEmKgSoVaiNoAcimaDaAnterior() {
+        for (String modo : List.of("CARGA_TRABALHO", "NENHUMA", "PERCENTUAL_WS", "CARGA_FIXA")) {
+            assertThat(new Carga(modo, null, null, "CARGA_FIXA".equals(modo) ? new BigDecimal("12") : null,
+                    BigDecimal.ONE, BigDecimal.TEN).problemas()).as(modo).containsKey("kgMin");
+        }
     }
 
     @Test
     void outrasFormasDeCargaRecusamValorKg() {
         for (String modo : List.of("CARGA_TRABALHO", "NENHUMA")) {
-            assertThat(new Carga(modo, null, null, new BigDecimal("12")).problemas())
+            assertThat(new Carga(modo, null, null, new BigDecimal("12"), null, null).problemas())
                     .as(modo).containsOnlyKeys("valorKg");
         }
-        assertThat(new Carga("PERCENTUAL_WS", new BigDecimal("50"), null, new BigDecimal("12")).problemas())
+        assertThat(new Carga("PERCENTUAL_WS", new BigDecimal("50"), null, new BigDecimal("12"), null, null).problemas())
                 .containsOnlyKeys("valorKg");
     }
 
@@ -746,7 +783,7 @@ class ValidadorTreinoTest {
         // Kg solto na carga NENHUMA de uma série de cardio também é recusado (o app antigo apagaria o pacote).
         assertThat(caminhosDeErro(conteudo(List.of(exercicioDeCardio(
                 cardio(new Cardio(20, null, null, null, null)).comCarga(
-                        new Carga("NENHUMA", null, null, new BigDecimal("12")))))))).contains(SERIE0 + ".carga.valorKg");
+                        new Carga("NENHUMA", null, null, new BigDecimal("12"), null, null))))))).contains(SERIE0 + ".carga.valorKg");
     }
 
     // ---- Carga por bloco e retomadas (docs/series-etapas.md, lote C) ----

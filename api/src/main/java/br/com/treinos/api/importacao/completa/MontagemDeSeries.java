@@ -204,7 +204,7 @@ public final class MontagemDeSeries {
                 // Célula vazia: vale o padrão do tipo na metodologia (a série nasce válida, "% da WS"); o aviso fica.
                 // Escrito e ilegível: sem carga (nunca o padrão no lugar do que a pessoa escreveu).
                 Carga carga = escrito ? p == null ? Carga.de(ConteudoTreino.NENHUMA)
-                        : new Carga(ConteudoTreino.PERCENTUAL_WS, p, null, null)
+                        : new Carga(ConteudoTreino.PERCENTUAL_WS, p, null, null, null, null)
                         : tipoBo.cargaPadrao() == null ? Carga.de(ConteudoTreino.NENHUMA) : tipoBo.cargaPadrao();
                 series.add(serie(tipoBo, repsMin(tipoBo), repsMax(tipoBo), carga));
             }

@@ -55,8 +55,9 @@ public record ConteudoTreino(
     public static final String CARGA_FIXA = "CARGA_FIXA";
     public static final String NENHUMA = "NENHUMA";
     /**
-     * "% acima da série anterior" (o Top set): faixa {@code percentualMin}/{@code percentualMax} de 0 a 100, ou os dois
-     * nulos (automático: o app usa a modalidade, máquina 5% a 10% e livre 1% a 5%). Não é série de trabalho.
+     * "Acima da série anterior" (o Top set): a faixa é em percentual ({@code percentualMin}/{@code percentualMax}, de 0 a
+     * 100) ou em kg ({@code kgMin}/{@code kgMax}, de 0 a 100), nunca as duas; sem nenhuma é automático (o app usa a
+     * modalidade, máquina 5% a 10% e livre 1% a 5%, sempre em percentual). Não é série de trabalho.
      */
     public static final String ACIMA_DA_ANTERIOR = "ACIMA_DA_ANTERIOR";
     public static final List<String> MODOS = List.of(CARGA_TRABALHO, PERCENTUAL_WS, CARGA_FIXA, NENHUMA,
@@ -366,33 +367,45 @@ public record ConteudoTreino(
 
     /**
      * Carga da série. {@code percentualMin}/{@code percentualMax} formam a faixa de {@code PERCENTUAL_WS} ("85 a 90% da
-     * WS"); máximo nulo = valor único. Em {@code ACIMA_DA_ANTERIOR} a faixa é o quanto subir da série anterior (os dois
-     * ou nenhum). {@code valorKg} só vale em {@code CARGA_FIXA}: o peso em kg (maior que zero, até
-     * {@link #VALOR_KG_MAXIMO}, no máximo 2 casas) e, nessa forma, não há percentual. Nula = {@code NENHUMA}.
+     * WS"); máximo nulo = valor único. Em {@code ACIMA_DA_ANTERIOR} a faixa é o quanto subir da série anterior, em
+     * percentual ({@code percentualMin}/{@code percentualMax}) ou em kg ({@code kgMin}/{@code kgMax}: maior que zero, até
+     * {@link #KG_ACIMA_MAXIMO}, no máximo 2 casas); os dois de uma forma ou nenhum, e nunca as duas formas juntas.
+     * {@code valorKg} só vale em {@code CARGA_FIXA}: o peso em kg (maior que zero, até {@link #VALOR_KG_MAXIMO}, no máximo
+     * 2 casas) e, nessa forma, não há percentual. Nula = {@code NENHUMA}.
      *
-     * <p>{@code valorKg} sai do JSON só quando existe: o app já instalado confere as chaves da carga do pacote offline e
-     * recusaria o plano salvo se toda carga trouxesse o campo novo (mesmo caminho de {@code Tecnica.cargasDosBlocos}).</p>
+     * <p>{@code valorKg}, {@code kgMin} e {@code kgMax} saem do JSON só quando existem: o app já instalado confere as
+     * chaves da carga do pacote offline e recusaria o plano salvo se toda carga trouxesse o campo novo (mesmo caminho de
+     * {@code Tecnica.cargasDosBlocos}).</p>
      */
     public record Carga(
             @Size(max = 30) String modo,
             BigDecimal percentualMin,
             BigDecimal percentualMax,
-            @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal valorKg) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal valorKg,
+            @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal kgMin,
+            @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal kgMax) {
 
         /** Teto da carga fixa, o mesmo da leitura da planilha completa. */
         public static final BigDecimal VALOR_KG_MAXIMO = new BigDecimal("1000");
+        /** Teto da faixa em kg do "acima da anterior" (quanto subir da série anterior). */
+        public static final BigDecimal KG_ACIMA_MAXIMO = new BigDecimal("100");
 
         public static Carga de(String modo) {
-            return new Carga(modo, null, null, null);
+            return new Carga(modo, null, null, null, null, null);
         }
 
         public static Carga percentual(String modo, int min, Integer max) {
-            return new Carga(modo, BigDecimal.valueOf(min), max == null ? null : BigDecimal.valueOf(max), null);
+            return new Carga(modo, BigDecimal.valueOf(min), max == null ? null : BigDecimal.valueOf(max), null, null, null);
+        }
+
+        /** "Acima da anterior" em kg: o aluno recebe a carga da série anterior mais o mínimo. */
+        public static Carga acimaEmKg(BigDecimal min, BigDecimal max) {
+            return new Carga(ACIMA_DA_ANTERIOR, null, null, null, min, max);
         }
 
         /** Carga fixa em kg. */
         public static Carga fixa(BigDecimal kg) {
-            return new Carga(CARGA_FIXA, null, null, kg);
+            return new Carga(CARGA_FIXA, null, null, kg, null, null);
         }
 
         /** Problemas por campo de uma carga de série (vazio = válida). */
@@ -422,11 +435,31 @@ public record ConteudoTreino(
             if (!CARGA_FIXA.equals(m) && valorKg != null) {
                 p.put("valorKg", "Só a carga fixa leva valor em kg.");
             }
+            if (!ACIMA_DA_ANTERIOR.equals(m) && (kgMin != null || kgMax != null)) {
+                p.put("kgMin", "Só o acima da anterior leva faixa em kg.");
+            }
             return p;
         }
 
-        /** Os dois nulos (automático) ou mínimo maior que zero e máximo entre o mínimo e 100. */
+        /**
+         * Os quatro nulos (automático), a faixa em percentual (mínimo maior que zero e máximo entre o mínimo e 100) ou a
+         * faixa em kg (a mesma regra, até {@link #KG_ACIMA_MAXIMO}, no máximo 2 casas), nunca as duas.
+         */
         private void acima(Map<String, String> p) {
+            boolean emKg = kgMin != null || kgMax != null;
+            if (emKg) {
+                if (percentualMin != null || percentualMax != null) {
+                    p.put("kgMin", "Acima da anterior: use percentual ou kg, não os dois.");
+                } else if (kgMin == null || kgMax == null) {
+                    p.put("kgMin", "Acima da anterior: informe o mínimo e o máximo em kg, ou nenhum.");
+                } else if (kgMin.signum() <= 0 || kgMin.stripTrailingZeros().scale() > 2) {
+                    p.put("kgMin", "Acima da anterior: mínimo em kg maior que zero, com até 2 casas.");
+                } else if (kgMax.compareTo(kgMin) < 0 || kgMax.compareTo(KG_ACIMA_MAXIMO) > 0
+                        || kgMax.stripTrailingZeros().scale() > 2) {
+                    p.put("kgMax", "Máximo em kg entre o mínimo e " + KG_ACIMA_MAXIMO.toPlainString() + ", com até 2 casas.");
+                }
+                return;
+            }
             if (percentualMin == null && percentualMax == null) {
                 return;
             }
