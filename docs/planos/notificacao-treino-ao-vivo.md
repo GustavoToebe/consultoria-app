@@ -71,6 +71,14 @@ Acessibilidade: o texto da notificação (`contentText` e `contentDescription`, 
 5. Tema claro do sistema: o cartão continua legível. TalkBack: a notificação lê o texto estático.
 6. Concluir ou descartar o treino: a fixa some. "Carga e repetições no bloqueio" desligada: sem carga e sem Volume.
 
+## Ajuste visual (09/12/2026): ícone menor, cartão mais largo
+Pedido do Gustavo depois de ver o cartão no Samsung: o ícone grande à esquerda rouba espaço.
+- **Quem desenha o ícone grande à esquerda: o sistema (One UI).** Nosso código não tem `setLargeIcon`, nem `ImageView`, nem margem para ícone; o módulo só chama `setSmallIcon`. A moldura (ícone do app e cabeçalho) é da decoração do `DecoratedCustomViewStyle` e não se esconde sem sair desse estilo (que traria o visual antigo de volta); não foi contornada.
+- **`smallIcon` estava errado:** era um haltere. Agora é a silhueta monocromática das três barras da marca (`notif_treino_icone.xml`, branco com fundo transparente, a partir de `assets/marca/icone-barras.svg`).
+- **Mais espaço no cartão:** padding lateral de 12 dp para 8 dp nas duas versões; recolhida com título e selo "Série N de M" na mesma linha (o título trunca antes do selo) e o número à direita; expandida com o exercício em até 2 linhas e Tempo e Descanso em colunas iguais (o Volume fica na largura do conteúdo). Chronometer, botões, cores e a leitura falada não mudaram.
+- **Favicon da web:** conferido, já é a marca atual das três barras (`public/favicon.svg`, `favicon.ico` com 16/32/48 px e `assets/images/favicon.png`, todos do commit 2e2e8852); não mexi. Se o print mostrou outro desenho, é cache do navegador.
+- **Não conferido em aparelho.** O APK de preview deste ajuste não foi gerado por esta sessão (o APK final, com tudo junto, sai depois do merge, a pedido da sessão que orquestra); conferir no Samsung: o cartão com ícone do sistema, o corte da recolhida com fonte grande e o exercício em 2 linhas.
+
 ## Fora do escopo
 - Marcar a série pela notificação sem abrir o app (D4).
 - Barra de progresso do descanso (D6).
