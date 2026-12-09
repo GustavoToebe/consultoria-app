@@ -81,7 +81,7 @@ texto na Ajuda (`ajuda/conteudo.ts` + `node scripts/guias/gerar.mjs`) e o item n
 
 ## Estado do rascunho (09/12, fim da sessão)
 
-`importacao-e-cadastros-em-massa-09-12/rascunho-colar-lista.patch` foi regravado e agora traz, sem aplicar no app:
+O rascunho (`rascunho-colar-lista.patch`) foi aplicado em 94037520 e apagado do repositório; ele trazia:
 
 - App: folha "Colar lista" com o botão de links de convite para quem vier sem e-mail, o "Usar" ensinando o dicionário e o
   e2e `colar-lista-de-alunos.spec.ts`. Typecheck, lint e jest passaram; **o e2e foi escrito e nunca rodou**.
