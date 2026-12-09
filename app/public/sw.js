@@ -104,7 +104,8 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const resposta = await fetch(req);
-          if (podeCachear(resposta)) {
+          const tipoConteudo = (resposta.headers.get('Content-Type') || '').toLowerCase();
+          if (podeCachear(resposta) && tipoConteudo.includes('text/html')) {
             const cache = await caches.open(CACHE_SHELL);
             await cache.put('/index.html', resposta.clone());
           }
@@ -121,12 +122,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets estáticos hashados e fontes: Cache-First em CACHE_ESTATICO.
+  // Assets estáticos hashados e fontes: Cache-First em CACHE_ESTATICO (com fallback para PRECACHE em CACHE_SHELL).
   if (ehAssetEstaticoHashado(url.pathname)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_ESTATICO);
-        const emCache = await cache.match(req);
+        const emCache = (await cache.match(req)) || (await caches.match(req));
         if (emCache) {
           return emCache;
         }
@@ -172,7 +173,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   const tipo = event.data && event.data.type;
   if (tipo === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
     return;
   }
   if (tipo === 'LIMPAR_CACHE_SESSAO') {

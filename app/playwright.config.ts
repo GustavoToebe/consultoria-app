@@ -36,7 +36,7 @@ export default defineConfig({
   ],
   webServer: {
     // Sem `EXPO_PUBLIC_API_URL`, a web chama a API na mesma origem (`/api`), que os testes simulam.
-    command: `npx expo export --platform web --output-dir dist-e2e-${PORTA} && node e2e/servidor.mjs dist-e2e-${PORTA} ${PORTA}`,
+    command: `npx expo export --platform web --output-dir dist-e2e-${PORTA} && node scripts/pos-export-pwa.mjs --dist dist-e2e-${PORTA} && node e2e/servidor.mjs dist-e2e-${PORTA} ${PORTA}`,
     url: `http://localhost:${PORTA}`,
     env: { EXPO_PUBLIC_API_URL: '' },
     reuseExistingServer: !process.env.CI,

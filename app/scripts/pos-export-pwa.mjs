@@ -119,7 +119,7 @@ export function carimbarServiceWorker(distDir) {
 
   const swCarimbado = swOriginal
     .replaceAll(PLACEHOLDER_VERSAO, versao)
-    .replace(REGEX_PRECACHE, `${JSON.stringify(precache, null, 2)};`);
+    .replace(REGEX_PRECACHE, () => `${JSON.stringify(precache, null, 2)};`);
 
   writeFileSync(caminhoSw, swCarimbado, 'utf8');
   return { versao, precache, assetsEstaticos, caminhoSw };

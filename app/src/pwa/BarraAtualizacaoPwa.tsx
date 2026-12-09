@@ -1,5 +1,5 @@
 import { RefreshCw, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,17 +16,18 @@ import { aplicarAtualizacaoPwa, useEstadoPwa } from './estadoPwa';
  */
 export function BarraAtualizacaoPwa() {
   const { atualizacaoDisponivel } = useEstadoPwa();
+  if (!atualizacaoDisponivel) {
+    return null;
+  }
+  return <BarraAtualizacaoPwaVisivel />;
+}
+
+function BarraAtualizacaoPwaVisivel() {
   const { cores, bordas } = useTema();
   const margem = useSafeAreaInsets();
   const [dispensada, setDispensada] = useState(false);
 
-  useEffect(() => {
-    if (atualizacaoDisponivel) {
-      setDispensada(false);
-    }
-  }, [atualizacaoDisponivel]);
-
-  if (!atualizacaoDisponivel || dispensada) {
+  if (dispensada) {
     return null;
   }
 
