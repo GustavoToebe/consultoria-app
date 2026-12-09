@@ -1,5 +1,5 @@
 import { ExternalLink, FileText } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
 import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
@@ -11,9 +11,10 @@ import { idSeguro } from '../../dominio/caminhoDaPasta';
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
+import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -29,6 +30,11 @@ interface Props {
   alunoId: string;
   /** Pasta do plano aberto no editor; sem pasta, nada aparece. */
   pastaId: string | null | undefined;
+  /**
+   * Editor de treino (09/12): um cartão com o ícone à esquerda, o título e a frase embaixo e, à direita (embaixo, sem
+   * largura), o selo e o "Abrir em outra aba" na altura e no raio dos botões. Sem isto, a linha solta da dieta e da mobilidade.
+   */
+  cartao?: boolean;
 }
 
 /** `hrefAttrs` é do react-native-web (vira `target`/`rel` do `<a>`); o tipo do React Native não o conhece. */
@@ -47,7 +53,7 @@ type PropsDeAncora = PressableProps & { href: string; hrefAttrs: { target: strin
  * renovada ainda não tem atualização, e é a anterior que o treinador lê ao revisar os rascunhos), com a pasta e a data
  * dela escritas acima, para não ser confundida com a da pasta do plano. Sem nenhuma: "Sem atualização nesta pasta".
  */
-export function AtualizacaoDoPlano({ alunoId, pastaId }: Props) {
+export function AtualizacaoDoPlano({ alunoId, pastaId, cartao = false }: Props) {
   const { pode } = useSessao();
   const valida = idSeguro(alunoId) && idSeguro(pastaId) ? pastaId : null;
   const ver = pode('ATUALIZACAO_LER') && valida !== null;
@@ -63,16 +69,17 @@ export function AtualizacaoDoPlano({ alunoId, pastaId }: Props) {
   const [aberta, setAberta] = useState(false);
   if (!ver) return null;
   if (carga.erro) {
-    return (
+    const erro = (
       <View style={estilos.linha}>
         <Texto variante="suave">Não foi possível carregar a atualização desta pasta.</Texto>
         <Botao rotulo="Tentar de novo" tipo="fantasma" aoTocar={carga.recarregar} />
       </View>
     );
+    return cartao ? <Cartao>{erro}</Cartao> : erro;
   }
   // Enquanto carrega, nada: a linha aparece pronta e não empurra o editor duas vezes.
   if (carga.dados === undefined) return null;
-  if (!carga.dados) return <Texto variante="suave">Sem atualização nesta pasta.</Texto>;
+  if (!carga.dados) return cartao ? <CartaoDaAtualizacao titulo="Sem atualização nesta pasta." /> : <Texto variante="suave">Sem atualização nesta pasta.</Texto>;
 
   const { atualizacao: registrada, daPasta, tituloDaPasta } = carga.dados;
   const selo = statusAtualizacaoTreinador(registrada);
@@ -80,15 +87,21 @@ export function AtualizacaoDoPlano({ alunoId, pastaId }: Props) {
   const deQual = daPasta ? `de ${data}` : `de ${tituloDaPasta?.trim() || 'outra pasta'} de ${data}`;
   const acoes = (
     <View style={estilos.linha}>
-      <SeloNaBarra texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} />
+      <SeloNaBarra texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} style={cartao ? estilos.raioDeBotao : null} />
       {Platform.OS === 'web' ? (
-        <LinkEmOutraAba href={caminhoAtualizacaoTreinador(registrada)} rotuloAcessivel={`Abrir atualização ${deQual} em outra aba`} />
+        <LinkEmOutraAba href={caminhoAtualizacaoTreinador(registrada)} rotuloAcessivel={`Abrir atualização ${deQual} em outra aba`} curto={cartao} />
       ) : (
         <Botao rotulo="Ver atualização" rotuloAcessivel={`Ver atualização ${deQual}`} tipo="secundario" Icone={FileText} aoTocar={() => setAberta(true)} />
       )}
       {aberta ? <FolhaDaAtualizacao atualizacao={registrada} alunoId={alunoId} aoFechar={() => setAberta(false)} /> : null}
     </View>
   );
+  if (cartao) {
+    return (
+      <CartaoDaAtualizacao titulo={daPasta ? `Atualização desta pasta · ${data}` : rotuloDaAtualizacaoAnterior(tituloDaPasta, data)}
+        descricao={daPasta ? undefined : AVISO_SEM_ATUALIZACAO_NA_PASTA} acoes={acoes} />
+    );
+  }
   if (daPasta) return acoes;
   return (
     <View style={estilos.anterior}>
@@ -99,21 +112,48 @@ export function AtualizacaoDoPlano({ alunoId, pastaId }: Props) {
   );
 }
 
-/** O `<a>` com cara de botão secundário; o clique fica com o navegador (outra aba), nunca com o roteador do app. */
-function LinkEmOutraAba({ href, rotuloAcessivel }: { href: string; rotuloAcessivel: string }) {
+/**
+ * O cartão da atualização no editor de treino: ícone, título (semi) e a frase em tom suave à esquerda; as ações à direita,
+ * centradas no bloco do texto, e embaixo dele quando a largura não dá.
+ */
+function CartaoDaAtualizacao({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
+  const { cores } = useTema();
+  return (
+    <Cartao>
+      <View style={estilos.cartao}>
+        <View style={estilos.iconeDoCartao}><FileText size={20} color={cores.textoSuave} strokeWidth={2} aria-hidden /></View>
+        <View style={estilos.corpoDoCartao}>
+          <View style={estilos.textosDoCartao}>
+            <Texto style={estilos.rotuloDaAnterior}>{titulo}</Texto>
+            {descricao ? <Texto variante="suave">{descricao}</Texto> : null}
+          </View>
+          {acoes}
+        </View>
+      </View>
+    </Cartao>
+  );
+}
+
+/**
+ * O `<a>` com cara de botão secundário; o clique fica com o navegador (outra aba), nunca com o roteador do app. `curto`
+ * (cartão do editor de treino): "Abrir em outra aba", no desenho do `Botao` secundário; o nome acessível não muda.
+ */
+function LinkEmOutraAba({ href, rotuloAcessivel, curto = false }: { href: string; rotuloAcessivel: string; curto?: boolean }) {
   const { cores } = useTema();
   const props: PropsDeAncora = {
     href,
     hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' },
     accessibilityRole: 'link',
     accessibilityLabel: rotuloAcessivel,
-    style: (estado) => [estilos.ancora, { borderColor: cores.borda, backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }],
+    style: (estado) => curto
+      ? [estilos.ancora, estilos.raioDeBotao, { borderColor: sobre(estado) ? cores.bordaCampo : cores.borda, backgroundColor: cores.superficie2 }]
+      : [estilos.ancora, { borderColor: cores.borda, backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }],
   };
   return (
     <Pressable {...props}>
       <View style={estilos.conteudoDaAncora}>
         <ExternalLink size={18} color={cores.texto} strokeWidth={2} />
-        <Texto numberOfLines={2} style={[estilos.rotulo, { color: cores.texto }]}>Abrir atualização em outra aba</Texto>
+        <Texto numberOfLines={2} style={[estilos.rotulo, { color: cores.texto }]}>{curto ? 'Abrir em outra aba' : 'Abrir atualização em outra aba'}</Texto>
       </View>
     </Pressable>
   );
@@ -163,6 +203,11 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%' },
   anterior: { gap: espaco(0.5), maxWidth: '100%' },
   rotuloDaAnterior: { fontFamily: fontes.semi },
+  raioDeBotao: { borderRadius: RAIO_CONTROLE },
+  cartao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  iconeDoCartao: { alignSelf: 'flex-start', paddingTop: 2 },
+  corpoDoCartao: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
+  textosDoCartao: { flexGrow: 1, flexShrink: 1, flexBasis: 280, gap: 2 },
   identificacao: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   ancora: {
     alignSelf: 'flex-start',

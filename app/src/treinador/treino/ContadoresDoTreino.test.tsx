@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ConteudoTreino, Problema } from '../../api/tipos';
 import { exercicio, serie, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
-import { ContadoresDoTreino, EstadoDasPendencias } from './ContadoresDoTreino';
+import { BotaoDaValidacao, ContadoresDoTreino, EstadoDasPendencias } from './ContadoresDoTreino';
 
 /**
  * Cabeçalho das Sessões (SERIE-ABERTA 0.3): "Sessões" + "N sessões · N exercícios · N séries", o selo das pendências
@@ -127,5 +127,49 @@ describe('EstadoDasPendencias', () => {
     Renderer.act(() => botoes(raiz)[0].props.onPress());
     expect(aoIrAPendencia).toHaveBeenCalled();
     expect(aoIrAoPonto).not.toHaveBeenCalled();
+  });
+});
+
+describe('BotaoDaValidacao (topo do plano do aluno, 09/12)', () => {
+  const montarBotao = (props: Partial<Parameters<typeof BotaoDaValidacao>[0]> = {}) => {
+    let raiz!: Raiz;
+    Renderer.act(() => {
+      raiz = Renderer.create(<BotaoDaValidacao conteudo={conteudo()} erros={[]} modelo={false} aoIrAPendencia={() => undefined} aoValidar={() => undefined} validando={false} {...props} />);
+    });
+    return raiz;
+  };
+
+  it('pronto: "Pronto para publicar" e o toque só valida', () => {
+    const aoValidar = jest.fn();
+    const aoIrAPendencia = jest.fn();
+    const raiz = montarBotao({ aoValidar, aoIrAPendencia });
+    expect(textos(raiz)).toContain('Pronto para publicar');
+    const [botao] = botoes(raiz);
+    expect(botao.props.accessibilityLabel).toBe('Pronto para publicar · Validar');
+    Renderer.act(() => botao.props.onPress());
+    expect(aoValidar).toHaveBeenCalledTimes(1);
+    expect(aoIrAPendencia).not.toHaveBeenCalled();
+  });
+
+  it('com erro: "N problemas para publicar"; o toque valida e leva à primeira pendência; validando, não repete', () => {
+    const aoValidar = jest.fn();
+    const aoIrAPendencia = jest.fn();
+    const erros: Problema[] = [{ caminho: 'sessoes[0].nome', mensagem: 'x' }, { caminho: 'sessoes[1].nome', mensagem: 'x' }];
+    const raiz = montarBotao({ erros, aoValidar, aoIrAPendencia });
+    expect(textos(raiz)).toContain('2 problemas para publicar');
+    const [botao] = botoes(raiz);
+    expect(botao.props.accessibilityLabel).toBe('2 problemas para publicar · Validar · Ir à primeira pendência');
+    Renderer.act(() => botao.props.onPress());
+    expect(aoValidar).toHaveBeenCalledTimes(1);
+    expect(aoIrAPendencia).toHaveBeenCalledWith(expect.objectContaining({ sessaoUid: 'a' }), expect.any(Array));
+    const ocupado = montarBotao({ erros, aoValidar, validando: true });
+    Renderer.act(() => botoes(ocupado)[0].props.onPress());
+    expect(aoValidar).toHaveBeenCalledTimes(1);
+  });
+
+  it('o cabeçalho das Sessões do plano do aluno fica sem o selo (`semPendencias`)', () => {
+    const raiz = montar({ modelo: false, semPendencias: true });
+    expect(raiz.root.findAllByProps({ testID: 'selo-sucesso' })).toHaveLength(0);
+    expect(textos(raiz)).not.toContain('Pronto para publicar');
   });
 });

@@ -416,8 +416,10 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
     const totalDia = await caixa(titulo(page, 'Total do dia'));
     const listaRefeicoes = await caixa(page.getByRole('heading', { name: /^Refeições \(/ }));
     expect(totalDia.x).toBeGreaterThan(listaRefeicoes.x + listaRefeicoes.width);
-    const tituloDieta = await caixa(page.getByRole('heading', { level: 1 }));
-    expect(Math.abs(tituloTreinoX - tituloDieta.x)).toBeLessThanOrEqual(1);
+    // 09/12: no treino do aluno a seta subiu para a linha da trilha e o título começa na borda; na dieta a seta segue ao
+    // lado do título. A borda dos dois é a mesma: o título do treino começa onde começa a seta da dieta.
+    const bordaDieta = await caixa(page.getByRole('button', { name: 'Voltar', exact: true }));
+    expect(Math.abs(tituloTreinoX - bordaDieta.x)).toBeLessThanOrEqual(1);
   });
 
   // 5. Ajuda (28/11, tela larga do item da Ajuda; regra fina em `e2e/ajuda.spec.ts`): sem o teto de 1308, o conjunto ocupa a
