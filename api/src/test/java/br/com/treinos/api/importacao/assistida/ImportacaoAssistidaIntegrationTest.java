@@ -447,6 +447,22 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void apelidoDeExercicioComOTipoDaDuvidaEntraNoDicionario() throws Exception {
+        // O app manda o tipo da dúvida ("EXERCICIO_NAO_RECONHECIDO", 25 caracteres); a coluna tem 24 (09/12).
+        String sessao = sessaoProcessada(admin, "Aluno: " + nomeUnico() + "\nTreino A\n1. Puxada frent fictícia 4x10\n");
+        JsonNode duvida = detalhe(admin, sessao).path("duvidas").get(0);
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", duvida.path("id").asString(),
+                "respostaEscolhida", "Puxada frontal", "salvarNoDicionario", true, "tipo", duvida.path("tipo").asString(),
+                "termoOriginal", duvida.path("termoOriginal").asString()), 200);
+
+        JsonNode apelidos = api.get("/importacoes/assistidas/apelidos", admin, 200);
+        assertThat(apelidos).anySatisfy(a -> {
+            assertThat(a.path("tipo").asString()).isEqualTo("EXERCICIO");
+            assertThat(a.path("valorMapeado").asString()).isEqualTo("Puxada frontal");
+        });
+    }
+
+    @Test
     void confirmacaoTravadaValidacoesEIdempotencia() throws Exception {
         String sessao = sessaoProcessada(admin, "Aluno: " + nomeUnico() + "\n");
         JsonNode det = detalhe(admin, sessao);

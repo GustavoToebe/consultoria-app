@@ -839,11 +839,20 @@ public class ImportacaoAssistidaService {
                 continue;
             }
             SugestaoDuvida unica = d.sugestoes().getFirst();
-            aplicarResposta(sessao, new ResponderDuvidaRequisicao(d.id(), unica.termo(), false, d.tipo(),
+            // Aceitar a sugestão única ensina o dicionário (09/12): na próxima importação o termo já chega ligado.
+            // Termo que não cabe no apelido é aceito sem ir ao dicionário, para o lote não falhar por ele.
+            aplicarResposta(sessao, new ResponderDuvidaRequisicao(d.id(), unica.termo(),
+                    cabeNoDicionario(d.tipo(), d.termoOriginal(), unica.termo()), d.tipo(),
                     d.termoOriginal(), unica.referenciaId(), null));
             aceitas++;
         }
         return detalheDaSessao(sessao);
+    }
+
+    private static boolean cabeNoDicionario(String tipo, String termoOriginal, String valorMapeado) {
+        return tipo != null && !tipo.isBlank() && tipoDoApelido(tipo).length() <= TIPO_DO_APELIDO
+                && termoOriginal != null && !termoOriginal.isBlank() && termoOriginal.strip().length() <= TERMO_DO_APELIDO
+                && valorMapeado != null && !valorMapeado.isBlank() && valorMapeado.strip().length() <= TERMO_DO_APELIDO;
     }
 
     private void aplicarResposta(ImportacaoSessao sessao, ResponderDuvidaRequisicao req) {
@@ -1290,21 +1299,32 @@ public class ImportacaoAssistidaService {
 
     @Transactional
     public void salvarApelido(String tipo, String termoOriginal, String valorMapeado, UUID referenciaId) {
-        if (tipo == null || tipo.isBlank() || tipo.strip().length() > TIPO_DO_APELIDO || termoOriginal == null
+        if (tipo == null || tipo.isBlank() || tipoDoApelido(tipo).length() > TIPO_DO_APELIDO || termoOriginal == null
                 || termoOriginal.isBlank() || termoOriginal.strip().length() > TERMO_DO_APELIDO || valorMapeado == null
                 || valorMapeado.isBlank() || valorMapeado.strip().length() > TERMO_DO_APELIDO) {
             throw new BadRequestException("Apelido inválido.", "APELIDO_INVALIDO");
         }
         UUID consultoriaId = TenantContext.get();
         String normalizado = termoOriginal.strip().toLowerCase(Locale.ROOT);
+        String tipoGravado = tipoDoApelido(tipo);
         Optional<ImportacaoApelidoConsultoria> opt = apelidos.findByConsultoriaIdAndTipoAndTermoNormalizado(
-                consultoriaId, tipo.strip(), normalizado);
+                consultoriaId, tipoGravado, normalizado);
         if (opt.isPresent()) {
             opt.get().atualizarMapeamento(valorMapeado.strip(), referenciaId);
         } else {
-            apelidos.save(new ImportacaoApelidoConsultoria(tipo.strip(), normalizado, termoOriginal.strip(), referenciaId,
+            apelidos.save(new ImportacaoApelidoConsultoria(tipoGravado, normalizado, termoOriginal.strip(), referenciaId,
                     valorMapeado.strip()));
         }
+    }
+
+    /**
+     * O tipo gravado no apelido (coluna de 24). A dúvida de exercício chega como "EXERCICIO_NAO_RECONHECIDO" (25) e era
+     * recusada com APELIDO_INVALIDO: vira "EXERCICIO" (o dicionário só olha o prefixo). "ALIMENTO_NAO_RECONHECIDO" cabe e
+     * fica como está, para continuar achando os apelidos já gravados.
+     */
+    static String tipoDoApelido(String tipo) {
+        String t = tipo.strip();
+        return t.startsWith("EXERCICIO") ? "EXERCICIO" : t;
     }
 
     @Transactional
