@@ -1,3 +1,219 @@
+diff --git a/api/src/main/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaService.java b/api/src/main/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaService.java
+index ab57c13..79c81eb 100644
+--- a/api/src/main/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaService.java
++++ b/api/src/main/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaService.java
+@@ -839,13 +839,22 @@ public class ImportacaoAssistidaService {
+                 continue;
+             }
+             SugestaoDuvida unica = d.sugestoes().getFirst();
+-            aplicarResposta(sessao, new ResponderDuvidaRequisicao(d.id(), unica.termo(), false, d.tipo(),
++            // Aceitar a sugestão única ensina o dicionário (09/12): na próxima importação o termo já chega ligado.
++            // Termo que não cabe no apelido é aceito sem ir ao dicionário, para o lote não falhar por ele.
++            aplicarResposta(sessao, new ResponderDuvidaRequisicao(d.id(), unica.termo(),
++                    cabeNoDicionario(d.tipo(), d.termoOriginal(), unica.termo()), d.tipo(),
+                     d.termoOriginal(), unica.referenciaId(), null));
+             aceitas++;
+         }
+         return detalheDaSessao(sessao);
+     }
+ 
++    private static boolean cabeNoDicionario(String tipo, String termoOriginal, String valorMapeado) {
++        return tipo != null && !tipo.isBlank() && tipo.strip().length() <= TIPO_DO_APELIDO
++                && termoOriginal != null && !termoOriginal.isBlank() && termoOriginal.strip().length() <= TERMO_DO_APELIDO
++                && valorMapeado != null && !valorMapeado.isBlank() && valorMapeado.strip().length() <= TERMO_DO_APELIDO;
++    }
++
+     private void aplicarResposta(ImportacaoSessao sessao, ResponderDuvidaRequisicao req) {
+         if (req.duvidaId() == null || req.respostaEscolhida() == null || req.respostaEscolhida().isBlank()
+                 || req.respostaEscolhida().strip().length() > TERMO_DO_APELIDO) {
+diff --git a/api/src/main/java/br/com/treinos/api/importacao/assistida/ia/InterpretadorPorRegras.java b/api/src/main/java/br/com/treinos/api/importacao/assistida/ia/InterpretadorPorRegras.java
+index d83b33d..cdd45a0 100644
+--- a/api/src/main/java/br/com/treinos/api/importacao/assistida/ia/InterpretadorPorRegras.java
++++ b/api/src/main/java/br/com/treinos/api/importacao/assistida/ia/InterpretadorPorRegras.java
+@@ -573,11 +573,20 @@ public class InterpretadorPorRegras implements InterpretadorIa {
+     /**
+      * Até 5 do catálogo (TACO) com todas as palavras do termo, os de nome mais curto primeiro: "Ricota" sugere
+      * "Queijo, ricota". Mais estrito que o da biblioteca, senão quase todo termo ganharia sugestão entre centenas de
+-     * itens. O {@code referenciaId} é o do catálogo: a confirmação copia o item para a biblioteca.
++     * itens. Nome inteiro igual ao de um único item ({@link #chaveCompleta}) devolve só ele. O {@code referenciaId} é o do
++     * catálogo: a confirmação copia o item para a biblioteca.
+      */
+     private static List<ResultadoInterpretacao.PropostaSugestao> sugerirDoCatalogo(String termo, List<CatalogoAlimento> itens) {
+         String[] tokens = tokens(chaveDoAlimento(termo));
+         if (tokens.length == 0) return List.of();
++        // Nome inteiro igual ao de um único item do catálogo ("arroz integral cozido" = "Arroz, integral, cozido"): ele
++        // é a única sugestão, para entrar no "Aceitar todas as sugestões" num toque (09/12).
++        String inteira = chaveCompleta(termo);
++        List<CatalogoAlimento> iguais = ambiguo(termo) ? List.of()
++                : itens.stream().filter(c -> chaveCompleta(c.getNome()).equals(inteira)).limit(2).toList();
++        if (iguais.size() == 1) {
++            return List.of(new ResultadoInterpretacao.PropostaSugestao(iguais.getFirst().getNome(), iguais.getFirst().getId(), null));
++        }
+         return itens.stream()
+                 .filter(c -> emComum(chaveDoAlimento(c.getNome()), tokens) == tokens.length)
+                 .sorted(java.util.Comparator.comparingInt((CatalogoAlimento c) -> c.getNome().length())
+diff --git a/api/src/test/java/br/com/treinos/api/importacao/assistida/AlimentosDaImportacaoTest.java b/api/src/test/java/br/com/treinos/api/importacao/assistida/AlimentosDaImportacaoTest.java
+index f5ff4fe..dd8e5fd 100644
+--- a/api/src/test/java/br/com/treinos/api/importacao/assistida/AlimentosDaImportacaoTest.java
++++ b/api/src/test/java/br/com/treinos/api/importacao/assistida/AlimentosDaImportacaoTest.java
+@@ -105,6 +105,28 @@ class AlimentosDaImportacaoTest {
+         assertThat(porTermo.get("Xyzqk Wplm").sugestoes()).isEmpty();
+     }
+ 
++    @Test
++    void nomeIgualAoDeUmItemDoCatalogoViraASugestaoUnica() {
++        when(alimentos.buscarAtivos("%")).thenReturn(List.of());
++        CatalogoAlimento cozido = doCatalogo("Arroz, integral, cozido");
++        when(catalogo.findAll()).thenReturn(List.of(doCatalogo("Arroz, integral, cozido, com sal"), cozido,
++                doCatalogo("Arroz, integral, cru")));
++
++        ResultadoInterpretacao r = ler("""
++                Almoço
++                150g Arroz integral cozido
++                100g Arroz integral
++                """);
++
++        Map<String, ResultadoInterpretacao.PropostaDuvida> porTermo = new java.util.HashMap<>();
++        r.duvidas().forEach(d -> porTermo.put(d.termoOriginal(), d));
++        // O nome inteiro bate com um só item: é a única sugestão (entra no "Aceitar todas as sugestões").
++        assertThat(porTermo.get("Arroz integral cozido").sugestoes())
++                .extracting(ResultadoInterpretacao.PropostaSugestao::referenciaId).containsExactly(cozido.getId());
++        // Sem nome igual, continuam os que têm todas as palavras: a escolha é do treinador.
++        assertThat(porTermo.get("Arroz integral").sugestoes()).hasSize(3);
++    }
++
+     @Test
+     void apelidoDaConsultoriaLigaAoAlimentoDoApelido() {
+         when(alimentos.buscarAtivos("%")).thenReturn(List.of(iogurteDesnatado));
+diff --git a/api/src/test/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaServiceTest.java b/api/src/test/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaServiceTest.java
+index 7c66550..453d7df 100644
+--- a/api/src/test/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaServiceTest.java
++++ b/api/src/test/java/br/com/treinos/api/importacao/assistida/ImportacaoAssistidaServiceTest.java
+@@ -495,7 +495,8 @@ class ImportacaoAssistidaServiceTest {
+         var nomes = detalhe.grupos().getFirst().treino().sessoes().getFirst().exercicios().stream()
+                 .map(br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano::nome).toList();
+         assertThat(nomes).containsExactly("Puxada frontal", "remada", "rosca");
+-        verify(apelidos, never()).save(any());
++        // A sugestão aceita ensina o dicionário (09/12): só ela, uma vez.
++        verify(apelidos).save(any(ImportacaoApelidoConsultoria.class));
+ 
+         // Repetir (com a revisão nova) não muda nada.
+         long depois = sessao.getRevisao();
+diff --git a/app/e2e/colar-lista-de-alunos.spec.ts b/app/e2e/colar-lista-de-alunos.spec.ts
+new file mode 100644
+index 0000000..abb10b1
+--- /dev/null
++++ b/app/e2e/colar-lista-de-alunos.spec.ts
+@@ -0,0 +1,95 @@
++import { expect, test, type Page } from '@playwright/test';
++
++import type { AlunoResumo, PreviaDeImportacao, ResultadoLiberarAcesso } from '../src/api/tipos';
++import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
++
++/**
++ * "Colar lista de alunos" (`docs/planos/importacao-e-cadastros-em-massa-09-12.md`): cola nome e e-mail, confere com os
++ * alunos, preenche o cadastro pela importação de alunos e libera o acesso; nunca cria aluno; quem veio sem e-mail ganha o
++ * link de convite. Só dados fictícios, API simulada. Capturas em `capturas/colar-lista/` (fora do git).
++ */
++const CAPTURAS = 'capturas/colar-lista';
++const id = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
++const aluno = (n: number, nome: string, extra: Partial<AlunoResumo> = {}): AlunoResumo =>
++  ({ id: id(n), nome, ativo: true, temAcesso: false, planoAtivo: null, ultimoRegistro: null, responsavelId: TREINADOR.id, atualizacao: null, ...extra });
++
++const ALUNOS = [aluno(1, 'Ana Fictícia'), aluno(2, 'Bruno Exemplo', { temAcesso: true }), aluno(4, 'Davi Modelo')];
++const LISTA = ['ana ficticia; ana@exemplo.com; (45) 99999-0001', 'Bruno Exemplo bruno@exemplo.com', 'Carla Inventada carla@exemplo.com', 'Davi Modelo'].join('\n');
++
++const previa = (novos: number): PreviaDeImportacao =>
++  ({ hash: 'h1', linhas: 1, novos, atualizados: 1 - novos, ignorados: 0, comErro: 0, erros: [], errosAlem: 0, amostra: [] });
++const liberado = (ids: string[]): ResultadoLiberarAcesso =>
++  ({ selecionados: ids.length, liberados: ids.length, jaTinhamAcesso: 0, semEmail: 0, emailEmUso: 0, emailRepetidoNaSelecao: 0, inativosOuDesativados: 0, anonimizados: 0 });
++
++async function abrir(page: Page, largura: number, rotas: RespostasApi = {}, permissoes: string[] = [...PERMISSOES_TREINADOR]) {
++  await page.setViewportSize({ width: largura, height: largura < 600 ? 844 : 900 });
++  const api = await simularApi(page, {
++    ...(await sessao(page, TREINADOR, { permissoes, perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
++    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
++    'GET /alunos': { corpo: { itens: ALUNOS, total: ALUNOS.length } },
++    'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
++    'GET /tags-de-alunos': { corpo: [] },
++    'POST /importacoes/alunos/previa': { corpo: previa(0) },
++    'POST /importacoes/alunos': { corpo: { id: 'i1' } },
++    'POST /alunos/lote/acesso/liberar': (pedido, route) => json(route, liberado((pedido.corpo as { alunoIds: string[] }).alunoIds)),
++    ...rotas,
++  });
++  await page.goto('/treinador/alunos');
++  await page.getByRole('button', { name: 'Colar lista de alunos: preencher e-mails e liberar acesso' }).click();
++  return api;
++}
++
++const folha = (page: Page) => page.getByRole('dialog', { name: 'Colar lista de alunos' });
++const posts = (pedidos: PedidoFalso[], caminho: string) => pedidos.filter((p) => p.metodo === 'POST' && p.caminho === caminho);
++
++async function colarEConferir(page: Page) {
++  await folha(page).getByLabel('Lista de alunos').fill(LISTA);
++  await folha(page).getByRole('button', { name: 'Conferir a lista' }).click();
++  await expect(folha(page).getByText('1 pronto', { exact: false })).toBeVisible();
++}
++
++for (const largura of [390, 1280]) {
++  test(`cola a lista, confere e libera o acesso de quem casou (${largura})`, async ({ page }) => {
++    const api = await abrir(page, largura);
++    await colarEConferir(page);
++    // Cada linha diz a situação; só a pronta é gravada.
++    await expect(folha(page).getByText('Pronto', { exact: true })).toBeVisible();
++    await expect(folha(page).getByText('Já tem acesso', { exact: false }).first()).toBeVisible();
++    await expect(folha(page).getByText('Sem e-mail: mande o convite')).toBeVisible();
++    await page.screenshot({ path: `${CAPTURAS}/conferir-${largura}.png` });
++
++    await folha(page).getByRole('button', { name: 'Atualizar e liberar acesso (1)' }).click();
++    await expect(folha(page).getByText('1 cadastro conferido', { exact: false })).toBeVisible();
++    expect(posts(api.pedidos, '/importacoes/alunos/previa')).toHaveLength(1);
++    expect(posts(api.pedidos, '/importacoes/alunos').map((p) => p.busca.get('hash'))).toEqual(['h1']);
++    // Só o aluno que casou e estava pronto vai ao liberar acesso.
++    expect(posts(api.pedidos, '/alunos/lote/acesso/liberar').map((p) => p.corpo)).toEqual([{ alunoIds: [id(1)] }]);
++    await expect(folha(page).getByRole('button', { name: 'Copiar quem ficou de fora' })).toBeVisible();
++    await page.screenshot({ path: `${CAPTURAS}/pronto-${largura}.png` });
++
++    // Quem veio sem e-mail: o link de convite (o aluno informa o e-mail ao abrir).
++    await folha(page).getByRole('button', { name: 'Gerar links de convite (1)' }).click();
++    await expect(page.getByText('Gerar convites de acesso?')).toBeVisible();
++    expect(api.naoTratadas).toEqual([]);
++    expect(api.errosDaPagina).toEqual([]);
++  });
++}
++
++test('se o servidor fosse criar aluno novo, nada é gravado', async ({ page }) => {
++  const api = await abrir(page, 1280, { 'POST /importacoes/alunos/previa': { corpo: previa(1) } });
++  await colarEConferir(page);
++  await folha(page).getByRole('button', { name: 'Atualizar e liberar acesso (1)' }).click();
++  await expect(folha(page).getByText('Nada foi gravado', { exact: false })).toBeVisible();
++  expect(posts(api.pedidos, '/importacoes/alunos')).toHaveLength(0);
++  expect(posts(api.pedidos, '/alunos/lote/acesso/liberar')).toHaveLength(0);
++});
++
++test('sem a permissão de convidar, só atualiza os cadastros', async ({ page }) => {
++  const api = await abrir(page, 1280, {}, PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_CONVITE'));
++  await colarEConferir(page);
++  await folha(page).getByRole('button', { name: 'Atualizar os cadastros (1)' }).click();
++  await expect(folha(page).getByText('1 cadastro conferido', { exact: false })).toBeVisible();
++  expect(posts(api.pedidos, '/importacoes/alunos')).toHaveLength(1);
++  expect(posts(api.pedidos, '/alunos/lote/acesso/liberar')).toHaveLength(0);
++  await expect(folha(page).getByRole('button', { name: /Gerar links de convite/ })).toHaveCount(0);
++});
+diff --git a/app/e2e/importacao-assistida.spec.ts b/app/e2e/importacao-assistida.spec.ts
+index b6d2af2..ddbbc7b 100644
+--- a/app/e2e/importacao-assistida.spec.ts
++++ b/app/e2e/importacao-assistida.spec.ts
+@@ -855,7 +855,8 @@ for (const largura of [390, 1280]) {
+       await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).click();
+       await expect(page.getByText('Ficou como: whey iso')).toBeVisible();
+       const respostas = api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo);
+-      expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado' });
++      // Sugestão sem vínculo com a biblioteca não vai ao dicionário; a que tem vínculo vai (09/12).
++      expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado', salvarNoDicionario: false });
+       expect(respostas[1]).toMatchObject({ duvidaId: 'd5', respostaEscolhida: 'whey iso', salvarNoDicionario: false });
+       await capturar(page, `importacao-termos-um-toque-${largura}`);
+       expect(api.errosDaPagina).toEqual([]);
 diff --git a/app/src/app/treinador/alunos/index.tsx b/app/src/app/treinador/alunos/index.tsx
 index 61acfca..02e0ca1 100644
 --- a/app/src/app/treinador/alunos/index.tsx
@@ -50,11 +266,11 @@ index 61acfca..02e0ca1 100644
        <ManutencaoColetiva alunoIds={[...marcados]} aoFechar={() => setManutencaoAberta(false)}
 diff --git a/app/src/dominio/colarListaDeAlunos.test.ts b/app/src/dominio/colarListaDeAlunos.test.ts
 new file mode 100644
-index 0000000..eb96e1e
+index 0000000..bc26215
 --- /dev/null
 +++ b/app/src/dominio/colarListaDeAlunos.test.ts
-@@ -0,0 +1,79 @@
-+import { chaveDoNome, conferirLista, csvDasProntas, lerListaColada, resumoDaConferencia, telefoneDaLinha, textoDosQueFicaramDeFora, type AlunoParaCasar } from './colarListaDeAlunos';
+@@ -0,0 +1,86 @@
++import { chaveDoNome, conferirLista, csvDasProntas, idsParaConvite, lerListaColada, resumoDaConferencia, telefoneDaLinha, textoDosQueFicaramDeFora, type AlunoParaCasar } from './colarListaDeAlunos';
 +
 +// Só dados fictícios.
 +const ALUNOS: AlunoParaCasar[] = [
@@ -132,13 +348,20 @@ index 0000000..eb96e1e
 +    expect(csvDasProntas(linhas)).toBe('"nome";"email";"telefone"\r\n"Ana Fictícia";"ana@exemplo.test";"45999990001"\r\n"Fábio ""Fabão"" Demonstração";"fabio@exemplo.test";""');
 +    expect(textoDosQueFicaramDeFora(linhas)).toBe('Gabi Inexistente <gabi@exemplo.test> · Não é aluno');
 +  });
++
++  it('quem veio sem e-mail e casou com um aluno sem acesso vai para o convite', () => {
++    const alunos = [{ id: 'a1', nome: 'Ana Fictícia', ativo: true, temAcesso: false }, { id: 'a2', nome: 'Bruno Exemplo', ativo: true, temAcesso: true }];
++    const linhas = conferirLista(lerListaColada('Ana Fictícia\nBruno Exemplo\nCarla Inventada'), alunos);
++    expect(linhas.map((l) => l.situacao)).toEqual(['SEM_EMAIL', 'JA_TEM_ACESSO', 'NAO_ENCONTRADO']);
++    expect(idsParaConvite(linhas)).toEqual(['a1']);
++  });
 +});
 diff --git a/app/src/dominio/colarListaDeAlunos.ts b/app/src/dominio/colarListaDeAlunos.ts
 new file mode 100644
-index 0000000..36b2030
+index 0000000..81ba63b
 --- /dev/null
 +++ b/app/src/dominio/colarListaDeAlunos.ts
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,173 @@
 +/**
 + * "Colar lista de alunos" (09/12, `docs/planos/colar-lista-de-alunos-09-12.md`): o treinador cola nome, e-mail e telefone
 + * (do WhatsApp, de uma planilha, de um formulário) e o app preenche o cadastro de quem JÁ é aluno e libera o acesso. Aqui só
@@ -268,7 +491,7 @@ index 0000000..36b2030
 +  NOME_REPETIDO_NOS_ALUNOS: 'Dois alunos com este nome',
 +  NOME_REPETIDO_NA_LISTA: 'Nome repetido na lista',
 +  INATIVO: 'Aluno inativo',
-+  SEM_EMAIL: 'Sem e-mail na linha',
++  SEM_EMAIL: 'Sem e-mail: mande o convite',
 +  EMAIL_INVALIDO: 'E-mail inválido',
 +  EMAIL_REPETIDO_NA_LISTA: 'E-mail repetido na lista',
 +};
@@ -305,6 +528,13 @@ index 0000000..36b2030
 +  return linhas.filter((l) => l.situacao !== 'PRONTO' && l.situacao !== 'JA_TEM_ACESSO')
 +    .map((l) => `${l.nome}${l.email ? ` <${l.email}>` : ''} · ${TEXTO_DA_SITUACAO[l.situacao]}`).join('\n');
 +}
++
++/**
++ * Alunos da lista que não vieram com e-mail (ativos, sem acesso, um só aluno com o nome): para eles o treinador gera o link
++ * de convite, e o próprio aluno informa o e-mail e cria a senha ao abrir o link.
++ */
++export const idsParaConvite = (linhas: readonly LinhaConferida[]): string[] =>
++  linhas.filter((l) => l.situacao === 'SEM_EMAIL').map((l) => l.alunoId).filter((id): id is string => id !== null);
 diff --git a/app/src/dominio/manutencaoColetiva.ts b/app/src/dominio/manutencaoColetiva.ts
 index 2f44fce..485b07f 100644
 --- a/app/src/dominio/manutencaoColetiva.ts
@@ -320,10 +550,10 @@ index 2f44fce..485b07f 100644
      r.jaTinhamAcesso > 0 ? `${r.jaTinhamAcesso} já ${plural(r.jaTinhamAcesso, 'tinha', 'tinham')} acesso` : null,
 diff --git a/app/src/treinador/alunos/FolhaColarLista.tsx b/app/src/treinador/alunos/FolhaColarLista.tsx
 new file mode 100644
-index 0000000..11f2a0a
+index 0000000..1fecb4a
 --- /dev/null
 +++ b/app/src/treinador/alunos/FolhaColarLista.tsx
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,184 @@
 +import * as Clipboard from 'expo-clipboard';
 +import { useState } from 'react';
 +import { StyleSheet, View } from 'react-native';
@@ -331,7 +561,7 @@ index 0000000..11f2a0a
 +import { confirmarImportacao, liberarAcessoEmLote, listarAlunos, previaDaImportacao } from '../../api/rotas';
 +import type { AlunoResumo, ResultadoLiberarAcesso } from '../../api/tipos';
 +import {
-+  conferirLista, CONFIGURACAO_DO_CSV, csvDasProntas, lerListaColada, LINHAS_MAXIMAS, prontas, resumoDaConferencia, TEXTO_DA_SITUACAO,
++  conferirLista, CONFIGURACAO_DO_CSV, csvDasProntas, idsParaConvite, lerListaColada, LINHAS_MAXIMAS, prontas, resumoDaConferencia, TEXTO_DA_SITUACAO,
 +  textoDosQueFicaramDeFora, type LinhaConferida,
 +} from '../../dominio/colarListaDeAlunos';
 +import { aplicarEmFatias, resultadoDaLiberacao } from '../../dominio/manutencaoColetiva';
@@ -346,6 +576,7 @@ index 0000000..11f2a0a
 +import { Selo } from '../../ui/Selo';
 +import { Tabela } from '../../ui/Tabela';
 +import { Texto } from '../../ui/Texto';
++import { ConvitesEmLote } from '../convites/ConvitesEmLote';
 +import { formulario } from '../importacao/formularioDaImportacao';
 +
 +type Fase =
@@ -353,6 +584,7 @@ index 0000000..11f2a0a
 +  | { tipo: 'buscando' }
 +  | { tipo: 'conferir'; linhas: LinhaConferida[] }
 +  | { tipo: 'aplicando'; linhas: LinhaConferida[]; passo: string }
++  | { tipo: 'convites'; ids: string[] }
 +  | { tipo: 'pronto'; linhas: LinhaConferida[]; atualizados: number; comErro: number; liberacao: ResultadoLiberarAcesso | null; parou: string | null };
 +
 +/** Todos os alunos da consultoria (ativos e inativos), página a página: a conferência casa a lista colada com eles pelo nome. */
@@ -431,16 +663,24 @@ index 0000000..11f2a0a
 +  const deFora = textoDosQueFicaramDeFora(linhas);
 +  const copiarDeFora = () => { void Clipboard.setStringAsync(deFora).then(() => avisar('Lista copiada.', 'sucesso')); };
 +  const fechar = fase.tipo === 'pronto' ? aoConcluir : aoFechar;
++  // Sem e-mail na linha: o link de convite resolve (o aluno informa o e-mail e cria a senha). Só para quem pode convidar.
++  const semEmail = podeLiberar ? idsParaConvite(linhas) : [];
++  const botaoDoConvite = semEmail.length > 0 ? (
++    <Botao rotulo={`Gerar links de convite (${semEmail.length})`} tipo="secundario" aoTocar={() => setFase({ tipo: 'convites', ids: semEmail })} />
++  ) : null;
++  if (fase.tipo === 'convites') return <ConvitesEmLote alunoIds={fase.ids} aoFechar={aoConcluir} />;
++
 +
 +  const rodape = fase.tipo === 'colar' || fase.tipo === 'buscando' ? (
 +    <Botao rotulo="Conferir a lista" carregando={fase.tipo === 'buscando'} desabilitado={!texto.trim()} motivo="Cole a lista antes." aoTocar={conferir} />
 +  ) : fase.tipo === 'conferir' || fase.tipo === 'aplicando' ? (
 +    <>
 +      <Botao rotulo="Voltar" tipo="secundario" desabilitado={fase.tipo === 'aplicando'} motivo="Aguarde terminar." aoTocar={() => { setErro(null); setFase({ tipo: 'colar' }); }} />
++      {fase.tipo === 'conferir' && nProntas === 0 ? botaoDoConvite : null}
 +      <Botao rotulo={podeLiberar ? `Atualizar e liberar acesso (${nProntas})` : `Atualizar os cadastros (${nProntas})`} carregando={fase.tipo === 'aplicando'}
 +        desabilitado={nProntas === 0} motivo="Nenhuma linha pronta para atualizar." aoTocar={() => { void aplicar(fase.linhas); }} />
 +    </>
-+  ) : <Botao rotulo="Concluir" aoTocar={aoConcluir} />;
++  ) : <>{botaoDoConvite}<Botao rotulo="Concluir" aoTocar={aoConcluir} /></>;
 +
 +  return (
 +    <Folha visivel titulo="Colar lista de alunos" largura={LARGURA_FOLHA_LARGA} aoFechar={fechar} rodape={rodape}>
@@ -449,7 +689,7 @@ index 0000000..11f2a0a
 +        {fase.tipo === 'colar' || fase.tipo === 'buscando' ? (
 +          <>
 +            <Texto variante="suave">
-+              Um aluno por linha, com o nome e o e-mail (o telefone é opcional), em qualquer ordem: pode colar do WhatsApp, de uma planilha ou de um formulário.
++              Um aluno por linha, com o nome e o e-mail (o telefone é opcional; sem e-mail, o app oferece o link de convite), em qualquer ordem: pode colar do WhatsApp, de uma planilha ou de um formulário.
 +              O app acha quem já é seu aluno pelo nome, preenche o e-mail e o telefone que faltam no cadastro e libera o acesso. Ninguém novo é cadastrado por aqui.
 +            </Texto>
 +            <Campo rotulo="Lista de alunos" valor={texto} aoMudar={(t) => { setTexto(t); setErro(null); }} linhas={12}
@@ -460,7 +700,8 @@ index 0000000..11f2a0a
 +          <>
 +            <Texto variante="rotulo" accessibilityLiveRegion="polite" aria-live="polite">{fase.tipo === 'aplicando' ? fase.passo : resumoDaConferencia(linhas)}</Texto>
 +            <Texto variante="pequeno">
-+              Só as linhas "Pronto" são gravadas. O e-mail e o telefone que o aluno já tem no cadastro não são trocados.
++              Só as linhas marcadas Pronto são gravadas. O e-mail e o telefone que o aluno já tem no cadastro não são trocados.
++              {semEmail.length > 0 ? ' Para quem veio sem e-mail, gere os links de convite no fim: o próprio aluno informa o e-mail e cria a senha.' : ''}
 +              {podeLiberar ? '' : ' O seu perfil não libera acesso: os cadastros são atualizados e um administrador libera depois.'}
 +            </Texto>
 +            <Tabela rotulo="Linhas coladas" linhas={linhas} chave={(l) => String(l.linha)} colunas={[
@@ -497,3 +738,19 @@ index 0000000..11f2a0a
 +  corpo: { gap: espaco(2) },
 +  deFora: { gap: espaco(1), alignItems: 'flex-start' },
 +});
+diff --git a/app/src/treinador/importacao/PainelImportacaoAssistida.tsx b/app/src/treinador/importacao/PainelImportacaoAssistida.tsx
+index 75d9728..9c831ff 100644
+--- a/app/src/treinador/importacao/PainelImportacaoAssistida.tsx
++++ b/app/src/treinador/importacao/PainelImportacaoAssistida.tsx
+@@ -352,8 +352,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
+ 
+   const responderDaLinha = (d: DuvidaImportacao, sugestao: SugestaoDuvida | null) =>
+     sugestao
+-      // Um toque não grava no dicionário (como "Aceitar todas as sugestões"): lembrar é escolha da edição.
+-      ? responder(d, sugestao.termo, sugestao.referenciaId ?? null, false, true)
++      // Sugestão ligada à biblioteca (ou ao catálogo) entra no dicionário (09/12): na próxima importação o termo já
++      // chega ligado. O apelido errado se apaga na tela do dicionário. Sugestão sem vínculo não é lembrada.
++      ? responder(d, sugestao.termo, sugestao.referenciaId ?? null, !!sugestao.referenciaId && d.termoOriginal.trim().length <= 160 && sugestao.termo.trim().length <= 160, true)
+       // "Manter como está": fica o nome do documento, sem vínculo, e nada vai ao dicionário.
+       : responder(d, d.termoOriginal, null, false, true);
+ 

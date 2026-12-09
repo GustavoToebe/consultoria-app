@@ -77,3 +77,15 @@ texto na Ajuda (`ajuda/conteudo.ts` + `node scripts/guias/gerar.mjs`) e o item n
 - D2: no passo 1, casar só por nome basta, ou aceitar também o telefone como desempate para nomes repetidos?
 - D3: no passo 3, ligar sozinho também a partir do catálogo TACO (cria o alimento na biblioteca), ou só da
   biblioteca do treinador?
+
+## Estado do rascunho (09/12, fim da sessão)
+
+`importacao-e-cadastros-em-massa-09-12/rascunho-colar-lista.patch` foi regravado e agora traz, sem aplicar no app:
+
+- App: folha "Colar lista" com o botão de links de convite para quem vier sem e-mail, o "Usar" ensinando o dicionário e o
+  e2e `colar-lista-de-alunos.spec.ts`. Typecheck, lint e jest passaram; **o e2e foi escrito e nunca rodou**.
+- API: `aceitarSugestoes` gravando o dicionário e o nome igual do catálogo como sugestão única. Compila; **dois testes
+  unitários falham**: `ImportacaoAssistidaServiceTest.aceitarSugestoes…` (o tipo `EXERCICIO_NAO_RECONHECIDO` tem 25
+  caracteres e `TIPO_DO_APELIDO` é 24: conferir se apelido de exercício é recusado hoje) e
+  `AlimentosDaImportacaoTest.nomeIgual…` (criar os mocks `doCatalogo` antes do `when`).
+- Achados: o convite já pede e-mail e senha ao aluno (item 4 já existe); nome igual já liga sozinho com a biblioteca.
