@@ -521,12 +521,12 @@ const percentualDaWs = (min: number) => ({ modo: 'PERCENTUAL_WS' as const, perce
 const caixaDe = async (page: Page, rotulo: string) => (await page.getByLabel(rotulo, { exact: true }).boundingBox())!;
 
 for (const largura of [390, 1280]) {
-  test(`Top set: "% acima da anterior" automático por padrão e a faixa digitada grava (${largura}px)`, async ({ page }) => {
+  test(`Top set: "Acima da anterior" automático por padrão e a faixa digitada grava (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const acima = { modo: 'ACIMA_DA_ANTERIOR' as const, percentualMin: null, percentualMax: null };
     const api = await modeloDeSeries(page, [serieCom('top', 'TOP_SET', acima, { rir: 0, rpe: null })]);
     const forma = page.getByRole('radiogroup', { name: 'Forma de carga', exact: true });
-    await expect(forma.getByRole('radio', { name: '% acima da anterior', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(forma.getByRole('radio', { name: 'Acima da anterior', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByText(/acima da série anterior \(máquina 5% a 10%, livre 1% a 5%\)/).first()).toBeVisible();
     await page.getByRole('textbox', { name: 'Série 1 · Mínimo (%)', exact: true }).fill('3');
     await page.getByRole('textbox', { name: 'Série 1 · Máximo (%)', exact: true }).fill('6');
@@ -535,6 +535,44 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
     expect((api.salvo().conteudo as { series: Serie[] }).series[0].carga).toMatchObject({ modo: 'ACIMA_DA_ANTERIOR', percentualMin: 3, percentualMax: 6 });
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+
+  test(`Top set: a faixa em kg troca com o "%", limpa a faixa e grava (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await modeloDeSeries(page, [serieCom('top', 'TOP_SET', { modo: 'ACIMA_DA_ANTERIOR', percentualMin: 3, percentualMax: 6 }, { rir: 0, rpe: null })]);
+    const unidade = page.getByRole('radiogroup', { name: 'Faixa em percentual ou em kg', exact: true });
+    await expect(unidade.getByRole('radio', { name: '%', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await unidade.getByRole('radio', { name: 'kg', exact: true }).click();
+    // Trocar de unidade limpa a faixa: em branco é o automático, e a escolha "kg" continua.
+    await expect(page.getByRole('textbox', { name: 'Série 1 · Mínimo (kg)', exact: true })).toHaveValue('');
+    await expect(unidade.getByRole('radio', { name: 'kg', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('textbox', { name: 'Série 1 · Mínimo (kg)', exact: true }).fill('2,5');
+    await page.getByRole('textbox', { name: 'Série 1 · Máximo (kg)', exact: true }).fill('5');
+    await expect(page.getByText(/acima da série anterior \(\+2,5 a 5 kg\)/).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
+    const gravada = (api.salvo().conteudo as { series: Serie[] }).series[0].carga;
+    expect(gravada).toMatchObject({ modo: 'ACIMA_DA_ANTERIOR', percentualMin: null, percentualMax: null, kgMin: 2.5, kgMax: 5 });
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+
+  test(`metodologia: o padrão do Top set aceita a faixa em kg (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await modelo(page, 'METODOLOGIA');
+    await page.getByRole('button', { name: 'Top set, recolhido', exact: true }).click();
+    const unidade = page.getByRole('radiogroup', { name: 'Faixa em', exact: true });
+    await unidade.getByRole('radio', { name: 'kg', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Mínimo (kg)', exact: true }).fill('2');
+    await page.getByRole('textbox', { name: 'Máximo (kg)', exact: true }).fill('4');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
+    expect((api.salvo().conteudo as Configuracao).tipos.find((t) => t.codigo === 'TOP_SET')?.cargaPadrao)
+      .toMatchObject({ modo: 'ACIMA_DA_ANTERIOR', kgMin: 2, kgMax: 4 });
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });

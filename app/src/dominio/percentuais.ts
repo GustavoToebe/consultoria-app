@@ -1,4 +1,6 @@
+import type { Carga } from '../api/tipos';
 import { numeroParaTela } from './formatos';
+import { numeroDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * Formatador único dos percentuais da série: o editor (`descreverGrupo`, `previaDoGrupo`), o PDF e a meta do aluno
@@ -17,8 +19,16 @@ export interface FaixaDePercentual {
  */
 export const FAIXA_ACIMA_DA_ANTERIOR = { maquina: { min: 5, max: 10 }, livre: { min: 1, max: 5 } } as const;
 
-/** "5% a 10% acima da série anterior"; sem percentuais, a faixa automática por modalidade. */
-export function textoAcimaDaAnterior(min: number | null | undefined, max: number | null | undefined): string {
+/**
+ * "5% a 10% acima da série anterior"; em kg, "acima da série anterior (+2 a 5 kg)" ou "(+2 kg)", na unidade de quem lê;
+ * sem faixa, a automática por modalidade (sempre em %).
+ */
+export function textoAcimaDaAnterior(c: Pick<Carga, 'percentualMin' | 'percentualMax' | 'kgMin' | 'kgMax'>, unidade: UnidadeDeCarga = 'kg'): string {
+  if (c.kgMin != null) {
+    const max = c.kgMax == null || c.kgMax === c.kgMin ? '' : ` a ${numeroDaCarga(c.kgMax, unidade)}`;
+    return `acima da série anterior (+${numeroDaCarga(c.kgMin, unidade)}${max} ${unidade})`;
+  }
+  const { percentualMin: min, percentualMax: max } = c;
   if (min == null) {
     const { maquina: m, livre: l } = FAIXA_ACIMA_DA_ANTERIOR;
     return `acima da série anterior (máquina ${textoDaFaixa(m.min, m.max)}, livre ${textoDaFaixa(l.min, l.max)})`;

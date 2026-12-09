@@ -36,7 +36,8 @@ const CAMPOS_NUMERICOS_DA_TECNICA = [
  */
 function carga(v: unknown): boolean {
   if (v == null) return true;
-  return objeto(v) && typeof v.modo === 'string' && v.modo !== '' && numero(v.percentualMin) && numero(v.percentualMax) && numero(v.valorKg);
+  return objeto(v) && typeof v.modo === 'string' && v.modo !== '' && numero(v.percentualMin) && numero(v.percentualMax) && numero(v.valorKg)
+    && numero(v.kgMin) && numero(v.kgMax);
 }
 
 function esforco(v: unknown): boolean {

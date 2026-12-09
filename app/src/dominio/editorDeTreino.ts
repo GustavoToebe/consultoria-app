@@ -50,7 +50,7 @@ function juntar(textos: string[]): { texto: string; varia: boolean } {
   return { texto: textos.join(', '), varia: true };
 }
 
-const chaveDaCarga = (c: Carga | null) => [c?.modo ?? 'NENHUMA', c?.percentualMin ?? '', c?.percentualMax ?? '', c?.valorKg ?? ''].join('|');
+const chaveDaCarga = (c: Carga | null) => [c?.modo ?? 'NENHUMA', c?.percentualMin ?? '', c?.percentualMax ?? '', c?.valorKg ?? '', c?.kgMin ?? '', c?.kgMax ?? ''].join('|');
 const chaveDoEsforco = (s: Serie) => `${s.esforco?.rir ?? ''}|${s.esforco?.rpe ?? ''}`;
 
 /** Linha da tabela de blocos. `grupo` vem de `agrupar` (ou qualquer lista de séries: a variação é conferida série a série). */

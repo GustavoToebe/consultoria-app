@@ -2,7 +2,7 @@ import type { Cardio, Carga, CargaDaEtapa, Esforco, ModoDeCarga, Retomada, Serie
 import { somaDosBlocos } from './blocos';
 import { erroDoBloco } from './cardio';
 import { tecnicaDescritiva, TIPOS_DE_TECNICA } from './metodologia';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { numeroDaCarga, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * Regras de uma série SOZINHA, as mesmas do servidor (`Carga.problemas`, `Esforco.problemas`, `Tecnica.problemas`,
@@ -22,11 +22,30 @@ export const VALOR_KG_MAXIMO = 1000;
 export const mensagemDaCargaFixa = (unidade: UnidadeDeCarga = 'kg') =>
   `Carga fixa: maior que zero e até ${unidade === 'kg' ? `${VALOR_KG_MAXIMO} kg` : textoDaCarga(VALOR_KG_MAXIMO, unidade)}.`;
 
+/** Teto da faixa em kg do "acima da anterior" (`Carga.KG_ACIMA_MAXIMO` da API). */
+export const KG_ACIMA_MAXIMO = 100;
+
+/** Mensagem do máximo em kg do "acima da anterior" fora da faixa, no número que quem vê lê (como a da carga fixa). */
+export const mensagemDoMaximoEmKg = (unidade: UnidadeDeCarga = 'kg') =>
+  (unidade === 'kg' ? `Máximo em kg entre o mínimo e ${KG_ACIMA_MAXIMO}, com até 2 casas.` : `Máximo em lb entre o mínimo e ${numeroDaCarga(KG_ACIMA_MAXIMO, unidade)}.`);
+
+/** Por que o mínimo em kg do "acima da anterior" foi recusado. */
+export type MotivoDoMinimoEmKg = 'juntos' | 'falta' | 'valor';
+
+/** Mensagem do mínimo em kg (a de `kg` é a da API); em libra, a mesma regra dita em lb (a máscara já limita a 1 casa). */
+export function mensagemDoMinimoEmKg(motivo: MotivoDoMinimoEmKg, unidade: UnidadeDeCarga = 'kg'): string {
+  if (motivo === 'juntos') return `Acima da anterior: use percentual ou ${unidade}, não os dois.`;
+  if (motivo === 'falta') return `Acima da anterior: informe o mínimo e o máximo em ${unidade}, ou nenhum.`;
+  return unidade === 'kg' ? 'Acima da anterior: mínimo em kg maior que zero, com até 2 casas.' : 'Acima da anterior: mínimo em lb maior que zero.';
+}
+
 /** Maior RIR (`Esforco.RIR_MAXIMO` da API); 0 é "até a falha". */
 export const RIR_MAXIMO = 10;
 
 const inteiro = (v: number | null | undefined): v is number => v != null && Number.isInteger(v);
 const numero = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+/** Kg com no máximo 2 casas (a API guarda o BigDecimal como veio). */
+const duasCasas = (kg: number): boolean => Math.abs(Math.round(kg * 100) - kg * 100) <= 1e-6;
 
 /** Valor inteiro dentro de [min, max]. */
 const dentro = (v: number | null | undefined, min: number, max: number): boolean => inteiro(v) && v >= min && v <= max;
@@ -53,20 +72,31 @@ export function problemasDaCarga(carga: Carga | null | undefined): Problemas {
   }
   if (modo === 'PERCENTUAL_WS') faixaDePercentual(p, carga, 200, 'Percentual da WS entre 1 e 200.');
   else if (modo === 'ACIMA_DA_ANTERIOR') {
-    // Os dois percentuais ou nenhum (nenhum = automático pela modalidade).
-    if (carga.percentualMin != null || carga.percentualMax != null) {
+    // Faixa em kg ou em percentual, nunca as duas; os dois valores ou nenhum (nenhum = automático pela modalidade).
+    if (carga.kgMin != null || carga.kgMax != null) faixaEmKg(p, carga);
+    else if (carga.percentualMin != null || carga.percentualMax != null) {
       faixaDePercentual(p, carga, 100, 'Percentual acima da anterior entre 1 e 100.');
       if (!p.percentualMin && carga.percentualMax == null) p.percentualMax = 'Informe o máximo, ou deixe os dois em branco (automático).';
     }
   } else if (modo === 'CARGA_FIXA') {
     const kg = carga.valorKg;
-    if (!numero(kg) || kg <= 0 || kg > VALOR_KG_MAXIMO || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6) {
+    if (!numero(kg) || kg <= 0 || kg > VALOR_KG_MAXIMO || !duasCasas(kg)) {
       p.valorKg = mensagemDaCargaFixa();
     }
     if (carga.percentualMin != null || carga.percentualMax != null) p.percentualMin = 'Carga fixa não leva percentual.';
   }
   if (modo !== 'CARGA_FIXA' && carga.valorKg != null) p.valorKg = 'Só a carga fixa leva valor em kg.';
+  if (modo !== 'ACIMA_DA_ANTERIOR' && (carga.kgMin != null || carga.kgMax != null)) p.kgMin = 'Só o acima da anterior leva faixa em kg.';
   return p;
+}
+
+/** A faixa em kg do "acima da anterior", na ordem e com as chaves da API (`Carga.acima`): um problema só. */
+function faixaEmKg(p: Problemas, carga: Carga): void {
+  const { kgMin: min, kgMax: max } = carga;
+  if (carga.percentualMin != null || carga.percentualMax != null) p.kgMin = mensagemDoMinimoEmKg('juntos');
+  else if (min == null || max == null) p.kgMin = mensagemDoMinimoEmKg('falta');
+  else if (!numero(min) || min <= 0 || !duasCasas(min)) p.kgMin = mensagemDoMinimoEmKg('valor');
+  else if (!numero(max) || max < min || max > KG_ACIMA_MAXIMO || !duasCasas(max)) p.kgMax = mensagemDoMaximoEmKg();
 }
 
 /** Esforço: RIR de 0 a 10 ou RPE de 1 a 10 de meio em meio, nunca os dois (o aviso dos dois vence a faixa do RPE). */
