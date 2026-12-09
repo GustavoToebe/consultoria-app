@@ -18,12 +18,12 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
-import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { ICONE_DO_SELO } from '../iconesDosSelos';
 import { ResumoDaAtualizacao } from '../ResumoDaAtualizacao';
+import { SeloNaBarra } from './SeloNaBarra';
 
 interface Props {
   alunoId: string;
@@ -80,7 +80,7 @@ export function AtualizacaoDoPlano({ alunoId, pastaId }: Props) {
   const deQual = daPasta ? `de ${data}` : `de ${tituloDaPasta?.trim() || 'outra pasta'} de ${data}`;
   const acoes = (
     <View style={estilos.linha}>
-      <Selo texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} />
+      <SeloNaBarra texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} />
       {Platform.OS === 'web' ? (
         <LinkEmOutraAba href={caminhoAtualizacaoTreinador(registrada)} rotuloAcessivel={`Abrir atualização ${deQual} em outra aba`} />
       ) : (

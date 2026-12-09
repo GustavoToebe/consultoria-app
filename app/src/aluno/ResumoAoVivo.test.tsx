@@ -21,7 +21,8 @@ let mockUnidade: 'kg' | 'lb' = 'kg';
 jest.mock('../ui/unidadeDeCargaEmUso', () => ({ useUnidadeDeCarga: () => mockUnidade }));
 let mockInicio: string | null = null;
 let mockConcluida: { concluida: boolean; duracaoSegundos: number | null } | null = null;
-jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ inicioDoTreino: () => mockInicio, sessaoConcluidaDe: () => mockConcluida }) }));
+let mockPacote: unknown = null;
+jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ inicioDoTreino: () => mockInicio, sessaoConcluidaDe: () => mockConcluida, pacote: mockPacote }) }));
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 afterEach(() => {
@@ -30,6 +31,7 @@ afterEach(() => {
   mockUnidade = 'kg';
   mockInicio = null;
   mockConcluida = null;
+  mockPacote = null;
 });
 
 const sessao = {
@@ -63,6 +65,15 @@ it('volume e séries mudam ao marcar, editar e desmarcar; sem carga e cardio con
   trocar({ a: { ...feito(62.5, 10), concluida: false } });
   expect(falado(r)).toContain('Volume: sem carga registrada');
   expect(falado(r)).toContain('0 séries feitas');
+});
+
+it('feeder e aquecimento ficam fora do volume e das séries pela metodologia da versão do treino (08/12)', () => {
+  mockPacote = { pacote: { configuracao: { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }, treino: { versaoId: 'v', conteudo: {} } } };
+  const com = { uid: 's1', exercicios: [exercicio('agacho', { series: [serie('f', { tipo: 'FEEDER' }), serie('w', { tipo: 'WARM_UP' }), serie('t', { tipo: 'WORKING' })] })] };
+  let r!: ReactTestRenderer;
+  act(() => { r = create(<ResumoAoVivo versaoId="v" sessao={com} data="2026-11-30" hoje="2026-11-30" registroDe={(uid) => ({ f: feito(null, 10), w: feito(20, 12), t: feito(80, 8) })[uid]} />); });
+  expect(falado(r)).toContain('Volume: 640 kg');
+  expect(falado(r)).toContain('1 série feita');
 });
 
 it('em libras, o total convertido uma vez (a carga do registro é sempre kg)', () => {

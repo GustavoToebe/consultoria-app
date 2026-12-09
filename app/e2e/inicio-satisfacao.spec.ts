@@ -51,7 +51,8 @@ for (const largura of [390, 1280]) {
     const api = await preparar(page, { largura, ler: true });
     await page.goto('/treinador');
     await expect(titulo(page)).toBeVisible();
-    expect((await page.getByRole('heading', { level: 2 }).allTextContents()).at(-1)).toBe('Satisfação');
+    // Espera: logo depois da medida os blocos ainda podem trocar de coluna (a ordem do DOM acompanha).
+    await expect(page.getByRole('heading', { level: 2 }).last()).toHaveText('Satisfação');
     await expect(page.getByText('Últimos 30 dias', { exact: true })).toBeVisible();
     // Da consultoria toda: a consulta vai com os 30 dias e sem `meus`.
     await expect.poll(() => api.buscas).toEqual(['de=2026-09-20&ate=2026-10-19']);

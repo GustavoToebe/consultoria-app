@@ -152,9 +152,10 @@ test('sem ATUALIZACAO_LER: os cartões de atualização dizem que falta a permis
   expect(errosDaPagina).toEqual([]);
 });
 
-// 02/12: a tela para em 1440 px, centralizada na área (sem o menu aberto, de 240), em qualquer preferência.
+// Regra "sem faixa vazia" (07/12, design 4.19, mantida no plano de 08/12): sem o teto de 1440 de 02/12, o conteúdo ocupa a
+// área toda ao lado do menu (240), só com o respiro lateral (28 da folga; 48 na ultralarga) de cada lado.
 for (const tema of ['CLARO', 'ESCURO'] as const) {
-  test(`2560 px (${tema}): o conteúdo para em 1440 px, centralizado`, async ({ page }) => {
+  test(`2560 px (${tema}): o conteúdo ocupa a área toda, só com o respiro`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, 2560, 1440, { tema });
     const meses = await caixa(page, MESES);
     const equipe = await caixa(page, EQUIPE);
@@ -162,8 +163,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     const esquerda = (await page.getByLabel(/^Alunos ativos hoje: /).boundingBox())!.x;
     const indicador = (await page.getByLabel(/^Para revisar: /).boundingBox())!;
     const direita = indicador.x + indicador.width;
-    expect(direita - esquerda).toBeLessThanOrEqual(1440);
-    expect(direita - esquerda).toBeGreaterThan(1400);
+    expect(esquerda - 240).toBeLessThanOrEqual(48 + 1);
+    expect(2560 - direita).toBeLessThanOrEqual(48 + 20);
     // Folga de até 20: a direita inclui a faixa da barra de rolagem que o `RolagemComTopo` reserva (`scrollbar-gutter`).
     expect(Math.abs((esquerda - 240) - (2560 - direita))).toBeLessThan(20);
     expect(equipe.x + equipe.width).toBeLessThanOrEqual(direita);

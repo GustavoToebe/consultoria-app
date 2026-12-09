@@ -66,34 +66,43 @@ export async function medirFaixasInternas(page: Page): Promise<MedidaDeFaixas | 
     const ocupada = new Uint8Array(colunas * linhas);
     const fundoDaArea = getComputedStyle(rolagem).backgroundColor;
     const transparente = (cor: string) => cor === 'transparent' || /rgba\(.*,\s*0\)$/.test(cor);
-    const marcar = (r: { left: number; right: number; top: number; bottom: number }) => {
+    type Caixa = { left: number; right: number; top: number; bottom: number };
+    const marcar = (bruto: Caixa, recorte: Caixa) => {
+      // O que um ancestral com `overflow` escondido recorta não aparece na tela: só conta a parte visível (08/12, miniatura
+      // da folha A4 recortada em 4:3 que marcava células abaixo do cartão).
+      const r = { left: Math.max(bruto.left, recorte.left), right: Math.min(bruto.right, recorte.right), top: Math.max(bruto.top, recorte.top), bottom: Math.min(bruto.bottom, recorte.bottom) };
+      if (r.right <= r.left || r.bottom <= r.top) return;
       const c0 = Math.max(0, Math.floor((r.left - esq) / CELULA));
       const c1 = Math.min(colunas, Math.ceil((r.right - esq) / CELULA));
       const l0 = Math.max(0, Math.floor((r.top - topo) / CELULA));
       const l1 = Math.min(linhas, Math.ceil((r.bottom - topo) / CELULA));
       for (let l = l0; l < l1; l++) ocupada.fill(1, l * colunas + c0, l * colunas + Math.max(c0, c1));
     };
-    const visitar = (el: HTMLElement) => {
+    const visitar = (el: HTMLElement, recorte: Caixa) => {
       const estilo = getComputedStyle(el);
       if (estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0' || estilo.position === 'fixed') return;
       const r = el.getBoundingClientRect();
+      const recorta = estilo.overflowX !== 'visible' || estilo.overflowY !== 'visible';
+      const recorteDosFilhos = recorta
+        ? { left: Math.max(recorte.left, r.left), right: Math.min(recorte.right, r.right), top: Math.max(recorte.top, r.top), bottom: Math.min(recorte.bottom, r.bottom) }
+        : recorte;
       if (r.width > 0 && r.height > 0 && r.right > esq && r.left < dir && r.bottom > topo && r.top < base) {
         const midia = ['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName.toUpperCase());
         const borda = ['top', 'right', 'bottom', 'left'].some((l) => parseFloat(estilo.getPropertyValue(`border-${l}-width`)) > 0 && !transparente(estilo.getPropertyValue(`border-${l}-color`)));
         const fundo = !transparente(estilo.backgroundColor) && estilo.backgroundColor !== fundoDaArea;
         const alta = Math.min(r.bottom, base) - Math.max(r.top, topo) >= 0.5 * (base - topo);
-        if (midia || ((borda || fundo) && !alta)) marcar(r);
+        if (midia || ((borda || fundo) && !alta)) marcar(r, recorte);
         for (const no of Array.from(el.childNodes)) {
           if (no.nodeType !== Node.TEXT_NODE || !no.textContent?.trim()) continue;
           const trecho = document.createRange();
           trecho.selectNodeContents(no);
           const t = trecho.getBoundingClientRect();
-          if (t.width > 0 && t.height > 0) marcar(t);
+          if (t.width > 0 && t.height > 0) marcar(t, recorteDosFilhos);
         }
       }
-      for (const filho of Array.from(el.children) as HTMLElement[]) visitar(filho);
+      for (const filho of Array.from(el.children) as HTMLElement[]) visitar(filho, recorteDosFilhos);
     };
-    visitar(rolagem);
+    visitar(rolagem, { left: esq, right: dir, top: topo, bottom: base });
     // Maior retângulo vazio por linha (histograma das células vazias seguidas para cima): cada trecho de colunas com a altura
     // mínima vira candidato; ficam os mais largos de cada posição.
     const minLinhas = Math.ceil((alturaMinima * (base - topo)) / CELULA);

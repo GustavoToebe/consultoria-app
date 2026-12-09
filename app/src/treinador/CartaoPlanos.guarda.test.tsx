@@ -110,7 +110,7 @@ function OutroToque() {
   return <Pressable accessibilityLabel="Ir para outro lugar" onPress={() => confirmar(() => router.push('/treinador'))} />;
 }
 
-/** O "Novo treino" mora na linha das abas da Folha da pasta: aqui, um botão de fora que controla o `novo`. */
+/** O "Novo treino" mora no cabeçalho de "Planos desta pasta" na Folha da pasta: aqui, um botão de fora que controla o `novo`. */
 function ComNovo() {
   const [aberto, setAberto] = React.useState(false);
   return (

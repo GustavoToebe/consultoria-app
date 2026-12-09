@@ -74,7 +74,7 @@ describe('etapas previstas com carga e meta', () => {
 
   it('Rest-pause: a etapa inicial é a série; cada retomada com a meta e a carga escritas', () => {
     const e = etapasDaSerie(restPauseMetas)!;
-    expect(e.map((x) => `${x.rotulo}: ${x.meta}`)).toEqual(['Etapa inicial: 6 a 8 reps', 'Retomada 1: 2 a 3 reps', 'Retomada 2: AMRAP']);
+    expect(e.map((x) => `${x.rotulo}: ${x.meta}`)).toEqual(['Etapa inicial: 6 a 8 reps', 'Rest-pause 1: 2 a 3 reps', 'Rest-pause 2: AMRAP']);
     expect(e.map((x) => x.carga)).toEqual([null, null, pct(90)]);
     expect(metaDaRetomada(retomada({ repsMin: 2, repsMax: 2 }))).toBe('2 reps');
     expect(metaDaRetomada(null)).toBe('até a falha');
@@ -121,7 +121,7 @@ describe('texto para o treinador, o PDF e o aluno', () => {
       'Percentuais da carga de trabalho do dia, fixada ao registrar a primeira etapa.',
     ]);
     expect(linhasDasEtapas(restPauseMetas, config)).toEqual([
-      'Retomada 1: 2 a 3 reps, carga da série', 'Retomada 2: AMRAP, 90% da WS',
+      'Rest-pause 1: 2 a 3 reps, carga da série', 'Rest-pause 2: AMRAP, 90% da WS',
       'Percentuais da carga de trabalho do dia, fixada ao registrar a primeira etapa.',
     ]);
     const emPercentual = { ...clusterPct, carga: carga('PERCENTUAL_WS', 70) };
@@ -133,7 +133,7 @@ describe('texto para o treinador, o PDF e o aluno', () => {
     const [g] = agrupar([clusterPct]);
     expect(previaDoGrupo(g, config, {}).linhas).toContain('Bloco 2: 90% da WS');
     expect(previaDoGrupo(g, config, { semCarga: true }).linhas).not.toContain('Bloco 2: 90% da WS');
-    expect(seriesDoPdf({ series: [restPauseMetas] }, config)[0].detalhes).toContain('Retomada 2: AMRAP, 90% da WS');
+    expect(seriesDoPdf({ series: [restPauseMetas] }, config)[0].detalhes).toContain('Rest-pause 2: AMRAP, 90% da WS');
   });
 
   it('séries com cargas por bloco diferentes não se juntam no mesmo grupo do editor', () => {

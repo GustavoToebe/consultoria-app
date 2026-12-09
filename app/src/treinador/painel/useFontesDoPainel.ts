@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import {
   contagensInscricoes,
+  listarAtualizacoesPagina,
   listarInadimplentes,
   painelFinanceiro,
   painelTreinador,
@@ -34,6 +35,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
     case 'notas': return avisosDeNotaNoTreino(c.meus);
     case 'satisfacao': return painelDaSatisfacao({ de: c.de, ate: c.ate });
     case 'inadimplentes': return listarInadimplentes({ meus: c.meus });
+    case 'revisar': return listarAtualizacoesPagina('PARA_REVISAR', 0, c.meus);
     case 'financeiro': return painelFinanceiro({ de: c.de, ate: c.ate, meus: c.meus });
   }
 }
@@ -70,6 +72,8 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
     'satisfacao:meus': useVaga(porVaga.get('satisfacao:meus')),
     'inadimplentes:todos': useVaga(porVaga.get('inadimplentes:todos')),
     'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus')),
+    'revisar:todos': useVaga(porVaga.get('revisar:todos')),
+    'revisar:meus': useVaga(porVaga.get('revisar:meus')),
     'financeiro:todos': useVaga(porVaga.get('financeiro:todos')),
     'financeiro:meus': useVaga(porVaga.get('financeiro:meus')),
   };

@@ -21,13 +21,13 @@ import { KiwifyConfiguracao } from './KiwifyConfiguracao';
 import { ProvedorDoSalvar, RodapeDoRecebimento } from './SalvarDoRecebimento';
 
 /**
- * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11): da faixa larga em diante, três colunas da mesma altura,
- * formas de recebimento (480, com a homologação do Overtraining Pay embaixo) | integrações externas (as que estão na instalação,
- * lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo, uma coluna nessa ordem (`arranjoDoRecebimento`;
- * dentro de Configurações, `lugar="configuracoes"`, as três colunas entram sempre que a largura útil as comporta). As integrações
- * só recolhem no celular. Aqui moram as buscas das integrações (cada uma com o próprio endpoint) e o rodapé único: qualquer
- * alteração faz aparecer "Alterações não salvas · Descartar · Salvar", que salva em sequência só o que mudou
- * (`SalvarDoRecebimento`).
+ * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11; sem faixa vazia em 08/12): da faixa larga em diante, três
+ * colunas da mesma altura, formas de recebimento (480) | o meio, com a homologação do Overtraining Pay em cima e as integrações
+ * externas embaixo (as que estão na instalação, lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo,
+ * uma coluna na ordem formas, homologação, integrações, prévia (`arranjoDoRecebimento`; dentro de Configurações,
+ * `lugar="configuracoes"`, as três colunas entram sempre que a largura útil as comporta). As integrações só recolhem no celular.
+ * Aqui moram as buscas das integrações (cada uma com o próprio endpoint) e o rodapé único: qualquer alteração faz aparecer
+ * "Alterações não salvas · Descartar · Salvar", que salva em sequência só o que mudou (`SalvarDoRecebimento`).
  */
 export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { podeAlterar: boolean; lugar?: LugarDaAba }) {
   const { recebimentoOnlineHabilitado, overtrainingPayHabilitado, kiwifyHabilitada } = useSessao();
@@ -51,6 +51,7 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
       conferido={chaveDaInfinitePay.conferido} aoConferir={chaveDaInfinitePay.conferir} />
   ) : null;
 
+  const temIntegracoes = recebimentoOnlineHabilitado || kiwifyHabilitada;
   const homologacao = overtrainingPayHabilitado ? (
     <>
       {cargaOvertrainingPay.erro ? (
@@ -66,9 +67,10 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
       {otDados ? (
         <HomologacaoOvertrainingPay
           key={otDados.versao ?? 'novo'}
-          // Embaixo das formas, é o último cartão da coluna: estica até o fim da linha nas três colunas.
-          style={PREENCHER_A_COLUNA}
-          preencher
+          // Sem integrações embaixo, é o último cartão da coluna do meio: estica até o fim da linha nas três colunas.
+          style={temIntegracoes ? undefined : PREENCHER_A_COLUNA}
+          preencher={!temIntegracoes}
+          abreColunas={arranjo.tresColunas}
           dados={otDados}
           podeAlterar={podeAlterar}
           aoMudar={cargaOvertrainingPay.definir}
@@ -78,7 +80,7 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
     </>
   ) : undefined;
 
-  const integracoes = recebimentoOnlineHabilitado || kiwifyHabilitada ? (
+  const integracoes = temIntegracoes ? (
     <IntegracoesExternas
       recolhem={arranjo.integracoesRecolhem}
       aberta={integracoesAbertas}
@@ -90,10 +92,10 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
       {recebimentoOnlineHabilitado ? (
         <InfinitePayConfiguracao dados={dados} erro={carga.erro} carregando={carga.carregando} recarregar={carga.recarregar} definir={carga.definir}
           podeAlterar={podeAlterar} refDaTag={refDaTag} aoSalvarChaveNova={chaveDaInfinitePay.conferir}
-          aviso={arranjo.integracoesRecolhem ? null : avisoDaChave} style={doCartao} />
+          aviso={arranjo.integracoesRecolhem ? null : avisoDaChave} style={doCartao} abreColunas={arranjo.tresColunas} />
       ) : null}
       {/* Só com a Kiwify ligada na plataforma (o próprio cartão ainda confere e some com o 503). */}
-      <KiwifyConfiguracao podeAlterar={podeAlterar} style={doCartao} />
+      <KiwifyConfiguracao podeAlterar={podeAlterar} style={doCartao} abreColunas={arranjo.tresColunas} />
     </IntegracoesExternas>
   ) : null;
 

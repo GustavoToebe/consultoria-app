@@ -96,7 +96,7 @@ export function problemasDoCardio(c: Cardio | null | undefined): Problemas {
   if (i) {
     if (!dentro(i.trabalhoSeg, 1, 3600)) p['intervalos.trabalhoSeg'] = 'Tempo de esforço de 1 a 3600 segundos.';
     if (i.descansoSeg != null && !dentro(i.descansoSeg, 0, 3600)) p['intervalos.descansoSeg'] = 'Descanso de 0 a 3600 segundos.';
-    if (!dentro(i.voltas, 1, 100)) p['intervalos.voltas'] = 'Voltas de 1 a 100.';
+    if (!dentro(i.voltas, 1, 100)) p['intervalos.voltas'] = 'Intervalos de 1 a 100.';
   }
   return p;
 }

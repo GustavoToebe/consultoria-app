@@ -14,16 +14,17 @@ import { CartaoDoPost } from '../../comunidade/CartaoDoPost';
 import { FolhaComentarios } from '../../comunidade/FolhaComentarios';
 import { type AlvoDosVotos, FolhaDosVotos } from '../../comunidade/FolhaDosVotos';
 import { FolhaNovaPublicacao } from '../../comunidade/FolhaNovaPublicacao';
-import { MuralComLateral } from '../../comunidade/MuralComLateral';
 import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
 import {
   chipsDoMural, type FiltroDoMural, filtrosParaApi, MURAL_SEM_FILTRO, type RascunhoDoPost, rotuloDoPost, TIPO_PADRAO_DO_POST,
 } from '../../dominio/comunidade';
+import { arranjoDoMuralDaEquipe, doisMurais, pesoDaPublicacao, pesoDosDestaques, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
 import {
   type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, destaquesDoMural, filtroNaAba, rascunhoAoAbrir,
-  textoDoVazioDaAba, tiposDaAba, tiposParaBuscar,
+  textoDoVazioDaAba, tipoForaDaAba, tiposDaAba, tiposParaBuscar,
 } from '../../dominio/muralEmAbas';
 import { DestaquesDoMural, temDestaques } from '../../treinador/comunidade/DestaquesDoMural';
+import { type MuralDaEquipe, MuraisDaEquipe, type PecaDoMural } from '../../treinador/comunidade/MuraisDaEquipe';
 import { FolhaConfiguracoesDoMural, type SecaoDasConfiguracoes } from '../../treinador/comunidade/FolhaConfiguracoesDoMural';
 import { SeletorDoMural } from '../../treinador/comunidade/SeletorDoMural';
 import { BarraDaSelecao, FolhasDosVideos, ListaDosVideos } from '../../treinador/comunidade/ListaDosVideos';
@@ -112,9 +113,17 @@ export default function ComunidadeTreinador() {
   // Colunas dos vídeos (D2) pela área ao lado do menu, a mesma largura que a `Tela` mede para a faixa (não a janela).
   const areaDosVideos = useFaixaDeLargura();
 
+  // Área do mural (dentro do respiro da tela): a partir de `AREA_PARA_DOIS_MURAIS` os dois murais ficam lado a lado
+  // (Avisos | Alunos) e o seletor "Publicações" sai da barra (`dominio/arranjoDoMuralDaEquipe`, sem faixa vazia, 08/12).
+  const areaDoMural = useFaixaDeLargura();
+  const duplo = doisMurais(areaDoMural.largura || null);
+  const outraAba: AbaDoMural = abaDoMural === 'avisos' ? 'alunos' : 'avisos';
+
   const [filtroPedidoDoMural, setFiltro] = useState<FiltroDoMural>(MURAL_SEM_FILTRO);
-  // O tipo de outra aba não vale aqui (o chip some e volta com a aba dele), sem estado a corrigir.
-  const filtro = filtroNaAba(filtroPedidoDoMural, abaDoMural);
+  // Numa aba só, o tipo de outra aba não vale (o chip some e volta com a aba dele), sem estado a corrigir. Com os dois
+  // murais na tela o filtro vale como foi escolhido: o mural que não tem aquele tipo fica vazio (`foraDoFiltro`).
+  const filtro = duplo ? filtroPedidoDoMural : filtroNaAba(filtroPedidoDoMural, abaDoMural);
+  const foraDoFiltro = (a: AbaDoMural) => duplo && tipoForaDaAba(filtro, a);
   const [busca, setBusca] = useState('');
   const buscaAtrasada = useAtrasado(busca);
   // Grupos (pods): só com COMUNIDADE_MODERAR (a API recusa o resto). O mural mostra um de cada vez, Geral (`null`) ou um
@@ -123,28 +132,41 @@ export default function ComunidadeTreinador() {
   const [grupoDoMural, setGrupoDoMural] = useState<string | null>(null);
   const podDoMural = filtro.denunciados ? null : pods.dados?.find((p) => p.id === grupoDoMural) ?? null;
   // A chave leva os tipos que a aba pede: trocar de aba ou de chip busca de novo, e a resposta de outra aba não entra.
-  const chaveDoMural = `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposParaBuscar(filtro, abaDoMural), filtros: filtrosParaApi(filtro, buscaAtrasada, podDoMural?.id) })}`;
+  const chaveDaAba = (a: AbaDoMural) =>
+    `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposParaBuscar(filtro, a), filtros: filtrosParaApi(filtroNaAba(filtro, a), buscaAtrasada, podDoMural?.id) })}`;
   const carregarDaChave = (c: string) => {
     const pedido: { tipos: TipoDePost[]; filtros: FiltrosDoMural } = JSON.parse(c.slice(PREFIXO_DO_MURAL.length));
     return carregarMuralDaAba(listarMuralDaEquipe, pedido.filtros, pedido.tipos);
   };
+  // `mural` é o da aba do endereço (o único no estreito); `outro`, o da outra aba, só existe com os dois na tela.
+  const chaveDoMural = foraDoFiltro(abaDoMural) ? null : chaveDaAba(abaDoMural);
   const mural = useCarregar(chaveDoMural, carregarDaChave);
+  const chaveDoOutro = duplo && aba === 'mural' && !foraDoFiltro(outraAba) ? chaveDaAba(outraAba) : null;
+  const outro = useCarregar(chaveDoOutro, carregarDaChave);
   // Fixados e enquetes abertas vêm da aba Avisos do mural escolhido, sem busca nem filtro (os destaques não somem ao
-  // buscar). Na aba Avisos sem filtro é a mesma chave do feed: usa o que já veio, sem pedir de novo.
+  // buscar). Quando um dos murais na tela já é essa mesma chave (Avisos sem filtro), usa o que já veio, sem pedir de novo.
   const chaveDosDestaques = `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposDaAba('avisos'), filtros: filtrosParaApi(MURAL_SEM_FILTRO, '', podDoMural?.id) })}`;
-  const destaquesProprios = chaveDosDestaques !== chaveDoMural;
+  const muralDosDestaques = chaveDosDestaques === chaveDoMural ? mural : chaveDosDestaques === chaveDoOutro ? outro : null;
+  const destaquesProprios = muralDosDestaques === null;
   const fonteDosDestaques = useCarregar(aba === 'mural' && destaquesProprios ? chaveDosDestaques : null, carregarDaChave);
-  const recarregarMural = () => { mural.recarregar(); fonteDosDestaques.recarregar(); };
+  const recarregarMural = () => { mural.recarregar(); outro.recarregar(); fonteDosDestaques.recarregar(); };
   const acoesDoPost = useAcoesDoPost({ mural, chave: chaveDoMural, reagir: podePublicar ? reagirComoEquipe : undefined,
     votar: podeVotar ? votarComoEquipe : undefined });
+  const acoesDoOutro = useAcoesDoPost({ mural: outro, chave: chaveDoOutro, reagir: podePublicar ? reagirComoEquipe : undefined,
+    votar: podeVotar ? votarComoEquipe : undefined });
   const [votosDe, setVotosDe] = useState<AlvoDosVotos>(null);
-  const posts = mural.dadosDeOutraChave ? undefined : mural.dados?.content;
-  const postsDosDestaques = destaquesProprios ? (fonteDosDestaques.dadosDeOutraChave ? undefined : fonteDosDestaques.dados?.content) : posts;
+  const daChave = (carga: typeof mural) => (carga.dadosDeOutraChave ? undefined : carga.dados?.content);
+  // As publicações de cada mural na tela: `undefined` = ainda não chegaram; o mural fora do filtro não tem nenhuma.
+  const postsDe = (a: AbaDoMural) => (foraDoFiltro(a) ? [] : daChave(a === abaDoMural ? mural : outro));
+  const abasNaTela: readonly AbaDoMural[] = duplo ? ['avisos', 'alunos'] : [abaDoMural];
+  const postsNaTela = abasNaTela.flatMap((a) => postsDe(a) ?? []);
+  const postsDosDestaques = daChave(muralDosDestaques ?? fonteDosDestaques);
   const destaques = destaquesDoMural(postsDosDestaques ?? []);
-  const comFixados = abaDoMural === 'avisos';
+  const comFixados = duplo || abaDoMural === 'avisos';
+  const arranjo = arranjoDoMuralDaEquipe(areaDoMural.largura || null, temDestaques(destaques, comFixados));
   // Publicação a mostrar, escolhida nos destaques (`IrAoPost`).
   const [irPara, setIrPara] = useState<string | null>(null);
-  const noFeed = !!irPara && !!posts?.some((p) => p.id === irPara);
+  const noFeed = !!irPara && postsNaTela.some((p) => p.id === irPara);
   const [rascunho, setRascunho] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
   const [compondo, setCompondo] = useState(false);
   // A folha "Configurações do mural" aberta e por onde (o botão do cabeçalho ou o "Gerenciar grupos" do seletor).
@@ -225,10 +247,10 @@ export default function ComunidadeTreinador() {
     recarregarMural();
   };
 
-  // Destaque tocado: com a publicação no feed, rola até ela; senão (aba Alunos, filtro ou busca), volta à aba Avisos sem
+  // Destaque tocado: com a publicação na tela, rola até ela; senão (aba Alunos, filtro ou busca), volta à aba Avisos sem
   // filtro nem busca e rola quando ela chegar.
   const irAoPost = (post: PostDoMural) => {
-    if (!posts?.some((p) => p.id === post.id)) {
+    if (!postsNaTela.some((p) => p.id === post.id)) {
       setFiltro(MURAL_SEM_FILTRO);
       setBusca('');
       setAbaDoMural('avisos');
@@ -251,6 +273,58 @@ export default function ComunidadeTreinador() {
     </>
   );
 
+  const cartaoDoPost = (post: PostDoMural, acoes: typeof acoesDoPost) => (
+    <AlvoDeRolagem chave={alvoDoPost(post.id)}>
+      {/* `tabIndex` -1: recebe o foco quando um destaque leva até aqui, sem entrar na ordem do Tab. */}
+      <View nativeID={idDoPost(post.id)} tabIndex={-1}>
+        <CartaoDoPost
+          post={post}
+          baixarFoto={baixarFotoDoMuralDaEquipe}
+          aoComentarios={() => setComentariosDe({ tipo: 'post', id: post.id })}
+          aoAbrirMenu={podePublicar ? () => setMenuDe(post) : undefined}
+          baixarCapa={baixarCapaDaEquipe}
+          aoAbrirFora={(url) => void abrir(url)}
+          aoReagir={acoes.aoReagir ? (codigo, ligar) => acoes.aoReagir?.(post.id, codigo, ligar) : undefined}
+          aoVotar={acoes.aoVotar ? (ids) => acoes.aoVotar?.(post.id, ids) : undefined}
+          ocupado={acoes.ocupados.has(post.id)}
+          aoMostrarVotos={() => setVotosDe({ postId: post.id })}
+          baixarFotoDoVotante={baixarFotoDoVotanteDaEquipe}
+          grupo={post.podId ? rotuloDoPost(post) : undefined}
+        />
+      </View>
+    </AlvoDeRolagem>
+  );
+  const blocoDosDestaques = <DestaquesDoMural destaques={destaques} comFixados={comFixados} aoIr={irAoPost} />;
+  // Um mural da tela: os destaques (quando vão no topo; com os dois murais, no de Avisos), o estado (carregando, erro ou
+  // vazio) e as publicações, fixadas primeiro. São as peças das colunas empilhadas (`MuraisDaEquipe`).
+  const muralDaAba = (a: AbaDoMural): MuralDaEquipe => {
+    const fora = foraDoFiltro(a);
+    const carga = a === abaDoMural ? mural : outro;
+    const acoesDoMural = a === abaDoMural ? acoesDoPost : acoesDoOutro;
+    const posts = postsDe(a);
+    const erro = fora ? undefined : carga.erro;
+    const pecas: PecaDoMural[] = [];
+    if (arranjo.destaques === 'topo' && (!duplo || a === 'avisos')) {
+      pecas.push({ chave: 'destaques', peso: pesoDosDestaques(destaques, comFixados), conteudo: <View style={estilos.destaquesNoTopo}>{blocoDosDestaques}</View> });
+    }
+    if (erro || !posts?.length) {
+      pecas.push({
+        chave: 'estado', peso: 6,
+        conteudo: (
+          <EstadoDaFonte carregando={!fora && carga.carregando} erro={erro} vazio={!posts?.length}
+            textoVazio={textoDoVazioDaAba(a, filtro, busca, podDoMural?.nome)}
+            recarregar={carga.recarregar}
+            acaoVazio={chipsDoMural(filtro).length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltro(MURAL_SEM_FILTRO) }
+              : busca.trim() ? { rotulo: 'Limpar busca', aoTocar: () => setBusca('') }
+              // Avisos vazio (a aba padrão) não é beco: o próximo passo é a outra aba (com os dois na tela, ela já está ao lado).
+              : a === 'avisos' && !duplo ? { rotulo: 'Ver publicações dos alunos', aoTocar: () => setAbaDoMural('alunos') } : undefined} />
+        ),
+      });
+    }
+    for (const post of posts ? fixadosPrimeiro(posts) : []) pecas.push({ chave: post.id, peso: pesoDaPublicacao(post), conteudo: cartaoDoPost(post, acoesDoMural) });
+    return { aba: a, titulo: duplo ? ABAS_DO_MURAL.find((x) => x.valor === a)?.rotulo : undefined, pecas };
+  };
+
   return (
     <View style={estilos.raiz} onLayout={areaDosVideos.aoMedir}>
     <Tela bordas={['top']} folga={largo ? FOLGA_NO_PC : undefined}>
@@ -271,58 +345,27 @@ export default function ComunidadeTreinador() {
       ) : null}
 
       {aba === 'mural' ? (
-        <View style={estilos.blocos}>
+        <View style={estilos.blocos} onLayout={areaDoMural.aoMedir}>
           {/* Barra única (D5): qual mural, Avisos | Alunos, a busca e os filtros, na largura da área (como o cabeçalho);
-              quebra em linhas só quando não cabe. */}
+              quebra em linhas só quando não cabe. Com os dois murais lado a lado não há o que escolher em "Publicações". */}
           <View style={estilos.barra}>
             {podePublicar ? (
               <SeletorDoMural grupos={pods.dados ?? []} valor={podDoMural?.id ?? null} aoMudar={setGrupoDoMural}
                 travado={filtro.denunciados ? 'As denunciadas vêm de todos os grupos.' : undefined}
                 aoGerenciar={() => setConfigurando('grupos')} />
             ) : null}
-            <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
+            {duplo ? null : <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />}
             <View style={estilos.buscaDaBarra}>
-              <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={podePublicar} />
+              <BarraDoMural aba={abaDoMural} todosOsTipos={duplo} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={podePublicar} />
             </View>
           </View>
 
-          {/* Feed de ~720 px e "Fixados" e "Enquetes abertas" ao lado a partir de 1280 px de área; abaixo, no topo do feed
-              (decisão 3 de 24/11, a mesma do mural do aluno). */}
-          <MuralComLateral idDaLateral="coluna-dos-destaques" rotulo="Destaques do mural" temLateral={temDestaques(destaques, comFixados)}
-            lateral={() => <DestaquesDoMural destaques={destaques} comFixados={comFixados} aoIr={irAoPost} />}>
-            <EstadoDaFonte carregando={mural.carregando} erro={mural.erro} vazio={!posts?.length}
-              textoVazio={textoDoVazioDaAba(abaDoMural, filtro, busca, podDoMural?.nome)}
-              recarregar={mural.recarregar}
-              acaoVazio={chipsDoMural(filtro).length ? { rotulo: 'Limpar filtros', aoTocar: () => setFiltro(MURAL_SEM_FILTRO) }
-                : busca.trim() ? { rotulo: 'Limpar busca', aoTocar: () => setBusca('') }
-                // Avisos vazio (a aba padrão) não é beco: o próximo passo é a outra aba.
-                : abaDoMural === 'avisos' ? { rotulo: 'Ver publicações dos alunos', aoTocar: () => setAbaDoMural('alunos') } : undefined} />
-
-            {posts ? fixadosPrimeiro(posts).map((post) => (
-              <AlvoDeRolagem key={post.id} chave={alvoDoPost(post.id)}>
-                {/* `tabIndex` -1: recebe o foco quando um destaque leva até aqui, sem entrar na ordem do Tab. */}
-                <View nativeID={idDoPost(post.id)} tabIndex={-1}>
-                  <CartaoDoPost
-                    post={post}
-                    baixarFoto={baixarFotoDoMuralDaEquipe}
-                    aoComentarios={() => setComentariosDe({ tipo: 'post', id: post.id })}
-                    aoAbrirMenu={podePublicar ? () => setMenuDe(post) : undefined}
-                    baixarCapa={baixarCapaDaEquipe}
-                    aoAbrirFora={(url) => void abrir(url)}
-                    aoReagir={acoesDoPost.aoReagir ? (codigo, ligar) => acoesDoPost.aoReagir?.(post.id, codigo, ligar) : undefined}
-                    aoVotar={acoesDoPost.aoVotar ? (ids) => acoesDoPost.aoVotar?.(post.id, ids) : undefined}
-                    ocupado={acoesDoPost.ocupados.has(post.id)}
-                    aoMostrarVotos={() => setVotosDe({ postId: post.id })}
-                    baixarFotoDoVotante={baixarFotoDoVotanteDaEquipe}
-                    grupo={post.podId ? rotuloDoPost(post) : undefined}
-                  />
-                </View>
-              </AlvoDeRolagem>
-            )) : null}
-          </MuralComLateral>
+          {/* Os murais na largura toda da área (sem faixa vazia, 08/12): um com os destaques ao lado no notebook, os dois
+              lado a lado em tela larga; no estreito, o feed de ~720 px com os destaques no topo, como sempre. */}
+          <MuraisDaEquipe arranjo={arranjo} murais={abasNaTela.map(muralDaAba)} destaquesAoLado={blocoDosDestaques} />
           <IrAoPost id={irPara} noFeed={noFeed} aoTerminar={setIrPara}
-            // Perdida só no feed que os destaques usaram (Avisos sem filtro nem busca), já carregado e sem ela.
-            perdido={!!irPara && !destaquesProprios && !!posts && !mural.carregando && !noFeed} />
+            // Perdida só no mural que os destaques usaram (Avisos sem filtro nem busca), já carregado e sem ela.
+            perdido={!!irPara && !!muralDosDestaques && !!postsDosDestaques && !muralDosDestaques.carregando && !noFeed} />
         </View>
       ) : null}
 
@@ -385,6 +428,7 @@ const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   // 24 px entre blocos; 16 px dentro do cartão e do item.
   blocos: { gap: espaco(3) },
+  destaquesNoTopo: { gap: VAO_DO_MURAL },
   // Os controles da barra alinham pelo topo: todos têm o rótulo à vista em cima, e os "Filtrando:" da busca ficam embaixo
   // dela sem empurrar os vizinhos.
   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(2), rowGap: espaco(1.5), width: '100%' },

@@ -53,27 +53,48 @@ function ComoAparece({ tag }: { tag: TagDeAluno }) {
 }
 
 /**
+ * As duas colunas do corpo do painel (08/12): no painel largo (`painelDaTagEmDuas`), o que se edita (Nome e Cor) à esquerda e
+ * o que se vê (Como aparece) à direita; `embaixo` (os alunos da tag) vem depois, na largura do painel, para a coluna dos
+ * campos não ficar vazia ao lado de uma lista comprida. No estreito e na folha, uma coluna só. A mesma árvore nos dois:
+ * alargar a janela não remonta o campo do nome.
+ */
+function ColunasDoPainel({ emDuas, editar, ver, embaixo }: { emDuas: boolean; editar: ReactNode; ver: ReactNode; embaixo?: ReactNode }) {
+  return (
+    <View style={estilos.uma}>
+      <View style={emDuas ? estilos.duas : estilos.uma}>
+        {editar ? <View style={[estilos.uma, emDuas ? estilos.metade : null]}>{editar}</View> : null}
+        <View style={[estilos.uma, emDuas ? estilos.metade : null]}>{ver}</View>
+      </View>
+      {embaixo}
+    </View>
+  );
+}
+
+/**
  * O formulário de criar: Nome (0/30), "Cor da tag" (começa no primeiro atalho livre; "Personalizada" abre o seletor livre)
  * e "Como aparece", que acompanha a cor em edição no seletor. O botão vai no rodapé.
  */
-export function CorpoDaNovaTag({ campo, nome, cor, erro, aoMudarNome, aoMudarCor, aoCriar }: {
-  campo: RefObject<TextInput | null>; nome: string; cor: CorDaTag; erro: ErroDoCampoDaTag | null;
+export function CorpoDaNovaTag({ campo, nome, cor, erro, emDuas = false, aoMudarNome, aoMudarCor, aoCriar }: {
+  campo: RefObject<TextInput | null>; nome: string; cor: CorDaTag; erro: ErroDoCampoDaTag | null; emDuas?: boolean;
   aoMudarNome: (n: string) => void; aoMudarCor: (c: CorDaTag) => void; aoCriar: () => void;
 }) {
   const { cores } = useTema();
   const [previa, setPrevia] = useState<CorDaTag | null>(null);
   const nomeDaPrevia = nome.trim() || 'Nome da tag';
   return (
-    <>
-      <Campo ref={campo} rotulo="Nome" rotuloAcessivel="Nome da nova tag" valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
-        sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
-        submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoCriar} aoMudar={aoMudarNome} />
-      <Secao titulo="Cor da tag">
-        <CoresDaTag rotulo="Cor da nova tag" valor={cor} nomeDaTag={nomeDaPrevia} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
-        {erro?.noCampo === 'cor' ? <Texto variante="pequeno" cor={cores.perigo}>{erro.mensagem}</Texto> : null}
-      </Secao>
-      <ComoAparece tag={{ id: 'previa', nome: nomeDaPrevia, cor: previa ?? cor }} />
-    </>
+    <ColunasDoPainel emDuas={emDuas}
+      editar={(
+        <>
+          <Campo ref={campo} rotulo="Nome" rotuloAcessivel="Nome da nova tag" valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
+            sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
+            submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoCriar} aoMudar={aoMudarNome} />
+          <Secao titulo="Cor da tag">
+            <CoresDaTag rotulo="Cor da nova tag" valor={cor} nomeDaTag={nomeDaPrevia} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
+            {erro?.noCampo === 'cor' ? <Texto variante="pequeno" cor={cores.perigo}>{erro.mensagem}</Texto> : null}
+          </Secao>
+        </>
+      )}
+      ver={<ComoAparece tag={{ id: 'previa', nome: nomeDaPrevia, cor: previa ?? cor }} />} />
   );
 }
 
@@ -81,8 +102,8 @@ export function CorpoDaNovaTag({ campo, nome, cor, erro, aoMudarNome, aoMudarCor
  * A tag escolhida: Nome (com "Salvar nome" e "Cancelar" só depois de mexer; Enter salva, Esc desfaz), "Cor da tag" (o atalho
  * grava na hora; a personalizada, em "Usar esta cor"), "Como aparece" e os alunos que têm a tag. Sem `ALUNO_ALTERAR`, só o que dá para ler. O "Excluir tag" vai no rodapé.
  */
-export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvandoNome, ocupado, aoMudarNome, aoSalvarNome, aoCancelarNome, aoMudarCor }: {
-  tag: TagDaConsultoria; podeGerir: boolean; campo: RefObject<TextInput | null>;
+export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvandoNome, ocupado, emDuas = false, aoMudarNome, aoSalvarNome, aoCancelarNome, aoMudarCor }: {
+  tag: TagDaConsultoria; podeGerir: boolean; campo: RefObject<TextInput | null>; emDuas?: boolean;
   /** O nome em edição; `null` = sem mexer (o campo mostra o nome gravado). */
   rascunho: string | null; erroDoNome: string | null; salvandoNome: boolean; ocupado: boolean;
   aoMudarNome: (n: string) => void; aoSalvarNome: () => void; aoCancelarNome: () => void; aoMudarCor: (c: CorDaTag) => void;
@@ -92,30 +113,30 @@ export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvan
   // A cor em edição no seletor livre (só a prévia; grava em "Usar esta cor").
   const [previa, setPrevia] = useState<CorDaTag | null>(null);
   return (
-    <>
-      {podeGerir ? (
-        <View style={estilos.secao}>
-          <Campo ref={campo} rotulo="Nome" rotuloAcessivel={`Nome da tag ${tag.nome}`} valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
-            sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erroDoNome} ajuda={textoDeRenomear(tag)}
-            submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoSalvarNome} aoMudar={aoMudarNome}
-            onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') aoCancelarNome(); }} />
-          {mexeu ? (
-            <View style={estilos.acoesDoNome}>
-              <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar renomear ${tag.nome}`} tipo="secundario" tamanho="pequeno" desabilitado={salvandoNome} motivo="Salvando o nome." aoTocar={aoCancelarNome} />
-              <Botao rotulo="Salvar nome" rotuloAcessivel={`Salvar nome da tag ${tag.nome}`} tamanho="pequeno" carregando={salvandoNome}
-                desabilitado={ocupado && !salvandoNome} motivo="Aguarde salvar a outra mudança." aoTocar={aoSalvarNome} />
-            </View>
-          ) : null}
-        </View>
+    // Só leitura: nada a editar, uma coluna só (o que se vê ocupa o painel inteiro).
+    <ColunasDoPainel emDuas={emDuas && podeGerir}
+      editar={podeGerir ? (
+        <>
+          <View style={estilos.secao}>
+            <Campo ref={campo} rotulo="Nome" rotuloAcessivel={`Nome da tag ${tag.nome}`} valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG} autoCorrect={false} autoComplete="off"
+              sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erroDoNome} ajuda={textoDeRenomear(tag)}
+              submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoSalvarNome} aoMudar={aoMudarNome}
+              onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') aoCancelarNome(); }} />
+            {mexeu ? (
+              <View style={estilos.acoesDoNome}>
+                <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar renomear ${tag.nome}`} tipo="secundario" tamanho="pequeno" desabilitado={salvandoNome} motivo="Salvando o nome." aoTocar={aoCancelarNome} />
+                <Botao rotulo="Salvar nome" rotuloAcessivel={`Salvar nome da tag ${tag.nome}`} tamanho="pequeno" carregando={salvandoNome}
+                  desabilitado={ocupado && !salvandoNome} motivo="Aguarde salvar a outra mudança." aoTocar={aoSalvarNome} />
+              </View>
+            ) : null}
+          </View>
+          <Secao titulo="Cor da tag">
+            <CoresDaTag rotulo={`Cor da tag ${tag.nome}`} valor={tag.cor} nomeDaTag={tag.nome} ocupado={ocupado} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
+          </Secao>
+        </>
       ) : null}
-      {podeGerir ? (
-        <Secao titulo="Cor da tag">
-          <CoresDaTag rotulo={`Cor da tag ${tag.nome}`} valor={tag.cor} nomeDaTag={tag.nome} ocupado={ocupado} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
-        </Secao>
-      ) : null}
-      <ComoAparece tag={previa ? { ...tag, cor: previa } : tag} />
-      <AlunosDaTag tag={tag} />
-    </>
+      ver={<ComoAparece tag={previa ? { ...tag, cor: previa } : tag} />}
+      embaixo={<AlunosDaTag tag={tag} emDuas={emDuas} />} />
   );
 }
 
@@ -123,7 +144,7 @@ export function CorpoDaTag({ tag, podeGerir, campo, rascunho, erroDoNome, salvan
  * Até 10 alunos com a tag (todos, inativos também, como o link da linha) e "Ver todos", que abre Alunos com o filtro. A
  * chave muda com a tag e com a contagem: trocar de tag descarta a resposta da anterior (`useCarregar`).
  */
-function AlunosDaTag({ tag }: { tag: TagDaConsultoria }) {
+function AlunosDaTag({ tag, emDuas }: { tag: TagDaConsultoria; emDuas: boolean }) {
   const alunos = useCarregar(tag.totalAlunos > 0 ? `alunos-da-tag:${tag.id}:${tag.totalAlunos}` : null, () =>
     listarAlunos({ filtros: [['situacao', 'TODOS'], ['meus', 'false'], ['tag', tag.id]], tamanho: ALUNOS_NO_PAINEL_DA_TAG }));
   const pagina = alunos.dadosDeOutraChave ? undefined : alunos.dados;
@@ -135,9 +156,9 @@ function AlunosDaTag({ tag }: { tag: TagDaConsultoria }) {
       {pagina ? (
         <>
           {pagina.itens.length ? (
-            <View role="list" style={estilos.alunos}>
+            <View role="list" style={[estilos.alunos, emDuas ? estilos.alunosEmDuas : null]}>
               {pagina.itens.map((a) => (
-                <View key={a.id} role="listitem" style={estilos.aluno}>
+                <View key={a.id} role="listitem" style={[estilos.aluno, emDuas ? estilos.alunoEmDuas : null]}>
                   <IniciaisDePerfil nome={a.nome} tamanho={24} />
                   <View style={estilos.nomeDoAluno}><LinkTexto href={{ pathname: '/treinador/alunos/[id]', params: { id: a.id } }} texto={a.nome} /></View>
                   {a.ativo ? null : <Texto variante="pequeno">Inativo</Texto>}
@@ -153,11 +174,19 @@ function AlunosDaTag({ tag }: { tag: TagDaConsultoria }) {
 }
 
 const estilos = StyleSheet.create({
+  // O mesmo vão do corpo do `Cartao` e da folha entre as seções.
+  uma: { gap: espaco(2) },
+  duas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  metade: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   secao: { gap: espaco(1) },
   acoesDoNome: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espaco(1) },
   exemplo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   exemploTextos: { flexShrink: 1, minWidth: 0, gap: espaco(0.5) },
   alunos: { gap: espaco(0.5) },
+  // Painel largo: os até 10 alunos em duas colunas (metade da altura), na ordem de leitura linha a linha.
+  // Sem vão entre as colunas (o `gap` de `alunos` valeria nos dois sentidos e jogaria a segunda para baixo): o recuo é da célula.
+  alunosEmDuas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 0 },
+  alunoEmDuas: { width: '50%', paddingRight: espaco(2) },
   aluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 32 },
   nomeDoAluno: { flexShrink: 1, minWidth: 0 },
 });

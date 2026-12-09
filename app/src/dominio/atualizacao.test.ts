@@ -1,5 +1,5 @@
 import type { Atualizacao } from '../api/tipos';
-import { atrasoEmTexto, EXPLICACAO_DA_REVISAO, explicacaoDaRevisao, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from './atualizacao';
+import { atrasoEmTexto, EXPLICACAO_DA_REVISAO, explicacaoDaRevisao, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador, seloDaAtualizacaoDaPasta, dataDaAtualizacaoDaPasta } from './atualizacao';
 
 describe('datas da atualização iguais às do servidor', () => {
   it.each([['2026-10-05','NENHUMA',4,0],['2026-10-06','AVISO',3,0],['2026-10-07','AVISO',2,0],
@@ -202,5 +202,27 @@ describe('linha que explica a revisão', () => {
     expect(explicacaoDaRevisao(enviada, false)).toBeNull();
     expect(explicacaoDaRevisao({ ...enviada, enviadaEm: null }, true)).toBeNull();
     expect(explicacaoDaRevisao({ ...enviada, feedback: { texto: 'ok', em: '2026-10-10T10:00:00Z', editadoEm: null, naoLido: true } }, true)).toBeNull();
+  });
+});
+
+describe('cartão "Atualização do período" na folha da pasta', () => {
+  const base = { fase: 'NENHUMA' as const, dataAtualizacao: '2026-12-31', diasDeAtraso: 0, diasParaData: 23, atrasoAte: null };
+  it('o selo diz só o estado', () => {
+    expect(seloDaAtualizacaoDaPasta(base)).toEqual({ texto: 'Aguardando envio', tipo: 'neutro' });
+    expect(seloDaAtualizacaoDaPasta({ fase: 'ABERTA' })).toMatchObject({ texto: 'Aguardando envio' });
+    expect(seloDaAtualizacaoDaPasta({ fase: 'ATRASADA' })).toEqual({ texto: 'Atrasada', tipo: 'perigo' });
+    expect(seloDaAtualizacaoDaPasta({ fase: 'ENVIADA' })).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
+    expect(seloDaAtualizacaoDaPasta({ fase: 'REVISADA' })).toEqual({ texto: 'Revisada', tipo: 'sucesso' });
+  });
+  it('a data traz quanto falta enquanto o aluno não enviou', () => {
+    expect(dataDaAtualizacaoDaPasta(base)).toBe('31/12/2026 · em 23 dias');
+    expect(dataDaAtualizacaoDaPasta({ ...base, fase: 'ABERTA', diasParaData: 0 })).toBe('31/12/2026 · hoje');
+    expect(dataDaAtualizacaoDaPasta({ ...base, fase: 'ATRASADA', diasDeAtraso: 3, diasParaData: -3 }, '2027-01-03')).toBe('31/12/2026 · atrasada há 3 dias');
+    expect(dataDaAtualizacaoDaPasta({ ...base, fase: 'ABERTA', atrasoAte: '2027-01-05', diasParaData: 1 })).toBe('05/01/2027 · adiada · amanhã');
+  });
+  it('enviada ou revisada é só a data; sem data, vazio', () => {
+    expect(dataDaAtualizacaoDaPasta({ ...base, fase: 'ENVIADA', diasParaData: -1 })).toBe('31/12/2026');
+    expect(dataDaAtualizacaoDaPasta({ ...base, fase: 'REVISADA' })).toBe('31/12/2026');
+    expect(dataDaAtualizacaoDaPasta({ ...base, dataAtualizacao: '' })).toBe('');
   });
 });

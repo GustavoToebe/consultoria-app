@@ -18,8 +18,11 @@ import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
-/** Cada campo (nome, uso e interruptor) com 440 px ou mais; até 4 colunas (os 8 campos em duas linhas no ultrawide). */
-const COLUNAS_DOS_CAMPOS = colunasDe(440, espaco(3), 4);
+/**
+ * Cada campo (nome, uso e interruptor) com 300 px ou mais; até 4 colunas (os 8 campos em duas linhas no ultrawide). 300 e
+ * não 440: dentro de Configurações em 1280 e 1366 o cartão tem ~650 px, e numa coluna só o interruptor ficava a ~400 px do nome.
+ */
+const COLUNAS_DOS_CAMPOS = colunasDe(300, espaco(3), 4);
 
 /**
  * Campos fixos da página "Quero ser aluno" (D4 de `docs/planos/inscricao-com-perguntas-proprias.md`), no topo da aba

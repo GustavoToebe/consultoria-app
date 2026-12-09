@@ -6,7 +6,7 @@ import { rotuloAgendado } from '../dominio/liberacaoDePlano';
 import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, Users } from 'lucide-react-native';
 import { sobre } from '../ui/sobre';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
@@ -167,7 +167,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   const [filtrosDosRegistros, setFiltrosDosRegistros] = useState<FiltrosDeRegistros>(REGISTROS_SEM_FILTRO);
   const etapa = useEtapaDeFiltros({ valor: filtrosDosRegistros, limpo: REGISTROS_SEM_FILTRO, aoAplicar: setFiltrosDosRegistros });
   const [abertaAntes, setAbertaAntes] = useState(abertaId);
-  // "Novo …" da aba aberta: o botão mora na linha das abas e a folha do plano novo, no `CartaoPlanos` do tipo.
+  // "Novo …" da aba aberta: o botão mora no cabeçalho de "Planos desta pasta" e a folha do plano novo, no `CartaoPlanos` do tipo.
   const [novoTipo, setNovoTipo] = useState<TipoPlano | null>(null);
   if (abertaId !== abertaAntes) {
     setAbertaAntes(abertaId);
@@ -259,8 +259,8 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
     principal: !revisarNaFolha, podePublicarAlgo,
   });
   const comRodape = !etapa.aberta && publicacao.visivel;
-  const seletorDoQuestionario = (rotulo: string) => aberta ? (
-    <SeletorDeQuestionario rotulo={rotulo} valor={aberta.questionarioId} rotuloDoNulo="O mesmo do aluno" podeAlterar={pode('PASTA_ALTERAR')}
+  const seletorDoQuestionario = (rotulo: string, gatilho?: ComponentProps<typeof SeletorDeQuestionario>['gatilho']) => aberta ? (
+    <SeletorDeQuestionario rotulo={rotulo} valor={aberta.questionarioId} rotuloDoNulo="O mesmo do aluno" podeAlterar={pode('PASTA_ALTERAR')} gatilho={gatilho}
       aoEscolher={async (questionarioId) => { await escolherQuestionarioDaPasta(aberta.id, questionarioId); recarregar(); recarregarAtualizacoes(); }} />
   ) : null;
 
@@ -333,23 +333,23 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
           </View>
           <CartaoCicloNoPeriodo alunoId={alunoId} inicio={aberta.inicio} fim={aberta.fim} />
           {/* A atualização fecha o período e é o motivo de abrir a pasta: logo abaixo do topo. O questionário do período
-              (só vale para esta pasta; a atualização ainda aberta passa a usar o escolhido na hora) fica na linha do
-              "Abrir atualização". */}
+              (só vale para esta pasta; a atualização ainda aberta passa a usar o escolhido na hora) fica no próprio cartão,
+              na linha "Questionário", com o "Trocar questionário". */}
           {verAtualizacoes ? (
-            <AtualizacaoDaPasta atualizacao={daPasta(aberta.id)} carregando={!atualizacoes} destaque={revisarNaFolha}
-              aoAbrir={(a) => confirmar(() => { setAbertaId(null); router.push(caminhoAtualizacaoTreinador(a)); })}>
-              {seletorDoQuestionario('Questionário deste período')}
-            </AtualizacaoDaPasta>
+            <AtualizacaoDaPasta atualizacao={daPasta(aberta.id)} carregando={!atualizacoes} destaque={revisarNaFolha} herdaDoAluno={!aberta.questionarioId}
+              aoAbrir={(a) => confirmar(() => { setAbertaId(null); router.push(caminhoAtualizacaoTreinador(a)); })}
+              seletor={(gatilho) => seletorDoQuestionario('Questionário deste período', gatilho)} />
           ) : seletorDoQuestionario('Questionário')}
-          {/* Planos numa área só (bloco F): abas Treino | Dieta | Mobilidade com a contagem e, na mesma linha, o "+ Novo …"
-              da aba. A publicação mora no rodapé fixo da Folha, que só existe com alteração para publicar; aqui fica só o
+          {/* Planos numa área só (bloco F): abas Treino | Dieta | Mobilidade com a contagem; o "+ Novo …" da aba ativa fica no
+              cabeçalho do cartão, à direita do título, como as ações das outras folhas (08/12: na linha das abas ele encostava
+              na divisória). Cor de ação: é o que cria (tabela de botões); a altura e o raio são os dos outros. A publicação mora no rodapé fixo da Folha, que só existe com alteração para publicar; aqui fica só o
               resultado de uma tentativa que não publicou (erros por plano, avisos, conflito). */}
           {tiposVisiveis.length ? (
-            <Cartao titulo="Planos desta pasta" descricao="O aluno só vê o que está publicado.">
+            <Cartao titulo="Planos desta pasta" descricao="O aluno só vê o que está publicado."
+              acoes={podeCriarPlano(tipoAberto, pode, temFuncionalidade)
+                ? <Botao rotulo={rotuloDoNovoPlano(tipoAberto)} tipo="acao" Icone={Plus} aoTocar={() => setNovoTipo(tipoAberto)} /> : undefined}>
               <Abas key={aberta.id} abas={tiposVisiveis.map((t) => ({ valor: t, rotulo: ROTULO_DO_TIPO[t], contagem: contagemDoTipo(t) }))}
-                ativa={tipoAberto} aoMudar={setTipoDoPlano}
-                depois={podeCriarPlano(tipoAberto, pode, temFuncionalidade)
-                  ? <Botao rotulo={rotuloDoNovoPlano(tipoAberto)} tipo="acao" Icone={Plus} aoTocar={() => setNovoTipo(tipoAberto)} /> : undefined}>
+                ativa={tipoAberto} aoMudar={setTipoDoPlano}>
                 <CartaoPlanos key={tipoAberto} tipo={tipoAberto} alunoId={alunoId} pasta={aberta} geracao={geracao} carga={planosEmFoco.cargas[tipoAberto]} aoNavegar={() => setAbertaId(null)} aoMudarLiberacao={recarregar}
                   novo={{ aberto: novoTipo === tipoAberto, aoMudar: (v) => setNovoTipo(v ? tipoAberto : null) }} />
               </Abas>

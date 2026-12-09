@@ -136,6 +136,27 @@ export function statusAtualizacaoTreinador(a:Pick<AtualizacaoDaLista,'fase'|'dia
   return selo(comMaiuscula(emDias(a.diasParaData)),'neutro');
 }
 /**
+ * Cartão "Atualização do período" na folha da pasta: o selo diz só o estado (o prazo vai na linha da data). Os rótulos
+ * seguem os da tela de Atualizações ("Para revisar", "Revisada", o `curto` da fila); não enviada é "Aguardando envio", e vencida a "Atrasada".
+ */
+export function seloDaAtualizacaoDaPasta(a:Pick<Atualizacao,'fase'>) {
+  if(a.fase==='ENVIADA')return {texto:'Para revisar',tipo:'atencao' as const};
+  if(a.fase==='REVISADA')return {texto:'Revisada',tipo:'sucesso' as const};
+  if(a.fase==='ATRASADA')return {texto:'Atrasada',tipo:'perigo' as const};
+  return {texto:'Aguardando envio',tipo:'neutro' as const};
+}
+/**
+ * "31/12/2026 · em 23 dias": a data do período e, enquanto o aluno não enviou, quanto falta ("hoje", "atrasada há 3 dias").
+ * Com aviso de atraso vale a nova data (o prazo), como no selo da fila. Enviada ou revisada é só a data.
+ */
+export function dataDaAtualizacaoDaPasta(a:Pick<Atualizacao,'fase'|'dataAtualizacao'|'atrasoAte'|'diasParaData'|'diasDeAtraso'>, hoje:string=hojeIso()) {
+  if(!a.dataAtualizacao)return '';
+  if(a.fase==='ENVIADA'||a.fase==='REVISADA')return dataParaTela(a.dataAtualizacao);
+  const prazo=dataParaTela(prazoAtualizacao(a.dataAtualizacao,a.atrasoAte));
+  const quando=a.fase==='ATRASADA'?`atrasada ${atrasoEmTexto(a.diasDeAtraso,hoje)}`:emDias(a.diasParaData);
+  return `${prazo}${a.atrasoAte?' · adiada':''} · ${quando}`;
+}
+/**
  * Depois de "Adiada para": "hoje" ou "amanhã" (decididos pela diferença em dias) ou a data ("24/10", "02/01/2027" em outro ano).
  * "em 5 dias" ficaria "Adiada para em 5 dias".
  */

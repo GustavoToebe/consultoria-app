@@ -638,6 +638,20 @@ export const FORMATOS_E_LIMITES_COM_IMAGEM = 'PDF, DOCX, XLSX, CSV, JPG ou PNG �
 export const AVISO_DA_LEITURA_POR_IMAGEM =
   'JPG e PNG também são aceitos, até 900 KB cada. Um PDF com alguma página sem texto (escaneada) e os prints (JPG/PNG) são enviados inteiros ao provedor de IA para leitura. PDFs de evolução podem conter foto de corpo, que é dado sensível: não envie fotos de corpo.';
 
+/**
+ * Onde ficam as "Etapas da importação" pela faixa da área de conteúdo (`useFaixaDaTela`):
+ * - `linha`: os cinco números numa linha compacta no topo (abaixo da faixa larga);
+ * - `lateral`: a coluna de 360 px grudada ao rolar, com o botão da próxima etapa (faixa larga);
+ * - `topo`: o cartão das etapas ao lado do primeiro cartão, na mesma linha e com a mesma altura, e o resto na largura toda
+ *   (ultralarga, 08/12, regra "sem faixa vazia": a coluna curta deixava 440 × 960 px vazios embaixo dela em 3440 × 1440).
+ *   Aqui o botão da próxima etapa volta para os cartões, como na `linha`.
+ */
+export type ArranjoDasEtapas = 'linha' | 'lateral' | 'topo';
+
+export function arranjoDasEtapas(faixa: 'compacta' | 'normal' | 'larga' | 'ultralarga'): ArranjoDasEtapas {
+  return faixa === 'ultralarga' ? 'topo' : faixa === 'larga' ? 'lateral' : 'linha';
+}
+
 /** As cinco etapas da importação, com a linha curta que aparece antes de começar. */
 export const ETAPAS_DA_IMPORTACAO = [
   { titulo: 'Enviar arquivos ou texto', linha: 'PDF, DOCX, planilhas ou texto colado.' },

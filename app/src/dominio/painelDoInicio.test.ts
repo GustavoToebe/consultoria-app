@@ -1020,6 +1020,60 @@ describe('cartões não vazam nomes de alunos', () => {
   });
 });
 
+describe('listas com nomes na tela alta e larga (D7 de 08/12)', () => {
+  const devedor = { alunoId: 'a9', alunoNome: 'Aluno Nove', totalCentavos: 45050, cobrancasEmAberto: 3, maiorAtrasoDias: 12, cobrancaMaisAntigaId: 'c9', ultimoLembreteEm: null };
+  const revisar = fontePronta({ total: 3, itens: [{ id: 'at1', pastaId: 'p1', alunoId: 'a1', nomeAluno: 'Aluno Um', dataAtualizacao: '2026-10-28', fase: 'ENVIADA' as const, diasParaData: 0, diasDeAtraso: 0, atrasoAte: null }] });
+  const comLista = fontes({ revisar, inadimplentes: fontePronta(inadimplentes({ itens: [devedor], total: 1 })) });
+
+  it('sem linhas (1280, 1920, celular): nenhuma lista e o pedido de "Para revisar" não sai', () => {
+    expect(consultasDoBloco('atualizacoes', ctxCom(), opcoes()).map((c) => c.fonte)).toEqual(['painel']);
+    expect(consultasDoBloco('atualizacoes', ctxCom(), opcoes({ linhas: 0 })).map((c) => c.fonte)).toEqual(['painel']);
+    for (const id of ['atualizacoes', 'treinos', 'pastas', 'financeiro'] as const) expect(bloco(id, comLista).lista).toBeNull();
+  });
+
+  it('com linhas: "Para revisar" pede a página no Todos/Meus do bloco', () => {
+    expect(consultasDoBloco('atualizacoes', ctxCom(), opcoes({ linhas: 5, meus: true }))).toEqual([{ fonte: 'painel', meus: true, dias: 7 }, { fonte: 'revisar', meus: true }]);
+    expect(chaveDaConsulta({ fonte: 'revisar', meus: false })).toBe('revisar:todos');
+    // Sem a permissão das atualizações o bloco nem existe, e nada sai.
+    expect(consultasDoBloco('atualizacoes', ctxCom(TODAS.filter((p) => p !== 'ATUALIZACAO_LER')), opcoes({ linhas: 5 }))).toEqual([]);
+  });
+
+  it('os quatro blocos listam os nomes, com "Ver todos (N)" só quando sobra', () => {
+    const o = { linhas: 1 };
+    const at = bloco('atualizacoes', comLista, ctxCom(), o).lista!;
+    expect(at.itens.map((i) => i.nome)).toEqual(['Aluno Um']);
+    expect(at.verTodos).toEqual({ rotulo: 'Ver todos (3)', destino: { tipo: 'endereco', href: '/treinador/atualizacoes?situacao=PARA_REVISAR' } });
+    const tr = bloco('treinos', comLista, ctxCom(), o).lista!;
+    expect(tr).toMatchObject({ rotulo: 'Sem registro há 7 dias', verTodos: { rotulo: 'Ver todos (2)', destino: { tipo: 'folha', folha: 'semRegistro' } } });
+    expect(tr.itens.map((i) => i.href)).toEqual(['/treinador/alunos/a1']);
+    expect(bloco('pastas', comLista, ctxCom(), o).lista).toMatchObject({ rotulo: 'A renovar em 7 dias', verTodos: { rotulo: 'Ver todos (2)', destino: { tipo: 'folha', folha: 'pastasARenovar' } } });
+    const fi = bloco('financeiro', comLista, ctxCom(), o).lista!;
+    expect(fi).toMatchObject({ rotulo: 'Com cobrança vencida', verTodos: null });
+    expect(fi.itens).toEqual([expect.objectContaining({ nome: 'Aluno Nove', direita: '12 dias' })]);
+    // Sem valor por aluno na lista do Início.
+    expect(JSON.stringify(fi)).not.toContain('450');
+  });
+
+  it('o cartão segue só com contagens: os nomes ficam só na lista', () => {
+    const b = bloco('treinos', comLista, ctxCom(), { linhas: 5 });
+    expect(JSON.stringify(b.cartoes)).not.toContain('Aluno Um');
+    expect(b.lista?.itens.map((i) => i.nome)).toEqual(['Aluno Um', 'Aluno Dois']);
+  });
+
+  it('sem ALUNO_LER não há o cartão Vencidas nem a lista de quem deve', () => {
+    expect(bloco('financeiro', comLista, ctxCom(TODAS.filter((p) => p !== 'ALUNO_LER')), { linhas: 5 }).lista).toBeNull();
+  });
+
+  it('"Para revisar" carregando segura o bloco (a altura medida já inclui a lista); falhou não derruba os cartões', () => {
+    expect(bloco('atualizacoes', fontes({ revisar: FONTE_CARREGANDO }), ctxCom(), { linhas: 5 })).toMatchObject({ carregando: true, lista: null });
+    const falhou = bloco('atualizacoes', fontes({ revisar: FONTE_FALHOU }), ctxCom(), { linhas: 5 });
+    expect(falhou).toMatchObject({ carregando: false, falhou: false, lista: { falhou: true, itens: [] } });
+    expect(cartaoDe(falhou, 'atualizacoes.paraRevisar').estado).toBe('valor');
+    // Ninguém para revisar: sem lista (o cartão já diz 0).
+    expect(bloco('atualizacoes', fontes({ revisar: fontePronta({ total: 0, itens: [] }) }), ctxCom(), { linhas: 5 }).lista).toBeNull();
+  });
+});
+
 describe('inicioSemAlunos', () => {
   it('sem alunos ativos nem inativos no painel de Todos', () => {
     expect(inicioSemAlunos({ alunosAtivos: 0, alunosInativos: 0 })).toBe(true);

@@ -3,7 +3,7 @@ import { cargaComum, type Volume } from './etapas';
 import { DIAS_SEMANA } from './editorTreino';
 import { diaDaSemanaIso, somarDias } from './formatos';
 import { nomeComDia } from './semana';
-import { serieEntraNosTotais, serieMarcada, volumeDasSeries, type TotaisContam } from './totaisDoTreino';
+import { contaNosTotais, serieEntraNosTotais, serieMarcada, volumeDasSeries, type TotaisContam } from './totaisDoTreino';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -246,11 +246,14 @@ function temCargasDiferentes(s: SerieFeita): boolean {
 /**
  * Volume de carga registrado num exercício (carga × repetições, etapa por etapa), para a linha do histórico. `null` quando
  * o exercício é sem carga ou nada tem número; `completo: false` = faltou carga ou repetição em alguma parte feita, e o
- * valor é só um subtotal. Com `SO_TRABALHO`, aquecimento e preparação ficam fora (papel do `tipo` na `metodologia` da
- * versão executada: `totaisDoTreino`). Série com algo registrado: por etapa, ao menos uma feita (a parcial entra).
+ * valor é só um subtotal. Por padrão (reunião de 08/12, a mesma regra de `volumeDaSessao`) aquecimento e preparação ficam
+ * fora: vale o `papel` que o servidor grava na série feita e, sem ele (histórico de cache antigo), o papel do `tipo` na
+ * `metodologia` da versão executada (`totaisDoTreino`); sem nenhum dos dois a série conta. `opcao: 'TODAS'` soma tudo.
+ * Série com algo registrado: por etapa, ao menos uma feita (a parcial entra).
  */
-export function volumeDoExercicio(series: readonly SerieFeita[], metodologia?: Configuracao | null, opcao: TotaisContam = 'TODAS'): Volume | null {
-  return volumeDasSeries(series.filter((s) => s.unidade !== 'nenhuma' && serieEntraNosTotais(s.tipo, metodologia, opcao)));
+export function volumeDoExercicio(series: readonly SerieFeita[], metodologia?: Configuracao | null, opcao: TotaisContam = 'SO_TRABALHO'): Volume | null {
+  const entra = (s: SerieFeita) => (s.papel !== undefined ? contaNosTotais(s.papel, opcao) : serieEntraNosTotais(s.tipo, metodologia, opcao));
+  return volumeDasSeries(series.filter((s) => s.unidade !== 'nenhuma' && entra(s)));
 }
 
 /** "Volume de carga: 1240 kg" ou "Volume de carga: subtotal de 800 kg (faltou carga ou repetição)". */

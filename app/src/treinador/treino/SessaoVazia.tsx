@@ -1,16 +1,18 @@
-import { HeartPulse, Moon, NotebookTabs, Plus } from 'lucide-react-native';
+import { Footprints, HeartPulse, Moon, NotebookTabs, Plus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { EstadoDaSessao } from '../../dominio/editorDeTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { Texto } from '../../ui/Texto';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 
 /**
  * Sessão sem exercício (`estadoDaSessao`): no treino e nos acessórios, o convite "Monte esta sessão" com as três ações
- * (o exercício é a principal); no dia de descanso, só a frase do que ele é, sem convite nem erro. No lugar da lista e do
- * editor vazios lado a lado e do resumo de zeros (10/11).
+ * (o exercício é a principal); no dia de descanso, só a frase do que ele é, sem convite nem erro; no descanso ativo, a frase
+ * e a única ação que ele aceita, "Adicionar cardio" (C01, 08/12). No lugar da lista e do editor vazios lado a lado e do
+ * resumo de zeros (10/11).
  */
 export function SessaoVazia({ estado, aoNovoExercicio, aoNovoCardio, aoAbrirModelos }: {
   estado: Exclude<EstadoDaSessao, 'preenchida'>;
@@ -20,6 +22,17 @@ export function SessaoVazia({ estado, aoNovoExercicio, aoNovoCardio, aoAbrirMode
   aoAbrirModelos?: () => void;
 }) {
   const { cores, bordas } = useTema();
+  if (estado === 'descansoAtivo') {
+    return (
+      <View style={[estilos.ativo, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
+        <View style={estilos.descansoLinha}>
+          <Footprints size={18} color={cores.textoSuave} />
+          <Texto variante="suave" style={estilos.flexivel}>Descanso ativo: esta sessão não leva exercícios de musculação. Adicione um cardio ou, para treinar neste dia, troque o tipo em “Editar sessão”.</Texto>
+        </View>
+        <View style={estilos.acao}><Botao rotulo="Adicionar cardio" tipo="acao" Icone={HeartPulse} aoTocar={aoNovoCardio} /></View>
+      </View>
+    );
+  }
   if (estado === 'descanso') {
     return (
       <View style={[estilos.descanso, { borderColor: cores.borda, borderWidth: bordas.item, backgroundColor: cores.superficie2 }]}>
@@ -40,5 +53,8 @@ export function SessaoVazia({ estado, aoNovoExercicio, aoNovoCardio, aoAbrirMode
 
 const estilos = StyleSheet.create({
   descanso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), padding: espaco(1.5), borderRadius: RAIO },
+  ativo: { gap: espaco(1.5), padding: espaco(1.5), borderRadius: RAIO },
+  descansoLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  acao: { alignItems: 'flex-start' },
   flexivel: { flexShrink: 1 },
 });

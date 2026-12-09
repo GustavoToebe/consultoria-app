@@ -136,16 +136,19 @@ export function primeiraPendencia(conteudo: Pick<ConteudoTreino, 'sessoes'>, err
   return base;
 }
 
-export type EstadoDaSessao = 'vazia' | 'descanso' | 'preenchida';
+export type EstadoDaSessao = 'vazia' | 'descanso' | 'descansoAtivo' | 'preenchida';
 
 /**
- * Para decidir o convite "Monte esta sessão". Com exercício, `preenchida`; sem exercício, dia de descanso (`DESCANSO`,
- * `DESCANSO_ATIVO`) é `descanso`, nunca vazio nem erro; o resto (`TREINO` e `ACESSORIOS`) é `vazia`. Só o treino sem
- * exercício é erro na validação ("Sessão de treino sem exercício."); acessórios vazios são só o convite.
+ * Para decidir o convite "Monte esta sessão". Com exercício, `preenchida`; sem exercício, `DESCANSO` é `descanso` (só a
+ * frase) e `DESCANSO_ATIVO` é `descansoAtivo` (a frase e "Adicionar cardio"), nunca vazio nem erro; o resto (`TREINO` e
+ * `ACESSORIOS`) é `vazia`. Só o treino sem exercício é erro na validação ("Sessão de treino sem exercício."); acessórios
+ * vazios são só o convite.
  */
 export function estadoDaSessao(sessao: Pick<Sessao, 'tipo' | 'exercicios'>): EstadoDaSessao {
   if (sessao.exercicios.length > 0) return 'preenchida';
-  return sessao.tipo === 'DESCANSO' || sessao.tipo === 'DESCANSO_ATIVO' ? 'descanso' : 'vazia';
+  if (sessao.tipo === 'DESCANSO') return 'descanso';
+  if (sessao.tipo === 'DESCANSO_ATIVO') return 'descansoAtivo';
+  return 'vazia';
 }
 
 const NOME_DA_VARIACAO: Record<CampoComVariacao, string> = { repeticoes: 'repetições', descanso: 'descanso', esforco: 'RIR', carga: 'carga' };

@@ -37,6 +37,12 @@ export const visaoDoParametro = (valor: string | string[] | undefined, temPod: b
 export const filtroNaAba = (filtro: FiltroDoMural, aba: AbaDoMural): FiltroDoMural =>
   filtro.tipo && !TIPOS[aba].includes(filtro.tipo) ? { ...filtro, tipo: null } : filtro;
 
+/**
+ * Com os dois murais na tela (equipe em tela larga, `dominio/arranjoDoMuralDaEquipe`) o filtro vale como foi escolhido, e o
+ * tipo dele só existe num dos murais: o outro não tem publicação desse tipo (fica vazio, com "Limpar filtros").
+ */
+export const tipoForaDaAba = (filtro: FiltroDoMural, aba: AbaDoMural): boolean => !!filtro.tipo && !TIPOS[aba].includes(filtro.tipo);
+
 /** "Todos" e os tipos da aba, na ordem da tela. */
 export const opcoesDoTipoNaAba = (aba: AbaDoMural) =>
   opcoesDoTipoDoMural().filter((o) => o.valor === null || TIPOS[aba].includes(o.valor));

@@ -29,6 +29,7 @@ import {
   type ErrosOvertrainingPay,
   type EstadoFormularioOvertrainingPay,
 } from '../../dominio/overtrainingPay';
+import { secoesLadoALado } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -46,9 +47,15 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { LinhaDeOpcao } from './AjustesDaAba';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
 import { FolhaCobrancaTeste } from './FolhaCobrancaTeste';
+
+/** Documento e nome do titular só dividem a linha quando cada um fica com ao menos isto (só com as seções lado a lado). */
+const MINIMO_DO_CAMPO_LARGO = 400;
+/** Base maior que qualquer linha: um campo por linha, como sempre foi na coluna única (a mesma árvore, só a base muda). */
+const UM_POR_LINHA = 100_000;
 
 interface Props {
   dados: OvertrainingPayConfigResponse;
@@ -59,15 +66,20 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   /** Vai no `Cartao`: o corpo acompanha o cartão esticado (`style`). */
   preencher?: boolean;
+  /** Nas três colunas da aba as seções podem ficar lado a lado (pela largura medida do corpo); na coluna única, nunca (D6). */
+  abreColunas: boolean;
 }
 
 /**
  * Cartão de homologação e conta de repasse do Overtraining Pay (Prancha 2).
  * Recebe `key={dados.versao ?? 'novo'}` do pai para reinicializar o estado sem `setState` em `useEffect`.
  */
-export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoRecarregar, style, preencher }: Props) {
+export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoRecarregar, style, preencher, abreColunas }: Props) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  // Medido no próprio corpo do cartão (nunca na janela): o cartão muda de largura com as colunas da aba.
+  const { largura: larguraDoCorpo, aoMedir } = useFaixaDeLargura();
+  const emColunas = secoesLadoALado(larguraDoCorpo, abreColunas);
 
   const [estado, setEstado] = useState<EstadoFormularioOvertrainingPay>(() => estadoInicialOvertrainingPay(dados));
   const [rendaTexto, setRendaTexto] = useState(() => (
@@ -305,250 +317,257 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
 
         {podeAlterar ? (
           <View style={estilos.formulario}>
-            {/* 1. Titular / Emissor */}
-            <View style={estilos.secao}>
-              <Texto variante="secao">1. Titular da conta</Texto>
-              <Escolha
-                rotulo="Tipo de cadastro"
-                valor={estado.tipoPessoa}
-                opcoes={[...OPCOES_TIPO_PESSOA]}
-                aoMudar={(tipoPessoa) => {
-                  mudar({ tipoPessoa, documento: '' });
-                  setErros((e) => ({ ...e, documento: undefined }));
-                }}
-              />
-              {estado.documentoJaSalvo && !trocandoDoc ? (
-                <View style={estilos.blocoMascarado}>
-                  <CampoLeitura
-                    rotulo={estado.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF'}
-                    valor={dados.documentoMascarado ?? SEM_DADO}
-                  />
-                  <LinhaDeAcoes>
-                    <Botao
-                      rotulo="Alterar documento"
-                      tipo="secundario"
-                      aoTocar={() => setTrocandoDoc(true)}
-                    />
-                  </LinhaDeAcoes>
-                </View>
-              ) : (
-                <View style={estilos.blocoMascarado}>
-                  <Campo
-                    {...semPreencher('documento-do-titular')}
-                    rotulo={estado.tipoPessoa === 'PJ' ? 'CNPJ do titular' : 'CPF do titular'}
-                    valor={estado.documento}
-                    aoMudar={(t) => {
-                      mudar({ documento: formatarDocumentoTitular(estado.tipoPessoa, t) });
-                      setErros((e) => ({ ...e, documento: undefined }));
-                    }}
-                    erro={erros.documento ?? null}
-                    keyboardType={estado.tipoPessoa === 'PF' ? 'number-pad' : 'default'}
-                    maxLength={18}
-                  />
-                  {estado.documentoJaSalvo ? (
-                    <LinhaDeAcoes>
-                      <Botao
-                        rotulo="Manter documento salvo"
-                        tipo="fantasma"
-                        aoTocar={() => {
-                          setTrocandoDoc(false);
-                          mudar({ documento: '' });
-                        }}
+            {/* Titular e conta de repasse: lado a lado quando o cartão comporta duas seções (2560 e 3440), senão uma embaixo da
+                outra. A mesma árvore nos dois arranjos: só o estilo muda, os campos não remontam. */}
+            <View onLayout={aoMedir} style={[estilos.secoes, emColunas ? estilos.secoesLado : null]}>
+              {/* 1. Titular / Emissor */}
+              <View style={[estilos.secao, emColunas ? estilos.metade : null]}>
+                <Texto variante="secao">1. Titular da conta</Texto>
+                <Escolha
+                  rotulo="Tipo de cadastro"
+                  valor={estado.tipoPessoa}
+                  opcoes={[...OPCOES_TIPO_PESSOA]}
+                  aoMudar={(tipoPessoa) => {
+                    mudar({ tipoPessoa, documento: '' });
+                    setErros((e) => ({ ...e, documento: undefined }));
+                  }}
+                />
+                {/* Documento e nome lado a lado só com as seções lado a lado e espaço para dois campos de 400 (cartão muito largo, 3440). */}
+                <CamposEmLinha minimo={emColunas ? MINIMO_DO_CAMPO_LARGO : UM_POR_LINHA}>
+                  {estado.documentoJaSalvo && !trocandoDoc ? (
+                    <View style={estilos.blocoMascarado}>
+                      <CampoLeitura
+                        rotulo={estado.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF'}
+                        valor={dados.documentoMascarado ?? SEM_DADO}
                       />
-                    </LinhaDeAcoes>
-                  ) : null}
-                </View>
-              )}
+                      <LinhaDeAcoes>
+                        <Botao
+                          rotulo="Alterar documento"
+                          tipo="secundario"
+                          aoTocar={() => setTrocandoDoc(true)}
+                        />
+                      </LinhaDeAcoes>
+                    </View>
+                  ) : (
+                    <View style={estilos.blocoMascarado}>
+                      <Campo
+                        {...semPreencher('documento-do-titular')}
+                        rotulo={estado.tipoPessoa === 'PJ' ? 'CNPJ do titular' : 'CPF do titular'}
+                        valor={estado.documento}
+                        aoMudar={(t) => {
+                          mudar({ documento: formatarDocumentoTitular(estado.tipoPessoa, t) });
+                          setErros((e) => ({ ...e, documento: undefined }));
+                        }}
+                        erro={erros.documento ?? null}
+                        keyboardType={estado.tipoPessoa === 'PF' ? 'number-pad' : 'default'}
+                        maxLength={18}
+                      />
+                      {estado.documentoJaSalvo ? (
+                        <LinhaDeAcoes>
+                          <Botao
+                            rotulo="Manter documento salvo"
+                            tipo="fantasma"
+                            aoTocar={() => {
+                              setTrocandoDoc(false);
+                              mudar({ documento: '' });
+                            }}
+                          />
+                        </LinhaDeAcoes>
+                      ) : null}
+                    </View>
+                  )}
 
-              <Campo
-                rotulo={estado.tipoPessoa === 'PJ' ? 'Razão social' : 'Nome completo do titular'}
-                valor={estado.nomeTitular}
-                aoMudar={(nomeTitular) => {
-                  mudar({ nomeTitular });
-                  setErros((e) => ({ ...e, nomeTitular: undefined }));
-                }}
-                erro={erros.nomeTitular ?? null}
-                maxLength={120}
-              />
-
-              <CamposEmLinha minimo={220}>
-                <Campo
-                  rotulo="E-mail financeiro"
-                  valor={estado.emailFinanceiro}
-                  aoMudar={(emailFinanceiro) => {
-                    mudar({ emailFinanceiro });
-                    setErros((e) => ({ ...e, emailFinanceiro: undefined }));
-                  }}
-                  erro={erros.emailFinanceiro ?? null}
-                  keyboardType="email-address"
-                  inputMode="email"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  maxLength={160}
-                />
-                <Campo
-                  rotulo="Telefone"
-                  valor={estado.telefone}
-                  placeholder={dados.telefoneMascarado ?? '(45) 99999-8888'}
-                  ajuda={dados.telefoneMascarado ? `Salvo: ${dados.telefoneMascarado}. Deixe em branco para manter.` : 'Celular com DDD.'}
-                  aoMudar={(t) => {
-                    mudar({ telefone: formatarTelefoneTitular(t) });
-                    setErros((e) => ({ ...e, telefone: undefined }));
-                  }}
-                  erro={erros.telefone ?? null}
-                  keyboardType="phone-pad"
-                  inputMode="tel"
-                  maxLength={20}
-                />
-              </CamposEmLinha>
-
-              <CamposEmLinha minimo={220}>
-                <Campo
-                  rotulo="CEP"
-                  valor={estado.cep}
-                  aoMudar={(t) => {
-                    mudar({ cep: formatarCep(t) });
-                    setErros((e) => ({ ...e, cep: undefined }));
-                  }}
-                  erro={erros.cep ?? null}
-                  keyboardType="number-pad"
-                  inputMode="numeric"
-                  maxLength={9}
-                />
-                <CampoMoeda
-                  rotulo={estado.tipoPessoa === 'PJ' ? 'Faturamento mensal aproximado' : 'Renda mensal aproximada'}
-                  texto={rendaTexto}
-                  aoMudar={mudarRenda}
-                  erro={erros.rendaMensalCentavos ?? null}
-                  mascara
-                />
-              </CamposEmLinha>
-
-              <Campo
-                rotulo="Endereço completo"
-                valor={estado.enderecoResumo}
-                ajuda="Rua, número, bairro, cidade e UF."
-                aoMudar={(enderecoResumo) => {
-                  mudar({ enderecoResumo });
-                  setErros((e) => ({ ...e, enderecoResumo: undefined }));
-                }}
-                erro={erros.enderecoResumo ?? null}
-                maxLength={200}
-              />
-            </View>
-
-            {/* 2. Conta Bancária de Repasse */}
-            <View style={estilos.secao}>
-              <Texto variante="secao">2. Conta bancária de repasse</Texto>
-              <EscolhaSuspensa
-                rotulo="Banco"
-                valor={estado.bancoSelecionado}
-                opcoes={OPCOES_DE_BANCO}
-                rotuloDaBusca="Buscar banco pelo nome ou código"
-                textoVazio="Nenhum banco encontrado."
-                aoMudar={(bancoSelecionado) => {
-                  mudar({ bancoSelecionado });
-                  setErros((e) => ({ ...e, bancoCodigo: undefined, bancoNome: undefined }));
-                }}
-              />
-              {estado.bancoSelecionado === CODIGO_OUTRO_BANCO ? (
-                <CamposEmLinha minimo={200}>
                   <Campo
-                    rotulo="Código do banco (3 dígitos)"
-                    valor={estado.bancoCodigoCustom}
-                    aoMudar={(t) => {
-                      mudar({ bancoCodigoCustom: t.replace(/\D/g, '').slice(0, 3) });
-                      setErros((e) => ({ ...e, bancoCodigo: undefined }));
+                    rotulo={estado.tipoPessoa === 'PJ' ? 'Razão social' : 'Nome completo do titular'}
+                    valor={estado.nomeTitular}
+                    aoMudar={(nomeTitular) => {
+                      mudar({ nomeTitular });
+                      setErros((e) => ({ ...e, nomeTitular: undefined }));
                     }}
-                    erro={erros.bancoCodigo ?? null}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    maxLength={3}
-                  />
-                  <Campo
-                    rotulo="Nome do banco"
-                    valor={estado.bancoNomeCustom}
-                    aoMudar={(bancoNomeCustom) => {
-                      mudar({ bancoNomeCustom });
-                      setErros((e) => ({ ...e, bancoNome: undefined }));
-                    }}
-                    erro={erros.bancoNome ?? null}
-                    maxLength={80}
+                    erro={erros.nomeTitular ?? null}
+                    maxLength={120}
                   />
                 </CamposEmLinha>
-              ) : null}
 
-              <Escolha
-                rotulo="Tipo de conta"
-                valor={estado.tipoConta}
-                opcoes={[...OPCOES_TIPO_CONTA]}
-                aoMudar={(tipoConta) => mudar({ tipoConta })}
-              />
+                <CamposEmLinha minimo={220}>
+                  <Campo
+                    rotulo="E-mail financeiro"
+                    valor={estado.emailFinanceiro}
+                    aoMudar={(emailFinanceiro) => {
+                      mudar({ emailFinanceiro });
+                      setErros((e) => ({ ...e, emailFinanceiro: undefined }));
+                    }}
+                    erro={erros.emailFinanceiro ?? null}
+                    keyboardType="email-address"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={160}
+                  />
+                  <Campo
+                    rotulo="Telefone"
+                    valor={estado.telefone}
+                    placeholder={dados.telefoneMascarado ?? '(45) 99999-8888'}
+                    ajuda={dados.telefoneMascarado ? `Salvo: ${dados.telefoneMascarado}. Deixe em branco para manter.` : 'Celular com DDD.'}
+                    aoMudar={(t) => {
+                      mudar({ telefone: formatarTelefoneTitular(t) });
+                      setErros((e) => ({ ...e, telefone: undefined }));
+                    }}
+                    erro={erros.telefone ?? null}
+                    keyboardType="phone-pad"
+                    inputMode="tel"
+                    maxLength={20}
+                  />
+                </CamposEmLinha>
 
-              {estado.agenciaJaSalva && estado.contaJaSalva && !trocandoBancoDados ? (
-                <View style={estilos.blocoMascarado}>
-                  <CamposEmLinha minimo={160}>
-                    <CampoLeitura rotulo="Agência" valor={dados.agenciaMascarada ?? SEM_DADO} />
-                    <CampoLeitura rotulo="Conta com dígito" valor={dados.contaMascarada ?? SEM_DADO} />
-                  </CamposEmLinha>
-                  <LinhaDeAcoes>
-                    <Botao
-                      rotulo="Alterar agência e conta"
-                      tipo="secundario"
-                      aoTocar={() => setTrocandoBancoDados(true)}
-                    />
-                  </LinhaDeAcoes>
-                </View>
-              ) : (
-                <View style={estilos.blocoMascarado}>
+                <CamposEmLinha minimo={220}>
+                  <Campo
+                    rotulo="CEP"
+                    valor={estado.cep}
+                    aoMudar={(t) => {
+                      mudar({ cep: formatarCep(t) });
+                      setErros((e) => ({ ...e, cep: undefined }));
+                    }}
+                    erro={erros.cep ?? null}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    maxLength={9}
+                  />
+                  <CampoMoeda
+                    rotulo={estado.tipoPessoa === 'PJ' ? 'Faturamento mensal aproximado' : 'Renda mensal aproximada'}
+                    texto={rendaTexto}
+                    aoMudar={mudarRenda}
+                    erro={erros.rendaMensalCentavos ?? null}
+                    mascara
+                  />
+                </CamposEmLinha>
+
+                <Campo
+                  rotulo="Endereço completo"
+                  valor={estado.enderecoResumo}
+                  ajuda="Rua, número, bairro, cidade e UF."
+                  aoMudar={(enderecoResumo) => {
+                    mudar({ enderecoResumo });
+                    setErros((e) => ({ ...e, enderecoResumo: undefined }));
+                  }}
+                  erro={erros.enderecoResumo ?? null}
+                  maxLength={200}
+                />
+              </View>
+
+              {/* 2. Conta Bancária de Repasse */}
+              <View style={[estilos.secao, emColunas ? estilos.metade : null]}>
+                <Texto variante="secao">2. Conta bancária de repasse</Texto>
+                <EscolhaSuspensa
+                  rotulo="Banco"
+                  valor={estado.bancoSelecionado}
+                  opcoes={OPCOES_DE_BANCO}
+                  rotuloDaBusca="Buscar banco pelo nome ou código"
+                  textoVazio="Nenhum banco encontrado."
+                  aoMudar={(bancoSelecionado) => {
+                    mudar({ bancoSelecionado });
+                    setErros((e) => ({ ...e, bancoCodigo: undefined, bancoNome: undefined }));
+                  }}
+                />
+                {estado.bancoSelecionado === CODIGO_OUTRO_BANCO ? (
                   <CamposEmLinha minimo={200}>
                     <Campo
-                      rotulo="Agência (sem dígito)"
-                      valor={estado.agencia}
+                      rotulo="Código do banco (3 dígitos)"
+                      valor={estado.bancoCodigoCustom}
                       aoMudar={(t) => {
-                        mudar({ agencia: t.replace(/\D/g, '').slice(0, 6) });
-                        setErros((e) => ({ ...e, agencia: undefined }));
+                        mudar({ bancoCodigoCustom: t.replace(/\D/g, '').slice(0, 3) });
+                        setErros((e) => ({ ...e, bancoCodigo: undefined }));
                       }}
-                      erro={erros.agencia ?? null}
+                      erro={erros.bancoCodigo ?? null}
                       keyboardType="number-pad"
                       inputMode="numeric"
-                      maxLength={6}
+                      maxLength={3}
                     />
                     <Campo
-                      rotulo="Conta com dígito"
-                      valor={estado.conta}
-                      placeholder="123456-7"
-                      aoMudar={(t) => {
-                        mudar({ conta: t.replace(/[^0-9A-Za-z-]/g, '').slice(0, 16) });
-                        setErros((e) => ({ ...e, conta: undefined }));
+                      rotulo="Nome do banco"
+                      valor={estado.bancoNomeCustom}
+                      aoMudar={(bancoNomeCustom) => {
+                        mudar({ bancoNomeCustom });
+                        setErros((e) => ({ ...e, bancoNome: undefined }));
                       }}
-                      erro={erros.conta ?? null}
-                      maxLength={16}
+                      erro={erros.bancoNome ?? null}
+                      maxLength={80}
                     />
                   </CamposEmLinha>
-                  {estado.agenciaJaSalva && estado.contaJaSalva ? (
+                ) : null}
+
+                <Escolha
+                  rotulo="Tipo de conta"
+                  valor={estado.tipoConta}
+                  opcoes={[...OPCOES_TIPO_CONTA]}
+                  aoMudar={(tipoConta) => mudar({ tipoConta })}
+                />
+
+                {estado.agenciaJaSalva && estado.contaJaSalva && !trocandoBancoDados ? (
+                  <View style={estilos.blocoMascarado}>
+                    <CamposEmLinha minimo={160}>
+                      <CampoLeitura rotulo="Agência" valor={dados.agenciaMascarada ?? SEM_DADO} />
+                      <CampoLeitura rotulo="Conta com dígito" valor={dados.contaMascarada ?? SEM_DADO} />
+                    </CamposEmLinha>
                     <LinhaDeAcoes>
                       <Botao
-                        rotulo="Manter agência e conta salvas"
-                        tipo="fantasma"
-                        aoTocar={() => {
-                          setTrocandoBancoDados(false);
-                          mudar({ agencia: '', conta: '' });
-                        }}
+                        rotulo="Alterar agência e conta"
+                        tipo="secundario"
+                        aoTocar={() => setTrocandoBancoDados(true)}
                       />
                     </LinhaDeAcoes>
-                  ) : null}
-                </View>
-              )}
+                  </View>
+                ) : (
+                  <View style={estilos.blocoMascarado}>
+                    <CamposEmLinha minimo={200}>
+                      <Campo
+                        rotulo="Agência (sem dígito)"
+                        valor={estado.agencia}
+                        aoMudar={(t) => {
+                          mudar({ agencia: t.replace(/\D/g, '').slice(0, 6) });
+                          setErros((e) => ({ ...e, agencia: undefined }));
+                        }}
+                        erro={erros.agencia ?? null}
+                        keyboardType="number-pad"
+                        inputMode="numeric"
+                        maxLength={6}
+                      />
+                      <Campo
+                        rotulo="Conta com dígito"
+                        valor={estado.conta}
+                        placeholder="123456-7"
+                        aoMudar={(t) => {
+                          mudar({ conta: t.replace(/[^0-9A-Za-z-]/g, '').slice(0, 16) });
+                          setErros((e) => ({ ...e, conta: undefined }));
+                        }}
+                        erro={erros.conta ?? null}
+                        maxLength={16}
+                      />
+                    </CamposEmLinha>
+                    {estado.agenciaJaSalva && estado.contaJaSalva ? (
+                      <LinhaDeAcoes>
+                        <Botao
+                          rotulo="Manter agência e conta salvas"
+                          tipo="fantasma"
+                          aoTocar={() => {
+                            setTrocandoBancoDados(false);
+                            mudar({ agencia: '', conta: '' });
+                          }}
+                        />
+                      </LinhaDeAcoes>
+                    ) : null}
+                  </View>
+                )}
 
-              <LinhaDeOpcao
-                titulo="Repasse Pix diário automático"
-                descricao="Transfere automaticamente o saldo disponível para sua conta bancária cadastrada."
-                interruptor={{
-                  valor: estado.repasseAutomatico,
-                  aoMudar: (repasseAutomatico) => mudar({ repasseAutomatico }),
-                }}
-              />
+                <LinhaDeOpcao
+                  titulo="Repasse Pix diário automático"
+                  descricao="Transfere automaticamente o saldo disponível para sua conta bancária cadastrada."
+                  interruptor={{
+                    valor: estado.repasseAutomatico,
+                    aoMudar: (repasseAutomatico) => mudar({ repasseAutomatico }),
+                  }}
+                />
+              </View>
             </View>
 
             {configurada ? (
@@ -620,6 +639,9 @@ const estilos = StyleSheet.create({
   },
   secaoAlerta: { gap: espaco(1.5) },
   formulario: { gap: espaco(2.5) },
+  secoes: { gap: espaco(2.5) },
+  secoesLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
+  metade: { flex: 1, minWidth: 0 },
   secao: { gap: espaco(1.5) },
   blocoMascarado: { gap: espaco(0.75) },
   rodape: { gap: espaco(1) },

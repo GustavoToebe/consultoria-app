@@ -56,6 +56,17 @@ export function colunasDaVitrine(largura: number, vao = 16, minimo = 240): numbe
   return Math.max(1, Math.floor((largura + vao) / (minimo + vao)));
 }
 
+/**
+ * "Página pública" em linha (sem faixa vazia, 08/12): com esta largura da área da Vitrine, ou mais, a página pública é uma
+ * faixa de uma linha no topo (título e explicação, o link, o interruptor e os botões lado a lado) e a grade de itens fica
+ * com a largura toda. Abaixo disso (notebook de 1280 ou 1366, com o menu aberto ou recolhido; tablet; celular) ela continua
+ * o cartão empilhado de sempre, acima da grade: lá o desenho antigo já não deixava faixa e não muda (D6). A linha cabe
+ * sem cortar o link a partir de ~1100 px; o limite fica acima da maior área de notebook (~1240, 1366 recolhido).
+ */
+export const LARGURA_DA_PAGINA_EM_LINHA = 1400;
+
+export const paginaPublicaEmLinha = (largura: number): boolean => largura >= LARGURA_DA_PAGINA_EM_LINHA;
+
 // ---- Regra das lojas de aplicativo (D6) ----
 
 export interface ComoMostrarItem {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConsultoriaResponse, MetaDoPeso } from '../../api/tipos';
-import { colunasDoAcompanhamento, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
+import { colunasDoAcompanhamento, previaDeTodasAsFases, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
 import { OPCOES_DA_META } from '../../dominio/metaDoPesoNaFicha';
 import { FASE_INICIAL_DA_PREVIA, FASES_DOS_TEXTOS, prazoValido, type ChaveDaFase } from '../../dominio/padroesDoAcompanhamento';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -40,7 +40,8 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
  * atualização, a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
  * área medida da `Tela`): três a partir de 1308 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1307
- * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas duas e nas três, a linha estica as
+ * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas três com o ciclo de uma fase por linha
+ * (1920 de janela), a prévia mostra as quatro fases empilhadas (`previaDeTodasAsFases`, 08/12), cada uma ao lado da sua caixa. Nas duas e nas três, a linha estica as
  * colunas e cada coluna estica o seu último cartão (30/11): todas terminam na mesma base, e a sobra fica no fim do cartão,
  * nunca dentro de uma caixa de texto ou da "tela" da prévia (correção de 30/11). As colunas ficam sempre na mesma ordem e no
  * mesmo invólucro:
@@ -99,7 +100,8 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
       </Cartao>
     </View>
   );
-  const previa = <PreviaDaFaseDaAluna chave={faseNaPrevia} textos={atuais} aoEscolher={setFaseNaPrevia} />;
+  // Ciclo estreito e alto ao lado (uma fase por linha): a prévia mostra as quatro fases e a coluna não fica vazia embaixo.
+  const previa = <PreviaDaFaseDaAluna chave={faseNaPrevia} textos={atuais} aoEscolher={setFaseNaPrevia} todas={previaDeTodasAsFases(colunas)} />;
 
   return (
     <View style={estilos.tudo}>

@@ -53,6 +53,12 @@ public class ErgogenicoService {
         ativo(id).inativar();
     }
 
+    @Transactional
+    public void inativarEmLote(List<UUID> ids) {
+        InativacaoEmLote.inativar(ids, ergogenicos::findAllById, Ergogenico::isAtivo, Ergogenico::inativar,
+                "Item não encontrado.");
+    }
+
     private static Ergogenico.Valores valores(ErgogenicoRequest r) {
         String nome = r.nome().trim();
         String principio = Buscas.opcional(r.principioAtivo());

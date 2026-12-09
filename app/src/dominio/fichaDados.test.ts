@@ -63,10 +63,18 @@ describe('plano contratado', () => {
     expect(vigenciaDaContratacao({ periodicidade: 'TRIMESTRAL', situacao: 'ATIVA', inicio: '2026-11-23', terminoVigencia: '2027-02-23', diasRestantesVigencia: null })).toBeNull();
   });
   it('as últimas 3 cobranças por vencimento, a mais recente primeiro, sem mexer na lista', () => {
-    const lista = [{ vencimento: '2026-09-05' }, { vencimento: '2026-11-05' }, { vencimento: '2026-08-05' }, { vencimento: '2026-10-05' }];
+    const lista = [{ vencimento: '2026-09-05', situacao: 'PAGA' as const }, { vencimento: '2026-11-05', situacao: 'ABERTA' as const },
+      { vencimento: '2026-08-05', situacao: 'PAGA' as const }, { vencimento: '2026-10-05', situacao: 'ABERTA' as const }];
     expect(ultimasCobrancas(lista).map((c) => c.vencimento)).toEqual(['2026-11-05', '2026-10-05', '2026-09-05']);
     expect(lista[0].vencimento).toBe('2026-09-05');
     expect(ultimasCobrancas([])).toEqual([]);
+  });
+  it('cancelada e estornada não tomam a vaga das mensalidades anteriores (09/12)', () => {
+    const lista = [{ vencimento: '2027-01-17', situacao: 'CANCELADA' as const }, { vencimento: '2026-12-17', situacao: 'ESTORNADA' as const },
+      { vencimento: '2026-12-16', situacao: 'ABERTA' as const }, { vencimento: '2026-11-17', situacao: 'ABERTA' as const },
+      { vencimento: '2026-10-17', situacao: 'CONTESTADA' as const }, { vencimento: '2026-09-17', situacao: 'ABERTA' as const }];
+    expect(ultimasCobrancas(lista).map((c) => c.vencimento)).toEqual(['2026-12-16', '2026-11-17', '2026-10-17']);
+    expect(ultimasCobrancas(lista.slice(0, 2))).toEqual([]);
   });
 });
 

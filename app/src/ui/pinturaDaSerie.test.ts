@@ -1,6 +1,7 @@
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
-import { CHAVES_DE_IDENTIFICACAO, CODIGOS_DA_COR_DE_ACAO, coresDaAcao, coresDeIdentificacao, contraste, PALETA_DE_IDENTIFICACAO, PALETAS, type Cores, type VarianteDoTema } from '../tema/tokens';
+import { CHAVES_DE_IDENTIFICACAO, CODIGOS_DA_COR_DE_ACAO, coresDaAcao, coresDeIdentificacao, contraste, misturar, PALETA_DE_IDENTIFICACAO, PALETAS, type Cores, type VarianteDoTema } from '../tema/tokens';
 import { corDaSerie, pinturaDaSerie, type EstadoDaSerie } from './pinturaDaSerie';
+import { superficiePintada } from './superficiePintada';
 import { coresDaEdicao } from './selecao';
 
 /**
@@ -16,7 +17,9 @@ const VARIANTES: [string, Cores, VarianteDoTema][] = Object.entries(PALETAS).fla
   p.variante,
 ])));
 const ESTADOS: EstadoDaSerie[] = ['ATIVA', 'CHEIA', 'APAGADA'];
-const MARCAS = ['#386CB8', '#FFFF00', '#1F2937'];
+// Marcas extremas na opção "Marca" (12): muito claras, muito escuras e saturadas, onde a tinta mais forte da pendente
+// (C03, 08/12) mais aperta o contraste.
+const MARCAS = ['#386CB8', '#FFFF00', '#1F2937', '#FFFFFF', '#000000', '#00FFFF', '#FF00FF', '#FF0000', '#00FF00', '#FFE4E1', '#7F7F00', '#C0FFEE'];
 
 function conferir(cor: string, cores: Cores, variante: VarianteDoTema) {
   for (const estado of ESTADOS) {
@@ -60,6 +63,27 @@ describe('pinturaDaSerie e corDaSerie', () => {
     expect(contraste(apagada.pintada!.forte, cores.superficie)).toBeLessThan(contraste(cheia.pintada!.forte, cores.superficie));
     expect(contraste(apagada.faixa!, cores.superficie)).toBeLessThan(contraste(cor, cores.superficie));
     expect(pinturaDaSerie(cor, 'ATIVA', cores, 'escuro', 2)).toMatchObject({ borda: cores.acao, larguraDaBorda: 2 });
+  });
+  it('a apagada mais viva (C03, 08/12) não muda a ativa nem a cheia do editor e do aluno: valores medidos antes da troca', () => {
+    const claro = PALETAS.CLARO.cores;
+    const amarela = { ...cores, ...coresDaAcao('MARCA', cores, 'escuro', '#FFFF00') };
+    const escuro = (forte: string) => ({ base: '#0F0F0F', forte, degrade: `linear-gradient(135deg, ${forte} 0%, #0F0F0F 70%)`, borda: '#22221F' });
+    const ciano = { ...escuro('#15282B'), texto: '#3CC3D6' };
+    const azul = { base: '#FFFFFF', forte: '#DFE8F5', degrade: null, borda: '#E2E5EA', texto: '#1A5CBA' };
+    const marca = { ...escuro('#27270D'), texto: '#B7B704' };
+    expect(pinturaDaSerie(PALETA_DE_IDENTIFICACAO.escuro.CIANO, 'ATIVA', cores, 'escuro', 1)).toEqual({ pintada: ciano, faixa: '#3CC3D6', borda: '#8C9EFF', larguraDaBorda: 1.5 });
+    expect(pinturaDaSerie(PALETA_DE_IDENTIFICACAO.escuro.CIANO, 'CHEIA', cores, 'escuro', 1)).toEqual({ pintada: ciano, faixa: '#3CC3D6', borda: '#22221F', larguraDaBorda: 1 });
+    expect(pinturaDaSerie(PALETA_DE_IDENTIFICACAO.claro.AZUL, 'ATIVA', claro, 'claro', 2)).toEqual({ pintada: azul, faixa: '#1A5CBA', borda: '#3F51D6', larguraDaBorda: 2 });
+    expect(pinturaDaSerie(PALETA_DE_IDENTIFICACAO.claro.AZUL, 'CHEIA', claro, 'claro', 2)).toEqual({ pintada: azul, faixa: '#1A5CBA', borda: '#E2E5EA', larguraDaBorda: 2 });
+    expect(pinturaDaSerie(amarela.acao, 'ATIVA', amarela, 'escuro', 1)).toEqual({ pintada: marca, faixa: '#FFFF00', borda: '#FFFF00', larguraDaBorda: 1.5 });
+    expect(pinturaDaSerie(amarela.acao, 'CHEIA', amarela, 'escuro', 1)).toEqual({ pintada: marca, faixa: '#FFFF00', borda: '#22221F', larguraDaBorda: 1 });
+  });
+  it('a apagada continua mais fraca que a cheia, mas mais forte que a de antes (50% no fundo, 75% na faixa)', () => {
+    const cor = PALETA_DE_IDENTIFICACAO.escuro.CIANO;
+    const apagada = pinturaDaSerie(cor, 'APAGADA', cores, 'escuro', 1);
+    const antes = superficiePintada(misturar(cores.superficie, cor, 0.5), cores.superficie, 'escuro', cores);
+    expect(contraste(apagada.pintada!.forte, cores.superficie)).toBeGreaterThan(contraste(antes.forte, cores.superficie));
+    expect(contraste(apagada.faixa!, cores.superficie)).toBeGreaterThan(contraste(misturar(cores.superficie, cor, 0.75), cores.superficie));
   });
   it('modo do tipo: a cor e o selo do tipo; modo de ação: a cor de ação e o selo neutro; sem tipo, sem cor', () => {
     expect(corDaSerie('TIPO', 'AZUL', identificacao, cores)).toEqual({ cor: identificacao.AZUL.cor, categoria: identificacao.AZUL });

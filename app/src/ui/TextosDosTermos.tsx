@@ -6,6 +6,8 @@ import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../tema/tokens';
 import { AlvoDeRolagem } from './AlvoDeRolagem';
 import { Texto } from './Texto';
 
+type BlocoDoDocumento = ReturnType<typeof blocosDoDocumento>[number];
+
 function Linha({ trechos, estilo }: { trechos: Trecho[]; estilo?: object }) {
   return (
     <Texto style={estilo}>
@@ -34,11 +36,22 @@ export function TextosDosTermos({ termos }: { termos: TermosVigentes }) {
  * índice observa para destacar a seção visível. Também nas páginas públicas. `largura`: teto da coluna de leitura (a
  * releitura na tela larga passa até 760; o padrão é o texto corrido do app).
  */
-export function DocumentoDosTermos({ documento: d, largura = LARGURA_TEXTO_CORRIDO }: { documento: DocumentoDeTermos; largura?: DimensionValue }) {
+export function DocumentoDosTermos({ documento: d, largura = LARGURA_TEXTO_CORRIDO, blocos, continuacao }: {
+  documento: DocumentoDeTermos;
+  largura?: DimensionValue;
+  /**
+   * Só estes blocos (com os ids de `blocosDoDocumento`), no lugar do documento inteiro: uma coluna de leitura da tela larga,
+   * onde o documento longo continua na coluna ao lado (`dominio/termos.partesDoDocumento`).
+   */
+  blocos?: readonly BlocoDoDocumento[];
+  /** Coluna que continua o documento da coluna anterior: sem o título (ele já está no começo, na primeira coluna). */
+  continuacao?: boolean;
+}) {
   return (
     <View style={[estilos.documento, { maxWidth: largura }]}>
-      <Texto variante="subtitulo" nivel={2}>{d.titulo}</Texto>
-      {blocosDoDocumento(d.id, d.texto).map((b, i) => {
+      {/* Na continuação o título só guarda o lugar (invisível e fora do leitor de tela): as seções das colunas começam na mesma linha. */}
+      {continuacao ? (Platform.OS === 'web' ? <Texto variante="subtitulo" aria-hidden style={estilos.soOLugar}>{d.titulo}</Texto> : null) : <Texto variante="subtitulo" nivel={2}>{d.titulo}</Texto>}
+      {(blocos ?? blocosDoDocumento(d.id, d.texto)).map((b, i) => {
         if (b.tipo === 'secao') {
           return (
             <AlvoDeRolagem key={i} chave={b.id ?? String(i)} style={estilos.secao}>
@@ -61,6 +74,8 @@ export function DocumentoDosTermos({ documento: d, largura = LARGURA_TEXTO_CORRI
 
 const estilos = StyleSheet.create({
   documento: { gap: espaco(1), width: '100%' },
+  // `visibility` é CSS da web (o react-native-web repassa): ocupa a linha do título sem desenhar, selecionar nem entrar na busca da página.
+  soOLugar: { visibility: 'hidden' } as object,
   item: { flexDirection: 'row', gap: espaco(1), paddingLeft: espaco(1) },
   // O e-mail do contato (escrito pela equipe) é uma palavra só: na web quebra em qualquer ponto para não vazar em 390 px.
   textoDoItem: { flex: 1, minWidth: 0, ...(Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null) },

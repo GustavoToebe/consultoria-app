@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -75,11 +75,26 @@ describe('colunasDaFicha', () => {
     expect(colunasDaAbaDados('larga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp', 'lesoes'])?.map((c) => c.blocos)).toEqual([[], ['lesoes'], ['acessoAoApp']]);
   });
 
-  it('a coluna do meio vazia (sem financeiro nem lesões) volta às duas colunas de 3:2', () => {
-    expect(colunasDaAbaDados('larga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp'])).toEqual([
-      { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 3 },
-      { secoes: ['acompanhamento', 'objetivo'], blocos: ['acessoAoApp'], proporcao: 2 },
-    ]);
+  // Regra mudada em 08/12 ("sem faixa vazia"): antes a do meio vazia voltava às duas, que na ultralarga paravam em 1400 px.
+  it('a coluna do meio vazia (sem financeiro nem lesões): três colunas iguais, a direita das duas dividida; abaixo de três, 3:2', () => {
+    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'anamnese']]);
+    const SEM_O_MEIO: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp'];
+    const tres = [
+      { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 1 },
+      { secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 },
+      { secoes: [], blocos: ['acessoAoApp'], proporcao: 1 },
+    ];
+    expect(colunasDaAbaDados('larga', 2272, VAO, SEM_O_MEIO)).toEqual(tres);
+    expect(colunasDaAbaDados('ultralarga', 3150, VAO, SEM_O_MEIO)).toEqual(tres);
+    // 1280 e 1920 (D6): continuam as duas de 3:2.
+    for (const largura of [928, 1632]) {
+      expect(colunasDaAbaDados('larga', largura, VAO, SEM_O_MEIO)).toEqual([
+        { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 3 },
+        { secoes: ['acompanhamento', 'objetivo'], blocos: ['acessoAoApp'], proporcao: 2 },
+      ]);
+    }
+    // Na edição o formulário ocupa a aba em linhas, como no perfil completo.
+    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, SEM_O_MEIO), 3150, VAO)).toBe('umaLinha');
   });
 
   it('sem os Dados na aba, as colunas ficam só com os blocos; a primeira das três, vazia, volta às duas (lesões embaixo)', () => {
@@ -112,9 +127,11 @@ describe('colunasDaFicha', () => {
     // D1 (25/11): em 1280 e 1920 as duas colunas ocupam a largura do conteúdo (só a `Tela` limita).
     expect(larguraMaximaDasColunas(colunasDaAbaDados('normal', 928, VAO, TODOS), VAO, 'normal')).toBeUndefined();
     expect(larguraMaximaDasColunas(colunasDaAbaDados('larga', 1632, VAO, TODOS), VAO, 'larga')).toBeUndefined();
-    // 2560 com o menu aberto (larga) com a do meio vazia: duas colunas na largura toda.
-    expect(larguraMaximaDasColunas(colunasDaAbaDados('larga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp']), VAO, 'larga')).toBeUndefined();
-    expect(larguraMaximaDasColunas(colunasDaAbaDados('ultralarga', 3150, VAO, ['dadosDoAluno', 'acessoAoApp']), VAO, 'ultralarga')).toBe(LARGURA_EDITOR_DE_CAMPOS);
+    // 2560 com o menu aberto (larga) em duas colunas (sem os Dados): na largura toda.
+    expect(larguraMaximaDasColunas(colunasDaAbaDados('larga', 2272, VAO, ['acessoAoApp', 'planoContratado', 'lesoes']), VAO, 'larga')).toBeUndefined();
+    // Sem o meio, na ultralarga, as três (antes as duas paravam em 1400); sem os Dados e com uma das três vazia, as duas no teto.
+    expect(larguraMaximaDasColunas(colunasDaAbaDados('ultralarga', 3150, VAO, ['dadosDoAluno', 'acessoAoApp']), VAO, 'ultralarga')).toBe(3 * LARGURA_EDITOR_DE_CAMPOS + 2 * VAO);
+    expect(larguraMaximaDasColunas(colunasDaAbaDados('ultralarga', 3150, VAO, ['acessoAoApp', 'planoContratado', 'lesoes']), VAO, 'ultralarga')).toBe(LARGURA_EDITOR_DE_CAMPOS);
     expect(larguraMaximaDasColunas(colunasDaAbaDados('ultralarga', 3150, VAO, TODOS), VAO, 'ultralarga')).toBe(3 * LARGURA_EDITOR_DE_CAMPOS + 2 * VAO);
   });
 
@@ -133,8 +150,8 @@ describe('colunasDaFicha', () => {
     }
     // Sem os Dados na aba nem o plano, também na leitura.
     expect(colunaUnica(colunasDaAbaDados('larga', 1632, VAO, ['acessoAoApp', 'lesoes']), false)).toBe(true);
-    // Três pilhas com a do meio vazia (sem financeiro nem lesões) voltam às duas: na edição, também a coluna única.
-    expect(colunaUnica(colunasDaAbaDados('larga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp']), true)).toBe(true);
+    // Com a do meio vazia (sem financeiro nem lesões) as três de `TRES_COLUNAS_SEM_O_MEIO` (08/12): sem coluna única.
+    expect(colunaUnica(colunasDaAbaDados('larga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp']), true)).toBe(false);
     // Três colunas e compacta não mudam.
     expect(colunaUnica(colunasDaAbaDados('larga', 2272, VAO, TODOS), true)).toBe(false);
     expect(colunaUnica(null, true)).toBe(false);

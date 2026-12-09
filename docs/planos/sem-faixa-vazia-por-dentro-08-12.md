@@ -1,6 +1,6 @@
 # Sem faixa vazia POR DENTRO das telas (ultrawide 2560 e 3440)
 
-Situação: Em andamento · Onde: branch `claude/wonderful-meitner-vc1vm6` · Atualizado: 08/12/2026
+Situação: Concluída, em revisão (PR) · Onde: branch `front/sem-faixa-por-dentro` (base `claude/wonderful-meitner-vc1vm6`) · Atualizado: 08/12/2026
 
 Este arquivo é também o **roteiro de continuação**: outra sessão consegue seguir só com ele (seção "Como continuar").
 
@@ -42,9 +42,9 @@ Limite conhecido: o teste abre cada tela no estado inicial. Estado que só apare
 - [x] 2. Editor de questionário (Atualização, Anamnese, Inscrição): prévia em até 720 e perguntas em colunas — commit: ver `git log`
 - [x] 3. Ficha › Editar dados em linhas de cartões na tela larga; entrada `Ficha · Dados (editando)` no guarda — commit: ver `git log`
 - [x] 4. Planejamento › Inscrição: campos fixos em colunas (`dominio/grade.colunasDe`) — commit: ver `git log`
-- [ ] 5. Demais telas reprovadas (lista em "Telas e situação") — parte entregue, ver a tabela
-- [ ] 6. Início em 3440×1440: listas dentro dos blocos quando sobra altura (D7, decidido em 08/12) — a implementar
-- [ ] 7. Guarda completo verde nas 5 resoluções × 2 menus (ou `faixaAceita` com motivo) e AGENTS.md / `docs/design-e-front.md` 4.19 com a regra da faixa interna
+- [x] 5. Demais telas reprovadas: grupos A a D aplicados, terminados e conferidos — commits: 26723ef8 (A), bdfc5b38 (B), 4aa1a2f6 (C), 31b9f8a8 (D), d9cb8376 (Ficha restrita e spec da edição)
+- [x] 6. Início em tela alta e larga: listas dentro dos blocos (D7) — commit: e1644488
+- [x] 7. Guarda completo verde nas 5 resoluções × 2 menus (ou exceção com motivo) e AGENTS.md / `docs/design-e-front.md` 4.19 com a regra da faixa interna — commits: c4324e88 (guarda), fe20cee1 (docs e últimas rotas). Evidência: guarda completo 570 de 582 na 1ª rodada; as 12 reprovadas corrigidas e 80 de 80 na rodada das rotas tocadas
 
 ## Como continuar (roteiro para outra sessão)
 Tudo roda em `app/`. Node 24, `npm ci` feito. **Nunca** `playwright install`; use `PW_CHROMIUM=/opt/pw-browsers/chromium` na nuvem.
@@ -78,36 +78,21 @@ Cuidados aprendidos nesta frente:
 - `ui/Grade` usa a chave do filho na célula (08/12): item que muda de lugar não remonta.
 - No Início, bloco que troca de coluna é remontado; mexer em como a altura é medida faz os blocos embaralharem por segundos. Não mexer sem necessidade.
 
-## Telas e situação (fim da sessão de 08/12)
-**Prontas e conferidas (commit nesta branch; guarda da rota verde nas 5 resoluções, menu aberto e recolhido, e captura vista):**
-| Tela | O que mudou | Arquivos |
+## Telas e situação (fim de 08/12, sessão de integração)
+Seis frentes em paralelo, cada uma num worktree, juntas em `front/sem-faixa-por-dentro` com a `main` de 08/12 (ed79270c).
+
+| Frente | O que mudou | Guarda |
 | --- | --- | --- |
-| Editor de questionário (Atualização, Anamnese, Inscrição) | prévia de 420 a 720 px; o resto vai para o formulário; perguntas da seção em 1, 2 ou 3 colunas | `dominio/colunasDoQuestionario.ts`, `treinador/questionarios/SecoesDoQuestionario.tsx`, `ui/Grade.tsx` |
-| Ficha › Editar dados | com a aba em três colunas, os cinco cartões em linhas da mesma altura (3 + 2 em 2560; 5 numa linha em 3440); as colunas de baixo sem teto durante a edição | `dominio/colunasDaFicha.ts` (`arranjoDoFormulario`), `treinador/FormAluno.tsx`, `DadosDoAluno.tsx`, `BlocosDaFicha.tsx` |
+| A: Mural, Vitrine, Agenda | Mural: Avisos e Alunos lado a lado a partir de 1284 px de área (o seletor "Publicações" some ali; dois GET do mural), feed até 800 e destaques em coluna; Vitrine: "Página pública" vira faixa no topo a partir de 1920 (1280 e 1366 como antes); Agenda: meses do Ano dividem a linha, 1 a 3 mini meses na lateral pela altura | 7 rotas, 70/70 |
+| B: Tags e Configurações | Tags em itens compactos em colunas; Aviso (`dominio/arranjoDoAviso`), Marca e Contato (`dominio/arranjoDaMarca`), Padrões e Regras de atenção sem coluna fixa; `colunasComPrevia` saiu | 9 rotas, 90/90 |
+| C: Financeiro, Contratos, WhatsApp | Recebimento abre colunas só nas três colunas (D6); Visão geral 3:1; Contratos em até 3 colunas; WhatsApp e Contratos com cartões da mesma linha na mesma altura (D2) | 10 rotas; Lembretes aceita só 1366 recolhido |
+| D: Documentos, Importação, Mobilidade, Termos | Galeria sem teto; Personalizar com o painel em duas colunas; Planilha completa lado a lado; Mobilidade em três colunas a partir de 2300; Termos lado a lado a partir de 1668. Auditoria mantém o painel de detalhe de 420 (pedido de 27/11) | Personalizar e Auditoria com `faixaAceita` |
+| Início (D7) | quatro blocos com os primeiros nomes em tela alta e larga (6 colunas e janela ≥ 1150 px), teto e "Ver todos (N)"; `dominio/listasDoInicio` | 10/10 |
+| Conferências | Inscrição conferida; Ficha do perfil restrito em três colunas (`TRES_COLUNAS_SEM_O_MEIO`); `tela-larga-ficha.spec.ts` na regra nova; specs do Início com asserção que espera | 2 entradas novas no guarda |
 
-**Feita, só com tipos, lint e jest (falta exportar, rodar o guarda e olhar a captura):**
-- Planejamento › Inscrição: os interruptores dos campos fixos em colunas (`treinador/questionarios/CamposFixosDaInscricao.tsx`, `dominio/grade.colunasDe`). Reprovava em 1280 e 1366.
+Guarda (`faixas.ts`): o que um ancestral com `overflow` escondido recorta não conta mais (miniatura A4 recortada em 4:3); `faixaAceitaEm` aceita a faixa só numa resolução e num menu. Campos fixos da inscrição em colunas de 300 (no cartão de Configurações em 1280 e 1366 o interruptor ficava a ~400 px do nome).
 
-**Specs antigas que precisam de atualização (medem o desenho velho):**
-- `app/e2e/tela-larga-ficha.spec.ts:283` ("... e a edição no teto", 2560 e 3440): hoje falha; trocar a parte da edição pela regra nova (linhas de cartões que ocupam a aba).
-- `app/e2e/inicio-notas-no-treino.spec.ts:108` e `inicio-satisfacao.spec.ts:50` falharam nesta máquina sobrecarregada; conferir se passam com a máquina livre (o código do Início ficou igual ao da `main`).
-
-**Em andamento, NÃO conferidas (trabalho parcial de agentes, interrompido a pedido; nada disto está aplicado no código):**
-Cada grupo virou um patch em [`sem-faixa-vazia-por-dentro-08-12/`](sem-faixa-vazia-por-dentro-08-12/), gerado sobre o commit `afefcb4`. Aplicar com `git apply --3way docs/planos/sem-faixa-vazia-por-dentro-08-12/<arquivo>.patch`, um por vez, e conferir tudo (guarda, capturas, typecheck, lint, jest, specs da tela) antes de commitar. Podem estar pela metade.
-| Patch | Telas | Faixas medidas antes (menu aberto) |
-| --- | --- | --- |
-| `grupo-a-mural-vitrine-agenda.patch` | Comunidade › Mural (avisos e alunos), Vitrine, Agenda (Dia, Semana, Mês, Ano) | Mural: 544 px em 1920, 1184 em 2560, 2040 em 3440; Vitrine: 416 a 448 px à esquerda em todas; Agenda Ano: 656 px em 2560 e 824 em 3440 |
-| `grupo-b-tags-configuracoes.patch` | Tags dos alunos (rota e Configurações), Config · Marca, Contato, Aviso para quem sumiu, Padrões do acompanhamento, Regras de atenção; Marca e Regras (rota inteira) | Tags reprova em todas as resoluções; Aviso: 632 px em 1920 e 1328 em 3440; Regras: ~400 px à direita em todas |
-| `grupo-c-financeiro-contratos-whatsapp.patch` | Financeiro › Recebimento (e os dois itens de Configurações), Financeiro › Visão geral (2560), Contratos (rota e Configurações), WhatsApp (rota e Configurações) | Recebimento: 720 px em 2560 e 1552 em 3440; Contratos: ~500 px à direita em todas; WhatsApp: 712 px à esquerda em 3440. O patch inclui um `app/e2e/zz-fotos-c.spec.ts` de rascunho: apagar |
-| `grupo-d-documentos-importacao-auditoria.patch` | Documentos (galeria, Personalizar, Config), Importação (Assistida, Planilha completa), Auditoria (rota e Configurações), Modelo de Mobilidade (3440), Termos | Documentos: 288 px em 2560 e 1136 em 3440; Planilha completa: ~520 px em todas; Auditoria: painel de detalhe vazio em todas; Termos: faixa grande em 2560 e 3440 |
-
-**Sem dono ainda:**
-- Início em 3440×1440: opção A decidida (D7), sem implementação ainda.
-- Financeiro › Lembretes em 1366 com o menu recolhido (faixa de 96 px, no limite da medida).
-
-**Estado do guarda:** com a medida nova ele REPROVA nas rotas acima até elas serem corrigidas ou receberem `faixaAceita`. O guarda não roda na CI (e2e é local), então nada trava o deploy.
-
-## Início em 3440×1440: decidido pelo Gustavo em 08/12 (opção A, a fazer)
+## Início em 3440×1440: decidido pelo Gustavo em 08/12 (opção A, feita em e1644488)
 O Início tem 11 blocos pequenos. Em 3440×1440 eles ocupam a largura toda (6 colunas) mas só a metade de cima da tela. Só layout não resolve. **O Gustavo aceitou a opção A em 08/12**; falta implementar (passo 6). As opções que foram postas:
 - **A. Listas dentro dos blocos quando sobra altura** (ESCOLHIDA): "Para revisar" mostra os nomes, "Sem registro há 7 dias" e "A renovar" mostram os alunos, "Vencidas" mostra quem deve. Os dados de três desses já vêm no `GET /painel` e nos inadimplentes. É o que dá "mais facilidade no dia a dia", mas muda a regra atual do AGENTS.md ("os blocos mostram só contagens, sem nome de aluno; só as Folhas listam alunos").
 - **B. Menos colunas, cartões mais largos** que enchem a altura (como a Central, que usa 2 colunas até em 3440): preenche a tela, mas só aumenta o que já existe.
@@ -126,8 +111,8 @@ Como fazer a opção A (anotado para quem implementar):
 - Vazios dentro de cartão pequeno (a medida trata cartão baixo como preenchido).
 
 ## O que ficou para trás
-- Os quatro patches parciais acima (aplicar, conferir e commitar, ou refazer a tela).
-- `tela-larga-ficha.spec.ts:283` desatualizada; Planejamento › Inscrição sem conferência na tela.
-- AGENTS.md e `docs/design-e-front.md` 4.19 ainda não citam a segunda medida do guarda (passo 7).
-- Ficha em duas colunas na faixa ultralarga (perfil sem o Plano contratado nem as lesões): continua com o teto de 1400 px e sobra à direita; não tem rota no guarda.
-- O guarda completo (5 resoluções × 2 menus, ~590 casos) não foi rodado até o fim com a medida nova: a rodada de base parou no caso 352 quando o servidor de teste foi encerrado.
+- `e2e/editor-mobilidade.spec.ts:864` ("modelo em 1920: Ver como o aluno vê") já falhava antes desta frente: modo estrito com as cópias de medida `orientacoes-medida-*` de `aluno/PecasDaMobilidade.tsx` (commit 326713ce, 04/12).
+- Mudou de propósito em 1280/1366/390 (D6, avisar o Gustavo): contorno nos itens das Tags, "Como funciona" das Regras como seção, Planilha completa com os dois cartões de cima na mesma altura, galeria de Documentos sem teto, meses do Ano ~40 px mais largos, Mural com coluna de destaques no notebook.
+- Sem captura conferida: tema escuro e 390 px na maioria das telas; Planilha completa com o diagnóstico aberto; filtro de tipo do Mural em 1920+.
+- Edição da Ficha no perfil restrito: o cartão "Acesso ao app" ocupa a largura toda embaixo do formulário (sem faixa, mas as ações vão longe do rótulo em 3440).
+- Texto do Overtraining Pay diz "ao lado" nas três colunas (veio do layout novo).

@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronUp, CircleHelp } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronDown, ChevronUp, CircleHelp, TrendingUp } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { UltimaCarga } from '../api/tipos';
@@ -16,6 +16,7 @@ import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Selo } from '../ui/Selo';
 import { sobre } from '../ui/sobre';
+import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
@@ -31,6 +32,9 @@ import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
  * Com o exercício em placas (D21) o bloco mostra e recebe placas ("12 placas", − e + de 1 placa), mas a base continua em kg:
  * as placas mostradas são só a leitura dela (62,5 kg com placa de 5 kg aparece como 13) e nada é gravado sem o aluno digitar
  * ou tocar − / +. O "Último registro" diz como aquele registro foi feito (placas ou kg).
+ *
+ * Com a progressão já nas sugestões de hoje, a frase dela fica num aviso pintado em âmbar logo embaixo do bloco, aberto ou
+ * minimizado (C04, 08/12: só dentro do "?" o aluno não via por que as séries sugerem mais que a última carga).
  */
 export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas }: {
   tipoTrabalho: string;
@@ -45,9 +49,20 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
   /** O exercício está em placas: o peso de cada placa (o da escolha do exercício, `pesoEfetivoDaPlaca`). */
   placas?: { pesoKg: number } | null;
 }) {
-  const { cores } = useTema();
+  const { cores, variante } = useTema();
   const unidade = useUnidadeDeCarga();
   const [ajuda, abrirAjuda] = useState(false);
+  const textoDaProgressao = progressaoKg != null ? `As sugestões de hoje já incluem a progressão da metodologia (+${textoDoPasso(progressaoKg, unidade)}).` : null;
+  const pintado = superficiePintada(cores.atencao, cores.superficie, variante, cores);
+  const comAviso = (bloco: ReactNode) => (textoDaProgressao ? (
+    <View style={estilos.comAviso}>
+      {bloco}
+      <View style={[estilos.aviso, fundoPintado(pintado), { borderColor: pintado.borda }]}>
+        <View style={estilos.iconeDoAviso}><TrendingUp size={20} color={cores.atencao} aria-hidden /></View>
+        <Texto numerico style={estilos.textoDoAviso} cor={cores.texto}>{textoDaProgressao}</Texto>
+      </View>
+    </View>
+  ) : bloco);
   // No modo "Cor de ação" das séries o selo do tipo fica neutro, como nos cartões das séries.
   const tom = useCorDaSerie(corDoTipo).categoria;
   const base = ultima?.carga ?? null;
@@ -60,7 +75,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
     const comparacao = alterado ? 'alterado hoje' : `igual a ${dataCurta(ultima.data)}`;
     const emPlacas = placas ? textoDasPlacas(placasDaBase(vale, placas.pesoKg) ?? 0) : null;
     const falado = `Carga de trabalho de hoje, ${emPlacas ?? `${numeroDaCarga(vale, unidade)} ${nomeDaUnidade(unidade)}`}, ${alterado ? 'alterado hoje' : `igual a ${dia} de ${nomeDoMes(mes!)}`}, expandir para alterar`;
-    return (
+    return comAviso(
       <Pressable accessibilityRole="button" accessibilityLabel={falado} aria-expanded={false} accessibilityState={{ expanded: false }}
         onPress={() => abrir(true)}
         style={(estado) => [estilos.bloco, estilos.linha, { backgroundColor: sobre(estado) ? cores.superficie2 : cores.superficie, borderColor: cores.divisor }]}>
@@ -75,10 +90,10 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
           </View>
         </View>
         <ChevronDown size={20} color={cores.textoSuave} />
-      </Pressable>
+      </Pressable>,
     );
   }
-  return (
+  return comAviso(
     <View style={[estilos.bloco, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
       <View style={estilos.cabecalho}>
         <View style={estilos.titulo}>
@@ -107,22 +122,23 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
           placas={placas ?? undefined}
         />
       </View>
-      <Texto numerico variante="pequeno">{textoDoUltimoRegistro(ultima, unidade)}</Texto>
+      {/* Em `texto`, não no suave (C15, 08/12: a última carga "apagada" não se lia no celular). */}
+      <Texto numerico variante="pequeno" cor={cores.texto}>{textoDoUltimoRegistro(ultima, unidade)}</Texto>
       <Folha visivel={ajuda} titulo="Carga de trabalho de hoje" aoFechar={() => abrirAjuda(false)}>
         <View style={estilos.ajuda}>
           <Texto>
             {`É o ponto de partida do dia${valorKg == null && base != null ? '; sem nada aqui, as séries em % saem do último registro e a série de trabalho sugere a progressão' : ''}.`}
           </Texto>
           <Texto>{`Depois que você registrar a ${tipoTrabalho} nesta sessão (marcando a série como feita), as séries em "% da ${tipoTrabalho}" passam a sair dela.`}</Texto>
-          {progressaoKg != null ? (
-            <Texto>{`As sugestões de hoje já incluem a progressão da metodologia (+${textoDoPasso(progressaoKg, unidade)}). Use − e + ou digite ${placas ? 'outro número de placas' : 'outra carga'} se quiser fixar a base do dia.`}</Texto>
+          {textoDaProgressao ? (
+            <Texto>{`${textoDaProgressao} Use − e + ou digite ${placas ? 'outro número de placas' : 'outra carga'} se quiser fixar a base do dia.`}</Texto>
           ) : null}
           {placas ? (
             <Texto>{`Em placas, a base do dia é o número de placas × o peso da placa (${textoDaCarga(placas.pesoKg, unidade)}). − e + andam 1 placa.`}</Texto>
           ) : null}
         </View>
       </Folha>
-    </View>
+    </View>,
   );
 }
 
@@ -139,4 +155,8 @@ const estilos = StyleSheet.create({
   minimizar: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   stepper: { maxWidth: 360 },
   ajuda: { gap: espaco(1.5) },
+  comAviso: { gap: espaco(1) },
+  aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  iconeDoAviso: { paddingTop: 1, flexShrink: 0 },
+  textoDoAviso: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
 });

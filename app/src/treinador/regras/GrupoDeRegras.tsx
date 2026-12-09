@@ -11,6 +11,7 @@ import { Texto } from '../../ui/Texto';
  * de regras e em "Exceções por aluno". Fica diferente do título do cartão (h3, 16 px) pela caixa e pela cor, não pelo tamanho.
  */
 export function SecaoDasRegras({ titulo, testID, children }: { titulo: string; testID?: string; children: ReactNode }) {
+  // `flexGrow`: na última linha (Exceções | Como funciona) a seção enche a altura da linha e o cartão dela desce até a base.
   return (
     <View testID={testID} style={estilos.secao}>
       <Texto variante="secao" nivel={2}>{titulo}</Texto>
@@ -34,5 +35,5 @@ export function GrupoDeRegras({ id, titulo, cartoes }: { id: string; titulo: str
 
 const estilos = StyleSheet.create({
   // 12 entre o título e os cartões; entre uma seção e a outra, 32 (o `gap` de quem as empilha).
-  secao: { gap: espaco(1.5) },
+  secao: { gap: espaco(1.5), flexGrow: 1 },
 });

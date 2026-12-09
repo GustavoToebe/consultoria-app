@@ -29,17 +29,28 @@ let mockEm: unknown = null;
 jest.mock('../barra/TreinoEmAndamento', () => ({ useTreinoEmAndamentoAtual: () => mockEm }));
 
 const mockAjustar = jest.fn();
+const mockPular = jest.fn();
 let mockDescanso: { terminaEm: number } | null = null;
 let mockCarregando = false;
-jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ descanso: mockDescanso, ajustarDescanso: mockAjustar, carregando: mockCarregando }) }));
+let mockRegistros: unknown[] = [];
+jest.mock('../../offline/AlunoProvider', () => ({
+  useAluno: () => ({ descanso: mockDescanso, ajustarDescanso: mockAjustar, pularDescanso: mockPular, carregando: mockCarregando, registros: mockRegistros }),
+}));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { id: 'u1' } }) }));
 let mockPrefs: PreferenciasDoTreinoFora = PREFERENCIAS_DO_TREINO_FORA_PADRAO;
-jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ preferencias: mockPrefs }) }));
+const mockMarca = '#3B82F6';
+jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ preferencias: mockPrefs, marca: mockMarca }) }));
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 
 const SERIE: SerieEmFoco = { sessaoUid: 's1', data: '2026-12-04', exercicioUid: 'e1', exercicioNome: 'Supino reto', serieNumero: 2, totalDeSeries: 4, carga: '70 kg', repeticoes: '9' };
-const ANDAMENTO = { sessao: { uid: 's1' }, data: '2026-12-04', versaoId: 'v1' };
+const INICIO = '2026-12-04T17:40:00.000Z';
+const ANDAMENTO = {
+  sessao: { uid: 's1', nome: 'Treino A', exercicios: [{ uid: 'e1', nome: 'Supino reto', modalidade: 'MUSCULACAO', unidade: 'kg', series: [{ uid: 'r1', tipo: null, cardio: null }] }] },
+  data: '2026-12-04', versaoId: 'v1', inicio: INICIO,
+};
+/** A série r1 feita com 70 kg × 10 (volume 700 kg). */
+const REGISTRO = { planoVersaoId: 'v1', sessaoUid: 's1', data: '2026-12-04', serieUid: 'r1', carga: 70, repeticoes: 10, concluida: true, etapas: null };
 const treino = (serieEmFoco: SerieEmFoco | null = SERIE) => ({
   andamento: ANDAMENTO, serieEmFoco, voltarAoTreino: mockVoltar, exercicioAtual: mockExercicioAtual,
 });
@@ -51,7 +62,7 @@ const planoAplicado = () => mockAplicar.mock.calls.at(-1)![1];
 
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date(2026, 11, 4, 15, 0, 0));
-  [mockAplicar, mockRemover, mockPedir, mockAtualizar, mockNuncaPedida, mockVoltar, mockExercicioAtual, mockAjustar, mockPararToque].forEach((m) => m.mockReset());
+  [mockAplicar, mockRemover, mockPedir, mockAtualizar, mockNuncaPedida, mockVoltar, mockExercicioAtual, mockAjustar, mockPular, mockPararToque].forEach((m) => m.mockReset());
   Platform.OS = 'android';
   mockNuncaPedida.mockResolvedValue(true);
   mockCarregando = false;
@@ -63,6 +74,7 @@ beforeEach(() => {
   mockEstado = 'concedida';
   mockEm = treino();
   mockDescanso = null;
+  mockRegistros = [];
   mockPrefs = PREFERENCIAS_DO_TREINO_FORA_PADRAO;
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
 });
@@ -139,7 +151,7 @@ describe('ProvedorDoTreinoForaDoApp', () => {
     montar();
     const plano = planoAplicado();
     expect(mockAplicar).toHaveBeenCalledWith('u1', expect.anything(), undefined);
-    expect(plano.fixa).toMatchObject({ titulo: 'Supino reto', corpo: 'Série 2 de 4\n70 kg × 9' });
+    expect(plano.fixa).toMatchObject({ modo: 'SERIE', titulo: 'Treino A', selo: 'Série 2 de 4', exercicio: 'Supino reto · 70 kg × 9' });
     expect(plano.fim).toBeNull();
   });
 
@@ -154,13 +166,13 @@ describe('ProvedorDoTreinoForaDoApp', () => {
     mockDescanso = { terminaEm: termina };
     montar();
     let plano = planoAplicado();
-    expect(plano.fixa.corpo).toContain('Descanso até 15:01');
+    expect(plano.fixa).toMatchObject({ modo: 'DESCANSO', descansoTerminaEmMs: termina });
     expect(plano.fim).toMatchObject({ quandoMs: termina });
     mockAplicar.mockClear();
     act(() => { jest.advanceTimersByTime(60_100); });
     expect(mockAplicar).toHaveBeenCalledTimes(1);
     plano = planoAplicado();
-    expect(plano.fixa.corpo).not.toContain('Descanso até');
+    expect(plano.fixa).toMatchObject({ modo: 'HORA_DA_SERIE', titulo: 'Hora da série 2', descansoTerminaEmMs: null });
     // o aviso agendado para este instante não é tirado no momento em que aparece
     expect(plano.fim).toMatchObject({ quandoMs: termina });
   });
@@ -258,11 +270,39 @@ describe('ProvedorDoTreinoForaDoApp', () => {
     expect(mockVoltar).not.toHaveBeenCalled();
   });
 
+  it('"Pular descanso" encerra o descanso sem navegar, e só se há descanso', () => {
+    montar();
+    act(() => mockToque!({ tipo: 'PULAR_DESCANSO' }));
+    expect(mockPular).not.toHaveBeenCalled();
+    mockDescanso = { terminaEm: Date.now() + 10_000 };
+    remontarCom();
+    act(() => mockToque!({ tipo: 'PULAR_DESCANSO' }));
+    expect(mockPular).toHaveBeenCalledTimes(1);
+    expect(mockAjustar).not.toHaveBeenCalled();
+    expect(mockVoltar).not.toHaveBeenCalled();
+  });
+
+  it('a fixa leva o nome da sessão, o início do treino, a cor da marca e o volume das séries feitas hoje', () => {
+    mockRegistros = [REGISTRO, { ...REGISTRO, data: '2026-12-03', carga: 500 }];
+    montar();
+    expect(planoAplicado().fixa).toMatchObject({
+      titulo: 'Treino A', inicioDoTreinoMs: Date.parse(INICIO), corDeDestaque: mockMarca, volume: '700 kg',
+    });
+  });
+
+  it('sem "carga no bloqueio" a fixa sai sem carga e sem volume', () => {
+    mockRegistros = [REGISTRO];
+    mockPrefs = { ...PREFERENCIAS_DO_TREINO_FORA_PADRAO, cargaNoBloqueio: false };
+    montar();
+    expect(planoAplicado().fixa).toMatchObject({ exercicio: 'Supino reto', volume: null });
+  });
+
   it('ignora o toque que não é do treino', () => {
     montar();
     act(() => mockToque!({ tipo: 'IGNORAR' }));
     expect(mockVoltar).not.toHaveBeenCalled();
     expect(mockAjustar).not.toHaveBeenCalled();
+    expect(mockPular).not.toHaveBeenCalled();
   });
 
   it('ao desmontar remove as notificações e solta o ouvinte do toque', () => {

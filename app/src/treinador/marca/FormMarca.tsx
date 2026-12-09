@@ -25,7 +25,8 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { anexarLogo } from './anexarLogo';
-import { LARGURA_DO_FORMULARIO_DA_MARCA } from './arranjoDaMarca';
+import { colunasDaMarca } from '../../dominio/arranjoDaMarca';
+import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
 import { GradeDeAmostras, OpcaoDeAmostra } from './GradeDeAmostras';
 import { PreviaDaMarca } from './PreviaDaMarca';
@@ -144,8 +145,9 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
 
   const personalizadaVisivel = personalizada && corValida;
 
-  const formulario = (
-    <>
+  // `peso`: a altura aproximada de cada cartão (em dezenas de px), que decide a coluna dele nas duas colunas da tela larga.
+  const cartoes: CartaoDoFormulario[] = [
+    { chave: 'identidade', peso: 29, conteudo: (
       <Cartao titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
         <Campo rotulo="Nome da consultoria" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={120} />
         <View style={estilos.logo}>
@@ -158,7 +160,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
           {erroLogo ? <MensagemDeErro erro={erroLogo} /> : null}
         </View>
       </Cartao>
-
+    ) },
+    { chave: 'cor', peso: 33, conteudo: (
       <Cartao titulo="Cor da marca" descricao="Botões principais, menu e aba ativos e o nome da consultoria.">
         <View style={estilos.linhaDaCor}>
           <View style={estilos.gradeDeCores}>
@@ -200,7 +203,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         {!avaliacao.bloqueia && avaliacao.aviso ? <View aria-hidden><Texto variante="suave" testID="aviso-marca-apagada">{avaliacao.aviso}</Texto></View> : null}
         {pertoDeStatus ? <Texto variante="suave" testID="aviso-marca-perto-de-status">{pertoDeStatus}</Texto> : null}
       </Cartao>
-
+    ) },
+    { chave: 'fonte', peso: 19, conteudo: (
       <Cartao titulo="Fonte do nome" descricao="Vale para quem não usa logo. O nome aparece em cada fonte.">
         <View role="radiogroup" aria-label="Fonte do nome">
           <Grade colunas={(l) => (l >= 560 ? 4 : 2)} gap={espaco(1)}>
@@ -211,7 +215,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
           </Grade>
         </View>
       </Cartao>
-
+    ) },
+    { chave: 'tema', peso: 33, conteudo: (
       <Cartao titulo="Tema padrão" descricao="Fundo e cartões do app dos alunos e da equipe, até a pessoa escolher outro em Aparência e preferências.">
         {/* Uma escolha só: um radiogroup com dois subgrupos rotulados (leitor de tela: "Escuras, grupo", "Oceano, selecionado"). */}
         <View role="radiogroup" aria-label="Tema padrão da consultoria" style={estilos.temas}>
@@ -239,21 +244,22 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         </View>
         <LinkTexto texto="Escolher o tema do meu painel em Aparência e preferências" href="/treinador/ajustes" />
       </Cartao>
-
+    ) },
+    { chave: 'compartilhar', peso: 15, conteudo: (
       <Cartao titulo="Cartão de compartilhar" descricao="O cartão que o aluno compartilha ao terminar um treino leva a sua logo.">
         <Interruptor rotulo="Mostrar “via Overtraining” no cartão de compartilhar" valor={via} aoMudar={setVia}
           ajuda="Uma linha pequena no pé do cartão, abaixo da sua marca. Desligado, o cartão leva só a sua marca." />
       </Cartao>
-    </>
-  );
+    ) },
+  ];
 
   return (
     <>
       <ComPrevia
-        largura={LARGURA_DO_FORMULARIO_DA_MARCA}
-        formulario={formulario}
-        previa={(arranjo) => (
-          <PreviaDaMarca marca={previa} tema={tema} arranjo={arranjo} remetente={remetenteDosEmails(consultoria.emailRemetenteNome, previa.nome)} />
+        colunas={colunasDaMarca}
+        cartoes={cartoes}
+        previa={(arranjo, colunas) => (
+          <PreviaDaMarca marca={previa} tema={tema} arranjo={arranjo} colunas={colunas} remetente={remetenteDosEmails(consultoria.emailRemetenteNome, previa.nome)} />
         )}
         fim={(
           <>

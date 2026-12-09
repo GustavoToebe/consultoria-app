@@ -261,53 +261,49 @@ async function caixas(page: Page) {
   };
 }
 
-// Tela larga (06/12): o bloco começa colado à lista de Configurações (só o recuo de 16 da `Tela`); com a área do item
-// comportando as duas colunas (07/12, `colunasComPrevia`), "Quando avisar" e "Texto do aviso" à esquerda (1,2 de proporção) e "Como o
-// aluno vê" à direita, fixa ao rolar; o rodapé de salvar fica embaixo, na largura das duas colunas.
+// Tela larga: o bloco começa colado à lista de Configurações (só o recuo de 16 da `Tela`). Desde 08/12 (regra "sem faixa
+// vazia" por dentro, `dominio/arranjoDoAviso`) a prévia não é mais uma coluna larga fixa ao rolar: em 1920 "Quando avisar"
+// ocupa a linha toda e o texto fica com a prévia ao lado; em 2560 os três cartões ficam numa linha só. Os da mesma linha têm
+// a mesma altura; o rodapé de salvar fica embaixo, na largura do bloco.
 const RECUO = 16;
 
 for (const largura of [1920, 2560]) {
-  test(`${largura} px: duas colunas, a prévia fixa à direita e o rodapé na largura das duas`, async ({ page }) => {
+  test(`${largura} px: a prévia ao lado do texto, na mesma linha e com a mesma altura, e o rodapé na largura do bloco`, async ({ page }) => {
     const api = await abrir(page, { largura });
-    await page.setViewportSize({ width: largura, height: 520 });
     await expect(page.getByRole('complementary', { name: 'Como o aluno vê' })).toBeVisible();
     await expect(previa(page)).toBeVisible();
     await expect(async () => {
       const c = await caixas(page);
       expect(c.bloco.x - c.lista).toBeLessThanOrEqual(RECUO + 1);
       expect(Math.abs(c.quando.x - c.bloco.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(c.texto.x - c.quando.x)).toBeLessThanOrEqual(1);
-      expect(c.texto.y).toBeGreaterThanOrEqual(c.quando.y + c.quando.height);
-      expect(c.quando.width).toBeGreaterThan(c.previa.width);
-      expect(c.previa.x).toBeGreaterThan(c.quando.x + c.quando.width);
-      expect(Math.abs(c.previa.y - c.quando.y)).toBeLessThanOrEqual(1);
+      // A prévia fica à direita do texto, na mesma linha, com a mesma altura, até a borda direita do bloco.
+      expect(c.previa.x).toBeGreaterThan(c.texto.x + c.texto.width);
+      expect(Math.abs(c.previa.y - c.texto.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.previa.height - c.texto.height)).toBeLessThanOrEqual(1);
+      expect(c.texto.width).toBeGreaterThan(c.previa.width);
+      expect(c.previa.width).toBeLessThanOrEqual(441);
       expect(Math.abs(c.previa.x + c.previa.width - (c.bloco.x + c.bloco.width))).toBeLessThanOrEqual(1);
+      if (largura === 1920) {
+        // "Quando avisar" em cima, na largura toda do bloco.
+        expect(Math.abs(c.quando.width - c.bloco.width)).toBeLessThanOrEqual(1);
+        expect(c.texto.y).toBeGreaterThanOrEqual(c.quando.y + c.quando.height);
+        expect(Math.abs(c.texto.x - c.quando.x)).toBeLessThanOrEqual(1);
+      } else {
+        // Os três numa linha: "Quando avisar" e o texto com a mesma largura e a mesma altura.
+        expect(Math.abs(c.texto.y - c.quando.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.texto.width - c.quando.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.texto.height - c.quando.height)).toBeLessThanOrEqual(1);
+        expect(c.texto.x).toBeGreaterThan(c.quando.x + c.quando.width);
+      }
     }).toPass();
 
-    // Editar o texto atualiza a prévia ao lado; o rodapé ocupa a largura das duas colunas.
+    // Editar o texto atualiza a prévia ao lado; o rodapé ocupa a largura do bloco.
     await campoDoTexto(page).fill('{primeiro_nome}, sentimos sua falta na {consultoria}!');
     await expect(previa(page)).toContainText('Ana, sentimos sua falta na Equipe Teste!');
     const rodape = (await page.getByText('Alterações não salvas').locator('xpath=../..').boundingBox())!;
-    const { bloco, quando } = await caixas(page);
+    const { bloco } = await caixas(page);
     expect(Math.abs(rodape.x - bloco.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(rodape.x + rodape.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);
-    expect(rodape.width).toBeGreaterThan(quando.width + RECUO);
-
-    // Fixa ao rolar: com a área do item rolada até o fim, o topo da prévia continua à vista (sem `sticky` sairia por cima).
-    await page.getByRole('button', { name: 'Usar o texto padrão' }).scrollIntoViewIfNeeded();
-    await previa(page).evaluate((el) => {
-      let r = el.parentElement;
-      while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
-      // A coluna da prévia também rola por dentro quando passa da janela: sobe até a rolagem da página.
-      while (r && r.scrollHeight <= r.clientHeight + 1) {
-        r = r.parentElement;
-        while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
-      }
-      if (r) r.scrollTop = r.scrollHeight;
-    });
-    await expect.poll(async () => (await cartao(page, 'Como o aluno vê').boundingBox())!.y).toBeGreaterThanOrEqual(0);
-    // A página rolou de verdade: o topo de "Quando avisar", que começa na mesma linha da prévia, saiu por cima.
-    expect((await cartao(page, 'Quando avisar').boundingBox())!.y).toBeLessThan(0);
     await semRolagemHorizontal(page);
     await capturar(page, `reengajamento-${largura}-claro-duas-colunas`);
     expect(api.errosDaPagina).toEqual([]);

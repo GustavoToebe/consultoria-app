@@ -9,12 +9,12 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 
 /**
- * Guarda VERTICAL do "sem faixa vazia" (pedido de 07/12): o Início é feito de colunas independentes (`empilharEmColunas`),
- * então um bloco baixo (Aniversários com uma linha) não deixa buraco: o de baixo sobe. Em cada resolução dos monitores 16:9 e
- * 21:9 e nos três cenários de dados (poucos dados, muitos dados e blocos vazios), confere por geometria que (1) entre dois
- * blocos da mesma coluna o vão é o espaçamento padrão (16 px, com 2 de folga de arredondamento), nunca mais; (2) dentro de um
- * trecho de colunas, a diferença entre a coluna mais alta e a mais baixa não passa do maior bloco (o que o empilhamento "o
- * próximo vai para a coluna mais baixa" garante); (3) nenhuma rolagem horizontal. Só dados fictícios; relógio em 19/10/2026.
+ * Guarda VERTICAL do "sem faixa vazia" no Início. Desde 08/12 o Início normal é igual à edição: linhas da grade (o tamanho
+ * Pequeno/Médio/Grande vale) e a linha estica os blocos à altura do maior, então um bloco baixo (Aniversários com uma linha)
+ * não deixa buraco embaixo: o cartão vai até a base da linha. Em cada resolução dos monitores 16:9 e 21:9, com o menu aberto
+ * e recolhido, e nos três cenários de dados (poucos dados, muitos dados e blocos vazios), confere por geometria que (1) os
+ * blocos de uma linha têm o mesmo topo e a mesma base (2 px de folga de arredondamento); (2) entre duas linhas o vão é o
+ * espaçamento padrão (16 px); (3) nenhuma rolagem horizontal. Só dados fictícios; relógio em 19/10/2026.
  */
 
 const GAP = 16;
@@ -88,42 +88,28 @@ async function abrir(page: Page, largura: number, altura: number, cenario: (type
   return api;
 }
 
-interface Medida { colunas: number; trechos: number; vaos: { coluna: number; vao: number }[]; desequilibrio: number[]; maiorBloco: number[]; maisBlocosNaColuna: number[]; rolagemHorizontal: boolean }
+interface Caixa { topo: number; base: number }
+interface Medida { linhas: Caixa[][]; rolagemHorizontal: boolean }
 
-/** Mede o Início no navegador: os trechos de colunas (`inicio-coluna` irmãs), o vão entre blocos de cada coluna e o equilíbrio. */
+/** Mede o Início no navegador: os blocos agrupados em linhas pelo topo, de cima para baixo. */
 const medir = (page: Page): Promise<Medida> => page.evaluate(() => {
-  const colunas = [...document.querySelectorAll<HTMLElement>('[data-testid="inicio-coluna"]')];
-  const trechos = new Map<Element, HTMLElement[]>();
-  for (const c of colunas) trechos.set(c.parentElement!, [...(trechos.get(c.parentElement!) ?? []), c]);
-  const vaos: { coluna: number; vao: number }[] = [];
-  const desequilibrio: number[] = [];
-  const maiorBloco: number[] = [];
-  const maisBlocosNaColuna: number[] = [];
-  colunas.forEach((c, i) => {
-    const blocos = [...c.querySelectorAll<HTMLElement>('[data-testid^="bloco-do-inicio-"]')].map((b) => b.getBoundingClientRect()).sort((a, b) => a.top - b.top);
-    for (let k = 1; k < blocos.length; k++) vaos.push({ coluna: i, vao: Math.round((blocos[k].top - blocos[k - 1].bottom) * 10) / 10 });
-  });
-  for (const irmas of trechos.values()) {
-    const alturas = irmas.map((c) => {
-      const r = [...c.querySelectorAll<HTMLElement>('[data-testid^="bloco-do-inicio-"]')].map((b) => b.getBoundingClientRect());
-      return r.length ? Math.max(...r.map((x) => x.bottom)) - Math.min(...r.map((x) => x.top)) : 0;
-    });
-    desequilibrio.push(Math.max(...alturas) - Math.min(...alturas));
-    maisBlocosNaColuna.push(Math.max(...irmas.map((c) => c.querySelectorAll('[data-testid^="bloco-do-inicio-"]').length)));
-    maiorBloco.push(Math.max(...irmas.flatMap((c) => [...c.querySelectorAll<HTMLElement>('[data-testid^="bloco-do-inicio-"]')].map((b) => b.getBoundingClientRect().height))));
+  const caixas = [...document.querySelectorAll<HTMLElement>('[data-testid^="bloco-do-inicio-"]')].map((b) => b.getBoundingClientRect())
+    .map((r) => ({ topo: Math.round(r.top * 10) / 10, base: Math.round(r.bottom * 10) / 10, x: r.left })).sort((a, b) => a.topo - b.topo || a.x - b.x);
+  const linhas: { topo: number; base: number }[][] = [];
+  for (const c of caixas) {
+    const ultima = linhas.at(-1);
+    const caixa = { topo: c.topo, base: c.base };
+    if (ultima && Math.abs(ultima[0].topo - c.topo) < 4) ultima.push(caixa); else linhas.push([caixa]);
   }
-  return {
-    colunas: colunas.length, trechos: trechos.size, vaos, desequilibrio, maiorBloco, maisBlocosNaColuna,
-    rolagemHorizontal: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  };
+  return { linhas, rolagemHorizontal: document.documentElement.scrollWidth > document.documentElement.clientWidth };
 });
 
 for (const [nome, cenario] of Object.entries(CENARIOS)) {
   for (const { nome: resolucao, largura, altura } of RESOLUCOES) {
     for (const menuRecolhido of [false, true]) {
-      test(`Início sem vão vertical: ${nome}, ${resolucao}, menu ${menuRecolhido ? 'recolhido' : 'aberto'}`, async ({ page }) => {
+      test(`Início sem buraco vertical: ${nome}, ${resolucao}, menu ${menuRecolhido ? 'recolhido' : 'aberto'}`, async ({ page }) => {
         const { errosDaPagina } = await abrir(page, largura, altura, cenario, menuRecolhido);
-        // Os blocos medem a altura depois de carregar e redistribuem: repete a leitura até duas seguidas saírem iguais.
+        // Os blocos crescem ao carregar: repete a leitura até duas seguidas saírem iguais.
         let m = await medir(page);
         for (let i = 0; i < 20; i++) {
           await page.waitForTimeout(400);
@@ -132,15 +118,17 @@ for (const [nome, cenario] of Object.entries(CENARIOS)) {
           m = nova;
           if (igual && i > 2) break;
         }
-        expect(m.colunas).toBeGreaterThanOrEqual(2);
-        // Sem isto a conferência passaria vazia: tem de haver coluna com mais de um bloco para medir o vão.
-        expect(m.vaos.length).toBeGreaterThan(0);
-        if (process.env.SEM_FAIXA_DEPURAR) console.log(`[inicio] ${nome} ${resolucao} ${menuRecolhido ? 'rec' : 'ab'} colunas=${m.colunas} vaos=${m.vaos.map((v) => v.vao).join(',')} desequilibrio=${m.desequilibrio.map(Math.round)} maior=${m.maiorBloco.map(Math.round)}`);
-        // (1) Nenhum vão maior que o espaçamento padrão dentro de cada coluna.
-        for (const v of m.vaos) expect(v.vao, `vão na coluna ${v.coluna}`).toBeLessThanOrEqual(GAP + FOLGA);
-        // (2) Colunas equilibradas: a mais alta passa da mais baixa no máximo pelo maior bloco do trecho, mais um espaçamento por
-        // bloco a mais que a coluna mais cheia tem (o empilhamento conta o vão de cada bloco; a medida só o que fica entre eles).
-        m.desequilibrio.forEach((d, i) => expect(d, `trecho ${i}`).toBeLessThanOrEqual(m.maiorBloco[i] + GAP * m.maisBlocosNaColuna[i] + FOLGA));
+        // Sem isto a conferência passaria vazia: tem de haver linha com mais de um bloco e mais de uma linha.
+        expect(m.linhas.some((l) => l.length >= 2)).toBe(true);
+        expect(m.linhas.length).toBeGreaterThanOrEqual(2);
+        if (process.env.SEM_FAIXA_DEPURAR) console.log(`[inicio] ${nome} ${resolucao} ${menuRecolhido ? 'rec' : 'ab'} linhas=${m.linhas.map((l) => l.length).join(',')}`);
+        m.linhas.forEach((linha, n) => {
+          // (1) A linha toda com o mesmo topo e a mesma base: nenhum buraco embaixo do bloco baixo.
+          const bases = linha.map((c) => c.base);
+          expect(Math.max(...bases) - Math.min(...bases), `bases da linha ${n + 1}`).toBeLessThanOrEqual(FOLGA);
+          // (2) O vão até a linha de cima é o espaçamento padrão.
+          if (n > 0) expect(Math.abs(linha[0].topo - Math.max(...m.linhas[n - 1].map((c) => c.base)) - GAP), `vão acima da linha ${n + 1}`).toBeLessThanOrEqual(FOLGA);
+        });
         expect(m.rolagemHorizontal).toBe(false);
         expect(errosDaPagina).toEqual([]);
       });

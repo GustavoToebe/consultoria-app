@@ -128,8 +128,8 @@ export default function TreinoConcluido() {
   const textoDosRecordes = fraseDosRecordes(recordes, unidade);
   const numeros: NumerosDoTreino = {
     duracao: conclusao.duracaoSegundos != null ? textoDaDuracao(conclusao.duracaoSegundos) : '—',
-    volume: textoDoVolumeAoVivo(volumeDaSessao(sessao, dia.registroDe), unidade),
-    series: seriesMarcadas(sessao, dia.registroDe),
+    volume: textoDoVolumeAoVivo(volumeDaSessao(sessao, dia.registroDe, dia.config.metodologia), unidade),
+    series: seriesMarcadas(sessao, dia.registroDe, dia.config.metodologia),
   };
   const subtitulo = subtituloDoCartao(nome, data);
   const dados: DadosDoCartao = {

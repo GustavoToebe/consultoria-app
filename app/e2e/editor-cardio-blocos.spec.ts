@@ -106,7 +106,7 @@ for (const largura of [390, 1280]) {
     if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
     await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
     // Personalizado e vazio: nenhum número inventado.
-    await expect(page.getByRole('button', { name: 'Estímulo: —. Escolher.', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tiro: —. Escolher.', exact: true })).toBeVisible();
     await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo curto/);
     await expect(page.getByText('10 × 30 s / 30 s · ~20 min no total', { exact: true })).toBeVisible();
     await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo longo/);
@@ -123,8 +123,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('link', { name: 'Saiba mais sobre os protocolos' })).toBeVisible();
     await capturar(page, `sit-${largura}-claro.png`, testInfo.outputPath(), true);
     // Fora da faixa: avisa, não bloqueia.
-    await digitarNaLista(page, /^Estímulo: /, '45');
-    await expect(page.getByText('Fora da faixa do SIT (estímulo de 20 a 30 s)', { exact: true })).toBeVisible();
+    await digitarNaLista(page, /^Tiro: /, '45');
+    await expect(page.getByText('Fora da faixa do SIT (tiro de 20 a 30 s)', { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: 'Passiva', exact: true }).click();
     await capturar(page, `fora-da-faixa-${largura}-claro.png`, testInfo.outputPath(), true);
     // "Fechar edição" devolve o foco à linha do bloco (WCAG 2.4.3) e reabre pelo toque.
@@ -180,6 +180,57 @@ for (const largura of [390, 1280, 1920]) {
       if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
       await expect(page.getByText('6 × 30 s / 3 min · ~25 min no total', { exact: true })).toBeVisible();
       await capturar(page, `editor-${largura}-${tema.toLowerCase()}.png`, testInfo.outputPath(), true);
+    });
+  }
+}
+
+/**
+ * "Tempos e intervalos" sem reticências (pedido de 08/12, notebook de 1536 px): nenhum valor nem opção dos campos é cortado, em
+ * 1366, 1536, 1920 e 2560 px, com os "Sem …" (os textos mais longos) e com tempos preenchidos; nada vaza para o lado.
+ */
+const CORTADOS = () => {
+  const cortado = (el: Element) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+  return cortado;
+};
+const CAMPOS_DE_TEMPO = [/^Aquecimento: /, /^Tiro: /, /^Recuperação: /, /^Intervalos: /, /^Desaquecimento: /];
+for (const [largura, altura] of [[1366, 768], [1536, 864], [1920, 1080], [2560, 1080]] as const) {
+  for (const preenchido of [false, true]) {
+    test(`cardio intervalado: "Tempos e intervalos" sem texto cortado nem vazamento (${largura}×${altura}${preenchido ? ', preenchido' : ', sem recuperação e sem desaquecimento'})`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: altura });
+      const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)]);
+      await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
+      if (preenchido) await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo longo/);
+      const faixa = page.getByText('Tempos e intervalos', { exact: true });
+      await faixa.scrollIntoViewIfNeeded();
+      const caixas = [];
+      for (const campo of CAMPOS_DE_TEMPO) {
+        const botao = page.getByRole('button', { name: campo });
+        await expect(botao).toBeVisible();
+        // O botão e tudo dentro dele: rótulo, valor e seta.
+        const cortados = await botao.evaluate((el, fonte) => {
+          const cortado = new Function(`return (${fonte})()`)() as (e: Element) => boolean;
+          return [el, ...Array.from(el.querySelectorAll('*'))].filter(cortado).map((e) => (e.textContent ?? '').trim()).filter(Boolean);
+        }, CORTADOS.toString());
+        expect(cortados, `${campo} cortado`).toEqual([]);
+        caixas.push(await botao.boundingBox());
+      }
+      // Nada passa da janela nem se sobrepõe ao vizinho da mesma linha.
+      for (const c of caixas) expect(c!.x + c!.width).toBeLessThanOrEqual(largura);
+      expect(await semRolagemLateral(page)).toBe(true);
+      // As opções de cada lista: o texto inteiro, sem reticências.
+      for (const campo of CAMPOS_DE_TEMPO) {
+        await page.getByRole('button', { name: campo }).click();
+        const opcoes = page.getByRole('option');
+        await expect(opcoes.first()).toBeVisible();
+        const cortadas = await opcoes.evaluateAll((els, fonte) => {
+          const cortado = new Function(`return (${fonte})()`)() as (e: Element) => boolean;
+          return els.flatMap((o) => [o, ...Array.from(o.querySelectorAll('*'))]).filter(cortado).map((e) => (e.textContent ?? '').trim()).filter(Boolean);
+        }, CORTADOS.toString());
+        expect(cortadas, `opções de ${campo} cortadas`).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('option').first()).toHaveCount(0);
+      }
+      expect(api.errosDaPagina).toEqual([]);
     });
   }
 }

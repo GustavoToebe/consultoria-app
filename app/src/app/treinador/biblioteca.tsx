@@ -1,4 +1,6 @@
+import { PortalHost } from '@rn-primitives/portal';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
 import { abaInicial, abasDaBiblioteca, type AbaDaBiblioteca } from '../../dominio/abasDaBiblioteca';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -8,6 +10,7 @@ import { AbaCatalogo } from '../../treinador/biblioteca/AbaCatalogo';
 import { AbaErgogenicos } from '../../treinador/biblioteca/AbaErgogenicos';
 import { AbaExercicios } from '../../treinador/biblioteca/AbaExercicios';
 import { AbaSuplementos } from '../../treinador/biblioteca/AbaSuplementos';
+import { HOST_DA_BARRA_DA_BIBLIOTECA } from '../../treinador/biblioteca/SelecaoDaBiblioteca';
 import { Abas } from '../../ui/Abas';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Escolha } from '../../ui/Escolha';
@@ -24,7 +27,10 @@ export default function Biblioteca() {
   // deixou de poder abrir (ex.: permissão tirada) cai na primeira.
   const aba: AbaDaBiblioteca = abaInicial(abaPedida, abas);
   const setAba = (valor: AbaDaBiblioteca) => { if (valor !== aba) router.push({ pathname: '/treinador/biblioteca', params: { aba: valor } }); };
+  // A barra do Selecionar (das abas Exercícios, Alimentos e Outros) vem pelo portal, depois da `Tela`: fixa embaixo, fora da
+  // rolagem, como em Alunos.
   return (
+    <View style={estilos.raiz}>
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
       <Cabecalho titulo="Biblioteca" mostrarMarca="celular"
         descricao="Exercícios, alimentos e suplementos que você usa nos planos: cadastre, copie do catálogo pronto ou importe da sua planilha." />
@@ -47,5 +53,9 @@ export default function Biblioteca() {
       {aba === 'catalogo' ? <AbaCatalogo /> : null}
       </Abas>
     </Tela>
+    <PortalHost name={HOST_DA_BARRA_DA_BIBLIOTECA} />
+    </View>
   );
 }
+
+const estilos = StyleSheet.create({ raiz: { flex: 1 } });

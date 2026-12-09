@@ -51,7 +51,7 @@ test('toda rota do painel tem entrada na lista do teste-guarda', () => {
 
 test('toda exceção da regra 4 diz o motivo', () => {
   const curto = (motivo: string | undefined) => motivo !== undefined && motivo.trim().length < 15;
-  const semMotivo = ROTAS_DO_PAINEL.filter((r) => curto(r.excecao) || curto(r.faixaAceita)).map((r) => r.nome);
+  const semMotivo = ROTAS_DO_PAINEL.filter((r) => curto(r.excecao) || curto(r.faixaAceita) || Object.values(r.faixaAceitaEm ?? {}).some(curto)).map((r) => r.nome);
   expect(semMotivo).toEqual([]);
 });
 
@@ -84,9 +84,10 @@ for (const rota of ROTAS_DO_PAINEL) {
         const vaza = await vazaParaOLado(pagina);
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
         // Segunda medida: faixa vazia por dentro da área (coluna larga com conteúdo estreito, colunas que acabam cedo).
-        const internas = rota.excecao === undefined && rota.faixaAceita === undefined ? await medirFaixasInternas(pagina) : null;
+        const aceitaAqui = rota.faixaAceitaEm?.[`${resolucao.nome} · ${menu}`];
+        const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina) : null;
         const faixas = internas?.faixas ?? [];
-        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita })}\n`);
+        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita ?? aceitaAqui })}\n`);
         for (const f of faixas) falhas.push(`menu ${menu}: faixa vazia de ${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda da área (área de ${internas?.area} × ${internas?.altura})`);
         if (FOTOS && (process.env.SEM_FAIXA_FOTOS_TODAS || !ok || faixas.length || vaza)) {
           fs.mkdirSync(FOTOS, { recursive: true });

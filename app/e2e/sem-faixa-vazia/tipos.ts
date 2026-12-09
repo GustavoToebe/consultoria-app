@@ -41,4 +41,9 @@ export interface RotaDoPainel {
    * interna reprova a rota. Não vale para a sobra das bordas (essa é `excecao`).
    */
   faixaAceita?: string;
+  /**
+   * Como `faixaAceita`, mas só numa resolução e num estado do menu (chave `'1366×768 · recolhido'`, valor = motivo): a faixa
+   * no limite de uma combinação não esconde uma regressão nas outras.
+   */
+  faixaAceitaEm?: Record<string, string>;
 }

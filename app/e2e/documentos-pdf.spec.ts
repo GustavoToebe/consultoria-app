@@ -102,10 +102,14 @@ for (const caso of MATRIZ) {
     expect(await colunas(page)).toBe(caso.colunas);
     await expect(page.getByText('Em uso', { exact: true })).toHaveCount(1);
     await expect(cartao(page, 'Clássico')).toHaveAccessibleName(/^Usar o modelo Clássico, em uso\. /);
-    // Célula de no máximo 320 (a sobra vira margem) e pelo menos 220 quando há mais de uma por linha.
+    // Célula de pelo menos 220 quando há mais de uma por linha, e sem teto (08/12, "sem faixa vazia"): a última da linha
+    // chega à borda direita da grade, que é a do "Baixar PDF de exemplo" no cabeçalho da lista.
     const caixa = await cartao(page, 'Minimalista').boundingBox();
-    expect(caixa?.width ?? 0).toBeLessThanOrEqual(322);
     if (caso.colunas > 1) expect(caixa?.width ?? 0).toBeGreaterThanOrEqual(218);
+    const ultimo = await cartao(page, caso.colunas === 6 ? 'Esportivo' : caso.colunas === 3 ? 'Marcante' : 'Clássico').boundingBox();
+    const baixar = await page.getByRole('button', { name: 'Baixar PDF de exemplo' }).boundingBox();
+    // (Com 1 ou 2 por linha o botão fica na linha de baixo do cabeçalho, à esquerda: a comparação só vale de 3 em diante.)
+    if (caso.colunas >= 3) expect(Math.abs(((ultimo?.x ?? 0) + (ultimo?.width ?? 0)) - ((baixar?.x ?? 0) + (baixar?.width ?? 0)))).toBeLessThanOrEqual(3);
     // A miniatura é decorativa e a folha não traz um segundo h1.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await semRolagemLateral(page);

@@ -26,14 +26,15 @@ export interface RegistroDoVolume {
 }
 
 /**
- * Volume do dia na sessão; `null` sem carga e repetições registradas. Com `SO_TRABALHO`, aquecimento e preparação ficam
- * fora (papel do tipo da série na `metodologia` da versão: `totaisDoTreino`).
+ * Volume do dia na sessão; `null` sem carga e repetições registradas. Por padrão (reunião de 08/12) aquecimento e
+ * preparação (feeder) ficam fora: papel do tipo da série na `metodologia` da versão (`totaisDoTreino`); sem metodologia não
+ * há papel e a série conta. `opcao: 'TODAS'` explícito soma tudo (a opção da consultoria, hoje sem tela que a passe).
  */
 export function volumeDaSessao(
   sessao: Pick<Sessao, 'exercicios'>,
   registroDe: (serieUid: string) => RegistroDoVolume | undefined,
   metodologia?: Configuracao | null,
-  opcao: TotaisContam = 'TODAS',
+  opcao: TotaisContam = 'SO_TRABALHO',
 ): Volume | null {
   const registros: (RegistroDoVolume | undefined)[] = [];
   for (const e of sessao.exercicios) {
@@ -44,15 +45,16 @@ export function volumeDaSessao(
 }
 
 /**
- * Séries marcadas como feitas na sessão (D9): com `TODAS`, de qualquer tipo, inclusive cardio e exercício sem carga (volume
- * e contagem são contas diferentes); com `SO_TRABALHO`, sem aquecimento e preparação. `contagemDeSeries` segue sendo
- * "x de y" (metodologia).
+ * Séries marcadas como feitas na sessão (D9). Por padrão (reunião de 08/12, a mesma regra do volume ao lado) só as de
+ * trabalho e pós-trabalho: sem aquecimento e preparação (feeder), pelo papel do tipo na `metodologia` da versão; sem
+ * metodologia não há papel e a série conta. Cardio e exercício sem carga contam (volume e contagem são contas
+ * diferentes). `opcao: 'TODAS'` conta qualquer tipo. `contagemDeSeries` segue sendo "x de y" (metodologia).
  */
 export function seriesMarcadas(
   sessao: Pick<Sessao, 'exercicios'>,
   registroDe: (serieUid: string) => RegistroDoVolume | undefined,
   metodologia?: Configuracao | null,
-  opcao: TotaisContam = 'TODAS',
+  opcao: TotaisContam = 'SO_TRABALHO',
 ): number {
   let n = 0;
   for (const e of sessao.exercicios) for (const s of e.series) if (serieEntraNosTotais(s.tipo, metodologia, opcao) && serieMarcada(registroDe(s.uid))) n++;

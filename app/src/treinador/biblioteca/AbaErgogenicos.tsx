@@ -2,7 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { alterarErgogenico, criarErgogenico, inativarErgogenico, listarErgogenicos } from '../../api/rotas';
+import { alterarErgogenico, criarErgogenico, inativarErgogenico, inativarErgogenicosEmLote, listarErgogenicos } from '../../api/rotas';
 import type { ErgogenicoDaBiblioteca, ErgogenicoDaBibliotecaRequest } from '../../api/tipos';
 import {
   agruparErgogenicos,
@@ -12,6 +12,7 @@ import {
   resumoDoGrupo,
   tituloDoErgogenico,
 } from '../../dominio/ergogenicos';
+import { marcarTodos } from '../../dominio/selecaoDaBiblioteca';
 import type { ColunaDaLista } from '../../ui/colunasDaLista';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
@@ -35,6 +36,8 @@ import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { espaco, fontes } from '../../tema/tokens';
 import { BarraDaBiblioteca } from './BarraDaBiblioteca';
 import { ImportarDePlanilha } from './ImportarDePlanilha';
+import { BarraDaSelecaoDaBiblioteca, BotaoSelecionar, CaixaDoItem } from './SelecaoDaBiblioteca';
+import { useSelecaoDaBiblioteca } from './useSelecaoDaBiblioteca';
 
 // As medidas da `FolhaAlimento`: 180 px por campo deixa o par lado a lado na folha do PC (600) e empilhado no celular.
 const estilos = StyleSheet.create({
@@ -90,6 +93,20 @@ export function AbaErgogenicos() {
     secoes.aoBuscar(novaBusca.trim() || novaCategoria, agruparErgogenicos(filtrarErgogenicos(dados ?? [], novaBusca, novaCategoria)).map(idDoGrupo));
   };
 
+  // Modo Selecionar: busca e categoria limpam a marcação. "Selecionar todos" marca os itens das categorias do filtro, na
+  // ordem da tela, e abre as categorias que receberam marca (as recolhidas esconderiam o que vai sair).
+  const s = useSelecaoDaBiblioteca(JSON.stringify([busca.trim(), categoria]));
+  const idsDoFiltro = grupos.flatMap((g) => g.itens.map((e) => e.id));
+  const selecionarTodos = () => {
+    const marcados = marcarTodos(idsDoFiltro);
+    s.marcarTodos(idsDoFiltro);
+    secoes.abrir(grupos.filter((g) => g.itens.some((e) => marcados.has(e.id))).map(idDoGrupo));
+  };
+  const resumo = (g: (typeof grupos)[number]) => {
+    const marcadosNoGrupo = s.selecionando ? g.itens.filter((e) => s.marcados.has(e.id)).length : 0;
+    return marcadosNoGrupo ? `${resumoDoGrupo(g.itens.length)} · ${marcadosNoGrupo} ${marcadosNoGrupo === 1 ? 'marcado' : 'marcados'}` : resumoDoGrupo(g.itens.length);
+  };
+
   const confirmarInativar = () => {
     const alvo = inativar;
     setInativar(null);
@@ -108,7 +125,10 @@ export function AbaErgogenicos() {
       <Cartao
         titulo="Outros"
         descricao="Medicação, ergogênicos e o que mais você quiser ter à mão, nas categorias que você criar. Só o que está no rótulo: dose, horário e prescrição quem escreve é você, na dieta do aluno."
-        acoes={<Permitido codigo="ERGOGENICO_ALTERAR"><Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setEditando('novo')} /></Permitido>}>
+        acoes={<Permitido codigo="ERGOGENICO_ALTERAR">
+          {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
+          {s.selecionando ? null : <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setEditando('novo')} />}
+        </Permitido>}>
         <BarraDaBiblioteca rotulo="Buscar em Outros" placeholder="Nome, princípio ativo ou categoria" valor={busca} aoMudar={(b) => filtrar(b, categoria)} painelLateral={{ titulo: 'Filtros de outros itens' }}
           filtro={categorias.length ? { tipo: 'uma', rotulo: 'Categoria', valor: categoria, todos: '', aoMudar: (c) => filtrar(busca, c),
             opcoes: [{ valor: '', rotulo: 'Todas' }, ...categorias.map((c) => ({ valor: c, rotulo: c }))] } : null} />
@@ -127,14 +147,17 @@ export function AbaErgogenicos() {
         ) : null}
       </Cartao>
       {grupos.map((g) => (
-        <Cartao key={idDoGrupo(g)} cabecalho={<CabecalhoDeGrupo titulo={g.rotulo} resumo={resumoDoGrupo(g.itens.length)}
+        <Cartao key={idDoGrupo(g)} cabecalho={<CabecalhoDeGrupo titulo={g.rotulo} resumo={resumo(g)}
           aberto={secoes.estaAberta(idDoGrupo(g))} aoAlternar={() => secoes.alternar(idDoGrupo(g))} />}>
           {/* Uma superfície só, com divisórias entre os itens (sem caixa por registro): o cartão já é o contêiner. */}
-          {secoes.estaAberta(idDoGrupo(g)) ? <ListaEmColunas divisorias>{g.itens.map((e) => (
+          {secoes.estaAberta(idDoGrupo(g)) ? <ListaEmColunas divisorias>{g.itens.map((e) => (s.selecionando ? (
+            <LinhaDaLista key={e.id} titulo={e.nome} colunas={{ definicao: COLUNA_DO_ITEM, celulas: { item: <TituloDoItem item={e} /> } }}
+              inicio={<CaixaDoItem s={s} id={e.id} nome={e.nome} />} marcado={s.marcados.has(e.id)} aoTocarTextos={() => s.alternar(e.id)} />
+          ) : (
             <LinhaDaLista key={e.id} titulo={e.nome} colunas={{ definicao: COLUNA_DO_ITEM, celulas: { item: <TituloDoItem item={e} /> } }}
               acoesAoLado
               acoes={<Permitido codigo="ERGOGENICO_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${e.nome}`} aoTocar={() => setEditando(e)} /></Permitido>} />
-          ))}</ListaEmColunas> : null}
+          )))}</ListaEmColunas> : null}
         </Cartao>
       ))}
       {editando ? (
@@ -151,6 +174,8 @@ export function AbaErgogenicos() {
           }}
         />
       ) : null}
+      <BarraDaSelecaoDaBiblioteca s={s} aba="outros" totalDoFiltro={idsDoFiltro.length} aoSelecionarTodos={selecionarTodos}
+        enviar={inativarErgogenicosEmLote} depois={recarregar} />
       <PainelConfirmacao
         visivel={inativar !== null}
         titulo={`Tirar “${inativar?.nome ?? ''}” da biblioteca?`}

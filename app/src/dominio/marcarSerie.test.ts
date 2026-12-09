@@ -34,6 +34,21 @@ describe('✓ da série', () => {
     expect(checkHabilitado(com({ carga: 80, repeticoes: 7, invalido: true }))).toBe(false);
     expect(marcarSerie(com({ carga: 80, repeticoes: 7, invalido: true }))).toBeNull();
   });
+  it('feeder e aquecimento (dispensaCarga) marcam sem carga nem sugestão e gravam carga nula; as repetições seguem exigidas', () => {
+    expect(checkHabilitado(com({ dispensaCarga: true }))).toBe(false);
+    expect(checkHabilitado(com({ dispensaCarga: true, repeticoes: 10 }))).toBe(true);
+    expect(marcarSerie(com({ dispensaCarga: true, repeticoes: 10 }))).toEqual({ carga: null, repeticoes: 10, concluida: true });
+    // Sem digitar a carga, a repetição da progressão basta; com sugestão de carga ou digitada, ela continua valendo.
+    expect(marcarSerie(com({ dispensaCarga: true, sugestaoReps: 8 }))).toEqual({ carga: null, repeticoes: 8, concluida: true });
+    expect(marcarSerie(com({ dispensaCarga: true, repeticoes: 10, sugestaoKg: 40 }))).toEqual({ carga: 40, repeticoes: 10, concluida: true });
+    expect(marcarSerie(com({ dispensaCarga: true, repeticoes: 10, carga: 30 }))).toEqual({ carga: 30, repeticoes: 10, concluida: true });
+    expect(checkHabilitado(com({ dispensaCarga: true, repeticoes: 10, invalido: true }))).toBe(false);
+  });
+  it('a série de trabalho sem carga continua travada (sem dispensaCarga ou com ele falso)', () => {
+    expect(checkHabilitado(com({ repeticoes: 10 }))).toBe(false);
+    expect(checkHabilitado(com({ repeticoes: 10, dispensaCarga: false }))).toBe(false);
+    expect(marcarSerie(com({ repeticoes: 10, dispensaCarga: false }))).toBeNull();
+  });
   it('desmarcar sempre vale e mantém o gravado', () => {
     expect(checkHabilitado(com({ feita: true, invalido: true }))).toBe(true);
     expect(marcarSerie(com({ feita: true, carga: 90, repeticoes: 7, sugestaoKg: 95 }))).toEqual({ carga: 90, repeticoes: 7, concluida: false });
