@@ -1,0 +1,135 @@
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const APP_DIR = resolve(__dirname, '../..');
+const PUBLIC_DIR = join(APP_DIR, 'public');
+const SCRIPT_POS_EXPORT = join(APP_DIR, 'scripts', 'pos-export-pwa.mjs');
+
+function lerDimensoesPng(caminhoArquivo: string): { largura: number; altura: number } {
+  const bytes = readFileSync(caminhoArquivo);
+  const assinaturaPng = bytes.subarray(0, 8).toString('hex');
+  expect(assinaturaPng).toBe('89504e470d0a1a0a');
+  return {
+    largura: bytes.readUInt32BE(16),
+    altura: bytes.readUInt32BE(20),
+  };
+}
+
+describe('Infraestrutura PWA (manifesto, ícones, sw.js e pós-build)', () => {
+  it('manifest.json tem campos PWA obrigatórios e os 4 ícones PNG existem com dimensões válidas', () => {
+    const manifest = JSON.parse(readFileSync(join(PUBLIC_DIR, 'manifest.json'), 'utf8')) as {
+      id: string;
+      name: string;
+      short_name: string;
+      description: string;
+      start_url: string;
+      scope: string;
+      display: string;
+      orientation: string;
+      background_color: string;
+      theme_color: string;
+      icons: { src: string; sizes: string; type: string; purpose?: string }[];
+    };
+
+    expect(manifest.id).toBe('/');
+    expect(manifest.start_url).toBe('/');
+    expect(manifest.scope).toBe('/');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.orientation).toBe('any');
+    expect(manifest.background_color).toBe('#0A0A0A');
+    expect(manifest.theme_color).toBe('#0A0A0A');
+    expect(manifest.description).toBeTruthy();
+    expect(manifest.icons).toHaveLength(4);
+
+    const esperados = [
+      { src: '/icon-192.png', sizes: '192x192', purpose: 'any', lado: 192 },
+      { src: '/icon-512.png', sizes: '512x512', purpose: 'any', lado: 512 },
+      { src: '/icon-maskable-192.png', sizes: '192x192', purpose: 'maskable', lado: 192 },
+      { src: '/icon-maskable-512.png', sizes: '512x512', purpose: 'maskable', lado: 512 },
+    ];
+
+    for (const esperado of esperados) {
+      const icone = manifest.icons.find((i) => i.src === esperado.src);
+      expect(icone).toBeDefined();
+      expect(icone?.sizes).toBe(esperado.sizes);
+      expect(icone?.type).toBe('image/png');
+      expect(icone?.purpose).toBe(esperado.purpose);
+
+      const caminhoFisico = join(PUBLIC_DIR, esperado.src.slice(1));
+      expect(existsSync(caminhoFisico)).toBe(true);
+      expect(lerDimensoesPng(caminhoFisico)).toEqual({
+        largura: esperado.lado,
+        altura: esperado.lado,
+      });
+    }
+  });
+
+  it('sw.js exclui /api/*, /sw.js, métodos != GET, outras origens e respostas no-store/private', () => {
+    const sw = readFileSync(join(PUBLIC_DIR, 'sw.js'), 'utf8');
+
+    expect(sw).toContain("req.method !== 'GET'");
+    expect(sw).toContain('url.origin !== self.location.origin');
+    expect(sw).toContain("url.pathname === '/api' || url.pathname.startsWith('/api/')");
+    expect(sw).toContain("url.pathname === '/sw.js'");
+    expect(sw).toMatch(/no-store\|private/);
+    expect(sw).toContain("resposta.status !== 200 || resposta.type !== 'basic'");
+    expect(sw).toContain("tipo === 'SKIP_WAITING'");
+    expect(sw).toContain("tipo === 'LIMPAR_CACHE_SESSAO'");
+  });
+
+  it('pos-export-pwa.mjs injeta hash de versão e lista de precache em dist/sw.js sem incluir /api/*', () => {
+    const dirTemp = mkdtempSync(join(tmpdir(), 'overtraining-pwa-test-'));
+    try {
+      mkdirSync(join(dirTemp, '_expo', 'static', 'js', 'web'), { recursive: true });
+      mkdirSync(join(dirTemp, '_expo', 'static', 'css'), { recursive: true });
+
+      const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <link rel="stylesheet" href="/_expo/static/css/app-a1b2c3.css" />
+    <link rel="manifest" href="/manifest.json" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script src="/_expo/static/js/web/entry-d4e5f6.js" defer></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
+  </body>
+</html>`;
+
+      writeFileSync(join(dirTemp, 'index.html'), html, 'utf8');
+      writeFileSync(join(dirTemp, '_expo', 'static', 'js', 'web', 'entry-d4e5f6.js'), 'console.log("ok");', 'utf8');
+      writeFileSync(join(dirTemp, '_expo', 'static', 'css', 'app-a1b2c3.css'), 'body{}', 'utf8');
+      copyFileSync(join(PUBLIC_DIR, 'manifest.json'), join(dirTemp, 'manifest.json'));
+      copyFileSync(join(PUBLIC_DIR, 'icon-192.png'), join(dirTemp, 'icon-192.png'));
+      copyFileSync(join(PUBLIC_DIR, 'icon-maskable-512.png'), join(dirTemp, 'icon-maskable-512.png'));
+      copyFileSync(join(PUBLIC_DIR, 'sw.js'), join(dirTemp, 'sw.js'));
+
+      execFileSync(process.execPath, [SCRIPT_POS_EXPORT, '--dist', dirTemp], {
+        stdio: 'pipe',
+      });
+
+      const swGerado = readFileSync(join(dirTemp, 'sw.js'), 'utf8');
+      expect(swGerado).not.toContain('__OVERTRAINING_SW_VERSION__');
+      expect(swGerado).not.toContain('/*__OVERTRAINING_PRECACHE__*/');
+
+      const matchVersao = swGerado.match(/const VERSAO = '([a-f0-9]{12})';/);
+      expect(matchVersao).not.toBeNull();
+
+      const matchPrecache = swGerado.match(/const PRECACHE = (\[[\s\S]*?\]);/);
+      expect(matchPrecache).not.toBeNull();
+
+      const precache = JSON.parse(matchPrecache![1]) as string[];
+      expect(precache).toContain('/index.html');
+      expect(precache).toContain('/manifest.json');
+      expect(precache).toContain('/icon-192.png');
+      expect(precache).toContain('/icon-maskable-512.png');
+      expect(precache).toContain('/_expo/static/css/app-a1b2c3.css');
+      expect(precache).toContain('/_expo/static/js/web/entry-d4e5f6.js');
+      expect(precache.some((item) => item.includes('cloudflare') || item.startsWith('/api'))).toBe(false);
+    } finally {
+      rmSync(dirTemp, { recursive: true, force: true });
+    }
+  });
+});

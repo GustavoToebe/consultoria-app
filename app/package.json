@@ -83,7 +83,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "export:web": "expo export --platform web",
+    "export:web": "expo export --platform web && node scripts/pos-export-pwa.mjs",
     "e2e": "playwright test"
   },
   "private": true,
