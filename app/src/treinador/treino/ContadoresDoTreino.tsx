@@ -1,6 +1,6 @@
 import { ChevronRight, CircleCheck, TriangleAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino, Problema } from '../../api/tipos';
 import { contarPlano, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
@@ -8,7 +8,7 @@ import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorD
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, misturar, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
@@ -22,7 +22,7 @@ export const ID_DA_CONFIGURACAO = 'configuracao-do-treino';
 /** Tempo para a seleção (sessão, exercício, bloco) renderizar antes de procurar o campo marcado. */
 export const ESPERA_DA_SELECAO = 80;
 
-interface PropsDoEstado {
+export interface PropsDoEstado {
   conteudo: ConteudoTreino;
   /** Erros vivos: a validação local (sempre ligada aqui) junto com os do servidor (`juntarProblemas`). */
   erros: readonly Problema[];
@@ -42,40 +42,17 @@ interface PropsDoEstado {
  * primeira (o erro que impede publicar antes do ponto para revisar). Texto e tom vêm de `resumoDasPendencias`: vermelho
  * com erro, âmbar só com pontos. Só informa: nada trava salvar.
  */
-export function EstadoDasPendencias({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto }: PropsDoEstado) {
+export function EstadoDasPendencias(props: PropsDoEstado) {
   const { cores } = useTema();
-  const { rolarAte } = useRolagem();
-  const resumo = resumoDasPendencias({ erros, pontos: aoIrAoPonto ? pontosDoPlano(conteudo) : [], modelo });
-  const alvo = resumo.alvo;
-  if (!alvo) {
+  const { resumo, ir } = useIrAPendencia(props);
+  const { erros, modelo } = props;
+  if (!resumo.alvo) {
     return (
       <View style={estilos.estado}>
         <Selo tipo="sucesso" Icone={CircleCheck} texto={resumo.texto} />
       </View>
     );
   }
-  const ir = () => {
-    if (alvo.tipo === 'ponto') {
-      aoIrAoPonto?.(alvo.ponto);
-      if (Platform.OS !== 'web') rolarAte([alvo.ponto.exercicioUid, alvo.ponto.sessaoUid]);
-      return;
-    }
-    const pendencia = primeiraPendencia(conteudo, erros);
-    if (!pendencia) return;
-    const uids = uidsDoPrimeiroProblema(conteudo, erros);
-    aoIrAPendencia(pendencia, uids);
-    if (Platform.OS !== 'web') { rolarAte(uids); return; }
-    // Depois de a seleção abrir sessão, exercício, bloco e o recolhido: foca o 1º campo marcado e o põe no meio da tela
-    // (fora da barra grudada). Pendência sem campo (sessão de treino sem exercício) só rola até o item.
-    // shortcut: no celular nativo só rola até o item, sem focar o campo; trocar por ref por campo se pedirem foco lá.
-    setTimeout(() => {
-      const area = pendencia.sessaoUid ? `[id="${idDaSessao(pendencia.sessaoUid)}"]` : `[id="${ID_DA_CONFIGURACAO}"]`;
-      const campo = document.querySelector<HTMLElement>(`${area} [aria-invalid="true"]`);
-      if (!campo) { rolarAte(uids); return; }
-      campo.focus({ preventScroll: true });
-      campo.scrollIntoView({ block: 'center' });
-    }, ESPERA_DA_SELECAO);
-  };
   // Com erro, vira botão da altura dos vizinhos ("Colar treino", seletor do modo): alerta + texto + seta, no tom do botão de
   // perigo tonal. No plano do aluno o nome acessível diz o que impede; só pontos para revisar seguem como selo âmbar.
   if (resumo.tom === 'perigo') {
@@ -103,11 +80,71 @@ export function EstadoDasPendencias({ conteudo, erros, modelo, aoIrAPendencia, a
 }
 
 /**
+ * O resumo das pendências (`resumoDasPendencias`) e o "ir à primeira": a primeira pendência (o erro que impede publicar
+ * antes do ponto para revisar) é selecionada, aberta e focada. `ir` não faz nada sem pendência.
+ */
+function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto }: PropsDoEstado) {
+  const { rolarAte } = useRolagem();
+  const resumo = resumoDasPendencias({ erros, pontos: aoIrAoPonto ? pontosDoPlano(conteudo) : [], modelo });
+  const alvo = resumo.alvo;
+  const ir = () => {
+    if (!alvo) return;
+    if (alvo.tipo === 'ponto') {
+      aoIrAoPonto?.(alvo.ponto);
+      if (Platform.OS !== 'web') rolarAte([alvo.ponto.exercicioUid, alvo.ponto.sessaoUid]);
+      return;
+    }
+    const pendencia = primeiraPendencia(conteudo, erros);
+    if (!pendencia) return;
+    const uids = uidsDoPrimeiroProblema(conteudo, erros);
+    aoIrAPendencia(pendencia, uids);
+    if (Platform.OS !== 'web') { rolarAte(uids); return; }
+    // Depois de a seleção abrir sessão, exercício, bloco e o recolhido: foca o 1º campo marcado e o põe no meio da tela
+    // (fora da barra grudada). Pendência sem campo (sessão de treino sem exercício) só rola até o item.
+    // shortcut: no celular nativo só rola até o item, sem focar o campo; trocar por ref por campo se pedirem foco lá.
+    setTimeout(() => {
+      const area = pendencia.sessaoUid ? `[id="${idDaSessao(pendencia.sessaoUid)}"]` : `[id="${ID_DA_CONFIGURACAO}"]`;
+      const campo = document.querySelector<HTMLElement>(`${area} [aria-invalid="true"]`);
+      if (!campo) { rolarAte(uids); return; }
+      campo.focus({ preventScroll: true });
+      campo.scrollIntoView({ block: 'center' });
+    }, ESPERA_DA_SELECAO);
+  };
+  return { resumo, ir };
+}
+
+/**
+ * Validação do plano do aluno num lugar só (09/12): o "Validar" e o selo das Sessões viram um botão de estado ao lado do
+ * "Publicar treino", da altura dele. Verde "Pronto para publicar" ou âmbar "N problemas para publicar" / "N pontos para
+ * revisar" (pedido do Gustavo: âmbar também com erro; o vermelho fica no campo). O clique roda a validação de sempre
+ * (`aoValidar`: salva, valida no servidor e abre o cartão do resultado) e, com pendência, leva à primeira, como o selo fazia.
+ */
+export function BotaoDaValidacao({ aoValidar, validando, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean }) {
+  const { cores } = useTema();
+  const { resumo, ir } = useIrAPendencia(estado);
+  const pronto = !resumo.alvo;
+  const cor = pronto ? cores.sucesso : cores.atencao;
+  const fundo = pronto ? cores.sucessoSuave : cores.atencaoSuave;
+  const Icone = pronto ? CircleCheck : TriangleAlert;
+  const nome = `${resumo.texto} · Validar${resumo.alvo ? ' · Ir à primeira pendência' : ''}`;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{ busy: validando }} testID="botao-da-validacao"
+      onPress={() => { if (validando) return; aoValidar(); ir(); }}
+      style={(e) => [estilos.botaoDaValidacao, { backgroundColor: fundo, borderColor: sobre(e) ? cor : misturar(fundo, cor, 0.7) }]}>
+      {validando ? <ActivityIndicator size="small" color={cor} /> : <Icone size={18} color={cor} strokeWidth={2} aria-hidden />}
+      <Texto numberOfLines={2} style={[estilos.rotuloDoBotao, { color: cor }]}>{resumo.texto}</Texto>
+    </Pressable>
+  );
+}
+
+/**
  * Cabeçalho das Sessões do editor (proposta de 27/11): "Sessões" e, na mesma linha, os totais do plano ("7 sessões · 27
  * exercícios · 81 séries"); os da sessão aberta moram no cabeçalho dela. À direita, o seletor Simples · Avançado (`antes`,
  * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Colar treino").
  */
-export function ContadoresDoTreino({ acao, antes, porCima, ...estado }: PropsDoEstado & {
+export function ContadoresDoTreino({ acao, antes, porCima, semPendencias, ...estado }: PropsDoEstado & {
+  /** Plano do aluno (09/12): o estado das pendências mora no botão da validação do topo, não aqui. */
+  semPendencias?: boolean;
   /** Ação do cabeçalho, depois do selo ("Colar treino (Docs / PDF)"). */
   acao?: ReactNode;
   /** Antes do selo: o seletor do modo do editor (`SegmentoDoModo`). */
@@ -123,7 +160,7 @@ export function ContadoresDoTreino({ acao, antes, porCima, ...estado }: PropsDoE
       </View>
       <View style={[estilos.direita, porCima ? estilos.porCima : null]}>
         {antes}
-        <EstadoDasPendencias {...estado} />
+        {semPendencias ? null : <EstadoDasPendencias {...estado} />}
         {acao}
       </View>
     </View>
@@ -146,4 +183,9 @@ const estilos = StyleSheet.create({
     paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,
   },
   rotuloDoBotao: { fontFamily: fontes.semi, fontSize: 15, flexShrink: 1 },
+  // O desenho do `Botao` (altura, raio, padding, borda), no tom do estado.
+  botaoDaValidacao: {
+    maxWidth: '100%', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1),
+    paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,
+  },
 });

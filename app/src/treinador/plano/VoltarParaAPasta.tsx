@@ -30,11 +30,9 @@ interface Props {
  */
 export function VoltarParaAPasta({ alunoId, pastaId }: Props) {
   const { cores } = useTema();
-  const { confirmar } = useSaidaGuardada();
-  const caminho = caminhoDaPasta(alunoId, pastaId);
-  if (!caminho) return null;
-  const href = caminho as Href;
-  const voltar = () => confirmar(() => router.dismissTo(href));
+  const pasta = useVoltarParaAPasta(alunoId, pastaId);
+  if (!pasta) return null;
+  const { href, voltar } = pasta;
   return (
     <Pressable
       accessibilityRole="link"
@@ -48,6 +46,18 @@ export function VoltarParaAPasta({ alunoId, pastaId }: Props) {
       </View>
     </Pressable>
   );
+}
+
+/**
+ * O destino e a ida do "Voltar à pasta" (guarda de saída e `router.dismissTo`, como descrito acima), para quem desenha a
+ * volta de outro jeito: a seta e o passo "Pasta" da trilha do editor de treino. Sem pasta (ou id inseguro), nulo.
+ */
+export function useVoltarParaAPasta(alunoId: string, pastaId: string | null | undefined): { href: Href; voltar: () => void } | null {
+  const { confirmar } = useSaidaGuardada();
+  const caminho = caminhoDaPasta(alunoId, pastaId);
+  if (!caminho) return null;
+  const href = caminho as Href;
+  return { href, voltar: () => confirmar(() => router.dismissTo(href)) };
 }
 
 const estilos = StyleSheet.create({

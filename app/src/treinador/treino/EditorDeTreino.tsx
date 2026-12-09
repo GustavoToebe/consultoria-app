@@ -3,7 +3,7 @@ import { FileText, Pencil } from 'lucide-react-native';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { baixarFotoDePerfilDoAluno, listarExercicios } from '../../api/rotas';
+import { listarExercicios } from '../../api/rotas';
 import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano, Receita, ResultadoValidacao, Sessao } from '../../api/tipos';
 import { adicionarAlternativa, alternativasDepoisDaTroca } from '../../dominio/alternativasDoExercicio';
 import { sessaoTodaSimples } from '../../dominio/abasDasSessoes';
@@ -40,9 +40,9 @@ import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { BarraDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
-import { BarraDoPlano, ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
-import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor } from '../plano/TelaDoEditor';
-import { ComColunas, useDuasColunas } from '../plano/ColunasDoEditor';
+import { ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
+import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
+import { ComColunas } from '../plano/ColunasDoEditor';
 import { usePlanoEditor } from '../../treinador/plano/usePlanoEditor';
 import { CartaoExercicio, idDoExercicio } from '../../treinador/treino/CartaoExercicio';
 import { EditorDoGrupo, GrupoNaLista } from '../../treinador/treino/CartaoGrupo';
@@ -60,7 +60,8 @@ import { nomeDaCombinacao } from '../../dominio/metodologia';
 import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { AtualizacaoDoPlano } from '../plano/AtualizacaoDoPlano';
-import { VoltarParaAPasta } from '../plano/VoltarParaAPasta';
+import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
+import { TopoDoTreino } from './TopoDoTreino';
 import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
@@ -86,7 +87,6 @@ import { pontosDaSessao, type PontoParaRevisar } from '../../dominio/pontosParaR
 import { LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { ItemDaListaDeExercicios, ListaDeExercicios } from './ListaDeExercicios';
-import { FotoDePerfil } from '../../ui/FotoDePerfil';
 import { SeletorDeSessoes } from './SeletorDeSessoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -96,7 +96,9 @@ import { useCarregar } from '../../ui/useCarregar';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
-import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { avisoDoPlanoDoAluno, SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { dataSemAnoCorrente } from '../../dominio/barraDoEditor';
+import { dataParaTela } from '../../dominio/formatos';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { trilhaDoPlano } from '../plano/trilha';
@@ -188,6 +190,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const [pedidoDeFolha, setPedidoDeFolha] = useState<{ uid: string; qual: FolhaDoSimples } | null>(null);
   // O balão do ⓘ do seletor do modo aberto: a linha que o leva sobe de camada (as abas das sessões vêm depois no DOM).
   const [dicaDoModo, setDicaDoModo] = useState(false);
+  // Plano do aluno na web com o menu lateral (09/12): trilha, título, ações e estado numa faixa só, grudada (o padrão do
+  // modelo de dieta e de mobilidade); no celular, o cabeçalho rola e a barra fica fixa. Aberto pela pasta, volta a ela.
+  const cabecalhoUnico = useCabecalhoUnico();
+  const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', modelo ? null : editor.estado?.plano.pastaId);
 
   const estado = editor.estado;
   if (!estado) {
@@ -442,33 +448,39 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // única, o estado e as ações à direita; no celular as ações seguem na barra à parte.
   // "Ver como o aluno" do modelo (D7 de 01/12): a semana inteira, ou o Dia de treino já na sessão; o mesmo do plano do aluno.
   const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'treino', estado, abrirEm: unica ? 'dia' : 'semana' });
+  // Plano do aluno: a frase "Este treino é só deste aluno…" mora no ⓘ do título (09/12), não numa linha solta.
+  const datasDaPasta = [estado.plano.inicio, estado.plano.fim].map((d) => (d ? dataSemAnoCorrente(dataParaTela(d)) : '—')).join('–');
+  const doAluno = {
+    titulo,
+    descricao: `Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão. ${avisoDoPlanoDoAluno('treino')}`,
+    trilha: trilhaDoPlano(false, estado.plano.alunoId, titulo, pasta ? { rotulo: `Pasta ${datasDaPasta}`, href: pasta.href, aoTocar: pasta.voltar } : undefined),
+    subtitulo: estado.plano.titulo,
+    voltar: pasta?.href ?? `/treinador/alunos/${estado.plano.alunoId}`,
+    aoVoltar: pasta?.voltar,
+  } as const;
+  const topoDoAluno = (comCabecalho: boolean) => (
+    <TopoDoTreino editor={comVerificacao} aoProblemas={aoProblemas} pendencias={estadoDasPendencias} nomeDoAluno={nomeDoAluno} cabecalho={comCabecalho ? doAluno : undefined} />
+  );
   const cabecalho = modelo
     ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
         aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined} />
-    : <Cabecalho titulo={titulo} descricao="Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
+    : cabecalhoUnico ? topoDoAluno(true) : <Cabecalho {...doAluno} />;
 
   return (
     <TelaDoEditor
       colunas
       tresDesde="larga"
+      cabecalhoGrudado={!modelo}
       cabecalho={cabecalho}
-      barra={modelo ? <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer /> : <BarraDoPlano tipo="treino" editor={comVerificacao} aoProblemas={aoProblemas} inicio={<FotoNaBarra alunoId={estado.plano.alunoId} nome={nomeDoAluno} />} />}>
-      {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
-      {!modelo && estado.plano.pastaId ? (
-        <LinhaDeAcoes>
-          <VoltarParaAPasta alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} />
-          <AtualizacaoDoPlano alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} />
-        </LinhaDeAcoes>
-      ) : null}
+      barra={modelo ? <BarraDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer /> : cabecalhoUnico ? null : topoDoAluno(false)}>
+      {/* Plano de uma pasta: lê a atualização sem perder o rascunho (reunião de 30/10); a volta à pasta é a seta e a trilha. */}
+      {!modelo && estado.plano.pastaId ? <AtualizacaoDoPlano cartao alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} /> : null}
       <ProblemasDoPlano editor={editor} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao} aoIrAoPrimeiro={irAoPrimeiro} />
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as sessões. */}
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
-      {modelo ? null : (
-        <View style={estilos.grupo}>
-          <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} />
-          <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />
-        </View>
-      )}
+      {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
+      {modelo ? null : <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} semFrase />}
+      {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
       {modelo ? <NomeDoModeloDeTreino editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       <View nativeID={ID_DA_CONFIGURACAO}>
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo} simples={simples}
@@ -476,7 +488,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       </View>
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
-          <ContadoresDoTreino {...estadoDasPendencias} antes={seletorDoModo} porCima={dicaDoModo} acao={botaoDeColar} />
+          <ContadoresDoTreino {...estadoDasPendencias} semPendencias={!modelo} antes={seletorDoModo} porCima={dicaDoModo} acao={botaoDeColar} />
           <SeletorDeSessoes
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
@@ -785,16 +797,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       ) : null}
     </TelaDoEditor>
   );
-}
-
-/**
- * Foto pequena do aluno no início da barra do editor, só em duas colunas (no celular a barra já é apertada). Sem foto,
- * sem internet ou sem permissão, as iniciais. Modelo não tem aluno: o editor não a passa.
- */
-function FotoNaBarra({ alunoId, nome }: { alunoId: string; nome: string | null }) {
-  const duas = useDuasColunas();
-  if (!duas) return null;
-  return <FotoDePerfil chave={`perfil:${alunoId}`} carregar={() => baixarFotoDePerfilDoAluno(alunoId)} nome={nome} tamanho={32} />;
 }
 
 /**
