@@ -886,22 +886,25 @@ export type TipoSessao = 'TREINO' | 'DESCANSO_ATIVO' | 'DESCANSO' | 'ACESSORIOS'
 /**
  * Formas de carga. Percentual é sempre da série de trabalho (WS); 1RM não existe. `CARGA_TRABALHO` é a série de trabalho
  * (a referência do dia). `CARGA_FIXA` = o peso em kg que o treinador escreveu (`valorKg`): não é série de trabalho e não
- * serve de referência para percentual. `ACIMA_DA_ANTERIOR` = "% acima da série anterior" (o Top set): faixa de 1 a 100,
- * os dois percentuais ou nenhum (nenhum = automático pela modalidade, `percentuais.FAIXA_ACIMA_DA_ANTERIOR`); não é série
- * de trabalho nem referência de percentual.
+ * serve de referência para percentual. `ACIMA_DA_ANTERIOR` = "acima da série anterior" (o Top set): faixa em percentual
+ * (1 a 100) ou em kg (`kgMin`/`kgMax`), nunca as duas, os dois valores de uma forma ou nenhum (nenhum = automático pela
+ * modalidade, em %, `percentuais.FAIXA_ACIMA_DA_ANTERIOR`); não é série de trabalho nem referência de percentual.
  */
 export type ModoDeCarga = 'CARGA_TRABALHO' | 'PERCENTUAL_WS' | 'ACIMA_DA_ANTERIOR' | 'CARGA_FIXA' | 'NENHUMA';
 
 /**
  * Carga da série. `percentualMin`/`percentualMax` formam a faixa de `PERCENTUAL_WS` (1 a 200); máximo nulo = valor
- * único. `valorKg` só vale em `CARGA_FIXA` (maior que zero, até 1000, no máximo 2 casas; sem percentual); o servidor só
- * o manda quando existe. Nula (a série inteira) = `NENHUMA`.
+ * único. `valorKg` só vale em `CARGA_FIXA` (maior que zero, até 1000, no máximo 2 casas; sem percentual). `kgMin`/`kgMax`
+ * só valem em `ACIMA_DA_ANTERIOR`: quanto subir da série anterior em kg (maior que zero, até 100, no máximo 2 casas; sem
+ * percentual). O servidor só manda `valorKg`, `kgMin` e `kgMax` quando existem. Nula (a série inteira) = `NENHUMA`.
  */
 export interface Carga {
   modo: ModoDeCarga;
   percentualMin?: number | null;
   percentualMax?: number | null;
   valorKg?: number | null;
+  kgMin?: number | null;
+  kgMax?: number | null;
 }
 
 /** Esforço da série: `rir` (0 a 10; 0 = até a falha) ou `rpe` (1 a 10, de meio em meio), nunca os dois. */
