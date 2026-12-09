@@ -46,4 +46,10 @@ export interface RotaDoPainel {
    * no limite de uma combinação não esconde uma regressão nas outras.
    */
   faixaAceitaEm?: Record<string, string>;
+  /**
+   * Terceira medida (`colunas.ts`, 09/12): a rota tem colunas lado a lado que acabam antes da base da linha e a correção ainda
+   * não foi feita (o motivo diz qual é a pendência). A medida continua rodando e vai para a tabela e para as anotações do
+   * teste, mas não reprova esta rota; as outras medidas valem normalmente. Sai daqui assim que a tela for corrigida.
+   */
+  colunasPendentes?: string;
 }

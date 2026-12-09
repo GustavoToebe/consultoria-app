@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
+import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
@@ -14,7 +15,11 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  * 1. a distância do que a tela desenha às duas bordas da área de conteúdo (`medida.ts`): falha acima do respiro lateral padrão + 16 px;
  * 2. faixas vazias por DENTRO da área (`faixas.ts`, 08/12): retângulo sem nada com 96 px ou mais de largura e 60% da altura
  *    visível. A primeira medida sozinha deixava passar a coluna larga com o conteúdo estreito no meio e as colunas que acabam
- *    cedo ao lado de outras mais altas, porque o botão do cabeçalho na borda direita já "ocupava" a largura.
+ *    cedo ao lado de outras mais altas, porque o botão do cabeçalho na borda direita já "ocupava" a largura;
+ * 3. colunas lado a lado que acabam antes da base da linha (`colunas.ts`, 09/12), na página inteira: a base da última peça de
+ *    cada coluna fica a no máximo 24 px da base do contêiner. A segunda medida só via a parte visível e faixas de 60% da altura
+ *    dela, e a faixa embaixo de uma coluna curta fica no fim da página e é mais baixa (a Marca passava). Rota com a falha ainda
+ *    a corrigir fica em `colunasPendentes`: a medida vira anotação e linha da tabela, sem reprovar (nunca esconde as outras).
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -88,6 +93,15 @@ for (const rota of ROTAS_DO_PAINEL) {
         const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina) : null;
         const faixas = internas?.faixas ?? [];
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita ?? aceitaAqui })}\n`);
+        // Terceira medida: colunas lado a lado que acabam antes da base da linha, na página inteira.
+        const colunas = rota.excecao === undefined ? await medirColunasQueAcabamCedo(pagina) : [];
+        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'colunas', colunas, pendente: rota.colunasPendentes })}
+`);
+        for (const c of colunas) {
+          const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
+          if (rota.colunasPendentes) test.info().annotations.push({ type: 'colunas-pendentes', description: texto });
+          else falhas.push(texto);
+        }
         for (const f of faixas) falhas.push(`menu ${menu}: faixa vazia de ${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda da área (área de ${internas?.area} × ${internas?.altura})`);
         if (FOTOS && (process.env.SEM_FAIXA_FOTOS_TODAS || !ok || faixas.length || vaza)) {
           fs.mkdirSync(FOTOS, { recursive: true });
