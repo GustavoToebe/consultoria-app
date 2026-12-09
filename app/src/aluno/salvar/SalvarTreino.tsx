@@ -152,13 +152,13 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const inicio = inicioDosCampos(form.diaDoInicio, form.horaDoInicio);
   const inicioEm = 'inicioEm' in inicio ? inicio.inicioEm : null;
   const segundos = segundosDoCampo(form.minutos);
-  const marcadas = seriesMarcadas(sessao, registroDe);
+  const marcadas = seriesMarcadas(sessao, registroDe, metodologia);
   const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const numeros = [
     // Sem duração válida (vazia ou 0) o resumo diz "—": o `textoDaDuracao` arredondaria para "1 min", um valor inventado.
     { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? textoDaDuracao(segundos) : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
     { rotulo: 'Volume', valor: volume, falado: `Volume: ${volume === '—' ? 'sem carga registrada' : volume}` },
-    // D9: "N séries · M de trabalho" (todas as marcadas e as de trabalho da metodologia).
+    // D9: "N séries · M de trabalho": N sem aquecimento nem feeder (08/12) e M a contagem "x de y" da metodologia (sem o papel "outro").
     // O número grande como os outros dois; "M de trabalho" na linha de baixo (em 390 px a frase inteira quebrava em três linhas).
     { rotulo: 'Séries', valor: String(marcadas), detalhe: `${contagem.feitas} de trabalho`, falado: resumoDeSeries(marcadas, contagem.feitas) },
   ];

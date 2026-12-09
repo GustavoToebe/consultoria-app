@@ -45,15 +45,16 @@ export function volumeDaSessao(
 }
 
 /**
- * Séries marcadas como feitas na sessão (D9): com `TODAS`, de qualquer tipo, inclusive cardio e exercício sem carga (volume
- * e contagem são contas diferentes); com `SO_TRABALHO`, sem aquecimento e preparação. `contagemDeSeries` segue sendo
- * "x de y" (metodologia).
+ * Séries marcadas como feitas na sessão (D9). Por padrão (reunião de 08/12, a mesma regra do volume ao lado) só as de
+ * trabalho e pós-trabalho: sem aquecimento e preparação (feeder), pelo papel do tipo na `metodologia` da versão; sem
+ * metodologia não há papel e a série conta. Cardio e exercício sem carga contam (volume e contagem são contas
+ * diferentes). `opcao: 'TODAS'` conta qualquer tipo. `contagemDeSeries` segue sendo "x de y" (metodologia).
  */
 export function seriesMarcadas(
   sessao: Pick<Sessao, 'exercicios'>,
   registroDe: (serieUid: string) => RegistroDoVolume | undefined,
   metodologia?: Configuracao | null,
-  opcao: TotaisContam = 'TODAS',
+  opcao: TotaisContam = 'SO_TRABALHO',
 ): number {
   let n = 0;
   for (const e of sessao.exercicios) for (const s of e.series) if (serieEntraNosTotais(s.tipo, metodologia, opcao) && serieMarcada(registroDe(s.uid))) n++;

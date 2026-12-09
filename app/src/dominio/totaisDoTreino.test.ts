@@ -6,7 +6,7 @@ import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { volumeDoExercicio } from './relatorio';
 import { serieContaNaContagem } from './semana';
 import { contaNosTotais, rotuloDeSeries, rotuloDeVolume, serieDePreparacao, serieEntraNosTotais, serieMarcada, volumeDasSeries } from './totaisDoTreino';
-import { volumeDaSessao, type RegistroDoVolume } from './treinoAoVivo';
+import { seriesMarcadas, volumeDaSessao, type RegistroDoVolume } from './treinoAoVivo';
 
 // Metodologia fictícia com os dez tipos do catálogo: WARM_UP e ATIVACAO (aquecimento), FEEDER e RECONHECIMENTO
 // (preparação), WORKING, TOP_SET e TESTE (trabalho), BACK_OFF e FINALIZADORA (pós-trabalho), SERIE_TECNICA e DESCARGA (outro).
@@ -93,6 +93,26 @@ describe('as duas somas de volume passam pela mesma regra e dão o mesmo número
     expect(volumeDoExercicio(historico, metodologia, 'SO_TRABALHO')).toEqual({ valor: soTrabalho, completo: true });
     // Sem a metodologia não há papel: tudo conta (o chamador tem de passar a da versão).
     expect(volumeDoExercicio(historico, null, 'SO_TRABALHO')).toEqual({ valor: todas, completo: true });
+  });
+
+  it('sem dizer a opção (reunião de 08/12): aquecimento e feeder ficam fora do volume e das séries, nas duas somas', () => {
+    expect(volumeDaSessao(sessao, (uid) => registros[uid], metodologia)).toEqual({ valor: soTrabalho, completo: true });
+    expect(volumeDoExercicio(historico, metodologia)).toEqual({ valor: soTrabalho, completo: true });
+    expect(seriesMarcadas(sessao, (uid) => registros[uid], metodologia)).toBe(4);
+    expect(seriesMarcadas(sessao, (uid) => registros[uid], metodologia, 'TODAS')).toBe(6);
+    // Sem metodologia nem papel não há o que excluir.
+    expect(seriesMarcadas(sessao, (uid) => registros[uid])).toBe(6);
+  });
+
+  it('o histórico usa o papel que o servidor grava na série feita, sem precisar da metodologia; o papel vale mais que a metodologia', () => {
+    const papeis: PapelDaSerie[] = ['AQUECIMENTO', 'PREPARACAO', 'TRABALHO', 'TRABALHO', 'POS_TRABALHO', 'OUTRO'];
+    const comPapel = historico.map((h, i) => ({ ...h, papel: papeis[i]! }));
+    expect(volumeDoExercicio(comPapel)).toEqual({ valor: soTrabalho, completo: true });
+    expect(volumeDoExercicio(comPapel, null)).toEqual({ valor: soTrabalho, completo: true });
+    expect(volumeDoExercicio(comPapel, metodologia)).toEqual({ valor: soTrabalho, completo: true });
+    expect(volumeDoExercicio(comPapel, metodologia, 'TODAS')).toEqual({ valor: todas, completo: true });
+    // Papel nulo (código fora da metodologia) conta; papel ausente cai na metodologia.
+    expect(volumeDoExercicio(comPapel.map((h) => ({ ...h, papel: null })))).toEqual({ valor: todas, completo: true });
   });
 
   it('SO_TRABALHO com só aquecimento e feeder feitos: sem volume (null, nunca zero)', () => {
