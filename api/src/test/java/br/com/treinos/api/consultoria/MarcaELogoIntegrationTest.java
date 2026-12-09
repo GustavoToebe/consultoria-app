@@ -175,8 +175,10 @@ class MarcaELogoIntegrationTest extends AbstractIntegrationTest {
                 "fonteTitulo", "METAL", "temaPadrao", "ESCURO", "versao", versao), 200);
         assertThat(nova.get("marca").get("corPrimaria").asString()).isEqualTo("#C62828");
         assertThat(nova.get("marca").get("fonteTitulo").asString()).isEqualTo("METAL");
-        // As quatro fontes do nome gravam e voltam; valor desconhecido é 400, não 500.
-        for (String fonte : List.of("PADRAO", "ESPORTIVA", "CONDENSADA", "METAL")) {
+        // Todas as fontes do nome (as quatro antigas e as oito de 09/12, que o CHECK da V144 aceita) gravam e voltam; valor
+        // desconhecido é 400, não 500.
+        for (String fonte : List.of("PADRAO", "ESPORTIVA", "CONDENSADA", "BLOCO", "IMPACTO", "VELOCIDADE", "TECNICA", "MILITAR", "GOTICA",
+                "PINCEL", "UNIVERSITARIA", "METAL")) {
             JsonNode salva = api.put("/consultoria/marca", treinador, Map.of("nome", "SARAIVA TEAM", "corPrimaria", "#C62828",
                     "fonteTitulo", fonte, "temaPadrao", "ESCURO", "versao", nova.get("versao").asLong()), 200);
             assertThat(salva.get("marca").get("fonteTitulo").asString()).isEqualTo(fonte);

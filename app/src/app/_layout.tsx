@@ -12,6 +12,15 @@ import { GeistMono_600SemiBold } from '@expo-google-fonts/geist-mono/600SemiBold
 import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue/400Regular';
 import { MetalMania_400Regular } from '@expo-google-fonts/metal-mania/400Regular';
 import { Oswald_700Bold } from '@expo-google-fonts/oswald/700Bold';
+// Fontes do nome da marca de 09/12: um peso de cada, pelo caminho do peso (como as de cima).
+import { Anton_400Regular } from '@expo-google-fonts/anton/400Regular';
+import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black/400Regular';
+import { BlackOpsOne_400Regular } from '@expo-google-fonts/black-ops-one/400Regular';
+import { Graduate_400Regular } from '@expo-google-fonts/graduate/400Regular';
+import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker/400Regular';
+import { RussoOne_400Regular } from '@expo-google-fonts/russo-one/400Regular';
+import { SairaExtraCondensed_700Bold } from '@expo-google-fonts/saira-extra-condensed/700Bold';
+import { UnifrakturMaguntia_400Regular } from '@expo-google-fonts/unifrakturmaguntia/400Regular';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -44,6 +53,14 @@ export default function Raiz() {
     MetalMania_400Regular,
     BebasNeue_400Regular,
     Oswald_700Bold,
+    Anton_400Regular,
+    ArchivoBlack_400Regular,
+    SairaExtraCondensed_700Bold,
+    RussoOne_400Regular,
+    BlackOpsOne_400Regular,
+    UnifrakturMaguntia_400Regular,
+    PermanentMarker_400Regular,
+    Graduate_400Regular,
   });
 
   useEffect(() => {

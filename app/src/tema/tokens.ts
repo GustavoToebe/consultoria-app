@@ -893,7 +893,7 @@ export function faixaDeLargura(largura: number): FaixaDeLargura {
   return 'ultralarga';
 }
 
-/** Geist (11/11) no texto; Metal Mania só no nome da marca. Peso médio dá a hierarquia; negrito em nome, número central e ação. */
+/** Geist (11/11) no texto; Metal Mania e as outras fontes de estilo só no nome da marca. Peso médio dá a hierarquia; negrito em nome, número central e ação. */
 export const fontes = {
   normal: 'Geist_400Regular',
   medio: 'Geist_500Medium',
@@ -905,6 +905,15 @@ export const fontes = {
   metal: 'MetalMania_400Regular',
   esportiva: 'BebasNeue_400Regular',
   condensada: 'Oswald_700Bold',
+  /** Fontes do nome da marca de 09/12 (todas OFL, a Permanent Marker Apache 2.0; servidas pelo app, sem CDN). */
+  bloco: 'Anton_400Regular',
+  impacto: 'ArchivoBlack_400Regular',
+  velocidade: 'SairaExtraCondensed_700Bold',
+  tecnica: 'RussoOne_400Regular',
+  militar: 'BlackOpsOne_400Regular',
+  gotica: 'UnifrakturMaguntia_400Regular',
+  pincel: 'PermanentMarker_400Regular',
+  universitaria: 'Graduate_400Regular',
 };
 
 /** Luminância relativa (WCAG 2.x) de uma cor #RRGGBB. */

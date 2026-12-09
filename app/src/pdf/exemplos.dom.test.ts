@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import type { Marca } from '../api/tipos';
+import type { Fonte, Marca } from '../api/tipos';
 import { documentoDeExemploDeDieta, documentoDeExemploDeMobilidade, documentoDeExemploDeTreino } from './exemplos';
 import { cssDaPrevia, documentoCompleto } from './html';
 import { montarCorpo } from './imprimir.web';
@@ -54,6 +54,20 @@ describe.each(TEMAS_PDF.map((t) => t.id))('documentos de exemplo no tema %s', (t
   it('o tema muda só o CSS do treino (o HTML é o mesmo do CLASSICO)', () => {
     expect(documentoDeExemploDeTreino(marcaDe(tema), emitidoEm).corpo).toBe(documentoDeExemploDeTreino(marcaDe('CLASSICO'), emitidoEm).corpo);
   });
+});
+
+// Fontes do nome de 09/12: o PDF não usa a fonte do nome (o cabeçalho tem a fonte do modelo), então os exemplos saem sem erro e
+// iguais com qualquer uma delas, inclusive as oito novas (o `Record` falha no tsc se faltar uma fonte do tipo).
+const FONTES: Record<Fonte, true> = {
+  PADRAO: true, METAL: true, ESPORTIVA: true, CONDENSADA: true, BLOCO: true, IMPACTO: true, VELOCIDADE: true, TECNICA: true, MILITAR: true,
+  GOTICA: true, PINCEL: true, UNIVERSITARIA: true,
+};
+it.each(Object.keys(FONTES) as Fonte[])('documentos de exemplo com a fonte do nome %s: sem erro e iguais aos da Metal', (fonte) => {
+  for (const gerar of Object.values(EXEMPLOS)) {
+    const doc = gerar({ ...marcaDe('MARCANTE'), fonteTitulo: fonte }, emitidoEm);
+    expect(doc.corpo.length).toBeGreaterThan(200);
+    expect(doc).toEqual(gerar(marcaDe('MARCANTE'), emitidoEm));
+  }
 });
 
 describe('duas prévias de modelos diferentes na mesma página (galeria)', () => {

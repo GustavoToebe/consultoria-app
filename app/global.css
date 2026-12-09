@@ -10,6 +10,14 @@
  --font-metal: 'MetalMania_400Regular';
  --font-esportiva: 'BebasNeue_400Regular';
  --font-condensada: 'Oswald_700Bold';
+ --font-bloco: 'Anton_400Regular';
+ --font-impacto: 'ArchivoBlack_400Regular';
+ --font-velocidade: 'SairaExtraCondensed_700Bold';
+ --font-tecnica: 'RussoOne_400Regular';
+ --font-militar: 'BlackOpsOne_400Regular';
+ --font-gotica: 'UnifrakturMaguntia_400Regular';
+ --font-pincel: 'PermanentMarker_400Regular';
+ --font-universitaria: 'Graduate_400Regular';
  --font-mono: 'GeistMono_500Medium';
  --font-mono-semi: 'GeistMono_600SemiBold';
  /* RAIO_CONTROLE (botão, campo, chip, aba) = 10; cartão e painel usam rounded-xl = RAIO (20). Visual-ponytail, 17/11. */
