@@ -30,7 +30,7 @@ O aluno acompanha o treino fora do app, no estilo do Hevy e do temporizador do r
 - [x] 3. Integração: a tela do exercício publica a série em foco, o provedor sincroniza, ouve o toque e mostra/oculta a barra — commit 51af091b
 - [x] 4. Preferências › Treino (aluno) + e2e + aviso de permissão — commit 51af091b
 - [x] 5. PR da etapa 1 com CI verde, capturas e roteiro de teste manual — PR #148 (commits 51af091b e 4b8b452a, achados da revisão independente corrigidos: D12 a D14); CI `testar-app` verde em 04/12. Falta conferir no aparelho Android real
-- [ ] 6. Etapa 2 (APK novo): `setUsesChronometer`/`setChronometerCountDown`, Live Updates no Android 16+, preferência "Contagem regressiva ao vivo" — PR separado, não gerar APK sem o ok
+- [ ] 6. Etapa 2 (APK novo): contagem ao vivo e Live Updates no Android 16+ — plano próprio em [notificacao-treino-ao-vivo.md](notificacao-treino-ao-vivo.md) (sem a preferência "Contagem regressiva ao vivo": D10 de lá)
 
 ## Fora do escopo
 - Marcar a série pela notificação sem abrir o app (D2).

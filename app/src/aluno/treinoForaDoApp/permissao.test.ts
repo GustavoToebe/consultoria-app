@@ -6,6 +6,9 @@ import {
   type EstadoDaPermissao,
 } from './permissao';
 
+// O Expo Go aqui mocka o react-native com o mínimo: o módulo nativo (que carrega `expo`) fica fora.
+jest.mock('./nativo', () => ({ mostrarFixaNativa: jest.fn(), removerFixaNativa: jest.fn(), ouvirToqueNativo: jest.fn(() => jest.fn()) }));
+
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   getPermissionsAsync: jest.fn(),

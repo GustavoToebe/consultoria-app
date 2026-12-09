@@ -1,10 +1,14 @@
 import type { Sessao } from '../api/tipos';
+import { contraste } from '../tema/tokens';
+import { AJUSTE_DO_DESCANSO_SEGUNDOS } from './descanso';
 import { exercicioParaVoltar } from './treinoEmAndamento';
 
 /**
- * Treino em andamento fora do app (04/12; `docs/planos/treino-fora-do-app.md`): notificação fixa do treino, aviso de fim
- * do descanso e as preferências do aluno sobre isso. Aqui mora só a regra pura (o que mostrar, quando agendar, qual
- * canal); a camada do Android está em `aluno/treinoForaDoApp`. Tudo vale só neste aparelho; nada vai à API nem a log.
+ * Treino em andamento fora do app (04/12; `docs/planos/treino-fora-do-app.md` e, desde 08/12,
+ * `docs/planos/notificacao-treino-ao-vivo.md`): a notificação fixa ao vivo (cartão do módulo nativo do Android, que conta
+ * Tempo e Descanso sozinho), o aviso de fim do descanso (`expo-notifications`) e as preferências do aluno sobre isso. Aqui
+ * mora só a regra pura (o que mostrar, quando agendar, qual canal); a camada do Android está em `aluno/treinoForaDoApp`.
+ * Tudo vale só neste aparelho; nada vai à API nem a log.
  */
 
 export type IntensidadeDaVibracao = 'FORTE' | 'MEDIA' | 'FRACA' | 'SEM';
@@ -19,9 +23,9 @@ export const AVISOS_DO_DESCANSO: readonly AvisoDoDescanso[] = ['POR_CIMA', 'SO_B
 export interface PreferenciasDoTreinoFora {
   /** Notificação fixa enquanto o treino está em andamento. */
   notificacaoDoTreino: boolean;
-  /** Carga e repetições na notificação (e na tela de bloqueio); desligado mostra só exercício e "Série X de Y". */
+  /** Carga, repetições e Volume na notificação (e na tela de bloqueio); desligado mostra só exercício e "Série X de Y". */
   cargaNoBloqueio: boolean;
-  /** Botão "Concluir série" na notificação fixa. */
+  /** Botões da notificação fixa: "Concluir série" e, no descanso, "+15 s" e "Pular descanso". */
   botaoConcluirSerie: boolean;
   avisoDoDescanso: AvisoDoDescanso;
   /** Som do aviso do fim do descanso (o do canal: no Android 8+ só muda trocando de canal). */
@@ -141,11 +145,18 @@ export function horaDoAparelho(ms: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export const ACOES_DA_NOTIFICACAO = { concluirSerie: 'concluir-serie', proximaSerie: 'proxima-serie', mais30: 'mais-30' } as const;
-export const CATEGORIAS_DA_NOTIFICACAO = { treino: 'treino-com-botao', fimDoDescanso: 'fim-do-descanso' } as const;
-/** Segundos que o "+30 s" soma ao descanso. */
+/**
+ * Ids das ações: as do aviso de fim do descanso (`proxima-serie`, `mais-30`) e as que o módulo nativo devolve no toque da
+ * fixa (`abrir` no corpo, `concluir-serie`, `mais-15`, `pular`).
+ */
+export const ACOES_DA_NOTIFICACAO = {
+  abrir: 'abrir', concluirSerie: 'concluir-serie', mais15: 'mais-15', pular: 'pular', proximaSerie: 'proxima-serie', mais30: 'mais-30',
+} as const;
+export const CATEGORIAS_DA_NOTIFICACAO = { fimDoDescanso: 'fim-do-descanso' } as const;
+/** Segundos que o "+30 s" do aviso soma ao descanso. */
 export const MAIS_DO_DESCANSO_SEGUNDOS = 30;
 
+/** Id da fixa antiga do `expo-notifications`: só para dispensá-la de quem atualiza o app com ela na barra. */
 export const idDaNotificacaoFixa = (usuarioId: string) => `treinos:treino-em-andamento:${usuarioId}`;
 export const idDoAvisoDeDescanso = (usuarioId: string) => `treinos:fim-do-descanso:${usuarioId}`;
 
@@ -156,20 +167,101 @@ export interface ConteudoDaNotificacao {
   categoria: string | null;
 }
 
-/** A notificação fixa: exercício, "Série 2 de 4" e "70 kg × 9"; no descanso, "Descanso até 15:34" e a série seguinte. */
-export function conteudoDaNotificacaoFixa({ serie, descansoAte, preferencias }: {
+/** Vermelho do símbolo do Overtraining (o mesmo `VERMELHO_MARCA` de `ui/MarcaDoProduto`, que não pode entrar no domínio). */
+export const VERMELHO_OVERTRAINING = '#F2050B';
+/** Fundo do cartão escuro que o módulo nativo desenha dentro da notificação. */
+export const FUNDO_DO_CARTAO_AO_VIVO = '#121212';
+
+/** A cor da marca da consultoria se for #RRGGBB com pelo menos 3:1 sobre o cartão; senão o vermelho do Overtraining (D7). */
+export function corDeDestaqueAoVivo(corDaMarca: string | null): string {
+  const cor = corDaMarca?.trim() ?? '';
+  return /^#[0-9a-f]{6}$/i.test(cor) && contraste(cor, FUNDO_DO_CARTAO_AO_VIVO) >= 3 ? cor : VERMELHO_OVERTRAINING;
+}
+
+/**
+ * Live Update do Android 16 (D9 do plano): o módulo só tenta promover a fixa quando isto é `true`. Desligado porque, num Android 16
+ * que oferece a promoção, a fixa sairia simples (sem o cartão escuro e os três números) e nada foi conferido em aparelho. Ligar
+ * depois de conferir num aparelho que promova; é só JS, sai por OTA.
+ */
+export const PROMOVER_NO_ANDROID_16 = false;
+
+export type ModoDaNotificacaoAoVivo = 'SERIE' | 'DESCANSO' | 'HORA_DA_SERIE';
+
+/** O JSON que vai ao módulo nativo para publicar a fixa. */
+export interface NotificacaoAoVivo {
+  modo: ModoDaNotificacaoAoVivo;
+  /** Linha de cima: nome do treino; em HORA_DA_SERIE, "Hora da série 2". */
+  titulo: string;
+  /** "Série 2 de 7". */
+  selo: string;
+  /** "Supino reto com barra · 50 kg × 10"; sem carga se a preferência cargaNoBloqueio estiver desligada ou a tela não mostrar carga. */
+  exercicio: string;
+  /** Início do treino (ms, relógio de parede) para o Tempo contar sozinho; null = "—". */
+  inicioDoTreinoMs: number | null;
+  /** Só em DESCANSO: instante de término (ms, relógio de parede); null nos outros. */
+  descansoTerminaEmMs: number | null;
+  /** "3.450 kg"; null = bloco Volume oculto (sem carga registrada ou cargaNoBloqueio desligada). */
+  volume: string | null;
+  /** "#RRGGBB" (`corDeDestaqueAoVivo`). */
+  corDeDestaque: string;
+  botoes: { concluirSerie: boolean; ajustarDescanso: boolean };
+  /** Texto estático para leitor de tela (contentText/contentDescription). */
+  descricao: string;
+  /** Pede ao módulo o ramo "Live Update" do Android 16 (`PROMOVER_NO_ANDROID_16`); o módulo ainda confere versão e permissão. */
+  promover: boolean;
+  /** Só em DESCANSO: a notificação para a qual o módulo troca quando o descanso acaba (modo HORA_DA_SERIE, sem descansoTerminaEmMs, sem aoTerminar). null nos outros. */
+  aoTerminar: NotificacaoAoVivo | null;
+}
+
+/** "1 minuto e 30 segundos", "2 minutos", "30 segundos" (o `duracaoFalada` do treino não fala segundos). */
+function tempoFalado(segundos: number): string {
+  const m = Math.floor(segundos / 60);
+  const s = segundos % 60;
+  const minutos = m ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : '';
+  const segs = s || !m ? `${s} ${s === 1 ? 'segundo' : 'segundos'}` : '';
+  return [minutos, segs].filter(Boolean).join(' e ');
+}
+
+/**
+ * A fixa ao vivo. Descanso por vir = DESCANSO (com a troca para HORA_DA_SERIE já pronta em `aoTerminar`, que o módulo
+ * aplica no alarme); descanso que já acabou = HORA_DA_SERIE; sem descanso = SERIE. Carga e Volume só com `cargaNoBloqueio`
+ * (D8: a tela de bloqueio não ganha dado novo sem ela); `botaoConcluirSerie` governa os três botões.
+ */
+export function notificacaoAoVivo(p: {
+  treino: string;
   serie: SerieEmFoco;
-  descansoAte: number | null;
+  inicioDoTreinoMs: number | null;
+  descansoTerminaEm: number | null;
+  agora: number;
+  volume: string | null;
+  corDaMarca: string | null;
   preferencias: Pick<PreferenciasDoTreinoFora, 'cargaNoBloqueio' | 'botaoConcluirSerie'>;
-}): ConteudoDaNotificacao {
+}): NotificacaoAoVivo {
+  const { serie, agora, preferencias } = p;
+  const fim = p.descansoTerminaEm ?? agora;
+  const modo: ModoDaNotificacaoAoVivo = p.descansoTerminaEm === null ? 'SERIE' : fim > agora ? 'DESCANSO' : 'HORA_DA_SERIE';
+  const descansando = modo === 'DESCANSO';
   const carga = textoDaCarga(serie, preferencias.cargaNoBloqueio);
-  const linhas = descansoAte !== null
-    ? [`Descanso até ${horaDoAparelho(descansoAte)}`, `Próxima: ${[textoDaSerie(serie), carga].filter(Boolean).join(' · ')}`]
-    : [textoDaSerie(serie), ...(carga ? [carga] : [])];
+  const cargaFalada = carga ? `, ${serie.repeticoes ? `${serie.carga} por ${serie.repeticoes}` : serie.carga}` : '';
+  const serieFalada = `série ${serie.serieNumero} de ${serie.totalDeSeries}`;
+  const descricao = modo === 'SERIE'
+    ? `Treino em andamento. ${serie.exercicioNome}, ${serieFalada}${cargaFalada}.`
+    : descansando
+      ? `Descanso de ${tempoFalado(Math.ceil((fim - agora) / 1000))}, termina às ${horaDoAparelho(fim)}. Próxima: ${serie.exercicioNome}, ${serieFalada}${cargaFalada}.`
+      : `Descanso acabou. Hora da ${serieFalada}: ${serie.exercicioNome}${cargaFalada}.`;
   return {
-    titulo: serie.exercicioNome,
-    corpo: linhas.join('\n'),
-    categoria: preferencias.botaoConcluirSerie ? CATEGORIAS_DA_NOTIFICACAO.treino : null,
+    modo,
+    titulo: modo === 'HORA_DA_SERIE' ? `Hora da série ${serie.serieNumero}` : p.treino,
+    selo: textoDaSerie(serie),
+    exercicio: [serie.exercicioNome, carga].filter(Boolean).join(' · '),
+    inicioDoTreinoMs: p.inicioDoTreinoMs,
+    descansoTerminaEmMs: descansando ? fim : null,
+    volume: preferencias.cargaNoBloqueio && p.volume && p.volume !== '—' ? p.volume : null,
+    corDeDestaque: corDeDestaqueAoVivo(p.corDaMarca),
+    botoes: { concluirSerie: preferencias.botaoConcluirSerie, ajustarDescanso: preferencias.botaoConcluirSerie && descansando },
+    descricao,
+    promover: PROMOVER_NO_ANDROID_16,
+    aoTerminar: descansando ? notificacaoAoVivo({ ...p, agora: fim }) : null,
   };
 }
 
@@ -188,7 +280,9 @@ export function conteudoDoAvisoDeDescanso({ serie, terminaEm, preferencias }: {
 }
 
 export interface PlanoDeNotificacoes {
-  fixa: ConteudoDaNotificacao | null;
+  /** A fixa ao vivo, publicada pelo módulo nativo. */
+  fixa: NotificacaoAoVivo | null;
+  /** O aviso do fim do descanso, agendado pelo `expo-notifications`. */
   fim: { quandoMs: number; conteudo: ConteudoDaNotificacao; canal: CanalDoAvisoDeDescanso } | null;
 }
 
@@ -197,20 +291,24 @@ export interface PlanoDeNotificacoes {
  * nunca deixa o treino ficar "em andamento"), sem permissão ou sem série em foco: nenhuma. O aviso do fim do descanso só
  * vale com descanso por vir; a notificação fixa vale com a preferência ligada, independente do aviso.
  */
-export function planoDeNotificacoes({ emAndamento, permitido, serie, descansoTerminaEm, agora, preferencias }: {
+export function planoDeNotificacoes({ emAndamento, permitido, serie, descansoTerminaEm, agora, preferencias, treino, inicioDoTreinoMs, volume, corDaMarca }: {
   emAndamento: boolean;
   permitido: boolean;
   serie: SerieEmFoco | null;
   descansoTerminaEm: number | null;
   agora: number;
   preferencias: PreferenciasDoTreinoFora;
+  treino: string;
+  inicioDoTreinoMs: number | null;
+  volume: string | null;
+  corDaMarca: string | null;
 }): PlanoDeNotificacoes {
   if (!emAndamento || !permitido || !serie) return { fixa: null, fim: null };
   const descansando = descansoTerminaEm !== null && descansoTerminaEm > agora;
   const canal = canalDoAvisoDeDescanso(preferencias);
   return {
     fixa: preferencias.notificacaoDoTreino
-      ? conteudoDaNotificacaoFixa({ serie, descansoAte: descansando ? descansoTerminaEm : null, preferencias })
+      ? notificacaoAoVivo({ treino, serie, inicioDoTreinoMs, descansoTerminaEm, agora, volume, corDaMarca, preferencias })
       : null,
     fim: descansando && canal
       ? { quandoMs: descansoTerminaEm, conteudo: conteudoDoAvisoDeDescanso({ serie, terminaEm: descansoTerminaEm, preferencias }), canal }
@@ -221,34 +319,48 @@ export function planoDeNotificacoes({ emAndamento, permitido, serie, descansoTer
 /** Texto estável do plano: só reapresenta a notificação quando algo mudou (nova apresentação com o mesmo id pode alertar de novo). */
 export const assinaturaDoPlano = (p: PlanoDeNotificacoes): string => JSON.stringify(p);
 
-/** `data` das notificações locais desta frente (o tratador do primeiro plano e o toque leem `tipo`). */
-export type TipoDaNotificacaoDoTreino = 'treino-fixa' | 'treino-fim-do-descanso';
+/** `data` das notificações locais desta frente no `expo-notifications` (só o aviso; a fixa é do módulo nativo). */
+export type TipoDaNotificacaoDoTreino = 'treino-fim-do-descanso';
 
 /**
  * Notificação recebida com o app **aberto**: o aviso de fim do descanso não aparece (a barra e a vibração do app já
- * avisam; senão a pessoa sentiria as duas), a fixa só entra na lista, sem alerta, e as demais mantêm o que já faziam
- * (banner, sem som). Único tratador do aluno: `setNotificationHandler` guarda só o último.
+ * avisam; senão a pessoa sentiria as duas) e as demais mantêm o que já faziam (banner, sem som). Único tratador do
+ * aluno: `setNotificationHandler` guarda só o último.
  */
 export function comportamentoNoPrimeiroPlano(tipo: unknown): { shouldShowBanner: boolean; shouldShowList: boolean; shouldPlaySound: boolean; shouldSetBadge: boolean } {
   const nada = { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
   if (tipo === 'treino-fim-do-descanso') return nada;
-  if (tipo === 'treino-fixa') return { ...nada, shouldShowList: true };
   return { ...nada, shouldShowBanner: true, shouldShowList: true };
 }
 
 export type ReacaoAoToque =
   | { tipo: 'ABRIR_NO_TREINO' }
   | { tipo: 'MAIS_DESCANSO'; segundos: number }
+  | { tipo: 'PULAR_DESCANSO' }
   | { tipo: 'IGNORAR' };
 
 /**
- * O que um toque faz. Corpo da notificação, "Concluir série" e "Próxima série" abrem a execução no exercício em foco
- * agora (nunca no que estava gravado na notificação); "+30 s" estende o descanso sem abrir o app. Decisão ★: o
- * "Concluir série" não marca sozinho, porque só a tela do exercício conhece o rascunho, a sugestão de carga e as regras do ✓.
+ * Toque no aviso de fim do descanso: corpo e "Próxima série" abrem a execução no exercício em foco agora (nunca no que
+ * estava gravado na notificação); "+30 s" estende o descanso sem abrir o app.
  */
 export function reacaoAoToque(data: unknown, acao: string): ReacaoAoToque {
   const tipo = data && typeof data === 'object' ? (data as { tipo?: unknown }).tipo : undefined;
-  if (tipo !== 'treino-fixa' && tipo !== 'treino-fim-do-descanso') return { tipo: 'IGNORAR' };
+  if (tipo !== 'treino-fim-do-descanso') return { tipo: 'IGNORAR' };
   if (acao === ACOES_DA_NOTIFICACAO.mais30) return { tipo: 'MAIS_DESCANSO', segundos: MAIS_DO_DESCANSO_SEGUNDOS };
   return { tipo: 'ABRIR_NO_TREINO' };
+}
+
+/**
+ * Toque na fixa ao vivo (a ação vem do módulo nativo): corpo e "Concluir série" abrem a execução no exercício em foco;
+ * "+15 s" e "Pular descanso" mexem no descanso sem abrir o app. Decisão ★ (D4): o "Concluir série" não marca sozinho,
+ * porque só a tela do exercício conhece o rascunho, a sugestão de carga e as regras do ✓.
+ */
+export function reacaoAoToqueNativo(acao: string): ReacaoAoToque {
+  switch (acao) {
+    case ACOES_DA_NOTIFICACAO.abrir:
+    case ACOES_DA_NOTIFICACAO.concluirSerie: return { tipo: 'ABRIR_NO_TREINO' };
+    case ACOES_DA_NOTIFICACAO.mais15: return { tipo: 'MAIS_DESCANSO', segundos: AJUSTE_DO_DESCANSO_SEGUNDOS };
+    case ACOES_DA_NOTIFICACAO.pular: return { tipo: 'PULAR_DESCANSO' };
+    default: return { tipo: 'IGNORAR' };
+  }
 }

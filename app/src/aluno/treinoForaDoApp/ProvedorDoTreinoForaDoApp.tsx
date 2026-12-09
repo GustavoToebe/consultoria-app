@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
 import { planoDeNotificacoes, type PlanoDeNotificacoes, type ReacaoAoToque } from '../../dominio/treinoForaDoApp';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
+import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from '../barra/TreinoEmAndamento';
 import { aplicarPlanoDeNotificacoes, ouvirToqueDoTreino, removerNotificacoesDoTreino } from './notificacoes';
 import { permissaoNuncaPedida, useEstadoDaPermissao } from './permissao';
@@ -25,8 +27,10 @@ function abrirNoTreino(em: ValorDoTreinoEmAndamento | null): boolean {
  * Treino em andamento fora do app (04/12; `docs/planos/treino-fora-do-app.md`), sem tela: mantém a notificação fixa e o aviso
  * do fim do descanso em dia com o treino (`planoDeNotificacoes`, regra pura) e trata o toque nelas. Só existe treino em
  * andamento com a chave "Concluir treino" da consultoria (D10), então sem ela nada é mostrado. O toque nunca marca série
- * (D2: só a tela do exercício grava): abre a execução no exercício em foco; o "+30 s" só estende o descanso. Sem módulo nativo
- * (Expo Go) a camada `./notificacoes` não faz nada. Só Android: no iPhone as preferências que desligam isto não aparecem.
+ * (D2: só a tela do exercício grava): abre a execução no exercício em foco; "+15 s" e "Pular descanso" e o "+30 s" do
+ * aviso só mexem no descanso. A fixa é a do módulo nativo (cronômetros nativos, `docs/planos/notificacao-treino-ao-vivo.md`):
+ * só é reapresentada quando algo muda, nunca por segundo. Sem módulo nativo (Expo Go) a camada `./notificacoes` não faz nada.
+ * Só Android: no iPhone as preferências que desligam isto não aparecem.
  */
 export function ProvedorDoTreinoForaDoApp() {
   return Platform.OS === 'android' ? <ProvedorNoAndroid /> : null;
@@ -34,8 +38,9 @@ export function ProvedorDoTreinoForaDoApp() {
 
 function ProvedorNoAndroid() {
   const em = useTreinoEmAndamentoAtual();
-  const { descanso, ajustarDescanso, carregando } = useAluno();
-  const { preferencias } = useTema();
+  const { descanso, ajustarDescanso, pularDescanso, carregando, registros } = useAluno();
+  const { preferencias, marca } = useTema();
+  const unidade = useUnidadeDeCarga();
   const { usuario } = useSessao();
   const { estado, pedir, atualizar } = useEstadoDaPermissao();
   const usuarioId = usuario?.id ?? null;
@@ -44,10 +49,22 @@ function ProvedorNoAndroid() {
   const terminaEm = descanso?.terminaEm ?? null;
   const permitido = estado === 'concedida';
   const permissaoLida = estado !== null;
+  const treino = em?.andamento?.sessao.nome ?? '';
+  const inicio = em?.andamento?.inicio ?? null;
+  const inicioDoTreinoMs = inicio ? Date.parse(inicio) || null : null;
+  const corDaMarca = marca;
+  // Volume da fixa (com a carga liberada no bloqueio): muda a cada ✓ e a cada carga editada numa série feita.
+  const volume = useMemo(() => {
+    const a = em?.andamento;
+    if (!a || !preferencias.cargaNoBloqueio) return null;
+    const dasSeries = new Map(registros.filter((r) => r.planoVersaoId === a.versaoId && r.sessaoUid === a.sessao.uid && r.data === a.data).map((r) => [r.serieUid, r]));
+    const texto = textoDoVolumeAoVivo(volumeDaSessao(a.sessao, (uid) => dasSeries.get(uid)), unidade);
+    return texto === '—' ? null : texto;
+  }, [em?.andamento, registros, unidade, preferencias.cargaNoBloqueio]);
 
   // O que o toque lê na hora em que chega (o ouvinte nasce uma vez só).
-  const recente = useRef({ em, descanso, ajustarDescanso });
-  useEffect(() => { recente.current = { em, descanso, ajustarDescanso }; });
+  const recente = useRef({ em, descanso, ajustarDescanso, pularDescanso });
+  useEffect(() => { recente.current = { em, descanso, ajustarDescanso, pularDescanso }; });
   const toquePendenteEm = useRef<number | null>(null);
   const tinhaAndamento = useRef(false);
   const jaPediu = useRef(false);
@@ -67,7 +84,9 @@ function ProvedorNoAndroid() {
     tinhaAndamento.current = true;
     // Antes da primeira leitura da permissão o plano sairia vazio: tiraria a fixa e cancelaria o aviso a cada abertura do app.
     if (!permissaoLida) return undefined;
-    const montar = (): PlanoDeNotificacoes => planoDeNotificacoes({ emAndamento, permitido, serie, descansoTerminaEm: terminaEm, agora: Date.now(), preferencias });
+    const montar = (): PlanoDeNotificacoes => planoDeNotificacoes({
+      emAndamento, permitido, serie, descansoTerminaEm: terminaEm, agora: Date.now(), preferencias, treino, inicioDoTreinoMs, volume, corDaMarca,
+    });
     const aplicar = (plano: PlanoDeNotificacoes, forcar = false) => {
       void aplicarPlanoDeNotificacoes(usuarioId, plano, forcar ? { forcar: true } : undefined).catch(() => undefined);
     };
@@ -82,7 +101,7 @@ function ProvedorNoAndroid() {
       if (relogio) clearTimeout(relogio);
       ouvinte.remove();
     };
-  }, [usuarioId, emAndamento, permissaoLida, permitido, serie, terminaEm, preferencias]);
+  }, [usuarioId, emAndamento, permissaoLida, permitido, serie, terminaEm, preferencias, treino, inicioDoTreinoMs, volume, corDaMarca]);
 
   // Partida: com os registros já lidos e sem treino em andamento, tira de uma vez o que sobrou de antes (app morto no meio do
   // treino e reaberto dias depois, "Concluir treino" desligado pela consultoria). Antes de carregar apagaria a fixa do treino que
@@ -114,6 +133,8 @@ function ProvedorNoAndroid() {
       const agora = recente.current;
       if (r.tipo === 'MAIS_DESCANSO') {
         if (agora.descanso) agora.ajustarDescanso(r.segundos);
+      } else if (r.tipo === 'PULAR_DESCANSO') {
+        if (agora.descanso) agora.pularDescanso();
       } else if (r.tipo === 'ABRIR_NO_TREINO' && !abrirNoTreino(agora.em)) {
         toquePendenteEm.current = Date.now();
       }
