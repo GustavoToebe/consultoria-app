@@ -5,7 +5,8 @@ import { etapasDaSerie } from './etapas';
  * Séries com carga e repetições digitadas que ficaram sem o ✓ (F3, "Salvar treino"): antes de salvar, a tela pergunta se
  * as marca. O valor vem do registro não concluído (desmarcado) ou do rascunho do aparelho (`dominio/rascunhoDaSerie`).
  * Ficam de fora o cardio, as séries com etapas (a API exige a lista de etapas, que o rascunho não tem) e as já feitas.
- * Exercício sem carga (`unidade: 'nenhuma'`) só precisa das repetições.
+ * Exercício sem carga (`unidade: 'nenhuma'`) só precisa das repetições; a série que dispensa carga (feeder e aquecimento,
+ * `dispensaCarga`) também, e entra com carga nula (o mesmo ✓ de `marcarSerie`).
  */
 
 export interface ValoresDaSerie {
@@ -25,6 +26,7 @@ export function preenchidasSemMarcar(
   exercicios: readonly ExercicioPlano[],
   registroDe: (serieUid: string) => (ValoresDaSerie & { concluida: boolean }) | undefined,
   rascunhoDe: (exercicio: ExercicioPlano, serieUid: string) => ValoresDaSerie | null,
+  dispensaCarga: (serie: Serie) => boolean = () => false,
 ): SeriePreenchida[] {
   const saida: SeriePreenchida[] = [];
   for (const e of exercicios) {
@@ -36,7 +38,7 @@ export function preenchidasSemMarcar(
       if (r?.concluida) continue;
       const v = r ?? rascunhoDe(e, s.uid);
       if (!v || v.repeticoes == null || !(v.repeticoes > 0)) continue;
-      if (v.carga == null && !semCarga) continue;
+      if (v.carga == null && !semCarga && !dispensaCarga(s)) continue;
       saida.push({ exercicio: e, serie: s, carga: semCarga ? null : v.carga, repeticoes: v.repeticoes });
     }
   }

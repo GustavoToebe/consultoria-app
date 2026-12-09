@@ -1,4 +1,4 @@
-import { Repeat, Timer } from 'lucide-react-native';
+import { Repeat, Target, Timer } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
 import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, sobeDaAnterior, type SerieCalculada } from '../dominio/cargas';
 import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
+import { serieDePreparacao } from '../dominio/totaisDoTreino';
 import type { MudancaDoRascunho, RascunhoDaSerie } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
 import type { repeticaoDaAnterior } from '../dominio/repetirSerie';
@@ -17,10 +18,11 @@ import { numeroDaCarga, textoDaCarga } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes } from '../tema/tokens';
+import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { CampoNumericoGrande } from '../ui/Campos';
+import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { CampoDePlacas } from './CampoDePlacas';
@@ -94,7 +96,7 @@ export function LinhaDaSerie({
   /** Peso da placa de agora (nulo = nunca informado, conta 5 kg). */
   pesoDaPlacaKg: number | null;
 }) {
-  const { cores } = useTema();
+  const { cores, variante } = useTema();
   const unidade = useUnidadeDeCarga();
   const [cargaInvalida, setCargaInvalida] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
@@ -134,13 +136,15 @@ export function LinhaDaSerie({
   const pausa = s.tecnica?.pausaSegundos != null && s.tecnica.pausaSegundos > 0 ? s.tecnica.pausaSegundos : null;
 
   const invalido = cargaInvalida || repsInvalidas || erroDasPlacasNaLinha !== null;
+  // Feeder e aquecimento marcam sem carga (reunião de 08/12): o ✓ não espera carga nem sugestão.
+  const dispensaCarga = serieDePreparacao(papelDe(metodologia, s.tipo));
   // Em placas a regra do ✓ é a mesma, com as placas no lugar dos kg (`comPlacas` faz a conta ao gravar).
   const entrada: EntradaDaMarcacao = emPlacasNaLinha
-    ? { feita, carga: placas, repeticoes: reps, sugestaoKg: sugestaoDePlacas, sugestaoReps: calculada.sugestaoReps, semCampoDePeso: false, invalido }
-    : { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, invalido };
+    ? { feita, carga: placas, repeticoes: reps, sugestaoKg: sugestaoDePlacas, sugestaoReps: calculada.sugestaoReps, semCampoDePeso: false, dispensaCarga, invalido }
+    : { feita, carga, repeticoes: reps, sugestaoKg: semCampoDePeso ? null : calculada.sugestao, sugestaoReps: calculada.sugestaoReps, semCampoDePeso, dispensaCarga, invalido };
   const valores = valoresDaSerie(entrada);
   const pronta = checkHabilitado(entrada);
-  const motivo = feita || pronta || invalido ? null : !semCampoDePeso && valores.carga === null ? (emPlacasNaLinha ? 'digite as placas' : 'digite a carga') : 'digite as repetições';
+  const motivo = feita || pronta || invalido ? null : !semCampoDePeso && !dispensaCarga && valores.carga === null ? (emPlacasNaLinha ? 'digite as placas' : 'digite a carga') : 'digite as repetições';
   const cargaKg = emPlacasNaLinha ? (placas == null ? null : cargaDasPlacas(placas, pesoDaLinha)) : carga;
 
   const mudar = (parcial: MudancaDoRascunho) => {
@@ -178,6 +182,8 @@ export function LinhaDaSerie({
   };
 
   const avisoDasReps = avisoDeRepeticoes(s, reps, metodologia, arredondamentoKg, unidade);
+  // Aviso da meta em destaque (C04, 08/12: o texto pequeno não era visto): o padrão pintado dos avisos (4.6), em âmbar.
+  const pintadoDoAviso = superficiePintada(cores.atencao, cores.superficie, variante, cores);
   const semCargaNaSerie = avisoDeSerieSemCarga({ feita, carga: cargaKg, semCampoDePeso, ehTrabalho: ehSerieDeTrabalho(s) || papelDe(metodologia, s.tipo) === 'TRABALHO' });
   // N15: a carga digitada só conta para as seguintes com o ✓; o aviso só aparece enquanto há carga digitada e sem registro.
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);
@@ -273,7 +279,12 @@ export function LinhaDaSerie({
         </>
       )}
       {semCargaNaSerie ? <Texto variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
-      {avisoDasReps ? <Texto numerico variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{avisoDasReps}</Texto> : null}
+      {avisoDasReps ? (
+        <View style={[estilos.aviso, fundoPintado(pintadoDoAviso), { borderColor: pintadoDoAviso.borda }]}>
+          <View style={estilos.iconeDoAviso}><Target size={20} color={cores.atencao} aria-hidden /></View>
+          <Texto numerico style={estilos.textoDoAviso} cor={cores.texto} accessibilityLiveRegion="polite">{avisoDasReps}</Texto>
+        </View>
+      ) : null}
       {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
     </CartaoDaSerie>
   );
@@ -288,7 +299,9 @@ const FRASE_DO_MOTIVO = {
 const estilos = StyleSheet.create({
   cabecalho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },
   cabecalhoEsq: { flexShrink: 1, minWidth: 0 },
-  meta: { marginLeft: 'auto', fontFamily: fontes.semi, fontSize: 14, lineHeight: 20, textAlign: 'right' },
+  // A meta é o que o aluno procura no cartão (C05, 08/12): no tamanho das repetições da `MetaAoLado`, maior que o "Série N".
+  // Sem caber ao lado do título, desce para a linha de baixo, à direita; `flexShrink` quebra o texto em vez de estourar em 320 px.
+  meta: { marginLeft: 'auto', flexShrink: 1, maxWidth: '100%', fontFamily: fontes.semi, fontSize: 20, lineHeight: 26, textAlign: 'right' },
   linhaFeita: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   resumo: { flex: 1, minWidth: 0, fontFamily: fontes.negrito, fontSize: 20, lineHeight: 26 },
   tecnica: { gap: espaco(1), alignItems: 'flex-start' },
@@ -299,4 +312,8 @@ const estilos = StyleSheet.create({
   semPeso: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center' },
   // Carga e reps dividem o espaço por igual (pedido de 02/12); o ✓ fica com os 52 px dele.
   reps: { flex: 1, minWidth: 0 },
+  aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  // O ícone acompanha a primeira linha do texto (21 px).
+  iconeDoAviso: { paddingTop: 1, flexShrink: 0 },
+  textoDoAviso: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
 });

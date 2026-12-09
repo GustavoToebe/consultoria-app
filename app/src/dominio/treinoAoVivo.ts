@@ -26,14 +26,15 @@ export interface RegistroDoVolume {
 }
 
 /**
- * Volume do dia na sessão; `null` sem carga e repetições registradas. Com `SO_TRABALHO`, aquecimento e preparação ficam
- * fora (papel do tipo da série na `metodologia` da versão: `totaisDoTreino`).
+ * Volume do dia na sessão; `null` sem carga e repetições registradas. Por padrão (reunião de 08/12) aquecimento e
+ * preparação (feeder) ficam fora: papel do tipo da série na `metodologia` da versão (`totaisDoTreino`); sem metodologia não
+ * há papel e a série conta. `opcao: 'TODAS'` explícito soma tudo (a opção da consultoria, hoje sem tela que a passe).
  */
 export function volumeDaSessao(
   sessao: Pick<Sessao, 'exercicios'>,
   registroDe: (serieUid: string) => RegistroDoVolume | undefined,
   metodologia?: Configuracao | null,
-  opcao: TotaisContam = 'TODAS',
+  opcao: TotaisContam = 'SO_TRABALHO',
 ): Volume | null {
   const registros: (RegistroDoVolume | undefined)[] = [];
   for (const e of sessao.exercicios) {

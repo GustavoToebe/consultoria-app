@@ -12,6 +12,7 @@ import {
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
 import { dataParaTela, hojeIso } from '../../dominio/formatos';
 import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
+import { papelDe } from '../../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
 import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
 import {
@@ -19,6 +20,7 @@ import {
 } from '../../dominio/salvarTreino';
 import { perguntaDasPreenchidas, preenchidasSemMarcar, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
 import { nomeComDia } from '../../dominio/semana';
+import { serieDePreparacao } from '../../dominio/totaisDoTreino';
 import { duracaoFalada, resumoDeSeries, seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroLocal } from '../../offline/repositorioLocal';
@@ -151,7 +153,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const inicioEm = 'inicioEm' in inicio ? inicio.inicioEm : null;
   const segundos = segundosDoCampo(form.minutos);
   const marcadas = seriesMarcadas(sessao, registroDe);
-  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe), unidade);
+  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const numeros = [
     // Sem duração válida (vazia ou 0) o resumo diz "—": o `textoDaDuracao` arredondaria para "1 min", um valor inventado.
     { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? textoDaDuracao(segundos) : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
@@ -190,7 +192,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   };
 
   const perguntarPreenchidas = () => {
-    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe);
+    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe, (s) => serieDePreparacao(papelDe(metodologia, s.tipo)));
     if (series.length) setPergunta({ tipo: 'preenchidas', series });
     else void gravar([]);
   };

@@ -133,9 +133,10 @@ describe('estadoDaSessao', () => {
     expect(estadoDaSessao(sessao('s', [exercicio('e')]))).toBe('preenchida');
   });
 
-  it('dia de descanso nunca é vazio', () => {
+  it('dia de descanso nunca é vazio; o descanso ativo é um estado à parte (oferece "Adicionar cardio")', () => {
     expect(estadoDaSessao(sessao('s', [], [], { tipo: 'DESCANSO' }))).toBe('descanso');
-    expect(estadoDaSessao(sessao('s', [], [], { tipo: 'DESCANSO_ATIVO' }))).toBe('descanso');
+    expect(estadoDaSessao(sessao('s', [], [], { tipo: 'DESCANSO_ATIVO' }))).toBe('descansoAtivo');
+    expect(validarTreino(conteudo(sessao('s', [], [], { tipo: 'DESCANSO_ATIVO' }))).erros).toEqual([]);
     expect(validarTreino(conteudo(sessao('s', [], [], { tipo: 'DESCANSO' }))).erros).toEqual([]);
   });
 

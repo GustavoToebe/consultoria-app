@@ -106,7 +106,7 @@ for (const largura of [390, 1280]) {
     if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
     await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
     // Personalizado e vazio: nenhum número inventado.
-    await expect(page.getByRole('button', { name: 'Estímulo: —. Escolher.', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tiro: —. Escolher.', exact: true })).toBeVisible();
     await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo curto/);
     await expect(page.getByText('10 × 30 s / 30 s · ~20 min no total', { exact: true })).toBeVisible();
     await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo longo/);
@@ -123,8 +123,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('link', { name: 'Saiba mais sobre os protocolos' })).toBeVisible();
     await capturar(page, `sit-${largura}-claro.png`, testInfo.outputPath(), true);
     // Fora da faixa: avisa, não bloqueia.
-    await digitarNaLista(page, /^Estímulo: /, '45');
-    await expect(page.getByText('Fora da faixa do SIT (estímulo de 20 a 30 s)', { exact: true })).toBeVisible();
+    await digitarNaLista(page, /^Tiro: /, '45');
+    await expect(page.getByText('Fora da faixa do SIT (tiro de 20 a 30 s)', { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: 'Passiva', exact: true }).click();
     await capturar(page, `fora-da-faixa-${largura}-claro.png`, testInfo.outputPath(), true);
     // "Fechar edição" devolve o foco à linha do bloco (WCAG 2.4.3) e reabre pelo toque.
@@ -185,22 +185,22 @@ for (const largura of [390, 1280, 1920]) {
 }
 
 /**
- * "Tempos e voltas" sem reticências (pedido de 08/12, notebook de 1536 px): nenhum valor nem opção dos campos é cortado, em
+ * "Tempos e intervalos" sem reticências (pedido de 08/12, notebook de 1536 px): nenhum valor nem opção dos campos é cortado, em
  * 1366, 1536, 1920 e 2560 px, com os "Sem …" (os textos mais longos) e com tempos preenchidos; nada vaza para o lado.
  */
 const CORTADOS = () => {
   const cortado = (el: Element) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
   return cortado;
 };
-const CAMPOS_DE_TEMPO = [/^Aquecimento: /, /^Estímulo: /, /^Recuperação: /, /^Voltas: /, /^Desaquecimento: /];
+const CAMPOS_DE_TEMPO = [/^Aquecimento: /, /^Tiro: /, /^Recuperação: /, /^Intervalos: /, /^Desaquecimento: /];
 for (const [largura, altura] of [[1366, 768], [1536, 864], [1920, 1080], [2560, 1080]] as const) {
   for (const preenchido of [false, true]) {
-    test(`cardio intervalado: "Tempos e voltas" sem texto cortado nem vazamento (${largura}×${altura}${preenchido ? ', preenchido' : ', sem recuperação e sem desaquecimento'})`, async ({ page }) => {
+    test(`cardio intervalado: "Tempos e intervalos" sem texto cortado nem vazamento (${largura}×${altura}${preenchido ? ', preenchido' : ', sem recuperação e sem desaquecimento'})`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: altura });
       const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)]);
       await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
       if (preenchido) await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo longo/);
-      const faixa = page.getByText('Tempos e voltas', { exact: true });
+      const faixa = page.getByText('Tempos e intervalos', { exact: true });
       await faixa.scrollIntoViewIfNeeded();
       const caixas = [];
       for (const campo of CAMPOS_DE_TEMPO) {

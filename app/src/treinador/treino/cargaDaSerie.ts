@@ -80,7 +80,7 @@ export function cargaDoBloco(grupo: GrupoDeSeries, config: Configuracao | null |
  */
 export function textoParaOAluno(grupo: GrupoDeSeries, config: Configuracao | null | undefined, unidade: UnidadeDeCarga): string {
   // Só a carga de cada etapa: a frase sobre a base dos percentuais fica no PDF e na tela do aluno, não na faixa compacta.
-  const etapas = linhasDasEtapas(grupo.series[0], config).filter((l) => /^(Bloco|Retomada)/.test(l));
+  const etapas = linhasDasEtapas(grupo.series[0], config).filter((l) => /^(Bloco|Rest-pause)/.test(l));
   return [linhaDoGrupo(grupo, config, unidade), ...etapas].join(' · ');
 }
 

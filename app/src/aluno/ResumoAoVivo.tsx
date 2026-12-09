@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Sessao } from '../api/tipos';
 import { duracaoDoTreino } from '../dominio/conclusaoDoTreino';
 import { somarDias } from '../dominio/formatos';
+import { configDoTreino } from '../dominio/metodologia';
 import { duracaoDaFaixa, duracaoFalada, seriesMarcadas, textoDaDuracaoAoVivo, textoDoVolumeAoVivo, volumeDaSessao, type RegistroDoVolume } from '../dominio/treinoAoVivo';
 import { useAluno } from '../offline/AlunoProvider';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -13,7 +14,7 @@ import { DicaDeTexto } from '../ui/DicaDeTexto';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
-export const AJUDA_DO_VOLUME = 'Volume = carga × repetições das séries feitas. Exercícios sem carga não entram.';
+export const AJUDA_DO_VOLUME = 'Volume = carga × repetições das séries de trabalho feitas. Aquecimento, feeder e exercícios sem carga não entram.';
 
 interface Props {
   versaoId: string;
@@ -35,9 +36,13 @@ export function ResumoAoVivo({ versaoId, sessao, data, hoje, registroDe }: Props
   const { retornoHabilitado } = useSessao();
   const unidade = useUnidadeDeCarga();
   const { cores } = useTema();
+  const { pacote } = useAluno();
   const duracao = useDuracaoAoVivo(versaoId, sessao.uid, data, hoje);
   if (!retornoHabilitado) return null;
-  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe), unidade);
+  // A metodologia da versão do treino diz quais tipos são aquecimento e preparação, que ficam fora do volume (como `useSessaoDoDia`).
+  const treino = pacote?.pacote.treino;
+  const metodologia = treino ? configDoTreino(treino.conteudo, pacote.pacote.configuracao ?? { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }).metodologia : null;
+  const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const series = seriesMarcadas(sessao, registroDe);
   const itens = [
     { rotulo: 'Duração', valor: textoDaDuracaoAoVivo(duracao), falado: duracao === null ? 'Duração do treino: ainda não começou' : `Duração do treino: ${duracaoFalada(duracao)}`, tempo: true },

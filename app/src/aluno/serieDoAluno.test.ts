@@ -131,9 +131,9 @@ describe('cardio', () => {
     ]);
   });
 
-  it('intervalos com voltas, esforço e descanso', () => {
-    expect(linhasDoCardio({ intervalos: { trabalhoSeg: 30, descansoSeg: 60, voltas: 8 } })).toEqual(['Intervalos: 8 voltas · 30 s de esforço · 60 s de descanso']);
-    expect(linhasDoCardio({ intervalos: { trabalhoSeg: null, descansoSeg: null, voltas: 1 } })).toEqual(['Intervalos: 1 volta']);
+  it('intervalos, esforço e descanso', () => {
+    expect(linhasDoCardio({ intervalos: { trabalhoSeg: 30, descansoSeg: 60, voltas: 8 } })).toEqual(['Intervalos: 8 · 30 s de esforço · 60 s de descanso']);
+    expect(linhasDoCardio({ intervalos: { trabalhoSeg: null, descansoSeg: null, voltas: 1 } })).toEqual(['Intervalos: 1']);
   });
 
   it('sem prescrição, nenhuma linha', () => {

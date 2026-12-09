@@ -85,7 +85,7 @@ export function linhasDoCardio(c: Cardio | null | undefined): string[] {
   if (c.zona != null) linhas.push(`Zona: ${c.zona}`);
   const i = c.intervalos;
   if (i) {
-    const partes = [`${i.voltas ?? '—'} ${i.voltas === 1 ? 'volta' : 'voltas'}`];
+    const partes = [`${i.voltas ?? '—'}`];
     if (i.trabalhoSeg != null) partes.push(`${i.trabalhoSeg} s de esforço`);
     if (i.descansoSeg != null) partes.push(`${i.descansoSeg} s de descanso`);
     linhas.push(`Intervalos: ${partes.join(' · ')}`);

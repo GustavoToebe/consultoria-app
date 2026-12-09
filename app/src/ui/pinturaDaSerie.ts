@@ -13,10 +13,14 @@ export type EstadoDaSerie = 'ATIVA' | 'CHEIA' | 'APAGADA';
 
 /** Largura da faixa reta na cor da série, à esquerda do cartão. */
 export const LARGURA_DA_FAIXA_DA_SERIE = 4;
-/** Quanto da cor fica na série apagada (o resto é a base): fundo e borda mais fracos. */
-export const COR_DA_APAGADA = 0.5;
-/** Faixa da apagada: mais fraca que a da ativa, mas ainda ≥ 3:1 sobre o cartão (medido nas 9 paletas). */
-export const FAIXA_DA_APAGADA = 0.75;
+/**
+ * Quanto da cor fica na série apagada (o resto é a base): fundo e borda mais fracos que a cheia. Só a pendente do aluno
+ * (`aluno/CartaoDaSerie`) usa `APAGADA`; o editor usa `ATIVA` e `CHEIA`. 0,5 → 0,75 na reunião de 08/12 (C03: o fundo
+ * apagado demais não se lia no celular); continua abaixo de 1 para a pendente não parecer feita.
+ */
+export const COR_DA_APAGADA = 0.75;
+/** Faixa da apagada: mais fraca que a da ativa, mas ainda ≥ 3:1 sobre o cartão (medido nas paletas, `pinturaDaSerie.test`). */
+export const FAIXA_DA_APAGADA = 0.9;
 /** Borda da série ativa na cor de ação; com as bordas reforçadas vale a mais grossa. */
 export const BORDA_DA_ATIVA = 1.5;
 
