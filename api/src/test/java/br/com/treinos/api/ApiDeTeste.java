@@ -35,8 +35,13 @@ public final class ApiDeTeste {
 
     public static final String SENHA = "senha-de-teste-123";
     private static final Pattern CODIGO_DO_CADASTRO = Pattern.compile("/cadastro-confirmar#codigo=([A-Za-z0-9_-]+)");
-    private static final Pattern CODIGO_DO_CONVITE_DE_EQUIPE = Pattern.compile("/convite-equipe#([A-Za-z0-9_-]{43})");
+    private static final Pattern CODIGO_DE_SEIS_DIGITOS = Pattern.compile("Seu código: (\\d{6})");
+    private static final String ASSUNTO_DO_CODIGO_DO_CONVITE = "Código para entrar na equipe";
     private static final String CAMINHO_DO_CONVITE_DE_EQUIPE = "/usuarios/convites";
+    private static final String CAMINHO_DO_ACEITE_DE_EQUIPE = "/publico/convites-equipe/aceitar";
+    /** Código do convite de equipe → e-mail convidado, e → o código de 6 dígitos já pedido (a suíte compartilha). */
+    private static final Map<String, String> EMAIL_DO_CONVITE_DE_EQUIPE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, String> CODIGO_DO_EMAIL_DO_CONVITE = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final MockMvc mvc;
     private final JsonMapper json;
@@ -126,44 +131,58 @@ public final class ApiDeTeste {
 
     public JsonNode post(String caminho, JsonNode login, Object corpo, int esperado) throws Exception {
         if (CAMINHO_DO_CONVITE_DE_EQUIPE.equals(caminho) && esperado == 200) {
-            return convidarParaAEquipe(login, corpo);
+            JsonNode resposta = executar(MockMvcRequestBuilders.post(caminho), login, corpo, 200);
+            EMAIL_DO_CONVITE_DE_EQUIPE.put(resposta.path("codigo").asString(), json.valueToTree(corpo).path("email").asString());
+            return resposta;
+        }
+        if (CAMINHO_DO_ACEITE_DE_EQUIPE.equals(caminho)) {
+            corpo = comCodigoDoEmail(corpo);
         }
         return executar(MockMvcRequestBuilders.post(caminho), login, corpo,
                 esperado);
     }
 
     /**
-     * {@code POST /usuarios/convites} não devolve o código (só o e-mail convidado o recebe, prova de posse). Para os testes que
-     * convidam e aceitam, a resposta ganha aqui o {@code codigo} lido do e-mail capturado ({@link EmailDeTeste}), como o membro
-     * faria. Sem e-mail enviado não há código. O teste do contrato de verdade chama o MockMvc direto
-     * ({@code ConviteDeEquipeSoPeloEmailIntegrationTest}).
+     * O aceite do convite de equipe pede o código de 6 dígitos enviado ao e-mail convidado. Para os testes que convidam pelo
+     * {@link #post} e aceitam, o corpo sem {@code codigoEmail} ganha aqui o código: pedido pela rota pública e lido do e-mail capturado
+     * ({@link EmailDeTeste}), como o membro faria; guardado por convite, para um segundo aceite (senha recusada antes) não esbarrar no
+     * intervalo do reenvio. Convite desconhecido (o do sistema) ou que já não aceita código passa como veio. O contrato de verdade é
+     * testado com o MockMvc direto ({@code ConviteDeEquipeComCodigoNoEmailIntegrationTest}).
      */
-    private JsonNode convidarParaAEquipe(JsonNode login, Object corpo) throws Exception {
-        String email = json.valueToTree(corpo).path("email").asString();
-        int antes = mensagensDeConviteDeEquipe(email).size();
-        JsonNode resposta = executar(MockMvcRequestBuilders.post(CAMINHO_DO_CONVITE_DE_EQUIPE), login, corpo, 200);
-        if (resposta.has("codigo") || resposta.has("link")) {
-            throw new AssertionError("POST /usuarios/convites devolveu o código ou o link a quem convida: só o e-mail convidado os recebe.");
+    private Object comCodigoDoEmail(Object corpo) throws Exception {
+        JsonNode lido = json.valueToTree(corpo);
+        String codigo = lido.path("codigo").asString();
+        String email = EMAIL_DO_CONVITE_DE_EQUIPE.get(codigo);
+        if (lido.has("codigoEmail") || email == null) {
+            return corpo;
         }
-        if (!resposta.path("emailEnviado").asBoolean()) {
-            return resposta;
+        String seis = CODIGO_DO_EMAIL_DO_CONVITE.get(codigo);
+        if (seis == null) {
+            int antes = mensagensDeCodigoDoConviteDeEquipe(email).size();
+            int status = mvc.perform(MockMvcRequestBuilders.post("/publico/convites-equipe/enviar-codigo").header("X-Treinos-Cliente", "nativo")
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("codigo", codigo))))
+                    .andReturn().getResponse().getStatus();
+            if (status != 202) {
+                return corpo;
+            }
+            await("e-mail com o código do aceite do convite de equipe").pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10))
+                    .atMost(Duration.ofSeconds(15)).until(() -> mensagensDeCodigoDoConviteDeEquipe(email).size() > antes);
+            seis = codigoDeSeisDigitos(mensagensDeCodigoDoConviteDeEquipe(email).getLast());
+            CODIGO_DO_EMAIL_DO_CONVITE.put(codigo, seis);
         }
-        await("e-mail do convite de equipe").pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10)).atMost(Duration.ofSeconds(15))
-                .until(() -> mensagensDeConviteDeEquipe(email).size() > antes);
-        String codigo = codigoDoConviteDeEquipe(mensagensDeConviteDeEquipe(email).getLast());
-        return ((tools.jackson.databind.node.ObjectNode) resposta.deepCopy()).put("codigo", codigo);
+        return ((tools.jackson.databind.node.ObjectNode) lido).put("codigoEmail", seis);
     }
 
-    /** Mensagens com o link do convite de equipe já capturadas para o destinatário, na ordem de envio. */
-    public static List<EnviadorDeEmail.Mensagem> mensagensDeConviteDeEquipe(String email) {
-        return EmailDeTeste.para(email).stream().filter(m -> CODIGO_DO_CONVITE_DE_EQUIPE.matcher(m.texto()).find()).toList();
+    /** Mensagens com o código de 6 dígitos do aceite do convite de equipe já capturadas para o destinatário, na ordem de envio. */
+    public static List<EnviadorDeEmail.Mensagem> mensagensDeCodigoDoConviteDeEquipe(String email) {
+        return EmailDeTeste.para(email).stream().filter(m -> m.assunto().startsWith(ASSUNTO_DO_CODIGO_DO_CONVITE)).toList();
     }
 
-    /** O código do link {@code …/convite-equipe#…} da mensagem. */
-    public static String codigoDoConviteDeEquipe(EnviadorDeEmail.Mensagem mensagem) {
-        Matcher m = CODIGO_DO_CONVITE_DE_EQUIPE.matcher(mensagem.texto());
+    /** Os 6 dígitos de "Seu código: …" da mensagem. */
+    public static String codigoDeSeisDigitos(EnviadorDeEmail.Mensagem mensagem) {
+        Matcher m = CODIGO_DE_SEIS_DIGITOS.matcher(mensagem.texto());
         if (!m.find()) {
-            throw new IllegalStateException("A mensagem não traz o link do convite de equipe.");
+            throw new IllegalStateException("A mensagem não traz o código de 6 dígitos.");
         }
         return m.group(1);
     }

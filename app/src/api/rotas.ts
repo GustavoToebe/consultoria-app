@@ -240,7 +240,10 @@ export const alterarMembro = (id:string,corpo:{nome:string;perfilId:string;ativo
 export const definirLimiteDeAlunos = (id:string,limite:number|null) => requisicao<void>(`/usuarios/${seg(id)}/limite-de-alunos`,{metodo:'PUT',corpo:{limite}});
 /** Marca da consultoria do convite de equipe; o código vai só no corpo. Código inválido, vencido ou aceito = 404 igual. */
 export const consultarConviteEquipe = (codigo:string) => requisicao<ConviteEquipePublico>('/publico/convites-equipe/consultar',{metodo:'POST',corpo:{codigo},semRenovar:true});
-export const aceitarConviteEquipe = (codigo:string,senha:string) => requisicao<LoginResponse>('/publico/convites-equipe/aceitar',{metodo:'POST',corpo:{codigo,senha},semRenovar:true});
+/** Manda o código de 6 dígitos ao e-mail do convite (o destino nunca vem daqui). 202; 404 convite inválido; 429 com `Retry-After` antes de 60 s; 503 sem e-mail. */
+export const enviarCodigoDoConviteEquipe = (codigo:string) => requisicao<void>('/publico/convites-equipe/enviar-codigo',{metodo:'POST',corpo:{codigo},semRenovar:true});
+/** `codigoEmail`: os 6 dígitos do e-mail; errado, vencido ou ausente = 400 `CODIGO_INVALIDO` (o convite da Central não pede). */
+export const aceitarConviteEquipe = (codigo:string,senha:string,codigoEmail?:string) => requisicao<LoginResponse>('/publico/convites-equipe/aceitar',{metodo:'POST',corpo:codigoEmail?{codigo,senha,codigoEmail}:{codigo,senha},semRenovar:true});
 /** "Esqueci a senha": a API responde 202 exista a conta ou não. `turnstileToken` (uso único) só quando a verificação humana está ligada. */
 export const pedirRedefinicaoDeSenha = (email:string,turnstileToken?:string) => requisicao<void>('/auth/esqueci-senha',{metodo:'POST',corpo:turnstileToken?{email,turnstileToken}:{email},semRenovar:true});
 /** Com o token do link do e-mail; não abre sessão. Com MFA ativo a API pede `codigoMfa` (401 `MFA_NECESSARIO`). */

@@ -146,7 +146,7 @@ interface ValorSessao {
   /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
   confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
-  aceitarConviteEquipe: (codigo:string,senha:string) => Promise<void>;
+  aceitarConviteEquipe: (codigo:string,senha:string,codigoEmail?:string) => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
   /** Aluno sem senha: define a primeira com o código enviado ao e-mail (`rotas.pedirCodigoParaCriarSenha`); abre a sessão nova. */
   criarSenha: (codigo: string, senhaNova: string) => Promise<void>;
@@ -535,7 +535,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       aceitarTermos,
       perfilEquipe:perfil?.perfil??null,
       soAlunosProprios:perfil?.perfil?.soAlunosProprios===true,
-      aceitarConviteEquipe:async(codigo,senha)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha)),
+      aceitarConviteEquipe:async(codigo,senha,codigoEmail)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha,codigoEmail)),
       pode:(codigo)=>conferirPermissao(perfil?.permissoes,codigo),
       temFuncionalidade:(codigo)=>conferirFuncionalidade(perfil?.funcionalidadesDoPlano,codigo),
       funcionalidadesDoPlano:perfil?.funcionalidadesDoPlano,

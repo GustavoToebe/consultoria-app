@@ -47,9 +47,13 @@ class ConsultaConviteEquipeIntegrationTest extends AbstractIntegrationTest {
         return api.post("/publico/convites-equipe/consultar", null, Map.of("codigo", codigo), esperado);
     }
 
-    @Test void conviteValidoMostraSoAMarcaDaConsultoria() throws Exception {
-        var resposta = consultar(novoConvite(), 200);
-        assertThat(resposta.propertyNames()).containsExactly("consultoria");
+    @Test void conviteValidoMostraAMarcaOPapelEOEmailMascarado() throws Exception {
+        var resposta = consultar(novoConvite("consulta-" + java.util.UUID.randomUUID() + "@teste.local"), 200);
+        assertThat(resposta.propertyNames()).containsExactly("consultoria", "papel", "emailMascarado", "exigeCodigo");
+        assertThat(resposta.path("papel").asString()).isEqualTo("Assistente");
+        // Nunca o e-mail inteiro: só a primeira letra e o domínio.
+        assertThat(resposta.path("emailMascarado").asString()).isEqualTo("c***@teste.local");
+        assertThat(resposta.path("exigeCodigo").asBoolean()).isTrue();
         var marca = resposta.path("consultoria");
         assertThat(marca.path("nome").asString()).isNotBlank();
         assertThat(marca.path("corPrimaria").asString()).matches("#[0-9A-Fa-f]{6}");
