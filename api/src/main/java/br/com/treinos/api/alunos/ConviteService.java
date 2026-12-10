@@ -180,8 +180,8 @@ public class ConviteService {
      */
     private void exigirUtilizavel(Aluno a) {
         Usuario conta = a.getUsuarioId() == null ? null : usuarios.findById(a.getUsuarioId()).orElse(null);
-        if (!a.isAtivo()) {
-            throw invalido();
+        if (!a.isAtivo() || (conta != null && !conta.isAtivo())) {
+            throw invalido(); // acesso desativado fica no genérico, mesmo com senha: o login também falharia
         }
         if (conta != null && conta.temSenha()) {
             throw new NaoEncontradoException(MENSAGEM_JA_USADO);
