@@ -21,6 +21,8 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { tituloDaPagina } from '../dominio/telas';
+import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
+import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
@@ -77,6 +79,10 @@ function Conteudo() {
     if (Platform.OS !== 'web') return;
     document.documentElement.style.colorScheme = barrasEscuras ? 'dark' : 'light';
   }, [barrasEscuras]);
+  useEffect(() => iniciarPwaWeb(), []);
+  useEffect(() => {
+    sincronizarThemeColorWeb(cores.fundo);
+  }, [cores.fundo]);
   // Título da aba do navegador: "Tela · Consultoria" (antes era sempre "Treinos", e várias abas abertas se confundiam).
   const caminho = usePathname();
   const { marca } = useSessao();
@@ -89,6 +95,7 @@ function Conteudo() {
     <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
       <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+      <BarraAtualizacaoPwa />
     </View>
   );
 }

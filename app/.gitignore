@@ -53,3 +53,6 @@ dist-e2e*/
 dist-e2e-montador/
 test-results-e2e*/
 playwright-report/
+
+# Capturas dos e2e de Layouts e Contratos (revisão visual, fora do commit)
+e2e-capturas/

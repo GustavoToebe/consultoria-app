@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import type { ModalidadeSugeridaContrato } from '../dominio/modelosDeContratoProntos';
 import { anexarArquivoDoAparelho } from './anexarArquivoDoAparelho';
 import { requisicao } from './cliente';
 
@@ -21,7 +22,7 @@ export type SituacaoDoContrato = 'PENDENTE' | 'ASSINADO' | 'CANCELADO';
 /** Limites do servidor (`ContratoModeloService`, `ContratoService`, `ContratoDoAlunoService`). */
 export const LIMITES_DO_CONTRATO = {
   nomeDoModelo: 80,
-  textoDoModelo: 50_000,
+  textoDoModelo: 100_000,
   titulo: 120,
   motivoDoCancelamento: 300,
   nomeDoAssinante: 200,
@@ -36,6 +37,8 @@ export interface ModeloDeContrato {
   id: string;
   nome: string;
   texto: string;
+  /** Modalidade sugerida para pré-seleção ao gerar contrato (opcional). */
+  modalidadeSugerida?: ModalidadeSugeridaContrato | null;
   /** Nulo = ativo. Não há como desarquivar. */
   arquivadoEm: string | null;
   versao: number;
@@ -46,6 +49,7 @@ export interface ModeloDeContrato {
 export interface ModeloDeContratoRequest {
   nome: string;
   texto: string;
+  modalidadeSugerida?: ModalidadeSugeridaContrato | null;
   versao?: number | null;
 }
 
@@ -116,6 +120,20 @@ export interface AssinaturaDoContrato {
   declarouResponsavel?: boolean | null;
 }
 
+export interface ContratoDaConsultoriaResumo {
+  id: string;
+  alunoId: string;
+  alunoNome: string;
+  titulo: string;
+  origem: OrigemDoContrato;
+  signatario: SignatarioDoContrato;
+  situacao: SituacaoDoContrato;
+  geradoEm: string;
+  prazoAte: string | null;
+  vencido?: boolean;
+  assinadoEm: string | null;
+}
+
 export interface ContratoDetalhe {
   id: string;
   alunoId: string;
@@ -131,6 +149,8 @@ export interface ContratoDetalhe {
   motivoCancelamento: string | null;
   /** Nulo na origem PDF (o documento é o arquivo). */
   texto: string | null;
+  /** Total de páginas do PDF próprio (nulo na origem MODELO). */
+  paginasPdf?: number | null;
   sha256: string;
   geradoPorNome: string | null;
   assinatura: AssinaturaDoContrato | null;
@@ -199,6 +219,8 @@ export interface ContratoDoAlunoDetalhe {
   geradoEm: string;
   /** Nulo na origem PDF (o documento é o arquivo). */
   texto: string | null;
+  /** Total de páginas do PDF próprio (nulo na origem MODELO). */
+  paginasPdf?: number | null;
   sha256: string;
   assinatura: AssinaturaDoAluno | null;
 }
@@ -217,7 +239,33 @@ export const arquivarModeloDeContrato = (id: string, versao: number) =>
 export const previaDoModeloDeContrato = (id: string) =>
   requisicao<PreviaDoModelo>(`/contratos/modelos/${seg(id)}/previa`, { metodo: 'POST' });
 
-// ---- rotas: contratos do aluno, lado da equipe ----
+export async function importarDocxDeModelo(arquivo: { uri: string; nome: string; mimeType?: string; file?: File }): Promise<{ nomeSugerido: string; html: string }> {
+  const corpo = new FormData();
+  const nome = arquivo.nome || 'modelo.docx';
+  const tipo = arquivo.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (Platform.OS === 'web') {
+    if (arquivo.file) {
+      corpo.append('arquivo', arquivo.file, nome);
+    } else {
+      const resp = await fetch(arquivo.uri);
+      const blob = await resp.blob();
+      corpo.append('arquivo', blob, nome);
+    }
+  } else {
+    await anexarArquivoDoAparelho(corpo, 'arquivo', { nome, tipo, uri: arquivo.uri });
+  }
+  return requisicao<{ nomeSugerido: string; html: string }>('/contratos/modelos/importar-docx', { metodo: 'POST', corpoBruto: corpo, limiteMs: 60000 });
+}
+
+// ---- rotas: contratos da consultoria e do aluno, lado da equipe ----
+
+export function listarContratosDaConsultoria(filtros?: { situacao?: SituacaoDoContrato | null; busca?: string }): Promise<ContratoDaConsultoriaResumo[]> {
+  const params = new URLSearchParams();
+  if (filtros?.situacao) params.set('situacao', filtros.situacao);
+  if (filtros?.busca?.trim()) params.set('busca', filtros.busca.trim());
+  const qs = params.toString();
+  return requisicao<ContratoDaConsultoriaResumo[]>(qs ? `/contratos?${qs}` : '/contratos');
+}
 
 export const listarContratosDoAluno = (alunoId: string) => requisicao<ContratoResumo[]>(`/alunos/${seg(alunoId)}/contratos`);
 export const obterContrato = (id: string) => requisicao<ContratoDetalhe>(`/contratos/${seg(id)}`);
@@ -261,6 +309,10 @@ export async function gerarContratoPdf(alunoId: string, arquivo: PdfEscolhido, d
 export const baixarArquivoDoContrato = (id: string) =>
   requisicao<Blob>(`/contratos/${seg(id)}/arquivo`, { binario: true, aceita: 'application/pdf', limiteMs: 60000 });
 
+/** Imagem PNG de uma página do PDF próprio (1..paginasPdf). */
+export const baixarPaginaDoContrato = (contratoId: string, pagina: number) =>
+  requisicao<Blob>(`/contratos/${seg(contratoId)}/paginas/${pagina}`, { binario: true, aceita: 'image/png', limiteMs: 60000 });
+
 export const cancelarContrato = (id: string, corpo: CancelarContratoRequest) =>
   requisicao<ContratoDetalhe>(`/contratos/${seg(id)}/cancelar`, { metodo: 'POST', corpo });
 export const prorrogarContrato = (id: string, corpo: ProrrogarContratoRequest) =>
@@ -275,5 +327,7 @@ export const listarMeusContratos = () => requisicao<ContratoDoAlunoResumo[]>('/a
 export const obterMeuContrato = (id: string) => requisicao<ContratoDoAlunoDetalhe>(`/aluno/contratos/${seg(id)}`);
 export const baixarMeuArquivoDeContrato = (id: string) =>
   requisicao<Blob>(`/aluno/contratos/${seg(id)}/arquivo`, { binario: true, aceita: 'application/pdf', limiteMs: 60000 });
+export const baixarMinhaPaginaDeContrato = (contratoId: string, pagina: number) =>
+  requisicao<Blob>(`/aluno/contratos/${seg(contratoId)}/paginas/${pagina}`, { binario: true, aceita: 'image/png', limiteMs: 60000 });
 export const assinarContrato = (id: string, corpo: AssinarContratoRequest) =>
   requisicao<ContratoDoAlunoDetalhe>(`/aluno/contratos/${seg(id)}/assinar`, { metodo: 'POST', corpo });

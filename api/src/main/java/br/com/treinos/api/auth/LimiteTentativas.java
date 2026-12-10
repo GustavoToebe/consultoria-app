@@ -13,7 +13,7 @@ import java.util.HexFormat;
 /**
  * Limita as tentativas das rotas públicas que não são o login (o login é do módulo de autenticação da plataforma:
  * {@code LimiteLogin}): cadastro de treinador e convite público por IP (10 e 30), refresh por IP (120), logo pública por IP (300),
- * inscrição pelo link por IP (20 envios e 300 consultas da página), página pública do contrato do responsável por IP (30) e erros de CPF dela por IP (10) e por código (5), busca de CEP por IP (120), página pública da loja por IP (600), fotos dela por IP (3000) e falhas da
+ * inscrição pelo link por IP (20 envios e 300 consultas da página), página pública do contrato do responsável por IP (30), as páginas do PDF dela em PNG num balde à parte por IP (400) e erros de CPF dela por IP (10) e por código (5), busca de CEP por IP (120), página pública da loja por IP (600), fotos dela por IP (3000) e falhas da
  * verificação humana por IP (20), com janela fixa
  * de 600 s e contador no banco. O pedido de cadastro também conta por e-mail (3 por hora) e um teto total do dia (20 em 24 h),
  * sem lançar (o pedido responde 202 sem enviar, para o limite não dizer se o e-mail existe), e a confirmação do cadastro, por IP
@@ -47,6 +47,8 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.loja-foto-ip:3000}") int lojaFotoIp,
                      @Value("${treinos.limites.marketplace-ip:600}") int marketplaceIp,
                      @Value("${treinos.limites.contrato-publico-ip:30}") int contratoPublicoIp,
+                     // 400 = PDF de 40 páginas visto 10 vezes na janela de 600 s pelo mesmo IP.
+                     @Value("${treinos.limites.contrato-pagina-ip:400}") int contratoPaginaIp,
                      @Value("${treinos.limites.contrato-cpf-ip:10}") int contratoCpfIp,
                      @Value("${treinos.limites.contrato-cpf-codigo:5}") int contratoCpfCodigo,
                      @Value("${treinos.limites.cadastro-email-hora:3}") int cadastroEmailHora,
@@ -66,12 +68,12 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal) {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
-                conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoCpfIp, contratoCpfCodigo,
+                conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoPaginaIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, otpSemAcessoIpDia,
                 anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia, listaEsperaAvisoDia, listaEsperaConfirmacaoDia);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
-                || contratoPublicoIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
+                || contratoPublicoIp < 1 || contratoPaginaIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
                 || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || otpSemAcessoIpDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
                 || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1
@@ -285,6 +287,11 @@ public class LimiteTentativas {
     /** Página pública do contrato do responsável (consultar, abrir, arquivo e assinar): um balde por IP para as quatro rotas. */
     public void contratoPublico(String ip) {
         porIp("contrato-publico-ip", ip, limites.contratoPublicoIp());
+    }
+
+    /** Páginas do PDF do contrato público em PNG (uma chamada por página): balde próprio, para ler o PDF não gastar o de assinar. */
+    public void contratoPagina(String ip) {
+        porIp("contrato-pagina-ip", ip, limites.contratoPaginaIp());
     }
 
     /**
@@ -509,7 +516,7 @@ public class LimiteTentativas {
 
     private record Limites(int cadastroIp, int conviteIp, int refreshIp, int verificacaoIp, int logoIp, int inscricaoIp,
                            int inscricaoConsultaIp, int conviteEquipeConsultaIp, int cepIp, int lojaIp,
-                           int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoCpfIp, int contratoCpfCodigo,
+                           int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoPaginaIp, int contratoCpfIp, int contratoCpfCodigo,
                            int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
                            int otpEmailErrosDia, int otpSemAcessoIpDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
                            int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia) {

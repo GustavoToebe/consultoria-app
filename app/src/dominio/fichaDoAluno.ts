@@ -1,13 +1,14 @@
 import type { ItemDeAtividade, SituacaoLesao } from '../api/tipos';
 
 /** Abas da ficha do aluno do treinador, na ordem da tela (`?aba=` no endereço). */
-export type AbaDaFicha = 'resumo' | 'planos' | 'acompanhamento' | 'evolucao' | 'ficha';
+export type AbaDaFicha = 'resumo' | 'planos' | 'acompanhamento' | 'evolucao' | 'contratos' | 'ficha';
 
 export const ABAS_DA_FICHA: readonly { valor: AbaDaFicha; rotulo: string }[] = [
   { valor: 'resumo', rotulo: 'Resumo' },
   { valor: 'planos', rotulo: 'Planos' },
   { valor: 'acompanhamento', rotulo: 'Acompanhamento' },
   { valor: 'evolucao', rotulo: 'Evolução' },
+  { valor: 'contratos', rotulo: 'Contratos' },
   { valor: 'ficha', rotulo: 'Ficha do aluno' },
 ];
 
@@ -51,7 +52,7 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'dadosDoAluno', aba: 'ficha', visivel: () => true },
   { bloco: 'acessoAoApp', aba: 'ficha', visivel: () => true },
   { bloco: 'planoContratado', aba: 'ficha', visivel: (c) => c.pagamentosHabilitados && c.pode('FINANCEIRO_LER') },
-  { bloco: 'contratos', aba: 'ficha', visivel: (c) => c.contratosHabilitados === true && c.pode('CONTRATO_LER') },
+  { bloco: 'contratos', aba: 'contratos', visivel: (c) => c.contratosHabilitados === true && c.pode('CONTRATO_LER') },
   { bloco: 'anamnese', aba: 'ficha', visivel: (c) => c.pode('ANAMNESE_LER') && c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'lesoes', aba: 'ficha', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
 ];

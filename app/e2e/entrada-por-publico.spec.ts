@@ -365,9 +365,12 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
     // A raiz "/" vai virar a landing (www): o app instalado abre direto na entrada.
     id: '/', start_url: '/entrar',
     display: 'standalone',
+    // Ícones `any` e `maskable` do PWA (`docs/planos/pwa-09-12.md`, D5).
     icons: [
-      { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   });
 });

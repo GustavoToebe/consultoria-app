@@ -1,0 +1,155 @@
+import {
+  contarVariaveisTemplateMeta,
+  htmlParaWhatsapp,
+  montarLinkWaMe,
+  removerEmojisForaDoBmp,
+  renderizarPreviaDeExemplo,
+  renderizarTags,
+  renderizarTemplateMetaComTags,
+  ROTULO_TIPO_ENVIO,
+  ROTULO_TIPO_LAYOUT,
+  tagsDesconhecidas,
+  tagsDoTipoLayout,
+  whatsappParaEmail,
+  whatsappParaHtml,
+  type TipoLayout,
+} from './tagsDeLayout';
+
+describe('tagsDeLayout', () => {
+  it('expõe rótulos em português para todos os tipos de layout e envio', () => {
+    expect(ROTULO_TIPO_LAYOUT.ANIVERSARIO).toBe('Aniversário');
+    expect(ROTULO_TIPO_LAYOUT.INTERESSADO).toBe('Interessados e proposta');
+    expect(ROTULO_TIPO_LAYOUT.INADIMPLENCIA).toBe('Inadimplência');
+    expect(ROTULO_TIPO_ENVIO.EMAIL).toBe('E-mail');
+    expect(ROTULO_TIPO_ENVIO.WHATSAPP).toBe('WhatsApp');
+    expect(ROTULO_TIPO_ENVIO.WHATSAPP_OFICIAL).toBe('WhatsApp Oficial');
+    expect(ROTULO_TIPO_ENVIO.IMPRESSAO).toBe('Impressão');
+  });
+
+  it('catálogo de tags respeita LGPD (sem peso, dieta, CPF ou idade)', () => {
+    const todosTipos: TipoLayout[] = [
+      'ANIVERSARIO',
+      'INTERESSADO',
+      'BOAS_VINDAS_ACESSO',
+      'ANAMNESE',
+      'CONTRATO',
+      'COBRANCA',
+      'INADIMPLENCIA',
+      'AGENDA',
+      'REENGAJAMENTO',
+      'SATISFACAO',
+      'ALUNO_GERAL',
+    ];
+    for (const tipo of todosTipos) {
+      const codigos = tagsDoTipoLayout(tipo).map((t) => t.codigo);
+      expect(codigos).toContain('#CONSULTORIA.NOME#');
+      expect(codigos).toContain('#PESSOA.PRIMEIRO_NOME#');
+      for (const codigo of codigos) {
+        expect(codigo).not.toMatch(/PESO|DIETA|CPF|IDADE|ENDERECO/);
+      }
+    }
+    expect(tagsDoTipoLayout('ANIVERSARIO').map((t) => t.codigo)).toContain('#ANIVERSARIO.DIA_MES#');
+    expect(tagsDoTipoLayout('INADIMPLENCIA').map((t) => t.codigo)).toContain('#COBRANCA.DIAS_ATRASO#');
+  });
+
+  it('renderizarTags substitui valores e escapa HTML quando solicitado', () => {
+    const texto = 'Olá, #PESSOA.PRIMEIRO_NOME#! Bem-vindo à #CONSULTORIA.NOME#.';
+    expect(
+      renderizarTags(texto, {
+        '#PESSOA.PRIMEIRO_NOME#': '<b>João</b>',
+        '#CONSULTORIA.NOME#': 'Equipe & Força',
+      }, true),
+    ).toBe('Olá, &lt;b&gt;João&lt;/b&gt;! Bem-vindo à Equipe &amp; Força.');
+
+    expect(
+      renderizarTags(texto, {
+        '#PESSOA.PRIMEIRO_NOME#': 'João',
+        '#CONSULTORIA.NOME#': null,
+      }, false),
+    ).toBe('Olá, João! Bem-vindo à .');
+  });
+
+  it('renderizarPreviaDeExemplo usa o nome da consultoria e escapa HTML em e-mail', () => {
+    const html = renderizarPreviaDeExemplo(
+      '<p>Oi, #PESSOA.PRIMEIRO_NOME# da #CONSULTORIA.NOME#!</p>',
+      'EMAIL',
+      'A & B <Treinos>',
+    );
+    expect(html).toContain('Mariana');
+    expect(html).toContain('A &amp; B &lt;Treinos&gt;');
+
+    const whats = renderizarPreviaDeExemplo(
+      'Olá, #PESSOA.PRIMEIRO_NOME#!\nEquipe #CONSULTORIA.NOME#',
+      'WHATSAPP',
+      'Saraiva Team',
+    );
+    expect(whats).toBe('Olá, Mariana!\nEquipe Saraiva Team');
+  });
+
+  it('renderizarTemplateMetaComTags e contarVariaveisTemplateMeta lidam com {{1}}..{{N}}', () => {
+    const corpo = 'Oi {{1}}, sua cobrança de {{2}} vence em {{3}}. Repetindo {{1}}.';
+    expect(contarVariaveisTemplateMeta(corpo)).toBe(3);
+    expect(renderizarTemplateMetaComTags(corpo, ['#PESSOA.PRIMEIRO_NOME#', '', '#COBRANCA.VENCIMENTO#'])).toBe(
+      'Oi #PESSOA.PRIMEIRO_NOME#, sua cobrança de {{2}} vence em #COBRANCA.VENCIMENTO#. Repetindo #PESSOA.PRIMEIRO_NOME#.',
+    );
+    expect(contarVariaveisTemplateMeta('Sem variáveis')).toBe(0);
+  });
+
+  it('tagsDesconhecidas retorna somente tags fora da lista permitida sem duplicar', () => {
+    const permitidas = tagsDoTipoLayout('ANIVERSARIO');
+    expect(
+      tagsDesconhecidas(
+        'Oi #PESSOA.PRIMEIRO_NOME#, #FOO.BAR#, #COBRANCA.VALOR# e #FOO.BAR#',
+        permitidas,
+      ),
+    ).toEqual(['#FOO.BAR#', '#COBRANCA.VALOR#']);
+  });
+
+  it('whatsappParaHtml escapa HTML e converte negrito, itálico, tachado, código e quebras', () => {
+    const html = whatsappParaHtml('Oi <script>x</script> *negrito* _itálico_ ~riscado~\n```codigo *cru*```');
+    expect(html).toBe(
+      'Oi &lt;script&gt;x&lt;/script&gt; <b>negrito</b> <i>itálico</i> <s>riscado</s><br><code>codigo *cru*</code>',
+    );
+  });
+
+  it('htmlParaWhatsapp e whatsappParaEmail convertem nos dois sentidos', () => {
+    const whats = htmlParaWhatsapp('<p>Olá <strong>Mariana</strong>, confira <em>seu plano</em>!</p><p>Até já.</p>');
+    expect(whats).toBe('Olá *Mariana*, confira _seu plano_!\n\nAté já.');
+
+    const email = whatsappParaEmail('Olá *Mariana*\nTudo _certo_?\n\nAté já!');
+    expect(email).toBe('<p>Olá <strong>Mariana</strong><br>Tudo <em>certo</em>?</p>\n<p>Até já!</p>');
+  });
+
+  it('removerEmojisForaDoBmp remove 🎉 e colapsa espaços duplos preservando acentos', () => {
+    expect(removerEmojisForaDoBmp('Feliz aniversário, João! 🎉 Tudo de bom 🚀💪')).toBe(
+      'Feliz aniversário, João! Tudo de bom',
+    );
+    expect(removerEmojisForaDoBmp('Parabéns 🎉 , atenção!')).toBe('Parabéns, atenção!');
+  });
+
+  it('montarLinkWaMe normaliza telefone brasileiro e limpa emojis fora do BMP', () => {
+    expect(montarLinkWaMe('(41) 99999-8888', 'Parabéns 🎉 João!')).toBe(
+      `https://wa.me/5541999998888?text=${encodeURIComponent('Parabéns João!')}`,
+    );
+    expect(montarLinkWaMe('5541999998888', 'Oi!')).toBe(
+      `https://wa.me/5541999998888?text=${encodeURIComponent('Oi!')}`,
+    );
+    expect(montarLinkWaMe('123', 'Oi!')).toBeNull();
+    expect(montarLinkWaMe('41999998888', '🎉')).toBeNull();
+  });
+
+  it('montarLinkWaMe tira a vírgula que sobra quando a tag do nome vem vazia', () => {
+    const texto = (link: string | null) => decodeURIComponent(link!.split('?text=')[1]);
+    expect(texto(montarLinkWaMe('41999998888', renderizarTags('Feliz aniversário, #PESSOA.PRIMEIRO_NOME#! Tudo de bom.', { '#PESSOA.PRIMEIRO_NOME#': '' }))))
+      .toBe('Feliz aniversário! Tudo de bom.');
+    expect(texto(montarLinkWaMe('41999998888', 'Oi, Ana! Valor R$ 450,00.'))).toBe('Oi, Ana! Valor R$ 450,00.');
+  });
+
+  it('o catálogo segue a API: #LINK.APP#, #LINK.VITRINE# e #PLANO.NOME# em todos os tipos, sem #SATISFACAO.NOTA# nem #ANAMNESE.LINK#', () => {
+    const satisfacao = tagsDoTipoLayout('SATISFACAO').map((t) => t.codigo);
+    expect(satisfacao).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.VITRINE#', '#PLANO.NOME#']));
+    expect(satisfacao).not.toContain('#SATISFACAO.NOTA#');
+    expect(tagsDoTipoLayout('BOAS_VINDAS_ACESSO').map((t) => t.codigo)).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.ANAMNESE#', '#PESSOA.EMAIL#']));
+    expect(tagsDoTipoLayout('ANAMNESE').map((t) => t.codigo)).not.toContain('#ANAMNESE.LINK#');
+  });
+});

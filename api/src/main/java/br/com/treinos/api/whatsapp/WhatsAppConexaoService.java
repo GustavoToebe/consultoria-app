@@ -6,11 +6,15 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.treinos.api.whatsapp.MetaCliente.ModeloDaMeta;
+import br.com.treinos.api.whatsapp.MetaCliente.NumeroDaMeta;
+import br.com.treinos.api.whatsapp.MetaCliente.TemplateAprovadoDaMeta;
+import br.com.treinos.api.whatsapp.WhatsAppDtos.CatalogoMetaResponse;
 import br.com.treinos.api.whatsapp.WhatsAppDtos.ConexaoRequest;
 import br.com.treinos.api.whatsapp.WhatsAppDtos.ConexaoResponse;
 import br.com.treinos.api.whatsapp.WhatsAppDtos.ModeloRequest;
 import br.com.treinos.api.whatsapp.WhatsAppDtos.ModeloResponse;
 import br.com.treinos.api.whatsapp.WhatsAppDtos.ModelosResponse;
+import br.com.treinos.api.whatsapp.WhatsAppDtos.TemplateMetaItem;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -216,6 +220,50 @@ public class WhatsAppConexaoService {
             auditoria.registrarEvento("WHATSAPP_MODELO_REMOVIDO", "WHATSAPP_MODELO", m.getId(),
                     "Removeu um modelo de mensagem do WhatsApp.");
         });
+    }
+
+    /**
+     * Catálogo de templates aprovados ({@code APPROVED}) e número conectado na Meta, SEMPRE fora de transação. Se o módulo
+     * estiver desligado ou sem conexão, devolve {@code conectado=false}; se a Meta falhar, devolve {@code metaIndisponivel=true}
+     * e lista vazia, sem lançar 500.
+     */
+    public CatalogoMetaResponse catalogoTemplatesAprovados() {
+        if (!propriedades.habilitado()) {
+            return new CatalogoMetaResponse(false, false, null, null, null, false, List.of());
+        }
+        Optional<WhatsAppConexao> conexaoOpt = conexoes.findFirstBy();
+        if (conexaoOpt.isEmpty()) {
+            return new CatalogoMetaResponse(true, false, null, null, null, false, List.of());
+        }
+        WhatsAppConexao conexao = conexaoOpt.get();
+        String phoneNumberId = conexao.getPhoneNumberId();
+        String wabaId = conexao.getWabaId();
+        String token;
+        try {
+            token = cifra.decifrar(consultoriaAtual(), conexao.getTokenCifrado());
+        } catch (CifraDoWhatsAppIndisponivelException e) {
+            return new CatalogoMetaResponse(true, true, phoneNumberId, null, null, true, List.of());
+        }
+        List<TemplateAprovadoDaMeta> templatesDaMeta;
+        try {
+            templatesDaMeta = meta.listarTemplatesAprovados(token, wabaId);
+        } catch (MetaCliente.FalhaNaMeta e) {
+            return new CatalogoMetaResponse(true, true, phoneNumberId, null, null, true, List.of());
+        }
+        NumeroDaMeta numero = null;
+        try {
+            numero = meta.obterNumero(token, phoneNumberId);
+        } catch (MetaCliente.FalhaNaMeta ignorado) {
+            // Falha ao ler display_phone_number/verified_name não impede listar os templates já obtidos.
+        }
+        List<TemplateMetaItem> itens = templatesDaMeta.stream()
+                .map(t -> new TemplateMetaItem(t.nome(), t.idioma(), t.categoria(), t.cabecalho(), t.corpo(),
+                        t.rodape(), t.quantidadeVariaveis()))
+                .toList();
+        return new CatalogoMetaResponse(true, true, phoneNumberId,
+                numero == null ? null : numero.numeroExibicao(),
+                numero == null ? null : numero.nomeVerificado(),
+                false, itens);
     }
 
     /** Os modelos da conta na Meta, ou vazio se não deu para perguntar (nunca lança: é só informação para a tela). */

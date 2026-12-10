@@ -18,10 +18,11 @@ describe('aniversariosDoInicio', () => {
     expect(quandoDoAniversario(dias, '2026-12-06')).toEqual({ texto, falado, ehHoje });
   });
 
-  it('mensagem de parabéns: só o primeiro nome, a mesma qualquer que seja o dia', () => {
-    expect(mensagemDeParabens('  Ana Maria Fictícia ')).toBe('Feliz aniversário, Ana! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!');
-    expect(mensagemDeParabens('')).toBe('Feliz aniversário! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!');
+  it('mensagem de parabéns: só o primeiro nome, sem emoji fora do BMP, a mesma qualquer que seja o dia', () => {
+    expect(mensagemDeParabens('  Ana Maria Fictícia ')).toBe('Feliz aniversário, Ana! Tudo de bom no seu novo ano. Conta comigo nos treinos!');
+    expect(mensagemDeParabens('')).toBe('Feliz aniversário! Tudo de bom no seu novo ano. Conta comigo nos treinos!');
     expect(mensagemDeParabens(null)).toBe(mensagemDeParabens(undefined));
+    expect(mensagemDeParabens('Ana')).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
   });
 
   it('link do WhatsApp: com telefone válido leva a mensagem codificada; sem telefone ou inválido, null', () => {

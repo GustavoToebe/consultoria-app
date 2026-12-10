@@ -7,6 +7,9 @@ import {
   linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp, MOTIVO_SEM_TELEFONE_DA_ANAMNESE, ROTULO_COPIAR_LINK,
   ROTULO_ENVIAR_NO_WHATSAPP,
 } from '../../dominio/anamnese';
+import { primeiroNome } from '../../dominio/inscricoes';
+import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
+import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -31,10 +34,24 @@ export function PainelDoLink({ link, contato, consultoria, copiado = null }: {
 }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { padrao: layoutAnamnese, carregando = false } = useLayoutsAtivos('ANAMNESE', 'WHATSAPP');
   // O resultado da cópia fica na folha, embaixo dos botões: o aviso flutuante cairia por cima deles (fica logo acima do rodapé da folha).
   const [copia, setCopia] = useState<boolean | null>(copiado);
-  const mensagem = mensagemDaAnamneseNoWhatsApp({ nome: contato?.nome, consultoria, link });
-  const whatsapp = contato ? linkDoWhatsAppDaAnamnese(contato.telefone, mensagem, link) : null;
+  const doLayout = layoutAnamnese
+    ? renderizarTags(layoutAnamnese.conteudo, {
+        '#PESSOA.PRIMEIRO_NOME#': primeiroNome(contato?.nome),
+        '#PESSOA.NOME#': contato?.nome ?? '',
+        '#CONSULTORIA.NOME#': consultoria ?? '',
+        '#LINK.ANAMNESE#': link,
+      })
+    : null;
+  // Layout sem a tag do link: o link vai no fim, senão o aluno não teria como responder.
+  const mensagem = doLayout === null ? mensagemDaAnamneseNoWhatsApp({ nome: contato?.nome, consultoria, link })
+    : doLayout.includes(link) ? doLayout : `${doLayout}\n\n${link}`;
+  // Enquanto o layout carrega não há link: a mensagem fixa só vale quando a consultoria não tem layout.
+  const whatsapp = contato && !carregando
+    ? (montarLinkWaMe(contato.telefone, mensagem) ?? linkDoWhatsAppDaAnamnese(contato.telefone, mensagem, link))
+    : null;
   const copiar = () => {
     void copiarLink(link).then(setCopia);
   };
@@ -51,7 +68,7 @@ export function PainelDoLink({ link, contato, consultoria, copiado = null }: {
       <View style={estilos.acoes}>
         <Botao rotulo={ROTULO_COPIAR_LINK} tipo="secundario" Icone={Copy} aoTocar={copiar} />
         <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} rotuloAcessivel={`${ROTULO_ENVIAR_NO_WHATSAPP}: abrir o WhatsApp com o link`} tipo="acao"
-          Icone={iconeWhatsApp(!!whatsapp)} desabilitado={!whatsapp} motivo={contato ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Carregando o telefone do aluno.'}
+          Icone={iconeWhatsApp(!!whatsapp)} desabilitado={!whatsapp} motivo={!contato ? 'Carregando o telefone do aluno.' : carregando ? 'Carregando a mensagem…' : MOTIVO_SEM_TELEFONE_DA_ANAMNESE}
           aoTocar={abrirWhatsApp} />
       </View>
       {copia === null ? null : (

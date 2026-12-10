@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AprovacaoResponse, ConfiguracaoInscricao, IndicadoresInscricoes, LinkDeInscricao } from '../src/api/inscricoesTipos';
 import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { CODIGO, contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 
 /**
  * Fase 3 (Ficha rápida pós-WhatsApp): criar e configurar link secundário ("Ficha rápida"),
@@ -40,6 +41,8 @@ async function abrirInteressados(page: Page, largura: number, respostas: Respost
     ...(await sessao(page, TREINADOR)),
     ...rotasDaTela(),
     'GET /questionarios/opcoes': { corpo: [] },
+    // As boas-vindas do "Aluno aprovado".
+    'GET /layouts/ativos': { corpo: [layoutPadraoDaFabrica('BOAS_VINDAS_ACESSO')] },
     ...respostas,
   });
   await page.goto(caminho);

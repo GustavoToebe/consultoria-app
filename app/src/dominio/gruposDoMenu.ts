@@ -175,6 +175,8 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   // Financeiro primeiro no grupo (R1128-C43, decisão do Gustavo em 01/12: sem renomear "Negócio").
   { caminho: '/treinador/financeiro', grupo: 'Negócio' },
   { caminho: '/treinador/interessados', grupo: 'Negócio' },
+  { caminho: '/treinador/contratos', grupo: 'Negócio' },
+  { caminho: '/treinador/layouts', grupo: 'Negócio' },
   { caminho: '/treinador/vitrine', grupo: 'Negócio' },
   { caminho: '/treinador/satisfacao', grupo: 'Negócio' },
   { caminho: '/treinador/numeros', grupo: 'Negócio' },

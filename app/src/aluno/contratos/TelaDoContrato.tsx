@@ -3,10 +3,11 @@ import { FileX2, WifiOff } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
-import { assinarContrato, baixarMeuArquivoDeContrato, obterMeuContrato, LIMITES_DO_CONTRATO, type ContratoDoAlunoDetalhe } from '../../api/contratos';
+import { assinarContrato, baixarMeuArquivoDeContrato, baixarMinhaPaginaDeContrato, obterMeuContrato, LIMITES_DO_CONTRATO, type ContratoDoAlunoDetalhe } from '../../api/contratos';
 import { baixarComprovanteDoAluno } from '../../contratos/comprovante';
 import { ROTULO_DO_PDF, VERBO_DO_PDF } from '../../contratos/abrirPdf';
 import { useAbrirPdf } from '../../contratos/useAbrirPdf';
+import { VisualizadorPdf } from '../../contratos/VisualizadorPdf';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { linhasDeEvidencia, seloDoContratoDoAluno } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
@@ -19,6 +20,7 @@ import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
+import { PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
@@ -26,7 +28,6 @@ import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { Selo } from '../../ui/Selo';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
-import { TextoFormatado } from '../../ui/TextoFormatado';
 import { useCarregar } from '../../ui/useCarregar';
 import { useContratosDoAluno } from './ContratosDoAlunoProvider';
 
@@ -166,16 +167,30 @@ export function TelaDoContrato({ id }: { id: string }) {
           </View>
         ) : null}
         {d.origem === 'PDF' ? (
-          <View style={estilos.texto}>
+          <View style={estilos.documento}>
             <Texto variante="bloco" nivel={2}>Contrato</Texto>
-            <Texto>{assinado ? 'O contrato que você assinou está no PDF.' : `O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
-            <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" cheio={celular} carregando={pdf.abrindo} desabilitado={!online}
-              motivo="Sem internet: conecte-se para abrir o PDF." aoTocar={pdf.abrir} />
+            {d.paginasPdf && d.paginasPdf > 0 ? (
+              <VisualizadorPdf
+                key={`${d.id}:${d.sha256}`}
+                totalPaginas={d.paginasPdf}
+                carregarPagina={(pagina) => baixarMinhaPaginaDeContrato(d.id, pagina)}
+                aoBaixarPdf={pdf.abrir}
+                semInternet={!online}
+                baixandoPdf={pdf.abrindo}
+                titulo={d.titulo}
+              />
+            ) : (
+              <>
+                <Texto style={estilos.leitura}>{assinado ? 'O contrato que você assinou está no PDF.' : `O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
+                <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" cheio={celular} carregando={pdf.abrindo} desabilitado={!online}
+                  motivo="Sem internet: conecte-se para abrir o PDF." aoTocar={pdf.abrir} />
+              </>
+            )}
           </View>
         ) : (
-          <View style={estilos.texto}>
+          <View style={[estilos.documento, estilos.leitura]}>
             <Texto variante="bloco" nivel={2}>Texto do contrato</Texto>
-            <TextoFormatado texto={d.texto} selecionavel />
+            <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
           </View>
         )}
         {!assinado && d.situacao === 'PENDENTE' ? (
@@ -212,6 +227,10 @@ const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
   linhaDoSelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
   bloco: { gap: espaco(2) },
+  documento: { gap: espaco(1.5) },
+  // Texto corrido (a folha do contrato e o aviso do PDF) para na medida de leitura, na mesma borda da Assinatura abaixo.
+  // O leitor de PDF não: o zoom precisa da coluna toda.
+  leitura: { width: '100%', maxWidth: LARGURA_TEXTO_CORRIDO },
   texto: { gap: espaco(1.5), maxWidth: LARGURA_TEXTO_CORRIDO },
   codigo: { fontSize: 13 },
 });

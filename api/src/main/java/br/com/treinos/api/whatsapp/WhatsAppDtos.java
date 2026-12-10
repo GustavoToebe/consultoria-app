@@ -63,4 +63,24 @@ public final class WhatsAppDtos {
     public record EnvioExportado(TipoDeAviso tipo, String situacao, Instant criadoEm, Instant enviadoEm, Instant entregueEm,
                                  Instant lidoEm) {
     }
+
+    /** Template aprovado na Meta Cloud API para o editor de layouts de WhatsApp Oficial. */
+    public record TemplateMetaItem(String nome, String idioma, String categoria, String cabecalho, String corpo,
+                                   String rodape, int quantidadeVariaveis) {
+        @Override
+        public String toString() {
+            return "TemplateMetaItem[nome=" + nome + ", idioma=" + idioma + ", variaveis=" + quantidadeVariaveis + "]";
+        }
+    }
+
+    /** Catálogo de templates aprovados e dados de exibição do número conectado na Meta. */
+    public record CatalogoMetaResponse(boolean whatsappHabilitado, boolean conectado, String phoneNumberId,
+                                       String numeroExibicao, String nomeVerificado, boolean metaIndisponivel,
+                                       List<TemplateMetaItem> templates) {
+        @Override
+        public String toString() {
+            return "CatalogoMetaResponse[habilitado=" + whatsappHabilitado + ", conectado=" + conectado
+                    + ", indisponivel=" + metaIndisponivel + ", templates=" + (templates == null ? 0 : templates.size()) + "]";
+        }
+    }
 }

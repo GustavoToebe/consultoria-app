@@ -54,8 +54,8 @@ public class V059__limpeza_da_producao extends BaseJavaMigration {
             "agua_do_dia", "registro_peso", "avaliacao_fisica", "ciclo_dia", "ciclo_registro", "lesao_aluno",
             // atualizações e anamneses (as fotos entram na fila antes, em enfileirarFotos)
             "atualizacao_foto", "anamnese_pendencia", "anamnese", "atualizacao", "aluno_foto_perfil",
-            // interessados (a configuração do link fica)
-            "inscricao_evento", "inscricao_nota", "inscricao_retorno", "inscricao_modelo_mensagem", "inscricao",
+            // interessados (a configuração do link fica; inscricao_modelo_mensagem foi substituída por layout_envio na V143)
+            "inscricao_evento", "inscricao_nota", "inscricao_retorno", "inscricao",
             // agenda inteira, inclusive a pessoal da equipe
             "aviso_compromisso", "compromisso_aluno", "compromisso", "evento_agenda_excecao", "evento_agenda", "agenda_pessoal",
             // pagamentos do aluno (o plano comercial, a credencial, a configuração dos lembretes e os lançamentos avulsos
