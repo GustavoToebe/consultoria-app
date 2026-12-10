@@ -44,15 +44,18 @@ public class ContratoPublicoAcoes {
     private final MarcaService marcas;
     private final Auditoria auditoria;
     private final RenderizadorPdfContrato renderizadorPdf;
+    private final ContratoModeloService modelos;
 
     public ContratoPublicoAcoes(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, PagamentosDoAluno pagamentos,
-                                MarcaService marcas, Auditoria auditoria, RenderizadorPdfContrato renderizadorPdf) {
+                                MarcaService marcas, Auditoria auditoria, RenderizadorPdfContrato renderizadorPdf,
+                                ContratoModeloService modelos) {
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.pagamentos = pagamentos;
         this.marcas = marcas;
         this.auditoria = auditoria;
         this.renderizadorPdf = renderizadorPdf;
+        this.modelos = modelos;
     }
 
     /** O CPF digitado não é o do responsável cadastrado: 422 {@code CPF_NAO_CONFERE}; quem chama conta a tentativa. */
@@ -79,7 +82,8 @@ public class ContratoPublicoAcoes {
         Integer paginasPdf = c.getOrigem() == Origem.PDF
                 ? arquivos.findById(c.getId()).map(a -> renderizadorPdf.contarPaginasOuNulo(a.getBytes())).orElse(null)
                 : null;
-        return new ContratoPublicoAberto(c.getTitulo(), c.getOrigem(), c.getTexto(), c.getOrigem() == Origem.PDF,
+        return new ContratoPublicoAberto(c.getTitulo(), c.getOrigem(), c.getTexto(), modelos.formatoDo(c.getModeloId(), c.getTexto()),
+                c.getOrigem() == Origem.PDF,
                 c.getSha256(), paginasPdf);
     }
 

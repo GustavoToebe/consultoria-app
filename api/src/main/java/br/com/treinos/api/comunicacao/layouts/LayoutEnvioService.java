@@ -54,6 +54,7 @@ public class LayoutEnvioService {
     static final int CONTEUDO_LONGO_MAXIMO = 50_000;
     /** Teto do texto bruto antes de sanitizar ou renderizar: folga para a marcação que o sanitizador tira. */
     static final int CONTEUDO_BRUTO_MAXIMO = 2 * CONTEUDO_LONGO_MAXIMO;
+    static final int TAGS_NA_MENSAGEM = 10;
     private static final String MENSAGEM_CONTEUDO_LONGO = "O conteúdo pode ter até 50.000 caracteres.";
 
     private static final Pattern NOME_MODELO_META = Pattern.compile("^[a-z0-9_]{1,512}$");
@@ -366,7 +367,7 @@ public class LayoutEnvioService {
                     var desconhecidas = RenderizadorDeTags.tagsDesconhecidas(conteudo, tipoLayout);
                     if (!desconhecidas.isEmpty()) {
                         problemas.add(new ApiError.FieldError("conteudo",
-                                mensagemTagsDesconhecidas(desconhecidas.size())));
+                                mensagemTagsDesconhecidas("neste tipo", desconhecidas)));
                     }
                 }
             }
@@ -380,7 +381,7 @@ public class LayoutEnvioService {
                         var desconhecidasAssunto = RenderizadorDeTags.tagsDesconhecidas(assunto, tipoLayout);
                         if (!desconhecidasAssunto.isEmpty()) {
                             problemas.add(new ApiError.FieldError("assunto",
-                                    mensagemTagsDesconhecidas(desconhecidasAssunto.size())));
+                                    mensagemTagsDesconhecidas("no assunto", desconhecidasAssunto)));
                         }
                     }
                 }
@@ -397,7 +398,7 @@ public class LayoutEnvioService {
                     var desconhecidas = RenderizadorDeTags.tagsDesconhecidas(conteudo, tipoLayout);
                     if (!desconhecidas.isEmpty()) {
                         problemas.add(new ApiError.FieldError("conteudo",
-                                mensagemTagsDesconhecidas(desconhecidas.size())));
+                                mensagemTagsDesconhecidas("neste tipo", desconhecidas)));
                     }
                 }
             }
@@ -415,7 +416,7 @@ public class LayoutEnvioService {
                     var desconhecidas = RenderizadorDeTags.tagsDesconhecidas(conteudo, tipoLayout);
                     if (!desconhecidas.isEmpty()) {
                         problemas.add(new ApiError.FieldError("conteudo",
-                                mensagemTagsDesconhecidas(desconhecidas.size())));
+                                mensagemTagsDesconhecidas("neste tipo", desconhecidas)));
                     }
                 }
             }
@@ -476,9 +477,14 @@ public class LayoutEnvioService {
         return bruto != null && bruto.length() > CONTEUDO_BRUTO_MAXIMO;
     }
 
-    private static String mensagemTagsDesconhecidas(int quantidade) {
-        return "O texto tem " + quantidade + (quantidade == 1 ? " tag desconhecida" : " tags desconhecidas")
-                + ". Use apenas tags permitidas para este tipo de layout.";
+    /**
+     * Diz quais tags (a mesma frase do editor do app): o padrão da tag só deixa passar {@code #[A-Z0-9_.]#}, então o que volta é
+     * código de tag, nunca outro trecho do texto. Até {@value #TAGS_NA_MENSAGEM} na frase, o resto vira contagem.
+     */
+    private static String mensagemTagsDesconhecidas(String onde, List<String> tags) {
+        String lista = String.join(", ", tags.subList(0, Math.min(tags.size(), TAGS_NA_MENSAGEM)));
+        int resto = tags.size() - TAGS_NA_MENSAGEM;
+        return "Tags não permitidas " + onde + ": " + lista + (resto > 0 ? " e mais " + resto : "") + ".";
     }
 
     private String serializarVariaveis(List<String> variaveis) {

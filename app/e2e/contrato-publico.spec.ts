@@ -22,7 +22,7 @@ const MARCA: ContratoPublicoConsulta['consultoria'] = {
 };
 const CONSULTA: ContratoPublicoConsulta = { consultoria: MARCA, titulo: 'Prestação de serviço' };
 const ABERTO: ContratoPublicoAberto = {
-  titulo: 'Prestação de serviço', origem: 'MODELO', temArquivo: false, sha256: HASH,
+  titulo: 'Prestação de serviço', origem: 'MODELO', formato: 'TEXTO', temArquivo: false, sha256: HASH,
   texto: '**Contratante:** Aluno Teste, representado por seu responsável.\n\nCláusula de exemplo do contrato.',
 };
 const ASSINADO: ContratoPublicoAssinado = {
