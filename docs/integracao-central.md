@@ -211,7 +211,9 @@ fora disso `400 DADOS_INVALIDOS`). Resposta `201 {codigo,urlAcesso,expiraEm}` co
   `/auth/suporte/sair`), `/eu/**`, `/termos/**`, `/minha-conta/**` (fatura da Central), `/usuarios/**` e `/perfis/**` (convite, membro,
   perfil: senão o operador criaria um Administrador permanente para si) em `CONTA_E_EQUIPE`; e, até o Gustavo decidir, a lista
   `SENSIVEIS`: formas de recebimento, Overtraining Pay, recebimento online, Kiwify, conexão do WhatsApp, `PUT /alunos/{id}/acesso`,
-  `PUT /alunos/{id}/acesso/email` e `POST /alunos/{id}/convite`. Nunca vê
+  `PUT /alunos/{id}/acesso/email`, `POST /alunos/{id}/convite`, `POST /alunos/lote/convites` e `POST /alunos/lote/acesso/liberar`. O
+  acesso automático pelo e-mail (`AcessoAutomaticoDoAluno.liberarPeloEmail`) também não roda em suporte: cadastro, edição do e-mail e
+  importações salvam o aluno sem acesso, sem erro. Nunca vê
   outra consultoria (o `TenantContext` vem do código). O `GET /eu` traz o usuário técnico como "Suporte — operador", o perfil
   Administrador e `suporte {operadorNome, expiraEm}`.
 - O usuário técnico não aparece nem conta: equipe, responsáveis, pessoas da auditoria, contagem do perfil, administradores ativos,

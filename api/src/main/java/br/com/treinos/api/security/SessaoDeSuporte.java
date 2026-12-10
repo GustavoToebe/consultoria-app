@@ -56,7 +56,8 @@ public final class SessaoDeSuporte {
             CAMINHO.matcher("/financeiro/kiwify"), CAMINHO.matcher("/financeiro/kiwify/**"),
             CAMINHO.matcher("/whatsapp/conexao"), CAMINHO.matcher("/whatsapp/conexao/**"),
             CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso"), CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso/email"),
-            CAMINHO.matcher(HttpMethod.POST, "/alunos/{id}/convite"));
+            CAMINHO.matcher(HttpMethod.POST, "/alunos/{id}/convite"),
+            CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/convites"), CAMINHO.matcher(HttpMethod.POST, "/alunos/lote/acesso/liberar"));
 
     /** Escrita que o suporte não faz (qualquer método além de GET, HEAD e OPTIONS; o "Sair" passa). */
     public static boolean barrada(Authentication autenticacao, HttpServletRequest request) {

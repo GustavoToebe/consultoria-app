@@ -402,7 +402,8 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"PUT", "/financeiro/formas-de-recebimento"}, new String[]{"PUT", "/financeiro/overtraining-pay"},
                 new String[]{"PUT", "/financeiro/recebimento-online"}, new String[]{"PUT", "/financeiro/kiwify"},
                 new String[]{"PUT", "/whatsapp/conexao"}, new String[]{"PUT", "/alunos/" + aluno + "/acesso"},
-                new String[]{"PUT", "/alunos/" + aluno + "/acesso/email"}, new String[]{"POST", "/alunos/" + aluno + "/convite"})) {
+                new String[]{"PUT", "/alunos/" + aluno + "/acesso/email"}, new String[]{"POST", "/alunos/" + aluno + "/convite"},
+                new String[]{"POST", "/alunos/lote/convites"}, new String[]{"POST", "/alunos/lote/acesso/liberar"})) {
             assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
         }
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
@@ -411,6 +412,16 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         assertThat(statusCru("PUT", "/%65u/modo-do-editor", i.admin())).isEqualTo(statusCru("PUT", "/eu/modo-do-editor", i.admin()));
         assertThat(statusCru("PUT", "/%65u/push-token", sessao)).isEqualTo(403);
         assertThat(statusCru("POST", "/usuarios/%63onvites", sessao)).isEqualTo(403);
+
+        // O suporte nunca libera acesso de aluno: o e-mail posto no cadastro (aluno ativo, sem conta) fica salvo, sem usuário.
+        long versao = api.get("/alunos/" + aluno, sessao, 200).path("versao").asLong();
+        api.put("/alunos/" + aluno, sessao, Map.of("nome", "Aluno Fictício", "versao", versao, "email", "aluno.suporte@exemplo.test"), 200);
+        assertThat(jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, aluno)).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from usuario where consultoria_id = ? and lower(email) = 'aluno.suporte@exemplo.test'",
+                Long.class, i.tenant())).isZero();
+        UUID comEmail = UUID.fromString(api.post("/alunos", sessao, Map.of("nome", "Aluno Com E-mail", "email", "novo.suporte@exemplo.test"), 200)
+                .path("id").asString());
+        assertThat(jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, comEmail)).isNull();
 
         // O técnico nunca é responsável, nem escolhido pelo id.
         api.post("/alunos", i.admin(), Map.of("nome", "Aluno Escolhido", "responsavelId", tecnico(i.tenant())), 404);
