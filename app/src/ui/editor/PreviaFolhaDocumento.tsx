@@ -1,6 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text as Trecho, View } from 'react-native';
 
+import type { FormatoDoContrato } from '../../api/contratos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { Texto } from '../Texto';
@@ -14,6 +15,11 @@ export interface PreviaFolhaDocumentoProps {
   selecionavel?: boolean;
   /** `false` no contrato: o `<a>` aparece só como texto, sem abrir nada ao tocar. */
   permitirLinks?: boolean;
+  /**
+   * O formato que a API mandou (contrato: o do modelo). Sem ele (editores, prévia de layout) decide pelo próprio texto, que é o que
+   * a pessoa está escrevendo; no contrato preenchido isso erraria com um valor como "Ana <b>" num modelo de texto simples.
+   */
+  formato?: FormatoDoContrato | null;
 }
 
 type BlocoDocumento =
@@ -162,12 +168,13 @@ export function PreviaFolhaDocumento({
   assuntoEmail,
   selecionavel = false,
   permitirLinks = true,
+  formato,
 }: PreviaFolhaDocumentoProps) {
   const { cores, modo } = useTema();
   const escuro = modo === 'ESCURO';
   const conteudoSeguro = conteudo ?? '';
 
-  const ehHtml = useMemo(() => pareceHtmlDocumento(conteudoSeguro), [conteudoSeguro]);
+  const ehHtml = useMemo(() => (formato ? formato === 'HTML' : pareceHtmlDocumento(conteudoSeguro)), [formato, conteudoSeguro]);
   const blocos = useMemo(() => (ehHtml ? parsearBlocos(conteudoSeguro) : []), [conteudoSeguro, ehHtml]);
 
   // A folha sobe um degrau de superfície no escuro (sobre o cartão) e é o próprio papel no claro.
