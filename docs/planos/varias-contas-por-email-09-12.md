@@ -22,7 +22,12 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
 - Redefinição de senha: o pedido continua por e-mail; com várias contas, o e-mail traz um link por conta ("Aluno em X", "Treinador em Y").
 
 ## Passos
-- [ ] 1. API + cliente do app (`executor`): migration, login, escolha, código por e-mail, redefinição, cadastro do treinador, convites e acesso do aluno, Central, limite por e-mail, LGPD; testes — commit: —
+- [x] 1. API + cliente do app (`executor`): migration, login, escolha, código por e-mail, redefinição, cadastro do treinador, convites e acesso do aluno, Central, limite por e-mail, LGPD; testes — commit: `f1f5dcf0` (API), `78c7dc6d` (app)
+  - V146: `ux_usuario_email` → `ux_usuario_email_consultoria (lower(email), consultoria_id)` (sem índice parcial: `usuario.consultoria_id` é NOT NULL desde a V001) e tabela global `escolha_de_conta` (hash do token, usuário, versão das credenciais, canal, 5 min).
+  - Mapa dos pontos por e-mail: lista de contas no login (`AuthService.entrar`, sem o `verificarCredenciais` da biblioteca), código (`OtpAlunoService`), redefinição (`RedefinicaoSenhaService`), auditoria do bloqueio (`Auditoria.bloqueioLogin`, uma linha por conta) e seeds de demonstração; por consultoria no acesso do aluno (`AcessoDoAlunoService`, `ConviteService`, `AcessoAutomaticoDoAluno`, `AcessoEmLote`, importações) e no convite de equipe (`EquipeService`); só treinador no cadastro público (`CriacaoDeConta`, `CadastroTreinadorService`) e na Central (`IntegracaoRepositorio.treinadorPorEmail`). LGPD (exportação, anonimização, exclusão), JWT, refresh, push, MFA e sessões já eram por `usuario_id`: nada mudou.
+  - `POST /auth/login/escolher {token, usuarioId, codigoMfa?, novaSenha?}`; MFA pedido/errado e "crie sua senha" não gastam o token.
+  - App: `RespostaDeEntrada`, `EscolhaDeConta`, `ContaDaEscolha` (`api/tipos.ts`), `rotas.escolherConta`, `SessaoProvider.entrar`/`entrarComCodigo` devolvem a escolha e `escolherConta` abre a sessão.
+  - Decisão tomada aqui (para o Gustavo confirmar): o cadastro público de treinador recusa (o mesmo 202 sem envio) só o e-mail que já é treinador; aluno de outra consultoria pode abrir a própria.
 - [ ] 2. Tela "Entrar como" (`executor-front`): na entrada, depois da senha/código; celular e PC; e2e — commit: —
 - [ ] 3. Revisão de segurança independente; `mvn verify` completo; e2e de login, senha, código e convite — commit: —
 - [ ] 4. PR, CI verde, merge, OTA — run: —
@@ -32,4 +37,6 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
 - Senha única por pessoa (D2).
 
 ## O que ficou para trás
-- (preencher na entrega)
+- Tela "Entrar como" (passo 2): o login e o código devolvem a escolha, mas a tela atual ainda ignora a resposta (sem sessão nem erro) até o passo 2 entrar.
+- Tempo do login cresce com o número de contas do e-mail (um BCrypt por conta): revela por tempo quantas contas o e-mail tem; anotado como `shortcut` no `AuthService`.
+- O 429 do `/auth/login/escolher` não grava `LOGIN_BLOQUEADO` na auditoria (o do login grava).
