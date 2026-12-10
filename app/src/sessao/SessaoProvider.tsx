@@ -20,7 +20,7 @@ import {
   renovarSessao,
 } from '../api/cliente';
 import * as rotas from '../api/rotas';
-import type { CredencialDaExclusao, EuResponse, LoginResponse, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
+import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
@@ -131,9 +131,18 @@ interface ValorSessao {
   marca: Marca | null;
   /** Aberta sem confirmar com o servidor (sem conexão). */
   offline: boolean;
-  entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) => Promise<void>;
-  /** Login do aluno pelo código de 6 dígitos do e-mail (`/auth/otp/verificar`): abre a sessão como o `entrar`. 401 e 429 sobem como `ErroApi`. */
-  entrarComCodigo: (email: string, codigo: string) => Promise<void>;
+  /**
+   * Abre a sessão e devolve `null`; quando a senha bate em mais de uma conta do e-mail (uma por consultoria), não abre nada e devolve
+   * a `EscolhaDeConta` para a tela "Entrar como", que termina em `escolherConta`.
+   */
+  entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) => Promise<EscolhaDeConta | null>;
+  /** Login do aluno pelo código de 6 dígitos do e-mail (`/auth/otp/verificar`): como o `entrar`, inclusive a escolha. 401 e 429 sobem como `ErroApi`. */
+  entrarComCodigo: (email: string, codigo: string) => Promise<EscolhaDeConta | null>;
+  /**
+   * "Entrar como": abre a sessão da conta escolhida (`rotas.escolherConta`). 401 `MFA_NECESSARIO`, `MFA_CODIGO_INVALIDO` e
+   * `TROCA_DE_SENHA_NECESSARIA` sobem como `ErroApi` e não gastam o token; `ESCOLHA_INVALIDA` manda de volta ao login.
+   */
+  escolherConta: (token: string, usuarioId: string, codigoMfa?: string, novaSenha?: string) => Promise<void>;
   /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
   confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
@@ -256,6 +265,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     // Filas retidas de sessões recusadas: apaga as que passaram do prazo (de qualquer usuário; nunca envia nada).
     void varrerFilasRetidas({ exceto: eu.usuario.id }).catch(() => undefined);
   }, [recarga]);
+
+  /** Resposta do login ou do código: a escolha volta para a tela sem abrir nada; a sessão abre. */
+  const abrirOuEscolher = useCallback(async (resposta: RespostaDeEntrada): Promise<EscolhaDeConta | null> => {
+    if ('escolha' in resposta) return resposta.escolha;
+    await abrir(resposta);
+    return null;
+  }, [abrir]);
 
   // Um encerramento por vez: "Sair" e o servidor recusando a sessão (várias requisições podem avisar juntas) dividem
   // a mesma execução. O id vem da ref na hora da chamada, não de uma cópia do registro do callback. Se a sessão já
@@ -557,10 +573,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       marca: perfil?.marca ?? null,
       offline,
       entrar: async (email, senha, codigoMfa, turnstileToken, novaSenha) =>
-        abrir(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
+        abrirOuEscolher(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
+      escolherConta: async (token, usuarioId, codigoMfa, novaSenha) =>
+        abrir(await rotas.escolherConta(token, usuarioId, codigoMfa, novaSenha)),
       confirmarCadastroTreinador: async (codigo, senha) => abrir(await rotas.confirmarCadastroTreinador({ codigo, senha })),
       aceitarConvite: async (codigo, email, senha) => abrir(await rotas.aceitarConvite(codigo, email.trim(), senha)),
-      entrarComCodigo: async (email, codigo) => abrir(await rotas.entrarComCodigo({ email, codigo })),
+      entrarComCodigo: async (email, codigo) => abrirOuEscolher(await rotas.entrarComCodigo({ email, codigo })),
       trocarSenha: async (atual, nova) => {
         await abrir(await rotas.trocarSenha(atual, nova));
         await registrarPushDepoisDeMudarASenha(perfilAtual.current);
@@ -601,7 +619,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, offline, abrir, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,atualizarMarca],
+    [situacao, perfil, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,atualizarMarca],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
