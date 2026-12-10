@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -156,9 +157,24 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void senhaProvisoriaNaEscolhaPedeANovaSemGastarOToken() throws Exception {
+        String alunoId = alunoComSenha(ApiDeTeste.SENHA).path("usuario").path("id").asString();
+        banco.update("update usuario set trocar_senha = true where id = ?::uuid", alunoId);
+        api.cadastrarTreinador(email);
+
+        String token = escolhaDoLogin().path("token").asString();
+        assertThat(escolher(token, alunoId, null, null, 401).path("codigo").asString()).isEqualTo("TROCA_DE_SENHA_NECESSARIA");
+        // A nova igual à provisória é recusada antes de gastar o token: dá para corrigir na mesma escolha.
+        escolher(token, alunoId, null, ApiDeTeste.SENHA, 400);
+        JsonNode sessao = escolher(token, alunoId, null, OUTRA_SENHA, 200);
+        assertThat(api.get("/eu", sessao, 200).path("usuario").path("id").asString()).isEqualTo(alunoId);
+        assertThat(escolher(token, alunoId, null, OUTRA_SENHA, 401).path("codigo").asString()).isEqualTo("ESCOLHA_INVALIDA");
+    }
+
+    @Test
     void limiteDeTentativasEPorEmailSomandoAsContasEAEscolha() throws Exception {
         JsonNode aluno = alunoComSenha(ApiDeTeste.SENHA);
-        api.cadastrarTreinador(email);
+        String treinadorId = api.cadastrarTreinador(email).path("usuario").path("id").asString();
         for (int i = 0; i < 9; i++) {
             login(email, "senha-errada-000", true, 401);
         }
@@ -172,6 +188,30 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isTooManyRequests()).andReturn();
         assertThat(bloqueada.getResponse().getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
         login(email, ApiDeTeste.SENHA, true, 429);
+        // O bloqueio que cruzou o limite na escolha vira LOGIN_BLOQUEADO, como no login: uma linha em cada conta do e-mail, só uma vez.
+        for (String conta : List.of(aluno.path("usuario").path("id").asString(), treinadorId)) {
+            assertThat(banco.queryForObject("select count(*) from auditoria where acao = 'LOGIN_BLOQUEADO' and entidade_id = ?::uuid",
+                    Integer.class, conta)).isOne();
+        }
+    }
+
+    @Test
+    void limiteDeQuemTemSessaoEDaContaENaoTravaOLoginDoMesmoEmailEmOutraConsultoria() throws Exception {
+        // Outra consultoria tem uma conta com o mesmo e-mail (e a sessão dela); a troca de senha errada demais só trava essa conta.
+        JsonNode outraConta = alunoComSenha(OUTRA_SENHA);
+        api.cadastrarTreinador(email);
+        int tentativas = 0;
+        MvcResult ultima;
+        do {
+            ultima = mvc.perform(put("/eu/senha").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(outraConta))
+                            .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(Map.of("senhaAtual", "nao-e-esta-123", "senhaNova", "outra-senha-456"))))
+                    .andReturn();
+        } while (ultima.getResponse().getStatus() == 400 && ++tentativas < 20);
+        assertThat(ultima.getResponse().getStatus()).isEqualTo(429);
+
+        // O login da pessoa com o mesmo e-mail (balde do e-mail) segue livre.
+        assertThat(api.ler(login(email, ApiDeTeste.SENHA, true, 200)).path("usuario").path("papel").asString()).isEqualTo("TREINADOR");
     }
 
     // ---- código por e-mail ----
@@ -211,6 +251,13 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
     void redefinicaoComDuasContasMandaUmLinkPorContaNoMesmoEmail() throws Exception {
         alunoComSenha(ApiDeTeste.SENHA);
         JsonNode treinador = api.cadastrarTreinador(email);
+        // Treinador com MFA: o link por conta (convite do módulo) passa pelo mesmo redefinir da conta única, que pede o código.
+        String segredo = api.post("/eu/mfa/preparar", treinador, Map.of("senha", ApiDeTeste.SENHA), 200).path("segredo").asString();
+        JsonNode ativacao = api.post("/eu/mfa/ativar", treinador, Map.of("senha", ApiDeTeste.SENHA,
+                "codigo", MfaIntegrationTest.codigo(segredo, java.time.Instant.now().getEpochSecond() / 30)), 200);
+        String recuperacao = ativacao.path("codigosDeRecuperacao").get(0).asString();
+        // Um refresh vivo antes da troca (ativar o MFA abre uma sessão nova; o refresh gira: guarda o novo).
+        String refreshVivo = refresh(ativacao.path("sessao").path("refreshToken").asString(), 200).path("refreshToken").asString();
 
         mvc.perform(post("/auth/esqueci-senha").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", email)))).andExpect(status().isAccepted());
@@ -228,13 +275,15 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         assertThat(redefinicoes.getFirst().texto()).contains("Treinador em " + treinador.path("marca").path("nome").asString());
 
         String nova = "senha-nova-do-treinador-321";
-        mvc.perform(post("/auth/redefinir-senha").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("token", tokens.get("Treinador"), "novaSenha", nova))))
-                .andExpect(status().isNoContent());
+        assertThat(redefinir(tokens.get("Treinador"), nova, null, 401).path("codigo").asString()).isEqualTo("MFA_NECESSARIO");
+        redefinir(tokens.get("Treinador"), nova, recuperacao, 204);
+        refresh(refreshVivo, 401);
 
-        // Só a conta do link mudou: cada senha agora bate numa conta só.
-        assertThat(api.ler(login(email, nova, true, 200)).path("usuario").path("papel").asString()).isEqualTo("TREINADOR");
+        // Só a conta do link mudou: cada senha agora bate numa conta só (a do treinador ainda pede o MFA).
+        assertThat(api.ler(login(email, nova, true, 401)).path("codigo").asString()).isEqualTo("MFA_NECESSARIO");
         assertThat(api.ler(login(email, ApiDeTeste.SENHA, true, 200)).path("usuario").path("papel").asString()).isEqualTo("ALUNO");
+        // O link da outra conta caiu? Não: cada conta tem o seu, e o do aluno continua valendo.
+        redefinir(tokens.get("Aluno"), "senha-nova-do-aluno-654", null, 204);
     }
 
     // ---- unicidade por consultoria ----
@@ -304,8 +353,32 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         return escolha;
     }
 
+    private JsonNode redefinir(String token, String novaSenha, String codigoMfa, int esperado) throws Exception {
+        Map<String, Object> corpo = new HashMap<>(Map.of("token", token, "novaSenha", novaSenha));
+        if (codigoMfa != null) {
+            corpo.put("codigoMfa", codigoMfa);
+        }
+        MvcResult r = mvc.perform(post("/auth/redefinir-senha").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo)))
+                .andExpect(status().is(esperado)).andReturn();
+        return esperado == 204 ? null : api.ler(r);
+    }
+
+    private JsonNode refresh(String refreshToken, int esperado) throws Exception {
+        return api.ler(mvc.perform(post("/auth/refresh").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("refreshToken", refreshToken))))
+                .andExpect(status().is(esperado)).andReturn());
+    }
+
     private JsonNode escolher(String token, String usuarioId, String codigoMfa, int esperado) throws Exception {
+        return escolher(token, usuarioId, codigoMfa, null, esperado);
+    }
+
+    private JsonNode escolher(String token, String usuarioId, String codigoMfa, String novaSenha, int esperado) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>();
+        if (novaSenha != null) {
+            corpo.put("novaSenha", novaSenha);
+        }
         corpo.put("token", token);
         corpo.put("usuarioId", usuarioId);
         if (codigoMfa != null) {

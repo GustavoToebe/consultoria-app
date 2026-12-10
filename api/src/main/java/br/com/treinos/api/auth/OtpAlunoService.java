@@ -112,8 +112,9 @@ public class OtpAlunoService {
         }
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno)
                 .orElseThrow(() -> new UnauthorizedException("Sessão inválida ou expirada. Entre de novo."));
-        String normalizado = Emails.normalizar(usuario.getEmail());
-        if (limite.otpPedidoPorEmailCabe(normalizado) && limite.otpErrosDoDiaCabem(normalizado, ORIGEM_DA_SESSAO)) {
+        // Baldes da conta, não do e-mail: o e-mail se repete entre consultorias (V146) e a conta de outra não pode gastar os desta.
+        String balde = AuthService.baldeDaConta(usuarioId);
+        if (limite.otpPedidoPorEmailCabe(balde) && limite.otpErrosDoDiaCabem(balde, ORIGEM_DA_SESSAO)) {
             enviar(List.of(usuario), finalidade);
         }
     }
@@ -145,16 +146,18 @@ public class OtpAlunoService {
      */
     public void conferirDaSessao(UUID usuarioId, Finalidade finalidade, String codigo) {
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno).orElse(null);
-        String normalizado = usuario == null ? "" : Emails.normalizar(usuario.getEmail());
-        conferir(usuario == null ? List.of() : List.of(usuario), normalizado, ORIGEM_DA_SESSAO, finalidade, codigo,
+        conferir(usuario == null ? List.of() : List.of(usuario), AuthService.baldeDaConta(usuarioId), ORIGEM_DA_SESSAO, finalidade, codigo,
                 OtpAlunoService::codigoInvalidoNaSessao);
     }
 
-    /** Confere o código em cada conta e devolve as contas em que ele valeu (e foi consumido); nenhuma, lança a {@code recusa}. */
-    private List<UUID> conferir(List<Usuario> contas, String emailNormalizado, String ip, Finalidade finalidade, String codigo,
+    /**
+     * Confere o código em cada conta e devolve as contas em que ele valeu (e foi consumido); nenhuma, lança a {@code recusa}. O
+     * {@code balde} dos erros do dia é o e-mail na entrada e a conta na sessão.
+     */
+    private List<UUID> conferir(List<Usuario> contas, String balde, String ip, Finalidade finalidade, String codigo,
                                 java.util.function.Supplier<? extends RuntimeException> recusa) {
         // Antes de comparar: o e-mail que já errou o teto do dia não confere mais nada, nem com o código certo.
-        if (!limite.otpErrosDoDiaCabem(emailNormalizado, ip)) {
+        if (!limite.otpErrosDoDiaCabem(balde, ip)) {
             throw recusa.get();
         }
         List<UUID> valeram = new ArrayList<>();
@@ -171,7 +174,7 @@ public class OtpAlunoService {
             // trava a entrada alheia, que antes exigiria passar o Turnstile do pedido. O limite por IP e o do código seguem valendo.
             // Uma vez por tentativa, não por conta: quem tem duas contas não gasta o teto do dia em dobro.
             if (errou) {
-                limite.otpErrou(emailNormalizado, ip);
+                limite.otpErrou(balde, ip);
             }
             throw recusa.get();
         }

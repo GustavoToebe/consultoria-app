@@ -6,7 +6,6 @@ import br.com.plataforma.comum.seguranca.login.LimiteLogin;
 import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.dto.MfaDtos.Preparacao;
-import br.com.treinos.api.web.Emails;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,12 +48,12 @@ public class MfaService {
     }
 
     /**
-     * Cada tentativa de ativar, desativar ou preparar passa pelo mesmo limite do login (IP e conta): sem isso o código de
-     * 6 dígitos poderia ser adivinhado por quem já tem a sessão. Lança {@code LimiteLoginException} (429).
+     * Cada tentativa de ativar, desativar ou preparar passa pelo limite do login (IP e conta): sem isso o código de 6 dígitos
+     * poderia ser adivinhado por quem já tem a sessão. Balde da conta, não do e-mail (ver {@link AuthService#baldeDaConta}). Lança
+     * {@code LimiteLoginException} (429).
      */
     public void limitar(UUID usuarioId, String ip) {
-        String email = usuarios.findById(usuarioId).map(u -> Emails.normalizar(u.getEmail())).orElse(null);
-        limite.registrar(ip, email);
+        limite.registrar(ip, AuthService.baldeDaConta(usuarioId));
     }
 
     public Mfa.Status status(UUID usuarioId) {

@@ -3,6 +3,7 @@ package br.com.treinos.api.auth;
 import br.com.plataforma.comum.auth.Autenticador;
 import br.com.plataforma.comum.auth.Mfa;
 import br.com.plataforma.comum.seguranca.login.LimiteLogin;
+import br.com.plataforma.comum.seguranca.login.LimiteLoginException;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.plataforma.comum.web.ForbiddenException;
@@ -53,6 +54,8 @@ public class AuthService {
     static final String TROCA_DE_SENHA_NECESSARIA = "TROCA_DE_SENHA_NECESSARIA";
     /** Quanto tempo a pessoa tem para escolher a conta depois da senha ou do código (D4). */
     static final Duration VALIDADE_DA_ESCOLHA = Duration.ofMinutes(5);
+    /** BCrypts por login, no mínimo, completando com o hash falso: o tempo não diz se o e-mail tem 0, 1 ou 2 contas. */
+    private static final int MINIMO_DE_BCRYPTS = 2;
 
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
@@ -189,8 +192,16 @@ public class AuthService {
                 .filter(u -> u.isAtivo() && u.getCredenciaisVersao() == opcao.get().versao()).orElse(null);
         // Token desconhecido gasta só o IP e um balde dele mesmo: nunca o limite de um e-mail de verdade. O canal código usa o balde
         // "otp:" do OtpAlunoService, para não gastar o do login com senha.
-        limite.registrar(ip, usuario == null ? "escolha:" + tokenHash
-                : (opcao.get().canal() == EscolhaDeContaRepositorio.Canal.CODIGO ? "otp:" : "") + Emails.normalizar(usuario.getEmail()));
+        try {
+            limite.registrar(ip, usuario == null ? "escolha:" + tokenHash
+                    : (opcao.get().canal() == EscolhaDeContaRepositorio.Canal.CODIGO ? "otp:" : "") + Emails.normalizar(usuario.getEmail()));
+        } catch (LimiteLoginException bloqueado) {
+            // Como o login: só a tentativa que cruza o limite vira auditoria, nas contas do e-mail (token desconhecido não tem conta).
+            if (bloqueado.primeiroBloqueio() && usuario != null) {
+                auditoria.bloqueioLogin(usuario.getEmail());
+            }
+            throw bloqueado;
+        }
         if (usuario == null) {
             throw escolhaInvalida();
         }
@@ -200,6 +211,7 @@ public class AuthService {
             }
         };
         if (opcao.get().canal() == EscolhaDeContaRepositorio.Canal.CODIGO) {
+            liberarAcesso(usuario); // consultoria suspensa não gasta a escolha: a pessoa ainda pode escolher a outra conta
             consumir.run();
             return sessaoNova(usuario);
         }
@@ -222,7 +234,11 @@ public class AuthService {
             if (novaSenha == null || novaSenha.isEmpty()) {
                 throw new UnauthorizedException("Crie a sua senha para entrar.", TROCA_DE_SENHA_NECESSARIA);
             }
-            RegrasSenha.validar(novaSenha, usuario.getEmail()); // antes de gastar a escolha: a senha recusada pode ser corrigida
+            // Antes de gastar a escolha: a senha recusada pode ser corrigida (trocarSenhaProvisoria reconfere com o usuário travado).
+            RegrasSenha.validar(novaSenha, usuario.getEmail());
+            if (passwordEncoder.matches(novaSenha, usuario.getSenhaHash())) {
+                throw senhaIgualAProvisoria();
+            }
             antesDeAbrir.run();
             versao = trocarSenhaProvisoria(usuario.getId(), provisoriaVale, novaSenha);
         } else {
@@ -233,21 +249,21 @@ public class AuthService {
     }
 
     /**
-     * Todas as contas ativas do e-mail em que a senha confere. O BCrypt roda em cada conta com senha (ativa ou não) e, sem nenhuma,
-     * contra um hash falso: nunca responde sem pelo menos um cálculo. Conta sem senha (aluno que entra por código) nunca autentica.
+     * Todas as contas ativas do e-mail em que a senha confere. O BCrypt roda em cada conta com senha (ativa ou não) e completa até
+     * {@link #MINIMO_DE_BCRYPTS} com o hash falso. Conta sem senha (aluno que entra por código) nunca autentica.
      */
-    // shortcut: um BCrypt por conta, então o tempo da resposta cresce com o número de contas do e-mail (raro passar de 2); igualar com hashes falsos se isso virar meio de enumeração.
+    // shortcut: no mínimo dois BCrypts (completa com o hash falso), então 0, 1 e 2 contas levam o mesmo tempo; 3 ou mais ainda levam
+    // mais. Subir o mínimo se e-mail com 3+ contas deixar de ser raro.
     private List<Usuario> contasQueBatem(String login, String senha) {
         List<Usuario> comSenha = usuarios.buscarTodosPorEmail(login).stream().filter(Usuario::temSenha).toList();
-        if (comSenha.isEmpty()) {
-            passwordEncoder.matches(senha, hashFalso());
-            return List.of();
-        }
         List<Usuario> bateram = new ArrayList<>();
         for (Usuario conta : comSenha) {
             if (passwordEncoder.matches(senha, conta.getSenhaHash()) && conta.isAtivo()) {
                 bateram.add(conta);
             }
+        }
+        for (int i = comSenha.size(); i < MINIMO_DE_BCRYPTS; i++) {
+            passwordEncoder.matches(senha, hashFalso());
         }
         return bateram;
     }
@@ -290,7 +306,7 @@ public class AuthService {
             }
             RegrasSenha.validar(novaSenha, usuario.getEmail());
             if (passwordEncoder.matches(novaSenha, usuario.getSenhaHash())) {
-                throw new BadRequestException("A nova senha precisa ser diferente da que o treinador passou.");
+                throw senhaIgualAProvisoria();
             }
             usuario.trocarSenha(passwordEncoder.encode(novaSenha));
             usuarios.saveAndFlush(usuario);
@@ -379,12 +395,18 @@ public class AuthService {
     }
 
     /**
-     * Cada troca de senha própria passa pelo mesmo limite do login (IP e conta), como o MFA: sem isso quem tem a sessão
-     * poderia adivinhar a senha atual sem freio. Lança {@code LimiteLoginException} (429); a biblioteca não tem "limpar".
+     * Cada troca de senha própria (e a exclusão da conta) passa pelo limite do login (IP e conta), como o MFA: sem isso quem tem a
+     * sessão poderia adivinhar a senha atual sem freio. O balde é o da conta ({@code usuario:<id>}), não o do e-mail: o e-mail se
+     * repete entre consultorias (V146) e quem tem uma conta com o e-mail alheio travaria o login da outra pessoa em todas. Lança
+     * {@code LimiteLoginException} (429); a biblioteca não tem "limpar".
      */
     public void limitarTrocaDeSenha(UUID usuarioId, String ip) {
-        String email = usuarios.findById(usuarioId).map(u -> Emails.normalizar(u.getEmail())).orElse(null);
-        limite.registrar(ip, email);
+        limite.registrar(ip, baldeDaConta(usuarioId));
+    }
+
+    /** Balde do limite de login para quem já tem sessão: a conta, nunca o e-mail (que se repete entre consultorias). */
+    public static String baldeDaConta(UUID usuarioId) {
+        return "usuario:" + usuarioId;
     }
 
     /**
@@ -435,6 +457,10 @@ public class AuthService {
         } catch (IllegalArgumentException semUuid) {
             throw new UnauthorizedException(SESSAO_INVALIDA);
         }
+    }
+
+    private static BadRequestException senhaIgualAProvisoria() {
+        return new BadRequestException("A nova senha precisa ser diferente da que o treinador passou.");
     }
 
     /** Todo caminho que abre sessão (login, renovação, convite aceito) passa por aqui: consultoria suspensa não entra. */
