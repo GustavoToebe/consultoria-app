@@ -39,12 +39,23 @@ const LAYOUT = layoutPadraoDaFabrica('BOAS_VINDAS_ACESSO');
 const DADOS = { nome: 'Bruna Fictícia Souza', email: 'bruna@exemplo.com', consultoria: 'Consultoria Exemplo' };
 const ANAMNESE = 'https://overtraining.app/anamnese#codigo=abcDEF123_-xyz';
 
+// Instrução de entrada com o código de 6 dígitos: sem ela o aluno novo não sabe entrar (mesmo sentido da mensagem fixa antiga).
+const BOAS_VINDAS_RENDERIZADA = `Oi, Bruna! Seu acesso ao app da Consultoria Exemplo está liberado. Para entrar: abra ${LINK_DE_ENTRADA_DO_ALUNO}, digite o e-mail bruna@exemplo.com e toque em receber o código. Enviamos um código de 6 dígitos para esse e-mail; é só digitá-lo no app. Não precisa criar senha.`;
+
 describe('textoDasBoasVindas', () => {
   it('acesso liberado e layout padrão de fábrica: nenhuma tag sobra, com o link do app, o e-mail e o link da anamnese no fim', () => {
     const texto = textoDasBoasVindas({ acessoLiberado: true, emailDeAcesso: 'bruna@exemplo.com', anamneseLink: ANAMNESE }, LAYOUT, DADOS);
     expect(tagsDesconhecidas(texto, [])).toEqual([]);
-    expect(texto).toBe(`Oi, Bruna! Seu acesso ao app da Consultoria Exemplo está liberado em ${LINK_DE_ENTRADA_DO_ALUNO} com o e-mail bruna@exemplo.com.`
+    expect(texto).toBe(BOAS_VINDAS_RENDERIZADA
       + `\n\nAntes de começar, responda a anamnese por este link (ele vale uma vez): ${ANAMNESE}`);
+  });
+
+  it('o layout de fábrica ensina a entrar: link do app, e-mail, receber o código de 6 dígitos e sem senha', () => {
+    const texto = textoDasBoasVindas({ acessoLiberado: true, emailDeAcesso: 'bruna@exemplo.com', anamneseLink: null }, LAYOUT, DADOS);
+    expect(texto).toContain(`abra ${LINK_DE_ENTRADA_DO_ALUNO}`);
+    expect(texto).toContain('digite o e-mail bruna@exemplo.com e toque em receber o código');
+    expect(texto).toContain('código de 6 dígitos');
+    expect(texto).toContain('Não precisa criar senha');
   });
 
   it('acesso liberado sem anamnese: só o layout', () => {
@@ -104,7 +115,7 @@ describe('useAlunoAprovado: boas-vindas no WhatsApp', () => {
       Renderer.act(() => r.update(<Painel />));
       Renderer.act(() => botao('Enviar boas-vindas no WhatsApp').props.onPress());
       const texto = decodeURIComponent(String(abrir.mock.calls[0][0]).split('?text=')[1]);
-      expect(texto).toBe(`Oi, Bruna! Seu acesso ao app da Consultoria Exemplo está liberado em ${LINK_DE_ENTRADA_DO_ALUNO} com o e-mail bruna@exemplo.com.`);
+      expect(texto).toBe(BOAS_VINDAS_RENDERIZADA);
     } finally {
       abrir.mockRestore();
     }

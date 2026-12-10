@@ -140,7 +140,8 @@ for (const largura of [390, 1280]) {
       await feito.getByRole('button', { name: 'Copiar mensagem' }).click();
       await expect(page.getByText('Mensagem copiada.')).toBeVisible();
       const copiado = await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado ?? '');
-      expect(copiado).toContain('com o e-mail bruna@exemplo.test');
+      expect(copiado).toContain('digite o e-mail bruna@exemplo.test');
+      expect(copiado).toContain('código de 6 dígitos');
       expect(copiado).toContain(LINK_DA_ANAMNESE);
 
       // Fechar volta à inscrição, que já não oferece aprovar de novo.

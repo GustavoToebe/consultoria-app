@@ -17,7 +17,7 @@ export const LAYOUTS_PADRAO_DA_FABRICA: readonly { nome: string; tipoLayout: Tip
   { nome: 'Boas-vindas', tipoLayout: 'INTERESSADO',
     conteudo: 'Que bom ter você com a gente, #PESSOA.PRIMEIRO_NOME#! Nos próximos passos você recebe o acesso ao app da #CONSULTORIA.NOME#.' },
   { nome: 'Boas-vindas e acesso', tipoLayout: 'BOAS_VINDAS_ACESSO',
-    conteudo: 'Oi, #PESSOA.PRIMEIRO_NOME#! Seu acesso ao app da #CONSULTORIA.NOME# está liberado em #LINK.APP# com o e-mail #PESSOA.EMAIL#.' },
+    conteudo: 'Oi, #PESSOA.PRIMEIRO_NOME#! Seu acesso ao app da #CONSULTORIA.NOME# está liberado. Para entrar: abra #LINK.APP#, digite o e-mail #PESSOA.EMAIL# e toque em receber o código. Enviamos um código de 6 dígitos para esse e-mail; é só digitá-lo no app. Não precisa criar senha.' },
   { nome: 'Convite da anamnese', tipoLayout: 'ANAMNESE',
     conteudo: 'Oi, #PESSOA.PRIMEIRO_NOME#! Para montar o seu acompanhamento na #CONSULTORIA.NOME#, responda a anamnese por este link: #LINK.ANAMNESE#' },
   { nome: 'Assinatura de contrato', tipoLayout: 'CONTRATO',
