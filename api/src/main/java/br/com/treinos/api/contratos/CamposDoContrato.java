@@ -107,7 +107,11 @@ public final class CamposDoContrato {
         return total;
     }
 
-    /** Troca cada campo que tem valor; o que não tem, e o que não é campo, fica como está. Escapa HTML se o modelo for HTML. */
+    /**
+     * Troca cada campo que tem valor; o que não tem, e o que não é campo, fica como está. Texto puro ou HTML é decidido pelo MODELO,
+     * antes de trocar as tags (um valor com tag nunca muda o caminho): no HTML o valor é escapado, no texto puro entra literal, como
+     * foi digitado (é o que o sha256 cobre).
+     */
     public static String preencher(String texto, Map<Campo, String> valores) {
         boolean html = SanitizadorHtmlContrato.pareceHtml(texto);
         Matcher m = TOKEN.matcher(texto);

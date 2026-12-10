@@ -7,6 +7,8 @@ import br.com.treinos.api.web.Fuso;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -175,6 +177,47 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void uploadAceitaPdfAcimaDoLimiteOuSoComSenhaDeDonoSemVisualizacaoEmbutida() throws Exception {
+        byte[] longo = gerarPdf(RenderizadorPdfContrato.MAX_PAGINAS + 1);
+        JsonNode contratoLongo = enviarPdf(longo, "PDF longo");
+        assertThat(semPaginas(contratoLongo)).isTrue();
+        assertThat(contratoLongo.get("sha256").asString()).isEqualTo(TextoDoContrato.sha256(longo));
+        mvc.perform(get("/contratos/" + contratoLongo.get("id").asString() + "/paginas/1")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                .andExpect(status().isNotFound());
+
+        JsonNode comSenha = enviarPdf(gerarPdfSoComSenhaDeDono(), "PDF com senha de dono");
+        assertThat(semPaginas(comSenha)).isTrue();
+        assertThat(api.ler(mvc.perform(get("/contratos/" + comSenha.get("id").asString() + "/paginas/1")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                .andExpect(status().isUnprocessableEntity()).andReturn()).get("codigo").asString())
+                .isEqualTo("CONTRATO_PDF_INVALIDO");
+
+        // O aluno também baixa o arquivo inteiro, como antes.
+        mvc.perform(get("/aluno/contratos/" + contratoLongo.get("id").asString() + "/arquivo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(loginDoAluno)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void semVagaParaRenderizarResponde503PdfOcupadoComRetryAfter() throws Exception {
+        String id = enviarPdf(gerarPdf(1), "PDF ocupado").get("id").asString();
+        RenderizadorPdfContrato.RENDERIZANDO.acquire(RenderizadorPdfContrato.VAGAS);
+        try {
+            MvcResult ocupado = mvc.perform(get("/contratos/" + id + "/paginas/1")
+                            .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"))
+                    .andReturn();
+            assertThat(api.ler(ocupado).get("codigo").asString()).isEqualTo("PDF_OCUPADO");
+        } finally {
+            RenderizadorPdfContrato.RENDERIZANDO.release(RenderizadorPdfContrato.VAGAS);
+        }
+        mvc.perform(get("/contratos/" + id + "/paginas/1").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void visaoGeralDaConsultoriaFiltraIsolaEOrdenaPendentesPrimeiro() throws Exception {
         JsonNode modelo = api.post("/contratos/modelos", admin, Map.of(
                 "nome", "Modelo Geral " + UUID.randomUUID().toString().substring(0, 6),
@@ -216,6 +259,32 @@ class ContratosNovosFluxosIntegrationTest extends AbstractIntegrationTest {
         JsonNode listaMembro = api.get("/contratos", membro, 200);
         assertThat(listaMembro).hasSize(1);
         assertThat(listaMembro.get(0).get("id").asString()).isEqualTo(c2.get("id").asString());
+    }
+
+    private JsonNode enviarPdf(byte[] pdf, String titulo) throws Exception {
+        Map<String, Object> dados = new LinkedHashMap<>();
+        dados.put("pedidoId", UUID.randomUUID().toString());
+        dados.put("titulo", titulo);
+        dados.put("signatario", "ALUNO");
+        return api.ler(mvc.perform(multipart(HttpMethod.POST, "/alunos/" + aluno + "/contratos")
+                        .file(new MockMultipartFile("arquivo", "c.pdf", "application/pdf", pdf))
+                        .file(new MockMultipartFile("dados", "", "application/json", api.paraJson(dados).getBytes(StandardCharsets.UTF_8)))
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                .andExpect(status().isCreated()).andReturn());
+    }
+
+    private static boolean semPaginas(JsonNode contrato) {
+        return contrato.get("paginasPdf") == null || contrato.get("paginasPdf").isNull();
+    }
+
+    /** Senha de usuário vazia: abre sem pedir senha, mas continua cifrado (sem visualização embutida). */
+    private static byte[] gerarPdfSoComSenhaDeDono() throws IOException {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage(PDRectangle.A4));
+            doc.protect(new StandardProtectionPolicy("dono", "", new AccessPermission()));
+            doc.save(out);
+            return out.toByteArray();
+        }
     }
 
     private static byte[] gerarPdf(int paginas) throws IOException {

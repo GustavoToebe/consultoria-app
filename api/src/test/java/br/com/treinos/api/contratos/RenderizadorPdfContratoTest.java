@@ -15,6 +15,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,7 +34,7 @@ class RenderizadorPdfContratoTest {
     void contaPaginasERenderizaPngValido() throws Exception {
         byte[] pdf = gerarPdf(2, PDRectangle.A4);
 
-        assertThat(renderizador.contarPaginas(pdf)).isEqualTo(2);
+        assertThat(renderizador.contarPaginasOuNulo(pdf)).isEqualTo(2);
         byte[] png1 = renderizador.renderizarPagina(pdf, 1);
         byte[] png2 = renderizador.renderizarPagina(pdf, 2);
 
@@ -53,24 +59,55 @@ class RenderizadorPdfContratoTest {
     }
 
     @Test
-    void rejeitaPdfCorrompidoCriptografadoOuAcimaDoLimiteDePaginas() throws Exception {
+    void pdfCorrompidoComSenhaOuAcimaDoLimiteFicaSemVisualizacaoSemErro5xx() throws Exception {
         byte[] corrompido = "%PDF-1.4\ncorrompido".getBytes(StandardCharsets.UTF_8);
-        assertThatThrownBy(() -> renderizador.contarPaginas(corrompido))
-                .isInstanceOf(ValidacaoException.class)
-                .extracting("codigo")
-                .isEqualTo("CONTRATO_PDF_INVALIDO");
-
-        byte[] criptografado = gerarPdfCriptografado();
-        assertThatThrownBy(() -> renderizador.contarPaginas(criptografado))
-                .isInstanceOf(ValidacaoException.class)
-                .extracting("codigo")
-                .isEqualTo("CONTRATO_PDF_INVALIDO");
-
+        byte[] comSenha = gerarPdfCriptografado("usuario");
+        byte[] soSenhaDeDono = gerarPdfCriptografado("");
         byte[] paginasDemais = gerarPdf(RenderizadorPdfContrato.MAX_PAGINAS + 1, PDRectangle.A4);
-        assertThatThrownBy(() -> renderizador.contarPaginas(paginasDemais))
-                .isInstanceOf(ValidacaoException.class)
-                .extracting("codigo")
-                .isEqualTo("CONTRATO_PDF_INVALIDO");
+
+        for (byte[] pdf : new byte[][]{corrompido, comSenha, soSenhaDeDono, paginasDemais}) {
+            assertThat(renderizador.contarPaginasOuNulo(pdf)).isNull();
+        }
+        assertThat(renderizador.contarPaginasOuNulo(gerarPdf(RenderizadorPdfContrato.MAX_PAGINAS, PDRectangle.A4)))
+                .isEqualTo(RenderizadorPdfContrato.MAX_PAGINAS);
+
+        for (byte[] pdf : new byte[][]{corrompido, comSenha, soSenhaDeDono}) {
+            assertThatThrownBy(() -> renderizador.renderizarPagina(pdf, 1))
+                    .isInstanceOf(ValidacaoException.class)
+                    .extracting("codigo")
+                    .isEqualTo("CONTRATO_PDF_INVALIDO");
+        }
+        assertThatThrownBy(() -> renderizador.renderizarPagina(paginasDemais, 1)).isInstanceOf(NaoEncontradoException.class);
+        assertThatThrownBy(() -> renderizador.renderizarPagina(paginasDemais, RenderizadorPdfContrato.MAX_PAGINAS + 1))
+                .isInstanceOf(NaoEncontradoException.class);
+        assertThat(RenderizadorPdfContrato.RENDERIZANDO.availablePermits()).isEqualTo(RenderizadorPdfContrato.VAGAS);
+    }
+
+    @Test
+    void semVagaResponde503PdfOcupadoEDevolveAsVagas() throws Exception {
+        byte[] pdf = gerarPdf(1, PDRectangle.A4);
+        RenderizadorPdfContrato.RENDERIZANDO.acquire(RenderizadorPdfContrato.VAGAS);
+        try {
+            assertThatThrownBy(() -> renderizador.renderizarPagina(pdf, 1))
+                    .isInstanceOfSatisfying(PdfOcupadoException.class, e -> {
+                        assertThat(e.getCodigo()).isEqualTo("PDF_OCUPADO");
+                        assertThat(e.getStatus().value()).isEqualTo(503);
+                    });
+        } finally {
+            RenderizadorPdfContrato.RENDERIZANDO.release(RenderizadorPdfContrato.VAGAS);
+        }
+
+        // Duas renderizações ao mesmo tempo cabem; depois delas as vagas voltam todas.
+        try (ExecutorService pool = Executors.newFixedThreadPool(RenderizadorPdfContrato.VAGAS)) {
+            List<Future<byte[]>> pngs = new ArrayList<>();
+            for (int i = 0; i < RenderizadorPdfContrato.VAGAS; i++) {
+                pngs.add(pool.submit(() -> renderizador.renderizarPagina(pdf, 1)));
+            }
+            for (Future<byte[]> png : pngs) {
+                assertThat(png.get(30, TimeUnit.SECONDS)).startsWith((byte) 0x89, (byte) 0x50, (byte) 0x4E, (byte) 0x47);
+            }
+        }
+        assertThat(RenderizadorPdfContrato.RENDERIZANDO.availablePermits()).isEqualTo(RenderizadorPdfContrato.VAGAS);
     }
 
     @Test
@@ -95,10 +132,11 @@ class RenderizadorPdfContratoTest {
         }
     }
 
-    private static byte[] gerarPdfCriptografado() throws IOException {
+    /** Senha de usuário vazia = só senha de dono (o PDF abre sem pedir senha, mas continua cifrado). */
+    private static byte[] gerarPdfCriptografado(String senhaDeUsuario) throws IOException {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             doc.addPage(new PDPage(PDRectangle.A4));
-            StandardProtectionPolicy policy = new StandardProtectionPolicy("dono", "usuario", new AccessPermission());
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("dono", senhaDeUsuario, new AccessPermission());
             policy.setEncryptionKeyLength(128);
             doc.protect(policy);
             doc.save(out);

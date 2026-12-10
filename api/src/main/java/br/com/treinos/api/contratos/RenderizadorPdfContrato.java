@@ -14,11 +14,15 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Valida e renderiza páginas de PDF de contrato em PNG para leitura embutida no app, usando Apache PDFBox 3.0.4 em memória
- * (nunca grava em disco nem loga dados do documento). Limita o documento a {@value #MAX_PAGINAS} páginas e ajusta o DPI caso uma
- * página tenha dimensões anômalas para manter a imagem dentro de {@value #MAX_AREA_PIXELS} pixels.
+ * Renderiza páginas de PDF de contrato em PNG para leitura embutida no app, usando Apache PDFBox 3.0.4 em memória (nunca grava em
+ * disco nem loga dados do documento). O upload não passa por aqui: aceita qualquer PDF; só a visualização embutida se limita a
+ * {@value #MAX_PAGINAS} páginas, sem senha e legível ({@link #contarPaginasOuNulo} nulo = sem visualização). Ajusta o DPI caso uma
+ * página tenha dimensões anômalas para manter a imagem dentro de {@value #MAX_AREA_PIXELS} pixels, e no máximo {@value #VAGAS} páginas
+ * renderizam ao mesmo tempo na API inteira (sem vaga em {@value #ESPERA_SEGUNDOS} s, 503 {@code PDF_OCUPADO} + {@code Retry-After}).
  */
 @Component
 public class RenderizadorPdfContrato {
@@ -27,29 +31,12 @@ public class RenderizadorPdfContrato {
     static final float DPI_PADRAO = 144f;
     private static final float DPI_MINIMO = 36f;
     static final long MAX_AREA_PIXELS = 16_000_000L;
+    static final int VAGAS = 2;
+    static final long ESPERA_SEGUNDOS = 2;
+    /** Uma página renderizada ocupa dezenas de MB de heap: o teto protege a API de todas as consultorias. */
+    static final Semaphore RENDERIZANDO = new Semaphore(VAGAS);
 
-    /** Valida o PDF (íntegro, sem senha, 1 a 40 páginas) e devolve o número de páginas. */
-    public int contarPaginas(byte[] pdf) {
-        if (pdf == null || pdf.length == 0) {
-            throw pdfInvalido();
-        }
-        try (PDDocument doc = Loader.loadPDF(pdf)) {
-            if (doc.isEncrypted()) {
-                throw pdfInvalido();
-            }
-            int paginas = doc.getNumberOfPages();
-            if (paginas < 1 || paginas > MAX_PAGINAS) {
-                throw pdfInvalido();
-            }
-            return paginas;
-        } catch (ValidacaoException e) {
-            throw e;
-        } catch (IOException | RuntimeException e) {
-            throw pdfInvalido();
-        }
-    }
-
-    /** Conta as páginas para exibição de metadado; devolve {@code null} se o arquivo legado não puder ser lido. */
+    /** Páginas para a visualização embutida; {@code null} = sem visualização (ilegível, com senha ou acima de {@value #MAX_PAGINAS}). */
     public Integer contarPaginasOuNulo(byte[] pdf) {
         if (pdf == null || pdf.length == 0) {
             return null;
@@ -59,13 +46,13 @@ public class RenderizadorPdfContrato {
                 return null;
             }
             int paginas = doc.getNumberOfPages();
-            return paginas >= 1 ? paginas : null;
+            return paginas >= 1 && paginas <= MAX_PAGINAS ? paginas : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    /** Renderiza uma página (base 1) em PNG; página fora do intervalo responde 404. */
+    /** Renderiza uma página (base 1) em PNG; página fora do intervalo responde 404, PDF sem visualização 422. */
     public byte[] renderizarPagina(byte[] pdf, int pagina) {
         if (pagina < 1 || pagina > MAX_PAGINAS) {
             throw paginaNaoEncontrada();
@@ -73,6 +60,22 @@ public class RenderizadorPdfContrato {
         if (pdf == null || pdf.length == 0) {
             throw pdfInvalido();
         }
+        try {
+            if (!RENDERIZANDO.tryAcquire(ESPERA_SEGUNDOS, TimeUnit.SECONDS)) {
+                throw new PdfOcupadoException();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new PdfOcupadoException();
+        }
+        try {
+            return renderizar(pdf, pagina);
+        } finally {
+            RENDERIZANDO.release();
+        }
+    }
+
+    private static byte[] renderizar(byte[] pdf, int pagina) {
         try (PDDocument doc = Loader.loadPDF(pdf)) {
             if (doc.isEncrypted()) {
                 throw pdfInvalido();
@@ -83,7 +86,9 @@ public class RenderizadorPdfContrato {
             }
             PDRectangle box = doc.getPage(pagina - 1).getCropBox();
             float dpi = calcularDpiSeguro(box);
-            BufferedImage imagem = new PDFRenderer(doc).renderImageWithDPI(pagina - 1, dpi);
+            PDFRenderer renderer = new PDFRenderer(doc);
+            renderer.setSubsamplingAllowed(true);
+            BufferedImage imagem = renderer.renderImageWithDPI(pagina - 1, dpi);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             if (!ImageIO.write(imagem, "png", out)) {
                 throw pdfInvalido();

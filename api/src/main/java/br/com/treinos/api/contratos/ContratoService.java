@@ -161,7 +161,7 @@ public class ContratoService {
             if (!problemas.isEmpty()) {
                 throw new ValidacaoException("Confira os dados do contrato.", "CONTRATO_INVALIDO", problemas);
             }
-            renderizadorPdf.contarPaginas(pdf);
+            // Páginas, senha e legibilidade não recusam o upload: só tiram a visualização embutida (paginasPdf nulo no detalhe).
             if (r.contratacaoId() != null) {
                 preenchimento.exigirContratacao(aluno, r.contratacaoId());
             }
@@ -189,8 +189,10 @@ public class ContratoService {
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoService::contratoNaoEncontrado);
     }
 
-    /** Página do PDF renderizada em PNG para leitura embutida no app. */
-    @Transactional(readOnly = true)
+    /**
+     * Página do PDF renderizada em PNG para leitura embutida no app. Sem transação de propósito: cada consulta tem a sua, e a espera
+     * pela vaga e a renderização não seguram conexão do banco.
+     */
     public byte[] paginaPdf(UUID id, int pagina) {
         return renderizadorPdf.renderizarPagina(arquivo(id), pagina);
     }
@@ -391,16 +393,17 @@ public class ContratoService {
     // ---- ler ----
 
     /**
-     * Visão geral de contratos da consultoria ({@code Negócio › Contratos}), isolada por {@code @TenantId}.
-     * Ordena {@code PENDENTE} primeiro (menor {@code prazoAte} primeiro, nulos por último), depois {@code geradoEm DESC}.
+     * Visão geral de contratos da consultoria ({@code Negócio › Contratos}), isolada por {@code @TenantId}, pela projeção sem o
+     * texto do contrato (até 200 mil caracteres cada). Ordena {@code PENDENTE} primeiro (menor {@code prazoAte} primeiro, nulos por
+     * último), depois {@code geradoEm DESC}.
      */
     @Transactional(readOnly = true)
     public List<ContratoConsultoriaResumo> listarDaConsultoria(Situacao situacao, String busca) {
-        List<ContratoAluno> lista = situacao == null ? contratos.findAll() : contratos.findBySituacao(situacao);
+        List<ContratoAlunoRepository.Listado> lista = situacao == null ? contratos.listarSemTexto() : contratos.listarSemTexto(situacao);
         if (lista.isEmpty()) {
             return List.of();
         }
-        Set<UUID> alunoIds = lista.stream().map(ContratoAluno::getAlunoId).collect(Collectors.toSet());
+        Set<UUID> alunoIds = lista.stream().map(ContratoAlunoRepository.Listado::getAlunoId).collect(Collectors.toSet());
         Set<UUID> visiveis = alunosDoEscopo.alcancaveis(alunoIds);
         if (visiveis.isEmpty()) {
             return List.of();
@@ -410,12 +413,12 @@ public class ContratoService {
             nomesPorAluno.put(a.getId(), a.getNome());
         }
         String termo = busca == null ? "" : Buscas.semAcento(busca);
-        Comparator<ContratoAluno> ordem = Comparator
-                .comparingInt((ContratoAluno c) -> c.getSituacao() == Situacao.PENDENTE ? 0 : 1)
+        Comparator<ContratoAlunoRepository.Listado> ordem = Comparator
+                .comparingInt((ContratoAlunoRepository.Listado c) -> c.getSituacao() == Situacao.PENDENTE ? 0 : 1)
                 .thenComparing(c -> c.getSituacao() == Situacao.PENDENTE ? c.getPrazoAte() : null,
                         Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(ContratoAluno::getGeradoEm, Comparator.reverseOrder())
-                .thenComparing(ContratoAluno::getId, Comparator.reverseOrder());
+                .thenComparing(ContratoAlunoRepository.Listado::getGeradoEm, Comparator.reverseOrder())
+                .thenComparing(ContratoAlunoRepository.Listado::getId, Comparator.reverseOrder());
         return lista.stream()
                 .filter(c -> visiveis.contains(c.getAlunoId()))
                 .filter(c -> termo.isEmpty()

@@ -52,6 +52,9 @@ public class LayoutEnvioService {
     static final int ASSUNTO_MAXIMO = 200;
     static final int CONTEUDO_WHATSAPP_MAXIMO = 4_096;
     static final int CONTEUDO_LONGO_MAXIMO = 50_000;
+    /** Teto do texto bruto antes de sanitizar ou renderizar: folga para a marcação que o sanitizador tira. */
+    static final int CONTEUDO_BRUTO_MAXIMO = 2 * CONTEUDO_LONGO_MAXIMO;
+    private static final String MENSAGEM_CONTEUDO_LONGO = "O conteúdo pode ter até 50.000 caracteres.";
 
     private static final Pattern NOME_MODELO_META = Pattern.compile("^[a-z0-9_]{1,512}$");
     private static final Pattern IDIOMA_MODELO_META = Pattern.compile("^[a-z]{2,3}(_[A-Z]{2})?$");
@@ -226,6 +229,9 @@ public class LayoutEnvioService {
         if (r == null || r.tipoEnvio() == null) {
             problemas.add(new ApiError.FieldError("tipoEnvio", "Informe o canal de envio."));
         }
+        if (r != null && brutoGrandeDemais(r.conteudo())) {
+            problemas.add(new ApiError.FieldError("conteudo", MENSAGEM_CONTEUDO_LONGO));
+        }
         if (!problemas.isEmpty()) {
             throw new ValidacaoException("Confira os dados da pré-visualização.", "LAYOUT_INVALIDO", problemas);
         }
@@ -378,8 +384,11 @@ public class LayoutEnvioService {
                         }
                     }
                 }
-                conteudo = SanitizadorHtmlRico.sanitizar(r.conteudo(), true);
-                if (conteudo == null || conteudo.isBlank()) {
+                boolean brutoGrande = brutoGrandeDemais(r.conteudo());
+                conteudo = brutoGrande ? "" : SanitizadorHtmlRico.sanitizar(r.conteudo(), true);
+                if (brutoGrande) {
+                    problemas.add(new ApiError.FieldError("conteudo", MENSAGEM_CONTEUDO_LONGO));
+                } else if (conteudo.isBlank()) {
                     problemas.add(new ApiError.FieldError("conteudo", "Escreva o conteúdo do e-mail."));
                 } else if (conteudo.length() > CONTEUDO_LONGO_MAXIMO) {
                     problemas.add(new ApiError.FieldError("conteudo",
@@ -393,8 +402,11 @@ public class LayoutEnvioService {
                 }
             }
             case IMPRESSAO -> {
-                conteudo = SanitizadorHtmlRico.sanitizar(r.conteudo(), false);
-                if (conteudo == null || conteudo.isBlank()) {
+                boolean brutoGrande = brutoGrandeDemais(r.conteudo());
+                conteudo = brutoGrande ? "" : SanitizadorHtmlRico.sanitizar(r.conteudo(), false);
+                if (brutoGrande) {
+                    problemas.add(new ApiError.FieldError("conteudo", MENSAGEM_CONTEUDO_LONGO));
+                } else if (conteudo.isBlank()) {
                     problemas.add(new ApiError.FieldError("conteudo", "Escreva o conteúdo do documento."));
                 } else if (conteudo.length() > CONTEUDO_LONGO_MAXIMO) {
                     problemas.add(new ApiError.FieldError("conteudo",
@@ -457,6 +469,11 @@ public class LayoutEnvioService {
         boolean padrao = ativo && r.padrao();
         return new DadosValidados(nome, tipoLayout, tipoEnvio, assunto, conteudo, metaModeloNome, metaModeloIdioma,
                 metaVariaveis, ativo, padrao);
+    }
+
+    /** Recusa antes de sanitizar: o custo do sanitizador cresce com o texto bruto, não com o que sobra dele. */
+    private static boolean brutoGrandeDemais(String bruto) {
+        return bruto != null && bruto.length() > CONTEUDO_BRUTO_MAXIMO;
     }
 
     private static String mensagemTagsDesconhecidas(int quantidade) {

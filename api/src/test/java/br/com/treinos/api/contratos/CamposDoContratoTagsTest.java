@@ -52,6 +52,20 @@ class CamposDoContratoTagsTest {
     }
 
     @Test
+    void modeloDeTextoPuroGuardaOValorLiteralMesmoComTag() {
+        String modeloTexto = "Contratante: #ALUNO.NOME#, plano {plano}.";
+        assertThat(SanitizadorHtmlContrato.pareceHtml(modeloTexto)).isFalse();
+
+        assertThat(CamposDoContrato.preencher(modeloTexto, Map.of(Campo.ALUNO_NOME, "Ana <b>", Campo.PLANO, "Mensal > 3 & Cia")))
+                .isEqualTo("Contratante: Ana <b>, plano Mensal > 3 & Cia.");
+
+        // Um valor com cara de HTML não muda o caminho: o modelo é que decide, antes de trocar as tags.
+        String link = "<a/href=\"https://x\">y</a>";
+        assertThat(CamposDoContrato.preencher(modeloTexto, Map.of(Campo.ALUNO_NOME, link)))
+                .isEqualTo("Contratante: " + link + ", plano {plano}.");
+    }
+
+    @Test
     void sanitizadorPreservaFormatacaoSeguraERemoveScriptsEAtributosPerigosos() {
         String bruto = "<h1 data-align=\"center\" onclick=\"evil()\">Contrato</h1>"
                 + "<p data-align=\"right\" style=\"color:red\">Olá <strong>#ALUNO.NOME#</strong> e <em>equipe</em></p>"

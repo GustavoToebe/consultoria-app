@@ -86,31 +86,44 @@ CREATE UNIQUE INDEX ux_layout_envio_padrao ON public.layout_envio (consultoria_i
     WHERE padrao = true AND ativo = true;
 
 -- 3. Migração de inscricao_modelo_mensagem -> layout_envio e remoção da estrutura antiga da V045.
-INSERT INTO public.layout_envio (
-    id, consultoria_id, nome, tipo_layout, tipo_envio, assunto, conteudo, ativo, padrao, versao, criado_em, atualizado_em
-)
-SELECT
-    m.id,
-    m.consultoria_id,
-    m.nome,
-    'INTERESSADO',
-    'WHATSAPP',
-    NULL,
-    replace(
-        replace(
-            replace(m.texto, '{primeiro_nome}', '#PESSOA.PRIMEIRO_NOME#'),
-            '{consultoria}', '#CONSULTORIA.NOME#'
-        ),
-        '{plano}', '#PROPOSTA.PLANO#'
-    ),
-    true,
-    (row_number() OVER (PARTITION BY m.consultoria_id ORDER BY m.ordem ASC, m.criado_em ASC, m.id ASC) = 1),
-    m.versao,
-    m.criado_em,
-    m.atualizado_em
-FROM public.inscricao_modelo_mensagem m
-WHERE btrim(m.nome) <> ''
-ON CONFLICT DO NOTHING;
+--    Nenhuma linha se perde: nome em branco vira 'Modelo de mensagem' e nome que colide (sem diferença de caixa, como o
+--    ux_layout_envio_nome) ganha " (2)", " (3)"... O padrão INTERESSADO é escolhido depois, entre as linhas copiadas.
+--    Só {primeiro_nome}, {consultoria} e {plano} são convertidos; qualquer outro marcador (ou outra caixa) fica cru no texto.
+DO $$
+declare
+ m record;
+ base text;
+ n int;
+begin
+ for m in select * from public.inscricao_modelo_mensagem order by consultoria_id, ordem, criado_em, id loop
+   base := coalesce(nullif(btrim(m.nome), ''), 'Modelo de mensagem');
+   n := 1;
+   loop
+     insert into public.layout_envio (
+         id, consultoria_id, nome, tipo_layout, tipo_envio, assunto, conteudo, ativo, padrao, versao, criado_em, atualizado_em)
+     values (
+         m.id, m.consultoria_id, case when n = 1 then base else base || ' (' || n || ')' end, 'INTERESSADO', 'WHATSAPP', null,
+         replace(replace(replace(m.texto,
+             '{primeiro_nome}', '#PESSOA.PRIMEIRO_NOME#'),
+             '{consultoria}', '#CONSULTORIA.NOME#'),
+             '{plano}', '#PROPOSTA.PLANO#'),
+         true, false, m.versao, m.criado_em, m.atualizado_em)
+     on conflict (consultoria_id, lower(nome)) do nothing;
+     exit when found;
+     n := n + 1;
+   end loop;
+ end loop;
+end $$;
+
+UPDATE public.layout_envio l
+SET padrao = true
+FROM (
+    SELECT DISTINCT ON (m.consultoria_id) m.id
+    FROM public.inscricao_modelo_mensagem m
+    JOIN public.layout_envio e ON e.id = m.id
+    ORDER BY m.consultoria_id, m.ordem, m.criado_em, m.id
+) p
+WHERE l.id = p.id;
 
 DROP TRIGGER IF EXISTS consultoria_modelos_mensagem_inscricao ON public.consultoria;
 DROP FUNCTION IF EXISTS public.consultoria_modelos_mensagem_inscricao();
@@ -175,18 +188,22 @@ CREATE TRIGGER consultoria_layouts_padrao AFTER INSERT ON public.consultoria
 SELECT public.criar_layouts_padrao_consultoria(id) FROM public.consultoria;
 
 -- 5. Evolução de contrato_modelo e contrato_aluno (sem alterar contrato_aluno.texto para preservar sha256).
+--    CHECKs novos entram NOT VALID e são validados em seguida, sem UPDATE nos dados.
 ALTER TABLE public.contrato_modelo DROP CONSTRAINT ck_contrato_modelo_texto;
 ALTER TABLE public.contrato_modelo ADD CONSTRAINT ck_contrato_modelo_texto
-    CHECK (char_length(texto) BETWEEN 1 AND 100000);
+    CHECK (char_length(texto) BETWEEN 1 AND 100000) NOT VALID;
+ALTER TABLE public.contrato_modelo VALIDATE CONSTRAINT ck_contrato_modelo_texto;
 
-ALTER TABLE public.contrato_modelo ADD COLUMN modalidade_sugerida varchar(30)
-    CONSTRAINT ck_contrato_modelo_modalidade_sugerida CHECK (
-        modalidade_sugerida IS NULL OR modalidade_sugerida IN ('RECORRENTE', 'PARCELADO_FIXO', 'SALDO_ABERTO', 'AVISTA')
-    );
+ALTER TABLE public.contrato_modelo ADD COLUMN modalidade_sugerida varchar(30);
+ALTER TABLE public.contrato_modelo ADD CONSTRAINT ck_contrato_modelo_modalidade_sugerida CHECK (
+    modalidade_sugerida IS NULL OR modalidade_sugerida IN ('RECORRENTE', 'PARCELADO_FIXO', 'SALDO_ABERTO', 'AVISTA')
+) NOT VALID;
+ALTER TABLE public.contrato_modelo VALIDATE CONSTRAINT ck_contrato_modelo_modalidade_sugerida;
 
 ALTER TABLE public.contrato_aluno DROP CONSTRAINT ck_contrato_texto_so_no_modelo;
 ALTER TABLE public.contrato_aluno ADD CONSTRAINT ck_contrato_texto_so_no_modelo CHECK (
     (origem = 'MODELO'
         AND ((texto IS NOT NULL AND char_length(texto) BETWEEN 1 AND 200000)
             OR (texto IS NULL AND apagado_em IS NOT NULL)))
-    OR (origem = 'PDF' AND texto IS NULL AND modelo_id IS NULL));
+    OR (origem = 'PDF' AND texto IS NULL AND modelo_id IS NULL)) NOT VALID;
+ALTER TABLE public.contrato_aluno VALIDATE CONSTRAINT ck_contrato_texto_so_no_modelo;

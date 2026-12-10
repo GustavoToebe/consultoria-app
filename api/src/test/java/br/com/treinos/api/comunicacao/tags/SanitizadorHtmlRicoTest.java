@@ -2,7 +2,10 @@ package br.com.treinos.api.comunicacao.tags;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class SanitizadorHtmlRicoTest {
 
@@ -98,4 +101,57 @@ class SanitizadorHtmlRicoTest {
         assertThat(saidaScript).doesNotContain("<script").doesNotContain("</script>");
         assertThat(saidaImg).doesNotContain("<img").contains("&gt;");
     }
+
+    // ---- Entrada patológica: tem de terminar rápido (o custo era quadrático) e sair segura ----
+
+    @Test
+    void muitosMenorQueSemFechamentoViramTextoEscapadoRapido() {
+        String saida = assertTimeout(LIMITE, () -> SanitizadorHtmlRico.sanitizar("<".repeat(200_000), false));
+        assertThat(saida).isEqualTo("&lt;".repeat(200_000));
+
+        String comP = assertTimeout(LIMITE, () -> SanitizadorHtmlRico.sanitizar("<p".repeat(100_000), false));
+        assertThat(comP).isEqualTo("&lt;p".repeat(100_000));
+    }
+
+    @Test
+    void fechamentoSoDentroDeAspasNaoFicaQuadratico() {
+        String saida = assertTimeout(LIMITE, () -> SanitizadorHtmlRico.sanitizar("<".repeat(200_000) + "\">", false));
+        assertThat(saida).isEqualTo("&lt;".repeat(200_000) + "\"&gt;");
+
+        String aspasSimples = assertTimeout(LIMITE, () -> SanitizadorHtmlRico.sanitizar("<p '".repeat(60_000), true));
+        assertThat(aspasSimples).doesNotContain("<");
+    }
+
+    @Test
+    void muitasTagsDescartadasNaoRecalculamOTextoInteiro() {
+        String saida = assertTimeout(LIMITE, () ->
+                SanitizadorHtmlRico.sanitizar("<SCRIPT>alert(1)</script>".repeat(20_000) + "<p>fim</p>", false));
+        assertThat(saida).isEqualTo("<p>fim</p>");
+    }
+
+    @Test
+    void pilhaDeTagsAbertasParaEm64() {
+        String saida = SanitizadorHtmlRico.sanitizar("<b>".repeat(100) + "texto" + "</b>".repeat(100), false);
+        assertThat(saida).isEqualTo("<b>".repeat(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA) + "texto"
+                + "</b>".repeat(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA));
+
+        String links = SanitizadorHtmlRico.sanitizar("<a href=\"https://exemplo.app\">x".repeat(100), true);
+        assertThat(links.split("<a ", -1)).hasSize(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA + 1);
+        assertThat(links.split("</a>", -1)).hasSize(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA + 1);
+
+        String fundo = assertTimeout(LIMITE, () ->
+                SanitizadorHtmlRico.sanitizar("<p>".repeat(100_000) + "</b>".repeat(100_000), false));
+        assertThat(fundo).isEqualTo("<p>".repeat(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA)
+                + "</p>".repeat(SanitizadorHtmlRico.PROFUNDIDADE_MAXIMA));
+    }
+
+    @Test
+    void pareceHtmlNaoFicaQuadraticoEMantemOsCasosComuns() {
+        boolean parece = assertTimeout(LIMITE, () -> SanitizadorHtmlRico.pareceHtml("<p ".repeat(70_000)));
+        assertThat(parece).isFalse();
+        assertThat(SanitizadorHtmlRico.pareceHtml("Texto <p class=\"x\">com atributo</p>")).isTrue();
+        assertThat(SanitizadorHtmlRico.pareceHtml("Linha<br />Linha")).isTrue();
+    }
+
+    private static final Duration LIMITE = Duration.ofSeconds(3);
 }

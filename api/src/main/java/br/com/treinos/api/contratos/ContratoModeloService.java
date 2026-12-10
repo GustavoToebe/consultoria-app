@@ -32,6 +32,7 @@ public class ContratoModeloService {
 
     static final int NOME_MAXIMO = 80;
     static final int TEXTO_MAXIMO = 100_000;
+    static final int TEXTO_BRUTO_MAXIMO = 2 * TEXTO_MAXIMO;
     private static final Set<String> MODALIDADES_ACEITAS = Set.of("RECORRENTE", "PARCELADO_FIXO", "SALDO_ABERTO", "AVISTA");
     private static final UUID NINGUEM = new UUID(0L, 0L);
 
@@ -150,11 +151,15 @@ public class ContratoModeloService {
         } else if (nome.length() > NOME_MAXIMO) {
             problemas.add(new ApiError.FieldError("nome", "O nome pode ter até " + NOME_MAXIMO + " caracteres."));
         }
-        String texto = r.texto() == null ? "" : TextoDoContrato.normalizar(r.texto());
+        // Recusa o bruto antes de normalizar e sanitizar: o custo cresce com ele, não com o que sobra.
+        boolean brutoGrande = r.texto() != null && r.texto().length() > TEXTO_BRUTO_MAXIMO;
+        String texto = (r.texto() == null || brutoGrande) ? "" : TextoDoContrato.normalizar(r.texto());
         if (SanitizadorHtmlContrato.pareceHtml(texto)) {
             texto = SanitizadorHtmlContrato.sanitizar(texto);
         }
-        if (texto.isBlank()) {
+        if (brutoGrande) {
+            problemas.add(new ApiError.FieldError("texto", "O texto pode ter até 100.000 caracteres."));
+        } else if (texto.isBlank()) {
             problemas.add(new ApiError.FieldError("texto", "Escreva o texto do contrato."));
         } else if (texto.length() > TEXTO_MAXIMO) {
             problemas.add(new ApiError.FieldError("texto", "O texto pode ter até 100.000 caracteres."));

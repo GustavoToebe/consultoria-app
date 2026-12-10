@@ -29,8 +29,12 @@ public final class SanitizadorHtmlRico {
             "script", "style", "iframe", "object", "embed", "svg"
     );
 
+    /** Teto de tags abertas ao mesmo tempo; a tag de abertura além dele é descartada (o conteúdo fica), como as fora da lista. */
+    static final int PROFUNDIDADE_MAXIMA = 64;
+
+    // Possessivo e parando no próximo '<': sem isso, "<p " repetido sem '>' custa tempo quadrático no find().
     private static final Pattern PADRAO_PARECE_HTML = Pattern.compile(
-            "<(?:p|br|strong|b|em|i|u|s|h[1-3]|ul|ol|li|blockquote|hr|a|div|span)(?:\\s[^>]*)?/?>",
+            "<(?:p|br|strong|b|em|i|u|s|h[1-3]|ul|ol|li|blockquote|hr|a|div|span)(?:\\s[^<>]*+)?/?>",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -53,6 +57,8 @@ public final class SanitizadorHtmlRico {
         Deque<String> abertas = new ArrayDeque<>();
         int i = 0;
         int n = htmlBruto.length();
+        String minusculo = null;
+        byte[] semFim = null;
 
         while (i < n) {
             int lt = htmlBruto.indexOf('<', i);
@@ -78,7 +84,10 @@ public final class SanitizadorHtmlRico {
                 continue;
             }
 
-            int fimTag = encontrarFimDaTag(htmlBruto, lt);
+            if (semFim == null) {
+                semFim = new byte[n];
+            }
+            int fimTag = encontrarFimDaTag(htmlBruto, lt, semFim);
             if (fimTag < 0) {
                 // '<' solto sem fechamento: trata como texto escapado
                 saida.append("&lt;");
@@ -117,7 +126,10 @@ public final class SanitizadorHtmlRico {
             // Descarta conteúdo completo de tags perigosas (script, style, iframe, object, embed, svg)
             if (!fechamento && TAGS_DESCARTAR_CONTEUDO.contains(nomeTag)) {
                 if (!autoFechamento) {
-                    i = pularAteFechamento(htmlBruto, i, nomeTag);
+                    if (minusculo == null) {
+                        minusculo = minusculasAscii(htmlBruto);
+                    }
+                    i = pularAteFechamento(htmlBruto, minusculo, i, nomeTag);
                 }
                 continue;
             }
@@ -138,7 +150,7 @@ public final class SanitizadorHtmlRico {
             }
 
             if ("a".equals(nomeTag)) {
-                if (!permitirLinksHttps) {
+                if (!permitirLinksHttps || abertas.size() >= PROFUNDIDADE_MAXIMA) {
                     continue;
                 }
                 Map<String, String> attrs = extrairAtributos(atributosBrutos);
@@ -153,7 +165,7 @@ public final class SanitizadorHtmlRico {
                 continue;
             }
 
-            if (TAGS_PERMITIDAS.contains(nomeTag)) {
+            if (TAGS_PERMITIDAS.contains(nomeTag) && (autoFechamento || abertas.size() < PROFUNDIDADE_MAXIMA)) {
                 saida.append('<').append(nomeTag);
                 if (TAGS_COM_ALINHAMENTO.contains(nomeTag)) {
                     Map<String, String> attrs = extrairAtributos(atributosBrutos);
@@ -194,9 +206,18 @@ public final class SanitizadorHtmlRico {
         }
     }
 
-    private static int encontrarFimDaTag(String html, int inicioLt) {
+    /**
+     * Posição do '>' que fecha a tag (fora de aspas) ou -1. {@code semFim} guarda, por posição, os estados de aspas a partir dos
+     * quais uma busca anterior já chegou ao fim sem achar o '>': a continuação é a mesma, então a busca para ali. Cada par
+     * (posição, estado) é percorrido no máximo uma vez, o que mantém linear um texto com milhares de '<' sem fechamento.
+     */
+    private static int encontrarFimDaTag(String html, int inicioLt, byte[] semFim) {
         char aspa = 0;
-        for (int i = inicioLt + 1; i < html.length(); i++) {
+        int i = inicioLt + 1;
+        for (; i < html.length(); i++) {
+            if ((semFim[i] & estadoDaAspa(aspa)) != 0) {
+                break;
+            }
             char c = html.charAt(i);
             if (aspa != 0) {
                 if (c == aspa) {
@@ -210,11 +231,38 @@ public final class SanitizadorHtmlRico {
                 }
             }
         }
+        // Falhou: refaz o trecho percorrido marcando cada (posição, estado) como sem fim.
+        aspa = 0;
+        for (int j = inicioLt + 1; j < i; j++) {
+            semFim[j] = (byte) (semFim[j] | estadoDaAspa(aspa));
+            char c = html.charAt(j);
+            if (aspa != 0) {
+                if (c == aspa) {
+                    aspa = 0;
+                }
+            } else if (c == '"' || c == '\'') {
+                aspa = c;
+            }
+        }
         return -1;
     }
 
-    private static int pularAteFechamento(String html, int inicio, String nomeTag) {
-        String lower = html.toLowerCase(Locale.ROOT);
+    private static byte estadoDaAspa(char aspa) {
+        return aspa == 0 ? (byte) 1 : aspa == '\'' ? (byte) 2 : (byte) 4;
+    }
+
+    /** Minúsculas só em A-Z: mantém o comprimento (toLowerCase pode crescer, ex.: 'İ'), então os índices batem com o original. */
+    private static String minusculasAscii(String texto) {
+        char[] cs = texto.toCharArray();
+        for (int k = 0; k < cs.length; k++) {
+            if (cs[k] >= 'A' && cs[k] <= 'Z') {
+                cs[k] = (char) (cs[k] + ('a' - 'A'));
+            }
+        }
+        return new String(cs);
+    }
+
+    private static int pularAteFechamento(String html, String lower, int inicio, String nomeTag) {
         String alvo = "</" + nomeTag;
         int pos = inicio;
         while (pos < html.length()) {

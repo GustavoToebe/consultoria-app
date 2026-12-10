@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,7 +16,27 @@ public interface ContratoAlunoRepository extends JpaRepository<ContratoAluno, UU
 
     List<ContratoAluno> findByAlunoIdOrderByGeradoEmDescIdDesc(UUID alunoId);
 
-    List<ContratoAluno> findBySituacao(ContratoAluno.Situacao situacao);
+    /** O que a lista da consultoria mostra, sem o texto do contrato (até 200 mil caracteres) nem as evidências. */
+    interface Listado {
+        UUID getId();
+        UUID getAlunoId();
+        String getTitulo();
+        ContratoAluno.Origem getOrigem();
+        ContratoAluno.Signatario getSignatario();
+        ContratoAluno.Situacao getSituacao();
+        Instant getGeradoEm();
+        Instant getPrazoAte();
+        Instant getAssinadoEm();
+    }
+
+    String LISTADO = "select c.id as id, c.alunoId as alunoId, c.titulo as titulo, c.origem as origem, c.signatario as signatario,"
+            + " c.situacao as situacao, c.geradoEm as geradoEm, c.prazoAte as prazoAte, c.assinadoEm as assinadoEm from ContratoAluno c";
+
+    @Query(LISTADO)
+    List<Listado> listarSemTexto();
+
+    @Query(LISTADO + " where c.situacao = :situacao")
+    List<Listado> listarSemTexto(ContratoAluno.Situacao situacao);
 
     Optional<ContratoAluno> findByPedidoId(UUID pedidoId);
 

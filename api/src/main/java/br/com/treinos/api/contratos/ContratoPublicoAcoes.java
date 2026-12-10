@@ -94,8 +94,7 @@ public class ContratoPublicoAcoes {
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoPublicoAcoes::linkInvalido);
     }
 
-    /** Página do PDF do contrato público renderizada em PNG, só com o CPF conferido. */
-    @Transactional(readOnly = true)
+    /** Página do PDF do contrato público, só com o CPF conferido. Sem transação: a espera pela vaga e a renderização não seguram conexão. */
     public byte[] paginaPdf(String hash, String cpf, Integer pagina) {
         byte[] pdf = arquivo(hash, cpf);
         if (pagina == null) {

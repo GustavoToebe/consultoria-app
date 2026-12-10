@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Página pública do contrato do responsável (sem login): o código do link vai só no corpo, nunca no caminho (log de acesso, histórico,
  * prévia de link). O link sozinho mostra a marca e o título; texto, PDF e assinatura exigem o CPF do responsável. Com
  * {@code TREINOS_CONTRATOS_HABILITADO=false} responde 503 {@code CONTRATOS_INDISPONIVEL} ({@link ExigeContratos}). Limite por IP nas quatro
- * rotas e erros de CPF por IP e por código (429 + {@code Retry-After}).
+ * rotas (as páginas do PDF têm balde à parte) e erros de CPF por IP e por código (429 + {@code Retry-After}).
  */
 @RestController
 @ExigeContratos
@@ -58,11 +58,14 @@ public class ContratoPublicoController {
         return ContratoController.pdf(contratos.arquivo(r.codigo(), r.cpf(), http.getRemoteAddr()));
     }
 
-    /** Página do PDF renderizada em PNG para leitura embutida na página pública, só com o CPF conferido. */
+    /**
+     * Página do PDF renderizada em PNG para leitura embutida na página pública, só com o CPF conferido. Balde próprio
+     * ({@code contrato-pagina-ip}): ler um PDF longo não esgota o de consultar e assinar.
+     */
     @PreAuthorize("permitAll()")
     @PostMapping("/pagina")
     public ResponseEntity<byte[]> pagina(@RequestBody PaginaContratoPublicoRequest r, HttpServletRequest http) {
-        limite.contratoPublico(http.getRemoteAddr());
+        limite.contratoPagina(http.getRemoteAddr());
         return ContratoController.png(contratos.paginaPdf(r.codigo(), r.cpf(), r.pagina(), http.getRemoteAddr()));
     }
 

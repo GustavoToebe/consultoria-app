@@ -84,8 +84,7 @@ public class ContratoDoAlunoService {
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoDoAlunoService::naoEncontrado);
     }
 
-    /** Página do PDF do próprio aluno renderizada em PNG. */
-    @Transactional(readOnly = true)
+    /** Página do PDF do próprio aluno renderizada em PNG. Sem transação: a espera pela vaga e a renderização não seguram conexão. */
     public byte[] paginaPdf(UUID alunoId, UUID id, int pagina) {
         return renderizadorPdf.renderizarPagina(arquivo(alunoId, id), pagina);
     }
