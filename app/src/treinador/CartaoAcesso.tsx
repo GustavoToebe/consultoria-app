@@ -12,7 +12,7 @@ import type { AlunoDetalhe, ConviteGerado } from '../api/tipos';
 import { seloDoAcesso } from '../dominio/cadastroDoAluno';
 import {
   acessoPorEmail, acoesDoAcesso, ehFinanceiroIndisponivel, linkDeAcessoNoWhatsApp, MENSAGEM_FINANCEIRO_INDISPONIVEL, mensagemDeAcessoNoWhatsApp,
-  MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_SEM_ACESSO, notaDoAcessoDesativado, ROTULO_DA_SENHA, temAcoesNoMenu, TEXTO_NUNCA_PAUSA,
+  MOTIVO_SEM_TELEFONE_PARA_ENVIAR, motivoDoAcesso, NOTA_DA_SENHA_NAO_CRIADA, NOTA_SEM_ACESSO, notaDoAcessoDesativado, ROTULO_DA_SENHA, temAcoesNoMenu, TEXTO_NUNCA_PAUSA,
   textoDoEmailAlterado, textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from '../dominio/acessoAoApp';
 import { dataHoraParaTela } from '../dominio/formatos';
@@ -43,7 +43,7 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * invalida o anterior) ou o treinador define e-mail e senha provisória. Com conta: "Definir nova senha" troca a senha
  * (e o e-mail de login, se mudou) e encerra as sessões do aluno. A senha provisória o aluno troca no primeiro login; ela
  * e o código do convite só aparecem nesta tela, uma vez. Desde 24/11 (`docs/planos/ficha-acesso-ao-app.md`) é uma
- * `ListaDeDados` (Situação, Convite só sem conta, E-mail de acesso, Último login de `dominio/acessoAoApp`, Senha) com as
+ * `ListaDeDados` (Situação, Convite, E-mail de acesso, Último login de `dominio/acessoAoApp`, Senha) com as
  * ações na coluna da direita, todas secundárias; o cabeçalho fica só com o título. Ações só com `ALUNO_CONVITE` e aluno
  * ativo e não anonimizado. Desde 25/11 (`docs/planos/ajustes-da-tarde-25-11.md`, D3): "Alterar e-mail" na linha do e-mail
  * (folha `FolhaAlterarEmailDeAcesso`). Desde 26/11 (`docs/planos/pausar-acesso-por-atraso.md`): um cartão e um selo para
@@ -57,11 +57,13 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * Desde 04/12 (D5 de `docs/planos/onboarding-otp-anamnese-04-12.md`): o aluno com e-mail ganha a conta sem senha e entra pelo
  * código do e-mail. Conta liberada mostra "Acesso liberado" com a forma de entrar na nota (`dominio/acessoAoApp.acessoPorEmail`)
  * e "Enviar acesso no WhatsApp" (mensagem pronta; sem telefone, desabilitado com o motivo, e "Copiar mensagem de acesso"); a
- * senha provisória e o link de convite viram contingência no ⋯ (o convite só para conta ainda sem senha). Sem conta, a nota
+ * senha provisória e o convite viram contingência (o convite só para conta ainda sem senha). Sem conta, a nota
  * diz o caminho (e-mail do cadastro, convite ou senha provisória) e "Cadastrar e-mail"/"Corrigir e-mail" abre a ficha editando.
  * Desde 05/12: a senha volta para a linha Senha ("Definir senha provisória" sem senha, "Definir nova senha" com ela), o ⋯ fica
- * com o convite (só conta sem senha), a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e
- * "Enviar acesso no WhatsApp" e "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`).
+ * com a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e "Enviar acesso no WhatsApp" e
+ * "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`). Desde 10/12 a linha Convite ("Gerar
+ * convite", com o código e o link no destaque) vale também para a conta liberada ainda sem senha (`acoes.conviteNaLinha`; saiu do
+ * ⋯, onde o treinador não achava o convite), e "Senha: não criada" diz na nota que ninguém criou senha.
  */
 export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void;
@@ -187,7 +189,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   const naConta = comAcoes && aluno.temAcesso && motivo !== 'MANUAL';
   const notaDoMotivo = motivo && podeAgir ? notaDoAcessoDesativado(motivo, aluno.acessoDesativadoEm) : undefined;
   const pausaAutomatica = acoes.pausaAutomatica;
-  // O ⋯ só com item (05/12): a senha saiu dele; o convite fica só para a conta sem senha.
+  // O ⋯ só com item (05/12): a senha saiu dele; o convite também (10/12, linha Convite).
   const comMenu = !definindo && temAcoesNoMenu(acoes);
   const validoAte = convite?.expiraEm ?? aluno.conviteExpiraEm ?? null;
   const conviteAnterior = !convite && !!aluno.conviteExpiraEm;
@@ -214,7 +216,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     Linking.openURL(linkWhatsApp).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
   };
   return (
-    // Lista de dados (24/11): Situação, Convite (só sem conta), E-mail de acesso, Último login e Senha, com as ações na
+    // Lista de dados (24/11): Situação, Convite (sem conta ou conta sem senha), E-mail de acesso, Último login e Senha, com as ações na
     // coluna da direita. O rótulo do bloco envolve o cartão inteiro: é por ele que o "Abrir acesso ao app" do Resumo chega.
     <View accessibilityLabel="Acesso ao app" style={esticar ? estilos.esticar : undefined}>
       <Cartao titulo="Acesso ao app" style={esticar ? estilos.esticar : undefined}
@@ -230,7 +232,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
                 <Botao rotulo={aluno.email ? 'Corrigir e-mail' : 'Cadastrar e-mail'} rotuloAcessivel={aluno.email ? 'Corrigir e-mail do cadastro' : 'Cadastrar e-mail do aluno'}
                   tipo="secundario" tamanho="pequeno" aoTocar={() => router.setParams({ editar: '1' })} />
               ) : undefined} />
-            {!aluno.temAcesso ? (
+            {!aluno.temAcesso || acoes.conviteNaLinha ? (
               <LinhaDeDado rotulo="Convite" valor={validoAte ? `Válido até ${dataHoraParaTela(validoAte)}` : null} numerico
                 acoes={comAcoes ? (
                   <Botao rotulo={convite || conviteAnterior ? 'Gerar outro convite' : 'Gerar convite'} tipo="acao" tamanho="pequeno" carregando={gerando}
@@ -258,7 +260,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
             {/* Os pontos são só desenho: o leitor de tela ouve se a senha é a do aluno ou a provisória. */}
             <LinhaDeDado rotulo="Senha" valor={valorDaSenha}
               conteudo={valorDaSenha === 'não criada' ? <Texto variante="suave" aria-hidden>Não criada</Texto> : <Texto aria-hidden>••••••</Texto>}
-              nota={aluno.aguardandoPrimeiroAcesso ? 'Provisória: o aluno cria a dele no primeiro login.' : undefined}
+              nota={aluno.aguardandoPrimeiroAcesso ? 'Provisória: o aluno cria a dele no primeiro login.' : valorDaSenha === 'não criada' ? NOTA_DA_SENHA_NAO_CRIADA : undefined}
               acoes={acoes.senha && !definindo ? <Botao rotulo={ROTULO_DA_SENHA[acoes.senha]} tipo="secundario" tamanho="pequeno" aoTocar={abrirForm} /> : undefined} />
           </ListaDeDados>
           {definido ? (
@@ -318,11 +320,6 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
       />
       {menu ? (
         <FolhaDeAcoes titulo="Ações do acesso" aoFechar={() => setMenu(false)} acoes={[
-          acoes.conviteNoMenu && {
-            rotulo: 'Gerar link de convite',
-            detalhe: 'Se o código não chegar: o aluno cria a senha pelo link, válido por 7 dias.',
-            aoTocar: () => (convite || conviteAnterior ? setConfirmar(true) : gerar()),
-          },
           !!acoes.pausar && {
             rotulo: 'Pausar acesso até quitar',
             detalhe: acoes.pausar.motivo ?? 'O aluno entra e vê só as cobranças em aberto até quitar as vencidas.',
