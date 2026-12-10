@@ -35,9 +35,9 @@ describe('categorias da auditoria', () => {
   // A `acao` de `GET /auditoria` aceita até 100 valores; "Sem logins" vai por `acaoExceto` (até 50) e não entra aqui.
   it('as categorias cabem no teto da acao (100)', () => {
     const tamanhos = Object.fromEntries((['ALUNOS', 'PLANOS', 'FINANCEIRO', 'EQUIPE'] as const).map((a) => [a, acoesDoAtalho(a, ACOES_AUDITORIA)!.length]));
-    // Alunos: 69 com o acesso liberado pelo e-mail (`ALUNO_ACESSO_LIBERADO`), o link da anamnese (`ANAMNESE_LINK_GERADO`) e a aprovação em um passo (`INSCRICAO_APROVADA`, 04/12; antes 66 com `PESO_DA_PLACA_ALTERADO`, 01/12). Financeiro: 59 com a inadimplência
+    // Alunos: 70 com a atualização marcada como revisada sem feedback (`ATUALIZACAO_REVISADA`, 10/12); 69 com o acesso liberado pelo e-mail (`ALUNO_ACESSO_LIBERADO`), o link da anamnese (`ANAMNESE_LINK_GERADO`) e a aprovação em um passo (`INSCRICAO_APROVADA`, 04/12; antes 66 com `PESO_DA_PLACA_ALTERADO`, 01/12). Financeiro: 59 com a inadimplência
     // (pausa automática, exceção por aluno, vencimento e desconto, 30/11).
-    expect(tamanhos).toEqual({ ALUNOS: 69, PLANOS: 25, FINANCEIRO: 59, EQUIPE: 11 });
+    expect(tamanhos).toEqual({ ALUNOS: 70, PLANOS: 25, FINANCEIRO: 59, EQUIPE: 11 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(100);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });

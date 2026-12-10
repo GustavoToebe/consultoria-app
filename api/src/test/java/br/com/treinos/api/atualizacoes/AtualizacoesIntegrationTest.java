@@ -274,6 +274,45 @@ class AtualizacoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(editada.path("feedback").path("naoLido").asBoolean()).isTrue();
         assertThat(api.get("/atualizacoes?situacao=PARA_REVISAR",treinador,200)).isEmpty();
     }
+    /** "Marcar como revisada" (10/12): sai de "Para revisar" sem feedback, mesmo na pasta anterior, e audita uma vez só. */
+    @Test void marcarRevisadaSemFeedbackTiraDaFilaEAuditaUmaVez() throws Exception {
+        String pasta = publicarPasta(hoje);
+        // Aberta (só o aviso de atraso gravou a linha): ainda não dá para revisar.
+        JsonNode aberta = api.post("/aluno/atualizacao/atraso",loginAluno,Map.of("pastaId",pasta,"novaData",hoje.plusDays(2)),200);
+        api.post("/atualizacoes/"+aberta.path("id").asString()+"/revisar",treinador,Map.of("versao",aberta.path("versao").asLong()),409);
+        JsonNode enviada = enviar(respostas(),200);
+        String id = enviada.path("id").asString();
+        // Pasta nova depois do envio: a atualização é da pasta anterior e continua revisável.
+        publicarPasta(hoje.plusDays(40));
+        api.post("/atualizacoes/"+id+"/revisar",treinador,Map.of("versao",enviada.path("versao").asLong()+1),409);
+        JsonNode revisada = api.post("/atualizacoes/"+id+"/revisar",treinador,Map.of("versao",enviada.path("versao").asLong()),200);
+        assertThat(revisada.path("fase").asString()).isEqualTo("REVISADA");
+        assertThat(revisada.path("feedback").isNull()).isTrue();
+        // Idempotente: de novo, mesmo com a versão velha, 200 sem gravar nem auditar outra vez.
+        api.post("/atualizacoes/"+id+"/revisar",treinador,Map.of("versao",enviada.path("versao").asLong()),200);
+        assertThat(banco.queryForObject("select count(*) from auditoria where entidade_id=? and acao='ATUALIZACAO_REVISADA'",
+                Integer.class,UUID.fromString(id))).isEqualTo(1);
+        assertThat(api.get("/atualizacoes?situacao=PARA_REVISAR",treinador,200)).isEmpty();
+        // O aluno vê revisada, sem feedback para ler.
+        JsonNode doAluno = api.get("/aluno/atualizacoes/"+id,loginAluno,200);
+        assertThat(doAluno.path("fase").asString()).isEqualTo("REVISADA");
+        assertThat(doAluno.path("feedback").isNull()).isTrue();
+        // O feedback continua possível depois.
+        JsonNode comFeedback = api.put("/atualizacoes/"+id+"/feedback",treinador,
+                Map.of("texto","Feedback fictício tardio","versao",revisada.path("versao").asLong()),200);
+        assertThat(comFeedback.path("feedback").path("texto").asString()).isEqualTo("Feedback fictício tardio");
+    }
+    @Test void marcarRevisadaExigeAPermissaoDeResponder() throws Exception {
+        publicarPasta(hoje);
+        JsonNode enviada = enviar(respostas(),200);
+        String perfil = api.post("/perfis",treinador,Map.of("nome","Perfil "+UUID.randomUUID(),
+                "permissoes",br.com.treinos.api.equipe.CatalogoPermissoes.comDependencias(java.util.Set.of("ATUALIZACAO_LER"))),200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites",treinador,
+                Map.of("nome","Membro fictício","email",ApiDeTeste.emailUnico("membro"),"perfilId",perfil),200);
+        JsonNode soLer = api.post("/publico/convites-equipe/aceitar",null,
+                Map.of("codigo",convite.path("codigo").asString(),"senha",ApiDeTeste.SENHA),200);
+        api.post("/atualizacoes/"+enviada.path("id").asString()+"/revisar",soLer,Map.of("versao",enviada.path("versao").asLong()),403);
+    }
     @Test void mudarOFimDaPastaMoveADataSoDaAtualizacaoAberta() throws Exception {
         String pasta = publicarPasta(hoje.plusDays(5));
         // "Vou atrasar" grava a linha, que fica ABERTA com a data da pasta.
@@ -320,6 +359,7 @@ class AtualizacoesIntegrationTest extends AbstractIntegrationTest {
         api.get("/alunos/"+aluno+"/atualizacoes",outroTreinador,404);
         api.get("/alunos/"+aluno+"/atualizacao",outroTreinador,404);
         api.put("/atualizacoes/"+id+"/feedback",outroTreinador,Map.of("texto","Fictício","versao",enviada.path("versao").asLong()),404);
+        api.post("/atualizacoes/"+id+"/revisar",outroTreinador,Map.of("versao",enviada.path("versao").asLong()),404);
         for (String filtro : new String[]{"PARA_REVISAR","ATRASADAS","AVISARAM_ATRASO","PROXIMAS"})
             assertThat(api.get("/atualizacoes?situacao="+filtro,outroTreinador,200)).isEmpty();
         api.get("/atualizacoes",loginAluno,403);
