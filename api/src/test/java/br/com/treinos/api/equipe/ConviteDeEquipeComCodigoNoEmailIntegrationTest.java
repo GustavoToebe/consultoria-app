@@ -171,7 +171,7 @@ class ConviteDeEquipeComCodigoNoEmailIntegrationTest extends AbstractIntegration
     }
 
     @Test
-    void dezErrosNoDiaTravamOEmailConvidadoMesmoComOCodigoCertoEEmConviteNovo() throws Exception {
+    void dezErrosNoDiaTravamOEmailConvidadoSemMandarCodigoNemEmConviteNovo() throws Exception {
         JsonNode admin = api.novoTreinador();
         String email = ApiDeTeste.emailUnico("membro");
         String codigo = convidar(admin, email).path("codigo").asString();
@@ -186,16 +186,44 @@ class ConviteDeEquipeComCodigoNoEmailIntegrationTest extends AbstractIntegration
                 aceitar(codigo, outro(certo), ApiDeTeste.SENHA, 400);
             }
         }
+        // Teto do dia estourado: o pedido do código dá 429 próprio (a tela diz "tente amanhã") e nenhum e-mail sai, porque não valeria.
         liberarReenvio(codigo);
-        enviarCodigo(Map.of("codigo", codigo), 202);
-        String certo = ApiDeTeste.codigoDeSeisDigitos(aguardarCodigo(email, pedidos++));
-        aceitar(codigo, certo, ApiDeTeste.SENHA, 400);
+        MvcResult esgotado = enviarCodigo(Map.of("codigo", codigo), 429);
+        assertThat(codigoDoErro(esgotado)).isEqualTo("CODIGO_LIMITE_DIARIO");
+        assertThat(esgotado.getResponse().getHeader("Retry-After")).isNotBlank();
 
-        // Convidar de novo o mesmo e-mail troca o convite, não o teto: o código certo do convite novo também não vale hoje.
+        // Convidar de novo o mesmo e-mail troca o convite, não o teto.
         String novo = convidar(admin, email).path("codigo").asString();
-        enviarCodigo(Map.of("codigo", novo), 202);
-        aceitar(novo, ApiDeTeste.codigoDeSeisDigitos(aguardarCodigo(email, pedidos)), ApiDeTeste.SENHA, 400);
+        assertThat(codigoDoErro(enviarCodigo(Map.of("codigo", novo), 429))).isEqualTo("CODIGO_LIMITE_DIARIO");
+        aceitar(novo, "123456", ApiDeTeste.SENHA, 400);
+        assertThat(codigosPara(email)).hasSize(pedidos);
         assertThat(banco.queryForObject("select count(*) from usuario where lower(email) = ?", Integer.class, email)).isZero();
+    }
+
+    @Test
+    void cincoPedidosDeCodigoPorHoraParaOMesmoEmailDaConsultoria() throws Exception {
+        JsonNode admin = api.novoTreinador();
+        String email = ApiDeTeste.emailUnico("membro");
+        String codigo = convidar(admin, email).path("codigo").asString();
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) {
+                liberarReenvio(codigo);
+            }
+            enviarCodigo(Map.of("codigo", codigo), 202);
+            aguardarCodigo(email, i);
+        }
+        // O sexto na hora, mesmo passado o intervalo e mesmo num convite novo para o mesmo e-mail: 429 com Retry-After, sem e-mail.
+        liberarReenvio(codigo);
+        MvcResult limitado = enviarCodigo(Map.of("codigo", codigo), 429);
+        assertThat(codigoDoErro(limitado)).isEqualTo("LOGIN_LIMITADO");
+        assertThat(limitado.getResponse().getHeader("Retry-After")).isNotBlank();
+        enviarCodigo(Map.of("codigo", convidar(admin, email).path("codigo").asString()), 429);
+        assertThat(codigosPara(email)).hasSize(5);
+
+        // Outro e-mail da mesma consultoria tem o seu balde.
+        String outro = ApiDeTeste.emailUnico("outro");
+        enviarCodigo(Map.of("codigo", convidar(admin, outro).path("codigo").asString()), 202);
+        aguardarCodigo(outro, 0);
     }
 
     private JsonNode convidar(JsonNode login, String email) throws Exception {
@@ -203,7 +231,9 @@ class ConviteDeEquipeComCodigoNoEmailIntegrationTest extends AbstractIntegration
         return ler(mvc.perform(post("/usuarios/convites").header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("nome", "Membro Fictício", "email", email, "perfilId", perfil))))
-                .andExpect(status().isOk()).andReturn());
+                .andExpect(status().isOk())
+                // A resposta traz o código e o link: nunca em cache.
+                .andExpect(r -> assertThat(r.getResponse().getHeader("Cache-Control")).contains("no-store")).andReturn());
     }
 
     private JsonNode consultar(String codigo) throws Exception {

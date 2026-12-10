@@ -33,14 +33,18 @@ export function textoDoCodigoDoEmail(emailMascarado: string | null, enviado: boo
 }
 
 export const TEXTO_ENVIO_DO_CODIGO_INDISPONIVEL = 'O envio do código por e-mail não está disponível agora. Tente de novo mais tarde.';
+/** 429 `CODIGO_LIMITE_DIARIO`: o e-mail convidado errou o código demais hoje; nem convite novo libera antes de 24 h. */
+export const TEXTO_LIMITE_DIARIO_DO_CODIGO = 'Muitas tentativas hoje. Tente amanhã ou peça um novo convite.';
 export const TEXTO_PECA_O_CODIGO = `Toque em Enviar código e digite os ${TAMANHO_DO_CODIGO} dígitos que chegarem no e-mail.`;
 
 /**
- * Por que o envio do código não saiu. 429 (o reenvio antes de 60 s ou o limite por IP) traz os segundos do `Retry-After`, para a
- * tela contar até poder pedir outro; 503 é o envio de e-mail fora; o resto (convite inválido, sem conexão) é o texto da API.
+ * Por que o envio do código não saiu. 429 (o reenvio antes de 60 s, 5 pedidos na hora ou o limite por IP) traz os segundos do
+ * `Retry-After`, para a tela contar até poder pedir outro; o 429 do teto do dia (`CODIGO_LIMITE_DIARIO`) só avisa, sem contagem de
+ * horas; 503 é o envio de e-mail fora; o resto (convite inválido, sem conexão) é o texto da API.
  */
 export function erroDoEnvioDoCodigo(erro: unknown, retryAfter: string | null): { texto: string; segundos: number | null } {
   if (codigoApi(erro) === 'CODIGO_INDISPONIVEL') return { texto: TEXTO_ENVIO_DO_CODIGO_INDISPONIVEL, segundos: null };
+  if (codigoApi(erro) === 'CODIGO_LIMITE_DIARIO') return { texto: TEXTO_LIMITE_DIARIO_DO_CODIGO, segundos: null };
   if (erro instanceof ErroApi && erro.status === 429) {
     const segundos = segundosDoRetryAfter(retryAfter);
     return { texto: segundos === null ? TEXTO_MUITAS_TENTATIVAS_DO_CODIGO : `Aguarde para pedir outro código. ${textoDeTentarDeNovo(segundos)}`, segundos };

@@ -6,17 +6,12 @@ import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Emails;
+import br.com.treinos.api.web.MuitasRequisicoesException;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 @Service
 public class ConviteEquipePublicoService {
     private static final String FORMATO_DO_CODIGO="[A-Za-z0-9_-]{43}";
-    /**
-     * Origem do teto diário de erros do código do aceite: o balde é a consultoria com o e-mail convidado (todas as origens somadas), não
-     * o IP nem o convite. Convidar de novo troca o convite (hash e intervalo novos), então um balde por convite não seguraria quem
-     * reconvida para chutar; o e-mail de outra consultoria fica num balde à parte (ninguém gasta o teto alheio).
-     */
-    private static final String ORIGEM_DO_CONVITE="convite-equipe";
     private final ConviteEquipeBusca busca;
     private final EquipeService equipe;
     private final AuthService auth;
@@ -44,11 +39,17 @@ public class ConviteEquipePublicoService {
     }
     /**
      * Gera o código de 6 dígitos do aceite para o e-mail do próprio convite (nunca outro). Convite inválido ou do sistema, o mesmo
-     * 404; reenvio antes de 60 s, 429 com {@code Retry-After}. Quem chama envia depois do commit.
+     * 404; teto diário de erros já estourado, 429 {@code CODIGO_LIMITE_DIARIO} (o código não valeria: nada é enviado); mais de 5
+     * pedidos por hora para a consultoria e o e-mail, ou reenvio antes de 60 s, 429 {@code LOGIN_LIMITADO}; todos com
+     * {@code Retry-After}. Quem chama envia depois do commit.
      */
     public CodigoParaEnviar gerarCodigo(String codigo) {
         String hash=hashDoConvite(codigo);var convite=busca.convite(hash).orElseThrow(EquipeService::conviteInvalido);
         if(convite.doSistema()) throw EquipeService.conviteInvalido();
+        String balde=balde(convite);
+        long esgotado=limite.conviteEquipeCodigoErrosEsgotados(balde);
+        if(esgotado>0) throw new MuitasRequisicoesException(esgotado,"Muitas tentativas hoje. Tente amanhã ou peça um novo convite.","CODIGO_LIMITE_DIARIO");
+        limite.conviteEquipeCodigoPedido(balde);
         var gerado=TenantContext.executarComo(convite.consultoriaId(),() -> equipe.gerarCodigoDoAceite(hash));
         return new CodigoParaEnviar(gerado.email(),gerado.codigo(),convite.consultoriaId());
     }
@@ -61,11 +62,11 @@ public class ConviteEquipePublicoService {
     public AuthService.Sessao aceitar(String codigo,String senha,String codigoDoEmail) {
         String hash=hashDoConvite(codigo);var convite=busca.convite(hash).orElseThrow(EquipeService::conviteInvalido);
         if(!convite.doSistema()) {
-            String balde="convite-equipe:"+convite.consultoriaId()+":"+Emails.normalizar(convite.email());
-            if(!limite.otpErrosDoDiaCabem(balde,ORIGEM_DO_CONVITE)) throw EquipeService.codigoDoAceiteInvalido();
+            String balde=balde(convite);
+            if(limite.conviteEquipeCodigoErrosEsgotados(balde)>0) throw EquipeService.codigoDoAceiteInvalido();
             var conferencia=TenantContext.executarComo(convite.consultoriaId(),() -> equipe.conferirCodigoDoAceite(hash,codigoDoEmail));
             if(conferencia==EquipeService.ConferenciaDoCodigo.CONVITE_INVALIDO) throw EquipeService.conviteInvalido();
-            if(conferencia==EquipeService.ConferenciaDoCodigo.ERROU) limite.otpErrou(balde,ORIGEM_DO_CONVITE);
+            if(conferencia==EquipeService.ConferenciaDoCodigo.ERROU) limite.conviteEquipeCodigoErrou(balde);
             if(conferencia!=EquipeService.ConferenciaDoCodigo.VALEU) throw EquipeService.codigoDoAceiteInvalido();
         }
         var usuario=TenantContext.executarComo(convite.consultoriaId(),() -> {
@@ -75,6 +76,14 @@ public class ConviteEquipePublicoService {
             return equipe.aceitar(hash,senha,codigoDoEmail);
         });
         return auth.sessaoNova(usuario);
+    }
+    /**
+     * Balde dos limites do código do aceite: a consultoria com o e-mail convidado, não o IP nem o convite. Convidar de novo troca o
+     * convite (hash e intervalo novos), então um balde por convite não seguraria quem reconvida; o e-mail de outra consultoria fica num
+     * balde à parte (ninguém gasta o teto alheio).
+     */
+    private static String balde(ConviteEquipeBusca.Convite convite) {
+        return convite.consultoriaId()+":"+Emails.normalizar(convite.email());
     }
     private static String hashDoConvite(String codigo) {
         if(codigo==null || !codigo.matches(FORMATO_DO_CODIGO)) throw EquipeService.conviteInvalido();

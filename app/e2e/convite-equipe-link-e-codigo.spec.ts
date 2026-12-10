@@ -109,6 +109,19 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('teto do dia no envio do código avisa para tentar amanhã, sem contagem', async ({ page }) => {
+      const { errosDaPagina } = await simularApi(page, {
+        'POST /publico/convites-equipe/consultar': { corpo: { consultoria: MARCA, papel: 'Assistente', emailMascarado: 'e***@exemplo.test', exigeCodigo: true } },
+        'POST /publico/convites-equipe/enviar-codigo': erroApi(429, 'Muitas tentativas hoje. Tente amanhã ou peça um novo convite.', 'CODIGO_LIMITE_DIARIO'),
+      });
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.goto(`/convite-equipe#${CODIGO}`);
+      await page.getByRole('button', { name: 'Enviar código', exact: true }).click();
+      await expect(page.getByText('Muitas tentativas hoje. Tente amanhã ou peça um novo convite.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Pedir outro código em/ })).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
     test('envio do código fora do ar avisa sem travar a tela', async ({ page }) => {
       const indisponivel = erroApi(503, 'O envio do código por e-mail não está disponível agora.', 'CODIGO_INDISPONIVEL');
       const { errosDaPagina } = await simularApi(page, {
