@@ -2,6 +2,7 @@ package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -112,6 +114,47 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         // O recusado por pasta concluída não é gravado: reabrir a pasta deixa o mesmo registro entrar.
         assertThat(jdbc.queryForObject("select count(*) from mobilidade_registro where id = ?", Integer.class, itemDepois))
                 .isZero();
+    }
+
+    /** A dieta ativa leva a pasta como a mobilidade: de plano anterior (pasta concluída, outra atual), o app mostra a faixa. */
+    @Test
+    void dietaDePastaConcluidaQueJaNaoEAAtualVemComPastaAtualFalso() throws Exception {
+        publicar("planos-dieta", pasta, dieta());
+        JsonNode daAtual = api.get("/aluno/dieta", aluno, 200);
+        assertThat(daAtual.get("pastaAtual").asBoolean()).isTrue();
+        assertThat(daAtual.get("pastaConcluidaEm").isNull()).isTrue();
+
+        // Concluída e ainda a atual (pasta nova em rascunho): sem faixa.
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        String nova = novaPasta("Plano 2");
+        assertThat(api.get("/aluno/dieta", aluno, 200).get("pastaAtual").asBoolean()).isTrue();
+
+        // A pasta nova publica só o treino: a dieta que o aluno vê é a da pasta concluída, que já não é a atual.
+        publicar("planos-treino", nova, treino.conteudo());
+        JsonNode anterior = api.get("/aluno/dieta", aluno, 200);
+        assertThat(anterior.get("dieta").isNull()).isFalse();
+        assertThat(anterior.get("pastaAtual").asBoolean()).isFalse();
+        assertThat(anterior.get("pastaConcluidaEm").isNull()).isFalse();
+
+        // Publicada a dieta da pasta nova, volta a ser a da pasta atual.
+        publicar("planos-dieta", nova, dieta());
+        JsonNode depois = api.get("/aluno/dieta", aluno, 200);
+        assertThat(depois.get("pastaAtual").asBoolean()).isTrue();
+        assertThat(depois.get("pastaConcluidaEm").isNull()).isTrue();
+    }
+
+    @Test
+    void semDietaPublicadaADietaVemNulaENaoPedeFaixa() throws Exception {
+        JsonNode semDieta = api.get("/aluno/dieta", aluno, 200);
+        assertThat(semDieta.get("dieta").isNull()).isTrue();
+        assertThat(semDieta.get("pastaAtual").asBoolean()).isTrue();
+    }
+
+    private static ConteudoDieta dieta() {
+        return new ConteudoDieta(null, null, null, List.of(new ConteudoDieta.Refeicao(UUID.randomUUID(), "Almoço", "12:00", null,
+                List.of(new ConteudoDieta.Opcao(UUID.randomUUID(), "A", List.of(new ConteudoDieta.Item(UUID.randomUUID(), null,
+                        "Item manual", new BigDecimal("100"), "g", new BigDecimal("100"), BigDecimal.ONE, BigDecimal.TEN,
+                        BigDecimal.ZERO, true)))))), List.of(), null, List.of());
     }
 
     @Test

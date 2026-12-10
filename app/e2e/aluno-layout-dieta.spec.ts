@@ -423,3 +423,29 @@ test('1280: orientações e observações abertas, recolhíveis, com o formato d
   await expect(page.getByText('Sem açúcar no café.', { exact: true })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
+
+const FAIXA_DO_PLANO_ANTERIOR = 'Esta é a dieta do plano anterior. O treinador ainda não publicou a dieta nova.';
+
+for (const largura of [390, 1280]) {
+  test(`${largura}: dieta de uma pasta que já não é a atual mostra a faixa do plano anterior; a da pasta atual, não`, async ({ page }) => {
+    const anterior = { dieta: versao(CONTEUDO), pastaConcluidaEm: '2026-10-12T15:00:00Z', pastaAtual: false };
+    const { naoTratadas, errosDaPagina } = await abrir(page, { largura }, false, { 'GET /aluno/dieta': { corpo: anterior } });
+    await expect(page.getByText(FAIXA_DO_PLANO_ANTERIOR, { exact: true })).toBeVisible();
+    // A dieta continua na tela, logo abaixo da faixa.
+    await expect(nomeDaRefeicao(page, NOMES[0]).first()).toBeVisible();
+    const pasta = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
+    if (pasta) await page.screenshot({ path: `${pasta}/dieta-${largura}-plano-anterior.png` });
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura}: dieta da pasta atual não mostra a faixa`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, { largura }, false, {
+      'GET /aluno/dieta': { corpo: { dieta: versao(CONTEUDO), pastaConcluidaEm: null, pastaAtual: true } },
+    });
+    await expect(nomeDaRefeicao(page, NOMES[0]).first()).toBeVisible();
+    await expect(page.getByText(FAIXA_DO_PLANO_ANTERIOR, { exact: true })).toHaveCount(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

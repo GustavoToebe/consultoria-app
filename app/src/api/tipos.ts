@@ -1958,6 +1958,19 @@ export interface MobilidadeAtual {
   pastaAtual: boolean;
 }
 
+/**
+ * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
+ * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ */
+export interface DietaAtual {
+  dieta: VersaoDetalhe<ConteudoDieta> | null;
+  pastaConcluidaEm: string | null;
+  pastaAtual: boolean;
+}
+
+/** A dieta que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = sem faixa). */
+export type DietaDoAluno = VersaoDetalhe<ConteudoDieta> & Partial<Omit<DietaAtual, 'dieta'>>;
+
 /** A mobilidade que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = não trava). */
 export type MobilidadeDoAluno = VersaoDetalhe<ConteudoMobilidadeApi> & Partial<Omit<MobilidadeAtual, 'mobilidade'>>;
 
