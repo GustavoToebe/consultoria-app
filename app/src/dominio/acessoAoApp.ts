@@ -82,8 +82,9 @@ export const MOTIVO_SEM_COBRANCA_VENCIDA = 'Sem cobrança vencida';
  * API recusa desativar com `ALUNO_SEM_ACESSO`). `pausaAutomatica` (30/11, `docs/planos/inadimplencia.md`): o "Nunca pausar
  * automaticamente este aluno" e o desfazer, com `FINANCEIRO_ALTERAR`, o financeiro à vista e `pausaAutomaticaNunca` vindo
  * na ficha (a API só o manda com `FINANCEIRO_LER`); o desativado pela equipe não tem (só a reativação o libera).
- * `senha` e `conviteNoMenu` (05/12): a ação da linha Senha (com `ALUNO_CONVITE`, menos no MANUAL, que a API recusa com
- * `ACESSO_DESATIVADO`) e o "Gerar link de convite" do ⋯, só para conta ainda sem senha (o convite não serve a quem já tem).
+ * `senha` e `conviteNaLinha` (05/12): a ação da linha Senha (com `ALUNO_CONVITE`, menos no MANUAL, que a API recusa com
+ * `ACESSO_DESATIVADO`) e o convite da conta ainda sem senha (o convite não serve a quem já tem). Desde 10/12 esse convite fica
+ * na linha Convite, como o de quem não tem conta, e saiu do ⋯ (o treinador achava que o convite não gerava).
  */
 export interface AcoesDoAcesso {
   /** Rota do "Reativar acesso" da Situação: `pausa` (`/reativar-acesso`), `desativacao` (`/acesso/reativar`) ou sem botão. */
@@ -96,8 +97,8 @@ export interface AcoesDoAcesso {
   pausaAutomatica: { nunca: boolean } | null;
   /** Ação da linha Senha: sem conta, cria e-mail e senha; conta sem senha, a provisória; com senha (ou provisória), outra. */
   senha: AcaoDaSenha | null;
-  /** "Gerar link de convite" no ⋯ (contingência de quem tem conta e ainda não criou senha). */
-  conviteNoMenu: boolean;
+  /** Linha Convite com "Gerar convite" para quem tem conta e ainda não criou senha (sem conta, a linha vem sempre). */
+  conviteNaLinha: boolean;
 }
 
 export type AcaoDaSenha = 'EMAIL_E_SENHA' | 'PROVISORIA' | 'NOVA';
@@ -120,7 +121,7 @@ export function acoesDoAcesso(
   pode: { convite: boolean; financeiro: boolean; pausarVisivel: boolean },
   emAtraso: boolean | null,
 ): AcoesDoAcesso {
-  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false, pausaAutomatica: null, senha: null, conviteNoMenu: false };
+  if (!aluno.ativo || aluno.anonimizado) return { reativar: null, pausar: null, desativar: false, pausaAutomatica: null, senha: null, conviteNaLinha: false };
   const motivo = motivoDoAcesso(aluno);
   const naConta = pode.convite && motivo !== 'MANUAL';
   const semSenha = contaSemSenha(aluno);
@@ -130,11 +131,11 @@ export function acoesDoAcesso(
     ? { motivo: emAtraso === false ? MOTIVO_SEM_COBRANCA_VENCIDA : null } : null;
   const pausaAutomatica = aluno.pausaAutomaticaNunca !== undefined && aluno.temAcesso && motivo !== 'MANUAL' && pode.financeiro && pode.pausarVisivel
     ? { nunca: aluno.pausaAutomaticaNunca } : null;
-  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL', pausaAutomatica, senha, conviteNoMenu: naConta && semSenha };
+  return { reativar, pausar, desativar: pode.convite && aluno.temAcesso && motivo !== 'MANUAL', pausaAutomatica, senha, conviteNaLinha: naConta && semSenha };
 }
 
-/** O ⋯ "Ações do acesso" só aparece com algum item (sem a senha, que fica na linha Senha). */
-export const temAcoesNoMenu = (a: AcoesDoAcesso): boolean => a.conviteNoMenu || !!a.pausar || a.desativar || !!a.pausaAutomatica;
+/** O ⋯ "Ações do acesso" só aparece com algum item (sem a senha e o convite, que ficam nas linhas deles). */
+export const temAcoesNoMenu = (a: AcoesDoAcesso): boolean => !!a.pausar || a.desativar || !!a.pausaAutomatica;
 
 /** A nota da ficha quando o aluno tem a exceção (o `pausaAutomaticaNunca` só vem a quem vê o financeiro). */
 export const TEXTO_NUNCA_PAUSA = 'Nunca pausa automaticamente';
@@ -225,10 +226,13 @@ export interface AcessoPorEmail {
 
 export const TEXTO_ACESSO_LIBERADO = 'Acesso liberado';
 const NOTAS_DA_FORMA: Record<FormaDeEntrada, string | null> = {
-  SO_CODIGO: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele. Ainda não criou senha.`,
+  // A falta de senha fica na linha Senha (`NOTA_DA_SENHA_NAO_CRIADA`), não aqui.
+  SO_CODIGO: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele.`,
   CODIGO_OU_SENHA: `Entra com o código de ${TAMANHO_DO_CODIGO} dígitos enviado ao e-mail ou com a senha que criou.`,
   DESCONHECIDA: `Entra digitando o e-mail e o código de ${TAMANHO_DO_CODIGO} dígitos que chega nele.`,
 };
+/** Nota da linha "Senha: não criada" (10/12): ninguém criou senha, nem a equipe nem o sistema. */
+export const NOTA_DA_SENHA_NAO_CRIADA = 'Nenhuma senha foi criada. O aluno não precisa de senha para entrar.';
 export const NOTA_DO_EMAIL_EM_USO = 'Este e-mail já é usado por outra conta, então o acesso não foi liberado. Altere o e-mail, gere um convite ou defina você o e-mail e uma senha provisória.';
 export const NOTA_SEM_ACESSO = 'Sem e-mail de acesso. Informe o e-mail do aluno para liberar o acesso ao app.';
 
