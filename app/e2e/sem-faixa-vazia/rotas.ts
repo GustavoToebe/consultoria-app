@@ -23,8 +23,6 @@ const COLUNAS_PENDENTES: Record<string, string[]> = {
   'Agenda · Semana': [...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Agenda · Mês': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Agenda · Ano': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('3440×1440'), '2560×1080 · aberto'],
-  'Comunidade · Mural avisos': [...ambos('2560×1080'), ...ambos('3440×1440'), '1920×1080 · recolhido'],
-  'Comunidade · Mural alunos': [...ambos('2560×1080'), ...ambos('3440×1440'), '1920×1080 · recolhido'],
   'Aparência e preferências': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Modelo · Semana de treino': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Modelo · Dia de treino': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
