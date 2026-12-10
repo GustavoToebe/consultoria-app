@@ -21,3 +21,6 @@ app/C:/
 
 # Capturas que os testes da landing gravam (site-testes/).
 site-testes/*.png
+
+# Capturas dos e2e de Layouts e Contratos (revisão visual, fora do commit). Fica aqui e não em app/.gitignore, que entra no fingerprint do runtime.
+app/e2e-capturas/
