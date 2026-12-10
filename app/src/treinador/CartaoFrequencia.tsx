@@ -54,8 +54,10 @@ export function useAcompanhamentoDoAluno(alunoId: string, geracao = 0) {
  * `REGISTRO_LER`; `comMobilidade` (`mostraMobilidade`: também `TREINO_LER`) liga o indicador e a busca da mobilidade; o
  * previsto pede `TREINO_LER` e, se falhar, o valor fica só a contagem.
  */
-export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade }: {
+export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, esticar = true }: {
   alunoId: string; acompanhamento: ReturnType<typeof useAcompanhamentoDoAluno>; comMobilidade: boolean;
+  /** Cresce até a base de quem o contém (a linha das contagens, ou o fim de uma pilha da ficha); `false` no meio de uma pilha. */
+  esticar?: boolean;
 }) {
   const { pode } = useSessao();
   const destaques = useDestaques();
@@ -90,7 +92,7 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade }: {
     : null;
   return (
     <Cartao titulo="Frequência e mobilidade" descricao="Treinos com registro e dias de mobilidade do aluno. Só contagem."
-      periodo={resumo?.comPasta ? resumo.pasta : undefined} style={estilos.esticar}>
+      periodo={resumo?.comPasta ? resumo.pasta : undefined} style={esticar ? estilos.esticar : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!resumo && !erro ? <Esqueleto cartoes={1} /> : null}
       {resumo ? (

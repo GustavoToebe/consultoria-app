@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, larguraMaximaDasColunas, ordemNumaColuna, tetoDaColunaUnica, type ArranjoDoFormulario, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ArranjoDoFormulario, type ColunaDaAbaDados, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS, LARGURA_FAIXA_NORMAL } from '../tema/tokens';
 import { useFaixaDaTela } from '../ui/Tela';
@@ -13,6 +13,8 @@ import { CartaoLesoes, useLesoes } from './CartaoLesoes';
  */
 export interface ColunaDaFicha {
   secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna;
+  /** A coluna do arranjo (nomes das peças): o `DadosDoAluno` escolhe por ela a seção que estica (`pecaQueEstica`) quando a coluna não tem bloco. */
+  arranjo: ColunaDaAbaDados;
   /** Como o formulário de edição arruma os cartões (o mesmo valor em todas as colunas): em tela larga, linhas que ocupam a aba. */
   formularioEm?: ArranjoDoFormulario;
 }
@@ -26,7 +28,7 @@ const VAO = espaco(3);
  * Contato e endereço › Redes sociais (sempre, 01/12) › Plano contratado à esquerda; Configuração do acompanhamento › Objetivo e observações › Acesso ao app
  * › Anamnese à direita; e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
  * três colunas (2560 e 3440 com o menu aberto), três pilhas: Identificação › Contato › Redes › Objetivo; Plano › Lesões;
- * Acompanhamento › Acesso › Anamnese. As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
+ * Acompanhamento › Acesso › Anamnese › Contratos (09/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
  * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Anamnese › Histórico (as recuperadas). Só aparece o que
  * `blocos` traz (`blocosDaAba`); as lesões são buscadas uma vez aqui e repartidas. Em duas colunas com a esquerda vazia (na
  * edição, sem o Plano contratado), uma coluna só, com o Histórico, na largura que a esquerda teria (`colunaUnica`, 24/11).
@@ -37,8 +39,11 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
   largura: number;
-  /** `colunas` só chega ao `dadosDoAluno`, em duas ou três colunas. */
-  bloco: (b: BlocoDaFicha, colunas?: ColunaDaFicha[]) => ReactNode;
+  /**
+   * `colunas` só chega ao `dadosDoAluno`, em duas ou três colunas; `esticar`, ao último bloco de cada coluna (o cartão cresce
+   * até a base da linha, `pecaQueEstica`).
+   */
+  bloco: (b: BlocoDaFicha, colunas?: ColunaDaFicha[], esticar?: boolean) => ReactNode;
 }) {
   const faixa = useFaixaDaTela();
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
@@ -56,12 +61,15 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   // Editando em três colunas, a das seções some (o formulário fica em cima) e as duas que sobram dividem a aba toda, sem teto.
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
-  const colunas = arranjo?.map((c, i) => ({
-    secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm,
-    blocos: c.blocos.map((b) => (b === 'lesoes'
-      ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" />
-      : <Fragment key={b}>{bloco(b)}</Fragment>)),
-  }));
+  const colunas = arranjo?.map((c, i) => {
+    const estica = pecaQueEstica(c, editando, () => true);
+    return {
+      secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm, arranjo: c,
+      blocos: c.blocos.map((b) => (b === 'lesoes'
+        ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
+        : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
+    };
+  });
   if (atrasada) return null;
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
@@ -81,8 +89,8 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
 }
 
 /**
- * As colunas da aba (3:2 ou 1:1,2:1), alinhadas pelo topo e cada uma com a própria altura: a diferença fica só no fim da mais
- * curta. Coluna sem nada (a das seções, durante a edição) não é desenhada; a chave de cada uma é a posição no arranjo, então
+ * As colunas da aba (3:2 ou 1:1,2:1), alinhadas pelo topo e da altura da mais alta (09/12): o último cartão de cada uma cresce
+ * até a base (quem o desenha recebe `esticar`, `pecaQueEstica`), sem a faixa vazia que sobrava embaixo da mais curta. Coluna sem nada (a das seções, durante a edição) não é desenhada; a chave de cada uma é a posição no arranjo, então
  * as outras não remontam. Cada uma para no `teto` dela (em três, `LARGURA_EDITOR_DE_CAMPOS`; a coluna única, o da esquerda).
  */
 export function ColunasDaFicha({ colunas }: { colunas: { conteudo: ReactNode[]; proporcao: number; teto?: number }[] }) {
@@ -97,6 +105,6 @@ export function ColunasDaFicha({ colunas }: { colunas: { conteudo: ReactNode[]; 
 
 const estilos = StyleSheet.create({
   aba: { gap: VAO },
-  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
+  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   coluna: { minWidth: 0, gap: VAO },
 });

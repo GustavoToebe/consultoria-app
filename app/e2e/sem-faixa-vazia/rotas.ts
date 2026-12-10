@@ -12,14 +12,10 @@ const ambos = (resolucao: string) => [`${resolucao} · aberto`, `${resolucao} ·
  */
 const COLUNAS_PENDENTES: Record<string, string[]> = {
   'Alunos · Grupos': [...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Ficha · Planos': [...ambos('1920×1080')],
-  'Ficha · Acompanhamento': [...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Ficha · Evolução': [...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440'), '1280×720 · recolhido'],
-  'Ficha · Dados': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Ficha · Dados (editando)': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Ficha · Dados (sem financeiro nem sensível)': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
+  // Onda A (09/12): as duas pilhas da Evolução são a `ui/PilhasEquilibradas` (peça compartilhada, fora da onda).
+  'Ficha · Evolução': [...ambos('2560×1080'), ...ambos('3440×1440')],
+  // Onda A (09/12): sem o Objetivo, a segunda coluna do formulário é só a Configuração do acompanhamento, sem o que crescer.
   'Ficha · Dados (sem financeiro nem sensível, editando)': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080')],
-  'Novo aluno': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Atualizações · Para revisar': [...ambos('2560×1080')],
   'Atualizações · Atrasadas': [...ambos('2560×1080')],
   'Atualizações · Avisaram atraso': [...ambos('2560×1080')],

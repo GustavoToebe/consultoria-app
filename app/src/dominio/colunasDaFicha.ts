@@ -36,12 +36,15 @@ export const PROPORCAO_DAS_COLUNAS = { esquerda: 3, direita: 2 } as const;
 /**
  * Três colunas (tela larga, 24/11, decisão 1 de `docs/planos/tela-larga-revisao-2.md`): os dados pessoais, o financeiro e
  * a saúde, o acompanhamento e o app. A do meio é um pouco mais larga (1,2) para a tabela das lesões caber (760 px) já em
- * 2560 com o menu aberto; com terços iguais ela teria ~740 px e viraria cartões.
+ * 2560 com o menu aberto; com terços iguais ela teria ~740 px e viraria cartões. Os contratos fecham a terceira (09/12, regra
+ * "sem faixa vazia embaixo das colunas"): no meio, com o plano e as lesões, a coluna ficava ~330 px mais alta que as outras na
+ * leitura e ~740 px mais alta que a do acesso na edição (onde a das seções some). Em duas e numa coluna continuam logo
+ * depois do plano (27/11).
  */
 export const TRES_COLUNAS_DA_FICHA: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes', 'objetivo'],
-  ['planoContratado', 'contratos', 'lesoes'],
-  ['acompanhamento', 'acessoAoApp', 'anamnese'],
+  ['planoContratado', 'lesoes'],
+  ['acompanhamento', 'acessoAoApp', 'anamnese', 'contratos'],
 ];
 export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
@@ -53,7 +56,8 @@ export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes'],
   ['acompanhamento', 'objetivo'],
-  ['acessoAoApp', 'anamnese'],
+  // Os contratos (sem o plano e sem as lesões o meio fica vazio, mas o contrato digital pode estar ligado) no fim da terceira, como nas três de sempre.
+  ['acessoAoApp', 'anamnese', 'contratos'],
 ];
 
 /** Largura mínima de cada uma das três colunas do Resumo (Planejamento, Última medição e Atividade recente). */
@@ -223,4 +227,16 @@ export function pilhasDaAba(aba: AbaDaFicha, blocos: readonly BlocoDaFicha[], la
   const direita = pilhas.direita.filter((b) => blocos.includes(b));
   const esquerda = [...pilhas.esquerda.filter((b) => blocos.includes(b)), ...blocos.filter((b) => !pilhas.esquerda.includes(b) && !pilhas.direita.includes(b))];
   return esquerda.length && direita.length ? { esquerda, direita } : null;
+}
+
+/**
+ * A peça de uma coluna da aba que cresce até a base da linha (09/12, regra "sem faixa vazia embaixo das colunas"): as colunas
+ * ficam da altura da mais alta e o último cartão desenhado de cada uma estica, em vez de deixar a sobra vazia embaixo dela.
+ * É o último bloco da coluna; sem bloco, a última seção que aparece (`temSecao`: o Objetivo some sem os dados sensíveis). Na
+ * edição as seções saem da coluna (o formulário fica em cima), então só um bloco estica.
+ */
+export function pecaQueEstica(coluna: ColunaDaAbaDados, editando: boolean, temSecao: (s: SecaoDosDados) => boolean): PecaDaAbaDados | null {
+  if (coluna.blocos.length) return coluna.blocos[coluna.blocos.length - 1];
+  if (editando) return null;
+  return [...coluna.secoes].reverse().find(temSecao) ?? null;
 }

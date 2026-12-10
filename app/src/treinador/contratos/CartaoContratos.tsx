@@ -40,8 +40,10 @@ const metadados = (c: ContratoResumo) => [
  * prorrogar e o cancelar (`acoesDoContrato`). O 503 `CONTRATOS_INDISPONIVEL` só mostra o vazio. Contrato do responsável (passo 4):
  * o link aparece uma vez depois de gerar e de "Gerar novo link do responsável" (`FolhaLinkDoResponsavel`).
  */
-export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento }: {
+export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento, esticar }: {
   alunoId: string; alunoNome: string; ativo: boolean; anonimizado: boolean;
+  /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
   /** Da ficha, para a nota de quem assina no menor; ausente = só a nota geral. */
   dataNascimento?: string | null;
 }) {
@@ -118,7 +120,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   };
 
   return (
-    <Cartao titulo="Contratos"
+    <Cartao titulo="Contratos" style={esticar ? estilos.esticar : undefined}
       acoes={podeGerar ? (
         <Botao rotulo="Gerar contrato" tipo="acao" Icone={FilePlus} desabilitado={!ativo} motivo="Aluno inativo. Reative para gerar um contrato." aoTocar={() => setGerar(true)} />
       ) : undefined}>
@@ -145,5 +147,6 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
 });

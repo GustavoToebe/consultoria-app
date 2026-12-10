@@ -175,6 +175,17 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
     : colunas ? [estilos.colunaMedida, 'largura' in colunas[i] ? { width: colunas[i].largura } : { flex: colunas[i].flex }] : estilos.coluna);
   const cartao = emLinhas ? estilos.cartaoNaLinha : undefined;
   const largo = emLinhas ? estilos.semTeto : null;
+  // As redes logo abaixo do Contato quando as colunas seguem as da leitura (ficha) ou numa linha de cartões; no Novo aluno e na
+  // faixa compacta (colunas que dividem a largura e descem), entre o Acompanhamento e o Objetivo: Identificação e Acompanhamento
+  // seguem lado a lado no topo e as duas colunas ficam com alturas parecidas (09/12: antes a primeira passava ~500 px).
+  const redesNaSegunda = !colunas && !emLinhas;
+  const cartaoDasRedes = comTelefone ? (
+    <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={[cartao, redesNaSegunda ? null : estilos.esticar]}>
+      <View style={[estilos.redes, largo]}>
+        <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={redes} aoMudar={setRedes} erros={errosRedes} />
+      </View>
+    </Cartao>
+  ) : null;
   return (
     <View style={estilos.form}>
       <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}>
@@ -200,7 +211,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               ) : null}
             </View>
           </Cartao>
-          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={cartao}>
+          {/* O último da primeira coluna (o Contato, ou as Redes logo abaixo dele) também cresce, quando a segunda é a mais alta. */}
+          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={[cartao, redesNaSegunda || !comTelefone ? estilos.esticar : null]}>
             <View style={estilos.linha}>
               <View style={estilos.medio}>
                 <Campo rotulo="E-mail (opcional)" valor={email} aoMudar={setEmail} erro={campos.email} keyboardType="email-address" autoCapitalize="none"
@@ -223,13 +235,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
             ) : null}
           </Cartao>
           {/* Logo abaixo do Contato, na mesma coluna, como na leitura: uma linha por rede adicionada e o "Adicionar rede". */}
-          {comTelefone ? (
-            <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={cartao}>
-              <View style={[estilos.redes, largo]}>
-                <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={redes} aoMudar={setRedes} erros={errosRedes} />
-              </View>
-            </Cartao>
-          ) : null}
+          {redesNaSegunda ? null : cartaoDasRedes}
         </View>
         <View style={coluna(1)}>
           <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={cartao}>
@@ -254,8 +260,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               />
             </View></View>
           </Cartao>
+          {redesNaSegunda ? cartaoDasRedes : null}
           {comSensivel ? (
-            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={cartao}>
+            // Último da segunda coluna: cresce até a base da linha e as Observações ocupam a sobra (09/12, sem faixa vazia).
+            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={[cartao, estilos.esticar]} preencher>
               <View style={estilos.linha}><View style={[estilos.medio, largo]}>
                 <Campo rotulo="Objetivo (opcional)" valor={objetivo} aoMudar={setObjetivo} erro={campos.objetivo} maxLength={200} ajuda={SENSIVEL} />
               </View></View>
@@ -265,8 +273,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                   <Texto variante="pequeno">Pinta a variação do peso: verde na direção da meta, vermelho contra. O padrão é o de Configurações › Padrões do acompanhamento.</Texto>
                 </View>
               ) : null}
-              <View style={[estilos.leitura, largo]}>
-                <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} ajuda={SENSIVEL} />
+              <View style={[estilos.leitura, estilos.esticar, largo]}>
+                <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} ajuda={SENSIVEL} preencher />
               </View>
             </Cartao>
           ) : null}
@@ -289,10 +297,11 @@ const estilos = StyleSheet.create({
   form: { gap: espaco(3) },
   // 24 px entre as seções, como as do "Editar alimento"; 420 é o mínimo de uma coluna (cabe o endereço com número e
   // complemento lado a lado): abaixo de ~864 px úteis as colunas descem.
-  colunas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(3) },
+  // As duas colunas da altura da mais alta (09/12): o Objetivo, o último da segunda, cresce até a base.
+  colunas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: espaco(3) },
   coluna: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0, gap: espaco(3) },
   // Nas medidas da leitura: o mesmo vão do `ColunasDaFicha` (`espaco(3)`) e sem quebra (a direita estreita não desce).
-  colunasMedidas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  colunasMedidas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
   colunaMedida: { minWidth: 0, gap: espaco(3) },
   // Tela larga (08/12): linhas de cartões que ocupam a aba, todos com a altura do mais alto da linha (`stretch`).
   duasLinhas: { gap: espaco(3) },
@@ -314,5 +323,6 @@ const estilos = StyleSheet.create({
   redes: { maxWidth: 560 },
   leitura: { maxWidth: 640 },
   meta: { gap: espaco(0.5) },
+  esticar: { flexGrow: 1 },
   barra: { borderTopWidth: 1, paddingTop: espaco(2) },
 });

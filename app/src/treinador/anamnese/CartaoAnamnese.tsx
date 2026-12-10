@@ -48,8 +48,10 @@ import { copiarLink, PainelDoLink, type ContatoDoAluno } from './LinkDaAnamnese'
  * revisar", com Aplicar/Descartar por item (`ANAMNESE_ALTERAR` + `ALUNO_SENSIVEL_ALTERAR`). Respostas são dado sensível: nada vai para log.
  * `aluno` (nome e telefone, para a mensagem do WhatsApp) vem da ficha; sem ele, o cartão busca a ficha só quando precisa.
  */
-export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }: {
+export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno, esticar }: {
   alunoId: string; anonimizado: boolean; aoMudarCadastro?: () => void; aluno?: { nome: string; telefone?: string | null };
+  /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
 }) {
   const { pode, marca } = useSessao();
   const { avisar } = useAviso();
@@ -93,12 +95,17 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno }:
       motivo={semTelefone ? MOTIVO_SEM_TELEFONE_DA_ANAMNESE : 'Aguarde.'} aoTocar={() => { antes?.(); renovar(id, 'whatsapp'); }} />
   </LinhaDeAcoes>;
 
-  return <Cartao titulo="Anamnese" descricao="Questionário inicial que o aluno responde no app ou por um link, sem entrar. A versão enviada não muda depois."
+  // Esticado (o último de uma coluna da ficha), o corpo ocupa a sobra e o "nenhuma enviada" fica no meio dela, como o vazio dos Contratos.
+  return <Cartao style={esticar ? estilos.esticar : undefined} preencher={esticar} titulo="Anamnese" descricao="Questionário inicial que o aluno responde no app ou por um link, sem entrar. A versão enviada não muda depois."
     acoes={comLink ? <Botao rotulo="Enviar anamnese" tipo="acao" Icone={Send} desabilitado={pendente || !lista.dados}
       motivo={pendente ? 'Já há uma anamnese aguardando o aluno. Dispense-a para enviar outra.' : 'Carregando.'} aoTocar={() => setEnviar(true)} /> : undefined}>
     {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} tentarDeNovo={lista.recarregar} /> : null}
     {!lista.dados && lista.carregando ? <Esqueleto cartoes={1} /> : null}
-    {lista.dados?.length === 0 ? <Texto variante="suave">Nenhuma anamnese enviada a este aluno. Usar a anamnese é opcional.</Texto> : null}
+    {lista.dados?.length === 0 ? (
+      <View style={esticar ? estilos.vazioEsticado : undefined}>
+        <Texto variante="suave" style={esticar ? estilos.textoNoMeio : undefined}>Nenhuma anamnese enviada a este aluno. Usar a anamnese é opcional.</Texto>
+      </View>
+    ) : null}
     {lista.dados?.map((a) => {
       const revisar = textoParaRevisar(a.alteracoesParaRevisar);
       const item = <ItemDeLista key={a.id} titulo={a.questionarioNome}
@@ -303,6 +310,9 @@ function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }:
 const NOTA_DO_LINK = 'Copiar ou enviar gera um link novo e o anterior deixa de valer.';
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
+  vazioEsticado: { flexGrow: 1, justifyContent: 'center' },
+  textoNoMeio: { textAlign: 'center' },
   bloco: { gap: espaco(0.5) },
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   alteracao: { gap: espaco(0.5) },
