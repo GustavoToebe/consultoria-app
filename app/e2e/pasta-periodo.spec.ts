@@ -135,7 +135,7 @@ for (const largura of [390, 1280]) {
     await expect(lista.getByRole('radio', { name: /Plano 17/ })).toHaveCount(0);
     await lista.getByRole('radio', { name: /Plano 16/ }).click();
     await expect(page.getByRole('dialog', { name: 'Copiar de' })).toHaveCount(0);
-    await expect(folha.getByText('Copia os treinos, as dietas e a mobilidade publicados dessa pasta, como rascunhos.')).toBeVisible();
+    await expect(folha.getByText('Copia os treinos, as dietas e a mobilidade dessa pasta como estão no editor, como rascunhos.')).toBeVisible();
     await expect(folha.getByRole('checkbox', { name: 'Finalizar a pasta atual' })).toHaveCount(0);
     await folha.getByLabel('Título').fill('Plano 18');
     await folha.getByRole('button', { name: 'Salvar' }).click();

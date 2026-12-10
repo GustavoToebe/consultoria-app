@@ -55,7 +55,7 @@ import java.util.UUID;
 /**
  * Pastas de plano do aluno. O período da pasta vale para os treinos, dietas e mobilidades dentro dela: ao mudar, o rascunho de cada
  * plano acompanha (versão publicada é imutável, então o plano aparece como "alterado desde a publicação"). Replicar a
- * pasta cria outra com cópia de todos os planos (conteúdo da última publicação, uids novos).
+ * pasta cria outra com cópia de todos os planos (conteúdo do rascunho, o que o treinador vê; uids novos).
  */
 @Service
 public class PastaService {
@@ -159,7 +159,8 @@ public class PastaService {
     }
 
     /**
-     * Nova pasta com cópia dos treinos, dietas e mobilidades da origem; plano com título próprio mantém o título. Com
+     * Nova pasta com cópia dos treinos, dietas e mobilidades da origem, a partir do rascunho de cada um (inclusive o que foi
+     * editado e não publicado); plano com título próprio mantém o título. Com
      * {@code finalizarOrigem}, conclui a origem depois da cópia, na mesma transação (falhou a cópia, nada é finalizado),
      * sem peso, e grava também {@code PASTA_FINALIZADA}; origem já concluída fica como está, sem erro.
      */

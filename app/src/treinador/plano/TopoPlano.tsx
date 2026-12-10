@@ -1,10 +1,10 @@
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
 import { CheckCircle2, FileDown, Loader, Save, Send } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { versaoPlano } from '../../api/rotas';
+import { listarPlanos, versaoPlano } from '../../api/rotas';
 import type { ConteudoDieta, ConteudoTreino, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { localizar } from '../../dominio/caminhos';
@@ -32,6 +32,9 @@ import type { usePlanoEditor } from './usePlanoEditor';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import { escolhaInicial, rotuloAgendado, textoDoPublicado, type EscolhaDaLiberacao } from '../../dominio/liberacaoDePlano';
 import { FolhaPublicarComData } from './FolhaPublicarComData';
+import { useVoltarParaAPasta } from './VoltarParaAPasta';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
+import { avisoDosOutrosPendentes, outrosPendentesDaPasta, planosDaPasta, TIPOS_DA_PASTA } from '../../dominio/publicarPasta';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataSemAnoCorrente } from '../../dominio/periodoCurto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -71,6 +74,10 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
   const [tentou, setTentou] = useState(false);
   const [erroDaData, setErroDaData] = useState<string | null>(null);
   const [liberacao, setLiberacao] = useState<CorpoDaLiberacao | undefined>(undefined);
+  // Outros planos da mesma pasta que o aluno ainda não recebe (hotfix 10/12): lidos ao abrir a Folha de publicar.
+  const [outrosPendentes, setOutrosPendentes] = useState<TipoPlano[]>([]);
+  const pedidoDosOutros = useRef(0);
+  const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', editor.estado?.plano.pastaId);
   const e = editor.estado;
   if (!e) return null;
   const ultima = e.versoes[e.versoes.length - 1];
@@ -156,7 +163,30 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
     setComData(escolhaInicial(e.plano, 'agora'));
     setTentou(false);
     setErroDaData(null);
+    setOutrosPendentes([]);
+    const pastaId = e.plano.pastaId;
+    if (!pastaId || !e.plano.alunoId) return;
+    const pedido = ++pedidoDosOutros.current;
+    const comMobilidade = temFuncionalidade('MOBILIDADE');
+    const outros = TIPOS_DA_PASTA.filter((t) => t !== tipo && (t !== 'mobilidade' || comMobilidade));
+    // Lista que falha (sem permissão de ler o tipo, sem conexão) fica desconhecida e não avisa: o aviso é ajuda, não trava.
+    void Promise.all(outros.map((t) => listarPlanos(t, e.plano.alunoId).catch(() => null))).then((listas) => {
+      if (pedido !== pedidoDosOutros.current) return;
+      const porTipo = Object.fromEntries(outros.map((t, i) => [t, listas[i]]));
+      setOutrosPendentes(outrosPendentesDaPasta(planosDaPasta(pastaId, porTipo, comMobilidade), e.plano.id));
+    });
   };
+  const avisoDaPasta = avisoDosOutrosPendentes(outrosPendentes);
+  // "Abrir a pasta": salva o rascunho antes (para o "Publicar tudo" levar o que está na tela) e vai à Folha da pasta.
+  const abrirAPasta = () => void editor.salvar().then((ok) => {
+    if (!ok) {
+      avisar(editor.falhaAoSalvar() ?? 'Não foi possível salvar o rascunho. Confira o título e as datas.', 'perigo');
+      return;
+    }
+    setComData(null);
+    // Na web a Folha devolve a entrada dela no histórico ao fechar; navegar antes disso seria desfeito pela volta.
+    depoisDeFecharAsFolhas(() => pasta?.voltar());
+  });
   const painelDeAvisos = (
     <PainelConfirmacao
       visivel={avisos !== null}
@@ -186,6 +216,11 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
           aoMudar={(v) => { setComData(v); setErroDaData(null); }}
           aoPublicar={(corpo) => { setTentou(true); if (corpo) publicar(false, corpo); }}
           aoFechar={() => setComData(null)}>
+          {avisoDaPasta ? (
+            <Alerta tom="atencao" texto={avisoDaPasta}>
+              {pasta ? <Botao rotulo="Abrir a pasta para publicar tudo" tipo="secundario" desabilitado={publicando} aoTocar={abrirAPasta} /> : null}
+            </Alerta>
+          ) : null}
           {painelDeAvisos}
         </FolhaPublicarComData>
       ) : painelDeAvisos}
