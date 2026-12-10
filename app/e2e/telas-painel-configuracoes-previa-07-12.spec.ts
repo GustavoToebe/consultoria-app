@@ -77,7 +77,7 @@ async function semRolagemHorizontal(page: Page) {
 }
 
 for (const largura of LARGURAS) {
-  test(`Marca em ${largura}: ${AO_LADO(largura) ? 'prévia fixa ao lado do formulário' : 'prévia embaixo do formulário'}`, async ({ page }) => {
+  test(`Marca em ${largura}: ${AO_LADO(largura) ? 'prévia ao lado do formulário, até a base da linha' : 'prévia embaixo do formulário'}`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/marca');
     await expect(page.getByTestId('previa-da-paleta')).toHaveCount(1);
     if (!AO_LADO(largura)) {
@@ -106,9 +106,14 @@ for (const largura of LARGURAS) {
           expect(c.y + c.height).toBeLessThanOrEqual(previa.y + previa.height + 1);
         }
       }).toPass({ timeout: 10_000 });
-      // Fixa ao rolar: levar o fim do formulário à vista não tira a prévia do topo da janela.
-      await page.getByRole('link', { name: /^Escolher o tema do meu painel/ }).scrollIntoViewIfNeeded();
-      await expect.poll(async () => (await caixa(page.getByTestId('coluna-da-previa'))).y).toBeGreaterThanOrEqual(0);
+      // 09/12 (Marca, `ComPrevia` com `esticar`; antes, fixa ao rolar): o formulário e a prévia terminam na mesma linha, e a
+      // prévia, com a altura da linha, não gruda.
+      await expect(async () => {
+        const form = await caixa(page.getByTestId('coluna-do-formulario'));
+        const previa = await caixa(page.getByTestId('coluna-da-previa'));
+        expect(Math.abs(previa.y + previa.height - (form.y + form.height))).toBeLessThanOrEqual(1);
+      }).toPass({ timeout: 10_000 });
+      expect(await page.getByTestId('coluna-da-previa').evaluate((e) => getComputedStyle(e).position)).not.toBe('sticky');
     }
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);

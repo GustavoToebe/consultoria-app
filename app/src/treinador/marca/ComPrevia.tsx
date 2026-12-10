@@ -19,6 +19,12 @@ interface Props {
   fim: ReactNode;
   /** O conteúdo da prévia (o `Cartao` é daqui), sabendo onde ela está e, ao lado, as medidas da coluna dela. */
   previa: (arranjo: ArranjoDaMarca, colunas: ColunasDaMarca | null) => ReactNode;
+  /**
+   * Ao lado (09/12, Marca): o formulário e a prévia terminam na mesma linha. O último cartão de cada coluna do formulário e o
+   * cartão da prévia crescem até a base da linha (a prévia estica o desenho dos celulares, `PreviaDaMarca`); a prévia deixa
+   * de grudar ao rolar (ela ocupa a altura toda). Sem isto (Contato), a prévia tem a altura do conteúdo e gruda.
+   */
+  esticar?: boolean;
 }
 
 /**
@@ -30,7 +36,7 @@ interface Props {
  * na janela (mais alto que ela, rola com a página). Sem medida, nenhuma prévia (não pisca). Os cartões moram sempre no
  * mesmo invólucro: trocar de arranjo ou de número de colunas não os remonta nem perde o foco.
  */
-export function ComPrevia({ colunas: regra, cartoes, fim, previa }: Props) {
+export function ComPrevia({ colunas: regra, cartoes, fim, previa, esticar = false }: Props) {
   const { height: alturaDaJanela } = useWindowDimensions();
   // Largura medida num contêiner que é sempre 100% e não muda com o arranjo; altura do cartão da prévia para saber se gruda.
   const [larguraDaTela, setLarguraDaTela] = useState<number | null>(null);
@@ -38,10 +44,10 @@ export function ComPrevia({ colunas: regra, cartoes, fim, previa }: Props) {
   const arranjo = arranjoDaMarca(larguraDaTela);
   const larga = arranjo === 'larga';
   const colunas = larga && larguraDaTela ? regra(larguraDaTela, alturaDaJanela) : null;
-  const gruda = apoioGruda(alturaDaPrevia, alturaDaJanela - 2 * espaco(2));
+  const gruda = !esticar && apoioGruda(alturaDaPrevia, alturaDaJanela - 2 * espaco(2));
   return (
     <View style={larga ? estilos.lado : estilos.empilhado} onLayout={(e) => setLarguraDaTela(e.nativeEvent.layout.width)}>
-      <View testID="coluna-do-formulario" style={colunas ? [estilos.colunaDoFormulario, { width: colunas.formulario }] : estilos.empilhado}>
+      <View testID="coluna-do-formulario" style={colunas ? [estilos.colunaDoFormulario, esticar ? estilos.esticada : null, { width: colunas.formulario }] : estilos.empilhado}>
         <CartoesDoFormulario colunas={colunas?.colunasDoFormulario ?? 1} vao={espaco(2)} cartoes={cartoes} />
         {arranjo === 'empilhado' ? <Cartao>{previa(arranjo, null)}</Cartao> : null}
         {fim}
@@ -49,8 +55,8 @@ export function ComPrevia({ colunas: regra, cartoes, fim, previa }: Props) {
       {/* A coluna estica até a altura da linha (o `sticky` precisa de onde andar); o cartão gruda no topo ao rolar. */}
       {colunas ? (
         <View style={[estilos.colunaDaPrevia, { width: colunas.previa }]}>
-          <View testID="coluna-da-previa" style={gruda ? GRUDADA : null} onLayout={(e) => setAlturaDaPrevia(e.nativeEvent.layout.height)}>
-            <Cartao>{previa('larga', colunas)}</Cartao>
+          <View testID="coluna-da-previa" style={gruda ? GRUDADA : esticar ? estilos.cresce : null} onLayout={(e) => setAlturaDaPrevia(e.nativeEvent.layout.height)}>
+            <Cartao style={esticar ? estilos.cresce : null}>{previa('larga', colunas)}</Cartao>
           </View>
         </View>
       ) : null}
@@ -63,5 +69,7 @@ const estilos = StyleSheet.create({
   empilhado: { gap: espaco(2) },
   lado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DA_PREVIA },
   colunaDoFormulario: { flexShrink: 0, gap: espaco(2), alignSelf: 'flex-start' },
+  esticada: { alignSelf: 'stretch' },
+  cresce: { flexGrow: 1 },
   colunaDaPrevia: { flexShrink: 0 },
 });

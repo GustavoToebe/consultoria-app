@@ -175,7 +175,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     const marca = sessao.marca?.corPrimaria ?? MARCA_NEUTRA;
     const semAcao = coresComBordasReforcadas(coresComContraste(base, preferencias.contraste, modo !== 'CLARO'), preferencias.bordasReforcadas);
     // Cor de ação escolhida em Ajustes (índigo por padrão), ajustada para 4,5:1 no cartão deste tema.
-    const cores = { ...semAcao, ...coresDaAcao(preferencias.corDeAcao, semAcao, variante, marca) };
+    const cores = { ...semAcao, ...coresDaAcao(preferencias.corDeAcao, semAcao, variante, marca, preferencias.corDeAcaoPersonalizada) };
     return {
       modo,
       variante,

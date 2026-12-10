@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
@@ -18,13 +18,16 @@ interface Props {
   fonteDoTitulo?: string;
   /** Tamanho final do título em px, já com o tamanho de texto da pessoa descontado (opção "Grande" escrita grande). */
   tamanhoDoTitulo?: number;
+  /** A opção abre um diálogo (a "Personalizada" da cor de ação): `aberto` diz se ele está aberto agora. */
+  abreDialogo?: { aberto: boolean };
+  ref?: Ref<View>;
 }
 
 /**
  * Opção em cartão (nível 3): amostra opcional, título e descrição. Selecionada = borda de 2 px na cor do texto (não da
  * marca) e o ícone ✓. Tem papel de `radio`; o `GradeDeOpcoes` junta várias num grupo.
  */
-export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostra, fonteDoTitulo, tamanhoDoTitulo }: Props) {
+export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostra, fonteDoTitulo, tamanhoDoTitulo, abreDialogo, ref }: Props) {
   const { cores, fatorTexto } = useTema();
   // O `Texto` multiplica pelo fator da pessoa; dividimos antes para o título sair exatamente no tamanho pedido.
   const estiloDoTitulo = tamanhoDoTitulo
@@ -34,6 +37,9 @@ export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostr
       : undefined;
   return (
     <Pressable
+      ref={ref}
+      aria-haspopup={abreDialogo ? 'dialog' : undefined}
+      aria-expanded={abreDialogo ? abreDialogo.aberto : undefined}
       accessibilityRole="radio"
       accessibilityState={{ checked: selecionada }}
       // Na web o `accessibilityState` não vira `aria-checked`: sem isto o leitor de tela não sabe qual está escolhida.
