@@ -16,16 +16,26 @@ public final class EquipeDtos {
     public record ConviteRequest(@NotBlank @Size(max=120) String nome,@NotBlank @Email @Size(max=254) String email,
                                 @NotNull UUID perfilId) { }
     /**
-     * Sem código nem link: o link só vai ao e-mail convidado, e aceitar por ele é a prova de que o e-mail é de quem aceita.
-     * {@code emailEnviado} falso = o convite ficou sem link utilizável; convidar de novo gera outro e apaga este.
+     * Código e link para quem convida copiar ou compartilhar; {@code emailEnviado}: o link também foi ao e-mail convidado. Só o link
+     * não aceita: o aceite pede o código de 6 dígitos que vai a esse e-mail na hora (prova de posse).
      */
-    public record ConviteResponse(Instant expiraEm,boolean emailEnviado) { }
+    public record ConviteResponse(String codigo,String link,Instant expiraEm,boolean emailEnviado) {
+        @Override public String toString() { return "ConviteResponse[***]"; }
+    }
     public record UsuarioRequest(@NotBlank @Size(max=120) String nome,@NotNull UUID perfilId,@NotNull Boolean ativo) { }
-    /** Código e senha só no corpo, nunca o código no caminho (log de acesso, histórico, prévia de link). */
-    public record AceitarRequest(@NotBlank @Size(max=64) String codigo,@NotBlank @Size(max=200) String senha) { }
+    /**
+     * Código, senha e o código de 6 dígitos do e-mail ({@code codigoEmail}) só no corpo, nunca no caminho (log de acesso, histórico,
+     * prévia de link). {@code codigoEmail} sem {@code @NotBlank}: o convite inválido responde o 404 antes, e o do sistema não o usa.
+     */
+    public record AceitarRequest(@NotBlank @Size(max=64) String codigo,@NotBlank @Size(max=200) String senha,@Size(max=20) String codigoEmail) {
+        @Override public String toString() { return "AceitarRequest[***]"; }
+    }
     /** Código só no corpo, nunca no caminho (log de acesso, histórico, prévia de link). */
     public record ConsultarConviteRequest(@NotBlank @Size(max=64) String codigo) { }
-    /** Só a marca da consultoria: nenhum dado de quem foi convidado. */
-    public record ConviteEquipePublico(MarcaPublica consultoria) { }
+    /**
+     * Para a tela de aceite: a marca da consultoria, o papel (nome do perfil), o e-mail convidado mascarado e se o aceite pede o
+     * código do e-mail (o convite do sistema, da Central, não pede).
+     */
+    public record ConviteEquipePublico(MarcaPublica consultoria,String papel,String emailMascarado,boolean exigeCodigo) { }
     public record MeuPerfilRequest(@NotBlank @Size(max=120) String nome,@Size(max=30) String telefone) { }
 }

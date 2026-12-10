@@ -211,7 +211,7 @@ public class AlunoService {
         if (!f.atualizacao().isEmpty() && !resto.isEmpty()) {
             Map<UUID, String> fases = new HashMap<>();
             for (List<UUID> lote : lotes(resto)) {
-                atualizacoes.linhasDosAlunos(lote).forEach(l -> fases.put(l.alunoId(),
+                linhasDaLista(lote).forEach((aluno, l) -> fases.put(aluno,
                         RegrasAtualizacao.calcular(hoje, l.data(), l.atrasoAte(), l.estado()).fase()));
             }
             resto = resto.stream().filter(a -> f.atualizacao().contains(fases.getOrDefault(a.getId(), FiltrosDaListaDeAlunos.SEM_PASTA))).toList();
@@ -263,12 +263,26 @@ public class AlunoService {
         }
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Map<UUID, SituacaoAtualizacao> situacoes = new HashMap<>();
-        atualizacoes.linhasDosAlunos(ids).forEach(l -> {
+        linhasDaLista(ids).forEach((aluno, l) -> {
             var r = RegrasAtualizacao.calcular(hoje, l.data(), l.atrasoAte(), l.estado());
-            situacoes.put(l.alunoId(), new SituacaoAtualizacao(l.atualizacaoId(), r.fase(), l.data(), r.diasParaData(),
+            situacoes.put(aluno, new SituacaoAtualizacao(l.atualizacaoId(), r.fase(), l.data(), r.diasParaData(),
                     r.diasDeAtraso(), l.atrasoAte()));
         });
         return situacoes;
+    }
+
+    /**
+     * A linha de atualização de cada aluno na lista: a da pasta vigente ou, se ela não espera revisão e há uma ENVIADA de
+     * pasta anterior, a mais antiga dessas. Assim filtro, grupo e selo "Para revisar" da lista batem com a fila de
+     * Atualizações e com os Números (a mesma {@code AtualizacaoRepository.ENVIADAS}). Duas consultas por lote.
+     */
+    private Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> linhasDaLista(List<UUID> ids) {
+        Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> porAluno = new HashMap<>();
+        atualizacoes.linhasDosAlunos(ids).forEach(l -> porAluno.put(l.alunoId(), l));
+        // Vêm da mais antiga para a mais nova: a primeira ENVIADA fica; a vigente ENVIADA nunca é trocada.
+        atualizacoes.enviadasDosAlunos(ids).forEach(e -> porAluno.merge(e.alunoId(), e,
+                (atual, enviada) -> "ENVIADA".equals(atual.estado()) ? atual : enviada));
+        return porAluno;
     }
 
     @Transactional

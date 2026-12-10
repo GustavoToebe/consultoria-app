@@ -58,6 +58,10 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.otp-email-hora:5}") int otpEmailHora,
                      @Value("${treinos.limites.otp-email-erros-dia:10}") int otpEmailErrosDia,
                      @Value("${treinos.limites.otp-sem-acesso-ip-dia:20}") int otpSemAcessoIpDia,
+                     // Código do aceite do convite de equipe, por consultoria e e-mail convidado: envios por hora e erros em 24 h. Valores
+                     // próprios (não os do OTP do aluno), para mudar um não mudar o outro.
+                     @Value("${treinos.limites.convite-equipe-codigo-email-hora:5}") int conviteEquipeCodigoEmailHora,
+                     @Value("${treinos.limites.convite-equipe-codigo-erros-dia:10}") int conviteEquipeCodigoErrosDia,
                      @Value("${treinos.limites.anamnese-publica-consulta-ip:300}") int anamneseConsultaIp,
                      @Value("${treinos.limites.anamnese-publica-envio-ip:20}") int anamneseEnvioIp,
                      @Value("${treinos.limites.anamnese-publica-foto-ip:120}") int anamneseFotoIp,
@@ -72,13 +76,14 @@ public class LimiteTentativas {
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoPaginaIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, otpSemAcessoIpDia,
                 anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia, listaEsperaAvisoDia, listaEsperaConfirmacaoDia,
-                suporteIp);
+                conviteEquipeCodigoEmailHora, conviteEquipeCodigoErrosDia, suporteIp);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoPaginaIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
                 || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || otpSemAcessoIpDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
-                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1 || suporteIp < 1
+                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1
+                || conviteEquipeCodigoEmailHora < 1 || conviteEquipeCodigoErrosDia < 1 || suporteIp < 1
                 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
@@ -229,6 +234,33 @@ public class LimiteTentativas {
     /** Conta um código errado (ou de conta que não vale) do par e-mail e IP, em 24 h. */
     public void otpErrou(String emailNormalizado, String ip) {
         contador.tentar(chave("otp-erros-email-ip", emailNormalizado + "|" + ip), clock.millis(), 86_400_000L);
+    }
+
+    /**
+     * Pedido do código do aceite do convite de equipe: {@code balde} é a consultoria com o e-mail convidado (só no hash com sal). Todo
+     * pedido conta, em 1 h; passado do teto, 429 com {@code Retry-After}. Contra o link vazado mandando e-mails em série.
+     */
+    public void conviteEquipeCodigoPedido(String balde) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("convite-equipe-codigo-email-hora", balde), agora, 3_600_000L);
+        if (estado.tentativas() > limites.conviteEquipeCodigoEmailHora()) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
+    }
+
+    /**
+     * Erros do código do aceite no balde (consultoria e e-mail) já no teto de 24 h: devolve os segundos até a janela acabar, ou 0 se
+     * ainda cabe. Não conta.
+     */
+    public long conviteEquipeCodigoErrosEsgotados(String balde) {
+        long agora = clock.millis();
+        var estado = contador.ler(chave("convite-equipe-codigo-erros-dia", balde), agora);
+        return estado.tentativas() >= limites.conviteEquipeCodigoErrosDia() ? segundosAte(estado.ateMs(), agora) : 0;
+    }
+
+    /** Conta um código do aceite errado no balde (consultoria e e-mail), em 24 h. */
+    public void conviteEquipeCodigoErrou(String balde) {
+        contador.tentar(chave("convite-equipe-codigo-erros-dia", balde), clock.millis(), 86_400_000L);
     }
 
     /** Consulta da página pública da anamnese por link (marca, perguntas): por IP. */
@@ -526,6 +558,7 @@ public class LimiteTentativas {
                            int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoPaginaIp, int contratoCpfIp, int contratoCpfCodigo,
                            int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
                            int otpEmailErrosDia, int otpSemAcessoIpDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
-                           int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia, int suporteIp) {
+                           int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia,
+                           int conviteEquipeCodigoEmailHora, int conviteEquipeCodigoErrosDia, int suporteIp) {
     }
 }

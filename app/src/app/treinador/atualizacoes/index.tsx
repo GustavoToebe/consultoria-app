@@ -134,11 +134,13 @@ export default function ListaAtualizacoes() {
       {/* Tela larga: revisão (24/11): as linhas em caixa ganham colunas com o espaço (antes esticavam até a borda). */}
       <Grade gap={VAO_DA_LISTA} colunas={(l)=>colunasDaListaDeAtualizacoes(l,fatorTexto)}>{itens.map(a=>{
         const selo=statusAtualizacaoTreinador(a);const data=dataSemAnoCorrente(a.dataAtualizacao);
+        // "Para revisar" inclui o envio de pasta anterior (10/12): a linha diz de qual período ele é.
+        const metadados=`Data: ${data}${a.pastaAnterior?' · Plano anterior':''}`;
         // Selo neutro (plano, App): é informação da regra do treinador; quem pede a ação é o "Para revisar" ao lado.
         const pontos=atencao?textoDosPontos(a.pontosDeAtencao):null;
-        return <LinhaDaLista key={a.pastaId} titulo={a.nomeAluno??'Aluno'} metadados={`Data: ${data}`}
+        return <LinhaDaLista key={a.pastaId} titulo={a.nomeAluno??'Aluno'} metadados={metadados}
           selos={[{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]},...(pontos?[{texto:pontos,tipo:'neutro' as const,Icone:Flag}]:[])]}
-          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={`Abrir atualização de ${a.nomeAluno??'aluno'}, ${data}, ${selo.curto}${pontos?`, ${pontos}`:''}`} />;
+          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={`Abrir atualização de ${a.nomeAluno??'aluno'}, ${data}${a.pastaAnterior?', plano anterior':''}, ${selo.curto}${pontos?`, ${pontos}`:''}`} />;
       })}</Grade>
       {total>TAMANHO_DA_PAGINA_DE_ATUALIZACOES?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:espaco(1),flexWrap:'wrap'}}>
         <Botao rotulo="Anterior" tipo="secundario" desabilitado={pagina===0} aoTocar={()=>irParaPagina(pagina-1)} />

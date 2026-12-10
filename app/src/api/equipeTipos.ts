@@ -14,8 +14,8 @@ export interface MembroEquipe {
   /** Nulo = sem limite (supervisão da equipe, D2); grava só o Administrador, na rota própria. */
   limiteDeAlunos:number|null;
 }
-/** Sem código nem link: o link só vai ao e-mail convidado (aceitar por ele prova que o e-mail é da pessoa). */
-export interface ConviteEquipe { expiraEm:string; emailEnviado:boolean }
+/** Código e link para copiar ou compartilhar; só o link não aceita: o aceite pede o código de 6 dígitos que vai ao e-mail convidado. */
+export interface ConviteEquipe { codigo:string; link:string; expiraEm:string; emailEnviado:boolean }
 export interface ResponsavelEquipe { id:string; nome:string }
 /**
  * `resumo` é o texto fixo da ação (repete o nome dela): a tela não o mostra. `objetoNome` é o nome do objeto afetado, já
