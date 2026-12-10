@@ -100,7 +100,7 @@ describe('carga fixa: editor', () => {
     expect(modos()).toContain('CARGA_FIXA');
   });
 
-  it('a série de trabalho oferece a carga de trabalho, o % acima da anterior (Top set) e a fixa', () => {
+  it('a série de trabalho oferece a carga de trabalho, o acima da anterior (Top set) e a fixa', () => {
     expect(modos('TRABALHO')).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
   });
 

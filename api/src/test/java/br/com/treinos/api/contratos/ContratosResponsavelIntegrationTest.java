@@ -270,13 +270,13 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode erro = gerar(semResponsavel, UUID.randomUUID(), "RESPONSAVEL", 422);
         assertThat(erro.get("codigo").asString()).isEqualTo("CONTRATO_INCOMPLETO");
-        assertThat(campos(erro)).containsExactlyInAnyOrder("responsavel_nome", "responsavel_cpf");
+        assertThat(campos(erro)).containsExactlyInAnyOrder("#RESPONSAVEL.NOME#", "#RESPONSAVEL.CPF#");
 
         UUID semCpf = novoAluno("Sem Cpf Do Responsavel " + UUID.randomUUID(), null);
         definirResponsavel(semCpf, "Responsável Sem Cpf", null);
         JsonNode soCpf = gerar(semCpf, UUID.randomUUID(), "RESPONSAVEL", 422);
         assertThat(soCpf.get("codigo").asString()).isEqualTo("CONTRATO_INCOMPLETO");
-        assertThat(campos(soCpf)).containsExactly("responsavel_cpf");
+        assertThat(campos(soCpf)).containsExactly("#RESPONSAVEL.CPF#");
         assertThat(soCpf.get("fieldErrors").get(0).get("message").asString()).isEqualTo("Falta o CPF do responsável.");
         assertThat(contar("select count(*) from contrato_aluno where aluno_id in (?::uuid, ?::uuid)", semResponsavel.toString(),
                 semCpf.toString())).isZero();
@@ -646,7 +646,13 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void pdfProprioSeBaixaPeloLinkSoComOCpfEAssinaComOHashDoArquivo() throws Exception {
-        byte[] pdf = ("%PDF-1.4\n% " + UUID.randomUUID() + "\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n").getBytes(StandardCharsets.UTF_8);
+        byte[] pdf;
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdf = out.toByteArray();
+        }
         Map<String, Object> dados = new LinkedHashMap<>();
         dados.put("pedidoId", UUID.randomUUID().toString());
         dados.put("titulo", "Contrato em PDF do responsável");

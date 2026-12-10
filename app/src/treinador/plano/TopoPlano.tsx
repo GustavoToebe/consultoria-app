@@ -1,7 +1,7 @@
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
 import { CheckCircle2, FileDown, Loader, Save, Send } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { versaoPlano } from '../../api/rotas';
@@ -27,7 +27,6 @@ import { gerarPdfDoPlano } from '../gerarPdf';
 import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
 import { BarraDoEditor } from './BarraDoEditor';
-import { BotaoDesfazer, desfazerDoEditor } from './BotaoDesfazer';
 import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
 import type { usePlanoEditor } from './usePlanoEditor';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
@@ -46,23 +45,17 @@ interface Props<C> {
   editor: Editor<C>;
   /** Resultado da última validação/publicação (o editor destaca os cartões e mostra o `ProblemasDoPlano`). */
   aoProblemas: (r: ResultadoValidacao | null) => void;
-  /** Antes do selo da barra (a foto do aluno no editor de treino); a dieta e a mobilidade não passam. */
-  inicio?: ReactNode;
 }
 
 /**
- * Barra fixa do editor do plano do aluno: um selo de estado (`seloDoEditor`), uma linha com período e publicação e as
- * ações PDF, Validar, Salvar rascunho e Publicar (o único primário). No celular PDF e Validar viram ícones. O
- * resultado da validação vai para o pai (`aoProblemas`) e aparece no `ProblemasDoPlano`. Nada é salvo sozinho.
- *
- * "Ver como o aluno" (C34, D1 e D6): só no treino e na dieta, fora do `escritaLiberada` (quem só lê o plano também vê). É a
- * `BotaoVerComoAluno`, a mesma peça do cabeçalho dos modelos, com uma cópia do que está na tela ao tocar, salvo ou não.
+ * Estado e ações da barra do plano do aluno (validar, PDF, salvar, publicar com a Folha da data, avisos e conflito), sem o
+ * desenho: a `BarraDoPlano` (dieta e mobilidade) e o topo do editor de treino (`treino/TopoDoTreino`) arrumam as peças
+ * cada um do seu jeito. `paineis` (Folha da publicação, avisos, conflito e PDF da dieta) vai uma vez na tela. Nulo até o
+ * plano carregar.
  */
-export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>) {
+export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
-  const { width } = useWindowDimensions();
-  const estreito = width < LARGURA_MENU_LATERAL;
   const { temFuncionalidade } = useSessao();
   // Mobilidade fora do plano: a API só bloqueia escrita, então o editor abre para consulta, sem salvar nem publicar.
   const escritaLiberada = tipo !== 'mobilidade' || temFuncionalidade('MOBILIDADE');
@@ -153,16 +146,12 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
     });
   };
 
-  const selo = seloDoEditor(editor.situacao, editor.salvoAs, { versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar });
   const agendado = e.plano.liberarEm ? rotuloAgendado(e.plano.liberarEm) : null;
   const semPublicarBase = motivoSemPublicar(editor.situacao, { versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar, ativo: e.plano.ativo });
   // Com versão agendada o aluno ainda não vê a última: o motivo diz isso e onde mudar a data.
   const semPublicar = semPublicarBase && agendado
     ? `Nada novo para publicar: a v${e.plano.versaoPublicada} está agendada para ${dataSemAnoCorrente(e.plano.liberarEm ?? '', hojeEmBrasilia())}. Para mudar a data, use o ⋯ do plano na pasta.`
     : semPublicarBase;
-  const info = escritaLiberada
-    ? `${infoDoPlano({ inicio: e.inicio, fim: e.fim, daPasta: !!e.plano.pastaId, publicadoEm: ultima?.publicadoEm ?? null })}${agendado ? ` · ${agendado.toLowerCase()}` : ''}`
-    : 'Disponível em outro plano: dá para consultar, mas não salvar nem publicar.';
   const abrirComData = () => {
     setComData(escolhaInicial(e.plano, 'agora'));
     setTentou(false);
@@ -187,45 +176,10 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
     // O `tipo` diz o formato do conteúdo (o editor é genérico).
     return tipo === 'dieta' ? { tipo, estado: { ...copia, conteudo: e.conteudo as ConteudoDieta } } : { tipo: 'treino', estado: { ...copia, conteudo: e.conteudo as ConteudoTreino } };
   };
-  const comPrevia = tipo === 'treino' || tipo === 'dieta';
   const salvar = () => void editor.salvar().then((ok) => avisar(ok ? 'Rascunho salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o rascunho. Confira o título e as datas.'), ok ? 'sucesso' : 'perigo'));
-
-  return (
+  const situacao = editor.situacao;
+  const paineis = (
     <>
-      <BarraDoEditor selo={selo} info={info} erro={editor.situacao === 'erro' ? editor.mensagemDeErro : null} inicio={inicio}
-        // O desfazer do histórico do editor só no treino (R1128-C08); a dieta e a mobilidade seguem com a faixa delas.
-        aoLadoDoSelo={tipo === 'treino' && escritaLiberada ? <BotaoDesfazer desfazer={desfazerDoEditor(editor)} /> : null}>
-        {comPrevia ? <BotaoVerComoAluno previa={verComoAluno} /> : null}
-        <NoPlano funcionalidade="PDF">
-          {estreito
-            ? <IconeBotao Icone={gerandoPdf ? Loader : FileDown} rotulo={e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho'} desabilitado={gerandoPdf} aoTocar={() => void pdf()} />
-            : <Botao rotulo={e.plano.versaoPublicada ? `PDF v${e.plano.versaoPublicada}` : 'PDF (rascunho)'} tipo="fantasma" Icone={FileDown} carregando={gerandoPdf} aoTocar={() => void pdf()} />}
-        </NoPlano>
-        {escritaLiberada ? (
-          <>
-            {estreito
-              ? <IconeBotao Icone={validando ? Loader : CheckCircle2} rotulo="Validar" desabilitado={validando} aoTocar={validar} />
-              : <Botao rotulo="Validar" tipo="fantasma" Icone={CheckCircle2} carregando={validando} aoTocar={validar} />}
-            <Botao
-              rotulo={estreito ? 'Salvar' : 'Salvar rascunho'}
-              rotuloAcessivel="Salvar rascunho"
-              tipo="secundario"
-              Icone={Save}
-              carregando={editor.situacao === 'salvando'}
-              desabilitado={editor.situacao === 'salvo' || editor.situacao === 'dataInvalida' || editor.situacao === 'conflito'}
-              motivo={editor.situacao === 'dataInvalida' ? 'Confira o título e as datas.' : editor.situacao === 'conflito' ? 'Recarregue o plano antes.' : editor.situacao === 'salvo' ? 'Já está salvo.' : undefined}
-              aoTocar={salvar}
-            />
-            <Permitido codigo={PERMISSOES_DO_PLANO[tipo].publicar}>
-              {/* O rótulo diz o alcance (guia de 11/11, pág. 6). Só é o principal quando há versão para publicar; sem ela,
-                  vira secundário com o motivo, e "Ver como o aluno" e o PDF ficam ao lado como próxima ação. */}
-              {/* Bloco E (decisão do Gustavo): publicar abre a Folha com quando o aluno vê ("Liberar agora" por padrão, ou
-                  a data já agendada) e "Avisar o aluno" marcado; nada é publicado sem a pessoa ver essa escolha. */}
-              <Botao rotulo={ROTULO_PUBLICAR[tipo]} tipo={semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!semPublicar} motivo={semPublicar} aoTocar={abrirComData} />
-            </Permitido>
-          </>
-        ) : null}
-      </BarraDoEditor>
       {/* Com a Folha aberta o painel nasce dentro dela; fora, ficaria atrás do Modal. */}
       {comData ? (
         <FolhaPublicarComData titulo={ROTULO_PUBLICAR[tipo]} plano={e.plano} escolha={comData} tentou={tentou} erroDaApi={erroDaData} publicando={publicando}
@@ -236,7 +190,7 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
         </FolhaPublicarComData>
       ) : painelDeAvisos}
       <PainelConfirmacao
-        visivel={editor.situacao === 'conflito'}
+        visivel={situacao === 'conflito'}
         titulo="Este plano foi alterado em outra aba"
         mensagem="Outra pessoa ou outra aba salvou este rascunho depois de você. Recarregue para ver a versão atual; as mudanças feitas aqui desde o último salvamento serão perdidas."
         rotuloConfirmar="Recarregar"
@@ -256,6 +210,75 @@ export function BarraDoPlano<C>({ tipo, editor, aoProblemas, inicio }: Props<C>)
           }}
         />
       ) : null}
+    </>
+  );
+  return {
+    estado: e, ultima, situacao, escritaLiberada, agendado, semPublicar,
+    validar, validando, pdf, gerandoPdf, salvar, abrirComData, verComoAluno, paineis,
+    comPrevia: tipo === 'treino' || tipo === 'dieta',
+    rotuloPublicar: ROTULO_PUBLICAR[tipo],
+    permissaoPublicar: PERMISSOES_DO_PLANO[tipo].publicar,
+    /** "Salvar rascunho" desabilitado e o porquê (salvo, data inválida, conflito). */
+    semSalvar: situacao === 'salvo' || situacao === 'dataInvalida' || situacao === 'conflito',
+    motivoSemSalvar: situacao === 'dataInvalida' ? 'Confira o título e as datas.' : situacao === 'conflito' ? 'Recarregue o plano antes.' : situacao === 'salvo' ? 'Já está salvo.' : undefined,
+  };
+}
+
+/**
+ * Barra fixa do editor do plano do aluno (dieta e mobilidade): um selo de estado (`seloDoEditor`), uma linha com período e
+ * publicação e as ações PDF, Validar, Salvar rascunho e Publicar (o único primário). No celular PDF e Validar viram ícones.
+ * O resultado da validação vai para o pai (`aoProblemas`) e aparece no `ProblemasDoPlano`. Nada é salvo sozinho.
+ *
+ * "Ver como o aluno" (C34, D1 e D6): só no treino e na dieta, fora do `escritaLiberada` (quem só lê o plano também vê). É a
+ * `BotaoVerComoAluno`, a mesma peça do cabeçalho dos modelos, com uma cópia do que está na tela ao tocar, salvo ou não.
+ */
+export function BarraDoPlano<C>(props: Props<C>) {
+  const { width } = useWindowDimensions();
+  const estreito = width < LARGURA_MENU_LATERAL;
+  const a = useAcoesDoPlano(props);
+  if (!a) return null;
+  const e = a.estado;
+  const { editor } = props;
+  const selo = seloDoEditor(a.situacao, editor.salvoAs, { versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar });
+  const info = a.escritaLiberada
+    ? `${infoDoPlano({ inicio: e.inicio, fim: e.fim, daPasta: !!e.plano.pastaId, publicadoEm: a.ultima?.publicadoEm ?? null })}${a.agendado ? ` · ${a.agendado.toLowerCase()}` : ''}`
+    : 'Disponível em outro plano: dá para consultar, mas não salvar nem publicar.';
+
+  return (
+    <>
+      <BarraDoEditor selo={selo} info={info} erro={a.situacao === 'erro' ? editor.mensagemDeErro : null}>
+        {a.comPrevia ? <BotaoVerComoAluno previa={a.verComoAluno} /> : null}
+        <NoPlano funcionalidade="PDF">
+          {estreito
+            ? <IconeBotao Icone={a.gerandoPdf ? Loader : FileDown} rotulo={e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho'} desabilitado={a.gerandoPdf} aoTocar={() => void a.pdf()} />
+            : <Botao rotulo={e.plano.versaoPublicada ? `PDF v${e.plano.versaoPublicada}` : 'PDF (rascunho)'} tipo="fantasma" Icone={FileDown} carregando={a.gerandoPdf} aoTocar={() => void a.pdf()} />}
+        </NoPlano>
+        {a.escritaLiberada ? (
+          <>
+            {estreito
+              ? <IconeBotao Icone={a.validando ? Loader : CheckCircle2} rotulo="Validar" desabilitado={a.validando} aoTocar={a.validar} />
+              : <Botao rotulo="Validar" tipo="fantasma" Icone={CheckCircle2} carregando={a.validando} aoTocar={a.validar} />}
+            <Botao
+              rotulo={estreito ? 'Salvar' : 'Salvar rascunho'}
+              rotuloAcessivel="Salvar rascunho"
+              tipo="secundario"
+              Icone={Save}
+              carregando={a.situacao === 'salvando'}
+              desabilitado={a.semSalvar}
+              motivo={a.motivoSemSalvar}
+              aoTocar={a.salvar}
+            />
+            <Permitido codigo={a.permissaoPublicar}>
+              {/* O rótulo diz o alcance (guia de 11/11, pág. 6). Só é o principal quando há versão para publicar; sem ela,
+                  vira secundário com o motivo, e "Ver como o aluno" e o PDF ficam ao lado como próxima ação. */}
+              {/* Bloco E (decisão do Gustavo): publicar abre a Folha com quando o aluno vê ("Liberar agora" por padrão, ou
+                  a data já agendada) e "Avisar o aluno" marcado; nada é publicado sem a pessoa ver essa escolha. */}
+              <Botao rotulo={a.rotuloPublicar} tipo={a.semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!a.semPublicar} motivo={a.semPublicar} aoTocar={a.abrirComData} />
+            </Permitido>
+          </>
+        ) : null}
+      </BarraDoEditor>
+      {a.paineis}
     </>
   );
 }

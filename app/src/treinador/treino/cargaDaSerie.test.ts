@@ -12,14 +12,16 @@ const codigo = (papel: string) => cfg.tipos.find((t) => t.papel === papel)!.codi
 const valores = (e: ReturnType<typeof escolhaDeCargaDoPapel>) => e.opcoes.map((o) => o.valor);
 
 describe('seletor binário da carga', () => {
-  test('aquecimento, FS e back off: % da WS | carga fixa; trabalho: carga de trabalho | % acima da anterior | carga fixa', () => {
+  test('aquecimento, FS e back off: % da WS | carga fixa; trabalho: carga de trabalho | acima da anterior | carga fixa', () => {
     expect(valores(escolhaDeCargaDoPapel(cfg, 'AQUECIMENTO', 'NENHUMA', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'PREPARACAO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'POS_TRABALHO', 'PERCENTUAL_WS', 'kg', 'serie'))).toEqual(['PERCENTUAL_WS', 'CARGA_FIXA']);
-    // "% acima da anterior" só no Top set (08/12): a WS fica com carga de trabalho ou fixa.
+    // "Acima da anterior" só no Top set (08/12): a WS fica com carga de trabalho ou fixa.
     expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'CARGA_TRABALHO', 'kg', 'serie', 'WORKING'))).toEqual(['CARGA_TRABALHO', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'serie', 'TOP_SET'))).toEqual(['CARGA_TRABALHO', 'ACIMA_DA_ANTERIOR', 'CARGA_FIXA']);
     expect(valores(escolhaDeCargaDoPapel(cfg, null, 'NENHUMA', 'kg', 'serie', 'OUTRO'))).not.toContain('ACIMA_DA_ANTERIOR');
+    // Sem "%" no rótulo (09/12): a faixa é em % ou em kg.
+    expect(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'serie', 'TOP_SET').opcoes.find((o) => o.valor === 'ACIMA_DA_ANTERIOR')?.rotulo).toBe('Acima da anterior');
     // Uma WS já gravada assim continua marcada (nada some da tela).
     expect(escolhaDeCargaDoPapel(cfg, 'TRABALHO', 'ACIMA_DA_ANTERIOR', 'kg', 'serie', 'WORKING')).toMatchObject({ marcado: 'ACIMA_DA_ANTERIOR' });
   });

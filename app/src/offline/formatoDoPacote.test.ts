@@ -159,7 +159,7 @@ describe('formato do pacote salvo no aparelho', () => {
     });
 
     it('os números que o app conhece continuam conferidos', () => {
-      for (const ruim of [{ valorKg: '10' }, { percentualMin: '80' }, { percentualMax: NaN }]) {
+      for (const ruim of [{ valorKg: '10' }, { percentualMin: '80' }, { percentualMax: NaN }, { kgMin: '2' }, { kgMax: Infinity }]) {
         const p = salvo();
         primeiraSerie(p).carga = { modo: 'MODO_QUE_NAO_EXISTE', ...ruim };
         expect(pacoteNoFormatoAtual(p)).toBe(false);

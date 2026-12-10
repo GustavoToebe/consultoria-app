@@ -19,7 +19,11 @@ public final class ContratoDtos {
 
     // ---- modelos ----
 
-    public record ModeloRequest(String nome, String texto, Long versao) {
+    public record ModeloRequest(String nome, String texto, Long versao, String modalidadeSugerida) {
+        public ModeloRequest(String nome, String texto, Long versao) {
+            this(nome, texto, versao, null);
+        }
+
         @Override
         public String toString() {
             return "ModeloRequest[...]";
@@ -28,10 +32,18 @@ public final class ContratoDtos {
 
     public record ArquivarModeloRequest(Long versao) { }
 
-    public record ModeloResponse(UUID id, String nome, String texto, Instant arquivadoEm, Long versao, Instant atualizadoEm) {
+    public record ModeloResponse(UUID id, String nome, String texto, String modalidadeSugerida,
+                                 Instant arquivadoEm, Long versao, Instant atualizadoEm) {
         @Override
         public String toString() {
             return "ModeloResponse[" + id + "]";
+        }
+    }
+
+    public record ImportarDocxResponse(String nomeSugerido, String html) {
+        @Override
+        public String toString() {
+            return "ImportarDocxResponse[...]";
         }
     }
 
@@ -99,6 +111,15 @@ public final class ContratoDtos {
         }
     }
 
+    public record ContratoConsultoriaResumo(UUID id, UUID alunoId, String alunoNome, String titulo, Origem origem,
+                                            Signatario signatario, Situacao situacao, Instant geradoEm, Instant prazoAte,
+                                            Instant assinadoEm) {
+        @Override
+        public String toString() {
+            return "ContratoConsultoriaResumo[" + id + "]";
+        }
+    }
+
     /** As evidências do aceite (D2); a equipe com {@code CONTRATO_LER} as lê. O CPF só existe no responsável. */
     public record Assinatura(Instant assinadoEm, String nome, String cpf, String ip, String agente, Boolean declarouResponsavel) {
         @Override
@@ -109,7 +130,7 @@ public final class ContratoDtos {
 
     public record ContratoDetalhe(UUID id, UUID alunoId, UUID grupoId, String titulo, Origem origem, Signatario signatario, Situacao situacao,
                                   Instant prazoAte, boolean vencido, UUID contratacaoId, Instant geradoEm, Instant canceladoEm,
-                                  String motivoCancelamento, String texto, String sha256, String geradoPorNome,
+                                  String motivoCancelamento, String texto, String sha256, Integer paginasPdf, String geradoPorNome,
                                   Assinatura assinatura, LinkDoContrato link, Long versao) {
         @Override
         public String toString() {
@@ -139,7 +160,7 @@ public final class ContratoDtos {
 
     public record ContratoDoAlunoDetalhe(UUID id, String titulo, Origem origem, Signatario signatario, Situacao situacao,
                                          Instant prazoAte, boolean vencido, Instant geradoEm, String texto, String sha256,
-                                         AssinaturaDoAluno assinatura) {
+                                         Integer paginasPdf, AssinaturaDoAluno assinatura) {
         @Override
         public String toString() {
             return "ContratoDoAlunoDetalhe[" + id + "]";
@@ -163,6 +184,13 @@ public final class ContratoDtos {
         }
     }
 
+    public record PaginaContratoPublicoRequest(String codigo, String cpf, Integer pagina) {
+        @Override
+        public String toString() {
+            return "PaginaContratoPublicoRequest[...]";
+        }
+    }
+
     public record AssinarContratoPublicoRequest(String codigo, String cpf, String sha256, String nome, Boolean aceite,
                                                 Boolean declaroResponsavelLegal) {
         @Override
@@ -179,8 +207,9 @@ public final class ContratoDtos {
         }
     }
 
-    /** O contrato depois do CPF conferido: {@code texto} no modelo, nulo no PDF ({@code temArquivo}). */
-    public record ContratoPublicoAberto(String titulo, Origem origem, String texto, boolean temArquivo, String sha256) {
+    /** O contrato depois do CPF conferido: {@code texto} no modelo, nulo no PDF ({@code temArquivo}, {@code paginasPdf}). */
+    public record ContratoPublicoAberto(String titulo, Origem origem, String texto, boolean temArquivo, String sha256,
+                                        Integer paginasPdf) {
         @Override
         public String toString() {
             return "ContratoPublicoAberto[...]";

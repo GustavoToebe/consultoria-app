@@ -85,3 +85,27 @@ export function infoDoPlano(p: { inicio: string; fim: string; daPasta: boolean; 
   const texto = partes.join(' · ');
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
+
+/**
+ * Faixa de estado do editor de treino do aluno (09/12): o período sozinho, "08/12 a 22/12 · da pasta" (sem datas, vazio).
+ * A publicação vai à parte, no selo da `visibilidadeDoPlano`.
+ */
+export function periodoDoPlano(p: { inicio: string; fim: string; daPasta: boolean }, agora: Date = new Date()): string {
+  if (!p.inicio && !p.fim) return '';
+  return `${p.inicio ? dataSemAnoCorrente(p.inicio, agora) : '—'} a ${p.fim ? dataSemAnoCorrente(p.fim, agora) : '—'}${p.daPasta ? ' · da pasta' : ''}`;
+}
+
+/**
+ * O que o aluno vê, no selo da faixa de estado do editor de treino (09/12). Nunca publicado: "O aluno ainda não vê". Com a
+ * versão agendada ele ainda vê a anterior ("Publicado v2 · agendado para 30/11"); rascunho mudado depois de publicar,
+ * "Alterações não publicadas"; senão, "Publicado v3 em 19/10 às 18:32", em verde. `agendado` é o `rotuloAgendado`.
+ */
+export function visibilidadeDoPlano(
+  p: Publicacao & { publicadoEm: string | null; agendado: string | null },
+  agora: Date = new Date(),
+): { texto: string; tipo: 'sucesso' | 'neutro' } {
+  if (p.versao === 0) return { texto: 'O aluno ainda não vê', tipo: 'neutro' };
+  if (p.agendado) return { texto: `Publicado v${p.versao} · ${p.agendado.charAt(0).toLowerCase()}${p.agendado.slice(1)}`, tipo: 'neutro' };
+  if (p.alterado) return { texto: 'Alterações não publicadas', tipo: 'neutro' };
+  return { texto: p.publicadoEm ? `Publicado v${p.versao} em ${quandoPublicado(p.publicadoEm, agora)}` : `Publicado v${p.versao}`, tipo: 'sucesso' };
+}

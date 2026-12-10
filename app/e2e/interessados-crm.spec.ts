@@ -221,7 +221,13 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       const { rotas } = comUma(r, detalheFalso(r));
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, {
         ...rotas,
-        'GET /inscricoes/modelos-de-mensagem': { corpo: [{ id: 'm-1', nome: 'Apresentação', texto: 'Oi, {primeiro_nome}! Sobre o {plano}.', ordem: 1, versao: 0 }] },
+        'GET /layouts/ativos': {
+          corpo: [{
+            id: 'm-1', nome: 'Apresentação', tipoLayout: 'INTERESSADO', tipoEnvio: 'WHATSAPP', assunto: null,
+            conteudo: 'Oi, {primeiro_nome}! Sobre o {plano}.', metaModeloNome: null, metaModeloIdioma: null,
+            metaVariaveis: null, ativo: true, padrao: false, versao: 0, atualizadoEm: '2026-10-29T12:00:00Z',
+          }],
+        },
         [`POST /inscricoes/${r.id}/mensagens`]: { status: 204 },
       });
       await page.getByRole('button', { name: 'Abrir inscrição de Ana Fictícia' }).click();

@@ -155,13 +155,16 @@ export interface RotulosDaFaixa {
  * "Mínimo (%)" e "Máximo (%)" (o sufixo põe o "%"): de quê é o percentual fica na linha de ajuda, curta e uma só
  * (reunião de 30/10: "% da WS mín." não dizia que a referência é a série de trabalho).
  */
-export function rotulosDaFaixa(modo: ModoDeCarga | null | undefined, config: Configuracao | null | undefined): RotulosDaFaixa | null {
+export function rotulosDaFaixa(
+  modo: ModoDeCarga | null | undefined, config: Configuracao | null | undefined, emKg: UnidadeDeCarga | null = null,
+): RotulosDaFaixa | null {
   const ws = nomeDaSerieDeTrabalho(config);
   switch (modo) {
     case 'PERCENTUAL_WS':
       return { minimo: 'Mínimo', maximo: 'Máximo', ajuda: `Percentual da carga da ${ws} (o tipo de trabalho), nunca do 1RM. Sem máximo, o percentual é único.` };
     case 'ACIMA_DA_ANTERIOR':
-      return { minimo: 'Mínimo', maximo: 'Máximo', ajuda: 'Percentual acima da carga da série anterior; o aluno recebe o mínimo. Em branco, automático: máquina 5% a 10%, livre 1% a 5%.' };
+      // `emKg` = a unidade da faixa em kg (lb na tela de quem usa libra); nulo = faixa em percentual.
+      return { minimo: 'Mínimo', maximo: 'Máximo', ajuda: `${emKg ? `Quanto somar, em ${emKg}, à` : 'Percentual acima da'} carga da série anterior; o aluno recebe o mínimo. Em branco, automático: máquina 5% a 10%, livre 1% a 5%.` };
     default:
       return null;
   }

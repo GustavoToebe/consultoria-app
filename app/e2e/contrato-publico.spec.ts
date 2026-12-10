@@ -219,6 +219,26 @@ for (const largura of [390, 1280]) {
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
     });
+
+    test('PDF próprio com páginas renderizadas: leitor embutido exibe páginas PNG sem vazar código nem CPF na URL', async ({ page }) => {
+      const PNG_1PX = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        'base64',
+      );
+      const api = await abrir(page, largura, {
+        'POST /publico/contratos/abrir': { corpo: { ...ABERTO, origem: 'PDF', texto: null, temArquivo: true, paginasPdf: 2 } },
+        'POST /publico/contratos/pagina': (_p, r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1PX }),
+        'POST /publico/contratos/arquivo': (_p, r) => r.fulfill({ status: 200, contentType: 'application/pdf', body: PDF }),
+      });
+      await cpf(page).fill(CPF);
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByText('Página 1 de 2')).toBeVisible();
+      await expect.poll(() => api.pedidos.some((p) => p.caminho === '/publico/contratos/pagina')).toBe(true);
+      expect(api.pedidos.find((p) => p.caminho === '/publico/contratos/pagina')?.corpo).toEqual({ codigo: CODIGO, cpf: CPF, pagina: 1 });
+      semDadoNaUrl(api.pedidos);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
   });
 }
 

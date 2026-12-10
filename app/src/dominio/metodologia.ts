@@ -49,7 +49,7 @@ function textoDaCargaPadrao(c: Carga | null | undefined, nomeDaWs?: string | nul
   if (c.modo === 'CARGA_TRABALHO') return 'carga de trabalho';
   // A metodologia fica em kg (`docs/planos/libras.md`).
   if (c.modo === 'CARGA_FIXA') return c.valorKg != null && Number.isFinite(c.valorKg) && c.valorKg > 0 ? textoDaCarga(c.valorKg, 'kg') : '';
-  if (c.modo === 'ACIMA_DA_ANTERIOR') return textoAcimaDaAnterior(c.percentualMin, c.percentualMax);
+  if (c.modo === 'ACIMA_DA_ANTERIOR') return textoAcimaDaAnterior(c);
   const daWs = nomeDaWs ? ` da ${nomeDaWs}` : '';
   const max = c.percentualMax ?? c.percentualMin;
   if (c.percentualMin == null || max == null || !Number.isFinite(c.percentualMin) || !Number.isFinite(max)) return '';

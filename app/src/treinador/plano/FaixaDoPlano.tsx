@@ -33,15 +33,16 @@ function Faixa({ Icone, texto }: { Icone: LucideIcon; texto: string }) {
 /**
  * Faixa do editor do plano do aluno: a cópia é só dele e o modelo do Planejamento não muda. Com `alunoId`, avisa também
  * (Alerta de atenção, só informação: nada é bloqueado) quando o plano comercial ativo não inclui este item (D13); enquanto
- * a ficha carrega, se a leitura falhar ou sem `planosAtivos`, nada aparece.
+ * a ficha carrega, se a leitura falhar ou sem `planosAtivos`, nada aparece. `semFrase`: a frase mora no ⓘ do título (editor de
+ * treino, 09/12) e fica só o aviso, que some sem deixar caixa vazia.
  */
-export function FaixaDoPlanoDoAluno({ tipo, alunoId }: { tipo: TipoPlano; alunoId?: string }) {
+export function FaixaDoPlanoDoAluno({ tipo, alunoId, semFrase = false }: { tipo: TipoPlano; alunoId?: string; semFrase?: boolean }) {
   // shortcut: lê a ficha de novo (o editor já a lê para o nome); juntar as duas leituras se o editor passar a guardar o aluno.
   const ficha = useCarregar(alunoId ?? null, (id) => aluno(id));
   const aviso = avisoDoEditor(tipo, ficha.dados?.id === alunoId ? ficha.dados?.planosAtivos : null);
   return (
     <>
-      <Faixa Icone={UserRound} texto={avisoDoPlanoDoAluno(tipo)} />
+      {semFrase ? null : <Faixa Icone={UserRound} texto={avisoDoPlanoDoAluno(tipo)} />}
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
     </>
   );

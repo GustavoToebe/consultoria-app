@@ -137,10 +137,12 @@ test('cluster sem descanso acusa e some ao preencher; o cartão do Validar não 
   const crucifixo = page.getByRole('button', { name: /^Exercício 3 de 7: Crucifixo na máquina/ });
   await expect(crucifixo).toHaveAccessibleName(/^Exercício 3 de 7: Crucifixo na máquina, Falta o descanso\. /);
   await expect(page.getByRole('button', { name: /^Exercício \d de 7: .*, Falta o descanso\./ })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '1 ponto para revisar · Ir à primeira pendência' })).toBeVisible();
+  // A validação num lugar só (09/12): o botão de estado do topo diz o ponto e valida.
+  const validar = page.getByRole('button', { name: '1 ponto para revisar · Validar · Ir à primeira pendência' });
+  await expect(validar).toBeVisible();
 
   // Validar: o cartão traz o aviso do servidor.
-  await page.getByRole('button', { name: 'Validar', exact: true }).click();
+  await validar.click();
   await expect(page.getByText('Exercício arquivado na biblioteca.')).toBeVisible();
 
   // Preencher o descanso do cluster tira o selo do item e o ponto (C20); o cartão volta à validação local (editou).

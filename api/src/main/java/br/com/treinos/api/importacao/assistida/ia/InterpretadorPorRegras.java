@@ -573,11 +573,20 @@ public class InterpretadorPorRegras implements InterpretadorIa {
     /**
      * Até 5 do catálogo (TACO) com todas as palavras do termo, os de nome mais curto primeiro: "Ricota" sugere
      * "Queijo, ricota". Mais estrito que o da biblioteca, senão quase todo termo ganharia sugestão entre centenas de
-     * itens. O {@code referenciaId} é o do catálogo: a confirmação copia o item para a biblioteca.
+     * itens. Nome inteiro igual ao de um único item ({@link #chaveCompleta}) devolve só ele. O {@code referenciaId} é o do
+     * catálogo: a confirmação copia o item para a biblioteca.
      */
     private static List<ResultadoInterpretacao.PropostaSugestao> sugerirDoCatalogo(String termo, List<CatalogoAlimento> itens) {
         String[] tokens = tokens(chaveDoAlimento(termo));
         if (tokens.length == 0) return List.of();
+        // Nome inteiro igual ao de um único item do catálogo ("arroz integral cozido" = "Arroz, integral, cozido"): ele
+        // é a única sugestão, para entrar no "Aceitar todas as sugestões" num toque (09/12).
+        String inteira = chaveCompleta(termo);
+        List<CatalogoAlimento> iguais = ambiguo(termo) ? List.of()
+                : itens.stream().filter(c -> chaveCompleta(c.getNome()).equals(inteira)).limit(2).toList();
+        if (iguais.size() == 1) {
+            return List.of(new ResultadoInterpretacao.PropostaSugestao(iguais.getFirst().getNome(), iguais.getFirst().getId(), null));
+        }
         return itens.stream()
                 .filter(c -> emComum(chaveDoAlimento(c.getNome()), tokens) == tokens.length)
                 .sorted(java.util.Comparator.comparingInt((CatalogoAlimento c) -> c.getNome().length())

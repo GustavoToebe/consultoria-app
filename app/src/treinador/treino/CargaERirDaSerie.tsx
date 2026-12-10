@@ -2,14 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Carga, Configuracao, ModoDeCarga, Serie, Tecnica } from '../../api/tipos';
 import { modoDoGrupo, type GrupoDeSeries } from '../../dominio/agrupamento';
-import { alterarGrupo, alterarRirDaSerie } from '../../dominio/editorTreino';
+import { alterarGrupo, alterarKgAcima, alterarRirDaSerie, cargaDoModo } from '../../dominio/editorTreino';
 import { mascaraDeNumero } from '../../dominio/formatos';
-import { AJUDA_SEM_CARGA, cargaERirIguais, dicaDaCarga, esforcoDoGrupo, percentuaisEmTodas, podeEscolherRpe, rirEmTodas, rpeEmTodas } from '../../dominio/camposDaSerie';
+import { AJUDA_SEM_CARGA, cargaERirIguais, dicaDaCarga, esforcoDoGrupo, kgAcimaEmTodas, percentuaisEmTodas, podeEscolherRpe, rirEmTodas, rpeEmTodas } from '../../dominio/camposDaSerie';
 import { nomeDaSerieDeTrabalho, papelDe } from '../../dominio/metodologia';
 import { escalar } from '../../dominio/preferencias';
 import { wsDeReferenciaKg } from '../../dominio/previaDaSerie';
 import { CASAS_EM_LIBRA, kgParaTela, nomeDaUnidade, telaParaKg, type UnidadeDeCarga } from '../../dominio/unidadeDeCarga';
-import { mensagemDaCargaFixa, type Problemas } from '../../dominio/validacaoDeSerie';
+import { mensagemDaCargaFixa, mensagemDoMaximoEmKg, mensagemDoMinimoEmKg, type MotivoDoMinimoEmKg, type Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { CampoNumerico, Interruptor } from '../../ui/Campos';
@@ -50,21 +50,54 @@ export function CampoDaCargaFixa({ valor, aoMudar, erro, rotulo = 'Peso da carga
 
 /** A mensagem da regra (compartilhada com a API) fala do teto em kg; em libra ela sai no número que a pessoa lê. */
 function mensagemNaUnidade(erro: string | null | undefined, unidade: UnidadeDeCarga): string | null | undefined {
-  return unidade === 'lb' && erro === mensagemDaCargaFixa() ? mensagemDaCargaFixa(unidade) : erro;
+  if (unidade !== 'lb') return erro;
+  if (erro === mensagemDaCargaFixa()) return mensagemDaCargaFixa(unidade);
+  if (erro === mensagemDoMaximoEmKg()) return mensagemDoMaximoEmKg(unidade);
+  const motivo = MOTIVOS_DO_MINIMO.find((m) => erro === mensagemDoMinimoEmKg(m));
+  return motivo ? mensagemDoMinimoEmKg(motivo, unidade) : erro;
 }
+const MOTIVOS_DO_MINIMO: readonly MotivoDoMinimoEmKg[] = ['juntos', 'falta', 'valor'];
 
-/** O percentual (mínimo e máximo opcional) do padrão do tipo na metodologia; nada nas formas sem percentual. */
+type UnidadeDaFaixa = '%' | 'kg';
+
+/** As opções "%" / "kg" da faixa do "acima da anterior"; a de kg diz a unidade de quem edita ("lb" em libra). */
+const opcoesDaUnidade = (unidade: UnidadeDeCarga): { valor: UnidadeDaFaixa; rotulo: string }[] => [{ valor: '%', rotulo: '%' }, { valor: 'kg', rotulo: unidade }];
+
+/** Faixa do "acima da anterior" gravada em kg (o mínimo ou o máximo). */
+const faixaGravadaEmKg = (c: Carga | null | undefined): boolean => c?.modo === 'ACIMA_DA_ANTERIOR' && (c.kgMin ?? c.kgMax) != null;
+const faixaGravadaEmPercentual = (c: Carga | null | undefined): boolean => c?.percentualMin != null || c?.percentualMax != null;
+
+/**
+ * A faixa do padrão do tipo na metodologia (mínimo e máximo opcional); nada nas formas sem faixa. No "acima da anterior",
+ * a escolha "%" / "kg" ao lado (a metodologia fica em kg): trocar limpa a faixa, e o gravado vence a escolha guardada.
+ */
 export function FaixaDeCarga({ carga, config, aoMudar, erros }: {
-  carga: Carga | null | undefined; config: Configuracao | null; aoMudar: (min: number | null, max: number | null) => void; erros: Problemas;
+  carga: Carga | null | undefined; config: Configuracao | null; aoMudar: (carga: Carga) => void; erros: Problemas;
 }) {
-  const rotulos = rotulosDaFaixa(carga?.modo, config);
-  if (!rotulos) return null;
+  const [escolheuKg, setEscolheuKg] = useState(faixaGravadaEmKg(carga));
+  const acima = carga?.modo === 'ACIMA_DA_ANTERIOR';
+  const emKg = acima && (faixaGravadaEmKg(carga) || (escolheuKg && !faixaGravadaEmPercentual(carga)));
+  const rotulos = rotulosDaFaixa(carga?.modo, config, emKg ? 'kg' : null);
+  if (!rotulos || !carga) return null;
+  const min = emKg ? carga.kgMin : carga.percentualMin;
+  const max = emKg ? carga.kgMax : carga.percentualMax;
+  const mudar = (a: number | null, b: number | null) => aoMudar(emKg
+    ? { modo: 'ACIMA_DA_ANTERIOR', percentualMin: null, percentualMax: null, kgMin: a, kgMax: b }
+    : { ...carga, percentualMin: a, percentualMax: b, kgMin: undefined, kgMax: undefined });
+  const trocarUnidade = (u: UnidadeDaFaixa) => {
+    if ((u === 'kg') === emKg) return;
+    setEscolheuKg(u === 'kg');
+    aoMudar(cargaDoModo('ACIMA_DA_ANTERIOR')!);
+  };
+  const sufixo = emKg ? 'kg' : '%';
+  const mascara = emKg ? (t: string) => mascaraDeNumero(t, 2) : undefined;
   return <View style={estilos.bloco}>
     <View style={estilos.faixa}>
-      <View style={estilos.campoDaFaixa}><CampoNumerico rotulo={rotulos.minimo} sufixo="%" valor={carga?.percentualMin ?? null}
-        aoMudar={(v) => aoMudar(v, carga?.percentualMax ?? null)} erro={erros.percentualMin} /></View>
-      <View style={estilos.campoDaFaixa}><CampoNumerico rotulo={rotulos.maximo} sufixo="%" valor={carga?.percentualMax ?? null}
-        aoMudar={(v) => aoMudar(carga?.percentualMin ?? null, v)} erro={erros.percentualMax} /></View>
+      {acima ? <Escolha<UnidadeDaFaixa> rotulo="Faixa em" opcoes={opcoesDaUnidade('kg')} valor={emKg ? 'kg' : '%'} aoMudar={trocarUnidade} /> : null}
+      <View style={estilos.campoDaFaixa}><CampoNumerico rotulo={rotulos.minimo} sufixo={sufixo} valor={min ?? null} mascara={mascara}
+        aoMudar={(v) => mudar(v, max ?? null)} erro={emKg ? erros.kgMin : erros.percentualMin} /></View>
+      <View style={estilos.campoDaFaixa}><CampoNumerico rotulo={rotulos.maximo} sufixo={sufixo} valor={max ?? null} mascara={mascara}
+        aoMudar={(v) => mudar(min ?? null, v)} erro={emKg ? erros.kgMax : erros.percentualMax} /></View>
     </View>
     <Texto variante="pequeno">{rotulos.ajuda}</Texto>
   </View>;
@@ -84,14 +117,14 @@ export function EscolhaDoRir({ rotulo, valor, aoMudar, style, rotuloAcessivel }:
 const AJUDA_DA_CARGA_DO_CLUSTER = 'A sugestão e os percentuais saem da carga que o aluno informa para o dia, não da série anterior.';
 
 /** O texto do ⓘ da linha da carga. Nulo sem nada a explicar. */
-export function ajudaDaCargaDoGrupo(g: GrupoDeSeries, config: Configuracao, semCarga: boolean, unidade: UnidadeDeCarga): string | null {
+export function ajudaDaCargaDoGrupo(g: GrupoDeSeries, config: Configuracao, semCarga: boolean, unidade: UnidadeDeCarga, faixaEmKg = false): string | null {
   if (semCarga) return null;
   const s = g.series[0];
   const papel = papelDe(config, s.tipo);
   const modo = modoDoGrupo(g);
   const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie', s.tipo);
   if (escolha.marcado === 'PERCENTUAL_WS') return papel === 'AQUECIMENTO' ? 'Em branco, o aluno não recebe sugestão de carga.' : rotulosDaFaixa('PERCENTUAL_WS', config)?.ajuda ?? null;
-  if (modo === 'ACIMA_DA_ANTERIOR') return rotulosDaFaixa(modo, config)?.ajuda ?? null;
+  if (modo === 'ACIMA_DA_ANTERIOR') return rotulosDaFaixa(modo, config, faixaEmKg ? unidade : null)?.ajuda ?? null;
   if (s.tecnica?.tipo === 'CLUSTER' && modo === 'CARGA_TRABALHO') return AJUDA_DA_CARGA_DO_CLUSTER;
   return modo === 'CARGA_FIXA' ? ajudaDaCarga(modo, config, unidade) : null;
 }
@@ -132,8 +165,12 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const modo = modoDoGrupo(g);
   const escolha = escolhaDeCargaDoPapel(config, papel, modo, unidade, 'serie', s.tipo);
   const acimaDaAnterior = modo === 'ACIMA_DA_ANTERIOR';
-  // O "% acima da série anterior" usa os mesmos campos Mín. e Máx. do "% da WS" (em branco = automático).
+  // O "Acima da série anterior" usa os mesmos campos Mín. e Máx. do "% da WS" (em branco = automático), em % ou em kg.
   const percentual = !semCarga && (escolha.marcado === 'PERCENTUAL_WS' || acimaDaAnterior);
+  // A unidade da faixa: o gravado vence a escolha guardada (a faixa vazia não diz qual foi escolhida), como o RIR/RPE.
+  const [escolheuKg, setEscolheuKg] = useState(g.series.some((x) => faixaGravadaEmKg(x.carga)));
+  const faixaEmKg = acimaDaAnterior && (g.series.some((x) => faixaGravadaEmKg(x.carga))
+    || (escolheuKg && !g.series.some((x) => faixaGravadaEmPercentual(x.carga))));
   const fixa = !semCarga && modo === 'CARGA_FIXA';
   const { erros, avisos } = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
   const temRpe = esforcoDoGrupo(g) === 'RPE';
@@ -153,7 +190,7 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const [confirmarTroca, setConfirmarTroca] = useState(false);
   const comEsforco = g.series.filter((x) => x.esforco?.rir != null || x.esforco?.rpe != null).length;
   const [infoAberta, setInfoAberta] = useState(false);
-  const ajuda = ajudaDaCargaDoGrupo(g, config, semCarga, unidade);
+  const ajuda = ajudaDaCargaDoGrupo(g, config, semCarga, unidade, faixaEmKg);
   const cluster = s.tecnica?.tipo === 'CLUSTER';
   const ws = nomeDaSerieDeTrabalho(config);
   const largura = (px: number) => ({ width: escalar(px, fatorTexto) });
@@ -172,12 +209,22 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const ligarMesmo = (ligado: boolean) => {
     setMesmo(ligado);
     if (!ligado || iguais) return;
-    let novas = percentual ? percentuaisEmTodas(series, g, s.carga?.percentualMin ?? null, s.carga?.percentualMax ?? null, papel) : series;
+    let novas = faixaEmKg ? kgAcimaEmTodas(series, g, s.carga?.kgMin ?? null, s.carga?.kgMax ?? null)
+      : percentual ? percentuaisEmTodas(series, g, s.carga?.percentualMin ?? null, s.carga?.percentualMax ?? null, papel) : series;
     novas = s.esforco?.rpe != null ? rpeEmTodas(novas, g, s.esforco.rpe) : rirEmTodas(novas, g, s.esforco?.rir ?? null);
     aoMudar(novas);
   };
   const mudarPercentuais = (j: number, min: number | null, max: number | null) =>
     aoMudar(umaLinha ? percentuaisEmTodas(series, g, min, max, papel) : percentuaisNoGrupo(series, g, j, min, max, config));
+  const mudarKg = (j: number, min: number | null, max: number | null) =>
+    aoMudar(umaLinha ? kgAcimaEmTodas(series, g, min, max) : alterarKgAcima(series, g.inicio + j, min, max));
+  // Trocar a unidade da faixa limpa a faixa de todas as séries do grupo (vazia = automático).
+  const trocarUnidadeDaFaixa = (u: UnidadeDaFaixa) => {
+    if ((u === 'kg') === faixaEmKg) return;
+    setEscolheuKg(u === 'kg');
+    const fim = g.inicio + g.series.length;
+    aoMudar(series.map((x, k) => (k >= g.inicio && k < fim ? { ...x, carga: cargaDoModo('ACIMA_DA_ANTERIOR') } : x)));
+  };
   const mudarRir = (i: number, rir: number | null) => aoMudar(umaLinha ? rirEmTodas(series, g, rir) : alterarRirDaSerie(series, i, rir));
   const mudarRpe = (i: number, valor: number | null) => aoMudar(umaLinha ? rpeEmTodas(series, g, valor)
     : series.map((x, k) => (k === i ? { ...x, esforco: valor == null ? null : { rir: null, rpe: valor } } : x)));
@@ -190,7 +237,8 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   const mensagensDaSerie = (x: Serie, i: number): ReactNode[] => {
     const e = porSerie[i]?.erros ?? {};
     const pendente = minPendente(x, e);
-    const frases = [...new Set([pendente ? null : e['carga.percentualMin'], e['carga.percentualMax'], rpe ? e['esforco.rpe'] : e['esforco.rir']].filter((m): m is string => !!m))];
+    const frases = [...new Set([pendente ? null : e['carga.percentualMin'], e['carga.percentualMax'], mensagemNaUnidade(e['carga.kgMin'], unidade), mensagemNaUnidade(e['carga.kgMax'], unidade),
+      rpe ? e['esforco.rpe'] : e['esforco.rir']].filter((m): m is string => !!m))];
     return [
       ...frases.map((m) => <ErroDoCampo key={m} mensagem={m} />),
       pendente ? <AvisoDoCampo key="falta" mensagem={`${FALTA_A_CARGA}.`} /> : null,
@@ -200,6 +248,16 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
 
   const camposDoPercentual = (x: Serie, j: number, nome: string) => {
     const e = porSerie[g.inicio + j]?.erros ?? {};
+    if (faixaEmKg) {
+      // A faixa em kg na unidade de quem edita, como a carga fixa: o plano guarda kg.
+      const mascara = (t: string) => mascaraDeNumero(t, unidade === 'lb' ? CASAS_EM_LIBRA : 2);
+      return <>
+        <CampoDaSerie rotulo={`${nome} · Mínimo (${unidade})`} unidade="a" valor={kgParaTela(x.carga?.kgMin, unidade)} mascara={mascara} erro={mensagemNaUnidade(e['carga.kgMin'], unidade)}
+          aoMudar={(min) => mudarKg(j, telaParaKg(min, unidade), x.carga?.kgMax ?? null)} />
+        <CampoDaSerie rotulo={`${nome} · Máximo (${unidade})`} unidade={`${unidade} acima da anterior`} valor={kgParaTela(x.carga?.kgMax, unidade)} mascara={mascara}
+          erro={mensagemNaUnidade(e['carga.kgMax'], unidade)} aoMudar={(max) => mudarKg(j, x.carga?.kgMin ?? null, telaParaKg(max, unidade))} />
+      </>;
+    }
     return <>
       <CampoDaSerie rotulo={`${nome} · Mínimo (%)`} unidade="a" valor={x.carga?.percentualMin ?? null} erro={minPendente(x, e) ? null : e['carga.percentualMin']}
         aoMudar={(min) => mudarPercentuais(j, min, x.carga?.percentualMax ?? null)} />
@@ -249,8 +307,11 @@ export function CargaERirDaSerie({ grupo: g, series, config, porSerie, semCarga,
   // Sem carga e sem esforço (exercício sem carga num aquecimento) não sobra nada para a linha.
   if (semCarga && semEsforco) return null;
   return <><LinhaDoFormulario nome={nome} dica={dica}>
-    {semCarga ? null : <Escolha<ModoDeCarga> descricao="Forma de carga" compacta opcoes={escolha.opcoes} valor={escolha.marcado}
-      aoMudar={(m) => { if (m !== escolha.marcado) aoMudar(alterarGrupo(series, g, { modo: modoAoEscolher(papel, m) }, config)); }} />}
+    {/* Limitada à largura da linha: em 390 px as três formas do trabalho quebram em fileiras em vez de sair cortadas. */}
+    {semCarga ? null : <View style={estilos.formaDaCarga}><Escolha<ModoDeCarga> descricao="Forma de carga" compacta opcoes={escolha.opcoes} valor={escolha.marcado}
+      aoMudar={(m) => { if (m !== escolha.marcado) aoMudar(alterarGrupo(series, g, { modo: modoAoEscolher(papel, m) }, config)); }} /></View>}
+    {acimaDaAnterior && !semCarga ? <Escolha<UnidadeDaFaixa> descricao="Faixa em percentual ou em kg" compacta opcoes={opcoesDaUnidade(unidade)}
+      valor={faixaEmKg ? 'kg' : '%'} aoMudar={trocarUnidadeDaFaixa} /> : null}
     {umaLinha && percentual ? camposDoPercentual(s, 0, varias ? 'Todas as séries' : 'Série 1') : null}
     {fixa ? campoDoKg : null}
     {podeRpe ? <Escolha<Esforco> descricao="Esforço por RIR ou RPE" compacta opcoes={OPCOES_DO_ESFORCO} valor={rpe ? 'RPE' : 'RIR'} aoMudar={trocarEsforco} /> : null}
@@ -293,6 +354,7 @@ const estilos = StyleSheet.create({
   inteira: { flexBasis: '100%' },
   serie: { gap: espaco(0.5) },
   linhaDaSerie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  formaDaCarga: { maxWidth: '100%' },
   // A lista do RIR tem a altura das caixas de número.
   rir: { minHeight: ALTURA_DO_CONTROLE },
 });

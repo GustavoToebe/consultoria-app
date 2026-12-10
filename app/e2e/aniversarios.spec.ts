@@ -37,6 +37,7 @@ async function abrir(page: Page, { permissoes = PERMISSOES_TREINADOR, lista = AN
     ...(await sessao(page, TREINADOR, { permissoes, perfil: { id: 'p1', nome: 'Treinador', acessoTotal: false } })),
     'GET /painel': { corpo: PAINEL },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /layouts/ativos': { corpo: [] },
     'GET /alunos/aniversariantes': (_p, route) => route.fulfill(falhar?.()
       ? { status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Falha.').corpo) }
       : { contentType: 'application/json', body: JSON.stringify(lista) }),
@@ -126,7 +127,7 @@ for (const largura of [390, 1280]) {
     expect(await com.evaluate((e) => !!e.closest('a'))).toBe(false);
     await com.click();
     await expect.poll(abertas).toEqual([
-      `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
+      `https://wa.me/5511912345678?text=${encodeURIComponent('Feliz aniversário, Aluna! Tudo de bom no seu novo ano. Conta comigo nos treinos!')}`,
     ]);
     // Antes do dia (amanhã): o botão também está lá, com a mesma mensagem.
     await page.getByRole('button', { name: 'Dar parabéns a Aluno Fictício Dois pelo WhatsApp' }).click();
@@ -215,12 +216,12 @@ for (const largura of [390, 1280]) {
 
 /** 6 aniversariantes, um por dia a partir de hoje (19/10 a 24/10): o Médio (de fábrica) mostra 5 e o "Ver todos (6)". */
 const SEIS = DOZE.slice(0, 6);
-/** O bloco ao lado dos Alunos (a rosca, mais alta): sem o ajuste, a linha esticaria o cartão até a altura dela. */
+/** O bloco ao lado dos Alunos (a rosca, mais alta): na mesma linha, os dois ficam com a altura do maior. */
 const AO_LADO_DOS_ALUNOS = { painelDoInicio: { ordem: ['alunos', 'aniversarios'], escondidos: [], meus: {} } };
 
 for (const largura of [390, 1280]) {
   for (const [n, lista] of [[0, []], [1, ANIVERSARIANTES.slice(0, 1)], [6, SEIS]] as const) {
-    test(`${n} aniversariante(s): o cartão tem a altura do conteúdo, sem buraco embaixo (${largura}px)`, async ({ page }) => {
+    test(`${n} aniversariante(s): sozinho, o cartão tem a altura do conteúdo; na linha, a do maior bloco (${largura}px)`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await abrir(page, { lista: [...lista], preferencias: AO_LADO_DOS_ALUNOS });
       const cartao = cartaoDe(page, 'Aniversários');
@@ -233,13 +234,14 @@ for (const largura of [390, 1280]) {
       await expect(cartao.getByText(/^Ver todos \(\d+\)$/)).toHaveCount(n === 6 ? 1 : 0);
       const c = (await cartao.boundingBox())!;
       const u = (await ultimo.boundingBox())!;
-      // Só o recuo do corpo do cartão (e a borda) abaixo do último item.
-      expect(c.y + c.height - (u.y + u.height)).toBeLessThan(40);
       if (largura === 1280) {
-        // Mesma linha que os Alunos, que são mais altos: prova que a linha não esticou o cartão.
+        // Linhas como na edição (08/12, `b82277f1`): na linha dos Alunos o cartão estica à altura do maior, como no modo edição.
         const a = (await cartaoDe(page, 'Alunos').boundingBox())!;
         expect(Math.abs(a.y - c.y)).toBeLessThan(2);
-        if (n < 6) expect(a.height).toBeGreaterThan(c.height + 20);
+        expect(Math.abs(a.height - c.height)).toBeLessThan(2);
+      } else {
+        // Sozinho na linha: só o recuo do corpo do cartão (e a borda) abaixo do último item.
+        expect(c.y + c.height - (u.y + u.height)).toBeLessThan(40);
       }
       // Um "Dar parabéns" por linha do cartão (sem telefone, desabilitado; ver o teste do WhatsApp abaixo).
       await expect(page.getByRole('button', { name: /^Dar parabéns a .+ pelo WhatsApp$/ })).toHaveCount(Math.min(n, 5));

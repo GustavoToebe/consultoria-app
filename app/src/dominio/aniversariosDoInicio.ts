@@ -4,8 +4,9 @@
  */
 import { DIAS_DA_SEMANA_CURTOS, DIAS_DA_SEMANA_POR_EXTENSO } from './agendaCalendario';
 import { diaDaSemanaIso, somarDias } from './formatos';
-import { linkDoWhatsAppComTexto, primeiroNome } from './inscricoes';
+import { primeiroNome } from './inscricoes';
 import type { TamanhoDoBloco } from './painelBlocos';
+import { montarLinkWaMe } from './tagsDeLayout';
 
 /** Quantos nomes o cartão mostra antes do "Ver todos (N)": Pequeno 3, Médio (o de fábrica) 5, Grande 10. */
 export const limiteDoCartaoDeAniversarios = (tamanho: TamanhoDoBloco): 3 | 5 | 10 => (tamanho === 1 ? 3 : tamanho === 2 ? 5 : 10);
@@ -37,9 +38,9 @@ export const MOTIVO_SEM_TELEFONE_PARA_PARABENS = 'Sem telefone cadastrado.';
 /** A mensagem pronta do "Dar parabéns": a mesma no dia e antes dele (o treinador manda quando quiser). */
 export function mensagemDeParabens(nome: string | null | undefined): string {
   const primeiro = primeiroNome(nome);
-  return `Feliz aniversário${primeiro ? `, ${primeiro}` : ''}! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!`;
+  return `Feliz aniversário${primeiro ? `, ${primeiro}` : ''}! Tudo de bom no seu novo ano. Conta comigo nos treinos!`;
 }
 
-/** `wa.me/55...?text=` com os parabéns; `null` sem telefone válido (o botão fica desabilitado com o motivo). */
+/** `wa.me/55...?text=` com os parabéns (sem emojis fora do BMP); `null` sem telefone válido. */
 export const linkDeParabensNoWhatsApp = (nome: string | null | undefined, telefone: string | null | undefined): string | null =>
-  linkDoWhatsAppComTexto(telefone, mensagemDeParabens(nome));
+  montarLinkWaMe(telefone, mensagemDeParabens(nome));

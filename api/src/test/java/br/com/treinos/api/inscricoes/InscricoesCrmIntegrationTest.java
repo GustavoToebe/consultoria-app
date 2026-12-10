@@ -432,32 +432,22 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
                 .path("codigo").asString()).isEqualTo("INSCRICAO_ENCERRADA");
     }
 
-    // ---- respostas prontas ----
+    // ---- mensagem preparada ----
 
     @Test
-    void respostasProntasPadraoCrudEMensagemPreparadaSemOTexto() throws Exception {
-        JsonNode modelos = api.get("/inscricoes/modelos-de-mensagem", admin, 200);
-        List<String> nomes = new ArrayList<>();
-        modelos.forEach(m -> nomes.add(m.path("nome").asString()));
-        assertThat(nomes).containsExactly("Apresentação", "Planos", "Retomada", "Boas-vindas");
-        assertThat(modelos.get(0).path("texto").asString()).contains("{primeiro_nome}", "{consultoria}");
+    void mensagemPreparadaSemOTextoUsaLayoutOuMensagemLivre() throws Exception {
+        JsonNode layout = api.post("/layouts", admin, mapa(
+                "nome", "Apresentação CRM",
+                "tipoLayout", "INTERESSADO",
+                "tipoEnvio", "WHATSAPP",
+                "conteudo", "Oi, #PESSOA.PRIMEIRO_NOME#! Aqui é da #CONSULTORIA.NOME#.",
+                "ativo", true,
+                "padrao", false), 201);
 
-        JsonNode novo = api.post("/inscricoes/modelos-de-mensagem", admin, mapa("nome", "Horários",
-                "texto", "Oi, {primeiro_nome}! Atendemos de segunda a sábado.", "ordem", 5), 200);
-        assertThat(api.post("/inscricoes/modelos-de-mensagem", admin, mapa("nome", "horários", "texto", "x", "ordem", 6), 409)
-                .path("codigo").asString()).isEqualTo("MODELO_NOME_EM_USO");
-        JsonNode alterado = api.put("/inscricoes/modelos-de-mensagem/" + novo.path("id").asString(), admin,
-                mapa("nome", "Horários", "texto", "Novo texto fictício.", "ordem", 5, "versao", novo.path("versao").asLong()), 200);
-        api.put("/inscricoes/modelos-de-mensagem/" + novo.path("id").asString(), admin,
-                mapa("nome", "Horários", "texto", "x", "ordem", 5, "versao", novo.path("versao").asLong()), 409);
-        api.delete("/inscricoes/modelos-de-mensagem/" + novo.path("id").asString() + "?versao="
-                + alterado.path("versao").asLong(), admin, 204);
-        assertThat(api.get("/inscricoes/modelos-de-mensagem", admin, 200)).hasSize(4);
-
-        // Mensagem preparada: só o nome do modelo e a ação no histórico; a versão não sobe.
+        // Mensagem preparada: só o nome do layout e a ação no histórico; a versão não sobe.
         String id = inscrever("Pessoa Fictícia Mensagem");
         long v = versao(id);
-        api.post("/inscricoes/" + id + "/mensagens", admin, mapa("modeloId", modelos.get(0).path("id").asString(),
+        api.post("/inscricoes/" + id + "/mensagens", admin, mapa("modeloId", layout.path("id").asString(),
                 "acao", "COPIADA"), 204);
         api.post("/inscricoes/" + id + "/mensagens", admin, mapa("acao", "WHATSAPP_ABERTO"), 204);
         JsonNode d = detalhe(id);
@@ -465,17 +455,13 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         assertThat(d.path("eventos").get(0).path("tipo").asString()).isEqualTo("MENSAGEM_PREPARADA");
         assertThat(d.path("eventos").get(0).path("para").asString()).isEqualTo("WHATSAPP_ABERTO");
         assertThat(d.path("eventos").get(0).path("detalhe").asString()).isEqualTo("Mensagem livre");
-        assertThat(d.path("eventos").get(1).path("detalhe").asString()).isEqualTo("Apresentação");
+        assertThat(d.path("eventos").get(1).path("detalhe").asString()).isEqualTo("Apresentação CRM");
         assertThat(d.path("eventos").get(1).path("para").asString()).isEqualTo("COPIADA");
 
-        // Permissões e isolamento: a Nutricionista não vê; outra consultoria tem os próprios quatro.
+        // Permissões e isolamento: outra consultoria recebe 404 e Nutricionista recebe 403.
         JsonNode outra = api.novoTreinador();
         api.post("/inscricoes/" + id + "/mensagens", outra, mapa("acao", "COPIADA"), 404);
-        api.put("/inscricoes/modelos-de-mensagem/" + modelos.get(0).path("id").asString(), outra,
-                mapa("nome", "x", "texto", "x", "ordem", 1, "versao", 0), 404);
-        assertThat(api.get("/inscricoes/modelos-de-mensagem", outra, 200)).hasSize(4);
         perfil(admin, "Nutricionista");
-        api.get("/inscricoes/modelos-de-mensagem", admin, 403);
         api.post("/inscricoes/" + id + "/mensagens", admin, mapa("acao", "COPIADA"), 403);
     }
 
