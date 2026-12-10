@@ -30,7 +30,8 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
   - Decisão tomada aqui (para o Gustavo confirmar): o cadastro público de treinador recusa (o mesmo 202 sem envio) só o e-mail que já é treinador; aluno de outra consultoria pode abrir a própria.
 - [x] 2. Tela "Entrar como" (`executor-front`): na entrada, depois da senha/código; celular e PC; e2e — commit: `64f47485`
   - `ui/EntrarComo.tsx` (cartões no desenho do `ItemDeLista`, com a logo ou a inicial em neutro), ligada no `ui/EntradaDoPublico.tsx`; regras em `dominio/escolhaDeConta.ts`. MFA e "Crie sua senha" da conta escolhida terminam no `escolherConta` (sem verificação humana); `ESCOLHA_INVALIDA` e Voltar levam ao formulário (no código, ao e-mail: o código já foi gasto). Escolher a conta não mostra o aviso de entrada errada.
-  - e2e `e2e/entrar-como.spec.ts` (13 casos, 390 e 1280) e as specs de entrada, código, senha provisória, verificação e telas públicas: 95 verdes em 09/12. Tema areia não existe antes do login (só claro/escuro do aparelho).
+  - e2e `e2e/entrar-como.spec.ts` (15 casos: senha → treinador e → aluno, código, MFA, senha provisória, verificação humana, vencido, Voltar, sem conexão, uma conta; 390 e 1280) e as specs de entrada, código, senha provisória, verificação e telas públicas: 97 verdes em 09/12 (commit `64f47485` + spec). Capturas (fora do repositório) de claro e escuro em 390 e 1280, teclado, código, MFA, vencido e sem conexão em 1280. Tema areia não existe antes do login (só claro/escuro do aparelho); contraste alto não conferido.
+  - Composição: P3 (lista de ações) com o desenho do `ItemDeLista`, em peça local porque ele não tem lugar para a logo à esquerda; P5 no motivo do Voltar desabilitado e no alerta do erro.
 - [ ] 3. Revisão de segurança independente; `mvn verify` completo; e2e de login, senha, código e convite — commit: —
 - [ ] 4. PR, CI verde, merge, OTA — run: —
 

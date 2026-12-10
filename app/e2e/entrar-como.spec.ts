@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ContaDaEscolha, EscolhaDeConta, LoginResponse, UsuarioResumo } from '../src/api/tipos';
 import { TEXTO_ESCOLHA_VENCIDA } from '../src/dominio/escolhaDeConta';
 import { ALUNO, erroApi, json, MARCA, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
-import { CODIGO_VALIDO, configuracaoComCodigo } from './otp-falso';
+import { CODIGO_VALIDO, configuracaoComCodigo, turnstileQueAprova } from './otp-falso';
 
 /**
  * "Entrar como" (passo 2 de `docs/planos/varias-contas-por-email-09-12.md`): a senha (ou o código do e-mail) bateu em mais de
@@ -252,4 +252,51 @@ test('uma conta só: o login segue direto, sem o Entrar como (regressão)', asyn
   await expect(page).toHaveURL(/\/treinador$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Entrar como' })).toHaveCount(0);
   expect(doCaminho(pedidos, '/auth/login/escolher')).toHaveLength(0);
+});
+
+test('com verificação humana: Voltar remonta o widget e o novo login vai com outro token', async ({ page }) => {
+  const { pedidos } = await simularApi(page, {
+    ...(await rotas(page)),
+    'GET /publico/configuracao': (_p, route) => json(route, { verificacaoHumana: true, siteKey: 'chave-ficticia-0000', cadastroAberto: false }),
+  });
+  // Depois do `simularApi`: a rota registrada por último vence a que recusa o que é de fora.
+  await turnstileQueAprova(page);
+  await entrarComSenha(page);
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Entrar como' })).toBeVisible();
+  const tokens = doCaminho(pedidos, '/auth/login').map((p) => (p.corpo as { turnstileToken?: string }).turnstileToken);
+  expect(tokens).toHaveLength(2);
+  expect(tokens[0]).toBeTruthy();
+  expect(tokens[1]).toBeTruthy();
+  expect(tokens[1]).not.toBe(tokens[0]);
+  // A escolha não passa pela verificação: o corpo leva só o token da escolha e a conta.
+  await cartao(page, `Entrar como Aluno em ${CONTA_ALUNO.consultoriaNome}`).click();
+  await expect(page).toHaveURL(/\/aluno$/);
+  expect(doCaminho(pedidos, '/auth/login/escolher').map((p) => p.corpo)).toEqual([{ token: TOKEN, usuarioId: ALUNO.id }]);
+});
+
+test('senha provisória na conta escolhida: "Crie sua senha" termina na escolha com a senha nova', async ({ page }) => {
+  const NOVA = 'senha-nova-ficticia-456';
+  const respostas = await rotas(page);
+  const escolher = respostas['POST /auth/login/escolher'];
+  const { pedidos } = await simularApi(page, {
+    ...respostas,
+    'POST /auth/login/escolher': (p, route) => ((p.corpo as { novaSenha?: string }).novaSenha
+      ? (typeof escolher === 'function' ? escolher(p, route) : route.abort())
+      : json(route, erroApi(401, 'Crie a sua senha para entrar.', 'TROCA_DE_SENHA_NECESSARIA').corpo, 401)),
+  });
+  await entrarComSenha(page, '/aluno/entrar');
+  await cartao(page, `Entrar como Aluno em ${CONTA_ALUNO.consultoriaNome}`).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Crie sua senha' })).toBeVisible();
+  // Voltar leva à lista; escolher de novo pede a senha outra vez.
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await cartao(page, `Entrar como Aluno em ${CONTA_ALUNO.consultoriaNome}`).click();
+  await page.getByLabel('Nova senha', { exact: true }).fill(NOVA);
+  await page.getByLabel('Repita a nova senha').fill(NOVA);
+  await page.getByRole('button', { name: 'Salvar e entrar' }).click();
+  await expect(page).toHaveURL(/\/aluno$/);
+  expect(doCaminho(pedidos, '/auth/login')).toHaveLength(1);
+  expect(doCaminho(pedidos, '/auth/login/escolher').at(-1)?.corpo).toEqual({ token: TOKEN, usuarioId: ALUNO.id, novaSenha: NOVA });
 });
