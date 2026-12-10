@@ -62,6 +62,31 @@ public class SuporteRepositorio {
                 id, Timestamp.from(Instant.now().minus(validade))).stream().findFirst();
     }
 
+    /**
+     * Id do usuário técnico "Suporte da Central" da consultoria, criado na primeira troca (V149). Sem senha (o CHECK do banco
+     * garante), perfil Administrador pelo gatilho {@code usuario_perfil_inicial}, e-mail {@code .invalid} (não roteável). Sem
+     * corrida: o índice parcial {@code ux_usuario_tecnico} deixa um por consultoria; a troca concorrente espera a outra e reaproveita.
+     */
+    public UUID usuarioTecnico(UUID consultoriaId) {
+        jdbc.update("insert into usuario(id, consultoria_id, email, nome, papel, tecnico) values (?, ?, ?, ?, 'TREINADOR', true) "
+                        + "on conflict do nothing", // qualquer índice único: o parcial do técnico e o do e-mail na consultoria
+                UUID.randomUUID(), consultoriaId, "suporte+" + consultoriaId + "@central.invalid", NOME_DO_TECNICO);
+        return jdbc.queryForObject("select id from usuario where consultoria_id = ? and tecnico", UUID.class, consultoriaId);
+    }
+
+    /** Nome do usuário técnico: é o que aparece em "criado por" e "responsável" das ações feitas em suporte. */
+    public static final String NOME_DO_TECNICO = "Suporte da Central";
+
+    /**
+     * Retenção (com a da auditoria, {@code Auditoria.limparAntigos}): sai o código nunca trocado depois de vencer e a sessão criada
+     * antes de {@code antes} que nenhum evento da auditoria cita mais (operador, e-mail e motivo não ficam para sempre).
+     */
+    public int limpar(Instant antes) {
+        return jdbc.update("delete from suporte_codigo s where (s.usado_em is null and s.expira_em < now()) or (s.criado_em < ? "
+                + "and not exists (select 1 from auditoria a where a.consultoria_id = s.consultoria_id and a.suporte_id = s.id))",
+                Timestamp.from(antes));
+    }
+
     public void encerrar(UUID id) {
         jdbc.update("update suporte_codigo set encerrado_em = now() where id = ? and encerrado_em is null", id);
     }

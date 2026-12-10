@@ -33,12 +33,6 @@ public class Auditoria {
     public void registrar(Auditar evento,Object resultado,Object[] argumentos) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         UUID uid=null;
-        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte()) {
-            UUID id=idDoResultado(resultado);
-            if(id==null && argumentos.length>0 && argumentos[0] instanceof UUID primeiro) id=primeiro;
-            registrarDoSuporte(eu.consultoriaId(),eu.suporteId(),evento.acao(),evento.entidade(),id,evento.resumo());
-            return;
-        }
         if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) uid=eu.usuarioId();
         else if(resultado instanceof Usuario u) uid=u.getId();
         else if(resultado instanceof AuthService.Sessao s) uid=s.usuario().id();
@@ -72,24 +66,23 @@ public class Auditoria {
     }
     public void registrarEvento(String acao,String entidade,UUID id,String resumo) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
-        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte()) {
-            registrarDoSuporte(eu.consultoriaId(),eu.suporteId(),acao,entidade,id,resumo);
-        } else if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) {
+        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) {
             var autor=usuarios.findById(eu.usuarioId()).filter(u -> u.getConsultoriaId().equals(TenantContext.get()))
                     .orElseThrow(() -> new IllegalStateException("Autor da ação não encontrado."));
             gravar(autor,acao,entidade,id,resumo);
         }
     }
     /**
-     * Evento de uma sessão de suporte da Central (V149): o autor é o operador do código (nome, e-mail e motivo ficam em
-     * {@code suporte_codigo}), {@code usuario_id} nulo. Na transação de quem chama.
+     * Evento de uma sessão de suporte da Central fora dela (a troca do código, rota pública): autor = usuário técnico, sessão =
+     * {@code suporteId} (nome, e-mail e motivo ficam em {@code suporte_codigo}). Dentro da sessão, os demais métodos já gravam o
+     * {@code suporte_id} ({@link AuditoriaGravacao}). Na transação de quem chama.
      */
-    public void registrarDoSuporte(UUID consultoriaId,UUID suporteId,String acao,String entidade,UUID entidadeId,String resumo) {
+    public void registrarDoSuporte(UUID consultoriaId,UUID usuarioTecnico,UUID suporteId,String acao,String entidade,UUID entidadeId,String resumo) {
         String ip=null;String agente=null;
         if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
             ip=limitar(attrs.getRequest().getRemoteAddr(),45);agente=limitar(attrs.getRequest().getHeader("User-Agent"),200);
         }
-        gravacao.gravar(consultoriaId,null,acao,entidade,entidadeId,resumo,ip,agente,suporteId);
+        gravacao.gravar(consultoriaId,usuarioTecnico,acao,entidade,entidadeId,resumo,ip,agente,suporteId);
     }
     /** Evento sem usuário (conciliação do provedor, tarefa interna): grava com autor nulo, na transação de quem chama. */
     public void registrarDoSistema(UUID consultoriaId,String acao,String entidade,UUID entidadeId,String resumo) {
@@ -215,5 +208,6 @@ public class Auditoria {
     public void limparAntigos() {
         Instant limite=LocalDate.now(Fuso.BRASILIA).minusYears(1).atStartOfDay(Fuso.BRASILIA).toInstant();
         consultorias.findAll().forEach(c -> gravacao.limpar(c.getId(),limite));
+        suportes.limpar(limite);
     }
 }

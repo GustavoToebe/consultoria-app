@@ -36,8 +36,9 @@ import br.com.treinos.api.equipe.PermissoesDoUsuario;
  * não é revogada (é de outra pessoa ou de outro acesso da mesma); o app troca os tokens pelos da resposta.
  * <p>
  * Token de suporte da Central ({@link SessaoDeSuporte}): a consultoria vem da linha do código no banco, a sessão vale enquanto o
- * código foi trocado há menos que a validade e não foi encerrado, e a instância bloqueada continua aceita (contrato 5.4). Só lê:
- * em escrita o principal fica sem papel e sem permissão, e toda rota responde 403.
+ * código foi trocado há menos que a validade e não foi encerrado, e a instância bloqueada continua aceita (contrato 5.4). O
+ * principal é o usuário técnico "Suporte da Central" da consultoria, com as permissões do perfil dele (Administrador) lidas do
+ * banco como as de qualquer membro, e o {@code suporteId} da sessão; o usuário técnico nunca entra por um token comum.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -63,7 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         try {
             if (!SecurityConfig.rotaPublica(request)) {
-                autenticar(request.getHeader(HttpHeaders.AUTHORIZATION), request.getMethod());
+                autenticar(request.getHeader(HttpHeaders.AUTHORIZATION));
             }
             chain.doFilter(request, response);
         } finally {
@@ -71,7 +72,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private void autenticar(String header, String metodo) {
+    private void autenticar(String header) {
         if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
             return;
         }
@@ -80,7 +81,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             token = autenticador.autenticar(header.substring(7).trim());
         } catch (UnauthorizedException recusado) {
-            autenticarSuporte(header.substring(7).trim(), metodo);
+            autenticarSuporte(header.substring(7).trim());
             return;
         }
         UUID usuarioId;
@@ -89,7 +90,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (IllegalArgumentException semUuid) {
             return;
         }
-        Usuario usuario = usuarioRepository.findById(usuarioId).filter(Usuario::isAtivo).orElse(null);
+        Usuario usuario = usuarioRepository.findById(usuarioId).filter(u -> u.isAtivo() && !u.isTecnico()).orElse(null);
         if (usuario == null) {
             return;
         }
@@ -106,7 +107,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         TenantContext.set(usuario.getConsultoriaId());
     }
 
-    private void autenticarSuporte(String bruto, String metodo) {
+    private void autenticarSuporte(String bruto) {
         JwtService.Token token;
         UUID codigoId;
         try {
@@ -120,15 +121,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (sessao == null) {
             return;
         }
-        List<GrantedAuthority> autoridades = new ArrayList<>();
-        autoridades.add(new SimpleGrantedAuthority(SessaoDeSuporte.AUTORIDADE));
-        if (SessaoDeSuporte.METODOS_DE_LEITURA.contains(metodo)) {
-            autoridades.add(new SimpleGrantedAuthority(br.com.treinos.api.auth.Papel.TREINADOR.autoridade()));
-            SessaoDeSuporte.PERMISSOES.stream().sorted().forEach(c -> autoridades.add(new SimpleGrantedAuthority("PERM_" + c)));
+        Usuario tecnico = usuarioRepository.tecnicoDa(sessao.consultoriaId()).orElse(null);
+        if (tecnico == null) {
+            return;
         }
-        TenantContext.set(sessao.consultoriaId());
-        var autenticado = new UsuarioAutenticado(sessao.id(), sessao.consultoriaId(), br.com.treinos.api.auth.Papel.TREINADOR.name(),
-                null, sessao.id());
+        TenantContext.set(sessao.consultoriaId()); // antes das permissões: o perfil é lido pelo tenant
+        List<GrantedAuthority> autoridades = new ArrayList<>(permissoes.autoridades(tecnico));
+        autoridades.add(new SimpleGrantedAuthority(SessaoDeSuporte.AUTORIDADE));
+        var autenticado = new UsuarioAutenticado(tecnico.getId(), sessao.consultoriaId(), tecnico.getPapel().name(), null, sessao.id());
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(autenticado, null, autoridades));
     }
 }

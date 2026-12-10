@@ -146,9 +146,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, ROTAS_PUBLICAS_POST).permitAll()
                         .requestMatchers(ROTAS_PUBLICAS).permitAll()
-                        // Sessão de suporte da Central: só leitura (SessaoDeSuporte.escritaBarrada); o resto, autenticado.
+                        // Sessão de suporte da Central: não mexe na conta do usuário técnico (SessaoDeSuporte.contaBarrada); o resto, autenticado.
                         .anyRequest().access((autenticacao, contexto) ->
-                                SessaoDeSuporte.escritaBarrada(autenticacao.get(), contexto.getRequest()) ? new AuthorizationDecision(false)
+                                SessaoDeSuporte.contaBarrada(autenticacao.get(), contexto.getRequest()) ? new AuthorizationDecision(false)
                                         : AUTENTICADO.authorize(autenticacao, contexto)))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 // Credencial exclusiva de coleta (Authorization: Monitoring <token>); só vale em /monitoramento/metrics.

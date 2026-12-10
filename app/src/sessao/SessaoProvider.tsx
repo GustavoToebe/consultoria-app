@@ -151,7 +151,7 @@ interface ValorSessao {
   trocarSenha: (atual: string, nova: string) => Promise<void>;
   /** Aluno sem senha: define a primeira com o código enviado ao e-mail (`rotas.pedirCodigoParaCriarSenha`); abre a sessão nova. */
   criarSenha: (codigo: string, senhaNova: string) => Promise<void>;
-  /** Sessão de suporte da Central aberta (operador e prazo); nula fora dela. Só leitura: a API recusa qualquer escrita. */
+  /** Sessão de suporte da Central aberta (operador e prazo); nula fora dela. Age como o Administrador e cada ação vai para a auditoria com o operador. */
   suporte: PerfilDaSessao['suporte'] | null;
   /** Troca o código do link da Central (`/suporte#codigo=`) pela sessão de suporte; 404 e 429 sobem como `ErroApi`. */
   entrarComoSuporte: (codigo: string) => Promise<void>;
@@ -616,7 +616,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // Suporte da Central: encerra a sessão dele no servidor; nunca chama o `/auth/logout`, que na web levaria o cookie de
         // renovação de quem usa o navegador. Sem conexão, o token morre sozinho em 30 min.
         if (perfilAtual.current?.suporte) {
-          await rotas.sairDoSuporte().catch(() => undefined);
+          // Uma nova tentativa se o POST falhar (sem ela a auditoria fica sem a saída); o token sai da memória de qualquer forma.
+          await rotas.sairDoSuporte().catch(() => rotas.sairDoSuporte()).catch(() => undefined);
           await encerrarLocal('sair');
           return;
         }

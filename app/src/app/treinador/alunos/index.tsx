@@ -68,7 +68,7 @@ const COLUNAS: readonly ColunaDaLista[] = [
 ];
 
 export default function Alunos() {
-  const { pode, perfilEquipe, usuario, pagamentosHabilitados, soAlunosProprios, suporte } = useSessao();
+  const { pode, perfilEquipe, usuario, pagamentosHabilitados, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   // Modo "Selecionar" (ações em lote): os marcados valem entre páginas, mas mudar busca ou filtro limpa a marcação.
   const [selecionando, setSelecionando] = useState(false);
@@ -93,9 +93,8 @@ export default function Alunos() {
     return r ? primeiroNome(r.nome) : null;
   };
   // Filtros no endereço (`dominio/filtrosDeAlunos`): o Início abre a lista já filtrada e o voltar sai da tela.
-  // Quem não tem acesso total começa nos próprios alunos, como antes; filtro sem a permissão é ignorado. O suporte da Central
-  // não tem alunos próprios: começa em todos.
-  const comecaEmMeus = !perfilEquipe?.acessoTotal && !suporte;
+  // Quem não tem acesso total começa nos próprios alunos, como antes; filtro sem a permissão é ignorado.
+  const comecaEmMeus = !perfilEquipe?.acessoTotal;
   // "Em atraso" e a ordem por atraso só com `FINANCEIRO_LER` e o financeiro ligado (sem a permissão a API dá 403).
   const permissoes = permissoesDosFiltros(pode, !!pagamentosHabilitados);
   const soProprios = soAlunosProprios;

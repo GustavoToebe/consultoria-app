@@ -1,6 +1,6 @@
 # Suporte da Central e relatório de erros
 
-Situação: Em andamento (implementado, aguardando revisão de segurança) · Onde: branch `feat/suporte-e-erros` (worktree `suporte-e-erros`, base `09ef082d`, sem commit) · Atualizado: 10/12/2026
+Situação: Em andamento (escrita do suporte implementada, sem commit; aguardando revisão) · Onde: branch `feat/suporte-e-erros` (worktree `suporte-e-erros`, base `fa235b0f`: commit `63f72095` + main mergeada) · Atualizado: 10/12/2026
 
 ## Objetivo
 Fechar as duas partes do contrato v1 que estavam fora de escopo (`docs/integracao-central.md`, antiga seção 7): o "Entrar em
@@ -10,11 +10,12 @@ suporte" da Central passa a abrir a consultoria em modo suporte (antes dava 404)
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | D1 | Escopo, rotas, uso único, 2 min, fragmento, troca pública com limite por IP, JWT curto sem refresh, faixa, só 5xx, sem dado pessoal | conforme o pedido | Gustavo (pedido de 10/12) |
-| D2 | Permissões do suporte | **só leitura**: em GET/HEAD as `*_LER` não sensíveis do catálogo, sem `DIETA_LER`; escrita (menos o "Sair") barrada na cadeia de segurança por `SessaoDeSuporte.escritaBarrada` (403 antes da validação e do `@PreAuthorize`) | executor, 10/12, a confirmar pela revisão de segurança (alternativa: acesso total, como o Servirea) |
-| D3 | Por que não escrever | `principal.usuarioId()` alimenta FKs para `usuario` em ~220 lugares; o suporte não é usuário. Escrita pediria um usuário real ou outro autor em cada tabela | executor, 10/12 |
+| D2 | Permissões do suporte | ~~só leitura~~ → **acesso do dono**: as permissões do perfil Administrador da consultoria (as mesmas do dono, com as chaves de funcionalidade dele); escrita em `/auth/**` (menos o "Sair"), `/eu/**`, `/termos/**` e `/minha-conta/**` barrada por `SessaoDeSuporte.contaBarrada` | Gustavo, 10/12 ("Precisa alterar também"; contrato 5.4: o app audita entrada e ações com o operador e o motivo) |
+| D3 | Autor das ações | usuário técnico "Suporte da Central" por consultoria (`usuario.tecnico`, V149): criado na primeira troca (`on conflict do nothing` no índice parcial `ux_usuario_tecnico`), perfil Administrador pelo gatilho, sem senha (CHECK), e-mail `.invalid`; o JWT segue com o id da sessão e o filtro resolve o técnico no banco a cada requisição. Fora de toda lista e contagem de equipe (métodos do `UsuarioRepository`, SQL da conciliação e do fundador), do login, OTP e redefinição (`buscarTodosPorEmail`), do token comum e das rotas de equipe (404); aluno criado em suporte vai ao primeiro treinador | coordenador + executor, 10/12 |
 | D4 | Validade da sessão | 30 min a partir da troca, conferida a cada requisição (`suporte_codigo.usado_em`, `encerrado_em`); sem renovação | executor, 10/12 |
 | D5 | Instância bloqueada | aceita suporte (o contrato pede) | executor, 10/12 |
-| D6 | Autor na auditoria | coluna `auditoria.suporte_id`; entrada (`SUPORTE_INICIADO`) e saída (`SUPORTE_ENCERRADO`); motivo só na tela da auditoria, lido da `suporte_codigo` | executor, 10/12 |
+| D6 | Autor na auditoria | `usuario_id` = técnico e `auditoria.suporte_id` em **toda** gravação feita na sessão (`AuditoriaGravacao` lê do contexto de segurança), além da entrada (`SUPORTE_INICIADO`) e da saída (`SUPORTE_ENCERRADO`); a lista mostra "Suporte — operador (e-mail)"; motivo só na tela da auditoria, lido da `suporte_codigo` | executor, 10/12 |
+| D9 | Achados da revisão de segurança de `63f72095` | operador e motivo fora dos claims do JWT (literais fixos); retenção de `suporte_codigo` com a da auditoria; índice `ix_auditoria_suporte`; "Sair" tenta de novo uma vez; doc 400 em vez de 422 | revisão, 10/12 |
 | D7 | Captura dos 5xx | interceptor do Spring MVC; fila de 1000, lotes de 100 a cada 60 s; falha descarta (sem laço); só o código da `ApiException`, nunca a mensagem | executor, 10/12 |
 | D8 | "Outro produto 403" | não se aplica à entrada do app (a chave de entrada não tem produto; quem escopa é a Central). Na saída vai o `TREINOS_INTEGRACAO_PRODUTO` | executor, 10/12 |
 
@@ -24,14 +25,16 @@ suporte" da Central passa a abrir a consultoria em modo suporte (antes dava 404)
 - [x] 3. Relatório de erros (captura 5xx, fila, envio assinado) — commit: —
 - [x] 4. App: `/suporte`, faixa no treinador, sair, ações na auditoria; regra em `dominio/sessaoDeSuporte.ts` — commit: —
 - [x] 5. Docs: `integracao-central.md` 5.3, `AGENTS.md` — commit: —
-- [ ] 6. Revisão de segurança independente (coordenador)
-- [ ] 7. PR separado (tem migration); ao juntar com o #214 (V148), o total vai a 141
+- [x] 6. Revisão de segurança independente do `63f72095` (coordenador); achados aplicados (D9) — commit: —
+- [x] 7. Escrita do suporte (D2, D3, D6): V149 editada (`usuario.tecnico`), filtro, auditoria, exclusões, app e e2e — commit: —
+  Evidência: `SuporteDaCentralIntegrationTest` 16/16; e2e `suporte-da-central.spec.ts` 6/6; tsc, lint e jest dos tocados verdes.
+- [ ] 8. Revisão da escrita do suporte e PR separado (tem migration; total 141 com a V148 da main)
 
 ## Fora do escopo
-- Escrita pelo suporte (D2/D3).
 - Erro lançado nos filtros de segurança (antes do MVC) não vai ao relatório.
 - Limpeza das linhas antigas de `suporte_codigo`.
 
 ## O que ficou para trás
-- Telas do treinador que leem por POST autenticado falham em modo suporte (403).
+- Ações em suporte mostram "Suporte da Central" em "criado por"/"publicado por"/"responsável" escolhido (aceito pelo Gustavo).
+- O suporte vê dado sensível (dieta, anamnese, financeiro) como o dono: é o pedido; o acesso fica na auditoria com o operador.
 - Recarregar a página encerra a sessão de suporte (sem refresh, por desenho).

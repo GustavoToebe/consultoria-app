@@ -346,11 +346,11 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public EuResponse eu(UsuarioAutenticado autenticado) {
-        if (autenticado.suporte()) {
-            return euDoSuporte(autenticado);
-        }
         Usuario usuario = usuarios.findById(autenticado.usuarioId())
                 .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
+        if (autenticado.suporte()) {
+            return euDoSuporte(autenticado, usuario);
+        }
         EuResponse.AlunoResumo aluno = null;
         if (usuario.getAlunoId() != null) {
             aluno = alunos.findById(usuario.getAlunoId())
@@ -360,8 +360,7 @@ public class AuthService {
                             travaPorContrato.contratoPendenteVencido(usuario.getConsultoriaId(), a.getId())))
                     .orElse(null);
         }
-        var perfil = usuario.getPerfilId() == null ? null : perfis.buscar(usuario.getPerfilId(), usuario.getConsultoriaId())
-                .map(p -> new EuResponse.PerfilResumo(p.getId(), p.getNome(), p.isAcessoTotal(), p.isSoAlunosProprios())).orElse(null);
+        var perfil = perfilResumo(usuario);
         // Contato da consultoria só vai ao aluno; o treinador o lê em GET /consultoria.
         var contato = usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
                 : java.util.Optional.<br.com.treinos.api.consultoria.Consultoria>empty();
@@ -372,17 +371,20 @@ public class AuthService {
                 usuario.temSenha(), null);
     }
 
+    private EuResponse.PerfilResumo perfilResumo(Usuario usuario) {
+        return usuario.getPerfilId() == null ? null : perfis.buscar(usuario.getPerfilId(), usuario.getConsultoriaId())
+                .map(p -> new EuResponse.PerfilResumo(p.getId(), p.getNome(), p.isAcessoTotal(), p.isSoAlunosProprios())).orElse(null);
+    }
+
     /**
-     * Sessão de suporte da Central: o operador aparece como "Suporte — nome", com as permissões só de leitura
-     * ({@link br.com.treinos.api.security.SessaoDeSuporte}), sem termos a aceitar nem preferência de conta. A sessão encerrada no
-     * meio da requisição dá 404, como o usuário que sumiu.
+     * Sessão de suporte da Central: o usuário técnico da consultoria (perfil Administrador, as mesmas permissões e funcionalidades
+     * do dono), mostrado como "Suporte — operador", sem termos a aceitar nem preferência de conta. A sessão encerrada no meio da
+     * requisição dá 404, como o usuário que sumiu.
      */
-    private EuResponse euDoSuporte(UsuarioAutenticado autenticado) {
+    private EuResponse euDoSuporte(UsuarioAutenticado autenticado, Usuario tecnico) {
         var sessao = suporte.sessao(autenticado).orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
-        var marca = consultorias.findById(sessao.consultoriaId()).map(MarcaPublica::de)
-                .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
-        return montarEu(br.com.treinos.api.integracao.SuporteService.usuario(sessao), marca, null, null,
-                br.com.treinos.api.security.SessaoDeSuporte.PERMISSOES, false, sessao.consultoriaId(),
+        return montarEu(br.com.treinos.api.integracao.SuporteService.usuario(sessao, tecnico.getId()), marca(tecnico), null,
+                perfilResumo(tecnico), permissoes.codigos(tecnico), false, tecnico.getConsultoriaId(),
                 java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()));
     }
 

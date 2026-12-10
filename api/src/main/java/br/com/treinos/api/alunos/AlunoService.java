@@ -308,8 +308,9 @@ public class AlunoService {
             if (r.metaDoPeso() != null) aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
         }
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if(auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu) aluno.alterarResponsavel(eu.usuarioId());
-        else usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(br.com.treinos.api.tenant.TenantContext.get(),br.com.treinos.api.auth.Papel.TREINADOR).stream().findFirst().ifPresent(u -> aluno.alterarResponsavel(u.getId()));
+        // O suporte da Central não fica responsável: o aluno vai ao primeiro treinador da equipe, como sem usuário na sessão.
+        if(auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu && !eu.suporte()) aluno.alterarResponsavel(eu.usuarioId());
+        else usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(br.com.treinos.api.tenant.TenantContext.get(),br.com.treinos.api.auth.Papel.TREINADOR).stream().filter(br.com.treinos.api.auth.Usuario::isAtivo).findFirst().ifPresent(u -> aluno.alterarResponsavel(u.getId()));
         definirResponsavel(aluno,r.responsavelId());
         // O responsável final (o criador ou o escolhido) recebe um aluno ativo novo: só ele é conferido (D7, D8).
         limiteDoTreinador.exigirVaga(aluno.getResponsavelId(), 1, null);

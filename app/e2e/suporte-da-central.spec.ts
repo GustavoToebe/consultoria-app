@@ -1,21 +1,29 @@
 import { expect, test } from '@playwright/test';
 
-import type { EuResponse, LoginResponse, UsuarioResumo } from '../src/api/tipos';
-import { erroApi, MARCA, sessao, simularApi, TREINADOR } from './api-falsa';
+import type { EuResponse, LoginResponse, PainelTreinador, UsuarioResumo } from '../src/api/tipos';
+import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /*
  * Suporte da Central (docs/planos/suporte-e-erros-10-12.md): a Central abre /suporte#codigo=...; a tela troca o código uma vez
  * (código só no corpo), tira o fragmento do endereço e entra na área do treinador com a faixa "Modo suporte". "Sair do suporte"
- * encerra no servidor (nunca o /auth/logout, que levaria o cookie de quem usa o navegador). API simulada, só dados fictícios.
+ * encerra no servidor (nunca o /auth/logout, que levaria o cookie de quem usa o navegador). O suporte age como o Administrador
+ * (perfil de acesso total); cada ação vai para a auditoria com o operador. API simulada, só dados fictícios.
  */
 
 const CODIGO = 'Cg1-_codigo-de-suporte-ficticio-0000000000a';
 const OPERADOR: UsuarioResumo = { id: 's0000000-0000-4000-8000-000000000009', nome: 'Suporte — Operadora Fictícia', email: 'operadora@central.test', papel: 'TREINADOR' };
 const LOGIN: LoginResponse = { accessToken: 'token-de-suporte-falso', expiresIn: 1800, usuario: OPERADOR, marca: MARCA };
 const SUPORTE: Partial<EuResponse> = {
-  perfil: undefined,
-  permissoes: ['ALUNO_LER', 'TREINO_LER', 'BIBLIOTECA_LER', 'AUDITORIA_LER'],
+  perfil: { id: 'p0', nome: 'Administrador', acessoTotal: true },
+  permissoes: [...PERMISSOES_TREINADOR, 'AUDITORIA_LER'],
   suporte: { operadorNome: 'Operadora Fictícia', expiraEm: '2026-12-10T12:30:00Z' },
+};
+
+/** O Início do dono numa consultoria sem alunos: todos os números do painel, zerados (o técnico vê o mesmo que o dono). */
+const PAINEL_VAZIO: PainelTreinador = {
+  atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0, alunosAtivos: 0,
+  alunosSemRegistro: [], ultimasExecucoes: [], planosTerminando: [], pastasARenovar: 0, pastasParaRenovar: [], alunosSemPastaComPeriodo: 0,
+  alunosSemRegistroTotal: 0, alunosSemAcesso: 0, alunosInativos: 0, sessoesConcluidas7Dias: 0,
 };
 
 for (const largura of [390, 1280]) {
@@ -26,24 +34,29 @@ for (const largura of [390, 1280]) {
 
     test('troca o código do fragmento, mostra a faixa e "Sair do suporte" encerra no servidor', async ({ page }, testInfo) => {
       expect(CODIGO).toHaveLength(43);
-      const { pedidos, errosDaPagina } = await simularApi(page, {
+      const { pedidos, errosDaPagina, naoTratadas } = await simularApi(page, {
         ...(await sessao(page, OPERADOR, SUPORTE)),
         // Abre anônimo: a sessão de suporte nasce da troca, nunca do refresh.
         'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
         'POST /auth/suporte/trocar': { corpo: LOGIN },
         'POST /auth/suporte/sair': { status: 204 },
         'GET /alunos': { corpo: { itens: [], total: 0, pagina: 0 } },
+        'GET /painel': { corpo: PAINEL_VAZIO },
+        'GET /inscricoes': { corpo: { itens: [], total: 0 } },
       });
       await page.goto(`/suporte#codigo=${CODIGO}`);
       const faixa = page.getByText('Modo suporte — Operadora Fictícia');
       await expect(faixa).toBeVisible();
-      await expect(page.getByText('Só leitura. A entrada e a saída ficam na auditoria da consultoria.')).toBeVisible();
+      await expect(page.getByText('Não carregou.')).toHaveCount(0);
+      await expect(page.getByText('Cada ação fica na auditoria da consultoria com o seu nome.')).toBeVisible();
       await expect.poll(() => page.url()).not.toContain('#codigo');
-      // O suporte não tem alunos próprios: a lista começa em todos.
+      // Acesso total, como o Administrador: a lista começa em todos.
       await expect(page.getByText('Responsável: Meus alunos')).toHaveCount(0);
       expect(pedidos.filter((p) => p.caminho === '/auth/suporte/trocar').map((p) => p.corpo)).toEqual([{ codigo: CODIGO }]);
-      // Na API real toda escrita do suporte dá 403: abrir a área do treinador não pode gravar nada sozinho.
+      // Abrir a área do treinador não grava nada sozinho (a API recusa ao suporte a escrita na conta, como o token do push).
       expect(pedidos.filter((p) => p.metodo !== 'GET' && !p.caminho.startsWith('/auth/'))).toEqual([]);
+      // Com o acesso do dono o Início carrega inteiro: nenhuma rota que ele pede ficou sem resposta.
+      expect(naoTratadas).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath(`suporte-faixa-${largura}.png`), fullPage: true });
 
       await page.getByRole('button', { name: 'Sair do suporte' }).click();

@@ -10,10 +10,19 @@ import java.util.UUID;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
+    // As listas e contagens da equipe deixam de fora o usuário técnico "Suporte da Central" (V149): ele não aparece, não conta
+    // no limite nem como administrador, não é responsável padrão nem recebe push.
+    @Query("select u from Usuario u where u.consultoriaId = :consultoriaId and u.papel = :papel and u.tecnico = false order by u.nome asc")
     java.util.List<Usuario> findByConsultoriaIdAndPapelOrderByNomeAsc(UUID consultoriaId, Papel papel);
     java.util.List<Usuario> findByConsultoriaIdAndPerfilId(UUID consultoriaId,UUID perfilId);
+    @Query("select count(u) from Usuario u where u.consultoriaId = :consultoriaId and u.perfilId = :perfilId and u.tecnico = false")
     long countByConsultoriaIdAndPerfilId(UUID consultoriaId,UUID perfilId);
+    @Query("select count(u) from Usuario u where u.consultoriaId = :consultoriaId and u.papel = :papel and u.ativo = true and u.tecnico = false")
     long countByConsultoriaIdAndPapelAndAtivoTrue(UUID consultoriaId, Papel papel);
+
+    /** O usuário técnico "Suporte da Central" da consultoria (V149), se já foi criado. */
+    @Query("select u from Usuario u where u.consultoriaId = :consultoriaId and u.tecnico = true")
+    Optional<Usuario> tecnicoDa(UUID consultoriaId);
 
     /**
      * Limite de alunos do membro (nulo = sem limite, ou membro de outra consultoria). Consulta escalar: não passa pelo cache do
@@ -24,9 +33,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
     /**
      * Todas as contas do e-mail (V146: uma por consultoria, no máximo), da mais antiga para a mais nova. O e-mail já chega
-     * normalizado ({@code Emails.normalizar}); o índice único é em {@code (lower(email), consultoria_id)}.
+     * normalizado ({@code Emails.normalizar}); o índice único é em {@code (lower(email), consultoria_id)}. Nunca o usuário técnico:
+     * esta busca é a porta do login, do código por e-mail, da redefinição de senha e da escolha de conta.
      */
-    @Query("select u from Usuario u where lower(u.email) = :email order by u.criadoEm, u.id")
+    @Query("select u from Usuario u where lower(u.email) = :email and u.tecnico = false order by u.criadoEm, u.id")
     java.util.List<Usuario> buscarTodosPorEmail(String email);
 
     /** O e-mail já tem conta nesta consultoria (a unicidade é por consultoria, V146). */

@@ -34,7 +34,7 @@ export default function Suporte() {
   }, [codigo, entrarComoSuporte, situacao]);
   useSemFragmentoNoEndereco();
   return (
-    <TelaPublica titulo="Modo suporte" subtitulo="Acesso de leitura pedido pela Central." comFundo>
+    <TelaPublica titulo="Modo suporte" subtitulo="Acesso de suporte pedido pela Central." comFundo>
       {erro ? <MensagemErro texto={erro.texto} erro={erro.erro} /> : <Carregando texto="Entrando em modo suporte…" />}
     </TelaPublica>
   );

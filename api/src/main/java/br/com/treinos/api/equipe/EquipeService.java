@@ -293,7 +293,8 @@ public class EquipeService {
             .filter(Usuario::isAtivo).filter(u -> { var p=perfil(u.getPerfilId());return p.isAtivo() && p.isAcessoTotal(); }).count();
     }
     private Perfil perfil(UUID id) { return perfis.buscar(id,TenantContext.get()).orElseThrow(EquipeService::naoEncontrado); }
-    private Usuario usuario(UUID id) { return usuarios.buscarParaAlterar(id).filter(u -> u.getConsultoriaId().equals(TenantContext.get()) && u.getPapel()==Papel.TREINADOR).orElseThrow(EquipeService::naoEncontrado); }
+    /** Membro da equipe; o usuário técnico do suporte (V149) não é membro: 404, como fora da consultoria. */
+    private Usuario usuario(UUID id) { return usuarios.buscarParaAlterar(id).filter(u -> u.getConsultoriaId().equals(TenantContext.get()) && u.getPapel()==Papel.TREINADOR && !u.isTecnico()).orElseThrow(EquipeService::naoEncontrado); }
     private void travar() { Exigir.existe(consultorias.travar(TenantContext.get()),EquipeService::naoEncontrado); }
     private PerfilResponse perfilResponse(Perfil p) { return new PerfilResponse(p.getId(),p.getNome(),p.getDescricao(),p.isAcessoTotal(),p.isSistema(),p.isAtivo(),p.isAcessoTotal()?CatalogoPermissoes.CODIGOS:p.getPermissoes(),usuarios.countByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()),p.getVersao(),p.isSoAlunosProprios()); }
     private UsuarioResponse usuarioResponse(Usuario u) { var p=perfil(u.getPerfilId());return new UsuarioResponse(u.getId(),u.getNome(),u.getEmail(),p.getId(),p.getNome(),u.isAtivo(),false,null,u.getUltimoLoginEm(),u.getLimiteDeAlunos()); }

@@ -10,7 +10,7 @@ import { Botao } from './Botao';
 import { Texto } from './Texto';
 
 /**
- * Faixa de toda tela do treinador enquanto a sessão de suporte da Central durar: quem é o operador, que é só leitura, e o
+ * Faixa de toda tela do treinador enquanto a sessão de suporte da Central durar: quem é o operador, que cada ação fica na auditoria, e o
  * "Sair do suporte" (encerra no servidor e volta para a entrada). Fora do suporte não desenha nada. Âmbar = situação que pede
  * cuidado (guia de cor 4.3); o texto diz o que é, o ícone não fala sozinho.
  */
@@ -24,7 +24,7 @@ export function FaixaDoSuporte() {
       <LifeBuoy size={18} color={cores.atencao} strokeWidth={2.25} aria-hidden />
       <View style={estilos.textos}>
         <Texto variante="subtitulo">{textoDaFaixaDoSuporte(suporte.operadorNome)}</Texto>
-        <Texto variante="pequeno">Só leitura. A entrada e a saída ficam na auditoria da consultoria.</Texto>
+        <Texto variante="pequeno">Cada ação fica na auditoria da consultoria com o seu nome.</Texto>
       </View>
       <Botao rotulo="Sair do suporte" tipo="secundario" tamanho="pequeno" carregando={saindo}
         aoTocar={() => { setSaindo(true); void sair().finally(() => setSaindo(false)); }} />

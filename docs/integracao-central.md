@@ -190,22 +190,35 @@ Plano: `docs/planos/suporte-e-erros-10-12.md`.
 
 **Código de suporte** (contrato v1, 5.4): `POST /integracao/v1/instancias/{tenantId}/suporte`, mesma autenticação das outras rotas
 (HMAC, nonce, `PERM_INTEGRACAO`). Corpo `{operador:{id,nome,email},motivo}` (nome até 120, e-mail válido até 254, motivo até 500;
-fora disso 422). Resposta `201 {codigo,urlAcesso,expiraEm}` com `Cache-Control: no-store`; `urlAcesso` =
+fora disso `400 DADOS_INVALIDOS`). Resposta `201 {codigo,urlAcesso,expiraEm}` com `Cache-Control: no-store`; `urlAcesso` =
 `${APP_URL}/suporte#codigo=...` (fragmento: o código não vai ao servidor nem ao Referer). Consultoria desconhecida ou sem
 `direitos_locais`: `404 INSTANCIA_NAO_ENCONTRADA`. Instância bloqueada aceita suporte.
 - Tabela `suporte_codigo` (V149): só o SHA-256 do código, operador (nome, e-mail, id), motivo, `expira_em` (2 min), `usado_em`
-  (uso único, consumido num `UPDATE ... RETURNING`) e `encerrado_em`.
+  (uso único, consumido num `UPDATE ... RETURNING`) e `encerrado_em`. Retenção junto com a da auditoria (`Auditoria.limparAntigos`,
+  03:20): sai o código nunca trocado depois de vencer e a sessão de mais de um ano que nenhum evento cita mais.
 - Troca pública `POST /auth/suporte/trocar {codigo}` (limite por IP `treinos.limites.suporte-ip`, padrão 20 na janela de 10 min do `LimiteTentativas`; inválido, usado ou
   vencido = o mesmo 404): devolve o `LoginResponse` com o JWT de suporte da biblioteca `plataforma` (`emitirSuporte`): 30 min,
-  **sem refresh nem cookie**. A sessão vale enquanto `usado_em + 30 min` não passou e `encerrado_em` é nulo (conferido a cada
+  **sem refresh nem cookie**; operador e motivo não vão ao token (claims fixos `central`/`ver suporte_codigo`). A sessão vale enquanto `usado_em + 30 min` não passou e `encerrado_em` é nulo (conferido a cada
   requisição). `POST /auth/suporte/sair` encerra.
-- **Só leitura:** em GET/HEAD o suporte tem as permissões `*_LER` não sensíveis do catálogo, sem `DIETA_LER`
-  (`SessaoDeSuporte.PERMISSOES`). Escrita (qualquer método além de GET/HEAD, menos o `/auth/suporte/sair`) é barrada na cadeia de
-  segurança por `SessaoDeSuporte.escritaBarrada` (regra `anyRequest` do `SecurityConfig`): 403 antes da validação do corpo e de
-  qualquer `@PreAuthorize`; mesmo assim, nesses métodos o principal só tem a autoridade `SUPORTE`. Nunca vê outra
-  consultoria (o `TenantContext` vem do código). O `GET /eu` traz `suporte {operadorNome, expiraEm}`.
-- Auditoria: `SUPORTE_INICIADO` e `SUPORTE_ENCERRADO` com `auditoria.suporte_id`; a lista mostra "Suporte — operador (e-mail)" e,
-  na entrada, o motivo (lido da `suporte_codigo`, nunca no log).
+- **Acesso do dono** (decisão de 10/12: "Precisa alterar também"; contrato: o app audita entrada e ações com o operador e o
+  motivo): a primeira troca cria, uma vez só por consultoria, o usuário técnico **"Suporte da Central"** (`usuario.tecnico`, V149;
+  índice parcial `ux_usuario_tecnico`, `insert ... on conflict do nothing`), `TREINADOR` com o perfil Administrador, sem senha (o
+  CHECK `ck_usuario_tecnico` impede), e-mail `suporte+<consultoria>@central.invalid`. O sujeito do JWT continua o id da sessão
+  (`suporte_codigo.id`); o filtro resolve no banco, a cada requisição, a sessão e o usuário técnico: o principal tem `usuarioId` =
+  técnico, `suporteId` = sessão e as permissões do perfil Administrador (as do dono; as chaves de funcionalidade valem como para
+  ele). A conta não se mexe: escrita em `/auth/**` (menos o `/auth/suporte/sair`), `/eu/**`, `/termos/**` e `/minha-conta/**` (pagar a
+  fatura da Central) dá 403 na cadeia de segurança (`SessaoDeSuporte.contaBarrada`, regra `anyRequest` do `SecurityConfig`). Nunca vê
+  outra consultoria (o `TenantContext` vem do código). O `GET /eu` traz o usuário técnico como "Suporte — operador", o perfil
+  Administrador e `suporte {operadorNome, expiraEm}`.
+- O usuário técnico não aparece nem conta: equipe, responsáveis, pessoas da auditoria, contagem do perfil, administradores ativos,
+  limite de membros (`PlanoDaConsultoria.membrosDaEquipe` e a conciliação `IntegracaoRepositorio.membrosDaEquipe`), números, push,
+  importação e fundador do provisionamento o deixam de fora (`UsuarioRepository` com `tecnico = false`); `buscarTodosPorEmail`
+  também (login, código por e-mail, redefinição, escolha de conta); o token comum nunca o autentica e a equipe dá 404 ao alterá-lo.
+  Aluno criado em suporte vai ao primeiro treinador da equipe, não ao técnico. "Criado por"/"publicado por" das ações em suporte
+  mostram "Suporte da Central".
+- Auditoria: `SUPORTE_INICIADO`, `SUPORTE_ENCERRADO` e **toda ação** feita na sessão saem com `usuario_id` = técnico e
+  `auditoria.suporte_id` (`AuditoriaGravacao` lê a sessão do contexto de segurança; índice parcial `ix_auditoria_suporte`); a lista
+  mostra "Suporte — operador (e-mail)" e, na entrada, o motivo (lido da `suporte_codigo`, nunca no log).
 - App web: `/suporte#codigo=` troca o código uma vez, limpa o endereço e abre o treinador com a faixa "Modo suporte — operador";
   "Sair do suporte" chama o `/auth/suporte/sair`. Nada da sessão fica no aparelho; recarregar a página encerra.
 

@@ -25,9 +25,10 @@ import java.util.UUID;
 /**
  * Código de suporte da Central (contrato v1, 5.4): a Central pede o código para um operador; o app guarda só o hash, por 2
  * minutos, e devolve o link da tela pública {@code /suporte} com o código no fragmento. A troca (rota pública, limitada por IP)
- * consome o código uma vez só e devolve o JWT de suporte do próprio app, de 30 minutos e sem refresh, só de leitura
- * ({@link SessaoDeSuporte}). Entrada e saída vão para a auditoria da consultoria com o operador; o motivo fica em
- * {@code suporte_codigo} e nunca vai a log. Instância bloqueada continua aceita (contrato).
+ * consome o código uma vez só e devolve o JWT de suporte do próprio app, de 30 minutos e sem refresh ({@link SessaoDeSuporte}).
+ * A sessão age como o usuário técnico "Suporte da Central" da consultoria (criado na primeira troca, perfil Administrador) e
+ * toda ação dela vai para a auditoria com o operador ({@code auditoria.suporte_id}); o motivo fica em {@code suporte_codigo} e
+ * nunca vai a log. Instância bloqueada continua aceita (contrato).
  */
 @Service
 public class SuporteService {
@@ -84,12 +85,14 @@ public class SuporteService {
         var sessao = suportes.consumir(OpaqueTokenGenerator.hash(codigo.strip()), SessaoDeSuporte.VALIDADE)
                 .orElseThrow(() -> new NaoEncontradoException(CODIGO_INVALIDO));
         var consultoria = consultorias.findById(sessao.consultoriaId()).orElseThrow(() -> new NaoEncontradoException(CODIGO_INVALIDO));
-        auditoria.registrarDoSuporte(sessao.consultoriaId(), sessao.id(), Auditoria.SUPORTE_INICIADO, "SUPORTE", sessao.id(),
-                "Entrou em modo suporte pela Central (só leitura).");
-        String token = jwt.emitirSuporte(sessao.id().toString(), SessaoDeSuporte.VERSAO, sessao.operadorNome(), sessao.motivo(),
+        UUID tecnico = suportes.usuarioTecnico(sessao.consultoriaId());
+        auditoria.registrarDoSuporte(sessao.consultoriaId(), tecnico, sessao.id(), Auditoria.SUPORTE_INICIADO, "SUPORTE", sessao.id(),
+                "Entrou em modo suporte pela Central.");
+        // Operador e motivo não vão ao token (os claims são legíveis e viajam em todo Authorization): ficam só em suporte_codigo.
+        String token = jwt.emitirSuporte(sessao.id().toString(), SessaoDeSuporte.VERSAO, "central", "ver suporte_codigo",
                 SessaoDeSuporte.VALIDADE);
         return new LoginResponse(token, SessaoDeSuporte.VALIDADE.toSeconds(), null,
-                usuario(sessao), MarcaPublica.de(consultoria));
+                usuario(sessao, tecnico), MarcaPublica.de(consultoria));
     }
 
     /** "Sair" do suporte: a sessão deixa de valer na hora (o token é recusado na próxima requisição). */
@@ -98,8 +101,7 @@ public class SuporteService {
         if (!eu.suporte()) {
             throw new NaoEncontradoException("Sessão de suporte não encontrada.");
         }
-        auditoria.registrarDoSuporte(eu.consultoriaId(), eu.suporteId(), Auditoria.SUPORTE_ENCERRADO, "SUPORTE", eu.suporteId(),
-                "Saiu do modo suporte.");
+        auditoria.registrarEvento(Auditoria.SUPORTE_ENCERRADO, "SUPORTE", eu.suporteId(), "Saiu do modo suporte.");
         suportes.encerrar(eu.suporteId());
     }
 
@@ -108,8 +110,9 @@ public class SuporteService {
         return eu.suporte() ? suportes.ativa(eu.suporteId(), SessaoDeSuporte.VALIDADE) : java.util.Optional.empty();
     }
 
-    public static UsuarioResumo usuario(SuporteRepositorio.Sessao sessao) {
-        return new UsuarioResumo(sessao.id(), "Suporte — " + sessao.operadorNome(), sessao.operadorEmail(), Papel.TREINADOR.name(), null);
+    /** O usuário técnico da consultoria, mostrado com o nome do operador da sessão. */
+    public static UsuarioResumo usuario(SuporteRepositorio.Sessao sessao, UUID tecnicoId) {
+        return new UsuarioResumo(tecnicoId, "Suporte — " + sessao.operadorNome(), sessao.operadorEmail(), Papel.TREINADOR.name(), null);
     }
 
     private static String vazioComoNulo(String valor) {

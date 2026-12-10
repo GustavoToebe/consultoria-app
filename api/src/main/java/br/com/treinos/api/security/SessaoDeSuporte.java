@@ -1,19 +1,17 @@
 package br.com.treinos.api.security;
 
-import br.com.treinos.api.equipe.CatalogoPermissoes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 
 import java.time.Duration;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
- * Regras da sessão de suporte da Central (contrato v1, 5.4). O operador entra na consultoria do código, nunca em outra, e só
- * <b>lê</b>: as permissões são as de "Consultar" do catálogo que não são dado sensível, menos a dieta (dado sensível pela LGPD,
- * {@code AGENTS.md}, mesmo sem a marca no catálogo). Escrita (qualquer método além de GET e HEAD) não tem papel nem permissão
- * nenhuma, só {@link #AUTORIDADE}, que vale apenas para o "Sair" do suporte: toda rota com {@code @PreAuthorize} responde 403.
- * O operador não é usuário da consultoria; o {@code usuarioId} do principal é o id do código, que não existe em {@code usuario}.
+ * Regras da sessão de suporte da Central (contrato v1, 5.4). O operador entra na consultoria do código, nunca em outra, como o
+ * usuário técnico "Suporte da Central" dela (V149): perfil Administrador, as mesmas permissões e funcionalidades do dono, e toda
+ * ação vai para a auditoria com o {@code suporte_id} da sessão. A conta do técnico e a do cliente com a Central não se mexem:
+ * escrita em {@code /auth/**} (menos o "Sair" do suporte), {@code /eu/**} (nome, senha, MFA, push, preferências), {@code /termos/**}
+ * e {@code /minha-conta/**} (pagar a fatura da Central) dá 403 na cadeia de segurança.
  */
 public final class SessaoDeSuporte {
 
@@ -26,24 +24,23 @@ public final class SessaoDeSuporte {
     /** Versão gravada no token de suporte (o código não tem versão de credenciais). */
     public static final long VERSAO = 0;
 
-    public static final Set<String> PERMISSOES = CatalogoPermissoes.CATALOGO.stream()
-            .filter(p -> !p.sensivel() && p.codigo().endsWith("_LER") && !"DIETA_LER".equals(p.codigo()))
-            .map(CatalogoPermissoes.Permissao::codigo)
-            .collect(Collectors.toUnmodifiableSet());
-
-    /** Métodos em que o suporte recebe as permissões de leitura; nos outros, só {@link #AUTORIDADE}. */
-    public static final Set<String> METODOS_DE_LEITURA = Set.of("GET", "HEAD");
-    /** A única escrita do suporte: encerrar a própria sessão. */
+    private static final Set<String> METODOS_DE_LEITURA = Set.of("GET", "HEAD");
+    /** A única escrita do suporte em {@code /auth}: encerrar a própria sessão. */
     public static final String SAIR = "/auth/suporte/sair";
 
     /**
-     * Barreira na cadeia de segurança, antes de qualquer controller: escrita do suporte que não seja o "Sair" dá 403 já na
-     * autorização da requisição, sem depender do {@code @PreAuthorize} de cada rota (nem da validação do corpo, que roda antes dele).
+     * Barreira na cadeia de segurança, antes de qualquer controller (e da validação do corpo): o suporte não mexe na conta do
+     * usuário técnico nem nas sessões de autenticação.
      */
-    public static boolean escritaBarrada(Authentication autenticacao, HttpServletRequest request) {
-        return autenticacao != null && autenticacao.getPrincipal() instanceof UsuarioAutenticado u && u.suporte()
-                && !METODOS_DE_LEITURA.contains(request.getMethod())
-                && !SAIR.equals(request.getRequestURI().substring(request.getContextPath().length()));
+    public static boolean contaBarrada(Authentication autenticacao, HttpServletRequest request) {
+        if (!(autenticacao != null && autenticacao.getPrincipal() instanceof UsuarioAutenticado u && u.suporte())
+                || METODOS_DE_LEITURA.contains(request.getMethod())) {
+            return false;
+        }
+        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        return (caminho.startsWith("/auth/") && !SAIR.equals(caminho))
+                || "/eu".equals(caminho) || caminho.startsWith("/eu/") || "/termos".equals(caminho) || caminho.startsWith("/termos/")
+                || "/minha-conta".equals(caminho) || caminho.startsWith("/minha-conta/");
     }
 
     private SessaoDeSuporte() {

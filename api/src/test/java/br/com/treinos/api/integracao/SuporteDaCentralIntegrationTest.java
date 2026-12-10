@@ -120,6 +120,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private RelatorioDeErros relatorio;
+    @Autowired private SuporteRepositorio suportes;
 
     private ApiDeTeste api;
 
@@ -223,6 +224,11 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 + ((u.getLeastSignificantBits() & 0xfe) + 1);
     }
 
+    /** Id do usuário técnico "Suporte da Central" da consultoria (V149). */
+    private UUID tecnico(UUID tenant) {
+        return jdbc.queryForObject("select id from usuario where consultoria_id = ? and tecnico", UUID.class, tenant);
+    }
+
     private int status(String metodo, String caminho, JsonNode login) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(metodo), caminho)
                 .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))
@@ -252,6 +258,10 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         assertThat(sessao.has("refreshToken")).isFalse();
         assertThat(sessao.path("expiresIn").asLong()).isEqualTo(SessaoDeSuporte.VALIDADE.toSeconds());
         assertThat(sessao.path("usuario").path("nome").asString()).isEqualTo("Suporte — Operadora Fictícia");
+        assertThat(sessao.path("usuario").path("id").asString()).isEqualTo(tecnico(i.tenant()).toString());
+        // Operador e motivo ficam só no banco: o token (legível, vai em todo Authorization) não os carrega.
+        String claims = new String(Base64.getUrlDecoder().decode(sessao.path("accessToken").asString().split("\\.")[1]), StandardCharsets.UTF_8);
+        assertThat(claims).doesNotContain("Operadora").doesNotContain("agenda").doesNotContain("operadora@central.test");
         // Uso único: a segunda troca (mesmo código) é recusada.
         assertThat(trocar(codigo, ip, 404).path("codigo").asString()).isEqualTo("NAO_ENCONTRADO");
     }
@@ -333,7 +343,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
     // ---- sessão de suporte ----
 
     @Test
-    void sessaoLeSoAConsultoriaDoCodigoSemDadoSensivelESemEscrever() throws Exception {
+    void sessaoTemOAcessoDoDonoSoNaConsultoriaDoCodigoEEscreveComAuditoria() throws Exception {
         Instancia i = provisionar();
         UUID aluno = api.criarAluno(i.admin(), "Aluno Fictício");
         Instancia outra = provisionar();
@@ -341,21 +351,92 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         JsonNode sessao = trocar(codigo(pedirCodigo(i.tenant())), ipUnico(), 200);
 
         JsonNode eu = api.get("/eu", sessao, 200);
+        JsonNode doDono = api.get("/eu", i.admin(), 200);
         assertThat(eu.path("suporte").path("operadorNome").asString()).isEqualTo("Operadora Fictícia");
         assertThat(eu.path("marca").path("id").asString()).isEqualTo(i.tenant().toString());
-        assertThat(eu.path("permissoes")).extracting(JsonNode::asString).containsExactlyInAnyOrderElementsOf(SessaoDeSuporte.PERMISSOES);
-        assertThat(SessaoDeSuporte.PERMISSOES).contains("ALUNO_LER", "TREINO_LER").allMatch(p -> p.endsWith("_LER"))
-                .doesNotContain("ALUNO_SENSIVEL_LER", "DIETA_LER", "FINANCEIRO_LER", "ANAMNESE_LER", "ATUALIZACAO_LER");
+        assertThat(eu.path("usuario").path("id").asString()).isEqualTo(tecnico(i.tenant()).toString());
+        // As permissões e as funcionalidades são as do dono (perfil Administrador da consultoria), não uma lista à parte.
+        assertThat(eu.path("perfil").path("acessoTotal").asBoolean()).isTrue();
+        assertThat(eu.path("permissoes")).extracting(JsonNode::asString)
+                .containsExactlyInAnyOrderElementsOf(java.util.stream.StreamSupport.stream(doDono.path("permissoes").spliterator(), false)
+                        .map(JsonNode::asString).toList());
+        assertThat(doDono.has("funcionalidadesDoPlano")).isTrue();
+        assertThat(eu.path("funcionalidadesDoPlano")).isEqualTo(doDono.path("funcionalidadesDoPlano"));
 
         api.get("/alunos/" + aluno, sessao, 200);
-        // Outra consultoria: 404, como para qualquer treinador.
+        // Outra consultoria: 404, como para qualquer treinador, na leitura e na escrita.
         api.get("/alunos/" + alunoDeOutra, sessao, 404);
-        // Só leitura: escrita responde 403, inclusive o que é só da conta.
-        assertThat(status("POST", "/alunos", sessao)).isEqualTo(403);
-        assertThat(status("PUT", "/alunos/" + aluno, sessao)).isEqualTo(403);
-        assertThat(status("DELETE", "/usuarios/convites/" + UUID.randomUUID(), sessao)).isEqualTo(403);
-        assertThat(status("PUT", "/eu/modo-do-editor", sessao)).isEqualTo(403);
+        api.put("/alunos/" + alunoDeOutra, sessao, Map.of("nome", "Invasão"), 404);
+
+        // Escreve como o dono; a ação vai para a auditoria com a sessão e o operador.
+        UUID criado = api.criarAluno(sessao, "Aluno do Suporte");
+        Map<String, Object> evento = jdbc.queryForMap("select usuario_id, suporte_id from auditoria where consultoria_id = ? "
+                + "and acao = 'ALUNO_CRIADO' and entidade_id = ?", i.tenant(), criado);
+        assertThat(evento.get("usuario_id")).isEqualTo(tecnico(i.tenant()));
+        assertThat(evento.get("suporte_id")).isEqualTo(jdbc.queryForObject(
+                "select id from suporte_codigo where consultoria_id = ?", UUID.class, i.tenant()));
+        JsonNode itens = api.get("/auditoria?acao=ALUNO_CRIADO", i.admin(), 200).path("itens");
+        assertThat(java.util.stream.StreamSupport.stream(itens.spliterator(), false)
+                .filter(e -> e.path("entidadeId").asString().equals(criado.toString())).map(e -> e.path("nomeUsuario").asString()))
+                .containsExactly("Suporte — Operadora Fictícia (operadora@central.test)");
+        // O aluno criado em suporte vai a um treinador de verdade, nunca ao técnico.
+        assertThat(jdbc.queryForObject("select responsavel_id from aluno where id = ?", UUID.class, criado))
+                .isEqualTo(UUID.fromString(i.admin().path("usuario").path("id").asString()));
+
+        // A conta do técnico, as sessões e a fatura com a Central não se mexem pelo suporte.
+        for (String[] rota : List.of(new String[]{"PUT", "/eu"}, new String[]{"PUT", "/eu/senha"}, new String[]{"PUT", "/eu/modo-do-editor"},
+                new String[]{"POST", "/eu/senha/codigo"}, new String[]{"POST", "/eu/mfa/preparar"}, new String[]{"PUT", "/eu/push-token"},
+                new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
+                new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"})) {
+            assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
+        }
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
+    }
+
+    @Test
+    void usuarioTecnicoEUmSoNaoApareceNaEquipeNemContaENaoEntraPorLogin() throws Exception {
+        Instancia i = provisionar();
+        trocar(codigo(pedirCodigo(i.tenant())), ipUnico(), 200);
+        UUID tecnico = tecnico(i.tenant());
+        // Duas trocas seguidas reutilizam o mesmo usuário técnico.
+        JsonNode sessao = trocar(codigo(pedirCodigo(i.tenant())), ipUnico(), 200);
+        assertThat(jdbc.queryForObject("select count(*) from usuario where consultoria_id = ? and tecnico", Long.class, i.tenant())).isEqualTo(1);
+        assertThat(sessao.path("usuario").path("id").asString()).isEqualTo(tecnico.toString());
+        Map<String, Object> linha = jdbc.queryForMap("select email, senha_hash, papel from usuario where id = ?", tecnico);
+        assertThat(linha.get("senha_hash")).isNull();
+        assertThat((String) linha.get("email")).endsWith(".invalid");
+
+        // Fora da equipe, dos responsáveis, dos filtros da auditoria e do perfil Administrador (dono e suporte veem o mesmo).
+        for (JsonNode quem : List.of(i.admin(), sessao)) {
+            assertThat(api.get("/usuarios", quem, 200).toString()).doesNotContain(tecnico.toString()).doesNotContain("Suporte da Central");
+            assertThat(api.get("/responsaveis", quem, 200).toString()).doesNotContain(tecnico.toString());
+            assertThat(api.get("/auditoria/pessoas", quem, 200).toString()).doesNotContain(tecnico.toString());
+            JsonNode perfis = api.get("/perfis", quem, 200);
+            JsonNode administrador = java.util.stream.StreamSupport.stream(perfis.spliterator(), false)
+                    .filter(p -> p.path("acessoTotal").asBoolean()).findFirst().orElseThrow();
+            assertThat(administrador.path("usuarios").asLong()).isEqualTo(1);
+        }
+        // Nem como membro: alterar, desativar ou trocar o perfil dele dá 404.
+        String administrador = java.util.stream.StreamSupport.stream(api.get("/perfis", i.admin(), 200).spliterator(), false)
+                .filter(p -> p.path("acessoTotal").asBoolean()).findFirst().orElseThrow().path("id").asString();
+        api.put("/usuarios/" + tecnico, i.admin(), Map.of("nome", "Outro", "perfilId", administrador, "ativo", false), 404);
+        // Contagem de membros para o limite da instância (o que a Central lê na conciliação): só o administrador.
+        JsonNode consulta = central("GET", "/integracao/v1/instancias/" + i.tenant(), null, null, 200);
+        assertThat(consulta.toString()).contains("\"" + br.com.treinos.api.conta.RecursosDoApp.LIMITE_MEMBROS_EQUIPE + "\":1");
+
+        // Não entra por login, código por e-mail nem redefinição de senha.
+        String email = (String) linha.get("email");
+        mvc.perform(MockMvcRequestBuilders.post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(api.corpoLogin(email, ApiDeTeste.SENHA)).with(r -> { r.setRemoteAddr(ipUnico()); return r; }))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).isEqualTo(401));
+        int otp = mvc.perform(MockMvcRequestBuilders.post("/auth/otp/solicitar").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", email))).with(r -> { r.setRemoteAddr(ipUnico()); return r; }))
+                .andReturn().getResponse().getStatus();
+        assertThat(otp).isNotEqualTo(202).isLessThan(500);
+        assertThat(mvc.perform(MockMvcRequestBuilders.post("/auth/esqueci-senha").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", email))).with(r -> { r.setRemoteAddr(ipUnico()); return r; }))
+                .andReturn().getResponse().getStatus()).isLessThan(500);
+        assertThat(jdbc.queryForObject("select count(*) from codigo_login_email where usuario_id = ?", Long.class, tecnico)).isZero();
     }
 
     @Test
@@ -369,6 +450,11 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 "/inscricoes/configuracao", "/regras-de-atencao", "/reengajamento/configuracao", "/vitrine/itens");
         for (String caminho : caminhos) {
             assertThat(status("GET", caminho, sessao)).as(caminho).isLessThan(500);
+        }
+        // Com o acesso do dono, o que o Início pede abre inteiro (nada de 403 para o suporte).
+        for (String caminho : List.of("/eu", "/consultoria", "/painel?meus=false&dias=7", "/alunos", "/inscricoes", "/inscricoes/contagens",
+                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros")) {
+            assertThat(status("GET", caminho, sessao)).as(caminho).isEqualTo(200);
         }
     }
 
@@ -397,6 +483,25 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         // Motivo e e-mail do operador nunca vão ao log da API (só as linhas do log; o MockMvc do teste imprime o pedido).
         assertThat(saida.getAll().lines().filter(l -> l.contains("--- [treinos-api]")))
                 .isNotEmpty().noneMatch(l -> l.contains("Cliente pediu ajuda") || l.contains("operadora@central.test"));
+    }
+
+    @Test
+    void retencaoApagaCodigoNuncaTrocadoESessaoAntigaSemEventoNaAuditoria() throws Exception {
+        Instancia i = provisionar();
+        String naoUsado = codigo(pedirCodigo(i.tenant()));
+        jdbc.update("update suporte_codigo set expira_em = now() - interval '1 second' where consultoria_id = ?", i.tenant());
+        trocar(codigo(pedirCodigo(i.tenant())), ipUnico(), 200);
+        jdbc.update("update suporte_codigo set criado_em = now() - interval '2 years' where consultoria_id = ? and usado_em is not null", i.tenant());
+        Instant umAno = Instant.now().minus(365, ChronoUnit.DAYS);
+
+        suportes.limpar(umAno);
+        // O nunca trocado saiu; a sessão antiga fica enquanto a auditoria a cita.
+        assertThat(jdbc.queryForObject("select count(*) from suporte_codigo where hash_codigo = ?", Long.class,
+                br.com.treinos.api.security.OpaqueTokenGenerator.hash(naoUsado))).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from suporte_codigo where consultoria_id = ?", Long.class, i.tenant())).isEqualTo(1);
+        jdbc.update("delete from auditoria where consultoria_id = ? and suporte_id is not null", i.tenant());
+        suportes.limpar(umAno);
+        assertThat(jdbc.queryForObject("select count(*) from suporte_codigo where consultoria_id = ?", Long.class, i.tenant())).isZero();
     }
 
     @Test
