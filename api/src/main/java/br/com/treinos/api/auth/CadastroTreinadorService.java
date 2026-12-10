@@ -149,7 +149,8 @@ public class CadastroTreinadorService {
                 return new Desfecho(criado, false);
             });
         } catch (ConflictException corrida) {
-            // O e-mail virou treinador entre a conferência e a criação (CriacaoDeConta.existeTreinadorComEmail): a próxima tentativa apaga o pedido.
+            // CriacaoDeConta recusou: o e-mail já é treinador (existeTreinadorComEmail). É conferência, não índice: desde a V146 nada no
+            // banco impede dois treinadores com o mesmo e-mail, então duas confirmações simultâneas ainda podem criar os dois.
             throw linkInvalido();
         }
         if (desfecho != null && desfecho.conviteDaCentral()) {

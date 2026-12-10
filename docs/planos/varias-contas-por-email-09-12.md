@@ -40,5 +40,8 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
 - Senha única por pessoa (D2).
 
 ## O que ficou para trás
-- Tempo do login cresce com o número de contas do e-mail (um BCrypt por conta): revela por tempo quantas contas o e-mail tem; anotado como `shortcut` no `AuthService`.
-- O 429 do `/auth/login/escolher` não grava `LOGIN_BLOQUEADO` na auditoria (o do login grava).
+- Tempo do login: no mínimo dois BCrypts (`e3a5d5f0`), então 0, 1 e 2 contas levam o mesmo tempo; 3 ou mais ainda levam mais (`shortcut` no `AuthService`).
+- (resolvido em `e3a5d5f0`) O 429 do `/auth/login/escolher` grava `LOGIN_BLOQUEADO` como o login.
+- **Pendência (a), risco aberto (revisão de segurança de 10/12):** o convite de equipe (`EquipeService`) cria conta de treinador num e-mail que já é aluno noutra consultoria, sem prova de posse do e-mail. Com isso o dono real perde o cadastro público de treinador (`existeTreinadorComEmail` passa a recusar) e a contratação pela Central (que acha essa conta de treinador da equipe e passa a tratá-la como a do e-mail, em vez de provisionar consultoria nova), e o nome da consultoria que convidou aparece no e-mail de redefinição dele ("Treinador em X"). Responsável: Gustavo decidir (ex.: convite de equipe só vira conta depois de o dono aceitar pelo e-mail).
+- **Ruído de `LOGIN_BLOQUEADO` vindo do balde `otp:`:** o limite do código do aluno (`otp:<e-mail>`) que cruza o teto grava `LOGIN_BLOQUEADO` em todas as contas do e-mail, inclusive nas de treinador, que não usam código. Só ruído na auditoria (o login com senha do treinador não é travado, o balde é outro). Responsável: próxima frente de auth, se incomodar.
+- Segundo "esqueci a senha" com várias contas derruba os links do primeiro pedido (cada conta ganha um convite novo, que apaga o anterior), igual à conta única de hoje (o token novo de redefinição apaga o anterior); coberto em `VariasContasPorEmailIntegrationTest`.

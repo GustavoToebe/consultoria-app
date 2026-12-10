@@ -259,24 +259,23 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         // Um refresh vivo antes da troca (ativar o MFA abre uma sessão nova; o refresh gira: guarda o novo).
         String refreshVivo = refresh(ativacao.path("sessao").path("refreshToken").asString(), 200).path("refreshToken").asString();
 
-        mvc.perform(post("/auth/esqueci-senha").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("email", email)))).andExpect(status().isAccepted());
-        await().atMost(Duration.ofSeconds(15)).until(() -> EmailDeTeste.para(email).stream()
-                .anyMatch(e -> e.assunto().startsWith("Redefinição")));
-        List<EnviadorDeEmail.Mensagem> redefinicoes = EmailDeTeste.para(email).stream()
-                .filter(e -> e.assunto().startsWith("Redefinição")).toList();
-        assertThat(redefinicoes).hasSize(1);
-        Map<String, String> tokens = new LinkedHashMap<>();
-        Matcher m = LINK_POR_CONTA.matcher(redefinicoes.getFirst().texto());
-        while (m.find()) {
-            tokens.put(m.group(1), m.group(2));
-        }
+        Map<String, String> primeiro = pedirRedefinicao(1);
+        assertThat(primeiro).containsOnlyKeys("Aluno", "Treinador");
+        assertThat(ultimaRedefinicao().texto()).contains("Treinador em " + treinador.path("marca").path("nome").asString());
+        // Um segundo pedido derruba os links do primeiro, como na conta única (cada novo token apaga o anterior da conta).
+        Map<String, String> tokens = pedirRedefinicao(2);
         assertThat(tokens).containsOnlyKeys("Aluno", "Treinador");
-        assertThat(redefinicoes.getFirst().texto()).contains("Treinador em " + treinador.path("marca").path("nome").asString());
+        for (String antigo : primeiro.values()) {
+            assertThat(redefinir(antigo, "senha-qualquer-987", null, 400).path("codigo").asString()).isEqualTo("LINK_INVALIDO");
+        }
 
         String nova = "senha-nova-do-treinador-321";
         assertThat(redefinir(tokens.get("Treinador"), nova, null, 401).path("codigo").asString()).isEqualTo("MFA_NECESSARIO");
         redefinir(tokens.get("Treinador"), nova, recuperacao, 204);
+        // Uso único: o mesmo link com outro código de recuperação válido não troca a senha de novo.
+        String outraRecuperacao = ativacao.path("codigosDeRecuperacao").get(1).asString();
+        assertThat(redefinir(tokens.get("Treinador"), "mais-uma-senha-741", outraRecuperacao, 400).path("codigo").asString())
+                .isEqualTo("LINK_INVALIDO");
         refresh(refreshVivo, 401);
 
         // Só a conta do link mudou: cada senha agora bate numa conta só (a do treinador ainda pede o MFA).
@@ -351,6 +350,25 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         JsonNode escolha = api.ler(login(email, ApiDeTeste.SENHA, true, 200)).path("escolha");
         assertThat(escolha.path("contas")).hasSize(2);
         return escolha;
+    }
+
+    /** Pede a redefinição do {@link #email} e devolve os links por conta do {@code n}-ésimo e-mail de redefinição (papel → token). */
+    private Map<String, String> pedirRedefinicao(int n) throws Exception {
+        mvc.perform(post("/auth/esqueci-senha").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", email)))).andExpect(status().isAccepted());
+        await().atMost(Duration.ofSeconds(15)).until(() -> EmailDeTeste.para(email).stream()
+                .filter(e -> e.assunto().startsWith("Redefinição")).count() >= n);
+        assertThat(EmailDeTeste.para(email).stream().filter(e -> e.assunto().startsWith("Redefinição")).count()).isEqualTo(n);
+        Map<String, String> tokens = new LinkedHashMap<>();
+        Matcher m = LINK_POR_CONTA.matcher(ultimaRedefinicao().texto());
+        while (m.find()) {
+            tokens.put(m.group(1), m.group(2));
+        }
+        return tokens;
+    }
+
+    private EnviadorDeEmail.Mensagem ultimaRedefinicao() {
+        return EmailDeTeste.para(email).stream().filter(e -> e.assunto().startsWith("Redefinição")).toList().getLast();
     }
 
     private JsonNode redefinir(String token, String novaSenha, String codigoMfa, int esperado) throws Exception {
