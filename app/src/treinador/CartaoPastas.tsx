@@ -411,7 +411,9 @@ function SeletoresDasPastas({ filtro, aoMudar, alunoNome }: { filtro: FiltroPast
 /**
  * Uma pasta na lista: nome, período, o prazo (`prazoDaPasta`: vencida em vermelho, perto do fim em âmbar, a mesma regra do
  * Resumo e da Folha) e a situação da atualização (o selo diz de quê). Tocar abre a folha com as ações e os planos. Na pasta que pede trabalho, as ações do dia ficam na própria linha: "Revisar atualização" e "Renovar".
- * Os botões ficam fora da área de toque da linha (botão dentro de botão não funciona no leitor de tela).
+ * Os botões ficam fora da área de toque da linha (botão dentro de botão não funciona no leitor de tela). Desde 09/12 eles ficam
+ * à direita da linha quando cabem (descem para baixo dela no celular): a pasta com ação tinha uma faixa a mais e, com as pastas
+ * em colunas (`ListaEmColunas`), a coluna dela passava ~56 px das outras (regra "sem faixa vazia embaixo das colunas").
  */
 function LinhaPasta({ pasta, atualizacao, rascunho, prazo, hoje, aoAbrir, aoRevisar, aoRenovar }: {
   pasta: PastaResumo; atualizacao: Atualizacao | null; rascunho: boolean; prazo: PrazoDaPasta | null; hoje: string; aoAbrir: () => void;
@@ -721,15 +723,20 @@ const estilos = StyleSheet.create({
   corpoDaPasta: { gap: espaco(1.5) },
   escondido: { display: 'none' },
   selosDaFolha: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
-  linha: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
+  linha: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   linhaToque: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 360,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: espaco(1.5),
     minHeight: ALVO_TOQUE + espaco(1),
     padding: espaco(1.5),
   },
-  acoesDaLinha: { paddingHorizontal: espaco(1.5), paddingBottom: espaco(1.5) },
+  // Ao lado (centradas na altura da linha, na borda direita) ou embaixo quando não cabem.
+  acoesDaLinha: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
   icone: { width: 44, height: 44, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   linhaTextos: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   linhaTitulo: { fontFamily: fontes.negrito, fontSize: 17, lineHeight: 23, flexShrink: 1 },

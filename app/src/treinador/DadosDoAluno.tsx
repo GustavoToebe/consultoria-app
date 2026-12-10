@@ -1,12 +1,12 @@
 import { Copy, Pencil } from 'lucide-react-native';
 import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { alterarAluno, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
 import type { AlunoDetalhe } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
-import { SECOES_DOS_DADOS, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { pecaQueEstica, SECOES_DOS_DADOS, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
 import { textoDaMeta } from '../dominio/metaDoPesoNaFicha';
@@ -167,9 +167,11 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
   const comFinanceiro = pode('FINANCEIRO_LER') && pagamentosHabilitados;
   // Em colunas os cartões da aba ficam lado a lado com as seções: o mesmo nível de título, na ordem do DOM.
   const nivel = colunas ? 2 : 3;
-  const secoes: Record<SecaoDosDados, ReactNode> = {
-    identificacao: (
-        <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel}>
+  // Cada seção recebe o estilo de quem a põe: a última de uma coluna sem bloco cresce até a base da linha (`pecaQueEstica`, 09/12).
+  type Secao = (estilo?: StyleProp<ViewStyle>) => ReactNode;
+  const secoes: Record<SecaoDosDados, Secao | null> = {
+    identificacao: (estilo) => (
+        <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={estilo}>
           <ListaDeDados>
             <Par rotulo="Nome" valor={aluno.nome} />
             <Par rotulo="Data de nascimento" valor={dataParaTela(aluno.dataNascimento ?? null)} numerico />
@@ -178,8 +180,8 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
           </ListaDeDados>
         </Cartao>
     ),
-    contato: (
-        <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel}>
+    contato: (estilo) => (
+        <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={estilo}>
           <ListaDeDados>
             <Par rotulo="E-mail" valor={aluno.email} acoes={aluno.email?.trim() ? <BotoesDeContato tipo="email" valor={aluno.email} nome={aluno.nome} /> : undefined} />
             <Par rotulo="Telefone" valor={aluno.telefone} numerico
@@ -189,13 +191,13 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
           </ListaDeDados>
         </Cartao>
     ),
-    redes: (
-        <Cartao titulo={TITULO_DAS_REDES} nivel={nivel}>
+    redes: (estilo) => (
+        <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={estilo}>
           <RedesDaFicha linhas={redes.linhas} />
         </Cartao>
     ),
-    acompanhamento: (
-        <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}>
+    acompanhamento: (estilo) => (
+        <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={estilo}>
           {/* Os grupos e a ordem do pedido de 24/11; PLANO e COMUNIDADE só aparecem com a linha deles. */}
           <ListaDeDados>
             <SubtituloDeDados>Acompanhamento</SubtituloDeDados>
@@ -217,8 +219,8 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
           </ListaDeDados>
         </Cartao>
     ),
-    objetivo: sensivel ? (
-          <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel}>
+    objetivo: sensivel ? (estilo) => (
+          <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={estilo}>
             <ListaDeDados>
               <Par rotulo="Objetivo" valor={aluno.objetivo} />
               <Par rotulo="Meta do peso" valor={textoDaMeta(aluno.metaDoPeso)} />
@@ -230,15 +232,18 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
   // Com `colunas` (a aba em duas ou três colunas, `BlocosDaFicha`, 24/11) as seções abrem cada coluna e os blocos da aba vêm
   // logo embaixo, na mesma pilha; editando, o formulário fica em cima e as colunas só com os blocos, que continuam montados
   // (as chaves não mudam). Sem `colunas` (a faixa compacta), uma coluna só: 1, 2, 3 e 4, na ordem do celular.
-  if (!colunas) return <View style={estilos.numaColuna}>{SECOES_DOS_DADOS.map((s) => <Fragment key={s}>{secoes[s]}</Fragment>)}</View>;
+  if (!colunas) return <View style={estilos.numaColuna}>{SECOES_DOS_DADOS.map((s) => <Fragment key={s}>{secoes[s]?.()}</Fragment>)}</View>;
   return (
-    <ColunasDaFicha colunas={colunas.map((c) => ({
-      proporcao: c.proporcao, teto: c.teto,
-      conteudo: [
-        ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => <Fragment key={s}>{secoes[s]}</Fragment>)),
-        ...c.blocos,
-      ],
-    }))} />
+    <ColunasDaFicha colunas={colunas.map((c) => {
+      const estica = pecaQueEstica(c.arranjo, editando, (s) => secoes[s] !== null);
+      return {
+        proporcao: c.proporcao, teto: c.teto,
+        conteudo: [
+          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>)),
+          ...c.blocos,
+        ],
+      };
+    })} />
   );
 }
 
@@ -292,6 +297,7 @@ const estilos = StyleSheet.create({
   titulo: { flexShrink: 1 },
   // Faixa compacta: as quatro seções numa coluna, na ordem do celular (24/11; em colunas, `ColunasDaFicha`).
   numaColuna: { gap: espaco(3) },
+  esticar: { flexGrow: 1 },
   comAjuda: { gap: espaco(0.5) },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75), paddingTop: 2 },
 });

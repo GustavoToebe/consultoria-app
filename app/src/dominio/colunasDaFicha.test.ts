@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -15,7 +15,7 @@ describe('colunasDaFicha', () => {
     // Numa coluna (compacta), a ordem do celular: as redes logo depois do Contato.
     expect(SECOES_DOS_DADOS).toEqual(['identificacao', 'contato', 'redes', 'acompanhamento', 'objetivo']);
     expect(TRES_COLUNAS_DA_FICHA).toEqual([
-      ['identificacao', 'contato', 'redes', 'objetivo'], ['planoContratado', 'contratos', 'lesoes'], ['acompanhamento', 'acessoAoApp', 'anamnese'],
+      ['identificacao', 'contato', 'redes', 'objetivo'], ['planoContratado', 'lesoes'], ['acompanhamento', 'acessoAoApp', 'anamnese', 'contratos'],
     ]);
     for (const todas of [[...COLUNAS_DA_FICHA.esquerda, ...COLUNAS_DA_FICHA.direita, ...ABAIXO_DAS_DUAS_COLUNAS], TRES_COLUNAS_DA_FICHA.flat()]) {
       expect(new Set(todas).size).toBe(10);
@@ -77,7 +77,7 @@ describe('colunasDaFicha', () => {
 
   // Regra mudada em 08/12 ("sem faixa vazia"): antes a do meio vazia voltava às duas, que na ultralarga paravam em 1400 px.
   it('a coluna do meio vazia (sem financeiro nem lesões): três colunas iguais, a direita das duas dividida; abaixo de três, 3:2', () => {
-    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'anamnese']]);
+    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'anamnese', 'contratos']]);
     const SEM_O_MEIO: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp'];
     const tres = [
       { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 1 },
@@ -107,11 +107,14 @@ describe('colunasDaFicha', () => {
     expect(abaixoDasColunas(colunas, blocos)).toEqual(['lesoes']);
   });
 
-  it('os contratos vêm logo depois do plano contratado (ou sozinhos, se o plano não aparece) em duas, três e uma coluna (27/11)', () => {
+  it('os contratos vêm logo depois do plano contratado (ou sozinhos, se o plano não aparece) em duas e uma coluna (27/11); em três, no fim da terceira (09/12)', () => {
     const com: BlocoDaFicha[] = ['dadosDoAluno', 'planoContratado', 'contratos', 'lesoes'];
     expect(colunasDaAbaDados('normal', 928, VAO, com)?.[0].blocos).toEqual(['planoContratado', 'contratos']);
     expect(colunasDaAbaDados('normal', 928, VAO, ['dadosDoAluno', 'contratos'])?.[0].blocos).toEqual(['contratos']);
-    expect(colunasDaAbaDados('ultralarga', 2272, VAO, com)?.[1].blocos).toEqual(['planoContratado', 'contratos', 'lesoes']);
+    expect(colunasDaAbaDados('ultralarga', 2272, VAO, com)?.[1].blocos).toEqual(['planoContratado', 'lesoes']);
+    expect(colunasDaAbaDados('ultralarga', 2272, VAO, com)?.[2].blocos).toEqual(['contratos']);
+    // Sem o plano e sem as lesões o meio fica vazio: as três sem o meio, e os contratos não somem.
+    expect(colunasDaAbaDados('ultralarga', 2272, VAO, ['dadosDoAluno', 'acessoAoApp', 'contratos'])?.[2].blocos).toEqual(['acessoAoApp', 'contratos']);
     expect(ordemNumaColuna([...TODOS, 'contratos'])).toEqual(['lesoesAtivas', 'planoContratado', 'contratos', 'acessoAoApp', 'anamnese', 'lesoesRecuperadas']);
     expect(ordemNumaColuna(['contratos'])).toEqual(['contratos']);
   });
@@ -223,5 +226,15 @@ describe('colunasDaFicha', () => {
     expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2495, VAO, TODOS), 2495, VAO)).toBe('duasLinhas');
     expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2496, VAO, TODOS), 2496, VAO)).toBe('umaLinha');
     expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, TODOS), 3150, VAO)).toBe('umaLinha');
+  });
+
+  it('a peça que estica até a base: o último bloco; sem bloco, a última seção que aparece; editando, só bloco (09/12)', () => {
+    const todas = () => true;
+    expect(pecaQueEstica({ secoes: ['identificacao', 'contato'], blocos: ['planoContratado', 'contratos'], proporcao: 3 }, false, todas)).toBe('contratos');
+    expect(pecaQueEstica({ secoes: ['identificacao', 'contato'], blocos: ['planoContratado', 'contratos'], proporcao: 3 }, true, todas)).toBe('contratos');
+    expect(pecaQueEstica({ secoes: ['identificacao', 'contato', 'redes', 'objetivo'], blocos: [], proporcao: 1 }, false, todas)).toBe('objetivo');
+    // Sem os dados sensíveis o Objetivo não aparece: estica a seção de antes.
+    expect(pecaQueEstica({ secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 }, false, (s) => s !== 'objetivo')).toBe('acompanhamento');
+    expect(pecaQueEstica({ secoes: ['identificacao'], blocos: [], proporcao: 1 }, true, todas)).toBeNull();
   });
 });

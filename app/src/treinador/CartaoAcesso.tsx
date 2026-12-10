@@ -63,7 +63,11 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * com o convite (só conta sem senha), a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e
  * "Enviar acesso no WhatsApp" e "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`).
  */
-export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void }) {
+export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
+  aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void;
+  /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
+}) {
   const { avisar } = useAviso();
   const { pode, pagamentosHabilitados, marca } = useSessao();
   const { cores, bordas, fatorTexto } = useTema();
@@ -212,8 +216,8 @@ export function CartaoAcesso({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlte
   return (
     // Lista de dados (24/11): Situação, Convite (só sem conta), E-mail de acesso, Último login e Senha, com as ações na
     // coluna da direita. O rótulo do bloco envolve o cartão inteiro: é por ele que o "Abrir acesso ao app" do Resumo chega.
-    <View accessibilityLabel="Acesso ao app">
-      <Cartao titulo="Acesso ao app"
+    <View accessibilityLabel="Acesso ao app" style={esticar ? estilos.esticar : undefined}>
+      <Cartao titulo="Acesso ao app" style={esticar ? estilos.esticar : undefined}
         acoes={comMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo="Ações do acesso" aoTocar={() => setMenu(true)} /> : undefined}>
         <View style={estilos.bloco}>
           <ListaDeDados>
@@ -468,6 +472,7 @@ function Destaque({ rotulo, texto, aoCopiar, grande }: { rotulo: string; texto: 
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   bloco: { gap: espaco(1.5) },
   // O desenho compacto (32) fica centrado no alvo de 44: -6 alinha a borda dele à do "Definir nova senha" e do "Reativar
   // acesso", sozinho ou depois do "Alterar e-mail" (26/11: antes só sozinho, e com o "Alterar e-mail" sobrava 6 px).
