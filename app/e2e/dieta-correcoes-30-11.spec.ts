@@ -169,14 +169,17 @@ for (const [largura, altura] of TELAS) {
       await capturar(page, `dieta-configuracao-aberta-${sufixo}`);
 
       // 2) Complemento aberto: o cartão vai até o fim do índice e não acaba antes do Total do dia; sem "Prévia" (D7).
+      // Desde 09/12 a coluna do índice gruda ao rolar e rola por dentro quando passa da janela: vale a base da coluna (o
+      // "Outros" pode estar abaixo do que ela mostra), não a do último item.
       const indice = page.getByRole('group', { name: 'Complementos do plano' });
       await indice.getByRole('button', { name: /^Suplementação/ }).click();
       const titulo = page.getByRole('heading', { name: 'Suplementação', exact: true }).first();
       await expect(titulo).toBeVisible();
       await titulo.scrollIntoViewIfNeeded();
       const inspetor = await caixa(page.locator('#inspetor-da-dieta'));
-      const outros = await caixa(indice.getByRole('button', { name: /^Outros/ }));
-      expect(inspetor.base).toBeGreaterThanOrEqual(outros.base - 1);
+      const colunaDoIndice = await caixa(page.getByTestId('coluna-lista-dieta'));
+      // Os 4 px de baixo da coluna são a folga do anel de foco (recuo sem nada desenhado, com margem negativa).
+      expect(inspetor.base).toBeGreaterThanOrEqual(colunaDoIndice.base - 4 - 1);
       const cartao = await caixa(page.locator('#inspetor-da-dieta > div').first());
       expect(Math.abs(cartao.base - inspetor.base)).toBeLessThanOrEqual(2);
       await expect(page.locator('#inspetor-da-dieta').getByRole('button', { name: /prévia/i })).toHaveCount(0);

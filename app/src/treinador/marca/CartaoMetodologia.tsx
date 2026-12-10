@@ -212,12 +212,15 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
               <Escolha rotulo="Arredondar a sugestão de carga do aluno para" opcoes={ARREDONDAMENTOS} valor={c.arredondamentoKg} aoMudar={(arredondamentoKg) => aoMudar({ ...c, arredondamentoKg })} />
               <ErroDoCampo mensagem={problemas.arredondamentoKg} />
             </View>
-            {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". */}
+            <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
+            {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". Por último na coluna, para o
+                "Salva na hora" não parecer valer para os campos do modelo. */}
             <TrocaLivreDoAluno />
           </View>
+          {/* As instruções (texto longo) sozinhas na coluna da direita, crescendo até a base da da esquerda (09/12, sem faixa
+              vazia: com o rodapé embaixo delas, a coluna da esquerda acabava ~90 px antes). Empilhado, 6 linhas. */}
           <View key="pdf" style={estilos.colunaDoGeral}>
-            <Campo rotulo="Instruções do treino (vão no fim do PDF)" valor={c.instrucoesTreino ?? ''} aoMudar={(instrucoesTreino) => aoMudar({ ...c, instrucoesTreino })} linhas={6} maxLength={20000} erro={problemas.instrucoesTreino} />
-            <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
+            <Campo rotulo="Instruções do treino (vão no fim do PDF)" valor={c.instrucoesTreino ?? ''} aoMudar={(instrucoesTreino) => aoMudar({ ...c, instrucoesTreino })} linhas={6} maxLength={20000} erro={problemas.instrucoesTreino} preencher />
           </View>
         </Grade>
       </Cartao>
@@ -302,7 +305,8 @@ const estilos = StyleSheet.create({
   encher: { flexGrow: 1 },
   itens: { gap: espaco(1) },
   novo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1.5) },
-  colunaDoGeral: { gap: espaco(2) },
+  // Enche a célula da `Grade` (as duas da linha têm a mesma altura): as instruções crescem até a base.
+  colunaDoGeral: { flexGrow: 1, gap: espaco(2) },
   atalho: { minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO, borderWidth: 1, justifyContent: 'center' },
   atalhoTexto: { fontFamily: fontes.semi, fontSize: 14 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
