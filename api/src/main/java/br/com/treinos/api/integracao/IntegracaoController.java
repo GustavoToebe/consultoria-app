@@ -2,6 +2,10 @@ package br.com.treinos.api.integracao;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,10 +33,24 @@ public class IntegracaoController {
 
     private final InstanciaService instancias;
     private final IntegracaoProperties propriedades;
+    private final SuporteService suporte;
 
-    public IntegracaoController(InstanciaService instancias, IntegracaoProperties propriedades) {
+    public IntegracaoController(InstanciaService instancias, IntegracaoProperties propriedades, SuporteService suporte) {
         this.instancias = instancias;
         this.propriedades = propriedades;
+        this.suporte = suporte;
+    }
+
+    /** Operador da Central que pede o suporte (contrato 5.4); {@code id} é dela e só fica guardado. */
+    public record OperadorDoSuporte(@Size(max = 80) String id, @NotBlank @Size(max = 120) String nome,
+                                    @NotBlank @Email @Size(max = 254) String email) { }
+
+    public record PedidoDeSuporte(@NotNull @Valid OperadorDoSuporte operador, @NotBlank @Size(max = 500) String motivo) {
+        /** O motivo é texto livre (pode citar o cliente): nunca em log. */
+        @Override
+        public String toString() {
+            return "PedidoDeSuporte[]";
+        }
     }
 
     @GetMapping("/saude")
@@ -90,5 +108,16 @@ public class IntegracaoController {
     @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
     public ResponseEntity<ProvisionamentoService.ConviteEmitido> reemitirConvite(@PathVariable UUID tenantId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(instancias.reemitirConvite(tenantId));
+    }
+
+    /**
+     * Contrato v1, seção 5.4: código de suporte de uso único (2 minutos, só o hash no banco) e o link da tela pública
+     * {@code /suporte} com o código no fragmento. Aceita instância bloqueada.
+     */
+    @PostMapping("/instancias/{tenantId}/suporte")
+    @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
+    public ResponseEntity<SuporteService.Codigo> codigoDeSuporte(@PathVariable UUID tenantId, @Valid @RequestBody PedidoDeSuporte corpo) {
+        var codigo = suporte.emitir(tenantId, corpo.operador().id(), corpo.operador().nome(), corpo.operador().email(), corpo.motivo());
+        return ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store").body(codigo);
     }
 }

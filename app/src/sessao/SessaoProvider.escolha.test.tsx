@@ -29,6 +29,7 @@ jest.mock('../api/cliente', () => ({
   aoLojaDesligada: jest.fn(),
   aoMarketplaceDesligado: jest.fn(),
   aoEncerrar: jest.fn(),
+  definirSessaoSemRenovacao: jest.fn(),
   definirUsuarioDaSessao: jest.fn(),
   ErroApi: class ErroApi extends Error { semConexao = false; },
   guardarSessao: jest.fn(async () => undefined),

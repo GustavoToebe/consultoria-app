@@ -66,6 +66,8 @@ export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; s
 export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 
 export interface EuResponse {
+  /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
+  suporte?: { operadorNome: string; expiraEm: string };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;

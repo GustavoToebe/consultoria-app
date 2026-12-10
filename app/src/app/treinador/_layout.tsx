@@ -1,7 +1,7 @@
 import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, FileUp, House, Inbox, LayoutTemplate, NotebookTabs, UsersRound, History, LifeBuoy, Smile, Store, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useEffect } from 'react';
 import { listarInscricoes, painelTreinador } from '../../api/rotas';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
@@ -16,6 +16,7 @@ import { GuardaDePermissao } from '../../ui/Permitido';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
+import { FaixaDoSuporte } from '../../ui/FaixaDoSuporte';
 import { useLimparFavoritosAoSair } from '../../ui/useFavoritos';
 import { GuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
@@ -69,7 +70,7 @@ function SemInicio() {
 }
 
 export default function LayoutTreinador() {
-  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios}=useSessao();const caminho=usePathname();
+  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou.
@@ -98,12 +99,18 @@ export default function LayoutTreinador() {
       <SemInicio />
       <LembretesDoTreinador />
       <SincronizarPushDoTreinador />
-      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario ? GUIAS.treinador.passeio : []}>
+      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte ? GUIAS.treinador.passeio : []}>
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
+        {/* Sessão de suporte da Central: a faixa fica acima de tudo, em toda tela, enquanto ela durar. */}
+        <View style={{ flex: 1 }}>
+        <FaixaDoSuporte />
+        <View style={{ flex: 1 }}>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
           itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><Slot /></PainelDoTreinador></GuardaDePermissao>} />
+        </View>
+        </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
       </ProvedorDoPasseio>

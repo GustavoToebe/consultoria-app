@@ -535,6 +535,13 @@ export const confirmarCadastroTreinador = (dados: { codigo: string; senha: strin
 
 export const eu = () => requisicao<EuResponse>('/eu');
 
+/** Troca o código de suporte da Central (sempre no corpo) pelo token de suporte: 30 min, sem refresh. 404 = inválido, usado ou vencido; 429 com `Retry-After`. */
+export const trocarCodigoDeSuporte = (codigo: string) =>
+  requisicao<LoginResponse>('/auth/suporte/trocar', { metodo: 'POST', corpo: { codigo }, semRenovar: true });
+
+/** "Sair" do modo suporte: o token deixa de valer no servidor e a saída vai para a auditoria da consultoria. */
+export const sairDoSuporte = () => requisicao<void>('/auth/suporte/sair', { metodo: 'POST', semRenovar: true });
+
 /** Modo do editor de treino da conta (só treinador): nulo volta a seguir o padrão da consultoria. A resposta é o gravado. */
 export const alterarModoDoEditorDaConta = (modoDoEditor: import('../dominio/preferencias').ModoDoEditor | null) =>
   requisicao<{ modoDoEditor: import('../dominio/preferencias').ModoDoEditor | null }>('/eu/modo-do-editor', { metodo: 'PUT', corpo: { modoDoEditor } });

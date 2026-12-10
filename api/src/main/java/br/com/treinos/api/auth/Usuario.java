@@ -86,6 +86,10 @@ public class Usuario {
     @Column(name = "ultimo_login_em")
     private Instant ultimoLoginEm;
 
+    /** Usuário técnico "Suporte da Central" (V149): só o {@code SuporteRepositorio} o cria; nunca tem senha nem aparece na equipe. */
+    @Column(insertable = false, updatable = false)
+    private boolean tecnico;
+
     protected Usuario() {
     }
 
@@ -155,6 +159,10 @@ public class Usuario {
 
     public UUID getAlunoId() {
         return alunoId;
+    }
+
+    public boolean isTecnico() {
+        return tecnico;
     }
 
     public boolean isAtivo() {
