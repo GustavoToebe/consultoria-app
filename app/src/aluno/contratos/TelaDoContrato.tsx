@@ -190,7 +190,7 @@ export function TelaDoContrato({ id }: { id: string }) {
         ) : (
           <View style={[estilos.documento, estilos.leitura]}>
             <Texto variante="bloco" nivel={2}>Texto do contrato</Texto>
-            <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
+            <PreviaFolhaDocumento conteudo={d.texto ?? ''} formato={d.formato} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
           </View>
         )}
         {!assinado && d.situacao === 'PENDENTE' ? (

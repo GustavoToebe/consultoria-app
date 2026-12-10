@@ -1,4 +1,4 @@
-import type { OrigemDoContrato } from './contratos';
+import type { FormatoDoContrato, OrigemDoContrato } from './contratos';
 import { requisicao } from './cliente';
 import type { Marca } from './tipos';
 
@@ -22,6 +22,8 @@ export interface ContratoPublicoAberto {
   titulo: string;
   origem: OrigemDoContrato;
   texto: string | null;
+  /** Nulo no PDF próprio. */
+  formato: FormatoDoContrato | null;
   temArquivo: boolean;
   /** Total de páginas do PDF próprio (nulo na origem MODELO). */
   paginasPdf?: number | null;
