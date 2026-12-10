@@ -1,5 +1,7 @@
 package br.com.treinos.api.numeros;
 
+import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
+import br.com.treinos.api.atualizacoes.LinhaAtualizacao;
 import br.com.treinos.api.atualizacoes.RegrasAtualizacao;
 import br.com.treinos.api.auth.Papel;
 import br.com.treinos.api.auth.Usuario;
@@ -98,11 +100,14 @@ public class NumerosService {
     private final NumerosRepository repositorio;
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
+    private final AtualizacaoRepository atualizacoes;
 
-    public NumerosService(NumerosRepository repositorio, ConsultoriaRepository consultorias, UsuarioRepository usuarios) {
+    public NumerosService(NumerosRepository repositorio, ConsultoriaRepository consultorias, UsuarioRepository usuarios,
+                          AtualizacaoRepository atualizacoes) {
         this.repositorio = repositorio;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
+        this.atualizacoes = atualizacoes;
     }
 
     @Transactional(readOnly = true)
@@ -165,9 +170,10 @@ public class NumerosService {
                     porDono.get(donos.get(aluno))[1] += n;
                 }
             });
-            for (UUID aluno : repositorio.alunosComAtualizacaoParaRevisar()) {
-                if (donos.containsKey(aluno)) {
-                    porDono.get(donos.get(aluno))[2]++;
+            // "Para revisar" da fila de Atualizações e do painel: a mesma consulta, uma linha por atualização ENVIADA.
+            for (LinhaAtualizacao enviada : atualizacoes.enviadas(null)) {
+                if (donos.containsKey(enviada.alunoId())) {
+                    porDono.get(donos.get(enviada.alunoId()))[2]++;
                 }
             }
         }
