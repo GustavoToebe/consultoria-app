@@ -51,8 +51,9 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
   const semanaDoMes = esticado ? estilos.semanaEsticada : estilos.semana;
   return (
     // Mede por fora: a largura de cada mês sai da linha inteira dividida pelas colunas escolhidas.
-    <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-    <View testID="grade-do-ano" style={estilos.grade}>
+    // Cresce até a base da coluna principal quando a lateral da Agenda é mais alta (3440×1440: duas linhas de seis meses).
+    <View style={estilos.cresce} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+    <View testID="grade-do-ano" style={[estilos.grade, esticado && estilos.cresce]}>
       {largura > 0 ? meses.map((m) => (
         <View key={m.mes} style={[estilos.mes, {
           width: esticado ? larguraDoMesNoAno(largura, porLinha, VAO) : '100%', borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie,
@@ -66,7 +67,7 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
             {DIAS_DA_SEMANA_CURTOS.map((d) => <View key={d} style={dia}><Texto variante="pequeno" cor={cores.textoSuave}>{d.slice(0, 1).toUpperCase()}</Texto></View>)}
           </View>
           {m.semanas.map((semana) => (
-            <View key={semana[0].data} style={semanaDoMes}>
+            <View key={semana[0].data} style={[semanaDoMes, esticado && estilos.cresce]}>
               {semana.map((c) => {
                 if (!c.doMes) return <View key={c.data} style={dia} />;
                 const conta = contagem.get(c.data);
@@ -93,7 +94,9 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
 }
 
 const estilos = StyleSheet.create({
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO },
+  // `stretch`: com altura sobrando, as linhas de meses crescem e as semanas de cada mês dividem a altura (nada vazio no fim do mês).
+  grade: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: VAO },
+  cresce: { flexGrow: 1 },
   mes: { borderRadius: RAIO, overflow: 'hidden', paddingBottom: espaco(1), alignItems: 'center' },
   nomeDoMes: {
     alignSelf: 'stretch', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1),
@@ -105,7 +108,7 @@ const estilos = StyleSheet.create({
   semana: { flexDirection: 'row' },
   semanaEsticada: { flexDirection: 'row', alignSelf: 'stretch', marginHorizontal: espaco(0.5) },
   dia: { width: CELULA, height: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
-  diaEsticado: { flex: 1, minWidth: 0, height: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
+  diaEsticado: { flex: 1, minWidth: 0, minHeight: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
   numero: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   forte: { fontFamily: fontes.semi },
   marca: { width: 5, height: 5, borderRadius: 3 },

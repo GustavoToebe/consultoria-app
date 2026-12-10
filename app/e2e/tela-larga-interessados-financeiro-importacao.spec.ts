@@ -12,7 +12,7 @@ import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
 /**
  * Tela larga: revisão (24/11) de Interessados, Financeiro e Importação (`docs/planos/tela-larga-revisao-interessados-financeiro-importacao.md`,
  * `docs/design-e-front.md` 4.10). Por geometria, com o menu aberto: os oito indicadores de Interessados numa linha só e as
- * quatro análises lado a lado na ultralarga; a coluna de apoio da Visão geral do Financeiro (não em 2560 nem em "Limitada");
+ * duas tabelas e os limites lado a lado na ultralarga (glossário embaixo); a coluna de apoio da Visão geral do Financeiro (não em 2560 nem em "Limitada");
  * a grade dos Planos que ganha colunas sem cartão sozinho; e as etapas da importação que param em 1400 px. Relógio fixo em
  * 19/10/2026; só dados fictícios, API simulada. `CAPTURAS_TELA_LARGA` aponta uma pasta para as capturas (opcional).
  */
@@ -68,19 +68,20 @@ async function abrirIndicadores(page: Page, largura: number) {
 const cartoesDosIndicadores = (page: Page) =>
   Promise.all(ROTULOS.map((r) => caixa(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first())));
 
-test('Interessados › Indicadores em 3440 px: oito números numa linha e as quatro análises lado a lado, sem texto corrido longo', async ({ page }) => {
+test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 3440);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
     for (const c of cartoes) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
     const [perdas, origem, glossario, limites] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos', 'Limites dos dados'].map((n) => caixa(titulo(page, n))));
-    for (const t of [origem, glossario, limites]) expect(Math.abs(t.y - perdas.y)).toBeLessThan(2);
+    for (const t of [origem, limites]) expect(Math.abs(t.y - perdas.y)).toBeLessThan(2);
     expect(origem.x).toBeGreaterThan(perdas.x);
-    expect(glossario.x).toBeGreaterThan(origem.x);
-    expect(limites.x).toBeGreaterThan(glossario.x);
+    expect(limites.x).toBeGreaterThan(origem.x);
+    // Sem faixa vazia (09/12): com as quatro numa linha o glossário deixava as outras três ~500 px mais curtas.
+    expect(glossario.y).toBeGreaterThan(perdas.y + 40);
   }).toPass({ timeout: 10_000 });
-  // A tabela de duas colunas não estica: cada análise tem um quarto da área, e ela segue em colunas.
-  expect((await caixa(page.getByRole('table', { name: 'Perdas por motivo' }))).width).toBeLessThan(800);
+  // A tabela de duas colunas não estica até a área toda: cada análise tem um terço dela, e ela segue em colunas.
+  expect((await caixa(page.getByRole('table', { name: 'Perdas por motivo' }))).width).toBeLessThan(1100);
   await expect(page.getByRole('table', { name: 'Perdas por motivo' }).getByRole('columnheader', { name: 'Motivo' })).toBeVisible();
   // Texto corrido dos limites em ~72 caracteres.
   const paragrafo = await caixa(page.getByText(/^As datas são as de Brasília/).first());
@@ -187,16 +188,26 @@ test('Financeiro › Visão geral em 3440 px (limitada): o conteúdo para em 180
   expect(errosDaPagina).toEqual([]);
 });
 
-const colunasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) =>
-  new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size);
+/** Cartões na primeira linha da grade e a borda direita da primeira e da última linha (com as linhas equilibradas, 09/12). */
+const linhasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
+  const caixas = els.map((el) => el.getBoundingClientRect());
+  const naLinha = (topo: number) => caixas.filter((c) => Math.abs(c.top - topo) < 2);
+  const primeira = naLinha(caixas[0].top);
+  const ultima = naLinha(caixas[caixas.length - 1].top);
+  return { porLinha: primeira.length, direitaDaPrimeira: Math.round(Math.max(...primeira.map((c) => c.right))), direitaDaUltima: Math.round(Math.max(...ultima.map((c) => c.right))) };
+});
 
-for (const [largura, planos, colunas] of [[3440, 8, 6], [3440, 7, 5], [1920, 8, 3]] as const) {
-  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${colunas} colunas, sem cartão sozinho`, async ({ page }) => {
+// 09/12 (sem faixa vazia embaixo das colunas): com mais planos que colunas, as linhas equilibram e cada uma enche a largura
+// (8 em 6 colunas = 4 + 4; 7 em 5 = 4 + 3; 8 em 3 = 3 + 3 + 2), sem coluna que acaba uma linha antes.
+for (const [largura, planos, porLinha] of [[3440, 8, 4], [3440, 7, 4], [1920, 8, 3]] as const) {
+  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${porLinha} na primeira linha, a última linha até a borda`, async ({ page }) => {
     const { errosDaPagina } = await abrirFinanceiro(page, largura, 'planos', planos);
     await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-    await expect.poll(() => colunasDosPlanos(page)).toBe(colunas);
+    await expect.poll(async () => (await linhasDosPlanos(page)).porLinha).toBe(porLinha);
+    const linhas = await linhasDosPlanos(page);
+    expect(Math.abs(linhas.direitaDaUltima - linhas.direitaDaPrimeira)).toBeLessThanOrEqual(2);
     const cartao = await caixa(page.getByRole('button', { name: 'Abrir plano Plano 1' }));
-    expect(cartao.width).toBeLessThanOrEqual(640);
+    expect(cartao.width).toBeLessThanOrEqual(800);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });

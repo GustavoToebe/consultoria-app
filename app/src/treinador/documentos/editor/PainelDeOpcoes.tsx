@@ -22,7 +22,7 @@ interface Props {
   /** Cor da marca (`#RRGGBB`), a cor principal dos PDFs: só leitura aqui (D-F8). */
   corDaMarca: string;
   /**
-   * Colunas do painel (`colunasDoEditorDoPdf`): com 2 (o painel recebeu a sobra da prévia), "Modelo" fica à esquerda e as
+   * Colunas do painel (`colunasDoEditorDoPdf`): com 2 (o painel recebeu a sobra da prévia), "Modelo" e "Cores" ficam à esquerda e as
    * outras opções à direita, todas abertas e sem recolher (cabem lado a lado: não há o que esconder). Padrão 1.
    */
   colunas?: 1 | 2;
@@ -35,6 +35,8 @@ interface Props {
 
 const TITULOS: Record<GrupoDoEditor, string> = { modelo: 'Modelo', cores: 'Cores', texto: 'Texto', cabecalho: 'Cabeçalho', tabelas: 'Tabelas' };
 const GRUPOS: readonly GrupoDoEditor[] = ['modelo', 'cores', 'texto', 'cabecalho', 'tabelas'];
+const COLUNA_DA_ESQUERDA: readonly GrupoDoEditor[] = ['modelo', 'cores'];
+const COLUNA_DA_DIREITA: readonly GrupoDoEditor[] = ['texto', 'cabecalho', 'tabelas'];
 
 /**
  * Painel de opções do editor dos PDFs (D-F5, D-F6): "Estilo de todos os documentos", um cartão recolhível por grupo com o
@@ -45,8 +47,9 @@ const GRUPOS: readonly GrupoDoEditor[] = ['modelo', 'cores', 'texto', 'cabecalho
 export function PainelDeOpcoes({ config, valores, corDaMarca, colunas = 1, aberto, aoAbrir, aoMudar, aoTrocarModelo }: Props) {
   const lado = colunas === 2;
   // A mesma árvore nos dois arranjos (cartão › cabeçalho › corpo): trocar de coluna não remonta o grupo que está aberto.
-  const grupo = (g: GrupoDoEditor, corpo: ReactNode) => (
-    <Cartao key={g} cabecalho={<CabecalhoDeGrupo titulo={TITULOS[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={lado || aberto === g}
+  // `ultimo`: com duas colunas, o último cartão de cada uma cresce até a base da mais alta (sem faixa vazia embaixo, 09/12).
+  const grupo = (g: GrupoDoEditor, corpo: ReactNode, ultimo = false) => (
+    <Cartao key={g} style={ultimo ? estilos.cresce : null} cabecalho={<CabecalhoDeGrupo titulo={TITULOS[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={lado || aberto === g}
       aoAlternar={lado ? undefined : () => aoAbrir(aberto === g ? null : g)} acoesJuntas />}>
       {lado || aberto === g ? corpo : null}
     </Cartao>
@@ -99,8 +102,10 @@ export function PainelDeOpcoes({ config, valores, corDaMarca, colunas = 1, abert
       </View>
       {lado ? (
         <View style={estilos.duasColunas}>
-          <View style={estilos.coluna}>{grupo('modelo', corpos.modelo)}</View>
-          <View style={estilos.coluna}>{GRUPOS.filter((g) => g !== 'modelo').map((g) => grupo(g, corpos[g]))}</View>
+          {/* Modelo e Cores (as duas grades) à esquerda; texto, cabeçalho e tabelas (as linhas de escolha) à direita: alturas
+              parecidas. Com o Modelo sozinho, a coluna dele acabava ~1360 px antes da outra. */}
+          <View style={estilos.coluna}>{COLUNA_DA_ESQUERDA.map((g, i) => grupo(g, corpos[g], i === COLUNA_DA_ESQUERDA.length - 1))}</View>
+          <View style={estilos.coluna}>{COLUNA_DA_DIREITA.map((g, i) => grupo(g, corpos[g], i === COLUNA_DA_DIREITA.length - 1))}</View>
         </View>
       ) : GRUPOS.map((g) => grupo(g, corpos[g]))}
     </View>
@@ -146,7 +151,9 @@ function Linhas({ children }: { children: ReactNode[] }) {
 const estilos = StyleSheet.create({
   painel: { gap: espaco(1.5) },
   // `flex-start`: cada coluna tem a altura dos seus cartões (o "Modelo" não estica até a das outras opções).
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_PAINEL },
+  // `stretch`: as duas colunas com a altura da mais alta (o último cartão de cada uma cresce, `cresce`).
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DO_PAINEL },
+  cresce: { flexGrow: 1 },
   coluna: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   titulo: { gap: 2, paddingBottom: espaco(0.5) },
   linhas: { marginVertical: -espaco(1) },

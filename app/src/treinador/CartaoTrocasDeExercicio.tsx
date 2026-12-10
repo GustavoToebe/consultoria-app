@@ -25,7 +25,11 @@ import { useCarregar } from '../ui/useCarregar';
  * ou sem acesso (403), o cartão não aparece. `rolarAte` (o `?secao=trocas` do Início) traz o cartão à vista na web quando a
  * lista chega e chama `aoRolar` para limpar o endereço. Quem renderiza confere `REGISTRO_LER`.
  */
-export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar }: { alunoId: string; rolarAte?: boolean; aoRolar?: () => void }) {
+export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar, esticar }: {
+  alunoId: string; rolarAte?: boolean; aoRolar?: () => void;
+  /** Último cartão de uma pilha da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
+}) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const hoje = hojeIso();
@@ -61,8 +65,8 @@ export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar }: { alunoI
   if (erro instanceof ErroApi && erro.status === 403) return null;
   if (dados && dados.trocas.length === 0) return null;
   return (
-    <View ref={ref} nativeID="trocas-de-exercicio">
-      <Cartao titulo="Trocas de exercício" descricao={dados ? descricaoDasTrocas(dados.trocas, reagir) : 'Últimos 7 dias.'}>
+    <View ref={ref} nativeID="trocas-de-exercicio" style={esticar ? ESTICAR : undefined}>
+      <Cartao style={esticar ? ESTICAR : undefined} titulo="Trocas de exercício" descricao={dados ? descricaoDasTrocas(dados.trocas, reagir) : 'Últimos 7 dias.'}>
         {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
         {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
         {dados ? (
@@ -84,3 +88,5 @@ export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar }: { alunoI
     </View>
   );
 }
+
+const ESTICAR = { flexGrow: 1 } as const;

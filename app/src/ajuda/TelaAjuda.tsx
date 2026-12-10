@@ -89,6 +89,8 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const { largura, aoMedir } = useFaixaDeLargura();
   const { faixa } = useAreaDaTela();
   const campo = useRef<TextInput>(null);
+  // As colunas laterais (índice e perguntas) grudam e rolam por dentro sem passar da altura da principal (`useFixo`).
+  const [alturaDaPrincipal, setAlturaDaPrincipal] = useState<number | undefined>(undefined);
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
   const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados)
@@ -194,9 +196,9 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
         <Cabecalho titulo="Ajuda" descricao={guia.introducao} />
         {largura === 0 ? null : (
           <View style={lateral ? estilos.colunas : estilos.pilha}>
-            {lateral ? <IndiceDaAjuda largura={LARGURA_DO_INDICE} entradas={entradas} atual={atual} aoEscolher={(id) => abrir(id)} /> : null}
+            {lateral ? <IndiceDaAjuda largura={LARGURA_DO_INDICE} entradas={entradas} atual={atual} aoEscolher={(id) => abrir(id)} teto={alturaDaPrincipal} /> : null}
             {/* A busca fica sempre no mesmo lugar da árvore: trocar de índice para seletor não tira o foco de quem digita. */}
-            <View style={estilos.principal}>
+            <View style={estilos.principal} onLayout={(e) => setAlturaDaPrincipal(e.nativeEvent.layout.height)}>
               <View style={[estilos.empilhado, grupo]}>
                 <View style={estilos.topo}>
                   <View style={estilos.busca}>
@@ -222,7 +224,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
                 {conteudo}
               </View>
             </View>
-            {perguntas ? <ColunaDasPerguntas artigo={perguntas} largura={larguraDasPerguntas(largura)} achadas={achadas} pedida={perguntaPedida} /> : null}
+            {perguntas ? <ColunaDasPerguntas artigo={perguntas} largura={larguraDasPerguntas(largura)} achadas={achadas} pedida={perguntaPedida} teto={alturaDaPrincipal} /> : null}
           </View>
         )}
         {tutorial ? <TutorialGuiado passos={guia.tutorial} aoFechar={() => setTutorial(false)} /> : null}

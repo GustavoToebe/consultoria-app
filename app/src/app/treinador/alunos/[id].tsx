@@ -181,48 +181,50 @@ export default function FichaAluno() {
   }, [secao, aba, alunoChegou, acessoMedido]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
-  const bloco = (b: BlocoDaFicha, a: AlunoDetalhe, colunas?: ColunaDaFicha[]): ReactNode => {
+  // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12);
+  // sem ele (a linha das contagens), Frequência e Água esticam até a altura da linha, como antes.
+  const bloco = (b: BlocoDaFicha, a: AlunoDetalhe, colunas?: ColunaDaFicha[], esticar?: boolean): ReactNode => {
     switch (b) {
       case 'pastas':
         return <CartaoPastas key={`${a.id}:${pedidoDePasta.vez}`} pastaInicialId={pedidoDePasta.id} alunoId={a.id} alunoNome={a.nome} diasAtualizacao={cicloDoAluno(a.diasAtualizacao, padrao)}
           geracao={geracaoPastas} aoMudar={mudouPastas} aoGravarPeso={() => setGeracaoPeso((g) => g + 1)} acompanhamento={acompanhamento} />;
-      case 'frequencia': return <CartaoFrequencia alunoId={a.id} acompanhamento={acompanhamento} comMobilidade={mostraMobilidade(contexto)} />;
-      case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} />;
+      case 'frequencia': return <CartaoFrequencia alunoId={a.id} acompanhamento={acompanhamento} comMobilidade={mostraMobilidade(contexto)} esticar={esticar ?? true} />;
+      case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
       // Retorno ao aluno (Engajamento 0.5): treinos concluídos com o "Visto" e os recordes da semana.
       case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} />;
       case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} />;
       // `?secao=trocas` (a Folha "Trocas para ver" do Início): o cartão rola até ele quando a lista chega e sai do endereço.
       case 'trocasDeExercicio':
-        return <CartaoTrocasDeExercicio alunoId={a.id} rolarAte={secao === 'trocas'} aoRolar={() => router.setParams({ secao: undefined })} />;
-      case 'evolucaoDasRespostas': return <CartaoEvolucaoRespostas alunoId={a.id} />;
+        return <CartaoTrocasDeExercicio alunoId={a.id} rolarAte={secao === 'trocas'} aoRolar={() => router.setParams({ secao: undefined })} esticar={esticar} />;
+      case 'evolucaoDasRespostas': return <CartaoEvolucaoRespostas alunoId={a.id} esticar={esticar} />;
       // Esforço e duração por treino (30/11) moram no bloco do progresso, sem bloco novo na regra das abas: vêm das sessões
       // concluídas, que só existem com a chave do retorno.
       case 'progresso':
         return retornoHabilitado ? (
-          <View style={estilos.blocoDoProgresso}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} /></View>
-        ) : <CartaoProgresso alunoId={a.id} />;
+          <View style={[estilos.blocoDoProgresso, esticar ? estilos.esticar : null]}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} esticar={esticar} /></View>
+        ) : <CartaoProgresso alunoId={a.id} esticar={esticar} />;
       // A meta na chave: salvar outra meta na ficha busca o peso de novo, e as cores vêm da meta de cada item.
-      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} />;
+      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} style={esticar ? estilos.esticar : undefined} />;
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
       case 'avaliacaoFisica': return <CartaoAvaliacaoFisica alunoId={a.id} alunoNome={a.nome} anonimizado={a.anonimizado} geracaoPeso={geracaoPeso} metaDoPeso={a.metaDoPeso ?? null}
-        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} />;
-      case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} />;
+        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} />;
+      case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).
       case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
       // Bloco próprio (guia de 11/11, pág. 34; compacto desde 23/11): situação, conta vinculada e as formas de dar o acesso.
       case 'acessoAoApp':
-        return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)}><CartaoAcesso aluno={a} aoAlterar={definir} /></View>;
+        return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
       case 'planoContratado':
         return <CartaoPlanoContratado key={geracaoFinanceiro} alunoId={a.id} ativo={a.ativo} anonimizado={a.anonimizado} alunoNome={a.nome} telefoneAluno={a.telefone}
-          dataNascimento={a.dataNascimento} alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir}
+          dataNascimento={a.dataNascimento} alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir} esticar={esticar}
           aoGerarContrato={(cId) => router.setParams({ aba: 'contratos', gerarContrato: '1', contratacaoId: cId })} />;
       // Contrato digital (aba Contratos): modelos e PDFs gerados para o aluno assinar.
       case 'contratos':
         return <CartaoContratos alunoId={a.id} alunoNome={a.nome} dataNascimento={a.dataNascimento} ativo={a.ativo} anonimizado={a.anonimizado}
           pedidoDeGeracao={pedidoDeContrato} />;
       case 'anamnese':
-        return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} />;
+        return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
       // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
       case 'lesoes': return null;
     }
@@ -238,19 +240,21 @@ export default function FichaAluno() {
     }
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
-    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas) => bloco(b, a, colunas)} />;
+    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas independentes quando cada uma tem 1000 px (2560 em diante).
     // A Evolução equilibra pela altura medida (28/11): Peso e Avaliação abrem as pilhas, Progresso e Fotos vão à mais baixa;
     // cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
     if (aba === 'evolucao' && evolucaoEmDuasPilhas(lista, largura, espaco(3))) {
-      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b) => bloco(b, a)} />;
+      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
     }
     const pilhas = pilhasDaAba(aba, lista, largura, espaco(3));
     if (pilhas) {
       return (
         <View style={estilos.pilhas}>
           {(['esquerda', 'direita'] as const).map((lado) => (
-            <View key={lado} style={estilos.pilha}>{pilhas[lado].map((b) => <Fragment key={b}>{bloco(b, a)}</Fragment>)}</View>
+            <View key={lado} style={estilos.pilha}>
+              {pilhas[lado].map((b, i, todos) => <Fragment key={b}>{bloco(b, a, undefined, i === todos.length - 1)}</Fragment>)}
+            </View>
           ))}
         </View>
       );
@@ -397,8 +401,9 @@ const estilos = StyleSheet.create({
   // No PC as contagens alinham pelo topo (cada uma com a própria altura, sem esticar o vazio); no celular, uma sequência.
   contagens: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3), alignItems: 'flex-start' },
   contagem: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0 },
-  // Duas pilhas 1:1 alinhadas pelo topo, cada uma com a própria altura (o mesmo arranjo das colunas dos Dados).
-  pilhas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  // Duas pilhas 1:1 da altura da mais alta: o último cartão de cada uma cresce até a base (09/12; o mesmo arranjo das colunas dos Dados).
+  pilhas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
   pilha: { flex: 1, minWidth: 0, gap: espaco(3) },
   blocoDoProgresso: { gap: espaco(3) },
+  esticar: { flexGrow: 1 },
 });

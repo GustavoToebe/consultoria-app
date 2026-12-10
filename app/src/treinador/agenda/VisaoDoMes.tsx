@@ -44,7 +44,8 @@ export function VisaoDoMes({ data, hoje, itens, compacta, aoTocarDia }: Props) {
   const ate = semanas[5][6].data;
   const porDia = new Map(agruparPorDia(itens, de, ate).map((d) => [d.data, d.itens]));
   return (
-    <View style={[estilos.moldura, { borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie }]}>
+    // PC: o mês vai até a base da coluna principal (sem faixa vazia embaixo das colunas, 09/12) e as semanas dividem a altura.
+    <View style={[estilos.moldura, !compacta && estilos.cresce, { borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie }]}>
       <View style={[estilos.semana, estilos.faixa, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
         {DIAS_DA_SEMANA_CURTOS.map((d) => (
           <View key={d} style={estilos.cabecalho} aria-hidden>
@@ -53,7 +54,7 @@ export function VisaoDoMes({ data, hoje, itens, compacta, aoTocarDia }: Props) {
         ))}
       </View>
       {semanas.map((semana) => (
-        <View key={semana[0].data} style={[estilos.semana, { borderBottomColor: cores.divisor }]}>
+        <View key={semana[0].data} style={[estilos.semana, !compacta && estilos.cresce, { borderBottomColor: cores.divisor }]}>
           {semana.map((celula) => (
             <Celula key={celula.data} celula={celula} itens={porDia.get(celula.data) ?? []} compacta={compacta} aoTocar={() => aoTocarDia(celula.data)} />
           ))}
@@ -115,6 +116,7 @@ function Celula({ celula, itens, compacta, aoTocar }: { celula: CelulaDoDia; ite
 
 const estilos = StyleSheet.create({
   moldura: { borderRadius: RAIO, overflow: 'hidden' },
+  cresce: { flexGrow: 1 },
   semana: { flexDirection: 'row', borderBottomWidth: 1 },
   faixa: { borderBottomWidth: LINHA_DA_FAIXA },
   cabecalho: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: espaco(0.75) },

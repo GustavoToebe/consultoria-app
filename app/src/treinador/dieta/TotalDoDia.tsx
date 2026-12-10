@@ -102,15 +102,18 @@ function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, principal }: {
 
 const estilos = StyleSheet.create({
   // Faixa cheia (PC abaixo de 1600 px): totais e "Por refeição" lado a lado; na coluna fixa e no celular, um embaixo do outro.
-  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: espaco(4), rowGap: espaco(2) },
+  // `stretch` (09/12, sem faixa vazia): lado a lado, os totais terminam na base do "Por refeição"; quebrados em duas linhas
+  // (coluna fixa, celular), cada linha tem a própria altura e nada muda.
+  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', columnGap: espaco(4), rowGap: espaco(2) },
   totais: { flexGrow: 1, flexShrink: 1, flexBasis: 340, maxWidth: 640, minWidth: 0, gap: espaco(1) },
   porRefeicao: { flexGrow: 1, flexShrink: 1, flexBasis: 300, maxWidth: 560, minWidth: 0 },
-  ladrilhos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  // A Kcal sempre sozinha na linha de cima e os quatro embaixo (30/11, correções): na faixa cheia, a Kcal ao lado deixava a
-  // coluna dos totais ~110 px mais baixa que a do "Por refeição" (1366 px); assim as duas terminam juntas.
-  macros: { flexBasis: '100%', minWidth: 0, flexDirection: 'row', gap: espaco(1) },
+  // A Kcal sempre sozinha em cima e os quatro embaixo (30/11, correções). Ao lado do "Por refeição" (mais alto, cinco
+  // refeições), o ladrilho da Kcal cresce até as duas colunas terminarem juntas, com o número no meio dele.
+  ladrilhos: { flexGrow: 1, gap: espaco(1) },
+  macros: { minWidth: 0, flexDirection: 'row', gap: espaco(1) },
   ladrilho: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderWidth: 1, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1), gap: 2 },
-  principal: { flexBasis: 140, paddingHorizontal: espaco(1.5) },
+  // `auto`: na coluna, a base 0 do ladrilho deixaria a Kcal sem altura (o react-native-web zera a altura mínima).
+  principal: { flexBasis: 'auto', paddingHorizontal: espaco(1.5), justifyContent: 'center' },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   flexivel: { flexShrink: 1 },
   // A unidade desce para a linha de baixo só quando o número não deixa espaço (390 px com valor de 3 dígitos).

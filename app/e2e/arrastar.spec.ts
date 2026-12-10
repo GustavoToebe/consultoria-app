@@ -349,15 +349,18 @@ test('kanban no celular (390): sem arrastar (uma coluna por vez), ⋯ no canto d
   expect(naoTratadas).toEqual([]);
 });
 
-test('rolagem automática perto da borda de baixo: a página rola com o mouse parado, o tracejado acompanha a origem e soltar cai no fim (dieta, 1280×600)', async ({ page }) => {
+// Desde 09/12 a lista das refeições gruda abaixo da barra e rola por dentro quando passa da janela (sem faixa vazia embaixo
+// dela): em 1280×600 é ela que rola no arraste perto da borda, não a página.
+test('rolagem automática perto da borda de baixo: a lista rola com o mouse parado, o tracejado acompanha a origem e soltar cai no fim (dieta, 1280×600)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   const { naoTratadas, errosDaPagina } = await abrirDieta(page);
   const grupo = page.getByRole('group', { name: 'Refeições do plano' });
   // No centro: com `start` a lista fica embaixo da barra fixa do editor e o clique cai nela.
   await grupo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(300);
-  const titulo = page.getByRole('heading', { name: 'Refeições (3)' });
-  const antes = (await titulo.boundingBox())!.y;
+  const coluna = page.getByTestId('coluna-lista-dieta');
+  const rolado = () => coluna.evaluate((el) => el.scrollTop);
+  const antes = await rolado();
   const alca = (await grupo.getByTestId('alca-de-arraste').first().boundingBox())!;
   const x = alca.x + alca.width / 2;
   const y0 = alca.y + alca.height / 2;
@@ -367,8 +370,7 @@ test('rolagem automática perto da borda de baixo: a página rola com o mouse pa
   await expect(copia(page)).toHaveCount(1);
   // Parado perto da borda: a página continua rolando sozinha.
   await page.waitForTimeout(600);
-  const depois = (await titulo.boundingBox())!.y;
-  expect(antes - depois).toBeGreaterThan(60);
+  expect((await rolado()) - antes).toBeGreaterThan(60);
   // O espaço tracejado acompanhou a origem (que subiu com a rolagem), em vez de ficar onde ela estava.
   const origem = (await page.getByRole('button', { name: /^Refeição 1 de 3/ }).boundingBox())!;
   const espaco = (await page.locator('[data-espaco-do-arraste]').boundingBox())!;

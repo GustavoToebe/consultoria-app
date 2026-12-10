@@ -32,7 +32,11 @@ const DATAS_RECENTES = 6;
  * tela. Nada é calculado além do que o aluno respondeu; pergunta sem resposta não aparece. A resposta vai no azul de
  * indicador (medida, sem dizer bom nem ruim: cores-de-destaque D12), o mesmo do peso e das medidas da avaliação.
  */
-export function CartaoEvolucaoRespostas({ alunoId }: { alunoId: string }) {
+export function CartaoEvolucaoRespostas({ alunoId, esticar }: {
+  alunoId: string;
+  /** Último cartão de uma pilha da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
+}) {
   const { preferencias } = useTema();
   const azul = useDestaques().azul.cor;
   const { dados, erro, carregando, recarregar } = useCarregar(`evolucao-respostas:${alunoId}`, () => evolucaoRespostasDoAluno(alunoId));
@@ -46,7 +50,7 @@ export function CartaoEvolucaoRespostas({ alunoId }: { alunoId: string }) {
 
   return (
     // Sem resposta numérica, a frase vai na faixa e o cartão fica sem corpo (guia de 11/11, pág. 33).
-    <Cartao titulo="Evolução das respostas" descricao={dados && !serie ? 'Nenhuma resposta numérica ainda.' : 'Notas e números respondidos nas atualizações, pergunta por pergunta.'}>
+    <Cartao style={esticar ? estilos.esticar : undefined} titulo="Evolução das respostas" descricao={dados && !serie ? 'Nenhuma resposta numérica ainda.' : 'Notas e números respondidos nas atualizações, pergunta por pergunta.'}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto cartoes={1} /> : null}
       {dados && serie ? <Texto variante="pequeno">{textoDoAlcance(dados)}</Texto> : null}
@@ -90,4 +94,5 @@ export function CartaoEvolucaoRespostas({ alunoId }: { alunoId: string }) {
 
 const estilos = StyleSheet.create({
   negrito: { fontFamily: fontes.negrito },
+  esticar: { flexGrow: 1 },
 });

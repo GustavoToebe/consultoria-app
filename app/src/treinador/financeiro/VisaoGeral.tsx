@@ -8,7 +8,7 @@ import {
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
-import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
+import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
 import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
@@ -60,6 +60,10 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   useFocusEffect(useCallback(() => { recarregarPainel(); recarregarRenovacoes(); }, [recarregarPainel, recarregarRenovacoes]));
   const { largura: larguraDaVisao, aoMedir: aoMedirVisao } = useFaixaDeLargura();
   const comApoio = visaoGeralComColunaDeApoio(larguraDaVisao);
+  // Alturas da inadimplência (com a lista) e das previsões, para escolher a coluna das quebras (`quebrasNaColunaDeApoio`).
+  const [alturaDaInadimplencia, setAlturaDaInadimplencia] = useState(0);
+  const [alturaDasPrevisoes, setAlturaDasPrevisoes] = useState(0);
+  const quebrasNoApoio = comApoio && quebrasNaColunaDeApoio(alturaDaInadimplencia, alturaDasPrevisoes);
   // Uma baixa ou renegociação na lista muda os números do período e o cartão "Vencidas": o painel é buscado de novo.
   const inadimplencia = dados ? (
     <>
@@ -68,7 +72,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
     </>
   ) : null;
   const mensal = dados ? (
-    <LinhaDeBlocos nome="mensal" minimo={MINIMO_MENSAL}>
+    <LinhaDeBlocos nome="mensal" minimo={MINIMO_MENSAL} preencher={quebrasNoApoio}>
       <Cartao titulo="Recebido e previsto por mês" descricao={`O previsto ${NOTA_CONSIDERA_GERADAS}.`} style={estilos.esticar}>
         {dados.serie.length === 0 ? <Texto variante="suave">Nenhum valor recebido ou previsto no período.</Texto> : <GraficoBarras barras={serieDoGrafico(dados.serie)} />}
       </Cartao>
@@ -109,9 +113,11 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
     </LinhaDeBlocos>
   ) : null;
   // O resultado do mês não acompanha o filtro de período: a pílula junto ao título diz isso antes da descrição.
-  const resultado = dados ? <ResultadoDoMes resultado={dados.resultadoDoMes} somenteMeus={dados.somenteMeus} periodo="Mês atual" /> : null;
+  const resultado = dados ? (
+    <ResultadoDoMes resultado={dados.resultadoDoMes} somenteMeus={dados.somenteMeus} periodo="Mês atual" style={comApoio && !quebrasNoApoio ? estilos.esticar : null} />
+  ) : null;
   const quebras = dados ? (
-    <LinhaDeBlocos nome="quebras" minimo={MINIMO_TABELA}>
+    <LinhaDeBlocos nome="quebras" minimo={quebrasNoApoio ? Infinity : MINIMO_TABELA} preencher={comApoio}>
       <Cartao titulo="Por forma de pagamento" style={estilos.esticar}>
         {dados.porForma.length === 0 ? <Texto variante="suave">Nenhum pagamento recebido no período.</Texto> : (
           <Tabela rotulo="Recebido por forma de pagamento" linhas={dados.porForma} chave={(f) => f.forma} larguraMinima={300} colunas={[
@@ -156,12 +162,22 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             ))}
           </GradeDeIndicadores>
           {/* Tela larga (24/11; por proporção em 08/12): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam
-              à esquerda (três partes) e as previsões e o resultado do mês empilham à direita (uma parte), em vez de sobrar
-              uma faixa vazia ao lado. */}
+              à esquerda (três partes) e as previsões e o resultado do mês empilham à direita (uma parte), em vez de sobrar uma
+              faixa vazia ao lado. As quebras (forma e plano) vão para a coluna mais curta sem elas (09/12, sem faixa embaixo das
+              colunas): com a lista de quem deve longa, para a direita (antes a de apoio acabava ~930 px antes); curta, embaixo do
+              mês a mês. As duas colunas têm a altura da mais alta e o último bloco de cada uma cresce até a base. */}
           {comApoio ? (
             <View style={estilos.duasColunas} testID="visao-com-coluna-de-apoio">
-              <View style={estilos.colunaPrincipal}>{inadimplencia}{mensal}{quebras}</View>
-              <View style={estilos.colunaDeApoio}>{previsoes}{resultado}</View>
+              <View style={estilos.colunaPrincipal}>
+                <View style={estilos.coluna} onLayout={(e) => setAlturaDaInadimplencia(e.nativeEvent.layout.height)}>{inadimplencia}</View>
+                {mensal}
+                {quebrasNoApoio ? null : quebras}
+              </View>
+              <View style={estilos.colunaDeApoio}>
+                <View onLayout={(e) => setAlturaDasPrevisoes(e.nativeEvent.layout.height)}>{previsoes}</View>
+                {resultado}
+                {quebrasNoApoio ? quebras : null}
+              </View>
             </View>
           ) : (
             <>{inadimplencia}{mensal}{previsoes}{resultado}{quebras}</>
@@ -193,16 +209,19 @@ function tomDoIndicador(c: CartaoDoPainel): TomDoIndicador {
  * dois dividem a linha ao meio e três que não cabem empilham, em vez de deixar um sozinho embaixo. Bloco ausente (`null`)
  * não ocupa lugar. Antes da medida, uma coluna.
  */
-function LinhaDeBlocos({ nome, minimo, children }: { nome: string; minimo: number; children: ReactNode }) {
+function LinhaDeBlocos({ nome, minimo, preencher = false, children }: { nome: string; minimo: number; preencher?: boolean; children: ReactNode }) {
   const { largura, aoMedir } = useFaixaDeLargura();
   const itens = Children.toArray(children);
   const lado = itens.length > 1 && largura >= minimo * itens.length + VAO * (itens.length - 1);
+  // `preencher`: último bloco da coluna de apoio ou da principal; a linha cresce até a base da coluna e, empilhada, o último
+  // cartão cresce com ela (lado a lado, todos esticam com a linha).
   return (
     <View testID={`linha-${nome}`} onLayout={aoMedir}
-      style={[lado ? estilos.linha : null, { gap: VAO }]}>
+      style={[lado ? estilos.linha : null, preencher ? estilos.esticar : null, { gap: VAO }]}>
       {/* Mesma árvore empilhada e lado a lado (a chave é a do filho): mudar de largura não remonta o gráfico nem a tabela. */}
       {itens.map((item, i) => (
-        <View key={isValidElement(item) ? item.key : i} testID={`linha-${nome}-${i}`} style={lado ? estilos.celula : null}>{item}</View>
+        <View key={isValidElement(item) ? item.key : i} testID={`linha-${nome}-${i}`}
+          style={lado ? estilos.celula : preencher && i === itens.length - 1 ? estilos.esticar : null}>{item}</View>
       ))}
     </View>
   );
@@ -317,7 +336,8 @@ const VAO_GLOSSARIO = espaco(3);
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
+  // `stretch`: as duas colunas com a altura da mais alta (o último bloco de cada uma cresce, `preencher`).
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   // Por proporção, sem teto (08/12): a principal com três partes e a de apoio com uma, nunca abaixo do mínimo dela.
   colunaPrincipal: { flex: PROPORCAO_DA_PRINCIPAL, minWidth: 0, gap: espaco(2) },
   colunaDeApoio: { flex: 1, minWidth: LARGURA_COLUNA_DE_APOIO, gap: espaco(2) },

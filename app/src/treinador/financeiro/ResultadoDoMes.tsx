@@ -1,3 +1,5 @@
+import type { StyleProp, ViewStyle } from 'react-native';
+
 import type { ResultadoDoMes as ResultadoApi } from '../../api/financeiroTipos';
 import { enfaseDoNumero } from '../../dominio/destaque';
 import { motivoDoResultadoNulo, resultadoDoMesParaTela } from '../../dominio/financeiro';
@@ -24,11 +26,13 @@ const MINIMO_DA_PARCELA = 211;
  * Cor como sinal (cartão pintado, Gustavo, 23/11; sem azul nem roxo desde 25/11): recebido das cobranças `sucesso`, entradas
  * avulsas no verde mais claro (`corDaEntradaAvulsa`, o mesmo da seta dos Lançamentos), saídas avulsas `perigo` e o resultado neutro.
  */
-export function ResultadoDoMes({ resultado, somenteMeus, periodo }: {
+export function ResultadoDoMes({ resultado, somenteMeus, periodo, style }: {
   resultado: ResultadoApi | null | undefined;
   somenteMeus?: boolean;
   /** Pílula sob o título (a do `Cartao`): na Visão geral diz que o cartão é o mês atual, não o período do filtro. */
   periodo?: string;
+  /** Do `Cartao`: na Visão geral, último da coluna de apoio, cresce até a base (`flexGrow`). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const verdeDaEntrada = corDaEntradaAvulsa(useTema().variante);
   const r = resultadoDoMesParaTela(resultado);
@@ -38,7 +42,7 @@ export function ResultadoDoMes({ resultado, somenteMeus, periodo }: {
     somenteMeus, entradas: resultado?.entradasAvulsasCentavos, saidas: resultado?.saidasAvulsasCentavos,
   }) ?? undefined;
   return (
-    <Cartao titulo={r.rotulo} descricao={r.descricao} periodo={periodo}>
+    <Cartao titulo={r.rotulo} descricao={r.descricao} periodo={periodo} style={style}>
       <GradeDeIndicadores minimo={MINIMO_DA_PARCELA}>
         <Parcela rotulo="Recebido das cobranças" valor={r.recebido} centavos={r.centavos.recebido} tom="sucesso" />
         <Parcela rotulo="Entradas avulsas" valor={r.entradas} centavos={r.centavos.entradas} motivo={motivo} cor={verdeDaEntrada} />

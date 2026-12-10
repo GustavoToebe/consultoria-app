@@ -119,8 +119,10 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
         : <EditorDeCondicao conteudo={c} secao={si} condicao={sec.mostrarSe} aoMudar={(m) => mudar((x) => alterarCondicaoDaSecao(x, si, m))} />}
       {sec.perguntas.length === 0 ? <Texto variante="suave">Seção sem pergunta. Adicione ao menos uma.</Texto> : null}
       {/* Tela larga (08/12): com o formulário largo do ultrawide as perguntas ficam em 2 ou 3 colunas, cada uma com a
-          própria altura; a ordem segue a leitura (esquerda para a direita, de cima para baixo). */}
-      {sec.perguntas.length ? <Grade gap={espaco(2)} alinhar="inicio" colunas={(largura) => colunasDasPerguntas(largura, espaco(2))}>
+          própria altura; a ordem segue a leitura (esquerda para a direita, de cima para baixo). As linhas saem equilibradas
+          e cada uma divide a largura toda (09/12, `ultimaLinha="esticar"`): a última linha incompleta deixava uma coluna
+          acabando antes das outras, com a vaga vazia ao lado. */}
+      {sec.perguntas.length ? <Grade gap={espaco(2)} alinhar="inicio" ultimaLinha="esticar" colunas={(largura) => colunasDasPerguntas(largura, espaco(2))}>
       {sec.perguntas.map((p, pi) => <CartaoDaPergunta key={p.id} pergunta={p} conteudo={c} posicao={pi} total={sec.perguntas.length}
         aberta={estaAberta(p.id)} problemas={problemas.porPergunta.get(p.id) ?? []} secoes={c.secoes.map((s, i) => ({ i, titulo: s.titulo || `Seção ${i + 1}` }))} secaoAtual={si}
         somenteLeitura={somenteLeitura} finalidade={finalidade} podeDuplicar={podeDuplicar(c, si, pi).pode}

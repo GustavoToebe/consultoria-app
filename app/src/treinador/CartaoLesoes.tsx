@@ -39,7 +39,11 @@ type CargaDasLesoes = ReturnType<typeof useLesoes>;
  * 5 à vista e "Ver todas". `parte`: `tudo` (PC); no celular as ativas sobem para o topo da aba (`ativas`, "Lesões ativas") e
  * o histórico embaixo fica com as recuperadas (`recuperadas`), para nenhuma aparecer duas vezes.
  */
-export function CartaoLesoes({ alunoId, carga, parte = 'tudo' }: { alunoId: string; carga: CargaDasLesoes; parte?: 'tudo' | 'ativas' | 'recuperadas' }) {
+export function CartaoLesoes({ alunoId, carga, parte = 'tudo', esticar }: {
+  alunoId: string; carga: CargaDasLesoes; parte?: 'tudo' | 'ativas' | 'recuperadas';
+  /** Último cartão de uma coluna da aba Dados: cresce até a base da linha (`pecaQueEstica`, 09/12). */
+  esticar?: boolean;
+}) {
   const { pode } = useSessao();
   const podeAlterar = pode('ALUNO_SENSIVEL_ALTERAR');
   const { dados, erro, carregando, recarregar } = carga;
@@ -90,7 +94,7 @@ export function CartaoLesoes({ alunoId, carga, parte = 'tudo' }: { alunoId: stri
   const recuperadasVisiveis = todas ? recuperadas : recuperadas.slice(0, RECUPERADAS_VISIVEIS);
   const contagem = dados ? contagemDeLesoes(dados) : null;
   return (
-    <Cartao titulo="Histórico de lesões" descricao={contagem ?? undefined}
+    <Cartao titulo="Histórico de lesões" descricao={contagem ?? undefined} style={esticar ? estilos.esticar : undefined}
       acoes={podeAlterar ? <Botao rotulo="Registrar lesão" tipo="acao" Icone={Plus} aoTocar={() => setEditando('nova')} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {erroExcluir ? <MensagemErro texto={textoDoErro(erroExcluir)} /> : null}
@@ -187,6 +191,7 @@ function MaisAcoes({ lesao, podeAlterar, aoEditar, aoExcluir }: { lesao: Lesao }
 
 const estilos = StyleSheet.create({
   verTodas: { flexDirection: 'row' },
+  esticar: { flexGrow: 1 },
   // O ⋯ (44) no meio da primeira linha de texto (22), como o selo, e não no meio da linha de duas alturas.
   maisNoTopo: { marginVertical: -(ALVO_TOQUE - 22) / 2 },
   celula: { gap: espaco(0.5), alignItems: 'flex-start' },

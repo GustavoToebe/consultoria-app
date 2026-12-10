@@ -22,6 +22,11 @@ interface Props {
    * tem altura sobrando. Padrão 1, o mini de sempre.
    */
   meses?: number;
+  /**
+   * A lateral vai até a base da grade (Dia e Semana; sem faixa vazia embaixo das colunas, 09/12): os meses crescem e as
+   * semanas dividem o que sobra (poucos px cada), o que leva "Minhas agendas" até a base.
+   */
+  esticar?: boolean;
 }
 
 const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -36,7 +41,7 @@ const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice
  * do primeiro andam a pilha toda) e o dia de outro mês só aparece nas pontas da pilha; tocar um dia de um mês de baixo não
  * mexe na pilha.
  */
-export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1 }: Props) {
+export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1, esticar = false }: Props) {
   // O mês folheado pelas setas (`para`) e os meses da data aberta em que ele vale. A data foi para outro mês por fora: o
   // folheado é esquecido (ajuste durante o render, sem efeito) e o mini volta a acompanhar a data.
   const [folheado, setFolheado] = useState<{ para: string; vale: readonly string[] } | null>(null);
@@ -46,9 +51,9 @@ export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1 }: Pro
   const pilha = miniCalendarios(visivel, meses, visao, data, hoje);
   const primeiro = pilha[0];
   return (
-    <View style={estilos.pilha}>
+    <View style={[estilos.pilha, esticar && estilos.cresce]}>
       {pilha.map((m, i) => (
-        <View key={m.mes} style={estilos.mini}>
+        <View key={m.mes} style={[estilos.mini, esticar && estilos.cresce]}>
           <View style={estilos.topo}>
             <Texto variante="subtitulo" nivel={2} style={estilos.titulo}>{maiuscula(m.titulo)}</Texto>
             {i === 0 ? (
@@ -58,7 +63,7 @@ export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1 }: Pro
               </View>
             ) : null}
           </View>
-          <DiasDoMini mini={m}
+          <DiasDoMini mini={m} esticar={esticar}
             // Dia de um mês de baixo: a pilha fica onde está (vale no mês de agora e no do dia tocado, para onde a data vai).
             aoEscolher={i === 0 ? aoEscolher : (dia) => { setFolheado({ para: primeiro.mes, vale: [mesDaData, dia.slice(0, 7)] }); aoEscolher(dia); }} />
         </View>
@@ -67,7 +72,7 @@ export function MiniCalendario({ visao, data, hoje, aoEscolher, meses = 1 }: Pro
   );
 }
 
-function DiasDoMini({ mini: m, aoEscolher }: { mini: MiniMesDaPilha; aoEscolher: (data: string) => void }) {
+function DiasDoMini({ mini: m, esticar, aoEscolher }: { mini: MiniMesDaPilha; esticar: boolean; aoEscolher: (data: string) => void }) {
   const { cores, marcaTexto } = useTema();
   // Como o `ui/Calendario`: o escolhido é o mais forte (`sobre` com contorno, sem inverter); hoje é o número na cor
   // da marca com o traço embaixo, que continua quando hoje é também o escolhido.
@@ -78,7 +83,7 @@ function DiasDoMini({ mini: m, aoEscolher }: { mini: MiniMesDaPilha; aoEscolher:
         {m.cabecalho.map((d) => <View key={d} style={estilos.letra}><Texto variante="pequeno" cor={cores.textoSuave}>{d.slice(0, 1).toUpperCase()}</Texto></View>)}
       </View>
       {m.semanas.map((semana) => (
-        <View key={semana[0].data} style={estilos.semana}>
+        <View key={semana[0].data} style={[estilos.semana, esticar && estilos.cresce]}>
           {semana.map((c) => {
             // Dia que já está no mês vizinho da pilha: a célula fica vazia.
             if (m.escondidos.has(c.data)) return <View key={c.data} style={estilos.dia} />;
@@ -120,7 +125,9 @@ const estilos = StyleSheet.create({
   setas: { flexDirection: 'row', marginRight: -espaco(0.75) },
   semana: { flexDirection: 'row' },
   letra: { flex: 1, height: 24, alignItems: 'center', justifyContent: 'center' },
-  dia: { flex: 1, height: 34, alignItems: 'center', justifyContent: 'center' },
+  // `minHeight`: esticada, a semana cresce e o dia (com o fundo do período) vai junto, sem listras entre as semanas.
+  dia: { flex: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center' },
+  cresce: { flexGrow: 1 },
   numero: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   forte: { fontFamily: fontes.semi },
 });

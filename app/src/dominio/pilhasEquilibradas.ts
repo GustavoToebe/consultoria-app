@@ -91,3 +91,10 @@ export const blocosDasPilhas = <K extends string>(e: EstadoDasPilhas<K>): Record
   esquerda: e.blocos.filter((b) => e.lados[b] === 'esquerda'),
   direita: e.blocos.filter((b) => e.lados[b] === 'direita'),
 });
+
+/**
+ * Todos os blocos já têm pilha: o último de cada uma pode crescer até a base da mais alta (09/12, sem faixa vazia embaixo
+ * das colunas). Esticado, o bloco segue avisando a última altura natural (`MedidorDeBloco`), então a conta dos lados nunca lê
+ * a altura esticada; o único sem altura natural é o último da ordem, cuja altura a regra nunca lê.
+ */
+export const todosNasPilhas = <K extends string>(e: EstadoDasPilhas<K>): boolean => e.blocos.every((b) => e.lados[b] !== undefined);

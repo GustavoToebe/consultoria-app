@@ -31,7 +31,7 @@ import {
 } from '../../dominio/overtrainingPay';
 import { secoesLadoALado } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { espaco, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -318,10 +318,11 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         {podeAlterar ? (
           <View style={estilos.formulario}>
             {/* Titular e conta de repasse: lado a lado quando o cartão comporta duas seções (2560 e 3440), senão uma embaixo da
-                outra. A mesma árvore nos dois arranjos: só o estilo muda, os campos não remontam. */}
+                outra. A mesma árvore nos dois arranjos: só o estilo muda, os campos não remontam. Lado a lado, cada seção fica numa
+                raia com contorno que vai até a base da mais alta (09/12, como as raias do Kanban); os campos ficam no topo. */}
             <View onLayout={aoMedir} style={[estilos.secoes, emColunas ? estilos.secoesLado : null]}>
               {/* 1. Titular / Emissor */}
-              <View style={[estilos.secao, emColunas ? estilos.metade : null]}>
+              <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
                 <Texto variante="secao">1. Titular da conta</Texto>
                 <Escolha
                   rotulo="Tipo de cadastro"
@@ -456,7 +457,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
               </View>
 
               {/* 2. Conta Bancária de Repasse */}
-              <View style={[estilos.secao, emColunas ? estilos.metade : null]}>
+              <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
                 <Texto variante="secao">2. Conta bancária de repasse</Texto>
                 <EscolhaSuspensa
                   rotulo="Banco"
@@ -640,8 +641,8 @@ const estilos = StyleSheet.create({
   secaoAlerta: { gap: espaco(1.5) },
   formulario: { gap: espaco(2.5) },
   secoes: { gap: espaco(2.5) },
-  secoesLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
-  metade: { flex: 1, minWidth: 0 },
+  secoesLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  metade: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   secao: { gap: espaco(1.5) },
   blocoMascarado: { gap: espaco(0.75) },
   rodape: { gap: espaco(1) },

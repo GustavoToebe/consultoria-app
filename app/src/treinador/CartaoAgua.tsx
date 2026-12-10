@@ -24,7 +24,11 @@ import { GraficoDaAgua } from './GraficoDaAgua';
  * dia que chegou à meta leva o ✓ (27/11, pedido do Gustavo); o resto só mostra, sem frase de "não cumpriu". Quem renderiza
  * já checou `REGISTRO_LER` e `ALUNO_SENSIVEL_LER` (dado de dieta); a meta só vem com `DIETA_LER` (`comDieta`).
  */
-export function CartaoAgua({ alunoId, comDieta }: { alunoId: string; comDieta: boolean }) {
+export function CartaoAgua({ alunoId, comDieta, esticar = true }: {
+  alunoId: string; comDieta: boolean;
+  /** Cresce até a base de quem o contém (a linha das contagens, ou o fim de uma pilha da ficha); `false` no meio de uma pilha. */
+  esticar?: boolean;
+}) {
   const hoje = hojeDoCiclo();
   const { identificacao } = useTema();
   const { dados, erro, recarregar } = useCarregar(`agua:${alunoId}:${hoje}:${comDieta}`, async () => {
@@ -42,7 +46,7 @@ export function CartaoAgua({ alunoId, comDieta }: { alunoId: string; comDieta: b
       : dados.meta === null ? 'A dieta em uso não tem “Água por dia”: o aluno só vê a marcação com a meta.' : null;
   const grafico = dados && !semRegistro ? barrasDaAgua(dados.dias, hoje, meta) : null;
   return (
-    <Cartao titulo="Água" descricao="O que o aluno marcou nos últimos 7 dias, em copos de 250 ml." style={estilos.esticar}>
+    <Cartao titulo="Água" descricao="O que o aluno marcou nos últimos 7 dias, em copos de 250 ml." style={esticar ? estilos.esticar : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
       {dados ? (

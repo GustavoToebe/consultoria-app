@@ -64,7 +64,9 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
  * O valor da cobrança nunca é digitado aqui: sai do plano ou da contratação, no servidor.
  */
-export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, dataNascimento: _dataNascimento, alunoAcessoMotivo, aoAlterarAluno, aoGerarContrato }: {
+export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, dataNascimento: _dataNascimento, alunoAcessoMotivo, aoAlterarAluno, aoGerarContrato, esticar }: {
+  /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
+  esticar?: boolean;
   alunoId: string;
   ativo: boolean;
   anonimizado: boolean;
@@ -133,7 +135,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   };
 
   return (
-    <Cartao titulo="Plano contratado" descricao="O plano comercial deste aluno com você."
+    <Cartao titulo="Plano contratado" descricao="O plano comercial deste aluno com você." style={esticar ? estilos.esticar : undefined}
       acoes={podeContratar ? <Botao rotulo="Contratar plano" tipo="acao" Icone={Plus} aoTocar={() => setFormulario('contratar')} /> : undefined}>
       {contratacoes.erro ? <MensagemErro texto={textoDoErro(contratacoes.erro)} erro={contratacoes.erro} tentarDeNovo={recarregarContratacoes} /> : null}
       {!lista && contratacoes.carregando ? <Esqueleto /> : null}
@@ -271,6 +273,7 @@ function Vigencia({ contratacao }: { contratacao: ContratacaoResponse }) {
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   bloco: { gap: espaco(1.5) },
   cabecalhoDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   nomeESelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },

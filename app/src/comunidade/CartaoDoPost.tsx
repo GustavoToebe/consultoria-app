@@ -1,6 +1,6 @@
 import { Ellipsis, Megaphone, MessageSquare, Pin, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CodigoDeReacao, PostDoMural } from '../api/comunidadeTipos';
 import { rotuloDoTipo, textoDasDenuncias, textoDeComentarios } from '../dominio/comunidade';
@@ -31,7 +31,7 @@ import { CapaDoVideo } from './CapaDoVideo';
  */
 export function CartaoDoPost({
   post, baixarFoto, baixarCapa, aoAbrirPerfil, aoReagir, ocupado, aoComentarios, aoAbrirMenu, aoAbrirFora,
-  aoVotar, motivoDoVoto, aoMostrarVotos, baixarFotoDoVotante, grupo,
+  aoVotar, motivoDoVoto, aoMostrarVotos, baixarFotoDoVotante, grupo, style,
 }: {
   post: PostDoMural;
   baixarFoto: (id: string) => Promise<Blob>;
@@ -52,6 +52,8 @@ export function CartaoDoPost({
   aoMostrarVotos: () => void;
   baixarFotoDoVotante: (autorId: string) => Promise<Blob>;
   grupo?: string;
+  /** Do cartão (o mural da equipe em fileiras estica os dois posts da fileira até a mesma altura). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { cores } = useTema();
   const video = post.tipo === 'VIDEO';
@@ -67,7 +69,7 @@ export function CartaoDoPost({
   // publicação aberta. Trocar por um cache de blobs por id se o mural crescer ou o limite da API apertar.
   const imagens = post.fotos.map((id, i) => ({ chave: `mural-foto:${id}`, descricao: descricao(i), carregar: () => baixarFoto(id) }));
   return (
-    <Cartao>
+    <Cartao style={style}>
       <AutorDoPost post={post} aoAbrirPerfil={aoAbrirPerfil} acao={aoAbrirMenu ? (
         <IconeBotao Icone={Ellipsis} rotulo={`Ações da publicação de ${post.autorNome}`} aoTocar={aoAbrirMenu} />
       ) : undefined} selos={<>
@@ -132,7 +134,8 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexWrap: 'wrap' },
   fotos: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO_DAS_FOTOS },
   foto: { borderRadius: RAIO },
-  rodape: { borderTopWidth: 1, paddingTop: espaco(1), columnGap: espaco(2), rowGap: espaco(0.5) },
+  // `marginTop: 'auto'`: no cartão esticado as reações ficam na base, alinhadas com as do post ao lado.
+  rodape: { marginTop: 'auto', borderTopWidth: 1, paddingTop: espaco(1), columnGap: espaco(2), rowGap: espaco(0.5) },
   // Hover e pressionado pintam `sobre` (`ui/sobre`); o respiro e o raio dão forma ao fundo.
   interacao: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, borderRadius: RAIO, paddingHorizontal: espaco(1), marginHorizontal: -espaco(1) },
 });

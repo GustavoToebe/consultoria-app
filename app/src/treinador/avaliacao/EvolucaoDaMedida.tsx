@@ -379,11 +379,13 @@ const estilos = StyleSheet.create({
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   numero: { flexGrow: 1, flexBasis: 120, minWidth: 0, gap: 2 },
   forte: { fontFamily: fontes.semi },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  // Lado a lado, as duas colunas da altura da maior: a tabela das datas cresce até a base do gráfico com a legenda (09/12,
+  // regra "sem faixa vazia embaixo das colunas"; antes ela acabava ~40 px antes). Empilhados, o `flexGrow` dela não faz nada.
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
   colunaDoGrafico: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   colunaDaTabela: { flexShrink: 0, gap: espaco(1.5) },
   // Sem `overflow: hidden`: o cabeçalho arredonda sozinho os cantos de cima.
-  tabela: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: RAIO },
+  tabela: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: RAIO, flexGrow: 1 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingHorizontal: espaco(1.5), minHeight: 48 },
   dataComNota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: espaco(0.5), minHeight: ALVO_TOQUE, borderRadius: 6, marginHorizontal: -espaco(0.5), paddingHorizontal: espaco(0.5) },
   // A observação aberta ocupa a largura que a tabela já tem (largura 0 + mínimo 100%): um texto longo não alarga a tabela.

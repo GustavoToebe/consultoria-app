@@ -1,4 +1,4 @@
-import { assentarBloco, blocosDasPilhas, distribuirNasPilhas, iniciarPilhas, type EstadoDasPilhas } from './pilhasEquilibradas';
+import { assentarBloco, blocosDasPilhas, distribuirNasPilhas, iniciarPilhas, todosNasPilhas, type EstadoDasPilhas } from './pilhasEquilibradas';
 
 type B = 'peso' | 'avaliacaoFisica' | 'progresso' | 'fotos';
 const TODOS: B[] = ['peso', 'avaliacaoFisica', 'progresso', 'fotos'];
@@ -87,5 +87,18 @@ describe('pilhas congeladas', () => {
   it('medida de bloco ainda sem lado é ignorada (ele nem montou)', () => {
     const e = iniciarPilhas(TODOS, VAO);
     expect(assentarBloco(e, 'fotos', { largura: L, altura: 300 })).toBe(e);
+  });
+
+  it('o último de cada pilha estica só com todos os blocos já numa pilha', () => {
+    let e = iniciarPilhas(TODOS, VAO);
+    expect(todosNasPilhas(e)).toBe(false);
+    e = assentar(e, [['peso', 500], ['avaliacaoFisica', 1400]]);
+    expect(todosNasPilhas(e)).toBe(false);
+    e = assentar(e, [['progresso', 120]]);
+    // As fotos têm lado e ainda não disseram a altura (que nunca decide lado): já pode esticar.
+    expect(todosNasPilhas(e)).toBe(true);
+    // Largura nova no meio da redistribuição: os lados continuam lá.
+    expect(todosNasPilhas(assentar(e, [['fotos', 300], ['peso', 300, 1500]]))).toBe(true);
+    expect(todosNasPilhas(iniciarPilhas(['peso'] as B[], VAO))).toBe(true);
   });
 });

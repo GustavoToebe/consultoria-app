@@ -46,11 +46,4 @@ export interface RotaDoPainel {
    * no limite de uma combinação não esconde uma regressão nas outras.
    */
   faixaAceitaEm?: Record<string, string>;
-  /**
-   * Terceira medida (`colunas.ts`, 09/12): colunas lado a lado que acabam antes da base da linha, ainda sem correção, só nas
-   * combinações listadas (`'1920×1080 · aberto'`), como `faixaAceitaEm`: a pendência numa resolução não esconde uma regressão
-   * nas outras. Nelas a medida vai para a tabela e para as anotações do teste, sem reprovar; as outras medidas valem
-   * normalmente. O motivo diz qual é a pendência; sai daqui assim que a tela for corrigida.
-   */
-  colunasPendentes?: { motivo: string; em: readonly string[] };
 }

@@ -37,10 +37,14 @@ export const JANELA_DAS_COLUNAS = 1280;
 export const VAO_DAS_FOLHAS = 32;
 /** A folha mais larga que a prévia desenha ("Ajustar" no teto de 125%). */
 export const FOLHA_MAXIMA = Math.round(LARGURA_DA_FOLHA * ZOOM_MAXIMO);
+/** Respiro da folha dentro da mesa, nos quatro lados (09/12: a mesa cinza atrás das folhas, que vai até a base da coluna). */
+export const RESPIRO_DA_MESA = 16;
+/** A coluna de prévia mais larga: a folha no teto mais o respiro da mesa dos dois lados. */
+export const COLUNA_MAXIMA_DA_PREVIA = FOLHA_MAXIMA + 2 * RESPIRO_DA_MESA;
 /** Cada coluna do painel de opções quando ele se divide em duas (o desenho das miniaturas e os segmentos cabem com folga). */
 export const COLUNA_MINIMA_DO_PAINEL = 340;
 export const VAO_DO_PAINEL = 12;
-/** O papel dos PDFs é branco em qualquer tema (o `.previa-pdf`); sem mesa: contorno `divisor` e a sombra do tema (4.10). */
+/** O papel dos PDFs é branco em qualquer tema (o `.previa-pdf`): contorno `divisor` e a sombra do tema (4.10), sobre a mesa (09/12). */
 export const PAPEL_DA_FOLHA = '#FFFFFF';
 
 export type ZoomDaFolha = 'AJUSTAR' | 'CEM';
@@ -67,9 +71,9 @@ export function arranjoDoEditor(area: number, janela: number = area): ArranjoDoE
  * espaço de sobra a escolha antiga de "100%" é ignorada: o controle sumiu e não haveria como voltar. `rolaDeLado` quando a
  * folha passa do espaço (100% ou o piso de 60%).
  */
-/** A largura que `previas` folhas lado a lado conseguem ocupar: cada uma no teto do "Ajustar", com o vão entre elas. */
+/** A largura que `previas` colunas de prévia lado a lado conseguem ocupar: cada folha no teto do "Ajustar" na sua mesa, com o vão entre elas. */
 export function larguraMaximaDasPrevias(previas: number): number {
-  return previas * FOLHA_MAXIMA + Math.max(0, previas - 1) * VAO_DAS_FOLHAS;
+  return previas * COLUNA_MAXIMA_DA_PREVIA + Math.max(0, previas - 1) * VAO_DAS_FOLHAS;
 }
 
 /**
