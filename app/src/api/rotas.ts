@@ -467,6 +467,9 @@ export const gerarComparacao = (alunoId: string, pedido: PedidoDeComparacao) =>
 export const detalheAtualizacao = (id: string) => requisicao<Atualizacao>(`/atualizacoes/${seg(id)}`);
 export const responderAtualizacao = (id: string, texto: string, versao: number) =>
   requisicao<Atualizacao>(`/atualizacoes/${seg(id)}/feedback`, { metodo: 'PUT', corpo: { texto, versao } });
+/** Revisada sem feedback: sai de "Para revisar"; idempotente na API. */
+export const marcarAtualizacaoRevisada = (id: string, versao: number) =>
+  requisicao<Atualizacao>(`/atualizacoes/${seg(id)}/revisar`, { metodo: 'POST', corpo: { versao } });
 
 /** Uma função por rota da API. As telas não montam URL nem método. */
 

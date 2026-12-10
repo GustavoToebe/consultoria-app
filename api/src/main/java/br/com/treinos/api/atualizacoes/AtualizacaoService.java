@@ -34,6 +34,7 @@ public class AtualizacaoService {
     public record EnviarRequest(@NotNull UUID pastaId, @NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
     public record AtrasoRequest(@NotNull UUID pastaId, @NotNull LocalDate novaData, @Size(max = 300) String motivo) { }
     public record FeedbackRequest(@NotBlank @Size(max = 4000) String texto, @NotNull Long versao) { }
+    public record RevisarRequest(@NotNull Long versao) { }
     public record Feedback(String texto, Instant em, Instant editadoEm, boolean naoLido, String nomeAutor) { }
     public record Detalhe(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
             String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, String atrasoMotivo,
@@ -66,13 +67,14 @@ public class AtualizacaoService {
     private final ItensDoPlanoService itensDoPlano;
     private final AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.push.PushService push;
+    private final br.com.treinos.api.auditoria.Auditoria auditoria;
     public AtualizacaoService(AtualizacaoRepository atualizacoes, QuestionarioResolver questionarios,
             PastaRepository pastas, PastaVigente vigente, AlunoRepository alunos,
             RegistroPesoRepository pesos, ResumoPeriodoService resumos, ValidadorAtualizacao validador, JsonMapper json,
             br.com.treinos.api.auth.UsuarioRepository usuarios, FotoService fotos,
             br.com.treinos.api.equipe.MembrosDoFiltro membros, ItensDoPlanoService itensDoPlano, AtencaoDaAtualizacao atencao,
-            br.com.treinos.api.push.PushService push) {
-        this.atencao = atencao; this.push = push;
+            br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria) {
+        this.atencao = atencao; this.push = push; this.auditoria = auditoria;
         this.usuarios=usuarios; this.fotos=fotos; this.membros=membros; this.itensDoPlano=itensDoPlano;
         this.atualizacoes = atualizacoes; this.questionarios = questionarios; this.pastas = pastas;
         this.vigente = vigente; this.alunos = alunos; this.pesos = pesos;
@@ -219,6 +221,22 @@ public class AtualizacaoService {
         if ("ABERTA".equals(a.getEstado())) throw new ConflictException("A atualização ainda não foi enviada.", "ATUALIZACAO_NAO_ENVIADA");
         a.responder(r.texto().trim(),usuarioId,Instant.now());
         return detalhe(atualizacoes.saveAndFlush(a));
+    }
+    /**
+     * Revisada sem feedback (o treinador já agiu, por exemplo criando a pasta nova): sai de "Para revisar" e o aluno não
+     * recebe texto nem aviso. Vale também para a atualização de pasta anterior. Idempotente: a já revisada responde 200 sem
+     * gravar nem auditar; o feedback continua possível depois.
+     */
+    @Transactional
+    public Detalhe marcarRevisada(UUID id, Long versao) {
+        Atualizacao a = buscar(id);
+        if ("REVISADA".equals(a.getEstado())) return detalhe(a);
+        if (!a.getVersao().equals(versao)) throw new ConflictException("Outra pessoa alterou a atualização. Recarregue.", "CONFLITO_EDICAO");
+        if ("ABERTA".equals(a.getEstado())) throw new ConflictException("A atualização ainda não foi enviada.", "ATUALIZACAO_NAO_ENVIADA");
+        a.marcarRevisada();
+        Atualizacao gravada = atualizacoes.saveAndFlush(a);
+        auditoria.registrarEvento("ATUALIZACAO_REVISADA", "ATUALIZACAO", gravada.getId(), "Marcou uma atualização como revisada, sem feedback.");
+        return detalhe(gravada);
     }
     public static final List<String> SITUACOES = List.of("PARA_REVISAR","ATRASADAS","AVISARAM_ATRASO","PROXIMAS");
     /**

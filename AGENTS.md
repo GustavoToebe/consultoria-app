@@ -247,7 +247,8 @@ dia (Grok, Claude local) entrega numa branch só, para o lote já nascer junto.
   do "vou atrasar", resolve na hora pasta > aluno > padrão (`QuestionarioResolver`; arquivado ou sem versão publicada é ignorado). O envio leva
   `questionarioVersaoId`; respostas validadas pela versão. O peso só é gravado
   se o questionário tem pergunta `PESO` respondida. Estados ABERTA/ENVIADA/REVISADA; atraso calculado e "vou atrasar" só avisa. Envio grava peso
-  na mesma transação; feedback editável.
+  na mesma transação; feedback editável. REVISADA vem do feedback ou de `POST /atualizacoes/{id}/revisar` (`{versao}`, mesma permissão do
+  feedback, sem texto nem aviso ao aluno, vale para pasta anterior, idempotente, auditoria `ATUALIZACAO_REVISADA`; "Marcar como revisada" na revisão, 10/12).
   `RegrasAtualizacao` (igual a `dominio/atualizacao.ts`): abre pela data original, "atrasada" só após
   max(data, atrasoAte); nova data entre a data e +15 dias. Atraso acima de 365 dias não conta dias: o app diz "Atrasada desde dd/mm/aaaa" (teto nos dois lados). Datas digitadas: a faixa por tipo de campo mora em `dominio/datasValidas.ts` com espelho em `web/FaixaDeData.java` (mudou um, mude o outro): PLANEJAMENTO 01/01/2000 até 31/12 do ano+5, REGISTRO (peso, avaliação, lesão, finalizar pasta) 1900 até hoje, DATA_COM_FUTURO (pergunta DATA sem `somentePassado`) 1900 até 31/12 do ano+5; fora da faixa o app mostra o erro no campo e a API responde 422 com o campo em `fieldErrors`, sem repetir o valor; nos filtros `de`/`ate` das listas (atualizações, auditoria, importações, interessados e indicadores) é 400 `PERIODO_INVALIDO` com "Data inicial"/"Data final" na mensagem, também sem repetir o valor. Enviar/atraso levam `pastaId` (fora da vigente = 409
   `ATUALIZACAO_NAO_ATUAL`); reenvio do já enviado = 200 sem alterar (checado antes da pasta). Envio mantém a observação

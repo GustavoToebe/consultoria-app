@@ -89,4 +89,10 @@ public class AtualizacaoTreinadorController {
             @AuthenticationPrincipal UsuarioAutenticado eu) {
         return atualizacoes.responder(id,r,eu.usuarioId());
     }
+
+    /** Marca como revisada sem feedback (sai de "Para revisar"); mesma permissão do feedback. */
+    @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER') and hasAuthority('PERM_ATUALIZACAO_RESPONDER')") @PostMapping("/atualizacoes/{id}/revisar")
+    public AtualizacaoService.Detalhe revisar(@PathVariable UUID id, @Valid @RequestBody AtualizacaoService.RevisarRequest r) {
+        return atualizacoes.marcarRevisada(id, r.versao());
+    }
 }

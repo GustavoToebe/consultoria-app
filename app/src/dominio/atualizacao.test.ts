@@ -194,14 +194,14 @@ describe('fraseDeTreinosNoPeriodo (N17)', () => {
 });
 
 describe('linha que explica a revisão', () => {
-  const enviada = { enviadaEm: '2026-10-09T10:00:00Z', feedback: null };
-  it('aparece enquanto a atualização enviada espera o feedback de quem pode responder', () => {
+  const enviada = { fase: 'ENVIADA' as const };
+  it('aparece enquanto a atualização enviada espera a revisão de quem pode responder', () => {
     expect(explicacaoDaRevisao(enviada, true)).toBe(EXPLICACAO_DA_REVISAO);
   });
-  it('some sem permissão, sem envio ou com feedback já dado', () => {
+  it('some sem permissão, sem envio ou já revisada (com feedback ou marcada sem ele)', () => {
     expect(explicacaoDaRevisao(enviada, false)).toBeNull();
-    expect(explicacaoDaRevisao({ ...enviada, enviadaEm: null }, true)).toBeNull();
-    expect(explicacaoDaRevisao({ ...enviada, feedback: { texto: 'ok', em: '2026-10-10T10:00:00Z', editadoEm: null, naoLido: true } }, true)).toBeNull();
+    expect(explicacaoDaRevisao({ fase: 'ABERTA' }, true)).toBeNull();
+    expect(explicacaoDaRevisao({ fase: 'REVISADA' }, true)).toBeNull();
   });
 });
 

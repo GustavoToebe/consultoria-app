@@ -6,7 +6,7 @@ import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
 import { QuestionarioAtualizacao } from '../../../aluno/atualizacao/QuestionarioAtualizacao';
 import { ErroApi } from '../../../api/cliente';
-import { atualizacaoDoAluno, baixarFotoDoTreinador, detalheAtualizacao, listarAtualizacoes, responderAtualizacao } from '../../../api/rotas';
+import { atualizacaoDoAluno, baixarFotoDoTreinador, detalheAtualizacao, listarAtualizacoes, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { arranjoPrincipalComApoio, TOPO_DO_APOIO } from '../../../dominio/arranjoPrincipalComApoio';
 import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
@@ -171,7 +171,19 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
   const mudar=(parte:Partial<RascunhoDoFeedback>)=>aoMudar({...rascunho,...parte});
   const [ocupado,setOcupado]=useState(false);
   const [conflito,setConflito]=useState(false);
+  const [marcando,setMarcando]=useState(false);
   const {avisar}=useAviso();
+  // Sai de "Para revisar" sem enviar nada ao aluno (10/12: o treinador já agiu, por exemplo criando a pasta nova).
+  const marcarRevisada=async()=>{
+    if(!a.id||a.versao==null)return;
+    setMarcando(true);
+    try {
+      aoSalvar(await marcarAtualizacaoRevisada(a.id,a.versao));avisar('Atualização marcada como revisada.','sucesso');
+    }catch(erro){
+      if(erro instanceof ErroApi && erro.status===409)setConflito(true);
+      else avisar(textoDoErro(erro),'perigo');
+    }finally{setMarcando(false);}
+  };
   const salvar=async()=>{
     if(!texto.trim()){avisar('Escreva o feedback antes de enviar.','perigo');return;}
     if(!a.id||a.versao==null){avisar('Não foi possível enviar: a atualização não veio completa. Recarregue a tela e tente de novo.','perigo');return;}
@@ -194,7 +206,11 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
     {conflito?<MensagemErro texto="Outra pessoa alterou; recarregue." tentarDeNovo={recarregar} />:null}
     {/* Enviar e cancelar lado a lado (quebram linha no celular), em vez de um embaixo do outro. */}
     <LinhaDeAcoes>
-      <Permitido codigo="ATUALIZACAO_RESPONDER"><Botao rotulo="Enviar feedback" carregando={ocupado} desabilitado={!texto.trim()||conflito} motivo={conflito?'Recarregue antes de enviar.':'Escreva o feedback.'} aoTocar={()=>void salvar()} /></Permitido>
+      <Permitido codigo="ATUALIZACAO_RESPONDER"><Botao rotulo="Enviar feedback" carregando={ocupado} desabilitado={!texto.trim()||conflito||marcando} motivo={conflito?'Recarregue antes de enviar.':'Escreva o feedback.'} aoTocar={()=>void salvar()} /></Permitido>
+      {/* Com texto digitado, marcar perderia o rascunho (ele volta ao gravado quando a versão muda): envie ou apague antes. */}
+      {a.fase==='ENVIADA'&&a.id?<Permitido codigo="ATUALIZACAO_RESPONDER"><Botao rotulo="Marcar como revisada" tipo="secundario" carregando={marcando}
+        desabilitado={!!texto.trim()||conflito||ocupado} motivo={conflito?'Recarregue antes de marcar.':'Envie o feedback ou apague o texto.'}
+        aoTocar={()=>void marcarRevisada()} /></Permitido>:null}
       {a.feedback?<Botao rotulo="Cancelar edição" tipo="fantasma" desabilitado={ocupado} aoTocar={()=>aoMudar(rascunhoInicial(a))} />:null}
     </LinhaDeAcoes>
   </Cartao>;
