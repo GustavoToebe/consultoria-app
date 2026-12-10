@@ -191,6 +191,13 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     for (const [nome, papel] of controles) recuos.push(await recuoDireito(page.getByRole(papel, { name: nome, exact: true })));
     expect(Math.max(...recuos) - Math.min(...recuos), controles.map(([n], i) => `${n}=${recuos[i]}`).join(', ')).toBeLessThanOrEqual(1);
     expect(Math.min(...recuos)).toBeGreaterThan(0);
+    // Acima do celular, o controle fica AO LADO do nome e da descrição (começa acima da base do bloco de texto), não embaixo.
+    if (largura > 390) for (const [nome, papel] of controles) {
+      const controle = await caixa(page.getByRole(papel, { name: nome, exact: true }));
+      const textos = await caixa(page.getByText(nome, { exact: true }).first().locator('..'));
+      expect(controle.y, `${nome} ao lado do texto`).toBeLessThan(textos.y + textos.height);
+      expect(controle.x, `${nome} à direita do texto`).toBeGreaterThanOrEqual(textos.x + textos.width);
+    }
     // Prévias na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular).
     for (const id of ['previa-do-texto', 'previa-da-acao']) {
       const p = await caixa(page.getByTestId(id));
@@ -422,6 +429,19 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByRole('radio', { name: 'Padrão da consultoria. O tema que o seu treinador escolheu' })).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Adicionar refeição', disabled: true })).toBeVisible();
     await capturar(page, `aluno-${largura}`);
+
+    // A "Personalizada" da cor de ação abre o seletor por cima da folha; Esc fecha só ele, e "Usar" grava.
+    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+    await expect(seletor.getByRole('textbox', { name: 'Código HEX' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(seletor).toBeHidden();
+    await expect(folha).toBeVisible();
+    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#1E3A8A');
+    await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
+    await expect(seletor).toBeHidden();
+    await expect(folha.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
 
     // A confirmação abre por cima da folha e responde ao toque.
     await folha.getByRole('button', { name: 'Restaurar padrão' }).click();

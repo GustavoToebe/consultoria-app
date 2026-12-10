@@ -36,7 +36,8 @@ const TAMANHOS: { valor: TamanhoTexto; rotulo: string }[] = [
   { valor: 'EXTRA', rotulo: 'Extra' },
 ];
 
-const VAO = espaco(3);
+/** Vão entre colunas e entre cartões: o mesmo dos cartões da Marca (`CartoesDoFormulario`, 09/12; antes, 24). */
+const VAO = espaco(2);
 /** Teto de colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal, 3 na larga e na ultralarga. */
 const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 3, ultralarga: 3 };
 /** Tempo sem mudar de altura para a medida decidir as colunas (a seção e as grades se medem e se rearranjam por dentro). */

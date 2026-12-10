@@ -98,7 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
-| Aparência e preferências (09/12): colunas até a base, controles na borda direita, grades regulares e cor de ação personalizada | [aparencia-e-preferencias-09-12.md](aparencia-e-preferencias-09-12.md) | branch `front/marca-cor-fontes` | Em andamento | 09/12/2026 |
+| Aparência e preferências (09/12): colunas até a base, controles na borda direita, grades regulares e cor de ação personalizada | [aparencia-e-preferencias-09-12.md](aparencia-e-preferencias-09-12.md) | branch `front/marca-cor-fontes` | Pronto (local, sem push) | 09/12/2026 |
 | Sem faixa vazia embaixo das colunas: as 55 telas acusadas pela terceira medida do guarda | [sem-faixa-vazia-colunas-09-12.md](sem-faixa-vazia-colunas-09-12.md) | branch `front/marca-cor-fontes` | Planejando | 09/12/2026 |
 | Marca (09/12): "Personalizada" da tag na cor da marca, oito fontes novas do nome (V144), colunas até a base da linha e terceira medida do guarda (colunas lado a lado) | [marca-cor-e-fontes-09-12.md](marca-cor-e-fontes-09-12.md) | branch `front/marca-cor-fontes` | Entregue no branch, sem push nem PR; V144 entra depois da V143 de outra frente | 09/12/2026 |
 | Sem faixa vazia POR DENTRO das telas em ultrawide (08/12): segunda medida no guarda, 4 grupos de telas, Início com listas em tela alta (D7), Ficha restrita e passo 7 nos docs | [sem-faixa-vazia-por-dentro-08-12.md](sem-faixa-vazia-por-dentro-08-12.md) | branch `front/sem-faixa-por-dentro` | Concluída, em revisão (PR) | 08/12/2026 |
