@@ -28,7 +28,9 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
   - `POST /auth/login/escolher {token, usuarioId, codigoMfa?, novaSenha?}`; MFA pedido/errado e "crie sua senha" não gastam o token.
   - App: `RespostaDeEntrada`, `EscolhaDeConta`, `ContaDaEscolha` (`api/tipos.ts`), `rotas.escolherConta`, `SessaoProvider.entrar`/`entrarComCodigo` devolvem a escolha e `escolherConta` abre a sessão.
   - Decisão tomada aqui (para o Gustavo confirmar): o cadastro público de treinador recusa (o mesmo 202 sem envio) só o e-mail que já é treinador; aluno de outra consultoria pode abrir a própria.
-- [ ] 2. Tela "Entrar como" (`executor-front`): na entrada, depois da senha/código; celular e PC; e2e — commit: —
+- [x] 2. Tela "Entrar como" (`executor-front`): na entrada, depois da senha/código; celular e PC; e2e — commit: `64f47485`
+  - `ui/EntrarComo.tsx` (cartões no desenho do `ItemDeLista`, com a logo ou a inicial em neutro), ligada no `ui/EntradaDoPublico.tsx`; regras em `dominio/escolhaDeConta.ts`. MFA e "Crie sua senha" da conta escolhida terminam no `escolherConta` (sem verificação humana); `ESCOLHA_INVALIDA` e Voltar levam ao formulário (no código, ao e-mail: o código já foi gasto). Escolher a conta não mostra o aviso de entrada errada.
+  - e2e `e2e/entrar-como.spec.ts` (13 casos, 390 e 1280) e as specs de entrada, código, senha provisória, verificação e telas públicas: 95 verdes em 09/12. Tema areia não existe antes do login (só claro/escuro do aparelho).
 - [ ] 3. Revisão de segurança independente; `mvn verify` completo; e2e de login, senha, código e convite — commit: —
 - [ ] 4. PR, CI verde, merge, OTA — run: —
 
@@ -37,6 +39,5 @@ O mesmo e-mail pode ter uma conta em cada consultoria: aluno do Saraiva e treina
 - Senha única por pessoa (D2).
 
 ## O que ficou para trás
-- Tela "Entrar como" (passo 2): o login e o código devolvem a escolha, mas a tela atual ainda ignora a resposta (sem sessão nem erro) até o passo 2 entrar.
 - Tempo do login cresce com o número de contas do e-mail (um BCrypt por conta): revela por tempo quantas contas o e-mail tem; anotado como `shortcut` no `AuthService`.
 - O 429 do `/auth/login/escolher` não grava `LOGIN_BLOQUEADO` na auditoria (o do login grava).
