@@ -138,13 +138,19 @@ public class RoteadorInterpretadorIa {
     public ExecucaoInterpretacao interpretarComModo(ContextoIa contexto, UUID sessaoId,
                                                     ConfiguracaoConsultoria metodologia) {
         Registro registro = new Registro(orcamento);
-        ResultadoInterpretacao conhecido = LeitorDeFormatoConhecido.ler(contexto, metodologia);
+        ResultadoInterpretacao conhecido = lerFormatoConhecido(contexto, metodologia);
         ExecucaoInterpretacao exec = conhecido != null
-                ? new ExecucaoInterpretacao(regras.comDuvidasDaBiblioteca(conhecido, contexto), "REGRAS",
-                        config.getProvedor(), false, LeitorDeFormatoConhecido.MOTIVO)
+                ? new ExecucaoInterpretacao(conhecido, "REGRAS", config.getProvedor(), false,
+                        LeitorDeFormatoConhecido.MOTIVO)
                 : escolher(contexto, registro);
         registro.escrever(sessaoId, exec);
         return exec;
+    }
+
+    /** Só pelas regras locais, sem IA nem envio a provedor: {@code null} quando o PDF não tem a assinatura de um formato conhecido. */
+    public ResultadoInterpretacao lerFormatoConhecido(ContextoIa contexto, ConfiguracaoConsultoria metodologia) {
+        ResultadoInterpretacao conhecido = LeitorDeFormatoConhecido.ler(contexto, metodologia);
+        return conhecido == null ? null : regras.comDuvidasDaBiblioteca(conhecido, contexto);
     }
 
     private ExecucaoInterpretacao escolher(ContextoIa contexto, Registro registro) {
