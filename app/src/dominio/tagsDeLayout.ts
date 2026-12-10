@@ -47,16 +47,25 @@ export const ROTULO_TIPO_ENVIO: Readonly<Record<TipoEnvio, string>> = {
   IMPRESSAO: 'Impressão',
 };
 
-/** Espelho do `CatalogoDeTags.java` (códigos e tipos; a descrição é a da tela). Paridade em `tagsDeLayoutParidade.test.ts`. */
+/**
+ * Espelho do `CatalogoDeTags.java` (códigos e tipos; a descrição é a da tela). Paridade em `tagsDeLayoutParidade.test.ts`.
+ * Tipo com tela de envio (aniversário, interessado, boas-vindas, anamnese, satisfação) oferece só o que a tela preenche; os sem
+ * tela ficam com o catálogo largo (`TAGS_SEM_TELA_DE_ENVIO`).
+ */
 const TAGS_UNIVERSAIS: readonly TagLayout[] = [
   { codigo: '#CONSULTORIA.NOME#', descricao: 'Nome da consultoria', grupo: 'Consultoria' },
+  { codigo: '#PESSOA.NOME#', descricao: 'Nome completo da pessoa', grupo: 'Pessoa' },
+  { codigo: '#PESSOA.PRIMEIRO_NOME#', descricao: 'Primeiro nome da pessoa', grupo: 'Pessoa' },
+];
+
+const PESSOA_EMAIL: TagLayout = { codigo: '#PESSOA.EMAIL#', descricao: 'E-mail cadastrado da pessoa', grupo: 'Pessoa' };
+const LINK_APP: TagLayout = { codigo: '#LINK.APP#', descricao: 'Link para entrar no aplicativo', grupo: 'Links e plano' };
+const TAGS_SEM_TELA_DE_ENVIO: readonly TagLayout[] = [
   { codigo: '#CONSULTORIA.TELEFONE#', descricao: 'Telefone de contato da consultoria', grupo: 'Consultoria' },
   { codigo: '#CONSULTORIA.EMAIL#', descricao: 'E-mail de contato da consultoria', grupo: 'Consultoria' },
   { codigo: '#DATA.HOJE#', descricao: 'Data de hoje (DD/MM/AAAA)', grupo: 'Consultoria' },
-  { codigo: '#PESSOA.NOME#', descricao: 'Nome completo da pessoa', grupo: 'Pessoa' },
-  { codigo: '#PESSOA.PRIMEIRO_NOME#', descricao: 'Primeiro nome da pessoa', grupo: 'Pessoa' },
-  { codigo: '#PESSOA.EMAIL#', descricao: 'E-mail cadastrado da pessoa', grupo: 'Pessoa' },
-  { codigo: '#LINK.APP#', descricao: 'Link para entrar no aplicativo', grupo: 'Links e plano' },
+  PESSOA_EMAIL,
+  LINK_APP,
   { codigo: '#LINK.VITRINE#', descricao: 'Link público da vitrine de planos', grupo: 'Links e plano' },
   { codigo: '#PLANO.NOME#', descricao: 'Nome do plano contratado', grupo: 'Links e plano' },
 ];
@@ -86,15 +95,15 @@ const TAGS_ESPECIFICAS: Readonly<Record<TipoLayout, readonly TagLayout[]>> = {
     { codigo: '#PROPOSTA.PLANO#', descricao: 'Nome do plano ou proposta escolhida', grupo: 'Proposta' },
     { codigo: '#PROPOSTA.VALOR#', descricao: 'Valor da proposta formatado em reais', grupo: 'Proposta' },
   ],
-  BOAS_VINDAS_ACESSO: [LINK_ANAMNESE, LINK_CONTA_ALUNO],
-  ANAMNESE: [LINK_ANAMNESE, QUESTIONARIO_NOME],
-  CONTRATO: TAGS_DO_CONTRATO,
-  COBRANCA: [...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
-  INADIMPLENCIA: [...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
-  AGENDA: [COMPROMISSO_DATA],
-  REENGAJAMENTO: [DIAS_SEM_TREINO],
+  BOAS_VINDAS_ACESSO: [PESSOA_EMAIL, LINK_APP, LINK_ANAMNESE],
+  ANAMNESE: [LINK_ANAMNESE],
+  CONTRATO: [...TAGS_SEM_TELA_DE_ENVIO, ...TAGS_DO_CONTRATO],
+  COBRANCA: [...TAGS_SEM_TELA_DE_ENVIO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
+  INADIMPLENCIA: [...TAGS_SEM_TELA_DE_ENVIO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
+  AGENDA: [...TAGS_SEM_TELA_DE_ENVIO, COMPROMISSO_DATA],
+  REENGAJAMENTO: [...TAGS_SEM_TELA_DE_ENVIO, DIAS_SEM_TREINO],
   SATISFACAO: [],
-  ALUNO_GERAL: [DIA_MES, LINK_ANAMNESE, QUESTIONARIO_NOME, ...TAGS_DO_CONTRATO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO, COMPROMISSO_DATA, DIAS_SEM_TREINO],
+  ALUNO_GERAL: [...TAGS_SEM_TELA_DE_ENVIO, DIA_MES, LINK_ANAMNESE, QUESTIONARIO_NOME, ...TAGS_DO_CONTRATO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO, COMPROMISSO_DATA, DIAS_SEM_TREINO],
 };
 
 const PADRAO_TAG = /#[A-Z0-9_]+(?:\.[A-Z0-9_]+)*#/g;

@@ -333,7 +333,7 @@ test('P18 - Equipe', async ({ page }) => {
         id: 'm1000000-0000-4000-8000-000000000024', nome: c.nome, email: c.email, perfilId: perfil.id, perfilNome: perfil.nome,
         ativo: true, convitePendente: true, conviteExpiraEm: '2026-12-07T17:30:00Z', ultimoAcesso: null, limiteDeAlunos: null,
       }];
-      return json(route, { codigo: 'EQ7K2M', link: 'https://overtraining.app/convite-equipe#codigo=EQ7K2M', expiraEm: '2026-12-07T17:30:00Z', emailEnviado: true }, 201);
+      return json(route, { expiraEm: '2026-12-07T17:30:00Z', emailEnviado: true }, 201);
     },
   };
   await prepararPaginaParaVideo(page);
@@ -370,7 +370,7 @@ test('P18 - Equipe', async ({ page }) => {
   const criado = page.getByRole('dialog', { name: 'Convite criado' });
   await expect(criado.getByText(/O e-mail do convite já foi enviado/)).toBeVisible();
   const concluir = criado.getByRole('button', { name: 'Concluir' });
-  await g.quadro({ passo: 'convite-criado', descricao: 'Convite criado: e-mail enviado, com link e código para mandar por outro meio', foco: criado, toque: concluir });
+  await g.quadro({ passo: 'convite-criado', descricao: 'Convite criado: o link foi para o e-mail da convidada', foco: criado, toque: concluir });
   await concluir.click();
   await expect(criado).toBeHidden();
   await expect(page.getByText(CONVIDADA_P18.email).first()).toBeVisible();

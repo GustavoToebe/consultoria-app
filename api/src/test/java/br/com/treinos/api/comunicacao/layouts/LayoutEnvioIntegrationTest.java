@@ -101,13 +101,31 @@ class LayoutEnvioIntegrationTest extends AbstractIntegrationTest {
                 "Inválido", "ANIVERSARIO", "WHATSAPP", null,
                 "Oi #TAG.INEXISTENTE#!", null, null, null, true, false, null), 422);
         assertThat(invalido.path("codigo").asString()).isEqualTo("LAYOUT_INVALIDO");
+        assertThat(invalido.path("fieldErrors").get(0).path("field").asString()).isEqualTo("conteudo");
+        assertThat(invalido.path("fieldErrors").get(0).path("message").asString())
+                .isEqualTo("Tags não permitidas neste tipo: #TAG.INEXISTENTE#.");
 
-        // Tags do tipo (formato canônico #CONTEXTO.CAMPO# incluindo #DATA.HOJE#)
+        // Tag do catálogo que a tela de parabéns não preenche (#DATA.HOJE#) também é recusada, e o erro diz quais
+        JsonNode naoPreenchida = api.post("/layouts", admin, corpo(
+                "Não preenchida", "ANIVERSARIO", "WHATSAPP", null,
+                "Oi #PESSOA.PRIMEIRO_NOME#, hoje é #DATA.HOJE# e o plano é #PLANO.NOME#!", null, null, null, true, false, null), 422);
+        assertThat(naoPreenchida.path("fieldErrors").get(0).path("message").asString())
+                .isEqualTo("Tags não permitidas neste tipo: #DATA.HOJE#, #PLANO.NOME#.");
+        JsonNode assuntoInvalido = api.post("/layouts", admin, corpo(
+                "Assunto inválido", "ANIVERSARIO", "EMAIL", "Parabéns #LINK.VITRINE#",
+                "<p>Oi #PESSOA.NOME#!</p>", null, null, null, true, false, null), 422);
+        assertThat(assuntoInvalido.path("fieldErrors").get(0).path("field").asString()).isEqualTo("assunto");
+        assertThat(assuntoInvalido.path("fieldErrors").get(0).path("message").asString())
+                .isEqualTo("Tags não permitidas no assunto: #LINK.VITRINE#.");
+        // Tipo sem tela de envio segue com o catálogo largo
+        api.post("/layouts", admin, corpo(
+                "Cobrança com data", "COBRANCA", "WHATSAPP", null,
+                "Oi #PESSOA.PRIMEIRO_NOME#, hoje é #DATA.HOJE#: #COBRANCA.VALOR#.", null, null, null, true, false, null), 201);
+
+        // Tags do tipo: só as que a tela de parabéns preenche
         JsonNode tags = api.get("/layouts/tags?tipoLayout=ANIVERSARIO", admin, 200);
-        assertThat(tags.isArray()).isTrue();
-        assertThat(tags.size()).isGreaterThan(0);
         assertThat(tags.valueStream().map(n -> n.path("codigo").asString()).toList())
-                .contains("#PESSOA.PRIMEIRO_NOME#", "#DATA.HOJE#", "#ANIVERSARIO.DIA_MES#");
+                .containsExactlyInAnyOrder("#CONSULTORIA.NOME#", "#PESSOA.NOME#", "#PESSOA.PRIMEIRO_NOME#", "#ANIVERSARIO.DIA_MES#");
 
         // Pré-visualização WhatsApp e E-mail
         JsonNode previaWa = api.post("/layouts/pre-visualizar", admin, Map.of(

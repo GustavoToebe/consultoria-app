@@ -116,7 +116,7 @@ public class ContratoService {
         Quem quem = quem(aluno, r.signatario());
         Preenchido p = preencher(aluno, r);
         List<Falta> faltas = juntar(p.resultado().faltas(), faltasDoResponsavel(aluno, quem));
-        return new PreviaDoContrato(p.titulo(), p.texto(), faltas, faltas.isEmpty());
+        return new PreviaDoContrato(p.titulo(), p.texto(), p.formato(), faltas, faltas.isEmpty());
     }
 
     @Transactional
@@ -354,7 +354,8 @@ public class ContratoService {
         }
     }
 
-    private record Preenchido(String titulo, String texto, UUID modeloId, Integer prazoDias, PreenchimentoDoContrato.Resultado resultado) {
+    private record Preenchido(String titulo, String texto, FormatoDoContrato formato, UUID modeloId, Integer prazoDias,
+                              PreenchimentoDoContrato.Resultado resultado) {
         @Override
         public String toString() {
             return "Preenchido[...]";
@@ -375,7 +376,8 @@ public class ContratoService {
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
         var resultado = preenchimento.montar(aluno, CamposDoContrato.usados(modelo.getTexto()), r.contratacaoId(), consultoria.getNome());
         Short dias = consultoria.getContratoPrazoDias();
-        return new Preenchido(titulo, CamposDoContrato.preencher(modelo.getTexto(), resultado.valores()), modelo.getId(),
+        return new Preenchido(titulo, CamposDoContrato.preencher(modelo.getTexto(), resultado.valores()),
+                FormatoDoContrato.doModelo(modelo.getTexto()), modelo.getId(),
                 dias == null ? null : dias.intValue(), resultado);
     }
 
@@ -583,7 +585,8 @@ public class ContratoService {
                 : null;
         return new ContratoDetalhe(c.getId(), c.getAlunoId(), c.getGrupoId(), c.getTitulo(), c.getOrigem(), c.getSignatario(),
                 c.getSituacao(), c.getPrazoAte(), c.vencido(Instant.now()), c.getContratacaoId(), c.getGeradoEm(), c.getCanceladoEm(),
-                c.getMotivoCancelamento(), c.getTexto(), c.getSha256(), paginasPdf, geradoPor, assinatura(c), link, c.getVersao());
+                c.getMotivoCancelamento(), c.getTexto(), modelos.formatoDo(c.getModeloId(), c.getTexto()), c.getSha256(), paginasPdf,
+                geradoPor, assinatura(c), link, c.getVersao());
     }
 
     /**

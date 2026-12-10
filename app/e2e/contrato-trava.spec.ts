@@ -27,7 +27,7 @@ const contrato = (n: number, p: Partial<ContratoDoAlunoResumo> = {}): ContratoDo
   prazoAte: '2026-11-20T02:59:59Z', vencido: true, geradoEm: '2026-11-10T15:00:00Z', assinadoEm: null, ...p,
 });
 const detalhe = (c: ContratoDoAlunoResumo): ContratoDoAlunoDetalhe => ({
-  ...c, texto: 'Contratante: **Aluno Teste**.\n\nPlano Trimestral.', sha256: HASH,
+  ...c, texto: 'Contratante: **Aluno Teste**.\n\nPlano Trimestral.', formato: 'TEXTO', sha256: HASH,
   assinatura: c.situacao === 'ASSINADO' ? { assinadoEm: c.assinadoEm!, nome: 'Aluno Teste da Silva' } : null,
 });
 

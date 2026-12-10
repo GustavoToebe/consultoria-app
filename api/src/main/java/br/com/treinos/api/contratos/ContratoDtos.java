@@ -76,7 +76,7 @@ public final class ContratoDtos {
     /** O que falta para gerar: o código do campo do modelo e a frase fixa para a tela. */
     public record Falta(String campo, String mensagem) { }
 
-    public record PreviaDoContrato(String titulo, String texto, List<Falta> faltas, boolean podeGerar) {
+    public record PreviaDoContrato(String titulo, String texto, FormatoDoContrato formato, List<Falta> faltas, boolean podeGerar) {
         @Override
         public String toString() {
             return "PreviaDoContrato[...]";
@@ -130,8 +130,8 @@ public final class ContratoDtos {
 
     public record ContratoDetalhe(UUID id, UUID alunoId, UUID grupoId, String titulo, Origem origem, Signatario signatario, Situacao situacao,
                                   Instant prazoAte, boolean vencido, UUID contratacaoId, Instant geradoEm, Instant canceladoEm,
-                                  String motivoCancelamento, String texto, String sha256, Integer paginasPdf, String geradoPorNome,
-                                  Assinatura assinatura, LinkDoContrato link, Long versao) {
+                                  String motivoCancelamento, String texto, FormatoDoContrato formato, String sha256, Integer paginasPdf,
+                                  String geradoPorNome, Assinatura assinatura, LinkDoContrato link, Long versao) {
         @Override
         public String toString() {
             return "ContratoDetalhe[" + id + "]";
@@ -159,8 +159,8 @@ public final class ContratoDtos {
     }
 
     public record ContratoDoAlunoDetalhe(UUID id, String titulo, Origem origem, Signatario signatario, Situacao situacao,
-                                         Instant prazoAte, boolean vencido, Instant geradoEm, String texto, String sha256,
-                                         Integer paginasPdf, AssinaturaDoAluno assinatura) {
+                                         Instant prazoAte, boolean vencido, Instant geradoEm, String texto, FormatoDoContrato formato,
+                                         String sha256, Integer paginasPdf, AssinaturaDoAluno assinatura) {
         @Override
         public String toString() {
             return "ContratoDoAlunoDetalhe[" + id + "]";
@@ -208,8 +208,8 @@ public final class ContratoDtos {
     }
 
     /** O contrato depois do CPF conferido: {@code texto} no modelo, nulo no PDF ({@code temArquivo}, {@code paginasPdf}). */
-    public record ContratoPublicoAberto(String titulo, Origem origem, String texto, boolean temArquivo, String sha256,
-                                        Integer paginasPdf) {
+    public record ContratoPublicoAberto(String titulo, Origem origem, String texto, FormatoDoContrato formato, boolean temArquivo,
+                                        String sha256, Integer paginasPdf) {
         @Override
         public String toString() {
             return "ContratoPublicoAberto[...]";

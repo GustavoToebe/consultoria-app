@@ -126,6 +126,7 @@ export const contrato = (n: number, alunoId: string, p: Partial<ContratoResumo> 
 export const detalheDoContrato = (r: ContratoResumo, paginasPdf: number | null = null): ContratoDetalhe => ({
   ...r, motivoCancelamento: null, sha256: HASH, geradoPorNome: 'Treinador Teste', link: null, paginasPdf,
   texto: r.origem === 'PDF' ? null : '<p>Contratante: <strong>Aluno Teste</strong>.</p><p>Plano Trimestral, valor R$ 997,00.</p>',
+  formato: r.origem === 'PDF' ? null : 'HTML',
   assinatura: r.situacao === 'ASSINADO'
     ? { assinadoEm: r.assinadoEm!, nome: 'Aluno Teste da Silva', cpf: null, ip: '203.0.113.7', agente: 'Navegador de teste' }
     : null,
@@ -139,7 +140,7 @@ export const resumoDoAluno = (r: ContratoResumo): ContratoDoAlunoResumo => ({
 export const detalheDoAluno = (r: ContratoResumo, paginasPdf: number | null = null): ContratoDoAlunoDetalhe => {
   const d = detalheDoContrato(r, paginasPdf);
   return {
-    ...resumoDoAluno(r), texto: d.texto, paginasPdf, sha256: d.sha256,
+    ...resumoDoAluno(r), texto: d.texto, formato: d.formato, paginasPdf, sha256: d.sha256,
     assinatura: d.assinatura ? { assinadoEm: d.assinatura.assinadoEm, nome: d.assinatura.nome } : null,
   };
 };
