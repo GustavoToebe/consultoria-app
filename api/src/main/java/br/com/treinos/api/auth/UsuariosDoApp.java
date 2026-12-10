@@ -1,6 +1,8 @@
 package br.com.treinos.api.auth;
 
 import br.com.plataforma.comum.auth.UsuariosDaAutenticacao;
+import br.com.treinos.api.integracao.SuporteRepositorio;
+import br.com.treinos.api.security.SessaoDeSuporte;
 import br.com.treinos.api.web.Emails;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +18,11 @@ import java.util.UUID;
 public class UsuariosDoApp implements UsuariosDaAutenticacao {
 
     private final UsuarioRepository usuarios;
+    private final SuporteRepositorio suportes;
 
-    public UsuariosDoApp(UsuarioRepository usuarios) {
+    public UsuariosDoApp(UsuarioRepository usuarios, SuporteRepositorio suportes) {
         this.usuarios = usuarios;
+        this.suportes = suportes;
     }
 
     /**
@@ -37,6 +41,19 @@ public class UsuariosDoApp implements UsuariosDaAutenticacao {
     public Optional<Long> versaoDeCredenciais(String sujeito) {
         try {
             return usuarios.findById(UUID.fromString(sujeito)).filter(Usuario::isAtivo).map(Usuario::getCredenciaisVersao);
+        } catch (IllegalArgumentException sujeitoQueNaoEUuid) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Token de suporte da Central: o sujeito é o id do código de uso único. "Ainda não usado" não serve; vale o código trocado há
+     * menos que a validade da sessão e não encerrado pelo "Sair" ({@link SessaoDeSuporte}).
+     */
+    @Override
+    public Optional<Long> versaoDeSuporte(String sujeito) {
+        try {
+            return suportes.ativa(UUID.fromString(sujeito), SessaoDeSuporte.VALIDADE).map(s -> SessaoDeSuporte.VERSAO);
         } catch (IllegalArgumentException sujeitoQueNaoEUuid) {
             return Optional.empty();
         }

@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Suporte da Central (código de uso único, sessão só leitura de 30 min, faixa "Modo suporte") e relatório de erros 5xx para a Central (V149) | [suporte-e-erros-10-12.md](suporte-e-erros-10-12.md) | branch `feat/suporte-e-erros` (sem commit) | Implementado, aguardando revisão de segurança | 10/12/2026 |
 | Aparência e preferências (09/12): colunas até a base, controles na borda direita, grades regulares e cor de ação personalizada | [aparencia-e-preferencias-09-12.md](aparencia-e-preferencias-09-12.md) | branch `front/marca-cor-fontes` | Pronto (local, sem push) | 09/12/2026 |
 | Sem faixa vazia embaixo das colunas: as 55 telas acusadas pela terceira medida do guarda | [sem-faixa-vazia-colunas-09-12.md](sem-faixa-vazia-colunas-09-12.md) | branch `front/faixa-colunas` | Concluída em 10/12/2026: as 55 telas, guarda completo 592/0 e `COLUNAS_PENDENTES` removido | 09/12/2026 |
 | Marca (09/12): "Personalizada" da tag na cor da marca, oito fontes novas do nome (V144), colunas até a base da linha e terceira medida do guarda (colunas lado a lado) | [marca-cor-e-fontes-09-12.md](marca-cor-e-fontes-09-12.md) | branch `front/marca-cor-fontes` | Entregue no branch, sem push nem PR; V144 entra depois da V143 de outra frente | 09/12/2026 |

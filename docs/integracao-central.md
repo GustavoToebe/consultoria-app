@@ -12,7 +12,7 @@ dados de demonstração.
 | `HmacAssinatura` | Assinatura HMAC-SHA256 do contrato 2.3 (`MÉTODO\nCAMINHO(+query)\nTIMESTAMP\nNONCE\nSHA256(corpo)`). Testada com os dois vetores da 2.5. Biblioteca própria e pequena: o `servirea-comum` exige token do GitHub Packages no build do Docker. |
 | `ChavesDeIntegracao` | Lê as chaves uma vez, na subida; configuração errada derruba a API com mensagem clara. Segredo Base64 de no mínimo 32 bytes, no máximo duas chaves de entrada (troca sem parada). Chave com **três campos** (`id:segredo:PRODUTO`) é recusada: no Saraiva o escopo é da Central. |
 | `IntegracaoSecurityConfig` / `IntegracaoFiltro` | Cadeia própria para `/integracao/**`: sem JWT, sem cookie, sem CSRF, sem sessão. Confere chave, janela de ±300 s, formato, corpo (máx. 1 MiB) e assinatura; só então grava o nonce (tabela `integracao_nonce`, única por chave+nonce). Erros: `401` com `CHAVE_DESCONHECIDA`, `TIMESTAMP_FORA_DA_JANELA`, `ASSINATURA_INVALIDA`, `NONCE_INVALIDO`, `NONCE_REPETIDO`; `503 INTEGRACAO_NAO_CONFIGURADA` se desligada. A autoridade `PERM_INTEGRACAO` só existe para quem passou pelo HMAC; nenhum usuário a tem. |
-| `IntegracaoController` | `GET /integracao/v1/saude`, `GET /recursos`, `POST /instancias` (provisionamento), `GET /instancias/{tenantId}`, `GET /instancias/{tenantId}/consumo` (seção 5.2 deste documento), `PUT /instancias/{tenantId}/direitos`, e `POST /instancias/{tenantId}/convite-administrador` (contrato v1, seção 5.6, obrigatória para todo aplicativo). |
+| `IntegracaoController` | `GET /integracao/v1/saude`, `GET /recursos`, `POST /instancias` (provisionamento), `GET /instancias/{tenantId}`, `GET /instancias/{tenantId}/consumo` (seção 5.2 deste documento), `PUT /instancias/{tenantId}/direitos`, `POST /instancias/{tenantId}/convite-administrador` (contrato v1, seção 5.6, obrigatória para todo aplicativo) e `POST /instancias/{tenantId}/suporte` (seção 5.3 deste documento). |
 | `ProvisionamentoService` | Provisionamento idempotente (seção 3). |
 | `DireitosService` | Webhook e sincronização: só versão **maior** altera o snapshot; reenvio idempotente da mesma versão renova `confirmado_em`; versão inferior é ignorada sem alterar o banco. |
 | `SincronizacaoDireitosService` | `GET /integracao/v1/produtos/{produto}/direitos` na subida (em outra thread), a cada 8 h e a cada 30 min enquanto a última rodada falhou. Nunca lança. |
@@ -184,6 +184,38 @@ contagens, nada de dado pessoal; não altera nada. Uma leitura só (`REPEATABLE_
   `503 INTEGRACAO_NAO_CONFIGURADA` com a integração desligada.
 - Testes: `IntegracaoCentralIntegrationTest` (`consumo*`: JSON igual ao exemplo, outra consultoria não vaza, 404 e 401).
 
+## 5.3. Suporte e relatório de erros (10/12/2026)
+
+Plano: `docs/planos/suporte-e-erros-10-12.md`.
+
+**Código de suporte** (contrato v1, 5.4): `POST /integracao/v1/instancias/{tenantId}/suporte`, mesma autenticação das outras rotas
+(HMAC, nonce, `PERM_INTEGRACAO`). Corpo `{operador:{id,nome,email},motivo}` (nome até 120, e-mail válido até 254, motivo até 500;
+fora disso 422). Resposta `201 {codigo,urlAcesso,expiraEm}` com `Cache-Control: no-store`; `urlAcesso` =
+`${APP_URL}/suporte#codigo=...` (fragmento: o código não vai ao servidor nem ao Referer). Consultoria desconhecida ou sem
+`direitos_locais`: `404 INSTANCIA_NAO_ENCONTRADA`. Instância bloqueada aceita suporte.
+- Tabela `suporte_codigo` (V149): só o SHA-256 do código, operador (nome, e-mail, id), motivo, `expira_em` (2 min), `usado_em`
+  (uso único, consumido num `UPDATE ... RETURNING`) e `encerrado_em`.
+- Troca pública `POST /auth/suporte/trocar {codigo}` (limite por IP `treinos.limites.suporte-ip`, padrão 20 na janela de 10 min do `LimiteTentativas`; inválido, usado ou
+  vencido = o mesmo 404): devolve o `LoginResponse` com o JWT de suporte da biblioteca `plataforma` (`emitirSuporte`): 30 min,
+  **sem refresh nem cookie**. A sessão vale enquanto `usado_em + 30 min` não passou e `encerrado_em` é nulo (conferido a cada
+  requisição). `POST /auth/suporte/sair` encerra.
+- **Só leitura:** em GET/HEAD o suporte tem as permissões `*_LER` não sensíveis do catálogo, sem `DIETA_LER`
+  (`SessaoDeSuporte.PERMISSOES`). Escrita (qualquer método além de GET/HEAD, menos o `/auth/suporte/sair`) é barrada na cadeia de
+  segurança por `SessaoDeSuporte.escritaBarrada` (regra `anyRequest` do `SecurityConfig`): 403 antes da validação do corpo e de
+  qualquer `@PreAuthorize`; mesmo assim, nesses métodos o principal só tem a autoridade `SUPORTE`. Nunca vê outra
+  consultoria (o `TenantContext` vem do código). O `GET /eu` traz `suporte {operadorNome, expiraEm}`.
+- Auditoria: `SUPORTE_INICIADO` e `SUPORTE_ENCERRADO` com `auditoria.suporte_id`; a lista mostra "Suporte — operador (e-mail)" e,
+  na entrada, o motivo (lido da `suporte_codigo`, nunca no log).
+- App web: `/suporte#codigo=` troca o código uma vez, limpa o endereço e abre o treinador com a faixa "Modo suporte — operador";
+  "Sair do suporte" chama o `/auth/suporte/sair`. Nada da sessão fica no aparelho; recarregar a página encerra.
+
+**Relatório de erros** (contrato v1, 6.2): `RelatorioDeErros` (só com `TREINOS_INTEGRACAO_ATIVA=true`) junta as respostas **5xx**
+(nunca 4xx) capturadas por `CapturaDeErrosDeServidor` (interceptor do Spring MVC) numa fila de no máximo 1000; a cada 60 s envia
+lotes de 100 por `POST /integracao/v1/produtos/{produto}/erros`, assinado pelo `CentralClient`. Vai só id, hora, consultoria,
+usuário (id), método, rota pelo **modelo** (`/alunos/{id}`), status, o código da `ApiException` (sem a mensagem, que pode repetir
+texto de provedor) ou só o tipo da exceção inesperada, e o `requestId`: nada de corpo, query, e-mail ou texto livre. Fila cheia descarta; falha no envio só registra WARN e
+descarta o lote (não volta para a fila nem vira erro novo). Erro dentro dos filtros de segurança (antes do MVC) não é capturado.
+
 ## 6. Produção na VPS (Fase 6)
 
 O consultoria-app roda em `https://overtraining.app` (API em `/api`) a partir de imagens do GHCR; o compose, o proxy
@@ -200,7 +232,6 @@ e o `atualizar.sh` estão em `central-api-back/deploy` (`apps/consultoria/`, `pr
 
 ## 7. Fora de escopo (não feito)
 
-- Código de suporte (`/suporte`) e relatório de erros (`/erros`).
 - Aplicar limites e funcionalidades está feito, mas **desligado** (seção 5.1): só vale com `TREINOS_PLANO_APLICAR=true`, depois de
   cadastrar os recursos acima no produto `TREINOS` da Central.
 

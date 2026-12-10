@@ -53,7 +53,11 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só para o treinador: o modo do editor de treino que ele escolheu ({@code SIMPLES} ou {@code AVANCADO}, V137); some quando nunca escolheu (segue o padrão de {@code GET /consultoria}). */
                          String modoDoEditor,
                          /* Há senha definida; o aluno que entra só com o código do e-mail ainda não tem (a Conta oferece "Criar senha" em vez de "Trocar senha"). */
-                         boolean temSenha) {
+                         boolean temSenha,
+                         /* Só na sessão de suporte da Central (só leitura): quem é o operador e até quando a sessão vale; some fora dela. */
+                         SuporteResumo suporte) {
+
+    public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

@@ -16,6 +16,8 @@ public class RegistroAuditoria {
     private String ip;
     @Column(name="user_agent") private String userAgent;
     @Column(name="criado_em") private Instant criadoEm;
+    /** Sessão de suporte da Central em que o evento aconteceu (V149); nulo fora dela. */
+    @Column(name="suporte_id") private UUID suporteId;
     protected RegistroAuditoria() { }
     public UUID getId() { return id; }
     public UUID getUsuarioId() { return usuarioId; }
@@ -26,4 +28,5 @@ public class RegistroAuditoria {
     public Instant getCriadoEm() { return criadoEm; }
     public String getIp() { return ip; }
     public String getUserAgent() { return userAgent; }
+    public UUID getSuporteId() { return suporteId; }
 }

@@ -24,13 +24,21 @@ public class Auditoria {
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
     private final ObjetoDaAuditoria objetos;
-    public Auditoria(AuditoriaGravacao gravacao,AuditoriaRepository eventos,UsuarioRepository usuarios,ConsultoriaRepository consultorias,ObjetoDaAuditoria objetos) {
-        this.gravacao=gravacao;this.eventos=eventos;this.usuarios=usuarios;this.consultorias=consultorias;this.objetos=objetos;
+    private final br.com.treinos.api.integracao.SuporteRepositorio suportes;
+    public Auditoria(AuditoriaGravacao gravacao,AuditoriaRepository eventos,UsuarioRepository usuarios,ConsultoriaRepository consultorias,ObjetoDaAuditoria objetos,
+                     br.com.treinos.api.integracao.SuporteRepositorio suportes) {
+        this.gravacao=gravacao;this.eventos=eventos;this.usuarios=usuarios;this.consultorias=consultorias;this.objetos=objetos;this.suportes=suportes;
     }
     /** Não lê texto de argumentos nem DTOs: resumo é literal fixo da anotação. */
     public void registrar(Auditar evento,Object resultado,Object[] argumentos) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         UUID uid=null;
+        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte()) {
+            UUID id=idDoResultado(resultado);
+            if(id==null && argumentos.length>0 && argumentos[0] instanceof UUID primeiro) id=primeiro;
+            registrarDoSuporte(eu.consultoriaId(),eu.suporteId(),evento.acao(),evento.entidade(),id,evento.resumo());
+            return;
+        }
         if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) uid=eu.usuarioId();
         else if(resultado instanceof Usuario u) uid=u.getId();
         else if(resultado instanceof AuthService.Sessao s) uid=s.usuario().id();
@@ -64,11 +72,24 @@ public class Auditoria {
     }
     public void registrarEvento(String acao,String entidade,UUID id,String resumo) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
-        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) {
+        if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte()) {
+            registrarDoSuporte(eu.consultoriaId(),eu.suporteId(),acao,entidade,id,resumo);
+        } else if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) {
             var autor=usuarios.findById(eu.usuarioId()).filter(u -> u.getConsultoriaId().equals(TenantContext.get()))
                     .orElseThrow(() -> new IllegalStateException("Autor da ação não encontrado."));
             gravar(autor,acao,entidade,id,resumo);
         }
+    }
+    /**
+     * Evento de uma sessão de suporte da Central (V149): o autor é o operador do código (nome, e-mail e motivo ficam em
+     * {@code suporte_codigo}), {@code usuario_id} nulo. Na transação de quem chama.
+     */
+    public void registrarDoSuporte(UUID consultoriaId,UUID suporteId,String acao,String entidade,UUID entidadeId,String resumo) {
+        String ip=null;String agente=null;
+        if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            ip=limitar(attrs.getRequest().getRemoteAddr(),45);agente=limitar(attrs.getRequest().getHeader("User-Agent"),200);
+        }
+        gravacao.gravar(consultoriaId,null,acao,entidade,entidadeId,resumo,ip,agente,suporteId);
     }
     /** Evento sem usuário (conciliação do provedor, tarefa interna): grava com autor nulo, na transação de quem chama. */
     public void registrarDoSistema(UUID consultoriaId,String acao,String entidade,UUID entidadeId,String resumo) {
@@ -119,6 +140,9 @@ public class Auditoria {
         return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(TenantContext.get(),Papel.TREINADOR)
                 .stream().map(u -> new Pessoa(u.getId(),u.getNome())).toList();
     }
+    /** Entrada do operador da Central em suporte; o motivo é lido de {@code suporte_codigo} só na listagem, nunca gravado no resumo. */
+    public static final String SUPORTE_INICIADO="SUPORTE_INICIADO";
+    public static final String SUPORTE_ENCERRADO="SUPORTE_ENCERRADO";
     /** {@code usuarioId=sistema}: os eventos sem autor (do sistema, como a baixa confirmada pela InfinitePay). */
     public static final String SISTEMA = "sistema";
     private static final java.util.regex.Pattern ACAO = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,79}");
@@ -165,11 +189,17 @@ public class Auditoria {
         var nomes=objetos.nomes(registros);
         var itens=new java.util.ArrayList<Evento>(registros.size());
         var autores=new java.util.HashMap<UUID,Autor>();
+        // Sessões de suporte citadas na página: o autor é o operador da Central; a entrada mostra também o motivo.
+        var suportesDaPagina=suportes.daConsultoria(TenantContext.get(),registros.stream().map(RegistroAuditoria::getSuporteId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet()));
         for(int i=0;i<registros.size();i++) {
             var a=registros.get(i);
-            Autor autor=a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
+            var suporte=a.getSuporteId()==null?null:suportesDaPagina.get(a.getSuporteId());
+            Autor autor=suporte!=null?new Autor("Suporte — "+suporte.operadorNome()+" ("+suporte.operadorEmail()+")",null)
+                    :a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
+            String resumo=suporte!=null && SUPORTE_INICIADO.equals(a.getAcao())?a.getResumo()+" Motivo: "+suporte.motivo():a.getResumo();
             itens.add(new Evento(a.getId(),a.getUsuarioId(),autor.nome(),autor.perfil(),a.getAcao(),a.getEntidade(),a.getEntidadeId(),
-                    a.getResumo(),a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent())));
+                    resumo,a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent())));
         }
         return new Pagina(itens,lista.getTotalElements(),Math.max(0,pagina));
     }

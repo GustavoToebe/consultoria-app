@@ -15,12 +15,16 @@ import br.com.treinos.api.auth.dto.OtpDtos.VerificarRequest;
 import br.com.treinos.api.auth.dto.RedefinirSenhaRequest;
 import br.com.treinos.api.auth.dto.RefreshRequest;
 import br.com.treinos.api.security.DestinoCliente;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.NaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -47,6 +51,7 @@ public class AuthController {
     private final RedefinicaoSenhaService redefinicao;
     private final VerificacaoHumana verificacao;
     private final OtpAlunoService otp;
+    private final br.com.treinos.api.integracao.SuporteService suporte;
 
     /** Corpo fixo do pedido de cadastro: o mesmo para e-mail novo, existente, com convite da Central ou limitado. */
     public record CadastroAceito(boolean aceito) {
@@ -56,7 +61,9 @@ public class AuthController {
 
     public AuthController(AuthService authService, CadastroTreinadorService cadastroTreinador,
                           LimiteTentativas limite, SessaoHttp sessaoHttp, Auditoria auditoria,
-                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao, OtpAlunoService otp) {
+                          RedefinicaoSenhaService redefinicao, VerificacaoHumana verificacao, OtpAlunoService otp,
+                          br.com.treinos.api.integracao.SuporteService suporte) {
+        this.suporte = suporte;
         this.otp = otp;
         this.verificacao = verificacao;
         this.redefinicao = redefinicao;
@@ -223,6 +230,32 @@ public class AuthController {
         DestinoCliente cliente = DestinoCliente.de(http);
         authService.sair(sessaoHttp.refreshDoCliente(cliente, corpo == null ? null : corpo.refreshToken(), http).orElse(null));
         sessaoHttp.limpar(cliente, resposta);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Código do link de suporte da Central, só no corpo (nunca no caminho). */
+    public record TrocaDeSuporte(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100) String codigo) {
+        @Override
+        public String toString() {
+            return "TrocaDeSuporte[]";
+        }
+    }
+
+    /**
+     * Contrato v1, 5.4: troca o código de uso único que a Central entregou ao operador pelo JWT de suporte do app (30 minutos,
+     * sem refresh: nenhum cookie nem refresh no corpo, para web e nativo). Limite por IP; código inválido, usado ou vencido: 404.
+     */
+    @PostMapping("/suporte/trocar")
+    public ResponseEntity<LoginResponse> trocarSuporte(@RequestBody @Valid TrocaDeSuporte request, HttpServletRequest http) {
+        limite.suporte(http.getRemoteAddr());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(suporte.trocar(request.codigo()));
+    }
+
+    /** "Sair" do modo suporte: encerra a sessão no servidor (o token deixa de valer) e audita. Só a sessão de suporte chega aqui. */
+    @PostMapping("/suporte/sair")
+    @PreAuthorize("hasAuthority('SUPORTE')")
+    public ResponseEntity<Void> sairDoSuporte(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        suporte.encerrar(eu);
         return ResponseEntity.noContent().build();
     }
 }

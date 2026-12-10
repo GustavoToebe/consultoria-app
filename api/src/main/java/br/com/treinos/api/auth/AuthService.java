@@ -92,6 +92,7 @@ public class AuthService {
     private final br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia;
     private final TransactionTemplate transacao;
     private final TransactionTemplate leitura;
+    private final br.com.treinos.api.integracao.SuporteService suporte;
 
     public AuthService(UsuarioRepository usuarios, ConsultoriaRepository consultorias, AlunoRepository alunos,
                        PasswordEncoder passwordEncoder, Autenticador autenticador, Mfa mfa, EscolhaDeContaRepositorio escolhas,
@@ -114,7 +115,9 @@ public class AuthService {
                        br.com.treinos.api.contratos.TravaPorContrato travaPorContrato,
                        br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao,
                        br.com.treinos.api.treino.CardioProperties cardio,
-                       br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia) {
+                       br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia,
+                       br.com.treinos.api.integracao.SuporteService suporte) {
+        this.suporte = suporte;
         this.ia = ia;
         this.regrasAtencao = regrasAtencao;
         this.cardio = cardio;
@@ -343,6 +346,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public EuResponse eu(UsuarioAutenticado autenticado) {
+        if (autenticado.suporte()) {
+            return euDoSuporte(autenticado);
+        }
         Usuario usuario = usuarios.findById(autenticado.usuarioId())
                 .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
         EuResponse.AlunoResumo aluno = null;
@@ -359,10 +365,33 @@ public class AuthService {
         // Contato da consultoria só vai ao aluno; o treinador o lê em GET /consultoria.
         var contato = usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
                 : java.util.Optional.<br.com.treinos.api.consultoria.Consultoria>empty();
-        return new EuResponse(UsuarioResumo.de(usuario), marca(usuario), aluno, perfil,
+        return montarEu(UsuarioResumo.de(usuario), marca(usuario), aluno, perfil,
                 usuario.getPapel() == Papel.TREINADOR ? permissoes.codigos(usuario) : null,
-                termos.pendente(usuario.getId()), Termos.VERSAO,
-                plano.funcionalidadesLiberadas(usuario.getConsultoriaId()), pagamentos.habilitado(),
+                termos.pendente(usuario.getId()), usuario.getConsultoriaId(), contato,
+                usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null,
+                usuario.temSenha(), null);
+    }
+
+    /**
+     * Sessão de suporte da Central: o operador aparece como "Suporte — nome", com as permissões só de leitura
+     * ({@link br.com.treinos.api.security.SessaoDeSuporte}), sem termos a aceitar nem preferência de conta. A sessão encerrada no
+     * meio da requisição dá 404, como o usuário que sumiu.
+     */
+    private EuResponse euDoSuporte(UsuarioAutenticado autenticado) {
+        var sessao = suporte.sessao(autenticado).orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
+        var marca = consultorias.findById(sessao.consultoriaId()).map(MarcaPublica::de)
+                .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
+        return montarEu(br.com.treinos.api.integracao.SuporteService.usuario(sessao), marca, null, null,
+                br.com.treinos.api.security.SessaoDeSuporte.PERMISSOES, false, sessao.consultoriaId(),
+                java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()));
+    }
+
+    private EuResponse montarEu(UsuarioResumo usuario, MarcaPublica marca, EuResponse.AlunoResumo aluno, EuResponse.PerfilResumo perfil,
+                                java.util.Set<String> codigos, boolean termosPendentes, UUID consultoriaId,
+                                java.util.Optional<br.com.treinos.api.consultoria.Consultoria> contato, String modoDoEditor,
+                                boolean temSenha, EuResponse.SuporteResumo suporteResumo) {
+        return new EuResponse(usuario, marca, aluno, perfil, codigos, termosPendentes, Termos.VERSAO,
+                plano.funcionalidadesLiberadas(consultoriaId), pagamentos.habilitado(),
                 pagamentos.habilitado() && infinitePay.habilitado(), pagamentos.habilitado() && kiwify.habilitado(),
                 pagamentos.habilitado() && asaas.habilitado(),
                 pagamentos.pagarNoIos(), pagamentos.pagarNoAndroid(),
@@ -374,8 +403,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null,
-                usuario.temSenha());
+                modoDoEditor, temSenha, suporteResumo);
     }
 
     /**

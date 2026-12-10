@@ -65,18 +65,20 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.lista-espera-email-dia:3}") int listaEsperaEmailDia,
                      @Value("${treinos.limites.lista-espera-aviso-dia:30}") int listaEsperaAvisoDia,
                      @Value("${treinos.limites.lista-espera-confirmacao-dia:40}") int listaEsperaConfirmacaoDia,
+                     @Value("${treinos.limites.suporte-ip:20}") int suporteIp,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
                      @Value("${plataforma.auth.login.sal:}") String sal) {
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoPaginaIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, otpSemAcessoIpDia,
-                anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia, listaEsperaAvisoDia, listaEsperaConfirmacaoDia);
+                anamneseConsultaIp, anamneseEnvioIp, anamneseFotoIp, listaEsperaIp, listaEsperaEmailDia, listaEsperaAvisoDia, listaEsperaConfirmacaoDia,
+                suporteIp);
         if (cadastroIp < 1 || conviteIp < 1 || refreshIp < 1 || verificacaoIp < 1 || logoIp < 1 || inscricaoIp < 1
                 || inscricaoConsultaIp < 1 || conviteEquipeConsultaIp < 1 || cepIp < 1 || lojaIp < 1 || lojaFotoIp < 1 || marketplaceIp < 1
                 || contratoPublicoIp < 1 || contratoPaginaIp < 1 || contratoCpfIp < 1 || contratoCpfCodigo < 1
                 || cadastroEmailHora < 1 || cadastroDiaTotal < 1 || cadastroConfirmarIp < 1
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || otpSemAcessoIpDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
-                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1
+                || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1 || suporteIp < 1
                 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
@@ -144,6 +146,11 @@ public class LimiteTentativas {
         long agora = clock.millis();
         return contador.tentar(chave("lista-espera-confirmacao-dia", "total"), agora, 86_400_000L).tentativas()
                 <= limites.listaEsperaConfirmacaoDia();
+    }
+
+    /** Troca do código de suporte da Central ({@code /auth/suporte/trocar}): por IP, 429 com {@code Retry-After}. */
+    public void suporte(String ip) {
+        porIp("suporte-ip", ip, limites.suporteIp());
     }
 
     public void convite(String ip) {
@@ -519,6 +526,6 @@ public class LimiteTentativas {
                            int lojaFotoIp, int marketplaceIp, int contratoPublicoIp, int contratoPaginaIp, int contratoCpfIp, int contratoCpfCodigo,
                            int cadastroEmailHora, int cadastroDiaTotal, int cadastroConfirmarIp, int otpIp, int otpEmailHora,
                            int otpEmailErrosDia, int otpSemAcessoIpDia, int anamneseConsultaIp, int anamneseEnvioIp, int anamneseFotoIp, int listaEsperaIp,
-                           int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia) {
+                           int listaEsperaEmailDia, int listaEsperaAvisoDia, int listaEsperaConfirmacaoDia, int suporteIp) {
     }
 }
