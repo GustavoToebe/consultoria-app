@@ -10,7 +10,8 @@ describe('acesso pelo e-mail', () => {
   it('liberado: selo verde e como entra (só código x código ou senha)', () => {
     const a = acessoPorEmail(liberado);
     expect(a).toMatchObject({ situacao: 'LIBERADO', selo: { texto: TEXTO_ACESSO_LIBERADO, tipo: 'sucesso' }, forma: 'SO_CODIGO', podeEnviarAcesso: true });
-    expect(a.nota).toMatch(/Ainda não criou senha/);
+    // 10/12: a falta de senha fica na linha Senha; a nota diz só como entrar.
+    expect(a.nota).toBe('Entra digitando o e-mail e o código de 6 dígitos que chega nele.');
     const c = acessoPorEmail({ ...liberado, temSenhaDefinida: true });
     expect(c.forma).toBe('CODIGO_OU_SENHA');
     expect(c.nota).toMatch(/ou com a senha/);
