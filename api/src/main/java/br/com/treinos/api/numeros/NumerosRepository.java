@@ -81,8 +81,4 @@ public interface NumerosRepository extends Repository<Aluno, UUID> {
     @Query("select new br.com.treinos.api.numeros.ResponsavelDoAluno(a.id, a.responsavelId) from Aluno a "
             + "where a.ativo = true and a.anonimizadoEm is null")
     List<ResponsavelDoAluno> responsaveisDosAlunosAtivos();
-
-    /** Os alunos com atualização enviada e ainda não revisada (o que o treinador tem para revisar); um id por atualização. */
-    @Query("select u.alunoId from Atualizacao u where u.estado = 'ENVIADA'")
-    List<UUID> alunosComAtualizacaoParaRevisar();
 }

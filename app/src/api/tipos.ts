@@ -2122,6 +2122,8 @@ export interface ConfiguracaoDeFotos { habilitado: boolean; maximoPorPergunta: n
 export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' | 'nomeAluno' | 'dataAtualizacao' | 'fase' | 'diasParaData' | 'diasDeAtraso' | 'atrasoAte'> & {
   /** Quantos pontos de atenção a atualização teve no envio; nulo sem permissão ou com a chave desligada (nunca 0 inventado). */
   pontosDeAtencao?: number | null;
+  /** Enviada de uma pasta que não é mais a vigente (só em "Para revisar"); a lista diz "Plano anterior". */
+  pastaAnterior?: boolean;
 };
 /** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
 export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }

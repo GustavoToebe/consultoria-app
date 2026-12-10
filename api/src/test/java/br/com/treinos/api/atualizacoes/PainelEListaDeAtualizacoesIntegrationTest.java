@@ -68,6 +68,12 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
         JsonNode criado = api.post("/alunos", admin, Map.of("nome", nome,
                 "responsavelId", responsavel.path("usuario").path("id").asString()), 200);
         UUID aluno = UUID.fromString(criado.path("id").asString());
+        publicarPasta(aluno, fimDaPasta);
+        return aluno;
+    }
+
+    /** Pasta nova com treino publicado: passa a ser a vigente do aluno (a anterior deixa de ser). */
+    private void publicarPasta(UUID aluno, LocalDate fimDaPasta) throws Exception {
         String pasta = api.post("/alunos/" + aluno + "/pastas", admin,
                 Map.of("titulo", "Período fictício", "inicio", fimDaPasta.minusDays(27), "fim", fimDaPasta), 200)
                 .path("id").asString();
@@ -79,7 +85,6 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
                         plano.path("plano").path("versao").asLong()), 200);
         api.post("/planos-treino/" + id + "/publicar", admin,
                 Map.of("versao", salvo.path("plano").path("versao").asLong(), "confirmarAvisos", true), 200);
-        return aluno;
     }
 
     /** Aluno (com acesso) cuja pasta vigente vem só da dieta publicada (sem treino ativo). */
@@ -292,5 +297,80 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
         JsonNode item = itemDaLista(sem, aluno);
         assertThat(item.path("atualizacao").isNull()).isTrue();
         assertThat(itemDaLista(admin, aluno).path("atualizacao").path("fase").asString()).isEqualTo("ATRASADA");
+    }
+
+    /** "Para revisar" somando a equipe e os sem responsável, como o cartão dos Números. */
+    private long nosNumeros(JsonNode quem) throws Exception {
+        JsonNode n = api.get("/numeros", quem, 200);
+        long soma = n.path("semResponsavel").path("atualizacoesParaRevisar").asLong();
+        for (JsonNode l : n.path("equipe")) soma += l.path("atualizacoesParaRevisar").asLong();
+        return soma;
+    }
+
+    private List<String> alunosParaRevisar(JsonNode quem) throws Exception {
+        List<String> nomes = new java.util.ArrayList<>();
+        api.get("/alunos?atualizacao=ENVIADA&tamanho=100", quem, 200).path("itens").forEach(i -> nomes.add(i.path("nome").asString()));
+        return nomes;
+    }
+
+    /**
+     * Uma regra só para "Para revisar" (10/12): a ENVIADA de pasta anterior entra na fila (com {@code pastaAnterior}), nas
+     * contagens, no painel (o número do menu), no filtro da lista de alunos e bate com os Números; marcada como revisada, sai
+     * de todos. Outra consultoria e o membro travado em outros alunos não a veem.
+     */
+    @Test
+    void enviadaDePastaAnteriorEntraEmParaRevisarEmTudoAteSerRevisada() throws Exception {
+        UUID anterior = alunoDe(membro, "Aluno com envio anterior", hoje);
+        enviar(loginDoAluno(anterior));
+        publicarPasta(anterior, hoje.plusDays(28));
+        enviar(loginDoAluno(alunoDe(admin, "Aluno com envio vigente", hoje)));
+        alunoDe(admin, "Aluno atrasado sem envio", hoje.minusDays(2));
+
+        JsonNode pagina = api.get("/atualizacoes/pagina?situacao=PARA_REVISAR", admin, 200);
+        assertThat(pagina.path("total").asLong()).isEqualTo(2);
+        Map<String, JsonNode> porNome = new java.util.HashMap<>();
+        pagina.path("itens").forEach(i -> porNome.put(i.path("nomeAluno").asString(), i));
+        JsonNode itemAnterior = porNome.get("Aluno com envio anterior");
+        assertThat(itemAnterior.path("pastaAnterior").asBoolean()).isTrue();
+        assertThat(itemAnterior.path("fase").asString()).isEqualTo("ENVIADA");
+        assertThat(porNome.get("Aluno com envio vigente").path("pastaAnterior").asBoolean()).isFalse();
+        assertThat(api.get("/atualizacoes/contagens", admin, 200).path("PARA_REVISAR").asLong()).isEqualTo(2);
+        assertThat(noPainel(admin, "PARA_REVISAR", false)).isEqualTo(2);
+        assertThat(nosNumeros(admin)).isEqualTo(2);
+        assertThat(alunosParaRevisar(admin)).containsExactlyInAnyOrder("Aluno com envio anterior", "Aluno com envio vigente");
+        // Na lista de alunos a situação mostrada é a da pendente (para o grupo e o selo baterem com o filtro).
+        assertThat(itemDaLista(admin, anterior).path("atualizacao").path("id").asString()).isEqualTo(itemAnterior.path("id").asString());
+        // A anterior não muda as outras abas: a pasta nova ainda está longe; só o atrasado sem envio é atrasada.
+        assertThat(naLista(admin, "ATRASADAS", false)).isEqualTo(1);
+        assertThat(naLista(admin, "PROXIMAS", false)).isZero();
+        // "Meus alunos" do membro: só a dele, igual na lista, nas contagens e no painel.
+        assertThat(naLista(membro, "PARA_REVISAR", true)).isEqualTo(1);
+        assertThat(noPainel(membro, "PARA_REVISAR", true)).isEqualTo(1);
+        assertThat(api.get("/atualizacoes/contagens?meus=true", membro, 200).path("PARA_REVISAR").asLong()).isEqualTo(1);
+
+        // Isolamento: outra consultoria não vê nem conta; o membro travado nos próprios alunos não vê a do outro responsável.
+        JsonNode outra = api.novoTreinador();
+        assertThat(naLista(outra, "PARA_REVISAR", false)).isZero();
+        assertThat(nosNumeros(outra)).isZero();
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado fictício", "soAlunosProprios", true,
+                "permissoes", Set.of("PAINEL_VER", "ALUNO_LER", "ALUNO_SENSIVEL_LER", "ATUALIZACAO_LER")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Travado fictício",
+                "email", ApiDeTeste.emailUnico("travado"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        assertThat(naLista(travado, "PARA_REVISAR", false)).isZero();
+        assertThat(noPainel(travado, "PARA_REVISAR", false)).isZero();
+        assertThat(alunosParaRevisar(travado)).isEmpty();
+        api.get("/atualizacoes/" + itemAnterior.path("id").asString(), travado, 404);
+
+        // Marcada como revisada, sai de todos os lugares de uma vez.
+        api.post("/atualizacoes/" + itemAnterior.path("id").asString() + "/revisar", admin,
+                Map.of("versao", api.get("/atualizacoes/" + itemAnterior.path("id").asString(), admin, 200).path("versao").asLong()), 200);
+        assertThat(naLista(admin, "PARA_REVISAR", false)).isEqualTo(1);
+        assertThat(api.get("/atualizacoes/contagens", admin, 200).path("PARA_REVISAR").asLong()).isEqualTo(1);
+        assertThat(noPainel(admin, "PARA_REVISAR", false)).isEqualTo(1);
+        assertThat(nosNumeros(admin)).isEqualTo(1);
+        assertThat(alunosParaRevisar(admin)).containsExactly("Aluno com envio vigente");
+        assertThat(itemDaLista(admin, anterior).path("atualizacao").path("fase").asString()).isEqualTo("NENHUMA");
     }
 }
