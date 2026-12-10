@@ -1,6 +1,7 @@
 import type { PlanoResumo } from '../api/tipos';
 import {
   agruparProblemasPorPlano,
+  avisoDosOutrosPendentes,
   AVISO_DA_COPIA_DA_PASTA,
   contagemDePendentes,
   mensagemPastaCopiada,
@@ -9,6 +10,7 @@ import {
   motivoParaNaoCopiar,
   motivoParaNaoPublicar,
   notaDoPesoSugerido,
+  outrosPendentesDaPasta,
   planoPendente,
   planosDaPasta,
   podeSugerirPeso,
@@ -393,5 +395,31 @@ describe('publicarPasta: liberação agendada (bloco E)', () => {
       .toBe('“Treino A” segue agendado para 01/12. Sem alteração, não foi publicado de novo: para mudar, use ⋯ › Alterar data de liberação ou Liberar agora no plano.');
     expect(textoDosPuladosAgendados([{ tipo: 'dieta', planoId: 'd' }], planos, HOJE)).toBeNull();
     expect(textoDosPuladosAgendados([{ tipo: 'treino', planoId: 't' }], null, HOJE)).toBeNull();
+  });
+});
+
+describe('publicarPasta: aviso dos outros planos pendentes ao publicar um plano (hotfix 10/12)', () => {
+  it('treino publicado agora e dieta da mesma pasta em rascunho: avisa da dieta', () => {
+    const planos: PlanosDaPasta = { treino: [plano('t', 'Treino 1')], dieta: [plano('d', 'Dieta 1')], mobilidade: [] };
+    expect(outrosPendentesDaPasta(planos, 't')).toEqual(['dieta']);
+    expect(avisoDosOutrosPendentes(['dieta'])).toBe(
+      'Nesta pasta, a dieta também tem alterações que o aluno ainda não vê. Publicar só este plano não as manda; para mandar tudo, abra a pasta e use “Publicar tudo”.');
+  });
+
+  it('alteração não publicada conta; publicado sem alteração, o próprio plano e tipo desconhecido não', () => {
+    const planos: PlanosDaPasta = {
+      treino: [plano('t', 'Treino 1'), alteradoDepois('t2', 'Treino 2')],
+      dieta: [publicadoSemAlteracao('d', 'Dieta 1')],
+      mobilidade: null,
+    };
+    expect(outrosPendentesDaPasta(planos, 't')).toEqual(['treino']);
+    expect(outrosPendentesDaPasta({ ...planos, treino: [plano('t', 'Treino 1')] }, 't')).toEqual([]);
+    expect(avisoDosOutrosPendentes([])).toBeNull();
+  });
+
+  it('dois tipos pendentes: os dois no plural, na ordem treino, dieta, mobilidade', () => {
+    const planos: PlanosDaPasta = { treino: [plano('t', 'T')], dieta: [plano('d', 'D')], mobilidade: [alteradoDepois('m', 'M')] };
+    expect(outrosPendentesDaPasta(planos, 't')).toEqual(['dieta', 'mobilidade']);
+    expect(avisoDosOutrosPendentes(['dieta', 'mobilidade'])).toMatch(/^Nesta pasta, a dieta e a mobilidade também têm /);
   });
 });

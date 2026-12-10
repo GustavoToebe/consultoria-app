@@ -324,7 +324,7 @@ for (const largura of [390, 1280]) {
         const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }], extras: replicar });
         await abrirAcao(page, 'Copiar para outro período');
         const folha = page.getByRole('dialog', { name: 'Copiar para outro período' });
-        await expect(folha.getByText(/cópia dos treinos, das dietas e da mobilidade publicados/)).toBeVisible();
+        await expect(folha.getByText(/cópia dos treinos, das dietas e da mobilidade de .* como estão no editor/)).toBeVisible();
         const caixa = folha.getByRole('checkbox', { name: 'Finalizar a pasta atual' });
         await expect(caixa).toBeChecked();
         await expect(folha.getByText('A pasta atual passa a constar como concluída. O aluno só passa a ver os planos novos quando você publicar.')).toBeVisible();

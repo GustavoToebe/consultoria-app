@@ -49,6 +49,22 @@ function juntar(tipos: readonly TipoPlano[]): string {
 }
 
 /**
+ * Publicar UM plano pelo editor (hotfix de 10/12): os tipos dos OUTROS planos da mesma pasta que o aluno ainda não recebe
+ * (rascunho nunca publicado ou alteração não publicada). Tipo que não chegou (`null`) não entra. Ordem: treino, dieta,
+ * mobilidade, sem repetir.
+ */
+export function outrosPendentesDaPasta(planos: PlanosDaPasta, planoId: string): TipoPlano[] {
+  return TIPOS_DA_PASTA.filter((t) => (planos[t] ?? []).some((p) => p.id !== planoId && planoPendente(p)));
+}
+
+/** O aviso da Folha de publicar quando há outro plano pendente na pasta; nada pendente = `null`. */
+export function avisoDosOutrosPendentes(tipos: readonly TipoPlano[]): string | null {
+  if (!tipos.length) return null;
+  return `Nesta pasta, ${juntar(tipos)} também ${tipos.length > 1 ? 'têm' : 'tem'} alterações que o aluno ainda não vê. `
+    + 'Publicar só este plano não as manda; para mandar tudo, abra a pasta e use “Publicar tudo”.';
+}
+
+/**
  * Motivo do "Publicar tudo" desabilitado: falta a permissão de publicar de um tipo **que tem alteração** (tipo sem
  * alteração não pede permissão). `null` = liberado. Tipo que a pessoa não lê fica desconhecido e não trava: o servidor
  * decide (403).
