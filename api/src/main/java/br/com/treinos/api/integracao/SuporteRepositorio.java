@@ -64,14 +64,21 @@ public class SuporteRepositorio {
 
     /**
      * Id do usuário técnico "Suporte da Central" da consultoria, criado na primeira troca (V149). Sem senha (o CHECK do banco
-     * garante), perfil Administrador pelo gatilho {@code usuario_perfil_inicial}, e-mail {@code .invalid} (não roteável). Sem
-     * corrida: o índice parcial {@code ux_usuario_tecnico} deixa um por consultoria; a troca concorrente espera a outra e reaproveita.
+     * garante), perfil Administrador pelo gatilho {@code usuario_perfil_inicial}, e-mail {@code .invalid} com um uuid novo (não
+     * roteável e sem como colidir com o de um usuário comum). Sem corrida: o índice parcial {@code ux_usuario_tecnico} deixa um por
+     * consultoria; a troca concorrente espera a outra, não insere nada e lê o que ela criou.
      */
     public UUID usuarioTecnico(UUID consultoriaId) {
+        String busca = "select id from usuario where consultoria_id = ? and tecnico";
+        var existente = jdbc.query(busca, (rs, n) -> rs.getObject(1, UUID.class), consultoriaId).stream().findFirst();
+        if (existente.isPresent()) {
+            return existente.get();
+        }
+        UUID id = UUID.randomUUID();
         jdbc.update("insert into usuario(id, consultoria_id, email, nome, papel, tecnico) values (?, ?, ?, ?, 'TREINADOR', true) "
-                        + "on conflict do nothing", // qualquer índice único: o parcial do técnico e o do e-mail na consultoria
-                UUID.randomUUID(), consultoriaId, "suporte+" + consultoriaId + "@central.invalid", NOME_DO_TECNICO);
-        return jdbc.queryForObject("select id from usuario where consultoria_id = ? and tecnico", UUID.class, consultoriaId);
+                        + "on conflict (consultoria_id) where tecnico do nothing",
+                id, consultoriaId, "suporte+" + UUID.randomUUID() + "@central.invalid", NOME_DO_TECNICO);
+        return jdbc.queryForObject(busca, UUID.class, consultoriaId);
     }
 
     /** Nome do usuário técnico: é o que aparece em "criado por" e "responsável" das ações feitas em suporte. */

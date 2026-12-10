@@ -229,6 +229,13 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         return jdbc.queryForObject("select id from usuario where consultoria_id = ? and tecnico", UUID.class, tenant);
     }
 
+    /** Como {@link #status}, com o caminho exatamente como vai (sem o MockMvc recodificar o {@code %}). */
+    private int statusCru(String metodo, String caminho, JsonNode login) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(metodo), java.net.URI.create(caminho))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus();
+    }
+
     private int status(String metodo, String caminho, JsonNode login) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(metodo), caminho)
                 .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))
@@ -387,10 +394,30 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         for (String[] rota : List.of(new String[]{"PUT", "/eu"}, new String[]{"PUT", "/eu/senha"}, new String[]{"PUT", "/eu/modo-do-editor"},
                 new String[]{"POST", "/eu/senha/codigo"}, new String[]{"POST", "/eu/mfa/preparar"}, new String[]{"PUT", "/eu/push-token"},
                 new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
-                new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"})) {
+                new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"},
+                // Equipe: nada de convite, membro ou perfil (senão o operador criaria um Administrador permanente para si).
+                new String[]{"POST", "/usuarios/convites"}, new String[]{"PUT", "/usuarios/" + i.admin().path("usuario").path("id").asString()},
+                new String[]{"POST", "/perfis"},
+                // Sensíveis, barrados até decisão (SessaoDeSuporte.SENSIVEIS): um de cada grupo.
+                new String[]{"PUT", "/financeiro/formas-de-recebimento"}, new String[]{"PUT", "/financeiro/overtraining-pay"},
+                new String[]{"PUT", "/financeiro/recebimento-online"}, new String[]{"PUT", "/financeiro/kiwify"},
+                new String[]{"PUT", "/whatsapp/conexao"}, new String[]{"PUT", "/alunos/" + aluno + "/acesso"},
+                new String[]{"PUT", "/alunos/" + aluno + "/acesso/email"}, new String[]{"POST", "/alunos/" + aluno + "/convite"})) {
             assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
         }
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
+
+        // Caminho codificado chega ao mesmo controller (o Spring MVC decodifica) e a barreira o casa do mesmo jeito.
+        assertThat(statusCru("PUT", "/%65u/modo-do-editor", i.admin())).isEqualTo(statusCru("PUT", "/eu/modo-do-editor", i.admin()));
+        assertThat(statusCru("PUT", "/%65u/push-token", sessao)).isEqualTo(403);
+        assertThat(statusCru("POST", "/usuarios/%63onvites", sessao)).isEqualTo(403);
+
+        // O técnico nunca é responsável, nem escolhido pelo id.
+        api.post("/alunos", i.admin(), Map.of("nome", "Aluno Escolhido", "responsavelId", tecnico(i.tenant())), 404);
+
+        // Toda escrita do suporte fica na auditoria com método, rota pelo modelo e status, sem corpo nem ids.
+        assertThat(jdbc.queryForList("select resumo from auditoria where consultoria_id = ? and acao = 'SUPORTE_ESCRITA' and suporte_id is not null",
+                String.class, i.tenant())).contains("POST /alunos → 200", "PUT /alunos/{id} → 404").noneMatch(r -> r.contains(aluno.toString()));
     }
 
     @Test

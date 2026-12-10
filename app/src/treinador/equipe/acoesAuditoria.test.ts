@@ -5,7 +5,7 @@ test('aceite dos termos, exportação, anonimização e mobilidade têm rótulo 
 });
 
 test('entrada e saída do suporte da Central têm rótulo no filtro da auditoria', () => {
-  for (const acao of ['SUPORTE_INICIADO', 'SUPORTE_ENCERRADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+  for (const acao of ['SUPORTE_INICIADO', 'SUPORTE_ENCERRADO', 'SUPORTE_ESCRITA']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
 test('ações de convite de equipe têm rótulo no filtro da auditoria', () => {

@@ -42,7 +42,7 @@ public class MembrosDoFiltro {
         if (ids == null || ids.isEmpty()) return;
         UUID consultoria = TenantContext.get();
         Set<UUID> daEquipe = usuarios.findAllById(Set.copyOf(ids)).stream()
-                .filter(u -> consultoria.equals(u.getConsultoriaId()) && (!soEquipe || u.getPapel() == Papel.TREINADOR))
+                .filter(u -> consultoria.equals(u.getConsultoriaId()) && (!soEquipe || (u.getPapel() == Papel.TREINADOR && !u.isTecnico())))
                 .map(br.com.treinos.api.auth.Usuario::getId)
                 .collect(Collectors.toSet());
         if (!daEquipe.containsAll(ids)) throw new NaoEncontradoException(mensagem);

@@ -20,6 +20,16 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     @Query("select count(u) from Usuario u where u.consultoriaId = :consultoriaId and u.papel = :papel and u.ativo = true and u.tecnico = false")
     long countByConsultoriaIdAndPapelAndAtivoTrue(UUID consultoriaId, Papel papel);
 
+    /**
+     * Responsável de aluno criado por quem age: ele mesmo; numa sessão de suporte da Central (ou sem sessão), o primeiro treinador
+     * ativo da equipe, porque o usuário técnico nunca é responsável (D3 do plano do suporte). Nulo se a equipe não tem treinador ativo.
+     */
+    default UUID responsavelDosNovos(UUID consultoriaId, br.com.treinos.api.security.UsuarioAutenticado quemAge) {
+        if (quemAge != null && !quemAge.suporte()) return quemAge.usuarioId();
+        return findByConsultoriaIdAndPapelOrderByNomeAsc(consultoriaId, Papel.TREINADOR).stream()
+                .filter(Usuario::isAtivo).findFirst().map(Usuario::getId).orElse(null);
+    }
+
     /** O usuário técnico "Suporte da Central" da consultoria (V149), se já foi criado. */
     @Query("select u from Usuario u where u.consultoriaId = :consultoriaId and u.tecnico = true")
     Optional<Usuario> tecnicoDa(UUID consultoriaId);

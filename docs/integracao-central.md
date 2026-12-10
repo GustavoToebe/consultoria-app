@@ -202,23 +202,30 @@ fora disso `400 DADOS_INVALIDOS`). Resposta `201 {codigo,urlAcesso,expiraEm}` co
   requisição). `POST /auth/suporte/sair` encerra.
 - **Acesso do dono** (decisão de 10/12: "Precisa alterar também"; contrato: o app audita entrada e ações com o operador e o
   motivo): a primeira troca cria, uma vez só por consultoria, o usuário técnico **"Suporte da Central"** (`usuario.tecnico`, V149;
-  índice parcial `ux_usuario_tecnico`, `insert ... on conflict do nothing`), `TREINADOR` com o perfil Administrador, sem senha (o
-  CHECK `ck_usuario_tecnico` impede), e-mail `suporte+<consultoria>@central.invalid`. O sujeito do JWT continua o id da sessão
+  índice parcial `ux_usuario_tecnico`: busca e, se não houver, `insert ... on conflict do nothing`), `TREINADOR` com o perfil
+  Administrador, sem senha (o CHECK `ck_usuario_tecnico` impede), e-mail `suporte+<uuid novo>@central.invalid` (não colide). O sujeito do JWT continua o id da sessão
   (`suporte_codigo.id`); o filtro resolve no banco, a cada requisição, a sessão e o usuário técnico: o principal tem `usuarioId` =
   técnico, `suporteId` = sessão e as permissões do perfil Administrador (as do dono; as chaves de funcionalidade valem como para
-  ele). A conta não se mexe: escrita em `/auth/**` (menos o `/auth/suporte/sair`), `/eu/**`, `/termos/**` e `/minha-conta/**` (pagar a
-  fatura da Central) dá 403 na cadeia de segurança (`SessaoDeSuporte.contaBarrada`, regra `anyRequest` do `SecurityConfig`). Nunca vê
+  ele). Escrita que o suporte não faz dá 403 na cadeia de segurança (`SessaoDeSuporte.barrada`, regra `anyRequest` do
+  `SecurityConfig`; caminho casado como o Spring MVC, decodificado, pelo `PathPatternRequestMatcher`): `/auth/**` (menos o
+  `/auth/suporte/sair`), `/eu/**`, `/termos/**`, `/minha-conta/**` (fatura da Central), `/usuarios/**` e `/perfis/**` (convite, membro,
+  perfil: senão o operador criaria um Administrador permanente para si) em `CONTA_E_EQUIPE`; e, até o Gustavo decidir, a lista
+  `SENSIVEIS`: formas de recebimento, Overtraining Pay, recebimento online, Kiwify, conexão do WhatsApp, `PUT /alunos/{id}/acesso`,
+  `PUT /alunos/{id}/acesso/email` e `POST /alunos/{id}/convite`. Nunca vê
   outra consultoria (o `TenantContext` vem do código). O `GET /eu` traz o usuário técnico como "Suporte — operador", o perfil
   Administrador e `suporte {operadorNome, expiraEm}`.
 - O usuário técnico não aparece nem conta: equipe, responsáveis, pessoas da auditoria, contagem do perfil, administradores ativos,
   limite de membros (`PlanoDaConsultoria.membrosDaEquipe` e a conciliação `IntegracaoRepositorio.membrosDaEquipe`), números, push,
   importação e fundador do provisionamento o deixam de fora (`UsuarioRepository` com `tecnico = false`); `buscarTodosPorEmail`
   também (login, código por e-mail, redefinição, escolha de conta); o token comum nunca o autentica e a equipe dá 404 ao alterá-lo.
-  Aluno criado em suporte vai ao primeiro treinador da equipe, não ao técnico. "Criado por"/"publicado por" das ações em suporte
+  Responsável nunca é o técnico: os validadores de aluno, agenda, interessado, filtro de membros e o push do financeiro o recusam,
+  e aluno criado em suporte (cadastro ou planilha completa) vai ao primeiro treinador ativo (`UsuarioRepository.responsavelDosNovos`). "Criado por"/"publicado por" das ações em suporte
   mostram "Suporte da Central".
 - Auditoria: `SUPORTE_INICIADO`, `SUPORTE_ENCERRADO` e **toda ação** feita na sessão saem com `usuario_id` = técnico e
   `auditoria.suporte_id` (`AuditoriaGravacao` lê a sessão do contexto de segurança; índice parcial `ix_auditoria_suporte`); a lista
-  mostra "Suporte — operador (e-mail)" e, na entrada, o motivo (lido da `suporte_codigo`, nunca no log).
+  mostra "Suporte — operador (e-mail)" e, na entrada, o motivo (lido da `suporte_codigo`, nunca no log). Além disso, toda escrita da
+  sessão que chega ao MVC grava `SUPORTE_ESCRITA` ("POST /alunos/{id} → 200": método, rota pelo modelo e status; sem corpo, query
+  nem ids) em transação própria depois da resposta (`AuditoriaDaEscritaDoSuporte`); a recusada na cadeia de segurança não grava.
 - App web: `/suporte#codigo=` troca o código uma vez, limpa o endereço e abre o treinador com a faixa "Modo suporte — operador";
   "Sair do suporte" chama o `/auth/suporte/sair`. Nada da sessão fica no aparelho; recarregar a página encerra.
 

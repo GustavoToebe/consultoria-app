@@ -1,17 +1,22 @@
 package br.com.treinos.api.security;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 /**
  * Regras da sessão de suporte da Central (contrato v1, 5.4). O operador entra na consultoria do código, nunca em outra, como o
  * usuário técnico "Suporte da Central" dela (V149): perfil Administrador, as mesmas permissões e funcionalidades do dono, e toda
- * ação vai para a auditoria com o {@code suporte_id} da sessão. A conta do técnico e a do cliente com a Central não se mexem:
- * escrita em {@code /auth/**} (menos o "Sair" do suporte), {@code /eu/**} (nome, senha, MFA, push, preferências), {@code /termos/**}
- * e {@code /minha-conta/**} (pagar a fatura da Central) dá 403 na cadeia de segurança.
+ * ação vai para a auditoria com o {@code suporte_id} da sessão. Algumas escritas nunca são do suporte ({@link #CONTA_E_EQUIPE}) e
+ * outras ficam barradas até decisão ({@link #SENSIVEIS}): 403 na cadeia de segurança, antes da validação do corpo e de qualquer
+ * {@code @PreAuthorize}. O caminho é casado como o Spring MVC o casa ({@link PathPatternRequestMatcher}: decodificado), então
+ * {@code /%65u/...} não escapa de {@code /eu/**}.
  */
 public final class SessaoDeSuporte {
 
@@ -23,24 +28,43 @@ public final class SessaoDeSuporte {
     public static final String AUTORIDADE = "SUPORTE";
     /** Versão gravada no token de suporte (o código não tem versão de credenciais). */
     public static final long VERSAO = 0;
-
-    private static final Set<String> METODOS_DE_LEITURA = Set.of("GET", "HEAD");
     /** A única escrita do suporte em {@code /auth}: encerrar a própria sessão. */
     public static final String SAIR = "/auth/suporte/sair";
 
+    private static final Set<String> METODOS_DE_LEITURA = Set.of("GET", "HEAD", "OPTIONS");
+    private static final PathPatternRequestMatcher.Builder CAMINHO = PathPatternRequestMatcher.withDefaults();
+    private static final RequestMatcher O_SAIR = CAMINHO.matcher(HttpMethod.POST, SAIR);
+
     /**
-     * Barreira na cadeia de segurança, antes de qualquer controller (e da validação do corpo): o suporte não mexe na conta do
-     * usuário técnico nem nas sessões de autenticação.
+     * Nunca pelo suporte: a conta do usuário técnico (nome, senha, MFA, push, termos), as sessões de autenticação, a fatura do cliente
+     * com a Central e a equipe (convite, membros, perfis: senão o operador criaria um Administrador permanente para si).
      */
-    public static boolean contaBarrada(Authentication autenticacao, HttpServletRequest request) {
+    static final List<RequestMatcher> CONTA_E_EQUIPE = List.of(
+            CAMINHO.matcher("/auth/**"), CAMINHO.matcher("/eu"), CAMINHO.matcher("/eu/**"),
+            CAMINHO.matcher("/termos"), CAMINHO.matcher("/termos/**"),
+            CAMINHO.matcher("/minha-conta"), CAMINHO.matcher("/minha-conta/**"),
+            CAMINHO.matcher("/usuarios"), CAMINHO.matcher("/usuarios/**"), CAMINHO.matcher("/perfis"), CAMINHO.matcher("/perfis/**"));
+
+    /**
+     * Dinheiro, WhatsApp e acesso do aluno: barrados até o Gustavo decidir (recomendação da revisão de segurança, 10/12). Para
+     * liberar um grupo ao suporte, tire as linhas dele desta lista (e o caso do teste {@code SuporteDaCentralIntegrationTest}).
+     */
+    static final List<RequestMatcher> SENSIVEIS = List.of(
+            CAMINHO.matcher("/financeiro/formas-de-recebimento"), CAMINHO.matcher("/financeiro/formas-de-recebimento/**"),
+            CAMINHO.matcher("/financeiro/overtraining-pay"), CAMINHO.matcher("/financeiro/overtraining-pay/**"),
+            CAMINHO.matcher("/financeiro/recebimento-online"), CAMINHO.matcher("/financeiro/recebimento-online/**"),
+            CAMINHO.matcher("/financeiro/kiwify"), CAMINHO.matcher("/financeiro/kiwify/**"),
+            CAMINHO.matcher("/whatsapp/conexao"), CAMINHO.matcher("/whatsapp/conexao/**"),
+            CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso"), CAMINHO.matcher(HttpMethod.PUT, "/alunos/{id}/acesso/email"),
+            CAMINHO.matcher(HttpMethod.POST, "/alunos/{id}/convite"));
+
+    /** Escrita que o suporte não faz (qualquer método além de GET, HEAD e OPTIONS; o "Sair" passa). */
+    public static boolean barrada(Authentication autenticacao, HttpServletRequest request) {
         if (!(autenticacao != null && autenticacao.getPrincipal() instanceof UsuarioAutenticado u && u.suporte())
-                || METODOS_DE_LEITURA.contains(request.getMethod())) {
+                || METODOS_DE_LEITURA.contains(request.getMethod()) || O_SAIR.matches(request)) {
             return false;
         }
-        String caminho = request.getRequestURI().substring(request.getContextPath().length());
-        return (caminho.startsWith("/auth/") && !SAIR.equals(caminho))
-                || "/eu".equals(caminho) || caminho.startsWith("/eu/") || "/termos".equals(caminho) || caminho.startsWith("/termos/")
-                || "/minha-conta".equals(caminho) || caminho.startsWith("/minha-conta/");
+        return CONTA_E_EQUIPE.stream().anyMatch(m -> m.matches(request)) || SENSIVEIS.stream().anyMatch(m -> m.matches(request));
     }
 
     private SessaoDeSuporte() {

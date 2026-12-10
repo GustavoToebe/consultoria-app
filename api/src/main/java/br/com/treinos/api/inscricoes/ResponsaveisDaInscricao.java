@@ -35,7 +35,7 @@ class ResponsaveisDaInscricao {
 
     boolean ativo(UUID id) {
         return id != null && usuarios.findById(id).filter(this::daConsultoria)
-                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR).isPresent();
+                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico()).isPresent();
     }
 
     /** Nome de cada usuário da consultoria (para responsável, autor da nota e quem confirmou o pagamento). */
