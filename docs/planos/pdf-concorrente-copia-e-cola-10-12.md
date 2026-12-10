@@ -1,6 +1,6 @@
 # Plano 1 — Copia e cola: trazer o PDF do concorrente direto para o editor (treino e dieta) — 10/12/2026
 
-**Situação:** só plano. Nada disto está no app.
+**Situação (10/12/2026):** treino por colagem **feito** (commit `fcfea15d`, só app: o quarto formato em `importarTreinoDeTexto.ts`, com teste e e2e); "Trazer dieta de PDF" **feito** (rota `ler-dieta`, folha no editor de dieta, testes e e2e; commit `abbf814b`). Pendente: conferência com PDF real e o opcional "Trazer treino de PDF".
 
 ## Objetivo
 

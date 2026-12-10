@@ -1,6 +1,6 @@
 # Plano 2 — Migração: a importação assistida lê os PDFs do concorrente (treino e dieta) — 10/12/2026
 
-**Situação:** só plano. Nada disto está no app.
+**Situação (10/12/2026):** passos 1 a 6 **feitos** no commit `0fb72a77` (borda laranja lida do arquivo, leitor de formato conhecido, roteador sem IA com "Lido por formato conhecido", linha do prompt) e a rota da dieta no commit `abbf814b` (ver "Entrega"). Decisões D4 "Agora", D5 e D6 como recomendadas. **Não verificado:** `mvn verify` (Docker), leitura em produção e superset num PDF real.
 
 ## Objetivo
 
@@ -98,3 +98,13 @@ Formato do treino: [pdf-concorrente-formato-do-treino-10-12.md](pdf-concorrente-
 - **D5:** arquivo com a assinatura pula a IA mesmo com treino e dieta no mesmo PDF? (recomendo: sim)
 - **D6:** superset lido da borda entra como grupo sem descanso preenchido (treinador completa), ou só como aviso?
   (recomendo: grupo, com a pendência de descanso que já existe)
+
+## Entrega (10/12/2026)
+
+| Passo | Commit | Evidência |
+| --- | --- | --- |
+| Treino por colagem (app) | `fcfea15d` | jest do domínio + `e2e/importar-treino-de-texto.spec.ts` |
+| Leitura por formato conhecido na API (treino e dieta), superset pela borda laranja | `0fb72a77` | 166 testes unitários da API + `ArquiteturaTest` 23 |
+| Rota `ler-dieta` + folha "Trazer dieta de PDF" | `abbf814b` | `LerDietaDePdfTest` 5, `dietaDePdf.test.ts` 5, `e2e/dieta-de-pdf.spec.ts` 4; jest completo 752/752; e2e vizinhos 185/185 |
+
+**Não verificado:** `mvn verify` (precisa de Docker/Testcontainers), leitura em produção com PDF real, superset num PDF real (o desenho real da borda laranja pode fragmentar grupos se vier uma linha por linha), formato "Dias" de vários dias, significado do rótulo de variação ("Dieta A"), "Trazer treino de PDF" (opcional, não feito), guias em PDF da Ajuda não regerados.
