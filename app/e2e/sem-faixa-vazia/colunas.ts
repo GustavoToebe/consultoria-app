@@ -116,7 +116,10 @@ export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAc
         const colunas = grupos.filter((g) => g.right - g.left >= colunaMinima);
         if (colunas.length >= 2) {
           const topos = colunas.map((g) => g.filhos.map((f) => f.getBoundingClientRect().top));
-          const alinhado = (t: number, i: number) => topos.every((outros, j) => j === i || outros.some((u) => Math.abs(u - t) <= 2));
+          // A última linha incompleta (o topo mais baixo da coluna, que as colunas já terminadas não têm) não desfaz a grade.
+          const ultimaLinha = (t: number, i: number, outros: number[]) => t === Math.max(...topos[i]) && Math.max(...outros) < t - 2;
+          const alinhado = (t: number, i: number) =>
+            topos.every((outros, j) => j === i || outros.some((u) => Math.abs(u - t) <= 2) || ultimaLinha(t, i, outros));
           const grade = colunas.some((g) => g.filhos.length >= 2) && topos.every((ts, i) => ts.every((t) => alinhado(t, i)));
           if (!grade) {
             const fim = r.bottom - parseFloat(estilo.paddingBottom) - parseFloat(estilo.borderBottomWidth);
