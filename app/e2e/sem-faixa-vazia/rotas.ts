@@ -24,13 +24,8 @@ const COLUNAS_PENDENTES: Record<string, string[]> = {
   'Comunidade · Mural alunos': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Aparência e preferências': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Ajuda': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Financeiro · Recebimento': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Vitrine': [...ambos('2560×1080'), '1920×1080 · recolhido'],
-  'Documentos · Personalizar': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Aparência e preferências': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Config · Metodologias': [...ambos('2560×1080')],
-  'Config · Recebimento online': [...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Config · Homologação e Conta de Repasse': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Ajuda': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
 };
 const MOTIVO_DAS_COLUNAS = 'colunas lado a lado acabam antes da base da linha (medida de 09/12); correção ainda não feita nesta tela';

@@ -286,6 +286,7 @@ const estilos = StyleSheet.create({
   painel: { flexShrink: 0 },
   previas: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   // 32 px entre as folhas (o espaço da sombra das duas); nas pontas elas encostam na área. `flex-start`: começam pelo topo.
-  linhaDasPrevias: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_ENTRE_AS_PREVIAS },
+  // As colunas de prévia esticam até a mais alta: a mesa de cada uma vai até a base (09/12).
+  linhaDasPrevias: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_ENTRE_AS_PREVIAS },
   empilhado: { gap: espaco(4) },
 });
