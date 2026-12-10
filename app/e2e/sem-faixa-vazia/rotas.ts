@@ -11,8 +11,6 @@ const ambos = (resolucao: string) => [`${resolucao} · aberto`, `${resolucao} ·
  * tabela sem reprovar; em qualquer outra, reprova. Cada correção tira a combinação (ou a tela) daqui.
  */
 const COLUNAS_PENDENTES: Record<string, string[]> = {
-  'Aparência e preferências': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Config · Aparência e preferências': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
 };
 const MOTIVO_DAS_COLUNAS = 'colunas lado a lado acabam antes da base da linha (medida de 09/12); correção ainda não feita nesta tela';
 

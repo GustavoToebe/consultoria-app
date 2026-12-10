@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis, diferencasVizinhas } from './alturasDeColunas';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
-import { LARGURA_UTIL_DA_LINHA } from '../src/dominio/arranjoDasPreferencias';
+import { CELULA_DO_TAMANHO } from '../src/dominio/arranjoDasPreferencias';
 
 /**
  * Aparência e preferências (25/11): título igual ao menu, "Restaurar padrão" secundário no cabeçalho com confirmação na tela,
@@ -15,6 +15,9 @@ import { LARGURA_UTIL_DA_LINHA } from '../src/dominio/arranjoDasPreferencias';
  * são do Android e a Vibração do celular: comportamento em `ui/PreferenciasDoTreino.test.tsx`).
  * Sem vazios (28/11): o cartão "Avisos no celular" (regras de atenção ligadas) entra nas colunas como mais uma peça, na mais
  * baixa, e nenhum cartão ocupa a largura toda. Desde 30/11 a coluna de cada peça sai da altura medida (`dominio/pesosMedidos`).
+ * 09/12 (pedido do Gustavo, regras trocadas): as colunas terminam na mesma linha (o último cartão estica), o controle de cada
+ * linha encosta na borda direita do cartão (saiu o teto de 760), as grades são regulares (células da mesma largura; o Tamanho
+ * do texto numa linha quando as cinco cabem), as prévias têm a largura do bloco e a cor de ação ganha a "Personalizada".
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -63,9 +66,14 @@ async function caixa(alvo: Locator) {
 const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 const secao = (page: Page | Locator, titulo: string) => page.getByRole('heading', { name: titulo, level: 2, exact: true });
 
-async function abrirAjustes(page: Page, largura: number, preferencias: object = {}, pushDemorado?: Resposta) {
+async function abrirAjustes(page: Page, largura: number, preferencias: object = {}, pushDemorado?: Resposta, extra: Record<string, Resposta> = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
-  await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)), [TREINADOR.id, preferencias] as const);
+  // Só na primeira abertura da aba: recarregar a página mantém o que a tela gravou.
+  await page.addInitScript(([id, p]) => {
+    if (sessionStorage.getItem('e2e-preferencias-semeadas')) return;
+    localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p));
+    sessionStorage.setItem('e2e-preferencias-semeadas', '1');
+  }, [TREINADOR.id, preferencias] as const);
   // Com as regras de atenção ligadas e quem recebe o aviso, para o cartão "Avisos no celular" entrar nas colunas.
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { unidadeDeCargaHabilitada: true, regrasAtencaoHabilitada: true, permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER'] })),
@@ -73,6 +81,7 @@ async function abrirAjustes(page: Page, largura: number, preferencias: object = 
     // Com ATUALIZACAO_LER o menu busca o ponto das atualizações.
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /eu/preferencias-de-push': pushDemorado ?? { corpo: { atencao: true } },
+    ...extra,
   });
   await page.goto('/treinador/ajustes');
   await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
@@ -81,20 +90,34 @@ async function abrirAjustes(page: Page, largura: number, preferencias: object = 
   return errosDaPagina;
 }
 
-/** Opções de cada grade em linhas pela borda de cima: quantas por linha e onde a linha termina, e a borda direita da grade. */
+/**
+ * Opções de cada grade em linhas pela borda de cima (quantas por linha e onde a linha termina), a largura de cada opção, a
+ * largura e a borda direita da grade.
+ */
 const linhasDaGrade = (grupo: Locator) => grupo.evaluate((g) => {
   const linhas = new Map<number, { n: number; fim: number }>();
+  const larguras: number[] = [];
   for (const r of g.querySelectorAll('[role="radio"]')) {
     const c = r.getBoundingClientRect();
+    larguras.push(c.width);
     const y = Math.round(c.top);
     const chave = [...linhas.keys()].find((k) => Math.abs(k - y) < 3) ?? y;
     const l = linhas.get(chave) ?? { n: 0, fim: 0 };
     linhas.set(chave, { n: l.n + 1, fim: Math.max(l.fim, c.right) });
   }
-  return { direita: g.getBoundingClientRect().right, linhas: [...linhas.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l) };
+  const ordem = [...linhas.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+  const caixa = g.getBoundingClientRect();
+  return { largura: caixa.width, direita: caixa.right, larguras, linhas: ordem.map((l) => l.n), fins: ordem.map((l) => l.fim) };
 });
 
-for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['ESCURO', 'CLARO'] as const) {
+/** Distância da borda direita do controle à borda direita do cartão (o ancestral mais próximo que tem o título h2 dele). */
+const recuoDireito = (controle: Locator) => controle.evaluate((el) => {
+  let c: HTMLElement | null = el.parentElement;
+  while (c && !c.querySelector('h2')) c = c.parentElement;
+  return c ? c.getBoundingClientRect().right - el.getBoundingClientRect().right : -1;
+});
+
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['ESCURO', 'CLARO', 'AREIA'] as const) {
   test(`treinador ${largura} px ${tema.toLowerCase()}: cinco seções, cada nome uma vez, ${COLUNAS[largura]} coluna(s), prévia inerte`, async ({ page }) => {
     const errosDaPagina = await abrirAjustes(page, largura, { tema });
 
@@ -122,16 +145,32 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);
     }
-    // As colunas terminam perto umas das outras, em 2 e em 3 (30/11: em 3440 a diferença ficava em ~90; 01/12: teto 200 com a linha do modo do editor, ~64 px a mais em Treino e dados).
-    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThan(200);
+    // As colunas terminam na mesma linha (09/12: o último cartão de cada uma estica até a base; antes, teto de 200 px).
+    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThanOrEqual(1);
 
-    // Grades de opções equilibradas (30/11): nenhuma linha com uma opção sozinha ao lado de um vão ("Extra", "Rosa").
-    for (const grupo of [page.getByRole('radiogroup', { name: 'Tamanho do texto' }), page.getByRole('radiogroup', { name: 'Cor de ação' }), page.getByRole('group', { name: 'Variações de tom' })]) {
-      const { direita, linhas } = await linhasDaGrade(grupo);
-      const resumoDaGrade = linhas.map((l) => l.n).join(' + ');
-      // Linhas equilibradas (diferem em no máximo 1) e cada uma na largura toda da grade, sem vão à direita.
-      expect(Math.max(...linhas.map((l) => l.n)) - Math.min(...linhas.map((l) => l.n)), resumoDaGrade).toBeLessThanOrEqual(1);
-      for (const l of linhas) expect(direita - l.fim, resumoDaGrade).toBeLessThanOrEqual(2);
+    // Grades regulares (09/12): todas as opções com a mesma largura, sem a linha de baixo mais larga que a de cima.
+    for (const grupo of [page.getByRole('radiogroup', { name: 'Tamanho do texto' }), page.getByRole('group', { name: 'Variações de tom' })]) {
+      const { larguras, linhas } = await linhasDaGrade(grupo);
+      expect(Math.max(...larguras) - Math.min(...larguras), linhas.join(' + ')).toBeLessThanOrEqual(1);
+      // Nenhuma linha com mais opções que a de cima.
+      for (let i = 1; i < linhas.length; i++) expect(linhas[i], linhas.join(' + ')).toBeLessThanOrEqual(linhas[0]);
+    }
+    // Cor de ação (7 com a "Personalizada"): linhas equilibradas (diferem em no máximo 1), cada uma na largura toda da grade,
+    // sem o buraco que a regular deixaria ao lado da última (a regra "sem faixa vazia" dentro da grade).
+    {
+      const { direita, linhas, fins } = await linhasDaGrade(page.getByRole('radiogroup', { name: 'Cor de ação' }));
+      expect(linhas.reduce((a, b) => a + b, 0)).toBe(7);
+      expect(Math.max(...linhas) - Math.min(...linhas), linhas.join(' + ')).toBeLessThanOrEqual(1);
+      for (const fim of fins) expect(direita - fim, linhas.join(' + ')).toBeLessThanOrEqual(2);
+    }
+    // Tamanho do texto: as cinco numa linha quando cabem; senão, nunca 4 + 1.
+    const tamanho = await linhasDaGrade(page.getByRole('radiogroup', { name: 'Tamanho do texto' }));
+    if (tamanho.largura >= 5 * CELULA_DO_TAMANHO + 4 * 8) expect(tamanho.linhas).toEqual([5]);
+    else expect(tamanho.linhas[0]).toBeLessThanOrEqual(3);
+    // Nenhum título de opção cortado nem partido no meio da palavra (uma linha só, inteiro).
+    for (const r of await page.getByRole('radiogroup', { name: 'Tamanho do texto' }).getByRole('radio').all()) {
+      const titulo = r.locator('div[dir="auto"]').first();
+      expect(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).lineHeight)), (await r.getAttribute('aria-label')) ?? '').toBe(true);
     }
     // Tema: as opções lado a lado têm a mesma altura (em 1366 "Padrão da consultoria" quebrava em quatro linhas ao lado do
     // "Escuro"; abaixo de 2 × 240 vira uma por linha).
@@ -143,17 +182,28 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     const indigo = await caixa(page.getByRole('radio', { name: 'Índigo. Padrão' }));
     expect(Math.abs(corDaMarca.height - indigo.height)).toBeLessThanOrEqual(1);
 
-    // Rótulo perto do controle (30/11): a linha de segmento ou interruptor para na largura útil, também na coluna larga.
-    for (const [nome, papel] of [['Contraste', 'radiogroup'], ['Bordas reforçadas', 'switch'], ['Mostrar gráficos', 'switch'], ['Barras de rolagem escuras', 'switch']] as const) {
-      const rotulo = await caixa(page.getByText(nome, { exact: true }));
-      const controle = await caixa(page.getByRole(papel, { name: nome }));
-      expect(controle.x + controle.width - rotulo.x, nome).toBeLessThanOrEqual(LARGURA_UTIL_DA_LINHA + 1);
+    // Controles na borda direita do cartão (09/12, sem teto de largura): o mesmo recuo em todas as linhas e em todos os
+    // cartões, e os interruptores na mesma coluna. No celular o segmento desce para baixo do nome; o interruptor, não.
+    const controles: [string, 'switch' | 'radiogroup'][] = [['Bordas reforçadas', 'switch'], ['Mostrar gráficos', 'switch'], ['Barras de rolagem escuras', 'switch'],
+      ['Avisar quando a atualização de um aluno tiver pontos de atenção', 'switch']];
+    if (largura > 390) controles.push(['Contraste', 'radiogroup'], ['Animações', 'radiogroup'], ['Largura do conteúdo', 'radiogroup'], ['Unidade da carga', 'radiogroup']);
+    const recuos: number[] = [];
+    for (const [nome, papel] of controles) recuos.push(await recuoDireito(page.getByRole(papel, { name: nome, exact: true })));
+    expect(Math.max(...recuos) - Math.min(...recuos), controles.map(([n], i) => `${n}=${recuos[i]}`).join(', ')).toBeLessThanOrEqual(1);
+    expect(Math.min(...recuos)).toBeGreaterThan(0);
+    // Acima do celular, o controle fica AO LADO do nome e da descrição (começa acima da base do bloco de texto), não embaixo.
+    if (largura > 390) for (const [nome, papel] of controles) {
+      const controle = await caixa(page.getByRole(papel, { name: nome, exact: true }));
+      const textos = await caixa(page.getByText(nome, { exact: true }).first().locator('..'));
+      expect(controle.y, `${nome} ao lado do texto`).toBeLessThan(textos.y + textos.height);
+      expect(controle.x, `${nome} à direita do texto`).toBeGreaterThanOrEqual(textos.x + textos.width);
     }
-    // Prévias na largura de um celular, à esquerda da coluna (antes, na largura toda com o conteúdo num canto).
+    // Prévias na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular).
     for (const id of ['previa-do-texto', 'previa-da-acao']) {
       const p = await caixa(page.getByTestId(id));
-      expect(p.width, id).toBeLessThanOrEqual(401);
-      expect(Math.abs(p.x - (await caixa(page.getByRole('radiogroup', { name: id === 'previa-do-texto' ? 'Tamanho do texto' : 'Cor de ação' }))).x), id).toBeLessThanOrEqual(1);
+      const grade = await caixa(page.getByRole('radiogroup', { name: id === 'previa-do-texto' ? 'Tamanho do texto' : 'Cor de ação' }));
+      expect(Math.abs(p.x - grade.x), id).toBeLessThanOrEqual(1);
+      expect(Math.abs(p.width - grade.width), id).toBeLessThanOrEqual(1);
     }
 
     // Cada opção tem o nome escrito uma vez só (o "Variações de tom" também), e nenhum título repete o da seção.
@@ -227,6 +277,98 @@ test('treinador 1280 px: "Prévia do aluno no editor de séries" nasce Automáti
   expect(errosDaPagina).toEqual([]);
 });
 
+/** As preferências gravadas no aparelho (o que a tela salva e o que volta ao recarregar). */
+const gravadas = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}') as Record<string, unknown>, TREINADOR.id);
+const opcao = (page: Page, grupo: string, nome: string) => page.getByRole('radiogroup', { name: grupo, exact: true }).getByRole('radio', { name: nome, exact: true });
+const AVISO = 'Avisar quando a atualização de um aluno tiver pontos de atenção';
+
+for (const largura of [390, 1280]) {
+  test(`treinador ${largura} px: cada preferência muda, fica gravada ao recarregar e "Restaurar padrão" volta tudo, inclusive a cor personalizada`, async ({ page }) => {
+    // O aviso no celular é da conta: a API falsa guarda o que o PUT mandou.
+    let atencao = true;
+    const errosDaPagina = await abrirAjustes(page, largura, {}, async (_p, r) => { await json(r, { atencao }); }, {
+      'PUT /eu/preferencias-de-push': async (p, r) => { atencao = (p.corpo as { atencao: boolean }).atencao; await json(r, { atencao }); },
+    });
+    const botaoDaPrevia = page.getByTestId('previa-da-acao').getByRole('button', { name: 'Adicionar refeição' });
+    const corAntes = await botaoDaPrevia.evaluate((e) => getComputedStyle(e).backgroundColor);
+
+    // Tema e variação de tom.
+    await page.getByRole('radio', { name: 'Claro', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Claro', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio', { name: 'Oceano', exact: true }).click();
+    await expect.poll(async () => (await gravadas(page)).tema).toBe('OCEANO');
+    // Cor de ação pronta e depois a personalizada (o mesmo seletor da tag e da Marca).
+    await page.getByRole('radio', { name: 'Azul', exact: true }).click();
+    await expect.poll(async () => (await gravadas(page)).corDeAcao).toBe('AZUL');
+    const personalizada = page.getByRole('radiogroup', { name: 'Cor de ação' }).getByRole('radio', { name: /^Personalizada/ });
+    await expect(personalizada).toHaveAttribute('aria-checked', 'false');
+    await expect(personalizada).toHaveAttribute('aria-haspopup', 'dialog');
+    await personalizada.click();
+    const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+    const hex = seletor.getByRole('textbox', { name: 'Código HEX' });
+    await hex.fill('#1E3A8A');
+    // A prévia de baixo acompanha a cor em edição, já no tom ajustado para o tema (o mesmo ajuste de contraste das prontas).
+    await expect.poll(() => botaoDaPrevia.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(corAntes);
+    await expect(seletor.getByText(/Neste tema o tom fica um pouco mais/)).toBeVisible();
+    await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
+    await expect(seletor).toBeHidden();
+    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Cor de ação', 'Azul')).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(async () => (await gravadas(page)).corDeAcaoPersonalizada).toBe('#1E3A8A');
+    // Leitura.
+    await opcao(page, 'Tamanho do texto', 'Grande. 125% do original').click();
+    await opcao(page, 'Contraste', 'Alto').click();
+    await page.getByRole('switch', { name: 'Bordas reforçadas' }).click();
+    await opcao(page, 'Animações', 'Reduzir').click();
+    // Layout.
+    await opcao(page, 'Largura do conteúdo', 'Limitada').click();
+    await opcao(page, 'Detalhes abrem', 'No centro').click();
+    // Treino e dados.
+    await opcao(page, 'Cor das séries', 'Cor de ação').click();
+    await opcao(page, PREVIA_NO_EDITOR, 'Sempre aberta').click();
+    await opcao(page, 'Unidade da carga', 'Libras (lb)').click();
+    await page.getByRole('switch', { name: 'Mostrar gráficos' }).click();
+    // Navegador e avisos.
+    await page.getByRole('switch', { name: 'Barras de rolagem escuras' }).click();
+    await page.getByRole('switch', { name: AVISO }).click();
+    await expect.poll(() => atencao).toBe(false);
+    const esperado = { tema: 'OCEANO', corDeAcao: 'AZUL', corDeAcaoPersonalizada: '#1E3A8A', tamanhoTexto: 'GRANDE', contraste: 'ALTO', bordasReforcadas: true, movimento: 'REDUZIDO', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_ABERTA', unidadeDeCarga: 'lb', graficos: false, barrasEscuras: false };
+    await expect.poll(() => gravadas(page)).toMatchObject(esperado);
+
+    // Recarregar: tudo continua escolhido.
+    await page.reload();
+    await expect(secao(page, 'Navegador')).toBeVisible();
+    expect(await gravadas(page)).toMatchObject(esperado);
+    await expect(page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio', { name: 'Oceano', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Tamanho do texto', 'Grande. 125% do original')).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Contraste', 'Alto')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Bordas reforçadas' })).toBeChecked();
+    await expect(opcao(page, 'Animações', 'Reduzir')).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Largura do conteúdo', 'Limitada')).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Detalhes abrem', 'No centro')).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Cor das séries', 'Cor de ação')).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Unidade da carga', 'Libras (lb)')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Mostrar gráficos' })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Barras de rolagem escuras' })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: AVISO })).not.toBeChecked();
+    // Reabrir a "Personalizada" abre o seletor na cor escolhida; Esc fecha sem mudar nada.
+    await page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Cor personalizada' }).getByRole('textbox', { name: 'Código HEX' })).toHaveValue('#1E3A8A');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Cor personalizada' })).toBeHidden();
+
+    // "Restaurar padrão": todas as do aparelho voltam, inclusive a cor personalizada (o aviso é da conta e fica).
+    await page.getByRole('button', { name: 'Restaurar padrão' }).click();
+    await page.getByRole('alertdialog', { name: 'Restaurar as preferências?' }).getByRole('button', { name: 'Restaurar', exact: true }).click();
+    await expect(page.getByText('Preferências restauradas.')).toBeVisible();
+    await expect.poll(() => gravadas(page)).toMatchObject({ tema: 'CONSULTORIA', corDeAcao: 'INDIGO', corDeAcaoPersonalizada: null, tamanhoTexto: 'PADRAO', contraste: 'PADRAO', bordasReforcadas: false, larguraConteudo: 'AUTOMATICA', unidadeDeCarga: 'kg', graficos: true });
+    await expect(opcao(page, 'Cor de ação', 'Índigo. Padrão')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true })).toHaveAttribute('aria-checked', 'false');
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('treinador 1280 px: Restaurar abre a confirmação, Cancelar não muda nada e Restaurar volta ao padrão', async ({ page }) => {
   const errosDaPagina = await abrirAjustes(page, 1280, { contraste: 'ALTO', tema: 'ESCURO' });
   const alto = page.getByRole('radiogroup', { name: 'Contraste' }).getByRole('radio', { name: 'Alto', exact: true });
@@ -287,6 +429,19 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByRole('radio', { name: 'Padrão da consultoria. O tema que o seu treinador escolheu' })).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Adicionar refeição', disabled: true })).toBeVisible();
     await capturar(page, `aluno-${largura}`);
+
+    // A "Personalizada" da cor de ação abre o seletor por cima da folha; Esc fecha só ele, e "Usar" grava.
+    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+    await expect(seletor.getByRole('textbox', { name: 'Código HEX' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(seletor).toBeHidden();
+    await expect(folha).toBeVisible();
+    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#1E3A8A');
+    await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
+    await expect(seletor).toBeHidden();
+    await expect(folha.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
 
     // A confirmação abre por cima da folha e responde ao toque.
     await folha.getByRole('button', { name: 'Restaurar padrão' }).click();

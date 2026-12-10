@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useEstadoDaPermissao } from '../aluno/treinoForaDoApp/permissao';
-import { LARGURA_UTIL_DA_LINHA } from '../dominio/arranjoDasPreferencias';
 import type { Preferencias } from '../dominio/preferencias';
 import type { AvisoDoDescanso, IntensidadeDaVibracao } from '../dominio/treinoForaDoApp';
 import { Switch } from '../components/ui/switch';
@@ -62,7 +61,7 @@ export function PreferenciasDoTreino() {
         motivo={p.notificacaoDoTreino ? null : 'Ligue a notificação do treino para usar.'} />
     ) : null,
     android ? (
-      <View key="aviso" style={estilos.util}>
+      <View key="aviso">
         <LinhaDeConfiguracao nome="Aviso de fim do descanso" descricao="Quando o descanso acaba e o app não está aberto.">
           <Escolha descricao="Aviso de fim do descanso" opcoes={AVISOS} valor={p.avisoDoDescanso} aoMudar={(avisoDoDescanso) => mudar({ avisoDoDescanso })} />
         </LinhaDeConfiguracao>
@@ -75,7 +74,7 @@ export function PreferenciasDoTreino() {
     ) : null,
     // A vibração também vale dentro do app (marcar série, fim do descanso): fica em todo celular, nunca na web.
     celular ? (
-      <View key="vibracao" style={estilos.util}>
+      <View key="vibracao">
         <LinhaDeConfiguracao nome="Vibração"
           descricao={android ? 'Ao marcar série, no fim do descanso e no aviso fora do app.' : 'Ao marcar série e no fim do descanso.'}>
           <Escolha descricao="Vibração" opcoes={VIBRACOES} valor={p.vibracao} aoMudar={(vibracao) => mudar({ vibracao })} />
@@ -97,7 +96,7 @@ function Interruptor({ nome, descricao, valor, aoMudar, motivo }: {
   motivo?: string | null;
 }) {
   return (
-    <View style={estilos.util}>
+    <View>
       <LinhaDeConfiguracao nome={nome} descricao={motivo ? `${descricao} ${motivo}` : descricao} forma="interruptor">
         <Switch checked={valor} onCheckedChange={aoMudar} disabled={!!motivo} accessibilityLabel={nome} accessibilityHint={motivo ?? undefined} />
       </LinhaDeConfiguracao>
@@ -139,7 +138,6 @@ function AvisoDaPermissao({ estado, pedir, abrirConfiguracoes }: ReturnType<type
 }
 
 const estilos = StyleSheet.create({
-  util: { maxWidth: LARGURA_UTIL_DA_LINHA },
   respiro: { paddingVertical: espaco(1.5) },
   aviso: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: 12, padding: espaco(1.5) },
   textoDoAviso: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0 },

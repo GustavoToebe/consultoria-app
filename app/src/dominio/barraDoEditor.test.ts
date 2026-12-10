@@ -1,4 +1,4 @@
-import { dataSemAnoCorrente, infoDoPlano, motivoSemPublicar, quandoPublicado, seloDoEditor } from './barraDoEditor';
+import { dataSemAnoCorrente, infoDoPlano, motivoSemPublicar, periodoDoPlano, quandoPublicado, seloDoEditor, visibilidadeDoPlano } from './barraDoEditor';
 
 const AGORA = new Date(2026, 9, 19, 20, 0);
 
@@ -60,5 +60,23 @@ describe('infoDoPlano', () => {
       .toBe('19/10 a 03/11 (da pasta) · publicado em 19/10 às 18:32');
     expect(infoDoPlano({ inicio: '', fim: '', daPasta: false, publicadoEm: null }, AGORA)).toBe('O aluno ainda não vê');
     expect(infoDoPlano({ inicio: '01/11/2026', fim: '', daPasta: false, publicadoEm: null }, AGORA)).toBe('01/11 a — · o aluno ainda não vê');
+  });
+});
+
+describe('periodoDoPlano e visibilidadeDoPlano (faixa do editor de treino)', () => {
+  it('o período sozinho, com a pasta depois do ponto', () => {
+    expect(periodoDoPlano({ inicio: '08/12/2026', fim: '22/12/2026', daPasta: true }, AGORA)).toBe('08/12 a 22/12 · da pasta');
+    expect(periodoDoPlano({ inicio: '01/11/2026', fim: '', daPasta: false }, AGORA)).toBe('01/11 a —');
+    expect(periodoDoPlano({ inicio: '', fim: '', daPasta: true }, AGORA)).toBe('');
+  });
+
+  it('o que o aluno vê: nunca publicado, agendado, alterado e publicado', () => {
+    const publicadoEm = new Date(2026, 9, 19, 18, 32).toISOString();
+    const base = { versao: 3, alterado: false, publicadoEm, agendado: null };
+    expect(visibilidadeDoPlano({ ...base, versao: 0, publicadoEm: null }, AGORA)).toEqual({ texto: 'O aluno ainda não vê', tipo: 'neutro' });
+    expect(visibilidadeDoPlano({ ...base, alterado: true, agendado: 'Agendado para 30/11' }, AGORA)).toEqual({ texto: 'Publicado v3 · agendado para 30/11', tipo: 'neutro' });
+    expect(visibilidadeDoPlano({ ...base, alterado: true }, AGORA)).toEqual({ texto: 'Alterações não publicadas', tipo: 'neutro' });
+    expect(visibilidadeDoPlano(base, AGORA)).toEqual({ texto: 'Publicado v3 em 19/10 às 18:32', tipo: 'sucesso' });
+    expect(visibilidadeDoPlano({ ...base, publicadoEm: null }, AGORA).texto).toBe('Publicado v3');
   });
 });

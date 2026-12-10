@@ -416,6 +416,27 @@ test('perfil sem nenhum item de Negócio: o grupo some com o título', async ({ 
   await expect(menu(page).getByRole('group', { name: 'Configurações' }).getByRole('link')).toHaveText([/Ajuda/]);
 });
 
+test('PC (1280): Contratos e Layouts aparecem no grupo Negócio com as permissões e destinos certos', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, {
+      permissoes: [...TODAS, 'CONTRATO_LER', 'LAYOUT_LER'],
+      pagamentosHabilitados: true,
+      contratosHabilitados: true,
+    })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+  });
+  await page.goto('/treinador/ajuda');
+  const grupoNegocio = menu(page).getByRole('group', { name: 'Negócio' });
+  await expect(grupoNegocio).toBeVisible();
+  const itensNegocio = await grupoNegocio.getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
+  expect(itensNegocio).toEqual(['Financeiro', 'Interessados', 'Contratos', 'Layouts', 'Números']);
+  await expect(grupoNegocio.getByRole('link', { name: 'Contratos', exact: true })).toHaveAttribute('href', '/treinador/contratos');
+  await expect(grupoNegocio.getByRole('link', { name: 'Layouts', exact: true })).toHaveAttribute('href', '/treinador/layouts');
+  expect(errosDaPagina).toEqual([]);
+});
+
 for (const [largura, altura] of [[900, 720], [768, 1024]] as const) {
   test(`tablet (${largura}): rótulo curto embaixo de cada ícone, sem corte, e grupos separados por fio`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, altura);

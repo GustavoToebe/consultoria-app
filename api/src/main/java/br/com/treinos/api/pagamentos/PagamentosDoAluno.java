@@ -99,7 +99,8 @@ public class PagamentosDoAluno {
     }
 
     /** O que um contrato digital copia da contratação (D10 de {@code contrato-digital}); dado financeiro, nunca em log. */
-    public record DadosParaContrato(String plano, Long valorTotalCentavos, LocalDate inicio, LocalDate fim,
+    public record DadosParaContrato(String plano, String modoCobranca, Long valorTotalCentavos, Long valorPeriodoCentavos,
+                                    Integer diaVencimento, LocalDate inicio, LocalDate fim,
                                     EntradaDoContrato entrada, List<ParcelaDoContrato> parcelas) {
         @Override
         public String toString() {
@@ -142,16 +143,39 @@ public class PagamentosDoAluno {
         }
         EntradaDoContrato entrada = null;
         List<ParcelaDoContrato> parcelas = List.of();
-        if (c.getModoCobranca() == ModoDeCobranca.PARCELADO_FIXO) {
+        if (c.getModoCobranca() == ModoDeCobranca.PARCELADO_FIXO || c.getModoCobranca() == ModoDeCobranca.SALDO_ABERTO) {
             List<CobrancaAluno> vivas = cobrancas.doContrato(c.getId()).stream()
                     .filter(x -> !CobrancaAluno.NAO_COBREM_PERIODO.contains(x.getSituacao())).toList();
             entrada = vivas.stream().filter(x -> x.getTipo() == CobrancaAluno.Tipo.AVULSA).findFirst()
                     .map(x -> new EntradaDoContrato(x.getValorCentavos(), x.getVencimento())).orElse(null);
-            parcelas = vivas.stream().filter(x -> x.getTipo() == CobrancaAluno.Tipo.RENEGOCIACAO)
-                    .sorted(Comparator.comparing(CobrancaAluno::getVencimento).thenComparing(CobrancaAluno::getId))
-                    .map(x -> new ParcelaDoContrato(x.getValorCentavos(), x.getVencimento())).toList();
+            if (c.getModoCobranca() == ModoDeCobranca.PARCELADO_FIXO) {
+                parcelas = vivas.stream().filter(x -> x.getTipo() == CobrancaAluno.Tipo.RENEGOCIACAO)
+                        .sorted(Comparator.comparing(CobrancaAluno::getVencimento).thenComparing(CobrancaAluno::getId))
+                        .map(x -> new ParcelaDoContrato(x.getValorCentavos(), x.getVencimento())).toList();
+            }
         }
-        return new DadosParaContrato(plano, c.fechado() ? c.getValorTotalCentavos() : null, c.getInicio(), fim, entrada, parcelas);
+        Long valorTotalCentavos = c.fechado()
+                ? c.getValorTotalCentavos()
+                : (c.getPeriodicidade() == PeriodoDoPlano.PARCELA_UNICA ? c.getValorCentavos() : null);
+        Long valorPeriodoCentavos = c.recorrente() ? c.getValorCentavos() : null;
+        Integer diaVencimento = c.getDiaVencimento() > 0 ? c.getDiaVencimento() : null;
+        String modoCobranca = modalidadeLegivel(c.getModoCobranca(), c.getPeriodicidade());
+        return new DadosParaContrato(plano, modoCobranca, valorTotalCentavos, valorPeriodoCentavos, diaVencimento,
+                c.getInicio(), fim, entrada, parcelas);
+    }
+
+    static String modalidadeLegivel(ModoDeCobranca modo, PeriodoDoPlano periodicidade) {
+        return switch (modo) {
+            case PARCELADO_FIXO -> "Contrato fechado parcelado";
+            case SALDO_ABERTO -> "Contrato fechado livre";
+            case RECORRENTE -> switch (periodicidade) {
+                case MENSAL -> "Recorrente mensal";
+                case TRIMESTRAL -> "Recorrente trimestral";
+                case SEMESTRAL -> "Recorrente semestral";
+                case ANUAL -> "Recorrente anual";
+                case PARCELA_UNICA -> "Parcela única";
+            };
+        };
     }
 
     /**

@@ -45,13 +45,15 @@ public class ContratoDoAlunoService {
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
     private final ContratoArquivoRepository arquivos;
+    private final RenderizadorPdfContrato renderizadorPdf;
 
     public ContratoDoAlunoService(ContratoAlunoRepository contratos, AlunoRepository alunos, Auditoria auditoria,
-                                  ContratoArquivoRepository arquivos) {
+                                  ContratoArquivoRepository arquivos, RenderizadorPdfContrato renderizadorPdf) {
         this.arquivos = arquivos;
         this.contratos = contratos;
         this.alunos = alunos;
         this.auditoria = auditoria;
+        this.renderizadorPdf = renderizadorPdf;
     }
 
     /** Os pendentes e os assinados, do mais novo ao mais antigo. */
@@ -80,6 +82,11 @@ public class ContratoDoAlunoService {
             throw naoEncontrado();
         }
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoDoAlunoService::naoEncontrado);
+    }
+
+    /** Página do PDF do próprio aluno renderizada em PNG. Sem transação: a espera pela vaga e a renderização não seguram conexão. */
+    public byte[] paginaPdf(UUID alunoId, UUID id, int pagina) {
+        return renderizadorPdf.renderizarPagina(arquivo(alunoId, id), pagina);
     }
 
     /**
@@ -127,11 +134,14 @@ public class ContratoDoAlunoService {
         return detalhe(c);
     }
 
-    private static ContratoDoAlunoDetalhe detalhe(ContratoAluno c) {
+    private ContratoDoAlunoDetalhe detalhe(ContratoAluno c) {
         AssinaturaDoAluno assinatura = c.getSituacao() == Situacao.ASSINADO && c.getApagadoEm() == null
                 ? new AssinaturaDoAluno(c.getAssinadoEm(), c.getAssinanteNome()) : null;
+        Integer paginasPdf = c.getOrigem() == Origem.PDF
+                ? arquivos.findById(c.getId()).map(a -> renderizadorPdf.contarPaginasOuNulo(a.getBytes())).orElse(null)
+                : null;
         return new ContratoDoAlunoDetalhe(c.getId(), c.getTitulo(), c.getOrigem(), c.getSignatario(), c.getSituacao(), c.getPrazoAte(),
-                c.vencido(Instant.now()), c.getGeradoEm(), c.getTexto(), c.getSha256(), assinatura);
+                c.vencido(Instant.now()), c.getGeradoEm(), c.getTexto(), c.getSha256(), paginasPdf, assinatura);
     }
 
     /** Sem caracteres de controle e no tamanho da coluna; ausente vira vazio (a evidência exige a coluna preenchida). */

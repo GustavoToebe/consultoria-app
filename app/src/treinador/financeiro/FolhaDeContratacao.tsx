@@ -14,10 +14,12 @@ import { corpoDoContrato, MODOS_DE_COBRANCA, MOTIVO_PLANO_KIWIFY, traduzirErroDo
 import { hojeEmBrasilia, LIMITES, rotuloDaPeriodicidade, validarContratacao } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { planoPodeTerMinimo, validarMinimoAte } from '../../dominio/saidaDoPlano';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
@@ -26,6 +28,7 @@ import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { OpcaoCartao } from '../../ui/OpcaoCartao';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
@@ -50,15 +53,20 @@ const LARGURA_DO_RESUMO = 320;
  * padrão; ligado, a prévia da API diz quantas mensalidades nascem em aberto e o total. A prévia é refeita a cada mudança do
  * corpo, com espera curta enquanto digita; resposta de um corpo que já mudou é descartada (`useCarregar`).
  */
-export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: {
+export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar, aoGerarContrato }: {
   alunoId: string;
   /** Preenchida = alterar esta contratação; nula = contratar um plano novo. */
   contratacao: ContratacaoResponse | null;
   aoFechar: () => void;
   aoMudar: () => void;
+  /** Quando presente e o usuário marca "Gerar contrato digital após salvar", abre a geração com o id criado. */
+  aoGerarContrato?: (contratacaoId: string) => void;
 }) {
   const { avisar } = useAviso();
   const { cores } = useTema();
+  const { pode, contratosHabilitados } = useSessao();
+  const podeGerarContrato = !contratacao && contratosHabilitados && pode('CONTRATO_ALTERAR') && !!aoGerarContrato;
+  const [gerarContratoDepois, setGerarContratoDepois] = useState(true);
   const planos = useCarregar('planos-comerciais|ficha', () => listarPlanosComerciais(false));
   const [modo, setModo] = useState<ModoDeCobranca>('RECORRENTE');
   const [planoId, setPlanoId] = useState<string | null>(contratacao?.planoComercialId ?? null);
@@ -130,7 +138,16 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
   const previaEmDia = chavePedida !== null && chaveDaPrevia === chavePedida && !previa.carregando;
   const previaCarregando = chavePedida !== null && !previaEmDia;
 
-  const terminar = (texto: string) => { setEnviando(false); ocupado.current = false; avisar(texto, 'sucesso'); aoMudar(); aoFechar(); };
+  const terminar = (texto: string, criada?: ContratacaoResponse) => {
+    setEnviando(false);
+    ocupado.current = false;
+    avisar(texto, 'sucesso');
+    aoMudar();
+    aoFechar();
+    if (podeGerarContrato && gerarContratoDepois && criada && aoGerarContrato) {
+      depoisDeFecharAsFolhas(() => aoGerarContrato(criada.id));
+    }
+  };
   const falhar = (e: unknown) => {
     setEnviando(false);
     ocupado.current = false;
@@ -154,7 +171,7 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
     setErro(null);
     setMensagemDoContrato(null);
     contratarContrato(alunoId, corpoDoFechado).then(
-      () => terminar('Contrato criado.'),
+      (criada) => terminar('Contrato criado.', criada),
       (e: unknown) => {
         if (falhar(e)) return;
         const t = traduzirErroDoContrato(e);
@@ -179,7 +196,7 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
         planoComercialId: planoId, valorCentavos: diferente ? centavos : null, motivoValor, inicio: iso as string, diaVencimento: dia, gerarMesesAnteriores,
       });
     chamada.then(
-      () => terminar(contratacao ? 'Contratação alterada.' : 'Plano contratado.'),
+      (salva) => terminar(contratacao ? 'Contratação alterada.' : 'Plano contratado.', contratacao ? undefined : salva),
       (e: unknown) => {
         if (falhar(e)) return;
         const doMinimo = errosPorCampo(e).minimoAte;
@@ -264,6 +281,13 @@ export function FolhaDeContratacao({ alunoId, contratacao, aoFechar, aoMudar }: 
             aoMudar={(t) => { setMinimoTexto(t); setErroDoMinimoNoServidor(null); }} />
           <Texto variante="pequeno">Até quando vale o tempo mínimo deste aluno. Em branco, a contratação fica sem mínimo.</Texto>
         </View>
+      ) : null}
+      {podeGerarContrato ? (
+        <CaixaSelecao
+          rotulo="Gerar contrato digital após salvar"
+          marcado={gerarContratoDepois}
+          aoMudar={setGerarContratoDepois}
+        />
       ) : null}
       {tentou && problema ? <MensagemErro texto={problema} /> : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}

@@ -24,7 +24,7 @@ export function TelaAjustes() {
   const vePush = useVePushDeAtencao();
   const cartoes = [
     ...(Platform.OS !== 'web' && pode('AGENDA_LER') ? [{ chave: 'lembretes', conteudo: <InterruptorDeLembretesDeCompromisso /> }] : []),
-    ...(vePush ? [{ chave: 'avisos', conteudo: <InterruptorDoPushDeAtencao /> }] : []),
+    ...(vePush ? [{ chave: 'avisos', conteudo: <InterruptorDoPushDeAtencao estica /> }] : []),
   ];
   return (
     <Tela bordas={['top']} folga={width >= LARGURA_MENU_LATERAL ? espaco(3.5) : undefined}>

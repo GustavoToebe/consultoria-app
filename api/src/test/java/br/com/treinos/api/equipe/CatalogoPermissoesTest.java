@@ -105,4 +105,12 @@ class CatalogoPermissoesTest {
                 .containsExactlyInAnyOrder("REGRA_ATENCAO_ALTERAR","ATUALIZACAO_LER","ALUNO_SENSIVEL_LER","ALUNO_LER");
         assertThatThrownBy(() -> CatalogoPermissoes.validar(Set.of("REGRA_ATENCAO_ALTERAR","ALUNO_LER"))).isInstanceOf(BadRequestException.class);
     }
+    @Test void layoutsNaoSaoSensiveisEAlterarDependeDeLer() {
+        assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().startsWith("LAYOUT_"))
+                .extracting(CatalogoPermissoes.Permissao::codigo,CatalogoPermissoes.Permissao::sensivel)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("LAYOUT_LER",false),org.assertj.core.groups.Tuple.tuple("LAYOUT_ALTERAR",false));
+        assertThat(CatalogoPermissoes.validar(CatalogoPermissoes.comDependencias(Set.of("LAYOUT_ALTERAR"))))
+                .containsExactlyInAnyOrder("LAYOUT_ALTERAR","LAYOUT_LER");
+        assertThatThrownBy(() -> CatalogoPermissoes.validar(Set.of("LAYOUT_ALTERAR"))).isInstanceOf(BadRequestException.class);
+    }
 }

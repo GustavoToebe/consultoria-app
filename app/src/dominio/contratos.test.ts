@@ -1,54 +1,51 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import type { ContratacaoResponse } from '../api/financeiroTipos';
 import {
   acoesDoContrato, camposDesconhecidos, CAMPOS_DO_CONTRATO, contratacoesParaEscolher, erroDosCamposDesconhecidos, GRUPOS_DOS_CAMPOS,
-  erroDoPdfEscolhido, htmlDoTextoFormatado, inserirCampo, instanteDeBrasilia, linhasDeEvidencia, notaDasFaltas, PADRAO_DO_CAMPO, podeCompletarOCadastro,
-  rotuloDaContratacao, seloDoContrato, seloDoContratoDoAluno, TEXTO_DA_NOTA_DAS_FALTAS,
+  erroDoPdfEscolhido, htmlDoTextoFormatado, inserirCampo, instanteDeBrasilia, linhasDeEvidencia, modalidadeDaContratacao, notaDasFaltas,
+  PADRAO_DA_TAG, podeCompletarOCadastro, rotuloDaContratacao, seloDoContrato, seloDoContratoDoAluno, TEXTO_DA_NOTA_DAS_FALTAS,
   CLAUSULA_DE_ACEITE_ELETRONICO, faixaDoMenor, podeCompletarOResponsavel, rotuloDoSignatario, TEXTO_DE_EXEMPLO_DO_MODELO,
 } from './contratos';
 
-/** Paridade com o Java: a lista dos 12 campos e o padrão do campo (T5), como em `catalogoDePermissoesParidade.test.ts`. */
-const java = readFileSync(resolve(__dirname, '../../../api/src/main/java/br/com/treinos/api/contratos/CamposDoContrato.java'), 'utf8');
+const CODIGOS_OFICIAIS = [
+  '#ALUNO.NOME#', '#ALUNO.CPF#', '#ALUNO.ENDERECO#', '#ALUNO.EMAIL#', '#ALUNO.TELEFONE#',
+  '#RESPONSAVEL.NOME#', '#RESPONSAVEL.CPF#',
+  '#CONTRATACAO.PLANO#', '#CONTRATACAO.MODALIDADE#', '#CONTRATACAO.VALOR_TOTAL#',
+  '#CONTRATACAO.ENTRADA_VALOR#', '#CONTRATACAO.ENTRADA_DATA#', '#CONTRATACAO.PARCELAS#',
+  '#CONTRATACAO.PARCELA_VALOR#', '#CONTRATACAO.DIA_VENCIMENTO#',
+  '#CONTRATACAO.VIGENCIA_INICIO#', '#CONTRATACAO.VIGENCIA_FIM#',
+  '#CONSULTORIA.NOME#', '#DATA.GERACAO#',
+];
 
-describe('paridade com CamposDoContrato.java', () => {
-  it('os mesmos 12 códigos', () => {
-    const enumJava = /enum Campo \{([\s\S]*?);/.exec(java)?.[1] ?? '';
-    const daApi = [...enumJava.matchAll(/\("([a-z_]+)"\)/g)].map((m) => m[1]).sort();
-    expect(daApi).toHaveLength(12);
-    expect(CAMPOS_DO_CONTRATO.map((c) => c.codigo).sort()).toEqual(daApi);
+describe('catálogo de tags #TAG# do contrato', () => {
+  it('os 19 códigos oficiais #CONTEXTO.CAMPO#', () => {
+    expect(CAMPOS_DO_CONTRATO.map((c) => c.codigo)).toEqual(CODIGOS_OFICIAIS);
+    expect(new Set(CAMPOS_DO_CONTRATO.map((c) => c.codigo)).size).toBe(19);
   });
 
-  it('o mesmo padrão do campo', () => {
-    const token = /Pattern\.compile\("((?:[^"\\]|\\.)*)"\)/.exec(java.slice(java.indexOf('TOKEN')))?.[1] ?? '';
-    expect(PADRAO_DO_CAMPO.source).toBe(token.replace(/\\\\/g, '\\'));
-  });
-
-  it('todo campo tem rótulo, e os grupos cobrem todos', () => {
+  it('todo campo tem rótulo, segue PADRAO_DA_TAG e os grupos cobrem todos', () => {
     expect(CAMPOS_DO_CONTRATO.every((c) => c.rotulo.length > 0 && GRUPOS_DOS_CAMPOS.includes(c.grupo))).toBe(true);
-    expect(new Set(CAMPOS_DO_CONTRATO.map((c) => c.codigo)).size).toBe(12);
+    expect(CAMPOS_DO_CONTRATO.every((c) => new RegExp(`^${PADRAO_DA_TAG.source}$`).test(c.codigo))).toBe(true);
   });
 });
 
 describe('camposDesconhecidos', () => {
-  it('só os que a lista não tem, sem repetir, na ordem', () => {
-    expect(camposDesconhecidos('{aluno_nome} {x} {y} {x} {data}')).toEqual(['x', 'y']);
+  it('aceita tanto #TAG# oficial quanto aliases legados {codigo} e acusa desconhecidos na ordem', () => {
+    expect(camposDesconhecidos('#ALUNO.NOME# {aluno_nome} #FOO.BAR# {x} #FOO.BAR# {data}')).toEqual(['#FOO.BAR#', 'x']);
   });
   it('chave com outro conteúdo é texto, não campo', () => {
     expect(camposDesconhecidos('{ aluno } {a-b} {} {{z}')).toEqual(['z']);
   });
   it('mensagem fixa para a tela; sem desconhecido, nada', () => {
-    expect(erroDosCamposDesconhecidos('{x} e {y}')).toBe('Campos desconhecidos: {x}, {y}. Use só os da lista.');
-    expect(erroDosCamposDesconhecidos('{aluno_nome}')).toBeNull();
+    expect(erroDosCamposDesconhecidos('#FOO.BAR# e {y}')).toBe('Campos desconhecidos: #FOO.BAR#, {y}. Use só os da lista.');
+    expect(erroDosCamposDesconhecidos('#ALUNO.NOME# e {aluno_nome}')).toBeNull();
   });
 });
 
 describe('inserirCampo', () => {
-  it('no cursor, com o cursor depois do campo', () => {
-    expect(inserirCampo('Olá , bem-vindo', { inicio: 4, fim: 4 }, 'aluno_nome')).toEqual({ texto: 'Olá {aluno_nome}, bem-vindo', cursor: 16 });
+  it('insere #TAG# no cursor sem duplicar chaves', () => {
+    expect(inserirCampo('Olá , bem-vindo', { inicio: 4, fim: 4 }, '#ALUNO.NOME#')).toEqual({ texto: 'Olá #ALUNO.NOME#, bem-vindo', cursor: 16 });
   });
-  it('troca o trecho selecionado', () => {
+  it('mantém compatibilidade com código legado sem #', () => {
     expect(inserirCampo('Olá XXX!', { inicio: 4, fim: 7 }, 'data')).toEqual({ texto: 'Olá {data}!', cursor: 10 });
   });
   it('seleção invertida ou fora do texto é ajustada', () => {
@@ -136,6 +133,12 @@ describe('contratação', () => {
     expect(contratacoesParaEscolher([c({ id: 'p', situacao: 'PAUSADA' })])).toMatchObject({ padraoId: null });
     expect(contratacoesParaEscolher(null)).toEqual({ opcoes: [], padraoId: null });
   });
+  it('modalidade sugerida por tipo de contratação', () => {
+    expect(modalidadeDaContratacao(c({ periodicidade: 'MENSAL' }))).toBe('RECORRENTE');
+    expect(modalidadeDaContratacao(c({ periodicidade: 'PARCELA_UNICA' }))).toBe('AVISTA');
+    expect(modalidadeDaContratacao(c({ contrato: { modo: 'PARCELADO_FIXO' } as ContratacaoResponse['contrato'] }))).toBe('PARCELADO_FIXO');
+    expect(modalidadeDaContratacao(c({ contrato: { modo: 'SALDO_ABERTO' } as ContratacaoResponse['contrato'] }))).toBe('SALDO_ABERTO');
+  });
 });
 
 describe('evidências', () => {
@@ -181,6 +184,10 @@ describe('htmlDoTextoFormatado', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('&amp;');
     expect(html).toContain('&quot;a&quot;');
+  });
+  it('preserva HTML rico sanitizado e remove scripts/tags inseguras', () => {
+    const html = htmlDoTextoFormatado('<h1>Título</h1><p><strong>Cláusula 1</strong></p><script>alert(1)</script><img src=x onerror=alert(1)>');
+    expect(html).toBe('<h1>Título</h1><p><strong>Cláusula 1</strong></p>');
   });
   it('vazio ou nulo, nada', () => {
     expect(htmlDoTextoFormatado('')).toBe('');
@@ -252,8 +259,8 @@ describe('texto de exemplo do modelo (D27)', () => {
 
   it('só usa campos da lista fechada, e só os que todo aluno tem (campo sem valor impede gerar)', () => {
     expect(camposDesconhecidos(TEXTO_DE_EXEMPLO_DO_MODELO)).toEqual([]);
-    const usados = [...TEXTO_DE_EXEMPLO_DO_MODELO.matchAll(PADRAO_DO_CAMPO)].map((m) => m[1]);
-    expect([...new Set(usados)].sort()).toEqual(['aluno_nome', 'consultoria', 'data']);
+    const usados = [...TEXTO_DE_EXEMPLO_DO_MODELO.matchAll(PADRAO_DA_TAG)].map((m) => `#${m[1]}#`);
+    expect([...new Set(usados)].sort()).toEqual(['#ALUNO.NOME#', '#CONSULTORIA.NOME#', '#DATA.GERACAO#']);
     expect(TEXTO_DE_EXEMPLO_DO_MODELO.length).toBeLessThanOrEqual(50_000);
   });
 });

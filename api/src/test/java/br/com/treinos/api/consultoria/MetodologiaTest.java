@@ -243,6 +243,15 @@ class MetodologiaTest {
     }
 
     @Test
+    void acimaDaAnteriorEmKgComoPadraoDoTipoEConferido() {
+        assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(comTipos(List.of(
+                tipo("Top", Papel.TRABALHO, Carga.acimaEmKg(new BigDecimal("2.5"), new BigDecimal("5")), null, null)))));
+        recusa(comTipos(List.of(tipo("Top", Papel.TRABALHO, Carga.acimaEmKg(new BigDecimal("5"), new BigDecimal("2")), null, null))),
+                "Carga padrão de Top");
+        recusa(comTipos(List.of(tipo("Top", Papel.TRABALHO, Carga.acimaEmKg(new BigDecimal("2"), null), null, null))), "em kg");
+    }
+
+    @Test
     void esforcoPadraoInformadoPrecisaDeValorValido() {
         recusa(comTipos(List.of(tipo("WS", Papel.TRABALHO, null, new Esforco(null, null), null))), "informe o RIR ou o RPE");
         recusa(comTipos(List.of(tipo("WS", Papel.TRABALHO, null, Esforco.deRir(11), null))), "RIR");

@@ -6,6 +6,7 @@ import { hexDaTag, mesmaCor } from '../dominio/corDaTag';
 import type { Retangulo } from '../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, textoSobre } from '../tema/tokens';
+import { OpcaoCartao } from './OpcaoCartao';
 import { SeletorDeCorPersonalizada } from './SeletorDeCorPersonalizada';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
@@ -25,9 +26,10 @@ export const comTitulo = (dica: string) => (el: View | null) => {
 interface Props {
   /**
    * `pilula`: o botão "Personalizada" ao lado das bolinhas da tag (fora do grupo de rádio dela). `amostra`: a última opção da
-   * grade de cores da Marca, do tamanho das outras (bolinha de 40 com o nome embaixo), e um `radio` do grupo dela.
+   * grade de cores da Marca, do tamanho das outras (bolinha de 40 com o nome embaixo), e um `radio` do grupo dela. `cartao`
+   * (09/12): uma `OpcaoCartao` na grade da cor de ação de Aparência e preferências, com o hex embaixo do nome quando escolhida.
    */
-  forma: 'pilula' | 'amostra';
+  forma: 'pilula' | 'amostra' | 'cartao';
   /** A cor atual: o seletor abre nela. */
   cor: string;
   /** A cor atual é personalizada (nenhuma das prontas): o botão mostra a cor e o ✓. */
@@ -38,7 +40,7 @@ interface Props {
   parado?: boolean;
   /** Fora de uso de verdade: nem o toque. */
   desabilitado?: boolean;
-  /** Na pílula com a cor escolhida: o desenho dela (a bolinha como o chip da tag a pinta). */
+  /** Na pílula e no cartão com a cor escolhida: o desenho dela (a bolinha como o chip da tag ou a opção a pintam). */
   amostraDaCor?: ReactNode;
   /** Cada mudança no seletor aberto (a prévia ao vivo de quem usa); `null` ao fechar. */
   aoPrever?: (hex: string | null) => void;
@@ -85,8 +87,8 @@ export function BotaoCorPersonalizada({ forma, cor, escolhida, area, parado = fa
   };
   const amostra = forma === 'amostra';
   const rotulo = escolhida ? `Cor personalizada: ${hex}${amostra ? '' : ', escolhida'}` : 'Cor personalizada';
+  const guardar = (no: View | null) => { botao.current = no; comTitulo('Escolher qualquer cor')(no); };
   const comum = {
-    ref: (no: View | null) => { botao.current = no; comTitulo('Escolher qualquer cor')(no); },
     accessibilityLabel: rotulo,
     'aria-haspopup': 'dialog' as const,
     'aria-expanded': !!aberto,
@@ -97,9 +99,13 @@ export function BotaoCorPersonalizada({ forma, cor, escolhida, area, parado = fa
 
   return (
     <>
-      {amostra ? (
+      {forma === 'cartao' ? (
+        <OpcaoCartao ref={guardar} abreDialogo={{ aberto: !!aberto }} titulo="Personalizada" descricao={escolhida ? hex : 'Qualquer cor'}
+          selecionada={escolhida} aoEscolher={abrir}
+          amostra={escolhida && amostraDaCor ? amostraDaCor : <View aria-hidden><Pipette size={20} color={cores.texto} strokeWidth={2} /></View>} />
+      ) : amostra ? (
         // Rádio do grupo "Cor da marca" (a personalizada é uma das escolhas), que abre o seletor.
-        <Pressable {...comum} accessibilityRole="radio" aria-checked={escolhida} accessibilityState={{ checked: escolhida, expanded: !!aberto, disabled: parado }}
+        <Pressable ref={guardar} {...comum} accessibilityRole="radio" aria-checked={escolhida} accessibilityState={{ checked: escolhida, expanded: !!aberto, disabled: parado }}
           style={estilos.opcao}>
           {(estado) => (
             <>
@@ -120,7 +126,7 @@ export function BotaoCorPersonalizada({ forma, cor, escolhida, area, parado = fa
           )}
         </Pressable>
       ) : (
-        <Pressable {...comum} accessibilityRole="button" accessibilityState={{ expanded: !!aberto, disabled: parado }}
+        <Pressable ref={guardar} {...comum} accessibilityRole="button" accessibilityState={{ expanded: !!aberto, disabled: parado }}
           style={(estado) => [estilos.pilula, {
             borderColor: escolhida ? cores.texto : cores.bordaCampo,
             borderWidth: escolhida ? 2 : 1,

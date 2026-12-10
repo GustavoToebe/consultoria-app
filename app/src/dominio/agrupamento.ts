@@ -145,7 +145,7 @@ export function textoCarga(c: Carga | null | undefined, nomeDaWs?: string | null
     case 'PERCENTUAL_WS':
       return `${textoDaFaixa(c.percentualMin, c.percentualMax)}${daWs}`;
     case 'ACIMA_DA_ANTERIOR':
-      return textoAcimaDaAnterior(c.percentualMin, c.percentualMax);
+      return textoAcimaDaAnterior(c, unidade);
     case 'CARGA_FIXA':
       return c.valorKg != null ? textoDaCarga(c.valorKg, unidade) : '';
     default:

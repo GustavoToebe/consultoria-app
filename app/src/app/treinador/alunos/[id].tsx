@@ -62,7 +62,9 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
  * Ações raras (inativar, exportar, anonimizar) ficam no menu ⋯ do cabeçalho, fora das abas.
  */
 export default function FichaAluno() {
-  const { id, pastaId, editar, aba: abaPedida, secao } = useLocalSearchParams<{ id: string; pastaId?: string; editar?: string; aba?: string; secao?: string }>();
+  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId } = useLocalSearchParams<{
+    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string;
+  }>();
   const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
   const { confirmar } = useSaidaGuardada();
   const contexto = { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados };
@@ -144,6 +146,19 @@ export default function FichaAluno() {
       depoisDeFecharAsFolhas(() => router.setParams({ aba: valor }));
     });
   };
+  // `?gerarContrato=1` (ex.: vindo de Nova Contratação) abre a geração na aba Contratos e limpa o param do endereço.
+  const [pedidoDeContrato, setPedidoDeContrato] = useState<{ vez: number; contratacaoId: string | null }>({ vez: 0, contratacaoId: null });
+  useEffect(() => {
+    if (gerarContrato !== '1' || aba !== 'contratos') return;
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      setPedidoDeContrato((p) => ({ vez: p.vez + 1, contratacaoId: contratacaoId ?? null }));
+      router.setParams({ gerarContrato: undefined, contratacaoId: undefined });
+    });
+    return () => { vivo = false; };
+  }, [gerarContrato, contratacaoId, aba]);
+
   const [folhaDaFoto, setFolhaDaFoto] = useState(false);
   // Largura da área da ficha, medida no cabeçalho (que existe antes de o aluno chegar): as pilhas do Acompanhamento e da
   // Evolução e as três colunas do Resumo já nascem no arranjo certo, sem montar numa coluna e remontar em duas (o que
@@ -202,9 +217,12 @@ export default function FichaAluno() {
         return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
       case 'planoContratado':
         return <CartaoPlanoContratado key={geracaoFinanceiro} alunoId={a.id} ativo={a.ativo} anonimizado={a.anonimizado} alunoNome={a.nome} telefoneAluno={a.telefone}
-          alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir} esticar={esticar} />;
-      // Contrato digital (tela B): modelos gerados para o aluno assinar no app.
-      case 'contratos': return <CartaoContratos alunoId={a.id} alunoNome={a.nome} dataNascimento={a.dataNascimento} ativo={a.ativo} anonimizado={a.anonimizado} esticar={esticar} />;
+          dataNascimento={a.dataNascimento} alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir} esticar={esticar}
+          aoGerarContrato={(cId) => router.setParams({ aba: 'contratos', gerarContrato: '1', contratacaoId: cId })} />;
+      // Contrato digital (aba Contratos): modelos e PDFs gerados para o aluno assinar.
+      case 'contratos':
+        return <CartaoContratos alunoId={a.id} alunoNome={a.nome} dataNascimento={a.dataNascimento} ativo={a.ativo} anonimizado={a.anonimizado}
+          pedidoDeGeracao={pedidoDeContrato} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
       // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.

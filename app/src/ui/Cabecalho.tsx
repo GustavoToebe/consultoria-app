@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { artigoDaTela } from '../dominio/ajudaDaTela';
+import { escalar } from '../dominio/preferencias';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
 import { mesmaTela } from '../dominio/mesmaTela';
 import { voltarAutomatico } from '../dominio/telas';
@@ -21,6 +22,8 @@ import { Texto } from './Texto';
 export interface PassoDaTrilha {
   rotulo: string;
   href?: Href;
+  /** Navegação própria do clique simples (a pasta do editor: `router.dismissTo` com a guarda); o `href` segue para Ctrl+clique. */
+  aoTocar?: () => void;
 }
 
 interface Props {
@@ -55,15 +58,22 @@ interface Props {
    * (`voltarAutomatico`).
    */
   voltar?: Href;
+  /** O que a seta faz, no lugar do `router.back()` (o editor de treino aberto pela pasta volta à pasta). Só com `voltar`. */
+  aoVoltar?: () => void;
+  /**
+   * Editor de treino (09/12): com a trilha à vista, a seta pequena (32 px) abre a linha da trilha e o título fica sozinho
+   * na linha de baixo, com as `acoes` à direita. Sem a trilha (celular), a seta de sempre, ao lado do título.
+   */
+  setaNaTrilha?: boolean;
 }
 
 /**
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
-export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, acoesNaLinha, mostrarMarca, voltar: voltarPedido }: Props) {
+export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha }: Props) {
   const { marca, offline, usuario } = useSessao();
-  const { cores } = useTema();
+  const { cores, fatorTexto } = useTema();
   const { width } = useWindowDimensions();
   const caminho = usePathname();
   const { confirmar, pendente } = useSaidaGuardada();
@@ -73,51 +83,61 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
   // O aluno tem a barra inferior em qualquer largura; o treinador, só abaixo do menu lateral.
   const comBarraInferior = usuario?.papel === 'ALUNO' || width < LARGURA_MENU_LATERAL;
   const voltar = voltarPedido ?? (voltarAutomatico(caminho, comBarraInferior) as Href | undefined);
-  return (
+  const comTrilha = !!trilha && trilha.length > 1 && width >= LARGURA_MENU_LATERAL;
+  const setaPequena = !!setaNaTrilha && comTrilha;
+  const seta = voltar ? (
+    <IconeBotao
+      Icone={ArrowLeft}
+      rotulo="Voltar"
+      moldura
+      compacto={setaPequena}
+      aoTocar={() => (aoVoltar ? aoVoltar() : confirmar(() => (router.canGoBack() ? router.back() : router.replace(voltar))))}
+    />
+  ) : null;
+  // C1: a trilha é navegação (`<nav aria-label="Trilha">` na web), nunca título: o h1 é só o título da tela.
+  const linhaDaTrilha = trilha && comTrilha ? (
+    <View style={estilos.trilha} role="navigation" aria-label="Trilha">
+      {setaPequena ? <View style={estilos.setaNaTrilha}>{seta}</View> : null}
+      {trilha.map((p, i) => (
+        <View key={`${i}:${p.rotulo}`} style={estilos.passo}>
+          {i > 0 ? <Texto variante="pequeno" accessible={false}>›</Texto> : null}
+          {p.href && i < trilha.length - 1 ? (
+            <Link href={p.href} accessibilityRole="link" style={estilos.alvoPasso}
+              onPress={(e) => {
+                // A mesma tela não sai e não pergunta. Com alteração pendente a trilha pergunta antes; sem, o
+                // link segue como sempre. Ctrl/Cmd+clique abre outra guia, e a guia atual não perde nada.
+                if (p.href && mesmaTela(caminho, p.href)) {
+                  e.preventDefault();
+                  return;
+                }
+                if (p.aoTocar) {
+                  if (deixarParaONavegador(e as unknown as CliqueDoNavegador)) return;
+                  e.preventDefault();
+                  p.aoTocar();
+                  return;
+                }
+                if (!pendente() || !p.href || deixarParaONavegador(e as unknown as CliqueDoNavegador)) return;
+                e.preventDefault();
+                const destino = p.href;
+                confirmar(() => router.navigate(destino));
+              }}>
+              <Texto variante="suave" style={[estilos.link, { color: cores.textoSuave }]}>{p.rotulo}</Texto>
+            </Link>
+          ) : (
+            <Texto variante="suave" style={{ fontFamily: fontes.semi, color: cores.texto }}>{p.rotulo}</Texto>
+          )}
+        </View>
+      ))}
+    </View>
+  ) : null;
+  const linha = (
     // Com o balão aberto, o cabeçalho sobe por cima do que vem depois (cartões e a barra grudada dos editores, z 10).
     <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]}>
       <View style={[estilos.inicio, acoesNaLinha ? estilos.inicioNaLinha : null]}>
-        {voltar ? (
-          <View style={estilos.seta}>
-            <IconeBotao
-              Icone={ArrowLeft}
-              rotulo="Voltar"
-              moldura
-              aoTocar={() => confirmar(() => (router.canGoBack() ? router.back() : router.replace(voltar)))}
-            />
-          </View>
-        ) : null}
+        {seta && !setaPequena ? <View style={estilos.seta}>{seta}</View> : null}
         {antesDoTitulo}
         <View style={estilos.esquerda}>
-          {trilha && trilha.length > 1 && width >= LARGURA_MENU_LATERAL ? (
-            // C1: a trilha é navegação (`<nav aria-label="Trilha">` na web), nunca título: o h1 é só o título da tela.
-            <View style={estilos.trilha} role="navigation" aria-label="Trilha">
-              {trilha.map((p, i) => (
-                <View key={`${i}:${p.rotulo}`} style={estilos.passo}>
-                  {i > 0 ? <Texto variante="pequeno" accessible={false}>›</Texto> : null}
-                  {p.href && i < trilha.length - 1 ? (
-                    <Link href={p.href} accessibilityRole="link" style={estilos.alvoPasso}
-                      onPress={(e) => {
-                        // A mesma tela não sai e não pergunta. Com alteração pendente a trilha pergunta antes; sem, o
-                        // link segue como sempre. Ctrl/Cmd+clique abre outra guia, e a guia atual não perde nada.
-                        if (p.href && mesmaTela(caminho, p.href)) {
-                          e.preventDefault();
-                          return;
-                        }
-                        if (!pendente() || !p.href || deixarParaONavegador(e as unknown as CliqueDoNavegador)) return;
-                        e.preventDefault();
-                        const destino = p.href;
-                        confirmar(() => router.navigate(destino));
-                      }}>
-                      <Texto variante="suave" style={[estilos.link, { color: cores.textoSuave }]}>{p.rotulo}</Texto>
-                    </Link>
-                  ) : (
-                    <Texto variante="suave" style={{ fontFamily: fontes.semi, color: cores.texto }}>{p.rotulo}</Texto>
-                  )}
-                </View>
-              ))}
-            </View>
-          ) : null}
+          {setaPequena ? null : linhaDaTrilha}
           {comMarca ? <MarcaTitulo marca={marca} nivel={titulo ? undefined : 1} /> : null}
           {titulo ? (
             // O h1 é só o título; o ⓘ fica fora dele, na mesma linha. Título longo quebra e o ⓘ segue ao lado.
@@ -133,10 +153,16 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
           {offline && usuario?.papel !== 'ALUNO' ? <View style={estilos.linhaDoSelo}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
         </View>
       </View>
-      {acoes ? <View style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null]}>{acoes}</View> : null}
+      {acoes ? <View style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null, setaPequena ? { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 } : null]}>{acoes}</View> : null}
     </View>
   );
+  if (!setaPequena) return linha;
+  // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
+  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}</View>;
 }
+
+/** Altura da primeira linha do título (`Texto variante="titulo"`), a mesma do `AjudaDoCabecalho`. */
+const LINHA_DO_TITULO = 32;
 
 const estilos = StyleSheet.create({
   cabecalho: {
@@ -149,6 +175,9 @@ const estilos = StyleSheet.create({
   inicio: { flexDirection: 'row', alignItems: 'flex-start', flexShrink: 1, gap: espaco(0.5) },
   // O alvo da seta tem 44 px (moldura de 40 por dentro): a margem a centra na primeira linha do título (30 px).
   seta: { marginRight: espaco(0.5), marginTop: -7 },
+  // A seta pequena abre a linha da trilha: o alvo de 44 encosta no início, e o desenho de 32 alinha com a borda do título.
+  setaNaTrilha: { marginLeft: -6 },
+  empilhado: { gap: espaco(0.5) },
   esquerda: { flexShrink: 1, gap: espaco(0.5) },
   porCima: { zIndex: 11 },
   linhaDoTitulo: { flexDirection: 'row', alignItems: 'flex-start' },

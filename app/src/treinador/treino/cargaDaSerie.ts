@@ -26,7 +26,7 @@ export interface EscolhaDeCargaDoPapel {
 /**
  * As formas de carga do seletor, pelo papel (`modosDeCarga`, binário na série). No Aquecimento da série, "Sem sugestão"
  * é o "% da WS" com os percentuais em branco (fica marcado o "% da WS"). No padrão do tipo (`'padrao'`) todo papel menos
- * o de trabalho oferece também "Sem sugestão". O "% acima da anterior" só aparece no Top set (`codigo` `TOP_SET`, Gustavo
+ * o de trabalho oferece também "Sem sugestão". O "Acima da anterior" só aparece no Top set (`codigo` `TOP_SET`, Gustavo
  * 08/12): uma WS assim deixaria de ser série de trabalho. Uma forma gravada fora da lista continua marcada (nada some da tela).
  */
 export function escolhaDeCargaDoPapel(

@@ -49,7 +49,7 @@ for (const largura of [390, 1280]) {
 }
 
 for (const largura of [390, 1280]) {
-  test(`aluno: Top set em "% acima da anterior" sugere o mínimo da faixa sobre a série anterior (${largura}px)`, async ({ page }) => {
+  test(`aluno: Top set em "Acima da anterior" sugere o mínimo da faixa sobre a série anterior (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const sessoes = sessaoComTopSetEBackOff();
     const top = sessoes[0]!.exercicios[0]!.series[1]!;

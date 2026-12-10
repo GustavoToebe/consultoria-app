@@ -5,6 +5,7 @@ import type { TipoSelo } from '../ui/Selo';
 import { dataEmBrasilia } from './agendaPresencial';
 import { centavosParaTela, dataCurta, dataParaTela } from './formatos';
 import { rotuloDaPeriodicidade } from './financeiro';
+import type { ModalidadeSugeridaContrato } from './modelosDeContratoProntos';
 import { textoFormatado } from './textoFormatado';
 
 /**
@@ -21,42 +22,64 @@ export interface CampoDoContrato {
   grupo: GrupoDoCampo;
 }
 
-/** Os 12 campos, na ordem dos chips do editor (grupo por grupo). */
+/** Os 19 campos oficiais `#CONTEXTO.CAMPO#`, na ordem dos grupos. */
 export const CAMPOS_DO_CONTRATO: readonly CampoDoContrato[] = [
-  { codigo: 'aluno_nome', rotulo: 'Nome do aluno', grupo: 'Aluno' },
-  { codigo: 'aluno_cpf', rotulo: 'CPF do aluno', grupo: 'Aluno' },
-  { codigo: 'aluno_endereco', rotulo: 'Endereço do aluno', grupo: 'Aluno' },
-  { codigo: 'responsavel_nome', rotulo: 'Nome do responsável', grupo: 'Responsável' },
-  { codigo: 'responsavel_cpf', rotulo: 'CPF do responsável', grupo: 'Responsável' },
-  { codigo: 'plano', rotulo: 'Plano', grupo: 'Contratação' },
-  { codigo: 'valor_total', rotulo: 'Valor total', grupo: 'Contratação' },
-  { codigo: 'parcelas', rotulo: 'Parcelas', grupo: 'Contratação' },
-  { codigo: 'vigencia_inicio', rotulo: 'Início da vigência', grupo: 'Contratação' },
-  { codigo: 'vigencia_fim', rotulo: 'Fim da vigência', grupo: 'Contratação' },
-  { codigo: 'consultoria', rotulo: 'Consultoria', grupo: 'Outros' },
-  { codigo: 'data', rotulo: 'Data de geração', grupo: 'Outros' },
+  { codigo: '#ALUNO.NOME#', rotulo: 'Nome do aluno', grupo: 'Aluno' },
+  { codigo: '#ALUNO.CPF#', rotulo: 'CPF do aluno', grupo: 'Aluno' },
+  { codigo: '#ALUNO.ENDERECO#', rotulo: 'Endereço do aluno', grupo: 'Aluno' },
+  { codigo: '#ALUNO.EMAIL#', rotulo: 'E-mail do aluno', grupo: 'Aluno' },
+  { codigo: '#ALUNO.TELEFONE#', rotulo: 'Telefone do aluno', grupo: 'Aluno' },
+  { codigo: '#RESPONSAVEL.NOME#', rotulo: 'Nome do responsável', grupo: 'Responsável' },
+  { codigo: '#RESPONSAVEL.CPF#', rotulo: 'CPF do responsável', grupo: 'Responsável' },
+  { codigo: '#CONTRATACAO.PLANO#', rotulo: 'Plano', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.MODALIDADE#', rotulo: 'Modalidade', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.VALOR_TOTAL#', rotulo: 'Valor total', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.ENTRADA_VALOR#', rotulo: 'Valor da entrada', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.ENTRADA_DATA#', rotulo: 'Data da entrada', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.PARCELAS#', rotulo: 'Parcelas', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.PARCELA_VALOR#', rotulo: 'Valor da parcela', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.DIA_VENCIMENTO#', rotulo: 'Dia de vencimento', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.VIGENCIA_INICIO#', rotulo: 'Início da vigência', grupo: 'Contratação' },
+  { codigo: '#CONTRATACAO.VIGENCIA_FIM#', rotulo: 'Fim da vigência', grupo: 'Contratação' },
+  { codigo: '#CONSULTORIA.NOME#', rotulo: 'Consultoria', grupo: 'Outros' },
+  { codigo: '#DATA.GERACAO#', rotulo: 'Data de geração', grupo: 'Outros' },
 ];
 
 export const GRUPOS_DOS_CAMPOS: readonly GrupoDoCampo[] = ['Aluno', 'Responsável', 'Contratação', 'Outros'];
 
-/** O campo no texto: `{letras, números e _}`. Igual ao `TOKEN` de `CamposDoContrato.java` (o teste de paridade confere). */
+/** Padrão oficial das tags `#CONTEXTO.CAMPO#`. */
+export const PADRAO_DA_TAG = /#([A-Z_]+\.[A-Z_]+)#/g;
+/** Padrão legado `{codigo}`, aceito pela API como alias para os 12 campos antigos. */
 export const PADRAO_DO_CAMPO = /\{([A-Za-z0-9_]+)\}/g;
 
 const CODIGOS = new Set(CAMPOS_DO_CONTRATO.map((c) => c.codigo));
+const ALIASES_LEGADOS = new Set([
+  'aluno_nome', 'aluno_cpf', 'aluno_endereco',
+  'responsavel_nome', 'responsavel_cpf',
+  'plano', 'valor_total', 'parcelas', 'vigencia_inicio', 'vigencia_fim',
+  'consultoria', 'data',
+]);
 
-/** Os códigos que o texto usa e a lista não tem, sem repetir, na ordem em que aparecem. */
+/** Os códigos (`#TAG#` ou `{legado}`) que o texto usa e a lista não tem, sem repetir, na ordem em que aparecem. */
 export function camposDesconhecidos(texto: string): string[] {
   const lista: string[] = [];
-  for (const m of texto.matchAll(PADRAO_DO_CAMPO)) {
-    if (!CODIGOS.has(m[1]) && !lista.includes(m[1])) lista.push(m[1]);
+  const combinados = /#([A-Z_]+\.[A-Z_]+)#|\{([A-Za-z0-9_]+)\}/g;
+  for (const m of texto.matchAll(combinados)) {
+    if (m[1]) {
+      const tag = `#${m[1]}#`;
+      if (!CODIGOS.has(tag) && !lista.includes(tag)) lista.push(tag);
+    } else if (m[2]) {
+      if (!ALIASES_LEGADOS.has(m[2]) && !lista.includes(m[2])) lista.push(m[2]);
+    }
   }
   return lista;
 }
 
-/** "Campos desconhecidos: {x}, {y}. Use só os da lista." ou `null` quando está tudo certo. */
+/** "Campos desconhecidos: #X.Y#, {z}. Use só os da lista." ou `null` quando está tudo certo. */
 export function erroDosCamposDesconhecidos(texto: string): string | null {
   const lista = camposDesconhecidos(texto);
-  return lista.length === 0 ? null : `Campos desconhecidos: ${lista.map((c) => `{${c}}`).join(', ')}. Use só os da lista.`;
+  const formatar = (c: string) => (c.startsWith('#') && c.endsWith('#') ? c : `{${c}}`);
+  return lista.length === 0 ? null : `Campos desconhecidos: ${lista.map(formatar).join(', ')}. Use só os da lista.`;
 }
 
 export interface SelecaoDoTexto {
@@ -65,14 +88,14 @@ export interface SelecaoDoTexto {
 }
 
 /**
- * Põe `{codigo}` onde está o cursor (ou no lugar do trecho selecionado) e devolve o texto novo e o cursor logo depois do
- * campo. A seleção fora do texto ou invertida é ajustada.
+ * Põe o campo (`#TAG#` ou `{codigo}`) onde está o cursor (ou no lugar do trecho selecionado) e devolve o texto novo e o
+ * cursor logo depois do campo. A seleção fora do texto ou invertida é ajustada.
  */
 export function inserirCampo(texto: string, selecao: SelecaoDoTexto, codigo: string): { texto: string; cursor: number } {
   const limite = (n: number) => Math.min(Math.max(Number.isFinite(n) ? n : texto.length, 0), texto.length);
   const a = limite(selecao.inicio);
   const b = limite(selecao.fim);
-  const campo = `{${codigo}}`;
+  const campo = codigo.startsWith('#') && codigo.endsWith('#') ? codigo : `{${codigo}}`;
   const inicio = Math.min(a, b);
   return { texto: texto.slice(0, inicio) + campo + texto.slice(Math.max(a, b)), cursor: inicio + campo.length };
 }
@@ -159,7 +182,12 @@ export const NOTA_DOS_MENORES = 'Para menores de idade o app pede também a assi
 // ---- faltas da prévia ----
 
 /** Os campos que dependem do Financeiro: sem `FINANCEIRO_LER` a prévia os acusa mesmo quando o dado existe. */
-const CAMPOS_DO_FINANCEIRO = new Set(['responsavel_nome', 'responsavel_cpf', 'plano', 'valor_total', 'parcelas', 'vigencia_inicio', 'vigencia_fim']);
+const CAMPOS_DO_FINANCEIRO = new Set([
+  'responsavel_nome', 'responsavel_cpf', 'plano', 'valor_total', 'parcelas', 'vigencia_inicio', 'vigencia_fim',
+  '#RESPONSAVEL.NOME#', '#RESPONSAVEL.CPF#', '#CONTRATACAO.PLANO#', '#CONTRATACAO.MODALIDADE#', '#CONTRATACAO.VALOR_TOTAL#',
+  '#CONTRATACAO.ENTRADA_VALOR#', '#CONTRATACAO.ENTRADA_DATA#', '#CONTRATACAO.PARCELAS#', '#CONTRATACAO.PARCELA_VALOR#',
+  '#CONTRATACAO.DIA_VENCIMENTO#', '#CONTRATACAO.VIGENCIA_INICIO#', '#CONTRATACAO.VIGENCIA_FIM#',
+]);
 
 export const TEXTO_DA_NOTA_DAS_FALTAS = 'Plano, valor, parcelas, vigência e responsável precisam do Financeiro, que não está disponível para o seu perfil.';
 
@@ -167,9 +195,11 @@ export const TEXTO_DA_NOTA_DAS_FALTAS = 'Plano, valor, parcelas, vigência e res
 export const notaDasFaltas = (faltas: readonly FaltaDoContrato[], podeFinanceiro: boolean): string | null =>
   !podeFinanceiro && faltas.some((f) => CAMPOS_DO_FINANCEIRO.has(f.campo)) ? TEXTO_DA_NOTA_DAS_FALTAS : null;
 
+const CAMPOS_DO_CADASTRO_ALUNO = new Set(['aluno_cpf', 'aluno_endereco', '#ALUNO.CPF#', '#ALUNO.ENDERECO#']);
+
 /** "Completar o cadastro do aluno" só com a permissão que grava CPF e endereço e alguma dessas faltas. */
 export const podeCompletarOCadastro = (faltas: readonly FaltaDoContrato[], pode: (permissao: string) => boolean): boolean =>
-  pode('ALUNO_SENSIVEL_ALTERAR') && faltas.some((f) => f.campo === 'aluno_cpf' || f.campo === 'aluno_endereco');
+  pode('ALUNO_SENSIVEL_ALTERAR') && faltas.some((f) => CAMPOS_DO_CADASTRO_ALUNO.has(f.campo));
 
 /**
  * "Completar o cadastro do responsável": o responsável financeiro mora no cartão "Plano contratado" da ficha e só se grava com
@@ -177,7 +207,17 @@ export const podeCompletarOCadastro = (faltas: readonly FaltaDoContrato[], pode:
  */
 export function podeCompletarOResponsavel(faltas: readonly FaltaDoContrato[], pode: (permissao: string) => boolean): boolean {
   if (!pode('FINANCEIRO_ALTERAR')) return false;
-  return faltas.some((f) => f.campo === 'responsavel_nome' || (f.campo === 'responsavel_cpf' && pode('ALUNO_SENSIVEL_LER')));
+  return faltas.some((f) =>
+    f.campo === 'responsavel_nome' || f.campo === '#RESPONSAVEL.NOME#'
+    || ((f.campo === 'responsavel_cpf' || f.campo === '#RESPONSAVEL.CPF#') && pode('ALUNO_SENSIVEL_LER')));
+}
+
+/** Modalidade sugerida de contrato correspondente a uma contratação financeira. */
+export function modalidadeDaContratacao(c: ContratacaoResponse): ModalidadeSugeridaContrato {
+  if (c.contrato?.modo === 'PARCELADO_FIXO') return 'PARCELADO_FIXO';
+  if (c.contrato?.modo === 'SALDO_ABERTO') return 'SALDO_ABERTO';
+  if (c.periodicidade === 'PARCELA_UNICA') return 'AVISTA';
+  return 'RECORRENTE';
 }
 
 // ---- contratação ----
@@ -245,8 +285,85 @@ export function linhasDeEvidencia(e: {
 
 // ---- texto do contrato em HTML (comprovante) ----
 
-/** `**negrito**` e `__sublinhado__` como `<strong>` e `<u>`, parágrafos em `<p>` e linhas com `<br>`; todo texto passa por `esc()`. */
+const TAGS_HTML_PERMITIDAS = new Set(['p', 'h1', 'h2', 'h3', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote', 'hr', 'br']);
+const TAGS_HTML_VAZIAS = new Set(['br', 'hr']);
+const TAGS_HTML_DESCARTAR = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'noscript', 'template']);
+/** Só trata como HTML rico quando o documento começa por uma tag estrutural de bloco (nunca por `<b>` solto no meio do texto). */
+const PARECE_HTML_RICO = /^\s*<(?:p|h[1-3]|ul|ol|blockquote)\b[^>]*>/i;
+
+function sanitizarHtmlDoComprovante(html: string): string {
+  const saida: string[] = [];
+  let i = 0;
+  const n = html.length;
+  let descartandoTag: string | null = null;
+
+  while (i < n) {
+    const ch = html[i];
+    if (ch !== '<') {
+      if (!descartandoTag) saida.push(ch);
+      i += 1;
+      continue;
+    }
+
+    const fim = html.indexOf('>', i + 1);
+    if (fim === -1) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const interior = html.slice(i + 1, fim);
+    if (interior.includes('<')) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const match = /^\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)\b([\s\S]*)$/.exec(interior);
+    if (!match) {
+      if (!descartandoTag) saida.push('&lt;');
+      i += 1;
+      continue;
+    }
+
+    const fechamento = match[1] === '/';
+    const tag = match[2].toLowerCase();
+    const atributos = match[3] ?? '';
+
+    if (descartandoTag) {
+      if (fechamento && tag === descartandoTag) descartandoTag = null;
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_HTML_DESCARTAR.has(tag)) {
+      if (!fechamento && !/\/\s*$/.test(atributos)) descartandoTag = tag;
+      i = fim + 1;
+      continue;
+    }
+
+    if (TAGS_HTML_PERMITIDAS.has(tag)) {
+      if (TAGS_HTML_VAZIAS.has(tag)) {
+        if (!fechamento) saida.push(`<${tag}>`);
+      } else {
+        saida.push(fechamento ? `</${tag}>` : `<${tag}>`);
+      }
+    }
+
+    i = fim + 1;
+  }
+
+  return saida.join('');
+}
+
+/**
+ * Converte o texto do contrato para HTML seguro de impressão no comprovante:
+ * - Quando já é HTML rico sanitizado (`<p>`, `<h1>`..`<h3>`, `<strong>`, `<ul>`, etc.), higieniza mantendo só as tags seguras.
+ * - Quando é texto plano legado (`**negrito**` e `__sublinhado__`), converte parágrafos/linhas e escapa todo texto via `esc()`.
+ */
 export function htmlDoTextoFormatado(texto: string | null | undefined): string {
+  if (!texto || !texto.trim()) return '';
+  if (PARECE_HTML_RICO.test(texto)) return sanitizarHtmlDoComprovante(texto);
   return textoFormatado(texto)
     .map((paragrafo) => `<p>${paragrafo
       .map((linha) => linha
@@ -265,8 +382,8 @@ export function htmlDoTextoFormatado(texto: string | null | undefined): string {
 
 /**
  * O texto com que nasce o "Novo modelo": um esqueleto curto e a cláusula de aceite eletrônico (D27), que todo modelo leva. Só
- * campos que todo aluno tem (`{aluno_nome}`, `{consultoria}`, `{data}`): campo usado e sem valor impede gerar (D9), então CPF,
- * endereço, responsável e os do Financeiro ficam para o treinador inserir quando quiser.
+ * campos que todo aluno tem (`#ALUNO.NOME#`, `#CONSULTORIA.NOME#`, `#DATA.GERACAO#`): campo usado e sem valor impede gerar (D9),
+ * então CPF, endereço, responsável e os do Financeiro ficam para o treinador inserir quando quiser.
  */
 export const CLAUSULA_DE_ACEITE_ELETRONICO = 'As partes concordam que o aceite deste contrato é feito pelo aplicativo, com a digitação do nome '
   + 'completo e a confirmação de que leram e concordam, e que o aceite fica registrado com data, hora, endereço de IP, aparelho e código '
@@ -274,13 +391,13 @@ export const CLAUSULA_DE_ACEITE_ELETRONICO = 'As partes concordam que o aceite d
   + 'Medida Provisória nº 2.200-2/2001 e da Lei nº 14.063/2020.';
 
 export const TEXTO_DE_EXEMPLO_DO_MODELO = [
-  '**CONTRATO DE PRESTAÇÃO DE SERVIÇO DE CONSULTORIA**',
-  '**Contratada:** {consultoria}.\n**Contratante:** {aluno_nome}.',
-  '**1. Objeto.** A contratada presta ao contratante o serviço de consultoria de treino e/ou dieta pelo aplicativo, conforme o plano escolhido.',
-  '**2. Obrigações.** Escreva aqui as obrigações das partes, a forma de pagamento e as regras de cancelamento.',
-  `**3. Aceite eletrônico.** ${CLAUSULA_DE_ACEITE_ELETRONICO}`,
-  'Gerado em {data}.',
-].join('\n\n');
+  '<h1>CONTRATO DE PRESTAÇÃO DE SERVIÇO DE CONSULTORIA</h1>',
+  '<p><strong>Contratada:</strong> #CONSULTORIA.NOME#.<br><strong>Contratante:</strong> #ALUNO.NOME#.</p>',
+  '<p><strong>1. Objeto.</strong> A contratada presta ao contratante o serviço de consultoria de treino e/ou dieta pelo aplicativo, conforme o plano escolhido.</p>',
+  '<p><strong>2. Obrigações.</strong> Escreva aqui as obrigações das partes, a forma de pagamento e as regras de cancelamento.</p>',
+  `<p><strong>3. Aceite eletrônico.</strong> ${CLAUSULA_DE_ACEITE_ELETRONICO}</p>`,
+  '<p>Gerado em #DATA.GERACAO#.</p>',
+].join('\n');
 
 // ---- PDF próprio (passo 3) ----
 

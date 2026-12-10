@@ -28,6 +28,12 @@ class CargaJsonTest {
         String texto = json.writeValueAsString(fixa);
         assertThat(texto).contains("\"modo\":\"CARGA_FIXA\"").contains("\"valorKg\":12");
         assertThat(json.readValue(texto, Carga.class)).isEqualTo(fixa);
+        // A faixa em kg do "acima da anterior" também só aparece quando existe.
+        Carga emKg = Carga.acimaEmKg(new BigDecimal("2.5"), new BigDecimal("5"));
+        String textoKg = json.writeValueAsString(emKg);
+        assertThat(textoKg).contains("\"kgMin\":2.5").contains("\"kgMax\":5").doesNotContain("valorKg");
+        assertThat(json.readValue(textoKg, Carga.class)).isEqualTo(emKg);
+        assertThat(json.writeValueAsString(Carga.percentual("ACIMA_DA_ANTERIOR", 5, 10))).doesNotContain("kgM");
         // Carga sem a chave (plano de antes) continua sendo lida.
         assertThat(json.readValue("{\"modo\":\"CARGA_TRABALHO\"}", Carga.class)).isEqualTo(Carga.de("CARGA_TRABALHO"));
     }

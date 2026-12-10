@@ -241,7 +241,13 @@ async function abrirEditor(page: Page, o: { tipo: 'treino' | 'dieta'; largura: n
     [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },
   });
   await page.goto(o.tipo === 'treino' ? `/treinador/treinos/${TREINO_ID}` : `/treinador/dietas/${DIETA_ID}`);
-  await expect(page.getByText(o.tipo === 'treino' ? 'Este treino é só deste aluno.' : 'Esta dieta é só deste aluno.', { exact: false })).toBeVisible();
+  if (o.tipo === 'dieta') await expect(page.getByText('Esta dieta é só deste aluno.', { exact: false })).toBeVisible();
+  else {
+    // No treino (09/12) a frase mora no ⓘ do título.
+    await page.getByRole('button', { name: 'Sobre esta tela' }).click();
+    await expect(page.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('Este treino é só deste aluno.', { exact: false })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
   return api;
 }
 

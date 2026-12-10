@@ -117,6 +117,12 @@ describe('navegação de membros da equipe', () => {
     // Moderar (COMUNIDADE_MODERAR) só vale dentro da tela; quem abre continua sendo a leitura.
     expect(podeAcessarTela('/treinador/comunidade', acesso(['COMUNIDADE_MODERAR']))).toBe(false);
   });
+  it('Layouts abre só com LAYOUT_LER (inclusive dentro de Configurações)', () => {
+    expect(podeAcessarTela('/treinador/layouts', acesso(['LAYOUT_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/layouts', acesso(['LAYOUT_ALTERAR']))).toBe(false);
+    expect(podeAcessarTela('/treinador/configuracoes/layouts', acesso(['LAYOUT_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/configuracoes/layouts', acesso([]))).toBe(false);
+  });
 });
 
 describe('módulo desligado (C4)', () => {

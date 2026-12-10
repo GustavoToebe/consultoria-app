@@ -30,6 +30,8 @@ public class ContratoModelo {
     private String nome;
     @Column(nullable = false, columnDefinition = "text")
     private String texto;
+    @Column(name = "modalidade_sugerida", length = 30)
+    private String modalidadeSugerida;
     @Column(name = "arquivado_em")
     private Instant arquivadoEm;
     @Version
@@ -42,18 +44,21 @@ public class ContratoModelo {
     protected ContratoModelo() {
     }
 
-    ContratoModelo(String nome, String texto, Instant agora) {
+    ContratoModelo(String nome, String texto, String modalidadeSugerida, Instant agora) {
         this.nome = nome;
         this.texto = texto;
+        this.modalidadeSugerida = modalidadeSugerida;
         this.criadoEm = agora;
         this.atualizadoEm = agora;
     }
 
     /** Devolve se algo mudou; só então {@code atualizadoEm} anda. */
-    boolean alterar(String nome, String texto, Instant agora) {
-        boolean mudou = !this.nome.equals(nome) || !this.texto.equals(texto);
+    boolean alterar(String nome, String texto, String modalidadeSugerida, Instant agora) {
+        boolean mudou = !this.nome.equals(nome) || !this.texto.equals(texto)
+                || !java.util.Objects.equals(this.modalidadeSugerida, modalidadeSugerida);
         this.nome = nome;
         this.texto = texto;
+        this.modalidadeSugerida = modalidadeSugerida;
         if (mudou) {
             this.atualizadoEm = agora;
         }
@@ -72,6 +77,7 @@ public class ContratoModelo {
     public UUID getId() { return id; }
     public String getNome() { return nome; }
     public String getTexto() { return texto; }
+    public String getModalidadeSugerida() { return modalidadeSugerida; }
     public Instant getArquivadoEm() { return arquivadoEm; }
     public Long getVersao() { return versao; }
     public Instant getAtualizadoEm() { return atualizadoEm; }

@@ -64,7 +64,7 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
  * O valor da cobrança nunca é digitado aqui: sai do plano ou da contratação, no servidor.
  */
-export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, alunoAcessoMotivo, aoAlterarAluno, esticar }: {
+export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, dataNascimento: _dataNascimento, alunoAcessoMotivo, aoAlterarAluno, aoGerarContrato, esticar }: {
   /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
   esticar?: boolean;
   alunoId: string;
@@ -72,8 +72,10 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   anonimizado: boolean;
   alunoNome?: string;
   telefoneAluno?: string | null;
+  dataNascimento?: string | null;
   alunoAcessoMotivo?: AlunoDetalhe['acessoDesativadoMotivo'];
   aoAlterarAluno?: (aluno: AlunoDetalhe) => void;
+  aoGerarContrato?: (contratacaoId: string) => void;
 }) {
   const { pode } = useSessao();
   const { cores } = useTema();
@@ -221,7 +223,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
       <ResponsavelFinanceiro alunoId={alunoId} podeAlterar={podeAlterar} />
       {formulario ? (
         <FolhaDeContratacao alunoId={alunoId} contratacao={formulario === 'alterar' ? vigente : null}
-          aoFechar={() => setFormulario(null)} aoMudar={recarregar} />
+          aoFechar={() => setFormulario(null)} aoMudar={recarregar} aoGerarContrato={aoGerarContrato} />
       ) : null}
       <FolhaDaCobranca cobranca={cobrancaAberta ?? (abrirAoCarregar ? cobrancas.dados?.find((c) => c.id === abrirAoCarregar) ?? null : null)}
         podeAlterar={podeAlterar} alunoAcessoMotivo={alunoAcessoMotivo} aoAlterarAluno={aoAlterarAluno}

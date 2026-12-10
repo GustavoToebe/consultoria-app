@@ -104,7 +104,7 @@ test('Marca: com logo, a tela de entrar da prévia mostra a logo (o topo não fi
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Marca 3440: formulário à esquerda e a prévia fixa ao lado, os dois celulares lado a lado', async ({ page }) => {
+test('Marca 3440: formulário à esquerda e a prévia ao lado, os dois celulares lado a lado', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 3440, 1440, '/treinador/configuracoes/marca');
   const previa = page.getByTestId('coluna-da-previa');
   await expect(previa).toBeVisible();
