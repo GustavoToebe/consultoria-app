@@ -72,7 +72,8 @@ class AuditoriaFiltrosIntegrationTest extends AbstractIntegrationTest {
         assertThat(pares("acao=ALUNO_CRIADO&usuarioId=" + id(membro))).containsExactly("ALUNO_CRIADO|" + id(membro));
         assertThat(pares("acao=ALUNO_CRIADO,PAGAMENTO_ONLINE_CONFIRMADO&usuarioId=" + id(membro) + "&usuarioId=sistema"))
                 .containsExactlyInAnyOrder("ALUNO_CRIADO|" + id(membro), "PAGAMENTO_ONLINE_CONFIRMADO|sistema");
-        assertThat(pares("usuarioId=sistema")).containsExactly("PAGAMENTO_ONLINE_CONFIRMADO|sistema");
+        // O membro entrou pelo convite: o pedido do código do aceite (rota pública) também fica como Sistema.
+        assertThat(pares("usuarioId=sistema")).containsExactlyInAnyOrder("PAGAMENTO_ONLINE_CONFIRMADO|sistema", "CONVITE_EQUIPE_CODIGO_ENVIADO|sistema");
         assertThat(pares("usuarioId=" + id(admin) + "&acao=PERFIL_CRIADO&acao=ALUNO_CRIADO"))
                 .containsExactlyInAnyOrder("PERFIL_CRIADO|" + id(admin), "ALUNO_CRIADO|" + id(admin));
         assertThat(pares("usuarioId=" + id(membro) + "&acao=PERFIL_CRIADO")).isEmpty();
@@ -105,7 +106,8 @@ class AuditoriaFiltrosIntegrationTest extends AbstractIntegrationTest {
         assertThat(pares("acao=ALUNO_CRIADO&acaoExceto=ALUNO_CRIADO")).isEmpty();
         assertThat(pares("acao=ALUNO_CRIADO,LOGIN_SUCESSO&acaoExceto=LOGIN_SUCESSO&usuarioId=" + id(admin))).containsExactly("ALUNO_CRIADO|" + id(admin));
         String hoje = java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).toString();
-        assertThat(pares("acaoExceto=LOGIN_SUCESSO&usuarioId=sistema&de=" + hoje + "&ate=" + hoje)).containsExactly("LOGIN_BLOQUEADO|sistema");
+        assertThat(pares("acaoExceto=LOGIN_SUCESSO&usuarioId=sistema&de=" + hoje + "&ate=" + hoje))
+                .containsExactlyInAnyOrder("LOGIN_BLOQUEADO|sistema", "CONVITE_EQUIPE_CODIGO_ENVIADO|sistema");
 
         // Teto de acao neste endpoint: 62 passa, 100 passa, 101 recusa; acaoExceto segue com 50.
         assertThat(pares(lista("acao", 0, 61) + "&acao=ALUNO_CRIADO")).containsExactly("ALUNO_CRIADO|" + id(admin));

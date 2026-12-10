@@ -16,9 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,11 +40,10 @@ public class OtpAlunoService {
 
     private static final Logger LOG = LoggerFactory.getLogger(OtpAlunoService.class);
 
-    static final int TENTATIVAS_POR_CODIGO = 5;
+    static final int TENTATIVAS_POR_CODIGO = CodigoDeSeisDigitos.TENTATIVAS_POR_CODIGO;
     /** Origem do teto diário de quem já está logado (criar senha, excluir conta): outro balde que o dos IPs de quem chuta de fora. */
     private static final String ORIGEM_DA_SESSAO = "sessao";
-    static final Duration VALIDADE = Duration.ofMinutes(10);
-    private static final SecureRandom RANDOM = new SecureRandom();
+    static final Duration VALIDADE = CodigoDeSeisDigitos.VALIDADE;
 
     private final UsuarioRepository usuarios;
     private final CodigoLoginEmailRepositorio codigos;
@@ -190,7 +186,7 @@ public class OtpAlunoService {
 
     /** Numa transação que não lança: uma tentativa errada fica gravada. Confere em tempo constante e consome o certo. */
     private Resultado conferirEConsumir(UUID usuarioId, Finalidade finalidade, String codigo) {
-        String informado = hash(usuarioId, finalidade, codigo == null ? "" : codigo.replaceAll("\\s+", ""));
+        String informado = hash(usuarioId, finalidade, CodigoDeSeisDigitos.limpar(codigo));
         Resultado resultado = transacao.execute(status -> {
             var guardado = codigos.travar(usuarioId, finalidade).orElse(null);
             if (guardado == null) {
@@ -200,9 +196,7 @@ public class OtpAlunoService {
                 codigos.apagar(usuarioId, finalidade);
                 return Resultado.SEM_CODIGO;
             }
-            boolean confere = MessageDigest.isEqual(informado.getBytes(StandardCharsets.UTF_8),
-                    guardado.hash().getBytes(StandardCharsets.UTF_8));
-            if (!confere) {
+            if (!CodigoDeSeisDigitos.confere(informado, guardado.hash())) {
                 codigos.registrarErro(usuarioId, finalidade, TENTATIVAS_POR_CODIGO);
                 return Resultado.ERROU;
             }
@@ -235,7 +229,7 @@ public class OtpAlunoService {
         if (envio == null) {
             return;
         }
-        String codigo = "%06d".formatted(RANDOM.nextInt(1_000_000));
+        String codigo = CodigoDeSeisDigitos.gerar();
         Instant expira = Instant.now().plus(VALIDADE);
         contas.forEach(u -> codigos.substituir(u.getId(), finalidade, hash(u.getId(), finalidade, codigo), expira));
         // Com várias contas o texto não leva consultoria nem remetente próprio: o mesmo código serve a todas.

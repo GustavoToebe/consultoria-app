@@ -160,9 +160,15 @@ export interface NotaInternaDosTermos {
 /** `GET /publico/termos` (sem login): os mesmos documentos do `GET /termos` (com o contato genérico), sem o aceite. */
 export type TermosPublicos = Omit<TermosVigentes, 'aceito' | 'aceitoEm' | 'notasInternas'>;
 
-/** `POST /publico/convites-equipe/consultar`: só a marca da consultoria (nada de quem foi convidado). */
+/**
+ * `POST /publico/convites-equipe/consultar`: a marca da consultoria, o papel (nome do perfil), o e-mail convidado mascarado
+ * ("m***@exemplo.com") e se o aceite pede o código de 6 dígitos do e-mail (o convite da Central não pede).
+ */
 export interface ConviteEquipePublico {
   consultoria: Marca;
+  papel: string;
+  emailMascarado: string;
+  exigeCodigo: boolean;
 }
 
 export interface ConvitePublico {

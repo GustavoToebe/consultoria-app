@@ -208,7 +208,7 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void conviteDeEquipeVaiSoPorEmail() throws Exception {
+    void conviteDeEquipeVaiPorEmailEOLinkVoltaNaResposta() throws Exception {
         String perfil = api.get("/perfis", treinador, 200).get(0).path("id").asString();
         String convidado = ApiDeTeste.emailUnico("equipe");
 
@@ -216,13 +216,14 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
                 Map.of("nome", "Nova Pessoa", "email", convidado, "perfilId", perfil), 200);
 
         assertThat(convite.path("emailEnviado").asBoolean()).isTrue();
-        assertThat(convite.has("link")).as("o link não volta para quem convida").isFalse();
         EnviadorDeEmail.Mensagem mensagem = EmailDeTeste.para(convidado).get(0);
         assertThat(mensagem.assunto()).isEqualTo("Convite - Consultoria");
-        assertThat(mensagem.texto()).contains("/convite-equipe#").doesNotContain("Nova Pessoa");
-        // O código do e-mail aceita o convite.
+        assertThat(mensagem.texto()).contains(convite.path("link").asString())
+                .contains("/convite-equipe#" + convite.path("codigo").asString())
+                .doesNotContain("Nova Pessoa");
+        // O código do convite aceita junto com o código de 6 dígitos que o ApiDeTeste pede ao e-mail convidado.
         api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", ApiDeTeste.codigoDoConviteDeEquipe(mensagem), "senha", ApiDeTeste.SENHA), 200);
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
     @Test
@@ -260,7 +261,7 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void conviteDeEquipeSemEmailNaoEntregaOLinkAQuemConvida() throws Exception {
+    void conviteDeEquipeSemEmailDevolveOLinkMasSoOLinkNaoAceita() throws Exception {
         EmailDeTeste.FALHAR.set(true);
         String perfil = api.get("/perfis", treinador, 200).get(0).path("id").asString();
         String convidado = ApiDeTeste.emailUnico("equipe-falha");
@@ -268,11 +269,13 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
         JsonNode convite = api.post("/usuarios/convites", treinador,
                 Map.of("nome", "Sem E-mail", "email", convidado, "perfilId", perfil), 200);
 
-        // O convite fica gravado (convidar de novo o substitui), mas o link não sai por outro caminho.
+        // O convite fica gravado e o link volta para quem convida mandar por outro meio...
         assertThat(convite.path("emailEnviado").asBoolean()).isFalse();
-        assertThat(convite.has("link")).isFalse();
-        assertThat(convite.has("codigo")).isFalse();
-        assertThat(convite.path("expiraEm").isMissingNode()).isFalse();
+        assertThat(convite.path("link").asString()).endsWith("/convite-equipe#" + convite.path("codigo").asString());
+        // ...mas sem o código do e-mail convidado ele não aceita (MockMvc direto: o ApiDeTeste pediria o código).
+        mvc.perform(post("/publico/convites-equipe/aceitar").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA))))
+                .andExpect(status().isBadRequest());
     }
 
     // ---- HTTP ----
