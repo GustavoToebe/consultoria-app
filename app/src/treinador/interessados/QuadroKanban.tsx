@@ -296,10 +296,12 @@ const estilos = StyleSheet.create({
   quadro: { gap: espaco(1.5) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(3), rowGap: espaco(1) },
   caber: { flexShrink: 1, maxWidth: '100%' },
-  colunasLado: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'flex-start' },
+  // Lado a lado as raias vão até a base da mais alta (sem faixa vazia, 09/12): a caixa da raia curta continua vazia embaixo
+  // dos cartões, e o alvo de soltar cobre a altura toda.
+  colunasLado: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'stretch' },
   colunasPilha: { gap: espaco(1.5) },
   colunaLado: { flex: 1, minWidth: 0 },
-  coluna: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1), gap: espaco(1) },
+  coluna: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: espaco(1), gap: espaco(1) },
   cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: RAIO, paddingHorizontal: espaco(1), minHeight: ALVO_TOQUE },
   entrada: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   cartao: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1), paddingRight: espaco(0.5), gap: espaco(0.5) },

@@ -168,8 +168,10 @@ export default function Alunos() {
   // com os primeiros grupos), medidas pela largura da própria lista; senão, um embaixo do outro como sempre.
   const { largura: larguraDaLista, aoMedir: medirLista } = useFaixaDeLargura();
   const naEsquerda = gruposNaEsquerda(grupos.map((g) => g.itens.length), larguraDaLista, { vao: VAO_DOS_GRUPOS, fatorTexto });
-  const cartaoDoGrupo = (g: (typeof grupos)[number], gi: number) => (
-    <Cartao key={g.chave} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
+  // Em duas colunas o último cartão de cada uma estica até a base da mais alta (sem faixa vazia, 09/12): a borda fecha na
+  // mesma linha e o vazio fica dentro do cartão, embaixo da lista.
+  const cartaoDoGrupo = (g: (typeof grupos)[number], gi: number, ultimoDaColuna = false) => (
+    <Cartao key={g.chave} style={ultimoDaColuna ? estilos.esticado : undefined} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
       <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={!selecionando && podeEditar} />
       <ListaDeLinhas emColunas>
         {g.itens.map((a, i) => (
@@ -235,10 +237,10 @@ export default function Alunos() {
       {/* Filtro novo ainda carregando: as linhas à vista são do anterior; esmaecidas e sem toque, como em Cobranças. */}
       <View onLayout={medirLista} style={[estilos.lista, naEsquerda !== null ? estilos.duasColunas : null, carregando && dados ? estilos.esmaecido : null]}
         pointerEvents={dadosDeOutraChave ? 'none' : 'auto'}>
-        {naEsquerda === null ? grupos.map(cartaoDoGrupo) : (
+        {naEsquerda === null ? grupos.map((g, i) => cartaoDoGrupo(g, i)) : (
           <>
-            <View style={estilos.colunaDosGrupos}>{grupos.slice(0, naEsquerda).map((g, i) => cartaoDoGrupo(g, i))}</View>
-            <View style={estilos.colunaDosGrupos}>{grupos.slice(naEsquerda).map((g, i) => cartaoDoGrupo(g, naEsquerda + i))}</View>
+            <View style={estilos.colunaDosGrupos}>{grupos.slice(0, naEsquerda).map((g, i) => cartaoDoGrupo(g, i, i === naEsquerda - 1))}</View>
+            <View style={estilos.colunaDosGrupos}>{grupos.slice(naEsquerda).map((g, i) => cartaoDoGrupo(g, naEsquerda + i, naEsquerda + i === grupos.length - 1))}</View>
           </>
         )}
       </View>
@@ -379,9 +381,10 @@ const estilos = StyleSheet.create({
   acoesDoTopo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   // 24 px entre os blocos dos grupos (também entre as duas colunas da tela larga).
   lista: { gap: VAO_DOS_GRUPOS },
-  // Cada coluna termina com o seu conteúdo (sem esticar até a altura da vizinha).
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start' },
+  // As duas colunas na altura da mais alta; o último cartão de cada uma cresce até a base (`esticado`).
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch' },
   colunaDosGrupos: { flex: 1, minWidth: 0, gap: VAO_DOS_GRUPOS },
+  esticado: { flexGrow: 1 },
   bolinha: { width: 10, height: 10, borderRadius: 5 },
   celulaAluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minWidth: 0 },
   nomeESelos: { flexShrink: 1, gap: espaco(0.5) },

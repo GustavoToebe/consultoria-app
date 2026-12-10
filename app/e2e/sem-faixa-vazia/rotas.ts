@@ -11,7 +11,6 @@ const ambos = (resolucao: string) => [`${resolucao} · aberto`, `${resolucao} ·
  * tabela sem reprovar; em qualquer outra, reprova. Cada correção tira a combinação (ou a tela) daqui.
  */
 const COLUNAS_PENDENTES: Record<string, string[]> = {
-  'Alunos · Grupos': [...ambos('2560×1080'), ...ambos('3440×1440')],
   // Onda A (09/12): as duas pilhas da Evolução são a `ui/PilhasEquilibradas` (peça compartilhada, fora da onda).
   'Ficha · Evolução': [...ambos('2560×1080'), ...ambos('3440×1440')],
   // Onda A (09/12): sem o Objetivo, a segunda coluna do formulário é só a Configuração do acompanhamento, sem o que crescer.
@@ -23,27 +22,16 @@ const COLUNAS_PENDENTES: Record<string, string[]> = {
   'Comunidade · Vídeos': [...ambos('1280×720'), ...ambos('1366×768'), '2560×1080 · aberto'],
   'Comunidade · Mural avisos': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Comunidade · Mural alunos': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Biblioteca · Suplementos': [...ambos('2560×1080'), ...ambos('3440×1440'), '1920×1080 · recolhido'],
-  'Números': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Aparência e preferências': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Ajuda': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440'), '1366×768 · recolhido'],
-  'Planejamento · Treino': [...ambos('1920×1080')],
-  'Planejamento · Dieta': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Planejamento · Pacotes': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Planejamento · Mobilidade': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
+  'Ajuda': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Financeiro · Visão geral': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Financeiro · Planos': [...ambos('1366×768'), ...ambos('2560×1080'), ...ambos('3440×1440'), '1280×720 · recolhido', '1920×1080 · aberto'],
   'Financeiro · Recebimento': [...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Interessados · Kanban': [...ambos('1280×720'), ...ambos('1366×768'), ...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Interessados · Indicadores': [...ambos('3440×1440'), '1280×720 · aberto', '1366×768 · aberto'],
   'Vitrine': [...ambos('2560×1080'), '1920×1080 · recolhido'],
-  'Satisfação': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440'), '1280×720 · recolhido', '1366×768 · recolhido'],
-  'Contratos': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Documentos · Personalizar': [...ambos('2560×1080'), ...ambos('3440×1440'), '1920×1080 · recolhido'],
   'Config · Aparência e preferências': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Contato': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Metodologias': [...ambos('2560×1080')],
-  'Config · Contratos': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Planos comerciais': [...ambos('1920×1080'), ...ambos('3440×1440'), '2560×1080 · recolhido'],
   'Config · Recebimento online': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Homologação e Conta de Repasse': [...ambos('2560×1080'), ...ambos('3440×1440')],

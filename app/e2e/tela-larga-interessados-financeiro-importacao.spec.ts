@@ -12,7 +12,7 @@ import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
 /**
  * Tela larga: revisão (24/11) de Interessados, Financeiro e Importação (`docs/planos/tela-larga-revisao-interessados-financeiro-importacao.md`,
  * `docs/design-e-front.md` 4.10). Por geometria, com o menu aberto: os oito indicadores de Interessados numa linha só e as
- * quatro análises lado a lado na ultralarga; a coluna de apoio da Visão geral do Financeiro (não em 2560 nem em "Limitada");
+ * duas tabelas e os limites lado a lado na ultralarga (glossário embaixo); a coluna de apoio da Visão geral do Financeiro (não em 2560 nem em "Limitada");
  * a grade dos Planos que ganha colunas sem cartão sozinho; e as etapas da importação que param em 1400 px. Relógio fixo em
  * 19/10/2026; só dados fictícios, API simulada. `CAPTURAS_TELA_LARGA` aponta uma pasta para as capturas (opcional).
  */
@@ -68,19 +68,20 @@ async function abrirIndicadores(page: Page, largura: number) {
 const cartoesDosIndicadores = (page: Page) =>
   Promise.all(ROTULOS.map((r) => caixa(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first())));
 
-test('Interessados › Indicadores em 3440 px: oito números numa linha e as quatro análises lado a lado, sem texto corrido longo', async ({ page }) => {
+test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 3440);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
     for (const c of cartoes) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
     const [perdas, origem, glossario, limites] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos', 'Limites dos dados'].map((n) => caixa(titulo(page, n))));
-    for (const t of [origem, glossario, limites]) expect(Math.abs(t.y - perdas.y)).toBeLessThan(2);
+    for (const t of [origem, limites]) expect(Math.abs(t.y - perdas.y)).toBeLessThan(2);
     expect(origem.x).toBeGreaterThan(perdas.x);
-    expect(glossario.x).toBeGreaterThan(origem.x);
-    expect(limites.x).toBeGreaterThan(glossario.x);
+    expect(limites.x).toBeGreaterThan(origem.x);
+    // Sem faixa vazia (09/12): com as quatro numa linha o glossário deixava as outras três ~500 px mais curtas.
+    expect(glossario.y).toBeGreaterThan(perdas.y + 40);
   }).toPass({ timeout: 10_000 });
-  // A tabela de duas colunas não estica: cada análise tem um quarto da área, e ela segue em colunas.
-  expect((await caixa(page.getByRole('table', { name: 'Perdas por motivo' }))).width).toBeLessThan(800);
+  // A tabela de duas colunas não estica até a área toda: cada análise tem um terço dela, e ela segue em colunas.
+  expect((await caixa(page.getByRole('table', { name: 'Perdas por motivo' }))).width).toBeLessThan(1100);
   await expect(page.getByRole('table', { name: 'Perdas por motivo' }).getByRole('columnheader', { name: 'Motivo' })).toBeVisible();
   // Texto corrido dos limites em ~72 caracteres.
   const paragrafo = await caixa(page.getByText(/^As datas são as de Brasília/).first());

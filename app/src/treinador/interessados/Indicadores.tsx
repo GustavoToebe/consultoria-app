@@ -88,7 +88,7 @@ export function Indicadores() {
   // Tela larga (24/11): medida da área das análises, que decide se as quatro ficam numa linha só.
   const { largura, aoMedir } = useFaixaDeLargura();
   const perdas = ind ? (
-    <Cartao titulo="Perdas por motivo">
+    <Cartao titulo="Perdas por motivo" style={estilos.esticado}>
       {ind.porMotivo.length === 0 ? <Texto variante="suave">Nenhuma recusa ou desistência no período.</Texto> : (
         <Tabela rotulo="Perdas por motivo" linhas={linhasPorMotivo(ind)} chave={(l) => l.rotulo} colunas={[
           { chave: 'motivo', titulo: 'Motivo', flex: 2, principal: true, render: (l) => <Texto>{l.rotulo}</Texto> },
@@ -98,7 +98,7 @@ export function Indicadores() {
     </Cartao>
   ) : null;
   const origens = ind ? (
-    <Cartao titulo="Entradas por origem">
+    <Cartao titulo="Entradas por origem" style={estilos.esticado}>
       {ind.porOrigem.length === 0 ? <Texto variante="suave">Nenhuma entrada no período.</Texto> : (
         <Tabela rotulo="Entradas por origem" linhas={linhasPorOrigem(ind)} chave={(l) => l.rotulo} colunas={[
           { chave: 'origem', titulo: 'Origem', flex: 2, principal: true, render: (l) => <Texto>{l.rotulo}</Texto> },
@@ -121,7 +121,7 @@ export function Indicadores() {
     </Cartao>
   );
   const limites = (
-    <Cartao titulo="Limites dos dados">
+    <Cartao titulo="Limites dos dados" style={estilos.esticado}>
       {LIMITES_DOS_DADOS.map((t) => <Texto key={t} variante="suave" style={estilos.textoCorrido}>{t}</Texto>)}
     </Cartao>
   );
@@ -163,16 +163,19 @@ export function Indicadores() {
               <Numero rotulo="Cortesias" valor={ind.cortesias ?? 0} tom="neutro" detalhe="aceitas sem cobrança" />
             </GradeDeIndicadores>
           </View>
-          {/* Cada análise com a própria altura: o vazio curto não estica até a altura da tabela vizinha. Na tela larga as
-              quatro ficam numa linha só (24/11); antes disso, as duas tabelas lado a lado e os textos em faixa inteira. */}
+          {/* Sem faixa vazia (09/12): os cartões lado a lado fecham na mesma linha (o mais curto cresce, com o vazio embaixo
+              da tabela). Na tela larga as duas tabelas e os limites ficam numa linha e "Como contamos" em faixa inteira embaixo
+              (com as quatro numa linha, o glossário deixava as outras três 500 px mais curtas); antes disso, as duas tabelas lado
+              a lado e os textos em faixa inteira. */}
           <View onLayout={aoMedir} style={estilos.analises}>
             {analisesEmUmaLinha(largura) ? (
-              <Grade gap={VAO_ANALISES} colunas={() => 4} alinhar="inicio">
-                {perdas}{origens}{glossario}{limites}
-              </Grade>
+              <>
+                <Grade gap={VAO_ANALISES} colunas={() => 3}>{perdas}{origens}{limites}</Grade>
+                {glossario}
+              </>
             ) : (
               <>
-                <Grade gap={VAO_ANALISES} colunas={COLUNAS_DAS_ANALISES} alinhar="inicio">{perdas}{origens}</Grade>
+                <Grade gap={VAO_ANALISES} colunas={COLUNAS_DAS_ANALISES}>{perdas}{origens}</Grade>
                 {glossario}
                 {limites}
               </>
@@ -203,5 +206,6 @@ const estilos = StyleSheet.create({
   esmaecido: { opacity: 0.6 },
   definicao: { gap: espaco(0.5) },
   analises: { gap: espaco(3) },
+  esticado: { flexGrow: 1 },
   textoCorrido: { maxWidth: LARGURA_TEXTO_CORRIDO },
 });

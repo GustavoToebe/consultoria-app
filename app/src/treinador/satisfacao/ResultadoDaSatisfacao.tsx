@@ -44,7 +44,7 @@ export function ResultadoDaSatisfacao({ painel, vazio }: {
       </GradeDeIndicadores>
       <View onLayout={aoMedir} style={[estilos.cartoes, lado ? estilos.lado : null]}>
         <View style={lado ? estilos.metade : null}>
-          <Cartao titulo="Como as notas se dividem" descricao="NPS = % de promotores − % de detratores.">
+          <Cartao style={lado ? estilos.esticado : undefined} titulo="Como as notas se dividem" descricao="NPS = % de promotores − % de detratores.">
             <View style={estilos.linhas}>
               {faixasDoNps(painel).map((f, i) => (
                 <LinhaDeNumero key={f.chave} ultima={i === 2} nome={f.rotulo} valor={String(f.total)}
@@ -54,7 +54,7 @@ export function ResultadoDaSatisfacao({ painel, vazio }: {
           </Cartao>
         </View>
         <View style={lado ? estilos.metade : null}>
-          <Cartao titulo="Média por área" descricao="De 0 a 10. “Não se aplica” fica fora da conta.">
+          <Cartao style={lado ? estilos.esticado : undefined} titulo="Média por área" descricao="De 0 a 10. “Não se aplica” fica fora da conta.">
             {painel.areas.length === 0 ? <Texto variante="suave">Nenhuma área avaliada no período.</Texto> : (
               <View style={estilos.linhas}>
                 {painel.areas.map((a, i) => (
@@ -87,8 +87,10 @@ function LinhaDeNumero({ nome, valor, detalhe, ultima }: { nome: string; valor: 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(3) },
   cartoes: { gap: espaco(3) },
-  lado: { flexDirection: 'row', alignItems: 'flex-start' },
+  // Lado a lado os dois cartões fecham na mesma linha (sem faixa vazia, 09/12): o mais curto cresce, com o vazio embaixo da lista.
+  lado: { flexDirection: 'row', alignItems: 'stretch' },
   metade: { flex: 1, minWidth: 0 },
+  esticado: { flexGrow: 1 },
   linhas: { marginVertical: -espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2), paddingVertical: espaco(1.5) },
   textos: { flex: 1, minWidth: 0, gap: 2 },
