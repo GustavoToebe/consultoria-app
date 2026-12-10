@@ -35,6 +35,8 @@ public final class ApiDeTeste {
 
     public static final String SENHA = "senha-de-teste-123";
     private static final Pattern CODIGO_DO_CADASTRO = Pattern.compile("/cadastro-confirmar#codigo=([A-Za-z0-9_-]+)");
+    private static final Pattern CODIGO_DO_CONVITE_DE_EQUIPE = Pattern.compile("/convite-equipe#([A-Za-z0-9_-]{43})");
+    private static final String CAMINHO_DO_CONVITE_DE_EQUIPE = "/usuarios/convites";
 
     private final MockMvc mvc;
     private final JsonMapper json;
@@ -123,8 +125,47 @@ public final class ApiDeTeste {
     }
 
     public JsonNode post(String caminho, JsonNode login, Object corpo, int esperado) throws Exception {
+        if (CAMINHO_DO_CONVITE_DE_EQUIPE.equals(caminho) && esperado == 200) {
+            return convidarParaAEquipe(login, corpo);
+        }
         return executar(MockMvcRequestBuilders.post(caminho), login, corpo,
                 esperado);
+    }
+
+    /**
+     * {@code POST /usuarios/convites} não devolve o código (só o e-mail convidado o recebe, prova de posse). Para os testes que
+     * convidam e aceitam, a resposta ganha aqui o {@code codigo} lido do e-mail capturado ({@link EmailDeTeste}), como o membro
+     * faria. Sem e-mail enviado não há código. O teste do contrato de verdade chama o MockMvc direto
+     * ({@code ConviteDeEquipeSoPeloEmailIntegrationTest}).
+     */
+    private JsonNode convidarParaAEquipe(JsonNode login, Object corpo) throws Exception {
+        String email = json.valueToTree(corpo).path("email").asString();
+        int antes = mensagensDeConviteDeEquipe(email).size();
+        JsonNode resposta = executar(MockMvcRequestBuilders.post(CAMINHO_DO_CONVITE_DE_EQUIPE), login, corpo, 200);
+        if (resposta.has("codigo") || resposta.has("link")) {
+            throw new AssertionError("POST /usuarios/convites devolveu o código ou o link a quem convida: só o e-mail convidado os recebe.");
+        }
+        if (!resposta.path("emailEnviado").asBoolean()) {
+            return resposta;
+        }
+        await("e-mail do convite de equipe").pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(10)).atMost(Duration.ofSeconds(15))
+                .until(() -> mensagensDeConviteDeEquipe(email).size() > antes);
+        String codigo = codigoDoConviteDeEquipe(mensagensDeConviteDeEquipe(email).getLast());
+        return ((tools.jackson.databind.node.ObjectNode) resposta.deepCopy()).put("codigo", codigo);
+    }
+
+    /** Mensagens com o link do convite de equipe já capturadas para o destinatário, na ordem de envio. */
+    public static List<EnviadorDeEmail.Mensagem> mensagensDeConviteDeEquipe(String email) {
+        return EmailDeTeste.para(email).stream().filter(m -> CODIGO_DO_CONVITE_DE_EQUIPE.matcher(m.texto()).find()).toList();
+    }
+
+    /** O código do link {@code …/convite-equipe#…} da mensagem. */
+    public static String codigoDoConviteDeEquipe(EnviadorDeEmail.Mensagem mensagem) {
+        Matcher m = CODIGO_DO_CONVITE_DE_EQUIPE.matcher(mensagem.texto());
+        if (!m.find()) {
+            throw new IllegalStateException("A mensagem não traz o link do convite de equipe.");
+        }
+        return m.group(1);
     }
 
     public JsonNode put(String caminho, JsonNode login, Object corpo, int esperado) throws Exception {

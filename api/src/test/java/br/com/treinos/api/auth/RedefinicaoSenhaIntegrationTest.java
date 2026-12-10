@@ -208,7 +208,7 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void conviteDeEquipeVaiPorEmailEOLinkContinuaNaResposta() throws Exception {
+    void conviteDeEquipeVaiSoPorEmail() throws Exception {
         String perfil = api.get("/perfis", treinador, 200).get(0).path("id").asString();
         String convidado = ApiDeTeste.emailUnico("equipe");
 
@@ -216,18 +216,17 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
                 Map.of("nome", "Nova Pessoa", "email", convidado, "perfilId", perfil), 200);
 
         assertThat(convite.path("emailEnviado").asBoolean()).isTrue();
+        assertThat(convite.has("link")).as("o link não volta para quem convida").isFalse();
         EnviadorDeEmail.Mensagem mensagem = EmailDeTeste.para(convidado).get(0);
         assertThat(mensagem.assunto()).isEqualTo("Convite - Consultoria");
-        assertThat(mensagem.texto()).contains(convite.path("link").asString())
-                .contains("/convite-equipe#" + convite.path("codigo").asString())
-                .doesNotContain("Nova Pessoa");
+        assertThat(mensagem.texto()).contains("/convite-equipe#").doesNotContain("Nova Pessoa");
         // O código do e-mail aceita o convite.
         api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+                Map.of("codigo", ApiDeTeste.codigoDoConviteDeEquipe(mensagem), "senha", ApiDeTeste.SENHA), 200);
     }
 
     @Test
-    void conviteDeEquipeSaiComONomeEOResponderParaDaConsultoriaEORedefinirSenhaSemRemetenteProprio() throws Exception {
+    void conviteDeEquipeSaiComONomeDaConsultoriaSemResponderParaEORedefinirSenhaSemRemetenteProprio() throws Exception {
         String perfil = api.get("/perfis", treinador, 200).get(0).path("id").asString();
         JsonNode atual = api.get("/consultoria", treinador, 200);
         String nomeDaConsultoria = atual.get("marca").get("nome").asString();
@@ -247,7 +246,8 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
         api.post("/usuarios/convites", treinador, Map.of("nome", "Pessoa Marca", "email", comMarca, "perfilId", perfil), 200);
         EnviadorDeEmail.Mensagem m = EmailDeTeste.para(comMarca).get(0);
         assertThat(m.nomeRemetente()).isEqualTo("Time Convite");
-        assertThat(m.responderPara()).isEqualTo("equipe@teste.local");
+        // Nunca o responder-para da Marca: a resposta citaria o link do convite para um endereço que quem convida escolheu.
+        assertThat(m.responderPara()).isNull();
         assertThat(m.remetente()).isNull();
 
         // Redefinir senha (acesso) segue com a plataforma, mesmo com a Marca preenchida.
@@ -260,7 +260,7 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void conviteDeEquipeContinuaValendoSeOEmailFalhar() throws Exception {
+    void conviteDeEquipeSemEmailNaoEntregaOLinkAQuemConvida() throws Exception {
         EmailDeTeste.FALHAR.set(true);
         String perfil = api.get("/perfis", treinador, 200).get(0).path("id").asString();
         String convidado = ApiDeTeste.emailUnico("equipe-falha");
@@ -268,10 +268,11 @@ class RedefinicaoSenhaIntegrationTest extends AbstractIntegrationTest {
         JsonNode convite = api.post("/usuarios/convites", treinador,
                 Map.of("nome", "Sem E-mail", "email", convidado, "perfilId", perfil), 200);
 
+        // O convite fica gravado (convidar de novo o substitui), mas o link não sai por outro caminho.
         assertThat(convite.path("emailEnviado").asBoolean()).isFalse();
-        assertThat(convite.path("link").asString()).contains("/convite-equipe#");
-        api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        assertThat(convite.has("link")).isFalse();
+        assertThat(convite.has("codigo")).isFalse();
+        assertThat(convite.path("expiraEm").isMissingNode()).isFalse();
     }
 
     // ---- HTTP ----

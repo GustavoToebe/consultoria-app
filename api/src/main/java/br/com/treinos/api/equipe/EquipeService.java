@@ -116,9 +116,11 @@ public class EquipeService {
         return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(TenantContext.get(),Papel.TREINADOR).stream()
                 .filter(Usuario::isAtivo).map(u -> new Responsavel(u.getId(),u.getNome())).toList();
     }
+    /** O link volta só para o controller mandar ao e-mail convidado; nunca à resposta de quem convida. */
+    public record ConviteGerado(String link,Instant expiraEm) { }
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="USUARIO_CONVIDADO",entidade="USUARIO",resumo="Gerou um convite de equipe.")
-    public ConviteResponse convidar(ConviteRequest r,UUID criadoPor) {
+    public ConviteGerado convidar(ConviteRequest r,UUID criadoPor) {
         travar();var p=perfil(r.perfilId());
         exigirPodeAtribuir(ator(),p);
         if(!p.isAtivo()) throw new BadRequestException("Escolha um perfil ativo.");
@@ -130,7 +132,7 @@ public class EquipeService {
         plano.exigirVagaDeMembro(); // depois de apagar o convite antigo do mesmo e-mail: reconvidar não conta duas vezes
         String codigo=OpaqueTokenGenerator.gerar();Instant expira=Instant.now().plus(7,ChronoUnit.DAYS);
         convites.saveAndFlush(new UsuarioConvite(r.nome().trim(),email,p.getId(),OpaqueTokenGenerator.hash(codigo),expira,criadoPor));
-        return new ConviteResponse(codigo,appUrl+"/convite-equipe#"+codigo,expira,false);
+        return new ConviteGerado(appUrl+"/convite-equipe#"+codigo,expira);
     }
     /** Cancela convite ainda não aceito (vencido ou não), com o mesmo teto de quem convida; de outra consultoria ou já aceito = 404. */
     @Transactional
