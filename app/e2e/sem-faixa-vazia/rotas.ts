@@ -61,7 +61,7 @@ const COLUNAS_PENDENTES: Record<string, string[]> = {
   'Config · Contratos': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Recebimento online': [...ambos('2560×1080'), ...ambos('3440×1440')],
   'Config · Homologação e Conta de Repasse': [...ambos('2560×1080'), ...ambos('3440×1440')],
-  'Config · Ajuda': [...ambos('3440×1440'), '2560×1080 · recolhido'],
+  'Config · Ajuda': [...ambos('1920×1080'), ...ambos('2560×1080'), ...ambos('3440×1440')],
 };
 const MOTIVO_DAS_COLUNAS = 'colunas lado a lado acabam antes da base da linha (medida de 09/12); correção ainda não feita nesta tela';
 

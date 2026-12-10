@@ -1,4 +1,4 @@
-import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, visaoGeralComColunaDeApoio } from './colunasDaVisaoGeral';
+import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from './colunasDaVisaoGeral';
 
 // tela larga: revisão (24/11); sem faixa vazia (08/12)
 describe('visaoGeralComColunaDeApoio', () => {
@@ -20,5 +20,17 @@ describe('visaoGeralComColunaDeApoio', () => {
     for (const largura of [1936, 2270, 3104]) {
       expect((largura - 16) / (PROPORCAO_DA_PRINCIPAL + 1)).toBeGreaterThanOrEqual(LARGURA_COLUNA_DE_APOIO);
     }
+  });
+});
+
+// sem faixa vazia embaixo das colunas (09/12)
+describe('quebrasNaColunaDeApoio', () => {
+  it('lista de quem deve longa (mais alta que as previsões): as quebras vão para a coluna de apoio', () => {
+    expect(quebrasNaColunaDeApoio(1100, 800)).toBe(true);
+  });
+  it('lista curta ou vazia, e antes de medir: as quebras ficam embaixo do mês a mês', () => {
+    expect(quebrasNaColunaDeApoio(290, 800)).toBe(false);
+    expect(quebrasNaColunaDeApoio(800, 800)).toBe(false);
+    expect(quebrasNaColunaDeApoio(0, 0)).toBe(false);
   });
 });

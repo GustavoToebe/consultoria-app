@@ -40,8 +40,7 @@ const VAO = espaco(1.5);
 /**
  * Página inicial da Ajuda ("Começar a usar"): o tutorial, o passeio pelo menu e os Primeiros passos lado a lado, dividindo
  * a largura toda da coluna, e, embaixo, a grade dos assuntos (células de pelo menos 240 px, quantas couberem:
- * `dominio/colunasDaAjuda`; linhas equilibradas, cada uma na largura toda), cada um com ícone, nome e contagem, que abre o
- * artigo. Os cartões da mesma linha têm a mesma altura.
+ * `dominio/colunasDaAjuda`), cada um com ícone, nome e contagem, que abre o artigo.
  */
 export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPassos, aoTutorial, aoConhecerOMenu, aoAbrir }: {
   publico: Publico; guia: Guia; artigos: readonly Artigo[]; comPrimeirosPassos: boolean;
@@ -59,11 +58,11 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
         </View>
       </AlvoDeRolagem>
       <Grade colunas={(l) => colunasDasAcoes(l, acoes)} gap={VAO} ultimaLinha="esticar">
-        <Cartao titulo="Tutorial passo a passo" nivel={3} style={estilos.cresce}>
+        <Cartao titulo="Tutorial passo a passo" nivel={3}>
           <Texto variante="suave">{`Passa pelas telas na ordem em que você vai usá-las (${guia.tutorial.length} passos). Dá para sair a qualquer momento.`}</Texto>
           <LinhaDeAcoes><Botao rotulo="Começar o tutorial" Icone={PlayCircle} aoTocar={aoTutorial} /></LinhaDeAcoes>
         </Cartao>
-        <Cartao titulo="Conhecer o menu" nivel={3} style={estilos.cresce}>
+        <Cartao titulo="Conhecer o menu" nivel={3}>
           <Texto variante="suave">Destaca cada item do menu, como no primeiro acesso. Dá para sair a qualquer momento.</Texto>
           <LinhaDeAcoes><Botao rotulo="Conhecer o menu" tipo="secundario" Icone={MousePointerClick} aoTocar={aoConhecerOMenu} /></LinhaDeAcoes>
         </Cartao>
@@ -73,9 +72,7 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
       <View style={estilos.cabeca}>
         <Texto variante="bloco" nivel={2} style={estilos.tituloDaPagina}>Assuntos</Texto>
       </View>
-      {/* `esticar` (09/12, sem faixa vazia embaixo das colunas): as linhas equilibram e cada uma divide a largura toda, sem a
-          última linha pela metade deixando colunas que acabam uma linha antes. */}
-      <Grade colunas={(l) => colunasDosAssuntos(l, VAO)} gap={VAO} ultimaLinha="esticar">
+      <Grade colunas={(l) => colunasDosAssuntos(l, VAO)} gap={VAO}>
         {artigos.map((a) => <CartaoDoAssunto key={a.id} artigo={a} aoAbrir={() => aoAbrir(a.id)} />)}
       </Grade>
     </View>
@@ -129,7 +126,7 @@ function CartaoPrimeirosPassosDoTreinador() {
   const noInicio = !!estado && !estado.dispensado && !estado.fechado;
   const motivo = !estado ? 'Conferindo o que ficou salvo neste aparelho.' : noInicio && !voltou ? 'Eles já estão no Início.' : undefined;
   return (
-    <Cartao titulo="Primeiros passos" nivel={3} style={estilos.cresce}>
+    <Cartao titulo="Primeiros passos" nivel={3}>
       <Texto variante="suave">
         No topo do Início, enquanto você monta a consultoria: marca e logo, metodologia, modelos de treino, o primeiro aluno, o acesso dele ao app e o link de inscrição. Cada item abre a tela certa. Se dispensou ou fechou, traga de volta por aqui.
       </Texto>
@@ -151,9 +148,7 @@ const estilos = StyleSheet.create({
   cabeca: { gap: espaco(0.5) },
   tituloDaPagina: { fontSize: 20, lineHeight: 26 },
   textoCorrido: { maxWidth: LARGURA_TEXTO_CORRIDO },
-  // `flexGrow`: os cartões da mesma linha (o da ação e o do assunto) têm a altura do mais alto.
-  cresce: { flexGrow: 1 },
-  assunto: { flexGrow: 1, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO, borderWidth: 1 },
+  assunto: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO, borderWidth: 1 },
   textoDoAssunto: { flex: 1, minWidth: 0, gap: 2 },
   passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap' },
   textoDoPasso: { flex: 1, minWidth: 220, gap: espaco(0.5) },

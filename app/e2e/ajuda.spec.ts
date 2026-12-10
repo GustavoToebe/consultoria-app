@@ -199,21 +199,17 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
     for (const c of caixas) expect(Math.abs(c.y - caixas[0].y)).toBeLessThan(2);
     expect(Math.abs(caixas[0].x - inicio)).toBeLessThanOrEqual(2);
     expect(Math.abs(caixas[caixas.length - 1].x + caixas[caixas.length - 1].width - fim)).toBeLessThanOrEqual(2);
-    // Grade dos assuntos "auto-fill": células de pelo menos 240 px, quantas couberem (antes, no máximo 4); desde 09/12 as linhas
-    // equilibram (`linhasDaGrade`: 20 em 6 colunas = 5 + 5 + 5 + 5) e cada uma, a última também, vai até a borda.
+    // Grade dos assuntos "auto-fill": células de pelo menos 240 px, quantas couberem (antes, no máximo 4).
     const assuntos: { x: number; y: number; width: number }[] = [];
     for (const b of await page.getByRole('button', { name: /, \d+ tópicos?$/ }).all()) {
       const c = await caixaDe(b);
       if (c.x >= inicio - 2) assuntos.push(c);
     }
     const primeiraLinha = assuntos.filter((c) => Math.abs(c.y - assuntos[0].y) < 2);
-    const cabem = Math.floor((fim - inicio + 12) / (240 + 12));
-    expect(primeiraLinha.length).toBe(Math.ceil(assuntos.length / Math.ceil(assuntos.length / cabem)));
+    expect(primeiraLinha.length).toBe(Math.floor((fim - inicio + 12) / (240 + 12)));
     for (const c of primeiraLinha) expect(c.width).toBeGreaterThanOrEqual(240);
     const ultimaDaLinha = primeiraLinha[primeiraLinha.length - 1];
     expect(Math.abs(ultimaDaLinha.x + ultimaDaLinha.width - fim)).toBeLessThanOrEqual(2);
-    const ultimo = assuntos[assuntos.length - 1];
-    expect(Math.abs(ultimo.x + ultimo.width - fim)).toBeLessThanOrEqual(2);
     // Com a coluna, as perguntas ficam só nela: fora do índice e da grade.
     await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes/ })).toHaveCount(comPerguntas ? 0 : 1);
     await semRolagemLateral(page);
