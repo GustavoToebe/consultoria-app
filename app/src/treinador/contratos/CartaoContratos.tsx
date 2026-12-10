@@ -1,6 +1,6 @@
-import { Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Check, Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { listarContratosDoAluno, renovarLinkDoContrato, type ContratoDetalhe, type ContratoResumo, type LinkDoResponsavel } from '../../api/contratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
@@ -21,13 +21,21 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { coresDaSelecao } from '../../ui/selecao';
+import { sobre } from '../../ui/sobre';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ConteudoDoContrato, FolhaDoContrato, useComprovanteDaEquipe } from './FolhaDoContrato';
 import { FolhaGerarContrato } from './FolhaGerarContrato';
 import { FolhaLinkDoResponsavel, PainelCancelarContrato, PainelProrrogarContrato } from './PaineisDoContrato';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
-const LARGURA_MESTRE_DETALHE = 1024;
+const LARGURA_DA_LISTA = 360;
+const VAO_MESTRE_DETALHE = espaco(3);
+/** Menor coluna de detalhe em que o documento A4 e as ações do contrato ainda se leem bem. */
+const MINIMO_DO_DETALHE = 560;
+/** Mestre-detalhe pela ÁREA do cartão (na ficha ela é mais estreita que a janela), nunca pela janela. */
+const AREA_MESTRE_DETALHE = LARGURA_DA_LISTA + VAO_MESTRE_DETALHE + MINIMO_DO_DETALHE;
 const dia = (iso: string) => dataParaTela(dataEmBrasilia(iso));
 const metadados = (c: ContratoResumo) => [
   // O par de 16 a 17 anos são duas linhas (S1): quem assina cada uma.
@@ -40,8 +48,9 @@ const metadados = (c: ContratoResumo) => [
 
 /**
  * Contratos do aluno na aba Contratos da ficha (`CONTRATO_LER` e a chave ligada).
- * Em telas largas (`>= 1024px`), exibe layout mestre-detalhe: lista de contratos à esquerda + detalhe completo
- * com documento/PDF embutido à direita. No celular (`< 1024px`), lista com abertura em `FolhaDoContrato`.
+ * Com área do cartão `>= AREA_MESTRE_DETALHE` (medida nele, não na janela), mestre-detalhe: lista de contratos à
+ * esquerda (o aberto com a seleção neutra: `sobre` + `bordaCampo` + ✓ e `aria-current`) e o detalhe com o documento à
+ * direita. Abaixo, lista com abertura em `FolhaDoContrato`.
  */
 export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento, pedidoDeGeracao }: {
   alunoId: string;
@@ -56,8 +65,8 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   const { pode } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
-  const { width } = useWindowDimensions();
-  const mestreDetalhe = width >= LARGURA_MESTRE_DETALHE;
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const mestreDetalhe = largura >= AREA_MESTRE_DETALHE;
   const lista = useCarregar(`contratos-do-aluno:${alunoId}`, () => listarContratosDoAluno(alunoId));
   const desligado = codigoApi(lista.erro) === 'CONTRATOS_INDISPONIVEL';
   // Mais novo primeiro; no par, o do aluno antes do do responsável.
@@ -180,8 +189,11 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
     </>
   );
 
+  // Toda variação passa pela mesma caixa medida: a decisão do mestre-detalhe vem da área real do cartão.
+  const medido = (filho: ReactNode) => <View onLayout={aoMedir}>{filho}</View>;
+
   if (desligado) {
-    return (
+    return medido(
       <Cartao titulo="Contratos">
         <Vazio Icone={FileSignature} texto="Nenhum contrato gerado." />
         {paineis}
@@ -190,7 +202,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   }
 
   if (lista.erro && !lista.dados) {
-    return (
+    return medido(
       <Cartao titulo="Contratos" acoes={botaoGerar}>
         <MensagemErro texto={erroDeConexao(lista.erro) ? SEM_INTERNET : textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} />
         {paineis}
@@ -199,7 +211,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   }
 
   if (!lista.dados) {
-    return (
+    return medido(
       <Cartao titulo="Contratos" acoes={botaoGerar}>
         <Esqueleto texto="Carregando os contratos" cartoes={1} />
         {paineis}
@@ -208,7 +220,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   }
 
   if (contratos.length === 0) {
-    return (
+    return medido(
       <Cartao titulo="Contratos" acoes={botaoGerar}>
         <Vazio Icone={FileSignature} texto="Nenhum contrato gerado para este aluno." />
         {paineis}
@@ -218,7 +230,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
   if (mestreDetalhe && selecionado) {
     const acoesSel = acoesDoContrato(selecionado, pode);
-    return (
+    return medido(
       <View style={estilos.mestreDetalhe}>
         <View style={estilos.colunaLista}>
           <Cartao titulo={`Contratos (${contratos.length})`} acoes={botaoGerar}>
@@ -230,18 +242,21 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
                   <Pressable
                     key={c.id}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: ativoItem }}
+                    // `aria-selected` não vale em botão: o aberto é dito por `aria-current` (web) e ", aberto" no nome
+                    // (o leitor do celular não lê o `aria-current`).
+                    aria-current={ativoItem ? 'true' : undefined}
+                    aria-label={`${c.titulo}, ${selo.texto}, ${metadados(c)}${ativoItem ? ', aberto' : ''}`}
                     onPress={() => setSelecionadoId(c.id)}
-                    style={({ pressed }) => [
+                    style={(estado) => [
                       estilos.itemMestre,
-                      {
-                        backgroundColor: ativoItem ? cores.superficie2 : cores.superficie,
-                        borderColor: ativoItem ? cores.acao : cores.divisor,
-                        opacity: pressed ? 0.85 : 1,
-                      },
+                      // Seleção neutra: `sobre` + `bordaCampo` + ✓; nunca a cor da marca. Hover e apertado usam o mesmo `sobre`.
+                      ativoItem
+                        ? { backgroundColor: coresDaSelecao(cores, true).fundo, borderColor: cores.bordaCampo }
+                        : { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie, borderColor: cores.divisor },
                     ]}
                   >
                     <View style={estilos.topoItem}>
+                      {ativoItem ? <Check size={16} color={cores.texto} strokeWidth={2.5} aria-hidden /> : null}
                       <Texto variante="rotulo" numberOfLines={2} style={estilos.tituloItem}>{c.titulo}</Texto>
                       <Selo texto={selo.texto} tipo={selo.tipo} />
                     </View>
@@ -269,7 +284,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
     );
   }
 
-  return (
+  return medido(
     <Cartao titulo="Contratos" acoes={botaoGerar}>
       <ListaDeLinhas>
         {contratos.map((c) => {
@@ -298,8 +313,8 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
 const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  mestreDetalhe: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
-  colunaLista: { width: 360, flexShrink: 0 },
+  mestreDetalhe: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_MESTRE_DETALHE },
+  colunaLista: { width: LARGURA_DA_LISTA, flexShrink: 0 },
   colunaDetalhe: { flex: 1, minWidth: 0 },
   listaMestre: { gap: espaco(1) },
   itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },

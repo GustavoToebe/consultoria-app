@@ -1,11 +1,13 @@
 import { Download, RotateCw, ZoomIn, ZoomOut } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Esqueleto } from '../ui/Esqueleto';
+import { MensagemErro } from '../ui/Estados';
+import { erroDeConexao } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Texto } from '../ui/Texto';
 
@@ -14,8 +16,12 @@ export interface VisualizadorPdfProps {
   carregarPagina: (pagina: number) => Promise<Blob>;
   aoBaixarPdf?: () => void;
   baixandoPdf?: boolean;
+  /** Sem internet: o "Baixar PDF" continua à vista, desabilitado e com o motivo (quem chama sabe da rede pelo provedor dela). */
+  semInternet?: boolean;
   titulo?: string;
 }
+
+export const MOTIVO_SEM_INTERNET = 'Sem internet: conecte-se para baixar o PDF.';
 
 const ZOOM_MIN = 75;
 const ZOOM_MAX = 175;
@@ -80,21 +86,65 @@ async function blobParaUriExibivel(blob: Blob): Promise<{ uri: string; revogar?:
   return { uri: dataUri };
 }
 
+/** No máximo tantas páginas pedidas ao servidor ao mesmo tempo (a API renderiza poucas por vez e responde 503 acima disso). */
+export const PAGINAS_EM_ANDAMENTO = 2;
+/** Espera antes de cada repetição quando a API responde 503 (`PDF_OCUPADO`) ou 429: 1 chamada + até 3 repetições. */
+export const ESPERAS_AO_REPETIR_MS = [1000, 2000, 3000];
+
+type Fila = <T>(tarefa: () => Promise<T>) => Promise<T>;
+
+/** Semáforo simples: a vaga liberada passa direto para o próximo da espera, então nunca há mais de `limite` em andamento. */
+function criarFila(limite: number): Fila {
+  let emAndamento = 0;
+  const aguardando: (() => void)[] = [];
+  return async (tarefa) => {
+    if (emAndamento < limite) emAndamento += 1;
+    else await new Promise<void>((liberar) => aguardando.push(liberar));
+    try {
+      return await tarefa();
+    } finally {
+      const proximo = aguardando.shift();
+      if (proximo) proximo();
+      else emAndamento -= 1;
+    }
+  };
+}
+
+const servidorOcupado = (erro: unknown) => {
+  const status = (erro as { status?: number } | null)?.status;
+  return status === 503 || status === 429;
+};
+
+class Cancelado extends Error {}
+
+/** Na web, a página só é pedida quando chega perto da tela; sem IntersectionObserver (celular, jest), só a fila vale. */
+const observaVisibilidade = () => Platform.OS === 'web' && typeof IntersectionObserver !== 'undefined';
+
+type Situacao = 'carregando' | 'pronto' | 'erro';
+type Registrar = (pagina: number, situacao: Situacao, erro?: unknown) => void;
+
 interface PaginaPdfProps {
   pagina: number;
   totalPaginas: number;
   zoom: number;
-  carregarPagina: (pagina: number) => Promise<Blob>;
+  /** Largura medida da página em px (zoom já aplicado); nula antes de medir a área. */
+  largura: number | null;
+  carregarPaginaRef: RefObject<(pagina: number) => Promise<Blob>>;
+  fila: Fila;
+  registrar: Registrar;
 }
 
-function PaginaPdf({ pagina, totalPaginas, zoom, carregarPagina }: PaginaPdfProps) {
+function PaginaPdf({ pagina, totalPaginas, zoom, largura, carregarPaginaRef, fila, registrar }: PaginaPdfProps) {
   const { cores, modo } = useTema();
+  const molduraRef = useRef<View>(null);
+  const [visivel, setVisivel] = useState(() => !observaVisibilidade());
   const [tentativa, setTentativa] = useState(0);
   const [estado, setEstado] = useState<{
     pagina: number;
     tentativa: number;
-    status: 'carregando' | 'pronto' | 'erro';
+    status: Situacao;
     uri: string | null;
+    erro?: unknown;
   }>({ pagina, tentativa: 0, status: 'carregando', uri: null });
 
   const tentarNovamente = useCallback(() => {
@@ -102,10 +152,51 @@ function PaginaPdf({ pagina, totalPaginas, zoom, carregarPagina }: PaginaPdfProp
   }, []);
 
   useEffect(() => {
+    if (visivel) return;
+    const no = molduraRef.current as unknown as Element | null;
+    if (!no) {
+      setVisivel(true);
+      return;
+    }
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          setVisivel(true);
+          observador.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observador.observe(no);
+    return () => observador.disconnect();
+  }, [visivel]);
+
+  useEffect(() => {
+    if (!visivel) return;
     let ativo = true;
     let revogarAtual: (() => void) | undefined;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    let acordar: (() => void) | undefined;
 
-    carregarPagina(pagina)
+    const esperar = (ms: number) =>
+      new Promise<void>((resolver) => {
+        acordar = resolver;
+        espera = setTimeout(resolver, ms);
+      });
+
+    const buscarComRepeticao = async (): Promise<Blob> => {
+      for (let i = 0; ; i += 1) {
+        if (!ativo) throw new Cancelado();
+        try {
+          return await carregarPaginaRef.current(pagina);
+        } catch (erro) {
+          if (!servidorOcupado(erro) || i >= ESPERAS_AO_REPETIR_MS.length) throw erro;
+          await esperar(ESPERAS_AO_REPETIR_MS[i]);
+        }
+      }
+    };
+
+    fila(buscarComRepeticao)
       .then((blob) => blobParaUriExibivel(blob))
       .then(({ uri: novaUri, revogar }) => {
         if (!ativo) {
@@ -115,27 +206,38 @@ function PaginaPdf({ pagina, totalPaginas, zoom, carregarPagina }: PaginaPdfProp
         revogarAtual = revogar;
         setEstado({ pagina, tentativa, status: 'pronto', uri: novaUri });
       })
-      .catch(() => {
+      .catch((erro: unknown) => {
         if (!ativo) return;
-        setEstado({ pagina, tentativa, status: 'erro', uri: null });
+        setEstado({ pagina, tentativa, status: 'erro', uri: null, erro });
       });
 
     return () => {
       ativo = false;
+      // Desmontou esperando para repetir: solta a vaga da fila na hora.
+      if (espera) clearTimeout(espera);
+      acordar?.();
       revogarAtual?.();
     };
-  }, [carregarPagina, pagina, tentativa]);
+  }, [carregarPaginaRef, fila, pagina, tentativa, visivel]);
 
   const atual = estado.pagina === pagina && estado.tentativa === tentativa;
   const carregando = !atual || estado.status === 'carregando';
   const erro = atual && estado.status === 'erro';
   const uri = atual ? estado.uri : null;
 
-  const larguraMaxima = Math.round((LARGURA_BASE_PAGINA * zoom) / 100);
-  const fundoFolha = modo === 'ESCURO' ? cores.superficie2 : '#FFFFFF';
+  // Só a página que já chegou perto da tela conta para o "nenhuma carregou" do visualizador.
+  const situacao: Situacao | null = !visivel ? null : carregando ? 'carregando' : erro || !uri ? 'erro' : 'pronto';
+  const erroAtual = erro ? estado.erro : undefined;
+  useEffect(() => {
+    if (situacao) registrar(pagina, situacao, erroAtual);
+  }, [registrar, pagina, situacao, erroAtual]);
+
+  // Medida a área, a página tem largura fixa (o zoom passa da coluna e rola na horizontal); antes, o teto de sempre.
+  const dimensao = largura !== null ? { width: largura } : { maxWidth: Math.round((LARGURA_BASE_PAGINA * zoom) / 100) };
+  const fundoFolha = modo === 'ESCURO' ? cores.superficie2 : cores.superficie;
 
   return (
-    <View style={[estilos.molduraPagina, { maxWidth: larguraMaxima, borderColor: cores.divisor, backgroundColor: fundoFolha }]}>
+    <View ref={molduraRef} style={[estilos.molduraPagina, dimensao, { borderColor: cores.divisor, backgroundColor: fundoFolha }]}>
       {carregando ? (
         <View style={estilos.carregandoPagina}>
           <Esqueleto cartoes={1} texto={`Carregando página ${pagina} de ${totalPaginas}`} />
@@ -146,7 +248,8 @@ function PaginaPdf({ pagina, totalPaginas, zoom, carregarPagina }: PaginaPdfProp
             Não foi possível carregar a página {pagina}.
           </Texto>
           <Botao
-            rotulo="Tentar novamente"
+            rotulo="Tentar de novo"
+            rotuloAcessivel={`Tentar de novo carregar a página ${pagina}`}
             tipo="secundario"
             tamanho="pequeno"
             Icone={RotateCw}
@@ -175,13 +278,42 @@ export function VisualizadorPdf({
   carregarPagina,
   aoBaixarPdf,
   baixandoPdf = false,
+  semInternet = false,
   titulo,
 }: VisualizadorPdfProps) {
   const { cores } = useTema();
   const [zoom, setZoom] = useState(100);
+  const [larguraArea, setLarguraArea] = useState(0);
+  // "Tentar de novo" geral: a rodada nova remonta as páginas (key) e zera as situações.
+  const [rodada, setRodada] = useState(0);
+  const [situacoes, setSituacoes] = useState<Record<number, { situacao: Situacao; erro?: unknown }>>({});
+  const registrar = useCallback<Registrar>((pagina, situacao, erro) => {
+    setSituacoes((s) => (s[pagina]?.situacao === situacao && s[pagina]?.erro === erro ? s : { ...s, [pagina]: { situacao, erro } }));
+  }, []);
+  const tentarTudoDeNovo = useCallback(() => {
+    setSituacoes({});
+    setRodada((r) => r + 1);
+  }, []);
+  // A fila é deste visualizador; a função mais recente fica numa ref para o re-render do pai (digitação, estado) não
+  // refazer as buscas. Trocar de documento é com `key` no chamador (o visualizador remonta).
+  const [fila] = useState(() => criarFila(PAGINAS_EM_ANDAMENTO));
+  const carregarPaginaRef = useRef(carregarPagina);
+  useEffect(() => {
+    carregarPaginaRef.current = carregarPagina;
+  }, [carregarPagina]);
 
   const paginas = Array.from({ length: Math.max(0, totalPaginas) }, (_, idx) => idx + 1);
   const rotuloContagem = totalPaginas === 1 ? '1 página' : `${totalPaginas} páginas`;
+
+  // Nenhuma página carregou: nenhuma pronta, nenhuma carregando e ao menos uma com erro (as que não chegaram perto da tela
+  // não foram pedidas e não contam). Aí vai um erro só, em vez de um por página.
+  const vistas = Object.values(situacoes);
+  const falhaTotal = vistas.length > 0 && vistas.every((v) => v.situacao === 'erro');
+  const erroDaFalha = vistas.find((v) => v.erro !== undefined)?.erro;
+
+  const larguraUtil = larguraArea - 2 * PADDING_AREA;
+  const larguraPagina = larguraUtil > 0 ? Math.round((Math.min(LARGURA_BASE_PAGINA, larguraUtil) * zoom) / 100) : null;
+  const passaDaColuna = larguraPagina !== null && larguraPagina > larguraUtil;
 
   return (
     <View
@@ -216,7 +348,12 @@ export function VisualizadorPdf({
               motivo={`Zoom mínimo de ${ZOOM_MIN}%`}
               aoTocar={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_PASSO))}
             />
-            <Texto variante="pequeno" numerico style={[estilos.rotuloZoom, { color: cores.texto }]}>
+            <Texto
+              variante="pequeno"
+              numerico
+              accessibilityLabel={`Zoom de ${zoom}%`}
+              accessibilityLiveRegion="polite"
+              style={[estilos.rotuloZoom, { color: cores.texto }]}>
               {`${zoom}%`}
             </Texto>
             <IconeBotao
@@ -237,30 +374,58 @@ export function VisualizadorPdf({
               tamanho="pequeno"
               Icone={Download}
               carregando={baixandoPdf}
+              desabilitado={semInternet}
+              motivo={MOTIVO_SEM_INTERNET}
               aoTocar={aoBaixarPdf}
             />
           ) : null}
         </View>
       </View>
 
-      <View style={[estilos.areaPaginas, { backgroundColor: cores.fundo }]}>
-        {paginas.length === 0 ? (
+      {paginas.length === 0 ? (
+        <View style={[estilos.areaMensagem, { backgroundColor: cores.fundo }]}>
           <Texto variante="pequeno">Nenhuma página disponível para exibição.</Texto>
-        ) : (
-          paginas.map((numeroPagina) => (
+        </View>
+      ) : falhaTotal ? (
+        <View style={[estilos.areaMensagem, { backgroundColor: cores.fundo }]}>
+          <MensagemErro
+            texto={
+              erroDeConexao(erroDaFalha)
+                ? 'Não foi possível mostrar o documento. Confira a internet e tente de novo.'
+                : `Não foi possível mostrar o documento.${aoBaixarPdf && !semInternet ? ' Você ainda pode lê-lo em "Baixar PDF".' : ''}`
+            }
+            erro={erroDaFalha}
+            tentarDeNovo={tentarTudoDeNovo}
+          />
+        </View>
+      ) : (
+        // Rola na horizontal quando o zoom passa da coluna (390 px, ficha estreita); menor que ela, a página fica centrada.
+        <ScrollView
+          horizontal
+          onLayout={(e) => setLarguraArea(e.nativeEvent.layout.width)}
+          accessibilityLabel="Páginas do documento"
+          tabIndex={passaDaColuna && Platform.OS === 'web' ? 0 : undefined}
+          style={{ backgroundColor: cores.fundo }}
+          contentContainerStyle={estilos.areaPaginas}>
+          {paginas.map((numeroPagina) => (
             <PaginaPdf
-              key={numeroPagina}
+              key={`${rodada}:${numeroPagina}`}
               pagina={numeroPagina}
               totalPaginas={totalPaginas}
               zoom={zoom}
-              carregarPagina={carregarPagina}
+              largura={larguraPagina}
+              carregarPaginaRef={carregarPaginaRef}
+              fila={fila}
+              registrar={registrar}
             />
-          ))
-        )}
-      </View>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
+
+const PADDING_AREA = espaco(2);
 
 const estilos = StyleSheet.create({
   container: {
@@ -298,9 +463,15 @@ const estilos = StyleSheet.create({
     fontFamily: fontes.monoSemi,
   },
   areaPaginas: {
-    padding: espaco(2),
+    // `flexGrow` enche a largura visível; com a página mais larga, o conteúdo cresce e rola.
+    flexGrow: 1,
+    flexDirection: 'column',
+    padding: PADDING_AREA,
     gap: espaco(2),
     alignItems: 'center',
+  },
+  areaMensagem: {
+    padding: PADDING_AREA,
   },
   molduraPagina: {
     width: '100%',
@@ -309,6 +480,9 @@ const estilos = StyleSheet.create({
     overflow: 'hidden',
   },
   carregandoPagina: {
+    // Altura de folha A4 já antes de carregar: com esqueletos baixos todas as páginas "apareceriam" juntas na tela.
+    width: '100%',
+    aspectRatio: PROPORCAO_A4,
     padding: espaco(2),
   },
   erroPagina: {

@@ -58,4 +58,6 @@ export const CATALOGO_DE_EXEMPLO: PermissaoEquipe[] = [
   p('CONTRATO_ALTERAR', 'Consultoria', 'Contratos', 'Criar, editar e gerar: modelos de contrato e contratos dos alunos; cancelar e prorrogar o prazo.', true),
   p('SATISFACAO_LER', 'Consultoria', 'Satisfação', 'Consultar: respostas, NPS e médias da pesquisa de satisfação (motivos e relatos dos alunos).', true),
   p('SATISFACAO_ALTERAR', 'Consultoria', 'Satisfação', 'Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).', true),
+  p('LAYOUT_LER', 'Consultoria', 'Layouts', 'Consultar: layouts de comunicação da consultoria.'),
+  p('LAYOUT_ALTERAR', 'Consultoria', 'Layouts', 'Criar, editar e definir padrão: layouts de comunicação da consultoria.'),
 ];

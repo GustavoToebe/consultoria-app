@@ -2,7 +2,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
-import { BarraAtualizacaoPwa } from './BarraAtualizacaoPwa';
+import { alturaDaBarraDeBaixo, BarraAtualizacaoPwa, baseDaBarraPwa } from './BarraAtualizacaoPwa';
 import { CartaoInstalarPwa } from './CartaoInstalarPwa';
 import {
   iniciarPwaWeb,
@@ -201,7 +201,7 @@ describe('PWA no cliente web', () => {
     await drenarMicrotarefas();
 
     expect(env.register).toHaveBeenCalledTimes(1);
-    expect(env.register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
+    expect(env.register).toHaveBeenCalledWith('/sw.js', { scope: '/', updateViaCache: 'none' });
   });
 
   it('retorna null em CartaoInstalarPwa e BarraAtualizacaoPwa quando não há prompt nem atualização', async () => {
@@ -245,6 +245,8 @@ describe('PWA no cliente web', () => {
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(r.toJSON()).not.toBeNull();
+    // O PWA só guarda o esqueleto público: o cartão não promete uso sem internet.
+    expect(JSON.stringify(r.toJSON())).not.toMatch(/internet|offline/i);
 
     const botaoInstalar = r.root.findAll(
       (n) => n.props.accessibilityLabel === 'Instalar aplicativo' && typeof n.props.onPress === 'function',
@@ -270,6 +272,7 @@ describe('PWA no cliente web', () => {
     });
 
     expect(r.toJSON()).not.toBeNull();
+    expect(JSON.stringify(r.toJSON())).toContain('"Uma nova versão do app está pronta"');
     const botaoAtualizar = r.root.findAll(
       (n) => n.props.accessibilityLabel === 'Atualizar agora' && typeof n.props.onPress === 'function',
     )[0];
@@ -343,5 +346,28 @@ describe('PWA no cliente web', () => {
     });
 
     expect(r.root.findByProps({ testID: 'folha-guia-ios' })).toBeTruthy();
+  });
+});
+
+describe('posição da barra de atualização', () => {
+  const elemento = (top: number, height: number) => ({ getBoundingClientRect: () => ({ top, height }) });
+  function comDom(elementos: ReturnType<typeof elemento>[], innerHeight = 800) {
+    Object.defineProperty(globalThis, 'window', { value: { innerHeight }, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'document', { value: { querySelectorAll: () => elementos }, configurable: true, writable: true });
+  }
+
+  it('fica acima da barra de baixo e nunca dentro da área segura', () => {
+    expect(baseDaBarraPwa(0, 0)).toBe(16);
+    expect(baseDaBarraPwa(34, 0)).toBe(50);
+    expect(baseDaBarraPwa(34, 90)).toBe(98);
+  });
+
+  it('mede o topo mais alto do bloco de baixo e ignora o menu lateral e o que está escondido', () => {
+    // Menu lateral (começa no alto), bloco do aluno (treino em andamento + abas) e as abas dentro dele.
+    comDom([elemento(0, 800), elemento(690, 110), elemento(730, 70)]);
+    expect(alturaDaBarraDeBaixo()).toBe(110);
+    // Barra escondida ao rolar (deslizou para fora da janela) e sem altura.
+    comDom([elemento(800, 110), elemento(700, 0)]);
+    expect(alturaDaBarraDeBaixo()).toBe(0);
   });
 });

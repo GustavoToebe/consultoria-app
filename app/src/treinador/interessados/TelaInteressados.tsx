@@ -1,5 +1,4 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { MessageSquareText } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -25,10 +24,10 @@ import {
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
+import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
 import { CartaoRetornos, retornosAteHoje } from './CartaoRetornos';
 import { FolhaDaInscricao, type PedidoDaFolha } from './FolhaDaInscricao';
-import { FolhaModelosDeMensagem } from './FolhaModelosDeMensagem';
 import { Indicadores } from './Indicadores';
 import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
 import { EscolhaResponsabilidade } from '../EscolhaResponsabilidade';
@@ -114,7 +113,6 @@ export function TelaInteressados() {
     trocarEndereco({ visao: valor, ...paraEnderecoSemSituacao(filtrosDaTela) });
   };
   const [aberta, setAberta] = useState<{ id: string; pedido?: PedidoDaFolha } | null>(null);
-  const [modelos, setModelos] = useState(false);
   // Toda alteração (folha, Kanban) muda a rodada: lista, contagens, retornos e colunas recarregam juntos.
   const [rodada, setRodada] = useState(0);
   const meus = ehSoMeus(filtrosDaTela);
@@ -164,7 +162,7 @@ export function TelaInteressados() {
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Interessados" mostrarMarca="celular"
         descricao="Quem se inscreveu pelo link. Converse pelo WhatsApp; só o aceite cadastra o aluno."
-        acoes={pode('INSCRICAO_ALTERAR') ? <Botao rotulo="Respostas prontas" Icone={MessageSquareText} tipo="secundario" aoTocar={() => setModelos(true)} /> : undefined} />
+        acoes={atalhoRespostasProntas(pode)} />
       {/* O link é uma faixa curta (situação, copiar e "Configurar", que abre a folha), para a busca e a primeira pessoa
           aparecerem cedo no celular. */}
       <CartaoLinkInscricao podeAlterar={pode('INSCRICAO_ALTERAR')} responsaveis={responsaveis.dados ?? []} />
@@ -235,7 +233,6 @@ export function TelaInteressados() {
       )}
       <FolhaDaInscricao id={aberta?.id ?? null} pedidoInicial={aberta?.pedido ?? null} responsaveis={responsaveis.dados ?? []}
         aoFechar={() => setAberta(null)} aoMudar={recarregar} aoAbrirOutra={(id) => setAberta({ id })} />
-      <FolhaModelosDeMensagem visivel={modelos} aoFechar={() => setModelos(false)} />
     </Tela>
   );
 }

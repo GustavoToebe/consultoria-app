@@ -245,6 +245,7 @@ export function TelaContratoPublico() {
             {ehPdf ? (
               aberto.paginasPdf && aberto.paginasPdf > 0 ? (
                 <VisualizadorPdf
+                  key={aberto.sha256}
                   totalPaginas={aberto.paginasPdf}
                   carregarPagina={(pagina) => paginaDoContratoPublico(codigo, fase.cpf, pagina)}
                   aoBaixarPdf={pdf.abrir}
@@ -258,7 +259,7 @@ export function TelaContratoPublico() {
                 </View>
               )
             ) : (
-              <PreviaFolhaDocumento conteudo={aberto.texto ?? ''} titulo={aberto.titulo} consultoriaNome={consulta.consultoria.nome} selecionavel />
+              <PreviaFolhaDocumento conteudo={aberto.texto ?? ''} titulo={aberto.titulo} consultoriaNome={consulta.consultoria.nome} selecionavel permitirLinks={false} />
             )}
           </Cartao>
           <Cartao titulo="Assinatura">

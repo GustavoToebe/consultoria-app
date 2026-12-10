@@ -1,8 +1,9 @@
 import { fixarHoje } from '../aluno';
+import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
 import { PLANO_ID, ROTAS_DOS_EDITORES } from './dados-b/editores';
 import { rotasDoFinanceiroB } from './dados-b/financeiro';
-import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
+import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
@@ -26,7 +27,7 @@ const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoP
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/interessados', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
 
-/** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Documentos e Importação. */
+/** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts, Documentos e Importação. */
 export const ROTAS_B: RotaDoPainel[] = [
   // ---- Planejamento: uma entrada por aba ----
   planejamento('Treino', /^Semana fictícia/),
@@ -78,7 +79,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
-  { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Modelo de contrato fictício 01' },
+  { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
+  { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
   { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
   { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/,
     faixaAceita: 'margem branca da folha A4 da prévia (o papel como sai no PDF) e o vão entre folhas; a margem não encolhe sem mudar o documento' },

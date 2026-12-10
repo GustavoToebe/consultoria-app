@@ -47,6 +47,7 @@ export const ROTULO_TIPO_ENVIO: Readonly<Record<TipoEnvio, string>> = {
   IMPRESSAO: 'Impressão',
 };
 
+/** Espelho do `CatalogoDeTags.java` (códigos e tipos; a descrição é a da tela). Paridade em `tagsDeLayoutParidade.test.ts`. */
 const TAGS_UNIVERSAIS: readonly TagLayout[] = [
   { codigo: '#CONSULTORIA.NOME#', descricao: 'Nome da consultoria', grupo: 'Consultoria' },
   { codigo: '#CONSULTORIA.TELEFONE#', descricao: 'Telefone de contato da consultoria', grupo: 'Consultoria' },
@@ -55,59 +56,45 @@ const TAGS_UNIVERSAIS: readonly TagLayout[] = [
   { codigo: '#PESSOA.NOME#', descricao: 'Nome completo da pessoa', grupo: 'Pessoa' },
   { codigo: '#PESSOA.PRIMEIRO_NOME#', descricao: 'Primeiro nome da pessoa', grupo: 'Pessoa' },
   { codigo: '#PESSOA.EMAIL#', descricao: 'E-mail cadastrado da pessoa', grupo: 'Pessoa' },
+  { codigo: '#LINK.APP#', descricao: 'Link para entrar no aplicativo', grupo: 'Links e plano' },
+  { codigo: '#LINK.VITRINE#', descricao: 'Link público da vitrine de planos', grupo: 'Links e plano' },
+  { codigo: '#PLANO.NOME#', descricao: 'Nome do plano contratado', grupo: 'Links e plano' },
+];
+
+const DIA_MES: TagLayout = { codigo: '#ANIVERSARIO.DIA_MES#', descricao: 'Dia e mês do aniversário (sem ano)', grupo: 'Aniversário' };
+const LINK_ANAMNESE: TagLayout = { codigo: '#LINK.ANAMNESE#', descricao: 'Link para responder a anamnese', grupo: 'Anamnese' };
+const QUESTIONARIO_NOME: TagLayout = { codigo: '#QUESTIONARIO.NOME#', descricao: 'Nome do questionário de anamnese', grupo: 'Anamnese' };
+const LINK_CONTA_ALUNO: TagLayout = { codigo: '#LINK.CONTA_ALUNO#', descricao: 'Link para a área financeira do aluno', grupo: 'Cobrança' };
+const COMPROMISSO_DATA: TagLayout = { codigo: '#COMPROMISSO.DATA#', descricao: 'Data e horário do compromisso', grupo: 'Agenda' };
+const DIAS_SEM_TREINO: TagLayout = { codigo: '#ALUNO.DIAS_SEM_TREINO#', descricao: 'Dias desde o último treino registrado', grupo: 'Reengajamento' };
+const TAGS_DO_CONTRATO: readonly TagLayout[] = [
+  { codigo: '#CONTRATO.TITULO#', descricao: 'Título do contrato', grupo: 'Contrato' },
+  { codigo: '#CONTRATO.PRAZO#', descricao: 'Data limite para assinatura do contrato', grupo: 'Contrato' },
+  { codigo: '#LINK.CONTRATO#', descricao: 'Link para leitura e assinatura do contrato', grupo: 'Contrato' },
+];
+const TAGS_DA_COBRANCA: readonly TagLayout[] = [
+  { codigo: '#COBRANCA.DESCRICAO#', descricao: 'Descrição da cobrança', grupo: 'Cobrança' },
+  { codigo: '#COBRANCA.VALOR#', descricao: 'Valor da cobrança', grupo: 'Cobrança' },
+  { codigo: '#COBRANCA.VENCIMENTO#', descricao: 'Data de vencimento da cobrança', grupo: 'Cobrança' },
+  { codigo: '#COBRANCA.EM_ABERTO#', descricao: 'Resumo das cobranças em aberto', grupo: 'Cobrança' },
+  { codigo: '#COBRANCA.DIAS_ATRASO#', descricao: 'Quantidade de dias em atraso', grupo: 'Cobrança' },
 ];
 
 const TAGS_ESPECIFICAS: Readonly<Record<TipoLayout, readonly TagLayout[]>> = {
-  ANIVERSARIO: [
-    { codigo: '#ANIVERSARIO.DIA_MES#', descricao: 'Dia e mês do aniversário (sem ano)', grupo: 'Aniversário' },
-  ],
+  ANIVERSARIO: [DIA_MES],
   INTERESSADO: [
-    { codigo: '#PROPOSTA.PLANO#', descricao: 'Nome do plano ou proposta escolhida', grupo: 'Proposta e vitrine' },
-    { codigo: '#PROPOSTA.VALOR#', descricao: 'Valor da proposta formatado em reais', grupo: 'Proposta e vitrine' },
-    { codigo: '#LINK.VITRINE#', descricao: 'Link público da vitrine de planos', grupo: 'Proposta e vitrine' },
+    { codigo: '#PROPOSTA.PLANO#', descricao: 'Nome do plano ou proposta escolhida', grupo: 'Proposta' },
+    { codigo: '#PROPOSTA.VALOR#', descricao: 'Valor da proposta formatado em reais', grupo: 'Proposta' },
   ],
-  BOAS_VINDAS_ACESSO: [
-    { codigo: '#LINK.APP#', descricao: 'Link para entrar no aplicativo', grupo: 'Acesso ao app' },
-  ],
-  ANAMNESE: [
-    { codigo: '#LINK.ANAMNESE#', descricao: 'Link para responder a anamnese', grupo: 'Anamnese' },
-    { codigo: '#QUESTIONARIO.NOME#', descricao: 'Nome do questionário de anamnese', grupo: 'Anamnese' },
-  ],
-  CONTRATO: [
-    { codigo: '#CONTRATO.TITULO#', descricao: 'Título do contrato', grupo: 'Contrato' },
-    { codigo: '#CONTRATO.PRAZO#', descricao: 'Data limite para assinatura do contrato', grupo: 'Contrato' },
-    { codigo: '#LINK.CONTRATO#', descricao: 'Link para leitura e assinatura do contrato', grupo: 'Contrato' },
-  ],
-  COBRANCA: [
-    { codigo: '#COBRANCA.DESCRICAO#', descricao: 'Descrição da cobrança', grupo: 'Cobrança' },
-    { codigo: '#COBRANCA.VALOR#', descricao: 'Valor da cobrança', grupo: 'Cobrança' },
-    { codigo: '#COBRANCA.VENCIMENTO#', descricao: 'Data de vencimento da cobrança', grupo: 'Cobrança' },
-    { codigo: '#COBRANCA.EM_ABERTO#', descricao: 'Resumo das cobranças em aberto', grupo: 'Cobrança' },
-    { codigo: '#LINK.CONTA_ALUNO#', descricao: 'Link para a área financeira do aluno', grupo: 'Cobrança' },
-  ],
-  INADIMPLENCIA: [
-    { codigo: '#COBRANCA.DESCRICAO#', descricao: 'Descrição da cobrança em atraso', grupo: 'Inadimplência' },
-    { codigo: '#COBRANCA.VALOR#', descricao: 'Valor da cobrança em atraso', grupo: 'Inadimplência' },
-    { codigo: '#COBRANCA.VENCIMENTO#', descricao: 'Data de vencimento original', grupo: 'Inadimplência' },
-    { codigo: '#COBRANCA.EM_ABERTO#', descricao: 'Resumo das cobranças em aberto', grupo: 'Inadimplência' },
-    { codigo: '#COBRANCA.DIAS_ATRASO#', descricao: 'Quantidade de dias em atraso', grupo: 'Inadimplência' },
-    { codigo: '#LINK.CONTA_ALUNO#', descricao: 'Link para regularizar na área do aluno', grupo: 'Inadimplência' },
-  ],
-  AGENDA: [
-    { codigo: '#COMPROMISSO.DATA#', descricao: 'Data e horário do compromisso', grupo: 'Agenda' },
-  ],
-  REENGAJAMENTO: [
-    { codigo: '#ALUNO.DIAS_SEM_TREINO#', descricao: 'Dias desde o último treino registrado', grupo: 'Reengajamento' },
-    { codigo: '#LINK.APP#', descricao: 'Link para abrir o aplicativo', grupo: 'Reengajamento' },
-  ],
-  SATISFACAO: [
-    { codigo: '#LINK.APP#', descricao: 'Link para responder no aplicativo', grupo: 'Satisfação' },
-  ],
-  ALUNO_GERAL: [
-    { codigo: '#PLANO.NOME#', descricao: 'Nome do plano ou ciclo atual', grupo: 'Acompanhamento' },
-    { codigo: '#LINK.APP#', descricao: 'Link para abrir o aplicativo', grupo: 'Acompanhamento' },
-    { codigo: '#LINK.CONTA_ALUNO#', descricao: 'Link para a área do aluno', grupo: 'Acompanhamento' },
-  ],
+  BOAS_VINDAS_ACESSO: [LINK_ANAMNESE, LINK_CONTA_ALUNO],
+  ANAMNESE: [LINK_ANAMNESE, QUESTIONARIO_NOME],
+  CONTRATO: TAGS_DO_CONTRATO,
+  COBRANCA: [...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
+  INADIMPLENCIA: [...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO],
+  AGENDA: [COMPROMISSO_DATA],
+  REENGAJAMENTO: [DIAS_SEM_TREINO],
+  SATISFACAO: [],
+  ALUNO_GERAL: [DIA_MES, LINK_ANAMNESE, QUESTIONARIO_NOME, ...TAGS_DO_CONTRATO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO, COMPROMISSO_DATA, DIAS_SEM_TREINO],
 };
 
 const PADRAO_TAG = /#[A-Z0-9_]+(?:\.[A-Z0-9_]+)*#/g;
@@ -366,7 +353,8 @@ export function montarLinkWaMe(
   } else if (digitos.length < 10 || digitos.length > 15) {
     return null;
   }
-  const limpo = removerEmojisForaDoBmp(texto ?? '');
+  // Tag de nome vazia deixa "Oi, !": a vírgula sem nada depois sai ("Oi!").
+  const limpo = removerEmojisForaDoBmp(texto ?? '').replace(/,(?=[!?.])/g, '');
   if (!limpo) return null;
   return `https://wa.me/${numero}?text=${encodeURIComponent(limpo)}`;
 }

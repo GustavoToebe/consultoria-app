@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../src/api/agendaTipos';
 import type { AniversarianteDoAluno } from '../src/api/aniversariosTipos';
 import type { PainelTreinador } from '../src/api/tipos';
+import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
@@ -77,6 +78,8 @@ async function abrir(page: Page, c: Cenario = {}) {
     'GET /agenda/compromissos': { corpo: c.vazio ? [] : c.compromissos ?? COMPROMISSOS },
     'GET /agenda/eventos': { corpo: c.vazio ? [] : EVENTOS },
     'GET /alunos/aniversariantes': { corpo: c.vazio ? [] : ANIVERSARIANTES },
+    // O "Dar parabéns" do cartão de aniversários.
+    'GET /layouts/ativos': { corpo: [layoutPadraoDaFabrica('ANIVERSARIO')] },
     ...c.extra,
   });
   await page.goto('/treinador');

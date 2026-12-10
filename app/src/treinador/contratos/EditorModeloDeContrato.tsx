@@ -1,13 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { ArrowLeft, FileText, FileUp, Sparkles } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import {
   alterarModeloDeContrato, criarModeloDeContrato, importarDocxDeModelo, LIMITES_DO_CONTRATO, listarModelosDeContrato,
   type ModeloDeContrato,
 } from '../../api/contratos';
-import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { erroDosCamposDesconhecidos, TEXTO_DE_EXEMPLO_DO_MODELO } from '../../dominio/contratos';
 import {
   MODELOS_DE_CONTRATO_PRONTOS, renderizarPreviaContratoDeExemplo, ROTULO_MODALIDADE_CONTRATO, TAGS_DE_CONTRATO,
@@ -27,15 +26,26 @@ import { PainelDeTags } from '../../ui/editor/PainelDeTags';
 import { Alerta } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { useGuardaDeSaida, useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
-const LARGURA_TRES_COLUNAS = 1100;
+/**
+ * Três colunas a partir desta ÁREA (medida no próprio editor, não na janela): editor (~470) | prévia A4 (~390) | tags (300)
+ * com os vãos. Abaixo, abas Editar | Prévia. Vale igual na tela de Contratos e dentro de Configurações (área mais estreita).
+ */
+const AREA_PARA_TRES_COLUNAS = 1200;
 
 type OpcaoModalidade = ModalidadeSugeridaContrato | 'NENHUMA';
 type AbaEstreita = 'editar' | 'previa';
 interface AlertaDoEditor { tom: 'perigo' | 'atencao'; texto: string; recarregar?: boolean }
+type Substituicao = { tipo: 'pronto'; pronto: ModeloDeContratoPronto } | { tipo: 'docx' };
+
+/** Texto com conteúdo de verdade (o editor rico deixa `<p></p>` quando está vazio). */
+const temTexto = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
 
 const OPCOES_MODALIDADE: readonly { valor: OpcaoModalidade; rotulo: string }[] = [
   { valor: 'NENHUMA', rotulo: 'Nenhuma' },
@@ -48,8 +58,10 @@ const OPCOES_MODALIDADE: readonly { valor: OpcaoModalidade; rotulo: string }[] =
 /**
  * Editor de modelo de contrato em tela ampla:
  * - Cabeçalho com nome do modelo, modalidade sugerida, "Importar Word (.docx)", "Começar de um modelo pronto" e salvar/descartar.
- * - Desktop (`>= 1100px`): 3 colunas (EditorDocumentoRico | PreviaFolhaDocumento A4 ao vivo | PainelDeTags buscável).
- * - Celular (`< 1100px`): abas `Editar | Prévia`.
+ * - Área do editor `>= AREA_PARA_TRES_COLUNAS`: 3 colunas (EditorDocumentoRico | PreviaFolhaDocumento A4 ao vivo | PainelDeTags).
+ * - Abaixo: abas `Editar | Prévia`.
+ * - Com alteração não salva, sair (Voltar, menu, trilha, voltar do navegador) pergunta antes, com "Salvar e sair"
+ *   (`useGuardaDeSaida`); "Usar modelo" e "Importar Word" pedem confirmação antes de trocar um texto já alterado.
  */
 export function EditorModeloDeContrato({
   modelo,
@@ -67,8 +79,8 @@ export function EditorModeloDeContrato({
   const { marca } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
-  const { width } = useWindowDimensions();
-  const tresColunas = width >= LARGURA_TRES_COLUNAS;
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const tresColunas = largura >= AREA_PARA_TRES_COLUNAS;
 
   const [atual, setAtual] = useState(modelo);
   const base = atual
@@ -88,12 +100,16 @@ export function EditorModeloDeContrato({
   const [erros, setErros] = useState<{ nome?: string; texto?: string }>({});
   const [alerta, setAlerta] = useState<AlertaDoEditor | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [substituir, setSubstituir] = useState<Substituicao | null>(null);
 
   const nomeRef = useRef<TextInput>(null);
   const editorRef = useRef<EditorInserivelHandle>(null);
 
   const mudou = nome !== base.nome || texto !== base.texto || modalidade !== base.modalidade || (!atual && !!modeloProntoInicial);
-  const { fechar, aviso } = useFecharComAviso(true, editavel && mudou, aoFechar);
+  // Trocar o texto inteiro só pergunta se há o que perder: texto mexido e não vazio.
+  const textoAlterado = texto !== base.texto && temTexto(texto);
+  const { confirmar } = useSaidaGuardada();
+  const fechar = () => confirmar(aoFechar);
 
   const descartar = () => {
     setNome(base.nome);
@@ -108,8 +124,14 @@ export function EditorModeloDeContrato({
     setModalidade(pronto.modalidadeSugerida);
     if (!nome.trim()) setNome(pronto.nome);
     setErros((e) => ({ ...e, texto: undefined }));
+    setSubstituir(null);
     setEscolhendoPronto(false);
     avisar(`Modelo "${pronto.nome}" aplicado.`, 'sucesso');
+  };
+
+  const pedirModeloPronto = (pronto: ModeloDeContratoPronto) => {
+    if (textoAlterado) setSubstituir({ tipo: 'pronto', pronto });
+    else aplicarModeloPronto(pronto);
   };
 
   const importarDocx = async () => {
@@ -143,6 +165,11 @@ export function EditorModeloDeContrato({
     }
   };
 
+  const pedirImportarDocx = () => {
+    if (textoAlterado) setSubstituir({ tipo: 'docx' });
+    else void importarDocx();
+  };
+
   const recarregar = () => {
     if (!atual) return;
     listarModelosDeContrato().then(
@@ -161,22 +188,23 @@ export function EditorModeloDeContrato({
     );
   };
 
-  const salvar = () => {
-    if (salvando || !editavel) return;
+  /** Devolve `true` se salvou (o "Salvar e sair" da guarda de saída só sai nesse caso). */
+  const salvar = (): Promise<boolean> => {
+    if (salvando || !editavel) return Promise.resolve(false);
     const locais = {
       nome: nome.trim() ? undefined : 'Informe o nome do modelo.',
-      texto: !texto.trim() ? 'Escreva o texto do contrato.' : erroDosCamposDesconhecidos(texto) ?? undefined,
+      texto: !temTexto(texto) ? 'Escreva o texto do contrato.' : erroDosCamposDesconhecidos(texto) ?? undefined,
     };
     setErros(locais);
     setAlerta(null);
     if (locais.nome || locais.texto) {
       focarPrimeiroComErro(locais as Record<string, string>, [['nome', nomeRef]]);
-      return;
+      return Promise.resolve(false);
     }
     setSalvando(true);
     const modalidadeSugerida: ModalidadeSugeridaContrato | null = modalidade === 'NENHUMA' ? null : modalidade;
     const corpo = { nome: nome.trim(), texto, modalidadeSugerida };
-    (atual ? alterarModeloDeContrato(atual.id, { ...corpo, versao: atual.versao }) : criarModeloDeContrato(corpo)).then(
+    return (atual ? alterarModeloDeContrato(atual.id, { ...corpo, versao: atual.versao }) : criarModeloDeContrato(corpo)).then(
       (salvo) => {
         setSalvando(false);
         setAtual(salvo);
@@ -185,6 +213,7 @@ export function EditorModeloDeContrato({
         setModalidade((salvo.modalidadeSugerida ?? 'NENHUMA') as OpcaoModalidade);
         aoSalvar(salvo);
         avisar('Modelo salvo.', 'sucesso');
+        return true;
       },
       (e: unknown) => {
         setSalvando(false);
@@ -208,9 +237,12 @@ export function EditorModeloDeContrato({
         } else {
           setAlerta({ tom: 'perigo', texto: erroDeConexao(e) ? SEM_INTERNET : textoDoErro(e) });
         }
+        return false;
       },
     );
   };
+
+  useGuardaDeSaida(editavel && mudou, salvar);
 
   const titulo = !atual ? 'Novo modelo de contrato' : editavel ? 'Editar modelo de contrato' : 'Modelo de contrato';
   const previaHtml = renderizarPreviaContratoDeExemplo(texto, marca?.nome);
@@ -223,7 +255,7 @@ export function EditorModeloDeContrato({
       aoMudar={(t) => { setTexto(t); setErros((e) => ({ ...e, texto: undefined })); }}
       erro={erros.texto}
       limite={LIMITES_DO_CONTRATO.textoDoModelo}
-      placeholder="Formate o contrato visualmente e insira tags pelo painel ao lado."
+      placeholder={tresColunas ? 'Formate o contrato visualmente e insira tags pelo painel ao lado.' : 'Formate o contrato visualmente e insira tags pelo painel abaixo.'}
       desabilitado={!editavel}
     />
   );
@@ -236,6 +268,7 @@ export function EditorModeloDeContrato({
         titulo={nome.trim() || 'Prévia do contrato'}
         consultoriaNome={marca?.nome}
         selecionavel
+        permitirLinks={false}
       />
       <Texto variante="pequeno">Dados fictícios apenas para visualização; nenhum dado real de aluno é exibido aqui.</Texto>
     </View>
@@ -249,13 +282,32 @@ export function EditorModeloDeContrato({
         setErros((e) => ({ ...e, texto: undefined }));
       }}
       titulo="Tags disponíveis"
-      dica="Toque numa tag para inserir no cursor."
+      dica="Toque numa tag para inserir na posição do cursor."
       desabilitado={!editavel}
     />
   );
 
+  const painelSubstituir = (tipo: Substituicao['tipo']) => (
+    <PainelConfirmacao
+      visivel={substituir?.tipo === tipo}
+      perigo
+      titulo="Substituir o texto do contrato?"
+      mensagem={substituir?.tipo === 'pronto'
+        ? `O texto do editor será trocado pelo modelo "${substituir.pronto.nome}". As alterações que você fez no texto serão perdidas.`
+        : 'O texto do editor será trocado pelo conteúdo do arquivo Word que você escolher. As alterações que você fez no texto serão perdidas.'}
+      rotuloConfirmar="Substituir texto"
+      aoConfirmar={() => {
+        const pedido = substituir;
+        setSubstituir(null);
+        if (pedido?.tipo === 'pronto') aplicarModeloPronto(pedido.pronto);
+        else if (pedido) void importarDocx();
+      }}
+      aoCancelar={() => setSubstituir(null)}
+    />
+  );
+
   return (
-    <View style={estilos.raiz}>
+    <View style={estilos.raiz} onLayout={aoMedir}>
       <View style={[estilos.barraTopo, { borderBottomColor: cores.divisor }]}>
         <View style={estilos.tituloBarra}>
           <Botao rotulo="Voltar" tipo="secundario" Icone={ArrowLeft} aoTocar={fechar} />
@@ -263,10 +315,10 @@ export function EditorModeloDeContrato({
         </View>
         {editavel ? (
           <View style={estilos.acoesBarra}>
-            <Botao rotulo="Importar Word (.docx)" tipo="secundario" Icone={FileUp} carregando={importandoDocx} aoTocar={() => { void importarDocx(); }} />
+            <Botao rotulo="Importar Word (.docx)" tipo="secundario" Icone={FileUp} carregando={importandoDocx} aoTocar={pedirImportarDocx} />
             <Botao rotulo="Começar de um modelo pronto" tipo="secundario" Icone={Sparkles} aoTocar={() => setEscolhendoPronto(true)} />
             {mudou ? <Botao rotulo="Descartar" tipo="secundario" desabilitado={salvando} aoTocar={descartar} /> : null}
-            <Botao rotulo="Salvar modelo" tipo="acao" carregando={salvando} desabilitado={!mudou && !!atual} motivo={!mudou && !!atual ? 'Nenhuma alteração pendente.' : undefined} aoTocar={salvar} />
+            <Botao rotulo="Salvar modelo" tipo="acao" carregando={salvando} desabilitado={!mudou && !!atual} motivo={!mudou && !!atual ? 'Nenhuma alteração pendente.' : undefined} aoTocar={() => { void salvar(); }} />
           </View>
         ) : null}
       </View>
@@ -314,7 +366,7 @@ export function EditorModeloDeContrato({
 
       {!editavel ? (
         <Cartao titulo="Documento">
-          <PreviaFolhaDocumento conteudo={atual?.texto ?? ''} titulo={atual?.nome} consultoriaNome={marca?.nome} selecionavel />
+          <PreviaFolhaDocumento conteudo={atual?.texto ?? ''} titulo={atual?.nome} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
         </Cartao>
       ) : tresColunas ? (
         <View style={estilos.tresColunas}>
@@ -348,7 +400,7 @@ export function EditorModeloDeContrato({
       )}
 
       {escolhendoPronto ? (
-        <Folha visivel titulo="Começar de um modelo pronto" aoFechar={() => setEscolhendoPronto(false)}>
+        <Folha visivel titulo="Começar de um modelo pronto" aoFechar={() => { setEscolhendoPronto(false); setSubstituir(null); }}>
           <View style={estilos.listaProntos}>
             <Texto variante="suave">Escolha um modelo pronto para preencher o editor e ajustar como preferir:</Texto>
             <ListaDeLinhas>
@@ -358,15 +410,17 @@ export function EditorModeloDeContrato({
                   titulo={m.nome}
                   metadados={m.descricao}
                   selos={[{ texto: ROTULO_MODALIDADE_CONTRATO[m.modalidadeSugerida], tipo: 'neutro' }]}
-                  acoes={<Botao rotulo="Usar modelo" tipo="secundario" Icone={FileText} aoTocar={() => aplicarModeloPronto(m)} />}
+                  acoes={<Botao rotulo="Usar modelo" rotuloAcessivel={`Usar o modelo ${m.nome}`} tipo="secundario" Icone={FileText} aoTocar={() => pedirModeloPronto(m)} />}
                 />
               ))}
             </ListaDeLinhas>
           </View>
+          {/* Dentro da Folha: o painel vai para o portal dela, por cima do Modal. */}
+          {painelSubstituir('pronto')}
         </Folha>
       ) : null}
 
-      {aviso}
+      {painelSubstituir('docx')}
     </View>
   );
 }
@@ -376,7 +430,7 @@ const estilos = StyleSheet.create({
   barraTopo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5), paddingBottom: espaco(2), borderBottomWidth: 1 },
   tituloBarra: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexShrink: 1 },
   tituloTexto: { flexShrink: 1 },
-  acoesBarra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  acoesBarra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%', flexShrink: 1 },
   metadados: { gap: espaco(2) },
   campoNome: { maxWidth: 520 },
   campoModalidade: { gap: espaco(0.5) },

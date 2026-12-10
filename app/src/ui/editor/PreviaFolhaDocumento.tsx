@@ -2,7 +2,7 @@ import { Fragment, useMemo, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text as Trecho, View } from 'react-native';
 
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../../tema/tokens';
+import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { Texto } from '../Texto';
 import { TextoFormatado } from '../TextoFormatado';
 
@@ -12,6 +12,8 @@ export interface PreviaFolhaDocumentoProps {
   consultoriaNome?: string | null;
   assuntoEmail?: string | null;
   selecionavel?: boolean;
+  /** `false` no contrato: o `<a>` aparece só como texto, sem abrir nada ao tocar. */
+  permitirLinks?: boolean;
 }
 
 type BlocoDocumento =
@@ -159,6 +161,7 @@ export function PreviaFolhaDocumento({
   consultoriaNome,
   assuntoEmail,
   selecionavel = false,
+  permitirLinks = true,
 }: PreviaFolhaDocumentoProps) {
   const { cores, modo } = useTema();
   const escuro = modo === 'ESCURO';
@@ -167,10 +170,11 @@ export function PreviaFolhaDocumento({
   const ehHtml = useMemo(() => pareceHtmlDocumento(conteudoSeguro), [conteudoSeguro]);
   const blocos = useMemo(() => (ehHtml ? parsearBlocos(conteudoSeguro) : []), [conteudoSeguro, ehHtml]);
 
-  const fundoFolha = escuro ? cores.superficie2 : '#FFFFFF';
-  const corTextoFolha = escuro ? cores.texto : '#141413';
-  const corSuaveFolha = escuro ? cores.textoSuave : '#5C5B57';
-  const fundoCitacao = escuro ? cores.superficie3 : '#F7F6F3';
+  // A folha sobe um degrau de superfície no escuro (sobre o cartão) e é o próprio papel no claro.
+  const fundoFolha = escuro ? cores.superficie2 : cores.superficie;
+  const corTextoFolha = cores.texto;
+  const corSuaveFolha = cores.textoSuave;
+  const fundoCitacao = escuro ? cores.superficie3 : cores.superficie2;
 
   const renderizarInline = (nos: NoInline[], chaveBase: string): ReactNode =>
     nos.map((no, idx) => {
@@ -213,12 +217,13 @@ export function PreviaFolhaDocumento({
         );
       }
       if (no.tipo === 'a') {
+        if (!permitirLinks) return <Fragment key={chave}>{renderizarInline(no.filhos, chave)}</Fragment>;
         return (
           <Trecho
             key={chave}
             accessibilityRole="link"
             onPress={() => void Linking.openURL(no.href)}
-            style={[estilos.link, { color: cores.acao }]}>
+            style={[estilos.link, { color: corTextoFolha }]}>
             {renderizarInline(no.filhos, chave)}
           </Trecho>
         );
@@ -277,7 +282,7 @@ export function PreviaFolhaDocumento({
           key={chave}
           style={[
             estilos.citacao,
-            { backgroundColor: fundoCitacao, borderLeftColor: cores.acao },
+            { backgroundColor: fundoCitacao, borderLeftColor: cores.bordaCampo },
           ]}>
           {bloco.blocos.map((interno, i) => renderizarBloco(interno, i, chave))}
         </View>
@@ -339,9 +344,11 @@ export function PreviaFolhaDocumento({
             O conteúdo do documento aparecerá aqui na folha de prévia.
           </Texto>
         ) : ehHtml ? (
-          <View style={estilos.corpo}>{blocos.map((b, i) => renderizarBloco(b, i))}</View>
+          <View style={[estilos.leitura, estilos.corpo]}>{blocos.map((b, i) => renderizarBloco(b, i))}</View>
         ) : (
-          <TextoFormatado texto={conteudoSeguro} selecionavel={selecionavel} />
+          <View style={estilos.leitura}>
+            <TextoFormatado texto={conteudoSeguro} selecionavel={selecionavel} />
+          </View>
         )}
       </View>
     </View>
@@ -371,6 +378,12 @@ const estilos = StyleSheet.create({
   barraAssunto: {
     borderBottomWidth: 1,
     paddingBottom: espaco(1),
+  },
+  // O papel enche a coluna; só o texto corrido para na medida de leitura, centrado no papel como uma página com margens.
+  leitura: {
+    width: '100%',
+    maxWidth: LARGURA_TEXTO_CORRIDO,
+    alignSelf: 'center',
   },
   corpo: {
     gap: espaco(1.25),

@@ -8,7 +8,8 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
  * 2. Service Worker ativo com versão carimbada (12 hex chars), zero cache de /api/* e boot offline real.
  * 3. Instalação em 1 clique via beforeinstallprompt e sincronização de <meta name="theme-color"> com o tema.
  */
-test.use({ contextOptions: { reducedMotion: 'reduce' } });
+// O playwright.config bloqueia service workers (os mocks usam page.route); este spec precisa do real.
+test.use({ serviceWorkers: 'allow', contextOptions: { reducedMotion: 'reduce' } });
 
 test('Manifesto e ícones: /manifest.json com display standalone, orientation any e 4 ícones PNG válidos', async ({ request }) => {
   const resposta = await request.get('/manifest.json');

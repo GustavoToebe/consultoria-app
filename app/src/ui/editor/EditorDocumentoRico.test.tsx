@@ -26,6 +26,13 @@ jest.mock('../Botao', () => ({
 jest.mock('../Campo', () => ({
   MensagemDeErro: ({ erro }: { erro: string }) =>
     require('react').createElement(require('react-native').Text, { testID: 'erro-campo' }, erro),
+  Campo: ({ rotulo, rotuloAcessivel, valor, aoMudar, erro }: { rotulo: string; rotuloAcessivel?: string; valor: string; aoMudar: (t: string) => void; erro?: string | null }) =>
+    require('react').createElement(
+      require('react-native').View,
+      null,
+      require('react').createElement(require('react-native').TextInput, { accessibilityLabel: rotuloAcessivel ?? rotulo, value: valor, onChangeText: aoMudar }),
+      erro ? require('react').createElement(require('react-native').Text, { testID: 'erro-campo' }, erro) : null,
+    ),
 }));
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../../tema/tokens').ESCURO, modo: 'CLARO', fatorTexto: 1 }),
@@ -160,5 +167,14 @@ describe('EditorDocumentoRico e PreviaFolhaDocumento', () => {
     expect(aninhado).not.toContain('<script');
     const scriptAninhado = sanitizarHtmlEditor('<scr<x>ipt>alert(1)</scr<x>ipt>', true);
     expect(scriptAninhado).not.toContain('<script');
+  });
+
+  it('sanitizarHtmlEditor mantém as linhas do Enter (`<div>`) e limpa o HTML colado do Word', () => {
+    expect(sanitizarHtmlEditor('Linha 1<div>Linha 2</div><div><br></div>', false)).toBe('Linha 1<p>Linha 2</p><p><br></p>');
+    const doWord =
+      '<html><head><meta charset="utf-8"><title>Doc</title><!--[if gte mso 9]><xml><o:OfficeDocumentSettings>Normal 0</o:OfficeDocumentSettings></xml><![endif]--><style>p.MsoNormal{margin:0}</style></head>' +
+      '<body><!--StartFragment--><p class="MsoNormal"><span style="font-family:Calibri">Cláusula <b>primeira</b></span><o:p></o:p></p>' +
+      '<p class=MsoNormal><span lang=PT-BR>Segunda linha</span></p><!--EndFragment--></body></html>';
+    expect(sanitizarHtmlEditor(doWord, false)).toBe('<p>Cláusula <b>primeira</b></p><p>Segunda linha</p>');
   });
 });

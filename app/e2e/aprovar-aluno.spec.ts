@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PlanoResponse } from '../src/api/financeiroTipos';
 import type { AprovacaoResponse, InscricaoResumo } from '../src/api/inscricoesTipos';
+import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -56,6 +57,8 @@ async function abrir(page: Page, largura: number, item: InscricaoResumo, respost
     },
     'GET /questionarios/opcoes': (p, route) => json(route, p.busca.get('finalidade') === 'ANAMNESE'
       ? [{ id: Q_PADRAO, nome: 'Anamnese inicial', padrao: true }] : []),
+    // As boas-vindas do "Aluno aprovado" usam o layout padrão de fábrica (só com o acesso liberado).
+    'GET /layouts/ativos': { corpo: [layoutPadraoDaFabrica('BOAS_VINDAS_ACESSO')] },
     ...respostas,
   });
   await page.goto(opcoes.caminho ?? '/treinador/interessados');
@@ -137,7 +140,7 @@ for (const largura of [390, 1280]) {
       await feito.getByRole('button', { name: 'Copiar mensagem' }).click();
       await expect(page.getByText('Mensagem copiada.')).toBeVisible();
       const copiado = await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado ?? '');
-      expect(copiado).toContain('digite o e-mail bruna@exemplo.test');
+      expect(copiado).toContain('com o e-mail bruna@exemplo.test');
       expect(copiado).toContain(LINK_DA_ANAMNESE);
 
       // Fechar volta à inscrição, que já não oferece aprovar de novo.

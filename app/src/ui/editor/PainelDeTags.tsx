@@ -1,10 +1,10 @@
-import { Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { TagLayout } from '../../dominio/tagsDeLayout';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { Campo } from '../Campo';
 import { sobre } from '../sobre';
 import { Texto } from '../Texto';
 
@@ -73,22 +73,16 @@ export function PainelDeTags({
         {dica ? <Texto variante="pequeno">{dica}</Texto> : null}
       </View>
 
-      <View
-        style={[
-          estilos.caixaBusca,
-          { backgroundColor: cores.campo, borderColor: cores.bordaCampo },
-        ]}>
-        <Search size={16} color={cores.textoSuave} strokeWidth={2} />
-        <TextInput
-          value={busca}
-          onChangeText={setBusca}
-          placeholder="Filtrar tags..."
-          placeholderTextColor={cores.textoSuave}
-          accessibilityLabel="Filtrar tags"
-          editable={!desabilitado}
-          style={[estilos.entradaBusca, { color: cores.texto }]}
-        />
-      </View>
+      <Campo
+        rotulo="Filtrar tags"
+        rotuloOculto
+        valor={busca}
+        aoMudar={setBusca}
+        placeholder="Filtrar tags"
+        editable={!desabilitado}
+        autoCorrect={false}
+        autoCapitalize="none"
+      />
 
       <ScrollView
         style={estilos.lista}
@@ -124,7 +118,7 @@ export function PainelDeTags({
                         opacity: desabilitado ? 0.5 : 1,
                       },
                     ]}>
-                    <Texto style={[estilos.codigoTag, { color: cores.acao }]}>{tag.codigo}</Texto>
+                    <Texto style={[estilos.codigoTag, { color: cores.texto }]}>{tag.codigo}</Texto>
                     <Texto variante="pequeno" style={estilos.descricaoTag}>
                       {tag.descricao}
                     </Texto>
@@ -148,21 +142,6 @@ const estilos = StyleSheet.create({
   },
   cabecalho: {
     gap: espaco(0.5),
-  },
-  caixaBusca: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco(1),
-    minHeight: ALVO_TOQUE,
-    borderWidth: 1,
-    borderRadius: RAIO_CONTROLE,
-    paddingHorizontal: espaco(1.5),
-  },
-  entradaBusca: {
-    flex: 1,
-    fontFamily: fontes.normal,
-    fontSize: 15,
-    paddingVertical: espaco(1),
   },
   lista: {
     maxHeight: 460,

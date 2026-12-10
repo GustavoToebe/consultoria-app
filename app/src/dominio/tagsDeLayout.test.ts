@@ -137,4 +137,19 @@ describe('tagsDeLayout', () => {
     expect(montarLinkWaMe('123', 'Oi!')).toBeNull();
     expect(montarLinkWaMe('41999998888', '🎉')).toBeNull();
   });
+
+  it('montarLinkWaMe tira a vírgula que sobra quando a tag do nome vem vazia', () => {
+    const texto = (link: string | null) => decodeURIComponent(link!.split('?text=')[1]);
+    expect(texto(montarLinkWaMe('41999998888', renderizarTags('Feliz aniversário, #PESSOA.PRIMEIRO_NOME#! Tudo de bom.', { '#PESSOA.PRIMEIRO_NOME#': '' }))))
+      .toBe('Feliz aniversário! Tudo de bom.');
+    expect(texto(montarLinkWaMe('41999998888', 'Oi, Ana! Valor R$ 450,00.'))).toBe('Oi, Ana! Valor R$ 450,00.');
+  });
+
+  it('o catálogo segue a API: #LINK.APP#, #LINK.VITRINE# e #PLANO.NOME# em todos os tipos, sem #SATISFACAO.NOTA# nem #ANAMNESE.LINK#', () => {
+    const satisfacao = tagsDoTipoLayout('SATISFACAO').map((t) => t.codigo);
+    expect(satisfacao).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.VITRINE#', '#PLANO.NOME#']));
+    expect(satisfacao).not.toContain('#SATISFACAO.NOTA#');
+    expect(tagsDoTipoLayout('BOAS_VINDAS_ACESSO').map((t) => t.codigo)).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.ANAMNESE#', '#PESSOA.EMAIL#']));
+    expect(tagsDoTipoLayout('ANAMNESE').map((t) => t.codigo)).not.toContain('#ANAMNESE.LINK#');
+  });
 });

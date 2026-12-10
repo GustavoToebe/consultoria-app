@@ -34,7 +34,7 @@ describe('Infraestrutura PWA (manifesto, ícones, sw.js e pós-build)', () => {
     };
 
     expect(manifest.id).toBe('/');
-    expect(manifest.start_url).toBe('/');
+    expect(manifest.start_url).toBe('/entrar');
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.orientation).toBe('any');

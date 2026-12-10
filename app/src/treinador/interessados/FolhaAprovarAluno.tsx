@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View, type TextInput } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import type { PlanoResponse } from '../../api/financeiroTipos';
+import type { LayoutDeEnvio } from '../../api/layouts';
 import type { AprovacaoResponse, InscricaoDetalhe, ModoFinanceiroDaAprovacao } from '../../api/inscricoesTipos';
 import { aprovarInscricao, listarPlanosComerciais, opcoesDeQuestionario } from '../../api/rotas';
 import type { OpcaoQuestionario } from '../../api/tipos';
@@ -28,7 +29,7 @@ import {
   type FormularioDaAprovacao,
 } from '../../dominio/inscricoes';
 import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
-import { TAMANHO_DO_CODIGO } from '../../dominio/otpAluno';
+import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from '../../dominio/otpAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../../tema/tokens';
@@ -51,6 +52,7 @@ import { CampoMoeda } from '../financeiro/comum';
 import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
 
 const SEM_PLANO = null;
+const CARREGANDO_A_MENSAGEM = 'Carregando a mensagem…';
 
 /**
  * Modos que a folha oferece. Parte de `modosDeAprovacao` (Financeiro ligado + `FINANCEIRO_ALTERAR`) e corrige dois casos que
@@ -398,10 +400,33 @@ function ResumoDaAprovacao({ linhas }: { linhas: readonly string[] }) {
 }
 
 /**
+ * A mensagem de boas-vindas: o layout `BOAS_VINDAS_ACESSO` padrão só com o acesso liberado (o de fábrica diz "está liberado");
+ * sem acesso, ou sem layout, a mensagem fixa (`mensagemDeBoasVindas`, que já diz "Em seguida enviamos o seu acesso"). O link da
+ * anamnese nunca some: layout sem a tag (o de fábrica não tem) ganha o link no fim.
+ */
+export function textoDasBoasVindas(r: Pick<AprovacaoResponse, 'acessoLiberado' | 'emailDeAcesso' | 'anamneseLink'>, layout: LayoutDeEnvio | null,
+  d: { nome: string; email: string | null | undefined; consultoria: string | null | undefined }): string {
+  const email = r.emailDeAcesso ?? d.email ?? '';
+  if (!layout || !r.acessoLiberado || !email) return mensagemDeBoasVindas(r, { nome: d.nome, consultoria: d.consultoria });
+  const texto = renderizarTags(layout.conteudo, {
+    '#PESSOA.PRIMEIRO_NOME#': primeiroNome(d.nome),
+    '#PESSOA.NOME#': d.nome,
+    '#PESSOA.EMAIL#': email,
+    '#CONSULTORIA.NOME#': d.consultoria ?? '',
+    '#LINK.APP#': LINK_DE_ENTRADA_DO_ALUNO,
+    '#LINK.ANAMNESE#': r.anamneseLink ?? '',
+  });
+  // shortcut: frase copiada de `mensagemDeBoasVindas` (inscricoes.ts, fora da lista); extrair para lá quando o dono puder exportá-la.
+  return r.anamneseLink && !texto.includes(r.anamneseLink)
+    ? `${texto}\n\nAntes de começar, responda a anamnese por este link (ele vale uma vez): ${r.anamneseLink}`
+    : texto;
+}
+
+/**
  * Depois da aprovação: como ficou o acesso, o plano e a anamnese e a mensagem de boas-vindas pronta (como entrar com o código de
  * 6 dígitos e o link da anamnese). Abrir o WhatsApp só prepara o texto: quem envia é a pessoa.
  */
-function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
+export function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
   dados: InscricaoDetalhe;
   /** `null` antes de aprovar: nada a mostrar. */
   resultado: AprovacaoResponse | null;
@@ -410,19 +435,12 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
   const { pode, marca, contratosHabilitados } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
-  const { padrao: layoutBoasVindas } = useLayoutsAtivos('BOAS_VINDAS_ACESSO', 'WHATSAPP', !!r);
+  const { padrao: layoutBoasVindas, carregando = false } = useLayoutsAtivos('BOAS_VINDAS_ACESSO', 'WHATSAPP', !!r);
   if (!r) return null;
-  const fallbackMensagem = mensagemDeBoasVindas(r, { nome: dados.nome, consultoria: marca?.nome });
-  const mensagem = layoutBoasVindas
-    ? renderizarTags(layoutBoasVindas.conteudo, {
-        '#PESSOA.PRIMEIRO_NOME#': primeiroNome(dados.nome),
-        '#PESSOA.NOME#': dados.nome,
-        '#CONSULTORIA.NOME#': marca?.nome ?? '',
-        '#ACESSO.EMAIL#': r.emailDeAcesso ?? dados.email ?? '',
-        '#ANAMNESE.LINK#': r.anamneseLink ?? '',
-      })
-    : fallbackMensagem;
-  const whatsapp = montarLinkWaMe(r.whatsapp ?? dados.whatsapp, mensagem) ?? linkDasBoasVindas(r.whatsapp ?? dados.whatsapp, mensagem);
+  // Enquanto o layout carrega, nada de mensagem: a fixa só vale quando a consultoria não tem layout.
+  const mensagem = carregando ? null : textoDasBoasVindas(r, layoutBoasVindas, { nome: dados.nome, email: dados.email, consultoria: marca?.nome });
+  const whatsapp = mensagem === null ? null
+    : montarLinkWaMe(r.whatsapp ?? dados.whatsapp, mensagem) ?? linkDasBoasVindas(r.whatsapp ?? dados.whatsapp, mensagem);
   const avisos = avisosDaAprovacao(r, r.anamneseId !== null || r.anamneseLink !== null);
   const acesso = r.acessoLiberado
     ? { selo: 'Acesso liberado', tipo: 'sucesso' as const, texto: `Entra no app com ${r.emailDeAcesso ? 'este e-mail' : 'o e-mail de acesso'} e um código de ${TAMANHO_DO_CODIGO} dígitos.` }
@@ -435,6 +453,7 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
     Linking.openURL(whatsapp).catch(() => avisar('Não foi possível abrir o WhatsApp neste aparelho. Copie a mensagem.', 'perigo'));
   };
   const copiar = () => {
+    if (mensagem === null) return;
     Clipboard.setStringAsync(mensagem).then(
       () => avisar('Mensagem copiada.', 'sucesso'),
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
@@ -443,9 +462,9 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
 
   return {
     rodape: <>
-      <Botao rotulo="Copiar mensagem" tipo="secundario" Icone={Copy} aoTocar={copiar} />
+      <Botao rotulo="Copiar mensagem" tipo="secundario" Icone={Copy} aoTocar={copiar} desabilitado={mensagem === null} motivo={CARREGANDO_A_MENSAGEM} />
       <Botao rotulo="Enviar boas-vindas no WhatsApp" aoTocar={abrirWhatsApp} desabilitado={!whatsapp}
-        motivo="O WhatsApp da inscrição não tem DDD válido. Copie a mensagem." />
+        motivo={mensagem === null ? CARREGANDO_A_MENSAGEM : 'O WhatsApp da inscrição não tem DDD válido. Copie a mensagem.'} />
     </>,
     conteudo: (
       <View style={estilos.corpo} accessibilityLiveRegion="polite">
@@ -467,7 +486,8 @@ function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
         <View style={estilos.grupo}>
           <Texto variante="secao" nivel={3}>Mensagem de boas-vindas</Texto>
           <View style={[estilos.mensagem, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
-            <Texto selectable style={estilos.textoDaMensagem}>{mensagem}</Texto>
+            {mensagem === null ? <Texto variante="suave">{CARREGANDO_A_MENSAGEM}</Texto>
+              : <Texto selectable style={estilos.textoDaMensagem}>{mensagem}</Texto>}
           </View>
           <Texto variante="pequeno">
             Abrir o WhatsApp não envia nada: confira e envie. O link da anamnese só aparece agora; depois, gere outro na ficha do aluno.

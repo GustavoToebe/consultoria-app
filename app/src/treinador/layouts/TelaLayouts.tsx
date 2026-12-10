@@ -1,6 +1,6 @@
 import { Pencil, Plus, Star, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   definirLayoutPadrao,
@@ -16,16 +16,15 @@ import {
 } from '../../dominio/tagsDeLayout';
 import { semAcento } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_LISTA, RAIO_CONTROLE } from '../../tema/tokens';
+import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
 import { EscolhaEmFolha, type OpcaoDaFolha } from '../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
+import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
+import { erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -33,7 +32,7 @@ import { Selo } from '../../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { EditorDeLayout } from './EditorDeLayout';
 
 type FiltroStatus = 'ATIVOS' | 'INATIVOS' | 'TODOS';
@@ -62,7 +61,6 @@ const OPCOES_STATUS: readonly OpcaoDaFolha<FiltroStatus>[] = [
 
 export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
   const { pode } = useSessao();
-  const { cores } = useTema();
   const { avisar } = useAviso();
   const podeAlterar = pode('LAYOUT_ALTERAR');
 
@@ -79,15 +77,25 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
   const [marcandoPadraoId, setMarcandoPadraoId] = useState<string | null>(null);
 
   const ativoParam = status === 'ATIVOS' ? true : status === 'INATIVOS' ? false : null;
-  const chave = JSON.stringify({ tipoLayout, tipoEnvio, ativoParam, busca: busca.trim() });
+  // A busca só vai à API depois de uma pausa na digitação.
+  const buscaAtrasada = useAtrasado(busca.trim());
+  const chave = JSON.stringify({ tipoLayout, tipoEnvio, ativoParam, busca: buscaAtrasada });
   const carga = useCarregar(chave, () =>
     listarLayouts({
       tipoLayout,
       tipoEnvio,
       ativo: ativoParam,
-      busca: busca.trim() || undefined,
+      busca: buscaAtrasada || undefined,
     }),
   );
+  // O `useCarregar` perde os dados quando a recarga falha: a última lista boa (com a chave dela) fica aqui, para um erro
+  // de recarga não trocar a lista pela tela de erro. Ajuste de estado no render, sem efeito.
+  const [ultima, setUltima] = useState<{ chave: string; dados: readonly LayoutDeEnvio[] } | null>(null);
+  if (carga.dados && carga.dados !== ultima?.dados && !carga.dadosDeOutraChave) setUltima({ chave, dados: carga.dados });
+  // Erro depois de trocar filtro ou busca é tela de erro: a lista do filtro anterior, com os chips novos, mentiria.
+  // Também vale no "Tentar de novo": a lista fica enquanto a nova tentativa carrega.
+  const lista = carga.dados ?? (ultima?.chave === chave ? ultima.dados : undefined);
+  const recarregar = carga.recarregar;
 
   const opcoesTipoLayout = useMemo<OpcaoDaFolha<TipoLayout | null>[]>(() => {
     const termo = semAcento(buscaTipoLayout);
@@ -114,7 +122,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
     if (tipoEnvio) lista.push({ id: 'tipoEnvio', rotulo: `Envio: ${ROTULO_TIPO_ENVIO[tipoEnvio]}`, remover: () => setTipoEnvio(null) });
     if (status !== 'ATIVOS') {
       const rotuloStatus = OPCOES_STATUS.find((s) => s.valor === status)?.rotulo ?? status;
-      lista.push({ id: 'status', rotulo: `Status: ${rotuloStatus}`, remover: () => setStatus('ATIVOS') });
+      lista.push({ id: 'status', rotulo: `Situação: ${rotuloStatus}`, remover: () => setStatus('ATIVOS') });
     }
     return lista;
   }, [busca, tipoLayout, tipoEnvio, status]);
@@ -133,7 +141,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
       () => {
         setMarcandoPadraoId(null);
         avisar(`"${layout.nome}" definido como padrão.`, 'sucesso');
-        carga.recarregar();
+        recarregar();
       },
       (err: unknown) => {
         setMarcandoPadraoId(null);
@@ -150,7 +158,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
         setExcluindo(false);
         setParaExcluir(null);
         avisar('Layout excluído.', 'sucesso');
-        carga.recarregar();
+        recarregar();
       },
       (err: unknown) => {
         setExcluindo(false);
@@ -170,13 +178,13 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
       render: (l) => (
         <View style={estilos.celulaNome}>
           <Texto variante="bloco" numberOfLines={1}>{l.nome}</Texto>
-          {l.padrao ? <Selo texto="Padrão" tipo="sucesso" /> : null}
+          {l.padrao ? <Selo texto="Padrão" /> : null}
         </View>
       ),
     },
     {
       chave: 'tipoLayout',
-      titulo: 'TIPO LAYOUT',
+      titulo: 'TIPO DE LAYOUT',
       flex: 1.2,
       render: (l) => <Texto>{ROTULO_TIPO_LAYOUT[l.tipoLayout]}</Texto>,
     },
@@ -188,7 +196,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
     },
     {
       chave: 'status',
-      titulo: 'STATUS',
+      titulo: 'SITUAÇÃO',
       largura: 110,
       render: (l) => <Selo texto={l.ativo ? 'Ativo' : 'Inativo'} tipo={l.ativo ? 'sucesso' : 'neutro'} />,
     },
@@ -231,17 +239,17 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
       aoVoltar={() => setEditando(null)}
       aoSalvo={() => {
         setEditando(null);
-        carga.recarregar();
+        recarregar();
       }}
     />
   ) : (
     <View style={estilos.corpo}>
       <Cabecalho
         titulo="Layouts"
-        subtitulo="Modelos de e-mail, WhatsApp e impressão com tags trocadas pelos dados de cada pessoa."
+        descricao="Modelos de e-mail, WhatsApp e impressão com tags trocadas pelos dados de cada pessoa."
         acoes={
           podeAlterar ? (
-            <Botao rotulo="+ Novo layout" Icone={Plus} aoTocar={() => setEditando('novo')} />
+            <Botao rotulo="Novo layout" Icone={Plus} aoTocar={() => setEditando('novo')} />
           ) : undefined
         }
       />
@@ -258,21 +266,21 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
           />
         </View>
         <EscolhaEmFolha<TipoLayout | null>
-          rotulo="Tipo Layout"
+          rotulo="Tipo de layout"
           valor={tipoLayout}
           opcoes={opcoesTipoLayout}
           aoMudar={setTipoLayout}
           busca={{ valor: buscaTipoLayout, aoMudar: setBuscaTipoLayout, rotulo: 'Buscar tipo de layout' }}
         />
         <EscolhaEmFolha<TipoEnvio | null>
-          rotulo="Tipo de Envio"
+          rotulo="Tipo de envio"
           valor={tipoEnvio}
           opcoes={opcoesTipoEnvio}
           aoMudar={setTipoEnvio}
           busca={{ valor: buscaTipoEnvio, aoMudar: setBuscaTipoEnvio, rotulo: 'Buscar tipo de envio' }}
         />
         <EscolhaEmFolha<FiltroStatus>
-          rotulo="Status"
+          rotulo="Situação"
           valor={status}
           opcoes={OPCOES_STATUS}
           aoMudar={setStatus}
@@ -282,30 +290,42 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
       {chipsAtivos.length > 0 ? (
         <View style={estilos.chips}>
           {chipsAtivos.map((chip) => (
-            <Pressable
+            <Botao
               key={chip.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Remover filtro ${chip.rotulo}`}
-              onPress={chip.remover}
-              style={[estilos.chip, { backgroundColor: cores.superficie2, borderColor: cores.bordaCampo }]}
-            >
-              <Texto variante="pequeno" cor={cores.texto}>{chip.rotulo}</Texto>
-              <X size={14} color={cores.textoSuave} />
-            </Pressable>
+              rotulo={chip.rotulo}
+              rotuloAcessivel={`Remover filtro ${chip.rotulo}`}
+              Icone={X}
+              tipo="secundario"
+              tamanho="pequeno"
+              aoTocar={chip.remover}
+            />
           ))}
           <Botao rotulo="Limpar filtros" tipo="fantasma" tamanho="pequeno" aoTocar={limparFiltros} />
         </View>
       ) : null}
 
-      {carga.erro ? (
+      {carga.erro && lista ? (
+        <Alerta
+          tom="atencao"
+          texto={`Não foi possível atualizar a lista; ela mostra o último resultado carregado. ${
+            erroDeConexao(carga.erro) ? 'Confira a internet e tente de novo.' : textoDoErro(carga.erro)
+          }`}
+        >
+          <View style={estilos.acaoDoAlerta}>
+            <Botao rotulo="Tentar de novo" tipo="secundario" aoTocar={recarregar} />
+          </View>
+        </Alerta>
+      ) : null}
+
+      {carga.erro && !lista ? (
         <MensagemErro
           texto={`Não foi possível carregar os layouts. ${textoDoErro(carga.erro)}`}
           erro={carga.erro}
-          tentarDeNovo={carga.recarregar}
+          tentarDeNovo={recarregar}
         />
-      ) : !carga.dados ? (
+      ) : !lista ? (
         <Esqueleto texto="Carregando layouts" cartoes={3} />
-      ) : carga.dados.length === 0 ? (
+      ) : lista.length === 0 ? (
         <Vazio
           titulo="Nenhum layout encontrado"
           texto={
@@ -317,7 +337,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
             chipsAtivos.length > 0
               ? { rotulo: 'Limpar filtros', aoTocar: limparFiltros }
               : podeAlterar
-                ? { rotulo: '+ Novo layout', aoTocar: () => setEditando('novo') }
+                ? { rotulo: 'Novo layout', aoTocar: () => setEditando('novo') }
                 : undefined
           }
         />
@@ -325,7 +345,7 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
         <Tabela
           rotulo="Layouts de comunicação"
           colunas={colunas}
-          linhas={carga.dados}
+          linhas={lista}
           chave={(l) => l.id}
           larguraMinima={640}
           aoTocarLinha={(l) => setEditando(l)}
@@ -358,14 +378,6 @@ const estilos = StyleSheet.create({
   filtros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   campoBusca: { flexGrow: 1, minWidth: 200, maxWidth: 320 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco(0.5),
-    paddingHorizontal: espaco(1.25),
-    paddingVertical: espaco(0.5),
-    borderWidth: 1,
-    borderRadius: RAIO_CONTROLE,
-  },
+  acaoDoAlerta: { marginTop: espaco(1), alignItems: 'flex-start' },
   celulaNome: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(0.75) },
 });

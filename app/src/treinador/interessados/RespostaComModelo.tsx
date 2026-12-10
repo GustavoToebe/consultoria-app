@@ -13,7 +13,7 @@ import {
   primeiroNome,
   variaveisQueFaltam,
 } from '../../dominio/inscricoes';
-import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
+import { montarLinkWaMe, renderizarTags, tagsDesconhecidas } from '../../dominio/tagsDeLayout';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -55,13 +55,14 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
 
   const valorProposta = dados.proposta.valorCentavos !== null ? centavosParaTela(dados.proposta.valorCentavos) : '';
   const valoresLegados = { primeiroNome: primeiroNome(dados.nome), consultoria, plano: dados.proposta.planoNome };
-  const valoresTags: Record<string, string | null | undefined> = {
+  // Tag sem valor não entra: fica no texto e conta como faltando (como o `{plano}` antigo), em vez de sumir da frase.
+  const valoresTags = Object.fromEntries(Object.entries({
     '#PESSOA.PRIMEIRO_NOME#': primeiroNome(dados.nome),
     '#PESSOA.NOME#': dados.nome,
-    '#CONSULTORIA.NOME#': consultoria ?? '',
-    '#PROPOSTA.PLANO#': dados.proposta.planoNome ?? '',
+    '#CONSULTORIA.NOME#': consultoria,
+    '#PROPOSTA.PLANO#': dados.proposta.planoNome,
     '#PROPOSTA.VALOR#': valorProposta,
-  };
+  }).filter(([, v]) => v?.trim()));
 
   const escolher = (id: string | null, lista: readonly LayoutDeEnvio[]) => {
     setLayoutId(id);
@@ -74,7 +75,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
     setTexto(mensagemComVariaveis(comTags, valoresLegados).texto);
   };
 
-  const faltando = variaveisQueFaltam(texto);
+  const faltando = [...variaveisQueFaltam(texto), ...tagsDesconhecidas(texto, [])];
   const vazio = !texto.trim();
   const motivo = vazio ? 'Escolha um layout ou escreva a mensagem.' : faltando.length ? `Preencha: ${faltando.join(', ')}` : undefined;
   const link = montarLinkWaMe(dados.whatsapp, texto);

@@ -749,8 +749,11 @@ for (const largura of [390, 1280]) {
 
 test('ficha em 1920: o cartão Contratos na coluna da esquerda', async ({ page }) => {
   await abrirFicha(page, { largura: 1920, contratos: [ASSINADO, PENDENTE] });
-  await cartao(page).scrollIntoViewIfNeeded();
-  await expect(cartao(page)).toBeVisible();
+  // O cartão carregando ("Contratos") é outro elemento que o carregado ("Contratos (2)"): rolar só depois da lista chegar.
+  const carregado = page.getByRole('heading', { name: 'Contratos (2)' });
+  await expect(carregado).toBeVisible();
+  await carregado.scrollIntoViewIfNeeded();
+  await expect(carregado).toBeInViewport();
   await capturar(page, 'ficha-contratos-1920');
 });
 

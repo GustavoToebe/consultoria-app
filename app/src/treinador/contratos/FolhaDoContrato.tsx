@@ -129,9 +129,11 @@ export function ConteudoDoContrato({
               <Texto variante="bloco" nivel={3}>Documento</Texto>
               {d.paginasPdf && d.paginasPdf > 0 ? (
                 <VisualizadorPdf
+                  key={`${d.id}:${d.sha256}`}
                   totalPaginas={d.paginasPdf}
                   carregarPagina={(pagina) => baixarPaginaDoContrato(d.id, pagina)}
-                  aoBaixarPdf={offline ? undefined : pdf.abrir}
+                  aoBaixarPdf={pdf.abrir}
+                  semInternet={offline}
                   baixandoPdf={pdf.abrindo}
                   titulo={d.titulo}
                 />
@@ -146,7 +148,7 @@ export function ConteudoDoContrato({
           ) : (
             <View style={estilos.bloco}>
               <Texto variante="bloco" nivel={3}>Texto do contrato</Texto>
-              <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel />
+              <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
             </View>
           )}
         </>

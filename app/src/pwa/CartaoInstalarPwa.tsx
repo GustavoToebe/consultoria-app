@@ -28,7 +28,7 @@ export function CartaoInstalarPwa() {
           {podeInstalar ? (
             <View style={estilos.corpo}>
               <Texto variante="suave">
-                Instale o Overtraining para abrir direto da área de trabalho ou tela inicial, em janela própria e com suporte sem internet.
+                Instale o Overtraining para abrir pelo ícone na tela inicial ou na área de trabalho, em janela própria, como um aplicativo.
               </Texto>
               <Botao
                 tipo="secundario"
@@ -43,7 +43,7 @@ export function CartaoInstalarPwa() {
           ) : (
             <View style={estilos.corpo}>
               <Texto variante="suave">
-                Adicione o Overtraining à tela inicial do seu aparelho para abrir em janela própria e com acesso rápido.
+                Adicione o Overtraining à tela inicial do seu aparelho para abrir pelo ícone, em janela própria, como um aplicativo.
               </Texto>
               <Botao
                 tipo="secundario"

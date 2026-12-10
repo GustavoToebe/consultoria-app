@@ -9,6 +9,7 @@ import { primeiroNome } from '../../dominio/inscricoes';
 import { paginar, TAMANHO_DA_PAGINA, textoDaPagina } from '../../dominio/paginacao';
 import { FILTROS_DA_LISTA, linkDoWhatsAppDaResposta, rotuloDaFaixaDoNps, SELO_SEM_CONTATO } from '../../dominio/satisfacao';
 import { montarLinkWaMe, renderizarTags } from '../../dominio/tagsDeLayout';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
@@ -44,7 +45,7 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
 }) {
   const chave = JSON.stringify({ ...periodo, filtro, pagina });
   const carga = useCarregar(chave, () => respostasDaSatisfacao(periodo, filtro, pagina - 1, TAMANHO_DA_PAGINA));
-  const { padrao: layoutSatisfacao } = useLayoutsAtivos('SATISFACAO', 'WHATSAPP');
+  const { padrao: layoutSatisfacao, carregando: carregandoLayout = false } = useLayoutsAtivos('SATISFACAO', 'WHATSAPP');
   const dados = carga.dados;
   const velha = carga.dadosDeOutraChave;
   const p = paginar(dados?.total ?? 0, pagina);
@@ -63,7 +64,7 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
       <View style={velha ? estilos.esmaecido : null} pointerEvents={velha ? 'none' : 'auto'}>
         <InicioDaPaginacao chave={ALVO} texto={p.totalDePaginas > 1 ? `Respostas, ${textoDaPagina(p).toLowerCase()}` : null}>
           <View role="list" style={estilos.lista}>
-            {dados.itens.map((r, i) => <LinhaDaResposta key={r.id} resposta={r} ultima={i === dados.itens.length - 1} layoutPadrao={layoutSatisfacao} />)}
+            {dados.itens.map((r, i) => <LinhaDaResposta key={r.id} resposta={r} ultima={i === dados.itens.length - 1} layoutPadrao={layoutSatisfacao} carregandoLayout={carregandoLayout} />)}
           </View>
         </InicioDaPaginacao>
       </View>
@@ -84,21 +85,21 @@ export function ListaDeRespostas({ periodo, filtro, pagina, aoMudarFiltro, aoMud
  * selos, o motivo e o relato (texto do aluno, como texto simples, quebrando linha) e as notas por área. O WhatsApp só existe
  * com a autorização e o telefone (a API só manda o telefone nesse caso); o número nunca aparece na tela.
  */
-function LinhaDaResposta({ resposta: r, ultima, layoutPadrao }: { resposta: RespostaDaLista; ultima: boolean; layoutPadrao: LayoutDeEnvio | null }) {
+export function LinhaDaResposta({ resposta: r, ultima, layoutPadrao, carregandoLayout }: {
+  resposta: RespostaDaLista;
+  ultima: boolean;
+  layoutPadrao: LayoutDeEnvio | null;
+  /** O layout ainda não chegou: o botão espera (a mensagem fixa só vale quando a consultoria não tem layout). */
+  carregandoLayout: boolean;
+}) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const faixa = rotuloDaFaixaDoNps(r.notaGeral);
   const nome = r.alunoAnonimizado || !r.alunoNome ? null : r.alunoNome;
+  const consultoria = useSessao().marca?.nome;
   const whatsappPadrao = linkDoWhatsAppDaResposta(r);
-  const whatsapp = layoutPadrao && r.autorizaContato && r.telefoneContato
-    ? (montarLinkWaMe(
-        r.telefoneContato,
-        renderizarTags(layoutPadrao.conteudo, {
-          '#PESSOA.PRIMEIRO_NOME#': primeiroNome(nome),
-          '#PESSOA.NOME#': nome ?? '',
-          '#SATISFACAO.NOTA#': String(r.notaGeral),
-        }),
-      ) ?? whatsappPadrao)
+  const whatsapp = carregandoLayout ? null : layoutPadrao && whatsappPadrao
+    ? (montarLinkWaMe(r.telefoneContato, mensagemDaResposta(layoutPadrao, nome, consultoria)) ?? whatsappPadrao)
     : whatsappPadrao;
   const areas = r.areas.map((a) => `${a.nome} ${a.naoSeAplica || a.nota === null ? 'N/A' : a.nota}`).join(' · ');
   return (
@@ -123,16 +124,25 @@ function LinhaDaResposta({ resposta: r, ultima, layoutPadrao }: { resposta: Resp
         {r.motivo ? <TextoDoAluno rotulo="Motivo" texto={r.motivo} /> : null}
         {r.relatoProblema ? <TextoDoAluno rotulo="Problema relatado" texto={r.relatoProblema} /> : null}
         {areas ? <Texto variante="pequeno">{areas}</Texto> : null}
-        {whatsapp ? (
+        {whatsappPadrao ? (
           <View style={estilos.acao}>
             <Botao rotulo="Conversar no WhatsApp" rotuloAcessivel={`Conversar no WhatsApp com ${nome ?? 'o aluno'}`} tipo="secundario" tamanho="pequeno"
-              Icone={IconeWhatsApp} aoTocar={() => void abrirLinkExterno(whatsapp).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp.', 'perigo'); })} />
+              Icone={IconeWhatsApp} desabilitado={!whatsapp} motivo="Carregando a mensagem…"
+              aoTocar={() => { if (whatsapp) void abrirLinkExterno(whatsapp).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp.', 'perigo'); }); }} />
           </View>
         ) : null}
       </View>
     </View>
   );
 }
+
+/** O layout `SATISFACAO` com as tags do catálogo da API (a nota não tem tag: a mensagem não leva nada da resposta). */
+export const mensagemDaResposta = (layout: LayoutDeEnvio, nome: string | null, consultoria: string | null | undefined): string =>
+  renderizarTags(layout.conteudo, {
+    '#PESSOA.PRIMEIRO_NOME#': primeiroNome(nome),
+    '#PESSOA.NOME#': nome ?? '',
+    '#CONSULTORIA.NOME#': consultoria ?? '',
+  });
 
 /** Texto livre do aluno: só texto, quebrando linha, com o rótulo acima (nunca vai a log nem a aviso). */
 function TextoDoAluno({ rotulo, texto }: { rotulo: string; texto: string }) {

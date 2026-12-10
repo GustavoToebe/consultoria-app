@@ -6,7 +6,7 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Respost
 /**
  * Módulo de Layouts de Comunicação (`Negócio › Layouts`, `/treinador/layouts`):
  * - Listagem de layouts ativos com selo Padrão/Ativo.
- * - Criação de Novo Layout modo WhatsApp com inserção de `#TAG#` pelo painel e balão de prévia ao vivo.
+ * - Criação de Novo Layout (a edição, o filtro, o conflito e o só leitura ficam em `layouts-e-contratos.spec.ts`) modo WhatsApp com inserção de `#TAG#` pelo painel e balão de prévia ao vivo.
  * - Modo WhatsApp Oficial (Meta Cloud API) carregando templates aprovados e mapeando Variável 1 / Variável 2.
  * Só dados fictícios.
  */
@@ -93,12 +93,13 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Parabéns padrão')).toBeVisible();
       await expect(page.getByText('Padrão', { exact: true })).toBeVisible();
 
-      await page.getByRole('button', { name: '+ Novo layout' }).click();
+      await page.getByRole('button', { name: 'Novo layout', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Novo layout' })).toBeVisible();
 
       await page.getByLabel('Nome do layout').fill('Parabéns animado');
       const campoMensagem = page.getByLabel('Mensagem do WhatsApp');
       await campoMensagem.fill('Olá ');
+      await campoMensagem.press('End');
       await page.getByRole('button', { name: 'Inserir tag #PESSOA.PRIMEIRO_NOME#: Primeiro nome da pessoa' }).click();
 
       await expect(campoMensagem).toHaveValue('Olá #PESSOA.PRIMEIRO_NOME#');
@@ -108,6 +109,7 @@ for (const largura of [390, 1280]) {
 
       await page.getByRole('button', { name: 'Salvar layout' }).click();
       await expect(page.getByText('Layout criado.')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Layouts' })).toBeVisible();
 
       const post = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/layouts');
       expect(post?.corpo).toMatchObject({
@@ -122,16 +124,16 @@ for (const largura of [390, 1280]) {
 
     test('modo WhatsApp Oficial: escolhe template aprovado da Meta e mapeia Variável 1 e Variável 2', async ({ page }) => {
       const api = await abrirLayouts(page, largura);
-      await page.getByRole('button', { name: '+ Novo layout' }).click();
+      await page.getByRole('button', { name: 'Novo layout', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Novo layout' })).toBeVisible();
 
       await page.getByLabel('Nome do layout').fill('Boas-vindas oficial Meta');
       // Troca o Tipo de Envio para WhatsApp Oficial.
-      await page.getByRole('button', { name: /Tipo de Envio/ }).click();
+      await page.getByRole('button', { name: /^Tipo de envio \*: / }).click();
       await page.getByRole('dialog').getByRole('radio', { name: 'WhatsApp Oficial', exact: true }).click();
 
       await expect(page.getByText('Consultoria Fictícia · +55 11 91234-5678')).toBeVisible();
-      await page.getByRole('button', { name: /Template aprovado/ }).click();
+      await page.getByRole('button', { name: /^Template aprovado \*: / }).click();
       await page.getByRole('dialog').getByRole('radio', { name: /boas_vindas_v1 \(pt_BR\)/ }).click();
 
       // Clica nas tags do painel para preencher Variável 1 e Variável 2 em sequência.
@@ -142,6 +144,7 @@ for (const largura of [390, 1280]) {
 
       await page.getByRole('button', { name: 'Salvar layout' }).click();
       await expect(page.getByText('Layout criado.')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Layouts' })).toBeVisible();
 
       const post = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/layouts');
       expect(post?.corpo).toMatchObject({

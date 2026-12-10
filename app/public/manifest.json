@@ -4,7 +4,7 @@
   "short_name": "Overtraining",
   "description": "Plataforma de treinos e dieta.",
   "lang": "pt-BR",
-  "start_url": "/",
+  "start_url": "/entrar",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

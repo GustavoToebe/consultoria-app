@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { ArrowLeft, MessageSquare, Save } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 
 import {
   atualizarLayout,
   criarLayout,
   listarTemplatesMetaAprovados,
+  obterLayout,
   type CatalogoMetaWhatsAppResponse,
   type LayoutDeEnvio,
   type LayoutRequest,
   type TemplateMetaAprovado,
 } from '../../api/layouts';
-import { Switch } from '../../components/ui/switch';
 import {
   contarVariaveisTemplateMeta,
   htmlParaWhatsapp,
@@ -34,12 +34,14 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
+import { Interruptor } from '../../ui/Campos';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { EscolhaEmFolha, type OpcaoDaFolha } from '../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
-import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
+import { Alerta, MensagemErro } from '../../ui/Estados';
+import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
+import { useGuardaDeSaida, useSaidaGuardada, useSairSemPerguntar } from '../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
@@ -74,6 +76,22 @@ function chaveDoTemplate(nome: string, idioma: string): string {
   return `${nome}::${idioma}`;
 }
 
+/** O que o formulário edita, a partir do layout salvo (ou dos valores de um layout novo). */
+function valoresDoLayout(l: LayoutDeEnvio | null) {
+  return {
+    nome: l?.nome ?? '',
+    tipoLayout: l?.tipoLayout ?? ('ANIVERSARIO' as TipoLayout),
+    tipoEnvio: l?.tipoEnvio ?? ('WHATSAPP' as TipoEnvio),
+    assunto: l?.assunto ?? '',
+    conteudo: l?.conteudo ?? '',
+    ativo: l?.ativo ?? true,
+    padrao: l?.padrao ?? false,
+    metaModeloNome: l?.metaModeloNome ?? null,
+    metaModeloIdioma: l?.metaModeloIdioma ?? null,
+    metaVariaveis: l?.metaVariaveis ?? [],
+  };
+}
+
 export interface EditorDeLayoutProps {
   inicial: LayoutDeEnvio | null;
   aoVoltar: () => void;
@@ -89,16 +107,19 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   const podeAlterar = pode('LAYOUT_ALTERAR');
   const podeWhatsAppOficial = pode('WHATSAPP_ALTERAR');
 
-  const [nome, setNome] = useState(inicial?.nome ?? '');
-  const [tipoLayout, setTipoLayout] = useState<TipoLayout>(inicial?.tipoLayout ?? 'ANIVERSARIO');
-  const [tipoEnvio, setTipoEnvio] = useState<TipoEnvio>(inicial?.tipoEnvio ?? 'WHATSAPP');
-  const [assunto, setAssunto] = useState(inicial?.assunto ?? '');
-  const [conteudo, setConteudo] = useState(inicial?.conteudo ?? '');
-  const [ativo, setAtivo] = useState(inicial?.ativo ?? true);
-  const [padrao, setPadrao] = useState(inicial?.padrao ?? false);
-  const [metaModeloNome, setMetaModeloNome] = useState<string | null>(inicial?.metaModeloNome ?? null);
-  const [metaModeloIdioma, setMetaModeloIdioma] = useState<string | null>(inicial?.metaModeloIdioma ?? null);
-  const [metaVariaveis, setMetaVariaveis] = useState<string[]>(inicial?.metaVariaveis ?? []);
+  // A versão salva que o formulário editou: muda ao recarregar depois de um conflito (409), com a `versao` nova.
+  const [base, setBase] = useState<LayoutDeEnvio | null>(inicial);
+  const valoresBase = valoresDoLayout(base);
+  const [nome, setNome] = useState(valoresBase.nome);
+  const [tipoLayout, setTipoLayout] = useState<TipoLayout>(valoresBase.tipoLayout);
+  const [tipoEnvio, setTipoEnvio] = useState<TipoEnvio>(valoresBase.tipoEnvio);
+  const [assunto, setAssunto] = useState(valoresBase.assunto);
+  const [conteudo, setConteudo] = useState(valoresBase.conteudo);
+  const [ativo, setAtivo] = useState(valoresBase.ativo);
+  const [padrao, setPadrao] = useState(valoresBase.padrao);
+  const [metaModeloNome, setMetaModeloNome] = useState<string | null>(valoresBase.metaModeloNome);
+  const [metaModeloIdioma, setMetaModeloIdioma] = useState<string | null>(valoresBase.metaModeloIdioma);
+  const [metaVariaveis, setMetaVariaveis] = useState<readonly string[]>(valoresBase.metaVariaveis);
 
   const [buscaTipoLayout, setBuscaTipoLayout] = useState('');
   const [buscaTipoEnvio, setBuscaTipoEnvio] = useState('');
@@ -107,8 +128,21 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [errosApi, setErrosApi] = useState<Record<string, string>>({});
+  const [conflito, setConflito] = useState(false);
+  const [recarregando, setRecarregando] = useState(false);
 
   const editorRef = useRef<EditorInserivelHandle | null>(null);
+  const nomeRef = useRef<TextInput>(null);
+  const assuntoRef = useRef<TextInput>(null);
+  // Só os campos de texto recebem foco; o conteúdo e os seletores da Meta mostram o erro no lugar.
+  const camposComFoco = [['nome', nomeRef], ['assunto', assuntoRef]] as const;
+
+  // Nada é salvo sozinho: com alteração pendente, Voltar, menu lateral e voltar do navegador perguntam antes.
+  const atuais = { nome, tipoLayout, tipoEnvio, assunto, conteudo, ativo, padrao, metaModeloNome, metaModeloIdioma, metaVariaveis };
+  const pendente = podeAlterar && JSON.stringify(atuais) !== JSON.stringify(valoresBase);
+  useGuardaDeSaida(pendente);
+  const { confirmar } = useSaidaGuardada();
+  const sairSemPerguntar = useSairSemPerguntar();
 
   const tags = useMemo(() => tagsDoTipoLayout(tipoLayout), [tipoLayout]);
 
@@ -141,10 +175,13 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
 
   const opcoesTipoEnvio = useMemo<OpcaoDaFolha<TipoEnvio>[]>(() => {
     const termo = semAcento(buscaTipoEnvio);
+    // Sem permissão do WhatsApp Oficial a opção some, salvo no layout que já é desse tipo (o valor atual continua legível).
+    const oficialVisivel = podeWhatsAppOficial || inicial?.tipoEnvio === 'WHATSAPP_OFICIAL';
     return TIPOS_ENVIO
+      .filter((v) => v !== 'WHATSAPP_OFICIAL' || oficialVisivel)
       .map((v) => ({ valor: v, rotulo: ROTULO_TIPO_ENVIO[v] }))
       .filter((o) => !termo || semAcento(o.rotulo).includes(termo));
-  }, [buscaTipoEnvio]);
+  }, [buscaTipoEnvio, podeWhatsAppOficial, inicial?.tipoEnvio]);
 
   const opcoesTemplatesMeta = useMemo<OpcaoDaFolha<string>[]>(() => {
     const lista = catalogoMeta.dados?.templates ?? [];
@@ -255,7 +292,11 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
     if (!podeAlterar) return;
     setTentou(true);
     setErrosApi({});
-    if (Object.keys(errosLocais).length > 0) return;
+    setConflito(false);
+    if (Object.keys(errosLocais).length > 0) {
+      focarPrimeiroComErro(errosLocais, camposComFoco);
+      return;
+    }
 
     const conteudoMeta =
       tipoEnvio === 'WHATSAPP_OFICIAL' && templateSelecionado
@@ -273,21 +314,23 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
       metaVariaveis: tipoEnvio === 'WHATSAPP_OFICIAL' ? metaVariaveis.slice(0, quantidadeVariaveisMeta) : null,
       ativo,
       padrao: ativo ? padrao : false,
-      versao: inicial?.versao ?? null,
+      versao: base?.versao ?? null,
     };
 
     setSalvando(true);
-    const pedido = inicial ? atualizarLayout(inicial.id, corpo) : criarLayout(corpo);
+    const pedido = base ? atualizarLayout(base.id, corpo) : criarLayout(corpo);
     pedido.then(
       (salvo) => {
         setSalvando(false);
-        avisar(inicial ? 'Layout salvo.' : 'Layout criado.', 'sucesso');
-        aoSalvo(salvo);
+        avisar(base ? 'Layout salvo.' : 'Layout criado.', 'sucesso');
+        // Sai sem perguntar e sem deixar a entrada da guarda no histórico da web.
+        sairSemPerguntar(() => aoSalvo(salvo));
       },
       (err: unknown) => {
         setSalvando(false);
         if (codigoApi(err) === 'CONFLITO_EDICAO') {
-          avisar('Outra pessoa alterou este layout. Volte à lista e abra novamente.', 'neutro');
+          // O texto digitado fica na tela: só o "Recarregar versão atual" troca pelo que está salvo.
+          setConflito(true);
           return;
         }
         const porCampo = errosPorCampo(err);
@@ -295,7 +338,37 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
           porCampo.nome = 'Já existe um layout com este nome.';
         }
         setErrosApi(porCampo);
-        avisar(textoDoErro(err), 'perigo');
+        focarPrimeiroComErro(porCampo, camposComFoco);
+        avisar(erroDeConexao(err) ? 'Sem conexão. Confira a internet e tente de novo.' : textoDoErro(err), 'perigo');
+      },
+    );
+  };
+
+  const recarregarVersaoAtual = () => {
+    if (!base || recarregando) return;
+    setRecarregando(true);
+    obterLayout(base.id).then(
+      (atual) => {
+        setRecarregando(false);
+        const v = valoresDoLayout(atual);
+        setBase(atual);
+        setNome(v.nome);
+        setTipoLayout(v.tipoLayout);
+        setTipoEnvio(v.tipoEnvio);
+        setAssunto(v.assunto);
+        setConteudo(v.conteudo);
+        setAtivo(v.ativo);
+        setPadrao(v.padrao);
+        setMetaModeloNome(v.metaModeloNome);
+        setMetaModeloIdioma(v.metaModeloIdioma);
+        setMetaVariaveis(v.metaVariaveis);
+        setErrosApi({});
+        setTentou(false);
+        setConflito(false);
+      },
+      (err: unknown) => {
+        setRecarregando(false);
+        avisar(erroDeConexao(err) ? 'Sem conexão. Confira a internet e tente de novo.' : textoDoErro(err), 'perigo');
       },
     );
   };
@@ -322,10 +395,11 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
     <View style={estilos.raiz} onLayout={aoMedir}>
       <Cabecalho
         titulo={inicial ? 'Editar layout' : 'Novo layout'}
-        subtitulo={inicial ? inicial.nome : 'Monte o modelo e use as tags para preencher dados automaticamente.'}
+        subtitulo={inicial ? inicial.nome : undefined}
+        descricao="Monte a mensagem e use as tags para preencher os dados de cada pessoa automaticamente."
         acoes={
           <LinhaDeAcoes>
-            <Botao rotulo="Voltar" tipo="secundario" Icone={ArrowLeft} aoTocar={aoVoltar} />
+            <Botao rotulo="Voltar" tipo="secundario" Icone={ArrowLeft} aoTocar={() => confirmar(aoVoltar)} />
             {podeAlterar ? (
               <Botao rotulo="Salvar layout" Icone={Save} aoTocar={salvar} carregando={salvando} />
             ) : null}
@@ -333,11 +407,23 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
         }
       />
 
+      {conflito ? (
+        <Alerta
+          tom="atencao"
+          texto="Outra pessoa alterou este layout enquanto você editava. O seu texto continua aqui: copie o que quiser manter e recarregue para ver a versão atual."
+        >
+          <View style={estilos.acaoDoAlerta}>
+            <Botao rotulo="Recarregar versão atual" tipo="secundario" carregando={recarregando} aoTocar={recarregarVersaoAtual} />
+          </View>
+        </Alerta>
+      ) : null}
+
       <Cartao titulo="Identificação">
         <View style={[estilos.identificacao, largo ? estilos.identificacaoLarga : null]}>
           <View style={estilos.campoNome}>
             <Campo
-              rotulo="Nome do Layout *"
+              ref={nomeRef}
+              rotulo="Nome do layout *"
               valor={nome}
               aoMudar={setNome}
               maxLength={120}
@@ -348,7 +434,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
           </View>
           <View style={estilos.seletores}>
             <EscolhaEmFolha<TipoLayout>
-              rotulo="Tipo Layout *"
+              rotulo="Tipo de layout *"
               valor={tipoLayout}
               opcoes={opcoesTipoLayout}
               aoMudar={setTipoLayout}
@@ -356,7 +442,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               busca={{ valor: buscaTipoLayout, aoMudar: setBuscaTipoLayout, rotulo: 'Buscar tipo de layout' }}
             />
             <EscolhaEmFolha<TipoEnvio>
-              rotulo="Tipo de Envio *"
+              rotulo="Tipo de envio *"
               valor={tipoEnvio}
               opcoes={opcoesTipoEnvio}
               aoMudar={solicitarTrocaDeEnvio}
@@ -364,29 +450,30 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               busca={{ valor: buscaTipoEnvio, aoMudar: setBuscaTipoEnvio, rotulo: 'Buscar tipo de envio' }}
             />
           </View>
-          <View style={estilos.interruptores}>
-            <View style={estilos.interruptorItem}>
-              <Switch
-                accessibilityLabel="Ativo"
-                checked={ativo}
-                disabled={!podeAlterar}
-                onCheckedChange={(v) => {
+          {podeAlterar ? (
+            <View style={[estilos.interruptores, largo ? estilos.interruptoresLargo : null]}>
+              <Interruptor
+                rotulo="Ativo"
+                ajuda="Só layouts ativos aparecem na hora de enviar."
+                valor={ativo}
+                aoMudar={(v) => {
                   setAtivo(v);
                   if (!v) setPadrao(false);
                 }}
               />
-              <Texto variante="rotulo">Ativo</Texto>
+              {/* Layout inativo não pode ser o padrão: a opção só existe com ele ativo. */}
+              {ativo ? (
+                <Interruptor
+                  rotulo="Padrão"
+                  ajuda="Vem escolhido ao enviar este tipo de mensagem."
+                  valor={padrao}
+                  aoMudar={setPadrao}
+                />
+              ) : null}
             </View>
-            <View style={estilos.interruptorItem}>
-              <Switch
-                accessibilityLabel="Padrão"
-                checked={ativo && padrao}
-                disabled={!podeAlterar || !ativo}
-                onCheckedChange={setPadrao}
-              />
-              <Texto variante="rotulo">Padrão</Texto>
-            </View>
-          </View>
+          ) : (
+            <CampoLeitura rotulo="Situação" valor={!ativo ? 'Inativo' : padrao ? 'Ativo · padrão' : 'Ativo'} />
+          )}
         </View>
       </Cartao>
 
@@ -401,7 +488,6 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               erro={erroDe('conteudo')}
               desabilitado={!podeAlterar}
               limite={4096}
-              placeholder="Escreva a mensagem e clique nas tags ao lado para inserir..."
             />
           </View>
           <View style={largo ? estilos.colPrevia : null}>
@@ -412,7 +498,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               tags={tags}
               aoEscolher={inserirTag}
               titulo="Tags disponíveis"
-              dica="Clique numa tag para inserir no cursor."
+              dica="Toque numa tag para inserir na posição do cursor."
               desabilitado={!podeAlterar}
             />
           </View>
@@ -423,6 +509,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
         <View style={estilos.blocoRico}>
           {tipoEnvio === 'EMAIL' ? (
             <Campo
+              ref={assuntoRef}
               rotulo="Assunto sugerido"
               valor={assunto}
               aoMudar={setAssunto}
@@ -458,7 +545,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                 tags={tags}
                 aoEscolher={inserirTag}
                 titulo="Tags disponíveis"
-                dica="Clique numa tag para inserir no cursor."
+                dica="Toque numa tag para inserir na posição do cursor."
                 desabilitado={!podeAlterar}
               />
             </View>
@@ -471,7 +558,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
           {!podeWhatsAppOficial ? (
             <Cartao titulo="WhatsApp Oficial (Meta)">
               <Texto variante="suave">
-                Seu perfil não tem permissão para configurar o WhatsApp Oficial (WHATSAPP_ALTERAR). Peça ao administrador da consultoria.
+                Seu perfil não tem permissão para configurar o WhatsApp Oficial. Peça ao administrador da consultoria.
               </Texto>
             </Cartao>
           ) : catalogoMeta.erro ? (
@@ -522,7 +609,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                       <View style={estilos.variaveisMeta}>
                         <Texto variante="rotulo">Mapeamento de variáveis</Texto>
                         <Texto variante="pequeno">
-                          Clique numa tag ao lado para preencher a próxima variável vazia.
+                          Toque numa tag para preencher a próxima variável vazia.
                         </Texto>
                         {Array.from({ length: quantidadeVariaveisMeta }, (_, indice) => (
                           <EscolhaEmFolha<string>
@@ -568,7 +655,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                   tags={tags}
                   aoEscolher={inserirTag}
                   titulo="Tags disponíveis"
-                  dica="Clique numa tag ao lado para preencher a próxima variável vazia."
+                  dica="Toque numa tag para preencher a próxima variável vazia."
                   desabilitado={!podeAlterar || !templateSelecionado || quantidadeVariaveisMeta <= 0}
                 />
               </View>
@@ -597,8 +684,9 @@ const estilos = StyleSheet.create({
   identificacaoLarga: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
   campoNome: { flex: 1, minWidth: 240 },
   seletores: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  interruptores: { flexDirection: 'row', alignItems: 'center', gap: espaco(2), paddingVertical: espaco(0.5) },
-  interruptorItem: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  interruptores: { gap: espaco(0.5), maxWidth: 420 },
+  interruptoresLargo: { flexBasis: 320, flexGrow: 1 },
+  acaoDoAlerta: { marginTop: espaco(1), alignItems: 'flex-start' },
   blocoRico: { gap: espaco(1.5) },
   blocoMeta: { gap: espaco(1.5) },
   empilhado: { gap: espaco(1.5) },

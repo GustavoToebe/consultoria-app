@@ -46,13 +46,13 @@ export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha
   consultoriaNome?: string | null;
 }) {
   const [folhaAberta, setFolhaAberta] = useState(false);
-  const { padrao: layoutPadrao } = useLayoutsAtivos('ANIVERSARIO', 'WHATSAPP', aniversariantes.length > 0);
+  const { padrao: layoutPadrao, carregando = false } = useLayoutsAtivos('ANIVERSARIO', 'WHATSAPP', aniversariantes.length > 0);
   if (!aniversariantes.length) return <Texto variante="suave">{fraseSemAniversarios(dias)}</Texto>;
   const limite = limiteDoCartaoDeAniversarios(tamanho);
   const total = aniversariantes.length;
   return (
     <View style={estilos.corpo}>
-      <ListaDeAniversarios itens={aniversariantes.slice(0, limite)} hoje={hoje} aoAbrir={aoAbrirFicha} layoutPadrao={layoutPadrao} consultoriaNome={consultoriaNome} />
+      <ListaDeAniversarios itens={aniversariantes.slice(0, limite)} hoje={hoje} aoAbrir={aoAbrirFicha} layoutPadrao={layoutPadrao} carregando={carregando} consultoriaNome={consultoriaNome} />
       {restantes(total, limite) ? (
         <Botao tipo="fantasma" rotulo={`Ver todos (${total})`} rotuloAcessivel={`Ver todos os ${total} aniversários`}
           aoTocar={() => setFolhaAberta(true)} style={estilos.verTodos} />
@@ -60,7 +60,7 @@ export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha
       <Folha visivel={folhaAberta} titulo="Aniversários" aoFechar={() => setFolhaAberta(false)}>
         <View style={estilos.corpo}>
           <Texto variante="suave" numerico>{`${total} aniversários · ${descricaoDaJanela(dias)}`}</Texto>
-          <ListaDeAniversarios itens={aniversariantes} hoje={hoje} aoAbrir={(id) => { setFolhaAberta(false); aoAbrirFicha(id); }} layoutPadrao={layoutPadrao} consultoriaNome={consultoriaNome} />
+          <ListaDeAniversarios itens={aniversariantes} hoje={hoje} aoAbrir={(id) => { setFolhaAberta(false); aoAbrirFicha(id); }} layoutPadrao={layoutPadrao} carregando={carregando} consultoriaNome={consultoriaNome} />
         </View>
       </Folha>
     </View>
@@ -73,11 +73,14 @@ export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha
  */
 const LARGURA_PARA_O_ROTULO = 420;
 
-function ListaDeAniversarios({ itens, hoje, aoAbrir, layoutPadrao, consultoriaNome }: {
+const MOTIVO_CARREGANDO_A_MENSAGEM = 'Carregando a mensagem…';
+
+function ListaDeAniversarios({ itens, hoje, aoAbrir, layoutPadrao, carregando, consultoriaNome }: {
   itens: readonly ItemDoAniversario[];
   hoje: string;
   aoAbrir: (alunoId: string) => void;
   layoutPadrao: LayoutDeEnvio | null;
+  carregando: boolean;
   consultoriaNome?: string | null;
 }) {
   const janela = useWindowDimensions().width;
@@ -88,7 +91,7 @@ function ListaDeAniversarios({ itens, hoje, aoAbrir, layoutPadrao, consultoriaNo
     <View role="list" onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
       {itens.map((a, i) => (
         <LinhaDoAniversario key={a.alunoId} a={a} primeira={!i} hoje={hoje} aoAbrir={aoAbrir} compacto={compacto}
-          layoutPadrao={layoutPadrao} consultoriaNome={consultoriaNome} />
+          layoutPadrao={layoutPadrao} carregando={carregando} consultoriaNome={consultoriaNome} />
       ))}
     </View>
   );
@@ -106,13 +109,15 @@ const ENTRE = espaco(1.25);
  * desabilitado), então o botão fica centrado na altura da linha. O realce mora no contêiner: o mouse em cima de qualquer
  * parte (o botão também) ou o link apertado acendem a linha inteira, com o mesmo raio.
  */
-function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao, consultoriaNome }: {
+function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao, carregando, consultoriaNome }: {
   a: ItemDoAniversario;
   primeira: boolean;
   hoje: string;
   aoAbrir: (alunoId: string) => void;
   compacto: boolean;
   layoutPadrao: LayoutDeEnvio | null;
+  /** O layout ainda não chegou: sem link (a mensagem fixa só vale quando a consultoria não tem layout). */
+  carregando: boolean;
   consultoriaNome?: string | null;
 }) {
   const { cores } = useTema();
@@ -123,7 +128,7 @@ function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao
   const [medida, setMedida] = useState({ width: 0, height: 0 });
   const quando = quandoDoAniversario(a.diasAte, hoje);
   const diaMes = `${String(a.dia).padStart(2, '0')}/${String(a.mes).padStart(2, '0')}`;
-  const link = layoutPadrao
+  const link = carregando ? null : layoutPadrao
     ? montarLinkWaMe(
         a.telefone,
         renderizarTags(layoutPadrao.conteudo, {
@@ -138,6 +143,7 @@ function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao
     const { width, height } = e.nativeEvent.layout;
     setMedida((l) => (l.width === width && l.height === height ? l : { width, height }));
   };
+  const motivo = carregando ? MOTIVO_CARREGANDO_A_MENSAGEM : MOTIVO_SEM_TELEFONE_PARA_PARABENS;
   const rotulo = `Dar parabéns a ${a.nome} pelo WhatsApp`;
   const parabens = () => { if (link) Linking.openURL(link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo')); };
   // Só o símbolo: o alvo de 44 já tem a medida; com o rótulo, a medida é a do botão (e do motivo embaixo, sem telefone).
@@ -164,20 +170,20 @@ function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao
               </View>
             ) : <Texto variante="suave" numberOfLines={1}>{quando.texto}</Texto>}
             {/* Só o símbolo não tem lugar para o motivo embaixo: ele vem sob o "quando", uma vez, na mesma linha. */}
-            {compacto && !link ? <Texto variante="pequeno">{MOTIVO_SEM_TELEFONE_PARA_PARABENS}</Texto> : null}
+            {compacto && !link ? <Texto variante="pequeno">{motivo}</Texto> : null}
           </View>
           <View style={lugar} />
           <ChevronRight size={SETA} color={cores.textoSuave} aria-hidden />
         </Pressable>
         <View style={estilos.aoLado}>
           {compacto ? (
-            <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={rotulo} moldura desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE_PARA_PARABENS} aoTocar={parabens} />
+            <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={rotulo} moldura desabilitado={!link} motivo={motivo} aoTocar={parabens} />
           ) : (
             <View onLayout={medir} style={estilos.medida}>
               {/* Na ponta: sem telefone, o botão fica na mesma borda dos outros e o motivo, à direita sob ele. */}
               <LinhaDeAcoes alinhar="fim">
                 <Botao tipo="secundario" tamanho="pequeno" rotulo="Dar parabéns" rotuloAcessivel={rotulo}
-                  Icone={iconeWhatsApp(!!link)} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE_PARA_PARABENS} aoTocar={parabens} />
+                  Icone={iconeWhatsApp(!!link)} desabilitado={!link} motivo={motivo} aoTocar={parabens} />
               </LinhaDeAcoes>
             </View>
           )}

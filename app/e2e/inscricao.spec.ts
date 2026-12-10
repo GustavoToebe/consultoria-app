@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AprovacaoResponse, InscricaoDetalhe, InscricaoResumo, PaginaInscricoes } from '../src/api/inscricoesTipos';
+import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 import { erroApi, json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { CODIGO, contagensFalsas, detalheFalso, paginaPublica, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -421,6 +422,8 @@ async function abrirAprovacao(page: Page, extras: RespostasApi = {}) {
       : []),
     [`POST /inscricoes/${INSCRICAO_ID}/aprovar`]: (p, route) =>
       json(route, aprovacao(!!(p.corpo as { anamneseQuestionarioId: string | null }).anamneseQuestionarioId)),
+    // As boas-vindas do "Aluno aprovado" usam o layout padrão de fábrica.
+    'GET /layouts/ativos': { corpo: [layoutPadraoDaFabrica('BOAS_VINDAS_ACESSO')] },
     ...extras,
   });
   await page.goto('/treinador/interessados');
@@ -483,6 +486,8 @@ for (const largura of [390, 1280]) {
 
     const feito = page.getByRole('dialog', { name: 'Aluno aprovado' });
     await expect(feito.getByText('Pessoa Interessada agora é aluno da consultoria.')).toBeVisible();
+    // A mensagem já montada (fora do "Carregando a mensagem…"): senão o "nada de anamnese" abaixo passaria antes da hora.
+    await expect(feito.getByText('Seu acesso ao app', { exact: false })).toBeVisible();
     await expect(feito.getByText(/Anamnese enviada|responda a anamnese/)).toHaveCount(0);
     expect(aprovacoes(pedidos)[0].corpo).toEqual({ versao: 3, email: null, modoFinanceiro: 'CORTESIA', anamneseQuestionarioId: null });
     expect(naoTratadas).toEqual([]);

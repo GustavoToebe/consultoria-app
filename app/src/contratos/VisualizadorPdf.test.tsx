@@ -2,7 +2,7 @@
 import { Image, Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { VisualizadorPdf } from './VisualizadorPdf';
+import { MOTIVO_SEM_INTERNET, VisualizadorPdf } from './VisualizadorPdf';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/Texto', () => ({
@@ -14,10 +14,10 @@ jest.mock('../ui/Esqueleto', () => ({
     require('react').createElement(require('react-native').Text, { testID: 'esqueleto' }, texto ?? 'carregando'),
 }));
 jest.mock('../ui/Botao', () => ({
-  Botao: ({ rotulo, aoTocar }: { rotulo: string; aoTocar: () => void }) =>
+  Botao: ({ rotulo, aoTocar, desabilitado, motivo }: { rotulo: string; aoTocar: () => void; desabilitado?: boolean; motivo?: string }) =>
     require('react').createElement(
       require('react-native').Pressable,
-      { accessibilityRole: 'button', accessibilityLabel: rotulo, onPress: aoTocar },
+      { accessibilityRole: 'button', accessibilityLabel: rotulo, disabled: desabilitado, accessibilityHint: desabilitado ? motivo : undefined, onPress: aoTocar },
       require('react').createElement(require('react-native').Text, null, rotulo),
     ),
 }));
@@ -100,7 +100,7 @@ describe('VisualizadorPdf', () => {
       await Promise.resolve();
     });
 
-    const tentar = r.root.find((n) => n.props.accessibilityLabel === 'Tentar novamente');
+    const tentar = r.root.find((n) => n.props.accessibilityLabel === 'Tentar de novo');
     falhar = false;
     await act(async () => {
       tentar.props.onPress();
@@ -110,6 +110,158 @@ describe('VisualizadorPdf', () => {
 
     expect(carregarPagina).toHaveBeenCalledTimes(2);
     expect(r.root.findAllByType(Image)).toHaveLength(1);
+  });
+
+  it('pede as páginas em fila, nunca mais de 2 ao mesmo tempo', async () => {
+    let emAndamento = 0;
+    let maximo = 0;
+    const pendentes: (() => void)[] = [];
+    const carregarPagina = jest.fn(
+      () =>
+        new Promise<Blob>((resolver) => {
+          emAndamento += 1;
+          maximo = Math.max(maximo, emAndamento);
+          pendentes.push(() => {
+            emAndamento -= 1;
+            resolver(blobFalso());
+          });
+        }),
+    );
+
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(<VisualizadorPdf totalPaginas={5} carregarPagina={carregarPagina} />);
+      await Promise.resolve();
+    });
+    expect(carregarPagina).toHaveBeenCalledTimes(2);
+
+    for (let i = 0; i < 5; i += 1) {
+      await act(async () => {
+        pendentes.shift()?.();
+        for (let j = 0; j < 6; j += 1) await Promise.resolve();
+      });
+    }
+
+    expect(carregarPagina).toHaveBeenCalledTimes(5);
+    expect(maximo).toBe(2);
+    expect(r.root.findAllByType(Image)).toHaveLength(5);
+  });
+
+  it('re-render do pai com outra função não refaz as buscas', async () => {
+    const primeira = jest.fn(async () => blobFalso());
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(<VisualizadorPdf totalPaginas={2} carregarPagina={primeira} />);
+      for (let j = 0; j < 6; j += 1) await Promise.resolve();
+    });
+    expect(primeira).toHaveBeenCalledTimes(2);
+
+    const segunda = jest.fn(async () => blobFalso());
+    await act(async () => {
+      r.update(<VisualizadorPdf totalPaginas={2} carregarPagina={() => segunda()} baixandoPdf />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      r.update(<VisualizadorPdf totalPaginas={2} carregarPagina={() => segunda()} />);
+      await Promise.resolve();
+    });
+
+    expect(primeira).toHaveBeenCalledTimes(2);
+    expect(segunda).not.toHaveBeenCalled();
+    expect(r.root.findAllByType(Image)).toHaveLength(2);
+  });
+
+  it('503 repete com espera crescente e depois mostra "Tentar de novo" só na página que falhou', async () => {
+    jest.useFakeTimers();
+    try {
+      const ocupado = () => Object.assign(new Error('ocupado'), { status: 503 });
+      const carregarPagina = jest.fn(async (pagina: number) => {
+        if (pagina === 1) throw ocupado();
+        return blobFalso();
+      });
+
+      let r!: ReactTestRenderer;
+      await act(async () => {
+        r = create(<VisualizadorPdf totalPaginas={2} carregarPagina={carregarPagina} />);
+        for (let j = 0; j < 6; j += 1) await Promise.resolve();
+      });
+      const chamadasDaPagina1 = () => carregarPagina.mock.calls.filter(([p]) => p === 1).length;
+      expect(chamadasDaPagina1()).toBe(1);
+
+      for (const ms of [1000, 2000, 3000]) {
+        await act(async () => {
+          jest.advanceTimersByTime(ms - 1);
+          await Promise.resolve();
+        });
+        const antes = chamadasDaPagina1();
+        await act(async () => {
+          jest.advanceTimersByTime(1);
+          for (let j = 0; j < 6; j += 1) await Promise.resolve();
+        });
+        expect(chamadasDaPagina1()).toBe(antes + 1);
+      }
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+        for (let j = 0; j < 6; j += 1) await Promise.resolve();
+      });
+
+      expect(chamadasDaPagina1()).toBe(4);
+      expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Tentar de novo' && typeof n.type === 'string')).toHaveLength(1);
+      // A página 2 carregou normalmente.
+      expect(r.root.findAllByType(Image)).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('erro que não é 503/429 não repete', async () => {
+    const carregarPagina = jest.fn(async () => {
+      throw Object.assign(new Error('não achou'), { status: 404 });
+    });
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(<VisualizadorPdf totalPaginas={1} carregarPagina={carregarPagina} />);
+      for (let j = 0; j < 6; j += 1) await Promise.resolve();
+    });
+    expect(carregarPagina).toHaveBeenCalledTimes(1);
+    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Tentar de novo')).not.toHaveLength(0);
+  });
+
+  it('sem internet o "Baixar PDF" continua à vista, desabilitado e com o motivo', async () => {
+    const aoBaixarPdf = jest.fn();
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(<VisualizadorPdf totalPaginas={1} carregarPagina={async () => blobFalso()} aoBaixarPdf={aoBaixarPdf} semInternet />);
+      for (let j = 0; j < 6; j += 1) await Promise.resolve();
+    });
+    const baixar = r.root.find((n) => n.props.accessibilityLabel === 'Baixar PDF' && n.props.disabled !== undefined);
+    expect(baixar.props.disabled).toBe(true);
+    expect(baixar.props.accessibilityHint).toBe(MOTIVO_SEM_INTERNET);
+  });
+
+  it('quando nenhuma página carrega mostra um erro só, e "Tentar de novo" refaz todas', async () => {
+    let falhar = true;
+    const carregarPagina = jest.fn(async () => {
+      if (falhar) throw new Error('falha');
+      return blobFalso();
+    });
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(<VisualizadorPdf totalPaginas={2} carregarPagina={carregarPagina} />);
+      for (let j = 0; j < 8; j += 1) await Promise.resolve();
+    });
+    const botoesTentar = () => r.root.findAll((n) => n.props.accessibilityLabel === 'Tentar de novo' && typeof n.type === 'string');
+    expect(botoesTentar()).toHaveLength(1);
+    expect(JSON.stringify(r.toJSON())).toContain('Não foi possível mostrar o documento.');
+    expect(JSON.stringify(r.toJSON())).not.toContain('Não foi possível carregar a página');
+
+    falhar = false;
+    await act(async () => {
+      r.root.find((n) => n.props.accessibilityLabel === 'Tentar de novo' && typeof n.props.onPress === 'function').props.onPress();
+      for (let j = 0; j < 8; j += 1) await Promise.resolve();
+    });
+    expect(carregarPagina).toHaveBeenCalledTimes(4);
+    expect(r.root.findAllByType(Image)).toHaveLength(2);
   });
 
   it('na Web cria e revoga ObjectURL ao desmontar', async () => {

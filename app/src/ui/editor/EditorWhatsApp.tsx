@@ -1,5 +1,5 @@
 import { Bold, Code, Italic, Strikethrough } from 'lucide-react-native';
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useId, useImperativeHandle, useRef, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -55,12 +55,13 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
       ajuda,
       desabilitado = false,
       rotulo = 'Mensagem do WhatsApp',
-      placeholder = 'Escreva a mensagem usando as tags ao lado...',
+      placeholder = 'Escreva a mensagem. Toque numa tag para inserir na posição do cursor.',
     },
     ref,
   ) {
     const limiteEfetivo = maxLength ?? limite;
     const { cores } = useTema();
+    const idDaNota = useId();
     const [foco, setFoco] = useState(false);
     const selecaoRef = useRef<{ start: number; end: number }>({
       start: valor.length,
@@ -183,15 +184,22 @@ export const EditorWhatsApp = forwardRef<EditorInserivelHandle, EditorWhatsAppPr
             placeholderTextColor={cores.textoSuave}
             accessibilityLabel={rotulo}
             aria-invalid={Boolean(erro || excedeu)}
+            // O RN não tipa `aria-describedby`; o react-native-web o leva ao `textarea` (como no `Campo`).
+            {...(erro || excedeu || ajuda ? ({ 'aria-describedby': idDaNota } as object) : null)}
             style={[estilos.entrada, { color: cores.texto }]}
           />
         </View>
 
-        {erro ? <MensagemDeErro erro={erro} /> : null}
-        {!erro && excedeu ? (
-          <MensagemDeErro erro={`A mensagem excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
+        {/* Sem nota, nada: uma `View` vazia ganharia o `gap` do container. */}
+        {erro || excedeu || ajuda ? (
+          <View id={idDaNota}>
+            {erro ? <MensagemDeErro erro={erro} /> : null}
+            {!erro && excedeu ? (
+              <MensagemDeErro erro={`A mensagem excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
+            ) : null}
+            {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
+          </View>
         ) : null}
-        {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
       </View>
     );
   },

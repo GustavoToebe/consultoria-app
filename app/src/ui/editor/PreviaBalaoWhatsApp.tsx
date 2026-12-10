@@ -5,6 +5,7 @@ import { whatsappParaHtml } from '../../dominio/tagsDeLayout';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { Texto } from '../Texto';
+import { CORES_DO_BALAO } from './coresDoBalao';
 
 export interface PreviaBalaoWhatsAppProps {
   textoRenderizado: string;
@@ -61,11 +62,12 @@ export function PreviaBalaoWhatsApp({
     [textoRenderizado],
   );
 
-  const fundoConversa = escuro ? '#0B141A' : '#EFEAE2';
-  const fundoBalao = escuro ? '#005C4B' : '#D9FDD3';
-  const corTextoBalao = escuro ? '#E9EDEF' : '#111B21';
-  const corHora = escuro ? 'rgba(233, 237, 239, 0.72)' : 'rgba(17, 27, 33, 0.6)';
-  const fundoCodigo = escuro ? 'rgba(0, 0, 0, 0.28)' : 'rgba(17, 27, 33, 0.08)';
+  const balao = escuro ? CORES_DO_BALAO.escuro : CORES_DO_BALAO.claro;
+  const fundoConversa = balao.conversa;
+  const fundoBalao = balao.balao;
+  const corTextoBalao = balao.texto;
+  const corHora = balao.secundario;
+  const fundoCodigo = balao.codigo;
 
   return (
     <View
@@ -124,7 +126,8 @@ export function PreviaBalaoWhatsApp({
             </Texto>
           )}
           <View style={estilos.rodapeBalao}>
-            <Texto variante="pequeno" style={{ color: corHora, fontSize: 11 }}>
+            {/* Hora e ✓✓ de enfeite: não são dado da mensagem, ficam fora da leitura. */}
+            <Texto variante="pequeno" aria-hidden style={{ color: corHora, fontSize: 12 }}>
               10:42 ✓✓
             </Texto>
           </View>

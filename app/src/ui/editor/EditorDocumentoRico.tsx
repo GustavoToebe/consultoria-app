@@ -16,9 +16,11 @@ import {
   createElement,
   forwardRef,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
+  type ClipboardEvent,
 } from 'react';
 import {
   Platform,
@@ -33,7 +35,8 @@ import {
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../Botao';
-import { MensagemDeErro } from '../Campo';
+import { Campo, MensagemDeErro } from '../Campo';
+import { IconeBotao } from '../IconeBotao';
 import { sobre } from '../sobre';
 import { Texto } from '../Texto';
 import type { EditorInserivelHandle } from './EditorWhatsApp';
@@ -75,6 +78,8 @@ const TAGS_VAZIAS = new Set(['br', 'hr']);
 const TAGS_BLOCO_ALINHAMENTO = new Set(['p', 'h1', 'h2', 'h3', 'li', 'blockquote']);
 const TAGS_DESCARTAR_CONTEUDO = new Set([
   'script', 'style', 'iframe', 'object', 'embed', 'svg', 'noscript', 'template',
+  // O HTML colado do Word traz `<head>`, `<title>` e `<xml>` com metadados que não são texto do documento.
+  'head', 'title', 'xml',
 ]);
 const ALINHAMENTOS_PERMITIDOS = new Set(['left', 'center', 'right']);
 
@@ -91,6 +96,8 @@ function extrairAtributo(atributos: string, nomeAlvo: string): string | null {
  * - Descarta por completo o conteúdo de `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<svg>`, `<noscript>`, `<template>`.
  * - Remove qualquer outra tag (`<img>`, `<details>`, etc.) e todo atributo `on*` / `javascript:` / `data:`.
  * - Escapa `<` soltos ou malformados para `&lt;`, impedindo reconstrução de tags por aninhamento.
+ * - Descarta comentários (`<!-- -->`, os condicionais do Word) e declarações (`<!DOCTYPE>`, `<?xml?>`).
+ * - `<div>` vira `<p>`: é a linha nova do Enter em alguns navegadores e do HTML colado; sem isso as linhas se juntariam.
  */
 export function sanitizarHtmlEditor(html: string, permitirLinks: boolean): string {
   const saida: string[] = [];
@@ -103,6 +110,17 @@ export function sanitizarHtmlEditor(html: string, permitirLinks: boolean): strin
     if (ch !== '<') {
       if (!descartandoTag) saida.push(ch);
       i += 1;
+      continue;
+    }
+
+    if (html.startsWith('<!--', i)) {
+      const fimComentario = html.indexOf('-->', i + 4);
+      i = fimComentario === -1 ? n : fimComentario + 3;
+      continue;
+    }
+    if (html[i + 1] === '!' || html[i + 1] === '?') {
+      const fimDeclaracao = html.indexOf('>', i + 2);
+      i = fimDeclaracao === -1 ? n : fimDeclaracao + 1;
       continue;
     }
 
@@ -129,7 +147,8 @@ export function sanitizarHtmlEditor(html: string, permitirLinks: boolean): strin
     }
 
     const fechamento = match[1] === '/';
-    const tag = match[2].toLowerCase();
+    const nomeDaTag = match[2].toLowerCase();
+    const tag = nomeDaTag === 'div' ? 'p' : nomeDaTag;
     const atributos = match[3] ?? '';
 
     if (descartandoTag) {
@@ -189,6 +208,13 @@ export function sanitizarHtmlEditor(html: string, permitirLinks: boolean): strin
 
 const PODE_WYSIWYG = Platform.OS === 'web' && typeof document !== 'undefined';
 
+/** Dica do botão de ícone no mouse (`title`): o react-native-web não repassa `title`, então vai direto no elemento. */
+function dicaNaWeb(texto: string) {
+  return (no: unknown) => {
+    if (typeof HTMLElement !== 'undefined' && no instanceof HTMLElement) no.setAttribute('title', texto);
+  };
+}
+
 export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocumentoRicoProps>(
   function EditorDocumentoRico(
     {
@@ -201,12 +227,13 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       ajuda,
       desabilitado = false,
       rotulo = 'Conteúdo do documento',
-      placeholder = 'Escreva o conteúdo do documento...',
+      placeholder = 'Escreva o conteúdo do documento…',
     },
     ref,
   ) {
     const limiteEfetivo = maxLength ?? limite;
     const { cores } = useTema();
+    const idDaNota = useId();
     const [modoCodigo, setModoCodigo] = useState(!PODE_WYSIWYG);
     const [foco, setFoco] = useState(false);
     const [painelLinkAberto, setPainelLinkAberto] = useState(false);
@@ -220,6 +247,10 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     });
     const inputRef = useRef<TextInput | null>(null);
     const divEditavelRef = useRef<HTMLElement | null>(null);
+    // O elemento que já recebeu o HTML inicial: o ref é chamado de novo a cada renderização (função nova) e só a montagem
+    // escreve; depois disso só o efeito abaixo escreve, e só quando o valor veio de fora (escrever a cada tecla faria o
+    // cursor pular e, no `<div>` do Enter, juntaria as linhas).
+    const elementoIniciadoRef = useRef<HTMLElement | null>(null);
     const ultimoHtmlWebRef = useRef<string>(valor);
     const rangeSalvoRef = useRef<Range | null>(null);
 
@@ -232,6 +263,16 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       }
       ultimoHtmlWebRef.current = valor;
     }, [emModoVisualWeb, permitirLinks, valor]);
+
+    /** Colar entra já higienizado: o editor mostra o que será gravado (sem os estilos e `<span>` do Word). */
+    const colarNoDivWeb = (e: ClipboardEvent<HTMLElement>) => {
+      if (desabilitado || typeof document.execCommand !== 'function') return;
+      const html = e.clipboardData.getData('text/html');
+      const texto = e.clipboardData.getData('text/plain');
+      e.preventDefault();
+      if (html) document.execCommand('insertHTML', false, sanitizarHtmlEditor(html, permitirLinks));
+      else document.execCommand('insertText', false, texto);
+    };
 
     const sincronizarDoDivWeb = () => {
       if (!divEditavelRef.current) return;
@@ -367,6 +408,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     };
 
     const excedeu = valor.length > limiteEfetivo;
+    const temNota = Boolean(erro || excedeu || ajuda);
     const corBorda = erro || excedeu ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
 
     const botoesBarra = [
@@ -454,23 +496,9 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               { backgroundColor: cores.superficie2, borderBottomColor: cores.divisor },
             ]}>
             {botoesBarra.map(({ chave, rotulo: rotuloBotao, Icone, aoTocar }) => (
-              <Pressable
-                key={chave}
-                accessibilityRole="button"
-                accessibilityLabel={rotuloBotao}
-                accessibilityState={{ disabled: desabilitado }}
-                disabled={desabilitado}
-                onPress={aoTocar}
-                style={(estado) => [
-                  estilos.botaoBarra,
-                  {
-                    backgroundColor:
-                      sobre(estado) && !desabilitado ? cores.sobre : 'transparent',
-                    opacity: desabilitado ? 0.5 : 1,
-                  },
-                ]}>
-                <Icone size={17} color={cores.texto} strokeWidth={2} />
-              </Pressable>
+              <View key={chave} ref={dicaNaWeb(rotuloBotao)}>
+                <IconeBotao Icone={Icone} rotulo={rotuloBotao} aoTocar={aoTocar} desabilitado={desabilitado} />
+              </View>
             ))}
 
             {permitirLinks ? (
@@ -538,42 +566,27 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               <Texto variante="pequeno" style={{ color: cores.texto, fontFamily: fontes.semi }}>
                 Inserir link seguro (https://)
               </Texto>
-              <TextInput
-                value={urlLink}
-                onChangeText={(t) => {
+              <Campo
+                rotulo="Endereço do link"
+                rotuloAcessivel="Endereço do link https"
+                valor={urlLink}
+                aoMudar={(t) => {
                   setUrlLink(t);
                   if (erroLink) setErroLink(null);
                 }}
+                erro={erroLink}
                 placeholder="https://exemplo.com.br"
-                placeholderTextColor={cores.textoSuave}
-                accessibilityLabel="Endereço do link https"
+                keyboardType="url"
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={[
-                  estilos.entradaLink,
-                  {
-                    color: cores.texto,
-                    backgroundColor: cores.campo,
-                    borderColor: erroLink ? cores.perigo : cores.bordaCampo,
-                  },
-                ]}
               />
-              <TextInput
-                value={textoLink}
-                onChangeText={setTextoLink}
-                placeholder="Texto visível do link (opcional)"
-                placeholderTextColor={cores.textoSuave}
-                accessibilityLabel="Texto do link"
-                style={[
-                  estilos.entradaLink,
-                  {
-                    color: cores.texto,
-                    backgroundColor: cores.campo,
-                    borderColor: cores.bordaCampo,
-                  },
-                ]}
+              <Campo
+                rotulo="Texto do link (opcional)"
+                rotuloAcessivel="Texto do link"
+                valor={textoLink}
+                aoMudar={setTextoLink}
+                ajuda="Sem texto, o link mostra o endereço."
               />
-              {erroLink ? <MensagemDeErro erro={erroLink} /> : null}
               <View style={estilos.acoesLink}>
                 <Botao
                   rotulo="Inserir link"
@@ -599,8 +612,10 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               {createElement('div', {
                 ref: (el: HTMLElement | null) => {
                   divEditavelRef.current = el;
-                  if (el && el.innerHTML !== valor) {
+                  if (el && el !== elementoIniciadoRef.current) {
+                    elementoIniciadoRef.current = el;
                     el.innerHTML = sanitizarHtmlEditor(valor, permitirLinks);
+                    ultimoHtmlWebRef.current = valor;
                   }
                 },
                 contentEditable: !desabilitado,
@@ -608,14 +623,23 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
                 role: 'textbox',
                 'aria-multiline': true,
                 'aria-label': rotulo,
+                'aria-placeholder': placeholder,
+                'aria-invalid': Boolean(erro || excedeu),
+                'aria-describedby': temNota ? idDaNota : undefined,
+                'aria-disabled': desabilitado || undefined,
                 'data-placeholder': placeholder,
                 onInput: () => {
                   salvarSelecaoWeb();
                   sincronizarDoDivWeb();
                 },
+                onPaste: colarNoDivWeb,
                 onKeyUp: salvarSelecaoWeb,
                 onMouseUp: salvarSelecaoWeb,
-                onFocus: () => setFoco(true),
+                onFocus: () => {
+                  // Enter cria `<p>` (o Chrome criaria `<div>`).
+                  document.execCommand('defaultParagraphSeparator', false, 'p');
+                  setFoco(true);
+                },
                 onBlur: () => {
                   salvarSelecaoWeb();
                   setFoco(false);
@@ -647,6 +671,8 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               placeholderTextColor={cores.textoSuave}
               accessibilityLabel={rotulo}
               aria-invalid={Boolean(erro || excedeu)}
+              // O RN não tipa `aria-describedby`; o react-native-web o leva ao `textarea` (como no `Campo`).
+              {...(temNota ? ({ 'aria-describedby': idDaNota } as object) : null)}
               style={[
                 estilos.entradaTexto,
                 {
@@ -658,11 +684,16 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
           )}
         </View>
 
-        {erro ? <MensagemDeErro erro={erro} /> : null}
-        {!erro && excedeu ? (
-          <MensagemDeErro erro={`O documento excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
+        {/* Sem nota, nada: uma `View` vazia ganharia o `gap` do container. */}
+        {temNota ? (
+          <View id={idDaNota}>
+            {erro ? <MensagemDeErro erro={erro} /> : null}
+            {!erro && excedeu ? (
+              <MensagemDeErro erro={`O documento excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
+            ) : null}
+            {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
+          </View>
         ) : null}
-        {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
       </View>
     );
   },
@@ -691,13 +722,6 @@ const estilos = StyleSheet.create({
     paddingVertical: espaco(0.5),
     borderBottomWidth: 1,
   },
-  botaoBarra: {
-    minWidth: ALVO_TOQUE,
-    minHeight: ALVO_TOQUE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: RAIO_CONTROLE,
-  },
   botaoBarraTexto: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -713,14 +737,6 @@ const estilos = StyleSheet.create({
     padding: espaco(1.5),
     gap: espaco(1),
     borderBottomWidth: 1,
-  },
-  entradaLink: {
-    minHeight: ALVO_TOQUE,
-    borderWidth: 1,
-    borderRadius: RAIO_CONTROLE,
-    paddingHorizontal: espaco(1.5),
-    fontFamily: fontes.normal,
-    fontSize: 14,
   },
   acoesLink: {
     flexDirection: 'row',

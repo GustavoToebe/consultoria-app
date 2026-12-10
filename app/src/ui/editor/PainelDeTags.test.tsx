@@ -11,6 +11,10 @@ jest.mock('../Texto', () => ({
   Texto: ({ children }: { children?: unknown }) =>
     require('react').createElement(require('react-native').Text, null, children),
 }));
+jest.mock('../Campo', () => ({
+  Campo: ({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMudar: (t: string) => void }) =>
+    require('react').createElement(require('react-native').TextInput, { accessibilityLabel: rotulo, value: valor, onChangeText: aoMudar }),
+}));
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../../tema/tokens').ESCURO, fatorTexto: 1 }),
 }));

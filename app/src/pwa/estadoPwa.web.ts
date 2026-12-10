@@ -181,7 +181,8 @@ export function iniciarPwaWeb(): () => void {
     });
 
     navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
+      // `updateViaCache: 'none'`: o navegador sempre busca o /sw.js no servidor, para a versão nova chegar logo.
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((registro) => {
         if (!ativo) return;
         registroAtual = registro;

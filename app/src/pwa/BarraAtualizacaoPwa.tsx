@@ -1,5 +1,5 @@
 import { RefreshCw, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,10 +22,39 @@ export function BarraAtualizacaoPwa() {
   return <BarraAtualizacaoPwaVisivel />;
 }
 
+/**
+ * Distância do pé da janela ao topo da barra de baixo do celular (as abas e o que o aluno empilha sobre elas: treino em
+ * andamento, sincronização, descanso), ou 0 sem ela (PC, menu lateral). A barra só existe na web, então lê o DOM.
+ */
+export function alturaDaBarraDeBaixo(): number {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function' || typeof window === 'undefined') return 0;
+  const janela = window.innerHeight;
+  let topo = janela;
+  // O menu lateral também é `menubar`, mas começa no alto: só conta o que começa na metade de baixo.
+  for (const el of document.querySelectorAll('[data-testid="bloco-de-baixo"], [role="menubar"]')) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && r.top >= janela / 2 && r.top < topo) topo = r.top;
+  }
+  return Math.round(janela - topo);
+}
+
+/** `bottom` da barra: acima da barra de baixo (8 px) e nunca dentro da área segura (indicador de início do iPhone). */
+export function baseDaBarraPwa(margemInferior: number, barraDeBaixo: number): number {
+  return Math.max(margemInferior + espaco(2), barraDeBaixo > 0 ? barraDeBaixo + espaco(1) : 0);
+}
+
+// shortcut: a barra de baixo muda sem avisar (some ao rolar e na execução do treino, cresce com o texto grande); com a
+// barra na tela, mede de novo duas vezes por segundo. Trocar por uma medida publicada pela `Navegacao` se pesar.
+function assinarMedida(mudou: () => void): () => void {
+  const relogio = setInterval(mudou, 500);
+  return () => clearInterval(relogio);
+}
+
 function BarraAtualizacaoPwaVisivel() {
   const { cores, bordas } = useTema();
   const margem = useSafeAreaInsets();
   const [dispensada, setDispensada] = useState(false);
+  const barraDeBaixo = useSyncExternalStore(assinarMedida, alturaDaBarraDeBaixo, () => 0);
 
   if (dispensada) {
     return null;
@@ -34,7 +63,7 @@ function BarraAtualizacaoPwaVisivel() {
   return (
     <View
       pointerEvents="box-none"
-      style={[estilos.camada, { bottom: Math.max(margem.bottom, espaco(2)) }]}
+      style={[estilos.camada, { bottom: baseDaBarraPwa(margem.bottom, barraDeBaixo) }]}
     >
       <View
         testID="barra-atualizacao-pwa"
@@ -52,7 +81,7 @@ function BarraAtualizacaoPwaVisivel() {
       >
         <View style={estilos.mensagem}>
           <RefreshCw size={18} color={cores.acao} strokeWidth={2} aria-hidden />
-          <Texto style={estilos.texto}>Uma nova versão do Overtraining está pronta.</Texto>
+          <Texto style={estilos.texto}>Uma nova versão do app está pronta</Texto>
         </View>
         <View style={estilos.acoes}>
           <Botao tamanho="pequeno" rotulo="Atualizar agora" aoTocar={aplicarAtualizacaoPwa} />

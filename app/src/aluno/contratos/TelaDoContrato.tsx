@@ -171,24 +171,26 @@ export function TelaDoContrato({ id }: { id: string }) {
             <Texto variante="bloco" nivel={2}>Contrato</Texto>
             {d.paginasPdf && d.paginasPdf > 0 ? (
               <VisualizadorPdf
+                key={`${d.id}:${d.sha256}`}
                 totalPaginas={d.paginasPdf}
                 carregarPagina={(pagina) => baixarMinhaPaginaDeContrato(d.id, pagina)}
-                aoBaixarPdf={online ? pdf.abrir : undefined}
+                aoBaixarPdf={pdf.abrir}
+                semInternet={!online}
                 baixandoPdf={pdf.abrindo}
                 titulo={d.titulo}
               />
             ) : (
               <>
-                <Texto>{assinado ? 'O contrato que você assinou está no PDF.' : `O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
+                <Texto style={estilos.leitura}>{assinado ? 'O contrato que você assinou está no PDF.' : `O contrato está no PDF. ${VERBO_DO_PDF} e leia antes de assinar.`}</Texto>
                 <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" cheio={celular} carregando={pdf.abrindo} desabilitado={!online}
                   motivo="Sem internet: conecte-se para abrir o PDF." aoTocar={pdf.abrir} />
               </>
             )}
           </View>
         ) : (
-          <View style={estilos.documento}>
+          <View style={[estilos.documento, estilos.leitura]}>
             <Texto variante="bloco" nivel={2}>Texto do contrato</Texto>
-            <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel />
+            <PreviaFolhaDocumento conteudo={d.texto ?? ''} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
           </View>
         )}
         {!assinado && d.situacao === 'PENDENTE' ? (
@@ -226,6 +228,9 @@ const estilos = StyleSheet.create({
   linhaDoSelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
   bloco: { gap: espaco(2) },
   documento: { gap: espaco(1.5) },
+  // Texto corrido (a folha do contrato e o aviso do PDF) para na medida de leitura, na mesma borda da Assinatura abaixo.
+  // O leitor de PDF não: o zoom precisa da coluna toda.
+  leitura: { width: '100%', maxWidth: LARGURA_TEXTO_CORRIDO },
   texto: { gap: espaco(1.5), maxWidth: LARGURA_TEXTO_CORRIDO },
   codigo: { fontSize: 13 },
 });

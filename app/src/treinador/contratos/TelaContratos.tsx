@@ -317,6 +317,7 @@ function CartaoModelos({
           <Botao
             key={p.chave}
             rotulo={ROTULO_MODALIDADE_CONTRATO[p.modalidadeSugerida]}
+            rotuloAcessivel={`Começar do modelo pronto ${p.nome}`}
             tipo="secundario"
             tamanho="pequeno"
             aoTocar={() => novoPronto(p)}
