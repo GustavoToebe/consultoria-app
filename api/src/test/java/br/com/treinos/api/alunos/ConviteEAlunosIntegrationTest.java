@@ -59,7 +59,9 @@ class ConviteEAlunosIntegrationTest extends AbstractIntegrationTest {
 
         api.post("/publico/convites/aceitar", null,
                 Map.of("codigo", codigo, "email", ApiDeTeste.emailUnico("outra"), "senha", ApiDeTeste.SENHA), 404);
-        api.post("/publico/convites/consultar", null, Map.of("codigo", codigo), 404);
+        // Reabrir o link já usado diz a verdade (a conta existe; entra pelo login), não "expirado".
+        assertThat(api.post("/publico/convites/consultar", null, Map.of("codigo", codigo), 404).path("message").asString())
+                .isEqualTo(ConviteService.MENSAGEM_JA_USADO);
         // Aluno com acesso não recebe convite novo.
         assertThat(api.post("/alunos/" + aluno + "/convite", treinador, null, 409).get("codigo").asString())
                 .isEqualTo("ALUNO_COM_ACESSO");
@@ -88,11 +90,14 @@ class ConviteEAlunosIntegrationTest extends AbstractIntegrationTest {
     void conviteExpiradoOuSubstituidoNaoVale() throws Exception {
         String primeiro = api.post("/alunos/" + aluno + "/convite", treinador, null, 200).get("codigo").asString();
         String segundo = api.post("/alunos/" + aluno + "/convite", treinador, null, 200).get("codigo").asString();
-        api.post("/publico/convites/consultar", null, Map.of("codigo", primeiro), 404);
+        // O substituído some do banco: não dá para distinguir de código digitado errado, então a mensagem cobre os dois.
+        assertThat(api.post("/publico/convites/consultar", null, Map.of("codigo", primeiro), 404).path("message").asString())
+                .isEqualTo(ConviteService.MENSAGEM_NAO_ENCONTRADO);
         api.post("/publico/convites/consultar", null, Map.of("codigo", segundo), 200);
 
         jdbc.update("update aluno set convite_expira_em = now() - interval '1 minute' where id = ?", aluno);
-        api.post("/publico/convites/consultar", null, Map.of("codigo", segundo), 404);
+        assertThat(api.post("/publico/convites/consultar", null, Map.of("codigo", segundo), 404).path("message").asString())
+                .isEqualTo(ConviteService.MENSAGEM_EXPIRADO);
         api.post("/publico/convites/aceitar", null,
                 Map.of("codigo", segundo, "email", ApiDeTeste.emailUnico("tarde"), "senha", ApiDeTeste.SENHA), 404);
     }
