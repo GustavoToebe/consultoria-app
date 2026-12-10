@@ -1,6 +1,8 @@
 # Ler o PDF de treino "aquec, prep, válidas" na importação e no Colar treino — plano de 10/12/2026
 
-**Situação:** só plano. Nada disto está no app.
+**Situação:** só plano. Este arquivo é a especificação do formato do TREINO, usada pelos dois planos de 10/12:
+[copia e cola](pdf-concorrente-copia-e-cola-10-12.md) e [migração](pdf-concorrente-migracao-10-12.md).
+Superset: ver o plano da migração (a borda laranja é desenho do PDF e dá para ler pelo arquivo).
 
 ## Por quê
 
