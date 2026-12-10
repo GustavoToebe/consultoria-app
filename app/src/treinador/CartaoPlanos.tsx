@@ -127,7 +127,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
     agendavel(p) ? { rotulo: 'Alterar data de liberação', detalhe: 'O aluno continua com o que já via até a nova data.', Icone: CalendarCog, aoTocar: () => setAlterandoData(p) } : null,
     agendavel(p) ? { rotulo: 'Liberar agora', detalhe: 'Antecipa a data: o aluno passa a ver esta versão já.', Icone: Send, aoTocar: () => setLiberando(p) } : null,
     p.versaoPublicada > 0 && temFuncionalidade('PDF') ? { rotulo: 'Baixar PDF', detalhe: 'Da versão publicada.', Icone: FileDown, aoTocar: () => void pdf(p) } : null,
-    p.versaoPublicada > 0 && escritaLiberada && podeAlterar ? { rotulo: p.pastaId ? 'Duplicar nesta pasta' : 'Replicar para o próximo ciclo', detalhe: 'Cria um rascunho com o conteúdo do editor, inclusive o que não foi publicado.', Icone: Copy, aoTocar: () => setReplicando(p) } : null,
+    escritaLiberada && podeAlterar ? { rotulo: p.pastaId ? 'Duplicar nesta pasta' : 'Replicar para o próximo ciclo', detalhe: 'Cria um rascunho com o conteúdo do editor, inclusive o que não foi publicado.', Icone: Copy, aoTocar: () => setReplicando(p) } : null,
     escritaLiberada && podeAlterar && pode('ALUNO_LER') ? { rotulo: 'Copiar para outro aluno', Icone: Users, aoTocar: () => setCopiando(p) } : null,
     podeAlterar ? { rotulo: 'Excluir plano', Icone: Trash2, perigo: true, aoTocar: () => setExcluir(p) } : null,
   ];
