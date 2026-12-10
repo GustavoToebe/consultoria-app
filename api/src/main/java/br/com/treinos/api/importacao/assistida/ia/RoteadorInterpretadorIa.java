@@ -1,5 +1,6 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
 import br.com.treinos.api.tenant.TenantContext;
@@ -126,8 +127,22 @@ public class RoteadorInterpretadorIa {
 
     /** Como {@link #interpretarComModo(ContextoIa)}, com a sessão na linha de log de uso. */
     public ExecucaoInterpretacao interpretarComModo(ContextoIa contexto, UUID sessaoId) {
+        return interpretarComModo(contexto, sessaoId, null);
+    }
+
+    /**
+     * Com a metodologia da consultoria, de onde o {@link LeitorDeFormatoConhecido} tira as séries: o PDF com a assinatura
+     * de um formato conhecido é lido por ele, sem chamar a IA (nem o envio ao provedor), e fica "Lido por formato
+     * conhecido" ({@link LeitorDeFormatoConhecido#MOTIVO}, que não é falha). Sem a assinatura, tudo segue como antes.
+     */
+    public ExecucaoInterpretacao interpretarComModo(ContextoIa contexto, UUID sessaoId,
+                                                    ConfiguracaoConsultoria metodologia) {
         Registro registro = new Registro(orcamento);
-        ExecucaoInterpretacao exec = escolher(contexto, registro);
+        ResultadoInterpretacao conhecido = LeitorDeFormatoConhecido.ler(contexto, metodologia);
+        ExecucaoInterpretacao exec = conhecido != null
+                ? new ExecucaoInterpretacao(regras.comDuvidasDaBiblioteca(conhecido, contexto), "REGRAS",
+                        config.getProvedor(), false, LeitorDeFormatoConhecido.MOTIVO)
+                : escolher(contexto, registro);
         registro.escrever(sessaoId, exec);
         return exec;
     }

@@ -844,7 +844,7 @@ function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, in
 
     if (atual && /^dias?\s*:/.test(plain)) {
       observacaoAberta = false;
-      const dias = new Set(Array.from(plain.replace(/^dias?\s*:/, '').split(/·|\||duracao/)[0].matchAll(DIAS_AQUEC_PREP), (m) => DIAS_NA_ORDEM.indexOf(m[1]) + 1));
+      const dias = new Set(Array.from(plain.replace(/^dias?\s*:/, '').split('duracao')[0].matchAll(DIAS_AQUEC_PREP), (m) => DIAS_NA_ORDEM.indexOf(m[1]) + 1));
       if (dias.size === 1) atual.sessao.diaSemana = [...dias][0];
       else if (dias.size > 1) dizer(`“${atual.sessao.nome}” tem mais de um dia na linha “Dias”: ficou sem dia fixo.`);
       continue;

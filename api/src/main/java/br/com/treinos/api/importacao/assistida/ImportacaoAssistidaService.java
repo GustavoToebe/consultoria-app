@@ -354,7 +354,7 @@ public class ImportacaoAssistidaService {
                     preparo.dicionario()), arq.conteudoBytes(),
                     extracao.metadados() == null ? null : String.valueOf(extracao.metadados().get("cobertura")));
             RoteadorInterpretadorIa.ExecucaoInterpretacao execucao = comTiposDaMetodologia(
-                    roteador.interpretarComModo(contexto, preparo.sessaoId()), preparo);
+                    roteador.interpretarComModo(contexto, preparo.sessaoId(), preparo.configuracao()), preparo);
             // O modo efetivo de cada arquivo fica nos metadados dele (a tela diz qual foi lido pelas regras e por quê).
             Map<String, Object> metadados = new HashMap<>(extracao.metadados() == null ? Map.of() : extracao.metadados());
             metadados.put("modo", execucao.modoEfetivo());
