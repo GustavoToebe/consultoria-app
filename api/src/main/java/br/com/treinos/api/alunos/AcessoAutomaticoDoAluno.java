@@ -53,7 +53,8 @@ public class AcessoAutomaticoDoAluno {
         Usuario usuario = Usuario.alunoSemSenha(aluno.getConsultoriaId(), aluno.getId(), email, aluno.getNome());
         usuario.alterarTelefone(aluno.tirarTelefoneSemAcesso()); // o telefone guardado no cadastro passa ao usuário
         usuario = usuarios.saveAndFlush(usuario);
-        aluno.ligarUsuario(usuario.getId()); // também consome o convite pendente: o link antigo deixa de valer
+        // Não consome o convite: o treinador pode ter acabado de mandar o link (hotfix 10/12, "expirado" horas depois de gerar).
+        aluno.ligarContaSemSenha(usuario.getId());
         alunos.saveAndFlush(aluno);
         auditoria.registrarEvento("ALUNO_ACESSO_LIBERADO", "ALUNO", aluno.getId(), "Liberou o acesso do aluno pelo e-mail do cadastro.");
         return true;

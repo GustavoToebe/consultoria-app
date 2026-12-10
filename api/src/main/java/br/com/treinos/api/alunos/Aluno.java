@@ -653,11 +653,19 @@ public class Aluno {
         this.conviteExpiraEm = expiraEm;
     }
 
-    /** Convite aceito: liga o usuário e consome o código (não serve de novo). */
+    /**
+     * Convite aceito (ou acesso definido pela equipe): liga o usuário e consome o código (não serve de novo). O hash fica, sem
+     * validade, para a tela do convite dizer "já usado" em vez de "não encontrado".
+     */
     public void ligarUsuario(UUID usuarioId) {
         this.usuarioId = usuarioId;
-        this.conviteHash = null;
         this.conviteExpiraEm = null;
+        this.atualizadoEm = Instant.now();
+    }
+
+    /** Acesso liberado pelo e-mail: a conta nasce sem senha e o convite já enviado continua valendo (define a primeira senha, D5). */
+    public void ligarContaSemSenha(UUID usuarioId) {
+        this.usuarioId = usuarioId;
         this.atualizadoEm = Instant.now();
     }
 }

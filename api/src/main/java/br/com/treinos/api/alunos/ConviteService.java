@@ -40,6 +40,10 @@ public class ConviteService {
     static final String ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     static final int TAMANHO = 10;
     private static final Duration VALIDADE = Duration.ofDays(7);
+    static final String MENSAGEM_NAO_ENCONTRADO =
+            "Convite não encontrado. Confira o código ou peça um novo ao seu treinador (cada convite novo cancela o anterior).";
+    static final String MENSAGEM_EXPIRADO = "Este convite expirou. Peça um novo ao seu treinador.";
+    static final String MENSAGEM_JA_USADO = "Este convite não vale mais: sua conta já tem senha. Entre por \"Já tenho conta\".";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AlunoRepository alunos;
@@ -109,8 +113,8 @@ public class ConviteService {
 
     @Transactional(readOnly = true)
     public ConvitePublico ler(String conviteHash) {
-        Aluno aluno = alunos.buscarPorConvite(conviteHash).filter(this::utilizavel)
-                .orElseThrow(ConviteService::invalido);
+        Aluno aluno = alunos.buscarPorConvite(conviteHash).orElseThrow(ConviteService::naoEncontrado);
+        exigirUtilizavel(aluno);
         return new ConvitePublico(marcas.marca(aluno.getConsultoriaId()), primeiroNome(aluno.getNome()));
     }
 
@@ -120,8 +124,8 @@ public class ConviteService {
      */
     @Transactional
     public Usuario aceitar(String conviteHash, String email, String senha) {
-        Aluno aluno = alunos.buscarPorConviteParaAlterar(conviteHash).filter(this::utilizavel)
-                .orElseThrow(ConviteService::invalido);
+        Aluno aluno = alunos.buscarPorConviteParaAlterar(conviteHash).orElseThrow(ConviteService::naoEncontrado);
+        exigirUtilizavel(aluno);
         String normalizado = Emails.normalizar(email);
         RegrasSenha.validar(senha, normalizado);
         if (aluno.getUsuarioId() != null) {
@@ -170,9 +174,24 @@ public class ConviteService {
         return OpaqueTokenGenerator.hash(codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT));
     }
 
-    private boolean utilizavel(Aluno a) {
-        return a.isAtivo() && (a.getUsuarioId() == null || contaSemSenha(a.getUsuarioId())) && a.getConviteExpiraEm() != null
-                && a.getConviteExpiraEm().isAfter(Instant.now());
+    /**
+     * Convite que não vale mais diz o porquê a quem tem o código (o próprio aluno): conta já com senha = já usado (entra pelo
+     * login); vencido = expirou; o resto (aluno inativo, acesso desativado sem senha) fica no texto genérico.
+     */
+    private void exigirUtilizavel(Aluno a) {
+        Usuario conta = a.getUsuarioId() == null ? null : usuarios.findById(a.getUsuarioId()).orElse(null);
+        if (!a.isAtivo()) {
+            throw invalido();
+        }
+        if (conta != null && conta.temSenha()) {
+            throw new NaoEncontradoException(MENSAGEM_JA_USADO);
+        }
+        if (a.getConviteExpiraEm() == null || (a.getUsuarioId() != null && (conta == null || !conta.isAtivo()))) {
+            throw invalido();
+        }
+        if (!a.getConviteExpiraEm().isAfter(Instant.now())) {
+            throw new NaoEncontradoException(MENSAGEM_EXPIRADO);
+        }
     }
 
     private static String novoCodigo() {
@@ -189,7 +208,15 @@ public class ConviteService {
         return espaco < 0 ? limpo : limpo.substring(0, espaco);
     }
 
-    /** Inválido, expirado ou já usado: sempre o mesmo 404, sem dizer qual. */
+    /**
+     * Código que não está em aluno nenhum: digitado errado ou substituído por um convite mais novo (o anterior some do banco, então
+     * os dois são indistinguíveis). Sempre 404 {@code NAO_ENCONTRADO}, como os demais motivos.
+     */
+    static NaoEncontradoException naoEncontrado() {
+        return new NaoEncontradoException(MENSAGEM_NAO_ENCONTRADO);
+    }
+
+    /** Não vale mais por um motivo que não cabe ao aluno (inativo, acesso desativado). */
     static NaoEncontradoException invalido() {
         return new NaoEncontradoException("Convite inválido ou expirado. Peça um novo ao seu treinador.");
     }

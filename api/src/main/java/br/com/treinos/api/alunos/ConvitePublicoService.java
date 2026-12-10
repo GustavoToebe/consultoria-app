@@ -31,13 +31,13 @@ public class ConvitePublicoService {
 
     public ConvitePublico consultar(String codigo) {
         String hash = ConviteService.hash(codigo);
-        UUID consultoriaId = busca.consultoriaDoConvite(hash).orElseThrow(ConviteService::invalido);
+        UUID consultoriaId = busca.consultoriaDoConvite(hash).orElseThrow(ConviteService::naoEncontrado);
         return TenantContext.executarComo(consultoriaId, () -> convites.ler(hash));
     }
 
     public AuthService.Sessao aceitar(String codigo, String email, String senha) {
         String hash = ConviteService.hash(codigo);
-        UUID consultoriaId = busca.consultoriaDoConvite(hash).orElseThrow(ConviteService::invalido);
+        UUID consultoriaId = busca.consultoriaDoConvite(hash).orElseThrow(ConviteService::naoEncontrado);
         Usuario usuario = TenantContext.executarComo(consultoriaId, () -> convites.aceitar(hash, email, senha));
         // Conta liberada pelo e-mail que já tinha entrado por código: a senha nova derruba as sessões antigas (conta nova não tem nenhuma).
         autenticador.encerrarSessoes(usuario.getId().toString());
