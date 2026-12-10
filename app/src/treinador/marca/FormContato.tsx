@@ -77,7 +77,7 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
 
   const cartoes: CartaoDoFormulario[] = [
     { chave: 'whatsapp', peso: 20, porCima: dicaAberta, conteudo: (
-      <Cartao titulo="Como o aluno fala com você" descricao="Opcional. Vazio, o botão não aparece para o aluno." style={dicaAberta ? estilos.porCima : null}>
+      <Cartao titulo="Como o aluno fala com você" descricao="Opcional. Vazio, o botão não aparece para o aluno." style={[estilos.estica, dicaAberta ? estilos.porCima : null]}>
         <View style={estilos.campoDoWhatsApp}>
           <View style={estilos.rotuloComDica}>
             <Texto variante="rotulo" aria-hidden>{ROTULO_DO_WHATSAPP}</Texto>
@@ -100,7 +100,7 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
       </Cartao>
     ) },
     { chave: 'emails', peso: 32, conteudo: (
-      <Cartao titulo="E-mails do app" descricao="De quem o lembrete de cobrança e o convite de equipe parecem vir.">
+      <Cartao style={estilos.estica} titulo="E-mails do app" descricao="De quem o lembrete de cobrança e o convite de equipe parecem vir.">
         {/* Os dois campos lado a lado quando o cartão comporta (cada um com 320 ou mais); senão, um embaixo do outro. */}
         <View style={estilos.campos}>
         <View style={estilos.campoMedio}>
@@ -119,7 +119,7 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
       </Cartao>
     ) },
     { chave: 'redes', peso: 17, conteudo: (
-      <Cartao titulo="Redes sociais" descricao="O aluno vê as preenchidas na Conta, como botões que abrem fora do app. Use @usuário ou o link do perfil; no site, o link completo.">
+      <Cartao style={estilos.estica} titulo="Redes sociais" descricao="O aluno vê as preenchidas na Conta, como botões que abrem fora do app. Use @usuário ou o link do perfil; no site, o link completo.">
         <View style={estilos.redes}>
           <RedesSociais modo="edicao" redesPermitidas={REDES_DA_CONSULTORIA} valores={redes} aoMudar={setRedes} erros={errosDasRedes} />
         </View>
@@ -127,8 +127,11 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
     ) },
   ];
 
+  // `esticar` (09/12, sem faixa vazia embaixo das colunas): os cartões e a prévia terminam na mesma linha; a prévia (a Conta
+  // e o e-mail, um embaixo do outro) é a mais alta, e o último cartão (Redes sociais, a lista que cresce) vai até a base dela.
   return (
     <ComPrevia
+      esticar
       colunas={colunasDoContato}
       cartoes={cartoes}
       previa={(arranjo, colunas) => (
@@ -160,4 +163,6 @@ const estilos = StyleSheet.create({
   redes: { maxWidth: 480 },
   // O `Cartao` com título corta o que passa da borda (`overflow: hidden`); com o balão aberto, não corta.
   porCima: { zIndex: 2, overflow: 'visible' },
+  // Só o último cartão de cada coluna cresce (o invólucro dele em `CartoesDoFormulario`); nos outros, não faz nada.
+  estica: { flexGrow: 1 },
 });

@@ -175,23 +175,26 @@ test('3440 x 1440 com zoom do navegador: os quatro Totais numa linha, nunca 3 + 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Planos: grade de 1 a 6 colunas pela largura, sem cartão sozinho na última linha; arquivados com o selo', async ({ page }) => {
-  const colunas = async () => new Set(await page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) =>
-    els.map((el) => Math.round(el.getBoundingClientRect().left)))).size;
+test('Planos: grade de 1 a 6 colunas pela largura, linhas equilibradas até a borda; arquivados com o selo', async ({ page }) => {
+  // Cartões na primeira linha (09/12: com mais de uma linha, as linhas equilibram e cada uma enche a largura).
+  const colunas = async () => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
+    const topo = els[0].getBoundingClientRect().top;
+    return els.filter((el) => Math.abs(el.getBoundingClientRect().top - topo) < 2).length;
+  });
   const estado = estadoFinanceiro({
     planos: [...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => plano(n, n === 2 ? { tempoMinimoMeses: 5, linkDePagamento: 'https://pagamento.exemplo.invalid/p' } : {})),
       plano(9, { arquivado: true, nome: 'Plano antigo' })],
   });
   const { errosDaPagina } = await abrir(page, 2560, estado, 'planos');
   await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-  // tela larga: revisão (24/11): 2560 com o menu aberto (~2250 px de grade) tem teto 5; 8 planos ficam em 5 + 3.
-  await expect.poll(colunas).toBe(5);
+  // tela larga: revisão (24/11): 2560 com o menu aberto (~2250 px de grade) tem teto 5; 8 planos ficam em 4 + 4 (09/12).
+  await expect.poll(colunas).toBe(4);
   const segundo = page.getByRole('button', { name: 'Abrir plano Plano 2' });
   await expect(segundo.getByText('Mínimo de 5 meses · Treino e dieta')).toBeVisible();
   await expect(segundo.getByText('Com link de pagamento')).toBeVisible();
   await expect(segundo.getByText('R$ 152,00')).toBeVisible();
 
-  // Com os arquivados (9 planos, teto 5): 5 + 4, sem cartão sozinho (o corte do teto está no jest de `colunasDosPlanos`).
+  // Com os arquivados (9 planos, teto 5): 5 + 4 (o corte do teto está no jest de `colunasDosPlanos`).
   await page.getByRole('switch', { name: 'Mostrar arquivados' }).click();
   const antigo = page.getByRole('button', { name: 'Abrir plano Plano antigo' });
   await expect(antigo.getByText('Arquivado', { exact: true })).toBeVisible();
@@ -202,7 +205,7 @@ test('Planos: grade de 1 a 6 colunas pela largura, sem cartão sozinho na últim
   await expect(page.getByRole('dialog', { name: 'Plano' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
 
-  // 1280 com o menu aberto: ~970 px de grade (abaixo da faixa normal), teto 2; 9 planos ficam em 2.
+  // 1280 com o menu aberto: ~970 px de grade (abaixo da faixa normal), teto 2; 9 planos ficam em 2 + 2 + 2 + 2 + 1.
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(colunas).toBe(2);
   await page.setViewportSize({ width: 390, height: 900 });

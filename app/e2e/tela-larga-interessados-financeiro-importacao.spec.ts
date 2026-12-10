@@ -188,16 +188,26 @@ test('Financeiro › Visão geral em 3440 px (limitada): o conteúdo para em 180
   expect(errosDaPagina).toEqual([]);
 });
 
-const colunasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) =>
-  new Set(els.map((el) => Math.round(el.getBoundingClientRect().left))).size);
+/** Cartões na primeira linha da grade e a borda direita da primeira e da última linha (com as linhas equilibradas, 09/12). */
+const linhasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
+  const caixas = els.map((el) => el.getBoundingClientRect());
+  const naLinha = (topo: number) => caixas.filter((c) => Math.abs(c.top - topo) < 2);
+  const primeira = naLinha(caixas[0].top);
+  const ultima = naLinha(caixas[caixas.length - 1].top);
+  return { porLinha: primeira.length, direitaDaPrimeira: Math.round(Math.max(...primeira.map((c) => c.right))), direitaDaUltima: Math.round(Math.max(...ultima.map((c) => c.right))) };
+});
 
-for (const [largura, planos, colunas] of [[3440, 8, 6], [3440, 7, 5], [1920, 8, 3]] as const) {
-  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${colunas} colunas, sem cartão sozinho`, async ({ page }) => {
+// 09/12 (sem faixa vazia embaixo das colunas): com mais planos que colunas, as linhas equilibram e cada uma enche a largura
+// (8 em 6 colunas = 4 + 4; 7 em 5 = 4 + 3; 8 em 3 = 3 + 3 + 2), sem coluna que acaba uma linha antes.
+for (const [largura, planos, porLinha] of [[3440, 8, 4], [3440, 7, 4], [1920, 8, 3]] as const) {
+  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${porLinha} na primeira linha, a última linha até a borda`, async ({ page }) => {
     const { errosDaPagina } = await abrirFinanceiro(page, largura, 'planos', planos);
     await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-    await expect.poll(() => colunasDosPlanos(page)).toBe(colunas);
+    await expect.poll(async () => (await linhasDosPlanos(page)).porLinha).toBe(porLinha);
+    const linhas = await linhasDosPlanos(page);
+    expect(Math.abs(linhas.direitaDaUltima - linhas.direitaDaPrimeira)).toBeLessThanOrEqual(2);
     const cartao = await caixa(page.getByRole('button', { name: 'Abrir plano Plano 1' }));
-    expect(cartao.width).toBeLessThanOrEqual(640);
+    expect(cartao.width).toBeLessThanOrEqual(800);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });
