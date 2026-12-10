@@ -73,12 +73,12 @@ public class AcessoEmLote {
             String email = Emails.normalizar(aluno.getEmail());
             if (repetidosNaConsultoria.contains(email)) {
                 repetidos++;
-            } else if (usuarios.existeEmail(email)) {
+            } else if (usuarios.existeEmailNaConsultoria(aluno.getConsultoriaId(), email)) {
                 emUso++;
             } else if (acessoAutomatico.liberarPeloEmail(aluno)) {
                 liberados++;
             } else {
-                emUso++; // shortcut: corrida rara no índice único ux_usuario_email não cai aqui, aborta a transação (500) e desfaz o lote; trocar por insert ... on conflict se aparecer
+                emUso++; // shortcut: corrida rara no índice único ux_usuario_email_consultoria não cai aqui, aborta a transação (500) e desfaz o lote; trocar por insert ... on conflict se aparecer
             }
         }
         return new Liberacao(selecionados.size(), liberados, jaTinham, semEmail, emUso, repetidos, inativos, anonimizados);

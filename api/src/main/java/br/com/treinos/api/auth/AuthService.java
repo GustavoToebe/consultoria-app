@@ -1,6 +1,7 @@
 package br.com.treinos.api.auth;
 
 import br.com.plataforma.comum.auth.Autenticador;
+import br.com.plataforma.comum.auth.Mfa;
 import br.com.plataforma.comum.seguranca.login.LimiteLogin;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
@@ -13,6 +14,7 @@ import br.com.treinos.api.auth.dto.UsuarioResumo;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaPublica;
 import br.com.treinos.api.integracao.AcessoPorDireitos;
+import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.termos.TermosService;
@@ -27,13 +29,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * Login, renovação, logout e troca de senha. O fluxo de sessão (limite de tentativas, senha, segundo fator, tokens e rotação do
- * refresh) é do {@link Autenticador} da plataforma; aqui ficam o e-mail normalizado, a consultoria suspensa pela Central e os
- * dados da tela. {@code entrar} e {@code renovar} <b>não</b> rodam dentro de transação: o módulo revoga as sessões em transação
+ * Login, renovação, logout e troca de senha. Tokens, rotação do refresh e segundo fator são do {@link Autenticador} e do
+ * {@link Mfa} da plataforma; aqui ficam o e-mail normalizado, a conferência da senha em cada conta do e-mail (V146: uma conta por
+ * consultoria, então a senha pode bater em mais de uma e a pessoa escolhe em qual entrar), a consultoria suspensa pela Central e
+ * os dados da tela. {@code entrar} e {@code renovar} <b>não</b> rodam dentro de transação: o módulo revoga as sessões em transação
  * própria quando detecta o reuso de um refresh.
  */
 @Service
@@ -41,12 +51,17 @@ public class AuthService {
 
     private static final String SESSAO_INVALIDA = "Sessão inválida ou expirada. Entre de novo.";
     static final String TROCA_DE_SENHA_NECESSARIA = "TROCA_DE_SENHA_NECESSARIA";
+    /** Quanto tempo a pessoa tem para escolher a conta depois da senha ou do código (D4). */
+    static final Duration VALIDADE_DA_ESCOLHA = Duration.ofMinutes(5);
 
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
     private final AlunoRepository alunos;
     private final PasswordEncoder passwordEncoder;
     private final Autenticador autenticador;
+    private final Mfa mfa;
+    private final EscolhaDeContaRepositorio escolhas;
+    private volatile String hashFalso;
     private final br.com.treinos.api.equipe.PerfilRepository perfis;
     private final br.com.treinos.api.equipe.PermissoesDoUsuario permissoes;
     private final AcessoPorDireitos acesso;
@@ -76,7 +91,7 @@ public class AuthService {
     private final TransactionTemplate leitura;
 
     public AuthService(UsuarioRepository usuarios, ConsultoriaRepository consultorias, AlunoRepository alunos,
-                       PasswordEncoder passwordEncoder, Autenticador autenticador,
+                       PasswordEncoder passwordEncoder, Autenticador autenticador, Mfa mfa, EscolhaDeContaRepositorio escolhas,
                        br.com.treinos.api.equipe.PerfilRepository perfis,
                        br.com.treinos.api.equipe.PermissoesDoUsuario permissoes, AcessoPorDireitos acesso,
                        TermosService termos, AberturaDeSessao abertura, PlatformTransactionManager transacoes,
@@ -127,43 +142,150 @@ public class AuthService {
         this.alunos = alunos;
         this.passwordEncoder = passwordEncoder;
         this.autenticador = autenticador;
+        this.mfa = mfa;
+        this.escolhas = escolhas;
         this.transacao = new TransactionTemplate(transacoes);
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setReadOnly(true);
     }
 
     /**
-     * Com a senha provisória do treinador ({@code trocarSenha}), a sessão só abre quando vem {@code novaSenha}: sem ela,
+     * Login com senha. O e-mail pode ter uma conta em cada consultoria (V146): a senha é conferida em todas as contas com senha do
+     * e-mail (sem nenhuma, contra um hash falso, para o tempo não dizer se o e-mail existe). Nenhuma bateu: o mesmo 401 de sempre.
+     * Uma: o login de sempre (segundo fator, senha provisória, sessão). Duas ou mais: devolve a {@link Escolha}, sem sessão, e a
+     * pessoa termina em {@link #escolher}. O limite de tentativas é o do módulo, por IP e por e-mail (todas as contas juntas, D6).
+     *
+     * <p>Com a senha provisória do treinador ({@code trocarSenha}), a sessão só abre quando vem {@code novaSenha}: sem ela,
      * 401 {@code TROCA_DE_SENHA_NECESSARIA} (nenhuma sessão, nenhum registro de login). Sem a marca, {@code novaSenha} é ignorada.
      */
-    public Sessao entrar(String email, String senha, String codigoMfa, String novaSenha, String ip) {
-        Autenticador.Identidade identidade;
-        try {
-            identidade = autenticador.verificarCredenciais(Emails.normalizar(email), senha, codigoMfa, ip);
-        } catch (UnauthorizedException recusado) {
+    public Entrada entrar(String email, String senha, String codigoMfa, String novaSenha, String ip) {
+        String login = Emails.normalizar(email);
+        limite.registrar(ip, login);
+        List<Usuario> bateram = contasQueBatem(login, senha);
+        if (bateram.isEmpty()) {
             throw credenciaisInvalidas();
         }
-        Usuario usuario = carregar(identidade.sujeito());
+        if (bateram.size() > 1) {
+            return emitirEscolha(bateram, EscolhaDeContaRepositorio.Canal.SENHA);
+        }
+        Usuario usuario = bateram.get(0);
+        mfa.verificarLogin(usuario.getId().toString(), codigoMfa);
+        return abrirPelaSenha(usuario.getId(), usuario.getCredenciaisVersao(), novaSenha,
+                atual -> passwordEncoder.matches(senha, atual.getSenhaHash()), () -> { }, ip);
+    }
+
+    /**
+     * Termina o login de quem tinha várias contas: abre a sessão da conta escolhida pelo mesmo caminho do login de uma conta (senha:
+     * segundo fator, senha provisória e {@code LOGIN_SUCESSO}; código: como o {@code OtpAlunoService}). O token vale 5 minutos e abre
+     * no máximo uma sessão; segundo fator pedido ou errado e "crie sua senha" não o gastam, para o app mandar o código e tentar de
+     * novo. Token desconhecido, vencido, já usado, conta fora dele ou conta que mudou (senha, e-mail, desativada) dão o mesmo 401.
+     * Cada tentativa passa pelo limite de login do e-mail da conta.
+     */
+    public Sessao escolher(String token, UUID usuarioId, String codigoMfa, String novaSenha, String ip) {
+        String tokenHash = token == null || token.isBlank() ? null : OpaqueTokenGenerator.hash(token.trim());
+        var opcao = tokenHash == null || usuarioId == null ? Optional.<EscolhaDeContaRepositorio.Opcao>empty()
+                : escolhas.buscar(tokenHash, usuarioId);
+        Usuario usuario = opcao.flatMap(o -> usuarios.findById(o.usuarioId()))
+                .filter(u -> u.isAtivo() && u.getCredenciaisVersao() == opcao.get().versao()).orElse(null);
+        // Token desconhecido gasta só o IP e um balde dele mesmo: nunca o limite de um e-mail de verdade. O canal código usa o balde
+        // "otp:" do OtpAlunoService, para não gastar o do login com senha.
+        limite.registrar(ip, usuario == null ? "escolha:" + tokenHash
+                : (opcao.get().canal() == EscolhaDeContaRepositorio.Canal.CODIGO ? "otp:" : "") + Emails.normalizar(usuario.getEmail()));
+        if (usuario == null) {
+            throw escolhaInvalida();
+        }
+        Runnable consumir = () -> {
+            if (!escolhas.consumir(tokenHash)) {
+                throw escolhaInvalida();
+            }
+        };
+        if (opcao.get().canal() == EscolhaDeContaRepositorio.Canal.CODIGO) {
+            consumir.run();
+            return sessaoNova(usuario);
+        }
+        long versao = opcao.get().versao();
+        mfa.verificarLogin(usuario.getId().toString(), codigoMfa);
+        return abrirPelaSenha(usuario.getId(), versao, novaSenha, atual -> atual.getCredenciaisVersao() == versao, consumir, ip);
+    }
+
+    /**
+     * O fim comum do login de uma conta com senha (depois da senha e do segundo fator). {@code provisoriaVale} reconfere, com o
+     * usuário travado, que a senha provisória ainda é a que entrou; {@code antesDeAbrir} roda logo antes de qualquer escrita (a
+     * escolha gasta o token ali).
+     */
+    private Sessao abrirPelaSenha(UUID usuarioId, long versaoConferida, String novaSenha, Predicate<Usuario> provisoriaVale,
+                                  Runnable antesDeAbrir, String ip) {
+        Usuario usuario = carregar(usuarioId.toString());
         liberarAcesso(usuario);
-        long versao = identidade.versao();
+        long versao = versaoConferida;
         if (usuario.isTrocarSenha()) {
             if (novaSenha == null || novaSenha.isEmpty()) {
                 throw new UnauthorizedException("Crie a sua senha para entrar.", TROCA_DE_SENHA_NECESSARIA);
             }
-            versao = trocarSenhaProvisoria(usuario.getId(), senha, novaSenha);
+            RegrasSenha.validar(novaSenha, usuario.getEmail()); // antes de gastar a escolha: a senha recusada pode ser corrigida
+            antesDeAbrir.run();
+            versao = trocarSenhaProvisoria(usuario.getId(), provisoriaVale, novaSenha);
+        } else {
+            antesDeAbrir.run();
         }
         Usuario registrado = abertura.entrou(usuario.getId());
-        return montar(registrado, autenticador.novaSessao(identidade.sujeito(), versao, ip));
+        return montar(registrado, autenticador.novaSessao(usuario.getId().toString(), versao, ip));
+    }
+
+    /**
+     * Todas as contas ativas do e-mail em que a senha confere. O BCrypt roda em cada conta com senha (ativa ou não) e, sem nenhuma,
+     * contra um hash falso: nunca responde sem pelo menos um cálculo. Conta sem senha (aluno que entra por código) nunca autentica.
+     */
+    // shortcut: um BCrypt por conta, então o tempo da resposta cresce com o número de contas do e-mail (raro passar de 2); igualar com hashes falsos se isso virar meio de enumeração.
+    private List<Usuario> contasQueBatem(String login, String senha) {
+        List<Usuario> comSenha = usuarios.buscarTodosPorEmail(login).stream().filter(Usuario::temSenha).toList();
+        if (comSenha.isEmpty()) {
+            passwordEncoder.matches(senha, hashFalso());
+            return List.of();
+        }
+        List<Usuario> bateram = new ArrayList<>();
+        for (Usuario conta : comSenha) {
+            if (passwordEncoder.matches(senha, conta.getSenhaHash()) && conta.isAtivo()) {
+                bateram.add(conta);
+            }
+        }
+        return bateram;
+    }
+
+    /**
+     * Grava o token da escolha (só o hash, preso às contas que bateram, à versão das credenciais de cada uma e ao canal) e devolve a
+     * lista para a tela "Entrar como". Só depois da credencial verificada (D4): antes disso nada diz quais consultorias usam o e-mail.
+     */
+    Escolha emitirEscolha(List<Usuario> contas, EscolhaDeContaRepositorio.Canal canal) {
+        String token = OpaqueTokenGenerator.gerar();
+        Map<UUID, Long> versoes = new LinkedHashMap<>();
+        contas.forEach(c -> versoes.put(c.getId(), c.getCredenciaisVersao()));
+        escolhas.gravar(OpaqueTokenGenerator.hash(token), canal, Instant.now().plus(VALIDADE_DA_ESCOLHA), versoes);
+        List<ContaDaEscolha> lista = leitura.execute(status -> contas.stream().map(c -> {
+            MarcaPublica marca = marca(c);
+            return new ContaDaEscolha(c.getId(), c.getPapel(), marca.nome(), marca.logoUrl());
+        }).toList());
+        return new Escolha(token, lista);
+    }
+
+    private String hashFalso() {
+        String hash = hashFalso;
+        if (hash == null) {
+            hash = passwordEncoder.encode("consultoria-sem-usuario");
+            hashFalso = hash;
+        }
+        return hash;
     }
 
     /**
      * Primeiro acesso: troca a senha provisória pela do aluno e devolve a versão nova das credenciais (a da identidade
-     * ficou velha). Com o usuário travado confere de novo a marca e a senha: se o treinador definiu outra no meio, recusa.
+     * ficou velha). Com o usuário travado confere de novo que a provisória é a mesma que entrou: se o treinador definiu outra no
+     * meio, recusa.
      */
-    private long trocarSenhaProvisoria(UUID usuarioId, String provisoria, String novaSenha) {
+    private long trocarSenhaProvisoria(UUID usuarioId, Predicate<Usuario> provisoriaVale, String novaSenha) {
         return transacao.execute(status -> {
             Usuario usuario = usuarios.buscarParaAlterar(usuarioId).orElseThrow(AuthService::credenciaisInvalidas);
-            if (!usuario.isTrocarSenha() || !passwordEncoder.matches(provisoria, usuario.getSenhaHash())) {
+            if (!usuario.isTrocarSenha() || !provisoriaVale.test(usuario)) {
                 throw credenciaisInvalidas();
             }
             RegrasSenha.validar(novaSenha, usuario.getEmail());
@@ -346,7 +468,26 @@ public class AuthService {
         return new UnauthorizedException("E-mail ou senha inválidos.", "CREDENCIAIS_INVALIDAS");
     }
 
+    private static UnauthorizedException escolhaInvalida() {
+        return new UnauthorizedException("A escolha da conta expirou. Entre de novo.", "ESCOLHA_INVALIDA");
+    }
+
+    /** O que o login (senha ou código) devolve: a sessão de uma conta ou a escolha entre várias. */
+    public interface Entrada {
+    }
+
     public record Sessao(String accessToken, long expiresIn, String refreshTokenBruto, UsuarioResumo usuario,
-                         MarcaPublica marca) {
+                         MarcaPublica marca) implements Entrada {
+    }
+
+    /** Várias contas aceitaram a credencial: o token (bruto, só aqui) e as contas para a tela "Entrar como". */
+    public record Escolha(String token, List<ContaDaEscolha> contas) implements Entrada {
+        @Override
+        public String toString() {
+            return "Escolha[contas=" + contas.size() + "]";
+        }
+    }
+
+    public record ContaDaEscolha(UUID usuarioId, Papel papel, String consultoriaNome, String consultoriaLogoUrl) {
     }
 }

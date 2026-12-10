@@ -86,20 +86,20 @@ class PlanilhaCompletaComAcessoIntegrationTest extends AbstractIntegrationTest {
         String daOutra = outro.path("usuario").path("email").asString();
 
         JsonNode feito = confirmar(treinador, planilha(doTreinador, daOutra));
+        // V146: o e-mail é único por consultoria. Só o da própria consultoria (o do treinador) volta em avisos; o de outra
+        // consultoria ganha a conta de aluno aqui (antes da V146 também voltava em avisos, sem acesso).
         JsonNode avisos = feito.path("avisos");
-        assertThat(avisos.size()).isEqualTo(2);
+        assertThat(avisos.size()).isEqualTo(1);
         assertThat(avisos.get(0).path("linha").asInt()).isEqualTo(2);
-        assertThat(avisos.get(1).path("linha").asInt()).isEqualTo(3);
-        for (JsonNode aviso : avisos) {
-            assertThat(aviso.path("campo").asString()).isEqualTo("email");
-            assertThat(aviso.path("motivo").asString()).isEqualTo(AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
-        }
+        assertThat(avisos.get(0).path("campo").asString()).isEqualTo("email");
+        assertThat(avisos.get(0).path("motivo").asString()).isEqualTo(AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
         assertThat(feito.toString()).doesNotContain(doTreinador).doesNotContain(daOutra);
         String id = feito.path("importacaoId").asString();
         assertThat(jdbc.queryForObject("select count(*) from aluno where importacao_id = ?::uuid and usuario_id is null",
-                Integer.class, id)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("select papel from usuario where lower(email) = lower(?)", String.class, daOutra))
-                .isEqualTo("TREINADOR");
+                Integer.class, id)).isEqualTo(1);
+        assertThat(usuarioDoAluno(alunoPorEmail(daOutra))).isNotNull();
+        assertThat(jdbc.queryForObject("select count(*) from usuario where lower(email) = lower(?) and papel = 'TREINADOR'",
+                Integer.class, daOutra)).isOne();
     }
 
     @Test
@@ -223,10 +223,11 @@ class PlanilhaCompletaComAcessoIntegrationTest extends AbstractIntegrationTest {
         JsonNode outro = api.novoTreinador();
         desfazer(outro, id, 404);
         api.get("/alunos/" + aluno, outro, 404);
-        // A outra consultoria importa o mesmo e-mail: o aluno dela entra sem acesso e com o aviso; a conta daqui não muda.
+        // A outra consultoria importa o mesmo e-mail: desde a V146 o aluno dela ganha a própria conta (o e-mail é único por
+        // consultoria), sem aviso; desfazer lá não toca na conta daqui.
         JsonNode delaFeito = confirmar(outro, planilha(email, null));
-        assertThat(delaFeito.path("avisos").size()).isOne();
-        assertThat(delaFeito.path("avisos").get(0).path("motivo").asString()).isEqualTo(AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
+        assertThat(delaFeito.path("avisos").size()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from usuario where lower(email) = lower(?)", Integer.class, email)).isEqualTo(2);
         desfazer(outro, delaFeito.path("importacaoId").asString(), 200);
 
         assertThat(jdbc.queryForObject("select count(*) from usuario where id = ? and aluno_id = ?", Integer.class, usuario, aluno))

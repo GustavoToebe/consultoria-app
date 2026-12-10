@@ -40,14 +40,14 @@ public class AcessoAutomaticoDoAluno {
      * O aluno já deve estar gravado (tem id) e, se for de um cadastro existente, travado por quem chama. Devolve se criou o acesso.
      * Roda só dentro da transação de quem chama.
      */
-    // shortcut: confere o e-mail com existeEmail e não captura a violação do índice único (o Postgres já abortou a transação); a corrida de dois cadastros do mesmo e-mail no mesmo instante dá erro e a pessoa repete, troque por insert ... on conflict se isso aparecer.
+    // shortcut: confere o e-mail com existeEmailNaConsultoria e não captura a violação do índice único (o Postgres já abortou a transação); a corrida de dois cadastros do mesmo e-mail no mesmo instante dá erro e a pessoa repete, troque por insert ... on conflict se isso aparecer.
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean liberarPeloEmail(Aluno aluno) {
         if (!AcessoAtual.pode("ALUNO_CONVITE") || aluno.getUsuarioId() != null || !aluno.isAtivo() || aluno.isAnonimizado()) {
             return false;
         }
         String email = Emails.normalizar(aluno.getEmail());
-        if (email.isEmpty() || !EmailsDeAcesso.enderecoValido(email) || usuarios.existeEmail(email)) {
+        if (email.isEmpty() || !EmailsDeAcesso.enderecoValido(email) || usuarios.existeEmailNaConsultoria(aluno.getConsultoriaId(), email)) {
             return false;
         }
         Usuario usuario = Usuario.alunoSemSenha(aluno.getConsultoriaId(), aluno.getId(), email, aluno.getNome());
@@ -68,6 +68,6 @@ public class AcessoAutomaticoDoAluno {
         if (liberarPeloEmail(aluno) || aluno.getEmail() == null) {
             return null;
         }
-        return usuarios.existeEmail(Emails.normalizar(aluno.getEmail())) ? EMAIL_DE_OUTRA_CONTA : null;
+        return usuarios.existeEmailNaConsultoria(aluno.getConsultoriaId(), Emails.normalizar(aluno.getEmail())) ? EMAIL_DE_OUTRA_CONTA : null;
     }
 }

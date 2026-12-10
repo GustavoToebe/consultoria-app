@@ -123,7 +123,7 @@ public class AcessoDoAlunoService {
         if (novo.equals(anterior)) {
             return new Troca(alunoService.detalheDe(aluno), null);
         }
-        if (usuarios.existeEmail(novo)) {
+        if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), novo)) {
             throw emailEmUso();
         }
         usuario.alterarEmail(novo);
@@ -282,7 +282,7 @@ public class AcessoDoAlunoService {
     }
 
     private void criarUsuario(Aluno aluno, String email, String hash) {
-        if (usuarios.existeEmail(email)) {
+        if (usuarios.existeEmailNaConsultoria(aluno.getConsultoriaId(), email)) {
             throw emailEmUso();
         }
         Usuario usuario = Usuario.aluno(aluno.getConsultoriaId(), aluno.getId(), email, aluno.getNome(), hash);
@@ -301,7 +301,7 @@ public class AcessoDoAlunoService {
         Usuario usuario = usuarios.buscarParaAlterar(usuarioId)
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         if (!email.equals(Emails.normalizar(usuario.getEmail()))) {
-            if (usuarios.existeEmail(email)) {
+            if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), email)) {
                 throw emailEmUso();
             }
             usuario.alterarEmail(email);

@@ -55,8 +55,8 @@ public class CadastroPendenteRepositorio {
 
     /**
      * Há convite do sistema da Central ({@code criado_por} nulo) ainda não aceito, vencido ou não, para o e-mail: a mesma noção de
-     * "convite pendente do administrador" do provisionamento. Sem filtro de consultoria de propósito: o e-mail é único no sistema
-     * todo e a resposta é só sim ou não, nada da consultoria sai daqui.
+     * "convite pendente do administrador" do provisionamento. Sem filtro de consultoria de propósito: o cadastro público cria uma
+     * consultoria nova e a contratação em andamento pode ser de qualquer uma; a resposta é só sim ou não, nada da consultoria sai daqui.
      */
     public boolean conviteDaCentralPendente(String email) {
         Boolean existe = jdbc.queryForObject("select exists(select 1 from usuario_convite where criado_por is null and usado_em is null "

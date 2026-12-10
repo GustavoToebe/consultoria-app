@@ -41,7 +41,8 @@ class RedefinicaoSenhaServiceTest {
         when(usuario.getId()).thenReturn(usuarioId);
         when(usuario.getConsultoriaId()).thenReturn(consultoriaId);
         when(usuarios.buscarParaAlterar(usuarioId)).thenReturn(Optional.of(usuario));
-        return new RedefinicaoSenhaService(provedor, usuarios, auditoria, push);
+        return new RedefinicaoSenhaService(provedor, usuarios, auditoria, push, mock(ObjectProvider.class), mock(ObjectProvider.class),
+                mock(br.com.treinos.api.consultoria.ConsultoriaRepository.class), "Overtraining");
     }
 
     /** O módulo grava a senha pelo callback do app, como faz depois de conferir link, regra e MFA. */

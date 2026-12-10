@@ -33,7 +33,7 @@ public class CriacaoDeConta {
     public Usuario criarTreinador(String nomeConsultoria, String nome, String emailInformado, String senha) {
         String email = Emails.normalizar(emailInformado);
         RegrasSenha.validar(senha, email);
-        if (usuarios.existeEmail(email)) {
+        if (usuarios.existeTreinadorComEmail(email)) {
             throw emailEmUso();
         }
         Consultoria consultoria = consultorias.save(nova(nomeConsultoria.trim(), slugUnico(nomeConsultoria)));

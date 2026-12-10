@@ -5,6 +5,8 @@ import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
 import br.com.treinos.api.auth.dto.ConfirmarCadastroRequest;
+import br.com.treinos.api.auth.dto.EscolhaDeContaDtos.EscolhaResponse;
+import br.com.treinos.api.auth.dto.EscolhaDeContaDtos.EscolherRequest;
 import br.com.treinos.api.auth.dto.EsqueciSenhaRequest;
 import br.com.treinos.api.auth.dto.LoginRequest;
 import br.com.treinos.api.auth.dto.LoginResponse;
@@ -65,14 +67,17 @@ public class AuthController {
         this.sessaoHttp = sessaoHttp;
     }
 
+    /**
+     * {@link LoginResponse} quando a senha bate em uma conta; {@link EscolhaResponse} (sem sessão nem cookie) quando bate em mais de
+     * uma (V146), e a pessoa termina em {@code /auth/login/escolher}.
+     */
     @PostMapping("/login")
-    public LoginResponse login(@RequestBody @Valid LoginRequest request, HttpServletRequest http,
-                               HttpServletResponse resposta) {
+    public Object login(@RequestBody @Valid LoginRequest request, HttpServletRequest http, HttpServletResponse resposta) {
         verificacao.exigir(request.turnstileToken(), http.getRemoteAddr());
         DestinoCliente cliente = DestinoCliente.de(http);
-        AuthService.Sessao sessao;
+        AuthService.Entrada entrada;
         try {
-            sessao = authService.entrar(request.email(), request.senha(), request.codigoMfa(), request.novaSenha(),
+            entrada = authService.entrar(request.email(), request.senha(), request.codigoMfa(), request.novaSenha(),
                     http.getRemoteAddr());
         } catch (LimiteLoginException bloqueado) {
             // Só a tentativa que cruza o limite vira auditoria; as demais da janela só recebem o 429.
@@ -82,7 +87,33 @@ public class AuthController {
             resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
             throw bloqueado;
         }
+        return responder(entrada, cliente, resposta);
+    }
+
+    /**
+     * Escolha da conta depois da senha ou do código: a mesma resposta do login de uma conta (inclusive 401 {@code MFA_NECESSARIO} e
+     * {@code TROCA_DE_SENHA_NECESSARIA}, que não gastam o token). Token inválido, vencido, usado ou conta fora dele: 401
+     * {@code ESCOLHA_INVALIDA}. Sem verificação humana: o token só existe depois do login que passou por ela.
+     */
+    @PostMapping("/login/escolher")
+    public LoginResponse escolher(@RequestBody @Valid EscolherRequest request, HttpServletRequest http, HttpServletResponse resposta) {
+        DestinoCliente cliente = DestinoCliente.de(http);
+        AuthService.Sessao sessao;
+        try {
+            sessao = authService.escolher(request.token(), request.usuarioId(), request.codigoMfa(), request.novaSenha(),
+                    http.getRemoteAddr());
+        } catch (LimiteLoginException bloqueado) {
+            resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
+            throw bloqueado;
+        }
         return sessaoHttp.responder(sessao, cliente, resposta);
+    }
+
+    private Object responder(AuthService.Entrada entrada, DestinoCliente cliente, HttpServletResponse resposta) {
+        if (entrada instanceof AuthService.Escolha escolha) {
+            return new EscolhaResponse(escolha);
+        }
+        return sessaoHttp.responder((AuthService.Sessao) entrada, cliente, resposta);
     }
 
     /**
@@ -98,14 +129,16 @@ public class AuthController {
         return ResponseEntity.accepted().body(ACEITO);
     }
 
-    /** Entra com o código: a resposta é a do login com senha. Código errado, vencido, usado ou de outra conta: o mesmo 401. */
+    /**
+     * Entra com o código: a resposta é a do login com senha, inclusive a {@link EscolhaResponse} quando o código vale para mais de
+     * uma conta de aluno do e-mail. Código errado, vencido, usado ou de outra conta: o mesmo 401.
+     */
     @PostMapping("/otp/verificar")
-    public LoginResponse verificarOtp(@RequestBody @Valid VerificarRequest request, HttpServletRequest http,
-                                      HttpServletResponse resposta) {
+    public Object verificarOtp(@RequestBody @Valid VerificarRequest request, HttpServletRequest http, HttpServletResponse resposta) {
         DestinoCliente cliente = DestinoCliente.de(http);
-        AuthService.Sessao sessao;
+        AuthService.Entrada entrada;
         try {
-            sessao = otp.entrar(request.email(), request.codigo(), http.getRemoteAddr());
+            entrada = otp.entrar(request.email(), request.codigo(), http.getRemoteAddr());
         } catch (LimiteLoginException bloqueado) {
             if (bloqueado.primeiroBloqueio()) {
                 auditoria.bloqueioLogin(request.email());
@@ -113,7 +146,7 @@ public class AuthController {
             resposta.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(bloqueado.segundos()));
             throw bloqueado;
         }
-        return sessaoHttp.responder(sessao, cliente, resposta);
+        return responder(entrada, cliente, resposta);
     }
 
     /** Sempre 202 com o mesmo corpo: o link só sai para e-mail sem conta e sem convite da Central, dentro dos limites. */
