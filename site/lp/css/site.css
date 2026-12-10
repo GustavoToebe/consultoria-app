@@ -360,7 +360,7 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .dupla .janela, .pilha .janela { box-shadow: 0 40px 90px -40px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06); }
 @media (max-width: 760px) { .dupla { grid-template-columns: minmax(0, 1fr); } }
 
-/* preço único (promoção), contatos e telas extras */
+/* contatos e telas extras */
 .planos.um { grid-template-columns: minmax(0, 460px); justify-content: center; }
 .precos .planos.um .plano.destaque { margin: 0; }
 .conta .saida.um { grid-template-columns: minmax(0, 1fr); }
@@ -373,6 +373,27 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .celulares.tres .celular { width: min(230px, 31%); box-shadow: 0 40px 90px -40px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06); }
 .celulares.tres .celular:nth-child(2) { margin-top: 44px; }
 @media (max-width: 760px) { .mais-telas { margin-top: 76px; } .marcas { margin-top: 48px; } .celulares.tres { gap: 10px; } .celulares.tres .celular { border-radius: 20px; padding: 5px; } .celulares.tres .celular .tela { border-radius: 15px; } .celulares.tres .celular:nth-child(2) { margin-top: 24px; } }
+
+/* preços por faixa */
+.escolha { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "conta plano" "faixas plano"; gap: 20px 28px; align-items: start; }
+.escolha .conta { grid-area: conta; grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+.escolha .plano { grid-area: plano; margin: 0; }
+.precos .escolha .plano.destaque { margin: 0; }
+.escolha .plano h3 { margin-bottom: 10px; }
+.faixas-caixa { grid-area: faixas; background: var(--cartao); border: 1px solid var(--linha-forte); border-radius: 18px; padding: 8px 10px; }
+.faixas { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+.faixas caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.faixas th, .faixas td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--linha); font-weight: 500; }
+.faixas thead th { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
+.faixas tbody td:nth-child(n+3) { font-family: var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
+.faixas tbody td:nth-child(2), .faixas tfoot td { color: var(--texto-2); }
+.faixas tbody tr.atual th, .faixas tbody tr.atual td { background: rgba(255,255,255,0.07); color: var(--texto); }
+.faixas tbody tr.atual th { border-radius: 10px 0 0 10px; box-shadow: inset 3px 0 0 var(--texto); }
+.faixas tbody tr.atual td:last-child { border-radius: 0 10px 10px 0; }
+.faixas tfoot th, .faixas tfoot td { border-bottom: 0; }
+.faixas tfoot a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 980px) { .escolha { grid-template-columns: minmax(0, 1fr); grid-template-areas: "conta" "plano" "faixas"; } }
+@media (max-width: 520px) { .faixas .un { display: none; } .faixas { font-size: 14px; } .faixas th, .faixas td { padding: 11px 8px; } .faixas thead th { font-size: 11.5px; letter-spacing: 0.03em; } .faixas-caixa { padding: 6px 4px; } }
 
 /* ---------- produção: classes no lugar de estilos embutidos (a CSP não aceita style="") ---------- */
 .r1 { --r: 1; } .r2 { --r: 2; } .r3 { --r: 3; } .r4 { --r: 4; } .r5 { --r: 5; } .r6 { --r: 6; } .r7 { --r: 7; }
