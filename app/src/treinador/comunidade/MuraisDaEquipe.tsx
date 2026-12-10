@@ -12,8 +12,6 @@ const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), o
 
 export interface PecaDoMural {
   chave: string;
-  /** Altura estimada (`pesoDaPublicacao`, `pesoDosDestaques`): decide a coluna sem medir nada. */
-  peso: number;
   conteudo: ReactNode;
   /** Ocupa a largura toda do mural, antes das fileiras (os destaques no topo, o estado). */
   inteira?: boolean;
@@ -32,8 +30,7 @@ export interface MuralDaEquipe {
  * (o da aba) no estreito, com a coluna de destaques à direita no notebook, ou os dois lado a lado (Avisos | Alunos) em tela
  * larga, metade da área cada um. Dentro de cada mural as publicações ficam em fileiras de `arranjo.colunas` (uma só até a
  * largura de leitura, mais quando o mural é mais largo que ela, para nenhuma publicação esticar), lidas da esquerda para a
- * direita; os posts de uma fileira ficam na mesma altura, com as reações na base (sem faixa vazia, 09/12: as colunas
- * empilhadas acabavam em alturas diferentes). Só a última fileira pode ficar incompleta. As colunas são caixas
+ * direita; os posts de uma fileira ficam na mesma altura, com as reações na base. Só a última fileira pode ficar incompleta. As colunas são caixas
  * comuns (nada é medido nem posicionado por cima): o mural aparece no primeiro desenho e não pisca quando a largura muda.
  * Com mais de uma coluna o Tab desce a primeira e depois a segunda. A coluna de destaques gruda ao rolar na web, como a do aluno.
  * Com os dois murais lado a lado cada um fica numa raia (sem faixa vazia, 09/12, decisão do Gustavo): caixa com fundo e

@@ -1,6 +1,4 @@
-import type { PostDoMural } from '../api/comunidadeTipos';
 import { LARGURA_DO_FEED } from './arranjoDoMural';
-import type { DestaquesDoMural } from './muralEmAbas';
 
 /**
  * Arranjo do mural da equipe pela largura da própria área (sem faixa vazia, 08/12; o do aluno segue em `arranjoDoMural`).
@@ -11,8 +9,8 @@ import type { DestaquesDoMural } from './muralEmAbas';
  *   direita, que fica com o que o feed não usa (de 340 a 460 px);
  * - a partir de {@link AREA_PARA_DOIS_MURAIS}: os dois murais lado a lado (Avisos | Alunos), metade da área cada um, e os
  *   destaques no topo do mural de Avisos (numa coluna própria eles deixariam a tela inteira vazia embaixo de dois cartões).
- * Dentro de cada mural as publicações se dividem em colunas empilhadas ({@link colunasDePublicacoes}) quando uma só passaria
- * da largura de leitura. Tudo sai da largura da área (uma medida só): as colunas de cada mural não esperam outra medida.
+ * Dentro de cada mural as publicações ficam em fileiras (o número de posts por fileira vem de {@link colunasDePublicacoes}),
+ * cada fileira com a mesma altura, quando uma só passaria da largura de leitura. Tudo sai da largura da área (uma medida só): as colunas de cada mural não esperam outra medida.
  */
 export const VAO_DO_MURAL = 24;
 /** Uma publicação mais larga que isto vira duas colunas de publicações (o texto dela não passa de ~100 caracteres por linha). */
@@ -62,39 +60,4 @@ export function arranjoDoMuralDaEquipe(area: number | null, temDestaques: boolea
   // O feed fica com o que cabe até a largura de leitura; a coluna, com o resto (nunca menos que o mínimo dela).
   const lateral = Math.min(LATERAL_MAXIMA_DA_EQUIPE, Math.max(LATERAL_MINIMA_DA_EQUIPE, Math.floor(medida - VAO_DO_MURAL - LARGURA_MAXIMA_DA_PUBLICACAO)));
   return { murais: 1, destaques: 'lado', lateral, tetoDoMural: null, colunas: 1 };
-}
-
-/**
- * Peso de uma publicação nas colunas empilhadas: uma estimativa da altura, em linhas de texto, que decide a coluna sem
- * medir nada (autor e rodapé, o texto, a enquete com as opções, a capa do vídeo e as fotos).
- */
-export function pesoDaPublicacao(post: Pick<PostDoMural, 'texto' | 'tipo' | 'enquete' | 'fotos'>): number {
-  const texto = Math.max(1, Math.ceil(post.texto.length / 70));
-  const enquete = post.tipo === 'ENQUETE' && post.enquete ? 4 + 2 * post.enquete.opcoes.length : 0;
-  const video = post.tipo === 'VIDEO' ? 14 : 0;
-  const fotos = post.fotos.length ? 16 : 0;
-  return 6 + texto + enquete + video + fotos;
-}
-
-/** Peso do bloco de destaques no topo do mural: o título de cada cartão e três linhas por item. */
-export function pesoDosDestaques(d: DestaquesDoMural, comFixados: boolean): number {
-  const cartao = (itens: number) => (itens ? 3 + 3 * itens : 0);
-  return cartao(comFixados ? d.fixados.length : 0) + cartao(d.enquetes.length);
-}
-
-/**
- * As peças de um mural (destaques, estado, publicações) repartidas nas colunas empilhadas: cada uma vai para a coluna mais
- * leve no momento, na ordem dada (a primeira publicação fica no topo da primeira coluna, a segunda no topo da segunda...),
- * pelo peso estimado. Devolve os índices das peças de cada coluna, de cima para baixo.
- */
-export function pecasPorColuna(pesos: readonly number[], colunas: number): number[][] {
-  const n = Math.max(1, Math.floor(colunas));
-  const soma = Array<number>(n).fill(0);
-  const pilhas: number[][] = Array.from({ length: n }, () => []);
-  pesos.forEach((peso, i) => {
-    const menor = soma.indexOf(Math.min(...soma));
-    soma[menor] += peso;
-    pilhas[menor].push(i);
-  });
-  return pilhas;
 }

@@ -18,7 +18,7 @@ import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
 import {
   chipsDoMural, type FiltroDoMural, filtrosParaApi, MURAL_SEM_FILTRO, type RascunhoDoPost, rotuloDoPost, TIPO_PADRAO_DO_POST,
 } from '../../dominio/comunidade';
-import { arranjoDoMuralDaEquipe, doisMurais, pesoDaPublicacao, pesoDosDestaques, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
+import { arranjoDoMuralDaEquipe, doisMurais, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
 import {
   type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, destaquesDoMural, filtroNaAba, rascunhoAoAbrir,
   textoDoVazioDaAba, tipoForaDaAba, tiposDaAba, tiposParaBuscar,
@@ -297,7 +297,7 @@ export default function ComunidadeTreinador() {
   );
   const blocoDosDestaques = <DestaquesDoMural destaques={destaques} comFixados={comFixados} aoIr={irAoPost} emLinha={arranjo.colunas > 1} />;
   // Um mural da tela: os destaques (quando vão no topo; com os dois murais, no de Avisos), o estado (carregando, erro ou
-  // vazio) e as publicações, fixadas primeiro. São as peças das colunas empilhadas (`MuraisDaEquipe`).
+  // vazio) e as publicações, fixadas primeiro. São as peças das fileiras (`MuraisDaEquipe`).
   const muralDaAba = (a: AbaDoMural): MuralDaEquipe => {
     const fora = foraDoFiltro(a);
     const carga = a === abaDoMural ? mural : outro;
@@ -306,12 +306,12 @@ export default function ComunidadeTreinador() {
     const erro = fora ? undefined : carga.erro;
     const pecas: PecaDoMural[] = [];
     if (arranjo.destaques === 'topo' && (!duplo || a === 'avisos')) {
-      pecas.push({ chave: 'destaques', peso: pesoDosDestaques(destaques, comFixados), inteira: true,
+      pecas.push({ chave: 'destaques', inteira: true,
         conteudo: <View style={[estilos.destaquesNoTopo, arranjo.colunas > 1 && estilos.destaquesEmLinha]}>{blocoDosDestaques}</View> });
     }
     if (erro || !posts?.length) {
       pecas.push({
-        chave: 'estado', peso: 6, inteira: true,
+        chave: 'estado', inteira: true,
         conteudo: (
           <EstadoDaFonte carregando={!fora && carga.carregando} erro={erro} vazio={!posts?.length}
             textoVazio={textoDoVazioDaAba(a, filtro, busca, podDoMural?.nome)}
@@ -323,7 +323,7 @@ export default function ComunidadeTreinador() {
         ),
       });
     }
-    for (const post of posts ? fixadosPrimeiro(posts) : []) pecas.push({ chave: post.id, peso: pesoDaPublicacao(post), conteudo: cartaoDoPost(post, acoesDoMural) });
+    for (const post of posts ? fixadosPrimeiro(posts) : []) pecas.push({ chave: post.id, conteudo: cartaoDoPost(post, acoesDoMural) });
     return { aba: a, titulo: duplo ? ABAS_DO_MURAL.find((x) => x.valor === a)?.rotulo : undefined, pecas };
   };
 

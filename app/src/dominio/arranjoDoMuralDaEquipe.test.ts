@@ -1,7 +1,7 @@
 import { LARGURA_DO_FEED } from './arranjoDoMural';
 import {
   AREA_PARA_A_LATERAL_DA_EQUIPE, AREA_PARA_DOIS_MURAIS, arranjoDoMuralDaEquipe, colunasDePublicacoes, doisMurais, LARGURA_MAXIMA_DA_PUBLICACAO,
-  LATERAL_MAXIMA_DA_EQUIPE, LATERAL_MINIMA_DA_EQUIPE, pecasPorColuna, pesoDaPublicacao, pesoDosDestaques, VAO_DO_MURAL,
+  LATERAL_MAXIMA_DA_EQUIPE, LATERAL_MINIMA_DA_EQUIPE, VAO_DO_MURAL,
 } from './arranjoDoMuralDaEquipe';
 
 // Área do mural (a janela menos o menu lateral e o respiro de cada lado: 28 px, 48 na faixa ultralarga) nas resoluções do teste-guarda.
@@ -80,48 +80,6 @@ describe('colunasDePublicacoes', () => {
   it('nenhuma publicação passa da largura de leitura, em nenhuma largura de mural', () => {
     for (let largura = 300; largura <= 2400; largura += 7) {
       expect(largura / colunasDePublicacoes(largura)).toBeLessThanOrEqual(LARGURA_MAXIMA_DA_PUBLICACAO + 0.5);
-    }
-  });
-});
-
-describe('pesos das colunas empilhadas', () => {
-  const post = { texto: 'Aviso curto.', tipo: 'AVISO' as const, enquete: null, fotos: [] as string[] };
-  const enquete = { variasRespostas: false, encerrada: false, encerraEm: null, meusVotos: [], participantes: 0, opcoes: [{ id: 'a', texto: 'Manhã', votos: 0, votantesAmostra: [] }, { id: 'b', texto: 'Noite', votos: 0, votantesAmostra: [] }] };
-
-  it('a enquete, o vídeo, as fotos e o texto longo pesam mais que o aviso curto', () => {
-    const base = pesoDaPublicacao(post);
-    expect(pesoDaPublicacao({ ...post, texto: 'x'.repeat(700) })).toBe(base + 9);
-    expect(pesoDaPublicacao({ ...post, tipo: 'ENQUETE', enquete })).toBe(base + 8);
-    expect(pesoDaPublicacao({ ...post, tipo: 'VIDEO' })).toBeGreaterThan(base);
-    expect(pesoDaPublicacao({ ...post, tipo: 'RESULTADO', fotos: ['f1'] })).toBeGreaterThan(base);
-  });
-
-  it('os destaques pesam pelos itens de cada cartão; os fixados só contam onde aparecem', () => {
-    const d = { fixados: [{}, {}], enquetes: [{}], fixadosAMais: 0, enquetesAMais: 0 } as unknown as Parameters<typeof pesoDosDestaques>[0];
-    expect(pesoDosDestaques(d, true)).toBe(9 + 6);
-    expect(pesoDosDestaques(d, false)).toBe(6);
-  });
-});
-
-describe('pecasPorColuna', () => {
-  it('uma coluna: todas as peças, na ordem', () => {
-    expect(pecasPorColuna([3, 5, 2], 1)).toEqual([[0, 1, 2]]);
-    expect(pecasPorColuna([3, 5, 2], 0)).toEqual([[0, 1, 2]]);
-    expect(pecasPorColuna([], 2)).toEqual([[], []]);
-  });
-
-  it('cada peça vai para a coluna mais leve, na ordem dada (no empate, a da esquerda)', () => {
-    // Iguais: alternam, e a ordem de leitura é por linha (1ª no topo da 1ª coluna, 2ª no topo da 2ª...).
-    expect(pecasPorColuna([7, 7, 7, 7, 7], 2)).toEqual([[0, 2, 4], [1, 3]]);
-    // Uma peça alta (os destaques, uma enquete) segura a coluna dela e as seguintes vão para as outras.
-    expect(pecasPorColuna([15, 7, 7, 7, 7], 2)).toEqual([[0, 4], [1, 2, 3]]);
-    expect(pecasPorColuna([7, 7, 7, 7, 7, 7, 7], 3)).toEqual([[0, 3, 6], [1, 4], [2, 5]]);
-  });
-
-  it('nenhuma peça some nem repete', () => {
-    const pesos = [9, 14, 7, 7, 8, 22, 7, 7, 9, 7, 7];
-    for (const colunas of [1, 2, 3, 4]) {
-      expect(pecasPorColuna(pesos, colunas).flat().sort((a, b) => a - b)).toEqual(pesos.map((_, i) => i));
     }
   });
 });
