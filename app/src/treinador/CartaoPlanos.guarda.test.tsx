@@ -214,6 +214,16 @@ describe('guarda dentro da Folha no celular', () => {
     expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-replicado');
   });
 
+  it('plano nunca publicado também tem Duplicar nesta pasta (a cópia lê o rascunho), mas não Baixar PDF', async () => {
+    (replicarPlano as jest.Mock).mockResolvedValue({ plano: { id: 'plano-replicado' } });
+    const raiz = await montar([{ ...PLANO, versaoPublicada: 0, publicadoEm: null }]);
+    await Renderer.act(async () => { tocar(raiz, 'Mais ações de Plano A')(); });
+    expect(() => tocar(raiz, 'Baixar PDF')).toThrow();
+    await Renderer.act(async () => { tocar(raiz, 'Duplicar nesta pasta')(); });
+    await Renderer.act(async () => { tocar(raiz, 'Replicar e abrir')(); await Promise.resolve(); });
+    expect(replicarPlano).toHaveBeenCalled();
+  });
+
   it('Replicar e abrir, ao cancelar, descarta também no toque seguinte', async () => {
     (replicarPlano as jest.Mock).mockResolvedValue({ plano: { id: 'plano-replicado' } });
     const raiz = await montar([PLANO]);
