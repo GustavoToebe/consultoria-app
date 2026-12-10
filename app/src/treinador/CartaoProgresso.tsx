@@ -48,7 +48,8 @@ const TODOS = 'todos';
  * folha (`ui/EtapaDeFiltros`), que só muda a lista visível e nunca as marcações. Cada marcado vira um bloco com o histórico
  * completo do aluno, de todas as pastas. Com o cartão largo (a partir de 760 px, medido nele e não na janela) os blocos ficam em duas colunas.
  */
-export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
+/** `esticar`: o último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
+export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; esticar?: boolean }) {
   const { avisar } = useAviso();
   const { preferencias, escolherPreferencia } = useTema();
   const [larguraDoCartao, setLarguraDoCartao] = useState(0);
@@ -93,7 +94,7 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   const [aberto, setAberto] = useState(false);
   if (!dias) {
     return (
-      <Cartao cabecalho={<CabecalhoDoProgresso comCorpo />}>
+      <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso comCorpo />}>
         {erro ? (
           erro instanceof ErroApi && erro.semConexao
             ? <Texto variante="suave">Sem conexão: o progresso aparece quando a internet voltar.</Texto>
@@ -105,7 +106,7 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   if (grupos.length === 0) {
     // Vazio compacto (guia de 11/11, pág. 34): a frase vai na faixa, junto do período, e o cartão fica sem corpo.
     return (
-      <Cartao cabecalho={<CabecalhoDoProgresso
+      <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso
         descricao={textoDoHistoricoVazio({ temRegistros: totalDeRegistros(cargasPorDivisao(dias)) > 0, graficosLigados: preferencias.graficos, papel, semProgresso: true }) ?? undefined} />}>
         {null}
       </Cartao>
@@ -123,8 +124,8 @@ export function CartaoProgresso({ alunoId }: { alunoId?: string }) {
   );
   return (
     <>
-    <View onLayout={aoMedir}>
-    <Cartao cabecalho={<CabecalhoDoProgresso aberto={aberto} aoAlternar={() => setAberto((v) => !v)} comCorpo={aberto}
+    <View onLayout={aoMedir} style={esticar ? estilos.esticar : undefined}>
+    <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso aberto={aberto} aoAlternar={() => setAberto((v) => !v)} comCorpo={aberto}
       descricao={aberto ? 'Histórico completo de cada exercício, somando todas as pastas.' : undefined}
       exercicios={{ rotulo: rotuloDosExerciciosDoProgresso(mostrados.length), aoTocar: () => setEscolhendo(true) }} />}>
       {aberto ? <>
@@ -231,6 +232,7 @@ function CabecalhoDoProgresso({ aberto = false, aoAlternar, comCorpo = false, de
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   coluna: { flex: 1, gap: espaco(3) },
   faixa: { paddingVertical: espaco(1.5), gap: espaco(0.5) },

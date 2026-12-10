@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -236,5 +236,17 @@ describe('colunasDaFicha', () => {
     // Sem os dados sensíveis o Objetivo não aparece: estica a seção de antes.
     expect(pecaQueEstica({ secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 }, false, (s) => s !== 'objetivo')).toBe('acompanhamento');
     expect(pecaQueEstica({ secoes: ['identificacao'], blocos: [], proporcao: 1 }, true, todas)).toBeNull();
+  });
+
+  it('redes no formulário: com o Contato nas linhas e na ficha com o Objetivo; na segunda no Novo aluno; abaixo sem o Objetivo (09/12)', () => {
+    expect(lugarDasRedes('colunas', true, true)).toBe('contato');
+    // Ficha em duas colunas, sem dado sensível: a segunda seria só o Acompanhamento.
+    expect(lugarDasRedes('colunas', true, false)).toBe('abaixo');
+    // Novo aluno e faixa compacta (colunas que dividem a largura).
+    expect(lugarDasRedes('colunas', false, true)).toBe('segunda');
+    expect(lugarDasRedes('colunas', false, false)).toBe('segunda');
+    // Aba em três colunas: linhas de cartões.
+    expect(lugarDasRedes('duasLinhas', true, false)).toBe('contato');
+    expect(lugarDasRedes('umaLinha', true, true)).toBe('contato');
   });
 });

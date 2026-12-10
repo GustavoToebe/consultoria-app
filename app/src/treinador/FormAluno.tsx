@@ -8,7 +8,7 @@ import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, ENDERECO_VAZIO, MENSAGEM_CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco,
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
-import type { ArranjoDoFormulario, MedidaDaColuna } from '../dominio/colunasDaFicha';
+import { lugarDasRedes, type ArranjoDoFormulario, type MedidaDaColuna } from '../dominio/colunasDaFicha';
 import { dataParaTela } from '../dominio/formatos';
 import { entradaDoTelefone } from '../dominio/entradaDoTelefone';
 import { CamposDeEndereco } from '../ui/CamposDeEndereco';
@@ -175,12 +175,11 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
     : colunas ? [estilos.colunaMedida, 'largura' in colunas[i] ? { width: colunas[i].largura } : { flex: colunas[i].flex }] : estilos.coluna);
   const cartao = emLinhas ? estilos.cartaoNaLinha : undefined;
   const largo = emLinhas ? estilos.semTeto : null;
-  // As redes logo abaixo do Contato quando as colunas seguem as da leitura (ficha) ou numa linha de cartões; no Novo aluno e na
-  // faixa compacta (colunas que dividem a largura e descem), entre o Acompanhamento e o Objetivo: Identificação e Acompanhamento
-  // seguem lado a lado no topo e as duas colunas ficam com alturas parecidas (09/12: antes a primeira passava ~500 px).
-  const redesNaSegunda = !colunas && !emLinhas;
+  // Redes depois do Contato, na segunda coluna depois do Acompanhamento ou abaixo das duas (`lugarDasRedes`, 09/12): as colunas
+  // ficam com alturas parecidas e Identificação e Acompanhamento seguem lado a lado no topo. O último de cada coluna estica.
+  const lugar = lugarDasRedes(arranjo, !!colunas, comSensivel);
   const cartaoDasRedes = comTelefone ? (
-    <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={[cartao, redesNaSegunda ? null : estilos.esticar]}>
+    <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={[cartao, lugar === 'contato' || (lugar === 'segunda' && !comSensivel) ? estilos.esticar : null]}>
       <View style={[estilos.redes, largo]}>
         <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={redes} aoMudar={setRedes} erros={errosRedes} />
       </View>
@@ -212,7 +211,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
             </View>
           </Cartao>
           {/* O último da primeira coluna (o Contato, ou as Redes logo abaixo dele) também cresce, quando a segunda é a mais alta. */}
-          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={[cartao, redesNaSegunda || !comTelefone ? estilos.esticar : null]}>
+          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={[cartao, lugar !== 'contato' || !comTelefone ? estilos.esticar : null]}>
             <View style={estilos.linha}>
               <View style={estilos.medio}>
                 <Campo rotulo="E-mail (opcional)" valor={email} aoMudar={setEmail} erro={campos.email} keyboardType="email-address" autoCapitalize="none"
@@ -235,10 +234,11 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
             ) : null}
           </Cartao>
           {/* Logo abaixo do Contato, na mesma coluna, como na leitura: uma linha por rede adicionada e o "Adicionar rede". */}
-          {redesNaSegunda ? null : cartaoDasRedes}
+          {lugar === 'contato' ? cartaoDasRedes : null}
         </View>
         <View style={coluna(1)}>
-          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={cartao}>
+          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}
+            style={[cartao, !comSensivel && (lugar !== 'segunda' || !comTelefone) ? estilos.esticar : null]}>
             {responsaveis ? (
               <EscolhaEmFolha rotulo="Treinador responsável" valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
                 opcoes={[{ valor: '', rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]} />
@@ -260,7 +260,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               />
             </View></View>
           </Cartao>
-          {redesNaSegunda ? cartaoDasRedes : null}
+          {lugar === 'segunda' ? cartaoDasRedes : null}
           {comSensivel ? (
             // Último da segunda coluna: cresce até a base da linha e as Observações ocupam a sobra (09/12, sem faixa vazia).
             <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={[cartao, estilos.esticar]} preencher>
@@ -280,6 +280,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           ) : null}
         </View>
       </View>
+      {lugar === 'abaixo' ? cartaoDasRedes : null}
       {/* Barra no fim do formulário, no fluxo (não fixa): nunca cobre o último campo e não disputa o canto com o
           "Voltar ao início" da rolagem. Erro geral à esquerda; no celular em cima, com os botões em coluna. */}
       <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>

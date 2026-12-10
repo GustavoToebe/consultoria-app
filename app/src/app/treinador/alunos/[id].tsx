@@ -166,7 +166,7 @@ export default function FichaAluno() {
   }, [secao, aba, alunoChegou, acessoMedido]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
-  // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento cresce até a base da linha (09/12);
+  // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12);
   // sem ele (a linha das contagens), Frequência e Água esticam até a altura da linha, como antes.
   const bloco = (b: BlocoDaFicha, a: AlunoDetalhe, colunas?: ColunaDaFicha[], esticar?: boolean): ReactNode => {
     switch (b) {
@@ -186,14 +186,14 @@ export default function FichaAluno() {
       // concluídas, que só existem com a chave do retorno.
       case 'progresso':
         return retornoHabilitado ? (
-          <View style={estilos.blocoDoProgresso}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} /></View>
-        ) : <CartaoProgresso alunoId={a.id} />;
+          <View style={[estilos.blocoDoProgresso, esticar ? estilos.esticar : null]}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} esticar={esticar} /></View>
+        ) : <CartaoProgresso alunoId={a.id} esticar={esticar} />;
       // A meta na chave: salvar outra meta na ficha busca o peso de novo, e as cores vêm da meta de cada item.
-      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} />;
+      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} style={esticar ? estilos.esticar : undefined} />;
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
       case 'avaliacaoFisica': return <CartaoAvaliacaoFisica alunoId={a.id} alunoNome={a.nome} anonimizado={a.anonimizado} geracaoPeso={geracaoPeso} metaDoPeso={a.metaDoPeso ?? null}
-        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} />;
-      case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} />;
+        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} />;
+      case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).
       case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
@@ -227,7 +227,7 @@ export default function FichaAluno() {
     // A Evolução equilibra pela altura medida (28/11): Peso e Avaliação abrem as pilhas, Progresso e Fotos vão à mais baixa;
     // cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
     if (aba === 'evolucao' && evolucaoEmDuasPilhas(lista, largura, espaco(3))) {
-      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b) => bloco(b, a)} />;
+      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
     }
     const pilhas = pilhasDaAba(aba, lista, largura, espaco(3));
     if (pilhas) {

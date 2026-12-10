@@ -29,7 +29,9 @@ const LINHAS_RECENTES = 5;
  * aparece "—" na tabela. Mesmo padrão do Progresso por exercício (`ProgressoDoExercicio`): linha na cor do texto,
  * gráficos só com a preferência ligada. Quem renderiza confere `REGISTRO_LER` e a chave do retorno.
  */
-export function CartaoEsforcoEDuracao({ alunoId }: { alunoId: string }) {
+/** `esticar`: o último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
+export function CartaoEsforcoEDuracao({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
+  const crescer = esticar ? estilos.esticar : undefined;
   const { cores, preferencias, fatorTexto } = useTema();
   const [todas, setTodas] = useState(false);
   const hoje = hojeEmBrasilia();
@@ -39,7 +41,7 @@ export function CartaoEsforcoEDuracao({ alunoId }: { alunoId: string }) {
   const periodo = `Últimos ${DIAS} dias`;
   if (!dados) {
     return (
-      <Cartao titulo={titulo} periodo={periodo}>
+      <Cartao style={crescer} titulo={titulo} periodo={periodo}>
         {erro ? (
           erro instanceof ErroApi && erro.semConexao
             ? <Texto variante="suave">Sem conexão: o esforço e a duração aparecem quando a internet voltar.</Texto>
@@ -50,7 +52,7 @@ export function CartaoEsforcoEDuracao({ alunoId }: { alunoId: string }) {
   }
   const { esforco, duracao, linhas, restrito } = esforcoEDuracao(dados.sessoes);
   if (!linhas.length) {
-    return <Cartao titulo={titulo} periodo={periodo} descricao={`Nenhum treino concluído nos últimos ${DIAS} dias.`}>{null}</Cartao>;
+    return <Cartao style={crescer} titulo={titulo} periodo={periodo} descricao={`Nenhum treino concluído nos últimos ${DIAS} dias.`}>{null}</Cartao>;
   }
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
   const mostradas = todas ? linhas : linhas.slice(0, LINHAS_RECENTES);
@@ -58,7 +60,7 @@ export function CartaoEsforcoEDuracao({ alunoId }: { alunoId: string }) {
   const semEsforco = linhas.length - esforco.length;
   return (
     // `key`: o Cartao do carregando ocupa o mesmo lugar sem `recolhivel`; sem remontar, o recolhido inicial (fechado) se perde.
-    <Cartao key="com-dados" titulo={titulo} periodo={periodo} recolhivel
+    <Cartao key="com-dados" style={crescer} titulo={titulo} periodo={periodo} recolhivel
       descricao={restrito ? `Duração de cada treino. Esforço: ${SEM_PERMISSAO_PARA_O_TEXTO.toLowerCase()}.` : semEsforco > 0 ? `O que o aluno informou ao salvar cada treino. ${semEsforco === 1 ? '1 treino sem esforço fica' : `${semEsforco} treinos sem esforço ficam`} fora do gráfico.` : 'O que o aluno informou ao salvar cada treino.'}>
       {preferencias.graficos ? (
         <View style={estilos.graficos}>
@@ -103,6 +105,7 @@ export function CartaoEsforcoEDuracao({ alunoId }: { alunoId: string }) {
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   graficos: { gap: espaco(2) },
   grafico: { gap: espaco(0.5) },
   tabela: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },

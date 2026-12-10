@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { assentarBloco, blocosDasPilhas, iniciarPilhas, type MedidaDoBloco } from '../dominio/pilhasEquilibradas';
+import { assentarBloco, blocosDasPilhas, iniciarPilhas, todosNasPilhas, type MedidaDoBloco } from '../dominio/pilhasEquilibradas';
 
 /** Tempo sem mudar de tamanho para a altura de um bloco valer (a carga troca o esqueleto pelo conteúdo em mais de um quadro). */
 const ESTAVEL_MS = 150;
@@ -17,23 +17,29 @@ const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
  * é a `Alvenaria`). Um bloco só monta quando a pilha dele está decidida e nunca troca de pilha depois de montado (trocar de
  * `View` remontaria o cartão, que buscaria tudo de novo); a exceção é a largura mudar, quando a distribuição é refeita e o
  * bloco que muda de lado remonta. Os blocos sem pilha ainda não aparecem: surgem no fim da sua, sem empurrar nada.
+ * Com todos numa pilha, o último de cada uma recebe `esticar` e cresce até a base da mais alta (09/12, sem faixa vazia
+ * embaixo das colunas): quem desenha o bloco aplica o crescimento ao próprio cartão.
  */
 export function PilhasEquilibradas<K extends string>({ blocos, vao, bloco }: {
   blocos: readonly K[];
   vao: number;
-  bloco: (b: K) => ReactNode;
+  bloco: (b: K, esticar: boolean) => ReactNode;
 }) {
   const [estado, setEstado] = useState(() => iniciarPilhas(blocos, vao));
   // Ajuste na renderização (não efeito): outra lista de blocos (permissão mudou) recomeça a distribuição.
   if (estado.vao !== vao || estado.blocos.join() !== blocos.join()) setEstado(iniciarPilhas(blocos, vao));
   const pilhas = blocosDasPilhas(estado);
+  const esticaOUltimo = todosNasPilhas(estado);
   return (
     <View style={[estilos.pilhas, { gap: vao }]}>
       {(['esquerda', 'direita'] as const).map((lado) => (
         <View key={lado} style={[estilos.pilha, { gap: vao }]}>
-          {pilhas[lado].map((b) => (
-            <MedidorDeBloco key={b} aoAssentar={(medida) => setEstado((e) => assentarBloco(e, b, medida))}>{bloco(b)}</MedidorDeBloco>
-          ))}
+          {pilhas[lado].map((b, i, todos) => {
+            const esticar = esticaOUltimo && i === todos.length - 1;
+            return (
+              <MedidorDeBloco key={b} esticar={esticar} aoAssentar={(medida) => setEstado((e) => assentarBloco(e, b, medida))}>{bloco(b, esticar)}</MedidorDeBloco>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -44,16 +50,21 @@ export function PilhasEquilibradas<K extends string>({ blocos, vao, bloco }: {
  * Diz a altura do bloco quando ela assenta: `ESTAVEL_MS` sem mudar de tamanho e, na web, sem carregamento por dentro (até
  * `TETO_MS` de espera). Na web a medida sai do próprio elemento na hora (o `onLayout` chega um quadro depois).
  * Continua avisando a cada mudança (expandir, Lista/Gráfico): quem decide se a medida muda algo é a regra pura.
+ * Esticado (o último da pilha, 09/12), avisa a largura nova com a última altura natural: a conta dos lados não lê a esticada.
  */
-function MedidorDeBloco({ aoAssentar, children }: { aoAssentar: (medida: MedidaDoBloco) => void; children: ReactNode }) {
+function MedidorDeBloco({ aoAssentar, esticar, children }: { aoAssentar: (medida: MedidaDoBloco) => void; esticar: boolean; children: ReactNode }) {
   const ref = useRef<View>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultima = useRef<MedidaDoBloco | null>(null);
   // Conferências com o bloco ainda carregando: `TETO_MS / ESTAVEL_MS` delas e vale a altura que houver.
   const esperas = useRef(0);
   const avisar = useRef(aoAssentar);
+  const esticado = useRef(esticar);
+  // shortcut: a altura natural fica a de antes de esticar (expandir o último de uma pilha não entra na conta), troque se a redistribuição por largura precisar dela.
+  const natural = useRef<number | null>(null);
   useEffect(() => {
     avisar.current = aoAssentar;
+    esticado.current = esticar;
   });
   useEffect(() => () => {
     if (relogio.current) clearTimeout(relogio.current);
@@ -69,18 +80,21 @@ function MedidorDeBloco({ aoAssentar, children }: { aoAssentar: (medida: MedidaD
     }
     const caixa = no?.getBoundingClientRect();
     const medida = caixa ? { largura: caixa.width, altura: caixa.height } : ultima.current;
-    if (medida) avisar.current(medida);
+    if (!medida) return;
+    if (!esticado.current) natural.current = medida.altura;
+    avisar.current(esticado.current && natural.current !== null ? { largura: medida.largura, altura: natural.current } : medida);
   };
   const aoMedir = (e: LayoutChangeEvent) => {
     ultima.current = { largura: e.nativeEvent.layout.width, altura: e.nativeEvent.layout.height };
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = setTimeout(conferir, ESTAVEL_MS);
   };
-  return <View ref={ref} onLayout={aoMedir}>{children}</View>;
+  return <View ref={ref} onLayout={aoMedir} style={esticar ? estilos.esticar : undefined}>{children}</View>;
 }
 
 const estilos = StyleSheet.create({
-  // As duas alinhadas pelo topo, cada uma com a própria altura (o mesmo arranjo das pilhas do Acompanhamento).
-  pilhas: { flexDirection: 'row', alignItems: 'flex-start' },
+  // As duas alinhadas pelo topo e da altura da mais alta (09/12): o último bloco de cada uma cresce até a base.
+  pilhas: { flexDirection: 'row', alignItems: 'stretch' },
   pilha: { flex: 1, minWidth: 0 },
+  esticar: { flexGrow: 1 },
 });
