@@ -14,7 +14,7 @@ import { logoComoDataUri } from '../../pdf/logo';
 import { documentoDieta, type DadosPdfDieta } from '../../pdf/pdfDieta';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 
@@ -38,6 +38,11 @@ export default function DietaAluno() {
       {/* A explicação vai no ⓘ do cabeçalho, como nas telas do treinador (nunca texto solto abaixo do título). */}
       <Cabecalho titulo="Dieta" descricao="A dieta que o seu treinador publicou, só para consulta." />
       <SeletorPlano rotulo={null} />
+      {/* A dieta em uso é de uma pasta que já não é a atual (o treinador publicou o plano novo sem a dieta): diz isso, em vez
+          de mostrar a dieta antiga como se fosse a do plano novo. Cópia salva antes do campo (`pastaAtual` ausente) não avisa. */}
+      {!escolhida && dados?.dieta?.pastaAtual === false ? (
+        <Alerta tom="atencao" texto="Esta é a dieta do plano anterior. O treinador ainda não publicou a dieta nova." />
+      ) : null}
       {temDieta ? null : agua(false)}
       {escolhida ? (
         escolhida.planos.dieta ? (

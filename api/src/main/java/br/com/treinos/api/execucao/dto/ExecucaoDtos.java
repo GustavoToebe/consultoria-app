@@ -231,7 +231,10 @@ public final class ExecucaoDtos {
     public record MobilidadeAtual(VersaoDetalhe<ConteudoMobilidade> mobilidade, Instant pastaConcluidaEm, boolean pastaAtual) {
     }
 
-    /** {@code dieta} nula = sem plano de dieta publicado. */
-    public record DietaAtual(VersaoDetalhe<ConteudoDieta> dieta) {
+    /**
+     * {@code dieta} nula = sem plano de dieta publicado (aí {@code pastaAtual} é verdadeiro). Pasta como na mobilidade:
+     * {@code pastaAtual} falso = a dieta é de outra pasta que não a atual do aluno (plano anterior, nova ainda não publicada).
+     */
+    public record DietaAtual(VersaoDetalhe<ConteudoDieta> dieta, Instant pastaConcluidaEm, boolean pastaAtual) {
     }
 }

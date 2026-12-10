@@ -122,7 +122,7 @@ import type {
   PaginaDeExercicios,
   ConsumoDoPlano,
   ConsultoriaResponse,
-  ConteudoDieta,
+  DietaAtual,
   MobilidadeAtual,
   ConviteGerado,
   ConvitePublico,
@@ -1326,7 +1326,7 @@ export const planosDaPastaAluno = (id: string) => requisicao<PlanosDaPasta>(`/al
 
 export const mobilidadeAluno = () => requisicao<MobilidadeAtual>('/aluno/mobilidade');
 
-export const dietaAluno = () => requisicao<{ dieta: VersaoDetalhe<ConteudoDieta> | null }>('/aluno/dieta');
+export const dietaAluno = () => requisicao<DietaAtual>('/aluno/dieta');
 
 export const enviarRegistros = (registros: RegistroEnvio[]) =>
   requisicao<LoteResponse>('/aluno/execucoes/lote', { metodo: 'POST', corpo: { registros } });
