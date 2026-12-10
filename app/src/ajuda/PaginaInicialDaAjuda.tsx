@@ -58,11 +58,11 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
         </View>
       </AlvoDeRolagem>
       <Grade colunas={(l) => colunasDasAcoes(l, acoes)} gap={VAO} ultimaLinha="esticar">
-        <Cartao titulo="Tutorial passo a passo" nivel={3}>
+        <Cartao titulo="Tutorial passo a passo" nivel={3} style={estilos.esticado}>
           <Texto variante="suave">{`Passa pelas telas na ordem em que você vai usá-las (${guia.tutorial.length} passos). Dá para sair a qualquer momento.`}</Texto>
           <LinhaDeAcoes><Botao rotulo="Começar o tutorial" Icone={PlayCircle} aoTocar={aoTutorial} /></LinhaDeAcoes>
         </Cartao>
-        <Cartao titulo="Conhecer o menu" nivel={3}>
+        <Cartao titulo="Conhecer o menu" nivel={3} style={estilos.esticado}>
           <Texto variante="suave">Destaca cada item do menu, como no primeiro acesso. Dá para sair a qualquer momento.</Texto>
           <LinhaDeAcoes><Botao rotulo="Conhecer o menu" tipo="secundario" Icone={MousePointerClick} aoTocar={aoConhecerOMenu} /></LinhaDeAcoes>
         </Cartao>
@@ -126,7 +126,7 @@ function CartaoPrimeirosPassosDoTreinador() {
   const noInicio = !!estado && !estado.dispensado && !estado.fechado;
   const motivo = !estado ? 'Conferindo o que ficou salvo neste aparelho.' : noInicio && !voltou ? 'Eles já estão no Início.' : undefined;
   return (
-    <Cartao titulo="Primeiros passos" nivel={3}>
+    <Cartao titulo="Primeiros passos" nivel={3} style={estilos.esticado}>
       <Texto variante="suave">
         No topo do Início, enquanto você monta a consultoria: marca e logo, metodologia, modelos de treino, o primeiro aluno, o acesso dele ao app e o link de inscrição. Cada item abre a tela certa. Se dispensou ou fechou, traga de volta por aqui.
       </Texto>
@@ -148,7 +148,10 @@ const estilos = StyleSheet.create({
   cabeca: { gap: espaco(0.5) },
   tituloDaPagina: { fontSize: 20, lineHeight: 26 },
   textoCorrido: { maxWidth: LARGURA_TEXTO_CORRIDO },
-  assunto: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO, borderWidth: 1 },
+  // Os cartões de uma linha da grade na altura do mais alto (sem faixa vazia, 09/12): o texto mais comprido não deixa os
+  // vizinhos mais baixos.
+  esticado: { flexGrow: 1 },
+  assunto: { flexGrow: 1, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderRadius: RAIO, borderWidth: 1 },
   textoDoAssunto: { flex: 1, minWidth: 0, gap: 2 },
   passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap' },
   textoDoPasso: { flex: 1, minWidth: 220, gap: espaco(0.5) },

@@ -104,7 +104,7 @@ export default function NumerosDoTreinador() {
         ordem é Mês a mês, Equipe hoje, Como contamos. */}
     {temMeses || equipe ? <View onLayout={aoMedir} style={[estilos.colunas, ladoALado ? estilos.ladoALado : null]}>
       {temMeses ? <View style={[estilos.coluna, esquerda]}>
-        <Cartao titulo="Mês a mês" descricao={`Do mês atual para o mais antigo. ${LEGENDA}`}>
+        <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Mês a mês" descricao={`Do mês atual para o mais antigo. ${LEGENDA}`}>
           <Tabela rotulo="Alunos ativos e atualizações de cada mês" larguraMinima={minimoDosMeses} linhas={linhas} chave={m => m.mes} colunas={[
             // O mês que ainda não terminou leva o selo neutro "até hoje" (com ícone, como os selos do estilo novo); o selo
             // desce para a linha de baixo, então a coluna do mês cede espaço a "Atualizações", a palavra mais longa.
@@ -121,7 +121,7 @@ export default function NumerosDoTreinador() {
         </Cartao>
       </View> : null}
       <View style={[estilos.coluna, ladoALado ? estilos.direita : null]}>
-        {equipe ? <Cartao titulo="Equipe hoje" descricao="Situação de hoje, não o histórico mês a mês: alunos ativos de cada membro, com o limite ao lado. Só contagens.">
+        {equipe ? <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Equipe hoje" descricao="Situação de hoje, não o histórico mês a mês: alunos ativos de cada membro, com o limite ao lado. Só contagens.">
           {/* As colunas das tabelas do Financeiro: o nome com flex 2 e mínimo, os números com flex 1 à direita, vão de 24. */}
           <View onLayout={(e) => setLarguraDaEquipe(e.nativeEvent.layout.width)}>
           <Tabela rotulo="Alunos e atualizações de cada membro da equipe" larguraMinima={minimoDaEquipe} vao={VAO} alinharLinhas="topo"
@@ -215,10 +215,11 @@ function AlunosELimite({ linha }: { linha: LinhaDaTabelaDaEquipe }) {
 
 const estilos = StyleSheet.create({
   colunas: { gap: ESPACO_ENTRE, width: '100%' },
-  // Lado a lado cada coluna termina junto com o seu conteúdo (sem esticar até a altura da vizinha): "Como contamos" fica
-  // logo abaixo de "Equipe hoje", sem buraco.
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
+  // Lado a lado as duas colunas ficam na altura da mais alta (sem faixa vazia, 09/12): na mais curta, o cartão da tabela
+  // ("Mês a mês" ou "Equipe hoje") cresce até a base; "Como contamos" continua logo abaixo da "Equipe hoje".
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch' },
   coluna: { gap: ESPACO_ENTRE },
+  esticado: { flexGrow: 1 },
   direita: { flex: 1, minWidth: 0 },
   regras: { gap: espaco(1), maxWidth: LARGURA_FORMULARIO },
   mes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
