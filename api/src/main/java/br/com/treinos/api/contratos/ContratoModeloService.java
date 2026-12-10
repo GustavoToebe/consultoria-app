@@ -125,6 +125,22 @@ public class ContratoModeloService {
         return ImportadorDocxContrato.importar(nomeArquivoOriginal, bytesDocx);
     }
 
+    /**
+     * O formato de um contrato já gerado: HTML só se o modelo é HTML e o texto guardado também parece HTML. A segunda condição
+     * cobre o modelo antigo de texto simples aberto e salvo no editor rico (que grava HTML) depois de gerar. Nulo no PDF (sem modelo).
+     * shortcut: lê o modelo de hoje, então um contrato de texto simples com valor tipo "Ana <b>" cujo modelo virou HTML depois sai
+     * como HTML; gravar o formato no contrato (coluna nova + migration) se isso aparecer.
+     */
+    FormatoDoContrato formatoDo(UUID modeloId, String textoGuardado) {
+        if (modeloId == null) {
+            return null;
+        }
+        return modelos.findById(modeloId)
+                .filter(m -> FormatoDoContrato.doModelo(m.getTexto()) == FormatoDoContrato.HTML)
+                .map(m -> FormatoDoContrato.doModelo(textoGuardado))
+                .orElse(FormatoDoContrato.TEXTO);
+    }
+
     /** O modelo ativo para gerar contrato: de outra consultoria ou inexistente = 404; arquivado = 409. */
     ContratoModelo ativoOuErro(UUID id) {
         ContratoModelo m = modelos.findById(id).orElseThrow(ContratoModeloService::naoEncontrado);

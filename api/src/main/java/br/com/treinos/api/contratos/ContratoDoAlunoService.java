@@ -46,14 +46,17 @@ public class ContratoDoAlunoService {
     private final Auditoria auditoria;
     private final ContratoArquivoRepository arquivos;
     private final RenderizadorPdfContrato renderizadorPdf;
+    private final ContratoModeloService modelos;
 
     public ContratoDoAlunoService(ContratoAlunoRepository contratos, AlunoRepository alunos, Auditoria auditoria,
-                                  ContratoArquivoRepository arquivos, RenderizadorPdfContrato renderizadorPdf) {
+                                  ContratoArquivoRepository arquivos, RenderizadorPdfContrato renderizadorPdf,
+                                  ContratoModeloService modelos) {
         this.arquivos = arquivos;
         this.contratos = contratos;
         this.alunos = alunos;
         this.auditoria = auditoria;
         this.renderizadorPdf = renderizadorPdf;
+        this.modelos = modelos;
     }
 
     /** Os pendentes e os assinados, do mais novo ao mais antigo. */
@@ -141,7 +144,8 @@ public class ContratoDoAlunoService {
                 ? arquivos.findById(c.getId()).map(a -> renderizadorPdf.contarPaginasOuNulo(a.getBytes())).orElse(null)
                 : null;
         return new ContratoDoAlunoDetalhe(c.getId(), c.getTitulo(), c.getOrigem(), c.getSignatario(), c.getSituacao(), c.getPrazoAte(),
-                c.vencido(Instant.now()), c.getGeradoEm(), c.getTexto(), c.getSha256(), paginasPdf, assinatura);
+                c.vencido(Instant.now()), c.getGeradoEm(), c.getTexto(), modelos.formatoDo(c.getModeloId(), c.getTexto()), c.getSha256(),
+                paginasPdf, assinatura);
     }
 
     /** Sem caracteres de controle e no tamanho da coluna; ausente vira vazio (a evidência exige a coluna preenchida). */

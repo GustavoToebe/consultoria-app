@@ -231,6 +231,39 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void formatoVemDoModeloNaPreviaNoDetalheENoAluno() throws Exception {
+        // Nome com "<b>" num modelo de texto simples: o preenchido parece HTML, mas o formato é o do modelo.
+        UUID comSinal = api.criarAluno(admin, "Ana <b> Sinal " + UUID.randomUUID().toString().substring(0, 6));
+        JsonNode simples = modelo();
+        JsonNode previa = api.post("/alunos/" + comSinal + "/contratos/previa", admin, Map.of("modeloId", simples.get("id").asString()), 200);
+        assertThat(previa.get("texto").asString()).contains("<b>");
+        assertThat(previa.get("formato").asString()).isEqualTo("TEXTO");
+
+        JsonNode rico = modelo(admin, "Modelo rico " + UUID.randomUUID(), "<p>" + FRASE_SIGILOSA + " de <strong>{aluno_nome}</strong>.</p>");
+        assertThat(api.post("/alunos/" + aluno + "/contratos/previa", admin, Map.of("modeloId", rico.get("id").asString()), 200)
+                .get("formato").asString()).isEqualTo("HTML");
+
+        for (var caso : Map.of("TEXTO", simples, "HTML", rico).entrySet()) {
+            String esperado = caso.getKey();
+            JsonNode criado = gerar(caso.getValue(), 201);
+            String id = criado.get("id").asString();
+            assertThat(criado.get("formato").asString()).isEqualTo(esperado);
+            assertThat(api.get("/contratos/" + id, admin, 200).get("formato").asString()).isEqualTo(esperado);
+            assertThat(api.get("/aluno/contratos/" + id, loginDoAluno, 200).get("formato").asString()).isEqualTo(esperado);
+        }
+
+        // O modelo de texto simples salvo depois no editor rico (vira HTML) não muda o contrato já gerado dele.
+        String doSimples = gerar(simples, 201).get("id").asString();
+        Map<String, Object> rica = new LinkedHashMap<>();
+        rica.put("nome", simples.get("nome").asString());
+        rica.put("texto", "<p>" + TEXTO + "</p>");
+        rica.put("versao", simples.get("versao").asLong());
+        api.put("/contratos/modelos/" + simples.get("id").asString(), admin, rica, 200);
+        assertThat(api.get("/contratos/" + doSimples, admin, 200).get("formato").asString()).isEqualTo("TEXTO");
+        assertThat(api.get("/aluno/contratos/" + doSimples, loginDoAluno, 200).get("formato").asString()).isEqualTo("TEXTO");
+    }
+
+    @Test
     void campoSemValorNaPreviaEnoGerarE422ComALista() throws Exception {
         UUID semCpf = UUID.fromString(api.post("/alunos", admin, Map.of("nome", "Sem Cpf " + UUID.randomUUID()), 200).get("id").asString());
         JsonNode modelo = modelo();

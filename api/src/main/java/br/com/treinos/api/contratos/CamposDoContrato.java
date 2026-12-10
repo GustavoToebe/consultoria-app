@@ -113,7 +113,7 @@ public final class CamposDoContrato {
      * foi digitado (é o que o sha256 cobre).
      */
     public static String preencher(String texto, Map<Campo, String> valores) {
-        boolean html = SanitizadorHtmlContrato.pareceHtml(texto);
+        boolean html = FormatoDoContrato.doModelo(texto) == FormatoDoContrato.HTML;
         Matcher m = TOKEN.matcher(texto);
         StringBuilder saida = new StringBuilder();
         while (m.find()) {

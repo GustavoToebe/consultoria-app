@@ -27,12 +27,17 @@ class RenderizadorDeTagsTest {
     void tagsDoRetornaSomenteTagsPermitidasParaOTipo() {
         assertThat(CatalogoDeTags.tagsDo(TipoLayout.INTERESSADO))
                 .extracting(CatalogoDeTags.Tag::codigo)
-                .contains("#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#", "#DATA.HOJE#", "#PROPOSTA.PLANO#", "#PROPOSTA.VALOR#")
-                .doesNotContain("#COBRANCA.VALOR#", "#CONTRATO.TITULO#");
+                .containsExactlyInAnyOrder("#PESSOA.NOME#", "#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#", "#PROPOSTA.PLANO#",
+                        "#PROPOSTA.VALOR#");
 
+        // Só o que a tela de parabéns preenche: o resto chegaria cru ao aluno.
         assertThat(CatalogoDeTags.tagsDo(TipoLayout.ANIVERSARIO))
                 .extracting(CatalogoDeTags.Tag::codigo)
-                .contains("#ANIVERSARIO.DIA_MES#", "#PESSOA.PRIMEIRO_NOME#", "#DATA.HOJE#")
+                .containsExactlyInAnyOrder("#ANIVERSARIO.DIA_MES#", "#PESSOA.NOME#", "#PESSOA.PRIMEIRO_NOME#", "#CONSULTORIA.NOME#");
+
+        assertThat(CatalogoDeTags.tagsDo(TipoLayout.COBRANCA))
+                .extracting(CatalogoDeTags.Tag::codigo)
+                .contains("#DATA.HOJE#", "#COBRANCA.VALOR#")
                 .doesNotContain("#PROPOSTA.PLANO#");
 
         assertThat(CatalogoDeTags.tagsDo(null)).isEmpty();

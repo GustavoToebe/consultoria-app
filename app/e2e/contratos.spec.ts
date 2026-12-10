@@ -51,10 +51,10 @@ const PENDENTE = resumo(1);
 const ASSINADO = resumo(2, { titulo: 'Contrato anual', situacao: 'ASSINADO', assinadoEm: '2026-11-21T17:03:09Z' });
 const detalheDe = (r: ContratoResumo): ContratoDetalhe => ({
   ...r, motivoCancelamento: null, texto: r.origem === 'PDF' ? null : 'Contratante: **Aluno Teste**, CPF 529.982.247-25.\n\nPlano Trimestral, valor R$ 997,00.', sha256: HASH,
-  geradoPorNome: TREINADOR.nome, link: null,
+  formato: r.origem === 'PDF' ? null : 'TEXTO', geradoPorNome: TREINADOR.nome, link: null,
   assinatura: r.situacao === 'ASSINADO' ? { assinadoEm: r.assinadoEm!, nome: 'Aluno Teste da Silva', cpf: null, ip: '203.0.113.7', agente: 'Navegador de teste' } : null,
 });
-const PREVIA_OK: PreviaDoContrato = { titulo: 'Prestação de serviço', texto: 'Contratante: **Aluno Teste**.', faltas: [], podeGerar: true };
+const PREVIA_OK: PreviaDoContrato = { titulo: 'Prestação de serviço', texto: 'Contratante: **Aluno Teste**.', formato: 'TEXTO', faltas: [], podeGerar: true };
 
 async function capturar(page: Page, nome: string) {
   const pasta = process.env.CAPTURAS_CONTRATOS;
@@ -765,7 +765,7 @@ const doAluno = (r: ContratoResumo): ContratoDoAlunoResumo => ({
 });
 const detalheDoAluno = (r: ContratoResumo): ContratoDoAlunoDetalhe => {
   const d = detalheDe(r);
-  return { ...doAluno(r), texto: d.texto, sha256: d.sha256, assinatura: d.assinatura ? { assinadoEm: d.assinatura.assinadoEm, nome: d.assinatura.nome } : null };
+  return { ...doAluno(r), texto: d.texto, formato: d.formato, sha256: d.sha256, assinatura: d.assinatura ? { assinadoEm: d.assinatura.assinadoEm, nome: d.assinatura.nome } : null };
 };
 
 async function abrirAluno(page: Page, largura: number, lista: ContratoResumo[], rotas: RespostasApi = {}, caminho = '/aluno') {

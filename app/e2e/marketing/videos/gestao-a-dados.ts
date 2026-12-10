@@ -607,7 +607,7 @@ export function contratoDetalhe(assinado: boolean): ContratoDetalhe {
   return {
     id: CONTRATO_LUCAS_ID, alunoId: ALUNO_LUCAS.id, titulo: PREVIA_MODELO.titulo, origem: 'MODELO', signatario: 'ALUNO',
     situacao: assinado ? 'ASSINADO' : 'PENDENTE', prazoAte: '2026-12-15', vencido: false, contratacaoId: null, geradoEm: GERADO_EM,
-    canceladoEm: null, motivoCancelamento: null, texto: TEXTO_CONTRATO_LUCAS, sha256: SHA, geradoPorNome: TREINADORA_AURORA.nome,
+    canceladoEm: null, motivoCancelamento: null, texto: TEXTO_CONTRATO_LUCAS, formato: 'TEXTO', sha256: SHA, geradoPorNome: TREINADORA_AURORA.nome,
     assinatura: assinado ? { assinadoEm: ASSINADO_EM, nome: ALUNO_LUCAS.nome, cpf: null, ip: '', agente: '' } : null,
     versao: assinado ? 2 : 1, grupoId: null, link: null,
   };
@@ -617,7 +617,7 @@ export function contratoDoAluno(assinado: boolean): ContratoDoAlunoDetalhe {
   return {
     id: CONTRATO_LUCAS_ID, titulo: PREVIA_MODELO.titulo, origem: 'MODELO', signatario: 'ALUNO',
     situacao: assinado ? 'ASSINADO' : 'PENDENTE', prazoAte: '2026-12-15', vencido: false, geradoEm: GERADO_EM, texto: TEXTO_CONTRATO_LUCAS,
-    sha256: SHA, assinatura: assinado ? { assinadoEm: ASSINADO_EM, nome: ALUNO_LUCAS.nome } : null,
+    formato: 'TEXTO', sha256: SHA, assinatura: assinado ? { assinadoEm: ASSINADO_EM, nome: ALUNO_LUCAS.nome } : null,
   };
 }
 

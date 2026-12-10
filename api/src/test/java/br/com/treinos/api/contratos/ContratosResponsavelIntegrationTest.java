@@ -306,6 +306,7 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
         assertThat(aberto.get("origem").asString()).isEqualTo("MODELO");
         assertThat(aberto.get("temArquivo").asBoolean()).isFalse();
         assertThat(aberto.get("texto").asString()).contains(FRASE_SIGILOSA).contains(nomeDoAluno);
+        assertThat(aberto.get("formato").asString()).isEqualTo("TEXTO");
         assertThat(aberto.get("sha256").asString()).isEqualTo(sha);
 
         // Assinar: o servidor grava o CPF do cadastro, a declaração e as evidências, sem conta e sem o link.
