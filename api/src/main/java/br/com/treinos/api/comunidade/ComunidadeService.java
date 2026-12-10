@@ -11,6 +11,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.LinksExternos;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -47,6 +48,7 @@ public class ComunidadeService {
     private final ComunidadeMuralReacaoRepository muralReacoes;
     private final ComunidadeMuralComentarioRepository muralComentarios;
     private final ConquistaAlunoRepository conquistas;
+    private final ConquistaGravacao gravacao;
     private final AlunoRepository alunos;
     private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
@@ -67,6 +69,7 @@ public class ComunidadeService {
                              ComunidadeMuralReacaoRepository muralReacoes,
                              ComunidadeMuralComentarioRepository muralComentarios,
                              ConquistaAlunoRepository conquistas,
+                             ConquistaGravacao gravacao,
                              AlunoRepository alunos,
                              SessaoConcluidaRepository sessoes,
                              UsuarioRepository usuarios,
@@ -89,6 +92,7 @@ public class ComunidadeService {
         this.muralReacoes = muralReacoes;
         this.muralComentarios = muralComentarios;
         this.conquistas = conquistas;
+        this.gravacao = gravacao;
         this.alunos = alunos;
         this.sessoes = sessoes;
         this.usuarios = usuarios;
@@ -569,8 +573,9 @@ public class ComunidadeService {
     }
 
     private void desbloquear(UUID alunoId, TipoConquista t) {
+        // O exists poupa a escrita no caminho comum (já ganha); o insert idempotente cobre a corrida entre requisições do mesmo aluno.
         if (!conquistas.existsByAlunoIdAndTipo(alunoId, t.name())) {
-            conquistas.saveAndFlush(new ConquistaAluno(alunoId, t.name(), t.titulo(), t.descricao(), t.icone()));
+            gravacao.desbloquear(TenantContext.get(), alunoId, t);
         }
     }
 

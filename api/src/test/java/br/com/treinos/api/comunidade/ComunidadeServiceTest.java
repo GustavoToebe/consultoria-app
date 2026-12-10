@@ -34,6 +34,7 @@ class ComunidadeServiceTest {
     @Mock private ComunidadeMuralReacaoRepository muralReacoes;
     @Mock private ComunidadeMuralComentarioRepository muralComentarios;
     @Mock private ConquistaAlunoRepository conquistas;
+    @Mock private ConquistaGravacao gravacao;
     @Mock private AlunoRepository alunos;
     @Mock private SessaoConcluidaRepository sessoes;
     @Mock private UsuarioRepository usuarios;
@@ -56,7 +57,7 @@ class ComunidadeServiceTest {
     @BeforeEach
     void setUp() {
         service = new ComunidadeService(aulas, aulaComentarios, muralPosts, muralReacoes, muralComentarios,
-                conquistas, alunos, sessoes, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas, xp,
+                conquistas, gravacao, alunos, sessoes, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas, xp,
                 new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists);
         eu = new UsuarioAutenticado(usuarioId, consultoriaId, "ALUNO", alunoId);
     }
@@ -213,7 +214,7 @@ class ComunidadeServiceTest {
         RankingResponse r = service.obterRanking(alunoId);
 
         assertThat(r).isEqualTo(new RankingResponse(3, 7, 70, 9, 3, 230, 30, 70));
-        verify(conquistas).saveAndFlush(argThat(c -> c.getTipo().equals("PRIMEIRO_TREINO")));
+        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.PRIMEIRO_TREINO));
     }
 
     @Test
@@ -223,8 +224,8 @@ class ComunidadeServiceTest {
 
         service.avaliarConquistas(alunoId);
 
-        verify(conquistas).saveAndFlush(argThat(c -> c.getTipo().equals("PRIMEIRO_TREINO")));
-        verify(conquistas).saveAndFlush(argThat(c -> c.getTipo().equals("TREINOS_10")));
+        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.PRIMEIRO_TREINO));
+        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.TREINOS_10));
     }
 
     @Test
