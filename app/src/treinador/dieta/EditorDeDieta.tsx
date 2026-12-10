@@ -326,7 +326,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           {refs.length === 0 && !duas ? vazio : null}
           {duas ? (
             <View style={estilos.colunas} onLayout={(e) => setLinhaDasColunas(Math.round(e.nativeEvent.layout.width))}>
-              <View style={estilos.lista}>
+              {/* A lista gruda abaixo da barra com a altura do conteúdo (09/12, sem faixa vazia embaixo dela), como o total. */}
+              <FixoAbaixoDaBarra rola style={estilos.lista} testID="coluna-lista-dieta">
                 {refs.length === 0 ? vazio : (
                   <ListaDeRefeicoes refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
                     aoSoltar={(de, para) => {
@@ -338,7 +339,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                 {adicionar}
                 <ListaDosComplementos conteudo={c} veErgogenicos={veErgogenicos} escolhida={escolhaAtual.tipo === 'complemento' ? escolhaAtual.aba : null}
                   aoEscolher={(aba) => { setEscolha({ tipo: 'complemento', aba }); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
-              </View>
+              </FixoAbaixoDaBarra>
               <View style={estilos.inspetor} nativeID={ID_DO_INSPETOR}>
                 {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? (
                   <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
@@ -472,6 +473,9 @@ interface OndeDesfazer {
   secao?: 'complementos' | 'variacoes';
 }
 
+/** O anel de foco do `global.css` (2 px a 2 px do controle), que a coluna que rola por dentro cortaria. */
+const FOLGA_DO_FOCO = 4;
+
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
   // Lista (mestre) estreita: o inspetor fica com o resto (a opção aberta, em abas desde 19/11, tem uns 668 px em 1280 com o menu aberto).
@@ -480,7 +484,9 @@ const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   // 248 px de base (20/11 era 260, antes 280: a tabela de alimentos aparece em 1280 com o menu aberto; 25/11, a coluna
   // "Fibras (g)" numa linha só pediu mais 14 px); quase não cresce: a sobra vai à refeição.
-  lista: { flexGrow: 1, flexShrink: 0, flexBasis: 248, maxWidth: 400, gap: espaco(2) },
+  // Não estica até a linha (precisa ser mais baixa que ela para grudar ao rolar). A folga de 4 px, com a margem negativa
+  // (a coluna fica no mesmo lugar), deixa o anel de foco do `global.css` inteiro dentro da rolagem por dentro.
+  lista: { flexGrow: 1, flexShrink: 0, flexBasis: 248 + 2 * FOLGA_DO_FOCO, maxWidth: 400 + 2 * FOLGA_DO_FOCO, gap: espaco(2), alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
   itens: { gap: espaco(1) },
   // Os complementos são outro grupo do índice: o dobro do vão entre os itens acima deles.
   complementos: { gap: espaco(1), marginTop: espaco(1) },

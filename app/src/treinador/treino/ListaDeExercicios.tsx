@@ -11,6 +11,7 @@ import { blocoSemDescanso, TEXTO_FALTA_DESCANSO } from '../../dominio/pontosPara
 import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
+import { FixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { AdicionarProximoExercicio } from './CartaoSessao';
 import { estadoDoExercicio, type EstadoDoExercicio } from './estadoDoExercicio';
 
@@ -20,6 +21,8 @@ import { estadoDoExercicio, type EstadoDoExercicio } from './estadoDoExercicio';
  * num notebook de 1280 px a lista encolhe e o inspetor mantém Séries, Repetições e Descanso lado a lado (N23, 08/11).
  */
 const LARGURA_MINIMA_DA_LISTA = espaco(30);
+/** O anel de foco do `global.css` (2 px a 2 px do controle): a coluna rola por dentro e cortaria o que passa da borda. */
+const FOLGA_DO_FOCO = 4;
 
 interface Props {
   /** Os itens (`ItemDaListaDeExercicios`), com os grupos de exercícios (`GrupoNaLista`: linha do grupo e os membros embaixo). */
@@ -33,14 +36,16 @@ interface Props {
  * Coluna da esquerda do editor de treino (mestre): o título "Exercícios · N", um item por exercício da sessão e o bloco
  * tracejado "Adicionar próximo exercício" (com o "Criar grupo"). O exercício escolhido abre no inspetor, à direita. A
  * sessão vazia nem chega aqui (convite "Monte esta sessão", 10/11).
+ * Na web a coluna gruda abaixo da barra ao rolar, com a altura do conteúdo, e rola por dentro se passar da janela (09/12,
+ * sem faixa vazia: antes ela acabava centenas de px antes do inspetor, que é mais alto; agora acompanha o exercício aberto).
  */
 export function ListaDeExercicios({ children, adicionar, total }: Props) {
   return (
-    <View style={estilos.coluna}>
+    <FixoAbaixoDaBarra rola style={estilos.coluna}>
       {total != null ? <Texto variante="rotulo" nivel={3} numerico>{`Exercícios · ${total}`}</Texto> : null}
       <View style={estilos.itens} role="group" accessibilityLabel="Exercícios da sessão">{children}</View>
       <AdicionarProximoExercicio {...adicionar} />
-    </View>
+    </FixoAbaixoDaBarra>
   );
 }
 
@@ -95,6 +100,10 @@ export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, 
 }
 
 const estilos = StyleSheet.create({
-  coluna: { flexBasis: '30%', minWidth: LARGURA_MINIMA_DA_LISTA, maxWidth: LARGURA_DA_LISTA_DO_TREINO, flexShrink: 0, gap: espaco(1.5) },
+  // A folga de 4 px (com a margem negativa, a coluna fica no mesmo lugar) deixa o anel de foco inteiro dentro da rolagem.
+  coluna: {
+    flexBasis: '30%', minWidth: LARGURA_MINIMA_DA_LISTA + 2 * FOLGA_DO_FOCO, maxWidth: LARGURA_DA_LISTA_DO_TREINO + 2 * FOLGA_DO_FOCO, flexShrink: 0, alignSelf: 'flex-start',
+    gap: espaco(1.5), padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO,
+  },
   itens: { gap: espaco(1) },
 });

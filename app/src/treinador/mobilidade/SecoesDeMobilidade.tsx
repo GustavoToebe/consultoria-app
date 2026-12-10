@@ -23,7 +23,6 @@ import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
-import { FOLGA_DO_BOTAO } from '../../ui/folgaDoBotao';
 import { Texto } from '../../ui/Texto';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
@@ -91,12 +90,13 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [desfazer, setDesfazer] = useState<DesfazerDaTela | null>(null);
   const duas = useDuasColunas();
   const tres = useTresColunas();
-  // Web: o índice e o Resumo grudam abaixo da barra ao rolar com a altura da área visível inteira (não só como máximo),
-  // como o índice e a prévia do questionário: as duas colunas terminam juntas, na base da janela, e rolam por dentro.
+  // Web: o índice, o Resumo e a prévia grudam abaixo da barra ao rolar, com a altura do conteúdo, e rolam por dentro.
   const fixo = useFixoAbaixoDaBarra();
-  // A altura desconta a folga do botão de voltar ao topo (`FOLGA_DO_BOTAO`, no fim da rolagem), como no detalhe da
-  // auditoria: no fim da página o `sticky` não passa do fim da linha, e uma coluna mais alta que isso subia sob a barra.
-  const colunaCheia = fixo && typeof fixo.maxHeight === 'number' ? [fixo, { height: fixo.maxHeight + espaco(2) - FOLGA_DO_BOTAO }] : null;
+  // Sem faixa vazia (09/12): a coluna do editor manda na altura da linha. Antes o índice tinha a altura da janela inteira
+  // (e a prévia do celular, alta, também), e com uma seção curta o editor acabava centenas de px antes deles. Agora cada
+  // coluna que gruda vai no máximo até a altura do editor (ou da janela, o que for menor) e rola por dentro.
+  const [alturaDoEditor, setAlturaDoEditor] = useState<number | null>(null);
+  const teto = fixo && typeof fixo.maxHeight === 'number' && alturaDoEditor ? { maxHeight: Math.min(fixo.maxHeight, alturaDoEditor) } : null;
   const { rolarAte } = useRolagem();
   const web = Platform.OS === 'web';
   // Ultralarga: índice + Resumo | seção | prévia do aluno ao vivo (`previaAoVivoNaLinha`), pela largura medida da linha.
@@ -104,7 +104,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [larguraDaLinha, setLarguraDaLinha] = useState<number | null>(null);
   const aoVivo = previaAoVivoNaLinha(larguraDaLinha, tres);
   // A coluna que gruda abaixo da barra e rola por dentro quando passa da janela (o Resumo, o índice com o Resumo, a prévia).
-  const colunaQueRola = [fixo, fixo ? ROLA_POR_DENTRO : null];
+  const colunaQueRola = [fixo, fixo ? ROLA_POR_DENTRO : null, teto];
   // Seção do editor; a que sumiu (removida, modelo recarregado) cai na primeira.
   const [escolhidaUid, setEscolhidaUid] = useState<string | null>(null);
   // Seção que espera o "Excluir seção" confirmado (só a que tem itens pergunta).
@@ -282,9 +282,9 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
         </View>
       ) : (
         <IndiceDeSecoes key="indice" itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
-          aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, colunaCheia]} />
+          aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, fixo, teto]} />
       )}
-      <View key="editor" style={estilos.editor}>
+      <View key="editor" style={estilos.editor} onLayout={(e) => setAlturaDoEditor(Math.round(e.nativeEvent.layout.height))}>
         {linhaDoSobre}
         <View style={estilos.listaNoEditor}>
           {cabecalhoDaLista}

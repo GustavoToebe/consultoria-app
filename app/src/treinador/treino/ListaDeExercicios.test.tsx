@@ -13,6 +13,8 @@ jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
 jest.mock('./CartaoSessao', () => ({ AdicionarProximoExercicio: () => null }));
+// A coluna que gruda abaixo da barra (web) é uma `View` comum aqui.
+jest.mock('../plano/TelaDoEditor', () => ({ FixoAbaixoDaBarra: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children) }));
 // O item visual é do editor (peça compartilhada): aqui só importam as props que a lista monta.
 jest.mock('../plano/ItemDaListaDoEditor', () => ({
   ItemDaListaDoEditor: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: 'item', ...p }),
