@@ -70,11 +70,14 @@ function ehOrigemPwa(): boolean {
   return protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1';
 }
 
+// Com a barra de título do app (Window Controls Overlay, PC) o modo é outro, mas o app continua instalado.
+const MODO_INSTALADO = '(display-mode: standalone), (display-mode: window-controls-overlay)';
+
 function estaInstalado(): boolean {
   if (typeof window === 'undefined') return false;
   const modoStandalone =
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(display-mode: standalone)').matches;
+    window.matchMedia(MODO_INSTALADO).matches;
   const navIos = window.navigator as Navigator & { standalone?: boolean };
   return Boolean(modoStandalone || navIos?.standalone === true);
 }
@@ -142,7 +145,7 @@ export function iniciarPwaWeb(): () => void {
 
   const mediaStandalone =
     typeof window.matchMedia === 'function'
-      ? window.matchMedia('(display-mode: standalone)')
+      ? window.matchMedia(MODO_INSTALADO)
       : null;
 
   const aoMudarDisplayMode = () => {
@@ -310,4 +313,40 @@ export function sincronizarThemeColorWeb(corHex: string): void {
   } catch {
     // Ambiente sem DOM completo.
   }
+}
+
+interface BarraDeTituloDoNavegador extends EventTarget {
+  visible: boolean;
+  getTitlebarAreaRect: () => DOMRect;
+}
+
+function barraDeTituloDoNavegador(): BarraDeTituloDoNavegador | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { windowControlsOverlay?: BarraDeTituloDoNavegador }).windowControlsOverlay;
+}
+
+function alturaDaBarraDeTitulo(): number {
+  const barra = barraDeTituloDoNavegador();
+  return barra?.visible ? Math.round(barra.getTitlebarAreaRect().height) : 0;
+}
+
+function assinarBarraDeTitulo(aviso: () => void): () => void {
+  const barra = barraDeTituloDoNavegador();
+  if (!barra) return () => undefined;
+  const modo = typeof window.matchMedia === 'function' ? window.matchMedia('(display-mode: window-controls-overlay)') : null;
+  // `geometrychange` vem ao recolher/abrir a barra e ao redimensionar a janela; o modo de exibição, por garantia.
+  barra.addEventListener('geometrychange', aviso);
+  modo?.addEventListener?.('change', aviso);
+  return () => {
+    barra.removeEventListener('geometrychange', aviso);
+    modo?.removeEventListener?.('change', aviso);
+  };
+}
+
+/**
+ * Altura da barra de título que o PWA instalado no PC ocupa (Window Controls Overlay do Chrome/Edge); 0 em todo o resto
+ * (aba do navegador, celular, barra recolhida pela pessoa).
+ */
+export function useAlturaDaBarraDeTitulo(): number {
+  return useSyncExternalStore(assinarBarraDeTitulo, alturaDaBarraDeTitulo, () => 0);
 }
