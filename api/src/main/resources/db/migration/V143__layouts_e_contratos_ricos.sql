@@ -160,7 +160,7 @@ begin
    ('Boas-vindas', 'INTERESSADO',
     'Que bom ter você com a gente, #PESSOA.PRIMEIRO_NOME#! Nos próximos passos você recebe o acesso ao app da #CONSULTORIA.NOME#.', false),
    ('Boas-vindas e acesso', 'BOAS_VINDAS_ACESSO',
-    'Oi, #PESSOA.PRIMEIRO_NOME#! Seu acesso ao app da #CONSULTORIA.NOME# está liberado em #LINK.APP# com o e-mail #PESSOA.EMAIL#.', true),
+    'Oi, #PESSOA.PRIMEIRO_NOME#! Seu acesso ao app da #CONSULTORIA.NOME# está liberado. Para entrar: abra #LINK.APP#, digite o e-mail #PESSOA.EMAIL# e toque em receber o código. Enviamos um código de 6 dígitos para esse e-mail; é só digitá-lo no app. Não precisa criar senha.', true),
    ('Convite da anamnese', 'ANAMNESE',
     'Oi, #PESSOA.PRIMEIRO_NOME#! Para montar o seu acompanhamento na #CONSULTORIA.NOME#, responda a anamnese por este link: #LINK.ANAMNESE#', true),
    ('Assinatura de contrato', 'CONTRATO',
