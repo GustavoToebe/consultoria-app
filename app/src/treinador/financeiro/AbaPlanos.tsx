@@ -70,7 +70,7 @@ export function AbaPlanos({ podeAlterar }: { podeAlterar: boolean }) {
       {dados && dados.length > 0 ? (
         <Cartao descricao={`${dados.length} ${dados.length === 1 ? 'plano' : 'planos'}. Toque no plano para ${podeAlterar ? 'editar' : 'ver os detalhes'}.`}>
           {/* Grade de cartões (financeiro em tela larga, 23/11): o espaço extra vira coluna, de 1 a 6 pela régua; com mais de
-              uma linha, as linhas equilibram e esticam (09/12). A medida daqui é a mesma da `Grade` (a largura toda do cartão). */}
+              uma linha, as linhas equilibram e esticam só até 520 px por cartão (09/12, 10/12). A medida daqui é a mesma da `Grade` (a largura toda do cartão). */}
           <View onLayout={aoMedirGrade}>
             <Grade gap={espaco(2)} colunas={(largura) => colunasDosPlanos(largura, dados.length)} ultimaLinha={ultimaLinhaDosPlanos(larguraDaGrade, dados.length)}>
               {dados.map((p) => <CartaoDoPlano key={p.id} plano={p} kiwify={kiwifyHabilitada} aoAbrir={() => setAberto(p)} />)}
