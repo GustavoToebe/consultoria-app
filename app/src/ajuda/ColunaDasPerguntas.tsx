@@ -16,11 +16,13 @@ const idDaPergunta = (id: string) => `ajuda-pergunta-${id}`;
  * `aria-expanded`), fechadas; a coluna fica parada ao rolar e rola por dentro. Com busca (`achadas`), só as que casam, já
  * abertas para mostrar a resposta; `pedida` (`?secao=perguntas&topico=`) abre e traz à vista aquela pergunta.
  */
-export function ColunaDasPerguntas({ artigo, largura, achadas, pedida }: {
+export function ColunaDasPerguntas({ artigo, largura, achadas, pedida, teto }: {
   artigo: Artigo; largura: number; achadas: ReadonlySet<string> | null; pedida: string | null;
+  /** Altura da coluna principal (`useFixo`). */
+  teto?: number;
 }) {
   const { cores } = useTema();
-  const fixo = useFixo();
+  const fixo = useFixo(teto);
   const visiveis = achadas ? artigo.topicos.filter((t) => achadas.has(t.id)) : artigo.topicos;
   const total = artigo.topicos.length;
 
