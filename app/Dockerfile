@@ -18,7 +18,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 # Sem EXPO_PUBLIC_API_URL: na web servida pelo Caddy a API é a mesma origem (/api).
-RUN npx expo export --platform web
+RUN npm run export:web && node scripts/pos-export-pwa.mjs
 
 FROM caddy:2-alpine
 # A imagem base ainda traz brotli-libs 1.2.0-r0 (CVE-2026-111497), curl/libcurl 8.22.0-r0 (CVE-2026-92392) e libcrypto3/libssl3

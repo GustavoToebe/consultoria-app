@@ -10,9 +10,9 @@ const contexto = (permissoes: string[], extra: Partial<Omit<ContextoDaFicha, 'po
 const TUDO = ['ALUNO_LER', 'ALUNO_SENSIVEL_LER', 'ATUALIZACAO_LER', 'REGISTRO_LER', 'TREINO_LER', 'ANAMNESE_LER', 'FINANCEIRO_LER'];
 
 describe('abas da ficha', () => {
-  it('as cinco abas, na ordem, com rótulo', () => {
-    expect(ABAS_DA_FICHA.map((a) => a.valor)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'ficha']);
-    expect(ABAS_DA_FICHA.map((a) => a.rotulo)).toEqual(['Resumo', 'Planos', 'Acompanhamento', 'Evolução', 'Ficha do aluno']);
+  it('as seis abas, na ordem, com rótulo', () => {
+    expect(ABAS_DA_FICHA.map((a) => a.valor)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'contratos', 'ficha']);
+    expect(ABAS_DA_FICHA.map((a) => a.rotulo)).toEqual(['Resumo', 'Planos', 'Acompanhamento', 'Evolução', 'Contratos', 'Ficha do aluno']);
   });
 
   it('só com ALUNO_LER: Resumo, Planos e Ficha (Acompanhamento e Evolução somem sem bloco permitido)', () => {
@@ -70,15 +70,17 @@ describe('abas da ficha', () => {
     expect(abasVisiveis(contexto([]))).toEqual(['resumo', 'planos', 'ficha']);
   });
 
-  it('contratos pedem a chave ligada e CONTRATO_LER, na aba Ficha logo depois do plano contratado', () => {
+  it('contratos pedem a chave ligada e CONTRATO_LER, na aba própria Contratos (fora da aba Ficha)', () => {
     expect(blocoVisivel('contratos', contexto(['CONTRATO_LER']))).toBe(false);
     expect(blocoVisivel('contratos', contexto([], { contratosHabilitados: true }))).toBe(false);
     expect(blocoVisivel('contratos', contexto(['CONTRATO_LER'], { contratosHabilitados: true }))).toBe(true);
     expect(blocoVisivel('contratos', contexto(['CONTRATO_LER'], { contratosHabilitados: false }))).toBe(false);
     const c = contexto([...TUDO, 'CONTRATO_LER'], { pagamentosHabilitados: true, contratosHabilitados: true });
-    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'contratos', 'anamnese', 'lesoes']);
+    expect(blocosDaAba('contratos', c)).toEqual(['contratos']);
+    expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'anamnese', 'lesoes']);
+    expect(abasVisiveis(c)).toContain('contratos');
     // Não depende do financeiro: o contrato do aluno existe sem plano contratado.
-    expect(blocosDaAba('ficha', contexto(['CONTRATO_LER'], { contratosHabilitados: true }))).toEqual(['dadosDoAluno', 'acessoAoApp', 'contratos']);
+    expect(blocosDaAba('contratos', contexto(['CONTRATO_LER'], { contratosHabilitados: true }))).toEqual(['contratos']);
   });
 
   it('com tudo liberado as cinco abas aparecem e cada bloco cai na aba da decisão 1', () => {

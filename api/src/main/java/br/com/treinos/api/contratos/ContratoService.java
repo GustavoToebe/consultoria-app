@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -15,6 +16,7 @@ import br.com.treinos.api.contratos.ContratoAluno.Signatario;
 import br.com.treinos.api.contratos.ContratoAluno.Situacao;
 import br.com.treinos.api.contratos.ContratoDtos.Assinatura;
 import br.com.treinos.api.contratos.ContratoDtos.CancelarRequest;
+import br.com.treinos.api.contratos.ContratoDtos.ContratoConsultoriaResumo;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoDetalhe;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoExportado;
 import br.com.treinos.api.contratos.ContratoDtos.ContratoResumo;
@@ -29,6 +31,7 @@ import br.com.treinos.api.pagamentos.PagamentosProperties;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -45,9 +48,14 @@ import java.time.Period;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Contrato digital, lado da equipe (D1 a D23): gerar pelo modelo (que já é o envio, D23), prévia, ler, cancelar e prorrogar. O texto
@@ -58,7 +66,7 @@ import java.util.function.Function;
 public class ContratoService {
 
     static final int TITULO_MAXIMO = 120;
-    static final int TEXTO_PREENCHIDO_MAXIMO = 100_000;
+    static final int TEXTO_PREENCHIDO_MAXIMO = 200_000;
     static final int MOTIVO_MAXIMO = 300;
     static final int PRORROGAR_MAXIMO_DIAS = 60;
     /** 900 KB: o teto da coluna ({@code ck_contrato_arquivo_bytes}); o corpo da API tem 1 MiB. */
@@ -68,20 +76,25 @@ public class ContratoService {
     private final ContratoArquivoRepository arquivos;
     private final ContratoModeloService modelos;
     private final PreenchimentoDoContrato preenchimento;
+    private final RenderizadorPdfContrato renderizadorPdf;
     private final AlunoRepository alunos;
+    private final AlunosDoEscopo alunosDoEscopo;
     private final ConsultoriaRepository consultorias;
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
     private final PagamentosProperties pagamentos;
 
     public ContratoService(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, ContratoModeloService modelos,
-                           PreenchimentoDoContrato preenchimento, AlunoRepository alunos, ConsultoriaRepository consultorias,
+                           PreenchimentoDoContrato preenchimento, RenderizadorPdfContrato renderizadorPdf,
+                           AlunoRepository alunos, AlunosDoEscopo alunosDoEscopo, ConsultoriaRepository consultorias,
                            UsuarioRepository usuarios, Auditoria auditoria, PagamentosProperties pagamentos) {
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.modelos = modelos;
         this.preenchimento = preenchimento;
+        this.renderizadorPdf = renderizadorPdf;
         this.alunos = alunos;
+        this.alunosDoEscopo = alunosDoEscopo;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
         this.auditoria = auditoria;
@@ -114,7 +127,7 @@ public class ContratoService {
             exigirSemFaltas(juntar(p.resultado().faltas(), faltasDoResponsavel(aluno, quem)));
             String texto = TextoDoContrato.normalizar(p.texto());
             if (texto.length() > TEXTO_PREENCHIDO_MAXIMO) {
-                throw invalido("texto", "O contrato preenchido passa de 100.000 caracteres. Encurte o modelo.");
+                throw invalido("texto", "O contrato preenchido passa de 200.000 caracteres. Encurte o modelo.");
             }
             return new Montado(r.contratacaoId(), Origem.MODELO, p.modeloId(), p.titulo(), texto, TextoDoContrato.sha256(texto),
                     prazoAte(p.prazoDias()), quem);
@@ -148,6 +161,7 @@ public class ContratoService {
             if (!problemas.isEmpty()) {
                 throw new ValidacaoException("Confira os dados do contrato.", "CONTRATO_INVALIDO", problemas);
             }
+            // Páginas, senha e legibilidade não recusam o upload: só tiram a visualização embutida (paginasPdf nulo no detalhe).
             if (r.contratacaoId() != null) {
                 preenchimento.exigirContratacao(aluno, r.contratacaoId());
             }
@@ -173,6 +187,14 @@ public class ContratoService {
             throw contratoNaoEncontrado();
         }
         return arquivos.findById(c.getId()).map(ContratoArquivo::getBytes).orElseThrow(ContratoService::contratoNaoEncontrado);
+    }
+
+    /**
+     * Página do PDF renderizada em PNG para leitura embutida no app. Sem transação de propósito: cada consulta tem a sua, e a espera
+     * pela vaga e a renderização não seguram conexão do banco.
+     */
+    public byte[] paginaPdf(UUID id, int pagina) {
+        return renderizadorPdf.renderizarPagina(arquivo(id), pagina);
     }
 
     /**
@@ -370,6 +392,45 @@ public class ContratoService {
 
     // ---- ler ----
 
+    /**
+     * Visão geral de contratos da consultoria ({@code Negócio › Contratos}), isolada por {@code @TenantId}, pela projeção sem o
+     * texto do contrato (até 200 mil caracteres cada). Ordena {@code PENDENTE} primeiro (menor {@code prazoAte} primeiro, nulos por
+     * último), depois {@code geradoEm DESC}.
+     */
+    @Transactional(readOnly = true)
+    public List<ContratoConsultoriaResumo> listarDaConsultoria(Situacao situacao, String busca) {
+        List<ContratoAlunoRepository.Listado> lista = situacao == null ? contratos.listarSemTexto() : contratos.listarSemTexto(situacao);
+        if (lista.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> alunoIds = lista.stream().map(ContratoAlunoRepository.Listado::getAlunoId).collect(Collectors.toSet());
+        Set<UUID> visiveis = alunosDoEscopo.alcancaveis(alunoIds);
+        if (visiveis.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, String> nomesPorAluno = new HashMap<>();
+        for (Aluno a : alunos.findAllById(visiveis)) {
+            nomesPorAluno.put(a.getId(), a.getNome());
+        }
+        String termo = busca == null ? "" : Buscas.semAcento(busca);
+        Comparator<ContratoAlunoRepository.Listado> ordem = Comparator
+                .comparingInt((ContratoAlunoRepository.Listado c) -> c.getSituacao() == Situacao.PENDENTE ? 0 : 1)
+                .thenComparing(c -> c.getSituacao() == Situacao.PENDENTE ? c.getPrazoAte() : null,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ContratoAlunoRepository.Listado::getGeradoEm, Comparator.reverseOrder())
+                .thenComparing(ContratoAlunoRepository.Listado::getId, Comparator.reverseOrder());
+        return lista.stream()
+                .filter(c -> visiveis.contains(c.getAlunoId()))
+                .filter(c -> termo.isEmpty()
+                        || Buscas.semAcento(nomesPorAluno.getOrDefault(c.getAlunoId(), "")).contains(termo)
+                        || Buscas.semAcento(c.getTitulo()).contains(termo))
+                .sorted(ordem)
+                .map(c -> new ContratoConsultoriaResumo(c.getId(), c.getAlunoId(),
+                        nomesPorAluno.getOrDefault(c.getAlunoId(), ""), c.getTitulo(), c.getOrigem(),
+                        c.getSignatario(), c.getSituacao(), c.getGeradoEm(), c.getPrazoAte(), c.getAssinadoEm()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<ContratoResumo> listar(UUID alunoId) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(ContratoService::alunoNaoEncontrado);
@@ -517,9 +578,12 @@ public class ContratoService {
     /** {@code link} já pronto: o gerar passa o que tem o código; as leituras passam o link sem código. */
     private ContratoDetalhe detalhe(ContratoAluno c, LinkDoContrato link) {
         String geradoPor = c.getGeradoPor() == null ? null : usuarios.findById(c.getGeradoPor()).map(Usuario::getNome).orElse(null);
+        Integer paginasPdf = c.getOrigem() == Origem.PDF
+                ? arquivos.findById(c.getId()).map(a -> renderizadorPdf.contarPaginasOuNulo(a.getBytes())).orElse(null)
+                : null;
         return new ContratoDetalhe(c.getId(), c.getAlunoId(), c.getGrupoId(), c.getTitulo(), c.getOrigem(), c.getSignatario(),
                 c.getSituacao(), c.getPrazoAte(), c.vencido(Instant.now()), c.getContratacaoId(), c.getGeradoEm(), c.getCanceladoEm(),
-                c.getMotivoCancelamento(), c.getTexto(), c.getSha256(), geradoPor, assinatura(c), link, c.getVersao());
+                c.getMotivoCancelamento(), c.getTexto(), c.getSha256(), paginasPdf, geradoPor, assinatura(c), link, c.getVersao());
     }
 
     /**

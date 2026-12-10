@@ -51,10 +51,15 @@
 		encode zstd gzip
 		try_files {path} /index.html
 		file_server
-		# Arquivos com hash no nome podem ficar em cache; o index.html nunca.
-		@hash path *.js *.css *.woff2 *.ttf
+		# Arquivos com hash no nome podem ficar em cache; /sw.js, /manifest.json e index.html nunca.
+		@hash {
+			path *.js *.css *.woff2 *.ttf
+			not path /sw.js
+		}
+		@sw path /sw.js
 		@resto not path *.js *.css *.woff2 *.ttf
 		header @hash Cache-Control "public, max-age=31536000, immutable"
+		header @sw Cache-Control "no-cache"
 		header @resto Cache-Control "no-cache"
 	}
 }

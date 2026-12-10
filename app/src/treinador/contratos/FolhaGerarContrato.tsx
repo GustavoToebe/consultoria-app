@@ -12,7 +12,7 @@ import { tamanhoParaTela } from '../../dominio/assistenteDaImportacao';
 import { listarContratacoesDoAluno } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import {
-  contratacoesParaEscolher, faixaDoMenor, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas, podeCompletarOCadastro, podeCompletarOResponsavel,
+  contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas, podeCompletarOCadastro, podeCompletarOResponsavel,
   rotuloDaContratacao, type FaixaDoMenor,
 } from '../../dominio/contratos';
 import { novoUid } from '../../dominio/uid';
@@ -30,8 +30,8 @@ import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
+import { PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { Texto } from '../../ui/Texto';
-import { TextoFormatado } from '../../ui/TextoFormatado';
 import { useCarregar } from '../../ui/useCarregar';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
@@ -47,10 +47,12 @@ const COM_A_MENSAGEM_DA_API = new Set(['ALUNO_INATIVO', 'ALUNO_ANONIMIZADO', 'PE
  * quem decide é o servidor (S2: menor de 16, só o responsável; 16 e 17, os dois), e a folha só explica, pela data de
  * nascimento da ficha quando a tem.
  */
-export function FolhaGerarContrato({ alunoId, dataNascimento, aoGerado, aoFechar }: {
+export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicialId, aoGerado, aoFechar }: {
   alunoId: string;
   /** Da ficha (`AlunoDetalhe.dataNascimento`); sem ela (ausente ou nula) só a nota geral dos menores. */
   dataNascimento?: string | null;
+  /** Pré-seleciona uma contratação específica (ex.: recém-criada). */
+  contratacaoInicialId?: string | null;
   aoGerado: (c: ContratoDetalhe) => void;
   aoFechar: () => void;
 }) {
@@ -75,13 +77,23 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, aoGerado, aoFechar
   const modelos = useCarregar('gerar-contrato-modelos', () => listarModelosDeContrato());
   const contratacoes = useCarregar(comContratacao ? `gerar-contrato-contratacoes:${alunoId}` : null, () => listarContratacoesDoAluno(alunoId));
   const ativos = (modelos.dados ?? []).filter((m) => !m.arquivadoEm).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null);
-  // Um modelo só já vem escolhido; escolhido que foi arquivado deixa de valer.
-  const modeloId = ativos.some((m) => m.id === modeloEscolhido) ? modeloEscolhido : ativos.length === 1 ? ativos[0].id : null;
   const { opcoes: opcoesDeContratacao, padraoId } = contratacoesParaEscolher(contratacoes.dados);
-  // `undefined` = ainda não mexeu: vale o padrão (a única ativa).
+  // `undefined` = ainda não mexeu: vale `contratacaoInicialId` (quando existe na lista) ou o padrão (a única ativa).
   const [contratacaoEscolhida, setContratacaoEscolhida] = useState<string | null | undefined>(undefined);
-  const contratacaoId = !comContratacao || contratacoes.erro ? null : contratacaoEscolhida === undefined ? padraoId : contratacaoEscolhida;
+  const inicialValida = contratacaoInicialId && opcoesDeContratacao.some((c) => c.id === contratacaoInicialId) ? contratacaoInicialId : null;
+  const contratacaoId = !comContratacao || contratacoes.erro ? null : contratacaoEscolhida === undefined ? (inicialValida ?? padraoId) : contratacaoEscolhida;
+  const contratacaoSelecionada = opcoesDeContratacao.find((c) => c.id === contratacaoId) ?? null;
+  const modalidadeAlvo = contratacaoSelecionada ? modalidadeDaContratacao(contratacaoSelecionada) : null;
+  const modeloSugerido = modalidadeAlvo ? ativos.find((m) => m.modalidadeSugerida === modalidadeAlvo) ?? null : null;
+  const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null);
+  // Modelo escolhido manualmente > modelo sugerido pela modalidade da contratação > único modelo ativo.
+  const modeloId = ativos.some((m) => m.id === modeloEscolhido)
+    ? modeloEscolhido
+    : modeloSugerido
+      ? modeloSugerido.id
+      : ativos.length === 1
+        ? ativos[0].id
+        : null;
   // A prévia espera a lista das contratações (senão buscaria duas vezes, sem e com o padrão).
   const esperandoContratacoes = comContratacao && !contratacoes.dados && !contratacoes.erro;
   const previa = useCarregar(!comPdf && modeloId && !esperandoContratacoes ? `${modeloId}:${contratacaoId ?? ''}:${signatario ?? ''}` : null,
@@ -93,10 +105,13 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, aoGerado, aoFechar
     aoFechar();
     depoisDeFecharAsFolhas(() => router.setParams({ editar: '1', aba: 'ficha' }));
   };
-  // O responsável fica no cartão "Plano contratado" da mesma aba: fecha a folha e diz onde.
+  // O responsável fica no cartão "Plano contratado" da aba Ficha do aluno: fecha a folha, muda de aba e avisa.
   const completarResponsavel = () => {
     aoFechar();
-    depoisDeFecharAsFolhas(() => avisar('Complete o responsável no cartão Plano contratado, nesta aba.', 'neutro'));
+    depoisDeFecharAsFolhas(() => {
+      router.setParams({ aba: 'ficha' });
+      avisar('Complete o responsável no cartão Plano contratado, na aba Ficha do aluno.', 'neutro');
+    });
   };
   const criarModelo = () => {
     aoFechar();
@@ -261,10 +276,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, aoGerado, aoFechar
               </View>
             ) : null}
             {p ? (
-              <View style={[estilos.papel, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-                <Texto variante="bloco">{p.titulo}</Texto>
-                <TextoFormatado texto={p.texto} />
-              </View>
+              <PreviaFolhaDocumento conteudo={p.texto} titulo={p.titulo} permitirLinks={false} />
             ) : null}
             <Texto variante="pequeno">{textoDeQuemAssina(comLink, faixa, 'MODELO')}</Texto>
           </View>

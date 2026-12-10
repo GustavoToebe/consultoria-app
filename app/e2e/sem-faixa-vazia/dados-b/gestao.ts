@@ -1,5 +1,7 @@
+import type { ContratoDaConsultoriaResumo } from '../../../src/api/contratos';
 import type { EventoAuditoria, MembroEquipe, PerfilEquipe } from '../../../src/api/equipeTipos';
 import type { IndicadoresInscricoes, InscricaoResumo } from '../../../src/api/inscricoesTipos';
+import type { LayoutDeEnvio } from '../../../src/api/layouts';
 import type { ItemDaVitrine } from '../../../src/api/vitrineTipos';
 import { CATALOGO_DE_EXEMPLO } from '../../../src/dominio/catalogoDePermissoes.exemplo';
 import type { ModeloWhatsApp } from '../../../src/servicos/whatsapp';
@@ -7,7 +9,7 @@ import { json, TREINADOR, type RespostasApi } from '../../api-falsa';
 import { pngDeCor } from '../../imagens-falsas';
 import { contagensFalsas, resumoFalso, rotasDaTela } from '../../inscricoes-falsas';
 
-/** Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos e Documentos do grupo B. Só dados fictícios. */
+/** Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts e Documentos do grupo B. Só dados fictícios. */
 const dois = (n: number) => String(n).padStart(2, '0');
 const NOMES = Array.from({ length: 14 }, (_, i) => `Pessoa fictícia ${dois(i + 1)}`);
 
@@ -107,6 +109,29 @@ export const ROTAS_CONTRATOS: RespostasApi = {
     corpo: Array.from({ length: 8 }, (_, i) => ({
       id: `k0000000-0000-4000-8000-0000000b${dois(i + 1)}00`, nome: `Modelo de contrato fictício ${dois(i + 1)}`, texto: TEXTO_DO_CONTRATO,
       arquivadoEm: null, versao: 1, atualizadoEm: '2026-10-10T12:00:00Z',
+    })),
+  },
+  // A tela abre na aba "Contratos enviados" (08/12): é ela que a medida vê.
+  'GET /contratos': {
+    corpo: Array.from({ length: 10 }, (_, i): ContratoDaConsultoriaResumo => ({
+      id: `k0000000-0000-4000-8000-0000000c${dois(i + 1)}00`, alunoId: `a0000000-0000-4000-8000-0000000c${dois(i + 1)}00`,
+      alunoNome: `Aluno fictício ${dois(i + 1)}`, titulo: `Modelo de contrato fictício ${dois((i % 8) + 1)}`, origem: 'MODELO',
+      signatario: i % 4 === 3 ? 'RESPONSAVEL' : 'ALUNO', situacao: (['PENDENTE', 'ASSINADO', 'CANCELADO'] as const)[i % 3],
+      geradoEm: `2026-10-${dois(i + 1)}T15:00:00Z`, prazoAte: i % 3 === 0 ? `2026-10-${dois(i + 8)}T02:59:59Z` : null,
+      assinadoEm: i % 3 === 1 ? `2026-10-${dois(i + 3)}T17:00:00Z` : null,
+    })),
+  },
+};
+
+// ---- Layouts ----
+const TIPOS_DOS_LAYOUTS = [['ANIVERSARIO', 'WHATSAPP'], ['BOAS_VINDAS_ACESSO', 'EMAIL'], ['COBRANCA', 'WHATSAPP'], ['AGENDA', 'IMPRESSAO']] as const;
+export const ROTAS_LAYOUTS: RespostasApi = {
+  'GET /layouts': {
+    corpo: Array.from({ length: 10 }, (_, i): LayoutDeEnvio => ({
+      id: `lay-0000-0000-4000-8000-0000000d${dois(i + 1)}00`, nome: `Layout fictício ${dois(i + 1)}`,
+      tipoLayout: TIPOS_DOS_LAYOUTS[i % 4][0], tipoEnvio: TIPOS_DOS_LAYOUTS[i % 4][1], assunto: null,
+      conteudo: 'Olá, #PESSOA.PRIMEIRO_NOME#!', metaModeloNome: null, metaModeloIdioma: null, metaVariaveis: null,
+      ativo: true, padrao: i < 4, versao: 1, atualizadoEm: '2026-10-10T12:00:00Z',
     })),
   },
 };

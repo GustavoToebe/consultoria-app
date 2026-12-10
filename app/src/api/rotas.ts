@@ -66,8 +66,6 @@ import type {
   InscricaoDetalhe,
   InscricaoPublica,
   InscricaoPublicaRequest,
-  ModeloDeMensagem,
-  ModeloDeMensagemRequest,
   Origem,
   PaginaInscricoes,
   PlanoDeReferencia,
@@ -677,17 +675,6 @@ export const indicadoresInscricoes = (de: string, ate: string) =>
 
 /** Planos do Financeiro para a proposta; vazio com o Financeiro desligado. */
 export const planosDeReferencia = () => requisicao<PlanoDeReferencia[]>('/inscricoes/planos-de-referencia');
-
-export const modelosDeMensagem = () => requisicao<ModeloDeMensagem[]>('/inscricoes/modelos-de-mensagem');
-
-export const criarModeloDeMensagem = (corpo: ModeloDeMensagemRequest) =>
-  requisicao<ModeloDeMensagem>('/inscricoes/modelos-de-mensagem', { metodo: 'POST', corpo });
-
-export const alterarModeloDeMensagem = (id: string, corpo: ModeloDeMensagemRequest) =>
-  requisicao<ModeloDeMensagem>(`/inscricoes/modelos-de-mensagem/${seg(id)}`, { metodo: 'PUT', corpo });
-
-export const excluirModeloDeMensagem = (id: string, versao: number) =>
-  requisicao<void>(`/inscricoes/modelos-de-mensagem/${seg(id)}?versao=${seg(versao)}`, { metodo: 'DELETE' });
 
 export const inscricao = (id: string) => requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
 

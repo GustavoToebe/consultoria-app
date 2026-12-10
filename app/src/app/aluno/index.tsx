@@ -14,6 +14,7 @@ import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
 import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
+import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
 import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
@@ -139,6 +140,7 @@ export default function InicioAluno() {
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
       <AvisoDePlanoNovo atuais={versoes} />
+      <CartaoContratoPendenteInicio />
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
       {/* Treino começado e não concluído que não é o do Hoje: antes de tudo, para voltar a ele num toque. */}

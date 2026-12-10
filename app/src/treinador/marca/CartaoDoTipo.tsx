@@ -90,7 +90,7 @@ export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, ab
 
 /**
  * Carga padrão pelo papel, como o seletor da série: "% da WS" ou "Sem sugestão" fora do trabalho, "Carga de trabalho" no
- * trabalho. Sem carga fixa: os kg são da série de um exercício. No "% da WS", a faixa.
+ * trabalho. Na carga fixa, os kg. No "% da WS" e no "acima da anterior" (este em % ou em kg), a faixa.
  */
 function PadraoDeCarga({ carga, config, papel, codigo, aoMudar, erros }: {
   carga: TipoEmEdicao['cargaPadrao']; config: Configuracao; papel: TipoEmEdicao['papel']; codigo: string; aoMudar: (c: TipoEmEdicao['cargaPadrao']) => void; erros: Problemas;
@@ -101,7 +101,7 @@ function PadraoDeCarga({ carga, config, papel, codigo, aoMudar, erros }: {
     <ErroDoCampo mensagem={erros.modo} />
     {carga?.modo === 'CARGA_FIXA' ? <CampoDaCargaFixa emKg rotulo="Peso da carga fixa padrão" valor={carga.valorKg} erro={erros.valorKg}
       aoMudar={(valorKg) => aoMudar({ ...carga, valorKg })} /> : null}
-    <FaixaDeCarga carga={carga} config={config} erros={erros} aoMudar={(percentualMin, percentualMax) => aoMudar({ ...(carga ?? { modo: 'NENHUMA' }), percentualMin, percentualMax })} />
+    <FaixaDeCarga carga={carga} config={config} erros={erros} aoMudar={aoMudar} />
   </View>;
 }
 

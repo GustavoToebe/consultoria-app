@@ -93,6 +93,20 @@ describe.each(TODAS)('cor de ação trocável (%s)', (_codigo, cores, _escuro, v
   });
 });
 
+// 09/12: a cor de ação personalizada (qualquer hex, até amarelo, branco e preto) passa pelo mesmo ajuste e fecha 4,5:1.
+describe.each(TODAS)('cor de ação personalizada (%s)', (_codigo, cores, _escuro, variante) => {
+  it.each(['#FFFF00', '#FFFFFF', '#000000', '#12AB34', '#7F7F7F'])('%s', (hex) => {
+    const { acao, sobreAcao, acaoSuave } = coresDaAcao('LARANJA', cores, variante, '#386CB8', hex);
+    expect(contraste(acao, cores.superficie)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(acao, acaoSuave)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(sobreAcao, acao)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('hex inválido ou nulo segue a opção pronta', () => {
+    expect(coresDaAcao('AZUL', cores, variante, '#386CB8', 'azul')).toEqual(coresDaAcao('AZUL', cores, variante, '#386CB8'));
+    expect(coresDaAcao('AZUL', cores, variante, '#386CB8', null)).toEqual(coresDaAcao('AZUL', cores, variante, '#386CB8'));
+  });
+});
+
 it.each(TODAS)('%s: preserva contraste AA nos detalhes de todas as superfícies', (_codigo, cores) => {
   for (const superficie of [cores.superficie, cores.superficie2, cores.superficie3]) {
     expect(contraste(cores.textoSuave, superficie)).toBeGreaterThanOrEqual(4.5);

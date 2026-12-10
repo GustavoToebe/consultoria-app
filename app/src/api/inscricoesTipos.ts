@@ -431,21 +431,6 @@ export interface Semelhantes {
   aluno: { id: string | null; nome: string | null } | null;
 }
 
-export interface ModeloDeMensagem {
-  id: string;
-  nome: string;
-  texto: string;
-  ordem: number;
-  versao: number;
-}
-
-export interface ModeloDeMensagemRequest {
-  nome: string;
-  texto: string;
-  ordem: number;
-  versao: number | null;
-}
-
 /** O app só prepara a mensagem: copiar ou abrir o WhatsApp não quer dizer que foi enviada. */
 export type AcaoDaMensagem = 'COPIADA' | 'WHATSAPP_ABERTO';
 

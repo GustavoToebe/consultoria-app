@@ -1,3 +1,5 @@
+import { notificarLimpezaDeSessaoPwa } from '../pwa/estadoPwa';
+
 /**
  * Por que a sessão local acaba. `sair` = a pessoa tocou em "Sair": o aparelho fica sem nada dela. `recusada` = o
  * servidor derrubou a sessão no meio do uso (a pessoa não pediu): sai tudo que é dado sensível, mas os registros de
@@ -32,6 +34,7 @@ export async function apagarDadosDaSessaoLocal({
   limpezas,
 }: DependenciasDoEncerramento): Promise<void> {
   await limparSessaoLocal();
+  notificarLimpezaDeSessaoPwa();
   await removerPerfilSalvo().catch(() => undefined);
   if (!usuarioId) return;
   for (const limpar of [...limpezas]) {

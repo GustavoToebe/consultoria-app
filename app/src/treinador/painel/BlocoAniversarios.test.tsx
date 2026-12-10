@@ -4,6 +4,7 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
+import { layoutPadraoDaFabrica } from '../../dominio/layoutsPadrao.exemplo';
 import { corDaAgenda } from '../../tema/tokens';
 import { BlocoAniversarios } from './BlocoAniversarios';
 
@@ -34,12 +35,17 @@ jest.mock('../../ui/Botao', () => ({
 }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 jest.mock('../../ui/IconeWhatsApp', () => ({ iconeWhatsApp: () => () => null }));
+jest.mock('../layouts/useLayoutsAtivos', () => ({
+  useLayoutsAtivos: () => ({ layouts: mockPadrao ? [mockPadrao] : [], padrao: mockPadrao, carregando: mockCarregando }),
+}));
 jest.mock('../../ui/Folha', () => ({
   Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
     visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, children) : null,
 }));
 
 const mockAvisar = jest.fn();
+let mockPadrao: import('../../api/layouts').LayoutDeEnvio | null = null;
+let mockCarregando = false;
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 
 const HOJE = '2026-11-25';
@@ -167,8 +173,50 @@ describe('BlocoAniversarios', () => {
       const r = montar(2, 1, 15, undefined, { Ana: '(11) 91234-5678', Bia: '21987654321' });
       Renderer.act(() => parabens(r)[0].props.onPress());
       Renderer.act(() => parabens(r)[1].props.onPress());
-      const texto = (nome: string) => encodeURIComponent(`Feliz aniversário, ${nome}! 🎉 Tudo de bom no seu novo ano. Conta comigo nos treinos!`);
+      const texto = (nome: string) => encodeURIComponent(`Feliz aniversário, ${nome}! Tudo de bom no seu novo ano. Conta comigo nos treinos!`);
       expect(abrir.mock.calls).toEqual([[`https://wa.me/5511912345678?text=${texto('Ana')}`], [`https://wa.me/5521987654321?text=${texto('Bia')}`]]);
+    });
+
+    describe('com o layout padrão da consultoria', () => {
+      const textoAberto = () => decodeURIComponent(String(abrir.mock.calls[0][0]).split('?text=')[1]);
+      beforeEach(() => { mockPadrao = { ...layoutPadraoDaFabrica('ANIVERSARIO'), conteudo: 'Feliz aniversário, #PESSOA.PRIMEIRO_NOME#! Parabéns pelo #ANIVERSARIO.DIA_MES#. 🎉' }; });
+      afterEach(() => { mockPadrao = null; });
+
+      it('troca as tags pelo nome e pelo dia, sem emoji fora do BMP', () => {
+        const r = montar(1, 1, 15, undefined, { Ana: '(11) 91234-5678' });
+        Renderer.act(() => parabens(r)[0].props.onPress());
+        expect(textoAberto()).toBe('Feliz aniversário, Ana! Parabéns pelo 25/11.');
+      });
+
+      it('enquanto o layout carrega, o botão fica desabilitado com o motivo e não abre nada; depois de carregar, usa o layout', () => {
+        mockCarregando = true;
+        const guardado = mockPadrao;
+        mockPadrao = null;
+        try {
+          const r = montar(1, 1, 15, undefined, { Ana: '(11) 91234-5678' });
+          const [botao] = parabens(r);
+          expect(botao.props.disabled).toBe(true);
+          expect(botao.props.accessibilityHint).toBe('Carregando a mensagem…');
+          Renderer.act(() => botao.props.onPress());
+          expect(abrir).not.toHaveBeenCalled();
+          mockCarregando = false;
+          mockPadrao = guardado;
+          const itens = lista(1).map((a) => ({ ...a, telefone: '(11) 91234-5678' }));
+          Renderer.act(() => r.update(<BlocoAniversarios aniversariantes={itens} tamanho={1} dias={15} aoAbrirFicha={() => undefined} hoje={HOJE} />));
+          Renderer.act(() => parabens(r)[0].props.onPress());
+          expect(textoAberto()).toBe('Feliz aniversário, Ana! Parabéns pelo 25/11.');
+        } finally {
+          mockCarregando = false;
+        }
+      });
+
+      it('sem nome, nada de ", !" no texto', () => {
+        let r!: ReactTestRenderer;
+        const [ana] = lista(1);
+        Renderer.act(() => { r = Renderer.create(<BlocoAniversarios aniversariantes={[{ ...ana, nome: ' ', telefone: '11912345678' }]} tamanho={1} dias={15} aoAbrirFicha={() => undefined} hoje={HOJE} />); });
+        Renderer.act(() => parabens(r)[0].props.onPress());
+        expect(textoAberto()).toBe('Feliz aniversário! Parabéns pelo 25/11.');
+      });
     });
 
     it('sem telefone, ou com telefone inválido: desabilitado com o motivo, nunca some, e não abre nada', () => {

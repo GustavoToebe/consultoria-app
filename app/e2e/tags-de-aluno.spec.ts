@@ -542,6 +542,32 @@ for (const [largura, comPainel] of [[1600, true], [390, false]] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('"Nova tag" com a cor personalizada: o mesmo "Personalizada" da Marca, prévia ao vivo e o POST com o HEX', async ({ page }) => {
+      const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [] };
+      const { pedidos, errosDaPagina } = await preparar(page, { largura, rotas: rotasDasTags(e, alunosDaTag()) });
+      await page.goto('/treinador/alunos/tags');
+      await expect(linha(page, 'Online')).toBeVisible();
+      await page.getByRole('button', { name: 'Nova tag', exact: true }).click();
+      const nova = painel(page, 'Nova tag');
+      await nova.getByRole('textbox', { name: 'Nome da nova tag' }).fill('Noite');
+      const botao = nova.getByRole('button', { name: 'Cor personalizada', exact: true });
+      await expect(botao).toHaveAttribute('aria-haspopup', 'dialog');
+      await botao.click();
+      const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+      await expect(seletor.getByRole('slider', { name: 'Saturação e brilho' })).toBeFocused();
+      await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#12AB34');
+      // A prévia do seletor é o chip da tag na cor em edição.
+      await expect(seletor.getByLabel('Prévia: Noite')).toBeVisible();
+      await seletor.getByRole('button', { name: 'Usar a cor #12AB34' }).click();
+      await expect(seletor).toHaveCount(0);
+      await expect(nova.getByRole('button', { name: 'Cor personalizada: #12AB34, escolhida' })).toBeFocused();
+      await expect(nova.getByRole('radio', { checked: true })).toHaveCount(0);
+      expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')).toHaveLength(0);
+      await nova.getByRole('button', { name: 'Criar tag', exact: true }).click();
+      await expect.poll(() => pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')?.corpo).toEqual({ nome: 'Noite', cor: '#12AB34' });
+      expect(errosDaPagina).toEqual([]);
+    });
+
     test('409 e 422 da API no formulário de criar; mais de 12 tags mostra a busca sem acento', async ({ page }) => {
       const muitas = [...CONSULTORIA, ...Array.from({ length: 9 }, (_, i) => daConsultoria(tag(30 + i, i === 8 ? 'Grupo 9 com nome bem comprido' : `Grupo ${i + 1}`), i))];
       let posts = 0;

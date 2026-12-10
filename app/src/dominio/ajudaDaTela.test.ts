@@ -41,6 +41,7 @@ describe('artigoDaTela', () => {
       '/treinador/atualizacoes/abc': 'atualizacoes',
       '/treinador/planejamento': 'planos',
       '/treinador/planejamento/modelo/abc': 'planos',
+      '/treinador/layouts': 'layouts',
       '/treinador/treinos/abc': 'planos',
       '/treinador/dietas/abc': 'planos',
       '/treinador/mobilidades/abc': 'planos',

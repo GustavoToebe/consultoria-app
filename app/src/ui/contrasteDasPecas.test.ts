@@ -8,6 +8,7 @@ import { FUNCOES_DE_DESTAQUE } from '../dominio/destaque';
 import { coresDoInterruptor } from './interruptor';
 import { coresDoMarcar } from './marcar';
 import { CORES_DO_PERFIL } from '../dominio/perfilDaComunidade';
+import { CORES_DO_BALAO } from './editor/coresDoBalao';
 import { CAMADA_DA_FOTO, MARCA_NEUTRA, PALETAS, contraste, coresDeDestaque, coresDoBotaoPrincipal, corDoTomDoPerfil, marcaParaTexto, tingido, tingidoDaPilula, type Cores, type VarianteDoTema } from '../tema/tokens';
 
 /**
@@ -401,5 +402,14 @@ describe.each(BASES.flatMap(([nome, base, escuro, variante]) => [false, true].ma
     expect(contraste(apagado.numero, apagado.fundo)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(apagado.numero, apagado.fundoSobre)).toBeGreaterThanOrEqual(4.5);
     expect(aparenciaDoNumero('neutro', cores, destaques).numero).toBe(cores.texto);
+  });
+});
+
+describe.each(Object.entries(CORES_DO_BALAO))('prévia do balão do WhatsApp (%s)', (_modo, c) => {
+  it('texto, hora e o "Digite a mensagem…" ≥ 4,5:1 sobre o balão e sobre o trecho monoespaçado', () => {
+    for (const fundo of [c.balao, c.codigo]) {
+      expect(contraste(c.texto, fundo)).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(c.secundario, fundo)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

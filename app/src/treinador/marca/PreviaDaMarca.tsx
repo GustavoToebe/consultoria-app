@@ -45,10 +45,14 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
   const { nome, cores } = paletaDe(mostrado);
   const larga = arranjo === 'larga';
   const deitada = colunas?.deitada ?? false;
+  // Ao lado de um formulário numa coluna só (alto), o PDF e o e-mail vão um embaixo do outro e crescem junto com os celulares:
+  // a sobra da linha se divide entre eles, em vez de só alongar os celulares (09/12, "sem faixa vazia" na base da linha).
+  const miniaturasEmColuna = deitada || (!!colunas && colunas.colunasDoFormulario === 1);
   const celulares = (
-    <Inerte style={deitada && colunas ? { width: colunas.celulares, flexShrink: 0 } : null}>
-      <Escala base={PAR_DE_CELULARES} modo="largura">
-        <View style={estilos.celulares}>
+    // Deitada, a linha já estica a altura (`alignItems: stretch`); crescer ali alargaria os celulares para além da coluna deles.
+    <Inerte style={deitada && colunas ? { width: colunas.celulares, flexShrink: 0 } : estilos.cresce}>
+      <Escala base={PAR_DE_CELULARES} modo="esticar">
+        <View style={[estilos.celulares, estilos.cresce]}>
           <Celular legenda="Início do aluno" descricao={`Prévia do Início do aluno na paleta ${nome}`} testID="previa-da-paleta" cores={cores}>
             <InicioDoAluno marca={marca} cores={cores} />
           </Celular>
@@ -59,13 +63,14 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
       </Escala>
     </Inerte>
   );
-  const miniaturas = (
-    // Deitada: uma embaixo da outra, na coluna ao lado dos celulares; em pé, lado a lado quando cabem.
-    <Grade gap={espaco(2)} colunas={(l) => (!deitada && l >= GRADE_DAS_MINIATURAS_EM_DUAS ? 2 : 1)}>
-      <MiniaturaDoPdf marca={marca}
-        acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
-      <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />
-    </Grade>
+  const pdf = (
+    <MiniaturaDoPdf marca={marca}
+      acao={temFuncionalidade('PDF') ? <LinkTexto texto="Personalizar documentos" href="/treinador/documentos/personalizar" /> : undefined} />
+  );
+  const email = <MiniaturaDoEmail variante="convite" marca={marca} remetente={remetente} linhaDaAcao={temFuncionalidade('PDF')} />;
+  // Em coluna (deitada ou ao lado do formulário numa coluna só): uma embaixo da outra, crescendo; senão, lado a lado quando cabem.
+  const miniaturas = miniaturasEmColuna ? <View style={estilos.miniaturasEmColuna}>{pdf}{email}</View> : (
+    <Grade gap={espaco(2)} colunas={(l) => (l >= GRADE_DAS_MINIATURAS_EM_DUAS ? 2 : 1)}>{pdf}{email}</Grade>
   );
   return (
     <View style={estilos.previa}>
@@ -184,9 +189,13 @@ function TelaDeEntrar({ marca, cores }: { marca: Marca; cores: Cores }) {
 }
 
 const estilos = StyleSheet.create({
-  previa: { gap: espaco(2) },
-  deitada: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CELULARES },
+  // `cresce`: na coluna ao lado do formulário o cartão da prévia vai até a base da linha (`ComPrevia` com `esticar`) e a sobra
+  // vai para os celulares (mais compridos) e, deitada, para o papel do PDF e do e-mail; sem sobra, não muda nada.
+  previa: { gap: espaco(2), flexGrow: 1 },
+  cresce: { flexGrow: 1 },
+  deitada: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DOS_CELULARES, flexGrow: 1 },
   miniaturasAoLado: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  miniaturasEmColuna: { flexGrow: 1, gap: espaco(2) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
   verEm: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },

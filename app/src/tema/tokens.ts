@@ -784,10 +784,14 @@ export const PALETA_DA_COR_DE_ACAO: Record<Exclude<CorDeAcao, 'MARCA'>, Record<V
   LARANJA: { escuro: '#FFA94D', claro: '#A0480A', areia: '#A84C0A' },
 };
 
-/** A cor de ação resolvida para o tema em uso: `acao`, `sobreAcao` (texto sobre ela) e `acaoSuave` (fundo a 13%). */
-export function coresDaAcao(opcao: CorDeAcao, cores: Pick<Cores, 'superficie'>, variante: VarianteDoTema, marca: string): Pick<Cores, 'acao' | 'sobreAcao' | 'acaoSuave'> {
+/**
+ * A cor de ação resolvida para o tema em uso: `acao`, `sobreAcao` (texto sobre ela) e `acaoSuave` (fundo a 13%). `personalizada`
+ * (hex, 09/12) vence a opção pronta e passa pelo mesmo ajuste de contraste.
+ */
+export function coresDaAcao(opcao: CorDeAcao, cores: Pick<Cores, 'superficie'>, variante: VarianteDoTema, marca: string, personalizada?: string | null): Pick<Cores, 'acao' | 'sobreAcao' | 'acaoSuave'> {
   const hex = /^#[0-9a-f]{6}$/i;
-  const base = opcao === 'MARCA' && hex.test(marca.trim()) ? marca.trim() : PALETA_DA_COR_DE_ACAO[opcao === 'MARCA' ? 'INDIGO' : opcao][variante];
+  const base = personalizada && hex.test(personalizada) ? personalizada
+    : opcao === 'MARCA' && hex.test(marca.trim()) ? marca.trim() : PALETA_DA_COR_DE_ACAO[opcao === 'MARCA' ? 'INDIGO' : opcao][variante];
   const alvo = luminancia(cores.superficie) < 0.18 ? '#FFFFFF' : '#000000';
   let acao = base;
   for (let t = 0; t <= 1.0001; t += 0.02) {
@@ -893,7 +897,7 @@ export function faixaDeLargura(largura: number): FaixaDeLargura {
   return 'ultralarga';
 }
 
-/** Geist (11/11) no texto; Metal Mania só no nome da marca. Peso médio dá a hierarquia; negrito em nome, número central e ação. */
+/** Geist (11/11) no texto; Metal Mania e as outras fontes de estilo só no nome da marca. Peso médio dá a hierarquia; negrito em nome, número central e ação. */
 export const fontes = {
   normal: 'Geist_400Regular',
   medio: 'Geist_500Medium',
@@ -905,6 +909,15 @@ export const fontes = {
   metal: 'MetalMania_400Regular',
   esportiva: 'BebasNeue_400Regular',
   condensada: 'Oswald_700Bold',
+  /** Fontes do nome da marca de 09/12 (todas OFL, a Permanent Marker Apache 2.0; servidas pelo app, sem CDN). */
+  bloco: 'Anton_400Regular',
+  impacto: 'ArchivoBlack_400Regular',
+  velocidade: 'SairaExtraCondensed_700Bold',
+  tecnica: 'RussoOne_400Regular',
+  militar: 'BlackOpsOne_400Regular',
+  gotica: 'UnifrakturMaguntia_400Regular',
+  pincel: 'PermanentMarker_400Regular',
+  universitaria: 'Graduate_400Regular',
 };
 
 /** Luminância relativa (WCAG 2.x) de uma cor #RRGGBB. */

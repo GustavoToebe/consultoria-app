@@ -59,6 +59,11 @@ public class ContratoPublicoService {
         return conferindoCpf(alvo, ip, () -> acoes.arquivo(alvo.hash(), cpf));
     }
 
+    public byte[] paginaPdf(String codigo, String cpf, Integer pagina, String ip) {
+        Alvo alvo = alvo(codigo);
+        return conferindoCpf(alvo, ip, () -> acoes.paginaPdf(alvo.hash(), cpf, pagina));
+    }
+
     public ContratoPublicoAssinado assinar(String codigo, AssinarContratoPublicoRequest r, String ip, String agente) {
         Alvo alvo = alvo(codigo);
         return conferindoCpf(alvo, ip, () -> acoes.assinar(alvo.hash(), r, ip, agente));

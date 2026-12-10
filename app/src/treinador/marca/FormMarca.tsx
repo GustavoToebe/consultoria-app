@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Check, ImagePlus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { consultoria as buscarConsultoria, enviarLogo, removerLogo } from '../../api/rotas';
 import type { ConsultoriaResponse, Fonte, Marca, Tema } from '../../api/tipos';
@@ -10,9 +10,10 @@ import { remetenteDosEmails } from '../../dominio/previaDaMarca';
 import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { CODIGOS_PALETAS_VISIVEIS, espaco, PALETAS as PALETAS_DO_TEMA, RAIO, textoSobre, type Cores } from '../../tema/tokens';
+import { CODIGOS_PALETAS_VISIVEIS, espaco, fontes, PALETAS as PALETAS_DO_TEMA, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { BotaoCorPersonalizada } from '../../ui/BotaoCorPersonalizada';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
@@ -39,11 +40,23 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 const BOLINHA = 40;
 const MINIATURA = { largura: 52, altura: 36 };
 
+/**
+ * As fontes do nome (09/12: doze), com o rótulo curto do estilo embaixo do nome escrito nela. A ordem vai da mais sóbria à
+ * mais marcada; os códigos das quatro primeiras são os de antes (quem já escolheu não muda).
+ */
 const FONTES: { valor: Fonte; descricao: string }[] = [
-  { valor: 'PADRAO', descricao: 'Padrão (Geist)' },
-  { valor: 'METAL', descricao: 'Metal, pesada' },
-  { valor: 'ESPORTIVA', descricao: 'Esportiva, alta' },
+  { valor: 'PADRAO', descricao: 'Padrão' },
   { valor: 'CONDENSADA', descricao: 'Condensada' },
+  { valor: 'ESPORTIVA', descricao: 'Alta' },
+  { valor: 'BLOCO', descricao: 'Bloco' },
+  { valor: 'IMPACTO', descricao: 'Impacto' },
+  { valor: 'VELOCIDADE', descricao: 'Velocidade' },
+  { valor: 'TECNICA', descricao: 'Técnica' },
+  { valor: 'UNIVERSITARIA', descricao: 'Universitária' },
+  { valor: 'MILITAR', descricao: 'Militar' },
+  { valor: 'METAL', descricao: 'Metal' },
+  { valor: 'GOTICA', descricao: 'Gótica' },
+  { valor: 'PINCEL', descricao: 'Pincel' },
 ];
 
 interface Props {
@@ -60,13 +73,12 @@ interface Props {
 export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const { atualizarMarca } = useSessao();
   const { avisar } = useAviso();
-  const { cores } = useTema();
   const inicial = consultoria.marca;
   const [nome, setNome] = useState(inicial.nome);
   const [cor, setCor] = useState(inicial.corPrimaria);
-  // Cor que não é de nenhuma paleta (ou escolhida como tal) mostra o campo #RRGGBB.
-  const [personalizada, setPersonalizada] = useState(!paletaDaCor(inicial.corPrimaria));
-  const campoDaCor = useRef<TextInput>(null);
+  // A cor em edição no seletor "Personalizada" aberto: a prévia muda junto, antes do "Usar esta cor".
+  const [corEmPrevia, setCorEmPrevia] = useState<string | null>(null);
+  const linhaDasCores = useRef<View>(null);
   const [fonte, setFonte] = useState<Fonte>(inicial.fonteTitulo);
   const [tema, setTema] = useState<Tema>(inicial.temaPadrao);
   const [logoUrl, setLogoUrl] = useState(inicial.logoUrl);
@@ -88,9 +100,10 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     : !corValida ? 'Use uma cor no formato #RRGGBB.'
       : avaliacao.bloqueia ? 'Escolha uma cor que segure texto branco.'
         : null;
-  const previa: Marca = { ...inicial, nome: nome.trim() || inicial.nome, corPrimaria: corValida ? cor : inicial.corPrimaria, fonteTitulo: fonte, temaPadrao: tema, logoUrl, mostrarViaOvertraining: via };
-  const marcaNaMiniatura = corValida ? cor : inicial.corPrimaria;
-  const paletaAtual = personalizada ? undefined : paletaDaCor(cor);
+  const corMostrada = corEmPrevia ?? (corValida ? cor : inicial.corPrimaria);
+  const previa: Marca = { ...inicial, nome: nome.trim() || inicial.nome, corPrimaria: corMostrada, fonteTitulo: fonte, temaPadrao: tema, logoUrl, mostrarViaOvertraining: via };
+  const marcaNaMiniatura = corMostrada;
+  const paletaAtual = paletaDaCor(cor);
   const nomeNaFonte = nome.trim() || inicial.nome;
 
   const escolherLogo = async () => {
@@ -137,18 +150,10 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     );
   };
 
-  const escolherPersonalizada = () => {
-    setPersonalizada(true);
-    // O campo aparece no mesmo toque: o foco vai para ele no quadro seguinte (o leitor de tela anuncia o rótulo).
-    setTimeout(() => campoDaCor.current?.focus(), 0);
-  };
-
-  const personalizadaVisivel = personalizada && corValida;
-
   // `peso`: a altura aproximada de cada cartão (em dezenas de px), que decide a coluna dele nas duas colunas da tela larga.
   const cartoes: CartaoDoFormulario[] = [
     { chave: 'identidade', peso: 29, conteudo: (
-      <Cartao titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
+      <Cartao style={estilos.estica} titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
         <Campo rotulo="Nome da consultoria" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={120} />
         <View style={estilos.logo}>
           <Texto variante="rotulo">Logo</Texto>
@@ -161,51 +166,30 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         </View>
       </Cartao>
     ) },
-    { chave: 'cor', peso: 33, conteudo: (
-      <Cartao titulo="Cor da marca" descricao="Botões principais, menu e aba ativos e o nome da consultoria.">
-        <View style={estilos.linhaDaCor}>
-          <View style={estilos.gradeDeCores}>
-            <GradeDeAmostras rotulo="Cor da marca" minimo={56} maximo={7}>
-              {PALETAS.map((p) => (
-                <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={paletaAtual?.id === p.id} largura={BOLINHA} altura={BOLINHA} raio={BOLINHA / 2}
-                  corDoVisto={textoSobre(p.cor)} aoEscolher={() => { setCor(p.cor); setPersonalizada(false); }}>
-                  <View style={[estilos.cheia, { backgroundColor: p.cor }]} />
-                </OpcaoDeAmostra>
-              ))}
-              <OpcaoDeAmostra nome="Outra cor" dica="Cor personalizada: digite um código #RRGGBB" selecionada={personalizada} largura={BOLINHA} altura={BOLINHA} raio={BOLINHA / 2}
-                corDoVisto={personalizadaVisivel ? textoSobre(cor) : undefined} aoEscolher={escolherPersonalizada}>
-                {personalizadaVisivel ? <View style={[estilos.cheia, { backgroundColor: cor }]} /> : (
-                  <View style={[estilos.cheia, estilos.vazada, { backgroundColor: cores.superficie2, borderColor: cores.bordaCampo, borderRadius: BOLINHA / 2 }]}>
-                    <Texto variante="bloco">#</Texto>
-                  </View>
-                )}
+    { chave: 'cor', peso: 30, conteudo: (
+      <Cartao style={estilos.estica} titulo="Cor da marca" descricao="Botões principais, menu e aba ativos e o nome da consultoria.">
+        {/* A grade inteira é a área que o seletor "Personalizada" não cobre ao abrir. */}
+        <View ref={linhaDasCores} style={estilos.gradeDeCores}>
+          <GradeDeAmostras rotulo="Cor da marca" minimo={56} maximo={7}>
+            {PALETAS.map((p) => (
+              <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={paletaAtual?.id === p.id} largura={BOLINHA} altura={BOLINHA} raio={BOLINHA / 2}
+                corDoVisto={textoSobre(p.cor)} aoEscolher={() => setCor(p.cor)}>
+                <View style={[estilos.cheia, { backgroundColor: p.cor }]} />
               </OpcaoDeAmostra>
-            </GradeDeAmostras>
-          </View>
-          {personalizada ? (
-            <View style={estilos.campoCor}>
-              <Campo
-                ref={campoDaCor}
-                rotulo="Código da cor"
-                valor={cor}
-                aoMudar={(t) => setCor(t.startsWith('#') ? t.toUpperCase() : `#${t.toUpperCase()}`)}
-                erro={campos.corPrimaria ?? (corValida ? null : 'Use o formato #RRGGBB.')}
-                ajuda="No formato #RRGGBB."
-                autoCapitalize="characters"
-                autoCorrect={false}
-                spellCheck={false}
-                maxLength={7}
-              />
-            </View>
-          ) : null}
+            ))}
+            {/* O mesmo "Personalizada" da cor da tag (09/12, no lugar do campo "Outra cor"): a última opção da grade. */}
+            <BotaoCorPersonalizada forma="amostra" cor={cor} escolhida={!paletaAtual} area={linhaDasCores}
+              aoPrever={setCorEmPrevia} aoEscolher={setCor} previa={(hex) => <PreviaDaCor cor={hex} tema={tema} />} />
+          </GradeDeAmostras>
         </View>
+        {campos.corPrimaria ? <MensagemDeErro erro={campos.corPrimaria} /> : null}
         {avaliacao.bloqueia ? <MensagemErro texto={avaliacao.bloqueia} /> : null}
         {!avaliacao.bloqueia && avaliacao.aviso ? <View aria-hidden><Texto variante="suave" testID="aviso-marca-apagada">{avaliacao.aviso}</Texto></View> : null}
         {pertoDeStatus ? <Texto variante="suave" testID="aviso-marca-perto-de-status">{pertoDeStatus}</Texto> : null}
       </Cartao>
     ) },
-    { chave: 'fonte', peso: 19, conteudo: (
-      <Cartao titulo="Fonte do nome" descricao="Vale para quem não usa logo. O nome aparece em cada fonte.">
+    { chave: 'fonte', peso: 44, conteudo: (
+      <Cartao style={estilos.estica} titulo="Fonte do nome" descricao="Vale para quem não usa logo. O nome aparece escrito em cada fonte.">
         <View role="radiogroup" aria-label="Fonte do nome">
           <Grade colunas={(l) => (l >= 560 ? 4 : 2)} gap={espaco(1)}>
             {FONTES.map((f) => (
@@ -217,7 +201,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
       </Cartao>
     ) },
     { chave: 'tema', peso: 33, conteudo: (
-      <Cartao titulo="Tema padrão" descricao="Fundo e cartões do app dos alunos e da equipe, até a pessoa escolher outro em Aparência e preferências.">
+      <Cartao style={estilos.estica} titulo="Tema padrão" descricao="Fundo e cartões do app dos alunos e da equipe, até a pessoa escolher outro em Aparência e preferências.">
         {/* Uma escolha só: um radiogroup com dois subgrupos rotulados (leitor de tela: "Escuras, grupo", "Oceano, selecionado"). */}
         <View role="radiogroup" aria-label="Tema padrão da consultoria" style={estilos.temas}>
           {(['ESCURO', 'CLARO'] as const).map((modo) => {
@@ -246,7 +230,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
       </Cartao>
     ) },
     { chave: 'compartilhar', peso: 15, conteudo: (
-      <Cartao titulo="Cartão de compartilhar" descricao="O cartão que o aluno compartilha ao terminar um treino leva a sua logo.">
+      <Cartao style={estilos.estica} titulo="Cartão de compartilhar" descricao="O cartão que o aluno compartilha ao terminar um treino leva a sua logo.">
         <Interruptor rotulo="Mostrar “via Overtraining” no cartão de compartilhar" valor={via} aoMudar={setVia}
           ajuda="Uma linha pequena no pé do cartão, abaixo da sua marca. Desligado, o cartão leva só a sua marca." />
       </Cartao>
@@ -256,6 +240,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   return (
     <>
       <ComPrevia
+        esticar
         colunas={colunasDaMarca}
         cartoes={cartoes}
         previa={(arranjo, colunas) => (
@@ -294,7 +279,7 @@ function OpcaoDeFonte({ nome, familia, descricao, selecionada, aoEscolher }: { n
       accessibilityRole="radio"
       accessibilityState={{ checked: selecionada }}
       aria-checked={selecionada}
-      accessibilityLabel={`${nome}. ${descricao}`}
+      accessibilityLabel={`${nome}, fonte ${descricao}`}
       onPress={aoEscolher}
       style={(estado) => [
         estilos.fonte,
@@ -305,12 +290,36 @@ function OpcaoDeFonte({ nome, familia, descricao, selecionada, aoEscolher }: { n
           padding: espaco(1.5) - (selecionada ? 1 : 0),
         },
       ]}>
+      {/* Sempre a altura de duas linhas (reticências depois): os doze cartões ficam do mesmo tamanho em toda linha da grade. */}
       <Texto numberOfLines={2} style={[estilos.nomeNaFonte, { fontFamily: familia }]}>{nome}</Texto>
       <View style={estilos.rodapeDaFonte}>
         <Texto variante="suave" style={estilos.descricaoDaFonte}>{descricao}</Texto>
         {selecionada ? <Check size={18} color={cores.texto} strokeWidth={3} /> : null}
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * O bloco "Prévia" do seletor "Personalizada" da Marca: o botão "Começar" na cor em edição (o texto que ele leva por cima) e as
+ * mesmas checagens do cartão (texto dos botões ilegível, cor apagada na paleta, lembra o vermelho de erro), na hora, antes do
+ * "Usar esta cor". A cor que bloqueia pode ser usada aqui; quem não deixa salvar é o "Salvar marca", como antes.
+ */
+function PreviaDaCor({ cor, tema }: { cor: string; tema: Tema }) {
+  const { bloqueia, aviso } = avaliarMarca(cor, tema);
+  const perto = avisoDeMarcaPertoDeStatus(cor);
+  return (
+    <View style={estilos.previaDaCor}>
+      <View style={estilos.linhaDaPrevia}>
+        <Texto variante="pequeno">Prévia</Texto>
+        <View aria-hidden style={[estilos.botaoNaCor, { backgroundColor: cor }]}>
+          <Texto style={[estilos.textoNaCor, { color: textoSobre(cor) }]}>Começar</Texto>
+        </View>
+      </View>
+      {bloqueia ? <MensagemDeErro erro={bloqueia} /> : null}
+      {!bloqueia && aviso ? <Texto variante="pequeno">{aviso}</Texto> : null}
+      {perto ? <Texto variante="pequeno">{perto}</Texto> : null}
+    </View>
   );
 }
 
@@ -328,17 +337,20 @@ function MiniaturaDoTema({ cores, marca }: { cores: Cores; marca: string }) {
 }
 
 const estilos = StyleSheet.create({
+  // O cartão que fica por último numa coluna cresce até a base da linha (`CartoesDoFormulario`); nos outros, não muda nada.
+  estica: { flexGrow: 1 },
   logo: { gap: espaco(0.75) },
   botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  // Bolinhas numa base de 7 × 64 e o campo do código ao lado; sem lugar, o campo desce (o `wrap`).
-  linhaDaCor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(2) },
-  gradeDeCores: { flexGrow: 0, flexShrink: 1, flexBasis: 7 * 64 + 6 * espaco(0.5), minWidth: 0 },
-  campoCor: { flexBasis: 160, flexGrow: 0, flexShrink: 0, paddingTop: espaco(0.5) },
+  // Bolinhas numa base de 7 × 64 (a 13ª, a personalizada, abre a segunda linha).
+  gradeDeCores: { maxWidth: 7 * 64 + 6 * espaco(0.5) },
   cheia: { width: '100%', height: '100%' },
-  vazada: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  previaDaCor: { gap: espaco(1) },
+  linhaDaPrevia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  botaoNaCor: { minHeight: 36, paddingHorizontal: espaco(2), borderRadius: RAIO_CONTROLE, justifyContent: 'center' },
+  textoNaCor: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
   temas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(2) },
   fonte: { flexGrow: 1, minHeight: 44, borderRadius: RAIO, gap: espaco(1), justifyContent: 'space-between' },
-  nomeNaFonte: { fontSize: 18, lineHeight: 24 },
+  nomeNaFonte: { fontSize: 18, lineHeight: 24, height: 2 * 24 },
   rodapeDaFonte: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   descricaoDaFonte: { flex: 1 },
   miniatura: { width: '100%', height: '100%', borderWidth: 1, borderRadius: 8, padding: 4, gap: 3 },

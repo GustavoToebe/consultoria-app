@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Check, Copy, X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type LayoutChangeEvent, type TextInput, type ViewStyle } from 'react-native';
 // O `ScrollView` do gesture-handler: no nativo, o arrasto do quadrado e da matiz não vira rolagem.
 import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 'react-native-gesture-handler';
@@ -8,16 +8,15 @@ import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 're
 import {
   CORES_DO_MARCADOR, corDaMatiz, DEGRADE_DA_MATIZ, DEGRADE_DA_SATURACAO, DEGRADE_DO_BRILHO, hexDaTag, hexParaHsv, hsvDoHex, hsvParaHex, lerHex,
   MENSAGEM_HEX_INVALIDO, passoDoHsv, textoDaMatiz, textoDoQuadrado, type Hsv,
-} from '../../dominio/corDaTag';
-import { lugarDoSeletorDeCor } from '../../dominio/corDaTagLugar';
-import type { Retangulo } from '../../dominio/selosDaLinhaDeAluno';
-import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
-import { Campo } from '../../ui/Campo';
-import { IconeBotao } from '../../ui/IconeBotao';
-import { Texto } from '../../ui/Texto';
-import { ChipDeTag } from './ChipDeTag';
+} from '../dominio/corDaTag';
+import { lugarDoSeletorDeCor } from '../dominio/corDaTagLugar';
+import type { Retangulo } from '../dominio/selosDaLinhaDeAluno';
+import { useTema } from '../tema/TemaProvider';
+import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { Botao } from './Botao';
+import { Campo } from './Campo';
+import { IconeBotao } from './IconeBotao';
+import { Texto } from './Texto';
 
 const LARGURA = 304;
 const FOLGA = 16;
@@ -128,14 +127,17 @@ function BarraDeMatiz({ hsv, aoMudar }: { hsv: Hsv; aoMudar: (h: Hsv) => void })
 /**
  * "Cor personalizada" (o seletor do Google): quadrado de saturação e brilho, barra de matiz e o campo HEX com "Copiar".
  * Mudou num, os outros acompanham; o HSV manda enquanto está aberto (o hex só o refaz quando o campo tem 6 dígitos
- * válidos, e a matiz fica quando o hex não tem matiz). Cada mudança vai a `aoMudar` (a prévia "Como aparece" ao vivo);
- * só "Usar esta cor" grava (uma vez). Esc, tocar fora, o X e "Cancelar" desistem; quem abriu devolve o foco ao botão.
+ * válidos, e a matiz fica quando o hex não tem matiz). Cada mudança vai a `aoMudar` (a prévia de quem abriu, ao vivo: o
+ * "Como aparece" da tag, a prévia da Marca); só "Usar esta cor" grava (uma vez). O bloco "Prévia" da caixa é de quem abre
+ * (`previa`: o chip da tag, o botão na cor da marca com as checagens dela). Esc, tocar fora, o X e "Cancelar" desistem; quem abriu devolve o foco ao botão.
  * Caixa ancorada (`Modal` transparente, trava de foco e Esc dele) fora da linha de cores, inteira na janela
  * (`dominio/corDaTagLugar`); numa janela mais baixa que ela, o conteúdo rola dentro da caixa.
  */
-export function SeletorDeCorPersonalizada({ ancora, area, cor, nomeDaTag, aoMudar, aoAplicar, aoCancelar }: {
+export function SeletorDeCorPersonalizada({ ancora, area, cor, previa, aoMudar, aoAplicar, aoCancelar }: {
   /** O botão que abriu e a linha de cores inteira (a caixa nunca os cobre), medidos na janela. */
-  ancora: Retangulo; area: Retangulo; cor: string; nomeDaTag: string;
+  ancora: Retangulo; area: Retangulo; cor: string;
+  /** O bloco "Prévia" na cor em edição; `largura` é a útil da caixa. */
+  previa: (hex: string, largura: number) => ReactNode;
   aoMudar: (hex: string) => void; aoAplicar: (hex: string) => void; aoCancelar: () => void;
 }) {
   const { cores, bordas } = useTema();
@@ -262,10 +264,7 @@ export function SeletorDeCorPersonalizada({ ancora, area, cor, nomeDaTag, aoMuda
             <View aria-live="polite" accessibilityLiveRegion="polite">
               {copiado ? <Texto variante="pequeno">Código {hex} copiado.</Texto> : null}
             </View>
-            <View style={estilos.previa} accessible accessibilityLabel={`Prévia: ${nomeDaTag}`}>
-              <Texto variante="pequeno">Prévia</Texto>
-              <ChipDeTag tag={{ id: 'previa-personalizada', nome: nomeDaTag, cor: hex }} larguraMaxima={largura - 2 * espaco(2) - 64} />
-            </View>
+            {previa(hex, largura - 2 * espaco(2))}
             <View style={estilos.acoes}>
               <Botao rotulo="Cancelar" tipo="secundario" tamanho="pequeno" aoTocar={aoCancelar} />
               <Botao rotulo="Usar esta cor" rotuloAcessivel={`Usar a cor ${hex}`} tamanho="pequeno" aoTocar={aplicar} />
@@ -288,6 +287,5 @@ const estilos = StyleSheet.create({
   trilha: { height: 12, borderRadius: 6 },
   marcador: { position: 'absolute', width: MARCADOR, height: MARCADOR, borderRadius: MARCADOR / 2, borderWidth: 1, padding: 2 },
   miolo: { flex: 1, borderRadius: MARCADOR / 2 },
-  previa: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   acoes: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: espaco(1) },
 });

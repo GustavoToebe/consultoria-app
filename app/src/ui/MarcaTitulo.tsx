@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { urlDaApi } from '../api/cliente';
-import type { Marca } from '../api/tipos';
+import type { Fonte, Marca } from '../api/tipos';
 import { NOME_DO_PRODUTO } from '../dominio/produto';
 import { useTema } from '../tema/TemaProvider';
 import { fontes, marcaParaTitulo } from '../tema/tokens';
@@ -60,12 +60,23 @@ export function MarcaTitulo({ marca, tamanho = 'medio', nivel, fundo }: {
   );
 }
 
-/** Família de cada fonte do nome da consultoria (a Padrão é a Geist em negrito). */
-export const FAMILIAS: Record<string, string> = {
+/**
+ * Família de cada fonte do nome da consultoria (a Padrão é a Geist em negrito). Vale no app, no menu e na prévia do e-mail;
+ * o PDF e o e-mail de verdade não usam a fonte do nome (o PDF tem a fonte do modelo; o e-mail, a do sistema).
+ */
+export const FAMILIAS: Record<Fonte, string> = {
   PADRAO: fontes.negrito,
   METAL: fontes.metal,
   ESPORTIVA: fontes.esportiva,
   CONDENSADA: fontes.condensada,
+  BLOCO: fontes.bloco,
+  IMPACTO: fontes.impacto,
+  VELOCIDADE: fontes.velocidade,
+  TECNICA: fontes.tecnica,
+  MILITAR: fontes.militar,
+  GOTICA: fontes.gotica,
+  PINCEL: fontes.pincel,
+  UNIVERSITARIA: fontes.universitaria,
 };
 
 const estilos = StyleSheet.create({

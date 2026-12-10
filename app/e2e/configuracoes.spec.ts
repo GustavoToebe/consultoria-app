@@ -47,6 +47,8 @@ async function abrir(page: Page, largura: number, perfil: Perfil, caminho = '/tr
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /consultoria': { corpo: CONSULTORIA },
+    'GET /consultoria/contratos': { corpo: { prazoDias: null } },
+    'GET /contratos': { corpo: [] },
     'GET /contratos/modelos': { corpo: [] },
   });
   await page.goto(caminho);
@@ -106,6 +108,7 @@ test('Contratos (1280 e 390): com CONTRATO_LER e a chave, o item abre dentro (12
   await item(page, 'Contratos').click();
   await expect(page).toHaveURL(/\/configuracoes\/contratos$/);
   await expect(h1(page)).toHaveText('Contratos');
+  await page.getByRole('tab', { name: 'Modelos e regras' }).click();
   await expect(page.getByText('Ainda não há modelo de contrato. Peça a quem administra a consultoria.')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/treinador/configuracoes');
@@ -560,14 +563,13 @@ for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA
     const cores = (await page.getByRole('radiogroup', { name: 'Cor da marca' }).boundingBox())!;
     const { form } = await colunasDaMarca(page);
     expect(cores.x + cores.width).toBeLessThanOrEqual(form.x + form.width + 1);
-    // 08/12 (`ComPrevia`, `apoioGruda`): fixa ao rolar só quando cabe na janela menos 2 × 16; mais alta, rola com a página.
-    const alturaDaPrevia = (await page.getByTestId('coluna-da-previa').boundingBox())!.height;
-    const cabe = alturaDaPrevia <= page.viewportSize()!.height - 32;
-    if (!limitada) expect(cabe).toBe(true);
-    await page.getByRole('link', { name: /^Escolher o tema do meu painel/ }).scrollIntoViewIfNeeded();
-    const topo = expect.poll(async () => (await page.getByTestId('coluna-da-previa').boundingBox())!.y);
-    if (cabe) await topo.toBeGreaterThanOrEqual(0);
-    else await topo.toBeLessThan(0);
+    // 09/12 (Marca, `ComPrevia` com `esticar`; antes, 08/12, fixa ao rolar quando cabia na janela): o formulário e a prévia
+    // terminam na mesma linha, e a prévia, com a altura da linha, não gruda; rola com a página.
+    await expect(async () => {
+      const { form: f, previa: p } = await colunasDaMarca(page);
+      expect(Math.abs(p.y + p.height - (f.y + f.height))).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 10_000 });
+    expect(await page.getByTestId('coluna-da-previa').evaluate((e) => getComputedStyle(e).position)).not.toBe('sticky');
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });

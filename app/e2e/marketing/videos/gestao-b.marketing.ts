@@ -201,17 +201,21 @@ test('P15 - Aparência', async ({ page }) => {
   const g = new GravadorFluxo(page, { id: 'P15', nomeCurto: 'aparencia', titulo: 'Aparência', superficie: 'painel', api });
   const previa = page.getByTestId('previa-da-paleta');
 
-  const outraCor = page.getByRole('radio', { name: /^Outra cor/ });
+  const outraCor = page.getByRole('radio', { name: /^Cor personalizada/ });
   await g.quadro({ passo: 'estado-inicial', descricao: 'Marca da Consultoria Aurora: logo, cor turquesa e a prévia do app do aluno', foco: await areaDoConteudo(page), toque: outraCor });
   await outraCor.click();
 
-  const campoCor = page.getByRole('textbox', { name: 'Código da cor' });
+  // "Personalizada" (09/12): o mesmo seletor da cor da tag, com o campo do código HEX.
+  const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+  const campoCor = seletor.getByRole('textbox', { name: 'Código HEX' });
   await expect(campoCor).toBeVisible();
-  await g.quadro({ passo: 'seletor-de-cor-aberto', descricao: '"Outra cor" escolhida: o campo do código da cor abre ao lado das cores', foco: [outraCor, campoCor], toque: campoCor });
+  await g.quadro({ passo: 'seletor-de-cor-aberto', descricao: '"Personalizada" escolhida: o seletor de cor abre ao lado das cores', foco: [outraCor, campoCor], toque: campoCor });
   await campoCor.fill(COR_NOVA_P15);
   await expect(campoCor).toHaveValue(COR_NOVA_P15);
 
   await g.quadro({ passo: 'cor-digitada', descricao: `Código ${COR_NOVA_P15} digitado`, foco: campoCor, digitado: COR_NOVA_P15 });
+  await seletor.getByRole('button', { name: /^Usar a cor / }).click();
+  await expect(seletor).toHaveCount(0);
   const trocarLogo = page.getByRole('button', { name: 'Trocar logo' });
   await g.quadro({ passo: 'previa-com-a-cor-nova', descricao: 'A prévia do app do aluno já mostra a cor nova', foco: previa, toque: trocarLogo });
 

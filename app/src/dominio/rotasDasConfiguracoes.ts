@@ -29,6 +29,7 @@ export const ROTA_INTEIRA_DO_ITEM = {
   // Regras de atenção (28/11): abre à direita; no celular e em links antigos, a rota inteira (que no PC devolve para cá).
   'regras-de-atencao': '/treinador/regras-de-atencao',
   contratos: '/treinador/contratos',
+  layouts: '/treinador/layouts',
   termos: '/treinador/termos',
   // Telas do menu principal (28/11): a rota inteira dá a guarda, o "Saiba mais" e o destino no celular (o `href` do cartão,
   // com o `?aba=` ou `?tipo=` dele); à direita abre só a parte do item (uma aba da Equipe, do Financeiro ou do Planejamento).

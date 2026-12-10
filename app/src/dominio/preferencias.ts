@@ -55,6 +55,11 @@ export interface Preferencias {
    * troca em Ajustes (também pela cor da marca). O `TemaProvider` ajusta o tom para passar 4,5:1 (`coresDaAcao`).
    */
   corDeAcao: CorDeAcao;
+  /**
+   * Cor de ação personalizada (09/12, "Personalizada" em Aparência e preferências): hex `#RRGGBB` ou `null`. Preenchida, vence o
+   * `corDeAcao` (que guarda a última pronta) e passa pelo mesmo ajuste de contraste; escolher uma pronta a limpa.
+   */
+  corDeAcaoPersonalizada: string | null;
   contraste: Contraste;
   tamanhoTexto: TamanhoTexto;
   /** Em telas largas: Automática aproveita a largura disponível; Limitada segura no teto de 1800 px. */
@@ -143,6 +148,7 @@ export const OPCOES_DIAS_SEM_REGISTRO: readonly number[] = [3, 7, 14, 30];
 export const PREFERENCIAS_PADRAO: Preferencias = {
   tema: 'CONSULTORIA',
   corDeAcao: 'INDIGO',
+  corDeAcaoPersonalizada: null,
   contraste: 'PADRAO',
   tamanhoTexto: 'PADRAO',
   larguraConteudo: 'AUTOMATICA',
@@ -230,6 +236,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
   return {
     tema: entre(o.tema, TEMAS, PREFERENCIAS_PADRAO.tema),
     corDeAcao: entre(o.corDeAcao, CODIGOS_DA_COR_DE_ACAO, PREFERENCIAS_PADRAO.corDeAcao),
+    corDeAcaoPersonalizada: typeof o.corDeAcaoPersonalizada === 'string' && /^#[0-9a-f]{6}$/i.test(o.corDeAcaoPersonalizada) ? o.corDeAcaoPersonalizada.toUpperCase() : null,
     contraste: entre(o.contraste, CONTRASTES, PREFERENCIAS_PADRAO.contraste),
     tamanhoTexto: entre(o.tamanhoTexto, TAMANHOS, PREFERENCIAS_PADRAO.tamanhoTexto),
     larguraConteudo: entre(o.larguraConteudo, LARGURAS_CONTEUDO, PREFERENCIAS_PADRAO.larguraConteudo),

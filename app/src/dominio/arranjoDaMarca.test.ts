@@ -58,8 +58,11 @@ describe('colunasDaMarca', () => {
     expect(colunasDaMarca(1600, 1440)).toEqual({ formulario: 756, previa: 820, colunasDoFormulario: 1, deitada: false, celulares: 776 });
   });
 
-  it('com a prévia no tamanho dela, o formulário ganha a segunda coluna de cartões a partir de 1096', () => {
-    expect(FORMULARIO_EM_DUAS_COLUNAS).toBe(1096);
+  it('com a prévia no tamanho dela, o formulário ganha a segunda coluna de cartões a partir de 856 (09/12; era 1096)', () => {
+    expect(FORMULARIO_EM_DUAS_COLUNAS).toBe(856);
+    // 1920 de janela na rota inteira com o menu aberto (~1630 de área): 884 de formulário, já em duas colunas; 2 px abaixo, uma.
+    expect(colunasDaMarca(1630, 1080)).toEqual({ formulario: 884, previa: 722, colunasDoFormulario: 2, deitada: false, celulares: 678 });
+    expect(colunasDaMarca(1601, 1080)).toEqual({ formulario: 855, previa: 722, colunasDoFormulario: 1, deitada: false, celulares: 678 });
     // 2560 de janela: ~1940 dentro de Configurações e ~2240 na rota inteira.
     expect(colunasDaMarca(1940, 1080)).toEqual({ formulario: 1194, previa: 722, colunasDoFormulario: 2, deitada: false, celulares: 678 });
     expect(colunasDaMarca(2240, 1080)).toEqual({ formulario: 1494, previa: 722, colunasDoFormulario: 2, deitada: false, celulares: 678 });

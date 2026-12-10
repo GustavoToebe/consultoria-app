@@ -202,7 +202,7 @@ export function calcularProgressaoDeTrabalho(
  * Por forma de carga: `CARGA_TRABALHO` = a base do dia, ou a progressão (N16) quando a caixa está vazia e há última
  * carga; `PERCENTUAL_WS` = % da referência da WS (a registrada hoje, ou a base do dia — sem o incremento — enquanto a
  * WS não foi marcada); `ACIMA_DA_ANTERIOR` (e o Top set antigo sem forma de carga, `sobeDaAnterior`) = o percentual
- * mínimo acima da série imediatamente anterior, sobre a carga registrada hoje nela ou, sem registro, a sugestão dela
+ * mínimo (ou, na faixa em kg, os kg mínimos) acima da série imediatamente anterior, sobre a carga registrada hoje nela ou, sem registro, a sugestão dela
  * (sem nenhuma das duas, nada), arredondado PARA CIMA pelo passo; `CARGA_FIXA` = os kg do treinador, sem arredondar;
  * `NENHUMA` = nada. Em faixa ("85 a 90%") vale
  * o percentual MÍNIMO. Resultado arredondado pelo passo da metodologia (exceto carga de trabalho digitada, que repete o número).
@@ -261,8 +261,10 @@ export function calcularCargasDoExercicio(
           if (sobeDaAnterior(serie) && indice > 0) {
             const registrada = cargasDoDia[series[indice - 1].uid];
             const base = typeof registrada === 'number' ? registrada : sugestoes[indice - 1];
+            const kgAcima = carga?.modo === 'ACIMA_DA_ANTERIOR' ? carga.kgMin : null;
             // Para cima: arredondar ao mais próximo devolveria a própria base em cargas pequenas (+1% de 20 kg).
-            if (base != null) sugestao = arredondar(base * (1 + percentualAcimaDaAnterior(serie, exercicio.modalidade) / 100), config.arredondamentoKg, 'cima');
+            const alvo = base == null ? null : kgAcima != null ? base + kgAcima : base * (1 + percentualAcimaDaAnterior(serie, exercicio.modalidade) / 100);
+            if (alvo != null) sugestao = arredondar(alvo, config.arredondamentoKg, 'cima');
           }
           break;
       }

@@ -1,5 +1,5 @@
 import { colunasDaAlvenaria } from './alvenaria';
-import { pesosMedidos } from './pesosMedidos';
+import { pecasQueEsticam, pesosMedidos } from './pesosMedidos';
 
 const CHAVES = ['tema', 'leitura', 'layout', 'treino', 'navegador', 'avisos'];
 /** Alturas fictícias de 1280 (coluna de ~500 px). */
@@ -33,5 +33,14 @@ describe('pesosMedidos', () => {
     const semAviso = pesosMedidos(CHAVES, medidas([...ALTURAS.slice(0, 5), 0]), 24)!;
     expect(semAviso.pesos.avisos).toBe(0);
     expect(semAviso.assinatura).not.toBe(base.assinatura);
+  });
+});
+
+describe('pecasQueEsticam', () => {
+  it('a última peça com conteúdo de cada coluna; a vazia no fim da coluna não estica', () => {
+    // colunas: 0 0 1 1 0 ; a última da coluna 0 (índice 4) está vazia, então estica a 1.
+    expect([...pecasQueEsticam([0, 0, 1, 1, 0], [300, 200, 400, 100, 0])].sort()).toEqual([1, 3]);
+    expect([...pecasQueEsticam([0, 1, 2], [10, 0, 5])].sort()).toEqual([0, 2]);
+    expect(pecasQueEsticam([], []).size).toBe(0);
   });
 });

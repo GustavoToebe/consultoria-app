@@ -1,7 +1,7 @@
 import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, PapelDaSerie, Serie } from '../api/tipos';
 import type { GrupoDeSeries } from './agrupamento';
 import { sugestaoSobreReferencia } from './cargas';
-import { alterarPercentuais, alterarRirDaSerie, cargaDoModo, DESCANSO_MAXIMO_SEGUNDOS } from './editorTreino';
+import { alterarKgAcima, alterarPercentuais, alterarRirDaSerie, cargaDoModo, DESCANSO_MAXIMO_SEGUNDOS } from './editorTreino';
 import { temCadenciaEIsometria } from './execucaoDoExercicio';
 import { nomeDaSerieDeTrabalho, papelDe } from './metodologia';
 import { numeroDaCarga, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -153,7 +153,8 @@ export function esforcoDoGrupo(g: GrupoDeSeries): 'RIR' | 'RPE' {
 
 /** Todas as séries do grupo com o mesmo % (mín e máx) e o mesmo esforço: a opção nasce ligada. Uma série só, também. */
 export function cargaERirIguais(g: GrupoDeSeries): boolean {
-  const chave = (s: Serie) => JSON.stringify([s.carga?.percentualMin ?? null, s.carga?.percentualMax ?? null, s.esforco?.rir ?? null, s.esforco?.rpe ?? null]);
+  const chave = (s: Serie) => JSON.stringify([s.carga?.percentualMin ?? null, s.carga?.percentualMax ?? null, s.carga?.kgMin ?? null, s.carga?.kgMax ?? null,
+    s.esforco?.rir ?? null, s.esforco?.rpe ?? null]);
   return g.series.every((s) => chave(s) === chave(g.series[0]));
 }
 
@@ -166,6 +167,13 @@ export function percentuaisEmTodas(series: Serie[], g: GrupoDeSeries, min: numbe
       ? novas.map((s, k) => (k === i ? { ...s, carga: cargaDoModo('NENHUMA') } : s))
       : alterarPercentuais(novas, i, min, max);
   }
+  return novas;
+}
+
+/** A mesma faixa em kg do "acima da anterior" em todas as séries do grupo. */
+export function kgAcimaEmTodas(series: Serie[], g: GrupoDeSeries, min: number | null, max: number | null): Serie[] {
+  let novas = series;
+  for (let j = 0; j < g.series.length; j++) novas = alterarKgAcima(novas, g.inicio + j, min, max);
   return novas;
 }
 
