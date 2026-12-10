@@ -21,18 +21,21 @@ export const temDestaques = (d: Destaques, comFixados: boolean) => d.enquetes.le
  * (`aoIr`). Na coluna da direita (área larga) ou no topo do feed; bloco vazio some, e sem nenhum o componente não desenha
  * nada. `comFixados` falso (aba Alunos) mostra só as enquetes. O texto inteiro do item é o nome do botão.
  */
-export function DestaquesDoMural({ destaques, comFixados, aoIr }: {
+export function DestaquesDoMural({ destaques, comFixados, aoIr, emLinha = false }: {
   destaques: Destaques;
   comFixados: boolean;
   aoIr: (post: PostDoMural) => void;
+  /** Fixados e Enquetes lado a lado, na mesma altura (o mural em fileiras); senão, um embaixo do outro. */
+  emLinha?: boolean;
 }) {
+  const cartao = emLinha ? estilos.naLinha : undefined;
   const fixados = comFixados ? destaques.fixados : [];
   const { enquetes } = destaques;
   if (!temDestaques(destaques, comFixados)) return null;
   return (
     <>
       {fixados.length ? (
-        <Cartao titulo="Fixados">
+        <Cartao titulo="Fixados" style={cartao}>
           <View style={estilos.lista}>
             {fixados.map((p) => (
               <Item key={p.id} aoTocar={() => aoIr(p)}>
@@ -45,7 +48,7 @@ export function DestaquesDoMural({ destaques, comFixados, aoIr }: {
         </Cartao>
       ) : null}
       {enquetes.length ? (
-        <Cartao titulo="Enquetes abertas">
+        <Cartao titulo="Enquetes abertas" style={cartao}>
           <View style={estilos.lista}>
             {enquetes.map((p) => (
               <Item key={p.id} aoTocar={() => aoIr(p)}>
@@ -76,6 +79,7 @@ function Item({ aoTocar, children }: { aoTocar: () => void; children: ReactNode 
 const Mais = ({ texto }: { texto: string }) => <Texto variante="pequeno" style={estilos.mais}>{texto}</Texto>;
 
 const estilos = StyleSheet.create({
+  naLinha: { flex: 1, minWidth: 0 },
   lista: { gap: espaco(0.5) },
   // O fundo do hover usa o mesmo raio dos cartões; a margem negativa deixa o texto na borda do título do cartão.
   item: { minHeight: ALVO_TOQUE, justifyContent: 'center', gap: 2, borderRadius: RAIO, paddingVertical: espaco(1), paddingHorizontal: espaco(1), marginHorizontal: -espaco(1) },

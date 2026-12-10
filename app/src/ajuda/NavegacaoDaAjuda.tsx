@@ -13,10 +13,18 @@ export interface EntradaDoIndice {
   quantos?: number;
 }
 
-/** Web: a coluna fica parada enquanto a página rola e rola por dentro quando passa da altura da janela. */
-export function useFixo(): ViewStyle {
+/** Abaixo disto a coluna lateral não encolhe para acompanhar uma coluna principal curta (busca sem resultado). */
+const MINIMO_DO_FIXO = 400;
+
+/**
+ * Web: a coluna fica parada enquanto a página rola e rola por dentro quando passa da altura da janela. `teto` (a altura da
+ * coluna principal, sem faixa vazia, 09/12): a lateral também não passa dela, senão a linha fica com a altura da lateral e a
+ * principal acaba antes da base (o índice de 26 assuntos é mais alto que a página inicial).
+ */
+export function useFixo(teto?: number): ViewStyle {
   const { height } = useWindowDimensions();
-  return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: height - espaco(4), overflowY: 'auto' } : {}) as unknown as ViewStyle;
+  const maxHeight = Math.min(height - espaco(4), teto ? Math.max(teto, MINIMO_DO_FIXO) : Infinity);
+  return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight, overflowY: 'auto' } : {}) as unknown as ViewStyle;
 }
 
 /** Linha de navegação: seleção neutra (`superficie3`), texto principal em negrito e o indicador da marca; a cor nunca é o único sinal. */
@@ -38,10 +46,12 @@ function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, aoTocar }: {
  * Índice da Ajuda (PC): "Começar a usar", os assuntos com a contagem de tópicos e as perguntas frequentes (menos na
  * área a partir de 1760 px, onde elas têm coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
  */
-export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura }: {
+export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura, teto }: {
   entradas: readonly EntradaDoIndice[]; atual: string; aoEscolher: (id: string) => void; largura: number;
+  /** Altura da coluna principal (`useFixo`). */
+  teto?: number;
 }) {
-  const fixo = useFixo();
+  const fixo = useFixo(teto);
   return (
     <View role="navigation" aria-label="Tópicos da ajuda" style={[estilos.coluna, { width: largura }, fixo]}>
       <Texto variante="secao" style={estilos.titulo}>Assuntos</Texto>
