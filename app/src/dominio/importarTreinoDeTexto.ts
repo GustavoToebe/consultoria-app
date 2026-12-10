@@ -1,6 +1,6 @@
 import type { Carga, Configuracao, ConteudoTreino, Esforco, Exercicio, ExercicioPlano, Serie, Sessao, Tecnica, TipoDeSerie, TipoDeTecnica } from '../api/tipos';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, comModalidade, novaSerieDeCardio, novaSessao, novoExercicio, tecnicaVazia } from './editorTreino';
-import { cargaInicial, codigoTrabalho, esforcoInicial, nomeDoTipo, padraoDaTecnica, percentuaisDaRegra, tecnicaNaMetodologia, tipoPorCodigo } from './metodologia';
+import { cargaInicial, codigoTrabalho, esforcoInicial, nomeDoTipo, padraoDaTecnica, percentuaisDaRegra, repeticoesDoTipo, tecnicaNaMetodologia, tipoPorCodigo } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { novoUid } from './uid';
 
@@ -12,7 +12,8 @@ import { novoUid } from './uid';
  * 1. Tabela de PDF: o nome do exercício numa linha e uma linha `NxM - Tipo` por grupo de séries, ou o nome e a primeira
  *    série na mesma linha;
  * 2. uma linha por exercício, com vários blocos (`2x4 a 6 FS + 2x6 a 8 WS`), RIR, descanso, técnica e cardio;
- * 3. lista com marcadores, um tipo por linha (`- WS: 2x6 a 8 (RIR 0) - 120s`), percentuais e RIR.
+ * 3. lista com marcadores, um tipo por linha (`- WS: 2x6 a 8 (RIR 0) - 120s`), percentuais e RIR;
+ * 4. PDF com `N aquec, N prep, N válidas` por exercício (`lerFormatoAquecPrep`, detectado pela assinatura antes dos três acima).
  *
  * Nada é inventado: carga, esforço e técnica saem do que está escrito ou do PADRÃO DA METODOLOGIA do plano (o mesmo que
  * uma série nova do editor usa). O que não se entende vira aviso ou linha ignorada, nunca valor. Não grava nada: devolve o
@@ -398,7 +399,7 @@ function cabecalhosRepetidos(linhas: readonly string[]): Set<string> {
 interface BlocoDeSerie {
   tipo: TipoDeSerie | null;
   n: number;
-  min: number;
+  min: number | null;
   max: number | null;
   leitura: LeituraDoSegmento;
   descansoDaLinha: number | null;
@@ -484,6 +485,13 @@ function tipoNoInicio(linha: string, aliases: Aliases): { rotulo: string; resto:
   return { rotulo: linha.slice(inicioDoTexto, fimDoRotulo).trim(), resto: linha.slice(fimDoRotulo).replace(/^[\s\-:|]+/, '').trim() };
 }
 
+/** O item da prévia para um nome digitado: nome e vínculo da biblioteca, modalidade e vídeo (uid e observação do `base` ficam). */
+function itemDoExercicio(base: ExercicioPlano, digitado: string, cardio: boolean, achado: ExercicioDaBibliotecaParaTexto | null): ItemLido {
+  let plano: ExercicioPlano = { ...base, nome: cortar(achado?.nome ?? digitado, NOME_MAXIMO_DO_EXERCICIO), exercicioId: achado?.id ?? null, videoUrl: achado?.videoUrl ?? null };
+  plano = comModalidade(plano, cardio ? 'CARDIO' : achado ? achado.modalidade : null);
+  return { plano, digitado, grupoMuscular: achado?.grupoMuscular ?? null, vinculado: !!achado };
+}
+
 /** Lê o texto colado. `config` é a metodologia do plano (sem ela, a padrão); `biblioteca` os exercícios da consultoria. */
 export function lerTreinoDeTexto(
   texto: string,
@@ -529,13 +537,6 @@ export function lerTreinoDeTexto(
     return r;
   };
 
-  /** O item da prévia para um nome digitado: nome e vínculo da biblioteca, modalidade e vídeo (uid e observação do `base` ficam). */
-  const itemDoExercicio = (base: ExercicioPlano, digitado: string, cardio: boolean, achado: ExercicioDaBibliotecaParaTexto | null): ItemLido => {
-    let plano: ExercicioPlano = { ...base, nome: cortar(achado?.nome ?? digitado, NOME_MAXIMO_DO_EXERCICIO), exercicioId: achado?.id ?? null, videoUrl: achado?.videoUrl ?? null };
-    plano = comModalidade(plano, cardio ? 'CARDIO' : achado ? achado.modalidade : null);
-    return { plano, digitado, grupoMuscular: achado?.grupoMuscular ?? null, vinculado: !!achado };
-  };
-
   /** O nome do exercício veio quebrado em várias linhas: junta o pedaço e refaz o vínculo com a biblioteca. */
   const juntarNome = (r: Rascunho, pedaco: string) => {
     const digitado = cortar(`${r.item.digitado} ${pedaco}`, NOME_MAXIMO_DO_EXERCICIO);
@@ -565,6 +566,7 @@ export function lerTreinoDeTexto(
   };
 
   const fila = texto.split(/\r?\n/).map(limparLinha).filter(Boolean);
+  if (ehFormatoAquecPrep(fila)) return lerFormatoAquecPrep(fila, metodologia, indice);
   const cabecalhos = cabecalhosRepetidos(fila);
   let emInstrucoes = false;
   let pos = 0;
@@ -780,6 +782,140 @@ export function lerTreinoDeTexto(
       divisoes: prontas.length,
       exercicios: todos.length,
       series: todos.reduce((s, i) => s + i.plano.series.length, 0),
+      semBiblioteca: todos.filter((i) => !i.vinculado).length,
+      semSeries: todos.filter((i) => i.plano.series.length === 0).length,
+    },
+    avisos,
+    ignoradas,
+  };
+}
+
+// ---- Formato 4: "N aquec, N prep, N válidas" ----
+
+/** `1 aquec, 2 prep, 3 válidas` (sem acento e caixa; aceita "aquecimento", "preparação" por extenso e a vírgula opcional). */
+const SERIES_AQUEC_PREP = /(\d{1,3})\s*aquec\w*\s*,?\s*(\d{1,3})\s*prep\w*\s*,?\s*(\d{1,3})\s*validas?/;
+const CABECALHO_AQUEC_PREP = /^exercicios?\s+series\s+repeticoes$/;
+const TREINO_AQUEC_PREP = /^treino\s*\d*\s*(?:[|/:-]\s*|l\s+)(.+)$/i;
+const DIAS_AQUEC_PREP = /\b(seg|ter|qua|qui|sex|sab|dom)[a-z]*/g;
+const DIAS_NA_ORDEM = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
+const LEITURA_VAZIA: LeituraDoSegmento = { tipo: null, tipoDesconhecido: false, tecnica: null, rir: null, rpe: null, percentual: null, descanso: null, pausaDaTecnica: null };
+
+/** A assinatura do formato: ao menos duas linhas com "N aquec, N prep, N válidas". */
+export function ehFormatoAquecPrep(linhas: readonly string[]): boolean {
+  return linhas.filter((l) => SERIES_AQUEC_PREP.test(simples(l))).length >= 2;
+}
+
+/**
+ * O PDF de treino em que cada exercício diz quantas séries de aquecimento, de preparação e válidas faz
+ * (`docs/planos/pdf-concorrente-formato-do-treino-10-12.md`). As séries saem da metodologia do plano: aquecimento e
+ * preparação do primeiro tipo com esse papel (padrões e regra de percentuais do tipo), válidas do tipo de trabalho com
+ * a faixa de repetições do PDF. Cabeçalho do documento, aluno e duração não entram. Nada é inventado.
+ */
+function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, indice: Entrada[]): LeituraDoTexto {
+  const avisos: string[] = [];
+  const ignoradas: string[] = [];
+  const dizer = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
+  const tipoDe = (papel: TipoDeSerie['papel']) => config.tipos.find((t) => t.papel === papel) ?? null;
+  const [aquecimento, preparacao, trabalho] = [tipoDe('AQUECIMENTO'), tipoDe('PREPARACAO'), tipoDe('TRABALHO')];
+  const faltou = { aquecimento: 0, preparacao: 0, trabalho: 0 };
+  const divisoes: { sessao: Sessao; rascunhos: Rascunho[] }[] = [];
+  let atual: { sessao: Sessao; rascunhos: Rascunho[] } | null = null;
+  let observacaoAberta = false;
+  let borda = false;
+
+  const bloco = (tipo: TipoDeSerie, n: number, reps: { min: number | null; max: number | null }): BlocoDeSerie =>
+    ({ tipo, n, min: reps.min, max: reps.max, leitura: LEITURA_VAZIA, descansoDaLinha: null, percentualDaFrase: null });
+  const repsDoTipo = (tipo: TipoDeSerie) => repeticoesDoTipo(tipo) ?? { min: null, max: null };
+
+  for (const linha of linhas) {
+    const plain = simples(linha);
+    if (/borda laranja/.test(plain)) borda = true;
+    if (CABECALHO_AQUEC_PREP.test(plain)) { observacaoAberta = false; continue; }
+
+    const treino = TREINO_AQUEC_PREP.exec(linha);
+    if (treino && !SERIES_AQUEC_PREP.test(plain)) {
+      const sessao = novaSessao(null);
+      sessao.nome = cortar(treino[1].trim(), NOME_MAXIMO_DA_SESSAO);
+      atual = { sessao, rascunhos: [] };
+      divisoes.push(atual);
+      observacaoAberta = false;
+      continue;
+    }
+
+    if (atual && /^dias?\s*:/.test(plain)) {
+      observacaoAberta = false;
+      const dias = new Set(Array.from(plain.replace(/^dias?\s*:/, '').split(/·|\||duracao/)[0].matchAll(DIAS_AQUEC_PREP), (m) => DIAS_NA_ORDEM.indexOf(m[1]) + 1));
+      if (dias.size === 1) atual.sessao.diaSemana = [...dias][0];
+      else if (dias.size > 1) dizer(`“${atual.sessao.nome}” tem mais de um dia na linha “Dias”: ficou sem dia fixo.`);
+      continue;
+    }
+
+    const series = SERIES_AQUEC_PREP.exec(plain);
+    if (series) {
+      observacaoAberta = false;
+      if (!atual) { ignoradas.length < MAXIMO_DE_IGNORADAS && ignoradas.push(cortar(linha, 60)); continue; }
+      const nome = linha.slice(0, series.index).trim();
+      if (!nome) { ignoradas.length < MAXIMO_DE_IGNORADAS && ignoradas.push(cortar(linha, 60)); continue; }
+      if (atual.rascunhos.length >= EXERCICIOS_POR_SESSAO) { dizer(`O treino “${atual.sessao.nome}” passou de ${EXERCICIOS_POR_SESSAO} exercícios: o resto ficou de fora.`); continue; }
+      const [aquec, prep, validas] = [Number(series[1]), Number(series[2]), Number(series[3])];
+      const reps = /^\s*(\d{1,3})(?:\s*(?:-|a|ate)\s*(\d{1,3}))?(?!\d)/.exec(plain.slice(series.index + series[0].length));
+      const min = reps ? Number(reps[1]) : null;
+      const max = reps?.[2] ? Number(reps[2]) : null;
+      const r: Rascunho = {
+        item: itemDoExercicio(novoExercicio(), nome, false, acharNaBiblioteca(nome, indice, false)),
+        blocos: [], percentualDaFrase: null, descansoGeral: null, cardio: false,
+      };
+      if (aquec > 0) { if (aquecimento) r.blocos.push(bloco(aquecimento, aquec, repsDoTipo(aquecimento))); else faltou.aquecimento += aquec; }
+      if (prep > 0) { if (preparacao) r.blocos.push(bloco(preparacao, prep, repsDoTipo(preparacao))); else faltou.preparacao += prep; }
+      if (validas > 0) {
+        if (!trabalho) faltou.trabalho += validas;
+        else {
+          r.blocos.push(bloco(trabalho, validas, { min, max: max !== null && min !== null && max > min ? max : null }));
+          if (min === null) dizer(`“${r.item.plano.nome}” veio sem repetições no PDF: as séries válidas ficaram sem repetições.`);
+        }
+      }
+      atual.rascunhos.push(r);
+      continue;
+    }
+
+    const obs = /^obs\w*\s*:\s*(.*)$/i.exec(linha);
+    if (obs && atual?.rascunhos.length) {
+      const r = atual.rascunhos[atual.rascunhos.length - 1];
+      r.item.plano.observacao = cortar([r.item.plano.observacao, obs[1].trim()].filter(Boolean).join(' '), 1000);
+      observacaoAberta = true;
+      continue;
+    }
+    // A observação quebrou de linha no PDF: o resto continua nela.
+    if (observacaoAberta && atual?.rascunhos.length) {
+      const r = atual.rascunhos[atual.rascunhos.length - 1];
+      r.item.plano.observacao = cortar([r.item.plano.observacao, linha].filter(Boolean).join(' '), 1000);
+      continue;
+    }
+    // Título, aluno, "Observações gerais" e a legenda do topo não são treino.
+    if (ignoradas.length < MAXIMO_DE_IGNORADAS) ignoradas.push(cortar(linha, 60));
+  }
+
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  if (faltou.aquecimento) dizer(`A metodologia não tem tipo de aquecimento: ${plural(faltou.aquecimento, 'série de aquecimento não foi criada', 'séries de aquecimento não foram criadas')}.`);
+  if (faltou.preparacao) dizer(`A metodologia não tem tipo de preparação: ${plural(faltou.preparacao, 'série de preparação não foi criada', 'séries de preparação não foram criadas')}.`);
+  if (faltou.trabalho) dizer(`A metodologia não tem tipo de trabalho: ${plural(faltou.trabalho, 'série válida não foi criada', 'séries válidas não foram criadas')}.`);
+  if (borda) dizer('Este PDF marca superset com uma borda, que não vem no texto colado. Crie os grupos no editor ou envie o PDF.');
+
+  const prontas: DivisaoLida[] = [];
+  for (const d of divisoes) {
+    const itens = d.rascunhos.map((r) => { r.item.plano.series = montarSeries(r, config, dizer); return r.item; });
+    if (itens.length === 0) { dizer(`O treino “${d.sessao.nome}” não tem exercício reconhecido: ficou de fora.`); continue; }
+    d.sessao.exercicios = itens.map((i) => i.plano);
+    prontas.push({ sessao: d.sessao, itens });
+  }
+  const todos = prontas.flatMap((d) => d.itens);
+  return {
+    sessoes: prontas.map((d) => d.sessao),
+    divisoes: prontas,
+    resumo: {
+      divisoes: prontas.length,
+      exercicios: todos.length,
+      series: todos.reduce((t, i) => t + i.plano.series.length, 0),
       semBiblioteca: todos.filter((i) => !i.vinculado).length,
       semSeries: todos.filter((i) => i.plano.series.length === 0).length,
     },
