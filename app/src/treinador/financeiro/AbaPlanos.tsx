@@ -9,7 +9,7 @@ import { LIMITES, OPCOES_DE_PERIODICIDADE, rotuloDaPeriodicidade, validarPlano }
 import { centavosDaTela, centavosParaCampo, centavosParaTela } from '../../dominio/formatos';
 import { LINK_DO_PLANO_MAXIMO, lerLinkDoPlano } from '../../dominio/formasDeRecebimento';
 import { kiwifyDoPlanoParaEnvio, perdeAKiwify, ROTULO_DO_PRODUTO, TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
-import { colunasDosPlanos } from '../../dominio/gradeDosPlanos';
+import { colunasDosPlanos, ultimaLinhaDosPlanos } from '../../dominio/gradeDosPlanos';
 import { AJUDA_DO_QUE_INCLUI, erroDoQueInclui, textoDoQueInclui } from '../../dominio/planosAtivos';
 import { AJUDA_MOSTRAR_NA_INSCRICAO, apareceNaInscricao, ROTULO_MOSTRAR_NA_INSCRICAO, seloDoPlanoNaInscricao } from '../../dominio/planosDaInscricao';
 import {
@@ -36,6 +36,7 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
 import { KiwifyNoPlano } from './KiwifyNoPlano';
@@ -52,6 +53,7 @@ export function AbaPlanos({ podeAlterar }: { podeAlterar: boolean }) {
   const { recarregar } = lista;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const dados = lista.dados;
+  const { largura: larguraDaGrade, aoMedir: aoMedirGrade } = useFaixaDeLargura();
 
   return (
     <View style={estilos.coluna}>
@@ -67,10 +69,13 @@ export function AbaPlanos({ podeAlterar }: { podeAlterar: boolean }) {
       ) : null}
       {dados && dados.length > 0 ? (
         <Cartao descricao={`${dados.length} ${dados.length === 1 ? 'plano' : 'planos'}. Toque no plano para ${podeAlterar ? 'editar' : 'ver os detalhes'}.`}>
-          {/* Grade de cartões (financeiro em tela larga, 23/11): o espaço extra vira coluna, de 1 a 4 pela régua. */}
-          <Grade gap={espaco(2)} colunas={(largura) => colunasDosPlanos(largura, dados.length)}>
-            {dados.map((p) => <CartaoDoPlano key={p.id} plano={p} kiwify={kiwifyHabilitada} aoAbrir={() => setAberto(p)} />)}
-          </Grade>
+          {/* Grade de cartões (financeiro em tela larga, 23/11): o espaço extra vira coluna, de 1 a 6 pela régua; com mais de
+              uma linha, as linhas equilibram e esticam (09/12). A medida daqui é a mesma da `Grade` (a largura toda do cartão). */}
+          <View onLayout={aoMedirGrade}>
+            <Grade gap={espaco(2)} colunas={(largura) => colunasDosPlanos(largura, dados.length)} ultimaLinha={ultimaLinhaDosPlanos(larguraDaGrade, dados.length)}>
+              {dados.map((p) => <CartaoDoPlano key={p.id} plano={p} kiwify={kiwifyHabilitada} aoAbrir={() => setAberto(p)} />)}
+            </Grade>
+          </View>
         </Cartao>
       ) : null}
       <FolhaDoPlano plano={aberto} podeAlterar={podeAlterar} aoFechar={() => setAberto(null)} aoMudar={recarregar} />
