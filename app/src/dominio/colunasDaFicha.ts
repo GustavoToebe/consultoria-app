@@ -240,3 +240,20 @@ export function pecaQueEstica(coluna: ColunaDaAbaDados, editando: boolean, temSe
   if (editando) return null;
   return [...coluna.secoes].reverse().find(temSecao) ?? null;
 }
+
+/**
+ * Onde vão as Redes sociais no formulário de edição (`FormAluno`, 09/12, regra "sem faixa vazia embaixo das colunas"):
+ * - `contato`: logo depois do Contato. Em linhas de cartões (aba em três colunas) e na ficha em duas colunas com o Objetivo,
+ *   como na leitura.
+ * - `segunda`: na segunda coluna, entre o Acompanhamento e o Objetivo, nas colunas que dividem a largura e descem (Novo aluno
+ *   e faixa compacta).
+ * - `abaixo`: na largura toda, embaixo das duas colunas (como as Lesões na leitura). Ficha em duas colunas sem o Objetivo (sem
+ *   dado sensível): Identificação e Contato quase empatam com o Acompanhamento; com as Redes na primeira ela passava 170 a 260
+ *   px, e na segunda o Contato (só e-mail e telefone) esticava outro tanto vazio.
+ */
+export type LugarDasRedes = 'contato' | 'segunda' | 'abaixo';
+export function lugarDasRedes(arranjo: ArranjoDoFormulario, medidasDaLeitura: boolean, comObjetivo: boolean): LugarDasRedes {
+  if (arranjo !== 'colunas') return 'contato';
+  if (!medidasDaLeitura) return 'segunda';
+  return comObjetivo ? 'contato' : 'abaixo';
+}

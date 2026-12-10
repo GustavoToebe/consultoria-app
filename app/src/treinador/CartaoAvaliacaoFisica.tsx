@@ -36,12 +36,14 @@ type Props =
    * `geracaoPeso` (sobe quando outro lugar da tela grava peso) e `metaDoPeso` (a meta do cadastro) entram na chave dos
    * pesos: mudou, os pesos e a cor da meta vêm de novo, sem remontar o cartão (a folha aberta e o que foi digitado ficam).
    */
-  | { alunoId: string; alunoNome: string; anonimizado?: boolean; aoRegistrarPeso?: () => void; geracaoPeso?: number; metaDoPeso?: string | null }
+  | { alunoId: string; alunoNome: string; anonimizado?: boolean; aoRegistrarPeso?: () => void; geracaoPeso?: number; metaDoPeso?: string | null;
+    /** O último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
+    esticar?: boolean }
   /**
    * Histórico do próprio aluno: só leitura, a mesma comparação e o PDF dela (com a marca da sessão). `online` vem do
    * `AlunoProvider` (que a ficha do treinador não tem): sem internet o botão do PDF não aparece.
    */
-  | { alunoId?: undefined; alunoNome?: undefined; anonimizado?: undefined; aoRegistrarPeso?: undefined; geracaoPeso?: undefined; metaDoPeso?: undefined; online?: boolean };
+  | { alunoId?: undefined; alunoNome?: undefined; anonimizado?: undefined; aoRegistrarPeso?: undefined; geracaoPeso?: undefined; metaDoPeso?: undefined; esticar?: undefined; online?: boolean };
 
 /**
  * Avaliação física (circunferências em cm por data; dado sensível, só na tela). A equipe registra; o aluno só lê. Em cima
@@ -143,6 +145,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
 
   return (
     <Cartao
+      style={p.esticar ? estilos.esticar : undefined}
       titulo="Avaliação física"
       periodo={dados && !vazioDaEquipe ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
       descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências em centímetros, por data.'
@@ -224,5 +227,6 @@ export function CartaoAvaliacaoFisica(p: Props) {
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   corpo: { gap: espaco(2) },
 });
