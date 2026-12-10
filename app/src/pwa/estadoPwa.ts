@@ -40,3 +40,8 @@ export function notificarLimpezaDeSessaoPwa(): void {
 export function sincronizarThemeColorWeb(_corHex: string): void {
   // Sem meta theme-color no app nativo.
 }
+
+/** Barra de título do PWA no PC: não existe no app nativo. */
+export function useAlturaDaBarraDeTitulo(): number {
+  return 0;
+}
