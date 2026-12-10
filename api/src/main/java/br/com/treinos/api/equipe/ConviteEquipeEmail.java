@@ -11,9 +11,9 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * Manda o link do convite de equipe por e-mail (envio do módulo de autenticação), depois de o convite estar gravado. O link
- * continua na resposta para quem convida copiar: falha ou e-mail desligado só vira {@code false}, nunca desfaz o convite. Nada
- * de endereço, código ou link no log.
+ * Manda o link do convite de equipe por e-mail (envio do módulo de autenticação), depois de o convite estar gravado. No convite
+ * de uma consultoria este é o único caminho do link (quem convida não o recebe: aceitar prova a posse do e-mail); falha ou
+ * e-mail desligado só vira {@code false}, nunca desfaz o convite. Nada de endereço, código ou link no log.
  */
 @Component
 public class ConviteEquipeEmail {
@@ -33,7 +33,11 @@ public class ConviteEquipeEmail {
         return enviar(email, link, null);
     }
 
-    /** Convite de equipe de uma consultoria: sai com o nome e o responder-para dela ({@link RemetenteDaConsultoria}). */
+    /**
+     * Convite de equipe de uma consultoria: sai com o nome dela ({@link RemetenteDaConsultoria}), mas nunca com o responder-para
+     * da Marca. Quem responde ao e-mail ("não pedi isso") cita o link, e o responder-para é um endereço que a própria consultoria
+     * que convida escolhe: com ele, ela receberia o código e aceitaria o convite no lugar do dono do e-mail.
+     */
     public boolean enviar(String email, String link, UUID consultoriaId) {
         EmailsDeAcesso envio = emails.getIfAvailable();
         if (envio == null) {
@@ -43,7 +47,7 @@ public class ConviteEquipeEmail {
             var r = consultoriaId == null ? null : consultorias.findById(consultoriaId).map(RemetenteDaConsultoria::de).orElse(null);
             if (r != null) {
                 try {
-                    envio.enviarConvite(email, link, r.nomeRemetente(), r.responderPara(), r.remetente());
+                    envio.enviarConvite(email, link, r.nomeRemetente(), null, r.remetente());
                     return true;
                 } catch (IllegalArgumentException semRemetente) {
                     // A biblioteca recusou o remetente (nunca devia: a Marca usa as mesmas regras): uma tentativa sem ele, sem laço.
