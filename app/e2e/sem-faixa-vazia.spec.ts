@@ -18,8 +18,8 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    cedo ao lado de outras mais altas, porque o botão do cabeçalho na borda direita já "ocupava" a largura;
  * 3. colunas lado a lado que acabam antes da base da linha (`colunas.ts`, 09/12), na página inteira: a base da última peça de
  *    cada coluna fica a no máximo 24 px da base do contêiner. A segunda medida só via a parte visível e faixas de 60% da altura
- *    dela, e a faixa embaixo de uma coluna curta fica no fim da página e é mais baixa (a Marca passava). Rota com a falha ainda
- *    a corrigir fica em `colunasPendentes` (por resolução e menu): a medida vira anotação e linha da tabela, sem reprovar (nunca esconde as outras).
+ *    dela, e a faixa embaixo de uma coluna curta fica no fim da página e é mais baixa (a Marca passava). Sem pendência
+ *    aceita desde 10/12: as 55 telas acusadas em 09/12 foram corrigidas, e a medida reprova em qualquer rota (exceto as de `excecao`).
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -95,12 +95,10 @@ for (const rota of ROTAS_DO_PAINEL) {
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita ?? aceitaAqui })}\n`);
         // Terceira medida: colunas lado a lado que acabam antes da base da linha, na página inteira.
         const colunas = rota.excecao === undefined ? await medirColunasQueAcabamCedo(pagina) : [];
-        const colunasPendentes = rota.colunasPendentes?.em.includes(`${resolucao.nome} · ${menu}`) ? rota.colunasPendentes.motivo : undefined;
-        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'colunas', colunas, pendente: colunasPendentes })}\n`);
+        fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'colunas', colunas })}\n`);
         for (const c of colunas) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
-          if (colunasPendentes) test.info().annotations.push({ type: 'colunas-pendentes', description: texto });
-          else falhas.push(texto);
+          falhas.push(texto);
         }
         for (const f of faixas) falhas.push(`menu ${menu}: faixa vazia de ${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda da área (área de ${internas?.area} × ${internas?.altura})`);
         if (FOTOS && (process.env.SEM_FAIXA_FOTOS_TODAS || !ok || faixas.length || vaza)) {

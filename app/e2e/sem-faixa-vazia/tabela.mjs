@@ -43,7 +43,7 @@ for (const l of comFaixa) console.log(`- ${l.rota} · ${l.resolucao} · menu ${l
 const comColunaCurta = [...colunasCurtas.values()].filter((l) => l.colunas.length);
 console.log(`
 Colunas que acabam mais de 24 px antes da base da linha: ${comColunaCurta.length} de ${colunasCurtas.size} medidas.`);
-for (const l of comColunaCurta) console.log(`- ${l.rota} · ${l.resolucao} · menu ${l.menu}${l.pendente ? ' (pendente)' : ''}: ${l.colunas.map((c) => `${c.largura} px a ${c.esquerda} px, ${c.sobra} px antes da base (${c.conteiner})`).join('; ')}`);
+for (const l of comColunaCurta) console.log(`- ${l.rota} · ${l.resolucao} · menu ${l.menu}: ${l.colunas.map((c) => `${c.largura} px a ${c.esquerda} px, ${c.sobra} px antes da base (${c.conteiner})`).join('; ')}`);
 const aceitas = new Map(linhas.filter((l) => l.medida === 'faixas' && l.faixaAceita).map((l) => [l.rota, l.faixaAceita]));
 if (aceitas.size) console.log(`\nFaixas internas aceitas:\n${[...aceitas].map(([r, m]) => `- ${r}: ${m}`).join('\n')}`);
 if (excecoes.size) console.log(`\nExceções da regra 4:\n${[...excecoes].map(([r, m]) => `- ${r}: ${m}`).join('\n')}`);

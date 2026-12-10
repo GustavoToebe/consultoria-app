@@ -3,27 +3,10 @@ import { ROTAS_A } from './rotas-a';
 import { ROTAS_B } from './rotas-b';
 import { ROTAS_C } from './rotas-c';
 
-const ambos = (resolucao: string) => [`${resolucao} · aberto`, `${resolucao} · recolhido`];
-
-/**
- * Onde a terceira medida (`colunas.ts`, 09/12) acusou colunas que acabam antes da base da linha em telas fora da frente da
- * Marca (rodada de 09/12 sobre o `f631ff87`): só nessas combinações de resolução e menu a medida vira anotação e linha da
- * tabela sem reprovar; em qualquer outra, reprova. Cada correção tira a combinação (ou a tela) daqui.
- */
-const COLUNAS_PENDENTES: Record<string, string[]> = {
-};
-const MOTIVO_DAS_COLUNAS = 'colunas lado a lado acabam antes da base da linha (medida de 09/12); correção ainda não feita nesta tela';
-
 /**
  * Todas as rotas do painel do treinador no teste-guarda "sem faixa vazia". Três arquivos, um dono cada (dados fictícios
  * por área): A = início, alunos, atualizações, agenda, comunidade, biblioteca, números e conta; B = planejamento, editores,
  * financeiro, interessados, vitrine, WhatsApp, equipe, auditoria, contratos, documentos e importação; C = Configurações
  * (todos os itens) e as rotas que só redirecionam.
  */
-export const ROTAS_DO_PAINEL: RotaDoPainel[] = [...ROTAS_A, ...ROTAS_B, ...ROTAS_C].map((r) => {
-  const em = COLUNAS_PENDENTES[r.nome];
-  return em ? { ...r, colunasPendentes: { motivo: MOTIVO_DAS_COLUNAS, em } } : r;
-});
-
-const SEM_ROTA = Object.keys(COLUNAS_PENDENTES).filter((n) => !ROTAS_DO_PAINEL.some((r) => r.nome === n));
-if (SEM_ROTA.length) throw new Error(`COLUNAS_PENDENTES com nome que não é rota do guarda: ${SEM_ROTA.join(', ')}`);
+export const ROTAS_DO_PAINEL: RotaDoPainel[] = [...ROTAS_A, ...ROTAS_B, ...ROTAS_C];
