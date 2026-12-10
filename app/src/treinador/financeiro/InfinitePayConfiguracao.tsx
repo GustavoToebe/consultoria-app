@@ -11,7 +11,7 @@ import {
 } from '../../dominio/financeiro';
 import { colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { espaco, LARGURA_FORMULARIO, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -236,6 +236,8 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
     () => avisar('Recebimento online removido.', 'sucesso'),
   );
 
+  // Lado a lado, cada seção numa raia com contorno até a base da mais alta (09/12, como as raias do Kanban); campos no topo.
+  const raia = colunas > 1 ? [estilos.raia, { borderColor: cores.borda }] : null;
   const doLado = colunas > 1 ? estilos.parte : null;
   const daConta = colunas === 3 ? estilos.parte : null;
   const campoDaTag = (
@@ -254,11 +256,11 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
       {/* Conta e parcelamento: lado a lado quando o cartão comporta (2 colunas), e a InfiniteTag ao lado da API Key no cartão muito
           largo (3 colunas). A mesma árvore nos três arranjos: só o estilo muda, os campos não remontam. */}
       <View style={[estilos.secoes, colunas > 1 ? estilos.secoesLado : null]}>
-        <View style={[estilos.secao, colunas === 3 ? estilos.dupla : doLado]}>
+        <View style={[estilos.secao, colunas === 3 ? estilos.dupla : doLado, raia]}>
           <Texto variante="secao">Conta InfinitePay</Texto>
           <View style={[estilos.conta, colunas === 3 ? estilos.contaLado : null]}>
             {/* Sem a InfiniteTag o aluno não vê o botão: o campo que falta fica em destaque. */}
-            <View style={daConta}>{dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}</View>
+            <View style={colunas === 3 ? [estilos.parte, estilos.tagAoLado, { borderColor: cores.divisor }] : null}>{dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}</View>
             <View style={[estilos.blocoDaChave, daConta]}>
               {aviso}
               {campoDaChave ? (
@@ -281,7 +283,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
           </View>
           <Texto variante="suave">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
         </View>
-        <View style={[estilos.secao, doLado]}>
+        <View style={[estilos.secao, doLado, raia]}>
           <Texto variante="secao">Parcelamento no cartão</Texto>
           <View style={estilos.chave}>
             <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
@@ -332,15 +334,18 @@ const estilos = StyleSheet.create({
   teto: { maxWidth: LARGURA_FORMULARIO },
   corpo: { gap: espaco(3) },
   secoes: { gap: espaco(3) },
-  secoesLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
+  secoesLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   parte: { flex: 1, minWidth: 0 },
+  raia: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   // Nas três colunas a conta leva duas (InfiniteTag | API Key) e o parcelamento, uma: as três com a mesma largura.
   dupla: { flex: 2, minWidth: 0 },
   secao: { gap: espaco(1.5) },
   conta: { gap: espaco(1.5) },
   // O aviso de conferir a chave e a própria chave: um grupo só.
   blocoDaChave: { gap: espaco(1.5) },
-  contaLado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(4) },
+  // As duas partes da conta com a altura da maior, separadas por um fio `divisor` que vai até a base (09/12): o campo fica no topo.
+  contaLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  tagAoLado: { borderRightWidth: 1, paddingRight: espaco(2) },
   // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `secao` (12) mais a margem: o dobro.
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },

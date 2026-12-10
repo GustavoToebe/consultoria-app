@@ -62,13 +62,13 @@ const largura = async (page: Page, alvo: ReturnType<typeof folha>) => Math.round
 /** O segmento "Treino · Dieta · Mobilidade" de uma coluna (uma prévia: "Documento da prévia"; duas: "… da esquerda"/"… da direita"). */
 const segmento = (page: Page, nome = /^Documento da prévia/) => page.getByRole('radiogroup', { name: nome });
 const documento = (page: Page, nome: string, grupoDoSegmento = segmento(page).first()) => grupoDoSegmento.getByRole('radio', { name: nome, exact: true });
-/** A folha ajustada ocupa a coluna inteira, até o teto de 993 (08/12: sem respiro dos lados; entre duas folhas, o vão de 32 da linha). */
-const RESPIRO = 0;
+/** A folha ajustada ocupa a coluna menos o respiro da mesa (16 de cada lado, 09/12), até o teto de 993; entre duas colunas, o vão de 32. */
+const RESPIRO = 16;
 /**
  * O painel de opções (08/12, `colunasDoEditorDoPdf`): 420 enquanto as folhas ainda crescem; com elas no teto de 993, o painel
- * fica com o que a área de prévia não consegue ocupar (o conteúdo menos o vão de 32 e as folhas com o vão de 32 entre elas).
+ * fica com o que a área de prévia não consegue ocupar (o conteúdo menos o vão de 32 e as colunas, folha e mesa, com o vão de 32 entre elas).
  */
-const painelEsperado = (conteudo: number, previas: number) => Math.max(420, conteudo - 32 - previas * 993 - (previas - 1) * 32);
+const painelEsperado = (conteudo: number, previas: number) => Math.max(420, conteudo - 32 - previas * (993 + 2 * RESPIRO) - (previas - 1) * 32);
 
 async function capturar(page: Page, nome: string) {
   if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/documentos-editor-${nome}.png` });
@@ -181,13 +181,13 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 
 /**
  * Janela → quantas prévias (pela área delas, com o menu aberto): 1440, 1536 e 1920 ficam abaixo de 1500 (uma; em 1440 a
- * folha fica menor que a A4 e o zoom aparece; em 1536 a coluna inteira, 812, já passa da A4) e 2560 passa de 1500 (duas,
- * cada uma com o segmento). A folha é a coluna inteira, até o teto de 125% (993); com a folha no teto (1920), o painel fica
+ * folha fica menor que a A4 e o zoom aparece; em 1536 também, desde a mesa de 09/12: a coluna tem 812 e a folha, 780) e 2560 passa de 1500 (duas,
+ * cada uma com o segmento). A folha é a coluna menos a mesa, até o teto de 125% (993); com a folha no teto (1920), o painel fica
  * com a sobra.
  */
 const MATRIZ: { janela: number; previas: 1 | 2; zoom: boolean; tema: Tema; nome: string }[] = [
   { janela: 1440, previas: 1, zoom: true, tema: 'CLARO', nome: '1440' },
-  { janela: 1536, previas: 1, zoom: false, tema: 'CLARO', nome: '1536' },
+  { janela: 1536, previas: 1, zoom: true, tema: 'CLARO', nome: '1536' },
   { janela: 1920, previas: 1, zoom: false, tema: 'ESCURO', nome: '1920-escuro' },
   { janela: 1920, previas: 1, zoom: false, tema: 'CLARO', nome: '1920-claro' },
   { janela: 1920, previas: 1, zoom: false, tema: 'AREIA', nome: '1920-areia' },
@@ -209,7 +209,7 @@ for (const m of MATRIZ) {
       expect(await largura(page, regioes.nth(i).getByRole('img', { name: /^Prévia do PDF de/ }))).toBe(Math.min(coluna - 2 * RESPIRO, 993));
     }
     await expect(page.getByRole('radio', { name: 'Ajustar' })).toHaveCount(m.zoom ? m.previas : 0);
-    // As colunas vão do vão do painel até a borda do conteúdo (a da barra): sem mesa cinza nem faixa vazia à direita.
+    // As colunas (com a mesa) vão do vão do painel até a borda do conteúdo (a da barra): sem faixa vazia à direita.
     const ultima = await regioes.last().boundingBox();
     const barra = await page.getByRole('toolbar', { name: 'Ações do editor' }).boundingBox();
     expect(Math.abs(((ultima?.x ?? 0) + (ultima?.width ?? 0)) - ((barra?.x ?? 0) + (barra?.width ?? 0)))).toBeLessThanOrEqual(1);
@@ -287,7 +287,7 @@ for (const c of CAPTURAS) {
     const { pedidos, errosDaPagina } = await abrir(page, c.janela, { tema: c.tema, altura: c.altura });
     await expect(previa(page)).toContainText('Aluno de Exemplo');
     const conteudo = await largura(page, page.getByRole('toolbar', { name: 'Ações do editor' }));
-    // 3440: as três folhas ainda crescem e o painel tem 420; 1920: a folha para em 993 e o painel fica com a sobra (~607).
+    // 3440: as três folhas ainda crescem e o painel tem 420; 1920: a folha para em 993 e o painel fica com a sobra (~575).
     expect(Math.abs(await largura(page, painel(page)) - painelEsperado(conteudo, tres ? 3 : 1))).toBeLessThanOrEqual(1);
     if (tres) {
       // 3440 com o menu aberto (área de prévia acima de 2400): as três, cada uma com o título simples, sem segmento.
