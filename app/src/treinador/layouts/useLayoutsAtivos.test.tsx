@@ -61,6 +61,17 @@ describe('useLayoutsAtivos', () => {
     expect(estado()).toEqual({ ids: [], padrao: null, carregando: true });
   });
 
+  it('deixa de fora o layout com tag que a tela do tipo não preenche (salvo antes de a API recusar)', async () => {
+    mockListar.mockResolvedValueOnce([
+      { ...layout('velho', 'ANIVERSARIO', true), conteudo: 'Parabéns, #PESSOA.PRIMEIRO_NOME#! Plano: #PLANO.NOME#.' },
+      { ...layout('bom', 'ANIVERSARIO', false), conteudo: 'Parabéns, #PESSOA.PRIMEIRO_NOME#! Dia #ANIVERSARIO.DIA_MES#.' },
+    ]);
+    await Renderer.act(async () => {
+      r = Renderer.create(<Sonda tipo="ANIVERSARIO" />);
+    });
+    expect(estado()).toEqual({ ids: ['bom'], padrao: 'bom', carregando: false });
+  });
+
   it('falha em silêncio (lista vazia, sem carregar) e não busca quando desligado', async () => {
     mockListar.mockRejectedValueOnce(new Error('sem rede'));
     await Renderer.act(async () => {

@@ -259,7 +259,7 @@ export function TelaContratoPublico() {
                 </View>
               )
             ) : (
-              <PreviaFolhaDocumento conteudo={aberto.texto ?? ''} titulo={aberto.titulo} consultoriaNome={consulta.consultoria.nome} selecionavel permitirLinks={false} />
+              <PreviaFolhaDocumento conteudo={aberto.texto ?? ''} formato={aberto.formato} titulo={aberto.titulo} consultoriaNome={consulta.consultoria.nome} selecionavel permitirLinks={false} />
             )}
           </Cartao>
           <Cartao titulo="Assinatura">

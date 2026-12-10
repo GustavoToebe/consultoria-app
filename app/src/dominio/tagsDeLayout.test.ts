@@ -145,11 +145,14 @@ describe('tagsDeLayout', () => {
     expect(texto(montarLinkWaMe('41999998888', 'Oi, Ana! Valor R$ 450,00.'))).toBe('Oi, Ana! Valor R$ 450,00.');
   });
 
-  it('o catálogo segue a API: #LINK.APP#, #LINK.VITRINE# e #PLANO.NOME# em todos os tipos, sem #SATISFACAO.NOTA# nem #ANAMNESE.LINK#', () => {
-    const satisfacao = tagsDoTipoLayout('SATISFACAO').map((t) => t.codigo);
-    expect(satisfacao).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.VITRINE#', '#PLANO.NOME#']));
-    expect(satisfacao).not.toContain('#SATISFACAO.NOTA#');
-    expect(tagsDoTipoLayout('BOAS_VINDAS_ACESSO').map((t) => t.codigo)).toEqual(expect.arrayContaining(['#LINK.APP#', '#LINK.ANAMNESE#', '#PESSOA.EMAIL#']));
-    expect(tagsDoTipoLayout('ANAMNESE').map((t) => t.codigo)).not.toContain('#ANAMNESE.LINK#');
+  it('tipo com tela de envio só oferece o que a tela preenche; os sem tela ficam com o catálogo largo', () => {
+    const codigos = (tipo: Parameters<typeof tagsDoTipoLayout>[0]) => tagsDoTipoLayout(tipo).map((t) => t.codigo).sort();
+    const base = ['#CONSULTORIA.NOME#', '#PESSOA.NOME#', '#PESSOA.PRIMEIRO_NOME#'];
+    expect(codigos('SATISFACAO')).toEqual([...base].sort());
+    expect(codigos('ANIVERSARIO')).toEqual([...base, '#ANIVERSARIO.DIA_MES#'].sort());
+    expect(codigos('ANAMNESE')).toEqual([...base, '#LINK.ANAMNESE#'].sort());
+    expect(codigos('BOAS_VINDAS_ACESSO')).toEqual([...base, '#LINK.APP#', '#LINK.ANAMNESE#', '#PESSOA.EMAIL#'].sort());
+    expect(codigos('INTERESSADO')).toEqual([...base, '#PROPOSTA.PLANO#', '#PROPOSTA.VALOR#'].sort());
+    expect(codigos('COBRANCA')).toEqual(expect.arrayContaining(['#DATA.HOJE#', '#LINK.VITRINE#', '#PLANO.NOME#', '#COBRANCA.VALOR#']));
   });
 });

@@ -16,6 +16,8 @@ import { requisicao } from './cliente';
  */
 
 export type OrigemDoContrato = 'MODELO' | 'PDF';
+/** O do modelo (`FormatoDoContrato.java`), nunca o do texto preenchido: um nome com `<b>` num modelo de texto simples não vira HTML. */
+export type FormatoDoContrato = 'HTML' | 'TEXTO';
 export type SignatarioDoContrato = 'ALUNO' | 'RESPONSAVEL';
 export type SituacaoDoContrato = 'PENDENTE' | 'ASSINADO' | 'CANCELADO';
 
@@ -79,6 +81,7 @@ export interface FaltaDoContrato {
 export interface PreviaDoContrato {
   titulo: string;
   texto: string;
+  formato: FormatoDoContrato;
   faltas: FaltaDoContrato[];
   podeGerar: boolean;
 }
@@ -149,6 +152,8 @@ export interface ContratoDetalhe {
   motivoCancelamento: string | null;
   /** Nulo na origem PDF (o documento é o arquivo). */
   texto: string | null;
+  /** Nulo na origem PDF. */
+  formato: FormatoDoContrato | null;
   /** Total de páginas do PDF próprio (nulo na origem MODELO). */
   paginasPdf?: number | null;
   sha256: string;
@@ -219,6 +224,8 @@ export interface ContratoDoAlunoDetalhe {
   geradoEm: string;
   /** Nulo na origem PDF (o documento é o arquivo). */
   texto: string | null;
+  /** Nulo na origem PDF. */
+  formato: FormatoDoContrato | null;
   /** Total de páginas do PDF próprio (nulo na origem MODELO). */
   paginasPdf?: number | null;
   sha256: string;

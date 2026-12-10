@@ -57,3 +57,23 @@ describe('PreviaFolhaDocumento: links', () => {
     expect(estiloDe(citacao[0].props.style).borderLeftColor).toBe(ESCURO.bordaCampo);
   });
 });
+
+describe('PreviaFolhaDocumento: formato', () => {
+  const TEXTO = 'Contrato de Ana <b> Teste, com a Consultoria.';
+  const montarCom = (formato?: 'HTML' | 'TEXTO') => {
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(<PreviaFolhaDocumento conteudo={TEXTO} formato={formato} />);
+    });
+    return r;
+  };
+
+  it('com o formato TEXTO da API o "<b>" do nome aparece como foi digitado, sem virar HTML', () => {
+    expect(temTexto(montarCom('TEXTO'), 'Ana <b> Teste')).toBe(true);
+  });
+
+  it('sem formato (editores) decide pelo texto, e com HTML desenha a marcação', () => {
+    expect(temTexto(montarCom(), 'Ana <b> Teste')).toBe(false);
+    expect(temTexto(montarCom('HTML'), 'Ana <b> Teste')).toBe(false);
+  });
+});

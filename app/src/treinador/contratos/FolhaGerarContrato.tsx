@@ -276,7 +276,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
               </View>
             ) : null}
             {p ? (
-              <PreviaFolhaDocumento conteudo={p.texto} titulo={p.titulo} permitirLinks={false} />
+              <PreviaFolhaDocumento conteudo={p.texto} formato={p.formato} titulo={p.titulo} permitirLinks={false} />
             ) : null}
             <Texto variante="pequeno">{textoDeQuemAssina(comLink, faixa, 'MODELO')}</Texto>
           </View>
