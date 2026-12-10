@@ -33,7 +33,7 @@ public class CriacaoDeConta {
     public Usuario criarTreinador(String nomeConsultoria, String nome, String emailInformado, String senha) {
         String email = Emails.normalizar(emailInformado);
         RegrasSenha.validar(senha, email);
-        if (usuarios.existeEmail(email)) {
+        if (usuarios.existeTreinadorComEmail(email)) {
             throw emailEmUso();
         }
         Consultoria consultoria = consultorias.save(nova(nomeConsultoria.trim(), slugUnico(nomeConsultoria)));
@@ -41,7 +41,8 @@ public class CriacaoDeConta {
             return usuarios.saveAndFlush(Usuario.treinador(consultoria.getId(), email, nome.trim(),
                     passwordEncoder.encode(senha)));
         } catch (DataIntegrityViolationException corrida) {
-            // Outro cadastro com o mesmo e-mail entrou entre a conferência e o insert.
+            // Desde a V146 o índice do e-mail é por consultoria e a consultoria aqui é nova: o que sobra é corrida no slug ou noutra
+            // restrição, respondida como antes.
             throw emailEmUso();
         }
     }

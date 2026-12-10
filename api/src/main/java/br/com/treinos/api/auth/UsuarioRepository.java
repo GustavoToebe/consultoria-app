@@ -22,12 +22,20 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     @Query("select u.limiteDeAlunos from Usuario u where u.id = :id and u.consultoriaId = :consultoriaId")
     Optional<Integer> limiteDeAlunos(UUID id, UUID consultoriaId);
 
-    /** O e-mail já chega normalizado ({@code Emails.normalizar}); o índice único é em {@code lower(email)}. */
-    @Query("select u from Usuario u where lower(u.email) = :email")
-    Optional<Usuario> buscarPorEmail(String email);
+    /**
+     * Todas as contas do e-mail (V146: uma por consultoria, no máximo), da mais antiga para a mais nova. O e-mail já chega
+     * normalizado ({@code Emails.normalizar}); o índice único é em {@code (lower(email), consultoria_id)}.
+     */
+    @Query("select u from Usuario u where lower(u.email) = :email order by u.criadoEm, u.id")
+    java.util.List<Usuario> buscarTodosPorEmail(String email);
 
-    @Query("select count(u) > 0 from Usuario u where lower(u.email) = :email")
-    boolean existeEmail(String email);
+    /** O e-mail já tem conta nesta consultoria (a unicidade é por consultoria, V146). */
+    @Query("select count(u) > 0 from Usuario u where u.consultoriaId = :consultoriaId and lower(u.email) = :email")
+    boolean existeEmailNaConsultoria(UUID consultoriaId, String email);
+
+    /** O e-mail já é de um treinador em alguma consultoria (cadastro público de treinador: um treinador por e-mail). */
+    @Query("select count(u) > 0 from Usuario u where u.papel = br.com.treinos.api.auth.Papel.TREINADOR and lower(u.email) = :email")
+    boolean existeTreinadorComEmail(String email);
 
     /**
      * Trava a linha do usuário: refresh, troca de senha e desativação ficam em série (como a Central). Sem a trava,

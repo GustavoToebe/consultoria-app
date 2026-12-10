@@ -136,6 +136,7 @@ import type {
   Fonte,
   ImportacaoResultado,
   LoginResponse,
+  RespostaDeEntrada,
   MfaAtivacao,
   MfaPreparacao,
   MfaStatus,
@@ -476,12 +477,25 @@ export const responderAtualizacao = (id: string, texto: string, versao: number) 
  * `novaSenha`: só no passo "Crie sua senha" (a `senha` é a provisória que o treinador passou).
  */
 export const entrar = (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) =>
-  requisicao<LoginResponse>('/auth/login', {
+  requisicao<RespostaDeEntrada>('/auth/login', {
     metodo: 'POST',
     corpo: {
       email, senha, ...(codigoMfa ? { codigoMfa } : {}), ...(turnstileToken ? { turnstileToken } : {}),
       ...(novaSenha ? { novaSenha } : {}),
     },
+    semRenovar: true,
+  });
+
+/**
+ * Termina o "Entrar como": abre a sessão da conta escolhida com o `token` da `EscolhaDeConta`. A resposta é a do login de uma
+ * conta, inclusive 401 `MFA_NECESSARIO`/`MFA_CODIGO_INVALIDO` (mande de novo com `codigoMfa`) e `TROCA_DE_SENHA_NECESSARIA`
+ * (mande de novo com `novaSenha`), que não gastam o token. 401 `ESCOLHA_INVALIDA`: venceu, já foi usada ou a conta mudou; volte
+ * ao login. 429 `LOGIN_LIMITADO` como no login.
+ */
+export const escolherConta = (token: string, usuarioId: string, codigoMfa?: string, novaSenha?: string) =>
+  requisicao<LoginResponse>('/auth/login/escolher', {
+    metodo: 'POST',
+    corpo: { token, usuarioId, ...(codigoMfa ? { codigoMfa } : {}), ...(novaSenha ? { novaSenha } : {}) },
     semRenovar: true,
   });
 
@@ -549,9 +563,12 @@ export const solicitarCodigoDeAcesso = (dados: SolicitarCodigoRequest) =>
     semRenovar: true,
   });
 
-/** Confere o código e abre a sessão (o mesmo `LoginResponse` do login). 401 `CREDENCIAIS_INVALIDAS` uniforme; 429 `LOGIN_LIMITADO`. */
+/**
+ * Confere o código e abre a sessão (a mesma resposta do login, inclusive a escolha quando o código vale em mais de uma conta de
+ * aluno do e-mail). 401 `CREDENCIAIS_INVALIDAS` uniforme; 429 `LOGIN_LIMITADO`.
+ */
 export const entrarComCodigo = (dados: EntrarComCodigoRequest) =>
-  requisicao<LoginResponse>('/auth/otp/verificar', { metodo: 'POST', corpo: { email: dados.email.trim(), codigo: dados.codigo }, semRenovar: true });
+  requisicao<RespostaDeEntrada>('/auth/otp/verificar', { metodo: 'POST', corpo: { email: dados.email.trim(), codigo: dados.codigo }, semRenovar: true });
 
 // ---- Push do Expo (aviso de compromisso no celular) ----
 

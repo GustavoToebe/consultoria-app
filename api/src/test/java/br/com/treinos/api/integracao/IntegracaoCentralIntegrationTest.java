@@ -383,23 +383,52 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recusaSlugEmUsoEEmailQueNaoEAdministrador() throws Exception {
+    void recusaSlugEmUso() throws Exception {
         String slug = slugUnico();
         UUID a = UUID.randomUUID();
         central("POST", "/integracao/v1/instancias", pedido(a, ApiDeTeste.emailUnico("a"), slug), a, 201);
         UUID b = UUID.randomUUID();
         assertCodigo(central("POST", "/integracao/v1/instancias", pedido(b, ApiDeTeste.emailUnico("b"), slug), b), 422, "SLUG_EM_USO");
+    }
 
-        // Aluno nunca é administrador de consultoria: o e-mail dele não é adotado nem ganha consultoria nova.
+    /**
+     * D7 (V146, 09/12): o e-mail que já é aluno em outra consultoria não é adotado (aluno nunca leva consultoria), mas também não
+     * bloqueia mais: a contratação ganha consultoria e administrador novos, e a mesma pessoa passa a escolher a conta no login.
+     * Antes da V146 este pedido era 422 ADMINISTRADOR_INVALIDO (o e-mail era único no sistema todo).
+     */
+    @Test
+    void emailQueJaEAlunoEmOutraConsultoriaProvisionaConsultoriaNova() throws Exception {
         var treinador = api.novoTreinador();
         var loginAluno = api.convidarEEntrar(treinador, api.criarAluno(treinador, "Aluno Teste"));
         String emailAluno = loginAluno.path("usuario").path("email").asString();
-        UUID c = UUID.randomUUID();
-        String slugRecusado = slugUnico();
-        assertCodigo(central("POST", "/integracao/v1/instancias", pedido(c, emailAluno, slugRecusado), c),
-                422, "ADMINISTRADOR_INVALIDO");
-        // Filtra pelo slug deste pedido: não depende de quantas consultorias os outros testes já criaram.
-        assertThat(jdbc.queryForObject("select count(*) from consultoria where slug = ?", Long.class, slugRecusado)).isZero();
+        UUID contratacao = UUID.randomUUID();
+
+        JsonNode resposta = provisionar(contratacao, emailAluno);
+
+        assertThat(resposta.path("administrador").path("situacao").asString()).isEqualTo("CONVIDADO");
+        UUID consultoriaNova = UUID.fromString(resposta.path("tenantId").asString());
+        assertThat(consultoriaNova.toString()).isNotEqualTo(loginAluno.path("marca").path("id").asString());
+        // O convite do administrador é aceito mesmo com o e-mail já usado por um aluno de outra consultoria.
+        api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        JsonNode login = api.post("/auth/login", null, Map.of("email", emailAluno, "senha", ApiDeTeste.SENHA), 200);
+        assertThat(login.path("escolha").path("contas").valueStream().map(c -> c.path("papel").asString()).toList())
+                .containsExactlyInAnyOrder("ALUNO", "TREINADOR");
+        assertThat(login.has("accessToken")).isFalse();
+    }
+
+    /** Com duas contas treinador no e-mail (V146), vale a fundadora administradora ativa, mesmo que a outra seja administradora. */
+    @Test
+    void entreDuasContasTreinadorVinculaAFundadora() throws Exception {
+        String email = ApiDeTeste.emailUnico("duas");
+        JsonNode fundador = api.cadastrarTreinador(email);
+        var outra = api.novoTreinador();
+        entrarPorConviteDeEquipe(outra, email, perfilDe(outra, "Administrador"));
+        UUID contratacao = UUID.randomUUID();
+
+        JsonNode resposta = provisionar(contratacao, email);
+
+        assertThat(resposta.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
+        assertThat(resposta.path("tenantId").asString()).isEqualTo(fundador.path("marca").path("id").asString());
     }
 
     @Test

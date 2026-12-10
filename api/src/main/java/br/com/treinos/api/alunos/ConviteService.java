@@ -127,7 +127,7 @@ public class ConviteService {
         if (aluno.getUsuarioId() != null) {
             return definirSenhaDaConta(aluno, normalizado, passwordEncoder.encode(senha));
         }
-        if (usuarios.existeEmail(normalizado)) {
+        if (usuarios.existeEmailNaConsultoria(aluno.getConsultoriaId(), normalizado)) {
             throw emailEmUso();
         }
         Usuario novo = Usuario.aluno(aluno.getConsultoriaId(), aluno.getId(), normalizado, aluno.getNome(),
@@ -149,7 +149,7 @@ public class ConviteService {
         Usuario usuario = usuarios.buscarParaAlterar(aluno.getUsuarioId()).filter(u -> u.isAtivo() && !u.temSenha())
                 .orElseThrow(ConviteService::invalido);
         if (!email.equals(Emails.normalizar(usuario.getEmail()))) {
-            if (usuarios.existeEmail(email)) {
+            if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), email)) {
                 throw emailEmUso();
             }
             usuario.alterarEmail(email);

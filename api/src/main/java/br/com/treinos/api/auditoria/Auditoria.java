@@ -76,7 +76,7 @@ public class Auditoria {
     }
     @Transactional
     public void bloqueioLogin(String email) {
-        usuarios.buscarPorEmail(Emails.normalizar(email)).ifPresent(u -> gravar(u,"LOGIN_BLOQUEADO","USUARIO",u.getId(),"Login bloqueado por excesso de tentativas."));
+        usuarios.buscarTodosPorEmail(Emails.normalizar(email)).forEach(u -> gravar(u,"LOGIN_BLOQUEADO","USUARIO",u.getId(),"Login bloqueado por excesso de tentativas."));
     }
     /** Chamada dentro da transação da redefinição por link: se a troca desfaz, o evento também. */
     @Transactional

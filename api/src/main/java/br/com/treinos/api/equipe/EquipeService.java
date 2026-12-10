@@ -122,7 +122,7 @@ public class EquipeService {
         travar();var p=perfil(r.perfilId());
         exigirPodeAtribuir(ator(),p);
         if(!p.isAtivo()) throw new BadRequestException("Escolha um perfil ativo.");
-        String email=Emails.normalizar(r.email());if(usuarios.existeEmail(email)) throw new ConflictException("Este e-mail já tem uma conta.","EMAIL_EM_USO");
+        String email=Emails.normalizar(r.email());if(usuarios.existeEmailNaConsultoria(TenantContext.get(),email)) throw new ConflictException("Este e-mail já tem uma conta.","EMAIL_EM_USO");
         // Substituir o convite pendente do mesmo e-mail é cancelá-lo: vale o teto do perfil dele, como em cancelarConvite.
         var ator=ator();
         for(var antigo:convites.findByEmailAndUsadoEmIsNull(email)) exigirPodeAtribuir(ator,perfil(antigo.getPerfilId()));
@@ -173,7 +173,7 @@ public class EquipeService {
     @br.com.treinos.api.auditoria.Auditar(acao="CONVITE_EQUIPE_ACEITO",entidade="USUARIO",resumo="Aceitou um convite de equipe.")
     public Usuario aceitar(String hash,String senha) {
         travar();var c=convites.travarPorHash(hash).filter(v -> v.getUsadoEm()==null && v.getExpiraEm().isAfter(Instant.now())).orElseThrow(EquipeService::conviteInvalido);
-        var p=perfil(c.getPerfilId());if(!p.isAtivo() || usuarios.existeEmail(c.getEmail())) throw conviteInvalido();
+        var p=perfil(c.getPerfilId());if(!p.isAtivo() || usuarios.existeEmailNaConsultoria(TenantContext.get(),c.getEmail())) throw conviteInvalido();
         RegrasSenha.validar(senha,c.getEmail());
         var u=Usuario.treinador(TenantContext.get(),c.getEmail(),c.getNome(),senhas.encode(senha));u.alterarPerfil(p.getId());
         usuarios.saveAndFlush(u);c.consumir();convites.saveAndFlush(c);return u;

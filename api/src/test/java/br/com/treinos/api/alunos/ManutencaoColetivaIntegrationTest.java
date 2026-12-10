@@ -100,9 +100,12 @@ class ManutencaoColetivaIntegrationTest extends AbstractIntegrationTest {
         String repetido = ApiDeTeste.emailUnico("repetido");
         UUID rep1 = alunoComEmail("Aluno Fictício Repetido Um", repetido);
         UUID rep2 = alunoComEmail("Aluno Fictício Repetido Dois", repetido.toUpperCase(java.util.Locale.ROOT));
+        // V146: o e-mail é único por consultoria. O do próprio treinador está em uso aqui; o de um treinador de outra consultoria
+        // está livre aqui e ganha a conta de aluno (antes da V146 também contava como em uso).
+        UUID emUso = alunoComEmail("Aluno Fictício Em Uso", admin.path("usuario").path("email").asString());
         String deOutraConta = ApiDeTeste.emailUnico("outra-conta");
         api.cadastrarTreinador(deOutraConta);
-        UUID emUso = alunoComEmail("Aluno Fictício Em Uso", deOutraConta);
+        UUID deOutraConsultoria = alunoComEmail("Aluno Fictício De Outra Consultoria", deOutraConta);
         UUID inativo = alunoComEmail("Aluno Fictício Inativo", ApiDeTeste.emailUnico("inativo"));
         api.patch("/alunos/" + inativo + "/situacao", admin, Map.of("ativo", false), 200);
         UUID desativado = api.criarAluno(admin, "Aluno Fictício Desativado");
@@ -114,10 +117,10 @@ class ManutencaoColetivaIntegrationTest extends AbstractIntegrationTest {
         anonimizar(anonimizado, "Aluno Fictício Anônimo");
 
         JsonNode r = api.post("/alunos/lote/acesso/liberar", admin, lote(liberado, jaTem, semEmail, invalido, rep1, rep2,
-                emUso, inativo, desativado, atrasoSemConta, anonimizado), 200);
+                emUso, deOutraConsultoria, inativo, desativado, atrasoSemConta, anonimizado), 200);
 
-        assertThat(r.path("selecionados").asInt()).isEqualTo(11);
-        assertThat(r.path("liberados").asInt()).isEqualTo(1);
+        assertThat(r.path("selecionados").asInt()).isEqualTo(12);
+        assertThat(r.path("liberados").asInt()).isEqualTo(2);
         assertThat(r.path("jaTinhamAcesso").asInt()).isEqualTo(1);
         assertThat(r.path("semEmail").asInt()).isEqualTo(2);
         assertThat(r.path("emailRepetidoNaSelecao").asInt()).isEqualTo(2);
@@ -132,6 +135,7 @@ class ManutencaoColetivaIntegrationTest extends AbstractIntegrationTest {
         assertThat(banco.queryForObject("select email from usuario where id = ?", String.class, usuario)).isEqualTo(livre);
         assertThat(banco.queryForObject("select telefone from usuario where id = ?", String.class, usuario)).isNotBlank();
         assertThat(banco.queryForObject("select telefone_sem_acesso from aluno where id = ?", String.class, liberado)).isNull();
+        assertThat(usuarioDo(deOutraConsultoria)).isNotNull();
         // Nenhum dos impedidos ganhou conta.
         for (UUID impedido : List.of(semEmail, invalido, rep1, rep2, emUso, inativo, atrasoSemConta, anonimizado)) {
             assertThat(usuarioDo(impedido)).as("aluno impedido sem conta").isNull();

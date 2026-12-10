@@ -229,9 +229,10 @@ public class SeedHistoricoDemo {
         if (senha == null || senha.length() < 8) {
             throw new IllegalStateException("A senha dos alunos de demonstração precisa ter pelo menos 8 caracteres.");
         }
-        Usuario treinador = usuarios.buscarPorEmail(emailDoTreinador.toLowerCase(Locale.ROOT))
+        Usuario treinador = usuarios.buscarTodosPorEmail(emailDoTreinador.toLowerCase(Locale.ROOT)).stream()
+                .filter(u -> u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Treinador " + emailDoTreinador + " não existe."));
-        if (usuarios.buscarPorEmail(PRIMEIRO_ALUNO).filter(u -> treinador.getConsultoriaId().equals(u.getConsultoriaId())).isPresent()) {
+        if (usuarios.existeEmailNaConsultoria(treinador.getConsultoriaId(), PRIMEIRO_ALUNO)) {
             log.info("Histórico de demonstração já existe; nada a fazer.");
             return null;
         }

@@ -44,6 +44,16 @@ export interface LoginResponse {
   marca: Marca;
 }
 
+/** Uma conta da escolha "Entrar como". `consultoriaLogoUrl` é relativo à API (como `Marca.logoUrl`); nulo sem logo. */
+export interface ContaDaEscolha { usuarioId: string; papel: Papel; consultoriaNome: string; consultoriaLogoUrl: string | null }
+/**
+ * A senha (ou o código do e-mail) bateu em mais de uma conta do mesmo e-mail (uma por consultoria): sem sessão. `token` vale
+ * 5 minutos e abre uma sessão só, por `POST /auth/login/escolher`; só fica na memória da tela.
+ */
+export interface EscolhaDeConta { token: string; contas: ContaDaEscolha[] }
+/** `POST /auth/login` e `POST /auth/otp/verificar`: a sessão de uma conta ou a escolha entre várias. */
+export type RespostaDeEntrada = LoginResponse | { escolha: EscolhaDeConta };
+
 /** Verificação em duas etapas do treinador (`/eu/mfa`). */
 export interface MfaStatus { ativo: boolean; configurado: boolean; codigosRestantes: number }
 /** O segredo e o link aparecem uma vez: QR code, texto para copiar e link `otpauth://` para abrir no mesmo aparelho. */
@@ -175,7 +185,7 @@ export interface ConfiguracaoPublica {
 export interface PedidoAceito { aceito: boolean }
 /** `POST /auth/otp/solicitar` (aluno). `turnstileToken` só com a verificação humana ligada. */
 export interface SolicitarCodigoRequest { email: string; turnstileToken?: string }
-/** `POST /auth/otp/verificar`: devolve o mesmo `LoginResponse` do login. */
+/** `POST /auth/otp/verificar`: devolve a mesma `RespostaDeEntrada` do login (sessão ou escolha da conta). */
 export interface EntrarComCodigoRequest { email: string; codigo: string }
 /** `POST /eu/senha/criar` (aluno sem senha, confirmado pelo código enviado por `POST /eu/senha/codigo`): devolve sessão nova. */
 export interface CriarSenhaRequest { codigo: string; senhaNova: string }

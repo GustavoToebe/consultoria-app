@@ -49,8 +49,8 @@ public class SeedContaDemoRunner implements ApplicationRunner {
             return;
         }
         for (String email : List.of(SeedDemo.SARAIVA, SeedDemo.EXEMPLO)) {
-            usuarios.buscarPorEmail(email).ifPresent(u -> consultorias.findById(u.getConsultoriaId())
-                    .ifPresent(c -> seed.semear(c.getId(), c.getNome())));
+            usuarios.buscarTodosPorEmail(email).stream().filter(u -> u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR)
+                    .forEach(u -> consultorias.findById(u.getConsultoriaId()).ifPresent(c -> seed.semear(c.getId(), c.getNome())));
         }
         log.info("Minha conta de demonstração conferida (dados fictícios).");
     }

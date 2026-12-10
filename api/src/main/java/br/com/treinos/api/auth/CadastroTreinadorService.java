@@ -96,7 +96,7 @@ public class CadastroTreinadorService {
      */
     public void solicitar(CadastroTreinadorRequest request) {
         String email = Emails.normalizar(request.email());
-        if (!limite.cadastroPorEmailCabe(email) || usuarios.existeEmail(email) || pendentes.conviteDaCentralPendente(email)) {
+        if (!limite.cadastroPorEmailCabe(email) || usuarios.existeTreinadorComEmail(email) || pendentes.conviteDaCentralPendente(email)) {
             return;
         }
         if (!limite.cadastroDoDiaCabe()) {
@@ -136,7 +136,7 @@ public class CadastroTreinadorService {
                 if (pedido == null) {
                     return Desfecho.invalido();
                 }
-                if (usuarios.existeEmail(pedido.email())) {
+                if (usuarios.existeTreinadorComEmail(pedido.email())) {
                     pendentes.apagar(pedido.id());
                     return Desfecho.invalido();
                 }
@@ -149,7 +149,8 @@ public class CadastroTreinadorService {
                 return new Desfecho(criado, false);
             });
         } catch (ConflictException corrida) {
-            // Outro cadastro do mesmo e-mail entrou antes (ux_usuario_email): a transação abortou; a próxima tentativa apaga o pedido.
+            // CriacaoDeConta recusou: o e-mail já é treinador (existeTreinadorComEmail). É conferência, não índice: desde a V146 nada no
+            // banco impede dois treinadores com o mesmo e-mail, então duas confirmações simultâneas ainda podem criar os dois.
             throw linkInvalido();
         }
         if (desfecho != null && desfecho.conviteDaCentral()) {

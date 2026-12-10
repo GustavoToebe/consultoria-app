@@ -63,18 +63,19 @@ public class IntegracaoRepositorio {
     }
 
     /**
-     * {@code email} já normalizado (minúsculas). Procura qualquer usuário: o e-mail é único no sistema todo, então o de um
-     * aluno também ocupa o lugar e não pode ganhar uma consultoria nova. Quem não é administrador volta com
-     * {@code administrador=false}.
+     * {@code email} já normalizado (minúsculas). Só contas TREINADOR (D7, V146): o e-mail pode ter uma conta em cada consultoria, e
+     * a de aluno não impede a contratação de ganhar consultoria e usuário novos. Com mais de uma conta treinador, vem a fundadora
+     * administradora ativa, se houver; senão a mais antiga, que quem chama recusa (não administrador, inativa ou não fundadora).
      */
     public Optional<TreinadorExistente> treinadorPorEmail(String email) {
         // Fundador na mesma instrução que acha o usuário (retrato coerente): o treinador mais antigo da consultoria. Não depende de
         // linha apagável (convite usado some com o perfil) nem de e-mail: treinador nunca é apagado e criado_em não muda.
-        return jdbc.query("select u.id, u.consultoria_id, coalesce(p.acesso_total, false) and u.papel = 'TREINADOR', u.ativo, "
+        return jdbc.query("select * from (select u.id, u.consultoria_id, coalesce(p.acesso_total, false) as administrador, u.ativo, "
                         + "not exists (select 1 from usuario o where o.consultoria_id = u.consultoria_id and o.papel = 'TREINADOR' "
-                        + "and (o.criado_em, o.id) < (u.criado_em, u.id)) from usuario u "
+                        + "and (o.criado_em, o.id) < (u.criado_em, u.id)) as fundador, u.criado_em from usuario u "
                         + "left join perfil p on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id "
-                        + "where lower(u.email) = ?",
+                        + "where lower(u.email) = ? and u.papel = 'TREINADOR') t "
+                        + "order by (t.administrador and t.ativo and t.fundador) desc, t.criado_em, t.id limit 1",
                 (rs, n) -> new TreinadorExistente(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), email).stream().findFirst();
     }

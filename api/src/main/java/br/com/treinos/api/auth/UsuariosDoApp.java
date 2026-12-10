@@ -21,10 +21,15 @@ public class UsuariosDoApp implements UsuariosDaAutenticacao {
         this.usuarios = usuarios;
     }
 
+    /**
+     * O login do app não passa mais por aqui: com várias contas por e-mail (V146) o {@code AuthService} confere a senha em cada uma.
+     * Fica para o contrato do módulo, e só responde quando o e-mail tem uma conta com senha (com duas, não há uma só credencial).
+     */
     @Override
     public Optional<Credencial> buscarPorLogin(String login) {
         // Conta sem senha (aluno que entra por código) nunca autentica por senha: o módulo faria BCrypt de um hash nulo.
-        return usuarios.buscarPorEmail(Emails.normalizar(login)).filter(Usuario::temSenha).map(u ->
+        var contas = usuarios.buscarTodosPorEmail(Emails.normalizar(login)).stream().filter(Usuario::temSenha).toList();
+        return contas.size() != 1 ? Optional.empty() : Optional.of(contas.get(0)).map(u ->
                 new Credencial(u.getId().toString(), u.getSenhaHash(), u.isAtivo(), u.getCredenciaisVersao()));
     }
 

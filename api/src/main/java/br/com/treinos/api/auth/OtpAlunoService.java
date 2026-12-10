@@ -21,6 +21,8 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -91,13 +93,13 @@ public class OtpAlunoService {
         limite.otpErrosDoDiaNoPedido(normalizado, ip);
         // Antes da busca e para todo pedido: depois do teto, quem varre e-mails não distingue mais 429 de 202.
         limite.otpSemAcessoBloqueado(ip);
-        Usuario usuario = usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).orElse(null);
-        if (usuario == null) {
+        List<Usuario> contas = contasDeAluno(normalizado);
+        if (contas.isEmpty()) {
             limite.otpSemAcesso(ip);
             throw new OtpEmailSemAcessoException();
         }
         limite.otpPedidoDeEntrada(normalizado);
-        enviar(usuario, Finalidade.LOGIN);
+        enviar(contas, Finalidade.LOGIN);
     }
 
     /**
@@ -110,25 +112,32 @@ public class OtpAlunoService {
         }
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno)
                 .orElseThrow(() -> new UnauthorizedException("Sessão inválida ou expirada. Entre de novo."));
-        String normalizado = Emails.normalizar(usuario.getEmail());
-        if (limite.otpPedidoPorEmailCabe(normalizado) && limite.otpErrosDoDiaCabem(normalizado, ORIGEM_DA_SESSAO)) {
-            enviar(usuario, finalidade);
+        // Baldes da conta, não do e-mail: o e-mail se repete entre consultorias (V146) e a conta de outra não pode gastar os desta.
+        String balde = AuthService.baldeDaConta(usuarioId);
+        if (limite.otpPedidoPorEmailCabe(balde) && limite.otpErrosDoDiaCabem(balde, ORIGEM_DA_SESSAO)) {
+            enviar(List.of(usuario), finalidade);
         }
     }
 
     /**
      * Entra com o código: devolve a sessão como o login com senha. IP e conta passam pelo limite do módulo de autenticação (429
-     * {@code LOGIN_LIMITADO}, que o controller traduz); qualquer falha de código dá o mesmo 401.
+     * {@code LOGIN_LIMITADO}, que o controller traduz); qualquer falha de código dá o mesmo 401. O e-mail pode ter uma conta de aluno
+     * em cada consultoria (V146): o pedido grava o mesmo código em todas, e quando ele vale em mais de uma a resposta é a escolha da
+     * conta (canal código), como no login com senha.
      */
-    public AuthService.Sessao entrar(String email, String codigo, String ip) {
+    public AuthService.Entrada entrar(String email, String codigo, String ip) {
         String normalizado = Emails.normalizar(email);
         // "otp:" separa a conta do /auth/login: sem o prefixo, erros de código com o e-mail de um treinador travariam o login com senha dele.
         limiteLogin.registrar(ip, "otp:" + normalizado);
-        Usuario usuario = usuarios.buscarPorEmail(normalizado).filter(OtpAlunoService::aluno).orElse(null);
-        conferir(usuario, normalizado, ip, Finalidade.LOGIN, codigo, OtpAlunoService::codigoInvalidoNaEntrada);
+        List<UUID> valeram = conferir(contasDeAluno(normalizado), normalizado, ip, Finalidade.LOGIN, codigo,
+                OtpAlunoService::codigoInvalidoNaEntrada);
         // Relê: a conferência pode ter descartado a senha provisória (a versão das credenciais mudou).
-        Usuario atual = usuarios.findById(usuario.getId()).orElseThrow(OtpAlunoService::codigoInvalidoNaEntrada);
-        return auth.sessaoNova(atual);
+        List<Usuario> atuais = valeram.stream().map(usuarios::findById).flatMap(java.util.Optional::stream).toList();
+        if (atuais.isEmpty()) {
+            throw codigoInvalidoNaEntrada();
+        }
+        return atuais.size() == 1 ? auth.sessaoNova(atuais.get(0))
+                : auth.emitirEscolha(atuais, EscolhaDeContaRepositorio.Canal.CODIGO);
     }
 
     /**
@@ -137,25 +146,44 @@ public class OtpAlunoService {
      */
     public void conferirDaSessao(UUID usuarioId, Finalidade finalidade, String codigo) {
         Usuario usuario = usuarios.findById(usuarioId).filter(OtpAlunoService::aluno).orElse(null);
-        String normalizado = usuario == null ? "" : Emails.normalizar(usuario.getEmail());
-        conferir(usuario, normalizado, ORIGEM_DA_SESSAO, finalidade, codigo, OtpAlunoService::codigoInvalidoNaSessao);
+        conferir(usuario == null ? List.of() : List.of(usuario), AuthService.baldeDaConta(usuarioId), ORIGEM_DA_SESSAO, finalidade, codigo,
+                OtpAlunoService::codigoInvalidoNaSessao);
     }
 
-    private void conferir(Usuario usuario, String emailNormalizado, String ip, Finalidade finalidade, String codigo,
-                          java.util.function.Supplier<? extends RuntimeException> recusa) {
+    /**
+     * Confere o código em cada conta e devolve as contas em que ele valeu (e foi consumido); nenhuma, lança a {@code recusa}. O
+     * {@code balde} dos erros do dia é o e-mail na entrada e a conta na sessão.
+     */
+    private List<UUID> conferir(List<Usuario> contas, String balde, String ip, Finalidade finalidade, String codigo,
+                                java.util.function.Supplier<? extends RuntimeException> recusa) {
         // Antes de comparar: o e-mail que já errou o teto do dia não confere mais nada, nem com o código certo.
-        if (!limite.otpErrosDoDiaCabem(emailNormalizado, ip)) {
+        if (!limite.otpErrosDoDiaCabem(balde, ip)) {
             throw recusa.get();
         }
-        Resultado resultado = usuario == null ? Resultado.SEM_CODIGO : conferirEConsumir(usuario.getId(), finalidade, codigo);
-        if (resultado != Resultado.VALEU) {
+        List<UUID> valeram = new ArrayList<>();
+        boolean errou = false;
+        for (Usuario conta : contas) {
+            Resultado resultado = conferirEConsumir(conta.getId(), finalidade, codigo);
+            if (resultado == Resultado.VALEU) {
+                valeram.add(conta.getId());
+            }
+            errou |= resultado == Resultado.ERROU;
+        }
+        if (valeram.isEmpty()) {
             // Só código vivo errado soma no balde do dia do e-mail: sem código guardado (inclui e-mail desconhecido) quem chuta não
             // trava a entrada alheia, que antes exigiria passar o Turnstile do pedido. O limite por IP e o do código seguem valendo.
-            if (resultado == Resultado.ERROU) {
-                limite.otpErrou(emailNormalizado, ip);
+            // Uma vez por tentativa, não por conta: quem tem duas contas não gasta o teto do dia em dobro.
+            if (errou) {
+                limite.otpErrou(balde, ip);
             }
             throw recusa.get();
         }
+        return valeram;
+    }
+
+    /** As contas do e-mail que podem receber e usar o código (uma por consultoria). */
+    private List<Usuario> contasDeAluno(String emailNormalizado) {
+        return usuarios.buscarTodosPorEmail(emailNormalizado).stream().filter(OtpAlunoService::aluno).toList();
     }
 
     private enum Resultado { VALEU, ERROU, SEM_CODIGO }
@@ -198,15 +226,22 @@ public class OtpAlunoService {
         });
     }
 
-    /** Grava o código (uma instrução, sem corrida) e só então manda o e-mail, fora da requisição, como o cadastro de treinador. */
-    private void enviar(Usuario usuario, Finalidade finalidade) {
+    /**
+     * Grava o código (uma instrução por conta, sem corrida) e só então manda o e-mail, fora da requisição, como o cadastro de
+     * treinador. Várias contas do mesmo e-mail recebem o mesmo código (cada uma com o seu hash) num e-mail só.
+     */
+    private void enviar(List<Usuario> contas, Finalidade finalidade) {
         EnviadorDeEmail envio = emails.getIfAvailable();
         if (envio == null) {
             return;
         }
         String codigo = "%06d".formatted(RANDOM.nextInt(1_000_000));
-        codigos.substituir(usuario.getId(), finalidade, hash(usuario.getId(), finalidade, codigo), Instant.now().plus(VALIDADE));
-        EnviadorDeEmail.Mensagem mensagem = mensagem(usuario, finalidade, codigo);
+        Instant expira = Instant.now().plus(VALIDADE);
+        contas.forEach(u -> codigos.substituir(u.getId(), finalidade, hash(u.getId(), finalidade, codigo), expira));
+        // Com várias contas o texto não leva consultoria nem remetente próprio: o mesmo código serve a todas.
+        Usuario primeira = contas.get(0);
+        EnviadorDeEmail.Mensagem mensagem = mensagem(primeira.getEmail(),
+                contas.size() == 1 ? consultorias.findById(primeira.getConsultoriaId()).orElse(null) : null, finalidade, codigo);
         Thread.ofVirtual().name("otp-aluno-email").start(() -> {
             try {
                 envio.enviar(mensagem);
@@ -238,8 +273,7 @@ public class OtpAlunoService {
     }
 
     /** Texto fixo: o código sob a marca "Seu código:" e só o nome da consultoria; nada que a pessoa digitou. */
-    private EnviadorDeEmail.Mensagem mensagem(Usuario usuario, Finalidade finalidade, String codigo) {
-        Consultoria consultoria = consultorias.findById(usuario.getConsultoriaId()).orElse(null);
+    private EnviadorDeEmail.Mensagem mensagem(String para, Consultoria consultoria, Finalidade finalidade, String codigo) {
         String de = consultoria == null || consultoria.getNome() == null || consultoria.getNome().isBlank() ? ""
                 : " - " + consultoria.getNome().replaceAll("[\\r\\n]+", " ").strip();
         // Expressão (exaustiva sobre o enum): finalidade nova sem texto não compila.
@@ -260,11 +294,11 @@ public class OtpAlunoService {
                 + "Se não foi você, ignore este e-mail.</p></body></html>";
         var remetente = consultoria == null ? null : RemetenteDaConsultoria.de(consultoria);
         try {
-            return new EnviadorDeEmail.Mensagem(usuario.getEmail(), assunto, texto, html,
+            return new EnviadorDeEmail.Mensagem(para, assunto, texto, html,
                     remetente == null ? null : remetente.nomeRemetente(), remetente == null ? null : remetente.responderPara(),
                     remetente == null ? null : remetente.remetente());
         } catch (IllegalArgumentException semRemetente) {
-            return new EnviadorDeEmail.Mensagem(usuario.getEmail(), assunto, texto, html);
+            return new EnviadorDeEmail.Mensagem(para, assunto, texto, html);
         }
     }
 }

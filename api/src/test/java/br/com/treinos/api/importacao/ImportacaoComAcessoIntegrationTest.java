@@ -86,7 +86,8 @@ class ImportacaoComAcessoIntegrationTest extends AbstractIntegrationTest {
     @Test
     void emailDeOutraContaSalvaSemAcessoComAvisoNaLinha() throws Exception {
         String doTreinador = treinador.path("usuario").path("email").asString();
-        // Isolamento: o e-mail de um treinador de OUTRA consultoria também está em uso, e nada lá muda.
+        // V146: o e-mail é único por consultoria. O de um treinador de OUTRA consultoria fica livre aqui (o aluno ganha a conta dele
+        // nesta consultoria) e nada lá muda. Antes da V146 essa linha também voltava em avisos, sem acesso.
         JsonNode outro = api.novoTreinador();
         String daOutra = outro.path("usuario").path("email").asString();
         String livre = ApiDeTeste.emailUnico("imp-livre");
@@ -98,28 +99,26 @@ class ImportacaoComAcessoIntegrationTest extends AbstractIntegrationTest {
         assertThat(feito.path("comErro").asInt()).isZero();
         assertThat(feito.path("situacao").asString()).isEqualTo("CONCLUIDA");
         JsonNode avisos = feito.path("avisos");
-        assertThat(avisos.size()).isEqualTo(2);
+        assertThat(avisos.size()).isEqualTo(1);
         assertThat(avisos.get(0).path("linha").asInt()).isEqualTo(2);
-        assertThat(avisos.get(1).path("linha").asInt()).isEqualTo(4);
-        for (JsonNode aviso : avisos) {
-            assertThat(aviso.path("campo").asString()).isEqualTo("email");
-            assertThat(aviso.path("motivo").asString()).isEqualTo(br.com.treinos.api.alunos.AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
-        }
+        assertThat(avisos.get(0).path("campo").asString()).isEqualTo("email");
+        assertThat(avisos.get(0).path("motivo").asString()).isEqualTo(br.com.treinos.api.alunos.AcessoAutomaticoDoAluno.EMAIL_DE_OUTRA_CONTA);
         assertThat(feito.toString()).doesNotContain(doTreinador).doesNotContain(daOutra);
 
         UUID consultoria = UUID.fromString(banco.queryForObject("select consultoria_id::text from usuario where id = ?::uuid",
                 String.class, treinador.path("usuario").path("id").asString()));
-        for (String email : new String[] {doTreinador, daOutra}) {
-            // A ficha foi salva, sem acesso; o usuário dono do e-mail continua o mesmo, na consultoria dele.
-            assertThat(banco.queryForObject("select count(*) from aluno where consultoria_id = ? and email = ? and usuario_id is null",
-                    Integer.class, consultoria, email)).isEqualTo(1);
-            assertThat(banco.queryForObject("select count(*) from usuario where lower(email) = lower(?)", Integer.class, email))
-                    .isEqualTo(1);
+        // A ficha do e-mail do próprio treinador foi salva, sem acesso; o usuário dono do e-mail continua o mesmo.
+        assertThat(banco.queryForObject("select count(*) from aluno where consultoria_id = ? and email = ? and usuario_id is null",
+                Integer.class, consultoria, doTreinador)).isEqualTo(1);
+        assertThat(banco.queryForObject("select count(*) from usuario where lower(email) = lower(?)", Integer.class, doTreinador))
+                .isEqualTo(1);
+        // O e-mail da outra consultoria ganhou uma conta de aluno aqui; a de treinador de lá continua igual.
+        for (String email : new String[] {livre, daOutra}) {
+            assertThat(banco.queryForObject("select count(*) from aluno a join usuario u on u.id = a.usuario_id"
+                    + " where a.email = ? and u.consultoria_id = a.consultoria_id and u.papel = 'ALUNO'", Integer.class, email)).isEqualTo(1);
         }
-        assertThat(banco.queryForObject("select papel from usuario where lower(email) = lower(?)", String.class, daOutra))
-                .isEqualTo("TREINADOR");
-        assertThat(banco.queryForObject("select count(*) from aluno a join usuario u on u.id = a.usuario_id"
-                + " where a.email = ? and u.consultoria_id = a.consultoria_id", Integer.class, livre)).isEqualTo(1);
+        assertThat(banco.queryForObject("select count(*) from usuario where lower(email) = lower(?) and papel = 'TREINADOR' "
+                + "and consultoria_id <> ?", Integer.class, daOutra, consultoria)).isEqualTo(1);
         // A outra consultoria não vê os alunos daqui.
         assertThat(api.get("/alunos", outro, 200).path("total").asInt()).isZero();
     }

@@ -4,8 +4,9 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { ErroApi, retryAfterDe } from '../api/cliente';
 import { configuracaoPublica, solicitarCodigoDeAcesso } from '../api/rotas';
-import type { Papel } from '../api/tipos';
+import type { ContaDaEscolha, EscolhaDeConta, Papel } from '../api/tipos';
 import { avisoDeEntradaErrada, TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
+import { descricaoDaConta, escolhaVencida, TEXTO_ESCOLHA_VENCIDA } from '../dominio/escolhaDeConta';
 import { normalizarCodigo, pedeCodigoMfa } from '../dominio/mfa';
 import {
   AJUDA_DO_EMAIL_DE_ACESSO, avisoDoCodigoEnviado, codigoCompleto, erroDoCodigo, erroDoEmail, erroDoPedidoDoCodigo, normalizarCodigoOtp,
@@ -19,6 +20,7 @@ import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
 import { Botao } from './Botao';
 import { Campo } from './Campo';
+import { EntrarComo } from './EntrarComo';
 import { CampoSenha } from './CampoSenha';
 import { Cartao } from './Cartao';
 import { Alerta, Carregando, MensagemErro } from './Estados';
@@ -77,6 +79,11 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // "Entrar como" (a senha bateu em mais de uma conta do e-mail): a escolha só vive aqui. `conta` é a escolhida que pediu
+  // o código do MFA ou a senha nova; com ela, o envio termina a escolha em vez de repetir o login.
+  const [escolha, setEscolha] = useState<EscolhaDeConta | null>(null);
+  const [conta, setConta] = useState<ContaDaEscolha | null>(null);
+  const voltouDaEscolha = useRef(false);
   // O estado só muda no próximo render: dois Enter seguidos passariam os dois. A trava é imediata.
   const travaDoEnvio = useRef(false);
   // O login foi feito nesta tela (não é quem já chegou logado): só então avisa da entrada errada.
@@ -93,6 +100,11 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
   useEffect(() => {
     if (pedirCodigo) refCodigo.current?.focus();
   }, [pedirCodigo]);
+  useEffect(() => {
+    if (escolha || !voltouDaEscolha.current) return;
+    voltouDaEscolha.current = false;
+    refSenha.current?.focus();
+  }, [escolha]);
   const papelDaConta = sessao.situacao === 'autenticado' ? sessao.usuario?.papel : undefined;
   useEffect(() => {
     if (!papelDaConta || !entrouAqui.current) return;
@@ -109,7 +121,9 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
   // Campos na tela em cada passo, na ordem do foco; erro da API num campo de fora (a senha provisória) vai ao alerta.
   const refs = criarSenha
     ? ([['novaSenha', refNovaSenha], ['repetida', refRepetida]] as const)
-    : ([['email', refEmail], ['senha', refSenha], ...(pedirCodigo ? [['codigoMfa', refCodigo] as const] : [])] as const);
+    : conta
+      ? ([['codigoMfa', refCodigo]] as const)
+      : ([['email', refEmail], ['senha', refSenha], ...(pedirCodigo ? [['codigoMfa', refCodigo] as const] : [])] as const);
   const mostrar = (locais: Record<string, string>, geral: string | null) => {
     setCampos(locais);
     setErro(geral);
@@ -125,32 +139,46 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
       if (nova.nova) locais.novaSenha = nova.nova;
       if (nova.repetida) locais.repetida = nova.repetida;
     } else {
-      if (!email.trim()) locais.email = 'Informe o e-mail.';
-      if (!senha) locais.senha = 'Informe a senha.';
+      if (!conta && !email.trim()) locais.email = 'Informe o e-mail.';
+      if (!conta && !senha) locais.senha = 'Informe a senha.';
       if (pedirCodigo && !codigo.trim()) locais.codigoMfa = 'Informe o código de verificação.';
     }
     if (Object.keys(locais).length) {
       mostrar(locais, null);
       return;
     }
+    // Terminar a escolha não passa pela verificação humana: o token da escolha só existe depois do login que passou por ela.
+    const daEscolha = escolha && conta ? { token: escolha.token, usuarioId: conta.usuarioId } : null;
     const token = tokenQueChegou ?? verificacao.token;
     // Sem o token ainda (o quadro quase nunca aparece): o botão carrega e o envio sai quando ele chegar.
-    if (verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
+    if (!daEscolha && verificacao.adiarSemToken(token, (t) => void enviar(t))) return;
     travaDoEnvio.current = true;
     setEnviando(true);
     setErro(null);
     setCampos({});
     let falha: unknown;
-    // Marcado antes: a sessão pode virar "autenticado" (e o efeito do aviso rodar) antes de o `await` voltar.
-    entrouAqui.current = true;
+    // Marcado antes: a sessão pode virar "autenticado" (e o efeito do aviso rodar) antes de o `await` voltar. Quem escolheu a
+    // conta no "Entrar como" já sabe qual área abre: sem o aviso da entrada errada.
+    entrouAqui.current = !daEscolha;
+    const codigoMfa = pedirCodigo ? normalizarCodigo(codigo) : undefined;
     try {
-      await sessao.entrar(email, senha, pedirCodigo ? normalizarCodigo(codigo) : undefined, token ?? undefined,
-        criarSenha ? novaSenha : undefined);
+      if (daEscolha) {
+        await sessao.escolherConta(daEscolha.token, daEscolha.usuarioId, codigoMfa, criarSenha ? novaSenha : undefined);
+      } else {
+        const varias = await sessao.entrar(email, senha, codigoMfa, token ?? undefined, criarSenha ? novaSenha : undefined);
+        if (varias) {
+          entrouAqui.current = false;
+          setEscolha(varias);
+          return;
+        }
+      }
       router.replace('/');
     } catch (e) {
       entrouAqui.current = false;
       falha = e;
-      if (pedeCodigoMfa(e)) {
+      if (daEscolha && escolhaVencida(e)) {
+        voltarAoFormulario(TEXTO_ESCOLHA_VENCIDA);
+      } else if (pedeCodigoMfa(e)) {
         setPedirCodigo(true);
       } else if (pedeNovaSenha(e)) {
         setCriarSenha(true);
@@ -167,24 +195,70 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
       travaDoEnvio.current = false;
       setEnviando(false);
       // O token é de uso único: também o do 1º envio (que pediu o MFA) já foi gasto; o 2º espera um novo.
-      verificacao.depoisDoEnvio(falha);
+      if (!daEscolha) verificacao.depoisDoEnvio(falha);
     }
   };
 
   const voltar = () => {
+    // Do passo da conta escolhida (código ou senha nova), volta para a lista do "Entrar como".
+    if (conta) {
+      setConta(null);
+      setPedirCodigo(false);
+      setCodigo('');
+    } else {
+      setSenha('');
+    }
     setCriarSenha(false);
-    setSenha('');
     setNovaSenha('');
     setRepetida('');
     setCampos({});
     setErro(null);
   };
 
+  /** Sai do "Entrar como" para o formulário (Voltar ou a escolha que venceu): o e-mail fica, a senha e o resto saem. */
+  function voltarAoFormulario(mensagem: string | null) {
+    voltouDaEscolha.current = true;
+    setEscolha(null);
+    setConta(null);
+    setPedirCodigo(false);
+    setCodigo('');
+    setCriarSenha(false);
+    setSenha('');
+    setNovaSenha('');
+    setRepetida('');
+    setCampos({});
+    setErro(mensagem);
+  }
+
+  /** Toque num cartão do "Entrar como": abre a sessão, ou leva ao código do MFA ou à senha nova; o resto vira o erro do cartão. */
+  const escolher = async (escolhida: ContaDaEscolha) => {
+    if (!escolha) return;
+    try {
+      await sessao.escolherConta(escolha.token, escolhida.usuarioId);
+      router.replace('/');
+    } catch (e) {
+      if (pedeCodigoMfa(e)) {
+        setConta(escolhida);
+        setPedirCodigo(true);
+      } else if (pedeNovaSenha(e)) {
+        setConta(escolhida);
+        setCriarSenha(true);
+      } else if (escolhaVencida(e)) {
+        voltarAoFormulario(TEXTO_ESCOLHA_VENCIDA);
+      } else {
+        throw e;
+      }
+    }
+  };
+
+  if (escolha && !conta) return <EntrarComo escolha={escolha} aoTocar={escolher} aoVoltar={() => voltarAoFormulario(null)} />;
+
   // Um só cartão para os dois passos: erro, verificação humana e botão ficam no mesmo lugar e o widget não é remontado
   // ao trocar de passo (o token novo chega como no passo do código do MFA).
   return (
     <TelaPublica comFundo titulo={criarSenha ? 'Crie sua senha' : textos.titulo}
-      subtitulo={criarSenha ? 'Seu treinador criou uma senha provisória. Escolha agora a sua senha para entrar.' : textos.subtitulo}>
+      subtitulo={criarSenha ? 'Seu treinador criou uma senha provisória. Escolha agora a sua senha para entrar.'
+        : conta ? `Entrando como ${descricaoDaConta(conta)}.` : textos.subtitulo}>
       <Cartao>
         {criarSenha ? (
           <>
@@ -197,6 +271,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
           </>
         ) : (
           <>
+            {conta ? null : (<>
             <Campo ref={refEmail} rotulo="E-mail" valor={email} aoMudar={setEmail} erro={campos.email} autoCapitalize="none" autoComplete="email"
               autoCorrect={false} keyboardType="email-address" inputMode="email" textContentType="emailAddress" returnKeyType="next"
               onSubmitEditing={() => refSenha.current?.focus()} submitBehavior="submit" />
@@ -208,6 +283,7 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
                 <LinkTexto href="/esqueci-senha" texto="Esqueci minha senha" />
               </View>
             </View>
+            </>)}
             {pedirCodigo ? (
               <Campo ref={refCodigo} rotulo="Código de verificação" valor={codigo} aoMudar={setCodigo} erro={campos.codigoMfa} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code"
                 textContentType="oneTimeCode" ajuda="Do aplicativo autenticador. Sem o celular, use um código de recuperação."
@@ -216,15 +292,15 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
           </>
         )}
         {erro ? <MensagemErro texto={erro} /> : null}
-        {verificacao.exigida ? (
+        {verificacao.exigida && !conta ? (
           <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}
             aoFalhar={verificacao.aoFalhar} />
         ) : null}
         <BotaoPublico rotulo={criarSenha ? 'Salvar e entrar' : 'Entrar'} aoTocar={() => void enviar()}
-          carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
+          carregando={enviando || (!conta && verificacao.esperandoToken)} desabilitado={!conta && verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
       </Cartao>
       <View style={estilos.links}>
-        {criarSenha ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
+        {criarSenha || conta ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
           <>
             {aoUsarCodigo ? <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_CODIGO} aoTocar={aoUsarCodigo} /> : null}
             {/* Com o código ligado, o "Primeiro acesso" é a entrada por código: o convite fica para quem recebeu um. */}
@@ -275,6 +351,8 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
   // Um aviso por vez: `generico` é erro (alerta de perigo); os outros tipos pedem atenção e ficam junto do campo.
   const [erro, setErro] = useState<ErroDoPedidoDoCodigo | null>(null);
   const [enviando, setEnviando] = useState<'pedir' | 'entrar' | null>(null);
+  // "Entrar como": o código valeu em mais de uma conta de aluno do e-mail (só na memória desta tela).
+  const [escolha, setEscolha] = useState<EscolhaDeConta | null>(null);
   // Instante do último pedido e o relógio da contagem do reenvio (só anda enquanto falta tempo).
   const [pedidoEm, setPedidoEm] = useState<number | null>(null);
   const [agora, setAgora] = useState(0);
@@ -375,8 +453,9 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     setErro(null);
     setCampos({});
     try {
-      await sessao.entrarComCodigo(normalizarEmailDeAcesso(email), normalizarCodigoOtp(valor));
-      router.replace('/');
+      const varias = await sessao.entrarComCodigo(normalizarEmailDeAcesso(email), normalizarCodigoOtp(valor));
+      if (varias) setEscolha(varias);
+      else router.replace('/');
     } catch (e) {
       // Código errado ou vencido (401) é do campo; limite, conexão e o resto vão ao alerta.
       const texto = textoDoErroDoOtp(e);
@@ -405,6 +484,27 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
     setCampos({});
     setErro(null);
   };
+
+  // O código já foi gasto na verificação: sair do "Entrar como" (Voltar ou a escolha que venceu) volta ao e-mail, para pedir outro.
+  const sairDaEscolha = (mensagem: string | null) => {
+    setEscolha(null);
+    outroEmail();
+    if (mensagem) setErro({ tipo: 'generico', texto: mensagem });
+  };
+
+  // No canal do código não há MFA nem senha nova: a conta escolhida abre direto.
+  const escolher = async (conta: ContaDaEscolha) => {
+    if (!escolha) return;
+    try {
+      await sessao.escolherConta(escolha.token, conta.usuarioId);
+      router.replace('/');
+    } catch (e) {
+      if (!escolhaVencida(e)) throw e;
+      sairDaEscolha(TEXTO_ESCOLHA_VENCIDA);
+    }
+  };
+
+  if (escolha) return <EntrarComo escolha={escolha} aoTocar={escolher} aoVoltar={() => sairDaEscolha(null)} />;
 
   const widget = verificacao.exigida ? (
     <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave} aoReconferir={verificacao.reconferir}

@@ -44,8 +44,11 @@ class ArquiteturaTest {
      * {@code CadastroPendenteRepositorio} (V120, pedidos do cadastro público de treinador à espera da confirmação por e-mail: tabela
      * global, sem tenant, porque a consultoria só nasce na confirmação; a chave é o e-mail normalizado ou o hash do código, nunca o
      * código; troca o pedido do e-mail, trava a linha na confirmação e apaga os vencidos na limpeza; nada devolve além do pedido
-     * buscado; {@code conviteDaCentralPendente} lê {@code usuario_convite} atravessando consultorias de propósito, porque o e-mail é
-     * único no sistema todo e a resposta é só sim ou não, sem nada da consultoria);
+     * buscado; {@code conviteDaCentralPendente} lê {@code usuario_convite} atravessando consultorias de propósito, porque o cadastro
+     * cria uma consultoria nova e a resposta é só sim ou não, sem nada da consultoria);
+     * {@code EscolhaDeContaRepositorio} (V146, escolha da conta depois da senha ou do código quando o e-mail tem conta em mais de uma
+     * consultoria: tabela global, sem tenant, porque o login começa antes de saber a consultoria; guarda só o hash do token, o usuário
+     * e a versão das credenciais; não lê tabela de consultoria);
      * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
      * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
@@ -121,6 +124,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
             "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",
+            // V146: escolha da conta entre as do mesmo e-mail (tabela global, só o hash do token)
+            "br.com.treinos.api.auth.EscolhaDeContaRepositorio",
             // V139: link público de uso único da anamnese (descobre a consultoria pelo hash, só PENDENTE)
             "br.com.treinos.api.anamneses.AnamnesePublicaBusca",
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
