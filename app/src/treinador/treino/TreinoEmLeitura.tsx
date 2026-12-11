@@ -12,7 +12,8 @@ import { Cartao } from '../../ui/Cartao';
 import { Vazio } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useDuasColunas } from '../plano/ColunasDoEditor';
-import { ColunaDoResumo } from './ColunaDoResumo';
+import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { ColunaDoResumo, PAINEL_DO_RESUMO } from './ColunaDoResumo';
 import { ExercicioEmLeitura, GrupoEmLeitura } from './ExercicioEmLeitura';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SeletorDeSessoes } from './SeletorDeSessoes';
@@ -46,6 +47,10 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
     ['Objetivo', c.objetivo?.trim() || '—'],
   ];
   const resumo = sessao ? resumoDaSessaoPorContagem(sessao, config, grupoMuscular) : null;
+  const comResumo = duas && !!resumo && resumo.exercicios > 0;
+  // Recolhido, o resumo não fica numa coluna (o trilho deixava um vão vazio do lado da grade): o botão de expandir vai para o
+  // cabeçalho da sessão e a grade usa a largura toda.
+  const painelDoResumo = usePainelRecolhivel(PAINEL_DO_RESUMO, comResumo);
   const blocos = sessao ? gruposDaSessao(sessao, config) : [];
 
   return (
@@ -72,7 +77,8 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
             <SeletorDeSessoes sessoes={c.sessoes} selecionada={sessao.uid} comProblema={SEM_SESSOES} aoSelecionar={setSelecionadaUid} />
           )}
           <View role="region" aria-label={`Sessão ${sessao.nome || diaETipoDaSessao(sessao)}`} style={estilos.sessao}>
-            <CabecalhoDeGrupo titulo={sessao.nome || 'Sessão sem nome'} resumo={resumo.exercicios > 0 ? linhaDaSessao(sessao, resumo) : diaETipoDaSessao(sessao)} />
+            <CabecalhoDeGrupo titulo={sessao.nome || 'Sessão sem nome'} resumo={resumo.exercicios > 0 ? linhaDaSessao(sessao, resumo) : diaETipoDaSessao(sessao)}
+              acoes={painelDoResumo.recolhido ? <PainelRecolhivel painel={painelDoResumo} nome="resumo da sessão" lado="direita" trilho={(expandir) => expandir}>{null}</PainelRecolhivel> : undefined} />
             {sessao.observacao?.trim() ? <Texto style={estilos.leitura}>{sessao.observacao.trim()}</Texto> : null}
             {sessao.cardio?.trim() ? <Texto style={estilos.leitura}>{`Cardio: ${sessao.cardio.trim()}`}</Texto> : null}
             {duas ? null : <ResumoDaSessao compacto resumo={resumo} />}
@@ -89,7 +95,7 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
                     : <Fragment key={b.exercicios[0].uid}>{cartoes}</Fragment>;
                 })}
               </View>
-              {duas && resumo.exercicios > 0 ? (
+              {comResumo && !painelDoResumo.recolhido ? (
                 <ColunaDoResumo recolhivel><ResumoDaSessao resumo={resumo} /></ColunaDoResumo>
               ) : null}
             </View>

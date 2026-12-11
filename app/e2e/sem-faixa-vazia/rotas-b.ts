@@ -76,13 +76,10 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Visualização do plano do aluno (Frente 4, `/:id`): o treino já com a tela própria (passo 2); dieta e mobilidade
   // ainda com a leitura de antes, até os passos 4 e 5 ----
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura' },
-  // O "Resumo da sessão" recolhido no trilho: a grade dos exercícios fica com a largura toda.
+  // O "Resumo da sessão" recolhido: o botão de expandir vai ao cabeçalho da sessão e a grade fica com a largura toda.
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
-      [TREINADOR.id, ['editor:resumo-da-sessao']] as const),
-    // O trilho do resumo recolhido é fixo ao rolar (o mesmo do editor); só na tela alta a sessão inteira cabe sem rolar e
-    // sobra o vão embaixo dele (o painel recolhido escolhido pela pessoa, não um buraco do layout).
-    faixaAceitaEm: { '3440×1440 · aberto': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele', '3440×1440 · recolhido': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele' } },
+      [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
 
