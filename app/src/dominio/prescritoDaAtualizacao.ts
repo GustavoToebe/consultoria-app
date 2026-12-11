@@ -1,33 +1,49 @@
-import type { ConteudoDieta, Refeicao } from '../api/tipos';
-import { descreverSeries } from './agrupamento';
-import { normalizarDieta } from './dieta';
-import { normalizarTreino } from './editorTreino';
+import type { ConteudoDieta, Refeicao, Serie } from '../api/tipos';
+import type { ChaveDeIdentificacao } from '../tema/tokens';
+import { totaisSemTrabalho, partesDaSessao } from './abasDasSessoes';
+import { dataEmBrasilia } from './agendaPresencial';
+import {
+  agrupar, descreverGrupo, faixa, modoDoGrupo, textoCardio, textoCarga, textoDosPercentuaisDoGrupo, textoEsforcoDoGrupo, textoTecnica,
+} from './agrupamento';
+import { textoDeBlocos } from './blocos';
+import { corDoTipoDeSerie } from './corDaSerie';
+import { dataSemAnoCorrente } from './datasRelativas';
+import { normalizarDieta, somar, type TotaisComFibra } from './dieta';
+import { DIAS_SEMANA, normalizarTreino } from './editorTreino';
 import { ergogenicosPreenchidos } from './ergogenicos';
+import { hojeIso, plural } from './formatos';
+import { nomeCurtoDoTipo, nomesCurtosDosTipos } from './inspetorDoTreino';
 import { quantidadeParaTela } from './listaDeCompras';
+import { nomeDoTipo, papelDe, tipoTrabalho } from './metodologia';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { secoesDaDieta, textoDosDiasCurtos } from './variacoesDaDieta';
 
 /**
- * "O que está prescrito" na revisão da atualização (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`, 2.2 de
- * `orientacoes-de-design-26-11.md`): o treino e a dieta da pasta desta atualização em linhas curtas, só leitura, para o
- * treinador comparar com as respostas sem sair da tela. Pura: decide as abas pela permissão e o título e
- * monta o texto com os mesmos formatadores do editor, do PDF e do aluno (`descreverSeries`, `quantidadeParaTela`).
+ * "Prescrição no envio" na revisão da atualização (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`; painel
+ * reorganizado em `docs/planos/prescricao-no-envio-10-12.md`): o treino e a dieta da pasta desta atualização, só leitura,
+ * para o treinador comparar com as respostas sem sair da tela. Pura: decide as abas pela permissão, a contagem de cada
+ * aba, o treino por dia com as séries em selos, as refeições e os suplementos agrupados pelo momento. O conteúdo sai dos
+ * mesmos formatadores do editor, do PDF e do aluno (`descreverGrupo`, `quantidadeParaTela`); aqui só muda a arrumação.
  */
 
-export type AbaDoPrescrito = 'treino' | 'dieta' | 'suplementos' | 'outros';
+export type AbaDoPrescrito = 'treino' | 'dieta' | 'suplementos' | 'medicacao';
 
 export const ROTULO_DA_ABA_DO_PRESCRITO: Record<AbaDoPrescrito, string> = {
-  treino: 'Treino', dieta: 'Dieta', suplementos: 'Suplementos', outros: 'Outros',
+  treino: 'Treino', dieta: 'Dieta', suplementos: 'Suplementos', medicacao: 'Medicação e ergogênicos',
 };
 
+/** As abas da dieta leem o mesmo plano: trocar entre Dieta, Suplementos e Medicação não busca de novo. */
+export const TIPO_DA_ABA: Record<AbaDoPrescrito, 'treino' | 'dieta'> = { treino: 'treino', dieta: 'dieta', suplementos: 'dieta', medicacao: 'dieta' };
+
 /**
- * As abas que a pessoa pode ver, na ordem da tela. Sem a permissão a aba SOME (não fica desabilitada). Suplementos e Outros
- * moram na dieta (`DIETA_LER`); Outros (medicação e ergogênicos) pede também `ERGOGENICO_LER`, sem a qual a API nem os envia.
+ * As abas que a pessoa pode ver, na ordem da tela. Sem a permissão a aba SOME (não fica desabilitada). Suplementos e
+ * Medicação moram na dieta (`DIETA_LER`); Medicação e ergogênicos pede também `ERGOGENICO_LER`, sem a qual a API nem os envia.
  */
 export function abasDoPrescrito(pode: (codigo: string) => boolean): AbaDoPrescrito[] {
   const abas: AbaDoPrescrito[] = [];
   if (pode('TREINO_LER')) abas.push('treino');
   if (pode('DIETA_LER')) abas.push('dieta', 'suplementos');
-  if (pode('DIETA_LER') && pode('ERGOGENICO_LER')) abas.push('outros');
+  if (pode('DIETA_LER') && pode('ERGOGENICO_LER')) abas.push('medicacao');
   return abas;
 }
 
@@ -36,22 +52,137 @@ export function tituloDoPrescrito(enviadaEm: string | null): string {
   return enviadaEm ? 'Prescrição no envio' : 'Prescrição atual';
 }
 
-export interface LinhaDoPrescrito { chave: string; nome: string; detalhe: string | null }
-export interface SessaoDoPrescrito { chave: string; nome: string; linhas: LinhaDoPrescrito[] }
-
-/** Treino: uma sessão por divisão e uma linha por exercício ("Supino reto" · "3x6 a 8 - WS · 80 kg"). */
-export function treinoDoPrescrito(conteudo: unknown): SessaoDoPrescrito[] {
-  const treino = normalizarTreino(conteudo);
-  const config = treino.metodologia?.configuracao ?? null;
-  return treino.sessoes.map((s, i) => ({
-    chave: s.uid || `sessao-${i}`,
-    nome: s.nome.trim() || `Sessão ${i + 1}`,
-    linhas: s.exercicios.map((e, j) => {
-      const series = descreverSeries(e.series, config).join(' · ');
-      return { chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', detalhe: series || null };
-    }),
-  }));
+/** A linha de explicação do cartão. A data do envio é o dia em Brasília (o instante à noite não vira o dia seguinte em UTC). */
+export function descricaoDoPrescrito(enviadaEm: string | null, hoje: string = hojeIso()): string {
+  if (!enviadaEm) return 'O que o aluno tem agora: ele ainda não enviou esta atualização.';
+  return `O que o aluno tinha quando enviou esta atualização · enviada em ${dataSemAnoCorrente(dataEmBrasilia(enviadaEm), hoje)}`;
 }
+
+/** Contagem ao lado do nome da aba ("7 dias"); `vazia` = a aba não tem nada a mostrar (fica apagada, mas abre). */
+export interface ContagemDaAba { texto: string | null; vazia: boolean }
+
+/**
+ * Contagem da aba pelo conteúdo da versão do tipo dela: `undefined` = ainda buscando (sem contagem), `null` = nada
+ * publicado (apagada, sem número). Treino: "N dias" quando toda sessão tem dia fixo, senão "N treinos". Dieta: "N
+ * refeições" ou, com variações por dia, "N variações". Suplementos e Medicação: quantos itens preenchidos.
+ */
+export function contagemDaAba(aba: AbaDoPrescrito, conteudo: unknown): ContagemDaAba | null {
+  if (conteudo === undefined) return null;
+  if (conteudo === null) return { texto: null, vazia: true };
+  if (aba === 'treino') {
+    const { sessoes } = normalizarTreino(conteudo);
+    const texto = sessoes.length > 0 && sessoes.every((s) => s.diaSemana) ? plural(sessoes.length, 'dia', 'dias') : plural(sessoes.length, 'treino', 'treinos');
+    return { texto, vazia: sessoes.length === 0 };
+  }
+  const dieta = dietaLida(conteudo);
+  if (aba === 'dieta') {
+    const secoes = secoesDaDieta(dieta);
+    const refeicoes = secoes.reduce((n, s) => n + s.refeicoes.length, 0);
+    const texto = secoes.length > 1 ? plural(secoes.length, 'variação', 'variações') : plural(refeicoes, 'refeição', 'refeições');
+    return { texto, vazia: refeicoes === 0 };
+  }
+  const grupos = aba === 'suplementos' ? suplementosDoPrescrito(dieta) : medicacaoDoPrescrito(dieta);
+  const n = grupos.reduce((t, g) => t + g.itens.length, 0);
+  return { texto: String(n), vazia: n === 0 };
+}
+
+/** "Treino · 7 dias"; sem contagem (buscando ou nada publicado), só o nome. */
+export function rotuloDaAbaDoPrescrito(aba: AbaDoPrescrito, contagem: ContagemDaAba | null): string {
+  return contagem?.texto ? `${ROTULO_DA_ABA_DO_PRESCRITO[aba]} · ${contagem.texto}` : ROTULO_DA_ABA_DO_PRESCRITO[aba];
+}
+
+// ---------------------------------------------------------------- treino
+
+/** Um grupo de séries iguais num selo: o texto curto, o inteiro (dica e leitor de tela) e a cor do tipo (nula = neutro). */
+export interface SeloDaSerie { chave: string; texto: string; dica: string; cor: ChaveDeIdentificacao | null }
+export interface ExercicioDoPrescrito { chave: string; nome: string; selos: SeloDaSerie[] }
+export interface DiaDoPrescrito {
+  chave: string;
+  /** "Segunda · Inferiores"; sem dia fixo, o nome ("Treino A"). */
+  titulo: string;
+  /** Texto do atalho ("Seg"; sem dia fixo, o nome). */
+  atalho: string;
+  /** Dia de folga: uma linha só (`linhaDaFolga`), sem bloco. */
+  folga: boolean;
+  /** "6 exercícios · 18 séries". */
+  totais: string;
+  exercicios: ExercicioDoPrescrito[];
+  /** Só na folga: "Sábado · Off · Cardio 1× 50 min". */
+  linhaDaFolga: string | null;
+}
+
+/** "10 a 15" → "10–15" e "85% a 90%" → "85–90%"; só nos números que o app escreve (a observação do treinador fica como está). */
+const comTravessao = (texto: string) => texto.replace(/(\d+(?:,\d+)?)(%?) a (\d+(?:,\d+)?)\2/g, '$1–$3$2');
+
+/**
+ * Selos das séries de um exercício: um por grupo de séries iguais (`agrupar`), com o mesmo conteúdo do `descreverGrupo`
+ * (técnica, blocos do Cluster, cardio, AMRAP, carga, esforço e observação), mas curto: "3× 3–5 · FS 50% · 70% · 85–90% WS".
+ * O tipo vai abreviado como no editor (`nomesCurtosDosTipos` sobre os tipos da metodologia); a dica é o texto inteiro.
+ */
+export function selosDasSeries(series: Serie[], config: Parameters<typeof descreverGrupo>[1]): SeloDaSerie[] {
+  const cfg = config ?? CONFIGURACAO_PADRAO;
+  const nomes = cfg.tipos.map((t) => t.nome.trim());
+  const curtos = nomesCurtosDosTipos(nomes);
+  const curto = (nome: string) => curtos[nomes.indexOf(nome.trim())] ?? nomeCurtoDoTipo(nome);
+  const ws = tipoTrabalho(cfg);
+  const wsCurto = ws ? curto(ws) : null;
+  return agrupar(series).map((g) => {
+    const p = g.series[0];
+    const n = g.series.length;
+    const base = { chave: p.uid || `grupo-${g.inicio}`, dica: descreverGrupo(g, cfg) };
+    if (p.cardio) return { ...base, texto: `${n}× ${textoCardio(p.cardio)}`, cor: null };
+    const tecnica = textoTecnica(p.tecnica, cfg, false);
+    const blocos = p.tecnica?.tipo === 'CLUSTER' && p.tecnica.blocos?.length ? ` (${textoDeBlocos(p.tecnica.blocos)})` : '';
+    const nome = nomeDoTipo(cfg, p.tipo);
+    const ligacao = p.tecnica?.tipo === 'CLUSTER' ? ' com ' : ' + ';
+    const quem = nome ? `${curto(nome)}${tecnica ? `${ligacao}${tecnica}` : ''}` : tecnica || 'Série';
+    const reps = p.amrap ? 'AMRAP' : comTravessao(faixa(p));
+    let texto = `${n}×${reps ? ` ${reps}` : ''}${blocos} · ${quem}`;
+    if (modoDoGrupo(g) === 'PERCENTUAL_WS') {
+      const percentuais = comTravessao(textoDosPercentuaisDoGrupo(g, cfg, null));
+      texto += `${p.tecnica ? ' · ' : ' '}${percentuais}${wsCurto ? ` ${wsCurto}` : ''}`;
+      const esforco = textoEsforcoDoGrupo(g);
+      if (esforco) texto += ` · ${esforco}`;
+    } else {
+      const resto = [comTravessao(textoCarga(p.carga, null)), textoEsforcoDoGrupo(g)].filter(Boolean).join(' · ');
+      if (resto) texto += ` · ${resto}`;
+    }
+    if (p.alvoExtra?.trim()) texto += ` · ${p.alvoExtra.trim()}`;
+    return { ...base, texto, cor: corDoTipoDeSerie(p.tipo, papelDe(cfg, p.tipo)) };
+  });
+}
+
+/**
+ * Treino por dia, na ordem do plano. Folga (uma linha) = `DESCANSO`, ou `DESCANSO_ATIVO` sem exercício ou só com cardio;
+ * descanso ativo com musculação continua bloco. Sem metodologia na versão vale a padrão (como no editor).
+ */
+export function treinoDoPrescrito(conteudo: unknown): DiaDoPrescrito[] {
+  const treino = normalizarTreino(conteudo);
+  const cfg = treino.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
+  return treino.sessoes.map((s, i) => {
+    const partes = partesDaSessao(s, i);
+    const titulo = s.diaSemana ? `${DIAS_SEMANA[s.diaSemana - 1]} · ${partes.nome}` : partes.nome;
+    const exercicios = s.exercicios.map((e, j) => ({
+      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg),
+    }));
+    const soCardio = s.exercicios.every((e) => e.modalidade === 'CARDIO' || (e.series.length > 0 && e.series.every((x) => x.cardio)));
+    const folga = s.tipo === 'DESCANSO' || (s.tipo === 'DESCANSO_ATIVO' && soCardio);
+    const series = s.exercicios.reduce((t, e) => t + e.series.length, 0);
+    return {
+      chave: s.uid || `sessao-${i}`,
+      titulo,
+      atalho: partes.dia ?? partes.nome,
+      folga,
+      totais: totaisSemTrabalho({ exercicios: s.exercicios.length, series }),
+      exercicios,
+      linhaDaFolga: folga ? [titulo, ...exercicios.map((e) => [e.nome, ...e.selos.map((x) => x.texto)].join(' '))].join(' · ') : null,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- dieta
+
+export interface LinhaDoPrescrito { chave: string; nome: string; detalhe: string | null }
 
 export interface RefeicaoDoPrescrito {
   chave: string;
@@ -61,6 +192,8 @@ export interface RefeicaoDoPrescrito {
   itens: LinhaDoPrescrito[];
   /** Quantas opções além da primeira (o aluno escolhe uma; o total soma só a primeira). */
   outrasOpcoes: number;
+  /** Valores da opção A (`somar`, com o "parcial"); `null` sem itens. */
+  totais: TotaisComFibra | null;
 }
 export interface SecaoDoPrescrito {
   chave: string;
@@ -77,32 +210,55 @@ export function dietaDoPrescrito(c: ConteudoDieta): SecaoDoPrescrito[] {
     chave: s.uid ?? `secao-${i}`,
     rotulo: s.rotulo === null ? null : `${s.rotulo.trim() || `Variação ${i + 1}`} · ${textoDosDiasCurtos(s.dias)}`,
     paraOTotal: s.refeicoes,
-    refeicoes: s.refeicoes.map((r, j) => ({
-      chave: r.uid || `${i}-${j}`,
-      nome: r.nome.trim() || `Refeição ${j + 1}`,
-      horario: r.horario?.trim() || null,
-      outrasOpcoes: Math.max(0, r.opcoes.length - 1),
-      itens: (r.opcoes[0]?.itens ?? []).map((it, k) => ({
-        chave: it.uid || `${i}-${j}-${k}`,
-        nome: it.nome.trim() || 'Item',
-        detalhe: it.quantidade == null ? null : quantidadeParaTela(it.quantidade, it.unidade),
-      })),
-    })),
+    refeicoes: s.refeicoes.map((r, j) => {
+      const itens = r.opcoes[0]?.itens ?? [];
+      return {
+        chave: r.uid || `${i}-${j}`,
+        nome: r.nome.trim() || `Refeição ${j + 1}`,
+        horario: r.horario?.trim() || null,
+        outrasOpcoes: Math.max(0, r.opcoes.length - 1),
+        totais: itens.length ? somar(itens) : null,
+        itens: itens.map((it, k) => ({
+          chave: it.uid || `${i}-${j}-${k}`,
+          nome: it.nome.trim() || 'Item',
+          detalhe: it.quantidade == null ? null : quantidadeParaTela(it.quantidade, it.unidade),
+        })),
+      };
+    }),
   }));
+}
+
+/** Itens com o mesmo momento ("Primeira refeição"), na ordem em que o momento aparece primeiro; sem momento, por último. */
+export interface GrupoPorMomento { chave: string; momento: string; itens: LinhaDoPrescrito[] }
+
+export const SEM_MOMENTO = 'Sem horário definido';
+
+function porMomento<T>(itens: T[], momento: (t: T) => string, linha: (t: T, i: number) => LinhaDoPrescrito): GrupoPorMomento[] {
+  const grupos = new Map<string, GrupoPorMomento>();
+  itens.forEach((t, i) => {
+    const texto = momento(t).trim();
+    const chave = texto.toLocaleLowerCase('pt-BR');
+    const grupo = grupos.get(chave) ?? { chave: chave || '-', momento: texto || SEM_MOMENTO, itens: [] };
+    grupo.itens.push(linha(t, i));
+    grupos.set(chave, grupo);
+  });
+  const sem = grupos.get('');
+  return [...grupos.values()].filter((g) => g !== sem).concat(sem ? [sem] : []);
 }
 
 const juntar = (partes: (string | null | undefined)[]) => partes.map((p) => (p ?? '').trim()).filter(Boolean).join(' · ') || null;
 
-/** Suplementos: nome, dose e horário, como o treinador escreveu. */
-export const suplementosDoPrescrito = (c: ConteudoDieta): LinhaDoPrescrito[] =>
-  c.suplementacao.filter((s) => s.nome.trim()).map((s, i) => ({ chave: s.uid || `sup-${i}`, nome: s.nome.trim(), detalhe: juntar([s.dose, s.horario]) }));
+/** Suplementos pelo momento (o horário que o treinador escreveu); cada item com o nome e a dose. */
+export const suplementosDoPrescrito = (c: ConteudoDieta): GrupoPorMomento[] =>
+  porMomento(c.suplementacao.filter((s) => s.nome.trim()), (s) => s.horario ?? '',
+    (s, i) => ({ chave: s.uid || `sup-${i}`, nome: s.nome.trim(), detalhe: juntar([s.dose]) }));
 
-/** Outros (medicação e ergogênicos, dado sensível): só as linhas preenchidas; nome, concentração, dose e horário. */
-export const outrosDoPrescrito = (c: ConteudoDieta): LinhaDoPrescrito[] =>
-  ergogenicosPreenchidos(c.ergogenicos).map((e, i) => ({
+/** Medicação e ergogênicos (dado sensível): só as linhas preenchidas, pelo momento; nome, concentração e dose. */
+export const medicacaoDoPrescrito = (c: ConteudoDieta): GrupoPorMomento[] =>
+  porMomento(ergogenicosPreenchidos(c.ergogenicos), (e) => e.horario ?? '', (e, i) => ({
     chave: e.uid || `erg-${i}`,
     nome: e.nome.trim() || e.principioAtivo.trim() || 'Item',
-    detalhe: juntar([e.concentracao, e.dose, e.horario]),
+    detalhe: juntar([e.concentracao, e.dose]),
   }));
 
 /** O conteúdo da versão da dieta como as regras acima o leem (versão antiga sem campos novos fica completa). */

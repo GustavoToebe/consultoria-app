@@ -61,6 +61,9 @@ final class DecodificadorDaProposta {
             vai em "percentualMin". Percentual do 1RM não é da WS: vai em "observacao".
             Carga em kg não tem campo de série: vai em "observacao" do exercício, como "Carga no documento: 60 kg".
             "aguaLitros": só a meta de água por dia, se estiver escrita. "modoDePreparo": só se houver receita escrita.
+            "1 aquec, 2 prep, 3 válidas": três grupos de séries do mesmo exercício (aquecimento, preparação e válidas,
+            as de trabalho); a faixa de repetições escrita vale só para as válidas. A borda laranja em volta de exercícios
+            (superset) ou de alimentos (opções de substituição) não aparece no texto: não invente esse agrupamento.
             Em planilhas, a linha "Colunas:" dá o nome de cada coluna; as linhas seguintes são os dados.
             "suplementos": whey, creatina, vitaminas e similares. "medicacoes": remédios, hormônios, anabolizantes,
             ergogênicos e qualquer outra substância com dose (ex.: "Testosterona enantato 250 mg/sem").

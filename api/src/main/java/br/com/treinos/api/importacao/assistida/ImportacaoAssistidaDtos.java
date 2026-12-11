@@ -395,4 +395,8 @@ public final class ImportacaoAssistidaDtos {
 
     public record CriarApelidoRequisicao(String tipo, String termoOriginal, String valorMapeado, UUID referenciaId) {
     }
+
+    /** A dieta lida de um PDF de formato conhecido, para o editor do aluno; sem nome nem dado do aluno. */
+    public record DietaLidaDoPdf(ConteudoDieta dieta, List<String> avisos) {
+    }
 }

@@ -1,22 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AVISO_DA_LEITURA_POR_IMAGEM, type ResultadoDoEnvio } from '../../dominio/importacaoAssistida';
+import type { ResultadoDoEnvio } from '../../dominio/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
-import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { AreaDeSoltarArquivos } from './AreaDeSoltarArquivos';
+import { AvisoDePrivacidade } from './AvisoDePrivacidade';
 
 /**
  * Enviar arquivos ou texto (2.1): a área de soltar e o "Colar texto", antes da sessão e também com ela aberta (enquanto
  * não está lendo), e a lista do último envio, um arquivo por linha, "Enviado" ou "Recusado: motivo". Não fala com a API:
  * quem usa sobe os arquivos e o texto. O texto colado fica aqui até ser aceito (nada digitado se perde num erro).
- * Com a leitura por imagem ligada (4.2), o aviso de JPG/PNG e do que vai inteiro ao provedor fica logo abaixo da área.
+ * Com a leitura por imagem ligada (4.2), o aviso do que vai inteiro ao provedor fica logo abaixo dos botões, numa linha
+ * com "Saiba mais" (10/12).
  */
 export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando, ocupado, erroDoTexto, resultados, erro, comImagem }: {
   aoEscolher: () => void;
@@ -47,22 +48,9 @@ export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando,
   return (
     <>
       <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} aoColar={() => setColando(!colando)} colando={colando}
-        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} />
-      {comImagem ? <Alerta tom="atencao" texto={AVISO_DA_LEITURA_POR_IMAGEM} /> : null}
+        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} aviso={comImagem ? <AvisoDePrivacidade /> : null} />
       {erro}
-      {resultados.length > 0 ? (
-        <View role="list" aria-label="Arquivos do último envio" style={estilos.lista} accessibilityLiveRegion="polite">
-          {resultados.map((r, i) => (
-            <View key={`${i}-${r.nome}`} role="listitem" style={[estilos.resultado, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
-              <View style={estilos.linha}>
-                <Texto style={estilos.encolher}>{r.nome}</Texto>
-                <Selo texto={r.motivo ? 'Recusado' : 'Enviado'} tipo={r.motivo ? 'perigo' : 'sucesso'} />
-              </View>
-              {r.motivo ? <Texto variante="suave">{r.motivo}</Texto> : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <ResultadosDoEnvio resultados={resultados} />
       {colando ? (
         <View style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
           <Campo
@@ -92,6 +80,25 @@ export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando,
         </View>
       ) : null}
     </>
+  );
+}
+
+/** O resultado do último envio, um arquivo por linha: "Enviado" ou "Recusado" com o motivo. Também à vista com a etapa 1 recolhida. */
+export function ResultadosDoEnvio({ resultados }: { resultados: readonly ResultadoDoEnvio[] }) {
+  const { cores } = useTema();
+  if (resultados.length === 0) return null;
+  return (
+    <View role="list" aria-label="Arquivos do último envio" style={estilos.lista} accessibilityLiveRegion="polite">
+      {resultados.map((r, i) => (
+        <View key={`${i}-${r.nome}`} role="listitem" style={[estilos.resultado, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+          <View style={estilos.linha}>
+            <Texto style={estilos.encolher}>{r.nome}</Texto>
+            <Selo texto={r.motivo ? 'Recusado' : 'Enviado'} tipo={r.motivo ? 'perigo' : 'sucesso'} />
+          </View>
+          {r.motivo ? <Texto variante="suave">{r.motivo}</Texto> : null}
+        </View>
+      ))}
+    </View>
   );
 }
 

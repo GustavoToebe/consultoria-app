@@ -1,4 +1,5 @@
 import { requisicao } from '../api/cliente';
+import type { ConteudoDieta } from '../api/tipos';
 
 export type EstadoSessao =
   | 'RASCUNHO'
@@ -362,3 +363,16 @@ export async function removerApelido(id: string): Promise<void> {
     metodo: 'DELETE',
   });
 }
+
+/** A dieta lida de um PDF de formato conhecido (`avisos` em texto, sem dado do aluno). */
+export interface DietaLidaDoPdf {
+  dieta: ConteudoDieta;
+  avisos: string[];
+}
+
+/**
+ * "Trazer dieta de PDF" no editor: manda o PDF (`formulario`, campo `arquivo`) e recebe a dieta lida pelas regras locais,
+ * sem sessão e sem guardar o arquivo. 422 `FORMATO_NAO_RECONHECIDO` quando o PDF não é de um formato conhecido.
+ */
+export const lerDietaDePdf = (dados: FormData) =>
+  requisicao<DietaLidaDoPdf>('/importacoes/assistidas/ler-dieta', { metodo: 'POST', corpoBruto: dados, limiteMs: LIMITE_DO_ENVIO_MS });

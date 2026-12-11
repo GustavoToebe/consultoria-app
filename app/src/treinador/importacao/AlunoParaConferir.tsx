@@ -1,6 +1,6 @@
-import { Merge } from 'lucide-react-native';
+import { Check, Merge } from 'lucide-react-native';
 import { useState, type ReactNode, type Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { mascaraTelefone } from '../../dominio/cadastroDoAluno';
 import { normalizarDieta } from '../../dominio/dieta';
@@ -18,25 +18,26 @@ import {
   mudancasDoCadastro,
   opcoesDoDestino,
   precisaEscolherAluno,
+  seloDoAluno,
   seloDoGrupo,
   tituloDoGrupoResumido,
   valorDoDestino,
   type CadastroEditavel,
   type ValorDoDestino,
 } from '../../dominio/importacaoAssistida';
-import type { GrupoImportavel } from '../../servicos/importacaoAssistida';
+import type { DuvidaImportacao, GrupoImportavel } from '../../servicos/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Campo } from '../../ui/Campo';
-import { Escolha } from '../../ui/Escolha';
+import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { FolhaVerComoAluno, type PreviaDoPlano } from '../plano/FolhaVerComoAluno';
+import { DestinoDoAluno } from './DestinoDoAluno';
 import type { Focavel } from './useFocoAoEntrar';
 import { Dieta, Treino } from './planilhaCompleta/EtapaDaAmostra';
 
@@ -57,19 +58,56 @@ export function LinhaResumida({ grupo }: { grupo: GrupoImportavel }) {
 }
 
 /**
- * Aluno ainda não gravado (também o que deu erro na gravação, 2.3, com o motivo no topo): o resumo do que foi lido, o
- * "O que foi lido" recolhível (treino e dieta só leitura, 2.2), o cadastro que dá para corrigir, "Juntar com…" quando
- * pode ser o mesmo aluno de outro arquivo, o destino e a caixa da gravação. O cadastro editado fica aqui até salvar.
+ * Caixa "Incluir na gravação" do cabeçalho do cartão (10/12): só a caixa, com o nome do aluno no nome acessível; o nome à
+ * vista é o título ao lado. As cores da `CaixaSelecao` (marcada em `texto` com ✓ em `fundo`; desabilitada cinza), sem a
+ * moldura de linha, que pesava no cabeçalho. Desabilitada, o motivo vai na dica do leitor de tela e no selo "Falta: …".
  */
-export function AlunoParaConferir({ grupo, numero, pode, conferidos, selecionado, aoSelecionar, aoMudarDestino, aoSalvarCadastro, aoJuntar, partes, aoJuntarPartes, juntandoPartes, ocupado, salvando, juntando, erro, refDoDestino }: {
+function CaixaDaGravacao({ nome, marcado, aoMudar, desabilitado, motivo }: {
+  nome: string; marcado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean; motivo?: string;
+}) {
+  const { cores } = useTema();
+  const cinza = coresDoDesabilitado(cores);
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={`Incluir na gravação: ${nome}`} accessibilityState={{ checked: marcado, disabled: !!desabilitado }}
+      aria-checked={marcado} aria-disabled={!!desabilitado} accessibilityHint={desabilitado ? motivo : undefined} disabled={desabilitado}
+      onPress={() => aoMudar(!marcado)} style={estilos.alvoDaCaixa}
+      // Espaço marca e desmarca, como a caixa nativa (o react-native-web só o leva ao `onPress` em botão).
+      {...({ onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+        if (e.key !== ' ' || desabilitado) return;
+        e.preventDefault();
+        aoMudar(!marcado);
+      } } as object)}>
+      {({ pressed }) => (
+        <View style={[estilos.caixa, {
+          backgroundColor: desabilitado ? cinza.fundo : marcado ? cores.texto : pressed ? cores.sobre : cores.campo,
+          borderColor: desabilitado ? cinza.borda : marcado ? cores.texto : cores.bordaCampo,
+        }]}>
+          {marcado && !desabilitado ? <Check size={18} color={cores.fundo} /> : null}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Aluno ainda não gravado (também o que deu erro na gravação, 2.3, com o motivo no topo), 10/12: no cabeçalho a caixa
+ * "Incluir na gravação", o nome, a origem e, à direita, o estado ("Pronto" ou "Falta: …", `seloDoAluno`); o resumo em
+ * selos (peso, treino, dieta); "O que foi lido" recolhível (treino e dieta só leitura, 2.2); o cadastro em três colunas;
+ * "Juntar com…" quando pode ser o mesmo aluno de outro arquivo; o destino em cartões, com o aviso do aluno parecido dentro.
+ * O cadastro editado fica aqui até salvar.
+ */
+export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, conferidos, selecionado, aoSelecionar, aoMudarDestino, aoSalvarCadastro, aoJuntar, partes, aoJuntarPartes, juntandoPartes, ocupado, salvando, juntando, erro, refDoDestino }: {
   grupo: GrupoImportavel;
+  /** Os outros alunos e os termos da sessão: o selo conta os termos abertos do arquivo quando o arquivo é só dele. */
+  grupos: readonly GrupoImportavel[];
+  duvidas: readonly DuvidaImportacao[];
   /** Posição na lista: identifica a prévia do "Ver como o aluno". */
   numero: number;
   pode: Pode;
   conferidos: ReadonlySet<string>;
   selecionado: boolean;
   aoSelecionar?: (marcado: boolean) => void;
-  aoMudarDestino: (valor: ValorDoDestino | null) => void;
+  aoMudarDestino: (valor: ValorDoDestino) => void;
   /** `true` = gravado na sessão. */
   aoSalvarCadastro: (mudancas: Partial<CadastroEditavel>) => Promise<boolean>;
   aoJuntar: (comGrupoId: string) => void;
@@ -87,7 +125,7 @@ export function AlunoParaConferir({ grupo, numero, pode, conferidos, selecionado
   refDoDestino?: Ref<Focavel | null>;
 }) {
   const { cores } = useTema();
-  const selo = seloDoGrupo(grupo.estado);
+  const selos = seloDoAluno(grupo, grupos, duvidas, pode, conferidos);
   const lido = { ...cadastroDoGrupo(grupo), nome: nomeNoCampo(grupo) };
   const aviso = avisoDoNome(grupo);
   const travado = nomeTravado(grupo);
@@ -117,9 +155,15 @@ export function AlunoParaConferir({ grupo, numero, pode, conferidos, selecionado
 
   return (
     <View style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-      <View style={estilos.cabecalho}>
-        <Texto variante="bloco" nivel={3} style={estilos.encolher}>{nome}</Texto>
-        <Selo texto={selo.texto} tipo={selo.tipo} />
+      <View style={estilos.cabecalhoDoAluno}>
+        {aoSelecionar ? (
+          <CaixaDaGravacao nome={nome} marcado={selecionado && !travado} aoMudar={aoSelecionar} desabilitado={travado} motivo={MOTIVO_DO_NOME_TRAVADO} />
+        ) : null}
+        <View style={estilos.nomeEOrigem}>
+          <Texto variante="bloco" nivel={3}>{nome}</Texto>
+          <Texto variante="suave">Origem: {grupo.arquivosOrigem.join(', ') || SEM_DADO}</Texto>
+        </View>
+        <View style={estilos.selosDoEstado}>{selos.map((s) => <Selo key={s.texto} texto={s.texto} tipo={s.tipo} />)}</View>
       </View>
       {grupo.estado === 'ERRO' ? <Alerta tom="perigo" texto={`Não foi gravado: ${motivoDoErroDoGrupo(grupo.erroCodigo)}`} /> : null}
       {aviso ? <Alerta tom="atencao" texto={aviso.texto ? `${aviso.titulo}. ${aviso.texto}` : `${aviso.titulo}.`} /> : null}
@@ -133,9 +177,8 @@ export function AlunoParaConferir({ grupo, numero, pode, conferidos, selecionado
         </View>
       ) : null}
 
-      <Texto variante="suave">Origem: {grupo.arquivosOrigem.join(', ') || SEM_DADO}</Texto>
-      <View style={estilos.lista}>
-        {linhasDoGrupo(grupo, pode).map((l) => <Texto key={l.rotulo} numerico>{l.rotulo}: {l.valor}</Texto>)}
+      <View role="list" aria-label={`O que foi lido de ${nome}`} style={estilos.resumo}>
+        {linhasDoGrupo(grupo, pode).map((l) => <View key={l.rotulo} role="listitem"><Selo texto={`${l.rotulo} · ${l.valor}`} pilula /></View>)}
       </View>
 
       {treino || dieta || pesos.length ? (
@@ -206,23 +249,15 @@ export function AlunoParaConferir({ grupo, numero, pode, conferidos, selecionado
         </View>
       ) : null}
 
-      {precisaEscolherAluno(grupo, conferidos) ? (
-        <Alerta tom="atencao" texto="Já existe aluno cadastrado parecido com este. Escolha se é a mesma pessoa ou crie um aluno novo." />
-      ) : null}
-
-      <Escolha<ValorDoDestino | null>
+      <DestinoDoAluno
         ref={refDoDestino}
-        rotulo="Destino"
         valor={valorDoDestino(grupo, conferidos)}
         aoMudar={aoMudarDestino}
         opcoes={opcoesDoDestino(grupo, pode)}
+        podeVerFicha={pode('ALUNO_LER')}
+        aviso={precisaEscolherAluno(grupo, conferidos) ? 'Já existe aluno cadastrado parecido. Diga se é a mesma pessoa ou escolha outro destino.' : null}
       />
       {erro}
-
-      {aoSelecionar ? (
-        <CaixaSelecao rotulo="Incluir na gravação" marcado={selecionado && !travado} aoMudar={aoSelecionar} desabilitado={travado}
-          ajuda={travado ? MOTIVO_DO_NOME_TRAVADO : undefined} />
-      ) : null}
       {previa ? <FolhaVerComoAluno previa={previa} aoFechar={() => setPrevia(null)} /> : null}
     </View>
   );
@@ -234,6 +269,13 @@ const estilos = StyleSheet.create({
   item: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(2) },
   resumida: { borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1.5), paddingHorizontal: espaco(2), gap: espaco(0.5) },
   cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espaco(1) },
+  cabecalhoDoAluno: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: espaco(1.5), rowGap: espaco(1) },
+  nomeEOrigem: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 2, paddingTop: espaco(1) },
+  selosDoEstado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingTop: espaco(1) },
+  // A caixa de 24 num alvo de 44, alinhada ao nome.
+  alvoDaCaixa: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', marginLeft: -espaco(1.25) },
+  caixa: { width: 24, height: 24, borderWidth: 1, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  resumo: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   encolher: { flex: 1, minWidth: 0 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(1.5) },
   campo: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
