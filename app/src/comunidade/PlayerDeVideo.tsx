@@ -11,10 +11,10 @@ const ORIGENS_PERMITIDAS = ['https://*', 'about:*'];
  * `baseUrl` (a origem do app) é o que o embed recebe de Referer. Navegação travada nessa página e no `youtube-nocookie.com`
  * (como o WebView do Turnstile), sem janela nova. Montado só depois do toque (`CapaDoVideo`); sem token nem cookie nosso.
  */
-export function PlayerDeVideo({ id, titulo }: { id: string; titulo: string }) {
+export function PlayerDeVideo({ id, titulo, inicio = 0 }: { id: string; titulo: string; /** Segundo de início (capítulo). */ inicio?: number }) {
   return (
     <WebView
-      source={{ html: htmlDoPlayer(id, titulo), baseUrl: ORIGEM_DO_WIDGET }}
+      source={{ html: htmlDoPlayer(id, titulo, inicio), baseUrl: ORIGEM_DO_WIDGET }}
       style={estilos.webview}
       originWhitelist={ORIGENS_PERMITIDAS}
       javaScriptEnabled

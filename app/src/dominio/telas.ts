@@ -51,6 +51,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   // A Ajuda antes de Configurações (o rodapé mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
   { id: 'ajuda', rotulo: 'Ajuda', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'perguntas', 'conhecer o menu'], permissao: null },
   { id: 'configuracoes', rotulo: 'Configurações', href: '/treinador/configuracoes', palavras: ['ajustes', 'preferencias', 'opcoes', 'configurar'], permissao: null },
+  { id: 'novidades', rotulo: 'Novidades', href: '/treinador/novidades', palavras: ['o que mudou', 'atualizacoes do app', 'lancamentos', 'melhorias', 'correcoes', 'versao nova', 'changelog'], permissao: null },
   // Moram em Configurações (10/12): a legenda diz o grupo de lá.
   { id: 'layouts', rotulo: 'Layouts', href: '/treinador/layouts', palavras: ['layout', 'modelos', 'mensagens', 'email', 'e-mail', 'whatsapp', 'impressao', 'tags', 'comunicacao'], permissao: null, lugar: 'Configurações › Consultoria' },
   { id: 'equipe', rotulo: 'Equipe', href: '/treinador/equipe', palavras: ['membros', 'usuarios', 'perfis', 'permissoes', 'convites'], permissao: null, lugar: 'Configurações › Equipe' },
@@ -264,6 +265,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/marca', '/treinador/perfil'],
   ['/treinador/documentos', '/treinador/perfil'],
   ['/treinador/ajuda', '/treinador/perfil'],
+  ['/treinador/novidades', '/treinador/perfil'],
   ['/treinador/configuracoes', '/treinador/perfil'],
   // Moram em Configurações (10/12): no celular abrem pela lista de lá, e a seta volta para ela.
   ['/treinador/layouts', '/treinador/configuracoes'],

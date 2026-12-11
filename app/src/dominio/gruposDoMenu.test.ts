@@ -157,7 +157,7 @@ describe('MENU_DO_TREINADOR', () => {
     expect(porGrupo('Conteúdo')).toEqual(['planejamento', 'biblioteca']);
     expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine']);
     expect(porGrupo('Gestão')).toEqual(['financeiro', 'contratos', 'numeros']);
-    expect(MENU_DO_TREINADOR.filter((m) => m.rodape).map((m) => m.caminho)).toEqual(['/treinador/configuracoes', '/treinador/ajuda', '/treinador/perfil']);
+    expect(MENU_DO_TREINADOR.filter((m) => m.rodape).map((m) => m.caminho)).toEqual(['/treinador/configuracoes', '/treinador/ajuda', '/treinador/novidades', '/treinador/perfil']);
     const caminhos = MENU_DO_TREINADOR.flatMap((m) => [m.caminho, ...(m.tambem ?? [])]);
     expect(new Set(caminhos).size).toBe(caminhos.length);
   });

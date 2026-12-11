@@ -43,10 +43,10 @@ test('PC (1280): quatro grupos com título, na ordem do dia a dia, Configuraçõ
   expect(await nomes('Vendas')).toEqual(['Interessados']);
   expect(await nomes('Gestão')).toEqual(['Financeiro', 'Números']);
   for (const titulo of ['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão']) await expect(menu(page).getByText(titulo, { exact: true })).toBeVisible();
-  // Um lugar só (10/12): sem grupo Configurações; a engrenagem e a Ajuda ficam no rodapé, fora dos grupos, acima da conta.
+  // Um lugar só (10/12): sem grupo Configurações; a engrenagem, a Ajuda e as Novidades ficam no rodapé, fora dos grupos, acima da conta.
   await expect(menu(page).getByRole('group', { name: 'Configurações' })).toHaveCount(0);
   for (const nome of ['Equipe', 'Importação', 'Auditoria', 'Layouts']) await expect(menu(page).getByRole('link', { name: nome, exact: true })).toHaveCount(0);
-  const rodape = [menu(page).getByRole('link', { name: 'Configurações', exact: true }), menu(page).getByRole('link', { name: 'Ajuda', exact: true })];
+  const rodape = ['Configurações', 'Ajuda', 'Novidades'].map((nome) => menu(page).getByRole('link', { name: nome, exact: true }));
   const conta = (await botaoDaConta(page).boundingBox())!;
   for (const link of rodape) {
     await expect(link).toBeInViewport({ ratio: 1 });
@@ -455,8 +455,8 @@ for (const [largura, altura] of [[900, 720], [768, 1024]] as const) {
     const { errosDaPagina } = await abrir(page, largura, altura);
     const links = menu(page).getByRole('link');
     const total = await links.count();
-    // Início, Alunos, Atualizações, Agenda, Planejamento, Biblioteca, Interessados, Financeiro, Números, Configurações, Ajuda.
-    expect(total).toBe(11);
+    // Início, Alunos, Atualizações, Agenda, Planejamento, Biblioteca, Interessados, Financeiro, Números, Configurações, Ajuda, Novidades.
+    expect(total).toBe(12);
     for (let i = 0; i < total; i++) {
       const rotulo = await rotuloDoLink(links.nth(i));
       expect(rotulo, `item ${i}`).not.toBeNull();
@@ -841,8 +841,8 @@ test('celular (390): a barra inferior na ordem do menu, sem grupos; Configuraç�
   await expect(botaoDaBusca(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Conta de / })).toHaveCount(0);
   await menu(page).getByRole('link', { name: 'Perfil', exact: true }).click();
-  // Sem o rodapé do menu lateral no celular: Configurações e Ajuda ficam no Perfil.
-  for (const nome of [/^Configurações/, /^Ajuda/]) await expect(page.getByRole('link', { name: nome }).first()).toBeVisible();
+  // Sem o rodapé do menu lateral no celular: Configurações, Ajuda e Novidades ficam no Perfil.
+  for (const nome of [/^Configurações/, /^Ajuda/, /^Novidades/]) await expect(page.getByRole('link', { name: nome }).first()).toBeVisible();
   await page.getByRole('button', { name: /^Buscar telas/ }).click();
   await expect(page.getByRole('dialog', { name: 'Buscar' }).getByRole('searchbox', { name: 'Buscar tela ou ação' })).toBeVisible();
   // submenu dos grupos (18/11): captura do celular, que segue com a barra de baixo (não há gaveta).

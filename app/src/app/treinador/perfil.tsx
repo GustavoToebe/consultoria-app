@@ -1,10 +1,11 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, CircleHelp, Inbox, Search, Settings, Wallet } from 'lucide-react-native';
+import { CalendarDays, CircleHelp, Inbox, Search, Settings, Sparkles, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarInscricoes } from '../../api/rotas';
 import { itensDoMenuDoUsuario } from '../../dominio/menuDoUsuario';
+import { useNovidades } from '../../novidades/estadoDasNovidades';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useBuscaGlobal } from '../../ui/BuscaGlobal';
@@ -23,13 +24,15 @@ import { useCarregar } from '../../ui/useCarregar';
  * Perfil: porta de entrada da conta no celular (no PC isso é o menu da conta, no rodapé do menu lateral). Os mesmos itens do
  * menu da conta, em dois grupos (guia de 11/11, pág. 17): "Minha conta" (o que é da pessoa) e "Consultoria" (o que é do
  * negócio, só o que o perfil pode abrir; Marca só para o Administrador). Depois "Buscar telas" (a busca global, com os
- * favoritos; no celular não há menu lateral), os atalhos, Configurações e Ajuda (o rodapé do menu lateral, 10/12: Equipe,
- * Importação, Auditoria e Termos moram em Configurações) e, separado da navegação, o "Sair". As telas abertas daqui voltam
- * para cá pela seta.
+ * favoritos; no celular não há menu lateral), os atalhos, Configurações, Ajuda e Novidades (o rodapé do menu lateral, 10/12:
+ * Equipe, Importação, Auditoria e Termos moram em Configurações) e, separado da navegação, o "Sair". As telas abertas daqui
+ * voltam para cá pela seta.
  */
 const DA_CONSULTORIA = new Set(['minha-conta', 'marca']);
 export default function PerfilTreinador() {
   const { usuario, perfilEquipe, pode, pagamentosHabilitados } = useSessao();
+  // No celular o menu não mostra a contagem das Novidades (item só do menu lateral): o atalho leva o selo.
+  const novidades = useNovidades().naoVistas.length;
   const [saindo, setSaindo] = useState(false);
   const busca = useBuscaGlobal();
   const administrador = !!perfilEquipe?.acessoTotal;
@@ -69,10 +72,12 @@ export default function PerfilTreinador() {
           ) : null}
         </View>
       </Cartao> : null}
-      {/* O rodapé do menu lateral (10/12): os ajustes moram em Configurações; a Ajuda, ao lado. */}
+      {/* O rodapé do menu lateral (10/12): os ajustes moram em Configurações; a Ajuda e as Novidades, ao lado. */}
       <View style={estilos.lista}>
         <ItemDeLista href="/treinador/configuracoes" Icone={Settings} titulo="Configurações" />
         <ItemDeLista href="/treinador/ajuda" Icone={CircleHelp} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
+        <ItemDeLista href="/treinador/novidades" Icone={Sparkles} titulo="Novidades" detalhe="O que mudou no app"
+          selo={novidades ? { texto: novidades === 1 ? '1 não vista' : `${novidades} não vistas`, tipo: 'neutro' } : undefined} />
       </View>
       {sair ? (
         <View style={estilos.sair}>

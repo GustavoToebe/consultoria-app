@@ -159,7 +159,7 @@ export interface LugarNoMenu {
   caminho: string;
   /** Sem grupo: fica no topo (o Início) ou, com `rodape`, no rodapé do menu. */
   grupo?: GrupoDoMenu;
-  /** Atalho do rodapé do menu (Configurações, Ajuda e, no tablet nativo, o Perfil). */
+  /** Atalho do rodapé do menu (Configurações, Ajuda, Novidades e, no tablet nativo, o Perfil). */
   rodape?: RodapeDoMenu;
   /** Telas sem item próprio que acendem este item e ganham o mesmo grupo na legenda da busca. */
   tambem?: readonly string[];
@@ -194,6 +194,8 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/numeros', grupo: 'Gestão' },
   { caminho: '/treinador/configuracoes', rodape: 'Configurações', tambem: TELAS_DE_CONFIGURACOES },
   { caminho: '/treinador/ajuda', rodape: 'Ajuda' },
+  // Novidades do painel ao lado da Ajuda (o que mudou no app): na busca, a seção é a da Ajuda.
+  { caminho: '/treinador/novidades', rodape: 'Ajuda' },
   // As telas da conta (na web, o menu da conta no rodapé) acendem o Perfil no tablet nativo e ficam em Configurações na busca.
   { caminho: '/treinador/perfil', rodape: 'Configurações', tambem: ['/treinador/meus-dados', '/treinador/seguranca', '/treinador/ajustes', '/treinador/minha-conta', '/treinador/marca'] },
 ];

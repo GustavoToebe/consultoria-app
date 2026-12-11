@@ -5,6 +5,7 @@ import type {
   PesoSugeridoDaPasta, PlacasDoExercicio, PlanoPuladoNaCopia, PlanoResumo, RegistroEnvio, TipoPlano, TreinoAtual, TrocaDeExercicio,
   UltimaCarga, UsuarioResumo,
 } from '../src/api/tipos';
+import { NOVIDADES_FICTICIAS } from '../src/novidades/ficticias';
 
 /**
  * API falsa dos testes de tela (`page.route` em `/api/**`, a mesma origem da web servida). As respostas vão por
@@ -116,6 +117,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /satisfacao/painel': { corpo: { totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 0, respondidos: 0, taxaDeResposta: null, comAtencao: 0, poucasRespostas: true, areas: [] } },
     // Tags de aluno: nenhuma na consultoria nem no aluno nos testes que não conferem isso (o `e2e/tags-de-aluno.spec.ts` troca).
     'GET /tags-de-alunos': { corpo: [] },
+    // Novidades do painel: todas as fictícias já vistas (sem janela de entrada e sem selo no menu); o `e2e/novidades.spec.ts` troca.
+    'GET /novidades/estado': { corpo: { vistas: NOVIDADES_FICTICIAS.map((n) => n.id), adiadoHoje: false } },
     'PUT /alunos/{id}/tags': { corpo: [] },
     // Overtraining Pay do aluno: cartão pela página de pagamento do Asaas (nunca formulário no app); URL https fictícia.
     'POST /aluno/financeiro/cobrancas/{id}/overtraining-pay/fatura': { corpo: { url: 'https://pagamento.asaas.exemplo.invalid/i/fatura-ficticia' } },

@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
@@ -24,13 +24,15 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
+import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
+import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
  * (10/12): os modelos moram no Planejamento e os ajustes (Equipe, Auditoria, Importação, Layouts...) em Configurações, que
- * fica no rodapé do menu com a Ajuda. No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
+ * fica no rodapé do menu com a Ajuda e as Novidades. No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
  * fio). A barra do celular leva Início, Alunos, Planejamento, Biblioteca e Perfil; o resto abre pelo Início (Atualizações) ou
- * pelo Perfil, que tem os atalhos, Configurações e Ajuda.
+ * pelo Perfil, que tem os atalhos, Configurações, Ajuda e Novidades.
  */
 // Ordem, grupo, rodapé e `tambem` de cada item vêm de MENU_DO_TREINADOR (dominio/gruposDoMenu), a mesma fonte da legenda da busca (D24).
 const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
@@ -47,9 +49,10 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: Wallet, soLateral: true },
   { rotulo: 'Contratos', href: '/treinador/contratos', caminho: '/treinador/contratos', Icone: FileSignature, soLateral: true },
   { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ChartColumn, soLateral: true },
-  // Rodapé do menu lateral (acima da conta); no celular os dois abrem pelo Perfil.
+  // Rodapé do menu lateral (acima da conta); no celular os três abrem pelo Perfil.
   { rotulo: 'Configurações', rotuloCurto: 'Ajustes', href: '/treinador/configuracoes', caminho: '/treinador/configuracoes', Icone: Settings, soLateral: true },
   { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: CircleHelp, soLateral: true },
+  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Sparkles, soLateral: true },
   // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil fica no rodapé do menu lateral.
   { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: CircleUserRound, soCelular: Platform.OS === 'web',
     tambemNoCelular: [...telasDaOrigem('/treinador/perfil'), ...telasDaOrigem('/treinador/configuracoes')] },
@@ -86,11 +89,16 @@ export default function LayoutTreinador() {
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado, nada aparece.
   const paraRevisar=verAtualizacoes?painel.dados?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?novas.dados?.total??0:0;
+  // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
+  const novidades=useNovidadesDoPainel();
+  const naoVistas=novidades.estado?novidades.naoVistas.length:0;
   const comPontos=(i:ItemMenu):ItemMenu=>{
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
-    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
+    // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
+    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};
+    if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
     return i;
   };
   return (
@@ -100,6 +108,8 @@ export default function LayoutTreinador() {
       <LembretesDoTreinador />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte ? GUIAS.treinador.passeio : []}>
+        <ProvedorDeNovidades valor={novidades}>
+        <JanelaDeNovidades key={usuario?.id ?? ''} />
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
@@ -113,6 +123,7 @@ export default function LayoutTreinador() {
         </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
+        </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>
   );

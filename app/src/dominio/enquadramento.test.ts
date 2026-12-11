@@ -8,8 +8,10 @@ import {
   centralizarEm,
   ehPadrao,
   fatorDaRoda,
+  geometriaNoFormato,
   girar,
   girarAjuste,
+  girarNoFormato,
   janelaNaFoto,
   limitarAjuste,
   limitarEmTodos,
@@ -17,9 +19,13 @@ import {
   moverPorPixels,
   moverPorTeclado,
   passoDoTeclado,
+  recorteFinal,
   textoDoZoom,
+  zoomEm,
+  zoomMinimo,
   zoomNoPonto,
   zoomPorPasso,
+  ZOOM_MAXIMO,
   type Enquadramento,
   type Geometria,
   type Rotacao,
@@ -215,5 +221,79 @@ interface Caso {
     perto(j.largura, esperado.janela.largura);
     perto(j.altura, esperado.janela.altura);
     perto(limitesDoZoom(caso.foto.largura, caso.foto.altura, preso.rotacao, caso.quadro.largura, caso.quadro.altura).minimo, esperado.zoomMinimo);
+  });
+});
+
+describe('zoom do controle deslizante', () => {
+  it('o mínimo vale no quadro mais exigente ("Os dois")', () => {
+    const soStories = zoomMinimo(FOTO, 0, [STORIES]);
+    const dois = zoomMinimo(FOTO, 0, [STORIES, FEED]);
+    expect(dois).toBeCloseTo(Math.max(soStories, zoomMinimo(FOTO, 0, [FEED])), 10);
+    expect(dois).toBeLessThan(1);
+    expect(zoomMinimo(FOTO, 0, [])).toBe(1);
+  });
+
+  it('vai ao zoom pedido e para nos limites', () => {
+    expect(zoomEm(ajustePadrao(), G, 2).zoom).toBe(2);
+    expect(zoomEm(ajustePadrao(), G, 9).zoom).toBe(ZOOM_MAXIMO);
+    expect(zoomEm(ajustePadrao(), G, 0.01).zoom).toBeCloseTo(zoomMinimo(FOTO, 0, [STORIES]), 10);
+  });
+
+  it('restaurar volta ao padrão de qualquer ajuste', () => {
+    const mexido = girarAjuste(zoomEm(moverPorPixels(ajustePadrao(), G, 40, 0), G, 2), G, 'direita');
+    expect(ehPadrao(mexido)).toBe(false);
+    expect(ehPadrao(limitarAjuste(ajustePadrao(), G))).toBe(true);
+  });
+});
+
+describe('quadro = a própria foto (envio da atualização)', () => {
+  const ORIGINAL = { largura: 1200, altura: 1600 };
+
+  it('sem ajuste não recorta nem gira (a foto vai como está)', () => {
+    expect(recorteFinal(ajustePadrao(), ORIGINAL)).toBeNull();
+    // Abaixo de 100% não existe: o mínimo é a foto inteira.
+    expect(recorteFinal({ ...ajustePadrao(), zoom: 0.5 }, ORIGINAL)).toBeNull();
+    expect(zoomMinimo(ORIGINAL, 0, [geometriaNoFormato(ORIGINAL, 0).quadro])).toBeCloseTo(1, 10);
+  });
+
+  it('zoom de 200% no centro recorta a metade de cada lado, centrada', () => {
+    expect(recorteFinal({ ...ajustePadrao(), zoom: 2 }, ORIGINAL)).toEqual({ rotacao: 0, originX: 300, originY: 400, width: 600, height: 800 });
+  });
+
+  it('o recorte anda com o centro e não sai da foto', () => {
+    expect(recorteFinal({ zoom: 2, centroX: 0, centroY: 1, rotacao: 0 }, ORIGINAL)).toEqual({ rotacao: 0, originX: 0, originY: 800, width: 600, height: 800 });
+  });
+
+  it('girar 90° troca retrato por paisagem; o recorte é em px da foto girada', () => {
+    const girada = girarNoFormato(ajustePadrao(), ORIGINAL, 'direita');
+    expect(girada.rotacao).toBe(90);
+    expect(recorteFinal(girada, ORIGINAL)).toEqual({ rotacao: 90, originX: 0, originY: 0, width: 1600, height: 1200 });
+    const volta = girarNoFormato(girarNoFormato(girarNoFormato(girada, ORIGINAL, 'direita'), ORIGINAL, 'direita'), ORIGINAL, 'direita');
+    expect(volta.rotacao).toBe(0);
+    expect(girarNoFormato(ajustePadrao(), ORIGINAL, 'esquerda').rotacao).toBe(270);
+  });
+
+  it('girar mantém o zoom e leva junto o ponto do centro', () => {
+    // Centro no terço de cima, à esquerda; girando à direita ele vai para o terço da direita, em cima.
+    const antes = limitarAjuste({ zoom: 2, centroX: 0.3, centroY: 0.3, rotacao: 0 }, geometriaNoFormato(ORIGINAL, 0));
+    const depois = girarNoFormato(antes, ORIGINAL, 'direita');
+    expect(depois.zoom).toBe(2);
+    expect(depois.centroX).toBeCloseTo(0.7, 10);
+    expect(depois.centroY).toBeCloseTo(0.3, 10);
+    expect(recorteFinal(depois, ORIGINAL)).toEqual({ rotacao: 90, originX: 720, originY: 60, width: 800, height: 600 });
+  });
+
+  it('arredonda para px inteiros sem passar da borda', () => {
+    const r = recorteFinal({ zoom: 3, centroX: 0.999, centroY: 0.001, rotacao: 180 }, { largura: 1001, altura: 1333 })!;
+    expect(Number.isInteger(r.originX) && Number.isInteger(r.width)).toBe(true);
+    expect(r.originX).toBeGreaterThanOrEqual(0);
+    expect(r.originY).toBe(0);
+    expect(r.originX + r.width).toBeLessThanOrEqual(1001);
+    expect(r.originY + r.height).toBeLessThanOrEqual(1333);
+    expect(r.width).toBe(Math.round(1001 / 3));
+  });
+
+  it('foto sem medidas não recorta', () => {
+    expect(recorteFinal({ ...ajustePadrao(), zoom: 2 }, { largura: 0, altura: 10 })).toBeNull();
   });
 });
