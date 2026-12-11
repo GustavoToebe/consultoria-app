@@ -32,7 +32,8 @@ async function abrir(page: Page) {
       rascunho = (p.corpo as { conteudo: ConteudoTreino }).conteudo;
       return json(route, { ...d, plano: { ...d.plano, versao: 2 }, rascunho });
     },
-    // O servidor só avisa do plano sem dia de descanso (`ValidadorTreino`); confirmando, publica.
+    // O servidor só avisa do plano sem dia de descanso (`ValidadorTreino`), no Validar e no publicar; confirmando, publica.
+    [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [{ caminho: 'sessoes', mensagem: AVISO_SEM_DIA_DE_DESCANSO }] } },
     [`POST /planos-treino/${PLANO_ID}/publicar`]: (p, route) => {
       const d = planoDetalhe(false);
       if ((p.corpo as { confirmarAvisos?: boolean }).confirmarAvisos) {
@@ -65,7 +66,8 @@ test('treino colado sem descanso: sem "Falta o descanso", publica com o aviso â
   // Os totais da linha "Sessões" agora são selos separados (10/12).
   for (const t of ['1 sessão', '2 exercícios']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
 
-  // R1128-C19: nenhuma pendência por descanso; o selo das Sessões diz que dá para publicar.
+  // R1128-C19: nenhuma pendência por descanso; validado (10/12: abre com "Validar"), o botão de estado diz que dá para publicar.
+  await page.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
   await semFaltaODescanso(page);
   await expect(item(page, 'Agachamento livre')).toHaveAccessibleName(/^Exercício 1 de 2: Agachamento livre\. /);
@@ -139,13 +141,10 @@ test('cluster sem descanso acusa e some ao preencher; o cartão do Validar não 
   const crucifixo = page.getByRole('button', { name: /^Exercício 3 de 7: Crucifixo na máquina/ });
   await expect(crucifixo).toHaveAccessibleName(/^Exercício 3 de 7: Crucifixo na máquina, Falta o descanso\. /);
   await expect(page.getByRole('button', { name: /^Exercício \d de 7: .*, Falta o descanso\./ })).toHaveCount(1);
-  // A validação num lugar só (09/12): o botão de estado do topo diz o ponto e valida.
-  const validar = page.getByRole('button', { name: '1 ponto para revisar · Validar · Ir à primeira pendência' });
-  await expect(validar).toBeVisible();
-
-  // Validar: o cartão traz o aviso do servidor.
-  await validar.click();
+  // Validar (10/12, como na dieta): o cartão traz o aviso do servidor e o topo passa ao botão de estado, que diz o ponto.
+  await page.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(page.getByText('Exercício arquivado na biblioteca.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 ponto para revisar · Validar · Ir à primeira pendência' })).toBeVisible();
 
   // Preencher o descanso do cluster tira o selo do item e o ponto (C20); o cartão volta à validação local (editou).
   await crucifixo.click();

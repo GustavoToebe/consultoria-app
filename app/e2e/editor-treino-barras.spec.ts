@@ -11,8 +11,9 @@ import { segmentoDoModo } from './modo-simples.dados';
  * - trilha com a seta pequena e o passo da pasta ("Pasta 02/11–29/11"), que voltam à ficha com a Folha da pasta (sem o
  *   "Voltar à pasta" solto); título com o selo do que o aluno vê e as ações (com o salvamento e Desfazer/Refazer) na
  *   mesma linha; o cabeçalho rola com a página (não gruda);
- * - validação num lugar só: o botão de estado ao lado do "Publicar treino", da altura dele, que valida e, com pendência,
- *   leva à primeira (o selo saiu do cabeçalho das Sessões);
+ * - validação num lugar só: abre com o "Validar" simples (10/12, como na dieta) e, depois do primeiro resultado, o botão de
+ *   estado ao lado do "Publicar treino", da altura dele, que valida e, com pendência, leva à primeira (o selo saiu do
+ *   cabeçalho das Sessões);
  * - a atualização num cartão, com o selo e o "Abrir em outra aba" na altura e no raio dos botões;
  * - salvar, desfazer, publicar, "Ver como o aluno" e PDF continuam no topo. Só dados fictícios.
  */
@@ -82,6 +83,15 @@ async function alinhados(itens: Locator[], mesmaAltura = true) {
 /** Raio do que está desenhado: o `Botao` põe o raio num nó de dentro, não no elemento do papel. */
 const raio = (l: Locator) => l.evaluate((el) => Math.max(...[el, ...el.querySelectorAll('*')].map((n) => parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0)));
 const validacao = (page: Page) => page.getByTestId('botao-da-validacao');
+/** O "Validar" simples, antes do primeiro resultado (10/12, como na dieta); no celular, só o ícone com o mesmo nome. */
+const validar = (page: Page) => page.getByRole('button', { name: 'Validar', exact: true });
+/** Valida pelo "Validar" simples e espera o botão de estado tomar o lugar dele. */
+async function validarPrimeiro(page: Page) {
+  await validar(page).click();
+  await expect(validacao(page)).toBeVisible();
+  await expect(validar(page)).toHaveCount(0);
+}
+const pedidosDeValidar = (api: { pedidos: { caminho: string }[] }) => api.pedidos.filter((p) => p.caminho.endsWith('/validar')).length;
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar rascunho', exact: true });
 const publicar = (page: Page) => page.getByRole('button', { name: 'Publicar treino', exact: true });
 const salvamento = (page: Page) => page.getByTestId('indicador-de-salvamento');
@@ -101,6 +111,7 @@ for (const largura of [1280, 1920, 2560]) {
       await expect(seta).toBeVisible();
       await expect(trilha(page).getByRole('link', { name: 'Pasta 02/11–29/11', exact: true })).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       await expect(page.getByRole('link', { name: 'Voltar à pasta' })).toHaveCount(0);
+      await validarPrimeiro(page);
       // Linha 2: título à esquerda e as ações à direita, numa fileira só. Desde 10/12 as ações levam também o salvamento e
       // Desfazer/Refazer (~180 px a mais): em 1280 com o menu aberto (~990 px de conteúdo) não cabem ao lado dos 320 px do
       // título e descem inteiras para a linha de baixo, à direita; de 1920 em diante ficam na linha do título.
@@ -161,13 +172,15 @@ for (const largura of [1280, 1920, 2560]) {
 
     test('validação com problemas: botão âmbar ao lado do Publicar; o toque valida e leva ao primeiro campo', async ({ page }) => {
       const api = await abrir(page, true);
+      await validarPrimeiro(page);
       await expect(validacao(page)).toContainText(/\d+ problemas? para publicar/);
       await expect(validacao(page)).toHaveAccessibleName(/problemas? para publicar · Validar · Ir à primeira pendência$/);
       await alinhados([validacao(page), publicar(page)]);
       await validacao(page).click();
       await expect(page.locator(':focus')).toHaveAttribute('aria-invalid', 'true');
       await expect(page.getByText('Resultado da validação', { exact: true })).toBeVisible();
-      expect(api.pedidos.some((p) => p.caminho.endsWith('/validar'))).toBe(true);
+      // O do "Validar" e o do botão de estado.
+      await expect.poll(() => pedidosDeValidar(api)).toBe(2);
       expect(api.errosDaPagina).toEqual([]);
     });
   });
@@ -176,12 +189,31 @@ for (const largura of [1280, 1920, 2560]) {
 test.describe('1280px: ações e navegação do topo', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1280, height: 900 }); });
 
+  test('abre com "Validar" (como na dieta); depois de validar, o botão de estado no lugar dele', async ({ page }) => {
+    const api = await abrir(page, false);
+    const barra = page.getByRole('toolbar', { name: 'Ações do editor' });
+    await expect(barra.getByRole('button', { name: 'Validar', exact: true })).toBeVisible();
+    await expect(validacao(page)).toHaveCount(0);
+    await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(0);
+    await alinhados([validar(page), salvar(page), publicar(page)]);
+    if (process.env.CAPTURAS_PASTA) await page.screenshot({ path: `${process.env.CAPTURAS_PASTA}/topo-treino-antes-de-validar-1280.png`, clip: { x: 0, y: 0, width: 1280, height: 320 } });
+    await validar(page).click();
+    await expect(barra.getByTestId('botao-da-validacao')).toHaveAccessibleName('Pronto para publicar · Validar');
+    await expect(validar(page)).toHaveCount(0);
+    await expect(page.getByText('Tudo certo para publicar.')).toBeVisible();
+    if (process.env.CAPTURAS_PASTA) await page.screenshot({ path: `${process.env.CAPTURAS_PASTA}/topo-treino-depois-de-validar-1280.png`, clip: { x: 0, y: 0, width: 1280, height: 320 } });
+    expect(pedidosDeValidar(api)).toBe(1);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
   test('sem problemas: "Pronto para publicar" valida e diz que está tudo certo', async ({ page }) => {
     const api = await abrir(page, false);
+    await validarPrimeiro(page);
     await expect(validacao(page)).toHaveAccessibleName('Pronto para publicar · Validar');
     await validacao(page).click();
+    // O do "Validar" e o do botão de estado; o aviso é um só (o segundo substitui o primeiro).
+    await expect.poll(() => pedidosDeValidar(api)).toBe(2);
     await expect(page.getByText('Tudo certo para publicar.')).toBeVisible();
-    expect(api.pedidos.filter((p) => p.caminho.endsWith('/validar'))).toHaveLength(1);
     expect(api.errosDaPagina).toEqual([]);
   });
 
@@ -267,6 +299,8 @@ test('390px: o cabeçalho rola e a barra fixa traz o estado (salvamento, Desfaze
   await expect(barra.getByTestId('indicador-de-salvamento')).toBeVisible();
   await expect(barra.getByRole('button', { name: /^Desfazer: / })).toBeVisible();
   await expect(barra.getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
+  // A validação: o ícone "Validar" e, depois do primeiro resultado, o botão de estado no lugar dele.
+  await barra.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(barra.getByTestId('botao-da-validacao')).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Salvar rascunho', exact: true })).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Publicar treino', exact: true })).toBeVisible();

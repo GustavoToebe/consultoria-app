@@ -1,4 +1,4 @@
-import { Eye, FileDown, Loader, Save, Send } from 'lucide-react-native';
+import { CheckCircle2, Eye, FileDown, Loader, Save, Send } from 'lucide-react-native';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -45,19 +45,22 @@ const CABEM_OS_ROTULOS = 1540;
 /**
  * Topo do editor de treino do aluno (09/12, faixa de estado desfeita em 10/12): na linha do título, o selo do que o aluno
  * vê logo depois do ⓘ e a foto do aluno antes do título (só em duas colunas); à direita, "Ver como o aluno" e o PDF
- * discretos (só o ícone quando o rótulo não cabe), o botão da validação, o salvamento ("● Salvo às 14:32"), Desfazer e
+ * discretos (só o ícone quando o rótulo não cabe), a validação, o salvamento ("● Salvo às 14:32"), Desfazer e
  * Refazer, "Salvar rascunho" e "Publicar treino" (o único primário). O período mora na dica do Título da configuração.
  * Os motivos dos botões desabilitados vão na `DicaDoBotao`. Mesmo estado e ações da `BarraDoPlano` (`useAcoesDoPlano`);
- * só o arranjo muda.
+ * só o arranjo muda. A validação (10/12, como na dieta): "Validar" simples até o primeiro resultado nesta abertura; depois, o
+ * botão de estado (`BotaoDaValidacao`, "Pronto para publicar" / "N problemas para publicar", que leva à primeira pendência).
  */
 export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cabecalho }: Props) {
-  const a = useAcoesDoPlano({ tipo: 'treino', editor, aoProblemas });
+  const a = useAcoesDoPlano({ tipo: 'treino', editor, aoProblemas: (r) => { if (r) setValidou(true); aoProblemas(r); } });
   const duas = useDuasColunas();
   const janela = useWindowDimensions().width;
   const estreito = janela < LARGURA_MENU_LATERAL;
   // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa da `TelaDoEditor`).
   const [largura, setLargura] = useState<number | null>(null);
   const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
+  // Liga com o primeiro resultado do servidor (Validar, ou Publicar recusado); salvar que falha não liga, como na dieta.
+  const [validou, setValidou] = useState(false);
   if (!a) return null;
   const e = a.estado;
   const comRotulos = !estreito && (largura ?? janela - (janela >= LARGURA_MENU_EXPANDIDO ? 240 : 88) - 32) >= CABEM_OS_ROTULOS;
@@ -80,7 +83,9 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
       </NoPlano>
       {a.escritaLiberada ? (
         <>
-          <BotaoDaValidacao {...pendencias} aoValidar={a.validar} validando={a.validando} />
+          {validou ? <BotaoDaValidacao {...pendencias} aoValidar={a.validar} validando={a.validando} /> : (comRotulos || !estreito
+            ? <Botao rotulo="Validar" tipo="fantasma" Icone={CheckCircle2} carregando={a.validando} aoTocar={a.validar} />
+            : <IconeBotao Icone={a.validando ? Loader : CheckCircle2} rotulo="Validar" desabilitado={a.validando} aoTocar={a.validar} />)}
           {cabecalho ? <>{salvamento}{desfazer}</> : null}
           <DicaDoBotao rotulo="Salvar rascunho" motivo={a.semSalvar ? a.motivoSemSalvar : undefined}>
             {(m) => (
